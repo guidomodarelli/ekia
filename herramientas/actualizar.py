@@ -23,8 +23,9 @@ import hashlib, json, os, re, shutil, ssl, subprocess, sys, time, urllib.error, 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff
 
-# la versión nueva se anuncia en un archivo chico (versión, link del zip, firma y novedades). Desde el 28/11/2026 Guido no lo usa: el kit se mantiene en su repo
-MANIFIESTO = os.environ.get("EIA_ACTUALIZACIONES") or "https://video.eskalads.com/raw/39c5c10ea2"   # el id sale de md5("eia-kit/ultima.json")
+# la versión nueva se anuncia en un archivo chico (versión, link del zip, firma y novedades) cuya dirección va en EIA_ACTUALIZACIONES.
+# Desde el 28/11/2026 no hay ninguna por defecto: el kit se mantiene en su repo (editar-con-ia-kit) y no se actualiza solo.
+MANIFIESTO = os.environ.get("EIA_ACTUALIZACIONES", "")
 ESTADO = os.path.join(ff.EIA, ".actualizacion.json")
 CARPETA = os.path.join(ff.EIA, "actualizacion")
 CADA = 6 * 3600
@@ -108,6 +109,8 @@ def leer_url(url, timeout=8):
 
 
 def manifiesto():
+    if not MANIFIESTO:
+        raise OSError("no hay dirección de actualizaciones (EIA_ACTUALIZACIONES): el kit se mantiene en su repo")
     m = json.loads(leer_url(MANIFIESTO, timeout=6).decode("utf-8"))
     if not m.get("version") or not m.get("zip") or not re.fullmatch(r"[0-9a-f]{64}", str(m.get("sha256", ""))):
         raise ValueError("el anuncio de la versión nueva vino incompleto")

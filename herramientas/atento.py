@@ -7,18 +7,18 @@ o arma un proyecto con el switch «atento» prendido, abre Claude Code sin venta
 Mientras pregunta, DOOM muestra «Atento» en verde; mientras Claude trabaja, «Trabajando en …».
 23-11 (1.3): por cada trabajo deja una nota en «<carpeta de trabajo>/Lo que hizo Claude atento/» (qué se pidió, los pasos, el
 resultado y dónde quedó) y avisa UNA vez por tanda (cuando no quedan pedidos de ese proyecto o de ese grupo de Hacer de nuevo):
-al celu y a la compu por DOOM (doomfeedback.com), con el programa de --aviso, o con un aviso de la Mac.
+al celu y a la compu por un DOOM online, con el programa de --aviso, o con un aviso de la Mac.
 Para la persona se llama «Claude atento»: la palabra «ayudante» queda solo en nombres internos (archivos, launchd).
 
 Sirve para estos DOOM (pueden estar varios a la vez):
-  · doomfeedback.com: se conecta con un código de un solo uso que da la herramienta atento_ayudante del conector de DOOM.
+  · un DOOM online (--doom <dirección>): se conecta con un código de un solo uso que da la herramienta atento_ayudante del conector de DOOM.
   · el DOOM del kit «Editar con IA» (en esta compu, 127.0.0.1:8795): no necesita código.
-  · un DOOM viejo propio (video.eskalads.com): con --viejo y la sesión guardada en un archivo (--sesion).
+  · un DOOM viejo propio (--doom <dirección>): con --viejo y la sesión guardada en un archivo (--sesion).
 
 Uso:
-  python3 doom_ayudante.py instalar --doom https://doomfeedback.com --codigo ABCD2345 --carpeta ~/MiCarpeta [--dir RUTA]…
+  python3 doom_ayudante.py instalar --doom https://<tu-doom> --codigo ABCD2345 --carpeta ~/MiCarpeta [--dir RUTA]…
   python3 doom_ayudante.py instalar --kit --carpeta "<carpeta del kit>"
-  python3 doom_ayudante.py instalar --viejo --doom https://video.eskalads.com --sesion ~/.config/doom/sesion --carpeta ~/MiCarpeta
+  python3 doom_ayudante.py instalar --viejo --doom https://<tu-doom-viejo> --sesion ~/.config/doom/sesion --carpeta ~/MiCarpeta
       Opcional: --modelo sonnet · --dir otra carpeta donde Claude puede escribir · --aviso programa (avisa al terminar)
                 --sin-login (no abre la página de Claude) · --sin-fondo (no lo deja de fondo; para pruebas)
   python3 doom_ayudante.py estado         qué DOOM escucha, si Claude está autorizado y los últimos trabajos
@@ -64,8 +64,8 @@ def _label():
         real = HOME
     if os.path.realpath(real) != os.path.realpath(HOME):
         import hashlib
-        return "com.doomfeedback.ayudante-prueba-" + hashlib.md5(HOME.encode()).hexdigest()[:8]
-    return "com.doomfeedback.ayudante"
+        return "com.ekia.ayudante-prueba-" + hashlib.md5(HOME.encode()).hexdigest()[:8]
+    return "com.ekia.ayudante"
 
 
 LABEL = _label()
@@ -250,7 +250,7 @@ def escuchar_url(f, desde, **extra):
 def preambulo(f, lineas, que_hacer):
     if f.get("tipo") == "viejo":
         como = (f"Es el DOOM viejo ({f['doom']}): usá tus herramientas de siempre para ese DOOM (las de tu CLAUDE.md, tu memoria y tus skills), "
-                "no el conector doom (ese es doomfeedback.com). En Renderizar, hacé solo los pedidos que esperan a Claude («Espera a Claude»): "
+                "no el conector doom (ese es el del DOOM online). En Renderizar, hacé solo los pedidos que esperan a Claude («Espera a Claude»): "
                 "los demás los renderiza solo el render automático de esta compu.")
     elif es_kit(f):
         como = ("Para DOOM usá las herramientas del kit, como siempre (doom.py, escala.py y las skills feedback-doom y contenido-a-escala). "
@@ -342,7 +342,7 @@ def legible(l, f=None):
 
 
 def nombre_proyecto(f, tab):
-    """El nombre del proyecto de Contenido a escala (GET /api/escala: igual en doomfeedback.com, el DOOM viejo y el del kit)."""
+    """El nombre del proyecto de Contenido a escala (GET /api/escala: igual en el DOOM online, el DOOM viejo y el del kit)."""
     c = _NOMBRES.get(f["doom"])
     if not c or time.time() - c[0] > 600 or tab not in c[1]:
         try:
@@ -420,7 +420,7 @@ def avisar_tanda(f, t):
 
 
 def mandar_aviso(f, titulo, texto, detalle, link, ok):
-    """Uno por tanda. doomfeedback.com: a los celus y compus donde la persona activó los avisos de DOOM. Si no llegó a ninguno
+    """Uno por tanda. DOOM online: a los celus y compus donde la persona activó los avisos de DOOM. Si no llegó a ninguno
     (u otro DOOM): el programa de --aviso y, si no hay, un aviso de la Mac."""
     if f.get("tipo") == "saas":
         try:
@@ -873,7 +873,7 @@ def ping(f, hasta, que):
 
 
 def latido_otros(f):
-    """23-11 · Mientras Claude trabaja para un DOOM, los demás doomfeedback.com siguen sabiendo que el ayudante está vivo
+    """23-11 · Mientras Claude trabaja para un DOOM, los demás DOOM online siguen sabiendo que el ayudante está vivo
     («Atento» en verde). Es solo un latido: no trae cambios; esos los toma cuando termine lo que está haciendo."""
     for g in fuentes():
         if g["doom"] == f["doom"] or g.get("tipo") != "saas":
@@ -888,7 +888,7 @@ def latido_otros(f):
 def plist(py, script):
     from xml.sax.saxutils import escape as x
     pasar = {k: os.environ[k] for k in ("DOOM_ATENTO_DIR", "DOOM_ATENTO_LABEL", "DOOM_PORT") if os.environ.get(k)}   # solo en pruebas
-    if LABEL.startswith("com.doomfeedback.ayudante-prueba-"):   # prueba con otra carpeta personal: launchd le pondría la de verdad
+    if LABEL.startswith("com.ekia.ayudante-prueba-"):   # prueba con otra carpeta personal: launchd le pondría la de verdad
         pasar["HOME"] = HOME
     envs = ("  <key>EnvironmentVariables</key><dict>" + "".join(f"<key>{k}</key><string>{x(v)}</string>" for k, v in pasar.items()) + "</dict>\n") if pasar else ""
     return f"""<?xml version="1.0" encoding="UTF-8"?>
@@ -943,7 +943,9 @@ def instalar(a):
     elif a.kit:
         f = {"tipo": "kit", "doom": a.doom or KIT_DOOM}
     else:
-        doom = (a.doom or "https://doomfeedback.com").rstrip("/")
+        if not a.doom:
+            sys.exit("✗ Falta --doom: la dirección del DOOM online (para el de esta compu, usá --kit).")
+        doom = a.doom.rstrip("/")
         if not a.codigo:
             ya = next((x for x in F if x.get("doom") == doom and x.get("llave")), None)
             if not ya:
@@ -1038,7 +1040,7 @@ def desinstalar(doom):
         subprocess.run(["launchctl", "bootout", f"gui/{os.getuid()}/{LABEL}"], capture_output=True)
         if os.path.exists(PLIST):
             os.remove(PLIST)
-    print("✓ Claude atento desinstalado de esta compu. Si usabas doomfeedback.com, podés borrar su llave «Claude atento · …» en Ajustes.")
+    print("✓ Claude atento desinstalado de esta compu. Si usabas un DOOM online, podés borrar su llave «Claude atento · …» en Ajustes.")
 
 
 if __name__ == "__main__":

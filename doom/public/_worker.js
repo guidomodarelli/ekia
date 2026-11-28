@@ -769,7 +769,7 @@ async function escCambiar(req, env, ctx, id) {
   return json({ error: mal || "Se cruzaron dos cambios: probá de nuevo" }, mal ? 400 : 409);
 }
 
-// ---- 21-11 · «Claude atento» (igual que en doomfeedback.com): tu Claude queda escuchando y arranca solo cuando apretás Hacer de nuevo, Aprobado,
+// ---- 21-11 · «Claude atento» (igual que en el DOOM online): tu Claude queda escuchando y arranca solo cuando apretás Hacer de nuevo, Aprobado,
 // «Renderizar con Claude» o armás un proyecto nuevo. DOOM no puede despertar a Claude: un escucha de fondo (doom_atento.py, en tu compu) pregunta acá
 // cada ~12 s sin gastar tokens y termina cuando hay un cambio; Claude se despierta con ese aviso, hace el trabajo y lo vuelve a lanzar.
 // p/atento.json = {prendido, latido (ms), chat: {link, nombre}, cambios: [{ms, tipo, …}]}. La página muestra verde solo con latido reciente.
@@ -1013,7 +1013,7 @@ export default {
       if (req.method === "PUT" && !seg[4]) {   // 21-11: Claude sube la ficha armada (el tablero entero); se guarda lo que eligió la persona
         const E = await req.json().catch(() => null); if (!E || typeof E !== "object" || Array.isArray(E)) return json({ error: "tablero" }, 400);
         const o0 = await env.VIDEOS.get(`e/${seg[3]}.json`), A = o0 ? await o0.json().catch(() => ({})) : {};
-        for (const k of Object.keys(A)) if (!(k in E)) E[k] = A[k];   // lo que el cuerpo no trae se conserva (grupo, modo, pedido… y lo que agregó doomfeedback.com)
+        for (const k of Object.keys(A)) if (!(k in E)) E[k] = A[k];   // lo que el cuerpo no trae se conserva (grupo, modo, pedido… y lo que agregó el DOOM online)
         if (Array.isArray(E.fuentes) && Array.isArray(A.fuentes)) for (const f of E.fuentes) { const v = f && A.fuentes.find(x => x && x.id === f.id); if (v) for (const k of Object.keys(v)) if (!(k in f)) f[k] = v[k]; }
         E.id = seg[3]; await env.VIDEOS.put(`e/${seg[3]}.json`, JSON.stringify(E), { httpMetadata: { contentType: "application/json" } }); return json({ ok: true });
       }
