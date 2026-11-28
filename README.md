@@ -1,4 +1,17 @@
-# 🎬 Editar con IA · el kit de Guido
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/ekia-logo-dark.svg">
+  <img src="brand/ekia-logo-light.svg" width="220" alt="ekia">
+</picture>
+
+**Editor Kit · Inteligencia Artificial**
+
+De la idea al video.
+
+</div>
+
+---
 
 El kit con el que Guido edita sus videos junto a Claude. 🤝 Tiene **DOOM**, la app donde se revisa cada versión, y todas las herramientas que la rodean: subir, leer el feedback, armar guiones, sacar contenido a escala y cuidar tus datos.
 
