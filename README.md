@@ -2,7 +2,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="brand/ekia-logo-dark.svg">
-  <img src="brand/ekia-logo-light.svg" width="440" alt="ekia">
+  <img src="brand/ekia-logo-light.svg" width="720" alt="ekia">
 </picture>
 
 **Editor Kit · Inteligencia Artificial**
