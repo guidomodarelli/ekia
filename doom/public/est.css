@@ -1,0 +1,192 @@
+/* est.css · estilos del Estudio nuevo (historias y carruseles). Solo lo carga /estudio-nuevo.
+   Las clases de tw.css que se usan son las que ya existen (tw.css es un build congelado). Todo lo propio va con prefijo:
+   est-* (base y vistas), em-* (marcas), ev-* (botón de voz). Sin modo oscuro, como el resto de DOOM.
+   Colores por tipo en TODO DOOM: historia #8B5CF6 · carrusel #2a3fd8 · reel #E5484D · trial reel rayado · post #0EA5E9.
+   Estados: revisar #F59E0B · hacer de nuevo #F97316 · rechazado #EF4444 · aprobado #22C55E. */
+:root{
+  --est-papel:#f7f5f0;--est-blanco:#fff;--est-tinta:#151412;--est-suave:#57534c;--est-mute:#6b675f;--est-mute2:#8b867c;
+  --est-linea:#e4e0d6;--est-hilo:#efece4;--est-panel:#fbfaf7;--est-relleno:#f2efe7;
+  --est-azul:#2a3fd8;--est-azul-osc:#2234b8;--est-azul-tint:#eceffd;
+  --est-hist:#8B5CF6;--est-carr:#2a3fd8;--est-reel:#E5484D;--est-post:#0EA5E9;
+  --est-trial:repeating-linear-gradient(135deg,#E5484D 0 6px,#F2A0A3 6px 12px);
+  --est-rev:#F59E0B;--est-rehacer:#F97316;--est-ok:#22C55E;--est-no:#EF4444;
+  --est-ui:Geist,system-ui,sans-serif;--est-serif:"Instrument Serif",Georgia,serif;--est-mono:"Geist Mono",ui-monospace,monospace;
+}
+[hidden]{display:none!important}
+body{background:var(--est-papel)}
+
+/* ---------- menú lateral (igual que instagram.html) ---------- */
+.nuevo{margin-left:auto;font:500 9.5px var(--est-mono);letter-spacing:.08em;text-transform:uppercase;background:#2a3fd8;color:#fff;border-radius:4px;padding:2px 6px}
+.hb svg{width:16px;height:16px}
+
+/* ---------- cabecera del Estudio (como z2 A) ---------- */
+.est-cab{gap:14px}
+@media (max-width:767px){.est-logo{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;margin:-6px}}
+.est-titulo{font-family:var(--est-serif);font-weight:400;font-size:31px;line-height:1;letter-spacing:-.01em;color:var(--est-tinta);white-space:nowrap}
+.est-seg{display:inline-flex;flex:none;padding:3px;gap:2px;border:1px solid var(--est-linea);border-radius:9px;background:#efece4}
+.est-seg button{display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border:0;border-radius:7px;background:none;font:500 13px var(--est-ui);color:var(--est-mute);cursor:pointer;white-space:nowrap}
+.est-seg button:hover{color:var(--est-tinta)}
+.est-seg button.on{background:var(--est-blanco);color:var(--est-tinta);font-weight:600;box-shadow:0 0 0 1px var(--est-linea)}
+.est-dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none}
+.est-etq{font:500 10px/1.3 var(--est-mono);letter-spacing:.09em;text-transform:uppercase;color:var(--est-mute)}
+.est-cab-sem{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.est-motor{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px;border:1px solid var(--est-linea);border-radius:999px;background:var(--est-blanco);font:500 12.5px var(--est-ui);color:var(--est-suave);cursor:pointer;white-space:nowrap}
+.est-motor:hover{border-color:var(--est-tinta);color:var(--est-tinta)}
+.est-motor i{width:8px;height:8px;border-radius:50%;background:#b4afa4;flex:none}
+.est-motor[data-estado="prendido"] i{background:var(--est-ok);box-shadow:0 0 0 3px #dcfce7}
+.est-motor[data-estado="viejo"] i{background:var(--est-rehacer)}
+.est-motor[data-estado="buscando"] i{animation:est-latido 1.2s ease-in-out infinite}
+@keyframes est-latido{50%{opacity:.3}}
+.est-num{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;margin-left:-2px;border-radius:10px;background:#FEF3C7;color:#92400E;font:600 11px/1 var(--est-mono)}
+@media (max-width:1240px){.est-cab-sem{display:none}}
+@media (max-width:640px){.hb .t,.est-motor .t{display:none}.est-motor{width:30px;padding:0;justify-content:center}.est-titulo{font-size:26px}}
+@media (max-width:560px){.est-cab{flex-wrap:wrap;row-gap:10px}.est-seg{order:5;width:100%}.est-seg button{flex:1;justify-content:center}}
+
+/* ---------- textos y botones ---------- */
+.est-h1{font-family:var(--est-serif);font-weight:400;font-size:48px;line-height:.98;letter-spacing:-.015em}
+.est-h2{font-family:var(--est-serif);font-weight:400;font-size:32px;line-height:1}
+.est-h3{font-family:var(--est-serif);font-weight:400;font-size:24px;line-height:1.05}
+.est-p{margin:0 0 10px;font-size:14px;line-height:1.5;color:var(--est-tinta)}
+.est-mute{color:var(--est-mute)}
+.est-mono{font-family:var(--est-mono)}
+.est-rojo{color:#B91C1C}
+.est-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 14px;border:1px solid var(--est-linea);border-radius:8px;background:var(--est-blanco);color:var(--est-tinta);font:500 13px/1 var(--est-ui);white-space:nowrap;cursor:pointer;text-decoration:none;transition:background .12s,border-color .12s,color .12s}
+.est-btn:hover{border-color:var(--est-tinta)}
+.est-btn svg{width:15px;height:15px;flex:none}
+.est-btn-pri{background:var(--est-azul);border-color:var(--est-azul);color:#fff;font-weight:600}
+.est-btn-pri:hover{background:var(--est-azul-osc);border-color:var(--est-azul-osc)}
+.est-btn-ink{background:var(--est-tinta);border-color:var(--est-tinta);color:var(--est-papel)}
+.est-btn-ink:hover{background:#000;border-color:#000}
+.est-btn-grande{height:44px;padding:0 20px;font-size:15px}
+.est-btn-chico{height:28px;padding:0 10px;font-size:12px;border-radius:7px}
+.est-btn[disabled],.est-btn:disabled{opacity:.45;cursor:default;pointer-events:none}
+.est-link{display:inline;padding:0;border:0;background:none;color:var(--est-azul);font:500 13px var(--est-ui);cursor:pointer;text-decoration:none}
+.est-link:hover{text-decoration:underline;text-underline-offset:2px}
+.est-link.est-rojo{display:inline-flex;align-items:center;min-height:44px;color:#B91C1C;font-size:14px}   /* acción que borra algo: roja, como en iOS, y fácil de tocar */
+.est-izq{margin-right:auto}
+
+/* ---------- tarjetas, cajas y vacíos ---------- */
+.est-card{background:var(--est-blanco);border:1px solid var(--est-linea);border-radius:12px;padding:18px 20px}
+.est-vacio{border:1px dashed #d9d4c8;border-radius:14px;padding:22px;text-align:center;color:var(--est-mute2);font-size:14px;line-height:1.6}
+.est-vacio b{color:var(--est-tinta);font-weight:600}
+.est-caja{margin:10px 0;padding:12px 14px;border:1px solid var(--est-linea);border-radius:10px;background:var(--est-panel);font-size:14px;line-height:1.5;color:var(--est-tinta)}
+.est-caja-err{border-color:#fecaca;background:#fef2f2;color:#b91c1c}
+.est-caja-ok{border-color:#bbf7d0;background:#f0fdf4;color:#15803d}
+.est-caja-warn{border-color:#fde68a;background:#fffbeb;color:#92400e}
+
+/* ---------- chips de estado (como la Biblioteca) y pastillas (como z5) ---------- */
+.est-chip{display:inline-flex;align-items:center;flex:none;border-radius:4px;padding:2px 8px;font:500 10px/1.5 var(--est-mono);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+.est-pill{--c:var(--est-mute);display:inline-flex;align-items:center;gap:5px;padding:2px 8px 2px 6px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap;background:color-mix(in srgb,var(--c) 14%,transparent);color:color-mix(in srgb,var(--c) 72%,var(--est-tinta))}
+.est-pill::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--c)}
+
+/* ---------- la mascota y «Claude está…» (copiado del Estudio viejo) ---------- */
+.est-masc{overflow:visible;flex:none;display:inline-block;vertical-align:middle}
+.est-masc .est-m-arriba{animation:est-m-bob .56s steps(1) infinite}
+.est-masc .est-m-pata1{animation:est-m-paso .56s steps(1) infinite}
+.est-masc .est-m-pata2{animation:est-m-paso .56s steps(1) infinite -.28s}
+.est-masc .est-m-tapa{transform-origin:1px 2px;animation:est-m-clac 2.2s ease-in-out infinite}
+.est-masc .est-m-ojos{transform-origin:8px 6px;animation:est-m-ojo 3.4s steps(1) infinite}
+@keyframes est-m-bob{0%{transform:translateY(0)}50%{transform:translateY(-1px)}}
+@keyframes est-m-paso{0%{transform:translateY(0)}50%{transform:translateY(-1px)}}
+@keyframes est-m-clac{0%,55%,100%{transform:rotate(0)}64%,72%{transform:rotate(-16deg)}77%{transform:rotate(0)}}
+@keyframes est-m-ojo{0%,90%,100%{transform:scaleY(1)}93%{transform:scaleY(.15)}}
+@media (prefers-reduced-motion:reduce){.est-masc *,.ev-boton,.est-motor i{animation:none!important}}
+.est-trabaja{display:flex;align-items:center;gap:14px;margin:10px 0;padding:12px 16px;border-radius:12px;background:#FFF7F0;border:1px solid #FFD9C2;color:#15123a;font-size:14.5px;line-height:1.4}
+.est-trabaja b{font-weight:600}
+.est-btn.est-trabajando,.est-btn.est-trabajando:disabled{opacity:1;background:#FFF7F0;border-color:#FFD9C2;color:#15123a;cursor:default}
+
+/* ---------- toast (la base está en tw.css) ---------- */
+/* --est-pie: alto de una barra fija abajo (la pone la vista en <body>), así el aviso nunca la tapa */
+.toast.est-toast{z-index:70;cursor:pointer;max-width:min(560px,calc(100vw - 32px));line-height:1.4;bottom:calc(1.5rem + var(--est-pie,0px))}
+.toast.est-toast-err{background:#b91c1c;color:#fff}
+
+/* ---------- cuadrito (EST.cuadro) ---------- */
+.est-modal{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(21,20,18,.4);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.est-cuadro{display:flex;flex-direction:column;width:100%;max-height:calc(100dvh - 32px);border:1px solid var(--est-linea);border-radius:14px;background:var(--est-papel);box-shadow:0 24px 60px -12px rgba(21,20,18,.28)}
+.est-cuadro-cab{display:flex;align-items:flex-start;gap:12px;padding:18px 22px 8px}
+.est-cuadro-cab>div{flex:1;min-width:0}
+.est-cuadro-tit{margin-top:4px;font-family:var(--est-serif);font-size:28px;font-weight:400;line-height:1.05;overflow-wrap:anywhere}
+.est-x{flex:none;width:34px;height:34px;border:1px solid var(--est-linea);border-radius:50%;background:var(--est-blanco);color:var(--est-suave);font-size:14px;line-height:1;cursor:pointer}
+.est-x:hover{color:var(--est-tinta);border-color:var(--est-mute2)}
+.est-cuadro-cuerpo{flex:1;min-height:0;overflow-y:auto;padding:6px 22px 16px}
+.est-cuadro-pie{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 10px;padding:12px 22px 16px;border-top:1px solid var(--est-linea);border-radius:0 0 14px 14px;background:var(--est-panel)}
+.est-cuadro-pie:empty{display:none}
+.est-prog-res{display:flex;align-items:center;gap:8px;margin:2px 0 12px;font-size:13px;color:var(--est-mute)}
+.est-prog-cuando{display:flex;flex-wrap:wrap;gap:12px;margin:2px 0 12px}
+.est-prog-cuando label{display:flex;flex-direction:column;gap:4px;font:500 10px var(--est-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--est-mute)}
+.est-prog-cuando input{padding:7px 10px;font-size:14px;font-family:var(--est-ui);letter-spacing:0;text-transform:none}
+/* en el teléfono todo cuadrito es una hoja que sube desde abajo (regla de Guido del 12/11), con su manija y botones de 52 px */
+@media (max-width:640px){
+  .est-modal{padding:0;align-items:flex-end}
+  .est-cuadro{max-width:none!important;height:auto;max-height:92dvh;border:0;border-radius:20px 20px 0 0;animation:est-sube .24s cubic-bezier(.2,.8,.2,1)}
+  .est-cuadro::before{content:"";align-self:center;flex:none;width:38px;height:5px;margin:8px 0 0;border-radius:3px;background:#d9d4c8}
+  .est-cuadro-cab{padding:12px 16px 6px}.est-cuadro-tit{font-size:24px}.est-cuadro-cuerpo{padding:6px 16px 14px}
+  .est-cuadro-pie{padding:10px 16px calc(14px + env(safe-area-inset-bottom));border-radius:0}
+  .est-cuadro-pie .est-btn{flex:1;height:52px;border-radius:14px;font-size:16px}.est-cuadro-pie .est-izq{margin-right:0}
+  .est-x{width:44px;height:44px}
+}
+@keyframes est-sube{from{transform:translateY(40%)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.est-cuadro{animation:none}}
+/* lo que se toca mide 44 px en pantallas chicas o con el dedo */
+@media (max-width:900px),(pointer:coarse){
+  .est-btn{min-height:44px}.est-motor{height:44px}.est-motor{min-width:44px}.hb{min-height:44px}
+  .est-seg button{min-height:40px}
+  .em-tool{height:44px;min-width:44px;justify-content:center}.em-sw{width:44px;height:44px}
+}
+
+/* ---------- vistas ---------- */
+/* sin fundido al cambiar de vista: en una pestaña en segundo plano la animación se congelaba y la vista quedaba lavada */
+.est-vista{min-width:0}
+.est-prov{max-width:980px}
+.est-prov-fila{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 0;border-top:1px solid var(--est-hilo);font-size:14px}
+.est-prov-fila:first-child{border-top:0}
+
+/* ---------- marcas (est-marcas.js) ---------- */
+.em-ink{position:absolute;inset:0;width:100%;height:100%;overflow:visible;touch-action:none;pointer-events:none;z-index:6}
+.em-ink.on{pointer-events:auto}
+.em-campo{position:absolute;z-index:8;transform:translateY(-100%);min-width:120px;max-width:80%;padding:4px 8px;border:2px solid currentColor;border-radius:6px;background:rgba(255,255,255,.96);font:700 14px var(--est-ui);box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.em-campo:focus{outline:none}
+.em-barra{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-height:46px;padding:0 8px}
+.em-grupo{display:flex;gap:2px}
+.em-tool{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 9px;border:0;border-radius:7px;background:none;color:var(--est-tinta);font:500 12px var(--est-ui);white-space:nowrap;cursor:pointer}
+.em-tool:hover{background:var(--est-papel)}
+.em-tool svg{width:16px;height:16px;flex:none}
+.em-tool.is-on{background:var(--est-azul-tint);color:var(--est-azul);font-weight:600}
+.em-tool:disabled{opacity:.4;cursor:default;background:none}
+.em-sw{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:7px;background:none;cursor:pointer}
+.em-sw::after{content:"";width:16px;height:16px;border-radius:50%;background:var(--c)}
+.em-sw:hover{background:var(--est-papel)}
+.em-sw.is-on{box-shadow:inset 0 0 0 2px var(--c)}
+.em-sep{width:1px;height:20px;background:var(--est-linea);flex:none;margin:0 2px}
+.em-barra.em-compacta .em-t{display:none}
+.em-barra.em-compacta .em-tool{padding:0 7px}
+.em-barra.em-sin{opacity:.5;pointer-events:none}
+
+/* ---------- botón de voz (EstVoz) ---------- */
+.ev{display:flex;flex-direction:column;gap:10px}
+.ev-boton{position:relative;display:flex;align-items:center;gap:14px;width:100%;min-height:96px;padding:18px 20px;border:1.5px solid transparent;border-radius:16px;background:var(--est-azul);color:#fff;font-family:var(--est-ui);text-align:left;cursor:pointer;transition:background .15s,box-shadow .15s,transform .08s}
+.ev-boton:hover{background:var(--est-azul-osc)}
+.ev-boton:active{transform:scale(.99)}
+.ev-ic{display:flex;align-items:center;justify-content:center;width:52px;height:52px;flex:none;border-radius:50%;background:rgba(255,255,255,.16)}
+.ev-ic svg{width:24px;height:24px}
+.ev-txt{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.ev-txt b{font-size:17px;font-weight:600;line-height:1.2}
+.ev-txt small{font-size:12.5px;opacity:.82;font-variant-numeric:tabular-nums}
+.ev-nivel{display:none;align-items:center;gap:3px;height:28px;flex:none}
+.ev-nivel i{display:block;width:4px;height:28px;border-radius:2px;background:#fff;transform:scaleY(.18);transform-origin:center;transition:transform .06s linear}
+.ev-boton[data-estado="escuchando"]{background:#E5484D;animation:ev-pulso 1.6s ease-out infinite}
+.ev-boton[data-estado="escuchando"]:hover{background:#d93e43}
+.ev-boton[data-estado="escuchando"] .ev-nivel{display:flex}
+.ev-boton[data-estado="pasando"]{background:var(--est-tinta);cursor:progress}
+.ev-boton[data-estado="pasando"] .ev-ic{animation:est-latido 1s ease-in-out infinite}
+.ev-boton[data-estado="error"]{background:var(--est-blanco);color:var(--est-tinta);border-color:#fca5a5}
+.ev-boton[data-estado="error"] .ev-ic{background:#fee2e2;color:#b91c1c}
+.ev-off .ev-boton{background:var(--est-relleno);color:var(--est-suave);border:1.5px dashed #d9d4c8;animation:none}
+.ev-off .ev-boton .ev-ic{background:#e7e3d9}
+@keyframes ev-pulso{0%{box-shadow:0 0 0 0 rgba(229,72,77,.45)}100%{box-shadow:0 0 0 14px rgba(229,72,77,0)}}
+.ev-msg{margin:0;font-size:12.5px;line-height:1.45;color:var(--est-mute)}
+.ev-msg.ev-err{color:#b91c1c}
+.ev-plan{display:flex;flex-direction:column;gap:8px}
+.ev-plan textarea{width:100%;font-size:14px;line-height:1.45;resize:vertical}
+.ev-plan .est-btn{align-self:flex-end}
+.ev-ultimo{margin:0;font-size:12.5px;line-height:1.45;color:var(--est-mute);font-style:italic;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}

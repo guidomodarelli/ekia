@@ -1,0 +1,6 @@
+# Los archivos del kit van con LF (así los dejó el instalador): git no los convierte a CRLF al traerlos
+* text=auto eol=lf
+*.ttf binary
+*.otf binary
+*.gif binary
+*.png binary

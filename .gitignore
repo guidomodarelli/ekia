@@ -1,0 +1,22 @@
+# Repo privado del kit «Editar con IA», con los cambios propios de Guido (DOOM y herramientas).
+# Lista blanca: entra solo el código. Quedan afuera tus datos y videos (doom/datos, doom/respaldos),
+# lo que el instalador vuelve a bajar (python, node, uv, bin, modelo, node_modules, npm-cache),
+# los logs y lo que guarda claves (doom/.dev.vars, doom/celu.json).
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/herramientas/
+!/doom/
+!/enlaces/
+!/fuentes/
+!/guia/
+
+__pycache__/
+*.pyc
+
+/doom/*
+!/doom/public/
+!/doom/package.json
+!/doom/package-lock.json
+!/doom/wrangler.toml

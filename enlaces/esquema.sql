@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS obj (key TEXT PRIMARY KEY, body BLOB, type TEXT, meta TEXT);

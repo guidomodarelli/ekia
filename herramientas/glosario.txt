@@ -1,0 +1,12 @@
+# Glosario de transcripción
+# Formato: lo que el transcriptor escribe mal => cómo tiene que quedar. Una regla por línea.
+# No distingue mayúsculas. Varias variantes se separan con |.
+# Cuando veas un nombre o una marca mal escrita en los subtítulos, pedile a Claude que la sume acá:
+# desde ese momento se corrige sola en todas las transcripciones.
+
+cloud | clod | claud | clode | cloude => Claude
+cloud code | clod code | claud code => Claude Code
+cap cut | capcat | cap kat => CapCut
+premier => Premiere
+da vinci | davinci => DaVinci
+chat gpt | chat jpt | chatgepeté => ChatGPT
