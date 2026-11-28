@@ -42,6 +42,10 @@
       Copias de seguridad de comentarios, estados, guiones, tableros y carpetas (no de los videos: esos están en
       «3 Editados»). Se hace una sola cada día, al prender DOOM, y se guardan las últimas 30 en doom/respaldos.
       «restaurar» repone una copia entera o solo esas claves: antes copia lo de ahora y apaga DOOM un momento.
+  python doom.py sandbox start [--with-my-data] | deploy [--dry-run] [--yes] | stop | status
+      Copia de prueba de DOOM en otra carpeta y otro puerto, para probar cambios sin colgar el DOOM real.
+      «deploy» pasa lo que cambió (el servidor al final), comprueba que DOOM responda y, si no, vuelve atrás.
+      Detalle: python doom.py sandbox --help
 """
 import json, math, os, re, shutil, signal, subprocess, sys, tempfile, time, unicodedata, urllib.error, urllib.parse, urllib.request, webbrowser
 
@@ -685,6 +689,9 @@ if __name__ == "__main__":
             print(f"✔ Repuse {len(repuestos)} objeto(s) de la copia {os.path.basename(copia)}")
         else:
             respaldo.lista()
+    elif cmd == "sandbox":
+        import doom_sandbox
+        sys.exit(doom_sandbox.main(rest))
     elif cmd in ("responder", "resolver"):
         asegurar()
         vid = re.search(r"([a-f0-9]{10})", rest[0]).group(1)

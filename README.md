@@ -46,18 +46,23 @@ python herramientas/doom.py respaldo restaurar <copia> [--clave m/abc1234567.jso
 ## 🧪 Probar un cambio sin romper DOOM
 
 > [!WARNING]
-> 🚫 Nunca levantes otro `wrangler` dentro de `~/editar-con-ia/doom`: comparte la carpeta `.wrangler` y cuelga el DOOM que está andando. Ya pasó una vez, el 28/11/2026.
-
-Para probar algo que escribe datos, copiá `doom/public` y `doom/wrangler.toml` a una carpeta temporal y corré ahí:
+> 🚫 Nunca levantes otro `wrangler` dentro de `~/editar-con-ia/doom`: comparte la carpeta `.wrangler` y cuelga el DOOM que está andando. Ya pasó una vez, el 28/11/2026. Para eso está `sandbox`.
 
 ```bash
-node ~/editar-con-ia/doom/node_modules/wrangler/bin/wrangler.js pages dev public --port 8899 --persist-to datos-de-prueba
+python herramientas/doom.py sandbox start [--with-my-data]   # 🧪 copia aparte, en otra carpeta y otro puerto
+python herramientas/doom.py sandbox deploy --dry-run         # 👀 qué se pasaría al DOOM real
+python herramientas/doom.py sandbox deploy                   # 🚀 lo pasa, con el servidor al final
+python herramientas/doom.py sandbox stop                     # 🧹 apaga la copia y borra su carpeta
 ```
 
-> [!CAUTION]
-> 🔌 Usá cualquier puerto menos **8795** (DOOM) y **8796** (la puerta del celu).
+- 🗂️ **`start`** copia `doom/public` a una carpeta temporal y la prende en un puerto libre (nunca el **8795** de DOOM ni el **8796** del celu). Con `--with-my-data` le carga tus comentarios y guiones de la última copia de seguridad, sin los videos.
+- 🚀 **`deploy`** pasa solo lo que cambiaste en la copia, con `_worker.js` al final, y comprueba que DOOM siga respondiendo.
 
-Cuando anda en la copia, pasá los archivos al DOOM real. ✅ `_worker.js` va al final, porque al guardarlo DOOM se rearma solo.
+> [!TIP]
+> ↩️ Si después de pasar los cambios DOOM no se rearma o no responde, `deploy` vuelve a dejar los archivos como estaban y, si hace falta, lo reinicia solo.
+
+> [!CAUTION]
+> ✋ Si un archivo también cambió en el DOOM real después de prender la copia, `deploy` no lo pisa: frena y te dice cuál.
 
 ---
 
