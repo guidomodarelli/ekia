@@ -43,15 +43,6 @@ python herramientas/doom.py respaldo restaurar <copia> [--clave m/abc1234567.jso
 
 ---
 
-## 🙈 Qué no entra en el repo
-
-Los videos y comentarios (`doom/datos`), las copias de seguridad (`doom/respaldos`), los logs, las claves (`doom/.dev.vars`, `doom/celu.json`) y todo lo que se instala aparte: Python, Node, ffmpeg, los modelos y `node_modules`.
-
-> [!NOTE]
-> 📋 Lo que entra se elige por lista en `.gitignore`: un archivo nuevo no se sube si no se lo suma ahí a propósito.
-
----
-
 ## 🧪 Probar un cambio sin romper DOOM
 
 > [!WARNING]

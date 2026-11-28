@@ -1,8 +1,20 @@
-# Repo privado del kit «Editar con IA», con los cambios propios de Guido (DOOM y herramientas).
-# Lista blanca: entra solo el código. Quedan afuera tus datos y videos (doom/datos, doom/respaldos),
-# lo que el instalador vuelve a bajar (python, node, uv, bin, modelo, node_modules, npm-cache),
-# los logs y lo que guarda claves (doom/.dev.vars, doom/celu.json).
+# Kit «Editar con IA» de Guido: qué entra en el repo y qué no.
+#
+# Es una lista blanca: primero se deja afuera todo (/*) y después se suma solo el código.
+# Un archivo o carpeta nueva NO se sube si no se la agrega acá a propósito.
+#
+# Queda afuera, aunque esté en ~/editar-con-ia:
+#   - tus videos, comentarios y guiones ............ doom/datos
+#   - las copias de seguridad diarias ............... doom/respaldos
+#   - las claves de DOOM y del celu ................. doom/.dev.vars, doom/celu.json
+#   - los logs y los pid ............................ doom/*.log, doom/*.pid
+#   - lo que se instala aparte ...................... python, node, uv, bin, modelo, npm-cache, doom/node_modules
+#   - lo que arma wrangler y Python solos ........... doom/.wrangler, __pycache__
+
+# 1. Afuera todo lo de la raíz...
 /*
+
+# 2. ...salvo el código y los archivos del repo
 !/.gitignore
 !/.gitattributes
 !/README.md
@@ -12,9 +24,11 @@
 !/fuentes/
 !/guia/
 
+# 3. Lo que Python genera solo
 __pycache__/
 *.pyc
 
+# 4. De doom/ entra solo la app y su configuración (no los datos, las copias, las claves ni los logs)
 /doom/*
 !/doom/public/
 !/doom/package.json
