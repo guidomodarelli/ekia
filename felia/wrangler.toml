@@ -1,9 +1,19 @@
 # Felia del curso Editar con IA. Corre solo en tu compu: no hace falta cuenta de Cloudflare.
 # Tus videos y comentarios quedan en la carpeta "data".
 name = "felia"
-# Lo compila Vite desde web/ (bun run build o python tools/felia.py build). No editar: se pisa.
-pages_build_output_dir = "./dist"
+# El servidor (Hono). Vite lo compila con @cloudflare/vite-plugin a dist/felia/index.js, junto con su
+# configuración (dist/felia/wrangler.json), y las páginas a dist/client/: bun run build o python tools/felia.py build.
+main = "./web/src/server/index.ts"
 compatibility_date = "2026-10-01"
+
+[assets]
+# El servidor atiende todo pedido primero (run_worker_first): solo responde en esta compu (o por la puerta del celu)
+# y arma el <head> de las rutas de la app. Lo demás lo pide a env.ASSETS; lo que no existe, con 404.html.
+binding = "ASSETS"
+# Lo que arma Vite (@cloudflare/vite-plugin lo pisa con su salida; los comandos de wrangler como «r2 object put» lo piden).
+directory = "./dist/client"
+run_worker_first = true
+not_found_handling = "404-page"
 
 [vars]
 LOCAL_MODE = "1"
