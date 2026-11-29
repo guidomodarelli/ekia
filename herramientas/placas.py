@@ -36,19 +36,19 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff, reel
 from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageFont, ImageOps
 
-TAMANOS = {"carrusel": (1080, 1350), "historias": (1080, 1920)}
-ESTILO = {"fondo": "#181646", "texto": "#FFFFFF", "tinta": "#141428", "acento": "#FFD64A", "tinte": 0.55, "fuente_titulos": "PlusJakartaSans", "cuenta": ""}
-Y_HISTORIAS = {"arriba": 460, "centro": 900, "abajo": 1240}   # dentro de la zona segura: Instagram tapa arriba y abajo
-MARGEN = 70
-SEGUNDOS_REVISION = 4
-EMPTY_FRAME_SIZE = (1920, 1080)   # si ffmpeg no puede sacar ningún cuadro, la placa recibe uno negro de este tamaño
+SIZES = {"carrusel": (1080, 1350), "historias": (1080, 1920)}
+DEFAULT_STYLE = {"fondo": "#181646", "texto": "#FFFFFF", "tinta": "#141428", "acento": "#FFD64A", "tinte": 0.55, "fuente_titulos": "PlusJakartaSans", "cuenta": ""}
+STORY_TEXT_Y = {"arriba": 460, "centro": 900, "abajo": 1240}   # inside the safe zone: Instagram covers the top and the bottom
+MARGIN = 70
+REVIEW_SECONDS = 4
+EMPTY_FRAME_SIZE = (1920, 1080)   # when ffmpeg cannot extract any frame, the card gets a black one this size
 
 
 def video_frame(video, t):
-    """Un cuadro del video en el segundo `t`, como imagen RGB.
+    """A frame of the video at second `t`, as an RGB image.
 
-    Si ese segundo falla (por ejemplo, justo al final), prueba un segundo antes y después el primer cuadro. Si ffmpeg no
-    puede leer el video, devuelve una imagen negra de TAMANO_CUADRO_VACIO para que la placa se pueda dibujar igual.
+    If that second fails (for example, right at the end), tries one second earlier and then the first frame. If ffmpeg
+    cannot read the video, returns a black image of EMPTY_FRAME_SIZE so the card can still be drawn.
     """
     with tempfile.TemporaryDirectory() as td:
         p = os.path.join(td, "c.png")
@@ -65,263 +65,263 @@ def rgb(c):
     return ImageColor.getrgb(c)
 
 
-def tipografia(nombre, s):
-    return ImageFont.truetype(ff.font("Poppins-" + nombre), s)
+def poppins_font(name, s):
+    return ImageFont.truetype(ff.font("Poppins-" + name), s)
 
 
-def fuente_titulo(C, s, peso=800):
-    nombre = C["estilo"]["fuente_titulos"]
-    ruta = C["ruta"](nombre) if ("/" in nombre or "\\" in nombre or nombre.lower().endswith((".ttf", ".otf"))) else ff.font(nombre)
-    f = ImageFont.truetype(ruta, s)
+def title_font(C, s, weight=800):
+    name = C["estilo"]["fuente_titulos"]
+    path = C["ruta"](name) if ("/" in name or "\\" in name or name.lower().endswith((".ttf", ".otf"))) else ff.font(name)
+    f = ImageFont.truetype(path, s)
     try:
-        f.set_variation_by_axes([peso])
-    except Exception:   # una fuente de un solo peso
+        f.set_variation_by_axes([weight])
+    except Exception:   # a single-weight font
         pass
     return f
 
 
-def partes(texto):
-    """'hola *che* vos' → [('hola ', False), ('che', True), (' vos', False)]"""
-    return [(t, i % 2 == 1) for i, t in enumerate(str(texto).split("*")) if t]
+def rich_segments(text):
+    """Splits on asterisks: 'hola *che* vos' → [('hola ', False), ('che', True), (' vos', False)]."""
+    return [(t, i % 2 == 1) for i, t in enumerate(str(text).split("*")) if t]
 
 
-def cubrir(im, W, H, encuadre=None):
-    x, y = encuadre or (0.5, 0.3)
+def cover_crop(im, W, H, framing=None):
+    x, y = framing or (0.5, 0.3)
     r = max(W / im.width, H / im.height)
     im = im.resize((max(W, round(im.width * r)), max(H, round(im.height * r))), Image.LANCZOS)
     a, b = int((im.width - W) * x), int((im.height - H) * y)
     return im.crop((a, b, a + W, b + H))
 
 
-def base_de(C, pl):
-    """La imagen de fondo de una placa, sin retocar. None si va color liso."""
-    if pl.get("imagen"):
-        p = C["ruta"](pl["imagen"])
+def background_source(C, card):
+    """The background image of a card, untouched. None when it is a plain color."""
+    if card.get("imagen"):
+        p = C["ruta"](card["imagen"])
         if not os.path.exists(p):
-            sys.exit(f"No encuentro la imagen {pl['imagen']}")
+            sys.exit(f"No encuentro la imagen {card['imagen']}")
         with Image.open(p) as im:
             return ImageOps.exif_transpose(im).convert("RGB")
-    if pl.get("segundo") is not None:
+    if card.get("segundo") is not None:
         if not C.get("video"):
             sys.exit("Una placa pide un cuadro del video, pero el config no tiene «video»")
-        return video_frame(C["video"], float(pl["segundo"]))
+        return video_frame(C["video"], float(card["segundo"]))
     return None
 
 
-# ---------- carrusel ----------
-def fondo_carrusel(C, pl, tinte=None, difuso=True):
+# ---------- carousel ----------
+def carousel_background(C, card, tint=None, blurred=True):
     W, H = C["tam"]
-    est = C["estilo"]
-    color = Image.new("RGB", (W, H), rgb(est["fondo"]))
-    im = base_de(C, pl)
+    style = C["estilo"]
+    color = Image.new("RGB", (W, H), rgb(style["fondo"]))
+    im = background_source(C, card)
     if im is None:
         return color
-    im = cubrir(im, W, H, pl.get("encuadre"))
-    if difuso:
+    im = cover_crop(im, W, H, card.get("encuadre"))
+    if blurred:
         im = im.filter(ImageFilter.GaussianBlur(2))
-    return Image.blend(im, color, est["tinte"] if tinte is None else tinte)
+    return Image.blend(im, color, style["tinte"] if tint is None else tint)
 
 
-def medir_rico(d, parrafo, s, ancho):
-    """Reparte el texto en renglones. Devuelve [[(trozo, bold), …], …]. Cada trozo lleva su espacio, si lo tiene: así la coma no se separa."""
-    reg, neg = tipografia("Medium", s), tipografia("Bold", s)
-    lineas, cur, x = [], [], 0.0
-    for t, b in partes(parrafo):
-        for trozo in re.findall(r"\S+\s*|\s+", t):
-            f = neg if b else reg
-            if cur and x + d.textlength(trozo.rstrip(), font=f) > ancho:
-                lineas.append(cur)
+def wrap_rich_text(d, paragraph, s, width):
+    """Wraps the text into lines. Returns [[(chunk, bold), …], …]. Each chunk keeps its trailing space, if any, so a comma never gets split off."""
+    regular_font, bold_font = poppins_font("Medium", s), poppins_font("Bold", s)
+    lines, cur, x = [], [], 0.0
+    for t, b in rich_segments(paragraph):
+        for chunk in re.findall(r"\S+\s*|\s+", t):
+            f = bold_font if b else regular_font
+            if cur and x + d.textlength(chunk.rstrip(), font=f) > width:
+                lines.append(cur)
                 cur, x = [], 0.0
-            cur.append((trozo, b))
-            x += d.textlength(trozo, font=f)
+            cur.append((chunk, b))
+            x += d.textlength(chunk, font=f)
     if cur:
-        lineas.append(cur)
-    return lineas
+        lines.append(cur)
+    return lines
 
 
-def tarjeta(img, y, parrafo, s, C):
+def draw_card(img, y, paragraph, s, C):
     d = ImageDraw.Draw(img)
     W = img.width
     pad = int(s)
-    lineas = medir_rico(d, parrafo, s, W - 2 * MARGEN - 2 * pad)
-    alto = int(s * 1.32)
-    fin = y + 2 * pad + alto * len(lineas) - int(s * 0.2)
-    d.rounded_rectangle([MARGEN, y, W - MARGEN, fin], radius=28, fill=(255, 255, 255))
-    tinta = rgb(C["estilo"]["tinta"])
+    lines = wrap_rich_text(d, paragraph, s, W - 2 * MARGIN - 2 * pad)
+    line_height = int(s * 1.32)
+    bottom = y + 2 * pad + line_height * len(lines) - int(s * 0.2)
+    d.rounded_rectangle([MARGIN, y, W - MARGIN, bottom], radius=28, fill=(255, 255, 255))
+    ink = rgb(C["estilo"]["tinta"])
     yy = y + pad
-    for ln in lineas:
-        x = MARGEN + pad
-        for trozo, b in ln:
-            f = tipografia("Bold" if b else "Medium", s)
-            d.text((x, yy), trozo, font=f, fill=tinta)
-            x += d.textlength(trozo, font=f)
-        yy += alto
-    return fin
+    for ln in lines:
+        x = MARGIN + pad
+        for chunk, b in ln:
+            f = poppins_font("Bold" if b else "Medium", s)
+            d.text((x, yy), chunk, font=f, fill=ink)
+            x += d.textlength(chunk, font=f)
+        yy += line_height
+    return bottom
 
 
-def tarjeta_imagen(img, y, ruta, C):
+def draw_image_card(img, y, path, C):
     W, H = img.size
-    with Image.open(C["ruta"](ruta)) as im:
+    with Image.open(C["ruta"](path)) as im:
         im = ImageOps.exif_transpose(im).convert("RGB")
-    ancho = W - 2 * MARGEN
-    alto = min(round(im.height * ancho / im.width), H - y - 130)
-    im = cubrir(im, ancho, alto, (0.5, 0.5))
-    mascara = Image.new("L", (ancho, alto), 0)
-    ImageDraw.Draw(mascara).rounded_rectangle([0, 0, ancho - 1, alto - 1], radius=28, fill=255)
-    img.paste(im, (MARGEN, y), mascara)
-    return y + alto
+    width = W - 2 * MARGIN
+    height = min(round(im.height * width / im.width), H - y - 130)
+    im = cover_crop(im, width, height, (0.5, 0.5))
+    mask = Image.new("L", (width, height), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, width - 1, height - 1], radius=28, fill=255)
+    img.paste(im, (MARGIN, y), mask)
+    return y + height
 
 
-def titulo_izq(img, lineas, y, C):
+def draw_left_title(img, lines, y, C):
     d = ImageDraw.Draw(img)
-    ancho = img.width - 2 * MARGEN
+    width = img.width - 2 * MARGIN
     s = 104
-    while s > 56 and max(d.textlength(str(l).replace("*", ""), font=fuente_titulo(C, s)) for l in lineas) > ancho:
+    while s > 56 and max(d.textlength(str(l).replace("*", ""), font=title_font(C, s)) for l in lines) > width:
         s -= 4
-    for l in lineas:
-        x = MARGEN
-        for t, b in partes(l):
-            f = fuente_titulo(C, s)
+    for l in lines:
+        x = MARGIN
+        for t, b in rich_segments(l):
+            f = title_font(C, s)
             d.text((x, y), t, font=f, fill=rgb(C["estilo"]["acento"]) if b else rgb(C["estilo"]["texto"]))
             x += d.textlength(t, font=f)
         y += int(s * 1.04)
     return y
 
 
-def centrado(img, lineas, y, s, C, titulo=False, color=None):
-    """Renglones centrados. Lo resaltado va en el color de acento. Devuelve la altura final."""
+def draw_centered(img, lines, y, s, C, is_title=False, color=None):
+    """Centered lines, with the highlighted parts in the accent color. Returns the final y."""
     d = ImageDraw.Draw(img)
     W = img.width
     color = color or rgb(C["estilo"]["texto"])
-    hacer = (lambda b, t: fuente_titulo(C, t, 800)) if titulo else (lambda b, t: tipografia("Bold" if b else "Medium", t))
-    while s > 28 and max(sum(d.textlength(t, font=hacer(b, s)) for t, b in partes(l)) for l in lineas) > W - 2 * MARGEN:
+    font_for = (lambda b, t: title_font(C, t, 800)) if is_title else (lambda b, t: poppins_font("Bold" if b else "Medium", t))
+    while s > 28 and max(sum(d.textlength(t, font=font_for(b, s)) for t, b in rich_segments(l)) for l in lines) > W - 2 * MARGIN:
         s -= 2
-    for l in lineas:
-        ps = partes(l)
-        x = (W - sum(d.textlength(t, font=hacer(b, s)) for t, b in ps)) / 2
-        for t, b in ps:
-            f = hacer(b, s)
+    for l in lines:
+        segments = rich_segments(l)
+        x = (W - sum(d.textlength(t, font=font_for(b, s)) for t, b in segments)) / 2
+        for t, b in segments:
+            f = font_for(b, s)
             d.text((x, y), t, font=f, fill=rgb(C["estilo"]["acento"]) if b else color)
             x += d.textlength(t, font=f)
         y += int(s * 1.25)
     return y
 
 
-def pie(img, i, n, C):
+def draw_footer(img, i, n, C):
     d = ImageDraw.Draw(img)
     W, H = img.size
-    f = tipografia("Medium", 28)
-    blanco = rgb(C["estilo"]["texto"])
+    f = poppins_font("Medium", 28)
+    white = rgb(C["estilo"]["texto"])
     if C["estilo"].get("cuenta"):
-        d.text((MARGEN, H - 70), C["estilo"]["cuenta"], font=f, fill=blanco, anchor="ls")
-    d.text((W - MARGEN, H - 70), f"{i}/{n}", font=f, fill=blanco, anchor="rs")
+        d.text((MARGIN, H - 70), C["estilo"]["cuenta"], font=f, fill=white, anchor="ls")
+    d.text((W - MARGIN, H - 70), f"{i}/{n}", font=f, fill=white, anchor="rs")
 
 
-def placa_carrusel(C, pl, i, n):
-    tipo = pl.get("tipo", "texto")
+def draw_carousel_card(C, card, i, n):
+    kind = card.get("tipo", "texto")
     W, H = C["tam"]
-    if tipo == "portada":
-        img = fondo_carrusel(C, pl, tinte=0.2, difuso=False)
-        # el texto va abajo, sobre un degradé del color de fondo, para que la cara quede a la vista arriba
-        alfa = Image.new("L", (1, H))
-        for fila in range(H):
-            alfa.putpixel((0, fila), round(250 * min(1.0, max(0.0, (fila - H * 0.42) / (H * 0.24)))))
-        tapa = Image.new("RGB", (W, H), rgb(C["estilo"]["fondo"]))
-        img.paste(tapa, (0, 0), alfa.resize((W, H)))
-        alto_estimado = 70 * bool(pl.get("antetitulo")) + 110 * len(pl.get("titulo") or []) + 76 * len(pl.get("bajada") or [])
-        y = H - 110 - alto_estimado
-        if pl.get("antetitulo"):
-            y = centrado(img, [pl["antetitulo"]], y, 40, C, color=(170, 215, 255)) + 14
-        y = centrado(img, pl.get("titulo") or [], y, 96, C, titulo=True) + 14
-        centrado(img, pl.get("bajada") or [], y, 54, C)
-    elif tipo == "cierre":
-        img = fondo_carrusel(C, pl)
-        alto_estimado = 130 * len(pl.get("titulo") or []) + 170 + 90 * len(pl.get("bajada") or [])
-        y = (H - alto_estimado) // 2
-        y = centrado(img, pl.get("titulo") or [], y, 104, C, titulo=True)
-        if pl.get("palabra"):
-            y = centrado(img, [f"*“{pl['palabra']}”*"], y, 128, C, titulo=True) + 24
-        centrado(img, pl.get("bajada") or [], y, 58, C)
-        pie(img, i, n, C)
-    elif tipo == "foto":
-        base = base_de(C, pl)
-        img = cubrir(base, W, H, pl.get("encuadre")) if base else Image.new("RGB", (W, H), rgb(C["estilo"]["fondo"]))
+    if kind == "portada":
+        img = carousel_background(C, card, tint=0.2, blurred=False)
+        # the text goes at the bottom, over a gradient of the background color, so the face stays visible at the top
+        alpha = Image.new("L", (1, H))
+        for row in range(H):
+            alpha.putpixel((0, row), round(250 * min(1.0, max(0.0, (row - H * 0.42) / (H * 0.24)))))
+        cover = Image.new("RGB", (W, H), rgb(C["estilo"]["fondo"]))
+        img.paste(cover, (0, 0), alpha.resize((W, H)))
+        estimated_height = 70 * bool(card.get("antetitulo")) + 110 * len(card.get("titulo") or []) + 76 * len(card.get("bajada") or [])
+        y = H - 110 - estimated_height
+        if card.get("antetitulo"):
+            y = draw_centered(img, [card["antetitulo"]], y, 40, C, color=(170, 215, 255)) + 14
+        y = draw_centered(img, card.get("titulo") or [], y, 96, C, is_title=True) + 14
+        draw_centered(img, card.get("bajada") or [], y, 54, C)
+    elif kind == "cierre":
+        img = carousel_background(C, card)
+        estimated_height = 130 * len(card.get("titulo") or []) + 170 + 90 * len(card.get("bajada") or [])
+        y = (H - estimated_height) // 2
+        y = draw_centered(img, card.get("titulo") or [], y, 104, C, is_title=True)
+        if card.get("palabra"):
+            y = draw_centered(img, [f"*“{card['palabra']}”*"], y, 128, C, is_title=True) + 24
+        draw_centered(img, card.get("bajada") or [], y, 58, C)
+        draw_footer(img, i, n, C)
+    elif kind == "foto":
+        base = background_source(C, card)
+        img = cover_crop(base, W, H, card.get("encuadre")) if base else Image.new("RGB", (W, H), rgb(C["estilo"]["fondo"]))
         d = ImageDraw.Draw(img)
-        lineas = pl.get("texto") or []
-        f = tipografia("Bold", 46)
-        y = H - 150 - 76 * len(lineas)
-        for l in lineas:
-            limpio = str(l).replace("*", "")
-            w = d.textlength(limpio, font=f)
+        lines = card.get("texto") or []
+        f = poppins_font("Bold", 46)
+        y = H - 150 - 76 * len(lines)
+        for l in lines:
+            plain = str(l).replace("*", "")
+            w = d.textlength(plain, font=f)
             d.rounded_rectangle([(W - w) / 2 - 26, y - 8, (W + w) / 2 + 26, y + 66], radius=18, fill=(255, 255, 255))
-            d.text(((W - w) / 2, y), limpio, font=f, fill=rgb(C["estilo"]["tinta"]))
+            d.text(((W - w) / 2, y), plain, font=f, fill=rgb(C["estilo"]["tinta"]))
             y += 76
-        pie(img, i, n, C)
+        draw_footer(img, i, n, C)
     else:
-        for s in (36, 34, 32, 30, 28):   # si no entra, se achica
-            img = fondo_carrusel(C, pl)
-            y = titulo_izq(img, pl.get("titulo") or [], 130, C) + 26
-            for t in pl.get("tarjetas") or []:
-                y = tarjeta(img, y, t, s, C) + 22
-            if pl.get("imagen_tarjeta"):
-                y = tarjeta_imagen(img, y, pl["imagen_tarjeta"], C) + 22
+        for s in (36, 34, 32, 30, 28):   # shrink until it fits
+            img = carousel_background(C, card)
+            y = draw_left_title(img, card.get("titulo") or [], 130, C) + 26
+            for t in card.get("tarjetas") or []:
+                y = draw_card(img, y, t, s, C) + 22
+            if card.get("imagen_tarjeta"):
+                y = draw_image_card(img, y, card["imagen_tarjeta"], C) + 22
             if y < H - 110:
                 break
         else:
             print(f"⚠️  Placa {i}: el texto no entra. Una idea por placa: pasá parte a otra placa.")
-        pie(img, i, n, C)
+        draw_footer(img, i, n, C)
     p = os.path.join(C["salida"], f"placa_{i:02d}.png")
     img.save(p)
     return p
 
 
-# ---------- historias ----------
-def capa_historia(C, pl, luma_fondo):
-    """Lo que va encima del fondo: el degradé oscuro detrás del texto y el texto, en una capa transparente."""
+# ---------- stories ----------
+def story_overlay(C, card, background_luma):
+    """What goes over the background: the dark gradient behind the text and the text, on a transparent layer."""
     W, H = C["tam"]
-    lineas = pl.get("texto") or []
-    y = Y_HISTORIAS.get(pl.get("posicion", "arriba"), Y_HISTORIAS["arriba"])
-    capa = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    claro = luma_fondo > 150
-    conf = {**reel.DEFAULTS, "hook": lineas, "hook_y": y, "hook_color": "red" if pl.get("tono") == "negativo" else "green",
-            "boxed": bool(pl.get("caja")) or (claro and pl.get("segundo") is None and pl.get("imagen") is None and pl.get("clip") is None)}
+    lines = card.get("texto") or []
+    y = STORY_TEXT_Y.get(card.get("posicion", "arriba"), STORY_TEXT_Y["arriba"])
+    overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    light_background = background_luma > 150
+    conf = {**reel.DEFAULTS, "hook": lines, "hook_y": y, "hook_color": "red" if card.get("tono") == "negativo" else "green",
+            "boxed": bool(card.get("caja")) or (light_background and card.get("segundo") is None and card.get("imagen") is None and card.get("clip") is None)}
     s = 92
-    while s > 44:   # el tamaño más grande que entre sin salirse de los costados
-        prueba = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        reel.draw_hook(prueba, {**conf, "hook_size": s})
-        caja = prueba.getbbox()
-        if caja and caja[2] - caja[0] <= 940:
+    while s > 44:   # the largest size that fits without spilling over the sides
+        trial = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        reel.draw_hook(trial, {**conf, "hook_size": s})
+        bbox = trial.getbbox()
+        if bbox and bbox[2] - bbox[0] <= 940:
             break
         s -= 4
     conf["hook_size"] = s
-    if not conf["boxed"] and (pl.get("segundo") is not None or pl.get("imagen") or pl.get("clip") is not None):
-        # degradé detrás del texto: contraste sin tapar la imagen
-        alto_texto = int(s * 1.25) * max(1, len(lineas))
-        banda = alto_texto / 2 + 220
-        alfa = Image.new("L", (1, H))
-        for fila in range(H):
-            k = max(0.0, 1 - abs(fila - y) / banda)
-            alfa.putpixel((0, fila), round(190 * min(1.0, k * 1.7)))
-        negro = Image.new("RGBA", (W, H), (0, 0, 0, 255))
-        negro.putalpha(alfa.resize((W, H)))
-        capa.alpha_composite(negro)
-    reel.draw_hook(capa, conf)
-    return capa
+    if not conf["boxed"] and (card.get("segundo") is not None or card.get("imagen") or card.get("clip") is not None):
+        # gradient behind the text: contrast without hiding the image
+        text_height = int(s * 1.25) * max(1, len(lines))
+        band = text_height / 2 + 220
+        alpha = Image.new("L", (1, H))
+        for row in range(H):
+            k = max(0.0, 1 - abs(row - y) / band)
+            alpha.putpixel((0, row), round(190 * min(1.0, k * 1.7)))
+        black = Image.new("RGBA", (W, H), (0, 0, 0, 255))
+        black.putalpha(alpha.resize((W, H)))
+        overlay.alpha_composite(black)
+    reel.draw_hook(overlay, conf)
+    return overlay
 
 
-def placa_historia(C, pl, i):
+def draw_story_card(C, card, i):
     W, H = C["tam"]
-    if pl.get("clip") is not None:
+    if card.get("clip") is not None:
         if not C.get("video"):
             sys.exit("Una placa pide un tramo del video, pero el config no tiene «video»")
-        a, b = pl["clip"]
+        a, b = card["clip"]
         if os.path.abspath(C["video"]) == os.path.abspath(os.path.join(C["salida"], f"placa_{i:02d}.mp4")):
             sys.exit("La salida no puede ser el video original")
-        capa = capa_historia(C, pl, 0)
+        overlay = story_overlay(C, card, 0)
         p = os.path.join(C["salida"], f"placa_{i:02d}.mp4")
         with tempfile.TemporaryDirectory() as td:
             png = os.path.join(td, "capa.png")
-            capa.save(png)
+            overlay.save(png)
             r = subprocess.run([ff.ffmpeg(), "-v", "error", "-y", "-ss", f"{a}", "-to", f"{b}", "-i", C["video"], "-i", png, "-filter_complex",
                                 f"[0:v]fps=25,scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1[v];[v][1:v]overlay=0:0[o]",
                                 "-map", "[o]", "-map", "0:a?", "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
@@ -329,22 +329,22 @@ def placa_historia(C, pl, i):
         if r.returncode:
             sys.exit(f"Falló el tramo de la placa {i}: {r.stderr[-600:]}")
         return p
-    base = base_de(C, pl)
+    base = background_source(C, card)
     if base is None:
-        fondo = Image.new("RGB", (W, H), rgb(C["estilo"]["fondo"]))
+        background = Image.new("RGB", (W, H), rgb(C["estilo"]["fondo"]))
     else:
-        fondo = cubrir(base, W, H, pl.get("encuadre"))
-    luma = fondo.convert("L").resize((1, 1)).getpixel((0, 0))
-    capa = capa_historia(C, pl, luma)
-    img = fondo.convert("RGBA")
-    img.alpha_composite(capa)
+        background = cover_crop(base, W, H, card.get("encuadre"))
+    luma = background.convert("L").resize((1, 1)).getpixel((0, 0))
+    overlay = story_overlay(C, card, luma)
+    img = background.convert("RGBA")
+    img.alpha_composite(overlay)
     p = os.path.join(C["salida"], f"placa_{i:02d}.png")
     img.convert("RGB").save(p)
     return p
 
 
-# ---------- lo que sale además de las placas ----------
-def cuadro_de(p):
+# ---------- outputs besides the cards ----------
+def first_frame(p):
     if p.endswith(".png"):
         with Image.open(p) as im:
             return im.convert("RGB")
@@ -355,78 +355,78 @@ def cuadro_de(p):
             return im.convert("RGB")
 
 
-def hoja_de_placas(C, rutas):
+def contact_sheet(C, paths):
     W, H = C["tam"]
     a = 270
-    al = round(H * a / W)
-    cols = min(len(rutas), 5)
-    filas = math.ceil(len(rutas) / cols)
-    hoja = Image.new("RGB", (cols * (a + 10) + 10, filas * (al + 10) + 10), (40, 40, 40))
-    for i, p in enumerate(rutas):
-        hoja.paste(cuadro_de(p).resize((a, al), Image.LANCZOS), (10 + (i % cols) * (a + 10), 10 + (i // cols) * (al + 10)))
+    thumb_height = round(H * a / W)
+    cols = min(len(paths), 5)
+    rows = math.ceil(len(paths) / cols)
+    sheet = Image.new("RGB", (cols * (a + 10) + 10, rows * (thumb_height + 10) + 10), (40, 40, 40))
+    for i, p in enumerate(paths):
+        sheet.paste(first_frame(p).resize((a, thumb_height), Image.LANCZOS), (10 + (i % cols) * (a + 10), 10 + (i // cols) * (thumb_height + 10)))
     d = os.path.join(C["salida"], "hoja.jpg")
-    hoja.save(d, quality=88)
+    sheet.save(d, quality=88)
     return d
 
 
-def video_revision(C, rutas):
-    """Todas las placas en un video, para dejar los comentarios en Felia: cada placa son unos segundos."""
+def review_video(C, paths):
+    """All the cards in one video, to leave comments in Felia: each card lasts a few seconds."""
     W, H = C["tam"]
-    ent, cad = [], ""
-    for i, p in enumerate(rutas):
-        ent += ["-i", p] if p.endswith(".mp4") else ["-loop", "1", "-t", str(SEGUNDOS_REVISION), "-i", p]
-        cad += f"[{i}:v]fps=25,scale={W}:{H},setsar=1,format=yuv420p[v{i}];"
-    cad += "".join(f"[v{i}]" for i in range(len(rutas))) + f"concat=n={len(rutas)}:v=1:a=0[o]"
+    inputs, filter_graph = [], ""
+    for i, p in enumerate(paths):
+        inputs += ["-i", p] if p.endswith(".mp4") else ["-loop", "1", "-t", str(REVIEW_SECONDS), "-i", p]
+        filter_graph += f"[{i}:v]fps=25,scale={W}:{H},setsar=1,format=yuv420p[v{i}];"
+    filter_graph += "".join(f"[v{i}]" for i in range(len(paths))) + f"concat=n={len(paths)}:v=1:a=0[o]"
     d = os.path.join(C["salida"], "revision.mp4")
-    r = subprocess.run([ff.ffmpeg(), "-v", "error", "-y", *ent, "-filter_complex", cad, "-map", "[o]", "-c:v", "libx264", "-crf", "20", "-preset", "veryfast", "-movflags", "+faststart", d],
+    r = subprocess.run([ff.ffmpeg(), "-v", "error", "-y", *inputs, "-filter_complex", filter_graph, "-map", "[o]", "-c:v", "libx264", "-crf", "20", "-preset", "veryfast", "-movflags", "+faststart", d],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode:
         sys.exit(f"Falló el video de revisión: {r.stderr[-600:]}")
     return d
 
 
-def guia(C, rutas):
+def write_guide(C, paths):
     m = [f"# Cómo publicar: {C['formato']}", ""]
     if C.get("copy"):
         m += ["## Texto de la publicación", C["copy"], ""]
     m += ["## Orden", ""]
     t = 0.0
-    for i, (pl, p) in enumerate(zip(C["placas"], rutas), 1):
-        texto = " / ".join(str(x).replace("*", "") for x in (pl.get("texto") or pl.get("titulo") or []))
-        m.append(f"{i}. `{os.path.basename(p)}` (en revision.mp4 desde el segundo {t:.0f}): {texto}")
-        if pl.get("sticker"):
-            m.append(f"   - **Agregar en Instagram:** {pl['sticker']}")
-        if pl.get("nota"):
-            m.append(f"   - {pl['nota']}")
-        t += ff.duration(p) if p.endswith(".mp4") else SEGUNDOS_REVISION
+    for i, (card, p) in enumerate(zip(C["placas"], paths), 1):
+        text = " / ".join(str(x).replace("*", "") for x in (card.get("texto") or card.get("titulo") or []))
+        m.append(f"{i}. `{os.path.basename(p)}` (en revision.mp4 desde el segundo {t:.0f}): {text}")
+        if card.get("sticker"):
+            m.append(f"   - **Agregar en Instagram:** {card['sticker']}")
+        if card.get("nota"):
+            m.append(f"   - {card['nota']}")
+        t += ff.duration(p) if p.endswith(".mp4") else REVIEW_SECONDS
     d = os.path.join(C["salida"], "guia.md")
     with open(d, "w", encoding="utf-8") as f:
         f.write("\n".join(m) + "\n")
     return d
 
 
-def armar(ruta_config):
-    with open(ruta_config, encoding="utf-8") as f:
+def build(config_path):
+    with open(config_path, encoding="utf-8") as f:
         C = json.load(f)
-    if C.get("formato") not in TAMANOS:
+    if C.get("formato") not in SIZES:
         sys.exit("«formato» tiene que ser carrusel o historias")
     if not C.get("placas"):
         sys.exit("El config no tiene placas")
     if not C.get("salida"):
         sys.exit("El config no tiene «salida»")
-    base = os.path.dirname(os.path.abspath(ruta_config))
+    base = os.path.dirname(os.path.abspath(config_path))
 
-    def ruta(p):
+    def resolve_path(p):
         for x in (p, os.path.join(base, p)):
             if os.path.exists(x):
                 return x
         return p
 
-    C["ruta"] = ruta
-    C["tam"] = TAMANOS[C["formato"]]
-    C["estilo"] = {**ESTILO, **(C.get("estilo") or {})}
+    C["ruta"] = resolve_path
+    C["tam"] = SIZES[C["formato"]]
+    C["estilo"] = {**DEFAULT_STYLE, **(C.get("estilo") or {})}
     if C.get("video"):
-        C["video"] = ruta(C["video"])
+        C["video"] = resolve_path(C["video"])
         if not os.path.exists(C["video"]):
             sys.exit(f"No encuentro el video {C['video']}")
     if not os.path.isabs(C["salida"]) and not os.path.isdir(os.path.dirname(C["salida"]) or "."):
@@ -435,36 +435,36 @@ def armar(ruta_config):
     n = len(C["placas"])
     if C["formato"] == "carrusel" and n > 20:
         sys.exit("Instagram acepta hasta 20 placas en un carrusel")
-    rutas = []
-    for i, pl in enumerate(C["placas"], 1):
-        rutas.append(placa_carrusel(C, pl, i, n) if C["formato"] == "carrusel" else placa_historia(C, pl, i))
-        print(f"✔ {os.path.abspath(rutas[-1])}", flush=True)
-    print(f"✔ {os.path.abspath(hoja_de_placas(C, rutas))}  (miralas todas juntas acá)")
-    print(f"✔ {os.path.abspath(video_revision(C, rutas))}  (subí este a Felia)")
-    print(f"✔ {os.path.abspath(guia(C, rutas))}")
+    paths = []
+    for i, card in enumerate(C["placas"], 1):
+        paths.append(draw_carousel_card(C, card, i, n) if C["formato"] == "carrusel" else draw_story_card(C, card, i))
+        print(f"✔ {os.path.abspath(paths[-1])}", flush=True)
+    print(f"✔ {os.path.abspath(contact_sheet(C, paths))}  (miralas todas juntas acá)")
+    print(f"✔ {os.path.abspath(review_video(C, paths))}  (subí este a Felia)")
+    print(f"✔ {os.path.abspath(write_guide(C, paths))}")
 
 
-def cuadros(video, salida, cantidad):
-    """Hoja con cuadros del video y su segundo escrito, para elegir los fondos mirándolos."""
+def frames_sheet(video, output_dir, count):
+    """Contact sheet of video frames labeled with their second, to pick backgrounds by looking at them."""
     if not os.path.exists(video):
         sys.exit(f"No encuentro el video {video}")
-    os.makedirs(salida, exist_ok=True)
+    os.makedirs(output_dir, exist_ok=True)
     dur = ff.duration(video)
-    a, al, cols = 240, 240, 6
-    filas = math.ceil(cantidad / cols)
-    hoja = Image.new("RGB", (cols * (a + 8) + 8, filas * (al + 8) + 8), (30, 30, 30))
-    d = ImageDraw.Draw(hoja)
-    f = tipografia("Bold", 22)
-    for i in range(cantidad):
-        t = dur * (i + 0.5) / cantidad
+    a, thumb_height, cols = 240, 240, 6
+    rows = math.ceil(count / cols)
+    sheet = Image.new("RGB", (cols * (a + 8) + 8, rows * (thumb_height + 8) + 8), (30, 30, 30))
+    d = ImageDraw.Draw(sheet)
+    f = poppins_font("Bold", 22)
+    for i in range(count):
+        t = dur * (i + 0.5) / count
         c = video_frame(video, t)
-        c.thumbnail((a, al), Image.LANCZOS)
-        x, y = 8 + (i % cols) * (a + 8), 8 + (i // cols) * (al + 8)
-        hoja.paste(c, (x + (a - c.width) // 2, y + (al - c.height) // 2))
+        c.thumbnail((a, thumb_height), Image.LANCZOS)
+        x, y = 8 + (i % cols) * (a + 8), 8 + (i // cols) * (thumb_height + 8)
+        sheet.paste(c, (x + (a - c.width) // 2, y + (thumb_height - c.height) // 2))
         d.rectangle([x, y, x + 96, y + 30], fill=(0, 0, 0))
         d.text((x + 6, y + 2), f"{t:.1f} s", font=f, fill=(255, 255, 255))
-    p = os.path.join(salida, "hoja_de_cuadros.jpg")
-    hoja.save(p, quality=86)
+    p = os.path.join(output_dir, "hoja_de_cuadros.jpg")
+    sheet.save(p, quality=86)
     print(f"✔ {os.path.abspath(p)}")
 
 
@@ -479,6 +479,6 @@ if __name__ == "__main__":
     a2.add_argument("config")
     a = ap.parse_args()
     if a.cmd == "cuadros":
-        cuadros(a.video, a.salida, a.cantidad)
+        frames_sheet(a.video, a.salida, a.cantidad)
     else:
-        armar(a.config)
+        build(a.config)
