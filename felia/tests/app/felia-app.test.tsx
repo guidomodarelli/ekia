@@ -6,7 +6,7 @@
  */
 import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
 import { createMemoryHistory } from "@tanstack/solid-router";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { FeliaApp } from "../../web/src/app/felia-app.tsx";
 import { DOCK_ROOT_ID } from "../../web/src/attentive-dock/styles.ts";
@@ -76,6 +76,17 @@ describe("FeliaApp", () => {
 
     cleanup();
     expect(document.getElementById(DOCK_ROOT_ID)).toBeNull();
+  });
+
+  it("asks Felia for «Claude atento» through the app's own client, the same Felia the pages talk to", async () => {
+    localStorage.setItem("felia_token", "local");
+    mountAt("/prueba-app", felia.baseUrl);
+
+    await vi.waitFor(() =>
+      expect(felia.requests).toContainEqual(
+        expect.objectContaining({ method: "GET", path: "/api/atento", authorization: "Bearer local" }),
+      ),
+    );
   });
 
   it("shows the not-found page for an address the app does not have", async () => {

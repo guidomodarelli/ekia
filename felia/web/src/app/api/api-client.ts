@@ -95,14 +95,18 @@ function serverMessageOf(parsedBody: unknown): string | null {
 export function createApiClient({ baseUrl = "" }: ApiClientOptions = {}): ApiClient {
   async function request<T>(method: ApiMethod, path: string, body?: unknown): Promise<T> {
     const headers: Record<string, string> = { authorization: `Bearer ${readToken()}` };
-    if (body !== undefined) headers["content-type"] = "application/json";
+    // A Blob (the dictation's audio) goes as is, with its own type; anything else, as JSON.
+    const isBlob = body instanceof Blob;
+    if (body !== undefined) headers["content-type"] = isBlob ? body.type || "application/octet-stream" : "application/json";
     let response: Response;
     try {
+      // the Blob's bytes, not the Blob: any fetch takes an ArrayBuffer, whichever Blob the page made
+      const payload = isBlob ? await body.arrayBuffer() : JSON.stringify(body);
       response = await fetch(baseUrl + path, {
         method,
         headers,
         cache: "no-store", // like the old pages: going back must not show a stale answer
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        ...(body === undefined ? {} : { body: payload }),
       });
     } catch (networkError) {
       throw new ApiError({

@@ -15,6 +15,7 @@ describe("createApiClient", () => {
       "GET /api/roto": { status: 200, body: "<html>no es JSON</html>" },
       "GET /api/falla": { status: 500, body: { error: "R2 no respondió" }, headers: { "cf-ray": "8f00abc-EZE" } },
       "PATCH /api/meta/abc1234567": { status: 200, body: { ok: true } },
+      "POST /api/dictate": { status: 200, body: { text: "hola" } },
     });
   });
 
@@ -28,13 +29,23 @@ describe("createApiClient", () => {
 
     await expect(api.get("/api/me")).resolves.toEqual({ email: "local", name: "Guido" });
 
-    expect(felia.requests.at(-1)).toEqual({ method: "GET", path: "/api/me", authorization: "Bearer local" });
+    expect(felia.requests.at(-1)).toMatchObject({ method: "GET", path: "/api/me", authorization: "Bearer local" });
   });
 
   it("sends a JSON body with the method it was given", async () => {
     const api = createApiClient({ baseUrl: felia.baseUrl });
 
     await expect(api.send("PATCH", "/api/meta/abc1234567", { title: "Nuevo" })).resolves.toEqual({ ok: true });
+  });
+
+  it("sends a Blob (the dictation's audio) as is, with its own type, not as JSON", async () => {
+    const api = createApiClient({ baseUrl: felia.baseUrl });
+
+    await expect(api.send("POST", "/api/dictate", new Blob(["audio"], { type: "audio/webm" }))).resolves.toEqual({
+      text: "hola",
+    });
+
+    expect(felia.requests.at(-1)).toMatchObject({ contentType: "audio/webm", body: "audio" });
   });
 
   it("turns Felia's error answer into an ApiError with the server message, the route and the status", async () => {
