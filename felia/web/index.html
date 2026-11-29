@@ -76,7 +76,7 @@
   .bulk .x{background:none;color:rgba(241,240,247,.7)}.bulk .x:hover{background:rgba(241,240,247,.1);color:#fff}
   @media (max-width:640px){.bulk{bottom:10px;padding:8px}.bulk button span.t{display:none}.bulk .cnt{width:100%;text-align:center;margin:0 0 4px}}
   /* ---- menús y diálogos propios ---- */
-  .menu{position:fixed;z-index:70;min-width:200px;max-height:min(420px,70vh);overflow:auto;padding:6px;border:1px solid #d7d6e4;border-radius:12px;background:#fff;box-shadow:0 18px 44px -12px rgba(18,18,21,.3)}
+  .menu{position:fixed;z-index:70;min-width:200px;max-height:min(420px,70svh);overflow:auto;padding:6px;border:1px solid #d7d6e4;border-radius:12px;background:#fff;box-shadow:0 18px 44px -12px rgba(18,18,21,.3)}
   .menu button{display:flex;width:100%;align-items:center;gap:10px;padding:8px 10px;border:0;border-radius:8px;background:none;color:#121215;font:400 14px 'Bricolage Grotesque',system-ui,sans-serif;text-align:left;cursor:pointer}
   .menu button:hover,.menu button:focus-visible{background:#e8e8f1;outline:none}
   .menu button svg{width:16px;height:16px;flex:none;color:#4b4a59}
@@ -101,7 +101,7 @@
   .pv .wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:rgba(241,240,247,.6);font-size:13px}
   .sheet.wide{max-width:640px}
   .recui{position:fixed;inset:0;z-index:45;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:#0d0d0f;color:#f1f0f7}
-  .recui video{max-width:min(1100px,100%);max-height:calc(100vh - 230px);border-radius:12px;background:#000;box-shadow:0 30px 80px -20px rgba(0,0,0,.6)}
+  .recui video{max-width:min(1100px,100%);max-height:calc(100svh - 230px);border-radius:12px;background:#000;box-shadow:0 30px 80px -20px rgba(0,0,0,.6)}
   .recui .ttl{margin:0;font:400 40px/1.1 'Bricolage Grotesque',system-ui,sans-serif;color:#f1f0f7}
   .recui.mon video{display:none}.recui.mon{gap:28px}
   .recui .msg{max-width:520px;text-align:center;font-size:14px;line-height:1.5;color:rgba(241,240,247,.65)}
@@ -168,7 +168,7 @@
   .ql .qlk{font:400 11px 'Bricolage Grotesque',system-ui,sans-serif;color:rgba(241,240,247,.55);white-space:nowrap}
   .ql .qlx{width:32px;height:32px;flex:none;border:0;border-radius:8px;background:rgba(241,240,247,.1);color:#f1f0f7;font-size:20px;line-height:1;cursor:pointer}
   .ql .qlx:hover{background:rgba(241,240,247,.2)}
-  .ql video{display:block;width:100%;max-height:calc(100vh - 110px);border-radius:10px;background:#000}
+  .ql video{display:block;width:100%;max-height:calc(100svh - 110px);border-radius:10px;background:#000}
   @media (max-width:640px){.ql .qlk{display:none}}
 </style></head>
 <body class="min-h-screen">
@@ -253,7 +253,7 @@
 <div class="modal" id="trash" hidden role="dialog" aria-modal="true" aria-labelledby="trashH"><div class="sheet" style="max-width:34rem">
   <div class="flex items-start justify-between gap-4"><h2 class="font-serif text-3xl" id="trashH">Papelera</h2><button type="button" class="btn-line px-3 py-1.5 text-xs" id="trashClose">Cerrar</button></div>
   <p class="mt-2 text-sm leading-relaxed text-ink-soft" id="trashP"></p>
-  <ul class="mt-3 divide-y divide-line overflow-y-auto" style="max-height:60vh" id="trashList"></ul>
+  <ul class="mt-3 divide-y divide-line overflow-y-auto" style="max-height:60svh" id="trashList"></ul>
 </div></div>
 <div class="modal" id="dlg" hidden><div class="sheet max-w-sm">
   <h2 class="font-serif text-3xl" id="dlgH"></h2>

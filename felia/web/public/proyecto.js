@@ -40,7 +40,7 @@
   const css = `
   .dp-bg{position:fixed;inset:0;z-index:80;background:rgba(18,18,21,.42);display:grid;place-items:center;padding:16px;opacity:0;transition:opacity .18s}
   .dp-bg.on{opacity:1}
-  .dp{width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#fff;border-radius:18px;box-shadow:0 30px 80px -20px rgba(18,18,21,.45);padding:26px 26px 20px;font-family:'Bricolage Grotesque',system-ui,sans-serif;color:#121215;transform:translateY(10px) scale(.985);transition:transform .2s cubic-bezier(.2,.8,.3,1)}
+  .dp{width:min(560px,100%);max-height:calc(100svh - 32px);overflow:auto;background:#fff;border-radius:18px;box-shadow:0 30px 80px -20px rgba(18,18,21,.45);padding:26px 26px 20px;font-family:'Bricolage Grotesque',system-ui,sans-serif;color:#121215;transform:translateY(10px) scale(.985);transition:transform .2s cubic-bezier(.2,.8,.3,1)}
   .dp-bg.on .dp{transform:none}
   @media (prefers-reduced-motion:reduce){.dp-bg,.dp{transition:none}}
   .dp .lbl{font:500 11px 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#7b798e}
