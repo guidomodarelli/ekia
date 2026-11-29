@@ -1,0 +1,26 @@
+/* An error line, not a card: a red rule on the left and the text (no cards, Guido 29/11/2026). */
+.notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 16px 0;
+  padding: 4px 0 4px 14px;
+  border-left: 3px solid #d64545;
+}
+
+.title {
+  margin: 0;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.detail {
+  margin: 0;
+  max-width: 560px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #55546a;
+  overflow-wrap: anywhere;
+}

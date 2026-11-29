@@ -85,6 +85,37 @@ class ViteBuildTests(unittest.TestCase):
         self.assertIn("<head>", review_page)   # the server injects its local script right after it
         self.assertFalse(os.path.exists(os.path.join(out_dir, "assets")))
 
+    def test_builds_the_solid_app_with_fixed_names_and_the_head_marks_for_the_server(self):
+        """The Solid app (web/felia-app.html + web/src/app) lands in dist next to the old pages: its scripts under
+        felia-app/ with fixed names (no hashed assets/), and the felia:head marks the server replaces kept as is."""
+        out_dir = os.path.join(self.workspace, "dist")
+        result = felia_build.build_and_sync(ff.FELIA_WEB, out_dir)
+
+        shell = read(out_dir, "felia-app.html")
+        self.assertIn("<!--felia:head-->", shell, "ERROR: dist/felia-app.html perdió la marca <!--felia:head-->. POR QUÉ: "
+                      "el servidor arma ahí el <title> y la vista previa de cada ruta. CÓMO: dejala en web/felia-app.html.")
+        self.assertIn("<!--/felia:head-->", shell)
+        self.assertIn("<head>", shell)   # the server injects its local script right after it
+        self.assertIn('src="/comun.js"', shell)
+        self.assertRegex(shell, r'<script type="module" crossorigin src="/felia-app/felia-app\.js"></script>')
+        self.assertIn("felia-app/felia-app.js", result["changed"])
+        self.assertTrue(any(path.startswith("felia-app/") and path.endswith(".css") for path in result["changed"]),
+                        result["changed"])
+        self.assertEqual(result["changed"][-1], "_worker.js")
+        self.assertFalse(os.path.exists(os.path.join(out_dir, "assets")))
+
+    def test_builds_the_solid_app_from_a_copy_outside_felia(self):
+        """felia.py sandbox and the integration tests build a copy of web/ in a temporary folder: the app's packages
+        (solid-js, TanStack) still come from felia/node_modules."""
+        web_copy = os.path.join(self.workspace, "copia", "web")
+        shutil.copytree(ff.FELIA_WEB, web_copy)
+        out_dir = os.path.join(self.workspace, "copia", "dist")
+
+        result = felia_build.build_and_sync(web_copy, out_dir)
+
+        self.assertIn("felia-app/felia-app.js", result["changed"])
+        self.assertIn("La app de Felia anda", read(out_dir, "felia-app/felia-app.js"))
+
     def test_a_failed_build_leaves_the_served_folder_as_it_was(self):
         web_dir = os.path.join(self.workspace, "web")
         write(web_dir, "index.html", '<!doctype html><html><head><script type="module" src="/src/no-existe.ts"></script></head></html>')
