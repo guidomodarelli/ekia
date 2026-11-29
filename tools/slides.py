@@ -1,8 +1,8 @@
 """Carruseles e historias de Instagram a partir de un video: dibuja las placas con tu estética. Lo usa la skill carruseles-e-historias.
 
-  python placas.py cuadros "video.mp4" --salida "<carpeta>" [--cantidad 24]
+  python slides.py frames "video.mp4" --output "<carpeta>" [--count 24]
       Deja hoja_de_cuadros.jpg: cuadros del video con su segundo escrito, para elegir los fondos mirándolos.
-  python placas.py armar config.json
+  python slides.py build config.json
       Dibuja las placas (placa_01.png…; las que usan un tramo de video salen .mp4), y además:
       hoja.jpg (todas juntas), revision.mp4 (para subir a Felia y dejar feedback) y guia.md (cómo publicarlas).
 
@@ -469,16 +469,16 @@ def frames_sheet(video, output_dir, count):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sp = ap.add_subparsers(dest="cmd", required=True)
-    a1 = sp.add_parser("cuadros")
-    a1.add_argument("video")
-    a1.add_argument("--salida", required=True)
-    a1.add_argument("--cantidad", type=int, default=24)
-    a2 = sp.add_parser("armar")
-    a2.add_argument("config")
-    a = ap.parse_args()
-    if a.cmd == "cuadros":
-        frames_sheet(a.video, a.salida, a.cantidad)
+    parser = argparse.ArgumentParser(prog="slides.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True, metavar="COMANDO")
+    frames_parser = commands.add_parser("frames", help="hoja de cuadros del video, para elegir los fondos")
+    frames_parser.add_argument("video")
+    frames_parser.add_argument("--output", required=True, help="carpeta donde dejar la hoja")
+    frames_parser.add_argument("--count", type=int, default=24, help="cuántos cuadros (24 por defecto)")
+    build_parser = commands.add_parser("build", help="dibuja las placas de un config.json")
+    build_parser.add_argument("config")
+    options = parser.parse_args()
+    if options.command == "frames":
+        frames_sheet(options.video, options.output, options.count)
     else:
-        build(a.config)
+        build(options.config)
