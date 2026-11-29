@@ -1,5 +1,8 @@
 // Felia (Editar con IA course version): library, review, scripts and Contenido a escala. It runs only on your computer (wrangler + local R2).
 import APP_ROUTES from "./app-routes.json";   // the routes already in the Solid app (wrangler bundles it with the server)
+// Which server this is (written by `vite build`, vite-plugins/server-build.ts): felia.py build asks GET /api/server-build
+// to know when wrangler is already serving the new server, and only then removes the files that are gone.
+import SERVER_BUILD from "./server-build.json";
 const json =(d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 10);
 const ok = id => /^[a-f0-9]{10}$/.test(id || "");
@@ -1009,6 +1012,7 @@ export default {
       const o = req.headers.get("origin");
       if (o && o !== url.origin && !["GET", "HEAD"].includes(req.method)) return json({ error: "origen no permitido" }, 403);
     }
+    if (p === "/api/server-build") return json(SERVER_BUILD);
     // ---- the reels Studio is no longer in Felia: it was replaced by the new Studio (stories and carousels) ----
     const user = await userFrom(req, env), authed = !!user;
     if (p === "/api/login" && req.method === "POST") {

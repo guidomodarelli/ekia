@@ -813,5 +813,91 @@ class FeliaPhoneDoorTests(unittest.TestCase):
                          "ERROR: el ícono de inicio del celu no arranca en Lite con el código. CÓMO: manifest() en tools/phone.py.")
 
 
+OLD_PAGE_ROUTE = "/pagina-vieja"   # a page the first server serves as a file and the rebuilt one with the Solid app
+
+
+def add_old_page(web_dir):
+    """An old page (web/pagina-vieja.html) the server serves from its file, like the pages before they moved to Solid."""
+    with open(os.path.join(web_dir, OLD_PAGE_ROUTE.strip("/") + ".html"), "w", encoding="utf-8") as page:
+        page.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Página vieja</title></head>'
+                   '<body>La página vieja</body></html>')
+
+
+def move_old_page_to_the_app(web_dir):
+    """What a migration does: the old page goes away and its route joins web/public/app-routes.json."""
+    os.remove(os.path.join(web_dir, OLD_PAGE_ROUTE.strip("/") + ".html"))
+    routes_path = os.path.join(web_dir, "public", felia_build.APP_ROUTES_FILE)
+    with open(routes_path, encoding="utf-8") as handle:
+        routes = json.load(handle)
+    routes["routes"].append({"path": OLD_PAGE_ROUTE, "title": "Página vieja"})
+    with open(routes_path, "w", encoding="utf-8") as handle:
+        json.dump(routes, handle, ensure_ascii=False, indent=2)
+
+
+@unittest.skipIf(wrangler_missing_reason(), wrangler_missing_reason() or "")
+class FeliaLiveBuildTests(unittest.TestCase):
+    """`felia.py build` with Felia on: wrangler takes a few seconds to load the new server, and meanwhile the old one
+    keeps answering. A page the old server still points to cannot be removed before the new one is serving."""
+
+    def setUp(self):
+        self.workspace = tempfile.mkdtemp(prefix="felia-integration-build-")
+        self.addCleanup(shutil.rmtree, self.workspace, ignore_errors=True)
+        self.server = FeliaServer(self.workspace)
+        self.server.prepare(add_old_page)
+        self.server.start()
+        self.addCleanup(self.server.stop)
+
+    def test_a_page_moved_to_the_app_never_answers_404_while_felia_reloads(self):
+        status, _, page = self.server.fetch_text(OLD_PAGE_ROUTE)
+        self.assertEqual(status, 200, page[:300])
+        self.assertIn("La página vieja", page)
+        move_old_page_to_the_app(os.path.join(self.workspace, felia_sandbox.SOURCES_FOLDER))
+
+        seen, progress = [], []
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+            build = pool.submit(felia_sandbox.build_copy, self.workspace, self.server.port, progress.append)
+            deadline = time.monotonic() + READY_TIMEOUT_SECONDS
+            while time.monotonic() < deadline:
+                status, _, page = self.server.fetch_text(OLD_PAGE_ROUTE)
+                served_by_the_app = 'src="/felia-app/felia-app.js"' in page
+                seen.append((status, served_by_the_app))
+                if build.done() and served_by_the_app:
+                    break
+                time.sleep(0.05)
+            result = build.result()
+
+        self.assertIn(OLD_PAGE_ROUTE.strip("/") + ".html", result["removed"])
+        self.assertTrue(any("Servidor nuevo andando" in line for line in progress), progress)
+        self.assertEqual(seen[-1], (200, True), "ERROR: después del build la ruta no quedó servida por la app. "
+                         "CÓMO: revisá app-routes.json y serveApp en felia/web/public/_worker.js.")
+        not_found = [status for status, _ in seen if status != 200]
+        self.assertEqual(not_found, [], f"ERROR: {OLD_PAGE_ROUTE} respondió {sorted(set(not_found))} "
+                         f"{len(not_found)} de {len(seen)} veces durante el build. POR QUÉ: el build borró la página "
+                         "vieja mientras el servidor viejo todavía la servía (wrangler tarda en cargar el nuevo). "
+                         "CÓMO: en felia_build.sync_output, borrá lo que ya no está recién cuando el servidor nuevo atiende.")
+
+    def test_a_server_wrangler_cannot_build_fails_the_build_and_removes_nothing(self):
+        """Wrangler keeps serving the old server when the new one does not compile: the build has to say so and keep
+        the old page, which that server still serves."""
+        web_dir = os.path.join(self.workspace, felia_sandbox.SOURCES_FOLDER)
+        move_old_page_to_the_app(web_dir)
+        with open(os.path.join(web_dir, "public", felia_build.WORKER_FILE), "a", encoding="utf-8") as worker:
+            worker.write("\nexport const broken = ;\n")
+        staging = tempfile.mkdtemp(prefix="felia-integration-staging-", dir=self.workspace)
+        felia_build.compile_felia(web_dir, staging)
+
+        with self.assertRaises(felia_build.FeliaBuildError) as raised:
+            felia_build.sync_output(staging, os.path.join(self.workspace, felia_sandbox.OUTPUT_FOLDER),
+                                    felia_sandbox.local_url(self.server.port), reload_timeout_seconds=15)
+
+        self.assertIn("no cargó el servidor nuevo en 15 s", str(raised.exception))
+        self.assertTrue(os.path.exists(os.path.join(self.workspace, felia_sandbox.OUTPUT_FOLDER, "pagina-vieja.html")))
+        status, _, page = self.server.fetch_text(OLD_PAGE_ROUTE)
+        self.assertEqual(status, 200, "ERROR: con el servidor nuevo roto, la página vieja dejó de andar. POR QUÉ: el "
+                         "build no tiene que borrar nada si Felia no cargó el servidor nuevo. CÓMO: revisá "
+                         "felia_build.wait_for_server.")
+        self.assertIn("La página vieja", page)
+
+
 if __name__ == "__main__":
     unittest.main()

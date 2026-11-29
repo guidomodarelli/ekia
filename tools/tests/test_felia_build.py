@@ -5,10 +5,16 @@ are skipped.
 
 Run with the kit's Python, from tools/: ../python/Scripts/python.exe -m pytest
 """
+import concurrent.futures
+import http.server
+import json
 import os
 import shutil
+import socket
 import sys
 import tempfile
+import threading
+import time
 import unittest
 
 TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -66,6 +72,124 @@ class SyncOutputTests(unittest.TestCase):
         self.assertEqual(felia_build.order_for_copy(["public/_worker.js", "review.html", "public/app.js"]),
                          ["public/app.js", "review.html", "public/_worker.js"])
 
+    def test_the_server_build_id_goes_the_very_last(self):
+        """A server that answers the new id was built after every other file was saved: the id goes after them all."""
+        self.assertEqual(felia_build.order_for_copy(["server-build.json", "app-routes.json", "_worker.js", "index.html"]),
+                         ["index.html", "_worker.js", "app-routes.json", "server-build.json"])
+
+
+class FakeFeliaHandler(http.server.BaseHTTPRequestHandler):
+    """Answers GET /api/server-build with the id the test sets (404 while it is None, like a server from before)."""
+
+    def do_GET(self):
+        build = self.server.current_build
+        if self.path != felia_build.SERVER_BUILD_ROUTE or build is None:
+            self.send_response(404)
+            self.end_headers()
+            return
+        body = json.dumps({"id": build}).encode()
+        self.send_response(200)
+        self.send_header("content-type", "application/json")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+class SyncWithFeliaOnTests(unittest.TestCase):
+    """With Felia on, what is gone is removed only once Felia answers with the new server."""
+
+    def setUp(self):
+        self.staging = tempfile.mkdtemp(prefix="felia-build-test-staging-")
+        self.served = tempfile.mkdtemp(prefix="felia-build-test-served-")
+        self.addCleanup(shutil.rmtree, self.staging, ignore_errors=True)
+        self.addCleanup(shutil.rmtree, self.served, ignore_errors=True)
+        write(self.staging, "_worker.js", "servidor nuevo")
+        write(self.staging, "server-build.json", json.dumps({"id": "nuevo"}))
+        write(self.served, "_worker.js", "servidor viejo")
+        write(self.served, "server-build.json", json.dumps({"id": "viejo"}))
+        write(self.served, "studio.html", "la página que el servidor viejo sirve")
+        self.felia = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeFeliaHandler)
+        self.felia.current_build = "viejo"
+        threading.Thread(target=self.felia.serve_forever, daemon=True).start()
+        self.addCleanup(self.felia.server_close)
+        self.addCleanup(self.felia.shutdown)
+        self.url = f"http://127.0.0.1:{self.felia.server_address[1]}"
+
+    def old_page_is_there(self):
+        return os.path.exists(os.path.join(self.served, "studio.html"))
+
+    def test_removes_what_is_gone_only_after_felia_serves_the_new_server(self):
+        progress = []
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+            sync = pool.submit(felia_build.sync_output, self.staging, self.served, self.url, progress.append)
+            deadline = time.monotonic() + 10
+            while felia_build.build_id(self.served) != "nuevo" and time.monotonic() < deadline:
+                time.sleep(0.02)
+            time.sleep(4 * felia_build.SERVER_POLL_SECONDS)   # Felia still on the old server for a while
+            self.assertTrue(self.old_page_is_there(), "ERROR: sync_output borró studio.html mientras Felia seguía con "
+                            "el servidor viejo. POR QUÉ: ese servidor todavía la sirve y daría 404. CÓMO: esperá a que "
+                            "/api/server-build responda el id nuevo antes de borrar (felia_build.sync_output).")
+            self.assertFalse(sync.done())
+            self.felia.current_build = "nuevo"
+            result = sync.result(timeout=10)
+
+        self.assertEqual(result["removed"], ["studio.html"])
+        self.assertFalse(self.old_page_is_there())
+        self.assertTrue(any("Servidor nuevo andando" in line for line in progress), progress)
+
+    def test_a_server_from_before_the_id_counts_as_old(self):
+        self.felia.current_build = None   # 404 on /api/server-build
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+            sync = pool.submit(felia_build.sync_output, self.staging, self.served, self.url)
+            time.sleep(4 * felia_build.SERVER_POLL_SECONDS)
+            self.assertTrue(self.old_page_is_there())
+            self.felia.current_build = "nuevo"
+            sync.result(timeout=10)
+        self.assertFalse(self.old_page_is_there())
+
+    def test_fails_without_removing_anything_if_the_new_server_never_shows_up(self):
+        with self.assertRaises(felia_build.FeliaBuildError) as raised:
+            felia_build.sync_output(self.staging, self.served, self.url, reload_timeout_seconds=1)
+
+        self.assertIn("no cargó el servidor nuevo en 1 s", str(raised.exception))
+        self.assertIn("no borré", str(raised.exception))
+        self.assertTrue(self.old_page_is_there())
+        self.assertEqual(read(self.served, "_worker.js"), "servidor nuevo")   # the new files are in place
+
+    def test_with_the_same_server_it_removes_right_away(self):
+        """Nothing for wrangler to reload: no wait."""
+        write(self.staging, "_worker.js", "servidor viejo")
+        write(self.staging, "server-build.json", json.dumps({"id": "viejo"}))
+        progress = []
+        result = felia_build.sync_output(self.staging, self.served, self.url, progress.append, reload_timeout_seconds=1)
+        self.assertEqual(result["removed"], ["studio.html"])
+        self.assertEqual(progress, [])
+
+    def test_something_that_is_not_http_does_not_count_as_felia(self):
+        """On Windows a connection to a port nobody listens on yet can land on itself and read back its own request
+        (seen while wrangler was starting: BadStatusLine «GET /api/me HTTP/1.1»). That is not Felia answering."""
+        echo = socket.socket()
+        echo.bind(("127.0.0.1", 0))
+        echo.listen(1)
+        self.addCleanup(echo.close)
+
+        def answer_with_the_request():
+            connection, _ = echo.accept()
+            with connection:
+                connection.sendall(connection.recv(1024))
+
+        threading.Thread(target=answer_with_the_request, daemon=True).start()
+        self.assertEqual(felia_build.served_build_id(f"http://127.0.0.1:{echo.getsockname()[1]}"), (False, None))
+
+    def test_with_felia_off_it_removes_right_away(self):
+        self.felia.shutdown()
+        self.felia.server_close()
+        result = felia_build.sync_output(self.staging, self.served, self.url, reload_timeout_seconds=1)
+        self.assertEqual(result["removed"], ["studio.html"])
+        self.assertFalse(self.old_page_is_there())
+
 
 @unittest.skipIf(felia_build.vite_missing_reason(), felia_build.vite_missing_reason() or "")
 class ViteBuildTests(unittest.TestCase):
@@ -83,7 +207,7 @@ class ViteBuildTests(unittest.TestCase):
             self.assertIn(page, result["changed"])
         with open(os.path.join(ff.FELIA_WEB, "public", "_worker.js"), "rb") as source, open(os.path.join(out_dir, "_worker.js"), "rb") as built:
             self.assertEqual(built.read(), source.read())
-        self.assertEqual(result["changed"][-2:], ["_worker.js", "app-routes.json"])   # the server and what it imports, last
+        self.assertEqual(result["changed"][-3:], ["_worker.js", "app-routes.json", "server-build.json"])   # the server and what it imports, last
         self.assertIn("comun.js", result["changed"])
         scripts_page = read(out_dir, "404.html")   # an old page (the others move to the Solid app)
         self.assertIn("<head>", scripts_page)   # the server injects its local script right after it
@@ -109,7 +233,7 @@ class ViteBuildTests(unittest.TestCase):
         self.assertIn("felia-app/felia-app.js", result["changed"])
         self.assertTrue(any(path.startswith("felia-app/") and path.endswith(".css") for path in result["changed"]),
                         result["changed"])
-        self.assertEqual(result["changed"][-2:], ["_worker.js", "app-routes.json"])   # the server and what it imports, last
+        self.assertEqual(result["changed"][-3:], ["_worker.js", "app-routes.json", "server-build.json"])   # the server and what it imports, last
         self.assertFalse(os.path.exists(os.path.join(out_dir, "assets")))
 
     def test_builds_the_solid_app_from_a_copy_outside_felia(self):
