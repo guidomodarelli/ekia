@@ -14,6 +14,7 @@
 | `routes/<página>/` | Una carpeta por página: `*-routes.tsx` con `createRoute`, sus componentes y su `.module.css`. `routes/app-check/` es la referencia (`/prueba-app`).                                                      |
 | `components/`      | Lo compartido: `AppLayout` (fondo, límites de carga y de error, botón de Claude atento), `ApiErrorNotice`, `NotFoundPage`, `SidebarLayout` con `AppSidebar` y los íconos (`icons.tsx`).                  |
 | `api/`             | `api-client.ts` (la única forma de llamar a `/api/*`), `api-messages.ts` (los mensajes para la persona), `query-client.ts`, `api-context.tsx` (`useApi()`) y `queries/` (un `queryOptions` por recurso). |
+| `lib/`             | Lo que usan varias páginas y no es un componente: `dictation.ts` (dictar un comentario en Lite y en el video) y `share.ts` (el link de un video y copiarlo).                                             |
 
 Convenciones:
 
@@ -56,6 +57,9 @@ La biblioteca (`/`), Guiones, Estudio y Contenido a escala comparten la barra iz
 - `header`: los controles de la barra de arriba de la página (la biblioteca pone la búsqueda, «Nuevo video» y la cuenta).
 - En menos de 768 px la barra se esconde y el primer botón de la cabecera («Abrir el menú») la abre como panel; un link,
   tocar afuera o Escape la cierran.
+- El video (`/v/$id`) necesita todo el ancho: su ☰ (solo el dueño) abre la misma barra siempre como panel, con la
+  carpeta del video marcada. El panel y su botón están en `components/sidebar-panel.tsx` (`mode="narrow"` en
+  `SidebarLayout`, `mode="always"` en el video); abierto, marca `data-modal-open` y los atajos del video no corren.
 - La barra lee las mismas queries que la biblioteca (`api/queries/library.ts`), así que los conteos coinciden.
 - Al migrar Estudio o Contenido a escala, cambiá su `<a href>` en `app-sidebar.tsx` por un `<Link>` (Guiones ya lo
   tiene).

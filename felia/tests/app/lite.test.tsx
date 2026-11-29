@@ -12,6 +12,7 @@ import { FeliaApp } from "../../web/src/app/felia-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
 import { VIDEO_ATTENTIVE_TEXTS } from "../../web/src/comun/attentive-status.ts";
 import { startFakeFelia, type FakeFelia, type FakeRoutes } from "./fake-felia.ts";
+import { installFakeMicrophone } from "./fake-microphone.ts";
 
 const REEL = "a1a1a1a1a1";
 const PODCAST = "b2b2b2b2b2";
@@ -223,6 +224,41 @@ describe("Felia Lite", () => {
     expect((screen.getByRole("textbox", { name: "Comentario" }) as HTMLTextAreaElement).value).toBe("");
   });
 
+  it("dictates the comment: without live text, Felia transcribes the iPhone's mp4 and it lands in the box", async () => {
+    routes["POST /api/dictate"] = { status: 200, body: { text: "Cortá el silencio" } };
+    const microphone = installFakeMicrophone({ liveRecognition: false, recordingTypes: ["audio/mp4"] });
+    try {
+      mountAt(`/lite/v/${REEL}`, felia.baseUrl);
+      await screen.findByRole("heading", { name: "Reel corto" });
+      const mic = screen.getByRole("button", { name: "Dictar" });
+
+      fireEvent.click(mic);
+      expect(await screen.findByText("Hablá… tocá de nuevo para terminar")).toBeTruthy();
+      await waitFor(() => expect(mic.getAttribute("aria-pressed")).toBe("true"));
+      fireEvent.click(mic);
+
+      const box = screen.getByRole("textbox", { name: "Comentario" }) as HTMLTextAreaElement;
+      await waitFor(() => expect(box.value).toBe("Cortá el silencio"));
+      const sent = felia.requests.filter((request) => request.method === "POST" && request.path === "/api/dictate");
+      expect(sent.map((request) => request.contentType)).toEqual(["audio/mp4"]);
+      expect(mic.getAttribute("aria-pressed")).toBe("false");
+    } finally {
+      microphone.uninstall();
+    }
+  });
+
+  it("says how to dictate when the phone gives no microphone (no HTTPS on the home wifi)", async () => {
+    const microphone = installFakeMicrophone({ allowed: false, secureContext: false });
+    try {
+      mountAt(`/lite/v/${REEL}`, felia.baseUrl);
+      await screen.findByRole("heading", { name: "Reel corto" });
+      fireEvent.click(screen.getByRole("button", { name: "Dictar" }));
+      expect(await screen.findByText("Sin HTTPS no hay micrófono: dictá con el micrófono del teclado")).toBeTruthy();
+    } finally {
+      microphone.uninstall();
+    }
+  });
+
   it("asks for a text or a drawing before commenting", async () => {
     mountAt(`/lite/v/${REEL}`, felia.baseUrl);
     await screen.findByRole("heading", { name: "Reel corto" });
@@ -256,6 +292,7 @@ describe("Felia Lite", () => {
 
   it("locks the status while Claude atento has the video, and tapping it says why", async () => {
     routes["GET /api/atento"] = { status: 200, body: { prendido: true, videos: { [REEL]: { estado: "trabajando" } } } };
+    const requestsBefore = felia.requests.length;
     mountAt(`/lite/v/${REEL}`, felia.baseUrl);
     await screen.findByRole("heading", { name: "Reel corto" }); // the video loaded: only Claude can lock it now
     const status = (await screen.findByRole("combobox", { name: "Estado" })) as HTMLSelectElement;
@@ -264,6 +301,10 @@ describe("Felia Lite", () => {
     fireEvent.click(status.closest("label")!);
 
     expect(await screen.findByText(VIDEO_ATTENTIVE_TEXTS.estadoBloqueado)).toBeTruthy();
+    // the lock reads the floating button's answer: one GET /api/atento for the whole tab
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const reads = felia.requests.slice(requestsBefore).filter((request) => request.path === "/api/atento");
+    expect(reads).toHaveLength(1);
   });
 
   it("opens the comments drawer in time order, and closes it when one is picked or with Listo", async () => {

@@ -1,7 +1,8 @@
 /**
  * The frame of the pages with the sidebar (the library, Guiones, Estudio, Contenido a escala): the sidebar on the left
  * and, on the right, a header that stays on top and the page. On a narrow screen (under 768 px) the sidebar hides and
- * the header's first button opens it as a panel over the page; following a link, tapping outside or Escape closes it.
+ * the header's first button opens it as a panel over the page; following a link, tapping outside or Escape closes it
+ * (the panel is `SidebarPanel`, the same one the video page opens with its ☰).
  *
  * Usage, from a page's component:
  *
@@ -11,10 +12,9 @@
  * </SidebarLayout>
  * ```
  */
-import { createSignal, createUniqueId, onSettled } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { AppSidebar, type AppSidebarProps } from "./app-sidebar.tsx";
-import { MenuIcon } from "./icons.tsx";
+import type { AppSidebarProps } from "./app-sidebar.tsx";
+import { SidebarMenuButton, SidebarPanel, createSidebarPanel } from "./sidebar-panel.tsx";
 import styles from "./sidebar-layout.module.css";
 
 /**
@@ -29,36 +29,13 @@ export function SidebarLayout(props: {
   header?: JSX.Element;
   children: JSX.Element;
 }): JSX.Element {
-  const [open, setOpen] = createSignal(false);
-  const panelId = createUniqueId();
-  const close = () => setOpen(false);
-
-  const closeOnEscape = (event: KeyboardEvent): void => {
-    if (event.key === "Escape" && open()) close();
-  };
-  onSettled(() => {
-    document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
-  });
-
+  const panel = createSidebarPanel();
   return (
     <div class={styles.frame}>
-      <aside id={`sidebar-${panelId}`} class={styles.sidebar} data-open={open() ? "" : undefined}>
-        <AppSidebar {...props.sidebar} onNavigate={close} />
-      </aside>
-      {open() ? <div class={styles.backdrop} onClick={close} aria-hidden="true" /> : null}
+      <SidebarPanel panel={panel} mode="narrow" sidebar={props.sidebar} />
       <div class={styles.content}>
         <header class={styles.topbar}>
-          <button
-            type="button"
-            class={styles.menuButton}
-            aria-label={open() ? "Cerrar el menú" : "Abrir el menú"}
-            aria-expanded={open() ? "true" : "false"}
-            aria-controls={`sidebar-${panelId}`}
-            onClick={() => setOpen((value) => !value)}
-          >
-            <MenuIcon />
-          </button>
+          <SidebarMenuButton panel={panel} mode="narrow" />
           {props.header}
         </header>
         {props.children}

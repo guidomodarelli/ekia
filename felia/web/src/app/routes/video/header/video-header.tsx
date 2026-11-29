@@ -1,17 +1,20 @@
 /**
- * The video page's header: the ☰ menu (owner), the logo, «Descargar», «Copiar link» and the ⋯ menu (owner: show the
- * file in its folder on the computer, delete the video).
+ * The video page's header: the ☰ that opens Felia's sidebar as a panel (owner, with the video's folder marked), the logo,
+ * «Descargar», «Copiar link» and the ⋯ menu (owner: show the file in its folder on the computer, delete the video).
  */
-import { useQuery } from "@tanstack/solid-query";
+import { useQueryClient } from "@tanstack/solid-query";
+import { Link, useNavigate } from "@tanstack/solid-router";
 import { Show, createSignal, onSettled } from "solid-js";
-import type { JSX } from "@solidjs/web";
-import { useApi } from "../../../api/api-context.tsx";
-import { foldersQuery, type RevealStatus } from "../../../api/queries/video.ts";
+import { Portal, type JSX } from "@solidjs/web";
+import { LIBRARY_KEYS, type LibraryVideo } from "../../../api/queries/library.ts";
+import type { RevealStatus } from "../../../api/queries/video.ts";
 import { VIDEO_ATTENTIVE_TEXTS } from "../../../../comun/attentive-status.ts";
 import { useAttentiveResponse } from "../../../components/claude-attentive-dock.tsx";
+import { SidebarMenuButton, SidebarPanel, createSidebarPanel } from "../../../components/sidebar-panel.tsx";
+import { copyText, videoLink } from "../../../lib/share.ts";
 import { listenForDismiss } from "../state/dismiss.ts";
-import { personMessage, useReview } from "../state/review-context.ts";
-import { VideoMenu } from "./video-menu.tsx";
+import { useReview } from "../state/review-context.ts";
+import { reasonForPerson } from "../../../components/api-error-notice.tsx";
 import styles from "./header.module.css";
 import { ariaFlag } from "../model/aria.ts";
 
@@ -29,9 +32,10 @@ const isWindows = (): boolean => /Win/.test(navigator.platform || navigator.user
  */
 export function VideoHeader(): JSX.Element {
   const review = useReview();
-  const api = useApi();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const attentive = useAttentiveResponse();
-  const folders = useQuery(() => ({ ...foldersQuery(api), enabled: review.isOwner }));
+  const sidebar = createSidebarPanel();
   const [moreOpen, setMoreOpen] = createSignal(false);
   const [revealNotice, setRevealNotice] = createSignal<string | null>(null);
   let revealTimer = 0;
@@ -66,7 +70,7 @@ export function VideoHeader(): JSX.Element {
       request = await review.calls.reveal();
     } catch (revealError) {
       console.error(`video-page:showInFolder POST /api/atento/revelar falló para el video ${review.vid}`, revealError);
-      return notice(`No se pudo pedir la carpeta. ${personMessage(revealError)}`, 6000);
+      return notice(`No se pudo pedir la carpeta. ${reasonForPerson(revealError)}`, 6000);
     }
     if (!request.id) return notice(VIDEO_ATTENTIVE_TEXTS.carpetaPrendelo, 6000);
     if (!request.escuchando && !request.trabajando) return notice(VIDEO_ATTENTIVE_TEXTS.carpetaNoResponde, 6000);
@@ -92,21 +96,20 @@ export function VideoHeader(): JSX.Element {
     if (!confirm(question)) return;
     try {
       await review.calls.deleteVideo();
-      location.href = "/";
+      // back to the library with the router; the deleted video leaves its list before it asks Felia again
+      queryClient.setQueryData<LibraryVideo[]>(LIBRARY_KEYS.videos, (rows) =>
+        rows?.filter((row) => row.vid !== review.vid),
+      );
+      void navigate({ to: "/" });
     } catch (deleteError) {
       console.error(`video-page:deleteVideo DELETE /api/videos/${review.vid} falló`, deleteError);
-      review.toast(`No se pudo borrar el video. ${personMessage(deleteError)}`, 6000);
+      review.toast(`No se pudo borrar el video. ${reasonForPerson(deleteError)}`, 6000);
     }
   };
 
   const copyLink = (): void => {
-    const link = location.origin + location.pathname;
-    navigator.clipboard?.writeText(link).then(
-      () => review.toast("Link copiado"),
-      (copyError: unknown) => {
-        console.warn("video-page:copyLink el navegador no dejó copiar", copyError);
-        review.toast("No se pudo copiar el link");
-      },
+    void copyText(videoLink(review.vid)).then((copied) =>
+      review.toast(copied ? "Link copiado" : "No se pudo copiar el link"),
     );
   };
 
@@ -128,16 +131,19 @@ export function VideoHeader(): JSX.Element {
     <header class={styles.header}>
       <div class={styles.bar}>
         <Show when={review.isOwner}>
-          <VideoMenu
-            folder={
-              folders.isSuccess ? (folders.data ?? []).find((item) => item.id === review.meta().folder) : undefined
-            }
-            isLocal={review.isLocal}
-          />
+          <SidebarMenuButton panel={sidebar} mode="always" />
+          {/* to <body>: the header's backdrop-filter would hold a fixed panel inside it */}
+          <Portal mount={document.body}>
+            <SidebarPanel
+              panel={sidebar}
+              mode="always"
+              sidebar={{ active: "library", currentFolderId: review.meta().folder ?? null }}
+            />
+          </Portal>
         </Show>
-        <a href="/" class={styles.logo} aria-label="Biblioteca">
+        <Link to="/" class={styles.logo} aria-label="Biblioteca">
           <img src="/logo.svg" alt="felia" />
-        </a>
+        </Link>
         <Show when={!downloadHidden()}>
           <a
             class={`btn-line ${styles.headerButton}`}

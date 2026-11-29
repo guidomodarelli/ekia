@@ -1,0 +1,85 @@
+/* The shared sidebar as a panel from the left (sidebar-panel.tsx). `data-mode="always"` (the video page): a panel at
+   every width. `data-mode="narrow"` (SidebarLayout): the same panel under 768 px and, from 768 px, a column stuck on the
+   left that scrolls on its own. */
+
+.sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 60;
+  flex: none;
+  width: min(300px, 86vw);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-right: 1px solid #d7d6e4;
+  background: #f1f0f7;
+  visibility: hidden;
+  transform: translateX(-100%);
+  transition:
+    transform 0.2s ease,
+    visibility 0.2s;
+}
+
+.sidebar[data-open] {
+  visibility: visible;
+  transform: none;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: rgba(18, 18, 21, 0.4);
+}
+
+.menuButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin-left: -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #121215;
+  cursor: pointer;
+}
+
+.menuButton:hover {
+  background: rgba(18, 18, 21, 0.06);
+}
+
+.menuButton:focus-visible {
+  outline: 2px solid #6c58e6;
+  outline-offset: 2px;
+}
+
+/* SidebarLayout on the computer: the column, always there (no button, no backdrop) */
+@media (min-width: 768px) {
+  .sidebar[data-mode="narrow"] {
+    position: sticky;
+    left: auto;
+    bottom: auto;
+    z-index: auto;
+    width: 256px;
+    height: 100svh;
+    visibility: visible;
+    transform: none;
+    transition: none;
+  }
+
+  .menuButton[data-mode="narrow"],
+  .backdrop[data-mode="narrow"] {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar {
+    transition: none;
+  }
+}

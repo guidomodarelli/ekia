@@ -336,6 +336,9 @@ describe("library: folders, trash and Claude atento", () => {
     expect(await screen.findByText("Listo de Claude")).toBeTruthy();
     expect(screen.getByText("Claude no pudo")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Ver la versión nueva" })).toBeTruthy();
+    // the lines read the floating button's answer: one GET /api/atento for the whole tab
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(server.requests.filter((request) => request.path === "/api/atento")).toHaveLength(1);
   });
 
   it("deletes the open folder after confirming, and goes up to where its videos went", async () => {

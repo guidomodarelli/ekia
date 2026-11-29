@@ -10,7 +10,7 @@ import { TOUCH_QUERY, mediaMatches } from "../model/media-query.ts";
 import { timecode } from "../model/time.ts";
 import type { Verdict } from "../model/video-meta.ts";
 import { useReview } from "../state/review-context.ts";
-import { createDictation, listenToControlKey, type Dictation, type DictationTarget } from "./dictation.ts";
+import { createDictation, listenToControlKey, type Dictation, type DictationTarget } from "../../../lib/dictation.ts";
 import { clearRange, markIn, markOut } from "./draft-actions.ts";
 import styles from "./comments.module.css";
 import { ariaFlag } from "../model/aria.ts";
