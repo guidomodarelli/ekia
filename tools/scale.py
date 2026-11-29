@@ -249,7 +249,7 @@ def transcript_words(video):
     if os.path.exists(cached_words):
         with open(cached_words, encoding="utf-8") as f:
             return json.load(f)
-    r = subprocess.run([sys.executable, os.path.join(H, "transcribir.py"), video, "--salida", os.path.dirname(video)],
+    r = subprocess.run([sys.executable, os.path.join(H, "transcribe.py"), video, "--salida", os.path.dirname(video)],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode or not os.path.exists(cached_words):
         sys.exit(f"No pude transcribir {os.path.basename(video)}:\n{(r.stdout + r.stderr)[-600:]}")
@@ -668,7 +668,7 @@ def run_job(tid, E, t, engine=HELPER_ENGINE, step_files=None, chat=None, video=N
             if missing:
                 raise RuntimeError("Faltan las escenas nuevas de los pasos " + ", ".join(str(p["n"]) for p in missing))
             output = join_segments(segments, os.path.join(output_dir, f"{_file_stem(t)}_v{n}.mp4"))
-        subprocess.run([sys.executable, os.path.join(H, "transcribir.py"), output], capture_output=True)
+        subprocess.run([sys.executable, os.path.join(H, "transcribe.py"), output], capture_output=True)
         fr = subprocess.run([ff.ffprobe(), "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate", "-of", "csv=p=0", output],
                             capture_output=True, text=True).stdout.strip() or "30/1"
         from fractions import Fraction
@@ -1006,7 +1006,7 @@ def build_trimmed_raw(tid, json_path):
     output = os.path.join(output_dir, f"crudo_cortado_v{n}.mp4")
     print(f"▸ Cortando y uniendo {len(ps)} tomas (solo cortes)…", flush=True)
     join_segments(segments, output)
-    subprocess.run([sys.executable, os.path.join(H, "transcribir.py"), output], capture_output=True)
+    subprocess.run([sys.executable, os.path.join(H, "transcribe.py"), output], capture_output=True)
     folder_name = _folder_name(A.get("carpeta")) or name
     cmd = [sys.executable, os.path.join(H, "felia.py"), "subir", output, "--titulo", f"{name} · crudo cortado", "--carpeta", folder_name, "--estado", "revisar"]
     words = os.path.splitext(output)[0] + ".words.json"

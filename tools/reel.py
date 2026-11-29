@@ -108,7 +108,7 @@ def load_words(cfg, dur):
         return words
     print("… transcribiendo el video que se renderiza, para que los subtítulos vayan a tiempo", flush=True)
     with tempfile.TemporaryDirectory() as td:
-        subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "transcribir.py"), cfg["input"], "--salida", td],
+        subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "transcribe.py"), cfg["input"], "--salida", td],
                        check=True, stdout=subprocess.DEVNULL)
         with open(os.path.join(td, os.path.splitext(os.path.basename(cfg["input"]))[0] + ".words.json"), encoding="utf-8") as f:
             return json.load(f)

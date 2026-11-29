@@ -35,7 +35,7 @@ VERSION = "2.0.0"
 PROGRAM = "felia.py sandbox"
 DESCRIPTION = "Probá cambios de Felia en una copia aparte y pasalos sin romperlo"
 
-PROTECTED_PORTS = frozenset({8795, 8796})   # the real Felia and the phone door (celu.py)
+PROTECTED_PORTS = frozenset({8795, 8796})   # the real Felia and the phone door (phone.py)
 SANDBOX_ROOT = os.path.join(tempfile.gettempdir(), "felia-sandbox")
 STATE_FILE = os.path.join(SANDBOX_ROOT, "state.json")
 SANDBOX_DATA_FOLDER = "data"
@@ -199,9 +199,9 @@ def build_copy(copy_dir):
 
 
 def latest_backup():
-    """The newest daily backup folder (herramientas/respaldo.py), or None."""
-    import respaldo
-    copies = respaldo._backups(respaldo.BACKUPS_DIR)
+    """The newest daily backup folder (tools/backup.py), or None."""
+    import backup
+    copies = backup._backups(backup.BACKUPS_DIR)
     return copies[0] if copies else None
 
 
@@ -264,19 +264,19 @@ def start(console, with_my_data):
 
 def load_my_data(console, sandbox_dir):
     """Writes the newest backup into the sandbox's own storage, before wrangler starts (never into the real one)."""
-    import respaldo
-    backup = latest_backup()
-    if not backup:
+    import backup
+    backup_dir = latest_backup()
+    if not backup_dir:
         console.status("warn", "Todavía no hay copias de seguridad: la copia arranca vacía", "python felia.py respaldo hacer")
         return
-    with open(os.path.join(backup, respaldo.MANIFEST_FILE), encoding="utf-8") as handle:
+    with open(os.path.join(backup_dir, backup.MANIFEST_FILE), encoding="utf-8") as handle:
         keys = [item["clave"] for item in json.load(handle)["objetos"]]
     data_dir = os.path.join(sandbox_dir, SANDBOX_DATA_FOLDER)
     with console.spinner(f"Cargando 0/{len(keys)}") as spinner:
         for number, key in enumerate(keys, 1):
             spinner.update(f"Cargando {number}/{len(keys)} · {key}")
-            respaldo.restore(backup, [key], felia_dir=sandbox_dir, data_dir=data_dir)
-    console.status("ok", f"{len(keys)} objetos de la copia {os.path.basename(backup)}")
+            backup.restore(backup_dir, [key], felia_dir=sandbox_dir, data_dir=data_dir)
+    console.status("ok", f"{len(keys)} objetos de la copia {os.path.basename(backup_dir)}")
 
 
 def deploy(console, dry_run, assume_yes, no_input):

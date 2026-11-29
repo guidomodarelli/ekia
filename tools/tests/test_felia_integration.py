@@ -23,7 +23,7 @@ sys.path.insert(0, TOOLS_DIR)
 import felia_build  # noqa: E402
 import felia_sandbox  # noqa: E402
 import ff  # noqa: E402
-import respaldo  # noqa: E402
+import backup  # noqa: E402
 
 READY_TIMEOUT_SECONDS = 120
 SIMULTANEOUS_COMMENTS = 20
@@ -208,7 +208,7 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertEqual(status, 200)
         [saved_comment] = self.comments_of(vid)
         backups = os.path.join(self.workspace, "respaldos")
-        backup_folder, manifest = respaldo.create(self.server.data_folder, backups, reason="test")
+        backup_folder, manifest = backup.create(self.server.data_folder, backups, reason="test")
         meta_key = f"m/{vid}.json"
         self.assertIn(meta_key, [item["clave"] for item in manifest["objetos"]])
 
@@ -217,7 +217,7 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertEqual(self.comments_of(vid), [])
 
         self.server.stop()   # restoring needs Felia off: another wrangler in the same folder breaks its build
-        restored = respaldo.restore(backup_folder, [meta_key], felia_dir=self.server.folder, data_dir=self.server.data_folder)
+        restored = backup.restore(backup_folder, [meta_key], felia_dir=self.server.folder, data_dir=self.server.data_folder)
         self.assertEqual(restored, [meta_key])
         self.server.start()
         self.assertEqual([comment["text"] for comment in self.comments_of(vid)], ["esto no se pierde"])

@@ -443,7 +443,7 @@ async function scaleRenderRoute(req, env, seg, user) {
 
 // ---- Studio: stories and carousels (/api/est/*) ----
 // est/p/<eid>.json = piece (eid = "e" + 10 hex), with what the list shows in customMetadata (listed without opening each one).
-// Your Claude builds them with herramientas/estudio.py; the slide files are hidden v/<id> (they do not show in the Library).
+// Your Claude builds them with tools/studio.py; the slide files are hidden v/<id> (they do not show in the Library).
 // Everything is saved with a conditional put by etag (Claude and two tabs at once do not overwrite each other).
 const EID = id => /^e[a-f0-9]{10}$/.test(id || "");
 const STUDIO_WEEKDAYS = ["lun", "mar", "mie", "jue", "vie", "sab", "dom"], STUDIO_STATUSES = ["revisar", "hacer_de_nuevo", "aprobado", "rechazado"], STUDIO_SUBTYPES = ["educativo", "podcast", "inspirado"];

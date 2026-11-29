@@ -118,7 +118,7 @@ def words_of(path):
     if path.endswith(".json"):
         return read_json(path)
     with tempfile.TemporaryDirectory() as td:
-        r = subprocess.run([sys.executable, os.path.join(ff.TOOLS_DIR, "transcribir.py"), path, "--salida", td],
+        r = subprocess.run([sys.executable, os.path.join(ff.TOOLS_DIR, "transcribe.py"), path, "--salida", td],
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
         js = os.path.join(td, os.path.splitext(os.path.basename(path))[0] + ".words.json")
         if r.returncode or not os.path.exists(js):

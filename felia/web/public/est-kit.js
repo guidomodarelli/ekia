@@ -1,5 +1,5 @@
 // est-kit.js · the kit's Studio: stories and carousels.
-// Your Claude builds the pieces (herramientas/estudio.py) and they live in your Felia (/api/est/*). Here:
+// Your Claude builds the pieces (tools/studio.py) and they live in your Felia (/api/est/*). Here:
 //   #/            you ask for a piece (from one of your videos, from a topic or inspired by another creator): the request is copied, you paste it in Claude
 //                 and the piece shows up by itself. Below, the ones you already have.
 //   #/pieza/<id>  you review it slide by slide: mark on top, comment, «Hacer de nuevo» (Claude redoes it) or «Aprobar» and download.

@@ -54,7 +54,7 @@
 import json, math, os, re, shutil, signal, subprocess, sys, tempfile, time, unicodedata, urllib.error, urllib.parse, urllib.request, webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ff, celu, felia_build, respaldo
+import ff, phone, felia_build, backup
 
 PORT = os.environ.get("FELIA_PORT", "8795")
 BASE = os.environ.get("FELIA_URL", "http://127.0.0.1:" + PORT)
@@ -205,7 +205,7 @@ def stop():
         except ValueError:
             pass
     if not pids and saved_pid is None:
-        celu.stop_gate()
+        phone.stop_gate()
         print("Felia ya estaba apagada" + (f" (el puerto {PORT} lo usa otro programa: no lo toqué)" if foreign_pids else ""))
         return
     if ff.IS_WINDOWS:
@@ -228,10 +228,10 @@ def stop():
         if not ({p for p in port_owners() if p not in foreign_pids} | orphans()):
             break
         time.sleep(0.2)
-    celu.stop_gate()   # without Felia the phone gate has nobody to forward requests to (it starts again with Felia)
+    phone.stop_gate()   # without Felia the phone gate has nobody to forward requests to (it starts again with Felia)
     try:   # the Contenido a escala helper rests too (it starts again with Felia if it was left on)
-        import escala
-        escala.stop_helper()
+        import scale
+        scale.stop_helper()
     except Exception:
         pass
     if foreign_pids:
@@ -250,11 +250,11 @@ def ensure_running(open_browser=False):
                 pass
             sys.exit(f"Felia no arrancó. Pedile a Claude que lo revise (mirá {os.path.join(ff.FELIA, 'felia.log')}).\n{log_tail}")
         push_my_skills()
-    respaldo.create_if_due()   # 28/11/2026: the daily backup (comments, scripts, statuses); on failure it only warns
-    celu.start_if_enabled()
+    backup.create_if_due()   # 28/11/2026: the daily backup (comments, scripts, statuses); on failure it only warns
+    phone.start_if_enabled()
     try:   # the Contenido a escala helper, if it was left on (escala.py ayudante prender)
-        import escala
-        escala.start_helper_if_enabled()
+        import scale
+        scale.start_helper_if_enabled()
     except Exception:
         pass
     if open_browser:
@@ -452,7 +452,7 @@ def transcript_for(video, transcript, dur):
     else:
         print(f"… no encontré «{transcript}»: transcribo el video que subo.", flush=True)
     with tempfile.TemporaryDirectory() as td:
-        subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "transcribir.py"), video, "--salida", td],
+        subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "transcribe.py"), video, "--salida", td],
                        check=True, stdout=subprocess.DEVNULL)
         with open(os.path.join(td, os.path.splitext(os.path.basename(video))[0] + ".words.json"), encoding="utf-8") as f:
             return json.load(f)
@@ -681,11 +681,11 @@ if __name__ == "__main__":
     elif cmd == "celu":
         sub_ = rest[0] if rest else "estado"
         if sub_ == "prender":
-            celu.start(open_browser="--sin-navegador" not in rest, new_code="--codigo-nuevo" in rest)
+            phone.start(open_browser="--sin-navegador" not in rest, new_code="--codigo-nuevo" in rest)
         elif sub_ == "apagar":
-            celu.stop()
+            phone.stop()
         else:
-            celu.status()
+            phone.status()
     elif cmd == "papelera":
         ensure_running()
         trash = request("GET", "/api/papelera")
@@ -705,25 +705,25 @@ if __name__ == "__main__":
     elif cmd == "respaldo":
         sub_ = rest[0] if rest else "lista"
         if sub_ == "hacer":
-            backup_folder, manifest = respaldo.create()
+            backup_folder, manifest = backup.create()
             print(f"✔ Copia hecha: {backup_folder} ({len(manifest['objetos'])} objetos)")
         elif sub_ == "restaurar":
             if len(rest) < 2:
                 sys.exit("Decime qué copia: felia.py respaldo restaurar <copia> (las ves con felia.py respaldo lista)")
-            backup = rest[1] if os.path.isdir(rest[1]) else os.path.join(respaldo.BACKUPS_DIR, rest[1])
-            if not os.path.isfile(os.path.join(backup, respaldo.MANIFEST_FILE)):
+            backup_dir = rest[1] if os.path.isdir(rest[1]) else os.path.join(backup.BACKUPS_DIR, rest[1])
+            if not os.path.isfile(os.path.join(backup_dir, backup.MANIFEST_FILE)):
                 sys.exit(f"No encontré la copia «{rest[1]}» (las ves con felia.py respaldo lista)")
             keys = [rest[i + 1] for i, x in enumerate(rest) if x == "--clave" and i + 1 < len(rest)]
-            pre_restore_backup, _ = respaldo.create(reason=f"antes de restaurar {os.path.basename(backup)}")
+            pre_restore_backup, _ = backup.create(reason=f"antes de restaurar {os.path.basename(backup_dir)}")
             print(f"✔ Copié lo de ahora en {pre_restore_backup} (para deshacer: felia.py respaldo restaurar {os.path.basename(pre_restore_backup)})")
             stop()
             try:
-                restored = respaldo.restore(backup, keys or None)
+                restored = backup.restore(backup_dir, keys or None)
             finally:
                 ensure_running()
-            print(f"✔ Repuse {len(restored)} objeto(s) de la copia {os.path.basename(backup)}")
+            print(f"✔ Repuse {len(restored)} objeto(s) de la copia {os.path.basename(backup_dir)}")
         else:
-            respaldo.list_backups()
+            backup.list_backups()
     elif cmd == "sandbox":
         import felia_sandbox
         sys.exit(felia_sandbox.main(rest))

@@ -17,7 +17,7 @@ import ff
 
 SR = 16000
 MAX_SEG = 12.0   # processed in voice chunks of up to 12 s, cut at silences
-GLOSSARY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "glosario.txt")
+GLOSSARY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "glossary.txt")
 
 
 def load_glossary():

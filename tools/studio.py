@@ -84,7 +84,7 @@ def _draw(config_path, title, version):
     tmp = os.path.join(DATA_DIR, "tmp", uuid.uuid4().hex[:8] + ".json")
     os.makedirs(os.path.dirname(tmp), exist_ok=True)
     json.dump(C, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    r = subprocess.run([sys.executable, os.path.join(ff.TOOLS_DIR, "placas.py"), "armar", tmp], capture_output=True, text=True, encoding="utf-8")
+    r = subprocess.run([sys.executable, os.path.join(ff.TOOLS_DIR, "slides.py"), "armar", tmp], capture_output=True, text=True, encoding="utf-8")
     if r.returncode != 0:
         sys.exit("placas.py no pudo dibujar las placas:\n" + (r.stderr or r.stdout)[-1500:])
     os.remove(tmp)
