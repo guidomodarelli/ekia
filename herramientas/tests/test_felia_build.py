@@ -79,10 +79,10 @@ class ViteBuildTests(unittest.TestCase):
             self.assertEqual(built.read(), source.read())
         self.assertEqual(result["changed"][-1], "_worker.js")
         self.assertIn("comun.js", result["changed"])
-        ver = read(out_dir, "ver.html")
+        review_page = read(out_dir, "ver.html")
         for marker in ("{{TITLE}}", "{{VID}}", "{{ORIGIN}}", "{{AR}}"):
-            self.assertIn(marker, ver)
-        self.assertIn("<head>", ver)   # the server injects its local script right after it
+            self.assertIn(marker, review_page)
+        self.assertIn("<head>", review_page)   # the server injects its local script right after it
         self.assertFalse(os.path.exists(os.path.join(out_dir, "assets")))
 
     def test_a_failed_build_leaves_the_served_folder_as_it_was(self):
