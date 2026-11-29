@@ -14,6 +14,7 @@ import { createAppRouter } from "../../web/src/app/router.tsx";
 import type { VideoComment, VideoMeta } from "../../web/src/app/routes/video/model/video-meta.ts";
 import { VIDEO_ATTENTIVE_TEXTS, statusLockedText } from "../../web/src/comun/attentive-status.ts";
 import { startFakeFelia, type FakeFelia, type FakeRequest } from "./fake-felia.ts";
+import { installFakeMicrophone } from "./fake-microphone.ts";
 
 const VID = "abcdef0123";
 const SEEN_TIPS = ["felia_tip_tools", "felia_tip_claude", "felia_tip_dictado"];
@@ -335,6 +336,9 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
       true,
     );
     expect(within(panel).getByText(VIDEO_ATTENTIVE_TEXTS.trabajando.titulo)).toBeTruthy();
+    // the panel, the header and the page read the floating button's answer: one GET /api/atento for the whole tab
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(felia.requests.filter((request) => request.path === "/api/atento")).toHaveLength(1);
   });
 
   it("con Claude atento escuchando, «Hacer de nuevo con Claude atento» se lo pide y avisa que comentar solo no alcanza", async () => {
@@ -493,5 +497,105 @@ describe("el teclado", () => {
     fireEvent.keyDown(box, { key: "r" });
 
     expect(screen.getByRole("button", { name: "Rectángulo (R)" }).getAttribute("aria-pressed")).toBe("false");
+  });
+});
+
+describe("dictar", () => {
+  it("⌃ Control abre el micrófono: lo que el navegador escribe en vivo va al comentario y no se manda a Felia", async () => {
+    const microphone = installFakeMicrophone();
+    try {
+      felia = await startVideoFelia();
+      mountVideo(felia);
+      await screen.findByRole("heading", { level: 1, name: "Reel de prueba" });
+
+      fireEvent.keyDown(document, { key: "Control" });
+      fireEvent.keyUp(document, { key: "Control" });
+      expect(await screen.findByText("● Escuchando… tocá ⌃ Control para terminar")).toBeTruthy();
+      microphone.recognitions[0]!.hear("Subí la música");
+      flush(); // in the browser the live result and the click are separate tasks (see typeInto)
+      fireEvent.click(screen.getByRole("button", { name: "Dictar" }));
+
+      const box = screen.getByRole("textbox", { name: "Comentario" }) as HTMLTextAreaElement;
+      await vi.waitFor(() => expect(box.value).toBe("Subí la música"));
+      await vi.waitFor(() => expect(screen.queryByText(/Escuchando/)).toBeNull());
+      expect(felia.requests.some((request) => request.path === "/api/dictate")).toBe(false);
+    } finally {
+      microphone.uninstall();
+    }
+  });
+
+  it("sin texto en vivo, Felia transcribe la grabación; si falla, lo dice", async () => {
+    const microphone = installFakeMicrophone({ liveRecognition: false });
+    try {
+      felia = await startVideoFelia(
+        {},
+        { "POST /api/dictate": { status: 500, body: { error: "Whisper no respondió" } } },
+      );
+      mountVideo(felia);
+      await screen.findByRole("heading", { level: 1, name: "Reel de prueba" });
+      const mic = screen.getByRole("button", { name: "Dictar" });
+
+      fireEvent.click(mic);
+      await vi.waitFor(() => expect(mic.getAttribute("aria-pressed")).toBe("true"));
+      fireEvent.click(mic);
+
+      expect(
+        await screen.findByText("No se pudo transcribir lo que dictaste. Probá de nuevo o escribilo."),
+      ).toBeTruthy();
+      expect((await waitForRequest(felia, "POST", "/api/dictate")).contentType).toContain("audio/webm");
+    } finally {
+      microphone.uninstall();
+    }
+  });
+});
+
+describe("la barra lateral (solo el dueño)", () => {
+  it("el ☰ abre la barra lateral de Felia con la carpeta del video marcada, y un link va con el router", async () => {
+    localStorage.setItem("felia_token", "local");
+    felia = await startVideoFelia(
+      { folder: "reels" },
+      {
+        "GET /api/folders": { status: 200, body: [{ id: "reels", name: "Reels" }] },
+        "GET /api/videos": { status: 200, body: [{ vid: VID, created: "2026-11-28T10:00:00Z", folder: "reels" }] },
+        "GET /api/storage": { status: 200, body: { bytes: 0, limit: 0 } },
+      },
+    );
+    const router = mountVideo(felia);
+    await screen.findByRole("heading", { level: 1, name: "Reel de prueba" });
+    const toggle = screen.getByRole("button", { name: "Abrir el menú" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+
+    fireEvent.click(toggle);
+    await vi.waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("true"));
+    const nav = screen.getByRole("navigation", { name: "Felia" });
+    const folder = await within(nav).findByRole("link", { name: /Reels/ });
+    expect(folder.getAttribute("aria-current")).toBe("page");
+    expect(
+      within(nav)
+        .getByRole("link", { name: /Guiones/ })
+        .getAttribute("href"),
+    ).toBe("/preproduction");
+
+    // while it is open the page's keys do nothing («?» would open the keyboard help)
+    fireEvent.keyDown(document, { key: "?" });
+    flush();
+    expect(screen.queryByText("Más rápido con el teclado")).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await vi.waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("false"));
+
+    fireEvent.click(toggle);
+    fireEvent.click(
+      await within(screen.getByRole("navigation", { name: "Felia" })).findByRole("link", { name: /Reels/ }),
+    );
+    await vi.waitFor(() => expect(router.state.location.search).toEqual({ carpeta: "reels" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Reels" })).toBeTruthy();
+  });
+
+  it("quien no es el dueño no tiene ☰ ni barra lateral", async () => {
+    felia = await startVideoFelia();
+    mountVideo(felia);
+    await screen.findByRole("heading", { level: 1, name: "Reel de prueba" });
+    expect(screen.queryByRole("button", { name: "Abrir el menú" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Felia" })).toBeNull();
   });
 });

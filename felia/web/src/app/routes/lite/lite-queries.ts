@@ -1,13 +1,11 @@
 /**
  * What Felia Lite reads from the API, one `queryOptions` per resource, and the shapes Felia answers with (only the
  * fields Lite uses). They are Lite's own for now: the library and the video page may read the same routes; unify them
- * in `api/queries/` once those pages are migrated.
+ * in `api/queries/` once those pages are migrated. «Claude atento» is not here: Lite reads it from the floating
+ * button's store (`useAttentiveResponse()`), like every page.
  */
 import { queryOptions } from "@tanstack/solid-query";
 import type { ApiClient } from "../../api/api-client.ts";
-import type { AttentiveResponse } from "../../../comun/attentive-status.ts";
-import { ATTENTIVE_POLL_MS } from "../../../attentive-dock/store.ts";
-import { busyVideoIds } from "../../../comun/attentive-status.ts";
 import { DEFAULT_SKILLS, LIST_STALE_MS } from "./lite-constants.ts";
 
 /** A row of `GET /api/videos`. */
@@ -110,7 +108,6 @@ export const liteKeys = {
   scripts: ["lite", "scripts"] as const,
   script: (id: string) => ["lite", "script", id] as const,
   skills: ["lite", "skills"] as const,
-  attentive: ["lite", "attentive"] as const,
 };
 
 /** The library's videos. Coming back to the list after a minute asks again (as the old page did). */
@@ -155,21 +152,5 @@ export function skillsQuery(api: ApiClient) {
       }
     },
     staleTime: Infinity,
-  });
-}
-
-/**
- * «Claude atento» (`GET /api/atento`), to lock a video's status while Claude has it. It asks as often as the floating
- * button does: every 3 s while Claude has something, every 15 s otherwise.
- */
-export function attentiveQuery(api: ApiClient) {
-  return queryOptions({
-    queryKey: liteKeys.attentive,
-    queryFn: () => api.get<AttentiveResponse>("/api/atento"),
-    refetchInterval: (query) => {
-      const videos = query.state.data?.videos ?? {};
-      const busy = !!query.state.data?.trabajando || busyVideoIds(query.state.data, Object.keys(videos)).length > 0;
-      return busy ? ATTENTIVE_POLL_MS.ocupado : ATTENTIVE_POLL_MS.quieto;
-    },
   });
 }

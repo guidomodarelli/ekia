@@ -10,7 +10,8 @@ import type { JSX } from "@solidjs/web";
 import { videoMetaKey } from "../../../api/queries/video.ts";
 import { currentSentenceIndex, sentencesOf } from "../model/sentences.ts";
 import { clockTime } from "../model/time.ts";
-import { personMessage, useReview } from "../state/review-context.ts";
+import { useReview } from "../state/review-context.ts";
+import { reasonForPerson } from "../../../components/api-error-notice.tsx";
 import styles from "./transcript.module.css";
 
 /** While Felia transcribes, the page asks for the meta again this often. */
@@ -76,7 +77,7 @@ export function TranscriptPane(props: { active: boolean }): JSX.Element {
       review.setMeta((meta) => ({ ...meta, tx: { status: "working" } }));
     } catch (transcribeError) {
       console.error(`video-page:transcribe POST /api/transcribe/${review.vid} falló`, transcribeError);
-      review.toast(`No se pudo transcribir. ${personMessage(transcribeError)}`, 6000);
+      review.toast(`No se pudo transcribir. ${reasonForPerson(transcribeError)}`, 6000);
     }
   };
 

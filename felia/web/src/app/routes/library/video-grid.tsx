@@ -78,10 +78,9 @@ function VideoTile(props: { video: LibraryVideo; items: readonly LibraryVideo[];
         onPointerDown={() => library.rememberOrder(props.items)}
         onClick={(event) => {
           if (event.metaKey || event.ctrlKey) return;
-          if (library.selection.size() || event.shiftKey) {
-            event.preventDefault();
-            toggle(event);
-          }
+          event.preventDefault();
+          if (library.selection.size() || event.shiftKey) toggle(event);
+          else library.openVideo(props.video.vid, props.items); // with the router, not a reload
         }}
       >
         <div class={styles.thumb} data-status={props.video.status ?? "none"}>

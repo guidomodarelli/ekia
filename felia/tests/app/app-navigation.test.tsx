@@ -1,0 +1,103 @@
+/**
+ * Moving between the pages already in the app goes through the router, without reloading: the library opens a video
+ * (squares and list), the video goes back to the library (its logo) and to the new version Claude uploaded. A reload
+ * would leave the router's history where it was (jsdom does not navigate a plain link), so the address the router is
+ * at and the page on screen are what prove it.
+ */
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@solidjs/testing-library";
+import { createMemoryHistory } from "@tanstack/solid-router";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createApiClient } from "../../web/src/app/api/api-client.ts";
+import { FeliaApp } from "../../web/src/app/felia-app.tsx";
+import { createAppRouter } from "../../web/src/app/router.tsx";
+import { startFakeFelia, type FakeFelia, type FakeRoutes } from "./fake-felia.ts";
+
+const VID = "a000000001";
+const NEW_VERSION = "a000000009";
+const CREATED = "2026-11-28T10:00:00Z";
+const VIDEOS = [{ vid: VID, title: "Reel del lunes", created: CREATED, status: "revisar", folder: "reels" }];
+const FOLDERS = [{ id: "reels", name: "Reels" }];
+const SEEN_TIPS = ["felia_tip_tools", "felia_tip_claude", "felia_tip_dictado"];
+
+let felia: FakeFelia | null = null;
+
+async function startNavigationFelia(extra: FakeRoutes = {}): Promise<FakeFelia> {
+  felia = await startFakeFelia({
+    "GET /api/me": { status: 200, body: { email: "local", name: "Guido" } },
+    "GET /api/videos": { status: 200, body: VIDEOS },
+    "GET /api/folders": { status: 200, body: FOLDERS },
+    "GET /api/storage": { status: 200, body: { bytes: 0, limit: 0 } },
+    "GET /api/atento": { status: 200, body: { prendido: false, videos: {} } },
+    "GET /api/skills": { status: 200, body: { skills: [] } },
+    "POST /api/atento/revelar": { status: 200, body: {} },
+    [`GET /api/meta/${VID}`]: {
+      status: 200,
+      body: { vid: VID, title: "Reel del lunes", type: "video/mp4", fps: 25, folder: "reels", comments: [] },
+    },
+    [`GET /api/meta/${NEW_VERSION}`]: {
+      status: 200,
+      body: { vid: NEW_VERSION, title: "Reel del lunes v2", type: "video/mp4", fps: 25, comments: [] },
+    },
+    ...extra,
+  });
+  return felia;
+}
+
+function mountAt(path: string, server: FakeFelia) {
+  const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
+  render(() => <FeliaApp router={router} api={createApiClient({ baseUrl: server.baseUrl })} />);
+  return router;
+}
+
+beforeEach(() => {
+  localStorage.setItem("felia_token", "local");
+  for (const tip of SEEN_TIPS) localStorage.setItem(tip, "1");
+});
+
+afterEach(async () => {
+  cleanup();
+  localStorage.clear();
+  sessionStorage.clear();
+  await felia?.stop();
+  felia = null;
+});
+
+describe("navigation inside the app", () => {
+  it("the library opens a video and the video's logo goes back, both with the router", async () => {
+    const server = await startNavigationFelia();
+    const router = mountAt("/", server);
+
+    fireEvent.click(await screen.findByRole("link", { name: /Reel del lunes/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/v/${VID}`));
+    expect(await screen.findByRole("heading", { level: 1, name: "Reel del lunes" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("link", { name: "Biblioteca" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+    expect(await screen.findByRole("heading", { level: 1, name: "Tus videos" })).toBeTruthy();
+  });
+
+  it("a row of the list view opens the video with the router", async () => {
+    localStorage.setItem("felia_vista", "lista");
+    const server = await startNavigationFelia();
+    const router = mountAt("/", server);
+
+    const table = await screen.findByRole("grid");
+    fireEvent.dblClick(within(table).getAllByRole("row")[1]!);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/v/${VID}`));
+    expect(await screen.findByRole("heading", { level: 1, name: "Reel del lunes" })).toBeTruthy();
+  });
+
+  it("the video's «Ver la versión nueva» opens Claude's version with the router", async () => {
+    const server = await startNavigationFelia({
+      "GET /api/atento": {
+        status: 200,
+        body: { prendido: true, escuchando: true, videos: { [VID]: { estado: "listo", nueva: NEW_VERSION } } },
+      },
+    });
+    const router = mountAt(`/v/${VID}`, server);
+
+    fireEvent.click(await screen.findByRole("link", { name: "Ver la versión nueva" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/v/${NEW_VERSION}`));
+    expect(await screen.findByRole("heading", { level: 1, name: "Reel del lunes v2" })).toBeTruthy();
+  });
+});
