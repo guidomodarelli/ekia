@@ -1,0 +1,133 @@
+/**
+ * The sidebar every page with it shares (the library, Guiones, Estudio, Contenido a escala), mounted for real with a
+ * page that is not the library: the library with its folders and counts, the other sections, the storage, and on a
+ * narrow screen a button that opens it as a panel. The API is a real HTTP server that answers like Felia.
+ */
+import { cleanup, fireEvent, render, screen, within } from "@solidjs/testing-library";
+import { QueryClientProvider } from "@tanstack/solid-query";
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from "@tanstack/solid-router";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { createApiClient } from "../../web/src/app/api/api-client.ts";
+import { ApiProvider } from "../../web/src/app/api/api-context.tsx";
+import { createAppQueryClient } from "../../web/src/app/api/query-client.ts";
+import { SidebarLayout } from "../../web/src/app/components/sidebar-layout.tsx";
+import { startFakeFelia, type FakeFelia } from "./fake-felia.ts";
+
+/** A page that is not the library, the way Contenido a escala will use the layout. */
+function mountScalePage(baseUrl: string) {
+  const rootRoute = createRootRoute();
+  const scaleRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/scale",
+    component: () => (
+      <SidebarLayout sidebar={{ active: "scale" }} header={<span>Cabecera de la página</span>}>
+        <h1>Contenido a escala</h1>
+      </SidebarLayout>
+    ),
+  });
+  const libraryRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: () => <p>Biblioteca</p> });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([scaleRoute, libraryRoute]),
+    history: createMemoryHistory({ initialEntries: ["/scale"] }),
+  });
+  render(() => (
+    <QueryClientProvider client={createAppQueryClient()}>
+      <ApiProvider client={createApiClient({ baseUrl })}>
+        <RouterProvider router={router} />
+      </ApiProvider>
+    </QueryClientProvider>
+  ));
+  return router;
+}
+
+describe("SidebarLayout", () => {
+  let felia: FakeFelia;
+
+  beforeAll(async () => {
+    felia = await startFakeFelia({
+      "GET /api/videos": {
+        status: 200,
+        body: [
+          { vid: "a000000001", created: "2026-11-01T00:00:00Z", folder: "reels" },
+          { vid: "a000000002", created: "2026-11-01T00:00:00Z", folder: "acme" },
+          { vid: "a000000003", created: "2026-11-01T00:00:00Z" },
+        ],
+      },
+      "GET /api/folders": {
+        status: 200,
+        body: [
+          { id: "reels", name: "Reels" },
+          { id: "clientes", name: "Clientes" },
+          { id: "acme", name: "Acme", parent: "clientes" },
+        ],
+      },
+      "GET /api/storage": { status: 200, body: { bytes: 300 * 1024 ** 2, limit: 10 * 1024 ** 3 } },
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+    delete (window as { FELIA_LOCAL?: number }).FELIA_LOCAL;
+  });
+
+  afterAll(async () => {
+    await felia.stop();
+  });
+
+  it("lists the library with its root folders and counts, and the other sections, marking the current one", async () => {
+    mountScalePage(felia.baseUrl);
+    const nav = await screen.findByRole("navigation", { name: "Felia" });
+
+    const library = await within(nav).findByRole("link", { name: /^Biblioteca\s*3$/ }); // once the videos arrive
+    expect(library.getAttribute("href")).toBe("/");
+    const reels = await within(nav).findByRole("link", { name: /Reels/ });
+    expect(reels.getAttribute("href")).toBe("/?carpeta=reels");
+    expect(reels.textContent).toContain("1");
+    expect((await within(nav).findByRole("link", { name: /Clientes/ })).textContent).toContain("1"); // with Acme's
+    expect(within(nav).queryByRole("link", { name: /Acme/ })).toBeNull(); // only the open folder's branch unfolds
+
+    const scale = within(nav).getByRole("link", { name: "Contenido a escala" });
+    expect(scale.getAttribute("aria-current")).toBe("page");
+    expect(
+      within(nav)
+        .getByRole("link", { name: /Guiones/ })
+        .getAttribute("href"),
+    ).toBe("/preproduction");
+    expect(
+      within(nav)
+        .getByRole("link", { name: /Estudio/ })
+        .getAttribute("href"),
+    ).toBe("/studio");
+    expect(library.getAttribute("aria-current")).toBeNull();
+  });
+
+  it("shows the storage used: of the free 10 GB in the cloud, and only the size on the computer", async () => {
+    mountScalePage(felia.baseUrl);
+    expect(await screen.findByText("300 MB de 10 GB")).toBeTruthy();
+    cleanup();
+
+    (window as { FELIA_LOCAL?: number }).FELIA_LOCAL = 1;
+    mountScalePage(felia.baseUrl);
+    expect(await screen.findByText("300 MB en tu compu")).toBeTruthy();
+  });
+
+  it("opens as a panel from the header's button on a narrow screen, and closes with Escape", async () => {
+    mountScalePage(felia.baseUrl);
+    const toggle = await screen.findByRole("button", { name: "Abrir el menú" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+
+    fireEvent.click(toggle);
+    expect(await screen.findByRole("button", { name: "Cerrar el menú" })).toBeTruthy();
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect((await screen.findByRole("button", { name: "Abrir el menú" })).getAttribute("aria-expanded")).toBe("false");
+  });
+});
