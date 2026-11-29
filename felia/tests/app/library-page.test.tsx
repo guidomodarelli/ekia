@@ -193,6 +193,24 @@ describe("library: selection and bulk actions", () => {
     expect(screen.queryByRole("toolbar", { name: "Videos seleccionados" })).toBeNull();
   });
 
+  it("closes a menu of the bulk bar with Escape and keeps the selection; a second Escape clears it", async () => {
+    const user = userEvent.setup();
+    const server = await startLibraryFelia();
+    mountAt("/", server);
+    await screen.findByText("4 VIDEOS");
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Seleccionar «Suelto sin estado»" }));
+    await user.click(within(await screen.findByRole("toolbar")).getByRole("button", { name: "Estado" }));
+    expect(await screen.findByRole("menu")).toBeTruthy();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    expect(screen.getByRole("toolbar", { name: "Videos seleccionados" })).toBeTruthy();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("toolbar", { name: "Videos seleccionados" })).toBeNull());
+  });
+
   it("disables the status change, with the reason, while Claude has a selected video", async () => {
     const user = userEvent.setup();
     const server = await startLibraryFelia({

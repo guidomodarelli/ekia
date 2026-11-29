@@ -288,6 +288,9 @@ export function LibraryPage() {
   };
   const sectionOf = (vid: string) => view.sections.find((section) => section.items.some((video) => video.vid === vid));
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    // A menu or dialog took the key (Radix closes it on Escape and marks it handled). In the browser the menu is
+    // already off the page by now (React renders between listeners), so looking for it is not enough.
+    if (event.defaultPrevented) return;
     const layerOpen = !!document.querySelector(OPEN_LAYER_SELECTOR);
     if (event.key === "Escape" && !layerOpen) {
       if (selection.size) selection.clear();
@@ -546,7 +549,7 @@ export function LibraryPage() {
           })}
           {!videos.isPending && !videos.isError && view.empty ? (
             <EmptyState
-              className="mt-10 border-t border-line py-16"
+              className="mt-10 rounded-none border-t border-solid border-line py-16"
               title={<h2 className="m-0 font-serif text-4xl leading-[1.1] font-normal">{view.empty.heading}</h2>}
             >
               {view.empty.text}

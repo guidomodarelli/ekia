@@ -48,6 +48,9 @@ const CORNER_PLACE: Record<CameraCorner, string> = {
 };
 /** The share of the window's height the preview can take, so the dialog's buttons stay on screen. */
 const PREVIEW_HEIGHT_SHARE = 0.52;
+/** A segmented choice that fills its row: the options share it and their text wraps on a phone instead of overflowing. */
+const SEGMENTS_FILL =
+  "w-full [&>*]:h-auto [&>*]:min-h-8 [&>*]:min-w-0 [&>*]:flex-1 [&>*]:px-2 [&>*]:py-1 [&>*]:whitespace-normal [&>*]:leading-tight";
 
 /** The small line over a dialog's title («Nuevo video», «Paso 2 de 2»): seen, not part of the dialog's name. */
 function Kicker({ children }: { children: string }) {
@@ -101,7 +104,7 @@ function SetupDialog({
     >
       <form
         id={formId}
-        className="grid gap-4"
+        className="grid min-w-0 gap-4"
         onSubmit={(event) => {
           event.preventDefault();
           recorder.chooseSource(title.trim(), destination || null, withMic, withSystemAudio);
@@ -122,7 +125,7 @@ function SetupDialog({
             options={MODE_OPTIONS}
             value={state.mode}
             onValueChange={(mode) => recorder.setMode(mode)}
-            className="w-full [&>*]:flex-1"
+            className={SEGMENTS_FILL}
           />
         ) : null}
         <div className="divide-y divide-line border-y border-line text-[15px]">
@@ -255,7 +258,7 @@ function ReadyDialog({ recorder, state }: { recorder: RecorderController; state:
                 options={SIZE_OPTIONS}
                 value={state.cameraSize}
                 onValueChange={(size) => recorder.setCameraSize(size)}
-                className="max-w-[340px] flex-1 [&>*]:flex-1"
+                className={cn(SEGMENTS_FILL, "max-w-[340px] flex-1")}
               />
             </>
           ) : null}

@@ -1,25 +1,17 @@
 /**
- * The squares view: each video with its thumbnail (tinted by its status), its title and a line of data. On the
+ * The squares view: each video with its thumbnail (gray while it has no status), its title and a line of data. On the
  * thumbnail: select, pin, copy link and «⋯». While something is selected, tapping a video adds or removes it.
  */
 import { useState, type MouseEvent, type SyntheticEvent } from "react";
 import { cn } from "cn";
 import { StatusBadge } from "../../../ui/status.tsx";
-import type { LibraryVideo, VideoStatus } from "../../api/queries/library.ts";
+import type { LibraryVideo } from "../../api/queries/library.ts";
 import { CheckIcon, FolderIcon, LinkIcon, MoreIcon, PinIcon } from "../../components/icons.tsx";
 import { AttentiveLine } from "./attentive-line.tsx";
 import { useLibrary } from "./library-context.tsx";
 import { formatDuration, timeAgo } from "./library-format.ts";
 import { folderName, folderOf, statusLabel } from "./library-model.ts";
 import { VideoMenu } from "./video-menus.tsx";
-
-/** The thumbnail's tint for each status (a video without status goes gray). */
-const STATUS_TINT: Record<VideoStatus, string> = {
-  review: "after:bg-status-review/35",
-  redo: "after:bg-status-redo/40",
-  rejected: "after:bg-status-rejected/40",
-  approved: "after:bg-status-approved/35",
-};
 
 /** A tool over the thumbnail: hidden until the pointer is over the square (or it has the focus). */
 const TOOL =
@@ -92,8 +84,6 @@ function VideoTile({
         <div
           className={cn(
             "relative aspect-video overflow-hidden rounded-[10px] bg-line-soft",
-            "after:pointer-events-none after:absolute after:inset-0 after:z-1 after:transition-colors motion-reduce:after:transition-none",
-            video.status ? STATUS_TINT[video.status] : "",
             selected && "shadow-[0_0_0_3px_var(--brand)]",
           )}
         >
