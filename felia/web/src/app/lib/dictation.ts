@@ -4,8 +4,9 @@
  * browser writes live (SpeechRecognition, `webkitSpeechRecognition` in Safari, none in Firefox: it is detected); at the
  * same time the audio is recorded and, if nothing was written live, Felia transcribes it with Whisper
  * (`POST /api/dictate`). Without a microphone (the phone on the home wifi has no HTTPS) it says to use the keyboard's.
+ *
+ * It knows nothing of React: `useDictation` (use-dictation.ts) follows it with `subscribe`.
  */
-import { createSignal, type Accessor } from "solid-js";
 
 /** The text field the dictation writes to (the composer, the pinned comment's popover, Lite's comment box). */
 export interface DictationTarget {
@@ -42,8 +43,10 @@ export type DictationHint = "listening" | "holding" | "transcribing" | null;
 
 /** The dictation's state for the page. */
 export interface Dictation {
-  recording: Accessor<boolean>;
-  hint: Accessor<DictationHint>;
+  recording(): boolean;
+  hint(): DictationHint;
+  /** Calls `listener` after every change of `recording` or `hint`; answers how to stop. */
+  subscribe(listener: () => void): () => void;
   /** The microphone button and a tap of ⌃: starts (`holding` while ⌃ is held), or stops if it was dictating. */
   toggle(holding?: boolean): Promise<void>;
   /** Stops if it is dictating. */
@@ -83,8 +86,20 @@ function speechRecognition(): SpeechRecognitionConstructor | null {
  * @returns the dictation.
  */
 export function createDictation(options: DictationOptions): Dictation {
-  const [recording, setRecording] = createSignal(false);
-  const [hint, setHint] = createSignal<DictationHint>(null);
+  let recordingNow = false;
+  let hintNow: DictationHint = null;
+  const listeners = new Set<() => void>();
+  const changed = (): void => {
+    for (const listener of listeners) listener();
+  };
+  const setRecording = (value: boolean): void => {
+    recordingNow = value;
+    changed();
+  };
+  const setHint = (value: DictationHint): void => {
+    hintNow = value;
+    changed();
+  };
   let recognition: SpeechRecognitionLike | null = null;
   let recorder: MediaRecorder | null = null;
   let active = false;
@@ -181,7 +196,18 @@ export function createDictation(options: DictationOptions): Dictation {
     activeRecorder.start(RECORDING_SLICE_MS);
   };
 
-  return { recording, hint, toggle, stop };
+  return {
+    recording: () => recordingNow,
+    hint: () => hintNow,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    toggle,
+    stop,
+  };
 }
 
 /** Holding ⌃ longer than this dictates while it is held; a shorter tap opens or closes the microphone. */

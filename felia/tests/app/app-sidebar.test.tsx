@@ -3,15 +3,15 @@
  * page that is not the library: the library with its folders and counts, the other sections, the storage, and on a
  * narrow screen a button that opens it as a panel. The API is a real HTTP server that answers like Felia.
  */
-import { cleanup, fireEvent, render, screen, within } from "@solidjs/testing-library";
-import { QueryClientProvider } from "@tanstack/solid-query";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
 import {
   RouterProvider,
   createMemoryHistory,
   createRootRoute,
   createRoute,
   createRouter,
-} from "@tanstack/solid-router";
+} from "@tanstack/react-router";
 import { afterAll, afterEach, assert, beforeAll, describe, expect, it } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { ApiProvider } from "../../web/src/app/api/api-context.tsx";
@@ -19,7 +19,15 @@ import { createAppQueryClient } from "../../web/src/app/api/query-client.ts";
 import { SidebarLayout } from "../../web/src/app/components/sidebar-layout.tsx";
 import { startFakeFelia, type FakeFelia } from "./fake-felia.ts";
 
-/** A page that is not the library, the way Contenido a escala will use the layout. */
+/** Sets the window's width (the sidebar is a column from 768 px, a panel under it) and tells the page. */
+function setViewportWidth(width: number) {
+  act(() => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+    window.dispatchEvent(new Event("resize"));
+  });
+}
+
+/** A page that is not the library, the way Contenido a escala uses the layout. */
 function mountScalePage(baseUrl: string) {
   const rootRoute = createRootRoute();
   const scaleRoute = createRoute({
@@ -36,13 +44,13 @@ function mountScalePage(baseUrl: string) {
     routeTree: rootRoute.addChildren([scaleRoute, libraryRoute]),
     history: createMemoryHistory({ initialEntries: ["/scale"] }),
   });
-  render(() => (
+  render(
     <QueryClientProvider client={createAppQueryClient()}>
       <ApiProvider client={createApiClient({ baseUrl })}>
         <RouterProvider router={router} />
       </ApiProvider>
-    </QueryClientProvider>
-  ));
+    </QueryClientProvider>,
+  );
   return router;
 }
 
@@ -62,13 +70,13 @@ function mountLibraryFolder(baseUrl: string, folderId: string | null) {
     routeTree: rootRoute.addChildren([libraryRoute]),
     history: createMemoryHistory({ initialEntries: [folderId ? `/?carpeta=${folderId}` : "/"] }),
   });
-  render(() => (
+  render(
     <QueryClientProvider client={createAppQueryClient()}>
       <ApiProvider client={createApiClient({ baseUrl })}>
         <RouterProvider router={router} />
       </ApiProvider>
-    </QueryClientProvider>
-  ));
+    </QueryClientProvider>,
+  );
 }
 
 describe("SidebarLayout", () => {
@@ -98,6 +106,7 @@ describe("SidebarLayout", () => {
 
   afterEach(() => {
     cleanup();
+    setViewportWidth(1024);
     localStorage.clear();
     delete (window as { FELIA_LOCAL?: number }).FELIA_LOCAL;
   });
@@ -143,17 +152,34 @@ describe("SidebarLayout", () => {
     expect(await screen.findByText("300 MB en tu compu")).toBeTruthy();
   });
 
-  it("opens as a panel from the header's button on a narrow screen, and closes with Escape", async () => {
+  it("is a column on the computer, without the header's menu button", async () => {
     mountScalePage(felia.baseUrl);
+    await screen.findByRole("navigation", { name: "Felia" });
+    expect(screen.queryByRole("button", { name: "Abrir el menú" })).toBeNull();
+  });
+
+  it("opens as a panel from the header's button on a narrow screen, and closes with Escape and with a link", async () => {
+    setViewportWidth(375);
+    const router = mountScalePage(felia.baseUrl);
     const toggle = await screen.findByRole("button", { name: "Abrir el menú" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("navigation", { name: "Felia" })).toBeNull(); // hidden until opened
+
+    fireEvent.click(toggle);
+    const panel = await screen.findByRole("dialog", { name: "Menú de Felia" });
+    expect(panel.hasAttribute("data-modal-open")).toBe(true); // the video page's shortcuts do not run under it
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle.getAttribute("aria-label")).toBe("Cerrar el menú");
+
+    fireEvent.keyDown(panel, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Menú de Felia" })).toBeNull());
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
 
     fireEvent.click(toggle);
-    expect(await screen.findByRole("button", { name: "Cerrar el menú" })).toBeTruthy();
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect((await screen.findByRole("button", { name: "Abrir el menú" })).getAttribute("aria-expanded")).toBe("false");
+    const nav = await screen.findByRole("navigation", { name: "Felia" });
+    fireEvent.click(await within(nav).findByRole("link", { name: /Reels/ }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ carpeta: "reels" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Menú de Felia" })).toBeNull());
   });
 
   it("marks only the open folder as the current page, not the library above it", async () => {

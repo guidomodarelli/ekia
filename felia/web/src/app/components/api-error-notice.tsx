@@ -1,7 +1,7 @@
 /** How a failed API call reaches the person: what could not be done and what Felia said, in an `alert`. */
-import type { JSX } from "@solidjs/web";
+import { Button } from "../../ui/button.tsx";
+import { Notice } from "../../ui/notice.tsx";
 import { ApiError } from "../api/api-client.ts";
-import styles from "./api-error-notice.module.css";
 
 /**
  * The message for the person for any error a page can get: an {@link ApiError} brings its own; anything else says it
@@ -34,16 +34,20 @@ export function reasonForPerson(error: unknown): string {
  * @param props the title, the error and, optionally, a «Probar de nuevo» action.
  * @returns the notice.
  */
-export function ApiErrorNotice(props: { title: string; error: unknown; onRetry?: () => void }): JSX.Element {
+export function ApiErrorNotice({ title, error, onRetry }: { title: string; error: unknown; onRetry?: () => void }) {
   return (
-    <div role="alert" class={styles.notice}>
-      <p class={styles.title}>{props.title}</p>
-      <p class={styles.detail}>{messageForPerson(props.error)}</p>
-      {props.onRetry ? (
-        <button type="button" class="btn-ink" onClick={() => props.onRetry?.()}>
-          Probar de nuevo
-        </button>
-      ) : null}
-    </div>
+    <Notice
+      tone="error"
+      title={title}
+      action={
+        onRetry ? (
+          <Button variant="primary" size="compact" onClick={onRetry}>
+            Probar de nuevo
+          </Button>
+        ) : null
+      }
+    >
+      {messageForPerson(error)}
+    </Notice>
   );
 }

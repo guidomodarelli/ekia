@@ -1,5 +1,5 @@
 /** Who uses this Felia (`GET /api/me`): on the computer it is the owner the kit set up. */
-import { queryOptions } from "@tanstack/solid-query";
+import { queryOptions } from "@tanstack/react-query";
 import type { ApiClient } from "../api-client.ts";
 
 /** What `/api/me` answers. */

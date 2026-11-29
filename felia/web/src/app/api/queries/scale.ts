@@ -4,7 +4,7 @@
  * «Renderizar con Claude» queue (`GET /api/scale/<id>/render`), whether the automatic render is on (`GET
  * /api/scale-helper`) and the styles («Editado · …», `GET /api/styles`). Instants are UTC ISO strings.
  */
-import { queryOptions } from "@tanstack/solid-query";
+import { queryOptions } from "@tanstack/react-query";
 import type { ApiClient } from "../api-client.ts";
 
 /** The kinds of piece of a sheet; `nuevo` is a scene that is not in the raw video (Claude makes it). */

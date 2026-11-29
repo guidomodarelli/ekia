@@ -4,7 +4,6 @@
  * what the person is told when something fails and ⌃ Control on the computer. The microphone is the fake of
  * `fake-microphone.ts` (jsdom has none); the dictation itself runs for real.
  */
-import { flush } from "solid-js";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   CONTROL_HOLD_MS,
@@ -47,7 +46,6 @@ function dictationOver(initialText: string, overrides: Partial<DictationOptions>
 /** Waits for the recorder's `onstop` (it transcribes after an await). */
 const settle = async (): Promise<void> => {
   for (let round = 0; round < 5; round++) await Promise.resolve();
-  flush();
 };
 
 describe("dictation", () => {
@@ -55,7 +53,6 @@ describe("dictation", () => {
     microphone = installFakeMicrophone();
     const page = dictationOver("Ojo con");
     await page.dictation.toggle();
-    flush();
     expect(page.started()).toBe(1);
     expect(page.dictation.recording()).toBe(true);
     expect(page.dictation.hint()).toBe("listening");
@@ -79,7 +76,6 @@ describe("dictation", () => {
     expect(microphone.recorders[0]?.mimeType).toBe("audio/mp4");
 
     const transcription = page.dictation.stop();
-    flush();
     expect(page.dictation.hint()).toBe("transcribing");
     await transcription;
     await settle();
@@ -112,7 +108,6 @@ describe("dictation", () => {
     microphone = installFakeMicrophone({ allowed: false });
     const computer = dictationOver("");
     await computer.dictation.toggle();
-    flush();
     expect(computer.notices).toEqual([DICTATION_MESSAGES.microphoneDenied]);
     expect(computer.dictation.recording()).toBe(false);
     microphone.uninstall();

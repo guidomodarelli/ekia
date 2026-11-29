@@ -1,27 +1,12 @@
 /**
- * The app's router (TanStack Router, routes in code). Each migrated page adds its route here and its URL to
+ * The app's router (TanStack Router, routes in code). Each page adds its route here and its URL to
  * `web/public/app-routes.json` (a Vitest test checks both lists match).
  */
-import { createRouter, type RouterHistory } from "@tanstack/solid-router";
+import { createRouter, type RouterHistory } from "@tanstack/react-router";
 import { appCheckErrorRoute, appCheckRoute } from "./routes/app-check/app-check-routes.tsx";
-import { libraryRoute } from "./routes/library/library-routes.tsx";
-import { liteRouteTree } from "./routes/lite/lite-routes.tsx";
-import { preproductionRoute } from "./routes/preproduction/preproduction-routes.tsx";
-import { rootRoute } from "./routes/root.tsx";
-import { scaleRoute } from "./routes/scale/scale-routes.tsx";
-import { studioRoute } from "./routes/studio/studio-routes.tsx";
-import { videoRoute } from "./routes/video/video-routes.tsx";
+import { PageError, rootRoute } from "./routes/root.tsx";
 
-const routeTree = rootRoute.addChildren([
-  appCheckRoute,
-  appCheckErrorRoute,
-  libraryRoute,
-  liteRouteTree,
-  scaleRoute,
-  studioRoute,
-  preproductionRoute,
-  videoRoute,
-]);
+const routeTree = rootRoute.addChildren([appCheckRoute, appCheckErrorRoute]);
 
 /** `createAppRouter` options. */
 export interface AppRouterOptions {
@@ -36,13 +21,20 @@ export interface AppRouterOptions {
  * @returns the router {@link FeliaApp} renders.
  */
 export function createAppRouter({ history }: AppRouterOptions) {
-  return createRouter({ routeTree, history, defaultPreload: "intent", scrollRestoration: true });
+  return createRouter({
+    routeTree,
+    history,
+    defaultPreload: "intent",
+    scrollRestoration: true,
+    // A page that fails while rendering shows what failed inside the layout (with «Claude atento» still there).
+    defaultErrorComponent: PageError,
+  });
 }
 
 /** The app's router type. */
 export type AppRouter = ReturnType<typeof createAppRouter>;
 
-declare module "@tanstack/solid-router" {
+declare module "@tanstack/react-router" {
   interface Register {
     router: AppRouter;
   }

@@ -4,7 +4,7 @@
  * visible both queries ask again every 5 seconds, like the old page: Claude's new pieces and versions show by
  * themselves.
  */
-import { queryOptions } from "@tanstack/solid-query";
+import { queryOptions } from "@tanstack/react-query";
 import type { PieceStatus, StudioPiece, StudioPieceRow } from "../../routes/studio/studio-model.ts";
 import type { DrawShape } from "../../routes/video/model/video-meta.ts";
 import type { ApiClient } from "../api-client.ts";

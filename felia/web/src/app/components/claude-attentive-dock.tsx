@@ -1,11 +1,10 @@
 /**
- * «Claude atento» inside the Solid app: the same floating button the old pages get from `/claude-atento.js`
- * (web/src/attentive-dock), mounted once by the shared layout, and the store behind it shared with the pages (the video
- * page reads what Claude is doing with its video from it). It talks to Felia through the app's {@link ApiClient}, so it
- * reads the same Felia the pages read. The migrated pages do not load `/claude-atento.js`.
+ * «Claude atento» inside the React app: the floating button (bottom left, a light with a switch; web/src/attentive-dock,
+ * plain DOM that rises above the bars fixed at the bottom and never hides on pages that scroll), mounted once by the
+ * shared layout, and the store behind it shared with the pages (the video page reads what Claude is doing with its
+ * video from it). It talks to Felia through the app's {@link ApiClient}, so it reads the same Felia the pages read.
  */
-import { createContext, createSignal, onSettled, useContext, type Accessor } from "solid-js";
-import type { JSX } from "@solidjs/web";
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { mountDockOnPage } from "../../attentive-dock/install.ts";
 import { createAttentiveStore, type AttentiveRequest, type AttentiveStore } from "../../attentive-dock/store.ts";
 import type { AttentiveResponse } from "../../comun/attentive-status.ts";
@@ -14,7 +13,7 @@ import { useApi } from "../api/api-context.tsx";
 
 const ATTENTIVE_PATH = "/api/watch";
 
-const AttentiveContext = createContext<AttentiveStore>();
+const AttentiveContext = createContext<AttentiveStore | null>(null);
 
 /**
  * The store's port to Felia over the app's client: the store wants the status and the body, also for an error answer
@@ -37,15 +36,18 @@ export function attentiveRequestThrough(api: ApiClient): AttentiveRequest {
 }
 
 /**
- * Creates the page's store, mounts the floating button when the layout is on the page and takes both out (it stops
+ * Creates the page's store, mounts the floating button while the layout is on the page and takes both out (it stops
  * asking `/api/watch`) when it leaves.
  *
  * @param props the pages under it.
  * @returns the provider.
  */
-export function ClaudeAttentiveProvider(props: { children: JSX.Element }): JSX.Element {
-  const store = createAttentiveStore({ request: attentiveRequestThrough(useApi()), isHidden: () => document.hidden });
-  onSettled(() => {
+export function ClaudeAttentiveProvider({ children }: { children: ReactNode }) {
+  const api = useApi();
+  const [store] = useState(() =>
+    createAttentiveStore({ request: attentiveRequestThrough(api), isHidden: () => document.hidden }),
+  );
+  useEffect(() => {
     const unmount = mountDockOnPage(window, store);
     const refreshWhenVisible = (): void => {
       if (!document.hidden) void store.refresh();
@@ -57,30 +59,28 @@ export function ClaudeAttentiveProvider(props: { children: JSX.Element }): JSX.E
       unmount();
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
-  });
-  return <AttentiveContext value={store}>{props.children}</AttentiveContext>;
+  }, [store]);
+  return <AttentiveContext value={store}>{children}</AttentiveContext>;
 }
 
 /**
  * The shared store of «Claude atento» (to ask it now with `refresh()` after a change on the page).
  *
  * @returns the store {@link ClaudeAttentiveProvider} created.
+ * @throws when used outside the provider.
  */
 export function useAttentiveStore(): AttentiveStore {
-  return useContext(AttentiveContext);
+  const store = useContext(AttentiveContext);
+  if (!store) throw new Error("useAttentiveStore: falta <ClaudeAttentiveProvider> (lo pone AppLayout)");
+  return store;
 }
 
 /**
- * The last `GET /api/watch` answer, as a signal that follows the store.
+ * The last `GET /api/watch` answer; the component re-renders with each new one.
  *
  * @returns the answer (`null` while there is none, or without a session).
  */
-export function useAttentiveResponse(): Accessor<AttentiveResponse | null> {
+export function useAttentiveResponse(): AttentiveResponse | null {
   const store = useAttentiveStore();
-  const [response, setResponse] = createSignal<AttentiveResponse | null>(store.get());
-  onSettled(() => {
-    setResponse(store.get());
-    return store.subscribe((latest) => setResponse(latest));
-  });
-  return response;
+  return useSyncExternalStore(store.subscribe, store.get);
 }

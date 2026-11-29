@@ -1,21 +1,19 @@
 /**
- * The left sidebar the library, Guiones, Estudio and Contenido a escala share: the library with its folders (and how
- * many videos each has), the other sections, and the storage used. The folders come from the same queries the library
- * uses, so the counts are the same everywhere.
- *
- * Links: `<Link>` to the routes already in the app (the library and its folders, Guiones) and `<a href>` to the pages not
- * migrated yet (they reload and the server serves the old page). When a section moves to the app, change its link here.
+ * The left sidebar the library, Guiones, Estudio and Contenido a escala share (and the video page, as a panel): the
+ * library with its folders (and how many videos each has), the other sections, and the storage used. The folders come
+ * from the same queries the library uses, so the counts are the same everywhere. Its frame (column on the computer,
+ * panel on the phone) is the shared `ui/sidebar.tsx`.
  */
-import { useQuery } from "@tanstack/solid-query";
-import { Link, useNavigate } from "@tanstack/solid-router";
-import { For, Match, Show, Switch, createMemo } from "solid-js";
-import type { JSX } from "@solidjs/web";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+import type { MouseEvent, ReactNode } from "react";
+import { SidebarColumn, SidebarHeading, SidebarItem, useCloseSidebarPanel } from "../../ui/sidebar.tsx";
+import { ProgressBar } from "../../ui/feedback.tsx";
 import { useApi } from "../api/api-context.tsx";
 import { foldersQuery, storageQuery, videosQuery, type Folder, type StorageUsage } from "../api/queries/library.ts";
 import { childFolders, folderChain, videosInside } from "../routes/library/library-model.ts";
 import { formatBytes } from "../routes/library/library-format.ts";
 import { FolderIcon, LibraryIcon, ScaleIcon, ScriptsIcon, StudioIcon } from "./icons.tsx";
-import styles from "./app-sidebar.module.css";
 
 /** The sections of the sidebar; the page says which one it is. */
 export type SidebarSection = "library" | "preproduction" | "studio" | "scale";
@@ -27,9 +25,7 @@ export interface AppSidebarProps {
   /** The library's open folder (only the library passes it): marked, with its branch unfolded. */
   currentFolderId?: string | null;
   /** What goes under the folders (the library puts «Nueva carpeta» and «Papelera»). */
-  libraryActions?: JSX.Element;
-  /** Called after following a link (the layout closes the panel on a narrow screen). */
-  onNavigate?: () => void;
+  libraryActions?: ReactNode;
 }
 
 /** The attribute that marks where videos can be dropped: the folder's id, or empty for the library itself. */
@@ -37,38 +33,52 @@ export const DROP_FOLDER_ATTRIBUTE = "data-drop-folder";
 
 /** The free plan's limit, as the old page wrote it. */
 const CLOUD_LIMIT_TEXT = "10 GB";
+/** From these shares of the limit the bar turns amber and then red. */
+const STORAGE_WARNING_PERCENT = 75;
+const STORAGE_FULL_PERCENT = 90;
 
 /** Whether this is the Felia on the person's computer (the server sets it in the page). */
 function isLocalFelia(): boolean {
   return !!(window as { FELIA_LOCAL?: unknown }).FELIA_LOCAL;
 }
 
-function StorageMeter(props: { usage: StorageUsage }): JSX.Element {
-  const percent = () => (props.usage.bytes / props.usage.limit) * 100;
-  const barColor = () => (percent() < 75 ? undefined : percent() < 90 ? "#d97706" : "#e5484d");
-  return (
-    <Show
-      when={!isLocalFelia()}
-      fallback={
-        <p class={styles.storageText} title="Lo que ocupan tus videos en esta compu">
-          {formatBytes(props.usage.bytes)} en tu compu
-        </p>
-      }
-    >
-      <div
-        class={styles.storageTrack}
-        title={`Almacenamiento: ${(props.usage.bytes / 1024 ** 3).toFixed(2)} GB de ${CLOUD_LIMIT_TEXT} gratis (${percent().toFixed(1)}%)`}
-      >
-        <div
-          class={styles.storageBar}
-          style={{ width: `${Math.max(1, percent())}%`, ...(barColor() ? { background: barColor() } : {}) }}
-        />
-      </div>
-      <p class={styles.storageText}>
-        {formatBytes(props.usage.bytes)} de {CLOUD_LIMIT_TEXT}
+function StorageMeter({ usage }: { usage: StorageUsage }) {
+  if (isLocalFelia()) {
+    return (
+      <p className="mt-2 text-xs text-ink-soft" title="Lo que ocupan tus videos en esta compu">
+        {formatBytes(usage.bytes)} en tu compu
       </p>
-    </Show>
+    );
+  }
+  const percent = (usage.bytes / usage.limit) * 100;
+  const barColor =
+    percent < STORAGE_WARNING_PERCENT
+      ? "[&>[data-slot=progress-indicator]]:bg-ink"
+      : percent < STORAGE_FULL_PERCENT
+        ? "[&>[data-slot=progress-indicator]]:bg-warning"
+        : "[&>[data-slot=progress-indicator]]:bg-record";
+  return (
+    <>
+      <div
+        title={`Almacenamiento: ${(usage.bytes / 1024 ** 3).toFixed(2)} GB de ${CLOUD_LIMIT_TEXT} gratis (${percent.toFixed(1)}%)`}
+      >
+        <ProgressBar value={Math.max(1, percent)} label="Almacenamiento usado" className={barColor} />
+      </div>
+      <p className="mt-2 text-xs text-ink-soft">
+        {formatBytes(usage.bytes)} de {CLOUD_LIMIT_TEXT}
+      </p>
+    </>
   );
+}
+
+/** The «Nuevo» mark next to a recent section. */
+function NewBadge() {
+  return <span className="ml-auto rounded px-1.5 py-0.5 text-[9.5px] font-medium text-white bg-brand">Nuevo</span>;
+}
+
+/** A row's count at its end (nothing when it is 0). */
+function Count({ value }: { value: number }) {
+  return <span className="ml-auto text-[11px] font-medium text-ink-mute">{value || ""}</span>;
 }
 
 /**
@@ -77,37 +87,32 @@ function StorageMeter(props: { usage: StorageUsage }): JSX.Element {
  * @param props the current section and, in the library, the open folder and its actions.
  * @returns the navigation.
  */
-export function AppSidebar(props: AppSidebarProps): JSX.Element {
+export function AppSidebar({ active, currentFolderId = null, libraryActions }: AppSidebarProps) {
   const api = useApi();
-  const videos = useQuery(() => videosQuery(api));
-  const folders = useQuery(() => foldersQuery(api));
-  const storage = useQuery(() => storageQuery(api));
-  const folderList = (): Folder[] => (folders.isSuccess ? folders.data : []);
-  const videoCount = () => (videos.isSuccess ? videos.data.length : 0);
-  const openBranch = createMemo(
-    () => new Set(folderChain(props.currentFolderId ?? null, folderList()).map((f) => f.id)),
-  );
-  /** The visible folder rows: the root ones, and the subfolders of each folder on the open branch. */
-  const rows = createMemo(() => {
-    const list = folderList();
-    const walk = (parentId: string | null, depth: number): { folder: Folder; depth: number }[] =>
-      childFolders(parentId, list).flatMap((folder) => [
-        { folder, depth },
-        ...(openBranch().has(folder.id) ? walk(folder.id, depth + 1) : []),
-      ]);
-    return walk(null, 0);
-  });
-  const countIn = (folderId: string): number =>
-    videos.isSuccess ? videosInside(folderId, videos.data, folderList()).length : 0;
-  const isCurrent = (section: SidebarSection) => props.active === section;
-  const libraryIsCurrent = () => isCurrent("library") && !props.currentFolderId;
-  const navigated = () => props.onNavigate?.();
+  const videos = useQuery(videosQuery(api));
+  const folders = useQuery(foldersQuery(api));
+  const storage = useQuery(storageQuery(api));
+  const closePanel = useCloseSidebarPanel();
   const navigate = useNavigate();
-  /** The logo and «Biblioteca» go to the library's start as plain links the router follows. Not `<Link>`: TanStack forces
-   * `aria-current="page"` on an active `<Link>` (link.js, `STATIC_ACTIVE_ATTRIBUTES`) and "/" matches every
-   * /?carpeta=…, so «Biblioteca» stayed marked above the open folder and the logo was always marked. Here the page's
-   * own rule decides (`libraryIsCurrent`). */
-  const goToLibrary = (event: MouseEvent) => {
+  const folderList: Folder[] = folders.isSuccess ? folders.data : [];
+  const videoCount = videos.isSuccess ? videos.data.length : 0;
+  const openBranch = new Set(folderChain(currentFolderId, folderList).map((folder) => folder.id));
+  /** The visible folder rows: the root ones, and the subfolders of each folder on the open branch. */
+  const walk = (parentId: string | null, depth: number): { folder: Folder; depth: number }[] =>
+    childFolders(parentId, folderList).flatMap((folder) => [
+      { folder, depth },
+      ...(openBranch.has(folder.id) ? walk(folder.id, depth + 1) : []),
+    ]);
+  const rows = walk(null, 0);
+  const countIn = (folderId: string): number =>
+    videos.isSuccess ? videosInside(folderId, videos.data, folderList).length : 0;
+  const libraryIsCurrent = active === "library" && !currentFolderId;
+  /**
+   * The logo and «Biblioteca» go to the library's start as plain links the router follows. Not `<Link>`: TanStack
+   * forces `aria-current="page"` on an active `<Link>` and "/" matches every /?carpeta=…, so «Biblioteca» stayed marked
+   * above the open folder and the logo was always marked. Here the page's own rule decides (`libraryIsCurrent`).
+   */
+  const goToLibrary = (event: MouseEvent<HTMLAnchorElement>) => {
     if (
       event.defaultPrevented ||
       event.button !== 0 ||
@@ -118,90 +123,82 @@ export function AppSidebar(props: AppSidebarProps): JSX.Element {
     )
       return;
     event.preventDefault();
-    navigated();
+    closePanel();
     void navigate({ to: "/", search: {} });
   };
 
   return (
-    <nav class={styles.sidebar} aria-label="Felia">
-      <a href="/" class={styles.logo} onClick={goToLibrary}>
-        <img src="/logo.svg" alt="Felia, ir a la biblioteca" class={styles.logoImage} />
+    <SidebarColumn label="Felia">
+      <a href="/" className="mb-10 block self-start" onClick={goToLibrary}>
+        <img src="/logo.svg" alt="Felia, ir a la biblioteca" className="block h-7" />
       </a>
-      <p class={`label ${styles.sectionLabel}`}>Espacio</p>
-      <a
-        href="/"
-        class={styles.item}
-        aria-current={libraryIsCurrent() ? "page" : undefined}
-        {...{ [DROP_FOLDER_ATTRIBUTE]: "" }}
-        onClick={goToLibrary}
-      >
-        <LibraryIcon />
-        Biblioteca
-        <span class={styles.count}>{videoCount() || ""}</span>
-      </a>
-      <Show when={rows().length}>
-        <ul class={styles.folders}>
-          <For each={rows()} keyed={(row) => row.folder.id}>
-            {(row) => (
-              <li>
+      <SidebarHeading>Espacio</SidebarHeading>
+      <SidebarItem asChild current={libraryIsCurrent}>
+        <a href="/" {...{ [DROP_FOLDER_ATTRIBUTE]: "" }} onClick={goToLibrary}>
+          <LibraryIcon />
+          Biblioteca
+          <Count value={videoCount} />
+        </a>
+      </SidebarItem>
+      {rows.length ? (
+        <ul className="mt-0.5 ml-3.5 list-none border-l border-line pl-2.5">
+          {rows.map(({ folder, depth }) => (
+            <li key={folder.id}>
+              <SidebarItem
+                asChild
+                compact
+                depth={depth}
+                current={active === "library" && currentFolderId === folder.id}
+              >
                 <Link
                   to="/"
-                  search={{ carpeta: row().folder.id }}
-                  class={`${styles.item} ${styles.folderItem}`}
-                  style={{ "padding-left": `${10 + row().depth * 14}px` }}
-                  aria-current={isCurrent("library") && props.currentFolderId === row().folder.id ? "page" : undefined}
-                  {...{ [DROP_FOLDER_ATTRIBUTE]: row().folder.id }}
-                  onClick={navigated}
+                  search={{ carpeta: folder.id }}
+                  {...{ [DROP_FOLDER_ATTRIBUTE]: folder.id }}
+                  onClick={closePanel}
                 >
                   <FolderIcon />
-                  <span class={styles.folderName}>{row().folder.name}</span>
-                  <span class={styles.count}>{countIn(row().folder.id) || ""}</span>
+                  <span className="min-w-0 truncate">{folder.name}</span>
+                  <Count value={countIn(folder.id)} />
                 </Link>
-              </li>
-            )}
-          </For>
+              </SidebarItem>
+            </li>
+          ))}
         </ul>
-      </Show>
-      {props.libraryActions}
-      <Link
-        to="/preproduction"
-        class={`${styles.item} ${styles.sectionGap}`}
-        aria-current={isCurrent("preproduction") ? "page" : undefined}
-        onClick={navigated}
-      >
-        <ScriptsIcon />
-        Guiones<span class={styles.badge}>Nuevo</span>
-      </Link>
-      <Link
-        to="/studio"
-        class={styles.item}
-        aria-current={isCurrent("studio") ? "page" : undefined}
-        onClick={navigated}
-      >
-        <StudioIcon />
-        Estudio<span class={styles.badge}>Nuevo</span>
-      </Link>
-      <Link
-        to="/scale"
-        search={{}}
-        class={`${styles.item} ${styles.sectionGap}`}
-        aria-current={isCurrent("scale") ? "page" : undefined}
-        onClick={navigated}
-      >
-        <ScaleIcon />
-        Contenido a escala
-      </Link>
-      <section class={styles.storage} aria-label="Almacenamiento">
-        <p class={`label ${styles.sectionLabel}`}>Almacenamiento</p>
-        <Switch fallback={<p class={styles.storageText}>–</p>}>
-          <Match when={storage.isSuccess && storage.data}>{(usage) => <StorageMeter usage={usage()} />}</Match>
-          <Match when={storage.isError}>
-            <p class={styles.storageText} title={String(storage.error)}>
-              No se pudo medir
-            </p>
-          </Match>
-        </Switch>
+      ) : null}
+      {libraryActions}
+      <SidebarItem asChild current={active === "preproduction"} className="mt-3">
+        <Link to="/preproduction" onClick={closePanel}>
+          <ScriptsIcon />
+          Guiones
+          <NewBadge />
+        </Link>
+      </SidebarItem>
+      <SidebarItem asChild current={active === "studio"}>
+        <Link to="/studio" onClick={closePanel}>
+          <StudioIcon />
+          Estudio
+          <NewBadge />
+        </Link>
+      </SidebarItem>
+      <SidebarItem asChild current={active === "scale"} className="mt-3">
+        <Link to="/scale" search={{}} onClick={closePanel}>
+          <ScaleIcon />
+          Contenido a escala
+        </Link>
+      </SidebarItem>
+      {/* The storage sits at the bottom, above the floating «Claude atento» button (bottom left, from the layout). */}
+      <section className="mt-auto mb-[92px] pt-8" aria-label="Almacenamiento">
+        <SidebarHeading>Almacenamiento</SidebarHeading>
+        {storage.isSuccess && storage.data ? (
+          <StorageMeter usage={storage.data} />
+        ) : storage.isError ? (
+          <p className="mt-2 text-xs text-ink-soft" title={String(storage.error)}>
+            No se pudo medir
+          </p>
+        ) : (
+          <p className="mt-2 text-xs text-ink-soft">–</p>
+        )}
       </section>
-    </nav>
+    </SidebarColumn>
   );
 }
