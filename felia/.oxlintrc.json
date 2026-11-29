@@ -1,0 +1,27 @@
+{
+  // Config de oxlint para `bun lint` (el script `lint` de package.json). Cubre el TypeScript de Felia: web/src, tests,
+  // vite-plugins y las configs. Los scripts clásicos de web/public y los <script> inline de las páginas quedan afuera
+  // por ahora: no son módulos y comparten globales entre sí.
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "vitest"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "env": {
+    "browser": true,
+    "node": true,
+    "es2024": true
+  },
+  "overrides": [
+    {
+      // Los tests ordenan el array que devuelve la función para compararlo: mutarlo no afecta a nadie, y
+      // `toSorted()` pide la lib ES2023, que tsconfig.json no incluye (apunta a ES2022 como las páginas).
+      "files": ["tests/**"],
+      "rules": {
+        "unicorn/no-array-sort": "off"
+      }
+    }
+  ],
+  "ignorePatterns": ["dist/**", "node_modules/**", "web/public/**", "web/*.html"]
+}

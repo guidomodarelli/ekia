@@ -41,6 +41,7 @@ __pycache__/
 !/felia/package.json
 !/felia/bun.lock
 !/felia/bunfig.toml
+!/felia/.oxlintrc.json
 !/felia/tsconfig.json
 !/felia/vite.config.ts
 !/felia/vitest.config.ts
