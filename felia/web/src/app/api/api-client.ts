@@ -51,7 +51,13 @@ export class ApiError extends Error {
 /** The calls the pages make. Paths are Felia's, starting with `/api/`. */
 export interface ApiClient {
   get<T>(path: string): Promise<T>;
-  send<T>(method: Exclude<ApiMethod, "GET">, path: string, body?: unknown): Promise<T>;
+  send<T>(method: Exclude<ApiMethod, "GET">, path: string, body?: unknown, options?: SendOptions): Promise<T>;
+}
+
+/** How a change goes out. */
+export interface SendOptions {
+  /** It keeps going if the person leaves the page right after (a status chosen just before going to the library). */
+  keepalive?: boolean;
 }
 
 /** `createApiClient` options. */
@@ -93,11 +99,12 @@ function serverMessageOf(parsedBody: unknown): string | null {
  * @returns the client.
  */
 export function createApiClient({ baseUrl = "" }: ApiClientOptions = {}): ApiClient {
-  async function request<T>(method: ApiMethod, path: string, body?: unknown): Promise<T> {
+  async function request<T>(method: ApiMethod, path: string, body?: unknown, options: SendOptions = {}): Promise<T> {
     const headers: Record<string, string> = { authorization: `Bearer ${readToken()}` };
     // A Blob (the dictation's audio) goes as is, with its own type; anything else, as JSON.
     const isBlob = body instanceof Blob;
-    if (body !== undefined) headers["content-type"] = isBlob ? body.type || "application/octet-stream" : "application/json";
+    if (body !== undefined)
+      headers["content-type"] = isBlob ? body.type || "application/octet-stream" : "application/json";
     let response: Response;
     try {
       // the Blob's bytes, not the Blob: any fetch takes an ArrayBuffer, whichever Blob the page made
@@ -106,6 +113,7 @@ export function createApiClient({ baseUrl = "" }: ApiClientOptions = {}): ApiCli
         method,
         headers,
         cache: "no-store", // like the old pages: going back must not show a stale answer
+        ...(options.keepalive ? { keepalive: true } : {}),
         ...(body === undefined ? {} : { body: payload }),
       });
     } catch (networkError) {
@@ -155,6 +163,6 @@ export function createApiClient({ baseUrl = "" }: ApiClientOptions = {}): ApiCli
 
   return {
     get: (path) => request("GET", path),
-    send: (method, path, body) => request(method, path, body),
+    send: (method, path, body, options) => request(method, path, body, options),
   };
 }

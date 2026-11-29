@@ -56,7 +56,7 @@ let isLoaded = false, manualChangeCount = 0;
 let restoredView = performance.getEntriesByType("navigation")[0]?.type === "back_forward" ? readJson(VIEW_STATE_KEY, null, sessionStorage) : null;
 if (restoredView?.u !== location.search) restoredView = null;
 const saveLocalCopy = () => { if (tok && isLoaded) writeJson(LIBRARY_CACHE_KEY, { me, all, folders }); };
-function applyPendingChanges(fromServer) {   // a status just changed on the video page (review.html writes it down) shows without waiting for the server
+function applyPendingChanges(fromServer) {   // a status just changed on the video page (the video page writes it down) shows without waiting for the server
   const c = readJson(PENDING_CHANGES_KEY, {}); let changed = false;
   for (const [vid, x] of Object.entries(c)) {
     const v = vidOf(vid), sameStatus = v && (v.status || null) === x.status;

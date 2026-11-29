@@ -1,5 +1,5 @@
 /**
- * Tests of the review player's two fullscreens (`web/src/review-fullscreen/`): «Llenar la ventana» and the browser's
+ * Tests of the video player's two fullscreens (`web/src/app/routes/video/player/fullscreen/`): «Llenar la ventana» and the browser's
  * «Pantalla completa», the rules between them and the notice when the browser does not grant its own.
  *
  * The controller runs with a fake of its own port to the browser (`BrowserFullscreenPort`, the project's edge): jsdom
@@ -11,15 +11,18 @@ import {
   createFullscreenController,
   type BrowserFullscreenPort,
   type FullscreenController,
-} from "../web/src/review-fullscreen/controller.ts";
-import { WINDOW_FILL_BODY_CLASS, WINDOW_FILL_PLAYER_CLASS } from "../web/src/review-fullscreen/dom-ports.ts";
-import { installReviewFullscreen } from "../web/src/review-fullscreen/install.ts";
+} from "../web/src/app/routes/video/player/fullscreen/controller.ts";
+import {
+  WINDOW_FILL_BODY_CLASS,
+  WINDOW_FILL_PLAYER_CLASS,
+} from "../web/src/app/routes/video/player/fullscreen/dom-ports.ts";
+import { installReviewFullscreen } from "../web/src/app/routes/video/player/fullscreen/install.ts";
 import {
   browserFullscreenFailureMessage,
   fullscreenButtonsState,
   type BrowserFullscreenFailure,
   type FullscreenMode,
-} from "../web/src/review-fullscreen/messages.ts";
+} from "../web/src/app/routes/video/player/fullscreen/messages.ts";
 
 /** How the fake browser answers a fullscreen request. */
 type BrowserAnswer = "enter" | "reject" | "ignore";
@@ -217,7 +220,7 @@ describe("fullscreenButtonsState", () => {
   });
 });
 
-/** The review player: `#pl` with its video, like `review.html`, set up with `installReviewFullscreen`. */
+/** The video player: a player with its video, like the video page's, set up with `installReviewFullscreen`. */
 function mountPlayer() {
   document.body.innerHTML = '<div id="pl"><video id="v"></video></div>';
   const player = document.querySelector<HTMLElement>("#pl");
@@ -226,7 +229,7 @@ function mountPlayer() {
   const modes: FullscreenMode[] = [];
   const labels: string[] = [];
   const notices: string[] = [];
-  const controller = installReviewFullscreen({
+  const { controller, dispose } = installReviewFullscreen({
     player,
     video,
     onModeChange: (mode, buttons) => {
@@ -235,7 +238,7 @@ function mountPlayer() {
     },
     onBrowserUnavailable: (message) => notices.push(message),
   });
-  return { controller, player, modes, labels, notices };
+  return { controller, dispose, player, modes, labels, notices };
 }
 
 describe("installReviewFullscreen en el DOM real (sin Fullscreen API, como jsdom)", () => {
@@ -261,6 +264,18 @@ describe("installReviewFullscreen en el DOM real (sin Fullscreen API, como jsdom
     expect(notices).toEqual([browserFullscreenFailureMessage("unsupported")]);
     expect(notices[0]).toContain("Llenar la ventana");
     expect(player.classList.contains(WINDOW_FILL_PLAYER_CLASS)).toBe(false);
+  });
+
+  it("al desmontarse (la página Solid cambia sin recargar) saca el modo ventana y deja de escuchar al navegador", async () => {
+    const { controller, dispose, player, modes } = mountPlayer();
+    await controller.toggleWindow();
+
+    dispose();
+    document.dispatchEvent(new Event("fullscreenchange"));
+
+    expect(player.classList.contains(WINDOW_FILL_PLAYER_CLASS)).toBe(false);
+    expect(document.body.classList.contains(WINDOW_FILL_BODY_CLASS)).toBe(false);
+    expect(modes).toEqual(["normal", "window"]);
   });
 
   it("sin Fullscreen API el doble clic llena la ventana sin avisar", async () => {

@@ -43,7 +43,6 @@ export default defineConfig(({ command }) => ({
     resolveFromFelia(FELIA_DIR),
     solid(),
     classicScript({ entry: "src/comun.ts", fileName: "comun.js" }),
-    classicScript({ entry: "src/review-fullscreen.ts", fileName: "review-fullscreen.js" }),
     classicScript({ entry: "src/attentive-dock.ts", fileName: "claude-atento.js" }),
     feliaDevServer({ webDir: WEB_DIR, upstream: process.env.FELIA_DEV_PROXY }),
   ],

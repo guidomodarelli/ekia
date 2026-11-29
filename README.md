@@ -33,7 +33,7 @@ Vive en `~/ekia` y se usa desde la carpeta de trabajo (`Documents/Editar con IA`
 |---|---|
 | 🖥️ `felia/web/` | Las fuentes de Felia: una página `.html` por pantalla, el TypeScript en `web/src/` y lo estático en `web/public/` (el servidor `_worker.js`, los scripts, CSS, fuentes e íconos). Vite las compila a `felia/dist/`, que es lo que sirve `wrangler pages dev` en `http://127.0.0.1:8795`. |
 | 📚 `felia/web/index.html` | La biblioteca: carpetas, videos y papelera. |
-| 👀 `felia/web/review.html` | La revisión de un video: comentarios con tiempo, dibujos y estados. |
+| 👀 `felia/web/src/app/routes/video/` | La página de un video (`/v/<id>`, en la app Solid): comentarios con tiempo, dibujos, transcripción y estados. |
 | 📝 `felia/web/preproduction.html` | Guiones: ganchos, líneas y pregunta final. «Copiar guion» trae los 3 ganchos y una frase por párrafo, para respirar entre frases. |
 | 📱 `felia/web/lite.html` | Felia en el celu, con «Leer mientras grabo». |
 | 🛠️ `tools/` | Los comandos: `felia.py` (open, upload, feedback, trash, backup), `backup.py`, `preproduction.py`, `scale.py`, `phone.py`, `reel.py` y los demás. Comandos y flags en inglés; la ayuda (`--help`), en castellano. |
@@ -84,8 +84,8 @@ cd felia && bun run test                # Vitest (jsdom); `bun test` sería el r
 - 🧹 `bun lint`, `bun check` y `bun fmt` corren los scripts del mismo nombre de `felia/package.json`. El Bun 1.4.5 publicado no trae linter propio (solo las versiones canary), así que `lint` usa oxlint, con la config que también lee el linter de Bun. Los `.js` clásicos de `web/public/` y los `<script>` inline de las páginas todavía no se lintean ni se formatean.
 
 - 📜 `web/src/comun.ts` es lo que comparten todas las páginas (`esc` y la migración `doom_*` → `felia_*`). Vite lo compila a `/comun.js` como **script clásico**, no como módulo: un `type="module"` corre recién al terminar de leer la página y los scripts inline lo necesitan antes. Por eso las páginas lo cargan con `<script vite-ignore src="/comun.js">`, primero en el `<head>` (`vite-plugins/classic-script.ts` lo genera).
-- 🧷 Las páginas salen iguales a las fuentes: los `<style>` no se minifican, no hay `assets/` con hash y `_worker.js` se copia tal cual. Los marcadores `{{TITLE}}`, `{{VID}}`, `{{ORIGIN}}` y `{{AR}}` de `review.html` los reemplaza el servidor.
-- 🧩 El resto de los scripts (`app.js`, `menu.js`, `proyecto.js`, …) siguen siendo JavaScript clásico en `web/public/`.
+- 🧷 Las páginas salen iguales a las fuentes: los `<style>` no se minifican, no hay `assets/` con hash y `_worker.js` se copia tal cual. El `<head>` de la página de un video (título y vista previa del link) lo arma el servidor (`videoHead` en `_worker.js`).
+- 🧩 El resto de los scripts (`app.js`, `proyecto.js`, …) siguen siendo JavaScript clásico en `web/public/`.
 
 **¿El kit se mudó de carpeta?** Las herramientas se ubican solas desde donde están. Para forzar otra carpeta: `EKIA_HOME=/otra/ruta`.
 

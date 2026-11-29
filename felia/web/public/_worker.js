@@ -169,10 +169,10 @@ const APP_HEAD_REGION = /<!--felia:head-->[\s\S]*?<!--\/felia:head-->/;
 /** The route of app-routes.json `p` belongs to, or null. A `$name` segment matches any non-empty one (the same rule as felia.py dev). */
 const appRouteFor = p => { const wanted = p.split("/");
   return APP_ROUTES.routes.find(r => { const s = r.path.split("/"); return s.length === wanted.length && s.every((x, i) => x.startsWith("$") ? wanted[i] !== "" : x === wanted[i]); }) || null; };
-const headText = s => String(s).replace(/[<>&"]/g, "");   // what goes inside <title> and content="": the same cleaning review.html gets
+const headText = s => String(s).replace(/[<>&"]/g, "");   // what goes inside <title> and content="": no tags, no quotes
 const videoTitle = m => headText(m.title);
 const titleHead = title => `<title>${headText(title)} | Felia</title>`;
-/** /v/<id>: the same title and link preview review.html gets from {{TITLE}}, {{ORIGIN}} and {{VID}}. */
+/** /v/<id>: the video's title and its link preview (link previews do not run JavaScript, so the server builds them). */
 const videoHead = (m, url) => { const t = videoTitle(m);
   return `<title>${t} · Felia</title><meta property="og:title" content="${t}"><meta property="og:description" content="Video para revisar"><meta property="og:image" content="${url.origin}/thumb/${m.vid}"><meta name="twitter:card" content="summary_large_image">`; };
 async function serveApp(env, url, head) {
@@ -1363,11 +1363,7 @@ export default {
     }
     if (seg[1] === "v" && ok(seg[2])) {
       const m = await getMeta(env, seg[2]); if (!m) return new Response("Este video no existe o fue borrado.", { status: 404 });
-      if (appRouteFor(p)) return serveApp(env, url, videoHead(m, url));
-      const page = await (await env.ASSETS.fetch(new URL("/review.html", url))).text();
-      const t = videoTitle(m);
-      const page2 = env.LOCAL_MODE === "1" ? page.replace("<head>", "<head>" + localJs()) : page;
-      return new Response(page2.replaceAll("{{TITLE}}", t).replaceAll("{{VID}}", m.vid).replaceAll("{{ORIGIN}}", url.origin).replaceAll("{{AR}}", m.w && m.h ? String(m.w / m.h) : ""), { headers: { "content-type": "text/html; charset=utf-8" } });
+      return serveApp(env, url, videoHead(m, url));   // the video page is the Solid app (web/src/app/routes/video)
     }
     const appRoute = seg[1] === "v" ? null : appRouteFor(p);   // /v/<id> goes above: the app only for a video that exists
     if (appRoute) return serveApp(env, url, titleHead(appRoute.title));
