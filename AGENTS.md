@@ -55,6 +55,17 @@ Adaptado de Trama (`guidomodarelli/trama`, `AGENTS.md`, Convenciones).
 - El runtime va aparte: Vite y wrangler corren con el Node del kit (`node/`); Bun solo instala y corre los scripts.
 - `bun lint`, `bun check` y `bun fmt` corren los scripts del mismo nombre de `felia/package.json`; adentro, `bun check` y `bun fmt` llevan `--no-script` para no llamarse a sí mismos. El Bun 1.4.5 publicado no trae linter, así que `lint` usa oxlint con `felia/.oxlintrc.json`.
 
+## Arreglar la causa, sin complejidad especulativa
+
+Adaptado de Trama (`.agents/rules/root-cause-bug-fixes.md`, `speculative-complexity-approval.md` y `patterns-we-do-not-use.md`).
+
+- Ante un error, reproducilo, seguí la operación que falla hasta la pieza que la tiene a cargo y arreglala ahí, aunque haya un parche más corto en quien la usa. Separá la causa confirmada (una traza, un test que falla, una reproducción) de la hipótesis, y decí qué quedó sin confirmar.
+- No tapes el problema con un valor por defecto, un reintento, un `except`/`catch` que inventa un resultado o una guarda que saltea el camino que falla: fallá explícito. Los fallbacks deliberados (los que el flujo decidió a propósito) se quedan.
+- Si la causa está en otro repo (`slate`, las skills, system-config), el arreglo va ahí; si no sabés dónde o no tenés acceso, preguntá en vez de parchear acá.
+- Antes de sumar código para un caso hipotético (un borde raro, una carrera poco probable, una ventaja de seguridad teórica), contale a Guido qué lo dispara, qué tan probable es según la evidencia (o que es una suposición) y cuánto suma, y preguntá. Hasta que diga que sí, hacé lo pedido sin eso y listalo en el reporte. No aplica a fallas confirmadas.
+- Nada de abstracciones con una sola implementación, opciones de configuración «por las dudas» ni una segunda implementación al lado de la vieja: pasá todos los usos al camino nuevo y borrá el viejo en el mismo cambio.
+- Guardá los instantes en UTC (ISO con `Z`) y pasalos a la hora local solo al mostrarlos. Una fecha sin hora queda como fecha.
+
 ## Commits
 
 - Cada cambio chico se commitea y se pushea apenas está terminado y verificado, sin esperar a que lo pidan (Guido, 28/11/2026). Un commit por cambio, con un mensaje en español que describa solo lo que trae ese diff.
