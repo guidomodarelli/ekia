@@ -1,14 +1,16 @@
 """Compile Felia with Vite (felia/web → felia/dist) and update the folder wrangler serves without breaking it.
 
-The sources live in `felia/web` (pages, TypeScript and `web/public`, copied as is). `vite build` writes into a
-temporary folder first; only when it succeeds are the changed files copied into the served folder, with the server
-last (saving it makes a running wrangler rebuild the server, so everything else has to be in place before). A failed
-build leaves the served folder untouched.
+The sources live in `felia/web` (the pages, the Solid app, the server in `web/src/server` and `web/public`, copied as
+is). `vite build` (with `@cloudflare/vite-plugin`) writes into a temporary folder first: the pages in `client/` and the
+compiled server in `felia/` (`index.js`, its config for wrangler `wrangler.json`, and `server-build.json`). Only when it
+succeeds are the changed files copied into the served folder, with the compiled server last (saving it makes a running
+`wrangler dev` reload Felia, so everything else has to be in place before). A failed build leaves the served folder
+untouched.
 
-Wrangler takes a few seconds to load the new server, and meanwhile the old one keeps answering: a file the old server
-still serves (a page that moved to the Solid app) cannot be removed yet. With Felia on, the files that are gone are
-removed only when Felia answers `GET /api/server-build` with the id of the new build (`server-build.json`, written by
-`vite build`, see `felia/vite-plugins/server-build.ts`).
+Wrangler takes a moment to load the new server, and meanwhile the old one keeps answering: a file the old server still
+serves (a page that moved to the Solid app) cannot be removed yet. With Felia on, the files that are gone are removed
+only when Felia answers `GET /api/server-build` with the id of the new build (written into the compiled server and into
+`felia/server-build.json` by `vite build`, see `felia/vite-plugins/server-build.ts`).
 """
 import hashlib
 import http.client
@@ -23,12 +25,19 @@ import urllib.request
 
 import ff
 
-OUT_FOLDER = "dist"   # relative to felia/ (wrangler.toml: pages_build_output_dir)
-WORKER_FILE = "_worker.js"
+OUT_FOLDER = "dist"   # relative to felia/
+CLIENT_FOLDER = "client"   # dist/client: the pages and static files the server serves (env.ASSETS)
+SERVER_FOLDER = "felia"   # dist/felia: the compiled server (the Worker's name in wrangler.toml)
+WORKER_PATH = f"{SERVER_FOLDER}/index.js"   # what wrangler runs: saving it reloads Felia
+SERVER_CONFIG_PATH = f"{SERVER_FOLDER}/wrangler.json"   # what felia.py start gives `wrangler dev -c`
+SERVER_SOURCES = "src/server/"   # web/src/server: the server's sources (in a deploy of sources they go last too)
 APP_ROUTES_FILE = "app-routes.json"   # web/public/app-routes.json: the routes the server serves with the Solid app
-SERVER_BUILD_FILE = "server-build.json"   # {"id": ...}: which server the build has (the server imports it)
-SERVER_BUILD_ROUTE = "/api/server-build"   # where the running server answers its server-build.json
+SERVER_BUILD_FILE = f"{SERVER_FOLDER}/server-build.json"   # {"id": ...}: which server the build has
+SERVER_BUILD_ROUTE = "/api/server-build"   # where the running server answers its id
 VITE_CONFIG = "vite.config.ts"
+SERVER_CHECK_SCRIPT = "vite-plugins/check-server.mjs"   # relative to felia/: tries the compiled server in workerd
+SERVER_CHECK_TIMEOUT_SECONDS = 90
+DEPLOY_REDIRECT_FOLDER = ".wrangler"   # what @cloudflare/vite-plugin writes in Vite's root (web/) on each build
 BUILD_TIMEOUT_SECONDS = 180
 OUTPUT_TAIL_CHARS = 1500
 SERVER_RELOAD_TIMEOUT_SECONDS = 60   # wrangler usually needs a few seconds; past this, something is wrong
@@ -54,25 +63,37 @@ def file_hashes(directory):
 
 
 def is_worker(path):
-    """True for the server file, in the output (`_worker.js`) or in the sources (`public/_worker.js`)."""
-    return path.rsplit("/", 1)[-1] == WORKER_FILE
+    """True for the server: the compiled one (`felia/index.js`) or its sources (`src/server/...`, in `web/`)."""
+    return path == WORKER_PATH or path.startswith(SERVER_SOURCES)
 
 
-def is_app_routes(path):
-    """True for the list of routes in the Solid app (`app-routes.json`): the server imports it, so it goes with it."""
-    return path.rsplit("/", 1)[-1] == APP_ROUTES_FILE
-
-
-def is_server_build(path):
-    """True for `server-build.json`: the server imports it too, and it goes the very last (see `order_for_copy`)."""
-    return path.rsplit("/", 1)[-1] == SERVER_BUILD_FILE
+def _copy_rank(path):
+    """0 the pages and the rest, 1 the server's folder, 2 its config, 3 the server itself (and its sources)."""
+    if is_worker(path):
+        return 3
+    if path == SERVER_CONFIG_PATH:
+        return 2
+    return 1 if path.startswith(f"{SERVER_FOLDER}/") else 0
 
 
 def order_for_copy(paths):
-    """Everything else first and the server last: saving `_worker.js` (or a file it imports) makes wrangler rebuild
-    Felia, so the pages and the app's files have to be in place before. `server-build.json` goes the very last: a
-    server that answers the new id was built after every other file was already saved."""
-    return sorted(paths, key=lambda path: (is_worker(path) + 2 * is_app_routes(path) + 3 * is_server_build(path), path))
+    """Everything else first and the server last: saving `felia/index.js` makes wrangler reload Felia, so the pages
+    (`client/`) and the rest of the server's folder have to be in place before; its config (`felia/wrangler.json`) goes
+    right before it. In a deploy of sources, the server's sources go last too."""
+    return sorted(paths, key=lambda path: (_copy_rank(path), path))
+
+
+def served_config_path():
+    """The compiled server's config, relative to the folder wrangler runs in: `dist/felia/wrangler.json`."""
+    return f"{OUT_FOLDER}/{SERVER_CONFIG_PATH}"
+
+
+def server_command(port, data_folder):
+    """`wrangler dev` serving the compiled Felia (`dist/felia` and `dist/client`) on `port`, only on 127.0.0.1, with its
+    local R2 in `data_folder` (relative to the folder it runs in: felia/ or a copy). It reloads Felia when
+    `felia/index.js` or a file of `client/` changes, and keeps answering with the old server meanwhile."""
+    return ff.wrangler("dev", "-c", served_config_path(), "--ip", "127.0.0.1", "--port", str(port),
+                       "--persist-to", data_folder)
 
 
 def vite_missing_reason(felia_dir=None):
@@ -95,23 +116,53 @@ def compile_felia(web_dir, out_dir, felia_dir=None):
     except subprocess.TimeoutExpired as timeout_error:
         raise FeliaBuildError(f"felia_build.compile_felia: vite build no terminó en {BUILD_TIMEOUT_SECONDS} s "
                               f"(fuentes {web_dir})") from timeout_error
+    # @cloudflare/vite-plugin leaves in the sources a redirect for `wrangler deploy` (.wrangler/deploy/config.json) that
+    # points to this temporary output: it is never used (felia.py start gives wrangler the config) and would go stale
+    shutil.rmtree(os.path.join(web_dir, DEPLOY_REDIRECT_FOLDER), ignore_errors=True)
     if result.returncode != 0:
         output = (result.stderr + result.stdout).strip()[-OUTPUT_TAIL_CHARS:]
         raise FeliaBuildError(f"felia_build.compile_felia: vite build falló con salida {result.returncode} "
                               f"(fuentes {web_dir}):\n{output}")
-    if not os.path.exists(os.path.join(out_dir, WORKER_FILE)):
-        raise FeliaBuildError(f"felia_build.compile_felia: la compilación no dejó {WORKER_FILE} en {out_dir}: "
-                              f"revisá que esté en {os.path.join(web_dir, 'public')}")
+    if not os.path.exists(os.path.join(out_dir, *WORKER_PATH.split("/"))):
+        raise FeliaBuildError(f"felia_build.compile_felia: la compilación no dejó {WORKER_PATH} en {out_dir}: revisá "
+                              f"que {os.path.join(felia_dir, VITE_CONFIG)} use @cloudflare/vite-plugin con "
+                              f"{os.path.join(os.path.dirname(web_dir), 'wrangler.toml')}")
     if build_id(out_dir) is None:
         raise FeliaBuildError(f"felia_build.compile_felia: la compilación no dejó {SERVER_BUILD_FILE} en {out_dir}: "
-                              f"el servidor lo importa. Revisá que {os.path.join(felia_dir, VITE_CONFIG)} use el "
+                              f"felia.py build lo espera. Revisá que {os.path.join(felia_dir, VITE_CONFIG)} use el "
                               f"plugin serverBuild (felia/vite-plugins/server-build.ts)")
+    check_server_loads(out_dir, felia_dir)
+
+
+def check_server_loads(out_dir, felia_dir=None):
+    """Runs the compiled server of `out_dir` in workerd (an R2 in memory, no port of Felia's) and checks it answers its
+    build id. `wrangler dev` stops serving when the new server breaks while it loads, so a server that compiles but
+    throws never reaches the served folder. Raises FeliaBuildError with workerd's reason when it does not load."""
+    felia_dir = felia_dir or ff.FELIA
+    command = [ff.node(), os.path.join(felia_dir, *SERVER_CHECK_SCRIPT.split("/")), out_dir]
+    try:
+        result = subprocess.run(command, cwd=felia_dir, env=ff.environment(), stdin=subprocess.DEVNULL, capture_output=True,
+                                text=True, encoding="utf-8", errors="replace", timeout=SERVER_CHECK_TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired as timeout_error:
+        raise FeliaBuildError(f"felia_build.check_server_loads: el servidor compilado en {out_dir} no respondió en "
+                              f"{SERVER_CHECK_TIMEOUT_SECONDS} s") from timeout_error
+    if result.returncode != 0:
+        raise FeliaBuildError(f"felia_build.check_server_loads: el servidor nuevo compila pero no arranca, así que no lo "
+                              f"pasé a Felia:\n{(result.stderr + result.stdout).strip()[-OUTPUT_TAIL_CHARS:]}")
+    try:
+        answered = json.loads(result.stdout)["id"]
+    except (ValueError, KeyError, TypeError) as parse_error:
+        raise FeliaBuildError(f"felia_build.check_server_loads: el servidor nuevo respondió algo raro en "
+                              f"{SERVER_BUILD_ROUTE}: {result.stdout[:300]!r}") from parse_error
+    if answered != build_id(out_dir):
+        raise FeliaBuildError(f"felia_build.check_server_loads: el servidor nuevo responde el id {answered[:12]} y "
+                              f"{SERVER_BUILD_FILE} dice {str(build_id(out_dir))[:12]}: revisá felia/vite-plugins/server-build.ts")
 
 
 def build_id(folder):
     """The id in `folder/server-build.json`, or None if the file is not there."""
     try:
-        with open(os.path.join(folder, SERVER_BUILD_FILE), encoding="utf-8") as handle:
+        with open(os.path.join(folder, *SERVER_BUILD_FILE.split("/")), encoding="utf-8") as handle:
             return json.load(handle)["id"]
     except FileNotFoundError:
         return None

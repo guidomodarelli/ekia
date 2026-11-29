@@ -17,10 +17,10 @@ import felia_sandbox  # noqa: E402
 
 class PlanDeployTests(unittest.TestCase):
     def test_only_files_edited_in_the_sandbox_are_deployed_with_the_worker_last(self):
-        baseline = {"_worker.js": "a", "app.js": "b", "lite.html": "c"}
-        sandbox = {"_worker.js": "A", "app.js": "B", "lite.html": "c", "nuevo.js": "n"}
+        baseline = {"src/server/app.ts": "a", "app.js": "b", "lite.html": "c"}
+        sandbox = {"src/server/app.ts": "A", "app.js": "B", "lite.html": "c", "nuevo.js": "n"}
         plan = felia_sandbox.plan_deploy(sandbox, baseline, dict(baseline))
-        self.assertEqual(plan["changed"], ["app.js", "nuevo.js", "_worker.js"])
+        self.assertEqual(plan["changed"], ["app.js", "nuevo.js", "src/server/app.ts"])
         self.assertEqual(plan["conflicts"], [])
 
     def test_a_file_also_edited_in_the_real_felia_is_a_conflict(self):
@@ -33,11 +33,11 @@ class PlanDeployTests(unittest.TestCase):
         self.assertEqual(plan["changed"], [])
         self.assertEqual(plan["removed"], ["viejo.js"])
 
-    def test_sources_are_planned_with_the_server_in_web_public_last(self):
-        baseline = {"index.html": "a", "public/_worker.js": "w", "public/menu.js": "m", "src/comun.ts": "c"}
-        sandbox = {"index.html": "A", "public/_worker.js": "W", "public/menu.js": "M", "src/comun.ts": "C"}
+    def test_sources_are_planned_with_the_server_sources_last(self):
+        baseline = {"index.html": "a", "src/server/index.ts": "w", "public/menu.js": "m", "src/comun.ts": "c"}
+        sandbox = {"index.html": "A", "src/server/index.ts": "W", "public/menu.js": "M", "src/comun.ts": "C"}
         plan = felia_sandbox.plan_deploy(sandbox, baseline, dict(baseline))
-        self.assertEqual(plan["changed"], ["index.html", "public/menu.js", "src/comun.ts", "public/_worker.js"])
+        self.assertEqual(plan["changed"], ["index.html", "public/menu.js", "src/comun.ts", "src/server/index.ts"])
 
 
 class UnbuiltChangesTests(unittest.TestCase):
@@ -53,7 +53,7 @@ class UnbuiltChangesTests(unittest.TestCase):
 
 class BuildOutcomeTests(unittest.TestCase):
     def test_reads_wrangler_messages(self):
-        self.assertEqual(felia_sandbox.build_outcome("✨ Compiled Worker successfully\n"), "ok")
+        self.assertEqual(felia_sandbox.build_outcome("⎔ Reloading local server...\n⎔ Local server updated and ready\n"), "ok")
         self.assertEqual(felia_sandbox.build_outcome("X [ERROR] Build failed with 1 error"), "failed")
         self.assertIsNone(felia_sandbox.build_outcome("[wrangler:info] GET /api/me 200 OK"))
 

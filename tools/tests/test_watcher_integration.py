@@ -218,7 +218,7 @@ class CardTests(ClaudeAtentoCase):
         body = self.attentive()
         for removed in ("pedido", "chat", "ayudante"):
             self.assertNotIn(removed, body, f"ERROR: /api/watch todavía trae «{removed}». POR QUÉ: el modo chat se borró; "
-                                            "Claude atento lo lanza el kit. CÓMO: sacalo de status() en watchRoute (_worker.js).")
+                                            "Claude atento lo lanza el kit. CÓMO: sacalo de status() en watchRoute (felia/web/src/server).")
 
 
 class RedoTests(ClaudeAtentoCase):
@@ -332,7 +332,7 @@ class RenderTests(ClaudeAtentoCase):
         self.assertEqual((status, body["trabajo"]["estado"]), (200, "pendiente"), body)
         self.wait_until_listened()
         self.assertEqual(self.runs(), [], "ERROR: un pedido «pendiente» (lo hace gratis el render automático) abrió a Claude. "
-                                          "POR QUÉ: gasta del plan sin necesidad. CÓMO: notificá solo needsClaude en _worker.js.")
+                                          "POR QUÉ: gasta del plan sin necesidad. CÓMO: notificá solo needsClaude en felia/web/src/server.")
         status, body = self.server.request("POST", f"/api/scale/{BOARD_ID}/render",
                                            {"fuente": "f1", "pasos": [{"id": "H1", "nota": "más rápido"}, {"id": "C1"}], "nombre": "Con nota"})
         self.assertEqual((status, body["trabajo"]["estado"]), (200, "aclaude"), body)

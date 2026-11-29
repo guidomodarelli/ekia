@@ -174,7 +174,7 @@ class FeliaPromisesTests(unittest.TestCase):
 
         self.assertEqual((status, content_type.split(";")[0]), (200, "text/html"), page[:300])
         self.assertIn('src="/felia-app/felia-app.js"', page, "ERROR: /v/<id> no sirve la app. "
-                      "CÓMO: revisá la rama /v/ de felia/web/public/_worker.js y app-routes.json.")
+                      "CÓMO: revisá la rama /v/ de felia/web/src/server y app-routes.json.")
         head = page.split("</head>", 1)[0]
         for expected in ("<title>Reel uno final · Felia</title>", '<meta property="og:title" content="Reel uno final">',
                          '<meta property="og:description" content="Video para revisar">',
@@ -182,7 +182,7 @@ class FeliaPromisesTests(unittest.TestCase):
                          '<meta name="twitter:card" content="summary_large_image">'):
             self.assertIn(expected, head, f"ERROR: la app en /v/<id> no trae {expected} en el <head>. POR QUÉ: la "
                           "vista previa del link (WhatsApp, Slack) no corre JavaScript: el servidor la arma. CÓMO: "
-                          "revisá videoHead en felia/web/public/_worker.js.")
+                          "revisá videoHead en felia/web/src/server.")
         self.assertTrue(page.startswith('<!doctype html><html lang="es"><head><script>window.FELIA_LOCAL=1;'))
         self.assertNotIn("{{", page)
 
@@ -246,7 +246,7 @@ class FeliaPromisesTests(unittest.TestCase):
             self.assertEqual(status, 409, answer)
             self.assertIn("Claude está corrigiendo este video", answer["error"],
                           "ERROR: el 409 no dice por qué. POR QUÉ: la página del video muestra este mensaje. CÓMO: "
-                          "revisá statusLockedReply en felia/web/public/_worker.js.")
+                          "revisá statusLockedReply en felia/web/src/server.")
             status, meta = self.server.request("GET", f"/api/meta/{vid}")
             self.assertEqual(meta["status"], "redo")
         finally:
@@ -261,7 +261,7 @@ class FeliaPromisesTests(unittest.TestCase):
                 self.assertEqual((status, content_type.split(";")[0]), (200, "text/html"), page[:300])
                 self.assertIn("<title>Prueba de la app | Felia</title>", page, "ERROR: la ruta migrada no trae el "
                               "<title> de app-routes.json. POR QUÉ: el servidor arma el <head> de la app. CÓMO: revisá "
-                              "serveApp en felia/web/public/_worker.js.")
+                              "serveApp en felia/web/src/server.")
                 self.assertNotIn("<!--felia:head-->", page)
                 self.assertTrue(page.startswith('<!doctype html><html lang="es"><head><script>window.FELIA_LOCAL=1;'),
                                 "ERROR: la app no trae el script local del servidor apenas abre el <head>. POR QUÉ: "
@@ -325,7 +325,7 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertEqual(status, 200, queue)
         self.assertEqual([t["id"] for t in queue["trabajos"]], [job["id"]], "ERROR: el pedido no aparece en la cola que lee "
                          "la página. POR QUÉ: la fila «Renderizando» sale de GET /api/scale/<id>/render. CÓMO: revisá "
-                         "scaleRenderRoute en felia/web/public/_worker.js.")
+                         "scaleRenderRoute en felia/web/src/server.")
         status, helper = self.server.request("GET", "/api/scale-helper")
         self.assertEqual((status, helper), (200, {"alive": False}))   # without the helper the page shows «Espera a Claude»
 
@@ -412,7 +412,7 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertEqual((comment["placa"], comment["version"], comment["text"], comment["name"], comment["resuelto"]),
                          (2, 1, "El título, más grande", "Guido", False))
         self.assertEqual(comment["draw"], [mark], "ERROR: la marca del comentario no vuelve igual. POR QUÉ: la página "
-                         "la vuelve a dibujar sobre la placa. CÓMO: revisá studioStrokes en _worker.js.")
+                         "la vuelve a dibujar sobre la placa. CÓMO: revisá studioStrokes en felia/web/src/server.")
         status, body = self.server.request("POST", f"/api/studio/piece/{eid}/comment",
                                            {"placa": 1, "text": "", "draw": [], "name": "Guido"})
         self.assertEqual((status, body.get("error")), (400, "Escribí algo o marcá la placa"), body)
@@ -494,7 +494,7 @@ class FeliaPromisesTests(unittest.TestCase):
             status, body = self.server.request("POST", "/api/videos/bulk", {"vids": [vid], "action": "status", "value": "approved"})
             self.assertEqual(status, 409, body)
             self.assertIn("Claude está corrigiendo", body.get("error", ""), "ERROR: el 409 no trae el motivo para la "
-                          "persona. POR QUÉ: la biblioteca lo muestra tal cual. CÓMO: revisá statusLockedReply en _worker.js.")
+                          "persona. POR QUÉ: la biblioteca lo muestra tal cual. CÓMO: revisá statusLockedReply en felia/web/src/server.")
             self.assertEqual(body.get("busy"), [vid])
         finally:
             self.server.request("PUT", "/api/watch", {"enabled": False})
@@ -524,7 +524,7 @@ class FeliaPromisesTests(unittest.TestCase):
                 status, body = self.server.request("GET", path)
                 self.assertEqual(status, 404, f"ERROR: {path} sigue respondiendo ({body}). POR QUÉ: sin compatibilidad "
                                               "hacia atrás, la ruta vieja no convive con la nueva. CÓMO: borrala de "
-                                              "felia/web/public/_worker.js y usá la de inglés.")
+                                              "felia/web/src/server y usá la de inglés.")
 
     def test_simultaneous_comments_are_all_kept(self):
         """README: «Nada se pisa»: comments arriving at once from the computer, the phone and Claude."""
@@ -581,7 +581,7 @@ class FeliaPromisesTests(unittest.TestCase):
         _, listed = self.server.request("GET", "/api/preproduction")
         self.assertEqual(next(row for row in listed["guiones"] if row["id"] == SCRIPT_ID)["estado"], "grabado",
                          "ERROR: «Ya lo grabé» no llega a la lista. POR QUÉ: la lista de Guiones lee /api/preproduction. "
-                         "CÓMO: revisá preApplyEdit y preSummary en _worker.js.")
+                         "CÓMO: revisá preApplyEdit y preSummary en felia/web/src/server.")
         status, edited = self.server.request("POST", f"/api/preproduction/scripts/{SCRIPT_ID}", {
             "gancho": "Arranco <em>más</em> fuerte", "partes": ["Una línea cambiada"], "cierre": "¿Y vos?",
             "variantes": [{"dice": "Otro gancho"}], "estado": "por grabar", "editado_base": recorded["editado"]})
@@ -618,7 +618,7 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertNotIn("reactions", self.library_row(vid))
         status, _ = self.server.request("POST", f"/api/react/{vid}", {"e": "👏", "t": 3})
         self.assertEqual(status, 404, "ERROR: /api/react/<vid> sigue respondiendo. POR QUÉ: las reacciones se sacaron "
-                                      "de Felia. CÓMO: borrá la ruta en felia/web/public/_worker.js.")
+                                      "de Felia. CÓMO: borrá la ruta en felia/web/src/server.")
         status, meta = self.server.request("GET", f"/api/meta/{vid}")
         self.assertEqual(status, 200, meta)
         self.assertNotIn("reactions", meta)
@@ -665,7 +665,7 @@ class FeliaPromisesTests(unittest.TestCase):
                 self.assertIn("<title>Felia Lite | Felia</title>", page)
                 self.assertTrue(page.startswith('<!doctype html><html lang="es"><head><script>window.FELIA_LOCAL=1;'),
                                 "ERROR: Lite no trae el script local (auth_token=local). POR QUÉ: sin él el celu ve "
-                                "la pantalla de entrar. CÓMO: serveApp inyecta localJs() en felia/web/public/_worker.js.")
+                                "la pantalla de entrar. CÓMO: serveApp inyecta localJs() en felia/web/src/server.")
         _, _, script = self.server.fetch_text("/felia-app/felia-app.js")
         for text in ("Leer mientras grabo", "Comentar en", "Seleccionar varios"):
             self.assertIn(text, script, f"ERROR: la app compilada no trae «{text}» de Felia Lite. CÓMO: revisá "
@@ -700,12 +700,12 @@ class FeliaPromisesTests(unittest.TestCase):
             _, attentive = self.server.request("GET", "/api/watch")
             self.assertIn((attentive.get("videos") or {}).get(vid, {}).get("state"), ("requested", "working"),
                           "ERROR: /api/watch no dice que Claude tiene el video. POR QUÉ: Lite bloquea el estado con "
-                          "busyVideoIds(videos[vid].state). CÓMO: revisá videoAttentiveStates en _worker.js.")
+                          "busyVideoIds(videos[vid].state). CÓMO: revisá videoAttentiveStates en felia/web/src/server.")
             status, answer = self.server.request("PATCH", f"/api/meta/{vid}", {"status": "approved"})
             self.assertEqual(status, 409, answer)
             self.assertIn("Claude está corrigiendo este video", answer.get("error", ""),
                           "ERROR: el 409 no trae el motivo. POR QUÉ: Lite lo muestra en el aviso (reasonOf). CÓMO: "
-                          "statusLockedReply en _worker.js.")
+                          "statusLockedReply en felia/web/src/server.")
         finally:
             self.server.request("PUT", "/api/watch", {"enabled": False})
 
@@ -979,32 +979,35 @@ class FeliaLiveBuildTests(unittest.TestCase):
                 time.sleep(0.05)
             result = build.result()
 
-        self.assertIn(OLD_PAGE_ROUTE.strip("/") + ".html", result["removed"])
+        self.assertIn(f"{felia_build.CLIENT_FOLDER}/{OLD_PAGE_ROUTE.strip('/')}.html", result["removed"])
         self.assertTrue(any("Servidor nuevo andando" in line for line in progress), progress)
         self.assertEqual(seen[-1], (200, True), "ERROR: después del build la ruta no quedó servida por la app. "
-                         "CÓMO: revisá app-routes.json y serveApp en felia/web/public/_worker.js.")
+                         "CÓMO: revisá app-routes.json y serveApp en felia/web/src/server.")
         not_found = [status for status, _ in seen if status != 200]
         self.assertEqual(not_found, [], f"ERROR: {OLD_PAGE_ROUTE} respondió {sorted(set(not_found))} "
                          f"{len(not_found)} de {len(seen)} veces durante el build. POR QUÉ: el build borró la página "
                          "vieja mientras el servidor viejo todavía la servía (wrangler tarda en cargar el nuevo). "
                          "CÓMO: en felia_build.sync_output, borrá lo que ya no está recién cuando el servidor nuevo atiende.")
 
-    def test_a_server_wrangler_cannot_build_fails_the_build_and_removes_nothing(self):
-        """Wrangler keeps serving the old server when the new one does not compile: the build has to say so and keep
-        the old page, which that server still serves."""
+    def test_a_server_that_cannot_load_fails_the_build_and_touches_nothing(self):
+        """A server that compiles but breaks when it loads: `wrangler dev` would stop serving if it got it. The build
+        has to try it first, say why it does not load, and leave what Felia serves as it was."""
         web_dir = os.path.join(self.workspace, felia_sandbox.SOURCES_FOLDER)
         move_old_page_to_the_app(web_dir)
-        with open(os.path.join(web_dir, "public", felia_build.WORKER_FILE), "a", encoding="utf-8") as worker:
-            worker.write("\nexport const broken = ;\n")
-        staging = tempfile.mkdtemp(prefix="felia-integration-staging-", dir=self.workspace)
-        felia_build.compile_felia(web_dir, staging)
+        with open(os.path.join(web_dir, *felia_build.SERVER_SOURCES.split("/"), "index.ts"), "a", encoding="utf-8") as server:
+            server.write("\nthrow new Error(\"servidor roto a propósito al cargar\");\n")
+        served = os.path.join(self.workspace, felia_sandbox.OUTPUT_FOLDER)
+        before = felia_build.file_hashes(served)
 
         with self.assertRaises(felia_build.FeliaBuildError) as raised:
-            felia_build.sync_output(staging, os.path.join(self.workspace, felia_sandbox.OUTPUT_FOLDER),
-                                    felia_sandbox.local_url(self.server.port), reload_timeout_seconds=15)
+            felia_build.build_and_sync(web_dir, served, server_url=felia_sandbox.local_url(self.server.port))
 
-        self.assertIn("no cargó el servidor nuevo en 15 s", str(raised.exception))
-        self.assertTrue(os.path.exists(os.path.join(self.workspace, felia_sandbox.OUTPUT_FOLDER, "pagina-vieja.html")))
+        self.assertIn("no arranca", str(raised.exception))
+        self.assertIn("servidor roto a propósito al cargar", str(raised.exception), "ERROR: el build no dice por qué no "
+                      "arranca el servidor nuevo. CÓMO: felia_build.check_server_loads pasa el error de workerd.")
+        self.assertEqual(felia_build.file_hashes(served), before, "ERROR: el build copió un servidor que no arranca. POR "
+                         "QUÉ: wrangler dev deja de atender y Felia se corta. CÓMO: probá el servidor compilado antes de "
+                         "copiarlo (felia_build.compile_felia).")
         status, _, page = self.server.fetch_text(OLD_PAGE_ROUTE)
         self.assertEqual(status, 200, "ERROR: con el servidor nuevo roto, la página vieja dejó de andar. POR QUÉ: el "
                          "build no tiene que borrar nada si Felia no cargó el servidor nuevo. CÓMO: revisá "

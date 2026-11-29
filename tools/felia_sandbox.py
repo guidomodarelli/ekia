@@ -1,11 +1,11 @@
 """Try a Felia change in an isolated copy, then deploy it to the real Felia without breaking it.
 
-A second `wrangler pages dev` started inside ~/ekia/felia shares its `.wrangler/` folder and hangs the Felia
+A second `wrangler dev` started inside ~/ekia/felia shares its `.wrangler/` folder and hangs the Felia
 that is running (it happened on 28/11/2026). This command keeps the copy in its own temporary folder and port.
 
 The copy holds the sources (`web/`) and its own compiled output (`dist/`, what its wrangler serves). After editing
 `web/`, `build` compiles the copy again. `deploy` copies the changed sources into the real `felia/web`, compiles the
-real Felia and updates `felia/dist` file by file with `_worker.js` last, checking that Felia still answers and rolling
+real Felia and updates `felia/dist` file by file with the compiled server (`felia/index.js`) last, checking that Felia still answers and rolling
 back (sources and output) if it does not.
 
   python felia.py sandbox start [--with-my-data]
@@ -42,12 +42,12 @@ STATE_FILE = os.path.join(SANDBOX_ROOT, "state.json")
 SANDBOX_DATA_FOLDER = "data"
 SOURCES_FOLDER = "web"                      # felia/web: what gets edited and deployed
 OUTPUT_FOLDER = felia_build.OUT_FOLDER     # felia/dist: what wrangler serves
-WORKER_FILE = felia_build.WORKER_FILE
+WORKER_PATH = felia_build.WORKER_PATH
 READY_TIMEOUT_SECONDS = 90
 DEPLOY_TIMEOUT_SECONDS = 45
 POLL_INTERVAL_SECONDS = 0.5
 HEALTH_ROUTE = "/api/me"
-BUILD_OK_MARKERS = ("Compiled Worker successfully", "Local server updated and ready")
+BUILD_OK_MARKERS = ("Local server updated and ready",)
 BUILD_FAILED_MARKERS = ("Build failed", "[ERROR]")
 
 EXIT_OK, EXIT_FAILED, EXIT_USAGE, EXIT_CANCELLED = 0, 1, 2, 130
@@ -104,7 +104,7 @@ def plan_deploy(sandbox_hashes, baseline_hashes, live_hashes):
 
 
 def order_for_deploy(paths):
-    """Pages first and the server last (`_worker.js` or `public/_worker.js`): saving it makes Felia rebuild."""
+    """Pages first and the server last (`src/server/...` in the sources): it goes last in the compiled output too."""
     return felia_build.order_for_copy(paths)
 
 
@@ -171,8 +171,8 @@ def kill_tree(pid):
 
 
 def launch_wrangler(sandbox_dir, port, log_path):
-    """`wrangler pages dev` serving the compiled `dist/`, with its working folder inside the sandbox (its own `.wrangler/`)."""
-    command = ff.wrangler("pages", "dev", OUTPUT_FOLDER, "--ip", "127.0.0.1", "--port", str(port), "--persist-to", SANDBOX_DATA_FOLDER)
+    """`wrangler dev` serving the compiled `dist/`, with its working folder inside the sandbox (its own `.wrangler/`)."""
+    command = felia_build.server_command(port, SANDBOX_DATA_FOLDER)
     with open(log_path, "ab") as log:   # the child keeps its own handle: this one closes once it started
         options = dict(cwd=sandbox_dir, env=ff.environment(), stdin=subprocess.DEVNULL, stdout=log, stderr=log)
         if os.name == "nt":
@@ -186,7 +186,9 @@ def launch_wrangler(sandbox_dir, port, log_path):
 
 def copy_sources(felia_dir, copy_dir):
     """Copies Felia's sources (`web/`) and its `wrangler.toml` into `copy_dir`. Returns the hashes of the copied sources."""
-    shutil.copytree(os.path.join(felia_dir, SOURCES_FOLDER), os.path.join(copy_dir, SOURCES_FOLDER))
+    # without .wrangler/: what @cloudflare/vite-plugin leaves in web/ after a build is not a source
+    shutil.copytree(os.path.join(felia_dir, SOURCES_FOLDER), os.path.join(copy_dir, SOURCES_FOLDER),
+                    ignore=shutil.ignore_patterns(felia_build.DEPLOY_REDIRECT_FOLDER))
     shutil.copy2(os.path.join(felia_dir, "wrangler.toml"), os.path.join(copy_dir, "wrangler.toml"))
     return file_hashes(os.path.join(copy_dir, SOURCES_FOLDER))
 
@@ -383,7 +385,7 @@ def deploy(console, dry_run, assume_yes, no_input):
         console.status("ok", f"{OUTPUT_FOLDER}/{path}")
 
     console.step(4, 4, "Comprobar que Felia sigue andando")
-    healthy, reason = wait_for_live_felia(console, WORKER_FILE in served["changed"], log_path, log_size_before)
+    healthy, reason = wait_for_live_felia(console, WORKER_PATH in served["changed"], log_path, log_size_before)
     if healthy:
         state["baseline"] = sandbox_hashes   # the next deploy only brings what changes from now on
         write_state(state)
@@ -417,14 +419,14 @@ def build_action(console):
     state["built"] = source_hashes
     write_state(state)
     for path in served["changed"]:
-        console.status("changed", f"{OUTPUT_FOLDER}/{path}", "el servidor va al final" if path == WORKER_FILE else "")
+        console.status("changed", f"{OUTPUT_FOLDER}/{path}", "el servidor va al final" if path == WORKER_PATH else "")
     console.summary("ok", f"Copia compilada: {len(served['changed'])} archivo(s) nuevos o cambiados",
                     [f"Probala en: http://127.0.0.1:{state['port']}"])
     return EXIT_OK
 
 
 def wait_for_live_felia(console, worker_changed, log_path, log_size_before):
-    """(healthy, reason). With a new `_worker.js`, waits for wrangler's rebuild message and then for Felia to answer."""
+    """(healthy, reason). With a new compiled server, waits for wrangler's rebuild message and then for Felia to answer."""
     port = target_port()
     with console.spinner(f"Esperando a Felia (hasta {DEPLOY_TIMEOUT_SECONDS} s)"):
         deadline = time.monotonic() + DEPLOY_TIMEOUT_SECONDS

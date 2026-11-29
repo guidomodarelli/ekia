@@ -1,9 +1,10 @@
 """`felia.py dev`: runs `bun run dev` (felia/package.json) with the kit's Bun and Node, and opens the browser.
 
-`bun run dev` is Vite's dev server with HMR for Felia's Solid app, in front of the Felia that is running (felia/vite.config.ts
-and felia/vite-plugins/felia-dev-server.ts own its rules): it fails when that Felia is off, takes a port of its own (never
-8795 or 8796), serves the app's routes and sends the rest to Felia, on 8795 or the one FELIA_PORT says. It starts no
-wrangler. This command only adds the kit's runtimes and the browser.
+`bun run dev` is Vite's dev server with HMR for Felia's Solid app and, in the same process, Felia's server
+(`@cloudflare/vite-plugin` runs `felia/web/src/server` and reloads it on save). It keeps its own local R2 in
+`felia/dev-data` (or the folder FELIA_DEV_DATA_DIR says), never `felia/data`, and takes a port of its own (never 8795 or
+8796), so it runs next to the Felia that is on without touching it. It starts no wrangler (felia/vite.config.ts and
+felia/vite-plugins own its rules). This command only adds the kit's runtimes and the browser.
 
   python felia.py dev [--no-browser]
 """
@@ -18,7 +19,7 @@ import ff
 
 VERSION = "3.0.0"
 PROGRAM = "felia.py dev"
-DESCRIPTION = "La app Solid de Felia con recarga en vivo, usando la Felia que está andando"
+DESCRIPTION = "La app Solid y el servidor de Felia con recarga en vivo, con sus propios datos de prueba"
 DEV_SCRIPT = "dev"   # the script of felia/package.json
 OPEN_BROWSER_FLAG = "--open"   # Vite's: opens the browser once the dev server listens
 EXIT_OK, EXIT_FAILED, EXIT_USAGE = 0, 1, 2
@@ -57,7 +58,7 @@ def build_parser():
 
 
 def main(argv):
-    """`felia.py dev`. The running Felia comes from the environment (FELIA_URL or FELIA_PORT), as in felia.py."""
+    """`felia.py dev`. Its store comes from the environment (FELIA_DEV_DATA_DIR, else felia/dev-data)."""
     try:
         options = build_parser().parse_args(argv)
     except SystemExit as error:   # argparse already wrote the bad flag on stderr
