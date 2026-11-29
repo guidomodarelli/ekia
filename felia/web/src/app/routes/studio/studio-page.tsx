@@ -4,51 +4,61 @@
  * `#/pieza/<id>` one piece (`studio.py` and `felia.py` print those links). The tab (Historias | Carruseles) is
  * remembered; opening a piece marks its tab.
  */
-import { Link, useLocation, useNavigate } from "@tanstack/solid-router";
-import { For, Match, Switch, createEffect, createMemo, createSignal } from "solid-js";
-import type { JSX } from "@solidjs/web";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { Tabs, TabsList, TabsTrigger } from "../../../ui/tabs.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
-import { createToaster } from "../library/toaster.tsx";
-import { ariaFlag } from "../video/model/aria.ts";
 import { PieceView } from "./piece-view.tsx";
 import { StudioHome } from "./studio-home.tsx";
-import { HOME_HASH, KIND_PILLS, parseStudioHash, pieceHash, type StudioMode } from "./studio-model.ts";
+import { HOME_HASH, parseStudioHash, pieceHash, type StudioMode, type StudioPieceRow } from "./studio-model.ts";
 import { readMode, writeMode } from "./studio-storage.ts";
-import styles from "./studio.module.css";
+import { KindDot } from "./studio-ui.tsx";
 
 const TABS: readonly { mode: StudioMode; label: string }[] = [
   { mode: "historias", label: "Historias" },
   { mode: "carrusel", label: "Carruseles" },
 ];
 
+const isStudioMode = (value: string): value is StudioMode => TABS.some((tab) => tab.mode === value);
+
 /**
- * The header's controls: the Studio's name (back to its home) and the two tabs.
+ * The header's controls: the Studio's name (back to its home) and the two tabs. On a phone the tabs go under the name,
+ * the full width.
  *
  * @param props the chosen tab and what choosing one does.
  * @returns the controls.
  */
-function StudioHeader(props: { mode: StudioMode; onChoose: (mode: StudioMode) => void }): JSX.Element {
+function StudioHeader({ mode, onChoose }: { mode: StudioMode; onChoose: (mode: StudioMode) => void }) {
   return (
-    <div class={styles.header}>
-      <Link to="/studio" hash={HOME_HASH} class={styles.headerTitle} title="Inicio del Estudio">
+    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3.5 gap-y-2.5">
+      <Link
+        to="/studio"
+        hash={HOME_HASH}
+        title="Inicio del Estudio"
+        className="font-serif text-[26px] leading-none tracking-[-0.01em] whitespace-nowrap text-ink no-underline sm:text-[31px]"
+      >
         Estudio
       </Link>
-      <div class={styles.tabs} role="tablist" aria-label="Qué hacés">
-        <For each={TABS}>
-          {(tab) => (
-            <button
-              type="button"
-              role="tab"
-              class={`${styles.tab} ${props.mode === tab.mode ? styles.tabOn : ""}`}
-              aria-selected={ariaFlag(props.mode === tab.mode)}
-              onClick={() => props.onChoose(tab.mode)}
+      <Tabs
+        value={mode}
+        onValueChange={(next) => {
+          if (isStudioMode(next)) onChoose(next);
+        }}
+        className="max-[560px]:order-5 max-[560px]:w-full"
+      >
+        <TabsList aria-label="Qué hacés" className="w-auto gap-5 border-b-0 max-[560px]:w-full">
+          {TABS.map((tab) => (
+            <TabsTrigger
+              key={tab.mode}
+              value={tab.mode}
+              className="h-10 gap-2 data-[state=active]:text-ink data-[state=active]:after:opacity-100 max-[560px]:flex-1"
             >
-              <i class={styles.dot} style={{ background: KIND_PILLS[tab.mode].color }} aria-hidden="true" />
+              <KindDot kind={tab.mode} />
               {tab.label}
-            </button>
-          )}
-        </For>
-      </div>
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
     </div>
   );
 }
@@ -58,66 +68,41 @@ function StudioHeader(props: { mode: StudioMode; onChoose: (mode: StudioMode) =>
  *
  * @returns the page.
  */
-export function StudioPage(): JSX.Element {
-  const location = useLocation();
+export function StudioPage() {
+  const hash = useLocation({ select: (location) => location.hash });
   const navigate = useNavigate();
-  const view = createMemo(() => parseStudioHash(location().hash));
-  const pieceId = createMemo(() => {
-    const current = view();
-    return current.view === "piece" ? current.id : null;
-  });
-  const [mode, setModeSignal] = createSignal<StudioMode>(readMode());
-  const { toaster, ToastHost } = createToaster();
+  const view = parseStudioHash(hash);
+  const pieceId = view.view === "piece" ? view.id : null;
+  const [mode, setModeState] = useState<StudioMode>(readMode);
 
   const setMode = (next: StudioMode): void => {
-    setModeSignal(next);
+    setModeState(next);
     writeMode(next);
   };
-  const goTo = (hash: string): void => void navigate({ to: "/studio", hash });
+  const goTo = (nextHash: string): void => void navigate({ to: "/studio", hash: nextHash });
   // Each view (the home or a piece) opens from the top, like the old page: the router would keep the scroll of the
-  // other view, since both are the same path. (A block: Chromium's scrollTo returns a Promise, which an effect would
-  // take as its cleanup.)
-  createEffect(
-    () => pieceId(),
-    () => {
-      scrollTo(0, 0);
-    },
-  );
+  // other view, since both are the same path.
+  useEffect(() => {
+    scrollTo(0, 0);
+  }, [pieceId]);
   const chooseTab = (next: StudioMode): void => {
     setMode(next);
-    if (pieceId()) goTo(HOME_HASH);
+    if (pieceId) goTo(HOME_HASH);
+  };
+  const openPiece = (piece: StudioPieceRow): void => {
+    if (piece.tipo) setMode(piece.tipo);
+    goTo(pieceHash(piece.id));
   };
 
   return (
-    <SidebarLayout sidebar={{ active: "studio" }} header={<StudioHeader mode={mode()} onChoose={chooseTab} />}>
-      <main class={styles.main} aria-live="polite">
-        <Switch>
-          <Match when={pieceId()} keyed>
-            {(id) => <PieceView id={id} toaster={toaster} onPieceMode={setMode} />}
-          </Match>
-          <Match when={mode() === "historias"}>
-            <StudioHome
-              mode="historias"
-              toaster={toaster}
-              onOpenPiece={(piece) => {
-                if (piece.tipo) setMode(piece.tipo);
-                goTo(pieceHash(piece.id));
-              }}
-            />
-          </Match>
-          <Match when={mode() === "carrusel"}>
-            <StudioHome
-              mode="carrusel"
-              toaster={toaster}
-              onOpenPiece={(piece) => {
-                if (piece.tipo) setMode(piece.tipo);
-                goTo(pieceHash(piece.id));
-              }}
-            />
-          </Match>
-        </Switch>
+    <SidebarLayout sidebar={{ active: "studio" }} header={<StudioHeader mode={mode} onChoose={chooseTab} />}>
+      <main className="max-w-[980px] px-4 pt-6 pb-4 md:px-10 md:pt-8 md:pb-6" aria-live="polite">
+        {pieceId ? (
+          <PieceView key={pieceId} id={pieceId} onPieceMode={setMode} />
+        ) : (
+          <StudioHome key={mode} mode={mode} onOpenPiece={openPiece} />
+        )}
       </main>
-      <ToastHost raised />
     </SidebarLayout>
   );
 }

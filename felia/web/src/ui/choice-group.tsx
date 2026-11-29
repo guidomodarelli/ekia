@@ -1,0 +1,84 @@
+/**
+ * One choice among a few options that each need a line of explanation (where a piece comes from, a kind of export),
+ * on ReUI's radio group (Radix): a `radiogroup` of `radio`s, the arrows move between them. Not a box per option (AGENTS.md,
+ * «Sin cards»): the options are columns with a line on top from 640 px, rows with a line on the left below; the chosen
+ * one's line is ink. For a short choice without explanation, {@link SegmentedControl} (`tabs.tsx`).
+ */
+import { useId, type ReactNode } from "react";
+import { cn } from "cn";
+import { RadioGroup, RadioGroupItem } from "./reui/radio-group.tsx";
+
+/** One option of a {@link ChoiceGroup}. */
+export interface ChoiceOption<Value extends string> {
+  value: Value;
+  /** Its name (the radio's accessible name). */
+  title: ReactNode;
+  /** What it means, under the name. */
+  description?: ReactNode;
+}
+
+/**
+ * The choice, always one chosen.
+ *
+ * @param props the options, the chosen value, what to do on a change and the group's accessible name.
+ * @returns the group.
+ */
+export function ChoiceGroup<Value extends string>({
+  options,
+  value,
+  onValueChange,
+  label,
+  className,
+}: {
+  options: readonly ChoiceOption<Value>[];
+  value: Value;
+  onValueChange: (value: Value) => void;
+  label: string;
+  className?: string;
+}) {
+  const groupId = useId();
+  return (
+    <RadioGroup
+      value={value}
+      aria-label={label}
+      onValueChange={(next) => onValueChange(next as Value)}
+      className={cn("grid-cols-1 gap-2.5 sm:auto-cols-fr sm:grid-flow-col sm:gap-6", className)}
+    >
+      {options.map((option) => {
+        const titleId = `${groupId}-${option.value}-title`;
+        const descriptionId = `${groupId}-${option.value}-description`;
+        const chosen = option.value === value;
+        return (
+          <label
+            key={option.value}
+            data-chosen={chosen ? "" : undefined}
+            className={cn(
+              "group/choice flex cursor-pointer flex-row flex-wrap items-baseline gap-x-2.5 gap-y-1 border-l-2 border-line py-1.5 pl-3.5 text-left text-ink transition-colors hover:border-ink-mute",
+              "sm:flex-col sm:flex-nowrap sm:gap-1.5 sm:border-t-2 sm:border-l-0 sm:pt-3.5 sm:pb-1 sm:pl-0",
+              "data-chosen:border-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-brand",
+            )}
+          >
+            {/* the radio itself is the label's target; the line marks the chosen one */}
+            <RadioGroupItem
+              value={option.value}
+              aria-labelledby={titleId}
+              aria-describedby={option.description ? descriptionId : undefined}
+              className="sr-only"
+            />
+            <b
+              id={titleId}
+              className="font-serif text-[22px] leading-[1.05] font-normal text-ink-soft group-data-chosen/choice:text-ink sm:text-2xl"
+            >
+              {option.title}
+            </b>
+            {option.description ? (
+              <span id={descriptionId} className="text-[13px] leading-[1.45] text-ink-soft">
+                {option.description}
+              </span>
+            ) : null}
+          </label>
+        );
+      })}
+    </RadioGroup>
+  );
+}

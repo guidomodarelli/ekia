@@ -4,18 +4,23 @@
  * the bar at the bottom with what the status allows: «Hacer de nuevo» (Claude redoes it with the comments),
  * «Aprobar», «Volver a Revisar», «Copiar el pedido» and «Descargar todo». A new version from Claude shows by itself.
  */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query";
-import { Link } from "@tanstack/solid-router";
-import { For, Match, Show, Switch, createEffect, createMemo, createSignal, untrack } from "solid-js";
-import type { JSX } from "@solidjs/web";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { Mic } from "lucide-react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { cn } from "cn";
+import { Button } from "../../../ui/button.tsx";
+import { AutoGrowTextarea, SelectField } from "../../../ui/fields.tsx";
+import { Notice } from "../../../ui/notice.tsx";
+import { Tabs, TabsList, TabsTrigger } from "../../../ui/tabs.tsx";
+import { notify } from "../../../ui/toaster.tsx";
 import { ApiError } from "../../api/api-client.ts";
 import { useApi } from "../../api/api-context.tsx";
 import { STUDIO_KEYS, studioChanges, studioPieceQuery, type StudioCommentDraft } from "../../api/queries/studio.ts";
 import { ApiErrorNotice, messageForPerson } from "../../components/api-error-notice.tsx";
 import { copyText } from "../../lib/share.ts";
-import type { Toaster } from "../library/toaster.tsx";
-import { createDictation } from "../../lib/dictation.ts";
-import { MarksLayer, MarksToolbar, createSlideMarks } from "./slide-marks.tsx";
+import { useDictation } from "../../lib/use-dictation.ts";
+import { MarksLayer, MarksToolbar, useSlideMarks } from "./slide-marks.tsx";
 import {
   HOME_HASH,
   aspectRatioOf,
@@ -32,11 +37,11 @@ import {
   type StudioSlide,
 } from "./studio-model.ts";
 import { readOwnerName } from "./studio-storage.ts";
-import { KindPill, MicIcon, StatusChip } from "./studio-ui.tsx";
-import styles from "./studio.module.css";
+import { KindPill, StatusChip } from "./studio-ui.tsx";
 
 const NOTICE_MS = 5000;
 const LONG_NOTICE_MS = 7000;
+const UNSAVED_NOTICE_MS = 4000;
 /** The downloads go one by one, with this pause, so the browser takes them all. */
 const DOWNLOAD_GAP_MS = 450;
 const DOWNLOAD_URL_LIFETIME_MS = 4000;
@@ -47,90 +52,149 @@ const rawUrl = (id: string): string => `/raw/${encodeURIComponent(id)}`;
 const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? "" : "s"}`;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** The footer's buttons: tall and easy to tap; side by side across the width on the phone. */
+const FOOTER_BUTTON = "h-12 rounded-xl px-5 text-[15px] max-sm:flex-1";
+/** A block's title in the side column. */
+const BLOCK_TITLE = "mb-1 text-sm font-semibold";
+
 /**
- * A slide's image or video. Without a file, an empty box with the slide's shape.
+ * Copies a text and says so (or that the browser did not let it).
  *
- * @param props the slide, whether it is the big one (a video gets its controls) and its shape.
- * @returns the media.
+ * @param text what to copy.
+ * @param said what to tell the person once copied.
+ * @param durationMs how long that notice stays.
  */
-function SlideMedia(props: { slide: StudioSlide | null; big?: boolean; aspectRatio: string }): JSX.Element {
-  return (
-    <Switch fallback={<div style={{ "aspect-ratio": props.aspectRatio }} />}>
-      <Match when={props.slide?.archivo && props.slide.mime === "video/mp4" ? props.slide.archivo : null}>
-        {(file) => <video src={rawUrl(file())} muted playsinline preload="metadata" loop controls={!!props.big} />}
-      </Match>
-      <Match when={props.slide?.archivo}>
-        {(file) => <img src={rawUrl(file())} alt="" loading={props.big ? undefined : "lazy"} />}
-      </Match>
-    </Switch>
-  );
+async function copyAndSay(text: string, said: string, durationMs?: number): Promise<void> {
+  if (await copyText(text)) notify.info(said, durationMs);
+  else notify.error("El navegador no dejó copiar. Probá de nuevo.");
 }
 
 /**
- * The piece's view.
+ * Downloads the slides one by one into the browser's downloads (`<base>-01.jpg`, `<base>-02.mp4`…), with a pause between
+ * them so the browser takes them all.
  *
- * @param props the piece, the page's toasts and how to say which tab the piece is.
+ * @param slides the piece's slides (one without a file is skipped).
+ * @param base the files' name.
+ * @throws Error when Felia does not hand over a slide (which one, the request and its status).
+ */
+async function downloadSlides(slides: readonly StudioSlide[], base: string): Promise<void> {
+  for (const [index, each] of slides.entries()) {
+    if (!each.archivo) continue;
+    const response = await fetch(rawUrl(each.archivo));
+    if (!response.ok)
+      throw new Error(`No pude bajar la placa ${index + 1} (GET ${rawUrl(each.archivo)} → ${response.status})`);
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${base}-${String(index + 1).padStart(2, "0")}.${each.mime === "video/mp4" ? "mp4" : "jpg"}`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_URL_LIFETIME_MS);
+    await sleep(DOWNLOAD_GAP_MS);
+  }
+}
+
+/**
+ * A slide's image or video. Without a file, an empty box with the slide's shape.
+ *
+ * @param props the slide, whether it is the big one (a video gets its controls), its shape and its classes.
+ * @returns the media.
+ */
+function SlideMedia({
+  slide,
+  big = false,
+  aspectRatio,
+  className,
+}: {
+  slide: StudioSlide | null;
+  big?: boolean;
+  aspectRatio: string;
+  className?: string;
+}) {
+  const file = slide?.archivo;
+  if (file && slide.mime === "video/mp4")
+    return (
+      <video
+        src={rawUrl(file)}
+        muted
+        playsInline
+        preload="metadata"
+        loop
+        controls={big}
+        className={cn("block w-full", className)}
+      />
+    );
+  if (file)
+    return (
+      <img src={rawUrl(file)} alt="" loading={big ? undefined : "lazy"} className={cn("block w-full", className)} />
+    );
+  return <div style={{ aspectRatio }} className={className} />;
+}
+
+/**
+ * The piece's view. The page mounts one per piece (`key`), so `id` does not change while it lives.
+ *
+ * @param props the piece and how to say which tab the piece is.
  * @returns the view.
  */
-export function PieceView(props: {
-  id: string;
-  toaster: Toaster;
-  onPieceMode: (mode: StudioMode) => void;
-}): JSX.Element {
+export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode: StudioMode) => void }) {
   const api = useApi();
   const queryClient = useQueryClient();
-  const id = untrack(() => props.id); // the page mounts one view per piece
-  const query = useQuery(() => studioPieceQuery(api, id));
-  // The last piece Felia answered: a failed refetch keeps it on screen (the next one, 5 s later, tries again).
-  const piece = createMemo<StudioPiece | undefined>((previous) => (query.isSuccess ? query.data : previous));
+  // A failed refetch keeps the last piece on screen (TanStack keeps `data`; the next one, 5 s later, tries again).
+  const query = useQuery(studioPieceQuery(api, id));
+  const piece = query.data;
 
-  const [selectedSlide, setSelectedSlide] = createSignal(1);
-  const [viewedVersion, setViewedVersion] = createSignal<number | null>(null);
-  let commentBox: HTMLTextAreaElement | undefined;
-  const marks = createSlideMarks((text) => props.toaster.show(text));
+  const [selectedSlide, setSelectedSlide] = useState(1);
+  const [viewedVersion, setViewedVersion] = useState<number | null>(null);
+  const [commentText, setCommentText] = useState("");
+  const commentBoxRef = useRef<HTMLTextAreaElement | null>(null);
+  const marks = useSlideMarks((text) => notify.info(text));
 
-  const versions = createMemo(() => (piece() ? versionNumbers(piece()!) : []));
+  const versions = piece ? versionNumbers(piece) : [];
   /** The older version being viewed, while the piece still keeps it. */
-  const olderVersion = createMemo(() => {
-    const viewed = viewedVersion();
-    const current = piece();
-    return current && viewed !== null && viewed !== current.version && versions().includes(viewed) ? viewed : null;
-  });
-  const slides = createMemo(() => (piece() ? slidesOf(piece()!, olderVersion()) : []));
-  const slideNumber = createMemo(() => (selectedSlide() > slides().length ? 1 : selectedSlide()));
-  const slide = createMemo(() => slides()[slideNumber() - 1] ?? null);
-  const aspectRatio = createMemo(() => aspectRatioOf(piece()?.tipo ?? null));
-  const slideComments = createMemo(() => (piece() ? commentsOfSlide(piece()!, slideNumber()) : []));
-  const pendingCount = createMemo(() => (piece() ? pendingCommentCount(piece()!) : 0));
+  const olderVersion =
+    piece && viewedVersion !== null && viewedVersion !== piece.version && versions.includes(viewedVersion)
+      ? viewedVersion
+      : null;
+  const slides = piece ? slidesOf(piece, olderVersion) : [];
+  const slideNumber = selectedSlide > slides.length ? 1 : selectedSlide;
+  const slide = slides[slideNumber - 1] ?? null;
+  const aspectRatio = aspectRatioOf(piece?.tipo ?? null);
+  const slideComments = piece ? commentsOfSlide(piece, slideNumber) : [];
+  const pendingCount = piece ? pendingCommentCount(piece) : 0;
   const slideHasPending = (number: number): boolean =>
-    !olderVersion() && !!piece() && commentsOfSlide(piece()!, number).some((comment) => !comment.resuelto);
+    olderVersion === null && !!piece && commentsOfSlide(piece, number).some((comment) => !comment.resuelto);
 
   const resetDraft = (): void => {
-    if (commentBox) commentBox.value = "";
+    setCommentText("");
     marks.clear();
     marks.setTool(null);
   };
 
   // The piece's tab is marked in the header.
-  createEffect(
-    () => piece()?.tipo,
-    (kind) => {
-      if (kind) props.onPieceMode(kind);
-    },
-  );
+  const kind = piece?.tipo;
+  useEffect(() => {
+    if (kind) onPieceMode(kind);
+  }, [kind, onPieceMode]);
+
   // A new version from Claude: back to the first slide of the new one.
-  let ownVersion: number | null = null; // a version this page made (going back to an older one) is not news
-  createEffect(
-    () => piece()?.version,
-    (version, previous) => {
-      if (version === undefined || previous === undefined || version === previous) return;
-      setSelectedSlide(1);
-      setViewedVersion(null);
-      resetDraft();
-      if (version === ownVersion) ownVersion = null;
-      else props.toaster.show(`Llegó la versión ${version}: revisala.`, NOTICE_MS);
-    },
-  );
+  const shownVersionRef = useRef<number | undefined>(undefined);
+  /** A version this page made (going back to an older one) is not news. */
+  const ownVersionRef = useRef<number | null>(null);
+  const version = piece?.version;
+  const onNewVersion = useEffectEvent((newVersion: number) => {
+    setSelectedSlide(1);
+    setViewedVersion(null);
+    resetDraft();
+    if (newVersion === ownVersionRef.current) ownVersionRef.current = null;
+    else notify.info(`Llegó la versión ${newVersion}: revisala.`, NOTICE_MS);
+  });
+  useEffect(() => {
+    const previous = shownVersionRef.current;
+    shownVersionRef.current = version;
+    if (version !== undefined && previous !== undefined && version !== previous) onNewVersion(version);
+  }, [version]);
 
   // ---- changes: each answers the whole piece, which goes into the query
   const keep = (saved: StudioPiece): void => {
@@ -139,28 +203,28 @@ export function PieceView(props: {
   };
   const fail = (what: string, error: unknown): void => {
     console.error(`PieceView:${what} failed (pieza ${id})`, error);
-    props.toaster.error(messageForPerson(error));
+    notify.error(messageForPerson(error));
   };
-  const statusChange = useMutation(() => ({
+  const statusChange = useMutation({
     mutationKey: ["studio", "status", id],
     mutationFn: (status: PieceStatus) => studioChanges.setStatus(api, id, status),
-  }));
-  const commentChange = useMutation(() => ({
+  });
+  const commentChange = useMutation({
     mutationKey: ["studio", "comment", id],
     mutationFn: (draft: StudioCommentDraft) => studioChanges.comment(api, id, draft),
-  }));
-  const commentDeletion = useMutation(() => ({
+  });
+  const commentDeletion = useMutation({
     mutationKey: ["studio", "deleteComment", id],
     mutationFn: (commentId: string) => studioChanges.deleteComment(api, id, commentId),
-  }));
-  const versionReturn = useMutation(() => ({
+  });
+  const versionReturn = useMutation({
     mutationKey: ["studio", "goBack", id],
-    mutationFn: (version: number) => studioChanges.goBackTo(api, id, version),
-  }));
+    mutationFn: (versionNumber: number) => studioChanges.goBackTo(api, id, versionNumber),
+  });
 
   async function setStatus(status: PieceStatus): Promise<boolean> {
     try {
-      keep((await statusChange.mutate(status)).pieza);
+      keep((await statusChange.mutateAsync(status)).pieza);
       return true;
     } catch (statusError) {
       fail(`setStatus(${status})`, statusError);
@@ -170,400 +234,410 @@ export function PieceView(props: {
 
   /** Whether there is a comment or a mark not saved yet; if so, says so. */
   function hasUnsavedComment(): boolean {
-    if (!marks.shapes().length && !marks.textField() && !commentBox?.value.trim()) return false;
-    props.toaster.show("Guardá el comentario de esta placa antes de pasar a otra (o borralo).", 4000);
+    if (!marks.shapes.length && !marks.textField && !commentText.trim()) return false;
+    notify.info("Guardá el comentario de esta placa antes de pasar a otra (o borralo).", UNSAVED_NOTICE_MS);
     return true;
   }
   const chooseSlide = (number: number): void => {
-    if (number === slideNumber() || hasUnsavedComment()) return;
+    if (number === slideNumber || hasUnsavedComment()) return;
     setSelectedSlide(number);
   };
 
+  const dictation = useDictation({
+    target: () => ({
+      read: () => commentText,
+      write: setCommentText,
+      focus: () => commentBoxRef.current?.focus(),
+    }),
+    onStart: () => undefined,
+    transcribe: async (audio) =>
+      (await api.call(api.rpc.api.dictate.$post(undefined, { init: { body: audio } }))).text ?? "",
+    notify: (text) => notify.info(text, NOTICE_MS),
+  });
+
   async function saveComment(): Promise<void> {
-    const text = commentBox?.value.trim() ?? "";
-    const draw = marks.shapes();
+    const text = commentText.trim();
+    const draw = marks.shapes;
     if (!text && !draw.length) {
-      commentBox?.focus();
-      props.toaster.show("Escribí qué cambiarías o marcá la placa.");
+      commentBoxRef.current?.focus();
+      notify.info("Escribí qué cambiarías o marcá la placa.");
       return;
     }
-    if (dictation.recording()) dictation.stop();
+    if (dictation.recording) dictation.stop();
     try {
-      keep((await commentChange.mutate({ placa: slideNumber(), text, draw, name: readOwnerName() })).pieza);
+      keep((await commentChange.mutateAsync({ placa: slideNumber, text, draw, name: readOwnerName() })).pieza);
       resetDraft();
-      props.toaster.show("Comentario guardado.");
+      notify.info("Comentario guardado.");
     } catch (commentError) {
       fail("saveComment", commentError);
     }
   }
   async function deleteComment(comment: StudioComment): Promise<void> {
     try {
-      keep((await commentDeletion.mutate(comment.id)).pieza);
+      keep((await commentDeletion.mutateAsync(comment.id)).pieza);
     } catch (deleteError) {
       fail(`deleteComment(${comment.id})`, deleteError);
     }
   }
   async function goBackToViewed(): Promise<void> {
-    const version = olderVersion();
-    if (version === null) return;
+    if (olderVersion === null) return;
     try {
-      const saved = (await versionReturn.mutate(version)).pieza;
-      ownVersion = saved.version;
+      const saved = (await versionReturn.mutateAsync(olderVersion)).pieza;
+      ownVersionRef.current = saved.version;
       setViewedVersion(null);
       setSelectedSlide(1);
       keep(saved);
-      props.toaster.show("Listo: volviste a esa versión.");
+      notify.info("Listo: volviste a esa versión.");
     } catch (versionError) {
-      fail(`goBackTo(${version})`, versionError);
+      fail(`goBackTo(${olderVersion})`, versionError);
     }
   }
 
-  async function copyAndSay(text: string, said: string, durationMs?: number): Promise<void> {
-    if (await copyText(text)) props.toaster.show(said, durationMs);
-    else props.toaster.error("El navegador no dejó copiar. Probá de nuevo.");
-  }
   async function redo(): Promise<void> {
-    const current = piece();
-    if (!current || hasUnsavedComment()) return;
-    if (!pendingCount()) {
-      props.toaster.show("Dejá al menos un comentario, así Claude sabe qué cambiar.", 4000);
+    if (!piece || hasUnsavedComment()) return;
+    if (!pendingCount) {
+      notify.info("Dejá al menos un comentario, así Claude sabe qué cambiar.", UNSAVED_NOTICE_MS);
       return;
     }
     if (!(await setStatus("hacer_de_nuevo"))) return;
     await copyAndSay(
-      redoRequest(current),
+      redoRequest(piece),
       "Listo. Si Claude está mirando Felia, arranca solo. Si no, pegale el pedido (ya está copiado).",
       LONG_NOTICE_MS,
     );
   }
   async function approve(): Promise<void> {
     if (hasUnsavedComment()) return;
-    if (await setStatus("aprobado")) props.toaster.show("Aprobada. Ya la podés descargar.");
+    if (await setStatus("aprobado")) notify.info("Aprobada. Ya la podés descargar.");
   }
   async function downloadAll(): Promise<void> {
-    const current = piece();
-    if (!current) return;
-    const files = current.placas ?? [];
-    const base = downloadBaseName(current.titulo ?? "");
-    props.toaster.show(`Descargando ${plural(files.length, "placa")}…`, NOTICE_MS);
+    if (!piece) return;
+    const files = piece.placas ?? [];
+    const base = downloadBaseName(piece.titulo ?? "");
+    notify.info(`Descargando ${plural(files.length, "placa")}…`, NOTICE_MS);
     try {
-      for (const [index, each] of files.entries()) {
-        if (!each.archivo) continue;
-        const response = await fetch(rawUrl(each.archivo));
-        if (!response.ok)
-          throw new Error(`No pude bajar la placa ${index + 1} (GET ${rawUrl(each.archivo)} → ${response.status})`);
-        const url = URL.createObjectURL(await response.blob());
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = `${base}-${String(index + 1).padStart(2, "0")}.${each.mime === "video/mp4" ? "mp4" : "jpg"}`;
-        document.body.append(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_URL_LIFETIME_MS);
-        await sleep(DOWNLOAD_GAP_MS);
-      }
-      props.toaster.show(
+      await downloadSlides(files, base);
+      notify.info(
         "Listo: están en tu carpeta de descargas. Si el navegador pregunta, permití descargar varios archivos.",
         LONG_NOTICE_MS,
       );
     } catch (downloadError) {
       console.error(`PieceView:downloadAll failed (pieza ${id})`, downloadError);
-      props.toaster.error(downloadError instanceof Error ? downloadError.message : String(downloadError));
+      notify.error(downloadError instanceof Error ? downloadError.message : String(downloadError));
     }
   }
 
-  const dictation = createDictation({
-    target: () => ({
-      read: () => commentBox?.value ?? "",
-      write: (text) => {
-        if (commentBox) commentBox.value = text;
-      },
-      focus: () => commentBox?.focus(),
-    }),
-    onStart: () => undefined,
-    transcribe: async (audio) =>
-      (await api.call(api.rpc.api.dictate.$post(undefined, { init: { body: audio } }))).text ?? "",
-    notify: (text) => props.toaster.show(text, NOTICE_MS),
-  });
-
-  const isMissing = () => query.error instanceof ApiError && query.error.status === 404;
-
-  return (
-    <>
-      <Link to="/studio" hash={HOME_HASH} class={styles.back}>
-        ‹ Estudio
-      </Link>
-      <Switch>
-        <Match when={piece()}>{renderPiece()}</Match>
-        <Match when={query.isError && isMissing()}>
-          <div role="alert" class={styles.errorNote}>
-            Esa pieza ya no está.
-          </div>
-        </Match>
-        <Match when={query.isError}>
-          <ApiErrorNotice title="No se pudo abrir la pieza." error={query.error} />
-        </Match>
-        <Match when={true}>
-          <p class={styles.muted}>Abriendo la pieza…</p>
-        </Match>
-      </Switch>
-    </>
-  );
-
-  /** The piece, once Felia answered it (only rendered while {@link piece} has a value). */
-  function renderPiece(): JSX.Element {
+  /**
+   * The piece, once Felia answered it.
+   *
+   * @param shown the piece.
+   * @returns its view.
+   */
+  const renderPiece = (shown: StudioPiece) => {
+    const working = shown.trabajando;
     return (
       <>
-        <h1 class={styles.pieceTitle}>{piece()?.titulo || "Sin título"}</h1>
-        <div class={styles.meta}>
-          <KindPill kind={piece()!.tipo} />
-          <StatusChip status={piece()?.estado ?? null} working={!!piece()?.trabajando} />
-          <Show when={versions().length > 1} fallback={<span>Versión {piece()?.version}</span>}>
-            <select
-              class={styles.metaSelect}
+        <h1 className="mt-0.5 mb-2 font-serif text-[32px] leading-[1.02] font-normal [overflow-wrap:anywhere] sm:text-[38px]">
+          {shown.titulo || "Sin título"}
+        </h1>
+        <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink-soft">
+          <KindPill kind={shown.tipo} />
+          <StatusChip status={shown.estado ?? null} working={!!working} />
+          {versions.length > 1 ? (
+            <SelectField
+              compact
               aria-label="Versión"
-              value={String(olderVersion() ?? piece()?.version)}
-              onChange={(event) => {
-                const version = Number(event.currentTarget.value);
-                setViewedVersion(version === piece()?.version ? null : version);
+              value={String(olderVersion ?? shown.version)}
+              options={versions.map((each) => ({
+                value: String(each),
+                label: `Versión ${each}${each === shown.version ? " (la última)" : ""}`,
+              }))}
+              onValueChange={(next) => {
+                const chosen = Number(next);
+                setViewedVersion(chosen === shown.version ? null : chosen);
                 setSelectedSlide(1);
               }}
-            >
-              <For each={versions()}>
-                {(version) => (
-                  <option value={String(version)} selected={version === (olderVersion() ?? piece()?.version)}>
-                    Versión {version}
-                    {version === piece()?.version ? " (la última)" : ""}
-                  </option>
-                )}
-              </For>
-            </select>
-          </Show>
-          <span>· {plural(slides().length, "placa")}</span>
-        </div>
-        <Show when={piece()?.trabajando}>
-          {(working) => (
-            <div class={styles.working}>
-              <span>
-                <b>Claude está trabajando.</b> {working().que ?? ""}
-              </span>
-            </div>
+            />
+          ) : (
+            <span>Versión {shown.version}</span>
           )}
-        </Show>
-        <div class={styles.strip} role="tablist" aria-label="Placas">
-          <For each={slides()}>
-            {(each, index) => (
-              <button
-                type="button"
-                role="tab"
-                class={`${styles.mini} ${index() + 1 === slideNumber() ? styles.miniOn : ""}`}
-                aria-label={`Placa ${index() + 1}`}
-                aria-selected={index() + 1 === slideNumber() ? "true" : "false"}
-                style={{ "aspect-ratio": aspectRatio() }}
-                onClick={() => chooseSlide(index() + 1)}
-              >
-                <SlideMedia slide={each} aspectRatio={aspectRatio()} />
-                <em>{index() + 1}</em>
-                <Show when={slideHasPending(index() + 1)}>
-                  <u aria-hidden="true" />
-                </Show>
-              </button>
-            )}
-          </For>
+          <span>· {plural(slides.length, "placa")}</span>
         </div>
-        <div class={styles.zone}>
-          <div class={styles.canvas}>
-            <Show when={olderVersion() === null && slide()}>
-              <MarksToolbar marks={marks} />
-            </Show>
-            <div class={styles.slideBox}>
-              <SlideMedia slide={slide()} big={olderVersion() === null} aspectRatio={aspectRatio()} />
-              <Show when={olderVersion() === null && slide()}>
+        {working ? (
+          <Notice
+            tone="warning"
+            className="mt-3.5 mb-2.5"
+            title={
+              <span className="font-normal">
+                <b className="font-semibold">Claude está trabajando.</b> {working.que ?? ""}
+              </span>
+            }
+          />
+        ) : null}
+        <Tabs activationMode="manual" value={String(slideNumber)} onValueChange={(next) => chooseSlide(Number(next))}>
+          <TabsList
+            aria-label="Placas"
+            className="gap-2.5 overflow-x-auto border-b-0 px-0.5 pt-[18px] pb-2.5 [scrollbar-width:thin]"
+          >
+            {slides.map((each, index) => {
+              const number = index + 1;
+              return (
+                <TabsTrigger
+                  // the slides of a version keep their order: the number is the slide
+                  key={number}
+                  value={String(number)}
+                  aria-label={`Placa ${number}`}
+                  className="h-auto w-[74px] rounded-[10px] border-2 border-transparent p-0 after:hidden data-[state=active]:border-ink"
+                  style={{ aspectRatio }}
+                >
+                  <SlideMedia
+                    slide={each}
+                    aspectRatio={aspectRatio}
+                    className="size-full rounded-lg bg-line-soft object-cover"
+                  />
+                  <em className="absolute top-[5px] left-[5px] h-5 min-w-5 rounded-full bg-ink/78 px-[5px] text-center text-[11px] leading-5 font-semibold text-white not-italic">
+                    {number}
+                  </em>
+                  {slideHasPending(number) ? (
+                    <u
+                      aria-hidden="true"
+                      className="absolute top-[5px] right-[5px] size-2.5 rounded-full bg-status-review shadow-[0_0_0_2px_white]"
+                    />
+                  ) : null}
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
+        </Tabs>
+        <div className="mt-2 grid grid-cols-1 items-start gap-6 min-[861px]:grid-cols-[minmax(0,1fr)_340px]">
+          {/* the toolbar measures this column: under 600 px only its icons stay */}
+          <div className="@container/slide-canvas flex min-w-0 flex-col items-center gap-2.5">
+            {olderVersion === null && slide ? <MarksToolbar marks={marks} /> : null}
+            <div className="relative isolate w-full max-w-[360px] overflow-hidden rounded-xl bg-line-soft shadow-[0_8px_28px_-10px_rgba(18,18,21,0.25)] min-[861px]:max-w-[420px]">
+              <SlideMedia slide={slide} big={olderVersion === null} aspectRatio={aspectRatio} />
+              {olderVersion === null && slide ? (
                 <MarksLayer
                   marks={marks}
-                  others={slideComments()
+                  others={slideComments
                     .filter((comment) => !comment.resuelto && comment.draw?.length)
                     .map((comment) => ({ draw: comment.draw ?? [], color: comment.color }))}
                 />
-              </Show>
+              ) : null}
             </div>
-            <p class={styles.slideCaption}>
-              Placa {slideNumber()} de {slides().length}
-              {slide()?.a_mano ? ` · en Instagram le sumás: ${slide()?.a_mano}` : ""}
+            <p className="m-0 text-center text-[13px] [overflow-wrap:anywhere] text-ink-soft">
+              Placa {slideNumber} de {slides.length}
+              {slide?.a_mano ? ` · en Instagram le sumás: ${slide.a_mano}` : ""}
             </p>
           </div>
-          <div class={styles.side}>
-            <Show
-              when={olderVersion() === null}
-              fallback={
-                <section class={styles.block}>
-                  <h3 class={styles.blockTitle}>Estás viendo la versión {olderVersion()}</h3>
-                  <p class={`${styles.muted} ${styles.blockText}`}>
-                    Si te gustaba más esta, volvé a ella: queda como una versión nueva para revisar.
-                  </p>
-                  <button
-                    type="button"
-                    class={`${styles.button} ${styles.buttonInk}`}
-                    disabled={versionReturn.isPending}
-                    onClick={() => void goBackToViewed()}
-                  >
-                    Volver a la versión {olderVersion()}
-                  </button>
-                </section>
-              }
-            >
-              <section class={styles.block}>
-                <h3 class={styles.blockTitle}>Placa {slideNumber()}</h3>
-                <p class={`${styles.muted} ${styles.small}`}>
+          <div className="min-w-0 divide-y divide-line [&>section]:py-5 [&>section:first-child]:pt-0">
+            {olderVersion === null ? (
+              <section>
+                <h3 className={BLOCK_TITLE}>Placa {slideNumber}</h3>
+                <p className="text-[13px] text-ink-soft">
                   Marcá encima lo que cambiarías y escribilo acá. Claude lo lee cuando toques «Hacer de nuevo».
                 </p>
-                <div class={styles.write}>
-                  <textarea
-                    ref={(element) => (commentBox = element)}
-                    class={styles.commentField}
-                    aria-label={`Tu comentario sobre la placa ${slideNumber()}`}
+                <div className="mt-3 flex flex-col gap-2">
+                  <AutoGrowTextarea
+                    ref={commentBoxRef}
+                    aria-label={`Tu comentario sobre la placa ${slideNumber}`}
                     placeholder="¿Qué cambiarías en esta placa?"
+                    className="min-h-[76px] text-[15px] leading-[1.45] md:text-[15px]"
+                    value={commentText}
+                    onChange={(event) => setCommentText(event.currentTarget.value)}
                   />
-                  <div class={styles.writeActions}>
-                    <button type="button" class={styles.button} onClick={() => void dictation.toggle()}>
-                      <MicIcon />
-                      {dictation.recording() ? "Terminar" : "Dictar"}
-                    </button>
-                    <button
-                      type="button"
-                      class={`${styles.button} ${styles.buttonInk} ${styles.pushRight}`}
+                  <div className="flex gap-2">
+                    <Button
+                      variant={dictation.recording ? "record" : "secondary"}
+                      className="max-[900px]:min-h-11"
+                      onClick={() => void dictation.toggle()}
+                    >
+                      <Mic aria-hidden="true" />
+                      {dictation.recording ? "Terminar" : "Dictar"}
+                    </Button>
+                    <Button
+                      variant="ink"
+                      className="ml-auto max-[900px]:min-h-11"
                       disabled={commentChange.isPending}
                       onClick={() => void saveComment()}
                     >
                       Guardar comentario
-                    </button>
+                    </Button>
                   </div>
-                  <Show when={dictation.hint() === "transcribing"}>
-                    <p class={`${styles.muted} ${styles.small}`}>Pasando a texto…</p>
-                  </Show>
+                  {dictation.hint === "transcribing" ? (
+                    <p className="text-[13px] text-ink-soft">Pasando a texto…</p>
+                  ) : null}
                 </div>
-                <div class={styles.comments}>
-                  <For
-                    each={slideComments()}
-                    keyed={(comment) => comment.id}
-                    fallback={<p class={`${styles.muted} ${styles.small}`}>Sin comentarios en esta placa.</p>}
-                  >
-                    {(comment) => (
-                      <div class={`${styles.comment} ${comment().resuelto ? styles.commentResolved : ""}`}>
-                        <header>
-                          <i style={{ background: comment().color || DEFAULT_COMMENT_COLOR }} aria-hidden="true" />
-                          <span>
-                            {comment().name ?? ""}
-                            {comment().resuelto ? " · lo arregló Claude" : ""}
-                            {comment().draw?.length ? ` · ${plural(comment().draw!.length, "marca")}` : ""}
-                          </span>
-                          <Show when={!comment().resuelto}>
-                            <button
-                              type="button"
-                              class={styles.deleteLink}
-                              onClick={() => void deleteComment(comment())}
-                            >
-                              Borrar
-                            </button>
-                          </Show>
-                        </header>
-                        <p class={styles.commentText}>{comment().text || "(solo marcas)"}</p>
-                      </div>
-                    )}
-                  </For>
+                <div className="mt-3.5 flex flex-col">
+                  {slideComments.length ? (
+                    slideComments.map((comment) => (
+                      <CommentRow key={comment.id} comment={comment} onDelete={() => void deleteComment(comment)} />
+                    ))
+                  ) : (
+                    <p className="text-[13px] text-ink-soft">Sin comentarios en esta placa.</p>
+                  )}
                 </div>
               </section>
-            </Show>
-            <Show when={piece()?.copy}>
-              {(postText) => (
-                <section class={styles.block}>
-                  <h3 class={styles.blockTitle}>Texto de la publicación</h3>
-                  <p class={styles.postText}>{postText()}</p>
-                  <button
-                    type="button"
-                    class={`${styles.button} ${styles.buttonSmall}`}
-                    onClick={() => void copyAndSay(postText(), "Texto copiado.")}
-                  >
-                    Copiar el texto
-                  </button>
-                </section>
-              )}
-            </Show>
+            ) : (
+              <section>
+                <h3 className={BLOCK_TITLE}>Estás viendo la versión {olderVersion}</h3>
+                <p className="mb-2.5 text-sm leading-normal text-ink-soft">
+                  Si te gustaba más esta, volvé a ella: queda como una versión nueva para revisar.
+                </p>
+                <Button
+                  variant="ink"
+                  className="max-[900px]:min-h-11"
+                  disabled={versionReturn.isPending}
+                  onClick={() => void goBackToViewed()}
+                >
+                  Volver a la versión {olderVersion}
+                </Button>
+              </section>
+            )}
+            {shown.copy ? (
+              <section>
+                <h3 className={BLOCK_TITLE}>Texto de la publicación</h3>
+                <p className="mt-1.5 mb-2.5 text-sm leading-normal [overflow-wrap:anywhere] whitespace-pre-wrap">
+                  {shown.copy}
+                </p>
+                <Button size="compact" onClick={() => void copyAndSay(shown.copy ?? "", "Texto copiado.")}>
+                  Copiar el texto
+                </Button>
+              </section>
+            ) : null}
           </div>
         </div>
-        <div class={styles.footer}>
-          <Switch
-            fallback={
-              <>
-                <p>
-                  {pendingCount()
-                    ? `${plural(pendingCount(), "comentario")} para Claude.`
-                    : "Marcá y comentá lo que cambiarías, o aprobala si ya está."}
-                </p>
-                <button
-                  type="button"
-                  class={styles.button}
-                  disabled={statusChange.isPending}
-                  onClick={() => void redo()}
-                >
-                  Hacer de nuevo
-                </button>
-                <button
-                  type="button"
-                  class={`${styles.button} ${styles.buttonPrimary}`}
-                  disabled={statusChange.isPending}
-                  onClick={() => void approve()}
-                >
-                  Aprobar
-                </button>
-              </>
-            }
-          >
-            <Match when={piece()?.estado === "hacer_de_nuevo"}>
-              <p>
+        <div className="sticky bottom-0 z-(--layer-page-floating) -mx-1 mt-7 flex flex-wrap items-center justify-end gap-2.5 bg-[linear-gradient(transparent,var(--paper)_18px)] px-1 pt-3.5 pb-[calc(14px+env(safe-area-inset-bottom))] max-sm:justify-stretch">
+          {shown.estado === "hacer_de_nuevo" ? (
+            <>
+              <FooterText>
                 Le pediste a Claude que la haga de nuevo. Si está mirando Felia, arranca solo. Si no, pegale el pedido
                 en el chat.
-              </p>
-              <button
-                type="button"
-                class={styles.button}
+              </FooterText>
+              <Button
+                className={FOOTER_BUTTON}
                 disabled={statusChange.isPending}
                 onClick={() => void setStatus("revisar")}
               >
                 Volver a Revisar
-              </button>
-              <button
-                type="button"
-                class={`${styles.button} ${styles.buttonPrimary}`}
-                onClick={() => void copyAndSay(redoRequest(piece()!), "Copiado: pegalo en el chat de Claude.")}
+              </Button>
+              <Button
+                variant="primary"
+                className={FOOTER_BUTTON}
+                onClick={() => void copyAndSay(redoRequest(shown), "Copiado: pegalo en el chat de Claude.")}
               >
                 Copiar el pedido
-              </button>
-            </Match>
-            <Match when={piece()?.estado === "aprobado"}>
-              <p>
+              </Button>
+            </>
+          ) : shown.estado === "aprobado" ? (
+            <>
+              <FooterText>
                 Aprobada. Descargá las placas y publicalas desde Instagram. También están en tu carpeta 3 Editados ›
                 Estudio.
-              </p>
-              <button
-                type="button"
-                class={styles.button}
+              </FooterText>
+              <Button
+                className={FOOTER_BUTTON}
                 disabled={statusChange.isPending}
                 onClick={() => void setStatus("revisar")}
               >
                 Volver a Revisar
-              </button>
-              <button
-                type="button"
-                class={`${styles.button} ${styles.buttonPrimary}`}
-                onClick={() => void downloadAll()}
-              >
+              </Button>
+              <Button variant="primary" className={FOOTER_BUTTON} onClick={() => void downloadAll()}>
                 Descargar todo
-              </button>
-            </Match>
-          </Switch>
+              </Button>
+            </>
+          ) : (
+            <>
+              <FooterText>
+                {pendingCount
+                  ? `${plural(pendingCount, "comentario")} para Claude.`
+                  : "Marcá y comentá lo que cambiarías, o aprobala si ya está."}
+              </FooterText>
+              <Button className={FOOTER_BUTTON} disabled={statusChange.isPending} onClick={() => void redo()}>
+                Hacer de nuevo
+              </Button>
+              <Button
+                variant="primary"
+                className={FOOTER_BUTTON}
+                disabled={statusChange.isPending}
+                onClick={() => void approve()}
+              >
+                Aprobar
+              </Button>
+            </>
+          )}
         </div>
       </>
     );
-  }
+  };
+
+  const isMissing = query.error instanceof ApiError && query.error.status === 404;
+
+  return (
+    <>
+      <Link
+        to="/studio"
+        hash={HOME_HASH}
+        className="inline-flex min-h-11 items-center text-sm text-ink-soft no-underline hover:text-ink"
+      >
+        ‹ Estudio
+      </Link>
+      {piece ? (
+        renderPiece(piece)
+      ) : query.isError && isMissing ? (
+        <Notice tone="error" title="Esa pieza ya no está." />
+      ) : query.isError ? (
+        <ApiErrorNotice title="No se pudo abrir la pieza." error={query.error} />
+      ) : (
+        <p className="text-ink-soft">Abriendo la pieza…</p>
+      )}
+    </>
+  );
+}
+
+/** The footer's sentence: what the status means, to the left of its buttons (above them on the phone). */
+function FooterText({ children }: { children: string | string[] }) {
+  return (
+    <p className="mr-auto max-w-[430px] text-[13.5px] leading-[1.4] text-ink-soft max-sm:basis-full">{children}</p>
+  );
+}
+
+/**
+ * A comment of the slide: who, its color, whether Claude fixed it, how many marks, its text and «Borrar».
+ *
+ * @param props the comment and what «Borrar» does.
+ * @returns the row.
+ */
+function CommentRow({ comment, onDelete }: { comment: StudioComment; onDelete: () => void }) {
+  return (
+    <div
+      className={cn(
+        "border-t border-line-soft py-2.5 text-sm leading-[1.45] [overflow-wrap:anywhere]",
+        comment.resuelto && "opacity-55",
+      )}
+    >
+      <header className="mb-[3px] flex items-center gap-2 text-xs text-ink-soft">
+        <i
+          aria-hidden="true"
+          className="size-2 flex-none rounded-full"
+          style={{ background: comment.color || DEFAULT_COMMENT_COLOR }}
+        />
+        <span>
+          {comment.name ?? ""}
+          {comment.resuelto ? " · lo arregló Claude" : ""}
+          {comment.draw?.length ? ` · ${plural(comment.draw.length, "marca")}` : ""}
+        </span>
+        {comment.resuelto ? null : (
+          <Button
+            variant="ghost"
+            size="compact"
+            className="ml-auto h-8 px-2 text-xs text-destructive-foreground hover:bg-destructive/8 max-[900px]:h-11"
+            onClick={onDelete}
+          >
+            Borrar
+          </Button>
+        )}
+      </header>
+      <p className="whitespace-pre-wrap">{comment.text || "(solo marcas)"}</p>
+    </div>
+  );
 }

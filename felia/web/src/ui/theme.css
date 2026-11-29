@@ -40,6 +40,8 @@
   --color-status-approved-soft: var(--status-approved-soft);
   --color-status-approved-foreground: var(--status-approved-foreground);
   --color-status-none: var(--status-none);
+  --color-kind-stories: var(--kind-stories);
+  --color-kind-carousel: var(--kind-carousel);
 
   /* shadcn's semantic tokens */
   --color-background: var(--background);
@@ -112,6 +114,10 @@
   --status-approved-soft: #dcfce7;
   --status-approved-foreground: #15803d;
   --status-none: #9896aa;
+
+  /* the Estudio's two kinds of piece, the same color wherever they show */
+  --kind-stories: #8b5cf6;
+  --kind-carousel: var(--brand);
 
   /* shadcn, mapped to Felia */
   --radius: 0.75rem;

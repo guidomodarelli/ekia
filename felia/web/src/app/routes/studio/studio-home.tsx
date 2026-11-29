@@ -3,17 +3,25 @@
  * another creator's captures), the idea in the box at the bottom (written or dictated), which copies the request for
  * Claude, and the pieces you already have. While a copied request waits, the first piece that arrives opens by itself.
  */
-import { useQuery, useQueryClient } from "@tanstack/solid-query";
-import { Link } from "@tanstack/solid-router";
-import { For, Match, Show, Switch, createEffect, createMemo, createSignal, untrack } from "solid-js";
-import type { JSX } from "@solidjs/web";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { ArrowUp, Mic, Square } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { cn } from "cn";
+import { Button } from "../../../ui/button.tsx";
+import { ChoiceGroup } from "../../../ui/choice-group.tsx";
+import { EmptyState } from "../../../ui/empty-state.tsx";
+import { AutoGrowTextarea, SelectField, TextInput, type SelectOption } from "../../../ui/fields.tsx";
+import { FileDropZone } from "../../../ui/file-drop-zone.tsx";
+import { Notice } from "../../../ui/notice.tsx";
+import { notify } from "../../../ui/toaster.tsx";
+import { Tooltip } from "../../../ui/tooltip.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { videosQuery, type LibraryVideo } from "../../api/queries/library.ts";
 import { STUDIO_KEYS, studioPiecesQuery, uploadCapture } from "../../api/queries/studio.ts";
 import { ApiErrorNotice, messageForPerson } from "../../components/api-error-notice.tsx";
 import { copyText } from "../../lib/share.ts";
-import type { Toaster } from "../library/toaster.tsx";
-import { createDictation } from "../../lib/dictation.ts";
+import { useDictation } from "../../lib/use-dictation.ts";
 import { TOUCH_QUERY, mediaMatches } from "../video/model/media-query.ts";
 import {
   SOURCES,
@@ -41,18 +49,14 @@ import {
   writeSource,
   writeVideo,
 } from "./studio-storage.ts";
-import { MicIcon, SendIcon, StatusChip, StopIcon } from "./studio-ui.tsx";
-import styles from "./studio.module.css";
+import { StatusChip } from "./studio-ui.tsx";
 
 /** Up to this many captures of another creator. */
 const MAX_CAPTURES = 10;
 const CAPTURE_TYPES = /^image\/(jpeg|png|webp)$/;
-/** The box grows with the text up to this share of the screen. */
-const IDEA_MAX_SCREEN_SHARE = 0.38;
-const IDEA_LINE_PX = 24;
-/** The box's vertical padding, taken off its scroll height to fit it. */
-const IDEA_PADDING_PX = 26;
+const CAPTURE_ACCEPT = "image/jpeg,image/png,image/webp";
 const COPIED_TOAST_MS = 6000;
+const COPY_FAILED = "El navegador no dejó copiar el pedido. Probá de nuevo.";
 
 /** The box's hint while dictating and after. */
 const DICTATION_NOTES = {
@@ -67,171 +71,168 @@ function placeholderFor(source: StudioSource, mode: StudioMode): string {
   return mode === "carrusel" ? "Qué querés enseñar…" : "De qué querés hablar…";
 }
 
+/** The video picker's options: a line while they arrive, another when there are none. */
+function videoOptions(videos: readonly LibraryVideo[] | undefined, isPending: boolean): SelectOption[] {
+  if (isPending) return [{ value: "", label: "Trayendo tus videos…" }];
+  if (!videos?.length) return [{ value: "", label: "Todavía no hay videos en Felia: subí uno o elegí otra opción" }];
+  return [
+    { value: "", label: "Elegí el video…" },
+    ...videos.map((video) => ({ value: video.vid, label: video.title || video.vid })),
+  ];
+}
+
+/** The request that is still waiting when the page opens (an old one is forgotten). */
+function initialPendingRequest(): PendingRequest | null {
+  const saved = readPendingRequest();
+  return isRequestWaiting(saved, Date.now()) ? saved : null;
+}
+
+/** The Studio's titles: Shrikhand, like the rest of Felia. */
+const HOME_TITLE = "font-serif text-[40px] leading-[0.98] font-normal tracking-[-0.015em] sm:text-5xl";
+
 /**
- * The home of one tab.
+ * The home of one tab. The page mounts one per tab (`key`), so `mode` does not change while it lives.
  *
- * @param props the tab, the page's toasts and how to open a piece (with its tab).
+ * @param props the tab and how to open a piece (with its tab).
  * @returns the home.
  */
-export function StudioHome(props: {
-  mode: StudioMode;
-  toaster: Toaster;
-  onOpenPiece: (piece: StudioPieceRow) => void;
-}): JSX.Element {
+export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiece: (piece: StudioPieceRow) => void }) {
   const api = useApi();
   const queryClient = useQueryClient();
-  const mode = untrack(() => props.mode); // the page mounts one home per tab
   const isCarousel = mode === "carrusel";
-  const pieces = useQuery(() => studioPiecesQuery(api));
-  const videos = useQuery(() => videosQuery(api));
-  // Memos: the handlers read them outside a tracking scope, where the queries' own fields can be stale. A failed
-  // refetch keeps the last list (the next one, 5 s later, tries again).
-  const pieceList = createMemo<StudioPieceRow[] | null>((previous) =>
-    pieces.isSuccess ? pieces.data : (previous ?? null),
-  );
-  const videoList = createMemo((): LibraryVideo[] => (videos.isSuccess ? videos.data : []));
+  // A failed refetch keeps the last list (TanStack keeps `data`; the next one, 5 s later, tries again).
+  const pieces = useQuery(studioPiecesQuery(api));
+  const videos = useQuery(videosQuery(api));
+  const pieceList = pieces.data ?? null;
+  const videoList = videos.data ?? [];
   /** This tab's pieces, the newest first (Felia lists them oldest first). */
-  const ownPieces = createMemo(() => {
-    const ofThisTab = (pieceList() ?? []).filter((piece) => piece.tipo === mode);
-    // oxlint-disable-next-line unicorn/no-array-reverse -- reverses the filter's own copy; toReversed needs the ES2023 lib (tsconfig: ES2022)
-    return ofThisTab.reverse();
-  });
+  // oxlint-disable-next-line unicorn/no-array-reverse -- reverses the filter's own copy; toReversed needs the ES2023 lib (tsconfig: ES2022)
+  const ownPieces = (pieceList ?? []).filter((piece) => piece.tipo === mode).reverse();
 
-  const [source, setSourceSignal] = createSignal<StudioSource>(readSource(mode));
-  const [vid, setVid] = createSignal(readVideo());
-  const [captureIds, setCaptureIds] = createSignal<string[]>(readCaptures(mode));
-  const [uploading, setUploading] = createSignal(0);
-  const [dragOver, setDragOver] = createSignal(false);
-  const [author, setAuthor] = createSignal(readAuthor());
-  const [idea, setIdea] = createSignal(readDraft(mode));
-  const [note, setNote] = createSignal("");
-  const [pendingRequest, setPendingRequest] = createSignal<PendingRequest | null>(readPendingRequest());
-  let ideaBox: HTMLTextAreaElement | undefined;
-  let videoPicker: HTMLSelectElement | undefined;
+  const [source, setSource] = useState<StudioSource>(() => readSource(mode));
+  const [vid, setVid] = useState(readVideo);
+  const [captureIds, setCaptureIds] = useState<string[]>(() => readCaptures(mode));
+  const [uploading, setUploading] = useState(0);
+  const [author, setAuthor] = useState(readAuthor);
+  const [idea, setIdea] = useState(() => readDraft(mode));
+  const [note, setNote] = useState("");
+  const [pendingRequest, setPendingRequest] = useState<PendingRequest | null>(initialPendingRequest);
+  const ideaBoxRef = useRef<HTMLTextAreaElement | null>(null);
 
-  const fitIdeaBox = (): void => {
-    if (!ideaBox) return;
-    ideaBox.style.height = `${IDEA_LINE_PX}px`;
-    ideaBox.style.height = `${Math.min(ideaBox.scrollHeight - IDEA_PADDING_PX, innerHeight * IDEA_MAX_SCREEN_SHARE)}px`;
-  };
   const writeIdea = (text: string): void => {
-    if (ideaBox) ideaBox.value = text;
     setIdea(text);
     writeDraft(mode, text);
-    fitIdeaBox();
   };
 
-  const dictation = createDictation({
-    target: () => ({ read: () => ideaBox?.value ?? "", write: writeIdea, focus: () => ideaBox?.focus() }),
+  const dictation = useDictation({
+    target: () => ({ read: () => idea, write: writeIdea, focus: () => ideaBoxRef.current?.focus() }),
     onStart: () => setNote(DICTATION_NOTES.listening),
     transcribe: async (audio) =>
       (await api.call(api.rpc.api.dictate.$post(undefined, { init: { body: audio } }))).text ?? "",
-    notify: (text) => props.toaster.show(text, COPIED_TOAST_MS),
+    notify: (text) => notify.info(text, COPIED_TOAST_MS),
   });
-  createEffect(
-    () => dictation.hint(),
-    (hint, previous) => {
-      if (hint === "transcribing") setNote(DICTATION_NOTES.transcribing);
-      else if (hint === null && previous) setNote(ideaBox?.value.trim() ? DICTATION_NOTES.review : "");
-    },
-  );
+  // The note under the box follows the dictation: «Pasando a texto…», then «Revisá la idea…» once it wrote.
+  const previousHintRef = useRef(dictation.hint);
+  useEffect(() => {
+    const previous = previousHintRef.current;
+    previousHintRef.current = dictation.hint;
+    if (dictation.hint === "transcribing") setNote(DICTATION_NOTES.transcribing);
+    else if (dictation.hint === null && previous) setNote(idea.trim() ? DICTATION_NOTES.review : "");
+  }, [dictation.hint, idea]);
 
   /** What the box can do now: send the request, or dictate the idea. */
-  const canSend = (): boolean => !!idea().trim() || (source() === "video" && !!vid());
-  const roundButtonLabel = (): string =>
-    dictation.recording() ? "Terminar" : canSend() ? "Copiar el pedido para Claude" : "Dictar tu idea";
+  const canSend = !!idea.trim() || (source === "video" && !!vid);
+  const roundButtonLabel = dictation.recording
+    ? "Terminar"
+    : canSend
+      ? "Copiar el pedido para Claude"
+      : "Dictar tu idea";
 
   const chooseSource = (next: StudioSource): void => {
-    setSourceSignal(next);
+    setSource(next);
     writeSource(mode, next);
-    ideaBox?.focus();
+    ideaBoxRef.current?.focus();
   };
 
   // ---- the request
-  const waiting = createMemo(() => {
-    const request = pendingRequest();
-    return isRequestWaiting(request, Date.now()) ? request : null;
-  });
   const forgetRequest = (): void => {
     writePendingRequest(null);
     setPendingRequest(null);
   };
   async function copyRequest(): Promise<void> {
-    // read from the fields: a signal written in this same event still holds its previous value until the next flush
-    const chosenVid = videoPicker?.value ?? vid();
     const result = buildRequest({
       mode,
-      source: source(),
-      idea: ideaBox?.value ?? idea(),
-      video: videoList().find((video) => video.vid === chosenVid) ?? null,
-      captureIds: captureIds(),
-      author: author(),
+      source,
+      idea,
+      video: videoList.find((video) => video.vid === vid) ?? null,
+      captureIds,
+      author,
     });
     if (!result.ok) {
-      if (result.focusIdea) ideaBox?.focus();
-      props.toaster.show(result.problem);
+      if (result.focusIdea) ideaBoxRef.current?.focus();
+      notify.info(result.problem);
       return;
     }
     if (!(await copyText(result.text))) {
-      props.toaster.error("El navegador no dejó copiar el pedido. Probá de nuevo.");
+      notify.error(COPY_FAILED);
       return;
     }
     const request: PendingRequest = {
       t: Date.now(),
       modo: mode,
       p: result.text,
-      conocidos: pieceList()?.map((piece) => piece.id) ?? null, // null: the list has not arrived yet
+      conocidos: pieceList?.map((piece) => piece.id) ?? null, // null: the list has not arrived yet
     };
     writePendingRequest(request);
     setPendingRequest(request);
     writeIdea("");
     setNote("");
-    if (source() === "inspirado") {
+    if (source === "inspirado") {
       setCaptureIds([]);
       writeCaptures(mode, []);
     }
-    props.toaster.show("Copiado: pegalo en el chat de Claude. Lo que arme aparece acá solo.", COPIED_TOAST_MS);
+    notify.info("Copiado: pegalo en el chat de Claude. Lo que arme aparece acá solo.", COPIED_TOAST_MS);
     void queryClient.invalidateQueries({ queryKey: STUDIO_KEYS.pieces });
   }
   const copyAgain = async (): Promise<void> => {
-    const request = waiting();
-    if (!request) return;
-    if (await copyText(request.p)) props.toaster.show("Copiado otra vez.");
-    else props.toaster.error("El navegador no dejó copiar el pedido. Probá de nuevo.");
+    if (!pendingRequest) return;
+    if (await copyText(pendingRequest.p)) notify.info("Copiado otra vez.");
+    else notify.error(COPY_FAILED);
   };
 
   const onRoundButton = (): void => {
-    if (dictation.recording()) return dictation.stop();
-    if (canSend()) return void copyRequest();
+    if (dictation.recording) return dictation.stop();
+    if (canSend) return void copyRequest();
     void dictation.toggle();
+  };
+  const onIdeaKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
+    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || mediaMatches(TOUCH_QUERY)) return;
+    event.preventDefault();
+    if (!dictation.recording) void copyRequest();
   };
 
   // The piece Claude made for the request opens by itself.
-  createEffect(
-    () => pieceList(),
-    (list) => {
-      if (!list) return;
-      const progress = newPieceForRequest(untrack(pendingRequest), list, Date.now());
-      if (progress.kind === "learned") {
-        writePendingRequest(progress.request);
-        setPendingRequest(progress.request);
-      } else if (progress.kind === "arrived") {
-        forgetRequest();
-        props.onOpenPiece(progress.piece);
-      }
-    },
-  );
+  useEffect(() => {
+    if (!pieceList) return;
+    const progress = newPieceForRequest(pendingRequest, pieceList, Date.now());
+    if (progress.kind === "learned") {
+      writePendingRequest(progress.request);
+      setPendingRequest(progress.request);
+    } else if (progress.kind === "arrived") {
+      writePendingRequest(null);
+      setPendingRequest(null);
+      onOpenPiece(progress.piece);
+    }
+  }, [pieceList, pendingRequest, onOpenPiece]);
 
   // ---- another creator's captures
-  async function uploadCaptures(files: Iterable<File>): Promise<void> {
-    const images = [...files]
-      .filter((file) => CAPTURE_TYPES.test(file.type))
-      .slice(0, MAX_CAPTURES - captureIds().length);
+  async function uploadCaptures(files: readonly File[]): Promise<void> {
+    const images = files.filter((file) => CAPTURE_TYPES.test(file.type)).slice(0, MAX_CAPTURES - captureIds.length);
     if (!images.length) {
-      props.toaster.show("Solo capturas en JPG, PNG o WebP.");
+      notify.info("Solo capturas en JPG, PNG o WebP.");
       return;
     }
-    const ids = [...captureIds()];
+    const ids = [...captureIds];
     setUploading(images.length);
     try {
       for (const image of images) {
@@ -239,217 +240,175 @@ export function StudioHome(props: {
         setCaptureIds([...ids]);
         writeCaptures(mode, ids);
       }
-      props.toaster.show("Listo: Claude las va a mirar.");
+      notify.info("Listo: Claude las va a mirar.");
     } catch (uploadError) {
       console.error(`StudioHome:uploadCaptures failed (${images.length} capturas, modo ${mode})`, uploadError);
-      props.toaster.error(`No se pudo subir la captura. ${messageForPerson(uploadError)}`);
-    } finally {
-      setUploading(0);
+      notify.error(`No se pudo subir la captura. ${messageForPerson(uploadError)}`);
     }
+    setUploading(0); // after the try: React Compiler does not take `finally` yet, and the catch does not rethrow
   }
 
   return (
     <>
-      <h1 class={styles.homeTitle}>{isCarousel ? "¿Qué carrusel hacemos?" : "¿Qué historias armamos?"}</h1>
-      <p class={styles.homeLead}>
+      <h1 className={cn(HOME_TITLE, "m-0 [overflow-wrap:anywhere]")}>
+        {isCarousel ? "¿Qué carrusel hacemos?" : "¿Qué historias armamos?"}
+      </h1>
+      <p className="mt-2.5 max-w-[560px] text-[15px] leading-normal text-ink-soft">
         Elegí de dónde sale y contale la idea a Claude. Lo que arme aparece acá para que lo revises placa por placa.
       </p>
-      <div class={styles.sources} role="radiogroup" aria-label="De dónde sale">
-        <For each={SOURCES[mode]}>
-          {(option) => (
-            <button
-              type="button"
-              role="radio"
-              class={`${styles.source} ${source() === option.source ? styles.sourceOn : ""}`}
-              aria-checked={source() === option.source ? "true" : "false"}
-              onClick={() => chooseSource(option.source)}
-            >
-              <b class={styles.sourceTitle}>{option.title}</b>
-              <span class={styles.sourceText}>{option.description}</span>
-            </button>
-          )}
-        </For>
-      </div>
-      <div class={styles.sourceExtra}>
-        <Switch>
-          <Match when={source() === "video"}>
-            <Show
-              when={!videos.isError}
-              fallback={<ApiErrorNotice title="No se pudieron traer tus videos." error={videos.error} />}
-            >
-              <select
-                ref={(element) => (videoPicker = element)}
-                class={styles.field}
-                aria-label="El video"
-                value={vid()}
-                onChange={(event) => {
-                  setVid(event.currentTarget.value);
-                  writeVideo(event.currentTarget.value);
-                }}
-              >
-                <Switch>
-                  <Match when={videos.isPending}>
-                    <option value="">Trayendo tus videos…</option>
-                  </Match>
-                  <Match when={!videoList().length}>
-                    <option value="">Todavía no hay videos en Felia: subí uno o elegí otra opción</option>
-                  </Match>
-                  <Match when={true}>
-                    <option value="">Elegí el video…</option>
-                    <For each={videoList()}>
-                      {(video) => (
-                        <option value={video.vid} selected={video.vid === vid()}>
-                          {video.title || video.vid}
-                        </option>
-                      )}
-                    </For>
-                  </Match>
-                </Switch>
-              </select>
-            </Show>
-          </Match>
-          <Match when={source() === "inspirado"}>
-            <label
-              class={`${styles.drop} ${dragOver() ? styles.dropOver : ""}`}
-              onDragOver={(event) => {
-                event.preventDefault();
-                setDragOver(true);
+      <ChoiceGroup
+        className="mt-5 sm:mt-[26px]"
+        label="De dónde sale"
+        value={source}
+        onValueChange={chooseSource}
+        options={SOURCES[mode].map((option) => ({
+          value: option.source,
+          title: option.title,
+          description: option.description,
+        }))}
+      />
+      <div className="mt-3.5">
+        {source === "video" ? (
+          videos.isError ? (
+            <ApiErrorNotice title="No se pudieron traer tus videos." error={videos.error} />
+          ) : (
+            <SelectField
+              aria-label="El video"
+              className="w-full [&>select]:h-[46px] [&>select]:text-[15px]"
+              value={videos.isPending || !videoList.length ? "" : vid}
+              options={videoOptions(videos.data, videos.isPending)}
+              onValueChange={(next) => {
+                setVid(next);
+                writeVideo(next);
               }}
-              onDragLeave={() => setDragOver(false)}
-              onDrop={(event) => {
-                event.preventDefault();
-                setDragOver(false);
-                void uploadCaptures(event.dataTransfer?.files ?? []);
-              }}
-            >
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                multiple
-                hidden
-                onChange={(event) => {
-                  const picked = [...(event.currentTarget.files ?? [])];
-                  event.currentTarget.value = "";
-                  void uploadCaptures(picked);
-                }}
-              />
-              <b class={styles.dropTitle}>Arrastrá las capturas acá</b>
-              <span>
-                {uploading()
-                  ? `Subiendo ${uploading()} captura${uploading() === 1 ? "" : "s"}…`
-                  : `o tocá para elegirlas (hasta ${MAX_CAPTURES})`}
-              </span>
-            </label>
-            <Show when={captureIds().length}>
-              <div class={styles.captures}>
-                <For each={captureIds()}>{(id) => <img src={`/raw/${id}`} alt="" />}</For>
+            />
+          )
+        ) : null}
+        {source === "inspirado" ? (
+          <>
+            <FileDropZone
+              accept={CAPTURE_ACCEPT}
+              multiple
+              onFiles={(files) => void uploadCaptures(files)}
+              title="Arrastrá las capturas acá"
+              hint={
+                uploading
+                  ? `Subiendo ${uploading} captura${uploading === 1 ? "" : "s"}…`
+                  : `o tocá para elegirlas (hasta ${MAX_CAPTURES})`
+              }
+            />
+            {captureIds.length ? (
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {captureIds.map((id) => (
+                  <img
+                    key={id}
+                    src={`/raw/${id}`}
+                    alt=""
+                    className="h-20 w-16 rounded-lg border border-line object-cover"
+                  />
+                ))}
               </div>
-            </Show>
-            <input
-              type="text"
-              class={`${styles.field} ${styles.authorField}`}
+            ) : null}
+            <TextInput
+              className="mt-2.5 h-[46px] text-[15px]"
               aria-label="De quién es"
               placeholder="De quién es (opcional): @usuario"
-              value={author()}
-              onInput={(event) => {
+              value={author}
+              onChange={(event) => {
                 setAuthor(event.currentTarget.value);
                 writeAuthor(event.currentTarget.value);
               }}
             />
-          </Match>
-        </Switch>
+          </>
+        ) : null}
       </div>
-      <p class={styles.homeNote}>
+      <p className="mx-0.5 mt-3.5 text-[13px] leading-normal text-ink-mute">
         Fondos: Claude usa cuadros de tu video o las fotos que pongas en tu carpeta Editar con IA › 1 Referencias ›
         Fondos.
       </p>
 
-      <section class={styles.list}>
-        <h2 class={styles.listTitle}>{isCarousel ? "Tus carruseles" : "Tus historias"}</h2>
-        <Switch>
-          <Match when={pieceList()}>
-            <Show
-              when={ownPieces().length}
-              fallback={
-                <div class={styles.empty}>
-                  <b>Todavía no armaste {isCarousel ? "carruseles" : "historias"}.</b>
-                  <br />
-                  Elegí de dónde sale, contá la idea abajo y pegale el pedido a Claude.
-                </div>
-              }
-            >
-              <div class={styles.grid}>
-                <For each={ownPieces()} keyed={(piece) => piece.id}>
-                  {(piece) => <PieceCard piece={piece()} />}
-                </For>
-              </div>
-            </Show>
-          </Match>
-          <Match when={pieces.isError}>
-            <ApiErrorNotice title="No se pudieron traer tus piezas." error={pieces.error} />
-          </Match>
-          <Match when={true}>
-            <p class={styles.muted}>Trayendo lo que ya armaste…</p>
-          </Match>
-        </Switch>
+      <section className="mt-10">
+        <h2 className="mb-3.5 font-serif text-[30px] leading-none font-normal">
+          {isCarousel ? "Tus carruseles" : "Tus historias"}
+        </h2>
+        {pieceList ? (
+          ownPieces.length ? (
+            <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">
+              {ownPieces.map((piece) => (
+                <PieceTile key={piece.id} piece={piece} />
+              ))}
+            </div>
+          ) : (
+            <EmptyState className="py-7" title={`Todavía no armaste ${isCarousel ? "carruseles" : "historias"}.`}>
+              Elegí de dónde sale, contá la idea abajo y pegale el pedido a Claude.
+            </EmptyState>
+          )
+        ) : pieces.isError ? (
+          <ApiErrorNotice title="No se pudieron traer tus piezas." error={pieces.error} />
+        ) : (
+          <p className="text-ink-soft">Trayendo lo que ya armaste…</p>
+        )}
       </section>
 
-      <div class={styles.composerZone}>
-        <Show when={waiting()}>
-          <div class={styles.waiting}>
-            <i aria-hidden="true" />
-            <span>Pegá el pedido en el chat de Claude. Lo que arme aparece acá solo.</span>
-            <button type="button" class={`${styles.button} ${styles.buttonSmall}`} onClick={() => void copyAgain()}>
-              Copiar de nuevo
-            </button>
-            <button type="button" class={styles.link} onClick={forgetRequest}>
-              Cancelar
-            </button>
-          </div>
-        </Show>
-        <Show when={note()}>
-          <p class={styles.composerNote}>{note()}</p>
-        </Show>
-        <div class={styles.composer}>
-          <div class={styles.ideaField}>
-            <textarea
-              ref={(element) => {
-                ideaBox = element;
-                element.value = untrack(idea);
-                queueMicrotask(fitIdeaBox);
-              }}
-              rows={1}
-              aria-label="Tu idea"
-              placeholder={placeholderFor(source(), mode)}
-              onInput={(event) => {
-                setIdea(event.currentTarget.value);
-                writeDraft(mode, event.currentTarget.value);
-                fitIdeaBox();
-                setNote("");
-              }}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter" || event.shiftKey || event.isComposing || mediaMatches(TOUCH_QUERY)) return;
-                event.preventDefault();
-                if (!dictation.recording()) void copyRequest();
-              }}
-            />
-          </div>
-          <button
-            type="button"
-            class={`${styles.round} ${dictation.recording() ? styles.roundRecording : ""}`}
-            aria-label={roundButtonLabel()}
-            title={roundButtonLabel()}
-            onClick={onRoundButton}
-          >
-            <Switch fallback={<MicIcon />}>
-              <Match when={dictation.recording()}>
-                <StopIcon />
-              </Match>
-              <Match when={canSend()}>
-                <SendIcon />
-              </Match>
-            </Switch>
-          </button>
+      {/* the box at the bottom, as in Guiones (like WhatsApp's) */}
+      <div className="sticky bottom-0 z-(--layer-page-floating) mt-7 bg-[linear-gradient(transparent,var(--paper)_28px)] pt-7 pb-[calc(16px+env(safe-area-inset-bottom))]">
+        {pendingRequest ? (
+          <Notice
+            tone="warning"
+            className="mt-0 mb-3.5"
+            title={
+              <span className="inline-flex items-baseline gap-2.5 font-normal">
+                <i
+                  aria-hidden="true"
+                  className="inline-block size-2.5 shrink-0 animate-pulse rounded-full bg-status-redo motion-reduce:animate-none"
+                />
+                <span>Pegá el pedido en el chat de Claude. Lo que arme aparece acá solo.</span>
+              </span>
+            }
+            action={
+              <div className="flex flex-wrap items-center gap-2">
+                <Button size="compact" onClick={() => void copyAgain()}>
+                  Copiar de nuevo
+                </Button>
+                <Button size="compact" variant="ghost" className="text-brand" onClick={forgetRequest}>
+                  Cancelar
+                </Button>
+              </div>
+            }
+          />
+        ) : null}
+        {note ? <p className="mb-3 ml-1.5 text-[13.5px] leading-[1.45] text-ink-soft">{note}</p> : null}
+        <div className="flex items-end gap-2">
+          <AutoGrowTextarea
+            ref={ideaBoxRef}
+            rows={1}
+            aria-label="Tu idea"
+            placeholder={placeholderFor(source, mode)}
+            className="min-h-[50px] max-h-[38svh] flex-1 rounded-[25px] px-[18px] py-[12px] text-base leading-normal shadow-[0_2px_12px_rgba(18,18,21,0.07)] md:text-base"
+            value={idea}
+            onChange={(event) => {
+              writeIdea(event.currentTarget.value);
+              setNote("");
+            }}
+            onKeyDown={onIdeaKeyDown}
+          />
+          <Tooltip label={roundButtonLabel}>
+            <Button
+              variant={dictation.recording ? "record" : "ink"}
+              size="icon"
+              aria-label={roundButtonLabel}
+              className="size-[50px] shrink-0 shadow-[0_2px_12px_rgba(18,18,21,0.18)] [&_svg]:size-[23px]"
+              onClick={onRoundButton}
+            >
+              {dictation.recording ? (
+                <Square aria-hidden="true" fill="currentColor" />
+              ) : canSend ? (
+                <ArrowUp aria-hidden="true" strokeWidth={2.4} />
+              ) : (
+                <Mic aria-hidden="true" />
+              )}
+            </Button>
+          </Tooltip>
         </div>
       </div>
     </>
@@ -457,27 +416,42 @@ export function StudioHome(props: {
 }
 
 /** A piece in the list: its cover, title, status, version and slides. A cover that is a video plays its frame. */
-function PieceCard(props: { piece: StudioPieceRow }): JSX.Element {
-  const [coverIsVideo, setCoverIsVideo] = createSignal(false);
+function PieceTile({ piece }: { piece: StudioPieceRow }) {
+  const [coverIsVideo, setCoverIsVideo] = useState(false);
+  const cover = piece.portada;
   return (
-    <Link to="/studio" hash={pieceHash(props.piece.id)} class={styles.card}>
-      <div class={styles.cover} style={{ "aspect-ratio": aspectRatioOf(props.piece.tipo) }}>
-        <Show when={props.piece.portada}>
-          {(cover) => (
-            <Show
-              when={!coverIsVideo()}
-              fallback={<video src={`/raw/${cover()}`} muted playsinline preload="metadata" />}
-            >
-              <img src={`/raw/${cover()}`} alt="" loading="lazy" onError={() => setCoverIsVideo(true)} />
-            </Show>
-          )}
-        </Show>
+    <Link to="/studio" hash={pieceHash(piece.id)} className="block min-w-0 text-inherit no-underline">
+      <div
+        className="relative overflow-hidden rounded-xl border border-line bg-line-soft"
+        style={{ aspectRatio: aspectRatioOf(piece.tipo) }}
+      >
+        {cover ? (
+          coverIsVideo ? (
+            <video
+              src={`/raw/${cover}`}
+              muted
+              playsInline
+              preload="metadata"
+              className="block size-full object-cover"
+            />
+          ) : (
+            <img
+              src={`/raw/${cover}`}
+              alt=""
+              loading="lazy"
+              className="block size-full object-cover"
+              onError={() => setCoverIsVideo(true)}
+            />
+          )
+        ) : null}
       </div>
-      <b class={styles.cardTitle}>{props.piece.titulo || "Sin título"}</b>
-      <small class={styles.cardMeta}>
-        <StatusChip status={props.piece.estado} working={props.piece.trabajando} />
+      <b className="mx-0.5 mt-2 mb-[3px] block text-sm leading-[1.3] font-semibold [overflow-wrap:anywhere]">
+        {piece.titulo || "Sin título"}
+      </b>
+      <small className="mx-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium tracking-[0.04em] text-ink-soft">
+        <StatusChip status={piece.estado} working={piece.trabajando} />
         <span>
-          v{props.piece.version} · {props.piece.n} placa{props.piece.n === 1 ? "" : "s"}
+          v{piece.version} · {piece.n} placa{piece.n === 1 ? "" : "s"}
         </span>
       </small>
     </Link>

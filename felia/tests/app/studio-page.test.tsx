@@ -1,16 +1,18 @@
 /**
- * The Studio (`/studio`, stories and carousels) in the Solid app, mounted for real in jsdom against a real HTTP server
+ * The Studio (`/studio`, stories and carousels) in the React app, mounted for real in jsdom against a real HTTP server
  * that answers like Felia's `/api/studio/*` (fake-felia.ts): asking Claude for a piece from each source (the request is
  * copied), the captures that go up to Felia, the pieces of each tab, the request that opens its piece when it arrives,
  * and a piece slide by slide (comments with marks, versions, «Hacer de nuevo», «Aprobar») with the address of the old
  * page (`/studio#/pieza/<id>`).
  */
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@solidjs/testing-library";
-import { createMemoryHistory } from "@tanstack/solid-router";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { userEvent, type UserEvent } from "@testing-library/user-event";
+import { createMemoryHistory } from "@tanstack/react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { FeliaApp } from "../../web/src/app/felia-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
+import { notify } from "../../web/src/ui/toaster.tsx";
 import { startFakeFelia, type FakeFelia, type FakeRequest, type FakeRoutes } from "./fake-felia.ts";
 
 const CAROUSEL = "e1111111111";
@@ -148,7 +150,7 @@ function studioRoutes(pieces: Map<string, Piece>): FakeRoutes {
 
 function mountAt(path: string, baseUrl: string) {
   const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
-  render(() => <FeliaApp router={router} api={createApiClient({ baseUrl })} />);
+  render(<FeliaApp router={router} api={createApiClient({ baseUrl })} />);
   return router;
 }
 
@@ -156,8 +158,9 @@ function requestsTo(felia: FakeFelia, method: string, pathStart: string): FakeRe
   return felia.requests.filter((request) => request.method === method && request.path.startsWith(pathStart));
 }
 
+/** A notice at the bottom of the screen (Sonner's, `ui/toaster.tsx`) that says `text`. */
 async function toastSaying(text: string): Promise<HTMLElement> {
-  return screen.findByText(text, { selector: "[role=status] *, [role=status], [role=alert], [role=alert] *" });
+  return screen.findByText(text, { selector: "[data-sonner-toast] *" });
 }
 
 describe("the Studio", () => {
@@ -166,14 +169,12 @@ describe("the Studio", () => {
   const pieces = new Map<string, Piece>();
   /** What the page copied: jsdom has no clipboard (Chromium and WebKit do), so this stands in for it. */
   const copied: string[] = [];
+  /** The person, with user-event (`applyAccept: false`: the page itself filters what is not an image). */
+  let user: UserEvent;
 
   beforeAll(async () => {
     felia = await startFakeFelia(studioRoutes(pieces));
-    // jsdom has neither a clipboard nor layout: the narrowest stand-ins for the two browser APIs the page uses.
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: { writeText: async (text: string) => void copied.push(text) },
-    });
+    // jsdom has no layout: the narrowest stand-in for the browser API the marks layer measures with.
     globalThis.ResizeObserver ??= class {
       observe(): void {}
       unobserve(): void {}
@@ -191,9 +192,19 @@ describe("the Studio", () => {
     sessionStorage.clear();
     localStorage.setItem("auth_token", "local");
     localStorage.setItem("reviewer_name", "Guido");
+    user = userEvent.setup({ applyAccept: false });
+    // jsdom has no clipboard (Chromium and WebKit do), and user-event's own stub would keep what was copied to itself:
+    // this one, put after it, records what the page wrote.
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (text: string) => void copied.push(text) },
+    });
   });
 
-  afterEach(() => cleanup());
+  afterEach(() => {
+    act(() => notify.clear());
+    cleanup();
+  });
 
   afterAll(async () => {
     await felia.stop();
@@ -212,7 +223,7 @@ describe("the Studio", () => {
     expect(await screen.findByRole("link", { name: /Detrás de escena/ })).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Cinco errores/ })).toBeNull(); // a carousel
 
-    fireEvent.click(screen.getByRole("tab", { name: "Carruseles" }));
+    await user.click(screen.getByRole("tab", { name: "Carruseles" }));
 
     expect(await screen.findByRole("heading", { level: 1, name: "¿Qué carrusel hacemos?" })).toBeTruthy();
     const carouselLink = await screen.findByRole("link", { name: /Cinco errores al editar/ });
@@ -223,7 +234,7 @@ describe("the Studio", () => {
     expect(localStorage.getItem("studio_mode")).toBe("carrusel");
     expect(router.state.location.pathname).toBe("/studio");
 
-    fireEvent.click(carouselLink);
+    await user.click(carouselLink);
 
     expect(await screen.findByRole("heading", { level: 1, name: "Cinco errores al editar" })).toBeTruthy();
     expect(router.state.location.hash).toBe(`/pieza/${CAROUSEL}`);
@@ -253,10 +264,10 @@ describe("the Studio", () => {
     await screen.findByRole("option", { name: "Mi podcast 12" });
     expect(screen.getByRole("option", { name: "Reel del lunes" })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Dictar tu idea" }));
-    fireEvent.change(videoPicker, { target: { value: "f1f1f1f1f1" } });
-    fireEvent.input(screen.getByRole("textbox", { name: "Tu idea" }), { target: { value: "lo del final" } });
-    fireEvent.click(await screen.findByRole("button", { name: "Copiar el pedido para Claude" }));
+    await user.click(screen.getByRole("button", { name: "Dictar tu idea" }));
+    await user.selectOptions(videoPicker, "f1f1f1f1f1");
+    await user.type(screen.getByRole("textbox", { name: "Tu idea" }), "lo del final");
+    await user.click(await screen.findByRole("button", { name: "Copiar el pedido para Claude" }));
 
     await waitFor(() =>
       expect(copied).toEqual([
@@ -268,11 +279,11 @@ describe("the Studio", () => {
     expect((screen.getByRole("textbox", { name: "Tu idea" }) as HTMLTextAreaElement).value).toBe("");
     expect(await screen.findByText("Pegá el pedido en el chat de Claude. Lo que arme aparece acá solo.")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Copiar de nuevo" }));
+    await user.click(screen.getByRole("button", { name: "Copiar de nuevo" }));
     await waitFor(() => expect(copied).toHaveLength(2));
     expect(copied[1]).toBe(copied[0]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
     await waitFor(() =>
       expect(screen.queryByText("Pegá el pedido en el chat de Claude. Lo que arme aparece acá solo.")).toBeNull(),
     );
@@ -281,19 +292,18 @@ describe("the Studio", () => {
 
   it("from a topic asks for a little more, and Enter copies it", async () => {
     mountAt("/studio", felia.baseUrl);
-    fireEvent.click(await screen.findByRole("radio", { name: /De un tema/ }));
+    await user.click(await screen.findByRole("radio", { name: /De un tema/ }));
     const idea = screen.getByRole("textbox", { name: "Tu idea" });
     await waitFor(() => expect(idea.getAttribute("placeholder")).toBe("De qué querés hablar…"));
     expect(screen.getByRole("radio", { name: /De un tema/ }).getAttribute("aria-checked")).toBe("true");
 
-    fireEvent.input(idea, { target: { value: "edición" } });
-    fireEvent.keyDown(idea, { key: "Enter" });
+    await user.type(idea, "edición{Enter}");
     expect(await toastSaying("Contá un poco más: con una o dos frases alcanza.")).toBeTruthy();
     expect(copied).toEqual([]);
     expect(localStorage.getItem("studio_draft_historias")).toBe("edición"); // the draft stays
 
-    fireEvent.input(idea, { target: { value: "cómo edito un reel en diez minutos" } });
-    fireEvent.keyDown(idea, { key: "Enter" });
+    await user.clear(idea);
+    await user.type(idea, "cómo edito un reel en diez minutos{Enter}");
     await waitFor(() =>
       expect(copied).toEqual([
         "Armame una secuencia de historias en el Estudio de Felia sobre esto: cómo edito un reel en diez minutos",
@@ -304,12 +314,12 @@ describe("the Studio", () => {
 
   it("uploads the captures of another creator hidden in Felia and names them in the request", async () => {
     mountAt("/studio", felia.baseUrl);
-    fireEvent.click(await screen.findByRole("radio", { name: /Inspiradas en otro creador/ }));
+    await user.click(await screen.findByRole("radio", { name: /Inspiradas en otro creador/ }));
     const picker = (await screen.findByLabelText(/Arrastrá las capturas acá/)) as HTMLInputElement;
     const capture = new File([new Uint8Array([1, 2, 3])], "captura.png", { type: "image/png" });
     const notAnImage = new File(["hola"], "notas.txt", { type: "text/plain" });
 
-    fireEvent.change(picker, { target: { files: [capture, notAnImage] } });
+    await user.upload(picker, [capture, notAnImage]);
 
     expect(await toastSaying("Listo: Claude las va a mirar.")).toBeTruthy();
     const [opened] = requestsTo(felia, "POST", "/api/upload/open");
@@ -325,9 +335,9 @@ describe("the Studio", () => {
     expect(document.querySelector(`img[src="/raw/${id}"]`)).toBeTruthy();
     expect(JSON.parse(sessionStorage.getItem("studio_captures_historias") ?? "[]")).toEqual([id]);
 
-    fireEvent.input(screen.getByRole("textbox", { name: "De quién es" }), { target: { value: "@otra" } });
-    fireEvent.input(screen.getByRole("textbox", { name: "Tu idea" }), { target: { value: "mi rutina" } });
-    fireEvent.click(await screen.findByRole("button", { name: "Copiar el pedido para Claude" }));
+    await user.type(screen.getByRole("textbox", { name: "De quién es" }), "@otra");
+    await user.type(screen.getByRole("textbox", { name: "Tu idea" }), "mi rutina");
+    await user.click(await screen.findByRole("button", { name: "Copiar el pedido para Claude" }));
     await waitFor(() => expect(copied).toHaveLength(1));
     expect(copied[0]).toBe(
       `Armame una secuencia de historias en el Estudio de Felia inspirado en otro creador (@otra). Mirá las capturas que subí a Felia (${id}): tomá la estructura y el ritmo, no sus textos. Mi tema: mi rutina`,
@@ -371,10 +381,10 @@ describe("the Studio", () => {
     expect(screen.getByText("3 comentarios para Claude.")).toBeTruthy();
     expect(screen.getByText(/¿Cuál te pasa más\?/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Copiar el texto" }));
+    await user.click(screen.getByRole("button", { name: "Copiar el texto" }));
     await waitFor(() => expect(copied).toEqual(["Guardalo para la próxima.\n\n¿Cuál te pasa más?"]));
 
-    fireEvent.click(screen.getByRole("tab", { name: "Placa 3" }));
+    await user.click(screen.getByRole("tab", { name: "Placa 3" }));
     expect(await screen.findByText("Placa 3 de 3 · en Instagram le sumás: un sticker de encuesta")).toBeTruthy();
     expect(screen.getByText("Sacá el emoji")).toBeTruthy();
     expect(screen.queryByText(LONG_COMMENT)).toBeNull();
@@ -384,29 +394,26 @@ describe("the Studio", () => {
     mountAt(`/studio#/pieza/${CAROUSEL}`, felia.baseUrl);
     await screen.findByRole("heading", { level: 1, name: "Cinco errores al editar" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Guardar comentario" }));
+    await user.click(screen.getByRole("button", { name: "Guardar comentario" }));
     expect(await toastSaying("Escribí qué cambiarías o marcá la placa.")).toBeTruthy();
 
     const textTool = within(screen.getByRole("toolbar", { name: "Herramientas para marcar" })).getByRole("button", {
       name: "Texto",
     });
-    fireEvent.click(textTool);
+    await user.click(textTool);
     await waitFor(() => expect(textTool.getAttribute("aria-pressed")).toBe("true"));
     const layer = document.querySelector<SVGSVGElement>("[data-marks-layer]");
     expect(layer).toBeTruthy();
     fireEvent.pointerDown(layer!, { clientX: 0, clientY: 0, button: 0 });
     const textField = await screen.findByPlaceholderText("Escribí y Enter");
-    fireEvent.input(textField, { target: { value: "más grande" } });
-    fireEvent.keyDown(textField, { key: "Enter" });
+    await user.type(textField, "más grande{Enter}");
 
-    fireEvent.click(screen.getByRole("tab", { name: "Placa 2" }));
+    await user.click(screen.getByRole("tab", { name: "Placa 2" }));
     expect(await toastSaying("Guardá el comentario de esta placa antes de pasar a otra (o borralo).")).toBeTruthy();
     expect(screen.getByText("Placa 1 de 3")).toBeTruthy();
 
-    fireEvent.input(screen.getByRole("textbox", { name: "Tu comentario sobre la placa 1" }), {
-      target: { value: "El título, más grande" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Guardar comentario" }));
+    await user.type(screen.getByRole("textbox", { name: "Tu comentario sobre la placa 1" }), "El título, más grande");
+    await user.click(screen.getByRole("button", { name: "Guardar comentario" }));
 
     expect(await toastSaying("Comentario guardado.")).toBeTruthy();
     const [saved] = requestsTo(felia, "POST", `/api/studio/piece/${CAROUSEL}/comment`);
@@ -422,7 +429,7 @@ describe("the Studio", () => {
       "",
     );
 
-    fireEvent.click(screen.getByRole("tab", { name: "Placa 2" }));
+    await user.click(screen.getByRole("tab", { name: "Placa 2" }));
     expect(await screen.findByText("Placa 2 de 3")).toBeTruthy();
   });
 
@@ -430,7 +437,7 @@ describe("the Studio", () => {
     mountAt(`/studio#/pieza/${CAROUSEL}`, felia.baseUrl);
     await screen.findByText(LONG_COMMENT);
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Borrar" })[0]!);
+    await user.click(screen.getAllByRole("button", { name: "Borrar" })[0]!);
 
     await waitFor(() => expect(screen.queryByText(LONG_COMMENT)).toBeNull());
     expect(requestsTo(felia, "DELETE", `/api/studio/piece/${CAROUSEL}/comment?cid=c1`)).toHaveLength(1);
@@ -441,7 +448,7 @@ describe("the Studio", () => {
     mountAt(`/studio#/pieza/${CAROUSEL}`, felia.baseUrl);
     await screen.findByRole("heading", { level: 1, name: "Cinco errores al editar" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Hacer de nuevo" }));
+    await user.click(screen.getByRole("button", { name: "Hacer de nuevo" }));
     expect(await toastSaying("Dejá al menos un comentario, así Claude sabe qué cambiar.")).toBeTruthy();
     expect(requestsTo(felia, "PATCH", `/api/studio/piece/${CAROUSEL}`)).toHaveLength(0);
 
@@ -449,7 +456,7 @@ describe("the Studio", () => {
     cleanup();
     mountAt(`/studio#/pieza/${CAROUSEL}`, felia.baseUrl);
     await screen.findByText("3 comentarios para Claude.");
-    fireEvent.click(screen.getByRole("button", { name: "Hacer de nuevo" }));
+    await user.click(screen.getByRole("button", { name: "Hacer de nuevo" }));
 
     expect(
       await toastSaying(
@@ -465,10 +472,10 @@ describe("the Studio", () => {
     expect(await screen.findByText(/Le pediste a Claude que la haga de nuevo/)).toBeTruthy();
     expect(screen.getAllByText("Hacer de nuevo").length).toBeGreaterThan(0); // the status chip
 
-    fireEvent.click(screen.getByRole("button", { name: "Copiar el pedido" }));
+    await user.click(screen.getByRole("button", { name: "Copiar el pedido" }));
     await waitFor(() => expect(copied).toHaveLength(2));
 
-    fireEvent.click(screen.getByRole("button", { name: "Volver a Revisar" }));
+    await user.click(screen.getByRole("button", { name: "Volver a Revisar" }));
     expect(await screen.findByRole("button", { name: "Aprobar" })).toBeTruthy();
     expect(requestsTo(felia, "PATCH", `/api/studio/piece/${CAROUSEL}`).at(-1)!.json).toEqual({ estado: "revisar" });
   });
@@ -477,7 +484,7 @@ describe("the Studio", () => {
     mountAt(`/studio#/pieza/${CAROUSEL}`, felia.baseUrl);
     await screen.findByRole("heading", { level: 1, name: "Cinco errores al editar" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Aprobar" }));
+    await user.click(screen.getByRole("button", { name: "Aprobar" }));
 
     expect(await toastSaying("Aprobada. Ya la podés descargar.")).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Descargar todo" })).toBeTruthy();
@@ -492,14 +499,14 @@ describe("the Studio", () => {
     const versions = await screen.findByRole("combobox", { name: "Versión" });
     expect(screen.getByRole("option", { name: "Versión 2 (la última)" })).toBeTruthy();
 
-    fireEvent.change(versions, { target: { value: "1" } });
+    await user.selectOptions(versions, "1");
 
     expect(await screen.findByRole("heading", { name: "Estás viendo la versión 1" })).toBeTruthy();
     expect(screen.getAllByRole("tab", { name: /^Placa \d$/ })).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Guardar comentario" })).toBeNull();
     expect(screen.queryByRole("toolbar", { name: "Herramientas para marcar" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Volver a la versión 1" }));
+    await user.click(screen.getByRole("button", { name: "Volver a la versión 1" }));
 
     expect(await toastSaying("Listo: volviste a esa versión.")).toBeTruthy();
     expect(requestsTo(felia, "POST", `/api/studio/piece/${CAROUSEL}/revert`)[0]!.json).toEqual({ version: 1 });
@@ -526,7 +533,7 @@ describe("the Studio", () => {
     await screen.findByRole("heading", { level: 1, name: "Cinco errores al editar" });
     expect(screen.getByRole("tab", { name: "Carruseles" }).getAttribute("aria-selected")).toBe("true");
 
-    fireEvent.click(screen.getByRole("tab", { name: "Historias" }));
+    await user.click(screen.getByRole("tab", { name: "Historias" }));
 
     expect(await screen.findByRole("heading", { level: 1, name: "¿Qué historias armamos?" })).toBeTruthy();
     expect(router.state.location.hash).toBe("/");

@@ -209,7 +209,7 @@ describe("unidades de alto en las fuentes de Felia", () => {
         "web/src/app/routes/video/player/player.module.css",
         "web/src/app/routes/video/video-page.module.css",
         "web/public/tw.css",
-        "web/src/app/routes/studio/studio.module.css",
+        "web/src/app/routes/studio/studio-home.tsx",
         "web/src/app/routes/lite/lite.module.css",
       ]),
     );
