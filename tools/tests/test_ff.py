@@ -1,6 +1,6 @@
 """Tests for ff.kit_folder: the kit has to work wherever its folder lives (it moved from ~/editar-con-ia to ~/ekia).
 
-Run with the kit's Python: python -m unittest discover -s tools/tests
+Run with the kit's Python, from tools/: ../python/Scripts/python.exe -m pytest
 """
 import os
 import shutil

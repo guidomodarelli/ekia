@@ -1,0 +1,4 @@
+# Lo que usan los tests de Python del kit (tools/tests). Se instala en el Python del kit (dentro del proyecto, no en la compu):
+#   uv/uv.exe pip install --python python/Scripts/python.exe -r tools/tests/requirements.txt
+pytest==9.2.0         # corre los tests (también los escritos con unittest)
+pytest-xdist==3.8.0   # los reparte en varios procesos (-n auto en tools/pytest.ini)

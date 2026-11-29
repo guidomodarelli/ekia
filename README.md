@@ -139,8 +139,10 @@ python tools/felia.py sandbox stop                     # 🧹 apaga la copia y b
 ## ✅ Tests
 
 ```bash
-cd tools && ../python/Scripts/python.exe -m unittest discover -s tests -v
+cd tools && ../python/Scripts/python.exe -m pytest
 ```
+
+Corren en paralelo, uno por núcleo de la compu (con `-n 0`, de a uno). Si falta pytest: `uv/uv.exe pip install --python python/Scripts/python.exe -r tools/tests/requirements.txt`, desde la carpeta del kit.
 
 Prenden una Felia propia, compilada, en una carpeta temporal y otro puerto (nunca la tuya) y prueban lo que promete este README: comentarios que llegan a la vez, la papelera, los guiones sin pisotones, que un respaldo devuelva lo borrado y que las páginas compiladas carguen `comun.js` primero con los marcadores del servidor reemplazados. También que el kit ande en cualquier carpeta y que la compilación no toque lo que se sirve si falla.
 

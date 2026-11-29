@@ -28,9 +28,10 @@
 !/fonts/
 !/guia/
 
-# 3. Lo que Python genera solo
+# 3. Lo que Python genera solo (y la memoria de pytest entre corridas, para --lf)
 __pycache__/
 *.pyc
+.pytest_cache/
 
 # 4. De felia/ entra solo la app y su configuración (no los datos, las copias, las claves ni los logs).
 #    Las fuentes están en felia/web; felia/dist lo arma `vite build` y no se sube, como felia/node_modules.
