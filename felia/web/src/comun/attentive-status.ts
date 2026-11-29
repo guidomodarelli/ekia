@@ -13,9 +13,13 @@
  */
 export type VideoAttentiveState = "pedido" | "trabajando" | "listo" | "no_pudo";
 
-/** `GET /api/atento` → `videos[vid]`. The instants are UTC ISO strings; `nueva` is the id of the version Claude uploaded. */
+/**
+ * `GET /api/atento` → `videos[vid]`. The instants are UTC ISO strings; `nueva` is the id of the version Claude uploaded;
+ * `titulo`, the video's title when it was asked for.
+ */
 export interface VideoAttentiveEntry {
   estado: VideoAttentiveState;
+  titulo?: string | null;
   pedido?: string | null;
   tomado?: string | null;
   fin?: string | null;
@@ -31,7 +35,15 @@ export interface AttentiveResponse {
   arrancando?: boolean;
   claude?: "listo" | "falta_autorizar" | "no_instalado" | null;
   /** What Claude is doing now (or did last): its steps and the videos of that job. */
-  progreso?: { pasos?: string[]; videos?: string[]; fin?: number | null } | null;
+  progreso?: {
+    que?: string;
+    pasos?: string[];
+    videos?: string[];
+    fin?: number | null;
+    ok?: boolean | null;
+    motivo?: string | null;
+    video?: string | null;
+  } | null;
   /** Each video's state with Claude atento, by video id. */
   videos?: Record<string, VideoAttentiveEntry>;
 }
@@ -116,6 +128,12 @@ export const VIDEO_ATTENTIVE_TEXTS = {
   comentarNoAlcanza: "Comentar solo no le avisa a Claude: cuando termines, apretá «Hacer de nuevo con Claude atento».",
   pedidoSinEscucha: "Claude atento no está corriendo en esta compu: lo toma apenas vuelva.",
   noRecibio: "Claude atento no recibió el pedido: probá de nuevo.",
+  /** Why the status control is disabled while Claude has the video (the server answers the same with a 409). */
+  estadoBloqueado: "Claude está corrigiendo este video: cuando termine, podés cambiarle el estado.",
+  /** «Mostrar en Finder» (review and Contenido a escala): the folder is opened by Claude atento, from the floating button. */
+  carpetaPrendelo: "Prendé «Claude atento» (el botón de abajo a la izquierda): es el que abre la carpeta en tu compu.",
+  carpetaNoResponde:
+    "Claude atento no responde en tu compu. Fijate que esté prendida y que el botón de abajo a la izquierda diga «Atento».",
   pedido: {
     chip: "Pedido a Claude",
     titulo: "Recibido: Claude va a corregir este video",
@@ -210,3 +228,64 @@ export function describeVideoAttentive(
       return null;
   }
 }
+
+/** Whether Claude has this entry: asked for (`pedido`) or working on it (`trabajando`). Its status cannot change then. */
+export function isClaudeBusy(entry: VideoAttentiveEntry | null | undefined): boolean {
+  return !!entry && (entry.estado === "pedido" || entry.estado === "trabajando");
+}
+
+/**
+ * The videos among `vids` that Claude has now (their status is locked until it finishes: `_worker.js` answers 409).
+ *
+ * @param response what `GET /api/atento` answered (or `null` while it has not answered: none).
+ * @param vids the videos to check, in their order.
+ */
+export function busyVideoIds(response: AttentiveResponse | null | undefined, vids: readonly string[]): string[] {
+  return vids.filter((vid) => isClaudeBusy(response?.videos?.[vid]));
+}
+
+/**
+ * Why the status cannot change now, for the disabled control: one video (the review, the phone) or a selection
+ * (the library's bulk action).
+ *
+ * @param busyCount how many of the chosen videos Claude has.
+ * @param selectedCount how many videos were chosen.
+ */
+export function statusLockedText(busyCount: number, selectedCount: number): string {
+  if (selectedCount <= 1) return VIDEO_ATTENTIVE_TEXTS.estadoBloqueado;
+  const who =
+    busyCount >= selectedCount
+      ? `estos ${selectedCount} videos`
+      : `${busyCount} de los ${selectedCount} videos elegidos`;
+  return `Claude está corrigiendo ${who}: cuando termine, podés cambiarles el estado.`;
+}
+
+/**
+ * What the floating «Claude atento» button says on every page (`web/src/attentive-dock/`). The per-video titles name
+ * the video (`t`: its title, «este video» on its own page or «un video» when the title is missing).
+ */
+export const DOCK_TEXTS = {
+  nombre: "Claude atento",
+  esteVideo: "este video",
+  unVideo: "un video",
+  prender: "Prender Claude atento",
+  apagar: "Apagar Claude atento",
+  cerrar: "Cerrar",
+  sinNada: "Cuando le pidas algo, acá ves qué está haciendo.",
+  verVideo: "Ver el video",
+  pasos: "Qué hizo",
+  guardando: "Guardando…",
+  noSeGuardo: "No se pudo guardar el switch de Claude atento: probá de nuevo.",
+  pedido: (t: string) => `Recibido: Claude va a corregir ${t}`,
+  trabajando: (t: string) => `Claude está corrigiendo ${t}`,
+  listo: (t: string) => `Listo: Claude corrigió ${t}`,
+  listoSinVersion: (t: string) => `Listo: Claude terminó con ${t}, sin versión nueva`,
+  no_pudo: (t: string) => `Claude no pudo corregir ${t}`,
+  /** A job that is not one video (Renderizar, Proyecto nuevo): what `progreso.que` says. */
+  trabajandoEn: (que: string) => `Claude está con «${que}»`,
+  trabajoListo: (que: string) => `Listo: «${que}»`,
+  trabajoNoPudo: (que: string) => `Claude no pudo terminar «${que}»`,
+  trabajoSinNombre: "lo que pediste",
+  /** The phone's minimal version: the light and one or two words. */
+  corto: { pedido: "Pedido", trabajando: "Corrigiendo", listo: "Listo", no_pudo: "No pudo" },
+} as const;

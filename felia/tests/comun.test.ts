@@ -98,6 +98,8 @@ describe("installCommon", () => {
     expect(window.canAskAttentive(response)).toBe(true);
     expect(window.describeVideoAttentive(response, "a1b2c3d4e5")?.estado).toBe("pedido");
     expect(window.VIDEO_ATTENTIVE_TEXTS.boton).toBe("Hacer de nuevo con Claude atento");
+    expect(window.busyVideoIds(response, ["a1b2c3d4e5", "ffffffffff"])).toEqual(["a1b2c3d4e5"]);
+    expect(window.statusLockedText(1, 1)).toContain("Claude está corrigiendo este video");
   });
 
   it("si un almacenamiento está bloqueado, avisa, migra el otro y define escapeHtml igual", () => {

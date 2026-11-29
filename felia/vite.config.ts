@@ -33,6 +33,7 @@ export default defineConfig({
   plugins: [
     classicScript({ entry: "src/comun.ts", fileName: "comun.js" }),
     classicScript({ entry: "src/review-fullscreen.ts", fileName: "review-fullscreen.js" }),
+    classicScript({ entry: "src/attentive-dock.ts", fileName: "claude-atento.js" }),
   ],
   build: {
     outDir: OUT_DIR,
