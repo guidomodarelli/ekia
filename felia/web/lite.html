@@ -14,7 +14,7 @@
         --top:env(safe-area-inset-top,0px);--bot:max(env(safe-area-inset-bottom,0px),22px)}   /* abajo, siempre aire para la barra de gestos del iPhone */
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
   html,body{background:var(--paper);color:var(--ink);font:15px/1.4 'Bricolage Grotesque',-apple-system,system-ui,sans-serif;overscroll-behavior-y:none;-webkit-text-size-adjust:100%}
-  body{min-height:100dvh;-webkit-user-select:none;user-select:none}
+  body{min-height:100svh;-webkit-user-select:none;user-select:none}
   input,textarea,.cm p{-webkit-user-select:text;user-select:text}
   button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;transition:transform .08s,opacity .08s}
   button:active:not(:disabled){transform:scale(.96);opacity:.85}
@@ -34,14 +34,14 @@
   .grupo{margin:0 16px;background:#fff;border-radius:16px;border:1px solid var(--line);overflow:hidden}
 
   /* ---------- entrar ---------- */
-  #vLogin{min-height:100dvh;display:flex;flex-direction:column;justify-content:center;padding:calc(24px + var(--top)) 24px calc(24px + var(--bot));gap:14px;max-width:420px;margin:0 auto}
+  #vLogin{min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding:calc(24px + var(--top)) 24px calc(24px + var(--bot));gap:14px;max-width:420px;margin:0 auto}
   #vLogin h1{font-size:46px;line-height:1;margin:12px 0 4px}
   .campo{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--soft)}
   .campo input{height:50px;border:1px solid var(--line);border-radius:14px;padding:0 14px;background:#fff}
   .error{color:#b42318;font-size:14px;min-height:20px}
 
   /* ---------- inicio: revisar y guiones ---------- */
-  #vHome{min-height:100dvh;padding:calc(8px + var(--top)) 0 calc(78px + var(--bot))}
+  #vHome{min-height:100svh;padding:calc(8px + var(--top)) 0 calc(78px + var(--bot))}
   .htop{display:flex;align-items:flex-end;gap:10px;padding:10px 16px 12px}
   .htop img{width:32px;height:32px;border-radius:9px;margin-bottom:6px}
   .htop h1{font-size:40px;line-height:1;flex:1}
@@ -231,7 +231,7 @@
   .gvacio .ic svg{width:30px;height:30px}
   .gvacio>b{display:block;color:var(--ink);font-size:17px;font-weight:600;margin-bottom:6px}
   .gvacio p b{color:var(--soft);font-weight:600}
-  #vGuion{min-height:100dvh;padding:var(--top) 0 calc(150px + var(--bot))}
+  #vGuion{min-height:100svh;padding:var(--top) 0 calc(150px + var(--bot))}
   .gmeta{font:500 12px 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:.04em;text-transform:none;color:var(--mute);padding:2px 22px 12px}
   .ggancho{margin:0 16px 10px;background:#FEF3C7;border-left:3px solid #D97706;border-radius:4px 14px 14px 4px;padding:11px 14px}
   .ggancho small{display:block;font:500 10.5px 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:0;text-transform:none;color:#92400e;margin-bottom:3px}
@@ -250,7 +250,7 @@
   .gtp-cab button{height:40px;padding:0 18px;border-radius:20px;background:#25252b;color:#f0eff6;font-weight:600;font-size:15.5px;flex:none}
   .gtp-vent{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 12%,#000 72%,transparent);mask-image:linear-gradient(transparent,#000 12%,#000 72%,transparent)}
   .gtp-vent::-webkit-scrollbar{display:none}
-  .gtp-txt{padding:26vh 24px 70vh;font:600 31px/1.36 'Bricolage Grotesque',-apple-system,system-ui,sans-serif;letter-spacing:-.01em}
+  .gtp-txt{padding:26svh 24px 70svh;font:600 31px/1.36 'Bricolage Grotesque',-apple-system,system-ui,sans-serif;letter-spacing:-.01em}
   .gtp-txt p{margin-bottom:22px}
   .gtp-txt p.g{color:#fbbf24}
   .gtp-txt small{display:block;font:500 12px 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:0;text-transform:none;color:#9694a8;margin-bottom:6px}
