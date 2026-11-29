@@ -7,7 +7,7 @@
  * migrated yet (they reload and the server serves the old page). When a section moves to the app, change its link here.
  */
 import { useQuery } from "@tanstack/solid-query";
-import { Link } from "@tanstack/solid-router";
+import { Link, useNavigate } from "@tanstack/solid-router";
 import { For, Match, Show, Switch, createMemo } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { useApi } from "../api/api-context.tsx";
@@ -102,25 +102,43 @@ export function AppSidebar(props: AppSidebarProps): JSX.Element {
   const isCurrent = (section: SidebarSection) => props.active === section;
   const libraryIsCurrent = () => isCurrent("library") && !props.currentFolderId;
   const navigated = () => props.onNavigate?.();
+  const navigate = useNavigate();
+  /** The logo and «Biblioteca» go to the library's start as plain links the router follows. Not `<Link>`: TanStack forces
+   * `aria-current="page"` on an active `<Link>` (link.js, `STATIC_ACTIVE_ATTRIBUTES`) and "/" matches every
+   * /?carpeta=…, so «Biblioteca» stayed marked above the open folder and the logo was always marked. Here the page's
+   * own rule decides (`libraryIsCurrent`). */
+  const goToLibrary = (event: MouseEvent) => {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+    event.preventDefault();
+    navigated();
+    void navigate({ to: "/", search: {} });
+  };
 
   return (
     <nav class={styles.sidebar} aria-label="Felia">
-      <Link to="/" search={{}} class={styles.logo} onClick={navigated}>
+      <a href="/" class={styles.logo} onClick={goToLibrary}>
         <img src="/logo.svg" alt="Felia, ir a la biblioteca" class={styles.logoImage} />
-      </Link>
+      </a>
       <p class={`label ${styles.sectionLabel}`}>Espacio</p>
-      <Link
-        to="/"
-        search={{}}
+      <a
+        href="/"
         class={styles.item}
         aria-current={libraryIsCurrent() ? "page" : undefined}
         {...{ [DROP_FOLDER_ATTRIBUTE]: "" }}
-        onClick={navigated}
+        onClick={goToLibrary}
       >
         <LibraryIcon />
         Biblioteca
         <span class={styles.count}>{videoCount() || ""}</span>
-      </Link>
+      </a>
       <Show when={rows().length}>
         <ul class={styles.folders}>
           <For each={rows()} keyed={(row) => row.folder.id}>

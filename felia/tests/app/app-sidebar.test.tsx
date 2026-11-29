@@ -12,7 +12,7 @@ import {
   createRoute,
   createRouter,
 } from "@tanstack/solid-router";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, assert, beforeAll, describe, expect, it } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { ApiProvider } from "../../web/src/app/api/api-context.tsx";
 import { createAppQueryClient } from "../../web/src/app/api/query-client.ts";
@@ -44,6 +44,31 @@ function mountScalePage(baseUrl: string) {
     </QueryClientProvider>
   ));
   return router;
+}
+
+/** The library with a folder open: the sidebar marks that folder as the current page. */
+function mountLibraryFolder(baseUrl: string, folderId: string | null) {
+  const rootRoute = createRootRoute();
+  const libraryRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/",
+    component: () => (
+      <SidebarLayout sidebar={{ active: "library", currentFolderId: folderId ?? null }} header={<span>Cabecera</span>}>
+        <h1>Carpeta</h1>
+      </SidebarLayout>
+    ),
+  });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([libraryRoute]),
+    history: createMemoryHistory({ initialEntries: [folderId ? `/?carpeta=${folderId}` : "/"] }),
+  });
+  render(() => (
+    <QueryClientProvider client={createAppQueryClient()}>
+      <ApiProvider client={createApiClient({ baseUrl })}>
+        <RouterProvider router={router} />
+      </ApiProvider>
+    </QueryClientProvider>
+  ));
 }
 
 describe("SidebarLayout", () => {
@@ -129,5 +154,35 @@ describe("SidebarLayout", () => {
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect((await screen.findByRole("button", { name: "Abrir el menú" })).getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("marks only the open folder as the current page, not the library above it", async () => {
+    mountLibraryFolder(felia.baseUrl, "reels");
+    const navigation = await screen.findByRole("navigation", { name: "Felia" });
+    const folder = await within(navigation).findByRole("link", { name: /Reels/ });
+    await screen.findByText("Carpeta");
+    const current = within(navigation)
+      .getAllByRole("link")
+      .filter((link) => link.getAttribute("aria-current") === "page")
+      .map((link) => link.textContent?.trim());
+    assert.deepEqual(
+      current,
+      [folder.textContent?.trim()],
+      "ERROR: con una carpeta abierta la barra lateral marca más de un ítem como página actual. POR QUÉ: la persona " +
+        "no sabe dónde está y un lector de pantalla anuncia dos páginas actuales. CÓMO: el <Link> de TanStack pone su " +
+        'propio aria-current cuando su ruta coincide; en app-sidebar.tsx el de «Biblioteca» (to="/") coincide con ' +
+        "cualquier /?carpeta=…: que solo cuente como activo sin carpeta.",
+    );
+  });
+
+  it("marks only «Biblioteca» as the current page at the library's start, not the logo", async () => {
+    mountLibraryFolder(felia.baseUrl, null);
+    const navigation = await screen.findByRole("navigation", { name: "Felia" });
+    await within(navigation).findByRole("link", { name: /Reels/ });
+    const current = within(navigation)
+      .getAllByRole("link")
+      .filter((link) => link.getAttribute("aria-current") === "page")
+      .map((link) => link.textContent?.trim());
+    expect(current).toEqual(["Biblioteca3"]);
   });
 });
