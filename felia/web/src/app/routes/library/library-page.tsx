@@ -145,12 +145,12 @@ export function LibraryPage(): JSX.Element {
     void navigate({ to: "/", search: id ? { carpeta: id } : {} });
     scrollTo(0, 0);
   };
-  const recorder = createRecorder({ api, toaster, dialogs, folders: folderList });
+  /** Opens an address of the app with the router (no reload); while recording, in another tab so it is not cut. */
   const openAddress = (address: string) => {
-    if (recorder.isRecording())
-      window.open(address, "_blank"); // the recording is not cut
-    else location.assign(address);
+    if (recorder.isRecording()) window.open(address, "_blank");
+    else void navigate({ href: address });
   };
+  const recorder = createRecorder({ api, toaster, dialogs, folders: folderList, openAddress });
   const actions = useLibraryActions({
     toaster,
     dialogs,

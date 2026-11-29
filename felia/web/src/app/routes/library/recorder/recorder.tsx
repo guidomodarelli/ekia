@@ -164,6 +164,8 @@ export interface RecorderDeps {
   toaster: Toaster;
   dialogs: Dialogs;
   folders: () => Folder[];
+  /** Opens the uploaded video's page (with the router). */
+  openAddress: (address: string) => void;
 }
 
 /**
@@ -812,7 +814,7 @@ export function createRecorder(deps: RecorderDeps) {
       });
       uploading = false;
       await copyText(videoLink(vid));
-      location.assign(`/v/${vid}?nuevo=1`);
+      deps.openAddress(`/v/${vid}?nuevo=1`);
     } catch (uploadError) {
       report(`subida: ${(uploadError as Error).message}`);
       failedJob = job;

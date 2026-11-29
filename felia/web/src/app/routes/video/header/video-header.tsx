@@ -2,10 +2,12 @@
  * The video page's header: the ☰ menu (owner), the logo, «Descargar», «Copiar link» and the ⋯ menu (owner: show the
  * file in its folder on the computer, delete the video).
  */
-import { useQuery } from "@tanstack/solid-query";
+import { useQuery, useQueryClient } from "@tanstack/solid-query";
+import { Link, useNavigate } from "@tanstack/solid-router";
 import { Show, createSignal, onSettled } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { useApi } from "../../../api/api-context.tsx";
+import { LIBRARY_KEYS, type LibraryVideo } from "../../../api/queries/library.ts";
 import { foldersQuery, type RevealStatus } from "../../../api/queries/video.ts";
 import { VIDEO_ATTENTIVE_TEXTS } from "../../../../comun/attentive-status.ts";
 import { useAttentiveResponse } from "../../../components/claude-attentive-dock.tsx";
@@ -30,6 +32,8 @@ const isWindows = (): boolean => /Win/.test(navigator.platform || navigator.user
 export function VideoHeader(): JSX.Element {
   const review = useReview();
   const api = useApi();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const attentive = useAttentiveResponse();
   const folders = useQuery(() => ({ ...foldersQuery(api), enabled: review.isOwner }));
   const [moreOpen, setMoreOpen] = createSignal(false);
@@ -92,7 +96,11 @@ export function VideoHeader(): JSX.Element {
     if (!confirm(question)) return;
     try {
       await review.calls.deleteVideo();
-      location.href = "/";
+      // back to the library with the router; the deleted video leaves its list before it asks Felia again
+      queryClient.setQueryData<LibraryVideo[]>(LIBRARY_KEYS.videos, (rows) =>
+        rows?.filter((row) => row.vid !== review.vid),
+      );
+      void navigate({ to: "/" });
     } catch (deleteError) {
       console.error(`video-page:deleteVideo DELETE /api/videos/${review.vid} falló`, deleteError);
       review.toast(`No se pudo borrar el video. ${personMessage(deleteError)}`, 6000);
@@ -135,9 +143,9 @@ export function VideoHeader(): JSX.Element {
             isLocal={review.isLocal}
           />
         </Show>
-        <a href="/" class={styles.logo} aria-label="Biblioteca">
+        <Link to="/" class={styles.logo} aria-label="Biblioteca">
           <img src="/logo.svg" alt="felia" />
-        </a>
+        </Link>
         <Show when={!downloadHidden()}>
           <a
             class={`btn-line ${styles.headerButton}`}

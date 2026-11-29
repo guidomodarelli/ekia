@@ -5,6 +5,7 @@
  * is doing with this video, and the notice that commenting alone does not tell Claude.
  */
 import { useQuery } from "@tanstack/solid-query";
+import { Link } from "@tanstack/solid-router";
 import { For, Show, createMemo, createSignal, onSettled } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { useApi } from "../../../api/api-context.tsx";
@@ -289,11 +290,11 @@ export function ClaudePanel(props: {
               <i aria-hidden="true" />
               <p class={styles.attentiveTitle}>{state().titulo}</p>
               <p class={styles.attentiveDetail}>{state().detalle}</p>
-              <Show when={state().nueva}>
-                {(link) => (
-                  <a class={styles.attentiveLink} href={link()}>
+              <Show when={state().nueva ? attentive()?.videos?.[review.vid]?.nueva : null}>
+                {(newVersion) => (
+                  <Link class={styles.attentiveLink} to="/v/$id" params={{ id: newVersion() }}>
                     {VIDEO_ATTENTIVE_TEXTS.listo.verVersion}
-                  </a>
+                  </Link>
                 )}
               </Show>
             </div>
