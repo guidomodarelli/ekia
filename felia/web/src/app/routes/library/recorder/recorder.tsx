@@ -13,7 +13,7 @@ import type { ApiClient } from "../../../api/api-client.ts";
 import type { Folder } from "../../../api/queries/library.ts";
 import { messageForPerson } from "../../../components/api-error-notice.tsx";
 import type { Dialogs } from "../dialogs.tsx";
-import { copyText, videoLink } from "../library-actions.ts";
+import { copyText, videoLink } from "../../../lib/share.ts";
 import { formatDuration } from "../library-format.ts";
 import { loadClassicScript } from "../load-classic-script.ts";
 import type { Toaster } from "../toaster.tsx";

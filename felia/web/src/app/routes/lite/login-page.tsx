@@ -7,7 +7,7 @@ import type { JSX } from "@solidjs/web";
 import { useApi } from "../../api/api-context.tsx";
 import { STORAGE_KEYS } from "./lite-constants.ts";
 import { readPreference, savePreference } from "./lite-storage.ts";
-import { reasonOf } from "./lite-ui.tsx";
+import { reasonForPerson } from "../../components/api-error-notice.tsx";
 import styles from "./lite.module.css";
 
 /**
@@ -44,7 +44,7 @@ export function LoginPage(props: { notice: string; onSignedIn: () => void }): JS
       passwordField.value = "";
       props.onSignedIn();
     } catch (loginError) {
-      setErrorText(reasonOf(loginError));
+      setErrorText(reasonForPerson(loginError));
     } finally {
       setSending(false);
     }

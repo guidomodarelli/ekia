@@ -35,7 +35,8 @@ import { SidebarLayout } from "../../components/sidebar-layout.tsx";
 import { BulkBar } from "./bulk-bar.tsx";
 import { createDialogs } from "./dialogs.tsx";
 import { FolderRows } from "./folder-rows.tsx";
-import { useLibraryActions, videoLink } from "./library-actions.ts";
+import { videoLink } from "../../lib/share.ts";
+import { useLibraryActions } from "./library-actions.ts";
 import { LibraryProvider, type LibraryContextValue } from "./library-context.tsx";
 import { LibraryHeader } from "./library-header.tsx";
 import {

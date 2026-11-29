@@ -14,7 +14,7 @@
 | `routes/<página>/` | Una carpeta por página: `*-routes.tsx` con `createRoute`, sus componentes y su `.module.css`. `routes/app-check/` es la referencia (`/prueba-app`).                                                      |
 | `components/`      | Lo compartido: `AppLayout` (fondo, límites de carga y de error, botón de Claude atento), `ApiErrorNotice`, `NotFoundPage`, `SidebarLayout` con `AppSidebar` y los íconos (`icons.tsx`).                  |
 | `api/`             | `api-client.ts` (la única forma de llamar a `/api/*`), `api-messages.ts` (los mensajes para la persona), `query-client.ts`, `api-context.tsx` (`useApi()`) y `queries/` (un `queryOptions` por recurso). |
-| `lib/`             | Lo que usan varias páginas y no es un componente: `dictation.ts` (dictar un comentario en Lite y en el video).                                                                                           |
+| `lib/`             | Lo que usan varias páginas y no es un componente: `dictation.ts` (dictar un comentario en Lite y en el video) y `share.ts` (el link de un video y copiarlo).                                             |
 
 Convenciones:
 

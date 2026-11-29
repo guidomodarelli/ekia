@@ -17,6 +17,18 @@ export function messageForPerson(error: unknown): string {
 }
 
 /**
+ * The reason to put in a toast for a failed call: Felia's own words when it sent them (the 409 of a locked status says
+ * why), {@link messageForPerson} otherwise.
+ *
+ * @param error what the call threw.
+ * @returns a short text, safe to show.
+ */
+export function reasonForPerson(error: unknown): string {
+  if (error instanceof ApiError && error.serverMessage) return error.serverMessage;
+  return messageForPerson(error);
+}
+
+/**
  * Shows `title` (what could not be done, as a sentence) and the error's message.
  *
  * @param props the title, the error and, optionally, a «Probar de nuevo» action.

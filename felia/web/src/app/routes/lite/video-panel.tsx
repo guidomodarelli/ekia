@@ -14,10 +14,12 @@ import { minutesSeconds, shortDate } from "./lite-format.ts";
 import { CheckIcon, ChevronRightIcon, PencilIcon, SearchIcon, TrashIcon } from "./lite-icons.tsx";
 import { liteKeys, videosQuery, type LiteVideo } from "./lite-queries.ts";
 import { readPreference, savePreference } from "./lite-storage.ts";
-import { LiteUiContext, reasonOf } from "./lite-ui.tsx";
+import { LiteUiContext } from "./lite-ui.tsx";
+import { reasonForPerson } from "../../components/api-error-notice.tsx";
 import { Mascot } from "./mascot.tsx";
 import { installRowGestures, type RowAction } from "./row-gestures.ts";
-import { shareOrCopyLink, copyText, videoLink } from "./share.ts";
+import { videoLink } from "../../lib/share.ts";
+import { copyAndSay, shareOrCopyLink } from "./share.ts";
 import styles from "./lite.module.css";
 
 function savedFilter(): VideoFilter {
@@ -119,7 +121,7 @@ export function VideoPanel(props: {
         void queryClient.invalidateQueries({ queryKey: liteKeys.meta(vid) });
         ui.toast("Nombre cambiado");
       } catch (renameError) {
-        ui.toast(reasonOf(renameError), 4000);
+        ui.toast(reasonForPerson(renameError), 4000);
       }
     } else if (action === "delete") {
       const answer = await ui.ask({
@@ -138,11 +140,11 @@ export function VideoPanel(props: {
             await queryClient.refetchQueries({ queryKey: liteKeys.videos });
             ui.toast("Video recuperado");
           } catch (restoreError) {
-            ui.toast(`No se pudo recuperar: ${reasonOf(restoreError)}`, 4000);
+            ui.toast(`No se pudo recuperar: ${reasonForPerson(restoreError)}`, 4000);
           }
         });
       } catch (deleteError) {
-        ui.toast(reasonOf(deleteError), 4000);
+        ui.toast(reasonForPerson(deleteError), 4000);
       }
     } else {
       const answer = await ui.ask({
@@ -155,7 +157,7 @@ export function VideoPanel(props: {
         ],
       });
       if (!answer) return;
-      if (answer.index === 0) await copyText(videoLink(vid), ui, "Link copiado");
+      if (answer.index === 0) await copyAndSay(videoLink(vid), ui, "Link copiado");
       else if (answer.index === 1) await shareOrCopyLink(videoLink(vid), video.title ?? "", ui);
       else if (answer.index === 2) ui.download([video]);
       else props.onStartSelecting(vid);

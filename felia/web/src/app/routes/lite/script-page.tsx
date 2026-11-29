@@ -11,7 +11,8 @@ import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
 import { scriptDuration, scriptPlainText, scriptRichText, scriptWordCount } from "./lite-format.ts";
 import { PlayIcon } from "./lite-icons.tsx";
 import { liteKeys, scriptQuery, scriptsQuery, type Script, type ScriptsAnswer } from "./lite-queries.ts";
-import { LiteUiContext, reasonOf } from "./lite-ui.tsx";
+import { LiteUiContext } from "./lite-ui.tsx";
+import { reasonForPerson } from "../../components/api-error-notice.tsx";
 import { Mascot } from "./mascot.tsx";
 import { BackButton } from "./back-button.tsx";
 import { PullToRefresh } from "./pull-to-refresh.tsx";
@@ -72,7 +73,7 @@ export function ScriptPage(props: { id: string }): JSX.Element {
       );
       ui.toast(next === "grabado" ? 'Listo: quedó en "Grabados"' : 'Volvió a "Por grabar"');
     } catch (stateError) {
-      ui.toast(reasonOf(stateError), 4000);
+      ui.toast(reasonForPerson(stateError), 4000);
     }
   }
 

@@ -9,6 +9,7 @@ import { For, Show, createEffect, createMemo, createSignal, onSettled, useContex
 import type { JSX } from "@solidjs/web";
 import { useApi } from "../../api/api-context.tsx";
 import { createDictation } from "../../lib/dictation.ts";
+import { videoLink } from "../../lib/share.ts";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
 import { useAttentiveResponse } from "../../components/claude-attentive-dock.tsx";
 import { busyVideoIds, statusLockedText } from "../../../comun/attentive-status.ts";
@@ -34,11 +35,12 @@ import {
   type VideoMeta,
 } from "./lite-queries.ts";
 import { readPreference, savePreference } from "./lite-storage.ts";
-import { LiteUiContext, reasonOf } from "./lite-ui.tsx";
+import { LiteUiContext } from "./lite-ui.tsx";
+import { reasonForPerson } from "../../components/api-error-notice.tsx";
 import { BackButton } from "./back-button.tsx";
 import { CommentsDrawer } from "./comments-drawer.tsx";
 import { InkLayer, isCommentActive } from "./reel-ink.tsx";
-import { copyText, videoLink } from "./share.ts";
+import { copyAndSay } from "./share.ts";
 import styles from "./lite.module.css";
 
 /** A tap without dragging leaves a comfortably sized shape where it was (as a share of the frame). */
@@ -290,7 +292,7 @@ export function ReelPage(props: { id: string }): JSX.Element {
       setTool(null);
       ui.toast("Comentario guardado");
     } catch (commentError) {
-      ui.toast(reasonOf(commentError), 4000);
+      ui.toast(reasonForPerson(commentError), 4000);
     }
   }
   const undo = (): void => {
@@ -335,7 +337,7 @@ export function ReelPage(props: { id: string }): JSX.Element {
     } catch (statusError) {
       console.error(`lite:changeStatus no se pudo guardar el estado «${next}» del video ${props.id}`, statusError);
       select.value = previous;
-      ui.toast(reasonOf(statusError), 4000);
+      ui.toast(reasonForPerson(statusError), 4000);
     } finally {
       setPendingStatus(null);
     }
@@ -355,7 +357,7 @@ export function ReelPage(props: { id: string }): JSX.Element {
       ui.toast(value ? `Skill: ${name}` : "Sin skill");
     } catch (skillError) {
       select.value = loadedMeta()?.skill ?? "";
-      ui.toast(`No se pudo guardar la skill: ${reasonOf(skillError)}`, 4000);
+      ui.toast(`No se pudo guardar la skill: ${reasonForPerson(skillError)}`, 4000);
     }
   }
 
@@ -701,7 +703,7 @@ export function ReelPage(props: { id: string }): JSX.Element {
           <button
             type="button"
             class={styles.actionRow}
-            onClick={() => void copyText(videoLink(props.id), ui, "Link copiado")}
+            onClick={() => void copyAndSay(videoLink(props.id), ui, "Link copiado")}
           >
             <b>Copiar link</b>
             <small>Para mandarlo por WhatsApp o mail</small>

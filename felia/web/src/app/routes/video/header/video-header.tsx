@@ -11,8 +11,10 @@ import type { RevealStatus } from "../../../api/queries/video.ts";
 import { VIDEO_ATTENTIVE_TEXTS } from "../../../../comun/attentive-status.ts";
 import { useAttentiveResponse } from "../../../components/claude-attentive-dock.tsx";
 import { SidebarMenuButton, SidebarPanel, createSidebarPanel } from "../../../components/sidebar-panel.tsx";
+import { copyText, videoLink } from "../../../lib/share.ts";
 import { listenForDismiss } from "../state/dismiss.ts";
-import { personMessage, useReview } from "../state/review-context.ts";
+import { useReview } from "../state/review-context.ts";
+import { reasonForPerson } from "../../../components/api-error-notice.tsx";
 import styles from "./header.module.css";
 import { ariaFlag } from "../model/aria.ts";
 
@@ -68,7 +70,7 @@ export function VideoHeader(): JSX.Element {
       request = await review.calls.reveal();
     } catch (revealError) {
       console.error(`video-page:showInFolder POST /api/atento/revelar falló para el video ${review.vid}`, revealError);
-      return notice(`No se pudo pedir la carpeta. ${personMessage(revealError)}`, 6000);
+      return notice(`No se pudo pedir la carpeta. ${reasonForPerson(revealError)}`, 6000);
     }
     if (!request.id) return notice(VIDEO_ATTENTIVE_TEXTS.carpetaPrendelo, 6000);
     if (!request.escuchando && !request.trabajando) return notice(VIDEO_ATTENTIVE_TEXTS.carpetaNoResponde, 6000);
@@ -101,18 +103,13 @@ export function VideoHeader(): JSX.Element {
       void navigate({ to: "/" });
     } catch (deleteError) {
       console.error(`video-page:deleteVideo DELETE /api/videos/${review.vid} falló`, deleteError);
-      review.toast(`No se pudo borrar el video. ${personMessage(deleteError)}`, 6000);
+      review.toast(`No se pudo borrar el video. ${reasonForPerson(deleteError)}`, 6000);
     }
   };
 
   const copyLink = (): void => {
-    const link = location.origin + location.pathname;
-    navigator.clipboard?.writeText(link).then(
-      () => review.toast("Link copiado"),
-      (copyError: unknown) => {
-        console.warn("video-page:copyLink el navegador no dejó copiar", copyError);
-        review.toast("No se pudo copiar el link");
-      },
+    void copyText(videoLink(review.vid)).then((copied) =>
+      review.toast(copied ? "Link copiado" : "No se pudo copiar el link"),
     );
   };
 

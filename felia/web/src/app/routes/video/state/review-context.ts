@@ -5,8 +5,8 @@
  */
 import { useMutation, useQueryClient } from "@tanstack/solid-query";
 import { createContext, createMemo, createSignal, createStore, useContext, type Accessor } from "solid-js";
-import { ApiError, type ApiClient } from "../../../api/api-client.ts";
-import { messageForPerson } from "../../../components/api-error-notice.tsx";
+import type { ApiClient } from "../../../api/api-client.ts";
+import { reasonForPerson } from "../../../components/api-error-notice.tsx";
 import { videoApi, videoMetaKey, type VideoApi } from "../../../api/queries/video.ts";
 import type { FullscreenController } from "../player/fullscreen/controller.ts";
 import type { DrawingTool } from "../model/shortcuts.ts";
@@ -144,7 +144,7 @@ function createReview(vid: string, meta: Accessor<VideoMeta>, api: ApiClient) {
     try {
       return await change.mutate(call);
     } catch (saveError) {
-      toast(`${failure} ${personMessage(saveError)}`, 6000);
+      toast(`${failure} ${reasonForPerson(saveError)}`, 6000);
       return null;
     }
   };
@@ -271,17 +271,6 @@ function createReview(vid: string, meta: Accessor<VideoMeta>, api: ApiClient) {
     },
     focusComposer: () => focusComposer(),
   };
-}
-
-/**
- * What the person reads when a call fails: Felia's own words when it sent them, or the client's message.
- *
- * @param error what the call threw.
- * @returns a short text.
- */
-export function personMessage(error: unknown): string {
-  if (error instanceof ApiError) return error.serverMessage ?? error.userMessage;
-  return messageForPerson(error);
 }
 
 /** The video page's state. */
