@@ -369,7 +369,7 @@ def deploy(console, dry_run, assume_yes, no_input):
         console.status("ok", path)
 
     console.step(3, 4, f"Compilar Felia real y poner al día {OUTPUT_FOLDER}/ (el servidor al final)")
-    log_path = os.path.join(target, "felia.log")
+    log_path = os.path.join(target, "server.log")
     log_size_before = os.path.getsize(log_path) if os.path.exists(log_path) else 0
     try:
         with console.spinner("vite build") as spinner:

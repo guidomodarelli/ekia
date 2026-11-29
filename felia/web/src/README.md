@@ -90,6 +90,7 @@ La biblioteca (`/`), Guiones, Estudio y Contenido a escala comparten la barra iz
    sirve la app en esa URL; un test de Vitest exige que la lista y el router coincidan. Para `/v/$id` el servidor ya
    arma el `<title>` y la vista previa del link desde la meta del video (`videoHead` en `_worker.js`).
 3. Pasá cada llamada de la página a un `queryOptions` en `api/queries/` y sus textos y estados a componentes.
-4. Probá con `python tools/felia.py dev` (HMR, con la Felia prendida) y escribí los tests en `tests/app/`.
+4. Probá con `bun run dev` desde `felia/` o `python tools/felia.py dev`, que además abre el navegador (HMR, con la
+   Felia prendida; si está apagada no arranca y dice cómo prenderla), y escribí los tests en `tests/app/`.
 5. Cuando la ruta anda en la app, borrá la página vieja (`web/<página>.html` y lo que solo ella usa de `web/public/`)
    y su caso en la lista de `_worker.js` (`["/", "/scale", …]`) en el mismo cambio.

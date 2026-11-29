@@ -1,8 +1,8 @@
 /**
  * Sets up «Claude atento» on a real page: the store over `fetch` (with the owner's session), the floating button once
  * the body exists, and the check that moves it up above a bar fixed at the bottom of the page (the library's bulk bar,
- * the phone's tabs and buttons in Felia Lite, `/lite`) so it never covers their controls, and takes a smaller size where the
- * full one would cover a control of the page.
+ * the phone's tabs and buttons in Felia Lite, `/lite`) so it never covers their controls, and leaves only the light (or
+ * nothing) where the light and the switch would cover a control of the page.
  */
 import { type AttentiveRequest, type AttentiveStore, createAttentiveStore } from "./store";
 import type { DockSize } from "./styles";
@@ -61,15 +61,14 @@ function fixedBarAt(doc: Document, dock: HTMLElement, x: number, y: number): DOM
 
 /**
  * Where the button has to go so it does not cover a bar fixed at the bottom: px from the bottom, or `null` for its
- * place. It looks under the button's own place, closed.
+ * place. It looks under the closed bar's own place.
  */
 export function bottomAboveBars(doc: Document, dock: AttentiveDock): number | null {
-  const view = doc.defaultView!,
-    toggle = dock.root.querySelector<HTMLElement>("[data-atento-abrir]");
-  if (dock.root.hidden || !toggle) return null;
+  const view = doc.defaultView!;
+  if (dock.root.hidden) return null;
   const previousBottom = dock.root.style.bottom;
   dock.root.style.bottom = ""; // measure from its own place
-  const rect = toggle.getBoundingClientRect();
+  const rect = dock.bar.getBoundingClientRect();
   dock.root.style.bottom = previousBottom;
   let top = Infinity;
   for (const x of [rect.left + 4, rect.left + rect.width / 2, rect.right - 4])
@@ -78,6 +77,23 @@ export function bottomAboveBars(doc: Document, dock: AttentiveDock): number | nu
       if (bar) top = Math.min(top, bar.top);
     }
   return top === Infinity ? null : view.innerHeight - top + GAP_ABOVE_BAR_PX;
+}
+
+/** Whether the page scrolls, without the room the button itself reserved at its end (see `reserveRoomBelow`). */
+export function pageScrolls(doc: Document): boolean {
+  const scroller = doc.scrollingElement ?? doc.documentElement;
+  const reserved = parseFloat(doc.body.style.paddingBottom) || 0;
+  return scroller.scrollHeight - reserved > scroller.clientHeight + 1;
+}
+
+/** Whether the element stays put when the page scrolls (it or an ancestor is fixed or sticky). */
+function staysWhenScrolling(doc: Document, element: Element): boolean {
+  const view = doc.defaultView!;
+  for (let node: Element | null = element; node && node !== doc.documentElement; node = node.parentElement) {
+    const position = view.getComputedStyle(node).position;
+    if (position === "fixed" || position === "sticky") return true;
+  }
+  return false;
 }
 
 /** What counts as a control of the page: what the person taps or types in. */
@@ -90,11 +106,16 @@ const PAGE_CONTROLS =
  * instead of sampling a few points, which missed short controls between the points (the people's legend under the
  * video, 29/11/2026).
  */
-function coversControlsAt(doc: Document, dock: AttentiveDock, toggle: HTMLElement, size: DockSize): boolean {
+function coversControlsAt(doc: Document, dock: AttentiveDock, size: DockSize): boolean {
   dock.setSize(size);
-  const area = toggle.getBoundingClientRect();
+  const area = dock.bar.getBoundingClientRect();
+  const scrolls = pageScrolls(doc);
   for (const control of doc.querySelectorAll<HTMLElement>(PAGE_CONTROLS)) {
     if (dock.root.contains(control)) continue;
+    // on a page that scrolls, a control in its flow goes out from under the button with a swipe (and the page's end
+    // has room for it, see `reserveRoomBelow`): only the ones that stay put count. Without this, on the phone some
+    // control was always under it and the button hid (29/11/2026).
+    if (scrolls && !staysWhenScrolling(doc, control)) continue;
     const box = control.getBoundingClientRect();
     const left = Math.max(box.left, area.left);
     const right = Math.min(box.right, area.right);
@@ -108,17 +129,44 @@ function coversControlsAt(doc: Document, dock: AttentiveDock, toggle: HTMLElemen
 }
 
 /**
- * The biggest size of the closed button that does not cover a control of the page where it is now (the review's tools
- * and reactions, a sidebar's links): full, minimal (like on the phone), only the light or hidden.
+ * The biggest size of the closed bar that does not cover a control of the page where it is now (the review's tools
+ * and reactions, a sidebar's links): the light and the switch, only the light (the switch goes into the panel) or hidden.
  */
 export function sizeThatFits(doc: Document, dock: AttentiveDock): DockSize {
-  const toggle = dock.root.querySelector<HTMLElement>("[data-atento-abrir]");
-  if (dock.root.hidden || !toggle) return dock.size();
+  if (dock.root.hidden) return dock.size();
   const current = dock.size();
-  const fits =
-    (["completo", "minimo", "luz"] as const).find((size) => !coversControlsAt(doc, dock, toggle, size)) || "oculto";
+  const fits = (["normal", "light"] as const).find((size) => !coversControlsAt(doc, dock, size)) || "hidden";
   dock.setSize(current); // measuring left it at another size
   return fits;
+}
+
+/**
+ * Room at the page's end for the button, when the page scrolls: the last control (the review's «Comentar») can go
+ * above the button instead of under it, and does not end stuck to the screen's edge. A page that fits in the screen
+ * gets none (it would start scrolling just for that).
+ *
+ * @returns `apply` (measure again and set it) and `remove` (give the page back its own padding).
+ */
+function reserveRoomBelow(doc: Document, dock: AttentiveDock): { apply: () => void; remove: () => void } {
+  const body = doc.body,
+    view = doc.defaultView!;
+  const previous = body.style.paddingBottom;
+  let reserved = "";
+  const apply = (): void => {
+    const room =
+      !dock.root.hidden && pageScrolls(doc)
+        ? `${Math.ceil(view.innerHeight - dock.bar.getBoundingClientRect().top + GAP_ABOVE_BAR_PX)}px`
+        : "";
+    if (room === reserved) return;
+    reserved = room;
+    body.style.paddingBottom = room || previous;
+  };
+  return {
+    apply,
+    remove: () => {
+      body.style.paddingBottom = previous;
+    },
+  };
 }
 
 /** This page's video, on the review (`/v/<id>`). */
@@ -151,7 +199,9 @@ export function mountDockOnPage(win: Window, store: AttentiveStore): () => void 
     },
     now: () => Date.now(),
   });
+  const room = reserveRoomBelow(doc, dock);
   const fitToPage = (): void => {
+    room.apply();
     dock.liftTo(bottomAboveBars(doc, dock));
     if (!dock.isOpen()) dock.setSize(sizeThatFits(doc, dock)); // open, the person is using it: it stays as it is
   };
@@ -164,6 +214,7 @@ export function mountDockOnPage(win: Window, store: AttentiveStore): () => void 
     stopHearing();
     win.clearInterval(fitTimer);
     win.removeEventListener("resize", fitToPage);
+    room.remove();
     dock.root.remove();
   };
 }

@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { describeDock, DOCK_RECENT_MS } from "../web/src/attentive-dock/model.ts";
 import { createAttentiveStore, type AttentiveRequest, ATTENTIVE_POLL_MS } from "../web/src/attentive-dock/store.ts";
 import { mountAttentiveDock } from "../web/src/attentive-dock/view.ts";
+import { mountDockOnPage, sizeThatFits } from "../web/src/attentive-dock/install.ts";
 import {
   type AttentiveResponse,
   DOCK_TEXTS,
@@ -70,7 +71,7 @@ describe("describeDock", () => {
 
   it("atento sin pedidos: solo el estado general", () => {
     const dock = describeDock(listening, { nowMs: NOW });
-    expect(dock).toMatchObject({ estado: "vivo", indicador: "Atento", destacado: null, ocupado: false, videos: [] });
+    expect(dock).toMatchObject({ estado: "vivo", indicador: "Atento", destacado: null, busy: false, videos: [] });
   });
 
   it("falta un paso: lo dice y explica qué hacer en el detalle", () => {
@@ -100,8 +101,8 @@ describe("describeDock", () => {
       pasos: ["Leyendo los comentarios", "Cortando el gancho"],
       enlace: `/v/${vid}`,
     });
-    expect(dock.ocupado).toBe(true);
-    expect(dock.corto).toBe(DOCK_TEXTS.corto.working);
+    expect(dock.busy).toBe(true);
+    expect(dock.finished).toBeNull();
     expect(dock.anuncio).toBe("Claude está corrigiendo #4 · gancho 3 · v9. Cortando el gancho");
   });
 
@@ -127,7 +128,8 @@ describe("describeDock", () => {
       { nowMs: NOW },
     );
     expect(dock.destacado).toMatchObject({ titulo: "Claude no pudo corregir gancho 2 v6", detalle: motivo });
-    expect(dock.ocupado).toBe(false);
+    expect(dock.busy).toBe(false);
+    expect(dock.finished).toEqual({ state: "failed", key: `${vid}:failed:${minutesAgo(5)}` });
   });
 
   it("listo: link a la versión nueva", () => {
@@ -186,7 +188,7 @@ describe("describeDock", () => {
       titulo: DOCK_TEXTS.trabajandoEn("Renderizar «Lanzamiento»"),
       detalle: "Armando el video 2 de 3",
     });
-    expect(dock.ocupado).toBe(true);
+    expect(dock.busy).toBe(true);
   });
 });
 
@@ -266,6 +268,9 @@ describe("createAttentiveStore", () => {
 /** The button and its panel on the page. */
 const toggle = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>("[data-atento-abrir]")!;
 const panel = (): HTMLElement => document.querySelector<HTMLElement>("[data-atento-panel]")!;
+/** The closed bar: the light and the switch, what the page has to leave room for. */
+const bar = (): HTMLElement => document.querySelector<HTMLElement>("[data-atento-barra]")!;
+const barSwitch = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>(".fa-barra [data-atento-switch]")!;
 
 describe("mountAttentiveDock", () => {
   let felia: FakeFelia, store: ReturnType<typeof createAttentiveStore>, mounted: ReturnType<typeof mountAttentiveDock>;
@@ -278,35 +283,47 @@ describe("mountAttentiveDock", () => {
   });
   afterEach(() => store.stop());
 
-  it("cerrado muestra la luz y el estado; al tocarlo se despliega con aria-expanded", () => {
+  it("cerrado es solo la bolita y el switch, sin texto; al tocar la bolita se despliega con aria-expanded", () => {
+    expect(toggle().textContent?.trim()).toBe("");
+    expect(barSwitch().getAttribute("role")).toBe("switch");
+    expect(barSwitch().getAttribute("aria-checked")).toBe("true");
+    expect(panel().contains(barSwitch())).toBe(false);
     expect(toggle().getAttribute("aria-expanded")).toBe("false");
-    expect(toggle().textContent).toContain("Atento");
     expect(panel().hidden).toBe(true);
     toggle().click();
     expect(toggle().getAttribute("aria-expanded")).toBe("true");
     expect(panel().hidden).toBe(false);
     expect(toggle().getAttribute("aria-controls")).toBe(panel().id);
+    expect(panel().textContent).toContain("Atento");
   });
 
-  it("con cualquier tamaño (aun solo la luz) el botón dice qué pasa en su nombre accesible", () => {
+  it("la bolita dice qué pasa en su nombre accesible y su title, con cualquier tamaño", () => {
     const dock = document.getElementById("felia-atento")!;
     expect(toggle().getAttribute("aria-label")).toBe("Claude atento: Atento");
+    expect(toggle().title).toBe("Claude atento: Atento");
     for (const [size, className] of [
-      ["luz", "fa-luzsola"],
-      ["minimo", "fa-min"],
-      ["oculto", "fa-oculto"],
+      ["light", "fa-light-only"],
+      ["hidden", "fa-hidden"],
     ] as const) {
       mounted.setSize(size);
       expect(mounted.size()).toBe(size);
       expect(dock.classList.contains(className)).toBe(true);
     }
-    mounted.setSize("completo");
+    mounted.setSize("normal");
+    expect(mounted.size()).toBe("normal");
     expect(dock.className).toBe("");
   });
 
-  it("Escape lo cierra y devuelve el foco al botón", () => {
+  it("solo la bolita: el switch pasa al panel, con el mismo estado", () => {
+    mounted.setSize("light");
+    const panelSwitch = panel().querySelector<HTMLButtonElement>("[data-atento-switch]")!;
+    expect(panelSwitch.getAttribute("role")).toBe("switch");
+    expect(panelSwitch.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("Escape lo cierra y devuelve el foco a la bolita", () => {
     toggle().click();
-    document.querySelector<HTMLButtonElement>("[data-atento-switch]")!.focus();
+    panel().querySelector<HTMLButtonElement>("[data-atento-switch]")!.focus();
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     expect(panel().hidden).toBe(true);
     expect(document.activeElement).toBe(toggle());
@@ -326,18 +343,57 @@ describe("mountAttentiveDock", () => {
       `Claude está corrigiendo Reel <b>largo</b>. ${VIDEO_ATTENTIVE_TEXTS.working.detalle}`,
     );
     expect([...document.querySelectorAll("b")].map((bold) => bold.textContent)).not.toContain("largo");
-    expect(toggle().textContent).toContain("Claude está corrigiendo Reel <b>largo</b>");
+    expect(toggle().title).toBe(`Claude está corrigiendo Reel <b>largo</b>. ${VIDEO_ATTENTIVE_TEXTS.working.detalle}`);
+    expect(toggle().getAttribute("aria-label")).toBe(toggle().title);
   });
 
-  it("el switch del panel lo apaga y lo prende", async () => {
+  it("mientras Claude trabaja la bolita late, y quieto no", async () => {
+    const dock = document.getElementById("felia-atento")!;
+    expect(dock.dataset.busy).toBe("false");
+    felia.response = { ...listening, videos: { aaaaaaaaaa: { state: "requested", title: "Reel" } } };
+    await store.refresh();
+    expect(dock.dataset.busy).toBe("true");
+  });
+
+  it("lo que terminó hace poco deja una marca en la bolita hasta que la persona abre el panel", async () => {
+    const dock = document.getElementById("felia-atento")!;
+    expect(dock.dataset.finished).toBeUndefined();
+    felia.response = {
+      ...listening,
+      videos: { aaaaaaaaaa: { state: "failed", title: "Reel", finishedAt: new Date(NOW - 60e3).toISOString() } },
+    };
+    await store.refresh();
+    expect(dock.dataset.finished).toBe("failed");
     toggle().click();
-    const switchButton = document.querySelector<HTMLButtonElement>("[data-atento-switch]")!;
-    expect(switchButton.getAttribute("role")).toBe("switch");
-    expect(switchButton.getAttribute("aria-checked")).toBe("true");
-    switchButton.click();
-    await vi.waitFor(() => expect(switchButton.getAttribute("aria-checked")).toBe("false"));
+    expect(dock.dataset.finished).toBeUndefined();
+    toggle().click();
+    await store.refresh();
+    expect(dock.dataset.finished, "ya la vio: no vuelve a marcarla").toBeUndefined();
+
+    felia.response = {
+      ...listening,
+      videos: { bbbbbbbbbb: { state: "done", title: "Otro", finishedAt: new Date(NOW - 30e3).toISOString() } },
+    };
+    await store.refresh();
+    expect(dock.dataset.finished).toBe("done");
+  });
+
+  it("el switch de la barra lo apaga sin abrir el panel", async () => {
+    barSwitch().click();
+    await vi.waitFor(() => expect(barSwitch().getAttribute("aria-checked")).toBe("false"));
     expect(felia.calls).toContain("PUT");
-    expect(toggle().textContent).toContain("Apagado");
+    expect(panel().hidden).toBe(true);
+    expect(toggle().getAttribute("aria-label")).toBe("Claude atento: Apagado");
+  });
+
+  it("si el switch no se guarda, vuelve atrás y lo dice a la vista, con el panel cerrado", async () => {
+    felia.status = 409;
+    barSwitch().click();
+    const message = document.querySelector<HTMLElement>("#felia-atento [role=status]")!;
+    await vi.waitFor(() => expect(message.textContent).toBe("clave incorrecta"));
+    expect(barSwitch().getAttribute("aria-checked")).toBe("true");
+    expect(panel().contains(message), "el aviso no puede quedar adentro del panel cerrado").toBe(false);
+    expect(message.hidden).toBe(false);
   });
 
   it("el panel lista los videos con su detalle y el link", async () => {
@@ -357,5 +413,100 @@ describe("mountAttentiveDock", () => {
     const link = panel().querySelector<HTMLAnchorElement>("a[href='/v/bbbbbbbbbb']");
     expect(link?.textContent).toBe(VIDEO_ATTENTIVE_TEXTS.done.verVersion);
     expect(panel().textContent).toContain("Listo: Claude corrigió Reel");
+  });
+});
+
+/** A phone-sized page laid out by hand (jsdom has no layout): each element says its own box, and `elementsFromPoint`
+ * answers the elements whose box holds the point, the topmost (last added) first. */
+function layOutPhonePage(options: { pageHeight: number }): { place: (element: Element, box: number[]) => void } {
+  const viewportHeight = 812;
+  const boxes = new Map<Element, DOMRect>();
+  const place = (element: Element, [left, top, width, height]: number[]): void => {
+    const box = new DOMRect(left, top, width, height);
+    boxes.set(element, box);
+    element.getBoundingClientRect = () => box;
+  };
+  Object.defineProperty(window, "innerHeight", { configurable: true, value: viewportHeight });
+  const scroller = document.scrollingElement ?? document.documentElement;
+  Object.defineProperty(scroller, "clientHeight", { configurable: true, value: viewportHeight });
+  Object.defineProperty(scroller, "scrollHeight", {
+    configurable: true,
+    get: () => options.pageHeight + (parseFloat(document.body.style.paddingBottom) || 0),
+  });
+  vi.spyOn(document, "elementsFromPoint").mockImplementation((x, y) =>
+    [...boxes]
+      .filter(
+        ([element, box]) => element.isConnected && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom,
+      )
+      .reduce<Element[]>((topmostFirst, [element]) => [element, ...topmostFirst], []),
+  );
+  return { place };
+}
+
+describe("el botón en una página que se desplaza (el celu)", () => {
+  let felia: FakeFelia, store: ReturnType<typeof createAttentiveStore>;
+  beforeEach(async () => {
+    document.body.innerHTML = '<main><button id="herramienta">Pin</button></main>';
+    document.body.style.paddingBottom = "";
+    felia = new FakeFelia();
+    store = createAttentiveStore({ request: felia.request, isHidden: () => true });
+    await store.refresh();
+  });
+  afterEach(() => {
+    store.stop();
+    vi.restoreAllMocks();
+  });
+
+  /** Mounts the button with its bar where the phone puts it (bottom left) and a page control under it. */
+  function mountOverControl(pageHeight: number, controlIsFixed = false) {
+    const page = layOutPhonePage({ pageHeight });
+    const control = document.getElementById("herramienta")!;
+    if (controlIsFixed) control.parentElement!.style.position = "fixed";
+    const dock = mountAttentiveDock(document, store, { currentVid: null, now: () => NOW });
+    page.place(bar(), [12, 764, 92, 36]);
+    page.place(control, [16, 770, 70, 40]);
+    return dock;
+  }
+
+  it("no se esconde por un control que pasa debajo al desplazar: la persona lo corre con el dedo", () => {
+    const dock = mountOverControl(1557);
+    const fits = sizeThatFits(document, dock);
+    expect(
+      fits,
+      `ERROR: el botón quedó «${fits}» en una página que se desplaza. POR QUÉ: en el celu siempre pasa algún control debajo y Claude atento desaparecía (29/11/2026). CÓMO: en install.ts, no contar los controles que se van al desplazar la página.`,
+    ).toBe("normal");
+  });
+
+  it("en una página que no se desplaza sigue achicándose para no tapar un control", () => {
+    const dock = mountOverControl(700);
+    expect(sizeThatFits(document, dock)).not.toBe("normal");
+  });
+
+  it("un control fijo (que no se va al desplazar) sigue contando", () => {
+    const dock = mountOverControl(1557, true);
+    expect(sizeThatFits(document, dock)).not.toBe("normal");
+  });
+
+  it("deja lugar abajo de la página para que el último control quede por encima del botón", () => {
+    const unmount = mountDockOnPage(window, store);
+    const page = layOutPhonePage({ pageHeight: 1557 });
+    page.place(bar(), [12, 764, 92, 36]);
+    window.dispatchEvent(new Event("resize"));
+    const reserve = parseFloat(document.body.style.paddingBottom) || 0;
+    expect(
+      reserve,
+      "ERROR: la página no deja lugar abajo para el botón. POR QUÉ: al final de la página el botón tapa «Comentar» y lo pega al borde. CÓMO: mountDockOnPage reserva en el body el alto del botón y su margen cuando la página se desplaza.",
+    ).toBeGreaterThanOrEqual(812 - 764);
+    unmount();
+    expect(document.body.style.paddingBottom).toBe("");
+  });
+
+  it("no agrega lugar en una página que entra entera en la pantalla", () => {
+    const unmount = mountDockOnPage(window, store);
+    const page = layOutPhonePage({ pageHeight: 700 });
+    page.place(bar(), [12, 764, 92, 36]);
+    window.dispatchEvent(new Event("resize"));
+    expect(document.body.style.paddingBottom).toBe("");
+    unmount();
   });
 });

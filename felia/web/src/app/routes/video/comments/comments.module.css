@@ -273,11 +273,18 @@
   position: relative;
 }
 
+/* it grows with the text up to a third of the screen (then it scrolls) and never gets shorter than three lines, room
+   for the mic: the browser does it with field-sizing, and growWithText where it cannot (lib/auto-grow.ts) */
 .textField {
   display: block;
+  box-sizing: border-box;
   width: 100%;
+  min-height: 82px;
+  max-height: 33svh;
   padding-right: 44px;
   font-size: 14px;
+  resize: none;
+  field-sizing: content;
 }
 
 .mic {
