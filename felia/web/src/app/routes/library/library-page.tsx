@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/solid-query";
 import { Link, useNavigate, useSearch } from "@tanstack/solid-router";
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, onSettled, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { describeVideoAttentive, type AttentiveResponse } from "../../../comun/attentive-status.ts";
+import { describeVideoAttentive } from "../../../comun/attentive-status.ts";
 import { useApi } from "../../api/api-context.tsx";
 import { ApiError } from "../../api/api-client.ts";
 import {
@@ -15,17 +15,11 @@ import {
   isPendingChangesEvent,
   writeLocalCopyJson,
 } from "../../api/queries/library-local-copy.ts";
-import {
-  LIBRARY_KEYS,
-  attentiveVideosQuery,
-  foldersQuery,
-  videosQuery,
-  type Folder,
-  type LibraryVideo,
-} from "../../api/queries/library.ts";
+import { LIBRARY_KEYS, foldersQuery, videosQuery, type Folder, type LibraryVideo } from "../../api/queries/library.ts";
 import { ownerQuery } from "../../api/queries/owner.ts";
 import { ApiErrorNotice, messageForPerson } from "../../components/api-error-notice.tsx";
 import { DROP_FOLDER_ATTRIBUTE } from "../../components/app-sidebar.tsx";
+import { useAttentiveResponse } from "../../components/claude-attentive-dock.tsx";
 import {
   FolderIcon,
   GridIcon,
@@ -41,7 +35,8 @@ import { SidebarLayout } from "../../components/sidebar-layout.tsx";
 import { BulkBar } from "./bulk-bar.tsx";
 import { createDialogs } from "./dialogs.tsx";
 import { FolderRows } from "./folder-rows.tsx";
-import { useLibraryActions, videoLink } from "./library-actions.ts";
+import { videoLink } from "../../lib/share.ts";
+import { useLibraryActions } from "./library-actions.ts";
 import { LibraryProvider, type LibraryContextValue } from "./library-context.tsx";
 import { LibraryHeader } from "./library-header.tsx";
 import {
@@ -108,7 +103,7 @@ export function LibraryPage(): JSX.Element {
   const videos = useQuery(() => videosQuery(api));
   const folders = useQuery(() => foldersQuery(api));
   const owner = useQuery(() => ownerQuery(api));
-  const attentive = useQuery(() => attentiveVideosQuery(api));
+  const attentiveResponse = useAttentiveResponse();
 
   const folderId = () => search().carpeta ?? null;
   const statusFilter = (): StatusFilter => search().estado ?? "";
@@ -129,7 +124,6 @@ export function LibraryPage(): JSX.Element {
   // not give the current value. An errored query throws when its data is read: the page shows the notice instead.
   const videoList = createMemo((): LibraryVideo[] => (videos.isSuccess ? videos.data : []));
   const folderList = createMemo((): Folder[] => (folders.isSuccess ? folders.data : []));
-  const attentiveResponse = createMemo((): AttentiveResponse | null => (attentive.isSuccess ? attentive.data : null));
   const ownerName = createMemo(() => (owner.isSuccess ? owner.data.name : null));
   const view = createMemo(() =>
     libraryView({
@@ -152,12 +146,12 @@ export function LibraryPage(): JSX.Element {
     void navigate({ to: "/", search: id ? { carpeta: id } : {} });
     scrollTo(0, 0);
   };
-  const recorder = createRecorder({ api, toaster, dialogs, folders: folderList });
+  /** Opens an address of the app with the router (no reload); while recording, in another tab so it is not cut. */
   const openAddress = (address: string) => {
-    if (recorder.isRecording())
-      window.open(address, "_blank"); // the recording is not cut
-    else location.assign(address);
+    if (recorder.isRecording()) window.open(address, "_blank");
+    else void navigate({ href: address });
   };
+  const recorder = createRecorder({ api, toaster, dialogs, folders: folderList, openAddress });
   const actions = useLibraryActions({
     toaster,
     dialogs,

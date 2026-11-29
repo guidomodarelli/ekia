@@ -1,10 +1,10 @@
 /**
  * The library's data in Felia's API (`_worker.js`): the videos (`GET /api/videos`), the folders (`GET /api/folders`),
- * the trash (`GET /api/papelera`), the storage used (`GET /api/storage`) and each video's state with «Claude atento»
- * (`GET /api/atento` → `videos`). The library and the shared sidebar read them; TanStack Query keeps one copy for both.
+ * the trash (`GET /api/papelera`) and the storage used (`GET /api/storage`). The library and the shared sidebar read
+ * them; TanStack Query keeps one copy for both. Each video's state with «Claude atento» is not here: every page reads
+ * it from the floating button's store (`useAttentiveResponse()`, components/claude-attentive-dock.tsx).
  */
 import { queryOptions } from "@tanstack/solid-query";
-import type { AttentiveResponse } from "../../../comun/attentive-status.ts";
 import type { ApiClient } from "../api-client.ts";
 import { applyPendingStatusChanges, readLocalCopy } from "./library-local-copy.ts";
 
@@ -65,11 +65,7 @@ export const LIBRARY_KEYS = {
   folders: ["library", "folders"],
   trash: ["library", "trash"],
   storage: ["library", "storage"],
-  attentive: ["library", "attentive"],
 } as const;
-
-/** How often the library asks for each video's state with Claude atento (like the old page). */
-export const ATTENTIVE_VIDEOS_POLL_MS = 5000;
 
 /**
  * The library's videos. The copy of the last visit (`felia_lista`) is drawn at once and refreshed (it counts as old);
@@ -126,19 +122,5 @@ export function storageQuery(api: ApiClient) {
     queryKey: LIBRARY_KEYS.storage,
     queryFn: () => api.get<StorageUsage>("/api/storage"),
     staleTime: 10 * 60 * 1000,
-  });
-}
-
-/**
- * Each video's state with Claude atento, asked every {@link ATTENTIVE_VIDEOS_POLL_MS} while the page is visible.
- *
- * @param api the app's client.
- * @returns the query options.
- */
-export function attentiveVideosQuery(api: ApiClient) {
-  return queryOptions({
-    queryKey: LIBRARY_KEYS.attentive,
-    queryFn: () => api.get<AttentiveResponse>("/api/atento"),
-    refetchInterval: ATTENTIVE_VIDEOS_POLL_MS,
   });
 }
