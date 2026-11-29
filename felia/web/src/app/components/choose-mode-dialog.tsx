@@ -151,6 +151,7 @@ export function ChooseModeDialog({
             <span className="text-[13px] font-medium text-ink-soft">Estilo</span>
             <SelectField
               id={styleId}
+              className="w-full sm:w-72"
               options={styles.map((option) => ({ value: option.v, label: option.n }))}
               value={style}
               onFocus={() => setMode("estilo")}
