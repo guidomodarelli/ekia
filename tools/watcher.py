@@ -8,7 +8,7 @@ o arma un proyecto con el switch «atento» prendido, abre Claude Code sin venta
 Mientras pregunta, Felia muestra «Atento» en verde; mientras Claude trabaja, «Trabajando en …».
 23-11 (1.3): por cada trabajo deja una nota en «<carpeta de trabajo>/Lo que hizo Claude atento/» (qué se pidió, los pasos, el
 resultado y dónde quedó) y avisa UNA vez por tanda (cuando no quedan pedidos de ese proyecto o de ese grupo de Hacer de nuevo):
-al celu y a la compu por una Felia online, con el programa de --notify, o con un aviso de la Mac.
+al celu y a la compu por una Felia online, con el programa de --notify, o con un aviso de la Mac o de Windows.
 Para la persona se llama «Claude atento»: la palabra «ayudante» queda solo en nombres internos (archivos, launchd).
 
 Sirve para estas Felia (pueden estar varios a la vez):
@@ -460,7 +460,7 @@ def notify_batch(f, t):
 
 def send_notification(f, title, text, detail, link, ok):
     """One per batch. Online Felia: to the phones and computers where the person turned on Felia notifications. If none got it
-    (or another Felia): the --notify program and, if there is none, a Mac notification."""
+    (or another Felia): the --notify program and, if there is none, a Mac or Windows notification."""
     if f.get("tipo") == "saas":
         try:
             body = json.dumps({"titulo": title, "texto": text, "detalle": detail, "link": link, "ok": ok}, ensure_ascii=False)
@@ -481,7 +481,78 @@ def send_notification(f, title, text, detail, link, ok):
     if mac_notification(title, text, detail):
         log(f"  aviso de la Mac: {text}")
         return "mac"
+    if WIN:
+        try:
+            run_windows_toast(windows_toast_xml(title, text, detail, link, ok))
+        except RuntimeError as error:
+            log(f"  aviso de Windows: no se mostró «{text}»:", error)
+            return None
+        log(f"  aviso de Windows: {text}")
+        return "windows"
     return None
+
+
+WINDOWS_POWERSHELL = os.path.join(os.environ.get("SystemRoot") or r"C:\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+# Windows only shows toasts from a registered app: Windows PowerShell's id is on every Windows, so nothing gets installed
+WINDOWS_TOAST_APP_ID = r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe"
+WINDOWS_TOAST_SOUND = {True: "ms-winsoundevent:Notification.Default", False: "ms-winsoundevent:Notification.Reminder"}
+_XML_FORBIDDEN_CHARACTERS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")   # an ANSI color in a failure reason would break LoadXml
+# Fixed script (the texts travel in the environment, never inside the code). It confirms the toast reached the notification
+# center: if the person turned off notifications for Windows PowerShell, Show() says nothing and the toast is not there.
+WINDOWS_TOAST_SCRIPT = r"""
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+try {
+    [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+    [void][Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom, ContentType = WindowsRuntime]
+    $document = [Windows.Data.Xml.Dom.XmlDocument]::new()
+    $document.LoadXml($env:FELIA_TOAST_XML)
+    $toast = [Windows.UI.Notifications.ToastNotification]::new($document)
+    $toast.Tag = $env:FELIA_TOAST_TAG
+    $toast.Group = 'claude-atento'
+    [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($env:FELIA_TOAST_APP).Show($toast)
+    $history = [Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory($env:FELIA_TOAST_APP)
+    if (-not ($history | Where-Object { $_.Tag -eq $env:FELIA_TOAST_TAG })) {
+        [Console]::Error.WriteLine('Windows no lo dejó en el centro de notificaciones: prendé las de Windows PowerShell en Configuración > Sistema > Notificaciones.')
+        exit 3
+    }
+} catch {
+    [Console]::Error.WriteLine($_.Exception.Message)
+    exit 2
+}
+"""
+
+
+def windows_toast_xml(title, text, detail, link, ok):
+    """The toast as Windows reads it: title, text and detail, a different sound when it failed, and the link opens in the
+    browser when it is touched (protocol activation, so it works with nothing listening)."""
+    from xml.etree import ElementTree
+    clean = lambda value: _XML_FORBIDDEN_CHARACTERS.sub("", str(value or ""))
+    toast = ElementTree.Element("toast", activationType="protocol", launch=clean(link))
+    binding = ElementTree.SubElement(ElementTree.SubElement(toast, "visual"), "binding", template="ToastGeneric")
+    for line in (title, text, detail):
+        if line:
+            ElementTree.SubElement(binding, "text").text = clean(line)
+    ElementTree.SubElement(toast, "audio", src=WINDOWS_TOAST_SOUND[bool(ok)])
+    return ElementTree.tostring(toast, encoding="unicode")
+
+
+def run_windows_toast(toast_xml):
+    """Shows the toast with Windows PowerShell, without a window (the watcher runs in the background). RuntimeError with the
+    reason if Windows did not show it."""
+    import base64
+    env = {**os.environ, "FELIA_TOAST_XML": toast_xml, "FELIA_TOAST_TAG": uuid.uuid4().hex[:16], "FELIA_TOAST_APP": WINDOWS_TOAST_APP_ID}
+    command = [WINDOWS_POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-OutputFormat", "Text",
+               "-EncodedCommand", base64.b64encode(WINDOWS_TOAST_SCRIPT.encode("utf-16-le")).decode("ascii")]
+    try:
+        result = subprocess.run(command, env=env, capture_output=True, timeout=30, stdin=subprocess.DEVNULL,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise RuntimeError(f"watcher.run_windows_toast: no pude correr {WINDOWS_POWERSHELL}: {error}") from error
+    if result.returncode != 0:
+        output = (result.stderr or result.stdout).decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"watcher.run_windows_toast: {os.path.basename(WINDOWS_POWERSHELL)} salió con {result.returncode}: {shorten(output, 300)}")
 
 
 def mac_notification(title, text, detail=""):

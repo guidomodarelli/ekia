@@ -126,7 +126,8 @@ class ClaudeAtentoTests(unittest.TestCase):
                     "FELIA_CELU_PORT": str(felia_sandbox.pick_free_port())}
         self.env.pop("FELIA_URL", None)
         self.switch(False)
-        self.run_tool("watcher.py", "install", "--kit", "--folder", self.work_folder, "--no-login", "--no-background")
+        # The --notify program goes before the Mac or Windows notification: Python (which just exits) keeps toasts off the screen
+        self.run_tool("watcher.py", "install", "--kit", "--folder", self.work_folder, "--no-login", "--no-background", "--notify", sys.executable)
 
     def tearDown(self):
         self.run_tool("felia.py", "stop")
