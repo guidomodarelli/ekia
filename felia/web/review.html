@@ -36,10 +36,13 @@
   /* the comments marked on the bar, like YouTube's markers: one dot per comment and a strip when it is a range */
   #bar .marcas{position:absolute;inset:0;pointer-events:none}
   #bar .bm-pin,#bar .bm-rng{position:absolute;padding:0;border:0;cursor:pointer;pointer-events:auto}
-  #bar .bm-pin{top:4px;width:9px;height:9px;border-radius:50%;transform:translateX(-50%);box-shadow:0 0 0 1.5px rgba(0,0,0,.55)}
+  /* a comment on the bar is a little speech bubble in its author's color (the tail points at its second); reactions are the emojis above */
+  #bar .bm-pin{top:1px;width:13px;height:11px;border-radius:6px 6px 6px 1px;transform:translateX(-1px);box-shadow:0 0 0 1.5px rgba(0,0,0,.55)}
+  #bar .bm-pin::before,#bar .bm-pin::after{content:"";position:absolute;left:3px;right:3px;height:1.5px;border-radius:1px;background:rgba(255,255,255,.9)}
+  #bar .bm-pin::before{top:3px}#bar .bm-pin::after{top:6px;right:5px}
   #bar .bm-rng{top:7px;height:3px;opacity:.9}
   #bar:hover .bm-rng,#bar.drag .bm-rng{top:6px;height:5px}
-  #bar .bm-pin:hover{transform:translateX(-50%) scale(1.3)}
+  #bar .bm-pin:hover{transform:translateX(-1px) scale(1.25);transform-origin:1px 100%}
   /* below the video only what is not on the bar remains: the per-person legend and the reactions, if any */
   #lanesBox,#tcIn{display:none!important}
   /* the reactions sit right above the bar, as wide as it, each one at the second it was left */
