@@ -13,7 +13,9 @@ import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type R
 import { flushSync } from "react-dom";
 import { cn } from "cn";
 import { useNavigate } from "@tanstack/react-router";
-import { Button } from "../../../ui/button.tsx";
+import { X } from "lucide-react";
+import { Button, IconButton } from "../../../ui/button.tsx";
+import { ProgressBar } from "../../../ui/feedback.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { ApiError } from "../../api/api-client.ts";
 import type { Script, ScriptEdit, ScriptStatus, ScriptVariant } from "../../api/queries/scripts.ts";
@@ -89,12 +91,12 @@ function blurOnEnter(event: KeyboardEvent<HTMLElement>): void {
 }
 
 /** The look the key words (`<em>`) have in every text of the script. */
-const KEY_WORDS = "[&_em]:font-bold [&_em]:not-italic [&_em]:text-brand";
-/** An editable line: a hover tint, the ink focus and its placeholder while empty. */
+const KEY_WORDS = "[&_em]:font-bold [&_em]:not-italic [&_em]:text-primary";
+/** An editable line: a hover tint, the ring's focus and its placeholder while empty. */
 const EDITABLE = cn(
-  "min-h-[1.45em] rounded-[4px] text-[16.5px] leading-[1.45] text-ink [overflow-wrap:anywhere] outline-none",
-  "hover:bg-white/55 focus:outline-2 focus:outline-offset-2 focus:outline-ink",
-  "empty:before:font-normal empty:before:text-ink-mute empty:before:content-[attr(data-placeholder)]",
+  "min-h-[1.45em] rounded-sm text-[16.5px] leading-[1.45] text-foreground [overflow-wrap:anywhere] outline-none",
+  "hover:bg-muted/50 focus:outline-2 focus:outline-offset-2 focus:outline-ring",
+  "empty:before:font-normal empty:before:text-muted-foreground empty:before:content-[attr(data-placeholder)]",
   KEY_WORDS,
 );
 /** The two columns of a line: when it starts (and its label) and the text. */
@@ -106,9 +108,8 @@ const OPTION_GRID =
 /** What sits under the first column (the notes of the extra hooks and the final questions). */
 const UNDER_FIRST_COLUMN = "pl-[58px] sm:pl-[62px] lg:pl-[70px]";
 
-/** The bottom buttons share a look; on the phone they go two per row, taller. */
-const ACTION =
-  "max-sm:h-auto max-sm:min-h-12 max-sm:min-w-0 max-sm:justify-center max-sm:rounded-xl max-sm:px-2.5 max-sm:text-[15px] max-sm:whitespace-normal";
+/** The bottom buttons (ReUI's `lg`): on the phone they go two per row and a long name wraps instead of overflowing. */
+const ACTION = "max-sm:h-auto max-sm:min-h-9 max-sm:min-w-0 max-sm:py-1.5 max-sm:whitespace-normal";
 
 /** An editable line: its name, its first HTML and what to do as the person types and leaves. */
 function EditableLine({
@@ -149,11 +150,9 @@ function EditableLine({
 /** When a line starts and, under it, its label. */
 function LineTime({ start, label }: { start: string; label?: ReactNode }) {
   return (
-    <span className="pt-1 text-xs font-medium text-ink-mute">
+    <span className="pt-1 text-xs font-medium text-muted-foreground">
       <span>{start}</span>
-      {label ? (
-        <small className="mt-[3px] block text-[9px] font-medium text-status-review-foreground">{label}</small>
-      ) : null}
+      {label ? <small className="mt-[3px] block text-[9px] font-medium text-warning-foreground">{label}</small> : null}
     </span>
   );
 }
@@ -161,7 +160,7 @@ function LineTime({ start, label }: { start: string; label?: ReactNode }) {
 /** The label of an extra hook or another final question: «G2 · Trial Reel», «P2 · Opción». */
 function OptionLabel({ name, detail, className }: { name: string; detail: string; className?: string }) {
   return (
-    <span className={cn("pt-[5px] text-[11px] font-medium tracking-[0.04em] text-status-review-foreground", className)}>
+    <span className={cn("pt-[5px] text-[11px] font-medium tracking-[0.04em] text-warning-foreground", className)}>
       {name}
       <small className="mt-[3px] block text-[9px] font-medium tracking-normal">{detail}</small>
     </span>
@@ -447,7 +446,7 @@ export function ScriptEditor({
       {script.idea ? (
         <button
           type="button"
-          className="mt-2.5 line-clamp-2 w-full cursor-pointer bg-transparent p-0 text-left text-sm leading-normal text-ink-mute [-webkit-box-orient:vertical] hover:text-ink"
+          className="mt-2.5 line-clamp-2 w-full cursor-pointer bg-transparent p-0 text-left text-sm leading-normal text-muted-foreground [-webkit-box-orient:vertical] hover:text-foreground"
           title="Tocá para cambiar la idea y escribir otro guion"
           onClick={() => onUseIdea(script.idea ?? "")}
         >
@@ -455,21 +454,22 @@ export function ScriptEditor({
         </button>
       ) : null}
       <div className="mt-4 flex flex-wrap items-center gap-3.5">
-        <b className="text-sm font-medium text-ink-soft">
+        <b className="text-sm font-medium text-muted-foreground">
           {measure.words} palabras · dura ≈ {formatMinutesSeconds(measure.seconds)} a tu ritmo · pediste{" "}
           {requestedSeconds} s
         </b>
-        <div className="h-2 min-w-[180px] flex-1 overflow-hidden rounded-full bg-line-soft">
-          <i
-            className={cn(
-              "block h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none",
-              measure.close ? "bg-status-approved-foreground" : "bg-status-review",
-            )}
-            style={{ width: `${Math.min(100, (measure.seconds / requestedSeconds) * 100)}%` }}
-          />
-        </div>
+        <ProgressBar
+          value={(measure.seconds / requestedSeconds) * 100}
+          label="Cuánto dura respecto de lo que pediste"
+          className={cn(
+            "min-w-[180px] flex-1",
+            measure.close
+              ? "[&>[data-slot=progress-indicator]]:bg-success"
+              : "[&>[data-slot=progress-indicator]]:bg-warning",
+          )}
+        />
       </div>
-      <ol className="mt-4 list-none border-t border-line-soft p-0" aria-label="Tu guion">
+      <ol className="mt-4 list-none border-t border-border p-0" aria-label="Tu guion">
         <li className={cn(LINE_GRID, "pt-3 pb-1 sm:pt-3")}>
           <LineTime start={startOf(0)} label={variants.length ? "G1 · Trial Reel" : "Gancho"} />
           <EditableLine
@@ -483,7 +483,7 @@ export function ScriptEditor({
             onLeave={() => void saveTexts()}
           />
         </li>
-        <li className="border-b border-line-soft pb-3.5">
+        <li className="border-b border-border pb-3.5">
           {variants.map((row, index) => (
             <div key={row.key} className={cn(OPTION_GRID, "items-start pt-2.5 pb-1")}>
               <OptionLabel name={`G${index + 2}`} detail="Trial Reel" />
@@ -499,31 +499,28 @@ export function ScriptEditor({
                 onInput={onVariantInput}
                 onLeave={() => void saveVariants()}
               />
-              <button
-                type="button"
-                className="ml-auto cursor-pointer bg-transparent px-1 text-xl leading-none text-ink-mute hover:text-status-rejected-foreground"
-                title="Quitar este gancho"
-                aria-label={`Quitar el gancho ${index + 2}`}
+              <IconButton
+                label={`Quitar el gancho ${index + 2}`}
+                icon={<X />}
+                size="icon-sm"
+                className="ml-auto"
                 onClick={() => removeVariant(row.key)}
-              >
-                ×
-              </button>
+              />
             </div>
           ))}
           <div className={cn("flex flex-wrap items-center gap-2.5 pt-2 sm:gap-2", UNDER_FIRST_COLUMN)}>
             {variants.length < MAX_EXTRA_HOOKS ? (
               <>
-                <Button variant="outline" size="sm" className="max-sm:h-10" onClick={addVariant}>
+                <Button variant="outline" size="sm" onClick={addVariant}>
                   + Gancho extra
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
-                  className="border-brand/30 bg-brand-soft text-brand hover:border-brand hover:bg-brand-soft max-sm:h-10"
                   title="Copia el pedido para el chat de Claude"
                   onClick={() => askClaude(extraHookRequest(script.titulo))}
                 >
-                  <SparklesIcon className="size-4" />
+                  <SparklesIcon />
                   Con Claude
                 </Button>
               </>
@@ -532,7 +529,7 @@ export function ScriptEditor({
           </div>
         </li>
         {partHtml.map((html, index) => (
-          <li key={index} className={cn(LINE_GRID, "border-b border-line-soft py-3.5 sm:py-3")}>
+          <li key={index} className={cn(LINE_GRID, "border-b border-border py-3.5 sm:py-3")}>
             <LineTime start={startOf(index + 1)} />
             <EditableLine
               label={`Línea ${index + 1}`}
@@ -545,7 +542,7 @@ export function ScriptEditor({
             />
           </li>
         ))}
-        <li key={closings.key} className={cn(LINE_GRID, "border-b border-line-soft py-3.5 sm:py-3")}>
+        <li key={closings.key} className={cn(LINE_GRID, "border-b border-border py-3.5 sm:py-3")}>
           <LineTime
             start={startOf(partHtml.length + 1)}
             label={closings.others.length ? "Pregunta final · elegida" : "Pregunta final"}
@@ -563,12 +560,15 @@ export function ScriptEditor({
           />
         </li>
         {closings.others.length ? (
-          <li className="border-b border-line-soft pb-3">
+          <li className="border-b border-border pb-3">
             {closings.others.map((other, index) => (
               <div key={`${closings.key}-${index}`} className={cn(OPTION_GRID, "items-center pt-2 pb-0.5")}>
                 <OptionLabel name={`P${index + 2}`} detail="Opción" className="pt-0" />
                 <p
-                  className={cn("m-0 text-base leading-[1.45] text-ink-soft [overflow-wrap:anywhere]", KEY_WORDS)}
+                  className={cn(
+                    "m-0 text-base leading-[1.45] text-muted-foreground [overflow-wrap:anywhere]",
+                    KEY_WORDS,
+                  )}
                   dangerouslySetInnerHTML={{ __html: scriptHtml(other) }}
                 />
                 <Button
@@ -581,22 +581,19 @@ export function ScriptEditor({
                 </Button>
               </div>
             ))}
-            <span className={cn("mt-2 block text-[12.5px] leading-snug text-ink-mute", UNDER_FIRST_COLUMN)}>
+            <span className={cn("mt-2 block text-[12.5px] leading-snug text-muted-foreground", UNDER_FIRST_COLUMN)}>
               Elegí la pregunta final que más te guste: la elegida es la que se copia y se lee mientras grabás.
             </span>
           </li>
         ) : null}
       </ol>
       <div className="mt-[22px] grid grid-cols-2 gap-2.5 sm:mt-[18px] sm:flex sm:flex-wrap sm:gap-2">
-        <Button
-          variant="default"
-          className={cn("border-ink bg-ink text-paper hover:bg-ink/90", ACTION)}
-          onClick={() => void copyScript()}
-        >
+        <Button variant="default" size="lg" className={ACTION} onClick={() => void copyScript()}>
           Copiar guion
         </Button>
         <Button
           variant="outline"
+          size="lg"
           className={ACTION}
           disabled={!online}
           onClick={() =>
@@ -606,12 +603,9 @@ export function ScriptEditor({
           Otra versión
         </Button>
         <Button
-          variant="outline"
-          className={cn(
-            ACTION,
-            recorded &&
-              "group/recorded relative inline-grid place-items-center border-success bg-status-approved-soft text-success-foreground hover:border-gold-line hover:bg-gold-from hover:text-gold-ink focus-visible:border-gold-line focus-visible:bg-gold-from focus-visible:text-gold-ink",
-          )}
+          variant={recorded ? "secondary" : "outline"}
+          size="lg"
+          className={cn(ACTION, recorded && "group/recorded relative inline-grid place-items-center")}
           disabled={!online}
           title={recorded ? "Tocá para dejarlo otra vez como «por grabar»" : undefined}
           aria-label={recorded ? "✓ Ya lo grabaste" : "Ya lo grabé"}
@@ -635,15 +629,17 @@ export function ScriptEditor({
         </Button>
         <Button
           variant="default"
+          size="lg"
           className={ACTION}
           title="La compu te dice cada frase y te avisa cuando la dijiste completa"
           onClick={() => void openReading()}
         >
-          <MicrophoneIcon className="size-4" />
+          <MicrophoneIcon />
           Leer mientras grabo
         </Button>
         <Button
           variant={recorded || projectId ? "default" : "outline"}
+          size="lg"
           className={ACTION}
           title={
             projectId

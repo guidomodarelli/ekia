@@ -333,10 +333,10 @@ export function PreproductionPage() {
       sidebar={{ active: "preproduction" }}
       header={
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          <span className="text-xs font-medium text-ink-mute">Guiones</span>
+          <span className="text-xs font-medium text-muted-foreground">Guiones</span>
           <StatusBadge
             tone={online ? "approved" : list.isError ? "review" : "none"}
-            className="ml-auto rounded-[5px] font-medium whitespace-nowrap"
+            className="ml-auto whitespace-nowrap"
           >
             {online ? "● En tu compu" : list.isError ? "Felia apagada" : "Conectando…"}
           </StatusBadge>
@@ -361,8 +361,8 @@ export function PreproductionPage() {
         {!opened && !openId && !list.isError ? (
           <EmptyState
             title="Contá tu idea abajo"
-            icon={<MicrophoneIcon className="size-[26px]" />}
-            className="mx-auto mt-10 mb-6 max-w-[340px] py-6 [&_[data-slot=empty-icon]]:size-[60px] [&_[data-slot=empty-icon]]:rounded-full [&_[data-slot=empty-icon]]:bg-line-soft [&_[data-slot=empty-icon]]:text-ink"
+            icon={<MicrophoneIcon />}
+            className="mx-auto mt-10 mb-6 max-w-[340px] py-6"
           >
             Escribila o dictala con el micrófono: el tema, a quién le hablás y algún dato real. Después tocá la flecha y
             pegá el pedido en el chat de Claude.

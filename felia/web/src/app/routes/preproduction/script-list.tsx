@@ -110,9 +110,9 @@ export function ScriptList({
     <section className="mt-12">
       <div className="mx-1 mb-3 flex items-baseline justify-between gap-3">
         <h2 className="text-[17px] leading-tight font-semibold">Tus guiones</h2>
-        <p className="text-xs font-medium text-ink-mute">{toRecord} por grabar</p>
+        <p className="text-xs font-medium text-muted-foreground">{toRecord} por grabar</p>
       </div>
-      <ul className="m-0 list-none border-y border-line p-0" aria-label="Tus guiones">
+      <ul className="m-0 list-none border-y border-border p-0" aria-label="Tus guiones">
         {scripts.map((script) => {
           const selected = selection.has(script.id);
           const recorded = script.estado === "grabado";
@@ -121,8 +121,8 @@ export function ScriptList({
               key={script.id}
               data-id={script.id}
               className={cn(
-                "group/row flex items-center border-t border-line-soft pr-2.5 first:border-t-0",
-                selected ? "bg-brand text-white" : openId === script.id ? "bg-line-soft" : "hover:bg-white/55",
+                "group/row flex items-center border-t border-border pr-2.5 first:border-t-0",
+                selected ? "bg-primary/10" : openId === script.id ? "bg-muted" : "hover:bg-muted/50",
               )}
               onMouseDown={(event) => {
                 if (event.shiftKey) event.preventDefault(); // so Shift does not select text
@@ -134,11 +134,10 @@ export function ScriptList({
                 aria-label="Elegir este guion"
                 onClick={(event) => selection.pick(script.id, order, { range: event.shiftKey, add: true })}
                 className={cn(
-                  "ml-4 size-[22px] shrink-0 rounded-[7px] transition-opacity",
+                  "ml-4 shrink-0 transition-opacity",
                   selecting || selected
                     ? "opacity-100"
                     : "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
-                  selected && "data-checked:border-white data-checked:bg-white data-checked:text-brand",
                 )}
               />
               <button
@@ -148,34 +147,17 @@ export function ScriptList({
               >
                 <span className="min-w-0 flex-1">
                   <span
-                    className={cn(
-                      "block text-base leading-tight font-semibold [overflow-wrap:anywhere] [&_em]:font-bold [&_em]:not-italic",
-                      selected ? "[&_em]:text-white" : "[&_em]:text-brand",
-                    )}
+                    className="block text-base leading-tight font-semibold [overflow-wrap:anywhere] [&_em]:font-bold [&_em]:text-primary [&_em]:not-italic"
                     dangerouslySetInnerHTML={{ __html: scriptHtml(script.titulo) || "Guion sin título" }}
                   />
-                  <span
-                    className={cn("mt-0.5 block text-[13px]", selected ? "text-white/80" : "text-muted-foreground")}
-                  >
-                    {metaOf(script)}
-                  </span>
+                  <span className="mt-0.5 block text-[13px] text-muted-foreground">{metaOf(script)}</span>
                 </span>
-                <StatusBadge
-                  tone={recorded ? "approved" : "review"}
-                  className={cn(selected && "bg-white/20 text-white")}
-                >
-                  {recorded ? "Grabado" : "Por grabar"}
-                </StatusBadge>
+                <StatusBadge tone={recorded ? "approved" : "review"}>{recorded ? "Grabado" : "Por grabar"}</StatusBadge>
               </button>
               <IconButton
                 label="Borrar este guion"
                 icon={<TrashIcon />}
-                className={cn(
-                  "shrink-0 rounded-[10px]",
-                  selected
-                    ? "text-white/80 hover:bg-white/20 hover:text-white"
-                    : "text-ink-mute hover:bg-status-rejected-soft hover:text-status-rejected-foreground",
-                )}
+                className="shrink-0"
                 onClick={() => onDelete([script.id])}
               />
             </li>
@@ -185,9 +167,6 @@ export function ScriptList({
     </section>
   );
 }
-
-/** A button of the dark selection bar. */
-const BAR_BUTTON = "h-9 rounded-[9px] border-transparent bg-paper/10 text-paper hover:bg-paper/20 max-[480px]:h-11";
 
 /**
  * The bar at the bottom while scripts are selected. It lifts the notices above it.
@@ -211,35 +190,20 @@ export function ScriptBulkBar({
     <div
       role="toolbar"
       aria-label="Guiones seleccionados"
-      className="fixed bottom-2.5 left-1/2 z-(--layer-bar) flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-[14px] bg-ink p-2 text-paper shadow-[0_8px_28px_rgba(0,0,0,0.22)] sm:bottom-[22px] sm:py-2 sm:pr-2 sm:pl-4 md:left-[calc(50%+128px)] md:max-w-[calc(100vw-280px)]"
+      className="dark fixed bottom-2.5 left-1/2 z-(--layer-bar) flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-xl border border-border bg-background p-2 text-foreground shadow-lg sm:bottom-[22px] sm:py-2 sm:pr-2 sm:pl-4 md:left-[calc(50%+128px)] md:max-w-[calc(100vw-280px)]"
     >
       <span className="mb-1 w-full text-center text-sm font-medium whitespace-nowrap sm:mr-2 sm:mb-0 sm:w-auto">
         {count === 1 ? "1 guion seleccionado" : `${count} guiones seleccionados`}
       </span>
-      <Button
-        variant="outline"
-        size="sm"
-        className={BAR_BUTTON}
-        onClick={() => (allChosen ? selection.clear() : selection.setAll(allIds))}
-      >
-        <SelectIcon className="size-[15px]" />
+      <Button variant="outline" onClick={() => (allChosen ? selection.clear() : selection.setAll(allIds))}>
+        <SelectIcon />
         {allChosen ? "Ninguno" : "Elegir todos"}
       </Button>
-      <Button
-        variant="outline"
-        size="sm"
-        className={cn(BAR_BUTTON, "hover:bg-record")}
-        onClick={() => onDelete([...selection.ids])}
-      >
-        <TrashIcon className="size-[15px]" />
+      <Button variant="destructive" onClick={() => onDelete([...selection.ids])}>
+        <TrashIcon />
         Borrar
       </Button>
-      <Button
-        variant="outline"
-        size="sm"
-        className={cn(BAR_BUTTON, "bg-transparent text-paper/70 hover:bg-paper/10 hover:text-white")}
-        onClick={() => selection.clear()}
-      >
+      <Button variant="ghost" onClick={() => selection.clear()}>
         Cancelar
       </Button>
     </div>

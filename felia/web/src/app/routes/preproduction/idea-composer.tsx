@@ -1,10 +1,9 @@
 /**
  * The box fixed at the bottom, like WhatsApp's: the length («30 s», opens the sheet), the idea (typed or dictated) and
- * the round button: microphone with the box empty, arrow to copy the request with text, square while dictating. On the
+ * the main button: microphone with the box empty, arrow to copy the request with text, square while dictating. On the
  * computer Enter copies the request (Shift+Enter adds a line); on the phone Enter adds a line and the arrow copies it.
  */
 import { useEffect, useRef, type RefObject } from "react";
-import { cn } from "cn";
 import { Button } from "../../../ui/button.tsx";
 import { AutoGrowTextarea } from "../../../ui/fields.tsx";
 import { notify } from "../../../ui/toaster.tsx";
@@ -23,9 +22,6 @@ const DICTATION_NOTICES = {
   transcribing: "Pasando a texto…",
   review: "Revisá la idea y tocá la flecha para copiar el pedido.",
 } as const;
-
-/** A round control of the composer (50 px, a light shadow), like the old page. */
-const ROUND = "h-[50px] shrink-0 rounded-[25px] shadow-[0_2px_12px_rgba(18,18,21,0.07)]";
 
 /**
  * The composer.
@@ -82,7 +78,7 @@ export function IdeaComposer({
   const buttonLabel = dictation.recording ? "Terminar" : hasText ? "Copiar el pedido para Claude" : "Dictar tu idea";
 
   return (
-    <div className="sticky bottom-0 z-(--layer-page-raised) mt-auto bg-[linear-gradient(rgb(241_240_247/0),var(--paper)_28px)] pt-6 pb-[calc(16px+env(safe-area-inset-bottom))] sm:pt-8 group-data-selecting/page:invisible">
+    <div className="sticky bottom-0 z-(--layer-page-raised) mt-auto bg-[linear-gradient(transparent,var(--background)_28px)] pt-6 pb-[calc(16px+env(safe-area-inset-bottom))] sm:pt-8 group-data-selecting/page:invisible">
       {notice ? (
         <p className="mb-3 ml-1.5 text-[13.5px] leading-snug text-muted-foreground" role="status">
           {notice}
@@ -91,55 +87,45 @@ export function IdeaComposer({
       <div className="flex items-end gap-2">
         <Button
           variant="outline"
-          className={cn(ROUND, "min-w-[50px] px-3.5 text-sm")}
+          size="lg"
+          className="shrink-0"
           title="Cuánto dura el video"
           aria-label="Cuánto dura el video"
           onClick={onOpenLength}
         >
           {seconds} s
         </Button>
-        <div className="flex min-h-[50px] min-w-0 flex-1 items-center rounded-[25px] border border-line bg-white px-[18px] shadow-[0_2px_12px_rgba(18,18,21,0.07)] focus-within:border-ink-mute">
-          <AutoGrowTextarea
-            ref={textareaRef}
-            rows={1}
-            placeholder="Contá tu idea…"
-            aria-label="Tu idea"
-            value={idea}
-            onChange={(event) => {
-              onIdeaChange(event.currentTarget.value);
-              onNotice("");
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter" || event.shiftKey || IS_PHONE || event.nativeEvent.isComposing) return;
-              event.preventDefault();
-              if (!dictation.recording && event.currentTarget.value.trim()) onSubmit();
-            }}
-            className="max-h-[38svh] min-h-12 rounded-none border-0 bg-transparent px-0 py-[13px] text-base leading-normal shadow-none focus-visible:ring-0 md:text-base"
-          />
-        </div>
+        <AutoGrowTextarea
+          ref={textareaRef}
+          rows={1}
+          placeholder="Contá tu idea…"
+          aria-label="Tu idea"
+          value={idea}
+          onChange={(event) => {
+            onIdeaChange(event.currentTarget.value);
+            onNotice("");
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" || event.shiftKey || IS_PHONE || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            if (!dictation.recording && event.currentTarget.value.trim()) onSubmit();
+          }}
+          className="max-h-[38svh] min-w-0 flex-1"
+        />
         <Button
-          variant="outline"
+          variant={dictation.recording ? "destructive" : "default"}
+          size="icon-lg"
+          className="shrink-0"
           disabled={!online}
           aria-label={buttonLabel}
           title={buttonLabel}
-          className={cn(
-            ROUND,
-            "w-[50px] border-0 px-0 text-white shadow-[0_2px_12px_rgba(18,18,21,0.18)] active:not-disabled:scale-95 disabled:shadow-none",
-            dictation.recording ? "bg-record hover:bg-record" : "bg-ink hover:bg-ink/90",
-          )}
           onClick={() => {
             if (dictation.recording) return dictation.stop();
             if (textareaRef.current?.value.trim()) return onSubmit();
             void dictation.toggle();
           }}
         >
-          {dictation.recording ? (
-            <StopIcon className="size-[23px]" />
-          ) : hasText ? (
-            <SendIcon className="size-[23px]" />
-          ) : (
-            <MicrophoneIcon className="size-[23px]" />
-          )}
+          {dictation.recording ? <StopIcon /> : hasText ? <SendIcon /> : <MicrophoneIcon />}
         </Button>
       </div>
     </div>

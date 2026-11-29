@@ -8,8 +8,8 @@ import { Sheet } from "../../../ui/dialog.tsx";
 import { Slider } from "../../../ui/fields.tsx";
 import { MAX_SECONDS, MIN_SECONDS, RULER_TICK_SECONDS } from "./preproduction-constants.ts";
 
-/** The thumb's width (`size-6`): the ticks line up with its center, as Radix places it. */
-const THUMB_PX = 24;
+/** The thumb's width (ReUI's `size-3`): the ticks line up with its center, as Radix places it. */
+const THUMB_PX = 12;
 
 /**
  * The sheet.
@@ -48,15 +48,15 @@ export function LengthSheet({
       title="Cuánto dura el video"
       hideTitle
       hideCloseButton
-      className="mx-auto w-full max-w-[520px] gap-0 bg-paper px-6 pt-2.5 sm:inset-x-0! sm:top-1/2! sm:bottom-auto! sm:-translate-y-1/2 sm:rounded-2xl sm:px-7 sm:py-6"
+      className="mx-auto w-full max-w-[520px] gap-0 px-6 pt-2.5 sm:inset-x-0! sm:top-1/2! sm:bottom-auto! sm:-translate-y-1/2 sm:rounded-xl sm:px-7 sm:py-6"
     >
-      <span className="mx-auto mb-5 block h-[5px] w-[38px] rounded-[3px] bg-line sm:hidden" aria-hidden="true" />
-      <p className="text-xs font-medium text-ink-mute">Cuánto dura</p>
+      <span className="mx-auto mb-5 block h-[5px] w-[38px] rounded-full bg-muted sm:hidden" aria-hidden="true" />
+      <p className="text-xs font-medium text-muted-foreground">Cuánto dura</p>
       <div className="mt-3">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2.5">
           <p className="text-[32px] leading-none font-semibold tracking-tight tabular-nums">
             {seconds}
-            <small className="ml-[3px] text-[17px] font-medium text-ink-mute">s</small>
+            <small className="ml-[3px] text-[17px] font-medium text-muted-foreground">s</small>
           </p>
           <span className="text-sm text-muted-foreground">
             ≈ {Math.round(seconds * wordsPerSecond)} palabras a tu ritmo
@@ -70,9 +70,8 @@ export function LengthSheet({
             step={1}
             value={seconds}
             onValueChange={onChange}
-            className="h-7 [&_[data-slot=slider-thumb]]:size-6 [&_[data-slot=slider-thumb]]:border-2 [&_[data-slot=slider-track]]:h-1.5"
           />
-          <div className="relative mt-0.5 h-[18px] text-[11px] font-medium text-ink-mute" aria-hidden="true">
+          <div className="relative mt-0.5 h-[18px] text-[11px] font-medium text-muted-foreground" aria-hidden="true">
             {ticks.map((value) => (
               <span
                 key={value}
@@ -85,7 +84,7 @@ export function LengthSheet({
           </div>
         </div>
       </div>
-      <Button variant="default" className="mt-6.5 h-12 w-full text-base" onClick={onClose}>
+      <Button variant="default" size="lg" className="mt-6.5 w-full" onClick={onClose}>
         Listo
       </Button>
     </Sheet>
