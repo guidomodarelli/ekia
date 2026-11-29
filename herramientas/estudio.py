@@ -22,7 +22,7 @@ import argparse, copy, datetime, json, math, os, re, shutil, subprocess, sys, un
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff, felia
 
-DATOS = os.path.join(ff.EIA, "estudio")          # un config por versión: ~/ekia/estudio/<eid>/v<N>.json
+DATOS = os.path.join(ff.KIT_DIR, "estudio")          # un config por versión: ~/ekia/estudio/<eid>/v<N>.json
 TIPOS = {"carrusel": "carrusel", "historias": "historias"}
 TAM = {"carrusel": (1080, 1350), "historias": (1080, 1920)}
 EID = re.compile(r"^e[a-f0-9]{10}$")
@@ -54,7 +54,7 @@ def _resumen(pl):
 
 
 def _carpeta_salida(titulo, version):
-    trabajo = felia.carpeta_de_trabajo()
+    trabajo = felia.work_folder()
     base = os.path.join(trabajo, "3 Editados", "Estudio") if trabajo and os.path.isdir(trabajo) else os.path.join(DATOS, "placas")
     return os.path.join(base, f"{_slug(titulo)} v{version}")
 
@@ -84,7 +84,7 @@ def _dibujar(config_path, titulo, version):
     tmp = os.path.join(DATOS, "tmp", uuid.uuid4().hex[:8] + ".json")
     os.makedirs(os.path.dirname(tmp), exist_ok=True)
     json.dump(C, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    r = subprocess.run([sys.executable, os.path.join(ff.HERRAMIENTAS, "placas.py"), "armar", tmp], capture_output=True, text=True, encoding="utf-8")
+    r = subprocess.run([sys.executable, os.path.join(ff.TOOLS_DIR, "placas.py"), "armar", tmp], capture_output=True, text=True, encoding="utf-8")
     if r.returncode != 0:
         sys.exit("placas.py no pudo dibujar las placas:\n" + (r.stderr or r.stdout)[-1500:])
     os.remove(tmp)
@@ -109,13 +109,13 @@ def _subir_archivo(ruta):
         im.save(jpg, quality=92)
         mime, datos = "image/jpeg", open(jpg, "rb").read()
     vid = uuid.uuid4().hex[:10]
-    up = felia.pedir("POST", f"/api/upload/open?vid={vid}&type={urllib.parse.quote(mime)}&oculto=1", {})["uploadId"]
+    up = felia.request("POST", f"/api/upload/open?vid={vid}&type={urllib.parse.quote(mime)}&oculto=1", {})["uploadId"]
     partes, n = [], 1
-    for i in range(0, max(len(datos), 1), felia.PARTE):
-        r = felia.pedir("PUT", f"/api/upload/part?vid={vid}&uploadId={urllib.parse.quote(up)}&n={n}", crudo=datos[i:i + felia.PARTE], tipo="application/octet-stream")
+    for i in range(0, max(len(datos), 1), felia.PART_SIZE):
+        r = felia.request("PUT", f"/api/upload/part?vid={vid}&uploadId={urllib.parse.quote(up)}&n={n}", raw=datos[i:i + felia.PART_SIZE], content_type="application/octet-stream")
         partes.append({"partNumber": r.get("partNumber", n), "etag": r.get("etag")})
         n += 1
-    felia.pedir("POST", "/api/upload/finish", {"vid": vid, "uploadId": up, "parts": partes, "kind": "v"})
+    felia.request("POST", "/api/upload/finish", {"vid": vid, "uploadId": up, "parts": partes, "kind": "v"})
     return vid, mime
 
 
@@ -126,7 +126,7 @@ def _placas(C, rutas):
         dur = None
         if mime == "video/mp4":
             try:
-                dur = round(min(120.0, ff.duracion(ruta)), 2)
+                dur = round(min(120.0, ff.duration(ruta)), 2)
             except BaseException:
                 dur = None
         rol = pl.get("tipo") or ("historia" if C["formato"] == "historias" else "placa")
@@ -150,7 +150,7 @@ def link(eid):
 
 
 def nueva(a):
-    felia.asegurar()
+    felia.ensure_running()
     with open(a.config, encoding="utf-8") as f:
         formato = json.load(f).get("formato")
     tipo = TIPOS.get(formato) or sys.exit("«formato» tiene que ser carrusel o historias")
@@ -161,15 +161,15 @@ def nueva(a):
     pieza = {"id": eid, "tipo": tipo, "subtipo": a.subtipo or None, "titulo": a.titulo, "tema": a.tema or "",
              "fecha": datetime.date.today().isoformat(), "hora": datetime.datetime.now().strftime("%H:%M"), "formato": {"w": w, "h": h}, "placas": placas,
              "copy": C.get("copy") or "", "cambio": "Primer borrador", "autor": "Claude"}
-    felia.pedir("POST", "/api/est/piezas", {"pieza": pieza})
+    felia.request("POST", "/api/est/piezas", {"pieza": pieza})
     cfg = _guardar_config(eid, 1, C)
     print(json.dumps({"eid": eid, "link": link(eid), "carpeta": os.path.dirname(rutas[0]), "config": cfg}, ensure_ascii=False))
 
 
 def version(a):
-    felia.asegurar()
+    felia.ensure_running()
     eid = _eid(a.eid)
-    P = felia.pedir("GET", f"/api/est/pieza/{eid}")["pieza"]
+    P = felia.request("GET", f"/api/est/pieza/{eid}")["pieza"]
     with open(a.config, encoding="utf-8") as f:
         formato = json.load(f).get("formato")
     if TIPOS.get(formato) != P["tipo"]:
@@ -182,8 +182,8 @@ def version(a):
     cuerpo = {"placas": placas, "cambio": a.cambio, "resolver": resolver}
     if C.get("copy") is not None:
         cuerpo["copy"] = C.get("copy") or ""
-    felia.pedir("POST", f"/api/est/pieza/{eid}/version", cuerpo)
-    felia.pedir("PATCH", f"/api/est/pieza/{eid}", {"trabajando": None})
+    felia.request("POST", f"/api/est/pieza/{eid}/version", cuerpo)
+    felia.request("PATCH", f"/api/est/pieza/{eid}", {"trabajando": None})
     cfg = _guardar_config(eid, nv, C)
     print(json.dumps({"eid": eid, "version": nv, "link": link(eid), "resueltos": len(resolver), "carpeta": os.path.dirname(rutas[0]), "config": cfg}, ensure_ascii=False))
 
@@ -240,16 +240,16 @@ def _marcas(img, trazos, color):
             d.polygon([(c, e), (c - L * math.cos(an - .45), e - L * math.sin(an - .45)), (c - L * math.cos(an + .45), e - L * math.sin(an + .45))], fill=col)
         elif t == "text":
             try:
-                f = ImageFont.truetype(ff.fuente("Poppins-SemiBold"), int(H * 0.035))
+                f = ImageFont.truetype(ff.font("Poppins-SemiBold"), int(H * 0.035))
             except SystemExit:
                 f = None
             d.text(P(s["x1"], max(0, s["y1"] - 0.03)), s.get("text", ""), fill=col, font=f, stroke_width=3, stroke_fill="black")
 
 
 def ver(a):
-    felia.asegurar()
+    felia.ensure_running()
     eid = _eid(a.eid)
-    P = felia.pedir("GET", f"/api/est/pieza/{eid}")["pieza"]
+    P = felia.request("GET", f"/api/est/pieza/{eid}")["pieza"]
     out = a.carpeta or os.path.join(DATOS, eid, "feedback")
     os.makedirs(out, exist_ok=True)
     v = int(P.get("version") or 1)
@@ -295,15 +295,15 @@ def ver(a):
 
 
 def empezar(a):
-    felia.asegurar()
+    felia.ensure_running()
     eid = _eid(a.eid)
-    felia.pedir("PATCH", f"/api/est/pieza/{eid}", {"trabajando": {"que": a.que or "Claude está rehaciendo esta pieza"}})
+    felia.request("PATCH", f"/api/est/pieza/{eid}", {"trabajando": {"que": a.que or "Claude está rehaciendo esta pieza"}})
     print(f"✔ la página muestra que estás trabajando en {eid}")
 
 
 def lista(a):
-    felia.asegurar()
-    ps = felia.pedir("GET", "/api/est/piezas")["piezas"]
+    felia.ensure_running()
+    ps = felia.request("GET", "/api/est/piezas")["piezas"]
     for p in ps:
         if a.estado and p.get("estado") != a.estado:
             continue
@@ -311,7 +311,7 @@ def lista(a):
 
 
 def bajar(a):
-    felia.asegurar()
+    felia.ensure_running()
     arch = re.search(r"([a-f0-9]{10})", a.id)
     if not arch:
         sys.exit("Ese no es el id de un archivo de Felia")
@@ -322,7 +322,7 @@ def bajar(a):
 
 def fondos(a):
     from PIL import Image, ImageDraw
-    trabajo = felia.carpeta_de_trabajo()
+    trabajo = felia.work_folder()
     carpeta = a.carpeta or os.path.join(trabajo, "1 Referencias", "Fondos")
     os.makedirs(carpeta, exist_ok=True)
     fotos = sorted(f for f in os.listdir(carpeta) if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".heic")))

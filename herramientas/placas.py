@@ -41,10 +41,10 @@ ESTILO = {"fondo": "#181646", "texto": "#FFFFFF", "tinta": "#141428", "acento": 
 Y_HISTORIAS = {"arriba": 460, "centro": 900, "abajo": 1240}   # dentro de la zona segura: Instagram tapa arriba y abajo
 MARGEN = 70
 SEGUNDOS_REVISION = 4
-TAMANO_CUADRO_VACIO = (1920, 1080)   # si ffmpeg no puede sacar ningún cuadro, la placa recibe uno negro de este tamaño
+EMPTY_FRAME_SIZE = (1920, 1080)   # si ffmpeg no puede sacar ningún cuadro, la placa recibe uno negro de este tamaño
 
 
-def cuadro(video, t):
+def video_frame(video, t):
     """Un cuadro del video en el segundo `t`, como imagen RGB.
 
     Si ese segundo falla (por ejemplo, justo al final), prueba un segundo antes y después el primer cuadro. Si ffmpeg no
@@ -58,7 +58,7 @@ def cuadro(video, t):
                 im = Image.open(p).convert("RGB")
                 im.load()
                 return im
-    return Image.new("RGB", TAMANO_CUADRO_VACIO, "black")
+    return Image.new("RGB", EMPTY_FRAME_SIZE, "black")
 
 
 def rgb(c):
@@ -66,12 +66,12 @@ def rgb(c):
 
 
 def tipografia(nombre, s):
-    return ImageFont.truetype(ff.fuente("Poppins-" + nombre), s)
+    return ImageFont.truetype(ff.font("Poppins-" + nombre), s)
 
 
 def fuente_titulo(C, s, peso=800):
     nombre = C["estilo"]["fuente_titulos"]
-    ruta = C["ruta"](nombre) if ("/" in nombre or "\\" in nombre or nombre.lower().endswith((".ttf", ".otf"))) else ff.fuente(nombre)
+    ruta = C["ruta"](nombre) if ("/" in nombre or "\\" in nombre or nombre.lower().endswith((".ttf", ".otf"))) else ff.font(nombre)
     f = ImageFont.truetype(ruta, s)
     try:
         f.set_variation_by_axes([peso])
@@ -104,7 +104,7 @@ def base_de(C, pl):
     if pl.get("segundo") is not None:
         if not C.get("video"):
             sys.exit("Una placa pide un cuadro del video, pero el config no tiene «video»")
-        return cuadro(C["video"], float(pl["segundo"]))
+        return video_frame(C["video"], float(pl["segundo"]))
     return None
 
 
@@ -398,7 +398,7 @@ def guia(C, rutas):
             m.append(f"   - **Agregar en Instagram:** {pl['sticker']}")
         if pl.get("nota"):
             m.append(f"   - {pl['nota']}")
-        t += ff.duracion(p) if p.endswith(".mp4") else SEGUNDOS_REVISION
+        t += ff.duration(p) if p.endswith(".mp4") else SEGUNDOS_REVISION
     d = os.path.join(C["salida"], "guia.md")
     with open(d, "w", encoding="utf-8") as f:
         f.write("\n".join(m) + "\n")
@@ -449,7 +449,7 @@ def cuadros(video, salida, cantidad):
     if not os.path.exists(video):
         sys.exit(f"No encuentro el video {video}")
     os.makedirs(salida, exist_ok=True)
-    dur = ff.duracion(video)
+    dur = ff.duration(video)
     a, al, cols = 240, 240, 6
     filas = math.ceil(cantidad / cols)
     hoja = Image.new("RGB", (cols * (a + 8) + 8, filas * (al + 8) + 8), (30, 30, 30))
@@ -457,7 +457,7 @@ def cuadros(video, salida, cantidad):
     f = tipografia("Bold", 22)
     for i in range(cantidad):
         t = dur * (i + 0.5) / cantidad
-        c = cuadro(video, t)
+        c = video_frame(video, t)
         c.thumbnail((a, al), Image.LANCZOS)
         x, y = 8 + (i % cols) * (a + 8), 8 + (i // cols) * (al + 8)
         hoja.paste(c, (x + (a - c.width) // 2, y + (al - c.height) // 2))

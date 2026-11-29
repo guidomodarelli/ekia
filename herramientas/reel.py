@@ -29,7 +29,7 @@ DEFAULTS = {"hook_y": 330, "hook_size": 64, "hook_tracking": -50, "hook_color": 
 
 
 def font(name, size):
-    return ImageFont.truetype(ff.fuente("Poppins-" + name), size)
+    return ImageFont.truetype(ff.font("Poppins-" + name), size)
 
 
 def draw_tracked(d, x, y, text, f, tracking, fill):
@@ -118,7 +118,7 @@ def main(cfg_path):
     cfg = {**DEFAULTS, **json.load(open(cfg_path, encoding="utf-8"))}
     if os.path.abspath(cfg["output"]) == os.path.abspath(cfg["input"]):
         sys.exit("El archivo de salida no puede ser el original: usá un nombre nuevo (ej. reel_v1.mp4)")
-    dur = ff.duracion(cfg["input"])
+    dur = ff.duration(cfg["input"])
     words = palabras(cfg, dur)
     base = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     if cfg.get("hook"):

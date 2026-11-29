@@ -1,12 +1,12 @@
 """Rutas comunes del kit ekia. Funciona en Mac, Windows y Linux, viva donde viva la carpeta del kit."""
 import os, shutil, subprocess, sys
 
-ES_WINDOWS = os.name == "nt"
-ES_MAC = sys.platform == "darwin"
-ES_LINUX = sys.platform.startswith("linux")
+IS_WINDOWS = os.name == "nt"
+IS_MAC = sys.platform == "darwin"
+IS_LINUX = sys.platform.startswith("linux")
 
 
-def carpeta_del_kit():
+def kit_folder():
     """La raíz del kit: `EKIA_HOME` si está definida; si no, la carpeta que contiene `herramientas/`.
 
     Se deduce de este archivo para que renombrar o mover el kit (pasó de ~/editar-con-ia a ~/ekia) no lo rompa.
@@ -17,17 +17,17 @@ def carpeta_del_kit():
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-EIA = carpeta_del_kit()
-BIN = os.path.join(EIA, "bin")
-NOMBRE_MODELO = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"
+KIT_DIR = kit_folder()
+BIN = os.path.join(KIT_DIR, "bin")
+MODEL_NAME = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"
 # En Windows el transcriptor no abre rutas con acentos (C:\Users\María): en ese caso el modelo va a una carpeta sin acentos.
-if ES_WINDOWS and not EIA.isascii():
-    MODELO = os.path.join(os.environ.get("PUBLIC", r"C:\Users\Public"), "editar-con-ia", "modelo", NOMBRE_MODELO)
+if IS_WINDOWS and not KIT_DIR.isascii():
+    MODEL_DIR = os.path.join(os.environ.get("PUBLIC", r"C:\Users\Public"), "editar-con-ia", "modelo", MODEL_NAME)
 else:
-    MODELO = os.path.join(EIA, "modelo", NOMBRE_MODELO)
-FUENTES = os.path.join(EIA, "fuentes")
-HERRAMIENTAS = os.path.join(EIA, "herramientas")
-FELIA = os.path.join(EIA, "felia")
+    MODEL_DIR = os.path.join(KIT_DIR, "modelo", MODEL_NAME)
+FONTS_DIR = os.path.join(KIT_DIR, "fuentes")
+TOOLS_DIR = os.path.join(KIT_DIR, "herramientas")
+FELIA = os.path.join(KIT_DIR, "felia")
 FELIA_WEB = os.path.join(FELIA, "web")     # las fuentes de Felia (páginas, TypeScript y web/public)
 FELIA_DIST = os.path.join(FELIA, "dist")   # lo que compila Vite y sirve wrangler (no va a git)
 
@@ -57,25 +57,25 @@ def ffprobe():
     return _exe("ffprobe")
 
 
-def duracion(path):
+def duration(path):
     """Duración en segundos de un video o audio."""
     r = subprocess.run([ffprobe(), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     return float(r.stdout.strip() or 0)
 
 
-def fuente(nombre):
+def font(nombre):
     """Ruta de una fuente del kit, por ejemplo fuente("Poppins-Medium")."""
     for ext in (".ttf", ".otf"):
-        p = os.path.join(FUENTES, nombre + ext)
+        p = os.path.join(FONTS_DIR, nombre + ext)
         if os.path.exists(p):
             return p
-    raise SystemExit(f"Falta la fuente {nombre} en {FUENTES}")
+    raise SystemExit(f"Falta la fuente {nombre} en {FONTS_DIR}")
 
 
 def node():
     """El Node.js propio del kit."""
-    return os.path.join(EIA, "node", "node.exe") if ES_WINDOWS else os.path.join(EIA, "node", "bin", "node")
+    return os.path.join(KIT_DIR, "node", "node.exe") if IS_WINDOWS else os.path.join(KIT_DIR, "node", "bin", "node")
 
 
 BUN_VERSION = "1.4.5"   # la misma que `packageManager` en felia/package.json
@@ -88,7 +88,7 @@ def bun_path():
     Es el ejecutable del zip oficial (`bun-windows-x64.zip`, `bun-darwin-aarch64.zip`, `bun-linux-x64.zip`…), igual que
     el Node del kit en `node/`. Felia lo usa como gestor de paquetes (`bun install`) y para sus scripts.
     """
-    return os.path.join(EIA, "bun", "bun.exe") if ES_WINDOWS else os.path.join(EIA, "bun", "bin", "bun")
+    return os.path.join(KIT_DIR, "bun", "bun.exe") if IS_WINDOWS else os.path.join(KIT_DIR, "bun", "bin", "bun")
 
 
 def bun():
@@ -118,7 +118,7 @@ def node_package_missing_reason(command, package_name, felia_dir=None):
     return None
 
 
-def entorno():
+def environment():
     """Variables para correr Node, Bun y wrangler sin tocar nada de la compu (el Node del kit va primero en el PATH)."""
     env = dict(os.environ)
     env["PATH"] = os.pathsep.join([os.path.dirname(node()), os.path.dirname(bun_path()), env.get("PATH", "")])

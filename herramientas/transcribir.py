@@ -79,11 +79,11 @@ def apply_glossary(words, rules):
 
 
 def main(paths, salida=None):
-    if not os.path.exists(os.path.join(ff.MODELO, "tokens.txt")):
-        sys.exit(f"Falta el modelo de transcripción en {ff.MODELO}. Pedile a Claude que corra el instalador del kit.")
+    if not os.path.exists(os.path.join(ff.MODEL_DIR, "tokens.txt")):
+        sys.exit(f"Falta el modelo de transcripción en {ff.MODEL_DIR}. Pedile a Claude que corra el instalador del kit.")
     rec = sherpa_onnx.OfflineRecognizer.from_transducer(
-        encoder=f"{ff.MODELO}/encoder.int8.onnx", decoder=f"{ff.MODELO}/decoder.int8.onnx",
-        joiner=f"{ff.MODELO}/joiner.int8.onnx", tokens=f"{ff.MODELO}/tokens.txt",
+        encoder=f"{ff.MODEL_DIR}/encoder.int8.onnx", decoder=f"{ff.MODEL_DIR}/decoder.int8.onnx",
+        joiner=f"{ff.MODEL_DIR}/joiner.int8.onnx", tokens=f"{ff.MODEL_DIR}/tokens.txt",
         model_type="nemo_transducer", num_threads=max(2, min(8, os.cpu_count() or 4)))
     rules = load_glossary()
     for path in paths:

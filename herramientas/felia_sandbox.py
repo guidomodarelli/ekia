@@ -173,7 +173,7 @@ def launch_wrangler(sandbox_dir, port, log_path):
     """`wrangler pages dev` serving the compiled `dist/`, with its working folder inside the sandbox (its own `.wrangler/`)."""
     command = ff.wrangler("pages", "dev", OUTPUT_FOLDER, "--ip", "127.0.0.1", "--port", str(port), "--persist-to", SANDBOX_DATA_FOLDER)
     with open(log_path, "ab") as log:   # the child keeps its own handle: this one closes once it started
-        options = dict(cwd=sandbox_dir, env=ff.entorno(), stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+        options = dict(cwd=sandbox_dir, env=ff.environment(), stdin=subprocess.DEVNULL, stdout=log, stderr=log)
         if os.name == "nt":
             flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
             try:
@@ -201,7 +201,7 @@ def build_copy(copy_dir):
 def latest_backup():
     """The newest daily backup folder (herramientas/respaldo.py), or None."""
     import respaldo
-    copies = respaldo._copias(respaldo.CARPETA_RESPALDOS)
+    copies = respaldo._backups(respaldo.BACKUPS_DIR)
     return copies[0] if copies else None
 
 
@@ -269,13 +269,13 @@ def load_my_data(console, sandbox_dir):
     if not backup:
         console.status("warn", "Todavía no hay copias de seguridad: la copia arranca vacía", "python felia.py respaldo hacer")
         return
-    with open(os.path.join(backup, respaldo.MANIFIESTO), encoding="utf-8") as handle:
+    with open(os.path.join(backup, respaldo.MANIFEST_FILE), encoding="utf-8") as handle:
         keys = [item["clave"] for item in json.load(handle)["objetos"]]
     data_dir = os.path.join(sandbox_dir, SANDBOX_DATA_FOLDER)
     with console.spinner(f"Cargando 0/{len(keys)}") as spinner:
         for number, key in enumerate(keys, 1):
             spinner.update(f"Cargando {number}/{len(keys)} · {key}")
-            respaldo.reponer(backup, [key], carpeta_felia=sandbox_dir, carpeta_datos=data_dir)
+            respaldo.restore(backup, [key], felia_dir=sandbox_dir, data_dir=data_dir)
     console.status("ok", f"{len(keys)} objetos de la copia {os.path.basename(backup)}")
 
 
@@ -426,8 +426,8 @@ def rollback(console, changed, backup_dir, live_sources, target):
     if os.path.normcase(os.path.abspath(target)) == os.path.normcase(os.path.abspath(ff.FELIA)) and not answers(target_port(), timeout=5):
         import felia
         with console.spinner("Reiniciando Felia"):
-            felia.cerrar()
-            felia.asegurar()
+            felia.stop()
+            felia.ensure_running()
         console.status("ok" if answers(target_port()) else "error", "Felia reiniciada" if answers(target_port()) else "Felia sigue sin responder")
 
 

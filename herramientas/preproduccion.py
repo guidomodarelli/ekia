@@ -52,7 +52,7 @@ import argparse, json, os, re, statistics, subprocess, sys, tempfile, time, webb
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff, felia
 
-CARPETA = os.path.join(ff.EIA, "preproduccion")
+CARPETA = os.path.join(ff.KIT_DIR, "preproduccion")
 ESTILOS = os.path.join(CARPETA, "estilos")
 RITMO_PROMEDIO = 2.7   # palabras por segundo de alguien que habla a cámara, hasta medir el tuyo
 FORMAS = {"pasos": "Lista de pasos", "caso": "Caso real", "error": "Error común", "mito": "Mito o verdad",
@@ -82,7 +82,7 @@ def nuevo_id():
 def id_libre():
     """Un id nuevo que no use otro guion: con la hora al segundo, dos guardados en el mismo segundo se pisaban (28/11/2026)."""
     base = nuevo_id()
-    usados = {g.get("id") for g in felia.pedir("GET", "/api/pre").get("guiones") or []}
+    usados = {g.get("id") for g in felia.request("GET", "/api/pre").get("guiones") or []}
     gid, n = base, 2
     while gid in usados:
         gid, n = f"{base}-{n}", n + 1
@@ -118,7 +118,7 @@ def palabras_de(ruta):
     if ruta.endswith(".json"):
         return leer_json(ruta)
     with tempfile.TemporaryDirectory() as td:
-        r = subprocess.run([sys.executable, os.path.join(ff.HERRAMIENTAS, "transcribir.py"), ruta, "--salida", td],
+        r = subprocess.run([sys.executable, os.path.join(ff.TOOLS_DIR, "transcribir.py"), ruta, "--salida", td],
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
         js = os.path.join(td, os.path.splitext(os.path.basename(ruta))[0] + ".words.json")
         if r.returncode or not os.path.exists(js):
@@ -128,7 +128,7 @@ def palabras_de(ruta):
 
 def carpeta_del_kit():
     try:
-        datos = dict(l.strip().split("=", 1) for l in open(os.path.join(ff.EIA, ".instalado"), encoding="utf-8") if "=" in l)
+        datos = dict(l.strip().split("=", 1) for l in open(os.path.join(ff.KIT_DIR, ".instalado"), encoding="utf-8") if "=" in l)
         return datos.get("kit") or ""
     except OSError:
         return ""
@@ -164,14 +164,14 @@ def ritmo(archivos):
     if not 1.2 <= v <= 5:
         sys.exit(f"Me dio {coma(v, 2)} palabras por segundo, que no parece alguien hablando. ¿Es un video con voz?")
     fuente = f"medido en {len(medidos)} video{'s' if len(medidos) > 1 else ''} tuyo{'s' if len(medidos) > 1 else ''}"
-    felia.asegurar()
-    felia.pedir("PUT", "/api/pre/ritmo", {"valor": round(v, 2), "fuente": fuente})
+    felia.ensure_running()
+    felia.request("PUT", "/api/pre/ritmo", {"valor": round(v, 2), "fuente": fuente})
     print(f"✔ Tu ritmo: {coma(v, 2)} palabras por segundo ({fuente}). Un guion de 30 s tiene unas {round(30 * v)} palabras; uno de 60 s, unas {round(60 * v)}.")
 
 
 def ritmo_guardado():
     try:
-        r = felia.pedir("GET", "/api/pre").get("ritmo")
+        r = felia.request("GET", "/api/pre").get("ritmo")
         return (r["valor"], r.get("fuente") or "") if r and r.get("valor") else (RITMO_PROMEDIO, "")
     except SystemExit:
         return RITMO_PROMEDIO, ""
@@ -247,14 +247,14 @@ def guardar(ruta, gid=None, abrir=False):
         sys.exit("✗ No lo guardé: " + "; ".join(errores) + ".")
     if gid and not ID.fullmatch(gid):
         sys.exit("El id tiene que ser como 20261108-153000")
-    felia.asegurar()
+    felia.ensure_running()
     v, fuente = ritmo_guardado()
     sug = next((x for x in g["ganchos"] if x.get("sugerido")), g["ganchos"][0])
     total = palabras(sug.get("dice")) + sum(palabras(p.get("texto")) for p in g["partes"]) + palabras(g.get("cierre"))
     dura, pedido = total / v, float(g.get("segundos") or 0)
     g["ritmo"] = round(v, 2)
     gid = gid or id_libre()
-    d = felia.pedir("PUT", f"/api/pre/guiones/{gid}", g)
+    d = felia.request("PUT", f"/api/pre/guiones/{gid}", g)
     print(f"✔ Guion guardado: «{re.sub('<[^>]+>', '', d['titulo'])}» · {total} palabras ≈ {mmss(dura)} a tu ritmo "
           f"({coma(v, 2)} palabras por segundo{', ' + fuente if fuente else ', el promedio: todavía no lo medimos'})"
           + (f" · pediste {round(pedido)} s" if pedido else ""))
@@ -271,8 +271,8 @@ def guardar(ruta, gid=None, abrir=False):
 
 
 def lista():
-    felia.asegurar()
-    d = felia.pedir("GET", "/api/pre")
+    felia.ensure_running()
+    d = felia.request("GET", "/api/pre")
     r = d.get("ritmo")
     print(f"Tu ritmo: {coma(r['valor'], 2)} palabras por segundo ({r.get('fuente')})" if r else
           f"Tu ritmo: sin medir (se usa {coma(RITMO_PROMEDIO)}, el promedio)")
@@ -286,8 +286,8 @@ def lista():
 
 
 def ver(gid):
-    felia.asegurar()
-    g = felia.pedir("GET", f"/api/pre/guiones/{gid}")
+    felia.ensure_running()
+    g = felia.request("GET", f"/api/pre/guiones/{gid}")
     sin = lambda t: re.sub(r"<[^>]+>", "", (t or "").replace("<br>", " / "))
     gh = g["ganchos"][g.get("elegido", 0)]
     print(f"# {sin(g['titulo'])}  ({g['estado']}, {g['segundos']} s, estilo {g['estilo'].get('nombre')}, forma {FORMAS.get(g.get('forma'), g.get('forma'))})")
@@ -307,13 +307,13 @@ def ver(gid):
 
 
 def gancho(gid, dice, placa, angulo):
-    felia.asegurar()
-    g = felia.pedir("GET", f"/api/pre/guiones/{gid}")
+    felia.ensure_running()
+    g = felia.request("GET", f"/api/pre/guiones/{gid}")
     vs = [v for v in g.get("variantes") or [] if v.get("dice")]
     if len(vs) >= 2:
         sys.exit("Ya tiene 3 ganchos: con eso alcanza para Trial Reels (van los 3 y el que más enganche pasa al perfil).")
     vs.append({"dice": dice, "placa": placa, "angulo": angulo})
-    felia.pedir("POST", f"/api/pre/guiones/{gid}", {"variantes": vs})
+    felia.request("POST", f"/api/pre/guiones/{gid}", {"variantes": vs})
     print(f"✔ Gancho extra {len(vs) + 1} guardado en «{re.sub('<[^>]+>', '', g['titulo'])}» → {link(gid)}")
 
 
@@ -333,7 +333,7 @@ def estilo(video):
     if not os.path.exists(video):
         sys.exit(f"No encuentro el video «{video}»")
     os.makedirs(ESTILOS, exist_ok=True)
-    dur = ff.duracion(video)
+    dur = ff.duration(video)
     if dur <= 0:
         sys.exit("No pude leer ese video. Probá con un MP4 o un MOV.")
     print(f"… midiendo y transcribiendo «{os.path.basename(video)}» ({mmss(dur)})", flush=True)
@@ -341,7 +341,7 @@ def estilo(video):
     if len(words) < 8:
         sys.exit("En este video casi no se escucha a nadie hablando: para copiar un estilo de guion hace falta un video con voz.")
     planos = len(cambios_de_plano(video)) + 1
-    frases = [{"de": round(s["s"], 1), "a": round(s["e"], 1), "texto": s["t"]} for s in felia.segmentos(words)]
+    frases = [{"de": round(s["s"], 1), "a": round(s["e"], 1), "texto": s["t"]} for s in felia.segments(words)]
     eid = nuevo_id()
     datos = {"id": eid, "archivo": os.path.basename(video), "segundos": round(dur), "planos": planos, "cambio": round(dur / planos, 1),
              "palabras": len(words), "ritmo_ref": round(ritmo_de(words) or 0, 2), "transcripcion": " ".join(w["word"] for w in words)[:8000],
@@ -369,14 +369,14 @@ def estilo_guardar(eid, ruta):
             e[k] = medido[k]
     if not e.get("nombre") or not e.get("estructura"):
         sys.exit("Al estilo le falta «nombre» o «estructura».")
-    felia.asegurar()
-    d = felia.pedir("PUT", f"/api/pre/estilos/{eid}", e)
+    felia.ensure_running()
+    d = felia.request("PUT", f"/api/pre/estilos/{eid}", e)
     print(f"✔ Estilo «{d['nombre']}» guardado ({d.get('segundos')} s, cambia cada {coma(d.get('cambio') or 0)} s). Ya se puede usar en un guion → {link()}")
 
 
 def ver_estilo(eid):
-    felia.asegurar()
-    print(json.dumps(felia.pedir("GET", f"/api/pre/estilos/{eid}"), ensure_ascii=False, indent=1))
+    felia.ensure_running()
+    print(json.dumps(felia.request("GET", f"/api/pre/estilos/{eid}"), ensure_ascii=False, indent=1))
 
 
 if __name__ == "__main__":
@@ -406,16 +406,16 @@ if __name__ == "__main__":
     elif cmd == "ver-estilo" and rest:
         ver_estilo(rest[0])
     elif cmd == "grabado" and rest:
-        felia.asegurar()
-        g = felia.pedir("POST", f"/api/pre/guiones/{rest[0]}", {"estado": "grabado"})
+        felia.ensure_running()
+        g = felia.request("POST", f"/api/pre/guiones/{rest[0]}", {"estado": "grabado"})
         print(f"✔ «{re.sub('<[^>]+>', '', g['titulo'])}» quedó como grabado")
     elif cmd == "abrir":
-        felia.asegurar()
+        felia.ensure_running()
         webbrowser.open(link(rest[0] if rest else None))
         print(f"✔ {link(rest[0] if rest else None)}")
     elif cmd == "borrar" and rest and "--confirmar" in rest:
-        felia.asegurar()
-        felia.pedir("DELETE", f"/api/pre/guiones/{rest[0]}")
+        felia.ensure_running()
+        felia.request("DELETE", f"/api/pre/guiones/{rest[0]}")
         print("✔ Guion borrado")
     else:
         sys.exit(__doc__)

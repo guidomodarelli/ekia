@@ -139,9 +139,9 @@ class Puerta(http.server.BaseHTTPRequestHandler):
         ruta = urllib.parse.urlsplit(self.path).path
         sys.stderr.write(f"{time.strftime('%H:%M:%S')} {self.client_address[0]} {self.command} {ruta}\n")
 
-    def responder(self, estado, cuerpo, tipo="application/json", extra=()):
+    def responder(self, status, cuerpo, tipo="application/json", extra=()):
         datos = cuerpo.encode() if isinstance(cuerpo, str) else cuerpo
-        self.send_response(estado)
+        self.send_response(status)
         self.send_header("content-type", tipo)
         self.send_header("content-length", str(len(datos)))
         self.send_header("cache-control", "no-store")
@@ -282,7 +282,7 @@ def lanzar():
     log = open(LOG, "ab")
     cmd = [sys.executable, os.path.abspath(__file__), "servir"]
     kw = dict(cwd=ff.FELIA, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
-    if ff.ES_WINDOWS:
+    if ff.IS_WINDOWS:
         sin_ventana = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
         try:
             p = subprocess.Popen(cmd, creationflags=sin_ventana | subprocess.CREATE_BREAKAWAY_FROM_JOB, **kw)
@@ -301,14 +301,14 @@ def lanzar():
     return False
 
 
-def frenar_puerta():
+def stop_gate():
     pid = None
     try:
         pid = int(open(PID).read().strip())
     except (OSError, ValueError):
         pass
     if pid:
-        if ff.ES_WINDOWS:
+        if ff.IS_WINDOWS:
             subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
         else:
             try:
@@ -326,7 +326,7 @@ def frenar_puerta():
         time.sleep(0.2)
 
 
-def asegurar_si_activo():
+def start_if_enabled():
     """Si dejaste el celu prendido, la puerta se prende junto con Felia."""
     if leer().get("activo") and not anda():
         lanzar()
@@ -361,20 +361,20 @@ h1{{font:600 44px/1.05 Georgia,"Times New Roman",serif;margin:0 0 18px}}ol{{padd
     return PAGINA
 
 
-def prender(navegador=True, nuevo=False):
+def start(open_browser=True, new_code=False):
     import felia
-    c = con_claves(leer(), nuevo)
+    c = con_claves(leer(), new_code)
     c["activo"] = True
     guardar(c)
     ip = ip_de_la_wifi()
     if not ip:
         sys.exit("No encuentro tu wifi: conectá esta compu a la red de tu casa y probá de nuevo.")
-    if poner_var("CELU_PUERTA", c["puerta"]) and felia.anda():   # Felia lee la clave al prender: se reinicia una sola vez
-        felia.cerrar()
+    if poner_var("CELU_PUERTA", c["puerta"]) and felia.is_running():   # Felia lee la clave al prender: se reinicia una sola vez
+        felia.stop()
         time.sleep(1)
-    felia.asegurar()
-    if nuevo or not anda():
-        frenar_puerta()
+    felia.ensure_running()
+    if new_code or not anda():
+        stop_gate()
         if not lanzar():
             ultimas = open(LOG, encoding="utf-8", errors="replace").read()[-800:] if os.path.exists(LOG) else ""
             sys.exit(f"La puerta del celu no arrancó. Mirá {LOG}\n{ultimas}")
@@ -384,22 +384,22 @@ def prender(navegador=True, nuevo=False):
     print(f"PAGINA {pagina}")
     print(f"CODIGO {codigo_lindo(c)}")
     print(f"DIRECCION http://{ip}:{PUERTO}/celu")
-    if ff.ES_WINDOWS:
+    if ff.IS_WINDOWS:
         print("Si Windows pregunta si Python puede usar la red, que la persona toque «Permitir» (redes privadas).")
-    if navegador:
+    if open_browser:
         webbrowser.open(pathlib.Path(pagina).as_uri())
 
 
-def apagar():
+def stop():
     c = leer()
     if c:
         c["activo"] = False
         guardar(c)
-    frenar_puerta()
+    stop_gate()
     print("✔ Felia en el celu: apagado. En la compu sigue igual.")
 
 
-def estado():
+def status():
     c = leer()
     if not c.get("activo"):
         print("APAGADO Felia en el celu está apagado. Para prenderlo: felia.py celu prender")

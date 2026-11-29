@@ -26,10 +26,10 @@ import ff
 # la versión nueva se anuncia en un archivo chico (versión, link del zip, firma y novedades) cuya dirección va en EIA_ACTUALIZACIONES.
 # Desde el 28/11/2026 no hay ninguna por defecto: el kit se mantiene en su repo (ekia) y no se actualiza solo.
 MANIFIESTO = os.environ.get("EIA_ACTUALIZACIONES", "")
-ESTADO = os.path.join(ff.EIA, ".actualizacion.json")
-CARPETA = os.path.join(ff.EIA, "actualizacion")
+ESTADO = os.path.join(ff.KIT_DIR, ".actualizacion.json")
+CARPETA = os.path.join(ff.KIT_DIR, "actualizacion")
 CADA = 6 * 3600
-LOG = os.path.join(ff.EIA, "actualizacion.log")
+LOG = os.path.join(ff.KIT_DIR, "actualizacion.log")
 
 
 def escribir(t=""):
@@ -43,7 +43,7 @@ def escribir(t=""):
 
 def instalado():
     try:
-        return dict(l.rstrip("\n").split("=", 1) for l in open(os.path.join(ff.EIA, ".instalado"), encoding="utf-8") if "=" in l)
+        return dict(l.rstrip("\n").split("=", 1) for l in open(os.path.join(ff.KIT_DIR, ".instalado"), encoding="utf-8") if "=" in l)
     except OSError:
         return {}
 
@@ -205,7 +205,7 @@ def suma(path):
     return h.hexdigest()
 
 
-def es_carpeta_del_kit(c):
+def is_kit_work_folder(c):
     """La carpeta de trabajo del kit: sus reglas viven en AGENTS.md (CLAUDE.md solo lo importa) y empiezan con «# Editar con IA»."""
     try:
         return bool(c) and open(os.path.join(c, "AGENTS.md"), encoding="utf-8").read(200).startswith("# Editar con IA")
@@ -222,7 +222,7 @@ def instalar(carpeta=None, forzar=False):
     if numeros(m["version"]) <= numeros(v0) and not forzar:
         print(f"AL_DIA {v0.split(' ')[0]} Ya tenés la última versión.")
         return
-    libre = shutil.disk_usage(ff.EIA).free
+    libre = shutil.disk_usage(ff.KIT_DIR).free
     if libre < 3 * int(m.get("tamano") or 15_000_000) + 400 * 1024 * 1024:
         sys.exit("✗ Falta espacio para actualizar: hacen falta unos 0,5 GB libres y hay " + f"{libre / 1024 ** 3:.1f}".replace(".", ",") + " GB.")
     escribir(f"\n═══ Actualizando el kit: {v0} → {m['version']} · {time.strftime('%Y-%m-%d %H:%M')} ═══")
@@ -239,7 +239,7 @@ def instalar(carpeta=None, forzar=False):
     if not kit:
         sys.exit("✗ El zip nuevo no tiene la forma esperada. Avisale a Guido: no cambió nada.")
     escribir("  ✔ bajada y revisada su firma")
-    if not es_carpeta_del_kit(carpeta):
+    if not is_kit_work_folder(carpeta):
         carpeta = instalado().get("kit") or ""
     nuevo = os.path.join(kit, "instalador", "herramientas", "actualizar.py")
     r = subprocess.run([sys.executable, nuevo, "aplicar", "--kit", kit, "--carpeta", carpeta, "--antes", v0, "--zip", zipf])
@@ -255,9 +255,9 @@ def instalar(carpeta=None, forzar=False):
 def aplicar(kit, carpeta, antes, zipf):
     inst = os.path.join(kit, "instalador")
     env = dict(os.environ)
-    if es_carpeta_del_kit(carpeta):
+    if is_kit_work_folder(carpeta):
         env["EIA_CARPETA_DE_TRABAJO"] = carpeta   # el instalador actualiza esa carpeta y conserva su «Mi estilo»
-    if ff.ES_WINDOWS:
+    if ff.IS_WINDOWS:
         cmd = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", os.path.join(inst, "instalar.ps1")]
     else:
         cmd = ["bash", os.path.join(inst, "instalar.sh")]

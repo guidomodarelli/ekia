@@ -1,4 +1,4 @@
-"""Tests for actualizar.es_carpeta_del_kit: the work folder is recognized by its AGENTS.md (CLAUDE.md only imports it).
+"""Tests for actualizar.is_kit_work_folder: the work folder is recognized by its AGENTS.md (CLAUDE.md only imports it).
 
 Run with the kit's Python: python -m unittest discover -s herramientas/tests
 """
@@ -26,14 +26,14 @@ class WorkFolderTests(unittest.TestCase):
     def test_a_work_folder_whose_rules_live_in_agents_md_is_recognized(self):
         self.write("AGENTS.md", "# Editar con IA: instrucciones para Claude\n")
         self.write("CLAUDE.md", "@AGENTS.md\n")
-        self.assertTrue(actualizar.es_carpeta_del_kit(self.folder))
+        self.assertTrue(actualizar.is_kit_work_folder(self.folder))
 
     def test_another_folder_is_not_mistaken_for_the_work_folder(self):
         self.write("AGENTS.md", "# Otro proyecto\n")
-        self.assertFalse(actualizar.es_carpeta_del_kit(self.folder))
+        self.assertFalse(actualizar.is_kit_work_folder(self.folder))
 
     def test_a_folder_without_rules_is_not_the_work_folder(self):
-        self.assertFalse(actualizar.es_carpeta_del_kit(self.folder))
+        self.assertFalse(actualizar.is_kit_work_folder(self.folder))
 
 
 if __name__ == "__main__":
