@@ -19,7 +19,7 @@ import { messageForPerson } from "../../components/api-error-notice.tsx";
 import { copyText, videoLink } from "../../lib/share.ts";
 import { plural } from "./library-format.ts";
 import { folderDeleteText, folderName, newestFirst, parentOf, statusLabel } from "./library-model.ts";
-import type { AskName } from "./use-name-prompt.tsx";
+import type { AskName } from "../../../ui/prompt-dialog.tsx";
 import type { Selection } from "./use-selection.ts";
 
 /** One bulk change: the request, how it looks on the page meanwhile, and what to say when Felia accepts it. */

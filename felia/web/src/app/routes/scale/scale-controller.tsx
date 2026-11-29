@@ -34,7 +34,7 @@ import { useConfirm } from "../../../ui/confirm-dialog.tsx";
 import { animateArrival } from "./arrival.ts";
 import { copyToClipboard } from "./clipboard.ts";
 import { confirmForClaudeContent, confirmRepeatedContent, renderAllContent } from "./confirm-contents.tsx";
-import type { AskName } from "./name-dialog.tsx";
+import type { AskName } from "../../../ui/prompt-dialog.tsx";
 import type { ScaleConfirm } from "./scale-confirm.tsx";
 import {
   PROJECT_GROUPS,

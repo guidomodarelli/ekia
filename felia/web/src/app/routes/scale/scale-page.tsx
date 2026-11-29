@@ -9,7 +9,7 @@ import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
 import { BoardView } from "./board-view.tsx";
 import { ImporterDialog } from "./importer-dialog.tsx";
-import { useNameDialog } from "./name-dialog.tsx";
+import { useNamePrompt } from "../../../ui/prompt-dialog.tsx";
 import { PreviewDialog } from "./preview-dialog.tsx";
 import { ProjectZone } from "./project-zone.tsx";
 import { RequestSteps } from "./request-steps.tsx";
@@ -126,7 +126,7 @@ export function ScalePage() {
   const search = scaleRouteApi.useSearch();
   const navigate = scaleRouteApi.useNavigate();
   const { confirm, host: confirmHost } = useScaleConfirm();
-  const { askName, host: nameHost } = useNameDialog();
+  const { askName, nameDialog } = useNamePrompt();
   const controller = useScaleController({
     search,
     setAddress: (projectId) => void navigate({ search: projectId ? { p: projectId } : {}, replace: true }),
@@ -146,7 +146,7 @@ export function ScalePage() {
       <PreviewDialog />
       <ImporterDialog />
       {confirmHost}
-      {nameHost}
+      {nameDialog}
     </ScaleContext>
   );
 }

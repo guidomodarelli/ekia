@@ -1,11 +1,15 @@
 /**
- * Asking for a name (a new folder, renaming one) in Felia's own dialog. The name can be checked with the server before
- * the dialog closes: its error shows inside the dialog, under the field, and the dialog stays open.
+ * Asking for a name (a new folder, renaming a folder or a project) in Felia's own dialog, on {@link Dialog} and
+ * {@link TextInput}: the field starts with the current name, Enter accepts, Escape and «Cancelar» cancel. The name is
+ * checked before the dialog closes (also with the server): its problem shows under the field and the dialog stays
+ * open. The name comes back with its spaces collapsed («  Clientes   nuevos » → «Clientes nuevos»).
+ *
+ * The page calls {@link useNamePrompt} once and renders its `nameDialog`.
  */
 import { useId, useState, type ReactNode } from "react";
-import { Button } from "../../../ui/button.tsx";
-import { Dialog } from "../../../ui/dialog.tsx";
-import { TextInput } from "../../../ui/fields.tsx";
+import { Button } from "./button.tsx";
+import { Dialog } from "./dialog.tsx";
+import { TextInput } from "./fields.tsx";
 
 /** What the name dialog says and how it checks the name. */
 export interface NamePromptOptions {
@@ -16,8 +20,8 @@ export interface NamePromptOptions {
   placeholder?: string;
   /** The confirming button's label. */
   confirmLabel: string;
-  /** Runs before closing: an error text keeps it open and shows it, `null` accepts the name. */
-  check: (name: string) => Promise<string | null>;
+  /** Runs before closing: a problem's text keeps it open and shows it, `null` accepts the name. */
+  check: (name: string) => string | null | Promise<string | null>;
 }
 
 /** Asks for a name: resolves it (spaces collapsed) once `check` accepts it, or `null` when cancelled. */
@@ -28,12 +32,13 @@ interface PendingPrompt {
   answer: (name: string | null) => void;
 }
 
-/** Collapses spaces the way the old page did: «  Clientes   nuevos » → «Clientes nuevos». */
+/** Collapses spaces: «  Clientes   nuevos » → «Clientes nuevos». */
 export const tidyName = (raw: string): string => raw.replace(/\s+/g, " ").trim();
 
 function NamePromptDialog({ pending, onDone }: { pending: PendingPrompt; onDone: () => void }) {
   const { options } = pending;
   const inputId = useId();
+  const problemId = `${inputId}-problem`;
   const [name, setName] = useState(options.value ?? "");
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
@@ -85,12 +90,17 @@ function NamePromptDialog({ pending, onDone }: { pending: PendingPrompt; onDone:
           placeholder={options.placeholder}
           aria-label={options.title}
           aria-invalid={problem ? true : undefined}
+          aria-describedby={problem ? problemId : undefined}
           autoComplete="off"
           data-lpignore="true"
           data-1p-ignore=""
-          onChange={(event) => setName(event.currentTarget.value)}
+          className="w-full"
+          onChange={(event) => {
+            setName(event.currentTarget.value);
+            setProblem("");
+          }}
         />
-        <p className="min-h-5 text-[13px] text-destructive" role={problem ? "alert" : undefined}>
+        <p id={problemId} className="min-h-5 text-[13px] text-destructive" role={problem ? "alert" : undefined}>
           {problem}
         </p>
       </form>

@@ -47,7 +47,7 @@ import { SectionHeading } from "./section-heading.tsx";
 import { StatusFilters } from "./status-filters.tsx";
 import { TrashDialog } from "./trash-dialog.tsx";
 import { useLibraryActions } from "./use-library-actions.ts";
-import { useNamePrompt } from "./use-name-prompt.tsx";
+import { useNamePrompt } from "../../../ui/prompt-dialog.tsx";
 import { useSelection } from "./use-selection.ts";
 import { VideoGrid } from "./video-grid.tsx";
 import { VideoList } from "./video-list.tsx";
