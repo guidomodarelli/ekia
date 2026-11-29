@@ -807,10 +807,26 @@ async function watchPendingJobs(env) {
   } while (cursor && out.length < 30);
   return out;
 }
+// 29-11 · each video with Claude atento, the single source the review (/v/<id>) and the library read in GET /api/atento → videos:
+// A.videos = {<vid>: {estado, pedido, tomado, fin, motivo, nueva}} (instants in UTC ISO; nueva = id of the version Claude uploaded).
+//   pedido     → notifyWatch got that video (Hacer de nuevo or Aprobado, from the review, its status menu or the library)
+//   trabajando → the listener took it (escuchar handed it over) or progreso says Claude is on it (progreso.videos)
+//   listo | no_pudo → progreso with fin (ok false = no_pudo, with its motivo; the watcher also reports a job cut off halfway)
+// Turning the switch off drops the «pedido» ones (nobody will take them). Finished ones show for AT_VIDEO_DONE_MS; at most AT_MAX_VIDEOS.
+const AT_MAX_VIDEOS = 100, AT_VIDEO_DONE_MS = 24 * 3600e3, AT_VIDEO_ID = /^[a-f0-9]{10}$/;
+const isClaudeBusyWith = entry => !!entry && (entry.estado === "pedido" || entry.estado === "trabajando");
+function setVideoStates(A, vids, change) {   // change(previous entry or null, instant ISO) → the new entry
+  const at = new Date().toISOString(), V = { ...(A.videos || {}) };
+  for (const vid of vids) if (AT_VIDEO_ID.test(vid)) V[vid] = change(V[vid] || null, at);
+  const lastTouched = e => String(e.fin || e.tomado || e.pedido || "");
+  A.videos = Object.fromEntries(Object.entries(V).sort((a, b) => lastTouched(b[1]).localeCompare(lastTouched(a[1]))).slice(0, AT_MAX_VIDEOS));
+}
+const visibleVideoStates = (A, nowMs) => Object.fromEntries(Object.entries(A.videos || {}).filter(([, e]) => isClaudeBusyWith(e) || nowMs - Date.parse(e.fin || "") < AT_VIDEO_DONE_MS));
 function notifyWatch(env, ctx, items) {   // one change (or several) for the listener; with the switch off nothing is recorded
   const l = (Array.isArray(items) ? items : [items]).filter(x => x && AT_CHANGE_LABELS[x.tipo]), ms = Date.now();
   if (!l.length) return null;
-  const p = updateWatchState(env, A => { if (!A.prendido) return false; A.cambios = [...(A.cambios || []), ...l.map((x, i) => ({ ...x, ms: ms + i, titulo: String(x.titulo || "").replace(/\s+/g, " ").slice(0, 120) }))]; }).catch(() => null);
+  const p = updateWatchState(env, A => { if (!A.prendido) return false; A.cambios = [...(A.cambios || []), ...l.map((x, i) => ({ ...x, ms: ms + i, titulo: String(x.titulo || "").replace(/\s+/g, " ").slice(0, 120) }))];
+    setVideoStates(A, l.map(x => String(x.vid || "")), (_, at) => ({ estado: "pedido", pedido: at, tomado: null, fin: null, motivo: null, nueva: null })); }).catch(() => null);
   if (ctx && ctx.waitUntil) ctx.waitUntil(p);
   return p;
 }
@@ -823,16 +839,31 @@ async function watchRoute(req, env, url, user) {
     const P = A.progreso && (A.progreso.fin ? nowMs - A.progreso.fin < 2 * 3600e3 : working) ? A.progreso : null;
     // 29-11: felia.py just launched it and it has not asked yet: the card says «arrancando», not «no está corriendo»
     const starting = !listening && !working && !!A.arranca && nowMs - A.arranca < AT_STARTING_MS && !(A.latido > A.arranca);
-    return { prendido: !!A.prendido, escuchando: listening, trabajando: working, arrancando: starting, latido_hace: secondsAgo, claude: AT_CLAUDE_STATES.includes(A.claude) ? A.claude : null, progreso: P }; };
+    return { prendido: !!A.prendido, escuchando: listening, trabajando: working, arrancando: starting, latido_hace: secondsAgo, claude: AT_CLAUDE_STATES.includes(A.claude) ? A.claude : null, progreso: P, videos: visibleVideoStates(A, nowMs) }; };
   if (!sub && req.method === "PUT") {
     const b = await req.json().catch(() => ({})) || {}; if (typeof b.prendido !== "boolean") return json({ error: "Falta prendido (true o false)" }, 400);
     // 23-11 (a render requested with the switch off was left waiting): when turning it on, Claude also takes what was already waiting for Claude
     const pendingJobs = b.prendido ? await watchPendingJobs(env).catch(() => []) : [];
-    const A = await updateWatchState(env, A => { const previousValue = !!A.prendido; A.prendido = b.prendido; if (!b.prendido) A.cambios = [];
+    const A = await updateWatchState(env, A => { const previousValue = !!A.prendido; A.prendido = b.prendido;
+      if (!b.prendido) { A.cambios = []; A.videos = Object.fromEntries(Object.entries(A.videos || {}).filter(([, e]) => e.estado !== "pedido")); }   // 29-11: nobody will take those
       else if (!previousValue && pendingJobs.length) A.cambios = [...(A.cambios || []), ...pendingJobs.map((x, i) => ({ ...x, ms: nowMs + i }))]; });
     return A ? json(status(A)) : json({ error: "Se cruzaron dos cambios: probá de nuevo" }, 409);
   }
   if (!sub) return json(status((await readWatchState(env)).A));
+  // 29-11 · «Hacer de nuevo con Claude atento» (review): puts the video in «hacer de nuevo» and tells the listener, even if it already was
+  // (after «no pudo» the status stays «hacer de nuevo»). POST {vid} → status(A), with videos[vid].estado «pedido» · 409 off, busy or crossed
+  if (sub === "pedir" && req.method === "POST") {
+    const b = await req.json().catch(() => ({})) || {}, vid = String(b.vid || "");
+    if (!AT_VIDEO_ID.test(vid)) return json({ error: "Falta el video (vid)" }, 400);
+    const current = (await readWatchState(env)).A;
+    if (!current.prendido) return json({ error: "Claude atento está apagado: prendelo y probá de nuevo" }, 409);
+    if (isClaudeBusyWith((current.videos || {})[vid])) return json({ error: "Claude ya está con este video: esperá a que termine" }, 409);
+    const m = await editMeta(env, vid, m => { m.status = "hacer de nuevo"; });
+    if (!m) return json({ error: "Ese video ya no está en Felia" }, 404);
+    const A = await notifyWatch(env, null, { tipo: "hacer_de_nuevo", vid, titulo: m.title, skill: m.skill || null });
+    if (!A || !A.videos || !A.videos[vid] || A.videos[vid].estado !== "pedido") return json({ error: "Claude atento no recibió el pedido: probá de nuevo" }, 409);
+    return json(status(A));
+  }
   if (sub === "arranca" && req.method === "POST") {   // 29-11 · felia.py launched watcher.py
     const A = await updateWatchState(env, A => { A.arranca = nowMs; });
     return A ? json(status(A)) : json({ error: "Se cruzaron dos cambios: probá de nuevo" }, 409);
@@ -841,10 +872,15 @@ async function watchRoute(req, env, url, user) {
     const b = await req.json().catch(() => ({})) || {}, t = (x, m) => String(x || "").replace(/\s+/g, " ").trim().slice(0, m), n = x => +x > 0 ? Math.round(+x) : null;
     const P = { que: t(b.que, 120), pasos: (Array.isArray(b.pasos) ? b.pasos : []).slice(-15).map(x => t(x, 140)).filter(Boolean), empezo: n(b.empezo) || nowMs, fin: n(b.fin),
       ok: b.ok === true ? true : b.ok === false ? false : null, motivo: t(b.motivo, 200) || null, archivo: t(b.archivo, 300) || null,
-      video: /^https?:\/\/[\w\-./:?=&%#~+]+$/.test(String(b.video || "")) ? String(b.video).slice(0, 300) : null };
+      video: /^https?:\/\/[\w\-./:?=&%#~+]+$/.test(String(b.video || "")) ? String(b.video).slice(0, 300) : null,
+      videos: (Array.isArray(b.videos) ? b.videos : []).map(String).filter(x => AT_VIDEO_ID.test(x)).slice(0, 30) };   // 29-11: the videos of this job (watcher.py handle_job)
     const revealedVideoMatch = String(P.video || "").match(/\/v\/([a-f0-9]{10})/);   // 23-11 · where each video Claude made ended up («Mostrar en Finder» opens it directly)
     await updateWatchState(env, A => { A.progreso = P; A.trabajando = P.fin ? 0 : nowMs + 1;
-      if (P.fin && P.ok !== false && P.archivo && revealedVideoMatch) A.rutas = Object.fromEntries(Object.entries({ ...(A.rutas || {}), [revealedVideoMatch[1]]: P.archivo }).slice(-100)); });
+      if (P.fin && P.ok !== false && P.archivo && revealedVideoMatch) A.rutas = Object.fromEntries(Object.entries({ ...(A.rutas || {}), [revealedVideoMatch[1]]: P.archivo }).slice(-100));
+      // 29-11 · each video of the job: trabajando while there is no fin; then listo (with the new version, when the job was a single video) or no_pudo
+      const newVersion = revealedVideoMatch && P.videos.length === 1 && revealedVideoMatch[1] !== P.videos[0] ? revealedVideoMatch[1] : null;
+      setVideoStates(A, P.videos, (e, at) => !P.fin ? { ...(e || {}), estado: "trabajando", pedido: (e && e.pedido) || null, tomado: (e && e.tomado) || at, fin: null, motivo: null, nueva: null }
+        : { ...(e || {}), estado: P.ok === false ? "no_pudo" : "listo", tomado: (e && e.tomado) || null, fin: at, motivo: P.ok === false ? P.motivo : null, nueva: P.ok === false ? null : newVersion }); });
     return new Response("ok\n", { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
   }
   // 23-11 · «Mostrar en Finder» (video ⋯ menu and Claude atento card): the video's folder opens on the computer, with the file selected.
@@ -898,6 +934,7 @@ async function watchRoute(req, env, url, user) {
     if (!claudeChanged && !newChanges.length && A.latido && nowMs - A.latido < 20e3) return false;   // the heartbeat is saved every ~20 s (not on every poll)
     A.latido = nowMs; if (claudeState) A.claude = claudeState;
     if (newChanges.length) A.trabajando = nowMs + 1;   // it takes work: until it listens again, the page says «trabajando»
+    setVideoStates(A, newChanges.filter(c => c.vid && (A.videos || {})[c.vid] && A.videos[c.vid].estado === "pedido").map(c => c.vid), (e, at) => ({ ...e, estado: "trabajando", tomado: at }));   // 29-11: it took them
   }) || (await readWatchState(env)).A;
   const plainReply = t => new Response(t + "\n", { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
   if (!A.prendido) return plainReply(`dormir ${AT_SLEEP_SECONDS}\nEl switch «Claude atento» está apagado en Felia: el escucha espera sin hacer nada hasta que lo prendas (en Contenido a escala).`);
@@ -1112,7 +1149,7 @@ export default {
         if (!m) return;
         if (act === "status" && AT_STATUS_TYPES[m.status] && m.status !== previousValue && notices.length < 25) notices.push({ tipo: AT_STATUS_TYPES[m.status], vid: m.vid, titulo: m.title, skill: m.skill || null });
       }));
-      if (notices.length) notifyWatch(env, ctx, notices);   // 21-11: «Claude atento»
+      if (notices.length) await notifyWatch(env, ctx, notices);   // 21-11: «Claude atento» · 29-11: saved before answering (videos[vid] «pedido»)
       return json({ ok: true, n: vids.length });
     }
     if (p === "/api/log" && req.method === "POST") {
@@ -1197,7 +1234,7 @@ export default {
         if ("ajustes" in b) { const a = b.ajustes && typeof b.ajustes === "object" ? b.ajustes : {}, o = m.ajustes || {}; m.ajustes = {}; for (const k of ["tx", "com", "dl"]) m.ajustes[k] = typeof a[k] === "boolean" ? a[k] : o[k] !== false; }
       });
       if (!m) return json({ error: "no existe" }, 404);
-      if ("status" in b && AT_STATUS_TYPES[m.status] && m.status !== previousValue) notifyWatch(env, ctx, { tipo: AT_STATUS_TYPES[m.status], vid: m.vid, titulo: m.title, skill: m.skill || null });   // 21-11: «Claude atento»
+      if ("status" in b && AT_STATUS_TYPES[m.status] && m.status !== previousValue) await notifyWatch(env, ctx, { tipo: AT_STATUS_TYPES[m.status], vid: m.vid, titulo: m.title, skill: m.skill || null });   // 21-11: «Claude atento»
       return json(m);
     }
     // ---- comment dictation: short audio → text with Whisper (free on Workers AI) ----

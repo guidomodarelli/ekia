@@ -39,6 +39,19 @@
   .vc:hover .tool,.vc:focus-within .tool,body.selecting .vc .ck{opacity:1}
   .vc.sel .ck{background:#6c58e6;border-color:#6c58e6}.vc.sel .ck svg{opacity:1}
   .vc.sel .th{box-shadow:0 0 0 3px #6c58e6;border-color:#6c58e6}
+  /* 29-11 · each video with Claude atento: a status line (light + short text), no box; in the list, next to the name */
+  .atv{--c:#D97706;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:6px;min-width:0;font:500 12px/1.3 'Bricolage Grotesque',system-ui,sans-serif;color:#92400E}
+  .atv>i{flex:none;width:7px;height:7px;border-radius:50%;background:var(--c)}
+  .atv.pedido>i,.atv.trabajando>i{animation:atvLatido 2s ease-out infinite}
+  .atv.listo{--c:#16A34A;color:#15803D}.atv.no_pudo{--c:#DC2626;color:#B91C1C}
+  .atv .atvL{padding:0;border:0;background:none;font:600 12px 'Bricolage Grotesque',system-ui,sans-serif;color:#15803D;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+  .atv .atvL[hidden]{display:none}
+  /* in the list the name comes first: the state only takes what is left (the light always shows; the full text is in its tooltip) */
+  .lrow .lnm{flex:0 1 auto;min-width:6em}
+  .lrow .atv{flex:0 1 auto;min-width:7px;margin:0 0 0 auto;flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
+  .lrow .atv .atvT{overflow:hidden;text-overflow:ellipsis}.lrow .atv .atvL{display:none}
+  @keyframes atvLatido{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 55%,transparent)}70%,100%{box-shadow:0 0 0 6px transparent}}
+  @media (prefers-reduced-motion:reduce){.atv>i{animation:none!important}}
   .vc .pinned{position:absolute;right:8px;top:8px;display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:7px;background:#6c58e6;color:#fff;box-shadow:0 2px 6px rgba(108,88,230,.35)}
   .vc .pinned svg{width:15px;height:15px}
   .vc:hover .pinned,.vc:focus-within .pinned{opacity:0}

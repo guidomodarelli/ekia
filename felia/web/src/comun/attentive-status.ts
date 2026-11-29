@@ -6,13 +6,34 @@
  * the watcher found out about Claude Code on the computer (`claude`).
  */
 
-/** `GET /api/atento` (only the fields the card reads). */
+/**
+ * Where one video stands with «Claude atento» (`GET /api/atento` → `videos[vid]`, kept by `_worker.js`):
+ * `pedido` (you pressed Hacer de nuevo, Claude has not taken it yet) · `trabajando` (Claude took it) ·
+ * `listo` (Claude finished) · `no_pudo` (Claude failed or was cut off).
+ */
+export type VideoAttentiveState = "pedido" | "trabajando" | "listo" | "no_pudo";
+
+/** `GET /api/atento` → `videos[vid]`. The instants are UTC ISO strings; `nueva` is the id of the version Claude uploaded. */
+export interface VideoAttentiveEntry {
+  estado: VideoAttentiveState;
+  pedido?: string | null;
+  tomado?: string | null;
+  fin?: string | null;
+  motivo?: string | null;
+  nueva?: string | null;
+}
+
+/** `GET /api/atento` (only the fields the pages read). */
 export interface AttentiveResponse {
   prendido?: boolean;
   escuchando?: boolean;
   trabajando?: boolean;
   arrancando?: boolean;
   claude?: "listo" | "falta_autorizar" | "no_instalado" | null;
+  /** What Claude is doing now (or did last): its steps and the videos of that job. */
+  progreso?: { pasos?: string[]; videos?: string[]; fin?: number | null } | null;
+  /** Each video's state with Claude atento, by video id. */
+  videos?: Record<string, VideoAttentiveEntry>;
 }
 
 /**
@@ -83,4 +104,109 @@ export function describeAttentive(response: AttentiveResponse | null | undefined
   }
   if (response.arrancando) return { estado: "arranca", ...ATTENTIVE_TEXTS.arranca };
   return { estado: "sin", ...ATTENTIVE_TEXTS.sin };
+}
+
+/**
+ * What the review (`/v/<id>`) and the library say about one video with Claude atento: the main button, the line under
+ * it and the chip on each video. `chip` is the short one (library), `titulo` and `detalle` the review's.
+ */
+export const VIDEO_ATTENTIVE_TEXTS = {
+  boton: "Hacer de nuevo con Claude atento",
+  botonOcupado: "Claude ya está con este video",
+  comentarNoAlcanza: "Comentar solo no le avisa a Claude: cuando termines, apretá «Hacer de nuevo con Claude atento».",
+  pedidoSinEscucha: "Claude atento no está corriendo en esta compu: lo toma apenas vuelva.",
+  noRecibio: "Claude atento no recibió el pedido: probá de nuevo.",
+  pedido: {
+    chip: "Pedido a Claude",
+    titulo: "Recibido: Claude va a corregir este video",
+    detalle: "Lo toma en unos segundos. Podés cerrar la página.",
+  },
+  trabajando: {
+    chip: "Claude trabajando",
+    titulo: "Claude está corrigiendo este video",
+    detalle: "Cuando termine, la versión nueva aparece acá y en la biblioteca.",
+  },
+  listo: {
+    chip: "Listo de Claude",
+    titulo: "Listo: Claude subió la versión nueva",
+    sinVersion: "Listo: Claude terminó, sin versión nueva",
+    detalle: "Quedó en Revisar para que la mires.",
+    verVersion: "Ver la versión nueva",
+  },
+  no_pudo: {
+    chip: "Claude no pudo",
+    titulo: "Claude no pudo corregir este video",
+    detalle: "Probá de nuevo o pedíselo a Claude en un chat.",
+  },
+} as const;
+
+/** One video's state with Claude atento, ready to show. `nueva` is the link to the new version; `ocupado`: Claude has it. */
+export interface VideoAttentiveDescription {
+  estado: VideoAttentiveState;
+  chip: string;
+  titulo: string;
+  detalle: string;
+  nueva: string | null;
+  ocupado: boolean;
+}
+
+/**
+ * Whether the review offers «Hacer de nuevo con Claude atento» instead of «Copiar para Claude»: the switch is on,
+ * something is listening on the computer (or already working, it takes it next) and Claude can work.
+ */
+export function canAskAttentive(response: AttentiveResponse | null | undefined): boolean {
+  const { estado } = describeAttentive(response);
+  return estado === "vivo" || estado === "trab";
+}
+
+/**
+ * One video's state with Claude atento, or `null` if nothing was asked for it (or the server sent a state it does
+ * not know).
+ *
+ * @param response what `GET /api/atento` answered.
+ * @param vid the video id.
+ */
+export function describeVideoAttentive(
+  response: AttentiveResponse | null | undefined,
+  vid: string,
+): VideoAttentiveDescription | null {
+  const entry = response?.videos?.[vid];
+  if (!entry) return null;
+  const busy = { ocupado: true, nueva: null };
+  switch (entry.estado) {
+    case "pedido": {
+      const texts = VIDEO_ATTENTIVE_TEXTS.pedido;
+      const notListening = describeAttentive(response).estado === "sin";
+      return {
+        estado: "pedido",
+        ...busy,
+        ...texts,
+        detalle: notListening ? VIDEO_ATTENTIVE_TEXTS.pedidoSinEscucha : texts.detalle,
+      };
+    }
+    case "trabajando": {
+      const texts = VIDEO_ATTENTIVE_TEXTS.trabajando,
+        progress = response?.progreso;
+      const steps = progress && !progress.fin && progress.videos?.includes(vid) ? progress.pasos || [] : [];
+      return { estado: "trabajando", ...busy, ...texts, detalle: steps[steps.length - 1] || texts.detalle };
+    }
+    case "listo": {
+      const { chip, titulo, sinVersion, detalle } = VIDEO_ATTENTIVE_TEXTS.listo;
+      const newVersion = entry.nueva ? `/v/${entry.nueva}` : null;
+      return {
+        estado: "listo",
+        ocupado: false,
+        chip,
+        titulo: newVersion ? titulo : sinVersion,
+        detalle,
+        nueva: newVersion,
+      };
+    }
+    case "no_pudo": {
+      const texts = VIDEO_ATTENTIVE_TEXTS.no_pudo;
+      return { estado: "no_pudo", ocupado: false, nueva: null, ...texts, detalle: entry.motivo || texts.detalle };
+    }
+    default:
+      return null;
+  }
 }
