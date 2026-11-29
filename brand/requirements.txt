@@ -1,0 +1,6 @@
+# Lo que usa brand/generar_logos.py. Se instala en el Python del kit (dentro del proyecto, no en la compu):
+#   uv/uv.exe pip install --python python/Scripts/python.exe -r brand/requirements.txt
+fonttools==4.60.1   # instancia Geist al peso del logo y pasa las letras a curvas
+brotli==1.2.1       # lo pide fonttools para leer fuentes comprimidas
+uharfbuzz==0.53.2   # el kerning de la fuente, igual que en un navegador
+pillow==12.3.0      # los PNG del ícono para el celu

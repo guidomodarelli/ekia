@@ -1,10 +1,23 @@
-"""Rutas comunes del kit Editar con IA. Todo vive en ~/editar-con-ia (lo arma el instalador). Funciona en Mac y en Windows."""
+"""Rutas comunes del kit ekia. Funciona en Mac, Windows y Linux, viva donde viva la carpeta del kit."""
 import os, shutil, subprocess, sys
 
 ES_WINDOWS = os.name == "nt"
 ES_MAC = sys.platform == "darwin"
 ES_LINUX = sys.platform.startswith("linux")
-EIA = os.path.expanduser("~/editar-con-ia")
+
+
+def carpeta_del_kit():
+    """La raíz del kit: `EKIA_HOME` si está definida; si no, la carpeta que contiene `herramientas/`.
+
+    Se deduce de este archivo para que renombrar o mover el kit (pasó de ~/editar-con-ia a ~/ekia) no lo rompa.
+    """
+    elegida = os.environ.get("EKIA_HOME")
+    if elegida:
+        return os.path.abspath(os.path.expanduser(elegida))
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+EIA = carpeta_del_kit()
 BIN = os.path.join(EIA, "bin")
 NOMBRE_MODELO = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"
 # En Windows el transcriptor no abre rutas con acentos (C:\Users\María): en ese caso el modelo va a una carpeta sin acentos.
@@ -14,7 +27,7 @@ else:
     MODELO = os.path.join(EIA, "modelo", NOMBRE_MODELO)
 FUENTES = os.path.join(EIA, "fuentes")
 HERRAMIENTAS = os.path.join(EIA, "herramientas")
-DOOM = os.path.join(EIA, "doom")
+FELIA = os.path.join(EIA, "felia")
 
 # En Windows la consola no siempre es UTF-8: sin esto, un ✔ o un acento rompen el programa.
 for _s in (sys.stdout, sys.stderr):
@@ -74,4 +87,4 @@ def entorno():
 
 def wrangler(*args):
     """Comando para correr wrangler, igual en Mac y en Windows."""
-    return [node(), os.path.join(DOOM, "node_modules", "wrangler", "bin", "wrangler.js"), *args]
+    return [node(), os.path.join(FELIA, "node_modules", "wrangler", "bin", "wrangler.js"), *args]

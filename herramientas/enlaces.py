@@ -1,7 +1,7 @@
 """Enlaces: links cortos que sacan a la persona de Instagram y abren la app de YouTube o el navegador del teléfono.
 
 Para abrirse desde el celular tienen que estar en internet: se publican en la cuenta gratis de Cloudflare de cada alumno,
-sin tarjeta, y se administran desde la página Enlaces de DOOM. Tus videos no se publican: esto es solo para los links.
+sin tarjeta, y se administran desde la página Enlaces de Felia. Tus videos no se publican: esto es solo para los links.
 
   python enlaces.py publicar [--nombre mis-enlaces] [--cuenta ID]
       Abre Cloudflare en el navegador si hace falta (crear cuenta o entrar, y apretar «Allow»), crea todo y lo publica.
@@ -18,14 +18,14 @@ Si responde con código 3 es que tu Cloudflare tiene varias cuentas: hay que ele
 import argparse, json, os, re, secrets, ssl, subprocess, sys, time, unicodedata, urllib.error, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ff, doom
+import ff, felia
 import certifi
 
 D = os.path.join(ff.EIA, "enlaces")
 CONFIG = os.path.join(D, "config.json")
 POR_ACTUALIZAR = os.path.join(D, ".por-actualizar")   # lo deja el instalador cuando la versión nueva del kit trae cambios para tus enlaces
 BASE_DATOS = "enlaces-editar-con-ia"
-VARS = os.path.join(ff.DOOM, ".dev.vars")
+VARS = os.path.join(ff.FELIA, ".dev.vars")
 _ctx = ssl.create_default_context(cafile=certifi.where())
 
 
@@ -148,7 +148,7 @@ def desplegar(nombre, cuenta):
     return r.stdout
 
 
-def pedir_publico(url, ua="Mozilla/5.0 (Macintosh) kit-editar-con-ia", seguir=True):
+def pedir_publico(url, ua="Mozilla/5.0 (Macintosh) ekia", seguir=True):
     class SinSeguir(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, *a, **k):
             return None
@@ -174,23 +174,23 @@ def esperar_sitio(url):
     return False
 
 
-def conectar_doom(url, clave):
-    """Le dice a tu DOOM dónde están tus enlaces, y lo reinicia para que lo tome."""
+def conectar_felia(url, clave):
+    """Le dice a tu Felia dónde están tus enlaces, y lo reinicia para que lo tome."""
     lineas = []
     if os.path.exists(VARS):
         lineas = [l for l in open(VARS, encoding="utf-8").read().splitlines() if not l.startswith(("ENLACES_URL=", "ENLACES_TOKEN="))]
     lineas += [f'ENLACES_URL="{url}"', f'ENLACES_TOKEN="{clave}"']
     with open(VARS, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lineas) + "\n")
-    if doom.anda():
-        doom.cerrar()
+    if felia.anda():
+        felia.cerrar()
         time.sleep(1)
-    doom.asegurar()
+    felia.asegurar()
 
 
 def probar(url):
-    """Prueba de punta a punta: crea un link desde DOOM, lo abre como lo haría un teléfono desde Instagram y lo borra."""
-    doom.pedir("POST", "/api/links", {"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "slug": "prueba-del-kit", "title": "Prueba del kit"})
+    """Prueba de punta a punta: crea un link desde Felia, lo abre como lo haría un teléfono desde Instagram y lo borra."""
+    felia.pedir("POST", "/api/links", {"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "slug": "prueba-del-kit", "title": "Prueba del kit"})
     try:
         estado, h, _ = pedir_publico(url + "/l/prueba-del-kit", seguir=False)
         if estado != 302 or "youtube.com" not in (h.get("location") or ""):
@@ -200,7 +200,7 @@ def probar(url):
             sys.exit("✗ El link de prueba no saltó a la app desde Instagram.")
         print("✔ Probado: el link abre el navegador, y desde Instagram salta a la app de YouTube.")
     finally:
-        doom.pedir("DELETE", "/api/links/prueba-del-kit")
+        felia.pedir("DELETE", "/api/links/prueba-del-kit")
 
 
 def publicar(nombre, cuenta_pedida):
@@ -230,12 +230,12 @@ def publicar(nombre, cuenta_pedida):
     guardar_config({"proyecto": nombre, "cuenta": cuenta, "url": url, "clave": clave, "base": id_datos})
     if not esperar_sitio(url):
         sys.exit(f"✗ Publiqué, pero {url} todavía no responde. Probá de nuevo en unos minutos: corré este mismo comando.")
-    conectar_doom(url, clave)
+    conectar_felia(url, clave)
     probar(url)
     if os.path.exists(POR_ACTUALIZAR):   # recién publicados con la versión del kit que está instalada
         os.remove(POR_ACTUALIZAR)
     print(f"✔ Tus enlaces están publicados en {url}")
-    print(f"  Los administrás desde {doom.BASE}/enlaces")
+    print(f"  Los administrás desde {felia.BASE}/enlaces")
 
 
 
@@ -278,8 +278,8 @@ def quitar():
         lineas = [l for l in open(VARS, encoding="utf-8").read().splitlines() if not l.startswith(("ENLACES_URL=", "ENLACES_TOKEN="))]
         with open(VARS, "w", encoding="utf-8", newline="\n") as f:
             f.write("\n".join(lineas) + "\n")
-    if doom.anda():
-        doom.cerrar()
+    if felia.anda():
+        felia.cerrar()
     print("✔ Borrados de tu cuenta de Cloudflare.")
 
 

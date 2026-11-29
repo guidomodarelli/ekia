@@ -1,0 +1,313 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><script src="/comun.js"></script><link rel="stylesheet" href="/fuentes.css"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Enlaces | Felia</title><link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/tw.css">
+<style>
+  .lk{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;padding:18px 20px;border:1px solid var(--line,#d7d6e4);border-radius:12px;background:#fff}
+  .lk+.lk{margin-top:12px}
+  .lk.open{border-color:#121215}
+  .lk .ico{flex:none;width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:#ebebf3}
+  .lk .main{min-width:0;flex:1}
+  .lk .hd{display:block;max-width:100%;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+  .lk .hd:hover .name{text-decoration:underline}
+  .lk .name{display:block;font-weight:600;font-size:16px;color:#111;word-break:break-all}
+  .lk .sub{display:block;margin-top:2px;font-size:13.5px;color:#4b4a59;word-break:break-all}
+  .lk .dest{margin-top:4px;font-size:13px;color:#5e5c6e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lk .meta{margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-family:'Bricolage Grotesque',system-ui,sans-serif;font-size:11px;letter-spacing:0;text-transform:none;color:#7a798d}
+  .lk .mt{padding:0;border:0;background:none;font:inherit;letter-spacing:inherit;text-transform:inherit;color:#6c58e6;cursor:pointer}
+  .lk .mt i{display:inline-block;font-style:normal;transition:transform .15s}.lk.open .mt i{transform:rotate(180deg)}
+  .lk .side{flex:none;text-align:right}
+  .lk .num{font-size:26px;font-weight:600;line-height:1}
+  .lk .acts{margin-top:10px;display:flex;align-items:center;gap:6px;justify-content:flex-end}
+  .ib{width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #d7d6e4;border-radius:8px;background:#fff;color:#111;cursor:pointer}
+  .ib:hover{border-color:#111}.ib.del:hover{color:#e5484d;border-color:#e5484d}
+  .ib svg{width:16px;height:16px}
+  .cpb{height:40px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;border:0;border-radius:8px;background:#121215;color:#f1f0f7;font-size:14px;font-weight:500;white-space:nowrap;cursor:pointer}
+  .cpb:hover{background:#000}.cpb svg{width:17px;height:17px}
+  .chip{display:inline-block;padding:2px 8px;border-radius:5px;background:#DCFCE7;color:#15803D}
+  .pre{display:flex;align-items:center;border:1px solid #d7d6e4;border-radius:6px;background:#fff;overflow:hidden}
+  .pre span{padding:0 4px 0 12px;color:#7a798d;font-size:14px;white-space:nowrap}
+  .pre input{border:0!important;flex:1;min-width:0;padding-left:0}
+  .how{margin-top:18px;font-size:14px;line-height:1.55;color:#5e5c6e;max-width:720px}
+  .fl{display:block;margin:16px 0 6px;font-size:13px;font-weight:500;color:#121215}
+  .sheet>.fl:first-of-type{margin-top:0}
+  .fl span{font-weight:400;color:#7a798d}
+  .hint{margin-top:6px;font-size:12.5px;line-height:1.45;color:#7a798d}
+  .hint b{font-weight:500;color:#121215}
+  /* métricas */
+  .stats{flex-basis:100%;min-width:0;margin-top:2px;padding-top:18px;border-top:1px solid #d7d6e4}
+  .st-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+  .rng{display:inline-flex;border:1px solid #d7d6e4;border-radius:8px;overflow:hidden;background:#fff}
+  .rng button{padding:6px 12px;border:0;background:none;font-size:13px;color:#4b4a59;cursor:pointer}
+  .rng button+button{border-left:1px solid #d7d6e4}
+  .rng button.on{background:#121215;color:#f1f0f7}
+  .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+  .kpi{min-width:0;padding:12px 14px;border:1px solid #d7d6e4;border-radius:10px;background:#f8f7fb}
+  .kpi span{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-size:10.5px;letter-spacing:0;text-transform:none;color:#7a798d}
+  .kpi b{display:block;margin-top:4px;font-size:26px;font-weight:600;line-height:1.1}
+  .kpi small{display:block;margin-top:3px;font-size:12px;line-height:1.35;color:#5e5c6e}
+  .charts{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;margin-top:10px}
+  .bx{min-width:0;padding:12px 14px;border:1px solid #d7d6e4;border-radius:10px;background:#fff}
+  .bx h4{margin:0 0 10px;font-family:'Bricolage Grotesque',system-ui,sans-serif;font-size:10.5px;font-weight:400;letter-spacing:0;text-transform:none;color:#7a798d}
+  .cols{display:flex;align-items:flex-end;gap:3px;height:110px}
+  .cols i{flex:1;min-width:2px;border-radius:3px 3px 0 0;background:#6c58e6}
+  .cols i.z{height:2px!important;background:#d7d6e4}
+  .axis{display:flex;justify-content:space-between;margin-top:6px;font-family:'Bricolage Grotesque',system-ui,sans-serif;font-size:10px;color:#7a798d}
+  .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+  .br{position:relative;display:flex;justify-content:space-between;gap:10px;padding:5px 8px;border-radius:6px;font-size:13.5px;overflow:hidden}
+  .br+.br{margin-top:2px}
+  .br::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);background:#eeecfd}
+  .br span,.br b{position:relative}
+  .br span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .br b{flex:none;font-weight:600;font-variant-numeric:tabular-nums}
+  .br em{font-style:normal;font-weight:400;color:#7a798d}
+  .note{margin-top:12px;font-size:12.5px;line-height:1.45;color:#7a798d}
+  /* placa con QR: miniatura en la tarjeta y visor a pantalla completa para compartir en una llamada */
+  .lk .placa{display:flex;align-items:center;gap:14px;max-width:100%;margin-top:12px;padding:8px 14px 8px 8px;border:1px solid #d7d6e4;border-radius:10px;background:#f8f7fb;font:inherit;text-align:left;cursor:pointer}
+  .lk .placa:hover{border-color:#121215}
+  .lk .placa img{flex:none;width:160px;max-width:40vw;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:#eee}
+  .lk .placa span{min-width:0;font-size:13.5px;line-height:1.4;color:#4b4a59}
+  .lk .placa b{display:block;font-weight:600;color:#121215}
+  @media (max-width:640px){.lk .placa{flex-direction:column;align-items:stretch;padding:8px}.lk .placa img{width:100%;max-width:none}.lk .placa span{padding:0 4px 4px}}
+  #viewer{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:#000;cursor:zoom-out}
+  #viewer[hidden]{display:none}
+  #viewer img{width:100%;height:100%;object-fit:contain}
+  #viewer .x{position:fixed;top:14px;right:14px;padding:8px 14px;border:0;border-radius:8px;background:rgba(255,255,255,.14);color:#fff;font-size:13px;cursor:pointer}
+  @media (max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.charts{grid-template-columns:1fr}.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  /* celular: clics e íconos en una fila y "Copiar link" grande, a todo el ancho, abajo */
+  @media (max-width:640px){.lk .side{width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:10px;text-align:left}.lk .side>div:first-child{margin-right:auto}.lk .acts{display:contents}.cpb{order:2;flex:1 1 100%;height:52px;font-size:16px;border-radius:10px}.ib{width:44px;height:44px}.grid3{grid-template-columns:1fr}}
+</style></head>
+<body class="min-h-screen">
+<div class="mx-auto flex min-h-screen max-w-[1600px]">
+  <aside class="sticky top-0 hidden h-screen w-60 flex-none flex-col border-r border-line px-5 py-6 md:flex">
+    <a href="/" class="mb-10 block"><img src="/logo.svg" alt="felia" class="h-7"></a>
+    <p class="label mb-2">Espacio</p>
+    <a href="/" class="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium text-ink-soft hover:text-ink">
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9.5 4.5 2.5-4.5 2.5z"/></svg>Biblioteca</a>
+    <!-- preproduccion --><a href="/preproduccion" class="mt-1 flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium text-ink-soft hover:text-ink">
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h9l4 4V20a.5.5 0 0 1-.5.5h-12A.5.5 0 0 1 6 20z"/><path d="M9 11h7M9 14.5h7M9 18h4"/></svg>Guiones<span style="margin-left:auto;font:500 9.5px 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:0;text-transform:none;background:#6c58e6;color:#fff;border-radius:4px;padding:2px 6px">Nuevo</span></a>
+    <!-- estudio --><a href="/estudio" class="mt-1 flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium text-ink-soft hover:text-ink">
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9.5h18M10 9.5V21"/></svg>Estudio<span style="margin-left:auto;font:500 9.5px 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:0;text-transform:none;background:#6c58e6;color:#fff;border-radius:4px;padding:2px 6px">Nuevo</span></a><!-- /estudio -->
+    <a href="/enlaces" class="mt-1 flex items-center gap-2.5 rounded-md bg-white px-2.5 py-2 text-sm font-medium shadow-card">
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Enlaces</a>
+    <a href="/youtube" class="mt-1 flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium text-ink-soft hover:text-ink">
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="m10 9 5 3-5 3z"/></svg>YouTube</a>
+    <a href="/escala" class="mt-1 flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium text-ink-soft hover:text-ink">
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="9" width="6" height="6" rx="1.5"/><rect x="15" y="3" width="6" height="5" rx="1.5"/><rect x="15" y="9.5" width="6" height="5" rx="1.5"/><rect x="15" y="16" width="6" height="5" rx="1.5"/><path d="M9 12h3m0 0V5.5h3M12 12h3m-3 0v6.5h3"/></svg>Contenido a escala</a>
+  </aside>
+
+  <div class="min-w-0 flex-1">
+    <header class="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-paper/90 px-5 py-3 backdrop-blur md:px-10">
+      <a href="/" class="md:hidden"><img src="/icon.svg" alt="felia" class="h-8 w-8 rounded-md"></a>
+      <label class="flex max-w-md flex-1 items-center gap-2 rounded-md border border-line bg-white px-3 text-ink-mute focus-within:border-ink">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="q" class="w-full border-0 bg-transparent px-0 py-2 focus:border-0" placeholder="Buscar enlaces" autocomplete="off" data-lpignore="true" data-1p-ignore></label>
+      <div class="ml-auto flex items-center gap-3">
+        <button class="btn-ink" id="newBtn">+ Nuevo enlace</button>
+      </div>
+    </header>
+
+    <main class="px-5 pb-20 pt-10 md:px-10">
+      <div class="flex items-end justify-between border-b border-line pb-5">
+        <div><p class="label">Enlaces</p><h1 class="mt-1 font-serif text-5xl leading-none tracking-tight">Tus enlaces</h1></div>
+        <p class="font-mono text-xs text-ink-mute" id="sub"></p>
+      </div>
+      <p class="how">Links cortos que <b>sacan a la persona de Instagram</b>: los de YouTube abren la app de YouTube y el resto se abre en el navegador del teléfono (Safari o Chrome), aunque toquen el link desde un mensaje directo, una historia o la bio. Los podés editar sin que cambie el link. Tocá el nombre de un enlace para ver sus métricas.</p>
+      <div id="list" class="mt-8"></div>
+      <div id="empty" hidden class="mt-10 rounded-xl border border-dashed border-line px-6 py-20 text-center">
+        <h2 class="font-serif text-4xl">Creá tu primer enlace</h2>
+        <p class="mt-2 text-ink-soft">Tocá “Nuevo enlace” y pegá el link de YouTube (o cualquier otro).</p>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="modal" id="form" hidden><div class="sheet">
+  <p class="label" id="fLabel">Nuevo enlace</p><h2 class="mb-5 mt-1 font-serif text-3xl" id="fTitle">¿A dónde lleva?</h2>
+  <label class="fl" for="url">Link de destino</label>
+  <input id="url" class="w-full" placeholder="https://youtu.be/…" autocomplete="off" data-lpignore="true" data-1p-ignore data-form-type="other">
+  <p class="hint">Ejemplo: el link de tu video de YouTube, de tu WhatsApp o de cualquier página.</p>
+  <div id="slugWrap">
+    <label class="fl" for="slug">Cómo termina tu link <span>(opcional)</span></label>
+    <div class="pre"><span id="slugPre">/l/</span><input id="slug" placeholder="podcast1" autocapitalize="off" autocomplete="off" data-lpignore="true" data-1p-ignore data-form-type="other"></div>
+    <p class="hint" id="slugHint"></p>
+  </div>
+  <label class="fl" for="ltitle">Nombre <span>(opcional, solo lo ves vos)</span></label>
+  <input id="ltitle" class="w-full" placeholder="Ej: Podcast 1 para el DM" autocomplete="off" data-lpignore="true" data-1p-ignore data-form-type="other">
+  <label class="fl" for="placa">Placa con QR <span>(opcional, para mostrar en una llamada)</span></label>
+  <input id="placa" type="file" accept="image/png,image/jpeg,image/webp" class="w-full">
+  <p class="hint" id="placaHint"></p>
+  <p id="ferr" class="mt-2 min-h-[18px] text-[13px] text-rec"></p>
+  <div class="mt-4 flex justify-end gap-2"><button class="btn-line" id="fCancel">Cancelar</button><button class="btn-ink" id="fSave">Crear enlace</button></div>
+</div></div>
+
+<div id="viewer" hidden><img alt="Placa con QR"><button class="x" type="button">Cerrar (Esc)</button></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const tok = localStorage.getItem("felia_token") || "";
+const api = (p, o = {}) => fetch(p, { ...o, headers: { ...(o.headers || {}), authorization: "Bearer " + tok, "content-type": "application/json" } });
+const toast = t => { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2500); };
+const ago = d => { const s = (Date.now() - new Date(d)) / 1000; if (s < 3600) return `hace ${Math.max(1, Math.round(s / 60))} min`; if (s < 86400) return `hace ${Math.round(s / 3600)} h`; const x = Math.round(s / 86400); return x < 30 ? `hace ${x} día${x > 1 ? "s" : ""}` : `hace ${Math.round(x / 30)} mes${x >= 60 ? "es" : ""}`; };
+let BASE = "", host = "";
+const short = L => `${BASE}/l/${L.slug}`;
+const isYT = u => /(^|\.)youtube\.com\/|youtu\.be\//.test(u);
+const IC = {
+  copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg>',
+  open: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+  edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+  del: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>',
+  yt: '<svg viewBox="0 0 24 24" width="22" height="22"><rect x="2" y="5" width="20" height="14" rx="4" fill="#FF0033"/><path d="m10 9 5 3-5 3z" fill="#fff"/></svg>',
+  web: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#111" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>'
+};
+let all = [], editing = null;
+const openSet = new Set(), cache = {}, rangeOf = {};
+
+async function boot() {
+  if (!tok) { location.href = "/"; return; }
+  const c = await (await api("/api/enlaces-config")).json();
+  if (!c.url) {   // todavía no están publicados: los publica Claude en la cuenta de Cloudflare del alumno
+    $("#newBtn").hidden = true; $("#empty").hidden = false; $("#sub").textContent = "SIN PUBLICAR";
+    $("#empty").innerHTML = `<h2 class="font-serif text-4xl">Publicá tus enlaces</h2><p class="mt-2 text-ink-soft">Para abrirse desde el celular tienen que estar en internet. Escribile a Claude: <b>publicá mis enlaces</b>. Te guía con botones y usa una cuenta gratis de Cloudflare, sin tarjeta.</p>`;
+    return;
+  }
+  BASE = c.url; host = new URL(c.url).host; $("#slugPre").textContent = host + "/l/";
+  const r = await api("/api/links"); if (r.status === 401) { location.href = "/"; return; }
+  if (!r.ok) { const e = await r.json().catch(() => ({})); toast(e.error || "No pude conectarme con tus enlaces. Revisá internet."); all = []; render(); return; }
+  all = await r.json(); render();
+}
+function render() {
+  const q = $("#q").value.toLowerCase(), items = all.filter(L => (L.slug + " " + L.url + " " + (L.title || "")).toLowerCase().includes(q));
+  $("#list").innerHTML = ""; $("#empty").hidden = all.length > 0; $("#sub").textContent = `${all.length} ENLACE${all.length === 1 ? "" : "S"}`;
+  for (const L of items) {
+    const d = document.createElement("div"); d.className = "lk";
+    d.innerHTML = `<div class="ico">${isYT(L.url) ? IC.yt : IC.web}</div>
+      <div class="main"><button class="hd" title="Ver métricas"><span class="name"></span><span class="sub"></span></button><div class="dest"></div>
+        <div class="meta"><span class="chip">${isYT(L.url) ? "Abre la app de YouTube" : "Abre el navegador"}</span><span>${ago(L.created)}</span>${L.inapp ? `<span>${L.inapp} desde Instagram</span>` : ""}<button class="mt">Métricas <i>▾</i></button></div>${L.placa ? `<button class="placa" title="Mostrar a pantalla completa"><img alt="" loading="lazy"><span><b>Placa con QR</b>Tocá para mostrarla a pantalla completa y compartirla en la llamada.</span></button>` : ""}</div>
+      <div class="side"><div><div class="num">${L.clicks || 0}</div><div class="font-mono text-[11px] uppercase tracking-wider text-ink-mute">clics</div></div>
+        <div class="acts"><button class="cpb" title="Copiar link">${IC.copy}Copiar link</button><a class="ib op" title="Abrir" target="_blank">${IC.open}</a><button class="ib ed" title="Editar">${IC.edit}</button><button class="ib del" title="Borrar">${IC.del}</button></div></div>
+      <div class="stats" hidden></div>`;
+    const sh = `${host}/l/${L.slug}`;
+    d.querySelector(".name").textContent = L.title || sh;
+    d.querySelector(".sub").textContent = L.title ? sh : "";
+    d.querySelector(".dest").textContent = "↳ " + L.url.replace(/^https?:\/\//, "");
+    d.querySelector(".op").href = short(L);
+    d.querySelector(".cpb").onclick = () => copy(short(L));
+    d.querySelector(".hd").onclick = d.querySelector(".mt").onclick = () => toggleStats(L, d);
+    d.querySelector(".ed").onclick = () => openForm(L);
+    const pl = d.querySelector(".placa"); if (pl) { pl.querySelector("img").src = placaUrl(L); pl.onclick = () => showPlaca(L); }
+    d.querySelector(".del").onclick = async () => { if (!confirm(`¿Borrar ${host}/l/${L.slug}? Quien toque ese link va a ver "no existe".`)) return; await api(`/api/links/${L.slug}`, { method: "DELETE" }); all = all.filter(x => x.slug !== L.slug); render(); };
+    $("#list").appendChild(d);
+    if (openSet.has(L.slug)) toggleStats(L, d, true);
+  }
+}
+const placaUrl = L => `${BASE}/lp/${L.slug}?v=${L.placa}`;
+function showPlaca(L) {
+  const v = $("#viewer"); v.querySelector("img").src = placaUrl(L); v.hidden = false;
+  try { const p = v.requestFullscreen && v.requestFullscreen(); if (p && p.catch) p.catch(() => {}); } catch {}
+}
+function hidePlaca() { $("#viewer").hidden = true; if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); }
+async function copy(t) { try { await navigator.clipboard.writeText(t); toast("Link copiado"); } catch { toast(t); } }
+
+// ---- métricas de cada enlace ----
+const FLAG = c => /^[A-Z]{2}$/.test(c || "") && c !== "XX" && c !== "T1" ? String.fromCodePoint(...[...c].map(x => 127397 + x.charCodeAt(0))) : "🌐";
+let RN = null; try { RN = new Intl.DisplayNames(["es"], { type: "region" }); } catch {}
+const country = c => !c || c === "XX" || c === "T1" ? "Sin dato" : (RN ? RN.of(c) : c);
+const DEV = { ios: "iPhone", android: "Android", pc: "Computadora", otro: "Otro" };
+const pct = (a, b) => b ? Math.round(a * 100 / b) + "%" : "–";
+async function toggleStats(L, card, reopen) {
+  const box = card.querySelector(".stats");
+  if (!reopen && !box.hidden) { box.hidden = true; card.classList.remove("open"); openSet.delete(L.slug); return; }
+  box.hidden = false; card.classList.add("open"); openSet.add(L.slug);
+  if (!reopen || !cache[L.slug]) {
+    box.innerHTML = '<p class="note">Cargando métricas…</p>';
+    try { const r = await api(`/api/links/${L.slug}/stats`); if (!r.ok) throw 0; cache[L.slug] = (await r.json()).events || []; }
+    catch { box.innerHTML = '<p class="note">No se pudieron cargar las métricas. Cerrá y volvé a abrir.</p>'; return; }
+  }
+  drawStats(L, box);
+}
+function topBox(title, ev, key, label) {
+  const m = new Map(); for (const e of ev) { const k = key(e); m.set(k, (m.get(k) || 0) + 1); }
+  const rows = [...m].sort((a, b) => b[1] - a[1]), top = rows.slice(0, 7), rest = rows.slice(7).reduce((s, r) => s + r[1], 0);
+  return `<div class="bx"><h4>${title}</h4>${top.map(([k, c]) => `<div class="br" style="--w:${Math.round(c * 100 / ev.length)}%"><span>${label(k)}</span><b>${c} <em>${pct(c, ev.length)}</em></b></div>`).join("")}${rest ? `<div class="br" style="--w:${Math.round(rest * 100 / ev.length)}%"><span>Otros</span><b>${rest} <em>${pct(rest, ev.length)}</em></b></div>` : ""}</div>`;
+}
+function colsBox(title, counts, labels, tip) {
+  const max = Math.max(1, ...counts);
+  return `<div class="bx"><h4>${title}</h4><div class="cols">${counts.map((c, i) => `<i${c ? ` style="height:${Math.max(4, Math.round(c * 100 / max))}%"` : ' class="z"'} title="${esc(tip(i, c))}"></i>`).join("")}</div><div class="axis">${labels.map(x => `<span>${esc(x)}</span>`).join("")}</div></div>`;
+}
+function drawStats(L, box) {
+  const every = cache[L.slug] || [], days = rangeOf[L.slug] ?? 30, now = Date.now(), yt = isYT(L.url);
+  const ev = days ? every.filter(e => now - Date.parse(e.t) < days * 864e5) : every;
+  const people = new Set(ev.map(e => e.u)).size, ig = ev.filter(e => e.b === "Instagram").length;
+  const sent = ev.filter(e => e.m === (yt ? "app" : "navegador")), done = sent.filter(e => e.ok).length, old = L.base ?? Math.max(0, (L.clicks || 0) - every.length);
+  let body = `<p class="note">Todavía no hay clics ${days ? `en los últimos ${days} días` : "con detalle"}. Cuando alguien toque el link vas a ver acá de dónde viene.</p>`;
+  if (ev.length) {
+    // clics por día (o por semana si el período es largo) y por hora del día, en tu horario
+    const d0 = new Date(days ? now - (days - 1) * 864e5 : Math.min(...ev.map(e => Date.parse(e.t)))); d0.setHours(0, 0, 0, 0);
+    const span = Math.floor((now - d0) / 864e5) + 1, step = span > 60 ? 7 : 1, n = Math.ceil(span / step), byDay = Array(n).fill(0), byHour = Array(24).fill(0);
+    for (const e of ev) { const t = Date.parse(e.t); byDay[Math.min(n - 1, Math.floor((t - d0) / (step * 864e5)))]++; byHour[new Date(t).getHours()]++; }
+    const dm = i => new Date(+d0 + i * step * 864e5).toLocaleDateString("es-AR", { day: "numeric", month: "numeric" });
+    body = `<div class="charts">${colsBox(step === 7 ? "Clics por semana" : "Clics por día", byDay, [dm(0), dm(Math.floor((n - 1) / 2)), dm(n - 1)], (i, c) => `${step === 7 ? "Semana del " : ""}${dm(i)}: ${c} clic${c === 1 ? "" : "s"}`)}
+      ${colsBox("Hora del día", byHour, ["0 h", "6 h", "12 h", "18 h", "23 h"], (i, c) => `${i} a ${i + 1} h: ${c} clic${c === 1 ? "" : "s"}`)}</div>
+      <div class="grid3">
+        ${topBox("Países", ev, e => e.c || "", k => `${FLAG(k)} ${esc(country(k))}`)}
+        ${topBox("Provincias / estados", ev, e => `${e.c || ""}|${e.r || ""}`, k => { const [c, r] = k.split("|"); return `${FLAG(c)} ${esc(r || "Sin dato")}`; })}
+        ${topBox("Ciudades", ev, e => `${e.c || ""}|${e.ci || ""}`, k => { const [c, x] = k.split("|"); return `${FLAG(c)} ${esc(x || "Sin dato")}`; })}
+        ${topBox("Dispositivo", ev, e => e.d || "otro", k => esc(DEV[k] || k))}
+        ${topBox("De dónde vienen", ev, e => e.s || "Directo", k => esc(k === "Directo" ? "Directo o sin dato" : k))}
+        ${topBox("App o navegador", ev, e => e.b || "Otro", k => esc(k))}
+      </div>`;
+  }
+  box.innerHTML = `<div class="st-top"><p class="label">Métricas</p><div class="rng">${[[7, "7 días"], [30, "30 días"], [0, "Todo"]].map(([v, t]) => `<button data-v="${v}" class="${v === days ? "on" : ""}">${t}</button>`).join("")}</div></div>
+    <div class="kpis">
+      <div class="kpi"><span>Clics</span><b>${ev.length}</b><small>${days ? `últimos ${days} días` : "desde que hay métricas"}</small></div>
+      <div class="kpi"><span>Personas</span><b>${people}</b><small>sin contar a quien tocó dos veces</small></div>
+      <div class="kpi"><span>Desde Instagram</span><b>${pct(ig, ev.length)}</b><small>${ig} de ${ev.length} clics</small></div>
+      <div class="kpi"><span>${yt ? "Abrieron la app" : "Salieron de Instagram"}</span><b>${pct(done, sent.length)}</b><small>${done} de ${sent.length} que mandamos ${yt ? "a la app de YouTube" : "al navegador del teléfono"}</small></div>
+    </div>${body}
+    ${old > 0 ? `<p class="note">${old === 1 ? "El primer clic es" : `Los primeros ${old} clics son`} de antes de las métricas: ${old === 1 ? "cuenta" : "cuentan"} en el total, pero sin país ni dispositivo.</p>` : ""}`;
+  box.querySelectorAll(".rng button").forEach(b => b.onclick = () => { rangeOf[L.slug] = +b.dataset.v; drawStats(L, box); });
+}
+
+// ---- crear y editar ----
+const normSlug = v => v.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
+function slugHint() {
+  const s = normSlug($("#slug").value);
+  $("#slugHint").innerHTML = s ? `Tu link va a quedar así: <b>${esc(host)}/l/${esc(s)}</b>` : "Es la palabra del final del link, para que sea fácil de recordar. Si lo dejás vacío se inventa sola (por ejemplo <b>/l/6ad094</b>).";
+}
+function openForm(L) {
+  editing = L || null; $("#ferr").textContent = "";
+  $("#fLabel").textContent = L ? `${host}/l/${L.slug}` : "Nuevo enlace"; $("#fTitle").textContent = L ? "Editar enlace" : "¿A dónde lleva?";
+  $("#url").value = L ? L.url : ""; $("#ltitle").value = L ? (L.title || "") : ""; $("#slug").value = ""; slugHint();
+  $("#placa").value = ""; $("#placaHint").textContent = L && L.placa ? "Ya tiene una placa: si elegís otra imagen, la reemplaza." : "Una imagen con el QR de este enlace (PNG o JPG, hasta 1,9 MB). Aparece en la lista y se abre a pantalla completa.";
+  $("#slugWrap").hidden = !!L; $("#fSave").textContent = L ? "Guardar" : "Crear enlace"; $("#fSave").disabled = false;
+  $("#form").hidden = false; (L ? $("#ltitle") : $("#url")).focus();
+}
+$("#slug").oninput = slugHint;
+$("#newBtn").onclick = () => openForm();
+$("#fCancel").onclick = () => $("#form").hidden = true;
+$("#q").oninput = render;
+$("#fSave").onclick = async () => {
+  const body = { url: $("#url").value.trim(), title: $("#ltitle").value.trim() };
+  if (!editing) body.slug = $("#slug").value.trim();
+  $("#fSave").disabled = true;
+  const r = editing ? await api(`/api/links/${editing.slug}`, { method: "PATCH", body: JSON.stringify(body) }) : await api("/api/links", { method: "POST", body: JSON.stringify(body) });
+  let d = await r.json();
+  if (!r.ok) { $("#fSave").disabled = false; $("#ferr").textContent = d.error || "No se pudo guardar"; return; }
+  const file = $("#placa").files[0];
+  if (file) {   // la placa va aparte, como imagen
+    const up = await fetch(`/api/links/${d.slug}/placa`, { method: "PUT", headers: { authorization: "Bearer " + tok, "content-type": file.type }, body: file });
+    const u = await up.json().catch(() => ({}));
+    if (up.ok) d = u; else toast(u.error || "El enlace se guardó, pero no se pudo subir la placa");
+  }
+  $("#fSave").disabled = false;
+  if (editing) { all = all.map(x => x.slug === d.slug ? d : x); toast("Guardado: el link sigue siendo el mismo"); }
+  else { all.unshift(d); copy(short(d)); }
+  $("#form").hidden = true; render();
+};
+// Enter guarda y Escape cierra; el resto de las teclas escribe normal
+for (const id of ["#url", "#slug", "#ltitle"]) $(id).addEventListener("keydown", e => { if (e.key === "Enter") $("#fSave").click(); else if (e.key === "Escape") $("#form").hidden = true; });
+$("#viewer").onclick = hidePlaca;
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#viewer").hidden) hidePlaca(); });
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) $("#viewer").hidden = true; });
+boot();
+</script></body></html>

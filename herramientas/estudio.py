@@ -1,7 +1,7 @@
-"""El Estudio de DOOM: historias y carruseles que se revisan placa por placa. Lo usa la skill carruseles-e-historias.
+"""El Estudio de Felia: historias y carruseles que se revisan placa por placa. Lo usa la skill carruseles-e-historias.
 
   python estudio.py nueva config.json --titulo "Historias del martes" [--tema "de qué trata"] [--subtipo educativo|podcast|inspirado]
-      Dibuja las placas con placas.py (el mismo config), las sube a DOOM y crea la pieza en el Estudio (página /estudio).
+      Dibuja las placas con placas.py (el mismo config), las sube a Felia y crea la pieza en el Estudio (página /estudio).
       La página la abre sola. Dice el id de la pieza (e + 10 letras) y el link.
   python estudio.py version <eid> config.json --cambio "Placa 2 más corta" [--resolver todos|ninguno|cid,cid]
       Versión nueva de una pieza (por ejemplo después de "Hacer de nuevo"): la dibuja, la sube y la deja en "Revisar".
@@ -13,16 +13,16 @@
       Avisa en la página que estás trabajando en esa pieza (se va solo cuando subís la versión nueva).
   python estudio.py lista [--estado hacer_de_nuevo]
   python estudio.py bajar <id> [archivo]
-      Baja de DOOM un archivo (por ejemplo una captura de referencia que subió la persona desde el Estudio).
+      Baja de Felia un archivo (por ejemplo una captura de referencia que subió la persona desde el Estudio).
   python estudio.py fondos [carpeta]
       Las fotos de la carpeta "Fondos" (Editar con IA > 1 Referencias > Fondos) en una hoja, para elegirlas mirándolas.
 """
 import argparse, copy, datetime, json, math, os, re, shutil, subprocess, sys, unicodedata, urllib.parse, uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ff, doom
+import ff, felia
 
-DATOS = os.path.join(ff.EIA, "estudio")          # un config por versión: ~/editar-con-ia/estudio/<eid>/v<N>.json
+DATOS = os.path.join(ff.EIA, "estudio")          # un config por versión: ~/ekia/estudio/<eid>/v<N>.json
 TIPOS = {"carrusel": "carrusel", "historias": "historias"}
 TAM = {"carrusel": (1080, 1350), "historias": (1080, 1920)}
 EID = re.compile(r"^e[a-f0-9]{10}$")
@@ -54,7 +54,7 @@ def _resumen(pl):
 
 
 def _carpeta_salida(titulo, version):
-    trabajo = doom.carpeta_de_trabajo()
+    trabajo = felia.carpeta_de_trabajo()
     base = os.path.join(trabajo, "3 Editados", "Estudio") if trabajo and os.path.isdir(trabajo) else os.path.join(DATOS, "placas")
     return os.path.join(base, f"{_slug(titulo)} v{version}")
 
@@ -99,7 +99,7 @@ def _dibujar(config_path, titulo, version):
 
 
 def _subir_archivo(ruta):
-    """Sube un archivo oculto a DOOM (no sale en la Biblioteca) → (id, mime)."""
+    """Sube un archivo oculto a Felia (no sale en la Biblioteca) → (id, mime)."""
     from PIL import Image
     if ruta.endswith(".mp4"):
         mime, datos = "video/mp4", open(ruta, "rb").read()
@@ -109,13 +109,13 @@ def _subir_archivo(ruta):
         im.save(jpg, quality=92)
         mime, datos = "image/jpeg", open(jpg, "rb").read()
     vid = uuid.uuid4().hex[:10]
-    up = doom.pedir("POST", f"/api/upload/open?vid={vid}&type={urllib.parse.quote(mime)}&oculto=1", {})["uploadId"]
+    up = felia.pedir("POST", f"/api/upload/open?vid={vid}&type={urllib.parse.quote(mime)}&oculto=1", {})["uploadId"]
     partes, n = [], 1
-    for i in range(0, max(len(datos), 1), doom.PARTE):
-        r = doom.pedir("PUT", f"/api/upload/part?vid={vid}&uploadId={urllib.parse.quote(up)}&n={n}", crudo=datos[i:i + doom.PARTE], tipo="application/octet-stream")
+    for i in range(0, max(len(datos), 1), felia.PARTE):
+        r = felia.pedir("PUT", f"/api/upload/part?vid={vid}&uploadId={urllib.parse.quote(up)}&n={n}", crudo=datos[i:i + felia.PARTE], tipo="application/octet-stream")
         partes.append({"partNumber": r.get("partNumber", n), "etag": r.get("etag")})
         n += 1
-    doom.pedir("POST", "/api/upload/finish", {"vid": vid, "uploadId": up, "parts": partes, "kind": "v"})
+    felia.pedir("POST", "/api/upload/finish", {"vid": vid, "uploadId": up, "parts": partes, "kind": "v"})
     return vid, mime
 
 
@@ -146,11 +146,11 @@ def _guardar_config(eid, version, C):
 
 
 def link(eid):
-    return f"{doom.BASE}/estudio#/pieza/{eid}"
+    return f"{felia.BASE}/estudio#/pieza/{eid}"
 
 
 def nueva(a):
-    doom.asegurar()
+    felia.asegurar()
     with open(a.config, encoding="utf-8") as f:
         formato = json.load(f).get("formato")
     tipo = TIPOS.get(formato) or sys.exit("«formato» tiene que ser carrusel o historias")
@@ -161,15 +161,15 @@ def nueva(a):
     pieza = {"id": eid, "tipo": tipo, "subtipo": a.subtipo or None, "titulo": a.titulo, "tema": a.tema or "",
              "fecha": datetime.date.today().isoformat(), "hora": datetime.datetime.now().strftime("%H:%M"), "formato": {"w": w, "h": h}, "placas": placas,
              "copy": C.get("copy") or "", "cambio": "Primer borrador", "autor": "Claude"}
-    doom.pedir("POST", "/api/est/piezas", {"pieza": pieza})
+    felia.pedir("POST", "/api/est/piezas", {"pieza": pieza})
     cfg = _guardar_config(eid, 1, C)
     print(json.dumps({"eid": eid, "link": link(eid), "carpeta": os.path.dirname(rutas[0]), "config": cfg}, ensure_ascii=False))
 
 
 def version(a):
-    doom.asegurar()
+    felia.asegurar()
     eid = _eid(a.eid)
-    P = doom.pedir("GET", f"/api/est/pieza/{eid}")["pieza"]
+    P = felia.pedir("GET", f"/api/est/pieza/{eid}")["pieza"]
     with open(a.config, encoding="utf-8") as f:
         formato = json.load(f).get("formato")
     if TIPOS.get(formato) != P["tipo"]:
@@ -182,17 +182,17 @@ def version(a):
     cuerpo = {"placas": placas, "cambio": a.cambio, "resolver": resolver}
     if C.get("copy") is not None:
         cuerpo["copy"] = C.get("copy") or ""
-    doom.pedir("POST", f"/api/est/pieza/{eid}/version", cuerpo)
-    doom.pedir("PATCH", f"/api/est/pieza/{eid}", {"trabajando": None})
+    felia.pedir("POST", f"/api/est/pieza/{eid}/version", cuerpo)
+    felia.pedir("PATCH", f"/api/est/pieza/{eid}", {"trabajando": None})
     cfg = _guardar_config(eid, nv, C)
     print(json.dumps({"eid": eid, "version": nv, "link": link(eid), "resueltos": len(resolver), "carpeta": os.path.dirname(rutas[0]), "config": cfg}, ensure_ascii=False))
 
 
 def _bajar(archivo, destino):
     import urllib.request
-    req = urllib.request.Request(f"{doom.BASE}/raw/{archivo}")
+    req = urllib.request.Request(f"{felia.BASE}/raw/{archivo}")
     req.add_header("authorization", "Bearer local")
-    with doom._local.open(req, timeout=120) as r, open(destino, "wb") as f:
+    with felia._local.open(req, timeout=120) as r, open(destino, "wb") as f:
         shutil.copyfileobj(r, f)
     return destino
 
@@ -247,9 +247,9 @@ def _marcas(img, trazos, color):
 
 
 def ver(a):
-    doom.asegurar()
+    felia.asegurar()
     eid = _eid(a.eid)
-    P = doom.pedir("GET", f"/api/est/pieza/{eid}")["pieza"]
+    P = felia.pedir("GET", f"/api/est/pieza/{eid}")["pieza"]
     out = a.carpeta or os.path.join(DATOS, eid, "feedback")
     os.makedirs(out, exist_ok=True)
     v = int(P.get("version") or 1)
@@ -295,15 +295,15 @@ def ver(a):
 
 
 def empezar(a):
-    doom.asegurar()
+    felia.asegurar()
     eid = _eid(a.eid)
-    doom.pedir("PATCH", f"/api/est/pieza/{eid}", {"trabajando": {"que": a.que or "Claude está rehaciendo esta pieza"}})
+    felia.pedir("PATCH", f"/api/est/pieza/{eid}", {"trabajando": {"que": a.que or "Claude está rehaciendo esta pieza"}})
     print(f"✔ la página muestra que estás trabajando en {eid}")
 
 
 def lista(a):
-    doom.asegurar()
-    ps = doom.pedir("GET", "/api/est/piezas")["piezas"]
+    felia.asegurar()
+    ps = felia.pedir("GET", "/api/est/piezas")["piezas"]
     for p in ps:
         if a.estado and p.get("estado") != a.estado:
             continue
@@ -311,10 +311,10 @@ def lista(a):
 
 
 def bajar(a):
-    doom.asegurar()
+    felia.asegurar()
     arch = re.search(r"([a-f0-9]{10})", a.id)
     if not arch:
-        sys.exit("Ese no es el id de un archivo de DOOM")
+        sys.exit("Ese no es el id de un archivo de Felia")
     destino = a.archivo or os.path.join(DATOS, "referencias", arch.group(1) + ".jpg")
     os.makedirs(os.path.dirname(os.path.abspath(destino)), exist_ok=True)
     print(f"✔ {_bajar(arch.group(1), destino)}")
@@ -322,7 +322,7 @@ def bajar(a):
 
 def fondos(a):
     from PIL import Image, ImageDraw
-    trabajo = doom.carpeta_de_trabajo()
+    trabajo = felia.carpeta_de_trabajo()
     carpeta = a.carpeta or os.path.join(trabajo, "1 Referencias", "Fondos")
     os.makedirs(carpeta, exist_ok=True)
     fotos = sorted(f for f in os.listdir(carpeta) if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".heic")))

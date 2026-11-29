@@ -1,0 +1,11 @@
+{
+  "name": "felia",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Felia del curso Editar con IA: biblioteca, revisión, YouTube, Contenido a escala y Enlaces, corriendo en tu compu.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "wrangler pages dev public --ip 127.0.0.1 --port 8795 --persist-to datos"
+  },
+  "devDependencies": { "wrangler": "4.151.3" }
+}

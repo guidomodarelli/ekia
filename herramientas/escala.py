@@ -1,4 +1,4 @@
-"""Contenido a escala: de un mismo crudo salen muchos videos, de forma ordenada. El tablero queda en la página Contenido a escala de DOOM.
+"""Contenido a escala: de un mismo crudo salen muchos videos, de forma ordenada. El tablero queda en la página Contenido a escala de Felia.
 
   python escala.py subir plan.json
       Revisa el plan y lo sube al tablero (con una miniatura de cada crudo). Se puede subir de nuevo cuando cambie.
@@ -6,16 +6,16 @@
       Corta las piezas de ese video en el orden de su receta y deja <codigo>_base.mp4, sin textos: el crudo no se toca.
       Con --ganador H2 reemplaza la pieza GANADOR de la receta por ese hook.
   python escala.py borrar <id>
-      Saca un tablero de DOOM (los videos no se tocan).
+      Saca un tablero de Felia (los videos no se tocan).
 
-El armador (v2.5): el mismo video en varias versiones, una por gancho (o por cierre), ya editadas y subidas a DOOM.
+El armador (v2.5): el mismo video en varias versiones, una por gancho (o por cierre), ya editadas y subidas a Felia.
   python escala.py ficha <vid A> <vid B> [<vid C>…] --id mi-reel --nombre "Mi reel" [--carpeta Reels] [--guion <id>]
       Baja y transcribe cada versión, separa los ganchos, las líneas del cuerpo y los cierres, y arma el tablero con
       armador: una variante por versión. En la página se mueven piezas, «Ver cómo queda» y «Renderizar con Claude».
       Con --guion (si las grabó leyendo un guion de la página Guiones), las líneas del guion marcan los cortes.
   python escala.py ayudante prender | apagar | estado | una
       El ayudante hace solo los pedidos de «Renderizar con Claude»: corta las piezas de las versiones ya editadas, las une,
-      sube el video a DOOM («revisar») y marca el pedido listo. Corre en segundo plano y se prende junto con DOOM.
+      sube el video a Felia («revisar») y marca el pedido listo. Corre en segundo plano y se prende junto con Felia.
       «una» hace un solo pedido y termina (sin dejar nada prendido).
   python escala.py ver <tablero>
       Las piezas de la ficha (con su duración y si son para orgánico) y las combinaciones que ya están hechas o pedidas.
@@ -31,7 +31,7 @@ el ayudante está apagado. En la página dicen «Espera a Claude» y tienen el b
   python escala.py pedido <tablero> <id>
       El detalle de un pedido: cada paso con su texto, su nota, de qué versión y en qué segundos sale, y las escenas nuevas.
   python escala.py hacer <tablero> <id> [--pieza N=archivo.mp4 …]
-      Lo hace: corta y une los pasos (también los de otros contenidos), sube el video a DOOM («revisar») y marca el pedido listo.
+      Lo hace: corta y une los pasos (también los de otros contenidos), sube el video a Felia («revisar») y marca el pedido listo.
       Con --pieza N=archivo el paso N (empieza en 1) es ese archivo: una escena nueva que hiciste, o una pieza con su nota aplicada.
       Frena antes de tocar nada si falta el archivo de una escena nueva.
       Con --video final.mp4 no corta nada: sube ese video ya terminado (por ejemplo, editado con un estilo) y marca el pedido listo.
@@ -43,20 +43,20 @@ Proyectos nuevos, estilos y «Claude atento» (v2.7):
       desde Guiones con «Editar a escala»): sus crudos, si van como «Crudo cortado» o «Editado» con un estilo, el guion si lo
       tienen, en qué carpeta van los videos y cómo se arman.
   python escala.py bajar <id> [archivo]
-      Baja un video de DOOM (un crudo cargado en la página) y dice dónde quedó.
+      Baja un video de Felia (un crudo cargado en la página) y dice dónde quedó.
   python escala.py cortado <tablero> piezas.json
-      El crudo cortado: corta y une la mejor toma de cada parte, en orden y solo con cortes, lo sube a DOOM y arma la ficha
+      El crudo cortado: corta y une la mejor toma de cada parte, en orden y solo con cortes, lo sube a Felia y arma la ficha
       del proyecto (con armador: las variantes las arma la persona). Si el proyecto es «Editado», además deja en la cola un
       video por gancho (gancho + cuerpo y oferta + el primer cierre) con ese estilo.
       piezas.json: {"piezas": [{"id": "H1", "tipo": "hook", "archivo": "crudo.mp4", "t": [12.4, 15.9], "texto": "lo que dice"},
                                {"id": "H2", …}, {"id": "C1", "tipo": "cuerpo", …}, {"id": "CTA1", "tipo": "cta", …}]}
-      "archivo" es relativo al piezas.json (o "vid": "<id de DOOM>" para un crudo cargado en la página).
+      "archivo" es relativo al piezas.json (o "vid": "<id de Felia>" para un crudo cargado en la página).
   python escala.py tomar <tablero> <id> [--chat LINK] [--nombre TÍTULO]
       Toma un pedido de la cola antes de empezar: en la página dice que lo está haciendo Claude, con «Ir al chat que lo hace».
   python escala.py unir <tablero> <id> --salida base.mp4 [--pieza N=archivo.mp4 …]
       Corta y une los pasos de un pedido sin subir nada: la base de un pedido con estilo, para editarla con esa skill.
   python escala.py atento [desde] [--chat LINK] [--nombre TÍTULO] [--horas 12]
-      El escucha de «Claude atento»: se corre DE FONDO y pregunta a DOOM cada unos segundos si hay algo nuevo (Hacer de nuevo,
+      El escucha de «Claude atento»: se corre DE FONDO y pregunta a Felia cada unos segundos si hay algo nuevo (Hacer de nuevo,
       Aprobado, Renderizar con Claude o un proyecto nuevo). Mientras espera no gasta nada. Cuando hay algo, imprime qué pasó y
       qué hacer, y termina: Claude lo hace y lo vuelve a lanzar con el número que imprimió.
 
@@ -67,7 +67,7 @@ plan.json:
   "campana": "Lanzamiento",                # opcional
   "creadora": "Ana",                       # quién graba, opcional
   "resumen": "De 2 crudos salen 12 videos.",
-  "carpeta": "Mi tienda",                  # carpeta de DOOM donde van los videos (se crea si no existe)
+  "carpeta": "Mi tienda",                  # carpeta de Felia donde van los videos (se crea si no existe)
   "grupos": [{"id": "frio", "nombre": "Público nuevo", "largo": "Videos para público nuevo", "como": "cómo se arman", "donde": "dónde se usan"}],
   "fuentes": [{"id": "a", "nombre": "Producto A", "archivo": "2 Crudos/producto_a.mp4",
                "partes": [{"id": "H1", "tipo": "hook", "t": [0.0, 3.8], "texto": "lo que dice", "nota": "opcional"},
@@ -84,7 +84,7 @@ Las rutas de "archivo" son relativas a la carpeta del plan.
 import argparse, base64, io, json, os, re, subprocess, sys, tempfile, urllib.parse, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ff, doom
+import ff, felia
 from PIL import Image
 
 TIPOS = {"hook", "cuerpo", "oferta", "cta", "ext", "rmk", "pausa"}
@@ -148,9 +148,9 @@ def mini(video):
 
 
 def subir(plan):
-    doom.asegurar()
+    felia.asegurar()
     E = cargar(plan)
-    E["carpeta"] = doom.carpeta(E["carpeta"])
+    E["carpeta"] = felia.carpeta(E["carpeta"])
     for f in E["fuentes"]:
         v = ruta_crudo(plan, f)
         if os.path.exists(v):
@@ -160,8 +160,8 @@ def subir(plan):
             print(f"⚠️  No encuentro el crudo {v}: el tablero queda sin su miniatura")
             f.setdefault("dur", 0)
             f.setdefault("mini", "")
-    doom.pedir("PUT", f"/api/escala/{E['id']}", E)
-    print(f"✔ Tablero listo con {len(E['videos'])} videos: {doom.BASE}/escala")
+    felia.pedir("PUT", f"/api/escala/{E['id']}", E)
+    print(f"✔ Tablero listo con {len(E['videos'])} videos: {felia.BASE}/escala")
 
 
 def piezas(E, v, ganador):
@@ -212,14 +212,14 @@ def armar(plan, codigo, salida, ganador):
 # ================================================================ el armador (v2.5)
 # De tus versiones de un mismo video (una por gancho, o una por cierre) sale una «ficha»: los ganchos, las líneas del cuerpo y los
 # cierres, con dónde está cada una en cada versión. En la página Contenido a escala movés piezas, tocás «Ver cómo queda» y
-# «Renderizar con Claude»: el ayudante corta esas piezas de las versiones ya editadas, las une y sube el video a DOOM.
+# «Renderizar con Claude»: el ayudante corta esas piezas de las versiones ya editadas, las une y sube el video a Felia.
 H = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(ff.EIA, "escala", "versiones")
 AYUDANTE = os.path.join(ff.EIA, "escala", "ayudante.json")
 AYUDANTE_PID = os.path.join(ff.EIA, "escala", "ayudante.pid")
 AYUDANTE_LOG = os.path.join(ff.EIA, "escala", "ayudante.log")
 MOTOR = "ayudante del kit"   # así firma el ayudante los pedidos que toma; Claude firma «Claude»
-COLGADO_MIN = 15             # un pedido del ayudante que lleva más que esto «renderizando» se cortó (se apagó la compu o se cerró DOOM)
+COLGADO_MIN = 15             # un pedido del ayudante que lleva más que esto «renderizando» se cortó (se apagó la compu o se cerró Felia)
 LETRAS_VER = "ABCDEFGH"
 PALABRAS_CTA = re.compile(r"coment|seguime|segu[ií] |link|clic|click|escrib[ií]me|mandame|guard[aá]|compart[ií]|agend", re.I)
 
@@ -231,13 +231,13 @@ def _norm(w):
 
 
 def bajar_version(vid):
-    """El video de DOOM, guardado una vez en ~/editar-con-ia/escala/versiones/<vid>.mp4: de ahí corta el ayudante."""
+    """El video de Felia, guardado una vez en ~/ekia/escala/versiones/<vid>.mp4: de ahí corta el ayudante."""
     os.makedirs(CACHE, exist_ok=True)
     p = os.path.join(CACHE, f"{vid}.mp4")
     if not (os.path.exists(p) and os.path.getsize(p) > 0):
         import shutil
         tmp = p + ".parte"
-        with doom._local.open(doom.BASE + f"/raw/{vid}", timeout=900) as r, open(tmp, "wb") as f:
+        with felia._local.open(felia.BASE + f"/raw/{vid}", timeout=900) as r, open(tmp, "wb") as f:
             shutil.copyfileobj(r, f, 1 << 20)
         os.replace(tmp, p)
     return p
@@ -280,18 +280,18 @@ def _norm_frase(ws, i, n=3):
 
 
 def ficha(vids, tid, nombre, carpeta_nombre="", que="Reel", guion=""):
-    """Arma el tablero con armador a partir de tus versiones en DOOM (ids en orden: A, B, C…)."""
+    """Arma el tablero con armador a partir de tus versiones en Felia (ids en orden: A, B, C…)."""
     import difflib, time
     if not re.fullmatch(r"[a-z0-9-]{2,40}", tid):
         sys.exit("El id del tablero tiene que tener entre 2 y 40 minúsculas, números o guiones (por ejemplo: reel-tienda-junio)")
     if not 1 <= len(vids) <= len(LETRAS_VER):
-        sys.exit(f"Pasame entre 1 y {len(LETRAS_VER)} versiones (sus ids de DOOM)")
-    doom.asegurar()
+        sys.exit(f"Pasame entre 1 y {len(LETRAS_VER)} versiones (sus ids de Felia)")
+    felia.asegurar()
     A = _tablero(tid)   # v2.7: un proyecto creado en la página (+ Nuevo proyecto, una carpeta o Guiones) ya tiene su carpeta y su pedido
     V = []
     for k, v in enumerate(vids):
         v = re.search(r"([a-f0-9]{10})", v).group(1)
-        meta = doom.pedir("GET", f"/api/meta/{v}")
+        meta = felia.pedir("GET", f"/api/meta/{v}")
         print(f"▸ Versión {LETRAS_VER[k]}: «{meta.get('title')}» (bajando y transcribiendo…)", flush=True)
         archivo = bajar_version(v)
         ws = [w for w in palabras_de(archivo) if str(w.get("word", "")).strip()]
@@ -340,7 +340,7 @@ def ficha(vids, tid, nombre, carpeta_nombre="", que="Reel", guion=""):
     ORDINAL = re.compile(r"^(primero|segundo|tercero|cuarto|quinto|sexto|[uú]ltimo|por [uú]ltimo)\b", re.I)
     lineas, cur = [], []
     if guion:   # las versiones salieron de un guion de la página Guiones: sus líneas marcan los cortes (lo más fiel)
-        g = doom.pedir("GET", f"/api/pre/guiones/{guion}")
+        g = felia.pedir("GET", f"/api/pre/guiones/{guion}")
         gl = [re.sub(r"<[^>]+>", "", p["texto"]) for p in g.get("partes") or []]
         gw = [(n, _norm(w)) for n, l in enumerate(gl) for w in l.split() if _norm(w)]
         cuerpo_n = nb[ini:fin + 1]
@@ -439,14 +439,14 @@ def ficha(vids, tid, nombre, carpeta_nombre="", que="Reel", guion=""):
         videos.append({"code": f"{tid}_{x['ver'].lower()}", "nombre": f"Versión {x['ver']} · \"{corto}\"", "grupo": "completo", "fuente": "f1",
                        "receta": h + cuerpo + c, "campana": que, "combo": False, "vid": x["vid"],
                        "nota": "La versión que editaste: " + ("este gancho + el cuerpo." if h else "el cuerpo con este cierre.")})
-    carpeta_id = (doom.carpeta(carpeta_nombre) if carpeta_nombre else None) or (A or {}).get("carpeta") or base["meta"].get("folder") or doom.carpeta("Reels")
+    carpeta_id = (felia.carpeta(carpeta_nombre) if carpeta_nombre else None) or (A or {}).get("carpeta") or base["meta"].get("folder") or felia.carpeta("Reels")
     if not carpeta_nombre and carpeta_id:
-        carpeta_nombre = next((x["name"] for x in doom.pedir("GET", "/api/folders") if x["id"] == carpeta_id), "")
+        carpeta_nombre = next((x["name"] for x in felia.pedir("GET", "/api/folders") if x["id"] == carpeta_id), "")
     E = {"id": tid, "nombre": nombre, "campana": que, "creadora": "", "quien": "Grabó", "carpeta": carpeta_id, "carpetaNombre": carpeta_nombre,
          "skill": base["meta"].get("skill") or "", "imagenes": False, "armador": True, "actualizado": time.strftime("%Y-%m-%d"),
          "resumen": (f"Tus {len(V)} versiones de \"{nombre}\" separadas en piezas: {sum(p['tipo'] == 'hook' for p in partes)} ganchos, "
                      f"{len(cuerpo)} líneas y {sum(p['id'].startswith('CIERRE') for p in partes)} cierres distintos. Arrastrá piezas al armador, "
-                     "tocá \"Ver cómo queda\" y, si te gusta, \"Renderizar con Claude\": el video aparece en DOOM para revisar."),
+                     "tocá \"Ver cómo queda\" y, si te gusta, \"Renderizar con Claude\": el video aparece en Felia para revisar."),
          "grupos": [{"id": "completo", "nombre": "Tus versiones", "largo": "Las versiones que editaste", "donde": "Reels y Trial Reels",
                      "como": "Una por gancho (o por cierre). De acá salen todas las piezas."}],
          "fuentes": [{"id": "f1", "nombre": nombre, "perfume": nombre, "archivo": base["meta"].get("title") or nombre, "que": que, "dur": base["dur"],
@@ -459,9 +459,9 @@ def ficha(vids, tid, nombre, carpeta_nombre="", que="Reel", guion=""):
                 E[k] = A[k]
         if isinstance(A.get("pedido"), dict):
             E["pedido"] = {**A["pedido"], "estado": "listo", "listo": time.strftime("%Y-%m-%dT%H:%M:%S")}
-    doom.pedir("PUT", f"/api/escala/{tid}", E)
+    felia.pedir("PUT", f"/api/escala/{tid}", E)
     print(f"✔ Ficha lista: {len(partes)} piezas ({', '.join(p['id'] for p in partes)}) y {len(videos)} versiones en el tablero «{nombre}»")
-    print(f"  {doom.BASE}/escala (elegí «{nombre}»)")
+    print(f"  {felia.BASE}/escala (elegí «{nombre}»)")
     for p in partes:
         print(f"  {p['id']:7s} {p['d']:5.1f} s  {p['texto'][:90]}")
 
@@ -470,15 +470,15 @@ def ficha(vids, tid, nombre, carpeta_nombre="", que="Reel", guion=""):
 def combinaciones(E, tid):
     """Lo que ya está hecho o pedido en ese tablero: sus videos y la cola de «Renderizar con Claude» (sin los que fallaron)."""
     out = [{"piezas": v.get("receta") or [], "nombre": v.get("nombre") or v.get("code"), "donde": "tablero"} for v in E.get("videos") or []]
-    for t in doom.pedir("GET", f"/api/escala/{tid}/render").get("trabajos") or []:
+    for t in felia.pedir("GET", f"/api/escala/{tid}/render").get("trabajos") or []:
         if t.get("estado") != "error":
             out.append({"piezas": t.get("piezas") or [], "nombre": t.get("nombre"), "donde": t.get("estado")})
     return out
 
 
 def ver(tid):
-    doom.asegurar()
-    E = doom.pedir("GET", f"/api/escala/{tid}")
+    felia.asegurar()
+    E = felia.pedir("GET", f"/api/escala/{tid}")
     f = E["fuentes"][0]
     vs = f.get("versiones") or {}
     print(f"Tablero «{E.get('nombre')}»" + (" · versiones " + ", ".join(f"{k} ({v['vid']})" for k, v in vs.items()) if vs else ""))
@@ -492,8 +492,8 @@ def ver(tid):
 
 def pedir(tid, piezas, nombre="", igual=False):
     """Manda una combinación a la cola, como el botón «Renderizar con Claude». Frena si ya existe tal cual."""
-    doom.asegurar()
-    E = doom.pedir("GET", f"/api/escala/{tid}")
+    felia.asegurar()
+    E = felia.pedir("GET", f"/api/escala/{tid}")
     hechas = combinaciones(E, tid)
     iguales = [c for c in hechas if c["piezas"] == piezas]
     parecidas = [c for c in hechas if c["piezas"] != piezas and sorted(c["piezas"]) == sorted(piezas)]
@@ -501,9 +501,9 @@ def pedir(tid, piezas, nombre="", igual=False):
         sys.exit(f"Esta combinación ya existe: «{iguales[0]['nombre']}» ({iguales[0]['donde']}). Si igual la querés, sumá --igual")
     if parecidas:
         print(f"⚠️  Parecida a «{parecidas[0]['nombre']}»: las mismas piezas en otro orden")
-    t = doom.pedir("POST", f"/api/escala/{tid}/render", {"fuente": E["fuentes"][0]["id"], "piezas": piezas, **({"nombre": nombre} if nombre else {})})["trabajo"]
+    t = felia.pedir("POST", f"/api/escala/{tid}/render", {"fuente": E["fuentes"][0]["id"], "piezas": piezas, **({"nombre": nombre} if nombre else {})})["trabajo"]
     print(f"✔ En la cola: «{t['nombre']}» ({t['estado']}). "
-          + ("El ayudante la hace en un rato y aparece en DOOM para revisar." if _vivo() else
+          + ("El ayudante la hace en un rato y aparece en Felia para revisar." if _vivo() else
              "El ayudante está apagado: prendelo con «escala.py ayudante prender», o hacela ya con «escala.py ayudante una»."))
 
 
@@ -536,7 +536,7 @@ def pasos_de(tid, E, t):
             continue
         if x.get("de") and x["de"] != tid:   # una parte importada de otro de tus contenidos
             if x["de"] not in otros:
-                otros[x["de"]] = doom.pedir("GET", f"/api/escala/{x['de']}")
+                otros[x["de"]] = felia.pedir("GET", f"/api/escala/{x['de']}")
             B = otros[x["de"]]
             g = next((g for g in B.get("fuentes") or [] if g.get("id") == x.get("f")), (B.get("fuentes") or [None])[0])
             p = g and next((q for q in g.get("partes") or [] if q["id"] == x["id"]), None)
@@ -620,7 +620,7 @@ def unir(tramos, salida):
 
 
 def _carpeta_trabajo():
-    c = doom.carpeta_de_trabajo()
+    c = felia.carpeta_de_trabajo()
     return c if c and os.path.isdir(c) else os.path.join(ff.EIA, "escala")
 
 
@@ -639,18 +639,18 @@ def _nombre_archivo(t):
 
 
 def _chat(link="", nombre=""):
-    """El chat de Claude que hace el pedido (DOOM lo muestra como «Ir al chat»): {link, nombre} o None."""
+    """El chat de Claude que hace el pedido (Felia lo muestra como «Ir al chat»): {link, nombre} o None."""
     link, nombre = (link or "").strip(), " ".join((nombre or "").split())[:80]
     return {**({"link": link} if link else {}), **({"nombre": nombre} if nombre else {})} or None
 
 
 def hacer_trabajo(tid, E, t, motor=MOTOR, archivos=None, chat=None, video=None):
-    """Un pedido de la cola: lo toma, lo renderiza, lo sube a DOOM y lo marca listo. Si falla, el ayudante deja el error en la
+    """Un pedido de la cola: lo toma, lo renderiza, lo sube a Felia y lo marca listo. Si falla, el ayudante deja el error en la
     tarjeta; si lo estaba haciendo Claude, el pedido vuelve a «Espera a Claude» y el error se muestra acá.
     Con video (un archivo ya terminado, por ejemplo editado con un estilo) no corta nada: sube ese."""
     base = f"/api/escala/{tid}/render/{t['id']}"
     try:
-        doom.pedir("POST", base + "/tomar", {"motor": motor, **({"chat": chat} if chat else {})})
+        felia.pedir("POST", base + "/tomar", {"motor": motor, **({"chat": chat} if chat else {})})
     except SystemExit as x:
         if motor != MOTOR:
             raise
@@ -673,12 +673,12 @@ def hacer_trabajo(tid, E, t, motor=MOTOR, archivos=None, chat=None, video=None):
                             capture_output=True, text=True).stdout.strip() or "30/1"
         from fractions import Fraction
         fps = round(float(Fraction(fr))) if re.fullmatch(r"\d+(/\d+)?", fr) else 30
-        cmd = [sys.executable, os.path.join(H, "doom.py"), "subir", salida, "--titulo", t.get("nombre") or "Variante",
+        cmd = [sys.executable, os.path.join(H, "felia.py"), "subir", salida, "--titulo", t.get("nombre") or "Variante",
                "--estado", "revisar", "--fps", str(fps)]
         if E.get("carpetaNombre"):
             cmd += ["--carpeta", E["carpetaNombre"]]
         skill = t.get("estilo") or E.get("skill")   # con estilo, el feedback de ese video le enseña a esa skill
-        if skill and skill in doom.todas_las_skills():
+        if skill and skill in felia.todas_las_skills():
             cmd += ["--skill", skill]
         if t.get("codigo"):
             cmd += ["--codigo", t["codigo"]]
@@ -687,18 +687,18 @@ def hacer_trabajo(tid, E, t, motor=MOTOR, archivos=None, chat=None, video=None):
             cmd += ["--transcripcion", words]
         r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode:
-            raise RuntimeError((r.stdout + r.stderr).strip()[-300:] or "no se pudo subir a DOOM")
+            raise RuntimeError((r.stdout + r.stderr).strip()[-300:] or "no se pudo subir a Felia")
         vid = json.loads(r.stdout.strip().splitlines()[-1])["vid"]
-        doom.pedir("POST", base + "/listo", {"vid": vid})
-        print(f"✔ {t.get('nombre')} → {doom.BASE}/v/{vid} ({salida})", flush=True)
+        felia.pedir("POST", base + "/listo", {"vid": vid})
+        print(f"✔ {t.get('nombre')} → {felia.BASE}/v/{vid} ({salida})", flush=True)
         return True
     except BaseException as x:
         motivo = str(x.args[0] if isinstance(x, SystemExit) and x.args else x)[:280]
         try:
             if motor == MOTOR:
-                doom.pedir("POST", base + "/error", {"error": motivo})
+                felia.pedir("POST", base + "/error", {"error": motivo})
             else:   # lo hacía Claude: vuelve a esperar, y Claude ve el error y lo arregla
-                doom.pedir("POST", base + "/reintentar", {})
+                felia.pedir("POST", base + "/reintentar", {})
         except BaseException:
             pass
         print(f"✗ {t.get('nombre')}: {motivo}", flush=True)
@@ -706,7 +706,7 @@ def hacer_trabajo(tid, E, t, motor=MOTOR, archivos=None, chat=None, video=None):
 
 
 def _hace(iso):
-    """Cuántos segundos pasaron desde esa fecha de DOOM (ISO); mucho si no se entiende."""
+    """Cuántos segundos pasaron desde esa fecha de Felia (ISO); mucho si no se entiende."""
     import time
     from datetime import datetime
     try:
@@ -724,25 +724,25 @@ def una_vuelta():
     """Busca en todos los tableros con armador los pedidos pendientes (el más viejo primero) y hace uno. True si hizo algo.
     Nada queda colgado: un render del ayudante que se cortó a la mitad vuelve a la cola, y lo que el ayudante no sabe hacer
     pasa a «Espera a Claude»."""
-    if not doom.anda():
+    if not felia.anda():
         return False
-    for b in doom.pedir("GET", "/api/escala"):
-        cola = doom.pedir("GET", f"/api/escala/{b['id']}/render").get("trabajos") or []
+    for b in felia.pedir("GET", "/api/escala"):
+        cola = felia.pedir("GET", f"/api/escala/{b['id']}/render").get("trabajos") or []
         if not any(t.get("estado") in ("pendiente", "renderizando") for t in cola):
             continue
-        E = doom.pedir("GET", f"/api/escala/{b['id']}")
+        E = felia.pedir("GET", f"/api/escala/{b['id']}")
         base = f"/api/escala/{b['id']}/render/"
-        for t in cola:   # se apagó la compu o se cerró DOOM mientras renderizaba: vuelve a la cola
+        for t in cola:   # se apagó la compu o se cerró Felia mientras renderizaba: vuelve a la cola
             if t.get("estado") == "renderizando" and t.get("motor") == MOTOR and _hace(t.get("tomado")) > COLGADO_MIN * 60:
                 try:
-                    doom.pedir("POST", base + t["id"] + "/reintentar", {})
+                    felia.pedir("POST", base + t["id"] + "/reintentar", {})
                     t["estado"] = "aclaude" if t.get("aMano") else "pendiente"
                 except SystemExit:
                     pass
         for t in sorted((t for t in cola if t.get("estado") == "pendiente"), key=lambda t: t.get("creado") or ""):
             if not _solo_cortar_y_unir(E, t):
                 try:
-                    doom.pedir("POST", base + t["id"] + "/aclaude", {"motivo": "el ayudante solo corta y une piezas de este mismo contenido"})
+                    felia.pedir("POST", base + t["id"] + "/aclaude", {"motivo": "el ayudante solo corta y une piezas de este mismo contenido"})
                 except SystemExit:
                     pass
                 continue
@@ -755,7 +755,7 @@ ESTADOS_COLA = {"aclaude": "espera a Claude", "pendiente": "pendiente", "renderi
 
 
 def _pedido(tid, jid):
-    t = next((x for x in doom.pedir("GET", f"/api/escala/{tid}/render").get("trabajos") or [] if x.get("id") == jid), None)
+    t = next((x for x in felia.pedir("GET", f"/api/escala/{tid}/render").get("trabajos") or [] if x.get("id") == jid), None)
     if not t:
         sys.exit(f"El pedido {jid} ya no está en la cola de «{tid}». Mirá los que hay con: escala.py cola")
     return t
@@ -763,10 +763,10 @@ def _pedido(tid, jid):
 
 def cola():
     """Lo que falta hacer, de todos los tableros."""
-    doom.asegurar()
+    felia.asegurar()
     hay = 0
-    for b in doom.pedir("GET", "/api/escala"):
-        for t in sorted(doom.pedir("GET", f"/api/escala/{b['id']}/render").get("trabajos") or [], key=lambda t: t.get("creado") or ""):
+    for b in felia.pedir("GET", "/api/escala"):
+        for t in sorted(felia.pedir("GET", f"/api/escala/{b['id']}/render").get("trabajos") or [], key=lambda t: t.get("creado") or ""):
             if t.get("estado") not in ESTADOS_COLA:
                 continue
             hay += 1
@@ -779,8 +779,8 @@ def cola():
 
 def pedido(tid, jid):
     """El detalle de un pedido, para hacerlo: cada paso con su texto, su nota y de dónde sale."""
-    doom.asegurar()
-    E, t = doom.pedir("GET", f"/api/escala/{tid}"), _pedido(tid, jid)
+    felia.asegurar()
+    E, t = felia.pedir("GET", f"/api/escala/{tid}"), _pedido(tid, jid)
     print(f"Pedido {jid} · «{t.get('nombre')}» · {ESTADOS_COLA.get(t.get('estado'), t.get('estado'))}" + (f" · tiene {', '.join(t['aMano'])}" if t.get("aMano") else ""))
     for p in pasos_de(tid, E, t):
         if p.get("nuevo"):
@@ -802,13 +802,13 @@ def pedido(tid, jid):
         print(f"  · con estilo: escala.py unir {tid} {jid} --salida base.mp4 [--pieza N=archivo …] te deja la base cortada y unida.\n"
               f"    Editala con la skill {t['estilo']} y subí el resultado: escala.py hacer {tid} {jid} --video final.mp4 --chat … --nombre …")
     else:
-        print(f"  · después: escala.py hacer {tid} {jid} --pieza N=archivo … --chat … --nombre …  (corta y une el resto, lo sube a DOOM y marca el pedido listo)")
+        print(f"  · después: escala.py hacer {tid} {jid} --pieza N=archivo … --chat … --nombre …  (corta y une el resto, lo sube a Felia y marca el pedido listo)")
 
 
 def cortar(tid, jid, n, salida):
     """Deja un paso de un pedido como archivo (de su versión editada), para aplicarle la nota."""
-    doom.asegurar()
-    E, t = doom.pedir("GET", f"/api/escala/{tid}"), _pedido(tid, jid)
+    felia.asegurar()
+    E, t = felia.pedir("GET", f"/api/escala/{tid}"), _pedido(tid, jid)
     ps = pasos_de(tid, E, t)
     if not 1 <= n <= len(ps):
         sys.exit(f"El pedido tiene {len(ps)} pasos: elegí uno del 1 al {len(ps)}")
@@ -820,22 +820,22 @@ def cortar(tid, jid, n, salida):
 
 def tomar(tid, jid, chat=None):
     """Claude toma un pedido antes de empezar: la página dice que lo está haciendo, con «Ir al chat que lo hace»."""
-    doom.asegurar()
+    felia.asegurar()
     t = _pedido(tid, jid)
     if t.get("vid") or t.get("estado") in ("revisar", "listo"):
-        sys.exit(f"Ese pedido ya está hecho: {doom.BASE}/v/{t.get('vid')}")
+        sys.exit(f"Ese pedido ya está hecho: {felia.BASE}/v/{t.get('vid')}")
     if t.get("estado") == "renderizando" and t.get("motor") == MOTOR and _hace(t.get("tomado")) < COLGADO_MIN * 60:
-        sys.exit("Lo está haciendo el render automático en este momento: en un minuto aparece en DOOM para revisar.")
+        sys.exit("Lo está haciendo el render automático en este momento: en un minuto aparece en Felia para revisar.")
     if t.get("estado") in ("renderizando", "error"):   # lo tenía otro chat, se cortó o falló: vuelve a la cola para tomarlo
-        doom.pedir("POST", f"/api/escala/{tid}/render/{jid}/reintentar", {})
-    doom.pedir("POST", f"/api/escala/{tid}/render/{jid}/tomar", {"motor": "Claude", **({"chat": chat} if chat else {})})
-    print(f"✔ Tomado: «{t.get('nombre')}». En DOOM dice que lo está haciendo Claude" + (" (con «Ir al chat que lo hace»)." if chat and chat.get("link") else "."))
+        felia.pedir("POST", f"/api/escala/{tid}/render/{jid}/reintentar", {})
+    felia.pedir("POST", f"/api/escala/{tid}/render/{jid}/tomar", {"motor": "Claude", **({"chat": chat} if chat else {})})
+    print(f"✔ Tomado: «{t.get('nombre')}». En Felia dice que lo está haciendo Claude" + (" (con «Ir al chat que lo hace»)." if chat and chat.get("link") else "."))
 
 
 def unir_pedido(tid, jid, salida, archivos):
     """Corta y une todos los pasos de un pedido en un archivo, sin subir nada: la base para editarla con un estilo."""
-    doom.asegurar()
-    E, t = doom.pedir("GET", f"/api/escala/{tid}"), _pedido(tid, jid)
+    felia.asegurar()
+    E, t = felia.pedir("GET", f"/api/escala/{tid}"), _pedido(tid, jid)
     tramos, faltan = tramos_de(pasos_de(tid, E, t), archivos)
     if faltan:
         sys.exit("Primero armá las escenas nuevas y pasalas con --pieza N=archivo.mp4: pasos " + ", ".join(str(p["n"]) for p in faltan))
@@ -846,10 +846,10 @@ def unir_pedido(tid, jid, salida, archivos):
 
 def hacer(tid, jid, archivos, chat=None, video=None):
     """Claude hace un pedido de la cola (los de «Espera a Claude» o uno simple con el ayudante apagado)."""
-    doom.asegurar()
-    E, t = doom.pedir("GET", f"/api/escala/{tid}"), _pedido(tid, jid)
+    felia.asegurar()
+    E, t = felia.pedir("GET", f"/api/escala/{tid}"), _pedido(tid, jid)
     if t.get("vid") or t.get("estado") in ("revisar", "listo"):
-        sys.exit(f"Ese pedido ya está hecho: {doom.BASE}/v/{t.get('vid')}")
+        sys.exit(f"Ese pedido ya está hecho: {felia.BASE}/v/{t.get('vid')}")
     if video and not os.path.isfile(video):
         sys.exit(f"--video: no encuentro {video}")
     ps = pasos_de(tid, E, t)
@@ -863,13 +863,13 @@ def hacer(tid, jid, archivos, chat=None, video=None):
         sys.exit("Primero armá las escenas nuevas y pasalas con --pieza N=archivo.mp4:\n"
                  + "\n".join(f"  paso {p['n']} ({p['d']:.1f} s, música: {'sí' if p['musica'] else 'no'}, efectos: {'sí' if p['sfx'] else 'no'}): {p['texto']}" for p in faltan))
     if t.get("estado") == "renderizando" and t.get("motor") == MOTOR and _hace(t.get("tomado")) < COLGADO_MIN * 60:
-        sys.exit("Lo está haciendo el render automático en este momento: en un minuto aparece en DOOM para revisar.")
+        sys.exit("Lo está haciendo el render automático en este momento: en un minuto aparece en Felia para revisar.")
     if t.get("estilo") and not video:   # sin editar no es lo que pidió: antes de tocar nada
         sys.exit(f"Este pedido es «Editado · {t['estilo']}»: armá la base con escala.py unir {tid} {jid} --salida base.mp4, "
                  f"editala con la skill {t['estilo']} y subila con escala.py hacer {tid} {jid} --video final.mp4")
     chat = chat or t.get("chat")   # si lo tomó este chat con «tomar», sigue diciendo «Ir al chat que lo hace»
     if t.get("estado") in ("renderizando", "error"):   # se cortó, falló o lo tomó Claude antes: vuelve a la cola para tomarlo
-        doom.pedir("POST", f"/api/escala/{tid}/render/{jid}/reintentar", {})
+        felia.pedir("POST", f"/api/escala/{tid}/render/{jid}/reintentar", {})
     sin_nota = [] if video else [str(p["n"]) for p in ps if p.get("nota") and p["n"] not in archivos]
     if sin_nota:
         print(f"⚠️  Los pasos {', '.join(sin_nota)} tienen nota y van tal cual: si la nota pide un cambio, aplicalo y pasalo con --pieza.")
@@ -883,24 +883,24 @@ MODOS = {"cortes": "Crudo cortado (solo cortes)", "estilo": "Editado con un esti
 
 def _tablero(tid):
     """El tablero si existe (sin cortar el programa si no está)."""
-    req = urllib.request.Request(doom.BASE + f"/api/escala/{tid}", headers={"authorization": "Bearer local"})
+    req = urllib.request.Request(felia.BASE + f"/api/escala/{tid}", headers={"authorization": "Bearer local"})
     try:
-        with doom._local.open(req, timeout=60) as r:
+        with felia._local.open(req, timeout=60) as r:
             return json.loads(r.read() or b"null")
     except Exception:
         return None
 
 
 def _nombre_carpeta(fid):
-    return next((x.get("name") for x in doom.pedir("GET", "/api/folders") if x.get("id") == fid), "") if fid else ""
+    return next((x.get("name") for x in felia.pedir("GET", "/api/folders") if x.get("id") == fid), "") if fid else ""
 
 
 def bajar(vid, destino=""):
-    """Un video de DOOM (por ejemplo, un crudo cargado en la página) a un archivo de tu compu."""
-    doom.asegurar()
+    """Un video de Felia (por ejemplo, un crudo cargado en la página) a un archivo de tu compu."""
+    felia.asegurar()
     m = re.search(r"([a-f0-9]{10})", vid or "")
     if not m:
-        sys.exit("Pasame el id del video de DOOM (10 letras y números, está en su link)")
+        sys.exit("Pasame el id del video de Felia (10 letras y números, está en su link)")
     p = bajar_version(m.group(1))
     if destino:
         import shutil
@@ -912,18 +912,18 @@ def bajar(vid, destino=""):
 
 def proyectos():
     """Los proyectos nuevos de la página que esperan a Claude, con todo lo que hace falta para armarlos."""
-    doom.asegurar()
-    lista = [b for b in doom.pedir("GET", "/api/escala") if b.get("pedido") in ("aclaude", "esperando", "subiendo")]
+    felia.asegurar()
+    lista = [b for b in felia.pedir("GET", "/api/escala") if b.get("pedido") in ("aclaude", "esperando", "subiendo")]
     if not lista:
         print("No hay proyectos nuevos esperando a Claude.")
         return
-    estilos = {e.get("v"): e.get("n") for e in (doom.pedir("GET", "/api/estilos").get("estilos") or [])}
+    estilos = {e.get("v"): e.get("n") for e in (felia.pedir("GET", "/api/estilos").get("estilos") or [])}
     for b in sorted(lista, key=lambda b: b.get("creado") or ""):
         if b["pedido"] != "aclaude":
             print(f"· «{b.get('nombre')}» ({b['id']}): todavía no está listo para vos "
                   + ("(se están subiendo los crudos)." if b["pedido"] == "subiendo" else "(falta que elija en la página si va «Crudo cortado» o «Editado» con un estilo)."))
             continue
-        E = doom.pedir("GET", f"/api/escala/{b['id']}")
+        E = felia.pedir("GET", f"/api/escala/{b['id']}")
         P = E.get("pedido") or {}
         carpeta = _nombre_carpeta(E.get("carpeta"))
         print(f"\n▸ Proyecto «{E.get('nombre')}» · tablero {E['id']}")
@@ -933,9 +933,9 @@ def proyectos():
             print("  Cómo: Crudo cortado → solo cortes: cada toma tal cual se grabó, sin zoom, sin subtítulos ni retoques.")
         crudos = list(P.get("crudos") or [])
         if not crudos and P.get("desde") == "carpeta" and E.get("carpeta"):   # vino de una carpeta de la biblioteca: sus videos son los crudos
-            crudos = [v["vid"] for v in doom.pedir("GET", "/api/videos") if v.get("folder") == E["carpeta"]]
+            crudos = [v["vid"] for v in felia.pedir("GET", "/api/videos") if v.get("folder") == E["carpeta"]]
         for v in crudos:
-            meta = doom.pedir("GET", f"/api/meta/{v}")
+            meta = felia.pedir("GET", f"/api/meta/{v}")
             print(f"  Crudo: «{meta.get('title')}» ({v}, {round(meta.get('duration') or 0)} s) → escala.py bajar {v}")
         if P.get("ruta"):
             print(f"  Crudo en tu compu (pesaba mucho para subirlo): {P['ruta']}")
@@ -946,18 +946,18 @@ def proyectos():
                 print(f"    - {x}")
             for i, x in enumerate(g.get("ganchos") or [], 1):
                 print(f"    Gancho extra {i}: {x}")
-        print(f"  Carpeta de DOOM para los videos: «{carpeta}»")
+        print(f"  Carpeta de Felia para los videos: «{carpeta}»")
     print("\nCómo se arma cada uno (skill contenido-a-escala, «Proyectos nuevos de la página»):\n"
           "  1. Bajá y transcribí cada crudo (escala.py bajar <id> y transcribir.py).\n"
           "  2. Elegí la MEJOR TOMA de cada parte, en el orden del guion: cada gancho (H1, H2…), cada línea del cuerpo (C1…),\n"
           "     la oferta (O1…) y cada cierre (CTA1…). Si un gancho se grabó 5 veces, queda solo la mejor. Anotalas en un piezas.json.\n"
           "  3. escala.py cortado <tablero> piezas.json → corta y une esas tomas en orden (solo cortes: el crudo cortado), lo sube\n"
-          "     a DOOM y arma la ficha. Con «Crudo cortado» termina ahí: las variantes las arma la persona en el armador.\n"
+          "     a Felia y arma la ficha. Con «Crudo cortado» termina ahí: las variantes las arma la persona en el armador.\n"
           "     Con «Editado», además deja en la cola un video por gancho con ese estilo: hacelos con escala.py cola.")
 
 
 def _ruta_pieza(x, carpeta_json):
-    """La toma de una pieza: un archivo de tu compu (relativo al piezas.json) o un video de DOOM ("vid")."""
+    """La toma de una pieza: un archivo de tu compu (relativo al piezas.json) o un video de Felia ("vid")."""
     if x.get("vid"):
         return bajar_version(re.search(r"([a-f0-9]{10})", str(x["vid"])).group(1))
     r = os.path.expanduser(str(x.get("archivo") or ""))
@@ -968,10 +968,10 @@ def _ruta_pieza(x, carpeta_json):
 
 
 def cortado(tid, ruta_json):
-    """El crudo cortado de un proyecto: la mejor toma de cada parte, en orden y solo con cortes. Lo sube a DOOM, arma la ficha
+    """El crudo cortado de un proyecto: la mejor toma de cada parte, en orden y solo con cortes. Lo sube a Felia, arma la ficha
     (la pila de la izquierda, con armador) y marca el pedido listo. Con «Editado», deja en la cola un video por gancho."""
     import time
-    doom.asegurar()
+    felia.asegurar()
     A = _tablero(tid)
     if not A:
         sys.exit(f"No existe el tablero «{tid}». Mirá los proyectos con: escala.py proyectos")
@@ -1008,13 +1008,13 @@ def cortado(tid, ruta_json):
     unir(tramos, salida)
     subprocess.run([sys.executable, os.path.join(H, "transcribir.py"), salida], capture_output=True)
     carpeta_nombre = _nombre_carpeta(A.get("carpeta")) or nombre
-    cmd = [sys.executable, os.path.join(H, "doom.py"), "subir", salida, "--titulo", f"{nombre} · crudo cortado", "--carpeta", carpeta_nombre, "--estado", "revisar"]
+    cmd = [sys.executable, os.path.join(H, "felia.py"), "subir", salida, "--titulo", f"{nombre} · crudo cortado", "--carpeta", carpeta_nombre, "--estado", "revisar"]
     words = os.path.splitext(salida)[0] + ".words.json"
     if os.path.exists(words):
         cmd += ["--transcripcion", words]
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode:
-        sys.exit("No se pudo subir el crudo cortado a DOOM: " + (r.stdout + r.stderr).strip()[-300:])
+        sys.exit("No se pudo subir el crudo cortado a Felia: " + (r.stdout + r.stderr).strip()[-300:])
     vid = json.loads(r.stdout.strip().splitlines()[-1])["vid"]
     dur = round(ff.duracion(salida), 3)
     partes, pos = [], 0.0
@@ -1041,33 +1041,33 @@ def cortado(tid, ruta_json):
               "videos": []})
     if isinstance(A.get("pedido"), dict):
         E["pedido"] = {**A["pedido"], "estado": "listo", "listo": time.strftime("%Y-%m-%dT%H:%M:%S")}
-    doom.pedir("PUT", f"/api/escala/{tid}", E)
-    print(f"✔ Crudo cortado: {salida}\n  En DOOM: {doom.BASE}/v/{vid} · la ficha quedó en {doom.BASE}/escala (proyecto «{nombre}»)")
+    felia.pedir("PUT", f"/api/escala/{tid}", E)
+    print(f"✔ Crudo cortado: {salida}\n  En Felia: {felia.BASE}/v/{vid} · la ficha quedó en {felia.BASE}/escala (proyecto «{nombre}»)")
     for p in partes:
         print(f"  {p['id']:5s} {p['d']:5.1f} s  {p['texto'][:90]}")
     if A.get("modo") == "estilo" and A.get("estilo"):   # «Editado»: además, un video por gancho con ese estilo
         medio = [p["id"] for p in partes if p["tipo"] in ("cuerpo", "oferta")]
         cierre = next((p["id"] for p in partes if p["tipo"] == "cta"), None)
         lote = [{"piezas": [h["id"], *medio, *([cierre] if cierre else [])], "nombre": f"{nombre} · gancho {h['id'][1:] or h['id']}"} for h in hooks]
-        d = doom.pedir("POST", f"/api/escala/{tid}/render", {"fuente": "f1", "estilo": A["estilo"], "lote": lote[:30]})
+        d = felia.pedir("POST", f"/api/escala/{tid}/render", {"fuente": "f1", "estilo": A["estilo"], "lote": lote[:30]})
         print(f"\n▸ «Editado · {A['estilo']}»: {d.get('creados', 0)} pedidos en la cola, uno por gancho. Hacé cada uno con la skill {A['estilo']}:\n"
               f"  escala.py cola · escala.py tomar … · escala.py unir … --salida base.mp4 · editala · escala.py hacer … --video final.mp4")
 
 
 def atento(desde=0, chat=None, horas=12.0):
-    """«Claude atento»: pregunta a DOOM cada unos segundos si hay algo para Claude. Cuando hay, lo imprime y termina (código 0)."""
+    """«Claude atento»: pregunta a Felia cada unos segundos si hay algo para Claude. Cuando hay, lo imprime y termina (código 0)."""
     import time
-    doom.asegurar()
+    felia.asegurar()
     desde = desde or int(time.time() * 1000)
     fin = time.time() + horas * 3600
-    print(f"Atento: esperando cambios en DOOM (desde {desde}). Mientras espera no gasta nada.", flush=True)
+    print(f"Atento: esperando cambios en Felia (desde {desde}). Mientras espera no gasta nada.", flush=True)
     while time.time() < fin:
         q = urllib.parse.urlencode({"desde": desde, **({"chat": chat["link"]} if chat and chat.get("link") else {}), **({"nombre": chat["nombre"]} if chat and chat.get("nombre") else {})})
-        req = urllib.request.Request(doom.BASE + "/api/atento/escuchar?" + q, headers={"authorization": "Bearer local"})
+        req = urllib.request.Request(felia.BASE + "/api/atento/escuchar?" + q, headers={"authorization": "Bearer local"})
         try:
-            with doom._local.open(req, timeout=25) as r:
+            with felia._local.open(req, timeout=25) as r:
                 cuerpo = r.read().decode("utf-8", "replace").strip()
-        except Exception:   # DOOM cerrado o reiniciándose: vuelve a probar
+        except Exception:   # Felia cerrada o reiniciándose: vuelve a probar
             time.sleep(30)
             continue
         linea = (cuerpo.splitlines() or [""])[0].split()
@@ -1096,14 +1096,14 @@ def _vivo(pid=None):
 def ayudante(accion):
     import time
     os.makedirs(os.path.dirname(AYUDANTE), exist_ok=True)
-    if accion == "bucle":   # lo que corre en segundo plano: mira DOOM cada 10 s
+    if accion == "bucle":   # lo que corre en segundo plano: mira Felia cada 10 s
         import threading
 
         def latido():
             while True:
                 with open(AYUDANTE_PID, "w") as f:
                     f.write(str(os.getpid()))
-                _avisar_a_doom(True)   # la página sabe que estás prendido (si no avisa, muestra los pedidos como «Espera a Claude»)
+                _avisar_a_felia(True)   # la página sabe que estás prendido (si no avisa, muestra los pedidos como «Espera a Claude»)
                 time.sleep(15)
         threading.Thread(target=latido, daemon=True).start()
         while True:
@@ -1113,19 +1113,19 @@ def ayudante(accion):
             except BaseException as x:
                 if isinstance(x, KeyboardInterrupt):
                     raise
-                time.sleep(20)   # DOOM apagado o reiniciándose: se vuelve a mirar en un rato
+                time.sleep(20)   # Felia apagada o reiniciándose: se vuelve a mirar en un rato
     if accion == "una":
-        doom.asegurar()
+        felia.asegurar()
         print("✔ Hice un pedido" if una_vuelta() else "No hay pedidos pendientes")
         return
     if accion == "prender":
         with open(AYUDANTE, "w", encoding="utf-8") as f:
             json.dump({"activo": True}, f)
-        doom.asegurar()
+        felia.asegurar()
         if not _vivo():
             lanzar_ayudante()
-        print("✔ El render automático está prendido: cada vez que toques \"Renderizar con Claude\" en Contenido a escala, hace el video solo y lo sube a DOOM para revisar.")
-        print("  Se prende solo con DOOM. Para apagarlo: escala.py ayudante apagar")
+        print("✔ El render automático está prendido: cada vez que toques \"Renderizar con Claude\" en Contenido a escala, hace el video solo y lo sube a Felia para revisar.")
+        print("  Se prende solo con Felia. Para apagarlo: escala.py ayudante apagar")
         return
     if accion == "apagar":
         with open(AYUDANTE, "w", encoding="utf-8") as f:
@@ -1134,7 +1134,7 @@ def ayudante(accion):
         print("✔ Render automático apagado. Los pedidos quedan esperando en la cola.")
         return
     activo = json.load(open(AYUDANTE, encoding="utf-8")).get("activo") if os.path.exists(AYUDANTE) else False
-    print(("PRENDIDO" if _vivo() else "CAIDO (se prende solo con DOOM)") if activo else "APAGADO (para prenderlo: escala.py ayudante prender)")
+    print(("PRENDIDO" if _vivo() else "CAIDO (se prende solo con Felia)") if activo else "APAGADO (para prenderlo: escala.py ayudante prender)")
 
 
 def lanzar_ayudante():
@@ -1172,23 +1172,23 @@ def frenar_ayudante():
                     pass
     if os.path.exists(AYUDANTE_PID):
         os.remove(AYUDANTE_PID)
-    _avisar_a_doom(False)
+    _avisar_a_felia(False)
 
 
-def _avisar_a_doom(vivo):
-    """Le dice a DOOM si el ayudante está prendido (cada 15 s) o si se apagó. Corto y sin errores: si DOOM no está, no pasa nada."""
+def _avisar_a_felia(vivo):
+    """Le dice a Felia si el ayudante está prendido (cada 15 s) o si se apagó. Corto y sin errores: si Felia no está, no pasa nada."""
     import urllib.request
     try:
-        req = urllib.request.Request(doom.BASE + "/api/ayudante-escala", data=json.dumps({} if vivo else {"vivo": False}).encode(), method="POST")
+        req = urllib.request.Request(felia.BASE + "/api/ayudante-escala", data=json.dumps({} if vivo else {"vivo": False}).encode(), method="POST")
         req.add_header("content-type", "application/json")
         req.add_header("authorization", "Bearer local")
-        doom._local.open(req, timeout=3).read()
+        felia._local.open(req, timeout=3).read()
     except Exception:
         pass
 
 
 def ayudante_si_activo():
-    """Si lo dejaste prendido, el ayudante arranca junto con DOOM (lo llama doom.py)."""
+    """Si lo dejaste prendido, el ayudante arranca junto con Felia (lo llama felia.py)."""
     try:
         activo = json.load(open(AYUDANTE, encoding="utf-8")).get("activo") if os.path.exists(AYUDANTE) else False
         if activo and not _vivo():
@@ -1261,7 +1261,7 @@ if __name__ == "__main__":
     a15 = sp.add_parser("atento")
     a15.add_argument("desde", nargs="?", type=int, default=0)
     a15.add_argument("--horas", type=float, default=12)
-    for x in (a11, a12, a15):   # el chat de Claude que lo hace: DOOM muestra «Ir al chat»
+    for x in (a11, a12, a15):   # el chat de Claude que lo hace: Felia muestra «Ir al chat»
         x.add_argument("--chat", default="", help="el link de este chat (get_session con \"self\" → link)")
         x.add_argument("--nombre", default="", help="el título de este chat")
     a = ap.parse_args()
@@ -1304,14 +1304,14 @@ if __name__ == "__main__":
     elif a.cmd == "pedir":
         pedir(a.tablero, [x.strip() for x in a.piezas.split(",") if x.strip()], a.nombre, a.igual)
     elif a.cmd == "render":
-        doom.asegurar()
-        E = doom.pedir("GET", f"/api/escala/{a.tablero}")
+        felia.asegurar()
+        E = felia.pedir("GET", f"/api/escala/{a.tablero}")
         print("✔ " + render_receta(E, [x.strip() for x in a.piezas.split(",") if x.strip()], a.salida, a.tablero))
     elif a.cmd == "subir":
         subir(a.plan)
     elif a.cmd == "armar":
         armar(a.plan, a.codigo, a.salida, a.ganador)
     else:
-        doom.asegurar()
-        doom.pedir("DELETE", f"/api/escala/{a.id}")
+        felia.asegurar()
+        felia.pedir("DELETE", f"/api/escala/{a.id}")
         print("✔ Tablero borrado")

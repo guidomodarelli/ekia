@@ -1,5 +1,5 @@
 // Enlaces del curso Editar con IA: links cortos que sacan a la persona del navegador de Instagram.
-// Corre en tu cuenta de Cloudflare (gratis). Los links y sus clics se guardan en D1. Se administran desde tu DOOM.
+// Corre en tu cuenta de Cloudflare (gratis). Los links y sus clics se guardan en D1. Se administran desde tu Felia.
 const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 10);
 const enc = new TextEncoder();

@@ -1,12 +1,12 @@
 """Toolkit de YouTube: de un video final salen transcripción, capítulos, títulos, tags y miniaturas.
 
 Todo pasa en tu compu y el video no se sube a ningún lado. La transcripción la hace Parakeet; los textos los escribe Claude
-siguiendo la skill toolkit-youtube. El resultado queda en la página YouTube de DOOM, listo para copiar en YouTube Studio.
+siguiendo la skill toolkit-youtube. El resultado queda en la página YouTube de Felia, listo para copiar en YouTube Studio.
 
   python youtube.py preparar "video.mp4" --salida "3 Editados/youtube/mi-video"
       Transcribe (si hace falta) y deja <video>.bloques.txt: la transcripción en bloques numerados de un minuto.
   python youtube.py guardar "video.mp4" resultado.json --salida "3 Editados/youtube/mi-video"
-      Toma lo que escribió Claude, dibuja las miniaturas (1920x1080) en esa carpeta y lo guarda en DOOM.
+      Toma lo que escribió Claude, dibuja las miniaturas (1920x1080) en esa carpeta y lo guarda en Felia.
 
 resultado.json:
 {
@@ -21,7 +21,7 @@ resultado.json:
 import argparse, base64, io, json, os, subprocess, sys, tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ff, doom
+import ff, felia
 from PIL import Image, ImageDraw, ImageFont
 
 W, H = 1920, 1080
@@ -44,7 +44,7 @@ def palabras(video, salida):
     if not os.path.exists(ruta):
         subprocess.run([sys.executable, os.path.join(ff.HERRAMIENTAS, "transcribir.py"), video, "--salida", salida], check=True)
     with open(ruta, encoding="utf-8") as f:
-        return doom.segmentos(json.load(f))
+        return felia.segmentos(json.load(f))
 
 
 def bloques_de(segs, dur):
@@ -141,7 +141,7 @@ def miniatura(video, p):
 
 
 def guardar(video, ruta_resultado, salida):
-    doom.asegurar()
+    felia.asegurar()
     os.makedirs(salida, exist_ok=True)
     with open(ruta_resultado, encoding="utf-8") as f:
         R = json.load(f)
@@ -183,8 +183,8 @@ def guardar(video, ruta_resultado, salida):
             b = io.BytesIO()
             im.resize((1280, 720), Image.LANCZOS).save(b, "JPEG", quality=80)
             res["thumbs"].append("data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode())
-    r = doom.pedir("POST", "/api/yt", {"name": base_de(video), "duration": dur, "segments": segs, "result": res})
-    print(f"✔ Listo en DOOM: {doom.BASE}/youtube?id={r['id']}")
+    r = felia.pedir("POST", "/api/yt", {"name": base_de(video), "duration": dur, "segments": segs, "result": res})
+    print(f"✔ Listo en Felia: {felia.BASE}/youtube?id={r['id']}")
 
 
 if __name__ == "__main__":

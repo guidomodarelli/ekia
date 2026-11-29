@@ -1,26 +1,26 @@
-"""DOOM en tu celu: la puerta que deja entrar a tu celu (en la misma wifi) con un código.
+"""Felia en tu celu: la puerta que deja entrar a tu celu (en la misma wifi) con un código.
 
-DOOM sigue escuchando solo en tu compu (127.0.0.1). La puerta escucha en tu wifi, pide el código que ves en la compu
-y recién ahí le pasa los pedidos a DOOM, con una clave que solo conocen los dos. Desde internet no se llega: solo
+Felia sigue escuchando solo en tu compu (127.0.0.1). La puerta escucha en tu wifi, pide el código que ves en la compu
+y recién ahí le pasa los pedidos a Felia, con una clave que solo conocen los dos. Desde internet no se llega: solo
 deja entrar aparatos de tu red de casa.
 
-No se usa a mano: la maneja doom.py.
-  python doom.py celu prender [--sin-navegador] [--codigo-nuevo]   prende la puerta y muestra el QR para el celu
-  python doom.py celu apagar                                       la apaga (el celu deja de entrar)
-  python doom.py celu estado
+No se usa a mano: la maneja felia.py.
+  python felia.py celu prender [--sin-navegador] [--codigo-nuevo]   prende la puerta y muestra el QR para el celu
+  python felia.py celu apagar                                       la apaga (el celu deja de entrar)
+  python felia.py celu estado
 """
 import hmac, http.client, http.server, ipaddress, json, os, pathlib, secrets, signal, socket, subprocess, sys, time, urllib.parse, webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff
 
-PUERTO = int(os.environ.get("DOOM_CELU_PORT", "8796"))
-PUERTO_DOOM = int(os.environ.get("DOOM_PORT", "8795"))
-CONF = os.path.join(ff.DOOM, "celu.json")
-PID = os.path.join(ff.DOOM, "celu.pid")
-LOG = os.path.join(ff.DOOM, "celu.log")
-PAGINA = os.path.join(ff.DOOM, "celu.html")
-VARS = os.path.join(ff.DOOM, ".dev.vars")
+PUERTO = int(os.environ.get("FELIA_CELU_PORT", "8796"))
+PUERTO_FELIA = int(os.environ.get("FELIA_PORT", "8795"))
+CONF = os.path.join(ff.FELIA, "celu.json")
+PID = os.path.join(ff.FELIA, "celu.pid")
+LOG = os.path.join(ff.FELIA, "celu.log")
+PAGINA = os.path.join(ff.FELIA, "celu.html")
+VARS = os.path.join(ff.FELIA, ".dev.vars")
 LETRAS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # sin 0/O ni 1/I: no se confunden al escribirlas
 GALLETA = "doom_celu"
 LIBRES = {"/lite-180.png", "/lite-192.png", "/lite-512.png", "/icon.svg"}   # el ícono para la pantalla de inicio, sin código
@@ -47,7 +47,7 @@ def con_claves(c, nuevas=False):
     if nuevas or not c.get("codigo"):
         c["codigo"] = "".join(secrets.choice(LETRAS) for _ in range(8))
         c["galleta"] = secrets.token_hex(24)   # lo que guarda el celu después de poner el código
-    c.setdefault("puerta", secrets.token_hex(24))   # la clave entre la puerta y DOOM
+    c.setdefault("puerta", secrets.token_hex(24))   # la clave entre la puerta y Felia
     return c
 
 
@@ -96,7 +96,7 @@ def de_casa(ip):
 FALLOS = {}   # ip → [momentos de códigos mal puestos]
 
 PAGINA_CODIGO = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>DOOM en tu celu</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="DOOM">
+<title>Felia en tu celu</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Felia">
 <link rel="apple-touch-icon" href="/lite-180.png"><link rel="icon" href="/icon.svg">
 <style>
 :root{color-scheme:light}body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;background:#f7f5f0;color:#16140f;
@@ -107,8 +107,8 @@ padding:14px;border:1.5px solid #d9d4c7;border-radius:12px;background:#fff;color
 button{margin-top:12px;width:100%;padding:15px;border:0;border-radius:12px;background:#16140f;color:#fff;font:600 17px -apple-system,sans-serif}
 .err{color:#b42318;min-height:22px;margin-top:12px;font-size:15px}
 </style></head><body><main>
-<h1>DOOM en tu celu</h1>
-<p>Escribí el código que ves en tu compu, en la página «DOOM en tu celu».</p>
+<h1>Felia en tu celu</h1>
+<p>Escribí el código que ves en tu compu, en la página «Felia en tu celu».</p>
 <input id="c" maxlength="9" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Código">
 <button id="b">Entrar</button><p class="err" id="e"></p>
 </main><script>
@@ -132,7 +132,7 @@ const m = location.hash.match(/c=([A-Za-z0-9-]+)/); if (m) { c.value = m[1]; his
 
 class Puerta(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    server_version = "DOOM-celu"
+    server_version = "Felia-celu"
     sys_version = ""
 
     def log_message(self, formato, *args):   # sin direcciones con códigos en el registro
@@ -179,10 +179,10 @@ class Puerta(http.server.BaseHTTPRequestHandler):
                        extra=[("set-cookie", f"{GALLETA}={self.server.conf['galleta']}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax")])
 
     def manifiesto(self):
-        """El de DOOM Lite. Si el celu ya entró, el ícono de la pantalla de inicio arranca con el código (la app de inicio no comparte la entrada con Safari)."""
+        """El de Felia Lite. Si el celu ya entró, el ícono de la pantalla de inicio arranca con el código (la app de inicio no comparte la entrada con Safari)."""
         c = self.server.conf
         inicio = f"/lite#c={c['codigo']}" if self.con_galleta() else "/lite"
-        m = {"name": "DOOM Lite", "short_name": "DOOM", "description": "Revisar tus videos y leer tus guiones desde el celu", "start_url": inicio, "scope": "/",
+        m = {"name": "Felia Lite", "short_name": "Felia", "description": "Revisar tus videos y leer tus guiones desde el celu", "start_url": inicio, "scope": "/",
              "display": "standalone", "background_color": "#f7f5f0", "theme_color": "#f7f5f0",
              "icons": [{"src": "/lite-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "/lite-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}
         self.responder(200, json.dumps(m), "application/manifest+json")
@@ -216,14 +216,14 @@ class Puerta(http.server.BaseHTTPRequestHandler):
         if largo > 64 * 1024 * 1024:
             return self.responder(413, json.dumps({"error": "Muy pesado para mandarlo desde el celu."}))
         cuerpo = self.rfile.read(largo) if largo else None
-        h = {k: v for k, v in self.headers.items() if k.lower() not in SALTO | {"cookie", "x-doom-puerta", "content-length"}}
-        h["x-doom-puerta"] = self.server.conf["puerta"]
+        h = {k: v for k, v in self.headers.items() if k.lower() not in SALTO | {"cookie", "x-felia-puerta", "content-length"}}
+        h["x-felia-puerta"] = self.server.conf["puerta"]
         try:
-            c = http.client.HTTPConnection("127.0.0.1", PUERTO_DOOM, timeout=600)
+            c = http.client.HTTPConnection("127.0.0.1", PUERTO_FELIA, timeout=600)
             c.request(self.command, self.path, body=cuerpo, headers=h)
             r = c.getresponse()
         except OSError:
-            return self.responder(502, "DOOM está apagado en tu compu. Prendelo y probá de nuevo.", "text/plain; charset=utf-8")
+            return self.responder(502, "Felia está apagada en tu compu. Prendela y probá de nuevo.", "text/plain; charset=utf-8")
         try:
             largo_r = r.getheader("content-length")
             datos = None
@@ -262,14 +262,14 @@ class Servidor(http.server.ThreadingHTTPServer):
 def servir():
     conf = leer()
     if not conf.get("codigo") or not conf.get("puerta"):
-        sys.exit("Falta prender la puerta con: doom.py celu prender")
+        sys.exit("Falta prender la puerta con: felia.py celu prender")
     s = Servidor(("0.0.0.0", PUERTO), Puerta)
     s.conf = conf
     print(f"Puerta del celu escuchando en el puerto {PUERTO}", flush=True)
     s.serve_forever()
 
 
-# ---------------------------------------------------------------- prender y apagar (lo usa doom.py)
+# ---------------------------------------------------------------- prender y apagar (lo usa felia.py)
 def anda():
     try:
         socket.create_connection(("127.0.0.1", PUERTO), timeout=1).close()
@@ -281,7 +281,7 @@ def anda():
 def lanzar():
     log = open(LOG, "ab")
     cmd = [sys.executable, os.path.abspath(__file__), "servir"]
-    kw = dict(cwd=ff.DOOM, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+    kw = dict(cwd=ff.FELIA, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
     if ff.ES_WINDOWS:
         sin_ventana = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
         try:
@@ -327,7 +327,7 @@ def frenar_puerta():
 
 
 def asegurar_si_activo():
-    """Si dejaste el celu prendido, la puerta se prende junto con DOOM."""
+    """Si dejaste el celu prendido, la puerta se prende junto con Felia."""
     if leer().get("activo") and not anda():
         lanzar()
 
@@ -339,7 +339,7 @@ def pagina_qr(url, codigo):
     except Exception:
         qr = '<p style="font:600 18px monospace;word-break:break-all">' + url + "</p>"
     html = f"""<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DOOM en tu celu</title><style>
+<title>Felia en tu celu</title><style>
 body{{margin:0;background:#f7f5f0;color:#16140f;font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}}
 main{{max-width:880px;margin:0 auto;padding:44px 28px;display:flex;gap:48px;flex-wrap:wrap;align-items:center}}
 .qr{{background:#fff;border:1px solid #e4e0d6;border-radius:18px;padding:18px;line-height:0}}.qr svg{{width:300px;height:auto}}
@@ -348,13 +348,13 @@ h1{{font:600 44px/1.05 Georgia,"Times New Roman",serif;margin:0 0 18px}}ol{{padd
 .nota{{color:#6b675f;font-size:15px;margin-top:22px}}
 </style></head><body><main>
 <div class="qr">{qr}</div>
-<div style="flex:1;min-width:300px"><h1>DOOM en tu celu</h1><ol>
+<div style="flex:1;min-width:300px"><h1>Felia en tu celu</h1><ol>
 <li>Conectá el celu a <b>la misma wifi</b> que esta compu.</li>
 <li>Abrí la cámara del celu y apuntá al código. Tocá el aviso que aparece.</li>
 <li>Para tenerlo como app: en Safari, <b>Compartir → Agregar a inicio</b> (en Android, menú ⋮ → Agregar a la pantalla principal).</li>
 </ol>
 <p class="nota">Si te pide un código, es este:<br><span class="cod">{codigo}</span></p>
-<p class="nota">Funciona mientras esta compu esté prendida, con DOOM abierto y en tu wifi. Desde internet no se puede entrar. Para apagarlo, pedile a Claude: «apagá DOOM en el celu».</p>
+<p class="nota">Funciona mientras esta compu esté prendida, con Felia abierta y en tu wifi. Desde internet no se puede entrar. Para apagarlo, pedile a Claude: «apagá Felia en el celu».</p>
 </div></main></body></html>"""
     with open(PAGINA, "w", encoding="utf-8") as f:
         f.write(html)
@@ -362,17 +362,17 @@ h1{{font:600 44px/1.05 Georgia,"Times New Roman",serif;margin:0 0 18px}}ol{{padd
 
 
 def prender(navegador=True, nuevo=False):
-    import doom
+    import felia
     c = con_claves(leer(), nuevo)
     c["activo"] = True
     guardar(c)
     ip = ip_de_la_wifi()
     if not ip:
         sys.exit("No encuentro tu wifi: conectá esta compu a la red de tu casa y probá de nuevo.")
-    if poner_var("CELU_PUERTA", c["puerta"]) and doom.anda():   # DOOM lee la clave al prender: se reinicia una sola vez
-        doom.cerrar()
+    if poner_var("CELU_PUERTA", c["puerta"]) and felia.anda():   # Felia lee la clave al prender: se reinicia una sola vez
+        felia.cerrar()
         time.sleep(1)
-    doom.asegurar()
+    felia.asegurar()
     if nuevo or not anda():
         frenar_puerta()
         if not lanzar():
@@ -380,7 +380,7 @@ def prender(navegador=True, nuevo=False):
             sys.exit(f"La puerta del celu no arrancó. Mirá {LOG}\n{ultimas}")
     url = f"http://{ip}:{PUERTO}/celu#c={c['codigo']}"
     pagina = pagina_qr(url, codigo_lindo(c))
-    print(f"✔ DOOM en el celu: prendido en tu wifi ({ip}).")
+    print(f"✔ Felia en el celu: prendido en tu wifi ({ip}).")
     print(f"PAGINA {pagina}")
     print(f"CODIGO {codigo_lindo(c)}")
     print(f"DIRECCION http://{ip}:{PUERTO}/celu")
@@ -396,13 +396,13 @@ def apagar():
         c["activo"] = False
         guardar(c)
     frenar_puerta()
-    print("✔ DOOM en el celu: apagado. En la compu sigue igual.")
+    print("✔ Felia en el celu: apagado. En la compu sigue igual.")
 
 
 def estado():
     c = leer()
     if not c.get("activo"):
-        print("APAGADO DOOM en el celu está apagado. Para prenderlo: doom.py celu prender")
+        print("APAGADO Felia en el celu está apagado. Para prenderlo: felia.py celu prender")
         return
     ip = ip_de_la_wifi()
     print(f"{'PRENDIDO' if anda() else 'CAIDO'} http://{ip}:{PUERTO}/celu · código {codigo_lindo(c)} · página con el QR: {PAGINA}")

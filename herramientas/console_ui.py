@@ -9,7 +9,7 @@ import sys
 import threading
 import time
 
-# ---- character of the kit: DOOM's ink and warm paper, with one indigo accent (the same blue as the library) ----
+# ---- character of the kit: Felia's ink and warm paper, with one indigo accent (the same blue as the library) ----
 ACCENT = "38;2;42;63;216"
 OK = "38;2;34;160;94"
 WARN = "38;2;214;142;24"
@@ -29,7 +29,7 @@ def _truthy(value):
     return str(value or "").strip().lower() not in ("", "0", "false", "no")
 
 
-def is_agent(tool_env_prefix="DOOM"):
+def is_agent(tool_env_prefix="Felia"):
     """True under a coding agent. <PREFIX>_AGENT=1 forces it and <PREFIX>_AGENT=0 turns it off."""
     forced = os.environ.get(f"{tool_env_prefix}_AGENT")
     if forced is not None:

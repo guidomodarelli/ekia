@@ -3,13 +3,13 @@
 # Es una lista blanca: primero se deja afuera todo (/*) y después se suma solo el código.
 # Un archivo o carpeta nueva NO se sube si no se la agrega acá a propósito.
 #
-# Queda afuera, aunque esté en ~/editar-con-ia:
-#   - tus videos, comentarios y guiones ............ doom/datos
-#   - las copias de seguridad diarias ............... doom/respaldos
-#   - las claves de DOOM y del celu ................. doom/.dev.vars, doom/celu.json
-#   - los logs y los pid ............................ doom/*.log, doom/*.pid
-#   - lo que se instala aparte ...................... python, node, uv, bin, modelo, npm-cache, doom/node_modules
-#   - lo que arma wrangler y Python solos ........... doom/.wrangler, __pycache__
+# Queda afuera, aunque esté en ~/ekia:
+#   - tus videos, comentarios y guiones ............ felia/datos
+#   - las copias de seguridad diarias ............... felia/respaldos
+#   - las claves de Felia y del celu ................. felia/.dev.vars, felia/celu.json
+#   - los logs y los pid ............................ felia/*.log, felia/*.pid
+#   - lo que se instala aparte ...................... python, node, uv, bin, modelo, npm-cache, felia/node_modules
+#   - lo que arma wrangler y Python solos ........... felia/.wrangler, __pycache__
 
 # 1. Afuera todo lo de la raíz...
 /*
@@ -20,7 +20,7 @@
 !/README.md
 !/brand/
 !/herramientas/
-!/doom/
+!/felia/
 !/enlaces/
 !/fuentes/
 !/guia/
@@ -29,9 +29,9 @@
 __pycache__/
 *.pyc
 
-# 4. De doom/ entra solo la app y su configuración (no los datos, las copias, las claves ni los logs)
-/doom/*
-!/doom/public/
-!/doom/package.json
-!/doom/package-lock.json
-!/doom/wrangler.toml
+# 4. De felia/ entra solo la app y su configuración (no los datos, las copias, las claves ni los logs)
+/felia/*
+!/felia/public/
+!/felia/package.json
+!/felia/package-lock.json
+!/felia/wrangler.toml

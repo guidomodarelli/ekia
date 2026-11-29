@@ -1,10 +1,10 @@
-"""Preproducción: de tu idea a un guion para grabar, a tu ritmo de habla. Lo escribe Claude en el chat; DOOM lo muestra.
+"""Preproducción: de tu idea a un guion para grabar, a tu ritmo de habla. Lo escribe Claude en el chat; Felia lo muestra.
 
   python preproduccion.py ritmo [VIDEO o .words.json …]
-      Mide tu ritmo de habla (palabras por segundo) y lo guarda en DOOM. Sin archivos, usa tus últimos videos
+      Mide tu ritmo de habla (palabras por segundo) y lo guarda en Felia. Sin archivos, usa tus últimos videos
       editados (los .words.json de «3 Editados»). Con un video, lo transcribe en tu compu y mide ese.
   python preproduccion.py guardar guion.json [--id <id>] [--abrir]
-      Revisa el guion, lo guarda en DOOM y dice cuánto dura a tu ritmo. Con --id reemplaza ese guion.
+      Revisa el guion, lo guarda en Felia y dice cuánto dura a tu ritmo. Con --id reemplaza ese guion.
   python preproduccion.py lista
       Tus guiones, tus estilos y tu ritmo.
   python preproduccion.py ver <id>
@@ -19,7 +19,7 @@
   python preproduccion.py grabado <id>
       Lo marca como grabado (también se marca desde la página).
   python preproduccion.py abrir [<id>]
-      Abre Preproducción en DOOM (en ese guion).
+      Abre Preproducción en Felia (en ese guion).
   python preproduccion.py borrar <id> --confirmar
 
 guion.json (lo escribe Claude). Desde la v2.5 es el guion simple de la página Guiones: el gancho y las líneas.
@@ -50,7 +50,7 @@ Los textos llevan solo <em> para la palabra clave. Se sigue aceptando el formato
 import argparse, json, os, re, statistics, subprocess, sys, tempfile, time, webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ff, doom
+import ff, felia
 
 CARPETA = os.path.join(ff.EIA, "preproduccion")
 ESTILOS = os.path.join(CARPETA, "estilos")
@@ -82,7 +82,7 @@ def nuevo_id():
 def id_libre():
     """Un id nuevo que no use otro guion: con la hora al segundo, dos guardados en el mismo segundo se pisaban (28/11/2026)."""
     base = nuevo_id()
-    usados = {g.get("id") for g in doom.pedir("GET", "/api/pre").get("guiones") or []}
+    usados = {g.get("id") for g in felia.pedir("GET", "/api/pre").get("guiones") or []}
     gid, n = base, 2
     while gid in usados:
         gid, n = f"{base}-{n}", n + 1
@@ -90,7 +90,7 @@ def id_libre():
 
 
 def link(gid=None):
-    return f"{doom.BASE}/preproduccion" + (f"#/g/{gid}" if gid else "")
+    return f"{felia.BASE}/preproduccion" + (f"#/g/{gid}" if gid else "")
 
 
 def leer_json(ruta):
@@ -164,14 +164,14 @@ def ritmo(archivos):
     if not 1.2 <= v <= 5:
         sys.exit(f"Me dio {coma(v, 2)} palabras por segundo, que no parece alguien hablando. ¿Es un video con voz?")
     fuente = f"medido en {len(medidos)} video{'s' if len(medidos) > 1 else ''} tuyo{'s' if len(medidos) > 1 else ''}"
-    doom.asegurar()
-    doom.pedir("PUT", "/api/pre/ritmo", {"valor": round(v, 2), "fuente": fuente})
+    felia.asegurar()
+    felia.pedir("PUT", "/api/pre/ritmo", {"valor": round(v, 2), "fuente": fuente})
     print(f"✔ Tu ritmo: {coma(v, 2)} palabras por segundo ({fuente}). Un guion de 30 s tiene unas {round(30 * v)} palabras; uno de 60 s, unas {round(60 * v)}.")
 
 
 def ritmo_guardado():
     try:
-        r = doom.pedir("GET", "/api/pre").get("ritmo")
+        r = felia.pedir("GET", "/api/pre").get("ritmo")
         return (r["valor"], r.get("fuente") or "") if r and r.get("valor") else (RITMO_PROMEDIO, "")
     except SystemExit:
         return RITMO_PROMEDIO, ""
@@ -179,7 +179,7 @@ def ritmo_guardado():
 
 # ---------------------------------------------------------------- guiones
 def simple_a_completo(g):
-    """El guion simple (gancho + líneas) pasa a la forma que guarda DOOM (un gancho elegido + partes), como en la página."""
+    """El guion simple (gancho + líneas) pasa a la forma que guarda Felia (un gancho elegido + partes), como en la página."""
     if isinstance(g.get("gancho"), str) and isinstance(g.get("lineas"), list):
         g = dict(g)
         g["ganchos"] = [{"placa": "", "dice": g.pop("gancho"), "porque": "", "sugerido": True}]
@@ -247,14 +247,14 @@ def guardar(ruta, gid=None, abrir=False):
         sys.exit("✗ No lo guardé: " + "; ".join(errores) + ".")
     if gid and not ID.fullmatch(gid):
         sys.exit("El id tiene que ser como 20261108-153000")
-    doom.asegurar()
+    felia.asegurar()
     v, fuente = ritmo_guardado()
     sug = next((x for x in g["ganchos"] if x.get("sugerido")), g["ganchos"][0])
     total = palabras(sug.get("dice")) + sum(palabras(p.get("texto")) for p in g["partes"]) + palabras(g.get("cierre"))
     dura, pedido = total / v, float(g.get("segundos") or 0)
     g["ritmo"] = round(v, 2)
     gid = gid or id_libre()
-    d = doom.pedir("PUT", f"/api/pre/guiones/{gid}", g)
+    d = felia.pedir("PUT", f"/api/pre/guiones/{gid}", g)
     print(f"✔ Guion guardado: «{re.sub('<[^>]+>', '', d['titulo'])}» · {total} palabras ≈ {mmss(dura)} a tu ritmo "
           f"({coma(v, 2)} palabras por segundo{', ' + fuente if fuente else ', el promedio: todavía no lo medimos'})"
           + (f" · pediste {round(pedido)} s" if pedido else ""))
@@ -271,8 +271,8 @@ def guardar(ruta, gid=None, abrir=False):
 
 
 def lista():
-    doom.asegurar()
-    d = doom.pedir("GET", "/api/pre")
+    felia.asegurar()
+    d = felia.pedir("GET", "/api/pre")
     r = d.get("ritmo")
     print(f"Tu ritmo: {coma(r['valor'], 2)} palabras por segundo ({r.get('fuente')})" if r else
           f"Tu ritmo: sin medir (se usa {coma(RITMO_PROMEDIO)}, el promedio)")
@@ -286,8 +286,8 @@ def lista():
 
 
 def ver(gid):
-    doom.asegurar()
-    g = doom.pedir("GET", f"/api/pre/guiones/{gid}")
+    felia.asegurar()
+    g = felia.pedir("GET", f"/api/pre/guiones/{gid}")
     sin = lambda t: re.sub(r"<[^>]+>", "", (t or "").replace("<br>", " / "))
     gh = g["ganchos"][g.get("elegido", 0)]
     print(f"# {sin(g['titulo'])}  ({g['estado']}, {g['segundos']} s, estilo {g['estilo'].get('nombre')}, forma {FORMAS.get(g.get('forma'), g.get('forma'))})")
@@ -307,13 +307,13 @@ def ver(gid):
 
 
 def gancho(gid, dice, placa, angulo):
-    doom.asegurar()
-    g = doom.pedir("GET", f"/api/pre/guiones/{gid}")
+    felia.asegurar()
+    g = felia.pedir("GET", f"/api/pre/guiones/{gid}")
     vs = [v for v in g.get("variantes") or [] if v.get("dice")]
     if len(vs) >= 2:
         sys.exit("Ya tiene 3 ganchos: con eso alcanza para Trial Reels (van los 3 y el que más enganche pasa al perfil).")
     vs.append({"dice": dice, "placa": placa, "angulo": angulo})
-    doom.pedir("POST", f"/api/pre/guiones/{gid}", {"variantes": vs})
+    felia.pedir("POST", f"/api/pre/guiones/{gid}", {"variantes": vs})
     print(f"✔ Gancho extra {len(vs) + 1} guardado en «{re.sub('<[^>]+>', '', g['titulo'])}» → {link(gid)}")
 
 
@@ -341,7 +341,7 @@ def estilo(video):
     if len(words) < 8:
         sys.exit("En este video casi no se escucha a nadie hablando: para copiar un estilo de guion hace falta un video con voz.")
     planos = len(cambios_de_plano(video)) + 1
-    frases = [{"de": round(s["s"], 1), "a": round(s["e"], 1), "texto": s["t"]} for s in doom.segmentos(words)]
+    frases = [{"de": round(s["s"], 1), "a": round(s["e"], 1), "texto": s["t"]} for s in felia.segmentos(words)]
     eid = nuevo_id()
     datos = {"id": eid, "archivo": os.path.basename(video), "segundos": round(dur), "planos": planos, "cambio": round(dur / planos, 1),
              "palabras": len(words), "ritmo_ref": round(ritmo_de(words) or 0, 2), "transcripcion": " ".join(w["word"] for w in words)[:8000],
@@ -369,14 +369,14 @@ def estilo_guardar(eid, ruta):
             e[k] = medido[k]
     if not e.get("nombre") or not e.get("estructura"):
         sys.exit("Al estilo le falta «nombre» o «estructura».")
-    doom.asegurar()
-    d = doom.pedir("PUT", f"/api/pre/estilos/{eid}", e)
+    felia.asegurar()
+    d = felia.pedir("PUT", f"/api/pre/estilos/{eid}", e)
     print(f"✔ Estilo «{d['nombre']}» guardado ({d.get('segundos')} s, cambia cada {coma(d.get('cambio') or 0)} s). Ya se puede usar en un guion → {link()}")
 
 
 def ver_estilo(eid):
-    doom.asegurar()
-    print(json.dumps(doom.pedir("GET", f"/api/pre/estilos/{eid}"), ensure_ascii=False, indent=1))
+    felia.asegurar()
+    print(json.dumps(felia.pedir("GET", f"/api/pre/estilos/{eid}"), ensure_ascii=False, indent=1))
 
 
 if __name__ == "__main__":
@@ -406,16 +406,16 @@ if __name__ == "__main__":
     elif cmd == "ver-estilo" and rest:
         ver_estilo(rest[0])
     elif cmd == "grabado" and rest:
-        doom.asegurar()
-        g = doom.pedir("POST", f"/api/pre/guiones/{rest[0]}", {"estado": "grabado"})
+        felia.asegurar()
+        g = felia.pedir("POST", f"/api/pre/guiones/{rest[0]}", {"estado": "grabado"})
         print(f"✔ «{re.sub('<[^>]+>', '', g['titulo'])}» quedó como grabado")
     elif cmd == "abrir":
-        doom.asegurar()
+        felia.asegurar()
         webbrowser.open(link(rest[0] if rest else None))
         print(f"✔ {link(rest[0] if rest else None)}")
     elif cmd == "borrar" and rest and "--confirmar" in rest:
-        doom.asegurar()
-        doom.pedir("DELETE", f"/api/pre/guiones/{rest[0]}")
+        felia.asegurar()
+        felia.pedir("DELETE", f"/api/pre/guiones/{rest[0]}")
         print("✔ Guion borrado")
     else:
         sys.exit(__doc__)

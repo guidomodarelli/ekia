@@ -4,7 +4,7 @@
       Deja hoja_de_cuadros.jpg: cuadros del video con su segundo escrito, para elegir los fondos mirándolos.
   python placas.py armar config.json
       Dibuja las placas (placa_01.png…; las que usan un tramo de video salen .mp4), y además:
-      hoja.jpg (todas juntas), revision.mp4 (para subir a DOOM y dejar feedback) y guia.md (cómo publicarlas).
+      hoja.jpg (todas juntas), revision.mp4 (para subir a Felia y dejar feedback) y guia.md (cómo publicarlas).
 
 config.json (las rutas pueden ser relativas a la carpeta de trabajo o a la del config):
 {
@@ -352,7 +352,7 @@ def hoja_de_placas(C, rutas):
 
 
 def video_revision(C, rutas):
-    """Todas las placas en un video, para dejar los comentarios en DOOM: cada placa son unos segundos."""
+    """Todas las placas en un video, para dejar los comentarios en Felia: cada placa son unos segundos."""
     W, H = C["tam"]
     ent, cad = [], ""
     for i, p in enumerate(rutas):
@@ -422,7 +422,7 @@ def armar(ruta_config):
         rutas.append(placa_carrusel(C, pl, i, n) if C["formato"] == "carrusel" else placa_historia(C, pl, i))
         print(f"✔ {os.path.abspath(rutas[-1])}", flush=True)
     print(f"✔ {os.path.abspath(hoja_de_placas(C, rutas))}  (miralas todas juntas acá)")
-    print(f"✔ {os.path.abspath(video_revision(C, rutas))}  (subí este a DOOM)")
+    print(f"✔ {os.path.abspath(video_revision(C, rutas))}  (subí este a Felia)")
     print(f"✔ {os.path.abspath(guia(C, rutas))}")
 
 

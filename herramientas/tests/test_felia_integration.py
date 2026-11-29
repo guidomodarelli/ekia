@@ -1,0 +1,178 @@
+"""Integration tests for the promises in the README, against a real Felia (wrangler + local R2), never the user's one.
+
+Each run copies `felia/public` and `wrangler.toml` to a temporary folder and serves it on a free port (never 8795 or 8796),
+with its own empty storage. They need the kit's Node and `felia/node_modules` (`npm install` in `felia/`); without them
+they are skipped and say why.
+
+Run with the kit's Python: python -m unittest discover -s herramientas/tests
+"""
+import concurrent.futures
+import json
+import os
+import shutil
+import sys
+import tempfile
+import time
+import unittest
+import urllib.error
+import urllib.request
+
+TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS_DIR)
+
+import felia_sandbox  # noqa: E402
+import ff  # noqa: E402
+import respaldo  # noqa: E402
+
+READY_TIMEOUT_SECONDS = 120
+SIMULTANEOUS_COMMENTS = 20
+SCRIPT_ID = "20261128-120000"
+
+
+def wrangler_missing_reason():
+    """Why the integration tests cannot run here, or None when they can."""
+    if not os.path.exists(ff.node()):
+        return f"falta el Node del kit en {ff.node()}"
+    if not os.path.exists(ff.wrangler()[1]):
+        return f"falta wrangler en {ff.wrangler()[1]} (corré npm install en felia/)"
+    return None
+
+
+class FeliaServer:
+    """A throwaway Felia: its own folder, port and storage. `stop` kills the whole wrangler process tree."""
+
+    def __init__(self, workspace):
+        self.folder = workspace
+        self.data_folder = os.path.join(workspace, felia_sandbox.SANDBOX_DATA_FOLDER)
+        self.log_path = os.path.join(workspace, "felia.log")
+        self.port = None
+        self.process = None
+
+    def prepare(self):
+        shutil.copytree(os.path.join(ff.FELIA, "public"), os.path.join(self.folder, "public"))
+        shutil.copy2(os.path.join(ff.FELIA, "wrangler.toml"), os.path.join(self.folder, "wrangler.toml"))
+
+    def start(self):
+        self.port = felia_sandbox.pick_free_port()
+        self.process = felia_sandbox.launch_wrangler(self.folder, self.port, self.log_path)
+        deadline = time.monotonic() + READY_TIMEOUT_SECONDS
+        while time.monotonic() < deadline:
+            if self.process.poll() is not None:
+                break
+            if felia_sandbox.answers(self.port, timeout=2):
+                return
+            time.sleep(0.5)
+        self.stop()
+        with open(self.log_path, encoding="utf-8", errors="replace") as log:
+            raise RuntimeError(f"FeliaServer.start: no respondió en el puerto {self.port} en {READY_TIMEOUT_SECONDS} s. "
+                               f"Últimas líneas del log:\n{log.read()[-1500:]}")
+
+    def stop(self):
+        if self.process and self.process.poll() is None:
+            felia_sandbox.kill_tree(self.process.pid)
+            try:
+                self.process.wait(timeout=30)
+            except Exception as wait_error:   # the tree is already killed; a slow exit must not hide the test result
+                print(f"FeliaServer.stop: wrangler (pid {self.process.pid}) tardó en salir: {wait_error}", file=sys.stderr)
+        self.process = None
+
+    def request(self, method, path, body=None):
+        """Calls the API like the pages do. Returns (status, parsed JSON)."""
+        data = None if body is None else json.dumps(body).encode()
+        headers = {"content-type": "application/json"} if data is not None else {}
+        request = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", data=data, method=method, headers=headers)
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return response.status, json.loads(response.read() or b"null")
+        except urllib.error.HTTPError as http_error:
+            return http_error.code, json.loads(http_error.read() or b"null")
+
+
+@unittest.skipIf(wrangler_missing_reason(), wrangler_missing_reason() or "")
+class FeliaPromisesTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.workspace = tempfile.mkdtemp(prefix="felia-integration-")
+        cls.server = FeliaServer(cls.workspace)
+        cls.server.prepare()
+        cls.server.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.stop()
+        shutil.rmtree(cls.workspace, ignore_errors=True)
+
+    def new_video(self, title):
+        status, body = self.server.request("POST", "/api/upload/start", {"title": title, "type": "video/mp4", "duration": 12})
+        self.assertEqual(status, 200, body)
+        return body["vid"]
+
+    def comments_of(self, vid):
+        status, body = self.server.request("GET", f"/api/feedback/{vid}")
+        self.assertEqual(status, 200, body)
+        return body["comments"]
+
+    def test_simultaneous_comments_are_all_kept(self):
+        """README: «Nada se pisa»: comentarios que llegan a la vez desde la compu, el celu y Claude."""
+        vid = self.new_video("Comentarios a la vez")
+
+        def comment(number):
+            return self.server.request("POST", f"/api/comment/{vid}", {"name": f"Persona {number % 3}", "text": f"comentario {number}", "t": number})
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=SIMULTANEOUS_COMMENTS) as pool:
+            statuses = [status for status, _ in pool.map(comment, range(SIMULTANEOUS_COMMENTS))]
+        self.assertEqual(statuses, [200] * SIMULTANEOUS_COMMENTS)
+        texts = sorted(comment["text"] for comment in self.comments_of(vid))
+        self.assertEqual(texts, sorted(f"comentario {number}" for number in range(SIMULTANEOUS_COMMENTS)))
+
+    def test_a_deleted_video_goes_to_the_trash_and_comes_back(self):
+        """README: «Papelera de 30 días»: borrar no es para siempre."""
+        vid = self.new_video("Para la papelera")
+        status, body = self.server.request("DELETE", f"/api/videos/{vid}")
+        self.assertEqual((status, body.get("papelera"), body.get("dias")), (200, True, 30), body)
+        _, trash = self.server.request("GET", "/api/papelera")
+        self.assertIn(vid, json.dumps(trash))
+        status, body = self.server.request("POST", "/api/videos/bulk", {"action": "restore", "vids": [vid]})
+        self.assertEqual((status, body.get("n")), (200, 1), body)
+        _, trash = self.server.request("GET", "/api/papelera")
+        self.assertNotIn(vid, json.dumps(trash))
+
+    def test_a_script_edited_in_the_meantime_is_not_overwritten(self):
+        """README: «Guiones sin pisotones»: si Claude guardó en el medio, la página recibe 409 con la versión de ahora."""
+        script = {"titulo": "Guion de prueba", "ganchos": [{"dice": "Esto cambia todo"}], "partes": [{"texto": "Primera parte"}]}
+        status, created = self.server.request("PUT", f"/api/pre/guiones/{SCRIPT_ID}", script)
+        self.assertEqual(status, 200, created)
+        page_base = created["editado"]   # lo que la página tenía cuando abrió el guion
+
+        status, claude_edit = self.server.request("POST", f"/api/pre/guiones/{SCRIPT_ID}", {"partes": ["Lo corrigió Claude"], "editado_base": page_base})
+        self.assertEqual(status, 200, claude_edit)
+        time.sleep(0.01)
+        status, conflict = self.server.request("POST", f"/api/pre/guiones/{SCRIPT_ID}", {"partes": ["Lo pisaría la página"], "editado_base": page_base - 60})
+        self.assertEqual(status, 409, conflict)
+        self.assertTrue(conflict.get("conflicto"))
+        self.assertEqual(conflict["guion"]["partes"][0]["texto"], "Lo corrigió Claude")
+
+    def test_zz_a_backup_brings_back_a_deleted_comment(self):
+        """README: «Copia de seguridad diaria» y restaurar. Corre última: apaga y prende la Felia de prueba."""
+        vid = self.new_video("Para el respaldo")
+        status, _ = self.server.request("POST", f"/api/comment/{vid}", {"name": "Guido", "text": "esto no se pierde", "t": 1})
+        self.assertEqual(status, 200)
+        [saved_comment] = self.comments_of(vid)
+        backups = os.path.join(self.workspace, "respaldos")
+        backup_folder, manifest = respaldo.hacer(self.server.data_folder, backups, motivo="test")
+        meta_key = f"m/{vid}.json"
+        self.assertIn(meta_key, [item["clave"] for item in manifest["objetos"]])
+
+        status, _ = self.server.request("DELETE", f"/api/comment/{vid}?cid={saved_comment['id']}")
+        self.assertEqual(status, 200)
+        self.assertEqual(self.comments_of(vid), [])
+
+        self.server.stop()   # restoring needs Felia off: another wrangler in the same folder breaks its build
+        restored = respaldo.reponer(backup_folder, [meta_key], carpeta_felia=self.server.folder, carpeta_datos=self.server.data_folder)
+        self.assertEqual(restored, [meta_key])
+        self.server.start()
+        self.assertEqual([comment["text"] for comment in self.comments_of(vid)], ["esto no se pierde"])
+
+
+if __name__ == "__main__":
+    unittest.main()

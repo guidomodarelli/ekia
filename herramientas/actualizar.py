@@ -12,8 +12,8 @@
   python actualizar.py posponer
       No vuelve a ofrecer esta versión por 3 días.
 
-Lo de la persona no se toca: sus videos (en sus carpetas y en DOOM), «Mi estilo», las reglas guardadas en cada
-skill («Mis reglas»), sus guiones y sus enlaces. Lo que se reemplaza queda copiado en ~/editar-con-ia/respaldos/.
+Lo de la persona no se toca: sus videos (en sus carpetas y en Felia), «Mi estilo», las reglas guardadas en cada
+skill («Mis reglas»), sus guiones y sus enlaces. Lo que se reemplaza queda copiado en ~/ekia/respaldos/.
 
 Cómo funciona: la versión instalada baja la nueva y le pasa la posta a la nueva (su propio actualizar.py «aplicar»),
 así cada versión sabe cómo instalarse a sí misma.
@@ -79,7 +79,7 @@ def contexto():
 def pedir(url, timeout=8, ctx=None):
     v = instalado().get("version", "?").split(" ")[0]
     sep = "&" if "?" in url else "?"
-    req = urllib.request.Request(url + (f"{sep}t={int(time.time())}" if url.startswith("http") else ""), headers={"User-Agent": f"kit-editar-con-ia/{v}"})
+    req = urllib.request.Request(url + (f"{sep}t={int(time.time())}" if url.startswith("http") else ""), headers={"User-Agent": f"ekia/{v}"})
     return urllib.request.urlopen(req, context=(ctx or contexto()) if url.startswith("https") else None, timeout=timeout)
 
 
@@ -171,7 +171,7 @@ def bajar(url, destino, firma):
             if not ctxs:
                 raise OSError("sin conexión segura desde Python")
             hecho = os.path.getsize(parte) if os.path.exists(parte) else 0
-            req = urllib.request.Request(url, headers={"User-Agent": "kit-editar-con-ia", **({"Range": f"bytes={hecho}-"} if hecho else {})})
+            req = urllib.request.Request(url, headers={"User-Agent": "ekia", **({"Range": f"bytes={hecho}-"} if hecho else {})})
             with urllib.request.urlopen(req, context=ctxs[0] if url.startswith("https") else None, timeout=120) as r:
                 if hecho and r.status != 206:
                     hecho = 0
