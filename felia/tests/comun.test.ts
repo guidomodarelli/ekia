@@ -34,7 +34,11 @@ describe("migrateLegacyPreferences", () => {
 
     const migrated = migrateLegacyPreferences(window.localStorage);
 
-    expect(entriesOf(window.localStorage)).toEqual({ felia_vista: "grilla", felia_draw_color: "#e5484d", est_motor: "x" });
+    expect(entriesOf(window.localStorage)).toEqual({
+      felia_vista: "grilla",
+      felia_draw_color: "#e5484d",
+      est_motor: "x",
+    });
     expect(migrated.sort()).toEqual(["doom_draw_color", "doom_vista"]);
   });
 
@@ -56,7 +60,9 @@ describe("migrateLegacyPreferences", () => {
 
 describe("escapeHtml", () => {
   it("neutraliza los cinco caracteres de HTML", () => {
-    expect(escapeHtml(`<a href="x" title='y'>&</a>`)).toBe("&lt;a href=&quot;x&quot; title=&#39;y&#39;&gt;&amp;&lt;/a&gt;");
+    expect(escapeHtml(`<a href="x" title='y'>&</a>`)).toBe(
+      "&lt;a href=&quot;x&quot; title=&#39;y&#39;&gt;&amp;&lt;/a&gt;",
+    );
     expect(escapeHtml('<img src=x onerror="a">')).toBe("&lt;img src=x onerror=&quot;a&quot;&gt;");
     expect(escapeHtml("it's & more")).toBe("it&#39;s &amp; more");
   });

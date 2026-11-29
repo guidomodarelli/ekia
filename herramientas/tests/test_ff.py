@@ -50,5 +50,70 @@ class KitRootTests(unittest.TestCase):
         self.assertEqual(os.path.normcase(kit_root), os.path.normcase(os.path.dirname(TOOLS_DIR)))
 
 
+def run_in_kit(tools_dir, code):
+    """Runs `code` after `import ff` in a fresh interpreter from `tools_dir`; returns (exit code, stdout, stderr)."""
+    env = {key: value for key, value in os.environ.items() if key != "EKIA_HOME"}
+    result = subprocess.run([sys.executable, "-c", "import ff\n" + code], cwd=tools_dir, env=env, capture_output=True,
+                            text=True, encoding="utf-8")
+    return result.returncode, result.stdout.strip(), result.stderr.strip()
+
+
+class KitBunTests(unittest.TestCase):
+    """Felia's packages are installed with the kit's own Bun (`bun/`), never a global one, and the errors say how."""
+
+    def setUp(self):
+        self.workspace = tempfile.mkdtemp(prefix="ekia-ff-bun-test-")
+        self.addCleanup(shutil.rmtree, self.workspace, ignore_errors=True)
+        self.kit_root = os.path.join(self.workspace, "ekia")
+        self.tools_dir = os.path.join(self.kit_root, "herramientas")
+        os.makedirs(self.tools_dir)
+        shutil.copy(FF_SOURCE, self.tools_dir)
+        self.expected_bun = (os.path.join(self.kit_root, "bun", "bun.exe") if os.name == "nt"
+                             else os.path.join(self.kit_root, "bun", "bin", "bun"))
+
+    def place_bun(self):
+        os.makedirs(os.path.dirname(self.expected_bun), exist_ok=True)
+        with open(self.expected_bun, "w") as handle:
+            handle.write("")
+
+    def test_bun_lives_in_the_kit_folder(self):
+        _, stdout, _ = run_in_kit(self.tools_dir, "print(ff.bun_path())")
+        self.assertEqual(os.path.normcase(stdout), os.path.normcase(self.expected_bun))
+
+    def test_a_missing_bun_stops_with_where_to_get_it(self):
+        exit_code, _, stderr = run_in_kit(self.tools_dir, "ff.bun()")
+        self.assertNotEqual(exit_code, 0)
+        self.assertIn(self.expected_bun, stderr)
+        self.assertIn("https://github.com/oven-sh/bun/releases/tag/bun-v1.4.5", stderr)
+
+    def test_an_installed_bun_is_returned(self):
+        self.place_bun()
+        exit_code, stdout, _ = run_in_kit(self.tools_dir, "print(ff.bun())")
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(os.path.normcase(stdout), os.path.normcase(self.expected_bun))
+
+    def test_a_missing_package_asks_for_bun_install_with_the_kit_bun(self):
+        self.place_bun()
+        node = os.path.join(self.workspace, "node.exe")
+        with open(node, "w") as handle:
+            handle.write("")
+        code = f"print(ff.node_package_missing_reason([{node!r}, 'no-existe/vite.js'], 'Vite'))"
+        _, stdout, _ = run_in_kit(self.tools_dir, code)
+        self.assertIn(f"corré «{self.expected_bun} install» en {os.path.join(self.kit_root, 'felia')}", stdout)
+        self.assertNotIn("npm", stdout)
+
+    def test_without_bun_the_hint_also_says_where_to_download_it(self):
+        _, stdout, _ = run_in_kit(self.tools_dir, "print(ff.bun_install_hint())")
+        self.assertIn("bajá Bun 1.4.5", stdout)
+        self.assertIn(f"corré «{self.expected_bun} install»", stdout)
+
+    def test_the_kit_node_goes_first_in_the_path_and_then_its_bun(self):
+        code = "import os; print(*ff.entorno()['PATH'].split(os.pathsep)[:2], os.path.dirname(ff.node()), sep='\\n')"
+        _, stdout, _ = run_in_kit(self.tools_dir, code)
+        node_dir, bun_dir, expected_node_dir = stdout.splitlines()
+        self.assertEqual(os.path.normcase(node_dir), os.path.normcase(expected_node_dir))
+        self.assertEqual(os.path.normcase(bun_dir), os.path.normcase(os.path.dirname(self.expected_bun)))
+
+
 if __name__ == "__main__":
     unittest.main()

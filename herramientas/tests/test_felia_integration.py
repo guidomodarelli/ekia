@@ -2,7 +2,7 @@
 
 Each run copies the sources (`felia/web`) and `wrangler.toml` to a temporary folder, compiles them with Vite into that
 folder's `dist/` and serves it on a free port (never 8795 or 8796), with its own empty storage. They need the kit's Node
-and `felia/node_modules` (`npm install` in `felia/`); without them they are skipped and say why.
+and `felia/node_modules` (`bun install` in `felia/`, with the kit's Bun); without them they are skipped and say why.
 
 Run with the kit's Python: python -m unittest discover -s herramientas/tests
 """
@@ -32,11 +32,7 @@ SCRIPT_ID = "20261128-120000"
 
 def wrangler_missing_reason():
     """Why the integration tests cannot run here, or None when they can."""
-    if not os.path.exists(ff.node()):
-        return f"falta el Node del kit en {ff.node()}"
-    if not os.path.exists(ff.wrangler()[1]):
-        return f"falta wrangler en {ff.wrangler()[1]} (corré npm install en felia/)"
-    return felia_build.vite_missing_reason()
+    return ff.wrangler_missing_reason() or felia_build.vite_missing_reason()
 
 
 class FeliaServer:

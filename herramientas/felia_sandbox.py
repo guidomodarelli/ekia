@@ -213,6 +213,9 @@ def start(console, with_my_data):
         return EXIT_OK
     if state:   # a copy that died: clean it before starting again
         stop(console, quiet=True)
+    missing = ff.wrangler_missing_reason()
+    if missing:
+        raise SandboxError(f"felia_sandbox.start: no puedo prender la copia: {missing}")
     total = 5 if with_my_data else 4
     sandbox_dir = os.path.join(SANDBOX_ROOT, time.strftime("%Y%m%d-%H%M%S"))
     port = pick_free_port()

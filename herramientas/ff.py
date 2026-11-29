@@ -78,13 +78,57 @@ def node():
     return os.path.join(EIA, "node", "node.exe") if ES_WINDOWS else os.path.join(EIA, "node", "bin", "node")
 
 
+BUN_VERSION = "1.4.5"   # la misma que `packageManager` en felia/package.json
+BUN_RELEASE_URL = f"https://github.com/oven-sh/bun/releases/tag/bun-v{BUN_VERSION}"
+
+
+def bun_path():
+    """Dónde va el Bun propio del kit, esté o no: `bun/bun.exe` en Windows y `bun/bin/bun` en Mac y Linux.
+
+    Es el ejecutable del zip oficial (`bun-windows-x64.zip`, `bun-darwin-aarch64.zip`, `bun-linux-x64.zip`…), igual que
+    el Node del kit en `node/`. Felia lo usa como gestor de paquetes (`bun install`) y para sus scripts.
+    """
+    return os.path.join(EIA, "bun", "bun.exe") if ES_WINDOWS else os.path.join(EIA, "bun", "bin", "bun")
+
+
+def bun():
+    """El Bun propio del kit. Si no está, sale con un mensaje que dice dónde bajarlo y dónde dejarlo."""
+    path = bun_path()
+    if not os.path.exists(path):
+        raise SystemExit(f"ff.bun: falta el Bun del kit en {path}. Bajá el zip de tu sistema de {BUN_RELEASE_URL} "
+                         f"y dejá el ejecutable en esa ruta.")
+    return path
+
+
+def bun_install_hint(felia_dir=None):
+    """Qué correr para instalar las dependencias de Felia con el Bun del kit (lo que piden los errores)."""
+    felia_dir = felia_dir or FELIA
+    hint = f"corré «{bun_path()} install» en {felia_dir}"
+    if not os.path.exists(bun_path()):
+        hint = f"bajá Bun {BUN_VERSION} de {BUN_RELEASE_URL} a {bun_path()} y {hint}"
+    return hint
+
+
+def node_package_missing_reason(command, package_name, felia_dir=None):
+    """Por qué no se puede correr `command` (de `vite()` o `wrangler()`), o None si se puede."""
+    if not os.path.exists(command[0]):
+        return f"falta el Node del kit en {command[0]}"
+    if not os.path.exists(command[1]):
+        return f"falta {package_name} en {command[1]}: {bun_install_hint(felia_dir)}"
+    return None
+
+
 def entorno():
-    """Variables para correr Node y wrangler sin tocar nada de la compu."""
+    """Variables para correr Node, Bun y wrangler sin tocar nada de la compu (el Node del kit va primero en el PATH)."""
     env = dict(os.environ)
-    env["PATH"] = os.path.dirname(node()) + os.pathsep + env.get("PATH", "")
+    env["PATH"] = os.pathsep.join([os.path.dirname(node()), os.path.dirname(bun_path()), env.get("PATH", "")])
     env["WRANGLER_SEND_METRICS"] = "false"
-    env["npm_config_update_notifier"] = "false"
     return env
+
+
+def wrangler_missing_reason():
+    """Por qué no se puede prender wrangler (falta el Node del kit o el `bun install` de Felia), o None si se puede."""
+    return node_package_missing_reason(wrangler(), "wrangler")
 
 
 def wrangler(*args):

@@ -1,6 +1,7 @@
 """Tests for felia_build: Vite's build of felia/web and the update of the served folder (server last, nothing on failure).
 
-The build tests run the real Vite from felia/node_modules (`npm install` in felia/); without it they are skipped.
+The build tests run the real Vite from felia/node_modules (`bun install` in felia/, with the kit's Bun); without it they
+are skipped.
 
 Run with the kit's Python: python -m unittest discover -s herramientas/tests
 """

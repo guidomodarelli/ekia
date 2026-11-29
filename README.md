@@ -68,13 +68,20 @@ python/Scripts/python.exe brand/generar_logos.py   # logos claro y oscuro, símb
 
 Felia se edita en `felia/web/` y se compila con **Vite** (multi-página) + **TypeScript** estricto. `felia/dist/` lo arma la compilación: no se edita ni va a git.
 
+📦 Las dependencias se instalan con **Bun** (1.4.5), el que trae el kit en `bun/` (`bun/bun.exe` en Windows, `bun/bin/bun` en Mac y Linux), nunca con npm, pnpm ni Yarn. Las versiones están fijas en `felia/package.json` y en `felia/bun.lock`, que va a git. Vite y wrangler siguen corriendo con el Node del kit (`node/`): poné `node/` y `bun/` primero en el `PATH` para que `bun run` use ese Node.
+
 ```bash
 python herramientas/felia.py abrir      # compila y prende Felia (si no compila, no la prende y muestra el error)
 python herramientas/felia.py compilar   # con Felia prendida: compila y pasa solo lo que cambió, el servidor al final
-cd felia && npm run build               # vite build directo a dist/ (con Felia apagada: vacía dist/ antes de escribir)
-cd felia && npm run typecheck           # tsc estricto sobre web/src, tests y la config
-cd felia && npm test                    # Vitest (jsdom)
+cd felia && bun install --frozen-lockfile   # las dependencias, tal cual dice bun.lock
+cd felia && bun run build               # vite build directo a dist/ (con Felia apagada: vacía dist/ antes de escribir)
+cd felia && bun lint                    # oxlint (.oxlintrc.json) sobre web/src, tests, vite-plugins y las configs
+cd felia && bun check                   # tipos estrictos, como tsc, sobre lo que incluye tsconfig.json
+cd felia && bun fmt                     # formatea esas mismas rutas (bun run fmt:check solo revisa)
+cd felia && bun run test                # Vitest (jsdom); `bun test` sería el runner de Bun, no este
 ```
+
+- 🧹 `bun lint`, `bun check` y `bun fmt` corren los scripts del mismo nombre de `felia/package.json`. El Bun 1.4.5 publicado no trae linter propio (solo las versiones canary), así que `lint` usa oxlint, con la config que también lee el linter de Bun. Los `.js` clásicos de `web/public/` y los `<script>` inline de las páginas todavía no se lintean ni se formatean.
 
 - 📜 `web/src/comun.ts` es lo que comparten todas las páginas (`esc` y la migración `doom_*` → `felia_*`). Vite lo compila a `/comun.js` como **script clásico**, no como módulo: un `type="module"` corre recién al terminar de leer la página y los scripts inline lo necesitan antes. Por eso las páginas lo cargan con `<script vite-ignore src="/comun.js">`, primero en el `<head>` (`vite-plugins/classic-script.ts` lo genera).
 - 🧷 Las páginas salen iguales a las fuentes: los `<style>` no se minifican, no hay `assets/` con hash y `_worker.js` se copia tal cual. Los marcadores `{{TITLE}}`, `{{VID}}`, `{{ORIGIN}}` y `{{AR}}` de `ver.html` los reemplaza el servidor.
@@ -137,17 +144,17 @@ cd herramientas && ../python/Scripts/python.exe -m unittest discover -s tests -v
 
 Prenden una Felia propia, compilada, en una carpeta temporal y otro puerto (nunca la tuya) y prueban lo que promete este README: comentarios que llegan a la vez, la papelera, los guiones sin pisotones, que un respaldo devuelva lo borrado y que las páginas compiladas carguen `comun.js` primero con los marcadores del servidor reemplazados. También que el kit ande en cualquier carpeta y que la compilación no toque lo que se sirve si falla.
 
-Los de las páginas (`comun.ts`: la migración `doom_*` → `felia_*` y `esc`) son de Vitest, junto con el chequeo de tipos:
+Los de las páginas (`comun.ts`: la migración `doom_*` → `felia_*` y `esc`) son de Vitest, junto con el lint, los tipos y el formato:
 
 ```bash
-cd felia && npm run typecheck && npm test
+cd felia && bun lint && bun check && bun run fmt:check && bun run test
 ```
 
 ---
 
 ## 💻 En una compu nueva
 
-1. 📦 Instalá la base del kit: Python, Node, ffmpeg y los modelos en `~/ekia`.
+1. 📦 Instalá la base del kit: Python, Node, Bun, ffmpeg y los modelos en `~/ekia`. Bun es el zip oficial de la [versión 1.4.5](https://github.com/oven-sh/bun/releases/tag/bun-v1.4.5) para tu sistema: su ejecutable va en `~/ekia/bun/bun.exe` (Windows) o `~/ekia/bun/bin/bun` (Mac y Linux).
 2. ⬇️ Traé este repo encima:
 
    ```bash
@@ -158,7 +165,7 @@ cd felia && npm run typecheck && npm test
    git reset --hard origin/main
    ```
 
-3. 🧩 Instalá las dependencias de Felia (wrangler, Vite, TypeScript y Vitest): `cd felia` y `npm install`. Hace falta también después de traer una versión que cambie `felia/package.json`.
+3. 🧩 Instalá las dependencias de Felia (wrangler, Vite, Vitest y oxlint) con el Bun del kit: `cd felia` y `../bun/bun.exe install --frozen-lockfile` (en Mac y Linux, `../bun/bin/bun install --frozen-lockfile`). Hace falta también después de traer una versión que cambie `felia/package.json` o `felia/bun.lock`.
 4. 🚀 Prendelo: `python herramientas/felia.py abrir` (la compila sola antes de prenderla).
 
 > [!TIP]

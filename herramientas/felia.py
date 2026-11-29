@@ -108,6 +108,9 @@ def levantar():
     except felia_build.FeliaBuildError as error:
         sys.exit(f"✗ No pude compilar Felia, así que no la prendí (seguiría la versión de antes).\n{error}\n"
                  f"Corregí el error en {ff.FELIA_WEB} y volvé a probar con: python felia.py abrir")
+    missing = ff.wrangler_missing_reason()
+    if missing:
+        sys.exit(f"✗ No puedo prender Felia: {missing}. Después volvé a probar con: python felia.py abrir")
     log = open(os.path.join(ff.FELIA, "felia.log"), "ab")
     cmd = ff.wrangler("pages", "dev", felia_build.OUT_FOLDER, "--ip", "127.0.0.1", "--port", PUERTO, "--persist-to", "datos")
     kw = dict(cwd=ff.FELIA, env=ff.entorno(), stdin=subprocess.DEVNULL, stdout=log, stderr=log)

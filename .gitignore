@@ -8,7 +8,7 @@
 #   - las copias de seguridad diarias ............... felia/respaldos
 #   - las claves de Felia y del celu ................. felia/.dev.vars, felia/celu.json
 #   - los logs y los pid ............................ felia/*.log, felia/*.pid
-#   - lo que se instala aparte ...................... python, node, uv, bin, modelo, npm-cache, felia/node_modules
+#   - lo que se instala aparte ...................... python, node, bun, uv, bin, modelo, npm-cache, felia/node_modules
 #   - lo que arma wrangler y Python solos ........... felia/.wrangler, __pycache__
 #   - lo que compila Vite ............................ felia/dist
 
@@ -40,7 +40,9 @@ __pycache__/
 !/felia/tests/
 !/felia/vite-plugins/
 !/felia/package.json
-!/felia/package-lock.json
+!/felia/bun.lock
+!/felia/bunfig.toml
+!/felia/.oxlintrc.json
 !/felia/tsconfig.json
 !/felia/vite.config.ts
 !/felia/vitest.config.ts
