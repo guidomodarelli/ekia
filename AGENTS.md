@@ -9,7 +9,9 @@ Reglas para los agentes (Claude, Codex) que trabajan en el kit ekia y en Felia. 
 ## Verificación visual de Felia
 
 - Cada cambio con impacto visible en Felia lo revisa el agente principal en el navegador antes de entregarlo, aunque haya delegado la implementación o las pruebas.
-- Probá el flujo afectado con datos reales y en un ancho angosto (un reel vertical deja poco lugar a los controles). Si encontrás un problema, corregilo y volvé a mirar.
+- Probá el flujo afectado con datos reales, en escritorio y en un ancho angosto o en `lite.html` (un reel vertical deja poco lugar a los controles), con textos largos (títulos, comentarios, guiones) y estados límite (vacío, muchos ítems, un error): que todo se lea completo y los controles sigan usables. Si encontrás un problema, corregilo y volvé a mirar.
+- Buscá la causa de un problema visual en lo compartido (los CSS y scripts de `web/public/`, `web/src/comun.ts`) y, si es común, arreglalo ahí. Cada página tiene su propio `<style>` inline: si el arreglo va en una, buscá la misma regla en las otras páginas y revisalas también.
+- Al entregar, decí qué revisaste y qué quedó sin ver y por qué. Con la revisión pendiente, el cambio visual no está terminado.
 - Para cambios riesgosos del servidor (`felia/web/public/_worker.js`), usá `python herramientas/felia.py sandbox` (`start`, editar su `web/`, `build`, probar, `deploy`): nunca levantes otro `wrangler` dentro de `felia/`, porque cuelga la Felia que está andando.
 
 ## Fuentes y compilación de Felia
