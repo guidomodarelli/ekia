@@ -4,7 +4,7 @@ Each run copies the sources (`felia/web`) and `wrangler.toml` to a temporary fol
 folder's `dist/` and serves it on a free port (never 8795 or 8796), with its own empty storage. They need the kit's Node
 and `felia/node_modules` (`bun install` in `felia/`, with the kit's Bun); without them they are skipped and say why.
 
-Run with the kit's Python: python -m unittest discover -s tools/tests
+Run with the kit's Python, from tools/: ../python/Scripts/python.exe -m pytest
 """
 import concurrent.futures
 import json
@@ -62,9 +62,8 @@ class FeliaServer:
                 return
             time.sleep(0.5)
         self.stop()
-        with open(self.log_path, encoding="utf-8", errors="replace") as log:
-            raise RuntimeError(f"FeliaServer.start: no respondió en el puerto {self.port} en {READY_TIMEOUT_SECONDS} s. "
-                               f"Últimas líneas del log:\n{log.read()[-1500:]}")
+        raise RuntimeError(f"FeliaServer.start: no respondió en el puerto {self.port} en {READY_TIMEOUT_SECONDS} s. "
+                           f"Últimas líneas del log:\n{self.log_text()[-1500:]}")
 
     def stop(self):
         if self.process and self.process.poll() is None:
@@ -74,6 +73,11 @@ class FeliaServer:
             except Exception as wait_error:   # the tree is already killed; a slow exit must not hide the test result
                 print(f"FeliaServer.stop: wrangler (pid {self.process.pid}) tardó en salir: {wait_error}", file=sys.stderr)
         self.process = None
+
+    def log_text(self):
+        """What wrangler wrote so far (one `[wrangler:info] <METHOD> <path> <status>` line per request it answered)."""
+        with open(self.log_path, encoding="utf-8", errors="replace") as log:
+            return log.read()
 
     def fetch_text(self, path):
         """GET of a page or file. Returns (status, content type, body as text)."""
