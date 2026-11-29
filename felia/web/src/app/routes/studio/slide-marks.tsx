@@ -21,7 +21,7 @@ import { Button } from "../../../ui/button.tsx";
 import { Separator } from "../../../ui/feedback.tsx";
 import { TextInput } from "../../../ui/fields.tsx";
 import { Tooltip } from "../../../ui/tooltip.tsx";
-import { shapeParts, type ShapePart } from "../video/model/drawing.ts";
+import { DrawnShape, drawingCursor } from "../../components/drawn-shape.tsx";
 import type { DrawShape } from "../video/model/video-meta.ts";
 
 /** A tool that draws. */
@@ -300,30 +300,6 @@ export function MarksToolbar({ marks }: { marks: SlideMarks }) {
   );
 }
 
-/** The crosshair cursor in the drawing color (white outline so it shows on any slide), the video page's. */
-function crosshair(color: string): string {
-  const stroke = encodeURIComponent(color);
-  return `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='26' height='26'><g stroke-linecap='round'><path d='M13 3v7M13 16v7M3 13h7M16 13h7' stroke='white' stroke-width='4'/><path d='M13 3v7M13 16v7M3 13h7M16 13h7' stroke='${stroke}' stroke-width='2'/></g></svg>") 13 13, crosshair`;
-}
-
-/** An SVG attribute's name as React takes it (`stroke-width` → `strokeWidth`). */
-const reactAttributeName = (name: string): string =>
-  name.replace(/-([a-z])/g, (_match, letter: string) => letter.toUpperCase());
-
-/**
- * One SVG element of a shape, from {@link shapeParts}.
- *
- * @param props the element's tag, attributes and text.
- * @returns the element.
- */
-function ShapePartElement({ part }: { part: ShapePart }) {
-  const attributes = Object.fromEntries(
-    Object.entries(part.attributes).map(([name, value]) => [reactAttributeName(name), value]),
-  );
-  const Tag = part.tag;
-  return Tag === "text" ? <text {...attributes}>{part.text}</text> : <Tag {...attributes} />;
-}
-
 /** The saved comments' marks, only to look at: the comment's color for the marks that come without one. */
 export interface OtherMarks {
   draw: DrawShape[];
@@ -435,7 +411,7 @@ export function MarksLayer({ marks, others }: { marks: SlideMarks; others: Other
         )}
         xmlns="http://www.w3.org/2000/svg"
         viewBox={`0 0 ${size.width || 1} ${size.height || 1}`}
-        style={{ cursor: marks.tool ? crosshair(marks.color) : undefined }}
+        style={{ cursor: marks.tool ? drawingCursor(marks.color) : undefined }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={release}
@@ -446,12 +422,7 @@ export function MarksLayer({ marks, others }: { marks: SlideMarks; others: Other
           ? shapesToPaint.map((shape, index) => (
               // the marks only grow or shrink at the end: the index is the mark
               // oxlint-disable-next-line react/no-array-index-key
-              <g key={index}>
-                {shapeParts(shape, size.width, size.height).map((part, partIndex) => (
-                  // oxlint-disable-next-line react/no-array-index-key
-                  <ShapePartElement key={partIndex} part={part} />
-                ))}
-              </g>
+              <DrawnShape key={index} shape={shape} width={size.width} height={size.height} />
             ))
           : null}
       </svg>

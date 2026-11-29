@@ -5,7 +5,8 @@
  */
 import { useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { cn } from "cn";
-import { DRAWING_FONT, shapeParts, type FrameRect, type ShapePart } from "../model/drawing.ts";
+import { DrawnShape, drawingCursor } from "../../../components/drawn-shape.tsx";
+import { DRAWING_FONT, type FrameRect } from "../model/drawing.ts";
 import { initials } from "../model/time.ts";
 import { INK_COLOR, colorForName, type DrawShape, type Pin, type VideoComment } from "../model/video-meta.ts";
 import { usePlayback, useReview, useReviewValue, useVideoMeta } from "../state/review-context.tsx";
@@ -31,47 +32,6 @@ export function isCommentActive(comment: VideoComment, seconds: number, selected
   return Math.abs(seconds - comment.t) < MOMENT_WINDOW_SECONDS || selectedPaused;
 }
 
-/**
- * One SVG element of a shape (the Studio's marks draw with it too).
- *
- * @param props the element's tag, attributes and text.
- * @returns the element.
- */
-export function ShapeElement({ part }: { part: ShapePart }) {
-  const attributes = svgAttributes(part.attributes);
-  switch (part.tag) {
-    case "polyline":
-      return <polyline {...attributes} />;
-    case "rect":
-      return <rect {...attributes} />;
-    case "ellipse":
-      return <ellipse {...attributes} />;
-    case "line":
-      return <line {...attributes} />;
-    case "polygon":
-      return <polygon {...attributes} />;
-    case "text":
-      return <text {...attributes}>{part.text}</text>;
-    default:
-      return null;
-  }
-}
-
-/**
- * The shape's attributes as React wants them: `stroke-width` → `strokeWidth` (the model writes SVG's names).
- *
- * @param attributes the attributes with SVG's names.
- * @returns the same attributes with React's names.
- */
-function svgAttributes(attributes: ShapePart["attributes"]): Record<string, string | number> {
-  return Object.fromEntries(
-    Object.entries(attributes).map(([name, value]) => [
-      name.replace(/-([a-z])/g, (_match, letter: string) => letter.toUpperCase()),
-      value,
-    ]),
-  );
-}
-
 function PinMark({ pin, frame, color, label }: { pin: Pin; frame: FrameRect; color: string; label: string }) {
   const radius = PIN_RADIUS;
   return (
@@ -95,12 +55,6 @@ function PinMark({ pin, frame, color, label }: { pin: Pin; frame: FrameRect; col
       </text>
     </g>
   );
-}
-
-/** The crosshair cursor in the drawing color (white outline so it shows on any frame). */
-function crosshair(color: string): string {
-  const stroke = encodeURIComponent(color);
-  return `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='26' height='26'><g stroke-linecap='round'><path d='M13 3v7M13 16v7M3 13h7M16 13h7' stroke='white' stroke-width='4'/><path d='M13 3v7M13 16v7M3 13h7M16 13h7' stroke='${stroke}' stroke-width='2'/></g></svg>") 13 13, crosshair`;
 }
 
 /** A point at 4 decimals, as the comments save it. */
@@ -204,7 +158,7 @@ export function DrawingLayer({ frame }: { frame: FrameRect }) {
         top: `${frame.top}px`,
         width: `${frame.width}px`,
         height: `${frame.height}px`,
-        cursor: tool ? crosshair(drawColor) : undefined,
+        cursor: tool ? drawingCursor(drawColor) : undefined,
       }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -217,12 +171,7 @@ export function DrawingLayer({ frame }: { frame: FrameRect }) {
           {shapes.map((shape, shapeIndex) => (
             // the shapes have no id: their place in the list is what they are (a new one goes at the end)
             // oxlint-disable-next-line react/no-array-index-key
-            <g key={shapeIndex}>
-              {shapeParts(shape, frame.width, frame.height).map((part, partIndex) => (
-                // oxlint-disable-next-line react/no-array-index-key
-                <ShapeElement key={partIndex} part={part} />
-              ))}
-            </g>
+            <DrawnShape key={shapeIndex} shape={shape} width={frame.width} height={frame.height} />
           ))}
           {activeComments.map((comment) =>
             comment.pin ? (
