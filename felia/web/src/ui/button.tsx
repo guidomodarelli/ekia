@@ -3,8 +3,9 @@
  * here and reaches every page.
  *
  * - `variant`: `secondary` (the default: white with a thin line, the everyday action), `primary` (the brand's violet,
- *   the one main action of a screen), `ghost` (no fill: toolbars and rows), `destructive` (deleting, rejecting) and
- *   `record` (start recording).
+ *   the one main action of a screen), `ghost` (no fill: toolbars and rows), `destructive` (deleting, rejecting),
+ *   `record` (start recording) and `gold` (with a shine: what asks Claude or crowns a step, like Guiones' «Leer mientras
+ *   grabo»).
  * - `size`: `default`, `compact` (dense rows and bars), `icon` and `icon-compact` (a square with only an icon: use
  *   {@link IconButton}, which asks for the accessible name).
  * - `asChild`: puts the look on the only child (a router `<Link>`, an `<a href>`), so a link that looks like a button is
@@ -25,6 +26,14 @@ export const buttonVariants = cva("rounded-full font-medium shadow-none active:n
       ghost: "border-transparent bg-transparent text-ink hover:bg-ink/6 aria-expanded:bg-ink/6",
       destructive: "border-transparent bg-destructive text-white hover:bg-destructive/90",
       record: "border-transparent bg-record text-white hover:brightness-110",
+      gold: [
+        "relative isolate overflow-hidden border-gold bg-linear-to-b from-gold-soft to-gold-soft-end text-gold-foreground",
+        "shadow-[0_0_0_3px_rgb(226_184_77/0.16),0_2px_10px_rgb(201_150_30/0.18)] hover:border-gold hover:brightness-[1.03]",
+        "[&_svg]:text-gold-icon",
+        "after:pointer-events-none after:absolute after:-inset-y-0.5 after:left-[-45%] after:-z-1 after:w-[38%]",
+        "after:-skew-x-[22deg] after:bg-linear-[100deg,transparent,rgb(255_255_255/0.95)_50%,transparent]",
+        "after:animate-shine motion-reduce:after:hidden",
+      ].join(" "),
     },
     size: {
       default: "h-10 gap-2 px-4 text-sm",

@@ -26,6 +26,35 @@
   --color-brand-soft: var(--brand-soft);
   --color-record: var(--record);
 
+  /* The gold of what asks Claude or crowns a step («Leer mientras grabo», «Editar a escala»): Button variant gold */
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-gold-soft-end: var(--gold-soft-end);
+  --color-gold-foreground: var(--gold-foreground);
+  --color-gold-icon: var(--gold-icon);
+
+  /* The dark full-screen readers (Guiones' «Leer mientras grabo»): the night, its lines and its green and red */
+  --color-night: var(--night);
+  --color-night-raised: var(--night-raised);
+  --color-night-rule: var(--night-rule);
+  --color-night-line: var(--night-line);
+  --color-night-dim: var(--night-dim);
+  --color-night-soft: var(--night-soft);
+  --color-night-good: var(--night-good);
+  --color-night-miss: var(--night-miss);
+
+  /* The gold button's shine, passing every few seconds */
+  --animate-shine: shine 3.4s ease-in-out infinite;
+  @keyframes shine {
+    0% {
+      left: -45%;
+    }
+    45%,
+    100% {
+      left: 120%;
+    }
+  }
+
   /* The four review statuses: the dot, and the chip's background and text */
   --color-status-review: var(--status-review);
   --color-status-review-soft: var(--status-review-soft);
@@ -98,6 +127,21 @@
   --brand-strong: #5a46d6;
   --brand-soft: #eeecfd;
   --record: #e5484d;
+
+  --gold: #e2b84d;
+  --gold-soft: #fffbef;
+  --gold-soft-end: #fdf0cf;
+  --gold-foreground: #5c4100;
+  --gold-icon: #b8860b;
+
+  --night: #0c0c0d;
+  --night-raised: #17161b;
+  --night-rule: #222127;
+  --night-line: #34333c;
+  --night-dim: #4e4d59;
+  --night-soft: #b9b8c9;
+  --night-good: #7fd17a;
+  --night-miss: #f28b82;
 
   --status-review: #f59e0b;
   --status-review-soft: #fef3c7;
