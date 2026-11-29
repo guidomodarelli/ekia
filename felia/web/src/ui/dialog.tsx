@@ -36,6 +36,8 @@ interface FloatingPanelProps {
   hideCloseButton?: boolean;
   /** Runs when it opens; `event.preventDefault()` keeps the focus from moving to the first control. */
   onOpenAutoFocus?: (event: Event) => void;
+  /** Runs on Escape before it closes; `event.preventDefault()` keeps it open (the Escape closed something inside). */
+  onEscapeKeyDown?: (event: KeyboardEvent) => void;
   className?: string;
   /** Extra classes for the title (a page's big title in Shrikhand: `font-serif text-3xl`). */
   titleClassName?: string;
@@ -57,6 +59,7 @@ export function Dialog({
   footer,
   hideCloseButton = false,
   onOpenAutoFocus,
+  onEscapeKeyDown,
   size = "default",
   className,
   titleClassName,
@@ -68,6 +71,7 @@ export function Dialog({
         data-modal-open=""
         showCloseButton={!hideCloseButton}
         onOpenAutoFocus={onOpenAutoFocus}
+        onEscapeKeyDown={onEscapeKeyDown}
         {...(description ? {} : { "aria-describedby": undefined })}
         className={cn(
           "max-h-[calc(100svh-2rem)] gap-4 overflow-y-auto rounded-2xl bg-white p-5 text-ink shadow-[0_24px_60px_-12px_rgba(18,18,21,0.28)] ring-line",

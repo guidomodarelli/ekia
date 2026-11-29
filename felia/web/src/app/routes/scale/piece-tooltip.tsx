@@ -1,37 +1,14 @@
 /**
- * What a piece says, on mouse hover: over a line of the sheet, a block of a strip or a builder chip, a dark tip
- * follows the pointer with each piece's id, kind, where it is in the raw video and its text. Elements say what they
- * show with {@link tipFor}; the page renders {@link PieceTooltipHost} once.
+ * What a piece says, on hover and on keyboard focus: over a line of the sheet, a block of a strip or a builder chip, the
+ * shared tooltip shows each piece's id, kind, where it is in the raw video, its text and its note.
  */
-import { For, Show, createSignal, onSettled } from "solid-js";
-import type { JSX } from "@solidjs/web";
-import { PIECE_TYPE_NAMES, mmss, type Piece } from "./scale-model.ts";
-import styles from "./piece-tooltip.module.css";
-
-/** The pieces each element shows on hover (an element that leaves the page is forgotten with it). */
-const piecesByElement = new WeakMap<Element, () => readonly Piece[]>();
-
-/**
- * Makes an element show `pieces` on hover.
- *
- * @param pieces what it shows (read when the pointer arrives).
- * @returns the `ref` for the element.
- */
-export const tipFor =
-  (pieces: () => readonly Piece[]) =>
-  (element: Element): void => {
-    piecesByElement.set(element, pieces);
-  };
-
-/** The element under the pointer that shows pieces (itself or an ancestor). */
-function ownerOf(target: EventTarget | null): Element | null {
-  let element = target instanceof Element ? target : null;
-  while (element && !piecesByElement.has(element)) element = element.parentElement;
-  return element;
-}
+import type { ReactElement } from "react";
+import { Tooltip } from "../../../ui/tooltip.tsx";
+import type { SheetPart } from "../../api/queries/scale.ts";
+import { PIECE_TYPE_NAMES, mmss } from "./scale-model.ts";
 
 /** Where a piece is, after its kind. */
-function whereOf(piece: Piece): string {
+function whereOf(piece: SheetPart): string {
   if (piece.donde) return ` · ${piece.donde}`;
   if (piece.t) return ` · ${mmss(piece.t[0])}–${mmss(piece.t[1])} del crudo`;
   if (piece.falta) return piece.grabada ? " · grabada, sin editar" : " · falta";
@@ -39,68 +16,28 @@ function whereOf(piece: Piece): string {
 }
 
 /**
- * The tip.
+ * Shows `pieces` next to `children` on hover. Without pieces, the child goes alone.
  *
- * @returns the floating tip.
+ * @param props the pieces and the element they belong to (it must take a ref).
+ * @returns the element with its tip.
  */
-export function PieceTooltipHost(): JSX.Element {
-  const [shown, setShown] = createSignal<readonly Piece[] | null>(null);
-  const [place, setPlace] = createSignal({ left: 0, top: 0 });
-  let tipElement: HTMLDivElement | undefined;
-
-  const onOver = (event: MouseEvent) => {
-    const owner = ownerOf(event.target);
-    if (!owner || document.body.dataset["dragging"] !== undefined) return setShown(null);
-    const pieces = piecesByElement.get(owner)?.() ?? [];
-    setShown(pieces.length ? pieces : null);
-  };
-  const onMove = (event: MouseEvent) => {
-    if (!shown() || !tipElement) return;
-    const width = tipElement.offsetWidth,
-      height = tipElement.offsetHeight;
-    setPlace({
-      left: Math.min(innerWidth - width - 12, event.clientX + 14),
-      top: event.clientY + 18 + height > innerHeight ? event.clientY - height - 12 : event.clientY + 18,
-    });
-  };
-  const hide = () => setShown(null);
-  onSettled(() => {
-    document.addEventListener("mouseover", onOver);
-    document.addEventListener("mousemove", onMove);
-    addEventListener("scroll", hide, { passive: true });
-    return () => {
-      document.removeEventListener("mouseover", onOver);
-      document.removeEventListener("mousemove", onMove);
-      removeEventListener("scroll", hide);
-    };
-  });
-
+export function PieceTip({ pieces, children }: { pieces: readonly SheetPart[]; children: ReactElement }) {
+  if (!pieces.length) return children;
   return (
-    <div
-      ref={(element) => (tipElement = element)}
-      class={styles.tip}
-      data-on={shown() ? "" : undefined}
-      style={{ left: `${place().left}px`, top: `${place().top}px` }}
-      aria-hidden="true"
+    <Tooltip
+      className="block max-w-80 rounded-[10px] px-3 py-2.5 text-[13px] leading-[1.45] shadow-[0_24px_60px_-12px_rgba(18,18,21,0.4)]"
+      label={pieces.map((piece, index) => (
+        <div key={`${piece.id}-${index}`} className={index ? "mt-2" : undefined}>
+          <div className="mb-1 text-[11px] font-medium text-ink-faint">
+            {piece.id} · {PIECE_TYPE_NAMES[piece.tipo]}
+            {whereOf(piece)}
+          </div>
+          <div>{piece.texto}</div>
+          {piece.nota ? <div className="mt-1.5 text-[12.5px] text-[#e7b98a]">{piece.nota}</div> : null}
+        </div>
+      ))}
     >
-      <Show when={shown()}>
-        {(pieces) => (
-          <For each={pieces()}>
-            {(piece) => (
-              <div class={styles.piece}>
-                <div class={styles.head}>
-                  {piece.id} · {PIECE_TYPE_NAMES[piece.tipo]}
-                  {whereOf(piece)}
-                </div>
-                <div>{piece.texto}</div>
-                <Show when={piece.nota}>
-                  <div class={styles.note}>{piece.nota}</div>
-                </Show>
-              </div>
-            )}
-          </For>
-        )}
-      </Show>
-    </div>
+      {children}
+    </Tooltip>
   );
 }

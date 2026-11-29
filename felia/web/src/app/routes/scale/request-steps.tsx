@@ -3,31 +3,52 @@
  * the script it came with from Guiones, and its request for Claude. While it waits, the board is asked again every
  * few seconds and the sheet shows up on its own.
  */
-import { useQuery } from "@tanstack/solid-query";
-import { For, Show, createMemo, createSignal } from "solid-js";
-import type { JSX } from "@solidjs/web";
+import { useQuery } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
+import { cn } from "cn";
+import { Button } from "../../../ui/button.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { videosQuery } from "../../api/queries/library.ts";
-import { EditingLabel } from "./video-row.tsx";
 import { useScale } from "./scale-controller.tsx";
 import { shortText } from "./scale-model.ts";
-import styles from "./request-steps.module.css";
+import { COPIED_MS, EditingLabel } from "./video-row.tsx";
+
+/** How each step's number looks: done, the one happening now, or still to do. */
+const NUMBER_BY_STATE = {
+  ok: "bg-status-approved-soft text-status-approved-foreground",
+  now: "bg-linear-to-b from-gold-from to-gold-to text-gold-ink shadow-[0_0_0_3px_rgba(226,184,77,0.18)]",
+  todo: "bg-chip text-ink-soft",
+} as const;
+
+const TEXT = "m-0 mt-[5px] text-sm leading-normal text-muted-foreground [overflow-wrap:anywhere]";
+const ACTIONS = "mt-[11px] flex flex-wrap gap-2";
 
 /** One step: its number (or ✓), title, text and actions. */
-function Step(props: {
+function Step({
+  number,
+  state,
+  title,
+  children,
+}: {
   number: number;
-  state: "ok" | "now" | "todo";
+  state: keyof typeof NUMBER_BY_STATE;
   title: string;
-  children: JSX.Element;
-}): JSX.Element {
+  children: ReactNode;
+}) {
   return (
-    <li class={styles.step} data-state={props.state}>
-      <span class={styles.number} aria-hidden="true">
-        {props.state === "ok" ? "✓" : props.number}
+    <li className="grid grid-cols-[34px_minmax(0,1fr)] gap-3.5 border-b border-line py-4" data-state={state}>
+      <span
+        className={cn(
+          "grid size-[30px] place-items-center rounded-full text-[13px] font-medium",
+          NUMBER_BY_STATE[state],
+        )}
+        aria-hidden="true"
+      >
+        {state === "ok" ? "✓" : number}
       </span>
       <div>
-        <h2 class={styles.stepTitle}>{props.title}</h2>
-        {props.children}
+        <h2 className="m-0 mt-1 text-[15px] font-semibold">{title}</h2>
+        {children}
       </div>
     </li>
   );
@@ -38,143 +59,146 @@ function Step(props: {
  *
  * @returns the steps.
  */
-export function RequestSteps(): JSX.Element {
+export function RequestSteps() {
   const scale = useScale();
   const api = useApi();
-  const videos = useQuery(() => videosQuery(api));
-  const [copied, setCopied] = createSignal(false);
-  const board = createMemo(() => scale.boardData());
-  const request = createMemo(() => board()?.pedido ?? {});
-  const rawVideos = createMemo(() => request().crudos ?? []);
-  const state = createMemo(() => request().estado ?? "esperando");
-  const hasRaw = createMemo(() => !!(rawVideos().length || request().ruta || request().desde === "carpeta"));
-  const rawReady = createMemo(() => hasRaw() && state() !== "subiendo");
+  const videos = useQuery(videosQuery(api));
+  const [copied, setCopied] = useState(false);
+  const board = scale.boardData;
+  const request = board?.pedido ?? {};
+  const rawVideos = request.crudos ?? [];
+  const state = request.estado ?? "esperando";
+  const hasRaw = !!(rawVideos.length || request.ruta || request.desde === "carpeta");
+  const rawReady = hasRaw && state !== "subiendo";
   const titleOf = (vid: string) =>
     (videos.isSuccess ? videos.data.find((video) => video.vid === vid)?.title : null) || "Crudo";
-  const ready = createMemo(() => state() === "aclaude");
-  const progress = createMemo(() => scale.attentive().progress);
-  const isThisProject = createMemo(() => {
-    const now = progress();
-    return (
-      scale.attentive().working && !!now && !now.finishedAt && String(now.task ?? "") === String(board()?.nombre ?? "")
-    );
-  });
-  const attentiveOn = createMemo(
-    () => scale.attentive().on && (scale.attentive().listening || scale.attentive().working),
-  );
-  const whatItDoes = () =>
-    board()?.modo === "estilo"
+  const ready = state === "aclaude";
+  const attentive = scale.attentive;
+  const progress = attentive.progress;
+  const isThisProject =
+    attentive.working &&
+    !!progress &&
+    !progress.finishedAt &&
+    String(progress.task ?? "") === String(board?.nombre ?? "");
+  const attentiveOn = attentive.on && (attentive.listening || attentive.working);
+  const whatItDoes =
+    board?.modo === "estilo"
       ? "corta el crudo en piezas y arma un video por gancho con ese estilo"
       : "se queda con la mejor toma de cada parte y las deja en orden";
-  const claudeText = () => {
-    if (!ready()) return "Cuando cargues el crudo y elijas cómo, se lo pasás a Claude.";
-    if (isThisProject()) return `Claude atento lo está haciendo ahora: ${whatItDoes()}. Cuando esté, aparece acá solo.`;
-    if (scale.attentive().listening)
-      return `Claude atento ya lo tiene: ${whatItDoes()}. Cuando esté, aparece acá solo.`;
-    if (scale.attentive().working) {
-      const now = progress();
-      const doing = now?.task && !now.finishedAt ? ` («${shortText(now.task, 40)}»)` : "";
+  const claudeText = (() => {
+    if (!ready) return "Cuando cargues el crudo y elijas cómo, se lo pasás a Claude.";
+    if (isThisProject) return `Claude atento lo está haciendo ahora: ${whatItDoes}. Cuando esté, aparece acá solo.`;
+    if (attentive.listening) return `Claude atento ya lo tiene: ${whatItDoes}. Cuando esté, aparece acá solo.`;
+    if (attentive.working) {
+      const doing = progress?.task && !progress.finishedAt ? ` («${shortText(progress.task, 40)}»)` : "";
       return `Claude atento lo toma apenas termine lo que está haciendo${doing}. Cuando esté, aparece acá solo.`;
     }
     return "Listo para Claude. Copiá el pedido y pegalo en un chat de Claude, o prendé Claude atento (el botón de abajo).";
-  };
+  })();
   const copy = async () => {
     setCopied(await scale.copyRequest());
-    setTimeout(() => setCopied(false), 1400);
+    setTimeout(() => setCopied(false), COPIED_MS);
   };
+  const script = request.guion?.lineas?.length ? request.guion : null;
 
   return (
-    <div class={styles.request}>
-      <ol class={styles.steps} aria-label="Qué falta">
-        <Step number={1} state={rawReady() ? "ok" : "todo"} title="El crudo">
-          <p class={styles.text}>
-            {state() === "subiendo"
+    <div className="mt-1 grid max-w-[760px] gap-[18px]">
+      <ol className="m-0 list-none p-0" aria-label="Qué falta">
+        <Step number={1} state={rawReady ? "ok" : "todo"} title="El crudo">
+          <p className={TEXT}>
+            {state === "subiendo"
               ? "La subida no terminó (se cortó o la pestaña se cerró). Cargalo de nuevo."
-              : rawVideos().length
-                ? `${rawVideos().length} video${rawVideos().length > 1 ? "s" : ""} en la carpeta del proyecto.`
-                : request().ruta
-                  ? `En tu compu: ${request().ruta}`
-                  : request().desde === "carpeta"
-                    ? `Los videos de la carpeta "${scale.folderName()}".`
+              : rawVideos.length
+                ? `${rawVideos.length} video${rawVideos.length > 1 ? "s" : ""} en la carpeta del proyecto.`
+                : request.ruta
+                  ? `En tu compu: ${request.ruta}`
+                  : request.desde === "carpeta"
+                    ? `Los videos de la carpeta "${scale.folderName}".`
                     : "Todavía no cargaste el video que grabaste."}
           </p>
-          <Show when={rawVideos().length}>
-            <ul class={styles.raw}>
-              <For each={rawVideos()}>
-                {(vid) => (
-                  <li>
-                    <a href={`/v/${vid}`} target="_blank">
-                      <img
-                        src={`/thumb/${vid}`}
-                        alt=""
-                        loading="lazy"
-                        onError={(event) => (event.currentTarget.style.visibility = "hidden")}
-                      />
-                      <span>{titleOf(vid)}</span>
-                    </a>
-                  </li>
-                )}
-              </For>
+          {rawVideos.length ? (
+            <ul className="m-0 mt-[9px] flex list-none flex-wrap gap-x-3.5 gap-y-2 p-0">
+              {rawVideos.map((vid) => (
+                <li key={vid}>
+                  <a
+                    href={`/v/${vid}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex max-w-[260px] items-center gap-2 text-[13px] text-ink"
+                  >
+                    <img
+                      src={`/thumb/${vid}`}
+                      alt=""
+                      loading="lazy"
+                      className="size-[34px] flex-none rounded-[7px] bg-line-soft object-cover"
+                      onError={(event) => (event.currentTarget.style.visibility = "hidden")}
+                    />
+                    <span className="truncate">{titleOf(vid)}</span>
+                  </a>
+                </li>
+              ))}
             </ul>
-          </Show>
-          <div class={styles.actions}>
-            <button type="button" class={hasRaw() ? "btn-line" : "btn-ink"} onClick={() => scale.loadRaw()}>
-              {hasRaw() ? "Sumar otro crudo" : "Cargar el crudo"}
-            </button>
+          ) : null}
+          <div className={ACTIONS}>
+            <Button variant={hasRaw ? "secondary" : "primary"} onClick={() => scale.loadRaw()}>
+              {hasRaw ? "Sumar otro crudo" : "Cargar el crudo"}
+            </Button>
           </div>
         </Step>
-        <Step number={2} state={board()?.modo ? "ok" : "todo"} title="Cómo lo trabaja Claude">
-          <p class={styles.text}>
-            <Show
-              when={board()?.modo}
-              fallback="Crudo cortado (la mejor toma de cada parte, en orden, sin editar) o los videos ya editados con un estilo."
-            >
-              {(mode) => (
-                <EditingLabel
-                  editing={
-                    mode() === "cortes" ? { modo: "cortes" } : { modo: "estilo", estilo: board()?.estilo ?? null }
-                  }
-                />
-              )}
-            </Show>
+        <Step number={2} state={board?.modo ? "ok" : "todo"} title="Cómo lo trabaja Claude">
+          <p className={TEXT}>
+            {board?.modo ? (
+              <EditingLabel
+                editing={
+                  board.modo === "cortes" ? { modo: "cortes" } : { modo: "estilo", estilo: board.estilo ?? null }
+                }
+              />
+            ) : (
+              "Crudo cortado (la mejor toma de cada parte, en orden, sin editar) o los videos ya editados con un estilo."
+            )}
           </p>
-          <div class={styles.actions}>
-            <button
-              type="button"
-              class={!board()?.modo && hasRaw() ? "btn-ink" : "btn-line"}
+          <div className={ACTIONS}>
+            <Button
+              variant={!board?.modo && hasRaw ? "primary" : "secondary"}
               onClick={() => void scale.chooseProjectMode()}
             >
-              {board()?.modo ? "Cambiar" : "Elegir"}
-            </button>
+              {board?.modo ? "Cambiar" : "Elegir"}
+            </Button>
           </div>
         </Step>
         <Step
           number={3}
-          state={ready() ? "now" : "todo"}
-          title={board()?.modo === "estilo" ? "Claude arma la ficha y los videos" : "Claude corta el crudo"}
+          state={ready ? "now" : "todo"}
+          title={board?.modo === "estilo" ? "Claude arma la ficha y los videos" : "Claude corta el crudo"}
         >
-          <p class={styles.text}>{claudeText()}</p>
-          <Show when={ready() && !attentiveOn()}>
-            <div class={styles.actions}>
-              <button type="button" class="btn-line" onClick={() => void copy()}>
-                {copied() ? "¡Copiado!" : "Copiar para Claude"}
-              </button>
+          <p className={TEXT}>{claudeText}</p>
+          {ready && !attentiveOn ? (
+            <div className={ACTIONS}>
+              <Button onClick={() => void copy()}>{copied ? "¡Copiado!" : "Copiar para Claude"}</Button>
             </div>
-          </Show>
+          ) : null}
         </Step>
       </ol>
-      <Show when={request().guion?.lineas?.length ? request().guion : null}>
-        {(script) => (
-          <blockquote class={styles.script}>
-            <b>{script().titulo || "Tu guion"}</b>
-            <For each={script().lineas ?? []}>{(line) => <p>{line}</p>}</For>
-            <Show when={script().ganchos?.length}>
-              <b class={styles.extraHooks}>Ganchos extra</b>
-              <For each={script().ganchos ?? []}>{(line) => <p>{line}</p>}</For>
-            </Show>
-          </blockquote>
-        )}
-      </Show>
+      {script ? (
+        <blockquote className="m-0 border-l-3 border-[#d97706] py-1 pl-4 text-sm leading-[1.55] text-ink-soft [&_b]:text-[#92400e]">
+          <b>{script.titulo || "Tu guion"}</b>
+          {(script.lineas ?? []).map((line, index) => (
+            <p key={`linea-${index}`} className="m-0">
+              {line}
+            </p>
+          ))}
+          {script.ganchos?.length ? (
+            <>
+              <b className="mt-3 block">Ganchos extra</b>
+              {script.ganchos.map((line, index) => (
+                <p key={`gancho-${index}`} className="m-0">
+                  {line}
+                </p>
+              ))}
+            </>
+          ) : null}
+        </blockquote>
+      ) : null}
     </div>
   );
 }

@@ -4,14 +4,18 @@
  * makes sense, what is repeated and what Claude has to make; «Renderizar con Claude» sends it to the queue and
  * «Copiar para Claude» copies it for a chat. Pieces of other contents come from «Importar de otro contenido».
  */
-import { For, Show, createMemo, createSignal } from "solid-js";
-import type { JSX } from "@solidjs/web";
+import { useRef, useState, type Ref } from "react";
+import { cn } from "cn";
+import { Button } from "../../../ui/button.tsx";
+import { SelectField, type SelectOption } from "../../../ui/fields.tsx";
+import { notify } from "../../../ui/toaster.tsx";
+import { Tooltip } from "../../../ui/tooltip.tsx";
 import type { SheetSource } from "../../api/queries/scale.ts";
 import { copyToClipboard } from "./clipboard.ts";
-import gold from "./gold-button.module.css";
 import { pieceStyle } from "./piece-colors.ts";
-import { tipFor } from "./piece-tooltip.tsx";
-import { BuilderIcon, ImportIcon, Mascot, NoteIcon, SparkIcon } from "./scale-icons.tsx";
+import { PieceTip } from "./piece-tooltip.tsx";
+import { FROM_PILL } from "./scale-classes.ts";
+import { BuilderIcon, ImportIcon, NoteIcon, SparkIcon } from "./scale-icons.tsx";
 import { useScale } from "./scale-controller.tsx";
 import {
   closeLabelOf,
@@ -29,90 +33,130 @@ import {
   type Piece,
 } from "./scale-model.ts";
 import { AS_ALWAYS } from "./scale-storage.ts";
-import { ChatLink, CloseBadge, CopyJobButton } from "./video-row.tsx";
-import styles from "./builder.module.css";
+import { SendingOverlay } from "./sending-overlay.tsx";
+import { COPIED_MS, COPY_REFUSED, ChatLink, CloseBadge, CopyJobButton } from "./video-row.tsx";
 
 /** The symbol of each kind of check. */
 const CHECK_MARKS: Record<Check["kind"], string> = { ok: "✓", ojo: "!", dup: "=", claude: "✦", info: "i" };
+/** The text and mark colors of each kind of check. */
+const CHECK_COLORS: Record<Check["kind"], { text: string; mark: string }> = {
+  ok: { text: "text-[#166534]", mark: "bg-success" },
+  ojo: { text: "text-[#92400e]", mark: "bg-warning" },
+  info: { text: "text-[#321fad]", mark: "bg-brand" },
+  dup: { text: "text-[#9f1239]", mark: "bg-[#e11d48]" },
+  claude: { text: "text-gold-ink", mark: "bg-gold-strong" },
+};
+
+/** Why «Renderizar con Claude» goes to Claude by hand, or to the automatic render. */
+export const RENDER_BY_HAND =
+  "Tiene notas, escenas nuevas o partes de otro contenido: lo arma Claude y lo deja en Felia para revisar";
+export const RENDER_AUTOMATIC = "Claude arma el video de verdad y lo deja en Felia para revisar";
 
 /** The builder's (and the preview's) check, one line per finding. */
-export function Checks(props: { checks: readonly Check[] }): JSX.Element {
+export function Checks({ checks }: { checks: readonly Check[] }) {
+  if (!checks.length) return null;
   return (
-    <Show when={props.checks.length}>
-      <ul class={styles.checks}>
-        <For each={props.checks}>
-          {(check) => (
-            <li class={styles.check} data-kind={check.kind}>
-              <i aria-hidden="true">{CHECK_MARKS[check.kind]}</i>
-              <span>
-                {check.text}
-                <Show when={check.link}>
-                  {(vid) => (
-                    <>
-                      {" "}
-                      <a href={`/v/${vid()}`} target="_blank">
-                        Ver el video
-                      </a>
-                    </>
-                  )}
-                </Show>
-              </span>
-            </li>
+    <ul className="m-0 mt-3 flex list-none flex-col gap-0.5 p-0">
+      {checks.map((check, index) => (
+        <li
+          key={`${check.kind}-${index}`}
+          className={cn(
+            "flex items-start gap-2 py-[5px] text-[12.5px] leading-[1.45] [overflow-wrap:anywhere]",
+            CHECK_COLORS[check.kind].text,
           )}
-        </For>
-      </ul>
-    </Show>
+          data-kind={check.kind}
+        >
+          <i
+            aria-hidden="true"
+            className={cn(
+              "mt-px inline-flex size-[15px] flex-none items-center justify-center rounded-full text-[10px] font-bold text-white not-italic",
+              CHECK_COLORS[check.kind].mark,
+            )}
+          >
+            {CHECK_MARKS[check.kind]}
+          </i>
+          <span>
+            {check.text}
+            {check.link ? (
+              <>
+                {" "}
+                <a
+                  href={`/v/${check.link}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold whitespace-nowrap text-inherit underline"
+                >
+                  Ver el video
+                </a>
+              </>
+            ) : null}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
 /** One chip of the builder: a piece of this sheet, another content's piece or a new scene. */
-function Chip(props: { item: DraftItem; piece: Piece | null; index: number; onRemove: () => void }): JSX.Element {
+function Chip({
+  item,
+  piece,
+  index,
+  onRemove,
+}: {
+  item: DraftItem;
+  piece: Piece | null;
+  index: number;
+  onRemove: () => void;
+}) {
   const scale = useScale();
-  const imported = () => isImported(props.item, scale.projectId() ?? "");
-  const title = () => {
-    const piece = props.piece;
-    if (props.item.nuevo)
-      return `Escena nueva · ${decimalComma(props.item.d)} s · ${props.item.texto || "sin pedido todavía"}`;
-    if (piece && imported())
-      return `${piece.id} de "${piece.imported?.boardName}": ${piece.texto}${props.item.nota ? ` · Tu nota: ${props.item.nota}` : ""}`;
-    return undefined;
-  };
+  const imported = isImported(item, scale.projectId ?? "");
+  const title = item.nuevo
+    ? `Escena nueva · ${decimalComma(item.d)} s · ${item.texto || "sin pedido todavía"}`
+    : piece && imported
+      ? `${piece.id} de "${piece.imported?.boardName}": ${piece.texto}${item.nota ? ` · Tu nota: ${item.nota}` : ""}`
+      : undefined;
+  const colored = !item.nuevo && !piece?.falta && !!piece;
   return (
-    <li
-      ref={tipFor(() => (props.piece && !props.item.nuevo && !imported() ? [props.piece] : []))}
-      class={[
-        styles.chip,
-        { [styles.newChip as string]: !!props.item.nuevo, [styles.missingChip as string]: !!props.piece?.falta },
-      ]}
-      style={props.item.nuevo || props.piece?.falta || !props.piece ? undefined : pieceStyle(props.piece.tipo)}
-      data-chip-index={props.index}
-      title={title()}
-    >
-      <b>{props.item.nuevo ? "✦ Escena nueva" : (props.piece?.id ?? props.item.id)}</b>
-      <span class={styles.chipText}>
-        {props.item.nuevo
-          ? `${decimalComma(props.item.d)} s · ${shortText(props.item.texto || "sin pedido todavía", 26)}`
-          : shortText(props.piece?.texto ?? "", imported() ? 24 : 34)}
-      </span>
-      <Show when={imported() ? props.piece?.imported?.boardName : null}>
-        {(name) => <span class={styles.from}>↗ {name()}</span>}
-      </Show>
-      <Show when={props.item.nota}>
-        <span class={styles.noteMark} title={`Tu nota: ${props.item.nota}`}>
-          <NoteIcon />
-        </span>
-      </Show>
-      <button
-        type="button"
-        data-chip-remove=""
-        class={styles.remove}
-        title="Sacar"
-        aria-label={props.item.nuevo ? "Sacar la escena nueva" : `Sacar ${props.piece?.id ?? props.item.id}`}
-        onClick={() => props.onRemove()}
+    <PieceTip pieces={piece && !item.nuevo && !imported ? [piece] : []}>
+      <li
+        className={cn(
+          "inline-flex max-w-full cursor-grab touch-none items-center gap-[5px] rounded-md border-l-3 border-transparent py-[3px] pr-[3px] pl-[7px] text-xs leading-[1.3] select-none data-lifted:opacity-35",
+          item.nuevo && "border border-l-3 border-[#bfbecf] border-l-ink bg-white text-ink",
+          piece?.falta && "border border-dashed border-l-3 border-record bg-white text-status-rejected-foreground",
+        )}
+        style={colored ? pieceStyle(piece.tipo) : undefined}
+        data-chip-index={index}
+        title={title}
       >
-        ×
-      </button>
-    </li>
+        <b className={cn("flex-none text-[11px] font-medium", item.nuevo && "text-xs font-semibold")}>
+          {item.nuevo ? "✦ Escena nueva" : (piece?.id ?? item.id)}
+        </b>
+        <span className="max-w-[190px] truncate">
+          {item.nuevo
+            ? `${decimalComma(item.d)} s · ${shortText(item.texto || "sin pedido todavía", 26)}`
+            : shortText(piece?.texto ?? "", imported ? 24 : 34)}
+        </span>
+        {imported && piece?.imported?.boardName ? (
+          <span className={FROM_PILL}>↗ {piece.imported.boardName}</span>
+        ) : null}
+        {item.nota ? (
+          <span className="inline-flex flex-none text-[#b45309]" title={`Tu nota: ${item.nota}`}>
+            <NoteIcon />
+          </span>
+        ) : null}
+        <button
+          type="button"
+          data-chip-remove=""
+          className="cursor-pointer rounded-[4px] border-0 bg-transparent px-1 py-px text-sm leading-none text-inherit opacity-50 hover:bg-ink/8 hover:opacity-100"
+          title="Sacar"
+          aria-label={item.nuevo ? "Sacar la escena nueva" : `Sacar ${piece?.id ?? item.id}`}
+          onClick={onRemove}
+        >
+          ×
+        </button>
+      </li>
+    </PieceTip>
   );
 }
 
@@ -122,178 +166,166 @@ function Chip(props: { item: DraftItem; piece: Piece | null; index: number; onRe
  * @param props the sheet, where a dragged piece would land, and the lane's ref (for the drag).
  * @returns the builder.
  */
-export function Builder(props: {
+export function Builder({
+  source,
+  dropIndex,
+  laneRef,
+}: {
   source: SheetSource;
   dropIndex: number | null;
-  laneRef: (element: HTMLElement) => void;
-}): JSX.Element {
+  laneRef: Ref<HTMLUListElement>;
+}) {
   const scale = useScale();
-  const [copied, setCopied] = createSignal(false);
-  let boxElement: HTMLElement | undefined;
-  const items = createMemo(() => scale.draftOf(props.source.id));
-  const pieces = createMemo(() => {
-    const current = scale.data();
-    return current ? items().map((item) => pieceOfItem(current, props.source, item)) : [];
-  });
-  const checks = createMemo((): Check[] => {
-    const current = scale.data();
-    const error = scale.builderErrors()[props.source.id];
-    return [
-      ...(error ? [{ kind: "ojo" as const, text: error }] : []),
-      ...(current ? verify(current, props.source, items()) : []),
-    ];
-  });
-  const whyNot = createMemo(() => {
-    const current = scale.data();
-    return current ? whyNotRenderable(current, props.source, items()) : "";
-  });
-  const sending = () => scale.sending() === props.source.id;
-  const duration = createMemo(() => {
-    const current = scale.data();
-    return current ? Math.round(draftDuration(current, props.source, items())) : 0;
-  });
-  const renderTitle = () =>
-    whyNot() ||
-    (needsManualWork(items(), scale.projectId() ?? "")
-      ? "Tiene notas, escenas nuevas o partes de otro contenido: lo arma Claude y lo deja en Felia para revisar"
-      : "Claude arma el video de verdad y lo deja en Felia para revisar");
-  const notice = createMemo(() => scale.noticeOf(props.source.id));
+  const [copied, setCopied] = useState(false);
+  const boxRef = useRef<HTMLElement | null>(null);
+  const data = scale.data;
+  const items = scale.draftOf(source.id);
+  const pieces = data ? items.map((item) => pieceOfItem(data, source, item)) : [];
+  const error = scale.builderErrors[source.id];
+  const checks: Check[] = [
+    ...(error ? [{ kind: "ojo" as const, text: error }] : []),
+    ...(data ? verify(data, source, items) : []),
+  ];
+  const whyNot = data ? whyNotRenderable(data, source, items) : "";
+  const sending = scale.sending === source.id;
+  const duration = data ? Math.round(draftDuration(data, source, items)) : 0;
+  const renderTitle = whyNot || (needsManualWork(items, scale.projectId ?? "") ? RENDER_BY_HAND : RENDER_AUTOMATIC);
+  const notice = scale.noticeOf(source.id);
   /** The chips, with a mark where a dragged piece would land. */
-  const lane = createMemo(() => {
-    const rows: ({ kind: "chip"; item: DraftItem; piece: Piece | null; index: number } | { kind: "mark" })[] =
-      items().map((item, index) => ({ kind: "chip", item, piece: pieces()[index] ?? null, index }));
-    if (props.dropIndex !== null) rows.splice(Math.min(props.dropIndex, rows.length), 0, { kind: "mark" });
-    return rows;
-  });
+  const lane: ({ kind: "chip"; item: DraftItem; piece: Piece | null; index: number } | { kind: "mark" })[] = items.map(
+    (item, index) => ({ kind: "chip", item, piece: pieces[index] ?? null, index }),
+  );
+  if (dropIndex !== null) lane.splice(Math.min(dropIndex, lane.length), 0, { kind: "mark" });
   const remove = (index: number) => {
-    const next = [...items()];
+    const next = [...scale.currentDraftOf(source.id)];
     next.splice(index, 1);
-    scale.setDraft(props.source.id, next);
+    scale.setDraft(source.id, next);
   };
   const copy = async () => {
-    const current = scale.data();
-    if (!current || !items().length) return;
-    const ok = await copyToClipboard(recipeText(current, props.source, items()));
-    if (!ok) return scale.toaster.error("El navegador no dejó copiar: seleccioná el texto a mano");
+    if (!data || !items.length) return;
+    const ok = await copyToClipboard(recipeText(data, source, items));
+    if (!ok) return notify.error(COPY_REFUSED);
     setCopied(true);
-    setTimeout(() => setCopied(false), 1400);
+    setTimeout(() => setCopied(false), COPIED_MS);
   };
+  const styleOptions: SelectOption[] = [
+    ...(data?.board.modo ? [] : [{ value: AS_ALWAYS, label: "Como siempre" }]),
+    { value: "", label: "Crudo cortado" },
+    ...scale.styleList.map((style) => ({ value: style.v, label: `Editado · ${style.n}` })),
+  ];
 
   return (
-    <section
-      ref={(element) => (boxElement = element)}
-      class={styles.builder}
-      aria-label="Armá una variante"
-      data-builder={props.source.id}
-    >
-      <h3 class={styles.title}>
+    <section ref={boxRef} className="relative min-w-0" aria-label="Armá una variante" data-builder={source.id}>
+      <h3 className="m-0 flex flex-wrap items-center gap-[7px] text-sm font-semibold">
         <BuilderIcon />
         Armá una variante
-        <Show when={items().length}>
-          <CloseBadge label={closeLabelOf(pieces())} />
-          <small class={styles.duration}>
-            {items().length} pieza{items().length > 1 ? "s" : ""} · ≈ {duration()} s
-          </small>
-        </Show>
+        {items.length ? (
+          <>
+            <CloseBadge label={closeLabelOf(pieces)} />
+            <small className="ml-auto text-[11.5px] font-medium text-ink-mute">
+              {items.length} pieza{items.length > 1 ? "s" : ""} · ≈ {duration} s
+            </small>
+          </>
+        ) : null}
       </h3>
-      <ul ref={(element) => props.laneRef(element)} class={styles.lane} aria-label="Piezas de la variante">
-        <For each={lane()}>
-          {(row) =>
-            row.kind === "mark" ? (
-              <li role="none" class={styles.mark} />
-            ) : (
-              <Chip item={row.item} piece={row.piece} index={row.index} onRemove={() => remove(row.index)} />
-            )
-          }
-        </For>
-        <Show when={!items().length && props.dropIndex === null}>
-          <li role="none" class={styles.empty}>
+      <ul
+        ref={laneRef}
+        className="m-0 mt-3 flex min-h-14 list-none flex-wrap content-start gap-[7px] border-y-[1.5px] border-dashed border-line-strong px-0.5 py-[9px]"
+        aria-label="Piezas de la variante"
+      >
+        {lane.map((row) =>
+          row.kind === "mark" ? (
+            <li key="drop-mark" role="none" className="min-h-[22px] w-[3px] self-stretch rounded-[2px] bg-ink" />
+          ) : (
+            <Chip
+              key={`chip-${row.index}`}
+              item={row.item}
+              piece={row.piece}
+              index={row.index}
+              onRemove={() => remove(row.index)}
+            />
+          ),
+        )}
+        {!items.length && dropIndex === null ? (
+          <li role="none" className="p-1.5 text-[12.5px] leading-[1.45] text-ink-mute">
             Arrastrá líneas de la ficha hasta acá, o tocalas. Después ordenalas arrastrando.
           </li>
-        </Show>
+        ) : null}
       </ul>
-      <div class={styles.bar}>
-        <button
-          type="button"
-          class={styles.preview}
-          disabled={!items().length}
-          onClick={() => scale.setPreviewSource(props.source.id)}
+      <div className="mt-[13px] flex flex-wrap items-center gap-2">
+        <Button
+          size="compact"
+          className="rounded-lg border-transparent bg-ink font-semibold text-paper hover:border-transparent hover:bg-ink disabled:opacity-30"
+          disabled={!items.length}
+          onClick={() => scale.setPreviewSource(source.id)}
         >
           ▶ Ver cómo queda
-        </button>
-        <select
-          class={styles.style}
-          aria-label="Cómo lo hace Claude"
-          title="Cómo lo hace Claude: solo cortes, o editado con un estilo"
-          value={scale.draftStyle(props.source.id)}
-          onChange={(event) => scale.setDraftStyle(props.source.id, event.currentTarget.value)}
-        >
-          <Show when={!scale.data()?.board.modo}>
-            <option value={AS_ALWAYS}>Como siempre</option>
-          </Show>
-          <option value="">Crudo cortado</option>
-          <For each={scale.styleList()}>{(style) => <option value={style.v}>Editado · {style.n}</option>}</For>
-        </select>
-        <button
-          type="button"
-          class={gold.gold}
-          disabled={!items().length || sending() || !!whyNot()}
-          title={renderTitle()}
-          onClick={() => void scale.renderDraft(props.source.id, items(), boxElement ?? null)}
-        >
-          <SparkIcon />
-          Renderizar con Claude
-        </button>
-        <button type="button" class={styles.secondary} disabled={!items().length} onClick={() => void copy()}>
-          {copied() ? "¡Copiado!" : "Copiar para Claude"}
-        </button>
-        <button
-          type="button"
-          class={styles.secondary}
-          disabled={!items().length}
-          onClick={() => scale.setDraft(props.source.id, [])}
+        </Button>
+        <Tooltip label="Cómo lo hace Claude: solo cortes, o editado con un estilo">
+          <SelectField
+            compact
+            aria-label="Cómo lo hace Claude"
+            className="max-w-[220px]"
+            options={styleOptions}
+            value={scale.draftStyle(source.id)}
+            onValueChange={(value) => scale.setDraftStyle(source.id, value)}
+          />
+        </Tooltip>
+        <Tooltip label={renderTitle}>
+          <span className="inline-flex" tabIndex={whyNot || !items.length ? 0 : undefined}>
+            <Button
+              variant="gold"
+              size="compact"
+              disabled={!items.length || sending || !!whyNot}
+              onClick={() => void scale.renderDraft(source.id, items, boxRef.current)}
+            >
+              <SparkIcon />
+              Renderizar con Claude
+            </Button>
+          </span>
+        </Tooltip>
+        <Button size="compact" className="rounded-lg" disabled={!items.length} onClick={() => void copy()}>
+          {copied ? "¡Copiado!" : "Copiar para Claude"}
+        </Button>
+        <Button
+          size="compact"
+          className="rounded-lg"
+          disabled={!items.length}
+          onClick={() => scale.setDraft(source.id, [])}
         >
           Vaciar
-        </button>
-        <button type="button" class={styles.import} onClick={() => scale.setImporterSource(props.source.id)}>
+        </Button>
+        <Button
+          size="compact"
+          className="rounded-lg sm:ml-auto [&_svg]:text-ink-soft"
+          onClick={() => scale.setImporterSource(source.id)}
+        >
           <ImportIcon />
           Importar de otro contenido
-        </button>
+        </Button>
       </div>
-      <Checks checks={checks()} />
-      <Show when={notice()}>
-        {(job) => (
-          <p class={styles.notice} role="status">
-            <span>✓ Mandado a Claude.</span>
-            <Show
-              when={job().chat?.link}
-              fallback={
-                scale.attentive().listening || scale.attentive().working ? (
-                  "Claude atento lo toma."
-                ) : job().estado === "aclaude" ? (
-                  <>
-                    <CopyJobButton job={job()} />
-                    <span>y pegalo en un chat de Claude</span>
-                  </>
-                ) : (
-                  "Va en la cola."
-                )
-              }
-            >
-              <ChatLink chat={job().chat} text="Ir al chat que lo hace" />
-            </Show>
-          </p>
-        )}
-      </Show>
-      <Show when={sending()}>
-        <div class={styles.sending} role="status">
-          <Mascot class={styles.mascot} />
-          <p>Mandando a Claude…</p>
-          <div class={styles.sendingBar}>
-            <i />
-          </div>
-        </div>
-      </Show>
+      <Checks checks={checks} />
+      {notice ? (
+        <p
+          className="m-0 mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-l-2 border-success pl-2.5 text-[13px] text-[#166534]"
+          role="status"
+        >
+          <span>✓ Mandado a Claude.</span>
+          {notice.chat?.link ? (
+            <ChatLink chat={notice.chat} text="Ir al chat que lo hace" />
+          ) : scale.attentive.listening || scale.attentive.working ? (
+            "Claude atento lo toma."
+          ) : notice.estado === "aclaude" ? (
+            <>
+              <CopyJobButton job={notice} />
+              <span>y pegalo en un chat de Claude</span>
+            </>
+          ) : (
+            "Va en la cola."
+          )}
+        </p>
+      ) : null}
+      {sending ? <SendingOverlay text="Mandando a Claude…" /> : null}
     </section>
   );
 }

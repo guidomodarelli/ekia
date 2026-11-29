@@ -4,10 +4,11 @@
  *
  * - `variant`: `secondary` (the default: white with a thin line, the everyday action), `primary` (the brand's violet,
  *   the one main action of a screen), `ink` (black: the main action of one part of the screen, next to a `primary`
- *   elsewhere, or the round send button of a composer), `ghost` (no fill: toolbars and rows), `destructive` (deleting, rejecting) and
- *   `record` (start recording).
- * - `size`: `default`, `compact` (dense rows and bars), `icon` and `icon-compact` (a square with only an icon: use
- *   {@link IconButton}, which asks for the accessible name).
+ *   elsewhere, or the round send button of a composer), `ghost` (no fill: toolbars and rows), `destructive`
+ *   (deleting, rejecting), `record` (start recording) and `gold` (what asks Claude for something: «Renderizar con
+ *   Claude»; a soft gold with a shine that passes now and then, still while disabled or with reduced motion).
+ * - `size`: `default`, `compact` (dense rows and bars), `large` (the one big action at the foot of a list), `icon` and
+ *   `icon-compact` (a square with only an icon: use {@link IconButton}, which asks for the accessible name).
  * - `asChild`: puts the look on the only child (a router `<Link>`, an `<a href>`), so a link that looks like a button is
  *   still a link.
  */
@@ -27,10 +28,12 @@ export const buttonVariants = cva("rounded-full font-medium shadow-none active:n
       ghost: "border-transparent bg-transparent text-ink hover:bg-ink/6 aria-expanded:bg-ink/6",
       destructive: "border-transparent bg-destructive text-white hover:bg-destructive/90",
       record: "border-transparent bg-record text-white hover:brightness-110",
+      gold: "relative isolate overflow-hidden rounded-[9px] border-gold-line bg-gold-to bg-linear-to-b from-gold-from to-gold-to font-semibold text-gold-ink shadow-[0_0_0_3px_rgba(226,184,77,0.16),0_2px_10px_rgba(201,150,30,0.18)] hover:border-gold-strong hover:from-[#fff8e4] hover:to-[#fbe8b8] disabled:opacity-40 disabled:shadow-none [&_svg]:text-gold-icon after:pointer-events-none after:absolute after:-inset-y-0.5 after:-left-[45%] after:-z-10 after:w-[38%] after:skew-x-[-22deg] after:bg-linear-[100deg,transparent,rgba(255,255,255,0.95)_50%,transparent] after:content-[''] after:animate-gold-shine disabled:after:hidden motion-reduce:after:hidden",
     },
     size: {
       default: "h-10 gap-2 px-4 text-sm",
       compact: "h-8 gap-1.5 px-3 text-[13px]",
+      large: "h-12 gap-2 rounded-xl px-6 text-[15px]",
       icon: "size-10 px-0",
       "icon-compact": "size-8 px-0",
     },
