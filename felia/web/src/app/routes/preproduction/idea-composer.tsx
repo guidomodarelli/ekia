@@ -50,7 +50,8 @@ export function IdeaComposer(props: {
       },
       focus: () => textarea.focus(),
     }),
-    onStart: () => props.onNotice("Contá tu idea. Cuando termines, tocá el cuadrado."),
+    // the notice follows what the dictation is really doing (below): without a microphone it never starts
+    onStart: () => undefined,
     transcribe: async (audio) => (await api.send<{ text?: string }>("POST", "/api/dictate", audio)).text ?? "",
     notify: (text) => props.toast(text, DICTATION_TOAST_MS),
   });
@@ -64,7 +65,9 @@ export function IdeaComposer(props: {
   createEffect(
     () => dictation.hint(),
     (hint, previous) => {
-      if (hint === "transcribing") props.onNotice("Pasando a texto…");
+      if (hint === "listening" || hint === "holding")
+        props.onNotice("Contá tu idea. Cuando termines, tocá el cuadrado.");
+      else if (hint === "transcribing") props.onNotice("Pasando a texto…");
       else if (!hint && previous)
         props.onNotice(textarea.value.trim() ? "Revisá la idea y tocá la flecha para copiar el pedido." : "");
     },

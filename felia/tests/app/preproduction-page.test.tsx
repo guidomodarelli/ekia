@@ -11,7 +11,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { FeliaApp } from "../../web/src/app/felia-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
+import { flush } from "solid-js";
 import { closedFeliaUrl, startFakeFelia, type FakeFelia, type FakeRoutes } from "./fake-felia.ts";
+import { installFakeMicrophone } from "./fake-microphone.ts";
 
 const OPEN_ID = "20261128-120000";
 const RECORDED_ID = "20261127-090000";
@@ -216,6 +218,39 @@ describe("Guiones", () => {
     } finally {
       Object.defineProperty(navigator, "clipboard", { configurable: true, value: refusing });
     }
+  });
+
+  it("dictates the idea: what is heard goes in the box and, at the end, asks to review it", async () => {
+    const microphone = installFakeMicrophone();
+    try {
+      mountAt("/preproduction", felia.baseUrl);
+      await screen.findByText("● En tu compu");
+
+      fireEvent.click(screen.getByRole("button", { name: "Dictar tu idea" }));
+      expect(await screen.findByText("Contá tu idea. Cuando termines, tocá el cuadrado.")).toBeTruthy();
+      microphone.recognitions[0]!.hear("Cómo grabo tres reels en una tarde");
+      flush(); // in the browser the live result and the click are separate tasks
+      fireEvent.click(screen.getByRole("button", { name: "Terminar" }));
+
+      const box = screen.getByRole("textbox", { name: "Tu idea" }) as HTMLTextAreaElement;
+      await waitFor(() => expect(box.value).toBe("Cómo grabo tres reels en una tarde"));
+      expect(await screen.findByText("Revisá la idea y tocá la flecha para copiar el pedido.")).toBeTruthy();
+      expect(localStorage.getItem("pre_idea")).toBe("Cómo grabo tres reels en una tarde");
+    } finally {
+      microphone.uninstall();
+    }
+  });
+
+  it("without a microphone says so and does not leave «tocá el cuadrado» behind", async () => {
+    // jsdom has no navigator.mediaDevices: the same as a browser without a microphone
+    mountAt("/preproduction", felia.baseUrl);
+    await screen.findByText("● En tu compu");
+
+    fireEvent.click(screen.getByRole("button", { name: "Dictar tu idea" }));
+
+    expect(await screen.findByText(/micrófono/)).toBeTruthy();
+    expect(screen.queryByText("Contá tu idea. Cuando termines, tocá el cuadrado.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Dictar tu idea" })).toBeTruthy();
   });
 
   it("opens a script from its address with its hooks, lines, final question and how long it takes", async () => {
