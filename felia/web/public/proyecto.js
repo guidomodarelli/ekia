@@ -2,7 +2,7 @@
    la Biblioteca («Nuevo proyecto») o Contenido a escala (el «+» de cada grupo). Y la ventana para elegir cómo lo trabaja Claude:
    «Crudo cortado» (solo cortes) o «Editado» con un estilo (una skill). Lo usan escala.html, preproduccion.html e index.html.
 
-   FeliaProyecto.abrir({ nombre, grupo, guion, desde, proyecto, carpeta, ir })   → crea (o carga crudos en `proyecto`) y va a /escala?p=<id>&elegir=1
+   FeliaProyecto.abrir({ nombre, grupo, guion, desde, proyecto, carpeta, ir })   → crea (o carga crudos en `proyecto`) y va a /scale?p=<id>&elegir=1
    FeliaProyecto.elegir({ titulo, actual: {modo, estilo}, boton, texto })        → Promise<{modo, estilo} | null>
    FeliaProyecto.estilos()                                                        → Promise<[{v, n}]> (las skills de video)
    FeliaProyecto.etiqueta({modo, estilo}, estilos)                                → HTML de la etiqueta «Crudo cortado» / «Editado · …»
@@ -276,7 +276,7 @@
         }
         if (o.proyecto || subir_.length || ruta) await pedir("/api/escala/" + id, { method: "PATCH", body: JSON.stringify({ ...(vids.length ? { crudos: vids } : {}), ...(ruta ? { ruta } : {}), subido: true }) });
         W.cerrable = true; W.cerrar();
-        if (typeof o.listo === "function") o.listo({ id, vids }); else location.href = `/escala?p=${encodeURIComponent(id)}&elegir=1`;
+        if (typeof o.listo === "function") o.listo({ id, vids }); else location.href = `/scale?p=${encodeURIComponent(id)}&elegir=1`;
       } catch (e) {
         window.removeEventListener("beforeunload", avisoSalir);
         err(e.message || "No se pudo"); ok.disabled = false; $("[data-cancelar]").disabled = false; W.cerrable = true; pintarOk();

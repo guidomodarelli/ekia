@@ -5,7 +5,7 @@
 //     .poner(draw)            reemplaza las marcas propias (por ejemplo, al pasar a otra placa)
 //     .pintarOtros([{ draw, color }])   comentarios guardados, solo para mirar (debajo de las propias)
 //     .activa(herramienta|null)         "rect" | "ellipse" | "arrow" | "pen" | "text" | null · .herramienta (la activa)
-//     .color(c?)              cambia o devuelve el color (#EF4444 rojo · #22C55E verde; se recuerda en felia_draw_color como en ver.html)
+//     .color(c?)              cambia o devuelve el color (#EF4444 rojo · #22C55E verde; se recuerda en felia_draw_color como en review.html)
 //     .deshacer() .limpiar() .pintar() .destruir()
 //     onCambio(draw, marcas)  se llama cada vez que cambian las marcas propias
 //   La caja tiene que tener exactamente la forma de la imagen (por ejemplo un <div> con la <img> adentro a 100 % de ancho):
@@ -48,7 +48,7 @@
     }).filter(Boolean);
   }
 
-  // dibuja una marca (copiado de ver.html: mismo grosor y mismas puntas de flecha)
+  // dibuja una marca (copiado de review.html: mismo grosor y mismas puntas de flecha)
   function forma(s, w, h) {
     const g = document.createElementNS(NS, "g"), sw = Math.max(2.5, w * 0.004), col = s.color || "#EF4444";
     const add = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); g.appendChild(e); return e; };
@@ -64,7 +64,7 @@
     if (s.tool === "text") { const [a, b] = P(s.x1, s.y1), fs = Math.max(14, h * 0.045); const t = add("text", { x: a, y: b, fill: col, "font-size": fs, "font-weight": "700", "font-family": "'Bricolage Grotesque',sans-serif", stroke: "#000", "stroke-width": fs * 0.08, "paint-order": "stroke" }); t.textContent = s.text || ""; }
     return g;
   }
-  // cursor en cruz del color elegido (el de ver.html)
+  // cursor en cruz del color elegido (el de review.html)
   const cruz = c => { const e = encodeURIComponent(c); return `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='26' height='26'><g stroke-linecap='round'><path d='M13 3v7M13 16v7M3 13h7M16 13h7' stroke='white' stroke-width='4'/><path d='M13 3v7M13 16v7M3 13h7M16 13h7' stroke='${e}' stroke-width='2'/></g></svg>") 13 13, crosshair`; };
 
   // ---------------------------------------------------------------- la capa de marcas
@@ -104,7 +104,7 @@
     const soltar = () => {
       if (!S.cur) return; const c = S.cur; S.cur = null;
       const chico = c.tool === "pen" ? c.pts.length < 2 : Math.abs(c.x2 - c.x1) < 0.01 && Math.abs(c.y2 - c.y1) < 0.01;
-      if (chico) S.draw.pop();   // un toque sin arrastrar no deja nada (como en ver.html)
+      if (chico) S.draw.pop();   // un toque sin arrastrar no deja nada (como en review.html)
       pintar(); if (!chico) cambio();
     };
     svg.addEventListener("pointerup", soltar);
@@ -215,7 +215,7 @@
 
   // ---------------------------------------------------------------- el botón de voz
   // Graba con MediaRecorder (audio/webm;codecs=opus si se puede; si no audio/mp4, como Lite) y manda el audio crudo a /api/dictate,
-  // igual que lite.html y ver.html (sin cabecera de sesión, el cuerpo es el Blob) → { text }.
+  // igual que lite.html y review.html (sin cabecera de sesión, el cuerpo es el Blob) → { text }.
   const MIC = SV('<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M19 10.5v1.5a7 7 0 0 1-14 0v-1.5"/><path d="M12 19v2.5"/>');
   const PARAR = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/></svg>';
   const MAX_S = 60;

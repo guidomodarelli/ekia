@@ -19,7 +19,7 @@ const FELIA_DIR = path.dirname(fileURLToPath(import.meta.url));
 const WEB_DIR = path.resolve(process.env.FELIA_WEB_DIR || path.join(FELIA_DIR, "web"));
 const OUT_DIR = path.resolve(process.env.FELIA_OUT_DIR || path.join(FELIA_DIR, "dist"));
 
-/** Cada `.html` de la raíz de `web/` es una página: `{ index: ".../index.html", ver: ".../ver.html", ... }`. */
+/** Cada `.html` de la raíz de `web/` es una página: `{ index: ".../index.html", review: ".../review.html", ... }`. */
 function pagesIn(webDir: string): Record<string, string> {
   const pages = readdirSync(webDir).filter((name) => name.endsWith(".html"));
   if (pages.length === 0) throw new Error(`vite.config: no hay páginas .html en ${webDir}`);

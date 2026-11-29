@@ -950,7 +950,7 @@ export default {
       return pre(req, env, seg);
     }
 
-    // ---- el Estudio: historias y carruseles (las arma tu Claude con estudio.py; vos marcás, comentás y aprobás en /estudio) ----
+    // ---- el Estudio: historias y carruseles (las arma tu Claude con estudio.py; vos marcás, comentás y aprobás en /studio) ----
     if (seg[1] === "api" && seg[2] === "est" && env.LOCAL_MODE === "1") return estRuta(req, env, ctx, seg, url, user);
 
     // ---- contenido a escala: «Renderizar con Claude» (la cola de variantes; la hace el ayudante del kit, escala.py ayudante) ----
@@ -1271,12 +1271,12 @@ export default {
     }
     if (seg[1] === "v" && ok(seg[2])) {
       const m = await getMeta(env, seg[2]); if (!m) return new Response("Este video no existe o fue borrado.", { status: 404 });
-      const page = await (await env.ASSETS.fetch(new URL("/ver.html", url))).text();
+      const page = await (await env.ASSETS.fetch(new URL("/review.html", url))).text();
       const t = String(m.title).replace(/[<>&"]/g, "");
       const page2 = env.LOCAL_MODE === "1" ? page.replace("<head>", "<head>" + localJs()) : page;
       return new Response(page2.replaceAll("{{TITLE}}", t).replaceAll("{{VID}}", m.vid).replaceAll("{{ORIGIN}}", url.origin).replaceAll("{{AR}}", m.w && m.h ? String(m.w / m.h) : ""), { headers: { "content-type": "text/html; charset=utf-8" } });
     }
-    if (env.LOCAL_MODE === "1" && ["/", "/escala", "/preproduccion", "/lite", "/estudio"].includes(p)) {
+    if (env.LOCAL_MODE === "1" && ["/", "/scale", "/preproduction", "/lite", "/studio"].includes(p)) {
       const r = await env.ASSETS.fetch(req); if (!r.ok) return r;
       return new Response((await r.text()).replace("<head>", "<head>" + localJs()), { headers: { "content-type": "text/html; charset=utf-8" } });
     }

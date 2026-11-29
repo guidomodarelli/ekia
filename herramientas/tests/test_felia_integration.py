@@ -137,7 +137,7 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("javascript", content_type)
         self.assertNotRegex(comun, r"(?m)^\s*(import|export)\b")   # a classic script, it runs before the inline ones
-        for route in ("/", "/lite", "/preproduccion", "/escala", "/estudio"):
+        for route in ("/", "/lite", "/preproduction", "/scale", "/studio"):
             with self.subTest(route=route):
                 status, _, page = self.server.fetch_text(route)
                 self.assertEqual(status, 200)
@@ -155,7 +155,7 @@ class FeliaPromisesTests(unittest.TestCase):
                 status, _, _ = self.server.fetch_text(route)
                 self.assertEqual(status, 404)
         vid = self.new_video("Sin enlaces")
-        for route in ("/", "/lite", "/preproduccion", "/escala", "/estudio", f"/v/{vid}", "/app.js", "/menu.js"):
+        for route in ("/", "/lite", "/preproduction", "/scale", "/studio", f"/v/{vid}", "/app.js", "/menu.js"):
             with self.subTest(page=route):   # app.js arma el menú de la cuenta y menu.js el ☰ de la revisión
                 _, _, page = self.server.fetch_text(route)
                 self.assertNotIn("/enlaces", page)

@@ -56,7 +56,7 @@ let listo = false, tocado = 0;
 let vista = performance.getEntriesByType("navigation")[0]?.type === "back_forward" ? leerJ(VISTA, null, sessionStorage) : null;
 if (vista?.u !== location.search) vista = null;
 const guardarCopia = () => { if (tok && listo) escribirJ(LISTA, { me, all, folders }); };
-function aplicarCambios(delServidor) {   // el estado recién cambiado en la pantalla del video (lo anota ver.html) se ve sin esperar al servidor
+function aplicarCambios(delServidor) {   // el estado recién cambiado en la pantalla del video (lo anota review.html) se ve sin esperar al servidor
   const c = leerJ(CAMBIOS, {}); let hubo = false;
   for (const [vid, x] of Object.entries(c)) {
     const v = vidOf(vid), igual = v && (v.status || null) === x.status;

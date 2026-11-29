@@ -37,17 +37,17 @@ const FULL_SCREEN_LAYERS: readonly FullScreenLayer[] = [
     reason: "revisar un video en el iPhone: video y controles en exactamente una pantalla, sin scroll",
   },
   {
-    file: "web/ver.html",
+    file: "web/review.html",
     selector: "#pl:fullscreen,#pl.ventana-completa",
     reason: "el reproductor en pantalla completa (la nativa o la de respaldo con el botón)",
   },
   {
-    file: "web/ver.html",
+    file: "web/review.html",
     selector: "#pl.ventana-completa",
     reason: "pantalla completa de respaldo: el reproductor fijo sobre toda la ventana",
   },
   {
-    file: "web/ver.html",
+    file: "web/review.html",
     selector: "#pl:-webkit-full-screen",
     reason: "la pantalla completa nativa con el prefijo de WebKit",
   },
@@ -201,7 +201,7 @@ describe("unidades de alto en las fuentes de Felia", () => {
 
   it("encuentra las páginas y los estilos compartidos", () => {
     expect(files).toEqual(
-      expect.arrayContaining(["web/lite.html", "web/ver.html", "web/public/tw.css", "web/public/est.css"]),
+      expect.arrayContaining(["web/lite.html", "web/review.html", "web/public/tw.css", "web/public/est.css"]),
     );
   });
 

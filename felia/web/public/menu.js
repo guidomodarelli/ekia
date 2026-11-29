@@ -21,8 +21,8 @@
   const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
   const SECCIONES = [
     ["/", "vid", "Biblioteca"],
-    ["/preproduccion", "guion", "Guiones"],
-    ["/escala", "escala", "Contenido a escala"],
+    ["/preproduction", "guion", "Guiones"],
+    ["/scale", "escala", "Contenido a escala"],
   ];
   const reducido = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const token = () => { try { return localStorage.getItem("felia_token") || ""; } catch (e) { return ""; } };
