@@ -55,7 +55,7 @@
   .parte .t{font:500 12px 'Bricolage Grotesque',system-ui,sans-serif;color:#7b798e;padding-top:4px}
   .parte .t small,.var .t small{display:block;margin-top:3px;font:500 9px 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:0;text-transform:none;color:#92400E}
   .parte .d{font-size:16.5px;line-height:1.45;color:#121215;border-radius:4px}
-  .parte .d em{font-family:Shrikhand,Georgia,serif;font-weight:400;letter-spacing:0;font-style:italic;font-size:1.14em}
+  .parte .d em{font-style:normal;font-weight:700;color:#6c58e6}
   .parte .d:focus{outline:2px solid #121215;outline-offset:2px}
   .acciones{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 
@@ -94,7 +94,8 @@
   button.gitem{width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit}
   button.gitem:hover{background:#f7f6fb}
   button.gitem.on{background:#ebebf3}
-  .gitem .t em,.parte .d em{font-family:Shrikhand,Georgia,serif;font-weight:400;letter-spacing:0;font-style:italic;font-size:1.14em}
+  .gitem .t em,.parte .d em{font-style:normal;font-weight:700;color:#6c58e6}
+  .gitem.elegido .t em{color:#fff}   /* on the violet selected row the highlight keeps the weight, in white */
   .aviso.err{background:#fde8e8;color:#7a1a12}
   .btn .chip{margin-left:2px}
   .btn>svg{width:16px;height:16px;flex:none}
@@ -110,7 +111,7 @@
   .cop .t{font:500 11px 'Bricolage Grotesque',system-ui,sans-serif;color:#92400E;letter-spacing:.04em}
   .cop .t small{display:block;margin-top:3px;font:500 9px 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:0;text-transform:none}
   .cop .dc{font-size:16px;line-height:1.45;color:#4b4a59;margin:0}
-  .cop .dc em{font-family:Shrikhand,Georgia,serif;font-weight:400;letter-spacing:0;font-style:italic;font-size:1.14em}
+  .cop .dc em{font-style:normal;font-weight:700;color:#6c58e6}
   .cierres .nota{display:block;margin:8px 0 0 70px;font-size:12.5px;color:#7b798e}
   @media (max-width:860px){.cierres .nota{margin-left:62px}}
   .variantes{list-style:none;border-bottom:1px solid #e4e3ee;padding:0 0 14px}
@@ -121,7 +122,7 @@
   .var .dv:empty::before{content:attr(data-ph);color:#9290a4;font-weight:400}
   .var .dv:focus{outline:2px solid #121215;outline-offset:2px}
   .var .dv[contenteditable]:hover{background:#f7f6fb}
-  .var .dv em{font-family:Shrikhand,Georgia,serif;font-weight:400;letter-spacing:0;font-style:italic;font-size:1.14em}
+  .var .dv em{font-style:normal;font-weight:700;color:#6c58e6}
   .quitar{border:0;background:none;color:#9290a4;font-size:20px;line-height:1;cursor:pointer;padding:0 4px;margin-left:auto}
   .quitar:hover{color:#b42318}
   .var-acc{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0 0 70px}
@@ -150,7 +151,7 @@
   .frase .w.ahora{text-decoration:underline;text-decoration-thickness:.06em;text-underline-offset:.16em;text-decoration-color:#7b798e}
   .frase .w.falta{color:#f28b82}
   .frase.ok .w{color:#7fd17a}
-  .frase em{font-family:Shrikhand,Georgia,serif;font-weight:400;letter-spacing:0;font-style:italic;font-weight:400;font-size:1.12em}
+  .frase em{font-style:normal;font-weight:700;color:#6c58e6}
   .lec-oido{margin-top:28px;font-size:15px;line-height:1.4;color:#5e5c6e;min-height:1.4em;max-width:900px}
   .lec-sig{margin-top:34px;font-size:clamp(16px,1.6vw,22px);line-height:1.4;color:#4e4d59;max-width:1000px}
   .lec-sig b{font:500 11px 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:0;text-transform:none;color:#43424c;display:block;margin-bottom:6px}

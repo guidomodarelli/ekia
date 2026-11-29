@@ -10,7 +10,7 @@
   .ek-or{display:flex;flex-direction:column;gap:6px;min-height:118px;padding:16px 16px 14px;border:1px solid var(--est-linea);border-radius:14px;background:var(--est-blanco);text-align:left;cursor:pointer;font:inherit;color:var(--est-tinta)}
   .ek-or:hover{border-color:#bdbbcf}
   .ek-or.on{border-color:var(--est-tinta);box-shadow:0 0 0 1px var(--est-tinta)}
-  .ek-or b{font-family:var(--est-serif);font-weight:400;font-size:24px;line-height:1.05}
+  .ek-or .ek-or-title{font-family:var(--est-serif);font-weight:400;font-size:24px;line-height:1.05}
   .ek-or span{font-size:13px;line-height:1.45;color:var(--est-mute)}
   .ek-extra{margin:14px 0 0}
   .ek-extra select,.ek-extra input[type=text]{width:100%;height:46px;padding:0 14px;border:1px solid var(--est-linea);border-radius:12px;background:#fff;font:15px var(--est-ui);color:var(--est-tinta)}
@@ -75,7 +75,7 @@
   @media (max-width:640px){
     .ek-origenes{grid-template-columns:1fr;gap:10px;margin-top:20px}
     .ek-or{min-height:0;flex-direction:row;align-items:baseline;flex-wrap:wrap;column-gap:10px}
-    .ek-or b{font-size:22px}
+    .ek-or .ek-or-title{font-size:22px}
     .ek-tit{font-size:32px}
     .ek-pie{justify-content:stretch}.ek-pie .est-btn{flex:1}.ek-pie p{flex-basis:100%}
     .ek-grilla{grid-template-columns:repeat(2,minmax(0,1fr))}

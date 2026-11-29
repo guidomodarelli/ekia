@@ -109,7 +109,7 @@
       <h1 class="est-h1">${isCarousel ? "¿Qué carrusel hacemos?" : "¿Qué historias armamos?"}</h1>
       <p class="ek-cab-sub">Elegí de dónde sale y contale la idea a Claude. Lo que arme aparece acá para que lo revises placa por placa.</p>
       <div class="ek-origenes" role="radiogroup" aria-label="De dónde sale">${ORIGENES[mode].map(([k, t, d]) =>
-        `<button type="button" class="ek-or" role="radio" data-or="${k}"><b>${escapeHtml(t)}</b><span>${escapeHtml(d)}</span></button>`).join("")}</div>
+        `<button type="button" class="ek-or" role="radio" data-or="${k}"><b class="ek-or-title">${escapeHtml(t)}</b><span>${escapeHtml(d)}</span></button>`).join("")}</div>
       <div class="ek-extra" id="extra"></div>
       <p class="ek-nota">Fondos: Claude usa cuadros de tu video o las fotos que pongas en tu carpeta Editar con IA › 1 Referencias › Fondos.</p>
       <section class="ek-sec"><h2>${isCarousel ? "Tus carruseles" : "Tus historias"}</h2><div id="lista"><p class="est-mute">Trayendo lo que ya armaste…</p></div></section>
