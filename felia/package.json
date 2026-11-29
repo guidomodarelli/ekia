@@ -16,7 +16,7 @@
   },
   "devDependencies": {
     "@types/node": "26.6.11",
-    "happy-dom": "21.0.4",
+    "jsdom": "31.0.1",
     "typescript": "7.0.2",
     "vite": "8.4.0",
     "vitest": "5.1.2",

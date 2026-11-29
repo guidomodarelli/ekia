@@ -1,7 +1,7 @@
 /**
  * Tests de `web/src/comun.ts`: la migración de preferencias `doom_*` → `felia_*` y el `esc` que comparten las páginas.
  *
- * Corren en happy-dom, con el `localStorage` y el `sessionStorage` de su ventana.
+ * Corren en jsdom, con el `localStorage` y el `sessionStorage` de su ventana.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { escapeHtml } from "../web/src/comun/escape-html.ts";

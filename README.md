@@ -73,7 +73,7 @@ python herramientas/felia.py abrir      # compila y prende Felia (si no compila,
 python herramientas/felia.py compilar   # con Felia prendida: compila y pasa solo lo que cambió, el servidor al final
 cd felia && npm run build               # vite build directo a dist/ (con Felia apagada: vacía dist/ antes de escribir)
 cd felia && npm run typecheck           # tsc estricto sobre web/src, tests y la config
-cd felia && npm test                    # Vitest (happy-dom)
+cd felia && npm test                    # Vitest (jsdom)
 ```
 
 - 📜 `web/src/comun.ts` es lo que comparten todas las páginas (`esc` y la migración `doom_*` → `felia_*`). Vite lo compila a `/comun.js` como **script clásico**, no como módulo: un `type="module"` corre recién al terminar de leer la página y los scripts inline lo necesitan antes. Por eso las páginas lo cargan con `<script vite-ignore src="/comun.js">`, primero en el `<head>` (`vite-plugins/classic-script.ts` lo genera).
