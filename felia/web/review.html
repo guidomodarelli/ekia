@@ -45,7 +45,7 @@
   /* the reactions sit right above the bar, as wide as it, each one at the second it was left */
   #marks{position:relative;height:22px;margin:0 2px}#marks:empty{display:none}
   /* the reaction picker, right under the video: one row even under a narrow reel (it may be wider than the video) */
-  #react{width:max-content;max-width:calc(100vw - 32px);margin:8px 0 0 50%;transform:translateX(-50%)}
+  #react{width:max-content;max-width:calc(100vw - 32px);margin:12px 0 16px 50%;transform:translateX(-50%)}
   #marks .mk{top:auto;bottom:2px;font-size:16px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
   .crow{display:flex;align-items:center;gap:2px;height:40px}
   /* a narrow player (a reel on a small phone) does not fit both fullscreen buttons: the browser's stays (more room, and on
@@ -631,7 +631,7 @@ function marks(){const d=dur();if(!d)return;const all=(meta.comments||[]).filter
       if(c.out!=null){e.className="rng";e.style.left=c.t/d*100+"%";e.style.width=Math.max(0.6,(c.out-c.t)/d*100)+"%"}else{e.className="pin";e.style.left=c.t/d*100+"%"}
       e.title=`${c.name}: ${c.text||"(dibujo)"}`;e.onclick=ev=>{ev.stopPropagation();go(c)};lane.appendChild(e)});
     if(draft.tin!=null&&(n===me||(!me&&!people.length))){const e=document.createElement("div");e.className="rng";e.style.background=myColor();e.style.opacity=.45;e.style.left=draft.tin/d*100+"%";e.style.width=Math.max(0.4,((draft.tout??draft.tin)-draft.tin)/d*100)+"%";lane.appendChild(e)}});
-  legend.hidden=!people.length;
+  legend.hidden=people.length<2;   // with only one person the legend filters nothing useful and reads like a mystery dot
   // the same markers on the video bar (tapping one goes to that comment)
   const barMarkers=$("#bar .marcas");barMarkers.innerHTML="";
   const makeMarker=(c,markClass,color,alpha)=>{const e=document.createElement("button");e.type="button";e.className=markClass;e.style.background=color;e.style.left=c.t/d*100+"%";
