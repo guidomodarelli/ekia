@@ -1,14 +1,14 @@
 /**
- * The trash (28/11/2026): deleted videos stay 30 days, with «Recuperar» and «Borrar del todo». Read when opened.
+ * The trash (28/11/2026): deleted videos stay 30 days, with «Recuperar» and «Borrar del todo» (asked first). Read
+ * each time it opens.
  */
-import { useQuery, useQueryClient } from "@tanstack/solid-query";
-import { For, Match, Show, Switch, createUniqueId, onSettled } from "solid-js";
-import type { JSX } from "@solidjs/web";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Button } from "../../../ui/button.tsx";
+import { Dialog } from "../../../ui/dialog.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { LIBRARY_KEYS, trashQuery, type TrashListing } from "../../api/queries/library.ts";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
 import { useLibrary } from "./library-context.tsx";
-import styles from "./library.module.css";
 
 const DAY_MS = 864e5;
 
@@ -16,119 +16,104 @@ const DAY_MS = 864e5;
 const daysLeft = (deletedAt: string, keptDays: number): number =>
   Math.max(0, Math.ceil((Date.parse(deletedAt) + keptDays * DAY_MS - Date.now()) / DAY_MS));
 
+/** «2 comentarios · » before the days, when it has comments. */
+const commentsText = (comments: number | null | undefined): string =>
+  comments ? `${comments} comentario${comments === 1 ? "" : "s"} · ` : "";
+
+function TrashRows({ listing }: { listing: TrashListing }) {
+  const queryClient = useQueryClient();
+  const library = useLibrary();
+  const dropFromList = (vid: string) =>
+    queryClient.setQueryData<TrashListing>(LIBRARY_KEYS.trash, (current) =>
+      current ? { ...current, videos: current.videos.filter((video) => video.vid !== vid) } : current,
+    );
+  return (
+    <>
+      <p className="m-0 text-sm leading-relaxed text-ink-soft">
+        {listing.videos.length
+          ? `Se borran del todo ${listing.days} días después de ir a la papelera.`
+          : "La papelera está vacía."}
+      </p>
+      {listing.videos.length ? (
+        <ul className="m-0 max-h-[60svh] list-none overflow-y-auto p-0">
+          {listing.videos.map((video) => {
+            const left = daysLeft(video.trashedAt, listing.days);
+            return (
+              <li key={video.vid} className="flex items-center gap-3 border-t border-line py-2.5">
+                <img
+                  src={`/thumb/${video.vid}`}
+                  alt=""
+                  className="size-12 flex-none rounded-md bg-line object-cover"
+                  onError={(event) => {
+                    event.currentTarget.style.visibility = "hidden";
+                  }}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="m-0 truncate text-sm font-medium">{video.title || "Video"}</p>
+                  <p className="mt-0.5 mb-0 text-xs text-ink-soft">
+                    {commentsText(video.comments)}se borra en {left} día{left === 1 ? "" : "s"}
+                  </p>
+                </div>
+                <Button
+                  size="compact"
+                  className="flex-none"
+                  onClick={async () => {
+                    await library.actions.restoreVideos([video.vid]);
+                    dropFromList(video.vid);
+                  }}
+                >
+                  Recuperar
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="compact"
+                  className="flex-none px-2 text-record hover:bg-record/10"
+                  onClick={async () => {
+                    if (await library.actions.purgeVideo(video)) dropFromList(video.vid);
+                  }}
+                >
+                  Borrar del todo
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </>
+  );
+}
+
 /**
  * The trash's dialog.
  *
- * @param props what closing does.
+ * @param props whether it is open and what closing does.
  * @returns the dialog.
  */
-export function TrashDialog(props: { onClose: () => void }): JSX.Element {
+export function TrashDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const api = useApi();
-  const queryClient = useQueryClient();
-  const library = useLibrary();
-  const trash = useQuery(() => ({ ...trashQuery(api), staleTime: 0 }));
-  const titleId = createUniqueId();
-  let closeButton: HTMLButtonElement | undefined;
-  const dropFromList = (vid: string) =>
-    queryClient.setQueryData<TrashListing>(LIBRARY_KEYS.trash, (listing) =>
-      listing ? { ...listing, videos: listing.videos.filter((video) => video.vid !== vid) } : listing,
-    );
-  onSettled(() => {
-    closeButton?.focus();
-  });
+  const trash = useQuery({ ...trashQuery(api), staleTime: 0, enabled: open });
   return (
-    <div
-      class="modal"
-      onPointerDown={(event) => {
-        if (event.target === event.currentTarget) props.onClose();
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
       }}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") props.onClose();
-      }}
+      title={<span className="font-serif text-[30px] font-normal">Papelera</span>}
+      size="wide"
+      hideCloseButton
+      footer={<Button onClick={onClose}>Cerrar</Button>}
     >
-      <div class={`sheet ${styles.trashSheet}`} role="dialog" aria-modal="true" aria-labelledby={titleId}>
-        <div class={styles.trashHead}>
-          <h2 id={titleId} class={`font-serif ${styles.trashTitle}`}>
-            Papelera
-          </h2>
-          <button
-            type="button"
-            ref={(element) => {
-              closeButton = element;
-            }}
-            class="btn-line"
-            onClick={() => props.onClose()}
-          >
-            Cerrar
-          </button>
-        </div>
-        <Switch>
-          <Match when={trash.isPending}>
-            <p class={styles.trashText}>Leyendo la papelera…</p>
-          </Match>
-          <Match when={trash.isError}>
-            <ApiErrorNotice title="No se pudo abrir la papelera." error={trash.error} onRetry={() => trash.refetch()} />
-          </Match>
-          <Match when={trash.isSuccess && trash.data}>
-            {(listing) => (
-              <>
-                <p class={styles.trashText}>
-                  {listing().videos.length
-                    ? `Se borran del todo ${listing().days} días después de ir a la papelera.`
-                    : "La papelera está vacía."}
-                </p>
-                <Show when={listing().videos.length}>
-                  <ul class={styles.trashList}>
-                    <For each={listing().videos} keyed={(video) => video.vid}>
-                      {(video) => {
-                        const left = () => daysLeft(video().trashedAt, listing().days);
-                        return (
-                          <li class={styles.trashItem}>
-                            <img
-                              src={`/thumb/${video().vid}`}
-                              alt=""
-                              class={styles.trashThumb}
-                              onError={(event) => (event.currentTarget.style.visibility = "hidden")}
-                            />
-                            <div class={styles.trashInfo}>
-                              <p class={styles.trashName}>{video().title || "Video"}</p>
-                              <p class={styles.trashMeta}>
-                                {video().comments
-                                  ? `${video().comments} comentario${video().comments === 1 ? "" : "s"} · `
-                                  : ""}
-                                se borra en {left()} día{left() === 1 ? "" : "s"}
-                              </p>
-                            </div>
-                            <button
-                              type="button"
-                              class={`btn-line ${styles.trashAction}`}
-                              onClick={async () => {
-                                await library.actions.restoreVideos([video().vid]);
-                                dropFromList(video().vid);
-                              }}
-                            >
-                              Recuperar
-                            </button>
-                            <button
-                              type="button"
-                              class={styles.trashPurge}
-                              onClick={async () => {
-                                if (await library.actions.purgeVideo(video())) dropFromList(video().vid);
-                              }}
-                            >
-                              Borrar del todo
-                            </button>
-                          </li>
-                        );
-                      }}
-                    </For>
-                  </ul>
-                </Show>
-              </>
-            )}
-          </Match>
-        </Switch>
-      </div>
-    </div>
+      {trash.isPending ? (
+        <p className="m-0 text-sm text-ink-soft">Leyendo la papelera…</p>
+      ) : trash.isError ? (
+        <ApiErrorNotice
+          title="No se pudo abrir la papelera."
+          error={trash.error}
+          onRetry={() => void trash.refetch()}
+        />
+      ) : (
+        <TrashRows listing={trash.data} />
+      )}
+    </Dialog>
   );
 }

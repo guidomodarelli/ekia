@@ -1,24 +1,21 @@
 /**
- * The squares view: each video with its thumbnail (tinted by its status), its title and a line of data. On the
+ * The squares view: each video with its thumbnail (gray while it has no status), its title and a line of data. On the
  * thumbnail: select, pin, copy link and «⋯». While something is selected, tapping a video adds or removes it.
  */
-import { For, Show, createSignal } from "solid-js";
-import type { JSX } from "@solidjs/web";
-import type { LibraryVideo, VideoStatus } from "../../api/queries/library.ts";
+import { useState, type MouseEvent, type SyntheticEvent } from "react";
+import { cn } from "cn";
+import { StatusBadge } from "../../../ui/status.tsx";
+import type { LibraryVideo } from "../../api/queries/library.ts";
 import { CheckIcon, FolderIcon, LinkIcon, MoreIcon, PinIcon } from "../../components/icons.tsx";
 import { AttentiveLine } from "./attentive-line.tsx";
 import { useLibrary } from "./library-context.tsx";
 import { formatDuration, timeAgo } from "./library-format.ts";
-import { folderName, folderOf } from "./library-model.ts";
-import styles from "./library.module.css";
+import { folderName, folderOf, statusLabel } from "./library-model.ts";
+import { VideoMenu } from "./video-menus.tsx";
 
-/** The status chip's colors (background and text), like the old page. */
-const STATUS_CHIP: Record<VideoStatus, { background: string; color: string }> = {
-  review: { background: "#FEF3C7", color: "#92400E" },
-  redo: { background: "#FFEDD5", color: "#C2410C" },
-  rejected: { background: "#FEE2E2", color: "#B91C1C" },
-  approved: { background: "#DCFCE7", color: "#15803D" },
-};
+/** A tool over the thumbnail: hidden until the pointer is over the square (or it has the focus). */
+const TOOL =
+  "z-3 flex size-8 cursor-pointer items-center justify-center rounded-lg border-0 bg-paper/95 text-ink opacity-0 transition-opacity hover:bg-white group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 motion-reduce:transition-none";
 
 /**
  * A video's thumbnail: `/thumb/<id>`, and if there is none, the video's first second.
@@ -26,161 +23,178 @@ const STATUS_CHIP: Record<VideoStatus, { background: string; color: string }> = 
  * @param props the video and the class for the image.
  * @returns the image (or video).
  */
-export function VideoThumbnail(props: { vid: string; class?: string | undefined }): JSX.Element {
-  const [failed, setFailed] = createSignal(false);
+export function VideoThumbnail({ vid, className }: { vid: string; className?: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <video className={className} src={`/raw/${vid}#t=1`} preload="metadata" muted playsInline />;
   return (
-    <Show
-      when={!failed()}
-      fallback={<video class={props.class} src={`/raw/${props.vid}#t=1`} preload="metadata" muted playsinline />}
-    >
-      <img
-        class={props.class}
-        src={`/thumb/${props.vid}`}
-        alt=""
-        loading="lazy"
-        draggable={false}
-        onError={() => setFailed(true)}
-      />
-    </Show>
+    <img
+      className={className}
+      src={`/thumb/${vid}`}
+      alt=""
+      loading="lazy"
+      draggable={false}
+      onError={() => setFailed(true)}
+    />
   );
 }
 
 /** A tool over the thumbnail acts on its own: the link under it does not open. */
-const stop = (event: Event) => {
+const stop = (event: SyntheticEvent) => {
   event.preventDefault();
   event.stopPropagation();
 };
 
-function VideoTile(props: { video: LibraryVideo; items: readonly LibraryVideo[]; showFolder: boolean }): JSX.Element {
+function VideoTile({
+  video,
+  items,
+  showFolder,
+}: {
+  video: LibraryVideo;
+  items: readonly LibraryVideo[];
+  showFolder: boolean;
+}) {
   const library = useLibrary();
-  const title = () => props.video.title || "Sin título";
-  const selected = () => library.selection.has(props.video.vid);
-  const folderLabel = () =>
-    props.showFolder && folderOf(props.video, library.folders())
-      ? folderName(props.video.folder, library.folders())
-      : null;
+  const title = video.title || "Sin título";
+  const selected = library.selection.has(video.vid);
+  const selecting = library.selection.size > 0;
+  const folderLabel = showFolder && folderOf(video, library.folders) ? folderName(video.folder, library.folders) : null;
   const toggle = (event: MouseEvent) =>
-    library.selection.toggle(props.video.vid, { range: event.shiftKey, order: library.visibleOrder() });
+    library.selection.toggle(video.vid, { range: event.shiftKey, order: library.visibleOrder });
   return (
     <article
-      class={styles.tile}
-      data-selected={selected() ? "" : undefined}
-      data-selecting={library.selection.size() ? "" : undefined}
-      data-vid={props.video.vid}
-      draggable="true"
-      onDragStart={(event) => library.startDrag(props.video, event)}
+      className="group/tile relative min-w-0 data-[dragging]:opacity-45"
+      data-selected={selected ? "" : undefined}
+      data-vid={video.vid}
+      draggable
+      onDragStart={(event) => library.startDrag(video, event)}
       onDragEnd={() => library.endDrag()}
     >
       <a
-        href={`/v/${props.video.vid}`}
-        class={styles.tileLink}
+        href={`/v/${video.vid}`}
+        className="block rounded-xl text-inherit no-underline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-brand"
         draggable={false}
-        onPointerDown={() => library.rememberOrder(props.items)}
+        onPointerDown={() => library.rememberOrder(items)}
         onClick={(event) => {
           if (event.metaKey || event.ctrlKey) return;
           event.preventDefault();
-          if (library.selection.size() || event.shiftKey) toggle(event);
-          else library.openVideo(props.video.vid, props.items); // with the router, not a reload
+          if (selecting || event.shiftKey) toggle(event);
+          else library.openVideo(video.vid, items); // with the router, not a reload
         }}
       >
-        <div class={styles.thumb} data-status={props.video.status ?? "none"}>
-          <VideoThumbnail vid={props.video.vid} class={styles.thumbMedia} />
-          <Show when={props.video.duration}>
-            {(duration) => <span class={styles.duration}>{formatDuration(Number(duration()))}</span>}
-          </Show>
-          <Show when={props.video.cam}>
-            <span class={styles.camera}>
-              <i aria-hidden="true" />
+        <div
+          className={cn(
+            "relative aspect-video overflow-hidden rounded-[10px] bg-line-soft",
+            selected && "shadow-[0_0_0_3px_var(--brand)]",
+          )}
+        >
+          <VideoThumbnail
+            vid={video.vid}
+            className={cn(
+              "size-full object-cover transition-transform duration-300 group-hover/tile:scale-[1.02] motion-reduce:transition-none",
+              !video.status && "grayscale",
+            )}
+          />
+          {video.duration ? (
+            <span className="absolute right-2 bottom-2 z-2 rounded bg-ink/80 px-1.5 py-0.5 text-[11px] text-paper">
+              {formatDuration(Number(video.duration))}
+            </span>
+          ) : null}
+          {video.cam ? (
+            <span className="absolute bottom-2 left-2 z-2 flex items-center gap-1 rounded bg-ink/80 px-1.5 py-0.5 text-[11px] text-paper">
+              <i aria-hidden="true" className="size-1.5 rounded-full bg-record" />
               CÁMARA
             </span>
-          </Show>
+          ) : null}
         </div>
-        <div class={styles.tileHead}>
-          <h3 class={styles.tileTitle}>{title()}</h3>
-          <Show when={props.video.status}>
-            {(status) => (
-              <span class={styles.statusChip} style={STATUS_CHIP[status()]}>
-                {status()}
-              </span>
-            )}
-          </Show>
+        <div className="mt-3 flex items-start gap-2">
+          <h3 className="m-0 line-clamp-2 min-w-0 flex-1 text-[15px] leading-[1.35] font-medium [overflow-wrap:anywhere]">
+            {title}
+          </h3>
+          {video.status ? (
+            <StatusBadge tone={video.status} className="mt-0.5 flex-none">
+              {statusLabel(video.status)}
+            </StatusBadge>
+          ) : null}
         </div>
-        <p class={styles.tileMeta}>
-          <span>{(props.video.author || "").split(" ")[0]}</span>
-          <span>{timeAgo(props.video.created)}</span>
-          <span>{props.video.views || 0} vistas</span>
-          <Show when={props.video.comments}>
-            <span>{props.video.comments} coment.</span>
-          </Show>
-          <Show when={folderLabel()}>
-            {(name) => (
-              <span class={styles.tileFolder}>
-                <FolderIcon class={styles.tinyIcon} />
-                {name()}
-              </span>
-            )}
-          </Show>
+        <p className="mt-1.5 mb-0 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] tracking-[0.04em] text-ink-mute uppercase">
+          <span>{(video.author || "").split(" ")[0]}</span>
+          <span>{timeAgo(video.created)}</span>
+          <span>{video.views || 0} vistas</span>
+          {video.comments ? <span>{video.comments} coment.</span> : null}
+          {folderLabel ? (
+            <span className="inline-flex items-center gap-1 text-ink-soft">
+              <FolderIcon className="size-3" />
+              {folderLabel}
+            </span>
+          ) : null}
         </p>
       </a>
-      <AttentiveLine description={library.attentiveFor(props.video.vid)} onOpenNewVersion={library.openAddress} />
-      <Show when={props.video.pinnedAt}>
-        <span class={styles.pinnedBadge} title="Fijado arriba">
-          <PinIcon class={styles.toolIcon} />
+      <AttentiveLine description={library.attentiveFor(video.vid)} onOpenNewVersion={library.openAddress} />
+      {video.pinnedAt ? (
+        <span
+          className="absolute top-2 right-2 z-2 flex size-7 items-center justify-center rounded-[7px] bg-brand text-white group-focus-within/tile:opacity-0 group-hover/tile:opacity-0 [@media(hover:none)]:right-[46px]"
+          title="Fijado arriba"
+        >
+          <PinIcon className="size-4" />
         </span>
-      </Show>
+      ) : null}
       <button
         type="button"
         role="checkbox"
-        aria-checked={selected() ? "true" : "false"}
-        aria-label={`Seleccionar «${title()}»`}
+        aria-checked={selected}
+        aria-label={`Seleccionar «${title}»`}
         title="Seleccionar"
-        class={`${styles.tool} ${styles.check}`}
+        className={cn(
+          TOOL,
+          "absolute top-2 left-2 size-[26px] rounded-[7px] border-2 border-white",
+          selected ? "border-brand bg-brand hover:bg-brand" : "bg-ink/30 hover:bg-ink/40",
+          selecting && "opacity-100",
+        )}
         onClick={(event) => {
           stop(event);
           toggle(event);
         }}
       >
-        <CheckIcon class={styles.checkIcon} />
+        <CheckIcon className={cn("size-3.5 text-white", selected ? "opacity-100" : "opacity-0")} />
       </button>
-      <div class={styles.tileTools}>
+      <div className="absolute top-2 right-2 z-3 flex gap-1.5">
         <button
           type="button"
-          class={styles.tool}
-          data-on={props.video.pinnedAt ? "" : undefined}
-          title={props.video.pinnedAt ? "Desfijar" : "Fijar arriba"}
-          aria-label={props.video.pinnedAt ? `Desfijar «${title()}»` : `Fijar arriba «${title()}»`}
+          className={cn(TOOL, video.pinnedAt && "bg-brand text-white hover:bg-brand")}
+          title={video.pinnedAt ? "Desfijar" : "Fijar arriba"}
+          aria-label={video.pinnedAt ? `Desfijar «${title}»` : `Fijar arriba «${title}»`}
           onClick={(event) => {
             stop(event);
-            void library.actions.setPinned([props.video.vid], !props.video.pinnedAt);
+            void library.actions.setPinned([video.vid], !video.pinnedAt);
           }}
         >
-          <PinIcon class={styles.toolIcon} />
+          <PinIcon className="size-4" />
         </button>
         <button
           type="button"
-          class={styles.tool}
+          className={TOOL}
           title="Copiar link"
-          aria-label={`Copiar el link de «${title()}»`}
+          aria-label={`Copiar el link de «${title}»`}
           onClick={(event) => {
             stop(event);
-            void library.actions.copyLink(props.video.vid);
+            void library.actions.copyLink(video.vid);
           }}
         >
-          <LinkIcon class={styles.toolIcon} />
+          <LinkIcon className="size-4" />
         </button>
-        <button
-          type="button"
-          class={`${styles.tool} ${styles.moreTool}`}
-          title="Más opciones"
-          aria-label={`Más opciones de «${title()}»`}
-          onClick={(event) => {
-            stop(event);
-            const anchor = event.currentTarget;
-            library.menu.open(anchor, library.videoMenu(props.video, anchor));
-          }}
-        >
-          <MoreIcon class={styles.toolIcon} />
-        </button>
+        <VideoMenu
+          video={video}
+          trigger={
+            <button
+              type="button"
+              className={cn(TOOL, "aria-expanded:opacity-100 [@media(hover:none)]:opacity-100")}
+              title="Más opciones"
+              aria-label={`Más opciones de «${title}»`}
+            >
+              <MoreIcon className="size-4" />
+            </button>
+          }
+        />
       </div>
     </article>
   );
@@ -193,16 +207,20 @@ function VideoTile(props: { video: LibraryVideo; items: readonly LibraryVideo[];
  *   video says its folder.
  * @returns the grid.
  */
-export function VideoGrid(props: {
-  items: LibraryVideo[];
+export function VideoGrid({
+  items,
+  section,
+  showFolder,
+}: {
+  items: readonly LibraryVideo[];
   section: readonly LibraryVideo[];
   showFolder: boolean;
-}): JSX.Element {
+}) {
   return (
-    <div class={styles.grid}>
-      <For each={props.items} keyed={(video) => video.vid}>
-        {(video) => <VideoTile video={video()} items={props.section} showFolder={props.showFolder} />}
-      </For>
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,260px),1fr))] gap-x-6 gap-y-9">
+      {items.map((video) => (
+        <VideoTile key={video.vid} video={video} items={section} showFolder={showFolder} />
+      ))}
     </div>
   );
 }

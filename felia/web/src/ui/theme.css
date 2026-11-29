@@ -200,6 +200,18 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+
+  /* A status light that pulses (Claude asked or working): a ring of its own color (`text-*`) that grows and fades */
+  --animate-light-pulse: light-pulse 2s ease-out infinite;
+  @keyframes light-pulse {
+    0% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 55%, transparent);
+    }
+    70%,
+    100% {
+      box-shadow: 0 0 0 6px transparent;
+    }
+  }
 }
 
 /* The shared pulses: a control that is recording, a mark that is set, something working in the background. */

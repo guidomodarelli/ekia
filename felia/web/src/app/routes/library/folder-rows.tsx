@@ -3,19 +3,20 @@
  * name, how many videos it has, when the last one arrived and its three newest thumbnails. Videos can be dropped on a
  * row. Below, «Nueva carpeta» (or «Nueva subcarpeta») and, at the home, «Nuevo proyecto» (Contenido a escala).
  */
-import { Link } from "@tanstack/solid-router";
-import { For, Show } from "solid-js";
-import type { JSX } from "@solidjs/web";
+import { Link } from "@tanstack/react-router";
+import { Button } from "../../../ui/button.tsx";
 import type { Folder, LibraryVideo } from "../../api/queries/library.ts";
 import { DROP_FOLDER_ATTRIBUTE } from "../../components/app-sidebar.tsx";
 import { FolderIcon, PlusIcon, ScaleIcon } from "../../components/icons.tsx";
 import { plural, timeAgo } from "./library-format.ts";
 import { newestFirst, videosInside } from "./library-model.ts";
 import { SectionHeading } from "./section-heading.tsx";
-import styles from "./library.module.css";
 
 /** How many thumbnails each folder row shows. */
 const THUMBNAILS_PER_FOLDER = 3;
+
+/** The look of the text actions under the rows. */
+const TEXT_ACTION = "h-9 rounded-md px-2 text-sm text-ink-soft hover:text-ink";
 
 /**
  * The folders section.
@@ -24,67 +25,77 @@ const THUMBNAILS_PER_FOLDER = 3;
  *   section's actions.
  * @returns the section.
  */
-export function FolderRows(props: {
+export function FolderRows({
+  parentId,
+  list,
+  videos,
+  folders,
+  onNewFolder,
+  onNewProject,
+}: {
   parentId: string | null;
-  list: Folder[];
+  list: readonly Folder[];
   videos: readonly LibraryVideo[];
   folders: readonly Folder[];
   onNewFolder: () => void;
   onNewProject: () => void;
-}): JSX.Element {
-  const title = () => (props.parentId ? "Subcarpetas" : "Carpetas");
+}) {
+  const title = parentId ? "Subcarpetas" : "Carpetas";
   return (
-    <section class={styles.section}>
-      <SectionHeading title={title()} count={props.list.length} />
-      <Show when={props.list.length}>
-        <ul class={styles.folderList} aria-label={title()}>
-          <For each={props.list} keyed={(folder) => folder.id}>
-            {(folder) => {
-              const inside = () => newestFirst(videosInside(folder().id, props.videos, props.folders));
-              return (
-                <li>
-                  <Link
-                    to="/"
-                    search={{ carpeta: folder().id }}
-                    class={styles.folderRow}
-                    {...{ [DROP_FOLDER_ATTRIBUTE]: folder().id }}
-                  >
-                    <FolderIcon class={styles.folderIcon} />
-                    <span class={styles.folderText}>
-                      <span class={styles.folderName}>{folder().name}</span>
-                      <span class={styles.folderMeta}>
-                        {plural(inside().length, "video", "videos")}
-                        {inside()[0] ? ` · ${timeAgo(inside()[0]!.created)}` : ""}
-                      </span>
+    <section className="mt-8.5">
+      <SectionHeading title={title} count={list.length} />
+      {list.length ? (
+        <ul className="m-0 list-none border-t border-line-soft p-0" aria-label={title}>
+          {list.map((folder) => {
+            const inside = newestFirst(videosInside(folder.id, videos, folders));
+            const newest = inside[0];
+            return (
+              <li key={folder.id} className="border-b border-line-soft">
+                <Link
+                  to="/"
+                  search={{ carpeta: folder.id }}
+                  {...{ [DROP_FOLDER_ATTRIBUTE]: folder.id }}
+                  className="flex min-h-15 items-center gap-3.5 px-2 py-2.5 text-inherit no-underline transition-colors hover:bg-ink/3 data-[drop-active]:bg-brand-soft data-[drop-active]:text-brand motion-reduce:transition-none"
+                >
+                  <FolderIcon className="size-5 flex-none text-ink-soft" />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="truncate text-[15px] font-medium">{folder.name}</span>
+                    <span className="text-xs text-ink-mute">
+                      {plural(inside.length, "video", "videos")}
+                      {newest ? ` · ${timeAgo(newest.created)}` : ""}
                     </span>
-                    <span class={styles.folderStrip} aria-hidden="true">
-                      <For each={inside().slice(0, THUMBNAILS_PER_FOLDER)}>
-                        {(video) => <span style={{ "background-image": `url('/thumb/${video.vid}')` }} />}
-                      </For>
-                    </span>
-                  </Link>
-                </li>
-              );
-            }}
-          </For>
+                  </span>
+                  <span className="flex flex-none gap-1" aria-hidden="true">
+                    {inside.slice(0, THUMBNAILS_PER_FOLDER).map((video) => (
+                      <span
+                        key={video.vid}
+                        className="aspect-[16/10] w-11 rounded bg-line-soft bg-cover bg-center bg-no-repeat md:w-16"
+                        style={{ backgroundImage: `url('/thumb/${video.vid}')` }}
+                      />
+                    ))}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
-      </Show>
-      <div class={styles.folderActions}>
-        <button type="button" class={styles.textAction} onClick={() => props.onNewFolder()}>
-          <PlusIcon class={styles.smallIcon} />
-          {props.parentId ? "Nueva subcarpeta" : "Nueva carpeta"}
-        </button>
-        <Show when={!props.parentId}>
-          <button
-            type="button"
-            class={styles.textAction}
+      ) : null}
+      <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1">
+        <Button variant="ghost" className={TEXT_ACTION} onClick={onNewFolder}>
+          <PlusIcon className="size-4" />
+          {parentId ? "Nueva subcarpeta" : "Nueva carpeta"}
+        </Button>
+        {parentId ? null : (
+          <Button
+            variant="ghost"
+            className={TEXT_ACTION}
             title="Cargá el crudo y Claude lo corta en muchos videos (Contenido a escala)"
-            onClick={() => props.onNewProject()}
+            onClick={onNewProject}
           >
-            <ScaleIcon class={styles.smallIcon} />
+            <ScaleIcon className="size-4" />
             Nuevo proyecto
-          </button>
-        </Show>
+          </Button>
+        )}
       </div>
     </section>
   );
