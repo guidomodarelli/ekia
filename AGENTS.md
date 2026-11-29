@@ -18,10 +18,22 @@ Adaptado de Trama (`AGENTS.md`, «Orquestación con subagentes»).
 
 - Cada cambio con impacto visible en Felia lo revisa el agente principal en el navegador antes de entregarlo, aunque haya delegado la implementación o las pruebas.
 - Probá el flujo afectado con datos reales, en escritorio y en un ancho angosto o en `/lite` (un reel vertical deja poco lugar a los controles), con textos largos (títulos, comentarios, guiones) y estados límite (vacío, muchos ítems, un error): que todo se lea completo y los controles sigan usables. Si encontrás un problema, corregilo y volvé a mirar.
-- Buscá la causa de un problema visual en lo compartido (los CSS y scripts de `web/public/`, `web/src/comun.ts`) y, si es común, arreglalo ahí. Cada página tiene su propio `<style>` inline: si el arreglo va en una, buscá la misma regla en las otras páginas y revisalas también.
+- Buscá la causa de un problema visual en lo compartido (los componentes compartidos, sus estilos y tokens) y, si es común, arreglalo ahí y revisá otros usos representativos (ver «Librería de componentes»).
 - Al entregar, decí qué revisaste y qué quedó sin ver y por qué. Con la revisión pendiente, el cambio visual no está terminado.
 - **Sin cards** (Guido, 29/11/2026): no envuelvas contenido en una caja con borde, sombra, fondo propio y esquinas redondeadas para separarlo. Agrupá y separá con espacio, alineación, títulos, tipografía y, si hace falta, una línea fina; una lista va como filas, no como tarjetas apiladas. Una superficie propia queda solo donde no hay alternativa: lo que flota sobre otra cosa (diálogos, popovers, menús, toasts, controles encima del video) y los controles de formulario. Si dudás, sin card.
 - Para cambios riesgosos del servidor (`felia/web/public/_worker.js`), usá `python tools/felia.py sandbox` (`start`, editar su `web/`, `build`, probar, `deploy`): nunca levantes otro `wrangler` dentro de `felia/`, porque cuelga la Felia que está andando.
+
+## Librería de componentes
+
+Adaptado de Trama (`guidomodarelli/trama`, `AGENTS.md`, «Componentes compartidos»). Decisión de Guido del 29/11/2026.
+
+- La librería de componentes de Felia es [ReUI](https://reui.io/), sobre React. Cuando Guido diga «la librería de componentes», se refiere a ReUI: los componentes salen de ahí (CLI de shadcn con el registro `@reui`, corrido con el Bun del kit), no de otra librería ni escritos desde cero.
+- El código de ReUI se importa únicamente dentro de los componentes compartidos de Felia. Las páginas usan esos componentes compartidos, nunca el de ReUI directo ni una copia pegada.
+- Antes de agregar un componente, buscá si ya existe uno compartido que puedas reutilizar o adaptar. Si hace falta uno nuevo, crealo como componente compartido y usalo desde la página, aunque por ahora haya un solo uso.
+- Un arreglo va en el componente compartido, y desde ahí llega a todos los lugares que lo usan: si hay que arreglar un botón, se arregla el `Button` compartido, no el lugar donde se usa. Solo lo que depende de un contexto puntual (un margen, la ubicación) se ajusta en ese lugar.
+- Si un patrón está duplicado, extraelo a un componente compartido y aplicalo en todos los lugares equivalentes. Al crear o corregir una pantalla, buscá en toda la app los componentes y comportamientos equivalentes, aunque el pedido nombre una sola.
+- Al incorporar un componente de ReUI, integrá todas sus funcionalidades, verificá sus estados e interacciones y adaptá textos, jerarquía, espaciado y tokens al estilo de Felia. La regla «Sin cards» vale también para los componentes y bloques de ReUI.
+- Los popovers, menús, listas de selección y tooltips quedan por encima de todo con la escala de capas compartida, sin `z-index` propio por pantalla, y siempre entran en el viewport: primero se reubican y, si no entran, su cuerpo hace scroll.
 
 ## Chromium y WebKit
 
