@@ -103,12 +103,12 @@ CODE_PAGE_HTML = """<!doctype html><html lang="es"><head><meta charset="utf-8"><
 <title>Felia en tu celu</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Felia">
 <link rel="apple-touch-icon" href="/lite-180.png"><link rel="icon" href="/icon.svg">
 <style>
-:root{color-scheme:light}body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;background:#f7f5f0;color:#16140f;
+:root{color-scheme:light}body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;background:#ffffff;color:#0a0a0a;
 font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 main{width:100%;max-width:380px;padding:28px 22px}h1{font:600 34px/1.05 Georgia,"Times New Roman",serif;margin:0 0 10px}p{color:#5d594f;margin:0 0 18px}
 input{width:100%;box-sizing:border-box;font:600 26px ui-monospace,Menlo,monospace;letter-spacing:.12em;text-align:center;text-transform:uppercase;
-padding:14px;border:1.5px solid #d9d4c7;border-radius:12px;background:#fff;color:#16140f}input:focus{outline:none;border-color:#2a3fd8}
-button{margin-top:12px;width:100%;padding:15px;border:0;border-radius:12px;background:#16140f;color:#fff;font:600 17px -apple-system,sans-serif}
+padding:14px;border:1.5px solid #d9d4c7;border-radius:12px;background:#fff;color:#0a0a0a}input:focus{outline:none;border-color:#2a3fd8}
+button{margin-top:12px;width:100%;padding:15px;border:0;border-radius:12px;background:#0a0a0a;color:#fff;font:600 17px -apple-system,sans-serif}
 .err{color:#b42318;min-height:22px;margin-top:12px;font-size:15px}
 </style></head><body><main>
 <h1>Felia en tu celu</h1>
@@ -195,7 +195,7 @@ class GateHandler(http.server.BaseHTTPRequestHandler):
         c = self.server.conf
         start_url = f"/lite#c={c['code']}" if self.has_cookie() else "/lite"
         m = {"name": "Felia Lite", "short_name": "Felia", "description": "Revisar tus videos y leer tus guiones desde el celu", "start_url": start_url, "scope": "/",
-             "display": "standalone", "background_color": "#f7f5f0", "theme_color": "#f7f5f0",
+             "display": "standalone", "background_color": "#ffffff", "theme_color": "#ffffff",
              "icons": [{"src": "/lite-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "/lite-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}
         self.respond(200, json.dumps(m), "application/manifest+json")
 
@@ -349,12 +349,12 @@ def start_if_enabled():
 def write_qr_page(url, code):
     try:
         import segno
-        qr = segno.make(url, error="m").svg_inline(scale=9, border=2, dark="#16140f", light="#ffffff")
+        qr = segno.make(url, error="m").svg_inline(scale=9, border=2, dark="#0a0a0a", light="#ffffff")
     except Exception:
         qr = '<p style="font:600 18px monospace;word-break:break-all">' + url + "</p>"
     html = f"""<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Felia en tu celu</title><style>
-body{{margin:0;background:#f7f5f0;color:#16140f;font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}}
+body{{margin:0;background:#ffffff;color:#0a0a0a;font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}}
 main{{max-width:880px;margin:0 auto;padding:44px 28px;display:flex;gap:48px;flex-wrap:wrap;align-items:center}}
 .qr{{background:#fff;border:1px solid #e4e0d6;border-radius:18px;padding:18px;line-height:0}}.qr svg{{width:300px;height:auto}}
 h1{{font:600 44px/1.05 Georgia,"Times New Roman",serif;margin:0 0 18px}}ol{{padding-left:22px;margin:0}}li{{margin:0 0 12px}}
