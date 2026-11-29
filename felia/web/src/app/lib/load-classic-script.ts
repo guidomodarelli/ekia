@@ -1,6 +1,6 @@
 /**
- * Loads one of `web/public`'s classic scripts on demand, once: the library uses two that other pages share or that
- * are plain libraries (`/proyecto.js`, the new project dialog; `/mp4fix.js`, which finishes Chrome's MP4 recordings).
+ * Loads one of `web/public`'s classic scripts on demand, once: the recorder uses `/mp4fix.js` (it finishes Chrome's MP4
+ * recordings) and the project dialogs (components/project-dialogs.tsx) use `/proyecto.js`.
  */
 
 const loading = new Map<string, Promise<void>>();

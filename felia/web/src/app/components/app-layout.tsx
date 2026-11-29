@@ -1,6 +1,6 @@
 /**
  * The frame every page of the app shares: the paper background with Felia's font, the providers the shared components
- * need once (tooltips, confirmations), the notices at the bottom (`notify` from ui/toaster.tsx) and the floating
+ * need once (tooltips, confirmations, the Contenido a escala project dialogs), the notices at the bottom (`notify` from ui/toaster.tsx) and the floating
  * «Claude atento» button every Felia page has. Loading and errors: each page shows its own state from its queries; an
  * error nobody caught while rendering goes to the router's boundary (routes/root.tsx), inside this frame.
  */
@@ -9,6 +9,7 @@ import { ConfirmProvider } from "../../ui/confirm-dialog.tsx";
 import { Toaster } from "../../ui/toaster.tsx";
 import { TooltipProvider } from "../../ui/tooltip.tsx";
 import { ClaudeAttentiveProvider } from "./claude-attentive-dock.tsx";
+import { ProjectDialogsProvider } from "./project-dialogs.tsx";
 
 /**
  * Wraps the current page (the router's `<Outlet />`).
@@ -21,7 +22,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
     <div className="min-h-svh bg-paper font-sans text-ink">
       <TooltipProvider>
         <ConfirmProvider>
-          <ClaudeAttentiveProvider>{children}</ClaudeAttentiveProvider>
+          <ClaudeAttentiveProvider>
+            <ProjectDialogsProvider>{children}</ProjectDialogsProvider>
+          </ClaudeAttentiveProvider>
         </ConfirmProvider>
       </TooltipProvider>
       <Toaster />

@@ -1,57 +1,81 @@
 # web/src
 
-- `comun.ts`, `attentive-dock.ts`: scripts clásicos (IIFE) de las páginas viejas, compilados a `/comun.js` y
+- `comun.ts`, `attentive-dock.ts`: scripts clásicos (IIFE) compilados a `/comun.js` (va primero en el `<head>`) y
   `/claude-atento.js`.
-- `app/`: la app Solid 2 con TanStack Router y TanStack Query, adonde se migran las páginas de a una.
+- `app/`: la app de Felia, en React 19 con React Compiler, TanStack Router y TanStack Query. La sirven
+  `web/felia-app.html` (en las rutas de `public/app-routes.json`) y `public/404.html` (cualquier otra dirección).
+- `ui/`: los componentes compartidos, sobre [ReUI](https://reui.io/) (AGENTS.md, «Librería de componentes»).
+- `attentive-dock/`: el botón flotante de «Claude atento» (DOM plano; la app lo monta desde `AppLayout`).
+
+## Los componentes (`ui/`)
+
+`ui/reui/` es el código de ReUI y shadcn, instalado con el CLI (`bunx shadcn@4.23.1 add @reui/<nombre> --path
+web/src/ui/reui`, desde `felia/`, con el Bun del kit; `components.json` tiene el registro `@reui` y el estilo
+`radix-nova`). Solo lo importan los componentes de `ui/`; las páginas usan esos (un test lo controla:
+`tests/ui/component-boundary.test.ts`). Al sumar uno con el CLI, el CLI quiere escribir variables en `ui/theme.css`:
+dejá las de Felia.
+
+| Archivo             | Qué trae                                                                                                         |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `theme.css`         | Tailwind v4, los tokens de Felia (`ink`, `paper`, `line`, `brand`, `status-*`), los de ReUI y las capas `--layer-*`. |
+| `button.tsx`        | `Button` (`secondary` por defecto, `primary`, `ghost`, `destructive`, `record`; `compact`, `icon`) e `IconButton`. |
+| `fields.tsx`        | `TextInput`, `AutoGrowTextarea`, `SelectField` (el select nativo), `Checkbox`, `Switch`, `Slider`, `Label`.       |
+| `dialog.tsx`        | `Dialog` (centrado) y `Sheet` (desde un borde: las hojas del celu, paneles).                                     |
+| `confirm-dialog.tsx` | `ConfirmDialog` y `useConfirm()`: `await confirm({ title, confirmLabel })` en lugar de `window.confirm`.         |
+| `popover.tsx`       | `Popover`/`PopoverContent` y el menú: `Menu`, `MenuTrigger`, `MenuContent`, `MenuItem`, `MenuSub`…               |
+| `tooltip.tsx`       | `Tooltip` (`label` sobre un hijo que toma ref).                                                                  |
+| `toaster.tsx`       | `notify.info`, `notify.error` (queda hasta cerrarlo), `notify.undoable` («Deshacer») y `useRaisedNotices`.       |
+| `notice.tsx`        | `Notice`: un aviso dentro de la página, con una línea de color a la izquierda (no una caja).                    |
+| `status.tsx`        | `StatusDot` y `StatusBadge`: el estado de revisión con su color (`review`, `redo`, `rejected`, `approved`…).    |
+| `empty-state.tsx`   | `EmptyState`: lo que dice una lista vacía.                                                                       |
+| `tabs.tsx`          | `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` y `SegmentedControl` (una opción entre pocas).                  |
+| `sidebar.tsx`       | El marco de la barra lateral: columna en la compu, panel en el celu (`SidebarFrame`, `SidebarItem`…).          |
+| `feedback.tsx`      | `ProgressBar`, `Spinner`, `Kbd`, `Separator`.                                                                    |
+
+Un arreglo de cómo se ve algo va en su componente de `ui/` y llega a todas las páginas. En la página queda solo lo
+del contexto (un margen, dónde va). Sin cards: lo que flota (diálogos, menús, avisos) tiene superficie propia; lo
+demás se agrupa con espacio, títulos y líneas finas.
 
 ## La app (`app/`)
 
-| Carpeta / archivo  | Qué va                                                                                                                                                                                                   |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `main.tsx`         | La entrada (`web/felia-app.html`): monta `FeliaApp` con el historial del navegador.                                                                                                                      |
-| `felia-app.tsx`    | Query, el cliente de la API y el router, en ese orden.                                                                                                                                                   |
-| `router.tsx`       | El árbol de rutas. Cada página migrada suma su ruta acá.                                                                                                                                                 |
-| `routes/<página>/` | Una carpeta por página: `*-routes.tsx` con `createRoute`, sus componentes y su `.module.css`. `routes/app-check/` es la referencia (`/prueba-app`).                                                      |
-| `components/`      | Lo compartido: `AppLayout` (fondo, límites de carga y de error, botón de Claude atento), `ApiErrorNotice`, `NotFoundPage`, `SidebarLayout` con `AppSidebar` y los íconos (`icons.tsx`).                  |
-| `api/`             | `api-client.ts` (la única forma de llamar a `/api/*`), `api-messages.ts` (los mensajes para la persona), `query-client.ts`, `api-context.tsx` (`useApi()`) y `queries/` (un `queryOptions` por recurso). |
-| `lib/`             | Lo que usan varias páginas y no es un componente: `dictation.ts` (dictar un comentario en Lite y en el video) y `share.ts` (el link de un video y copiarlo).                                             |
+| Carpeta / archivo  | Qué va                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `main.tsx`         | La entrada: importa `ui/theme.css` y monta `FeliaApp` con el historial del navegador.                       |
+| `felia-app.tsx`    | Query, el cliente de la API y el router, en ese orden.                                                       |
+| `router.tsx`       | El árbol de rutas y el límite de error por defecto. Cada página suma su ruta acá.                           |
+| `routes/<página>/` | Una carpeta por página: `*-routes.tsx` con `createRoute`, sus componentes y su lógica pura.                 |
+| `components/`      | Lo de la app que comparten las páginas: `AppLayout`, `ApiErrorNotice`, `NotFoundPage`, `AppSidebar`, `SidebarLayout`, `ClaudeAttentiveProvider` (`useAttentiveResponse`, `useAttentiveStore`), `useProjectDialogs` y los íconos de Felia (`icons.tsx`; los genéricos, de `lucide-react`). |
+| `api/`             | `api-client.ts` (la única forma de llamar a `/api/*`, sin React), `api-messages.ts`, `query-client.ts`, `api-context.tsx` (`useApi()`) y `queries/` (un `queryOptions` por recurso). |
+| `lib/`             | Lo que usan varias páginas y no es un componente: `dictation.ts` con `use-dictation.ts`, `share.ts`, `load-classic-script.ts`. |
 
 Convenciones:
 
-- **Estilos**: las clases de `/tw.css` (las mismas de las páginas viejas: `bg-paper`, `text-ink`, `font-serif`,
-  `btn-ink`) y un `.module.css` al lado de cada componente. Sin cards. `svh` para altos atados al viewport, prefijos
-  `-webkit-` con la propiedad estándar al lado (AGENTS.md, «Chromium y WebKit»).
-- **API**: nunca `fetch` directo. `useQuery(() => miQuery(useApi()))` para leer y `useMutation` para escribir. Toda
-  falla llega como `ApiError` con `userMessage`: mostrala con `<ApiErrorNotice title="No se pudo …" error={…} />`.
-- **Solid 2**: el DOM se actualiza en tanda (en los tests, `await screen.findBy…` después de un evento). Leer `data` de
-  una query pendiente suspende hasta el `<Loading>` del layout: preguntá antes por `isPending`/`isError`/`isSuccess`.
-  `JSX` se importa de `@solidjs/web`.
-- **Links**: `<Link to>` solo entre rutas de la app (TypeScript no deja otra). A una página no migrada, `<a href>`:
-  recarga y el servidor sirve la vieja.
-- **Claude atento**: lo pone `AppLayout`. Una página migrada no carga `/claude-atento.js`. Para leer qué hace Claude
-  con un video, `useAttentiveResponse()` (la misma respuesta de `GET /api/watch` que el botón flotante) y, después de
-  un cambio, `useAttentiveStore().refresh()`.
-- **`routes/video/`** (`/v/$id`): la página más grande. `state/` (la meta, la reproducción y el comentario en curso,
-  compartidos por contexto), `model/` (las reglas puras, con tests en `tests/app/video-model.test.ts`) y una carpeta por
-  pieza: `player/`, `drawing/`, `comments/`, `transcript/`, `claude/`, `settings/`, `header/`, `help/`.
-- **`routes/studio/`** (`/studio`): el Estudio. Conserva el hash de la página vieja (`#/` el inicio, `#/pieza/<id>` una
-  pieza, los links que imprimen `studio.py` y `felia.py`): la página lo lee con `useLocation().hash` y navega con
-  `<Link to="/studio" hash=…>`. Las reglas puras en `studio-model.ts` (tests en `tests/app/studio-model.test.ts`), las
-  marcas sobre la placa en `slide-marks.tsx` (dibujan con `shapeParts` del video) y el dictado es `lib/dictation.ts`.
-- **Efectos**: el segundo argumento de `createEffect` devuelve nada o una función de limpieza. Escribilo en bloque si
-  llama algo que devuelve un valor: `scrollTo` de Chromium devuelve una Promise y Solid la toma como limpieza (el setup
-  de Vitest la imita para que un test lo detecte).
+- **Estilos**: clases de Tailwind con los tokens de `ui/theme.css` (`bg-paper`, `text-ink`, `border-line`, `font-serif`
+  para los títulos). Sin CSS modules ni colores sueltos: si un color se repite, va como token. `svh` para altos atados
+  al viewport, prefijos `-webkit-` con la propiedad estándar al lado (AGENTS.md, «Chromium y WebKit»). Lo que flota
+  usa las capas `z-(--layer-*)`, nunca un `z-index` propio.
+- **API**: nunca `fetch` directo a `/api`. `useQuery(miQuery(useApi()))` para leer y `useMutation` para escribir. Toda
+  falla llega como `ApiError` con `userMessage`: mostrala con `<ApiErrorNotice title="No se pudo …" error={…} />` o
+  `notify.error(reasonForPerson(error))`.
+- **React Compiler** memoiza los componentes y hooks al compilar: no hace falta `useMemo`/`useCallback` a mano. Escribí
+  componentes puros (nada de mutar props ni leer refs mientras se renderiza); el compilador saltea lo que no cumple.
+  Para ver qué compiló, `vite build` y buscá `react/compiler-runtime` en `dist/felia-app/felia-app.js`.
+- **Links**: `<Link to>` entre rutas de la app; un botón con forma de link es `<Button asChild><Link …/></Button>`.
+- **Claude atento**: lo pone `AppLayout`. Para leer qué hace Claude con un video, `useAttentiveResponse()` (la misma
+  respuesta de `GET /api/watch` que el botón flotante) y, después de un cambio, `useAttentiveStore().refresh()`.
+- **Confirmar**: `const confirm = useConfirm(); if (!(await confirm({ title, confirmLabel }))) return;`.
+- **Avisos**: `notify.info("Fijado arriba")`, `notify.undoable("Video en la papelera", deshacer)`, `notify.error(…)`.
 - **Varias URLs, un marco**: una página con subrutas (Lite: `/lite`, `/lite/guiones`, `/lite/v/$id`, `/lite/g/$id`) las
-  cuelga de una ruta sin `path` (`createRoute({ id: "lite", component: LiteShell })`) que pone lo que comparten. Cada
-  URL va en `app-routes.json`; la ruta sin `path` no.
-- **Tests**: `felia/tests/app/*.test.tsx` con `@solidjs/testing-library` en jsdom, contra `startFakeFelia` (un servidor
-  HTTP real que contesta como `_worker.js`), nunca mockeando `fetch`, Solid ni TanStack.
+  cuelga de una ruta sin `path` (`createRoute({ id: "lite", component: LiteShell })`). Cada URL va en
+  `app-routes.json`; la ruta sin `path` no.
+- **Tests**: `felia/tests/app/*.test.tsx` con React Testing Library en jsdom, contra `startFakeFelia` (un servidor HTTP
+  real que contesta como `_worker.js`), nunca mockeando `fetch`, React ni TanStack. `tests/setup/jsdom-layout.ts` da lo
+  que jsdom no tiene (`matchMedia` según `innerWidth`, lo que Radix llama). Los de `ui/` en `tests/ui/`.
 
 ## Páginas con barra lateral
 
-La biblioteca (`/`), Guiones, Estudio y Contenido a escala comparten la barra izquierda: Biblioteca con sus carpetas
-(y cuántos videos tiene cada una), Guiones, Estudio, Contenido a escala y Almacenamiento. Está en
-`components/app-sidebar.tsx` y se usa siempre a través de `components/sidebar-layout.tsx`:
+La biblioteca (`/`), Guiones, Estudio y Contenido a escala comparten la barra izquierda (`components/app-sidebar.tsx`)
+a través de `components/sidebar-layout.tsx`:
 
 ```tsx
 <SidebarLayout sidebar={{ active: "scale" }} header={<MisControles />}>
@@ -59,38 +83,10 @@ La biblioteca (`/`), Guiones, Estudio y Contenido a escala comparten la barra iz
 </SidebarLayout>
 ```
 
-- `active`: `"library" | "preproduction" | "studio" | "scale"`, la sección marcada. La biblioteca pasa además
-  `currentFolderId` (la carpeta abierta, con su rama desplegada) y `libraryActions` (Nueva carpeta y Papelera).
-- `header`: los controles de la barra de arriba de la página (la biblioteca pone la búsqueda, «Nuevo video» y la cuenta).
+- `active`: `"library" | "preproduction" | "studio" | "scale"`. La biblioteca pasa además `currentFolderId` y
+  `libraryActions` (Nueva carpeta y Papelera).
 - En menos de 768 px la barra se esconde y el primer botón de la cabecera («Abrir el menú») la abre como panel; un link,
-  tocar afuera o Escape la cierran.
-- El video (`/v/$id`) necesita todo el ancho: su ☰ (solo el dueño) abre la misma barra siempre como panel, con la
-  carpeta del video marcada. El panel y su botón están en `components/sidebar-panel.tsx` (`mode="narrow"` en
-  `SidebarLayout`, `mode="always"` en el video); abierto, marca `data-modal-open` y los atajos del video no corren.
-- La barra lee las mismas queries que la biblioteca (`api/queries/library.ts`), así que los conteos coinciden.
-- Todas sus secciones ya son rutas de la app: sus links son `<Link>`.
-- **`routes/scale/`** (`/scale?p=<tablero>`, Contenido a escala): las reglas puras en `scale-model.ts` (tests en
-  `tests/app/scale-model.test.ts`), el estado y las acciones en `scale-controller.tsx` (por contexto, `useScale()`), y
-  una pieza por archivo: la zona de proyectos, el pedido de un proyecto nuevo, el tablero, la ficha con sus flechas
-  (`source-block.tsx`), el armador y su arrastre (`builder.tsx`, `builder-drag.ts`), la vista previa
-  (`preview-dialog.tsx` con el reproductor en `preview-player.ts`) y el importador. Crear un proyecto y elegir cómo lo
-  trabaja Claude siguen en `/proyecto.js` (`felia-project.ts`), compartido con la biblioteca y Guiones.
-- **`routes/preproduction/`** (`/preproduction`, Guiones): el guion abierto va en el hash (`#/g/<id>`, lo usa
-  `preproduction.py open`). Las líneas son `contenteditable`: el editor pone su HTML una vez y lo lee del DOM, y la
-  página monta un editor nuevo por cada versión que llega del servidor (no mientras la persona escribe o lee).
-  «Leer mientras grabo» (voz, reconocimiento y la comparación de palabras) está en `reading/`.
+  tocar afuera o Escape la cierran. Abierta como panel, marca `data-modal-open` y los atajos del video no corren.
+- El video (`/v/$id`) necesita todo el ancho: usa `SidebarPanelLayout` (la barra siempre como panel) y pone
+  `<SidebarToggle />` (☰, solo el dueño) en su cabecera.
 - Las carpetas llevan `data-drop-folder`: la biblioteca escucha ahí cuando arrastrás videos para moverlos.
-
-## Migrar una página
-
-1. Creá `routes/<página>/` con su ruta (`createRoute({ getParentRoute: () => rootRoute, path: "/scale", component })`)
-   y sumala en `router.tsx`, con la misma URL pública de hoy (`/`, `/v/$id`, `/preproduction`, `/scale`, `/studio`,
-   `/lite`).
-2. Sumá `{ "path": "/scale", "title": "Contenido a escala" }` a `web/public/app-routes.json`. Desde ahí el servidor
-   sirve la app en esa URL; un test de Vitest exige que la lista y el router coincidan. Para `/v/$id` el servidor ya
-   arma el `<title>` y la vista previa del link desde la meta del video (`videoHead` en `_worker.js`).
-3. Pasá cada llamada de la página a un `queryOptions` en `api/queries/` y sus textos y estados a componentes.
-4. Probá con `bun run dev` desde `felia/` o `python tools/felia.py dev`, que además abre el navegador (HMR, con la
-   Felia prendida; si está apagada no arranca y dice cómo prenderla), y escribí los tests en `tests/app/`.
-5. Cuando la ruta anda en la app, borrá la página vieja (`web/<página>.html` y lo que solo ella usa de `web/public/`)
-   y su caso en la lista de `_worker.js` (`["/", "/scale", …]`) en el mismo cambio.
