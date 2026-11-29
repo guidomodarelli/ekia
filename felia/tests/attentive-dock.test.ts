@@ -1,0 +1,320 @@
+/**
+ * Tests of the floating «Claude atento» button (`web/src/attentive-dock/`), the same on every Felia page: what it says
+ * for each `GET /api/atento` response (`describeDock`), how it keeps that response up to date (`createAttentiveStore`)
+ * and how it behaves on the page (`mountAttentiveDock`: open and close, Escape, the switch, the live region).
+ *
+ * The store runs with a fake of its own port to Felia (`AttentiveRequest`, the project's edge); the view, over jsdom's
+ * real DOM.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describeDock, DOCK_RECENT_MS } from "../web/src/attentive-dock/model.ts";
+import { createAttentiveStore, type AttentiveRequest, ATTENTIVE_POLL_MS } from "../web/src/attentive-dock/store.ts";
+import { mountAttentiveDock } from "../web/src/attentive-dock/view.ts";
+import {
+  type AttentiveResponse,
+  DOCK_TEXTS,
+  VIDEO_ATTENTIVE_TEXTS,
+  busyVideoIds,
+  statusLockedText,
+} from "../web/src/comun/attentive-status.ts";
+
+const NOW = Date.parse("2026-11-29T15:00:00Z");
+const minutesAgo = (minutes: number): string => new Date(NOW - minutes * 60e3).toISOString();
+const listening: AttentiveResponse = { prendido: true, escuchando: true, claude: "listo" };
+
+describe("statusLockedText y busyVideoIds", () => {
+  it("un video: «Claude está corrigiendo este video» y cuándo se puede cambiar", () => {
+    expect(statusLockedText(1, 1)).toBe(VIDEO_ATTENTIVE_TEXTS.estadoBloqueado);
+    expect(statusLockedText(1, 1)).toContain("Claude está corrigiendo este video");
+  });
+
+  it("varios: cuántos de los elegidos tiene Claude", () => {
+    expect(statusLockedText(2, 2)).toContain("estos 2 videos");
+    expect(statusLockedText(1, 3)).toContain("1 de los 3 videos elegidos");
+  });
+
+  it("solo cuentan los pedidos y los que Claude está trabajando", () => {
+    const response: AttentiveResponse = {
+      ...listening,
+      videos: {
+        aaaaaaaaaa: { estado: "pedido" },
+        bbbbbbbbbb: { estado: "trabajando" },
+        cccccccccc: { estado: "listo", fin: minutesAgo(1) },
+        dddddddddd: { estado: "no_pudo", fin: minutesAgo(1) },
+      },
+    };
+    expect(busyVideoIds(response, ["aaaaaaaaaa", "bbbbbbbbbb", "cccccccccc", "dddddddddd", "eeeeeeeeee"])).toEqual([
+      "aaaaaaaaaa",
+      "bbbbbbbbbb",
+    ]);
+    expect(busyVideoIds(null, ["aaaaaaaaaa"])).toEqual([]);
+  });
+});
+
+describe("describeDock", () => {
+  it("sin respuesta todavía no se muestra", () => {
+    expect(describeDock(null, { nowMs: NOW }).visible).toBe(false);
+  });
+
+  it("apagado: la luz apagada y el switch para prenderlo, sin nada destacado", () => {
+    const dock = describeDock({ prendido: false }, { nowMs: NOW });
+    expect(dock).toMatchObject({
+      visible: true,
+      prendido: false,
+      estado: "off",
+      indicador: "Apagado",
+      destacado: null,
+    });
+    expect(dock.anuncio).toBe("Claude atento: Apagado");
+  });
+
+  it("atento sin pedidos: solo el estado general", () => {
+    const dock = describeDock(listening, { nowMs: NOW });
+    expect(dock).toMatchObject({ estado: "vivo", indicador: "Atento", destacado: null, ocupado: false, videos: [] });
+  });
+
+  it("falta un paso: lo dice y explica qué hacer en el detalle", () => {
+    const dock = describeDock({ prendido: true, escuchando: true, claude: "falta_autorizar" }, { nowMs: NOW });
+    expect(dock.indicador).toBe("Falta un paso");
+    expect(dock.detalle).toContain("Autorizá Claude atento");
+  });
+
+  it("trabajando en un video: su título, el último paso y la lista de pasos", () => {
+    const vid = "a1b2c3d4e5";
+    const dock = describeDock(
+      {
+        prendido: true,
+        trabajando: true,
+        progreso: { pasos: ["Leyendo los comentarios", "Cortando el gancho"], videos: [vid], fin: null },
+        videos: {
+          [vid]: { estado: "trabajando", titulo: "#4 · gancho 3 · v9", pedido: minutesAgo(3), tomado: minutesAgo(2) },
+        },
+      },
+      { nowMs: NOW },
+    );
+    expect(dock.destacado).toMatchObject({
+      vid,
+      estado: "trabajando",
+      titulo: "Claude está corrigiendo #4 · gancho 3 · v9",
+      detalle: "Cortando el gancho",
+      pasos: ["Leyendo los comentarios", "Cortando el gancho"],
+      enlace: `/v/${vid}`,
+    });
+    expect(dock.ocupado).toBe(true);
+    expect(dock.corto).toBe(DOCK_TEXTS.corto.trabajando);
+    expect(dock.anuncio).toBe("Claude está corrigiendo #4 · gancho 3 · v9. Cortando el gancho");
+  });
+
+  it("en la página de ese mismo video dice «este video» y no ofrece ir a él", () => {
+    const vid = "a1b2c3d4e5";
+    const dock = describeDock(
+      { ...listening, videos: { [vid]: { estado: "pedido", titulo: "Reel", pedido: minutesAgo(0) } } },
+      { nowMs: NOW, currentVid: vid },
+    );
+    expect(dock.destacado?.titulo).toBe(VIDEO_ATTENTIVE_TEXTS.pedido.titulo);
+    expect(dock.destacado?.enlace).toBeNull();
+  });
+
+  it("no pudo: el motivo completo, aunque sea largo", () => {
+    const vid = "f0f0f0f0f0",
+      motivo =
+        "El gancho 2 v6 no tiene comentarios y la v7 ya está en Revisar: no hay nada nuevo para corregir. Dejá un comentario y apretá de nuevo.";
+    const dock = describeDock(
+      { ...listening, videos: { [vid]: { estado: "no_pudo", titulo: "gancho 2 v6", fin: minutesAgo(5), motivo } } },
+      { nowMs: NOW },
+    );
+    expect(dock.destacado).toMatchObject({ titulo: "Claude no pudo corregir gancho 2 v6", detalle: motivo });
+    expect(dock.ocupado).toBe(false);
+  });
+
+  it("listo: link a la versión nueva", () => {
+    const vid = "f0f0f0f0f0";
+    const dock = describeDock(
+      { ...listening, videos: { [vid]: { estado: "listo", titulo: "Reel", fin: minutesAgo(1), nueva: "abababab01" } } },
+      { nowMs: NOW },
+    );
+    expect(dock.destacado).toMatchObject({
+      titulo: "Listo: Claude corrigió Reel",
+      enlace: "/v/abababab01",
+      enlaceTexto: VIDEO_ATTENTIVE_TEXTS.listo.verVersion,
+    });
+  });
+
+  it("lo que está en curso gana sobre lo que ya terminó, y lo terminado hace mucho no se destaca", () => {
+    const dock = describeDock(
+      {
+        ...listening,
+        videos: {
+          aaaaaaaaaa: { estado: "listo", titulo: "Recién", fin: minutesAgo(1) },
+          bbbbbbbbbb: { estado: "pedido", titulo: "Pedido", pedido: minutesAgo(2) },
+          cccccccccc: { estado: "no_pudo", titulo: "Viejo", fin: new Date(NOW - DOCK_RECENT_MS - 60e3).toISOString() },
+        },
+      },
+      { nowMs: NOW },
+    );
+    expect(dock.destacado?.vid).toBe("bbbbbbbbbb");
+    expect(dock.videos.map((video) => video.vid)).toEqual(["bbbbbbbbbb", "aaaaaaaaaa"]);
+  });
+
+  it("un video sin título guardado se nombra igual", () => {
+    const dock = describeDock({ ...listening, videos: { aaaaaaaaaa: { estado: "pedido" } } }, { nowMs: NOW });
+    expect(dock.destacado?.titulo).toBe(DOCK_TEXTS.pedido(DOCK_TEXTS.unVideo));
+  });
+
+  it("un trabajo que no es de un video (renderizar, proyecto): qué hace y el último paso", () => {
+    const dock = describeDock(
+      {
+        prendido: true,
+        trabajando: true,
+        progreso: { que: "Renderizar «Lanzamiento»", pasos: ["Armando el video 2 de 3"], fin: null },
+      },
+      { nowMs: NOW },
+    );
+    expect(dock.destacado).toMatchObject({
+      vid: null,
+      estado: "trabajando",
+      titulo: DOCK_TEXTS.trabajandoEn("Renderizar «Lanzamiento»"),
+      detalle: "Armando el video 2 de 3",
+    });
+    expect(dock.ocupado).toBe(true);
+  });
+});
+
+/** A Felia that answers `GET /api/atento` and `PUT /api/atento` from memory. */
+class FakeFelia {
+  response: AttentiveResponse = listening;
+  status = 200;
+  calls: string[] = [];
+  request: AttentiveRequest = async (method, body) => {
+    this.calls.push(method);
+    if (method === "PUT" && body) this.response = { ...this.response, prendido: body.prendido };
+    return { status: this.status, body: this.status === 200 ? this.response : { error: "clave incorrecta" } };
+  };
+}
+
+describe("createAttentiveStore", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("le avisa a cada página lo mismo que leyó, y pregunta más seguido mientras Claude tiene algo", async () => {
+    const felia = new FakeFelia(),
+      store = createAttentiveStore({ request: felia.request, isHidden: () => false }),
+      seen: (AttentiveResponse | null)[] = [];
+    store.subscribe((response) => seen.push(response));
+    felia.response = { ...listening, videos: { aaaaaaaaaa: { estado: "trabajando" } } };
+    await store.start();
+    expect(seen.at(-1)).toEqual(felia.response);
+    await vi.advanceTimersByTimeAsync(ATTENTIVE_POLL_MS.ocupado);
+    expect(felia.calls.filter((method) => method === "GET")).toHaveLength(2);
+
+    felia.response = listening;
+    await vi.advanceTimersByTimeAsync(ATTENTIVE_POLL_MS.ocupado);
+    const getsWhenIdle = felia.calls.length;
+    await vi.advanceTimersByTimeAsync(ATTENTIVE_POLL_MS.ocupado);
+    expect(felia.calls).toHaveLength(getsWhenIdle);
+    await vi.advanceTimersByTimeAsync(ATTENTIVE_POLL_MS.quieto);
+    expect(felia.calls.length).toBeGreaterThan(getsWhenIdle);
+    store.stop();
+  });
+
+  it("sin sesión (401) no avisa nada y deja de preguntar", async () => {
+    const felia = new FakeFelia();
+    felia.status = 401;
+    const store = createAttentiveStore({ request: felia.request, isHidden: () => false }),
+      listener = vi.fn<(response: AttentiveResponse | null) => void>();
+    store.subscribe(listener);
+    await store.start();
+    await vi.advanceTimersByTimeAsync(ATTENTIVE_POLL_MS.quieto * 2);
+    expect(listener).not.toHaveBeenCalled();
+    expect(felia.calls).toEqual(["GET"]);
+  });
+
+  it("el switch guarda y avisa la respuesta nueva; si falla, vuelve atrás y lo dice", async () => {
+    const felia = new FakeFelia(),
+      store = createAttentiveStore({ request: felia.request, isHidden: () => false });
+    await store.start();
+    await store.setSwitch(false);
+    expect(store.get()?.prendido).toBe(false);
+
+    felia.status = 409;
+    await expect(store.setSwitch(true)).rejects.toThrow("clave incorrecta");
+    expect(store.get()?.prendido).toBe(false);
+    store.stop();
+  });
+});
+
+/** The button and its panel on the page. */
+const toggle = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>("[data-atento-abrir]")!;
+const panel = (): HTMLElement => document.querySelector<HTMLElement>("[data-atento-panel]")!;
+
+describe("mountAttentiveDock", () => {
+  let felia: FakeFelia, store: ReturnType<typeof createAttentiveStore>;
+  beforeEach(async () => {
+    document.body.innerHTML = '<main><button id="otro">Otro</button></main>';
+    felia = new FakeFelia();
+    store = createAttentiveStore({ request: felia.request, isHidden: () => true });
+    mountAttentiveDock(document, store, { currentVid: null, now: () => NOW });
+    await store.refresh();
+  });
+  afterEach(() => store.stop());
+
+  it("cerrado muestra la luz y el estado; al tocarlo se despliega con aria-expanded", () => {
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    expect(toggle().textContent).toContain("Atento");
+    expect(panel().hidden).toBe(true);
+    toggle().click();
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+    expect(panel().hidden).toBe(false);
+    expect(toggle().getAttribute("aria-controls")).toBe(panel().id);
+  });
+
+  it("Escape lo cierra y devuelve el foco al botón", () => {
+    toggle().click();
+    document.querySelector<HTMLButtonElement>("[data-atento-switch]")!.focus();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(panel().hidden).toBe(true);
+    expect(document.activeElement).toBe(toggle());
+  });
+
+  it("el estado va en una región aria-live polite que cambia solo cuando cambia lo que dice", async () => {
+    const live = document.querySelector<HTMLElement>("[aria-live]")!;
+    expect(live.getAttribute("aria-live")).toBe("polite");
+    expect(live.textContent).toBe("Claude atento: Atento");
+    felia.response = {
+      prendido: true,
+      trabajando: true,
+      videos: { aaaaaaaaaa: { estado: "trabajando", titulo: "Reel <b>largo</b>" } },
+    };
+    await store.refresh();
+    expect(live.textContent).toBe(
+      `Claude está corrigiendo Reel <b>largo</b>. ${VIDEO_ATTENTIVE_TEXTS.trabajando.detalle}`,
+    );
+    expect([...document.querySelectorAll("b")].map((bold) => bold.textContent)).not.toContain("largo");
+    expect(toggle().textContent).toContain("Claude está corrigiendo Reel <b>largo</b>");
+  });
+
+  it("el switch del panel lo apaga y lo prende", async () => {
+    toggle().click();
+    const switchButton = document.querySelector<HTMLButtonElement>("[data-atento-switch]")!;
+    expect(switchButton.getAttribute("role")).toBe("switch");
+    expect(switchButton.getAttribute("aria-checked")).toBe("true");
+    switchButton.click();
+    await vi.waitFor(() => expect(switchButton.getAttribute("aria-checked")).toBe("false"));
+    expect(felia.calls).toContain("PUT");
+    expect(toggle().textContent).toContain("Apagado");
+  });
+
+  it("el panel lista los videos con su detalle y el link", async () => {
+    felia.response = {
+      ...listening,
+      videos: {
+        aaaaaaaaaa: { estado: "listo", titulo: "Reel", fin: new Date(NOW - 60e3).toISOString(), nueva: "bbbbbbbbbb" },
+      },
+    };
+    await store.refresh();
+    toggle().click();
+    const link = panel().querySelector<HTMLAnchorElement>("a[href='/v/bbbbbbbbbb']");
+    expect(link?.textContent).toBe(VIDEO_ATTENTIVE_TEXTS.listo.verVersion);
+    expect(panel().textContent).toContain("Listo: Claude corrigió Reel");
+  });
+});

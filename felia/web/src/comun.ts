@@ -9,15 +9,17 @@
  * 2. `escapeHtml`: the only way to put text into HTML.
  * 3. `describeAttentive` and `attentiveTurnedOnMessage`: what the «Claude atento» card says, the same on every page.
  * 4. `canAskAttentive`, `describeVideoAttentive` and `VIDEO_ATTENTIVE_TEXTS`: each video with Claude atento (review and
- *    library).
+ *    library), and `busyVideoIds` and `statusLockedText`: the status is locked while Claude has the video.
  */
 import { installCommon } from "./comun/install";
 import type {
   VIDEO_ATTENTIVE_TEXTS,
+  busyVideoIds,
   attentiveTurnedOnMessage,
   canAskAttentive,
   describeAttentive,
   describeVideoAttentive,
+  statusLockedText,
 } from "./comun/attentive-status";
 import type { escapeHtml } from "./comun/escape-html";
 
@@ -35,6 +37,10 @@ declare global {
     describeVideoAttentive: typeof describeVideoAttentive;
     /** The per-video Claude atento texts. */
     VIDEO_ATTENTIVE_TEXTS: typeof VIDEO_ATTENTIVE_TEXTS;
+    /** The videos Claude has now among some (their status is locked). */
+    busyVideoIds: typeof busyVideoIds;
+    /** Why the status cannot change now (one video or a selection). */
+    statusLockedText: typeof statusLockedText;
   }
 }
 
