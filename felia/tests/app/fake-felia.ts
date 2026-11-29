@@ -15,11 +15,21 @@ export interface FakeAnswer {
 /** A running fake Felia: its base URL, the requests it got and how to stop it. */
 export interface FakeFelia {
   baseUrl: string;
-  requests: { method: string; path: string; authorization: string | undefined }[];
+  /** Every request, in order. `body` (the raw text) and its `contentType` only when the request carried a body. */
+  requests: {
+    method: string;
+    path: string;
+    authorization: string | undefined;
+    body?: string;
+    contentType?: string | undefined;
+  }[];
   stop: () => Promise<void>;
 }
 
-/** The routes a test uses: `"GET /api/me"` → answer. Anything else gets Felia's own 404 for an unknown route. */
+/**
+ * The routes a test uses: `"GET /api/me"` → answer. Anything else gets Felia's own 404 for an unknown route. The
+ * object is read on every request, so a test can change an answer halfway (`routes["GET /api/x"] = …`).
+ */
 export type FakeRoutes = Record<string, FakeAnswer>;
 
 /**
@@ -30,10 +40,18 @@ export type FakeRoutes = Record<string, FakeAnswer>;
  */
 export async function startFakeFelia(routes: FakeRoutes): Promise<FakeFelia> {
   const requests: FakeFelia["requests"] = [];
-  const server = createServer((request: IncomingMessage, response: ServerResponse) => {
+  const server = createServer(async (request: IncomingMessage, response: ServerResponse) => {
     const method = request.method ?? "GET";
     const path = request.url ?? "/";
-    requests.push({ method, path, authorization: request.headers.authorization });
+    const chunks: Buffer[] = [];
+    for await (const chunk of request) chunks.push(chunk as Buffer);
+    const body = Buffer.concat(chunks).toString("utf8");
+    requests.push({
+      method,
+      path,
+      authorization: request.headers.authorization,
+      ...(body ? { body, contentType: request.headers["content-type"] } : {}),
+    });
     const answer = routes[`${method} ${path}`] ?? {
       status: 404,
       body: { error: `Ruta desconocida: ${method} ${path}` },
