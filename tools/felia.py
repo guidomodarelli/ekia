@@ -61,9 +61,9 @@
       Detalle: python felia.py sandbox --help
   python felia.py dev [--no-browser]
       La app de React (felia/web/src/app) con recarga en vivo: corre «bun run dev» de felia/ con el Bun y el Node del kit
-      y abre el navegador. Vite, en un puerto libre propio (nunca 8795 ni 8796), sirve las rutas de la app y le pasa
-      la API, los videos y las páginas viejas a la Felia prendida; si está apagada, no arranca. No prende otro
-      wrangler. Editar un componente se ve al instante, sin recargar la página. Ctrl+C lo apaga.
+      y abre el navegador. Vite, en un puerto libre propio (nunca 8795 ni 8796), sirve la app y, en el mismo proceso,
+      el servidor de Felia con sus propios datos de prueba (felia/dev-data): no usa ni toca la Felia prendida. No
+      prende otro wrangler. Editar un componente se ve al instante, sin recargar la página. Ctrl+C lo apaga.
 """
 import json, math, os, re, shutil, signal, subprocess, sys, tempfile, time, unicodedata, urllib.error, urllib.parse, urllib.request, webbrowser
 
