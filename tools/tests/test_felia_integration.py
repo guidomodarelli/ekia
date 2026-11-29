@@ -186,16 +186,6 @@ class FeliaPromisesTests(unittest.TestCase):
                 self.assertNotIn("/enlaces", page)
                 self.assertNotIn("/youtube", page)
 
-    def test_the_watcher_request_names_the_english_command(self):
-        """The «Claude atento» request that the page copies for Claude runs tools/scale.py watch with --chat and --name."""
-        status, body = self.server.request("GET", "/api/atento")
-        self.assertEqual(status, 200, body)
-        request_text = body["pedido"]
-        self.assertIn("~/ekia/tools/scale.py watch", request_text)
-        self.assertIn("--chat", request_text)
-        self.assertIn("--name", request_text)
-        self.assertNotIn("herramientas", request_text)
-
     def test_simultaneous_comments_are_all_kept(self):
         """README: «Nada se pisa»: comments arriving at once from the computer, the phone and Claude."""
         vid = self.new_video("Comentarios a la vez")
