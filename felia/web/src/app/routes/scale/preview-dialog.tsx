@@ -128,7 +128,7 @@ export function PreviewDialog() {
         event.preventDefault();
         setNoteIndex(null);
       }}
-      className="w-auto gap-[18px] bg-paper p-3 sm:max-w-none min-[761px]:grid-cols-[auto_minmax(0,360px)] min-[761px]:p-4"
+      className="w-full max-w-[calc(100%-1rem)] gap-[18px] bg-paper p-3 sm:max-w-[calc(100%-2rem)] min-[761px]:w-auto min-[761px]:grid-cols-[auto_minmax(0,360px)] min-[761px]:p-4"
     >
       {data && source ? (
         <PreviewBody data={data} source={source} noteIndex={noteIndex} setNoteIndex={setNoteIndex} />
@@ -290,7 +290,7 @@ function PreviewBody({
   return (
     <>
       <div
-        className="relative mx-auto aspect-[9/16] w-[min(100%,46svh)] max-w-full cursor-pointer overflow-hidden rounded-xl bg-black min-[761px]:h-[min(80svh,760px)] min-[761px]:w-auto"
+        className="relative mx-auto aspect-[9/16] w-[min(calc(100vw-2.5rem),46svh)] max-w-full cursor-pointer overflow-hidden rounded-xl bg-black min-[761px]:h-[min(80svh,760px)] min-[761px]:w-auto"
         onClick={(event) => {
           if ((event.target as Element).closest("[data-tap]"))
             return void playerRef.current?.togglePause(() => playerRef.current?.start(clipsFrom(0)));
@@ -334,7 +334,7 @@ function PreviewBody({
           </div>
         ) : null}
       </div>
-      <div className="flex min-h-0 min-w-0 flex-col min-[761px]:max-h-[min(80svh,760px)]">
+      <div className="flex min-w-0 flex-col min-[761px]:max-h-[min(80svh,760px)] min-[761px]:min-h-0">
         <div className="flex items-center pr-8">
           <p className={EYEBROW}>Vista previa · sin renderizar</p>
         </div>
@@ -355,7 +355,10 @@ function PreviewBody({
             ↺ Desde el principio
           </Button>
         </div>
-        <div className="mt-3 flex min-h-0 flex-col gap-3 overflow-auto pr-1" onScroll={() => setNoteIndex(null)}>
+        <div
+          className="mt-3 flex flex-col gap-3 pr-1 min-[761px]:min-h-0 min-[761px]:overflow-auto"
+          onScroll={() => setNoteIndex(null)}
+        >
           <ol ref={listRef} className="m-0 flex list-none flex-col gap-1.5 p-0">
             {items.map((item, index) => (
               <li key={`${index}-${item.nuevo ? "nuevo" : item.id}`} className="group/row relative">
@@ -606,7 +609,7 @@ function NewScene({
       onFocus={onFocus}
     >
       <div className="flex items-center gap-2">
-        <b className="text-xs font-semibold">✦ Escena nueva</b>
+        <b className="text-xs font-semibold whitespace-nowrap">✦ Escena nueva</b>
         <small className="text-[11.5px] text-ink-mute">no está en el crudo: la hace Claude</small>
         <button
           type="button"
