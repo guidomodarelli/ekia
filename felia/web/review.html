@@ -166,6 +166,8 @@
   .atF .atInd i{width:8px;height:8px;border-radius:50%;background:#b4b2c9;flex:none}
   .atF.vivo .atInd{color:#15803D}.atF.vivo .atInd i{background:#22C55E;animation:atLatido 2s ease-out infinite}
   .atF.trab .atInd{color:#92400E}.atF.trab .atInd i{background:#D97706;animation:atLatidoT 2s ease-out infinite}
+  .atF.sin .atInd,.atF.falta .atInd,.atF.arranca .atInd{color:#92400E}.atF.sin .atInd i,.atF.arranca .atInd i{background:#F59E0B}.atF.falta .atInd i{background:#DC2626}
+  .atF .atAviso{font:400 12.5px/1.4 'Bricolage Grotesque',system-ui,sans-serif;color:#7c2d12;overflow-wrap:anywhere}
   @keyframes atLatido{0%{box-shadow:0 0 0 0 rgba(34,197,94,.45)}70%,100%{box-shadow:0 0 0 7px rgba(34,197,94,0)}}
   @keyframes atLatidoT{0%{box-shadow:0 0 0 0 rgba(217,119,6,.45)}70%,100%{box-shadow:0 0 0 7px rgba(217,119,6,0)}}
   @media (prefers-reduced-motion:reduce){.atF .atInd i{animation:none!important}}
@@ -916,19 +918,19 @@ const MENU=tok&&window.mountMenu?window.mountMenu($("#mlBtn")):null;
 // Owner only. Beside the video if there is room (computer, vertical video); otherwise, to the right of the counter; narrow, below the counter.
 // It moves beside with 270 px free and leaves with less than 230, so it does not jump while the video settles.
 const attentiveState={d:null,costado:false,listo:false,modo:"",firma:""};
-const ATTENTIVE_HINT="Cuando apretás Hacer de nuevo, Aprobado o Renderizar con Claude, Claude empieza a trabajar en el siguiente video.";
-function attentiveStatus(){const d=attentiveState.d;return !d||!d.prendido?"off":d.trabajando?"trab":d.escuchando?"vivo":"sin"}
-function paintAttentive(takeFocus){const el=$("#atentoRv");if(!attentiveState.d)return;const st=attentiveStatus(),on=!!attentiveState.d.prendido,P=attentiveState.d.progreso,taskName=P&&P.que&&!P.fin?String(P.que):"";
-  const indicatorText=st==="vivo"?"Atento":st==="trab"?(taskName?`Trabajando en «${taskName.length>34?taskName.slice(0,33)+"…":taskName}»`:"Trabajando en lo que pediste"):st==="sin"?"Prendido":"Apagado";
-  const signature=st+"|"+on+"|"+indicatorText;if(signature===attentiveState.firma&&el.firstChild&&!takeFocus)return;attentiveState.firma=signature;
-  el.innerHTML=`<div class="atF ${st}" title="${on?ATTENTIVE_HINT:"Apagado: el render se lo pedís vos a Claude en un chat."}"><div class="atTx"><span class="atNom">Claude atento</span><span class="atInd"><i></i><span></span></span></div><button type="button" class="atSw" role="switch" aria-checked="${on}" aria-label="${on?"Apagar":"Prender"} Claude atento"><i></i></button></div>`;
+// The texts (and the state) come from comun.js (describeAttentive): the same as the Contenido a escala card.
+function paintAttentive(takeFocus){const el=$("#atentoRv");if(!attentiveState.d)return;const {estado:st,indicador,detalle}=describeAttentive(attentiveState.d),on=!!attentiveState.d.prendido,P=attentiveState.d.progreso,taskName=P&&P.que&&!P.fin?String(P.que):"";
+  const indicatorText=st==="trab"&&taskName?`Trabajando en «${taskName.length>34?taskName.slice(0,33)+"…":taskName}»`:indicador,warning=st==="sin"||st==="falta"?detalle:"";
+  const signature=st+"|"+on+"|"+indicatorText+"|"+warning;if(signature===attentiveState.firma&&el.firstChild&&!takeFocus)return;attentiveState.firma=signature;
+  el.innerHTML=`<div class="atF ${st}" title="${escapeHtml(detalle)}"><div class="atTx"><span class="atNom">Claude atento</span><span class="atInd"><i></i><span></span></span>${warning?`<span class="atAviso"></span>`:""}</div><button type="button" class="atSw" role="switch" aria-checked="${on}" aria-label="${on?"Apagar":"Prender"} Claude atento"><i></i></button></div>`;
   el.querySelector(".atInd span").textContent=indicatorText;   // plain text: the task name comes from outside
+  if(warning)el.querySelector(".atAviso").textContent=warning
   const b=el.querySelector(".atSw");b.onclick=toggleAttentive;if(takeFocus)b.focus()}
 async function fetchAttentive(){try{const r=await fetch("/api/atento",{headers:{authorization:"Bearer "+tok}});if(!r.ok)return;attentiveState.d=await r.json()}catch(e){return}
   const el=$("#atentoRv");if(el.hidden){el.hidden=false;attentiveState.listo=true;placeAttentive()}paintAttentive()}
 async function toggleAttentive(){const wantOn=!attentiveState.d.prendido,previous=attentiveState.d;attentiveState.d={...previous,prendido:wantOn};paintAttentive(true);
   try{const r=await fetch("/api/atento",{method:"PUT",headers:{authorization:"Bearer "+tok,"content-type":"application/json"},body:JSON.stringify({prendido:wantOn})});const d=await r.json().catch(()=>({}));
-    if(!r.ok)throw new Error(d.error||"No se pudo guardar");attentiveState.d=d;toast(wantOn?(d.escuchando||d.trabajando?"Claude atento: prendido":"Prendido. En unos segundos se pone verde"):"Claude atento: apagado")}
+    if(!r.ok)throw new Error(d.error||"No se pudo guardar");attentiveState.d=d;toast(wantOn?attentiveTurnedOnMessage(d):"Claude atento: apagado")}
   catch(e){attentiveState.d=previous;toast(e.message||"No se pudo guardar")}
   paintAttentive(true)}
 function placeAttentive(){if(!attentiveState.listo)return;const el=$("#atentoRv"),c=$("#center"),timecodeRow=$("#tcFila"),shortcutsLine=$("#atajos");
@@ -955,7 +957,6 @@ async function showInFolder(){const H={authorization:"Bearer "+tok,"content-type
   let j;try{const r=await fetch("/api/atento/revelar",{method:"POST",headers:H,body:JSON.stringify({vid:VID})});j=await r.json();if(!r.ok)throw new Error(j.error||"No se pudo")}catch(e){return finderNotice(e.message||"No se pudo",5000)}
   if(!j.id)return finderNotice(TURN_ON_HINT,6000);
   if(!j.escuchando&&!j.trabajando)return finderNotice("Claude atento no responde en tu compu. Fijate que esté prendida y que la tarjeta diga «Atento».",6000);
-  if(!j.ayudante)return finderNotice("Por ahora abrir la carpeta funciona con Claude atento en la Mac.",6000);
   for(let i=0;i<25;i++){await new Promise(r=>setTimeout(r,1000));const s=await fetch("/api/atento/revelar?id="+j.id,{headers:H}).then(r=>r.json()).catch(()=>({}));
     if(s.estado==="abierto")return finderNotice(FINDER_TX==="Mostrar en Finder"?"Listo: está abierto en Finder.":"Listo: está abierto en el Explorador.",4000);
     if(s.estado==="no_esta")return finderNotice("Este video no está en esta compu (se subió desde otra o lo moviste).",6000);

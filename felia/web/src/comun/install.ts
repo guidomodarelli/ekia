@@ -1,15 +1,20 @@
+import { attentiveTurnedOnMessage, describeAttentive } from "./attentive-status";
 import { escapeHtml } from "./escape-html";
 import { migrateLegacyPreferences } from "./legacy-preferences";
 
 /** The two browser storages where the pages save preferences. */
 const STORAGE_NAMES = ["localStorage", "sessionStorage"] as const;
 
-/** What `installCommon` needs from the window: its storages and where to put `escapeHtml`. */
-export type CommonHost = Pick<Window, (typeof STORAGE_NAMES)[number]> & { escapeHtml?: typeof escapeHtml };
+/** What `installCommon` needs from the window: its storages and where to put the shared helpers. */
+export type CommonHost = Pick<Window, (typeof STORAGE_NAMES)[number]> & {
+  escapeHtml?: typeof escapeHtml;
+  describeAttentive?: typeof describeAttentive;
+  attentiveTurnedOnMessage?: typeof attentiveTurnedOnMessage;
+};
 
 /**
  * Sets up what every Felia page shares: migrates the `doom_*` preferences to `felia_*` in each storage and puts
- * `escapeHtml` on the window.
+ * `escapeHtml` and the «Claude atento» card texts (`describeAttentive`, `attentiveTurnedOnMessage`) on the window.
  *
  * If a storage cannot be read (private or blocked mode), the page still works, only without the old preferences: it
  * warns on the console and goes on with the other one.
@@ -25,4 +30,6 @@ export function installCommon(host: CommonHost): void {
     }
   }
   host.escapeHtml = escapeHtml;
+  host.describeAttentive = describeAttentive;
+  host.attentiveTurnedOnMessage = attentiveTurnedOnMessage;
 }
