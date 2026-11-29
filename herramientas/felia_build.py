@@ -57,7 +57,7 @@ def compile_felia(web_dir, out_dir, felia_dir=None):
     missing = vite_missing_reason(felia_dir)
     if missing:
         raise FeliaBuildError(f"felia_build.compile_felia: {missing}")
-    environment = ff.entorno()
+    environment = ff.environment()
     environment.update({"FELIA_WEB_DIR": web_dir, "FELIA_OUT_DIR": out_dir, "NO_COLOR": "1"})
     command = ff.vite("build", "--config", os.path.join(felia_dir, VITE_CONFIG))
     try:

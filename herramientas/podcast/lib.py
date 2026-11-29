@@ -1,4 +1,4 @@
-"""Lee cualquier proyecto .prproj de Premiere (solo lectura). Uso: PRPROJ=/ruta/proyecto.prproj python3 dump.py "<secuencia>" 0 <desde_s> <hasta_s>"""
+"""Reads any Premiere .prproj project (read-only). Usage: PRPROJ=/path/project.prproj python3 dump.py "<sequence>" 0 <from_s> <to_s>"""
 import xml.etree.ElementTree as ET, gzip, os
 root=ET.fromstring(gzip.open(os.environ['PRPROJ']).read())
 byid={e.attrib['ObjectID']:e for e in root if 'ObjectID' in e.attrib}; byuid={e.attrib['ObjectUID']:e for e in root if 'ObjectUID' in e.attrib}
@@ -22,7 +22,7 @@ def item_info(it):
     sub=ref(it.find('ClipTrackItem/SubClip')); name=sub.findtext('Name') if sub is not None else '?'
     return st,en,name
 def params(it):
-    """devuelve {efecto:{param:valor}} siguiendo Components"""
+    """Returns {effect: {param: value}} following Components."""
     res={}
     co=it.find('.//ComponentOwner/Components')
     chain=ref(co) if co is not None else None

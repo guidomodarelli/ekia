@@ -56,41 +56,41 @@ import json, math, os, re, shutil, signal, subprocess, sys, tempfile, time, unic
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff, celu, felia_build, respaldo
 
-PUERTO = os.environ.get("FELIA_PORT", "8795")
-BASE = os.environ.get("FELIA_URL", "http://127.0.0.1:" + PUERTO)
-PARTE = 8 * 1024 * 1024   # partes de 8 MB (R2 pide 5 MB o más, menos la última)
-ARCHIVO_PID = os.path.join(ff.FELIA, "felia.pid")
-_local = urllib.request.build_opener(urllib.request.ProxyHandler({}))   # Felia está en esta compu: nunca por un proxy
+PORT = os.environ.get("FELIA_PORT", "8795")
+BASE = os.environ.get("FELIA_URL", "http://127.0.0.1:" + PORT)
+PART_SIZE = 8 * 1024 * 1024   # 8 MB parts (R2 needs 5 MB or more, except the last one)
+PID_FILE = os.path.join(ff.FELIA, "felia.pid")
+_local = urllib.request.build_opener(urllib.request.ProxyHandler({}))   # Felia runs on this computer: never through a proxy
 
-# Las skills del kit en Felia: valor que guarda el video → (nombre, carpeta de la skill que aprende con ese feedback).
-SKILLS_KIT = {"reel": ("Reel", "editar-reels"), "intro-podcast": ("Intro de podcast", "intro-podcast"),
+# The kit's skills in Felia: value stored on the video → (name, folder of the skill that learns from that feedback).
+KIT_SKILLS = {"reel": ("Reel", "editar-reels"), "intro-podcast": ("Intro de podcast", "intro-podcast"),
               "podcast": ("Edición de podcast", "editar-podcast"), "carrusel-podcast": ("Video para carrusel", "carrusel-de-video"),
               "ugly-ads": ("Anuncio ugly ads", "ugly-ads"), "ecommerce": ("Anuncio de e-commerce", "anuncios-ecommerce"),
               "escala": ("Contenido a escala", "contenido-a-escala"), "historias": ("Carrusel o historias", "carruseles-e-historias"),
               "otro": ("Otro", None)}
-# Las skills que creó la persona y sumó a Felia: valor (= la carpeta de su skill) → nombre. Queda en «datos», con sus
-# videos: las actualizaciones del kit no lo tocan. Felia recibe una copia cada vez que se prende o cambia la lista.
-MIS_SKILLS = os.path.join(ff.FELIA, "datos", "mis-skills.json")
-VALOR_SKILL = re.compile(r"^[a-z0-9][a-z0-9-]{0,59}$")
-CARPETAS_SKILLS = os.path.expanduser("~/.claude/skills")
+# The skills the person created and added to Felia: value (= their skill's folder) → name. Lives in «datos», next to
+# their videos: kit updates do not touch it. Felia gets a copy every time it starts or the list changes.
+MY_SKILLS_FILE = os.path.join(ff.FELIA, "datos", "mis-skills.json")
+SKILL_VALUE_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,59}$")
+SKILLS_DIR = os.path.expanduser("~/.claude/skills")
 
 
-def pedir(metodo, ruta, datos=None, crudo=None, tipo="application/json"):
-    body = crudo if crudo is not None else (json.dumps(datos).encode() if datos is not None else None)
-    req = urllib.request.Request(BASE + ruta, data=body, method=metodo)
+def request(method, path, data=None, raw=None, content_type="application/json"):
+    body = raw if raw is not None else (json.dumps(data).encode() if data is not None else None)
+    req = urllib.request.Request(BASE + path, data=body, method=method)
     if body is not None:
-        req.add_header("content-type", tipo)
+        req.add_header("content-type", content_type)
     req.add_header("authorization", "Bearer local")
     try:
         with _local.open(req, timeout=600) as r:
             return json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
-        sys.exit(f"Felia respondió {e.code} en {ruta}: {e.read()[:300].decode(errors='ignore')}")
+        sys.exit(f"Felia respondió {e.code} en {path}: {e.read()[:300].decode(errors='ignore')}")
     except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
         sys.exit(f"Se cortó la conexión con Felia ({getattr(e, 'reason', e)}). Fijate que esté prendido (felia.py abrir) y probá de nuevo: no queda nada duplicado.")
 
 
-def anda():
+def is_running():
     try:
         _local.open(BASE + "/api/me", timeout=3)
         return True
@@ -98,10 +98,10 @@ def anda():
         return False
 
 
-def levantar():
-    """Compila Felia (felia/web → felia/dist) y la prende en segundo plano, sin ventanas, aunque se cierre Claude.
+def start():
+    """Builds Felia (felia/web → felia/dist) and starts it in the background, with no windows, even if Claude closes.
 
-    Si la compilación falla, no la prende (sería una Felia vieja): sale con el error de Vite y qué hacer.
+    If the build fails it does not start it (it would be a stale Felia): exits with Vite's error and what to do.
     """
     try:
         felia_build.build_and_sync()
@@ -112,20 +112,20 @@ def levantar():
     if missing:
         sys.exit(f"✗ No puedo prender Felia: {missing}. Después volvé a probar con: python felia.py abrir")
     log = open(os.path.join(ff.FELIA, "felia.log"), "ab")
-    cmd = ff.wrangler("pages", "dev", felia_build.OUT_FOLDER, "--ip", "127.0.0.1", "--port", PUERTO, "--persist-to", "datos")
-    kw = dict(cwd=ff.FELIA, env=ff.entorno(), stdin=subprocess.DEVNULL, stdout=log, stderr=log)
-    if ff.ES_WINDOWS:
-        sin_ventana = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
+    cmd = ff.wrangler("pages", "dev", felia_build.OUT_FOLDER, "--ip", "127.0.0.1", "--port", PORT, "--persist-to", "datos")
+    kw = dict(cwd=ff.FELIA, env=ff.environment(), stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+    if ff.IS_WINDOWS:
+        no_window_flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
         try:
-            p = subprocess.Popen(cmd, creationflags=sin_ventana | subprocess.CREATE_BREAKAWAY_FROM_JOB, **kw)
-        except OSError:   # algunas sesiones no dejan separarse: sin eso también anda
-            p = subprocess.Popen(cmd, creationflags=sin_ventana, **kw)
+            p = subprocess.Popen(cmd, creationflags=no_window_flags | subprocess.CREATE_BREAKAWAY_FROM_JOB, **kw)
+        except OSError:   # some sessions do not allow breaking away: it works without it too
+            p = subprocess.Popen(cmd, creationflags=no_window_flags, **kw)
     else:
         p = subprocess.Popen(cmd, start_new_session=True, **kw)
-    with open(ARCHIVO_PID, "w") as f:
+    with open(PID_FILE, "w") as f:
         f.write(str(p.pid))
     for _ in range(120):
-        if anda():
+        if is_running():
             return True
         if p.poll() is not None:
             return False
@@ -133,40 +133,40 @@ def levantar():
     return False
 
 
-def compilar():
-    """Compila felia/web y pone al día felia/dist sin apagar Felia: solo copia lo que cambió, con el servidor al final."""
+def build():
+    """Builds felia/web and updates felia/dist without stopping Felia: copies only what changed, the server last."""
     try:
-        cambios = felia_build.build_and_sync()
+        changes = felia_build.build_and_sync()
     except felia_build.FeliaBuildError as error:
         sys.exit(f"✗ No pude compilar Felia: lo que está sirviendo quedó como estaba.\n{error}")
-    if not cambios["changed"] and not cambios["removed"]:
+    if not changes["changed"] and not changes["removed"]:
         print("✔ Felia compilada: no cambió nada")
         return
-    for ruta in cambios["changed"]:
-        print(f"  ↻ {ruta}")
-    for ruta in cambios["removed"]:
-        print(f"  · {ruta} (ya no está)")
-    print(f"✔ Felia compilada: {len(cambios['changed'])} archivo(s) al día en {ff.FELIA_DIST}")
+    for path in changes["changed"]:
+        print(f"  ↻ {path}")
+    for path in changes["removed"]:
+        print(f"  · {path} (ya no está)")
+    print(f"✔ Felia compilada: {len(changes['changed'])} archivo(s) al día en {ff.FELIA_DIST}")
 
 
-def duenos_del_puerto():
-    """Qué programas están escuchando en el puerto de Felia."""
-    if ff.ES_WINDOWS:
+def port_owners():
+    """The processes listening on Felia's port."""
+    if ff.IS_WINDOWS:
         r = subprocess.run(["netstat", "-ano", "-p", "TCP"], capture_output=True, text=True, errors="replace")
-        # el estado sale traducido según el idioma de Windows («ESCUCHANDO»): se reconoce por la dirección remota vacía
-        return {int(c[-1]) for c in (l.split() for l in r.stdout.splitlines()) if len(c) >= 5 and c[1].endswith(":" + PUERTO) and c[2] in ("0.0.0.0:0", "[::]:0") and c[-1].isdigit()}
+        # the state is translated to Windows' language («ESCUCHANDO»): recognize it by the empty remote address
+        return {int(c[-1]) for c in (l.split() for l in r.stdout.splitlines()) if len(c) >= 5 and c[1].endswith(":" + PORT) and c[2] in ("0.0.0.0:0", "[::]:0") and c[-1].isdigit()}
     if shutil.which("lsof"):
-        r = subprocess.run(["lsof", "-t", "-iTCP:" + PUERTO, "-sTCP:LISTEN"], capture_output=True, text=True)
+        r = subprocess.run(["lsof", "-t", "-iTCP:" + PORT, "-sTCP:LISTEN"], capture_output=True, text=True)
         return {int(x) for x in r.stdout.split()}
-    # en Linux, si no está lsof: ss, que viene siempre (… users:(("workerd",pid=1234,fd=3)))
-    r = subprocess.run(["ss", "-ltnpH", f"sport = :{PUERTO}"], capture_output=True, text=True, errors="replace")
+    # on Linux without lsof: ss, which is always there (… users:(("workerd",pid=1234,fd=3)))
+    r = subprocess.run(["ss", "-ltnpH", f"sport = :{PORT}"], capture_output=True, text=True, errors="replace")
     return {int(x) for x in re.findall(r"pid=(\d+)", r.stdout)}
 
 
-def comando_de(pid):
-    """La línea de comando de un programa (vacío si no se puede saber)."""
+def command_line_of(pid):
+    """A process's command line (empty if it cannot be found out)."""
     try:
-        if ff.ES_WINDOWS:
+        if ff.IS_WINDOWS:
             r = subprocess.run(["powershell", "-NoProfile", "-Command", f"(Get-CimInstance Win32_Process -Filter 'ProcessId={int(pid)}').CommandLine"],
                                capture_output=True, text=True, errors="replace", timeout=30)
         else:
@@ -176,45 +176,45 @@ def comando_de(pid):
         return ""
 
 
-def es_nuestro(pid):
-    """¿Ese programa es Felia de esta carpeta? Si no se puede saber, se asume que sí (como antes)."""
-    linea = comando_de(pid)
-    return not linea or os.path.normcase(ff.FELIA) in os.path.normcase(linea)
+def is_ours(pid):
+    """Is that process this folder's Felia? If it cannot be found out, assume it is (as before)."""
+    line = command_line_of(pid)
+    return not line or os.path.normcase(ff.FELIA) in os.path.normcase(line)
 
 
-def huerfanos():
-    """Copias de Felia de esta carpeta que quedaron vivas sin escuchar el puerto (solo en Mac: en Windows se apaga el árbol entero)."""
-    if ff.ES_WINDOWS:
+def orphans():
+    """Felia processes from this folder left alive without listening on the port (Mac only: on Windows the whole tree is killed)."""
+    if ff.IS_WINDOWS:
         return set()
     r = subprocess.run(["ps", "-eo", "pid=,args="], capture_output=True, text=True, errors="replace")
-    raiz = os.path.join(ff.FELIA, "node_modules")
-    # solo el «pages dev» de Felia: otros programas que usan el mismo wrangler no se tocan
+    root = os.path.join(ff.FELIA, "node_modules")
+    # only Felia's «pages dev»: other programs using the same wrangler are left alone
     return {int(l.split(None, 1)[0]) for l in r.stdout.splitlines()
-            if raiz in l and " pages dev " in l and l.split(None, 1)[0].isdigit() and int(l.split(None, 1)[0]) != os.getpid()}
+            if root in l and " pages dev " in l and l.split(None, 1)[0].isdigit() and int(l.split(None, 1)[0]) != os.getpid()}
 
 
-def cerrar():
-    """Apaga Felia (solo el de esta carpeta: si otro programa usa el puerto, no lo toca). Los videos quedan guardados en la carpeta datos."""
-    todos = duenos_del_puerto()
-    pids = {p for p in todos if es_nuestro(p)} | huerfanos()
-    ajenos = todos - pids
-    guardado = None
-    if os.path.exists(ARCHIVO_PID):
+def stop():
+    """Stops Felia (only this folder's: if another program uses the port, it is left alone). Videos stay saved in the datos folder."""
+    port_pids = port_owners()
+    pids = {p for p in port_pids if is_ours(p)} | orphans()
+    foreign_pids = port_pids - pids
+    saved_pid = None
+    if os.path.exists(PID_FILE):
         try:
-            guardado = int(open(ARCHIVO_PID).read().strip())
+            saved_pid = int(open(PID_FILE).read().strip())
         except ValueError:
             pass
-    if not pids and guardado is None:
-        celu.frenar_puerta()
-        print("Felia ya estaba apagada" + (f" (el puerto {PUERTO} lo usa otro programa: no lo toqué)" if ajenos else ""))
+    if not pids and saved_pid is None:
+        celu.stop_gate()
+        print("Felia ya estaba apagada" + (f" (el puerto {PORT} lo usa otro programa: no lo toqué)" if foreign_pids else ""))
         return
-    if ff.ES_WINDOWS:
-        for p in pids | ({guardado} if guardado and es_nuestro(guardado) else set()):
+    if ff.IS_WINDOWS:
+        for p in pids | ({saved_pid} if saved_pid and is_ours(saved_pid) else set()):
             subprocess.run(["taskkill", "/PID", str(p), "/T", "/F"], capture_output=True)
     else:
-        if guardado and es_nuestro(guardado):
+        if saved_pid and is_ours(saved_pid):
             try:
-                os.killpg(guardado, signal.SIGTERM)
+                os.killpg(saved_pid, signal.SIGTERM)
             except (ProcessLookupError, PermissionError):
                 pass
         for p in pids:
@@ -222,70 +222,70 @@ def cerrar():
                 os.kill(p, signal.SIGTERM)
             except (ProcessLookupError, PermissionError):
                 pass
-    if os.path.exists(ARCHIVO_PID):
-        os.remove(ARCHIVO_PID)
-    for _ in range(50):   # espera a que se apague de verdad, así nadie lo prende de nuevo mientras se cierra
-        if not ({p for p in duenos_del_puerto() if p not in ajenos} | huerfanos()):
+    if os.path.exists(PID_FILE):
+        os.remove(PID_FILE)
+    for _ in range(50):   # wait until it is really down, so nobody starts it again while it closes
+        if not ({p for p in port_owners() if p not in foreign_pids} | orphans()):
             break
         time.sleep(0.2)
-    celu.frenar_puerta()   # sin Felia, la puerta del celu no tiene a quién pasarle los pedidos (vuelve a prenderse con Felia)
-    try:   # el ayudante de Contenido a escala también descansa (vuelve a prenderse con Felia si lo habías dejado prendido)
+    celu.stop_gate()   # without Felia the phone gate has nobody to forward requests to (it starts again with Felia)
+    try:   # the Contenido a escala helper rests too (it starts again with Felia if it was left on)
         import escala
-        escala.frenar_ayudante()
+        escala.stop_helper()
     except Exception:
         pass
-    if ajenos:
-        print(f"⚠️  El puerto {PUERTO} lo usa otro programa que no es tu Felia: no lo toqué.")
+    if foreign_pids:
+        print(f"⚠️  El puerto {PORT} lo usa otro programa que no es tu Felia: no lo toqué.")
     print("✔ Felia apagada")
 
 
-def asegurar(navegador=False):
-    """Si Felia no está corriendo, lo levanta (y le pasa la lista de skills de la persona)."""
-    if not anda():
-        if not levantar():
-            ultimas = ""
+def ensure_running(open_browser=False):
+    """Starts Felia if it is not running (and pushes the person's skill list to it)."""
+    if not is_running():
+        if not start():
+            log_tail = ""
             try:
-                ultimas = open(os.path.join(ff.FELIA, "felia.log"), encoding="utf-8", errors="replace").read()[-1500:]
+                log_tail = open(os.path.join(ff.FELIA, "felia.log"), encoding="utf-8", errors="replace").read()[-1500:]
             except OSError:
                 pass
-            sys.exit(f"Felia no arrancó. Pedile a Claude que lo revise (mirá {os.path.join(ff.FELIA, 'felia.log')}).\n{ultimas}")
-        pasar_mis_skills()
-    respaldo.si_hace_falta()   # 28/11/2026: la copia de seguridad de todos los días (comentarios, guiones, estados); si falla, solo avisa
-    celu.asegurar_si_activo()
-    try:   # el ayudante de Contenido a escala, si lo dejaste prendido (escala.py ayudante prender)
+            sys.exit(f"Felia no arrancó. Pedile a Claude que lo revise (mirá {os.path.join(ff.FELIA, 'felia.log')}).\n{log_tail}")
+        push_my_skills()
+    respaldo.create_if_due()   # 28/11/2026: the daily backup (comments, scripts, statuses); on failure it only warns
+    celu.start_if_enabled()
+    try:   # the Contenido a escala helper, if it was left on (escala.py ayudante prender)
         import escala
-        escala.ayudante_si_activo()
+        escala.start_helper_if_enabled()
     except Exception:
         pass
-    if navegador:
+    if open_browser:
         print(f"✔ Felia lista: {BASE}")
         webbrowser.open(BASE)
 
 
-# ---------------------------------------------------------------- tus skills en Felia
-def leer_mis_skills():
+# ---------------------------------------------------------------- the person's skills in Felia
+def read_my_skills():
     try:
-        with open(MIS_SKILLS, encoding="utf-8") as f:
+        with open(MY_SKILLS_FILE, encoding="utf-8") as f:
             m = json.load(f)
     except (OSError, ValueError):
         return {}
     if not isinstance(m, dict):
         return {}
-    return {v: str((n.get("nombre") if isinstance(n, dict) else n) or v).strip()[:60] or v for v, n in m.items() if VALOR_SKILL.match(str(v)) and v not in SKILLS_KIT}
+    return {v: str((n.get("nombre") if isinstance(n, dict) else n) or v).strip()[:60] or v for v, n in m.items() if SKILL_VALUE_PATTERN.match(str(v)) and v not in KIT_SKILLS}
 
 
-def guardar_mis_skills(m):
-    os.makedirs(os.path.dirname(MIS_SKILLS), exist_ok=True)
-    tmp = MIS_SKILLS + ".tmp"
+def save_my_skills(m):
+    os.makedirs(os.path.dirname(MY_SKILLS_FILE), exist_ok=True)
+    tmp = MY_SKILLS_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         json.dump(m, f, ensure_ascii=False, indent=1)
         f.write("\n")
-    os.replace(tmp, MIS_SKILLS)
+    os.replace(tmp, MY_SKILLS_FILE)
 
 
-def pasar_mis_skills():
-    """Le pasa a Felia la lista de la persona (la de datos/mis-skills.json). Si Felia es de una versión sin skills propias, no hace nada."""
-    req = urllib.request.Request(BASE + "/api/skills", data=json.dumps(leer_mis_skills()).encode(), method="PUT",
+def push_my_skills():
+    """Pushes the person's list (datos/mis-skills.json) to Felia. Does nothing if Felia is a version without custom skills."""
+    req = urllib.request.Request(BASE + "/api/skills", data=json.dumps(read_my_skills()).encode(), method="PUT",
                                  headers={"content-type": "application/json", "authorization": "Bearer local"})
     try:
         with _local.open(req, timeout=20) as r:
@@ -294,17 +294,17 @@ def pasar_mis_skills():
         return None
 
 
-def todas_las_skills():
-    """valor → (nombre, carpeta de la skill o None, ¿es suya?), en el orden de Felia: las del kit, las suyas y «Otro»."""
-    out = {v: (n, c, False) for v, (n, c) in SKILLS_KIT.items() if v != "otro"}
-    out.update({v: (n, v, True) for v, n in leer_mis_skills().items()})
-    out["otro"] = (SKILLS_KIT["otro"][0], None, False)
+def all_skills():
+    """value → (name, skill folder or None, is it the person's own?), in Felia's order: the kit's, the person's and «Otro»."""
+    out = {v: (n, c, False) for v, (n, c) in KIT_SKILLS.items() if v != "otro"}
+    out.update({v: (n, v, True) for v, n in read_my_skills().items()})
+    out["otro"] = (KIT_SKILLS["otro"][0], None, False)
     return out
 
 
-def carpeta_de_trabajo():
+def work_folder():
     try:
-        for l in open(os.path.join(ff.EIA, ".instalado"), encoding="utf-8"):
+        for l in open(os.path.join(ff.KIT_DIR, ".instalado"), encoding="utf-8"):
             if l.startswith("kit="):
                 return l.strip()[4:]
     except OSError:
@@ -312,25 +312,25 @@ def carpeta_de_trabajo():
     return ""
 
 
-def skill_md(carpeta):
-    """Dónde está el SKILL.md de una skill: en ~/.claude/skills o en la carpeta de trabajo (.claude/skills)."""
-    for raiz in (CARPETAS_SKILLS, os.path.join(carpeta_de_trabajo(), ".claude", "skills"), os.path.join(os.getcwd(), ".claude", "skills")):
-        p = os.path.join(raiz, carpeta, "SKILL.md")
-        if carpeta and os.path.isfile(p):
+def skill_md(skill_folder):
+    """Where a skill's SKILL.md is: in ~/.claude/skills or in the work folder (.claude/skills)."""
+    for root in (SKILLS_DIR, os.path.join(work_folder(), ".claude", "skills"), os.path.join(os.getcwd(), ".claude", "skills")):
+        p = os.path.join(root, skill_folder, "SKILL.md")
+        if skill_folder and os.path.isfile(p):
             return p
     return None
 
 
-def skills_creadas():
-    """Las skills que hay en la compu y no son del kit (las candidatas a sumar a Felia)."""
-    del_kit = {c for _, c in SKILLS_KIT.values() if c} | {"feedback-felia", "ayuda", "preproduccion"}
-    vistas = []
-    for raiz in (CARPETAS_SKILLS, os.path.join(carpeta_de_trabajo(), ".claude", "skills")):
+def created_skills():
+    """The skills on this computer that are not the kit's (candidates to add to Felia)."""
+    kit_skill_folders = {c for _, c in KIT_SKILLS.values() if c} | {"feedback-felia", "ayuda", "preproduccion"}
+    found = []
+    for root in (SKILLS_DIR, os.path.join(work_folder(), ".claude", "skills")):
         try:
-            vistas += [d for d in sorted(os.listdir(raiz)) if d not in del_kit and os.path.isfile(os.path.join(raiz, d, "SKILL.md"))]
+            found += [d for d in sorted(os.listdir(root)) if d not in kit_skill_folders and os.path.isfile(os.path.join(root, d, "SKILL.md"))]
         except OSError:
             pass
-    return list(dict.fromkeys(vistas))
+    return list(dict.fromkeys(found))
 
 
 def _slug(t):
@@ -339,8 +339,8 @@ def _slug(t):
     return re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", t)).strip("-")
 
 
-def asegurar_mis_reglas(p):
-    """Si la skill no tiene la sección «Mis reglas», se agrega al final: ahí va lo que se aprende del feedback de Felia."""
+def ensure_my_rules_section(p):
+    """Appends the «Mis reglas» section if the skill lacks it: that is where Felia's feedback lessons go."""
     t = open(p, encoding="utf-8").read()
     if "## Mis reglas" in t:
         return False
@@ -355,56 +355,56 @@ def skills_cmd(rest):
     if sub_ == "sumar":
         if len(rest) < 2:
             sys.exit('Uso: felia.py skills sumar <carpeta-de-la-skill> "Nombre en Felia"')
-        pedido = rest[1]
-        nombre = " ".join(rest[2:]).strip().strip("«»\"'")[:60]
-        valor = next((v for v in (pedido, pedido.lower(), _slug(pedido)) if skill_md(v)), None)
-        if not valor:   # por el nombre: «Estilo Kallaway» → estilo-kallaway, sin importar mayúsculas
-            valor = next((d for d in skills_creadas() if _slug(d) == _slug(pedido)), None)
-        if _slug(pedido) in SKILLS_KIT or pedido in {c for _, c in SKILLS_KIT.values()}:
-            v = _slug(pedido) if _slug(pedido) in SKILLS_KIT else next(k for k, (_, c) in SKILLS_KIT.items() if c == pedido)
-            sys.exit(f"«{pedido}» ya es del kit: en Felia aparece como «{SKILLS_KIT[v][0]}».")
-        if not valor:
-            otras = skills_creadas()
-            sys.exit(f"No encontré la skill «{pedido}» en {CARPETAS_SKILLS}. Primero hay que crearla (una carpeta con su SKILL.md)."
-                     + (f"\nSkills tuyas que encontré: {', '.join(otras)}" if otras else "\nNo encontré ninguna skill tuya todavía."))
-        if not VALOR_SKILL.match(valor):
-            sys.exit(f"La carpeta de la skill se llama «{valor}»: para Felia tiene que ser en minúsculas, sin espacios ni acentos "
-                     f"(por ejemplo «{_slug(valor)}»). Renombrala y probá de nuevo.")
-        if valor in SKILLS_KIT or valor in {c for _, c in SKILLS_KIT.values()}:
-            sys.exit(f"«{valor}» ya es una skill del kit: ya está en Felia.")
-        m = leer_mis_skills()
-        m[valor] = nombre or m.get(valor) or valor.replace("-", " ").capitalize()
-        guardar_mis_skills(m)
-        md = skill_md(valor)
-        agregada = asegurar_mis_reglas(md)
-        asegurar()
-        ok = pasar_mis_skills()
-        print(f"✔ «{m[valor]}» está en la lista de Felia (en la compu y en el celu). Elegila en «Skill» al revisar un video, "
-              f"o subí con --skill {valor}.")
-        print(f"  El feedback de esos videos va a «Mis reglas» de {md}" + (" (le agregué esa sección al final)." if agregada else "."))
-        print(f"  Tu lista queda guardada en {MIS_SKILLS}: las actualizaciones del kit no la tocan.")
+        requested = rest[1]
+        name = " ".join(rest[2:]).strip().strip("«»\"'")[:60]
+        value = next((v for v in (requested, requested.lower(), _slug(requested)) if skill_md(v)), None)
+        if not value:   # by name: «Estilo Kallaway» → estilo-kallaway, case-insensitive
+            value = next((d for d in created_skills() if _slug(d) == _slug(requested)), None)
+        if _slug(requested) in KIT_SKILLS or requested in {c for _, c in KIT_SKILLS.values()}:
+            v = _slug(requested) if _slug(requested) in KIT_SKILLS else next(k for k, (_, c) in KIT_SKILLS.items() if c == requested)
+            sys.exit(f"«{requested}» ya es del kit: en Felia aparece como «{KIT_SKILLS[v][0]}».")
+        if not value:
+            others = created_skills()
+            sys.exit(f"No encontré la skill «{requested}» en {SKILLS_DIR}. Primero hay que crearla (una carpeta con su SKILL.md)."
+                     + (f"\nSkills tuyas que encontré: {', '.join(others)}" if others else "\nNo encontré ninguna skill tuya todavía."))
+        if not SKILL_VALUE_PATTERN.match(value):
+            sys.exit(f"La carpeta de la skill se llama «{value}»: para Felia tiene que ser en minúsculas, sin espacios ni acentos "
+                     f"(por ejemplo «{_slug(value)}»). Renombrala y probá de nuevo.")
+        if value in KIT_SKILLS or value in {c for _, c in KIT_SKILLS.values()}:
+            sys.exit(f"«{value}» ya es una skill del kit: ya está en Felia.")
+        m = read_my_skills()
+        m[value] = name or m.get(value) or value.replace("-", " ").capitalize()
+        save_my_skills(m)
+        md = skill_md(value)
+        section_added = ensure_my_rules_section(md)
+        ensure_running()
+        ok = push_my_skills()
+        print(f"✔ «{m[value]}» está en la lista de Felia (en la compu y en el celu). Elegila en «Skill» al revisar un video, "
+              f"o subí con --skill {value}.")
+        print(f"  El feedback de esos videos va a «Mis reglas» de {md}" + (" (le agregué esa sección al final)." if section_added else "."))
+        print(f"  Tu lista queda guardada en {MY_SKILLS_FILE}: las actualizaciones del kit no la tocan.")
         if ok is None:
             print("⚠️  La Felia que está prendida es de una versión anterior: cerrala y abrila de nuevo (felia.py cerrar y felia.py abrir).")
     elif sub_ == "sacar":
         if len(rest) < 2:
             sys.exit("Uso: felia.py skills sacar <carpeta-de-la-skill>")
-        m = leer_mis_skills()
+        m = read_my_skills()
         v = rest[1] if rest[1] in m else next((k for k, n in m.items() if _slug(n) == _slug(rest[1]) or k == _slug(rest[1])), None)
         if not v:
             sys.exit(f"«{rest[1]}» no está en tu lista de Felia. Tu lista: {', '.join(m) or 'vacía'}")
         n = m.pop(v)
-        guardar_mis_skills(m)
-        asegurar()
-        pasar_mis_skills()
+        save_my_skills(m)
+        ensure_running()
+        push_my_skills()
         print(f"✔ Saqué «{n}» de la lista de Felia. La skill sigue en tu compu, y los videos que la tenían quedan sin skill elegida.")
     else:
-        for v, (n, c, mia) in todas_las_skills().items():
-            donde = skill_md(c) if c else None
-            print(f"{v:22s} {n}" + (" · TUYA" if mia else "") + (f" → {donde}" if donde else (" (no encontré su SKILL.md)" if mia else "")))
-        print(f"\nTu lista: {MIS_SKILLS}")
-        otras = [d for d in skills_creadas() if d not in leer_mis_skills()]
-        if otras:
-            print(f"Skills tuyas que todavía no están en Felia: {', '.join(otras)}")
+        for v, (n, c, is_own) in all_skills().items():
+            location = skill_md(c) if c else None
+            print(f"{v:22s} {n}" + (" · TUYA" if is_own else "") + (f" → {location}" if location else (" (no encontré su SKILL.md)" if is_own else "")))
+        print(f"\nTu lista: {MY_SKILLS_FILE}")
+        others = [d for d in created_skills() if d not in read_my_skills()]
+        if others:
+            print(f"Skills tuyas que todavía no están en Felia: {', '.join(others)}")
 
 
 def _norm(t):
@@ -412,17 +412,17 @@ def _norm(t):
     return " ".join("".join(c for c in t if c.isalnum() or c == " ").split())
 
 
-def carpeta(nombre):
-    """La carpeta con ese nombre (sin importar mayúsculas ni acentos); si no existe, se crea."""
-    fs = pedir("GET", "/api/folders")
+def folder_id(name):
+    """The id of the folder with that name (ignoring case and accents); creates it if it does not exist."""
+    fs = request("GET", "/api/folders")
     for f in fs:
-        if _norm(f["name"]) == _norm(nombre):
+        if _norm(f["name"]) == _norm(name):
             return f["id"]
-    return pedir("POST", "/api/folders", {"name": nombre})["id"]
+    return request("POST", "/api/folders", {"name": name})["id"]
 
 
-def segmentos(words):
-    """Palabras de transcribir.py → frases cortas con tiempo (para el panel de transcripción de Felia)."""
+def segments(words):
+    """Words from transcribir.py → short timed phrases (for Felia's transcript panel)."""
     out, cur = [], None
     for w in words:
         if cur and (w["start"] - cur["e"] > 0.6 or len(cur["t"].split()) >= 12):
@@ -441,16 +441,16 @@ def segmentos(words):
     return out
 
 
-def transcripcion_de(video, transcripcion, dur):
-    """Las palabras con tiempos del video que se sube. Si la que pasaron no existe o es de otro video, se transcribe este."""
-    if transcripcion and os.path.exists(transcripcion):
-        with open(transcripcion, encoding="utf-8") as f:
+def transcript_for(video, transcript, dur):
+    """The timed words of the uploaded video. If the given transcript is missing or belongs to another video, this one is transcribed."""
+    if transcript and os.path.exists(transcript):
+        with open(transcript, encoding="utf-8") as f:
             words = json.load(f)
         if not words or words[-1]["end"] <= dur + 0.5:
             return words
-        print(f"⚠️  «{transcripcion}» es más larga que el video (seguramente es la del crudo): transcribo el video que subo.", flush=True)
+        print(f"⚠️  «{transcript}» es más larga que el video (seguramente es la del crudo): transcribo el video que subo.", flush=True)
     else:
-        print(f"… no encontré «{transcripcion}»: transcribo el video que subo.", flush=True)
+        print(f"… no encontré «{transcript}»: transcribo el video que subo.", flush=True)
     with tempfile.TemporaryDirectory() as td:
         subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "transcribir.py"), video, "--salida", td],
                        check=True, stdout=subprocess.DEVNULL)
@@ -458,128 +458,130 @@ def transcripcion_de(video, transcripcion, dur):
             return json.load(f)
 
 
-def subir(video, titulo, nombre_carpeta, estado, fps, skill, transcripcion, codigo=""):
+def upload(video, title, folder_name, status, fps, skill, transcript, code=""):
     if not os.path.exists(video):
         sys.exit(f"No encuentro el video «{video}»")
-    asegurar()
-    if skill and skill not in todas_las_skills():
-        sys.exit(f"La skill «{skill}» no está en Felia. Usá una de estas: {', '.join(todas_las_skills())}. "
+    ensure_running()
+    if skill and skill not in all_skills():
+        sys.exit(f"La skill «{skill}» no está en Felia. Usá una de estas: {', '.join(all_skills())}. "
                  f"Si es una skill que creó la persona, primero sumala: felia.py skills sumar {skill} \"Nombre\"")
-    # todo lo que puede fallar se prepara ANTES de crear el video en Felia: así nunca queda uno a medias ni duplicado
+    # everything that can fail is prepared BEFORE creating the video in Felia: never a half-made or duplicate one
     info = json.loads(subprocess.run([ff.ffprobe(), "-v", "error", "-select_streams", "v:0", "-show_entries",
                                       "stream=width,height:format=duration", "-of", "json", video],
                                      capture_output=True, text=True, encoding="utf-8", errors="replace", check=True).stdout)
     w, h = info["streams"][0]["width"], info["streams"][0]["height"]
     dur = float(info["format"]["duration"])
-    cambios = {}
-    if estado:
-        cambios["status"] = estado
+    changes = {}
+    if status:
+        changes["status"] = status
     if skill:
-        cambios["skill"] = skill
-    if codigo:
-        cambios["code"] = codigo
-    if transcripcion:
-        cambios["tx"] = {"segments": segmentos(transcripcion_de(video, transcripcion, dur))}
-    with tempfile.TemporaryDirectory() as td:   # miniatura: un cuadro del primer segundo
+        changes["skill"] = skill
+    if code:
+        changes["code"] = code
+    if transcript:
+        changes["tx"] = {"segments": segments(transcript_for(video, transcript, dur))}
+    with tempfile.TemporaryDirectory() as td:   # thumbnail: a frame from the first second
         jpg = os.path.join(td, "t.jpg")
         subprocess.run([ff.ffmpeg(), "-v", "error", "-y", "-ss", "0.6", "-i", video, "-frames:v", "1", "-vf", "scale=480:-2", jpg], check=True)
         with open(jpg, "rb") as f:
-            miniatura = f.read()
-    fid = carpeta(nombre_carpeta) if nombre_carpeta else None
-    vid = pedir("POST", "/api/upload/start", {"title": titulo, "type": "video/mp4", "duration": dur, "w": w, "h": h,
+            thumbnail = f.read()
+    fid = folder_id(folder_name) if folder_name else None
+    vid = request("POST", "/api/upload/start", {"title": title, "type": "video/mp4", "duration": dur, "w": w, "h": h,
                                               "fps": fps, "folder": fid, "cam": False, "camIn": False})["vid"]
     try:
-        up = pedir("POST", f"/api/upload/open?vid={vid}&type=video/mp4", {})["uploadId"]
-        partes = []
+        up = request("POST", f"/api/upload/open?vid={vid}&type=video/mp4", {})["uploadId"]
+        parts = []
         with open(video, "rb") as f:
             n = 1
             while True:
-                trozo = f.read(PARTE)
-                if not trozo:
+                chunk = f.read(PART_SIZE)
+                if not chunk:
                     break
-                r = pedir("PUT", f"/api/upload/part?vid={vid}&uploadId={urllib.parse.quote(up)}&n={n}", crudo=trozo,
-                          tipo="application/octet-stream")
-                partes.append({"partNumber": r.get("partNumber", n), "etag": r.get("etag")})
+                r = request("PUT", f"/api/upload/part?vid={vid}&uploadId={urllib.parse.quote(up)}&n={n}", raw=chunk,
+                          content_type="application/octet-stream")
+                parts.append({"partNumber": r.get("partNumber", n), "etag": r.get("etag")})
                 n += 1
-        link = pedir("POST", "/api/upload/finish", {"vid": vid, "uploadId": up, "parts": partes, "kind": "v"})["url"]
-        pedir("PUT", f"/api/thumb/{vid}", crudo=miniatura, tipo="image/jpeg")
-        if cambios:
-            pedir("PATCH", f"/api/meta/{vid}", cambios)
+        link = request("POST", "/api/upload/finish", {"vid": vid, "uploadId": up, "parts": parts, "kind": "v"})["url"]
+        request("PUT", f"/api/thumb/{vid}", raw=thumbnail, content_type="image/jpeg")
+        if changes:
+            request("PATCH", f"/api/meta/{vid}", changes)
     except BaseException:
-        try:   # si se cortó a la mitad, se saca de Felia: al reintentar no queda duplicado
-            pedir("POST", "/api/videos/bulk", {"vids": [vid], "action": "delete"})
+        try:   # if it broke halfway, remove it from Felia: retrying leaves no duplicate
+            request("POST", "/api/videos/bulk", {"vids": [vid], "action": "delete"})
         except BaseException:
             pass
         raise
-    print(json.dumps({"vid": vid, "link": link, "carpeta": nombre_carpeta or None, "estado": estado or None, "skill": skill or None}, ensure_ascii=False))
+    print(json.dumps({"vid": vid, "link": link, "carpeta": folder_name or None, "estado": status or None, "skill": skill or None}, ensure_ascii=False))
 
 
-def esperar(estados, desde_ahora=True, cada=10):
-    """Se queda mirando Felia hasta que un video pase a uno de esos estados (por ejemplo «hacer de nuevo») y lo dice.
-    Para que tu Claude trabaje con los botones de Felia: lo corre en segundo plano y, cuando termina, hace lo que pediste."""
-    asegurar()
-    # también las piezas del Estudio (historias y carruseles): allá los estados se escriben con guion bajo
-    est_estados = {e.replace(" ", "_") for e in estados}
+def wait_for_status(statuses, from_now=True, interval=10):
+    """Watches Felia until a video moves to one of those statuses (for example «hacer de nuevo») and prints it.
 
-    def piezas():
+    Lets Claude work with Felia's buttons: it runs this in the background and, when it returns, does what was asked.
+    """
+    ensure_running()
+    # Estudio pieces too (stories and carousels): there the statuses are written with underscores
+    studio_statuses = {e.replace(" ", "_") for e in statuses}
+
+    def studio_pieces():
         try:
-            return pedir("GET", "/api/est/piezas").get("piezas") or []
-        except SystemExit:   # una Felia vieja, sin Estudio
+            return request("GET", "/api/est/piezas").get("piezas") or []
+        except SystemExit:   # an old Felia, without Estudio
             return []
 
-    antes = {} if not desde_ahora else {v["vid"]: v.get("status") for v in pedir("GET", "/api/videos")}
-    antes_est = {} if not desde_ahora else {p["id"]: p.get("estado") for p in piezas()}
+    previous = {} if not from_now else {v["vid"]: v.get("status") for v in request("GET", "/api/videos")}
+    previous_studio = {} if not from_now else {p["id"]: p.get("estado") for p in studio_pieces()}
     while True:
-        for v in pedir("GET", "/api/videos"):
+        for v in request("GET", "/api/videos"):
             s = v.get("status")
-            if s in estados and antes.get(v["vid"]) != s:
+            if s in statuses and previous.get(v["vid"]) != s:
                 print(json.dumps({"vid": v["vid"], "estado": s, "titulo": v.get("title"), "link": f"{BASE}/v/{v['vid']}",
                                   "comentarios": v.get("comments", 0)}, ensure_ascii=False), flush=True)
                 return
-            antes[v["vid"]] = s
-        for p in piezas():
+            previous[v["vid"]] = s
+        for p in studio_pieces():
             s = p.get("estado")
-            if s in est_estados and antes_est.get(p["id"]) != s:
+            if s in studio_statuses and previous_studio.get(p["id"]) != s:
                 print(json.dumps({"pieza": p["id"], "estado": s.replace("_", " "), "tipo": p.get("tipo"), "titulo": p.get("titulo"),
                                   "link": f"{BASE}/estudio#/pieza/{p['id']}",
                                   "siguiente": f"estudio.py ver {p['id']} y después estudio.py version {p['id']} <config>"}, ensure_ascii=False), flush=True)
                 return
-            antes_est[p["id"]] = s
-        time.sleep(cada)
+            previous_studio[p["id"]] = s
+        time.sleep(interval)
 
 
-def lista():
-    asegurar()
-    for v in pedir("GET", "/api/videos"):
+def list_videos():
+    ensure_running()
+    for v in request("GET", "/api/videos"):
         print(f"{v['vid']}  {v.get('status') or 'sin estado':15s} {v.get('comments', 0):3d} coment.  {v['title']}  →  {BASE}/v/{v['vid']}")
 
 
-def feedback(args, todos):
-    asegurar()
+def feedback(args, include_resolved):
+    ensure_running()
     vid = re.search(r"([a-f0-9]{10})", args[0]).group(1)
     out = args[1] if len(args) > 1 else f"felia_feedback_{vid}"
     os.makedirs(out, exist_ok=True)
     from PIL import Image, ImageDraw, ImageFont
-    meta = pedir("GET", f"/api/meta/{vid}")
+    meta = request("GET", f"/api/meta/{vid}")
     fps = meta.get("fps") or 30
     tc = lambda s: "%02d:%02d:%02d:%02d" % (int(s) // 3600, int(s) // 60 % 60, int(s) % 60, int((s % 1) * fps + 1e-6))
-    coms = sorted(meta.get("comments") or [], key=lambda c: c["t"])
-    if not todos:
-        coms = [c for c in coms if not c.get("resolved")]
+    comments = sorted(meta.get("comments") or [], key=lambda c: c["t"])
+    if not include_resolved:
+        comments = [c for c in comments if not c.get("resolved")]
 
     def frame(t, path):
-        for tt in (t, max(0, t - 0.3), max(0, t - 1.0)):   # un comentario justo al final no tiene cuadro: se prueba antes
+        for tt in (t, max(0, t - 0.3), max(0, t - 1.0)):   # a comment right at the end has no frame: try earlier
             r = subprocess.run([ff.ffmpeg(), "-v", "error", "-y", "-ss", f"{tt:.3f}", "-i", f"{BASE}/raw/{vid}", "-frames:v", "1", path], capture_output=True)
             if r.returncode == 0 and os.path.exists(path):
                 return
         Image.new("RGB", (640, 360), "black").save(path)
 
-    def shapes(img, lista_):
+    def shapes(img, strokes):
         d = ImageDraw.Draw(img)
         W, H = img.size
         lw = max(4, int(W * 0.004))
         P = lambda x, y: (x * W, y * H)
-        for s in lista_:
+        for s in strokes:
             col = s.get("color", "#22C55E")
             if s["tool"] == "pen" and s.get("pts"):
                 d.line([P(*p) for p in s["pts"]], fill=col, width=lw, joint="curve")
@@ -594,7 +596,7 @@ def feedback(args, todos):
                 d.polygon([(c, e), (c - L * math.cos(an - .45), e - L * math.sin(an - .45)), (c - L * math.cos(an + .45), e - L * math.sin(an + .45))], fill=col)
             elif s["tool"] == "text":
                 try:
-                    f = ImageFont.truetype(ff.fuente("Poppins-SemiBold"), int(H * 0.045))
+                    f = ImageFont.truetype(ff.font("Poppins-SemiBold"), int(H * 0.045))
                 except SystemExit:
                     f = None
                 d.text(P(s["x1"], s["y1"] - 0.04), s.get("text", ""), fill=col, font=f, stroke_width=3, stroke_fill="black")
@@ -608,21 +610,21 @@ def feedback(args, todos):
         d.ellipse([x - 4, y - 4, x + 4, y + 4], fill="white")
 
     sk = meta.get("skill")
-    n_sk, c_sk, mia = todas_las_skills().get(sk, (None, None, False))
+    n_sk, c_sk, is_own = all_skills().get(sk, (None, None, False))
     if not sk:
-        aprende = "sin elegir"
+        learns = "sin elegir"
     elif sk == "otro":
-        aprende = "otra (preguntale a la persona en qué skill guardar las reglas)"
+        learns = "otra (preguntale a la persona en qué skill guardar las reglas)"
     elif not c_sk:
-        aprende = f"«{sk}», que ya no está en la lista de Felia (preguntale a la persona en qué skill guardar las reglas)"
+        learns = f"«{sk}», que ya no está en la lista de Felia (preguntale a la persona en qué skill guardar las reglas)"
     else:
-        donde = skill_md(c_sk)
-        aprende = (f"{'tu skill' if mia else 'skill'} {c_sk} («{n_sk}»): las reglas van a «Mis reglas» de "
-                   + (donde or f"~/.claude/skills/{c_sk}/SKILL.md (no encontré ese archivo: preguntale a la persona dónde está su skill)"))
+        location = skill_md(c_sk)
+        learns = (f"{'tu skill' if is_own else 'skill'} {c_sk} («{n_sk}»): las reglas van a «Mis reglas» de "
+                   + (location or f"~/.claude/skills/{c_sk}/SKILL.md (no encontré ese archivo: preguntale a la persona dónde está su skill)"))
     md = [f"# Feedback de \"{meta.get('title')}\" ({BASE}/v/{vid})",
-          f"{len(coms)} comentario(s){'' if todos else ' sin resolver'} · {fps} fps",
-          f"Skill que aprende: {aprende} · Estado: {meta.get('status') or 'sin estado'}", ""]
-    for i, c in enumerate(coms, 1):
+          f"{len(comments)} comentario(s){'' if include_resolved else ' sin resolver'} · {fps} fps",
+          f"Skill que aprende: {learns} · Estado: {meta.get('status') or 'sin estado'}", ""]
+    for i, c in enumerate(comments, 1):
         t = c["t"] if c.get("out") is None else c["t"] + min(0.5, (c["out"] - c["t"]) / 2)
         img_path = os.path.join(out, f"{i:02d}_{tc(c['t']).replace(':', '-')}.jpg")
         frame(t, img_path)
@@ -653,85 +655,85 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     cmd, rest = sys.argv[1], sys.argv[2:]
     if cmd == "abrir":
-        asegurar(navegador=True)
+        ensure_running(open_browser=True)
     elif cmd == "levantar":
-        asegurar()
+        ensure_running()
     elif cmd == "compilar":
-        compilar()
+        build()
     elif cmd == "cerrar":
-        cerrar()
+        stop()
     elif cmd == "subir":
         ap = argparse.ArgumentParser(prog="felia.py subir")
         ap.add_argument("video"); ap.add_argument("--titulo", required=True); ap.add_argument("--carpeta", default="")
         ap.add_argument("--estado", default="revisar"); ap.add_argument("--fps", type=int, default=25)
         ap.add_argument("--skill", default=""); ap.add_argument("--transcripcion", default=""); ap.add_argument("--codigo", default="")
         a = ap.parse_args(rest)
-        subir(a.video, a.titulo, a.carpeta, a.estado, a.fps, a.skill, a.transcripcion, a.codigo)
+        upload(a.video, a.titulo, a.carpeta, a.estado, a.fps, a.skill, a.transcripcion, a.codigo)
     elif cmd == "lista":
-        lista()
+        list_videos()
     elif cmd == "feedback":
         feedback([x for x in rest if not x.startswith("--")], "--todos" in rest)
     elif cmd == "skills":
         skills_cmd(rest)
     elif cmd == "esperar":
-        quiero = [x for x in rest if not x.startswith("--")] or ["hacer de nuevo"]
-        esperar(set(quiero))
+        wanted = [x for x in rest if not x.startswith("--")] or ["hacer de nuevo"]
+        wait_for_status(set(wanted))
     elif cmd == "celu":
         sub_ = rest[0] if rest else "estado"
         if sub_ == "prender":
-            celu.prender(navegador="--sin-navegador" not in rest, nuevo="--codigo-nuevo" in rest)
+            celu.start(open_browser="--sin-navegador" not in rest, new_code="--codigo-nuevo" in rest)
         elif sub_ == "apagar":
-            celu.apagar()
+            celu.stop()
         else:
-            celu.estado()
+            celu.status()
     elif cmd == "papelera":
-        asegurar()
-        datos = pedir("GET", "/api/papelera")
-        if not datos["videos"]:
+        ensure_running()
+        trash = request("GET", "/api/papelera")
+        if not trash["videos"]:
             print("La papelera está vacía.")
-        for v in datos["videos"]:
+        for v in trash["videos"]:
             print(f"{v['vid']}  borrado {v['papelera'][:10]} · {v.get('comments', 0)} coment.  {v['title']}")
-        if datos.get("vaciados"):
-            print(f"(se borraron del todo {datos['vaciados']} que llevaban más de {datos['dias']} días)")
+        if trash.get("vaciados"):
+            print(f"(se borraron del todo {trash['vaciados']} que llevaban más de {trash['dias']} días)")
     elif cmd == "recuperar":
-        asegurar()
+        ensure_running()
         vids = [m.group(1) for x in rest for m in [re.search(r"([a-f0-9]{10})", x)] if m]
         if not vids:
             sys.exit("Decime qué video recuperar: felia.py recuperar <id o link> (los ves con felia.py papelera)")
-        r = pedir("POST", "/api/videos/bulk", {"vids": vids, "action": "restore"})
+        r = request("POST", "/api/videos/bulk", {"vids": vids, "action": "restore"})
         print(f"✔ {r['n']} video(s) de vuelta en la biblioteca" if r["n"] else "Ninguno de esos videos estaba en la papelera")
     elif cmd == "respaldo":
         sub_ = rest[0] if rest else "lista"
         if sub_ == "hacer":
-            carpeta, manifiesto = respaldo.hacer()
-            print(f"✔ Copia hecha: {carpeta} ({len(manifiesto['objetos'])} objetos)")
+            backup_folder, manifest = respaldo.create()
+            print(f"✔ Copia hecha: {backup_folder} ({len(manifest['objetos'])} objetos)")
         elif sub_ == "restaurar":
             if len(rest) < 2:
                 sys.exit("Decime qué copia: felia.py respaldo restaurar <copia> (las ves con felia.py respaldo lista)")
-            copia = rest[1] if os.path.isdir(rest[1]) else os.path.join(respaldo.CARPETA_RESPALDOS, rest[1])
-            if not os.path.isfile(os.path.join(copia, respaldo.MANIFIESTO)):
+            backup = rest[1] if os.path.isdir(rest[1]) else os.path.join(respaldo.BACKUPS_DIR, rest[1])
+            if not os.path.isfile(os.path.join(backup, respaldo.MANIFEST_FILE)):
                 sys.exit(f"No encontré la copia «{rest[1]}» (las ves con felia.py respaldo lista)")
-            claves = [rest[i + 1] for i, x in enumerate(rest) if x == "--clave" and i + 1 < len(rest)]
-            antes, _ = respaldo.hacer(motivo=f"antes de restaurar {os.path.basename(copia)}")
-            print(f"✔ Copié lo de ahora en {antes} (para deshacer: felia.py respaldo restaurar {os.path.basename(antes)})")
-            cerrar()
+            keys = [rest[i + 1] for i, x in enumerate(rest) if x == "--clave" and i + 1 < len(rest)]
+            pre_restore_backup, _ = respaldo.create(reason=f"antes de restaurar {os.path.basename(backup)}")
+            print(f"✔ Copié lo de ahora en {pre_restore_backup} (para deshacer: felia.py respaldo restaurar {os.path.basename(pre_restore_backup)})")
+            stop()
             try:
-                repuestos = respaldo.reponer(copia, claves or None)
+                restored = respaldo.restore(backup, keys or None)
             finally:
-                asegurar()
-            print(f"✔ Repuse {len(repuestos)} objeto(s) de la copia {os.path.basename(copia)}")
+                ensure_running()
+            print(f"✔ Repuse {len(restored)} objeto(s) de la copia {os.path.basename(backup)}")
         else:
-            respaldo.lista()
+            respaldo.list_backups()
     elif cmd == "sandbox":
         import felia_sandbox
         sys.exit(felia_sandbox.main(rest))
     elif cmd in ("responder", "resolver"):
-        asegurar()
+        ensure_running()
         vid = re.search(r"([a-f0-9]{10})", rest[0]).group(1)
         if cmd == "responder":
-            pedir("POST", f"/api/reply/{vid}", {"cid": rest[1], "name": "Claude", "text": rest[2]})
+            request("POST", f"/api/reply/{vid}", {"cid": rest[1], "name": "Claude", "text": rest[2]})
         else:
-            pedir("POST", f"/api/resolve/{vid}", {"cid": rest[1], "resolved": True, "name": "Claude"})
+            request("POST", f"/api/resolve/{vid}", {"cid": rest[1], "resolved": True, "name": "Claude"})
         print("✔ listo")
     else:
         sys.exit(__doc__)

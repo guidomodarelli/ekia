@@ -1,4 +1,4 @@
-"""Tests for ff.carpeta_del_kit: the kit has to work wherever its folder lives (it moved from ~/editar-con-ia to ~/ekia).
+"""Tests for ff.kit_folder: the kit has to work wherever its folder lives (it moved from ~/editar-con-ia to ~/ekia).
 
 Run with the kit's Python: python -m unittest discover -s herramientas/tests
 """
@@ -17,7 +17,7 @@ def kit_root_seen_from(tools_dir, extra_env=None):
     """Imports ff from `tools_dir` in a fresh interpreter and returns the kit root it computed."""
     env = {key: value for key, value in os.environ.items() if key != "EKIA_HOME"}
     env.update(extra_env or {})
-    result = subprocess.run([sys.executable, "-c", "import ff; print(ff.EIA); print(ff.FELIA)"], cwd=tools_dir, env=env,
+    result = subprocess.run([sys.executable, "-c", "import ff; print(ff.KIT_DIR); print(ff.FELIA)"], cwd=tools_dir, env=env,
                             capture_output=True, text=True, check=True)
     return result.stdout.splitlines()
 
@@ -108,7 +108,7 @@ class KitBunTests(unittest.TestCase):
         self.assertIn(f"corré «{self.expected_bun} install»", stdout)
 
     def test_the_kit_node_goes_first_in_the_path_and_then_its_bun(self):
-        code = "import os; print(*ff.entorno()['PATH'].split(os.pathsep)[:2], os.path.dirname(ff.node()), sep='\\n')"
+        code = "import os; print(*ff.environment()['PATH'].split(os.pathsep)[:2], os.path.dirname(ff.node()), sep='\\n')"
         _, stdout, _ = run_in_kit(self.tools_dir, code)
         node_dir, bun_dir, expected_node_dir = stdout.splitlines()
         self.assertEqual(os.path.normcase(node_dir), os.path.normcase(expected_node_dir))

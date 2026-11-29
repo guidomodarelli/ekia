@@ -1,6 +1,6 @@
-"""Mide el desfase de cada clip de A2 (invitados) contra A1 (cámara general) en una secuencia de un .prproj
-y escribe una COPIA del proyecto con los in-points de audio de A2 corregidos (precisión sub-cuadro).
-Uso: python3 fixsync.py <proyecto.prproj> "<secuencia>" <salida.prproj> [--dry]"""
+"""Measures the offset of each A2 clip (guests) against A1 (main camera) in a sequence of a .prproj
+and writes a COPY of the project with A2's audio in-points corrected (sub-frame precision).
+Usage: python3 fixsync.py <project.prproj> "<sequence>" <output.prproj> [--dry]"""
 import sys, re, json, gzip, subprocess, collections, numpy as np, xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 F = __import__('imageio_ffmpeg').get_ffmpeg_exe(); TPS = 254016000000; SR = 16000
@@ -30,7 +30,7 @@ def load(path, t, d):
     return np.frombuffer(r, np.float32)
 def env(x, h=16):
     n = len(x) // h; e = np.sqrt((x[:n * h].reshape(n, h) ** 2).mean(1) + 1e-10); e = np.convolve(e, np.ones(8) / 8, 'same'); e = np.log(e); return e - e.mean()
-def lag(a, b, m=400):   # ms; >0 = b (A2) llega tarde respecto de a (A1)
+def lag(a, b, m=400):   # ms; >0 = b (A2) arrives late relative to a (A1)
     ea, eb = env(a), env(b); n = min(len(ea), len(eb)); best = (-2, 0)
     for k in range(-m, m + 1):
         x = ea[max(0, -k):n - max(0, k)]; y = eb[max(0, k):n + min(0, k)]
@@ -39,7 +39,7 @@ def lag(a, b, m=400):   # ms; >0 = b (A2) llega tarde respecto de a (A1)
     return best[1], best[0]
 def measure(b):
     if not b['path'] or b['rate'] != 1: return None
-    # tramo común con A1 (hasta 30 s)
+    # span shared with A1 (up to 30 s)
     for a in A1:
         s, e = max(a['start'], b['start']), min(a['end'], b['end'])
         if e - s < 1.5 or not a['path']: continue
@@ -55,7 +55,7 @@ print('A2 clips', len(A2), 'medidos', len(res), 'confiables', len(good))
 lags = np.array([r['lag_ms'] for r in good]); print('desfase ms: mediana %.0f  min %d  max %d' % (np.median(lags), lags.min(), lags.max()))
 for r in sorted(res, key=lambda r: r['start'])[::max(1, len(res) // 25)]: print('  %7.1f s  %4d ms  corr %.2f' % (r['start'], r['lag_ms'], r['corr']))
 if DRY: sys.exit()
-# corregir: los poco confiables toman la mediana de sus vecinos confiables
+# correct: unreliable ones take the median of their reliable neighbors
 gs = sorted(good, key=lambda r: r['start'])
 def fix_for(r):
     if r['corr'] >= 0.6: return r['lag_ms']
@@ -69,7 +69,7 @@ shared = [c for c in shifts if uses[c] > 1]; print('clips compartidos', len(shar
 out = raw; n = 0
 for cid, ms in shifts.items():
     if abs(ms) < 1: continue
-    dt = round(ms / 1000 * TPS)   # A2 llega tarde -> adelantar su in-point
+    dt = round(ms / 1000 * TPS)   # A2 arrives late -> move its in-point earlier
     m = re.search(r'<(\w+) ObjectID="%s"[^>]*>' % cid, out); a = m.start(); b = out.index('</%s>' % m.group(1), a)
     blk = out[a:b]
     nb = re.sub(r'(<InPoint>)(-?\d+)(</InPoint>)', lambda q: q.group(1) + str(int(q.group(2)) + dt) + q.group(3), blk, count=1)

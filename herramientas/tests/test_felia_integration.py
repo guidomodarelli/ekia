@@ -133,10 +133,10 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertEqual(first_external_script, "/comun.js")
         self.assertNotIn('type="module"', head)
 
-        status, content_type, comun = self.server.fetch_text("/comun.js")
+        status, content_type, common_script = self.server.fetch_text("/comun.js")
         self.assertEqual(status, 200)
         self.assertIn("javascript", content_type)
-        self.assertNotRegex(comun, r"(?m)^\s*(import|export)\b")   # a classic script, it runs before the inline ones
+        self.assertNotRegex(common_script, r"(?m)^\s*(import|export)\b")   # a classic script, it runs before the inline ones
         for route in ("/", "/lite", "/preproduccion", "/escala", "/estudio"):
             with self.subTest(route=route):
                 status, _, page = self.server.fetch_text(route)
@@ -145,7 +145,7 @@ class FeliaPromisesTests(unittest.TestCase):
                 self.assertIn('src="/comun.js"', page)
 
     def test_the_removed_links_and_youtube_features_are_gone(self):
-        """Enlaces y YouTube se sacaron de Felia: sus rutas de la API responden 404 y ninguna página los ofrece."""
+        """Links and YouTube were removed from Felia: their API routes answer 404 and no page offers them."""
         for method, path in (("GET", "/api/yt"), ("POST", "/api/yt"), ("GET", "/api/links"), ("POST", "/api/links"), ("GET", "/api/enlaces-config")):
             with self.subTest(method=method, path=path):
                 status, body = self.server.request(method, path, {} if method == "POST" else None)
@@ -156,13 +156,13 @@ class FeliaPromisesTests(unittest.TestCase):
                 self.assertEqual(status, 404)
         vid = self.new_video("Sin enlaces")
         for route in ("/", "/lite", "/preproduccion", "/escala", "/estudio", f"/v/{vid}", "/app.js", "/menu.js"):
-            with self.subTest(page=route):   # app.js arma el menú de la cuenta y menu.js el ☰ de la revisión
+            with self.subTest(page=route):   # app.js builds the account menu and menu.js the review's ☰
                 _, _, page = self.server.fetch_text(route)
                 self.assertNotIn("/enlaces", page)
                 self.assertNotIn("/youtube", page)
 
     def test_simultaneous_comments_are_all_kept(self):
-        """README: «Nada se pisa»: comentarios que llegan a la vez desde la compu, el celu y Claude."""
+        """README: «Nada se pisa»: comments arriving at once from the computer, the phone and Claude."""
         vid = self.new_video("Comentarios a la vez")
 
         def comment(number):
@@ -175,7 +175,7 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertEqual(texts, sorted(f"comentario {number}" for number in range(SIMULTANEOUS_COMMENTS)))
 
     def test_a_deleted_video_goes_to_the_trash_and_comes_back(self):
-        """README: «Papelera de 30 días»: borrar no es para siempre."""
+        """README: «Papelera de 30 días»: deleting is not forever."""
         vid = self.new_video("Para la papelera")
         status, body = self.server.request("DELETE", f"/api/videos/{vid}")
         self.assertEqual((status, body.get("papelera"), body.get("dias")), (200, True, 30), body)
@@ -187,11 +187,11 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertNotIn(vid, json.dumps(trash))
 
     def test_a_script_edited_in_the_meantime_is_not_overwritten(self):
-        """README: «Guiones sin pisotones»: si Claude guardó en el medio, la página recibe 409 con la versión de ahora."""
+        """README: «Guiones sin pisotones»: if Claude saved in the meantime, the page gets 409 with the current version."""
         script = {"titulo": "Guion de prueba", "ganchos": [{"dice": "Esto cambia todo"}], "partes": [{"texto": "Primera parte"}]}
         status, created = self.server.request("PUT", f"/api/pre/guiones/{SCRIPT_ID}", script)
         self.assertEqual(status, 200, created)
-        page_base = created["editado"]   # lo que la página tenía cuando abrió el guion
+        page_base = created["editado"]   # what the page had when it opened the script
 
         status, claude_edit = self.server.request("POST", f"/api/pre/guiones/{SCRIPT_ID}", {"partes": ["Lo corrigió Claude"], "editado_base": page_base})
         self.assertEqual(status, 200, claude_edit)
@@ -202,13 +202,13 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertEqual(conflict["guion"]["partes"][0]["texto"], "Lo corrigió Claude")
 
     def test_zz_a_backup_brings_back_a_deleted_comment(self):
-        """README: «Copia de seguridad diaria» y restaurar. Corre última: apaga y prende la Felia de prueba."""
+        """README: «Copia de seguridad diaria» and restoring. Runs last: it stops and starts the test Felia."""
         vid = self.new_video("Para el respaldo")
         status, _ = self.server.request("POST", f"/api/comment/{vid}", {"name": "Guido", "text": "esto no se pierde", "t": 1})
         self.assertEqual(status, 200)
         [saved_comment] = self.comments_of(vid)
         backups = os.path.join(self.workspace, "respaldos")
-        backup_folder, manifest = respaldo.hacer(self.server.data_folder, backups, motivo="test")
+        backup_folder, manifest = respaldo.create(self.server.data_folder, backups, reason="test")
         meta_key = f"m/{vid}.json"
         self.assertIn(meta_key, [item["clave"] for item in manifest["objetos"]])
 
@@ -217,7 +217,7 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertEqual(self.comments_of(vid), [])
 
         self.server.stop()   # restoring needs Felia off: another wrangler in the same folder breaks its build
-        restored = respaldo.reponer(backup_folder, [meta_key], carpeta_felia=self.server.folder, carpeta_datos=self.server.data_folder)
+        restored = respaldo.restore(backup_folder, [meta_key], felia_dir=self.server.folder, data_dir=self.server.data_folder)
         self.assertEqual(restored, [meta_key])
         self.server.start()
         self.assertEqual([comment["text"] for comment in self.comments_of(vid)], ["esto no se pierde"])

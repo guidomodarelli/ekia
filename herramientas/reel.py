@@ -29,18 +29,18 @@ DEFAULTS = {"hook_y": 330, "hook_size": 64, "hook_tracking": -50, "hook_color": 
 
 
 def font(name, size):
-    return ImageFont.truetype(ff.fuente("Poppins-" + name), size)
+    return ImageFont.truetype(ff.font("Poppins-" + name), size)
 
 
 def draw_tracked(d, x, y, text, f, tracking, fill):
-    """Texto con separación entre letras (tracking en milésimas de em, como en Premiere)."""
+    """Text with letter spacing (tracking in thousandths of an em, as in Premiere)."""
     extra = tracking / 1000 * f.size
     for i, ch in enumerate(text):
         d.text((x + d.textlength(text[:i], font=f) + i * extra, y), ch, font=f, fill=fill)
 
 
 def draw_hook(img, cfg):
-    """Gancho: Poppins Medium, la palabra clave en Bold con una línea de color detrás (centrada en la base)."""
+    """Hook: Poppins Medium, the key word in Bold with a color bar behind it (centered on the baseline)."""
     d = ImageDraw.Draw(img)
     size, boxed, tr = cfg["hook_size"], cfg["boxed"], cfg["hook_tracking"]
     reg, bold = font("Medium", size), font("Bold", size)
@@ -53,7 +53,7 @@ def draw_hook(img, cfg):
         parts, x, words = [], 0, line.split(" ")
         for i, word in enumerate(words):
             key = word.startswith("*")
-            word = word.replace("*", "")   # también si tiene un signo pegado: *querés*?
+            word = word.replace("*", "")   # also when punctuation is attached: *querés*?
             f = bold if key else reg
             txt = word + (" " if i < len(words) - 1 else "")
             parts.append((txt, word, f, x, key))
@@ -67,7 +67,7 @@ def draw_hook(img, cfg):
                             radius=int(size * 0.4), fill=(0, 0, 0) if dark else (255, 255, 255))
     for li, (parts, lw) in enumerate(layouts):
         y, x0 = top + li * line_h, (W - lw) / 2
-        for txt, word, f, x, key in parts:   # primero la línea de color: va DETRÁS del texto, nunca lo tacha
+        for txt, word, f, x, key in parts:   # the color bar first: it goes BEHIND the text, never strikes it through
             if key:
                 base = y + f.getbbox("n")[3]
                 ly = base - 0.27 * size
@@ -78,7 +78,7 @@ def draw_hook(img, cfg):
 
 
 def draw_word(img, word, cfg):
-    """Subtítulo de UNA palabra, centrado, Poppins Medium blanca, sin caja."""
+    """ONE-word subtitle, centered, white Poppins Medium, no box."""
     size, d, y = cfg["sub_size"], ImageDraw.Draw(img), cfg["sub_y"]
     if cfg["sub_boxed"]:
         f = font("Bold", size)
@@ -93,8 +93,8 @@ def draw_word(img, word, cfg):
         draw_tracked(d, (W - w) / 2, y, word, f, tr, (255, 255, 255))
 
 
-def palabras(cfg, dur):
-    """Los subtítulos usan los tiempos del video que se renderiza. Con la transcripción del crudo, en un video cortado, quedarían corridos."""
+def load_words(cfg, dur):
+    """Subtitles use the timings of the video being rendered. With the raw footage's transcript, a cut video would drift."""
     if cfg.get("words"):
         with open(cfg["words"], encoding="utf-8") as f:
             words = json.load(f)
@@ -118,8 +118,8 @@ def main(cfg_path):
     cfg = {**DEFAULTS, **json.load(open(cfg_path, encoding="utf-8"))}
     if os.path.abspath(cfg["output"]) == os.path.abspath(cfg["input"]):
         sys.exit("El archivo de salida no puede ser el original: usá un nombre nuevo (ej. reel_v1.mp4)")
-    dur = ff.duracion(cfg["input"])
-    words = palabras(cfg, dur)
+    dur = ff.duration(cfg["input"])
+    words = load_words(cfg, dur)
     base = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     if cfg.get("hook"):
         draw_hook(base, cfg)
@@ -149,11 +149,11 @@ def main(cfg_path):
     proc.wait()
     if proc.returncode:
         sys.exit("ffmpeg falló al renderizar")
-    junto = os.path.splitext(cfg["output"])[0] + ".words.json"   # la transcripción del reel, para subirlo a Felia
-    with open(junto, "w", encoding="utf-8") as f:
+    words_path = os.path.splitext(cfg["output"])[0] + ".words.json"   # the reel's transcript, for uploading it to Felia
+    with open(words_path, "w", encoding="utf-8") as f:
         json.dump(words, f, ensure_ascii=False, indent=1)
     print("✔", os.path.abspath(cfg["output"]))
-    print("✔", os.path.abspath(junto), "(para felia.py subir --transcripcion)")
+    print("✔", os.path.abspath(words_path), "(para felia.py subir --transcripcion)")
 
 
 if __name__ == "__main__":
