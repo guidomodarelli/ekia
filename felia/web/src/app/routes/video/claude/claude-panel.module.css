@@ -320,17 +320,17 @@
   background: var(--c);
 }
 
-.attentive_pedido > i,
-.attentive_trabajando > i {
+.attentive_requested > i,
+.attentive_working > i {
   -webkit-animation: attentivePulse 2s ease-out infinite;
   animation: attentivePulse 2s ease-out infinite;
 }
 
-.attentive_listo {
+.attentive_done {
   --c: #16a34a;
 }
 
-.attentive_no_pudo {
+.attentive_failed {
   --c: #dc2626;
 }
 

@@ -1,5 +1,5 @@
 /**
- * Guiones' API (`/api/pre`, `preproductionRoute` in `_worker.js`): the scripts Claude writes with
+ * Guiones' API (`/api/preproduction`, `preproductionRoute` in `_worker.js`): the scripts Claude writes with
  * `tools/preproduction.py` and what the page changes. The texts come already escaped by the server, with only `<em>`
  * (the key word) and `<br>` left.
  */
@@ -9,7 +9,7 @@ import type { ApiClient } from "../api-client.ts";
 /** Recorded or still to record. */
 export type ScriptStatus = "por grabar" | "grabado";
 
-/** A row of `GET /api/pre` → `guiones`. */
+/** A row of `GET /api/preproduction` → `guiones`. */
 export interface ScriptSummary {
   id: string;
   titulo?: string;
@@ -22,7 +22,7 @@ export interface ScriptSummary {
   creado?: number;
 }
 
-/** `GET /api/pre`: the scripts, newest first, and the person's speaking rate. */
+/** `GET /api/preproduction`: the scripts, newest first, and the person's speaking rate. */
 export interface ScriptsAnswer {
   guiones?: ScriptSummary[];
   /** Measured by Claude in the person's videos (`preproduction.py pace`). */
@@ -38,7 +38,7 @@ export interface ScriptVariant {
   angulo?: string;
 }
 
-/** `GET /api/pre/guiones/<id>`. */
+/** `GET /api/preproduction/scripts/<id>`. */
 export interface Script {
   id: string;
   titulo?: string;
@@ -58,7 +58,7 @@ export interface Script {
   editado?: number;
 }
 
-/** What the page sends to `POST /api/pre/guiones/<id>` (each field is optional). */
+/** What the page sends to `POST /api/preproduction/scripts/<id>` (each field is optional). */
 export interface ScriptEdit {
   gancho?: string;
   partes?: string[];
@@ -68,14 +68,14 @@ export interface ScriptEdit {
   estado?: ScriptStatus;
 }
 
-/** `POST /api/pre/borrar` and `/api/pre/restaurar`. */
+/** `POST /api/preproduction/delete` and `/api/preproduction/restore`. */
 export interface TrashAnswer {
   borrados?: number;
   restaurados?: number;
   guiones?: ScriptSummary[];
 }
 
-/** A row of `GET /api/escala` (only what Guiones reads): the script a Contenido a escala project came from. */
+/** A row of `GET /api/scale` (only what Guiones reads): the script a Contenido a escala project came from. */
 export interface ScaleProjectSummary {
   id: string;
   guion?: string | null;
@@ -90,18 +90,21 @@ export const scriptKeys = {
 
 /** The scripts and the speaking rate. */
 export function scriptListQuery(api: ApiClient) {
-  return queryOptions({ queryKey: scriptKeys.list, queryFn: () => api.get<ScriptsAnswer>("/api/pre") });
+  return queryOptions({ queryKey: scriptKeys.list, queryFn: () => api.get<ScriptsAnswer>("/api/preproduction") });
 }
 
 /** One script, to edit. */
 export function scriptQuery(api: ApiClient, id: string) {
-  return queryOptions({ queryKey: scriptKeys.one(id), queryFn: () => api.get<Script>(`/api/pre/guiones/${id}`) });
+  return queryOptions({
+    queryKey: scriptKeys.one(id),
+    queryFn: () => api.get<Script>(`/api/preproduction/scripts/${id}`),
+  });
 }
 
 /** The Contenido a escala projects, to know which scripts already have one. */
 export function scaleProjectsQuery(api: ApiClient) {
   return queryOptions({
     queryKey: scriptKeys.scaleProjects,
-    queryFn: () => api.get<ScaleProjectSummary[]>("/api/escala"),
+    queryFn: () => api.get<ScaleProjectSummary[]>("/api/scale"),
   });
 }

@@ -306,6 +306,33 @@ class DataMigrationTests(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(self.root, "felia", "celu.json")))
 
 
+class KitFolderTests(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix="felia-migration-kit-")
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
+        self.paths = data_migration.Paths(kit_dir=self.root)
+        LegacyKit(self.root).with_typical_content()
+        write_json(os.path.join(self.root, "preproduccion", "estilos", "e.json"), {"id": "e"})
+        write_json(os.path.join(self.root, "estudio", "placas", "p.json"), {})
+        write_json(os.path.join(self.root, "escala", "ayudante.json"), {"activo": True})
+        os.makedirs(os.path.join(self.root, "escala", "versiones"))
+
+    def test_what_is_inside_the_kit_folders_gets_its_new_name_too(self):
+        data_migration.migrate(self.paths)
+        self.assertEqual(read_json(os.path.join(self.root, "preproduction", "styles", "e.json")), {"id": "e"})
+        self.assertTrue(os.path.exists(os.path.join(self.root, "studio", "slides", "p.json")))
+        self.assertTrue(os.path.isdir(os.path.join(self.root, "scale", "versions")))
+        self.assertEqual(read_json(os.path.join(self.root, "scale", "helper.json")), {"enabled": True})
+
+    def test_restore_puts_the_kit_folders_back_with_their_old_names(self):
+        result = data_migration.migrate(self.paths)
+        data_migration.restore(self.paths, result.backup_dir)
+        self.assertEqual(read_json(os.path.join(self.root, "preproduccion", "estilos", "e.json")), {"id": "e"})
+        self.assertTrue(os.path.exists(os.path.join(self.root, "estudio", "placas", "p.json")))
+        self.assertEqual(read_json(os.path.join(self.root, "escala", "ayudante.json")), {"activo": True})
+        self.assertFalse(os.path.exists(os.path.join(self.root, "preproduction")))
+
+
 class KeyMappingTests(unittest.TestCase):
     def test_every_old_key_has_its_new_name_and_new_keys_stay(self):
         cases = {"p/g/1.json": "preproduction/scripts/1.json", "p/e/1.json": "preproduction/styles/1.json",

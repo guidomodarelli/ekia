@@ -152,7 +152,7 @@ def wait_for_server(server_url, expected_id, timeout_seconds, progress=None):
         f"felia_build.wait_for_server: Felia ({server_url}{SERVER_BUILD_ROUTE}) no cargó el servidor nuevo en "
         f"{timeout_seconds} s (esperaba {expected_id[:12]}, responde {str(last_seen)[:12]}). Los archivos nuevos ya "
         f"están; no borré los que ya no van, para que el servidor que sigue andando no dé 404. Mirá el error de "
-        f"wrangler en felia/felia.log, corregilo y compilá de nuevo con: python tools/felia.py build")
+        f"wrangler en felia/server.log, corregilo y compilá de nuevo con: python tools/felia.py build")
 
 
 def sync_output(staging_dir, out_dir, server_url=None, progress=None, reload_timeout_seconds=SERVER_RELOAD_TIMEOUT_SECONDS):

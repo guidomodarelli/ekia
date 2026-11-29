@@ -770,8 +770,8 @@ export const REVIEW_STATES: Record<ReviewState, { label: string; color: string; 
 /** The board state of a Felia video: not made, to review, to redo (Hacer de nuevo or Rechazado) or approved. */
 export function reviewStateOf(video: Pick<LibraryVideo, "status"> | null | undefined): ReviewState {
   if (!video) return "sin";
-  if (video.status === "aprobado") return "ok";
-  if (video.status === "hacer de nuevo" || video.status === "rechazado") return "redo";
+  if (video.status === "approved") return "ok";
+  if (video.status === "redo" || video.status === "rejected") return "redo";
   return "rev";
 }
 
@@ -1141,7 +1141,7 @@ export interface AttentiveNow {
   on: boolean;
   listening: boolean;
   working: boolean;
-  progress: { que?: string; pasos?: string[]; fin?: number | null } | null;
+  progress: { task?: string; steps?: string[]; finishedAt?: number | null } | null;
 }
 
 /** What a request waiting for Claude needs, when nobody is taking it on the computer. */
@@ -1154,8 +1154,8 @@ export function textForClaudeChat(job: KitJob): string {
 /** What a request waiting for Claude says, with Claude atento listening or not. */
 export function textForClaude(job: KitJob, attentive: AttentiveNow): string {
   const progress = attentive.progress;
-  if (attentive.working && progress && !progress.fin && progress.que && progress.que === job.nombre)
-    return `Claude lo está armando en tu compu: ${(progress.pasos ?? []).slice(-1)[0] || "arrancando"}. Cuando esté, esta tarjeta dice "Revisar".`;
+  if (attentive.working && progress && !progress.finishedAt && progress.task && progress.task === job.nombre)
+    return `Claude lo está armando en tu compu: ${(progress.steps ?? []).slice(-1)[0] || "arrancando"}. Cuando esté, esta tarjeta dice "Revisar".`;
   if (attentive.on && (attentive.listening || attentive.working))
     return 'Claude atento lo toma solo y lo arma en tu compu. Cuando esté, esta tarjeta dice "Revisar".';
   return textForClaudeChat(job);

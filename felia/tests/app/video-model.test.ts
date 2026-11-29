@@ -45,7 +45,7 @@ describe("tiempos", () => {
 describe("la meta del video", () => {
   it("shareSettings: sin ajustes, todo permitido; cada ajuste en false lo cierra", () => {
     expect(shareSettings(meta())).toEqual({ tx: true, com: true, dl: true });
-    expect(shareSettings(meta({ ajustes: { tx: false, com: true, dl: false } }))).toEqual({
+    expect(shareSettings(meta({ settings: { tx: false, com: true, dl: false } }))).toEqual({
       tx: false,
       com: true,
       dl: false,
@@ -97,14 +97,14 @@ describe("la transcripción", () => {
 describe("Copiar para Claude", () => {
   it("arma el texto con el video, la skill, el estado y cada comentario con su tiempo, ancla, dibujo y respuestas", () => {
     const feedback: VideoFeedback = {
-      video: { title: "Reel", url: "http://x/v/abcdef0123", skill_name: "Reel", status: "revisar" },
+      video: { title: "Reel", url: "http://x/v/abcdef0123", skill_name: "Reel", status: "review" },
       comments: [
         {
           author: "Ana",
           when: { at: "00:00:01:00" },
           where: { pin: { x: 0.5, y: 0.25 } },
           drawings: ["rect"],
-          verdict: "mal",
+          verdict: "bad",
           text: "Muy\nlargo",
           resolved: true,
           replies: [{ author: "Claude", text: "Lo corto" }],
@@ -115,7 +115,7 @@ describe("Copiar para Claude", () => {
     expect(feedbackForClaude(feedback)).toBe(
       [
         'Feedback de "Reel" (http://x/v/abcdef0123)',
-        "Skill: Reel · Estado: revisar · 2 comentarios",
+        "Skill: Reel · Estado: Revisar · 2 comentarios",
         "",
         "1. [00:00:01:00] Ana · ✗ MAL · 📍 x 50% y 25% · dibujo: rect · resuelto",
         "   Muy\n   largo",
@@ -129,7 +129,7 @@ describe("Copiar para Claude", () => {
 
 describe("Anterior y Siguiente", () => {
   it("usa el recorrido guardado si incluye este video", () => {
-    const storage = new Map([["felia_recorrido", JSON.stringify(["a", "b", "c"])]]);
+    const storage = new Map([["folder_sequence", JSON.stringify(["a", "b", "c"])]]);
     const reader = { getItem: (key: string) => storage.get(key) ?? null };
     expect(savedSequence("b", [reader])).toEqual(["a", "b", "c"]);
     expect(savedSequence("z", [reader])).toBeNull();

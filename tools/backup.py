@@ -9,6 +9,7 @@ los archivos de video, cámara, audio y miniaturas (claves v/, c/, a/ y t/). Pes
                                         Repone una copia (o solo esas claves). Antes hace una copia de lo de ahora,
                                         así restaurar también se puede deshacer. Apaga Felia un momento.
 """
+import contextlib
 import datetime
 import glob
 import json
@@ -18,38 +19,39 @@ import sqlite3
 import subprocess
 import sys
 
+import data_migration
 import ff
 
-BACKUPS_DIR = os.path.join(ff.FELIA, "respaldos")
-BUCKET = "doom-videos"
+BACKUPS_DIR = os.path.join(ff.FELIA, data_migration.BACKUPS_FOLDER)
+BUCKET = data_migration.BUCKET
 MEDIA_PREFIXES = ("v/", "c/", "a/", "t/")   # video, camera, audio and thumbnail: heavy and can be uploaded again
 KEPT_BACKUPS = 30
 HOURS_BETWEEN_BACKUPS = 20
 NAME_FORMAT = "%Y-%m-%d_%H%M%S"
-MANIFEST_FILE = "respaldo.json"
+MANIFEST_FILE = data_migration.BACKUP_MANIFEST
+STAGING_SUFFIX = ".partial"   # a backup being made; it gets its date name only once complete
 
 
 class BackupError(Exception):
     """Something prevents creating or restoring a backup (no store, broken backup, wrangler failing)."""
 
 
-DATA_DIR = os.path.join(ff.FELIA, "datos")   # what Felia uses with --persist-to
+DATA_DIR = os.path.join(ff.FELIA, data_migration.DATA_FOLDER)   # what Felia uses with --persist-to
 
 
 def _r2_index_path(data_dir):
     """The sqlite database where Felia's local store records every object (key → blob file)."""
-    pattern = os.path.join(data_dir, "v3", "r2", "miniflare-R2BucketObject", "*.sqlite")
-    candidates = [path for path in glob.glob(pattern) if os.path.basename(path) != "metadata.sqlite"]
-    if len(candidates) != 1:
-        raise BackupError(f"backup: esperaba un índice del almacén en {pattern} y encontré {len(candidates)}")
-    return candidates[0]
+    path = data_migration.Store(data_dir, BUCKET).index
+    if not os.path.isfile(path):
+        raise BackupError(f"backup: no encuentro el índice del almacén en {path}")
+    return path
 
 
 def _read_index(data_dir):
     """The rows (key, blob, size, etag, type) of everything that is not media, read without locking Felia."""
     path = _r2_index_path(data_dir)
     uri = "file:" + path.replace("\\", "/") + "?mode=ro"
-    with sqlite3.connect(uri, uri=True, timeout=10) as connection:
+    with contextlib.closing(sqlite3.connect(uri, uri=True, timeout=10)) as connection:
         rows = connection.execute("SELECT key, blob_id, size, etag, http_metadata FROM _mf_objects").fetchall()
     entries = []
     for key, blob, size, etag, http in rows:
@@ -59,7 +61,7 @@ def _read_index(data_dir):
             content_type = json.loads(http or "{}").get("contentType") or "application/json"
         except ValueError:
             content_type = "application/json"
-        entries.append({"clave": key, "blob": blob, "tam": size, "etag": etag, "tipo": content_type})
+        entries.append({"key": key, "blob": blob, "size": size, "etag": etag, "type": content_type})
     return entries
 
 
@@ -84,19 +86,19 @@ def create(data_dir=DATA_DIR, destination=BACKUPS_DIR, keep=KEPT_BACKUPS, reason
     Returns (new folder, manifest).
     """
     blobs = os.path.join(data_dir, "v3", "r2", BUCKET, "blobs")
-    for stale in glob.glob(os.path.join(destination, "*.armando")):   # a half-made backup (power cut, laptop closed)
+    for stale in glob.glob(os.path.join(destination, "*" + STAGING_SUFFIX)):   # a half-made backup (power cut, laptop closed)
         shutil.rmtree(stale, ignore_errors=True)
     when = datetime.datetime.now()
     while os.path.exists(os.path.join(destination, when.strftime(NAME_FORMAT))):   # two backups in the same second: the second one goes one second later
         when += datetime.timedelta(seconds=1)
     folder = os.path.join(destination, when.strftime(NAME_FORMAT))
-    staging = folder + ".armando"
+    staging = folder + STAGING_SUFFIX
     os.makedirs(staging, exist_ok=True)
     copied, skipped = [], []
     for attempt in range(2):   # if Felia overwrote an object while copying, its old blob is gone: re-read the index once
-        pending = {row["clave"]: row for row in _read_index(data_dir)}
+        pending = {row["key"]: row for row in _read_index(data_dir)}
         for done in copied:
-            pending.pop(done["clave"], None)
+            pending.pop(done["key"], None)
         skipped = []
         for key, row in pending.items():
             source, target = os.path.join(blobs, row["blob"]), os.path.join(staging, *key.split("/"))
@@ -106,11 +108,11 @@ def create(data_dir=DATA_DIR, destination=BACKUPS_DIR, keep=KEPT_BACKUPS, reason
             except FileNotFoundError:
                 skipped.append(key)
                 continue
-            copied.append({k: row[k] for k in ("clave", "tam", "etag", "tipo")})
+            copied.append({k: row[k] for k in ("key", "size", "etag", "type")})
         if not skipped:
             break
-    manifest = {"creado": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "motivo": reason,
-                "objetos": sorted(copied, key=lambda f: f["clave"]), "sin_copiar": skipped}
+    manifest = {"created": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "reason": reason,
+                "objects": sorted(copied, key=lambda f: f["key"]), "skipped": skipped}
     with open(os.path.join(staging, MANIFEST_FILE), "w", encoding="utf-8") as file:
         json.dump(manifest, file, ensure_ascii=False, indent=1)
     os.replace(staging, folder)   # only once complete does it get the date name: a half-made backup is never mistaken for a good one
@@ -141,22 +143,22 @@ def restore(backup_dir, keys=None, felia_dir=ff.FELIA, data_dir=DATA_DIR):
     """
     with open(os.path.join(backup_dir, MANIFEST_FILE), encoding="utf-8") as file:
         manifest = json.load(file)
-    objects = manifest["objetos"]
+    objects = manifest["objects"]
     if keys:
-        missing = sorted(set(keys) - {o["clave"] for o in objects})
+        missing = sorted(set(keys) - {o["key"] for o in objects})
         if missing:
             raise BackupError(f"backup.restore: la copia {os.path.basename(backup_dir)} no tiene {', '.join(missing)}")
-        objects = [o for o in objects if o["clave"] in set(keys)]
+        objects = [o for o in objects if o["key"] in set(keys)]
     restored = []
     for entry in objects:
-        file = os.path.join(backup_dir, *entry["clave"].split("/"))
-        command = ff.wrangler("r2", "object", "put", f"{BUCKET}/{entry['clave']}", "--file", file,
-                              "--content-type", entry["tipo"], "--local", "--persist-to", data_dir)
+        file = os.path.join(backup_dir, *entry["key"].split("/"))
+        command = ff.wrangler("r2", "object", "put", f"{BUCKET}/{entry['key']}", "--file", file,
+                              "--content-type", entry["type"], "--local", "--persist-to", data_dir)
         result = subprocess.run(command, cwd=felia_dir, env=ff.environment(), capture_output=True, text=True, errors="replace")
         if result.returncode != 0:
-            raise BackupError(f"backup.restore: wrangler no pudo escribir {entry['clave']} "
+            raise BackupError(f"backup.restore: wrangler no pudo escribir {entry['key']} "
                           f"(salida {result.returncode}): {(result.stderr or result.stdout).strip()[-400:]}")
-        restored.append(entry["clave"])
+        restored.append(entry["key"])
     return restored
 
 
@@ -170,14 +172,14 @@ def list_backups(destination=BACKUPS_DIR):
         with open(os.path.join(folder, MANIFEST_FILE), encoding="utf-8") as file:
             manifest = json.load(file)
         comment_count = 0
-        for entry in manifest["objetos"]:
-            if entry["clave"].startswith("m/"):
+        for entry in manifest["objects"]:
+            if entry["key"].startswith("m/"):
                 try:
-                    with open(os.path.join(folder, *entry["clave"].split("/")), encoding="utf-8") as meta:
+                    with open(os.path.join(folder, *entry["key"].split("/")), encoding="utf-8") as meta:
                         comment_count += len(json.load(meta).get("comments") or [])
                 except (OSError, ValueError):
                     pass
-        print(f"{os.path.basename(folder)}  {len(manifest['objetos']):4d} objetos · {comment_count} comentarios · {manifest.get('motivo', '')}")
+        print(f"{os.path.basename(folder)}  {len(manifest['objects']):4d} objetos · {comment_count} comentarios · {manifest.get('reason', '')}")
 
 
 if __name__ == "__main__":
@@ -187,7 +189,7 @@ if __name__ == "__main__":
     options = parser.parse_args()
     if options.action == "create":
         folder, manifest = create()
-        print(f"✔ Copia hecha: {folder} ({len(manifest['objetos'])} objetos)"
-              + (f" · ⚠️ sin copiar: {', '.join(manifest['sin_copiar'])}" if manifest["sin_copiar"] else ""))
+        print(f"✔ Copia hecha: {folder} ({len(manifest['objects'])} objetos)"
+              + (f" · ⚠️ sin copiar: {', '.join(manifest['skipped'])}" if manifest["skipped"] else ""))
     else:
         list_backups()

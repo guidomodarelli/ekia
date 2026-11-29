@@ -211,7 +211,7 @@ async function startScaleFelia(extra: FakeRoutes = {}): Promise<FakeFelia> {
   let jobs = [...JOBS];
   felia = await startFakeFelia({
     "GET /api/me": { status: 200, body: { email: "local", name: "Guido" } },
-    "GET /api/atento": { status: 200, body: { prendido: false, escuchando: false, videos: {} } },
+    "GET /api/watch": { status: 200, body: { enabled: false, listening: false, videos: {} } },
     "GET /api/videos": {
       status: 200,
       body: [
@@ -219,7 +219,7 @@ async function startScaleFelia(extra: FakeRoutes = {}): Promise<FakeFelia> {
           vid: "c000000002",
           title: "Mate · versión A",
           created: "2026-11-28T10:00:00Z",
-          status: "revisar",
+          status: "review",
           folder: "fold0001",
           comments: 2,
         },
@@ -227,7 +227,7 @@ async function startScaleFelia(extra: FakeRoutes = {}): Promise<FakeFelia> {
           vid: "c000000009",
           title: "Variante hecha",
           created: "2026-11-29T11:00:00Z",
-          status: "revisar",
+          status: "review",
           folder: "fold0001",
         },
       ],
@@ -241,13 +241,13 @@ async function startScaleFelia(extra: FakeRoutes = {}): Promise<FakeFelia> {
       ],
     },
     "GET /api/storage": { status: 200, body: { bytes: 1024, limit: 10 * 1024 ** 3 } },
-    "GET /api/escala": { status: 200, body: PROJECTS },
-    "GET /api/escala/mate": { status: 200, body: BOARD },
-    "GET /api/escala/espera": { status: 200, body: WAITING },
-    "GET /api/escala/mate/render": () => ({ status: 200, body: { trabajos: jobs } }),
-    "GET /api/ayudante-escala": { status: 200, body: { vivo: false } },
-    "GET /api/estilos": { status: 200, body: { estilos: [{ v: "reel", n: "Reel" }] } },
-    "POST /api/escala/mate/render": (request) => {
+    "GET /api/scale": { status: 200, body: PROJECTS },
+    "GET /api/scale/mate": { status: 200, body: BOARD },
+    "GET /api/scale/espera": { status: 200, body: WAITING },
+    "GET /api/scale/mate/render": () => ({ status: 200, body: { trabajos: jobs } }),
+    "GET /api/scale-helper": { status: 200, body: { alive: false } },
+    "GET /api/styles": { status: 200, body: { styles: [{ v: "reel", n: "Reel" }] } },
+    "POST /api/scale/mate/render": (request) => {
       const body = request.json as {
         fuente: string;
         piezas?: string[];
@@ -277,7 +277,7 @@ async function startScaleFelia(extra: FakeRoutes = {}): Promise<FakeFelia> {
       jobs = [...jobs, created];
       return { status: 200, body: { trabajo: created } };
     },
-    "POST /api/escala/mate/render/r000000000c/reintentar": () => {
+    "POST /api/scale/mate/render/r000000000c/retry": () => {
       jobs = jobs.map((job) => {
         if (job.id !== "r000000000c") return job;
         const { error: _error, ...rest } = job;
@@ -285,7 +285,7 @@ async function startScaleFelia(extra: FakeRoutes = {}): Promise<FakeFelia> {
       });
       return { status: 200, body: { trabajo: jobs.find((job) => job.id === "r000000000c") } };
     },
-    "POST /api/escala/mate/render/r000000000c/borrar": () => {
+    "POST /api/scale/mate/render/r000000000c/delete": () => {
       jobs = jobs.filter((job) => job.id !== "r000000000c");
       return { status: 200, body: { trabajo: null } };
     },
@@ -315,7 +315,7 @@ afterEach(async () => {
 
 describe("scale: projects", () => {
   it("without projects says how to start, with «+ Nuevo proyecto»", async () => {
-    const server = await startScaleFelia({ "GET /api/escala": { status: 200, body: [] } });
+    const server = await startScaleFelia({ "GET /api/scale": { status: 200, body: [] } });
     mountAt("/scale", server);
 
     expect(await screen.findByRole("heading", { level: 1, name: "Todavía no armaste ningún proyecto" })).toBeTruthy();
@@ -350,13 +350,13 @@ describe("scale: projects", () => {
 
     expect(await screen.findByRole("button", { name: "Proyecto oculto" })).toBeTruthy();
     expect(await screen.findByRole("button", { name: /Podcast/ })).toBeTruthy();
-    expect(localStorage.getItem("escala_todo")).toBe("1");
+    expect(localStorage.getItem("scale_show_all")).toBe("1");
   });
 
   it("hides, renames and deletes a project from its ⋯ menu", async () => {
     let board = { ...BOARD };
     const server = await startScaleFelia({
-      "PATCH /api/escala/mate": (request) => {
+      "PATCH /api/scale/mate": (request) => {
         board = { ...board, ...(request.json as Partial<Board>) };
         return {
           status: 200,
@@ -374,14 +374,14 @@ describe("scale: projects", () => {
           },
         };
       },
-      "DELETE /api/escala/mate": { status: 200, body: { ok: true } },
+      "DELETE /api/scale/mate": { status: 200, body: { ok: true } },
     });
     mountAt("/scale?p=mate", server);
     await screen.findByRole("heading", { level: 1, name: "Mate en 30 segundos" });
 
     fireEvent.click(screen.getByRole("button", { name: "Opciones de Mate en 30 segundos" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Ocultar del panel" }));
-    await waitFor(() => expect(sent(server, "PATCH", "/api/escala/mate")).toEqual([{ oculto: true }]));
+    await waitFor(() => expect(sent(server, "PATCH", "/api/scale/mate")).toEqual([{ oculto: true }]));
     expect(await screen.findByText('Oculto. Lo ves con "Ver todo"')).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Opciones de Mate en 30 segundos" }));
@@ -389,7 +389,7 @@ describe("scale: projects", () => {
     const field = await screen.findByRole("textbox", { name: "Nombre del proyecto" });
     fireEvent.input(field, { target: { value: "Mate nuevo" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
-    await waitFor(() => expect(sent(server, "PATCH", "/api/escala/mate").at(-1)).toEqual({ nombre: "Mate nuevo" }));
+    await waitFor(() => expect(sent(server, "PATCH", "/api/scale/mate").at(-1)).toEqual({ nombre: "Mate nuevo" }));
 
     fireEvent.click(screen.getByRole("button", { name: /Opciones de Mate/ }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Eliminar" }));
@@ -398,7 +398,7 @@ describe("scale: projects", () => {
   });
 
   it("shows the person why the projects did not load", async () => {
-    const server = await startScaleFelia({ "GET /api/escala": { status: 500, body: { error: "R2 no responde" } } });
+    const server = await startScaleFelia({ "GET /api/scale": { status: 500, body: { error: "R2 no responde" } } });
     mountAt("/scale", server);
 
     const alert = await screen.findByRole("alert");
@@ -446,7 +446,7 @@ describe("scale: the board", () => {
 
     const videos = await screen.findByRole("list", { name: "Videos de Mate en 30 segundos" });
     await waitFor(() => expect(within(videos).getAllByRole("listitem")).toHaveLength(2));
-    expect(localStorage.getItem("escala_filtro")).toBe("renderizando");
+    expect(localStorage.getItem("scale_filter")).toBe("renderizando");
   });
 
   it("retries and discards a request that failed", async () => {
@@ -457,7 +457,7 @@ describe("scale: the board", () => {
     fireEvent.click(within(failed).getByRole("button", { name: /Variante que falló/ }));
     expect(await within(failed).findByText("No salió: ffmpeg no pudo.")).toBeTruthy();
     fireEvent.click(within(failed).getByRole("button", { name: "Reintentar" }));
-    await waitFor(() => expect(sent(server, "POST", "/api/escala/mate/render/r000000000c/reintentar")).toHaveLength(1));
+    await waitFor(() => expect(sent(server, "POST", "/api/scale/mate/render/r000000000c/retry")).toHaveLength(1));
 
     const again = await within(videos).findByRole("listitem", { name: /^Variante que falló/ });
     fireEvent.click(within(again).getByRole("button", { name: /Variante que falló/ }));
@@ -479,7 +479,7 @@ describe("scale: the builder", () => {
     await waitFor(() => expect(within(lane).getAllByRole("listitem")).toHaveLength(3));
     expect(within(builder).getByText("3 piezas · ≈ 15 s")).toBeTruthy();
     expect(within(builder).getByText(/Esta combinación ya se hizo: "Versión A"/)).toBeTruthy();
-    expect(JSON.parse(localStorage.getItem("escala_arm_mate_f1") ?? "[]")).toEqual([
+    expect(JSON.parse(localStorage.getItem("scale_draft_mate_f1") ?? "[]")).toEqual([
       { id: "H1" },
       { id: "C1" },
       { id: "CTA1" },
@@ -491,7 +491,7 @@ describe("scale: the builder", () => {
     fireEvent.click(within(builder).getByRole("button", { name: /Renderizar con Claude/ }));
 
     await waitFor(() =>
-      expect(sent(server, "POST", "/api/escala/mate/render")).toEqual([
+      expect(sent(server, "POST", "/api/scale/mate/render")).toEqual([
         { fuente: "f1", piezas: ["C1", "CTA1", "H2"], estilo: "" },
       ]),
     );
@@ -513,7 +513,7 @@ describe("scale: the builder", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Sí, estoy de acuerdo" }));
 
     await waitFor(() =>
-      expect(sent(server, "POST", "/api/escala/mate/render")).toEqual([
+      expect(sent(server, "POST", "/api/scale/mate/render")).toEqual([
         {
           fuente: "f1",
           lote: [{ codigo: "mate_b", piezas: ["H2", "C1", "CTA1"], nombre: "Versión B lista para hacer" }],
@@ -527,7 +527,7 @@ describe("scale: the builder", () => {
 
   it("shows a refused render in the builder's check", async () => {
     const server = await startScaleFelia({
-      "POST /api/escala/mate/render": { status: 429, body: { error: "Ya hay 40 videos esperando a Claude" } },
+      "POST /api/scale/mate/render": { status: 429, body: { error: "Ya hay 40 videos esperando a Claude" } },
     });
     mountAt("/scale?p=mate", server);
     const sheet = await screen.findByRole("list", { name: "Piezas de Mate · crudo cortado" });
@@ -557,7 +557,7 @@ describe("scale: a new project", () => {
 
   it("offers «Copiar para Claude» once the request is ready and nobody listens", async () => {
     const server = await startScaleFelia({
-      "GET /api/escala/espera": {
+      "GET /api/scale/espera": {
         status: 200,
         body: { ...WAITING, modo: "cortes", pedido: { ...WAITING.pedido, estado: "aclaude", crudos: ["c000000005"] } },
       },

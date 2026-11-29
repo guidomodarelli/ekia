@@ -87,7 +87,14 @@ DEV_VARS_RENAMES = {"CELU_PUERTA": "PHONE_DOOR_KEY"}
 DATA_FILE_RENAMES = (("mis-skills.json", "custom-skills.json"),)
 KIT_FOLDER_RENAMES = (("preproduccion", "preproduction"), ("estudio", "studio"), ("escala", "scale"), ("respaldos", "backups"),
                       ("actualizacion", "update-downloads"))
-KIT_FILE_RENAMES = ((".actualizacion.json", ".update-state.json"), ("actualizacion.log", "update.log"))
+KIT_FILE_RENAMES = ((".actualizacion.json", ".update-state.json"), ("actualizacion.log", "update.log"),
+                    # inside the kit folders, once those have their new names
+                    ("preproduction/estilos", "preproduction/styles"), ("studio/placas", "studio/slides"),
+                    ("studio/referencias", "studio/references"), ("studio/hoja_de_fondos.jpg", "studio/backgrounds-sheet.jpg"),
+                    ("scale/versiones", "scale/versions"), ("scale/ayudante.json", "scale/helper.json"),
+                    ("scale/ayudante.pid", "scale/helper.pid"), ("scale/ayudante.log", "scale/helper.log"))
+SCALE_HELPER_STATE = "scale/helper.json"     # the automatic render's switch: {"activo"} → {"enabled"}
+SCALE_HELPER_FIELDS = {"activo": "enabled"}
 
 
 class MigrationError(Exception):
@@ -466,8 +473,15 @@ def migrate_felia_files(paths):
 
 
 def migrate_kit_folders(paths):
+    """~/ekia/preproduccion, estudio, escala (and what is inside them) and the update files, with their new names."""
     for old, new in KIT_FOLDER_RENAMES + KIT_FILE_RENAMES:
-        move(os.path.join(paths.kit_dir, old), os.path.join(paths.kit_dir, new))
+        move(os.path.join(paths.kit_dir, *old.split("/")), os.path.join(paths.kit_dir, *new.split("/")))
+    helper_state = os.path.join(paths.kit_dir, *SCALE_HELPER_STATE.split("/"))
+    if os.path.exists(helper_state):
+        state = _read_json(helper_state)
+        renamed = rename_fields(state, SCALE_HELPER_FIELDS) if isinstance(state, dict) else state
+        if renamed != state:
+            _write_json(helper_state, renamed)
 
 
 # ---------------------------------------------------------------- the run
@@ -485,6 +499,11 @@ def schema_version(paths):
         return int(_read_json(paths.schema_file).get("version") or 0)
     except (OSError, ValueError, AttributeError):
         return 0
+
+
+def needs_migration(paths):
+    """The data is still in an older schema (or a migration was cut halfway): the new server cannot read it yet."""
+    return schema_version(paths) < SCHEMA_VERSION and (os.path.exists(paths.journal_file) or bool(_legacy_paths(paths)))
 
 
 def _mark_current(paths):
@@ -507,23 +526,21 @@ def preflight(paths):
     _, store = _current_store(paths)
     changes = plan_store(store) if store.exists() else []
     problems = []
-    for base in (paths.legacy_backups_dir,):
-        if not os.path.isdir(base):
+    daily_backups = os.listdir(paths.legacy_backups_dir) if os.path.isdir(paths.legacy_backups_dir) else []
+    for name in daily_backups:
+        folder = os.path.join(paths.legacy_backups_dir, name)
+        manifest = os.path.join(folder, LEGACY_BACKUP_MANIFEST)
+        if not os.path.exists(manifest):
             continue
-        for name in os.listdir(base):
-            folder = os.path.join(base, name)
-            manifest = os.path.join(folder, LEGACY_BACKUP_MANIFEST)
-            if not os.path.exists(manifest):
-                continue
-            try:
-                for entry in _read_json(manifest).get("objetos") or []:
-                    target = new_key(entry["clave"])
-                    file = os.path.join(folder, *entry["clave"].split("/"))
-                    if target and content_migration_for(target) and os.path.exists(file):
-                        with open(file, "rb") as handle:
-                            migrate_content(target, handle.read())
-            except (OSError, ValueError, KeyError, AttributeError) as error:
-                problems.append(f"{folder} ({error})")
+        try:
+            for entry in _read_json(manifest).get("objetos") or []:
+                target = new_key(entry["clave"])
+                file = os.path.join(folder, *entry["clave"].split("/"))
+                if target and content_migration_for(target) and os.path.exists(file):
+                    with open(file, "rb") as handle:
+                        migrate_content(target, handle.read())
+        except (OSError, ValueError, KeyError, AttributeError) as error:
+            problems.append(f"{folder} ({error})")
     if problems:
         raise MigrationError("data_migration: hay copias de seguridad que no se pueden leer, así que no toqué nada: " + "; ".join(problems))
     return changes
@@ -613,7 +630,11 @@ def restore(paths, backup_dir):
     for name in ("celu.json", ".dev.vars"):
         if os.path.exists(os.path.join(backup_dir, name)):
             shutil.copy2(os.path.join(backup_dir, name), os.path.join(paths.felia_dir, name))
-    for old, new in KIT_FOLDER_RENAMES + KIT_FILE_RENAMES:
-        if os.path.lexists(os.path.join(paths.kit_dir, new)) and not os.path.lexists(os.path.join(paths.kit_dir, old)):
-            os.replace(os.path.join(paths.kit_dir, new), os.path.join(paths.kit_dir, old))
+    helper_state = os.path.join(paths.kit_dir, *SCALE_HELPER_STATE.split("/"))
+    if os.path.exists(helper_state):
+        _write_json(helper_state, rename_fields(_read_json(helper_state), {new: old for old, new in SCALE_HELPER_FIELDS.items()}))
+    for old, new in reversed(KIT_FOLDER_RENAMES + KIT_FILE_RENAMES):   # inner names first, while their folders still have the new name
+        old_path, new_path = os.path.join(paths.kit_dir, *old.split("/")), os.path.join(paths.kit_dir, *new.split("/"))
+        if os.path.lexists(new_path) and not os.path.lexists(old_path):
+            os.replace(new_path, old_path)
     _remove_file(paths.journal_file)

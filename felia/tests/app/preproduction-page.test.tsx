@@ -55,11 +55,11 @@ function baseRoutes(): FakeRoutes {
     "GET /api/videos": { status: 200, body: [] },
     "GET /api/folders": { status: 200, body: [] },
     "GET /api/storage": { status: 200, body: { bytes: 0, limit: 10 * 1024 ** 3 } },
-    "GET /api/atento": { status: 200, body: { prendido: false, videos: {} } },
-    "GET /api/escala": { status: 200, body: [] },
-    "GET /api/pre": { status: 200, body: { guiones: SUMMARIES, ritmo: { valor: 2 }, ritmoPorDefecto: 2.7 } },
-    [`GET /api/pre/guiones/${OPEN_ID}`]: { status: 200, body: SCRIPT },
-    [`POST /api/pre/guiones/${OPEN_ID}`]: (request) => ({
+    "GET /api/watch": { status: 200, body: { enabled: false, videos: {} } },
+    "GET /api/scale": { status: 200, body: [] },
+    "GET /api/preproduction": { status: 200, body: { guiones: SUMMARIES, ritmo: { valor: 2 }, ritmoPorDefecto: 2.7 } },
+    [`GET /api/preproduction/scripts/${OPEN_ID}`]: { status: 200, body: SCRIPT },
+    [`POST /api/preproduction/scripts/${OPEN_ID}`]: (request) => ({
       status: 200,
       body: { ...SCRIPT, ...(request.json as object), editado: 101 },
     }),
@@ -105,7 +105,7 @@ describe("Guiones", () => {
     felia.requests.length = 0;
     copied = [];
     localStorage.clear();
-    localStorage.setItem("felia_token", "local");
+    localStorage.setItem("auth_token", "local");
   });
 
   afterEach(() => cleanup());
@@ -134,7 +134,7 @@ describe("Guiones", () => {
   });
 
   it("without scripts shows only the hint and the composer", async () => {
-    routes["GET /api/pre"] = { status: 200, body: { guiones: [], ritmoPorDefecto: 2.7 } };
+    routes["GET /api/preproduction"] = { status: 200, body: { guiones: [], ritmoPorDefecto: 2.7 } };
     mountAt("/preproduction", felia.baseUrl);
 
     expect(await screen.findByText("Contá tu idea abajo")).toBeTruthy();
@@ -160,10 +160,10 @@ describe("Guiones", () => {
     expect(await within(sheet).findByText("≈ 90 palabras a tu ritmo")).toBeTruthy();
     fireEvent.click(within(sheet).getByRole("button", { name: "Listo" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Cuánto dura el video" })).toBeNull());
-    expect(localStorage.getItem("pre_seg")).toBe("45");
+    expect(localStorage.getItem("preproduction_seconds")).toBe("45");
 
     fireEvent.input(idea, { target: { value: "Cómo grabo tres reels en una tarde con el celu" } });
-    expect(localStorage.getItem("pre_idea")).toBe("Cómo grabo tres reels en una tarde con el celu");
+    expect(localStorage.getItem("preproduction_idea")).toBe("Cómo grabo tres reels en una tarde con el celu");
     fireEvent.click(screen.getByRole("button", { name: "Copiar el pedido para Claude" }));
 
     await waitFor(() =>
@@ -177,14 +177,14 @@ describe("Guiones", () => {
     expect((idea as HTMLTextAreaElement).value).toBe("");
 
     const newId = "20261129-100000";
-    routes["GET /api/pre"] = {
+    routes["GET /api/preproduction"] = {
       status: 200,
       body: {
         guiones: [{ id: newId, titulo: "El guion nuevo", segundos: 45, estado: "por grabar", creado: NOW_SECONDS + 5 }],
         ritmoPorDefecto: 2.7,
       },
     };
-    routes[`GET /api/pre/guiones/${newId}`] = {
+    routes[`GET /api/preproduction/scripts/${newId}`] = {
       status: 200,
       body: { ...SCRIPT, id: newId, titulo: "El guion nuevo", variantes: [], cierres_extra: [], segundos: 45 },
     };
@@ -214,7 +214,7 @@ describe("Guiones", () => {
 
       expect(await screen.findByText(/No se pudo copiar el pedido/)).toBeTruthy();
       expect((idea as HTMLTextAreaElement).value).toBe("Cómo grabo tres reels en una tarde con el celu");
-      expect(localStorage.getItem("pre_pedido")).toBeNull();
+      expect(localStorage.getItem("preproduction_requested_at")).toBeNull();
     } finally {
       Object.defineProperty(navigator, "clipboard", { configurable: true, value: refusing });
     }
@@ -235,7 +235,7 @@ describe("Guiones", () => {
       const box = screen.getByRole("textbox", { name: "Tu idea" }) as HTMLTextAreaElement;
       await waitFor(() => expect(box.value).toBe("Cómo grabo tres reels en una tarde"));
       expect(await screen.findByText("Revisá la idea y tocá la flecha para copiar el pedido.")).toBeTruthy();
-      expect(localStorage.getItem("pre_idea")).toBe("Cómo grabo tres reels en una tarde");
+      expect(localStorage.getItem("preproduction_idea")).toBe("Cómo grabo tres reels en una tarde");
     } finally {
       microphone.uninstall();
     }
@@ -275,7 +275,7 @@ describe("Guiones", () => {
     editLine(line, "Primera línea <em>cambiada</em>.");
 
     await waitFor(() =>
-      expect(bodiesOf(felia, "POST", `/api/pre/guiones/${OPEN_ID}`)).toEqual([
+      expect(bodiesOf(felia, "POST", `/api/preproduction/scripts/${OPEN_ID}`)).toEqual([
         {
           gancho: "Esto <em>cambia</em> todo.",
           partes: ["Primera línea <em>cambiada</em>.", "Segunda línea. Con dos frases."],
@@ -287,13 +287,13 @@ describe("Guiones", () => {
   });
 
   it("when Claude saved first, shows the current version instead of overwriting it", async () => {
-    routes[`POST /api/pre/guiones/${OPEN_ID}`] = {
+    routes[`POST /api/preproduction/scripts/${OPEN_ID}`] = {
       status: 409,
       body: { error: "El guion cambió mientras lo editabas", conflicto: true },
     };
     mountAt(`/preproduction#/g/${OPEN_ID}`, felia.baseUrl);
     const line = await screen.findByText("Primera línea del guion.");
-    routes[`GET /api/pre/guiones/${OPEN_ID}`] = {
+    routes[`GET /api/preproduction/scripts/${OPEN_ID}`] = {
       status: 200,
       body: { ...SCRIPT, partes: [{ texto: "Lo que escribió Claude." }], editado: 200 },
     };
@@ -309,14 +309,14 @@ describe("Guiones", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Ya lo grabé" }));
 
     await waitFor(() =>
-      expect(bodiesOf(felia, "POST", `/api/pre/guiones/${OPEN_ID}`).at(-1)).toEqual({
+      expect(bodiesOf(felia, "POST", `/api/preproduction/scripts/${OPEN_ID}`).at(-1)).toEqual({
         estado: "grabado",
         editado_base: 100,
       }),
     );
     expect(await screen.findByRole("button", { name: /Ya lo grabaste/ })).toBeTruthy();
     await waitFor(() =>
-      expect(felia.requests.filter((request) => request.path === "/api/pre").length).toBeGreaterThan(1),
+      expect(felia.requests.filter((request) => request.path === "/api/preproduction").length).toBeGreaterThan(1),
     );
   });
 
@@ -341,7 +341,7 @@ describe("Guiones", () => {
     mountAt(`/preproduction#/g/${OPEN_ID}`, felia.baseUrl);
     fireEvent.click(await screen.findByRole("button", { name: "Quitar el gancho 2" }));
     await waitFor(() =>
-      expect(bodiesOf(felia, "POST", `/api/pre/guiones/${OPEN_ID}`).at(-1)).toEqual({
+      expect(bodiesOf(felia, "POST", `/api/preproduction/scripts/${OPEN_ID}`).at(-1)).toEqual({
         variantes: [],
         editado_base: 100,
       }),
@@ -351,14 +351,14 @@ describe("Guiones", () => {
     const newHook = await screen.findByRole("textbox", { name: "Gancho 2" });
     editLine(newHook, "Mi gancho nuevo");
     await waitFor(() =>
-      expect(bodiesOf(felia, "POST", `/api/pre/guiones/${OPEN_ID}`).at(-1)?.["variantes"]).toEqual([
+      expect(bodiesOf(felia, "POST", `/api/preproduction/scripts/${OPEN_ID}`).at(-1)?.["variantes"]).toEqual([
         { dice: "Mi gancho nuevo" },
       ]),
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Elegir" }));
     await waitFor(() =>
-      expect(bodiesOf(felia, "POST", `/api/pre/guiones/${OPEN_ID}`).at(-1)).toMatchObject({
+      expect(bodiesOf(felia, "POST", `/api/preproduction/scripts/${OPEN_ID}`).at(-1)).toMatchObject({
         cierre: "¿Probaste editar así?",
         cierres_extra: ["¿Y vos cuánto tardás?"],
       }),
@@ -380,15 +380,15 @@ describe("Guiones", () => {
   });
 
   it("offers to open the script's project in Contenido a escala when it has one", async () => {
-    routes["GET /api/escala"] = { status: 200, body: [{ id: "proyecto1", nombre: "X", guion: OPEN_ID }] };
+    routes["GET /api/scale"] = { status: 200, body: [{ id: "proyecto1", nombre: "X", guion: OPEN_ID }] };
     mountAt(`/preproduction#/g/${OPEN_ID}`, felia.baseUrl);
 
     expect(await screen.findByRole("button", { name: /Abrir en Contenido a escala/ })).toBeTruthy();
   });
 
   it("selects several scripts, deletes them and brings them back with «Deshacer»", async () => {
-    routes["POST /api/pre/borrar"] = { status: 200, body: { ok: true, borrados: 2, guiones: [] } };
-    routes["POST /api/pre/restaurar"] = { status: 200, body: { ok: true, restaurados: 2, guiones: SUMMARIES } };
+    routes["POST /api/preproduction/delete"] = { status: 200, body: { ok: true, borrados: 2, guiones: [] } };
+    routes["POST /api/preproduction/restore"] = { status: 200, body: { ok: true, restaurados: 2, guiones: SUMMARIES } };
     mountAt("/preproduction", felia.baseUrl);
     const list = await screen.findByRole("list", { name: "Tus guiones" });
 
@@ -400,20 +400,25 @@ describe("Guiones", () => {
     expect(within(bar).getByRole("button", { name: "Ninguno" })).toBeTruthy();
 
     fireEvent.click(within(bar).getByRole("button", { name: "Borrar" }));
-    await waitFor(() => expect(bodiesOf(felia, "POST", "/api/pre/borrar")).toEqual([{ ids: [OPEN_ID, RECORDED_ID] }]));
+    await waitFor(() =>
+      expect(bodiesOf(felia, "POST", "/api/preproduction/delete")).toEqual([{ ids: [OPEN_ID, RECORDED_ID] }]),
+    );
     expect(await screen.findByText("Borraste 2 guiones. Se eliminan del todo en 7 días.")).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole("list", { name: "Tus guiones" })).toBeNull());
 
     fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
     await waitFor(() =>
-      expect(bodiesOf(felia, "POST", "/api/pre/restaurar")).toEqual([{ ids: [OPEN_ID, RECORDED_ID] }]),
+      expect(bodiesOf(felia, "POST", "/api/preproduction/restore")).toEqual([{ ids: [OPEN_ID, RECORDED_ID] }]),
     );
     expect(await screen.findByText("Volvieron 2 guiones.")).toBeTruthy();
     expect(await screen.findByRole("list", { name: "Tus guiones" })).toBeTruthy();
   });
 
   it("deletes one script from its trash button and closes it if it was open", async () => {
-    routes["POST /api/pre/borrar"] = { status: 200, body: { ok: true, borrados: 1, guiones: [SUMMARIES[1]] } };
+    routes["POST /api/preproduction/delete"] = {
+      status: 200,
+      body: { ok: true, borrados: 1, guiones: [SUMMARIES[1]] },
+    };
     mountAt(`/preproduction#/g/${OPEN_ID}`, felia.baseUrl);
     await screen.findByRole("heading", { level: 2, name: "Cómo edito un reel en 10 minutos" });
     const list = screen.getByRole("list", { name: "Tus guiones" });
@@ -444,7 +449,7 @@ describe("Guiones", () => {
   });
 
   it("reads the script while recording: the steps, each sentence, and the end", async () => {
-    localStorage.setItem("pre_lec_tuto", "visto");
+    localStorage.setItem("reading_tutorial_seen", "visto");
     mountAt(`/preproduction#/g/${OPEN_ID}`, felia.baseUrl);
     fireEvent.click(await screen.findByRole("button", { name: "Leer mientras grabo" }));
 
@@ -467,7 +472,9 @@ describe("Guiones", () => {
 
     fireEvent.click(within(reader).getByRole("button", { name: "Marcar como grabado" }));
     await waitFor(() =>
-      expect(bodiesOf(felia, "POST", `/api/pre/guiones/${OPEN_ID}`).at(-1)).toMatchObject({ estado: "grabado" }),
+      expect(bodiesOf(felia, "POST", `/api/preproduction/scripts/${OPEN_ID}`).at(-1)).toMatchObject({
+        estado: "grabado",
+      }),
     );
     fireEvent.click(await within(reader).findByRole("button", { name: "Cerrar" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Leer mientras grabo" })).toBeNull());

@@ -10,7 +10,7 @@ export type ApiMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 /** Request id headers Felia (or Cloudflare in front of it) may answer with, in order of preference. */
 const REQUEST_ID_HEADERS = ["x-request-id", "cf-ray"] as const;
 /** Where the old pages keep the session token; on the computer the server sets it to `local` (`localJs`). */
-const TOKEN_STORAGE_KEY = "felia_token";
+const TOKEN_STORAGE_KEY = "auth_token";
 
 /** What went wrong in a call to Felia's API. `status` 0 means Felia did not answer at all. */
 export class ApiError extends Error {
@@ -72,7 +72,7 @@ function readToken(): string {
     return localStorage.getItem(TOKEN_STORAGE_KEY) ?? "";
   } catch (storageError) {
     // A browser that blocks storage: the computer does not need the token (LOCAL_MODE), so the call still goes out.
-    console.warn("ApiClient:readToken: no se pudo leer felia_token de localStorage", storageError);
+    console.warn("ApiClient:readToken: no se pudo leer auth_token de localStorage", storageError);
     return "";
   }
 }

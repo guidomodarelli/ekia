@@ -24,7 +24,7 @@ describe("createApiClient", () => {
   });
 
   it("returns the parsed JSON and sends the same authorization as the old pages", async () => {
-    localStorage.setItem("felia_token", "local");
+    localStorage.setItem("auth_token", "local");
     const api = createApiClient({ baseUrl: felia.baseUrl });
 
     await expect(api.get("/api/me")).resolves.toEqual({ email: "local", name: "Guido" });

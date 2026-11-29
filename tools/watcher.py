@@ -49,7 +49,7 @@ import threading
 import time
 import uuid
 
-VERSION = "1.5 (2026-11-29)"
+VERSION = "1.6 (2026-11-29)"
 # On Windows the console (or a pipe) is not always UTF-8: without this, a ✓ or an accent crashes the program (like in ff.py,
 # which this file cannot import: launchd runs a copy of it outside the kit)
 for _stream in (sys.stdout, sys.stderr):
@@ -279,10 +279,40 @@ def mcp_config_for(f):
     return p
 
 
+# ---------------------------------------------------------------- how each Felia speaks
+# The kit's Felia («kit», tools/felia.py) speaks the English contract of its schema 2 (29/11/2026). An online Felia («saas»)
+# and an own older Felia («viejo») are other servers that keep the contract they had: the watcher speaks that one to them.
+KIT_PROTOCOL = {
+    "listen": "/api/watch/listen", "progress": "/api/watch/progress", "reveal_queue": "/api/watch/reveal?queue=1",
+    "revealed": "/api/watch/revealed", "boards": "/api/scale",
+    "wait": "wait", "sleep": "sleep", "changes": "changes", "reveal": "reveal", "find": None,
+}
+EXTERNAL_PROTOCOL = {
+    "listen": "/api/atento/escuchar", "progress": "/api/atento/progreso", "reveal_queue": "/api/atento/revelar?cola=1",
+    "revealed": "/api/atento/revelado", "boards": "/api/escala",
+    "wait": "esperar", "sleep": "dormir", "changes": "cambios", "reveal": "revelar", "find": "buscar",
+}
+KIT_CLAUDE_STATES = {"listo": "ready", "falta_autorizar": "needs_authorization", "no_instalado": "not_installed"}
+KIT_PROGRESS_FIELDS = {"que": "task", "pasos": "steps", "empezo": "startedAt", "fin": "finishedAt", "motivo": "reason", "archivo": "file"}
+
+
+def protocol(f):
+    """The routes and the listener's words of that Felia (KIT_PROTOCOL or EXTERNAL_PROTOCOL)."""
+    return KIT_PROTOCOL if f.get("tipo") == "kit" else EXTERNAL_PROTOCOL
+
+
+def route(f, name):
+    return f["felia"].rstrip("/") + protocol(f)[name]
+
+
 def listen_url(f, since, **extra):
     from urllib.parse import urlencode
-    q = {"desde": since, "ayudante": 1, **{k: v for k, v in extra.items() if v is not None}}
-    return f["felia"].rstrip("/") + "/api/atento/escuchar?" + urlencode(q)
+    extra = {k: v for k, v in extra.items() if v is not None}
+    if protocol(f) is KIT_PROTOCOL:   # the kit only reads since and claude (its card shows Claude's state)
+        q = {"since": since, **({"claude": KIT_CLAUDE_STATES.get(extra["claude"], extra["claude"])} if "claude" in extra else {})}
+    else:
+        q = {"desde": since, "ayudante": 1, **extra}
+    return route(f, "listen") + "?" + urlencode(q)
 
 
 # ---------------------------------------------------------------- one job
@@ -318,7 +348,7 @@ def preamble(f, lines, instructions):
 
 
 def split_changes(body):
-    """(until, change lines, instructions) from a «cambios» response."""
+    """(until, change lines, instructions) from a «changes» (kit) or «cambios» (online Felia) response."""
     rows = body.strip("\n").split("\n")
     until = int(rows[0].split()[1])
     cut = rows.index("", 1) if "" in rows[1:] else len(rows)   # the changes run up to the first empty line
@@ -381,11 +411,11 @@ def readable(l, f=None):
 
 
 def project_name(f, board):
-    """The Contenido a escala project name (GET /api/escala: the same in online Felia, legacy Felia and the kit's)."""
+    """The Contenido a escala project name (GET /api/scale in the kit's Felia, /api/escala in the online and legacy ones)."""
     c = _PROJECT_NAMES.get(f["felia"])
     if not c or time.time() - c[0] > 600 or board not in c[1]:
         try:
-            code, txt = http("GET", f["felia"].rstrip("/") + "/api/escala", auth_for(f), timeout=15)
+            code, txt = http("GET", route(f, "boards"), auth_for(f), timeout=15)
             d = json.loads(txt) if code == 200 and txt.strip()[:1] in "[{" else []
             l = d.get("tableros", []) if isinstance(d, dict) else d
             c = (time.time(), {str(x.get("id")): x.get("nombre") for x in l if isinstance(x, dict) and x.get("id")})
@@ -840,10 +870,10 @@ def reveal_pending(f):
     base = f["felia"].rstrip("/")
     for _ in range(3):
         try:
-            code, txt = http("GET", base + "/api/atento/revelar?cola=1", auth_for(f), timeout=10)
+            code, txt = http("GET", route(f, "reveal_queue"), auth_for(f), timeout=10)
         except Exception:
             return
-        if code != 200 or not txt.startswith("revelar "):
+        if code != 200 or not txt.startswith(protocol(f)["reveal"] + " "):
             return
         l = txt.split("\n") + ["", "", ""]
         words = l[0].split()
@@ -856,7 +886,7 @@ def reveal_pending(f):
             x = ""
         log(f"mostrar «{title}» → {x or 'no está en esta compu'}")
         try:
-            http("POST", base + "/api/atento/revelado", auth_for(f), rid + "\n" + x, timeout=10)
+            http("POST", route(f, "revealed"), auth_for(f), rid + "\n" + x, timeout=10)
         except Exception:
             pass
 
@@ -982,12 +1012,13 @@ def run_loop(with_felia=False):
                 continue
             words = (txt.split("\n", 1)[0] or "").split()
             command = words[0] if words else ""
-            if command in ("esperar", "dormir"):
-                if "revelar" in words[2:]:   # 23-11: someone pressed «Mostrar en Finder»
+            speaks = protocol(f)
+            if command in (speaks["wait"], speaks["sleep"]):
+                if speaks["reveal"] in words[2:]:   # 23-11: someone pressed «Mostrar en Finder»
                     reveal_pending(f)
                 close_batches(f)   # nothing left requested: the batch ended, a single notification
                 next_poll[k] = time.time() + max(2, min(300, int(words[1]) if len(words) > 1 and words[1].isdigit() else 15))
-            elif command == "buscar" and len(words) >= 4:
+            elif speaks["find"] and command == speaks["find"] and len(words) >= 4:   # only an online Felia asks for raw footage
                 name = (txt.split("\n") + ["", ""])[1].strip()
                 path = find_raw_footage(name, int(words[3]) if words[3].isdigit() else -1)
                 try:
@@ -998,7 +1029,7 @@ def run_loop(with_felia=False):
                 E.setdefault(k, {})["desde"] = int(words[1])
                 write_json(STATE_FILE, E)
                 next_poll[k] = 0
-            elif command == "cambios":
+            elif command == speaks["changes"]:
                 try:   # whatever is no longer in the new requests is finished: notify before starting the rest
                     close_batches(f, except_keys=batch_keys(split_changes(txt)[1]))
                 except Exception as e:
@@ -1020,7 +1051,7 @@ def handle_job(f, txt, E):
         time.sleep(GROUPING_WAIT_SECONDS)
         try:
             code, txt2 = http("GET", listen_url(f, until), auth_for(f))
-            if code == 200 and txt2.startswith("cambios "):
+            if code == 200 and txt2.startswith(protocol(f)["changes"] + " "):
                 until, more, _ = split_changes(txt2)
                 lines += more
         except Exception:
@@ -1073,11 +1104,13 @@ def handle_job(f, txt, E):
 
 
 def report_progress(f, prog):
-    """POST /api/atento/progreso: what Claude is doing (steps, where it saved). False if that Felia cannot show it yet."""
+    """POST of the progress route: what Claude is doing (steps, where it saved). False if that Felia cannot show it yet."""
     payload = {k: prog[k] for k in ("que", "empezo", "fin", "ok", "motivo", "archivo", "video", "carpeta", "tableros", "videos", "listos") if prog.get(k) is not None}
     payload["pasos"] = prog["pasos"][-15:]
+    if protocol(f) is KIT_PROTOCOL:
+        payload = {KIT_PROGRESS_FIELDS.get(k, k): v for k, v in payload.items()}
     try:
-        code, _ = http("POST", f["felia"].rstrip("/") + "/api/atento/progreso", auth_for(f), json.dumps(payload, ensure_ascii=False), "application/json", timeout=15)
+        code, _ = http("POST", route(f, "progress"), auth_for(f), json.dumps(payload, ensure_ascii=False), "application/json", timeout=15)
         return code == 200
     except Exception:
         return False

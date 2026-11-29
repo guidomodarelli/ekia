@@ -24,7 +24,7 @@ import styles from "./lite.module.css";
 
 function savedFilter(): VideoFilter {
   const saved = readPreference(STORAGE_KEYS.videoFilter);
-  return VIDEO_FILTERS.some((filter) => filter.value === saved) ? (saved as VideoFilter) : "revisar";
+  return VIDEO_FILTERS.some((filter) => filter.value === saved) ? (saved as VideoFilter) : "review";
 }
 
 /** A class of lite.module.css that the gestures add by hand: missing, it would add «undefined». */

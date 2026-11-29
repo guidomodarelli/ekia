@@ -74,14 +74,14 @@ export function TrashDialog(props: { onClose: () => void }): JSX.Element {
               <>
                 <p class={styles.trashText}>
                   {listing().videos.length
-                    ? `Se borran del todo ${listing().dias} días después de ir a la papelera.`
+                    ? `Se borran del todo ${listing().days} días después de ir a la papelera.`
                     : "La papelera está vacía."}
                 </p>
                 <Show when={listing().videos.length}>
                   <ul class={styles.trashList}>
                     <For each={listing().videos} keyed={(video) => video.vid}>
                       {(video) => {
-                        const left = () => daysLeft(video().papelera, listing().dias);
+                        const left = () => daysLeft(video().trashedAt, listing().days);
                         return (
                           <li class={styles.trashItem}>
                             <img

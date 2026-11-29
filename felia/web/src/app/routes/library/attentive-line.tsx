@@ -24,7 +24,7 @@ export function AttentiveLine(props: {
       {(description) => (
         <span
           class={styles.attentive}
-          data-state={description().estado}
+          data-state={description().state}
           data-compact={props.compact ? "" : undefined}
           title={description().detalle}
         >
@@ -41,7 +41,7 @@ export function AttentiveLine(props: {
                   props.onOpenNewVersion(address());
                 }}
               >
-                {VIDEO_ATTENTIVE_TEXTS.listo.verVersion}
+                {VIDEO_ATTENTIVE_TEXTS.done.verVersion}
               </button>
             )}
           </Show>

@@ -34,7 +34,7 @@ export function clearRange(review: Review): void {
 }
 
 /** The verdict's cycle: nothing → good → bad. */
-const VERDICT_CYCLE = [null, "bien", "mal"] as const;
+const VERDICT_CYCLE = [null, "good", "bad"] as const;
 
 /** W: nothing → good → bad, with a toast that says where it is. */
 export function cycleVerdict(review: Review): void {

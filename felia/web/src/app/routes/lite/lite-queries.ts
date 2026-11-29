@@ -40,7 +40,7 @@ export interface VideoComment {
   t: number;
   out?: number | null;
   color?: string;
-  verdict?: "bien" | "mal" | null;
+  verdict?: "good" | "bad" | null;
   draw?: Shape[];
   pin?: { x: number; y: number } | null;
   resolved?: boolean;
@@ -65,7 +65,7 @@ export interface VideoMeta {
   comments?: VideoComment[];
 }
 
-/** A row of `GET /api/pre` → `guiones`. */
+/** A row of `GET /api/preproduction` → `guiones`. */
 export interface ScriptSummary {
   id: string;
   titulo?: string;
@@ -76,14 +76,14 @@ export interface ScriptSummary {
   creado?: number;
 }
 
-/** `GET /api/pre`. */
+/** `GET /api/preproduction`. */
 export interface ScriptsAnswer {
   guiones?: ScriptSummary[];
   ritmo?: { valor?: number } | null;
   ritmoPorDefecto?: number;
 }
 
-/** `GET /api/pre/guiones/<id>`. */
+/** `GET /api/preproduction/scripts/<id>`. */
 export interface Script {
   id: string;
   titulo?: string;
@@ -126,12 +126,15 @@ export function videoMetaQuery(api: ApiClient, vid: string) {
 
 /** The scripts of the Guiones page and the person's speaking rate. */
 export function scriptsQuery(api: ApiClient) {
-  return queryOptions({ queryKey: liteKeys.scripts, queryFn: () => api.get<ScriptsAnswer>("/api/pre") });
+  return queryOptions({ queryKey: liteKeys.scripts, queryFn: () => api.get<ScriptsAnswer>("/api/preproduction") });
 }
 
 /** One script. */
 export function scriptQuery(api: ApiClient, id: string) {
-  return queryOptions({ queryKey: liteKeys.script(id), queryFn: () => api.get<Script>(`/api/pre/guiones/${id}`) });
+  return queryOptions({
+    queryKey: liteKeys.script(id),
+    queryFn: () => api.get<Script>(`/api/preproduction/scripts/${id}`),
+  });
 }
 
 /**

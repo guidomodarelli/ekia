@@ -54,8 +54,8 @@ export function CommentsDrawer(props: {
                       {comment.out != null ? ` → ${timecode(comment.out, props.fps)}` : ""}
                     </span>
                     <Show when={comment.verdict}>
-                      <span class={[styles.badge, comment.verdict === "bien" ? styles.badgeGood : styles.badgeBad]}>
-                        {comment.verdict === "bien" ? "✓ Bien" : "✗ Mal"}
+                      <span class={[styles.badge, comment.verdict === "good" ? styles.badgeGood : styles.badgeBad]}>
+                        {comment.verdict === "good" ? "✓ Bien" : "✗ Mal"}
                       </span>
                     </Show>
                     {(comment.draw ?? []).length || comment.pin ? " ✏️" : ""}

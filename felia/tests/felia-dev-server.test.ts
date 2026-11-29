@@ -15,7 +15,7 @@ import { closedFeliaUrl } from "./app/fake-felia.ts";
 const FELIA_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 /** What the running Felia injects right after <head> on its pages (`localJs` in `_worker.js`). */
 const LOCAL_SCRIPT =
-  '<script>window.FELIA_LOCAL=1;window.FELIA_OWNER="Guido";try{localStorage.setItem("felia_token","local")}catch(e){}</script>';
+  '<script>window.FELIA_LOCAL=1;window.FELIA_OWNER="Guido";try{localStorage.setItem("auth_token","local")}catch(e){}</script>';
 
 interface SeenRequest {
   method: string;

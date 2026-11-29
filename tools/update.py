@@ -13,7 +13,7 @@
       No vuelve a ofrecer esta versión por 3 días.
 
 Lo de la persona no se toca: sus videos (en sus carpetas y en Felia), «Mi estilo», las reglas guardadas en cada
-skill («Mis reglas») y sus guiones. Lo que se reemplaza queda copiado en ~/ekia/respaldos/.
+skill («Mis reglas») y sus guiones. Lo que se reemplaza queda copiado en ~/ekia/backups/.
 
 Cómo funciona: la versión instalada baja la nueva y le pasa la posta a la nueva (su propio update.py «apply»),
 así cada versión sabe cómo instalarse a sí misma.
@@ -26,10 +26,10 @@ import ff
 # A new version is announced in a small file (version, zip link, signature and release notes) whose address goes in EIA_ACTUALIZACIONES.
 # Since 28/11/2026 there is no default one: the kit is maintained in its repo (ekia) and does not update itself.
 MANIFEST_URL = os.environ.get("EIA_ACTUALIZACIONES", "")
-STATE_FILE = os.path.join(ff.KIT_DIR, ".actualizacion.json")
-DOWNLOADS_DIR = os.path.join(ff.KIT_DIR, "actualizacion")
+STATE_FILE = os.path.join(ff.KIT_DIR, ".update-state.json")
+DOWNLOADS_DIR = os.path.join(ff.KIT_DIR, "update-downloads")
 CHECK_INTERVAL_SECONDS = 6 * 3600
-LOG = os.path.join(ff.KIT_DIR, "actualizacion.log")
+LOG = os.path.join(ff.KIT_DIR, "update.log")
 
 
 def log_line(t=""):

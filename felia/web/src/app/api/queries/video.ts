@@ -78,19 +78,20 @@ export interface MetaChange {
   skill?: string | null;
   folder?: string | null;
   pinned?: boolean;
-  ajustes?: Partial<ShareSettings>;
+  settings?: Partial<ShareSettings>;
 }
 
-/** `POST /api/atento/revelar` with a video: the request the background program answers. */
+/** `POST /api/watch/reveal` with a video: the request the background program answers. */
 export interface RevealRequest {
   id?: string;
-  escuchando?: boolean;
-  trabajando?: boolean;
+  listening?: boolean;
+  working?: boolean;
 }
 
-/** `GET /api/atento/revelar?id=`: how the request is going. */
+/** `GET /api/watch/reveal?id=`: how the request is going (`path`: where the file was, once opened). */
 export interface RevealStatus {
-  estado?: "esperando" | "abierto" | "no_esta" | "vencido";
+  state?: "waiting" | "opened" | "not_found" | "expired";
+  path?: string | null;
 }
 
 /**
@@ -116,10 +117,10 @@ export function videoApi(api: ApiClient, vid: string) {
     transcribe: () => api.send<{ ok: true }>("POST", `/api/transcribe/${vid}`),
     countView: () => api.send<VideoMeta>("POST", `/api/view/${vid}`),
     deleteVideo: () => api.send<{ ok: true }>("DELETE", `/api/videos/${vid}`),
-    askAttentive: () => api.send<AttentiveResponse>("POST", "/api/atento/pedir", { vid }),
-    revealFast: () => api.send<unknown>("POST", "/api/atento/revelar", { rapido: true }),
-    reveal: () => api.send<RevealRequest>("POST", "/api/atento/revelar", { vid }),
-    revealStatus: (id: string) => api.get<RevealStatus>(`/api/atento/revelar?id=${encodeURIComponent(id)}`),
+    askAttentive: () => api.send<AttentiveResponse>("POST", "/api/watch/request", { vid }),
+    revealFast: () => api.send<unknown>("POST", "/api/watch/reveal", { fast: true }),
+    reveal: () => api.send<RevealRequest>("POST", "/api/watch/reveal", { vid }),
+    revealStatus: (id: string) => api.get<RevealStatus>(`/api/watch/reveal?id=${encodeURIComponent(id)}`),
     library: () => api.get<LibraryRow[]>("/api/videos"),
     dictate: (audio: Blob) => api.send<{ text?: string }>("POST", "/api/dictate", audio),
   };

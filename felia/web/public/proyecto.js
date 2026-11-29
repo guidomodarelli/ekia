@@ -8,7 +8,7 @@
    The raw videos are uploaded to the project's «Crudos» folder (they show in the Biblioteca). If they are too heavy, you can paste where they are on the computer. */
 (function () {
   if (window.FeliaProject) return;
-  const token = () => { try { return localStorage.getItem("felia_token") || ""; } catch (e) { return ""; } };
+  const token = () => { try { return localStorage.getItem("auth_token") || ""; } catch (e) { return ""; } };
   const H = (extra = {}) => ({ authorization: "Bearer " + token(), ...extra });
   async function request(path, opt = {}) {
     const r = await fetch(path, { ...opt, headers: H(opt.body && !(opt.body instanceof Blob) ? { "content-type": "application/json" } : {}) });
@@ -24,7 +24,7 @@
   // ---------------------------------------------------------------- styles
   let stylesPromise = null;
   async function loadStyles() {
-    if (!stylesPromise) stylesPromise = request("/api/estilos").then(d => d.estilos || []).catch(() => { stylesPromise = null; return []; });
+    if (!stylesPromise) stylesPromise = request("/api/styles").then(d => d.styles || []).catch(() => { stylesPromise = null; return []; });
     return stylesPromise;
   }
 
@@ -152,7 +152,7 @@
   // The browser never gives a file's path, only name, size and date. Felia's engine on the computer (127.0.0.1:4322)
   // looks it up (Spotlight on Mac) and returns where it is: the raw video is not uploaded, Claude cuts it from there.
   // If the engine is not running or does not find it, that file is uploaded as before.
-  const engineBaseUrl = () => { let b = null; try { b = localStorage.getItem("est_motor"); } catch (e) {} return location.port === "4322" ? "" : String(b || "http://127.0.0.1:4322").replace(/\/+$/, ""); };
+  const engineBaseUrl = () => { let b = null; try { b = localStorage.getItem("studio_engine_url"); } catch (e) {} return location.port === "4322" ? "" : String(b || "http://127.0.0.1:4322").replace(/\/+$/, ""); };
   let engineKeyPromise = null;
   const engineKey = () => engineKeyPromise || (engineKeyPromise = fetch(engineBaseUrl() + "/api/hola", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => (j && j.clave) || null).catch(() => null).then(k => { if (!k) engineKeyPromise = null; return k; }));
   async function locateFile(f) {
@@ -248,9 +248,9 @@
         let id = o.proyecto, rawFolder = o.crudosCarpeta || null;
         if (!id) {
           ok.textContent = "Creando el proyecto…";
-          const r = await request("/api/escala", { method: "POST", body: JSON.stringify({ nombre: $("[data-nombre]").value.trim(), grupo: group, desde: o.desde || (g ? "guiones" : fromFolder ? "carpeta" : "escala"), ...(fromFolder ? { carpeta: o.carpeta } : {}), ...(g ? { guion: g } : {}), ...(path ? { ruta: path } : {}), subiendo: pendingUploads.length > 0 }) });
+          const r = await request("/api/scale", { method: "POST", body: JSON.stringify({ nombre: $("[data-nombre]").value.trim(), grupo: group, desde: o.desde || (g ? "guiones" : fromFolder ? "carpeta" : "escala"), ...(fromFolder ? { carpeta: o.carpeta } : {}), ...(g ? { guion: g } : {}), ...(path ? { ruta: path } : {}), subiendo: pendingUploads.length > 0 }) });
           id = r.id; rawFolder = r.crudosCarpeta || r.carpeta;
-        } else if (!rawFolder) { const E = await request("/api/escala/" + id); rawFolder = E.crudosCarpeta || E.carpeta || null; }
+        } else if (!rawFolder) { const E = await request("/api/scale/" + id); rawFolder = E.crudosCarpeta || E.carpeta || null; }
         const vids = [];
         if (pendingUploads.length) {
           window.addEventListener("beforeunload", warnBeforeLeaving);
@@ -262,7 +262,7 @@
           }
           window.removeEventListener("beforeunload", warnBeforeLeaving);
         }
-        if (o.proyecto || pendingUploads.length || path) await request("/api/escala/" + id, { method: "PATCH", body: JSON.stringify({ ...(vids.length ? { crudos: vids } : {}), ...(path ? { ruta: path } : {}), subido: true }) });
+        if (o.proyecto || pendingUploads.length || path) await request("/api/scale/" + id, { method: "PATCH", body: JSON.stringify({ ...(vids.length ? { crudos: vids } : {}), ...(path ? { ruta: path } : {}), subido: true }) });
         W.cerrable = true; W.cerrar();
         if (typeof o.listo === "function") o.listo({ id, vids }); else location.href = `/scale?p=${encodeURIComponent(id)}&elegir=1`;
       } catch (e) {
@@ -278,7 +278,7 @@
   async function chooseMode(o = {}) {
     const l = await loadStyles(), currentChoice = o.actual || {};
     return new Promise(res => {
-      let lastStyle = ""; try { lastStyle = localStorage.getItem("felia_ultimo_estilo") || ""; } catch (e) {}
+      let lastStyle = ""; try { lastStyle = localStorage.getItem("scale_last_style") || ""; } catch (e) {}
       const isAvailable = v => v && l.some(e => e.v === v);   // the last one you used or, otherwise, Reel
       let mode = currentChoice.modo || "", selectedStyle = isAvailable(currentChoice.estilo) ? currentChoice.estilo : isAvailable(lastStyle) ? lastStyle : isAvailable("reel") ? "reel" : (l[0] || {}).v || "";
       const W = openDialog(`<p class="lbl">${escapeHtml(o.lbl || "Contenido a escala")}</p><h2>${escapeHtml(o.titulo || "¿Cómo lo trabaja Claude?")}</h2>
@@ -299,7 +299,7 @@
       b.querySelector("[data-est]").addEventListener("change", e => { selectedStyle = e.target.value; mode = "estilo"; renderChoice(); });
       b.querySelector("[data-est]").addEventListener("focus", () => { mode = "estilo"; renderChoice(); });
       b.querySelector("[data-cancelar]").onclick = () => W.cerrar();
-      b.querySelector("[data-ok]").onclick = () => { if (mode === "estilo") { try { localStorage.setItem("felia_ultimo_estilo", selectedStyle); } catch (e) {} } settle({ modo: mode, estilo: mode === "estilo" ? selectedStyle : null }); W.cerrar(); };
+      b.querySelector("[data-ok]").onclick = () => { if (mode === "estilo") { try { localStorage.setItem("scale_last_style", selectedStyle); } catch (e) {} } settle({ modo: mode, estilo: mode === "estilo" ? selectedStyle : null }); W.cerrar(); };
       if (!l.length) { b.querySelector('[data-m="estilo"]').hidden = true; }
       renderChoice(); setTimeout(() => (b.querySelector(".op.on") || b.querySelector(".op")).focus(), 60);
     });

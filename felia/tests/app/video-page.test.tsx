@@ -17,7 +17,7 @@ import { startFakeFelia, type FakeFelia, type FakeRequest } from "./fake-felia.t
 import { installFakeMicrophone } from "./fake-microphone.ts";
 
 const VID = "abcdef0123";
-const SEEN_TIPS = ["felia_tip_tools", "felia_tip_claude", "felia_tip_dictado"];
+const SEEN_TIPS = ["tip_tools_seen", "tip_claude_seen", "tip_dictation_seen"];
 
 const comment = (fields: Partial<VideoComment> & Pick<VideoComment, "id" | "name" | "t">): VideoComment => ({
   text: "",
@@ -76,16 +76,16 @@ async function startVideoFelia(initial: Partial<VideoMeta> = {}, extra: Record<s
     },
     [`PATCH /api/meta/${VID}`]: (request: FakeRequest) => {
       const change = request.json as Record<string, unknown>;
-      if ("ajustes" in change) meta = { ...meta, ajustes: { ...meta.ajustes, ...(change.ajustes as object) } };
+      if ("settings" in change) meta = { ...meta, settings: { ...meta.settings, ...(change.settings as object) } };
       if ("title" in change) meta = { ...meta, title: String(change.title) };
       if ("status" in change) meta = { ...meta, status: (change.status ?? null) as NonNullable<VideoMeta["status"]> };
       return answerMeta();
     },
-    "GET /api/atento": { status: 200, body: { prendido: false } },
+    "GET /api/watch": { status: 200, body: { enabled: false } },
     "GET /api/skills": { status: 200, body: { skills: [{ v: "reel", n: "Reel" }] } },
     "GET /api/folders": { status: 200, body: [] },
     "GET /api/videos": { status: 200, body: [] },
-    "POST /api/atento/revelar": { status: 200, body: {} },
+    "POST /api/watch/reveal": { status: 200, body: {} },
     ...(extra as Record<string, never>),
   });
   return felia;
@@ -132,7 +132,7 @@ describe("lo que muestra", () => {
     felia = await startVideoFelia({
       comments: [
         comment({ id: "c2", name: "Ana", t: 8, text: "Después" }),
-        comment({ id: "c1", name: "Beto", t: 2, out: 4, text: "Antes", verdict: "mal" }),
+        comment({ id: "c1", name: "Beto", t: 2, out: 4, text: "Antes", verdict: "bad" }),
       ],
     });
     mountVideo(felia);
@@ -194,7 +194,7 @@ describe("comentar", () => {
     expect(request.json).toMatchObject({ name: "Ana", text: "Subí la música", t: 0, out: null, draw: [], pin: null });
     expect(await screen.findByText("Subí la música")).toBeTruthy();
     expect(await screen.findByText("Comentario guardado")).toBeTruthy();
-    expect(localStorage.getItem("felia_name")).toBe("Ana");
+    expect(localStorage.getItem("reviewer_name")).toBe("Ana");
   });
 
   it("sin nombre avisa y no manda nada", async () => {
@@ -209,7 +209,7 @@ describe("comentar", () => {
 
   it("resolver, responder y editar llegan a Felia y se ven", async () => {
     felia = await startVideoFelia({ comments: [comment({ id: "c1", name: "Ana", t: 1, text: "Muy largo" })] });
-    localStorage.setItem("felia_name", "Ana");
+    localStorage.setItem("reviewer_name", "Ana");
     mountVideo(felia);
     const row = await screen.findByRole("listitem");
 
@@ -245,7 +245,7 @@ describe("comentar", () => {
   it("el dueño borra un comentario después de confirmarlo", async () => {
     // jsdom has no window.confirm (it only warns «not implemented»): the narrowest stand-in is the person saying yes
     const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
-    localStorage.setItem("felia_token", "local");
+    localStorage.setItem("auth_token", "local");
     felia = await startVideoFelia({ comments: [comment({ id: "c1", name: "Ana", t: 1, text: "Borrame" })] });
     mountVideo(felia);
 
@@ -258,7 +258,7 @@ describe("comentar", () => {
   });
 
   it("con los comentarios cerrados, quien no es el dueño lo lee y no puede comentar", async () => {
-    felia = await startVideoFelia({ ajustes: { com: false } });
+    felia = await startVideoFelia({ settings: { com: false } });
     mountVideo(felia);
 
     expect(await screen.findByText("Los comentarios están cerrados")).toBeTruthy();
@@ -269,11 +269,11 @@ describe("comentar", () => {
 
 describe("el panel «Para Claude» (solo el dueño)", () => {
   beforeEach(() => {
-    localStorage.setItem("felia_token", "local");
+    localStorage.setItem("auth_token", "local");
   });
 
   it("quien no es el dueño no lo ve, ni los ajustes ni el botón de borrar", async () => {
-    localStorage.removeItem("felia_token");
+    localStorage.removeItem("auth_token");
     felia = await startVideoFelia({ comments: [comment({ id: "c1", name: "Ana", t: 1, text: "Hola" })] });
     mountVideo(felia);
     await screen.findByRole("listitem");
@@ -284,20 +284,20 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
   });
 
   it("cambia el estado del video desde su menú", async () => {
-    felia = await startVideoFelia({ status: "revisar" });
+    felia = await startVideoFelia({ status: "review" });
     mountVideo(felia);
     const panel = await screen.findByRole("region", { name: "Para Claude" });
 
     fireEvent.click(within(panel).getByRole("button", { name: /Revisar/ }));
     fireEvent.click(await within(panel).findByRole("option", { name: "Aprobado" }));
 
-    expect((await waitForRequest(felia, "PATCH", `/api/meta/${VID}`)).json).toEqual({ status: "aprobado" });
+    expect((await waitForRequest(felia, "PATCH", `/api/meta/${VID}`)).json).toEqual({ status: "approved" });
     expect(await within(panel).findByRole("button", { name: /Aprobado/ })).toBeTruthy();
   });
 
   it("si Felia responde 409 porque Claude tiene el video, lo dice y el estado vuelve", async () => {
     felia = await startVideoFelia(
-      { status: "revisar" },
+      { status: "review" },
       {
         [`PATCH /api/meta/${VID}`]: {
           status: 409,
@@ -317,11 +317,11 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
 
   it("mientras Claude tiene el video el estado queda bloqueado y dice por qué", async () => {
     felia = await startVideoFelia(
-      { status: "hacer de nuevo" },
+      { status: "redo" },
       {
-        "GET /api/atento": {
+        "GET /api/watch": {
           status: 200,
-          body: { prendido: true, escuchando: true, claude: "listo", videos: { [VID]: { estado: "trabajando" } } },
+          body: { enabled: true, listening: true, claude: "ready", videos: { [VID]: { state: "working" } } },
         },
       },
     );
@@ -335,21 +335,21 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
       "disabled",
       true,
     );
-    expect(within(panel).getByText(VIDEO_ATTENTIVE_TEXTS.trabajando.titulo)).toBeTruthy();
-    // the panel, the header and the page read the floating button's answer: one GET /api/atento for the whole tab
+    expect(within(panel).getByText(VIDEO_ATTENTIVE_TEXTS.working.titulo)).toBeTruthy();
+    // the panel, the header and the page read the floating button's answer: one GET /api/watch for the whole tab
     await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(felia.requests.filter((request) => request.path === "/api/atento")).toHaveLength(1);
+    expect(felia.requests.filter((request) => request.path === "/api/watch")).toHaveLength(1);
   });
 
   it("con Claude atento escuchando, «Hacer de nuevo con Claude atento» se lo pide y avisa que comentar solo no alcanza", async () => {
-    const listening = { prendido: true, escuchando: true, claude: "listo" };
-    const asked = { ...listening, videos: { [VID]: { estado: "pedido" } } };
-    let askedForIt = false; // like the server: after the request, GET /api/atento has the video «pedido»
+    const listening = { enabled: true, listening: true, claude: "ready" };
+    const asked = { ...listening, videos: { [VID]: { state: "requested" } } };
+    let askedForIt = false; // like the server: after the request, GET /api/watch has the video «pedido»
     felia = await startVideoFelia(
-      { status: "revisar", comments: [comment({ id: "c1", name: "Ana", t: 1, text: "Pendiente" })] },
+      { status: "review", comments: [comment({ id: "c1", name: "Ana", t: 1, text: "Pendiente" })] },
       {
-        "GET /api/atento": () => ({ status: 200, body: askedForIt ? asked : listening }),
-        "POST /api/atento/pedir": () => {
+        "GET /api/watch": () => ({ status: 200, body: askedForIt ? asked : listening }),
+        "POST /api/watch/request": () => {
           askedForIt = true;
           return { status: 200, body: asked };
         },
@@ -361,8 +361,8 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
     expect(await within(panel).findByText(VIDEO_ATTENTIVE_TEXTS.comentarNoAlcanza)).toBeTruthy();
     fireEvent.click(await within(panel).findByRole("button", { name: `✦ ${VIDEO_ATTENTIVE_TEXTS.boton}` }));
 
-    expect((await waitForRequest(felia, "POST", "/api/atento/pedir")).json).toEqual({ vid: VID });
-    expect(await within(panel).findByText(VIDEO_ATTENTIVE_TEXTS.pedido.titulo)).toBeTruthy();
+    expect((await waitForRequest(felia, "POST", "/api/watch/request")).json).toEqual({ vid: VID });
+    expect(await within(panel).findByText(VIDEO_ATTENTIVE_TEXTS.requested.titulo)).toBeTruthy();
     expect(within(panel).getByRole("button", { name: /Copiar para Claude/ })).toBeTruthy();
   });
 
@@ -407,7 +407,7 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
     fireEvent.click(await screen.findByRole("tab", { name: "Ajustes" }));
     fireEvent.click(await screen.findByRole("checkbox", { name: "Permitir comentarios" }));
 
-    expect((await waitForRequest(felia, "PATCH", `/api/meta/${VID}`)).json).toEqual({ ajustes: { com: false } });
+    expect((await waitForRequest(felia, "PATCH", `/api/meta/${VID}`)).json).toEqual({ settings: { com: false } });
     expect(await screen.findByText("Comentarios cerrados para los demás")).toBeTruthy();
   });
 
@@ -424,7 +424,7 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
   });
 
   it("Anterior y Siguiente recorren la lista que se abrió desde la biblioteca", async () => {
-    sessionStorage.setItem("felia_recorrido", JSON.stringify(["aaaaaaaaaa", VID, "cccccccccc"]));
+    sessionStorage.setItem("folder_sequence", JSON.stringify(["aaaaaaaaaa", VID, "cccccccccc"]));
     felia = await startVideoFelia();
     const router = mountVideo(felia);
     const navigation = await screen.findByRole("navigation", { name: "Otros videos de la carpeta" });
@@ -436,10 +436,10 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
   });
 
   it("el consejo de «Para Claude» explica Claude atento", async () => {
-    localStorage.removeItem("felia_tip_claude");
+    localStorage.removeItem("tip_claude_seen");
     felia = await startVideoFelia(
       {},
-      { "GET /api/atento": { status: 200, body: { prendido: true, escuchando: true, claude: "listo" } } },
+      { "GET /api/watch": { status: 200, body: { enabled: true, listening: true, claude: "ready" } } },
     );
     mountVideo(felia);
 
@@ -460,7 +460,7 @@ describe("la transcripción", () => {
     cleanup();
     await felia.stop();
 
-    felia = await startVideoFelia({ tx, ajustes: { tx: false } });
+    felia = await startVideoFelia({ tx, settings: { tx: false } });
     mountVideo(felia);
     await screen.findByRole("tab", { name: /Comentarios/ });
     expect(screen.queryByRole("tab", { name: /Transcripción/ })).toBeNull();
@@ -551,7 +551,7 @@ describe("dictar", () => {
 
 describe("la barra lateral (solo el dueño)", () => {
   it("el ☰ abre la barra lateral de Felia con la carpeta del video marcada, y un link va con el router", async () => {
-    localStorage.setItem("felia_token", "local");
+    localStorage.setItem("auth_token", "local");
     felia = await startVideoFelia(
       { folder: "reels" },
       {

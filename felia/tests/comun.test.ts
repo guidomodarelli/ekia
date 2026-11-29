@@ -1,12 +1,13 @@
 /**
- * Tests of `web/src/comun.ts`: the `doom_*` → `felia_*` preference migration and the `escapeHtml` the pages share.
+ * Tests of `web/src/comun.ts`: the move of the browser preferences to their schema 2 names and the `escapeHtml` the
+ * pages share.
  *
  * They run in jsdom, with its window's `localStorage` and `sessionStorage`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { escapeHtml } from "../web/src/comun/escape-html.ts";
 import { installCommon, type CommonHost } from "../web/src/comun/install.ts";
-import { migrateLegacyPreferences } from "../web/src/comun/legacy-preferences.ts";
+import { migrateBrowserKeys } from "../web/src/comun/browser-keys.ts";
 
 /** Everything left saved in a storage, as an object. */
 function entriesOf(storage: Storage): Record<string, string> {
@@ -28,33 +29,64 @@ beforeEach(() => {
   window.sessionStorage.clear();
 });
 
-describe("migrateLegacyPreferences", () => {
-  it("pasa las preferencias doom_* a felia_* y deja las demás como estaban", () => {
-    fill(window.localStorage, { doom_vista: "grilla", doom_draw_color: "#e5484d", est_motor: "x" });
+describe("migrateBrowserKeys", () => {
+  it("pasa cada preferencia vieja (felia_*, doom_*, escala_*, pre_*, est_*, lite_*) a su nombre nuevo, sin la marca", () => {
+    fill(window.localStorage, {
+      felia_token: "local",
+      doom_vista: "grilla",
+      felia_draw_color: "#e5484d",
+      escala_filtro: "tus",
+      "escala_arm_tienda-1a2b_f1": "[]",
+      "escala_est_tienda-1a2b_f1": "reel",
+      pre_lec_voz: "1",
+      est_caps_historias: "[]",
+      est_motor: "http://127.0.0.1:4321",
+      lite_gtp_vel: "1.2",
+      otra_cosa: "x",
+    });
 
-    const migrated = migrateLegacyPreferences(window.localStorage);
+    const migrated = migrateBrowserKeys(window.localStorage);
 
     expect(entriesOf(window.localStorage)).toEqual({
-      felia_vista: "grilla",
-      felia_draw_color: "#e5484d",
-      est_motor: "x",
+      auth_token: "local",
+      library_view: "grilla",
+      draw_color: "#e5484d",
+      scale_filter: "tus",
+      "scale_draft_tienda-1a2b_f1": "[]",
+      "scale_draft_style_tienda-1a2b_f1": "reel",
+      reading_voice: "1",
+      studio_captures_historias: "[]",
+      studio_engine_url: "http://127.0.0.1:4321",
+      lite_reader_speed: "1.2",
+      otra_cosa: "x",
     });
-    expect(migrated.sort()).toEqual(["doom_draw_color", "doom_vista"]);
+    expect(migrated.sort()).toEqual([
+      "doom_vista",
+      "escala_arm_tienda-1a2b_f1",
+      "escala_est_tienda-1a2b_f1",
+      "escala_filtro",
+      "est_caps_historias",
+      "est_motor",
+      "felia_draw_color",
+      "felia_token",
+      "lite_gtp_vel",
+      "pre_lec_voz",
+    ]);
   });
 
   it("si ya hay un valor con el nombre nuevo, gana ese y se borra el viejo", () => {
-    fill(window.localStorage, { doom_name: "viejo", felia_name: "Guido" });
+    fill(window.localStorage, { doom_name: "viejo", felia_name: "otro", reviewer_name: "Guido" });
 
-    migrateLegacyPreferences(window.localStorage);
+    migrateBrowserKeys(window.localStorage);
 
-    expect(entriesOf(window.localStorage)).toEqual({ felia_name: "Guido" });
+    expect(entriesOf(window.localStorage)).toEqual({ reviewer_name: "Guido" });
   });
 
   it("sin claves viejas no cambia nada", () => {
-    fill(window.sessionStorage, { felia_recorrido: "1" });
+    fill(window.sessionStorage, { folder_sequence: "1" });
 
-    expect(migrateLegacyPreferences(window.sessionStorage)).toEqual([]);
-    expect(entriesOf(window.sessionStorage)).toEqual({ felia_recorrido: "1" });
+    expect(migrateBrowserKeys(window.sessionStorage)).toEqual([]);
+    expect(entriesOf(window.sessionStorage)).toEqual({ folder_sequence: "1" });
   });
 });
 
@@ -81,22 +113,22 @@ describe("installCommon", () => {
   });
 
   it("migra los dos almacenamientos de la ventana y define window.escapeHtml", () => {
-    fill(window.localStorage, { doom_vista: "lista" });
-    fill(window.sessionStorage, { doom_recorrido: "1" });
+    fill(window.localStorage, { felia_vista: "lista" });
+    fill(window.sessionStorage, { felia_recorrido: "1" });
 
     installCommon(window);
 
-    expect(entriesOf(window.localStorage)).toEqual({ felia_vista: "lista" });
-    expect(entriesOf(window.sessionStorage)).toEqual({ felia_recorrido: "1" });
+    expect(entriesOf(window.localStorage)).toEqual({ library_view: "lista" });
+    expect(entriesOf(window.sessionStorage)).toEqual({ folder_sequence: "1" });
     expect(window.escapeHtml("<b>")).toBe("&lt;b&gt;");
   });
 
   it("deja en la ventana lo de Claude atento por video que usan la revisión y la biblioteca", () => {
     installCommon(window);
 
-    const response = { prendido: true, escuchando: true, videos: { a1b2c3d4e5: { estado: "pedido" as const } } };
+    const response = { enabled: true, listening: true, videos: { a1b2c3d4e5: { state: "requested" as const } } };
     expect(window.canAskAttentive(response)).toBe(true);
-    expect(window.describeVideoAttentive(response, "a1b2c3d4e5")?.estado).toBe("pedido");
+    expect(window.describeVideoAttentive(response, "a1b2c3d4e5")?.state).toBe("requested");
     expect(window.VIDEO_ATTENTIVE_TEXTS.boton).toBe("Hacer de nuevo con Claude atento");
     expect(window.busyVideoIds(response, ["a1b2c3d4e5", "ffffffffff"])).toEqual(["a1b2c3d4e5"]);
     expect(window.statusLockedText(1, 1)).toContain("Claude está corrigiendo este video");
@@ -104,7 +136,7 @@ describe("installCommon", () => {
 
   it("si un almacenamiento está bloqueado, avisa, migra el otro y define escapeHtml igual", () => {
     const warnings = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    fill(window.sessionStorage, { doom_recorrido: "1" });
+    fill(window.sessionStorage, { felia_recorrido: "1" });
     const host = {
       get localStorage(): Storage {
         throw new DOMException("The operation is insecure.", "SecurityError");
@@ -114,7 +146,7 @@ describe("installCommon", () => {
 
     installCommon(host);
 
-    expect(entriesOf(window.sessionStorage)).toEqual({ felia_recorrido: "1" });
+    expect(entriesOf(window.sessionStorage)).toEqual({ folder_sequence: "1" });
     expect(host.escapeHtml?.("'")).toBe("&#39;");
     expect(warnings).toHaveBeenCalledOnce();
     expect(String(warnings.mock.calls[0]?.[0])).toContain("localStorage");
@@ -128,7 +160,7 @@ describe("comun.ts (lo que carga cada página)", () => {
 
     await import("../web/src/comun.ts");
 
-    expect(entriesOf(window.localStorage)).toEqual({ felia_name: "Guido" });
+    expect(entriesOf(window.localStorage)).toEqual({ reviewer_name: "Guido" });
     expect(window.escapeHtml('"')).toBe("&quot;");
   });
 });

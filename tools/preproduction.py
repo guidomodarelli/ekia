@@ -54,8 +54,8 @@ import argparse, json, os, re, statistics, subprocess, sys, tempfile, time, webb
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff, felia
 
-DATA_DIR = os.path.join(ff.KIT_DIR, "preproduccion")
-STYLES_DIR = os.path.join(DATA_DIR, "estilos")
+DATA_DIR = os.path.join(ff.KIT_DIR, "preproduction")
+STYLES_DIR = os.path.join(DATA_DIR, "styles")
 AVERAGE_PACE = 2.7   # words per second of someone talking to camera, until the person's own pace is measured
 SHAPES = {"pasos": "Lista de pasos", "caso": "Caso real", "error": "Error común", "mito": "Mito o verdad",
           "comentario": "Respondo un comentario", "historia": "Historia"}
@@ -84,7 +84,7 @@ def new_id():
 def free_id():
     """A new id no other script uses: with the time down to the second, two saves in the same second overwrote each other (28/11/2026)."""
     base = new_id()
-    used = {g.get("id") for g in felia.request("GET", "/api/pre").get("guiones") or []}
+    used = {g.get("id") for g in felia.request("GET", "/api/preproduction").get("guiones") or []}
     gid, n = base, 2
     while gid in used:
         gid, n = f"{base}-{n}", n + 1
@@ -167,13 +167,13 @@ def measure_pace(files):
         sys.exit(f"Me dio {decimal_comma(v, 2)} palabras por segundo, que no parece alguien hablando. ¿Es un video con voz?")
     source = f"medido en {len(measured)} video{'s' if len(measured) > 1 else ''} tuyo{'s' if len(measured) > 1 else ''}"
     felia.ensure_running()
-    felia.request("PUT", "/api/pre/ritmo", {"valor": round(v, 2), "fuente": source})
+    felia.request("PUT", "/api/preproduction/pace", {"valor": round(v, 2), "fuente": source})
     print(f"✔ Tu ritmo: {decimal_comma(v, 2)} palabras por segundo ({source}). Un guion de 30 s tiene unas {round(30 * v)} palabras; uno de 60 s, unas {round(60 * v)}.")
 
 
 def saved_pace():
     try:
-        r = felia.request("GET", "/api/pre").get("ritmo")
+        r = felia.request("GET", "/api/preproduction").get("ritmo")
         return (r["valor"], r.get("fuente") or "") if r and r.get("valor") else (AVERAGE_PACE, "")
     except SystemExit:
         return AVERAGE_PACE, ""
@@ -256,7 +256,7 @@ def save(path, gid=None, open_browser=False):
     duration, requested_seconds = total / v, float(g.get("segundos") or 0)
     g["ritmo"] = round(v, 2)
     gid = gid or free_id()
-    d = felia.request("PUT", f"/api/pre/guiones/{gid}", g)
+    d = felia.request("PUT", f"/api/preproduction/scripts/{gid}", g)
     print(f"✔ Guion guardado: «{re.sub('<[^>]+>', '', d['titulo'])}» · {total} palabras ≈ {mmss(duration)} a tu ritmo "
           f"({decimal_comma(v, 2)} palabras por segundo{', ' + source if source else ', el promedio: todavía no lo medimos'})"
           + (f" · pediste {round(requested_seconds)} s" if requested_seconds else ""))
@@ -274,7 +274,7 @@ def save(path, gid=None, open_browser=False):
 
 def list_all():
     felia.ensure_running()
-    d = felia.request("GET", "/api/pre")
+    d = felia.request("GET", "/api/preproduction")
     r = d.get("ritmo")
     print(f"Tu ritmo: {decimal_comma(r['valor'], 2)} palabras por segundo ({r.get('fuente')})" if r else
           f"Tu ritmo: sin medir (se usa {decimal_comma(AVERAGE_PACE)}, el promedio)")
@@ -289,7 +289,7 @@ def list_all():
 
 def show(gid):
     felia.ensure_running()
-    g = felia.request("GET", f"/api/pre/guiones/{gid}")
+    g = felia.request("GET", f"/api/preproduction/scripts/{gid}")
     strip_tags = lambda t: re.sub(r"<[^>]+>", "", (t or "").replace("<br>", " / "))
     chosen_hook = g["ganchos"][g.get("elegido", 0)]
     print(f"# {strip_tags(g['titulo'])}  ({g['estado']}, {g['segundos']} s, estilo {g['estilo'].get('nombre')}, forma {SHAPES.get(g.get('forma'), g.get('forma'))})")
@@ -310,12 +310,12 @@ def show(gid):
 
 def add_hook(gid, says, card, angle):
     felia.ensure_running()
-    g = felia.request("GET", f"/api/pre/guiones/{gid}")
+    g = felia.request("GET", f"/api/preproduction/scripts/{gid}")
     vs = [v for v in g.get("variantes") or [] if v.get("dice")]
     if len(vs) >= 2:
         sys.exit("Ya tiene 3 ganchos: con eso alcanza para Trial Reels (van los 3 y el que más enganche pasa al perfil).")
     vs.append({"dice": says, "placa": card, "angulo": angle})
-    felia.request("POST", f"/api/pre/guiones/{gid}", {"variantes": vs})
+    felia.request("POST", f"/api/preproduction/scripts/{gid}", {"variantes": vs})
     print(f"✔ Gancho extra {len(vs) + 1} guardado en «{re.sub('<[^>]+>', '', g['titulo'])}» → {link(gid)}")
 
 
@@ -372,13 +372,13 @@ def save_style(eid, path):
     if not e.get("nombre") or not e.get("estructura"):
         sys.exit("Al estilo le falta «nombre» o «estructura».")
     felia.ensure_running()
-    d = felia.request("PUT", f"/api/pre/estilos/{eid}", e)
+    d = felia.request("PUT", f"/api/preproduction/styles/{eid}", e)
     print(f"✔ Estilo «{d['nombre']}» guardado ({d.get('segundos')} s, cambia cada {decimal_comma(d.get('cambio') or 0)} s). Ya se puede usar en un guion → {link()}")
 
 
 def show_style(eid):
     felia.ensure_running()
-    print(json.dumps(felia.request("GET", f"/api/pre/estilos/{eid}"), ensure_ascii=False, indent=1))
+    print(json.dumps(felia.request("GET", f"/api/preproduction/styles/{eid}"), ensure_ascii=False, indent=1))
 
 
 if __name__ == "__main__":
@@ -417,7 +417,7 @@ if __name__ == "__main__":
         show_style(a.id)
     elif a.command == "recorded":
         felia.ensure_running()
-        g = felia.request("POST", f"/api/pre/guiones/{a.id}", {"estado": "grabado"})
+        g = felia.request("POST", f"/api/preproduction/scripts/{a.id}", {"estado": "grabado"})
         print(f"✔ «{re.sub('<[^>]+>', '', g['titulo'])}» quedó como grabado")
     elif a.command == "open":
         felia.ensure_running()
@@ -425,5 +425,5 @@ if __name__ == "__main__":
         print(f"✔ {link(a.id)}")
     elif a.command == "delete":
         felia.ensure_running()
-        felia.request("DELETE", f"/api/pre/guiones/{a.id}")
+        felia.request("DELETE", f"/api/preproduction/scripts/{a.id}")
         print("✔ Guion borrado")

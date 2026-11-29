@@ -55,36 +55,34 @@ export function VideoHeader(): JSX.Element {
     lastFastReveal = Date.now();
     review.calls
       .revealFast()
-      .catch((revealError: unknown) =>
-        console.warn("video-page:revealSoon POST /api/atento/revelar falló", revealError),
-      );
+      .catch((revealError: unknown) => console.warn("video-page:revealSoon POST /api/watch/reveal falló", revealError));
   };
 
   const showInFolder = async (): Promise<void> => {
     setMoreOpen(false);
     const state = attentive();
-    if (state && !state.prendido) return notice(VIDEO_ATTENTIVE_TEXTS.carpetaPrendelo, 6000);
+    if (state && !state.enabled) return notice(VIDEO_ATTENTIVE_TEXTS.carpetaPrendelo, 6000);
     notice("Buscándolo en tu compu…");
     let request;
     try {
       request = await review.calls.reveal();
     } catch (revealError) {
-      console.error(`video-page:showInFolder POST /api/atento/revelar falló para el video ${review.vid}`, revealError);
+      console.error(`video-page:showInFolder POST /api/watch/reveal falló para el video ${review.vid}`, revealError);
       return notice(`No se pudo pedir la carpeta. ${reasonForPerson(revealError)}`, 6000);
     }
     if (!request.id) return notice(VIDEO_ATTENTIVE_TEXTS.carpetaPrendelo, 6000);
-    if (!request.escuchando && !request.trabajando) return notice(VIDEO_ATTENTIVE_TEXTS.carpetaNoResponde, 6000);
+    if (!request.listening && !request.working) return notice(VIDEO_ATTENTIVE_TEXTS.carpetaNoResponde, 6000);
     for (let attempt = 0; attempt < REVEAL_POLL_SECONDS; attempt++) {
       await new Promise((resolve) => setTimeout(resolve, 1000));
       const status = await review.calls.revealStatus(request.id).catch((statusError: unknown) => {
-        console.warn(`video-page:showInFolder GET /api/atento/revelar?id=${request.id} falló`, statusError);
+        console.warn(`video-page:showInFolder GET /api/watch/reveal?id=${request.id} falló`, statusError);
         return {} as RevealStatus;
       });
-      if (status.estado === "abierto")
+      if (status.state === "opened")
         return notice(isWindows() ? "Listo: está abierto en el Explorador." : "Listo: está abierto en Finder.", 4000);
-      if (status.estado === "no_esta")
+      if (status.state === "not_found")
         return notice("Este video no está en esta compu (se subió desde otra o lo moviste).", 6000);
-      if (status.estado === "vencido") break;
+      if (status.state === "expired") break;
     }
     notice("Claude atento no respondió a tiempo. Probá de nuevo en unos segundos.", 6000);
   };

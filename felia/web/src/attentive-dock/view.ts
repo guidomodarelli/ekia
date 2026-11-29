@@ -85,7 +85,7 @@ function itemElement(doc: Document, item: DockItem): HTMLLIElement {
  * Puts the button on the page (once) and keeps it painted with what the store hears.
  *
  * @param doc the page.
- * @param store the page's reader of `GET /api/atento`.
+ * @param store the page's reader of `GET /api/watch`.
  * @param options this page's video and the clock.
  */
 export function mountAttentiveDock(doc: Document, store: AttentiveStore, options: DockOptions): AttentiveDock {
@@ -123,8 +123,8 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
       ? `${dock.destacado.titulo}. ${dock.destacado.detalle}`
       : `${DOCK_TEXTS.nombre}: ${dock.indicador}`;
     toggle.setAttribute("aria-label", toggle.title); // the same name in every size (with only the light there is no text)
-    switchButton.setAttribute("aria-checked", String(dock.prendido));
-    switchButton.setAttribute("aria-label", dock.prendido ? DOCK_TEXTS.apagar : DOCK_TEXTS.prender);
+    switchButton.setAttribute("aria-checked", String(dock.enabled));
+    switchButton.setAttribute("aria-label", dock.enabled ? DOCK_TEXTS.apagar : DOCK_TEXTS.prender);
     switchButton.disabled = saving;
     $(".fa-det").textContent = dock.detalle;
     const listSignature = JSON.stringify(dock.videos);
@@ -169,7 +169,7 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
       message.textContent = turnOn ? attentiveTurnedOnMessage(response) : "";
     } catch (saveError) {
       console.error(
-        `attentive-dock:view no se pudo ${turnOn ? "prender" : "apagar"} Claude atento (PUT /api/atento)`,
+        `attentive-dock:view no se pudo ${turnOn ? "prender" : "apagar"} Claude atento (PUT /api/watch)`,
         saveError,
       );
       message.textContent = saveError instanceof Error && saveError.message ? saveError.message : DOCK_TEXTS.noSeGuardo;

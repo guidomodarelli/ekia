@@ -22,7 +22,7 @@ import argparse, copy, datetime, json, math, os, re, shutil, subprocess, sys, un
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff, felia
 
-DATA_DIR = os.path.join(ff.KIT_DIR, "estudio")          # one config per version: ~/ekia/estudio/<eid>/v<N>.json
+DATA_DIR = os.path.join(ff.KIT_DIR, "studio")          # one config per version: ~/ekia/studio/<eid>/v<N>.json
 PIECE_TYPES = {"carrusel": "carrusel", "historias": "historias"}
 SIZES = {"carrusel": (1080, 1350), "historias": (1080, 1920)}
 EID_PATTERN = re.compile(r"^e[a-f0-9]{10}$")
@@ -55,7 +55,7 @@ def _summary(card):
 
 def _output_dir(title, version):
     work_folder = felia.work_folder()
-    base = os.path.join(work_folder, "3 Editados", "Estudio") if work_folder and os.path.isdir(work_folder) else os.path.join(DATA_DIR, "placas")
+    base = os.path.join(work_folder, "3 Editados", "Estudio") if work_folder and os.path.isdir(work_folder) else os.path.join(DATA_DIR, "slides")
     return os.path.join(base, f"{_slug(title)} v{version}")
 
 
@@ -109,7 +109,7 @@ def _upload_file(path):
         im.save(jpg, quality=92)
         mime, data = "image/jpeg", open(jpg, "rb").read()
     vid = uuid.uuid4().hex[:10]
-    up = felia.request("POST", f"/api/upload/open?vid={vid}&type={urllib.parse.quote(mime)}&oculto=1", {})["uploadId"]
+    up = felia.request("POST", f"/api/upload/open?vid={vid}&type={urllib.parse.quote(mime)}&hidden=1", {})["uploadId"]
     parts, n = [], 1
     for i in range(0, max(len(data), 1), felia.PART_SIZE):
         r = felia.request("PUT", f"/api/upload/part?vid={vid}&uploadId={urllib.parse.quote(up)}&n={n}", raw=data[i:i + felia.PART_SIZE], content_type="application/octet-stream")
@@ -161,7 +161,7 @@ def new_piece(a):
     piece = {"id": eid, "tipo": piece_type, "subtipo": a.subtype or None, "titulo": a.title, "tema": a.topic or "",
              "fecha": datetime.date.today().isoformat(), "hora": datetime.datetime.now().strftime("%H:%M"), "formato": {"w": w, "h": h}, "placas": cards,
              "copy": C.get("copy") or "", "cambio": "Primer borrador", "autor": "Claude"}
-    felia.request("POST", "/api/est/piezas", {"pieza": piece})
+    felia.request("POST", "/api/studio/pieces", {"pieza": piece})
     cfg = _save_config(eid, 1, C)
     print(json.dumps({"eid": eid, "link": link(eid), "carpeta": os.path.dirname(paths[0]), "config": cfg}, ensure_ascii=False))
 
@@ -169,7 +169,7 @@ def new_piece(a):
 def version(a):
     felia.ensure_running()
     eid = _eid(a.eid)
-    P = felia.request("GET", f"/api/est/pieza/{eid}")["pieza"]
+    P = felia.request("GET", f"/api/studio/piece/{eid}")["pieza"]
     with open(a.config, encoding="utf-8") as f:
         format_name = json.load(f).get("formato")
     if PIECE_TYPES.get(format_name) != P["tipo"]:
@@ -182,8 +182,8 @@ def version(a):
     body = {"placas": cards, "cambio": a.change, "resolver": resolved_ids}
     if C.get("copy") is not None:
         body["copy"] = C.get("copy") or ""
-    felia.request("POST", f"/api/est/pieza/{eid}/version", body)
-    felia.request("PATCH", f"/api/est/pieza/{eid}", {"trabajando": None})
+    felia.request("POST", f"/api/studio/piece/{eid}/version", body)
+    felia.request("PATCH", f"/api/studio/piece/{eid}", {"trabajando": None})
     cfg = _save_config(eid, next_version, C)
     print(json.dumps({"eid": eid, "version": next_version, "link": link(eid), "resueltos": len(resolved_ids), "carpeta": os.path.dirname(paths[0]), "config": cfg}, ensure_ascii=False))
 
@@ -249,7 +249,7 @@ def _draw_marks(img, strokes, color):
 def show(a):
     felia.ensure_running()
     eid = _eid(a.eid)
-    P = felia.request("GET", f"/api/est/pieza/{eid}")["pieza"]
+    P = felia.request("GET", f"/api/studio/piece/{eid}")["pieza"]
     out = a.folder or os.path.join(DATA_DIR, eid, "feedback")
     os.makedirs(out, exist_ok=True)
     v = int(P.get("version") or 1)
@@ -297,13 +297,13 @@ def show(a):
 def start_work(a):
     felia.ensure_running()
     eid = _eid(a.eid)
-    felia.request("PATCH", f"/api/est/pieza/{eid}", {"trabajando": {"que": a.what or "Claude está rehaciendo esta pieza"}})
+    felia.request("PATCH", f"/api/studio/piece/{eid}", {"trabajando": {"que": a.what or "Claude está rehaciendo esta pieza"}})
     print(f"✔ la página muestra que estás trabajando en {eid}")
 
 
 def list_pieces(a):
     felia.ensure_running()
-    pieces = felia.request("GET", "/api/est/piezas")["piezas"]
+    pieces = felia.request("GET", "/api/studio/pieces")["piezas"]
     for p in pieces:
         if a.status and p.get("estado") != a.status:
             continue
@@ -315,7 +315,7 @@ def download(a):
     file_match = re.search(r"([a-f0-9]{10})", a.id)
     if not file_match:
         sys.exit("Ese no es el id de un archivo de Felia")
-    destination = a.file or os.path.join(DATA_DIR, "referencias", file_match.group(1) + ".jpg")
+    destination = a.file or os.path.join(DATA_DIR, "references", file_match.group(1) + ".jpg")
     os.makedirs(os.path.dirname(os.path.abspath(destination)), exist_ok=True)
     print(f"✔ {_download(file_match.group(1), destination)}")
 
@@ -344,7 +344,7 @@ def backgrounds(a):
         sheet.paste(im, (x + (a_ - im.width) // 2, y + (a_ - im.height) // 2))
         d.text((x + 4, y + a_ + 6), f[:30], fill=(255, 255, 255))
         ok.append(os.path.join(folder, f))
-    p = os.path.join(DATA_DIR, "hoja_de_fondos.jpg")
+    p = os.path.join(DATA_DIR, "backgrounds-sheet.jpg")
     os.makedirs(DATA_DIR, exist_ok=True)
     sheet.save(p, quality=85)
     print("\n".join(ok))

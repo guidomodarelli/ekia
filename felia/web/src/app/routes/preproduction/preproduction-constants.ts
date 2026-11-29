@@ -3,16 +3,16 @@
 /** localStorage keys, the same as the old `preproduction.html`. */
 export const PREPRODUCTION_STORAGE_KEYS = {
   /** The idea being written, so it survives a reload. */
-  idea: "pre_idea",
+  idea: "preproduction_idea",
   /** The last length chosen, in seconds. */
-  seconds: "pre_seg",
+  seconds: "preproduction_seconds",
   /** When the last request was copied (ms): the new script opens by itself when Claude saves it. */
-  requestedAt: "pre_pedido",
+  requestedAt: "preproduction_requested_at",
   /** «Leer mientras grabo»: the voice on («no» when off), the sounds, the chosen voice and the steps already seen. */
-  readingVoice: "pre_lec_voz",
-  readingSounds: "pre_lec_son",
-  readingVoiceName: "pre_lec_voz_nombre",
-  readingTutorial: "pre_lec_tuto",
+  readingVoice: "reading_voice",
+  readingSounds: "reading_sounds",
+  readingVoiceName: "reading_voice_name",
+  readingTutorial: "reading_tutorial_seen",
 } as const;
 
 /** The length bar: from 15 s to 90 s, 30 s until the person picks one; a tick every 15 s. */

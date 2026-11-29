@@ -15,9 +15,9 @@ import { startFakeFelia, type FakeFelia, type FakeRoutes } from "./fake-felia.ts
 const VID = "a000000001";
 const NEW_VERSION = "a000000009";
 const CREATED = "2026-11-28T10:00:00Z";
-const VIDEOS = [{ vid: VID, title: "Reel del lunes", created: CREATED, status: "revisar", folder: "reels" }];
+const VIDEOS = [{ vid: VID, title: "Reel del lunes", created: CREATED, status: "review", folder: "reels" }];
 const FOLDERS = [{ id: "reels", name: "Reels" }];
-const SEEN_TIPS = ["felia_tip_tools", "felia_tip_claude", "felia_tip_dictado"];
+const SEEN_TIPS = ["tip_tools_seen", "tip_claude_seen", "tip_dictation_seen"];
 
 let felia: FakeFelia | null = null;
 
@@ -27,9 +27,9 @@ async function startNavigationFelia(extra: FakeRoutes = {}): Promise<FakeFelia> 
     "GET /api/videos": { status: 200, body: VIDEOS },
     "GET /api/folders": { status: 200, body: FOLDERS },
     "GET /api/storage": { status: 200, body: { bytes: 0, limit: 0 } },
-    "GET /api/atento": { status: 200, body: { prendido: false, videos: {} } },
+    "GET /api/watch": { status: 200, body: { enabled: false, videos: {} } },
     "GET /api/skills": { status: 200, body: { skills: [] } },
-    "POST /api/atento/revelar": { status: 200, body: {} },
+    "POST /api/watch/reveal": { status: 200, body: {} },
     [`GET /api/meta/${VID}`]: {
       status: 200,
       body: { vid: VID, title: "Reel del lunes", type: "video/mp4", fps: 25, folder: "reels", comments: [] },
@@ -50,7 +50,7 @@ function mountAt(path: string, server: FakeFelia) {
 }
 
 beforeEach(() => {
-  localStorage.setItem("felia_token", "local");
+  localStorage.setItem("auth_token", "local");
   for (const tip of SEEN_TIPS) localStorage.setItem(tip, "1");
 });
 
@@ -77,7 +77,7 @@ describe("navigation inside the app", () => {
   });
 
   it("a row of the list view opens the video with the router", async () => {
-    localStorage.setItem("felia_vista", "lista");
+    localStorage.setItem("library_view", "lista");
     const server = await startNavigationFelia();
     const router = mountAt("/", server);
 
@@ -89,9 +89,9 @@ describe("navigation inside the app", () => {
 
   it("the video's «Ver la versión nueva» opens Claude's version with the router", async () => {
     const server = await startNavigationFelia({
-      "GET /api/atento": {
+      "GET /api/watch": {
         status: 200,
-        body: { prendido: true, escuchando: true, videos: { [VID]: { estado: "listo", nueva: NEW_VERSION } } },
+        body: { enabled: true, listening: true, videos: { [VID]: { state: "done", newVersion: NEW_VERSION } } },
       },
     });
     const router = mountAt(`/v/${VID}`, server);

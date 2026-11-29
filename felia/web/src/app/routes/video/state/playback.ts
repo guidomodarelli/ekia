@@ -10,7 +10,7 @@ export const SHUTTLE_SPEEDS = [1, 1.2, 1.5, 1.7, 2, 2.5] as const;
 /** The speeds of the menu. */
 export const PLAYBACK_RATES = [0.8, 1, 1.2, 1.5, 1.7, 2, 2.5] as const;
 /** Where the chosen speed is remembered in this browser. */
-const RATE_STORAGE_KEY = "felia_rate";
+const RATE_STORAGE_KEY = "playback_rate";
 
 /** The playing video, as the page sees it. */
 export interface Playback {

@@ -16,7 +16,7 @@ import styles from "./comments.module.css";
 import { ariaFlag } from "../model/aria.ts";
 
 /** The first-time tip about dictating, shown the first time the comment box is touched. */
-const DICTATION_TIP_KEY = "felia_tip_dictado";
+const DICTATION_TIP_KEY = "tip_dictation_seen";
 
 const HINTS = {
   listening: "● Escuchando… tocá ⌃ Control para terminar",
@@ -194,17 +194,17 @@ export function Composer(): JSX.Element {
         <span class="label">Esto está</span>
         <button
           type="button"
-          class={[styles.verdict, { [styles.verdictGood ?? ""]: review.draft.verdict === "bien" }]}
-          aria-pressed={ariaFlag(review.draft.verdict === "bien")}
-          onClick={() => setVerdict("bien")}
+          class={[styles.verdict, { [styles.verdictGood ?? ""]: review.draft.verdict === "good" }]}
+          aria-pressed={ariaFlag(review.draft.verdict === "good")}
+          onClick={() => setVerdict("good")}
         >
           ✓ Bien
         </button>
         <button
           type="button"
-          class={[styles.verdict, { [styles.verdictBad ?? ""]: review.draft.verdict === "mal" }]}
-          aria-pressed={ariaFlag(review.draft.verdict === "mal")}
-          onClick={() => setVerdict("mal")}
+          class={[styles.verdict, { [styles.verdictBad ?? ""]: review.draft.verdict === "bad" }]}
+          aria-pressed={ariaFlag(review.draft.verdict === "bad")}
+          onClick={() => setVerdict("bad")}
         >
           ✗ Mal
         </button>

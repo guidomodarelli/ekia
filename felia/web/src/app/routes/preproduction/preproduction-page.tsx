@@ -112,12 +112,12 @@ export function PreproductionPage(): JSX.Element {
   const saveScript = useMutation(() => ({
     mutationKey: ["scripts", "save"],
     mutationFn: (change: { id: string; edit: ScriptEdit & { editado_base: number | undefined } }) =>
-      api.send<Script>("POST", `/api/pre/guiones/${change.id}`, change.edit),
+      api.send<Script>("POST", `/api/preproduction/scripts/${change.id}`, change.edit),
   }));
   const trash = useMutation(() => ({
     mutationKey: ["scripts", "trash"],
-    mutationFn: (change: { action: "borrar" | "restaurar"; ids: string[] }) =>
-      api.send<TrashAnswer>("POST", `/api/pre/${change.action}`, { ids: change.ids }),
+    mutationFn: (change: { action: "delete" | "restore"; ids: string[] }) =>
+      api.send<TrashAnswer>("POST", `/api/preproduction/${change.action}`, { ids: change.ids }),
   }));
 
   function show(data: Script): void {
@@ -237,7 +237,7 @@ export function PreproductionPage(): JSX.Element {
     if (!ids.length) return;
     let answer: TrashAnswer;
     try {
-      answer = await trash.mutate({ action: "borrar", ids });
+      answer = await trash.mutate({ action: "delete", ids });
     } catch (deleteError) {
       toaster.error(`No se pudo borrar: ${messageForPerson(deleteError)}`);
       return;
@@ -261,7 +261,7 @@ export function PreproductionPage(): JSX.Element {
 
   async function restoreScripts(ids: string[]): Promise<void> {
     try {
-      const answer = await trash.mutate({ action: "restaurar", ids });
+      const answer = await trash.mutate({ action: "restore", ids });
       setListScripts(answer.guiones);
       toaster.show(answer.restaurados === 1 ? "Volvió el guion." : `Volvieron ${answer.restaurados ?? 0} guiones.`);
     } catch (restoreError) {

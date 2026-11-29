@@ -1,8 +1,8 @@
 /**
- * Contenido a escala in Felia's API (`_worker.js`): the projects (`GET /api/escala`), each board (`GET
- * /api/escala/<id>`: the sheets of pieces, the videos and, for a new project, its request for Claude), its
- * «Renderizar con Claude» queue (`GET /api/escala/<id>/render`), whether the automatic render is on (`GET
- * /api/ayudante-escala`) and the styles («Editado · …», `GET /api/estilos`). Instants are UTC ISO strings.
+ * Contenido a escala in Felia's API (`_worker.js`): the projects (`GET /api/scale`), each board (`GET
+ * /api/scale/<id>`: the sheets of pieces, the videos and, for a new project, its request for Claude), its
+ * «Renderizar con Claude» queue (`GET /api/scale/<id>/render`), whether the automatic render is on (`GET
+ * /api/scale-helper`) and the styles («Editado · …», `GET /api/styles`). Instants are UTC ISO strings.
  */
 import { queryOptions } from "@tanstack/solid-query";
 import type { ApiClient } from "../api-client.ts";
@@ -118,7 +118,7 @@ export interface ProjectRequest {
 /** How Claude works a project: only cuts, or edited with a style. */
 export type ProjectMode = "cortes" | "estilo";
 
-/** `GET /api/escala/<id>`: one board. */
+/** `GET /api/scale/<id>`: one board. */
 export interface Board {
   id: string;
   nombre: string;
@@ -140,7 +140,7 @@ export interface Board {
   pedido?: ProjectRequest | null;
 }
 
-/** One row of `GET /api/escala`. `pedido` is only the request's state. */
+/** One row of `GET /api/scale`. `pedido` is only the request's state. */
 export interface ProjectSummary {
   id: string;
   nombre: string;
@@ -185,17 +185,17 @@ export interface RenderJob {
   chat?: { link?: string; nombre?: string } | null;
 }
 
-/** `GET /api/escala/<id>/render`. */
+/** `GET /api/scale/<id>/render`. */
 export interface RenderQueue {
   trabajos: RenderJob[];
 }
 
-/** `POST /api/escala/<id>/render` with one variant. */
+/** `POST /api/scale/<id>/render` with one variant. */
 export interface RenderOneAnswer {
   trabajo: RenderJob;
 }
 
-/** `POST /api/escala/<id>/render` with a batch. */
+/** `POST /api/scale/<id>/render` with a batch. */
 export interface RenderBatchAnswer {
   trabajos: RenderJob[];
   creados: number;
@@ -209,7 +209,7 @@ export interface VideoStyle {
   n: string;
 }
 
-/** `PATCH /api/escala/<id>`: what the project became. */
+/** `PATCH /api/scale/<id>`: what the project became. */
 export interface ProjectUpdateAnswer {
   ok: boolean;
   tablero: Pick<Board, "id" | "nombre" | "grupo" | "oculto" | "modo" | "estilo"> & { pedido: ProjectRequest | null };
@@ -238,7 +238,7 @@ export const VIDEOS_POLL_MS = 60000;
  * @returns the query options.
  */
 export function projectsQuery(api: ApiClient) {
-  return queryOptions({ queryKey: SCALE_KEYS.projects, queryFn: () => api.get<ProjectSummary[]>("/api/escala") });
+  return queryOptions({ queryKey: SCALE_KEYS.projects, queryFn: () => api.get<ProjectSummary[]>("/api/scale") });
 }
 
 /**
@@ -253,7 +253,7 @@ export function boardQuery(api: ApiClient, id: string) {
   return queryOptions({
     queryKey: SCALE_KEYS.board(id),
     queryFn: async (): Promise<Board> => {
-      const board = await api.get<Board>(`/api/escala/${encodeURIComponent(id)}`);
+      const board = await api.get<Board>(`/api/scale/${encodeURIComponent(id)}`);
       return { ...board, grupos: board.grupos ?? [], fuentes: board.fuentes ?? [], videos: board.videos ?? [] };
     },
     refetchInterval: (query) => (query.state.data && !query.state.data.fuentes.length ? REQUEST_POLL_MS : false),
@@ -272,7 +272,7 @@ export function boardQuery(api: ApiClient, id: string) {
 export function jobsQuery(api: ApiClient, id: string, active: (jobs: RenderJob[]) => boolean) {
   return queryOptions({
     queryKey: SCALE_KEYS.jobs(id),
-    queryFn: async () => (await api.get<RenderQueue>(`/api/escala/${encodeURIComponent(id)}/render`)).trabajos ?? [],
+    queryFn: async () => (await api.get<RenderQueue>(`/api/scale/${encodeURIComponent(id)}/render`)).trabajos ?? [],
     refetchInterval: (query) => (query.state.data && active(query.state.data) ? JOBS_POLL_MS : false),
   });
 }
@@ -286,7 +286,7 @@ export function jobsQuery(api: ApiClient, id: string, active: (jobs: RenderJob[]
 export function helperQuery(api: ApiClient) {
   return queryOptions({
     queryKey: SCALE_KEYS.helper,
-    queryFn: async () => !!(await api.get<{ vivo?: boolean }>("/api/ayudante-escala")).vivo,
+    queryFn: async () => !!(await api.get<{ alive?: boolean }>("/api/scale-helper")).alive,
     refetchInterval: JOBS_POLL_MS,
   });
 }
@@ -300,7 +300,7 @@ export function helperQuery(api: ApiClient) {
 export function stylesQuery(api: ApiClient) {
   return queryOptions({
     queryKey: SCALE_KEYS.styles,
-    queryFn: async () => (await api.get<{ estilos?: VideoStyle[] }>("/api/estilos")).estilos ?? [],
+    queryFn: async () => (await api.get<{ styles?: VideoStyle[] }>("/api/styles")).styles ?? [],
     staleTime: Infinity,
   });
 }

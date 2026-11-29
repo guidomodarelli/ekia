@@ -1,6 +1,6 @@
 /**
  * Tests of the floating «Claude atento» button (`web/src/attentive-dock/`), the same on every Felia page: what it says
- * for each `GET /api/atento` response (`describeDock`), how it keeps that response up to date (`createAttentiveStore`)
+ * for each `GET /api/watch` response (`describeDock`), how it keeps that response up to date (`createAttentiveStore`)
  * and how it behaves on the page (`mountAttentiveDock`: open and close, Escape, the switch, the live region).
  *
  * The store runs with a fake of its own port to Felia (`AttentiveRequest`, the project's edge); the view, over jsdom's
@@ -20,7 +20,7 @@ import {
 
 const NOW = Date.parse("2026-11-29T15:00:00Z");
 const minutesAgo = (minutes: number): string => new Date(NOW - minutes * 60e3).toISOString();
-const listening: AttentiveResponse = { prendido: true, escuchando: true, claude: "listo" };
+const listening: AttentiveResponse = { enabled: true, listening: true, claude: "ready" };
 
 describe("statusLockedText y busyVideoIds", () => {
   it("un video: «Claude está corrigiendo este video» y cuándo se puede cambiar", () => {
@@ -37,10 +37,10 @@ describe("statusLockedText y busyVideoIds", () => {
     const response: AttentiveResponse = {
       ...listening,
       videos: {
-        aaaaaaaaaa: { estado: "pedido" },
-        bbbbbbbbbb: { estado: "trabajando" },
-        cccccccccc: { estado: "listo", fin: minutesAgo(1) },
-        dddddddddd: { estado: "no_pudo", fin: minutesAgo(1) },
+        aaaaaaaaaa: { state: "requested" },
+        bbbbbbbbbb: { state: "working" },
+        cccccccccc: { state: "done", finishedAt: minutesAgo(1) },
+        dddddddddd: { state: "failed", finishedAt: minutesAgo(1) },
       },
     };
     expect(busyVideoIds(response, ["aaaaaaaaaa", "bbbbbbbbbb", "cccccccccc", "dddddddddd", "eeeeeeeeee"])).toEqual([
@@ -57,10 +57,10 @@ describe("describeDock", () => {
   });
 
   it("apagado: la luz apagada y el switch para prenderlo, sin nada destacado", () => {
-    const dock = describeDock({ prendido: false }, { nowMs: NOW });
+    const dock = describeDock({ enabled: false }, { nowMs: NOW });
     expect(dock).toMatchObject({
       visible: true,
-      prendido: false,
+      enabled: false,
       estado: "off",
       indicador: "Apagado",
       destacado: null,
@@ -74,7 +74,7 @@ describe("describeDock", () => {
   });
 
   it("falta un paso: lo dice y explica qué hacer en el detalle", () => {
-    const dock = describeDock({ prendido: true, escuchando: true, claude: "falta_autorizar" }, { nowMs: NOW });
+    const dock = describeDock({ enabled: true, listening: true, claude: "needs_authorization" }, { nowMs: NOW });
     expect(dock.indicador).toBe("Falta un paso");
     expect(dock.detalle).toContain("Autorizá Claude atento");
   });
@@ -83,35 +83,35 @@ describe("describeDock", () => {
     const vid = "a1b2c3d4e5";
     const dock = describeDock(
       {
-        prendido: true,
-        trabajando: true,
-        progreso: { pasos: ["Leyendo los comentarios", "Cortando el gancho"], videos: [vid], fin: null },
+        enabled: true,
+        working: true,
+        progress: { steps: ["Leyendo los comentarios", "Cortando el gancho"], videos: [vid], finishedAt: null },
         videos: {
-          [vid]: { estado: "trabajando", titulo: "#4 · gancho 3 · v9", pedido: minutesAgo(3), tomado: minutesAgo(2) },
+          [vid]: { state: "working", title: "#4 · gancho 3 · v9", requestedAt: minutesAgo(3), takenAt: minutesAgo(2) },
         },
       },
       { nowMs: NOW },
     );
     expect(dock.destacado).toMatchObject({
       vid,
-      estado: "trabajando",
+      estado: "working",
       titulo: "Claude está corrigiendo #4 · gancho 3 · v9",
       detalle: "Cortando el gancho",
       pasos: ["Leyendo los comentarios", "Cortando el gancho"],
       enlace: `/v/${vid}`,
     });
     expect(dock.ocupado).toBe(true);
-    expect(dock.corto).toBe(DOCK_TEXTS.corto.trabajando);
+    expect(dock.corto).toBe(DOCK_TEXTS.corto.working);
     expect(dock.anuncio).toBe("Claude está corrigiendo #4 · gancho 3 · v9. Cortando el gancho");
   });
 
   it("en la página de ese mismo video dice «este video» y no ofrece ir a él", () => {
     const vid = "a1b2c3d4e5";
     const dock = describeDock(
-      { ...listening, videos: { [vid]: { estado: "pedido", titulo: "Reel", pedido: minutesAgo(0) } } },
+      { ...listening, videos: { [vid]: { state: "requested", title: "Reel", requestedAt: minutesAgo(0) } } },
       { nowMs: NOW, currentVid: vid },
     );
-    expect(dock.destacado?.titulo).toBe(VIDEO_ATTENTIVE_TEXTS.pedido.titulo);
+    expect(dock.destacado?.titulo).toBe(VIDEO_ATTENTIVE_TEXTS.requested.titulo);
     expect(dock.destacado?.enlace).toBeNull();
   });
 
@@ -120,7 +120,10 @@ describe("describeDock", () => {
       motivo =
         "El gancho 2 v6 no tiene comentarios y la v7 ya está en Revisar: no hay nada nuevo para corregir. Dejá un comentario y apretá de nuevo.";
     const dock = describeDock(
-      { ...listening, videos: { [vid]: { estado: "no_pudo", titulo: "gancho 2 v6", fin: minutesAgo(5), motivo } } },
+      {
+        ...listening,
+        videos: { [vid]: { state: "failed", title: "gancho 2 v6", finishedAt: minutesAgo(5), reason: motivo } },
+      },
       { nowMs: NOW },
     );
     expect(dock.destacado).toMatchObject({ titulo: "Claude no pudo corregir gancho 2 v6", detalle: motivo });
@@ -130,13 +133,16 @@ describe("describeDock", () => {
   it("listo: link a la versión nueva", () => {
     const vid = "f0f0f0f0f0";
     const dock = describeDock(
-      { ...listening, videos: { [vid]: { estado: "listo", titulo: "Reel", fin: minutesAgo(1), nueva: "abababab01" } } },
+      {
+        ...listening,
+        videos: { [vid]: { state: "done", title: "Reel", finishedAt: minutesAgo(1), newVersion: "abababab01" } },
+      },
       { nowMs: NOW },
     );
     expect(dock.destacado).toMatchObject({
       titulo: "Listo: Claude corrigió Reel",
       enlace: "/v/abababab01",
-      enlaceTexto: VIDEO_ATTENTIVE_TEXTS.listo.verVersion,
+      enlaceTexto: VIDEO_ATTENTIVE_TEXTS.done.verVersion,
     });
   });
 
@@ -145,9 +151,13 @@ describe("describeDock", () => {
       {
         ...listening,
         videos: {
-          aaaaaaaaaa: { estado: "listo", titulo: "Recién", fin: minutesAgo(1) },
-          bbbbbbbbbb: { estado: "pedido", titulo: "Pedido", pedido: minutesAgo(2) },
-          cccccccccc: { estado: "no_pudo", titulo: "Viejo", fin: new Date(NOW - DOCK_RECENT_MS - 60e3).toISOString() },
+          aaaaaaaaaa: { state: "done", title: "Recién", finishedAt: minutesAgo(1) },
+          bbbbbbbbbb: { state: "requested", title: "Pedido", requestedAt: minutesAgo(2) },
+          cccccccccc: {
+            state: "failed",
+            title: "Viejo",
+            finishedAt: new Date(NOW - DOCK_RECENT_MS - 60e3).toISOString(),
+          },
         },
       },
       { nowMs: NOW },
@@ -157,22 +167,22 @@ describe("describeDock", () => {
   });
 
   it("un video sin título guardado se nombra igual", () => {
-    const dock = describeDock({ ...listening, videos: { aaaaaaaaaa: { estado: "pedido" } } }, { nowMs: NOW });
-    expect(dock.destacado?.titulo).toBe(DOCK_TEXTS.pedido(DOCK_TEXTS.unVideo));
+    const dock = describeDock({ ...listening, videos: { aaaaaaaaaa: { state: "requested" } } }, { nowMs: NOW });
+    expect(dock.destacado?.titulo).toBe(DOCK_TEXTS.requested(DOCK_TEXTS.unVideo));
   });
 
   it("un trabajo que no es de un video (renderizar, proyecto): qué hace y el último paso", () => {
     const dock = describeDock(
       {
-        prendido: true,
-        trabajando: true,
-        progreso: { que: "Renderizar «Lanzamiento»", pasos: ["Armando el video 2 de 3"], fin: null },
+        enabled: true,
+        working: true,
+        progress: { task: "Renderizar «Lanzamiento»", steps: ["Armando el video 2 de 3"], finishedAt: null },
       },
       { nowMs: NOW },
     );
     expect(dock.destacado).toMatchObject({
       vid: null,
-      estado: "trabajando",
+      estado: "working",
       titulo: DOCK_TEXTS.trabajandoEn("Renderizar «Lanzamiento»"),
       detalle: "Armando el video 2 de 3",
     });
@@ -180,14 +190,14 @@ describe("describeDock", () => {
   });
 });
 
-/** A Felia that answers `GET /api/atento` and `PUT /api/atento` from memory. */
+/** A Felia that answers `GET /api/watch` and `PUT /api/watch` from memory. */
 class FakeFelia {
   response: AttentiveResponse = listening;
   status = 200;
   calls: string[] = [];
   request: AttentiveRequest = async (method, body) => {
     this.calls.push(method);
-    if (method === "PUT" && body) this.response = { ...this.response, prendido: body.prendido };
+    if (method === "PUT" && body) this.response = { ...this.response, enabled: body.enabled };
     return { status: this.status, body: this.status === 200 ? this.response : { error: "clave incorrecta" } };
   };
 }
@@ -201,7 +211,7 @@ describe("createAttentiveStore", () => {
       store = createAttentiveStore({ request: felia.request, isHidden: () => false }),
       seen: (AttentiveResponse | null)[] = [];
     store.subscribe((response) => seen.push(response));
-    felia.response = { ...listening, videos: { aaaaaaaaaa: { estado: "trabajando" } } };
+    felia.response = { ...listening, videos: { aaaaaaaaaa: { state: "working" } } };
     await store.start();
     expect(seen.at(-1)).toEqual(felia.response);
     await vi.advanceTimersByTimeAsync(ATTENTIVE_POLL_MS.ocupado);
@@ -244,11 +254,11 @@ describe("createAttentiveStore", () => {
       store = createAttentiveStore({ request: felia.request, isHidden: () => false });
     await store.start();
     await store.setSwitch(false);
-    expect(store.get()?.prendido).toBe(false);
+    expect(store.get()?.enabled).toBe(false);
 
     felia.status = 409;
     await expect(store.setSwitch(true)).rejects.toThrow("clave incorrecta");
-    expect(store.get()?.prendido).toBe(false);
+    expect(store.get()?.enabled).toBe(false);
     store.stop();
   });
 });
@@ -307,13 +317,13 @@ describe("mountAttentiveDock", () => {
     expect(live.getAttribute("aria-live")).toBe("polite");
     expect(live.textContent).toBe("Claude atento: Atento");
     felia.response = {
-      prendido: true,
-      trabajando: true,
-      videos: { aaaaaaaaaa: { estado: "trabajando", titulo: "Reel <b>largo</b>" } },
+      enabled: true,
+      working: true,
+      videos: { aaaaaaaaaa: { state: "working", title: "Reel <b>largo</b>" } },
     };
     await store.refresh();
     expect(live.textContent).toBe(
-      `Claude está corrigiendo Reel <b>largo</b>. ${VIDEO_ATTENTIVE_TEXTS.trabajando.detalle}`,
+      `Claude está corrigiendo Reel <b>largo</b>. ${VIDEO_ATTENTIVE_TEXTS.working.detalle}`,
     );
     expect([...document.querySelectorAll("b")].map((bold) => bold.textContent)).not.toContain("largo");
     expect(toggle().textContent).toContain("Claude está corrigiendo Reel <b>largo</b>");
@@ -334,13 +344,18 @@ describe("mountAttentiveDock", () => {
     felia.response = {
       ...listening,
       videos: {
-        aaaaaaaaaa: { estado: "listo", titulo: "Reel", fin: new Date(NOW - 60e3).toISOString(), nueva: "bbbbbbbbbb" },
+        aaaaaaaaaa: {
+          state: "done",
+          title: "Reel",
+          finishedAt: new Date(NOW - 60e3).toISOString(),
+          newVersion: "bbbbbbbbbb",
+        },
       },
     };
     await store.refresh();
     toggle().click();
     const link = panel().querySelector<HTMLAnchorElement>("a[href='/v/bbbbbbbbbb']");
-    expect(link?.textContent).toBe(VIDEO_ATTENTIVE_TEXTS.listo.verVersion);
+    expect(link?.textContent).toBe(VIDEO_ATTENTIVE_TEXTS.done.verVersion);
     expect(panel().textContent).toContain("Listo: Claude corrigió Reel");
   });
 });

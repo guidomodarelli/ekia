@@ -4,9 +4,9 @@
 # Un archivo o carpeta nueva NO se sube si no se la agrega acá a propósito.
 #
 # Queda afuera, aunque esté en ~/ekia:
-#   - tus videos, comentarios y guiones ............ felia/datos
-#   - las copias de seguridad diarias ............... felia/respaldos
-#   - las claves de Felia y del celu ................. felia/.dev.vars, felia/celu.json
+#   - tus videos, comentarios y guiones ............ felia/data
+#   - las copias de seguridad diarias ............... felia/backups
+#   - las claves de Felia y del celu ................. felia/.dev.vars, felia/phone.json
 #   - los logs y los pid ............................ felia/*.log, felia/*.pid
 #   - lo que se instala aparte ...................... python, node, bun, uv, bin, model, npm-cache, felia/node_modules
 #   - lo que arma wrangler y Python solos ........... felia/.wrangler, __pycache__

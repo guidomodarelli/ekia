@@ -1,5 +1,5 @@
 /**
- * Guiones: the scripts Claude writes on the computer (`/api/pre`), to read while recording. Filters «Por grabar»,
+ * Guiones: the scripts Claude writes on the computer (`/api/preproduction`), to read while recording. Filters «Por grabar»,
  * «Grabados» and «Todos»; a script written in the last two days and not opened yet gets «NUEVO». While the list is on
  * screen it asks again every 15 s, so the script Claude just wrote shows up by itself.
  */
@@ -31,7 +31,7 @@ const FEW_SCRIPTS = 3;
 /**
  * The person's speaking rate, in words per second.
  *
- * @param answer what `/api/pre` answered.
+ * @param answer what `/api/preproduction` answered.
  * @returns the rate.
  */
 export const speakingRateOf = (answer: ScriptsAnswer | undefined): number =>

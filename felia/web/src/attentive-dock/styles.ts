@@ -64,7 +64,7 @@ export const DOCK_CSS = `
 #${DOCK_ROOT_ID} .fa-lista{list-style:none;margin:12px 0 0;padding:12px 0 0;border-top:1px solid #e7e6f0;display:grid;gap:14px}
 #${DOCK_ROOT_ID} .fa-lista:empty{display:none}
 #${DOCK_ROOT_ID} .fa-item{--fa-c:#D97706;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;row-gap:3px}
-#${DOCK_ROOT_ID} .fa-item.listo{--fa-c:#16A34A}#${DOCK_ROOT_ID} .fa-item.no_pudo{--fa-c:#DC2626}
+#${DOCK_ROOT_ID} .fa-item.done{--fa-c:#16A34A}#${DOCK_ROOT_ID} .fa-item.failed{--fa-c:#DC2626}
 #${DOCK_ROOT_ID} .fa-item>i{grid-row:1/span 4;width:8px;height:8px;margin-top:5px;border-radius:50%;background:var(--fa-c)}
 #${DOCK_ROOT_ID} .fa-item>*:not(i){grid-column:2}
 #${DOCK_ROOT_ID} .fa-item .fa-it{margin:0;font-size:13.5px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
@@ -73,7 +73,7 @@ export const DOCK_CSS = `
 #${DOCK_ROOT_ID} .fa-item summary{cursor:pointer;color:var(--fa-mute);width:-webkit-max-content;width:max-content}
 #${DOCK_ROOT_ID} .fa-item ol{margin:6px 0 0;padding-left:18px;display:grid;gap:3px}
 #${DOCK_ROOT_ID} .fa-item a{justify-self:start;font-size:13px;font-weight:600;color:#15803D;text-decoration:underline;text-underline-offset:3px}
-#${DOCK_ROOT_ID} .fa-item.trabajando a,#${DOCK_ROOT_ID} .fa-item.pedido a,#${DOCK_ROOT_ID} .fa-item.no_pudo a{color:#321fad}
+#${DOCK_ROOT_ID} .fa-item.working a,#${DOCK_ROOT_ID} .fa-item.requested a,#${DOCK_ROOT_ID} .fa-item.failed a{color:#321fad}
 #${DOCK_ROOT_ID} .fa-vivo{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);-webkit-clip-path:inset(50%);clip-path:inset(50%);white-space:nowrap;border:0}
 #${DOCK_ROOT_ID}.fa-min .fa-btn,#${DOCK_ROOT_ID}.fa-luzsola .fa-btn{min-height:36px;gap:8px;padding:6px 10px 6px 12px;border-radius:999px}
 #${DOCK_ROOT_ID}.fa-min .fa-txt,#${DOCK_ROOT_ID}.fa-min .fa-flecha,#${DOCK_ROOT_ID}.fa-luzsola .fa-txt,#${DOCK_ROOT_ID}.fa-luzsola .fa-flecha,#${DOCK_ROOT_ID}.fa-luzsola .fa-corto{display:none}

@@ -34,14 +34,14 @@ export function SettingsPane(): JSX.Element {
   const folders = useQuery(() => foldersQuery(api));
 
   const changeSetting = async (setting: (typeof SHARE_SETTINGS)[number], value: boolean): Promise<void> => {
-    const previous = review.meta().ajustes;
-    review.setMeta((meta) => ({ ...meta, ajustes: { ...review.settings(), [setting.key]: value } }));
+    const previous = review.meta().settings;
+    review.setMeta((meta) => ({ ...meta, settings: { ...review.settings(), [setting.key]: value } }));
     const meta = await review.save(
-      () => review.calls.changeMeta({ ajustes: { [setting.key]: value } }),
+      () => review.calls.changeMeta({ settings: { [setting.key]: value } }),
       "No se pudo guardar el ajuste.",
     );
     if (meta) review.toast(value ? setting.on : setting.off);
-    else review.setMeta((current) => ({ ...current, ...(previous ? { ajustes: previous } : { ajustes: {} }) }));
+    else review.setMeta((current) => ({ ...current, ...(previous ? { settings: previous } : { settings: {} }) }));
   };
 
   const moveTo = async (folder: string): Promise<void> => {

@@ -22,21 +22,21 @@ const SCRIPT_ID = "20261128-120000";
 const LONG_PRESS_WAIT_MS = 650;
 
 const VIDEOS = [
-  { vid: REEL, title: "Reel corto", status: "revisar", created: "2026-11-29T10:00:00Z", duration: 12, comments: 2 },
-  { vid: PODCAST, title: "Podcast episodio 4", status: "revisar", created: "2026-11-28T10:00:00Z", duration: 90 },
-  { vid: APPROVED, title: "Aprobado final", status: "aprobado", created: "2026-11-27T10:00:00Z" },
-  { vid: REDO, title: "Hacer de nuevo v2", status: "hacer de nuevo", created: "2026-11-26T10:00:00Z" },
+  { vid: REEL, title: "Reel corto", status: "review", created: "2026-11-29T10:00:00Z", duration: 12, comments: 2 },
+  { vid: PODCAST, title: "Podcast episodio 4", status: "review", created: "2026-11-28T10:00:00Z", duration: 90 },
+  { vid: APPROVED, title: "Aprobado final", status: "approved", created: "2026-11-27T10:00:00Z" },
+  { vid: REDO, title: "Hacer de nuevo v2", status: "redo", created: "2026-11-26T10:00:00Z" },
 ];
 
 const REEL_COMMENTS = [
-  { id: "c1", name: "Guido", text: "El gancho tarda", t: 3, out: null, color: "#22C55E", verdict: "mal", draw: [] },
-  { id: "c2", name: "Ana", text: "Arranca bien", t: 1, out: 2, color: "#3B82F6", verdict: "bien", draw: [] },
+  { id: "c1", name: "Guido", text: "El gancho tarda", t: 3, out: null, color: "#22C55E", verdict: "bad", draw: [] },
+  { id: "c2", name: "Ana", text: "Arranca bien", t: 1, out: 2, color: "#3B82F6", verdict: "good", draw: [] },
 ];
 
 const reelMeta = (extra: Record<string, unknown> = {}) => ({
   vid: REEL,
   title: "Reel corto",
-  status: "revisar",
+  status: "review",
   duration: 12,
   fps: 25,
   type: "video/mp4",
@@ -59,7 +59,7 @@ const SCRIPT = {
 function baseRoutes(): FakeRoutes {
   return {
     "GET /api/videos": { status: 200, body: VIDEOS },
-    "GET /api/atento": { status: 200, body: { prendido: false, videos: {} } },
+    "GET /api/watch": { status: 200, body: { enabled: false, videos: {} } },
     "GET /api/skills": {
       status: 200,
       body: {
@@ -70,14 +70,14 @@ function baseRoutes(): FakeRoutes {
       },
     },
     [`GET /api/meta/${REEL}`]: { status: 200, body: reelMeta() },
-    [`PATCH /api/meta/${REEL}`]: { status: 200, body: reelMeta({ status: "aprobado" }) },
+    [`PATCH /api/meta/${REEL}`]: { status: 200, body: reelMeta({ status: "approved" }) },
     [`POST /api/comment/${REEL}`]: {
       status: 200,
       body: reelMeta({ comments: [...REEL_COMMENTS, { id: "c3", name: "Guido", text: "Cortá antes", t: 0 }] }),
     },
-    [`DELETE /api/videos/${REEL}`]: { status: 200, body: { ok: true, papelera: true, dias: 30 } },
+    [`DELETE /api/videos/${REEL}`]: { status: 200, body: { ok: true, trashed: true, days: 30 } },
     "POST /api/videos/bulk": { status: 200, body: { n: 1 } },
-    "GET /api/pre": {
+    "GET /api/preproduction": {
       status: 200,
       body: {
         ritmo: { valor: 2.5 },
@@ -87,8 +87,11 @@ function baseRoutes(): FakeRoutes {
         ],
       },
     },
-    [`GET /api/pre/guiones/${SCRIPT_ID}`]: { status: 200, body: SCRIPT },
-    [`POST /api/pre/guiones/${SCRIPT_ID}`]: { status: 200, body: { ...SCRIPT, estado: "grabado", editado: 2 } },
+    [`GET /api/preproduction/scripts/${SCRIPT_ID}`]: { status: 200, body: SCRIPT },
+    [`POST /api/preproduction/scripts/${SCRIPT_ID}`]: {
+      status: 200,
+      body: { ...SCRIPT, estado: "grabado", editado: 2 },
+    },
     "POST /api/login": { status: 200, body: { token: "abc.firma", name: "Guido Modarelli" } },
   };
 }
@@ -137,8 +140,8 @@ describe("Felia Lite", () => {
   beforeEach(() => {
     Object.assign(routes, baseRoutes());
     localStorage.clear();
-    localStorage.setItem("felia_token", "local");
-    localStorage.setItem("felia_name", "Guido");
+    localStorage.setItem("auth_token", "local");
+    localStorage.setItem("reviewer_name", "Guido");
   });
 
   afterEach(() => {
@@ -180,7 +183,7 @@ describe("Felia Lite", () => {
 
     expect(await screen.findByText("Aprobado final")).toBeTruthy();
     expect(screen.queryByText("Reel corto")).toBeNull();
-    expect(localStorage.getItem("lite_filtro")).toBe("aprobado");
+    expect(localStorage.getItem("lite_video_filter")).toBe("approved");
 
     fireEvent.input(screen.getByRole("searchbox", { name: "Buscar" }), { target: { value: "podcast" } });
     expect(await screen.findByText("Podcast episodio 4")).toBeTruthy();
@@ -218,7 +221,7 @@ describe("Felia Lite", () => {
       t: 0,
       out: null,
       draw: [],
-      verdict: "mal",
+      verdict: "bad",
     });
     expect(await screen.findByRole("button", { name: "Comentarios (3)" })).toBeTruthy();
     expect((screen.getByRole("textbox", { name: "Comentario" }) as HTMLTextAreaElement).value).toBe("");
@@ -273,25 +276,25 @@ describe("Felia Lite", () => {
   it("changes the status and says so; Felia's 409 puts it back and says why", async () => {
     mountAt(`/lite/v/${REEL}`, felia.baseUrl);
     const status = (await screen.findByRole("combobox", { name: "Estado" })) as HTMLSelectElement;
-    await waitFor(() => expect(status.value).toBe("revisar"));
+    await waitFor(() => expect(status.value).toBe("review"));
 
-    fireEvent.change(status, { target: { value: "aprobado" } });
+    fireEvent.change(status, { target: { value: "approved" } });
 
     expect(await screen.findByText("Estado: Aprobado")).toBeTruthy();
-    expect(lastBodyOf(felia, "PATCH", `/api/meta/${REEL}`)).toEqual({ status: "aprobado" });
+    expect(lastBodyOf(felia, "PATCH", `/api/meta/${REEL}`)).toEqual({ status: "approved" });
 
     routes[`PATCH /api/meta/${REEL}`] = {
       status: 409,
       body: { error: "Claude está corrigiendo este video: esperá a que termine para cambiarle el estado." },
     };
-    fireEvent.change(status, { target: { value: "rechazado" } });
+    fireEvent.change(status, { target: { value: "rejected" } });
 
     expect(await screen.findByText(/esperá a que termine para cambiarle el estado/)).toBeTruthy();
-    await waitFor(() => expect(status.value).toBe("aprobado"));
+    await waitFor(() => expect(status.value).toBe("approved"));
   });
 
   it("locks the status while Claude atento has the video, and tapping it says why", async () => {
-    routes["GET /api/atento"] = { status: 200, body: { prendido: true, videos: { [REEL]: { estado: "trabajando" } } } };
+    routes["GET /api/watch"] = { status: 200, body: { enabled: true, videos: { [REEL]: { state: "working" } } } };
     const requestsBefore = felia.requests.length;
     mountAt(`/lite/v/${REEL}`, felia.baseUrl);
     await screen.findByRole("heading", { name: "Reel corto" }); // the video loaded: only Claude can lock it now
@@ -301,9 +304,9 @@ describe("Felia Lite", () => {
     fireEvent.click(status.closest("label")!);
 
     expect(await screen.findByText(VIDEO_ATTENTIVE_TEXTS.estadoBloqueado)).toBeTruthy();
-    // the lock reads the floating button's answer: one GET /api/atento for the whole tab
+    // the lock reads the floating button's answer: one GET /api/watch for the whole tab
     await new Promise((resolve) => setTimeout(resolve, 200));
-    const reads = felia.requests.slice(requestsBefore).filter((request) => request.path === "/api/atento");
+    const reads = felia.requests.slice(requestsBefore).filter((request) => request.path === "/api/watch");
     expect(reads).toHaveLength(1);
   });
 
@@ -408,7 +411,7 @@ describe("Felia Lite", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ya lo grabé" }));
 
     expect(await screen.findByText('Listo: quedó en "Grabados"')).toBeTruthy();
-    expect(lastBodyOf(felia, "POST", `/api/pre/guiones/${SCRIPT_ID}`)).toEqual({ estado: "grabado" });
+    expect(lastBodyOf(felia, "POST", `/api/preproduction/scripts/${SCRIPT_ID}`)).toEqual({ estado: "grabado" });
     expect(await screen.findByRole("button", { name: 'Volver a "Por grabar"' })).toBeTruthy();
   });
 
@@ -431,7 +434,7 @@ describe("Felia Lite", () => {
 
     expect(await screen.findByRole("heading", { name: "Felia Lite" })).toBeTruthy();
     fireEvent.input(screen.getByLabelText("Mail"), { target: { value: "guido@ejemplo.com" } });
-    fireEvent.input(screen.getByLabelText("Contraseña"), { target: { value: "mal" } });
+    fireEvent.input(screen.getByLabelText("Contraseña"), { target: { value: "bad" } });
     fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
     expect(await screen.findByText("Mail o contraseña incorrectos")).toBeTruthy();
 
@@ -439,8 +442,8 @@ describe("Felia Lite", () => {
     fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
 
     expect(await screen.findByRole("heading", { name: "Revisar" })).toBeTruthy();
-    expect(localStorage.getItem("felia_token")).toBe("abc.firma");
-    expect(localStorage.getItem("felia_name")).toBe("Guido");
+    expect(localStorage.getItem("auth_token")).toBe("abc.firma");
+    expect(localStorage.getItem("reviewer_name")).toBe("Guido");
   });
 
   it("puts the phone's manifest and home screen icon in the <head> while Lite is open", async () => {

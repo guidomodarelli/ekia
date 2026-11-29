@@ -8,7 +8,7 @@ import {
   statusLockedText,
 } from "./attentive-status";
 import { escapeHtml } from "./escape-html";
-import { migrateLegacyPreferences } from "./legacy-preferences";
+import { migrateBrowserKeys } from "./browser-keys";
 
 /** The two browser storages where the pages save preferences. */
 const STORAGE_NAMES = ["localStorage", "sessionStorage"] as const;
@@ -26,7 +26,7 @@ export type CommonHost = Pick<Window, (typeof STORAGE_NAMES)[number]> & {
 };
 
 /**
- * Sets up what every Felia page shares: migrates the `doom_*` preferences to `felia_*` in each storage and puts
+ * Sets up what every Felia page shares: moves the preferences of an older Felia to their schema 2 names in each storage and puts
  * `escapeHtml` and the «Claude atento» texts (`describeAttentive`, `attentiveTurnedOnMessage`, and per video
  * `canAskAttentive`, `describeVideoAttentive`, `VIDEO_ATTENTIVE_TEXTS`, and the status lock `busyVideoIds`,
  * `statusLockedText`) on the window.
@@ -39,9 +39,12 @@ export type CommonHost = Pick<Window, (typeof STORAGE_NAMES)[number]> & {
 export function installCommon(host: CommonHost): void {
   for (const storageName of STORAGE_NAMES) {
     try {
-      migrateLegacyPreferences(host[storageName]);
+      migrateBrowserKeys(host[storageName]);
     } catch (storageError) {
-      console.warn(`comun:installCommon no pudo migrar las preferencias doom_* de ${storageName}`, storageError);
+      console.warn(
+        `comun:installCommon no pudo pasar las preferencias viejas de ${storageName} a sus nombres nuevos`,
+        storageError,
+      );
     }
   }
   host.escapeHtml = escapeHtml;

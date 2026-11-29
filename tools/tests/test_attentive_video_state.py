@@ -1,9 +1,9 @@
 """Integration tests of «Claude atento» per video, against a real Felia (wrangler + local R2), never the user's one.
 
-The contract (`felia/web/public/_worker.js`, `watchRoute`): `GET /api/atento` answers `videos: {<vid>: {estado, pedido,
-tomado, fin, motivo, nueva}}`, the single source the review (`/v/<id>`) and the library read. `estado` goes
-pedido → trabajando → listo | no_pudo following what the watcher does (`/api/atento/escuchar` and
-`/api/atento/progreso`). Here the watcher is simulated with those same calls, without launching Claude.
+The contract (`felia/web/public/_worker.js`, `watchRoute`): `GET /api/watch` answers `videos: {<vid>: {state, requestedAt,
+takenAt, finishedAt, reason, newVersion}}`, the single source the review (`/v/<id>`) and the library read. `state` goes
+requested → working → done | failed following what the watcher does (`/api/watch/listen` and
+`/api/watch/progress`). Here the watcher is simulated with those same calls, without launching Claude.
 
 Run with the kit's Python: python -m unittest discover -s tools/tests
 """
@@ -42,7 +42,7 @@ class AttentiveVideoStateTests(unittest.TestCase):
 
     # ---- helpers: the page and the simulated watcher ----
     def switch(self, on):
-        status, body = self.server.request("PUT", "/api/atento", {"prendido": on})
+        status, body = self.server.request("PUT", "/api/watch", {"enabled": on})
         self.assertEqual(status, 200, body)
 
     def new_video(self, title):
@@ -51,7 +51,7 @@ class AttentiveVideoStateTests(unittest.TestCase):
         return body["vid"]
 
     def attentive(self):
-        status, body = self.server.request("GET", "/api/atento")
+        status, body = self.server.request("GET", "/api/watch")
         self.assertEqual(status, 200, body)
         return body
 
@@ -60,32 +60,32 @@ class AttentiveVideoStateTests(unittest.TestCase):
 
     def ask_redo(self, vid):
         """What «Hacer de nuevo con Claude atento» does on the review."""
-        return self.server.request("POST", "/api/atento/pedir", {"vid": vid})
+        return self.server.request("POST", "/api/watch/request", {"vid": vid})
 
     def watcher_listens(self):
-        """GET /api/atento/escuchar like tools/watcher.py: returns the plain text answer and moves «desde» on."""
-        status, _, text = self.server.fetch_text(f"/api/atento/escuchar?desde={self.since}&claude=listo")
+        """GET /api/watch/listen like tools/watcher.py: returns the plain text answer and moves «since» on."""
+        status, _, text = self.server.fetch_text(f"/api/watch/listen?since={self.since}&claude=ready")
         self.assertEqual(status, 200, text)
         first_line = text.split("\n", 1)[0].split()
-        if first_line and first_line[0] == "cambios":
+        if first_line and first_line[0] == "changes":
             self.since = int(first_line[1])
         return text
 
     def watcher_reports(self, progress):
-        """POST /api/atento/progreso like tools/watcher.py (report_progress)."""
-        request = urllib.request.Request(f"http://127.0.0.1:{self.server.port}/api/atento/progreso", method="POST",
+        """POST /api/watch/progress like tools/watcher.py (report_progress)."""
+        request = urllib.request.Request(f"http://127.0.0.1:{self.server.port}/api/watch/progress", method="POST",
                                          data=json.dumps(progress).encode(), headers={"content-type": "application/json"})
         with urllib.request.urlopen(request, timeout=30) as response:
             self.assertEqual(response.status, 200)
 
     def assert_state(self, vid, expected):
         entry = self.video_state(vid)
-        self.assertIsNotNone(entry, f"ERROR: GET /api/atento no trae videos[{vid}]. POR QUÉ: la revisión y la biblioteca "
+        self.assertIsNotNone(entry, f"ERROR: GET /api/watch no trae videos[{vid}]. POR QUÉ: la revisión y la biblioteca "
                                     "leen de ahí si Claude atento tiene ese video. CÓMO: revisá videoAttentiveStates en "
                                     "felia/web/public/_worker.js.")
-        self.assertEqual(entry["estado"], expected,
-                         f"ERROR: el video {vid} está «{entry['estado']}» y se esperaba «{expected}». POR QUÉ: la página "
-                         "muestra ese estado. CÓMO: seguí el paso en watchRoute (_worker.js): pedir, escuchar o progreso.")
+        self.assertEqual(entry["state"], expected,
+                         f"ERROR: el video {vid} está «{entry['state']}» y se esperaba «{expected}». POR QUÉ: la página "
+                         "muestra ese estado. CÓMO: seguí el paso en watchRoute (_worker.js): request, listen o progress.")
         return entry
 
     # ---- the flows ----
@@ -94,46 +94,46 @@ class AttentiveVideoStateTests(unittest.TestCase):
 
         status, body = self.ask_redo(vid)
         self.assertEqual(status, 200, body)
-        self.assertEqual(body["videos"][vid]["estado"], "pedido", "ERROR: la respuesta de pedir no confirma el pedido. "
-                         "POR QUÉ: la página muestra «Recibido» con eso. CÓMO: devolvé status(A) en /api/atento/pedir.")
-        self.assertTrue(body["videos"][vid]["pedido"].endswith("Z"))
-        self.assertEqual(body["videos"][vid].get("titulo"), "Reel para corregir", "ERROR: videos[vid] no trae el título. "
+        self.assertEqual(body["videos"][vid]["state"], "requested", "ERROR: la respuesta de pedir no confirma el pedido. "
+                         "POR QUÉ: la página muestra «Recibido» con eso. CÓMO: devolvé status(A) en /api/watch/request.")
+        self.assertTrue(body["videos"][vid]["requestedAt"].endswith("Z"))
+        self.assertEqual(body["videos"][vid].get("title"), "Reel para corregir", "ERROR: videos[vid] no trae el título. "
                          "POR QUÉ: el botón flotante de Claude atento dice «Claude está corrigiendo <título>» en todas las "
-                         "páginas sin pedir cada video. CÓMO: guardá titulo en notifyWatch (setVideoStates, _worker.js).")
+                         "páginas sin pedir cada video. CÓMO: guardá title en notifyWatch (setVideoStates, _worker.js).")
         _, meta = self.server.request("GET", f"/api/meta/{vid}")
-        self.assertEqual(meta["status"], "hacer de nuevo")
-        self.assert_state(vid, "pedido")
+        self.assertEqual(meta["status"], "redo")
+        self.assert_state(vid, "requested")
 
         changes = self.watcher_listens()
-        self.assertTrue(changes.startswith("cambios "), changes)
+        self.assertTrue(changes.startswith("changes "), changes)
         self.assertIn(f"(video {vid})", changes)
-        self.assertTrue(self.assert_state(vid, "trabajando")["tomado"].endswith("Z"))
+        self.assertTrue(self.assert_state(vid, "working")["takenAt"].endswith("Z"))
 
-        self.watcher_reports({"que": "Hacer de nuevo «Reel para corregir»", "pasos": ["Leyendo los comentarios"], "videos": [vid]})
+        self.watcher_reports({"task": "Hacer de nuevo «Reel para corregir»", "steps": ["Leyendo los comentarios"], "videos": [vid]})
         attentive = self.attentive()
-        self.assertEqual(attentive["videos"][vid]["estado"], "trabajando")
-        self.assertEqual(attentive["progreso"]["videos"], [vid], "ERROR: progreso no dice de qué videos es el trabajo. "
-                         "POR QUÉ: la revisión muestra los pasos solo en ese video. CÓMO: guardá b.videos en /api/atento/progreso.")
+        self.assertEqual(attentive["videos"][vid]["state"], "working")
+        self.assertEqual(attentive["progress"]["videos"], [vid], "ERROR: progress no dice de qué videos es el trabajo. "
+                         "POR QUÉ: la revisión muestra los pasos solo en ese video. CÓMO: guardá b.videos en /api/watch/progress.")
 
-        self.watcher_reports({"que": "Hacer de nuevo «Reel para corregir»", "pasos": ["Subiendo el video a Felia"], "videos": [vid],
-                              "fin": 1, "ok": True, "video": f"http://127.0.0.1:{self.server.port}/v/{new_version}"})
-        done = self.assert_state(vid, "listo")
-        self.assertEqual(done["nueva"], new_version)
-        self.assertEqual(done.get("titulo"), "Reel para corregir", "ERROR: al terminar se perdió el título del video. "
-                         "POR QUÉ: el flotante dice «Listo: Claude corrigió <título>». CÓMO: conservá titulo en /api/atento/progreso.")
-        self.assertTrue(done["fin"].endswith("Z"))
+        self.watcher_reports({"task": "Hacer de nuevo «Reel para corregir»", "steps": ["Subiendo el video a Felia"], "videos": [vid],
+                              "finishedAt": 1, "ok": True, "video": f"http://127.0.0.1:{self.server.port}/v/{new_version}"})
+        done = self.assert_state(vid, "done")
+        self.assertEqual(done["newVersion"], new_version)
+        self.assertEqual(done.get("title"), "Reel para corregir", "ERROR: al terminar se perdió el título del video. "
+                         "POR QUÉ: el flotante dice «Listo: Claude corrigió <título>». CÓMO: conservá title en /api/watch/progress.")
+        self.assertTrue(done["finishedAt"].endswith("Z"))
 
     def test_when_claude_cannot_the_reason_reaches_the_page_and_it_can_be_asked_again(self):
         vid = self.new_video("Reel que falla")
         self.ask_redo(vid)
         self.watcher_listens()
-        self.watcher_reports({"que": "Hacer de nuevo", "pasos": [], "videos": [vid], "fin": 1, "ok": False, "motivo": "Se terminó el plan de Claude"})
-        failed = self.assert_state(vid, "no_pudo")
-        self.assertEqual(failed["motivo"], "Se terminó el plan de Claude")
+        self.watcher_reports({"task": "Hacer de nuevo", "steps": [], "videos": [vid], "finishedAt": 1, "ok": False, "reason": "Se terminó el plan de Claude"})
+        failed = self.assert_state(vid, "failed")
+        self.assertEqual(failed["reason"], "Se terminó el plan de Claude")
 
-        status, body = self.ask_redo(vid)   # the status is still «hacer de nuevo»: pressing again must tell the watcher again
+        status, body = self.ask_redo(vid)   # the status is still «redo»: pressing again must tell the watcher again
         self.assertEqual(status, 200, body)
-        self.assert_state(vid, "pedido")
+        self.assert_state(vid, "requested")
         self.assertIn(f"(video {vid})", self.watcher_listens())
 
     def test_a_video_claude_already_has_is_not_asked_twice(self):
@@ -155,14 +155,14 @@ class AttentiveVideoStateTests(unittest.TestCase):
 
     def test_the_status_menu_and_the_library_bulk_action_also_record_the_request(self):
         single, bulk = self.new_video("Reel desde el menú"), self.new_video("Reel desde la biblioteca")
-        status, body = self.server.request("PATCH", f"/api/meta/{single}", {"status": "hacer de nuevo"})
+        status, body = self.server.request("PATCH", f"/api/meta/{single}", {"status": "redo"})
         self.assertEqual(status, 200, body)
-        status, body = self.server.request("POST", "/api/videos/bulk", {"vids": [bulk], "action": "status", "value": "hacer de nuevo"})
+        status, body = self.server.request("POST", "/api/videos/bulk", {"vids": [bulk], "action": "status", "value": "redo"})
         self.assertEqual(status, 200, body)
-        self.assert_state(single, "pedido")
-        self.assert_state(bulk, "pedido")
+        self.assert_state(single, "requested")
+        self.assert_state(bulk, "requested")
 
-    # ---- 29-11 · while Claude has a video (pedido or trabajando) its status cannot change, by any path ----
+    # ---- 29-11 · while Claude has a video (requested or working) its status cannot change, by any path ----
     def status_of(self, vid):
         status, meta = self.server.request("GET", f"/api/meta/{vid}")
         self.assertEqual(status, 200, meta)
@@ -171,10 +171,9 @@ class AttentiveVideoStateTests(unittest.TestCase):
     def assert_status_locked(self, vid, step):
         """Every path that changes a video's status answers 409 with a message for the person and changes nothing."""
         attempts = {
-            "el menú de estado (PATCH /api/meta)": ("PATCH", f"/api/meta/{vid}", {"status": "aprobado"}),
-            "el Estudio (PATCH /api/meta con hacer_de_nuevo)": ("PATCH", f"/api/meta/{vid}", {"status": "hacer_de_nuevo"}),
+            "el menú de estado (PATCH /api/meta)": ("PATCH", f"/api/meta/{vid}", {"status": "approved"}),
             "sin estado (PATCH /api/meta con status null)": ("PATCH", f"/api/meta/{vid}", {"status": None, "title": "Otro título"}),
-            "la acción masiva (POST /api/videos/bulk)": ("POST", "/api/videos/bulk", {"vids": [vid], "action": "status", "value": "rechazado"}),
+            "la acción masiva (POST /api/videos/bulk)": ("POST", "/api/videos/bulk", {"vids": [vid], "action": "status", "value": "rejected"}),
         }
         for path_name, (method, path, body) in attempts.items():
             status, answer = self.server.request(method, path, body)
@@ -184,7 +183,7 @@ class AttentiveVideoStateTests(unittest.TestCase):
                              "los cambios de status de un video con isClaudeBusyWith en felia/web/public/_worker.js.")
             self.assertIn("Claude está corrigiendo", answer["error"], f"ERROR: el 409 de {path_name} no le dice a la persona "
                           "por qué. POR QUÉ: la página muestra ese texto. CÓMO: usá el mensaje de bloqueo de _worker.js.")
-        self.assertEqual(self.status_of(vid), "hacer de nuevo", "ERROR: un cambio rechazado igual tocó el estado. POR QUÉ: "
+        self.assertEqual(self.status_of(vid), "redo", "ERROR: un cambio rechazado igual tocó el estado. POR QUÉ: "
                          "el 409 tiene que ser todo o nada. CÓMO: chequeá el bloqueo antes de editMeta en _worker.js.")
         _, meta = self.server.request("GET", f"/api/meta/{vid}")
         self.assertNotEqual(meta["title"], "Otro título", "ERROR: el PATCH rechazado cambió el título igual. POR QUÉ: un "
@@ -193,39 +192,39 @@ class AttentiveVideoStateTests(unittest.TestCase):
     def test_the_status_of_a_video_claude_has_is_locked_until_it_finishes(self):
         vid = self.new_video("Reel con Claude")
         self.ask_redo(vid)
-        self.assert_status_locked(vid, "pedido")
+        self.assert_status_locked(vid, "requested")
         self.watcher_listens()
-        self.assert_state(vid, "trabajando")
-        self.assert_status_locked(vid, "trabajando")
+        self.assert_state(vid, "working")
+        self.assert_status_locked(vid, "working")
 
         status, body = self.server.request("PATCH", f"/api/meta/{vid}", {"title": "Reel con Claude (renombrado)"})
         self.assertEqual(status, 200, f"ERROR: con Claude trabajando no se pudo cambiar el título ({body}). POR QUÉ: el "
                          "bloqueo es solo del estado. CÓMO: bloqueá solo cuando el pedido trae status en /api/meta.")
 
-        self.watcher_reports({"que": "Hacer de nuevo", "pasos": [], "videos": [vid], "fin": 1, "ok": True})
-        self.assert_state(vid, "listo")
-        status, body = self.server.request("PATCH", f"/api/meta/{vid}", {"status": "aprobado"})
+        self.watcher_reports({"task": "Hacer de nuevo", "steps": [], "videos": [vid], "finishedAt": 1, "ok": True})
+        self.assert_state(vid, "done")
+        status, body = self.server.request("PATCH", f"/api/meta/{vid}", {"status": "approved"})
         self.assertEqual(status, 200, f"ERROR: con Claude ya listo el estado sigue bloqueado ({body}). POR QUÉ: cuando "
-                         "termina se puede cambiar de nuevo. CÓMO: isClaudeBusyWith es solo pedido o trabajando.")
-        self.assertEqual(self.status_of(vid), "aprobado")
+                         "termina se puede cambiar de nuevo. CÓMO: isClaudeBusyWith es solo requested o working.")
+        self.assertEqual(self.status_of(vid), "approved")
 
     def test_after_claude_could_not_the_status_can_change_again(self):
         vid = self.new_video("Reel que Claude no pudo")
         self.ask_redo(vid)
         self.watcher_listens()
-        self.watcher_reports({"que": "Hacer de nuevo", "pasos": [], "videos": [vid], "fin": 1, "ok": False, "motivo": "Sin comentarios"})
-        self.assert_state(vid, "no_pudo")
-        status, body = self.server.request("POST", "/api/videos/bulk", {"vids": [vid], "action": "status", "value": "revisar"})
+        self.watcher_reports({"task": "Hacer de nuevo", "steps": [], "videos": [vid], "finishedAt": 1, "ok": False, "reason": "Sin comentarios"})
+        self.assert_state(vid, "failed")
+        status, body = self.server.request("POST", "/api/videos/bulk", {"vids": [vid], "action": "status", "value": "review"})
         self.assertEqual(status, 200, body)
-        self.assertEqual(self.status_of(vid), "revisar")
+        self.assertEqual(self.status_of(vid), "review")
 
     def test_a_bulk_change_with_one_video_claude_has_changes_none(self):
         busy, free = self.new_video("Reel ocupado"), self.new_video("Reel libre")
         self.ask_redo(busy)
-        status, body = self.server.request("POST", "/api/videos/bulk", {"vids": [free, busy], "action": "status", "value": "aprobado"})
+        status, body = self.server.request("POST", "/api/videos/bulk", {"vids": [free, busy], "action": "status", "value": "approved"})
         self.assertEqual(status, 409, body)
-        self.assertEqual(body.get("ocupados"), [busy], "ERROR: el 409 de la acción masiva no dice qué videos tiene Claude. "
-                         "POR QUÉ: la biblioteca los nombra. CÓMO: devolvé ocupados: [vid] en /api/videos/bulk (_worker.js).")
+        self.assertEqual(body.get("busy"), [busy], "ERROR: el 409 de la acción masiva no dice qué videos tiene Claude. "
+                         "POR QUÉ: la biblioteca los nombra. CÓMO: devolvé busy: [vid] en /api/videos/bulk (_worker.js).")
         self.assertIn("Reel ocupado", body["error"])
         self.assertIsNone(self.status_of(free), "ERROR: la acción masiva rechazada cambió igual otro video. POR QUÉ: la "
                           "persona lee «no cambié ninguno». CÓMO: chequeá todos antes de editar en /api/videos/bulk.")

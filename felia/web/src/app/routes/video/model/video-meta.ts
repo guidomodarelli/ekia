@@ -16,7 +16,7 @@ export interface Pin {
 }
 
 /** Whether the moment is good or bad (what Claude learns). */
-export type Verdict = "bien" | "mal";
+export type Verdict = "good" | "bad";
 
 /** A reply in a comment's thread. */
 export interface Reply {
@@ -64,7 +64,15 @@ export interface ShareSettings {
 }
 
 /** The video statuses (`_worker.js`, STATUSES). */
-export type VideoStatus = "revisar" | "hacer de nuevo" | "rechazado" | "aprobado";
+export type VideoStatus = "review" | "redo" | "rejected" | "approved";
+
+/** What the person reads for each status (the saved value is English since schema 2; the words stay Spanish). */
+export const VIDEO_STATUS_LABELS: Readonly<Record<VideoStatus, string>> = {
+  review: "Revisar",
+  redo: "Hacer de nuevo",
+  rejected: "Rechazado",
+  approved: "Aprobado",
+};
 
 /** `GET /api/meta/<vid>`: only the fields the page reads. */
 export interface VideoMeta {
@@ -83,7 +91,7 @@ export interface VideoMeta {
   pinnedAt?: string | null;
   comments?: VideoComment[];
   colors?: Record<string, string>;
-  ajustes?: Partial<ShareSettings>;
+  settings?: Partial<ShareSettings>;
   tx?: Transcript | null;
 }
 
@@ -101,7 +109,7 @@ export const INK_COLOR = "#121215";
  * @returns the three settings.
  */
 export function shareSettings(meta: VideoMeta): ShareSettings {
-  const saved = meta.ajustes ?? {};
+  const saved = meta.settings ?? {};
   return { tx: saved.tx !== false, com: saved.com !== false, dl: saved.dl !== false };
 }
 

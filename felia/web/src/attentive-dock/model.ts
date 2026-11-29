@@ -1,5 +1,5 @@
 /**
- * What the floating «Claude atento» button says for a `GET /api/atento` response: the general state (the light and its
+ * What the floating «Claude atento» button says for a `GET /api/watch` response: the general state (the light and its
  * word), the one thing worth showing closed (what Claude is doing now or has just finished) and, open, every video it
  * has or finished recently. Pure: the view (`view.ts`) only paints this.
  */
@@ -15,7 +15,7 @@ import {
   isClaudeBusy,
 } from "../comun/attentive-status";
 
-/** How long a finished video (listo, no pudo) stays in the button: the same 2 h the server keeps a finished job. */
+/** How long a finished video (done, failed) stays in the button: the same 2 h the server keeps a finished job. */
 export const DOCK_RECENT_MS = 2 * 3600e3;
 
 /** One video (or a job that is not one video, with `vid` null) as the button shows it. */
@@ -35,7 +35,7 @@ export interface DockItem {
 export interface DockDescription {
   /** False until Felia answered (or without a session): the button is not shown. */
   visible: boolean;
-  prendido: boolean;
+  enabled: boolean;
   estado: AttentiveState;
   /** The word next to the light: Apagado, Atento, Trabajando…, Falta un paso. */
   indicador: string;
@@ -61,7 +61,7 @@ export interface DockContext {
 
 const NOT_VISIBLE: DockDescription = {
   visible: false,
-  prendido: false,
+  enabled: false,
   estado: "off",
   indicador: "",
   detalle: "",
@@ -73,8 +73,9 @@ const NOT_VISIBLE: DockDescription = {
 };
 
 /** The order inside each group: the most recent first. */
-const lastTouched = (entry: VideoAttentiveEntry): string => String(entry.fin || entry.tomado || entry.pedido || "");
-const STATE_RANK: Record<VideoAttentiveState, number> = { trabajando: 0, pedido: 1, listo: 2, no_pudo: 2 };
+const lastTouched = (entry: VideoAttentiveEntry): string =>
+  String(entry.finishedAt || entry.takenAt || entry.requestedAt || "");
+const STATE_RANK: Record<VideoAttentiveState, number> = { working: 0, requested: 1, done: 2, failed: 2 };
 
 function videoItem(
   response: AttentiveResponse,
@@ -85,41 +86,41 @@ function videoItem(
   const video = describeVideoAttentive(response, vid);
   if (!video) return null;
   const isHere = context.currentVid === vid,
-    name = isHere ? DOCK_TEXTS.esteVideo : entry.titulo || DOCK_TEXTS.unVideo;
-  const progress = response.progreso;
-  const steps = progress?.videos?.includes(vid) ? [...(progress.pasos || [])] : [];
+    name = isHere ? DOCK_TEXTS.esteVideo : entry.title || DOCK_TEXTS.unVideo;
+  const progress = response.progress;
+  const steps = progress?.videos?.includes(vid) ? [...(progress.steps || [])] : [];
   const titles: Record<VideoAttentiveState, string> = {
-    pedido: DOCK_TEXTS.pedido(name),
-    trabajando: DOCK_TEXTS.trabajando(name),
-    listo: video.nueva ? DOCK_TEXTS.listo(name) : DOCK_TEXTS.listoSinVersion(name),
-    no_pudo: DOCK_TEXTS.no_pudo(name),
+    requested: DOCK_TEXTS.requested(name),
+    working: DOCK_TEXTS.working(name),
+    done: video.nueva ? DOCK_TEXTS.done(name) : DOCK_TEXTS.listoSinVersion(name),
+    failed: DOCK_TEXTS.failed(name),
   };
   const ownLink = isHere ? null : `/v/${vid}`;
   return {
     vid,
-    estado: video.estado,
-    titulo: titles[video.estado],
+    estado: video.state,
+    titulo: titles[video.state],
     detalle: video.detalle,
     pasos: steps,
     enlace: video.nueva || ownLink,
-    enlaceTexto: video.nueva ? VIDEO_ATTENTIVE_TEXTS.listo.verVersion : ownLink ? DOCK_TEXTS.verVideo : null,
+    enlaceTexto: video.nueva ? VIDEO_ATTENTIVE_TEXTS.done.verVersion : ownLink ? DOCK_TEXTS.verVideo : null,
   };
 }
 
-/** A job that is not about one video (Renderizar, Proyecto nuevo), from `progreso`. */
+/** A job that is not about one video (Renderizar, Proyecto nuevo), from `progress`. */
 function jobItem(response: AttentiveResponse): DockItem | null {
-  const progress = response.progreso;
+  const progress = response.progress;
   if (!progress || (progress.videos && progress.videos.length)) return null;
-  const que = progress.que || DOCK_TEXTS.trabajoSinNombre,
-    steps = [...(progress.pasos || [])],
+  const que = progress.task || DOCK_TEXTS.trabajoSinNombre,
+    steps = [...(progress.steps || [])],
     lastStep = steps[steps.length - 1];
   const link = progress.video ? progress.video : null;
-  if (!progress.fin)
+  if (!progress.finishedAt)
     return {
       vid: null,
-      estado: "trabajando",
+      estado: "working",
       titulo: DOCK_TEXTS.trabajandoEn(que),
-      detalle: lastStep || VIDEO_ATTENTIVE_TEXTS.trabajando.detalle,
+      detalle: lastStep || VIDEO_ATTENTIVE_TEXTS.working.detalle,
       pasos: steps,
       enlace: null,
       enlaceTexto: null,
@@ -127,18 +128,18 @@ function jobItem(response: AttentiveResponse): DockItem | null {
   if (progress.ok === false)
     return {
       vid: null,
-      estado: "no_pudo",
+      estado: "failed",
       titulo: DOCK_TEXTS.trabajoNoPudo(que),
-      detalle: progress.motivo || VIDEO_ATTENTIVE_TEXTS.no_pudo.detalle,
+      detalle: progress.reason || VIDEO_ATTENTIVE_TEXTS.failed.detalle,
       pasos: steps,
       enlace: null,
       enlaceTexto: null,
     };
   return {
     vid: null,
-    estado: "listo",
+    estado: "done",
     titulo: DOCK_TEXTS.trabajoListo(que),
-    detalle: lastStep || VIDEO_ATTENTIVE_TEXTS.listo.detalle,
+    detalle: lastStep || VIDEO_ATTENTIVE_TEXTS.done.detalle,
     pasos: steps,
     enlace: link,
     enlaceTexto: link ? DOCK_TEXTS.verVideo : null,
@@ -148,29 +149,29 @@ function jobItem(response: AttentiveResponse): DockItem | null {
 /**
  * What the floating button says.
  *
- * @param response what `GET /api/atento` answered (`null` while it has not answered, or without a session).
+ * @param response what `GET /api/watch` answered (`null` while it has not answered, or without a session).
  * @param context now and, on a video's page, its id.
  */
 export function describeDock(response: AttentiveResponse | null | undefined, context: DockContext): DockDescription {
   if (!response) return NOT_VISIBLE;
   const general = describeAttentive(response);
   const entries = Object.entries(response.videos || {}).filter(
-    ([, entry]) => isClaudeBusy(entry) || context.nowMs - Date.parse(entry.fin || "") < DOCK_RECENT_MS,
+    ([, entry]) => isClaudeBusy(entry) || context.nowMs - Date.parse(entry.finishedAt || "") < DOCK_RECENT_MS,
   );
   entries.sort(
-    ([, a], [, b]) => STATE_RANK[a.estado] - STATE_RANK[b.estado] || lastTouched(b).localeCompare(lastTouched(a)),
+    ([, a], [, b]) => STATE_RANK[a.state] - STATE_RANK[b.state] || lastTouched(b).localeCompare(lastTouched(a)),
   );
   const videos = entries
     .map(([vid, entry]) => videoItem(response, vid, entry, context))
     .filter((item): item is DockItem => item !== null);
   const job = jobItem(response);
-  const items = job ? (job.estado === "trabajando" ? [job, ...videos] : [...videos, job]) : videos;
+  const items = job ? (job.estado === "working" ? [job, ...videos] : [...videos, job]) : videos;
   const featured = items[0] || null;
   const busy =
-    items.some((item) => item.estado === "pedido" || item.estado === "trabajando") || general.estado === "trab";
+    items.some((item) => item.estado === "requested" || item.estado === "working") || general.estado === "trab";
   return {
     visible: true,
-    prendido: !!response.prendido,
+    enabled: !!response.enabled,
     estado: general.estado,
     indicador: general.indicador,
     detalle: general.detalle,

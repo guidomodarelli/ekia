@@ -55,7 +55,7 @@ export function ScriptPage(props: { id: string }): JSX.Element {
   const setState = useMutation(() => ({
     mutationKey: ["lite", "script-state"],
     mutationFn: (estado: "grabado" | "por grabar") =>
-      api.send<Script>("POST", `/api/pre/guiones/${props.id}`, { estado }),
+      api.send<Script>("POST", `/api/preproduction/scripts/${props.id}`, { estado }),
   }));
 
   async function toggleRecorded(current: Script): Promise<void> {

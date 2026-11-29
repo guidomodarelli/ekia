@@ -6,14 +6,14 @@
 import { normalizeItem, type DraftItem } from "./scale-model.ts";
 
 export const STORAGE_KEYS = {
-  project: "escala_proy",
-  filter: "escala_filtro",
-  showAll: "escala_todo",
-  pinSheet: "escala_fijar_ficha",
-  pinBuilder: "escala_fijar_arm",
-  importerFilter: "escala_imp_fil",
-  draft: (boardId: string, sourceId: string) => `escala_arm_${boardId}_${sourceId}`,
-  draftStyle: (boardId: string, sourceId: string) => `escala_est_${boardId}_${sourceId}`,
+  project: "scale_project",
+  filter: "scale_filter",
+  showAll: "scale_show_all",
+  pinSheet: "scale_pin_sheet",
+  pinBuilder: "scale_pin_builder",
+  importerFilter: "scale_importer_filter",
+  draft: (boardId: string, sourceId: string) => `scale_draft_${boardId}_${sourceId}`,
+  draftStyle: (boardId: string, sourceId: string) => `scale_draft_style_${boardId}_${sourceId}`,
 } as const;
 
 /** Reads a key; a browser that blocks storage reads nothing (the page works the same, it just forgets). */

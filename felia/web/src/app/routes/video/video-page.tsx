@@ -29,7 +29,7 @@ import styles from "./video-page.module.css";
 import { ariaFlag } from "./model/aria.ts";
 
 /** The first-time tip of «Para Claude». */
-const CLAUDE_TIP_KEY = "felia_tip_claude";
+const CLAUDE_TIP_KEY = "tip_claude_seen";
 /** The tips start a little after the page shows, one after the other. */
 const FIRST_TIP_DELAY_MS = 900;
 const NEXT_TIP_DELAY_MS = 500;

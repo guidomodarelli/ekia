@@ -2,9 +2,9 @@
  * The library's copy in the browser, with the keys and shapes the old page used, because the video page (review.html,
  * lite.html) reads and writes them too:
  *
- * - `felia_lista` `{me, all, folders}`: the copy of the last visit. The library and the sidebar draw it at once while
+ * - `library_cache` `{me, all, folders}`: the copy of the last visit. The library and the sidebar draw it at once while
  *   Felia answers; the video page reads `all` for titles and for the order of «Siguiente» when opened from a link.
- * - `felia_cambios` `{vid: {status, at}}`: a status the video page has just changed, shown before the server has it.
+ * - `library_pending_changes` `{vid: {status, at}}`: a status the video page has just changed, shown before the server has it.
  *
  * A storage the browser blocks (private mode) never breaks the page: reads give «nothing saved» and writes are
  * skipped, with a warning in the console.
@@ -12,8 +12,8 @@
 import type { Folder, LibraryVideo, VideoStatus } from "./library.ts";
 import type { Owner } from "./owner.ts";
 
-const LOCAL_COPY_KEY = "felia_lista";
-const PENDING_CHANGES_KEY = "felia_cambios";
+const LOCAL_COPY_KEY = "library_cache";
+const PENDING_CHANGES_KEY = "library_pending_changes";
 
 /** After this long a status change the video page wrote down is forgotten (the server already has it). */
 export const PENDING_CHANGE_MAX_AGE_MS = 120_000;

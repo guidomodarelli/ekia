@@ -35,7 +35,7 @@ LISTENED_WITHIN_SECONDS = 45
 # The watcher's loop is synchronous: a poll that brings a job runs it to the end before the next poll. So once two more
 # polls reached Felia, a job that was going to be (wrongly) opened already left its run record.
 POLLS_TO_SETTLE = 2
-LISTENER_POLL_LOG_LINE = "GET /api/atento/escuchar "   # what wrangler writes in the test Felia's log for each poll
+LISTENER_POLL_LOG_LINE = "GET /api/watch/listen "   # what wrangler writes in the test Felia's log for each poll
 FELIA_OFF_SECONDS = 12   # without Felia there is no poll to count: the watcher must still be alive after this long
 BOARD_ID = "prueba-atento"
 
@@ -133,7 +133,7 @@ class ClaudeAtentoCase(unittest.TestCase):
             os.chmod(self.claude, 0o755)
         self.env = {**os.environ, "FELIA_PORT": str(self.server.port), "FELIA_ATENTO_DIR": self.state_dir, "EKIA_HOME": self.kit_dir,
                     "FELIA_WATCHER_CLAUDE": self.claude, "FAKE_CLAUDE_DIR": self.fake_dir,
-                    "FELIA_CELU_PORT": str(felia_sandbox.pick_free_port())}
+                    "FELIA_PHONE_PORT": str(felia_sandbox.pick_free_port())}
         self.env.pop("FELIA_URL", None)
         self.switch(False)
         # The --notify program goes before the Mac or Windows notification: Python (which just exits) keeps toasts off the screen
@@ -151,19 +151,19 @@ class ClaudeAtentoCase(unittest.TestCase):
         return result.stdout + result.stderr
 
     def switch(self, on):
-        status, body = self.server.request("PUT", "/api/atento", {"prendido": on})
+        status, body = self.server.request("PUT", "/api/watch", {"enabled": on})
         self.assertEqual(status, 200, body)
         return body
 
     def attentive(self):
-        status, body = self.server.request("GET", "/api/atento")
+        status, body = self.server.request("GET", "/api/watch")
         self.assertEqual(status, 200, body)
         return body
 
     def start_with_felia(self):
         """What happens every time Felia starts: felia.py (here through «list», which calls ensure_running) launches the watcher."""
         self.run_tool("felia.py", "list")
-        return wait_for(lambda: self.attentive().get("escuchando"), GREEN_WITHIN_SECONDS,
+        return wait_for(lambda: self.attentive().get("listening"), GREEN_WITHIN_SECONDS,
                         f"ERROR: Claude atento no se puso verde en {GREEN_WITHIN_SECONDS} s después de felia.py. POR QUÉ: la persona "
                         "ve «no está corriendo» con todo prendido. CÓMO: revisá felia.start_watcher_if_enabled y watcher.run_loop "
                         f"(log en {self.state_dir}).")
@@ -182,8 +182,8 @@ class ClaudeAtentoCase(unittest.TestCase):
 
     def finished_progress(self, ok):
         """The card's last job of THIS test (Felia keeps the previous one for 2 h), once it finished with that result."""
-        progress = self.attentive().get("progreso") or {}
-        fresh = (progress.get("empezo") or 0) >= self.started_ms and progress.get("fin") and progress.get("ok") is ok
+        progress = self.attentive().get("progress") or {}
+        fresh = (progress.get("startedAt") or 0) >= self.started_ms and progress.get("finishedAt") and progress.get("ok") is ok
         return progress if fresh else None
 
     def watcher_pid(self):
@@ -193,7 +193,7 @@ class ClaudeAtentoCase(unittest.TestCase):
     def ask_to_redo(self, title):
         status, body = self.server.request("POST", "/api/upload/start", {"title": title, "type": "video/mp4", "duration": 12})
         self.assertEqual(status, 200, body)
-        status, meta = self.server.request("PATCH", f"/api/meta/{body['vid']}", {"status": "hacer de nuevo"})
+        status, meta = self.server.request("PATCH", f"/api/meta/{body['vid']}", {"status": "redo"})
         self.assertEqual(status, 200, meta)
         return body["vid"]
 
@@ -217,7 +217,7 @@ class CardTests(ClaudeAtentoCase):
     def test_the_card_no_longer_offers_a_chat_request(self):
         body = self.attentive()
         for removed in ("pedido", "chat", "ayudante"):
-            self.assertNotIn(removed, body, f"ERROR: /api/atento todavía trae «{removed}». POR QUÉ: el modo chat se borró; "
+            self.assertNotIn(removed, body, f"ERROR: /api/watch todavía trae «{removed}». POR QUÉ: el modo chat se borró; "
                                             "Claude atento lo lanza el kit. CÓMO: sacalo de status() en watchRoute (_worker.js).")
 
 
@@ -228,7 +228,7 @@ class RedoTests(ClaudeAtentoCase):
         self.ask_to_redo("Reel de prueba")
         run = wait_for(lambda: (self.runs(finished_only=True) or [None])[0], JOB_WITHIN_SECONDS,
                        "ERROR: pasar un video a «Hacer de nuevo» no abrió a Claude. POR QUÉ: es lo que promete el switch. "
-                       "CÓMO: seguí /api/atento/escuchar → watcher.handle_job → run_claude.")
+                       "CÓMO: seguí /api/watch/listen → watcher.handle_job → run_claude.")
         for flag in ("-p", "--output-format", "stream-json", "--permission-mode", "dontAsk", "--strict-mcp-config", "--session-id"):
             self.assertIn(flag, run["argv"])
         self.assertEqual(run["argv"][run["argv"].index("--tools") + 1], "Bash,Read,Write,Edit,Glob,Grep,Skill,TodoWrite")
@@ -240,7 +240,7 @@ class RedoTests(ClaudeAtentoCase):
                                                     "CÓMO: CREATE_NO_WINDOW en watcher.WIN_CLAUDE_FLAGS.")
         self.assertIn("Hacer de nuevo", run["prompt"])
         progress = wait_for(lambda: self.finished_progress(True), 20, "ERROR: la tarjeta no muestra el fin del trabajo.")
-        self.assertIn("Leyendo el feedback del video", progress["pasos"])
+        self.assertIn("Leyendo el feedback del video", progress["steps"])
         notes = wait_for(lambda: glob.glob(os.path.join(self.work_folder, "Lo que hizo Claude atento", "*.md")), 10,
                          "ERROR: no quedó la nota del trabajo en «Lo que hizo Claude atento».")
         self.assertEqual(len(notes), 1)
@@ -279,7 +279,7 @@ class StopTests(ClaudeAtentoCase):
         self.set_fake("segundos", 0)
         self.start_with_felia()
         progress = wait_for(lambda: self.finished_progress(False), 20, "ERROR: el trabajo cortado no figura como falla en la tarjeta.")
-        self.assertIn("Se cortó a la mitad", progress["motivo"])
+        self.assertIn("Se cortó a la mitad", progress["reason"])
         self.wait_until_listened()
         self.assertEqual(len(self.runs()), 1, "ERROR: el trabajo cortado se repitió al volver. POR QUÉ: la persona no lo pidió de "
                                               "nuevo y gasta del plan. CÓMO: guardá «desde» antes de lanzar (watcher.handle_job).")
@@ -290,12 +290,12 @@ class AuthorizationTests(ClaudeAtentoCase):
         self.set_fake("autorizado", 0)
         self.switch(True)
         self.start_with_felia()
-        wait_for(lambda: self.attentive().get("claude") == "falta_autorizar", 30,
-                 "ERROR: la tarjeta no sabe que falta autorizar a Claude. CÓMO: watcher manda claude=falta_autorizar al escuchar.")
+        wait_for(lambda: self.attentive().get("claude") == "needs_authorization", 30,
+                 "ERROR: la tarjeta no sabe que falta autorizar a Claude. CÓMO: watcher manda claude=needs_authorization al escuchar (listen_url).")
         self.ask_to_redo("Sin autorizar")
         progress = wait_for(lambda: self.finished_progress(False), JOB_WITHIN_SECONDS,
                             "ERROR: sin autorizar, el trabajo no falló con su motivo en la tarjeta.")
-        self.assertIn("Falta autorizar", progress["motivo"])
+        self.assertIn("Falta autorizar", progress["reason"])
         self.set_fake("autorizado", 1)
         self.wait_until_listened()
         self.assertEqual(self.runs(), [], "ERROR: el trabajo que falló por falta de autorización se repitió solo.")
@@ -322,23 +322,23 @@ class RenderTests(ClaudeAtentoCase):
         board = {"id": BOARD_ID, "nombre": "Prueba atento", "videos": [],
                  "fuentes": [{"id": "f1", "perfume": "Prueba", "versiones": [{"vid": "a"}],
                               "partes": [{"id": "H1", "tipo": "hook", "texto": "Hola", "d": 3}, {"id": "C1", "tipo": "cuerpo", "texto": "Cuerpo", "d": 5}]}]}
-        status, body = self.server.request("PUT", f"/api/escala/{BOARD_ID}", board)
+        status, body = self.server.request("PUT", f"/api/scale/{BOARD_ID}", board)
         self.assertEqual(status, 200, body)
         self.switch(True)
         self.start_with_felia()
-        status, body = self.server.request("POST", "/api/ayudante-escala", {})   # the automatic render is on
+        status, body = self.server.request("POST", "/api/scale-helper", {})   # the automatic render is on
         self.assertEqual(status, 200, body)
-        status, body = self.server.request("POST", f"/api/escala/{BOARD_ID}/render", {"fuente": "f1", "piezas": ["H1", "C1"], "nombre": "Simple"})
+        status, body = self.server.request("POST", f"/api/scale/{BOARD_ID}/render", {"fuente": "f1", "piezas": ["H1", "C1"], "nombre": "Simple"})
         self.assertEqual((status, body["trabajo"]["estado"]), (200, "pendiente"), body)
         self.wait_until_listened()
         self.assertEqual(self.runs(), [], "ERROR: un pedido «pendiente» (lo hace gratis el render automático) abrió a Claude. "
                                           "POR QUÉ: gasta del plan sin necesidad. CÓMO: notificá solo needsClaude en _worker.js.")
-        status, body = self.server.request("POST", f"/api/escala/{BOARD_ID}/render",
+        status, body = self.server.request("POST", f"/api/scale/{BOARD_ID}/render",
                                            {"fuente": "f1", "pasos": [{"id": "H1", "nota": "más rápido"}, {"id": "C1"}], "nombre": "Con nota"})
         self.assertEqual((status, body["trabajo"]["estado"]), (200, "aclaude"), body)
         run = wait_for(lambda: (self.runs() or [None])[0], JOB_WITHIN_SECONDS, "ERROR: un pedido que espera a Claude no lo abrió.")
         self.assertIn(f"tablero {BOARD_ID}", run["prompt"])
-        status, body = self.server.request("DELETE", f"/api/escala/{BOARD_ID}")
+        status, body = self.server.request("DELETE", f"/api/scale/{BOARD_ID}")
         self.assertEqual(status, 200, body)
 
 

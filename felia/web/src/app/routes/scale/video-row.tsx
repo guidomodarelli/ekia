@@ -264,20 +264,20 @@ function JobActions(props: { job: KitJob }): JSX.Element {
         <CopyJobButton job={props.job} />
       </Show>
       <Show when={props.job.estado === "error"}>
-        <DetailButton onClick={() => void scale.jobAction(props.job.id, "reintentar")}>Reintentar</DetailButton>
+        <DetailButton onClick={() => void scale.jobAction(props.job.id, "retry")}>Reintentar</DetailButton>
       </Show>
       <Show
         when={!props.job.vid}
         fallback={
           <DetailButton
             title="Saca la tarjeta de acá; el video sigue en Felia"
-            onClick={() => void scale.jobAction(props.job.id, "borrar")}
+            onClick={() => void scale.jobAction(props.job.id, "delete")}
           >
             Sacar de acá
           </DetailButton>
         }
       >
-        <DetailButton onClick={() => void scale.jobAction(props.job.id, "borrar")}>Descartar</DetailButton>
+        <DetailButton onClick={() => void scale.jobAction(props.job.id, "delete")}>Descartar</DetailButton>
       </Show>
     </>
   );

@@ -1,47 +1,50 @@
 /**
  * What the «Claude atento» card says, the same in Contenido a escala and in the review (`/v/<id>`).
  *
- * The truth comes from `GET /api/atento` (`_worker.js`, `watchRoute`): whether `tools/watcher.py` asked recently
- * (`escuchando`), whether Claude is working (`trabajando`), whether felia.py has just launched it (`arrancando`) and what
+ * The truth comes from `GET /api/watch` (`_worker.js`, `watchRoute`): whether `tools/watcher.py` asked recently
+ * (`listening`), whether Claude is working (`working`), whether felia.py has just launched it (`starting`) and what
  * the watcher found out about Claude Code on the computer (`claude`).
  */
 
 /**
- * Where one video stands with «Claude atento» (`GET /api/atento` → `videos[vid]`, kept by `_worker.js`):
- * `pedido` (you pressed Hacer de nuevo, Claude has not taken it yet) · `trabajando` (Claude took it) ·
- * `listo` (Claude finished) · `no_pudo` (Claude failed or was cut off).
+ * Where one video stands with «Claude atento» (`GET /api/watch` → `videos[vid]`, kept by `_worker.js`):
+ * `requested` (you pressed Hacer de nuevo, Claude has not taken it yet) · `working` (Claude took it) ·
+ * `done` (Claude finished) · `failed` (Claude failed or was cut off).
  */
-export type VideoAttentiveState = "pedido" | "trabajando" | "listo" | "no_pudo";
+export type VideoAttentiveState = "requested" | "working" | "done" | "failed";
 
 /**
- * `GET /api/atento` → `videos[vid]`. The instants are UTC ISO strings; `nueva` is the id of the version Claude uploaded;
- * `titulo`, the video's title when it was asked for.
+ * `GET /api/watch` → `videos[vid]`. The instants are UTC ISO strings; `newVersion` is the id of the version Claude
+ * uploaded; `title`, the video's title when it was asked for.
  */
 export interface VideoAttentiveEntry {
-  estado: VideoAttentiveState;
-  titulo?: string | null;
-  pedido?: string | null;
-  tomado?: string | null;
-  fin?: string | null;
-  motivo?: string | null;
-  nueva?: string | null;
+  state: VideoAttentiveState;
+  title?: string | null;
+  requestedAt?: string | null;
+  takenAt?: string | null;
+  finishedAt?: string | null;
+  reason?: string | null;
+  newVersion?: string | null;
 }
 
-/** `GET /api/atento` (only the fields the pages read). */
+/** What the watcher found out about Claude Code on the computer. */
+export type ClaudeInstallState = "ready" | "needs_authorization" | "not_installed";
+
+/** `GET /api/watch` (only the fields the pages read). */
 export interface AttentiveResponse {
-  prendido?: boolean;
-  escuchando?: boolean;
-  trabajando?: boolean;
-  arrancando?: boolean;
-  claude?: "listo" | "falta_autorizar" | "no_instalado" | null;
+  enabled?: boolean;
+  listening?: boolean;
+  working?: boolean;
+  starting?: boolean;
+  claude?: ClaudeInstallState | null;
   /** What Claude is doing now (or did last): its steps and the videos of that job. */
-  progreso?: {
-    que?: string;
-    pasos?: string[];
+  progress?: {
+    task?: string;
+    steps?: string[];
     videos?: string[];
-    fin?: number | null;
+    finishedAt?: number | null;
     ok?: boolean | null;
-    motivo?: string | null;
+    reason?: string | null;
     video?: string | null;
   } | null;
   /** Each video's state with Claude atento, by video id. */
@@ -81,12 +84,12 @@ export const ATTENTIVE_TEXTS = {
     indicador: "No está corriendo",
     detalle: "Felia está prendida pero Claude atento no está corriendo en esta compu: cerrá y abrí Felia.",
   },
-  falta_autorizar: {
+  needs_authorization: {
     indicador: "Falta un paso",
     detalle:
       "Falta autorizar a Claude: pedile a Claude en un chat «Autorizá Claude atento». Se abre una página de Claude y tocás «Autorizar» (una sola vez).",
   },
-  no_instalado: {
+  not_installed: {
     indicador: "Falta Claude Code",
     detalle: "No encuentro Claude Code en esta compu: instalá la app de Claude (claude.ai/download) y abrila una vez.",
   },
@@ -101,20 +104,20 @@ export function attentiveTurnedOnMessage(response: AttentiveResponse): string {
 }
 
 /**
- * The card's state and texts for a `GET /api/atento` response.
+ * The card's state and texts for a `GET /api/watch` response.
  *
  * @param response what Felia answered (or `null` while it has not answered yet: off).
  */
 export function describeAttentive(response: AttentiveResponse | null | undefined): AttentiveDescription {
-  if (!response || !response.prendido) return { estado: "off", ...ATTENTIVE_TEXTS.off };
-  if (response.trabajando) return { estado: "trab", ...ATTENTIVE_TEXTS.trab };
-  if (response.escuchando) {
+  if (!response || !response.enabled) return { estado: "off", ...ATTENTIVE_TEXTS.off };
+  if (response.working) return { estado: "trab", ...ATTENTIVE_TEXTS.trab };
+  if (response.listening) {
     const claude = response.claude;
-    if (claude === "falta_autorizar" || claude === "no_instalado")
+    if (claude === "needs_authorization" || claude === "not_installed")
       return { estado: "falta", ...ATTENTIVE_TEXTS[claude] };
     return { estado: "vivo", ...ATTENTIVE_TEXTS.vivo };
   }
-  if (response.arrancando) return { estado: "arranca", ...ATTENTIVE_TEXTS.arranca };
+  if (response.starting) return { estado: "arranca", ...ATTENTIVE_TEXTS.arranca };
   return { estado: "sin", ...ATTENTIVE_TEXTS.sin };
 }
 
@@ -134,24 +137,24 @@ export const VIDEO_ATTENTIVE_TEXTS = {
   carpetaPrendelo: "Prendé «Claude atento» (el botón de abajo a la izquierda): es el que abre la carpeta en tu compu.",
   carpetaNoResponde:
     "Claude atento no responde en tu compu. Fijate que esté prendida y que el botón de abajo a la izquierda diga «Atento».",
-  pedido: {
+  requested: {
     chip: "Pedido a Claude",
     titulo: "Recibido: Claude va a corregir este video",
     detalle: "Lo toma en unos segundos. Podés cerrar la página.",
   },
-  trabajando: {
+  working: {
     chip: "Claude trabajando",
     titulo: "Claude está corrigiendo este video",
     detalle: "Cuando termine, la versión nueva aparece acá y en la biblioteca.",
   },
-  listo: {
+  done: {
     chip: "Listo de Claude",
     titulo: "Listo: Claude subió la versión nueva",
     sinVersion: "Listo: Claude terminó, sin versión nueva",
     detalle: "Quedó en Revisar para que la mires.",
     verVersion: "Ver la versión nueva",
   },
-  no_pudo: {
+  failed: {
     chip: "Claude no pudo",
     titulo: "Claude no pudo corregir este video",
     detalle: "Probá de nuevo o pedíselo a Claude en un chat.",
@@ -160,7 +163,7 @@ export const VIDEO_ATTENTIVE_TEXTS = {
 
 /** One video's state with Claude atento, ready to show. `nueva` is the link to the new version; `ocupado`: Claude has it. */
 export interface VideoAttentiveDescription {
-  estado: VideoAttentiveState;
+  state: VideoAttentiveState;
   chip: string;
   titulo: string;
   detalle: string;
@@ -181,7 +184,7 @@ export function canAskAttentive(response: AttentiveResponse | null | undefined):
  * One video's state with Claude atento, or `null` if nothing was asked for it (or the server sent a state it does
  * not know).
  *
- * @param response what `GET /api/atento` answered.
+ * @param response what `GET /api/watch` answered.
  * @param vid the video id.
  */
 export function describeVideoAttentive(
@@ -191,28 +194,28 @@ export function describeVideoAttentive(
   const entry = response?.videos?.[vid];
   if (!entry) return null;
   const busy = { ocupado: true, nueva: null };
-  switch (entry.estado) {
-    case "pedido": {
-      const texts = VIDEO_ATTENTIVE_TEXTS.pedido;
+  switch (entry.state) {
+    case "requested": {
+      const texts = VIDEO_ATTENTIVE_TEXTS.requested;
       const notListening = describeAttentive(response).estado === "sin";
       return {
-        estado: "pedido",
+        state: "requested",
         ...busy,
         ...texts,
         detalle: notListening ? VIDEO_ATTENTIVE_TEXTS.pedidoSinEscucha : texts.detalle,
       };
     }
-    case "trabajando": {
-      const texts = VIDEO_ATTENTIVE_TEXTS.trabajando,
-        progress = response?.progreso;
-      const steps = progress && !progress.fin && progress.videos?.includes(vid) ? progress.pasos || [] : [];
-      return { estado: "trabajando", ...busy, ...texts, detalle: steps[steps.length - 1] || texts.detalle };
+    case "working": {
+      const texts = VIDEO_ATTENTIVE_TEXTS.working,
+        progress = response?.progress;
+      const steps = progress && !progress.finishedAt && progress.videos?.includes(vid) ? progress.steps || [] : [];
+      return { state: "working", ...busy, ...texts, detalle: steps[steps.length - 1] || texts.detalle };
     }
-    case "listo": {
-      const { chip, titulo, sinVersion, detalle } = VIDEO_ATTENTIVE_TEXTS.listo;
-      const newVersion = entry.nueva ? `/v/${entry.nueva}` : null;
+    case "done": {
+      const { chip, titulo, sinVersion, detalle } = VIDEO_ATTENTIVE_TEXTS.done;
+      const newVersion = entry.newVersion ? `/v/${entry.newVersion}` : null;
       return {
-        estado: "listo",
+        state: "done",
         ocupado: false,
         chip,
         titulo: newVersion ? titulo : sinVersion,
@@ -220,24 +223,24 @@ export function describeVideoAttentive(
         nueva: newVersion,
       };
     }
-    case "no_pudo": {
-      const texts = VIDEO_ATTENTIVE_TEXTS.no_pudo;
-      return { estado: "no_pudo", ocupado: false, nueva: null, ...texts, detalle: entry.motivo || texts.detalle };
+    case "failed": {
+      const texts = VIDEO_ATTENTIVE_TEXTS.failed;
+      return { state: "failed", ocupado: false, nueva: null, ...texts, detalle: entry.reason || texts.detalle };
     }
     default:
       return null;
   }
 }
 
-/** Whether Claude has this entry: asked for (`pedido`) or working on it (`trabajando`). Its status cannot change then. */
+/** Whether Claude has this entry: asked for (`requested`) or working on it (`working`). Its status cannot change then. */
 export function isClaudeBusy(entry: VideoAttentiveEntry | null | undefined): boolean {
-  return !!entry && (entry.estado === "pedido" || entry.estado === "trabajando");
+  return !!entry && (entry.state === "requested" || entry.state === "working");
 }
 
 /**
  * The videos among `vids` that Claude has now (their status is locked until it finishes: `_worker.js` answers 409).
  *
- * @param response what `GET /api/atento` answered (or `null` while it has not answered: none).
+ * @param response what `GET /api/watch` answered (or `null` while it has not answered: none).
  * @param vids the videos to check, in their order.
  */
 export function busyVideoIds(response: AttentiveResponse | null | undefined, vids: readonly string[]): string[] {
@@ -276,16 +279,16 @@ export const DOCK_TEXTS = {
   pasos: "Qué hizo",
   guardando: "Guardando…",
   noSeGuardo: "No se pudo guardar el switch de Claude atento: probá de nuevo.",
-  pedido: (t: string) => `Recibido: Claude va a corregir ${t}`,
-  trabajando: (t: string) => `Claude está corrigiendo ${t}`,
-  listo: (t: string) => `Listo: Claude corrigió ${t}`,
+  requested: (t: string) => `Recibido: Claude va a corregir ${t}`,
+  working: (t: string) => `Claude está corrigiendo ${t}`,
+  done: (t: string) => `Listo: Claude corrigió ${t}`,
   listoSinVersion: (t: string) => `Listo: Claude terminó con ${t}, sin versión nueva`,
-  no_pudo: (t: string) => `Claude no pudo corregir ${t}`,
-  /** A job that is not one video (Renderizar, Proyecto nuevo): what `progreso.que` says. */
+  failed: (t: string) => `Claude no pudo corregir ${t}`,
+  /** A job that is not one video (Renderizar, Proyecto nuevo): what `progress.task` says. */
   trabajandoEn: (que: string) => `Claude está con «${que}»`,
   trabajoListo: (que: string) => `Listo: «${que}»`,
   trabajoNoPudo: (que: string) => `Claude no pudo terminar «${que}»`,
   trabajoSinNombre: "lo que pediste",
   /** The phone's minimal version: the light and one or two words. */
-  corto: { pedido: "Pedido", trabajando: "Corrigiendo", listo: "Listo", no_pudo: "No pudo" },
+  corto: { requested: "Pedido", working: "Corrigiendo", done: "Listo", failed: "No pudo" },
 } as const;

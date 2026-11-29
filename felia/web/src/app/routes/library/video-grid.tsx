@@ -14,10 +14,10 @@ import styles from "./library.module.css";
 
 /** The status chip's colors (background and text), like the old page. */
 const STATUS_CHIP: Record<VideoStatus, { background: string; color: string }> = {
-  revisar: { background: "#FEF3C7", color: "#92400E" },
-  "hacer de nuevo": { background: "#FFEDD5", color: "#C2410C" },
-  rechazado: { background: "#FEE2E2", color: "#B91C1C" },
-  aprobado: { background: "#DCFCE7", color: "#15803D" },
+  review: { background: "#FEF3C7", color: "#92400E" },
+  redo: { background: "#FFEDD5", color: "#C2410C" },
+  rejected: { background: "#FEE2E2", color: "#B91C1C" },
+  approved: { background: "#DCFCE7", color: "#15803D" },
 };
 
 /**
