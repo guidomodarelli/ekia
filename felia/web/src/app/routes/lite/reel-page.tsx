@@ -10,7 +10,8 @@ import { useEffect, useEffectEvent, useRef, useState, type PointerEvent as React
 import { cn } from "cn";
 import type { CommentSent } from "../../../server/routes/review.ts";
 import { busyVideoIds, statusLockedText } from "../../../comun/attentive-status.ts";
-import { Button, IconButton } from "../../../ui/button.tsx";
+import { Badge } from "../../../ui/badge.tsx";
+import { Button, IconButton, buttonVariants } from "../../../ui/button.tsx";
 import { AutoGrowTextarea, SelectField } from "../../../ui/fields.tsx";
 import { StatusDot } from "../../../ui/status.tsx";
 import { useApi } from "../../api/api-context.tsx";
@@ -20,7 +21,7 @@ import { videoLink } from "../../lib/share.ts";
 import { useDictation } from "../../lib/use-dictation.ts";
 import { BackButton } from "./back-button.tsx";
 import { CommentsDrawer } from "./comments-drawer.tsx";
-import { BOTTOM_SAFE_AREA, INK_BUTTON, TOP_BAR, TOP_BAR_TITLE } from "./lite-classes.ts";
+import { BOTTOM_SAFE_AREA, TOP_BAR, TOP_BAR_TITLE } from "./lite-classes.ts";
 import { DRAW_COLORS, HINT_TOAST_MS, STATUSES, STORAGE_KEYS, statusOf, type VideoStatus } from "./lite-constants.ts";
 import { DEFAULT_FPS, minutesSeconds, timecode } from "./lite-format.ts";
 import {
@@ -72,14 +73,11 @@ function savedColor(): string {
   return DRAW_COLORS.some((color) => color.value === saved) ? saved! : DRAW_COLORS[0].value;
 }
 
-/** A small control of the composer (Entrada, Salida): violet and glowing once it is set. */
-const IN_OUT =
-  "h-[34px] flex-none rounded-[10px] border-line bg-paper px-[13px] text-[13.5px] font-semibold text-ink-mute data-set:animate-glow data-set:border-brand data-set:bg-brand data-set:text-white hover:data-set:bg-brand";
-/** A verdict button; pressed, it takes the verdict's color. */
-const VERDICT = "h-[46px] flex-1 rounded-[13px] border-line bg-white text-[15px] font-semibold";
-/** A drawing tool: an icon with its name under it. */
-const TOOL =
-  "h-[50px] w-16 flex-none flex-col gap-0.5 rounded-[13px] border-line bg-paper aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper hover:aria-pressed:bg-ink [&_span]:text-[10px] [&_span]:font-semibold [&_span]:text-ink-soft aria-pressed:[&_span]:text-paper/75 [&_svg]:size-[21px]";
+/**
+ * «✓ Bien» pressed. ReUI's button has no `success` variant, so it takes the same soft fill its `destructive` variant
+ * gives «✗ Mal», with the `success` token (approved, as the review statuses).
+ */
+const VERDICT_GOOD_PRESSED = "bg-success/10 text-success-foreground hover:bg-success/20";
 
 /**
  * The reel screen.
@@ -404,7 +402,7 @@ export function ReelPage({ id }: { id: string }) {
   const commentPoint = inPoint ?? currentTime;
 
   return (
-    <section className="bg-paper">
+    <section>
       {/* the fold: video and controls in exactly one phone screen, following Safari's bars (dvh) */}
       <div
         className="flex h-dvh flex-col pt-[env(safe-area-inset-top,0px)]"
@@ -413,10 +411,13 @@ export function ReelPage({ id }: { id: string }) {
         <header className={TOP_BAR}>
           <BackButton fallback="/lite" />
           <h1 className={TOP_BAR_TITLE}>{loadedMeta?.title || (meta.isSuccess ? "Video" : "")}</h1>
+          {/* the status shows its dot and name with the look of ReUI's outline button; the phone's own select (its
+              wheel) lies invisible over it and takes the tap */}
           <label
             className={cn(
-              "relative flex h-[34px] flex-none items-center gap-1.5 rounded-full border border-line bg-white pr-2.5 pl-[11px] text-[13.5px] font-semibold whitespace-nowrap",
-              statusLocked && "opacity-55",
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "relative flex-none",
+              statusLocked && "opacity-50",
             )}
             title={statusLocked ? statusLockedText(1, 1) : ""}
             onClick={() => {
@@ -425,7 +426,7 @@ export function ReelPage({ id }: { id: string }) {
           >
             <StatusDot tone={STATUSES[shownStatus].tone} />
             <span>{STATUSES[shownStatus].label}</span>
-            <ChevronDown className="size-3 text-ink-mute" strokeWidth={2.4} aria-hidden="true" />
+            <ChevronDown className="text-muted-foreground" aria-hidden="true" />
             <SelectField
               aria-label="Estado"
               value={shownStatus}
@@ -438,39 +439,40 @@ export function ReelPage({ id }: { id: string }) {
               )}
             />
           </label>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="relative size-11 flex-none rounded-xl text-ink [&_svg]:size-[22px]"
-            aria-label={comments.length ? `Comentarios (${comments.length})` : "Comentarios"}
+          <IconButton
+            label={comments.length ? `Comentarios (${comments.length})` : "Comentarios"}
+            noTooltip
+            size="icon-lg"
+            className="relative flex-none"
+            icon={
+              <>
+                <Menu />
+                {comments.length ? (
+                  <Badge size="sm" radius="full" className="absolute -top-0.5 -right-0.5">
+                    {comments.length}
+                  </Badge>
+                ) : null}
+              </>
+            }
             onClick={() => setDrawerOpen(true)}
-          >
-            <Menu strokeWidth={2.1} aria-hidden="true" />
-            {comments.length ? (
-              <span
-                className="absolute top-1 right-px h-[19px] min-w-[19px] rounded-[10px] bg-brand px-[5px] text-center text-[11px] leading-[19px] font-semibold text-white"
-                aria-hidden="true"
-              >
-                {comments.length}
-              </span>
-            ) : null}
-          </Button>
+          />
         </header>
         {meta.isError ? (
           <div className="px-4">
             <ApiErrorNotice title="No se pudo abrir el video." error={meta.error} onRetry={() => void meta.refetch()} />
           </div>
         ) : null}
+        {/* the dark stage behind the video: ReUI's dark tokens (`.dark`), also on its player bar below */}
         <div
           ref={stage}
-          className="relative min-h-[120px] flex-auto overflow-hidden bg-stage"
+          className="dark relative min-h-[120px] flex-auto overflow-hidden bg-background text-foreground"
           onClick={(event) => {
             if (!tool && !(event.target as Element).closest("button")) togglePlay();
           }}
         >
           <video
             ref={video}
-            className="absolute inset-0 size-full bg-stage object-contain"
+            className="absolute inset-0 size-full bg-background object-contain"
             playsInline
             webkit-playsinline=""
             preload="metadata"
@@ -500,7 +502,8 @@ export function ReelPage({ id }: { id: string }) {
           />
           {loadedMeta?.cam ? (
             <div
-              className="absolute aspect-square overflow-hidden rounded-full bg-black shadow-[0_0_0_3px_rgba(255,255,255,0.9)]"
+              // the round camera of the recording, as the computer's review draws it, ringed in the stage's text color
+              className="absolute aspect-square overflow-hidden rounded-full bg-background ring-3 ring-foreground/90"
               style={{
                 width: `${camWidth}px`,
                 left: `${frame.left + frame.width * 0.03}px`,
@@ -537,29 +540,26 @@ export function ReelPage({ id }: { id: string }) {
             <IconButton
               label="Reproducir"
               noTooltip
-              icon={<Play className="ml-1 size-[30px] text-ink" fill="currentColor" strokeWidth={0} />}
-              className="absolute top-1/2 left-1/2 size-[78px] -translate-1/2 rounded-full bg-white/94 shadow-[0_8px_30px_rgba(0,0,0,0.35)] hover:bg-white active:scale-95"
+              variant="secondary"
+              size="icon-lg"
+              icon={<Play fill="currentColor" strokeWidth={0} />}
+              className="absolute top-1/2 left-1/2 -translate-1/2"
               onClick={togglePlay}
             />
           ) : null}
           {videoFailed ? (
-            <p className="absolute inset-x-3 bottom-3 rounded-xl bg-ink/85 px-3 py-2 text-center text-[13px] text-white">
+            <p className="absolute inset-x-3 bottom-3 rounded-lg bg-popover/90 px-3 py-2 text-center text-[13px] text-popover-foreground">
               Este video no se puede ver en el celu. Abrilo en la compu.
             </p>
           ) : null}
         </div>
-        <div className="flex h-12 flex-none items-center gap-2.5 bg-stage pr-3 pl-1 text-paper">
+        <div className="dark flex h-12 flex-none items-center gap-2.5 bg-background pr-3 pl-1 text-foreground">
           <IconButton
             label="Reproducir o pausar"
             noTooltip
-            icon={
-              paused ? (
-                <Play className="size-[22px]" fill="currentColor" strokeWidth={0} />
-              ) : (
-                <Pause className="size-[22px]" fill="currentColor" strokeWidth={0} />
-              )
-            }
-            className="size-[42px] flex-none rounded-xl text-paper hover:bg-white/10 hover:text-paper"
+            size="icon-lg"
+            icon={paused ? <Play fill="currentColor" strokeWidth={0} /> : <Pause fill="currentColor" strokeWidth={0} />}
+            className="flex-none"
             onClick={togglePlay}
           />
           <div
@@ -578,11 +578,13 @@ export function ReelPage({ id }: { id: string }) {
               scrubbing.current = false;
             }}
           >
-            <div className="absolute inset-x-0 top-1/2 -mt-0.5 h-1 rounded-xs bg-paper/22">
-              <i className="absolute inset-y-0 left-0 rounded-xs bg-paper" style={{ width: `${progress}%` }} />
+            {/* the track as ReUI's slider draws it (`bg-muted`, `bg-primary`, a round thumb ringed in `ring`), with the
+                comment's in and out and the comments' marks over it */}
+            <div className="absolute inset-x-0 top-1/2 -mt-0.5 h-1 rounded-full bg-muted">
+              <i className="absolute inset-y-0 left-0 rounded-full bg-primary" style={{ width: `${progress}%` }} />
               {inPoint !== null ? (
                 <i
-                  className="absolute -inset-y-1 rounded-sm bg-brand/60 shadow-[0_0_0_1.5px_#7e6df0]"
+                  className="absolute -inset-y-1 rounded-sm bg-primary/40 ring-[1.5px] ring-primary"
                   style={{
                     left: `${percentOf(inPoint)}%`,
                     width: `${Math.max(0.8, percentOf((outPoint ?? inPoint) - inPoint))}%`,
@@ -602,48 +604,53 @@ export function ReelPage({ id }: { id: string }) {
                       style={{
                         left: `${percentOf(marked.t)}%`,
                         ...(marked.out != null ? { width: `${Math.max(1, percentOf(marked.out - marked.t))}%` } : {}),
-                        background: marked.color || "#fff",
+                        // the comment's own color (data saved with it); without one, the stage's text color
+                        background: marked.color || "var(--foreground)",
                       }}
                     />
                   ))
                 : null}
             </div>
             <b
-              className="pointer-events-none absolute top-1/2 -mt-[9px] -ml-[9px] size-[18px] rounded-full bg-white shadow-[0_1px_5px_rgba(0,0,0,0.45)]"
+              className="pointer-events-none absolute top-1/2 -mt-2 -ml-2 size-4 rounded-full border border-ring bg-foreground shadow-sm"
               style={{ left: `${progress}%` }}
             />
           </div>
-          <span className="min-w-[82px] text-right text-xs font-medium whitespace-nowrap text-paper/85">
+          <span className="min-w-[82px] text-right text-xs font-medium whitespace-nowrap text-muted-foreground">
             {minutesSeconds(currentTime)} / {minutesSeconds(duration)}
           </span>
         </div>
-        <div className="flex flex-none items-center gap-2 border-b border-line bg-white px-3 py-2">
-          <Button
-            variant="outline"
-            className={TOOL}
+        <div className="flex flex-none items-center gap-2 border-b px-3 py-2">
+          {/* the two shapes as icons (named for screen readers), so the row fits a 360 px phone with «Atrás» */}
+          <IconButton
+            label="Rectángulo"
+            noTooltip
+            variant={tool === "rect" ? "default" : "outline"}
+            size="icon-lg"
+            icon={<RectangleHorizontal />}
+            className="flex-none"
             aria-pressed={tool === "rect"}
             onClick={() => chooseTool(tool === "rect" ? null : "rect")}
-          >
-            <RectangleHorizontal strokeWidth={2} aria-hidden="true" />
-            <span>Rectángulo</span>
-          </Button>
-          <Button
-            variant="outline"
-            className={TOOL}
+          />
+          <IconButton
+            label="Círculo"
+            noTooltip
+            variant={tool === "ellipse" ? "default" : "outline"}
+            size="icon-lg"
+            icon={<Circle />}
+            className="flex-none"
             aria-pressed={tool === "ellipse"}
             onClick={() => chooseTool(tool === "ellipse" ? null : "ellipse")}
-          >
-            <Circle strokeWidth={2} aria-hidden="true" />
-            <span>Círculo</span>
-          </Button>
-          <div className="flex flex-none gap-[9px] px-1">
+          />
+          <div className="flex flex-none gap-2 px-1">
             {DRAW_COLORS.map((option) => (
               <button
                 key={option.value}
                 type="button"
+                // a swatch of the drawing's color (data: it is saved with the comment), ringed like ReUI's focus
                 className={cn(
-                  "size-8 flex-none rounded-full border-3 border-white shadow-[0_0_0_1px_var(--line)] active:scale-95",
-                  color === option.value && "shadow-[0_0_0_2.5px_var(--ink)]",
+                  "size-7 flex-none rounded-full ring-1 ring-border ring-offset-2 ring-offset-background outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-95",
+                  color === option.value && "ring-2 ring-foreground",
                 )}
                 style={{ background: option.value }}
                 aria-label={option.name}
@@ -656,29 +663,33 @@ export function ReelPage({ id }: { id: string }) {
               />
             ))}
           </div>
-          <Button
-            variant="outline"
-            className={cn(INK_BUTTON, "h-[50px] min-w-0 flex-1 rounded-[13px] [&_svg]:size-6")}
-            onClick={undo}
-          >
-            <Undo2 strokeWidth={2.3} aria-hidden="true" />
+          <Button variant="outline" size="lg" className="min-w-0 flex-1" onClick={undo}>
+            <Undo2 aria-hidden="true" />
             Atrás
           </Button>
         </div>
         <div className="flex flex-none flex-col gap-2 px-3 pt-2 pb-1.5">
           <div className="flex items-center gap-2">
-            <Button variant="outline" className={IN_OUT} data-set={inPoint !== null ? "" : undefined} onClick={markIn}>
+            {/* Entrada and Salida turn violet and glow once they are set */}
+            <Button
+              variant={inPoint !== null ? "default" : "outline"}
+              size="sm"
+              className="flex-none data-set:animate-glow"
+              data-set={inPoint !== null ? "" : undefined}
+              onClick={markIn}
+            >
               Entrada
             </Button>
             <Button
-              variant="outline"
-              className={IN_OUT}
+              variant={outPoint !== null ? "default" : "outline"}
+              size="sm"
+              className="flex-none data-set:animate-glow"
               data-set={outPoint !== null ? "" : undefined}
               onClick={markOut}
             >
               Salida
             </Button>
-            <span className="min-w-0 flex-1 truncate text-right text-xs font-medium text-ink-soft">
+            <span className="min-w-0 flex-1 truncate text-right text-xs font-medium text-muted-foreground">
               {inPoint === null
                 ? ""
                 : outPoint !== null
@@ -687,9 +698,9 @@ export function ReelPage({ id }: { id: string }) {
             </span>
             {inPoint !== null ? (
               <Button
-                variant="ghost"
+                variant="link"
                 size="sm"
-                className="flex-none px-1 text-[13px] font-semibold text-brand hover:bg-transparent"
+                className="flex-none"
                 onClick={() => {
                   setInPoint(null);
                   setOutPoint(null);
@@ -712,61 +723,51 @@ export function ReelPage({ id }: { id: string }) {
                   event.currentTarget.blur();
                 }
               }}
-              className="block h-[52px] max-h-[52px] min-h-[52px] w-full rounded-[14px] py-[9px] pr-14 pl-[13px] text-base leading-[1.35] select-text"
+              // a fixed height so the fold keeps fitting one phone screen; room on the right for the microphone
+              className="max-h-[52px] min-h-[52px] pr-12 select-text"
             />
             <IconButton
               label="Dictar"
               noTooltip
               aria-pressed={dictation.recording}
-              icon={<Mic className="size-5" strokeWidth={2} />}
-              className={cn(
-                "absolute top-[5px] right-[5px] size-[42px] rounded-[11px] bg-ink text-paper hover:bg-ink/90 hover:text-paper",
-                dictation.recording && "animate-glow bg-record hover:bg-record",
-              )}
+              variant={dictation.recording ? "destructive" : "secondary"}
+              icon={<Mic />}
+              className={cn("absolute top-2.5 right-2.5", dictation.recording && "animate-recording-glow")}
               onClick={() => void dictation.toggle()}
             />
           </div>
           <div className="flex gap-2">
             <Button
-              variant="outline"
-              className={cn(
-                VERDICT,
-                verdict === "good" &&
-                  "border-status-approved bg-status-approved-soft text-status-approved-foreground hover:border-status-approved hover:bg-status-approved-soft",
-              )}
+              variant={verdict === "good" ? "secondary" : "outline"}
+              size="lg"
+              className={cn("min-w-0 flex-1", verdict === "good" && VERDICT_GOOD_PRESSED)}
               aria-pressed={verdict === "good"}
               onClick={() => setVerdict((current) => (current === "good" ? null : "good"))}
             >
               ✓ Bien
             </Button>
             <Button
-              variant="outline"
-              className={cn(
-                VERDICT,
-                verdict === "bad" &&
-                  "border-status-rejected bg-status-rejected-soft text-status-rejected-foreground hover:border-status-rejected hover:bg-status-rejected-soft",
-              )}
+              variant={verdict === "bad" ? "destructive" : "outline"}
+              size="lg"
+              className="min-w-0 flex-1"
               aria-pressed={verdict === "bad"}
               onClick={() => setVerdict((current) => (current === "bad" ? null : "bad"))}
             >
               ✗ Mal
             </Button>
             <Button
-              variant="outline"
-              className={cn(
-                INK_BUTTON,
-                "h-[46px] flex-2 gap-[5px] rounded-[13px] text-[15px] whitespace-nowrap disabled:opacity-40",
-              )}
+              size="lg"
+              className="flex-2"
               disabled={postComment.isPending || !meta.isSuccess}
               onClick={() => void sendComment()}
             >
-              Comentar en <span className="text-[12.5px] opacity-75">{timecode(commentPoint, fps)}</span>
+              Comentar en <span className="opacity-75">{timecode(commentPoint, fps)}</span>
             </Button>
           </div>
         </div>
       </div>
       <div className="pt-1" style={{ paddingBottom: `calc(28px + ${BOTTOM_SAFE_AREA})` }}>
-        <p className="mx-4 mt-[22px] mb-[7px] text-[11.5px] font-medium text-ink-mute">
+        <p className="mx-4 mt-[22px] mb-[7px] text-[11.5px] font-medium text-muted-foreground">
           Skill que aprende de tus comentarios
         </p>
         <SelectField
@@ -778,13 +779,13 @@ export function ReelPage({ id }: { id: string }) {
             ...skillOptions.map((skill) => ({ value: skill.value, label: skill.name })),
           ]}
           onValueChange={(value) => void changeSkill(value)}
-          className="mx-4 w-[calc(100%-32px)] [&>select]:h-[50px] [&>select]:w-full [&>select]:rounded-[14px] [&>select]:text-base"
+          className="mx-4 w-[calc(100%-2rem)]"
         />
-        <p className="mx-4 mt-2 text-[13px] leading-[1.4] text-ink-mute">
+        <p className="mx-4 mt-2 text-[13px] leading-[1.4] text-muted-foreground">
           Claude anota lo que comentás en esa skill: qué, cuándo, si está bien o mal y por qué.
         </p>
-        <p className="mx-4 mt-[22px] mb-[7px] text-[11.5px] font-medium text-ink-mute">Este video</p>
-        <div className="border-y border-line-soft">
+        <p className="mx-4 mt-[22px] mb-[7px] text-[11.5px] font-medium text-muted-foreground">Este video</p>
+        <div className="flex flex-col gap-0.5 px-2">
           <ActionRow
             title="Copiar link"
             detail="Para mandarlo por WhatsApp o mail"
@@ -796,7 +797,7 @@ export function ReelPage({ id }: { id: string }) {
             onClick={() => ui.download([{ vid: id, title: loadedMeta?.title ?? "Video" }])}
           />
         </div>
-        <p className="mx-4 mt-2 text-[13px] leading-[1.4] text-ink-mute">{info}</p>
+        <p className="mx-4 mt-2 text-[13px] leading-[1.4] text-muted-foreground">{info}</p>
       </div>
       {drawerOpen ? (
         <CommentsDrawer
@@ -816,16 +817,17 @@ export function ReelPage({ id }: { id: string }) {
   );
 }
 
-/** One action of «Este video»: a row with its name in violet and what it does under it. */
+/** One action of «Este video»: a row (ReUI's ghost button, tall enough for two lines) with its name in violet and what
+ * it does under it. */
 function ActionRow({ title, detail, onClick }: { title: string; detail: string; onClick: () => void }) {
   return (
     <Button
       variant="ghost"
-      className="relative block h-auto w-full rounded-none px-4 py-3 text-left font-normal whitespace-normal hover:bg-ink/4 not-first:before:absolute not-first:before:inset-x-0 not-first:before:top-0 not-first:before:left-4 not-first:before:h-px not-first:before:bg-line-soft"
+      className="h-auto w-full flex-col items-start gap-0.5 py-2.5 text-left font-normal whitespace-normal"
       onClick={onClick}
     >
-      <b className="block text-[15.5px] font-semibold text-brand">{title}</b>
-      <small className="block text-[12.5px] text-ink-mute">{detail}</small>
+      <b className="text-[15.5px] font-semibold text-primary">{title}</b>
+      <small className="text-[12.5px] text-muted-foreground">{detail}</small>
     </Button>
   );
 }

@@ -7,11 +7,10 @@
  * It reads `/raw/<vid>` (a file, not the API) with `fetch` to show the progress as it arrives.
  */
 import { useEffect, useRef, useState } from "react";
-import { cn } from "cn";
 import { Button } from "../../../ui/button.tsx";
 import { Sheet } from "../../../ui/dialog.tsx";
 import { ProgressBar } from "../../../ui/feedback.tsx";
-import { PHONE_SHEET, SHEET_OPTION } from "./action-sheet.tsx";
+import { PHONE_SHEET, SheetOptions } from "./action-sheet.tsx";
 import { MAX_DOWNLOAD_BYTES } from "./lite-constants.ts";
 import { fileSizeText } from "../../lib/file-size.ts";
 import { downloadFileName } from "./lite-format.ts";
@@ -230,42 +229,29 @@ export function DownloadSheet({
       title={view.title}
       description={view.detail}
       hideCloseButton
-      className={cn(
-        PHONE_SHEET,
-        "pt-5 [&_[data-slot=sheet-header]]:px-[18px] [&_[data-slot=sheet-header]]:text-center",
-        "[&_[data-slot=sheet-title]]:text-[17px] [&_[data-slot=sheet-description]]:text-sm",
-        "[&_[data-slot=sheet-description]]:text-ink-mute",
-      )}
+      className={PHONE_SHEET}
     >
       {/* the mascot goes above the title (the shared sheet puts its header first) */}
-      <Mascot walking={view.walking} className="-order-1 mx-auto mb-3 block h-auto w-[58px] overflow-visible" />
-      <div className="px-[18px] pb-4">
-        {view.walking ? (
-          <ProgressBar value={view.percent} label="Cuánto se bajó" className="mt-3.5 mb-0.5 h-1" />
-        ) : null}
-        {view.errorText ? (
-          <p className="mt-2 text-center text-[11.5px] font-medium [overflow-wrap:anywhere] text-destructive-foreground">
-            {view.errorText}
-          </p>
-        ) : null}
-      </div>
-      {view.files ? (
-        <Button variant="ghost" className={cn(SHEET_OPTION, "font-semibold")} onClick={saveToPhotos}>
-          Guardar en Fotos
-        </Button>
+      <Mascot walking={view.walking} className="-order-1 mx-auto block h-auto w-[58px] overflow-visible" />
+      {view.walking ? <ProgressBar value={view.percent} label="Cuánto se bajó" /> : null}
+      {view.errorText ? (
+        <p className="text-center text-xs [overflow-wrap:anywhere] text-destructive">{view.errorText}</p>
       ) : null}
-      {view.offerSafari ? (
-        <Button variant="ghost" className={SHEET_OPTION} onClick={openInSafari}>
-          Abrir en Safari
+      <SheetOptions>
+        {view.files ? (
+          <Button size="lg" onClick={saveToPhotos}>
+            Guardar en Fotos
+          </Button>
+        ) : null}
+        {view.offerSafari ? (
+          <Button size="lg" variant="ghost" onClick={openInSafari}>
+            Abrir en Safari
+          </Button>
+        ) : null}
+        <Button size="lg" variant="outline" onClick={() => close(false)}>
+          {view.walking ? "Cancelar" : "Cerrar"}
         </Button>
-      ) : null}
-      <Button
-        variant="ghost"
-        className={cn(SHEET_OPTION, "border-t-[6px] border-paper font-semibold")}
-        onClick={() => close(false)}
-      >
-        {view.walking ? "Cancelar" : "Cerrar"}
-      </Button>
+      </SheetOptions>
     </Sheet>
   );
 }

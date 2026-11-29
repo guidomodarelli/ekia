@@ -87,7 +87,7 @@ export function LiteShell({ children }: { children: ReactNode }) {
 
   return (
     <LiteUiProvider>
-      <div className="min-h-svh bg-paper text-[15px] leading-[1.4] text-ink select-none [-webkit-tap-highlight-color:transparent]">
+      <div className="min-h-svh bg-background text-[15px] leading-[1.4] text-foreground select-none [-webkit-tap-highlight-color:transparent]">
         {signedIn ? (
           children
         ) : (

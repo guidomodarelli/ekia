@@ -1,12 +1,11 @@
 /**
- * The bottom sheet like the iPhone's (on the shared `Sheet`): a title, an optional text, an optional field (to rename)
- * and the options as rows, with «Cancelar» at the end. Tapping outside, Escape or «Cancelar» answer `null`.
+ * The bottom sheet like the iPhone's (on the shared `Sheet`, ReUI's look): a title, an optional text, an optional field
+ * (to rename) and the options as full-width buttons (a dangerous one `destructive`), with «Cancelar» at the end. Tapping outside, Escape or «Cancelar» answer `null`.
  */
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import { Button } from "../../../ui/button.tsx";
 import { Sheet } from "../../../ui/dialog.tsx";
 import { TextInput } from "../../../ui/fields.tsx";
-import { cn } from "cn";
 
 /** One option of a bottom sheet. */
 export interface SheetOption {
@@ -31,12 +30,22 @@ export interface SheetAnswer {
 /** The longest text the field takes (a video's title). */
 const FIELD_MAX_LENGTH = 200;
 
-/** The phone sheet's own look over the shared one: edge to edge rows, centered title, room for the home bar. */
+/**
+ * Where a phone sheet puts things over the shared one (the look is ReUI's sheet as it is): the centered header without
+ * the room for the close button it hides, and a long title that breaks anywhere.
+ */
 export const PHONE_SHEET =
-  "gap-0 bg-white p-0 pb-[max(22px,env(safe-area-inset-bottom))] [&_[data-slot=sheet-header]]:pr-0";
-/** An option of a phone sheet: a full-width row with a hairline above. */
-export const SHEET_OPTION =
-  "h-14 w-full rounded-none border-0 border-t border-line-soft bg-transparent text-[18px] font-normal text-brand hover:bg-paper";
+  "[&_[data-slot=sheet-header]]:pr-0 [&_[data-slot=sheet-header]]:text-center [&_[data-slot=sheet-title]]:[overflow-wrap:anywhere]";
+
+/**
+ * The options of a phone sheet, one under the other at full width, with «Cancelar» (or «Cerrar») last.
+ *
+ * @param props the option buttons.
+ * @returns the column.
+ */
+export function SheetOptions({ children }: { children: ReactNode }) {
+  return <div className="flex flex-col gap-2 [&>[data-slot=button]]:w-full">{children}</div>;
+}
 
 /**
  * The bottom sheet.
@@ -73,13 +82,7 @@ export function ActionSheet({
         field.current.focus();
         field.current.select();
       }}
-      className={cn(
-        PHONE_SHEET,
-        "[&_[data-slot=sheet-header]]:px-[18px] [&_[data-slot=sheet-header]]:pt-4 [&_[data-slot=sheet-header]]:pb-3",
-        "[&_[data-slot=sheet-header]]:text-center [&_[data-slot=sheet-title]]:text-[14.5px]",
-        "[&_[data-slot=sheet-title]]:[overflow-wrap:anywhere] [&_[data-slot=sheet-description]]:text-[13px]",
-        "[&_[data-slot=sheet-description]]:text-ink-mute",
-      )}
+      className={PHONE_SHEET}
     >
       {hasField ? (
         <TextInput
@@ -88,7 +91,7 @@ export function ActionSheet({
           maxLength={FIELD_MAX_LENGTH}
           enterKeyHint="done"
           aria-label={request.title ?? "Texto"}
-          className="mx-4 mb-3.5 h-12 w-auto rounded-xl bg-paper text-base select-text"
+          className="select-text"
           onKeyDown={(event) => {
             if (event.key === "Enter") {
               event.preventDefault();
@@ -97,23 +100,21 @@ export function ActionSheet({
           }}
         />
       ) : null}
-      {request.options.map((option, index) => (
-        <Button
-          key={option.label}
-          variant="ghost"
-          className={cn(SHEET_OPTION, option.danger && "font-semibold text-record")}
-          onClick={() => choose(index)}
-        >
-          {option.label}
+      <SheetOptions>
+        {request.options.map((option, index) => (
+          <Button
+            key={option.label}
+            size="lg"
+            variant={option.danger ? "destructive" : hasField && index === 0 ? "default" : "ghost"}
+            onClick={() => choose(index)}
+          >
+            {option.label}
+          </Button>
+        ))}
+        <Button size="lg" variant="outline" onClick={() => onFinish(null)}>
+          Cancelar
         </Button>
-      ))}
-      <Button
-        variant="ghost"
-        className={cn(SHEET_OPTION, "border-t-[6px] border-paper font-semibold")}
-        onClick={() => onFinish(null)}
-      >
-        Cancelar
-      </Button>
+      </SheetOptions>
     </Sheet>
   );
 }

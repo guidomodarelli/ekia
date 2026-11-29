@@ -20,8 +20,9 @@ export function BackButton({ fallback }: { fallback: "/lite" | "/lite/guiones" }
     <IconButton
       label="Volver"
       noTooltip
-      icon={<ChevronLeft className="size-[26px]" strokeWidth={2.3} />}
-      className="size-11 flex-none rounded-xl text-brand hover:bg-transparent"
+      size="icon-lg"
+      icon={<ChevronLeft className="size-6" strokeWidth={2.3} />}
+      className="flex-none"
       onClick={() => (canGoBack ? router.history.back() : void navigate({ to: fallback }))}
     />
   );

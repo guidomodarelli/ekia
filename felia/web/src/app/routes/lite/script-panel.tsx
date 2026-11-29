@@ -8,10 +8,10 @@ import { useNavigate } from "@tanstack/react-router";
 import { Check, ChevronRight, FileText } from "lucide-react";
 import { useState } from "react";
 import { cn } from "cn";
-import { Button } from "../../../ui/button.tsx";
+import { EmptyState } from "../../../ui/empty-state.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
-import { EMPTY_TEXT, FILTER_CHIP, FILTER_CHIPS } from "./lite-classes.ts";
+import { FilterChips } from "./filter-chips.tsx";
 import {
   DEFAULT_SPEAKING_RATE,
   SCRIPTS_REFRESH_MS,
@@ -70,15 +70,15 @@ function savedFilter(): ScriptFilter {
   return SCRIPT_FILTERS.some((filter) => filter.value === saved) ? (saved as ScriptFilter) : "por grabar";
 }
 
-/** The square with the script's icon (amber to record, green when recorded). */
-const SCRIPT_ICON =
-  "flex size-11 flex-none items-center justify-center rounded-xl bg-status-review-soft text-warning [&_svg]:size-[22px]";
+/** The square with the script's icon: ReUI's `warning` to record, `success` when recorded (soft, like its badges). */
+const SCRIPT_ICON = "flex size-11 flex-none items-center justify-center rounded-lg [&_svg]:size-[22px]";
+const SCRIPT_ICON_TONE = { toRecord: "bg-warning/10 text-warning", recorded: "bg-success/10 text-success" } as const;
 
 function HowToAsk() {
   return (
     <>
       Los escribe Claude en la compu. Pedile, por ejemplo:{" "}
-      <b className="font-semibold text-ink-soft">escribí un guion sobre cómo edito un reel en 10 minutos</b>.
+      <b className="font-semibold text-foreground">escribí un guion sobre cómo edito un reel en 10 minutos</b>.
     </>
   );
 }
@@ -123,39 +123,20 @@ export function ScriptPanel() {
     );
   if (!all.length)
     return (
-      <div className="px-[22px] pt-[30px] pb-[26px] text-center text-[14.5px] leading-normal text-ink-mute">
-        <span className={cn(SCRIPT_ICON, "mx-auto mb-3.5 size-14 rounded-2xl [&_svg]:size-[30px]")}>
-          <FileText strokeWidth={1.8} aria-hidden="true" />
-        </span>
-        <b className="mb-1.5 block text-[17px] font-semibold text-ink">Todavía no tenés guiones</b>
-        <p>
-          <HowToAsk />
-        </p>
-        <p className="mt-2.5">Aparecen acá solos, para leerlos mientras grabás.</p>
-      </div>
+      <EmptyState title="Todavía no tenés guiones" icon={<FileText aria-hidden="true" />}>
+        <HowToAsk /> Aparecen acá solos, para leerlos mientras grabás.
+      </EmptyState>
     );
 
   return (
     <>
-      <div className={FILTER_CHIPS}>
-        {SCRIPT_FILTERS.map((option) => (
-          <Button
-            variant="outline"
-            key={option.value}
-            className={FILTER_CHIP}
-            aria-pressed={filter === option.value}
-            onClick={() => chooseFilter(option.value)}
-          >
-            {option.label} <b>{countFor(option.value)}</b>
-          </Button>
-        ))}
-      </div>
+      <FilterChips options={SCRIPT_FILTERS} value={filter} countFor={countFor} onChoose={chooseFilter} />
       {listed.length ? (
-        <div className="overflow-hidden border-y border-line-soft">
+        <div className="overflow-hidden border-y">
           {listed.map((script) => (
             <div
               key={script.id}
-              className="flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors duration-200 [-webkit-touch-callout:none] not-first:border-t not-first:border-line-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand active:bg-line-soft"
+              className="flex cursor-pointer items-center gap-3 px-4 py-3 outline-none transition-colors duration-200 [-webkit-touch-callout:none] not-first:border-t focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset active:bg-muted"
               role="button"
               tabIndex={0}
               onClick={() => open(script.id)}
@@ -164,7 +145,7 @@ export function ScriptPanel() {
               }}
             >
               <span
-                className={cn(SCRIPT_ICON, stateOf(script) === "grabado" && "bg-status-approved-soft text-success")}
+                className={cn(SCRIPT_ICON, SCRIPT_ICON_TONE[stateOf(script) === "grabado" ? "recorded" : "toRecord"])}
               >
                 {stateOf(script) === "grabado" ? (
                   <Check strokeWidth={2.6} aria-hidden="true" />
@@ -177,22 +158,24 @@ export function ScriptPanel() {
                   {isNew(script) ? <NewBadge>NUEVO</NewBadge> : null}
                   <span dangerouslySetInnerHTML={{ __html: scriptRichText(script.titulo) }} />
                 </b>
-                <small className="mt-1 block truncate text-[12.5px] text-ink-mute">
+                <small className="mt-1 block truncate text-[12.5px] text-muted-foreground">
                   ≈ {scriptDuration(script.palabras || 0, speakingRateOf(scripts.data))} a tu ritmo
                   {(script.ganchos || 1) > 1 ? ` · ${script.ganchos} ganchos` : ""}
                 </small>
               </div>
-              <ChevronRight className="size-4 flex-none text-line-strong" strokeWidth={2.4} aria-hidden="true" />
+              <ChevronRight className="size-4 flex-none text-muted-foreground" strokeWidth={2.4} aria-hidden="true" />
             </div>
           ))}
         </div>
       ) : (
-        <p className={EMPTY_TEXT}>
-          {filter === "grabado" ? "Todavía no marcaste ningún guion como grabado." : "No te queda ninguno por grabar."}
-        </p>
+        <EmptyState
+          title={
+            filter === "grabado" ? "Todavía no marcaste ningún guion como grabado." : "No te queda ninguno por grabar."
+          }
+        />
       )}
       {all.length <= FEW_SCRIPTS ? (
-        <p className="mx-4 mt-4 text-[13.5px] leading-[1.45] text-ink-mute">
+        <p className="mx-4 mt-4 text-[13.5px] leading-[1.45] text-muted-foreground">
           <HowToAsk />
         </p>
       ) : null}

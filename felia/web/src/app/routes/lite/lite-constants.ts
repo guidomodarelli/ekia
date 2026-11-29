@@ -48,7 +48,10 @@ export const DEFAULT_SKILLS: readonly { value: string; name: string }[] = [
   { value: "otro", name: "Otro" },
 ];
 
-/** The drawing colors, the same as on the computer: red and green. */
+/**
+ * The drawing colors, the same as on the computer: red and green. They are data, not the page's look: the color is
+ * saved with each comment's drawing (and the computer's review paints it), so they stay as these hex values.
+ */
 export const DRAW_COLORS = [
   { value: "#EF4444", name: "Rojo" },
   { value: "#22C55E", name: "Verde" },
@@ -85,7 +88,11 @@ export const PHONE_HEAD = {
   manifest: "/lite.webmanifest",
   touchIcon: "/lite-180.png",
   title: "Felia",
-  themeColor: "#f1f0f7",
+  /**
+   * The phone's bar color: ReUI's `--background` (`oklch(1 0 0)`, `ui/theme.css`), written as hex because the
+   * `theme-color` meta and the manifest (`public/lite.webmanifest`) do not read CSS variables.
+   */
+  themeColor: "#ffffff",
   /** The viewport while Lite is open: no zoom on double tap, and the iPhone's safe areas. */
   viewport: "width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover",
 } as const;

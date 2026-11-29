@@ -8,12 +8,15 @@ import { useNavigate } from "@tanstack/react-router";
 import { Check, ChevronRight, Pencil, Search, Trash2 } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { cn } from "cn";
+import { Badge } from "../../../ui/badge.tsx";
 import { Button } from "../../../ui/button.tsx";
+import { EmptyState } from "../../../ui/empty-state.tsx";
+import { TextInput } from "../../../ui/fields.tsx";
 import { StatusDot } from "../../../ui/status.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
 import { videoLink } from "../../lib/share.ts";
-import { EMPTY_TEXT, FILTER_CHIP, FILTER_CHIPS } from "./lite-classes.ts";
+import { FilterChips } from "./filter-chips.tsx";
 import { LIST_PAGE_SIZE, STATUSES, STORAGE_KEYS, VIDEO_FILTERS, statusOf, type VideoFilter } from "./lite-constants.ts";
 import { minutesSeconds, shortDate } from "./lite-format.ts";
 import { liteKeys, videosQuery, type LiteVideo } from "./lite-queries.ts";
@@ -34,7 +37,7 @@ const byPinnedThenNewest = (first: LiteVideo, second: LiteVideo): number =>
 
 /** The action behind a row (it shows when the row slides). */
 const SWIPE_ACTION =
-  "absolute inset-y-0 flex w-24 flex-col items-center justify-center gap-1 text-[13px] font-semibold text-white [&_svg]:size-[22px]";
+  "absolute inset-y-0 flex w-24 flex-col items-center justify-center gap-1 text-[13px] font-semibold [&_svg]:size-[22px]";
 
 /**
  * The review panel.
@@ -196,36 +199,28 @@ export function VideoPanel({
   const hasRows = videos.isSuccess && listed.length > 0;
   return (
     <div>
-      <label className="mx-4 flex h-10 items-center gap-2 rounded-xl bg-line-soft px-3">
-        <Search className="size-[17px] flex-none text-ink-mute" strokeWidth={2.2} aria-hidden="true" />
-        <input
+      <div className="relative mx-4">
+        <Search
+          className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <TextInput
           type="search"
           placeholder="Buscar"
           aria-label="Buscar"
           autoCapitalize="off"
           autoCorrect="off"
-          className="h-full min-w-0 flex-1 appearance-none border-0 bg-transparent text-base outline-none select-text [-webkit-appearance:none] placeholder:text-ink-mute"
+          // room for the magnifier on the left; the phone's text stays selectable inside the box
+          className="pl-8 select-text"
           value={search}
           onChange={(event) => setSearch(event.currentTarget.value)}
         />
-      </label>
-      <div className={FILTER_CHIPS}>
-        {VIDEO_FILTERS.map((option) => (
-          <Button
-            variant="outline"
-            key={option.value}
-            className={FILTER_CHIP}
-            aria-pressed={filter === option.value}
-            onClick={() => chooseFilter(option.value)}
-          >
-            {option.label} <b>{countFor(option.value)}</b>
-          </Button>
-        ))}
       </div>
+      <FilterChips options={VIDEO_FILTERS} value={filter} countFor={countFor} onChoose={chooseFilter} />
       <div
         ref={list}
         data-selecting={selecting ? "" : undefined}
-        className={cn("group/list overflow-hidden", hasRows && "border-y border-line-soft")}
+        className={cn("group/list overflow-hidden", hasRows && "border-y")}
       >
         {videos.isPending ? (
           <LoadingMascot text="Cargando tus videos…" />
@@ -238,7 +233,7 @@ export function VideoPanel({
             />
           </div>
         ) : !listed.length ? (
-          <p className={EMPTY_TEXT}>{query ? "No hay videos con ese nombre." : "No hay videos en esta lista."}</p>
+          <EmptyState title={query ? "No hay videos con ese nombre." : "No hay videos en esta lista."} />
         ) : (
           <>
             {listed.slice(0, shown).map((video) => (
@@ -252,7 +247,8 @@ export function VideoPanel({
             {listed.length > shown ? (
               <Button
                 variant="ghost"
-                className="h-auto w-full rounded-none border-t border-line-soft px-4 py-3.5 text-[15px] font-semibold text-brand"
+                size="lg"
+                className="my-1 w-full"
                 onClick={() => setShown((value) => value + LIST_PAGE_SIZE)}
               >
                 Ver más ({listed.length - shown})
@@ -270,23 +266,29 @@ function VideoRow({ video, isNew, selected }: { video: LiteVideo; isNew: boolean
   const [thumbFailed, setThumbFailed] = useState(false);
   return (
     <div
-      className="relative overflow-hidden not-first:before:absolute not-first:before:inset-x-0 not-first:before:top-0 not-first:before:left-[82px] not-first:before:z-2 not-first:before:h-px not-first:before:bg-line-soft"
+      className="relative overflow-hidden not-first:before:absolute not-first:before:inset-x-0 not-first:before:top-0 not-first:before:left-[82px] not-first:before:z-2 not-first:before:h-px not-first:before:bg-border"
       data-vid={video.vid}
     >
-      <button type="button" className={cn(SWIPE_ACTION, "left-0 bg-record")} data-action="delete">
+      <button
+        type="button"
+        className={cn(SWIPE_ACTION, "left-0 bg-destructive/10 text-destructive")}
+        data-action="delete"
+      >
         <Trash2 strokeWidth={2} aria-hidden="true" />
         Eliminar
       </button>
-      <button type="button" className={cn(SWIPE_ACTION, "right-0 bg-brand")} data-action="rename">
+      <button type="button" className={cn(SWIPE_ACTION, "right-0 bg-primary/10 text-primary")} data-action="rename">
         <Pencil strokeWidth={2} aria-hidden="true" />
         Renombrar
       </button>
       <div
         className={cn(
-          "group/row relative z-1 flex cursor-pointer touch-pan-y items-center gap-3 bg-paper px-4 py-2.5 select-none [-webkit-touch-callout:none]",
+          "group/row relative z-1 flex cursor-pointer touch-pan-y items-center gap-3 bg-background px-4 py-2.5 outline-none select-none [-webkit-touch-callout:none]",
           "transition-[transform,background-color] duration-[280ms] ease-[cubic-bezier(0.2,0.8,0.2,1)]",
-          "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand",
-          "data-dragging:transition-none data-pressed:bg-line-soft aria-pressed:bg-brand-soft",
+          "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
+          "data-dragging:transition-none",
+          // opaque: the row covers the swipe actions behind it (a translucent tint would show them)
+          "data-pressed:bg-muted aria-pressed:bg-[color-mix(in_oklab,var(--primary)_10%,var(--background))]",
           isNew && "animate-arrival",
         )}
         data-row=""
@@ -294,14 +296,12 @@ function VideoRow({ video, isNew, selected }: { video: LiteVideo; isNew: boolean
         tabIndex={0}
         aria-pressed={selected}
       >
-        <span className="hidden size-[25px] flex-none items-center justify-center rounded-full border-2 border-line-strong bg-white group-data-selecting/list:flex group-aria-pressed/row:border-brand group-aria-pressed/row:bg-brand">
-          <Check
-            className="hidden size-[15px] text-white group-aria-pressed/row:block"
-            strokeWidth={3.2}
-            aria-hidden="true"
-          />
+        {/* the selection's mark, drawn like ReUI's checkbox (the whole row is the control: a checkbox inside it would be
+            a second one) */}
+        <span className="hidden size-4 flex-none items-center justify-center rounded-[4px] border border-input group-data-selecting/list:flex group-aria-pressed/row:border-primary group-aria-pressed/row:bg-primary group-aria-pressed/row:text-primary-foreground">
+          <Check className="hidden size-3.5 group-aria-pressed/row:block" aria-hidden="true" />
         </span>
-        <span className="h-[72px] w-[54px] flex-none overflow-hidden rounded-[10px] bg-stage">
+        <span className="h-[72px] w-[54px] flex-none overflow-hidden rounded-lg bg-muted">
           <img
             loading="lazy"
             src={`/thumb/${video.vid}`}
@@ -316,7 +316,7 @@ function VideoRow({ video, isNew, selected }: { video: LiteVideo; isNew: boolean
           <b className="line-clamp-2 text-[15.5px] leading-[1.3] font-semibold [overflow-wrap:anywhere]">
             {video.title || "Video"}
           </b>
-          <small className="mt-1 flex items-center gap-1.5 overflow-hidden text-[12.5px] text-ellipsis whitespace-nowrap text-ink-mute">
+          <small className="mt-1 flex items-center gap-1.5 overflow-hidden text-[12.5px] text-ellipsis whitespace-nowrap text-muted-foreground">
             {isNew ? <NewBadge>Nuevo</NewBadge> : null}
             <StatusDot tone={status.tone} />
             {status.label}
@@ -325,7 +325,7 @@ function VideoRow({ video, isNew, selected }: { video: LiteVideo; isNew: boolean
           </small>
         </span>
         <ChevronRight
-          className="size-4 flex-none text-line-strong group-data-selecting/list:hidden"
+          className="size-4 flex-none text-muted-foreground group-data-selecting/list:hidden"
           strokeWidth={2.4}
           aria-hidden="true"
         />
@@ -335,13 +335,15 @@ function VideoRow({ video, isNew, selected }: { video: LiteVideo; isNew: boolean
 }
 
 /**
- * The violet «Nuevo» tag of a row.
+ * The violet «Nuevo» tag of a row: the shared `Badge`, ReUI's `default` variant.
  *
  * @param props the text.
  * @returns the tag.
  */
 export function NewBadge({ children }: { children: string }) {
   return (
-    <span className="mr-1 rounded-[5px] bg-brand px-1.5 py-px text-[10px] font-semibold text-white">{children}</span>
+    <Badge size="sm" className="mr-1 align-middle">
+      {children}
+    </Badge>
   );
 }

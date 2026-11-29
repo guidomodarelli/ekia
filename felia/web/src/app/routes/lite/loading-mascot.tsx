@@ -9,7 +9,7 @@ import { Mascot } from "./mascot.tsx";
  */
 export function LoadingMascot({ text }: { text: string }) {
   return (
-    <div className="flex flex-col items-center gap-3 px-4 py-11 text-sm text-ink-mute">
+    <div className="flex flex-col items-center gap-3 px-4 py-11 text-sm text-muted-foreground">
       <Mascot walking className="block h-auto w-[72px] overflow-visible" />
       <span>{text}</span>
     </div>
