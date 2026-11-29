@@ -75,7 +75,7 @@ function NightButton({
       {...props}
       size="compact"
       className={cn(
-        "h-auto rounded-full border-night-line bg-night-raised px-3.5 py-[7px] text-[13.5px] text-paper hover:border-ink-mute hover:bg-night-raised focus-visible:outline-paper disabled:opacity-35",
+        "h-auto rounded-full border-stage-line bg-stage-raised px-3.5 py-[7px] text-[13.5px] text-paper hover:border-ink-mute hover:bg-stage-raised focus-visible:outline-paper disabled:opacity-35",
         white && "border-paper bg-paper px-[22px] py-[11px] text-base text-ink hover:bg-white",
         dimmed && "text-ink-mute",
         className,
@@ -86,16 +86,16 @@ function NightButton({
 
 /** A key of the shortcuts line, on the night. */
 function NightKey({ children }: { children: ReactNode }) {
-  return <Kbd className="border-night-line bg-transparent text-ink-mute">{children}</Kbd>;
+  return <Kbd className="border-stage-line bg-transparent text-ink-mute">{children}</Kbd>;
 }
 
 /** What the status of each kind looks like (the reading's footer): its text and its dot. */
 const STATUS_LOOK: Record<ReadingStatusKind, { text: string; dot: string }> = {
-  "": { text: "text-night-soft", dot: "bg-night-dim" },
-  lee: { text: "text-night-soft", dot: "animate-pulse bg-paper" },
+  "": { text: "text-on-stage-soft", dot: "bg-on-stage-faint" },
+  lee: { text: "text-on-stage-soft", dot: "animate-pulse bg-paper" },
   oye: { text: "text-paper", dot: "animate-pulse bg-record" },
-  bien: { text: "text-night-good", dot: "bg-night-good" },
-  mal: { text: "text-night-miss", dot: "bg-night-miss" },
+  bien: { text: "text-stage-good", dot: "bg-stage-good" },
+  mal: { text: "text-stage-miss", dot: "bg-stage-miss" },
 };
 
 /** The look of the intro's and the end's big heading. */
@@ -239,7 +239,7 @@ export function ReadingMode({
                   key={step}
                   className={cn(
                     "size-2 rounded-full",
-                    index === tutorialStep ? "bg-paper" : index < tutorialStep ? "bg-ink-mute" : "bg-night-line",
+                    index === tutorialStep ? "bg-paper" : index < tutorialStep ? "bg-ink-mute" : "bg-stage-line",
                   )}
                 />
               ))}
@@ -247,7 +247,7 @@ export function ReadingMode({
           </div>
         ) : (
           <div className={STEP_APPEARS}>
-            <div className="flex flex-wrap items-center gap-2 text-[14.5px] text-night-soft" data-keep-keys="">
+            <div className="flex flex-wrap items-center gap-2 text-[14.5px] text-on-stage-soft" data-keep-keys="">
               Voz que te lee
               <SelectField
                 compact
@@ -255,7 +255,7 @@ export function ReadingMode({
                 value={shownVoice?.name ?? ""}
                 options={voiceOptions}
                 onValueChange={engine.chooseVoice}
-                className="ml-1.5 max-w-[260px] [&>select]:border-night-line [&>select]:bg-night-raised [&>select]:text-paper"
+                className="ml-1.5 max-w-[260px] [&>select]:border-stage-line [&>select]:bg-stage-raised [&>select]:text-paper"
               />
               <NightButton data-keep-keys="" onClick={engine.testVoice}>
                 Probar
@@ -266,7 +266,7 @@ export function ReadingMode({
                 Chrome te va a pedir permiso para usar el micrófono: tocá <b className="text-paper">Permitir</b>.
               </p>
             ) : (
-              <p className="mt-[18px] text-[14.5px] leading-normal text-night-miss">
+              <p className="mt-[18px] text-[14.5px] leading-normal text-stage-miss">
                 Este navegador no te puede escuchar: abrí Felia en Google Chrome. Igual podés usarlo pasando de frase
                 con la flecha →.
               </p>
@@ -287,7 +287,7 @@ export function ReadingMode({
     center = (
       <div className="max-w-[660px] text-center">
         <h2 className={BIG_HEADING}>¡Listo, terminaste!</h2>
-        <p className="mt-[18px] text-[17px] leading-normal text-night-soft">
+        <p className="mt-[18px] text-[17px] leading-normal text-on-stage-soft">
           {doneCount >= sentences.length
             ? `Dijiste las ${sentences.length} frases.`
             : `Dijiste ${doneCount} de ${sentences.length} frases; las otras las pasaste con la flecha.`}{" "}
@@ -324,18 +324,18 @@ export function ReadingMode({
   return (
     <div
       ref={layer}
-      className="fixed inset-0 z-(--layer-modal) flex flex-col bg-night text-paper"
+      className="fixed inset-0 z-(--layer-modal) flex flex-col bg-stage text-paper"
       role="dialog"
       aria-modal="true"
       aria-label="Leer mientras grabo"
     >
-      <div className="h-[3px] flex-none bg-night-rule">
+      <div className="h-[3px] flex-none bg-stage-high">
         <i
-          className="block h-full bg-night-good transition-[width] duration-400 motion-reduce:transition-none"
+          className="block h-full bg-stage-good transition-[width] duration-400 motion-reduce:transition-none"
           style={{ width: progressWidth }}
         />
       </div>
-      <div className="flex flex-none flex-wrap items-center gap-x-3.5 gap-y-2.5 border-b border-night-rule px-4 py-3 sm:px-[22px] sm:py-3.5">
+      <div className="flex flex-none flex-wrap items-center gap-x-3.5 gap-y-2.5 border-b border-stage-high px-4 py-3 sm:px-[22px] sm:py-3.5">
         <span className="min-w-0 flex-1 truncate text-xs font-medium text-ink-mute">
           Leer mientras grabo · {script.title}
         </span>
@@ -362,7 +362,7 @@ export function ReadingMode({
         {center}
       </div>
       {reading ? (
-        <div className="flex flex-none flex-wrap items-center justify-between gap-x-3.5 gap-y-2.5 border-t border-night-rule px-4 py-3 sm:px-[22px] sm:py-3.5">
+        <div className="flex flex-none flex-wrap items-center justify-between gap-x-3.5 gap-y-2.5 border-t border-stage-high px-4 py-3 sm:px-[22px] sm:py-3.5">
           <span
             className={cn("inline-flex min-w-[200px] items-center gap-2.5 text-[17px] font-medium", statusLook.text)}
             data-kind={status.kind || undefined}
@@ -378,7 +378,7 @@ export function ReadingMode({
             <NightButton onClick={engine.repeat}>Repetir la frase</NightButton>
             <NightButton onClick={engine.nextSentence}>Siguiente →</NightButton>
           </div>
-          <span className="hidden text-[11.5px] font-medium tracking-[0.03em] text-night-dim sm:inline">
+          <span className="hidden text-[11.5px] font-medium tracking-[0.03em] text-on-stage-faint sm:inline">
             <NightKey>espacio</NightKey> repetir · <NightKey>←</NightKey> <NightKey>→</NightKey> cambiar de frase ·{" "}
             <NightKey>esc</NightKey> salir
           </span>
@@ -406,13 +406,13 @@ function Sentence({
 }) {
   const words = sentenceWords(sentence?.html ?? "");
   const wordClass = (word: number) => {
-    if (ok) return "text-night-good";
-    if (missing?.has(word)) return "text-night-miss";
+    if (ok) return "text-stage-good";
+    if (missing?.has(word)) return "text-stage-miss";
     const said = alignment && word < alignment.index && !alignment.skipped.has(word);
     const now = !missing && (alignment ? word === alignment.index : word === 0);
     return cn(
       "rounded-[0.1em] transition-colors duration-150 motion-reduce:transition-none",
-      said ? "text-paper" : "text-night-dim",
+      said ? "text-paper" : "text-on-stage-faint",
       now && "underline decoration-ink-mute decoration-[0.06em] underline-offset-[0.16em]",
     );
   };
@@ -433,8 +433,8 @@ function Sentence({
         })}
       </p>
       <p className="mt-7 min-h-[1.4em] max-w-[900px] text-[15px] leading-[1.4] text-muted-foreground">{heard}</p>
-      <p className="mt-[34px] max-w-[1000px] text-[clamp(16px,1.6vw,22px)] leading-[1.4] text-night-dim">
-        <b className="mb-1.5 block text-[11px] font-medium text-night-dim">Después</b>
+      <p className="mt-[34px] max-w-[1000px] text-[clamp(16px,1.6vw,22px)] leading-[1.4] text-on-stage-faint">
+        <b className="mb-1.5 block text-[11px] font-medium text-on-stage-faint">Después</b>
         {next ? <span dangerouslySetInnerHTML={{ __html: next.html }} /> : "Terminaste"}
       </p>
     </>

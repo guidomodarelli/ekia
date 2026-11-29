@@ -61,7 +61,7 @@ function Slate({ clip, item }: { clip: PreviewClip; item: DraftItem | undefined 
   return (
     <div
       className={cn(
-        "absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#18171c] p-7 text-center text-[17px] leading-[1.4] [overflow-wrap:anywhere] text-paper",
+        "absolute inset-0 flex flex-col items-center justify-center gap-3 bg-stage-raised p-7 text-center text-[17px] leading-[1.4] [overflow-wrap:anywhere] text-paper",
         clip.slate === "nuevo" && "bg-white text-ink",
       )}
       data-kind={clip.slate}
@@ -82,7 +82,7 @@ function Slate({ clip, item }: { clip: PreviewClip; item: DraftItem | undefined 
       ) : null}
       {clip.slate === "sinvista" ? (
         <>
-          <b className={cn(pill, "border-ink-soft text-[#b9b8c9]")}>Sin vista previa</b>
+          <b className={cn(pill, "border-ink-soft text-on-stage-soft")}>Sin vista previa</b>
           <p className="m-0">{piece?.texto}</p>
           <small className="text-[13px] leading-[1.45] text-ink-faint">
             {piece?.imported

@@ -35,13 +35,13 @@ const canHover = (): boolean => mediaMatches(HOVER_QUERY);
 
 /** The label on hover, like YouTube (from `data-tip`), above the control. */
 const HOVER_TIP =
-  "after:pointer-events-none after:absolute after:bottom-[calc(100%+8px)] after:left-1/2 after:z-10 after:-translate-x-1/2 after:rounded after:bg-player-surface/90 after:px-[9px] after:py-[5px] after:text-xs after:font-semibold after:whitespace-nowrap after:text-white after:opacity-0 after:transition-opacity after:delay-250 after:duration-100 after:content-[attr(data-tip)] hover:after:opacity-100";
+  "after:pointer-events-none after:absolute after:bottom-[calc(100%+8px)] after:left-1/2 after:z-10 after:-translate-x-1/2 after:rounded after:bg-stage-raised/90 after:px-[9px] after:py-[5px] after:text-xs after:font-semibold after:whitespace-nowrap after:text-white after:opacity-0 after:transition-opacity after:delay-250 after:duration-100 after:content-[attr(data-tip)] hover:after:opacity-100";
 /** The first and the last control keep their label inside the player. */
 const TIP_FROM_LEFT = "after:left-0 after:translate-x-0";
 const TIP_FROM_RIGHT = "after:right-0 after:left-auto after:translate-x-0";
 /** A round control of the row. */
 const CONTROL =
-  "relative flex size-[38px] flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-white opacity-92 transition-opacity duration-100 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-player-accent";
+  "relative flex size-[38px] flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-white opacity-92 transition-opacity duration-100 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-stage-accent";
 /** The pieces of the timeline: thin, and thicker under the mouse or while dragging. */
 const BAR_PIECE =
   "absolute top-[7px] left-0 h-[3px] transition-[top,height] duration-100 group-hover/bar:top-1.5 group-hover/bar:h-[5px] group-data-dragging/bar:top-1.5 group-data-dragging/bar:h-[5px]";
@@ -188,7 +188,7 @@ export function SpeedMenu({ cover = false, player }: { cover?: boolean; player?:
     >
       {cover ? (
         <div
-          className="flex cursor-default flex-col items-center gap-0.5 rounded-[14px] bg-player-surface/88 px-3.5 py-[9px] text-paper backdrop-blur-[6px]"
+          className="flex cursor-default flex-col items-center gap-0.5 rounded-[14px] bg-stage-raised/88 px-3.5 py-[9px] text-paper backdrop-blur-[6px]"
           onClick={(event) => {
             event.stopPropagation();
             if (!canHover()) setOpen(!open);
@@ -210,7 +210,7 @@ export function SpeedMenu({ cover = false, player }: { cover?: boolean; player?:
             aria-expanded={open}
             data-tip="Velocidad"
             className={cn(
-              "relative flex h-[38px] min-w-[38px] cursor-pointer items-center justify-center rounded-[19px] border-0 bg-transparent px-2 text-[13px] font-bold text-white opacity-92 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-player-accent",
+              "relative flex h-[38px] min-w-[38px] cursor-pointer items-center justify-center rounded-[19px] border-0 bg-transparent px-2 text-[13px] font-bold text-white opacity-92 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-stage-accent",
               HOVER_TIP,
               "group-data-open/speed:after:opacity-0! group-hover/speed:after:opacity-0!",
             )}
@@ -226,7 +226,7 @@ export function SpeedMenu({ cover = false, player }: { cover?: boolean; player?:
             ref={popRef}
             style={{ "--speed-shift": `${shift}px` } as CSSProperties}
             className={cn(
-              "pointer-events-none absolute bottom-[calc(100%+10px)] left-1/2 z-(--layer-page-floating) flex w-max min-w-24 translate-x-[calc(-50%+var(--speed-shift,0px))] translate-y-1.5 flex-col rounded-xl bg-player-surface/92 py-2 opacity-0 shadow-[0_10px_30px_rgba(0,0,0,0.45)] backdrop-blur-sm transition-[opacity,translate] duration-150 motion-reduce:transition-none",
+              "pointer-events-none absolute bottom-[calc(100%+10px)] left-1/2 z-(--layer-page-floating) flex w-max min-w-24 translate-x-[calc(-50%+var(--speed-shift,0px))] translate-y-1.5 flex-col rounded-xl bg-stage-raised/92 py-2 opacity-0 shadow-[0_10px_30px_rgba(0,0,0,0.45)] backdrop-blur-sm transition-[opacity,translate] duration-150 motion-reduce:transition-none",
               // the gap between the button and the menu still counts as the menu, so the hover does not drop on the way
               "after:absolute after:top-full after:right-0 after:left-0 after:h-3.5 after:content-['']",
               "group-data-open/speed:pointer-events-auto group-data-open/speed:translate-y-0 group-data-open/speed:opacity-100",
@@ -443,7 +443,7 @@ function TimelineBar({ onScrub }: { onScrub: (scrubbing: boolean) => void }) {
         className={cn(BAR_PIECE, "bg-white/40")}
         style={{ width: `${Math.min(1, buffered / (duration || 1)) * 100}%` }}
       />
-      <div className={cn(BAR_PIECE, "bg-player-accent")} style={{ width: `${progress * 100}%` }} />
+      <div className={cn(BAR_PIECE, "bg-stage-accent")} style={{ width: `${progress * 100}%` }} />
       <div className="pointer-events-none absolute inset-0">
         {markers.map((comment) => (
           <CommentMarker
@@ -465,13 +465,13 @@ function TimelineBar({ onScrub }: { onScrub: (scrubbing: boolean) => void }) {
         ) : null}
       </div>
       <div
-        className="absolute top-0.5 size-[13px] -translate-x-1/2 scale-0 rounded-full bg-player-accent transition-transform duration-100 group-hover/bar:scale-100 group-data-dragging/bar:scale-100 motion-reduce:transition-none"
+        className="absolute top-0.5 size-[13px] -translate-x-1/2 scale-0 rounded-full bg-stage-accent transition-transform duration-100 group-hover/bar:scale-100 group-data-dragging/bar:scale-100 motion-reduce:transition-none"
         style={{ left: `${progress * 100}%` }}
       />
       <div
         ref={tipRef}
         className={cn(
-          "pointer-events-none absolute bottom-5 left-0 flex -translate-x-1/2 flex-col items-center gap-1 rounded bg-player-surface/90 px-2 py-1 text-xs font-semibold whitespace-nowrap text-white opacity-0 transition-opacity duration-100",
+          "pointer-events-none absolute bottom-5 left-0 flex -translate-x-1/2 flex-col items-center gap-1 rounded bg-stage-raised/90 px-2 py-1 text-xs font-semibold whitespace-nowrap text-white opacity-0 transition-opacity duration-100",
           hover && "opacity-100",
         )}
         style={{ left: `${hover?.x ?? 0}px` }}
@@ -620,7 +620,7 @@ function VolumeControl() {
           className={cn(
             "mr-1.5 ml-1 h-5 w-[52px] flex-none cursor-pointer touch-none appearance-none border-0 bg-transparent p-0 [-webkit-appearance:none] focus:shadow-none focus:outline-none",
             "[&::-webkit-slider-runnable-track]:h-[3px] [&::-webkit-slider-runnable-track]:rounded-[3px] [&::-webkit-slider-runnable-track]:bg-[linear-gradient(to_right,#fff_var(--volume-level),rgba(255,255,255,0.3)_var(--volume-level))]",
-            "[&::-webkit-slider-thumb]:-mt-[4.5px] [&::-webkit-slider-thumb]:size-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:[-webkit-appearance:none] focus-visible:[&::-webkit-slider-thumb]:shadow-[0_0_0_3px_var(--player-accent)]",
+            "[&::-webkit-slider-thumb]:-mt-[4.5px] [&::-webkit-slider-thumb]:size-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:[-webkit-appearance:none] focus-visible:[&::-webkit-slider-thumb]:shadow-[0_0_0_3px_var(--stage-accent)]",
             "[&::-moz-range-progress]:h-[3px] [&::-moz-range-progress]:rounded-[3px] [&::-moz-range-progress]:bg-white [&::-moz-range-thumb]:size-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white [&::-moz-range-track]:h-[3px] [&::-moz-range-track]:rounded-[3px] [&::-moz-range-track]:bg-white/30",
           )}
           onChange={(event) => review.playback.setVolume(Number(event.currentTarget.value))}

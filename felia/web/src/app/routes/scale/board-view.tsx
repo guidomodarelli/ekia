@@ -227,7 +227,7 @@ function FilterTabs({ tabsRef }: { tabsRef: Ref<HTMLDivElement> }) {
               />
             ) : null}
             {tab.name}{" "}
-            <span className={cn("text-[11px]", pressed ? "text-[#b9b8c9]" : "text-ink-mute")}>{tab.total}</span>
+            <span className={cn("text-[11px]", pressed ? "text-on-stage-soft" : "text-ink-mute")}>{tab.total}</span>
           </Button>
         );
       })}

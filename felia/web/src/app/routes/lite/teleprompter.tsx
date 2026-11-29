@@ -40,7 +40,7 @@ export interface TeleprompterText {
 const clampSpeed = (speed: number) => Math.max(MIN_SPEED, Math.min(MAX_SPEED, speed));
 
 /** A dark round control of the reader. */
-const READER_CONTROL = "flex-none border-0 bg-stage-raised text-on-stage hover:bg-stage-raised/80 hover:text-on-stage";
+const READER_CONTROL = "flex-none border-0 bg-stage-high text-on-stage hover:bg-stage-high/80 hover:text-on-stage";
 
 /**
  * The reader, full screen.

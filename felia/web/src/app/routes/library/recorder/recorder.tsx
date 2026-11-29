@@ -207,7 +207,7 @@ function ReadyDialog({ recorder, state }: { recorder: RecorderController; state:
       }
     >
       <div
-        className="group/preview relative mx-auto w-full overflow-hidden rounded-xl bg-[#0d0d0f]"
+        className="group/preview relative mx-auto w-full overflow-hidden rounded-xl bg-stage"
         style={
           previewShape
             ? {
@@ -290,7 +290,7 @@ function RecordingLayer({ recorder, state }: { recorder: RecorderController; sta
     <div
       hidden={hidden}
       className={cn(
-        "fixed inset-0 z-(--layer-modal) flex flex-col items-center justify-center bg-[#0d0d0f] p-6 text-paper",
+        "fixed inset-0 z-(--layer-modal) flex flex-col items-center justify-center bg-stage p-6 text-paper",
         fullScreen ? "gap-7" : "gap-[18px]",
         hidden && "hidden",
       )}

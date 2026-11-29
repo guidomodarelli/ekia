@@ -5,9 +5,10 @@
  * `data-checked`: it sets `data-state="active"`, `data-state="checked"`, `data-orientation="horizontal"`. shadcn maps
  * one to the other with `@custom-variant`s (its `tailwind.css`); without them the current tab has no line, a checked
  * box is not filled and the dialogs do not animate. This compiles Felia's real theme (`web/src/ui/theme.css`) with
- * Tailwind and checks what each variant matches.
+ * Tailwind and checks what each variant matches, and that every color class the app writes names a color the theme
+ * has.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { compile } from "tailwindcss";
@@ -87,6 +88,66 @@ describe("the theme's state variants", () => {
             "variante con @custom-variant en web/src/ui/theme.css (las de shadcn: data-open, data-closed, " +
             "data-checked, data-unchecked, data-selected, data-disabled, data-active, data-horizontal, data-vertical).",
         ];
+    expect(problems).toEqual([]);
+  });
+});
+
+/** Where the app's own components live (ReUI's code, `ui/reui/`, keeps its own names). */
+const SOURCE_DIRS = ["app", "ui"].map((dir) => path.join(FELIA_DIR, "web", "src", dir));
+
+/**
+ * A color utility as a component writes it (`bg-stage`, `hover:text-on-stage-mute`, `border-line/60`): the prefix and
+ * a name, not a fragment a template completes (`border-t-`) nor a CSS property inside an arbitrary value
+ * (`[transition-property:border-color]`).
+ */
+const COLOR_CLASS =
+  /(?<![\w\-[])(?:bg|text|border(?:-[trblxy])?|outline|ring|fill|stroke|from|via|to|decoration|caret|accent|divide|placeholder)-[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\/\d+)?(?![\w\-\]:(])/g;
+
+/** SVG and CSS properties that look like a class (in a drawn shape's attributes, an inline SVG cursor). */
+const PROPERTY_NAMES = new Set(["stroke-width", "stroke-linecap", "stroke-linejoin"]);
+
+/**
+ * Each color class of the app's `.tsx` files, with the first file that uses it.
+ *
+ * @returns class → file, relative to `web/src`.
+ */
+function colorClassesInSources(): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const dir of SOURCE_DIRS) {
+    const files = (readdirSync(dir, { recursive: true }) as string[]).filter(
+      (file) => file.endsWith(".tsx") && !file.split(/[\\/]/).includes("reui"),
+    );
+    for (const file of files) {
+      const text = readFileSync(path.join(dir, file), "utf8");
+      for (const match of text.matchAll(COLOR_CLASS)) {
+        if (!found.has(match[0]) && !PROPERTY_NAMES.has(match[0]))
+          found.set(match[0], path.relative(path.join(FELIA_DIR, "web", "src"), path.join(dir, file)));
+      }
+    }
+  }
+  return found;
+}
+
+describe("the theme's colors", () => {
+  it("has every color the app's classes name (a renamed or removed token leaves no class without color)", async () => {
+    const compiler = await compile(readFileSync(THEME_FILE, "utf8"), {
+      base: path.dirname(THEME_FILE),
+      loadStylesheet,
+    });
+    // build() adds to what it already wrote: a class that adds nothing is one Tailwind does not know
+    let written = compiler.build([]);
+    const problems: string[] = [];
+    for (const [className, file] of colorClassesInSources()) {
+      const next = compiler.build([className]);
+      if (next === written)
+        problems.push(
+          `ERROR: ${className} (web/src/${file}) no genera ningún estilo. POR QUÉ: Tailwind ignora en silencio una ` +
+            "clase con un color que el tema no tiene (un token renombrado o borrado): el fondo o el texto queda sin " +
+            "color. CÓMO: usá un token de web/src/ui/theme.css (--color-*, por ejemplo bg-stage o text-on-stage) o " +
+            "sumalo ahí.",
+        );
+      written = next;
+    }
     expect(problems).toEqual([]);
   });
 });

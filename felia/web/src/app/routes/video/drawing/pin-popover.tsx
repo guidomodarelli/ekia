@@ -96,7 +96,7 @@ export function PinPopover({
       role="dialog"
       aria-label="Comentario anclado"
       style={{ left: `${position.left}px`, top: `${position.top}px` }}
-      className="absolute z-(--layer-page-floating) box-border w-[min(340px,calc(100%-24px))] rounded-[14px] border border-paper/12 bg-player-surface p-3 text-paper shadow-[0_18px_40px_rgba(0,0,0,0.45)]"
+      className="absolute z-(--layer-page-floating) box-border w-[min(340px,calc(100%-24px))] rounded-[14px] border border-paper/12 bg-stage-raised p-3 text-paper shadow-[0_18px_40px_rgba(0,0,0,0.45)]"
       onPointerDown={(event) => event.stopPropagation()}
     >
       <div className="mb-2 flex items-center gap-2">

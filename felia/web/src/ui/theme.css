@@ -107,10 +107,7 @@
   --color-brand-strong: var(--brand-strong);
   --color-brand-soft: var(--brand-soft);
   --color-record: var(--record);
-  --color-player-surface: var(--player-surface);
-  --color-player-accent: var(--player-accent);
   --color-ink-faint: var(--ink-faint);
-  --color-line-strong: var(--line-strong);
   --color-chip: var(--chip);
 
   /* «Claude» gold: what asks Claude for something (the gold button, «Espera a Claude», «Renderizando») */
@@ -125,20 +122,20 @@
   --color-gold-track: var(--gold-track);
   --color-gold-fill: var(--gold-fill);
 
-  /* The dark full-screen readers (Guiones' «Leer mientras grabo»): the night, its lines and its green and red */
-  --color-night: var(--night);
-  --color-night-raised: var(--night-raised);
-  --color-night-rule: var(--night-rule);
-  --color-night-line: var(--night-line);
-  --color-night-dim: var(--night-dim);
-  --color-night-soft: var(--night-soft);
-  --color-night-good: var(--night-good);
-  --color-night-miss: var(--night-miss);
-  /* behind a video (the phone's reel, its controls, the teleprompter) */
+  /* The dark stage: behind a video (the phone's reel, the recorder), what floats over it (its controls and menus) and
+     the full-screen readers (Guiones' «Leer mientras grabo», Lite's teleprompter). Three heights, its line, its text
+     in four strengths, its accent and the reader's green and red. */
   --color-stage: var(--stage);
   --color-stage-raised: var(--stage-raised);
+  --color-stage-high: var(--stage-high);
+  --color-stage-line: var(--stage-line);
   --color-on-stage: var(--on-stage);
+  --color-on-stage-soft: var(--on-stage-soft);
   --color-on-stage-mute: var(--on-stage-mute);
+  --color-on-stage-faint: var(--on-stage-faint);
+  --color-stage-accent: var(--stage-accent);
+  --color-stage-good: var(--stage-good);
+  --color-stage-miss: var(--stage-miss);
 
   /* The four review statuses: the dot, and the chip's background and text */
   --color-status-review: var(--status-review);
@@ -259,16 +256,12 @@
   --paper: #f1f0f7;
   --line: #d7d6e4;
   --line-soft: #e4e3ee;
-  /* a chevron, an empty check circle */
-  --line-strong: #b7b6c9;
   --brand: #6c58e6;
   --brand-strong: #5a46d6;
   --brand-soft: #eeecfd;
   --record: #e5484d;
-  /* what floats over a video (its menus, the pinned comment's box, the labels of its controls) and its played bar */
-  --player-surface: #19181d;
-  --player-accent: #8574ed;
   --ink-faint: #9795aa;
+  /* a chevron, an empty check circle */
   --line-strong: #c6c4d6;
   --chip: #e8e7f1;
 
@@ -283,18 +276,20 @@
   --gold-track: #f3e4b8;
   --gold-fill: #d9a21b;
 
-  --night: #0c0c0d;
-  --night-raised: #17161b;
-  --night-rule: #222127;
-  --night-line: #34333c;
-  --night-dim: #4e4d59;
-  --night-soft: #b9b8c9;
-  --night-good: #7fd17a;
-  --night-miss: #f28b82;
+  /* the dark stage, from the back up: behind the video; what floats over it; a control on top; their thin line */
   --stage: #0d0d0f;
-  --stage-raised: #25252b;
+  --stage-raised: #19181d;
+  --stage-high: #25252b;
+  --stage-line: #34333c;
   --on-stage: #f0eff6;
+  --on-stage-soft: #b9b8c9;
   --on-stage-mute: #9694a8;
+  --on-stage-faint: #4e4d59;
+  /* the played bar, the focus over a video */
+  --stage-accent: #8574ed;
+  /* the reader's said and missed lines */
+  --stage-good: #7fd17a;
+  --stage-miss: #f28b82;
 
   --status-review: #f59e0b;
   --status-review-soft: #fef3c7;
