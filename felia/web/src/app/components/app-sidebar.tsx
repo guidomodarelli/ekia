@@ -153,10 +153,15 @@ export function AppSidebar(props: AppSidebarProps): JSX.Element {
         <ScriptsIcon />
         Guiones<span class={styles.badge}>Nuevo</span>
       </a>
-      <a href="/studio" class={styles.item} aria-current={isCurrent("studio") ? "page" : undefined}>
+      <Link
+        to="/studio"
+        class={styles.item}
+        aria-current={isCurrent("studio") ? "page" : undefined}
+        onClick={navigated}
+      >
         <StudioIcon />
         Estudio<span class={styles.badge}>Nuevo</span>
-      </a>
+      </Link>
       <a
         href="/scale"
         class={`${styles.item} ${styles.sectionGap}`}
