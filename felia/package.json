@@ -4,6 +4,7 @@
   "private": true,
   "description": "Felia del curso Editar con IA: biblioteca, revisión, YouTube, Contenido a escala y Enlaces, corriendo en tu compu.",
   "type": "module",
+  "packageManager": "bun@1.4.5",
   "engines": {
     "node": ">=22"
   },
