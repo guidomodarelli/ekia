@@ -70,7 +70,9 @@ function Slate({ clip, item }: { clip: PreviewClip; item: DraftItem | undefined 
     >
       {clip.slate === "nuevo" ? (
         <>
-          <Badge variant="secondary" size="lg">Escena nueva · {decimalComma(item?.d ?? piece?.d)} s · la hace Claude</Badge>
+          <Badge variant="secondary" size="lg">
+            Escena nueva · {decimalComma(item?.d ?? piece?.d)} s · la hace Claude
+          </Badge>
           <p className="m-0 text-[22px] leading-[1.3] font-semibold">
             {item?.texto || piece?.texto || "Escribí qué querés que pase acá"}
           </p>
@@ -82,7 +84,7 @@ function Slate({ clip, item }: { clip: PreviewClip; item: DraftItem | undefined 
       ) : null}
       {clip.slate === "sinvista" ? (
         <>
-          <Badge variant="secondary" size="lg" variant="outline">
+          <Badge size="lg" variant="outline">
             Sin vista previa
           </Badge>
           <p className="m-0">{piece?.texto}</p>
@@ -95,7 +97,7 @@ function Slate({ clip, item }: { clip: PreviewClip; item: DraftItem | undefined 
       ) : null}
       {clip.slate === "falta" ? (
         <>
-          <Badge variant="secondary" size="lg" variant="destructive-light">
+          <Badge size="lg" variant="destructive-light">
             {piece?.grabada ? "Sin editar" : "Falta grabar"}
           </Badge>
           <p className="m-0">{piece?.texto}</p>
