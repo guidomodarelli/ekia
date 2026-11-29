@@ -1,8 +1,9 @@
 /**
  * Where you drop files or tap to pick them (the captures of another creator, a reference photo): a form control, so it
- * keeps its own surface, a dashed line that turns the brand's color while something is dragged over it. The picker is
- * the label's own input: tapping anywhere opens it, and its accessible name is the zone's text. ReUI's File Upload is a
- * pattern of its «base» style, not an item of the `radix-nova` registry Felia installs from, so this one is Felia's.
+ * keeps its own surface, a dashed line like ReUI's File Upload (its `input` line, `accent` while something is dragged
+ * over it, ReUI's focus ring). The picker is the label's own input: tapping anywhere opens it, and its accessible name
+ * is the zone's text. ReUI's File Upload is a pattern of its «base» style, not an item of the `radix-nova` registry
+ * Felia installs from, so this one is Felia's, with ReUI's tokens.
  */
 import { useState, type ReactNode } from "react";
 import { cn } from "cn";
@@ -34,9 +35,9 @@ export function FileDropZone({
     <label
       data-drag-over={dragOver ? "" : undefined}
       className={cn(
-        "flex min-h-[110px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[14px] border-[1.5px] border-dashed border-ink-mute/50 bg-white/50 p-4 text-center text-sm text-ink-soft transition-colors",
-        "hover:border-ink-mute has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand",
-        "data-drag-over:border-brand data-drag-over:bg-brand-soft",
+        "flex min-h-[110px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-input p-4 text-center text-sm text-muted-foreground transition-colors",
+        "hover:bg-accent/50 has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+        "data-drag-over:border-primary/70 data-drag-over:bg-accent/50",
         className,
       )}
       onDragOver={(event) => {
@@ -61,7 +62,7 @@ export function FileDropZone({
           onFiles(picked);
         }}
       />
-      <b className="font-semibold text-ink">{title}</b>
+      <b className="font-medium text-foreground">{title}</b>
       {hint ? <span>{hint}</span> : null}
     </label>
   );

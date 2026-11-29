@@ -367,10 +367,10 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
             }
             action={
               <div className="flex flex-wrap items-center gap-2">
-                <Button size="compact" onClick={() => void copyAgain()}>
+                <Button variant="outline" size="sm" onClick={() => void copyAgain()}>
                   Copiar de nuevo
                 </Button>
-                <Button size="compact" variant="ghost" className="text-brand" onClick={forgetRequest}>
+                <Button size="sm" variant="ghost" className="text-brand" onClick={forgetRequest}>
                   Cancelar
                 </Button>
               </div>
@@ -394,7 +394,7 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
           />
           <Tooltip label={roundButtonLabel}>
             <Button
-              variant={dictation.recording ? "record" : "ink"}
+              variant={dictation.recording ? "destructive" : "default"}
               size="icon"
               aria-label={roundButtonLabel}
               className="size-[50px] shrink-0 shadow-[0_2px_12px_rgba(18,18,21,0.18)] [&_svg]:size-[23px]"

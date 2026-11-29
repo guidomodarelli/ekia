@@ -20,7 +20,7 @@ export function NotFoundPage() {
       <p className="max-w-[420px] text-[15px] leading-normal text-ink-soft">
         La dirección no es de ninguna página de Felia. Puede que la hayan sacado o que el link esté mal escrito.
       </p>
-      <Button asChild variant="primary" className="mt-1.5 min-h-11 px-5">
+      <Button asChild variant="default" className="mt-1.5 min-h-11 px-5">
         <Link to="/">Ir a la biblioteca</Link>
       </Button>
     </main>

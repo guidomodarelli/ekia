@@ -38,7 +38,7 @@ export function LibraryHeader({
         />
       </label>
       <div className="ml-auto flex flex-none items-center gap-2">
-        <Button variant="record" className="whitespace-nowrap max-sm:px-3" onClick={onNewVideo}>
+        <Button variant="destructive" className="whitespace-nowrap max-sm:px-3" onClick={onNewVideo}>
           <span className="size-2 rounded-full bg-white" aria-hidden="true" />
           Nuevo video
         </Button>

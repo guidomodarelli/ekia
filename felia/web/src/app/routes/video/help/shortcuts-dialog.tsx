@@ -55,7 +55,7 @@ export function ShortcutsDialog({
       description="Atajos de teclado"
       hideCloseButton
       footer={
-        <Button variant="ink" className="w-full" onClick={onClose}>
+        <Button variant="default" className="w-full" onClick={onClose}>
           Listo
         </Button>
       }

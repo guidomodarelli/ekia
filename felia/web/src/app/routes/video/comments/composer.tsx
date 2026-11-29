@@ -197,8 +197,9 @@ export function Composer() {
           }}
         />
         <Button
+          variant="outline"
           ref={micRef}
-          size="icon-compact"
+          size="icon-sm"
           aria-label="Dictar"
           aria-pressed={dictation.recording}
           title="Dictar (tocá ⌃ Control, o mantenela apretada mientras hablás)"
@@ -292,7 +293,7 @@ export function Composer() {
         ) : null}
         <span className="ml-auto text-[11px] text-ink-soft tabular-nums">{range}</span>
       </div>
-      <Button variant="ink" className="w-full" onClick={() => void send()}>
+      <Button variant="default" className="w-full" onClick={() => void send()}>
         {editing ? "Guardar cambios en " : "Comentar en "}
         <CommentMoment tin={draft.tin} />
       </Button>

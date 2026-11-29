@@ -136,7 +136,7 @@ export function VideoHeader() {
           <img src="/logo.svg" alt="felia" className="h-5 w-auto min-[381px]:h-6" />
         </Link>
         {downloadHidden ? null : (
-          <Button asChild className="px-2.5 min-[381px]:px-4">
+          <Button variant="outline" asChild className="px-2.5 min-[381px]:px-4">
             <a
               href={`/raw/${review.vid}?download=1`}
               title={review.isOwner && !settings.dl ? "Descargar (oculto para los demás)" : undefined}
@@ -148,7 +148,7 @@ export function VideoHeader() {
             </a>
           </Button>
         )}
-        <Button variant="ink" className="px-2.5 whitespace-nowrap min-[381px]:px-4" onClick={copyLink}>
+        <Button variant="default" className="px-2.5 whitespace-nowrap min-[381px]:px-4" onClick={copyLink}>
           <LinkIcon aria-hidden="true" className="size-4" />
           Copiar link
         </Button>
@@ -156,7 +156,7 @@ export function VideoHeader() {
           <Menu onOpenChange={(open) => (open ? revealSoon() : undefined)}>
             <MenuTrigger asChild>
               <IconButton
-                variant="secondary"
+                variant="outline"
                 label="Más opciones"
                 noTooltip
                 icon={<Ellipsis className="size-[18px]" />}

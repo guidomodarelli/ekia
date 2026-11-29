@@ -88,6 +88,7 @@ export function LoginPage({ notice, onSignedIn }: { notice: string; onSignedIn: 
         {errorText ?? notice}
       </p>
       <Button
+        variant="outline"
         className="h-[52px] rounded-[14px] border-ink bg-ink text-base font-semibold text-paper hover:border-ink hover:bg-ink/90"
         disabled={sending}
         onClick={() => void signIn()}

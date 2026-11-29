@@ -172,6 +172,7 @@ function FolderNavigationRow({ navigation }: { navigation: FolderNavigation }) {
   return (
     <nav aria-label="Otros videos de la carpeta" className="flex items-center gap-2">
       <Button
+        variant="outline"
         className={buttonClass}
         disabled={isFirst}
         aria-keyshortcuts="[ Shift+ArrowLeft"
@@ -191,6 +192,7 @@ function FolderNavigationRow({ navigation }: { navigation: FolderNavigation }) {
         {position.index + 1} de {position.list.length}
       </span>
       <Button
+        variant="outline"
         className={buttonClass}
         disabled={isLast}
         aria-keyshortcuts="] Shift+ArrowRight"
@@ -293,7 +295,7 @@ export function ClaudePanel({ navigation, ref }: { navigation: FolderNavigation;
       </label>
       {canAsk || busy ? (
         <Button
-          variant="ink"
+          variant="default"
           className={cn(BIG_BUTTON, "disabled:bg-ink-soft disabled:opacity-100")}
           disabled={busy || asking}
           onClick={() => void askClaude()}
@@ -334,7 +336,7 @@ export function ClaudePanel({ navigation, ref }: { navigation: FolderNavigation;
         ) : null}
       </div>
       <Button
-        variant={canAsk || busy ? "secondary" : "ink"}
+        variant={canAsk || busy ? "outline" : "default"}
         className={cn(BIG_BUTTON, (canAsk || busy) && "min-h-10 rounded-xl text-sm")}
         title="Claude aprende en esa skill: qué, dónde, cuándo, bien o mal y por qué."
         onClick={() => void copyForClaude()}

@@ -310,7 +310,8 @@ function StateLink({
 function DetailButton({ onClick, title, children }: { onClick: () => void; title?: string; children: ReactNode }) {
   const button = (
     <Button
-      size="compact"
+      variant="outline"
+      size="sm"
       className={SMALL_ACTION}
       onClick={(event) => {
         event.stopPropagation();
@@ -527,7 +528,7 @@ export function VideoRow({ video }: { video: ListedVideo }) {
           {message ? <p className={NOTE}>{message}</p> : null}
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
             {shownVid ? (
-              <Button asChild size="compact" className={SMALL_ACTION}>
+              <Button variant="outline" asChild size="sm" className={SMALL_ACTION}>
                 <a href={`/v/${shownVid}`} target="_blank" rel="noreferrer">
                   Abrir en Felia
                 </a>

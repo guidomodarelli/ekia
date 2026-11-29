@@ -447,7 +447,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
                   />
                   <div className="flex gap-2">
                     <Button
-                      variant={dictation.recording ? "record" : "secondary"}
+                      variant={dictation.recording ? "destructive" : "outline"}
                       className="max-[900px]:min-h-11"
                       onClick={() => void dictation.toggle()}
                     >
@@ -455,7 +455,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
                       {dictation.recording ? "Terminar" : "Dictar"}
                     </Button>
                     <Button
-                      variant="ink"
+                      variant="default"
                       className="ml-auto max-[900px]:min-h-11"
                       disabled={commentChange.isPending}
                       onClick={() => void saveComment()}
@@ -484,7 +484,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
                   Si te gustaba más esta, volvé a ella: queda como una versión nueva para revisar.
                 </p>
                 <Button
-                  variant="ink"
+                  variant="default"
                   className="max-[900px]:min-h-11"
                   disabled={versionReturn.isPending}
                   onClick={() => void goBackToViewed()}
@@ -499,7 +499,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
                 <p className="mt-1.5 mb-2.5 text-sm leading-normal [overflow-wrap:anywhere] whitespace-pre-wrap">
                   {shown.copy}
                 </p>
-                <Button size="compact" onClick={() => void copyAndSay(shown.copy ?? "", "Texto copiado.")}>
+                <Button variant="outline" size="sm" onClick={() => void copyAndSay(shown.copy ?? "", "Texto copiado.")}>
                   Copiar el texto
                 </Button>
               </section>
@@ -514,6 +514,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
                 en el chat.
               </FooterText>
               <Button
+                variant="outline"
                 className={FOOTER_BUTTON}
                 disabled={statusChange.isPending}
                 onClick={() => void setStatus("revisar")}
@@ -521,7 +522,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
                 Volver a Revisar
               </Button>
               <Button
-                variant="primary"
+                variant="default"
                 className={FOOTER_BUTTON}
                 onClick={() => void copyAndSay(redoRequest(shown), "Copiado: pegalo en el chat de Claude.")}
               >
@@ -535,13 +536,14 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
                 Estudio.
               </FooterText>
               <Button
+                variant="outline"
                 className={FOOTER_BUTTON}
                 disabled={statusChange.isPending}
                 onClick={() => void setStatus("revisar")}
               >
                 Volver a Revisar
               </Button>
-              <Button variant="primary" className={FOOTER_BUTTON} onClick={() => void downloadAll()}>
+              <Button variant="default" className={FOOTER_BUTTON} onClick={() => void downloadAll()}>
                 Descargar todo
               </Button>
             </>
@@ -552,11 +554,16 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
                   ? `${plural(pendingCount, "comentario")} para Claude.`
                   : "Marcá y comentá lo que cambiarías, o aprobala si ya está."}
               </FooterText>
-              <Button className={FOOTER_BUTTON} disabled={statusChange.isPending} onClick={() => void redo()}>
+              <Button
+                variant="outline"
+                className={FOOTER_BUTTON}
+                disabled={statusChange.isPending}
+                onClick={() => void redo()}
+              >
                 Hacer de nuevo
               </Button>
               <Button
-                variant="primary"
+                variant="default"
                 className={FOOTER_BUTTON}
                 disabled={statusChange.isPending}
                 onClick={() => void approve()}
@@ -629,7 +636,7 @@ function CommentRow({ comment, onDelete }: { comment: StudioComment; onDelete: (
         {comment.resuelto ? null : (
           <Button
             variant="ghost"
-            size="compact"
+            size="sm"
             className="ml-auto h-8 px-2 text-xs text-destructive-foreground hover:bg-destructive/8 max-[900px]:h-11"
             onClick={onDelete}
           >

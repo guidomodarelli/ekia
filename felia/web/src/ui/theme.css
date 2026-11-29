@@ -1,18 +1,20 @@
 /*
- * Felia's theme for the React app: Tailwind v4, the tokens the ReUI components read (shadcn's plus ReUI's `--success`,
- * `--warning`, `--info`, `--invert` and their `-foreground`), Felia's own brand and status colors, and the shared layer
- * scale (`--layer-*`). The ReUI components of `ui/reui/` use only these tokens, so changing a color here changes it in
- * every page. The fonts are Felia's own (`/fuentes.css`, served from the computer): Bricolage Grotesque for everything,
- * Shrikhand for titles (`font-serif`).
+ * Felia's theme for the React app: Tailwind v4 and ReUI's tokens as ReUI ships them (shadcn's `neutral` base plus
+ * ReUI's `--success`, `--warning`, `--info`, `--invert` and their `-foreground`, reui.io/docs/styling), light in `:root`
+ * and dark under `.dark`. Felia keeps only two things of its own: its fonts (`/fuentes.css`, served from the computer:
+ * Bricolage Grotesque for everything, Shrikhand for titles with `font-serif`) and its violet, `#6c58e6`, as `--primary`.
+ * What has a meaning of its own uses ReUI's tokens: asking Claude is `warning`; the review statuses are review →
+ * `warning`, redo → `info`, rejected → `destructive`, approved → `success`, none → `muted-foreground`; the dark stage
+ * behind a video is a container with the `dark` class (ReUI's dark tokens).
  *
- * Felia has no dark mode: the tokens are the light ones only.
+ * Plus the shared layer scale (`--layer-*`) and Felia's motions.
  */
 @import "tailwindcss";
 @import "tw-animate-css";
 
 /*
- * Felia has no dark mode: the ReUI components' `dark:` classes only apply under a `.dark` class, which Felia never
- * sets (Tailwind's default would follow the system's dark mode and turn the fields grey).
+ * The ReUI components' `dark:` classes, and the dark tokens, apply only under a `.dark` class (the stage behind a video,
+ * the full-screen readers), never by the system's dark mode: Felia's pages are light.
  */
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -95,65 +97,6 @@
   --font-sans: "Bricolage Grotesque", system-ui, sans-serif;
   --font-serif: "Shrikhand", Georgia, serif;
 
-  /* Felia's palette, by name (bg-paper, text-ink, border-line, bg-brand…) */
-  --color-ink: var(--ink);
-  --color-ink-soft: var(--ink-soft);
-  --color-ink-mute: var(--ink-mute);
-  --color-paper: var(--paper);
-  --color-line: var(--line);
-  --color-line-soft: var(--line-soft);
-  --color-line-strong: var(--line-strong);
-  --color-brand: var(--brand);
-  --color-brand-strong: var(--brand-strong);
-  --color-brand-soft: var(--brand-soft);
-  --color-record: var(--record);
-  --color-ink-faint: var(--ink-faint);
-  --color-chip: var(--chip);
-
-  /* «Claude» gold: what asks Claude for something (the gold button, «Espera a Claude», «Renderizando») */
-  --color-gold-line: var(--gold-line);
-  --color-gold-line-soft: var(--gold-line-soft);
-  --color-gold-from: var(--gold-from);
-  --color-gold-to: var(--gold-to);
-  --color-gold-ink: var(--gold-ink);
-  --color-gold-deep: var(--gold-deep);
-  --color-gold-icon: var(--gold-icon);
-  --color-gold-strong: var(--gold-strong);
-  --color-gold-track: var(--gold-track);
-  --color-gold-fill: var(--gold-fill);
-
-  /* The dark stage: behind a video (the phone's reel, the recorder), what floats over it (its controls and menus) and
-     the full-screen readers (Guiones' «Leer mientras grabo», Lite's teleprompter). Three heights, its line, its text
-     in four strengths, its accent and the reader's green and red. */
-  --color-stage: var(--stage);
-  --color-stage-raised: var(--stage-raised);
-  --color-stage-high: var(--stage-high);
-  --color-stage-line: var(--stage-line);
-  --color-on-stage: var(--on-stage);
-  --color-on-stage-soft: var(--on-stage-soft);
-  --color-on-stage-mute: var(--on-stage-mute);
-  --color-on-stage-faint: var(--on-stage-faint);
-  --color-stage-accent: var(--stage-accent);
-  --color-stage-good: var(--stage-good);
-  --color-stage-miss: var(--stage-miss);
-
-  /* The four review statuses: the dot, and the chip's background and text */
-  --color-status-review: var(--status-review);
-  --color-status-review-soft: var(--status-review-soft);
-  --color-status-review-foreground: var(--status-review-foreground);
-  --color-status-redo: var(--status-redo);
-  --color-status-redo-soft: var(--status-redo-soft);
-  --color-status-redo-foreground: var(--status-redo-foreground);
-  --color-status-rejected: var(--status-rejected);
-  --color-status-rejected-soft: var(--status-rejected-soft);
-  --color-status-rejected-foreground: var(--status-rejected-foreground);
-  --color-status-approved: var(--status-approved);
-  --color-status-approved-soft: var(--status-approved-soft);
-  --color-status-approved-foreground: var(--status-approved-foreground);
-  --color-status-none: var(--status-none);
-  --color-kind-stories: var(--kind-stories);
-  --color-kind-carousel: var(--kind-carousel);
-
   /* shadcn's semantic tokens */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -198,6 +141,66 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
+  /*
+   * TEMPORAL: lo borra la tanda final. Felia's old palette, by name (`bg-paper`, `text-ink`, `border-line`,
+   * `bg-status-review`…), as aliases of ReUI's tokens so every page already looks like ReUI while each area moves its
+   * classes to the tokens above. Do not use these names in new code.
+   */
+  --color-ink: var(--foreground);
+  --color-ink-soft: var(--muted-foreground);
+  --color-ink-mute: var(--muted-foreground);
+  --color-ink-faint: color-mix(in oklch, var(--muted-foreground) 65%, var(--background));
+  --color-paper: var(--background);
+  --color-line: var(--border);
+  --color-line-soft: var(--border);
+  --color-line-strong: var(--input);
+  --color-chip: var(--muted);
+  --color-brand: var(--primary);
+  --color-brand-strong: color-mix(in oklch, var(--primary) 85%, black);
+  --color-brand-soft: color-mix(in oklch, var(--primary) 10%, transparent);
+  --color-record: var(--destructive);
+  /* TEMPORAL: «pedirle a Claude» → warning */
+  --color-gold-line: var(--warning);
+  --color-gold-line-soft: color-mix(in oklch, var(--warning) 30%, transparent);
+  --color-gold-from: color-mix(in oklch, var(--warning) 4%, transparent);
+  --color-gold-to: color-mix(in oklch, var(--warning) 10%, transparent);
+  --color-gold-ink: var(--warning-foreground);
+  --color-gold-deep: var(--warning-foreground);
+  --color-gold-icon: var(--warning);
+  --color-gold-strong: var(--warning);
+  --color-gold-track: color-mix(in oklch, var(--warning) 20%, transparent);
+  --color-gold-fill: var(--warning);
+  /* TEMPORAL: the dark stage → ReUI's dark tokens (the values of `.dark` below; the area's tanda puts `dark` on the
+     container and uses `bg-background`, `text-foreground`…) */
+  --color-stage: var(--stage);
+  --color-stage-raised: var(--stage-raised);
+  --color-stage-high: var(--stage-high);
+  --color-stage-line: var(--stage-line);
+  --color-on-stage: var(--on-stage);
+  --color-on-stage-soft: var(--on-stage-soft);
+  --color-on-stage-mute: var(--on-stage-mute);
+  --color-on-stage-faint: var(--on-stage-faint);
+  --color-stage-accent: var(--primary);
+  --color-stage-good: var(--color-emerald-500);
+  --color-stage-miss: var(--stage-miss);
+  /* TEMPORAL: the review statuses → review warning, redo info, rejected destructive, approved success */
+  --color-status-review: var(--warning);
+  --color-status-review-soft: color-mix(in oklch, var(--warning) 10%, transparent);
+  --color-status-review-foreground: var(--warning-foreground);
+  --color-status-redo: var(--info);
+  --color-status-redo-soft: color-mix(in oklch, var(--info) 10%, transparent);
+  --color-status-redo-foreground: var(--info-foreground);
+  --color-status-rejected: var(--destructive);
+  --color-status-rejected-soft: color-mix(in oklch, var(--destructive) 10%, transparent);
+  --color-status-rejected-foreground: var(--destructive-foreground);
+  --color-status-approved: var(--success);
+  --color-status-approved-soft: color-mix(in oklch, var(--success) 10%, transparent);
+  --color-status-approved-foreground: var(--success-foreground);
+  --color-status-none: var(--muted-foreground);
+  /* TEMPORAL: the Estudio's two kinds of piece → info (violet-500) and primary */
+  --color-kind-stories: var(--info);
+  --color-kind-carousel: var(--primary);
+
   /* A status light that pulses (Claude asked or working): a ring of its own color (`text-*`) that grows and fades */
   --animate-light-pulse: light-pulse 2s ease-out infinite;
   @keyframes light-pulse {
@@ -212,7 +215,7 @@
 }
 
 /* The shared pulses: a control that is recording, a mark that is set, something working in the background. */
-@theme {
+@theme inline {
   --animate-recording-glow: recording-glow 1.2s infinite;
   --animate-range-glow: range-glow 1.8s ease-in-out infinite;
   --animate-working-pulse: working-pulse 2s ease-out infinite;
@@ -220,21 +223,21 @@
   @keyframes recording-glow {
     0%,
     100% {
-      box-shadow: 0 0 0 0 rgba(229, 72, 77, 0.35);
+      box-shadow: 0 0 0 0 color-mix(in oklch, var(--destructive) 35%, transparent);
     }
     50% {
-      box-shadow: 0 0 0 5px rgba(229, 72, 77, 0.18);
+      box-shadow: 0 0 0 5px color-mix(in oklch, var(--destructive) 18%, transparent);
     }
   }
   @keyframes range-glow {
     0%,
     100% {
-      box-shadow: 0 0 0 0 rgba(108, 88, 230, 0.35);
+      box-shadow: 0 0 0 0 color-mix(in oklch, var(--primary) 35%, transparent);
     }
     50% {
       box-shadow:
-        0 0 0 5px rgba(108, 88, 230, 0.18),
-        0 0 14px rgba(108, 88, 230, 0.45);
+        0 0 0 5px color-mix(in oklch, var(--primary) 18%, transparent),
+        0 0 14px color-mix(in oklch, var(--primary) 45%, transparent);
     }
   }
   @keyframes working-pulse {
@@ -248,106 +251,70 @@
   }
 }
 
+/* shadcn `neutral` (ui.shadcn.com/r/colors/neutral.json, `cssVars.light`), with Felia's violet as `--primary` */
 :root {
-  /* Felia's brand */
-  --ink: #121215;
-  --ink-soft: #4b4a59;
-  --ink-mute: #7b798e;
-  --paper: #f1f0f7;
-  --line: #d7d6e4;
-  --line-soft: #e4e3ee;
-  --brand: #6c58e6;
-  --brand-strong: #5a46d6;
-  --brand-soft: #eeecfd;
-  --record: #e5484d;
-  --ink-faint: #9795aa;
-  /* a chevron, an empty check circle */
-  --line-strong: #c6c4d6;
-  --chip: #e8e7f1;
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  /* Felia's violet, #6c58e6 (white on it: 5.0:1) */
+  --primary: oklch(0.56 0.206 283.97);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
 
-  --gold-line: #e2b84d;
-  --gold-line-soft: #ecd59a;
-  --gold-from: #fffbef;
-  --gold-to: #fdf0cf;
-  --gold-ink: #5c4100;
-  --gold-deep: #7a5a05;
-  --gold-icon: #b8860b;
-  --gold-strong: #c9961e;
-  --gold-track: #f3e4b8;
-  --gold-fill: #d9a21b;
+  /* ReUI's extended tokens, light (reui.io/docs/styling) */
+  --destructive-foreground: var(--color-red-800);
+  --info: var(--color-violet-500);
+  --info-foreground: var(--color-violet-900);
+  --success: var(--color-emerald-500);
+  --success-foreground: var(--color-emerald-900);
+  --warning: var(--color-yellow-500);
+  --warning-foreground: var(--color-yellow-900);
+  --invert: var(--color-zinc-900);
+  --invert-foreground: var(--color-zinc-50);
 
-  /* the dark stage, from the back up: behind the video; what floats over it; a control on top; their thin line */
-  --stage: #0d0d0f;
-  --stage-raised: #19181d;
-  --stage-high: #25252b;
-  --stage-line: #34333c;
-  --on-stage: #f0eff6;
-  --on-stage-soft: #b9b8c9;
-  --on-stage-mute: #9694a8;
-  --on-stage-faint: #4e4d59;
-  /* the played bar, the focus over a video */
-  --stage-accent: #8574ed;
-  /* the reader's said and missed lines */
-  --stage-good: #7fd17a;
-  --stage-miss: #f28b82;
-
-  --status-review: #f59e0b;
-  --status-review-soft: #fef3c7;
-  --status-review-foreground: #92400e;
-  --status-redo: #f97316;
-  --status-redo-soft: #ffedd5;
-  --status-redo-foreground: #c2410c;
-  --status-rejected: #ef4444;
-  --status-rejected-soft: #fee2e2;
-  --status-rejected-foreground: #b91c1c;
-  --status-approved: #22c55e;
-  --status-approved-soft: #dcfce7;
-  --status-approved-foreground: #15803d;
-  --status-none: #9896aa;
-
-  /* the Estudio's two kinds of piece, the same color wherever they show */
-  --kind-stories: #8b5cf6;
-  --kind-carousel: var(--brand);
-
-  /* shadcn, mapped to Felia */
-  --radius: 0.75rem;
-  --background: var(--paper);
-  --foreground: var(--ink);
-  --card: #ffffff;
-  --card-foreground: var(--ink);
-  --popover: #ffffff;
-  --popover-foreground: var(--ink);
-  --primary: var(--brand);
-  --primary-foreground: #ffffff;
-  --secondary: #ffffff;
-  --secondary-foreground: var(--ink);
-  --muted: var(--line-soft);
-  --muted-foreground: #5e5c6e;
-  --accent: var(--brand-soft);
-  --accent-foreground: var(--ink);
-  --destructive: #dc2626;
-  --border: var(--line);
-  --input: var(--line);
-  --ring: #321fad;
-  --sidebar: var(--paper);
-  --sidebar-foreground: var(--ink);
-  --sidebar-primary: var(--ink);
-  --sidebar-primary-foreground: var(--paper);
-  --sidebar-accent: var(--line-soft);
-  --sidebar-accent-foreground: var(--ink);
-  --sidebar-border: var(--line);
-  --sidebar-ring: #321fad;
-
-  /* ReUI's extended tokens, in Felia's colors (the statuses' greens, ambers and reds) */
-  --destructive-foreground: #b91c1c;
-  --info: var(--brand);
-  --info-foreground: #3b2aa8;
-  --success: #16a34a;
-  --success-foreground: #166534;
-  --warning: #d97706;
-  --warning-foreground: #92400e;
-  --invert: var(--ink);
-  --invert-foreground: var(--paper);
+  /*
+   * TEMPORAL: lo borra la tanda final. The dark stage's values (ReUI's dark tokens of `.dark`, fixed here so
+   * `bg-stage` stays dark on a light page) and the old raw names a few pages still read in an inline style
+   * (`var(--ink)`, `var(--paper)`…).
+   */
+  --stage: oklch(0.145 0 0);
+  --stage-raised: oklch(0.205 0 0);
+  --stage-high: oklch(0.269 0 0);
+  --stage-line: oklch(1 0 0 / 10%);
+  --on-stage: oklch(0.985 0 0);
+  --on-stage-soft: oklch(0.708 0 0);
+  --on-stage-mute: oklch(0.708 0 0);
+  --on-stage-faint: oklch(0.556 0 0);
+  --stage-miss: oklch(0.704 0.191 22.216);
+  --stage-accent: var(--primary);
+  --ink: var(--foreground);
+  --paper: var(--background);
+  --line: var(--border);
+  --brand: var(--primary);
+  --gold-line: var(--warning);
+  --kind-stories: var(--info);
+  --kind-carousel: var(--primary);
 
   /*
    * The shared layer scale (AGENTS.md, «Librería de componentes»): nothing else in Felia sets its own z-index for
@@ -367,12 +334,57 @@
 }
 
 /*
- * Felia's motions, as Tailwind animations (`animate-gold-shine`, `motion-reduce:animate-none` next to each): the gold
- * button's shine, a dot that beats while something is on its way, the glow of «Renderizando», the mascot's jump and
- * the bar that sways while a request goes to Claude, a row that arrives, a line that nudges when added, the placeholder
- * shimmer while loading, and the ▶/❚❚ flash over a video.
+ * shadcn `neutral` dark (`cssVars.dark`) and ReUI's dark extended tokens, for a container with the `dark` class (the
+ * stage behind a video). The violet stays the same: white on it keeps 5.0:1 (a lighter one would drop it under 4.5).
  */
-@theme {
+.dark {
+  color-scheme: dark;
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.56 0.206 283.97);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+
+  /* ReUI's extended tokens, dark */
+  --destructive-foreground: var(--color-red-600);
+  --info: var(--color-violet-500);
+  --info-foreground: var(--color-violet-600);
+  --success: var(--color-emerald-500);
+  --success-foreground: var(--color-emerald-600);
+  --warning: var(--color-yellow-500);
+  --warning-foreground: var(--color-yellow-600);
+  --invert: var(--color-zinc-700);
+  --invert-foreground: var(--color-zinc-50);
+}
+
+/*
+ * Felia's motions, as Tailwind animations (`animate-gold-shine`, `motion-reduce:animate-none` next to each): the
+ * shine that passes over what asks Claude, a dot that beats while something is on its way, the glow of «Renderizando»,
+ * the mascot's jump and the bar that sways while a request goes to Claude, a row that arrives, a line that nudges when
+ * added, the placeholder shimmer while loading, and the ▶/❚❚ flash over a video.
+ */
+@theme inline {
   --animate-gold-shine: gold-shine 3.2s ease-in-out infinite;
   --animate-beat: beat 1.2s ease-in-out infinite;
   --animate-gold-glow: gold-glow 1.8s ease-in-out infinite;
@@ -401,7 +413,7 @@
   }
   @keyframes gold-glow {
     50% {
-      box-shadow: 0 0 0 4px rgba(226, 184, 77, 0.3);
+      box-shadow: 0 0 0 4px color-mix(in oklch, var(--warning) 30%, transparent);
     }
   }
   @keyframes mascot-jump {
@@ -417,13 +429,13 @@
   }
   @keyframes arrived {
     40% {
-      background: var(--gold-from);
-      box-shadow: inset 0 0 0 2px rgba(226, 184, 77, 0.5);
+      background: color-mix(in oklch, var(--warning) 6%, var(--background));
+      box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--warning) 50%, transparent);
     }
   }
   @keyframes nudge {
     35% {
-      box-shadow: 0 0 0 2px var(--ink);
+      box-shadow: 0 0 0 2px var(--foreground);
       -webkit-transform: translateX(6px);
       transform: translateX(6px);
     }
@@ -452,11 +464,10 @@
   }
 }
 
+/* The base, as shadcn's style writes it (border and outline colors, page background and text), with Felia's font. */
 @layer base {
-  *,
-  ::after,
-  ::before {
-    border-color: var(--color-border);
+  * {
+    @apply border-border outline-ring/50;
   }
 
   html {
@@ -465,14 +476,17 @@
   }
 
   body {
+    @apply bg-background text-foreground;
     margin: 0;
-    background-color: var(--color-background);
-    color: var(--color-foreground);
     font-family: var(--font-sans);
   }
 
+  /*
+   * The focus of what is not a ReUI component (a page's own button or link): ReUI's ring as an outline (the ReUI
+   * components put `outline-none` and their own `focus-visible:ring-3 ring-ring/50`, which win over this base).
+   */
   :focus-visible {
-    outline: 2px solid var(--color-ring);
+    outline: 3px solid color-mix(in oklch, var(--ring) 50%, transparent);
     outline-offset: 1px;
   }
 
@@ -489,32 +503,32 @@
 }
 
 /*
- * Shared animations (`animate-arrival`, `animate-glow`): a row that just arrived lights up and fades back to the paper;
- * a control that is on (a set in/out point, the microphone recording) glows in the brand's violet.
+ * Shared animations (`animate-arrival`, `animate-glow`): a row that just arrived lights up and fades back to the page's
+ * background; a control that is on (a set in/out point, the microphone recording) glows in the violet.
  */
-@theme {
+@theme inline {
   --animate-arrival: arrival 2.6s ease-out;
   --animate-glow: glow 1.8s ease-in-out infinite;
 
   @keyframes arrival {
     0%,
     45% {
-      background-color: #ebe8ff;
+      background-color: color-mix(in oklch, var(--primary) 10%, var(--background));
     }
     100% {
-      background-color: var(--paper);
+      background-color: var(--background);
     }
   }
 
   @keyframes glow {
     0%,
     100% {
-      box-shadow: 0 0 0 0 rgba(108, 88, 230, 0.35);
+      box-shadow: 0 0 0 0 color-mix(in oklch, var(--primary) 35%, transparent);
     }
     50% {
       box-shadow:
-        0 0 0 5px rgba(108, 88, 230, 0.18),
-        0 0 14px rgba(108, 88, 230, 0.45);
+        0 0 0 5px color-mix(in oklch, var(--primary) 18%, transparent),
+        0 0 14px color-mix(in oklch, var(--primary) 45%, transparent);
     }
   }
 }

@@ -348,10 +348,15 @@ function PreviewBody({
           <i ref={progressRef} className="block h-full w-0 bg-ink" />
         </div>
         <div className="mt-2.5 flex flex-wrap gap-[7px]">
-          <Button size="compact" className={cn(CONTROL, DARK)} onClick={togglePause}>
+          <Button variant="outline" size="sm" className={cn(CONTROL, DARK)} onClick={togglePause}>
             {button}
           </Button>
-          <Button size="compact" className={CONTROL} onClick={() => playerRef.current?.start(clipsFrom(0))}>
+          <Button
+            variant="outline"
+            size="sm"
+            className={CONTROL}
+            onClick={() => playerRef.current?.start(clipsFrom(0))}
+          >
             ↺ Desde el principio
           </Button>
         </div>
@@ -416,7 +421,7 @@ function PreviewBody({
             <div className="flex flex-wrap gap-1.5">
               <p className={cn(EYEBROW, "w-full")}>Cortes nuevos · escuchá si quedan naturales</p>
               {cuts.map((cut) => (
-                <Button key={cut} size="compact" className={CONTROL} onClick={() => jump(cut)}>
+                <Button variant="outline" key={cut} size="sm" className={CONTROL} onClick={() => jump(cut)}>
                   ▶ {items[cut]?.nuevo ? "escena nueva" : items[cut]?.id} →{" "}
                   {items[cut + 1]?.nuevo ? "escena nueva" : items[cut + 1]?.id}
                 </Button>
@@ -430,7 +435,7 @@ function PreviewBody({
             label={whyNot || (needsManualWork(items, scale.projectId ?? "") ? RENDER_BY_HAND : RENDER_AUTOMATIC)}
           >
             <span className="inline-flex" tabIndex={whyNot ? 0 : undefined}>
-              <Button variant="gold" disabled={!!whyNot || sending} onClick={() => void render()}>
+              <Button variant="default" disabled={!!whyNot || sending} onClick={() => void render()}>
                 <SparkIcon />
                 Renderizar con Claude
               </Button>
@@ -568,13 +573,18 @@ function NoteEditor({
       <div className="mt-2 flex items-center justify-between">
         <Button
           variant="ghost"
-          size="compact"
+          size="sm"
           className="rounded-[7px] text-ink-mute hover:bg-[#fff1f2] hover:text-[#9f1239]"
           onClick={() => (saved ? onSave("") : onCancel())}
         >
           {saved ? "Borrar nota" : "Cancelar"}
         </Button>
-        <Button size="compact" className={cn("rounded-lg font-semibold", DARK)} onClick={() => onSave(tidyNote(note))}>
+        <Button
+          variant="outline"
+          size="sm"
+          className={cn("rounded-lg font-semibold", DARK)}
+          onClick={() => onSave(tidyNote(note))}
+        >
           Guardar
         </Button>
       </div>

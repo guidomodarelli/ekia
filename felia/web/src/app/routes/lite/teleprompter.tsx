@@ -194,6 +194,7 @@ export function Teleprompter({
           {scriptPlainText(text.title)}
         </span>
         <Button
+          variant="outline"
           className={`${READER_CONTROL} h-10 rounded-[20px] px-[18px] text-[15.5px] font-semibold`}
           onClick={onClose}
         >
@@ -225,6 +226,7 @@ export function Teleprompter({
       </div>
       <div className="flex flex-none items-center gap-2.5 px-3.5 pt-2" style={{ paddingBottom: BOTTOM_SAFE_AREA }}>
         <Button
+          variant="outline"
           aria-label="Más lento"
           className={`${READER_CONTROL} h-11 w-12 rounded-[14px] text-[22px] leading-none font-semibold`}
           onClick={() => changeSpeed(false)}
@@ -233,6 +235,7 @@ export function Teleprompter({
         </Button>
         <p className="flex-1 text-center text-[13.5px] text-on-stage-mute">{caption}</p>
         <Button
+          variant="outline"
           aria-label="Más rápido"
           className={`${READER_CONTROL} h-11 w-12 rounded-[14px] text-[22px] leading-none font-semibold`}
           onClick={() => changeSpeed(true)}

@@ -145,11 +145,16 @@ export function ScriptPage({ id }: { id: string }) {
           className="fixed inset-x-0 bottom-0 z-(--layer-page-floating) flex flex-col gap-[9px] bg-linear-to-b from-paper/0 to-paper to-[26%] px-4 pt-[18px]"
           style={{ paddingBottom: BOTTOM_SAFE_AREA }}
         >
-          <Button className={cn(INK_BUTTON, "h-[52px] w-full")} onClick={() => void startReading(script.data)}>
+          <Button
+            variant="outline"
+            className={cn(INK_BUTTON, "h-[52px] w-full")}
+            onClick={() => void startReading(script.data)}
+          >
             <Play className="size-[18px]" fill="currentColor" strokeWidth={0} aria-hidden="true" />
             Leer mientras grabo
           </Button>
           <Button
+            variant="outline"
             className={cn(LINE_BUTTON, "h-[52px] w-full")}
             disabled={setState.isPending}
             onClick={() => void toggleRecorded(script.data)}

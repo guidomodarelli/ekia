@@ -73,7 +73,8 @@ export function HomePage({ tab }: { tab: HomeTab }) {
           </h1>
           {tab === "review" ? (
             <Button
-              size="compact"
+              variant="outline"
+              size="sm"
               className={cn(
                 "mb-[5px] h-[34px] flex-none border-0 bg-line-soft px-[15px] text-[15px] font-semibold hover:bg-line",
                 selecting && "bg-ink text-paper hover:bg-ink",
@@ -112,7 +113,7 @@ export function HomePage({ tab }: { tab: HomeTab }) {
             )}
           </p>
           <Button
-            variant="primary"
+            variant="default"
             className="h-12 rounded-[14px] px-[22px] text-base font-semibold disabled:opacity-45"
             disabled={!selectedVideos.length}
             onClick={() => ui.download(selectedVideos, stopSelecting)}

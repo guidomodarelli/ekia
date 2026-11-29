@@ -140,7 +140,7 @@ export function RequestSteps() {
             </ul>
           ) : null}
           <div className={ACTIONS}>
-            <Button variant={hasRaw ? "secondary" : "primary"} onClick={() => scale.loadRaw()}>
+            <Button variant={hasRaw ? "outline" : "default"} onClick={() => scale.loadRaw()}>
               {hasRaw ? "Sumar otro crudo" : "Cargar el crudo"}
             </Button>
           </div>
@@ -159,7 +159,7 @@ export function RequestSteps() {
           </p>
           <div className={ACTIONS}>
             <Button
-              variant={!board?.modo && hasRaw ? "primary" : "secondary"}
+              variant={!board?.modo && hasRaw ? "default" : "outline"}
               onClick={() => void scale.chooseProjectMode()}
             >
               {board?.modo ? "Cambiar" : "Elegir"}
@@ -174,7 +174,9 @@ export function RequestSteps() {
           <p className={TEXT}>{claudeText}</p>
           {ready && !attentiveOn ? (
             <div className={ACTIONS}>
-              <Button onClick={() => void copy()}>{copied ? "¡Copiado!" : "Copiar para Claude"}</Button>
+              <Button variant="outline" onClick={() => void copy()}>
+                {copied ? "¡Copiado!" : "Copiar para Claude"}
+              </Button>
             </div>
           ) : null}
         </Step>

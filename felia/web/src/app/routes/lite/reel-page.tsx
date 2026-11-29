@@ -619,6 +619,7 @@ export function ReelPage({ id }: { id: string }) {
         </div>
         <div className="flex flex-none items-center gap-2 border-b border-line bg-white px-3 py-2">
           <Button
+            variant="outline"
             className={TOOL}
             aria-pressed={tool === "rect"}
             onClick={() => chooseTool(tool === "rect" ? null : "rect")}
@@ -627,6 +628,7 @@ export function ReelPage({ id }: { id: string }) {
             <span>Rectángulo</span>
           </Button>
           <Button
+            variant="outline"
             className={TOOL}
             aria-pressed={tool === "ellipse"}
             onClick={() => chooseTool(tool === "ellipse" ? null : "ellipse")}
@@ -654,17 +656,26 @@ export function ReelPage({ id }: { id: string }) {
               />
             ))}
           </div>
-          <Button className={cn(INK_BUTTON, "h-[50px] min-w-0 flex-1 rounded-[13px] [&_svg]:size-6")} onClick={undo}>
+          <Button
+            variant="outline"
+            className={cn(INK_BUTTON, "h-[50px] min-w-0 flex-1 rounded-[13px] [&_svg]:size-6")}
+            onClick={undo}
+          >
             <Undo2 strokeWidth={2.3} aria-hidden="true" />
             Atrás
           </Button>
         </div>
         <div className="flex flex-none flex-col gap-2 px-3 pt-2 pb-1.5">
           <div className="flex items-center gap-2">
-            <Button className={IN_OUT} data-set={inPoint !== null ? "" : undefined} onClick={markIn}>
+            <Button variant="outline" className={IN_OUT} data-set={inPoint !== null ? "" : undefined} onClick={markIn}>
               Entrada
             </Button>
-            <Button className={IN_OUT} data-set={outPoint !== null ? "" : undefined} onClick={markOut}>
+            <Button
+              variant="outline"
+              className={IN_OUT}
+              data-set={outPoint !== null ? "" : undefined}
+              onClick={markOut}
+            >
               Salida
             </Button>
             <span className="min-w-0 flex-1 truncate text-right text-xs font-medium text-ink-soft">
@@ -677,7 +688,7 @@ export function ReelPage({ id }: { id: string }) {
             {inPoint !== null ? (
               <Button
                 variant="ghost"
-                size="compact"
+                size="sm"
                 className="flex-none px-1 text-[13px] font-semibold text-brand hover:bg-transparent"
                 onClick={() => {
                   setInPoint(null);
@@ -717,6 +728,7 @@ export function ReelPage({ id }: { id: string }) {
           </div>
           <div className="flex gap-2">
             <Button
+              variant="outline"
               className={cn(
                 VERDICT,
                 verdict === "good" &&
@@ -728,6 +740,7 @@ export function ReelPage({ id }: { id: string }) {
               ✓ Bien
             </Button>
             <Button
+              variant="outline"
               className={cn(
                 VERDICT,
                 verdict === "bad" &&
@@ -739,6 +752,7 @@ export function ReelPage({ id }: { id: string }) {
               ✗ Mal
             </Button>
             <Button
+              variant="outline"
               className={cn(
                 INK_BUTTON,
                 "h-[46px] flex-2 gap-[5px] rounded-[13px] text-[15px] whitespace-nowrap disabled:opacity-40",

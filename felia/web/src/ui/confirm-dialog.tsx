@@ -1,6 +1,7 @@
 /**
  * Asking before something that cannot be undone, on ReUI's alert dialog (Radix): the focus starts on «Cancelar», Escape
- * cancels, and the confirming button says what it does («Borrar», «Vaciar la papelera»), red when it destroys. It
+ * cancels, and the confirming button says what it does («Borrar», «Vaciar la papelera»), ReUI's `destructive` when it
+ * destroys. ReUI's look as it is (its footer band, its widths). It
  * replaces the browser's `confirm()`, which Safari can block and which cannot be styled or tested.
  *
  * - {@link ConfirmDialog}: controlled, for a page that keeps its own state.
@@ -18,8 +19,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "./reui/alert-dialog.tsx";
-import { buttonVariants } from "./button.tsx";
-import { cn } from "cn";
 
 /** What the confirmation says. */
 export interface ConfirmOptions {
@@ -50,23 +49,14 @@ export function ConfirmDialog({
 }: ConfirmOptions & { open: boolean; onOpenChange: (open: boolean) => void; onConfirm: () => void }) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent
-        data-modal-open=""
-        {...(description ? {} : { "aria-describedby": undefined })}
-        className="gap-4 rounded-2xl bg-white p-5 text-ink ring-line sm:max-w-[26rem]"
-      >
-        <AlertDialogHeader className="text-left">
-          <AlertDialogTitle className="text-lg leading-snug font-semibold text-ink">{title}</AlertDialogTitle>
-          {description ? (
-            <AlertDialogDescription className="text-sm text-ink-soft">{description}</AlertDialogDescription>
-          ) : null}
+      <AlertDialogContent data-modal-open="" {...(description ? {} : { "aria-describedby": undefined })}>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          {description ? <AlertDialogDescription>{description}</AlertDialogDescription> : null}
         </AlertDialogHeader>
-        <AlertDialogFooter className="mx-0 mb-0 rounded-none border-0 bg-transparent p-0">
-          <AlertDialogCancel className={cn(buttonVariants({ variant: "secondary" }))}>{cancelLabel}</AlertDialogCancel>
-          <AlertDialogAction
-            className={cn(buttonVariants({ variant: destructive ? "destructive" : "primary" }))}
-            onClick={onConfirm}
-          >
+        <AlertDialogFooter>
+          <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
+          <AlertDialogAction variant={destructive ? "destructive" : "default"} onClick={onConfirm}>
             {confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>

@@ -26,7 +26,7 @@ function AppCheckPage() {
       <h1 className={HEADING}>La app de Felia anda</h1>
       <OwnerLine />
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        <Button variant="primary" className="min-h-11" onClick={() => setCount((value) => value + 1)}>
+        <Button variant="default" className="min-h-11" onClick={() => setCount((value) => value + 1)}>
           Contar: {count}
         </Button>
         <Link to="/prueba-app/error" className={TEXT_LINK}>

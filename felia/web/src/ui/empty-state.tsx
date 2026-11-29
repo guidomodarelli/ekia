@@ -3,7 +3,6 @@
  * centered text, an optional icon and an optional action. No dashed box around it (AGENTS.md, «Sin cards»).
  */
 import type { ReactNode } from "react";
-import { cn } from "cn";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "./reui/empty.tsx";
 
 /**
@@ -26,15 +25,15 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <Empty className={cn("border-0 px-4 py-12", className)}>
+    <Empty className={className}>
       <EmptyHeader>
         {icon ? (
-          <EmptyMedia variant="icon" className="bg-transparent text-ink-mute" aria-hidden="true">
+          <EmptyMedia variant="icon" aria-hidden="true">
             {icon}
           </EmptyMedia>
         ) : null}
-        <EmptyTitle className="text-base font-semibold text-ink">{title}</EmptyTitle>
-        {children ? <EmptyDescription className="text-sm text-ink-soft">{children}</EmptyDescription> : null}
+        <EmptyTitle>{title}</EmptyTitle>
+        {children ? <EmptyDescription>{children}</EmptyDescription> : null}
       </EmptyHeader>
       {action ? <EmptyContent>{action}</EmptyContent> : null}
     </Empty>

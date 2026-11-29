@@ -90,6 +90,7 @@ export function IdeaComposer({
       ) : null}
       <div className="flex items-end gap-2">
         <Button
+          variant="outline"
           className={cn(ROUND, "min-w-[50px] px-3.5 text-sm")}
           title="Cuánto dura el video"
           aria-label="Cuánto dura el video"
@@ -117,6 +118,7 @@ export function IdeaComposer({
           />
         </div>
         <Button
+          variant="outline"
           disabled={!online}
           aria-label={buttonLabel}
           title={buttonLabel}

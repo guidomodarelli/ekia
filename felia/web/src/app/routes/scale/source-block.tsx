@@ -372,7 +372,8 @@ export function SourceBlock({ source }: { source: SheetSource }) {
               {hasBuilder ? (
                 <Tooltip label="Claude hace los videos de este crudo con un estilo: salen como videos nuevos y los que ya están no se tocan">
                   <Button
-                    size="compact"
+                    variant="outline"
+                    size="sm"
                     className="h-auto px-[11px] py-[3px] text-[12.5px] text-ink-soft hover:text-ink"
                     onClick={() => void scale.otherStyleForSource(source.id)}
                   >
@@ -428,7 +429,7 @@ export function SourceBlock({ source }: { source: SheetSource }) {
       {plan?.ready.length ? (
         <div className="pointer-events-none sticky bottom-0 z-(--layer-page-raised) mt-1.5 flex flex-col items-center gap-[5px] bg-linear-to-b from-paper/0 to-paper to-62% px-3 pt-[30px] pb-3.5 [&>*]:pointer-events-auto">
           <Tooltip label="Claude hace de a uno los videos de esta lista que están completos y todavía no se hicieron">
-            <Button variant="gold" size="large" onClick={() => void scale.renderAll(source.id)}>
+            <Button variant="default" size="lg" onClick={() => void scale.renderAll(source.id)}>
               <SparkIcon size={15} />
               {plan.label} <span className="text-xs font-semibold opacity-75">{plan.ready.length}</span>
             </Button>

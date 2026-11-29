@@ -147,12 +147,12 @@ export function TranscriptPane({ active }: { active: boolean }) {
       <div className="flex min-h-12 flex-wrap items-center gap-2 border-b border-line-soft py-2">
         <span className="min-w-0 flex-1 text-[11px] text-ink-mute">Tocá una frase para ir a ese momento</span>
         {review.isOwner && !review.isLocal && (!transcript || transcript.status === "error") ? (
-          <Button size="compact" onClick={() => void transcribe()}>
+          <Button variant="outline" size="sm" onClick={() => void transcribe()}>
             Transcribir
           </Button>
         ) : null}
         {transcript?.status === "done" ? (
-          <Button size="compact" onClick={copy}>
+          <Button variant="outline" size="sm" onClick={copy}>
             Copiar texto
           </Button>
         ) : null}

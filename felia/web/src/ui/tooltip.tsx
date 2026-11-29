@@ -1,9 +1,8 @@
 /**
- * The tooltip, on ReUI's (Radix). It floats on `--layer-tooltip`, above dialogs and menus, and moves to stay on screen.
+ * The tooltip: ReUI's (Radix), with its look as it is. It floats on `--layer-tooltip`, above dialogs and menus, and moves to stay on screen.
  * `TooltipProvider` goes once around the app (`app-layout.tsx`).
  */
 import type { ReactElement, ReactNode } from "react";
-import { cn } from "cn";
 import {
   Tooltip as ReuiTooltip,
   TooltipContent,
@@ -45,7 +44,7 @@ export function Tooltip({
   return (
     <ReuiTooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side={side} className={cn("bg-ink text-paper", className)}>
+      <TooltipContent side={side} className={className}>
         {label}
       </TooltipContent>
     </ReuiTooltip>

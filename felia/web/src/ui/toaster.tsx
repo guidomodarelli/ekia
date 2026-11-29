@@ -1,5 +1,6 @@
 /**
- * Felia's short notices at the bottom of the screen, on Sonner (ReUI's toaster, `reui/sonner.tsx`). One `<Toaster />`
+ * Felia's short notices at the bottom of the screen, on Sonner (ReUI's toaster, `reui/sonner.tsx`, with its look as it
+ * is). One `<Toaster />`
  * goes in the app's layout; the pages call {@link notify}:
  *
  * - `notify.info(text)`: what just happened («Fijado arriba»), 2.6 s (or `durationMs`).
@@ -126,15 +127,6 @@ export function Toaster() {
       offset={onTop ? { top: TOP_OFFSET } : { bottom: raised ? 96 : 24 }}
       mobileOffset={onTop ? { top: TOP_OFFSET } : { bottom: raised ? 96 : 16 }}
       containerAriaLabel="Avisos"
-      toastOptions={{
-        classNames: {
-          toast:
-            "!rounded-full !border-0 !bg-ink !px-4 !py-2.5 !text-[13.5px] !text-paper !shadow-[0_2px_12px_rgba(18,18,21,0.18)]",
-          error: "!rounded-2xl !bg-white !text-ink !ring-1 !ring-destructive/40",
-          actionButton: "!rounded-full !bg-brand !px-3 !font-semibold !text-white",
-          closeButton: "!border-line !bg-white !text-ink",
-        },
-      }}
     />
   );
 }

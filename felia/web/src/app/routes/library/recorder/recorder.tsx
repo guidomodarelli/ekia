@@ -95,8 +95,10 @@ function SetupDialog({
       hideCloseButton
       footer={
         <>
-          <Button onClick={() => recorder.closeSetup()}>Cancelar</Button>
-          <Button variant="record" type="submit" form={formId}>
+          <Button variant="outline" onClick={() => recorder.closeSetup()}>
+            Cancelar
+          </Button>
+          <Button variant="destructive" type="submit" form={formId}>
             {state.mode === "cam" ? "Siguiente" : "Elegir qué grabar"}
           </Button>
         </>
@@ -198,8 +200,10 @@ function ReadyDialog({ recorder, state }: { recorder: RecorderController; state:
       hideCloseButton
       footer={
         <>
-          <Button onClick={() => recorder.cancel()}>Cancelar</Button>
-          <Button variant="record" onClick={() => void recorder.recordNow()}>
+          <Button variant="outline" onClick={() => recorder.cancel()}>
+            Cancelar
+          </Button>
+          <Button variant="destructive" onClick={() => void recorder.recordNow()}>
             <span className="size-2.5 rounded-full bg-white" aria-hidden="true" />
             Grabar
           </Button>
@@ -263,7 +267,7 @@ function ReadyDialog({ recorder, state }: { recorder: RecorderController; state:
             </>
           ) : null}
           {canFlip ? (
-            <Button size="compact" onClick={() => void recorder.flipCamera()}>
+            <Button variant="outline" size="sm" onClick={() => void recorder.flipCamera()}>
               Cambiar cámara
             </Button>
           ) : null}
@@ -358,10 +362,12 @@ function UploadDialog({ recorder, state }: { recorder: RecorderController; state
       <p className="m-0 text-xs [overflow-wrap:anywhere] text-ink-soft">{view.text}</p>
       {view.failed ? (
         <div className="mt-1 grid gap-2">
-          <Button variant="primary" onClick={() => recorder.retryUpload()}>
+          <Button variant="default" onClick={() => recorder.retryUpload()}>
             Reintentar
           </Button>
-          <Button onClick={() => recorder.saveToComputer()}>Guardar el video en mi compu</Button>
+          <Button variant="outline" onClick={() => recorder.saveToComputer()}>
+            Guardar el video en mi compu
+          </Button>
           <Button variant="ghost" onClick={() => void recorder.closeUpload()}>
             Cerrar
           </Button>

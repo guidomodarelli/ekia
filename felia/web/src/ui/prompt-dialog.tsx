@@ -69,8 +69,10 @@ function NamePromptDialog({ pending, onDone }: { pending: PendingPrompt; onDone:
       description={options.text}
       footer={
         <>
-          <Button onClick={() => finish(null)}>Cancelar</Button>
-          <Button variant="primary" type="submit" form={`${inputId}-form`} disabled={busy}>
+          <Button variant="outline" onClick={() => finish(null)}>
+            Cancelar
+          </Button>
+          <Button variant="default" type="submit" form={`${inputId}-form`} disabled={busy}>
             {options.confirmLabel}
           </Button>
         </>

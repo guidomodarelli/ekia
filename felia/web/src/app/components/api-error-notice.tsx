@@ -41,7 +41,7 @@ export function ApiErrorNotice({ title, error, onRetry }: { title: string; error
       title={title}
       action={
         onRetry ? (
-          <Button variant="primary" size="compact" onClick={onRetry}>
+          <Button variant="default" size="sm" onClick={onRetry}>
             Probar de nuevo
           </Button>
         ) : null

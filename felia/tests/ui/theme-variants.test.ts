@@ -70,9 +70,9 @@ describe("the theme's dark variant", () => {
 
 describe("the theme's state variants", () => {
   it.each([
-    ["data-active:text-ink", '[data-state="active"]'],
-    ["data-checked:bg-brand", '[data-state="checked"]'],
-    ["data-unchecked:bg-line", '[data-state="unchecked"]'],
+    ["data-active:text-foreground", '[data-state="active"]'],
+    ["data-checked:bg-primary", '[data-state="checked"]'],
+    ["data-unchecked:bg-input", '[data-state="unchecked"]'],
     ["data-open:opacity-100", '[data-state="open"]'],
     ["data-closed:opacity-0", '[data-state="closed"]'],
     ["group-data-horizontal/tabs:h-8", '[data-orientation="horizontal"]'],
@@ -147,6 +147,39 @@ describe("the theme's colors", () => {
             "sumalo ahí.",
         );
       written = next;
+    }
+    expect(problems).toEqual([]);
+  });
+});
+
+/** A color utility's prefix (`bg-`, `border-l-`…), to read the token it names. */
+const COLOR_PREFIX =
+  /^(?:bg|text|border(?:-[trblxy])?|outline|ring|fill|stroke|from|via|to|decoration|caret|accent|divide|placeholder)-/;
+
+/**
+ * Felia's old palette: in `theme.css` only as temporary aliases of ReUI's tokens, while each area of pages moves to
+ * ReUI's names.
+ */
+const OLD_PALETTE = /^(?:ink|paper|line|brand|chip|record|gold|stage|on-stage|status|kind)(?:-|\/|$)/;
+
+describe("the shared components' colors", () => {
+  it("use ReUI's tokens only, never Felia's old palette", () => {
+    const sharedDir = path.join(FELIA_DIR, "web", "src", "ui");
+    const files = readdirSync(sharedDir).filter((file) => file.endsWith(".tsx"));
+    const problems: string[] = [];
+    for (const file of files) {
+      const text = readFileSync(path.join(sharedDir, file), "utf8");
+      for (const match of text.matchAll(COLOR_CLASS)) {
+        const token = match[0].replace(COLOR_PREFIX, "");
+        if (OLD_PALETTE.test(token))
+          problems.push(
+            `ERROR: ${match[0]} (web/src/ui/${file}) usa la paleta vieja de Felia. POR QUÉ: los componentes ` +
+              "compartidos son ReUI tal cual y la paleta vieja es solo un alias temporal en theme.css: un componente " +
+              "que la usa vuelve a sobreescribir el look de ReUI y se rompe cuando se borren los alias. CÓMO: usá el " +
+              "token de ReUI (text-foreground, text-muted-foreground, border-border, bg-primary, bg-warning…) o, " +
+              "mejor, sacá la clase y dejá el estilo de ReUI.",
+          );
+      }
     }
     expect(problems).toEqual([]);
   });

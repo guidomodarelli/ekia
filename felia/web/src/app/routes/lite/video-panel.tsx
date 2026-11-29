@@ -212,6 +212,7 @@ export function VideoPanel({
       <div className={FILTER_CHIPS}>
         {VIDEO_FILTERS.map((option) => (
           <Button
+            variant="outline"
             key={option.value}
             className={FILTER_CHIP}
             aria-pressed={filter === option.value}

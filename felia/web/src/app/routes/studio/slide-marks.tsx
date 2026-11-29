@@ -246,7 +246,7 @@ export function MarksToolbar({ marks }: { marks: SlideMarks }) {
           <Tooltip key={tool} label={`${label} (${key})`}>
             <Button
               variant="ghost"
-              size="compact"
+              size="sm"
               aria-label={label}
               aria-pressed={marks.tool === tool}
               className={cn(
@@ -267,7 +267,7 @@ export function MarksToolbar({ marks }: { marks: SlideMarks }) {
           <Tooltip key={swatch.color} label={swatch.label}>
             <Button
               variant="ghost"
-              size="icon-compact"
+              size="icon-sm"
               aria-label={swatch.label}
               aria-pressed={marks.color === swatch.color}
               className={cn(
@@ -286,7 +286,7 @@ export function MarksToolbar({ marks }: { marks: SlideMarks }) {
       <Tooltip label="Deshacer (⌘Z)">
         <Button
           variant="ghost"
-          size="compact"
+          size="sm"
           aria-label="Deshacer"
           className={cn(TOOL_BUTTON, "px-2.5 font-medium @max-[600px]/slide-canvas:px-2")}
           disabled={!marks.shapes.length && !marks.textField}

@@ -85,7 +85,7 @@ export function LengthSheet({
           </div>
         </div>
       </div>
-      <Button variant="primary" className="mt-6.5 h-12 w-full text-base" onClick={onClose}>
+      <Button variant="default" className="mt-6.5 h-12 w-full text-base" onClick={onClose}>
         Listo
       </Button>
     </Sheet>

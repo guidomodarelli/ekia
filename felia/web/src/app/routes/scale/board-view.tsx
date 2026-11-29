@@ -206,8 +206,9 @@ function FilterTabs({ tabsRef }: { tabsRef: Ref<HTMLDivElement> }) {
         const rendering = tab.id === "renderizando";
         return (
           <Button
+            variant="outline"
             key={tab.id}
-            size="compact"
+            size="sm"
             aria-pressed={pressed}
             className={cn(
               "h-auto gap-[7px] px-[13px] py-[7px] text-[13.5px]",

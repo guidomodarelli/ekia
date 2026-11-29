@@ -1,6 +1,8 @@
 /**
- * A notice inside the page (not floating), on ReUI's alert: a colored rule on the left and the text, not a box (AGENTS.md,
- * «Sin cards»). `tone`: `error` (it is an `alert`, read at once), `warning`, `info` and `success` (a `status`).
+ * A notice inside the page (not floating), on ReUI's alert with its variants (`destructive`, `warning`, `info`,
+ * `success`) and its type. The one change to ReUI's look is AGENTS.md's «Sin cards»: instead of ReUI's tinted box, a
+ * rule of the variant's token on the left and the text. `tone`: `error` (it is an `alert`, read at once), `warning`,
+ * `info` and `success` (a `status`).
  */
 import type { ReactNode } from "react";
 import { cn } from "cn";
@@ -13,7 +15,7 @@ const TONE_VARIANT = { error: "destructive", warning: "warning", info: "info", s
 const TONE_RULE: Record<NoticeTone, string> = {
   error: "border-l-destructive",
   warning: "border-l-warning",
-  info: "border-l-brand",
+  info: "border-l-info",
   success: "border-l-success",
 };
 
@@ -41,16 +43,14 @@ export function Notice({
       variant={TONE_VARIANT[tone]}
       role={tone === "error" ? "alert" : "status"}
       className={cn(
-        "my-4 flex flex-col items-start gap-2 rounded-none border-0 border-l-3 bg-transparent py-1 pr-0 pl-3.5 text-ink",
+        "my-4 flex flex-col items-start gap-2 rounded-none border-0 border-l-3 bg-transparent py-1 pr-0 pl-3.5 text-foreground",
         TONE_RULE[tone],
         className,
       )}
     >
-      <AlertTitle className="line-clamp-none text-[15px] leading-snug font-semibold">{title}</AlertTitle>
+      <AlertTitle className="line-clamp-none">{title}</AlertTitle>
       {children ? (
-        <AlertDescription className="max-w-[35rem] text-sm leading-normal [overflow-wrap:anywhere] text-ink-soft">
-          {children}
-        </AlertDescription>
+        <AlertDescription className="max-w-[35rem] [overflow-wrap:anywhere]">{children}</AlertDescription>
       ) : null}
       {action}
     </Alert>

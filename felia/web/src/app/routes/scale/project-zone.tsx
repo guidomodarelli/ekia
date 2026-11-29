@@ -229,7 +229,7 @@ export function ProjectZone() {
         </div>
       ) : null}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 py-2.5">
-        <Button size="compact" className="rounded-lg text-[13.5px]" onClick={() => scale.newProject()}>
+        <Button variant="outline" size="sm" className="rounded-lg text-[13.5px]" onClick={() => scale.newProject()}>
           + Nuevo proyecto
         </Button>
         <Tooltip label="Muestra los proyectos ocultos y las carpetas de tu biblioteca">

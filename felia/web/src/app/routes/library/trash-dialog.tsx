@@ -55,7 +55,8 @@ function TrashRows({ listing }: { listing: TrashListing }) {
                   </p>
                 </div>
                 <Button
-                  size="compact"
+                  variant="outline"
+                  size="sm"
                   className="flex-none"
                   onClick={async () => {
                     await library.actions.restoreVideos([video.vid]);
@@ -66,7 +67,7 @@ function TrashRows({ listing }: { listing: TrashListing }) {
                 </Button>
                 <Button
                   variant="ghost"
-                  size="compact"
+                  size="sm"
                   className="flex-none px-2 text-record hover:bg-record/10"
                   onClick={async () => {
                     if (await library.actions.purgeVideo(video)) dropFromList(video.vid);
@@ -101,7 +102,11 @@ export function TrashDialog({ open, onClose }: { open: boolean; onClose: () => v
       title={<span className="font-serif text-[30px] font-normal">Papelera</span>}
       size="wide"
       hideCloseButton
-      footer={<Button onClick={onClose}>Cerrar</Button>}
+      footer={
+        <Button variant="outline" onClick={onClose}>
+          Cerrar
+        </Button>
+      }
     >
       {trash.isPending ? (
         <p className="m-0 text-sm text-ink-soft">Leyendo la papelera…</p>

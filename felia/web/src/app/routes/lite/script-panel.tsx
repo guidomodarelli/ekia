@@ -140,6 +140,7 @@ export function ScriptPanel() {
       <div className={FILTER_CHIPS}>
         {SCRIPT_FILTERS.map((option) => (
           <Button
+            variant="outline"
             key={option.value}
             className={FILTER_CHIP}
             aria-pressed={filter === option.value}

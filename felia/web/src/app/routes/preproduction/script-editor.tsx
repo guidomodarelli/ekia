@@ -513,11 +513,12 @@ export function ScriptEditor({
           <div className={cn("flex flex-wrap items-center gap-2.5 pt-2 sm:gap-2", UNDER_FIRST_COLUMN)}>
             {variants.length < MAX_EXTRA_HOOKS ? (
               <>
-                <Button size="compact" className="max-sm:h-10" onClick={addVariant}>
+                <Button variant="outline" size="sm" className="max-sm:h-10" onClick={addVariant}>
                   + Gancho extra
                 </Button>
                 <Button
-                  size="compact"
+                  variant="outline"
+                  size="sm"
                   className="border-brand/30 bg-brand-soft text-brand hover:border-brand hover:bg-brand-soft max-sm:h-10"
                   title="Copia el pedido para el chat de Claude"
                   onClick={() => askClaude(extraHookRequest(script.titulo))}
@@ -570,7 +571,12 @@ export function ScriptEditor({
                   className={cn("m-0 text-base leading-[1.45] text-ink-soft [overflow-wrap:anywhere]", KEY_WORDS)}
                   dangerouslySetInnerHTML={{ __html: scriptHtml(other) }}
                 />
-                <Button size="compact" title="Usar esta como pregunta final" onClick={() => chooseClosing(index)}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  title="Usar esta como pregunta final"
+                  onClick={() => chooseClosing(index)}
+                >
                   Elegir
                 </Button>
               </div>
@@ -583,13 +589,14 @@ export function ScriptEditor({
       </ol>
       <div className="mt-[22px] grid grid-cols-2 gap-2.5 sm:mt-[18px] sm:flex sm:flex-wrap sm:gap-2">
         <Button
-          variant="primary"
+          variant="default"
           className={cn("border-ink bg-ink text-paper hover:bg-ink/90", ACTION)}
           onClick={() => void copyScript()}
         >
           Copiar guion
         </Button>
         <Button
+          variant="outline"
           className={ACTION}
           disabled={!online}
           onClick={() =>
@@ -599,6 +606,7 @@ export function ScriptEditor({
           Otra versión
         </Button>
         <Button
+          variant="outline"
           className={cn(
             ACTION,
             recorded &&
@@ -626,7 +634,7 @@ export function ScriptEditor({
           )}
         </Button>
         <Button
-          variant="gold"
+          variant="default"
           className={ACTION}
           title="La compu te dice cada frase y te avisa cuando la dijiste completa"
           onClick={() => void openReading()}
@@ -635,7 +643,7 @@ export function ScriptEditor({
           Leer mientras grabo
         </Button>
         <Button
-          variant={recorded || projectId ? "gold" : "secondary"}
+          variant={recorded || projectId ? "default" : "outline"}
           className={ACTION}
           title={
             projectId

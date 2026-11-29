@@ -72,8 +72,9 @@ function NightButton({
 }: ButtonProps & { white?: boolean; dimmed?: boolean }) {
   return (
     <Button
+      variant="outline"
       {...props}
-      size="compact"
+      size="sm"
       className={cn(
         "h-auto rounded-full border-stage-line bg-stage-raised px-3.5 py-[7px] text-[13.5px] text-paper hover:border-ink-mute hover:bg-stage-raised focus-visible:outline-paper disabled:opacity-35",
         white && "border-paper bg-paper px-[22px] py-[11px] text-base text-ink hover:bg-white",

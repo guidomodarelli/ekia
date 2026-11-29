@@ -242,7 +242,8 @@ function ImporterBody({ sourceId }: { sourceId: string }) {
           {decimalComma(part.d || pieceLength(part))} s
         </span>
         <Button
-          size="compact"
+          variant="outline"
+          size="sm"
           className={cn(
             "h-auto min-h-[34px] min-w-[88px] rounded-lg font-semibold max-[760px]:ml-auto",
             isAdded
@@ -447,6 +448,7 @@ function ImporterBody({ sourceId }: { sourceId: string }) {
       <div className="flex items-center gap-3 border-t border-line px-4 py-3 pb-[calc(12px+env(safe-area-inset-bottom))] text-xs text-muted-foreground min-[761px]:px-5 min-[761px]:pb-3 min-[761px]:text-[13px]">
         <span>Lo que sumás va al final del armador, con el nombre de dónde viene. Después lo movés donde quieras.</span>
         <Button
+          variant="outline"
           className="ml-auto flex-none rounded-[9px] border-ink bg-ink font-semibold text-paper hover:border-ink hover:bg-ink"
           onClick={() => scale.setImporterSource(null)}
         >

@@ -4,7 +4,9 @@
  * - {@link TextInput}: a one-line box.
  * - {@link AutoGrowTextarea}: a box that grows with the text up to its `max-height` (then it scrolls). CSS does it with
  *   `field-sizing: content` where the browser has it; elsewhere ({@link growWithText}) it sets the height on each change.
- * - {@link SelectField}: the browser's own select (the iPhone opens its native wheel), with Felia's look.
+ * - {@link SelectField}: the browser's own select (the iPhone opens its native wheel), with ReUI's look.
+ *
+ * They all keep ReUI's look as it is (its line, radius, height and focus ring).
  * - {@link Checkbox}, {@link Switch} (with its visible label) and {@link Slider} (a range: the volume, the speed, the
  *   length of a script).
  *
@@ -21,10 +23,6 @@ import { Switch as ReuiSwitch } from "./reui/switch.tsx";
 import { Textarea } from "./reui/textarea.tsx";
 import { growWithText } from "./auto-grow.ts";
 
-/** The look every box shares: white on paper, Felia's line, the brand's focus. */
-const BOX =
-  "border-line bg-white text-ink placeholder:text-ink-mute focus-visible:border-brand focus-visible:ring-brand/25";
-
 /**
  * A one-line text box.
  *
@@ -32,7 +30,7 @@ const BOX =
  * @returns the box.
  */
 export function TextInput({ className, ...props }: ComponentProps<"input">) {
-  return <Input {...props} className={cn("h-10 rounded-[10px] px-3", BOX, className)} />;
+  return <Input {...props} className={className} />;
 }
 
 /**
@@ -61,11 +59,7 @@ export function AutoGrowTextarea({ className, value, onInput, ref, ...props }: C
         growWithText(event.currentTarget);
         onInput?.(event);
       }}
-      className={cn(
-        "field-sizing-content min-h-[4.5rem] max-h-[40svh] resize-none rounded-[10px] px-3 py-2.5",
-        BOX,
-        className,
-      )}
+      className={cn("min-h-[4.5rem] max-h-[40svh] resize-none", className)}
     />
   );
 }
@@ -100,11 +94,8 @@ export function SelectField({
     <NativeSelect
       {...props}
       size={compact ? "sm" : "default"}
-      className={cn(
-        "[&>select]:border-line [&>select]:bg-white [&>select]:text-ink [&>select]:focus-visible:border-brand",
-        compact ? "[&>select]:rounded-full [&>select]:text-[13px]" : "[&>select]:h-10 [&>select]:rounded-[10px]",
-        className,
-      )}
+      // 16 px on the phone, like ReUI's input and textarea: Safari zooms in on a smaller select when it takes the focus
+      className={cn("[&>select]:text-base md:[&>select]:text-sm", className)}
       onChange={(event) => {
         onChange?.(event);
         onValueChange?.(event.currentTarget.value);
@@ -131,11 +122,7 @@ export function Checkbox({
   ...props
 }: Omit<ComponentProps<typeof ReuiCheckbox>, "onCheckedChange"> & { onCheckedChange?: (checked: boolean) => void }) {
   return (
-    <ReuiCheckbox
-      {...props}
-      onCheckedChange={(checked) => onCheckedChange?.(checked === true)}
-      className={cn("border-line bg-white data-checked:border-ink data-checked:bg-ink", className)}
-    />
+    <ReuiCheckbox {...props} onCheckedChange={(checked) => onCheckedChange?.(checked === true)} className={className} />
   );
 }
 
@@ -152,20 +139,14 @@ export function Switch({
   id,
   ...props
 }: ComponentProps<typeof ReuiSwitch> & { label?: ReactNode; description?: ReactNode }) {
-  const control = (
-    <ReuiSwitch
-      {...props}
-      id={id}
-      className={cn("data-checked:bg-brand data-unchecked:bg-line", label ? "" : className)}
-    />
-  );
+  const control = <ReuiSwitch {...props} id={id} className={label ? undefined : className} />;
   if (!label) return control;
   return (
-    <Label className={cn("inline-flex cursor-pointer items-start gap-2.5 text-sm font-medium text-ink", className)}>
+    <Label className={cn("inline-flex cursor-pointer items-start gap-2.5", className)}>
       <span className="mt-0.5">{control}</span>
       <span className="grid gap-0.5">
         <span>{label}</span>
-        {description ? <span className="text-[13px] font-normal text-ink-soft">{description}</span> : null}
+        {description ? <span className="font-normal text-muted-foreground">{description}</span> : null}
       </span>
     </Label>
   );
@@ -198,7 +179,7 @@ export function Slider({
         const [next] = values;
         if (next !== undefined) onValueChange?.(next);
       }}
-      className={cn("[&_[data-slot=slider-range]]:bg-brand [&_[data-slot=slider-thumb]]:border-brand", className)}
+      className={className}
     />
   );
 }

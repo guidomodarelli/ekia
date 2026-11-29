@@ -254,7 +254,8 @@ export function Builder({
       </ul>
       <div className="mt-[13px] flex flex-wrap items-center gap-2">
         <Button
-          size="compact"
+          variant="outline"
+          size="sm"
           className="rounded-lg border-transparent bg-ink font-semibold text-paper hover:border-transparent hover:bg-ink disabled:opacity-30"
           disabled={!items.length}
           onClick={() => scale.setPreviewSource(source.id)}
@@ -274,8 +275,8 @@ export function Builder({
         <Tooltip label={renderTitle}>
           <span className="inline-flex" tabIndex={whyNot || !items.length ? 0 : undefined}>
             <Button
-              variant="gold"
-              size="compact"
+              variant="default"
+              size="sm"
               disabled={!items.length || sending || !!whyNot}
               onClick={() => void scale.renderDraft(source.id, items, boxRef.current)}
             >
@@ -284,11 +285,12 @@ export function Builder({
             </Button>
           </span>
         </Tooltip>
-        <Button size="compact" className="rounded-lg" disabled={!items.length} onClick={() => void copy()}>
+        <Button variant="outline" size="sm" className="rounded-lg" disabled={!items.length} onClick={() => void copy()}>
           {copied ? "¡Copiado!" : "Copiar para Claude"}
         </Button>
         <Button
-          size="compact"
+          variant="outline"
+          size="sm"
           className="rounded-lg"
           disabled={!items.length}
           onClick={() => scale.setDraft(source.id, [])}
@@ -296,7 +298,8 @@ export function Builder({
           Vaciar
         </Button>
         <Button
-          size="compact"
+          variant="outline"
+          size="sm"
           className="rounded-lg sm:ml-auto [&_svg]:text-ink-soft"
           onClick={() => scale.setImporterSource(source.id)}
         >

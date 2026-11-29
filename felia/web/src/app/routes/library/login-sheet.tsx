@@ -74,7 +74,7 @@ export function LoginSheet() {
         <p className="m-0 min-h-[18px] text-[13px] text-record" role={problem ? "alert" : undefined}>
           {problem}
         </p>
-        <Button type="submit" variant="primary" disabled={busy}>
+        <Button type="submit" variant="default" disabled={busy}>
           Entrar
         </Button>
       </form>

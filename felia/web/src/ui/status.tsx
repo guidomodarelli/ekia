@@ -1,32 +1,34 @@
 /**
  * The review status, the same everywhere (the library, the video, Lite, the Estudio, Contenido a escala): a dot, or a
- * chip with its name, on ReUI's badge and the `--status-*` tokens of `theme.css`. The page says the name (the Estudio
- * calls `rejected` «Descartado»); the color comes from the tone.
+ * chip with its name, on ReUI's badge and its tokens: review → `warning`, redo → `info`, rejected → `destructive`,
+ * approved → `success`, none → `muted-foreground` (and «Claude trabajando», like asking Claude, `warning`). The page
+ * says the name (the Estudio calls `rejected` «Descartado»); the color comes from the tone.
  */
 import type { ReactNode } from "react";
 import { cn } from "cn";
-import { Badge } from "./reui/badge.tsx";
+import { Badge, type BadgeProps } from "./reui/badge.tsx";
 
 /** The status's color: the four review statuses, none, and «Claude trabajando». */
 export type StatusTone = "review" | "redo" | "rejected" | "approved" | "none" | "working";
 
 const DOT: Record<StatusTone, string> = {
-  review: "bg-status-review",
-  redo: "bg-status-redo",
-  rejected: "bg-status-rejected",
-  approved: "bg-status-approved",
-  none: "bg-status-none",
+  review: "bg-warning",
+  redo: "bg-info",
+  rejected: "bg-destructive",
+  approved: "bg-success",
+  none: "bg-muted-foreground",
   working: "bg-warning",
 };
 
-const CHIP: Record<StatusTone, string> = {
-  review: "bg-status-review-soft text-status-review-foreground",
-  redo: "bg-status-redo-soft text-status-redo-foreground",
-  rejected: "bg-status-rejected-soft text-status-rejected-foreground",
-  approved: "bg-status-approved-soft text-status-approved-foreground",
-  none: "bg-line-soft text-ink-soft",
-  working: "bg-status-redo-soft text-status-redo-foreground",
-};
+/** Each tone's ReUI badge: the soft (`-light`) variant of its token. */
+const BADGE_VARIANT = {
+  review: "warning-light",
+  redo: "info-light",
+  rejected: "destructive-light",
+  approved: "success-light",
+  none: "secondary",
+  working: "warning-light",
+} as const satisfies Record<StatusTone, BadgeProps["variant"]>;
 
 /**
  * The status's dot (decorative: say the status in text next to it, or pass `label`).
@@ -45,7 +47,7 @@ export function StatusDot({ tone, label, className }: { tone: StatusTone; label?
 }
 
 /**
- * The status's chip: its name on its soft color.
+ * The status's chip: its name on ReUI's soft badge of its tone.
  *
  * @param props the tone and the name.
  * @returns the chip.
@@ -60,11 +62,7 @@ export function StatusBadge({
   className?: string;
 }) {
   return (
-    <Badge
-      variant="secondary"
-      data-status-tone={tone}
-      className={cn("h-5 rounded-full px-2 text-[11px] font-semibold", CHIP[tone], className)}
-    >
+    <Badge variant={BADGE_VARIANT[tone]} data-status-tone={tone} className={className}>
       {children}
     </Badge>
   );

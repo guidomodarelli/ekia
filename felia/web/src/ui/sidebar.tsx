@@ -54,7 +54,7 @@ export function SidebarFrame({
  */
 export function SidebarColumn({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <Sidebar collapsible="offcanvas" className="border-r border-line bg-paper">
+    <Sidebar collapsible="offcanvas">
       <SidebarContent className="gap-0 overscroll-contain">
         <nav aria-label={label} className="flex min-h-full flex-col px-5 pt-6 pb-4">
           {children}
@@ -77,7 +77,7 @@ export function SidebarToggle({ className }: { className?: string }) {
     <Button
       variant="ghost"
       size="icon"
-      className={cn("-ml-2 rounded-lg", className)}
+      className={cn("-ml-2", className)}
       aria-label={openMobile ? "Cerrar el menú" : "Abrir el menú"}
       aria-expanded={openMobile}
       onClick={() => setOpenMobile(!openMobile)}
@@ -100,10 +100,12 @@ export function useCloseSidebarPanel(): () => void {
 }
 
 /**
- * One row of the sidebar: an icon, the text and, optionally, a count at the end. The current one has a thin violet
- * rule on its left and more weight (not a box). Usually `asChild` around a link.
+ * One row of the sidebar: ReUI's menu button as it is (an icon, the text and, optionally, a count at the end). The
+ * current one is ReUI's active row (`isActive`) and says so to screen readers (`aria-current="page"`); a folder that
+ * takes the videos dragged over it (`data-drop-active`) lights up like a hovered row. Usually `asChild` around a link.
  *
- * @param props `current` (the page it is on), `depth` (a subfolder's indentation) and the row's props.
+ * @param props `current` (the page it is on), `depth` (a subfolder's indentation), `compact` (ReUI's `sm` row) and the
+ *   row's props.
  * @returns the row.
  */
 export function SidebarItem({
@@ -113,19 +115,20 @@ export function SidebarItem({
   className,
   style,
   ...props
-}: ComponentProps<typeof SidebarMenuButton> & { current?: boolean; depth?: number; compact?: boolean }) {
+}: Omit<ComponentProps<typeof SidebarMenuButton>, "isActive" | "size"> & {
+  current?: boolean;
+  depth?: number;
+  compact?: boolean;
+}) {
   return (
     <SidebarMenuButton
       {...props}
+      isActive={current}
+      size={compact ? "sm" : "default"}
       aria-current={current ? "page" : undefined}
-      style={depth ? { paddingLeft: `${10 + depth * 14}px`, ...style } : style}
+      style={depth ? { paddingLeft: `${8 + depth * 14}px`, ...style } : style}
       className={cn(
-        "relative h-auto min-h-9 gap-2.5 rounded-md px-2.5 py-2 text-sm leading-tight font-medium text-ink-soft no-underline",
-        "hover:bg-transparent hover:text-ink active:bg-transparent focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-brand",
-        "aria-[current=page]:font-semibold aria-[current=page]:text-ink",
-        "aria-[current=page]:before:absolute aria-[current=page]:before:inset-y-2 aria-[current=page]:before:left-0 aria-[current=page]:before:w-0.5 aria-[current=page]:before:rounded-sm aria-[current=page]:before:bg-brand",
-        "data-[drop-active]:bg-brand-soft data-[drop-active]:text-brand",
-        compact && "min-h-8 py-1.5 text-[13.5px]",
+        "data-[drop-active]:bg-sidebar-accent data-[drop-active]:text-sidebar-accent-foreground",
         className,
       )}
     />
@@ -139,5 +142,5 @@ export function SidebarItem({
  * @returns the heading.
  */
 export function SidebarHeading({ children }: { children: ReactNode }) {
-  return <p className="mb-2 text-[12.5px] font-medium text-ink-mute">{children}</p>;
+  return <p className="mb-2 text-xs font-medium text-sidebar-foreground/70">{children}</p>;
 }

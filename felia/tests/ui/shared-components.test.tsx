@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 describe("Button", () => {
-  it("is a plain button by default (it never submits the form around it) and secondary unless told", () => {
+  it("is a plain button by default (it never submits the form around it) with ReUI's default variant", () => {
     const submit = vi.fn<() => void>();
     render(
       <form
@@ -36,13 +36,35 @@ describe("Button", () => {
     const button = screen.getByRole("button", { name: "Guardar" });
     fireEvent.click(button);
     expect(button.getAttribute("type")).toBe("button");
-    expect(button.dataset.feliaVariant).toBe("secondary");
+    expect(button.dataset.slot).toBe("button");
+    expect(button.dataset.variant).toBe("default");
     expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("takes ReUI's variants and sizes and still submits when asked to", () => {
+    const submit = vi.fn<() => void>();
+    render(
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}
+      >
+        <Button variant="outline" size="sm" type="submit">
+          Enviar
+        </Button>
+      </form>,
+    );
+    const button = screen.getByRole("button", { name: "Enviar" });
+    expect(button.dataset.variant).toBe("outline");
+    expect(button.dataset.size).toBe("sm");
+    fireEvent.click(button);
+    expect(submit).toHaveBeenCalledOnce();
   });
 
   it("puts its look on a link with asChild, which stays a link", () => {
     render(
-      <Button asChild variant="primary">
+      <Button asChild variant="default">
         <a href="/">Ir a la biblioteca</a>
       </Button>,
     );

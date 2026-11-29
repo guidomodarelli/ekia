@@ -137,8 +137,10 @@ export function ChooseModeDialog({
       }}
       footer={
         <>
-          <Button onClick={() => onDone(null)}>Después</Button>
-          <Button variant="ink" disabled={!ready} onClick={confirm}>
+          <Button variant="outline" onClick={() => onDone(null)}>
+            Después
+          </Button>
+          <Button variant="default" disabled={!ready} onClick={confirm}>
             {options.confirmLabel ?? "Listo"}
           </Button>
         </>

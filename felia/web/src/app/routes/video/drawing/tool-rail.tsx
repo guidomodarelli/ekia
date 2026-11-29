@@ -103,7 +103,7 @@ export function ToolRail({ onHelp, ref }: { onHelp: () => void; ref?: Ref<HTMLEl
       {TOOLS.map((item) => (
         <IconButton
           key={item.tool}
-          variant="secondary"
+          variant="outline"
           label={item.label}
           tooltipSide={tooltipSide}
           aria-pressed={tool === item.tool}
@@ -135,7 +135,7 @@ export function ToolRail({ onHelp, ref }: { onHelp: () => void; ref?: Ref<HTMLEl
       ))}
       <RailSeparator />
       <IconButton
-        variant="secondary"
+        variant="outline"
         label="Deshacer (⌘Z)"
         tooltipSide={tooltipSide}
         className={RAIL_BUTTON}
@@ -148,7 +148,7 @@ export function ToolRail({ onHelp, ref }: { onHelp: () => void; ref?: Ref<HTMLEl
         }
       />
       <IconButton
-        variant="secondary"
+        variant="outline"
         label="Borrar dibujo y ancla"
         tooltipSide={tooltipSide}
         className={RAIL_BUTTON}
@@ -160,7 +160,7 @@ export function ToolRail({ onHelp, ref }: { onHelp: () => void; ref?: Ref<HTMLEl
         }
       />
       <IconButton
-        variant="secondary"
+        variant="outline"
         label="Atajos de teclado (?)"
         tooltipSide={tooltipSide}
         className={cn(RAIL_BUTTON, "text-[15px] font-semibold")}

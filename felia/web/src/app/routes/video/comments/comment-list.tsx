@@ -212,7 +212,7 @@ function CommentRow({ comment, lit }: { comment: VideoComment; lit: boolean }) {
             value={reply}
             onChange={(event) => setReply(event.currentTarget.value)}
           />
-          <Button type="submit" variant="ink" size="compact">
+          <Button type="submit" variant="default" size="sm">
             Enviar
           </Button>
         </form>

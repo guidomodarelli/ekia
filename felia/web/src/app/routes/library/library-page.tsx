@@ -459,16 +459,25 @@ export function LibraryPage() {
               {shownFolder ? (
                 <span className="flex flex-wrap gap-2">
                   <Button
+                    variant="outline"
                     className={FOLDER_ACTION}
                     title="Los videos de esta carpeta pasan a ser los crudos de un proyecto: Claude los corta en muchos videos"
                     onClick={() => openProject(shownFolder)}
                   >
                     Llevar a Contenido a escala
                   </Button>
-                  <Button className={FOLDER_ACTION} onClick={() => void actions.createFolder(shownFolder.id)}>
+                  <Button
+                    variant="outline"
+                    className={FOLDER_ACTION}
+                    onClick={() => void actions.createFolder(shownFolder.id)}
+                  >
                     Nueva subcarpeta
                   </Button>
-                  <Button className={FOLDER_ACTION} onClick={() => void actions.renameFolder(shownFolder)}>
+                  <Button
+                    variant="outline"
+                    className={FOLDER_ACTION}
+                    onClick={() => void actions.renameFolder(shownFolder)}
+                  >
                     Renombrar
                   </Button>
                   <Button
@@ -529,6 +538,7 @@ export function LibraryPage() {
                 {hidden > 0 ? (
                   <div className="mt-5.5 flex justify-center">
                     <Button
+                      variant="outline"
                       onClick={() =>
                         setOpened((current) => ({
                           ...current,

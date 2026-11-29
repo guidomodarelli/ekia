@@ -90,7 +90,7 @@ export function SettingsPane() {
             ]}
           />
         </label>
-        <Button onClick={() => void togglePinned()} className="rounded-[10px]">
+        <Button variant="outline" onClick={() => void togglePinned()} className="rounded-[10px]">
           {meta.pinnedAt ? "Desfijar" : "Fijar arriba"}
         </Button>
       </div>

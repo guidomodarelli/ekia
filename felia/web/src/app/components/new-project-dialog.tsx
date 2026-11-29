@@ -303,10 +303,10 @@ export function NewProjectDialog({
               {`${files.length} video${files.length > 1 ? "s" : ""} · ${fileSizeText(totalBytes)}`}
             </span>
           ) : null}
-          <Button disabled={busy} onClick={() => onDone(null)}>
+          <Button variant="outline" disabled={busy} onClick={() => onDone(null)}>
             Cancelar
           </Button>
-          <Button ref={okRef} variant="ink" type="submit" form={formId} disabled={!ready || busy}>
+          <Button ref={okRef} variant="default" type="submit" form={formId} disabled={!ready || busy}>
             {busyLabel ?? okLabel}
           </Button>
         </>

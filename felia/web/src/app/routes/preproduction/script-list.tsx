@@ -217,19 +217,26 @@ export function ScriptBulkBar({
         {count === 1 ? "1 guion seleccionado" : `${count} guiones seleccionados`}
       </span>
       <Button
-        size="compact"
+        variant="outline"
+        size="sm"
         className={BAR_BUTTON}
         onClick={() => (allChosen ? selection.clear() : selection.setAll(allIds))}
       >
         <SelectIcon className="size-[15px]" />
         {allChosen ? "Ninguno" : "Elegir todos"}
       </Button>
-      <Button size="compact" className={cn(BAR_BUTTON, "hover:bg-record")} onClick={() => onDelete([...selection.ids])}>
+      <Button
+        variant="outline"
+        size="sm"
+        className={cn(BAR_BUTTON, "hover:bg-record")}
+        onClick={() => onDelete([...selection.ids])}
+      >
         <TrashIcon className="size-[15px]" />
         Borrar
       </Button>
       <Button
-        size="compact"
+        variant="outline"
+        size="sm"
         className={cn(BAR_BUTTON, "bg-transparent text-paper/70 hover:bg-paper/10 hover:text-white")}
         onClick={() => selection.clear()}
       >

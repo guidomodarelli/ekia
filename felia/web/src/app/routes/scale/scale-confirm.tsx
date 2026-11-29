@@ -111,8 +111,8 @@ export function useScaleConfirm(): { confirm: ScaleConfirm; host: ReactNode } {
           </Button>
           {content.yes ? (
             <Button
-              variant="gold"
-              size={content.yesSpark ? "large" : "default"}
+              variant="default"
+              size={content.yesSpark ? "lg" : "default"}
               data-confirm-yes=""
               onClick={() => answer(true)}
             >
