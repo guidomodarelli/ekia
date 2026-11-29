@@ -1,13 +1,13 @@
-// Menú ☰ que entra desde la izquierda, para la página de revisión (/v/<id>). Copia el de Felia nueva, con el look de esta Felia.
-// - Las secciones: Biblioteca, Guiones y Contenido a escala.
-// - Abajo, "Volver a la carpeta: <nombre>" si el video está en una carpeta.
-// - Al pie, Salir (en Felia local, sin login, no aparece).
-// Se cierra tocando afuera, con Esc o con el mismo botón. Mientras está abierto, Tab no se sale del menú
-// y las teclas del reproductor (espacio, A S D, ⌃ para dictar…) no hacen nada.
+// ☰ menu that slides in from the left, for the review page (/v/<id>). It copies the one in the new Felia, with this Felia's look.
+// - The sections: Biblioteca, Guiones and Contenido a escala.
+// - Below, "Volver a la carpeta: <nombre>" when the video is in a folder.
+// - At the bottom, Salir (hidden in local Felia, which has no login).
+// It closes when tapping outside, with Esc or with the same button. While it is open, Tab stays inside the menu
+// and the player keys (space, A S D, ⌃ to dictate…) do nothing.
 //
-// Uso (script común, sin módulos):
-//   const m = window.montarMenu(boton);      // boton: el <button> vacío del encabezado
-//   m.carpeta(idCarpeta, listaDeCarpetas);   // la lista es opcional: si no está, se pide a /api/folders
+// Usage (classic script, no modules):
+//   const menu = window.mountMenu(button);      // button: the empty <button> in the header
+//   menu.showFolder(folderId, folderList);      // the list is optional: without it, it is fetched from /api/folders
 (function () {
   "use strict";
   const ICON = {
@@ -18,13 +18,13 @@
     folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
     out: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4"/>',
   };
-  const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
-  const SECCIONES = [
+  const iconSvg = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
+  const SECTIONS = [
     ["/", "vid", "Biblioteca"],
-    ["/preproduccion", "guion", "Guiones"],
-    ["/escala", "escala", "Contenido a escala"],
+    ["/preproduction", "guion", "Guiones"],
+    ["/scale", "escala", "Contenido a escala"],
   ];
-  const reducido = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const prefersReducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const token = () => { try { return localStorage.getItem("felia_token") || ""; } catch (e) { return ""; } };
 
   const CSS = `
@@ -40,7 +40,7 @@
     font-family:'Bricolage Grotesque',system-ui,sans-serif;transform:translateX(-102%);transition:transform .24s cubic-bezier(.2,.7,.3,1);overflow-y:auto;overscroll-behavior:contain}
   .mlPanel.on{transform:none}
   .mlFondo[hidden],.mlPanel[hidden]{display:none}
-  /* la barra de arriba del menú repite la del encabezado: el ☰ queda en el mismo lugar (abrir() la acomoda al encabezado real) */
+  /* the bar at the top of the menu repeats the header one: the ☰ stays in the same place (openMenu() fits it to the real header) */
   .mlTop{display:flex;align-items:center;gap:8px;height:64px;flex:none;margin:0 -14px;padding:0 14px 0 20px;box-sizing:border-box;border-bottom:1px solid #d7d6e4}
   .mlTop a{display:flex;align-items:center}.mlTop img{height:24px}
   .mlCuerpo{display:flex;flex-direction:column;flex:1;min-height:0;padding-top:12px}
@@ -60,21 +60,21 @@
   @media (max-width:640px){.mlBtn{width:38px;height:38px}}
   @media (prefers-reduced-motion:reduce){.mlPanel,.mlFondo{transition:none}}`;
 
-  window.montarMenu = function (boton) {
-    if (!boton) return { carpeta() {}, cerrar() {} };
+  window.mountMenu = function (button) {
+    if (!button) return { showFolder() {}, close() {} };
     if (!document.getElementById("mlCss")) { const st = document.createElement("style"); st.id = "mlCss"; st.textContent = CSS; document.head.appendChild(st); }
-    boton.classList.add("mlBtn");
-    boton.type = "button";
-    boton.innerHTML = ic("menu");
-    boton.setAttribute("aria-label", "Abrir el menú");
-    boton.setAttribute("aria-expanded", "false");
-    boton.setAttribute("aria-controls", "menuLateral");
-    boton.title = "Menú";
-    boton.hidden = false;
+    button.classList.add("mlBtn");
+    button.type = "button";
+    button.innerHTML = iconSvg("menu");
+    button.setAttribute("aria-label", "Abrir el menú");
+    button.setAttribute("aria-expanded", "false");
+    button.setAttribute("aria-controls", "menuLateral");
+    button.title = "Menú";
+    button.hidden = false;
 
-    const fondo = document.createElement("div");
-    fondo.className = "mlFondo";
-    fondo.hidden = true;
+    const backdrop = document.createElement("div");
+    backdrop.className = "mlFondo";
+    backdrop.hidden = true;
     const panel = document.createElement("div");
     panel.className = "mlPanel";
     panel.id = "menuLateral";
@@ -82,86 +82,86 @@
     panel.setAttribute("aria-modal", "true");
     panel.setAttribute("aria-label", "Menú");
     panel.hidden = true;
-    const link = (href, icon, label) => `<a class="mlIt" href="${href}">${ic(icon)}<span>${esc(label)}</span></a>`;
-    panel.innerHTML = `<div class="mlTop"><button class="mlBtn mlCerrar" type="button" aria-label="Cerrar el menú" aria-expanded="true" aria-controls="menuLateral">${ic("menu")}</button>
+    const link = (href, icon, label) => `<a class="mlIt" href="${href}">${iconSvg(icon)}<span>${escapeHtml(label)}</span></a>`;
+    panel.innerHTML = `<div class="mlTop"><button class="mlBtn mlCerrar" type="button" aria-label="Cerrar el menú" aria-expanded="true" aria-controls="menuLateral">${iconSvg("menu")}</button>
       <a href="/" aria-label="Biblioteca"><img src="/logo.svg" alt="felia"></a></div>
       <div class="mlCuerpo">
-        <nav class="mlNav" aria-label="Secciones">${SECCIONES.map(s => link(...s)).join("")}</nav>
+        <nav class="mlNav" aria-label="Secciones">${SECTIONS.map(s => link(...s)).join("")}</nav>
         <div class="mlCarpeta"></div>
-        <div class="mlPie">${window.FELIA_LOCAL ? "" : `<button class="mlIt" type="button" data-salir>${ic("out")}<span>Salir</span></button>`}</div>
+        <div class="mlPie">${window.FELIA_LOCAL ? "" : `<button class="mlIt" type="button" data-salir>${iconSvg("out")}<span>Salir</span></button>`}</div>
       </div>`;
-    document.body.append(fondo, panel);
-    const caja = panel.querySelector(".mlCarpeta"), salir = panel.querySelector("[data-salir]");
-    // Salir: lo mismo que "Cerrar sesión" en la biblioteca (se borra la sesión y lo guardado de la lista)
-    if (salir) salir.onclick = () => { ["felia_token", "felia_lista", "felia_cambios", "felia_espacio"].forEach(k => { try { localStorage.removeItem(k); } catch (e) {} }); location.href = "/"; };
+    document.body.append(backdrop, panel);
+    const folderBox = panel.querySelector(".mlCarpeta"), logoutButton = panel.querySelector("[data-salir]");
+    // Salir: the same as "Cerrar sesión" in the library (clears the session and the cached list)
+    if (logoutButton) logoutButton.onclick = () => { ["felia_token", "felia_lista", "felia_cambios", "felia_espacio"].forEach(k => { try { localStorage.removeItem(k); } catch (e) {} }); location.href = "/"; };
 
-    let abierto = false, timer = null, carpetas = null, pedidas = null;
-    const enfocables = () => [...panel.querySelectorAll("a[href], button:not([disabled])")].filter(x => x.offsetParent !== null);
-    function abrir() {
-      if (abierto) return;
-      abierto = true;
+    let isOpen = false, timer = null, folders = null, foldersRequest = null;
+    const focusableElements = () => [...panel.querySelectorAll("a[href], button:not([disabled])")].filter(x => x.offsetParent !== null);
+    function openMenu() {
+      if (isOpen) return;
+      isOpen = true;
       clearTimeout(timer);
-      // el ☰ de adentro, justo encima del de afuera; la barra, del mismo alto que el encabezado
-      const r = boton.getBoundingClientRect(), enc = boton.closest("header"), top = panel.querySelector(".mlTop");
-      if (r.width) top.style.paddingLeft = Math.max(8, Math.round(r.left - parseFloat(getComputedStyle(boton).marginLeft || 0))) + "px";
-      if (enc && enc.offsetHeight) top.style.height = enc.offsetHeight + "px";
-      fondo.hidden = false; panel.hidden = false;
-      void panel.offsetWidth;   // para que la entrada se anime
-      fondo.classList.add("on"); panel.classList.add("on");
-      boton.setAttribute("aria-expanded", "true");
+      // the inner ☰ sits right over the outer one; the bar is as tall as the header
+      const r = button.getBoundingClientRect(), header = button.closest("header"), menuTop = panel.querySelector(".mlTop");
+      if (r.width) menuTop.style.paddingLeft = Math.max(8, Math.round(r.left - parseFloat(getComputedStyle(button).marginLeft || 0))) + "px";
+      if (header && header.offsetHeight) menuTop.style.height = header.offsetHeight + "px";
+      backdrop.hidden = false; panel.hidden = false;
+      void panel.offsetWidth;   // so the entrance animates
+      backdrop.classList.add("on"); panel.classList.add("on");
+      button.setAttribute("aria-expanded", "true");
       document.documentElement.classList.add("mlAbierto");
       (panel.querySelector(".mlNav .mlIt") || panel.querySelector(".mlCerrar")).focus({ preventScroll: true });
     }
-    function cerrar(volverFoco = true) {
-      if (!abierto) return;
-      abierto = false;
-      fondo.classList.remove("on"); panel.classList.remove("on");
-      boton.setAttribute("aria-expanded", "false");
+    function closeMenu(restoreFocus = true) {
+      if (!isOpen) return;
+      isOpen = false;
+      backdrop.classList.remove("on"); panel.classList.remove("on");
+      button.setAttribute("aria-expanded", "false");
       document.documentElement.classList.remove("mlAbierto");
-      timer = setTimeout(() => { fondo.hidden = true; panel.hidden = true; }, reducido() ? 0 : 240);
-      if (volverFoco) boton.focus({ preventScroll: true });
+      timer = setTimeout(() => { backdrop.hidden = true; panel.hidden = true; }, prefersReducedMotion() ? 0 : 240);
+      if (restoreFocus) button.focus({ preventScroll: true });
     }
-    boton.addEventListener("click", () => { abierto ? cerrar() : abrir(); });
-    panel.querySelector(".mlCerrar").addEventListener("click", () => cerrar());
-    fondo.addEventListener("click", () => cerrar());
-    // Esc cierra; Tab y Shift+Tab dan la vuelta adentro del menú. Va en window y antes que todo (fase de captura):
-    // con el menú abierto, los atajos de la página no se disparan.
+    button.addEventListener("click", () => { isOpen ? closeMenu() : openMenu(); });
+    panel.querySelector(".mlCerrar").addEventListener("click", () => closeMenu());
+    backdrop.addEventListener("click", () => closeMenu());
+    // Esc closes; Tab and Shift+Tab wrap around inside the menu. It listens on window and before everything (capture phase):
+    // with the menu open, the page shortcuts do not fire.
     addEventListener("keydown", e => {
-      if (!abierto) return;
+      if (!isOpen) return;
       e.stopImmediatePropagation();
-      if (e.key === "Escape") { e.preventDefault(); cerrar(); return; }
+      if (e.key === "Escape") { e.preventDefault(); closeMenu(); return; }
       if (e.key === "Tab") {
-        const f = enfocables();
+        const f = focusableElements();
         if (!f.length) return;
         const i = f.indexOf(document.activeElement);
         if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
         else if (!e.shiftKey && (i === -1 || i === f.length - 1)) { e.preventDefault(); f[0].focus(); }
       }
     }, true);
-    addEventListener("keyup", e => { if (abierto) e.stopImmediatePropagation(); }, true);
-    // al tocar un link del menú se cierra (por si la página no cambia)
-    panel.addEventListener("click", e => { if (e.target.closest("a[href]")) cerrar(false); });
+    addEventListener("keyup", e => { if (isOpen) e.stopImmediatePropagation(); }, true);
+    // tapping a menu link closes it (in case the page does not change)
+    panel.addEventListener("click", e => { if (e.target.closest("a[href]")) closeMenu(false); });
 
-    function pintarCarpeta(id) {
-      const f = id && Array.isArray(carpetas) ? carpetas.find(x => x.id === id) : null;
-      caja.innerHTML = f ? `<a class="mlIt mlVolver" href="/?carpeta=${encodeURIComponent(f.id)}">${ic("folder")}<span>Volver a la carpeta: <b>${esc(f.name)}</b></span></a>` : "";
+    function renderFolderLink(id) {
+      const f = id && Array.isArray(folders) ? folders.find(x => x.id === id) : null;
+      folderBox.innerHTML = f ? `<a class="mlIt mlVolver" href="/?carpeta=${encodeURIComponent(f.id)}">${iconSvg("folder")}<span>Volver a la carpeta: <b>${escapeHtml(f.name)}</b></span></a>` : "";
     }
     return {
-      // la carpeta del video: aparece "Volver a la carpeta: <nombre>" (sin carpeta, no aparece nada)
-      async carpeta(id, lista) {
-        if (Array.isArray(lista)) carpetas = lista;
-        if (!id) return pintarCarpeta(null);
-        if (!carpetas) {
+      // the video's folder: shows "Volver a la carpeta: <nombre>" (without a folder, nothing shows)
+      async showFolder(id, folderList) {
+        if (Array.isArray(folderList)) folders = folderList;
+        if (!id) return renderFolderLink(null);
+        if (!folders) {
           try {
-            pedidas = pedidas || fetch("/api/folders", { headers: { authorization: "Bearer " + token() } }).then(r => (r.ok ? r.json() : null));
-            const F = await pedidas;
-            if (Array.isArray(F)) carpetas = F;
-          } catch (e) { /* sin la lista, no se muestra */ }
-          pedidas = null;
+            foldersRequest = foldersRequest || fetch("/api/folders", { headers: { authorization: "Bearer " + token() } }).then(r => (r.ok ? r.json() : null));
+            const fetchedFolders = await foldersRequest;
+            if (Array.isArray(fetchedFolders)) folders = fetchedFolders;
+          } catch (e) { /* without the list, nothing is shown */ }
+          foldersRequest = null;
         }
-        pintarCarpeta(id);
+        renderFolderLink(id);
       },
-      cerrar,
+      close: closeMenu,
     };
   };
 })();

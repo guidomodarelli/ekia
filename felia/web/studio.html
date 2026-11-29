@@ -3,14 +3,14 @@
 <link rel="stylesheet" href="/tw.css">
 <link rel="stylesheet" href="/est.css">
 <style>
-  /* Estudio del kit: historias y carruseles. Lo arma tu Claude (estudio.py); acá lo pedís, lo marcás, lo comentás y lo aprobás. */
+  /* The kit's Studio: stories and carousels. Your Claude builds them (estudio.py); here you request them, mark them, comment on them and approve them. */
   main{max-width:980px}
   .ek-cab-sub{font-size:15px;line-height:1.5;color:var(--est-mute);margin:10px 0 0;max-width:560px}
   .ek-origenes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:26px 0 0}
   .ek-or{display:flex;flex-direction:column;gap:6px;min-height:118px;padding:16px 16px 14px;border:1px solid var(--est-linea);border-radius:14px;background:var(--est-blanco);text-align:left;cursor:pointer;font:inherit;color:var(--est-tinta)}
   .ek-or:hover{border-color:#bdbbcf}
   .ek-or.on{border-color:var(--est-tinta);box-shadow:0 0 0 1px var(--est-tinta)}
-  .ek-or b{font-family:var(--est-serif);font-weight:400;font-size:24px;line-height:1.05}
+  .ek-or .ek-or-title{font-family:var(--est-serif);font-weight:400;font-size:24px;line-height:1.05}
   .ek-or span{font-size:13px;line-height:1.45;color:var(--est-mute)}
   .ek-extra{margin:14px 0 0}
   .ek-extra select,.ek-extra input[type=text]{width:100%;height:46px;padding:0 14px;border:1px solid var(--est-linea);border-radius:12px;background:#fff;font:15px var(--est-ui);color:var(--est-tinta)}
@@ -30,7 +30,7 @@
   .ek-esperando{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:12px 14px;border:1px solid #FFD9C2;border-radius:14px;background:#FFF7F0;font-size:14px;line-height:1.45;color:#15123a}
   .ek-esperando i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--est-rehacer);animation:est-latido 1.2s ease-in-out infinite}
   .ek-esperando button{margin-left:auto}
-  /* la caja de abajo, como en Guiones (como la de WhatsApp) */
+  /* the box at the bottom, as in Guiones (like WhatsApp's) */
   .compo-zona{position:sticky;bottom:0;z-index:15;margin-top:28px;padding:28px 0 16px;padding-bottom:calc(16px + env(safe-area-inset-bottom));background:linear-gradient(rgba(241,240,247,0),#f1f0f7 28px)}
   .compo{display:flex;align-items:flex-end;gap:8px}
   .campo{flex:1;min-width:0;min-height:50px;display:flex;align-items:center;background:#fff;border:1px solid #d7d6e4;border-radius:25px;padding:0 18px;box-shadow:0 2px 12px rgba(18,18,21,.07)}
@@ -40,7 +40,7 @@
   .redondo svg{width:23px;height:23px}
   .redondo.rec{background:#d92d20}
   .compo-msg{font-size:13.5px;line-height:1.45;color:#5e5c6e;margin:0 0 12px 6px}
-  /* una pieza */
+  /* one piece */
   .ek-volver{display:inline-flex;align-items:center;min-height:44px;color:var(--est-mute);font-size:14px;text-decoration:none}
   .ek-volver:hover{color:var(--est-tinta)}
   .ek-tit{font-family:var(--est-serif);font-weight:400;font-size:38px;line-height:1.02;margin:2px 0 8px;overflow-wrap:anywhere}
@@ -75,7 +75,7 @@
   @media (max-width:640px){
     .ek-origenes{grid-template-columns:1fr;gap:10px;margin-top:20px}
     .ek-or{min-height:0;flex-direction:row;align-items:baseline;flex-wrap:wrap;column-gap:10px}
-    .ek-or b{font-size:22px}
+    .ek-or .ek-or-title{font-size:22px}
     .ek-tit{font-size:32px}
     .ek-pie{justify-content:stretch}.ek-pie .est-btn{flex:1}.ek-pie p{flex-basis:100%}
     .ek-grilla{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -89,11 +89,11 @@
     <p class="label mb-2">Espacio</p>
     <a href="/" class="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium text-ink-soft hover:text-ink">
       <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9.5 4.5 2.5-4.5 2.5z"/></svg>Biblioteca</a>
-    <a href="/preproduccion" class="mt-1 flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium text-ink-soft hover:text-ink">
+    <a href="/preproduction" class="mt-1 flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium text-ink-soft hover:text-ink">
       <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h9l4 4V20a.5.5 0 0 1-.5.5h-12A.5.5 0 0 1 6 20z"/><path d="M9 11h7M9 14.5h7M9 18h4"/></svg>Guiones</a>
-    <a href="/estudio" class="mt-1 flex items-center gap-2.5 rounded-md bg-white px-2.5 py-2 text-sm font-medium shadow-card" aria-current="page">
+    <a href="/studio" class="mt-1 flex items-center gap-2.5 rounded-md bg-white px-2.5 py-2 text-sm font-medium shadow-card" aria-current="page">
       <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9.5h18M10 9.5V21"/></svg>Estudio<span class="nuevo">Nuevo</span></a>
-    <a href="/escala" class="mt-1 flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium text-ink-soft hover:text-ink">
+    <a href="/scale" class="mt-1 flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium text-ink-soft hover:text-ink">
       <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="9" width="6" height="6" rx="1.5"/><rect x="15" y="3" width="6" height="5" rx="1.5"/><rect x="15" y="9.5" width="6" height="5" rx="1.5"/><rect x="15" y="16" width="6" height="5" rx="1.5"/><path d="M9 12h3m0 0V5.5h3M12 12h3m-3 0v6.5h3"/></svg>Contenido a escala</a>
   </aside>
 

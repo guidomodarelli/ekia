@@ -2,7 +2,7 @@
 <title>Videos | Felia</title><link rel="icon" href="/icon.svg">
 <link rel="stylesheet" href="/tw.css">
 <style>
-  /* ---- barra lateral: carpetas ---- */
+  /* ---- sidebar: folders ---- */
   .nav{display:flex;align-items:center;gap:10px;border-radius:8px;padding:8px 10px;font-size:14px;font-weight:500;color:#4b4a59;transition:background .12s,color .12s,box-shadow .12s}
   .nav:hover{color:#121215}.nav.on{background:#fff;color:#121215;box-shadow:0 1px 0 rgba(18,18,21,.04),0 1px 2px rgba(18,18,21,.06)}
   .nav .n{margin-left:auto;font:500 11px 'Bricolage Grotesque',system-ui,sans-serif;color:#7b798e}
@@ -11,7 +11,7 @@
   .nav-sub .nav{padding:6px 10px;font-size:13.5px}
   .nav-new{display:flex;align-items:center;gap:8px;margin:4px 0 0 24px;padding:6px 10px;border:0;background:none;font-size:13px;color:#7b798e;cursor:pointer;border-radius:8px}
   .nav-new:hover{color:#121215;background:rgba(18,18,21,.04)}
-  /* ---- carpetas en la biblioteca (como Drive) ---- */
+  /* ---- folders in the library (like Drive) ---- */
   .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
   .fcard{position:relative;display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid #d7d6e4;border-radius:12px;background:#fff;cursor:pointer;transition:border-color .12s,box-shadow .12s,transform .12s;text-align:left}
   .fcard:hover{border-color:#121215;box-shadow:0 10px 30px -14px rgba(18,18,21,.35)}
@@ -25,7 +25,7 @@
   .fcard .strip span[style]{background-color:#d7d6e4}
   .fcard.new{align-items:center;justify-content:center;flex-direction:row;gap:8px;min-height:72px;border-style:dashed;background:transparent;color:#4b4a59;font-size:14px;font-weight:500}
   .fcard.new:hover{color:#121215;background:#fff}
-  /* ---- tarjetas de video: fijar, seleccionar, menú ---- */
+  /* ---- video cards: pin, select, menu ---- */
   .vc{position:relative;display:block;border-radius:12px;outline:none}
   .vc .th{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:10px;border:1px solid #d7d6e4;background:#dfdeea}
   .vc .th img,.vc .th video{width:100%;height:100%;object-fit:cover;transition:transform .3s}
@@ -50,7 +50,7 @@
   .more-btn{display:flex;justify-content:center;margin-top:22px}
   .sec-h{display:flex;align-items:center;gap:10px;margin:34px 0 14px}
   .sec-h .ln{flex:1;height:1px;background:#d7d6e4}
-  /* ---- filtro por estado y color mate sobre la miniatura (la etiqueta del nombre sigue) ---- */
+  /* ---- status filter and matte color over the thumbnail (the name tag stays on top) ---- */
   .filt{display:flex;flex-wrap:wrap;gap:6px;margin-top:22px}
   .filt button{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border:1px solid #d7d6e4;border-radius:999px;background:#fff;color:#4b4a59;font:500 13px 'Bricolage Grotesque',system-ui,sans-serif;cursor:pointer;transition:border-color .12s,background .12s,color .12s}
   .filt button:hover{border-color:#121215;color:#121215}
@@ -65,7 +65,7 @@
   .vc .th.st-rej{--tint:rgba(220,38,38,.42)}
   .vc .th.st-ok{--tint:rgba(22,163,74,.38)}
   .vc .th.st-none img,.vc .th.st-none video{filter:grayscale(1)}
-  /* ---- barra de acciones con varios videos elegidos (como Loom) ---- */
+  /* ---- action bar with several videos selected (like Loom) ---- */
   .bulk{position:fixed;left:50%;bottom:22px;z-index:30;display:flex;align-items:center;gap:6px;width:max-content;max-width:calc(100vw - 24px);padding:8px 8px 8px 16px;border-radius:14px;background:#121215;color:#f1f0f7;box-shadow:0 24px 60px -12px rgba(18,18,21,.55);transform:translate(-50%,0);transition:transform .2s,opacity .2s;flex-wrap:wrap}
   .bulk[hidden]{display:none}
   .bulk .cnt{font-size:14px;font-weight:500;margin-right:8px;white-space:nowrap}
@@ -75,7 +75,7 @@
   .bulk .del:hover{background:#e5484d}
   .bulk .x{background:none;color:rgba(241,240,247,.7)}.bulk .x:hover{background:rgba(241,240,247,.1);color:#fff}
   @media (max-width:640px){.bulk{bottom:10px;padding:8px}.bulk button span.t{display:none}.bulk .cnt{width:100%;text-align:center;margin:0 0 4px}}
-  /* ---- menús y diálogos propios ---- */
+  /* ---- custom menus and dialogs ---- */
   .menu{position:fixed;z-index:70;min-width:200px;max-height:min(420px,70svh);overflow:auto;padding:6px;border:1px solid #d7d6e4;border-radius:12px;background:#fff;box-shadow:0 18px 44px -12px rgba(18,18,21,.3)}
   .menu button{display:flex;width:100%;align-items:center;gap:10px;padding:8px 10px;border:0;border-radius:8px;background:none;color:#121215;font:400 14px 'Bricolage Grotesque',system-ui,sans-serif;text-align:left;cursor:pointer}
   .menu button:hover,.menu button:focus-visible{background:#e8e8f1;outline:none}
@@ -85,7 +85,7 @@
   .menu hr{border:0;border-top:1px solid #e5e5ee;margin:5px 2px}
   .menu .ttl{padding:6px 10px 4px;font:500 10.5px 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:0;text-transform:none;color:#7b798e}
   .menu i.dot{width:9px;height:9px;border-radius:50%;flex:none}
-  /* ---- grabación: modos, vista previa, controles ---- */
+  /* ---- recording: modes, preview, controls ---- */
   .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:12px;background:#e0dfeb}
   .seg button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 6px;border:0;border-radius:9px;background:none;color:#4b4a59;font:500 13px 'Bricolage Grotesque',system-ui,sans-serif;cursor:pointer;transition:background .12s,color .12s,box-shadow .12s}
   .seg button svg{width:20px;height:20px}
@@ -108,7 +108,7 @@
   .recui .msg b{color:#f1f0f7;font-weight:500}
   .recui .lnk{border:0;background:none;color:#f1f0f7;text-decoration:underline;text-underline-offset:3px;cursor:pointer;font:inherit}
   .count{z-index:60}
-  /* ---- vista de lista (como Finder): selector cuadrados / lista, filas ordenables, vista previa con Espacio ---- */
+  /* ---- list view (like Finder): squares / list switch, sortable rows, preview with Space ---- */
   .vsel{display:inline-flex;gap:2px;padding:3px;border-radius:9px;background:#e0dfeb}
   .vsel button{display:flex;align-items:center;justify-content:center;width:30px;height:26px;border:0;border-radius:6px;background:none;color:#7b798e;cursor:pointer;transition:background .12s,color .12s}
   .vsel button svg{width:16px;height:16px}.vsel button:hover{color:#121215}
@@ -127,7 +127,7 @@
   .lc.nom{flex:1;display:flex;align-items:center;gap:10px;padding-left:0}
   .lc.est{width:140px;display:flex;align-items:center;gap:8px}
   .lc.fec{width:168px}.lc.dur{width:76px}.lc.car{width:170px}.lc.com{width:110px}.lc.vis{width:76px}
-  /* columna «Publicado»: tipo (Trial Reel / Orgánico) + estado + cuándo */
+  /* «Publicado» column: type (Trial Reel / Orgánico) + status + when */
   .lc.pub{width:312px;display:flex;align-items:center;gap:7px}
   .lc.pub .pch{flex:none;font:500 10.5px 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:.03em;border-radius:5px;padding:2px 7px}
   .lc.pub .pch.trial{background:#eeecfd;color:#321fad}.lc.pub .pch.org{background:#EDE9FE;color:#5B21B6}
@@ -173,7 +173,7 @@
 </style></head>
 <body class="min-h-screen">
 <div class="mx-auto flex min-h-screen max-w-[1600px]">
-  <!-- barra lateral -->
+  <!-- sidebar -->
   <aside class="sticky top-0 hidden h-screen w-64 flex-none flex-col overflow-y-auto border-r border-line px-5 py-6 md:flex">
     <a href="/" class="mb-10 block" data-go=""><img src="/logo.svg" alt="felia" class="h-7"></a>
     <p class="label mb-2">Espacio</p>
@@ -182,11 +182,11 @@
     <div class="nav-sub" id="navFolders"></div>
     <button class="nav-new" id="navNewFolder"><svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg>Nueva carpeta</button>
     <button type="button" class="nav-new" id="navTrash"><svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>Papelera</button>
-    <!-- preproduccion --><a href="/preproduccion" class="nav mt-3">
+    <!-- preproduction --><a href="/preproduction" class="nav mt-3">
       <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h9l4 4V20a.5.5 0 0 1-.5.5h-12A.5.5 0 0 1 6 20z"/><path d="M9 11h7M9 14.5h7M9 18h4"/></svg>Guiones<span style="margin-left:auto;font:500 9.5px 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:0;text-transform:none;background:#6c58e6;color:#fff;border-radius:4px;padding:2px 6px">Nuevo</span></a>
-    <!-- estudio --><a href="/estudio" class="nav mt-1">
-      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9.5h18M10 9.5V21"/></svg>Estudio<span style="margin-left:auto;font:500 9.5px 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:0;text-transform:none;background:#6c58e6;color:#fff;border-radius:4px;padding:2px 6px">Nuevo</span></a><!-- /estudio -->
-    <a href="/escala" class="nav mt-3">
+    <!-- studio --><a href="/studio" class="nav mt-1">
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9.5h18M10 9.5V21"/></svg>Estudio<span style="margin-left:auto;font:500 9.5px 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:0;text-transform:none;background:#6c58e6;color:#fff;border-radius:4px;padding:2px 6px">Nuevo</span></a><!-- /studio -->
+    <a href="/scale" class="nav mt-3">
       <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="9" width="6" height="6" rx="1.5"/><rect x="15" y="3" width="6" height="5" rx="1.5"/><rect x="15" y="9.5" width="6" height="5" rx="1.5"/><rect x="15" y="16" width="6" height="5" rx="1.5"/><path d="M9 12h3m0 0V5.5h3M12 12h3m-3 0v6.5h3"/></svg>Contenido a escala</a>
     <div class="mt-auto pt-8" id="store" title="Almacenamiento">
       <p class="label mb-2">Almacenamiento</p>
@@ -227,7 +227,7 @@
   </div>
 </div>
 
-<!-- varios videos elegidos -->
+<!-- several videos selected -->
 <div class="bulk" id="bulk" hidden>
   <span class="cnt" id="bulkN"></span>
   <button id="bMove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="t">Mover</span></button>
@@ -248,8 +248,8 @@
   <button class="btn-ink mt-1 w-full py-2.5" id="doLogin">Entrar</button>
 </div></div>
 
-<!-- diálogo propio (confirmar / escribir un nombre) -->
-<!-- papelera (28/11/2026): los videos borrados se recuperan durante 30 días -->
+<!-- custom dialog (confirm / type a name) -->
+<!-- trash (28/11/2026): deleted videos can be recovered for 30 days -->
 <div class="modal" id="trash" hidden role="dialog" aria-modal="true" aria-labelledby="trashH"><div class="sheet" style="max-width:34rem">
   <div class="flex items-start justify-between gap-4"><h2 class="font-serif text-3xl" id="trashH">Papelera</h2><button type="button" class="btn-line px-3 py-1.5 text-xs" id="trashClose">Cerrar</button></div>
   <p class="mt-2 text-sm leading-relaxed text-ink-soft" id="trashP"></p>
@@ -263,7 +263,7 @@
   <div class="mt-2 flex justify-end gap-2"><button class="btn-line" id="dlgNo">Cancelar</button><button class="btn-ink" id="dlgOk">OK</button></div>
 </div></div>
 
-<!-- nuevo video -->
+<!-- new video -->
 <div class="modal" id="setup" hidden><div class="sheet">
   <p class="label">Nuevo video</p><h2 class="mb-5 mt-1 font-serif text-3xl">¿Qué grabamos?</h2>
   <input id="title" class="w-full" placeholder="Título (lo podés cambiar después)" autocomplete="off" data-lpignore="true" data-1p-ignore>
@@ -281,7 +281,7 @@
   <div class="mt-6 flex justify-end gap-2"><button class="btn-line" id="cancel">Cancelar</button><button class="btn-rec" id="go">Elegir qué grabar</button></div>
 </div></div>
 
-<!-- vista previa: así va a quedar -->
+<!-- preview: how it will look -->
 <div class="modal" id="ready" hidden><div class="sheet wide">
   <div class="flex items-baseline justify-between gap-3"><div><p class="label">Paso 2 de 2</p><h2 class="mt-1 font-serif text-3xl">Así va a quedar</h2></div><p class="font-mono text-[11px] uppercase tracking-wider text-ink-mute" id="srcInfo"></p></div>
   <div class="pv mt-4" id="pv"><video id="pvV" autoplay muted playsinline></video><div class="wait" id="pvWait">Conectando…</div>
@@ -300,7 +300,7 @@
   <div class="mt-5 flex justify-end gap-2"><button class="btn-line" id="recCancel">Cancelar</button><button class="btn-rec px-5" id="recNow"><span class="h-2.5 w-2.5 rounded-full bg-white"></span>Grabar</button></div>
 </div></div>
 
-<!-- grabando (en esta pestaña; los mismos controles están en la ventanita flotante) -->
+<!-- recording (in this tab; the same controls are in the floating mini window) -->
 <div class="recui" id="recui" hidden>
   <h2 class="ttl" id="recTtl">Grabando</h2>
   <video id="recV" autoplay muted playsinline></video>

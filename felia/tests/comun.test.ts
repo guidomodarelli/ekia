@@ -1,14 +1,14 @@
 /**
- * Tests de `web/src/comun.ts`: la migración de preferencias `doom_*` → `felia_*` y el `esc` que comparten las páginas.
+ * Tests of `web/src/comun.ts`: the `doom_*` → `felia_*` preference migration and the `escapeHtml` the pages share.
  *
- * Corren en jsdom, con el `localStorage` y el `sessionStorage` de su ventana.
+ * They run in jsdom, with its window's `localStorage` and `sessionStorage`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { escapeHtml } from "../web/src/comun/escape-html.ts";
 import { installCommon, type CommonHost } from "../web/src/comun/install.ts";
 import { migrateLegacyPreferences } from "../web/src/comun/legacy-preferences.ts";
 
-/** Todo lo que quedó guardado en un almacenamiento, como objeto. */
+/** Everything left saved in a storage, as an object. */
 function entriesOf(storage: Storage): Record<string, string> {
   const entries: Record<string, string> = {};
   for (let index = 0; index < storage.length; index++) {
@@ -18,7 +18,7 @@ function entriesOf(storage: Storage): Record<string, string> {
   return entries;
 }
 
-/** Carga un almacenamiento con estas claves y valores. */
+/** Fills a storage with these keys and values. */
 function fill(storage: Storage, entries: Record<string, string>): void {
   for (const [key, value] of Object.entries(entries)) storage.setItem(key, value);
 }
@@ -80,7 +80,7 @@ describe("installCommon", () => {
     vi.restoreAllMocks();
   });
 
-  it("migra los dos almacenamientos de la ventana y define window.esc", () => {
+  it("migra los dos almacenamientos de la ventana y define window.escapeHtml", () => {
     fill(window.localStorage, { doom_vista: "lista" });
     fill(window.sessionStorage, { doom_recorrido: "1" });
 
@@ -88,10 +88,10 @@ describe("installCommon", () => {
 
     expect(entriesOf(window.localStorage)).toEqual({ felia_vista: "lista" });
     expect(entriesOf(window.sessionStorage)).toEqual({ felia_recorrido: "1" });
-    expect(window.esc("<b>")).toBe("&lt;b&gt;");
+    expect(window.escapeHtml("<b>")).toBe("&lt;b&gt;");
   });
 
-  it("si un almacenamiento está bloqueado, avisa, migra el otro y define esc igual", () => {
+  it("si un almacenamiento está bloqueado, avisa, migra el otro y define escapeHtml igual", () => {
     const warnings = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     fill(window.sessionStorage, { doom_recorrido: "1" });
     const host = {
@@ -104,20 +104,20 @@ describe("installCommon", () => {
     installCommon(host);
 
     expect(entriesOf(window.sessionStorage)).toEqual({ felia_recorrido: "1" });
-    expect(host.esc?.("'")).toBe("&#39;");
+    expect(host.escapeHtml?.("'")).toBe("&#39;");
     expect(warnings).toHaveBeenCalledOnce();
     expect(String(warnings.mock.calls[0]?.[0])).toContain("localStorage");
   });
 });
 
 describe("comun.ts (lo que carga cada página)", () => {
-  it("al cargarse migra las preferencias de la página y deja window.esc", async () => {
+  it("al cargarse migra las preferencias de la página y deja window.escapeHtml", async () => {
     fill(window.localStorage, { doom_name: "Guido" });
     vi.resetModules();
 
     await import("../web/src/comun.ts");
 
     expect(entriesOf(window.localStorage)).toEqual({ felia_name: "Guido" });
-    expect(window.esc('"')).toBe("&quot;");
+    expect(window.escapeHtml('"')).toBe("&quot;");
   });
 });

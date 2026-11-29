@@ -79,7 +79,7 @@ class ViteBuildTests(unittest.TestCase):
             self.assertEqual(built.read(), source.read())
         self.assertEqual(result["changed"][-1], "_worker.js")
         self.assertIn("comun.js", result["changed"])
-        review_page = read(out_dir, "ver.html")
+        review_page = read(out_dir, "review.html")
         for marker in ("{{TITLE}}", "{{VID}}", "{{ORIGIN}}", "{{AR}}"):
             self.assertIn(marker, review_page)
         self.assertIn("<head>", review_page)   # the server injects its local script right after it

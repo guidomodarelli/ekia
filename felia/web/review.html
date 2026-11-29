@@ -14,13 +14,13 @@
   .io.set{color:#fff;background:#6c58e6;border-color:#6c58e6;animation:ioglow 1.8s ease-in-out infinite}
   @keyframes ioglow{0%,100%{box-shadow:0 0 0 0 rgba(108,88,230,.35)}50%{box-shadow:0 0 0 5px rgba(108,88,230,.18),0 0 14px rgba(108,88,230,.45)}}
   #mic.rec{color:#fff;background:#e5484d;border-color:#e5484d;animation:ioglow 1.2s infinite}
-  /* ---- reproductor propio: la barra del video y la de comentarios miden lo mismo (16 px de margen a cada lado) ---- */
+  /* ---- custom player: the video bar and the comments bar measure the same (16 px margin on each side) ---- */
   #stage{position:relative;background:#000}
   #pl{max-width:100%;margin-left:auto;margin-right:auto}#v{width:100%;height:100%}
   #tlWrap{max-width:calc(100% - 32px)}#loopBar{max-width:100%;margin-left:auto;margin-right:auto}
-  /* ---- controles al estilo YouTube (28/11/2026): son parte del video, encima de su parte de abajo con un degradé.
-     Se esconden solos mientras corre y no movés el mouse; con una herramienta de dibujo activa se esconden mientras
-     dibujás y vuelven al acercarte a la franja de abajo (lo maneja el JS con .ctl-oculto). ---- */
+  /* ---- YouTube-style controls (28/11/2026): they are part of the video, over its bottom part with a gradient.
+     They hide by themselves while it plays and you do not move the mouse; with a drawing tool active they hide while
+     you draw and come back when you get near the bottom strip (the JS handles it with .ctl-oculto). ---- */
   #ctl{position:absolute;left:0;right:0;bottom:0;z-index:7;color:#fff;padding:28px 10px 4px;background:linear-gradient(to top,rgba(0,0,0,.78),rgba(0,0,0,.4) 55%,rgba(0,0,0,0));user-select:none;-webkit-user-select:none;transition:opacity .25s}
   #pl.ctl-oculto #ctl{opacity:0;pointer-events:none}
   #pl.ctl-oculto.corriendo #stage{cursor:none}
@@ -33,29 +33,29 @@
   #bar:hover .thb,#bar.drag .thb{transform:translateX(-50%) scale(1)}
   #bar .tip{position:absolute;bottom:20px;left:0;transform:translateX(-50%);background:rgba(28,28,28,.9);color:#fff;font:600 12px 'Bricolage Grotesque',system-ui,sans-serif;padding:4px 8px;border-radius:4px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .1s}
   #bar:hover .tip,#bar.drag .tip{opacity:1}
-  /* los comentarios marcados en la barra, como las marcas de YouTube: un punto por comentario y una franja si es un rango */
+  /* the comments marked on the bar, like YouTube's markers: one dot per comment and a strip when it is a range */
   #bar .marcas{position:absolute;inset:0;pointer-events:none}
   #bar .bm-pin,#bar .bm-rng{position:absolute;padding:0;border:0;cursor:pointer;pointer-events:auto}
   #bar .bm-pin{top:4px;width:9px;height:9px;border-radius:50%;transform:translateX(-50%);box-shadow:0 0 0 1.5px rgba(0,0,0,.55)}
   #bar .bm-rng{top:7px;height:3px;opacity:.9}
   #bar:hover .bm-rng,#bar.drag .bm-rng{top:6px;height:5px}
   #bar .bm-pin:hover{transform:translateX(-50%) scale(1.3)}
-  /* debajo del video queda solo lo que no está en la barra: la leyenda por persona y las reacciones, si hay */
+  /* below the video only what is not on the bar remains: the per-person legend and the reactions, if any */
   #lanesBox,#tcIn{display:none!important}
   #marks:empty{display:none}
   .crow{display:flex;align-items:center;gap:2px;height:40px}
   .cb{position:relative;display:flex;align-items:center;justify-content:center;width:38px;height:38px;flex:none;border:0;border-radius:50%;background:transparent;color:#fff;cursor:pointer;opacity:.92;transition:opacity .1s}
   .cb:hover{opacity:1}.cb svg{width:22px;height:22px}
   .cb:focus-visible,.spd-btn:focus-visible{outline:2px solid #8574ed;outline-offset:1px}
-  /* etiqueta al pasar el mouse, como en YouTube (el texto sale de data-tip) */
+  /* label on hover, like YouTube (the text comes from data-tip) */
   #ctl [data-tip]::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);background:rgba(28,28,28,.9);color:#fff;font:600 12px 'Bricolage Grotesque',system-ui,sans-serif;padding:5px 9px;border-radius:4px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .1s .25s;z-index:10}
   #ctl [data-tip]:hover::after{opacity:1}
-  #fs[data-tip]::after{left:auto;right:0;transform:none}   /* el último botón: la etiqueta no se sale por la derecha */
-  #pp[data-tip]::after{left:0;transform:none}               /* el primero: no se sale por la izquierda */
-  #ctl .volw.abierto [data-tip]::after,#ctl .spd:hover [data-tip]::after,#ctl .spd.open [data-tip]::after{opacity:0}   /* con el control abierto, la etiqueta sobra */
+  #fs[data-tip]::after{left:auto;right:0;transform:none}   /* the last button: the label does not overflow on the right */
+  #pp[data-tip]::after{left:0;transform:none}               /* the first one: it does not overflow on the left */
+  #ctl .volw.abierto [data-tip]::after,#ctl .spd:hover [data-tip]::after,#ctl .spd.open [data-tip]::after{opacity:0}   /* with the control open, the label is not needed */
   #time{font:500 13px 'Bricolage Grotesque',system-ui,sans-serif;color:#fff;white-space:nowrap;margin-left:6px;font-variant-numeric:tabular-nums}
-  /* volumen como en YouTube: el slider se despliega al costado del ícono. Lo abre y lo cierra el JS (.abierto): queda
-     abierto mientras arrastrás aunque el mouse salga, y un ratito después de irte. */
+  /* YouTube-style volume: the slider unfolds beside the icon. The JS opens and closes it (.abierto): it stays
+     open while you drag even if the mouse leaves, and for a short while after you leave. */
   .volw{display:flex;align-items:center}
   .volpop{display:flex;align-items:center;width:0;overflow:hidden;transition:width .18s ease}
   .volw.abierto .volpop,.volw:focus-within .volpop{width:62px}
@@ -67,10 +67,10 @@
   #vol::-moz-range-progress{height:3px;border-radius:3px;background:#fff}
   #vol::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:#fff}
   @media (prefers-reduced-motion:reduce){.volpop{transition:none}}
-  @media (hover:none){.volpop{display:none}}   /* en el celu el volumen va con los botones del teléfono; el ícono silencia */
+  @media (hover:none){.volpop{display:none}}   /* on the phone the volume goes with the phone buttons; the icon mutes */
   @media (max-width:640px){#time{font-size:12px}#pl .spd-opt{padding:6px 4px;font-size:12px}#pl .spd-opt.on{font-size:14px}
     #pl #cover{gap:10px}#pl #cover .bp{width:64px;height:64px;box-shadow:0 0 0 8px rgba(255,255,255,.22)}#pl #cover .bp svg{width:26px;height:26px;margin-left:4px}}
-  /* velocidad: botón «1×» y un menú en lista como el de YouTube, con ✓ en la velocidad de ahora */
+  /* speed: «1×» button and a list menu like YouTube's, with ✓ on the current speed */
   .spd{position:relative}
   .spd svg{width:15px;height:15px}
   .spd-btn{position:relative;display:flex;align-items:center;justify-content:center;min-width:38px;height:38px;padding:0 8px;border:0;border-radius:19px;background:transparent;color:#fff;font:700 13px 'Bricolage Grotesque',system-ui,sans-serif;cursor:pointer;opacity:.92}
@@ -92,7 +92,7 @@
   .spd-save{font:600 13px 'Bricolage Grotesque',system-ui,sans-serif;color:#fff;text-align:center;padding:5px 6px 2px;white-space:nowrap}
   .spd-pop .spd-save{margin:6px 12px 2px;padding:8px 4px 2px;border-top:1px solid rgba(255,255,255,.12);font-size:12px;color:rgba(255,255,255,.8);text-align:left}
   .spd-save s{color:rgba(255,255,255,.4);font-weight:500;margin-right:6px}
-  /* portada antes de reproducir (como Loom) */
+  /* cover before playing (like Loom) */
   #cover{position:absolute;inset:0;z-index:7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:rgba(0,0,0,.28);cursor:pointer}
   #cover .bp{display:flex;align-items:center;justify-content:center;width:92px;height:92px;border:0;border-radius:50%;background:rgba(255,255,255,.94);box-shadow:0 0 0 12px rgba(255,255,255,.22);color:#121215;cursor:pointer;transition:transform .15s}
   #cover .bp:hover{transform:scale(1.06)}#cover .bp svg{width:36px;height:36px;margin-left:5px}
@@ -101,24 +101,24 @@
   .spd.cov .spd-row{display:none}
   .spd.cov.open .spd-head{display:none}.spd.cov.open .spd-row{display:flex}
   @media (hover:hover){.spd.cov:hover .spd-head{display:none}.spd.cov:hover .spd-row{display:flex}}
-  /* línea de comentarios y contador debajo, alineados con la barra del video */
+  /* comments line and counter below, aligned with the video bar */
   #tlWrap{margin:8px 16px 0}
   #tc{font:500 13px 'Bricolage Grotesque',system-ui,sans-serif;color:#121215}#tcTot{font:400 12px 'Bricolage Grotesque',system-ui,sans-serif;color:#7b798e}
-  /* pantalla completa: video arriba, controles abajo */
+  /* fullscreen: video on top, controls at the bottom */
   #pl:fullscreen,#pl.ventana-completa{display:flex;flex-direction:column;width:100vw!important;height:100dvh;border-radius:0}
   #pl:fullscreen #stage,#pl.ventana-completa #stage{flex:1;min-height:0;display:flex;height:auto!important}
   #pl:fullscreen #v,#pl.ventana-completa #v{max-height:none!important;height:100%!important;width:100%!important;aspect-ratio:auto!important}
-  /* plan B de la pantalla completa: si el navegador no la da (un visor integrado, algunos celulares), el video ocupa toda la ventana */
+  /* fullscreen fallback: if the browser does not grant it (an embedded viewer, some phones), the video fills the whole window */
   #pl.ventana-completa{position:fixed!important;inset:0;z-index:75;margin:0;height:100dvh;box-shadow:none}
   body.con-ventana-completa{overflow:hidden}
   #pl:-webkit-full-screen{display:flex;flex-direction:column;width:100vw!important;height:100dvh;border-radius:0}
   #pl:-webkit-full-screen #stage{flex:1;min-height:0;display:flex;height:auto!important}
   #pl:-webkit-full-screen #v{max-height:none!important;height:100%!important;width:100%!important;aspect-ratio:auto!important}
-  /* color del dibujo */
+  /* drawing color */
   .dc{width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #d7d6e4;cursor:pointer;transition:transform .12s}
   .dc:hover{transform:scale(1.1)}.dc.on{box-shadow:0 0 0 2px #121215}
 
-  /* ===== pantalla de trabajo estilo Frame.io: herramientas | video | comentarios, sin scroll ===== */
+  /* ===== Frame.io-style workspace: tools | video | comments, no scroll ===== */
   #rail{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
   .rb{position:relative;display:flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;border:1px solid #d7d6e4;border-radius:10px;background:#fff;color:#121215;cursor:pointer;transition:background .12s,border-color .12s,color .12s}
   .rb:hover{border-color:#121215}.rb svg{width:19px;height:19px}
@@ -137,14 +137,14 @@
   #ph{position:absolute;top:-2px;bottom:-2px;width:2px;background:#121215;pointer-events:none;z-index:2}
   .hint{font:400 11px 'Bricolage Grotesque',system-ui,sans-serif;color:#7b798e}
   #tlWrap{margin:10px 16px 0}
-  /* timecode centrado debajo del video; los atajos van en una franja propia a todo el ancho del área central
-     (antes copiaban el ancho del video y con un reel vertical se apilaban letra por letra). Se parten solo entre atajos. */
+  /* timecode centered below the video; the shortcuts go on their own strip across the whole central area
+     (they used to copy the video width and with a vertical reel they stacked letter by letter). They only wrap between shortcuts. */
   #tcFila{justify-content:center;white-space:nowrap}#tcTot:empty{display:none}
   #atajos{display:none;align-self:stretch;margin:6px 0 0;padding:0 8px;text-align:center;font:400 11px/16px 'Bricolage Grotesque',system-ui,sans-serif;color:#7b798e;text-wrap:balance}
   #atajos span{white-space:nowrap}
   @media (min-width:768px){#atajos{display:block}}
-  /* 23-11 · «Claude atento» también en la revisión, como en Felia nueva: el mismo switch de Contenido a escala, solo para el dueño.
-     Con lugar al costado del video (compu, video vertical) va abajo a la derecha; si no, a la derecha del contador; angosto, abajo del contador. */
+  /* 23-11 · «Claude atento» also in the review, like in the new Felia: the same switch as Contenido a escala, only for the owner.
+     With room beside the video (computer, vertical video) it goes bottom right; otherwise, to the right of the counter; narrow, below the counter. */
   #tcIn{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
   #tcFila.conAt{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;column-gap:14px;white-space:normal}
   #tcFila.conAt #tcIn{grid-column:2}
@@ -169,13 +169,13 @@
   .atSw i{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(18,18,21,.35);transition:transform .22s cubic-bezier(.3,.7,.4,1)}
   .atSw[aria-checked="true"]{background:#34C759}.atSw[aria-checked="true"] i{transform:translateX(16px)}
   .atSw:focus-visible{outline:2px solid #6c58e6;outline-offset:2px}
-  /* burbuja de duración separada de las velocidades */
+  /* duration bubble separate from the speeds */
   .spd-save{margin-top:6px;align-self:center;padding:4px 12px;border-radius:999px;background:rgba(241,240,247,.1);border:1px solid rgba(241,240,247,.14);font-size:12px}
-  /* vista previa al pasar el mouse por la barra */
+  /* preview when hovering over the bar */
   #bar .tip{display:flex;flex-direction:column;align-items:center;gap:4px}
   #bar .tip canvas{display:none;width:168px;border-radius:4px;background:#000}
   #bar .tip.pv canvas{display:block}
-  /* modales de ayuda */
+  /* help modals */
   .help{position:fixed;inset:0;z-index:80;background:rgba(17,17,17,.45);display:none;align-items:center;justify-content:center;padding:16px}
   .help.on{display:flex}
   .help .box{background:#f4f4f9;border-radius:16px;max-width:440px;width:100%;padding:26px 24px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
@@ -186,13 +186,13 @@
   #title{flex:1 1 320px;min-width:0;margin:0;font:400 26px/1.25 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #title:focus{text-overflow:clip}
   #accion{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;margin-left:auto;min-width:0}
-  /* Anterior · N de M · Siguiente (como Felia nueva): los videos de la misma carpeta, sin volver a la biblioteca */
+  /* Anterior · N de M · Siguiente (like the new Felia): the videos in the same folder, without going back to the library */
   .pcNav{display:flex;align-items:center;gap:8px}.pcNav[hidden]{display:none}
   .pcNav .btn-line{flex:1 1 0;min-width:0;height:36px;padding:0 12px;border-radius:999px;gap:6px;font-size:13.5px;white-space:nowrap}
   .pcNav .btn-line span{font-size:18px;line-height:1;margin-top:-2px}
   .pcNav .btn-line:disabled{opacity:.45;cursor:default}.pcNav .btn-line:disabled:hover{border-color:#d7d6e4}
   .pcNavPos{flex:none;font:500 11.5px 'Bricolage Grotesque',system-ui,sans-serif;color:#7b798e;white-space:nowrap}
-  /* encabezado en el celu: con el ☰ entran todos los botones en una línea ("Copiar link" no se parte) */
+  /* header on the phone: with the ☰ all buttons fit in one line ("Copiar link" does not wrap) */
   @media (max-width:640px){header>div{padding-left:16px!important;padding-right:16px!important}#copy{white-space:nowrap}}
   @media (max-width:380px){header>div{gap:6px!important}header>div>a img{height:20px!important}#copy,#dl{padding-left:10px;padding-right:10px}}
   @media (max-width:340px){.mlBtn:not([hidden])+a img{display:none}}
@@ -216,7 +216,7 @@
   }
   @media (max-width:1023px){#barra{margin-bottom:10px}#title{flex-basis:100%;font-size:22px}#barra2{order:2;margin-top:14px}#work{display:flex;flex-direction:column;padding:16px 16px 0}#center{order:1}#rail{order:2;margin:12px 0 0}#side{order:3;margin-top:20px}}
 
-  /* ventanita del comentario anclado (como Frame.io, pero solo texto) */
+  /* pinned comment popup (like Frame.io, but text only) */
   #pinPop{position:absolute;z-index:8;width:min(340px,calc(100% - 24px));background:#19181d;color:#f1f0f7;border:1px solid rgba(241,240,247,.12);border-radius:14px;padding:12px;box-shadow:0 18px 40px rgba(0,0,0,.45)}
   #pinPop .pp-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
   #pinPop .pp-tc{font:600 12px 'Bricolage Grotesque',system-ui,sans-serif;color:#f5c542;background:rgba(245,197,66,.14);padding:3px 8px;border-radius:6px}
@@ -227,23 +227,23 @@
   #pinPop .pp-act .h{font:400 11px 'Bricolage Grotesque',system-ui,sans-serif;color:rgba(241,240,247,.4);margin-right:auto;white-space:nowrap}
   #pinPop button{border:0;border-radius:8px;padding:7px 12px;font:500 13px 'Bricolage Grotesque',system-ui,sans-serif;cursor:pointer}
   #popCancel{background:rgba(241,240,247,.1);color:#f1f0f7}#popSend{background:#f1f0f7;color:#121215}
-  /* bien / mal (lo que aprende Claude) */
+  /* good / bad (what Claude learns) */
   .vd{border:1px solid #d7d6e4;border-radius:999px;padding:3px 10px;font:500 12px 'Bricolage Grotesque',system-ui,sans-serif;background:#fff;cursor:pointer}
   .vd[data-v=bien].on{background:#DCFCE7;border-color:#22C55E;color:#15803D}.vd[data-v=mal].on{background:#FEE2E2;border-color:#EF4444;color:#B91C1C}
   .vb{display:inline-block;border-radius:5px;padding:1px 6px;font:600 10px 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:.04em}
   .vb.bien{background:#DCFCE7;color:#15803D}.vb.mal{background:#FEE2E2;color:#B91C1C}
 
-  /* ===== rediseño 18-11 (estilo Loom): arriba solo título y link; estado, skill y copiar en "Para Claude"; pestañas; ajustes; ayudas ===== */
+  /* ===== redesign 18-11 (Loom style): on top only title and link; status, skill and copy in "Para Claude"; tabs; settings; tips ===== */
   @media (min-width:1024px){#work{grid-template-rows:auto minmax(0,1fr)}#rail{grid-row:2}#center{grid-row:2}#side{grid-row:1/3}}
   #rail[hidden]{display:none}
-  /* menú ⋯ del encabezado */
+  /* header ⋯ menu */
   .more{position:relative}
   .moreBtn{width:38px;height:38px;padding:0!important}.moreBtn svg{width:18px;height:18px}
   .moreMenu{position:absolute;right:0;top:calc(100% + 10px);z-index:30;display:flex;flex-direction:column;gap:2px;min-width:240px;padding:8px;border:1px solid #d7d6e4;border-radius:16px;background:#fff;box-shadow:0 18px 44px rgba(18,18,21,.16)}
   .mi{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;border:0;border-radius:10px;background:none;font:500 14px 'Bricolage Grotesque',system-ui,sans-serif;color:#121215;text-align:left;cursor:pointer}
   .mi:hover{background:#f1f0f7}.mi svg{width:17px;height:17px;flex:none}
   .miDel{color:#B91C1C}.miDel:hover{background:#FEE2E2}
-  /* tarjeta "Para Claude" */
+  /* "Para Claude" card */
   #pc{flex:none;display:flex;flex-direction:column;gap:14px;padding:20px 20px 22px;border-bottom:1px solid #d7d6e4}
   .pcFila{display:flex;align-items:stretch;gap:10px}
   .stSel{position:relative;flex:1;min-width:0}
@@ -265,14 +265,14 @@
   .pcCopy>span:first-child{white-space:nowrap}
   @media (max-width:400px){.pcCopy{gap:8px;padding:0 12px;font-size:14.5px}.pcN{padding:3px 7px;font-size:11px}}
   .pcN{padding:3px 9px;border-radius:999px;background:rgba(241,240,247,.16);font:500 12px 'Bricolage Grotesque',system-ui,sans-serif;white-space:nowrap}.pcN:empty{display:none}
-  /* los comentarios de Claude: en la misma lista que los demás, con brillo naranja */
+  /* Claude's comments: in the same list as the others, with an orange glow */
   #cl .card.ccl{border-color:#f5c27a;background:linear-gradient(90deg,#fff6ea,#fff 70%);position:relative;overflow:hidden}
   #cl .card.ccl::after{content:"";position:absolute;top:0;bottom:0;left:-45%;width:35%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.75),transparent);transform:skewX(-14deg);animation:ckBrillo 7s ease-in-out infinite;pointer-events:none}
   @keyframes ckBrillo{0%,72%{left:-45%}100%{left:145%}}
   #cl .card.ccl .nm{color:#b4541a;font-weight:600}
   @media (prefers-reduced-motion:reduce){#cl .card.ccl::after{animation:none}}
-  /* pestañas del panel */
-  /* 19-11: franja más oscura para que pestañas y filtros se distingan del resto del panel */
+  /* panel tabs */
+  /* 19-11: darker strip so tabs and filters stand out from the rest of the panel */
   .tabs{flex:none;display:flex;align-items:center;gap:4px;padding:12px 14px 6px;background:#dad9e8}
   .tab{position:relative;display:flex;align-items:center;gap:7px;padding:9px 14px;border:0;border-radius:10px;background:none;font:500 14px 'Bricolage Grotesque',system-ui,sans-serif;color:#5b5a6d;white-space:nowrap;cursor:pointer;transition:background .15s,color .15s}
   .tab:hover{color:#121215;background:rgba(255,255,255,.45)}
@@ -283,7 +283,7 @@
   .pane{display:flex;flex-direction:column;flex:1;min-height:0}
   .comClosed{flex:none;margin:0;padding:22px 20px;border-top:1px solid #d7d6e4;font-size:14px;color:#7b798e;text-align:center}
   #composer.min .cxRow{display:none}
-  /* cabecera de cada comentario: con rango, "Repetir" y el timecode bajan a otra línea en vez de partirse */
+  /* header of each comment: with a range, "Repetir" and the timecode move to another line instead of wrapping */
   .card>div:first-child{flex-wrap:wrap;row-gap:6px}.card .lp,.card .ts{white-space:nowrap}
   .tabN{background:#dad9e8 !important}
   .ownOff{margin:0 0 2px;font:500 11px 'Bricolage Grotesque',system-ui,sans-serif;color:#7b798e;text-transform:none;letter-spacing:0}
@@ -291,7 +291,7 @@
   .txHead{flex:none;display:flex;align-items:center;gap:8px;min-height:54px;padding:10px 16px;border-bottom:1px solid #d7d6e4}
   .txHead .hint{flex:1;min-width:0;margin-right:auto}.txHead .btn-line{flex:none;white-space:nowrap}
   #tx{flex:1;min-height:120px;overflow-y:auto;padding:8px;font-size:14.5px;line-height:1.55}
-  /* ajustes: interruptores tipo iPhone */
+  /* settings: iPhone-style switches */
   #paneAj{overflow-y:auto;padding:22px 20px 28px}
   .ajFila{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px 0;border-bottom:1px solid #e7e6f0;font-size:14.5px;cursor:pointer}
   .ajFila.ult{border-bottom:0}
@@ -301,9 +301,9 @@
   .ajLib{display:flex;flex-direction:column;gap:14px;margin-top:14px}
   .ajLib .btn-line{height:42px;border-radius:10px}
   @media (max-width:1023px){#side{max-height:none!important}#cl{max-height:60svh}#tx{max-height:60svh}}
-  /* compus con poca altura (notebooks): "Para Claude" un poco más compacta para que entren más comentarios */
+  /* computers with little height (notebooks): "Para Claude" a bit more compact so more comments fit */
   @media (min-width:1024px) and (max-height:820px){#pc{gap:10px;padding:14px 18px 16px}.stBtn,.pcSkill select{height:38px}.pcNav .btn-line{height:32px}.pcCopy{min-height:44px}.tab{padding:8px 12px}}
-  /* ayudas de la primera vez: una sola cosa señalada, poco texto, mucho aire, un botón */
+  /* first-time tips: a single thing pointed at, little text, lots of air, one button */
   #coachBg{position:fixed;inset:0;z-index:90}
   #coachRing{position:fixed;z-index:91;border-radius:16px;pointer-events:none;box-shadow:0 0 0 3px #f1f0f7,0 0 0 9999px rgba(18,18,21,.42);transition:left .2s,top .2s,width .2s,height .2s}
   #coach{position:fixed;z-index:92;width:min(300px,calc(100vw - 32px));padding:30px 28px 26px;border-radius:20px;background:#121215;color:#f1f0f7;box-shadow:0 24px 60px rgba(0,0,0,.35);animation:coIn .22s ease-out}
@@ -317,12 +317,12 @@
 <body class="min-h-screen">
 <header class="sticky top-0 z-20 border-b border-line bg-paper/90 backdrop-blur">
   <div class="mx-auto flex max-w-[1500px] items-center gap-2 px-5 py-3 md:px-8">
-    <!-- menú ☰ (solo el dueño): Biblioteca, Guiones, Contenido a escala y volver a la carpeta. Lo arma menu.js -->
+    <!-- ☰ menu (owner only): Biblioteca, Guiones, Contenido a escala and back to the folder. menu.js builds it -->
     <button class="mlBtn" id="mlBtn" type="button" hidden></button>
     <a href="/" class="mr-auto"><img src="/logo.svg" alt="felia" class="h-6"></a>
     <button class="btn-line" id="dl"><svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg><span class="hidden sm:inline">Descargar</span></button>
     <button class="btn-ink" id="copy"><svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Copiar link</button>
-    <!-- lo que se usa poco (publicar, borrar) va en el menú ⋯ ; solo para el dueño -->
+    <!-- what is rarely used (publish, delete) goes in the ⋯ menu; owner only -->
     <div class="more" id="moreBox" hidden>
       <button class="btn-line moreBtn" id="more" aria-label="Más opciones" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
       <div class="moreMenu" id="moreMenu" role="menu" hidden>
@@ -379,7 +379,7 @@
       </div>
     </div>
 
-    <!-- una línea por persona, alineadas con la barra del video; más de 5 personas: scroll -->
+    <!-- one line per person, aligned with the video bar; more than 5 people: scroll -->
     <div id="tlWrap">
       <div id="legend"></div>
       <div id="lanesBox"><div id="lanes"></div><div id="ph"></div></div>
@@ -390,7 +390,7 @@
     <p id="atajos" class="hint"><span>Q entrada</span> · <span>E salida</span> · <span>W bien/mal</span> · <span>A S D</span> · <span>? atajos</span></p>
   </div>
   <aside id="side" class="flex h-fit max-h-[calc(100svh-110px)] flex-col rounded-xl border border-line bg-white shadow-card lg:sticky lg:top-[84px]">
-    <!-- solo el dueño: lo que necesita Claude, junto y a mano -->
+    <!-- owner only: what Claude needs, together and at hand -->
     <section id="pc" hidden aria-label="Para Claude">
       <p class="label">Para Claude</p>
       <div class="pcFila">
@@ -405,7 +405,7 @@
           </div>
         </div>
       </div>
-      <!-- moverse por los videos de la misma carpeta (o los que abriste desde la biblioteca), en el orden de la biblioteca -->
+      <!-- move through the videos in the same folder (or the ones you opened from the library), in the library order -->
       <nav class="pcNav" id="navBox" aria-label="Otros videos de la carpeta" hidden>
         <button class="btn-line" id="prevBtn" type="button" aria-keyshortcuts="[ Shift+ArrowLeft"><span aria-hidden="true">‹</span>Anterior</button>
         <span id="navPos" class="pcNavPos"></span>
@@ -445,7 +445,7 @@
       <div class="txHead"><span class="hint">Tocá una frase para ir a ese momento</span><button id="txGo" hidden class="btn-line py-1.5 text-xs">Transcribir</button><button id="txCopy" hidden class="btn-line py-1.5 text-xs">Copiar texto</button></div>
       <div id="tx"></div>
     </div>
-    <!-- solo el dueño: qué pueden hacer los demás con este video -->
+    <!-- owner only: what others can do with this video -->
     <div class="pane" id="paneAj" role="tabpanel" hidden>
       <p class="label">Para los demás</p>
       <label class="ajFila"><span>Mostrar la transcripción</span><span class="sw"><input type="checkbox" data-aj="tx" checked><span></span></span></label>
@@ -466,10 +466,10 @@
       <div id="react" class="flex flex-wrap gap-2"></div>
     </div>
 </div>
-<!-- ayuda de la primera vez (como Loom): señala una sola cosa, título corto + una línea, un botón -->
+<!-- first-time tip (like Loom): points at a single thing, short title + one line, one button -->
 <div id="coachBg" hidden></div><div id="coachRing" hidden></div>
 <div id="coach" role="dialog" aria-modal="false" aria-labelledby="coT" hidden><i class="coArrow"></i><h2 id="coT"></h2><p id="coP"></p><button id="coOk">Entendido</button></div>
-<!-- atajos: los mismos que Felia nueva (J K L e I siguen andando, pero no se muestran) -->
+<!-- shortcuts: the same as the new Felia (J K L and I still work, but are not shown) -->
 <div class="help" id="keysBox"><div class="box" role="dialog" aria-modal="true" aria-labelledby="keysH">
   <p class="label">Atajos de teclado</p><h2 id="keysH" class="mt-1 font-serif text-3xl">Más rápido con el teclado</h2>
   <div class="kgrid">
@@ -492,20 +492,20 @@
 const VID="{{VID}}", $=s=>document.querySelector(s), v=$("#v"), tok=localStorage.getItem("felia_token")||"";
 const fmt=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,"0")}`;
 const toast=t=>{const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2500)};
-const EMO=["👍","❤️","😂","🔥","👏","🤯"], PAL=["#8B5CF6","#F97316","#0EA5E9","#EC4899","#EAB308","#14B8A6","#EF4444","#6366F1"];
+const EMOJIS=["👍","❤️","😂","🔥","👏","🤯"], PALETTE=["#8B5CF6","#F97316","#0EA5E9","#EC4899","#EAB308","#14B8A6","#EF4444","#6366F1"];
 let meta={}, FPS=30, sel=null, tool=null;
-// ajustes del video (los elige el dueño): transcripción visible, comentarios abiertos, descargar. Si faltan, todo permitido.
-function AJ(){const a=meta.ajustes||{};return{tx:a.tx!==false,com:a.com!==false,dl:a.dl!==false}}
-function puedeComentar(){return !!tok||AJ().com}
+// video settings (chosen by the owner): visible transcript, open comments, download. When missing, everything is allowed.
+function shareSettings(){const a=meta.ajustes||{};return{tx:a.tx!==false,com:a.com!==false,dl:a.dl!==false}}
+function canComment(){return !!tok||shareSettings().com}
 const SH=[1,1.2,1.5,1.7,2,2.5];let shDir=0,shLvl=0,revRaf=null,revT=0,revLast=0,revBusy=false;   // J/L
 const draft={draw:[],tin:null,tout:null,pin:null,verdict:null};let editing=null;
-const TC=s=>{s=Math.max(0,s||0);const f=Math.floor((s%1)*FPS+1e-6),t=Math.floor(s);return [Math.floor(t/3600),Math.floor(t/60)%60,t%60,f].map(n=>String(n).padStart(2,"0")).join(":")};
-const ini=n=>String(n||"").trim().split(/\s+/).map(w=>w[0]||"").slice(0,2).join("").toUpperCase();
-const myColor=()=>{const n=($("#name").value||"").trim().toLowerCase(),c=meta.colors||{};if(c[n])return c[n];if(n&&n===String(window.FELIA_OWNER||"").toLowerCase())return"#22C55E";const used=new Set(Object.values(c));return PAL.find(x=>!used.has(x))||PAL[0]};
-// WebM sin duración: forzar el cálculo
+const timecode=s=>{s=Math.max(0,s||0);const f=Math.floor((s%1)*FPS+1e-6),t=Math.floor(s);return [Math.floor(t/3600),Math.floor(t/60)%60,t%60,f].map(n=>String(n).padStart(2,"0")).join(":")};
+const initials=n=>String(n||"").trim().split(/\s+/).map(w=>w[0]||"").slice(0,2).join("").toUpperCase();
+const myColor=()=>{const n=($("#name").value||"").trim().toLowerCase(),c=meta.colors||{};if(c[n])return c[n];if(n&&n===String(window.FELIA_OWNER||"").toLowerCase())return"#22C55E";const used=new Set(Object.values(c));return PALETTE.find(x=>!used.has(x))||PALETTE[0]};
+// WebM without duration: force the computation
 v.addEventListener("loadedmetadata",()=>{if(v.duration===Infinity){const back=()=>{v.removeEventListener("timeupdate",back);v.currentTime=0;paint()};v.addEventListener("timeupdate",back);v.currentTime=1e7}ink()});
 const dur=()=>(isFinite(v.duration)&&v.duration)||meta.duration||0;
-// el reproductor toma la forma exacta del video (sin franjas negras), entra entero en la pantalla y no cambia con el zoom
+// the player takes the exact shape of the video (no black bars), fits whole on the screen and does not change with zoom
 let AR=+"{{AR}}"||16/9;
 function fitPlayer(){if(document.fullscreenElement||document.webkitFullscreenElement||$("#pl").classList.contains("ventana-completa"))return;const pl=$("#pl"),st=$("#stage"),c=$("#center"),desk=matchMedia("(min-width:1024px)").matches;
   const ar=(v.videoWidth&&v.videoHeight)?v.videoWidth/v.videoHeight:AR,maxW=c.clientWidth,lb=$("#loopBar"),at=$("#atajos");
@@ -513,13 +513,13 @@ function fitPlayer(){if(document.fullscreenElement||document.webkitFullscreenEle
   let w=maxW,h=w/ar;if(h>maxH){h=Math.max(140,maxH);w=h*ar}w=Math.floor(Math.min(w,maxW));h=Math.round(w/ar);
   pl.style.width=w+"px";st.style.height=h+"px";$("#tlWrap").style.width=Math.max(0,w-32)+"px";$("#tlWrap").style.margin="10px auto 0";lb.style.width=w+"px";ink()}
 new ResizeObserver(()=>fitPlayer()).observe(document.querySelector("#center"));
-document.fonts?.ready?.then(()=>fitPlayer());   // con la letra ya cargada, la franja de atajos puede ocupar una línea menos
-async function load(){meta=await (await fetch(`/api/meta/${VID}`)).json();FPS=meta.fps||(meta.type==="video/mp4"&&!meta.cam?25:30);if(meta.w&&meta.h){AR=meta.w/meta.h;fitPlayer()}render();folderBox();setTimeout(coSiguiente,900);
+document.fonts?.ready?.then(()=>fitPlayer());   // with the font already loaded, the shortcuts strip may take one line less
+async function load(){meta=await (await fetch(`/api/meta/${VID}`)).json();FPS=meta.fps||(meta.type==="video/mp4"&&!meta.cam?25:30);if(meta.w&&meta.h){AR=meta.w/meta.h;fitPlayer()}render();folderBox();setTimeout(nextCoachTip,900);
   if(meta.cam){const c=$("#c"),b=$("#bub");c.src=`/cam/${VID}`;b.hidden=false;b.style.width={S:"14%",M:"20%",L:"28%"}[meta.camSize||"M"];
     const sync=()=>{if(Math.abs(c.currentTime-v.currentTime)>0.2)c.currentTime=v.currentTime};
     v.addEventListener("play",()=>{sync();c.play().catch(()=>{})});v.addEventListener("pause",()=>c.pause());v.addEventListener("seeked",sync);v.addEventListener("ratechange",()=>c.playbackRate=v.playbackRate);setInterval(()=>{if(!v.paused)sync()},700);}}
 
-// ---------- capa de dibujo (coordenadas 0-1 del cuadro real del video) ----------
+// ---------- drawing layer (0-1 coordinates of the real video frame) ----------
 const ink=()=>{const svg=$("#ink"),pl=$("#pl"),W=v.clientWidth,H=v.clientHeight,vr=(v.videoWidth/v.videoHeight)||16/9;
   let w=W,h=W/vr;if(h>H){h=H;w=H*vr}const x=(W-w)/2,y=(H-h)/2;Object.assign(svg.style,{left:x+"px",top:y+"px",width:w+"px",height:h+"px"});svg.setAttribute("viewBox",`0 0 ${w} ${h}`);svg._w=w;svg._h=h;paint()};
 addEventListener("resize",ink);document.addEventListener("fullscreenchange",()=>setTimeout(ink,50));
@@ -530,9 +530,9 @@ function shapeEl(s,w,h){const g=document.createElementNS(NS,"g"),sw=Math.max(2.5
   if(s.tool==="pen"&&s.pts&&s.pts.length)add("polyline",{points:s.pts.map(p=>P(...p).join(",")).join(" "),fill:"none",stroke:col,"stroke-width":sw,"stroke-linecap":"round","stroke-linejoin":"round"});
   if(s.tool==="rect"){const[a,b]=P(Math.min(s.x1,s.x2),Math.min(s.y1,s.y2)),[c,d]=P(Math.max(s.x1,s.x2),Math.max(s.y1,s.y2));add("rect",{x:a,y:b,width:c-a,height:d-b,fill:"none",stroke:col,"stroke-width":sw,rx:3})}
   if(s.tool==="ellipse"){const[a,b]=P(s.x1,s.y1),[c,d]=P(s.x2,s.y2);add("ellipse",{cx:(a+c)/2,cy:(b+d)/2,rx:Math.abs(c-a)/2,ry:Math.abs(d-b)/2,fill:"none",stroke:col,"stroke-width":sw})}
-  if(s.tool==="arrow"){const[a,b]=P(s.x1,s.y1),[c,d]=P(s.x2,s.y2),an=Math.atan2(d-b,c-a),L=Math.max(14,w*0.022);
+  if(s.tool==="arrow"){const[a,b]=P(s.x1,s.y1),[c,d]=P(s.x2,s.y2),angle=Math.atan2(d-b,c-a),L=Math.max(14,w*0.022);
     add("line",{x1:a,y1:b,x2:c,y2:d,stroke:col,"stroke-width":sw,"stroke-linecap":"round"});
-    add("polygon",{points:`${c},${d} ${c-L*Math.cos(an-0.45)},${d-L*Math.sin(an-0.45)} ${c-L*Math.cos(an+0.45)},${d-L*Math.sin(an+0.45)}`,fill:col})}
+    add("polygon",{points:`${c},${d} ${c-L*Math.cos(angle-0.45)},${d-L*Math.sin(angle-0.45)} ${c-L*Math.cos(angle+0.45)},${d-L*Math.sin(angle+0.45)}`,fill:col})}
   if(s.tool==="text"){const[a,b]=P(s.x1,s.y1),fs=Math.max(14,h*0.045);const t=add("text",{x:a,y:b,fill:col,"font-size":fs,"font-weight":"700","font-family":"'Bricolage Grotesque',system-ui,sans-serif",stroke:"#000","stroke-width":fs*0.08,"paint-order":"stroke"});t.textContent=s.text||""}
   return g}
 function pinEl(p,w,h,col,label){const g=document.createElementNS(NS,"g"),x=p.x*w,y=p.y*h,r=13;g.setAttribute("transform",`translate(${x},${y})`);
@@ -541,12 +541,12 @@ function pinEl(p,w,h,col,label){const g=document.createElementNS(NS,"g"),x=p.x*w
   const t=a("text",{x:0,y:-r*1.9+4,"text-anchor":"middle",fill:"#fff","font-size":11,"font-weight":"700","font-family":"'Bricolage Grotesque',system-ui,sans-serif"});t.textContent=label||"";return g}
 const isActive=c=>{const t=v.currentTime;if(c.out!=null)return t>=c.t-0.02&&t<=c.out+0.02;return Math.abs(t-c.t)<0.35||(sel===c.id&&v.paused)};
 function paint(){const svg=$("#ink");if(!svg._w)return;svg.innerHTML="";const w=svg._w,h=svg._h;
-  const act=(meta.comments||[]).filter(c=>isActive(c)&&passes(c)&&c.id!==editing);
-  act.filter(c=>c.draw&&c.draw.length).forEach(c=>c.draw.forEach(s=>svg.appendChild(shapeEl(s,w,h))));
+  const activeComments=(meta.comments||[]).filter(c=>isActive(c)&&passes(c)&&c.id!==editing);
+  activeComments.filter(c=>c.draw&&c.draw.length).forEach(c=>c.draw.forEach(s=>svg.appendChild(shapeEl(s,w,h))));
   draft.draw.forEach(s=>svg.appendChild(shapeEl(s,w,h)));
-  act.filter(c=>c.pin).forEach(c=>svg.appendChild(pinEl(c.pin,w,h,c.color||"#121215",ini(c.name))));
+  activeComments.filter(c=>c.pin).forEach(c=>svg.appendChild(pinEl(c.pin,w,h,c.color||"#121215",initials(c.name))));
 
-  if(draft.pin)svg.appendChild(pinEl(draft.pin,w,h,myColor(),ini($("#name").value||"?")));
+  if(draft.pin)svg.appendChild(pinEl(draft.pin,w,h,myColor(),initials($("#name").value||"?")));
   let first=null;document.querySelectorAll(".card").forEach(e=>{const c=(meta.comments||[]).find(x=>x.id===e.dataset.id),on=!!c&&(sel===c.id||(!v.paused&&isActive(c)));e.classList.toggle("sel",on);if(on&&!first)first=e});
   if(first&&!v.paused&&!clHover&&first!==lastAuto){lastAuto=first;const cl=$("#cl"),r=first.getBoundingClientRect(),cr=cl.getBoundingClientRect();if(r.top<cr.top||r.bottom>cr.bottom)cl.scrollTo({top:cl.scrollTop+r.top-cr.top-12,behavior:"smooth"})}}
 let clHover=false,lastAuto=null;
@@ -560,26 +560,26 @@ $("#ink").addEventListener("pointermove",e=>{if(!cur)return;const[x,y]=rel(e);if
 $("#ink").addEventListener("pointerup",()=>{cur=null;upd()});
 function openHelp(id){$("#"+id).classList.add("on")}
 document.querySelectorAll(".help").forEach(h=>{h.onclick=e=>{if(e.target===h||e.target.hasAttribute("data-close"))h.classList.remove("on")}});
-// con los comentarios cerrados, quien no es el dueño no puede dibujar (los dibujos son comentarios)
-function setTool(t){if(t&&!puedeComentar())return;if(t)coMarcar("felia_tip_tools");tool=t;document.querySelectorAll(".tool").forEach(x=>x.classList.toggle("on",x.dataset.t===tool));$("#ink").classList.toggle("on",!!tool);if(tool){v.pause();uncover()}dcPaint()}
+// with comments closed, whoever is not the owner cannot draw (drawings are comments)
+function setTool(t){if(t&&!canComment())return;if(t)markCoachSeen("felia_tip_tools");tool=t;document.querySelectorAll(".tool").forEach(x=>x.classList.toggle("on",x.dataset.t===tool));$("#ink").classList.toggle("on",!!tool);if(tool){v.pause();uncover()}dcPaint()}
 document.querySelectorAll(".tool").forEach(b=>b.onclick=()=>setTool(tool===b.dataset.t?null:b.dataset.t));
-// color del dibujo: rojo por defecto, verde opcional (se recuerda en este navegador)
+// drawing color: red by default, green optional (remembered in this browser)
 let drawColor=(()=>{try{return localStorage.getItem("felia_draw_color")||"#EF4444"}catch(e){return"#EF4444"}})();
 const xhair=c=>{const e=encodeURIComponent(c);return `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='26' height='26'><g stroke-linecap='round'><path d='M13 3v7M13 16v7M3 13h7M16 13h7' stroke='white' stroke-width='4'/><path d='M13 3v7M13 16v7M3 13h7M16 13h7' stroke='${e}' stroke-width='2'/></g></svg>") 13 13, crosshair`};
 function dcPaint(){document.querySelectorAll(".dc").forEach(b=>b.classList.toggle("on",b.dataset.c===drawColor));$("#ink").style.cursor=tool?xhair(drawColor):""}
 document.querySelectorAll(".dc").forEach(b=>{b.style.background=b.dataset.c;b.onclick=()=>{drawColor=b.dataset.c;try{localStorage.setItem("felia_draw_color",drawColor)}catch(e){}dcPaint()}});
 function uncover(){$("#cover").hidden=true}
 const undo=()=>{if(draft.draw.length)draft.draw.pop();else draft.pin=null;paint();upd()};
-$("#undo").onclick=undo;$("#clr").onclick=()=>{draft.draw=[];draft.pin=null;paint();upd()};$("#keys").onclick=()=>abrirAtajos();
+$("#undo").onclick=undo;$("#clr").onclick=()=>{draft.draw=[];draft.pin=null;paint();upd()};$("#keys").onclick=()=>openShortcuts();
 
 
-// ---------- comentario anclado: ventanita junto al pin, solo texto ----------
+// ---------- pinned comment: popup next to the pin, text only ----------
 let popPrev=null;
-function openPop(){const P=$("#pinPop"),svg=$("#ink"),st=$("#stage");P.hidden=false;$("#popTc").textContent=TC(draft.tin??v.currentTime);
-  const nm=($("#name").value||"").trim();$("#popName").hidden=!!nm;$("#popTxt").value="";
+function openPop(){const P=$("#pinPop"),svg=$("#ink"),st=$("#stage");P.hidden=false;$("#popTc").textContent=timecode(draft.tin??v.currentTime);
+  const typedName=($("#name").value||"").trim();$("#popName").hidden=!!typedName;$("#popTxt").value="";
   const sx=parseFloat(svg.style.left)||0,sy=parseFloat(svg.style.top)||0,px=sx+draft.pin.x*svg._w,py=sy+draft.pin.y*svg._h,W=st.clientWidth,H=st.clientHeight,pw=P.offsetWidth,ph=P.offsetHeight;
   let left=px+22,top=py-ph/2;if(left+pw>W-12)left=px-22-pw;left=Math.max(12,Math.min(W-pw-12,left));top=Math.max(12,Math.min(H-ph-12,top));
-  P.style.left=left+"px";P.style.top=top+"px";setTimeout(()=>(nm?$("#popTxt"):$("#popName")).focus(),0)}
+  P.style.left=left+"px";P.style.top=top+"px";setTimeout(()=>(typedName?$("#popTxt"):$("#popName")).focus(),0)}
 function closePop(keep){$("#pinPop").hidden=true;if(!keep){draft.pin=null;draft.tin=popPrev;popPrev=null;paint();upd()}}
 async function sendPop(){const name=(($("#popName").hidden?$("#name").value:$("#popName").value)||"").trim(),text=$("#popTxt").value.trim();
   if(!name)return toast("Poné tu nombre");if(!text)return toast("Escribí el comentario");
@@ -591,180 +591,180 @@ $("#popCancel").onclick=()=>closePop();$("#popSend").onclick=sendPop;
 $("#popTxt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendPop()}else if(e.key==="Escape"){e.preventDefault();closePop()}});
 $("#popName").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("#popTxt").focus()}else if(e.key==="Escape")closePop()});
 $("#pinPop").addEventListener("pointerdown",e=>e.stopPropagation());
-// bien / mal
+// good / bad
 document.querySelectorAll(".vd").forEach(b=>b.onclick=()=>{draft.verdict=draft.verdict===b.dataset.v?null:b.dataset.v;vdPaint()});
 function vdPaint(){document.querySelectorAll(".vd").forEach(b=>b.classList.toggle("on",b.dataset.v===draft.verdict))}
-// ---------- línea de tiempo con rangos y pines ----------
-// 19-11: sin la fila de filtros («Solo pendientes» / «Todas las personas», se sacó): se ven todos; solo la leyenda de la línea de tiempo oculta personas
+// ---------- timeline with ranges and pins ----------
+// 19-11: without the filters row («Solo pendientes» / «Todas las personas», removed): everything shows; only the timeline legend hides people
 const passes=c=>!(typeof laneOff!=="undefined"&&laneOff.has(c.name));
-let laneOff=new Set();   // personas ocultas desde la leyenda
+let laneOff=new Set();   // people hidden from the legend
 function marks(){const d=dur();if(!d)return;const all=(meta.comments||[]).filter(passes),me=($("#name").value||"").trim();
   const people=[...new Set((meta.comments||[]).map(c=>c.name))];if(draft.tin!=null&&me&&!people.includes(me))people.push(me);
-  const lanes=$("#lanes");lanes.innerHTML="";const lg=$("#legend");lg.innerHTML="";
+  const lanes=$("#lanes");lanes.innerHTML="";const legend=$("#legend");legend.innerHTML="";
   const col=n=>(meta.colors||{})[n.trim().toLowerCase()]||(n===me?myColor():"#121215");
-  (people.length?people:[""]).forEach(n=>{const ln=document.createElement("div");ln.className="lane";if(n)ln.title=n;lanes.appendChild(ln);
+  (people.length?people:[""]).forEach(n=>{const lane=document.createElement("div");lane.className="lane";if(n)lane.title=n;lanes.appendChild(lane);
     if(n){const b=document.createElement("button");b.innerHTML=`<i style="background:${col(n)}"></i><span></span>`;b.lastChild.textContent=n;b.classList.toggle("off",laneOff.has(n));
-      b.title="Mostrar u ocultar los comentarios de "+n;b.onclick=e=>{e.stopPropagation();laneOff.has(n)?laneOff.delete(n):laneOff.add(n);render()};lg.appendChild(b)}
+      b.title="Mostrar u ocultar los comentarios de "+n;b.onclick=e=>{e.stopPropagation();laneOff.has(n)?laneOff.delete(n):laneOff.add(n);render()};legend.appendChild(b)}
     all.filter(c=>c.name===n).forEach(c=>{const e=document.createElement("div");e.style.background=c.color||"#121215";
       if(c.out!=null){e.className="rng";e.style.left=c.t/d*100+"%";e.style.width=Math.max(0.6,(c.out-c.t)/d*100)+"%"}else{e.className="pin";e.style.left=c.t/d*100+"%"}
-      e.title=`${c.name}: ${c.text||"(dibujo)"}`;e.onclick=ev=>{ev.stopPropagation();go(c)};ln.appendChild(e)});
-    if(draft.tin!=null&&(n===me||(!me&&!people.length))){const e=document.createElement("div");e.className="rng";e.style.background=myColor();e.style.opacity=.45;e.style.left=draft.tin/d*100+"%";e.style.width=Math.max(0.4,((draft.tout??draft.tin)-draft.tin)/d*100)+"%";ln.appendChild(e)}});
-  lg.hidden=!people.length;
-  // las mismas marcas en la barra del video (al tocar una, va a ese comentario)
-  const enBarra=$("#bar .marcas");enBarra.innerHTML="";
-  const marca=(c,clase,color,alfa)=>{const e=document.createElement("button");e.type="button";e.className=clase;e.style.background=color;e.style.left=c.t/d*100+"%";
-    if(clase==="bm-rng")e.style.width=Math.max(0.6,((c.out??c.t)-c.t)/d*100)+"%";if(alfa)e.style.opacity=alfa;return e};
-  all.forEach(c=>{const e=marca(c,c.out!=null?"bm-rng":"bm-pin",c.color||"#f1f0f7");e.title=`${c.name}: ${c.text||"(dibujo)"}`;e.setAttribute("aria-label",e.title);
-    e.addEventListener("pointerdown",ev=>ev.stopPropagation());e.onclick=ev=>{ev.stopPropagation();go(c)};enBarra.appendChild(e)});
-  if(draft.tin!=null){const e=marca({t:draft.tin,out:draft.tout??draft.tin},"bm-rng",myColor(),.55);e.tabIndex=-1;e.style.pointerEvents="none";enBarra.appendChild(e)}
-  const mk=$("#marks");mk.innerHTML="";(meta.rx||[]).forEach(r=>{const s=document.createElement("span");s.className="mk";s.textContent=r.e;s.style.left=Math.min(100,r.t/d*100)+"%";s.onclick=()=>{v.currentTime=r.t};mk.appendChild(s)})}
+      e.title=`${c.name}: ${c.text||"(dibujo)"}`;e.onclick=ev=>{ev.stopPropagation();go(c)};lane.appendChild(e)});
+    if(draft.tin!=null&&(n===me||(!me&&!people.length))){const e=document.createElement("div");e.className="rng";e.style.background=myColor();e.style.opacity=.45;e.style.left=draft.tin/d*100+"%";e.style.width=Math.max(0.4,((draft.tout??draft.tin)-draft.tin)/d*100)+"%";lane.appendChild(e)}});
+  legend.hidden=!people.length;
+  // the same markers on the video bar (tapping one goes to that comment)
+  const barMarkers=$("#bar .marcas");barMarkers.innerHTML="";
+  const makeMarker=(c,markClass,color,alpha)=>{const e=document.createElement("button");e.type="button";e.className=markClass;e.style.background=color;e.style.left=c.t/d*100+"%";
+    if(markClass==="bm-rng")e.style.width=Math.max(0.6,((c.out??c.t)-c.t)/d*100)+"%";if(alpha)e.style.opacity=alpha;return e};
+  all.forEach(c=>{const e=makeMarker(c,c.out!=null?"bm-rng":"bm-pin",c.color||"#f1f0f7");e.title=`${c.name}: ${c.text||"(dibujo)"}`;e.setAttribute("aria-label",e.title);
+    e.addEventListener("pointerdown",ev=>ev.stopPropagation());e.onclick=ev=>{ev.stopPropagation();go(c)};barMarkers.appendChild(e)});
+  if(draft.tin!=null){const e=makeMarker({t:draft.tin,out:draft.tout??draft.tin},"bm-rng",myColor(),.55);e.tabIndex=-1;e.style.pointerEvents="none";barMarkers.appendChild(e)}
+  const markersBox=$("#marks");markersBox.innerHTML="";(meta.rx||[]).forEach(r=>{const s=document.createElement("span");s.className="mk";s.textContent=r.e;s.style.left=Math.min(100,r.t/d*100)+"%";s.onclick=()=>{v.currentTime=r.t};markersBox.appendChild(s)})}
 $("#lanesBox").onclick=e=>{const r=e.currentTarget.getBoundingClientRect(),d=dur();if(d){uncover();v.currentTime=(e.clientX-r.left)/r.width*d}};
 const go=c=>{sel=c.id;uncover();v.pause();v.currentTime=c.t;setTimeout(paint,80);document.querySelector(`.card[data-id="${c.id}"]`)?.scrollIntoView({block:"nearest",behavior:"smooth"})};
-v.addEventListener("timeupdate",()=>{const d=dur();$("#ph").style.left=(d?v.currentTime/d*100:0)+"%";$("#tc").textContent=TC(v.currentTime);if(draft.tin==null)$("#at").textContent=TC(v.currentTime);paint();txHi()});
-v.addEventListener("seeked",()=>{$("#tc").textContent=TC(v.currentTime);paint()});
+v.addEventListener("timeupdate",()=>{const d=dur();$("#ph").style.left=(d?v.currentTime/d*100:0)+"%";$("#tc").textContent=timecode(v.currentTime);if(draft.tin==null)$("#at").textContent=timecode(v.currentTime);paint();txHi()});
+v.addEventListener("seeked",()=>{$("#tc").textContent=timecode(v.currentTime);paint()});
 v.addEventListener("play",()=>{if(tool)setTool(null)});
 v.addEventListener("durationchange",()=>marks());
 
-// ---------- rango del comentario en curso ----------
-function upd(){const t=draft.tin;$("#at").textContent=TC(t??v.currentTime);$("#rngTxt").textContent=t==null?"":(draft.tout!=null?`${TC(t)} → ${TC(draft.tout)}`:`desde ${TC(t)}`)+(draft.pin?" · 📍":"")+(draft.draw.length?` · ${draft.draw.length} trazo${draft.draw.length>1?"s":""}`:"");$("#me").style.background=myColor();$("#bIn").classList.toggle("set",t!=null);$("#bLoop").hidden=!(t!=null&&draft.tout!=null);$("#bOut").classList.toggle("set",draft.tout!=null);marks();compPaint()}
-// la caja de comentarios arranca compacta (como Loom): "Esto está" y el rango aparecen al tocarla o cuando ya hay algo en curso
+// ---------- range of the comment being written ----------
+function upd(){const t=draft.tin;$("#at").textContent=timecode(t??v.currentTime);$("#rngTxt").textContent=t==null?"":(draft.tout!=null?`${timecode(t)} → ${timecode(draft.tout)}`:`desde ${timecode(t)}`)+(draft.pin?" · 📍":"")+(draft.draw.length?` · ${draft.draw.length} trazo${draft.draw.length>1?"s":""}`:"");$("#me").style.background=myColor();$("#bIn").classList.toggle("set",t!=null);$("#bLoop").hidden=!(t!=null&&draft.tout!=null);$("#bOut").classList.toggle("set",draft.tout!=null);marks();compPaint()}
+// the comment box starts compact (like Loom): "Esto está" and the range show up when tapping it or when something is already in progress
 function compPaint(){const c=$("#composer");if(!c)return;const usa=c.contains(document.activeElement)||!!$("#txt").value.trim()||draft.tin!=null||draft.draw.length>0||!!draft.pin||!!draft.verdict||!!editing||recOn;
-  if(c.classList.contains("min")===usa){c.classList.toggle("min",!usa);if(typeof coPos==="function")coPos()}}
+  if(c.classList.contains("min")===usa){c.classList.toggle("min",!usa);if(typeof positionCoach==="function")positionCoach()}}
 $("#composer").addEventListener("focusin",compPaint);$("#composer").addEventListener("focusout",()=>setTimeout(compPaint,120));
-$("#txt").addEventListener("focus",uncover);   // al escribir un comentario se ve el cuadro, no la portada
+$("#txt").addEventListener("focus",uncover);   // while writing a comment the frame shows, not the cover
 $("#bIn").onclick=()=>{uncover();draft.tin=v.currentTime;if(draft.tout!=null&&draft.tout<=draft.tin)draft.tout=null;upd()};
 $("#bOut").onclick=()=>{uncover();if(draft.tin==null)draft.tin=0;if(v.currentTime>draft.tin)draft.tout=v.currentTime;upd()};
 $("#bNo").onclick=()=>{draft.tin=null;draft.tout=null;upd()};
-// ---------- repetir un rango en loop ----------
+// ---------- loop a range ----------
 let loop=null;
-function loopOn(a,b){loop=[a,b];$("#loopTxt").textContent=TC(a)+" → "+TC(b);$("#loopBar").hidden=false;fitPlayer();v.currentTime=a;v.play()}
+function loopOn(a,b){loop=[a,b];$("#loopTxt").textContent=timecode(a)+" → "+timecode(b);$("#loopBar").hidden=false;fitPlayer();v.currentTime=a;v.play()}
 function loopOff(){loop=null;$("#loopBar").hidden=true;fitPlayer()}
 $("#loopStop").onclick=()=>{loopOff();v.pause()};
 $("#bLoop").onclick=()=>{if(draft.tin!=null&&draft.tout!=null)loopOn(draft.tin,draft.tout)};
 (function tick(){if(loop&&!v.paused&&v.currentTime>=loop[1])v.currentTime=loop[0];requestAnimationFrame(tick)})();
-// ---------- atajos: los mismos que Felia nueva ----------
-// Q entrada · E salida · W bien/mal · A S D atrás / play o pausa / adelante · ← → un cuadro · C R O F P T herramientas · [ ] video anterior/siguiente
-// J K L e I siguen andando como antes (no se muestran). La O ya no es la salida: ahora es el círculo (la salida es la E).
-const TK={c:"pin",r:"rect",o:"ellipse",f:"arrow",p:"pen",t:"text"};
-// S (o K): si venía rebobinando, solo frena; si no, play o pausa
+// ---------- shortcuts: the same as the new Felia ----------
+// Q in · E out · W good/bad · A S D back / play or pause / forward · ← → one frame · C R O F P T tools · [ ] previous/next video
+// J K L and I still work as before (not shown). O is no longer the out point: now it is the circle (the out point is E).
+const TOOL_KEYS={c:"pin",r:"rect",o:"ellipse",f:"arrow",p:"pen",t:"text"};
+// S (or K): if it was rewinding, it only stops; otherwise, play or pause
 function kPress(){const wasRev=!!revRaf;shStop();v.playbackRate=rate;if(!wasRev){if(v.paused){uncover();v.play()}else v.pause()}spdPaint()}
-// W: nada → bien → mal, lo mismo que tocar «✓ Bien» / «✗ Mal» en la caja de comentarios
+// W: nothing → good → bad, the same as tapping «✓ Bien» / «✗ Mal» in the comment box
 function cycleVerdict(){const o=[null,"bien","mal"];draft.verdict=o[(o.indexOf(draft.verdict)+1)%o.length];vdPaint();upd();toast(draft.verdict?`Esto está ${draft.verdict}`:"Sin bien ni mal")}
-// la ventana de atajos: el foco va al botón y Tab no se sale de la ventana
-let keysFoco=null;
-function abrirAtajos(){if($("#keysBox").classList.contains("on"))return;keysFoco=document.activeElement;openHelp("keysBox");setTimeout(()=>$("#keysBox [data-close]").focus({preventScroll:true}),0)}
-function cerrarAtajos(){$("#keysBox").classList.remove("on");if(keysFoco&&keysFoco.focus)keysFoco.focus({preventScroll:true});keysFoco=null}
-document.addEventListener("keydown",e=>{const k=e.key,lk=k.length===1?k.toLowerCase():k;
-  // con una ventana abierta (atajos), las teclas del reproductor no hacen nada; Esc la cierra
-  const hp=document.querySelector(".help.on");if(hp){if(k==="Escape"){e.preventDefault();hp.id==="keysBox"?cerrarAtajos():hp.classList.remove("on")}else if(k==="Tab"&&hp.id==="keysBox")e.preventDefault();return}
+// the shortcuts window: focus goes to the button and Tab does not leave the window
+let shortcutsReturnFocus=null;
+function openShortcuts(){if($("#keysBox").classList.contains("on"))return;shortcutsReturnFocus=document.activeElement;openHelp("keysBox");setTimeout(()=>$("#keysBox [data-close]").focus({preventScroll:true}),0)}
+function closeShortcuts(){$("#keysBox").classList.remove("on");if(shortcutsReturnFocus&&shortcutsReturnFocus.focus)shortcutsReturnFocus.focus({preventScroll:true});shortcutsReturnFocus=null}
+document.addEventListener("keydown",e=>{const k=e.key,lowerKey=k.length===1?k.toLowerCase():k;
+  // with a window open (shortcuts), the player keys do nothing; Esc closes it
+  const helpPanel=document.querySelector(".help.on");if(helpPanel){if(k==="Escape"){e.preventDefault();helpPanel.id==="keysBox"?closeShortcuts():helpPanel.classList.remove("on")}else if(k==="Tab"&&helpPanel.id==="keysBox")e.preventDefault();return}
   const ae=document.activeElement;if(/INPUT|TEXTAREA|SELECT/.test(ae.tagName)||ae.isContentEditable)return;
   if(k==="Escape"){if(tool)setTool(null);return}
-  // [ ] (en teclados en español salen con Option o AltGr, por eso se acepta Alt) o Shift+← →: video anterior / siguiente
+  // [ ] (on Spanish keyboards they come with Option or AltGr, so Alt is accepted) or Shift+← →: previous / next video
   if((k==="["||k==="]")&&!e.metaKey&&(!e.ctrlKey||e.altKey)){e.preventDefault();navGo(k==="]"?1:-1);return}
   if(e.shiftKey&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&(k==="ArrowLeft"||k==="ArrowRight")){e.preventDefault();navGo(k==="ArrowRight"?1:-1);return}
-  if((e.metaKey||e.ctrlKey)&&lk==="z"){e.preventDefault();undo();return}
+  if((e.metaKey||e.ctrlKey)&&lowerKey==="z"){e.preventDefault();undo();return}
   if(e.metaKey||e.ctrlKey||e.altKey)return;
-  if(k==="?"){e.preventDefault();abrirAtajos();return}
-  const canC=puedeComentar();
-  if((lk==="q"||lk==="i")&&canC)$("#bIn").click();
-  else if(lk==="e"&&canC)$("#bOut").click();
-  else if(lk==="w"&&canC)cycleVerdict();
-  else if(TK[lk]){e.preventDefault();setTool(tool===TK[lk]?null:TK[lk])}
-  else if(lk==="s"||lk==="k"){e.preventDefault();kPress()}
-  else if(lk==="m"){e.preventDefault();$("#mute").click()}
-  else if(lk==="a"||lk==="j"){e.preventDefault();shuttle(-1)}
-  else if(lk==="d"||lk==="l"){e.preventDefault();shuttle(1)}
+  if(k==="?"){e.preventDefault();openShortcuts();return}
+  const commentingAllowed=canComment();
+  if((lowerKey==="q"||lowerKey==="i")&&commentingAllowed)$("#bIn").click();
+  else if(lowerKey==="e"&&commentingAllowed)$("#bOut").click();
+  else if(lowerKey==="w"&&commentingAllowed)cycleVerdict();
+  else if(TOOL_KEYS[lowerKey]){e.preventDefault();setTool(tool===TOOL_KEYS[lowerKey]?null:TOOL_KEYS[lowerKey])}
+  else if(lowerKey==="s"||lowerKey==="k"){e.preventDefault();kPress()}
+  else if(lowerKey==="m"){e.preventDefault();$("#mute").click()}
+  else if(lowerKey==="a"||lowerKey==="j"){e.preventDefault();shuttle(-1)}
+  else if(lowerKey==="d"||lowerKey==="l"){e.preventDefault();shuttle(1)}
   else if(k==="ArrowRight"||k==="ArrowLeft"){e.preventDefault();uncover();shStop();v.pause();v.currentTime=Math.min(dur()||1e9,Math.max(0,v.currentTime+(k==="ArrowRight"?1:-1)/FPS))}
   else if(k===" "){e.preventDefault();v.paused?v.play():v.pause()}});
 $("#name").value=localStorage.getItem("felia_name")||"";$("#name").oninput=upd;
-// ---------- dictado por voz (⌃ Control o el botón del micrófono) ----------
-const MIC_HINT=$("#micHint").textContent;const SR_=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,recOn=false,recBase="",mr=null,chunks=[],micStream=null;
+// ---------- voice dictation (⌃ Control or the microphone button) ----------
+const MIC_HINT=$("#micHint").textContent;const SR_=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,recOn=false,recBase="",mediaRecorder=null,chunks=[],micStream=null;
 let tg=null;
-async function dictar(){
-  if(recOn){recOn=false;try{rec&&rec.stop()}catch(e){};mr&&mr.state!=="inactive"&&mr.stop();return}
-  if(!puedeComentar())return;
+async function dictate(){
+  if(recOn){recOn=false;try{rec&&rec.stop()}catch(e){};mediaRecorder&&mediaRecorder.state!=="inactive"&&mediaRecorder.stop();return}
+  if(!canComment())return;
   tg=$("#pinPop").hidden?$("#txt"):$("#popTxt");v.pause();if(draft.tin==null){draft.tin=v.currentTime;upd()}
   try{micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){return toast("Permití el micrófono para dictar")}
-  recBase=tg.value?tg.value.replace(/\s*$/," "):"";recOn=true;$("#mic").classList.add("rec");$("#micHint").classList.remove("hidden");tg.focus();$("#micHint").textContent=holding?"● Escuchando… soltá ⌃ Control para terminar":MIC_HINT;if(stopAsap){stopAsap=false;setTimeout(dictar,0)}
-  // 1) texto en vivo mientras hablás (si el navegador lo permite)
+  recBase=tg.value?tg.value.replace(/\s*$/," "):"";recOn=true;$("#mic").classList.add("rec");$("#micHint").classList.remove("hidden");tg.focus();$("#micHint").textContent=holding?"● Escuchando… soltá ⌃ Control para terminar":MIC_HINT;if(stopAsap){stopAsap=false;setTimeout(dictate,0)}
+  // 1) live text while you speak (if the browser allows it)
   if(SR_){try{rec=new SR_();rec.lang="es-AR";rec.continuous=true;rec.interimResults=true;
     rec.onresult=e=>{let t="";for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;tg.value=(recBase+t).replace(/\s+/g," ").trimStart()};
     rec.onend=()=>{if(recOn)try{rec.start()}catch(e){}};rec.start()}catch(e){rec=null}}
-  // 2) en paralelo se graba el audio y al terminar se transcribe con Whisper (más preciso)
-  chunks=[];mr=new MediaRecorder(micStream,{mimeType:MediaRecorder.isTypeSupported("audio/webm;codecs=opus")?"audio/webm;codecs=opus":""});
-  mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);
-  // al cortar, lo que se vio en vivo queda como final al instante; Whisper solo si el navegador no dictó en vivo
-  mr.onstop=async()=>{micStream.getTracks().forEach(t=>t.stop());$("#mic").classList.remove("rec");const t=tg;
+  // 2) in parallel the audio is recorded and transcribed with Whisper when it ends (more accurate)
+  chunks=[];mediaRecorder=new MediaRecorder(micStream,{mimeType:MediaRecorder.isTypeSupported("audio/webm;codecs=opus")?"audio/webm;codecs=opus":""});
+  mediaRecorder.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+  // when stopping, what was seen live becomes final right away; Whisper only if the browser did not dictate live
+  mediaRecorder.onstop=async()=>{micStream.getTracks().forEach(t=>t.stop());$("#mic").classList.remove("rec");const t=tg;
     const live=t.value.slice(recBase.length).trim(),endCur=()=>{t.focus();t.selectionStart=t.selectionEnd=t.value.length};
     if(live){$("#micHint").classList.add("hidden");endCur();return}
     $("#micHint").textContent="Transcribiendo…";
-    try{const r=await fetch("/api/dictate",{method:"POST",body:new Blob(chunks,{type:mr.mimeType||"audio/webm"})});const d=await r.json();if(d.text)t.value=(recBase+d.text).trimStart()}catch(e){}
+    try{const r=await fetch("/api/dictate",{method:"POST",body:new Blob(chunks,{type:mediaRecorder.mimeType||"audio/webm"})});const d=await r.json();if(d.text)t.value=(recBase+d.text).trimStart()}catch(e){}
     $("#micHint").classList.add("hidden");$("#micHint").textContent=MIC_HINT;endCur()};
-  mr.start(500)}
-$("#mic").onclick=dictar;
-// ---------- ayudas de la primera vez (como Loom): una burbuja que señala UNA cosa, título corto + una línea, un botón ----------
-// cada una se muestra una sola vez (se recuerda en este navegador) y nunca dos a la vez
-const coVistos=new Set();
-const coVisto=k=>{if(coVistos.has(k))return true;try{return !!localStorage.getItem(k)}catch(e){return false}};
-const coMarcar=k=>{coVistos.add(k);try{localStorage.setItem(k,"1")}catch(e){}};
-let coEl=null,coFin=null;
-function coach(k,el,t,p,fin){if(coEl||coVisto(k)||!el||!el.getClientRects().length||document.querySelector(".help.on"))return false;
-  coMarcar(k);coEl=el;coFin=fin||null;$("#coT").textContent=t;$("#coP").textContent=p||"";$("#coP").hidden=!p;
-  const r=el.getBoundingClientRect();if(r.bottom<70||r.top>innerHeight-70)el.scrollIntoView({block:"center"});   // solo si no se ve
-  ["#coachBg","#coachRing","#coach"].forEach(s=>$(s).hidden=false);coPos();setTimeout(()=>$("#coOk").focus({preventScroll:true}),0);return true}
-function coPos(){if(!coEl)return;const r=coEl.getBoundingClientRect(),pad=8,g=18,m=16,B=$("#coach"),A=$("#coach .coArrow"),bw=B.offsetWidth,bh=B.offsetHeight,W=innerWidth,H=innerHeight;
+  mediaRecorder.start(500)}
+$("#mic").onclick=dictate;
+// ---------- first-time tips (like Loom): a bubble that points at ONE thing, short title + one line, one button ----------
+// each one shows only once (remembered in this browser) and never two at a time
+const seenCoachTips=new Set();
+const coachSeen=k=>{if(seenCoachTips.has(k))return true;try{return !!localStorage.getItem(k)}catch(e){return false}};
+const markCoachSeen=k=>{seenCoachTips.add(k);try{localStorage.setItem(k,"1")}catch(e){}};
+let coachTarget=null,coachOnDone=null;
+function coach(k,el,t,p,onDone){if(coachTarget||coachSeen(k)||!el||!el.getClientRects().length||document.querySelector(".help.on"))return false;
+  markCoachSeen(k);coachTarget=el;coachOnDone=onDone||null;$("#coT").textContent=t;$("#coP").textContent=p||"";$("#coP").hidden=!p;
+  const r=el.getBoundingClientRect();if(r.bottom<70||r.top>innerHeight-70)el.scrollIntoView({block:"center"});   // only if it is not visible
+  ["#coachBg","#coachRing","#coach"].forEach(s=>$(s).hidden=false);positionCoach();setTimeout(()=>$("#coOk").focus({preventScroll:true}),0);return true}
+function positionCoach(){if(!coachTarget)return;const r=coachTarget.getBoundingClientRect(),pad=8,g=18,m=16,B=$("#coach"),A=$("#coach .coArrow"),bw=B.offsetWidth,bh=B.offsetHeight,W=innerWidth,H=innerHeight;
   Object.assign($("#coachRing").style,{left:r.left-pad+"px",top:r.top-pad+"px",width:r.width+2*pad+"px",height:r.height+2*pad+"px"});
   const cy=r.top+r.height/2-bh/2,cx=r.left+r.width/2-bw/2;
-  const op=[["r",r.right+pad+g,cy,r.right+pad+g+bw<=W-m],["l",r.left-pad-g-bw,cy,r.left-pad-g-bw>=m],["b",cx,r.bottom+pad+g,r.bottom+pad+g+bh<=H-m],["t",cx,r.top-pad-g-bh,r.top-pad-g-bh>=m]];
-  let [lado,x,y]=op.find(o=>o[3])||["",(W-bw)/2,H-bh-m];x=Math.max(m,Math.min(W-bw-m,x));y=Math.max(m,Math.min(H-bh-m,y));
-  B.style.left=x+"px";B.style.top=y+"px";A.hidden=!lado;const cl=(n,a,b)=>Math.max(a,Math.min(b,n));
+  const placementOptions=[["r",r.right+pad+g,cy,r.right+pad+g+bw<=W-m],["l",r.left-pad-g-bw,cy,r.left-pad-g-bw>=m],["b",cx,r.bottom+pad+g,r.bottom+pad+g+bh<=H-m],["t",cx,r.top-pad-g-bh,r.top-pad-g-bh>=m]];
+  let [side,x,y]=placementOptions.find(o=>o[3])||["",(W-bw)/2,H-bh-m];x=Math.max(m,Math.min(W-bw-m,x));y=Math.max(m,Math.min(H-bh-m,y));
+  B.style.left=x+"px";B.style.top=y+"px";A.hidden=!side;const cl=(n,a,b)=>Math.max(a,Math.min(b,n));
   Object.assign(A.style,{left:"",right:"",top:"",bottom:""});
-  if(lado==="r"||lado==="l"){A.style.top=cl(r.top+r.height/2-y-7,22,bh-36)+"px";A.style[lado==="r"?"left":"right"]="-6px"}
-  else if(lado){A.style.left=cl(r.left+r.width/2-x-7,22,bw-36)+"px";A.style[lado==="b"?"top":"bottom"]="-6px"}}
-function coCerrar(){if(!coEl)return;coEl=null;["#coachBg","#coachRing","#coach"].forEach(s=>$(s).hidden=true);const f=coFin;coFin=null;if(f)f()}
-$("#coOk").onclick=coCerrar;$("#coachBg").onclick=coCerrar;
-addEventListener("resize",coPos);addEventListener("scroll",coPos,true);
-document.addEventListener("keydown",e=>{if(!coEl)return;if(e.key==="Escape"||e.key==="Enter"||e.key===" "){e.preventDefault();e.stopImmediatePropagation();coCerrar()}},true);
-// las de la primera visita, de a una: dibujar sobre el video y (el dueño) la tarjeta "Para Claude"
-function coSiguiente(){const sig=()=>setTimeout(coSiguiente,500);
-  if(puedeComentar()&&coach("felia_tip_tools",$("#rail"),"Pausá y dibujá encima","Marcá en el video lo que querés cambiar.",sig))return;
-  if(tok)coach("felia_tip_claude",$("#pc"),"Esto es para Claude","Elegí la skill y copiá el feedback.",sig)}
-// primera vez que se toca la caja de comentarios: cómo dictar
-(function(){const mob=matchMedia("(pointer:coarse)").matches;
-  const show=e=>{if(recOn||coVisto("felia_tip_dictado"))return;
-    if(coach("felia_tip_dictado",$("#mic"),mob?"Dictá con el micrófono":"Dictá con ⌃ Control",mob?"Tocalo para hablar y otra vez para terminar.":"Un toque para hablar, otro para terminar.",()=>$("#txt").focus())&&e&&e.type==="click")e.stopImmediatePropagation()};
+  if(side==="r"||side==="l"){A.style.top=cl(r.top+r.height/2-y-7,22,bh-36)+"px";A.style[side==="r"?"left":"right"]="-6px"}
+  else if(side){A.style.left=cl(r.left+r.width/2-x-7,22,bw-36)+"px";A.style[side==="b"?"top":"bottom"]="-6px"}}
+function closeCoach(){if(!coachTarget)return;coachTarget=null;["#coachBg","#coachRing","#coach"].forEach(s=>$(s).hidden=true);const f=coachOnDone;coachOnDone=null;if(f)f()}
+$("#coOk").onclick=closeCoach;$("#coachBg").onclick=closeCoach;
+addEventListener("resize",positionCoach);addEventListener("scroll",positionCoach,true);
+document.addEventListener("keydown",e=>{if(!coachTarget)return;if(e.key==="Escape"||e.key==="Enter"||e.key===" "){e.preventDefault();e.stopImmediatePropagation();closeCoach()}},true);
+// the first-visit ones, one at a time: draw over the video and (the owner) the "Para Claude" card
+function nextCoachTip(){const scheduleNext=()=>setTimeout(nextCoachTip,500);
+  if(canComment()&&coach("felia_tip_tools",$("#rail"),"Pausá y dibujá encima","Marcá en el video lo que querés cambiar.",scheduleNext))return;
+  if(tok)coach("felia_tip_claude",$("#pc"),"Esto es para Claude","Elegí la skill y copiá el feedback.",scheduleNext)}
+// first time the comment box is touched: how to dictate
+(function(){const isTouch=matchMedia("(pointer:coarse)").matches;
+  const show=e=>{if(recOn||coachSeen("felia_tip_dictado"))return;
+    if(coach("felia_tip_dictado",$("#mic"),isTouch?"Dictá con el micrófono":"Dictá con ⌃ Control",isTouch?"Tocalo para hablar y otra vez para terminar.":"Un toque para hablar, otro para terminar.",()=>$("#txt").focus())&&e&&e.type==="click")e.stopImmediatePropagation()};
   $("#txt").addEventListener("focus",show);$("#mic").addEventListener("click",show,true)})();
 
-// ⌃ Control sola: un toque abre/cierra el micrófono; mantenerla apretada dicta mientras está apretada.
-// Si se usa junto con otra tecla (⌃+A, ⌃+clic…) no hace nada.
+// ⌃ Control alone: a tap opens/closes the microphone; holding it dictates while it is held.
+// If used together with another key (⌃+A, ⌃+click…) it does nothing.
 let ctlDown=0,ctlCombo=false,ctlTimer=null,holding=false,stopAsap=false;const HOLD_MS=300;
 document.addEventListener("keydown",e=>{
   if(e.key==="Control"){if(e.repeat)return;ctlDown=Date.now();ctlCombo=e.metaKey||e.altKey||e.shiftKey;clearTimeout(ctlTimer);
-    if(!ctlCombo&&!recOn)ctlTimer=setTimeout(()=>{if(ctlDown&&!ctlCombo){holding=true;dictar()}},HOLD_MS);return}
+    if(!ctlCombo&&!recOn)ctlTimer=setTimeout(()=>{if(ctlDown&&!ctlCombo){holding=true;dictate()}},HOLD_MS);return}
   if(ctlDown){ctlCombo=true;clearTimeout(ctlTimer)}},true);
 document.addEventListener("keyup",e=>{if(e.key!=="Control")return;const quick=Date.now()-ctlDown<HOLD_MS;clearTimeout(ctlTimer);ctlDown=0;
-  if(holding){holding=false;if(recOn)dictar();else stopAsap=true;return}
-  if(quick&&!ctlCombo){e.preventDefault();dictar()}},true);
-window.addEventListener("blur",()=>{clearTimeout(ctlTimer);ctlDown=0;if(holding){holding=false;if(recOn)dictar()}});
+  if(holding){holding=false;if(recOn)dictate();else stopAsap=true;return}
+  if(quick&&!ctlCombo){e.preventDefault();dictate()}},true);
+window.addEventListener("blur",()=>{clearTimeout(ctlTimer);ctlDown=0;if(holding){holding=false;if(recOn)dictate()}});
 document.addEventListener("mousedown",e=>{if(ctlDown)ctlCombo=true},true);
 $("#send").onclick=async()=>{const name=$("#name").value.trim(),text=$("#txt").value.trim();if(!name)return toast("Poné tu nombre");if(!text&&!draft.draw.length&&!draft.pin)return toast("Escribí algo o dibujá sobre el video");
   localStorage.setItem("felia_name",name);const body={name,text,t:draft.tin??v.currentTime,out:draft.tout,draw:draft.draw,pin:draft.pin,verdict:draft.verdict};
   const r=editing?await fetch(`/api/comment/${VID}`,{method:"PATCH",headers:tok?{authorization:"Bearer "+tok}:{},body:JSON.stringify({...body,cid:editing})}):await fetch(`/api/comment/${VID}`,{method:"POST",body:JSON.stringify(body)});
-  if(!r.ok){const e=await r.json().catch(()=>({}));return toast(e.error||"No se pudo guardar")}meta=await r.json();const wasEd=!!editing;endEdit();
-  $("#txt").value="";draft.draw=[];draft.pin=null;draft.verdict=null;vdPaint();draft.tin=null;draft.tout=null;tool=null;document.querySelectorAll(".tool").forEach(x=>x.classList.remove("on"));$("#ink").classList.remove("on");render();upd();toast(wasEd?"Comentario actualizado":"Comentario guardado")};
+  if(!r.ok){const e=await r.json().catch(()=>({}));return toast(e.error||"No se pudo guardar")}meta=await r.json();const wasEditing=!!editing;endEdit();
+  $("#txt").value="";draft.draw=[];draft.pin=null;draft.verdict=null;vdPaint();draft.tin=null;draft.tout=null;tool=null;document.querySelectorAll(".tool").forEach(x=>x.classList.remove("on"));$("#ink").classList.remove("on");render();upd();toast(wasEditing?"Comentario actualizado":"Comentario guardado")};
 function endEdit(){editing=null;$("#send").firstChild.textContent="Comentar en ";$("#cancelEd").classList.add("hidden")}
 $("#cancelEd").onclick=()=>{endEdit();$("#txt").value="";draft.draw=[];draft.pin=null;draft.verdict=null;vdPaint();draft.tin=null;draft.tout=null;paint();upd()};
 
-// ---------- lista, hilos y estado ----------
-function render(){setTimeout(marks,0);const au=meta.author||window.FELIA_OWNER||"Vos";$("#auth").textContent=au;$("#ava").textContent=au.split(" ").map(w=>w[0]).slice(0,2).join("");
+// ---------- list, threads and status ----------
+function render(){setTimeout(marks,0);const author=meta.author||window.FELIA_OWNER||"Vos";$("#auth").textContent=author;$("#ava").textContent=author.split(" ").map(w=>w[0]).slice(0,2).join("");
   $("#info").textContent=`${new Date(meta.created).toLocaleDateString("es-AR",{day:"numeric",month:"long",year:"numeric"})} · ${meta.views||0} vistas`;
-  $("#react").innerHTML="";EMO.forEach(e=>{const b=document.createElement("button");b.className="flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-[15px] transition hover:border-ink";b.innerHTML=`<span>${e}</span>${meta.reactions?.[e]?`<span class="font-mono text-xs text-ink-soft">${meta.reactions[e]}</span>`:""}`;b.onclick=()=>react(e);$("#react").appendChild(b)});
+  $("#react").innerHTML="";EMOJIS.forEach(e=>{const b=document.createElement("button");b.className="flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-[15px] transition hover:border-ink";b.innerHTML=`<span>${e}</span>${meta.reactions?.[e]?`<span class="font-mono text-xs text-ink-soft">${meta.reactions[e]}</span>`:""}`;b.onclick=()=>react(e);$("#react").appendChild(b)});
   const all=meta.comments||[];
-  const c=all.filter(passes).sort((a,b)=>a.t-b.t),open=all.filter(x=>!x.resolved).length,pend=`${open} pendiente${open===1?"":"s"}`;
-  $("#nCom").textContent=all.length||"";$("#toN").textContent=all.length?(open?pend:"todo resuelto"):"";
+  const c=all.filter(passes).sort((a,b)=>a.t-b.t),open=all.filter(x=>!x.resolved).length,pendingLabel=`${open} pendiente${open===1?"":"s"}`;
+  $("#nCom").textContent=all.length||"";$("#toN").textContent=all.length?(open?pendingLabel:"todo resuelto"):"";
   $("#cl").innerHTML=c.length?"":'<p class="px-2 py-6 text-sm text-ink-mute">Todavía no hay comentarios. Pausá, dibujá sobre el video y escribí.</p>';
   c.forEach(m=>{const d=document.createElement("div");d.className="card rounded-lg border border-line bg-paper/40 p-3 text-sm"+(m.resolved?" res":"")+(/^claude$/i.test((m.name||"").trim())?" ccl":"");d.dataset.id=m.id;d.style.setProperty("--c",m.color||"#121215");d.style.boxShadow=`inset 3px 0 0 ${m.color||"#121215"}`;
-    d.innerHTML=`<div class="flex items-center gap-2"><span class="flex h-6 w-6 flex-none items-center justify-center rounded-full font-mono text-[10px] text-white" style="background:${m.color||"#121215"}"></span><b class="nm font-medium"></b>${m.verdict?`<span class="vb ${m.verdict}">${m.verdict==="bien"?"✓ BIEN":"✗ MAL"}</span>`:""}${m.out!=null?'<button class="lp ml-auto rounded border border-line px-1.5 py-0.5 text-[11px] text-ink-soft hover:border-brand hover:text-brand" title="Repetir este rango en loop">↻ Repetir</button>':""}<button class="ts ${m.out!=null?"":"ml-auto "}rounded px-1.5 py-0.5 font-mono text-[11px]" style="background:${m.color||"#121215"}22;color:${m.color||"#121215"}">${TC(m.t)}${m.out!=null?" → "+TC(m.out):""}</button></div>
+    d.innerHTML=`<div class="flex items-center gap-2"><span class="flex h-6 w-6 flex-none items-center justify-center rounded-full font-mono text-[10px] text-white" style="background:${m.color||"#121215"}"></span><b class="nm font-medium"></b>${m.verdict?`<span class="vb ${m.verdict}">${m.verdict==="bien"?"✓ BIEN":"✗ MAL"}</span>`:""}${m.out!=null?'<button class="lp ml-auto rounded border border-line px-1.5 py-0.5 text-[11px] text-ink-soft hover:border-brand hover:text-brand" title="Repetir este rango en loop">↻ Repetir</button>':""}<button class="ts ${m.out!=null?"":"ml-auto "}rounded px-1.5 py-0.5 font-mono text-[11px]" style="background:${m.color||"#121215"}22;color:${m.color||"#121215"}">${timecode(m.t)}${m.out!=null?" → "+timecode(m.out):""}</button></div>
       <p class="x mt-2 whitespace-pre-wrap leading-relaxed"></p>${(m.pin||(m.draw&&m.draw.length))?`<p class="mt-1 font-mono text-[10px] uppercase tracking-wider text-ink-mute">${m.pin?"📍 anclado":""}${m.pin&&m.draw&&m.draw.length?" · ":""}${m.draw&&m.draw.length?`✎ ${m.draw.length} dibujo${m.draw.length>1?"s":""}`:""}</p>`:""}
       <div class="rp mt-2 space-y-1.5 border-l border-line pl-3"></div>
       <div class="mt-2 flex items-center gap-2"><label class="flex items-center gap-1.5 text-xs text-ink-soft"><input type="checkbox" class="rs h-3.5 w-3.5 p-0" ${m.resolved?"checked":""}> Resuelto</label><button class="ed ml-auto text-xs text-ink-soft hover:text-ink">Editar</button><button class="ra text-xs text-ink-soft hover:text-ink">Responder</button>${tok?'<button class="dl text-xs text-ink-mute hover:text-rec">Borrar</button>':""}</div>
@@ -779,49 +779,49 @@ function render(){setTimeout(marks,0);const au=meta.author||window.FELIA_OWNER||
     d.querySelector(".rs2").onclick=async()=>{const name=$("#name").value.trim(),text=d.querySelector(".ri").value.trim();if(!name||!text)return toast("Poné tu nombre y la respuesta");localStorage.setItem("felia_name",name);meta=await (await fetch(`/api/reply/${VID}`,{method:"POST",body:JSON.stringify({cid:m.id,name,text})})).json();render()};
     if(tok)d.querySelector(".dl").onclick=async()=>{if(!confirm("¿Borrar este comentario?"))return;meta=await (await fetch(`/api/comment/${VID}?cid=${m.id}`,{method:"DELETE",headers:{authorization:"Bearer "+tok}})).json();render()};
     $("#cl").appendChild(d)});
-  if(tok){$("#skBox").hidden=false;$("#skill").value=meta.skill||"";tusSkills().then(()=>{$("#skill").value=meta.skill||""});}
+  if(tok){$("#skBox").hidden=false;$("#skill").value=meta.skill||"";yourSkills().then(()=>{$("#skill").value=meta.skill||""});}
   if(tok){$("#pc").hidden=false;stPaint()}
   renderTx();paint();upd()}
-// ---------- estado en un solo botón: muestra el actual con su color; al abrirlo, las 5 opciones ----------
+// ---------- status in a single button: shows the current one with its color; when opened, the 5 options ----------
 const ST={"":["Sin estado","#9896aa"],revisar:["Revisar","#F59E0B"],"hacer de nuevo":["Hacer de nuevo","#F97316"],rechazado:["Rechazado","#EF4444"],aprobado:["Aprobado","#22C55E"]};
 document.querySelectorAll(".stb").forEach(b=>b.querySelector("i").style.background=ST[b.dataset.s][1]);
 function stPaint(){const s=meta.status||"",[tx,c]=ST[s]||ST[""];$("#stTx").textContent=tx;$("#stBtn").style.setProperty("--c",c);
   document.querySelectorAll(".stb").forEach(b=>{const on=s===b.dataset.s;b.classList.toggle("on",on);b.setAttribute("aria-selected",on)})}
 const stMenu=open=>{$("#stMenu").hidden=!open;$("#stBtn").setAttribute("aria-expanded",open)};
 $("#stBtn").onclick=e=>{e.stopPropagation();stMenu($("#stMenu").hidden)};
-// menú ⋯ del encabezado
+// header ⋯ menu
 const moreMenu=open=>{$("#moreMenu").hidden=!open;$("#more").setAttribute("aria-expanded",open)};
 $("#more").onclick=e=>{e.stopPropagation();moreMenu($("#moreMenu").hidden)};
 document.addEventListener("click",e=>{if(!e.target.closest("#stBox"))stMenu(false);if(!e.target.closest("#moreBox")||e.target.closest(".mi"))moreMenu(false)});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){stMenu(false);moreMenu(false)}});
-// ---------- pestañas del panel: Comentarios | Transcripción | Ajustes (solo el dueño) ----------
+// ---------- panel tabs: Comentarios | Transcripción | Ajustes (owner only) ----------
 function tabSet(t){document.querySelectorAll(".tab").forEach(b=>{const on=b.dataset.tab===t;b.classList.toggle("on",on);b.setAttribute("aria-selected",on)});
   $("#paneCom").hidden=t!=="com";$("#paneTx").hidden=t!=="tx";$("#paneAj").hidden=t!=="aj";if(t==="tx")txHi(true)}
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>tabSet(b.dataset.tab));
-// ---------- ajustes del dueño: qué pueden hacer los demás (se guardan en el video; si faltan, todo permitido) ----------
-function ajPaint(){const A=AJ(),own=!!tok,txOk=!!(meta.tx&&meta.tx.status==="done"),cerr=!puedeComentar();
+// ---------- owner settings: what others can do (saved on the video; when missing, everything is allowed) ----------
+function paintShareSettings(){const A=shareSettings(),own=!!tok,txOk=!!(meta.tx&&meta.tx.status==="done"),commentsClosed=!canComment();
   $("#tabTx").hidden=!own&&(!A.tx||!txOk);$("#txOff").hidden=!(own&&!A.tx);$("#tabAj").hidden=!own;
-  $("#composer").hidden=cerr;$("#comClosed").hidden=!cerr;$("#comOwnerOff").hidden=!(own&&!A.com);$("#side").classList.toggle("cerrado",cerr);$("#rail").hidden=cerr;$("#atajos").hidden=cerr;
+  $("#composer").hidden=commentsClosed;$("#comClosed").hidden=!commentsClosed;$("#comOwnerOff").hidden=!(own&&!A.com);$("#side").classList.toggle("cerrado",commentsClosed);$("#rail").hidden=commentsClosed;$("#atajos").hidden=commentsClosed;
   $("#dl").hidden=!own&&!A.dl;$("#dl").title=own&&!A.dl?"Descargar (oculto para los demás)":"";
   document.querySelectorAll("[data-aj]").forEach(i=>i.checked=A[i.dataset.aj]);
-  if(cerr&&tool)setTool(null);
+  if(commentsClosed&&tool)setTool(null);
   const on=document.querySelector(".tab.on");if(on&&on.hidden)tabSet("com")}
-const AJTX={tx:["La transcripción queda oculta para los demás","Transcripción visible"],com:["Comentarios cerrados para los demás","Comentarios abiertos"],dl:["Descargar queda oculto para los demás","Descarga permitida"]};
-document.querySelectorAll("[data-aj]").forEach(i=>i.onchange=async()=>{const k=i.dataset.aj,val=i.checked,antes=meta.ajustes;meta.ajustes={...AJ(),[k]:val};ajPaint();
-  try{const r=await fetch(`/api/meta/${VID}`,{method:"PATCH",headers:{authorization:"Bearer "+tok},body:JSON.stringify({ajustes:{[k]:val}})});if(!r.ok)throw new Error(r.status);meta=await r.json();render();toast(AJTX[k][val?1:0])}
-  catch(e){meta.ajustes=antes;ajPaint();toast("No se pudo guardar")}});
-// el estado se ve al instante: se anota para que la biblioteca lo muestre al volver, y el guardado sigue aunque ya te hayas ido de la página
-const anotarEstado=s=>{try{const c=JSON.parse(localStorage.getItem("felia_cambios")||"{}");if(s===undefined)delete c[VID];else c[VID]={status:s,at:Date.now()};localStorage.setItem("felia_cambios",JSON.stringify(c))}catch(e){}};
-document.querySelectorAll(".stb").forEach(b=>b.onclick=async()=>{stMenu(false);const s=b.dataset.s||null,antes=meta.status||null;anotarEstado(s);meta.status=s;render();toast(s?"Estado: "+s:"Sin estado");
+const SHARE_SETTING_LABELS={tx:["La transcripción queda oculta para los demás","Transcripción visible"],com:["Comentarios cerrados para los demás","Comentarios abiertos"],dl:["Descargar queda oculto para los demás","Descarga permitida"]};
+document.querySelectorAll("[data-aj]").forEach(i=>i.onchange=async()=>{const k=i.dataset.aj,val=i.checked,previous=meta.ajustes;meta.ajustes={...shareSettings(),[k]:val};paintShareSettings();
+  try{const r=await fetch(`/api/meta/${VID}`,{method:"PATCH",headers:{authorization:"Bearer "+tok},body:JSON.stringify({ajustes:{[k]:val}})});if(!r.ok)throw new Error(r.status);meta=await r.json();render();toast(SHARE_SETTING_LABELS[k][val?1:0])}
+  catch(e){meta.ajustes=previous;paintShareSettings();toast("No se pudo guardar")}});
+// the status shows right away: it is noted so the library shows it when you come back, and the save continues even if you already left the page
+const noteStatusChange=s=>{try{const c=JSON.parse(localStorage.getItem("felia_cambios")||"{}");if(s===undefined)delete c[VID];else c[VID]={status:s,at:Date.now()};localStorage.setItem("felia_cambios",JSON.stringify(c))}catch(e){}};
+document.querySelectorAll(".stb").forEach(b=>b.onclick=async()=>{stMenu(false);const s=b.dataset.s||null,previous=meta.status||null;noteStatusChange(s);meta.status=s;render();toast(s?"Estado: "+s:"Sin estado");
   try{const r=await fetch(`/api/meta/${VID}`,{method:"PATCH",keepalive:true,headers:{authorization:"Bearer "+tok},body:JSON.stringify({status:s})});if(!r.ok)throw new Error(r.status)}
-  catch(e){if(meta.status===s){anotarEstado();meta.status=antes;render();toast("No se pudo guardar el estado")}}});
+  catch(e){if(meta.status===s){noteStatusChange();meta.status=previous;render();toast("No se pudo guardar el estado")}}});
 async function folderBox(){if(!tok)return;$("#fdBox").hidden=false;const sel=$("#fold");
-  try{const F=await (await fetch("/api/folders",{headers:{authorization:"Bearer "+tok}})).json();if(Array.isArray(F)){sel.innerHTML='<option value="">Biblioteca (sin carpeta)</option>';F.forEach(f=>{const o=document.createElement("option");o.value=f.id;o.textContent=f.name;sel.appendChild(o)});MENU?.carpeta(meta.folder||null,F)}}catch(e){}
+  try{const F=await (await fetch("/api/folders",{headers:{authorization:"Bearer "+tok}})).json();if(Array.isArray(F)){sel.innerHTML='<option value="">Biblioteca (sin carpeta)</option>';F.forEach(f=>{const o=document.createElement("option");o.value=f.id;o.textContent=f.name;sel.appendChild(o)});MENU?.showFolder(meta.folder||null,F)}}catch(e){}
   sel.value=meta.folder||"";$("#pinV").textContent=meta.pinnedAt?"Desfijar":"Fijar arriba"}
-$("#fold").onchange=async()=>{const f=$("#fold").value||null;const r=await fetch(`/api/meta/${VID}`,{method:"PATCH",headers:{authorization:"Bearer "+tok},body:JSON.stringify({folder:f})});if(!r.ok)return toast("No se pudo mover");meta=await r.json();MENU?.carpeta(meta.folder||null);toast(f?"Movido a "+$("#fold").selectedOptions[0].text:"Movido a la Biblioteca")};
+$("#fold").onchange=async()=>{const f=$("#fold").value||null;const r=await fetch(`/api/meta/${VID}`,{method:"PATCH",headers:{authorization:"Bearer "+tok},body:JSON.stringify({folder:f})});if(!r.ok)return toast("No se pudo mover");meta=await r.json();MENU?.showFolder(meta.folder||null);toast(f?"Movido a "+$("#fold").selectedOptions[0].text:"Movido a la Biblioteca")};
 $("#pinV").onclick=async()=>{const r=await fetch(`/api/meta/${VID}`,{method:"PATCH",headers:{authorization:"Bearer "+tok},body:JSON.stringify({pinned:!meta.pinnedAt})});if(!r.ok)return toast("No se pudo guardar");meta=await r.json();$("#pinV").textContent=meta.pinnedAt?"Desfijar":"Fijar arriba";toast(meta.pinnedAt?"Fijado arriba en la biblioteca":"Desfijado")};
-// tus skills (las del kit y las que creaste vos): la lista sale de Felia, una sola vez
-var SK_LISTA;function tusSkills(){return SK_LISTA||(SK_LISTA=fetch("/api/skills",{headers:{authorization:"Bearer "+tok}}).then(r=>r.ok?r.json():null).then(d=>{if(!d||!Array.isArray(d.skills))return;const sel=$("#skill");sel.innerHTML='<option value="">Sin elegir</option>';d.skills.forEach(s=>{const o=document.createElement("option");o.value=s.v;o.textContent=s.n;sel.appendChild(o)})}).catch(()=>{}))}
+// your skills (the kit's and the ones you created): the list comes from Felia, only once
+var skillsRequest;function yourSkills(){return skillsRequest||(skillsRequest=fetch("/api/skills",{headers:{authorization:"Bearer "+tok}}).then(r=>r.ok?r.json():null).then(d=>{if(!d||!Array.isArray(d.skills))return;const sel=$("#skill");sel.innerHTML='<option value="">Sin elegir</option>';d.skills.forEach(s=>{const o=document.createElement("option");o.value=s.v;o.textContent=s.n;sel.appendChild(o)})}).catch(()=>{}))}
 $("#skill").onchange=async()=>{meta=await (await fetch(`/api/meta/${VID}`,{method:"PATCH",headers:{authorization:"Bearer "+tok},body:JSON.stringify({skill:$("#skill").value||null})})).json();toast($("#skill").value?"Skill: "+$("#skill").selectedOptions[0].text:"Sin skill")};
 $("#toClaude").onclick=async()=>{const f=await (await fetch(`/api/feedback/${VID}`)).json(),V=f.video;
   const L=[`Feedback de "${V.title}" (${V.url})`,`Skill: ${V.skill_name||"sin elegir"} · Estado: ${V.status||"sin estado"} · ${f.comments.length} comentarios`,""];
@@ -830,11 +830,11 @@ $("#toClaude").onclick=async()=>{const f=await (await fetch(`/api/feedback/${VID
   navigator.clipboard.writeText(L.join("\n")).then(()=>toast("Copiado: pegalo en Claude"),()=>toast("No se pudo copiar"))};
 
 
-// ---------- transcripción ----------
+// ---------- transcript ----------
 function sentences(segs){const out=[];(segs||[]).forEach(g=>{const parts=g.t.match(/[^.!?¿¡]+[.!?]*|[¿¡][^?!]*[?!]?/g)||[g.t];const total=parts.reduce((a,p)=>a+p.length,0)||1;let t=g.s;
   parts.forEach(p=>{const txt=p.trim();if(!txt)return;out.push({s:t,t:txt});t+=(g.e-g.s)*p.length/total})});return out}
 let txPoll=null,txRows=[];
-function renderTx(){renderTx0();ajPaint()}
+function renderTx(){renderTx0();paintShareSettings()}
 function renderTx0(){const box=$("#tx"),x=meta.tx;$("#txCopy").hidden=!(x&&x.status==="done");$("#txGo").hidden=!(tok&&!window.FELIA_LOCAL&&(!x||x.status==="error"));clearTimeout(txPoll);txRows=[];
   if(!x){box.innerHTML=`<p class="px-3 py-4 text-sm text-ink-mute">${tok?"Este video todavía no tiene transcripción.":"Sin transcripción."}</p>`;return}
   if(x.status==="working"){box.innerHTML='<p class="flex items-center gap-2 px-3 py-4 text-sm text-ink-soft"><span class="h-2 w-2 animate-pulse rounded-full bg-brand"></span>Transcribiendo… aparece acá sola en unos segundos.</p>';txPoll=setTimeout(async()=>{meta=await (await fetch(`/api/meta/${VID}`)).json();renderTx()},4000);return}
@@ -850,34 +850,34 @@ $("#txGo").onclick=async()=>{const r=await fetch(`/api/transcribe/${VID}`,{metho
 
 async function react(e){const r=await fetch(`/api/react/${VID}`,{method:"POST",body:JSON.stringify({e,t:v.currentTime})});meta=await r.json();render();
   const s=document.createElement("span");s.className="rx";s.textContent=e;s.style.left=(20+Math.random()*60)+"%";s.style.bottom="60px";$("#stage").appendChild(s);setTimeout(()=>s.remove(),1700)}
-// pantalla completa: si el navegador no la da en ESPERA_PANTALLA_MS (un visor integrado la ignora sin avisar), el video
-// ocupa toda la ventana; con Esc o el mismo botón se vuelve
-const ESPERA_PANTALLA_MS=400;
-const ventanaCompleta=on=>{pl.classList.toggle("ventana-completa",on);document.body.classList.toggle("con-ventana-completa",on);
+// fullscreen: if the browser does not grant it within FULLSCREEN_WAIT_MS (an embedded viewer ignores it silently), the video
+// fills the whole window; with Esc or the same button it goes back
+const FULLSCREEN_WAIT_MS=400;
+const setFullWindow=on=>{pl.classList.toggle("ventana-completa",on);document.body.classList.toggle("con-ventana-completa",on);
   $("#fs").dataset.tip=on?"Salir de pantalla completa":"Pantalla completa";
   if(on){pl.style.width="";$("#stage").style.height=""}else fitPlayer();setTimeout(ink,60)};
-const pl=$("#pl"),fs=()=>{if(pl.classList.contains("ventana-completa"))return ventanaCompleta(false);
+const pl=$("#pl"),fs=()=>{if(pl.classList.contains("ventana-completa"))return setFullWindow(false);
   if(document.fullscreenElement)return document.exitFullscreen();
-  if(pl.requestFullscreen){const pedido=pl.requestFullscreen();pedido?.catch?.(()=>ventanaCompleta(true));
-    setTimeout(()=>{if(!document.fullscreenElement)ventanaCompleta(true)},ESPERA_PANTALLA_MS);return pedido}
-  if(v.webkitEnterFullscreen)return v.webkitEnterFullscreen();ventanaCompleta(true)};
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&pl.classList.contains("ventana-completa")){e.preventDefault();ventanaCompleta(false)}});$("#fs").onclick=fs;v.addEventListener("dblclick",e=>{if(tool)return;e.preventDefault();fs()});
+  if(pl.requestFullscreen){const fullscreenRequest=pl.requestFullscreen();fullscreenRequest?.catch?.(()=>setFullWindow(true));
+    setTimeout(()=>{if(!document.fullscreenElement)setFullWindow(true)},FULLSCREEN_WAIT_MS);return fullscreenRequest}
+  if(v.webkitEnterFullscreen)return v.webkitEnterFullscreen();setFullWindow(true)};
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&pl.classList.contains("ventana-completa")){e.preventDefault();setFullWindow(false)}});$("#fs").onclick=fs;v.addEventListener("dblclick",e=>{if(tool)return;e.preventDefault();fs()});
 $("#copy").onclick=()=>{navigator.clipboard.writeText(location.origin+location.pathname);toast("Link copiado")};
 $("#dl").onclick=()=>location.href=`/raw/${VID}?download=1`;
 let counted=false;v.onplay=()=>{if(!counted){counted=true;fetch(`/api/view/${VID}`,{method:"POST"})}};
-// ---- «Para Claude»: Anterior · N de M · Siguiente, para pasar de un video a otro sin volver a la biblioteca (solo el dueño) ----
-// La lista: la que abriste desde la biblioteca (felia_recorrido) o, si llegaste por un link directo, los videos de su misma carpeta en el orden de la biblioteca.
+// ---- «Para Claude»: Anterior · N de M · Siguiente, to go from one video to another without going back to the library (owner only) ----
+// The list: the one you opened from the library (felia_recorrido) or, if you came through a direct link, the videos in its same folder in the library order.
 let navL=null,navI=-1,navAll=null;
-function recorridoGuardado(){for(const m of [sessionStorage,localStorage]){try{const l=JSON.parse(m.getItem("felia_recorrido"));if(Array.isArray(l)&&l.includes(VID))return l}catch(e){}}return null}
-async function recorridoCarpeta(){   // abierto desde un link directo: los videos de su misma carpeta, en el orden de la biblioteca
+function savedSequence(){for(const m of [sessionStorage,localStorage]){try{const l=JSON.parse(m.getItem("felia_recorrido"));if(Array.isArray(l)&&l.includes(VID))return l}catch(e){}}return null}
+async function folderSequence(){   // opened from a direct link: the videos in its same folder, in the library order
   let all=null;try{all=JSON.parse(localStorage.getItem("felia_lista"))?.all}catch(e){}
   if(!all?.some(x=>x.vid===VID)){const r=await fetch("/api/videos",{headers:{authorization:"Bearer "+tok}}).catch(()=>null);all=r&&r.ok?await r.json():[]}
-  navAll=all;const yo=all.find(x=>x.vid===VID);if(!yo)return null;
-  const c=all.filter(x=>(x.folder||null)===(yo.folder||null));
+  navAll=all;const currentVideo=all.find(x=>x.vid===VID);if(!currentVideo)return null;
+  const c=all.filter(x=>(x.folder||null)===(currentVideo.folder||null));
   return [...c.filter(x=>x.pinnedAt).sort((a,b)=>String(b.pinnedAt).localeCompare(String(a.pinnedAt))),...c.filter(x=>!x.pinnedAt).sort((a,b)=>String(b.created).localeCompare(String(a.created)))].map(x=>x.vid)}
-// el nombre del video vecino para el cartelito del botón (si está a mano en la lista de la biblioteca)
+// the neighbor video's name for the button tooltip (if it is at hand in the library list)
 const navTit=id=>{let all=navAll;if(!all)try{all=JSON.parse(localStorage.getItem("felia_lista"))?.all}catch(e){}return(Array.isArray(all)&&all.find(x=>x.vid===id)?.title)||""};
-(async()=>{if(!tok)return;const l=recorridoGuardado()||await recorridoCarpeta();if(!l)return;
+(async()=>{if(!tok)return;const l=savedSequence()||await folderSequence();if(!l)return;
   const i=l.indexOf(VID);if(i<0||l.length<2)return;navL=l;navI=i;
   try{sessionStorage.setItem("felia_recorrido",JSON.stringify(l))}catch(e){}
   const prev=l[i-1],next=l[i+1],pb=$("#prevBtn"),nb=$("#nextBtn"),tt=id=>{const t=navTit(id);return t?`: "${t}"`:""};
@@ -886,70 +886,70 @@ const navTit=id=>{let all=navAll;if(!all)try{all=JSON.parse(localStorage.getItem
   nb.title=next?`Siguiente${tt(next)}  (] o Shift+→)`:"Es el último de la carpeta";
   pb.onclick=()=>navGo(-1);nb.onclick=()=>navGo(1);
   $("#navPos").textContent=`${i+1} de ${l.length}`;$("#navBox").hidden=false;
-  document.querySelectorAll("#keysBox .kOwn").forEach(x=>x.hidden=false);   // en la ventana de atajos: [ ]
+  document.querySelectorAll("#keysBox .kOwn").forEach(x=>x.hidden=false);   // in the shortcuts window: [ ]
   for(const n of [prev,next])if(n){const p=document.createElement("link");p.rel="prefetch";p.href=`/v/${n}`;document.head.appendChild(p);new Image().src=`/thumb/${n}`}})();
 function navGo(dir){if(!navL)return;const n=navL[navI+dir];
   if(!n)return toast(dir>0?"Es el último video de la carpeta":"Es el primer video de la carpeta");
-  const sinEnviar=$("#txt").value.trim()||draft.draw.length||draft.pin||(!$("#pinPop").hidden&&$("#popTxt").value.trim());
-  if(sinEnviar&&!confirm(`Tenés un comentario sin enviar. ¿${dir>0?"Pasar al siguiente":"Ir al anterior"} igual?`))return;
+  const unsentDraft=$("#txt").value.trim()||draft.draw.length||draft.pin||(!$("#pinPop").hidden&&$("#popTxt").value.trim());
+  if(unsentDraft&&!confirm(`Tenés un comentario sin enviar. ¿${dir>0?"Pasar al siguiente":"Ir al anterior"} igual?`))return;
   location.href=`/v/${n}`}
 if(tok){$("#moreBox").hidden=false;$("#delv").hidden=false;$("#delv").onclick=async()=>{if(!confirm("¿Borrar este video? Va a la papelera con sus comentarios: lo podés recuperar durante 30 días desde «Papelera», en la biblioteca."))return;await fetch(`/api/videos/${VID}`,{method:"DELETE",headers:{authorization:"Bearer "+tok}});location.href="/"};const t=$("#title");t.contentEditable=true;t.title="Click para editar el título";t.classList.add("rounded","hover:bg-white");t.onblur=()=>fetch(`/api/meta/${VID}`,{method:"PATCH",headers:{authorization:"Bearer "+tok},body:JSON.stringify({title:t.textContent.trim()})}).then(()=>toast("Título guardado"))}
-// menú ☰ del encabezado (menu.js, solo el dueño): las secciones de Felia y "Volver a la carpeta" (la pone folderBox)
-const MENU=tok&&window.montarMenu?window.montarMenu($("#mlBtn")):null;
-// 23-11 · «Claude atento» también acá, como en Felia nueva: es el mismo switch de Contenido a escala (un solo estado para todo Felia).
-// Solo el dueño. Al costado del video si sobra lugar (compu, video vertical); si no, a la derecha del contador; angosto, abajo del contador.
-// Entra al costado con 270 px libres y sale con menos de 230, así no salta de lugar mientras el video se acomoda.
-const AT={d:null,costado:false,listo:false,modo:"",firma:""};
-const AT_TX="Cuando apretás Hacer de nuevo, Aprobado o Renderizar con Claude, Claude empieza a trabajar en el siguiente video.";
-function atEstado(){const d=AT.d;return !d||!d.prendido?"off":d.trabajando?"trab":d.escuchando?"vivo":"sin"}
-function atPintar(foco){const el=$("#atentoRv");if(!AT.d)return;const st=atEstado(),on=!!AT.d.prendido,P=AT.d.progreso,que=P&&P.que&&!P.fin?String(P.que):"";
-  const ind=st==="vivo"?"Atento":st==="trab"?(que?`Trabajando en «${que.length>34?que.slice(0,33)+"…":que}»`:"Trabajando en lo que pediste"):st==="sin"?"Prendido":"Apagado";
-  const firma=st+"|"+on+"|"+ind;if(firma===AT.firma&&el.firstChild&&!foco)return;AT.firma=firma;
-  el.innerHTML=`<div class="atF ${st}" title="${on?AT_TX:"Apagado: el render se lo pedís vos a Claude en un chat."}"><div class="atTx"><span class="atNom">Claude atento</span><span class="atInd"><i></i><span></span></span></div><button type="button" class="atSw" role="switch" aria-checked="${on}" aria-label="${on?"Apagar":"Prender"} Claude atento"><i></i></button></div>`;
-  el.querySelector(".atInd span").textContent=ind;   // texto plano: el nombre del pedido viene de afuera
-  const b=el.querySelector(".atSw");b.onclick=atCambiar;if(foco)b.focus()}
-async function atTraer(){try{const r=await fetch("/api/atento",{headers:{authorization:"Bearer "+tok}});if(!r.ok)return;AT.d=await r.json()}catch(e){return}
-  const el=$("#atentoRv");if(el.hidden){el.hidden=false;AT.listo=true;atColocar()}atPintar()}
-async function atCambiar(){const quiero=!AT.d.prendido,antes=AT.d;AT.d={...antes,prendido:quiero};atPintar(true);
-  try{const r=await fetch("/api/atento",{method:"PUT",headers:{authorization:"Bearer "+tok,"content-type":"application/json"},body:JSON.stringify({prendido:quiero})});const d=await r.json().catch(()=>({}));
-    if(!r.ok)throw new Error(d.error||"No se pudo guardar");AT.d=d;toast(quiero?(d.escuchando||d.trabajando?"Claude atento: prendido":"Prendido. En unos segundos se pone verde"):"Claude atento: apagado")}
-  catch(e){AT.d=antes;toast(e.message||"No se pudo guardar")}
-  atPintar(true)}
-function atColocar(){if(!AT.listo)return;const el=$("#atentoRv"),c=$("#center"),fila=$("#tcFila"),aj=$("#atajos");
-  let txt=0;if(aj.offsetWidth){const g=document.createRange();g.selectNodeContents(aj);txt=g.getBoundingClientRect().width}   // lo que ocupa la línea de atajos
-  const libre=matchMedia("(min-width:1024px)").matches?(c.clientWidth-$("#pl").offsetWidth)/2:0;
-  const costado=AT.costado?libre>=230:libre>=270;AT.costado=costado;
-  const ancho=Math.floor(Math.min(libre-32,300));   // aire entre el video y la tarjeta
-  el.style.bottom=costado&&ancho+16>(c.clientWidth-txt)/2?(aj.offsetHeight+10)+"px":"";   // si choca con la línea de atajos, va justo arriba
-  const abajo=!costado&&$("#tlWrap").clientWidth<560,modo=costado?"costado":abajo?"abajo":"fila";
-  el.classList.toggle("costado",costado);c.classList.toggle("atCostado",costado);fila.classList.toggle("conAt",!costado);fila.classList.toggle("atAbajo",abajo);
-  el.style.width=costado?ancho+"px":"";
-  const destino=costado?c:fila;if(el.parentNode!==destino)destino.appendChild(el);
-  if(modo!==AT.modo){AT.modo=modo;requestAnimationFrame(fitPlayer)}}   // con la tarjeta abajo del contador el video se acomoda al alto que queda
-if(tok){atTraer();setInterval(()=>{if(!document.hidden)atTraer()},15000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)atTraer()});
-  const ro=new ResizeObserver(()=>atColocar());ro.observe($("#pl"));ro.observe($("#center"))}
-// 23-11 · «Mostrar en Finder» (menú ⋯): Claude atento busca este video en la compu por su tamaño exacto y abre la carpeta con el archivo marcado.
-// Lo hace el programa de fondo, sin Claude. Al abrir el menú, el programa pregunta más seguido (2 min) para responder enseguida.
+// header ☰ menu (menu.js, owner only): Felia's sections and "Volver a la carpeta" (folderBox puts it)
+const MENU=tok&&window.mountMenu?window.mountMenu($("#mlBtn")):null;
+// 23-11 · «Claude atento» here too, like in the new Felia: it is the same switch as Contenido a escala (a single state for all of Felia).
+// Owner only. Beside the video if there is room (computer, vertical video); otherwise, to the right of the counter; narrow, below the counter.
+// It moves beside with 270 px free and leaves with less than 230, so it does not jump while the video settles.
+const attentiveState={d:null,costado:false,listo:false,modo:"",firma:""};
+const ATTENTIVE_HINT="Cuando apretás Hacer de nuevo, Aprobado o Renderizar con Claude, Claude empieza a trabajar en el siguiente video.";
+function attentiveStatus(){const d=attentiveState.d;return !d||!d.prendido?"off":d.trabajando?"trab":d.escuchando?"vivo":"sin"}
+function paintAttentive(takeFocus){const el=$("#atentoRv");if(!attentiveState.d)return;const st=attentiveStatus(),on=!!attentiveState.d.prendido,P=attentiveState.d.progreso,taskName=P&&P.que&&!P.fin?String(P.que):"";
+  const indicatorText=st==="vivo"?"Atento":st==="trab"?(taskName?`Trabajando en «${taskName.length>34?taskName.slice(0,33)+"…":taskName}»`:"Trabajando en lo que pediste"):st==="sin"?"Prendido":"Apagado";
+  const signature=st+"|"+on+"|"+indicatorText;if(signature===attentiveState.firma&&el.firstChild&&!takeFocus)return;attentiveState.firma=signature;
+  el.innerHTML=`<div class="atF ${st}" title="${on?ATTENTIVE_HINT:"Apagado: el render se lo pedís vos a Claude en un chat."}"><div class="atTx"><span class="atNom">Claude atento</span><span class="atInd"><i></i><span></span></span></div><button type="button" class="atSw" role="switch" aria-checked="${on}" aria-label="${on?"Apagar":"Prender"} Claude atento"><i></i></button></div>`;
+  el.querySelector(".atInd span").textContent=indicatorText;   // plain text: the task name comes from outside
+  const b=el.querySelector(".atSw");b.onclick=toggleAttentive;if(takeFocus)b.focus()}
+async function fetchAttentive(){try{const r=await fetch("/api/atento",{headers:{authorization:"Bearer "+tok}});if(!r.ok)return;attentiveState.d=await r.json()}catch(e){return}
+  const el=$("#atentoRv");if(el.hidden){el.hidden=false;attentiveState.listo=true;placeAttentive()}paintAttentive()}
+async function toggleAttentive(){const wantOn=!attentiveState.d.prendido,previous=attentiveState.d;attentiveState.d={...previous,prendido:wantOn};paintAttentive(true);
+  try{const r=await fetch("/api/atento",{method:"PUT",headers:{authorization:"Bearer "+tok,"content-type":"application/json"},body:JSON.stringify({prendido:wantOn})});const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(d.error||"No se pudo guardar");attentiveState.d=d;toast(wantOn?(d.escuchando||d.trabajando?"Claude atento: prendido":"Prendido. En unos segundos se pone verde"):"Claude atento: apagado")}
+  catch(e){attentiveState.d=previous;toast(e.message||"No se pudo guardar")}
+  paintAttentive(true)}
+function placeAttentive(){if(!attentiveState.listo)return;const el=$("#atentoRv"),c=$("#center"),timecodeRow=$("#tcFila"),shortcutsLine=$("#atajos");
+  let txt=0;if(shortcutsLine.offsetWidth){const g=document.createRange();g.selectNodeContents(shortcutsLine);txt=g.getBoundingClientRect().width}   // the width of the shortcuts line
+  const freeSpace=matchMedia("(min-width:1024px)").matches?(c.clientWidth-$("#pl").offsetWidth)/2:0;
+  const besideVideo=attentiveState.costado?freeSpace>=230:freeSpace>=270;attentiveState.costado=besideVideo;
+  const width=Math.floor(Math.min(freeSpace-32,300));   // room between the video and the card
+  el.style.bottom=besideVideo&&width+16>(c.clientWidth-txt)/2?(shortcutsLine.offsetHeight+10)+"px":"";   // if it collides with the shortcuts line, it goes right above
+  const below=!besideVideo&&$("#tlWrap").clientWidth<560,layoutMode=besideVideo?"costado":below?"abajo":"fila";
+  el.classList.toggle("costado",besideVideo);c.classList.toggle("atCostado",besideVideo);timecodeRow.classList.toggle("conAt",!besideVideo);timecodeRow.classList.toggle("atAbajo",below);
+  el.style.width=besideVideo?width+"px":"";
+  const destination=besideVideo?c:timecodeRow;if(el.parentNode!==destination)destination.appendChild(el);
+  if(layoutMode!==attentiveState.modo){attentiveState.modo=layoutMode;requestAnimationFrame(fitPlayer)}}   // with the card below the counter the video fits the remaining height
+if(tok){fetchAttentive();setInterval(()=>{if(!document.hidden)fetchAttentive()},15000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)fetchAttentive()});
+  const ro=new ResizeObserver(()=>placeAttentive());ro.observe($("#pl"));ro.observe($("#center"))}
+// 23-11 · «Mostrar en Finder» (⋯ menu): Claude atento looks for this video on the computer by its exact size and opens the folder with the file selected.
+// The background program does it, without Claude. When the menu opens, the program polls more often (2 min) to answer right away.
 const FINDER_TX=/Win/.test(navigator.platform||navigator.userAgent)?"Mostrar en el Explorador":"Mostrar en Finder";
-let atRapido=0;
-function finderAviso(t,dura){let a=$("#finderAviso");if(!a){a=document.createElement("div");a.id="finderAviso";a.className="toast";a.setAttribute("role","status");document.body.appendChild(a)}a.textContent=t;clearTimeout(a._t);a._t=setTimeout(()=>a.remove(),dura||60000)}
-async function mostrarEnCarpeta(){const H={authorization:"Bearer "+tok,"content-type":"application/json"},PREND="Prendé «Claude atento» (al lado del video): es el que abre la carpeta en tu compu.";
-  if(AT.d&&!AT.d.prendido)return finderAviso(PREND,6000);
-  finderAviso("Buscándolo en tu compu…");
-  let j;try{const r=await fetch("/api/atento/revelar",{method:"POST",headers:H,body:JSON.stringify({vid:VID})});j=await r.json();if(!r.ok)throw new Error(j.error||"No se pudo")}catch(e){return finderAviso(e.message||"No se pudo",5000)}
-  if(!j.id)return finderAviso(PREND,6000);
-  if(!j.escuchando&&!j.trabajando)return finderAviso("Claude atento no responde en tu compu. Fijate que esté prendida y que la tarjeta diga «Atento».",6000);
-  if(!j.ayudante)return finderAviso("Por ahora abrir la carpeta funciona con Claude atento en la Mac.",6000);
+let attentiveRevealedAt=0;
+function finderNotice(t,durationMs){let a=$("#finderAviso");if(!a){a=document.createElement("div");a.id="finderAviso";a.className="toast";a.setAttribute("role","status");document.body.appendChild(a)}a.textContent=t;clearTimeout(a._t);a._t=setTimeout(()=>a.remove(),durationMs||60000)}
+async function showInFolder(){const H={authorization:"Bearer "+tok,"content-type":"application/json"},TURN_ON_HINT="Prendé «Claude atento» (al lado del video): es el que abre la carpeta en tu compu.";
+  if(attentiveState.d&&!attentiveState.d.prendido)return finderNotice(TURN_ON_HINT,6000);
+  finderNotice("Buscándolo en tu compu…");
+  let j;try{const r=await fetch("/api/atento/revelar",{method:"POST",headers:H,body:JSON.stringify({vid:VID})});j=await r.json();if(!r.ok)throw new Error(j.error||"No se pudo")}catch(e){return finderNotice(e.message||"No se pudo",5000)}
+  if(!j.id)return finderNotice(TURN_ON_HINT,6000);
+  if(!j.escuchando&&!j.trabajando)return finderNotice("Claude atento no responde en tu compu. Fijate que esté prendida y que la tarjeta diga «Atento».",6000);
+  if(!j.ayudante)return finderNotice("Por ahora abrir la carpeta funciona con Claude atento en la Mac.",6000);
   for(let i=0;i<25;i++){await new Promise(r=>setTimeout(r,1000));const s=await fetch("/api/atento/revelar?id="+j.id,{headers:H}).then(r=>r.json()).catch(()=>({}));
-    if(s.estado==="abierto")return finderAviso(FINDER_TX==="Mostrar en Finder"?"Listo: está abierto en Finder.":"Listo: está abierto en el Explorador.",4000);
-    if(s.estado==="no_esta")return finderAviso("Este video no está en esta compu (se subió desde otra o lo moviste).",6000);
+    if(s.estado==="abierto")return finderNotice(FINDER_TX==="Mostrar en Finder"?"Listo: está abierto en Finder.":"Listo: está abierto en el Explorador.",4000);
+    if(s.estado==="no_esta")return finderNotice("Este video no está en esta compu (se subió desde otra o lo moviste).",6000);
     if(s.estado==="vencido")break}
-  finderAviso("Claude atento no respondió a tiempo. Probá de nuevo en unos segundos.",6000)}
-function atRapidoYa(){if(Date.now()-atRapido>60e3){atRapido=Date.now();fetch("/api/atento/revelar",{method:"POST",headers:{authorization:"Bearer "+tok,"content-type":"application/json"},body:'{"rapido":true}'}).catch(()=>{})}}
-if(tok){$("#finderBtn").hidden=false;$("#finderTx").textContent=FINDER_TX;$("#finderBtn").onclick=mostrarEnCarpeta;
-  atRapidoYa();$("#more").addEventListener("click",atRapidoYa)}   // al abrir la página y al abrir el menú: el programa pregunta cada 2 s por 2 min
+  finderNotice("Claude atento no respondió a tiempo. Probá de nuevo en unos segundos.",6000)}
+function revealAttentiveNow(){if(Date.now()-attentiveRevealedAt>60e3){attentiveRevealedAt=Date.now();fetch("/api/atento/revelar",{method:"POST",headers:{authorization:"Bearer "+tok,"content-type":"application/json"},body:'{"rapido":true}'}).catch(()=>{})}}
+if(tok){$("#finderBtn").hidden=false;$("#finderTx").textContent=FINDER_TX;$("#finderBtn").onclick=showInFolder;
+  revealAttentiveNow();$("#more").addEventListener("click",revealAttentiveNow)}   // when the page opens and when the menu opens: the program polls every 2 s for 2 min
 if(new URLSearchParams(location.search).get("nuevo")){toast("¡Listo! El link ya está copiado");history.replaceState(null,"",location.pathname)}
-// ---------- controles propios: play, tiempo, barra, volumen, velocidad, pantalla completa ----------
+// ---------- custom controls: play, time, bar, volume, speed, fullscreen ----------
 const IC={play:'<svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>',
   pause:'<svg viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>',
   vol:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
@@ -963,36 +963,36 @@ pp.onclick=toggle;$("#cover").onclick=()=>v.play();$("#bigPlay").onclick=e=>{e.s
 v.addEventListener("click",()=>{if(!tool)toggle()});
 v.addEventListener("play",()=>{pp.innerHTML=IC.pause;uncover()});v.addEventListener("pause",()=>{pp.innerHTML=IC.play});
 document.querySelectorAll("#ctl button").forEach(b=>b.addEventListener("click",()=>b.blur()));
-// controles como en YouTube: se ven al pausar o al mover el mouse; mientras el video corre se esconden a los 2,5 s quietos.
-// Con una herramienta de dibujo activa, se esconden mientras el mouse anda por el video y vuelven en la franja de abajo.
-(()=>{const pl=$("#pl"),ctl=$("#ctl"),QUIETO_MS=2500,FRANJA_PX=72;let espera=0;
-  const ocupado=()=>ctl.matches(":hover")||!!document.querySelector("#ctl .spd.open,#ctl .volw.abierto,#bar.drag");
-  const ocultar=()=>{if(!ocupado())pl.classList.add("ctl-oculto")};
-  const mostrar=()=>{pl.classList.remove("ctl-oculto");clearTimeout(espera);if(!v.paused)espera=setTimeout(ocultar,QUIETO_MS)};
-  pl.addEventListener("pointermove",e=>{if(tool){const abajo=pl.getBoundingClientRect().bottom;if(e.clientY<abajo-FRANJA_PX&&!ocupado()){clearTimeout(espera);pl.classList.add("ctl-oculto")}else mostrar();return}mostrar()});
-  pl.addEventListener("pointerdown",()=>{if(!tool)mostrar()});
-  pl.addEventListener("pointerleave",()=>{clearTimeout(espera);if(!v.paused||tool)espera=setTimeout(ocultar,600)});
-  pl.addEventListener("focusin",mostrar);
-  v.addEventListener("play",()=>{pl.classList.add("corriendo");mostrar()});
-  v.addEventListener("pause",()=>{pl.classList.remove("corriendo");clearTimeout(espera);if(!tool)pl.classList.remove("ctl-oculto")});
-  document.addEventListener("keydown",e=>{if(!e.target.closest||!e.target.closest("input,textarea"))mostrar()})})();   // que la barra espaciadora no vuelva a apretar el botón
-// volumen
+// YouTube-style controls: they show when paused or when moving the mouse; while the video plays they hide after 2.5 s idle.
+// With a drawing tool active, they hide while the mouse moves over the video and come back in the bottom strip.
+(()=>{const pl=$("#pl"),ctl=$("#ctl"),IDLE_MS=2500,BOTTOM_STRIP_PX=72;let waitTimer=0;
+  const controlsBusy=()=>ctl.matches(":hover")||!!document.querySelector("#ctl .spd.open,#ctl .volw.abierto,#bar.drag");
+  const hideControls=()=>{if(!controlsBusy())pl.classList.add("ctl-oculto")};
+  const showControls=()=>{pl.classList.remove("ctl-oculto");clearTimeout(waitTimer);if(!v.paused)waitTimer=setTimeout(hideControls,IDLE_MS)};
+  pl.addEventListener("pointermove",e=>{if(tool){const below=pl.getBoundingClientRect().bottom;if(e.clientY<below-BOTTOM_STRIP_PX&&!controlsBusy()){clearTimeout(waitTimer);pl.classList.add("ctl-oculto")}else showControls();return}showControls()});
+  pl.addEventListener("pointerdown",()=>{if(!tool)showControls()});
+  pl.addEventListener("pointerleave",()=>{clearTimeout(waitTimer);if(!v.paused||tool)waitTimer=setTimeout(hideControls,600)});
+  pl.addEventListener("focusin",showControls);
+  v.addEventListener("play",()=>{pl.classList.add("corriendo");showControls()});
+  v.addEventListener("pause",()=>{pl.classList.remove("corriendo");clearTimeout(waitTimer);if(!tool)pl.classList.remove("ctl-oculto")});
+  document.addEventListener("keydown",e=>{if(!e.target.closest||!e.target.closest("input,textarea"))showControls()})})();   // so the space bar does not press the button again
+// volume
 const volPaint=()=>{$("#mute").innerHTML=(v.muted||v.volume===0)?IC.mute:IC.vol;vol.value=v.muted?0:v.volume;
-  vol.style.setProperty("--lleno",(v.muted?0:v.volume)*100+"%");   // la parte blanca de la línea, como en YouTube
+  vol.style.setProperty("--lleno",(v.muted?0:v.volume)*100+"%");   // the white part of the line, like YouTube
   $("#mute").dataset.tip=(v.muted||v.volume===0)?"Activar sonido (m)":"Silenciar (m)"};
 $("#mute").onclick=()=>{v.muted=!v.muted;if(!v.muted&&v.volume===0)v.volume=1;volPaint()};
 vol.oninput=()=>{v.volume=+vol.value;v.muted=+vol.value===0;volPaint()};v.addEventListener("volumechange",volPaint);
-// el popover del volumen: se abre al acercarse al ícono y no se cierra mientras arrastrás (aunque el mouse salga del
-// slider); al irte, espera un poco antes de cerrarse para que un movimiento en diagonal no lo cierre de golpe
-(()=>{const caja=$(".volw");if(!caja)return;const CIERRE_MS=350;let espera=0,arrastrando=false;
-  const abrir=()=>{clearTimeout(espera);caja.classList.add("abierto")};
-  const cerrarLuego=()=>{clearTimeout(espera);if(!arrastrando)espera=setTimeout(()=>caja.classList.remove("abierto"),CIERRE_MS)};
-  caja.addEventListener("pointerenter",abrir);caja.addEventListener("pointerleave",cerrarLuego);
-  vol.addEventListener("pointerdown",e=>{arrastrando=true;abrir();try{vol.setPointerCapture(e.pointerId)}catch(errorDeCaptura){}});
-  const soltar=()=>{if(!arrastrando)return;arrastrando=false;if(!caja.matches(":hover"))cerrarLuego()};
-  addEventListener("pointerup",soltar);addEventListener("pointercancel",soltar);
-  addEventListener("keydown",e=>{if(e.key==="Escape")caja.classList.remove("abierto")})})();
-// barra: clic o arrastre para moverse; muestra el tiempo donde está el mouse
+// the volume popover: opens when getting near the icon and does not close while you drag (even if the mouse leaves the
+// slider); when you leave, it waits a bit before closing so a diagonal movement does not close it suddenly
+(()=>{const volumeBox=$(".volw");if(!volumeBox)return;const CLOSE_DELAY_MS=350;let waitTimer=0,dragging=false;
+  const openVolume=()=>{clearTimeout(waitTimer);volumeBox.classList.add("abierto")};
+  const closeLater=()=>{clearTimeout(waitTimer);if(!dragging)waitTimer=setTimeout(()=>volumeBox.classList.remove("abierto"),CLOSE_DELAY_MS)};
+  volumeBox.addEventListener("pointerenter",openVolume);volumeBox.addEventListener("pointerleave",closeLater);
+  vol.addEventListener("pointerdown",e=>{dragging=true;openVolume();try{vol.setPointerCapture(e.pointerId)}catch(captureError){}});
+  const release=()=>{if(!dragging)return;dragging=false;if(!volumeBox.matches(":hover"))closeLater()};
+  addEventListener("pointerup",release);addEventListener("pointercancel",release);
+  addEventListener("keydown",e=>{if(e.key==="Escape")volumeBox.classList.remove("abierto")})})();
+// bar: click or drag to seek; shows the time under the mouse
 const bpos=e=>{const r=bar.getBoundingClientRect();return Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))};
 let tip=function(e){const d=dur(),p=bpos(e),t=$("#bar .tip"),W=bar.clientWidth,w=t.offsetWidth||40;(t.querySelector("span")||t).textContent=fmt(p*d);t.style.left=Math.min(W-w/2,Math.max(w/2,p*W))+"px"}
 let scrub=false,wasPlaying=false;
@@ -1003,14 +1003,14 @@ bar.addEventListener("pointerup",scrubEnd);bar.addEventListener("pointercancel",
 function ui(){const d=dur(),t=v.currentTime,p=d?Math.min(1,t/d):0;
   $("#bar .pld").style.width=p*100+"%";$("#bar .thb").style.left=p*100+"%";$("#ph").style.left=p*100+"%";
   try{const b=v.buffered;if(b.length&&d)$("#bar .buf").style.width=Math.min(1,b.end(b.length-1)/d)*100+"%"}catch(e){}
-  $("#time").textContent=`${fmt(t)} / ${fmt(d)}`;$("#tc").textContent=TC(t);$("#tcTot").textContent=d?"/ "+TC(d):""}
+  $("#time").textContent=`${fmt(t)} / ${fmt(d)}`;$("#tc").textContent=timecode(t);$("#tcTot").textContent=d?"/ "+timecode(d):""}
 (function uiLoop(){if(!v.paused||scrub)ui();requestAnimationFrame(uiLoop)})();
 ["seeked","durationchange","loadedmetadata","progress","timeupdate"].forEach(ev=>v.addEventListener(ev,ui));
-if(v.readyState>=1)ui();   // con el video en caché la duración llega antes de escucharla: sin esto queda «0:00 / 0:00»
-// velocidad estilo Loom (se recuerda en este navegador)
+if(v.readyState>=1)ui();   // with the video cached the duration arrives before listening for it: without this it stays «0:00 / 0:00»
+// Loom-style speed (remembered in this browser)
 const RATES=[0.8,1,1.2,1.5,1.7,2,2.5];
 let rate=(()=>{try{return +(localStorage.getItem("felia_rate")||1)}catch(e){return 1}})();if(!RATES.includes(rate))rate=1;
-const durTxt=s=>{s=Math.round(s);return s<60?`${s} s`:`${Math.floor(s/60)} min ${String(s%60).padStart(2,"0")} s`};
+const durationText=s=>{s=Math.round(s);return s<60?`${s} s`:`${Math.floor(s/60)} min ${String(s%60).padStart(2,"0")} s`};
 function setRate(r){if(typeof shStop==="function")shStop();rate=r;v.playbackRate=r;try{localStorage.setItem("felia_rate",r)}catch(e){}spdPaint()}
 function spdBuild(el,cov){
   el.innerHTML=cov?`<div class="spd-card"><div class="spd-head">${IC.gauge}<span class="spd-cur"></span></div><div class="spd-row"></div><div class="spd-save"></div></div>`
@@ -1020,30 +1020,30 @@ function spdBuild(el,cov){
   el.querySelector(cov?".spd-card":".spd-btn").addEventListener("click",e=>{e.stopPropagation();if(e.target.closest(".spd-opt"))return;if(!matchMedia("(hover:hover)").matches)el.classList.toggle("open")})}
 function spdPaint(){const d=dur(),cur=shDir?SH[shLvl]:rate,back=shDir===-1;document.querySelectorAll(".spd").forEach(el=>{el.querySelectorAll(".spd-cur").forEach(c=>c.textContent=(back?"◀ ":"")+cur+"×");
   el.querySelectorAll(".spd-opt").forEach(b=>b.classList.toggle("on",!back&&+b.dataset.r===cur));
-  // a 1× la duración ya está en los controles: solo se muestra cuando la velocidad la cambia
-  const s=el.querySelector(".spd-save");if(s){s.hidden=!d||rate===1;s.innerHTML=!d||rate===1?"":`<s>${durTxt(d)}</s>Dura ${durTxt(d/rate)}`}})}
+  // at 1× the duration is already in the controls: it only shows when the speed changes it
+  const s=el.querySelector(".spd-save");if(s){s.hidden=!d||rate===1;s.innerHTML=!d||rate===1?"":`<s>${durationText(d)}</s>Dura ${durationText(d/rate)}`}})}
 spdBuild($("#spdBar"),false);spdBuild($("#spdCov"),true);spdPaint();
-// el menú de velocidad sale centrado sobre el botón; si cerca del borde no entra, se corre lo justo para no salirse del video
-const MARGEN_MENU_PX=8;
+// the speed menu shows centered over the button; if it does not fit near the edge, it shifts just enough to stay inside the video
+const MENU_MARGIN_PX=8;
 function fitPop(){const pop=$("#spdBar .spd-pop"),btn=$("#spdBar .spd-btn");if(!pop||!btn)return;
-  const pr=$("#pl").getBoundingClientRect(),br=btn.getBoundingClientRect(),ancho=pop.offsetWidth,centro=br.left+br.width/2;
-  const izquierda=centro-ancho/2,derecha=centro+ancho/2;let corrimiento=0;
-  if(derecha>pr.right-MARGEN_MENU_PX)corrimiento=pr.right-MARGEN_MENU_PX-derecha;else if(izquierda<pr.left+MARGEN_MENU_PX)corrimiento=pr.left+MARGEN_MENU_PX-izquierda;
-  pop.style.setProperty("--corrimiento",Math.round(corrimiento)+"px")}
+  const pr=$("#pl").getBoundingClientRect(),br=btn.getBoundingClientRect(),width=pop.offsetWidth,center=br.left+br.width/2;
+  const leftEdge=center-width/2,rightEdge=center+width/2;let horizontalShift=0;
+  if(rightEdge>pr.right-MENU_MARGIN_PX)horizontalShift=pr.right-MENU_MARGIN_PX-rightEdge;else if(leftEdge<pr.left+MENU_MARGIN_PX)horizontalShift=pr.left+MENU_MARGIN_PX-leftEdge;
+  pop.style.setProperty("--corrimiento",Math.round(horizontalShift)+"px")}
 $("#spdBar").addEventListener("mouseenter",fitPop);$("#spdBar").addEventListener("click",()=>setTimeout(fitPop,0));addEventListener("resize",fitPop);
-// verticales (reels, carruseles): el reproductor toma la forma del video, hasta el 78 % del alto de la pantalla
+// vertical videos (reels, carousels): the player takes the video shape, up to 78 % of the screen height
 v.addEventListener("loadedmetadata",fitPlayer);v.addEventListener("resize",fitPlayer);addEventListener("resize",fitPlayer);
 ["fullscreenchange","webkitfullscreenchange"].forEach(ev=>document.addEventListener(ev,()=>{const fs=document.fullscreenElement||document.webkitFullscreenElement;if(fs){$("#pl").style.width="";$("#stage").style.height=""}else fitPlayer();setTimeout(ink,60)}));
 document.addEventListener("click",e=>document.querySelectorAll(".spd.open").forEach(el=>{if(!el.contains(e.target))el.classList.remove("open")}));
 v.addEventListener("loadedmetadata",()=>{v.playbackRate=rate;spdPaint()});v.addEventListener("durationchange",spdPaint);
-// ---------- J / L como en Premiere: 1× y cada toque acelera (1.2, 1.5, 1.7, 2, 2.5); J hacia atrás ----------
+// ---------- J / L like in Premiere: 1× and each tap speeds up (1.2, 1.5, 1.7, 2, 2.5); J backwards ----------
 function shStop(){shDir=0;shLvl=0;if(revRaf)cancelAnimationFrame(revRaf);revRaf=null}
 function shuttle(dir){uncover();const going=dir===1?(shDir===1&&!v.paused):(shDir===-1&&!!revRaf);
   shLvl=going?Math.min(SH.length-1,shLvl+1):0;shDir=dir;const sp=SH[shLvl];
   if(dir===1){if(revRaf){cancelAnimationFrame(revRaf);revRaf=null}v.playbackRate=sp;if(v.paused)v.play()}
   else{if(!v.paused)v.pause();startRev()}
   spdPaint();spdFlash(shLvl)}
-// el navegador no reproduce para atrás: se retrocede el cuadro a la velocidad elegida
+// the browser does not play backwards: the frame steps back at the chosen speed
 function startRev(){if(revRaf)return;revT=v.currentTime;revLast=performance.now();
   const step=now=>{revT=Math.max(0,revT-(now-revLast)/1000*SH[shLvl]);revLast=now;
     if(!revBusy){revBusy=true;v.currentTime=revT}
@@ -1052,20 +1052,20 @@ function startRev(){if(revRaf)return;revT=v.currentTime;revLast=performance.now(
 v.addEventListener("seeked",()=>{revBusy=false});
 v.addEventListener("play",()=>{if(shDir===-1){shStop();spdPaint()}});
 v.addEventListener("pause",()=>{if(shDir===1){shDir=0;shLvl=0;v.playbackRate=rate;spdPaint()}});
-// destello del selector de velocidad: más fuerte cuanto más rápido
+// speed selector flash: stronger the faster it goes
 function spdFlash(l){const b=$("#spdBar .spd-btn");if(!b||!b.animate)return;const a=0.22+l*0.08,sz=5+l*3;
   b.animate([{boxShadow:`0 0 0 0 rgba(255,255,255,${a}),0 0 ${8+l*4}px rgba(255,255,255,${a})`,background:`rgba(241,240,247,${0.2+l*0.05})`,transform:`scale(${1.04+l*0.012})`},
     {boxShadow:`0 0 0 ${sz}px rgba(255,255,255,0),0 0 0 rgba(255,255,255,0)`,background:"rgba(241,240,247,.12)",transform:"scale(1)"}],{duration:520+l*70,easing:"cubic-bezier(.2,.7,.3,1)"})}
-// vista previa del cuadro al pasar el mouse por la barra (como YouTube)
-if(matchMedia("(hover:hover)").matches){const tipEl=$("#bar .tip"),cv=document.createElement("canvas"),cx=cv.getContext("2d"),lab=document.createElement("span");
-  lab.textContent=tipEl.textContent;tipEl.textContent="";tipEl.append(cv,lab);
+// frame preview when hovering over the bar (like YouTube)
+if(matchMedia("(hover:hover)").matches){const tipEl=$("#bar .tip"),cv=document.createElement("canvas"),cx=cv.getContext("2d"),timeLabel=document.createElement("span");
+  timeLabel.textContent=tipEl.textContent;tipEl.textContent="";tipEl.append(cv,timeLabel);
   const pv=document.createElement("video");pv.muted=true;pv.preload="metadata";pv.playsInline=true;pv.src=`/raw/${VID}`;let want=null,busy=false,ready=false;
   pv.addEventListener("loadedmetadata",()=>{const r=pv.videoWidth/pv.videoHeight||16/9;cv.width=168;cv.height=Math.round(168/r);if(r<1){cv.width=Math.round(120*r);cv.height=120;cv.style.width=cv.width+"px"}ready=true});
   const seek=()=>{if(want==null||!ready)return;busy=true;pv.currentTime=want;want=null};
   pv.addEventListener("seeked",()=>{cx.drawImage(pv,0,0,cv.width,cv.height);tipEl.classList.add("pv");busy=false;seek()});
   bar.addEventListener("pointermove",e=>{if(scrub)return;want=bpos(e)*dur();if(!busy)seek()});
   bar.addEventListener("pointerleave",()=>tipEl.classList.remove("pv"));
-  const tip0=tip;tip=e=>{tip0(e);lab.textContent=fmt(bpos(e)*dur());tipEl.firstChild!==cv&&tipEl.prepend(cv)}}
+  const tip0=tip;tip=e=>{tip0(e);timeLabel.textContent=fmt(bpos(e)*dur());tipEl.firstChild!==cv&&tipEl.prepend(cv)}}
 $("#cl").addEventListener("mouseenter",()=>clHover=true);$("#cl").addEventListener("mouseleave",()=>clHover=false);
 new ResizeObserver(()=>ink()).observe($("#stage"));
 const hh=()=>document.documentElement.style.setProperty("--hh",document.querySelector("header").offsetHeight+"px");hh();addEventListener("resize",hh);

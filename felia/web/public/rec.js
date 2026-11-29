@@ -1,17 +1,17 @@
-// Felia · grabador. La pantalla y la cámara se funden en un solo video mientras grabás: la burbuja queda
-// en la esquina y con el tamaño que elegís, y el video sale con la forma exacta de lo que grabaste.
+// Felia · recorder. The screen and the camera are merged into a single video while you record: the bubble stays
+// in the corner and at the size you pick, and the video comes out with the exact shape of what you recorded.
 const CAN_SCREEN = !!navigator.mediaDevices?.getDisplayMedia && !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const CORNERS = ["bl", "br", "tr", "tl"];
-let mode = CAN_SCREEN ? "both" : "cam", camSize = "normal", camCorner = "bl", facing = "user", R = null;   // R = grabación en curso
+let mode = CAN_SCREEN ? "both" : "cam", camSize = "normal", camCorner = "bl", facing = "user", R = null;   // R = recording in progress
 try { const p = JSON.parse(localStorage.getItem("felia_cam") || "{}"); if (["normal", "small"].includes(p.size)) camSize = p.size; if (CORNERS.includes(p.corner)) camCorner = p.corner; if (["both", "screen", "cam"].includes(p.mode) && CAN_SCREEN) mode = p.mode; } catch (e) {}
 const saveCam = () => { try { localStorage.setItem("felia_cam", JSON.stringify({ size: camSize === "hidden" ? "normal" : camSize, corner: camCorner, mode })); } catch (e) {} };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function report(msg) { try { fetch("/api/log", { method: "POST", body: JSON.stringify({ msg, ua: navigator.userAgent, w: screen.width, h: screen.height }) }); } catch (e) {} console.warn(msg); }
 
-// ---------- mezcla en vivo: pantalla + burbuja de cámara → un solo video de tamaño fijo ----------
-// Lee los cuadros con MediaStreamTrackProcessor y emite 30 cuadros por segundo desde un reloj en un Worker
-// (sigue andando aunque la pestaña quede de fondo). El tamaño se fija al empezar a grabar: si la ventana
-// grabada cambia de tamaño, se acomoda adentro sin romper el archivo.
+// ---------- live mix: screen + camera bubble → a single fixed-size video ----------
+// Reads frames with MediaStreamTrackProcessor and emits 30 frames per second from a clock in a Worker
+// (it keeps running even when the tab is in the background). The size is fixed when recording starts: if the recorded
+// window changes size, it is fitted inside without breaking the file.
 class Compositor {
   constructor(screenTrack, camTrack) {
     this.sT = screenTrack || null; this.cT = camTrack || null; this.camOnly = !this.sT;
@@ -21,7 +21,7 @@ class Compositor {
       this.frames = {}; this.readers = [];
       for (const [k, t] of [["s", this.sT], ["c", this.cT]]) if (t) this.read(k, t);
       this.gen = new MediaStreamTrackGenerator({ kind: "video" }); this.wr = this.gen.writable.getWriter(); this.track = this.gen;
-    } else {   // Safari y otros: el mismo dibujo, pero en un <canvas> común
+    } else {   // Safari and others: the same drawing, but on a plain <canvas>
       this.els = {};
       for (const [k, t] of [["s", this.sT], ["c", this.cT]]) if (t) { const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.srcObject = new MediaStream([t]); v.play().catch(() => {}); this.els[k] = v; }
       this.cv = document.createElement("canvas"); this.cv.width = this.cv.height = 2; this.cx = this.cv.getContext("2d", { alpha: false });
@@ -34,11 +34,11 @@ class Compositor {
     const r = new MediaStreamTrackProcessor({ track }).readable.getReader(); this.readers.push(r);
     (async () => { for (;;) { const { value, done } = await r.read(); if (done) break; if (this.dead) { value.close(); break; } const old = this.frames[k]; this.frames[k] = value; if (old) old.close(); } })().catch(() => {});
   }
-  src(k) {   // último cuadro de la pantalla (s) o de la cámara (c)
+  src(k) {   // last frame of the screen (s) or of the camera (c)
     if (this.fast) { const f = this.frames[k]; return f ? { img: f, w: f.displayWidth, h: f.displayHeight } : null; }
     const v = this.els[k]; return v && v.videoWidth ? { img: v, w: v.videoWidth, h: v.videoHeight } : null;
   }
-  size() {   // pantalla: hasta 1920×1080; solo cámara: hasta 1280 de lado; siempre medidas pares
+  size() {   // screen: up to 1920×1080; camera only: up to 1280 per side; always even sizes
     const s = this.src(this.camOnly ? "c" : "s"); if (!s || !s.w || !s.h) return null;
     const k = this.camOnly ? Math.min(1, 1280 / Math.max(s.w, s.h)) : Math.min(1, 1920 / s.w, 1080 / s.h);
     return [Math.max(2, Math.round(s.w * k / 2) * 2), Math.max(2, Math.round(s.h * k / 2) * 2)];
@@ -64,11 +64,11 @@ class Compositor {
     cx.drawImage(s.img, (W - dw) / 2, (H - dh) / 2, dw, dh);
     if (this.cT) this.bubble(dt);
   }
-  target() {   // dónde y de qué tamaño va la burbuja (centro y diámetro)
+  target() {   // where and how big the bubble goes (center and diameter)
     const W = this.W, H = this.H, short = Math.min(W, H), m = Math.round(short * 0.035), d = Math.round(short * (camSize === "small" ? 0.16 : 0.26)), off = camSize === "hidden";
     return { x: camCorner[1] === "l" ? m + d / 2 : W - m - d / 2, y: camCorner[0] === "t" ? m + d / 2 : H - m - d / 2, d: off ? d * 0.55 : d, a: off ? 0 : 1 };
   }
-  bubble(dt) {   // se mueve y cambia de tamaño con una transición suave (~0,2 s)
+  bubble(dt) {   // it moves and resizes with a smooth transition (~0.2 s)
     const t = this.target(); if (!this.cur) this.cur = { ...t };
     const k = dt ? 1 - Math.exp(-dt / 65) : 1; for (const p in t) this.cur[p] += (t[p] - this.cur[p]) * k;
     const c = this.src("c"), { x, y, d, a } = this.cur; if (!c || a < 0.02) return;
@@ -85,7 +85,7 @@ class Compositor {
   resetClock() { this.t0 = performance.now(); this.last = 0; }
   pause() { this.paused = true; }
   resume() { this.paused = false; }
-  async snapshot(maxW = 640) {   // miniatura: el cuadro tal cual se grabó (con la cámara)
+  async snapshot(maxW = 640) {   // thumbnail: the frame exactly as it was recorded (with the camera)
     if (!this.W || this.dead) return null; const k = Math.min(1, maxW / this.W), c = document.createElement("canvas");
     c.width = Math.round(this.W * k); c.height = Math.round(this.H * k); c.getContext("2d").drawImage(this.cv, 0, 0, c.width, c.height);
     return await new Promise(r => c.toBlob(r, "image/jpeg", 0.82));
@@ -97,7 +97,7 @@ class Compositor {
   }
 }
 
-// ---------- paso 1: qué grabamos ----------
+// ---------- step 1: what we record ----------
 function paintModes() {
   document.querySelectorAll("#modes button").forEach(b => b.classList.toggle("on", b.dataset.m === mode));
   $("#modes").hidden = !CAN_SCREEN; $("#sysRow").hidden = mode === "cam"; $("#setupHint").hidden = mode === "cam";
@@ -122,10 +122,10 @@ $("#go").onclick = async () => {
       const opts = { video: { frameRate: { ideal: 30, max: 30 }, width: { max: 1920 }, height: { max: 1080 } }, audio: $("#sys").checked, selfBrowserSurface: "exclude", ...(controller ? { controller } : {}) };
       try { R.screen = await navigator.mediaDevices.getDisplayMedia(opts); }
       catch (e) { if (e.name === "NotAllowedError") throw e; report("gDM con límites falló: " + e.message); R.screen = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: $("#sys").checked }); }
-      try { controller && controller.setFocusBehavior("no-focus-change"); } catch (e) {}   // que no te saque de Felia
+      try { controller && controller.setFocusBehavior("no-focus-change"); } catch (e) {}   // so it does not take you out of Felia
       R.streams.push(R.screen);
       const vt = R.screen.getVideoTracks()[0]; R.surface = vt.getSettings().displaySurface || "monitor";
-      vt.addEventListener("ended", () => { if (!R) return; if (R.recV) stop(); else cancelRec(); });   // "Dejar de compartir" de Chrome
+      vt.addEventListener("ended", () => { if (!R) return; if (R.recV) stop(); else cancelRec(); });   // Chrome's "Dejar de compartir"
     }
     if (mode !== "screen") {
       R.cam = await getCam().catch(e => { report("cámara: " + e.name + " " + e.message); return null; });
@@ -135,13 +135,13 @@ $("#go").onclick = async () => {
       R.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).catch(e => { report("micrófono: " + e.message); toast("No se pudo abrir el micrófono: el video va sin tu voz"); return null; });
       if (R.mic) R.streams.push(R.mic);
     }
-    R.monCam = R.surface === "monitor" && !!R.cam && mode !== "cam";   // pantalla completa: la cámara va en el círculo pegado a la barrita (se graba con la pantalla)
+    R.monCam = R.surface === "monitor" && !!R.cam && mode !== "cam";   // full screen: the camera goes in the circle attached to the little bar (it is recorded with the screen)
     R.comp = new Compositor(R.screen?.getVideoTracks()[0], R.monCam ? null : R.cam?.getVideoTracks()[0]);
     window.focus(); showReady();
   } catch (e) { cancelRec(); if (e.name !== "NotAllowedError") { toastErr("No se pudo empezar: " + e.message); report("go: " + e.name + " " + e.message); } }
 };
 
-// ---------- paso 2: así va a quedar ----------
+// ---------- step 2: this is how it will look ----------
 const SURF = { monitor: "Pantalla completa", window: "Ventana", browser: "Pestaña" };
 function showReady() {
   const c = R.comp, camOnly = R.mode === "cam", pv = $("#pv");
@@ -174,12 +174,12 @@ function paintCam() {
   bars().forEach(paintBar);
 }
 
-// ---------- grabando ----------
+// ---------- recording ----------
 $("#recNow").onclick = async () => {
   $("#ready").hidden = true; if (!R) return;
   try {
-    if (R.screen && window.documentPictureInPicture) { try { await openPip(); } catch (e) { report("pip: " + e.message); } }   // necesita este mismo click
-    const tracks = [...(R.screen?.getAudioTracks() || []), ...(R.mic?.getAudioTracks() || [])];   // voz + sonido de la pantalla en una pista
+    if (R.screen && window.documentPictureInPicture) { try { await openPip(); } catch (e) { report("pip: " + e.message); } }   // needs this same click
+    const tracks = [...(R.screen?.getAudioTracks() || []), ...(R.mic?.getAudioTracks() || [])];   // voice + screen sound in one track
     if (tracks.length) { R.ctx = new AudioContext(); const dest = R.ctx.createMediaStreamDestination(); tracks.forEach(t => R.ctx.createMediaStreamSource(new MediaStream([t])).connect(dest)); R.audio = dest.stream.getAudioTracks()[0]; }
     showRecUi(); await countdown(); if (!R) return;
     R.comp.lock(); startRec(); document.title = "● Grabando · Felia";
@@ -192,7 +192,7 @@ function countdown() {
   });
 }
 const VTYPES = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1.4d0028,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/mp4;codecs=avc1,opus", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
-function makeRec(stream, types, bps, sink, onstop) {   // crea Y arranca; si un formato falla, prueba el siguiente
+function makeRec(stream, types, bps, sink, onstop) {   // creates AND starts; if a format fails, tries the next one
   const errs = [];
   for (const t of [...new Set(types)].filter(t => MediaRecorder.isTypeSupported(t))) {
     try {
@@ -211,9 +211,9 @@ function startRec() {
   const main = new MediaStream([R.comp.track, ...(R.audio ? [R.audio] : [])]);
   const myV = R.chV = []; R.recV = makeRec(main, VTYPES, R.mode === "cam" ? 4_000_000 : 5_000_000, myV, finish);
   R.recA = null;
-  if (R.audio) { const myA = R.chA = []; try { R.recA = makeRec(new MediaStream([R.audio]), ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"], 0, myA); } catch (e) { R.recA = null; } }   // audio liviano para transcribir
+  if (R.audio) { const myA = R.chA = []; try { R.recA = makeRec(new MediaStream([R.audio]), ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"], 0, myA); } catch (e) { R.recA = null; } }   // light audio for transcription
   R.segStart = Date.now();
-  R.comp.onTick = () => {   // reloj de los controles y miniatura a los 2,5 s
+  R.comp.onTick = () => {   // clock of the controls and thumbnail at 2.5 s
     if (!R) return; const t = fmt(elapsed()); if (t !== R.clk) { R.clk = t; bars().forEach(b => b.querySelector(".t").textContent = t); }
     if (R.recV && !R.thumb && !R.thumbBusy && elapsed() > 2.5) { R.thumbBusy = true; R.comp.snapshot().then(b => { if (R) R.thumb = b; }).catch(() => {}); }
   };
@@ -243,7 +243,7 @@ document.addEventListener("click", e => {
 }, true);
 addEventListener("beforeunload", e => { if (R?.recV || uploading) { e.preventDefault(); e.returnValue = ""; } });
 
-// ---------- controles: los mismos en esta pestaña y en la ventanita flotante ----------
+// ---------- controls: the same in this tab and in the floating window ----------
 const RIC = {
   pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
   play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>',
@@ -281,7 +281,7 @@ body.pill{justify-content:flex-start;align-items:flex-start;gap:10px;padding:10p
 .rb{transition:opacity .25s,filter .25s}html:not(:hover) .rb{opacity:.72;filter:grayscale(.55)}
 .foot{flex:none;display:flex;justify-content:center;padding:6px}.foot .rb,body.pill .rb{box-shadow:none;background:transparent;padding:0}`;
 document.head.insertAdjacentHTML("beforeend", `<style>${REC_CSS}</style>`);
-function barHtml(withCam, corner = true) {   // como Loom: terminar (con el reloj adentro), pausa, de nuevo, descartar y, si hay cámara, un solo botón de cámara + esquina
+function barHtml(withCam, corner = true) {   // like Loom: finish (with the clock inside), pause, restart, discard and, if there is a camera, a single camera + corner button
   return `<div class="rb">
     <button class="stop" data-a="stop" title="Terminar y subir"><i></i><span class="t">0:00</span></button>
     <button data-a="pause" title="Pausar"></button>
@@ -293,11 +293,11 @@ function barHtml(withCam, corner = true) {   // como Loom: terminar (con el relo
 function wireBar(el) {
   el.addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b || !R) return; const a = b.dataset.a, s = b.dataset.s;
-    if (s) { if (s === "hidden" && camSize === "hidden") setCam(R.lastSize || "normal"); else setCam(s); return; }   // oculta: tocarla la vuelve a mostrar
-    if (a === "cam") { setCam(camSize === "hidden" ? (R.lastSize || "normal") : "hidden"); pipCamFit(); return; }   // prende / apaga la cámara
+    if (s) { if (s === "hidden" && camSize === "hidden") setCam(R.lastSize || "normal"); else setCam(s); return; }   // hidden: tapping it shows it again
+    if (a === "cam") { setCam(camSize === "hidden" ? (R.lastSize || "normal") : "hidden"); pipCamFit(); return; }   // turns the camera on / off
     if (a === "stop") stop(); else if (a === "pause") togglePause();
     else if (a === "corner") setCorner(CORNERS[(CORNERS.indexOf(camCorner) + 1) % 4]);
-    else if (a === "restart" || a === "discard") {   // dos toques para no perder la toma sin querer
+    else if (a === "restart" || a === "discard") {   // two taps so the take is not lost by accident
       if (b.classList.contains("warn")) { b.classList.remove("warn"); a === "restart" ? restart() : discard(); return; }
       b.classList.add("warn"); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove("warn"), 3000);
     }
@@ -316,7 +316,7 @@ function paintRec() {
   bars().forEach(paintBar);
   const d = R?.pip?.document; if (d) d.querySelectorAll(".hit").forEach(h => h.classList.toggle("on", h.dataset.c === camCorner));
   if (!R) return;
-  if (R.mode !== "cam" && R.recV !== undefined) $("#recui").hidden = !!R.pip;   // con la ventanita abierta, Felia se ve y se usa normal
+  if (R.mode !== "cam" && R.recV !== undefined) $("#recui").hidden = !!R.pip;   // with the floating window open, Felia looks and works as usual
   const msg = $("#recMsg"), bubble = !!R.cam && R.mode !== "cam";
   const tt = $("#recTtl"); if (tt) tt.textContent = R.mode === "cam" ? "Grabando" : R.surface === "monitor" ? "Grabando tu pantalla" : R.surface === "window" ? "Grabando la ventana" : "Grabando la pestaña";
   if (R.mode === "cam") msg.textContent = "Tocá el botón rojo para terminar.";
@@ -326,31 +326,31 @@ function paintRec() {
 }
 function showRecUi() {
   $("#barHost").innerHTML = barHtml(!!R.cam && R.mode !== "cam"); wireBar($("#barHost .rb"));
-  const mirror = R.surface === "monitor" && R.mode !== "cam";   // pantalla completa: sin vista en vivo acá, si no el video se graba a sí mismo (efecto espejo)
+  const mirror = R.surface === "monitor" && R.mode !== "cam";   // full screen: no live view here, otherwise the video records itself (mirror effect)
   $("#recui").classList.toggle("mon", mirror); $("#recV").srcObject = mirror ? null : new MediaStream([R.comp.track]); $("#recV").style.transform = R.mode === "cam" && facing === "user" ? "scaleX(-1)" : "";
   $("#recui").hidden = R.mode !== "cam" && !!R.pip; paintRec();
 }
-async function openPip() {   // ventana/pestaña: miniatura en vivo + barrita; pantalla completa: solo la barrita (esa sí sale en el video)
+async function openPip() {   // window/tab: live thumbnail + little bar; full screen: only the little bar (that one does show in the video)
   if (!R || R.pip || !window.documentPictureInPicture) return;
   const mon = R.surface !== "monitor", withCam = !!R.cam, ar = R.comp.W ? R.comp.H / R.comp.W : 9 / 16;
   const bub = !mon && R.monCam, barW = withCam && !bub ? 280 : bub ? 262 : 240, w = mon ? Math.max(barW + 20, 340) : barW, h = mon ? Math.round(w * ar) + 48 : bub ? PIP_BUB_H : 52;
-  // preferInitialWindowPlacement: que Chrome no reuse el tamaño de una ventanita vieja (por eso quedaba una caja grande)
+  // preferInitialWindowPlacement: so Chrome does not reuse the size of an old floating window (that is why a big box was left)
   const pip = await documentPictureInPicture.requestWindow({ width: w, height: h, preferInitialWindowPlacement: true });
   R.pip = pip; const d = pip.document;
   d.head.innerHTML = `<meta charset="utf-8"><title>Grabando · Felia</title><style>${REC_CSS}${PIP_CSS}</style>`;
   d.body.className = mon ? "mon" : "pill";
   d.body.innerHTML = mon
     ? `<div class="mv"><video autoplay muted playsinline></video>${withCam ? CORNERS.map(c => `<button class="hit" data-c="${c}" title="Mover la cámara acá"></button>`).join("") : ""}<div class="cd" hidden></div></div><div class="foot">${barHtml(withCam)}</div>`
-    : `<div class="cd" hidden></div>${barHtml(withCam, !bub)}${bub ? `<div class="bub"><video autoplay muted playsinline></video></div>` : ""}`;   // la cámara cuelga debajo del botón de cámara
+    : `<div class="cd" hidden></div>${barHtml(withCam, !bub)}${bub ? `<div class="bub"><video autoplay muted playsinline></video></div>` : ""}`;   // the camera hangs below the camera button
   pipFit(pip, w, h);
   if (mon) d.querySelector("video").srcObject = new MediaStream([R.comp.track]);
   if (bub) d.querySelector(".bub video").srcObject = new MediaStream(R.cam.getVideoTracks());
-  pip.addEventListener("resize", () => { if (pip._fijo) return; pip._fijo = 1; setTimeout(() => { pip._fijo = 0; pipCamFit(); }, 400); });   // tamaño fijo: si la agrandan sin querer, vuelve (cuando Chrome lo permite)
+  pip.addEventListener("resize", () => { if (pip._fijo) return; pip._fijo = 1; setTimeout(() => { pip._fijo = 0; pipCamFit(); }, 400); });   // fixed size: if it is enlarged by accident, it goes back (when Chrome allows it)
   wireBar(d.querySelector(".rb")); d.querySelectorAll(".hit").forEach(h => h.onclick = () => setCorner(h.dataset.c));
   pip.addEventListener("pagehide", () => { if (R && R.pip === pip) { R.pip = null; paintRec(); } });
   paintRec();
 }
-function pipFit(pip, w, h) {   // si Felia tiene zoom en Chrome (ej. 125 %), la ventanita también: lo anulamos para que la barrita quede chica y prolija
+function pipFit(pip, w, h) {   // if Felia is zoomed in Chrome (e.g. 125 %), the floating window is too: we cancel it so the little bar stays small and tidy
   try {
     const z = pip.outerWidth && pip.innerWidth ? pip.outerWidth / pip.innerWidth : 1;
     if (z > 1.04 || z < 0.96) pip.document.documentElement.style.zoom = String(1 / z);
@@ -359,14 +359,14 @@ function pipFit(pip, w, h) {   // si Felia tiene zoom en Chrome (ej. 125 %), la 
   } catch (e) { report("pipFit: " + e.message); }
 }
 const PIP_BUB_H = 222;
-function pipCamFit() {   // la ventanita mide justo lo que muestra: barrita sola o círculo + barrita
+function pipCamFit() {   // the floating window measures exactly what it shows: the bar alone or circle + bar
   const pip = R?.pip; if (!pip || !R.monCam) { if (pip && R.surface === "monitor") try { const w = 240 + (R.cam ? 22 : 0); if (Math.abs(pip.innerWidth - w) > 4 || Math.abs(pip.innerHeight - 52) > 4) pip.resizeTo(pip.outerWidth - pip.innerWidth + w, pip.outerHeight - pip.innerHeight + 52); } catch (e) {} return; }
   const h = camSize === "hidden" ? 52 : PIP_BUB_H, w = 262;
-  try { const dh = pip.innerHeight - h; if (Math.abs(pip.innerWidth - w) > 4 || Math.abs(dh) > 4) { pip.resizeTo(pip.outerWidth - pip.innerWidth + w, pip.outerHeight - pip.innerHeight + h); } } catch (e) {}   // la barrita queda arriba, quieta: el círculo aparece o se va por debajo
+  try { const dh = pip.innerHeight - h; if (Math.abs(pip.innerWidth - w) > 4 || Math.abs(dh) > 4) { pip.resizeTo(pip.outerWidth - pip.innerWidth + w, pip.outerHeight - pip.innerHeight + h); } } catch (e) {}   // the little bar stays on top, still: the circle appears or leaves from below
 }
 function pipCount(n) { const c = R?.pip?.document.querySelector(".cd"); if (!c) return; c.hidden = !n; c.textContent = n || ""; }
 
-// ---------- al terminar: ordenar el MP4, subir y abrir el link ----------
+// ---------- when finished: reorder the MP4, upload and open the link ----------
 const flushed = r => !r || r.state === "inactive" ? Promise.resolve() : new Promise(res => { r.addEventListener("stop", () => setTimeout(res, 50), { once: true }); setTimeout(res, 4000); });
 let uploading = false;
 async function finish() {
@@ -383,13 +383,13 @@ async function finish() {
   await upload({ title: r.title || `Video del ${new Date().toLocaleDateString("es-AR")}`, folder: r.folder, duration, w, h, camIn: !!r.cam, blob,
     audio: r.chA.length ? new Blob(r.chA, { type: (r.recA?.mimeType || "audio/webm").split(";")[0] }) : null, thumb: r.thumb });
 }
-async function finalize(blob) {   // MP4 con índice al principio: duración desde el arranque, se adelanta al instante, anda en iPhone
+async function finalize(blob) {   // MP4 with the index at the start: duration from the beginning, seeks instantly, plays on iPhone
   if (!/mp4/.test(blob.type) || !window.fmp4ToMp4) return blob;
   try { const x = await fmp4ToMp4(blob); if (x && x.blob.size > 1000 && await playable(x.blob, x.duration)) return x.blob; if (x) report("mp4fix: no pasó la prueba"); }
   catch (e) { report("mp4fix: " + e.message); }
   return blob;
 }
-function playable(b, d) {   // prueba que el archivo nuevo abra y se pueda adelantar hasta el final
+function playable(b, d) {   // checks that the new file opens and can be seeked to the end
   return new Promise(res => {
     const v = document.createElement("video"), u = URL.createObjectURL(b); let done = false;
     const end = ok => { if (done) return; done = true; v.removeAttribute("src"); v.load(); URL.revokeObjectURL(u); res(ok); };
