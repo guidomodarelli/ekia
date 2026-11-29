@@ -44,13 +44,17 @@
   #lanesBox,#tcIn{display:none!important}
   #marks:empty{display:none}
   .crow{display:flex;align-items:center;gap:2px;height:40px}
+  /* a narrow player (a reel on a small phone) does not fit both fullscreen buttons: the browser's stays (more room, and on
+     the iPhone its native player); «Llenar la ventana» is still the double click's fallback and the V key */
+  #ctl{container-type:inline-size}
+  @container (max-width:290px){#fsWindow{display:none}}
   .cb{position:relative;display:flex;align-items:center;justify-content:center;width:38px;height:38px;flex:none;border:0;border-radius:50%;background:transparent;color:#fff;cursor:pointer;opacity:.92;transition:opacity .1s}
   .cb:hover{opacity:1}.cb svg{width:22px;height:22px}
   .cb:focus-visible,.spd-btn:focus-visible{outline:2px solid #8574ed;outline-offset:1px}
   /* label on hover, like YouTube (the text comes from data-tip) */
   #ctl [data-tip]::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);background:rgba(28,28,28,.9);color:#fff;font:600 12px 'Bricolage Grotesque',system-ui,sans-serif;padding:5px 9px;border-radius:4px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .1s .25s;z-index:10}
   #ctl [data-tip]:hover::after{opacity:1}
-  #fs[data-tip]::after{left:auto;right:0;transform:none}   /* the last button: the label does not overflow on the right */
+  #fs[data-tip]::after,#fsWindow[data-tip]::after{left:auto;right:0;transform:none}   /* the last buttons: the label does not overflow on the right */
   #pp[data-tip]::after{left:0;transform:none}               /* the first one: it does not overflow on the left */
   #ctl .volw.abierto [data-tip]::after,#ctl .spd:hover [data-tip]::after,#ctl .spd.open [data-tip]::after{opacity:0}   /* with the control open, the label is not needed */
   #time{font:500 13px 'Bricolage Grotesque',system-ui,sans-serif;color:#fff;white-space:nowrap;margin-left:6px;font-variant-numeric:tabular-nums}
@@ -108,7 +112,7 @@
   #pl:fullscreen,#pl.ventana-completa{display:flex;flex-direction:column;width:100vw!important;height:100dvh;border-radius:0}
   #pl:fullscreen #stage,#pl.ventana-completa #stage{flex:1;min-height:0;display:flex;height:auto!important}
   #pl:fullscreen #v,#pl.ventana-completa #v{max-height:none!important;height:100%!important;width:100%!important;aspect-ratio:auto!important}
-  /* fullscreen fallback: if the browser does not grant it (an embedded viewer, some phones), the video fills the whole window */
+  /* «Llenar la ventana» (its own button and the V key): the player covers the whole browser window, without the browser's fullscreen */
   #pl.ventana-completa{position:fixed!important;inset:0;z-index:75;margin:0;height:100dvh;box-shadow:none}
   body.con-ventana-completa{overflow:hidden}
   #pl:-webkit-full-screen{display:flex;flex-direction:column;width:100vw!important;height:100dvh;border-radius:0}
@@ -374,7 +378,8 @@
           <span style="flex:1"></span>
           <div class="volw"><button id="mute" class="cb" aria-label="Silenciar" data-tip="Silenciar (m)"></button><div class="volpop"><input id="vol" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volumen"></div></div>
           <div class="spd" id="spdBar"></div>
-          <button id="fs" class="cb" aria-label="Pantalla completa" data-tip="Pantalla completa"></button>
+          <button id="fsWindow" class="cb" aria-label="Llenar la ventana (V)" aria-pressed="false" data-tip="Llenar la ventana (V)"></button>
+          <button id="fs" class="cb" aria-label="Pantalla completa" aria-pressed="false" data-tip="Pantalla completa"></button>
         </div>
       </div>
     </div>
@@ -480,6 +485,7 @@
     <kbd>W</kbd><span>Bien o mal: nada → bien → mal</span>
     <kbd>C · R · O</kbd><span>Comentario anclado · rectángulo · círculo</span>
     <kbd>F · P · T</kbd><span>Flecha · lápiz · texto</span>
+    <kbd>V</kbd><span>Llenar la ventana con el video (Esc para salir). Doble clic en el video: pantalla completa</span>
     <kbd>⌃ Control</kbd><span>Dictar (un toque o mantener)</span>
     <kbd class="kOwn" hidden>[ · ]</kbd><span class="kOwn" hidden>Video anterior · siguiente de la carpeta (también Shift+← →)</span>
     <kbd>⌘Z</kbd><span>Deshacer el último trazo sin enviar</span>
@@ -488,10 +494,11 @@
   </div>
   <button class="btn-ink mt-6 w-full py-2.5" data-close>Listo</button></div></div>
 <script src="/menu.js"></script>
+<script vite-ignore src="/review-fullscreen.js"></script>
 <script>
 const VID="{{VID}}", $=s=>document.querySelector(s), v=$("#v"), tok=localStorage.getItem("felia_token")||"";
 const fmt=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,"0")}`;
-const toast=t=>{const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2500)};
+const toast=(t,durationMs=2500)=>{const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),durationMs)};
 const EMOJIS=["👍","❤️","😂","🔥","👏","🤯"], PALETTE=["#8B5CF6","#F97316","#0EA5E9","#EC4899","#EAB308","#14B8A6","#EF4444","#6366F1"];
 let meta={}, FPS=30, sel=null, tool=null;
 // video settings (chosen by the owner): visible transcript, open comments, download. When missing, everything is allowed.
@@ -522,7 +529,7 @@ async function load(){meta=await (await fetch(`/api/meta/${VID}`)).json();FPS=me
 // ---------- drawing layer (0-1 coordinates of the real video frame) ----------
 const ink=()=>{const svg=$("#ink"),pl=$("#pl"),W=v.clientWidth,H=v.clientHeight,vr=(v.videoWidth/v.videoHeight)||16/9;
   let w=W,h=W/vr;if(h>H){h=H;w=H*vr}const x=(W-w)/2,y=(H-h)/2;Object.assign(svg.style,{left:x+"px",top:y+"px",width:w+"px",height:h+"px"});svg.setAttribute("viewBox",`0 0 ${w} ${h}`);svg._w=w;svg._h=h;paint()};
-addEventListener("resize",ink);document.addEventListener("fullscreenchange",()=>setTimeout(ink,50));
+addEventListener("resize",ink);
 const NS="http://www.w3.org/2000/svg";
 function shapeEl(s,w,h){const g=document.createElementNS(NS,"g"),sw=Math.max(2.5,w*0.004),col=s.color;
   const add=(tag,at)=>{const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);g.appendChild(e);return e};
@@ -672,6 +679,7 @@ document.addEventListener("keydown",e=>{const k=e.key,lowerKey=k.length===1?k.to
   else if(TOOL_KEYS[lowerKey]){e.preventDefault();setTool(tool===TOOL_KEYS[lowerKey]?null:TOOL_KEYS[lowerKey])}
   else if(lowerKey==="s"||lowerKey==="k"){e.preventDefault();kPress()}
   else if(lowerKey==="m"){e.preventDefault();$("#mute").click()}
+  else if(lowerKey==="v"){e.preventDefault();playerFullscreen.toggleWindow()}
   else if(lowerKey==="a"||lowerKey==="j"){e.preventDefault();shuttle(-1)}
   else if(lowerKey==="d"||lowerKey==="l"){e.preventDefault();shuttle(1)}
   else if(k==="ArrowRight"||k==="ArrowLeft"){e.preventDefault();uncover();shStop();v.pause();v.currentTime=Math.min(dur()||1e9,Math.max(0,v.currentTime+(k==="ArrowRight"?1:-1)/FPS))}
@@ -850,18 +858,6 @@ $("#txGo").onclick=async()=>{const r=await fetch(`/api/transcribe/${VID}`,{metho
 
 async function react(e){const r=await fetch(`/api/react/${VID}`,{method:"POST",body:JSON.stringify({e,t:v.currentTime})});meta=await r.json();render();
   const s=document.createElement("span");s.className="rx";s.textContent=e;s.style.left=(20+Math.random()*60)+"%";s.style.bottom="60px";$("#stage").appendChild(s);setTimeout(()=>s.remove(),1700)}
-// fullscreen: if the browser does not grant it within FULLSCREEN_WAIT_MS (an embedded viewer ignores it silently), the video
-// fills the whole window; with Esc or the same button it goes back
-const FULLSCREEN_WAIT_MS=400;
-const setFullWindow=on=>{pl.classList.toggle("ventana-completa",on);document.body.classList.toggle("con-ventana-completa",on);
-  $("#fs").dataset.tip=on?"Salir de pantalla completa":"Pantalla completa";
-  if(on){pl.style.width="";$("#stage").style.height=""}else fitPlayer();setTimeout(ink,60)};
-const pl=$("#pl"),fs=()=>{if(pl.classList.contains("ventana-completa"))return setFullWindow(false);
-  if(document.fullscreenElement)return document.exitFullscreen();
-  if(pl.requestFullscreen){const fullscreenRequest=pl.requestFullscreen();fullscreenRequest?.catch?.(()=>setFullWindow(true));
-    setTimeout(()=>{if(!document.fullscreenElement)setFullWindow(true)},FULLSCREEN_WAIT_MS);return fullscreenRequest}
-  if(v.webkitEnterFullscreen)return v.webkitEnterFullscreen();setFullWindow(true)};
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&pl.classList.contains("ventana-completa")){e.preventDefault();setFullWindow(false)}});$("#fs").onclick=fs;v.addEventListener("dblclick",e=>{if(tool)return;e.preventDefault();fs()});
 $("#copy").onclick=()=>{navigator.clipboard.writeText(location.origin+location.pathname);toast("Link copiado")};
 $("#dl").onclick=()=>location.href=`/raw/${VID}?download=1`;
 let counted=false;v.onplay=()=>{if(!counted){counted=true;fetch(`/api/view/${VID}`,{method:"POST"})}};
@@ -955,9 +951,25 @@ const IC={play:'<svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="curre
   vol:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
   mute:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6M21 9l-5 6"/></svg>',
   fs:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  fsExit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
+  // fill the window: the window frame with the corners pointing out (to leave, pointing in), like the fullscreen one but inside a frame
+  fillWindow:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2"/><path d="M7 11V8.5h3M17 11V8.5h-3M7 13v2.5h3M17 13v2.5h-3"/></svg>',
+  fillWindowExit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2"/><path d="M10 8.5V11H7M14 8.5V11h3M10 15.5V13H7M14 15.5V13h3"/></svg>',
   gauge:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="m12 13.5 4-4.5"/></svg>'};
 const pp=$("#pp"),bar=$("#bar"),vol=$("#vol");
-pp.innerHTML=IC.play;$("#bigPlay").innerHTML=IC.play;$("#fs").innerHTML=IC.fs;$("#mute").innerHTML=IC.vol;
+pp.innerHTML=IC.play;$("#bigPlay").innerHTML=IC.play;$("#mute").innerHTML=IC.vol;
+// two fullscreens, like YouTube's theater mode and fullscreen: «Llenar la ventana» (V) covers the browser window and
+// «Pantalla completa» is the browser's own; entering one leaves the other and Esc leaves both. If the browser does not
+// grant its own (the app's built-in viewer ignores it), the button warns; the double click, a shortcut, fills the window instead.
+const pl=$("#pl"),paintFullscreenButton=(button,state,icon)=>{button.innerHTML=icon;button.dataset.tip=state.label;button.setAttribute("aria-label",state.label);button.setAttribute("aria-pressed",String(state.pressed))};
+const playerFullscreen=window.installReviewFullscreen({player:pl,video:v,
+  onModeChange:(mode,buttons)=>{paintFullscreenButton($("#fsWindow"),buttons.window,mode==="window"?IC.fillWindowExit:IC.fillWindow);
+    paintFullscreenButton($("#fs"),buttons.browser,mode==="browser"?IC.fsExit:IC.fs);
+    if(mode==="normal")fitPlayer();else{pl.style.width="";$("#stage").style.height=""}setTimeout(ink,60)},
+  onBrowserUnavailable:message=>toast(message,6000)});
+$("#fsWindow").onclick=()=>playerFullscreen.toggleWindow();$("#fs").onclick=()=>playerFullscreen.toggleBrowser();
+v.addEventListener("dblclick",e=>{if(tool)return;e.preventDefault();playerFullscreen.toggleFromDoubleClick()});
+document.addEventListener("keydown",e=>{if(e.key!=="Escape"||e.defaultPrevented||document.querySelector(".help.on"))return;if(playerFullscreen.exitWindowOnEscape())e.preventDefault()});
 const toggle=()=>{v.paused?v.play():v.pause()};
 pp.onclick=toggle;$("#cover").onclick=()=>v.play();$("#bigPlay").onclick=e=>{e.stopPropagation();v.play()};
 v.addEventListener("click",()=>{if(!tool)toggle()});
@@ -1032,9 +1044,7 @@ function fitPop(){const pop=$("#spdBar .spd-pop"),btn=$("#spdBar .spd-btn");if(!
   pop.style.setProperty("--corrimiento",Math.round(horizontalShift)+"px")}
 $("#spdBar").addEventListener("mouseenter",fitPop);$("#spdBar").addEventListener("click",()=>setTimeout(fitPop,0));addEventListener("resize",fitPop);
 // vertical videos (reels, carousels): the player takes the video shape, up to 78 % of the screen height
-v.addEventListener("loadedmetadata",fitPlayer);v.addEventListener("resize",fitPlayer);addEventListener("resize",fitPlayer);
-["fullscreenchange","webkitfullscreenchange"].forEach(ev=>document.addEventListener(ev,()=>{const fs=document.fullscreenElement||document.webkitFullscreenElement;if(fs){$("#pl").style.width="";$("#stage").style.height=""}else fitPlayer();setTimeout(ink,60)}));
-document.addEventListener("click",e=>document.querySelectorAll(".spd.open").forEach(el=>{if(!el.contains(e.target))el.classList.remove("open")}));
+v.addEventListener("loadedmetadata",fitPlayer);v.addEventListener("resize",fitPlayer);addEventListener("resize",fitPlayer);document.addEventListener("click",e=>document.querySelectorAll(".spd.open").forEach(el=>{if(!el.contains(e.target))el.classList.remove("open")}));
 v.addEventListener("loadedmetadata",()=>{v.playbackRate=rate;spdPaint()});v.addEventListener("durationchange",spdPaint);
 // ---------- J / L like in Premiere: 1× and each tap speeds up (1.2, 1.5, 1.7, 2, 2.5); J backwards ----------
 function shStop(){shDir=0;shLvl=0;if(revRaf)cancelAnimationFrame(revRaf);revRaf=null}

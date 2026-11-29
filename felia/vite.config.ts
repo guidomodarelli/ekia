@@ -30,7 +30,10 @@ export default defineConfig({
   root: WEB_DIR,
   publicDir: "public",
   logLevel: "warn",
-  plugins: [classicScript({ entry: "src/comun.ts", fileName: "comun.js" })],
+  plugins: [
+    classicScript({ entry: "src/comun.ts", fileName: "comun.js" }),
+    classicScript({ entry: "src/review-fullscreen.ts", fileName: "review-fullscreen.js" }),
+  ],
   build: {
     outDir: OUT_DIR,
     emptyOutDir: true,
