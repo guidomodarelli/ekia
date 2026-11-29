@@ -1,7 +1,7 @@
 """The kit's commands and flags are in English and the old Spanish names no longer exist (no aliases).
 
 The skills, Slate's hooks and Felia's texts call these commands by name: if one is renamed, they have to change with it.
-Run with the kit's Python: python -m unittest discover -s tools/tests
+Run with the kit's Python, from tools/: ../python/Scripts/python.exe -m pytest
 """
 import os
 import subprocess

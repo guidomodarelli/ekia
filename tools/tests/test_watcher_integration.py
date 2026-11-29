@@ -6,7 +6,10 @@ window, and answers stream-json with one step and a result (FELIA_WATCHER_CLAUDE
 launched and the user's Felia is never touched: Claude atento's state goes to a temporary folder (FELIA_ATENTO_DIR) and
 the kit to another one (EKIA_HOME).
 
-Run with the kit's Python: python -m unittest discover -s tools/tests
+Each test class has its own test Felia: the switch, the card and the pending changes belong to a Felia, so two watchers on
+the same one would take each other's jobs. That lets pytest-xdist (`--dist loadscope`) run each class in its own worker.
+
+Run with the kit's Python, from tools/: ../python/Scripts/python.exe -m pytest
 """
 import ctypes
 import glob
@@ -28,7 +31,12 @@ from test_felia_integration import FeliaServer, wrangler_missing_reason  # noqa:
 
 GREEN_WITHIN_SECONDS = 45
 JOB_WITHIN_SECONDS = 60
-QUIET_SECONDS = 12   # long enough for two polls of the watcher («esperar 5»)
+LISTENED_WITHIN_SECONDS = 45
+# The watcher's loop is synchronous: a poll that brings a job runs it to the end before the next poll. So once two more
+# polls reached Felia, a job that was going to be (wrongly) opened already left its run record.
+POLLS_TO_SETTLE = 2
+LISTENER_POLL_LOG_LINE = "GET /api/atento/escuchar "   # what wrangler writes in the test Felia's log for each poll
+FELIA_OFF_SECONDS = 12   # without Felia there is no poll to count: the watcher must still be alive after this long
 BOARD_ID = "prueba-atento"
 
 FAKE_CLAUDE = r'''
@@ -91,7 +99,9 @@ def wait_for(condition, timeout, message):
 
 
 @unittest.skipIf(wrangler_missing_reason(), wrangler_missing_reason() or "")
-class ClaudeAtentoTests(unittest.TestCase):
+class ClaudeAtentoCase(unittest.TestCase):
+    """Base of the Claude atento tests: one test Felia per class (see the module docstring); it has no tests of its own."""
+
     @classmethod
     def setUpClass(cls):
         cls.workspace = tempfile.mkdtemp(prefix="felia-atento-")
@@ -191,13 +201,27 @@ class ClaudeAtentoTests(unittest.TestCase):
         with open(os.path.join(self.fake_dir, name), "w") as f:
             f.write(str(value))
 
-    # ---------------------------------------------------------------- tests
+    def listener_polls(self):
+        return self.server.log_text().count(LISTENER_POLL_LOG_LINE)
+
+    def wait_until_listened(self):
+        """Waits until the watcher asked Felia POLLS_TO_SETTLE more times: by then it saw what changed and did its part."""
+        target = self.listener_polls() + POLLS_TO_SETTLE
+        wait_for(lambda: self.listener_polls() >= target, LISTENED_WITHIN_SECONDS,
+                 f"ERROR: Claude atento no le preguntó a Felia {POLLS_TO_SETTLE} veces en {LISTENED_WITHIN_SECONDS} s. POR QUÉ: "
+                 "sin esas preguntas no se puede afirmar que no hizo nada. CÓMO: revisá watcher.run_loop y que wrangler siga "
+                 f"anotando «{LISTENER_POLL_LOG_LINE.strip()}» en {self.server.log_path}.")
+
+
+class CardTests(ClaudeAtentoCase):
     def test_the_card_no_longer_offers_a_chat_request(self):
         body = self.attentive()
         for removed in ("pedido", "chat", "ayudante"):
             self.assertNotIn(removed, body, f"ERROR: /api/atento todavía trae «{removed}». POR QUÉ: el modo chat se borró; "
                                             "Claude atento lo lanza el kit. CÓMO: sacalo de status() en watchRoute (_worker.js).")
 
+
+class RedoTests(ClaudeAtentoCase):
     def test_redo_opens_a_hidden_clean_claude_and_the_card_shows_its_steps(self):
         self.switch(True)
         self.start_with_felia()
@@ -221,6 +245,8 @@ class ClaudeAtentoTests(unittest.TestCase):
                          "ERROR: no quedó la nota del trabajo en «Lo que hizo Claude atento».")
         self.assertEqual(len(notes), 1)
 
+
+class OneAtATimeTests(ClaudeAtentoCase):
     def test_one_watcher_per_computer_and_one_claude_at_a_time(self):
         self.switch(True)
         self.start_with_felia()
@@ -237,6 +263,8 @@ class ClaudeAtentoTests(unittest.TestCase):
         self.assertGreaterEqual(then["start"], first["end"], "ERROR: dos Claude trabajaron a la vez. POR QUÉ: se pisan en la misma "
                                                              "carpeta. CÓMO: un trabajo por vez en watcher.run_loop.")
 
+
+class StopTests(ClaudeAtentoCase):
     def test_stop_takes_claude_down_and_the_cut_job_is_not_repeated(self):
         self.switch(True)
         self.start_with_felia()
@@ -252,10 +280,12 @@ class ClaudeAtentoTests(unittest.TestCase):
         self.start_with_felia()
         progress = wait_for(lambda: self.finished_progress(False), 20, "ERROR: el trabajo cortado no figura como falla en la tarjeta.")
         self.assertIn("Se cortó a la mitad", progress["motivo"])
-        time.sleep(QUIET_SECONDS)
+        self.wait_until_listened()
         self.assertEqual(len(self.runs()), 1, "ERROR: el trabajo cortado se repitió al volver. POR QUÉ: la persona no lo pidió de "
                                               "nuevo y gasta del plan. CÓMO: guardá «desde» antes de lanzar (watcher.handle_job).")
 
+
+class AuthorizationTests(ClaudeAtentoCase):
     def test_without_authorization_the_job_fails_with_the_reason_and_is_not_repeated(self):
         self.set_fake("autorizado", 0)
         self.switch(True)
@@ -267,9 +297,11 @@ class ClaudeAtentoTests(unittest.TestCase):
                             "ERROR: sin autorizar, el trabajo no falló con su motivo en la tarjeta.")
         self.assertIn("Falta autorizar", progress["motivo"])
         self.set_fake("autorizado", 1)
-        time.sleep(QUIET_SECONDS)
+        self.wait_until_listened()
         self.assertEqual(self.runs(), [], "ERROR: el trabajo que falló por falta de autorización se repitió solo.")
 
+
+class FeliaOffTests(ClaudeAtentoCase):
     def test_with_felia_off_claude_is_never_opened(self):
         dead_port = str(felia_sandbox.pick_free_port())
         env = {**self.env, "FELIA_PORT": dead_port, "FELIA_ATENTO_DIR": os.path.join(self.case_dir, "estado-sin-felia")}
@@ -277,13 +309,15 @@ class ClaudeAtentoTests(unittest.TestCase):
         watcher = subprocess.Popen([sys.executable, os.path.join(TOOLS_DIR, "watcher.py"), "run", "--with-felia"], env=env,
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
-            time.sleep(QUIET_SECONDS)
+            time.sleep(FELIA_OFF_SECONDS)
             self.assertIsNone(watcher.poll(), "ERROR: sin Felia, watcher.py se cerró enseguida (tiene que esperar ~10 min).")
             self.assertEqual(self.runs(), [], "ERROR: con Felia apagada se abrió Claude.")
         finally:
             felia_sandbox.kill_tree(watcher.pid)
             watcher.wait(timeout=30)
 
+
+class RenderTests(ClaudeAtentoCase):
     def test_a_plain_render_does_not_open_claude_but_one_that_needs_it_does(self):
         board = {"id": BOARD_ID, "nombre": "Prueba atento", "videos": [],
                  "fuentes": [{"id": "f1", "perfume": "Prueba", "versiones": [{"vid": "a"}],
@@ -296,7 +330,7 @@ class ClaudeAtentoTests(unittest.TestCase):
         self.assertEqual(status, 200, body)
         status, body = self.server.request("POST", f"/api/escala/{BOARD_ID}/render", {"fuente": "f1", "piezas": ["H1", "C1"], "nombre": "Simple"})
         self.assertEqual((status, body["trabajo"]["estado"]), (200, "pendiente"), body)
-        time.sleep(QUIET_SECONDS)
+        self.wait_until_listened()
         self.assertEqual(self.runs(), [], "ERROR: un pedido «pendiente» (lo hace gratis el render automático) abrió a Claude. "
                                           "POR QUÉ: gasta del plan sin necesidad. CÓMO: notificá solo needsClaude en _worker.js.")
         status, body = self.server.request("POST", f"/api/escala/{BOARD_ID}/render",

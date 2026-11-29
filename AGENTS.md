@@ -110,7 +110,7 @@ DOOM pasó a llamarse Felia el 28/11/2026, pero estos nombres siguen como estaba
 - Al entregar, mostrá el rojo (el test y el error con el que falló antes de implementar) junto con el verde final.
 
 ```bash
-cd tools && ../python/Scripts/python.exe -m unittest discover -s tests -v
+cd tools && ../python/Scripts/python.exe -m pytest
 ```
 
-Los de integración compilan y prenden una Felia propia en otro puerto, nunca la del usuario. Los de las páginas son de Vitest: `cd felia && bun run test`.
+Corren en paralelo con pytest-xdist (`tools/pytest.ini`: un proceso por núcleo, cada clase entera en el mismo); `-n 0` los corre en serie. pytest se instala en el Python del kit desde `tools/tests/requirements.txt`. Los de integración compilan y prenden una Felia propia en otro puerto, nunca la del usuario, una por clase: los tests que se pisarían en la misma Felia (el switch de Claude atento, la tarjeta) van cada uno en su clase. Los de las páginas son de Vitest: `cd felia && bun run test`.
