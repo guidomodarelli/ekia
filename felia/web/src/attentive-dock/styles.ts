@@ -5,6 +5,13 @@
  * fills the window. Chromium and WebKit: `-webkit-` prefixes next to the standard properties, `svh` for the panel.
  */
 export const DOCK_ROOT_ID = "felia-atento";
+/**
+ * The closed button's sizes: `completo` (light, state, title and detail), `minimo` (the light and a short text, always on the
+ * phone), `luz` (only the light) and `oculto` (not even the light fits without covering a control, like the buttons under
+ * the reel in `lite.html`). It takes the biggest one that does not cover a control of the page.
+ */
+export type DockSize = "completo" | "minimo" | "luz" | "oculto";
+export const DOCK_SIZE_CLASSES = { minimo: "fa-min", luz: "fa-luzsola", oculto: "fa-oculto" } as const;
 
 export const DOCK_CSS = `
 #${DOCK_ROOT_ID}{--fa-ink:#121215;--fa-soft:#5e5c6e;--fa-mute:#7b798e;--fa-line:#d7d6e4;--fa-paper:#fff;--fa-hover:#f1f0f7;--fa-luz:#b4b2c9;--fa-pulso:rgba(180,178,201,.45);
@@ -68,6 +75,11 @@ export const DOCK_CSS = `
 #${DOCK_ROOT_ID} .fa-item a{justify-self:start;font-size:13px;font-weight:600;color:#15803D;text-decoration:underline;text-underline-offset:3px}
 #${DOCK_ROOT_ID} .fa-item.trabajando a,#${DOCK_ROOT_ID} .fa-item.pedido a,#${DOCK_ROOT_ID} .fa-item.no_pudo a{color:#321fad}
 #${DOCK_ROOT_ID} .fa-vivo{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);-webkit-clip-path:inset(50%);clip-path:inset(50%);white-space:nowrap;border:0}
+#${DOCK_ROOT_ID}.fa-min .fa-btn,#${DOCK_ROOT_ID}.fa-luzsola .fa-btn{min-height:36px;gap:8px;padding:6px 10px 6px 12px;border-radius:999px}
+#${DOCK_ROOT_ID}.fa-min .fa-txt,#${DOCK_ROOT_ID}.fa-min .fa-flecha,#${DOCK_ROOT_ID}.fa-luzsola .fa-txt,#${DOCK_ROOT_ID}.fa-luzsola .fa-flecha,#${DOCK_ROOT_ID}.fa-luzsola .fa-corto{display:none}
+#${DOCK_ROOT_ID}.fa-min .fa-corto{display:inline}
+#${DOCK_ROOT_ID}.fa-luzsola .fa-btn{justify-content:center;width:36px;padding:0}
+#${DOCK_ROOT_ID}.fa-oculto .fa-btn{visibility:hidden}
 @media (max-width:640px){
   #${DOCK_ROOT_ID}{left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 24px)}
   #${DOCK_ROOT_ID} .fa-btn{min-height:36px;gap:8px;padding:6px 10px 6px 12px;border-radius:999px}

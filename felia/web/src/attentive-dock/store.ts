@@ -59,8 +59,7 @@ export function createAttentiveStore(options: AttentiveStoreOptions): AttentiveS
   const isBusy = options.isBusy || defaultIsBusy;
   let current: AttentiveResponse | null = null,
     timer: ReturnType<typeof setTimeout> | null = null,
-    running = false,
-    signedOut = false;
+    running = false;
 
   const publish = (): void => {
     for (const listener of listeners) listener(current);
@@ -68,7 +67,7 @@ export function createAttentiveStore(options: AttentiveStoreOptions): AttentiveS
   const schedule = (): void => {
     if (timer) clearTimeout(timer);
     timer = null;
-    if (!running || signedOut) return;
+    if (!running) return;
     const wait = current && isBusy(current) ? ATTENTIVE_POLL_MS.ocupado : ATTENTIVE_POLL_MS.quieto;
     timer = setTimeout(() => {
       if (options.isHidden()) schedule();
@@ -80,7 +79,10 @@ export function createAttentiveStore(options: AttentiveStoreOptions): AttentiveS
     try {
       const { status, body } = await options.request("GET");
       if (status === 401 || status === 403) {
-        signedOut = true; // not the owner (a shared link): there is nothing to show
+        // not the owner (a shared link) or signed out: nothing to show; it asks again slowly, in case the person signs in
+        const wasShown = current !== null;
+        current = null;
+        if (wasShown) publish();
         return null;
       }
       if (status !== 200 || !body || typeof body !== "object") throw new Error(errorMessage("GET", status, body));

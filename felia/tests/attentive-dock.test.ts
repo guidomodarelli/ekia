@@ -217,16 +217,26 @@ describe("createAttentiveStore", () => {
     store.stop();
   });
 
-  it("sin sesión (401) no avisa nada y deja de preguntar", async () => {
+  it("sin sesión (401) no muestra nada y vuelve a probar despacio, por si la persona entra", async () => {
     const felia = new FakeFelia();
     felia.status = 401;
     const store = createAttentiveStore({ request: felia.request, isHidden: () => false }),
       listener = vi.fn<(response: AttentiveResponse | null) => void>();
     store.subscribe(listener);
     await store.start();
-    await vi.advanceTimersByTimeAsync(ATTENTIVE_POLL_MS.quieto * 2);
-    expect(listener).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(ATTENTIVE_POLL_MS.ocupado);
     expect(felia.calls).toEqual(["GET"]);
+    expect(listener).not.toHaveBeenCalled();
+
+    felia.status = 200;
+    await vi.advanceTimersByTimeAsync(ATTENTIVE_POLL_MS.quieto);
+    expect(listener).toHaveBeenLastCalledWith(listening);
+
+    felia.status = 401; // signed out: the button goes away
+    await vi.advanceTimersByTimeAsync(ATTENTIVE_POLL_MS.quieto);
+    expect(listener).toHaveBeenLastCalledWith(null);
+    expect(store.get()).toBeNull();
+    store.stop();
   });
 
   it("el switch guarda y avisa la respuesta nueva; si falla, vuelve atrás y lo dice", async () => {
@@ -248,12 +258,12 @@ const toggle = (): HTMLButtonElement => document.querySelector<HTMLButtonElement
 const panel = (): HTMLElement => document.querySelector<HTMLElement>("[data-atento-panel]")!;
 
 describe("mountAttentiveDock", () => {
-  let felia: FakeFelia, store: ReturnType<typeof createAttentiveStore>;
+  let felia: FakeFelia, store: ReturnType<typeof createAttentiveStore>, mounted: ReturnType<typeof mountAttentiveDock>;
   beforeEach(async () => {
     document.body.innerHTML = '<main><button id="otro">Otro</button></main>';
     felia = new FakeFelia();
     store = createAttentiveStore({ request: felia.request, isHidden: () => true });
-    mountAttentiveDock(document, store, { currentVid: null, now: () => NOW });
+    mounted = mountAttentiveDock(document, store, { currentVid: null, now: () => NOW });
     await store.refresh();
   });
   afterEach(() => store.stop());
@@ -266,6 +276,22 @@ describe("mountAttentiveDock", () => {
     expect(toggle().getAttribute("aria-expanded")).toBe("true");
     expect(panel().hidden).toBe(false);
     expect(toggle().getAttribute("aria-controls")).toBe(panel().id);
+  });
+
+  it("con cualquier tamaño (aun solo la luz) el botón dice qué pasa en su nombre accesible", () => {
+    const dock = document.getElementById("felia-atento")!;
+    expect(toggle().getAttribute("aria-label")).toBe("Claude atento: Atento");
+    for (const [size, className] of [
+      ["luz", "fa-luzsola"],
+      ["minimo", "fa-min"],
+      ["oculto", "fa-oculto"],
+    ] as const) {
+      mounted.setSize(size);
+      expect(mounted.size()).toBe(size);
+      expect(dock.classList.contains(className)).toBe(true);
+    }
+    mounted.setSize("completo");
+    expect(dock.className).toBe("");
   });
 
   it("Escape lo cierra y devuelve el foco al botón", () => {

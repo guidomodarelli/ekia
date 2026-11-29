@@ -1,9 +1,11 @@
 /**
  * Sets up «Claude atento» on a real page: the store over `fetch` (with the owner's session), the floating button once
  * the body exists, and the check that moves it up above a bar fixed at the bottom of the page (the library's bulk bar,
- * the phone's tabs and buttons in `lite.html`) so it never covers their controls.
+ * the phone's tabs and buttons in `lite.html`) so it never covers their controls, and takes a smaller size where the
+ * full one would cover a control of the page.
  */
 import { type AttentiveRequest, type AttentiveStore, createAttentiveStore } from "./store";
+import type { DockSize } from "./styles";
 import { type AttentiveDock, mountAttentiveDock } from "./view";
 
 /** How often it checks the bars at the bottom (they appear and go without the button hearing it). */
@@ -12,6 +14,8 @@ export const BOTTOM_BAR_CHECK_MS = 500;
 const GAP_ABOVE_BAR_PX = 10;
 /** A fixed element this tall is a full-screen layer (the recorder, a sheet): the button stays under it, it does not climb. */
 const FULL_SCREEN_SHARE = 0.5;
+/** A sticky element whose bottom is this close to the window's is a bar stuck to the bottom. */
+const STUCK_TO_BOTTOM_PX = 24;
 
 /** The owner's session, as every page reads it (`felia_token`; in the local Felia the server sets «local»). */
 function sessionToken(): string {
@@ -42,8 +46,12 @@ function fixedBarAt(doc: Document, dock: HTMLElement, x: number, y: number): DOM
   for (const element of doc.elementsFromPoint(x, y)) {
     if (dock.contains(element)) continue;
     for (let node: Element | null = element; node && node !== doc.documentElement; node = node.parentElement) {
-      if (view.getComputedStyle(node).position !== "fixed") continue;
-      const rect = node.getBoundingClientRect();
+      const position = view.getComputedStyle(node).position,
+        rect = node.getBoundingClientRect();
+      // a fixed bar, or a sticky one stuck to the bottom (the composer of Guiones)
+      const isBottomBar =
+        position === "fixed" || (position === "sticky" && rect.bottom >= view.innerHeight - STUCK_TO_BOTTOM_PX);
+      if (!isBottomBar) continue;
       if (rect.height > 0 && rect.height < view.innerHeight * FULL_SCREEN_SHARE) return rect;
       break;
     }
@@ -72,6 +80,38 @@ export function bottomAboveBars(doc: Document, dock: AttentiveDock): number | nu
   return top === Infinity ? null : view.innerHeight - top + GAP_ABOVE_BAR_PX;
 }
 
+/** What counts as a control of the page: what the person taps or types in. */
+const PAGE_CONTROLS =
+  "a[href],button,input,select,textarea,label,summary,[role=button],[role=switch],[tabindex]:not([tabindex='-1'])";
+
+/** Whether the closed button, at this size, covers a control of the page where it is now. */
+function coversControlsAt(doc: Document, dock: AttentiveDock, toggle: HTMLElement, size: DockSize): boolean {
+  dock.setSize(size);
+  const rect = toggle.getBoundingClientRect();
+  let covers = false;
+  for (const x of [rect.left + 2, rect.left + rect.width / 3, rect.left + (rect.width * 2) / 3, rect.right - 2])
+    for (const y of [rect.top + 2, rect.top + rect.height / 2, rect.bottom - 2])
+      covers ||= doc.elementsFromPoint(x, y).some((element) => {
+        const control = element.closest(PAGE_CONTROLS);
+        return !!control && !dock.root.contains(control);
+      });
+  return covers;
+}
+
+/**
+ * The biggest size of the closed button that does not cover a control of the page where it is now (the review's tools
+ * and reactions, a sidebar's links): full, minimal (like on the phone), only the light or hidden.
+ */
+export function sizeThatFits(doc: Document, dock: AttentiveDock): DockSize {
+  const toggle = dock.root.querySelector<HTMLElement>("[data-atento-abrir]");
+  if (dock.root.hidden || !toggle) return dock.size();
+  const current = dock.size();
+  const fits =
+    (["completo", "minimo", "luz"] as const).find((size) => !coversControlsAt(doc, dock, toggle, size)) || "oculto";
+  dock.setSize(current); // measuring left it at another size
+  return fits;
+}
+
 /** This page's video, on the review (`/v/<id>`). */
 const currentVideo = (path: string): string | null => /^\/v\/([a-f0-9]{10})(?:\/|$)/.exec(path)?.[1] || null;
 
@@ -89,12 +129,15 @@ export function installAttentiveDock(win: Window): AttentiveStore {
       currentVid: currentVideo(win.location.pathname),
       now: () => Date.now(),
     });
-    const placeAboveBars = (): void => dock.liftTo(bottomAboveBars(doc, dock));
+    const fitToPage = (): void => {
+      dock.liftTo(bottomAboveBars(doc, dock));
+      if (!dock.isOpen()) dock.setSize(sizeThatFits(doc, dock)); // open, the person is using it: it stays as it is
+    };
     win.setInterval(() => {
-      if (!doc.hidden) placeAboveBars();
+      if (!doc.hidden) fitToPage();
     }, BOTTOM_BAR_CHECK_MS);
-    win.addEventListener("resize", placeAboveBars);
-    store.subscribe(() => win.requestAnimationFrame(placeAboveBars));
+    win.addEventListener("resize", fitToPage);
+    store.subscribe(() => win.requestAnimationFrame(fitToPage));
   };
   if (doc.body) mount();
   else doc.addEventListener("DOMContentLoaded", mount, { once: true });

@@ -6,7 +6,7 @@
 import { DOCK_TEXTS, attentiveTurnedOnMessage } from "../comun/attentive-status";
 import { type DockDescription, type DockItem, describeDock } from "./model";
 import type { AttentiveStore } from "./store";
-import { DOCK_CSS, DOCK_ROOT_ID } from "./styles";
+import { DOCK_CSS, DOCK_ROOT_ID, DOCK_SIZE_CLASSES, type DockSize } from "./styles";
 
 /** Where the button lives: this page's video (to say «este video») and the clock. */
 export interface DockOptions {
@@ -19,8 +19,12 @@ export interface AttentiveDock {
   root: HTMLElement;
   open(): void;
   close(focusButton?: boolean): void;
+  isOpen(): boolean;
   /** Moves up above a bar fixed at the bottom of the page (`bottom`: px from the bottom), or back with `null`. */
   liftTo(bottom: number | null): void;
+  /** The closed button's size, so it does not cover a control of the page. */
+  setSize(size: DockSize): void;
+  size(): DockSize;
 }
 
 const PANEL_ID = `${DOCK_ROOT_ID}-panel`;
@@ -118,6 +122,7 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
     toggle.title = dock.destacado
       ? `${dock.destacado.titulo}. ${dock.destacado.detalle}`
       : `${DOCK_TEXTS.nombre}: ${dock.indicador}`;
+    toggle.setAttribute("aria-label", toggle.title); // the same name in every size (with only the light there is no text)
     switchButton.setAttribute("aria-checked", String(dock.prendido));
     switchButton.setAttribute("aria-label", dock.prendido ? DOCK_TEXTS.apagar : DOCK_TEXTS.prender);
     switchButton.disabled = saving;
@@ -183,5 +188,19 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
     liftTo(bottom) {
       root.style.bottom = bottom === null ? "" : `${Math.round(bottom)}px`;
     },
+    setSize(size) {
+      root.classList.toggle(DOCK_SIZE_CLASSES.minimo, size === "minimo");
+      root.classList.toggle(DOCK_SIZE_CLASSES.luz, size === "luz" || size === "oculto"); // hidden keeps the light's place
+      root.classList.toggle(DOCK_SIZE_CLASSES.oculto, size === "oculto");
+    },
+    size: () =>
+      root.classList.contains(DOCK_SIZE_CLASSES.oculto)
+        ? "oculto"
+        : root.classList.contains(DOCK_SIZE_CLASSES.luz)
+          ? "luz"
+          : root.classList.contains(DOCK_SIZE_CLASSES.minimo)
+            ? "minimo"
+            : "completo",
+    isOpen,
   };
 }
