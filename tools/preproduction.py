@@ -1,26 +1,28 @@
 """Preproducción: de tu idea a un guion para grabar, a tu ritmo de habla. Lo escribe Claude en el chat; Felia lo muestra.
 
-  python preproduccion.py ritmo [VIDEO o .words.json …]
+  python preproduction.py pace [VIDEO o .words.json …]
       Mide tu ritmo de habla (palabras por segundo) y lo guarda en Felia. Sin archivos, usa tus últimos videos
       editados (los .words.json de «3 Editados»). Con un video, lo transcribe en tu compu y mide ese.
-  python preproduccion.py guardar guion.json [--id <id>] [--abrir]
+  python preproduction.py save guion.json [--id <id>] [--open]
       Revisa el guion, lo guarda en Felia y dice cuánto dura a tu ritmo. Con --id reemplaza ese guion.
-  python preproduccion.py lista
+  python preproduction.py list
       Tus guiones, tus estilos y tu ritmo.
-  python preproduccion.py ver <id>
+  python preproduction.py show <id>
       El guion completo (para escribir otra versión o un gancho extra).
-  python preproduccion.py gancho <id> --dice "…" --placa "Línea uno<br>con <em>clave</em>" [--angulo "desde el dolor"]
+  python preproduction.py hook <id> --says "…" --card "Línea uno<br>con <em>clave</em>" [--angle "desde el dolor"]
       Suma un gancho extra (hasta 2, para Trial Reels). El resto del video no cambia.
-  python preproduccion.py estilo VIDEO
+  python preproduction.py style VIDEO
       Mide el video (cuánto dura y cada cuánto cambia de plano) y lo transcribe en tu compu, para que Claude saque
       cómo está armado. Deja estilos/<id>.json y te dice cómo guardarlo.
-  python preproduccion.py estilo-guardar <id> estilo.json
-      Guarda el estilo que escribió Claude, con lo que midió «estilo».
-  python preproduccion.py grabado <id>
+  python preproduction.py save-style <id> estilo.json
+      Guarda el estilo que escribió Claude, con lo que midió «style».
+  python preproduction.py show-style <id>
+      El estilo guardado, completo.
+  python preproduction.py recorded <id>
       Lo marca como grabado (también se marca desde la página).
-  python preproduccion.py abrir [<id>]
+  python preproduction.py open [<id>]
       Abre Preproducción en Felia (en ese guion).
-  python preproduccion.py borrar <id> --confirmar
+  python preproduction.py delete <id> --confirm
 
 guion.json (lo escribe Claude). Desde la v2.5 es el guion simple de la página Guiones: el gancho y las líneas.
 {
@@ -355,12 +357,12 @@ def measure_style(video):
     print(f"\nID {eid}")
     print("Ahora escribí estilo.json con: nombre (2 a 4 palabras), resumen (una línea), estructura "
           "[{parte, de, a, que_hace}], ritmo, forma (pasos|caso|error|mito|comentario|historia), pedido (comenta|seguime|mensaje|ninguno), "
-          f"gancho y cierre (una línea cada uno). Guardalo con: preproduccion.py estilo-guardar {eid} estilo.json")
+          f"gancho y cierre (una línea cada uno). Guardalo con: preproduction.py save-style {eid} estilo.json")
 
 
 def save_style(eid, path):
     if not ID_PATTERN.fullmatch(eid):
-        sys.exit("El id tiene que ser el que te dio «estilo» (como 20261108-153000)")
+        sys.exit("El id tiene que ser el que te dio «style» (como 20261108-153000)")
     p = os.path.join(STYLES_DIR, f"{eid}.json")
     measured_style = read_json(p) if os.path.exists(p) else {}
     e = {**measured_style, **read_json(path)}
@@ -380,42 +382,48 @@ def show_style(eid):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        sys.exit(__doc__)
-    cmd, rest = sys.argv[1], sys.argv[2:]
-    if cmd == "ritmo":
-        measure_pace(rest)
-    elif cmd == "guardar":
-        ap = argparse.ArgumentParser(prog="preproduccion.py guardar")
-        ap.add_argument("archivo"); ap.add_argument("--id"); ap.add_argument("--abrir", action="store_true")
-        a = ap.parse_args(rest)
-        save(a.archivo, a.id, a.abrir)
-    elif cmd == "lista":
+    parser = argparse.ArgumentParser(prog="preproduction.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True, metavar="COMANDO")
+    s = commands.add_parser("pace", help="mide tu ritmo de habla"); s.add_argument("files", nargs="*")
+    s = commands.add_parser("save", help="revisa y guarda un guion en Felia")
+    s.add_argument("file"); s.add_argument("--id"); s.add_argument("--open", action="store_true", help="abrirlo en Felia")
+    commands.add_parser("list", help="tus guiones, estilos y ritmo")
+    s = commands.add_parser("show", help="un guion completo"); s.add_argument("id")
+    s = commands.add_parser("hook", help="suma un gancho extra")
+    s.add_argument("id"); s.add_argument("--says", required=True); s.add_argument("--card", default=""); s.add_argument("--angle", default="")
+    s = commands.add_parser("style", help="mide un video para copiar su estilo"); s.add_argument("video")
+    s = commands.add_parser("save-style", help="guarda el estilo que escribió Claude"); s.add_argument("id"); s.add_argument("file")
+    s = commands.add_parser("show-style", help="un estilo guardado"); s.add_argument("id")
+    s = commands.add_parser("recorded", help="marca un guion como grabado"); s.add_argument("id")
+    s = commands.add_parser("open", help="abre Guiones en Felia"); s.add_argument("id", nargs="?")
+    s = commands.add_parser("delete", help="borra un guion"); s.add_argument("id")
+    s.add_argument("--confirm", action="store_true", required=True, help="hace falta para borrar")
+    a = parser.parse_args()
+    if a.command == "pace":
+        measure_pace(a.files)
+    elif a.command == "save":
+        save(a.file, a.id, a.open)
+    elif a.command == "list":
         list_all()
-    elif cmd == "ver" and rest:
-        show(rest[0])
-    elif cmd == "gancho":
-        ap = argparse.ArgumentParser(prog="preproduccion.py gancho")
-        ap.add_argument("id"); ap.add_argument("--dice", required=True); ap.add_argument("--placa", default=""); ap.add_argument("--angulo", default="")
-        a = ap.parse_args(rest)
-        add_hook(a.id, a.dice, a.placa, a.angulo)
-    elif cmd == "estilo" and rest:
-        measure_style(rest[0])
-    elif cmd == "estilo-guardar" and len(rest) == 2:
-        save_style(rest[0], rest[1])
-    elif cmd == "ver-estilo" and rest:
-        show_style(rest[0])
-    elif cmd == "grabado" and rest:
+    elif a.command == "show":
+        show(a.id)
+    elif a.command == "hook":
+        add_hook(a.id, a.says, a.card, a.angle)
+    elif a.command == "style":
+        measure_style(a.video)
+    elif a.command == "save-style":
+        save_style(a.id, a.file)
+    elif a.command == "show-style":
+        show_style(a.id)
+    elif a.command == "recorded":
         felia.ensure_running()
-        g = felia.request("POST", f"/api/pre/guiones/{rest[0]}", {"estado": "grabado"})
+        g = felia.request("POST", f"/api/pre/guiones/{a.id}", {"estado": "grabado"})
         print(f"✔ «{re.sub('<[^>]+>', '', g['titulo'])}» quedó como grabado")
-    elif cmd == "abrir":
+    elif a.command == "open":
         felia.ensure_running()
-        webbrowser.open(link(rest[0] if rest else None))
-        print(f"✔ {link(rest[0] if rest else None)}")
-    elif cmd == "borrar" and rest and "--confirmar" in rest:
+        webbrowser.open(link(a.id))
+        print(f"✔ {link(a.id)}")
+    elif a.command == "delete":
         felia.ensure_running()
-        felia.request("DELETE", f"/api/pre/guiones/{rest[0]}")
+        felia.request("DELETE", f"/api/pre/guiones/{a.id}")
         print("✔ Guion borrado")
-    else:
-        sys.exit(__doc__)
