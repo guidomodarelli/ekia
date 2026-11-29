@@ -85,6 +85,7 @@ async function startVideoFelia(initial: Partial<VideoMeta> = {}, extra: Record<s
     "GET /api/skills": { status: 200, body: { skills: [{ v: "reel", n: "Reel" }] } },
     "GET /api/folders": { status: 200, body: [] },
     "GET /api/videos": { status: 200, body: [] },
+    "GET /api/storage": { status: 200, body: { bytes: 0, limit: 0 } },
     "POST /api/watch/reveal": { status: 200, body: {} },
     ...(extra as Record<string, never>),
   });
@@ -269,6 +270,8 @@ describe("comentar", () => {
     fireEvent.click(within(question).getByRole("button", { name: "Cancelar" }));
 
     await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    // a DELETE would already be at the server by now
+    await new Promise((resolve) => setTimeout(resolve, 200));
     expect(lastRequest(felia, "DELETE", "/api/comment/")).toBeUndefined();
     expect(screen.getByText("Quedate")).toBeTruthy();
   });
@@ -448,6 +451,26 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
     expect(navigation.textContent).toContain("2 de 3");
     fireEvent.click(within(navigation).getByRole("button", { name: /Siguiente/ }));
 
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/v/cccccccccc"));
+  });
+
+  it("con un comentario sin enviar, pasar al siguiente pregunta antes", async () => {
+    sessionStorage.setItem("folder_sequence", JSON.stringify(["aaaaaaaaaa", VID, "cccccccccc"]));
+    felia = await startVideoFelia();
+    const router = mountVideo(felia);
+    const navigation = await screen.findByRole("navigation", { name: "Otros videos de la carpeta" });
+    typeInto(screen.getByPlaceholderText(/Escribí o dictá/), "Todavía no lo mandé");
+
+    fireEvent.click(within(navigation).getByRole("button", { name: /Siguiente/ }));
+    const question = await screen.findByRole("alertdialog", {
+      name: "Tenés un comentario sin enviar. ¿Pasar al siguiente igual?",
+    });
+    fireEvent.click(within(question).getByRole("button", { name: "Cancelar" }));
+    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(router.state.location.pathname).toBe(`/v/${VID}`);
+
+    fireEvent.click(within(navigation).getByRole("button", { name: /Siguiente/ }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Pasar al siguiente" }));
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/v/cccccccccc"));
   });
 

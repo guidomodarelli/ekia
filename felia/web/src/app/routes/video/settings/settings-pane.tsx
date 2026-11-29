@@ -63,7 +63,7 @@ export function SettingsPane() {
   };
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto pt-[18px] pb-6">
+    <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pt-[18px] pb-6">
       <p className={SECTION_LABEL}>Para los demás</p>
       {SHARE_SETTINGS.map((setting) => (
         <div key={setting.key} className="border-b border-line-soft py-[15px]">

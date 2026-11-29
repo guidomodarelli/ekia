@@ -88,6 +88,65 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+/*
+ * The state variants ReUI's components are written with (`data-open:`, `data-checked:`, `data-active:`…, shadcn's
+ * radix-nova style). Radix says the state in `data-state` (`open`, `checked`, `active`) and the orientation in
+ * `data-orientation`, and a component may pass `data-active="false"`: Tailwind's own `data-*` variant only asks whether
+ * the attribute exists, so without these a switch had no color, a tab no line and every sidebar row looked current.
+ */
+@custom-variant data-open {
+  &:where([data-state="open"], [data-state="delayed-open"], [data-state="instant-open"]),
+  &:where([data-open]:not([data-open="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-closed {
+  &:where([data-state="closed"]),
+  &:where([data-closed]:not([data-closed="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-checked {
+  &:where([data-state="checked"]),
+  &:where([data-checked]:not([data-checked="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-unchecked {
+  &:where([data-state="unchecked"]),
+  &:where([data-unchecked]:not([data-unchecked="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-active {
+  &:where([data-state="active"]),
+  &:where([data-active]:not([data-active="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-disabled {
+  &:where([data-disabled]:not([data-disabled="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-inset {
+  &:where([data-inset]:not([data-inset="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-horizontal {
+  &:where([data-orientation="horizontal"]),
+  &:where([data-horizontal]:not([data-horizontal="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-vertical {
+  &:where([data-orientation="vertical"]),
+  &:where([data-vertical]:not([data-vertical="false"])) {
+    @slot;
+  }
+}
+
 /* The shared pulses: a control that is recording, a mark that is set, something working in the background. */
 @theme {
   --animate-recording-glow: recording-glow 1.2s infinite;
