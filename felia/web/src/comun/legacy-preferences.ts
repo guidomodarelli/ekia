@@ -1,25 +1,25 @@
 /**
- * Migración de las preferencias guardadas en el navegador con el nombre viejo (`doom_*`) al nuevo (`felia_*`).
+ * Migration of the preferences saved in the browser under the old name (`doom_*`) to the new one (`felia_*`).
  *
- * DOOM pasó a llamarse Felia el 28/11/2026 y, sin esto, se perderían la vista elegida, el color del dibujo, el nombre
- * y demás preferencias que cada página guarda en `localStorage` o `sessionStorage`.
+ * DOOM was renamed Felia on 28/11/2026 and, without this, the chosen view, the drawing color, the name and the other
+ * preferences that each page saves in `localStorage` or `sessionStorage` would be lost.
  */
 
-/** Prefijo con el que DOOM guardaba sus preferencias. */
+/** Prefix DOOM saved its preferences with. */
 export const LEGACY_PREFIX = "doom_";
 
-/** Prefijo con el que Felia guarda sus preferencias. */
+/** Prefix Felia saves its preferences with. */
 export const CURRENT_PREFIX = "felia_";
 
 /**
- * Pasa cada clave `doom_*` de `storage` a su equivalente `felia_*` y borra la vieja.
+ * Moves each `doom_*` key of `storage` to its `felia_*` equivalent and deletes the old one.
  *
- * Lo nuevo gana: si la clave `felia_*` ya existe, se conserva su valor y la vieja solo se borra. Las claves sin el
- * prefijo viejo no se tocan.
+ * The new one wins: if the `felia_*` key already exists, its value is kept and the old one is only deleted. Keys
+ * without the old prefix are left alone.
  *
- * @param storage el almacenamiento del navegador que se migra (`localStorage` o `sessionStorage`).
- * @returns las claves viejas que se migraron, en el orden en que estaban.
- * @throws lo que lance el navegador al leer o escribir el almacenamiento (modo privado, cuota llena, bloqueado).
+ * @param storage the browser storage being migrated (`localStorage` or `sessionStorage`).
+ * @returns the old keys that were migrated, in the order they were in.
+ * @throws whatever the browser throws when reading or writing the storage (private mode, full quota, blocked).
  */
 export function migrateLegacyPreferences(storage: Storage): string[] {
   const legacyKeys: string[] = [];

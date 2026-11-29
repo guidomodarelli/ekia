@@ -1,4 +1,4 @@
-/** Tests de Felia con Vitest. Corren en `jsdom`, que trae `window`, `localStorage` y `sessionStorage` reales. */
+/** Felia tests with Vitest. They run in `jsdom`, which brings real `window`, `localStorage` and `sessionStorage`. */
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({

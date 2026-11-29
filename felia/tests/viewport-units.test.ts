@@ -1,13 +1,13 @@
 /**
- * Chequeo de la regla «Chromium y WebKit» de `AGENTS.md` sobre el alto del viewport en las fuentes de Felia.
+ * Check of the «Chromium y WebKit» rule of `AGENTS.md` about the viewport height in Felia's sources.
  *
- * - `svh` para el alto de páginas, secciones y contenedores con scroll atados a la pantalla.
- * - `dvh` solo en las capas que ocupan la pantalla entera en el celu (`FULL_SCREEN_LAYERS`).
- * - Nada de `vh` suelto: solo vale como respaldo justo antes de la misma propiedad con `svh` o `dvh`
+ * - `svh` for the height of pages, sections and scroll containers tied to the screen.
+ * - `dvh` only in the layers that take the whole phone screen (`FULL_SCREEN_LAYERS`).
+ * - No bare `vh`: it is only allowed as a fallback right before the same property with `svh` or `dvh`
  *   (`height:100vh;height:100dvh`).
  *
- * Lee los `.html` de `felia/web`, y los `.css` y `.js` de `felia/web/public` y `.ts` de `felia/web/src`.
- * Corre en Node y no en jsdom: lee archivos del disco y no necesita una ventana.
+ * Reads the `.html` files of `felia/web`, the `.css` and `.js` files of `felia/web/public` and the `.ts` files of `felia/web/src`.
+ * Runs in Node and not in jsdom: it reads files from disk and needs no window.
  *
  * @vitest-environment node
  */
@@ -20,16 +20,16 @@ const FELIA_ROOT = fileURLToPath(new URL("..", import.meta.url));
 const WEB_ROOT = join(FELIA_ROOT, "web");
 const THIS_TEST = "felia/tests/viewport-units.test.ts";
 
-/** Una capa a pantalla completa en el celu: la única que puede usar `dvh`, con el porqué. */
+/** A full-screen layer on the phone: the only kind that may use `dvh`, with the reason. */
 interface FullScreenLayer {
-  /** Ruta desde `felia/`, con `/`. */
+  /** Path from `felia/`, with `/`. */
   file: string;
-  /** El selector tal cual está escrito antes de la `{`. */
+  /** The selector exactly as written before the `{`. */
   selector: string;
   reason: string;
 }
 
-/** Las capas que siguen el alto real de la pantalla mientras Safari muestra u oculta sus barras. */
+/** The layers that follow the real screen height while Safari shows or hides its bars. */
 const FULL_SCREEN_LAYERS: readonly FullScreenLayer[] = [
   {
     file: "web/lite.html",
@@ -53,36 +53,36 @@ const FULL_SCREEN_LAYERS: readonly FullScreenLayer[] = [
   },
 ];
 
-/** Un uso de unidad de alto que rompe la regla. */
+/** A height unit use that breaks the rule. */
 interface Violation {
   line: number;
   message: string;
 }
 
-/** Cambia los comentarios `/* … *\/` por espacios del mismo largo, para no correr índices ni líneas. */
+/** Replaces the `/* … *\/` comments with spaces of the same length, so indexes and lines do not shift. */
 function blankComments(text: string): string {
   return text.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
 }
 
-/** El número de línea (desde 1) del carácter en `index`. */
+/** The line number (from 1) of the character at `index`. */
 function lineAt(text: string, index: number): number {
   return text.slice(0, index).split("\n").length;
 }
 
-/** Los límites de la declaración CSS que contiene `index`: desde después de `;`, `{` o `"` hasta antes de `;`, `}` o `"`. */
+/** The bounds of the CSS declaration that contains `index`: from after `;`, `{` or `"` to before `;`, `}` or `"`. */
 function declarationAround(text: string, index: number): { start: number; end: number } {
   const start = Math.max(text.lastIndexOf(";", index), text.lastIndexOf("{", index), text.lastIndexOf('"', index)) + 1;
   const ends = [";", "}", '"', "\n"].map((delimiter) => text.indexOf(delimiter, index)).filter((found) => found >= 0);
   return { start, end: ends.length > 0 ? Math.min(...ends) : text.length };
 }
 
-/** El nombre de la propiedad de una declaración (`height` en ` height:100vh`), o `""` si no parece una. */
+/** The property name of a declaration (`height` in ` height:100vh`), or `""` if it does not look like one. */
 function propertyOf(declaration: string): string {
   const match = /^\s*([a-z-]+)\s*:/i.exec(declaration);
   return match?.[1]?.toLowerCase() ?? "";
 }
 
-/** ¿El `vh` de `index` es respaldo, o sea, la declaración siguiente repite la propiedad con `svh` o `dvh`? */
+/** Is the `vh` at `index` a fallback, that is, does the next declaration repeat the property with `svh` or `dvh`? */
 function isFallback(text: string, index: number): boolean {
   const { start, end } = declarationAround(text, index);
   if (text[end] !== ";") return false;
@@ -93,7 +93,7 @@ function isFallback(text: string, index: number): boolean {
   return propertyOf(nextDeclaration) === property && /\d(?:svh|dvh)\b/.test(nextDeclaration);
 }
 
-/** El selector de la regla CSS que contiene `index`, o `undefined` si está fuera de una regla (un `style=""`, una clase). */
+/** The selector of the CSS rule that contains `index`, or `undefined` if it is outside a rule (a `style=""`, a class). */
 function selectorAround(text: string, index: number): string | undefined {
   const open = text.lastIndexOf("{", index);
   if (open < 0 || text.lastIndexOf("}", index) > open) return undefined;
@@ -104,10 +104,10 @@ function selectorAround(text: string, index: number): string | undefined {
 }
 
 /**
- * Busca en el texto de un archivo los `vh` sueltos y los `dvh` fuera de `FULL_SCREEN_LAYERS`.
+ * Finds in a file's text the bare `vh` and the `dvh` outside `FULL_SCREEN_LAYERS`.
  *
- * @param file Ruta desde `felia/`, con `/`, para el mensaje y para cruzar con las capas permitidas.
- * @param source El contenido del archivo.
+ * @param file Path from `felia/`, with `/`, for the message and to match against the allowed layers.
+ * @param source The file contents.
  */
 export function findViewportViolations(file: string, source: string): Violation[] {
   const text = blankComments(source);
@@ -146,14 +146,14 @@ export function findViewportViolations(file: string, source: string): Violation[
   return violations;
 }
 
-/** Los archivos de `directory` con alguna de estas extensiones, con su ruta desde `felia/`. */
+/** The files of `directory` with one of these extensions, with their path from `felia/`. */
 function listed(directory: string, extensions: readonly string[], recursive: boolean): string[] {
   return readdirSync(directory, { recursive, withFileTypes: true })
     .filter((entry) => entry.isFile() && extensions.some((extension) => entry.name.endsWith(extension)))
     .map((entry) => relative(FELIA_ROOT, join(entry.parentPath, entry.name)).replaceAll("\\", "/"));
 }
 
-/** Los archivos fuente de Felia que pueden traer estilos, con su ruta desde `felia/`. */
+/** Felia's source files that can carry styles, with their path from `felia/`. */
 function sourceFiles(): string[] {
   return [
     ...listed(WEB_ROOT, [".html"], false),

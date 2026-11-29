@@ -1,24 +1,24 @@
 import path from "node:path";
 import { build, type Plugin, type Rolldown } from "vite";
 
-/** Opciones de `classicScript`. */
+/** `classicScript` options. */
 export interface ClassicScriptOptions {
-  /** La entrada en TypeScript, relativa a la raíz de Vite (por ejemplo `src/comun.ts`). */
+  /** The TypeScript entry, relative to Vite's root (for example `src/comun.ts`). */
   entry: string;
-  /** Dónde queda el script en la salida, relativo a su raíz (por ejemplo `comun.js`). */
+  /** Where the script lands in the output, relative to its root (for example `comun.js`). */
   fileName: string;
 }
 
 /**
- * Compila `entry` a un script clásico (IIFE, sin `import` ni `export`) y lo deja en la salida como `fileName`, con un
- * nombre fijo.
+ * Compiles `entry` to a classic script (IIFE, without `import` or `export`) and puts it in the output as `fileName`, with a
+ * fixed name.
  *
- * Vite solo empaqueta los `<script type="module">`, que se ejecutan recién al terminar de leer la página. Las páginas
- * de Felia necesitan `comun.js` antes que sus scripts inline clásicos, así que lo siguen cargando con un
- * `<script src="/comun.js">` normal, en el mismo lugar del <head>, y este plugin genera ese archivo desde TypeScript.
+ * Vite only bundles `<script type="module">`, which run only once the page has been read. Felia's pages need
+ * `comun.js` before their classic inline scripts, so they keep loading it with a plain `<script src="/comun.js">`, in
+ * the same place of the <head>, and this plugin generates that file from TypeScript.
  *
- * @param options la entrada y el nombre del archivo de salida.
- * @returns el plugin de Vite, activo solo en `vite build`.
+ * @param options the entry and the output file name.
+ * @returns the Vite plugin, active only in `vite build`.
  */
 export function classicScript({ entry, fileName }: ClassicScriptOptions): Plugin {
   let root = "";

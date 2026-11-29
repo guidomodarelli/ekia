@@ -1,20 +1,20 @@
 import { escapeHtml } from "./escape-html";
 import { migrateLegacyPreferences } from "./legacy-preferences";
 
-/** Los dos almacenamientos del navegador donde las páginas guardan preferencias. */
+/** The two browser storages where the pages save preferences. */
 const STORAGE_NAMES = ["localStorage", "sessionStorage"] as const;
 
-/** Lo que `installCommon` necesita de la ventana: sus almacenamientos y dónde dejar `esc`. */
-export type CommonHost = Pick<Window, (typeof STORAGE_NAMES)[number]> & { esc?: typeof escapeHtml };
+/** What `installCommon` needs from the window: its storages and where to put `escapeHtml`. */
+export type CommonHost = Pick<Window, (typeof STORAGE_NAMES)[number]> & { escapeHtml?: typeof escapeHtml };
 
 /**
- * Prepara lo que comparten todas las páginas de Felia: migra las preferencias `doom_*` a `felia_*` en cada
- * almacenamiento y deja `esc` en la ventana.
+ * Sets up what every Felia page shares: migrates the `doom_*` preferences to `felia_*` in each storage and puts
+ * `escapeHtml` on the window.
  *
- * Si un almacenamiento no se puede leer (modo privado o bloqueado), la página anda igual, solo sin las preferencias
- * viejas: se avisa por consola y se sigue con el otro.
+ * If a storage cannot be read (private or blocked mode), the page still works, only without the old preferences: it
+ * warns on the console and goes on with the other one.
  *
- * @param host la ventana de la página (en los tests, un objeto con la misma forma).
+ * @param host the page's window (in the tests, an object with the same shape).
  */
 export function installCommon(host: CommonHost): void {
   for (const storageName of STORAGE_NAMES) {
@@ -24,5 +24,5 @@ export function installCommon(host: CommonHost): void {
       console.warn(`comun:installCommon no pudo migrar las preferencias doom_* de ${storageName}`, storageError);
     }
   }
-  host.esc = escapeHtml;
+  host.escapeHtml = escapeHtml;
 }

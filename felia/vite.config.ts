@@ -1,13 +1,13 @@
 /**
- * Compilación de Felia con Vite, en modo multi-página.
+ * Felia's Vite build, in multi-page mode.
  *
- * - Fuentes: `web/` (una página `.html` por pantalla en su raíz, TypeScript en `web/src/`).
- * - Estático sin procesar: `web/public/` (el servidor `_worker.js`, los scripts clásicos, CSS, fuentes e íconos). Se
- *   copia tal cual a la raíz de la salida.
- * - Salida: `dist/`, la carpeta que sirve `wrangler pages dev` (ver `wrangler.toml`).
+ * - Sources: `web/` (one `.html` page per screen at its root, TypeScript in `web/src/`).
+ * - Unprocessed static files: `web/public/` (the `_worker.js` server, the classic scripts, CSS, fonts and icons). It is
+ *   copied as is to the root of the output.
+ * - Output: `dist/`, the folder `wrangler pages dev` serves (see `wrangler.toml`).
  *
- * `FELIA_WEB_DIR` y `FELIA_OUT_DIR` cambian las fuentes y la salida: los usan `felia.py sandbox` y los tests para
- * compilar una copia sin tocar la Felia real.
+ * `FELIA_WEB_DIR` and `FELIA_OUT_DIR` change the sources and the output: `felia.py sandbox` and the tests use them to
+ * build a copy without touching the real Felia.
  */
 import { readdirSync } from "node:fs";
 import path from "node:path";
@@ -19,7 +19,7 @@ const FELIA_DIR = path.dirname(fileURLToPath(import.meta.url));
 const WEB_DIR = path.resolve(process.env.FELIA_WEB_DIR || path.join(FELIA_DIR, "web"));
 const OUT_DIR = path.resolve(process.env.FELIA_OUT_DIR || path.join(FELIA_DIR, "dist"));
 
-/** Cada `.html` de la raíz de `web/` es una página: `{ index: ".../index.html", review: ".../review.html", ... }`. */
+/** Each `.html` at the root of `web/` is a page: `{ index: ".../index.html", review: ".../review.html", ... }`. */
 function pagesIn(webDir: string): Record<string, string> {
   const pages = readdirSync(webDir).filter((name) => name.endsWith(".html"));
   if (pages.length === 0) throw new Error(`vite.config: no hay páginas .html en ${webDir}`);
@@ -34,9 +34,9 @@ export default defineConfig({
   build: {
     outDir: OUT_DIR,
     emptyOutDir: true,
-    // Nada de `assets/` con hash ni `modulepreload`: las páginas siguen cargando sus scripts y estilos por su nombre.
+    // No hashed `assets/` and no `modulepreload`: the pages keep loading their scripts and styles by name.
     modulePreload: false,
-    // Los <style> de cada página quedan tal cual (sin minificar): el objetivo es que nada visible cambie.
+    // Each page's <style> stays as is (not minified): the goal is that nothing visible changes.
     cssMinify: false,
     rolldownOptions: { input: pagesIn(WEB_DIR) },
   },
