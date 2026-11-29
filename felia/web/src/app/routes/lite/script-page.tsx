@@ -6,12 +6,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Play } from "lucide-react";
 import { useEffect, useState } from "react";
-import { cn } from "cn";
 import { Button } from "../../../ui/button.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
 import { BackButton } from "./back-button.tsx";
-import { BOTTOM_SAFE_AREA, INK_BUTTON, LINE_BUTTON, TOP_BAR, TOP_BAR_TITLE } from "./lite-classes.ts";
+import { BOTTOM_SAFE_AREA, TOP_BAR, TOP_BAR_TITLE } from "./lite-classes.ts";
 import { scriptDuration, scriptPlainText, scriptRichText, scriptWordCount } from "./lite-format.ts";
 import { liteKeys, scriptQuery, scriptsQuery, type Script, type ScriptsAnswer } from "./lite-queries.ts";
 import { isLayerOpen, useLiteUi } from "./lite-ui.tsx";
@@ -142,20 +141,17 @@ export function ScriptPage({ id }: { id: string }) {
       </PullToRefresh>
       {script.isSuccess ? (
         <div
-          className="fixed inset-x-0 bottom-0 z-(--layer-page-floating) flex flex-col gap-[9px] bg-linear-to-b from-paper/0 to-paper to-[26%] px-4 pt-[18px]"
+          className="fixed inset-x-0 bottom-0 z-(--layer-page-floating) flex flex-col gap-[9px] bg-linear-to-b from-background/0 to-background to-[26%] px-4 pt-[18px]"
           style={{ paddingBottom: BOTTOM_SAFE_AREA }}
         >
-          <Button
-            variant="outline"
-            className={cn(INK_BUTTON, "h-[52px] w-full")}
-            onClick={() => void startReading(script.data)}
-          >
-            <Play className="size-[18px]" fill="currentColor" strokeWidth={0} aria-hidden="true" />
+          <Button size="lg" className="w-full" onClick={() => void startReading(script.data)}>
+            <Play fill="currentColor" strokeWidth={0} aria-hidden="true" />
             Leer mientras grabo
           </Button>
           <Button
             variant="outline"
-            className={cn(LINE_BUTTON, "h-[52px] w-full")}
+            size="lg"
+            className="w-full"
             disabled={setState.isPending}
             onClick={() => void toggleRecorded(script.data)}
           >
@@ -175,7 +171,7 @@ function ScriptBody({ script, rate }: { script: Script; rate: number }) {
   const words = scriptWordCount([...hooks.slice(0, 1), ...lines, closing]);
   return (
     <div>
-      <p className="px-[22px] pt-0.5 pb-3 text-xs font-medium tracking-[0.04em] text-ink-mute">
+      <p className="px-[22px] pt-0.5 pb-3 text-xs font-medium tracking-[0.04em] text-muted-foreground">
         ≈ {scriptDuration(words, rate)} a tu ritmo · {script.estado === "grabado" ? "Grabado" : "Por grabar"}
       </p>
       {hooks.map((hook, index) => (
@@ -186,12 +182,12 @@ function ScriptBody({ script, rate }: { script: Script; rate: number }) {
         />
       ))}
       {lines.length ? (
-        <div className="mx-4 mb-4 border-y border-line-soft">
+        <div className="mx-4 mb-4 border-y">
           {lines.map((line, index) => (
             <RichText
               key={`line-${index}`}
               text={line}
-              className="py-[11px] text-base leading-[1.42] [overflow-wrap:anywhere] not-first:border-t not-first:border-line-soft"
+              className="py-[11px] text-base leading-[1.42] [overflow-wrap:anywhere] not-first:border-t"
             />
           ))}
         </div>

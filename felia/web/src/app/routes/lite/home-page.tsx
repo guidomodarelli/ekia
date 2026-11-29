@@ -23,10 +23,10 @@ export type HomeTab = "review" | "scripts";
 
 /** The bars fixed at the bottom (the tabs, or the selection), translucent like the iPhone's. */
 const BOTTOM_BAR =
-  "fixed inset-x-0 bottom-0 z-(--layer-bar) flex border-t border-line bg-paper/90 [-webkit-backdrop-filter:saturate(1.6)_blur(16px)] backdrop-blur-[16px] backdrop-saturate-[1.6]";
+  "fixed inset-x-0 bottom-0 z-(--layer-bar) flex border-t border-border bg-background/90 [-webkit-backdrop-filter:saturate(1.6)_blur(16px)] backdrop-blur-[16px] backdrop-saturate-[1.6]";
 /** A tab of the bottom bar; the open one is violet (the router marks it with `aria-current="page"`). */
 const TAB =
-  "flex h-[50px] flex-1 flex-col items-center justify-center gap-[3px] text-[11.5px] font-semibold text-ink-mute no-underline aria-[current=page]:text-brand [&_svg]:size-[25px]";
+  "flex h-[50px] flex-1 flex-col items-center justify-center gap-[3px] text-[11.5px] font-semibold text-muted-foreground no-underline aria-[current=page]:text-primary [&_svg]:size-[25px]";
 
 /**
  * The home screen of one tab.
@@ -73,12 +73,8 @@ export function HomePage({ tab }: { tab: HomeTab }) {
           </h1>
           {tab === "review" ? (
             <Button
-              variant="outline"
-              size="sm"
-              className={cn(
-                "mb-[5px] h-[34px] flex-none border-0 bg-line-soft px-[15px] text-[15px] font-semibold hover:bg-line",
-                selecting && "bg-ink text-paper hover:bg-ink",
-              )}
+              variant="secondary"
+              className="mb-1.5 flex-none"
               onClick={() => (selecting ? stopSelecting() : startSelecting())}
             >
               {selecting ? "Cancelar" : "Seleccionar"}
@@ -98,23 +94,24 @@ export function HomePage({ tab }: { tab: HomeTab }) {
       </PullToRefresh>
       {selecting ? (
         <div className={cn(BOTTOM_BAR, "items-center gap-3 px-4 pt-2.5")} style={{ paddingBottom: BOTTOM_SAFE_AREA }}>
-          <p className="min-w-0 flex-1 text-[13px] leading-[1.3] text-ink-mute">
+          <p className="min-w-0 flex-1 text-[13px] leading-[1.3] text-muted-foreground">
             {selectedVideos.length ? (
               <>
-                <b className="block text-base font-semibold text-ink">
+                <b className="block text-base font-semibold text-foreground">
                   {selectedVideos.length === 1 ? "1 video" : `${selectedVideos.length} videos`}
                 </b>
                 {selectedBytes ? fileSizeText(selectedBytes) : ""}
               </>
             ) : (
               <>
-                <b className="block text-base font-semibold text-ink">Elegí videos</b>Tocá los que querés bajar
+                <b className="block text-base font-semibold text-foreground">Elegí videos</b>Tocá los que querés bajar
               </>
             )}
           </p>
           <Button
             variant="default"
-            className="h-12 rounded-[14px] px-[22px] text-base font-semibold disabled:opacity-45"
+            size="lg"
+            className="flex-none"
             disabled={!selectedVideos.length}
             onClick={() => ui.download(selectedVideos, stopSelecting)}
           >

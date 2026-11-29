@@ -6,7 +6,8 @@
  * It is a layer over the whole phone screen, dark like a teleprompter.
  */
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { Button } from "../../../ui/button.tsx";
+import { Minus, Plus } from "lucide-react";
+import { Button, IconButton } from "../../../ui/button.tsx";
 import { KEEP_AWAKE_VIDEO } from "./keep-awake-video.ts";
 import { BOTTOM_SAFE_AREA } from "./lite-classes.ts";
 import { STORAGE_KEYS } from "./lite-constants.ts";
@@ -38,9 +39,6 @@ export interface TeleprompterText {
 }
 
 const clampSpeed = (speed: number) => Math.max(MIN_SPEED, Math.min(MAX_SPEED, speed));
-
-/** A dark round control of the reader. */
-const READER_CONTROL = "flex-none border-0 bg-stage-high text-on-stage hover:bg-stage-high/80 hover:text-on-stage";
 
 /**
  * The reader, full screen.
@@ -183,36 +181,34 @@ export function Teleprompter({
 
   return (
     <div
-      className="fixed inset-0 z-(--layer-modal) flex flex-col bg-stage text-on-stage animate-in duration-300 slide-in-from-bottom"
+      // dark like a teleprompter: ReUI's dark tokens (`.dark`), and the shared controls take their dark look
+      className="dark fixed inset-0 z-(--layer-modal) flex flex-col bg-background text-foreground animate-in duration-300 slide-in-from-bottom"
       role="dialog"
       aria-modal="true"
       aria-label="Leer mientras grabo"
       data-modal-open=""
     >
       <div className="flex flex-none items-center gap-2.5 pt-[calc(10px+env(safe-area-inset-top,0px))] pr-3.5 pb-2.5 pl-5">
-        <span className="min-w-0 flex-1 truncate text-xs font-medium text-on-stage-mute">
+        <span className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground">
           {scriptPlainText(text.title)}
         </span>
-        <Button
-          variant="outline"
-          className={`${READER_CONTROL} h-10 rounded-[20px] px-[18px] text-[15.5px] font-semibold`}
-          onClick={onClose}
-        >
+        <Button variant="secondary" size="lg" className="flex-none" onClick={onClose}>
           Listo
         </Button>
       </div>
       <div
         ref={scrollWindow}
-        className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [-webkit-mask-image:linear-gradient(transparent,#000_12%,#000_72%,transparent)] [mask-image:linear-gradient(transparent,#000_12%,#000_72%,transparent)] [&::-webkit-scrollbar]:hidden"
+        // the text fades in at the top and out at the bottom (Tailwind's mask utilities: 0–12 % and 72–100 %)
+        className="min-h-0 flex-1 overflow-y-auto mask-t-from-88% mask-b-from-72% [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <div
           ref={textBox}
-          className="px-6 pt-[26svh] pb-[70svh] text-[31px] leading-[1.36] font-semibold tracking-[-0.01em] [overflow-wrap:anywhere] [&_em]:text-white [&_em]:not-italic [&_em]:underline [&_em]:decoration-[rgba(251,191,36,0.6)] [&_em]:underline-offset-[5px] [&_p]:mb-[22px]"
+          className="px-6 pt-[26svh] pb-[70svh] text-[31px] leading-[1.36] font-semibold tracking-[-0.01em] [overflow-wrap:anywhere] [&_em]:text-foreground [&_em]:not-italic [&_em]:underline [&_em]:decoration-warning/60 [&_em]:underline-offset-[5px] [&_p]:mb-[22px]"
         >
           {text.hooks.map((hook, index) => (
-            <p key={`hook-${index}`} className="text-amber-400 [&_em]:text-amber-400">
+            <p key={`hook-${index}`} className="text-warning [&_em]:text-warning">
               {text.hooks.length > 1 ? (
-                <small className="mb-1.5 block text-xs font-medium text-on-stage-mute">
+                <small className="mb-1.5 block text-xs font-medium text-muted-foreground">
                   Gancho {index + 1} de {text.hooks.length}
                 </small>
               ) : null}
@@ -225,23 +221,25 @@ export function Teleprompter({
         </div>
       </div>
       <div className="flex flex-none items-center gap-2.5 px-3.5 pt-2" style={{ paddingBottom: BOTTOM_SAFE_AREA }}>
-        <Button
-          variant="outline"
-          aria-label="Más lento"
-          className={`${READER_CONTROL} h-11 w-12 rounded-[14px] text-[22px] leading-none font-semibold`}
+        <IconButton
+          label="Más lento"
+          noTooltip
+          variant="secondary"
+          size="icon-lg"
+          icon={<Minus />}
+          className="flex-none"
           onClick={() => changeSpeed(false)}
-        >
-          −
-        </Button>
-        <p className="flex-1 text-center text-[13.5px] text-on-stage-mute">{caption}</p>
-        <Button
-          variant="outline"
-          aria-label="Más rápido"
-          className={`${READER_CONTROL} h-11 w-12 rounded-[14px] text-[22px] leading-none font-semibold`}
+        />
+        <p className="flex-1 text-center text-[13.5px] text-muted-foreground">{caption}</p>
+        <IconButton
+          label="Más rápido"
+          noTooltip
+          variant="secondary"
+          size="icon-lg"
+          icon={<Plus />}
+          className="flex-none"
           onClick={() => changeSpeed(true)}
-        >
-          +
-        </Button>
+        />
       </div>
       <video
         ref={keepAwakeVideo}

@@ -18,6 +18,10 @@ const PIXELS = [
   "...OO......OO...",
   "...KK......KK...",
 ];
+/**
+ * The clapperboard's own colors: they are the brand's drawing (curso/marca/marca.py paints it with these), content and
+ * not the page's look, so they stay as hex instead of ReUI's tokens.
+ */
 const PIXEL_COLORS: Record<string, string> = {
   K: "#15123a",
   W: "#ffffff",

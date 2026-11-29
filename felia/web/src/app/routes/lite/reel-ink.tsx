@@ -2,12 +2,18 @@
  * The drawings over the video: the comments' ones at their moment and the one being made. Shapes come in coordinates
  * from 0 to 1 over the video frame (the same as on the computer), so they land on the same spot on any screen.
  */
+import { DRAW_COLORS } from "./lite-constants.ts";
 import type { Shape, VideoComment } from "./lite-queries.ts";
 
-/** A shape's color when it has none. */
-const DEFAULT_SHAPE_COLOR = "#EF4444";
-/** A pin's color when its comment has none (Felia's ink). */
-const DEFAULT_PIN_COLOR = "#121215";
+/** A shape's color when it has none: the first drawing color (data, the same red the computer uses). */
+const DEFAULT_SHAPE_COLOR = DRAW_COLORS[0].value;
+/**
+ * A pin without a color of its own, and the ring around every pin: the dark stage's background and text (ReUI's dark
+ * tokens; the drawing lives inside the reel's `.dark` stage).
+ */
+const PIN_STYLE = { fill: "var(--background)", stroke: "var(--foreground)" } as const;
+/** The halo around a text on the video, so it reads over any frame: the stage's background at half. */
+const TEXT_HALO = "color-mix(in oklab, var(--background) 50%, transparent)";
 
 /**
  * Whether a comment is on screen at `time`: a range while the playhead is inside it; a point for a moment around it,
@@ -97,7 +103,7 @@ export function InkShape({ shape, width, height }: { shape: Shape; width: number
         fontSize={String(Math.max(12, height * 0.045))}
         fontWeight="700"
         fontFamily="'Bricolage Grotesque',sans-serif"
-        stroke="rgba(0,0,0,.5)"
+        style={{ stroke: TEXT_HALO }}
         strokeWidth="0.6"
       >
         {shape.text ?? ""}
@@ -125,7 +131,7 @@ export function InkPin({
 }) {
   return (
     <g transform={`translate(${pin.x * width},${pin.y * height})`}>
-      <circle r="8" fill={color || DEFAULT_PIN_COLOR} stroke="#fff" strokeWidth="2.5" />
+      <circle r="8" style={color ? { ...PIN_STYLE, fill: color } : PIN_STYLE} strokeWidth="2.5" />
     </g>
   );
 }

@@ -10,9 +10,6 @@ import { reasonForPerson } from "../../components/api-error-notice.tsx";
 import { STORAGE_KEYS } from "./lite-constants.ts";
 import { readPreference, savePreference } from "./lite-storage.ts";
 
-const FIELD_LABEL = "flex flex-col items-stretch gap-1.5 text-[13px] font-normal text-ink-soft";
-const FIELD_BOX = "h-[50px] rounded-[14px] px-3.5 text-base select-text";
-
 /**
  * The sign-in screen.
  *
@@ -56,43 +53,38 @@ export function LoginPage({ notice, onSignedIn }: { notice: string; onSignedIn: 
     <section className="mx-auto flex min-h-svh max-w-[420px] flex-col justify-center gap-3.5 px-6 pt-[calc(24px+env(safe-area-inset-top,0px))] pb-[calc(24px+max(env(safe-area-inset-bottom,0px),22px))]">
       <img src="/icon.svg" alt="" className="size-[66px] rounded-2xl" />
       <h1 className="mt-3 mb-1 font-serif text-[46px] leading-none">Felia Lite</h1>
-      <p className="mb-1.5 text-[15px] text-ink-soft">
+      <p className="mb-1.5 text-[15px] text-muted-foreground">
         Revisá videos y leé tus guiones desde el celu. Entrá con tu cuenta de Felia una sola vez.
       </p>
-      <Label htmlFor={emailId} className={FIELD_LABEL}>
-        Mail
-      </Label>
-      <TextInput
-        id={emailId}
-        ref={emailField}
-        type="email"
-        autoComplete="username"
-        inputMode="email"
-        autoCapitalize="off"
-        className={`-mt-2 ${FIELD_BOX}`}
-      />
-      <Label htmlFor={passwordId} className={FIELD_LABEL}>
-        Contraseña
-      </Label>
-      <TextInput
-        id={passwordId}
-        ref={passwordField}
-        type="password"
-        autoComplete="current-password"
-        className={`-mt-2 ${FIELD_BOX}`}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") void signIn();
-        }}
-      />
-      <p className="min-h-5 text-sm text-destructive-foreground" role="alert">
+      <div className="grid gap-2">
+        <Label htmlFor={emailId}>Mail</Label>
+        <TextInput
+          id={emailId}
+          ref={emailField}
+          type="email"
+          autoComplete="username"
+          inputMode="email"
+          autoCapitalize="off"
+          className="select-text"
+        />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor={passwordId}>Contraseña</Label>
+        <TextInput
+          id={passwordId}
+          ref={passwordField}
+          type="password"
+          autoComplete="current-password"
+          className="select-text"
+          onKeyDown={(event) => {
+            if (event.key === "Enter") void signIn();
+          }}
+        />
+      </div>
+      <p className="min-h-5 text-sm text-destructive" role="alert">
         {errorText ?? notice}
       </p>
-      <Button
-        variant="outline"
-        className="h-[52px] rounded-[14px] border-ink bg-ink text-base font-semibold text-paper hover:border-ink hover:bg-ink/90"
-        disabled={sending}
-        onClick={() => void signIn()}
-      >
+      <Button size="lg" disabled={sending} onClick={() => void signIn()}>
         Entrar
       </Button>
     </section>
