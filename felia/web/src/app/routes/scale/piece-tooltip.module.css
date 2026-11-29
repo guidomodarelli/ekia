@@ -1,0 +1,43 @@
+/* The dark tip that follows the pointer over a piece (a floating layer). */
+.tip {
+  position: fixed;
+  z-index: 60;
+  max-width: 320px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #121215;
+  color: #f1f0f7;
+  font-size: 13px;
+  line-height: 1.45;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 24px 60px -12px rgba(18, 18, 21, 0.4);
+  transition: opacity 0.1s;
+}
+
+.tip[data-on] {
+  opacity: 1;
+}
+
+.piece + .piece {
+  margin-top: 8px;
+}
+
+.head {
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #b9b8c9;
+}
+
+.note {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: #e7b98a;
+}
+
+@media (hover: none) {
+  .tip {
+    display: none;
+  }
+}

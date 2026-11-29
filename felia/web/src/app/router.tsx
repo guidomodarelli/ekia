@@ -8,6 +8,7 @@ import { libraryRoute } from "./routes/library/library-routes.tsx";
 import { liteRouteTree } from "./routes/lite/lite-routes.tsx";
 import { preproductionRoute } from "./routes/preproduction/preproduction-routes.tsx";
 import { rootRoute } from "./routes/root.tsx";
+import { scaleRoute } from "./routes/scale/scale-routes.tsx";
 import { studioRoute } from "./routes/studio/studio-routes.tsx";
 import { videoRoute } from "./routes/video/video-routes.tsx";
 
@@ -16,6 +17,7 @@ const routeTree = rootRoute.addChildren([
   appCheckErrorRoute,
   libraryRoute,
   liteRouteTree,
+  scaleRoute,
   studioRoute,
   preproductionRoute,
   videoRoute,

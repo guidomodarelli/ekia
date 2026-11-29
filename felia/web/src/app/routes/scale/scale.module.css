@@ -1,0 +1,400 @@
+/* Contenido a escala: text, space and thin lines, no cards (Guido, 29/11/2026). The thumbnails, the strips of pieces
+   and the preview's video are content and keep their color. */
+
+.page {
+  max-width: 1180px;
+  padding: 32px 40px 96px;
+}
+
+.sync {
+  margin: 0 0 0 auto;
+  font-size: 12px;
+  color: #7b798e;
+  white-space: nowrap;
+}
+
+.title {
+  margin: 4px 0 0;
+  font-family: Shrikhand, Georgia, serif;
+  font-size: 48px;
+  font-weight: 400;
+  line-height: 1.02;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.summary {
+  max-width: 760px;
+  margin: 12px 0 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #5e5c6e;
+  overflow-wrap: anywhere;
+}
+
+.loading {
+  display: grid;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.loading span {
+  height: 72px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #e4e3ee, #f1f0f7, #e4e3ee);
+  background-size: 200% 100%;
+  animation: skeleton 1.2s infinite;
+}
+
+@keyframes skeleton {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* ---- progress: two columns of text with a line between them ---- */
+.board {
+  margin-top: 8px;
+}
+
+.progress {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px 40px;
+  padding: 22px 0;
+  border-bottom: 1px solid #d7d6e4;
+}
+
+@media (min-width: 900px) {
+  .progress {
+    grid-template-columns: minmax(220px, 300px) 1fr;
+  }
+
+  .byGroup {
+    padding-left: 40px;
+    border-left: 1px solid #e4e3ee;
+  }
+}
+
+.big {
+  margin: 8px 0 0;
+  font-size: 64px;
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+}
+
+.big small {
+  margin-left: 2px;
+  font-size: 30px;
+}
+
+.readyText {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: #4b4a59;
+}
+
+.readyText b {
+  color: #121215;
+}
+
+.typeRow,
+.groupRow {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr) 52px;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 0;
+  font-size: 13.5px;
+}
+
+.typeRow {
+  grid-template-columns: 62px minmax(0, 1fr) 40px 36px;
+  font-weight: 500;
+}
+
+.bar {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e4e3ee;
+}
+
+.bar i {
+  display: block;
+  height: 100%;
+  transition: width 0.4s;
+}
+
+.num {
+  font-size: 12px;
+  font-weight: 500;
+  color: #4b4a59;
+  text-align: right;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: #4b4a59;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend b {
+  font-weight: 500;
+  color: #121215;
+}
+
+.legendDot {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-right: 7px;
+  border-radius: 50%;
+  vertical-align: 0;
+}
+
+.legend .legendDot {
+  margin-right: 0;
+}
+
+.groupRows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.groupRow {
+  margin-top: 6px;
+  padding: 6px 0;
+}
+
+.groupRow > span:first-child {
+  overflow-wrap: anywhere;
+}
+
+.folderLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #6c58e6;
+  overflow-wrap: anywhere;
+}
+
+.folderLink:hover {
+  text-decoration: underline;
+}
+
+.explain {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #7b798e;
+}
+
+/* ---- queue to redo ---- */
+.redo {
+  padding: 14px 0;
+  border-bottom: 1px solid #d7d6e4;
+}
+
+.redoTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #9a3412;
+}
+
+.redo ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.redo li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 7px 0;
+  border-top: 1px solid #fde2c4;
+  font-size: 14px;
+}
+
+.redo li:first-child {
+  border-top: 0;
+}
+
+.redoName {
+  min-width: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.redoMeta {
+  color: #5e5c6e;
+}
+
+.redo a {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 500;
+  color: #9a3412;
+}
+
+/* ---- tabs (stuck under the page's bar), legend and what the tab is for ---- */
+.tabs {
+  position: -webkit-sticky;
+  position: sticky;
+  top: 61px;
+  z-index: 15;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 26px;
+  padding: 10px 0;
+  background: #f1f0f7;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border: 1px solid #d7d6e4;
+  border-radius: 999px;
+  background: #fff;
+  color: #121215;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tab .legendDot {
+  margin-right: 0;
+}
+
+.tab[aria-pressed="true"] {
+  border-color: #121215;
+  background: #121215;
+  color: #f1f0f7;
+}
+
+.tabCount {
+  font-size: 11px;
+  color: #7b798e;
+}
+
+.tab[aria-pressed="true"] .tabCount {
+  color: #b9b8c9;
+}
+
+.renderingTab:not([aria-pressed="true"]) {
+  border-color: #e2b84d;
+  background: linear-gradient(180deg, #fffbef, #fdf0cf);
+  color: #5c4100;
+}
+
+.goldDot {
+  background: #d97706;
+}
+
+.beating {
+  animation: beat 1.2s ease-in-out infinite;
+}
+
+@keyframes beat {
+  50% {
+    opacity: 0.35;
+    -webkit-transform: scale(0.7);
+    transform: scale(0.7);
+  }
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.keys li {
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tabText {
+  max-width: 760px;
+  margin: 10px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #5e5c6e;
+}
+
+.tabText b {
+  color: #121215;
+}
+
+.mute {
+  color: #7b798e;
+}
+
+/* what is dragged into the builder follows the pointer */
+:global([data-ghost]) {
+  position: fixed;
+  z-index: 80;
+  margin: 0;
+  list-style: none;
+  pointer-events: none;
+  opacity: 0.95;
+  box-shadow: 0 14px 30px -10px rgba(18, 18, 21, 0.5);
+  -webkit-transform: rotate(-1.5deg);
+  transform: rotate(-1.5deg);
+}
+
+:global(body[data-dragging]),
+:global(body[data-dragging] *) {
+  cursor: grabbing !important;
+}
+
+@media (max-width: 767px) {
+  .page {
+    padding: 24px 16px 96px;
+  }
+
+  .title {
+    font-size: 36px;
+  }
+
+  .tabs {
+    margin-top: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading span,
+  .beating {
+    animation: none;
+  }
+}

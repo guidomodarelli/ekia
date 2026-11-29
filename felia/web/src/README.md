@@ -68,8 +68,13 @@ La biblioteca (`/`), Guiones, Estudio y Contenido a escala comparten la barra iz
   carpeta del video marcada. El panel y su botón están en `components/sidebar-panel.tsx` (`mode="narrow"` en
   `SidebarLayout`, `mode="always"` en el video); abierto, marca `data-modal-open` y los atajos del video no corren.
 - La barra lee las mismas queries que la biblioteca (`api/queries/library.ts`), así que los conteos coinciden.
-- Al migrar Estudio o Contenido a escala, cambiá su `<a href>` en `app-sidebar.tsx` por un `<Link>` (Guiones ya lo
-  tiene).
+- Todas sus secciones ya son rutas de la app: sus links son `<Link>`.
+- **`routes/scale/`** (`/scale?p=<tablero>`, Contenido a escala): las reglas puras en `scale-model.ts` (tests en
+  `tests/app/scale-model.test.ts`), el estado y las acciones en `scale-controller.tsx` (por contexto, `useScale()`), y
+  una pieza por archivo: la zona de proyectos, el pedido de un proyecto nuevo, el tablero, la ficha con sus flechas
+  (`source-block.tsx`), el armador y su arrastre (`builder.tsx`, `builder-drag.ts`), la vista previa
+  (`preview-dialog.tsx` con el reproductor en `preview-player.ts`) y el importador. Crear un proyecto y elegir cómo lo
+  trabaja Claude siguen en `/proyecto.js` (`felia-project.ts`), compartido con la biblioteca y Guiones.
 - **`routes/preproduction/`** (`/preproduction`, Guiones): el guion abierto va en el hash (`#/g/<id>`, lo usa
   `preproduction.py open`). Las líneas son `contenteditable`: el editor pone su HTML una vez y lo lee del DOM, y la
   página monta un editor nuevo por cada versión que llega del servidor (no mientras la persona escribe o lee).

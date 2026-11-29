@@ -270,17 +270,85 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertIn("javascript", content_type)
         self.assertIn("La app de Felia anda", script)
 
-        for route in ("/scale",):
-            with self.subTest(old_page=route):
-                status, _, page = self.server.fetch_text(route)
-                self.assertEqual(status, 200)
-                self.assertNotIn("/felia-app/", page, f"ERROR: {route} sirve la app Solid sin estar en "
-                                 "app-routes.json. POR QUÉ: las páginas no migradas siguen con su página vieja. CÓMO: "
-                                 "fijate qué decide appRouteFor en felia/web/public/_worker.js.")
-                self.assertIn("window.FELIA_LOCAL=1", page)
         status, _, page = self.server.fetch_text("/prueba-app/no-esta-en-la-lista")
         self.assertEqual(status, 404)
         self.assertIn("Esta página no existe", page)
+
+    def test_contenido_a_escala_is_the_solid_app_and_its_queue_reaches_felia(self):
+        """Contenido a escala (`/scale`, with its `?p=` and `?elegir=1`) is served by the Solid app and the old page is
+        gone; the calls the page makes reach the real server: create a project, give it a sheet with a builder, ask
+        «Renderizar con Claude» and read its state back as the page does (and as Claude moves it), and the errors the
+        page shows (an unknown piece, a missing board)."""
+        for route in ("/scale", "/scale?p=mi-proyecto&elegir=1"):
+            with self.subTest(route=route):
+                status, content_type, page = self.server.fetch_text(route)
+                self.assertEqual((status, content_type.split(";")[0]), (200, "text/html"), page[:300])
+                self.assertIn('src="/felia-app/felia-app.js"', page, "ERROR: /scale no sirve la app Solid. POR QUÉ: "
+                              "Contenido a escala se migró a la app. CÓMO: sumá /scale a felia/web/public/app-routes.json.")
+                self.assertIn("<title>Contenido a escala | Felia</title>", page)
+                self.assertNotIn("/claude-atento.js", page)   # the app's layout puts the floating button
+        _, _, old_page = self.server.fetch_text("/scale.html")
+        self.assertNotIn('<script src="/proyecto.js">', old_page, "ERROR: la página vieja de Contenido a escala se sigue "
+                         "sirviendo. POR QUÉ: se migró a la app. CÓMO: borrá felia/web/scale.html.")
+        _, _, bundle = self.server.fetch_text("/felia-app/felia-app.js")
+        for text in ("Armá una variante", "Renderizar con Claude", "Todavía no armaste ningún proyecto"):
+            self.assertIn(text, bundle, f"ERROR: la app compilada no trae «{text}». CÓMO: revisá web/src/app/routes/scale.")
+
+        # the page creates a project («+ Nuevo proyecto»), which waits for Claude, and lists it
+        status, created = self.server.request("POST", "/api/escala", {"nombre": "Escala de prueba", "grupo": "clientes", "desde": "escala"})
+        self.assertEqual(status, 200, created)
+        board_id = created["id"]
+        status, projects = self.server.request("GET", "/api/escala")
+        self.assertEqual(status, 200, projects)
+        row = next(project for project in projects if project["id"] == board_id)
+        self.assertEqual((row["grupo"], row["pedido"], row["fuentes"]), ("clientes", "esperando", 0))
+        status, changed = self.server.request("PATCH", f"/api/escala/{board_id}", {"oculto": True, "nombre": "Escala renombrada"})
+        self.assertEqual(status, 200, changed)
+        self.assertEqual((changed["tablero"]["nombre"], changed["tablero"]["oculto"]), ("Escala renombrada", True))
+
+        # Claude uploads the sheet: the page's builder sends a variant and reads the queue
+        vid = self.new_video_with_file("Crudo cortado de prueba")   # «listo» checks the video file is in Felia
+        sheet = {"fuentes": [{"id": "f1", "nombre": "Prueba", "perfume": "Prueba", "archivo": "prueba", "dur": 10, "base": "A",
+                              "versiones": {"A": {"vid": vid, "dur": 10}},
+                              "partes": [{"id": "H1", "tipo": "hook", "t": [0, 3], "d": 3, "texto": "Hola", "play": {"A": [0, 3]}},
+                                         {"id": "CTA1", "tipo": "cta", "t": [3, 6], "d": 3, "texto": "Comentá", "play": {"A": [3, 6]}}]}],
+                 "videos": [], "armador": True}
+        status, body = self.server.request("PUT", f"/api/escala/{board_id}", sheet)
+        self.assertEqual(status, 200, body)
+        status, body = self.server.request("POST", f"/api/escala/{board_id}/render", {"fuente": "f1", "piezas": ["H1", "CTA1"], "estilo": ""})
+        self.assertEqual(status, 200, body)
+        job = body["trabajo"]
+        self.assertEqual((job["piezas"], job["estado"], job["estilo"]), (["H1", "CTA1"], "pendiente", ""))
+        status, queue = self.server.request("GET", f"/api/escala/{board_id}/render")
+        self.assertEqual(status, 200, queue)
+        self.assertEqual([t["id"] for t in queue["trabajos"]], [job["id"]], "ERROR: el pedido no aparece en la cola que lee "
+                         "la página. POR QUÉ: la fila «Renderizando» sale de GET /api/escala/<id>/render. CÓMO: revisá "
+                         "scaleRenderRoute en felia/web/public/_worker.js.")
+        status, helper = self.server.request("GET", "/api/ayudante-escala")
+        self.assertEqual((status, helper), (200, {"vivo": False}))   # without the helper the page shows «Espera a Claude»
+
+        # a variant with a note waits for Claude (the page sends its steps)
+        status, body = self.server.request("POST", f"/api/escala/{board_id}/render",
+                                           {"fuente": "f1", "piezas": ["H1", "CTA1"], "pasos": [{"id": "H1", "nota": "más rápido"}, {"id": "CTA1"}]})
+        self.assertEqual(status, 200, body)
+        self.assertEqual((body["trabajo"]["estado"], body["trabajo"]["aMano"]), ("aclaude", ["notas"]))
+
+        # Claude takes it and leaves the video: the row says «Revisar →»; the page can retry and discard
+        status, _ = self.server.request("POST", f"/api/escala/{board_id}/render/{job['id']}/tomar", {"motor": "Claude"})
+        self.assertEqual(status, 200)
+        status, body = self.server.request("POST", f"/api/escala/{board_id}/render/{job['id']}/listo", {"vid": vid})
+        self.assertEqual((status, body["trabajo"]["estado"], body["trabajo"]["vid"]), (200, "revisar", vid))
+        status, body = self.server.request("POST", f"/api/escala/{board_id}/render/{job['id']}/borrar")
+        self.assertEqual((status, body), (200, {"trabajo": None}))
+
+        # the errors the page shows as they come
+        status, body = self.server.request("POST", f"/api/escala/{board_id}/render", {"fuente": "f1", "piezas": ["H9"]})
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"], "La pieza H9 no existe en este tablero")
+        status, body = self.server.request("GET", "/api/escala/no-existe-este")
+        self.assertEqual(status, 404, body)
+        status, body = self.server.request("DELETE", f"/api/escala/{board_id}")
+        self.assertEqual((status, body["ok"]), (200, True))
 
     def upload_hidden_image(self):
         """A slide or capture the way the Studio uploads it: hidden (`oculto=1`), so the library does not list it."""

@@ -153,7 +153,7 @@ describe("Shrikhand only on titles and headings", () => {
     expect(files).toEqual(
       expect.arrayContaining([
         "web/src/app/routes/preproduction/preproduction.module.css",
-        "web/scale.html",
+        "web/src/app/routes/scale/scale.module.css",
         "web/src/app/routes/studio/studio.module.css",
         "web/public/tw.css",
         "web/src/app/routes/video/video-page.module.css",

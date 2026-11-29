@@ -133,7 +133,7 @@ class DevServerTests(unittest.TestCase):
                       "sin él, editar un componente no se ve al instante. CÓMO: el shell pasa por transformIndexHtml.")
         with _local.open(url + "/api/me", timeout=30) as response:
             self.assertEqual(json.loads(response.read()), {"email": "local", "name": "Guido"})
-        with _local.open(url + "/scale", timeout=30) as response:
+        with _local.open(url + "/pagina-sin-migrar", timeout=30) as response:   # not in app-routes.json: goes to Felia
             self.assertIn("Pagina vieja", response.read().decode("utf-8"))
         output = "".join(self.output_lines)
         self.assertIn(f"http://127.0.0.1:{self.felia.port}", output)

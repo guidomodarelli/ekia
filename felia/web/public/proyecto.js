@@ -1,11 +1,10 @@
 /* Contenido a escala projects (21-11): a single dialog to create a project and load its raw videos, from Guiones («Editar a escala»),
    the Biblioteca («Nuevo proyecto») or Contenido a escala (the «+» of each group). And the dialog to choose how Claude works on it:
-   «Crudo cortado» (cuts only) or «Editado» with a style (a skill). Used by scale.html and the Solid app (the library and Guiones load it on demand).
+   «Crudo cortado» (cuts only) or «Editado» with a style (a skill). Used by the Solid app (the library, Guiones and Contenido a escala load it on demand).
 
    FeliaProject.openProject({ nombre, grupo, guion, desde, proyecto, carpeta, ir })   → creates it (or loads raw videos into `proyecto`) and goes to /scale?p=<id>&elegir=1
    FeliaProject.chooseMode({ titulo, actual: {modo, estilo}, boton, texto })        → Promise<{modo, estilo} | null>
    FeliaProject.loadStyles()                                                        → Promise<[{v, n}]> (the video skills)
-   FeliaProject.modeLabel({modo, estilo}, estilos)                                → HTML of the «Crudo cortado» / «Editado · …» label
    The raw videos are uploaded to the project's «Crudos» folder (they show in the Biblioteca). If they are too heavy, you can paste where they are on the computer. */
 (function () {
   if (window.FeliaProject) return;
@@ -27,13 +26,6 @@
   async function loadStyles() {
     if (!stylesPromise) stylesPromise = request("/api/estilos").then(d => d.estilos || []).catch(() => { stylesPromise = null; return []; });
     return stylesPromise;
-  }
-  const styleName = (v, l) => ((l || []).find(e => e.v === v) || {}).n || v;
-  function modeLabel(x, l, extra = "") {
-    if (!x || !x.modo) return "";
-    if (x.modo === "cortes") return `<span class="dp-etq cortes" title="Solo cortes: cada pieza tal cual se grabó, sin zoom, sin subtítulos ni retoques">Crudo cortado${extra}</span>`;
-    if (!x.estilo) return `<span class="dp-etq estilo" title="Editado por Claude">Editado${extra}</span>`;
-    return `<span class="dp-etq estilo" title="Editado por Claude con la skill ${escapeHtml(x.estilo)}">Editado · ${escapeHtml(styleName(x.estilo, l))}${extra}</span>`;
   }
 
   // ---------------------------------------------------------------- dialog styles (only once)
@@ -94,10 +86,6 @@
   .dp .op .rad{width:18px;height:18px;border-radius:50%;border:1.5px solid #b4b2c9;flex:none;display:grid;place-items:center}
   .dp .op.on .rad{border-color:#121215}
   .dp .op.on .rad::after{content:"";width:9px;height:9px;border-radius:50%;background:#121215}
-  /* the labels (Contenido a escala uses them too) */
-  .dp-etq{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 9px;font:500 11.5px/18px 'Bricolage Grotesque',system-ui,sans-serif;white-space:nowrap}
-  .dp-etq.cortes{background:#e8e7f1;color:#4b4a59;border:1px dashed #b4b2c9}
-  .dp-etq.estilo{background:linear-gradient(180deg,#fffbef,#fdf0cf);color:#5c4100;border:1px solid #e9cf86}
   `;
   function injectStyles() { if (document.getElementById("dp-css")) return; const s = document.createElement("style"); s.id = "dp-css"; s.textContent = css; document.head.append(s); }
   injectStyles();
@@ -317,5 +305,5 @@
     });
   }
 
-  window.FeliaProject = { openProject, chooseMode, loadStyles, modeLabel, styleName, GROUPS };
+  window.FeliaProject = { openProject, chooseMode, loadStyles, GROUPS };
 })();

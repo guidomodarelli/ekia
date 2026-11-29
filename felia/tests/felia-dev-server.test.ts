@@ -96,10 +96,11 @@ describe("felia.py dev server", () => {
   });
 
   it("sends a route that is not migrated to the running Felia (its old page)", async () => {
-    const response = await fetch(`${dev.url}/scale`);
+    // an address that is not in app-routes.json (the pages still to migrate change as they move to the app)
+    const response = await fetch(`${dev.url}/pagina-sin-migrar`);
 
     expect(await response.text()).toContain("Página vieja");
-    expect(seen.at(-1)).toMatchObject({ method: "GET", url: "/scale" });
+    expect(seen.at(-1)).toMatchObject({ method: "GET", url: "/pagina-sin-migrar" });
   });
 
   it("sends the API to Felia as if the page were Felia's own", async () => {
