@@ -1,0 +1,1273 @@
+/* Guiones: a single airy column, phone first, and at the very bottom a box like WhatsApp's within thumb reach (the
+   same look as the old preproduction.html). No cards: lines, rows and notices go between rules, never in boxes. */
+
+/* ---- the header and the page ---- */
+.header {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.headerLabel {
+  color: #7b798e;
+  font:
+    500 12px "Bricolage Grotesque",
+    system-ui,
+    sans-serif;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: #ebebf3;
+  color: #4b4a59;
+  font:
+    500 10.5px "Bricolage Grotesque",
+    system-ui,
+    sans-serif;
+  white-space: nowrap;
+}
+
+.chipOk {
+  background: #e5f2e2;
+  color: #2f6b2a;
+}
+
+.chipWarn {
+  background: #fbefdc;
+  color: #8a5a12;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  max-width: 760px;
+  min-height: calc(100svh - 61px);
+  margin: 0 auto;
+  padding: 44px 24px 0;
+}
+
+.title {
+  margin-top: 4px;
+  font-family: Shrikhand, Georgia, serif;
+  font-size: 48px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+.how {
+  max-width: 780px;
+  margin-top: 10px;
+  color: #5e5c6e;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+/* notices: a line on the left and the text, no box (no cards, Guido 29/11/2026) */
+.offNotice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 24px;
+  padding: 2px 0 2px 14px;
+  border-left: 2px solid #7b798e;
+  color: #373640;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.offIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: #121215;
+  color: #fff;
+  font:
+    600 12px "Bricolage Grotesque",
+    system-ui,
+    sans-serif;
+}
+
+.empty {
+  max-width: 340px;
+  margin: 64px auto 24px;
+  color: #5e5c6e;
+  font-size: 15px;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.empty b {
+  display: block;
+  margin-bottom: 4px;
+  color: #121215;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.emptyIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  margin-bottom: 16px;
+  border-radius: 50%;
+  background: #e4e3ee;
+  color: #121215;
+}
+
+.emptyIcon svg {
+  width: 26px;
+  height: 26px;
+}
+
+.note {
+  margin-top: 8px;
+  color: #5e5c6e;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* ---- buttons ---- */
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid #d7d6e4;
+  border-radius: 6px;
+  background: #fff;
+  color: #121215;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.button:hover {
+  border-color: #121215;
+}
+
+.button:disabled {
+  border-color: #d7d6e4;
+  opacity: 0.45;
+  cursor: default;
+}
+
+.button:focus-visible {
+  outline: 2px solid #121215;
+  outline-offset: 2px;
+}
+
+.button > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.buttonInk {
+  border-color: #121215;
+  background: #121215;
+  color: #f1f0f7;
+}
+
+.buttonInk:hover {
+  background: #25242c;
+}
+
+.buttonSmall {
+  padding: 5px 10px;
+  font-size: 13px;
+}
+
+.buttonBig {
+  justify-content: center;
+  width: 100%;
+  margin-top: 26px;
+  padding: 12px 20px;
+  font-size: 16px;
+}
+
+.buttonClaude {
+  border-color: #cfc9f6;
+  background: #f6f5fe;
+  color: #6c58e6;
+}
+
+.buttonClaude:hover:not(:disabled) {
+  border-color: #6c58e6;
+}
+
+/* ✨ golden, with a shine: «Leer mientras grabo», and «Editar a escala» once recorded */
+.golden {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-color: #e2b84d;
+  background: linear-gradient(180deg, #fffbef, #fdf0cf);
+  color: #5c4100;
+  box-shadow:
+    0 0 0 3px rgba(226, 184, 77, 0.16),
+    0 2px 10px rgba(201, 150, 30, 0.18);
+}
+
+.golden svg {
+  color: #b8860b;
+}
+
+.golden:hover {
+  border-color: #e2b84d;
+  background: linear-gradient(180deg, #fff8e4, #fbe8b8);
+}
+
+.golden::after,
+.recorded::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: -45%;
+  z-index: -1;
+  width: 38%;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.95) 50%, rgba(255, 255, 255, 0));
+  transform: skewX(-22deg);
+  pointer-events: none;
+}
+
+.golden::after {
+  animation: shine 3.4s ease-in-out infinite;
+}
+
+@keyframes shine {
+  0% {
+    left: -45%;
+  }
+
+  45%,
+  100% {
+    left: 120%;
+  }
+}
+
+/* ✓ «Ya lo grabaste»: green; on hover it turns golden and offers «¿Volver a grabar?» */
+.recorded {
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-color: #16a34a;
+  background: #dcfce7;
+  color: #166534;
+  transition:
+    background 0.2s,
+    border-color 0.2s,
+    color 0.2s,
+    box-shadow 0.2s;
+}
+
+.recordedDone,
+.recordedRedo {
+  grid-area: 1 / 1;
+  transition: opacity 0.18s;
+}
+
+.recordedRedo {
+  opacity: 0;
+}
+
+.recorded::after {
+  opacity: 0;
+}
+
+@media (hover: hover) {
+  .recorded:hover:not(:disabled),
+  .recorded:focus-visible {
+    border-color: #e2b84d;
+    background: linear-gradient(180deg, #fffbef, #fdf0cf);
+    color: #5c4100;
+    box-shadow:
+      0 0 0 3px rgba(226, 184, 77, 0.16),
+      0 2px 10px rgba(201, 150, 30, 0.18);
+  }
+
+  .recorded:hover:not(:disabled) .recordedDone,
+  .recorded:focus-visible .recordedDone {
+    opacity: 0;
+  }
+
+  .recorded:hover:not(:disabled) .recordedRedo,
+  .recorded:focus-visible .recordedRedo {
+    opacity: 1;
+  }
+
+  .recorded:hover:not(:disabled)::after,
+  .recorded:focus-visible::after {
+    opacity: 1;
+    animation: shine 1.7s ease-in-out infinite;
+  }
+}
+
+/* ---- the open script ---- */
+.scriptSection {
+  margin-top: 44px;
+}
+
+.scriptTitle {
+  font-family: Shrikhand, Georgia, serif;
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.scriptTitle em,
+.lineText em,
+.variantText em,
+.closingText em,
+.rowTitle em {
+  color: #6c58e6;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.ideaButton {
+  display: -webkit-box;
+  width: 100%;
+  margin-top: 10px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: #7b798e;
+  font:
+    14px/1.5 "Bricolage Grotesque",
+    system-ui,
+    sans-serif;
+  text-align: left;
+  cursor: pointer;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.ideaButton:hover {
+  color: #121215;
+}
+
+.meter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.meter b {
+  color: #4b4a59;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.meterTrack {
+  flex: 1;
+  min-width: 180px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e4e3ee;
+}
+
+.meterTrack i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.5s;
+}
+
+.lines {
+  margin: 16px 0 0;
+  padding: 0;
+  border-top: 1px solid #e4e3ee;
+  list-style: none;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: start;
+  gap: 6px 18px;
+  padding: 12px 0;
+  border-bottom: 1px solid #e4e3ee;
+}
+
+.lineHook {
+  padding-bottom: 4px;
+  border-bottom: 0;
+}
+
+.lineTime {
+  padding-top: 4px;
+  color: #7b798e;
+  font:
+    500 12px "Bricolage Grotesque",
+    system-ui,
+    sans-serif;
+}
+
+.lineTime small,
+.variantLabel small {
+  display: block;
+  margin-top: 3px;
+  color: #92400e;
+  font:
+    500 9px "Bricolage Grotesque",
+    system-ui,
+    sans-serif;
+}
+
+.lineText {
+  min-height: 1.45em;
+  border-radius: 4px;
+  color: #121215;
+  font-size: 16.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.lineHook .lineText,
+.lineClosing .lineText {
+  font-weight: 500;
+}
+
+.lineText:focus,
+.variantText:focus {
+  outline: 2px solid #121215;
+  outline-offset: 2px;
+}
+
+.lineText:hover,
+.variantText:hover {
+  background: #f7f6fb;
+}
+
+.lineText:empty::before,
+.variantText:empty::before {
+  content: attr(data-placeholder);
+  color: #9290a4;
+  font-weight: 400;
+}
+
+/* the extra hooks for Trial Reels: yellow, like in Contenido a escala */
+.variants {
+  padding: 0 0 14px;
+  border-bottom: 1px solid #e4e3ee;
+  list-style: none;
+}
+
+.variant,
+.closingOption {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  gap: 6px 18px;
+}
+
+.variant {
+  align-items: start;
+  padding: 10px 0 4px;
+}
+
+.closingOption {
+  align-items: center;
+  padding: 8px 0 2px;
+}
+
+.variantLabel {
+  padding-top: 5px;
+  color: #92400e;
+  font:
+    500 11px "Bricolage Grotesque",
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.04em;
+}
+
+.closingOption .variantLabel {
+  padding-top: 0;
+}
+
+.variantText {
+  min-height: 1.45em;
+  border-radius: 4px;
+  color: #121215;
+  font-size: 16.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.removeVariant {
+  margin-left: auto;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: #9290a4;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.removeVariant:hover {
+  color: #b42318;
+}
+
+.variantActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0 0 70px;
+}
+
+.variantActions .note {
+  margin: 0;
+}
+
+.closings {
+  padding: 0 0 12px;
+  border-bottom: 1px solid #e4e3ee;
+  list-style: none;
+}
+
+.closingText {
+  margin: 0;
+  color: #4b4a59;
+  font-size: 16px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.closingsNote {
+  display: block;
+  margin: 8px 0 0 70px;
+  color: #7b798e;
+  font-size: 12.5px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.actions + .note {
+  margin-top: 16px;
+}
+
+/* ---- your scripts ---- */
+.listSection {
+  margin-top: 48px;
+}
+
+.listHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 4px 12px;
+}
+
+.listTitle {
+  font:
+    600 17px/1.2 "Bricolage Grotesque",
+    system-ui,
+    sans-serif;
+}
+
+.listCount {
+  color: #7b798e;
+  font:
+    500 12px "Bricolage Grotesque",
+    system-ui,
+    sans-serif;
+}
+
+/* the list: rows between two lines, no box around them */
+.list {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid #d7d6e4;
+  border-bottom: 1px solid #d7d6e4;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  padding: 0 10px 0 0;
+  border-top: 1px solid #e4e3ee;
+}
+
+.row:first-child {
+  border-top: 0;
+}
+
+.row:hover {
+  background: #f7f6fb;
+}
+
+.rowOpen {
+  background: #ebebf3;
+}
+
+.rowCheck {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 16px;
+  padding: 0;
+  border: 1.5px solid #bfbecf;
+  border-radius: 7px;
+  background: #fff;
+  color: #fff;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.12s;
+}
+
+.rowCheck svg {
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+}
+
+.row:hover .rowCheck,
+.rowCheck:focus-visible,
+.page[data-selecting] .rowCheck {
+  opacity: 1;
+}
+
+/* a phone has no hover: the check is always there */
+@media (hover: none) {
+  .rowCheck {
+    opacity: 1;
+  }
+}
+
+.rowOpenButton {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px 18px 16px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rowText {
+  flex: 1;
+  min-width: 0;
+}
+
+.rowTitle {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.rowMeta {
+  display: block;
+  margin-top: 2px;
+  color: #5e5c6e;
+  font-size: 13px;
+}
+
+.rowOpenButton .chip {
+  margin-left: 0;
+}
+
+.rowTrash {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: #9291a4;
+  cursor: pointer;
+}
+
+.rowTrash svg {
+  width: 18px;
+  height: 18px;
+}
+
+.rowTrash:hover {
+  background: #fdecea;
+  color: #c4321f;
+}
+
+.rowSelected,
+.rowSelected:hover {
+  background: #6c58e6;
+  color: #fff;
+}
+
+.rowSelected .rowCheck {
+  border-color: #fff;
+  background: #fff;
+  color: #6c58e6;
+}
+
+.rowSelected .rowCheck svg {
+  opacity: 1;
+}
+
+.rowSelected .rowMeta {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.rowSelected .chip {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
+.rowSelected .rowTitle em {
+  color: #fff;
+}
+
+.rowSelected .rowTrash {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.rowSelected .rowTrash:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
+.bulk {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 8px 8px 8px 16px;
+  border-radius: 14px;
+  background: #121215;
+  color: #f1f0f7;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+  transform: translateX(-50%);
+}
+
+/* With the sidebar on screen, the bar centers over the page (the same rule as the library's). */
+@media (min-width: 768px) {
+  .bulk {
+    left: calc(50% + 128px);
+    max-width: calc(100vw - 280px);
+  }
+}
+
+.bulkCount {
+  margin-right: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.bulk button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: rgba(241, 240, 247, 0.09);
+  color: #f1f0f7;
+  font:
+    500 13px "Bricolage Grotesque",
+    system-ui,
+    sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.bulk button:hover {
+  background: rgba(241, 240, 247, 0.18);
+}
+
+.bulk button svg {
+  width: 15px;
+  height: 15px;
+}
+
+.bulk .bulkDelete:hover {
+  background: #e5484d;
+}
+
+.bulk .bulkCancel {
+  background: none;
+  color: rgba(241, 240, 247, 0.7);
+}
+
+.bulk .bulkCancel:hover {
+  background: rgba(241, 240, 247, 0.1);
+  color: #fff;
+}
+
+/* ---- the composer, fixed at the bottom ---- */
+.composerZone {
+  position: sticky;
+  bottom: 0;
+  z-index: 15;
+  margin-top: auto;
+  padding: 32px 0 16px;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  background: linear-gradient(rgba(241, 240, 247, 0), #f1f0f7 28px);
+}
+
+.page[data-selecting] .composerZone {
+  visibility: hidden;
+}
+
+.composerNotice {
+  margin: 0 0 12px 6px;
+  color: #5e5c6e;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.lengthButton {
+  flex: none;
+  min-width: 50px;
+  height: 50px;
+  padding: 0 14px;
+  border: 1px solid #d7d6e4;
+  border-radius: 25px;
+  background: #fff;
+  color: #121215;
+  font:
+    500 14px "Bricolage Grotesque",
+    system-ui,
+    sans-serif;
+  box-shadow: 0 2px 12px rgba(18, 18, 21, 0.07);
+  cursor: pointer;
+}
+
+.lengthButton:hover {
+  border-color: #121215;
+}
+
+.field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  min-height: 50px;
+  padding: 0 18px;
+  border: 1px solid #d7d6e4;
+  border-radius: 25px;
+  background: #fff;
+  box-shadow: 0 2px 12px rgba(18, 18, 21, 0.07);
+}
+
+.field:focus-within {
+  border-color: #a7a5ba;
+}
+
+.field textarea {
+  display: block;
+  box-sizing: content-box;
+  width: 100%;
+  height: 24px;
+  min-height: 0;
+  max-height: 38svh;
+  margin: 0;
+  padding: 13px 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: #121215;
+  font:
+    16px/1.5 "Bricolage Grotesque",
+    system-ui,
+    sans-serif;
+  resize: none;
+}
+
+.field textarea::placeholder {
+  color: #9290a4;
+}
+
+.roundButton {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 50px;
+  height: 50px;
+  border: 0;
+  border-radius: 50%;
+  background: #121215;
+  color: #fff;
+  box-shadow: 0 2px 12px rgba(18, 18, 21, 0.18);
+  cursor: pointer;
+  transition:
+    transform 0.12s,
+    background 0.15s;
+}
+
+.roundButton svg {
+  width: 23px;
+  height: 23px;
+}
+
+.roundButton:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.roundButton:disabled {
+  box-shadow: none;
+  opacity: 0.35;
+  cursor: default;
+}
+
+.roundButtonRecording {
+  background: #d92d20;
+}
+
+/* ---- the length: a sheet that slides up from the bottom, like on iOS ---- */
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(18, 18, 21, 0.35);
+}
+
+.sheetBox {
+  width: 100%;
+  max-width: 520px;
+  padding: 10px 24px 24px;
+  padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  border-radius: 20px 20px 0 0;
+  background: #f1f0f7;
+  animation: rise 0.25s ease;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(48px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.grip {
+  display: block;
+  width: 38px;
+  height: 5px;
+  margin: 0 auto 20px;
+  border-radius: 3px;
+  background: #c6c4d6;
+}
+
+.length {
+  max-width: 600px;
+  margin-top: 12px;
+}
+
+.lengthHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px 12px;
+}
+
+.lengthNumber {
+  font:
+    600 32px/1 "Bricolage Grotesque",
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.lengthNumber small {
+  margin-left: 3px;
+  color: #7b798e;
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.lengthWords {
+  color: #5e5c6e;
+  font-size: 14px;
+}
+
+.ruler {
+  position: relative;
+  margin-top: 10px;
+}
+
+.slider {
+  display: block;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* tw.css gives every focused input a violet ring; the bar shows focus on its thumb instead */
+.slider:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #121215 0, #121215 var(--p, 50%), #d7d6e4 var(--p, 50%), #d7d6e4 100%);
+}
+
+.slider::-webkit-slider-thumb {
+  width: 24px;
+  height: 24px;
+  margin-top: -9px;
+  border: 2px solid #121215;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  transition: transform 0.1s;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.slider:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+
+.slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px rgba(108, 88, 230, 0.3);
+}
+
+.slider::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: #d7d6e4;
+}
+
+.slider::-moz-range-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: #121215;
+}
+
+.slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 2px solid #121215;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.ticks {
+  position: relative;
+  height: 18px;
+  margin-top: 2px;
+  color: #9290a4;
+  font:
+    500 11px "Bricolage Grotesque",
+    system-ui,
+    sans-serif;
+}
+
+.ticks span {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+@media (min-width: 641px) {
+  .sheet {
+    align-items: center;
+    padding: 16px;
+  }
+
+  .sheetBox {
+    padding: 24px 28px;
+    border-radius: 20px;
+  }
+
+  .grip {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .line {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+
+  .variant,
+  .closingOption {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+  }
+
+  .variantActions {
+    padding-left: 62px;
+  }
+
+  .closingsNote {
+    margin-left: 62px;
+  }
+}
+
+/* phone: more air, big buttons and a single column */
+@media (max-width: 640px) {
+  .page {
+    padding: 30px 16px 0;
+  }
+
+  .title {
+    font-size: 40px;
+  }
+
+  .scriptSection {
+    margin-top: 32px;
+  }
+
+  .line {
+    grid-template-columns: 40px minmax(0, 1fr);
+    padding: 14px 0;
+  }
+
+  .variant,
+  .closingOption {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+  }
+
+  .variantActions {
+    gap: 10px;
+    padding-left: 58px;
+  }
+
+  .variantActions .button {
+    min-height: 40px;
+  }
+
+  .closingsNote {
+    margin-left: 58px;
+  }
+
+  .actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+    margin-top: 22px;
+  }
+
+  .actions .button {
+    justify-content: center;
+    min-width: 0;
+    min-height: 48px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    font-size: 15px;
+    text-align: center;
+    white-space: normal;
+  }
+
+  .composerZone {
+    padding-top: 24px;
+  }
+
+  /* the count goes on its own line so «Borrar» and «Cancelar» always fit */
+  .bulk {
+    bottom: 10px;
+    padding: 8px;
+  }
+
+  .bulkCount {
+    width: 100%;
+    margin: 0 0 4px;
+    text-align: center;
+  }
+}
+
+@media (max-width: 480px) {
+  .rowOpenButton {
+    gap: 10px;
+    padding: 14px 10px 14px 12px;
+  }
+
+  .bulk button {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .golden::after,
+  .recorded::after {
+    display: none;
+  }
+
+  .sheetBox {
+    animation: none;
+  }
+
+  .meterTrack i,
+  .roundButton {
+    transition: none;
+  }
+}

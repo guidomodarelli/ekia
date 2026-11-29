@@ -5,10 +5,13 @@
  * Scrolling down: the skill that learns from the comments, copy the link and download to Photos.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query";
-import { For, Show, createMemo, createSignal, onSettled, useContext } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, onSettled, useContext } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { useApi } from "../../api/api-context.tsx";
+import { createDictation } from "../../lib/dictation.ts";
+import { videoLink } from "../../lib/share.ts";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
+import { useAttentiveResponse } from "../../components/claude-attentive-dock.tsx";
 import { busyVideoIds, statusLockedText } from "../../../comun/attentive-status.ts";
 import { DRAW_COLORS, STATUSES, STORAGE_KEYS, statusOf, type VideoStatus } from "./lite-constants.ts";
 import { DEFAULT_FPS, minutesSeconds, timecode } from "./lite-format.ts";
@@ -23,7 +26,6 @@ import {
   UndoIcon,
 } from "./lite-icons.tsx";
 import {
-  attentiveQuery,
   liteKeys,
   skillsQuery,
   videoMetaQuery,
@@ -33,12 +35,12 @@ import {
   type VideoMeta,
 } from "./lite-queries.ts";
 import { readPreference, savePreference } from "./lite-storage.ts";
-import { LiteUiContext, reasonOf } from "./lite-ui.tsx";
+import { LiteUiContext } from "./lite-ui.tsx";
+import { reasonForPerson } from "../../components/api-error-notice.tsx";
 import { BackButton } from "./back-button.tsx";
 import { CommentsDrawer } from "./comments-drawer.tsx";
-import { createDictation } from "./dictation.ts";
 import { InkLayer, isCommentActive } from "./reel-ink.tsx";
-import { copyText, videoLink } from "./share.ts";
+import { copyAndSay } from "./share.ts";
 import styles from "./lite.module.css";
 
 /** A tap without dragging leaves a comfortably sized shape where it was (as a share of the frame). */
@@ -52,6 +54,9 @@ const CAM_DRIFT_SECONDS = 0.2;
 const CAM_SYNC_MS = 700;
 /** The frame's shape when the video does not say it yet. */
 const DEFAULT_ASPECT = 16 / 9;
+/** How long the dictation's hints and its failures stay on screen. */
+const HINT_TOAST_MS = 1800;
+const DICTATION_TOAST_MS = 4000;
 
 type Tool = "rect" | "ellipse";
 
@@ -80,7 +85,7 @@ export function ReelPage(props: { id: string }): JSX.Element {
   const queryClient = useQueryClient();
   const ui = useContext(LiteUiContext);
   const meta = useQuery(() => videoMetaQuery(api, props.id));
-  const attentive = useQuery(() => attentiveQuery(api));
+  const attentive = useAttentiveResponse();
   const skills = useQuery(() => skillsQuery(api));
 
   const loadedMeta = (): VideoMeta | undefined => (meta.isSuccess ? meta.data : undefined);
@@ -245,14 +250,18 @@ export function ReelPage(props: { id: string }): JSX.Element {
 
   // ---- the comment
   const dictation = createDictation({
-    api,
-    getText: text,
-    setText,
-    toast: ui.toast,
+    target: () => ({ read: text, write: setText }),
     onStart: () => {
       pause();
       if (inPoint() === null) setInPoint(video.currentTime);
     },
+    transcribe: async (audio) => (await api.send<{ text?: string }>("POST", "/api/dictate", audio)).text ?? "",
+    notify: (notice) => ui.toast(notice, DICTATION_TOAST_MS),
+  });
+  // the reel has no room for a line under the box: what the dictation is doing goes in a toast
+  createEffect(dictation.hint, (hint) => {
+    if (hint === "listening") ui.toast("Hablá… tocá de nuevo para terminar", HINT_TOAST_MS);
+    else if (hint === "transcribing") ui.toast("Pasando a texto…", HINT_TOAST_MS);
   });
   const postComment = useMutation(() => ({
     mutationKey: ["lite", "comment"],
@@ -283,7 +292,7 @@ export function ReelPage(props: { id: string }): JSX.Element {
       setTool(null);
       ui.toast("Comentario guardado");
     } catch (commentError) {
-      ui.toast(reasonOf(commentError), 4000);
+      ui.toast(reasonForPerson(commentError), 4000);
     }
   }
   const undo = (): void => {
@@ -308,7 +317,7 @@ export function ReelPage(props: { id: string }): JSX.Element {
   };
 
   // ---- status, locked while «Claude atento» has the video (the server answers 409 too)
-  const statusLocked = () => attentive.isSuccess && busyVideoIds(attentive.data, [props.id]).length > 0;
+  const statusLocked = () => busyVideoIds(attentive(), [props.id]).length > 0;
   const shownStatus = (): VideoStatus => pendingStatus() ?? statusOf(loadedMeta()?.status);
   const saveStatus = useMutation(() => ({
     mutationKey: ["lite", "status"],
@@ -328,7 +337,7 @@ export function ReelPage(props: { id: string }): JSX.Element {
     } catch (statusError) {
       console.error(`lite:changeStatus no se pudo guardar el estado «${next}» del video ${props.id}`, statusError);
       select.value = previous;
-      ui.toast(reasonOf(statusError), 4000);
+      ui.toast(reasonForPerson(statusError), 4000);
     } finally {
       setPendingStatus(null);
     }
@@ -348,7 +357,7 @@ export function ReelPage(props: { id: string }): JSX.Element {
       ui.toast(value ? `Skill: ${name}` : "Sin skill");
     } catch (skillError) {
       select.value = loadedMeta()?.skill ?? "";
-      ui.toast(`No se pudo guardar la skill: ${reasonOf(skillError)}`, 4000);
+      ui.toast(`No se pudo guardar la skill: ${reasonForPerson(skillError)}`, 4000);
     }
   }
 
@@ -643,7 +652,7 @@ export function ReelPage(props: { id: string }): JSX.Element {
               class={[styles.mic, dictation.recording() && styles.micOn]}
               aria-label="Dictar"
               aria-pressed={dictation.recording() ? "true" : "false"}
-              onClick={() => dictation.toggle()}
+              onClick={() => void dictation.toggle()}
             >
               <MicIcon />
             </button>
@@ -694,7 +703,7 @@ export function ReelPage(props: { id: string }): JSX.Element {
           <button
             type="button"
             class={styles.actionRow}
-            onClick={() => void copyText(videoLink(props.id), ui, "Link copiado")}
+            onClick={() => void copyAndSay(videoLink(props.id), ui, "Link copiado")}
           >
             <b>Copiar link</b>
             <small>Para mandarlo por WhatsApp o mail</small>

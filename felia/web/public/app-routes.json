@@ -9,6 +9,8 @@
     { "path": "/lite/v/$id", "title": "Felia Lite" },
     { "path": "/lite/g/$id", "title": "Felia Lite" },
     { "path": "/scale", "title": "Contenido a escala" },
-    { "path": "/v/$id", "title": "Video" }
+    { "path": "/studio", "title": "Estudio" },
+    { "path": "/v/$id", "title": "Video" },
+    { "path": "/preproduction", "title": "Guiones" }
   ]
 }

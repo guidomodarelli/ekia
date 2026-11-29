@@ -5,8 +5,6 @@
  */
 import { For, Show, createContext, createSignal } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { ApiError } from "../../api/api-client.ts";
-import { messageForPerson } from "../../components/api-error-notice.tsx";
 import { TOAST_MS, UNDO_TOAST_MS } from "./lite-constants.ts";
 import { DownloadSheet, type DownloadItem } from "./download-sheet.tsx";
 import styles from "./lite.module.css";
@@ -44,18 +42,6 @@ export interface LiteUi {
 }
 
 export const LiteUiContext = createContext<LiteUi>();
-
-/**
- * The reason to put in a toast for a failed call: Felia's own words when it sent them (the 409 of a locked status says
- * why), the full message otherwise.
- *
- * @param error what the call threw.
- * @returns the text.
- */
-export function reasonOf(error: unknown): string {
-  if (error instanceof ApiError && error.serverMessage) return error.serverMessage;
-  return messageForPerson(error);
-}
 
 interface ToastState {
   id: number;

@@ -4,7 +4,7 @@
  * meta, creates the state of that video and mounts again when the address goes to another video.
  */
 import { useQuery } from "@tanstack/solid-query";
-import { createRoute } from "@tanstack/solid-router";
+import { Link, createRoute } from "@tanstack/solid-router";
 import { Match, Show, Switch } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { useApi } from "../../api/api-context.tsx";
@@ -33,9 +33,9 @@ function VideoLoader(props: { vid: string }): JSX.Element {
       <Match when={meta.isError}>
         <main class={styles.failure}>
           <ApiErrorNotice title="No se pudo cargar el video." error={meta.error} onRetry={() => meta.refetch()} />
-          <a href="/" class="btn-line">
+          <Link to="/" class="btn-line">
             Ir a la biblioteca
-          </a>
+          </Link>
         </main>
       </Match>
       <Match when={meta.isSuccess}>

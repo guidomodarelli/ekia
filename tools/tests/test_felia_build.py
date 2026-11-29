@@ -85,7 +85,7 @@ class ViteBuildTests(unittest.TestCase):
             self.assertEqual(built.read(), source.read())
         self.assertEqual(result["changed"][-2:], ["_worker.js", "app-routes.json"])   # the server and what it imports, last
         self.assertIn("comun.js", result["changed"])
-        scripts_page = read(out_dir, "preproduction.html")   # an old page (the library moved to the Solid app)
+        scripts_page = read(out_dir, "404.html")   # an old page (the others move to the Solid app)
         self.assertIn("<head>", scripts_page)   # the server injects its local script right after it
         self.assertFalse(os.path.exists(os.path.join(out_dir, "assets")))
 

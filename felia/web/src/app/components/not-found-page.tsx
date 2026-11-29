@@ -1,9 +1,10 @@
 /** What the app shows for an address it does not have: the same as the old `404.html`. */
+import { Link } from "@tanstack/solid-router";
 import type { JSX } from "@solidjs/web";
 import styles from "./not-found-page.module.css";
 
 /**
- * The not-found page. «Ir a la biblioteca» is a plain link: the library is a page of its own until it is migrated.
+ * The not-found page. «Ir a la biblioteca» goes with the router (the library is in the app).
  *
  * @returns the page.
  */
@@ -15,9 +16,9 @@ export function NotFoundPage(): JSX.Element {
       <p class={styles.text}>
         La dirección no es de ninguna página de Felia. Puede que la hayan sacado o que el link esté mal escrito.
       </p>
-      <a href="/" class={`btn-ink ${styles.action}`}>
+      <Link to="/" class={`btn-ink ${styles.action}`}>
         Ir a la biblioteca
-      </a>
+      </Link>
     </section>
   );
 }

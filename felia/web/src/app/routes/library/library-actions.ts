@@ -14,6 +14,7 @@ import {
   type VideoStatus,
 } from "../../api/queries/library.ts";
 import { messageForPerson } from "../../components/api-error-notice.tsx";
+import { copyText, videoLink } from "../../lib/share.ts";
 import type { Dialogs } from "./dialogs.tsx";
 import { plural } from "./library-format.ts";
 import { folderDeleteText, folderName, newestFirst, parentOf } from "./library-model.ts";
@@ -53,25 +54,6 @@ const changeEach =
   (vids: readonly string[], change: (video: LibraryVideo) => LibraryVideo) =>
   (videos: LibraryVideo[]): LibraryVideo[] =>
     videos.map((video) => (vids.includes(video.vid) ? change(video) : video));
-
-/** The link the person shares for a video. */
-export const videoLink = (vid: string): string => `${location.origin}/v/${vid}`;
-
-/**
- * Copies a text to the clipboard.
- *
- * @param text what to copy.
- * @returns whether the browser let it.
- */
-export async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch (clipboardError) {
-    console.warn("library-actions:copyText el navegador no dejó copiar", clipboardError);
-    return false;
-  }
-}
 
 /**
  * The library's actions. Call it inside the page's component (it uses TanStack Query's client and mutations).

@@ -5,6 +5,7 @@
  * is doing with this video, and the notice that commenting alone does not tell Claude.
  */
 import { useQuery } from "@tanstack/solid-query";
+import { Link } from "@tanstack/solid-router";
 import { For, Show, createMemo, createSignal, onSettled } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { useApi } from "../../../api/api-context.tsx";
@@ -20,7 +21,8 @@ import { feedbackForClaude } from "../model/claude-feedback.ts";
 import { commentCounts, type VideoStatus } from "../model/video-meta.ts";
 import type { FolderNavigation } from "../state/folder-navigation.ts";
 import { listenForDismiss } from "../state/dismiss.ts";
-import { personMessage, useReview } from "../state/review-context.ts";
+import { useReview } from "../state/review-context.ts";
+import { reasonForPerson } from "../../../components/api-error-notice.tsx";
 import styles from "./claude-panel.module.css";
 import { ariaFlag } from "../model/aria.ts";
 
@@ -179,7 +181,7 @@ export function ClaudePanel(props: {
     } catch (askError) {
       review.setMeta((meta) => ({ ...meta, status: previous }));
       console.error(`video-page:askClaude POST /api/atento/pedir falló para el video ${review.vid}`, askError);
-      review.toast(personMessage(askError) || VIDEO_ATTENTIVE_TEXTS.noRecibio, 6000);
+      review.toast(reasonForPerson(askError) || VIDEO_ATTENTIVE_TEXTS.noRecibio, 6000);
     } finally {
       setAsking(false);
       refreshAttentive();
@@ -193,7 +195,7 @@ export function ClaudePanel(props: {
       review.toast("Copiado: pegalo en Claude");
     } catch (copyError) {
       console.error(`video-page:copyForClaude no pudo copiar el feedback del video ${review.vid}`, copyError);
-      review.toast(`No se pudo copiar. ${personMessage(copyError)}`, 6000);
+      review.toast(`No se pudo copiar. ${reasonForPerson(copyError)}`, 6000);
     }
   };
 
@@ -289,11 +291,11 @@ export function ClaudePanel(props: {
               <i aria-hidden="true" />
               <p class={styles.attentiveTitle}>{state().titulo}</p>
               <p class={styles.attentiveDetail}>{state().detalle}</p>
-              <Show when={state().nueva}>
-                {(link) => (
-                  <a class={styles.attentiveLink} href={link()}>
+              <Show when={state().nueva ? attentive()?.videos?.[review.vid]?.nueva : null}>
+                {(newVersion) => (
+                  <Link class={styles.attentiveLink} to="/v/$id" params={{ id: newVersion() }}>
                     {VIDEO_ATTENTIVE_TEXTS.listo.verVersion}
-                  </a>
+                  </Link>
                 )}
               </Show>
             </div>

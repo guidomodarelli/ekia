@@ -14,6 +14,7 @@
 | `routes/<página>/` | Una carpeta por página: `*-routes.tsx` con `createRoute`, sus componentes y su `.module.css`. `routes/app-check/` es la referencia (`/prueba-app`).                                                      |
 | `components/`      | Lo compartido: `AppLayout` (fondo, límites de carga y de error, botón de Claude atento), `ApiErrorNotice`, `NotFoundPage`, `SidebarLayout` con `AppSidebar` y los íconos (`icons.tsx`).                  |
 | `api/`             | `api-client.ts` (la única forma de llamar a `/api/*`), `api-messages.ts` (los mensajes para la persona), `query-client.ts`, `api-context.tsx` (`useApi()`) y `queries/` (un `queryOptions` por recurso). |
+| `lib/`             | Lo que usan varias páginas y no es un componente: `dictation.ts` (dictar un comentario en Lite y en el video) y `share.ts` (el link de un video y copiarlo).                                             |
 
 Convenciones:
 
@@ -33,6 +34,13 @@ Convenciones:
 - **`routes/video/`** (`/v/$id`): la página más grande. `state/` (la meta, la reproducción y el comentario en curso,
   compartidos por contexto), `model/` (las reglas puras, con tests en `tests/app/video-model.test.ts`) y una carpeta por
   pieza: `player/`, `drawing/`, `comments/`, `transcript/`, `claude/`, `settings/`, `header/`, `help/`.
+- **`routes/studio/`** (`/studio`): el Estudio. Conserva el hash de la página vieja (`#/` el inicio, `#/pieza/<id>` una
+  pieza, los links que imprimen `studio.py` y `felia.py`): la página lo lee con `useLocation().hash` y navega con
+  `<Link to="/studio" hash=…>`. Las reglas puras en `studio-model.ts` (tests en `tests/app/studio-model.test.ts`), las
+  marcas sobre la placa en `slide-marks.tsx` (dibujan con `shapeParts` del video) y el dictado es `lib/dictation.ts`.
+- **Efectos**: el segundo argumento de `createEffect` devuelve nada o una función de limpieza. Escribilo en bloque si
+  llama algo que devuelve un valor: `scrollTo` de Chromium devuelve una Promise y Solid la toma como limpieza (el setup
+  de Vitest la imita para que un test lo detecte).
 - **Varias URLs, un marco**: una página con subrutas (Lite: `/lite`, `/lite/guiones`, `/lite/v/$id`, `/lite/g/$id`) las
   cuelga de una ruta sin `path` (`createRoute({ id: "lite", component: LiteShell })`) que pone lo que comparten. Cada
   URL va en `app-routes.json`; la ruta sin `path` no.
@@ -56,8 +64,21 @@ La biblioteca (`/`), Guiones, Estudio y Contenido a escala comparten la barra iz
 - `header`: los controles de la barra de arriba de la página (la biblioteca pone la búsqueda, «Nuevo video» y la cuenta).
 - En menos de 768 px la barra se esconde y el primer botón de la cabecera («Abrir el menú») la abre como panel; un link,
   tocar afuera o Escape la cierran.
+- El video (`/v/$id`) necesita todo el ancho: su ☰ (solo el dueño) abre la misma barra siempre como panel, con la
+  carpeta del video marcada. El panel y su botón están en `components/sidebar-panel.tsx` (`mode="narrow"` en
+  `SidebarLayout`, `mode="always"` en el video); abierto, marca `data-modal-open` y los atajos del video no corren.
 - La barra lee las mismas queries que la biblioteca (`api/queries/library.ts`), así que los conteos coinciden.
-- Al migrar Guiones, Estudio o Contenido a escala, cambiá su `<a href>` en `app-sidebar.tsx` por un `<Link>`.
+- Todas sus secciones ya son rutas de la app: sus links son `<Link>`.
+- **`routes/scale/`** (`/scale?p=<tablero>`, Contenido a escala): las reglas puras en `scale-model.ts` (tests en
+  `tests/app/scale-model.test.ts`), el estado y las acciones en `scale-controller.tsx` (por contexto, `useScale()`), y
+  una pieza por archivo: la zona de proyectos, el pedido de un proyecto nuevo, el tablero, la ficha con sus flechas
+  (`source-block.tsx`), el armador y su arrastre (`builder.tsx`, `builder-drag.ts`), la vista previa
+  (`preview-dialog.tsx` con el reproductor en `preview-player.ts`) y el importador. Crear un proyecto y elegir cómo lo
+  trabaja Claude siguen en `/proyecto.js` (`felia-project.ts`), compartido con la biblioteca y Guiones.
+- **`routes/preproduction/`** (`/preproduction`, Guiones): el guion abierto va en el hash (`#/g/<id>`, lo usa
+  `preproduction.py open`). Las líneas son `contenteditable`: el editor pone su HTML una vez y lo lee del DOM, y la
+  página monta un editor nuevo por cada versión que llega del servidor (no mientras la persona escribe o lee).
+  «Leer mientras grabo» (voz, reconocimiento y la comparación de palabras) está en `reading/`.
 - Las carpetas llevan `data-drop-folder`: la biblioteca escucha ahí cuando arrastrás videos para moverlos.
 
 ## Migrar una página

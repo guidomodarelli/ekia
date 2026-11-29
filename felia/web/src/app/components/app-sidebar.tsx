@@ -3,7 +3,7 @@
  * many videos each has), the other sections, and the storage used. The folders come from the same queries the library
  * uses, so the counts are the same everywhere.
  *
- * Links: `<Link>` to the routes already in the app (the library and its folders) and `<a href>` to the pages not
+ * Links: `<Link>` to the routes already in the app (the library and its folders, Guiones) and `<a href>` to the pages not
  * migrated yet (they reload and the server serves the old page). When a section moves to the app, change its link here.
  */
 import { useQuery } from "@tanstack/solid-query";
@@ -145,18 +145,24 @@ export function AppSidebar(props: AppSidebarProps): JSX.Element {
         </ul>
       </Show>
       {props.libraryActions}
-      <a
-        href="/preproduction"
+      <Link
+        to="/preproduction"
         class={`${styles.item} ${styles.sectionGap}`}
         aria-current={isCurrent("preproduction") ? "page" : undefined}
+        onClick={navigated}
       >
         <ScriptsIcon />
         Guiones<span class={styles.badge}>Nuevo</span>
-      </a>
-      <a href="/studio" class={styles.item} aria-current={isCurrent("studio") ? "page" : undefined}>
+      </Link>
+      <Link
+        to="/studio"
+        class={styles.item}
+        aria-current={isCurrent("studio") ? "page" : undefined}
+        onClick={navigated}
+      >
         <StudioIcon />
         Estudio<span class={styles.badge}>Nuevo</span>
-      </a>
+      </Link>
       <Link
         to="/scale"
         search={{}}
