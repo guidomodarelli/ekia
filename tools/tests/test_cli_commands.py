@@ -15,7 +15,7 @@ COMMANDS = {
     "felia.py": (["open", "start", "build", "stop", "upload", "list", "feedback", "reply", "resolve", "wait", "skills", "phone",
                   "trash", "restore", "backup", "sandbox"], ["abrir"]),
     "scale.py": (["upload", "assemble", "delete", "sheet", "helper", "show", "request", "render", "queue", "job", "cut", "make",
-                  "claim", "join", "projects", "trimmed", "download", "watch"], ["hacer", "tablero", "1"]),
+                  "claim", "join", "projects", "trimmed", "download"], ["hacer", "tablero", "1"]),
     "studio.py": (["new", "version", "show", "start", "list", "download", "backgrounds"], ["nueva", "config.json"]),
     "preproduction.py": (["pace", "save", "list", "show", "hook", "style", "save-style", "show-style", "recorded", "open", "delete"],
                          ["guardar", "guion.json"]),
@@ -49,6 +49,13 @@ class CommandNamesTests(unittest.TestCase):
                 code, output = run_tool(script, *old_command)
                 self.assertEqual(code, 2, output)
                 self.assertIn("invalid choice", output)
+
+    def test_the_chat_listener_is_gone(self):
+        """«Claude atento» is the kit's watcher.py (launched with Felia): the chat listener «scale.py watch» no longer exists."""
+        code, output = run_tool("scale.py", "watch")
+        self.assertEqual(code, 2, f"ERROR: «scale.py watch» todavía existe. POR QUÉ: Claude atento lo lanza felia.py "
+                                  f"(watcher.py), sin un chat abierto. CÓMO: borrá el subcomando watch de tools/scale.py. {output}")
+        self.assertIn("invalid choice", output)
 
     def test_the_old_spanish_flags_fail(self):
         for script, args in (("transcribe.py", ["--salida", "x", "video.mp4"]),
