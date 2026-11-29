@@ -14,6 +14,16 @@ Reglas para los agentes (Claude, Codex) que trabajan en el kit ekia y en Felia. 
 - Al entregar, decí qué revisaste y qué quedó sin ver y por qué. Con la revisión pendiente, el cambio visual no está terminado.
 - Para cambios riesgosos del servidor (`felia/web/public/_worker.js`), usá `python herramientas/felia.py sandbox` (`start`, editar su `web/`, `build`, probar, `deploy`): nunca levantes otro `wrangler` dentro de `felia/`, porque cuelga la Felia que está andando.
 
+## Chromium y WebKit
+
+Adaptado de Trama (`guidomodarelli/trama`, `.agents/rules/cross-engine.md`).
+
+- Felia se usa en Chrome o Edge en la compu y en Safari en el iPhone (`lite.html` y lo que abre la puerta del celu): cada estilo y cada script tiene que andar en Chromium y en WebKit.
+- Alto del viewport: `svh` para el `min-height` de páginas o secciones y para los contenedores con scroll atados al viewport, `dvh` solo para capas a pantalla completa en el celu. Nada de `100vh` suelto, y no cambies todos los `svh` por `dvh` de una.
+- Dejá los prefijos `-webkit-` que hacen falta, con la propiedad estándar al lado: nada que entienda un solo motor. Ojo con lo que mide distinto en cada uno: `-webkit-line-clamp`, `sticky`, `fixed` con `inset` o `margin: auto`, el `min-height`/`min-width` por defecto de flex y grid, y pistas `fr` dentro de contenedores `auto` (dale tamaño definido al que tiene scroll).
+- Una API web que no esté en los dos motores va con detección (`'x' in window`, `CSS.supports`) y una alternativa que ande en WebKit.
+- Ante un bug de interfaz, descartá que sea de un motor y verificá el arreglo en los dos. Si no hay WebKit para probar, verificá en Chromium, revisá el cambio contra esta lista e informá que WebKit quedó sin probar.
+
 ## Fuentes y compilación de Felia
 
 - Se edita `felia/web/` (páginas `.html` en su raíz, TypeScript en `web/src/`, lo estático y `_worker.js` en `web/public/`). `felia/dist/` lo genera Vite: no se edita ni se commitea.
