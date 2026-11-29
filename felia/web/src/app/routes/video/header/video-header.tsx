@@ -2,26 +2,30 @@
  * The video page's header: the ☰ that opens Felia's sidebar as a panel (owner, with the video's folder marked), the logo,
  * «Descargar», «Copiar link» and the ⋯ menu (owner: show the file in its folder on the computer, delete the video).
  */
-import { useQueryClient } from "@tanstack/solid-query";
-import { Link, useNavigate } from "@tanstack/solid-router";
-import { Show, createSignal, onSettled } from "solid-js";
-import { Portal, type JSX } from "@solidjs/web";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { Download, Ellipsis, FolderOpen, Link as LinkIcon, Trash2 } from "lucide-react";
 import { LIBRARY_KEYS, type LibraryVideo } from "../../../api/queries/library.ts";
 import type { RevealStatus } from "../../../api/queries/video.ts";
 import { VIDEO_ATTENTIVE_TEXTS } from "../../../../comun/attentive-status.ts";
 import { useAttentiveResponse } from "../../../components/claude-attentive-dock.tsx";
-import { SidebarMenuButton, SidebarPanel, createSidebarPanel } from "../../../components/sidebar-panel.tsx";
-import { copyText, videoLink } from "../../../lib/share.ts";
-import { listenForDismiss } from "../state/dismiss.ts";
-import { useReview } from "../state/review-context.ts";
+import { SidebarToggle } from "../../../components/sidebar-layout.tsx";
 import { reasonForPerson } from "../../../components/api-error-notice.tsx";
-import styles from "./header.module.css";
-import { ariaFlag } from "../model/aria.ts";
+import { copyText, videoLink } from "../../../lib/share.ts";
+import { Button, IconButton } from "../../../../ui/button.tsx";
+import { useConfirm } from "../../../../ui/confirm-dialog.tsx";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "../../../../ui/popover.tsx";
+import { useReview, useVideoMeta } from "../state/review-context.tsx";
 
 /** How long «Mostrar en Finder» waits for Claude atento to open the folder, asking once a second. */
 const REVEAL_POLL_SECONDS = 25;
 /** «Mostrar en Finder» tells the background program to ask more often at most once a minute. */
 const REVEAL_FAST_EVERY_MS = 60_000;
+/** How long the folder's notice stays, by default and for a failure or the end. */
+const REVEAL_NOTICE_MS = 60_000;
+const REVEAL_RESULT_MS = 6000;
+const REVEAL_OPENED_MS = 4000;
 
 const isWindows = (): boolean => /Win/.test(navigator.platform || navigator.userAgent);
 
@@ -30,78 +34,83 @@ const isWindows = (): boolean => /Win/.test(navigator.platform || navigator.user
  *
  * @returns the header.
  */
-export function VideoHeader(): JSX.Element {
+export function VideoHeader() {
   const review = useReview();
+  const { settings } = useVideoMeta();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const confirm = useConfirm();
   const attentive = useAttentiveResponse();
-  const sidebar = createSidebarPanel();
-  const [moreOpen, setMoreOpen] = createSignal(false);
-  const [revealNotice, setRevealNotice] = createSignal<string | null>(null);
-  let revealTimer = 0;
-  let lastFastReveal = 0;
-  let moreBox: HTMLDivElement | undefined;
+  const [revealNotice, setRevealNotice] = useState<string | null>(null);
+  const revealTimerRef = useRef(0);
+  const lastFastRevealRef = useRef(0);
   const finderLabel = isWindows() ? "Mostrar en el Explorador" : "Mostrar en Finder";
 
-  const notice = (text: string, durationMs = 60_000): void => {
+  const notice = (text: string, durationMs = REVEAL_NOTICE_MS): void => {
     setRevealNotice(text);
-    clearTimeout(revealTimer);
-    revealTimer = window.setTimeout(() => setRevealNotice(null), durationMs);
+    clearTimeout(revealTimerRef.current);
+    revealTimerRef.current = window.setTimeout(() => setRevealNotice(null), durationMs);
   };
 
   /** When the page opens and when the ⋯ menu opens: the background program polls every 2 s for 2 min. */
   const revealSoon = (): void => {
-    if (!review.isOwner || Date.now() - lastFastReveal < REVEAL_FAST_EVERY_MS) return;
-    lastFastReveal = Date.now();
+    if (!review.isOwner || Date.now() - lastFastRevealRef.current < REVEAL_FAST_EVERY_MS) return;
+    lastFastRevealRef.current = Date.now();
     review.calls
       .revealFast()
       .catch((revealError: unknown) => console.warn("video-page:revealSoon POST /api/watch/reveal falló", revealError));
   };
 
   const showInFolder = async (): Promise<void> => {
-    setMoreOpen(false);
-    const state = attentive();
-    if (state && !state.enabled) return notice(VIDEO_ATTENTIVE_TEXTS.carpetaPrendelo, 6000);
+    if (attentive && !attentive.enabled) return notice(VIDEO_ATTENTIVE_TEXTS.carpetaPrendelo, REVEAL_RESULT_MS);
     notice("Buscándolo en tu compu…");
     let request;
     try {
       request = await review.calls.reveal();
     } catch (revealError) {
       console.error(`video-page:showInFolder POST /api/watch/reveal falló para el video ${review.vid}`, revealError);
-      return notice(`No se pudo pedir la carpeta. ${reasonForPerson(revealError)}`, 6000);
+      return notice(`No se pudo pedir la carpeta. ${reasonForPerson(revealError)}`, REVEAL_RESULT_MS);
     }
-    if (!request.id) return notice(VIDEO_ATTENTIVE_TEXTS.carpetaPrendelo, 6000);
-    if (!request.listening && !request.working) return notice(VIDEO_ATTENTIVE_TEXTS.carpetaNoResponde, 6000);
+    const requestId = request.id;
+    if (!requestId) return notice(VIDEO_ATTENTIVE_TEXTS.carpetaPrendelo, REVEAL_RESULT_MS);
+    if (!request.listening && !request.working)
+      return notice(VIDEO_ATTENTIVE_TEXTS.carpetaNoResponde, REVEAL_RESULT_MS);
     for (let attempt = 0; attempt < REVEAL_POLL_SECONDS; attempt++) {
       await new Promise((resolve) => setTimeout(resolve, 1000));
-      const status = await review.calls.revealStatus(request.id).catch((statusError: unknown) => {
-        console.warn(`video-page:showInFolder GET /api/watch/reveal?id=${request.id} falló`, statusError);
+      const status = await review.calls.revealStatus(requestId).catch((statusError: unknown) => {
+        console.warn(`video-page:showInFolder GET /api/watch/reveal?id=${requestId} falló`, statusError);
         return {} as RevealStatus;
       });
       if (status.state === "opened")
-        return notice(isWindows() ? "Listo: está abierto en el Explorador." : "Listo: está abierto en Finder.", 4000);
+        return notice(
+          isWindows() ? "Listo: está abierto en el Explorador." : "Listo: está abierto en Finder.",
+          REVEAL_OPENED_MS,
+        );
       if (status.state === "not_found")
-        return notice("Este video no está en esta compu (se subió desde otra o lo moviste).", 6000);
+        return notice("Este video no está en esta compu (se subió desde otra o lo moviste).", REVEAL_RESULT_MS);
       if (status.state === "expired") break;
     }
-    notice("Claude atento no respondió a tiempo. Probá de nuevo en unos segundos.", 6000);
+    notice("Claude atento no respondió a tiempo. Probá de nuevo en unos segundos.", REVEAL_RESULT_MS);
   };
 
   const deleteVideo = async (): Promise<void> => {
-    setMoreOpen(false);
-    const question =
-      "¿Borrar este video? Va a la papelera con sus comentarios: lo podés recuperar durante 30 días desde «Papelera», en la biblioteca.";
-    if (!confirm(question)) return;
+    const confirmed = await confirm({
+      title: "¿Borrar este video?",
+      description:
+        "Va a la papelera con sus comentarios: lo podés recuperar durante 30 días desde «Papelera», en la biblioteca.",
+      confirmLabel: "Borrar video",
+    });
+    if (!confirmed) return;
     try {
       await review.calls.deleteVideo();
       // back to the library with the router; the deleted video leaves its list before it asks Felia again
       queryClient.setQueryData<LibraryVideo[]>(LIBRARY_KEYS.videos, (rows) =>
         rows?.filter((row) => row.vid !== review.vid),
       );
-      void navigate({ to: "/" });
+      await navigate({ to: "/" });
     } catch (deleteError) {
       console.error(`video-page:deleteVideo DELETE /api/videos/${review.vid} falló`, deleteError);
-      review.toast(`No se pudo borrar el video. ${reasonForPerson(deleteError)}`, 6000);
+      review.toast(`No se pudo borrar el video. ${reasonForPerson(deleteError)}`, REVEAL_RESULT_MS);
     }
   };
 
@@ -111,106 +120,69 @@ export function VideoHeader(): JSX.Element {
     );
   };
 
-  onSettled(() => {
+  // once, when the page opens
+  useEffect(() => {
     revealSoon();
-    const stopDismiss = listenForDismiss(
-      () => moreBox,
-      () => setMoreOpen(false),
-    );
-    return () => {
-      clearTimeout(revealTimer);
-      stopDismiss();
-    };
-  });
+    return () => clearTimeout(revealTimerRef.current);
+  }, [review]);
 
-  const downloadHidden = () => !review.isOwner && !review.settings().dl;
+  const downloadHidden = !review.isOwner && !settings.dl;
 
   return (
-    <header class={styles.header}>
-      <div class={styles.bar}>
-        <Show when={review.isOwner}>
-          <SidebarMenuButton panel={sidebar} mode="always" />
-          {/* to <body>: the header's backdrop-filter would hold a fixed panel inside it */}
-          <Portal mount={document.body}>
-            <SidebarPanel
-              panel={sidebar}
-              mode="always"
-              sidebar={{ active: "library", currentFolderId: review.meta().folder ?? null }}
-            />
-          </Portal>
-        </Show>
-        <Link to="/" class={styles.logo} aria-label="Biblioteca">
-          <img src="/logo.svg" alt="felia" />
+    <header className="sticky top-0 z-(--layer-bar) border-b border-line bg-paper/90 backdrop-blur-sm">
+      <div className="mx-auto flex max-w-[1500px] items-center gap-1.5 px-4 py-3 min-[381px]:gap-2 sm:px-8">
+        {review.isOwner ? <SidebarToggle /> : null}
+        <Link to="/" className="mr-auto flex items-center" aria-label="Biblioteca">
+          <img src="/logo.svg" alt="felia" className="h-5 w-auto min-[381px]:h-6" />
         </Link>
-        <Show when={!downloadHidden()}>
-          <a
-            class={`btn-line ${styles.headerButton}`}
-            href={`/raw/${review.vid}?download=1`}
-            title={review.isOwner && !review.settings().dl ? "Descargar (oculto para los demás)" : undefined}
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-              <path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" />
-            </svg>
-            <span class={styles.wideOnly}>Descargar</span>
-            <span class={styles.srOnly}>Descargar el video</span>
-          </a>
-        </Show>
-        <button type="button" class={`btn-ink ${styles.headerButton} ${styles.copy}`} onClick={copyLink}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
-          </svg>
-          Copiar link
-        </button>
-        <Show when={review.isOwner}>
-          <div class={styles.more} ref={(element) => (moreBox = element)}>
-            <button
-              type="button"
-              class={`btn-line ${styles.moreButton}`}
-              aria-label="Más opciones"
-              aria-haspopup="menu"
-              aria-expanded={ariaFlag(moreOpen())}
-              onClick={() => {
-                setMoreOpen(!moreOpen());
-                revealSoon();
-              }}
+        {downloadHidden ? null : (
+          <Button asChild className="px-2.5 min-[381px]:px-4">
+            <a
+              href={`/raw/${review.vid}?download=1`}
+              title={review.isOwner && !settings.dl ? "Descargar (oculto para los demás)" : undefined}
+              className="no-underline"
             >
-              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <circle cx="5" cy="12" r="1.8" />
-                <circle cx="12" cy="12" r="1.8" />
-                <circle cx="19" cy="12" r="1.8" />
-              </svg>
-            </button>
-            <Show when={moreOpen()}>
-              <div class={styles.menu} role="menu">
-                <button type="button" class={styles.menuItem} role="menuitem" onClick={() => void showInFolder()}>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                    <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z" />
-                  </svg>
-                  {finderLabel}
-                </button>
-                <button
-                  type="button"
-                  class={`${styles.menuItem} ${styles.menuDanger}`}
-                  role="menuitem"
-                  onClick={() => void deleteVideo()}
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
-                  </svg>
-                  Borrar video
-                </button>
-              </div>
-            </Show>
-          </div>
-        </Show>
-      </div>
-      <Show when={revealNotice()}>
-        {(text) => (
-          <div class={styles.revealNotice} role="status">
-            {text()}
-          </div>
+              <Download aria-hidden="true" className="size-4" />
+              <span className="hidden sm:inline">Descargar</span>
+              <span className="sr-only sm:hidden">Descargar el video</span>
+            </a>
+          </Button>
         )}
-      </Show>
+        <Button variant="ink" className="px-2.5 whitespace-nowrap min-[381px]:px-4" onClick={copyLink}>
+          <LinkIcon aria-hidden="true" className="size-4" />
+          Copiar link
+        </Button>
+        {review.isOwner ? (
+          <Menu onOpenChange={(open) => (open ? revealSoon() : undefined)}>
+            <MenuTrigger asChild>
+              <IconButton
+                variant="secondary"
+                label="Más opciones"
+                noTooltip
+                icon={<Ellipsis className="size-[18px]" />}
+              />
+            </MenuTrigger>
+            <MenuContent align="end" className="min-w-60">
+              <MenuItem onSelect={() => void showInFolder()}>
+                <FolderOpen aria-hidden="true" />
+                {finderLabel}
+              </MenuItem>
+              <MenuItem variant="destructive" onSelect={() => void deleteVideo()}>
+                <Trash2 aria-hidden="true" />
+                Borrar video
+              </MenuItem>
+            </MenuContent>
+          </Menu>
+        ) : null}
+      </div>
+      {revealNotice ? (
+        <div
+          role="status"
+          className="fixed bottom-[calc(80px+env(safe-area-inset-bottom,0px))] left-1/2 z-(--layer-notice) max-w-[calc(100vw-32px)] -translate-x-1/2 rounded-lg bg-ink px-4 py-2.5 text-center text-sm leading-snug text-paper shadow-[0_24px_60px_-12px_rgba(18,18,21,0.28)]"
+        >
+          {revealNotice}
+        </div>
+      ) : null}
     </header>
   );
 }

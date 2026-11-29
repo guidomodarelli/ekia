@@ -2,10 +2,13 @@
  * The video's title, in Shrikhand like every Felia title. The owner edits it in place: Enter saves, Esc cancels, it
  * is saved on leaving only if it changed and never empty; a pasted text goes in plain, on one line.
  */
-import { createEffect } from "solid-js";
-import type { JSX } from "@solidjs/web";
-import { useReview } from "../state/review-context.ts";
-import styles from "../video-page.module.css";
+import { useLayoutEffect, useRef } from "react";
+import { cn } from "cn";
+import { useReview, useVideoMeta } from "../state/review-context.tsx";
+
+/** The pencil that shows on hover at the end of an editable title. */
+const PENCIL_ICON =
+  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237b798e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 3.5a2.1 2.1 0 0 1 3 3L8 18.5l-4 1 1-4z'/%3E%3C/svg%3E\")";
 
 /**
  * The page's `<h1>`. Its text lives in the DOM (it is edited there): it is written from the meta when the meta
@@ -13,60 +16,72 @@ import styles from "../video-page.module.css";
  *
  * @returns the title.
  */
-export function EditableTitle(): JSX.Element {
+export function EditableTitle() {
   const review = useReview();
-  let heading: HTMLHeadingElement | undefined;
-  let cancelled = false;
+  const { meta } = useVideoMeta();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const cancelledRef = useRef(false);
+  const title = meta.title;
 
-  createEffect(
-    () => review.meta().title,
-    (title) => {
-      if (heading && document.activeElement !== heading) heading.textContent = title;
-      document.title = `${title} · Felia`;
-    },
-  );
+  useLayoutEffect(() => {
+    const heading = headingRef.current;
+    if (heading && document.activeElement !== heading) heading.textContent = title;
+    document.title = `${title} · Felia`;
+  }, [title]);
 
-  const save = async (): Promise<void> => {
-    if (!heading) return;
+  const save = async (heading: HTMLHeadingElement): Promise<void> => {
     const saved = review.meta().title;
-    const title = (heading.textContent ?? "").trim();
+    const typed = (heading.textContent ?? "").trim();
     heading.scrollTop = 0;
-    if (cancelled || title === saved || !title) {
-      cancelled = false;
+    if (cancelledRef.current || typed === saved || !typed) {
+      cancelledRef.current = false;
       heading.textContent = saved;
-      if (!title && saved) review.toast("El título no puede quedar vacío");
+      if (!typed && saved) review.toast("El título no puede quedar vacío");
       return;
     }
-    heading.textContent = title;
-    const meta = await review.save(() => review.calls.changeMeta({ title }), "No se pudo guardar el título.");
-    if (meta) review.toast("Título guardado");
+    heading.textContent = typed;
+    const changed = await review.save(() => review.calls.changeMeta({ title: typed }), "No se pudo guardar el título.");
+    if (changed) review.toast("Título guardado");
     else heading.textContent = saved;
   };
 
   return (
     <h1
-      ref={(element) => (heading = element)}
-      class={[styles.title, { [styles.titleEditable ?? ""]: review.isOwner }]}
-      contenteditable={review.isOwner ? "true" : undefined}
-      spellcheck="false"
+      ref={headingRef}
+      contentEditable={review.isOwner ? true : undefined}
+      suppressContentEditableWarning
+      spellCheck={false}
+      style={review.isOwner ? { backgroundImage: PENCIL_ICON } : undefined}
+      className={cn(
+        // a long one wraps to two lines and ends in «…», whole while editing; the vertical room is a border (overflow
+        // clips at the padding, so a padding would show the top of the third line)
+        "-ml-2.5 max-w-[calc(100%+10px)] min-w-0 flex-[0_1_auto] overflow-hidden rounded-[10px] border-y-4 border-x-0 border-solid border-transparent px-2.5 font-serif text-[28px] leading-[1.15] [overflow-wrap:anywhere] text-ink lg:text-[34px]",
+        "[display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] [line-clamp:2]",
+        review.isOwner &&
+          "cursor-text bg-size-[0_0] bg-position-[right_10px_center] bg-no-repeat pr-[38px] caret-brand outline-none transition-[background-color,box-shadow,background-size] duration-150 motion-reduce:transition-none",
+        review.isOwner &&
+          "[@media(hover:hover)]:[&:hover:not(:focus)]:bg-ink/5 [@media(hover:hover)]:[&:hover:not(:focus)]:bg-size-[18px_18px]",
+        review.isOwner &&
+          "focus:block focus:bg-white focus:bg-size-[0_0] focus:shadow-[0_0_0_2px_var(--brand)] focus:[-webkit-line-clamp:unset] focus:[line-clamp:none]",
+      )}
       onKeyDown={(event) => {
         if (event.key === "Enter") {
           event.preventDefault();
-          heading?.blur();
+          event.currentTarget.blur();
         } else if (event.key === "Escape") {
           event.preventDefault();
           event.stopPropagation();
-          cancelled = true;
-          heading?.blur();
+          cancelledRef.current = true;
+          event.currentTarget.blur();
         }
       }}
       onPaste={(event) => {
         event.preventDefault();
-        const text = (event.clipboardData?.getData("text/plain") ?? "").replace(/\s+/g, " ");
+        const text = event.clipboardData.getData("text/plain").replace(/\s+/g, " ");
         document.execCommand("insertText", false, text);
       }}
-      onBlur={() => {
-        if (review.isOwner) void save();
+      onBlur={(event) => {
+        if (review.isOwner) void save(event.currentTarget);
       }}
     />
   );

@@ -37,21 +37,6 @@ const FULL_SCREEN_LAYERS: readonly FullScreenLayer[] = [
     selector: ".fold",
     reason: "revisar un video en el iPhone: video y controles en exactamente una pantalla, sin scroll",
   },
-  {
-    file: "web/src/app/routes/video/player/player.module.css",
-    selector: ".player:fullscreen",
-    reason: "el reproductor de la página del video en la pantalla completa del navegador",
-  },
-  {
-    file: "web/src/app/routes/video/player/player.module.css",
-    selector: ".player:-webkit-full-screen",
-    reason: "la pantalla completa del navegador con el prefijo de WebKit",
-  },
-  {
-    file: "web/src/app/routes/video/player/player.module.css",
-    selector: ".player:global(.ventana-completa)",
-    reason: "«Llenar la ventana»: el reproductor fijo sobre toda la ventana",
-  },
 ];
 
 /** A height unit use that breaks the rule. */
@@ -206,8 +191,8 @@ describe("unidades de alto en las fuentes de Felia", () => {
   it("encuentra las páginas y los estilos compartidos", () => {
     expect(files).toEqual(
       expect.arrayContaining([
-        "web/src/app/routes/video/player/player.module.css",
-        "web/src/app/routes/video/video-page.module.css",
+        "web/src/app/routes/video/player/video-player.tsx",
+        "web/src/app/routes/video/video-page.tsx",
         "web/public/tw.css",
         "web/src/app/routes/studio/studio-home.tsx",
         "web/src/app/routes/lite/lite.module.css",

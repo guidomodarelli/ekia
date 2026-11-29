@@ -73,6 +73,8 @@ export type IconButtonProps = Omit<ButtonProps, "children" | "size" | "aria-labe
   size?: "icon" | "icon-compact";
   /** Without a tooltip (when the label is already visible next to it). */
   noTooltip?: boolean;
+  /** Where the tooltip goes (`top` by default; a column of tools wants it on the `right`). */
+  tooltipSide?: "top" | "bottom" | "left" | "right";
 };
 
 /**
@@ -87,6 +89,7 @@ export function IconButton({
   size = "icon",
   variant = "ghost",
   noTooltip = false,
+  tooltipSide = "top",
   ...props
 }: IconButtonProps) {
   const button = (
@@ -96,5 +99,11 @@ export function IconButton({
       </span>
     </Button>
   );
-  return noTooltip ? button : <Tooltip label={label}>{button}</Tooltip>;
+  return noTooltip ? (
+    button
+  ) : (
+    <Tooltip label={label} side={tooltipSide}>
+      {button}
+    </Tooltip>
+  );
 }

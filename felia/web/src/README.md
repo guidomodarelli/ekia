@@ -15,22 +15,22 @@ web/src/ui/reui`, desde `felia/`, con el Bun del kit; `components.json` tiene el
 `tests/ui/component-boundary.test.ts`). Al sumar uno con el CLI, el CLI quiere escribir variables en `ui/theme.css`:
 dejá las de Felia.
 
-| Archivo             | Qué trae                                                                                                         |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `theme.css`         | Tailwind v4, los tokens de Felia (`ink`, `paper`, `line`, `brand`, `status-*`), los de ReUI y las capas `--layer-*`. |
-| `button.tsx`        | `Button` (`secondary` por defecto, `primary`, `ghost`, `destructive`, `record`; `compact`, `icon`) e `IconButton`. |
-| `fields.tsx`        | `TextInput`, `AutoGrowTextarea`, `SelectField` (el select nativo), `Checkbox`, `Switch`, `Slider`, `Label`.       |
-| `dialog.tsx`        | `Dialog` (centrado) y `Sheet` (desde un borde: las hojas del celu, paneles).                                     |
-| `confirm-dialog.tsx` | `ConfirmDialog` y `useConfirm()`: `await confirm({ title, confirmLabel })` en lugar de `window.confirm`.         |
-| `popover.tsx`       | `Popover`/`PopoverContent` y el menú: `Menu`, `MenuTrigger`, `MenuContent`, `MenuItem`, `MenuSub`…               |
-| `tooltip.tsx`       | `Tooltip` (`label` sobre un hijo que toma ref).                                                                  |
-| `toaster.tsx`       | `notify.info`, `notify.error` (queda hasta cerrarlo), `notify.undoable` («Deshacer») y `useRaisedNotices`.       |
-| `notice.tsx`        | `Notice`: un aviso dentro de la página, con una línea de color a la izquierda (no una caja).                    |
-| `status.tsx`        | `StatusDot` y `StatusBadge`: el estado de revisión con su color (`review`, `redo`, `rejected`, `approved`…).    |
-| `empty-state.tsx`   | `EmptyState`: lo que dice una lista vacía.                                                                       |
-| `tabs.tsx`          | `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` y `SegmentedControl` (una opción entre pocas).                  |
-| `sidebar.tsx`       | El marco de la barra lateral: columna en la compu, panel en el celu (`SidebarFrame`, `SidebarItem`…).          |
-| `feedback.tsx`      | `ProgressBar`, `Spinner`, `Kbd`, `Separator`.                                                                    |
+| Archivo              | Qué trae                                                                                                                                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `theme.css`          | Tailwind v4, los tokens de Felia (`ink`, `paper`, `line`, `brand`, `status-*`, `player-*`), los de ReUI, las capas `--layer-*` y las variantes de estado (`data-open:`, `data-checked:`… leen el `data-state` de Radix). |
+| `button.tsx`         | `Button` (`secondary` por defecto, `primary`, `ink`, `ghost`, `destructive`, `record`; `compact`, `icon`) e `IconButton` (`tooltipSide`).                                                                                |
+| `fields.tsx`         | `TextInput`, `AutoGrowTextarea`, `SelectField` (el select nativo), `Checkbox`, `Switch`, `Slider`, `Label`.                                                                                                              |
+| `dialog.tsx`         | `Dialog` (centrado) y `Sheet` (desde un borde: las hojas del celu, paneles).                                                                                                                                             |
+| `confirm-dialog.tsx` | `ConfirmDialog` y `useConfirm()`: `await confirm({ title, confirmLabel })` en lugar de `window.confirm`.                                                                                                                 |
+| `popover.tsx`        | `Popover`/`PopoverContent` y el menú: `Menu`, `MenuTrigger`, `MenuContent`, `MenuItem`, `MenuSub`…                                                                                                                       |
+| `tooltip.tsx`        | `Tooltip` (`label` sobre un hijo que toma ref).                                                                                                                                                                          |
+| `toaster.tsx`        | `notify.info`, `notify.error` (queda hasta cerrarlo), `notify.undoable` («Deshacer») y `useRaisedNotices`.                                                                                                               |
+| `notice.tsx`         | `Notice`: un aviso dentro de la página, con una línea de color a la izquierda (no una caja).                                                                                                                             |
+| `status.tsx`         | `StatusDot` y `StatusBadge`: el estado de revisión con su color (`review`, `redo`, `rejected`, `approved`…).                                                                                                             |
+| `empty-state.tsx`    | `EmptyState`: lo que dice una lista vacía.                                                                                                                                                                               |
+| `tabs.tsx`           | `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` y `SegmentedControl` (una opción entre pocas).                                                                                                                          |
+| `sidebar.tsx`        | El marco de la barra lateral: columna en la compu, panel en el celu (`SidebarFrame`, `SidebarItem`…).                                                                                                                    |
+| `feedback.tsx`       | `ProgressBar`, `Spinner`, `Kbd`, `Separator`.                                                                                                                                                                            |
 
 Un arreglo de cómo se ve algo va en su componente de `ui/` y llega a todas las páginas. En la página queda solo lo
 del contexto (un margen, dónde va). Sin cards: lo que flota (diálogos, menús, avisos) tiene superficie propia; lo
@@ -38,15 +38,15 @@ demás se agrupa con espacio, títulos y líneas finas.
 
 ## La app (`app/`)
 
-| Carpeta / archivo  | Qué va                                                                                                       |
-| ------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `main.tsx`         | La entrada: importa `ui/theme.css` y monta `FeliaApp` con el historial del navegador.                       |
-| `felia-app.tsx`    | Query, el cliente de la API y el router, en ese orden.                                                       |
-| `router.tsx`       | El árbol de rutas y el límite de error por defecto. Cada página suma su ruta acá.                           |
-| `routes/<página>/` | Una carpeta por página: `*-routes.tsx` con `createRoute`, sus componentes y su lógica pura.                 |
+| Carpeta / archivo  | Qué va                                                                                                                                                                                                                                                                                    |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main.tsx`         | La entrada: importa `ui/theme.css` y monta `FeliaApp` con el historial del navegador.                                                                                                                                                                                                     |
+| `felia-app.tsx`    | Query, el cliente de la API y el router, en ese orden.                                                                                                                                                                                                                                    |
+| `router.tsx`       | El árbol de rutas y el límite de error por defecto. Cada página suma su ruta acá.                                                                                                                                                                                                         |
+| `routes/<página>/` | Una carpeta por página: `*-routes.tsx` con `createRoute`, sus componentes y su lógica pura.                                                                                                                                                                                               |
 | `components/`      | Lo de la app que comparten las páginas: `AppLayout`, `ApiErrorNotice`, `NotFoundPage`, `AppSidebar`, `SidebarLayout`, `ClaudeAttentiveProvider` (`useAttentiveResponse`, `useAttentiveStore`), `useProjectDialogs` y los íconos de Felia (`icons.tsx`; los genéricos, de `lucide-react`). |
-| `api/`             | `api-client.ts` (la única forma de llamar a `/api/*`, sin React), `api-messages.ts`, `query-client.ts`, `api-context.tsx` (`useApi()`) y `queries/` (un `queryOptions` por recurso). |
-| `lib/`             | Lo que usan varias páginas y no es un componente: `dictation.ts` con `use-dictation.ts`, `share.ts`, `load-classic-script.ts`. |
+| `api/`             | `api-client.ts` (la única forma de llamar a `/api/*`, sin React), `api-messages.ts`, `query-client.ts`, `api-context.tsx` (`useApi()`) y `queries/` (un `queryOptions` por recurso).                                                                                                      |
+| `lib/`             | Lo que usan varias páginas y no es un componente: `dictation.ts` con `use-dictation.ts`, `share.ts`, `load-classic-script.ts`.                                                                                                                                                            |
 
 Convenciones:
 

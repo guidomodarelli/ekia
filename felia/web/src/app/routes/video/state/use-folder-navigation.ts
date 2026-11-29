@@ -3,8 +3,9 @@
  * videos of its folder in the library's order. Going to another video asks first if there is a comment not sent, and
  * it does not reload: the router changes the address and the page mounts the other video.
  */
-import { useNavigate } from "@tanstack/solid-router";
-import { createSignal, onSettled, type Accessor } from "solid-js";
+import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { useConfirm } from "../../../../ui/confirm-dialog.tsx";
 import { hasUnsentDraft } from "../comments/draft-actions.ts";
 import {
   LIBRARY_CACHE_KEY,
@@ -13,7 +14,7 @@ import {
   savedSequence,
   type LibraryRow,
 } from "../model/folder-sequence.ts";
-import type { Review } from "./review-context.ts";
+import type { Review } from "./review.ts";
 
 /** Where the video is in its list. */
 export interface FolderPosition {
@@ -25,9 +26,9 @@ export interface FolderPosition {
 
 /** The page's navigation between videos. */
 export interface FolderNavigation {
-  position: Accessor<FolderPosition | null>;
+  position: FolderPosition | null;
   /** Goes to the previous (-1) or next (1) video, or says it is the first or the last one. */
-  go(direction: 1 | -1): void;
+  go(direction: 1 | -1): Promise<void>;
 }
 
 function cachedLibrary(): LibraryRow[] | null {
@@ -41,16 +42,17 @@ function cachedLibrary(): LibraryRow[] | null {
 }
 
 /**
- * Creates the navigation of the page's video. It finds the list once the page is on screen.
+ * The navigation of the page's video. It finds the list once the page is on screen.
  *
  * @param review the page's state.
  * @returns the navigation.
  */
-export function createFolderNavigation(review: Review): FolderNavigation {
+export function useFolderNavigation(review: Review): FolderNavigation {
   const navigate = useNavigate();
-  const [position, setPosition] = createSignal<FolderPosition | null>(null);
+  const confirm = useConfirm();
+  const [position, setPosition] = useState<FolderPosition | null>(null);
 
-  onSettled(() => {
+  useEffect(() => {
     if (!review.isOwner) return;
     let cancelled = false;
     void (async () => {
@@ -81,12 +83,12 @@ export function createFolderNavigation(review: Review): FolderNavigation {
     return () => {
       cancelled = true;
     };
-  });
+  }, [review]);
 
   return {
     position,
-    go(direction) {
-      const current = position();
+    async go(direction) {
+      const current = position;
       if (!current) return;
       const target = current.list[current.index + direction];
       if (!target) {
@@ -94,8 +96,16 @@ export function createFolderNavigation(review: Review): FolderNavigation {
         return;
       }
       const where = direction > 0 ? "Pasar al siguiente" : "Ir al anterior";
-      if (hasUnsentDraft(review) && !confirm(`Tenés un comentario sin enviar. ¿${where} igual?`)) return;
-      void navigate({ to: "/v/$id", params: { id: target } });
+      if (
+        hasUnsentDraft(review) &&
+        !(await confirm({
+          title: `Tenés un comentario sin enviar. ¿${where} igual?`,
+          confirmLabel: where,
+          destructive: false,
+        }))
+      )
+        return;
+      await navigate({ to: "/v/$id", params: { id: target } });
     },
   };
 }

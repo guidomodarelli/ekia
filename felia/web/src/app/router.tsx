@@ -6,8 +6,9 @@ import { createRouter, type RouterHistory } from "@tanstack/react-router";
 import { appCheckErrorRoute, appCheckRoute } from "./routes/app-check/app-check-routes.tsx";
 import { PageError, rootRoute } from "./routes/root.tsx";
 import { studioRoute } from "./routes/studio/studio-routes.tsx";
+import { videoRoute } from "./routes/video/video-routes.tsx";
 
-const routeTree = rootRoute.addChildren([appCheckRoute, appCheckErrorRoute, studioRoute]);
+const routeTree = rootRoute.addChildren([appCheckRoute, appCheckErrorRoute, studioRoute, videoRoute]);
 
 /** `createAppRouter` options. */
 export interface AppRouterOptions {

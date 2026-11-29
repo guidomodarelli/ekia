@@ -4,36 +4,39 @@
  * Claude atento» when Claude atento listens (and otherwise «Copiar para Claude» with the pending ones), what Claude atento
  * is doing with this video, and the notice that commenting alone does not tell Claude.
  */
-import { useQuery } from "@tanstack/solid-query";
-import { Link } from "@tanstack/solid-router";
-import { For, Show, createMemo, createSignal, onSettled } from "solid-js";
-import type { JSX } from "@solidjs/web";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useState, type Ref } from "react";
+import { ChevronDown } from "lucide-react";
+import { cn } from "cn";
 import { useApi } from "../../../api/api-context.tsx";
 import { skillsQuery, type SkillOption } from "../../../api/queries/video.ts";
+import { reasonForPerson } from "../../../components/api-error-notice.tsx";
 import { useAttentiveResponse, useAttentiveStore } from "../../../components/claude-attentive-dock.tsx";
 import {
   VIDEO_ATTENTIVE_TEXTS,
   canAskAttentive,
   describeVideoAttentive,
   statusLockedText,
+  type VideoAttentiveState,
 } from "../../../../comun/attentive-status.ts";
+import { Button } from "../../../../ui/button.tsx";
+import { SelectField } from "../../../../ui/fields.tsx";
+import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../../../../ui/popover.tsx";
+import { StatusDot, type StatusTone } from "../../../../ui/status.tsx";
 import { feedbackForClaude } from "../model/claude-feedback.ts";
-import { commentCounts, type VideoStatus } from "../model/video-meta.ts";
-import type { FolderNavigation } from "../state/folder-navigation.ts";
-import { listenForDismiss } from "../state/dismiss.ts";
-import { useReview } from "../state/review-context.ts";
-import { reasonForPerson } from "../../../components/api-error-notice.tsx";
-import styles from "./claude-panel.module.css";
-import { ariaFlag } from "../model/aria.ts";
+import { VIDEO_STATUS_LABELS, commentCounts, type VideoStatus } from "../model/video-meta.ts";
+import type { FolderNavigation } from "../state/use-folder-navigation.ts";
+import { useReview, useVideoMeta } from "../state/review-context.tsx";
 
-/** The statuses of the menu, with their color. */
-export const STATUS_OPTIONS: readonly { value: VideoStatus | null; label: string; color: string }[] = [
-  { value: null, label: "Sin estado", color: "#9896aa" },
-  { value: "review", label: "Revisar", color: "#F59E0B" },
-  { value: "redo", label: "Hacer de nuevo", color: "#F97316" },
-  { value: "rejected", label: "Rechazado", color: "#EF4444" },
-  { value: "approved", label: "Aprobado", color: "#22C55E" },
+/** The statuses of the menu. */
+export const STATUS_OPTIONS: readonly { value: VideoStatus | null; label: string }[] = [
+  { value: null, label: "Sin estado" },
+  ...(Object.entries(VIDEO_STATUS_LABELS) as [VideoStatus, string][]).map(([value, label]) => ({ value, label })),
 ];
+
+/** The menu's value for «Sin estado» (a radio item needs a string). */
+const NO_STATUS = "none";
 
 /** The kit's skills, until Felia answers with the person's list (or outside the computer, where there is none). */
 const KIT_SKILLS: readonly SkillOption[] = [
@@ -51,6 +54,18 @@ const KIT_SKILLS: readonly SkillOption[] = [
 /** Where a status change is noted, so the library shows it at once when the person goes back. */
 const PENDING_CHANGES_KEY = "library_pending_changes";
 
+/** The color of what Claude atento is doing with the video. */
+const ATTENTIVE_DOT: Record<VideoAttentiveState, string> = {
+  requested: "bg-warning text-warning animate-working-pulse motion-reduce:animate-none",
+  working: "bg-warning text-warning animate-working-pulse motion-reduce:animate-none",
+  done: "bg-success",
+  failed: "bg-destructive",
+};
+
+/** The panel's big buttons: the main one, black; the other one, white with a line. */
+const BIG_BUTTON =
+  "h-auto min-h-[50px] w-full gap-2.5 rounded-xl px-[18px] text-[15px] font-semibold max-[400px]:gap-2 max-[400px]:px-3 max-[400px]:text-[14.5px] [@media(min-width:1024px)_and_(max-height:820px)]:min-h-11";
+
 function noteStatusChange(vid: string, status: string | null | undefined): void {
   try {
     const changes = JSON.parse(localStorage.getItem(PENDING_CHANGES_KEY) ?? "{}") as Record<string, unknown>;
@@ -65,84 +80,133 @@ function noteStatusChange(vid: string, status: string | null | undefined): void 
 /**
  * The status in a single button: the current one with its color; opened, the five options.
  *
- * @param props whether Claude has the video (then it is locked and says why).
+ * @param props whether Claude has the video (then it is locked and says why) and what to do after a change.
  * @returns the status control.
  */
-function StatusMenu(props: { locked: boolean; onChanged: () => void }): JSX.Element {
+function StatusMenu({ locked, onChanged }: { locked: boolean; onChanged: () => void }) {
   const review = useReview();
-  const [open, setOpen] = createSignal(false);
-  let box: HTMLDivElement | undefined;
-  const current = createMemo(
-    () => STATUS_OPTIONS.find((option) => option.value === (review.meta().status ?? null)) ?? STATUS_OPTIONS[0],
-  );
-
-  onSettled(() =>
-    listenForDismiss(
-      () => box,
-      () => setOpen(false),
-    ),
-  );
+  const { meta } = useVideoMeta();
+  const current = STATUS_OPTIONS.find((option) => option.value === (meta.status ?? null)) ?? STATUS_OPTIONS[0];
+  const tone: StatusTone = meta.status ?? "none";
 
   const choose = async (value: VideoStatus | null): Promise<void> => {
-    setOpen(false);
     const previous = review.meta().status ?? null;
     noteStatusChange(review.vid, value);
-    review.setMeta((meta) => ({ ...meta, status: value }));
-    review.toast(value ? `Estado: ${value}` : "Sin estado");
+    review.setMeta((currentMeta) => ({ ...currentMeta, status: value }));
+    review.toast(value ? `Estado: ${VIDEO_STATUS_LABELS[value]}` : "Sin estado");
     const saved = await review.save(
       () => review.calls.changeMeta({ status: value }, { keepalive: true }),
       "No se pudo guardar el estado.",
     );
     if (!saved && (review.meta().status ?? null) === value) {
       noteStatusChange(review.vid, undefined);
-      review.setMeta((meta) => ({ ...meta, status: previous }));
+      review.setMeta((currentMeta) => ({ ...currentMeta, status: previous }));
     }
-    props.onChanged();
+    onChanged();
   };
 
   return (
-    <div class={styles.status} ref={(element) => (box = element)}>
-      <button
-        type="button"
-        class={styles.statusButton}
-        style={{ "--c": current()?.color }}
-        aria-haspopup="listbox"
-        aria-expanded={ariaFlag(open())}
-        aria-describedby={props.locked ? "video-status-lock" : undefined}
-        title="Estado del video"
-        disabled={props.locked}
-        onClick={() => setOpen(!open())}
-      >
-        <i class={styles.statusDot} aria-hidden="true" />
-        <span>{current()?.label}</span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <path d="m6 9 6 6 6-6" />
-        </svg>
-      </button>
-      <Show when={open() && !props.locked}>
-        <div class={styles.statusMenu} role="listbox" aria-label="Estado del video">
-          <For each={STATUS_OPTIONS}>
-            {(option) => (
-              <button
-                type="button"
-                role="option"
-                class={[styles.statusOption, { [styles.statusOptionOn ?? ""]: option === current() }]}
-                aria-selected={ariaFlag(option === current())}
-                onClick={() => void choose(option.value)}
-              >
-                <i style={{ background: option.color }} aria-hidden="true" />
-                {option.label}
-              </button>
+    <div>
+      <Menu>
+        <MenuTrigger asChild>
+          <button
+            type="button"
+            title="Estado del video"
+            disabled={locked}
+            aria-describedby={locked ? "video-status-lock" : undefined}
+            className="group/status flex h-[42px] w-full cursor-pointer items-center gap-2.5 rounded-full border border-line bg-white pr-3.5 pl-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-ink disabled:cursor-not-allowed disabled:opacity-62 disabled:hover:border-line [@media(min-width:1024px)_and_(max-height:820px)]:h-[38px]"
+          >
+            <StatusDot tone={tone} className="size-2.5" />
+            <span className="min-w-0 flex-1 truncate text-left">{current?.label}</span>
+            {locked ? null : (
+              <ChevronDown
+                aria-hidden="true"
+                className="size-4 flex-none text-ink-mute transition-transform duration-150 group-aria-expanded/status:rotate-180"
+              />
             )}
-          </For>
-        </div>
-      </Show>
-      <Show when={props.locked}>
-        <p id="video-status-lock" class={styles.lock}>
+          </button>
+        </MenuTrigger>
+        <MenuContent align="start" className="w-(--radix-dropdown-menu-trigger-width) min-w-[230px] p-2">
+          <MenuRadioGroup
+            value={meta.status ?? NO_STATUS}
+            onValueChange={(value) => void choose(value === NO_STATUS ? null : (value as VideoStatus))}
+          >
+            {STATUS_OPTIONS.map((option) => (
+              <MenuRadioItem
+                key={option.label}
+                value={option.value ?? NO_STATUS}
+                className="min-h-10 gap-3 rounded-[10px] px-3.5 text-sm font-medium"
+              >
+                <StatusDot tone={option.value ?? "none"} className="size-2.5" />
+                {option.label}
+              </MenuRadioItem>
+            ))}
+          </MenuRadioGroup>
+        </MenuContent>
+      </Menu>
+      {locked ? (
+        <p
+          id="video-status-lock"
+          className="mx-0.5 mt-2 mb-0 text-[12.5px] leading-snug text-warning-foreground [overflow-wrap:anywhere]"
+        >
           {statusLockedText(1, 1)}
         </p>
-      </Show>
+      ) : null}
     </div>
+  );
+}
+
+/**
+ * «Anterior · N de M · Siguiente».
+ *
+ * @param props the navigation (it has a position here).
+ * @returns the row.
+ */
+function FolderNavigationRow({ navigation }: { navigation: FolderNavigation }) {
+  const position = navigation.position;
+  if (!position) return null;
+  const isFirst = position.index === 0;
+  const isLast = position.index === position.list.length - 1;
+  const buttonClass =
+    "h-9 min-w-0 flex-[1_1_0] gap-1.5 px-3 text-[13.5px] whitespace-nowrap disabled:opacity-45 [@media(min-width:1024px)_and_(max-height:820px)]:h-8";
+  return (
+    <nav aria-label="Otros videos de la carpeta" className="flex items-center gap-2">
+      <Button
+        className={buttonClass}
+        disabled={isFirst}
+        aria-keyshortcuts="[ Shift+ArrowLeft"
+        title={
+          isFirst
+            ? "Es el primero de la carpeta"
+            : `Anterior${position.previousTitle ? `: "${position.previousTitle}"` : ""}  ([ o Shift+←)`
+        }
+        onClick={() => void navigation.go(-1)}
+      >
+        <span aria-hidden="true" className="-mt-0.5 text-lg leading-none">
+          ‹
+        </span>
+        Anterior
+      </Button>
+      <span className="flex-none text-[11.5px] font-medium whitespace-nowrap text-ink-mute">
+        {position.index + 1} de {position.list.length}
+      </span>
+      <Button
+        className={buttonClass}
+        disabled={isLast}
+        aria-keyshortcuts="] Shift+ArrowRight"
+        title={
+          isLast
+            ? "Es el último de la carpeta"
+            : `Siguiente${position.nextTitle ? `: "${position.nextTitle}"` : ""}  (] o Shift+→)`
+        }
+        onClick={() => void navigation.go(1)}
+      >
+        Siguiente
+        <span aria-hidden="true" className="-mt-0.5 text-lg leading-none">
+          ›
+        </span>
+      </Button>
+    </nav>
   );
 }
 
@@ -152,23 +216,21 @@ function StatusMenu(props: { locked: boolean; onChanged: () => void }): JSX.Elem
  * @param props the navigation between the folder's videos, and a ref for the first-time tip that points at it.
  * @returns the section.
  */
-export function ClaudePanel(props: {
-  navigation: FolderNavigation;
-  ref?: (element: HTMLElement) => void;
-}): JSX.Element {
+export function ClaudePanel({ navigation, ref }: { navigation: FolderNavigation; ref?: Ref<HTMLElement> }) {
   const review = useReview();
-  const api = useApi();
+  const { meta } = useVideoMeta();
   const attentiveStore = useAttentiveStore();
   const attentive = useAttentiveResponse();
-  const skills = useQuery(() => ({ ...skillsQuery(api), enabled: review.isLocal }));
-  const [asking, setAsking] = createSignal(false);
+  const skills = useQuery({ ...skillsQuery(useApi()), enabled: review.isLocal });
+  const [asking, setAsking] = useState(false);
 
-  const videoState = createMemo(() => describeVideoAttentive(attentive(), review.vid));
-  const busy = createMemo(() => !!videoState()?.ocupado);
-  const canAsk = createMemo(() => canAskAttentive(attentive()));
-  const counts = createMemo(() => commentCounts(review.meta()));
-  const skillOptions = (): readonly SkillOption[] =>
-    skills.isSuccess && skills.data?.length ? skills.data : KIT_SKILLS;
+  const videoState = describeVideoAttentive(attentive, review.vid);
+  const busy = !!videoState?.ocupado;
+  const canAsk = canAskAttentive(attentive);
+  const { total, pending } = commentCounts(meta);
+  const skillOptions: readonly SkillOption[] = skills.data?.length ? skills.data : KIT_SKILLS;
+  const newVersion = videoState?.nueva ? attentive?.videos?.[review.vid]?.newVersion : null;
+  const pendingText = total ? (pending ? `${pending} pendiente${pending === 1 ? "" : "s"}` : "todo resuelto") : "";
   const refreshAttentive = (): void => void attentiveStore.refresh();
 
   const askClaude = async (): Promise<void> => {
@@ -176,16 +238,16 @@ export function ClaudePanel(props: {
     setAsking(true);
     try {
       await review.calls.askAttentive();
-      review.setMeta((meta) => ({ ...meta, status: "redo" }));
+      review.setMeta((current) => ({ ...current, status: "redo" }));
       noteStatusChange(review.vid, "redo");
     } catch (askError) {
-      review.setMeta((meta) => ({ ...meta, status: previous }));
+      review.setMeta((current) => ({ ...current, status: previous }));
       console.error(`video-page:askClaude POST /api/watch/request falló para el video ${review.vid}`, askError);
       review.toast(reasonForPerson(askError) || VIDEO_ATTENTIVE_TEXTS.noRecibio, 6000);
-    } finally {
-      setAsking(false);
-      refreshAttentive();
     }
+    // after either outcome (React Compiler does not take a `finally`)
+    setAsking(false);
+    refreshAttentive();
   };
 
   const copyForClaude = async (): Promise<void> => {
@@ -200,119 +262,95 @@ export function ClaudePanel(props: {
   };
 
   const changeSkill = async (value: string): Promise<void> => {
-    const meta = await review.save(
+    const saved = await review.save(
       () => review.calls.changeMeta({ skill: value || null }),
       "No se pudo guardar la skill.",
     );
-    if (meta)
-      review.toast(value ? `Skill: ${skillOptions().find((skill) => skill.v === value)?.n ?? value}` : "Sin skill");
-  };
-
-  const pendingText = (): string => {
-    const { total, pending } = counts();
-    if (!total) return "";
-    return pending ? `${pending} pendiente${pending === 1 ? "" : "s"}` : "todo resuelto";
+    if (saved)
+      review.toast(value ? `Skill: ${skillOptions.find((skill) => skill.v === value)?.n ?? value}` : "Sin skill");
   };
 
   return (
-    <section class={styles.panel} aria-label="Para Claude" ref={props.ref}>
-      <p class="label">Para Claude</p>
-      <StatusMenu locked={busy()} onChanged={refreshAttentive} />
-      <Show when={props.navigation.position()}>
-        {(position) => (
-          <nav class={styles.navigation} aria-label="Otros videos de la carpeta">
-            <button
-              type="button"
-              class={`btn-line ${styles.navButton}`}
-              disabled={position().index === 0}
-              aria-keyshortcuts="[ Shift+ArrowLeft"
-              title={
-                position().index === 0
-                  ? "Es el primero de la carpeta"
-                  : `Anterior${position().previousTitle ? `: "${position().previousTitle}"` : ""}  ([ o Shift+←)`
-              }
-              onClick={() => props.navigation.go(-1)}
-            >
-              <span aria-hidden="true">‹</span>Anterior
-            </button>
-            <span class={styles.navPosition}>
-              {position().index + 1} de {position().list.length}
-            </span>
-            <button
-              type="button"
-              class={`btn-line ${styles.navButton}`}
-              disabled={position().index === position().list.length - 1}
-              aria-keyshortcuts="] Shift+ArrowRight"
-              title={
-                position().index === position().list.length - 1
-                  ? "Es el último de la carpeta"
-                  : `Siguiente${position().nextTitle ? `: "${position().nextTitle}"` : ""}  (] o Shift+→)`
-              }
-              onClick={() => props.navigation.go(1)}
-            >
-              Siguiente<span aria-hidden="true">›</span>
-            </button>
-          </nav>
-        )}
-      </Show>
-      <label class={styles.skill}>
-        <span class={styles.skillLabel}>Skill</span>
-        <select onChange={(event) => void changeSkill(event.currentTarget.value)}>
-          <option value="" selected={!review.meta().skill}>
-            Sin elegir
-          </option>
-          {/* each option says whether it is the chosen one: the list changes when Felia answers with the person's skills */}
-          <For each={skillOptions()}>
-            {(skill) => (
-              <option value={skill.v} selected={skill.v === review.meta().skill}>
-                {skill.n}
-              </option>
-            )}
-          </For>
-        </select>
+    <section
+      ref={ref}
+      aria-label="Para Claude"
+      className="flex flex-none flex-col gap-3.5 border-b border-line pb-[22px] [@media(min-width:1024px)_and_(max-height:820px)]:gap-2.5 [@media(min-width:1024px)_and_(max-height:820px)]:pb-4"
+    >
+      <p className="m-0 text-xs font-semibold tracking-[0.04em] text-ink-mute uppercase">Para Claude</p>
+      <StatusMenu locked={busy} onChanged={refreshAttentive} />
+      <FolderNavigationRow navigation={navigation} />
+      <label className="flex items-center gap-3">
+        <span className="w-[58px] flex-none text-[13px] font-medium text-ink-soft">Skill</span>
+        <SelectField
+          className="min-w-0 flex-1 [&>select]:w-full"
+          value={meta.skill ?? ""}
+          onValueChange={(value) => void changeSkill(value)}
+          options={[
+            { value: "", label: "Sin elegir" },
+            ...skillOptions.map((skill) => ({ value: skill.v, label: skill.n })),
+          ]}
+        />
       </label>
-      <Show when={canAsk() || busy()}>
-        <button
-          type="button"
-          class={`${styles.primary} ${styles.redo}`}
-          disabled={busy() || asking()}
+      {canAsk || busy ? (
+        <Button
+          variant="ink"
+          className={cn(BIG_BUTTON, "disabled:bg-ink-soft disabled:opacity-100")}
+          disabled={busy || asking}
           onClick={() => void askClaude()}
         >
-          <span>{busy() ? VIDEO_ATTENTIVE_TEXTS.botonOcupado : `✦ ${VIDEO_ATTENTIVE_TEXTS.boton}`}</span>
-        </button>
-      </Show>
-      <Show when={canAsk() && !busy() && counts().pending > 0}>
-        <p class={styles.attentiveHint}>{VIDEO_ATTENTIVE_TEXTS.comentarNoAlcanza}</p>
-      </Show>
-      <div role="status" aria-live="polite" class={styles.attentiveLive}>
-        <Show when={videoState()}>
-          {(state) => (
-            <div class={[styles.attentiveLine, styles[`attentive_${state().state}`]]}>
-              <i aria-hidden="true" />
-              <p class={styles.attentiveTitle}>{state().titulo}</p>
-              <p class={styles.attentiveDetail}>{state().detalle}</p>
-              <Show when={state().nueva ? attentive()?.videos?.[review.vid]?.newVersion : null}>
-                {(newVersion) => (
-                  <Link class={styles.attentiveLink} to="/v/$id" params={{ id: newVersion() }}>
-                    {VIDEO_ATTENTIVE_TEXTS.done.verVersion}
-                  </Link>
-                )}
-              </Show>
-            </div>
-          )}
-        </Show>
+          <span className="text-center leading-tight whitespace-normal">
+            {busy ? VIDEO_ATTENTIVE_TEXTS.botonOcupado : `✦ ${VIDEO_ATTENTIVE_TEXTS.boton}`}
+          </span>
+        </Button>
+      ) : null}
+      {canAsk && !busy && pending > 0 ? (
+        <p className="-mt-1 mb-0 text-[12.5px] leading-snug text-warning-foreground">
+          {VIDEO_ATTENTIVE_TEXTS.comentarNoAlcanza}
+        </p>
+      ) : null}
+      <div role="status" aria-live="polite" className="empty:hidden">
+        {videoState ? (
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-[3px]">
+            <i
+              aria-hidden="true"
+              className={cn("row-span-3 mt-[5px] size-[9px] rounded-full", ATTENTIVE_DOT[videoState.state])}
+            />
+            <p className="m-0 text-sm leading-[1.3] font-semibold text-ink [overflow-wrap:anywhere]">
+              {videoState.titulo}
+            </p>
+            <p className="m-0 text-[12.5px] leading-snug text-ink-soft [overflow-wrap:anywhere]">
+              {videoState.detalle}
+            </p>
+            {newVersion ? (
+              <Link
+                to="/v/$id"
+                params={{ id: newVersion }}
+                className="mt-[3px] justify-self-start text-[13px] font-semibold text-success-foreground underline underline-offset-3"
+              >
+                {VIDEO_ATTENTIVE_TEXTS.done.verVersion}
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
       </div>
-      <button
-        type="button"
-        class={[styles.primary, { [styles.secondary ?? ""]: canAsk() || busy() }]}
+      <Button
+        variant={canAsk || busy ? "secondary" : "ink"}
+        className={cn(BIG_BUTTON, (canAsk || busy) && "min-h-10 rounded-xl text-sm")}
         title="Claude aprende en esa skill: qué, dónde, cuándo, bien o mal y por qué."
         onClick={() => void copyForClaude()}
       >
-        <span>✦ Copiar para Claude</span>
-        <Show when={pendingText()}>
-          <span class={styles.count}>{pendingText()}</span>
-        </Show>
-      </button>
+        <span className="whitespace-nowrap">✦ Copiar para Claude</span>
+        {pendingText ? (
+          <span
+            className={cn(
+              "rounded-full px-[9px] py-[3px] text-xs font-medium whitespace-nowrap max-[400px]:px-[7px] max-[400px]:text-[11px]",
+              canAsk || busy ? "bg-line-soft text-ink-soft" : "bg-paper/16",
+            )}
+          >
+            {pendingText}
+          </span>
+        ) : null}
+      </Button>
     </section>
   );
 }

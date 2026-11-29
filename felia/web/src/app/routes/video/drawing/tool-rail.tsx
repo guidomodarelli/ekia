@@ -2,18 +2,19 @@
  * The tools rail: pinned comment, rectangle, circle, arrow, pencil and text, the two drawing colors, undo, clear the
  * drawing and pin, and the keyboard help. A column on the computer, a row under the video on the phone.
  */
-import { For } from "solid-js";
-import type { JSX } from "@solidjs/web";
+import type { ReactNode, Ref } from "react";
+import { cn } from "cn";
+import { IconButton } from "../../../../ui/button.tsx";
+import type { Coach } from "../help/coach.tsx";
 import { useCoach } from "../help/coach.tsx";
 import type { DrawingTool } from "../model/shortcuts.ts";
-import { DRAW_COLORS, useReview } from "../state/review-context.ts";
-import styles from "./drawing.module.css";
-import { ariaFlag } from "../model/aria.ts";
+import { DRAW_COLORS, type Review } from "../state/review.ts";
+import { useReview, useReviewValue } from "../state/review-context.tsx";
 
 /** The first-time tip about drawing, marked as seen when the person takes a tool. */
 export const TOOLS_TIP_KEY = "tip_tools_seen";
 
-const TOOLS: readonly { tool: DrawingTool; key: string; label: string; icon: JSX.Element }[] = [
+const TOOLS: readonly { tool: DrawingTool; key: string; label: string; icon: ReactNode }[] = [
   {
     tool: "pin",
     key: "C",
@@ -32,19 +33,30 @@ const TOOLS: readonly { tool: DrawingTool; key: string; label: string; icon: JSX
   { tool: "text", key: "T", label: "Texto (T)", icon: <path d="M5 6h14M12 6v13" /> },
 ];
 
-const RailIcon = (props: { children: JSX.Element }): JSX.Element => (
-  <svg
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="1.9"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-  >
-    {props.children}
-  </svg>
-);
+/** The rail's square buttons: white with Felia's line, black while the tool is in hand. */
+const RAIL_BUTTON =
+  "relative size-10 rounded-[10px] border-line bg-white text-ink hover:border-ink hover:bg-white aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper [&_svg]:size-[19px]";
+
+function RailIcon({ children }: { children: ReactNode }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  );
+}
+
+/** A thin line between the rail's groups. */
+function RailSeparator() {
+  return <span className="mx-0.5 h-[26px] w-px bg-line lg:mx-0 lg:my-0.5 lg:h-px lg:w-[26px]" />;
+}
 
 /**
  * Takes a tool (or lets it go) and marks the drawing tip as seen.
@@ -53,13 +65,19 @@ const RailIcon = (props: { children: JSX.Element }): JSX.Element => (
  * @param coach the page's tips.
  * @param tool the tool, or `null` to let go.
  */
-export function takeTool(
-  review: ReturnType<typeof useReview>,
-  coach: ReturnType<typeof useCoach>,
-  tool: DrawingTool | null,
-): void {
+export function takeTool(review: Review, coach: Coach, tool: DrawingTool | null): void {
   if (tool) coach.markSeen(TOOLS_TIP_KEY);
-  review.chooseTool(review.tool() === tool ? null : tool);
+  review.chooseTool(review.state().tool === tool ? null : tool);
+}
+
+/**
+ * Undoes the last stroke of the comment being written, or its pin when there are no strokes (⌘Z and the rail).
+ *
+ * @param review the page's state.
+ */
+export function undoDraft(review: Review): void {
+  if (review.state().draft.draw.length) review.updateDraft((draft) => ({ draw: draft.draw.slice(0, -1) }));
+  else review.updateDraft({ pin: null });
 }
 
 /**
@@ -68,86 +86,87 @@ export function takeTool(
  * @param props how to open the keyboard help, and a ref for the first-time tip that points at it.
  * @returns the rail.
  */
-export function ToolRail(props: { onHelp: () => void; ref?: (element: HTMLElement) => void }): JSX.Element {
+export function ToolRail({ onHelp, ref }: { onHelp: () => void; ref?: Ref<HTMLElement> }) {
   const review = useReview();
   const coach = useCoach();
+  const tool = useReviewValue((state) => state.tool);
+  const drawColor = useReviewValue((state) => state.drawColor);
+  // the label goes to the right of the column on the computer (the tooltip moves when it would leave the screen)
+  const tooltipSide = "right";
 
   return (
-    <nav class={styles.rail} aria-label="Herramientas" ref={props.ref}>
-      <For each={TOOLS}>
-        {(item) => (
-          <button
-            type="button"
-            class={[styles.railButton, { [styles.railOn ?? ""]: review.tool() === item.tool }]}
-            aria-label={item.label}
-            aria-pressed={ariaFlag(review.tool() === item.tool)}
-            data-tip={item.label}
-            onClick={() => takeTool(review, coach, item.tool)}
-          >
-            <RailIcon>{item.icon}</RailIcon>
-            <span class={styles.railKey} aria-hidden="true">
-              {item.key}
-            </span>
-          </button>
-        )}
-      </For>
-      <span class={styles.railSeparator} />
-      <For each={DRAW_COLORS}>
-        {(swatch) => (
-          <button
-            type="button"
-            class={[styles.swatch, { [styles.swatchOn ?? ""]: review.drawColor() === swatch.color }]}
-            style={{ background: swatch.color }}
-            title={swatch.name}
-            aria-label={`Dibujar en ${swatch.name.toLowerCase()}`}
-            aria-pressed={ariaFlag(review.drawColor() === swatch.color)}
-            onClick={() => review.setDrawColor(swatch.color)}
-          />
-        )}
-      </For>
-      <span class={styles.railSeparator} />
-      <button
-        type="button"
-        class={styles.railButton}
-        aria-label="Deshacer (⌘Z)"
-        data-tip="Deshacer (⌘Z)"
+    <nav
+      ref={ref}
+      aria-label="Herramientas"
+      className="flex flex-wrap items-center gap-1.5 lg:flex-col lg:flex-nowrap lg:pt-0.5"
+    >
+      {TOOLS.map((item) => (
+        <IconButton
+          key={item.tool}
+          variant="secondary"
+          label={item.label}
+          tooltipSide={tooltipSide}
+          aria-pressed={tool === item.tool}
+          className={RAIL_BUTTON}
+          onClick={() => takeTool(review, coach, item.tool)}
+          icon={
+            <>
+              <RailIcon>{item.icon}</RailIcon>
+              <span className="absolute right-[3px] bottom-0.5 text-[8px] font-semibold opacity-55">{item.key}</span>
+            </>
+          }
+        />
+      ))}
+      <RailSeparator />
+      {DRAW_COLORS.map((swatch) => (
+        <button
+          key={swatch.color}
+          type="button"
+          title={swatch.name}
+          aria-label={`Dibujar en ${swatch.name.toLowerCase()}`}
+          aria-pressed={drawColor === swatch.color}
+          style={{ background: swatch.color }}
+          className={cn(
+            "size-6 cursor-pointer rounded-full border-2 border-solid border-white p-0 shadow-[0_0_0_1px_var(--line)] transition-transform duration-100 hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:transition-none",
+            drawColor === swatch.color && "shadow-[0_0_0_2px_var(--ink)]",
+          )}
+          onClick={() => review.setDrawColor(swatch.color)}
+        />
+      ))}
+      <RailSeparator />
+      <IconButton
+        variant="secondary"
+        label="Deshacer (⌘Z)"
+        tooltipSide={tooltipSide}
+        className={RAIL_BUTTON}
         onClick={() => undoDraft(review)}
-      >
-        <RailIcon>
-          <path d="M9 14 4 9l5-5" />
-          <path d="M4 9h10a6 6 0 0 1 0 12h-3" />
-        </RailIcon>
-      </button>
-      <button
-        type="button"
-        class={styles.railButton}
-        aria-label="Borrar dibujo y ancla"
-        data-tip="Borrar dibujo y ancla"
-        onClick={() => review.setDraft((draft) => ({ ...draft, draw: [], pin: null }))}
-      >
-        <RailIcon>
-          <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
-        </RailIcon>
-      </button>
-      <button
-        type="button"
-        class={`${styles.railButton} ${styles.railHelp}`}
-        aria-label="Atajos de teclado (?)"
-        data-tip="Atajos de teclado (?)"
-        onClick={() => props.onHelp()}
-      >
-        ?
-      </button>
+        icon={
+          <RailIcon>
+            <path d="M9 14 4 9l5-5" />
+            <path d="M4 9h10a6 6 0 0 1 0 12h-3" />
+          </RailIcon>
+        }
+      />
+      <IconButton
+        variant="secondary"
+        label="Borrar dibujo y ancla"
+        tooltipSide={tooltipSide}
+        className={RAIL_BUTTON}
+        onClick={() => review.updateDraft({ draw: [], pin: null })}
+        icon={
+          <RailIcon>
+            <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+          </RailIcon>
+        }
+      />
+      <IconButton
+        variant="secondary"
+        label="Atajos de teclado (?)"
+        tooltipSide={tooltipSide}
+        className={cn(RAIL_BUTTON, "text-[15px] font-semibold")}
+        onClick={onHelp}
+        icon="?"
+      />
     </nav>
   );
-}
-
-/**
- * Undoes the last stroke of the comment being written, or its pin when there are no strokes (⌘Z and the rail).
- *
- * @param review the page's state.
- */
-export function undoDraft(review: ReturnType<typeof useReview>): void {
-  if (review.draft.draw.length) review.setDraft((draft) => void draft.draw.pop());
-  else review.setDraft((draft) => void (draft.pin = null));
 }

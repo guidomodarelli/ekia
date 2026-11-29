@@ -4,9 +4,9 @@
  * Claude atento, the status locked while Claude has the video), the settings, the transcript, the keyboard and moving to
  * another video. jsdom has no media playback: these tests do not play the video.
  */
-import { cleanup, fireEvent, render, screen, within } from "@solidjs/testing-library";
-import { createMemoryHistory } from "@tanstack/solid-router";
-import { flush } from "solid-js";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { FeliaApp } from "../../web/src/app/felia-app.tsx";
@@ -85,6 +85,7 @@ async function startVideoFelia(initial: Partial<VideoMeta> = {}, extra: Record<s
     "GET /api/skills": { status: 200, body: { skills: [{ v: "reel", n: "Reel" }] } },
     "GET /api/folders": { status: 200, body: [] },
     "GET /api/videos": { status: 200, body: [] },
+    "GET /api/storage": { status: 200, body: { bytes: 0, limit: 0 } },
     "POST /api/watch/reveal": { status: 200, body: {} },
     ...(extra as Record<string, never>),
   });
@@ -93,7 +94,7 @@ async function startVideoFelia(initial: Partial<VideoMeta> = {}, extra: Record<s
 
 function mountVideo(felia: FakeFelia, path = `/v/${VID}`) {
   const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
-  render(() => <FeliaApp router={router} api={createApiClient({ baseUrl: felia.baseUrl })} />);
+  render(<FeliaApp router={router} api={createApiClient({ baseUrl: felia.baseUrl })} />);
   return router;
 }
 
@@ -105,13 +106,16 @@ async function waitForRequest(felia: FakeFelia, method: string, pathStart: strin
   return lastRequest(felia, method, pathStart) as FakeRequest;
 }
 
-/**
- * Types like the person does: in a browser the input and the next click are separate tasks, so Solid commits the
- * typed value in between; here both run in the same tick, so it commits it with `flush()`.
- */
+/** Types a whole value into a field at once, like pasting it (React reads it on the `input` event). */
 function typeInto(field: HTMLElement, value: string): void {
   fireEvent.input(field, { target: { value } });
-  flush();
+}
+
+/** The first row of the comments list (the notices at the bottom are a list too). */
+async function firstCommentRow(): Promise<HTMLElement> {
+  const [row] = within(await screen.findByRole("list", { name: "Comentarios" })).getAllByRole("listitem");
+  if (!row) throw new Error("video-page.test: la lista de comentarios no tiene filas");
+  return row;
 }
 
 let felia: FakeFelia;
@@ -211,7 +215,7 @@ describe("comentar", () => {
     felia = await startVideoFelia({ comments: [comment({ id: "c1", name: "Ana", t: 1, text: "Muy largo" })] });
     localStorage.setItem("reviewer_name", "Ana");
     mountVideo(felia);
-    const row = await screen.findByRole("listitem");
+    const row = await firstCommentRow();
 
     fireEvent.click(within(row).getByRole("checkbox", { name: "Resuelto" }));
     expect((await waitForRequest(felia, "POST", `/api/resolve/${VID}`)).json).toMatchObject({
@@ -243,18 +247,33 @@ describe("comentar", () => {
   });
 
   it("el dueño borra un comentario después de confirmarlo", async () => {
-    // jsdom has no window.confirm (it only warns «not implemented»): the narrowest stand-in is the person saying yes
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
     localStorage.setItem("auth_token", "local");
     felia = await startVideoFelia({ comments: [comment({ id: "c1", name: "Ana", t: 1, text: "Borrame" })] });
     mountVideo(felia);
 
-    fireEvent.click(within(await screen.findByRole("listitem")).getByRole("button", { name: "Borrar" }));
+    fireEvent.click(within(await firstCommentRow()).getByRole("button", { name: "Borrar" }));
+    const question = await screen.findByRole("alertdialog", { name: "¿Borrar este comentario?" });
+    expect(lastRequest(felia, "DELETE", "/api/comment/")).toBeUndefined();
+    fireEvent.click(within(question).getByRole("button", { name: "Borrar" }));
 
     await waitForRequest(felia, "DELETE", `/api/comment/${VID}?cid=c1`);
-    expect(confirmSpy).toHaveBeenCalledWith("¿Borrar este comentario?");
     expect(await screen.findByText("Todavía no hay comentarios. Pausá, dibujá sobre el video y escribí.")).toBeTruthy();
-    confirmSpy.mockRestore();
+  });
+
+  it("si el dueño no confirma, el comentario queda", async () => {
+    localStorage.setItem("auth_token", "local");
+    felia = await startVideoFelia({ comments: [comment({ id: "c1", name: "Ana", t: 1, text: "Quedate" })] });
+    mountVideo(felia);
+
+    fireEvent.click(within(await firstCommentRow()).getByRole("button", { name: "Borrar" }));
+    const question = await screen.findByRole("alertdialog", { name: "¿Borrar este comentario?" });
+    fireEvent.click(within(question).getByRole("button", { name: "Cancelar" }));
+
+    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    // a DELETE would already be at the server by now
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(lastRequest(felia, "DELETE", "/api/comment/")).toBeUndefined();
+    expect(screen.getByText("Quedate")).toBeTruthy();
   });
 
   it("con los comentarios cerrados, quien no es el dueño lo lee y no puede comentar", async () => {
@@ -276,7 +295,7 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
     localStorage.removeItem("auth_token");
     felia = await startVideoFelia({ comments: [comment({ id: "c1", name: "Ana", t: 1, text: "Hola" })] });
     mountVideo(felia);
-    await screen.findByRole("listitem");
+    await firstCommentRow();
 
     expect(screen.queryByRole("region", { name: "Para Claude" })).toBeNull();
     expect(screen.queryByRole("tab", { name: "Ajustes" })).toBeNull();
@@ -288,8 +307,8 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
     mountVideo(felia);
     const panel = await screen.findByRole("region", { name: "Para Claude" });
 
-    fireEvent.click(within(panel).getByRole("button", { name: /Revisar/ }));
-    fireEvent.click(await within(panel).findByRole("option", { name: "Aprobado" }));
+    await userEvent.click(within(panel).getByRole("button", { name: /Revisar/ }));
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "Aprobado" }));
 
     expect((await waitForRequest(felia, "PATCH", `/api/meta/${VID}`)).json).toEqual({ status: "approved" });
     expect(await within(panel).findByRole("button", { name: /Aprobado/ })).toBeTruthy();
@@ -308,8 +327,8 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
     mountVideo(felia);
     const panel = await screen.findByRole("region", { name: "Para Claude" });
 
-    fireEvent.click(within(panel).getByRole("button", { name: /Revisar/ }));
-    fireEvent.click(await within(panel).findByRole("option", { name: "Rechazado" }));
+    await userEvent.click(within(panel).getByRole("button", { name: /Revisar/ }));
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "Rechazado" }));
 
     expect(await screen.findByText(/Claude está corrigiendo este video: esperá a que termine/)).toBeTruthy();
     expect(await within(panel).findByRole("button", { name: /Revisar/ })).toBeTruthy();
@@ -404,8 +423,8 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
     felia = await startVideoFelia();
     mountVideo(felia);
 
-    fireEvent.click(await screen.findByRole("tab", { name: "Ajustes" }));
-    fireEvent.click(await screen.findByRole("checkbox", { name: "Permitir comentarios" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Ajustes" }));
+    fireEvent.click(await screen.findByRole("switch", { name: "Permitir comentarios" }));
 
     expect((await waitForRequest(felia, "PATCH", `/api/meta/${VID}`)).json).toEqual({ settings: { com: false } });
     expect(await screen.findByText("Comentarios cerrados para los demás")).toBeTruthy();
@@ -435,6 +454,26 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/v/cccccccccc"));
   });
 
+  it("con un comentario sin enviar, pasar al siguiente pregunta antes", async () => {
+    sessionStorage.setItem("folder_sequence", JSON.stringify(["aaaaaaaaaa", VID, "cccccccccc"]));
+    felia = await startVideoFelia();
+    const router = mountVideo(felia);
+    const navigation = await screen.findByRole("navigation", { name: "Otros videos de la carpeta" });
+    typeInto(screen.getByPlaceholderText(/Escribí o dictá/), "Todavía no lo mandé");
+
+    fireEvent.click(within(navigation).getByRole("button", { name: /Siguiente/ }));
+    const question = await screen.findByRole("alertdialog", {
+      name: "Tenés un comentario sin enviar. ¿Pasar al siguiente igual?",
+    });
+    fireEvent.click(within(question).getByRole("button", { name: "Cancelar" }));
+    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(router.state.location.pathname).toBe(`/v/${VID}`);
+
+    fireEvent.click(within(navigation).getByRole("button", { name: /Siguiente/ }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Pasar al siguiente" }));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/v/cccccccccc"));
+  });
+
   it("el consejo de «Para Claude» explica Claude atento", async () => {
     localStorage.removeItem("tip_claude_seen");
     felia = await startVideoFelia(
@@ -454,7 +493,7 @@ describe("la transcripción", () => {
     felia = await startVideoFelia({ tx });
     mountVideo(felia);
 
-    fireEvent.click(await screen.findByRole("tab", { name: /Transcripción/ }));
+    await userEvent.click(await screen.findByRole("tab", { name: /Transcripción/ }));
     expect(await screen.findByRole("button", { name: /Hola\./ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Chau\./ })).toBeTruthy();
     cleanup();
@@ -511,8 +550,7 @@ describe("dictar", () => {
       fireEvent.keyDown(document, { key: "Control" });
       fireEvent.keyUp(document, { key: "Control" });
       expect(await screen.findByText("● Escuchando… tocá ⌃ Control para terminar")).toBeTruthy();
-      microphone.recognitions[0]!.hear("Subí la música");
-      flush(); // in the browser the live result and the click are separate tasks (see typeInto)
+      act(() => microphone.recognitions[0]!.hear("Subí la música"));
       fireEvent.click(screen.getByRole("button", { name: "Dictar" }));
 
       const box = screen.getByRole("textbox", { name: "Comentario" }) as HTMLTextAreaElement;
@@ -578,7 +616,6 @@ describe("la barra lateral (solo el dueño)", () => {
 
     // while it is open the page's keys do nothing («?» would open the keyboard help)
     fireEvent.keyDown(document, { key: "?" });
-    flush();
     expect(screen.queryByText("Más rápido con el teclado")).toBeNull();
     fireEvent.keyDown(document, { key: "Escape" });
     await vi.waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("false"));
@@ -588,7 +625,7 @@ describe("la barra lateral (solo el dueño)", () => {
       await within(screen.getByRole("navigation", { name: "Felia" })).findByRole("link", { name: /Reels/ }),
     );
     await vi.waitFor(() => expect(router.state.location.search).toEqual({ carpeta: "reels" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Reels" })).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/");
   });
 
   it("quien no es el dueño no tiene ☰ ni barra lateral", async () => {

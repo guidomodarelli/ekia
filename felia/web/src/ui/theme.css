@@ -20,10 +20,11 @@
  * The state variants the ReUI components use (shadcn's `tailwind.css`, copied: the `shadcn` package is only its CLI):
  * Radix marks `data-state="active"`, `data-state="checked"`, `data-orientation="horizontal"`…, and the components write
  * `data-active:`, `data-checked:`, `group-data-horizontal/tabs:`. Without these, the current tab has no line, a checked
- * box is not filled and the dialogs do not animate (tests/ui/theme-variants.test.ts).
+ * box is not filled, a sidebar row passing `data-active="false"` looks current and the dialogs do not animate
+ * (tests/ui/theme-variants.test.ts and tests/ui/state-variants.test.ts).
  */
 @custom-variant data-open {
-  &:where([data-state="open"]),
+  &:where([data-state="open"], [data-state="delayed-open"], [data-state="instant-open"]),
   &:where([data-open]:not([data-open="false"])) {
     @slot;
   }
@@ -63,6 +64,12 @@
   }
 }
 
+@custom-variant data-inset {
+  &:where([data-inset]:not([data-inset="false"])) {
+    @slot;
+  }
+}
+
 @custom-variant data-active {
   &:where([data-state="active"]),
   &:where([data-active]:not([data-active="false"])) {
@@ -71,13 +78,15 @@
 }
 
 @custom-variant data-horizontal {
-  &:where([data-orientation="horizontal"]) {
+  &:where([data-orientation="horizontal"]),
+  &:where([data-horizontal]:not([data-horizontal="false"])) {
     @slot;
   }
 }
 
 @custom-variant data-vertical {
-  &:where([data-orientation="vertical"]) {
+  &:where([data-orientation="vertical"]),
+  &:where([data-vertical]:not([data-vertical="false"])) {
     @slot;
   }
 }
@@ -97,6 +106,8 @@
   --color-brand-strong: var(--brand-strong);
   --color-brand-soft: var(--brand-soft);
   --color-record: var(--record);
+  --color-player-surface: var(--player-surface);
+  --color-player-accent: var(--player-accent);
 
   /* The four review statuses: the dot, and the chip's background and text */
   --color-status-review: var(--status-review);
@@ -160,6 +171,43 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+/* The shared pulses: a control that is recording, a mark that is set, something working in the background. */
+@theme {
+  --animate-recording-glow: recording-glow 1.2s infinite;
+  --animate-range-glow: range-glow 1.8s ease-in-out infinite;
+  --animate-working-pulse: working-pulse 2s ease-out infinite;
+
+  @keyframes recording-glow {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 rgba(229, 72, 77, 0.35);
+    }
+    50% {
+      box-shadow: 0 0 0 5px rgba(229, 72, 77, 0.18);
+    }
+  }
+  @keyframes range-glow {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 rgba(108, 88, 230, 0.35);
+    }
+    50% {
+      box-shadow:
+        0 0 0 5px rgba(108, 88, 230, 0.18),
+        0 0 14px rgba(108, 88, 230, 0.45);
+    }
+  }
+  @keyframes working-pulse {
+    0% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 45%, transparent);
+    }
+    70%,
+    100% {
+      box-shadow: 0 0 0 7px color-mix(in srgb, currentColor 0%, transparent);
+    }
+  }
+}
+
 :root {
   /* Felia's brand */
   --ink: #121215;
@@ -172,6 +220,9 @@
   --brand-strong: #5a46d6;
   --brand-soft: #eeecfd;
   --record: #e5484d;
+  /* what floats over a video (its menus, the pinned comment's box, the labels of its controls) and its played bar */
+  --player-surface: #19181d;
+  --player-accent: #8574ed;
 
   --status-review: #f59e0b;
   --status-review-soft: #fef3c7;
@@ -270,6 +321,12 @@
   :focus-visible {
     outline: 2px solid var(--color-ring);
     outline-offset: 1px;
+  }
+
+  /* a video filling the browser window («Llenar la ventana»: the class of player/fullscreen/dom-ports.ts): the page
+     under it does not scroll */
+  body.con-ventana-completa {
+    overflow: hidden;
   }
 
   .font-serif {

@@ -2,9 +2,9 @@
  * First-time tips, like Loom's: a bubble that points at ONE thing, a short title and one line, one button. Each one
  * shows once (remembered in this browser) and never two at a time. A floating surface over a dimmed page.
  */
-import { Show, createContext, createSignal, onSettled, useContext } from "solid-js";
-import type { JSX } from "@solidjs/web";
-import styles from "./help.module.css";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createStore } from "../state/store.ts";
+import { useStoreValue } from "../state/use-store-value.ts";
 
 /** A tip to show. */
 export interface CoachTip {
@@ -24,7 +24,7 @@ export interface Coach {
   isOpen(): boolean;
 }
 
-const CoachContext = createContext<Coach>();
+const CoachContext = createContext<Coach | null>(null);
 
 /** Space around the thing pointed at, the gap to the bubble and the margin to the window's edge, in px. */
 const RING_PADDING_PX = 8;
@@ -80,133 +80,163 @@ export function placeBubble(
   return { left: inside(left, view.width - bubble.width), top: inside(top, view.height - bubble.height), side };
 }
 
+/** Marks a tip as seen in this browser. */
+function rememberSeen(key: string): void {
+  try {
+    localStorage.setItem(key, "1");
+  } catch (saveError) {
+    console.warn(`video-page:coach no pudo guardar ${key}`, saveError);
+  }
+}
+
+/**
+ * Creates the page's coach: the tip showing now and the rules to show one.
+ *
+ * @returns the coach and the store with the tip on screen.
+ */
+function createCoach() {
+  const seenNow = new Set<string>();
+  const store = createStore<{ tip: CoachTip | null }>({ tip: null });
+  const seen = (key: string): boolean => seenNow.has(key) || storedSeen(key);
+  const markSeen = (key: string): void => {
+    seenNow.add(key);
+    rememberSeen(key);
+  };
+  const coach: Coach = {
+    show(next) {
+      if (store.get().tip || seen(next.key) || !isShown(next.target) || document.querySelector("[data-modal-open]"))
+        return false;
+      markSeen(next.key);
+      const rect = next.target.getBoundingClientRect();
+      if (rect.bottom < 70 || rect.top > innerHeight - 70) next.target.scrollIntoView?.({ block: "center" });
+      store.set({ tip: next });
+      return true;
+    },
+    seen,
+    markSeen,
+    isOpen: () => !!store.get().tip,
+  };
+  const close = (): void => {
+    const current = store.get().tip;
+    if (!current) return;
+    store.set({ tip: null });
+    current.onDone?.();
+  };
+  return { coach, store, close };
+}
+
+/**
+ * The bubble, its ring around what it points at and the dimmed page behind.
+ *
+ * @param props the tip and how to close it.
+ * @returns the layer.
+ */
+function CoachBubble({ tip, onClose }: { tip: CoachTip; onClose: () => void }) {
+  const bubbleRef = useRef<HTMLDivElement>(null);
+  const ringRef = useRef<HTMLDivElement>(null);
+  const arrowRef = useRef<HTMLElement>(null);
+  const okRef = useRef<HTMLButtonElement>(null);
+
+  useLayoutEffect(() => {
+    const position = (): void => {
+      const bubble = bubbleRef.current;
+      const ring = ringRef.current;
+      const arrow = arrowRef.current;
+      if (!bubble || !ring || !arrow) return;
+      const rect = tip.target.getBoundingClientRect();
+      Object.assign(ring.style, {
+        left: `${rect.left - RING_PADDING_PX}px`,
+        top: `${rect.top - RING_PADDING_PX}px`,
+        width: `${rect.width + 2 * RING_PADDING_PX}px`,
+        height: `${rect.height + 2 * RING_PADDING_PX}px`,
+      });
+      const place = placeBubble(
+        rect,
+        { width: bubble.offsetWidth, height: bubble.offsetHeight },
+        { width: innerWidth, height: innerHeight },
+      );
+      bubble.style.left = `${place.left}px`;
+      bubble.style.top = `${place.top}px`;
+      arrow.hidden = !place.side;
+      Object.assign(arrow.style, { left: "", right: "", top: "", bottom: "" });
+      if (place.side === "r" || place.side === "l") {
+        arrow.style.top = `${clamp(rect.top + rect.height / 2 - place.top - 7, 22, bubble.offsetHeight - 36)}px`;
+        arrow.style[place.side === "r" ? "left" : "right"] = "-6px";
+      } else if (place.side) {
+        arrow.style.left = `${clamp(rect.left + rect.width / 2 - place.left - 7, 22, bubble.offsetWidth - 36)}px`;
+        arrow.style[place.side === "b" ? "top" : "bottom"] = "-6px";
+      }
+    };
+    position();
+    okRef.current?.focus({ preventScroll: true });
+    addEventListener("resize", position);
+    addEventListener("scroll", position, true);
+    return () => {
+      removeEventListener("resize", position);
+      removeEventListener("scroll", position, true);
+    };
+  }, [tip]);
+
+  return (
+    <>
+      <div className="fixed inset-0 z-(--layer-modal)" onClick={onClose} />
+      <div
+        ref={ringRef}
+        className="pointer-events-none fixed z-(--layer-modal) rounded-2xl shadow-[0_0_0_3px_var(--paper),0_0_0_9999px_rgba(18,18,21,0.42)] transition-[left,top,width,height] duration-200 motion-reduce:transition-none"
+      />
+      <div
+        ref={bubbleRef}
+        role="dialog"
+        aria-modal="false"
+        aria-labelledby="video-coach-title"
+        className="fixed z-(--layer-modal) w-[min(300px,calc(100vw-32px))] animate-in rounded-[20px] bg-ink px-7 pt-[30px] pb-[26px] text-paper shadow-[0_24px_60px_rgba(0,0,0,0.35)] duration-200 fade-in-0 slide-in-from-bottom-1.5 motion-reduce:animate-none"
+      >
+        <i ref={arrowRef} className="absolute size-3.5 rotate-45 rounded-[3px] bg-ink" />
+        <h2 id="video-coach-title" className="m-0 text-[29px] leading-[1.15] font-normal tracking-[-0.01em]">
+          {tip.title}
+        </h2>
+        {tip.text ? <p className="mt-3 mb-0 text-[15px] leading-normal text-paper/72">{tip.text}</p> : null}
+        <button
+          ref={okRef}
+          type="button"
+          className="mt-7 block h-[46px] w-full cursor-pointer rounded-xl border-0 bg-paper text-[15px] font-semibold text-ink hover:bg-white focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-paper/55"
+          onClick={onClose}
+        >
+          Entendido
+        </button>
+      </div>
+    </>
+  );
+}
+
 /**
  * The tips' layer and the context the page's pieces use to show one.
  *
  * @param props the page.
  * @returns the page with the layer.
  */
-export function CoachProvider(props: { children: JSX.Element }): JSX.Element {
-  const seenNow = new Set<string>();
-  const [tip, setTip] = createSignal<CoachTip | null>(null);
-  let bubble: HTMLDivElement | undefined;
-  let ring: HTMLDivElement | undefined;
-  let arrow: HTMLElement | undefined;
-  let okButton: HTMLButtonElement | undefined;
+export function CoachProvider({ children }: { children: ReactNode }) {
+  const [{ coach, store, close }] = useState(createCoach);
+  const tip = useStoreValue(store, (state) => state.tip);
 
-  const seen = (key: string): boolean => seenNow.has(key) || storedSeen(key);
-  const markSeen = (key: string): void => {
-    seenNow.add(key);
-    try {
-      localStorage.setItem(key, "1");
-    } catch (saveError) {
-      console.warn(`video-page:coach no pudo guardar ${key}`, saveError);
-    }
-  };
-
-  const position = (): void => {
-    const current = tip();
-    if (!current || !bubble || !ring || !arrow) return;
-    const rect = current.target.getBoundingClientRect();
-    Object.assign(ring.style, {
-      left: `${rect.left - RING_PADDING_PX}px`,
-      top: `${rect.top - RING_PADDING_PX}px`,
-      width: `${rect.width + 2 * RING_PADDING_PX}px`,
-      height: `${rect.height + 2 * RING_PADDING_PX}px`,
-    });
-    const place = placeBubble(
-      rect,
-      { width: bubble.offsetWidth, height: bubble.offsetHeight },
-      { width: innerWidth, height: innerHeight },
-    );
-    bubble.style.left = `${place.left}px`;
-    bubble.style.top = `${place.top}px`;
-    arrow.hidden = !place.side;
-    Object.assign(arrow.style, { left: "", right: "", top: "", bottom: "" });
-    if (place.side === "r" || place.side === "l") {
-      arrow.style.top = `${clamp(rect.top + rect.height / 2 - place.top - 7, 22, bubble.offsetHeight - 36)}px`;
-      arrow.style[place.side === "r" ? "left" : "right"] = "-6px";
-    } else if (place.side) {
-      arrow.style.left = `${clamp(rect.left + rect.width / 2 - place.left - 7, 22, bubble.offsetWidth - 36)}px`;
-      arrow.style[place.side === "b" ? "top" : "bottom"] = "-6px";
-    }
-  };
-
-  const close = (): void => {
-    const current = tip();
-    if (!current) return;
-    setTip(null);
-    current.onDone?.();
-  };
-
-  const coach: Coach = {
-    show(next) {
-      if (tip() || seen(next.key) || !isShown(next.target) || document.querySelector("[data-modal-open]")) return false;
-      markSeen(next.key);
-      const rect = next.target.getBoundingClientRect();
-      if (rect.bottom < 70 || rect.top > innerHeight - 70) next.target.scrollIntoView?.({ block: "center" });
-      setTip(next);
-      requestAnimationFrame(() => {
-        position();
-        okButton?.focus({ preventScroll: true });
-      });
-      return true;
-    },
-    seen,
-    markSeen,
-    isOpen: () => !!tip(),
-  };
-
-  /** Esc, Enter or the space bar close the tip (before the page's keys hear them). */
-  const onKey = (event: KeyboardEvent): void => {
-    if (!tip()) return;
-    if (event.key === "Escape" || event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      close();
-    }
-  };
-
-  onSettled(() => {
-    document.addEventListener("keydown", onKey, true);
-    addEventListener("resize", position);
-    addEventListener("scroll", position, true);
-    return () => {
-      document.removeEventListener("keydown", onKey, true);
-      removeEventListener("resize", position);
-      removeEventListener("scroll", position, true);
+  useEffect(() => {
+    /** Esc, Enter or the space bar close the tip (before the page's keys hear them). */
+    const onKey = (event: KeyboardEvent): void => {
+      if (!store.get().tip) return;
+      if (event.key === "Escape" || event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        close();
+      }
     };
-  });
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [store, close]);
 
   return (
     <CoachContext value={coach}>
-      {props.children}
-      <Show when={tip()}>
-        {(current) => (
-          <>
-            <div class={styles.coachBackdrop} onClick={close} />
-            <div class={styles.coachRing} ref={(element) => (ring = element)} />
-            <div
-              class={styles.coach}
-              ref={(element) => (bubble = element)}
-              role="dialog"
-              aria-modal="false"
-              aria-labelledby="video-coach-title"
-            >
-              <i class={styles.coachArrow} ref={(element) => (arrow = element)} />
-              <h2 id="video-coach-title" class={styles.coachTitle}>
-                {current().title}
-              </h2>
-              <Show when={current().text}>
-                <p class={styles.coachText}>{current().text}</p>
-              </Show>
-              <button type="button" class={styles.coachOk} ref={(element) => (okButton = element)} onClick={close}>
-                Entendido
-              </button>
-            </div>
-          </>
-        )}
-      </Show>
+      {children}
+      {tip ? <CoachBubble tip={tip} onClose={close} /> : null}
     </CoachContext>
   );
 }
@@ -215,7 +245,10 @@ export function CoachProvider(props: { children: JSX.Element }): JSX.Element {
  * The page's tips.
  *
  * @returns the coach {@link CoachProvider} created.
+ * @throws when used outside the provider.
  */
 export function useCoach(): Coach {
-  return useContext(CoachContext);
+  const coach = useContext(CoachContext);
+  if (!coach) throw new Error("useCoach: falta <CoachProvider> (lo pone la página del video)");
+  return coach;
 }

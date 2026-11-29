@@ -3,18 +3,15 @@
  * exists, with the video's title and link preview in the `<head>` (`videoHead` in `_worker.js`). The page loads the
  * meta, creates the state of that video and mounts again when the address goes to another video.
  */
-import { useQuery } from "@tanstack/solid-query";
-import { Link, createRoute } from "@tanstack/solid-router";
-import { Match, Show, Switch } from "solid-js";
-import type { JSX } from "@solidjs/web";
+import { useQuery } from "@tanstack/react-query";
+import { Link, createRoute } from "@tanstack/react-router";
 import { useApi } from "../../api/api-context.tsx";
 import { videoMetaQuery } from "../../api/queries/video.ts";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
+import { Button } from "../../../ui/button.tsx";
 import { rootRoute } from "../root.tsx";
-import type { VideoMeta } from "./model/video-meta.ts";
-import { ReviewContext, createReview } from "./state/review-context.ts";
+import { ReviewProvider } from "./state/review-context.tsx";
 import { VideoPage } from "./video-page.tsx";
-import styles from "./video-page.module.css";
 
 /**
  * Loads the video's meta and, once it is there, mounts its page.
@@ -22,42 +19,29 @@ import styles from "./video-page.module.css";
  * @param props the video id of the address.
  * @returns the page, what is loading, or the error.
  */
-function VideoLoader(props: { vid: string }): JSX.Element {
-  const api = useApi();
-  const meta = useQuery(() => videoMetaQuery(api, props.vid));
+function VideoLoader({ vid }: { vid: string }) {
+  const meta = useQuery(videoMetaQuery(useApi(), vid));
+  if (meta.isPending) return <p className="m-0 px-4 py-8 text-[15px] text-muted-foreground">Cargando el video…</p>;
+  if (meta.isError)
+    return (
+      <main className="mx-auto flex max-w-[640px] flex-col items-start gap-3 px-4 py-10">
+        <ApiErrorNotice title="No se pudo cargar el video." error={meta.error} onRetry={() => void meta.refetch()} />
+        <Button asChild>
+          <Link to="/">Ir a la biblioteca</Link>
+        </Button>
+      </main>
+    );
   return (
-    <Switch>
-      <Match when={meta.isPending}>
-        <p class={styles.loading}>Cargando el video…</p>
-      </Match>
-      <Match when={meta.isError}>
-        <main class={styles.failure}>
-          <ApiErrorNotice title="No se pudo cargar el video." error={meta.error} onRetry={() => meta.refetch()} />
-          <Link to="/" class="btn-line">
-            Ir a la biblioteca
-          </Link>
-        </main>
-      </Match>
-      <Match when={meta.isSuccess}>
-        <Show when={props.vid} keyed>
-          {(vid) => (
-            <ReviewContext value={createReview(vid, () => meta.data as VideoMeta, api)}>
-              <VideoPage />
-            </ReviewContext>
-          )}
-        </Show>
-      </Match>
-    </Switch>
+    <ReviewProvider vid={vid}>
+      <VideoPage />
+    </ReviewProvider>
   );
 }
 
-function VideoRoutePage(): JSX.Element {
-  const params = videoRoute.useParams();
-  return (
-    <Show when={params().id} keyed>
-      {(vid) => <VideoLoader vid={vid} />}
-    </Show>
-  );
+function VideoRoutePage() {
+  const { id } = videoRoute.useParams();
+  // another video is another page: its state starts over
+  return <VideoLoader key={id} vid={id} />;
 }
 
 export const videoRoute = createRoute({

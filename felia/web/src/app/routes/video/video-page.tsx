@@ -1,32 +1,35 @@
 /**
  * The page of one video, like Frame.io: tools | video | panel, without page scroll on the computer. Under the video,
- * the people's legend (two or more), the timecode, the loop and the shortcuts; on the right «Para Claude» (owner) and
- * the tabs Comentarios · Transcripción · Ajustes. It handles the keyboard, the first-time tips and the toasts.
+ * the people's legend (two or more), the loop and the shortcuts; on the right «Para Claude» (owner) and the tabs
+ * Comentarios · Transcripción · Ajustes. It handles the keyboard and the first-time tips. No cards: the panel is a
+ * column separated from the video by space and a thin line; the comments are rows.
  */
-import { For, Match, Show, Switch, createMemo, onSettled } from "solid-js";
-import type { JSX } from "@solidjs/web";
+import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, type ReactNode } from "react";
+import { Settings } from "lucide-react";
+import { cn } from "cn";
 import { canAskAttentive } from "../../../comun/attentive-status.ts";
-import { useAttentiveResponse } from "../../components/claude-attentive-dock.tsx";
+import { useAttentiveStore } from "../../components/claude-attentive-dock.tsx";
+import { SidebarPanelLayout } from "../../components/sidebar-layout.tsx";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../ui/tabs.tsx";
 import { ClaudePanel } from "./claude/claude-panel.tsx";
 import { CommentList } from "./comments/comment-list.tsx";
 import { Composer } from "./comments/composer.tsx";
 import { cycleVerdict, markIn, markOut } from "./comments/draft-actions.ts";
 import { TOOLS_TIP_KEY, ToolRail, takeTool, undoDraft } from "./drawing/tool-rail.tsx";
-import { VideoHeader } from "./header/video-header.tsx";
 import { EditableTitle } from "./header/editable-title.tsx";
-import { CoachProvider, useCoach } from "./help/coach.tsx";
+import { VideoHeader } from "./header/video-header.tsx";
+import { CoachProvider, useCoach, type Coach } from "./help/coach.tsx";
 import { ShortcutsDialog } from "./help/shortcuts-dialog.tsx";
-import { Toasts } from "./help/toasts.tsx";
 import { shortcutFor } from "./model/shortcuts.ts";
 import { timecode } from "./model/time.ts";
-import { INK_COLOR, colorForName, shareSettings } from "./model/video-meta.ts";
+import { INK_COLOR, colorForName } from "./model/video-meta.ts";
 import { VideoPlayer } from "./player/video-player.tsx";
 import { SettingsPane } from "./settings/settings-pane.tsx";
-import { createFolderNavigation, type FolderNavigation } from "./state/folder-navigation.ts";
-import { useReview, type PanelTab } from "./state/review-context.ts";
+import type { PanelTab, Review } from "./state/review.ts";
+import { useReview, useReviewValue, useVideoMeta } from "./state/review-context.tsx";
+import { useFolderNavigation, type FolderNavigation } from "./state/use-folder-navigation.ts";
 import { TranscriptPane } from "./transcript/transcript-pane.tsx";
-import styles from "./video-page.module.css";
-import { ariaFlag } from "./model/aria.ts";
 
 /** The first-time tip of «Para Claude». */
 const CLAUDE_TIP_KEY = "tip_claude_seen";
@@ -42,36 +45,90 @@ const NEW_VIDEO_PARAM = "nuevo";
  *
  * @returns the legend, or nothing.
  */
-function PeopleLegend(): JSX.Element {
+function PeopleLegend() {
   const review = useReview();
-  const people = createMemo(() => {
-    const names = [...new Set((review.meta().comments ?? []).map((comment) => comment.name))];
-    const me = review.name().trim();
-    if (review.draft.tin != null && me && !names.includes(me)) names.push(me);
-    return names;
-  });
-  const colorOf = (name: string): string =>
-    review.meta().colors?.[name.trim().toLowerCase()] ??
-    (name === review.name().trim() ? colorForName(review.meta(), name, review.ownerName) : INK_COLOR);
+  const { meta } = useVideoMeta();
+  const name = useReviewValue((state) => state.name);
+  const tin = useReviewValue((state) => state.draft.tin);
+  const hiddenPeople = useReviewValue((state) => state.hiddenPeople);
+  const people = [...new Set((meta.comments ?? []).map((comment) => comment.name))];
+  const me = name.trim();
+  if (tin != null && me && !people.includes(me)) people.push(me);
+  if (people.length < 2) return null;
+  const colorOf = (person: string): string =>
+    meta.colors?.[person.trim().toLowerCase()] ??
+    (person === me ? colorForName(meta, person, review.ownerName) : INK_COLOR);
   return (
-    <Show when={people().length >= 2}>
-      <div class={styles.legend} role="group" aria-label="Personas">
-        <For each={people()}>
-          {(person) => (
-            <button
-              type="button"
-              class={{ [styles.legendOff ?? ""]: review.hiddenPeople().has(person) }}
-              aria-pressed={ariaFlag(!review.hiddenPeople().has(person))}
-              title={`Mostrar u ocultar los comentarios de ${person}`}
-              onClick={() => review.togglePerson(person)}
-            >
-              <i style={{ background: colorOf(person) }} aria-hidden="true" />
-              <span>{person}</span>
-            </button>
+    <div
+      role="group"
+      aria-label="Personas"
+      className="mb-[5px] flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] font-medium text-muted-foreground"
+    >
+      {people.map((person) => (
+        <button
+          key={person}
+          type="button"
+          aria-pressed={!hiddenPeople.has(person)}
+          title={`Mostrar u ocultar los comentarios de ${person}`}
+          className={cn(
+            "flex cursor-pointer items-center gap-[5px] border-0 bg-transparent p-0 text-inherit opacity-90",
+            hiddenPeople.has(person) && "opacity-35",
           )}
-        </For>
-      </div>
-    </Show>
+          onClick={() => review.togglePerson(person)}
+        >
+          <i className="inline-block size-2 rounded-full" style={{ background: colorOf(person) }} aria-hidden="true" />
+          <span>{person}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The loop under the video: what repeats, and how to stop it.
+ *
+ * @returns the line, or nothing without a loop.
+ */
+function LoopLine() {
+  const review = useReview();
+  const { fps } = useVideoMeta();
+  const loop = useReviewValue((state) => state.loop);
+  if (!loop) return null;
+  return (
+    <div role="status" className="mt-2 flex w-full items-center gap-3 rounded-md bg-brand px-3 py-2 text-sm text-white">
+      <span aria-hidden="true">↻</span>
+      <span>
+        Repitiendo{" "}
+        <b className="tabular-nums">
+          {timecode(loop.from, fps)} → {timecode(loop.to, fps)}
+        </b>{" "}
+        en loop
+      </span>
+      <button
+        type="button"
+        className="ml-auto cursor-pointer rounded border-0 bg-white/20 px-2.5 py-1 text-xs font-medium text-white hover:bg-white/30"
+        onClick={() => {
+          review.stopLoop();
+          review.playback.pause();
+        }}
+      >
+        Detener
+      </button>
+    </div>
+  );
+}
+
+/**
+ * One of the panel's panes: the whole height left, and hidden (still mounted) while another tab shows.
+ *
+ * @param props the tab it belongs to, whether it is showing and its content.
+ * @returns the pane.
+ */
+function PanelPane({ value, shown, children }: { value: PanelTab; shown: boolean; children: ReactNode }) {
+  return (
+    <TabsContent value={value} forceMount hidden={!shown} className="flex min-h-0 flex-1 flex-col outline-none">
+      {children}
+    </TabsContent>
   );
 }
 
@@ -80,136 +137,111 @@ function PeopleLegend(): JSX.Element {
  *
  * @returns the tabs.
  */
-function PanelTabs(): JSX.Element {
+function PanelTabs() {
   const review = useReview();
-  const counts = createMemo(() => (review.meta().comments ?? []).length);
-  const transcriptVisible = createMemo(() => {
-    const done = review.meta().tx?.status === "done";
-    return review.isOwner || (shareSettings(review.meta()).tx && done);
-  });
-  const current = createMemo<PanelTab>(() => {
-    const tab = review.tab();
-    if (tab === "transcript" && !transcriptVisible()) return "comments";
-    if (tab === "settings" && !review.isOwner) return "comments";
-    return tab;
-  });
-  const tabs = createMemo(() => [
-    { id: "comments" as const, shown: true },
-    { id: "transcript" as const, shown: transcriptVisible() },
-    { id: "settings" as const, shown: review.isOwner },
-  ]);
+  const { meta, settings, canComment } = useVideoMeta();
+  const tab = useReviewValue((state) => state.tab);
+  const count = (meta.comments ?? []).length;
+  const transcriptVisible = review.isOwner || (settings.tx && meta.tx?.status === "done");
+  let current = tab;
+  if (tab === "transcript" && !transcriptVisible) current = "comments";
+  if (tab === "settings" && !review.isOwner) current = "comments";
+  const tabClass = "h-auto gap-[7px] px-3 py-2.5 font-medium whitespace-nowrap";
 
   return (
-    <>
-      <div class={styles.tabs} role="tablist" aria-label="Panel del video">
-        <For each={tabs().filter((tab) => tab.shown)}>
-          {(tab) => (
-            <button
-              type="button"
-              role="tab"
-              id={`video-tab-${tab.id}`}
-              aria-controls={`video-pane-${tab.id}`}
-              aria-selected={ariaFlag(current() === tab.id)}
-              aria-label={tab.id === "settings" ? "Ajustes" : undefined}
-              title={tab.id === "settings" ? "Ajustes" : undefined}
-              class={[
-                styles.tab,
-                { [styles.tabOn ?? ""]: current() === tab.id, [styles.tabIcon ?? ""]: tab.id === "settings" },
-              ]}
-              onClick={() => review.setTab(tab.id)}
-            >
-              <Switch>
-                <Match when={tab.id === "comments"}>
-                  Comentarios
-                  <Show when={counts()}>
-                    <span class={styles.tabCount}>{counts()}</span>
-                  </Show>
-                </Match>
-                <Match when={tab.id === "transcript"}>
-                  Transcripción
-                  <Show when={review.isOwner && !review.settings().tx}>
-                    <span class={styles.tabOff} title="Oculta para los demás">
-                      oculta
-                    </span>
-                  </Show>
-                </Match>
-                <Match when={tab.id === "settings"}>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                    <circle cx="12" cy="12" r="3" />
-                    <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
-                  </svg>
-                </Match>
-              </Switch>
-            </button>
-          )}
-        </For>
-      </div>
-      <div
-        class={styles.pane}
-        id="video-pane-comments"
-        role="tabpanel"
-        aria-labelledby="video-tab-comments"
-        hidden={current() !== "comments"}
-      >
-        <div class={styles.commentsScroll}>
+    <Tabs
+      value={current}
+      onValueChange={(value) => review.setTab(value as PanelTab)}
+      className="flex min-h-0 flex-1 flex-col"
+    >
+      <TabsList aria-label="Panel del video" className="mt-4 flex-none gap-1">
+        <TabsTrigger value="comments" className={tabClass}>
+          Comentarios
+          {count ? (
+            <span className="rounded-full bg-line-soft px-[7px] py-px text-[11px] font-medium text-ink-soft">
+              {count}
+            </span>
+          ) : null}
+        </TabsTrigger>
+        {transcriptVisible ? (
+          <TabsTrigger value="transcript" className={tabClass}>
+            Transcripción
+            {review.isOwner && !settings.tx ? (
+              <span
+                title="Oculta para los demás"
+                className="rounded-[5px] bg-line-soft px-1.5 py-px text-[10px] font-medium text-ink-mute"
+              >
+                oculta
+              </span>
+            ) : null}
+          </TabsTrigger>
+        ) : null}
+        {review.isOwner ? (
+          <TabsTrigger value="settings" aria-label="Ajustes" title="Ajustes" className={cn(tabClass, "ml-auto px-2")}>
+            <Settings aria-hidden="true" className="size-[18px]" />
+          </TabsTrigger>
+        ) : null}
+      </TabsList>
+      <PanelPane value="comments" shown={current === "comments"}>
+        <div className="min-h-[120px] overflow-y-auto overscroll-contain max-lg:max-h-[60svh] lg:flex-1">
           <CommentList />
         </div>
-        <Show when={review.canComment()} fallback={<p class={styles.closed}>Los comentarios están cerrados</p>}>
+        {canComment ? (
           <Composer />
-        </Show>
-      </div>
-      <Show when={transcriptVisible()}>
-        <div
-          class={styles.pane}
-          id="video-pane-transcript"
-          role="tabpanel"
-          aria-labelledby="video-tab-transcript"
-          hidden={current() !== "transcript"}
-        >
-          <TranscriptPane active={current() === "transcript"} />
-        </div>
-      </Show>
-      <Show when={review.isOwner && current() === "settings"}>
-        <div class={styles.pane} id="video-pane-settings" role="tabpanel" aria-labelledby="video-tab-settings">
+        ) : (
+          <p className="m-0 flex-none border-t border-line py-[22px] text-center text-sm text-ink-mute">
+            Los comentarios están cerrados
+          </p>
+        )}
+      </PanelPane>
+      {transcriptVisible ? (
+        <PanelPane value="transcript" shown={current === "transcript"}>
+          <TranscriptPane active={current === "transcript"} />
+        </PanelPane>
+      ) : null}
+      {review.isOwner && current === "settings" ? (
+        <TabsContent value="settings" className="flex min-h-0 flex-1 flex-col outline-none">
           <SettingsPane />
-        </div>
-      </Show>
-    </>
+        </TabsContent>
+      ) : null}
+    </Tabs>
   );
+}
+
+/**
+ * Whether an element takes typing (the shortcuts would steal its letters).
+ *
+ * @param element the focused element, or the one the key went to.
+ * @returns whether it is a text field, a select or editable text.
+ */
+function isTextField(element: EventTarget | null): boolean {
+  if (!(element instanceof HTMLElement)) return false;
+  return /^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName) || element.isContentEditable;
 }
 
 /**
  * The page's keyboard: the shortcuts of the help, outside the text fields and with no window open.
  *
+ * @param review the page's state.
+ * @param coach the page's tips.
  * @param navigation the navigation between the folder's videos.
  * @returns how to stop listening.
  */
-function listenToKeyboard(
-  review: ReturnType<typeof useReview>,
-  coach: ReturnType<typeof useCoach>,
-  navigation: FolderNavigation,
-): () => void {
+function listenToKeyboard(review: Review, coach: Coach, navigation: FolderNavigation): () => void {
   const onKey = (event: KeyboardEvent): void => {
-    if (review.shortcutsOpen()) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        review.setShortcutsOpen(false);
-      } else if (event.key === "Tab") event.preventDefault();
-      return;
-    }
     if (document.querySelector("[data-modal-open]") || coach.isOpen()) return;
-    const active = document.activeElement as HTMLElement | null;
-    if (active && (/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) || active.isContentEditable)) return;
+    if (isTextField(document.activeElement) || isTextField(event.target)) return;
     const shortcut = shortcutFor(event, review.canComment());
     if (!shortcut) return;
+    const { playback } = review;
     switch (shortcut.action) {
       case "escape":
-        if (review.tool()) review.chooseTool(null);
-        else if (!event.defaultPrevented && review.fullscreen()?.exitWindowOnEscape()) event.preventDefault();
+        if (review.state().tool) review.chooseTool(null);
+        else if (!event.defaultPrevented && review.state().fullscreen?.exitWindowOnEscape()) event.preventDefault();
         return;
       case "navigate":
         event.preventDefault();
-        navigation.go(shortcut.direction);
+        void navigation.go(shortcut.direction);
         return;
       case "undo":
         event.preventDefault();
@@ -235,29 +267,29 @@ function listenToKeyboard(
       case "playPause":
         event.preventDefault();
         review.uncover();
-        review.playback.playPauseKey();
+        playback.playPauseKey();
         return;
       case "mute":
         event.preventDefault();
-        review.playback.toggleMute();
+        playback.toggleMute();
         return;
       case "fillWindow":
         event.preventDefault();
-        void review.fullscreen()?.toggleWindow();
+        void review.state().fullscreen?.toggleWindow();
         return;
       case "shuttle":
         event.preventDefault();
         review.uncover();
-        review.playback.shuttleStep(shortcut.direction);
+        playback.shuttleStep(shortcut.direction);
         return;
       case "frame":
         event.preventDefault();
         review.uncover();
-        review.playback.stepFrame(shortcut.direction, review.fps());
+        playback.stepFrame(shortcut.direction, review.fps());
         return;
       case "togglePlay":
         event.preventDefault();
-        review.playback.togglePlay();
+        playback.togglePlay();
         return;
     }
   };
@@ -265,125 +297,119 @@ function listenToKeyboard(
   return () => document.removeEventListener("keydown", onKey);
 }
 
-function PageBody(): JSX.Element {
+function PageBody() {
   const review = useReview();
   const coach = useCoach();
-  const attentive = useAttentiveResponse();
-  const navigation = createFolderNavigation(review);
-  let rail: HTMLElement | undefined;
-  let claudePanel: HTMLElement | undefined;
+  const attentiveStore = useAttentiveStore();
+  const { canComment } = useVideoMeta();
+  const shortcutsOpen = useReviewValue((state) => state.shortcutsOpen);
+  const navigation = useFolderNavigation(review);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const railRef = useRef<HTMLElement>(null);
+  const claudePanelRef = useRef<HTMLElement>(null);
+  const isNewVideo = !!(location.search as Record<string, unknown>)[NEW_VIDEO_PARAM];
 
-  const nextTip = (): void => void setTimeout(showTips, NEXT_TIP_DELAY_MS);
-  const showTips = (): void => {
-    if (
-      review.canComment() &&
-      rail &&
-      coach.show({
-        key: TOOLS_TIP_KEY,
-        target: rail,
-        title: "Pausá y dibujá encima",
-        text: "Marcá en el video lo que querés cambiar.",
-        onDone: nextTip,
-      })
-    )
-      return;
-    if (review.isOwner && claudePanel)
-      coach.show({
-        key: CLAUDE_TIP_KEY,
-        target: claudePanel,
-        title: "Esto es para Claude",
-        text: canAskAttentive(attentive())
-          ? "Elegí la skill y, cuando termines de comentar, tocá «Hacer de nuevo con Claude atento»: Claude lo corrige solo."
-          : "Elegí la skill. Con Claude atento prendido, «Hacer de nuevo con Claude atento» se lo pasa solo; si no, copiá el feedback.",
-      });
-  };
+  useEffect(() => listenToKeyboard(review, coach, navigation), [review, coach, navigation]);
 
-  onSettled(() => {
-    const stopKeyboard = listenToKeyboard(review, coach, navigation);
-    const tipTimer = setTimeout(showTips, FIRST_TIP_DELAY_MS);
-    const params = new URLSearchParams(location.search);
-    if (params.get(NEW_VIDEO_PARAM)) {
-      review.toast("¡Listo! El link ya está copiado");
-      history.replaceState(history.state, "", location.pathname);
-    }
-    return () => {
-      stopKeyboard();
-      clearTimeout(tipTimer);
+  // the first-time tips: drawing first, then «Para Claude»
+  useEffect(() => {
+    let tipTimer = 0;
+    const showTips = (): void => {
+      const rail = railRef.current;
+      if (
+        review.canComment() &&
+        rail &&
+        coach.show({
+          key: TOOLS_TIP_KEY,
+          target: rail,
+          title: "Pausá y dibujá encima",
+          text: "Marcá en el video lo que querés cambiar.",
+          onDone: () => {
+            tipTimer = window.setTimeout(showTips, NEXT_TIP_DELAY_MS);
+          },
+        })
+      )
+        return;
+      const claudePanel = claudePanelRef.current;
+      if (review.isOwner && claudePanel)
+        coach.show({
+          key: CLAUDE_TIP_KEY,
+          target: claudePanel,
+          title: "Esto es para Claude",
+          text: canAskAttentive(attentiveStore.get())
+            ? "Elegí la skill y, cuando termines de comentar, tocá «Hacer de nuevo con Claude atento»: Claude lo corrige solo."
+            : "Elegí la skill. Con Claude atento prendido, «Hacer de nuevo con Claude atento» se lo pasa solo; si no, copiá el feedback.",
+        });
     };
-  });
+    tipTimer = window.setTimeout(showTips, FIRST_TIP_DELAY_MS);
+    return () => clearTimeout(tipTimer);
+  }, [review, coach, attentiveStore]);
+
+  // after an upload the library opens the video with ?nuevo=1: the link is already copied
+  useEffect(() => {
+    if (!isNewVideo) return;
+    review.toast("¡Listo! El link ya está copiado");
+    void navigate({ to: "/v/$id", params: { id: review.vid }, replace: true });
+  }, [isNewVideo, review, navigate]);
 
   return (
-    <div class={styles.page}>
+    <div className="flex min-h-svh flex-col lg:h-svh lg:min-h-0">
       <VideoHeader />
-      <div class={styles.work}>
-        <div class={styles.titleRow}>
+      <div className="flex flex-col px-4 pt-4 lg:mx-auto lg:box-border lg:grid lg:min-h-0 lg:w-full lg:max-w-[1900px] lg:flex-1 lg:grid-cols-[44px_minmax(0,1fr)_360px] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-[22px] lg:gap-y-3.5 lg:py-3.5 lg:pr-[22px] lg:pl-[18px]">
+        <div className="mb-2.5 flex min-w-0 items-center lg:col-[1/3] lg:row-1 lg:mb-0">
           <EditableTitle />
         </div>
-        <Show when={review.canComment()}>
-          <div class={styles.railPlace}>
-            <ToolRail onHelp={() => review.setShortcutsOpen(true)} ref={(element) => (rail = element)} />
+        {canComment ? (
+          <div className="order-2 mt-3 lg:col-1 lg:row-2 lg:mt-0">
+            <ToolRail onHelp={() => review.setShortcutsOpen(true)} ref={railRef} />
           </div>
-        </Show>
-        <div class={styles.center}>
+        ) : null}
+        <div className="order-1 flex min-w-0 flex-col items-center lg:col-2 lg:row-2 lg:min-h-0">
           <VideoPlayer />
-          <div class={styles.underVideo}>
+          <div className="mt-2.5 w-full max-w-full">
             <PeopleLegend />
           </div>
-          <Show when={review.loop()}>
-            {(loop) => (
-              <div class={styles.loop} role="status">
-                <span aria-hidden="true">↻</span>
-                <span>
-                  Repitiendo{" "}
-                  <b>
-                    {timecode(loop().from, review.fps())} → {timecode(loop().to, review.fps())}
-                  </b>{" "}
-                  en loop
-                </span>
-                <button
-                  type="button"
-                  class={styles.loopStop}
-                  onClick={() => {
-                    review.stopLoop();
-                    review.playback.pause();
-                  }}
-                >
-                  Detener
-                </button>
-              </div>
-            )}
-          </Show>
-          <Show when={review.canComment()}>
-            <p class={styles.shortcutsHint}>
-              <span>Q entrada</span> · <span>E salida</span> · <span>W bien/mal</span> · <span>A S D</span> ·{" "}
-              <span>? atajos</span>
+          <LoopLine />
+          {canComment ? (
+            <p className="mx-0 mt-1.5 mb-0 hidden self-stretch px-2 text-center text-[11px] leading-4 text-balance text-ink-mute md:block">
+              <span className="whitespace-nowrap">Q entrada</span> · <span className="whitespace-nowrap">E salida</span>{" "}
+              · <span className="whitespace-nowrap">W bien/mal</span> · <span className="whitespace-nowrap">A S D</span>{" "}
+              · <span className="whitespace-nowrap">? atajos</span>
             </p>
-          </Show>
+          ) : null}
         </div>
-        <aside class={[styles.side, { [styles.sideClosed ?? ""]: !review.canComment() }]}>
-          <Show when={review.isOwner}>
-            <ClaudePanel navigation={navigation} ref={(element) => (claudePanel = element)} />
-          </Show>
+        <aside className="order-3 mt-6 flex min-w-0 flex-col border-t border-line pt-5 lg:col-3 lg:row-[1/3] lg:mt-0 lg:min-h-0 lg:border-t-0 lg:border-l lg:pt-0.5 lg:pl-[22px]">
+          {review.isOwner ? <ClaudePanel navigation={navigation} ref={claudePanelRef} /> : null}
           <PanelTabs />
         </aside>
       </div>
-      <Show when={review.shortcutsOpen()}>
-        <ShortcutsDialog hasNavigation={!!navigation.position()} onClose={() => review.setShortcutsOpen(false)} />
-      </Show>
-      <Toasts toasts={review.toasts()} />
+      <ShortcutsDialog
+        open={shortcutsOpen}
+        hasNavigation={!!navigation.position}
+        onClose={() => review.setShortcutsOpen(false)}
+      />
     </div>
   );
 }
 
 /**
- * The page.
+ * The page. The owner has Felia's sidebar as a panel (its ☰ is in the header), with the video's folder marked.
  *
  * @returns the video page.
  */
-export function VideoPage(): JSX.Element {
-  return (
+export function VideoPage() {
+  const review = useReview();
+  const { meta } = useVideoMeta();
+  const page = (
     <CoachProvider>
       <PageBody />
     </CoachProvider>
+  );
+  if (!review.isOwner) return page;
+  return (
+    <SidebarPanelLayout sidebar={{ active: "library", currentFolderId: meta.folder ?? null }}>
+      {page}
+    </SidebarPanelLayout>
   );
 }

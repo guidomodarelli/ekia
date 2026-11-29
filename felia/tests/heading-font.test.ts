@@ -156,7 +156,7 @@ describe("Shrikhand only on titles and headings", () => {
         "web/src/app/routes/scale/scale.module.css",
         "web/src/app/routes/studio/studio.module.css",
         "web/public/tw.css",
-        "web/src/app/routes/video/video-page.module.css",
+        "web/src/app/routes/video/header/editable-title.tsx",
         "web/src/app/routes/video/comments/comment-list.tsx",
       ]),
     );
