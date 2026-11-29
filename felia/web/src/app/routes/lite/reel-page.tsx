@@ -433,7 +433,7 @@ export function ReelPage({ id }: { id: string }) {
               options={Object.entries(STATUSES).map(([value, status]) => ({ value, label: status.label }))}
               onValueChange={(value) => void changeStatus(statusOf(value))}
               className={cn(
-                "absolute inset-0 opacity-0 [&>select]:h-full [&>select]:w-full [&>select]:appearance-none",
+                "absolute inset-0 opacity-0 has-[select:disabled]:opacity-0 [&>select]:h-full [&>select]:w-full [&>select]:appearance-none",
                 statusLocked && "pointer-events-none",
               )}
             />
