@@ -39,12 +39,24 @@ const WRANGLER_CONFIG = path.join(path.dirname(WEB_DIR), "wrangler.toml");
 const SERVER_ENVIRONMENT = "felia";
 /** Where the app's scripts and styles land in `dist/client/`, with fixed names like the rest of Felia's files. */
 const APP_OUTPUT_FOLDER = "felia-app";
+/**
+ * The chunk of the app's entry (`web/src/app/main.tsx`, which felia-app.html and 404.html both load): it goes out as
+ * `felia-app/felia-app.js` and its styles as `felia-app/felia-app.css`, the names the server and the tools expect.
+ */
+const APP_ENTRY_CHUNK = "main";
 
-/** Each `.html` at the root of `web/` is a page: `{ "felia-app": ".../felia-app.html", "404": ".../404.html" }`. */
+/** An output file's name under `felia-app/`, with the app's entry renamed to `felia-app`. */
+const appFileName = (name: string | undefined, extension: string): string =>
+  `${APP_OUTPUT_FOLDER}/${!name || name === APP_ENTRY_CHUNK ? APP_OUTPUT_FOLDER : name}${extension}`;
+
+/**
+ * Each `.html` at the root of `web/` is a page: `{ "page-felia-app": ".../felia-app.html", "page-404": ".../404.html" }`
+ * (the `page-` prefix keeps the name `felia-app` free for the app's bundle, see {@link APP_ENTRY_CHUNK}).
+ */
 function pagesIn(webDir: string): Record<string, string> {
   const pages = readdirSync(webDir).filter((name) => name.endsWith(".html"));
   if (pages.length === 0) throw new Error(`vite.config: no hay páginas .html en ${webDir}`);
-  return Object.fromEntries(pages.map((name) => [path.basename(name, ".html"), path.join(webDir, name)]));
+  return Object.fromEntries(pages.map((name) => [`page-${path.basename(name, ".html")}`, path.join(webDir, name)]));
 }
 
 export default defineConfig(({ command }) => {
@@ -63,7 +75,6 @@ export default defineConfig(({ command }) => {
       liveDistGuard(FELIA_DIR, OUT_DIR, process.env),
       resolveFromFelia(FELIA_DIR),
       classicScript({ entry: "src/comun.ts", fileName: "comun.js" }),
-      classicScript({ entry: "src/attentive-dock.ts", fileName: "claude-atento.js" }),
       feliaDevServer(devDataDir),
       serverBuild(SERVER_ENVIRONMENT),
       cloudflare({
@@ -90,8 +101,12 @@ export default defineConfig(({ command }) => {
             input: pagesIn(WEB_DIR),
             output: {
               entryFileNames: `${APP_OUTPUT_FOLDER}/[name].js`,
-              chunkFileNames: `${APP_OUTPUT_FOLDER}/[name].js`,
-              assetFileNames: `${APP_OUTPUT_FOLDER}/[name][extname]`,
+              chunkFileNames: (chunk) => appFileName(chunk.name, ".js"),
+              assetFileNames: (asset) => {
+                const fileName = asset.names[0] ?? "";
+                const extension = path.extname(fileName);
+                return appFileName(path.basename(fileName, extension), extension);
+              },
             },
           },
         },

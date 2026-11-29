@@ -1,6 +1,6 @@
 /**
  * The floating button's styles, injected once by `mountAttentiveDock`: the button carries them with it, so every page
- * only includes `/claude-atento.js`. Closed it is a small bar bottom left (the light and a small switch, no text) that
+ * gets it from the app's layout. Closed it is a small bar bottom left (the light and a small switch, no text) that
  * floats over the page; open, a panel above it. It stays under the pages' overlays (z-index 29: the library's bulk bar
  * is 30, the menus 70, the recorder 45) and hidden while the review's video fills the window. Chromium and WebKit:
  * `-webkit-` prefixes next to the standard properties, `svh` for the panel.

@@ -1,6 +1,6 @@
 """`felia.py dev`: runs `bun run dev` (felia/package.json) with the kit's Bun and Node, and opens the browser.
 
-`bun run dev` is Vite's dev server with HMR for Felia's Solid app and, in the same process, Felia's server
+`bun run dev` is Vite's dev server with HMR for Felia's React app and, in the same process, Felia's server
 (`@cloudflare/vite-plugin` runs `felia/web/src/server` and reloads it on save). It keeps its own local R2 in
 `felia/dev-data` (or the folder FELIA_DEV_DATA_DIR says), never `felia/data`, and takes a port of its own (never 8795 or
 8796), so it runs next to the Felia that is on without touching it. It starts no wrangler (felia/vite.config.ts and
@@ -19,7 +19,7 @@ import ff
 
 VERSION = "3.0.0"
 PROGRAM = "felia.py dev"
-DESCRIPTION = "La app Solid y el servidor de Felia con recarga en vivo, con sus propios datos de prueba"
+DESCRIPTION = "La app de React y el servidor de Felia con recarga en vivo, con sus propios datos de prueba"
 DEV_SCRIPT = "dev"   # the script of felia/package.json
 OPEN_BROWSER_FLAG = "--open"   # Vite's: opens the browser once the dev server listens
 EXIT_OK, EXIT_FAILED, EXIT_USAGE = 0, 1, 2

@@ -162,8 +162,8 @@ class FeliaPromisesTests(unittest.TestCase):
                 head = page.split("</head>", 1)[0]
                 self.assertEqual(head.split('src="', 1)[1].split('"', 1)[0], "/comun.js")
 
-    def test_the_video_page_is_the_solid_app_with_its_head(self):
-        """/v/<id> is the Solid app (felia-app.html) with the video's title and link preview, which the server builds
+    def test_the_video_page_is_the_react_app_with_its_head(self):
+        """/v/<id> is the React app (felia-app.html) with the video's title and link preview, which the server builds
         (link previews do not run JavaScript); a video that does not exist still answers 404."""
         status, body = self.server.request("POST", "/api/upload/start", {"title": 'Reel "uno" <final>', "type": "video/mp4"})
         self.assertEqual(status, 200, body)
@@ -199,7 +199,7 @@ class FeliaPromisesTests(unittest.TestCase):
             with self.subTest(path=gone):
                 status, _, _ = self.server.fetch_text(gone)
                 self.assertEqual(status, 404, f"ERROR: {gone} se sigue sirviendo. POR QUÉ: la página del video es la "
-                                              "app Solid. CÓMO: borralo de felia/web y de vite.config.ts.")
+                                              "app de React. CÓMO: borralo de felia/web y de vite.config.ts.")
         status, _, bundle = self.server.fetch_text("/felia-app/felia-app.js")
         self.assertEqual(status, 200)
         for label in ("Llenar la ventana", "Pantalla completa"):
@@ -252,8 +252,8 @@ class FeliaPromisesTests(unittest.TestCase):
         finally:
             self.server.request("PUT", "/api/watch", {"enabled": False})   # drops the «requested» ones
 
-    def test_the_migrated_routes_get_the_solid_app_and_the_rest_keep_their_old_page(self):
-        """While the pages move to Solid: the routes of web/public/app-routes.json get the app (felia-app.html) with
+    def test_the_migrated_routes_get_the_react_app_and_the_rest_keep_their_old_page(self):
+        """While the pages move to React: the routes of web/public/app-routes.json get the app (felia-app.html) with
         the <head> the server builds and its local script; any other route keeps its old page."""
         for route in ("/prueba-app", "/prueba-app/error"):
             with self.subTest(route=route):
@@ -276,8 +276,8 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertEqual(status, 404)
         self.assertIn("Esta página no existe", page)
 
-    def test_contenido_a_escala_is_the_solid_app_and_its_queue_reaches_felia(self):
-        """Contenido a escala (`/scale`, with its `?p=` and `?elegir=1`) is served by the Solid app and the old page is
+    def test_contenido_a_escala_is_the_react_app_and_its_queue_reaches_felia(self):
+        """Contenido a escala (`/scale`, with its `?p=` and `?elegir=1`) is served by the React app and the old page is
         gone; the calls the page makes reach the real server: create a project, give it a sheet with a builder, ask
         «Renderizar con Claude» and read its state back as the page does (and as Claude moves it), and the errors the
         page shows (an unknown piece, a missing board)."""
@@ -285,7 +285,7 @@ class FeliaPromisesTests(unittest.TestCase):
             with self.subTest(route=route):
                 status, content_type, page = self.server.fetch_text(route)
                 self.assertEqual((status, content_type.split(";")[0]), (200, "text/html"), page[:300])
-                self.assertIn('src="/felia-app/felia-app.js"', page, "ERROR: /scale no sirve la app Solid. POR QUÉ: "
+                self.assertIn('src="/felia-app/felia-app.js"', page, "ERROR: /scale no sirve la app de React. POR QUÉ: "
                               "Contenido a escala se migró a la app. CÓMO: sumá /scale a felia/web/public/app-routes.json.")
                 self.assertIn("<title>Contenido a escala | Felia</title>", page)
                 self.assertNotIn("/claude-atento.js", page)   # the app's layout puts the floating button
@@ -367,15 +367,15 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertEqual(status, 200, body)
         return capture
 
-    def test_the_studio_is_the_solid_app_and_its_calls_reach_felia(self):
-        """The Studio (`/studio`; a piece keeps the old `#/pieza/<id>` address) is served by the Solid app and its old
+    def test_the_studio_is_the_react_app_and_its_calls_reach_felia(self):
+        """The Studio (`/studio`; a piece keeps the old `#/pieza/<id>` address) is served by the React app and its old
         page and scripts are gone. The calls the page makes (web/src/app/api/queries/studio.ts), with the same paths
         and bodies, reach the real server: list the pieces, comment a slide with a mark, change the status (with
         «hacer_de_nuevo»), delete the comment and go back to an older version; a wrong status and a missing piece
         answer the message the page shows."""
         status, content_type, page = self.server.fetch_text("/studio")
         self.assertEqual((status, content_type.split(";")[0]), (200, "text/html"), page[:300])
-        self.assertIn('src="/felia-app/felia-app.js"', page, "ERROR: /studio no sirve la app Solid. POR QUÉ: el Estudio "
+        self.assertIn('src="/felia-app/felia-app.js"', page, "ERROR: /studio no sirve la app de React. POR QUÉ: el Estudio "
                       "se migró a la app. CÓMO: sumá /studio a felia/web/public/app-routes.json.")
         self.assertIn("<title>Estudio | Felia</title>", page)
         self.assertNotIn("/claude-atento.js", page)
@@ -441,15 +441,15 @@ class FeliaPromisesTests(unittest.TestCase):
         status, body = self.server.request("GET", "/api/studio/piece/e0000000000")
         self.assertEqual((status, body.get("error")), (404, "Esa pieza no existe"), body)
 
-    def test_the_library_is_the_solid_app_and_its_actions_reach_felia(self):
-        """The library (`/`, with its `?carpeta=` and `?estado=`) is served by the Solid app, the old page and its
+    def test_the_library_is_the_react_app_and_its_actions_reach_felia(self):
+        """The library (`/`, with its `?carpeta=` and `?estado=`) is served by the React app, the old page and its
         scripts are gone, the classic scripts it still loads on demand are there, and the calls it makes reach the real
         server: create a folder, move to it, send to the trash and back, and the 409 while Claude has the video."""
         for route in ("/", "/?carpeta=abc12345&estado=revisar"):
             with self.subTest(route=route):
                 status, content_type, page = self.server.fetch_text(route)
                 self.assertEqual((status, content_type.split(";")[0]), (200, "text/html"), page[:300])
-                self.assertIn('src="/felia-app/felia-app.js"', page, "ERROR: / no sirve la app Solid. POR QUÉ: la "
+                self.assertIn('src="/felia-app/felia-app.js"', page, "ERROR: / no sirve la app de React. POR QUÉ: la "
                               "biblioteca se migró a la app. CÓMO: sumá / a felia/web/public/app-routes.json.")
                 self.assertIn("<title>Videos | Felia</title>", page)
                 self.assertTrue(page.startswith('<!doctype html><html lang="es"><head><script>window.FELIA_LOCAL=1;'))
@@ -554,13 +554,13 @@ class FeliaPromisesTests(unittest.TestCase):
         _, trash = self.server.request("GET", "/api/trash")
         self.assertNotIn(vid, json.dumps(trash))
 
-    def test_guiones_is_the_solid_app_and_its_changes_reach_felia(self):
-        """Guiones (`/preproduction`, with the open script in `#/g/<id>`) is served by the Solid app, the old page is
+    def test_guiones_is_the_react_app_and_its_changes_reach_felia(self):
+        """Guiones (`/preproduction`, with the open script in `#/g/<id>`) is served by the React app, the old page is
         gone, and what the page sends reaches the real server: a script Claude saved shows in the list, its status
         changes and comes back, an edit with the version it had is saved, and the trash takes it and gives it back."""
         status, content_type, page = self.server.fetch_text("/preproduction")
         self.assertEqual((status, content_type.split(";")[0]), (200, "text/html"), page[:300])
-        self.assertIn('src="/felia-app/felia-app.js"', page, "ERROR: /preproduction no sirve la app Solid. POR QUÉ: "
+        self.assertIn('src="/felia-app/felia-app.js"', page, "ERROR: /preproduction no sirve la app de React. POR QUÉ: "
                       "Guiones se migró a la app. CÓMO: sumá /preproduction a felia/web/public/app-routes.json.")
         self.assertIn("<title>Guiones | Felia</title>", page)
         status, _, _ = self.server.fetch_text("/preproduction.html")
@@ -655,14 +655,14 @@ class FeliaPromisesTests(unittest.TestCase):
         self.server.start()
         self.assertEqual([comment["text"] for comment in self.comments_of(vid)], ["esto no se pierde"])
 
-    # ---- Felia Lite (29/11/2026): the phone's version lives in the Solid app ----
-    def test_lite_routes_get_the_solid_app_with_its_title(self):
+    # ---- Felia Lite (29/11/2026): the phone's version lives in the React app ----
+    def test_lite_routes_get_the_react_app_with_its_title(self):
         vid = self.new_video("Reel para el celu")
         for route in ("/lite", "/lite/guiones", f"/lite/v/{vid}", f"/lite/g/{SCRIPT_ID}"):
             with self.subTest(route=route):
                 status, content_type, page = self.server.fetch_text(route)
                 self.assertEqual((status, content_type.split(";")[0]), (200, "text/html"), page[:300])
-                self.assertIn('src="/felia-app/felia-app.js"', page, f"ERROR: {route} no sirve la app Solid. POR QUÉ: "
+                self.assertIn('src="/felia-app/felia-app.js"', page, f"ERROR: {route} no sirve la app de React. POR QUÉ: "
                               "Felia Lite ya no tiene página vieja (lite.html se borró). CÓMO: revisá que la ruta esté "
                               "en felia/web/public/app-routes.json.")
                 self.assertIn("<title>Felia Lite | Felia</title>", page)
@@ -716,7 +716,7 @@ class FeliaPromisesTests(unittest.TestCase):
 @unittest.skipIf(wrangler_missing_reason(), wrangler_missing_reason() or "")
 class FeliaPhoneDoorTests(unittest.TestCase):
     """The phone's door (tools/phone.py) in front of a throwaway Felia: the phone enters with the code and lands on
-    Felia Lite, now served by the Solid app."""
+    Felia Lite, now served by the React app."""
 
     @classmethod
     def setUpClass(cls):
@@ -770,7 +770,7 @@ class FeliaPhoneDoorTests(unittest.TestCase):
         status, _, page = self.through_door("GET", "/lite", cookie=cookie)
         self.assertEqual(status, 200, page[:300])
         self.assertIn('src="/felia-app/felia-app.js"', page, "ERROR: la puerta del celu no llega a Felia Lite en la "
-                      "app Solid. CÓMO: revisá app-routes.json y forward() en tools/phone.py.")
+                      "app de React. CÓMO: revisá app-routes.json y forward() en tools/phone.py.")
         self.assertIn("window.FELIA_LOCAL=1", page)
         status, _, script = self.through_door("GET", "/felia-app/felia-app.js", cookie=cookie)
         self.assertEqual(status, 200, "ERROR: el celu no puede bajar el script de la app. CÓMO: la puerta pasa todo "
@@ -929,11 +929,11 @@ class FeliaDataMigrationFailureTests(unittest.TestCase):
         self.assertEqual(after, before)
 
 
-OLD_PAGE_ROUTE = "/pagina-vieja"   # a page the first server serves as a file and the rebuilt one with the Solid app
+OLD_PAGE_ROUTE = "/pagina-vieja"   # a page the first server serves as a file and the rebuilt one with the React app
 
 
 def add_old_page(web_dir):
-    """An old page (web/pagina-vieja.html) the server serves from its file, like the pages before they moved to Solid."""
+    """An old page (web/pagina-vieja.html) the server serves from its file, like the pages before they moved to the React app."""
     with open(os.path.join(web_dir, OLD_PAGE_ROUTE.strip("/") + ".html"), "w", encoding="utf-8") as page:
         page.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Página vieja</title></head>'
                    '<body>La página vieja</body></html>')

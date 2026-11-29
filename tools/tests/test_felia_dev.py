@@ -1,4 +1,4 @@
-"""Tests for `felia.py dev`: it runs `bun run dev` (Vite's dev server with HMR for the Solid app and Felia's server in the
+"""Tests for `felia.py dev`: it runs `bun run dev` (Vite's dev server with HMR for the React app and Felia's server in the
 same process, with its own store) and opens the browser.
 
 They run the real command (the kit's Bun, Node and Vite from felia/node_modules) with its store in a temporary folder

@@ -1,10 +1,10 @@
 /**
- * Sets up «Claude atento» on a real page: the store over `fetch` (with the owner's session), the floating button once
- * the body exists, and the check that moves it up above a bar fixed at the bottom of the page (the library's bulk bar,
+ * Puts «Claude atento» on the page (the React app's layout mounts it, components/claude-attentive-dock.tsx): the floating
+ * button, and the check that moves it up above a bar fixed at the bottom of the page (the library's bulk bar,
  * the phone's tabs and buttons in Felia Lite, `/lite`) so it never covers their controls, and leaves only the light (or
  * nothing) where the light and the switch would cover a control of the page.
  */
-import { type AttentiveRequest, type AttentiveStore, createAttentiveStore } from "./store";
+import type { AttentiveStore } from "./store";
 import type { DockSize } from "./styles";
 import { type AttentiveDock, mountAttentiveDock } from "./view";
 
@@ -16,29 +16,6 @@ const GAP_ABOVE_BAR_PX = 10;
 const FULL_SCREEN_SHARE = 0.5;
 /** A sticky element whose bottom is this close to the window's is a bar stuck to the bottom. */
 const STUCK_TO_BOTTOM_PX = 24;
-
-/** The owner's session, as every page reads it (`auth_token`; in the local Felia the server sets «local»). */
-function sessionToken(): string {
-  try {
-    return localStorage.getItem("auth_token") || "";
-  } catch (storageError) {
-    console.warn("attentive-dock:install no pudo leer auth_token", storageError);
-    return "";
-  }
-}
-
-/** `/api/watch` through `fetch`, with the session. Without a session it answers 401 without asking. */
-export const fetchAttentive: AttentiveRequest = async (method, body) => {
-  const token = sessionToken();
-  if (!token) return { status: 401, body: null };
-  const response = await fetch("/api/watch", {
-    method,
-    cache: "no-store",
-    headers: { authorization: `Bearer ${token}`, ...(body ? { "content-type": "application/json" } : {}) },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
-  return { status: response.status, body: await response.json().catch(() => null) };
-};
 
 /** The fixed element (or its fixed ancestor) under a point, if it is a bar and not the button nor a full-screen layer. */
 function fixedBarAt(doc: Document, dock: HTMLElement, x: number, y: number): DOMRect | null {
@@ -173,16 +150,6 @@ function reserveRoomBelow(doc: Document, dock: AttentiveDock): { apply: () => vo
 const currentVideo = (path: string): string | null => /^\/v\/([a-f0-9]{10})(?:\/|$)/.exec(path)?.[1] || null;
 
 /**
- * The store of «Claude atento» for a page: `GET /api/watch` with the session, quiet while the tab is hidden.
- *
- * @param win the page's window.
- * @returns the store (it starts asking with `start()`).
- */
-export function createPageAttentiveStore(win: Window): AttentiveStore {
-  return createAttentiveStore({ request: fetchAttentive, isHidden: () => win.document.hidden });
-}
-
-/**
  * Puts the floating button in a page that has its body, with the check that keeps it off the page's bars and
  * controls. The video it calls «este video» is read from the address on every paint, so it also follows the React
  * app's navigation.
@@ -217,25 +184,4 @@ export function mountDockOnPage(win: Window, store: AttentiveStore): () => void 
     room.remove();
     dock.root.remove();
   };
-}
-
-/**
- * Sets up «Claude atento» on an old page: the store starts asking right away and the button appears when the body exists.
- *
- * @param win the page's window.
- * @returns the store the page's own scripts can read (`window.feliaAttentive`).
- */
-export function installAttentiveDock(win: Window): AttentiveStore {
-  const doc = win.document;
-  const store = createPageAttentiveStore(win);
-  const mount = (): void => {
-    mountDockOnPage(win, store);
-  };
-  if (doc.body) mount();
-  else doc.addEventListener("DOMContentLoaded", mount, { once: true });
-  doc.addEventListener("visibilitychange", () => {
-    if (!doc.hidden) void store.refresh();
-  });
-  void store.start();
-  return store;
 }

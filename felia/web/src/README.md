@@ -1,11 +1,11 @@
 # web/src
 
-- `comun.ts`, `attentive-dock.ts`: scripts clásicos (IIFE) compilados a `/comun.js` (va primero en el `<head>`) y
-  `/claude-atento.js`.
+- `comun.ts`: script clásico (IIFE) compilado a `/comun.js`, que va primero en el `<head>`.
 - `app/`: la app de Felia, en React 19 con React Compiler, TanStack Router y TanStack Query. La sirven
   `web/felia-app.html` (en las rutas de `public/app-routes.json`) y `web/404.html` (cualquier otra dirección).
 - `ui/`: los componentes compartidos, sobre [ReUI](https://reui.io/) (AGENTS.md, «Librería de componentes»).
-- `attentive-dock/`: el botón flotante de «Claude atento» (DOM plano; la app lo monta desde `AppLayout`).
+- `attentive-dock/`: el botón flotante de «Claude atento» (DOM plano; la app lo monta desde `AppLayout` con
+  `ClaudeAttentiveProvider`).
 
 ## Los componentes (`ui/`)
 

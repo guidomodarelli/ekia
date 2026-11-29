@@ -60,7 +60,7 @@
       Felia real (el servidor al final), comprueba que responda y, si no, vuelve atrás.
       Detalle: python felia.py sandbox --help
   python felia.py dev [--no-browser]
-      La app Solid (felia/web/src/app) con recarga en vivo: corre «bun run dev» de felia/ con el Bun y el Node del kit
+      La app de React (felia/web/src/app) con recarga en vivo: corre «bun run dev» de felia/ con el Bun y el Node del kit
       y abre el navegador. Vite, en un puerto libre propio (nunca 8795 ni 8796), sirve las rutas de la app y le pasa
       la API, los videos y las páginas viejas a la Felia prendida; si está apagada, no arranca. No prende otro
       wrangler. Editar un componente se ve al instante, sin recargar la página. Ctrl+C lo apaga.
@@ -867,7 +867,7 @@ def build_parser():
     migrate_parser = commands.add_parser("migrate", help="pasa tus datos al formato nuevo (lo hace solo al prender Felia)")
     migrate_parser.add_argument("--restore", metavar="RESPALDO", help="vuelve a un respaldo before-schema-2-<fecha> (con Felia apagada)")
     commands.add_parser("sandbox", help="copia de prueba de Felia (python felia.py sandbox --help)")   # main() hands it to felia_sandbox
-    commands.add_parser("dev", help="la app Solid con recarga en vivo, usando la Felia prendida (python felia.py dev --help)")   # main() hands it to felia_dev
+    commands.add_parser("dev", help="la app de React con recarga en vivo y sus propios datos de prueba (python felia.py dev --help)")   # main() hands it to felia_dev
     return parser
 
 

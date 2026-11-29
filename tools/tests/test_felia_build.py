@@ -218,8 +218,8 @@ class ViteBuildTests(unittest.TestCase):
         self.assertIn("<head>", read(out_dir, "client/404.html"))
         self.assertFalse(os.path.exists(os.path.join(out_dir, felia_build.CLIENT_FOLDER, "assets")))
 
-    def test_builds_the_solid_app_with_fixed_names_and_the_head_marks_for_the_server(self):
-        """The Solid app (web/felia-app.html + web/src/app) lands in dist next to the old pages: its scripts under
+    def test_builds_the_react_app_with_fixed_names_and_the_head_marks_for_the_server(self):
+        """The React app (web/felia-app.html + web/src/app) lands in dist next to the old pages: its scripts under
         felia-app/ with fixed names (no hashed assets/), and the felia:head marks the server replaces kept as is."""
         out_dir = os.path.join(self.workspace, "dist")
         result = felia_build.build_and_sync(ff.FELIA_WEB, out_dir)
@@ -242,7 +242,7 @@ class ViteBuildTests(unittest.TestCase):
 
     def test_builds_a_copy_outside_felia_with_its_own_config(self):
         """felia.py sandbox and the integration tests build a copy of web/ (and its wrangler.toml) in a temporary
-        folder: the packages (solid-js, TanStack, hono) still come from felia/node_modules."""
+        folder: the packages (react, TanStack, hono) still come from felia/node_modules."""
         copy = os.path.join(self.workspace, "copia")
         shutil.copytree(ff.FELIA_WEB, os.path.join(copy, "web"), ignore=shutil.ignore_patterns(".wrangler"))
         shutil.copy2(os.path.join(ff.FELIA, "wrangler.toml"), copy)

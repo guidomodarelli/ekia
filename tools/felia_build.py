@@ -1,6 +1,6 @@
 """Compile Felia with Vite (felia/web → felia/dist) and update the folder wrangler serves without breaking it.
 
-The sources live in `felia/web` (the pages, the Solid app, the server in `web/src/server` and `web/public`, copied as
+The sources live in `felia/web` (the pages, the React app, the server in `web/src/server` and `web/public`, copied as
 is). `vite build` (with `@cloudflare/vite-plugin`) writes into a temporary folder first: the pages in `client/` and the
 compiled server in `felia/` (`index.js`, its config for wrangler `wrangler.json`, and `server-build.json`). Only when it
 succeeds are the changed files copied into the served folder, with the compiled server last (saving it makes a running
@@ -8,7 +8,7 @@ succeeds are the changed files copied into the served folder, with the compiled 
 untouched.
 
 Wrangler takes a moment to load the new server, and meanwhile the old one keeps answering: a file the old server still
-serves (a page that moved to the Solid app) cannot be removed yet. With Felia on, the files that are gone are removed
+serves (a page that moved to the React app) cannot be removed yet. With Felia on, the files that are gone are removed
 only when Felia answers `GET /api/server-build` with the id of the new build (written into the compiled server and into
 `felia/server-build.json` by `vite build`, see `felia/vite-plugins/server-build.ts`).
 """
@@ -31,7 +31,7 @@ SERVER_FOLDER = "felia"   # dist/felia: the compiled server (the Worker's name i
 WORKER_PATH = f"{SERVER_FOLDER}/index.js"   # what wrangler runs: saving it reloads Felia
 SERVER_CONFIG_PATH = f"{SERVER_FOLDER}/wrangler.json"   # what felia.py start gives `wrangler dev -c`
 SERVER_SOURCES = "src/server/"   # web/src/server: the server's sources (in a deploy of sources they go last too)
-APP_ROUTES_FILE = "app-routes.json"   # web/public/app-routes.json: the routes the server serves with the Solid app
+APP_ROUTES_FILE = "app-routes.json"   # web/public/app-routes.json: the routes the server serves with the React app
 SERVER_BUILD_FILE = f"{SERVER_FOLDER}/server-build.json"   # {"id": ...}: which server the build has
 SERVER_BUILD_ROUTE = "/api/server-build"   # where the running server answers its id
 VITE_CONFIG = "vite.config.ts"

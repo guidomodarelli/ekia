@@ -32,8 +32,8 @@ Vive en `~/ekia` y se usa desde la carpeta de trabajo (`Documents/Editar con IA`
 | Carpeta | Qué es |
 |---|---|
 | 🖥️ `felia/web/` | Las fuentes de Felia: una página `.html` por pantalla, el TypeScript en `web/src/` el servidor (Hono) en `web/src/server/` y lo estático en `web/public/` (los scripts, CSS, fuentes e íconos). Vite las compila a `felia/dist/` (`client/` las páginas, `felia/` el servidor), que es lo que sirve `wrangler dev` en `http://127.0.0.1:8795`. |
-| 📚 `felia/web/src/app/routes/library/` | La biblioteca (`/`, en la app Solid): carpetas, videos, papelera y «Nuevo video». |
-| 👀 `felia/web/src/app/routes/video/` | La página de un video (`/v/<id>`, en la app Solid): comentarios con tiempo, dibujos, transcripción y estados. |
+| 📚 `felia/web/src/app/routes/library/` | La biblioteca (`/`, en la app de React): carpetas, videos, papelera y «Nuevo video». |
+| 👀 `felia/web/src/app/routes/video/` | La página de un video (`/v/<id>`, en la app de React): comentarios con tiempo, dibujos, transcripción y estados. |
 | 📝 `felia/web/src/app/routes/preproduction/` | Guiones: ganchos, líneas y pregunta final. «Copiar guion» trae los 3 ganchos y una frase por párrafo, para respirar entre frases. |
 | 📱 `felia/web/src/app/routes/lite/` | Felia Lite (`/lite`), la del celu, con «Leer mientras grabo». |
 | 🛠️ `tools/` | Los comandos: `felia.py` (open, upload, feedback, trash, backup), `backup.py`, `preproduction.py`, `scale.py`, `phone.py`, `reel.py` y los demás. Comandos y flags en inglés; la ayuda (`--help`), en castellano. |
