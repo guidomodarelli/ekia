@@ -1,4 +1,4 @@
-// Felia (versión del curso Editar con IA): biblioteca, revisión, YouTube y Contenido a escala. Corre solo en tu compu (wrangler + R2 local).
+// Felia (versión del curso Editar con IA): biblioteca, revisión, guiones y Contenido a escala. Corre solo en tu compu (wrangler + R2 local).
 const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 10);
 const ok = id => /^[a-f0-9]{10}$/.test(id || "");
@@ -676,8 +676,6 @@ function cleanDraw(d) {
   return out;
 }
 
-const putYT = (env, Y) => env.VIDEOS.put(`y/${Y.id}.json`, JSON.stringify(Y), { httpMetadata: { contentType: "application/json" } });
-
 
 // ---- 21-11 · Proyectos de Contenido a escala desde la página: crear (con su carpeta y sus crudos), mover de grupo, ocultar, elegir «Crudo cortado» o un estilo ----
 // e/<id>.json suma: grupo (tiendas | tus | clientes), oculto, creado, modo (cortes | estilo), estilo (la skill) y pedido = lo que Claude tiene que armar:
@@ -931,31 +929,6 @@ export default {
     }
     if (p === "/api/me") return user ? json(user) : json({ error: "no" }, 401);
     const need = () => json({ error: "clave incorrecta" }, 401);
-    if (p === "/api/yt" && req.method === "GET") {
-      if (!authed) return need();
-      const l = await env.VIDEOS.list({ prefix: "y/" });
-      const out = await Promise.all(l.objects.filter(o => o.key.endsWith(".json")).map(async o => { const Y = await (await env.VIDEOS.get(o.key))?.json(); return Y && { id: Y.id, name: Y.name, created: Y.created, duration: Y.duration, has: Object.keys(Y.result || {}) }; }));
-      return json(out.filter(Boolean).sort(recientePrimero));
-    }
-    if (p === "/api/yt" && req.method === "POST") {
-      if (!authed) return need();
-      const b = await req.json().catch(() => ({})), id = ok(b.id) ? b.id : newId();
-      const Y = { id, name: String(b.name || "Video").slice(0, 200), created: b.created || new Date().toISOString(), duration: +b.duration || 0, segments: (b.segments || []).slice(0, 20000), result: b.result || {}, author: user.name };
-      await putYT(env, Y); return json({ id });
-    }
-    if (seg[1] === "api" && seg[2] === "yt" && ok(seg[3])) {
-      if (!authed) return need();
-      if (req.method === "DELETE") { await env.VIDEOS.delete(`y/${seg[3]}.json`); return json({ ok: true }); }
-      const o = await env.VIDEOS.get(`y/${seg[3]}.json`); return o ? new Response(o.body, { headers: { "content-type": "application/json" } }) : json({ error: "no existe" }, 404);
-    }
-    // ---- enlaces: viven en tu cuenta de Cloudflare (los publica Claude); acá solo se administran ----
-    if (p === "/api/enlaces-config") return json({ url: env.ENLACES_URL || null });
-    if (seg[1] === "api" && seg[2] === "links") {
-      if (!authed) return need();
-      if (!env.ENLACES_URL) return json({ error: "Todavía no publicaste tus enlaces. Pedile a Claude: publicá mis enlaces" }, 409);
-      const r = await fetch(env.ENLACES_URL + p + url.search, { method: req.method, headers: { authorization: "Bearer " + env.ENLACES_TOKEN, "content-type": req.headers.get("content-type") || "application/json" }, body: ["GET", "HEAD"].includes(req.method) ? undefined : await req.arrayBuffer() });
-      return new Response(r.body, { status: r.status, headers: { "content-type": r.headers.get("content-type") || "application/json" } });
-    }
 
     // ---- tus skills: la lista para elegir al revisar; felia.py la deja igual a felia/datos/mis-skills.json (solo desde la compu) ----
     if (p === "/api/skills" && env.LOCAL_MODE === "1") {
@@ -1303,7 +1276,7 @@ export default {
       const page2 = env.LOCAL_MODE === "1" ? page.replace("<head>", "<head>" + localJs()) : page;
       return new Response(page2.replaceAll("{{TITLE}}", t).replaceAll("{{VID}}", m.vid).replaceAll("{{ORIGIN}}", url.origin).replaceAll("{{AR}}", m.w && m.h ? String(m.w / m.h) : ""), { headers: { "content-type": "text/html; charset=utf-8" } });
     }
-    if (env.LOCAL_MODE === "1" && ["/", "/enlaces", "/youtube", "/escala", "/preproduccion", "/lite", "/estudio"].includes(p)) {
+    if (env.LOCAL_MODE === "1" && ["/", "/escala", "/preproduccion", "/lite", "/estudio"].includes(p)) {
       const r = await env.ASSETS.fetch(req); if (!r.ok) return r;
       return new Response((await r.text()).replace("<head>", "<head>" + localJs()), { headers: { "content-type": "text/html; charset=utf-8" } });
     }
