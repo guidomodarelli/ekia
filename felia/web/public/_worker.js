@@ -1367,7 +1367,7 @@ export default {
     }
     const appRoute = seg[1] === "v" ? null : appRouteFor(p);   // /v/<id> goes above: the app only for a video that exists
     if (appRoute) return serveApp(env, url, titleHead(appRoute.title));
-    if (env.LOCAL_MODE === "1" && ["/scale", "/preproduction"].includes(p)) {
+    if (env.LOCAL_MODE === "1" && ["/scale"].includes(p)) {
       const r = await env.ASSETS.fetch(req); if (!r.ok) return r;
       return new Response((await r.text()).replace("<head>", "<head>" + localJs()), { headers: { "content-type": "text/html; charset=utf-8" } });
     }

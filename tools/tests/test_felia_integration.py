@@ -270,7 +270,7 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertIn("javascript", content_type)
         self.assertIn("La app de Felia anda", script)
 
-        for route in ("/scale", "/preproduction"):
+        for route in ("/scale",):
             with self.subTest(old_page=route):
                 status, _, page = self.server.fetch_text(route)
                 self.assertEqual(status, 200)
@@ -470,6 +470,51 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertEqual((status, body.get("n")), (200, 1), body)
         _, trash = self.server.request("GET", "/api/papelera")
         self.assertNotIn(vid, json.dumps(trash))
+
+    def test_guiones_is_the_solid_app_and_its_changes_reach_felia(self):
+        """Guiones (`/preproduction`, with the open script in `#/g/<id>`) is served by the Solid app, the old page is
+        gone, and what the page sends reaches the real server: a script Claude saved shows in the list, its status
+        changes and comes back, an edit with the version it had is saved, and the trash takes it and gives it back."""
+        status, content_type, page = self.server.fetch_text("/preproduction")
+        self.assertEqual((status, content_type.split(";")[0]), (200, "text/html"), page[:300])
+        self.assertIn('src="/felia-app/felia-app.js"', page, "ERROR: /preproduction no sirve la app Solid. POR QUÉ: "
+                      "Guiones se migró a la app. CÓMO: sumá /preproduction a felia/web/public/app-routes.json.")
+        self.assertIn("<title>Guiones | Felia</title>", page)
+        status, _, _ = self.server.fetch_text("/preproduction.html")
+        self.assertNotEqual(status, 200, "ERROR: /preproduction.html se sigue sirviendo. POR QUÉ: la página vieja se "
+                            "borró al migrarla a la app. CÓMO: borrá felia/web/preproduction.html.")
+        _, _, bundle = self.server.fetch_text("/felia-app/felia-app.js")
+        for text in ("Tu próximo guion", "Leer mientras grabo", "Armame un guion de"):
+            self.assertIn(text, bundle, f"ERROR: la app compilada no trae «{text}». CÓMO: revisá web/src/app/routes/preproduction.")
+
+        script = {"titulo": "Guion de la app", "ganchos": [{"dice": "Arranco fuerte"}], "partes": [{"texto": "Una línea"}],
+                  "cierre": "¿Y vos?", "segundos": 30}
+        status, created = self.server.request("PUT", f"/api/pre/guiones/{SCRIPT_ID}", script)
+        self.assertEqual(status, 200, created)
+        status, listed = self.server.request("GET", "/api/pre")
+        self.assertEqual(status, 200, listed)
+        row = next(row for row in listed["guiones"] if row["id"] == SCRIPT_ID)
+        self.assertEqual((row["estado"], row["segundos"], row["ganchos"]), ("por grabar", 30, 1), row)
+
+        status, recorded = self.server.request("POST", f"/api/pre/guiones/{SCRIPT_ID}", {"estado": "grabado", "editado_base": created["editado"]})
+        self.assertEqual((status, recorded.get("estado")), (200, "grabado"), recorded)
+        _, listed = self.server.request("GET", "/api/pre")
+        self.assertEqual(next(row for row in listed["guiones"] if row["id"] == SCRIPT_ID)["estado"], "grabado",
+                         "ERROR: «Ya lo grabé» no llega a la lista. POR QUÉ: la lista de Guiones lee /api/pre. "
+                         "CÓMO: revisá preApplyEdit y preSummary en _worker.js.")
+        status, edited = self.server.request("POST", f"/api/pre/guiones/{SCRIPT_ID}", {
+            "gancho": "Arranco <em>más</em> fuerte", "partes": ["Una línea cambiada"], "cierre": "¿Y vos?",
+            "variantes": [{"dice": "Otro gancho"}], "estado": "por grabar", "editado_base": recorded["editado"]})
+        self.assertEqual(status, 200, edited)
+        self.assertEqual((edited["ganchos"][0]["dice"], edited["partes"][0]["texto"], edited["variantes"][0]["dice"], edited["estado"]),
+                         ("Arranco <em>más</em> fuerte", "Una línea cambiada", "Otro gancho", "por grabar"), edited)
+
+        status, deleted = self.server.request("POST", "/api/pre/borrar", {"ids": [SCRIPT_ID]})
+        self.assertEqual((status, deleted.get("borrados")), (200, 1), deleted)
+        self.assertNotIn(SCRIPT_ID, [row["id"] for row in deleted["guiones"]])
+        status, restored = self.server.request("POST", "/api/pre/restaurar", {"ids": [SCRIPT_ID]})
+        self.assertEqual((status, restored.get("restaurados")), (200, 1), restored)
+        self.assertIn(SCRIPT_ID, [row["id"] for row in restored["guiones"]])
 
     def test_a_script_edited_in_the_meantime_is_not_overwritten(self):
         """README: «Guiones sin pisotones»: if Claude saved in the meantime, the page gets 409 with the current version."""
