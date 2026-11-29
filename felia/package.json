@@ -11,8 +11,7 @@
   },
   "scripts": {
     "build": "vite build",
-    "build:watch": "vite build --watch",
-    "dev": "vite build && wrangler pages dev dist --ip 127.0.0.1 --port 8795 --persist-to datos",
+    "dev": "vite",
     "test": "vitest run",
     "check": "bun check --no-script",
     "lint": "oxlint --config .oxlintrc.json --deny-warnings web/src tests vite-plugins vite.config.ts vitest.config.ts",
