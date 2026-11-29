@@ -1,0 +1,71 @@
+"""The kit's commands and flags are in English and the old Spanish names no longer exist (no aliases).
+
+The skills, Slate's hooks and Felia's texts call these commands by name: if one is renamed, they have to change with it.
+Run with the kit's Python: python -m unittest discover -s tools/tests
+"""
+import os
+import subprocess
+import sys
+import unittest
+
+TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# script → (subcommands its help lists, an old command line that must fail)
+COMMANDS = {
+    "felia.py": (["open", "start", "build", "stop", "upload", "list", "feedback", "reply", "resolve", "wait", "skills", "phone",
+                  "trash", "restore", "backup", "sandbox"], ["abrir"]),
+    "scale.py": (["upload", "assemble", "delete", "sheet", "helper", "show", "request", "render", "queue", "job", "cut", "make",
+                  "claim", "join", "projects", "trimmed", "download", "watch"], ["hacer", "tablero", "1"]),
+    "studio.py": (["new", "version", "show", "start", "list", "download", "backgrounds"], ["nueva", "config.json"]),
+    "preproduction.py": (["pace", "save", "list", "show", "hook", "style", "save-style", "show-style", "recorded", "open", "delete"],
+                         ["guardar", "guion.json"]),
+    "slides.py": (["frames", "build"], ["armar", "config.json"]),
+    "watcher.py": (["install", "uninstall", "status", "authorize", "is-authorized", "check", "run"], ["estado"]),
+    "update.py": (["check", "postpone", "install", "apply"], ["revisar"]),
+    "backup.py": (["create", "list"], ["hacer"]),
+}
+
+
+def run_tool(script, *args):
+    """Runs a kit script with the kit's Python, without touching Felia; returns (exit code, stdout + stderr)."""
+    result = subprocess.run([sys.executable, os.path.join(TOOLS_DIR, script), *args], capture_output=True, text=True,
+                            encoding="utf-8", errors="replace", cwd=TOOLS_DIR, timeout=60)
+    return result.returncode, result.stdout + result.stderr
+
+
+class CommandNamesTests(unittest.TestCase):
+    def test_each_help_lists_the_english_subcommands(self):
+        for script, (subcommands, _) in COMMANDS.items():
+            with self.subTest(script=script):
+                code, output = run_tool(script, "--help")
+                self.assertEqual(code, 0, output)
+                for subcommand in subcommands:
+                    self.assertIn(subcommand, output, f"ERROR: {script} --help no nombra «{subcommand}». POR QUÉ: las skills "
+                                                      f"y Slate lo llaman por ese nombre. CÓMO: sumalo al parser de {script}.")
+
+    def test_the_old_spanish_commands_fail_with_a_clear_error(self):
+        for script, (_, old_command) in COMMANDS.items():
+            with self.subTest(script=script):
+                code, output = run_tool(script, *old_command)
+                self.assertEqual(code, 2, output)
+                self.assertIn("invalid choice", output)
+
+    def test_the_old_spanish_flags_fail(self):
+        for script, args in (("transcribe.py", ["--salida", "x", "video.mp4"]),
+                             ("felia.py", ["upload", "video.mp4", "--titulo", "Reel"]),
+                             ("felia.py", ["feedback", "abc1234567", "--todos"])):
+            with self.subTest(script=script, args=args):
+                code, output = run_tool(script, *args)
+                self.assertEqual(code, 2, output)
+
+    def test_upload_reads_the_english_flags(self):
+        sys.path.insert(0, TOOLS_DIR)
+        import felia
+        options = felia.build_parser().parse_args(["upload", "video.mp4", "--title", "Reel 1", "--folder", "Reels", "--status", "revisar",
+                                                   "--skill", "reel", "--transcript", "video.words.json", "--code", "tienda_v1"])
+        self.assertEqual((options.video, options.title, options.folder, options.status, options.skill, options.transcript, options.code),
+                         ("video.mp4", "Reel 1", "Reels", "revisar", "reel", "video.words.json", "tienda_v1"))
+
+
+if __name__ == "__main__":
+    unittest.main()
