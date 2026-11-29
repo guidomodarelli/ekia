@@ -292,6 +292,7 @@ describe("Felia Lite", () => {
 
   it("locks the status while Claude atento has the video, and tapping it says why", async () => {
     routes["GET /api/atento"] = { status: 200, body: { prendido: true, videos: { [REEL]: { estado: "trabajando" } } } };
+    const requestsBefore = felia.requests.length;
     mountAt(`/lite/v/${REEL}`, felia.baseUrl);
     await screen.findByRole("heading", { name: "Reel corto" }); // the video loaded: only Claude can lock it now
     const status = (await screen.findByRole("combobox", { name: "Estado" })) as HTMLSelectElement;
@@ -300,6 +301,10 @@ describe("Felia Lite", () => {
     fireEvent.click(status.closest("label")!);
 
     expect(await screen.findByText(VIDEO_ATTENTIVE_TEXTS.estadoBloqueado)).toBeTruthy();
+    // the lock reads the floating button's answer: one GET /api/atento for the whole tab
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const reads = felia.requests.slice(requestsBefore).filter((request) => request.path === "/api/atento");
+    expect(reads).toHaveLength(1);
   });
 
   it("opens the comments drawer in time order, and closes it when one is picked or with Listo", async () => {

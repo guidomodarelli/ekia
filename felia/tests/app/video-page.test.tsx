@@ -336,6 +336,9 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
       true,
     );
     expect(within(panel).getByText(VIDEO_ATTENTIVE_TEXTS.trabajando.titulo)).toBeTruthy();
+    // the panel, the header and the page read the floating button's answer: one GET /api/atento for the whole tab
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(felia.requests.filter((request) => request.path === "/api/atento")).toHaveLength(1);
   });
 
   it("con Claude atento escuchando, «Hacer de nuevo con Claude atento» se lo pide y avisa que comentar solo no alcanza", async () => {

@@ -10,6 +10,7 @@ import type { JSX } from "@solidjs/web";
 import { useApi } from "../../api/api-context.tsx";
 import { createDictation } from "../../lib/dictation.ts";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
+import { useAttentiveResponse } from "../../components/claude-attentive-dock.tsx";
 import { busyVideoIds, statusLockedText } from "../../../comun/attentive-status.ts";
 import { DRAW_COLORS, STATUSES, STORAGE_KEYS, statusOf, type VideoStatus } from "./lite-constants.ts";
 import { DEFAULT_FPS, minutesSeconds, timecode } from "./lite-format.ts";
@@ -24,7 +25,6 @@ import {
   UndoIcon,
 } from "./lite-icons.tsx";
 import {
-  attentiveQuery,
   liteKeys,
   skillsQuery,
   videoMetaQuery,
@@ -83,7 +83,7 @@ export function ReelPage(props: { id: string }): JSX.Element {
   const queryClient = useQueryClient();
   const ui = useContext(LiteUiContext);
   const meta = useQuery(() => videoMetaQuery(api, props.id));
-  const attentive = useQuery(() => attentiveQuery(api));
+  const attentive = useAttentiveResponse();
   const skills = useQuery(() => skillsQuery(api));
 
   const loadedMeta = (): VideoMeta | undefined => (meta.isSuccess ? meta.data : undefined);
@@ -315,7 +315,7 @@ export function ReelPage(props: { id: string }): JSX.Element {
   };
 
   // ---- status, locked while «Claude atento» has the video (the server answers 409 too)
-  const statusLocked = () => attentive.isSuccess && busyVideoIds(attentive.data, [props.id]).length > 0;
+  const statusLocked = () => busyVideoIds(attentive(), [props.id]).length > 0;
   const shownStatus = (): VideoStatus => pendingStatus() ?? statusOf(loadedMeta()?.status);
   const saveStatus = useMutation(() => ({
     mutationKey: ["lite", "status"],
