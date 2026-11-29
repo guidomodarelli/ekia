@@ -1,8 +1,8 @@
 /**
  * The recording's controls (like Loom): finish (with the clock inside), pause, start again, discard and, with a
  * camera, turn it on/off and change its corner. The same bar goes in the page and in Chrome's floating window
- * (Document Picture-in-Picture), which is another document: that is why it is built with plain DOM and not with Solid
- * (Solid's event delegation listens on the page's document only).
+ * (Document Picture-in-Picture), which is another document: that is why it is built with plain DOM and not with React
+ * (React listens to events on the root of the page's own document only).
  */
 import type { CameraCorner, CameraSize } from "./compositor.ts";
 

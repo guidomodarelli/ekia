@@ -1,5 +1,5 @@
 /**
- * The pages: the Solid app (`felia-app.html`) on the routes of `web/public/app-routes.json`, with its `<head>` built here
+ * The pages: the React app (`felia-app.html`) on the routes of `web/public/app-routes.json`, with its `<head>` built here
  * (link previews do not run JavaScript): what goes between the `felia:head` marks, and the local script right after
  * `<head>`. `/v/<id>` gets the video's title and link preview, only for a video that exists. Everything else is a static
  * file (or the 404 page) from `env.ASSETS`.
@@ -67,7 +67,7 @@ async function serveApp(c: Context<FeliaEnv>, head: string): Promise<Response> {
 }
 
 export const pageRoutes = new Hono<FeliaEnv>()
-  // the video page is the Solid app (web/src/app/routes/video)
+  // the video page is the React app (web/src/app/routes/video)
   .get("/v/:vid{[a-f0-9]{10}}", async (c) => {
     const meta = await getMeta(c.env, c.req.param("vid"));
     if (!meta) return c.text("Este video no existe o fue borrado.", 404);

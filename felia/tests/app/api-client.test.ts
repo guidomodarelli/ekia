@@ -1,5 +1,5 @@
 /**
- * The Solid app's API client (the typed Hono client of `web/src/server`) against a real HTTP server that answers like
+ * The React app's API client (the typed Hono client of `web/src/server`) against a real HTTP server that answers like
  * Felia: what reaches the person when Felia answers well, answers an error, answers something that is not JSON or is off.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

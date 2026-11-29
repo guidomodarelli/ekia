@@ -184,12 +184,12 @@ export function createPageAttentiveStore(win: Window): AttentiveStore {
 
 /**
  * Puts the floating button in a page that has its body, with the check that keeps it off the page's bars and
- * controls. The video it calls «este video» is read from the address on every paint, so it also follows the Solid
+ * controls. The video it calls «este video» is read from the address on every paint, so it also follows the React
  * app's navigation.
  *
  * @param win the page's window.
  * @param store the page's store.
- * @returns how to take the button and its listeners out (the Solid app's layout calls it when it unmounts).
+ * @returns how to take the button and its listeners out (the React app's layout calls it when it unmounts).
  */
 export function mountDockOnPage(win: Window, store: AttentiveStore): () => void {
   const doc = win.document;

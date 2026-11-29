@@ -55,6 +55,9 @@ export default defineConfig(({ command }) => {
     // being built, so a sandbox copy uses its own.
     resolve: { alias: [{ find: /^@\//, replacement: `${path.join(WEB_DIR, "src")}/` }] },
     publicDir: "public",
+    // Vite's dependency cache in felia/node_modules, also for a copy of web/ (sandbox, tests): with no package.json above
+    // the copy, Vite would write it inside the copy's web/ (web/.vite), still filling it after the dev server closes.
+    cacheDir: path.join(FELIA_DIR, "node_modules", ".vite"),
     logLevel: command === "serve" ? "info" : "warn",
     plugins: [
       liveDistGuard(FELIA_DIR, OUT_DIR, process.env),

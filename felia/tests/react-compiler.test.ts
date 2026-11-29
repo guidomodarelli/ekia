@@ -15,7 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { transform } from "oxc-transform-react";
 import { build, resolveConfig } from "vite";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, assert, describe, expect, it } from "vitest";
 import { REACT_COMPILER_OPTIONS, reactApp } from "../vite-plugins/react-app.ts";
 
 const FELIA_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -54,7 +54,9 @@ async function compile(file: string): Promise<{ memoized: boolean; diagnostics: 
   const relative = path.relative(FELIA_DIR, file).replaceAll("\\", "/");
   return {
     memoized: result.code.includes(COMPILER_RUNTIME),
-    diagnostics: result.errors.map((error) => `${relative}: ${error.message}${error.codeframe ? `\n${error.codeframe}` : ""}`),
+    diagnostics: result.errors.map(
+      (error) => `${relative}: ${error.message}${error.codeframe ? `\n${error.codeframe}` : ""}`,
+    ),
   };
 }
 
@@ -65,11 +67,12 @@ describe("React Compiler", () => {
     process.env.FELIA_OUT_DIR = outDir;
     try {
       const config = await resolveConfig({ configFile: path.join(FELIA_DIR, "vite.config.ts") }, "build");
-      expect(
+      assert.include(
         config.plugins.map((plugin) => plugin.name),
+        COMPILER_PLUGIN_NAME,
         "ERROR: vite.config.ts no tiene React Compiler. POR QUÉ: los componentes salen sin memoizar y se vuelven a " +
           "renderizar enteros en cada cambio. CÓMO: usá reactApp() de vite-plugins/react-app.ts en sus plugins.",
-      ).toContain(COMPILER_PLUGIN_NAME);
+      );
     } finally {
       delete process.env.FELIA_OUT_DIR;
     }
@@ -102,11 +105,12 @@ describe("React Compiler", () => {
       "output" in result ? result.output : [],
     );
     const code = chunks.map((chunk) => ("code" in chunk ? chunk.code : "")).join("\n");
-    expect(
+    assert.include(
       code,
+      COMPILER_RUNTIME,
       "ERROR: un componente compilado con reactApp() no salió memoizado. POR QUÉ: React Compiler no está corriendo en " +
         "el build. CÓMO: revisá vite-plugins/react-app.ts (react({ compiler })) y que oxc-transform-react esté instalado.",
-    ).toContain(COMPILER_RUNTIME);
+    );
   }, 60_000);
 
   it("compiles every component and hook of the app and of web/src/ui without a diagnostic", async () => {

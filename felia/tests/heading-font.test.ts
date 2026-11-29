@@ -7,7 +7,7 @@
  *   by its tag (`.parte .d em`, `.cf .est b`, `.slate p`…): those are words inside running text, not headings.
  * - The generic utility classes `font-serif` (tw.css) and `serif` (lite.html) only go on `<h1>`–`<h6>`.
  *
- * Reads the `.html` files of `felia/web`, the `.css` and `.tsx` files of `felia/web/src` (the Solid app) and the `.css`
+ * Reads the `.html` files of `felia/web`, the `.css` and `.tsx` files of `felia/web/src` (the React app) and the `.css`
  * and `.js` files of `felia/web/public` (the scripts carry CSS in
  * template strings). Runs in Node: it reads files from disk and needs no window.
  *
@@ -69,7 +69,7 @@ function sourceFiles(): string[] {
   const assets = readdirSync(publicDir)
     .filter((name) => /\.(css|js)$/.test(name))
     .map((name) => join(publicDir, name));
-  // the Solid app: its components (`class="..."` in JSX) and their CSS modules
+  // the React app: its components (`class="..."` in JSX) and the shared theme
   const appFiles = readdirSync(join(WEB_ROOT, "src"), { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && /\.(css|tsx)$/.test(entry.name))
     .map((entry) => join(entry.parentPath, entry.name));
@@ -152,9 +152,7 @@ describe("Shrikhand only on titles and headings", () => {
     const files = sourceFiles();
     expect(files).toEqual(
       expect.arrayContaining([
-        "web/src/app/routes/preproduction/preproduction.module.css",
-        "web/src/app/routes/scale/scale.module.css",
-        "web/src/app/routes/studio/studio.module.css",
+        "web/src/ui/theme.css",
         "web/public/tw.css",
         "web/src/app/routes/video/header/editable-title.tsx",
         "web/src/app/routes/video/comments/comment-list.tsx",

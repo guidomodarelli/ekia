@@ -1,5 +1,5 @@
 /**
- * A tiny real HTTP server that answers like Felia's API (`_worker.js`) for the Solid app's tests: no `fetch` mock, the
+ * A tiny real HTTP server that answers like Felia's API (`_worker.js`) for the React app's tests: no `fetch` mock, the
  * client talks HTTP to it exactly as it does to Felia.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";

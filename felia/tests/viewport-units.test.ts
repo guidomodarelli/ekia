@@ -75,7 +75,7 @@ function isFallback(text: string, index: number): boolean {
   if (text[end] !== ";") return false;
   const property = propertyOf(text.slice(start, end));
   if (property === "") return false;
-  // the next declaration may start on the next line (the formatted .module.css of the Solid app)
+  // the next declaration may start on the next line (formatted CSS)
   const nextStart = end + 1 + (/^\s*/.exec(text.slice(end + 1))?.[0].length ?? 0);
   const next = declarationAround(text, nextStart);
   const nextDeclaration = text.slice(end + 1, next.end);
@@ -197,11 +197,13 @@ describe("findViewportViolations", () => {
 
   it("acepta svh y dvh solo en las capas permitidas", () => {
     expect(findViewportViolations("web/x.html", ".b{min-height:calc(100svh - 57px)}")).toEqual([]);
-    const player = "web/src/app/routes/video/player/player.module.css";
-    expect(findViewportViolations(player, ".player:fullscreen {\n  height: 100vh;\n  height: 100dvh;\n}")).toEqual([]);
-    const outside = findViewportViolations(player, ".home {\n  min-height: 100dvh;\n}");
+    const reel = "web/src/app/routes/lite/reel-page.tsx";
+    expect(findViewportViolations(reel, '<div className="relative h-dvh overflow-hidden">')).toEqual([]);
+    const outside = findViewportViolations("web/src/app/routes/lite/home-page.tsx", '<main className="min-h-dvh">');
     expect(outside).toHaveLength(1);
-    expect(outside[0]?.message).toContain("«.home»");
+    expect(findViewportViolations("web/src/x.module.css", ".home {\n  min-height: 100dvh;\n}")[0]?.message).toContain(
+      "«.home»",
+    );
   });
 
   it("marca las clases de Tailwind sin número (h-dvh, h-screen) en un componente", () => {

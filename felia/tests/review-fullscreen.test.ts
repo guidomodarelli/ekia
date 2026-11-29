@@ -266,7 +266,7 @@ describe("installReviewFullscreen en el DOM real (sin Fullscreen API, como jsdom
     expect(player.classList.contains(WINDOW_FILL_PLAYER_CLASS)).toBe(false);
   });
 
-  it("al desmontarse (la página Solid cambia sin recargar) saca el modo ventana y deja de escuchar al navegador", async () => {
+  it("al desmontarse (la página de React cambia sin recargar) saca el modo ventana y deja de escuchar al navegador", async () => {
     const { controller, dispose, player, modes } = mountPlayer();
     await controller.toggleWindow();
 

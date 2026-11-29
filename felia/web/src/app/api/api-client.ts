@@ -1,5 +1,5 @@
 /**
- * The Solid app's only way to talk to Felia's API: the typed Hono client (`hc`) of the server itself
+ * The React app's only way to talk to Felia's API: the typed Hono client (`hc`) of the server itself
  * (`web/src/server/app.ts`, `AppType`), so a route, a method, a param, a query or a body field that does not match does
  * not compile. Same authorization as the old pages, never from the browser cache, and every failure turned into an
  * {@link ApiError} that carries a message for the person and the context for the log.

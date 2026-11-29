@@ -4,8 +4,8 @@
  * would leave the router's history where it was (jsdom does not navigate a plain link), so the address the router is
  * at and the page on screen are what prove it.
  */
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@solidjs/testing-library";
-import { createMemoryHistory } from "@tanstack/solid-router";
+import { createMemoryHistory } from "@tanstack/react-router";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { FeliaApp } from "../../web/src/app/felia-app.tsx";
@@ -15,7 +15,8 @@ import { startFakeFelia, type FakeFelia, type FakeRoutes } from "./fake-felia.ts
 const VID = "a000000001";
 const NEW_VERSION = "a000000009";
 const CREATED = "2026-11-28T10:00:00Z";
-const VIDEOS = [{ vid: VID, title: "Reel del lunes", created: CREATED, status: "review", folder: "reels" }];
+// loose (no folder): the library's home lists it; its meta (below) has no folder either, so the video's logo goes back to the home
+const VIDEOS = [{ vid: VID, title: "Reel del lunes", created: CREATED, status: "review" }];
 const FOLDERS = [{ id: "reels", name: "Reels" }];
 const SEEN_TIPS = ["tip_tools_seen", "tip_claude_seen", "tip_dictation_seen"];
 
@@ -32,7 +33,7 @@ async function startNavigationFelia(extra: FakeRoutes = {}): Promise<FakeFelia> 
     "POST /api/watch/reveal": { status: 200, body: {} },
     [`GET /api/meta/${VID}`]: {
       status: 200,
-      body: { vid: VID, title: "Reel del lunes", type: "video/mp4", fps: 25, folder: "reels", comments: [] },
+      body: { vid: VID, title: "Reel del lunes", type: "video/mp4", fps: 25, comments: [] },
     },
     [`GET /api/meta/${NEW_VERSION}`]: {
       status: 200,
@@ -45,7 +46,7 @@ async function startNavigationFelia(extra: FakeRoutes = {}): Promise<FakeFelia> 
 
 function mountAt(path: string, server: FakeFelia) {
   const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
-  render(() => <FeliaApp router={router} api={createApiClient({ baseUrl: server.baseUrl })} />);
+  render(<FeliaApp router={router} api={createApiClient({ baseUrl: server.baseUrl })} />);
   return router;
 }
 

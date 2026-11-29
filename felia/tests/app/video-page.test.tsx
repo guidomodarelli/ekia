@@ -626,6 +626,7 @@ describe("la barra lateral (solo el dueño)", () => {
     );
     await vi.waitFor(() => expect(router.state.location.search).toEqual({ carpeta: "reels" }));
     expect(router.state.location.pathname).toBe("/");
+    expect(await screen.findByRole("heading", { level: 1, name: "Reels" })).toBeTruthy();
   });
 
   it("quien no es el dueño no tiene ☰ ni barra lateral", async () => {

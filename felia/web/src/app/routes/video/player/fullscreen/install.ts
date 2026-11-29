@@ -15,7 +15,7 @@ import {
 /** The installed fullscreens: the controller and how to take them out when the page leaves. */
 export interface InstalledReviewFullscreen {
   controller: FullscreenController;
-  /** Leaves the window mode and stops hearing the browser (the Solid page unmounts without reloading). */
+  /** Leaves the window mode and stops hearing the browser (the React page unmounts without reloading). */
   dispose(): void;
 }
 

@@ -14,8 +14,11 @@ import { describe, expect, it } from "vitest";
 const UI_FOLDER = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../web/src/ui");
 const THEME_FILE = path.join(UI_FOLDER, "theme.css");
 
-/** Attributes Radix and ReUI set bare (present or absent, never «false»): Tailwind's own variant reads them right. */
-const PRESENCE_ATTRIBUTES = new Set(["placeholder", "highlighted"]);
+/**
+ * Attributes Radix, ReUI and Felia's own components set bare (present or absent, never «false»; `chosen` and
+ * `drag-over` are ChoiceGroup's and FileDropZone's): Tailwind's own variant reads them right.
+ */
+const PRESENCE_ATTRIBUTES = new Set(["placeholder", "highlighted", "chosen", "drag-over"]);
 
 function componentFiles(folder: string): string[] {
   return readdirSync(folder, { recursive: true, withFileTypes: true })

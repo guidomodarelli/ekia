@@ -4,7 +4,7 @@
  *
  * Every request goes first through {@link onlyFromThisComputer} (only this computer or the phone door; writes only from
  * Felia's own pages) and {@link withSession} (who is asking). Then the route modules, by area, and at the end the pages:
- * the Solid app on its routes and the static files. An API route that does not exist answers a 404 that names it.
+ * the React app on its routes and the static files. An API route that does not exist answers a 404 that names it.
  *
  * `AppType` is what the app's typed client (`hc` in `web/src/app/api/api-client.ts`) is built from: a route, a method or
  * a field that does not match does not compile.

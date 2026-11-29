@@ -2,7 +2,7 @@ import path from "node:path";
 import type { Plugin } from "vite";
 
 /**
- * Resolves the packages (`solid-js`, `@tanstack/solid-router`…) that sources outside `felia/` import, from
+ * Resolves the packages (`react`, `@tanstack/react-router`…) that sources outside `felia/` import, from
  * `felia/node_modules`.
  *
  * `felia.py sandbox` and the integration tests build a copy of `web/` in a temporary folder (`FELIA_WEB_DIR`). Node

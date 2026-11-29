@@ -2,7 +2,7 @@ import type { Plugin } from "vite";
 import { DEV_HOST, pickDevPort } from "./dev-port.ts";
 
 /**
- * The dev server of `bun run dev` (and `felia.py dev`): Vite with HMR for the Solid app and, in the same process, Felia's
+ * The dev server of `bun run dev` (and `felia.py dev`): Vite with HMR for the React app and, in the same process, Felia's
  * server (`@cloudflare/vite-plugin` runs the Worker of `web/src/server` and reloads it on save) with its own local R2
  * (`dev-state.ts`). This plugin only picks where it listens: on 127.0.0.1 and on a port of its own (`pickDevPort`), never
  * the running Felia's (8795) nor the phone door's (8796). It says where its data is once it listens.

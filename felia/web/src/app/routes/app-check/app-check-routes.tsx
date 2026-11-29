@@ -54,7 +54,6 @@ function AppCheckErrorPage() {
         <p className="mb-4 text-base">Felia contestó algo para un video que no debería existir.</p>
       )}
       <Link to="/prueba-app" className={TEXT_LINK}>
-
         Volver a la prueba
       </Link>
     </main>
