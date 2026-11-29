@@ -32,6 +32,14 @@ type Bubble = { x: number; y: number; diameter: number; alpha: number };
 type Drawing = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 const FRAME_MS = 33;
+/*
+ * The colors burned into the recorded video's pixels (not the page's interface, so not ReUI's tokens: the file keeps
+ * them whatever theme Felia has later): the bands around a screen that does not fill the frame, and the bubble's ring
+ * with its shadow.
+ */
+const LETTERBOX_COLOR = "#0d0d0f";
+const BUBBLE_RING_COLOR = "#f1f0f7";
+const BUBBLE_SHADOW_COLOR = "rgba(0,0,0,.32)";
 const MAX_SCREEN = { width: 1920, height: 1080 };
 const MAX_CAMERA_SIDE = 1280;
 
@@ -233,7 +241,7 @@ export class Compositor {
       drawWidth = screen.width * scale,
       drawHeight = screen.height * scale;
     if (drawWidth < width - 0.5 || drawHeight < height - 0.5) {
-      drawing.fillStyle = "#0d0d0f";
+      drawing.fillStyle = LETTERBOX_COLOR;
       drawing.fillRect(0, 0, width, height);
     }
     drawing.drawImage(screen.image, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
@@ -270,12 +278,12 @@ export class Compositor {
       side = Math.min(camera.width, camera.height);
     drawing.save();
     drawing.globalAlpha = Math.min(1, alpha);
-    drawing.shadowColor = "rgba(0,0,0,.32)";
+    drawing.shadowColor = BUBBLE_SHADOW_COLOR;
     drawing.shadowBlur = diameter * 0.07;
     drawing.shadowOffsetY = diameter * 0.015;
     drawing.beginPath();
     drawing.arc(x, y, radius, 0, Math.PI * 2);
-    drawing.fillStyle = "#f1f0f7";
+    drawing.fillStyle = BUBBLE_RING_COLOR;
     drawing.fill();
     drawing.shadowColor = "transparent";
     drawing.shadowBlur = 0;

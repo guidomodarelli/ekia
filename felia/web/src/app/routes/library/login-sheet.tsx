@@ -71,7 +71,7 @@ export function LoginSheet() {
           value={password}
           onChange={(event) => setPassword(event.currentTarget.value)}
         />
-        <p className="m-0 min-h-[18px] text-[13px] text-record" role={problem ? "alert" : undefined}>
+        <p className="m-0 min-h-[18px] text-[13px] text-destructive" role={problem ? "alert" : undefined}>
           {problem}
         </p>
         <Button type="submit" variant="default" disabled={busy}>

@@ -4,9 +4,12 @@
  */
 import { useState, type MouseEvent, type SyntheticEvent } from "react";
 import { cn } from "cn";
+import { Badge } from "../../../ui/badge.tsx";
+import { Button } from "../../../ui/button.tsx";
+import { Checkbox } from "../../../ui/fields.tsx";
 import { StatusBadge } from "../../../ui/status.tsx";
 import type { LibraryVideo } from "../../api/queries/library.ts";
-import { CheckIcon, FolderIcon, LinkIcon, MoreIcon, PinIcon } from "../../components/icons.tsx";
+import { FolderIcon, LinkIcon, MoreIcon, PinIcon } from "../../components/icons.tsx";
 import { AttentiveLine } from "./attentive-line.tsx";
 import { useLibrary } from "./library-context.tsx";
 import { formatDuration, timeAgo } from "./library-format.ts";
@@ -15,7 +18,7 @@ import { VideoMenu } from "./video-menus.tsx";
 
 /** A tool over the thumbnail: hidden until the pointer is over the square (or it has the focus). */
 const TOOL =
-  "z-3 flex size-8 cursor-pointer items-center justify-center rounded-lg border-0 bg-paper/95 text-ink opacity-0 transition-opacity hover:bg-white group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 motion-reduce:transition-none";
+  "z-3 opacity-0 transition-opacity group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 motion-reduce:transition-none";
 
 /**
  * A video's thumbnail: `/thumb/<id>`, and if there is none, the video's first second.
@@ -71,7 +74,7 @@ function VideoTile({
     >
       <a
         href={`/v/${video.vid}`}
-        className="block rounded-xl text-inherit no-underline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-brand"
+        className="block rounded-lg text-inherit no-underline outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         draggable={false}
         onPointerDown={() => library.rememberOrder(items)}
         onClick={(event) => {
@@ -82,10 +85,7 @@ function VideoTile({
         }}
       >
         <div
-          className={cn(
-            "relative aspect-video overflow-hidden rounded-[10px] bg-line-soft",
-            selected && "shadow-[0_0_0_3px_var(--brand)]",
-          )}
+          className={cn("relative aspect-video overflow-hidden rounded-lg bg-muted", selected && "ring-3 ring-primary")}
         >
           <VideoThumbnail
             vid={video.vid}
@@ -95,15 +95,15 @@ function VideoTile({
             )}
           />
           {video.duration ? (
-            <span className="absolute right-2 bottom-2 z-2 rounded bg-ink/80 px-1.5 py-0.5 text-[11px] text-paper">
+            <Badge variant="invert" className="absolute right-2 bottom-2 z-2 tabular-nums">
               {formatDuration(Number(video.duration))}
-            </span>
+            </Badge>
           ) : null}
           {video.cam ? (
-            <span className="absolute bottom-2 left-2 z-2 flex items-center gap-1 rounded bg-ink/80 px-1.5 py-0.5 text-[11px] text-paper">
-              <i aria-hidden="true" className="size-1.5 rounded-full bg-record" />
+            <Badge variant="invert" className="absolute bottom-2 left-2 z-2">
+              <i aria-hidden="true" className="size-1.5 rounded-full bg-destructive" />
               CÁMARA
-            </span>
+            </Badge>
           ) : null}
         </div>
         <div className="mt-3 flex items-start gap-2">
@@ -116,13 +116,13 @@ function VideoTile({
             </StatusBadge>
           ) : null}
         </div>
-        <p className="mt-1.5 mb-0 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] tracking-[0.04em] text-ink-mute uppercase">
+        <p className="mt-1.5 mb-0 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] tracking-[0.04em] text-muted-foreground uppercase">
           <span>{(video.author || "").split(" ")[0]}</span>
           <span>{timeAgo(video.created)}</span>
           <span>{video.views || 0} vistas</span>
           {video.comments ? <span>{video.comments} coment.</span> : null}
           {folderLabel ? (
-            <span className="inline-flex items-center gap-1 text-ink-soft">
+            <span className="inline-flex items-center gap-1 text-muted-foreground">
               <FolderIcon className="size-3" />
               {folderLabel}
             </span>
@@ -131,36 +131,31 @@ function VideoTile({
       </a>
       <AttentiveLine description={library.attentiveFor(video.vid)} onOpenNewVersion={library.openAddress} />
       {video.pinnedAt ? (
-        <span
-          className="absolute top-2 right-2 z-2 flex size-7 items-center justify-center rounded-[7px] bg-brand text-white group-focus-within/tile:opacity-0 group-hover/tile:opacity-0 [@media(hover:none)]:right-[46px]"
+        <Badge
+          size="xl"
+          className="absolute top-2 right-2 z-2 group-focus-within/tile:opacity-0 group-hover/tile:opacity-0 [@media(hover:none)]:right-[46px]"
           title="Fijado arriba"
         >
           <PinIcon className="size-4" />
-        </span>
+        </Badge>
       ) : null}
-      <button
-        type="button"
-        role="checkbox"
-        aria-checked={selected}
+      {/* Over the thumbnail the box takes the page's background so it reads on any frame. The click is the tile's own
+          (Shift adds a range), so Radix's own toggle is skipped and the selection decides. */}
+      <Checkbox
+        checked={selected}
         aria-label={`Seleccionar «${title}»`}
         title="Seleccionar"
-        className={cn(
-          TOOL,
-          "absolute top-2 left-2 size-[26px] rounded-[7px] border-2 border-white",
-          selected ? "border-brand bg-brand hover:bg-brand" : "bg-ink/30 hover:bg-ink/40",
-          selecting && "opacity-100",
-        )}
+        className={cn(TOOL, "absolute top-3 left-3 bg-background", selecting && "opacity-100")}
         onClick={(event) => {
           stop(event);
           toggle(event);
         }}
-      >
-        <CheckIcon className={cn("size-3.5 text-white", selected ? "opacity-100" : "opacity-0")} />
-      </button>
+      />
       <div className="absolute top-2 right-2 z-3 flex gap-1.5">
-        <button
-          type="button"
-          className={cn(TOOL, video.pinnedAt && "bg-brand text-white hover:bg-brand")}
+        <Button
+          variant={video.pinnedAt ? "default" : "secondary"}
+          size="icon"
+          className={TOOL}
           title={video.pinnedAt ? "Desfijar" : "Fijar arriba"}
           aria-label={video.pinnedAt ? `Desfijar «${title}»` : `Fijar arriba «${title}»`}
           onClick={(event) => {
@@ -169,9 +164,10 @@ function VideoTile({
           }}
         >
           <PinIcon className="size-4" />
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="secondary"
+          size="icon"
           className={TOOL}
           title="Copiar link"
           aria-label={`Copiar el link de «${title}»`}
@@ -181,18 +177,19 @@ function VideoTile({
           }}
         >
           <LinkIcon className="size-4" />
-        </button>
+        </Button>
         <VideoMenu
           video={video}
           trigger={
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="icon"
               className={cn(TOOL, "aria-expanded:opacity-100 [@media(hover:none)]:opacity-100")}
               title="Más opciones"
               aria-label={`Más opciones de «${title}»`}
             >
               <MoreIcon className="size-4" />
-            </button>
+            </Button>
           }
         />
       </div>

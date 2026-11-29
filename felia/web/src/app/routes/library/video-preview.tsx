@@ -43,7 +43,7 @@ export function VideoPreview({ video, onClose }: { video: LibraryVideo; onClose:
           return () => releasePlayer(player);
         }}
         aria-label={`Vista previa de «${title}»`}
-        className="block max-h-[calc(100svh-140px)] w-full rounded-[10px] bg-black"
+        className="dark block max-h-[calc(100svh-140px)] w-full rounded-lg bg-background"
         autoPlay
         src={`/raw/${video.vid}`}
         poster={`/thumb/${video.vid}`}

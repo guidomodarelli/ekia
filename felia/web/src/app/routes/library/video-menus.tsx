@@ -31,10 +31,7 @@ import { moveTargets } from "./library-model.ts";
 
 /** The indentation of each subfolder level in «Mover a», and the item's own padding. */
 const DEPTH_INDENT_PX = 14;
-const ITEM_PADDING_PX = 10;
-
-/** The look of a submenu's row, the same as {@link MenuItem}'s. */
-const SUB_TRIGGER_CLASS = "min-h-9 gap-2.5 rounded-lg px-2.5 text-sm";
+const ITEM_PADDING_PX = 6; // ReUI's `px-1.5`
 
 /**
  * The «Mover a» entries for some videos: the library and each folder, then «Nueva carpeta…» (it moves them there).
@@ -57,7 +54,7 @@ export function MoveMenuItems({ vids }: { vids: string[] }) {
         >
           {target.folderId ? <FolderIcon className="size-4" /> : <LibraryIcon className="size-4" />}
           <span className="min-w-0 truncate">{target.name}</span>
-          {target.current ? <Check aria-hidden="true" className="ml-auto size-4 text-brand" /> : null}
+          {target.current ? <Check aria-hidden="true" className="ml-auto size-4 text-primary" /> : null}
         </MenuItem>
       ))}
       <MenuSeparator />
@@ -103,7 +100,7 @@ export function VideoMenu({
           {video.pinnedAt ? "Desfijar" : "Fijar arriba"}
         </MenuItem>
         <MenuSub>
-          <MenuSubTrigger className={SUB_TRIGGER_CLASS}>
+          <MenuSubTrigger>
             <FolderIcon className="size-4" />
             Mover a una carpeta…
           </MenuSubTrigger>

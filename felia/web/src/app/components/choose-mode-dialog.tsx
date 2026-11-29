@@ -150,7 +150,7 @@ export function ChooseModeDialog({
         <ChoiceGroup options={choices} value={mode} onValueChange={setMode} label="Cómo lo trabaja Claude" />
         {styles.length ? (
           <label htmlFor={styleId} className="grid gap-1.5">
-            <span className="text-[13px] font-medium text-ink-soft">Estilo</span>
+            <span className="text-[13px] font-medium text-muted-foreground">Estilo</span>
             <SelectField
               id={styleId}
               className="w-full sm:w-72"

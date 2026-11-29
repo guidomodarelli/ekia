@@ -299,7 +299,7 @@ export function NewProjectDialog({
       footer={
         <>
           {files.length ? (
-            <span className="text-[12.5px] text-ink-mute sm:mr-auto sm:self-center">
+            <span className="text-[12.5px] text-muted-foreground sm:mr-auto sm:self-center">
               {`${files.length} video${files.length > 1 ? "s" : ""} · ${fileSizeText(totalBytes)}`}
             </span>
           ) : null}
@@ -323,8 +323,8 @@ export function NewProjectDialog({
         }}
       >
         {scriptLines.length ? (
-          <div className="max-h-[120px] overflow-auto border-l-[3px] border-gold-line py-0.5 pl-3.5 text-[13.5px] leading-normal text-ink-soft">
-            <b className="text-gold-deep">{options.script?.title || "Tu guion"}</b>
+          <div className="max-h-[120px] overflow-auto border-l-[3px] border-warning py-0.5 pl-3.5 text-[13.5px] leading-normal text-muted-foreground">
+            <b className="text-warning-foreground">{options.script?.title || "Tu guion"}</b>
             {scriptLines.slice(0, SCRIPT_PREVIEW_LINES).map((line, index) => (
               // the lines are the script's, in order: the index is the line
               // oxlint-disable-next-line react/no-array-index-key
@@ -352,7 +352,7 @@ export function NewProjectDialog({
             </Field>
             {PROJECT_GROUPS.length > 1 ? (
               <div className="grid justify-items-start gap-1.5">
-                <span className="text-[13px] font-medium text-ink-soft">Dónde va</span>
+                <span className="text-[13px] font-medium text-muted-foreground">Dónde va</span>
                 <SegmentedControl
                   label="Dónde va"
                   options={PROJECT_GROUPS.map((option) => ({ value: option.id, label: option.name }))}
@@ -373,13 +373,13 @@ export function NewProjectDialog({
               hint="o tocá para elegirlo · si son varios, soltalos todos"
             />
             {files.length ? (
-              <ul className="m-0 grid list-none divide-y divide-line-soft p-0" aria-label="Los videos que cargaste">
+              <ul className="m-0 grid list-none divide-y divide-border p-0" aria-label="Los videos que cargaste">
                 {files.map((raw) => (
                   <li key={raw.key} className="grid grid-cols-[1fr_auto_auto] items-center gap-x-2.5 gap-y-1 py-2">
                     <span className="truncate text-[13.5px] font-medium" title={raw.file.name}>
                       {raw.file.name}
                     </span>
-                    <span className="text-xs text-ink-mute">{fileSizeText(raw.file.size)}</span>
+                    <span className="text-xs text-muted-foreground">{fileSizeText(raw.file.size)}</span>
                     {busy ? (
                       <span aria-hidden="true" className="size-7" />
                     ) : (
@@ -387,18 +387,20 @@ export function NewProjectDialog({
                         label={`Sacar ${raw.file.name}`}
                         icon={<XIcon aria-hidden="true" className="size-4" />}
                         noTooltip
-                        className="size-7 text-ink-mute"
+                        size="icon-sm"
                         onClick={() => setFiles((current) => current.filter((other) => other.key !== raw.key))}
                       />
                     )}
-                    <span className={cn("col-span-full text-xs", raw.failed ? "text-destructive" : "text-ink-mute")}>
+                    <span
+                      className={cn("col-span-full text-xs", raw.failed ? "text-destructive" : "text-muted-foreground")}
+                    >
                       {raw.failed ? "No se pudo subir" : "No lo encontré en tu compu: se sube a Felia"}
                     </span>
                     {raw.uploading || raw.progress > 0 ? (
                       <ProgressBar
                         value={raw.progress}
                         label={`Subiendo ${raw.file.name}`}
-                        className="col-span-full h-1 [&>[data-slot=progress-indicator]]:bg-status-approved"
+                        className="col-span-full [&>[data-slot=progress-indicator]]:bg-success"
                       />
                     ) : null}
                   </li>
@@ -406,11 +408,7 @@ export function NewProjectDialog({
               </ul>
             ) : null}
             {files.length && !pathShown ? (
-              <Button
-                variant="ghost"
-                className="h-auto justify-self-start p-0 text-[13px] text-ink-mute underline underline-offset-[3px] hover:bg-transparent"
-                onClick={() => setPathShown(true)}
-              >
+              <Button variant="link" size="sm" className="justify-self-start px-0" onClick={() => setPathShown(true)}>
                 ¿Pesa mucho? Pegá dónde está en tu compu
               </Button>
             ) : null}
@@ -442,7 +440,7 @@ export function NewProjectDialog({
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="grid gap-1.5">
-      <span className="text-[13px] font-medium text-ink-soft">{label}</span>
+      <span className="text-[13px] font-medium text-muted-foreground">{label}</span>
       {children}
     </label>
   );

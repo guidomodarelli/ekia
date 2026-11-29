@@ -5,7 +5,9 @@
  * by the page. Columns that do not fit hide from the right as the list gets narrower (container queries).
  */
 import { useState, type MouseEvent } from "react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { cn } from "cn";
+import { Button } from "../../../ui/button.tsx";
 import { StatusDot } from "../../../ui/status.tsx";
 import type { LibraryVideo } from "../../api/queries/library.ts";
 import { MoreIcon, PinIcon } from "../../components/icons.tsx";
@@ -23,7 +25,7 @@ const ROW_MORE_ATTRIBUTE = "data-row-more";
 
 const CELL = "flex-none min-w-0 overflow-hidden px-2 text-ellipsis whitespace-nowrap";
 /** The secondary columns' text, lighter (white on a selected row). */
-const SECONDARY = "text-xs text-ink-soft group-aria-selected/row:text-white/82";
+const SECONDARY = "text-xs text-muted-foreground group-aria-selected/row:text-primary-foreground/80";
 
 /** Each column's width and when it hides (the list's own width, not the window's). */
 const COLUMN_CLASS: Record<ListColumn, string> = {
@@ -78,7 +80,7 @@ function ListRow({
   return (
     <div
       role="row"
-      className="group/row flex h-10 scroll-mt-[84px] scroll-mb-24 items-center border-b border-line-soft pr-1 pl-2 text-[13.5px] text-ink hover:bg-line-soft aria-selected:bg-brand aria-selected:text-white data-[dragging]:opacity-45"
+      className="group/row flex h-10 scroll-mt-[84px] scroll-mb-24 items-center border-b border-border pr-1 pl-2 text-[13.5px] text-foreground hover:bg-muted aria-selected:bg-primary aria-selected:text-primary-foreground data-[dragging]:opacity-45"
       data-vid={vid}
       aria-selected={selected}
       draggable={!touch}
@@ -103,7 +105,7 @@ function ListRow({
     >
       <div role="gridcell" className={cn(CELL, COLUMN_CLASS.nom)}>
         <span className="flex w-[50px] flex-none justify-center">
-          <span className={cn("block h-7 overflow-hidden rounded bg-line-soft", isVertical ? "w-4" : "w-[50px]")}>
+          <span className={cn("block h-7 overflow-hidden rounded bg-muted", isVertical ? "w-4" : "w-[50px]")}>
             <img
               src={`/thumb/${vid}`}
               alt=""
@@ -118,14 +120,20 @@ function ListRow({
           {title}
         </span>
         {video.pinnedAt ? (
-          <span className="flex flex-none text-brand group-aria-selected/row:text-white" title="Fijado arriba">
+          <span
+            className="flex flex-none text-primary group-aria-selected/row:text-primary-foreground"
+            title="Fijado arriba"
+          >
             <PinIcon className="size-[13px]" />
           </span>
         ) : null}
         <AttentiveLine description={library.attentiveFor(vid)} compact onOpenNewVersion={library.openAddress} />
       </div>
       <div role="gridcell" className={cn(CELL, COLUMN_CLASS.est)}>
-        <StatusDot tone={video.status ?? "none"} className="group-aria-selected/row:shadow-[0_0_0_1.5px_#fff]" />
+        <StatusDot
+          tone={video.status ?? "none"}
+          className="group-aria-selected/row:ring-[1.5px] group-aria-selected/row:ring-primary-foreground"
+        />
         <span className="truncate @max-[480px]:hidden">{statusLabel(video.status)}</span>
       </div>
       <div role="gridcell" className={cn(CELL, COLUMN_CLASS.fec, SECONDARY)} title={timeAgo(video.created)}>
@@ -151,15 +159,16 @@ function ListRow({
           open={menuOpen}
           onOpenChange={setMenuOpen}
           trigger={
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="icon-sm"
               {...{ [ROW_MORE_ATTRIBUTE]: "" }}
-              className="flex size-7 cursor-pointer items-center justify-center rounded-[7px] border-0 bg-transparent text-inherit opacity-0 group-hover/row:opacity-100 group-aria-selected/row:opacity-100 hover:bg-ink/8 group-aria-selected/row:hover:bg-white/18 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
+              className="opacity-0 group-hover/row:opacity-100 group-aria-selected/row:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
               title="Más opciones"
               aria-label={`Más opciones de «${title}»`}
             >
               <MoreIcon className="size-4" />
-            </button>
+            </Button>
           }
         />
       </div>
@@ -190,9 +199,9 @@ export function VideoList({
     <div
       role="grid"
       aria-label="Videos"
-      className="@container border-t border-line select-none [-webkit-user-select:none]"
+      className="@container border-t border-border select-none [-webkit-user-select:none]"
     >
-      <div role="row" className="flex h-8 items-center border-b border-line-soft pr-1 pl-2">
+      <div role="row" className="flex h-8 items-center border-b border-border pr-1 pl-2">
         {columns.map((column) => {
           const isSorted = listSort.column === column.column;
           return (
@@ -202,11 +211,13 @@ export function VideoList({
               className={cn(CELL, COLUMN_CLASS[column.column], column.column === "est" && "@max-[480px]:invisible")}
               aria-sort={isSorted ? (listSort.direction > 0 ? "ascending" : "descending") : undefined}
             >
-              <button
-                type="button"
+              {/* ReUI's ghost button, stretched over the cell's padding so its text lines up with the rows' */}
+              <Button
+                variant="ghost"
+                size="xs"
                 className={cn(
-                  "flex h-8 w-full cursor-pointer items-center gap-[5px] border-0 bg-transparent p-0 text-[10.5px] font-medium whitespace-nowrap text-ink-mute hover:text-ink",
-                  isSorted && "text-ink",
+                  "-mx-2 flex w-[calc(100%+1rem)] justify-start text-muted-foreground",
+                  isSorted && "text-foreground",
                   RIGHT_ALIGNED.includes(column.column) && "justify-end",
                 )}
                 onClick={() =>
@@ -218,11 +229,13 @@ export function VideoList({
               >
                 {column.label}
                 {isSorted ? (
-                  <i className="text-[8px] not-italic" aria-hidden="true">
-                    {listSort.direction > 0 ? "▲" : "▼"}
-                  </i>
+                  listSort.direction > 0 ? (
+                    <ArrowUp aria-hidden="true" />
+                  ) : (
+                    <ArrowDown aria-hidden="true" />
+                  )
                 ) : null}
-              </button>
+              </Button>
             </div>
           );
         })}

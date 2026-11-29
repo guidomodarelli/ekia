@@ -17,7 +17,6 @@ const MISSING_VIDEO_ID = "0000000000";
 
 const MAIN = "mx-auto max-w-[640px] px-4 py-10";
 const HEADING = "mb-3 font-serif text-[clamp(30px,7vw,40px)] leading-[1.05] [overflow-wrap:anywhere]";
-const TEXT_LINK = "text-[15px] text-brand-strong underline underline-offset-3";
 
 function AppCheckPage() {
   const [count, setCount] = useState(0);
@@ -26,12 +25,12 @@ function AppCheckPage() {
       <h1 className={HEADING}>La app de Felia anda</h1>
       <OwnerLine />
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        <Button variant="default" className="min-h-11" onClick={() => setCount((value) => value + 1)}>
+        <Button variant="default" size="lg" onClick={() => setCount((value) => value + 1)}>
           Contar: {count}
         </Button>
-        <Link to="/prueba-app/error" className={TEXT_LINK}>
-          Probar un error de la API
-        </Link>
+        <Button asChild variant="link">
+          <Link to="/prueba-app/error">Probar un error de la API</Link>
+        </Button>
       </div>
     </main>
   );
@@ -53,9 +52,9 @@ function AppCheckErrorPage() {
       ) : (
         <p className="mb-4 text-base">Felia contestó algo para un video que no debería existir.</p>
       )}
-      <Link to="/prueba-app" className={TEXT_LINK}>
-        Volver a la prueba
-      </Link>
+      <Button asChild variant="link" className="px-0">
+        <Link to="/prueba-app">Volver a la prueba</Link>
+      </Button>
     </main>
   );
 }
