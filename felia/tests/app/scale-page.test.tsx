@@ -1,11 +1,12 @@
 /**
- * Contenido a escala (`/scale`) in the Solid app, mounted for real in jsdom against a server that answers like Felia:
+ * Contenido a escala (`/scale`) in the React app, mounted for real in jsdom against a server that answers like Felia:
  * the projects zone and its menu, a board with its sheet, videos and render queue in every state, the tabs, the
  * variant builder and «Renderizar con Claude», «Renderizar los completos», a new project waiting for Claude, and the
- * errors the person sees. No mocks of fetch, Solid or TanStack.
+ * errors the person sees. No mocks of fetch, React or TanStack.
  */
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@solidjs/testing-library";
-import { createMemoryHistory } from "@tanstack/solid-router";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import type { Board, RenderJob } from "../../web/src/app/api/queries/scale.ts";
@@ -296,7 +297,7 @@ async function startScaleFelia(extra: FakeRoutes = {}): Promise<FakeFelia> {
 
 function mountAt(path: string, server: FakeFelia) {
   const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
-  render(() => <FeliaApp router={router} api={createApiClient({ baseUrl: server.baseUrl })} />);
+  render(<FeliaApp router={router} api={createApiClient({ baseUrl: server.baseUrl })} />);
   return router;
 }
 
@@ -377,23 +378,25 @@ describe("scale: projects", () => {
       "DELETE /api/scale/mate": { status: 200, body: { ok: true } },
     });
     mountAt("/scale?p=mate", server);
+    const user = userEvent.setup();
     await screen.findByRole("heading", { level: 1, name: "Mate en 30 segundos" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Opciones de Mate en 30 segundos" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Ocultar del panel" }));
+    await user.click(screen.getByRole("button", { name: "Opciones de Mate en 30 segundos" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Ocultar del panel" }));
     await waitFor(() => expect(sent(server, "PATCH", "/api/scale/mate")).toEqual([{ oculto: true }]));
     expect(await screen.findByText('Oculto. Lo ves con "Ver todo"')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Opciones de Mate en 30 segundos" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Cambiar el nombre" }));
+    await user.click(screen.getByRole("button", { name: "Opciones de Mate en 30 segundos" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Cambiar el nombre" }));
     const field = await screen.findByRole("textbox", { name: "Nombre del proyecto" });
-    fireEvent.input(field, { target: { value: "Mate nuevo" } });
-    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await user.clear(field);
+    await user.type(field, "Mate nuevo");
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(sent(server, "PATCH", "/api/scale/mate").at(-1)).toEqual({ nombre: "Mate nuevo" }));
 
-    fireEvent.click(screen.getByRole("button", { name: /Opciones de Mate/ }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Eliminar" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Eliminar" }));
+    await user.click(screen.getByRole("button", { name: /Opciones de Mate/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "Eliminar" }));
+    await user.click(await screen.findByRole("button", { name: "Eliminar" }));
     await waitFor(() => expect(server.requests.some((request) => request.method === "DELETE")).toBe(true));
   });
 
@@ -520,7 +523,8 @@ describe("scale: the builder", () => {
         },
       ]),
     );
-    const videos = screen.getByRole("list", { name: "Videos de Mate en 30 segundos" });
+    // the confirmation is a modal: the page is reachable again once it closes after sending
+    const videos = await screen.findByRole("list", { name: "Videos de Mate en 30 segundos" });
     const row = within(videos).getByRole("listitem", { name: /^Versión B lista para hacer/ });
     expect(await within(row).findByText("Espera a Claude")).toBeTruthy();
   });

@@ -10,6 +10,27 @@ const FLIGHT_LIMIT_MS = 1700;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** How long the new row may take to reach the page (the queue's cache tells the list on its next tick). */
+const ROW_WAIT_MS = 1000;
+/** How often the page is looked at while waiting for the row. */
+const ROW_POLL_MS = 16;
+
+/**
+ * The row `[data-code=code]`, once the list has drawn it.
+ *
+ * @param code the row's video code.
+ * @returns the row, or `null` when it did not show up in {@link ROW_WAIT_MS}.
+ */
+async function rowOnPage(code: string): Promise<HTMLElement | null> {
+  const selector = `[data-code="${CSS.escape(code)}"]`;
+  for (let waited = 0; waited <= ROW_WAIT_MS; waited += ROW_POLL_MS) {
+    const row = document.querySelector<HTMLElement>(selector);
+    if (row) return row;
+    await sleep(ROW_POLL_MS);
+  }
+  return null;
+}
+
 /** A rectangle as fixed-position CSS. */
 const box = (rect: DOMRect) => ({
   left: `${rect.left}px`,
@@ -25,7 +46,7 @@ const box = (rect: DOMRect) => ({
  * @param code the row's video code.
  */
 export async function animateArrival(from: DOMRect | null, code: string): Promise<void> {
-  const target = document.querySelector<HTMLElement>(`[data-code="${CSS.escape(code)}"]`);
+  const target = await rowOnPage(code);
   if (!target) return;
   const to = target.getBoundingClientRect();
   const offScreen = to.bottom < 0 || to.top > innerHeight;
@@ -39,7 +60,7 @@ export async function animateArrival(from: DOMRect | null, code: string): Promis
     flyer.dataset["flying"] = "";
     Object.assign(flyer.style, {
       position: "fixed",
-      zIndex: "90",
+      zIndex: "var(--layer-drawer)",
       margin: "0",
       pointerEvents: "none",
       overflow: "hidden",

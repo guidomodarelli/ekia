@@ -1,29 +1,34 @@
 /**
- * «Importar de otro contenido»: your contents on the left and their pieces on the right (all of them, or only hooks,
- * body or closings), with ▶ to listen to a piece and «+ Sumar» to bring it to the end of the builder with the name of
- * where it comes from. Searching a phrase looks in every content at once. On the phone the list and the pieces take
- * turns (‹ Contenidos goes back).
+ * «Importar de otro contenido», on the shared {@link Dialog}: your contents on the left and their pieces on the right
+ * (all of them, or only hooks, body or closings), with ▶ to listen to a piece and «+ Sumar» to bring it to the end of
+ * the builder with the name of where it comes from. Searching a phrase looks in every content at once. On the phone it
+ * fills the screen from the bottom and the list and the pieces take turns (‹ Contenidos goes back).
  */
-import { For, Show, createMemo, createSignal, onSettled } from "solid-js";
-import type { JSX } from "@solidjs/web";
-import { messageForPerson } from "../../components/api-error-notice.tsx";
+import { useEffect, useRef, useState } from "react";
+import { cn } from "cn";
+import { Button } from "../../../ui/button.tsx";
+import { Dialog } from "../../../ui/dialog.tsx";
+import { TextInput } from "../../../ui/fields.tsx";
+import { SegmentedControl } from "../../../ui/tabs.tsx";
+import { Tooltip } from "../../../ui/tooltip.tsx";
 import type { Board, SheetPart, SheetSource } from "../../api/queries/scale.ts";
+import { messageForPerson } from "../../components/api-error-notice.tsx";
 import { pieceStyle } from "./piece-colors.ts";
+import { DIALOG_TITLE, EYEBROW } from "./scale-classes.ts";
 import { SearchIcon } from "./scale-icons.tsx";
 import { useScale } from "./scale-controller.tsx";
 import { closeLabelOf, decimalComma, importedSpan, pieceLength, type DraftItem } from "./scale-model.ts";
 import { STORAGE_KEYS, readStored, writeStored } from "./scale-storage.ts";
 import { CloseBadge } from "./video-row.tsx";
-import styles from "./importer-dialog.module.css";
 
 /** The kinds of piece the importer filters by. */
 const FILTERS = [
-  { id: "todo", name: "Todo" },
-  { id: "hook", name: "Ganchos" },
-  { id: "cuerpo", name: "Cuerpo" },
-  { id: "cta", name: "Cierres" },
+  { value: "todo", label: "Todo" },
+  { value: "hook", label: "Ganchos" },
+  { value: "cuerpo", label: "Cuerpo" },
+  { value: "cta", label: "Cierres" },
 ] as const;
-type ImporterFilter = (typeof FILTERS)[number]["id"];
+type ImporterFilter = (typeof FILTERS)[number]["value"];
 
 /** The avatars' colors (one per content, always the same). */
 const AVATAR_COLORS = [
@@ -39,6 +44,8 @@ const AVATAR_COLORS = [
 ];
 /** Words that do not give an avatar its second letter. */
 const SHORT_WORDS = ["de", "del", "la", "el", "los", "las", "un", "una", "con", "y"];
+/** From this width the list and the pieces show side by side, and the search takes the focus. */
+const SIDE_BY_SIDE_MIN_PX = 761;
 
 const avatarColor = (id: string) =>
   AVATAR_COLORS[[...id].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % AVATAR_COLORS.length] as string;
@@ -60,80 +67,99 @@ const matches = (part: SheetPart, filter: ImporterFilter) =>
   part.tipo === filter ||
   (filter === "cuerpo" && part.tipo === "oferta") ||
   (filter === "cta" && /^(cta|ext|rmk)$/.test(part.tipo));
-const isFilter = (value: unknown): value is ImporterFilter => FILTERS.some((filter) => filter.id === value);
+const isFilter = (value: unknown): value is ImporterFilter => FILTERS.some((filter) => filter.value === value);
+
+const SOURCE_NAME = "m-0 mt-[18px] mb-1 ml-0.5 text-[11px] font-medium text-ink-mute";
+const EMPTY = "m-0 mt-4 text-[13px] leading-[1.45] text-ink-mute";
+const LIST_TOP =
+  "flex flex-wrap items-baseline gap-2.5 [&>h4]:m-0 [&>h4]:text-[19px] [&>h4]:font-semibold [&>h4]:[overflow-wrap:anywhere] [&>span]:text-[13px] [&>span]:text-ink-mute";
 
 /**
  * The importer (shown while a builder's «Importar de otro contenido» is open).
  *
  * @returns the dialog.
  */
-export function ImporterDialog(): JSX.Element {
+export function ImporterDialog() {
   const scale = useScale();
-  return <Show when={scale.importerSource()}>{(sourceId) => <ImporterBody sourceId={sourceId()} />}</Show>;
+  const sourceId = scale.importerSource;
+  return (
+    <Dialog
+      open={!!sourceId}
+      onOpenChange={(open) => {
+        if (!open) scale.setImporterSource(null);
+      }}
+      title="Importar de otro contenido"
+      hideTitle
+      onOpenAutoFocus={(event) => {
+        if (innerWidth < SIDE_BY_SIDE_MIN_PX) event.preventDefault(); // the phone's keyboard stays down
+      }}
+      className={cn(
+        "flex h-[min(680px,calc(100svh-32px))] flex-col gap-0 overflow-hidden bg-paper p-0 sm:max-w-[1040px]",
+        "max-[760px]:top-auto max-[760px]:bottom-0 max-[760px]:h-[calc(100svh-40px)] max-[760px]:max-w-full max-[760px]:translate-y-0 max-[760px]:rounded-b-none",
+      )}
+    >
+      {sourceId ? <ImporterBody sourceId={sourceId} /> : null}
+    </Dialog>
+  );
 }
 
-function ImporterBody(props: { sourceId: string }): JSX.Element {
+function ImporterBody({ sourceId }: { sourceId: string }) {
   const scale = useScale();
-  const stored = readStored(STORAGE_KEYS.importerFilter);
-  const [filter, setFilterSignal] = createSignal<ImporterFilter>(isFilter(stored) ? stored : "todo");
-  const [query, setQuery] = createSignal("");
-  const [chosen, setChosen] = createSignal<string | null>(null);
-  const [showingList, setShowingList] = createSignal(false);
-  const [listening, setListening] = createSignal<string | null>(null);
-  let miniVideo: HTMLVideoElement | undefined;
+  const [filter, setFilterState] = useState<ImporterFilter>(() => {
+    const stored = readStored(STORAGE_KEYS.importerFilter);
+    return isFilter(stored) ? stored : "todo";
+  });
+  const [query, setQuery] = useState("");
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [showingList, setShowingList] = useState(false);
+  const [listening, setListening] = useState<string | null>(null);
+  const miniVideoRef = useRef<HTMLVideoElement | null>(null);
   /** Stops the mini player at the end of the piece it plays. */
-  let stopAtEnd: (() => void) | null = null;
+  const stopAtEndRef = useRef<(() => void) | null>(null);
 
-  const boards = createMemo((): Board[] => {
-    const current = scale.data();
-    if (!current) return [];
-    const others = scale
-      .projectList()
-      .map((project) => scale.otherBoards()[project.id])
-      .filter((board): board is Board => !!board && board.id !== current.board.id);
-    return [current.board, ...others];
-  });
-  const shownBoard = createMemo(() => {
-    const id = chosen() ?? boards().find((board) => board.id !== scale.projectId())?.id ?? boards()[0]?.id;
-    return boards().find((board) => board.id === id) ?? null;
-  });
-  const searching = () => query().trim().toLowerCase();
-  const closeImporter = () => scale.setImporterSource(null);
+  const data = scale.data;
+  const others = scale.projectList
+    .map((project) => scale.otherBoards[project.id])
+    .filter((board): board is Board => !!board && board.id !== data?.board.id);
+  const boards: Board[] = data ? [data.board, ...others] : [];
+  const shownId = chosen ?? boards.find((board) => board.id !== scale.projectId)?.id ?? boards[0]?.id;
+  const shownBoard = boards.find((board) => board.id === shownId) ?? null;
+  const searching = query.trim().toLowerCase();
   const setFilter = (value: ImporterFilter) => {
-    setFilterSignal(value);
+    setFilterState(value);
     writeStored(STORAGE_KEYS.importerFilter, value);
   };
 
   const itemOf = (board: Board, source: SheetSource, part: SheetPart): DraftItem =>
-    board.id === scale.projectId() ? { id: part.id } : { de: board.id, f: source.id, id: part.id };
+    board.id === scale.projectId ? { id: part.id } : { de: board.id, f: source.id, id: part.id };
+  const draft = scale.draftOf(sourceId);
   const added = (item: DraftItem) =>
-    scale
-      .draftOf(props.sourceId)
-      .some(
-        (existing) =>
-          !existing.nuevo &&
-          existing.id === item.id &&
-          (existing.de ?? "") === (item.de ?? "") &&
-          (!item.de || (existing.f ?? "") === (item.f ?? "")),
-      );
+    draft.some(
+      (existing) =>
+        !existing.nuevo &&
+        existing.id === item.id &&
+        (existing.de ?? "") === (item.de ?? "") &&
+        (!item.de || (existing.f ?? "") === (item.f ?? "")),
+    );
   const add = (item: DraftItem) => {
     if (added(item)) return;
-    scale.setDraft(props.sourceId, [...scale.draftOf(props.sourceId), item]);
+    scale.setDraft(sourceId, [...scale.currentDraftOf(sourceId), item]);
   };
 
   const stopListening = () => {
-    miniVideo?.pause();
-    if (stopAtEnd) miniVideo?.removeEventListener("timeupdate", stopAtEnd);
-    stopAtEnd = null;
+    const video = miniVideoRef.current;
+    video?.pause();
+    if (stopAtEndRef.current) video?.removeEventListener("timeupdate", stopAtEndRef.current);
+    stopAtEndRef.current = null;
     setListening(null);
   };
   const listen = (key: string, source: SheetSource, part: SheetPart) => {
-    if (listening() === key) return stopListening();
+    if (listening === key) return stopListening();
     const span = importedSpan(source, part);
-    if (!span || !miniVideo) return;
+    const video = miniVideoRef.current;
+    if (!span || !video) return;
     stopListening();
     setListening(key);
-    const video = miniVideo;
     const url = `${location.origin}/raw/${span.vid}`;
     const play = () => {
       video.currentTime = span.start;
@@ -142,9 +168,10 @@ function ImporterBody(props: { sourceId: string }): JSX.Element {
         stopListening();
       });
     };
-    stopAtEnd = () => {
+    const stopAtEnd = () => {
       if (video.currentTime >= span.end - 0.03) stopListening();
     };
+    stopAtEndRef.current = stopAtEnd;
     video.addEventListener("timeupdate", stopAtEnd);
     if (video.src !== url) {
       video.src = url;
@@ -153,281 +180,288 @@ function ImporterBody(props: { sourceId: string }): JSX.Element {
     } else play();
   };
 
-  const onKey = (event: KeyboardEvent) => {
-    if (event.key === "Escape") {
-      event.stopPropagation();
-      closeImporter();
-    }
-  };
-  onSettled(() => {
-    scale.wantBoards(scale.projectList().map((project) => project.id));
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    document.addEventListener("keydown", onKey);
-    return () => {
-      stopListening();
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previousOverflow;
-    };
-  });
+  // every content's sheet, for the list and the search; the mini player stops when the importer closes
+  const projectIds = scale.projectList.map((project) => project.id).join("|");
+  const wantBoards = scale.wantBoards;
+  useEffect(() => {
+    wantBoards(projectIds.split("|"));
+  }, [projectIds]);
+  useEffect(
+    () => () => {
+      miniVideoRef.current?.pause();
+    },
+    [],
+  );
 
   /** One piece: ▶, its id, what it says, its label and duration, and «+ Sumar». */
-  const Row = (rowProps: { board: Board; source: SheetSource; part: SheetPart }): JSX.Element => {
-    const key = () => `${rowProps.board.id}|${rowProps.source.id}|${rowProps.part.id}`;
-    const span = () => importedSpan(rowProps.source, rowProps.part);
-    const item = () => itemOf(rowProps.board, rowProps.source, rowProps.part);
-    const label = () => (rowProps.part.tipo === "cta" ? closeLabelOf([rowProps.part]) : "sin");
+  const row = (board: Board, source: SheetSource, part: SheetPart) => {
+    const key = `${board.id}|${source.id}|${part.id}`;
+    const span = importedSpan(source, part);
+    const item = itemOf(board, source, part);
+    const label = part.tipo === "cta" ? closeLabelOf([part]) : "sin";
+    const isAdded = added(item);
+    const playing = listening === key;
     return (
-      <li class={styles.piece}>
-        <button
-          type="button"
-          class={[styles.play, { [styles.playing as string]: listening() === key() }]}
-          disabled={!span()}
-          title={
-            span()
+      <li key={key} className="flex flex-wrap items-center gap-x-2.5 gap-y-2 border-b border-line-soft px-0.5 py-[9px]">
+        <Tooltip
+          label={
+            span
               ? "Escuchar"
               : "Todavía no hay una versión editada: en la vista previa se ve como un cartel y Claude la corta del crudo"
           }
-          aria-label={`Escuchar ${rowProps.part.id}`}
-          onClick={() => listen(key(), rowProps.source, rowProps.part)}
         >
-          {listening() === key() ? "❚❚" : "▶"}
-        </button>
-        <b class={styles.pieceId} style={pieceStyle(rowProps.part.tipo)}>
-          {rowProps.part.id}
+          <span className="inline-flex flex-none" tabIndex={span ? undefined : 0}>
+            <button
+              type="button"
+              className={cn(
+                "flex size-8 flex-none cursor-pointer items-center justify-center rounded-full border border-line bg-white text-[11px] text-ink hover:border-ink disabled:cursor-default disabled:opacity-35",
+                playing && "border-ink bg-ink text-white",
+              )}
+              disabled={!span}
+              aria-label={`Escuchar ${part.id}`}
+              onClick={() => listen(key, source, part)}
+            >
+              {playing ? "❚❚" : "▶"}
+            </button>
+          </span>
+        </Tooltip>
+        <b
+          className="min-w-11 flex-none rounded-[5px] border-l-3 border-transparent px-1.5 py-[3px] text-[11px] font-medium"
+          style={pieceStyle(part.tipo)}
+        >
+          {part.id}
         </b>
-        <span class={styles.text}>
-          {straightQuotes(rowProps.part.texto)}
-          <small>{span() ? straightQuotes(rowProps.part.donde ?? "") : "Del crudo, sin editar todavía"}</small>
+        <span className="min-w-0 flex-1 text-[13.5px] leading-[1.4] [overflow-wrap:anywhere] max-[760px]:basis-[calc(100%-100px)]">
+          {straightQuotes(part.texto)}
+          <small className="mt-0.5 block text-[11.5px] text-ink-mute">
+            {span ? straightQuotes(part.donde ?? "") : "Del crudo, sin editar todavía"}
+          </small>
         </span>
-        <Show when={label() !== "sin"}>
-          <CloseBadge label={label()} />
-        </Show>
-        <span class={styles.duration}>{decimalComma(rowProps.part.d || pieceLength(rowProps.part))} s</span>
-        <button
-          type="button"
-          class={[styles.add, { [styles.added as string]: added(item()) }]}
-          disabled={added(item())}
-          aria-label={added(item()) ? `${rowProps.part.id} sumada` : `Sumar ${rowProps.part.id}`}
-          onClick={() => add(item())}
+        {label !== "sin" ? <CloseBadge label={label} /> : null}
+        <span className="flex-none text-[11.5px] font-medium text-ink-mute">
+          {decimalComma(part.d || pieceLength(part))} s
+        </span>
+        <Button
+          size="compact"
+          className={cn(
+            "h-auto min-h-[34px] min-w-[88px] rounded-lg font-semibold max-[760px]:ml-auto",
+            isAdded
+              ? "border-[#bbf7d0] bg-status-approved-soft text-[#166534] disabled:opacity-100"
+              : "border-ink bg-ink text-paper hover:border-ink hover:bg-ink",
+          )}
+          disabled={isAdded}
+          aria-label={isAdded ? `${part.id} sumada` : `Sumar ${part.id}`}
+          onClick={() => add(item)}
         >
-          {added(item()) ? "✓ Sumada" : "+ Sumar"}
-        </button>
+          {isAdded ? "✓ Sumada" : "+ Sumar"}
+        </Button>
       </li>
     );
   };
 
-  const Filters = (): JSX.Element => (
-    <div class={styles.filters} role="group" aria-label="Tipo de pieza">
-      <For each={FILTERS}>
-        {(option) => (
-          <button
-            type="button"
-            aria-pressed={filter() === option.id ? "true" : "false"}
-            onClick={() => setFilter(option.id)}
-          >
-            {option.name}
-          </button>
-        )}
-      </For>
-    </div>
+  const filters = (
+    <SegmentedControl
+      label="Tipo de pieza"
+      options={FILTERS}
+      value={filter}
+      onValueChange={setFilter}
+      className="mt-3 max-[760px]:flex max-[760px]:w-full max-[760px]:[&>*]:flex-1"
+    />
   );
 
-  const searchResults = createMemo(() =>
-    boards()
-      .map((board) => ({
-        board,
-        rows: board.fuentes.flatMap((source) =>
-          source.partes
-            .filter(
-              (part) =>
-                !part.falta && matches(part, filter()) && String(part.texto).toLowerCase().includes(searching()),
-            )
-            .map((part) => ({ source, part })),
-        ),
-      }))
-      .filter((group) => group.rows.length),
-  );
+  const searchResults = boards
+    .map((board) => ({
+      board,
+      rows: board.fuentes.flatMap((source) =>
+        source.partes
+          .filter(
+            (part) => !part.falta && matches(part, filter) && String(part.texto).toLowerCase().includes(searching),
+          )
+          .map((part) => ({ source, part })),
+      ),
+    }))
+    .filter((group) => group.rows.length);
+  const listTurn = showingList || !!searching;
+  const pieceList = "m-0 mt-2.5 list-none border-t border-line p-0";
 
   return (
-    <div
-      class={styles.backdrop}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) closeImporter();
-      }}
-    >
-      <div
-        class={[styles.dialog, { [styles.showingList as string]: showingList() || !!searching() }]}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Importar de otro contenido"
-      >
-        <div class={styles.head}>
-          <div>
-            <p class="label">Importar de otro contenido</p>
-            <h3 class={styles.title}>Traé una parte de otro video</h3>
-          </div>
-          <button type="button" class={styles.close} aria-label="Cerrar" onClick={closeImporter}>
-            ×
-          </button>
+    <>
+      <div className="flex items-start gap-3 px-4 pt-4 pb-2.5 pr-12 min-[761px]:px-[22px] min-[761px]:pt-5 min-[761px]:pb-3.5">
+        <div>
+          <p className={EYEBROW}>Importar de otro contenido</p>
+          <h3 className={DIALOG_TITLE}>Traé una parte de otro video</h3>
         </div>
-        <div class={styles.body}>
-          <nav class={styles.nav} aria-label="Tus contenidos">
-            <label class={styles.search}>
-              <SearchIcon />
-              <input
+      </div>
+      <div className="grid min-h-0 flex-1 grid-cols-1 border-t border-line min-[761px]:grid-cols-[270px_minmax(0,1fr)]">
+        <nav
+          className={cn(
+            "min-h-0 overflow-auto px-3 pt-3.5 pb-[18px] min-[761px]:border-r min-[761px]:border-line",
+            listTurn && "max-[760px]:hidden",
+          )}
+          aria-label="Tus contenidos"
+        >
+          <label className="flex items-center gap-2 text-[13.5px] text-ink-mute">
+            <span className="sr-only">Buscar en todos tus contenidos</span>
+            <span className="relative flex w-full items-center">
+              <span className="pointer-events-none absolute left-3 flex text-ink-mute">
+                <SearchIcon />
+              </span>
+              <TextInput
                 type="search"
                 placeholder="Buscar una frase: seguime, comentá…"
                 aria-label="Buscar en todos tus contenidos"
-                value={query()}
-                ref={(element) => {
-                  if (innerWidth > 760) setTimeout(() => element.focus(), 30);
-                }}
-                onInput={(event) => setQuery(event.currentTarget.value)}
+                className="w-full rounded-lg pl-9 text-base min-[761px]:text-[13.5px]"
+                value={query}
+                onChange={(event) => setQuery(event.currentTarget.value)}
               />
-            </label>
-            <p class={styles.groupName}>Tus videos</p>
-            <Show
-              when={!scale.otherBoardsLoading() || boards().length > 1}
-              fallback={<p class={styles.loading}>Cargando tus contenidos…</p>}
-            >
-              <Show when={scale.otherBoardsError()}>
-                {(failure) => (
-                  <p class={styles.loading}>
-                    No se pudieron cargar todos tus contenidos: {messageForPerson(failure())}
-                  </p>
-                )}
-              </Show>
-              <ul class={styles.contents}>
-                <For each={boards()} keyed={(board) => board.id}>
-                  {(board) => (
-                    <li>
+            </span>
+          </label>
+          <p className="m-0 mx-1.5 mt-[18px] mb-[7px] text-[11px] font-medium text-ink-mute">Tus videos</p>
+          {scale.otherBoardsLoading && boards.length <= 1 ? (
+            <p className="m-0 px-1.5 py-3 text-[13.5px] text-ink-mute">Cargando tus contenidos…</p>
+          ) : (
+            <>
+              {scale.otherBoardsError ? (
+                <p className="m-0 px-1.5 py-3 text-[13.5px] text-ink-mute" role="alert">
+                  No se pudieron cargar todos tus contenidos: {messageForPerson(scale.otherBoardsError)}
+                </p>
+              ) : null}
+              <ul className="m-0 list-none p-0">
+                {boards.map((board) => {
+                  const pressed = !searching && shownBoard?.id === board.id;
+                  return (
+                    <li key={board.id}>
                       <button
                         type="button"
-                        class={styles.content}
-                        aria-pressed={!searching() && shownBoard()?.id === board().id ? "true" : "false"}
+                        className={cn(
+                          "flex min-h-12 w-full cursor-pointer items-center gap-2.5 rounded-lg border-0 bg-transparent px-[9px] py-2 text-left text-inherit hover:bg-white/70",
+                          pressed && "bg-white shadow-[inset_3px_0_0_var(--ink)] hover:bg-white",
+                        )}
+                        aria-pressed={pressed}
                         onClick={() => {
-                          setChosen(board().id);
+                          setChosen(board.id);
                           setQuery("");
                           stopListening();
                           setShowingList(true);
                         }}
                       >
-                        <span class={styles.avatar} style={{ background: avatarColor(board().id) }}>
-                          {initials(board().nombre)}
+                        <span
+                          className="flex size-[30px] flex-none items-center justify-center rounded-lg text-[11.5px] font-semibold text-white"
+                          style={{ background: avatarColor(board.id) }}
+                        >
+                          {initials(board.nombre)}
                         </span>
-                        <span class={styles.contentName}>
-                          <b>{board().nombre}</b>
-                          <small>
-                            {pieceCount(board())} piezas
-                            {board().fuentes.length > 1 ? ` · ${board().fuentes.length} crudos` : ""}
+                        <span className="min-w-0 flex-1">
+                          <b className="block truncate text-sm font-medium">{board.nombre}</b>
+                          <small className="mt-px block text-xs text-ink-mute">
+                            {pieceCount(board)} piezas
+                            {board.fuentes.length > 1 ? ` · ${board.fuentes.length} crudos` : ""}
                           </small>
                         </span>
-                        <Show when={board().id === scale.projectId()}>
-                          <span class={styles.thisOne}>Este</span>
-                        </Show>
+                        {board.id === scale.projectId ? (
+                          <span className="flex-none rounded-[4px] border border-line px-[5px] py-px text-[10px] font-medium text-ink-mute">
+                            Este
+                          </span>
+                        ) : null}
                       </button>
                     </li>
-                  )}
-                </For>
+                  );
+                })}
               </ul>
-            </Show>
-          </nav>
-          <section class={styles.list} aria-label="Piezas">
-            <button
-              type="button"
-              class={styles.back}
-              onClick={() => {
-                setShowingList(false);
-                setQuery("");
-                stopListening();
-              }}
-            >
-              ‹ Contenidos
-            </button>
-            <Show
-              when={!searching()}
-              fallback={
-                <>
-                  <div class={styles.listTop}>
-                    <h4>Buscando "{query().trim()}"</h4>
-                    <span>{searchResults().reduce((sum, group) => sum + group.rows.length, 0)} piezas</span>
-                  </div>
-                  <Filters />
-                  <Show
-                    when={searchResults().length}
-                    fallback={<p class={styles.empty}>No encontré esa frase en tus contenidos.</p>}
-                  >
-                    <For each={searchResults()}>
-                      {(group) => (
-                        <>
-                          <p class={styles.sourceName}>{group.board.nombre}</p>
-                          <ul class={styles.pieces}>
-                            <For each={group.rows}>
-                              {(row) => <Row board={group.board} source={row.source} part={row.part} />}
-                            </For>
-                          </ul>
-                        </>
-                      )}
-                    </For>
-                  </Show>
-                </>
-              }
-            >
-              <Show when={shownBoard()} fallback={<p class={styles.empty}>Elegí un contenido de la lista.</p>}>
-                {(board) => (
-                  <>
-                    <div class={styles.listTop}>
-                      <h4>{board().nombre}</h4>
-                      <span>
-                        {pieceCount(board())} piezas
-                        {board().creadora ? ` · ${board().creadora}` : ""}
-                        {board().id === scale.projectId() ? " · este contenido" : ""}
-                      </span>
-                    </div>
-                    <Filters />
-                    <Show
-                      when={board().fuentes.some((source) =>
-                        source.partes.some((part) => !part.falta && matches(part, filter())),
-                      )}
-                      fallback={<p class={styles.empty}>No hay piezas de ese tipo en este contenido.</p>}
-                    >
-                      <For each={board().fuentes}>
-                        {(source) => (
-                          <Show when={source.partes.some((part) => !part.falta && matches(part, filter()))}>
-                            <Show when={board().fuentes.length > 1}>
-                              <p class={styles.sourceName}>
-                                {source.perfume || source.id}
-                                {source.archivo ? ` · ${source.archivo}` : ""}
-                              </p>
-                            </Show>
-                            <ul class={styles.pieces}>
-                              <For each={source.partes.filter((part) => !part.falta && matches(part, filter()))}>
-                                {(part) => <Row board={board()} source={source} part={part} />}
-                              </For>
-                            </ul>
-                          </Show>
-                        )}
-                      </For>
-                    </Show>
-                  </>
-                )}
-              </Show>
-            </Show>
-          </section>
-        </div>
-        <div class={styles.footer}>
-          <span>
-            Lo que sumás va al final del armador, con el nombre de dónde viene. Después lo movés donde quieras.
-          </span>
-          <button type="button" class={styles.done} onClick={closeImporter}>
-            Listo
+            </>
+          )}
+        </nav>
+        <section
+          className={cn("relative min-h-0 overflow-auto px-5 pt-4 pb-5", !listTurn && "max-[760px]:hidden")}
+          aria-label="Piezas"
+        >
+          <button
+            type="button"
+            className="hidden w-full cursor-pointer border-0 bg-transparent py-1 text-left text-[15px] font-medium text-brand max-[760px]:block"
+            onClick={() => {
+              setShowingList(false);
+              setQuery("");
+              stopListening();
+            }}
+          >
+            ‹ Contenidos
           </button>
-        </div>
-        <div class={[styles.mini, { [styles.miniOn as string]: !!listening() }]} aria-hidden="true">
-          <video ref={(element) => (miniVideo = element)} playsinline preload="auto" />
-        </div>
+          {searching ? (
+            <>
+              <div className={LIST_TOP}>
+                <h4>Buscando "{query.trim()}"</h4>
+                <span>{searchResults.reduce((sum, group) => sum + group.rows.length, 0)} piezas</span>
+              </div>
+              {filters}
+              {searchResults.length ? (
+                searchResults.map((group) => (
+                  <div key={group.board.id}>
+                    <p className={SOURCE_NAME}>{group.board.nombre}</p>
+                    <ul className={pieceList}>
+                      {group.rows.map(({ source, part }) => row(group.board, source, part))}
+                    </ul>
+                  </div>
+                ))
+              ) : (
+                <p className={EMPTY}>No encontré esa frase en tus contenidos.</p>
+              )}
+            </>
+          ) : shownBoard ? (
+            <>
+              <div className={LIST_TOP}>
+                <h4>{shownBoard.nombre}</h4>
+                <span>
+                  {pieceCount(shownBoard)} piezas
+                  {shownBoard.creadora ? ` · ${shownBoard.creadora}` : ""}
+                  {shownBoard.id === scale.projectId ? " · este contenido" : ""}
+                </span>
+              </div>
+              {filters}
+              {shownBoard.fuentes.some((source) =>
+                source.partes.some((part) => !part.falta && matches(part, filter)),
+              ) ? (
+                shownBoard.fuentes.map((source) => {
+                  const parts = source.partes.filter((part) => !part.falta && matches(part, filter));
+                  if (!parts.length) return null;
+                  return (
+                    <div key={source.id}>
+                      {shownBoard.fuentes.length > 1 ? (
+                        <p className={SOURCE_NAME}>
+                          {source.perfume || source.id}
+                          {source.archivo ? ` · ${source.archivo}` : ""}
+                        </p>
+                      ) : null}
+                      <ul className={pieceList}>{parts.map((part) => row(shownBoard, source, part))}</ul>
+                    </div>
+                  );
+                })
+              ) : (
+                <p className={EMPTY}>No hay piezas de ese tipo en este contenido.</p>
+              )}
+            </>
+          ) : (
+            <p className={EMPTY}>Elegí un contenido de la lista.</p>
+          )}
+        </section>
       </div>
-    </div>
+      <div className="flex items-center gap-3 border-t border-line px-4 py-3 pb-[calc(12px+env(safe-area-inset-bottom))] text-xs text-muted-foreground min-[761px]:px-5 min-[761px]:pb-3 min-[761px]:text-[13px]">
+        <span>Lo que sumás va al final del armador, con el nombre de dónde viene. Después lo movés donde quieras.</span>
+        <Button
+          className="ml-auto flex-none rounded-[9px] border-ink bg-ink font-semibold text-paper hover:border-ink hover:bg-ink"
+          onClick={() => scale.setImporterSource(null)}
+        >
+          Listo
+        </Button>
+      </div>
+      <div
+        className={cn(
+          "absolute right-[18px] bottom-[70px] hidden aspect-[9/16] w-[132px] overflow-hidden rounded-[10px] bg-black shadow-[0_14px_30px_-10px_rgba(0,0,0,0.55)]",
+          listening && "block",
+        )}
+        aria-hidden="true"
+      >
+        <video ref={miniVideoRef} className="size-full object-cover" playsInline preload="auto" />
+      </div>
+    </>
   );
 }

@@ -4,117 +4,117 @@
  * con Claude» queue. A new project without a sheet shows what is missing and its request for Claude instead.
  * The state and the actions live in `scale-controller.tsx`; the rules, in `scale-model.ts`.
  */
-import { useNavigate, useSearch } from "@tanstack/solid-router";
-import { Match, Show, Switch } from "solid-js";
-import type { JSX } from "@solidjs/web";
+import { getRouteApi } from "@tanstack/react-router";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
-import { createDialogs } from "../library/dialogs.tsx";
-import { createPopupMenu } from "../library/popup-menu.tsx";
-import { createToaster } from "../library/toaster.tsx";
 import { BoardView } from "./board-view.tsx";
-import { createConfirm } from "./confirm-dialog.tsx";
 import { ImporterDialog } from "./importer-dialog.tsx";
-import { PieceTooltipHost } from "./piece-tooltip.tsx";
+import { useNameDialog } from "./name-dialog.tsx";
 import { PreviewDialog } from "./preview-dialog.tsx";
 import { ProjectZone } from "./project-zone.tsx";
 import { RequestSteps } from "./request-steps.tsx";
-import { ScaleContext, createScaleController, useScale } from "./scale-controller.tsx";
-import styles from "./scale.module.css";
+import { EYEBROW } from "./scale-classes.ts";
+import { useScaleConfirm } from "./scale-confirm.tsx";
+import { ScaleContext, useScale, useScaleController } from "./scale-controller.tsx";
+
+const scaleRouteApi = getRouteApi("/scale");
+
+const TITLE = "m-0 mt-1 font-serif text-4xl leading-[1.02] tracking-[-0.01em] [overflow-wrap:anywhere] md:text-5xl";
+const SUMMARY = "m-0 mt-3 max-w-[760px] text-[15px] leading-[1.55] [overflow-wrap:anywhere] text-muted-foreground";
 
 /** «Actualizado 10:42»: when Felia's videos were read last. */
-function SyncTime(): JSX.Element {
+function SyncTime() {
   const scale = useScale();
   return (
-    <p class={styles.sync}>
-      <Show when={scale.updatedAt()}>
-        {(at) => <>Actualizado {new Date(at()).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}</>}
-      </Show>
+    <p className="m-0 ml-auto text-xs whitespace-nowrap text-ink-mute">
+      {scale.updatedAt
+        ? `Actualizado ${new Date(scale.updatedAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}`
+        : null}
     </p>
   );
 }
 
+/** The line under the title. */
+function summaryOf(board: NonNullable<ReturnType<typeof useScale>["boardData"]>): string {
+  if (!board.fuentes.length) {
+    const request = board.pedido ?? {};
+    return (
+      (request.desde === "guiones" ? "Viene de Guiones. " : "") +
+      (board.modo === "estilo"
+        ? "Claude corta el crudo en piezas y arma un video por gancho, editado con el estilo que elegiste."
+        : "Claude se queda con la mejor toma de cada parte y las deja en orden, como el guion. Después armás vos todas las variantes que quieras.")
+    );
+  }
+  if (!board.campana) return board.resumen ?? "";
+  const who = board.creadora ? ` · ${board.quien || "Quién graba"}: ${board.creadora}` : "";
+  return `${board.campana}${who}. ${board.resumen ?? ""}`;
+}
+
 /** The title and the line under it. */
-function Heading(): JSX.Element {
+function Heading() {
   const scale = useScale();
-  const summary = () => {
-    const board = scale.boardData();
-    if (!board) return "";
-    if (!board.fuentes.length) {
-      const request = board.pedido ?? {};
-      return (
-        (request.desde === "guiones" ? "Viene de Guiones. " : "") +
-        (board.modo === "estilo"
-          ? "Claude corta el crudo en piezas y arma un video por gancho, editado con el estilo que elegiste."
-          : "Claude se queda con la mejor toma de cada parte y las deja en orden, como el guion. Después armás vos todas las variantes que quieras.")
-      );
-    }
-    if (!board.campana) return board.resumen ?? "";
-    const who = board.creadora ? ` · ${board.quien || "Quién graba"}: ${board.creadora}` : "";
-    return `${board.campana}${who}. ${board.resumen ?? ""}`;
-  };
+  const board = scale.boardData;
+  let heading = <h1 className={TITLE}>Cargando…</h1>;
+  if (scale.projects.isSuccess && !scale.projectList.length)
+    heading = (
+      <>
+        <h1 className={TITLE}>Todavía no armaste ningún proyecto</h1>
+        <p className={SUMMARY}>
+          Tocá "+ Nuevo proyecto" y cargá lo que grabaste, o llevalo desde Guiones con "Editar a escala". De un mismo
+          crudo salen muchos videos, y acá ves cómo se arma cada uno y en qué estado está.
+        </p>
+      </>
+    );
+  else if (board) {
+    const summary = summaryOf(board);
+    heading = (
+      <>
+        <h1 className={TITLE}>{board.nombre}</h1>
+        {summary ? <p className={SUMMARY}>{summary}</p> : null}
+      </>
+    );
+  } else if (scale.projects.isError || scale.board.isError) heading = <h1 className={TITLE}>No se pudo cargar</h1>;
   return (
     <>
-      <p class="label">Contenido a escala</p>
-      <Switch fallback={<h1 class={styles.title}>Cargando…</h1>}>
-        <Match when={scale.projects.isSuccess && !scale.projectList().length}>
-          <h1 class={styles.title}>Todavía no armaste ningún proyecto</h1>
-          <p class={styles.summary}>
-            Tocá "+ Nuevo proyecto" y cargá lo que grabaste, o llevalo desde Guiones con "Editar a escala". De un mismo
-            crudo salen muchos videos, y acá ves cómo se arma cada uno y en qué estado está.
-          </p>
-        </Match>
-        <Match when={scale.boardData()}>
-          {(board) => (
-            <>
-              <h1 class={styles.title}>{board().nombre}</h1>
-              <Show when={summary()}>
-                <p class={styles.summary}>{summary()}</p>
-              </Show>
-            </>
-          )}
-        </Match>
-        <Match when={scale.projects.isError || scale.board.isError}>
-          <h1 class={styles.title}>No se pudo cargar</h1>
-        </Match>
-      </Switch>
+      <p className={EYEBROW}>Contenido a escala</p>
+      {heading}
     </>
   );
 }
 
 /** The page's body under the projects zone: the request of a new project, or the board. */
-function Body(): JSX.Element {
+function Body() {
   const scale = useScale();
-  return (
-    <Switch>
-      <Match when={scale.projects.isError}>
-        <ApiErrorNotice
-          title="No se pudieron cargar tus proyectos."
-          error={scale.projects.error}
-          onRetry={() => void scale.projects.refetch()}
-        />
-      </Match>
-      <Match when={scale.board.isError}>
-        <ApiErrorNotice
-          title="No se pudo abrir este proyecto."
-          error={scale.board.error}
-          onRetry={() => void scale.board.refetch()}
-        />
-      </Match>
-      <Match when={scale.boardData() && !scale.boardData()?.fuentes.length}>
-        <RequestSteps />
-      </Match>
-      <Match when={scale.data()}>
-        <BoardView />
-      </Match>
-      <Match when={scale.projectId()}>
-        <div class={styles.loading} aria-busy="true">
-          <span />
-          <span />
-        </div>
-      </Match>
-    </Switch>
-  );
+  if (scale.projects.isError)
+    return (
+      <ApiErrorNotice
+        title="No se pudieron cargar tus proyectos."
+        error={scale.projects.error}
+        onRetry={() => void scale.projects.refetch()}
+      />
+    );
+  if (scale.board.isError)
+    return (
+      <ApiErrorNotice
+        title="No se pudo abrir este proyecto."
+        error={scale.board.error}
+        onRetry={() => void scale.board.refetch()}
+      />
+    );
+  if (scale.boardData && !scale.boardData.fuentes.length) return <RequestSteps />;
+  if (scale.data) return <BoardView />;
+  if (scale.projectId)
+    return (
+      <div className="mt-6 grid gap-4" aria-busy="true">
+        {[0, 1].map((placeholder) => (
+          <span
+            key={placeholder}
+            className="h-[72px] animate-shimmer rounded-lg bg-linear-to-r from-line-soft via-paper to-line-soft bg-size-[200%_100%] motion-reduce:animate-none"
+          />
+        ))}
+      </div>
+    );
+  return null;
 }
 
 /**
@@ -122,40 +122,31 @@ function Body(): JSX.Element {
  *
  * @returns the page.
  */
-export function ScalePage(): JSX.Element {
-  const search = useSearch({ from: "/scale" });
-  const navigate = useNavigate();
-  const { toaster, ToastHost } = createToaster();
-  const { dialogs, DialogHost } = createDialogs();
-  const { menu, MenuHost } = createPopupMenu();
-  const { confirm, ConfirmHost } = createConfirm();
-  const controller = createScaleController({
+export function ScalePage() {
+  const search = scaleRouteApi.useSearch();
+  const navigate = scaleRouteApi.useNavigate();
+  const { confirm, host: confirmHost } = useScaleConfirm();
+  const { askName, host: nameHost } = useNameDialog();
+  const controller = useScaleController({
     search,
-    setAddress: (projectId) =>
-      void navigate({ to: "/scale", search: projectId ? { p: projectId } : {}, replace: true }),
-    toaster,
-    dialogs,
+    setAddress: (projectId) => void navigate({ search: projectId ? { p: projectId } : {}, replace: true }),
     confirm,
+    askName,
   });
 
   return (
     <ScaleContext value={controller}>
       <SidebarLayout sidebar={{ active: "scale" }} header={<SyncTime />}>
-        <main class={styles.page}>
+        <main className="max-w-[1180px] px-4 pt-6 pb-24 md:px-10 md:pt-8 [body[data-dragging]_&]:cursor-grabbing [body[data-dragging]_&_*]:cursor-grabbing!">
           <Heading />
-          <Show when={controller.projects.isSuccess}>
-            <ProjectZone menu={menu} />
-          </Show>
+          {controller.projects.isSuccess ? <ProjectZone /> : null}
           <Body />
         </main>
       </SidebarLayout>
       <PreviewDialog />
       <ImporterDialog />
-      <PieceTooltipHost />
-      <ConfirmHost />
-      <DialogHost />
-      <MenuHost />
-      <ToastHost raised={false} />
+      {confirmHost}
+      {nameHost}
     </ScaleContext>
   );
 }

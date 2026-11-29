@@ -1,16 +1,19 @@
 /**
  * One raw video of the board: its sheet of pieces on the left (with how its videos are made and «Otro estilo»), the
  * arrows to the videos that come out of it, the variant builder and the list of videos on the right, and «Renderizar
- * todos / los completos» at the bottom. The sheet and the builder can stay pinned while the list scrolls.
+ * todos / los completos» at the bottom. The sheet and the builder can stay pinned while the list scrolls. Narrow (the
+ * block under 560 px) it is one column, without arrows.
  */
-import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onSettled } from "solid-js";
-import type { JSX } from "@solidjs/web";
-import type { SheetSource } from "../../api/queries/scale.ts";
+import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
+import { cn } from "cn";
+import { Button } from "../../../ui/button.tsx";
+import { Switch } from "../../../ui/fields.tsx";
+import { Tooltip } from "../../../ui/tooltip.tsx";
+import type { Board, SheetSource } from "../../api/queries/scale.ts";
 import { Builder } from "./builder.tsx";
 import { listenForDrags, type DragSource } from "./builder-drag.ts";
-import gold from "./gold-button.module.css";
 import { groupColor, pieceStyle } from "./piece-colors.ts";
-import { tipFor } from "./piece-tooltip.tsx";
+import { PieceTip } from "./piece-tooltip.tsx";
 import { SparkIcon } from "./scale-icons.tsx";
 import { useScale } from "./scale-controller.tsx";
 import {
@@ -26,35 +29,30 @@ import {
   type ListedVideo,
 } from "./scale-model.ts";
 import { EditingLabel, VideoRow } from "./video-row.tsx";
-import styles from "./source-block.module.css";
-import toggle from "./switch.module.css";
+
+/** Under this width the block is one column and draws no arrows (the same as its `@max-[560px]` classes). */
+const ONE_COLUMN_MAX_PX = 560;
 
 /** A «Fijar …» switch. */
-function PinSwitch(props: { which: "sheet" | "builder"; text: string; title: string }): JSX.Element {
+function PinSwitch({ which, text, title }: { which: "sheet" | "builder"; text: string; title: string }) {
   const scale = useScale();
   return (
-    <label class={styles.pin} title={props.title}>
-      <button
-        type="button"
-        class={toggle.switch}
-        role="switch"
-        aria-checked={scale.pinned()[props.which] ? "true" : "false"}
-        aria-label={props.text}
-        onClick={() => scale.togglePin(props.which)}
-      >
-        <i />
-      </button>
-      {props.text}
-    </label>
+    <Tooltip label={title}>
+      <span className="mb-2 ml-0.5 flex h-6 w-max max-w-full @max-[560px]:hidden">
+        <Switch
+          checked={scale.pinned[which]}
+          onCheckedChange={() => scale.togglePin(which)}
+          aria-label={text}
+          label={text}
+          className="items-center gap-[9px] text-[11px] font-medium text-ink-mute select-none hover:text-ink [&>span:first-child]:mt-0"
+        />
+      </span>
+    </Tooltip>
   );
 }
 
 /** The list, in order, with a heading where each subgroup starts (the variants sent go first in theirs). */
-function listWithHeadings(
-  board: NonNullable<ReturnType<ReturnType<typeof useScale>["data"]>>["board"],
-  videos: ListedVideo[],
-  jobs: ListedVideo[],
-) {
+function listWithHeadings(board: Board, videos: ListedVideo[], jobs: ListedVideo[]) {
   const out: ({ heading: string } | { video: ListedVideo })[] = [];
   let last = "";
   let jobsPlaced = !jobs.length;
@@ -75,249 +73,263 @@ function listWithHeadings(
   return out;
 }
 
+/** An arrow from the raw video to one of its rows. */
+interface Wire {
+  code: string;
+  path: string;
+  color: string;
+}
+
+/** Where the pinned sheet and builder stop under what is stuck at the top (the page's bar and the tabs). */
+const PINNED =
+  "sticky top-[var(--scale-stuck,112px)] z-(--layer-page-raised) flex max-h-[calc(100svh-var(--scale-stuck,112px)-12px)] flex-col bg-paper @max-[560px]:static @max-[560px]:max-h-none @max-[560px]:shadow-none";
+
 /**
  * The block.
  *
  * @param props the raw video's sheet.
  * @returns the block.
  */
-export function SourceBlock(props: { source: SheetSource }): JSX.Element {
+export function SourceBlock({ source }: { source: SheetSource }) {
   const scale = useScale();
-  const [dropIndex, setDropIndex] = createSignal<number | null>(null);
-  const [wires, setWires] = createSignal<{ code: string; d: string; color: string }[]>([]);
-  let flowElement: HTMLDivElement | undefined;
-  let sheetElement: HTMLDivElement | undefined;
-  let thumbElement: HTMLImageElement | undefined;
-  let laneElement: HTMLElement | undefined;
-  const hasBuilder = () => !!props.source.versiones;
+  const data = scale.data;
+  const [dropIndex, setDropIndex] = useState<number | null>(null);
+  const [wires, setWires] = useState<Wire[]>([]);
+  const blockRef = useRef<HTMLElement | null>(null);
+  const flowRef = useRef<HTMLDivElement | null>(null);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const thumbRef = useRef<HTMLImageElement | null>(null);
+  const laneRef = useRef<HTMLUListElement | null>(null);
+  const frameRef = useRef(0);
+  const hasBuilder = !!source.versiones;
   /** One arrow head per group color, with ids of this block. */
-  const arrowPrefix = `flecha-${createUniqueId().replace(/[^\w-]/g, "")}`;
-  const arrowColors = createMemo(() => [...new Set(wires().map((wire) => wire.color))]);
+  const arrowPrefix = `flecha-${useId().replace(/[^\w-]/g, "")}`;
+  const arrowColors = [...new Set(wires.map((wire) => wire.color))];
 
-  const videos = createMemo(() => {
-    const current = scale.data();
-    return current ? visibleVideos(current, props.source, scale.activeFilter()) : [];
-  });
-  const jobs = createMemo(() => {
-    const current = scale.data();
-    return current ? visibleJobs(current, props.source, scale.activeFilter()) : [];
-  });
-  const list = createMemo(() => {
-    const current = scale.data();
-    return current ? listWithHeadings(current.board, videos(), jobs()) : [];
-  });
-  const total = () => videos().length + jobs().length;
-  const editing = createMemo(() => {
-    const current = scale.data();
-    return current ? stackEditing(current, props.source, scale.styleList()) : [];
-  });
-  const usedIds = createMemo(() => {
-    const code = scale.highlighted();
-    const current = scale.data();
-    const video = code && current ? videoByCode(current, code) : undefined;
-    return new Set(video && current ? piecesOf(current.board, video).map((piece) => piece.id) : []);
-  });
-  const plan = createMemo(() => {
-    const current = scale.data();
-    return current && hasBuilder() && scale.activeFilter() !== "renderizando"
-      ? renderAllPlan(current, props.source, scale.activeFilter())
+  const videos = data ? visibleVideos(data, source, scale.activeFilter) : [];
+  const jobs = data ? visibleJobs(data, source, scale.activeFilter) : [];
+  const list = data ? listWithHeadings(data.board, videos, jobs) : [];
+  const total = videos.length + jobs.length;
+  const editing = data ? stackEditing(data, source, scale.styleList) : [];
+  const highlightedVideo = scale.highlighted && data ? videoByCode(data, scale.highlighted) : undefined;
+  const usedIds = new Set(
+    highlightedVideo && data ? piecesOf(data.board, highlightedVideo).map((piece) => piece.id) : [],
+  );
+  const plan =
+    data && hasBuilder && scale.activeFilter !== "renderizando"
+      ? renderAllPlan(data, source, scale.activeFilter)
       : null;
-  });
-  const leftOut = createMemo(() => {
-    const current = plan();
-    if (!current) return [];
-    return [
-      current.done.length ? `${current.done.length} ya ${current.done.length > 1 ? "están hechos" : "está hecho"}` : "",
-      current.incomplete.length ? `${current.incomplete.length} con piezas que faltan` : "",
-      current.repeated.length
-        ? `${current.repeated.length} ya existe${current.repeated.length > 1 ? "n" : ""} como otra variante`
-        : "",
-    ].filter(Boolean);
-  });
+  const leftOut = plan
+    ? [
+        plan.done.length ? `${plan.done.length} ya ${plan.done.length > 1 ? "están hechos" : "está hecho"}` : "",
+        plan.incomplete.length ? `${plan.incomplete.length} con piezas que faltan` : "",
+        plan.repeated.length
+          ? `${plan.repeated.length} ya existe${plan.repeated.length > 1 ? "n" : ""} como otra variante`
+          : "",
+      ].filter(Boolean)
+    : [];
 
   /** The arrows from the raw video's thumbnail to each row. */
-  const drawWires = () => {
-    if (
-      !flowElement ||
-      !sheetElement ||
-      !thumbElement ||
-      getComputedStyle(flowElement).getPropertyValue("--wires").trim() === "off"
-    )
-      return setWires([]);
-    const box = flowElement.getBoundingClientRect();
-    const thumb = thumbElement.getBoundingClientRect();
-    const sheet = sheetElement.getBoundingClientRect();
-    const x0 = sheet.right - box.left,
-      y0 = thumb.top + thumb.height / 2 - box.top;
-    const current = scale.data();
-    if (!current) return setWires([]);
+  const drawWires = useEffectEvent(() => {
+    const block = blockRef.current;
+    const flow = flowRef.current;
+    const sheet = sheetRef.current;
+    const thumb = thumbRef.current;
+    if (!block || !flow || !sheet || !thumb || !data || block.clientWidth <= ONE_COLUMN_MAX_PX) {
+      setWires((current) => (current.length ? [] : current));
+      return;
+    }
+    const box = flow.getBoundingClientRect();
+    const thumbBox = thumb.getBoundingClientRect();
+    const sheetBox = sheet.getBoundingClientRect();
+    const startX = sheetBox.right - box.left;
+    const startY = thumbBox.top + thumbBox.height / 2 - box.top;
     setWires(
-      [...flowElement.querySelectorAll<HTMLElement>("[data-code]")].map((row) => {
+      [...flow.querySelectorAll<HTMLElement>("[data-code]")].map((row) => {
         const rect = row.getBoundingClientRect();
-        const x1 = rect.left - box.left - 2,
-          y1 = rect.top - box.top + 20,
-          middle = (x0 + x1) / 2;
-        const video = videoByCode(current, row.dataset["code"] ?? "");
+        const endX = rect.left - box.left - 2;
+        const endY = rect.top - box.top + 20;
+        const middle = (startX + endX) / 2;
+        const video = videoByCode(data, row.dataset["code"] ?? "");
         return {
           code: row.dataset["code"] ?? "",
-          d: `M${x0} ${y0} C${middle} ${y0} ${middle} ${y1} ${x1} ${y1}`,
-          color: groupColor(current.board.grupos, video?.grupo ?? ""),
+          path: `M${startX} ${startY} C${middle} ${startY} ${middle} ${endY} ${endX} ${endY}`,
+          color: groupColor(data.board.grupos, video?.grupo ?? ""),
         };
       }),
     );
-  };
-  let frame = 0;
+  });
   const redraw = () => {
-    if (frame) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
+    if (frameRef.current) return;
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = 0;
       drawWires();
     });
   };
-  createEffect(
-    () => [list(), scale.expanded(), scale.pinned(), dropIndex(), scale.draftOf(props.source.id).length] as const,
-    () => redraw(),
-  );
-  onSettled(() => {
+  const listKey = list.map((entry) => ("heading" in entry ? `h:${entry.heading}` : entry.video.code)).join("|");
+  const draftLength = scale.draftOf(source.id).length;
+  useEffect(() => {
     redraw();
-    const resize = typeof ResizeObserver === "function" ? new ResizeObserver(redraw) : null;
-    if (flowElement) resize?.observe(flowElement);
-    const onScroll = () => {
-      if (scale.pinned().sheet) redraw(); // with the sheet pinned the arrows start from where it is now
-    };
-    addEventListener("scroll", onScroll, { passive: true });
-    const stopDrags = flowElement
-      ? listenForDrags(flowElement, {
-          lane: () => (hasBuilder() ? laneElement : undefined),
+  }, [listKey, scale.expanded, scale.pinned, dropIndex, draftLength]);
+
+  const pinnedSheet = scale.pinned.sheet;
+  const onScroll = useEffectEvent(() => {
+    if (pinnedSheet) redraw(); // with the sheet pinned the arrows start from where it is now
+  });
+  const drop = useEffectEvent((dragged: DragSource, index: number | null) => {
+    if (!data) return;
+    const items = [...scale.currentDraftOf(source.id)];
+    if (dragged.kind === "chip") {
+      const [moved] = items.splice(dragged.index, 1);
+      if (index !== null && moved) items.splice(index, 0, moved);
+    } else if (index === null) return;
+    else if (dragged.kind === "part") items.splice(index, 0, { id: dragged.id });
+    else {
+      const video = videoByCode(data, dragged.code);
+      if (!video) return;
+      items.splice(index, 0, ...itemsOfVideo(data, video));
+    }
+    scale.setDraft(source.id, items);
+  });
+  useEffect(() => {
+    const flow = flowRef.current;
+    const resize = typeof ResizeObserver === "function" ? new ResizeObserver(() => redraw()) : null;
+    if (flow) resize?.observe(flow);
+    const scrolled = () => onScroll();
+    addEventListener("scroll", scrolled, { passive: true });
+    const stopDrags = flow
+      ? listenForDrags(flow, {
+          lane: () => (hasBuilder ? (laneRef.current ?? undefined) : undefined),
           setDropIndex,
-          drop: (source: DragSource, index) => {
-            const current = scale.data();
-            if (!current) return;
-            const items = [...scale.draftOf(props.source.id)];
-            if (source.kind === "chip") {
-              const [moved] = items.splice(source.index, 1);
-              if (index !== null && moved) items.splice(index, 0, moved);
-            } else if (index === null) return;
-            else if (source.kind === "part") items.splice(index, 0, { id: source.id });
-            else {
-              const video = videoByCode(current, source.code);
-              if (!video) return;
-              items.splice(index, 0, ...itemsOfVideo(current, video));
-            }
-            scale.setDraft(props.source.id, items);
-          },
+          drop: (dragged, index) => drop(dragged, index),
         })
       : () => undefined;
     return () => {
       resize?.disconnect();
-      removeEventListener("scroll", onScroll);
+      removeEventListener("scroll", scrolled);
       stopDrags();
-      if (frame) cancelAnimationFrame(frame);
+      if (frameRef.current) cancelAnimationFrame(frameRef.current);
+      frameRef.current = 0;
     };
-  });
+  }, [hasBuilder]);
 
   /** Tapping a line of the sheet adds it to the end of the builder (with a small jump). */
   const addPart = (id: string, element: HTMLElement) => {
-    scale.setDraft(props.source.id, [...scale.draftOf(props.source.id), { id }]);
+    scale.setDraft(source.id, [...scale.currentDraftOf(source.id), { id }]);
     delete element.dataset["added"];
     void element.offsetWidth;
     element.dataset["added"] = "";
   };
 
-  const sheetName = () => props.source.archivo;
+  const creator = data?.board.creadora;
+  const anyStyled = editing.some((entry) => entry.count);
 
   return (
-    <section class={styles.block} aria-labelledby={`fuente-${props.source.id}`}>
-      <h2 id={`fuente-${props.source.id}`} class={styles.heading}>
-        {props.source.nombre || props.source.perfume || props.source.archivo}{" "}
-        <small>
-          {total()} video{total() === 1 ? "" : "s"}
+    <section ref={blockRef} className="@container mt-[30px]" aria-labelledby={`fuente-${source.id}`}>
+      <h2
+        id={`fuente-${source.id}`}
+        className="m-0 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 font-serif text-[32px] leading-[1.1] [overflow-wrap:anywhere]"
+      >
+        {source.nombre || source.perfume || source.archivo}{" "}
+        <small className="font-sans text-[11px] font-medium text-ink-mute">
+          {total} video{total === 1 ? "" : "s"}
         </small>
       </h2>
       <div
-        ref={(element) => (flowElement = element)}
-        class={[styles.flow, { [styles.withBuilder as string]: hasBuilder() }]}
+        ref={flowRef}
+        className="relative mt-3 grid grid-cols-[196px_56px_minmax(0,1fr)] items-start @max-[560px]:grid-cols-1"
       >
-        <svg class={styles.wires} aria-hidden="true">
+        <svg
+          className="pointer-events-none absolute inset-0 size-full overflow-visible @max-[560px]:hidden"
+          aria-hidden="true"
+        >
           <defs>
-            <For each={arrowColors()}>
-              {(color, index) => (
-                <marker
-                  id={`${arrowPrefix}-${index()}`}
-                  viewBox="0 0 8 8"
-                  refX="7"
-                  refY="4"
-                  markerWidth="7"
-                  markerHeight="7"
-                  orient="auto"
-                >
-                  <path d="M0 0 8 4 0 8z" fill={color} />
-                </marker>
-              )}
-            </For>
+            {arrowColors.map((color, index) => (
+              <marker
+                key={color}
+                id={`${arrowPrefix}-${index}`}
+                viewBox="0 0 8 8"
+                refX="7"
+                refY="4"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto"
+              >
+                <path d="M0 0 8 4 0 8z" fill={color} />
+              </marker>
+            ))}
           </defs>
-          <For each={wires()}>
-            {(wire) => (
-              <path
-                class={styles.wire}
-                data-hi={scale.highlighted() === wire.code ? "" : undefined}
-                d={wire.d}
-                stroke={wire.color}
-                marker-end={`url(#${arrowPrefix}-${arrowColors().indexOf(wire.color)})`}
-              />
-            )}
-          </For>
+          {wires.map((wire) => (
+            <path
+              key={wire.code}
+              className={cn(
+                "fill-none transition-[opacity,stroke-width] duration-150",
+                scale.highlighted === wire.code ? "stroke-[2.6] opacity-100" : "stroke-[1.6] opacity-45",
+              )}
+              d={wire.path}
+              stroke={wire.color}
+              markerEnd={`url(#${arrowPrefix}-${arrowColors.indexOf(wire.color)})`}
+            />
+          ))}
         </svg>
-        <div class={styles.sheetColumn}>
+        <div className={cn("col-start-1 min-w-0", pinnedSheet && cn(PINNED, "pb-1.5 shadow-[0_-8px_0_var(--paper)]"))}>
           <PinSwitch
             which="sheet"
             text="Fijar ficha"
             title="Prendido: la ficha del crudo te sigue mientras bajás y podés tocar sus líneas desde cualquier video"
           />
-          <div ref={(element) => (sheetElement = element)} class={styles.sheet}>
-            <div class={styles.sheetHead}>
+          <div
+            ref={sheetRef}
+            className={cn(
+              "min-w-0 border-r border-line pr-3 @max-[560px]:border-r-0 @max-[560px]:border-b @max-[560px]:px-0 @max-[560px]:pb-3.5",
+              pinnedSheet && "min-h-0 overflow-y-auto overscroll-contain",
+            )}
+          >
+            <div className="flex items-start gap-2.5">
               <img
-                ref={(element) => (thumbElement = element)}
-                src={props.source.mini}
+                ref={thumbRef}
+                src={source.mini}
                 alt=""
+                className="h-[103px] w-[58px] flex-none rounded-lg bg-line-soft object-cover"
                 onLoad={redraw}
                 onError={(event) => event.currentTarget.removeAttribute("src")}
               />
               <div>
-                <div class={styles.file}>{props.source.archivo}</div>
-                <div class={styles.meta}>
-                  {props.source.que || "Crudo"}
-                  {scale.data()?.board.creadora ? ` de ${scale.data()?.board.creadora}` : ""} · {mmss(props.source.dur)}
+                <div className="text-xs leading-[1.35] font-medium [overflow-wrap:anywhere]">{source.archivo}</div>
+                <div className="mt-1 text-xs leading-[1.4] text-ink-mute">
+                  {source.que || "Crudo"}
+                  {creator ? ` de ${creator}` : ""} · {mmss(source.dur)}
                   <br />
-                  {props.source.partes.filter((part) => !part.falta).length} piezas
+                  {source.partes.filter((part) => !part.falta).length} piezas
                 </div>
               </div>
             </div>
-            <ul class={styles.parts} aria-label={`Piezas de ${sheetName()}`}>
-              <For each={props.source.partes}>
-                {(part) => {
-                  const content = (): JSX.Element => (
-                    <>
-                      <b>{part.id}</b>{" "}
-                      <span>
-                        {part.falta ? (part.grabada ? "Sin editar · " : "Falta · ") : ""}
-                        {part.texto}
-                      </span>
-                    </>
-                  );
-                  return (
+            <ul className="m-0 mt-2.5 flex list-none flex-col gap-[3px] p-0" aria-label={`Piezas de ${source.archivo}`}>
+              {source.partes.map((part) => {
+                const content: ReactNode = (
+                  <>
+                    <b className="min-w-[30px] flex-none text-[11px] font-medium">{part.id}</b>{" "}
+                    <span className="min-w-0 truncate">
+                      {part.falta ? (part.grabada ? "Sin editar · " : "Falta · ") : ""}
+                      {part.texto}
+                    </span>
+                  </>
+                );
+                return (
+                  <PieceTip key={part.id} pieces={[part]}>
                     <li
-                      ref={tipFor(() => [part])}
-                      class={[
-                        styles.part,
-                        { [styles.missing as string]: !!part.falta, [styles.used as string]: usedIds().has(part.id) },
-                      ]}
+                      className={cn(
+                        "flex min-w-0 items-center gap-[7px] rounded-md border-l-3 border-transparent px-[7px] py-[3px] text-xs leading-[1.3] transition-[box-shadow,transform] duration-100",
+                        part.falta &&
+                          "border border-dashed border-l-3 border-record bg-white text-status-rejected-foreground",
+                        usedIds.has(part.id) && "translate-x-[3px] shadow-[0_0_0_2px_var(--ink)]",
+                      )}
                       style={part.falta ? undefined : pieceStyle(part.tipo)}
                     >
-                      <Show when={hasBuilder()} fallback={content()}>
+                      {hasBuilder ? (
                         <button
                           type="button"
-                          class={styles.partButton}
+                          className="-mx-[7px] -my-[3px] flex w-full min-w-0 cursor-grab touch-manipulation items-center gap-[7px] rounded-md border-0 bg-transparent px-[7px] py-[3px] text-left text-inherit select-none hover:shadow-[0_0_0_1.5px_var(--ink)] data-added:animate-nudge motion-reduce:data-added:animate-none"
                           data-part-id={part.id}
                           title="Tocala o arrastrala al armador"
                           onClick={(event) => {
@@ -325,93 +337,108 @@ export function SourceBlock(props: { source: SheetSource }): JSX.Element {
                             addPart(part.id, event.currentTarget);
                           }}
                         >
-                          {content()}
+                          {content}
                         </button>
-                      </Show>
+                      ) : (
+                        content
+                      )}
                     </li>
-                  );
-                }}
-              </For>
+                  </PieceTip>
+                );
+              })}
             </ul>
           </div>
-          <Show when={editing().length || hasBuilder() || props.source.cortado}>
-            <div class={styles.editing}>
-              <For each={editing()}>
-                {(entry) => <EditingLabel editing={entry.editing} count={editing().length > 1 ? entry.count : 0} />}
-              </For>
-              <Show when={props.source.cortado}>
-                {(vid) => (
+          {editing.length || hasBuilder || source.cortado ? (
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              {editing.map((entry) => (
+                <EditingLabel
+                  key={entry.editing.modo === "estilo" ? `estilo-${entry.editing.estilo ?? ""}` : "cortes"}
+                  editing={entry.editing}
+                  count={editing.length > 1 ? entry.count : 0}
+                />
+              ))}
+              {source.cortado ? (
+                <Tooltip label="El crudo con todos los cortes, en el orden del guion">
                   <a
-                    class={styles.cutLink}
-                    href={`/v/${vid()}`}
+                    className="text-[13px] font-semibold whitespace-nowrap text-[#321fad] hover:underline hover:underline-offset-3"
+                    href={`/v/${source.cortado}`}
                     target="_blank"
-                    title="El crudo con todos los cortes, en el orden del guion"
+                    rel="noreferrer"
                   >
                     Ver el crudo cortado →
                   </a>
-                )}
-              </Show>
-              <Show when={hasBuilder()}>
-                <button
-                  type="button"
-                  class={styles.otherStyle}
-                  title="Claude hace los videos de este crudo con un estilo: salen como videos nuevos y los que ya están no se tocan"
-                  onClick={() => void scale.otherStyleForSource(props.source.id)}
-                >
-                  {editing().some((entry) => entry.count) ? "Otro estilo" : "Editar con un estilo"}
-                </button>
-              </Show>
+                </Tooltip>
+              ) : null}
+              {hasBuilder ? (
+                <Tooltip label="Claude hace los videos de este crudo con un estilo: salen como videos nuevos y los que ya están no se tocan">
+                  <Button
+                    size="compact"
+                    className="h-auto px-[11px] py-[3px] text-[12.5px] text-ink-soft hover:text-ink"
+                    onClick={() => void scale.otherStyleForSource(source.id)}
+                  >
+                    {anyStyled ? "Otro estilo" : "Editar con un estilo"}
+                  </Button>
+                </Tooltip>
+              ) : null}
             </div>
-          </Show>
+          ) : null}
         </div>
-        <div class={styles.outputs}>
-          <Show when={hasBuilder()}>
-            <div class={styles.builderColumn}>
+        <div
+          className={cn(
+            "col-start-3 flex min-w-0 flex-col @max-[560px]:col-start-1 @max-[560px]:mt-3.5",
+            !hasBuilder && "pt-8 @max-[560px]:pt-0",
+          )}
+        >
+          {hasBuilder ? (
+            <div
+              className={cn(
+                "min-w-0 border-b border-line pb-5",
+                scale.pinned.builder &&
+                  cn(
+                    PINNED,
+                    "overflow-y-auto overscroll-contain shadow-[0_-8px_0_var(--paper),0_14px_14px_-14px_rgba(18,18,21,0.28)]",
+                  ),
+              )}
+            >
               <PinSwitch
                 which="builder"
                 text="Fijar armador"
                 title="Prendido: «Armá una variante» te sigue mientras bajás por los videos"
               />
-              <Builder source={props.source} dropIndex={dropIndex()} laneRef={(element) => (laneElement = element)} />
+              <Builder source={source} dropIndex={dropIndex} laneRef={laneRef} />
             </div>
-          </Show>
-          <ul class={styles.videos} aria-label={`Videos de ${props.source.nombre || props.source.archivo}`}>
-            <For each={list()} keyed={(entry) => ("heading" in entry ? `heading:${entry.heading}` : entry.video.code)}>
-              {(entry) => (
-                <Show
-                  when={"video" in entry() ? (entry() as { video: ListedVideo }).video : null}
-                  fallback={
-                    <li role="none" class={styles.subgroup}>
-                      {(entry() as { heading: string }).heading}
-                    </li>
-                  }
+          ) : null}
+          <ul className="m-0 list-none p-0" aria-label={`Videos de ${source.nombre || source.archivo}`}>
+            {list.map((entry) =>
+              "video" in entry ? (
+                <VideoRow key={entry.video.code} video={entry.video} />
+              ) : (
+                <li
+                  key={`heading:${entry.heading}`}
+                  role="none"
+                  className="mt-5 mb-1 ml-0.5 text-[11px] font-medium text-ink-mute"
                 >
-                  {(video) => <VideoRow video={video()} />}
-                </Show>
-              )}
-            </For>
+                  {entry.heading}
+                </li>
+              ),
+            )}
           </ul>
         </div>
       </div>
-      <Show when={plan()?.ready.length ? plan() : null}>
-        {(current) => (
-          <div class={styles.renderAll}>
-            <button
-              type="button"
-              class={[gold.gold, gold.big]}
-              title="Claude hace de a uno los videos de esta lista que están completos y todavía no se hicieron"
-              onClick={() => void scale.renderAll(props.source.id)}
-            >
+      {plan?.ready.length ? (
+        <div className="pointer-events-none sticky bottom-0 z-(--layer-page-raised) mt-1.5 flex flex-col items-center gap-[5px] bg-linear-to-b from-paper/0 to-paper to-62% px-3 pt-[30px] pb-3.5 [&>*]:pointer-events-auto">
+          <Tooltip label="Claude hace de a uno los videos de esta lista que están completos y todavía no se hicieron">
+            <Button variant="gold" size="large" onClick={() => void scale.renderAll(source.id)}>
               <SparkIcon size={15} />
-              {current().label} <span class={gold.count}>{current().ready.length}</span>
-            </button>
-            <p class={styles.renderAllNote}>
-              {current().ready.length} video{current().ready.length > 1 ? "s" : ""} para renderizar
-              {leftOut().length ? ` · no entran: ${leftOut().join(" · ")}` : ""}
-            </p>
-          </div>
-        )}
-      </Show>
+              {plan.label} <span className="text-xs font-semibold opacity-75">{plan.ready.length}</span>
+            </Button>
+          </Tooltip>
+          <p className="m-0 max-w-[620px] rounded-lg bg-paper/85 px-2 text-center text-[12.5px] leading-[1.4] text-ink-mute">
+            {plan.ready.length} video{plan.ready.length > 1 ? "s" : ""} para renderizar
+            {leftOut.length ? ` · no entran: ${leftOut.join(" · ")}` : ""}
+          </p>
+        </div>
+      ) : null}
     </section>
   );
 }

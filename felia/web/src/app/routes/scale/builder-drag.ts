@@ -23,6 +23,17 @@ export interface BuilderDragOptions {
 const DRAG_THRESHOLD_PX = 5;
 /** How close to the builder still counts as inside. */
 const LANE_MARGIN_PX = 14;
+/** The copy that follows the pointer: floating over the page, a little tilted, never in the way of the drop. */
+const GHOST_STYLE: Partial<CSSStyleDeclaration> = {
+  position: "fixed",
+  zIndex: "var(--layer-drawer)",
+  margin: "0",
+  listStyle: "none",
+  pointerEvents: "none",
+  opacity: "0.95",
+  boxShadow: "0 14px 30px -10px rgba(18, 18, 21, 0.5)",
+  transform: "rotate(-1.5deg)",
+};
 
 /** What was pressed: a sheet line, a strip or a chip. */
 function sourceOf(target: Element, pointerType: string): { source: DragSource; element: HTMLElement } | null {
@@ -88,7 +99,11 @@ export function listenForDrags(block: HTMLElement, options: BuilderDragOptions):
     ghost.removeAttribute("data-part-id");
     ghost.setAttribute("aria-hidden", "true");
     ghost.dataset["ghost"] = "";
-    Object.assign(ghost.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px` });
+    Object.assign(ghost.style, GHOST_STYLE, {
+      left: `${rect.left}px`,
+      top: `${rect.top}px`,
+      width: `${rect.width}px`,
+    });
     document.body.append(ghost);
     document.body.dataset["dragging"] = "";
     if (pressed.source.kind === "chip") pressed.element.dataset["lifted"] = "";

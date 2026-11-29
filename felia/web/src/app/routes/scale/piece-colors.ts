@@ -2,7 +2,7 @@
  * The color of each kind of piece (the same on the sheet, the builder, the strips and the preview), and of each group's
  * arrows.
  */
-import type { JSX } from "@solidjs/web";
+import type { CSSProperties } from "react";
 import type { PieceType } from "../../api/queries/scale.ts";
 
 /** A kind's line (`accent`), background and text. */
@@ -18,9 +18,9 @@ export const PIECE_COLORS: Record<PieceType, { accent: string; background: strin
 };
 
 /** A piece's colors as an inline style (background, text and its left line). */
-export const pieceStyle = (type: PieceType): JSX.CSSProperties => {
+export const pieceStyle = (type: PieceType): CSSProperties => {
   const colors = PIECE_COLORS[type];
-  return { background: colors.background, color: colors.text, "border-left-color": colors.accent };
+  return { background: colors.background, color: colors.text, borderLeftColor: colors.accent };
 };
 
 /** The arrows' color of the usual groups (a board can bring its own). */
