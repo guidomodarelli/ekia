@@ -4,7 +4,15 @@ Reglas para los agentes (Claude, Codex) que trabajan en el kit ekia y en Felia. 
 
 ## Orquestación con subagentes
 
-- La orquestación con subagentes, con la excepción de los cambios chicos, está en las reglas globales de Guido.
+Adaptado de Trama (`AGENTS.md`, «Orquestación con subagentes»).
+
+- El agente principal orquesta: antes de editar o reasignar trabajo, identificá el resultado verificable de cada cambio y llevá en la conversación un mapa cambio → subagente → estado. Al recibir un pedido nuevo o retomar una sesión, consultá primero los agentes activos.
+- Cada cambio independiente va a un subagente nuevo, con el objetivo, los archivos o módulos que puede editar, las dependencias y las pruebas que tiene que correr. Ese subagente lleva también los tests, la documentación y las correcciones de su cambio.
+- Lo que amplía, corrige o desbloquea un cambio ya asignado va al mismo subagente; si ya no se puede recuperar, asigná un reemplazo y pasale lo hecho y lo que falta.
+- Paralelizá lo que avanza por separado. Si dos cambios comparten archivos o un contrato que todavía cambia, ordená las entregas o dejá un único responsable de esas ediciones. Al llegar al límite de concurrencia, encolá; si la sesión no permite delegar, decilo y hacé los cambios uno detrás de otro.
+- El orquestador revisa los diffs, integra los resultados, verifica el conjunto y comunica el estado final. Lo que tiene impacto visible lo revisa él en el navegador antes de entregarlo, aunque lo haya hecho un subagente.
+- Los subagentes trabajan en un worktree propio y nunca tocan la Felia que está andando (`felia/`, puertos 8795 y 8796).
+- Los cambios chicos y puntuales (una línea, un texto, un color) los hace el orquestador directamente: delegarlos cuesta más que hacerlos. Hacerlos directo no saltea nada: llevan las mismas pruebas y verificaciones que correría un subagente. Si tocan comportamiento, datos o un contrato, ya no son chicos y se delegan.
 
 ## Verificación visual de Felia
 
@@ -88,6 +96,17 @@ Adaptado de `react-web-template` (`AGENTS.md`, «Promoción de hallazgos de revi
 DOOM pasó a llamarse Felia el 28/11/2026, pero estos nombres siguen como estaban porque ya están en los datos guardados: el bucket `doom-videos`, la sal `doom:` de las contraseñas, y la cookie `doom_celu`. `felia/web/src/comun.ts` (compilado a `/comun.js`) migra las preferencias del navegador de `doom_*` a `felia_*`.
 
 ## Tests
+
+- **TDD por defecto:** todo cambio de comportamiento (una funcionalidad, un arreglo, un caso nuevo) se hace en ciclos cortos de rojo, verde y refactor:
+  1. **Rojo:** escribí primero el test del próximo comportamiento observable, corrélo y vélo fallar por la razón esperada (la aserción del comportamiento que falta, no un import roto, un typo o un fixture mal armado). Un test que pasa sin tocar el código no prueba nada: corregilo antes de seguir.
+  2. **Verde:** escribí la implementación mínima que pasa ese test, sin adelantar lo que pedirá el próximo, y corré la suite hasta verla en verde.
+  3. **Refactor:** con todo en verde, limpiá el código y el test (duplicación, nombres, estructura) sin cambiar comportamiento, corriendo los tests después de cada paso.
+  4. Volvé a empezar con el próximo comportamiento hasta cubrir el pedido.
+- Un arreglo empieza por el test que reproduce el problema y falla: es la evidencia de la causa raíz (ver «Arreglar la causa») y la protección contra la regresión.
+- Podés escribir de una vez varios casos de una misma regla (una tabla de entradas y salidas) si viste fallar cada uno. Nunca escribas el test y la implementación juntos para correrlos recién al final, ni debilites o borres un test para pasarlo a verde.
+- Un refactor puro no lleva test nuevo: los existentes son la red. Si el código que tocás no tiene cobertura, escribí antes tests de caracterización que fijen el comportamiento actual y vélos pasar.
+- Quedan fuera de TDD los cambios sin comportamiento que testear (docs, textos, configuración, dependencias) y los estilos, que se verifican en el navegador (ver «Verificación visual de Felia»). Un prototipo de exploración se descarta y, si se queda, se rehace con TDD.
+- Al entregar, mostrá el rojo (el test y el error con el que falló antes de implementar) junto con el verde final.
 
 ```bash
 cd tools && ../python/Scripts/python.exe -m unittest discover -s tests -v
