@@ -1,7 +1,8 @@
 /**
- * What the floating «Claude atento» button says for a `GET /api/atento` response: the general state (the light and its
- * word), the one thing worth showing closed (what Claude is doing now or has just finished) and, open, every video it
- * has or finished recently. Pure: the view (`view.ts`) only paints this.
+ * What the floating «Claude atento» button says for a `GET /api/atento` response: the general state (the light's color
+ * and its word), the one thing worth naming closed (what Claude is doing now or has just finished, in the light's
+ * accessible name), whether the light beats (Claude busy) or carries a mark (something just finished) and, open, every
+ * video it has or finished recently. Pure: the view (`view.ts`) only paints this.
  */
 import {
   type AttentiveResponse,
@@ -29,6 +30,15 @@ export interface DockItem {
   /** Where to go: the new version, or the video itself (null on its own page). */
   enlace: string | null;
   enlaceTexto: string | null;
+  /** When it finished (ISO), or null while it is asked for or in course. */
+  fin: string | null;
+}
+
+/** Something that just finished, for the light's mark: until the person opens the panel. */
+export interface DockFinished {
+  estado: "listo" | "no_pudo";
+  /** The same while it is the same result: when it changes, the mark shows again. */
+  clave: string;
 }
 
 /** Everything the button shows. */
@@ -37,18 +47,18 @@ export interface DockDescription {
   visible: boolean;
   prendido: boolean;
   estado: AttentiveState;
-  /** The word next to the light: Apagado, Atento, Trabajando…, Falta un paso. */
+  /** The general state's word (in the panel and the light's name): Apagado, Atento, Trabajando…, Falta un paso. */
   indicador: string;
   /** The longer explanation of the general state (and what to do). */
   detalle: string;
-  /** What the closed button shows under the light, or null when there is nothing in course or recent. */
+  /** What Claude has now or finished last (the light's name and the first of the list), or null. */
   destacado: DockItem | null;
   /** Open: what Claude has now first, then what it finished recently. */
   videos: DockItem[];
-  /** Something is asked for or in course: the button asks Felia more often. */
+  /** Something is asked for or in course: the light beats and the button asks Felia more often. */
   ocupado: boolean;
-  /** The phone's minimal text. */
-  corto: string;
+  /** The featured item when it already finished (listo, no pudo): the light carries a mark. */
+  terminado: DockFinished | null;
   /** What the live region reads when it changes. */
   anuncio: string;
 }
@@ -68,7 +78,7 @@ const NOT_VISIBLE: DockDescription = {
   destacado: null,
   videos: [],
   ocupado: false,
-  corto: "",
+  terminado: null,
   anuncio: "",
 };
 
@@ -103,6 +113,7 @@ function videoItem(
     pasos: steps,
     enlace: video.nueva || ownLink,
     enlaceTexto: video.nueva ? VIDEO_ATTENTIVE_TEXTS.listo.verVersion : ownLink ? DOCK_TEXTS.verVideo : null,
+    fin: entry.fin || null,
   };
 }
 
@@ -123,6 +134,7 @@ function jobItem(response: AttentiveResponse): DockItem | null {
       pasos: steps,
       enlace: null,
       enlaceTexto: null,
+      fin: null,
     };
   if (progress.ok === false)
     return {
@@ -133,6 +145,7 @@ function jobItem(response: AttentiveResponse): DockItem | null {
       pasos: steps,
       enlace: null,
       enlaceTexto: null,
+      fin: String(progress.fin),
     };
   return {
     vid: null,
@@ -142,7 +155,14 @@ function jobItem(response: AttentiveResponse): DockItem | null {
     pasos: steps,
     enlace: link,
     enlaceTexto: link ? DOCK_TEXTS.verVideo : null,
+    fin: String(progress.fin),
   };
+}
+
+/** The light's mark for the featured item, when it already finished. */
+function finishedOf(item: DockItem | null): DockFinished | null {
+  if (!item || (item.estado !== "listo" && item.estado !== "no_pudo")) return null;
+  return { estado: item.estado, clave: `${item.vid ?? "trabajo"}:${item.estado}:${item.fin ?? ""}` };
 }
 
 /**
@@ -177,7 +197,7 @@ export function describeDock(response: AttentiveResponse | null | undefined, con
     destacado: featured,
     videos: items,
     ocupado: busy,
-    corto: featured ? DOCK_TEXTS.corto[featured.estado] : general.indicador,
+    terminado: finishedOf(featured),
     anuncio: featured ? `${featured.titulo}. ${featured.detalle}` : `${DOCK_TEXTS.nombre}: ${general.indicador}`,
   };
 }
