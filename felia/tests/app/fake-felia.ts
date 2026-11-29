@@ -12,18 +12,23 @@ export interface FakeAnswer {
   headers?: Record<string, string>;
 }
 
-/** A request the fake Felia got. `body` is the JSON it carried (parsed), its raw text, or `null` without one. */
+/**
+ * A request the fake Felia got. `body` (the raw text) and its `contentType` only when it carried a body; `json`, that
+ * body parsed when it is JSON.
+ */
 export interface FakeRequest {
   method: string;
   path: string;
   authorization: string | undefined;
-  contentType: string | undefined;
-  body: unknown;
+  body?: string;
+  contentType?: string | undefined;
+  json?: unknown;
 }
 
-/** A running fake Felia: its base URL, the requests it got, its routes (a test may change them) and how to stop it. */
+/** A running fake Felia: its base URL, the requests it got, its routes and how to stop it. */
 export interface FakeFelia {
   baseUrl: string;
+  /** Every request, in order. */
   requests: FakeRequest[];
   routes: FakeRoutes;
   stop: () => Promise<void>;
@@ -31,17 +36,17 @@ export interface FakeFelia {
 
 /**
  * The routes a test uses: `"GET /api/me"` → answer, or a function of the request when the answer depends on what was
- * sent (a comment that comes back in the video's meta). Anything else gets Felia's own 404 for an unknown route.
+ * sent (a comment that comes back in the video's meta). Anything else gets Felia's own 404 for an unknown route. The
+ * object is read on every request, so a test can change an answer halfway (`routes["GET /api/x"] = …`).
  */
 export type FakeRoutes = Record<string, FakeAnswer | ((request: FakeRequest) => FakeAnswer)>;
 
-function parsedBody(text: string, contentType: string | undefined): unknown {
-  if (!text) return null;
-  if (!contentType?.includes("json")) return text;
+function parsedJson(text: string, contentType: string | undefined): unknown {
+  if (!contentType?.includes("json")) return undefined;
   try {
     return JSON.parse(text);
   } catch {
-    return text; // a body that is not JSON is kept as is, so the test can see what arrived
+    return undefined; // not JSON after all: the test still has the raw `body`
   }
 }
 
@@ -53,33 +58,31 @@ function parsedBody(text: string, contentType: string | undefined): unknown {
  */
 export async function startFakeFelia(routes: FakeRoutes): Promise<FakeFelia> {
   const requests: FakeRequest[] = [];
-  const server = createServer((request: IncomingMessage, response: ServerResponse) => {
+  const server = createServer(async (request: IncomingMessage, response: ServerResponse) => {
+    const method = request.method ?? "GET";
+    const path = request.url ?? "/";
     const chunks: Buffer[] = [];
-    request.on("data", (chunk: Buffer) => chunks.push(chunk));
-    request.on("end", () => {
-      const method = request.method ?? "GET";
-      const path = request.url ?? "/";
-      const contentType = request.headers["content-type"];
-      const received: FakeRequest = {
-        method,
-        path,
-        authorization: request.headers.authorization,
-        contentType,
-        body: parsedBody(Buffer.concat(chunks).toString("utf8"), contentType),
-      };
-      requests.push(received);
-      const route = routes[`${method} ${path}`];
-      const answer = (typeof route === "function" ? route(received) : route) ?? {
-        status: 404,
-        body: { error: `Ruta desconocida: ${method} ${path}` },
-      };
-      const isText = typeof answer.body === "string";
-      response.writeHead(answer.status, {
-        "content-type": isText ? "text/plain; charset=utf-8" : "application/json",
-        ...answer.headers,
-      });
-      response.end(isText ? answer.body : JSON.stringify(answer.body));
+    for await (const chunk of request) chunks.push(chunk as Buffer);
+    const body = Buffer.concat(chunks).toString("utf8");
+    const contentType = request.headers["content-type"];
+    const received: FakeRequest = {
+      method,
+      path,
+      authorization: request.headers.authorization,
+      ...(body ? { body, contentType, json: parsedJson(body, contentType) } : {}),
+    };
+    requests.push(received);
+    const route = routes[`${method} ${path}`];
+    const answer = (typeof route === "function" ? route(received) : route) ?? {
+      status: 404,
+      body: { error: `Ruta desconocida: ${method} ${path}` },
+    };
+    const isText = typeof answer.body === "string";
+    response.writeHead(answer.status, {
+      "content-type": isText ? "text/plain; charset=utf-8" : "application/json",
+      ...answer.headers,
     });
+    response.end(isText ? answer.body : JSON.stringify(answer.body));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as AddressInfo;

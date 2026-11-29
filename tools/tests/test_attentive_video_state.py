@@ -242,7 +242,7 @@ class AttentiveVideoStateTests(unittest.TestCase):
         self.assertIn("javascript", content_type)
         self.assertNotRegex(script, r"(?m)^\s*(import|export)\b")   # classic: the inline scripts use window.feliaAttentive
         self.assertIn("feliaAttentive", script)
-        pages = {"/": None, "/lite": None, "/preproduction": None, "/scale": 'id="atento"', "/studio": None,
+        pages = {"/": None, "/preproduction": None, "/scale": 'id="atento"', "/studio": None,
                  "/esta-pagina-no-existe": None}
         # the video page is the Solid app: its shared layout mounts the button (not /claude-atento.js, which would be a second one)
         _, _, video_page = self.server.fetch_text(f"/v/{vid}")

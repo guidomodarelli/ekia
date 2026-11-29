@@ -8,7 +8,7 @@ export const DOCK_ROOT_ID = "felia-atento";
 /**
  * The closed button's sizes: `completo` (light, state, title and detail), `minimo` (the light and a short text, always on the
  * phone), `luz` (only the light) and `oculto` (not even the light fits without covering a control, like the buttons under
- * the reel in `lite.html`). It takes the biggest one that does not cover a control of the page.
+ * the reel in Felia Lite, `/lite/v/<id>`). It takes the biggest one that does not cover a control of the page.
  */
 export type DockSize = "completo" | "minimo" | "luz" | "oculto";
 export const DOCK_SIZE_CLASSES = { minimo: "fa-min", luz: "fa-luzsola", oculto: "fa-oculto" } as const;

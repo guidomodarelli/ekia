@@ -51,6 +51,7 @@ export class ApiError extends Error {
 /** The calls the pages make. Paths are Felia's, starting with `/api/`. */
 export interface ApiClient {
   get<T>(path: string): Promise<T>;
+  /** Sends `body` as JSON, or as it is when it is a `Blob` (with the Blob's type). */
   send<T>(method: Exclude<ApiMethod, "GET">, path: string, body?: unknown, options?: SendOptions): Promise<T>;
 }
 
@@ -101,20 +102,20 @@ function serverMessageOf(parsedBody: unknown): string | null {
 export function createApiClient({ baseUrl = "" }: ApiClientOptions = {}): ApiClient {
   async function request<T>(method: ApiMethod, path: string, body?: unknown, options: SendOptions = {}): Promise<T> {
     const headers: Record<string, string> = { authorization: `Bearer ${readToken()}` };
-    // A Blob (the dictation's audio) goes as is, with its own type; anything else, as JSON.
+    // a Blob (the dictation's audio) goes as it is, with its own type; anything else, as JSON
     const isBlob = body instanceof Blob;
     if (body !== undefined)
       headers["content-type"] = isBlob ? body.type || "application/octet-stream" : "application/json";
+    // the Blob's bytes, read before sending: every fetch takes an ArrayBuffer
+    const payload = body === undefined ? undefined : isBlob ? await body.arrayBuffer() : JSON.stringify(body);
     let response: Response;
     try {
-      // the Blob's bytes, not the Blob: any fetch takes an ArrayBuffer, whichever Blob the page made
-      const payload = isBlob ? await body.arrayBuffer() : JSON.stringify(body);
       response = await fetch(baseUrl + path, {
         method,
         headers,
         cache: "no-store", // like the old pages: going back must not show a stale answer
         ...(options.keepalive ? { keepalive: true } : {}),
-        ...(body === undefined ? {} : { body: payload }),
+        ...(payload === undefined ? {} : { body: payload }),
       });
     } catch (networkError) {
       throw new ApiError({

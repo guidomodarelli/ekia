@@ -38,14 +38,14 @@ describe("createApiClient", () => {
     await expect(api.send("PATCH", "/api/meta/abc1234567", { title: "Nuevo" })).resolves.toEqual({ ok: true });
   });
 
-  it("sends a Blob (the dictation's audio) as is, with its own type, not as JSON", async () => {
+  it("sends a Blob as it is, with its own type (the dictation's audio)", async () => {
     const api = createApiClient({ baseUrl: felia.baseUrl });
 
-    await expect(api.send("POST", "/api/dictate", new Blob(["audio"], { type: "audio/webm" }))).resolves.toEqual({
+    await expect(api.send("POST", "/api/dictate", new Blob(["audio crudo"], { type: "audio/mp4" }))).resolves.toEqual({
       text: "hola",
     });
 
-    expect(felia.requests.at(-1)).toMatchObject({ contentType: "audio/webm", body: "audio" });
+    expect(felia.requests.at(-1)).toMatchObject({ body: "audio crudo", contentType: "audio/mp4" });
   });
 
   it("turns Felia's error answer into an ApiError with the server message, the route and the status", async () => {

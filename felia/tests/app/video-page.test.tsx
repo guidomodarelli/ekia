@@ -33,12 +33,12 @@ async function startVideoFelia(initial: Partial<VideoMeta> = {}, extra: Record<s
   const felia = await startFakeFelia({
     [`GET /api/meta/${VID}`]: answerMeta,
     [`POST /api/comment/${VID}`]: (request: FakeRequest) => {
-      const body = request.body as VideoComment;
+      const body = request.json as VideoComment;
       meta = { ...meta, comments: [...(meta.comments ?? []), comment({ ...body, id: "nuevo123" })] };
       return answerMeta();
     },
     [`PATCH /api/comment/${VID}`]: (request: FakeRequest) => {
-      const body = request.body as VideoComment & { cid: string };
+      const body = request.json as VideoComment & { cid: string };
       meta = {
         ...meta,
         comments: (meta.comments ?? []).map((item) =>
@@ -48,7 +48,7 @@ async function startVideoFelia(initial: Partial<VideoMeta> = {}, extra: Record<s
       return answerMeta();
     },
     [`POST /api/resolve/${VID}`]: (request: FakeRequest) => {
-      const body = request.body as { cid: string; resolved: boolean };
+      const body = request.json as { cid: string; resolved: boolean };
       meta = {
         ...meta,
         comments: (meta.comments ?? []).map((item) =>
@@ -58,7 +58,7 @@ async function startVideoFelia(initial: Partial<VideoMeta> = {}, extra: Record<s
       return answerMeta();
     },
     [`POST /api/reply/${VID}`]: (request: FakeRequest) => {
-      const body = request.body as { cid: string; name: string; text: string };
+      const body = request.json as { cid: string; name: string; text: string };
       meta = {
         ...meta,
         comments: (meta.comments ?? []).map((item) =>
@@ -74,7 +74,7 @@ async function startVideoFelia(initial: Partial<VideoMeta> = {}, extra: Record<s
       return answerMeta();
     },
     [`PATCH /api/meta/${VID}`]: (request: FakeRequest) => {
-      const change = request.body as Record<string, unknown>;
+      const change = request.json as Record<string, unknown>;
       if ("ajustes" in change) meta = { ...meta, ajustes: { ...meta.ajustes, ...(change.ajustes as object) } };
       if ("title" in change) meta = { ...meta, title: String(change.title) };
       if ("status" in change) meta = { ...meta, status: (change.status ?? null) as NonNullable<VideoMeta["status"]> };
@@ -201,7 +201,7 @@ describe("comentar", () => {
     fireEvent.click(screen.getByRole("button", { name: /Comentar en 00:00:00:00/ }));
 
     const request = await waitForRequest(felia, "POST", `/api/comment/${VID}`);
-    expect(request.body).toMatchObject({ name: "Ana", text: "Subí la música", t: 0, out: null, draw: [], pin: null });
+    expect(request.json).toMatchObject({ name: "Ana", text: "Subí la música", t: 0, out: null, draw: [], pin: null });
     expect(await screen.findByText("Subí la música")).toBeTruthy();
     expect(await screen.findByText("Comentario guardado")).toBeTruthy();
     expect(localStorage.getItem("felia_name")).toBe("Ana");
@@ -224,7 +224,7 @@ describe("comentar", () => {
     const row = await screen.findByRole("listitem");
 
     fireEvent.click(within(row).getByRole("checkbox", { name: "Resuelto" }));
-    expect((await waitForRequest(felia, "POST", `/api/resolve/${VID}`)).body).toMatchObject({
+    expect((await waitForRequest(felia, "POST", `/api/resolve/${VID}`)).json).toMatchObject({
       cid: "c1",
       resolved: true,
     });
@@ -232,7 +232,7 @@ describe("comentar", () => {
     fireEvent.click(within(row).getByRole("button", { name: "Responder" }));
     typeInto(await within(row).findByPlaceholderText("Tu respuesta…"), "Ya lo corto");
     fireEvent.click(within(row).getByRole("button", { name: "Enviar" }));
-    expect((await waitForRequest(felia, "POST", `/api/reply/${VID}`)).body).toMatchObject({
+    expect((await waitForRequest(felia, "POST", `/api/reply/${VID}`)).json).toMatchObject({
       cid: "c1",
       name: "Ana",
       text: "Ya lo corto",
@@ -245,7 +245,7 @@ describe("comentar", () => {
     await vi.waitFor(() => expect(box.value).toBe("Muy largo"));
     typeInto(box, "Más corto");
     fireEvent.click(screen.getByRole("button", { name: /Guardar cambios en/ }));
-    expect((await waitForRequest(felia, "PATCH", `/api/comment/${VID}`)).body).toMatchObject({
+    expect((await waitForRequest(felia, "PATCH", `/api/comment/${VID}`)).json).toMatchObject({
       cid: "c1",
       text: "Más corto",
     });
@@ -301,7 +301,7 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
     fireEvent.click(within(panel).getByRole("button", { name: /Revisar/ }));
     fireEvent.click(await within(panel).findByRole("option", { name: "Aprobado" }));
 
-    expect((await waitForRequest(felia, "PATCH", `/api/meta/${VID}`)).body).toEqual({ status: "aprobado" });
+    expect((await waitForRequest(felia, "PATCH", `/api/meta/${VID}`)).json).toEqual({ status: "aprobado" });
     expect(await within(panel).findByRole("button", { name: /Aprobado/ })).toBeTruthy();
   });
 
@@ -368,7 +368,7 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
     expect(await within(panel).findByText(VIDEO_ATTENTIVE_TEXTS.comentarNoAlcanza)).toBeTruthy();
     fireEvent.click(await within(panel).findByRole("button", { name: `✦ ${VIDEO_ATTENTIVE_TEXTS.boton}` }));
 
-    expect((await waitForRequest(felia, "POST", "/api/atento/pedir")).body).toEqual({ vid: VID });
+    expect((await waitForRequest(felia, "POST", "/api/atento/pedir")).json).toEqual({ vid: VID });
     expect(await within(panel).findByText(VIDEO_ATTENTIVE_TEXTS.pedido.titulo)).toBeTruthy();
     expect(within(panel).getByRole("button", { name: /Copiar para Claude/ })).toBeTruthy();
   });
@@ -414,7 +414,7 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
     fireEvent.click(await screen.findByRole("tab", { name: "Ajustes" }));
     fireEvent.click(await screen.findByRole("checkbox", { name: "Permitir comentarios" }));
 
-    expect((await waitForRequest(felia, "PATCH", `/api/meta/${VID}`)).body).toEqual({ ajustes: { com: false } });
+    expect((await waitForRequest(felia, "PATCH", `/api/meta/${VID}`)).json).toEqual({ ajustes: { com: false } });
     expect(await screen.findByText("Comentarios cerrados para los demás")).toBeTruthy();
   });
 
@@ -426,7 +426,7 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
     title.textContent = "Reel final";
     fireEvent.blur(title);
 
-    expect((await waitForRequest(felia, "PATCH", `/api/meta/${VID}`)).body).toEqual({ title: "Reel final" });
+    expect((await waitForRequest(felia, "PATCH", `/api/meta/${VID}`)).json).toEqual({ title: "Reel final" });
     expect(await screen.findByText("Título guardado")).toBeTruthy();
   });
 

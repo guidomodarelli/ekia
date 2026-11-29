@@ -151,7 +151,7 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("javascript", content_type)
         self.assertNotRegex(common_script, r"(?m)^\s*(import|export)\b")   # a classic script, it runs before the inline ones
-        for route in ("/", "/lite", "/preproduction", "/scale", "/studio"):
+        for route in ("/", "/preproduction", "/scale", "/studio"):
             with self.subTest(route=route):
                 status, _, page = self.server.fetch_text(route)
                 self.assertEqual(status, 200)
@@ -269,7 +269,7 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertIn("javascript", content_type)
         self.assertIn("La app de Felia anda", script)
 
-        for route in ("/", "/scale", "/preproduction", "/lite", "/studio"):
+        for route in ("/", "/scale", "/preproduction", "/studio"):
             with self.subTest(old_page=route):
                 status, _, page = self.server.fetch_text(route)
                 self.assertEqual(status, 200)
@@ -416,6 +416,140 @@ class FeliaPromisesTests(unittest.TestCase):
                                                   "las reacciones se sacaron. CÓMO: descartalas al leer la meta en "
                                                   "felia/web/public/_worker.js.")
             self.assertNotIn("rx", answer)
+
+    # ---- Felia Lite (29/11/2026): the phone's version lives in the Solid app ----
+    def test_lite_routes_get_the_solid_app_with_its_title(self):
+        vid = self.new_video("Reel para el celu")
+        for route in ("/lite", "/lite/guiones", f"/lite/v/{vid}", f"/lite/g/{SCRIPT_ID}"):
+            with self.subTest(route=route):
+                status, content_type, page = self.server.fetch_text(route)
+                self.assertEqual((status, content_type.split(";")[0]), (200, "text/html"), page[:300])
+                self.assertIn('src="/felia-app/felia-app.js"', page, f"ERROR: {route} no sirve la app Solid. POR QUÉ: "
+                              "Felia Lite ya no tiene página vieja (lite.html se borró). CÓMO: revisá que la ruta esté "
+                              "en felia/web/public/app-routes.json.")
+                self.assertIn("<title>Felia Lite | Felia</title>", page)
+                self.assertTrue(page.startswith('<!doctype html><html lang="es"><head><script>window.FELIA_LOCAL=1;'),
+                                "ERROR: Lite no trae el script local (felia_token=local). POR QUÉ: sin él el celu ve "
+                                "la pantalla de entrar. CÓMO: serveApp inyecta localJs() en felia/web/public/_worker.js.")
+        _, _, script = self.server.fetch_text("/felia-app/felia-app.js")
+        for text in ("Leer mientras grabo", "Comentar en", "Seleccionar varios"):
+            self.assertIn(text, script, f"ERROR: la app compilada no trae «{text}» de Felia Lite. CÓMO: revisá "
+                                        "felia/web/src/app/routes/lite/ y el router.")
+        status, _, _ = self.server.fetch_text("/lite.html")
+        self.assertEqual(status, 404, "ERROR: /lite.html todavía se sirve. POR QUÉ: Lite vive en la app y una copia "
+                                      "vieja quedaría desactualizada. CÓMO: borrá felia/web/lite.html.")
+
+    def test_lite_comment_reaches_the_computer_with_its_verdict_drawing_and_range(self):
+        """What Lite sends when commenting (reel-page.tsx) is what the computer and Claude read back."""
+        vid = self.new_video("Reel comentado desde el celu")
+        body = {"name": "Guido", "text": "Cortá antes del gancho", "t": 2.4, "out": 4.1, "pin": None, "verdict": "mal",
+                "draw": [{"tool": "rect", "color": "#EF4444", "x1": 0.1, "y1": 0.2, "x2": 0.5, "y2": 0.6}]}
+        status, meta = self.server.request("POST", f"/api/comment/{vid}", body)
+        self.assertEqual(status, 200, meta)
+        saved = meta["comments"][-1]
+        self.assertEqual((saved["text"], saved["t"], saved["out"], saved["verdict"]), ("Cortá antes del gancho", 2.4, 4.1, "mal"))
+        self.assertEqual(saved["draw"][0]["tool"], "rect")
+        feedback = self.comments_of(vid)[-1]
+        self.assertEqual((feedback["verdict"], feedback["drawings"], feedback["when"]["from_s"]), ("mal", ["rect"], 2.4),
+                         "ERROR: el comentario del celu no llega igual a /api/feedback (lo que lee Claude). CÓMO: "
+                         "revisá el cuerpo que arma comment() en felia/web/src/app/routes/lite/reel-page.tsx.")
+
+    def test_lite_status_is_locked_with_409_while_claude_has_the_video(self):
+        """Lite locks its status menu reading GET /api/atento → videos[vid].estado (busyVideoIds) and shows the 409's reason."""
+        vid = self.new_video("Reel que Claude corrige")
+        status, body = self.server.request("PUT", "/api/atento", {"prendido": True})
+        self.assertEqual(status, 200, body)
+        status, body = self.server.request("POST", "/api/atento/pedir", {"vid": vid})
+        self.assertEqual(status, 200, body)
+        try:
+            _, attentive = self.server.request("GET", "/api/atento")
+            self.assertIn((attentive.get("videos") or {}).get(vid, {}).get("estado"), ("pedido", "trabajando"),
+                          "ERROR: /api/atento no dice que Claude tiene el video. POR QUÉ: Lite bloquea el estado con "
+                          "busyVideoIds(videos[vid].estado). CÓMO: revisá videoAttentiveStates en _worker.js.")
+            status, answer = self.server.request("PATCH", f"/api/meta/{vid}", {"status": "aprobado"})
+            self.assertEqual(status, 409, answer)
+            self.assertIn("Claude está corrigiendo este video", answer.get("error", ""),
+                          "ERROR: el 409 no trae el motivo. POR QUÉ: Lite lo muestra en el aviso (reasonOf). CÓMO: "
+                          "statusLockedReply en _worker.js.")
+        finally:
+            self.server.request("PUT", "/api/atento", {"prendido": False})
+
+
+@unittest.skipIf(wrangler_missing_reason(), wrangler_missing_reason() or "")
+class FeliaPhoneDoorTests(unittest.TestCase):
+    """The phone's door (tools/phone.py) in front of a throwaway Felia: the phone enters with the code and lands on
+    Felia Lite, now served by the Solid app."""
+
+    @classmethod
+    def setUpClass(cls):
+        import threading
+        import phone
+        cls.workspace = tempfile.mkdtemp(prefix="felia-integration-door-")
+        cls.server = FeliaServer(cls.workspace)
+        cls.server.prepare()
+        cls.server.start()
+        cls.phone = phone
+        cls.previous_felia_port = phone.FELIA_PORT
+        phone.FELIA_PORT = cls.server.port   # the door forwards to this Felia, never the user's one
+        cls.gate = phone.GateServer(("127.0.0.1", 0), phone.GateHandler)
+        cls.gate.conf = phone.with_keys({})
+        cls.gate_port = cls.gate.server_address[1]
+        cls.gate_thread = threading.Thread(target=cls.gate.serve_forever, daemon=True)
+        cls.gate_thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.gate.shutdown()
+        cls.gate.server_close()
+        cls.phone.FELIA_PORT = cls.previous_felia_port
+        cls.server.stop()
+        shutil.rmtree(cls.workspace, ignore_errors=True)
+
+    def through_door(self, method, path, body=None, cookie=None):
+        """A request from the phone. Returns (status, headers, text); redirects are not followed."""
+        import http.client
+        connection = http.client.HTTPConnection("127.0.0.1", self.gate_port, timeout=30)
+        headers = {"content-type": "application/json"} if body is not None else {}
+        if cookie:
+            headers["cookie"] = cookie
+        connection.request(method, path, body=None if body is None else json.dumps(body), headers=headers)
+        response = connection.getresponse()
+        answer = (response.status, {k.lower(): v for k, v in response.getheaders()}, response.read().decode("utf-8", "replace"))
+        connection.close()
+        return answer
+
+    def test_the_phone_enters_with_the_code_and_lands_on_lite_in_the_app(self):
+        status, headers, _ = self.through_door("GET", "/lite")
+        self.assertEqual((status, headers.get("location")), (302, "/celu"), "ERROR: sin la cookie del celu, /lite no "
+                         "manda a poner el código. CÓMO: revisá handle_request en tools/phone.py.")
+        status, headers, _ = self.through_door("POST", "/celu", {"codigo": self.gate.conf["codigo"]})
+        self.assertEqual(status, 200)
+        cookie = headers["set-cookie"].split(";", 1)[0]
+        self.assertTrue(cookie.startswith(f"{self.phone.COOKIE_NAME}="))
+
+        status, headers, _ = self.through_door("GET", "/", cookie=cookie)
+        self.assertEqual((status, headers.get("location")), (302, "/lite"))
+        status, _, page = self.through_door("GET", "/lite", cookie=cookie)
+        self.assertEqual(status, 200, page[:300])
+        self.assertIn('src="/felia-app/felia-app.js"', page, "ERROR: la puerta del celu no llega a Felia Lite en la "
+                      "app Solid. CÓMO: revisá app-routes.json y forward() en tools/phone.py.")
+        self.assertIn("window.FELIA_LOCAL=1", page)
+        status, _, script = self.through_door("GET", "/felia-app/felia-app.js", cookie=cookie)
+        self.assertEqual(status, 200, "ERROR: el celu no puede bajar el script de la app. CÓMO: la puerta pasa todo "
+                                      "lo que no es /celu a Felia (forward en tools/phone.py).")
+
+        status, body = self.server.request("POST", "/api/upload/start", {"title": "Desde el celu", "type": "video/mp4"})
+        vid = body["vid"]
+        status, _, page = self.through_door("GET", f"/lite/v/{vid}", cookie=cookie)
+        self.assertEqual(status, 200)
+        self.assertIn("<title>Felia Lite | Felia</title>", page)
+        status, _, comment = self.through_door("POST", f"/api/comment/{vid}", {"name": "Guido", "text": "desde el celu", "t": 1},
+                                               cookie=cookie)
+        self.assertEqual(status, 200, comment)
+
+        status, _, manifest = self.through_door("GET", "/lite.webmanifest", cookie=cookie)
+        self.assertEqual(json.loads(manifest)["start_url"], f"/lite#c={self.gate.conf['codigo']}",
+                         "ERROR: el ícono de inicio del celu no arranca en Lite con el código. CÓMO: manifest() en tools/phone.py.")
 
 
 if __name__ == "__main__":

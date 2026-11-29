@@ -33,6 +33,9 @@ Convenciones:
 - **`routes/video/`** (`/v/$id`): la página más grande. `state/` (la meta, la reproducción y el comentario en curso,
   compartidos por contexto), `model/` (las reglas puras, con tests en `tests/app/video-model.test.ts`) y una carpeta por
   pieza: `player/`, `drawing/`, `comments/`, `transcript/`, `claude/`, `settings/`, `header/`, `help/`.
+- **Varias URLs, un marco**: una página con subrutas (Lite: `/lite`, `/lite/guiones`, `/lite/v/$id`, `/lite/g/$id`) las
+  cuelga de una ruta sin `path` (`createRoute({ id: "lite", component: LiteShell })`) que pone lo que comparten. Cada
+  URL va en `app-routes.json`; la ruta sin `path` no.
 - **Tests**: `felia/tests/app/*.test.tsx` con `@solidjs/testing-library` en jsdom, contra `startFakeFelia` (un servidor
   HTTP real que contesta como `_worker.js`), nunca mockeando `fetch`, Solid ni TanStack.
 

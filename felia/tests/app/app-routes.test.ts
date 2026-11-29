@@ -22,7 +22,7 @@ function listedRoutes(): AppRoutesFile["routes"] {
 function routerPaths(): string[] {
   const router = createAppRouter({ history: createMemoryHistory({ initialEntries: ["/"] }) });
   return Object.values(router.routesById)
-    .filter((route) => !route.isRoot)
+    .filter((route) => !route.isRoot && (route.options as { path?: string }).path !== undefined) // a frame without path (Lite's) has no URL
     .map((route) => route.fullPath);
 }
 
