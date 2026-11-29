@@ -6,10 +6,12 @@
   /* The kit's Studio: stories and carousels. Your Claude builds them (studio.py); here you request them, mark them, comment on them and approve them. */
   main{max-width:980px}
   .ek-cab-sub{font-size:15px;line-height:1.5;color:var(--est-mute);margin:10px 0 0;max-width:560px}
-  .ek-origenes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:26px 0 0}
-  .ek-or{display:flex;flex-direction:column;gap:6px;min-height:118px;padding:16px 16px 14px;border:1px solid var(--est-linea);border-radius:14px;background:var(--est-blanco);text-align:left;cursor:pointer;font:inherit;color:var(--est-tinta)}
-  .ek-or:hover{border-color:#bdbbcf}
-  .ek-or.on{border-color:var(--est-tinta);box-shadow:0 0 0 1px var(--est-tinta)}
+  /* where it comes from: three options like tabs, a line on top marks the chosen one (no cards, Guido 29/11/2026) */
+  .ek-origenes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:26px 0 0}
+  .ek-or{display:flex;flex-direction:column;gap:6px;padding:14px 0 4px;border:0;border-top:2px solid var(--est-linea);border-radius:0;background:none;text-align:left;cursor:pointer;font:inherit;color:var(--est-tinta)}
+  .ek-or:hover{border-top-color:#a7a5ba}
+  .ek-or.on{border-top-color:var(--est-tinta)}
+  .ek-or:not(.on) .ek-or-title{color:var(--est-suave)}
   .ek-or .ek-or-title{font-family:var(--est-serif);font-weight:400;font-size:24px;line-height:1.05}
   .ek-or span{font-size:13px;line-height:1.45;color:var(--est-mute)}
   .ek-extra{margin:14px 0 0}
@@ -27,7 +29,7 @@
   .ek-pz .ek-tapa img,.ek-pz .ek-tapa video{display:block;width:100%;height:100%;object-fit:cover}
   .ek-pz b{display:block;margin:8px 2px 3px;font-size:14px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
   .ek-pz small{display:flex;align-items:center;gap:6px;margin:0 2px;color:var(--est-mute);font:500 11px var(--est-mono);letter-spacing:.04em}
-  .ek-esperando{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:12px 14px;border:1px solid #FFD9C2;border-radius:14px;background:#FFF7F0;font-size:14px;line-height:1.45;color:#15123a}
+  .ek-esperando{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:2px 0 2px 12px;border-left:2px solid var(--est-rehacer);font-size:14px;line-height:1.45;color:#15123a}
   .ek-esperando i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--est-rehacer);animation:est-latido 1.2s ease-in-out infinite}
   .ek-esperando button{margin-left:auto}
   /* the box at the bottom, as in Guiones (like WhatsApp's) */
@@ -56,10 +58,10 @@
   .ek-lienzo{display:flex;flex-direction:column;align-items:center;gap:10px}
   .ek-caja{position:relative;width:100%;max-width:420px;border-radius:12px;overflow:hidden;background:#dddce8;box-shadow:0 8px 28px -10px rgba(18,18,21,.25)}
   .ek-caja img,.ek-caja video{display:block;width:100%}
-  .ek-lado .est-card{padding:16px}
   .ek-lado h3{font:600 14px var(--est-ui);margin:0 0 4px}
-  .ek-coms{display:flex;flex-direction:column;gap:10px;margin-top:12px}
-  .ek-com{padding:10px 12px;border:1px solid var(--est-hilo);border-radius:10px;background:var(--est-panel);font-size:14px;line-height:1.45}
+  /* the comments of the slide: rows with a hairline above each one */
+  .ek-coms{display:flex;flex-direction:column;margin-top:14px}
+  .ek-com{padding:10px 0;border-top:1px solid var(--est-hilo);font-size:14px;line-height:1.45;overflow-wrap:anywhere}
   .ek-com.res{opacity:.55}
   .ek-com header{display:flex;align-items:center;gap:8px;margin-bottom:3px;font-size:12px;color:var(--est-mute)}
   .ek-com header i{width:8px;height:8px;border-radius:50%}
@@ -74,7 +76,9 @@
   @media (max-width:860px){.ek-zona{grid-template-columns:1fr}.ek-caja{max-width:360px}}
   @media (max-width:640px){
     .ek-origenes{grid-template-columns:1fr;gap:10px;margin-top:20px}
-    .ek-or{min-height:0;flex-direction:row;align-items:baseline;flex-wrap:wrap;column-gap:10px}
+    .ek-or{flex-direction:row;align-items:baseline;flex-wrap:wrap;column-gap:10px;padding:6px 0 6px 14px;border-top:0;border-left:2px solid var(--est-linea)}
+    .ek-or:hover{border-left-color:#a7a5ba}
+    .ek-or.on{border-left-color:var(--est-tinta)}
     .ek-or .ek-or-title{font-size:22px}
     .ek-tit{font-size:32px}
     .ek-pie{justify-content:stretch}.ek-pie .est-btn{flex:1}.ek-pie p{flex-basis:100%}
