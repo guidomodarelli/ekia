@@ -53,14 +53,10 @@ interface Gesture {
  *
  * @param container the list.
  * @param handlers what each gesture does.
- * @param classes the classes for a row being dragged and a pressed row.
- * @returns how to stop listening.
+ * @returns how to stop listening. A row being dragged carries `data-dragging` and a pressed one `data-pressed` (for its
+ *   style).
  */
-export function installRowGestures(
-  container: HTMLElement,
-  handlers: RowGestureHandlers,
-  classes: { dragging: string; pressed: string },
-): () => void {
+export function installRowGestures(container: HTMLElement, handlers: RowGestureHandlers): () => void {
   const offsets = new WeakMap<HTMLElement, number>();
   const skipNextClick = new WeakSet<HTMLElement>();
   let gesture: Gesture | null = null;
@@ -94,8 +90,8 @@ export function installRowGestures(
       holdTimer: setTimeout(() => {
         if (gesture !== started || started.mode) return;
         started.mode = "hold";
-        row.classList.add(classes.pressed);
-        setTimeout(() => row.classList.remove(classes.pressed), PRESSED_MS);
+        row.dataset.pressed = "";
+        setTimeout(() => delete row.dataset.pressed, PRESSED_MS);
         handlers.onHold(vidOf(row), row);
       }, LONG_PRESS_MS),
     };
@@ -110,7 +106,7 @@ export function installRowGestures(
       if (Math.abs(dx) > MOVE_THRESHOLD_PX && Math.abs(dx) > Math.abs(dy) * 1.3) {
         gesture.mode = "swipe";
         clearTimeout(gesture.holdTimer);
-        gesture.row.classList.add(classes.dragging);
+        gesture.row.dataset.dragging = "";
         try {
           gesture.row.setPointerCapture(event.pointerId);
         } catch (captureError) {
@@ -133,7 +129,7 @@ export function installRowGestures(
     const ended = gesture;
     gesture = null;
     if (ended.mode === "swipe") {
-      ended.row.classList.remove(classes.dragging);
+      delete ended.row.dataset.dragging;
       skipNextClick.add(ended.row);
       const x = offsets.get(ended.row) ?? 0;
       const width = ended.row.offsetWidth;

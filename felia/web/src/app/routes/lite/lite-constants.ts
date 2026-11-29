@@ -1,15 +1,16 @@
 /** Felia Lite's fixed values: statuses, filters, skills, colors, the keys it saves in the phone and its routes. */
+import type { StatusTone } from "../../../ui/status.tsx";
 
 /** A video's status in Felia (`""` is «Sin estado»). */
 export type VideoStatus = "" | "review" | "redo" | "rejected" | "approved";
 
-/** Each status's label and dot color, the same as in the library. */
-export const STATUSES: Record<VideoStatus, { label: string; color: string }> = {
-  "": { label: "Sin estado", color: "#7b798e" },
-  review: { label: "Revisar", color: "#F59E0B" },
-  redo: { label: "Hacer de nuevo", color: "#F97316" },
-  rejected: { label: "Rechazado", color: "#EF4444" },
-  approved: { label: "Aprobado", color: "#22C55E" },
+/** Each status's label and the tone of its dot (`StatusDot`), the same as in the library. */
+export const STATUSES: Record<VideoStatus, { label: string; tone: StatusTone }> = {
+  "": { label: "Sin estado", tone: "none" },
+  review: { label: "Revisar", tone: "review" },
+  redo: { label: "Hacer de nuevo", tone: "redo" },
+  rejected: { label: "Rechazado", tone: "rejected" },
+  approved: { label: "Aprobado", tone: "approved" },
 };
 
 /** The status of a video Felia sent (an unknown one reads as «Sin estado»). */
@@ -76,9 +77,8 @@ export const LIST_STALE_MS = 60_000;
 export const DEFAULT_SPEAKING_RATE = 2.7;
 /** How long the person presses a row before its actions open. */
 export const LONG_PRESS_MS = 480;
-/** How long a toast stays, and one with «Deshacer». */
-export const TOAST_MS = 2600;
-export const UNDO_TOAST_MS = 8000;
+/** How long a dictation hint stays on screen (the other notices use `notify`'s own durations). */
+export const HINT_TOAST_MS = 1800;
 
 /** The phone's home screen: the manifest phone.py rewrites with the code, and its icon. */
 export const PHONE_HEAD = {

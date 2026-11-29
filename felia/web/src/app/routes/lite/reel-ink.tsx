@@ -2,12 +2,12 @@
  * The drawings over the video: the comments' ones at their moment and the one being made. Shapes come in coordinates
  * from 0 to 1 over the video frame (the same as on the computer), so they land on the same spot on any screen.
  */
-import { Match, Show, Switch } from "solid-js";
-import type { JSX } from "@solidjs/web";
 import type { Shape, VideoComment } from "./lite-queries.ts";
 
 /** A shape's color when it has none. */
 const DEFAULT_SHAPE_COLOR = "#EF4444";
+/** A pin's color when its comment has none (Felia's ink). */
+const DEFAULT_PIN_COLOR = "#121215";
 
 /**
  * Whether a comment is on screen at `time`: a range while the playhead is inside it; a point for a moment around it,
@@ -29,83 +29,81 @@ export function isCommentActive(
  * @param props the shape and the frame's size in px.
  * @returns the SVG group.
  */
-export function InkShape(props: { shape: Shape; width: number; height: number }): JSX.Element {
-  const color = () => props.shape.color || DEFAULT_SHAPE_COLOR;
-  const strokeWidth = () => Math.max(2.5, props.width * 0.006);
-  const x = (value: number | undefined) => (value ?? 0) * props.width;
-  const y = (value: number | undefined) => (value ?? 0) * props.height;
-  const arrowHead = () => {
-    const [x1, y1, x2, y2] = [x(props.shape.x1), y(props.shape.y1), x(props.shape.x2), y(props.shape.y2)];
+export function InkShape({ shape, width, height }: { shape: Shape; width: number; height: number }) {
+  const color = shape.color || DEFAULT_SHAPE_COLOR;
+  const strokeWidth = Math.max(2.5, width * 0.006);
+  const x = (value: number | undefined) => (value ?? 0) * width;
+  const y = (value: number | undefined) => (value ?? 0) * height;
+  const [x1, y1, x2, y2] = [x(shape.x1), y(shape.y1), x(shape.x2), y(shape.y2)];
+  if (shape.tool === "rect")
+    return (
+      <rect
+        x={Math.min(x1, x2)}
+        y={Math.min(y1, y2)}
+        width={Math.abs(x2 - x1)}
+        height={Math.abs(y2 - y1)}
+        rx="4"
+        fill="none"
+        stroke={color}
+        strokeWidth={strokeWidth}
+      />
+    );
+  if (shape.tool === "ellipse")
+    return (
+      <ellipse
+        cx={(x1 + x2) / 2}
+        cy={(y1 + y2) / 2}
+        rx={Math.abs(x2 - x1) / 2}
+        ry={Math.abs(y2 - y1) / 2}
+        fill="none"
+        stroke={color}
+        strokeWidth={strokeWidth}
+      />
+    );
+  if (shape.tool === "pen" && shape.pts)
+    return (
+      <polyline
+        points={shape.pts.map(([pointX, pointY]) => `${x(pointX)},${y(pointY)}`).join(" ")}
+        fill="none"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    );
+  if (shape.tool === "arrow") {
     const angle = Math.atan2(y2 - y1, x2 - x1);
-    const length = Math.max(10, props.width * 0.035);
+    const length = Math.max(10, width * 0.035);
     const tip = (turn: number) => `L${x2 - length * Math.cos(angle + turn)} ${y2 - length * Math.sin(angle + turn)}`;
-    return `M${x2} ${y2} ${tip(-0.45)} M${x2} ${y2} ${tip(0.45)}`;
-  };
-  return (
-    <g>
-      <Switch>
-        <Match when={props.shape.tool === "rect"}>
-          <rect
-            x={Math.min(x(props.shape.x1), x(props.shape.x2))}
-            y={Math.min(y(props.shape.y1), y(props.shape.y2))}
-            width={Math.abs(x(props.shape.x2) - x(props.shape.x1))}
-            height={Math.abs(y(props.shape.y2) - y(props.shape.y1))}
-            rx="4"
-            fill="none"
-            stroke={color()}
-            stroke-width={strokeWidth()}
-          />
-        </Match>
-        <Match when={props.shape.tool === "ellipse"}>
-          <ellipse
-            cx={(x(props.shape.x1) + x(props.shape.x2)) / 2}
-            cy={(y(props.shape.y1) + y(props.shape.y2)) / 2}
-            rx={Math.abs(x(props.shape.x2) - x(props.shape.x1)) / 2}
-            ry={Math.abs(y(props.shape.y2) - y(props.shape.y1)) / 2}
-            fill="none"
-            stroke={color()}
-            stroke-width={strokeWidth()}
-          />
-        </Match>
-        <Match when={props.shape.tool === "pen" && props.shape.pts}>
-          <polyline
-            points={(props.shape.pts ?? []).map(([px, py]) => `${x(px)},${y(py)}`).join(" ")}
-            fill="none"
-            stroke={color()}
-            stroke-width={strokeWidth()}
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </Match>
-        <Match when={props.shape.tool === "arrow"}>
-          <line
-            x1={x(props.shape.x1)}
-            y1={y(props.shape.y1)}
-            x2={x(props.shape.x2)}
-            y2={y(props.shape.y2)}
-            stroke={color()}
-            stroke-width={strokeWidth()}
-            stroke-linecap="round"
-          />
-          <path d={arrowHead()} stroke={color()} stroke-width={strokeWidth()} stroke-linecap="round" fill="none" />
-        </Match>
-        <Match when={props.shape.tool === "text"}>
-          <text
-            x={x(props.shape.x1)}
-            y={y(props.shape.y1)}
-            fill={color()}
-            font-size={String(Math.max(12, props.height * 0.045))}
-            font-weight="700"
-            font-family="'Bricolage Grotesque',sans-serif"
-            stroke="rgba(0,0,0,.5)"
-            stroke-width="0.6"
-          >
-            {props.shape.text ?? ""}
-          </text>
-        </Match>
-      </Switch>
-    </g>
-  );
+    return (
+      <g>
+        <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+        <path
+          d={`M${x2} ${y2} ${tip(-0.45)} M${x2} ${y2} ${tip(0.45)}`}
+          stroke={color}
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          fill="none"
+        />
+      </g>
+    );
+  }
+  if (shape.tool === "text")
+    return (
+      <text
+        x={x1}
+        y={y1}
+        fill={color}
+        fontSize={String(Math.max(12, height * 0.045))}
+        fontWeight="700"
+        fontFamily="'Bricolage Grotesque',sans-serif"
+        stroke="rgba(0,0,0,.5)"
+        strokeWidth="0.6"
+      >
+        {shape.text ?? ""}
+      </text>
+    );
+  return null;
 }
 
 /**
@@ -114,15 +112,20 @@ export function InkShape(props: { shape: Shape; width: number; height: number })
  * @param props the point, the frame's size and the comment's color.
  * @returns the SVG group.
  */
-export function InkPin(props: {
+export function InkPin({
+  pin,
+  width,
+  height,
+  color,
+}: {
   pin: { x: number; y: number };
   width: number;
   height: number;
   color?: string | undefined;
-}): JSX.Element {
+}) {
   return (
-    <g transform={`translate(${props.pin.x * props.width},${props.pin.y * props.height})`}>
-      <circle r="8" fill={props.color || "#121215"} stroke="#fff" stroke-width="2.5" />
+    <g transform={`translate(${pin.x * width},${pin.y * height})`}>
+      <circle r="8" fill={color || DEFAULT_PIN_COLOR} stroke="#fff" strokeWidth="2.5" />
     </g>
   );
 }
@@ -133,26 +136,29 @@ export function InkPin(props: {
  * @param props what to draw and the frame's size.
  * @returns the SVG content.
  */
-export function InkLayer(props: {
+export function InkLayer({
+  comments,
+  draft,
+  width,
+  height,
+}: {
   comments: VideoComment[];
   draft: Shape[];
   width: number;
   height: number;
-}): JSX.Element {
+}) {
   return (
     <>
-      {props.comments.map((comment) => (
-        <>
-          {(comment.draw ?? []).map((shape) => (
-            <InkShape shape={shape} width={props.width} height={props.height} />
+      {comments.map((comment) => (
+        <g key={comment.id}>
+          {(comment.draw ?? []).map((shape, index) => (
+            <InkShape key={index} shape={shape} width={width} height={height} />
           ))}
-          <Show when={comment.pin}>
-            {(pin) => <InkPin pin={pin()} width={props.width} height={props.height} color={comment.color} />}
-          </Show>
-        </>
+          {comment.pin ? <InkPin pin={comment.pin} width={width} height={height} color={comment.color} /> : null}
+        </g>
       ))}
-      {props.draft.map((shape) => (
-        <InkShape shape={shape} width={props.width} height={props.height} />
+      {draft.map((shape, index) => (
+        <InkShape key={`draft-${index}`} shape={shape} width={width} height={height} />
       ))}
     </>
   );

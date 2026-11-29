@@ -21,10 +21,16 @@
   --color-paper: var(--paper);
   --color-line: var(--line);
   --color-line-soft: var(--line-soft);
+  --color-line-strong: var(--line-strong);
   --color-brand: var(--brand);
   --color-brand-strong: var(--brand-strong);
   --color-brand-soft: var(--brand-soft);
   --color-record: var(--record);
+  /* behind a video (the phone's reel, its controls, the teleprompter) */
+  --color-stage: var(--stage);
+  --color-stage-raised: var(--stage-raised);
+  --color-on-stage: var(--on-stage);
+  --color-on-stage-mute: var(--on-stage-mute);
 
   /* The four review statuses: the dot, and the chip's background and text */
   --color-status-review: var(--status-review);
@@ -86,6 +92,37 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+/*
+ * Shared animations (`animate-arrival`, `animate-glow`): a row that just arrived lights up and fades back to the paper;
+ * a control that is on (a set in/out point, the microphone recording) glows in the brand's violet.
+ */
+@theme {
+  --animate-arrival: arrival 2.6s ease-out;
+  --animate-glow: glow 1.8s ease-in-out infinite;
+
+  @keyframes arrival {
+    0%,
+    45% {
+      background-color: #ebe8ff;
+    }
+    100% {
+      background-color: var(--paper);
+    }
+  }
+
+  @keyframes glow {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 rgba(108, 88, 230, 0.35);
+    }
+    50% {
+      box-shadow:
+        0 0 0 5px rgba(108, 88, 230, 0.18),
+        0 0 14px rgba(108, 88, 230, 0.45);
+    }
+  }
+}
+
 :root {
   /* Felia's brand */
   --ink: #121215;
@@ -94,10 +131,16 @@
   --paper: #f1f0f7;
   --line: #d7d6e4;
   --line-soft: #e4e3ee;
+  /* a chevron, an empty check circle */
+  --line-strong: #b7b6c9;
   --brand: #6c58e6;
   --brand-strong: #5a46d6;
   --brand-soft: #eeecfd;
   --record: #e5484d;
+  --stage: #0d0d0f;
+  --stage-raised: #25252b;
+  --on-stage: #f0eff6;
+  --on-stage-mute: #9694a8;
 
   --status-review: #f59e0b;
   --status-review-soft: #fef3c7;

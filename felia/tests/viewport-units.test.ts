@@ -7,7 +7,8 @@
  *   (`height:100vh;height:100dvh`).
  *
  * Reads the `.html` files of `felia/web`, the `.css` and `.js` files of `felia/web/public` and the `.ts`, `.tsx` and
- * `.css` files of `felia/web/src` (the Solid app's components and their `.module.css`).
+ * `.css` files of `felia/web/src` (the app's components and what is left of their `.module.css`). In components and pages
+ * it also reads Tailwind's height classes without a number (`h-dvh`, `min-h-screen`), which carry the unit inside.
  * Runs in Node and not in jsdom: it reads files from disk and needs no window.
  *
  * @vitest-environment node
@@ -25,7 +26,7 @@ const THIS_TEST = "felia/tests/viewport-units.test.ts";
 interface FullScreenLayer {
   /** Path from `felia/`, with `/`. */
   file: string;
-  /** The selector exactly as written before the `{`. */
+  /** The selector exactly as written before the `{` or, in a component (`.ts`, `.tsx`), the Tailwind class (`h-dvh`). */
   selector: string;
   reason: string;
 }
@@ -33,8 +34,8 @@ interface FullScreenLayer {
 /** The layers that follow the real screen height while Safari shows or hides its bars. */
 const FULL_SCREEN_LAYERS: readonly FullScreenLayer[] = [
   {
-    file: "web/src/app/routes/lite/lite.module.css",
-    selector: ".fold",
+    file: "web/src/app/routes/lite/reel-page.tsx",
+    selector: "h-dvh",
     reason: "revisar un video en el iPhone: video y controles en exactamente una pantalla, sin scroll",
   },
   {
@@ -106,6 +107,22 @@ function selectorAround(text: string, index: number): string | undefined {
   return before.slice(selectorStart).trim();
 }
 
+/** A component (`.ts`, `.tsx`): its styles are Tailwind classes, so a layer is named by its class, not a selector. */
+const isComponent = (file: string): boolean => /\.tsx?$/.test(file);
+
+/** The class (a token between spaces, quotes or backticks) that contains `index`, like `h-dvh` or `min-h-[100dvh]`. */
+function classTokenAround(text: string, index: number): string {
+  const delimiters = /[\s"'`]/;
+  let start = index;
+  while (start > 0 && !delimiters.test(text[start - 1] ?? "")) start--;
+  let end = index;
+  while (end < text.length && !delimiters.test(text[end] ?? "")) end++;
+  return text.slice(start, end);
+}
+
+/** Tailwind's height classes without a number: `h-dvh`, `min-h-dvh`, `max-h-dvh` and `h-screen` (= `100vh`). */
+const TAILWIND_VIEWPORT_CLASS = /(?<![\w-])(?:min-|max-)?h-(dvh|screen)(?![\w-])/g;
+
 /**
  * Finds in a file's text the bare `vh` and the `dvh` outside `FULL_SCREEN_LAYERS`.
  *
@@ -115,36 +132,43 @@ function selectorAround(text: string, index: number): string | undefined {
 export function findViewportViolations(file: string, source: string): Violation[] {
   const text = blankComments(source);
   const violations: Violation[] = [];
+  const bareVh = (line: number, used: string, where: string): Violation => ({
+    line,
+    message:
+      `ERROR: felia/${file}:${line} usa "${used}" suelto en «${where}». ` +
+      "POR QUÉ: en Safari del iPhone vh mide la pantalla como si las barras del navegador estuvieran escondidas, así que con las barras a la vista el final de la página o del contenedor queda tapado o cortado. " +
+      "CÓMO: usá svh (páginas, secciones y contenedores con scroll; en Tailwind, min-h-svh y no min-h-screen) o, si es una capa a pantalla completa en el celu, dvh; " +
+      "si dejás vh, que sea solo respaldo seguido de la misma propiedad con la unidad nueva (height:100vh;height:100svh).",
+  });
+  const dvhOutsideLayer = (line: number, used: string, where: string): Violation => ({
+    line,
+    message:
+      `ERROR: felia/${file}:${line} usa "${used}" en «${where}», que no es una capa a pantalla completa permitida. ` +
+      "POR QUÉ: dvh cambia de alto cada vez que Safari muestra u oculta sus barras al hacer scroll, y la página o el contenedor saltan. " +
+      `CÓMO: usá svh; si de verdad es una capa que ocupa toda la pantalla del celu, sumala a FULL_SCREEN_LAYERS en ${THIS_TEST} con su porqué.`,
+  });
+  const isAllowedLayer = (selector: string | undefined): boolean =>
+    FULL_SCREEN_LAYERS.some((layer) => layer.file === file && layer.selector === selector);
+
   for (const match of text.matchAll(/(\d*\.?\d+)(dvh|vh)\b/g)) {
     const index = match.index;
     const unit = match[2];
     const line = lineAt(text, index);
     const { start, end } = declarationAround(text, index);
     const declaration = text.slice(start, end).trim();
-    const where = `felia/${file}:${line}`;
-    if (unit === "vh" && !isFallback(text, index)) {
-      violations.push({
-        line,
-        message:
-          `ERROR: ${where} usa "${match[0]}" suelto en «${declaration}». ` +
-          "POR QUÉ: en Safari del iPhone vh mide la pantalla como si las barras del navegador estuvieran escondidas, así que con las barras a la vista el final de la página o del contenedor queda tapado o cortado. " +
-          "CÓMO: usá svh (páginas, secciones y contenedores con scroll) o, si es una capa a pantalla completa en el celu, dvh; " +
-          "si dejás vh, que sea solo respaldo seguido de la misma propiedad con la unidad nueva (height:100vh;height:100svh).",
-      });
-    }
+    if (unit === "vh" && !isFallback(text, index)) violations.push(bareVh(line, match[0], declaration));
     if (unit === "dvh") {
-      const selector = selectorAround(text, index);
-      const allowed = FULL_SCREEN_LAYERS.some((layer) => layer.file === file && layer.selector === selector);
-      if (!allowed) {
-        violations.push({
-          line,
-          message:
-            `ERROR: ${where} usa "${match[0]}" en «${selector ?? declaration}», que no es una capa a pantalla completa permitida. ` +
-            "POR QUÉ: dvh cambia de alto cada vez que Safari muestra u oculta sus barras al hacer scroll, y la página o el contenedor saltan. " +
-            `CÓMO: usá svh; si de verdad es una capa que ocupa toda la pantalla del celu, sumala a FULL_SCREEN_LAYERS en ${THIS_TEST} con su porqué.`,
-        });
-      }
+      const selector = isComponent(file) ? classTokenAround(text, index) : selectorAround(text, index);
+      if (!isAllowedLayer(selector)) violations.push(dvhOutsideLayer(line, match[0], selector ?? declaration));
     }
+  }
+  // the classes are used in components and pages; a .css (the compiled tw.css) defines them, with its own units
+  const usesClasses = isComponent(file) || file.endsWith(".html");
+  for (const match of usesClasses ? text.matchAll(TAILWIND_VIEWPORT_CLASS) : []) {
+    const line = lineAt(text, match.index);
+    if (match[1] === "screen") violations.push(bareVh(line, match[0], match[0]));
+    else if (!(isComponent(file) && isAllowedLayer(match[0])))
+      violations.push(dvhOutsideLayer(line, match[0], match[0]));
   }
   return violations;
 }
@@ -188,11 +212,28 @@ describe("findViewportViolations", () => {
 
   it("acepta svh y dvh solo en las capas permitidas", () => {
     expect(findViewportViolations("web/x.html", ".b{min-height:calc(100svh - 57px)}")).toEqual([]);
-    const lite = "web/src/app/routes/lite/lite.module.css";
-    expect(findViewportViolations(lite, ".fold {\n  height: 100vh;\n  height: 100dvh;\n}")).toEqual([]);
-    const outside = findViewportViolations(lite, ".home {\n  min-height: 100dvh;\n}");
+    const player = "web/src/app/routes/video/player/player.module.css";
+    expect(findViewportViolations(player, ".player:fullscreen {\n  height: 100vh;\n  height: 100dvh;\n}")).toEqual([]);
+    const outside = findViewportViolations(player, ".home {\n  min-height: 100dvh;\n}");
     expect(outside).toHaveLength(1);
     expect(outside[0]?.message).toContain("«.home»");
+  });
+
+  it("marca las clases de Tailwind sin número (h-dvh, h-screen) en un componente", () => {
+    const component = "web/src/app/routes/x/x-page.tsx";
+    const dvh = findViewportViolations(component, '<div className="flex h-dvh flex-col">');
+    expect(dvh).toHaveLength(1);
+    expect(dvh[0]?.message).toContain("«h-dvh»");
+    expect(findViewportViolations(component, '<main className="min-h-screen">')).toHaveLength(1);
+    expect(findViewportViolations(component, '<main className="min-h-svh">')).toEqual([]);
+  });
+
+  it("acepta dvh en un componente solo con la clase de su capa permitida", () => {
+    const reel = "web/src/app/routes/lite/reel-page.tsx";
+    expect(findViewportViolations(reel, '<div className="flex h-dvh flex-col">')).toEqual([]);
+    const other = findViewportViolations(reel, '<div className="min-h-[100dvh]">');
+    expect(other).toHaveLength(1);
+    expect(other[0]?.message).toContain("«min-h-[100dvh]»");
   });
 
   it("ignora las unidades dentro de comentarios", () => {
@@ -210,7 +251,7 @@ describe("unidades de alto en las fuentes de Felia", () => {
         "web/src/app/routes/video/video-page.module.css",
         "web/public/tw.css",
         "web/src/app/routes/studio/studio.module.css",
-        "web/src/app/routes/lite/lite.module.css",
+        "web/src/app/routes/lite/reel-page.tsx",
       ]),
     );
   });
@@ -225,6 +266,8 @@ describe("unidades de alto en las fuentes de Felia", () => {
   it("cada capa permitida sigue existiendo y usa dvh", () => {
     const stale = FULL_SCREEN_LAYERS.filter((layer) => {
       const text = blankComments(readFileSync(join(FELIA_ROOT, layer.file), "utf8"));
+      if (isComponent(layer.file))
+        return ![...text.matchAll(/[^\s"'`]*dvh[^\s"'`]*/g)].some((match) => match[0] === layer.selector);
       return ![...text.matchAll(/\d(?:dvh)\b/g)].some((match) => selectorAround(text, match.index) === layer.selector);
     }).map(
       (layer) =>

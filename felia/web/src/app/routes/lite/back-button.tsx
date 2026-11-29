@@ -2,10 +2,9 @@
  * «Volver» at the top left: back in the history when the person came from a Lite screen, or to the list when they
  * opened the video or script directly (a link, the home screen).
  */
-import { useCanGoBack, useNavigate, useRouter } from "@tanstack/solid-router";
-import type { JSX } from "@solidjs/web";
-import { BackIcon } from "./lite-icons.tsx";
-import styles from "./lite.module.css";
+import { useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
+import { ChevronLeft } from "lucide-react";
+import { IconButton } from "../../../ui/button.tsx";
 
 /**
  * The back button.
@@ -13,18 +12,17 @@ import styles from "./lite.module.css";
  * @param props where to go when there is nothing to go back to.
  * @returns the button.
  */
-export function BackButton(props: { fallback: "/lite" | "/lite/guiones" }): JSX.Element {
+export function BackButton({ fallback }: { fallback: "/lite" | "/lite/guiones" }) {
   const router = useRouter();
   const navigate = useNavigate();
   const canGoBack = useCanGoBack();
   return (
-    <button
-      type="button"
-      class={[styles.iconButton, styles.backButton]}
-      aria-label="Volver"
-      onClick={() => (canGoBack() ? router.history.back() : void navigate({ to: props.fallback }))}
-    >
-      <BackIcon />
-    </button>
+    <IconButton
+      label="Volver"
+      noTooltip
+      icon={<ChevronLeft className="size-[26px]" strokeWidth={2.3} />}
+      className="size-11 flex-none rounded-xl text-brand hover:bg-transparent"
+      onClick={() => (canGoBack ? router.history.back() : void navigate({ to: fallback }))}
+    />
   );
 }

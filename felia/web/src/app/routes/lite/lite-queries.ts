@@ -4,7 +4,7 @@
  * in `api/queries/` once those pages are migrated. «Claude atento» is not here: Lite reads it from the floating
  * button's store (`useAttentiveResponse()`), like every page.
  */
-import { queryOptions } from "@tanstack/solid-query";
+import { queryOptions } from "@tanstack/react-query";
 import type { ApiClient } from "../../api/api-client.ts";
 import { scriptOf } from "../../api/queries/scripts.ts";
 import { DEFAULT_SKILLS, LIST_STALE_MS } from "./lite-constants.ts";

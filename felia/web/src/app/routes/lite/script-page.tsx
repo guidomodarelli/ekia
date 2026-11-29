@@ -3,22 +3,25 @@
  * how long it takes at the person's rate, «Leer mientras grabo» and «Ya lo grabé» (or back to «Por grabar»). Before
  * reading it asks for the script again, so the person never records an old version.
  */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query";
-import { For, Match, Show, Switch, createEffect, createSignal, useContext } from "solid-js";
-import type { JSX } from "@solidjs/web";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Play } from "lucide-react";
+import { useEffect, useState } from "react";
+import { cn } from "cn";
+import { Button } from "../../../ui/button.tsx";
 import { useApi } from "../../api/api-context.tsx";
-import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
-import { scriptDuration, scriptPlainText, scriptRichText, scriptWordCount } from "./lite-format.ts";
-import { PlayIcon } from "./lite-icons.tsx";
-import { liteKeys, scriptQuery, scriptsQuery, type Script, type ScriptsAnswer } from "./lite-queries.ts";
-import { LiteUiContext } from "./lite-ui.tsx";
-import { reasonForPerson } from "../../components/api-error-notice.tsx";
-import { Mascot } from "./mascot.tsx";
+import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
 import { BackButton } from "./back-button.tsx";
+import { BOTTOM_SAFE_AREA, INK_BUTTON, LINE_BUTTON, TOP_BAR, TOP_BAR_TITLE } from "./lite-classes.ts";
+import { scriptDuration, scriptPlainText, scriptRichText, scriptWordCount } from "./lite-format.ts";
+import { liteKeys, scriptQuery, scriptsQuery, type Script, type ScriptsAnswer } from "./lite-queries.ts";
+import { isLayerOpen, useLiteUi } from "./lite-ui.tsx";
+import { LoadingMascot } from "./loading-mascot.tsx";
 import { PullToRefresh } from "./pull-to-refresh.tsx";
 import { markScriptSeen, speakingRateOf } from "./script-panel.tsx";
 import { Teleprompter, type TeleprompterText } from "./teleprompter.tsx";
-import styles from "./lite.module.css";
+
+/** How long the «could not bring the latest version» notice stays. */
+const STALE_SCRIPT_TOAST_MS = 3500;
 
 /** The hooks to say: the chosen one first, then the extra versions. */
 const hooksOf = (script: Script): string[] =>
@@ -29,162 +32,166 @@ const linesOf = (script: Script): string[] =>
   (script.partes ?? []).map((part) => part.texto).filter((text): text is string => !!text);
 const closingOf = (script: Script): string => String(script.cierre || "").trim();
 
+/** A script's text as the server sent it (escaped, with only `<em>` and `<br>`). */
+function RichText({ text, className }: { text: string; className?: string }) {
+  return <p className={className} dangerouslySetInnerHTML={{ __html: scriptRichText(text) }} />;
+}
+
+/** A hook or the final question: an amber line on the left, its label and the text. */
+function Hook({ label, text }: { label: string; text: string }) {
+  return (
+    <div className="mx-4 mb-4 border-l-3 border-warning py-0.5 pl-[13px]">
+      <small className="mb-[3px] block text-[10.5px] font-medium text-warning-foreground">{label}</small>
+      <RichText text={text} className="text-[16.5px] leading-[1.42] font-medium [overflow-wrap:anywhere]" />
+    </div>
+  );
+}
+
 /**
  * The script screen.
  *
  * @param props the script's id.
  * @returns the screen.
  */
-export function ScriptPage(props: { id: string }): JSX.Element {
+export function ScriptPage({ id }: { id: string }) {
   const api = useApi();
   const queryClient = useQueryClient();
-  const ui = useContext(LiteUiContext);
-  const script = useQuery(() => scriptQuery(api, props.id));
-  const scripts = useQuery(() => scriptsQuery(api));
-  const [reading, setReading] = createSignal<TeleprompterText | null>(null);
+  const ui = useLiteUi();
+  const script = useQuery(scriptQuery(api, id));
+  const scripts = useQuery(scriptsQuery(api));
+  const [reading, setReading] = useState<TeleprompterText | null>(null);
 
-  createEffect(
-    () => (script.isSuccess ? props.id : null),
-    (openedId) => {
-      if (openedId) markScriptSeen(openedId);
-    },
-  );
+  const opened = script.isSuccess;
+  useEffect(() => {
+    if (opened) markScriptSeen(id);
+  }, [opened, id]);
 
-  const rate = () => speakingRateOf(scripts.isSuccess ? scripts.data : undefined);
+  const rate = speakingRateOf(scripts.isSuccess ? scripts.data : undefined);
 
-  const setState = useMutation(() => ({
+  const setState = useMutation({
     mutationKey: ["lite", "script-state"],
     mutationFn: (estado: "grabado" | "por grabar"): Promise<Script> =>
-      api.call(
-        api.rpc.api.preproduction[":kind"][":id"].$post({ param: { kind: "scripts", id: props.id }, json: { estado } }),
-      ),
-  }));
+      api.call(api.rpc.api.preproduction[":kind"][":id"].$post({ param: { kind: "scripts", id }, json: { estado } })),
+  });
 
   async function toggleRecorded(current: Script): Promise<void> {
     const next = current.estado === "grabado" ? "por grabar" : "grabado";
     try {
-      const saved = await setState.mutate(next);
-      queryClient.setQueryData(liteKeys.script(props.id), saved);
+      const saved = await setState.mutateAsync(next);
+      queryClient.setQueryData(liteKeys.script(id), saved);
       queryClient.setQueryData<ScriptsAnswer>(liteKeys.scripts, (answer) =>
         answer
           ? {
               ...answer,
-              guiones: (answer.guiones ?? []).map((one) => (one.id === props.id ? { ...one, estado: next } : one)),
+              guiones: (answer.guiones ?? []).map((one) => (one.id === id ? { ...one, estado: next } : one)),
             }
           : answer,
       );
       ui.toast(next === "grabado" ? 'Listo: quedó en "Grabados"' : 'Volvió a "Por grabar"');
     } catch (stateError) {
-      ui.toast(reasonForPerson(stateError), 4000);
+      ui.fail(reasonForPerson(stateError));
     }
   }
 
   async function startReading(current: Script): Promise<void> {
     let latest = current;
     try {
-      const fresh = await queryClient.fetchQuery({ ...scriptQuery(api, props.id), staleTime: 0 });
+      const fresh = await queryClient.fetchQuery({ ...scriptQuery(api, id), staleTime: 0 });
       if (fresh.id === current.id && fresh.editado !== current.editado) {
         latest = fresh;
         ui.toast("El guion se actualizó: leés la última versión");
       }
     } catch (fetchError) {
-      console.warn(`lite:startReading no pude traer la última versión del guion ${props.id}`, fetchError);
-      ui.toast("No pude traer la última versión del guion: leés la que tenías", 3500);
+      console.warn(`lite:startReading no pude traer la última versión del guion ${id}`, fetchError);
+      ui.toast("No pude traer la última versión del guion: leés la que tenías", STALE_SCRIPT_TOAST_MS);
     }
     setReading({
       title: latest.titulo ?? "",
       hooks: hooksOf(latest),
       lines: [...linesOf(latest), closingOf(latest)].filter(Boolean),
-      wordsPerSecond: rate(),
+      wordsPerSecond: rate,
     });
   }
 
   return (
-    <section class={styles.scriptPage}>
-      <header class={styles.topBar}>
+    <section
+      className="min-h-svh pt-[env(safe-area-inset-top,0px)] select-text [&_em]:font-semibold [&_em]:not-italic"
+      style={{ paddingBottom: `calc(150px + ${BOTTOM_SAFE_AREA})` }}
+    >
+      <header className={TOP_BAR}>
         <BackButton fallback="/lite/guiones" />
-        <h1>{script.isSuccess ? scriptPlainText(script.data?.titulo) : ""}</h1>
+        <h1 className={TOP_BAR_TITLE}>{script.isSuccess ? scriptPlainText(script.data.titulo) : ""}</h1>
       </header>
       <PullToRefresh
-        onRefresh={() => queryClient.refetchQueries({ queryKey: liteKeys.script(props.id) })}
-        enabled={() => !reading() && !document.querySelector(`.${styles.sheet}`)}
+        onRefresh={() => queryClient.refetchQueries({ queryKey: liteKeys.script(id) })}
+        enabled={() => !isLayerOpen()}
       >
-        <Switch>
-          <Match when={script.isPending}>
-            <div class={styles.loadingBox}>
-              <Mascot walking class={styles.loadingMascot} />
-              <span>Abriendo el guion…</span>
-            </div>
-          </Match>
-          <Match when={script.isError}>
-            <div class={styles.noticeBox}>
-              <ApiErrorNotice
-                title="No se pudo abrir el guion."
-                error={script.error}
-                onRetry={() => script.refetch()}
-              />
-            </div>
-          </Match>
-          <Match when={script.isSuccess && script.data}>
-            {(loaded) => <ScriptBody script={loaded()} rate={rate()} />}
-          </Match>
-        </Switch>
-      </PullToRefresh>
-      <Show when={script.isSuccess && script.data}>
-        {(loaded) => (
-          <div class={styles.scriptActions}>
-            <button type="button" class={[styles.button, styles.buttonInk]} onClick={() => void startReading(loaded())}>
-              <PlayIcon />
-              Leer mientras grabo
-            </button>
-            <button
-              type="button"
-              class={styles.button}
-              disabled={setState.isPending}
-              onClick={() => void toggleRecorded(loaded())}
-            >
-              {loaded().estado === "grabado" ? 'Volver a "Por grabar"' : "Ya lo grabé"}
-            </button>
+        {script.isPending ? (
+          <LoadingMascot text="Abriendo el guion…" />
+        ) : script.isError ? (
+          <div className="px-4">
+            <ApiErrorNotice
+              title="No se pudo abrir el guion."
+              error={script.error}
+              onRetry={() => void script.refetch()}
+            />
           </div>
+        ) : (
+          <ScriptBody script={script.data} rate={rate} />
         )}
-      </Show>
-      <Show when={reading()} keyed>
-        {(text) => <Teleprompter text={text} onToast={ui.toast} onClose={() => setReading(null)} />}
-      </Show>
+      </PullToRefresh>
+      {script.isSuccess ? (
+        <div
+          className="fixed inset-x-0 bottom-0 z-(--layer-page-floating) flex flex-col gap-[9px] bg-linear-to-b from-paper/0 to-paper to-[26%] px-4 pt-[18px]"
+          style={{ paddingBottom: BOTTOM_SAFE_AREA }}
+        >
+          <Button className={cn(INK_BUTTON, "h-[52px] w-full")} onClick={() => void startReading(script.data)}>
+            <Play className="size-[18px]" fill="currentColor" strokeWidth={0} aria-hidden="true" />
+            Leer mientras grabo
+          </Button>
+          <Button
+            className={cn(LINE_BUTTON, "h-[52px] w-full")}
+            disabled={setState.isPending}
+            onClick={() => void toggleRecorded(script.data)}
+          >
+            {script.data.estado === "grabado" ? 'Volver a "Por grabar"' : "Ya lo grabé"}
+          </Button>
+        </div>
+      ) : null}
+      {reading ? <Teleprompter text={reading} onToast={ui.toast} onClose={() => setReading(null)} /> : null}
     </section>
   );
 }
 
-function ScriptBody(props: { script: Script; rate: number }): JSX.Element {
-  const hooks = () => hooksOf(props.script);
-  const lines = () => linesOf(props.script);
-  const closing = () => closingOf(props.script);
-  const words = () => scriptWordCount([...hooks().slice(0, 1), ...lines(), closing()]);
+function ScriptBody({ script, rate }: { script: Script; rate: number }) {
+  const hooks = hooksOf(script);
+  const lines = linesOf(script);
+  const closing = closingOf(script);
+  const words = scriptWordCount([...hooks.slice(0, 1), ...lines, closing]);
   return (
     <div>
-      <p class={styles.scriptMeta}>
-        ≈ {scriptDuration(words(), props.rate)} a tu ritmo ·{" "}
-        {props.script.estado === "grabado" ? "Grabado" : "Por grabar"}
+      <p className="px-[22px] pt-0.5 pb-3 text-xs font-medium tracking-[0.04em] text-ink-mute">
+        ≈ {scriptDuration(words, rate)} a tu ritmo · {script.estado === "grabado" ? "Grabado" : "Por grabar"}
       </p>
-      <For each={hooks()}>
-        {(hook, index) => (
-          <div class={styles.hook}>
-            <small>{hooks().length > 1 ? `Gancho ${index() + 1} de ${hooks().length} · Trial Reel` : "Gancho"}</small>
-            <p innerHTML={scriptRichText(hook)} />
-          </div>
-        )}
-      </For>
-      <Show when={lines().length}>
-        <div class={styles.scriptLines}>
-          <For each={lines()}>{(line) => <p innerHTML={scriptRichText(line)} />}</For>
+      {hooks.map((hook, index) => (
+        <Hook
+          key={`hook-${index}`}
+          label={hooks.length > 1 ? `Gancho ${index + 1} de ${hooks.length} · Trial Reel` : "Gancho"}
+          text={hook}
+        />
+      ))}
+      {lines.length ? (
+        <div className="mx-4 mb-4 border-y border-line-soft">
+          {lines.map((line, index) => (
+            <RichText
+              key={`line-${index}`}
+              text={line}
+              className="py-[11px] text-base leading-[1.42] [overflow-wrap:anywhere] not-first:border-t not-first:border-line-soft"
+            />
+          ))}
         </div>
-      </Show>
-      <Show when={closing()}>
-        <div class={styles.hook}>
-          <small>Pregunta final</small>
-          <p innerHTML={scriptRichText(closing())} />
-        </div>
-      </Show>
+      ) : null}
+      {closing ? <Hook label="Pregunta final" text={closing} /> : null}
     </div>
   );
 }

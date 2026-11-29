@@ -3,22 +3,30 @@
  * «Seleccionar» chooses several videos (like in Photos) to download them together; the tabs give way to the selection
  * bar meanwhile.
  */
-import { useQuery, useQueryClient } from "@tanstack/solid-query";
-import { Link } from "@tanstack/solid-router";
-import { Show, createMemo, createSignal, useContext } from "solid-js";
-import type { JSX } from "@solidjs/web";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { FileText, SquarePlay } from "lucide-react";
+import { useState } from "react";
+import { cn } from "cn";
+import { Button } from "../../../ui/button.tsx";
 import { useApi } from "../../api/api-context.tsx";
+import { BOTTOM_SAFE_AREA } from "./lite-classes.ts";
 import { megabytes } from "./lite-format.ts";
-import { ReviewIcon, ScriptIcon } from "./lite-icons.tsx";
 import { liteKeys, videosQuery } from "./lite-queries.ts";
-import { LiteUiContext } from "./lite-ui.tsx";
+import { isLayerOpen, useLiteUi } from "./lite-ui.tsx";
 import { PullToRefresh } from "./pull-to-refresh.tsx";
 import { ScriptPanel } from "./script-panel.tsx";
 import { VideoPanel } from "./video-panel.tsx";
-import styles from "./lite.module.css";
 
 /** Which tab is open. */
 export type HomeTab = "review" | "scripts";
+
+/** The bars fixed at the bottom (the tabs, or the selection), translucent like the iPhone's. */
+const BOTTOM_BAR =
+  "fixed inset-x-0 bottom-0 z-(--layer-bar) flex border-t border-line bg-paper/90 [-webkit-backdrop-filter:saturate(1.6)_blur(16px)] backdrop-blur-[16px] backdrop-saturate-[1.6]";
+/** A tab of the bottom bar; the open one is violet (the router marks it with `aria-current="page"`). */
+const TAB =
+  "flex h-[50px] flex-1 flex-col items-center justify-center gap-[3px] text-[11.5px] font-semibold text-ink-mute no-underline aria-[current=page]:text-brand [&_svg]:size-[25px]";
 
 /**
  * The home screen of one tab.
@@ -26,13 +34,13 @@ export type HomeTab = "review" | "scripts";
  * @param props the tab.
  * @returns the screen.
  */
-export function HomePage(props: { tab: HomeTab }): JSX.Element {
+export function HomePage({ tab }: { tab: HomeTab }) {
   const api = useApi();
   const queryClient = useQueryClient();
-  const ui = useContext(LiteUiContext);
-  const videos = useQuery(() => videosQuery(api));
-  const [selecting, setSelecting] = createSignal(false);
-  const [selected, setSelected] = createSignal<readonly string[]>([]);
+  const ui = useLiteUi();
+  const videos = useQuery(videosQuery(api));
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<readonly string[]>([]);
 
   const startSelecting = (firstVid?: string): void => {
     setSelected(firstVid ? [firstVid] : []);
@@ -46,81 +54,84 @@ export function HomePage(props: { tab: HomeTab }): JSX.Element {
     setSelected((current) => (current.includes(vid) ? current.filter((one) => one !== vid) : [...current, vid]));
   };
 
-  const selectedVideos = createMemo(() =>
-    videos.isSuccess ? (videos.data ?? []).filter((video) => selected().includes(video.vid)) : [],
-  );
-  const selectedBytes = () => selectedVideos().reduce((sum, video) => sum + (video.size || 0), 0);
-
-  // TanStack's <Link> takes `class` as a plain string (Solid's array form reaches it unjoined)
-  const tabClass = (tab: HomeTab): string => `${styles.tab} ${props.tab === tab ? styles.tabOn : ""}`.trim();
+  const selectedVideos = videos.isSuccess ? videos.data.filter((video) => selected.includes(video.vid)) : [];
+  const selectedBytes = selectedVideos.reduce((sum, video) => sum + (video.size || 0), 0);
 
   const refresh = (): Promise<unknown> =>
-    queryClient.refetchQueries({ queryKey: props.tab === "review" ? liteKeys.videos : liteKeys.scripts });
+    queryClient.refetchQueries({ queryKey: tab === "review" ? liteKeys.videos : liteKeys.scripts });
 
   return (
-    <section class={styles.home}>
-      <PullToRefresh onRefresh={refresh} enabled={() => !document.querySelector(`.${styles.sheet}`)}>
-        <header class={styles.homeHeader}>
-          <img src="/icon.svg" alt="" />
-          <h1 class="font-serif">{props.tab === "review" ? "Revisar" : "Guiones"}</h1>
-          <Show when={props.tab === "review"}>
-            <button
-              type="button"
-              class={[styles.selectToggle, selecting() && styles.selectToggleOn]}
-              onClick={() => (selecting() ? stopSelecting() : startSelecting())}
+    <section
+      className="min-h-svh pt-[calc(8px+env(safe-area-inset-top,0px))]"
+      style={{ paddingBottom: `calc(78px + ${BOTTOM_SAFE_AREA})` }}
+    >
+      <PullToRefresh onRefresh={refresh} enabled={() => !isLayerOpen()}>
+        <header className="flex items-end gap-2.5 px-4 pt-2.5 pb-3">
+          <img src="/icon.svg" alt="" className="mb-1.5 size-8 rounded-[9px]" />
+          <h1 className="min-w-0 flex-1 font-serif text-[40px] leading-none [overflow-wrap:anywhere]">
+            {tab === "review" ? "Revisar" : "Guiones"}
+          </h1>
+          {tab === "review" ? (
+            <Button
+              size="compact"
+              className={cn(
+                "mb-[5px] h-[34px] flex-none border-0 bg-line-soft px-[15px] text-[15px] font-semibold hover:bg-line",
+                selecting && "bg-ink text-paper hover:bg-ink",
+              )}
+              onClick={() => (selecting ? stopSelecting() : startSelecting())}
             >
-              {selecting() ? "Cancelar" : "Seleccionar"}
-            </button>
-          </Show>
+              {selecting ? "Cancelar" : "Seleccionar"}
+            </Button>
+          ) : null}
         </header>
-        <Show when={props.tab === "review"} fallback={<ScriptPanel />}>
+        {tab === "review" ? (
           <VideoPanel
-            selecting={selecting()}
-            selected={selected()}
+            selecting={selecting}
+            selected={selected}
             onToggle={toggleSelected}
             onStartSelecting={startSelecting}
           />
-        </Show>
+        ) : (
+          <ScriptPanel />
+        )}
       </PullToRefresh>
-      <Show
-        when={selecting()}
-        fallback={
-          <nav class={styles.tabs} aria-label="Secciones">
-            <Link to="/lite" class={tabClass("review")}>
-              <ReviewIcon />
-              Revisar
-            </Link>
-            <Link to="/lite/guiones" class={tabClass("scripts")}>
-              <ScriptIcon />
-              Guiones
-            </Link>
-          </nav>
-        }
-      >
-        <div class={styles.selectionBar}>
-          <p class={styles.selectionCount}>
-            <Show
-              when={selectedVideos().length}
-              fallback={
-                <>
-                  <b>Elegí videos</b>Tocá los que querés bajar
-                </>
-              }
-            >
-              <b>{selectedVideos().length === 1 ? "1 video" : `${selectedVideos().length} videos`}</b>
-              {selectedBytes() ? megabytes(selectedBytes()) : ""}
-            </Show>
+      {selecting ? (
+        <div className={cn(BOTTOM_BAR, "items-center gap-3 px-4 pt-2.5")} style={{ paddingBottom: BOTTOM_SAFE_AREA }}>
+          <p className="min-w-0 flex-1 text-[13px] leading-[1.3] text-ink-mute">
+            {selectedVideos.length ? (
+              <>
+                <b className="block text-base font-semibold text-ink">
+                  {selectedVideos.length === 1 ? "1 video" : `${selectedVideos.length} videos`}
+                </b>
+                {selectedBytes ? megabytes(selectedBytes) : ""}
+              </>
+            ) : (
+              <>
+                <b className="block text-base font-semibold text-ink">Elegí videos</b>Tocá los que querés bajar
+              </>
+            )}
           </p>
-          <button
-            type="button"
-            class={[styles.button, styles.selectionDownload]}
-            disabled={!selectedVideos().length}
-            onClick={() => ui.download(selectedVideos(), stopSelecting)}
+          <Button
+            variant="primary"
+            className="h-12 rounded-[14px] px-[22px] text-base font-semibold disabled:opacity-45"
+            disabled={!selectedVideos.length}
+            onClick={() => ui.download(selectedVideos, stopSelecting)}
           >
             Descargar
-          </button>
+          </Button>
         </div>
-      </Show>
+      ) : (
+        <nav className={cn(BOTTOM_BAR, "pt-1.5")} style={{ paddingBottom: BOTTOM_SAFE_AREA }} aria-label="Secciones">
+          <Link to="/lite" className={TAB} activeOptions={{ exact: true }}>
+            <SquarePlay strokeWidth={1.8} aria-hidden="true" />
+            Revisar
+          </Link>
+          <Link to="/lite/guiones" className={TAB}>
+            <FileText strokeWidth={1.8} aria-hidden="true" />
+            Guiones
+          </Link>
+        </nav>
+      )}
     </section>
   );
 }
