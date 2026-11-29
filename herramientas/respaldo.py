@@ -22,7 +22,7 @@ import ff
 
 BACKUPS_DIR = os.path.join(ff.FELIA, "respaldos")
 BUCKET = "doom-videos"
-MEDIA_PREFIXES = ("v/", "c/", "a/", "t/")   # video, cámara, audio y miniatura: pesan y se pueden volver a subir
+MEDIA_PREFIXES = ("v/", "c/", "a/", "t/")   # video, camera, audio and thumbnail: heavy and can be uploaded again
 KEPT_BACKUPS = 30
 HOURS_BETWEEN_BACKUPS = 20
 NAME_FORMAT = "%Y-%m-%d_%H%M%S"
@@ -30,159 +30,162 @@ MANIFEST_FILE = "respaldo.json"
 
 
 class BackupError(Exception):
-    """Algo impide hacer o reponer una copia (sin almacén, copia rota, wrangler que falla)."""
+    """Something prevents creating or restoring a backup (no store, broken backup, wrangler failing)."""
 
 
-DATA_DIR = os.path.join(ff.FELIA, "datos")   # lo que Felia usa con --persist-to
+DATA_DIR = os.path.join(ff.FELIA, "datos")   # what Felia uses with --persist-to
 
 
-def _indice_r2(data_dir):
-    """La base sqlite donde el almacén local de Felia anota cada objeto (clave → archivo del blob)."""
-    patron = os.path.join(data_dir, "v3", "r2", "miniflare-R2BucketObject", "*.sqlite")
-    candidatos = [ruta for ruta in glob.glob(patron) if os.path.basename(ruta) != "metadata.sqlite"]
-    if len(candidatos) != 1:
-        raise BackupError(f"respaldo: esperaba un índice del almacén en {patron} y encontré {len(candidatos)}")
-    return candidatos[0]
+def _r2_index_path(data_dir):
+    """The sqlite database where Felia's local store records every object (key → blob file)."""
+    pattern = os.path.join(data_dir, "v3", "r2", "miniflare-R2BucketObject", "*.sqlite")
+    candidates = [path for path in glob.glob(pattern) if os.path.basename(path) != "metadata.sqlite"]
+    if len(candidates) != 1:
+        raise BackupError(f"respaldo: esperaba un índice del almacén en {pattern} y encontré {len(candidates)}")
+    return candidates[0]
 
 
-def _leer_indice(data_dir):
-    """Las filas (clave, blob, tamaño, etag, tipo) de lo que no es un medio, leídas sin bloquear a Felia."""
-    ruta = _indice_r2(data_dir)
-    uri = "file:" + ruta.replace("\\", "/") + "?mode=ro"
-    with sqlite3.connect(uri, uri=True, timeout=10) as conexion:
-        filas = conexion.execute("SELECT key, blob_id, size, etag, http_metadata FROM _mf_objects").fetchall()
-    salida = []
-    for clave, blob, tam, etag, http in filas:
-        if clave.startswith(MEDIA_PREFIXES) or not blob:
+def _read_index(data_dir):
+    """The rows (key, blob, size, etag, type) of everything that is not media, read without locking Felia."""
+    path = _r2_index_path(data_dir)
+    uri = "file:" + path.replace("\\", "/") + "?mode=ro"
+    with sqlite3.connect(uri, uri=True, timeout=10) as connection:
+        rows = connection.execute("SELECT key, blob_id, size, etag, http_metadata FROM _mf_objects").fetchall()
+    entries = []
+    for key, blob, size, etag, http in rows:
+        if key.startswith(MEDIA_PREFIXES) or not blob:
             continue
         try:
-            tipo = json.loads(http or "{}").get("contentType") or "application/json"
+            content_type = json.loads(http or "{}").get("contentType") or "application/json"
         except ValueError:
-            tipo = "application/json"
-        salida.append({"clave": clave, "blob": blob, "tam": tam, "etag": etag, "tipo": tipo})
-    return salida
+            content_type = "application/json"
+        entries.append({"clave": key, "blob": blob, "tam": size, "etag": etag, "tipo": content_type})
+    return entries
 
 
 def _backups(destination):
-    """Las carpetas de copias que hay en `destino`, de la más nueva a la más vieja."""
+    """The backup folders in `destination`, newest first."""
     if not os.path.isdir(destination):
         return []
-    nombres = []
-    for nombre in os.listdir(destination):
+    names = []
+    for name in os.listdir(destination):
         try:
-            datetime.datetime.strptime(nombre, NAME_FORMAT)
+            datetime.datetime.strptime(name, NAME_FORMAT)
         except ValueError:
             continue
-        if os.path.isfile(os.path.join(destination, nombre, MANIFEST_FILE)):
-            nombres.append(nombre)
-    return [os.path.join(destination, nombre) for nombre in sorted(nombres, reverse=True)]
+        if os.path.isfile(os.path.join(destination, name, MANIFEST_FILE)):
+            names.append(name)
+    return [os.path.join(destination, name) for name in sorted(names, reverse=True)]
 
 
 def create(data_dir=DATA_DIR, destination=BACKUPS_DIR, keep=KEPT_BACKUPS, reason="a mano"):
-    """Copia los JSON del almacén a `destino/<fecha>` y deja solo las últimas `guardar` copias. Devuelve la carpeta nueva."""
+    """Copies the store's JSON objects to `destination/<date>` and keeps only the latest `keep` backups.
+
+    Returns (new folder, manifest).
+    """
     blobs = os.path.join(data_dir, "v3", "r2", BUCKET, "blobs")
-    for vieja in glob.glob(os.path.join(destination, "*.armando")):   # una copia que quedó a medias (se cortó la luz, se cerró la compu)
-        shutil.rmtree(vieja, ignore_errors=True)
-    cuando = datetime.datetime.now()
-    while os.path.exists(os.path.join(destination, cuando.strftime(NAME_FORMAT))):   # dos copias en el mismo segundo: la segunda va un segundo después
-        cuando += datetime.timedelta(seconds=1)
-    carpeta = os.path.join(destination, cuando.strftime(NAME_FORMAT))
-    temporal = carpeta + ".armando"
-    os.makedirs(temporal, exist_ok=True)
-    copiadas, salteadas = [], []
-    for intento in range(2):   # si Felia pisó un objeto mientras se copiaba, su blob viejo ya no está: se relee el índice una vez
-        pendientes = {fila["clave"]: fila for fila in _leer_indice(data_dir)}
-        for hecha in copiadas:
-            pendientes.pop(hecha["clave"], None)
-        salteadas = []
-        for clave, fila in pendientes.items():
-            origen, final = os.path.join(blobs, fila["blob"]), os.path.join(temporal, *clave.split("/"))
-            os.makedirs(os.path.dirname(final), exist_ok=True)
+    for stale in glob.glob(os.path.join(destination, "*.armando")):   # a half-made backup (power cut, laptop closed)
+        shutil.rmtree(stale, ignore_errors=True)
+    when = datetime.datetime.now()
+    while os.path.exists(os.path.join(destination, when.strftime(NAME_FORMAT))):   # two backups in the same second: the second one goes one second later
+        when += datetime.timedelta(seconds=1)
+    folder = os.path.join(destination, when.strftime(NAME_FORMAT))
+    staging = folder + ".armando"
+    os.makedirs(staging, exist_ok=True)
+    copied, skipped = [], []
+    for attempt in range(2):   # if Felia overwrote an object while copying, its old blob is gone: re-read the index once
+        pending = {row["clave"]: row for row in _read_index(data_dir)}
+        for done in copied:
+            pending.pop(done["clave"], None)
+        skipped = []
+        for key, row in pending.items():
+            source, target = os.path.join(blobs, row["blob"]), os.path.join(staging, *key.split("/"))
+            os.makedirs(os.path.dirname(target), exist_ok=True)
             try:
-                shutil.copyfile(origen, final)
+                shutil.copyfile(source, target)
             except FileNotFoundError:
-                salteadas.append(clave)
+                skipped.append(key)
                 continue
-            copiadas.append({k: fila[k] for k in ("clave", "tam", "etag", "tipo")})
-        if not salteadas:
+            copied.append({k: row[k] for k in ("clave", "tam", "etag", "tipo")})
+        if not skipped:
             break
-    manifiesto = {"creado": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "motivo": reason,
-                  "objetos": sorted(copiadas, key=lambda f: f["clave"]), "sin_copiar": salteadas}
-    with open(os.path.join(temporal, MANIFEST_FILE), "w", encoding="utf-8") as archivo:
-        json.dump(manifiesto, archivo, ensure_ascii=False, indent=1)
-    os.replace(temporal, carpeta)   # recién completa pasa a llamarse con la fecha: una copia a medias nunca se confunde con una buena
-    for vieja in _backups(destination)[keep:]:
-        shutil.rmtree(vieja, ignore_errors=True)
-    return carpeta, manifiesto
+    manifest = {"creado": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "motivo": reason,
+                "objetos": sorted(copied, key=lambda f: f["clave"]), "sin_copiar": skipped}
+    with open(os.path.join(staging, MANIFEST_FILE), "w", encoding="utf-8") as file:
+        json.dump(manifest, file, ensure_ascii=False, indent=1)
+    os.replace(staging, folder)   # only once complete does it get the date name: a half-made backup is never mistaken for a good one
+    for stale in _backups(destination)[keep:]:
+        shutil.rmtree(stale, ignore_errors=True)
+    return folder, manifest
 
 
 def create_if_due(data_dir=DATA_DIR, destination=BACKUPS_DIR, hours=HOURS_BETWEEN_BACKUPS):
-    """La copia de todos los días: la hace si la última tiene más de `horas`. Nunca frena a Felia: si falla, avisa y sigue."""
+    """The daily backup: made when the latest one is older than `hours`. Never blocks Felia: on failure it warns and goes on."""
     try:
-        ultima = _backups(destination)[:1]
-        if ultima:
-            cuando = datetime.datetime.strptime(os.path.basename(ultima[0]), NAME_FORMAT)
-            if datetime.datetime.now() - cuando < datetime.timedelta(hours=hours):
+        latest = _backups(destination)[:1]
+        if latest:
+            when = datetime.datetime.strptime(os.path.basename(latest[0]), NAME_FORMAT)
+            if datetime.datetime.now() - when < datetime.timedelta(hours=hours):
                 return None
-        carpeta, manifiesto = create(data_dir, destination, reason="automática")
-        return carpeta
-    except Exception as error:   # una copia que falla no puede dejar a Felia apagada
+        folder, manifest = create(data_dir, destination, reason="automática")
+        return folder
+    except Exception as error:   # a failing backup must not leave Felia off
         print(f"⚠️  respaldo.create_if_due: no pude hacer la copia de todos los días ({type(error).__name__}: {error})", file=sys.stderr)
         return None
 
 
 def restore(backup_dir, keys=None, felia_dir=ff.FELIA, data_dir=DATA_DIR):
-    """Escribe en el almacén los objetos de una copia (todos o solo `claves`) con wrangler, desde `carpeta_felia` (la de wrangler.toml).
+    """Writes a backup's objects (all of them or only `keys`) into the store with wrangler, from `felia_dir` (the one with wrangler.toml).
 
-    Felia tiene que estar apagado: otro wrangler en la misma carpeta le rompe el armado. Devuelve las claves repuestas.
+    Felia has to be off: another wrangler in the same folder breaks its build. Returns the restored keys.
     """
-    with open(os.path.join(backup_dir, MANIFEST_FILE), encoding="utf-8") as archivo:
-        manifiesto = json.load(archivo)
-    objetos = manifiesto["objetos"]
+    with open(os.path.join(backup_dir, MANIFEST_FILE), encoding="utf-8") as file:
+        manifest = json.load(file)
+    objects = manifest["objetos"]
     if keys:
-        faltan = sorted(set(keys) - {o["clave"] for o in objetos})
-        if faltan:
-            raise BackupError(f"respaldo.restore: la copia {os.path.basename(backup_dir)} no tiene {', '.join(faltan)}")
-        objetos = [o for o in objetos if o["clave"] in set(keys)]
-    repuestos = []
-    for objeto in objetos:
-        archivo = os.path.join(backup_dir, *objeto["clave"].split("/"))
-        comando = ff.wrangler("r2", "object", "put", f"{BUCKET}/{objeto['clave']}", "--file", archivo,
-                              "--content-type", objeto["tipo"], "--local", "--persist-to", data_dir)
-        resultado = subprocess.run(comando, cwd=felia_dir, env=ff.environment(), capture_output=True, text=True, errors="replace")
-        if resultado.returncode != 0:
-            raise BackupError(f"respaldo.restore: wrangler no pudo escribir {objeto['clave']} "
-                                f"(salida {resultado.returncode}): {(resultado.stderr or resultado.stdout).strip()[-400:]}")
-        repuestos.append(objeto["clave"])
-    return repuestos
+        missing = sorted(set(keys) - {o["clave"] for o in objects})
+        if missing:
+            raise BackupError(f"respaldo.restore: la copia {os.path.basename(backup_dir)} no tiene {', '.join(missing)}")
+        objects = [o for o in objects if o["clave"] in set(keys)]
+    restored = []
+    for entry in objects:
+        file = os.path.join(backup_dir, *entry["clave"].split("/"))
+        command = ff.wrangler("r2", "object", "put", f"{BUCKET}/{entry['clave']}", "--file", file,
+                              "--content-type", entry["tipo"], "--local", "--persist-to", data_dir)
+        result = subprocess.run(command, cwd=felia_dir, env=ff.environment(), capture_output=True, text=True, errors="replace")
+        if result.returncode != 0:
+            raise BackupError(f"respaldo.restore: wrangler no pudo escribir {entry['clave']} "
+                          f"(salida {result.returncode}): {(result.stderr or result.stdout).strip()[-400:]}")
+        restored.append(entry["clave"])
+    return restored
 
 
 def list_backups(destination=BACKUPS_DIR):
-    """Imprime las copias que hay."""
-    copias = _backups(destination)
-    if not copias:
+    """Prints the existing backups."""
+    backups = _backups(destination)
+    if not backups:
         print(f"Todavía no hay copias en {destination}")
         return
-    for carpeta in copias:
-        with open(os.path.join(carpeta, MANIFEST_FILE), encoding="utf-8") as archivo:
-            manifiesto = json.load(archivo)
-        comentarios = 0
-        for objeto in manifiesto["objetos"]:
-            if objeto["clave"].startswith("m/"):
+    for folder in backups:
+        with open(os.path.join(folder, MANIFEST_FILE), encoding="utf-8") as file:
+            manifest = json.load(file)
+        comment_count = 0
+        for entry in manifest["objetos"]:
+            if entry["clave"].startswith("m/"):
                 try:
-                    with open(os.path.join(carpeta, *objeto["clave"].split("/")), encoding="utf-8") as meta:
-                        comentarios += len(json.load(meta).get("comments") or [])
+                    with open(os.path.join(folder, *entry["clave"].split("/")), encoding="utf-8") as meta:
+                        comment_count += len(json.load(meta).get("comments") or [])
                 except (OSError, ValueError):
                     pass
-        print(f"{os.path.basename(carpeta)}  {len(manifiesto['objetos']):4d} objetos · {comentarios} comentarios · {manifiesto.get('motivo', '')}")
+        print(f"{os.path.basename(folder)}  {len(manifest['objetos']):4d} objetos · {comment_count} comentarios · {manifest.get('motivo', '')}")
 
 
 if __name__ == "__main__":
     if len(sys.argv) < 2 or sys.argv[1] not in ("hacer", "lista"):
         sys.exit(__doc__)
     if sys.argv[1] == "hacer":
-        carpeta, manifiesto = create()
-        print(f"✔ Copia hecha: {carpeta} ({len(manifiesto['objetos'])} objetos)"
-              + (f" · ⚠️ sin copiar: {', '.join(manifiesto['sin_copiar'])}" if manifiesto["sin_copiar"] else ""))
+        folder, manifest = create()
+        print(f"✔ Copia hecha: {folder} ({len(manifest['objetos'])} objetos)"
+              + (f" · ⚠️ sin copiar: {', '.join(manifest['sin_copiar'])}" if manifest["sin_copiar"] else ""))
     else:
         list_backups()
