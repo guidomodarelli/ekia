@@ -13,7 +13,7 @@
       No vuelve a ofrecer esta versión por 3 días.
 
 Lo de la persona no se toca: sus videos (en sus carpetas y en Felia), «Mi estilo», las reglas guardadas en cada
-skill («Mis reglas»), sus guiones y sus enlaces. Lo que se reemplaza queda copiado en ~/ekia/respaldos/.
+skill («Mis reglas») y sus guiones. Lo que se reemplaza queda copiado en ~/ekia/respaldos/.
 
 Cómo funciona: la versión instalada baja la nueva y le pasa la posta a la nueva (su propio actualizar.py «aplicar»),
 así cada versión sabe cómo instalarse a sí misma.
@@ -275,11 +275,6 @@ def aplicar(kit, carpeta, antes, zipf):
     escribir("\n▸ Probando que todo ande")
     r = subprocess.run([py, verificar, "--sin-navegador"], text=True, encoding="utf-8", errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     print(r.stdout)
-    enlaces = os.path.join(ff.EIA, "enlaces", ".por-actualizar")
-    if os.path.exists(enlaces):   # sus enlaces publicados usan la versión anterior: se actualizan si ya hay sesión de Cloudflare
-        e = subprocess.run([py, os.path.join(ff.HERRAMIENTAS, "enlaces.py"), "actualizar", "--si-hay-sesion"], text=True, encoding="utf-8",
-                           errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        print(e.stdout.strip())
     for x in (zipf, os.path.dirname(kit)):   # lo que se bajó para actualizar (no es nada de la persona)
         try:
             shutil.rmtree(x) if os.path.isdir(x) else os.remove(x)
@@ -289,8 +284,6 @@ def aplicar(kit, carpeta, antes, zipf):
     escribir(f"\n═══ {'✔' if r.returncode == 0 else '⚠️'} Kit actualizado: {antes.split(' ')[0]} → {nueva.split(' ')[0]} ═══")
     if r.returncode:
         escribir("Algo de la prueba no anduvo (mirá los ❌ de arriba). Lo demás quedó actualizado.")
-    if os.path.exists(enlaces):
-        escribir("PARA CLAUDE: sus enlaces publicados siguen andando, pero conviene actualizarlos: ofrecé «Actualizar mis enlaces» con un botón (skill enlaces).")
     escribir("PARA CLAUDE: pedile que abra una sesión nueva y escriba «hola», así se carga lo nuevo (mostrale el GIF, como en el paso 4 de instalador/INSTALAR.md).")
     sys.exit(r.returncode)
 

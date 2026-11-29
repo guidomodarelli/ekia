@@ -188,7 +188,7 @@ def huerfanos():
         return set()
     r = subprocess.run(["ps", "-eo", "pid=,args="], capture_output=True, text=True, errors="replace")
     raiz = os.path.join(ff.FELIA, "node_modules")
-    # solo el «pages dev» de Felia: otros programas que usan el mismo wrangler (publicar enlaces, por ejemplo) no se tocan
+    # solo el «pages dev» de Felia: otros programas que usan el mismo wrangler no se tocan
     return {int(l.split(None, 1)[0]) for l in r.stdout.splitlines()
             if raiz in l and " pages dev " in l and l.split(None, 1)[0].isdigit() and int(l.split(None, 1)[0]) != os.getpid()}
 
@@ -323,7 +323,7 @@ def skill_md(carpeta):
 
 def skills_creadas():
     """Las skills que hay en la compu y no son del kit (las candidatas a sumar a Felia)."""
-    del_kit = {c for _, c in SKILLS_KIT.values() if c} | {"feedback-felia", "toolkit-youtube", "enlaces", "ayuda", "preproduccion"}
+    del_kit = {c for _, c in SKILLS_KIT.values() if c} | {"feedback-felia", "ayuda", "preproduccion"}
     vistas = []
     for raiz in (CARPETAS_SKILLS, os.path.join(carpeta_de_trabajo(), ".claude", "skills")):
         try:
