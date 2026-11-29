@@ -63,7 +63,7 @@ Adaptado de Trama (`guidomodarelli/trama`, `AGENTS.md`, Convenciones).
 
 ## Datos que no se renombran
 
-DOOM pasó a llamarse Felia el 28/11/2026, pero estos nombres siguen como estaban porque ya están en los datos guardados: el bucket `doom-videos`, la sal `doom:` de las contraseñas, la cookie `doom_celu` y la base `enlaces-editar-con-ia`. `felia/web/src/comun.ts` (compilado a `/comun.js`) migra las preferencias del navegador de `doom_*` a `felia_*`.
+DOOM pasó a llamarse Felia el 28/11/2026, pero estos nombres siguen como estaban porque ya están en los datos guardados: el bucket `doom-videos`, la sal `doom:` de las contraseñas, y la cookie `doom_celu`. `felia/web/src/comun.ts` (compilado a `/comun.js`) migra las preferencias del navegador de `doom_*` a `felia_*`.
 
 ## Tests
 

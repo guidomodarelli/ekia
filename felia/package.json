@@ -2,7 +2,7 @@
   "name": "felia",
   "version": "2.0.0",
   "private": true,
-  "description": "Felia del curso Editar con IA: biblioteca, revisión, YouTube, Contenido a escala y Enlaces, corriendo en tu compu.",
+  "description": "Felia del curso Editar con IA: biblioteca, revisión, guiones, Estudio y Contenido a escala, corriendo en tu compu.",
   "type": "module",
   "packageManager": "bun@1.4.5",
   "engines": {
