@@ -1,0 +1,389 @@
+/* A raw video's block: the sheet on the left (a column with a line on its right, no card), the arrows, and the
+   builder and the videos on the right. Narrow (a container under 560 px) it is one column without arrows. */
+.block {
+  margin-top: 30px;
+  container-type: inline-size;
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0;
+  font-family: Shrikhand, Georgia, serif;
+  font-size: 32px;
+  font-weight: 400;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.heading small {
+  font-family: "Bricolage Grotesque", system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  color: #7b798e;
+}
+
+.flow {
+  --wires: on;
+  position: relative;
+  display: grid;
+  grid-template-columns: 196px 56px minmax(0, 1fr);
+  align-items: start;
+  margin-top: 12px;
+}
+
+.wires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.wire {
+  fill: none;
+  stroke-width: 1.6;
+  opacity: 0.45;
+  transition:
+    opacity 0.15s,
+    stroke-width 0.15s;
+}
+
+.wire[data-hi] {
+  stroke-width: 2.6;
+  opacity: 1;
+}
+
+/* ---- the sheet ---- */
+.sheetColumn {
+  grid-column: 1;
+  min-width: 0;
+}
+
+.pin {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: max-content;
+  max-width: 100%;
+  height: 24px;
+  margin: 0 0 8px 2px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #7b798e;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.pin:hover {
+  color: #121215;
+}
+
+.sheet {
+  min-width: 0;
+  padding-right: 12px;
+  border-right: 1px solid #d7d6e4;
+}
+
+.sheetHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.sheetHead img {
+  flex: none;
+  width: 58px;
+  height: 103px;
+  border-radius: 8px;
+  background: #e4e3ee;
+  object-fit: cover;
+}
+
+.file {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #7b798e;
+}
+
+.parts {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.part {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 3px 7px;
+  border-left: 3px solid transparent;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.3;
+  transition:
+    box-shadow 0.12s,
+    transform 0.12s;
+}
+
+.part b,
+.partButton b {
+  flex: none;
+  min-width: 30px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.part span,
+.partButton span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.missing {
+  border: 1px dashed #e5484d;
+  border-left-width: 3px;
+  background: #fff;
+  color: #b91c1c;
+}
+
+.used {
+  box-shadow: 0 0 0 2px #121215;
+  -webkit-transform: translateX(3px);
+  transform: translateX(3px);
+}
+
+.partButton {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+  margin: -3px -7px;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: grab;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.partButton:hover {
+  box-shadow: 0 0 0 1.5px #121215;
+}
+
+.partButton[data-added] {
+  animation: added 0.5s;
+}
+
+@keyframes added {
+  35% {
+    box-shadow: 0 0 0 2px #121215;
+    -webkit-transform: translateX(6px);
+    transform: translateX(6px);
+  }
+}
+
+.editing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.cutLink {
+  font-size: 13px;
+  font-weight: 600;
+  color: #321fad;
+  white-space: nowrap;
+}
+
+.cutLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.otherStyle {
+  padding: 3px 11px;
+  border: 1px solid #d7d6e4;
+  border-radius: 999px;
+  background: #fff;
+  color: #4b4a59;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.otherStyle:hover {
+  border-color: #121215;
+  color: #121215;
+}
+
+/* ---- the builder and the videos ---- */
+.outputs {
+  display: flex;
+  flex-direction: column;
+  grid-column: 3;
+  min-width: 0;
+}
+
+.flow:not(.withBuilder) .outputs {
+  padding-top: 32px; /* without a builder there is no switch on the right: the tops stay even */
+}
+
+.builderColumn {
+  min-width: 0;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #d7d6e4;
+}
+
+.videos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.subgroup {
+  margin: 20px 0 4px 2px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #7b798e;
+}
+
+/* ---- pinned: the sheet and the builder follow you under the tabs ---- */
+:global([data-pin-sheet]) .sheetColumn {
+  position: -webkit-sticky;
+  position: sticky;
+  top: var(--scale-stuck, 112px);
+  z-index: 14;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100svh - var(--scale-stuck, 112px) - 12px);
+  padding-bottom: 6px;
+  background: #f1f0f7;
+  box-shadow: 0 -8px 0 #f1f0f7;
+}
+
+:global([data-pin-sheet]) .sheet {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+:global([data-pin-builder]) .builderColumn {
+  position: -webkit-sticky;
+  position: sticky;
+  top: var(--scale-stuck, 112px);
+  z-index: 14;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100svh - var(--scale-stuck, 112px) - 12px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #f1f0f7;
+  /* the paper also covers the gap under the tabs, so the list does not peek between them */
+  box-shadow:
+    0 -8px 0 #f1f0f7,
+    0 14px 14px -14px rgba(18, 18, 21, 0.28);
+}
+
+/* ---- «Renderizar todos / los completos»: stuck to the bottom while the board continues ---- */
+.renderAll {
+  position: -webkit-sticky;
+  position: sticky;
+  bottom: 0;
+  z-index: 14;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 30px 12px 14px;
+  background: linear-gradient(180deg, rgba(241, 240, 247, 0), #f1f0f7 62%);
+  pointer-events: none;
+}
+
+.renderAll > * {
+  pointer-events: auto;
+}
+
+.renderAllNote {
+  max-width: 620px;
+  margin: 0;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: rgba(241, 240, 247, 0.85);
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #7b798e;
+  text-align: center;
+}
+
+@container (max-width: 560px) {
+  .flow {
+    --wires: off;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wires,
+  .pin {
+    display: none;
+  }
+
+  .sheetColumn,
+  .outputs {
+    grid-column: 1;
+  }
+
+  .sheet {
+    padding: 0 0 14px;
+    border-right: 0;
+    border-bottom: 1px solid #d7d6e4;
+  }
+
+  .outputs {
+    margin-top: 14px;
+  }
+
+  .flow:not(.withBuilder) .outputs {
+    padding-top: 0;
+  }
+
+  :global([data-pin-sheet]) .sheetColumn,
+  :global([data-pin-builder]) .builderColumn {
+    position: static;
+    max-height: none;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .partButton[data-added] {
+    animation: none;
+  }
+}

@@ -157,14 +157,16 @@ export function AppSidebar(props: AppSidebarProps): JSX.Element {
         <StudioIcon />
         Estudio<span class={styles.badge}>Nuevo</span>
       </a>
-      <a
-        href="/scale"
+      <Link
+        to="/scale"
+        search={{}}
         class={`${styles.item} ${styles.sectionGap}`}
         aria-current={isCurrent("scale") ? "page" : undefined}
+        onClick={navigated}
       >
         <ScaleIcon />
         Contenido a escala
-      </a>
+      </Link>
       <section class={styles.storage} aria-label="Almacenamiento">
         <p class={`label ${styles.sectionLabel}`}>Almacenamiento</p>
         <Switch fallback={<p class={styles.storageText}>–</p>}>

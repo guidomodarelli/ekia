@@ -7,9 +7,17 @@ import { appCheckErrorRoute, appCheckRoute } from "./routes/app-check/app-check-
 import { libraryRoute } from "./routes/library/library-routes.tsx";
 import { liteRouteTree } from "./routes/lite/lite-routes.tsx";
 import { rootRoute } from "./routes/root.tsx";
+import { scaleRoute } from "./routes/scale/scale-routes.tsx";
 import { videoRoute } from "./routes/video/video-routes.tsx";
 
-const routeTree = rootRoute.addChildren([appCheckRoute, appCheckErrorRoute, libraryRoute, liteRouteTree, videoRoute]);
+const routeTree = rootRoute.addChildren([
+  appCheckRoute,
+  appCheckErrorRoute,
+  libraryRoute,
+  liteRouteTree,
+  scaleRoute,
+  videoRoute,
+]);
 
 /** `createAppRouter` options. */
 export interface AppRouterOptions {

@@ -1,0 +1,220 @@
+/* The projects zone: a row per group between thin lines, no box around it. Each project is a pill (a button). */
+.zone {
+  margin-top: 22px;
+  border-top: 1px solid #d7d6e4;
+  border-bottom: 1px solid #d7d6e4;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 8px 0;
+  border-bottom: 1px solid #e4e3ee;
+  transition: background 0.15s;
+}
+
+.over {
+  background: #fffbef;
+  box-shadow: inset 0 0 0 1.5px #e2b84d;
+}
+
+.groupName {
+  flex: none;
+  width: 118px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #7b798e;
+}
+
+.groupName small {
+  display: block;
+  max-width: 112px;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: #9795aa;
+}
+
+.project {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid #d7d6e4;
+  border-radius: 999px;
+  background: #fff;
+  transition:
+    border-color 0.12s,
+    opacity 0.12s;
+}
+
+.project[draggable="true"] {
+  cursor: grab;
+}
+
+.project:hover {
+  border-color: #b4b2c9;
+}
+
+.current {
+  border-color: #121215;
+  background: #121215;
+}
+
+.hidden {
+  border-style: dashed;
+  opacity: 0.55;
+}
+
+.dragging {
+  opacity: 0.35;
+}
+
+.open {
+  min-width: 0;
+  max-width: 320px;
+  overflow: hidden;
+  padding: 7px 4px 7px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: #121215;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.current .open {
+  color: #f1f0f7;
+}
+
+.folder .open {
+  padding-right: 14px;
+  color: #4b4a59;
+}
+
+.more {
+  flex: none;
+  padding: 7px 11px 7px 5px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: #9795aa;
+  font-size: 15px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.more:hover {
+  color: #121215;
+}
+
+.current .more:hover {
+  color: #fff;
+}
+
+.waiting {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 7px;
+  border-radius: 50%;
+  background: #d97706;
+  vertical-align: 1px;
+}
+
+.add {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px dashed #c4c2d6;
+  border-radius: 50%;
+  background: transparent;
+  color: #9795aa;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.add:hover {
+  border-color: #121215;
+  color: #121215;
+}
+
+.library {
+  padding-top: 12px;
+}
+
+.none {
+  font-size: 14px;
+  color: #7b798e;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 10px 0;
+}
+
+.newProject {
+  padding: 7px 13px;
+  border: 1px solid #d7d6e4;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.newProject:hover {
+  border-color: #121215;
+}
+
+.showAll {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-left: auto;
+  font-size: 13px;
+  color: #4b4a59;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.showAll small {
+  color: #9795aa;
+}
+
+@media (max-width: 640px) {
+  .groupName {
+    width: 100%;
+  }
+
+  .row {
+    gap: 6px;
+  }
+
+  .open {
+    max-width: 230px;
+    padding: 6px 3px 6px 12px;
+    font-size: 13.5px;
+  }
+
+  .more {
+    padding: 6px 10px 6px 4px;
+  }
+}
