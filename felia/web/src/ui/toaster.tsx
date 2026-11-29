@@ -65,6 +65,16 @@ const subscribeRaised = (listener: () => void) => {
 const isRaised = () => raisingBars > 0;
 
 /**
+ * Counts one bar more (`+1`) or less (`-1`) asking to lift the notices, and tells the toaster.
+ *
+ * @param change how many bars appeared or left.
+ */
+function changeRaisingBars(change: 1 | -1): void {
+  raisingBars += change;
+  for (const listener of raisedListeners) listener();
+}
+
+/**
  * Lifts the notices above a bar fixed at the bottom of the page while `raised` is true (the library's selection bar).
  *
  * @param raised whether the bar is on screen now.
@@ -72,12 +82,8 @@ const isRaised = () => raisingBars > 0;
 export function useRaisedNotices(raised: boolean): void {
   useEffect(() => {
     if (!raised) return;
-    raisingBars++;
-    for (const listener of raisedListeners) listener();
-    return () => {
-      raisingBars--;
-      for (const listener of raisedListeners) listener();
-    };
+    changeRaisingBars(1);
+    return () => changeRaisingBars(-1);
   }, [raised]);
 }
 

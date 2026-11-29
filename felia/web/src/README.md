@@ -3,7 +3,7 @@
 - `comun.ts`, `attentive-dock.ts`: scripts clásicos (IIFE) compilados a `/comun.js` (va primero en el `<head>`) y
   `/claude-atento.js`.
 - `app/`: la app de Felia, en React 19 con React Compiler, TanStack Router y TanStack Query. La sirven
-  `web/felia-app.html` (en las rutas de `public/app-routes.json`) y `public/404.html` (cualquier otra dirección).
+  `web/felia-app.html` (en las rutas de `public/app-routes.json`) y `web/404.html` (cualquier otra dirección).
 - `ui/`: los componentes compartidos, sobre [ReUI](https://reui.io/) (AGENTS.md, «Librería de componentes»).
 - `attentive-dock/`: el botón flotante de «Claude atento» (DOM plano; la app lo monta desde `AppLayout`).
 
@@ -54,12 +54,19 @@ Convenciones:
   para los títulos). Sin CSS modules ni colores sueltos: si un color se repite, va como token. `svh` para altos atados
   al viewport, prefijos `-webkit-` con la propiedad estándar al lado (AGENTS.md, «Chromium y WebKit»). Lo que flota
   usa las capas `z-(--layer-*)`, nunca un `z-index` propio.
-- **API**: nunca `fetch` directo a `/api`. `useQuery(miQuery(useApi()))` para leer y `useMutation` para escribir. Toda
-  falla llega como `ApiError` con `userMessage`: mostrala con `<ApiErrorNotice title="No se pudo …" error={…} />` o
+- **API**: nunca `fetch` directo a `/api`. El cliente es el tipado de Hono (`hc`) del propio servidor (`AppType` de
+  `web/src/server/app.ts`): `api.call(api.rpc.api.meta[":vid"].$get({ param: { vid } }))`. Una ruta, un método, un
+  param, una query o un campo del body que no coincide con el servidor no compila, y la respuesta trae el tipo que arma
+  el servidor (los tipos de dominio están en `web/src/server/storage/*.ts` y `routes/*.ts`). Los cuerpos crudos (el
+  audio del dictado, las partes de un video, la miniatura) van con `{ init: { body } }`. `useQuery(miQuery(useApi()))`
+  para leer y `useMutation` para escribir. Toda falla (Felia apagada, un error, una respuesta que no es JSON) llega
+  como `ApiError` con `userMessage`: mostrala con `<ApiErrorNotice title="No se pudo …" error={…} />` o
   `notify.error(reasonForPerson(error))`.
-- **React Compiler** memoiza los componentes y hooks al compilar: no hace falta `useMemo`/`useCallback` a mano. Escribí
-  componentes puros (nada de mutar props ni leer refs mientras se renderiza); el compilador saltea lo que no cumple.
-  Para ver qué compiló, `vite build` y buscá `react/compiler-runtime` en `dist/felia-app/felia-app.js`.
+- **React Compiler** (el nativo de Oxc: `@vitejs/plugin-react` con `compiler` y `oxc-transform-react`, sin Babel; ver
+  `vite-plugins/react-app.ts`) memoiza los componentes y hooks al compilar: no hace falta `useMemo`/`useCallback` a
+  mano. Escribí componentes puros (nada de mutar props ni leer refs mientras se renderiza, ni `++` sobre una variable
+  del módulo); el compilador saltea lo que no cumple y lo avisa (`compiler.reportDiagnostics`).
+  `tests/react-compiler.test.ts` corre el mismo compilador sobre cada archivo de `app/` y `ui/` y falla con el motivo.
 - **Links**: `<Link to>` entre rutas de la app; un botón con forma de link es `<Button asChild><Link …/></Button>`.
 - **Claude atento**: lo pone `AppLayout`. Para leer qué hace Claude con un video, `useAttentiveResponse()` (la misma
   respuesta de `GET /api/watch` que el botón flotante) y, después de un cambio, `useAttentiveStore().refresh()`.
@@ -69,7 +76,7 @@ Convenciones:
   cuelga de una ruta sin `path` (`createRoute({ id: "lite", component: LiteShell })`). Cada URL va en
   `app-routes.json`; la ruta sin `path` no.
 - **Tests**: `felia/tests/app/*.test.tsx` con React Testing Library en jsdom, contra `startFakeFelia` (un servidor HTTP
-  real que contesta como `_worker.js`), nunca mockeando `fetch`, React ni TanStack. `tests/setup/jsdom-layout.ts` da lo
+  real que contesta como el servidor de `web/src/server`), nunca mockeando `fetch`, React ni TanStack. `tests/setup/jsdom-layout.ts` da lo
   que jsdom no tiene (`matchMedia` según `innerWidth`, lo que Radix llama). Los de `ui/` en `tests/ui/`.
 
 ## Páginas con barra lateral

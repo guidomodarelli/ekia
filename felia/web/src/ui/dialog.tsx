@@ -114,7 +114,7 @@ export function Sheet({
         {...(description ? {} : { "aria-describedby": undefined })}
         className={cn(
           "gap-3 overflow-y-auto overscroll-contain bg-white p-5 text-ink",
-          side === "bottom" && "max-h-[85dvh] rounded-t-2xl pb-[max(1.25rem,env(safe-area-inset-bottom))]",
+          side === "bottom" && "max-h-[85svh] rounded-t-2xl pb-[max(1.25rem,env(safe-area-inset-bottom))]",
           className,
         )}
       >
