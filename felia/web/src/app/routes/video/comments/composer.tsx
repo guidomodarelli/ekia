@@ -3,7 +3,7 @@
  * <moment>» (or «Guardar cambios en» while editing). It starts compact, like Loom: «Esto está» and the range show up
  * when it is touched or when a comment is already under way.
  */
-import { Show, createMemo, createSignal, onSettled } from "solid-js";
+import { Show, createEffect, createMemo, createSignal, onSettled } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { useCoach } from "../help/coach.tsx";
 import { TOUCH_QUERY, mediaMatches } from "../model/media-query.ts";
@@ -14,6 +14,7 @@ import { createDictation, listenToControlKey, type Dictation, type DictationTarg
 import { clearRange, markIn, markOut } from "./draft-actions.ts";
 import styles from "./comments.module.css";
 import { ariaFlag } from "../model/aria.ts";
+import { growWithText } from "../../../lib/auto-grow.ts";
 
 /** The first-time tip about dictating, shown the first time the comment box is touched. */
 const DICTATION_TIP_KEY = "felia_tip_dictado";
@@ -35,6 +36,13 @@ export function Composer(): JSX.Element {
   const [focused, setFocused] = createSignal(false);
   let box: HTMLDivElement | undefined;
   let textField: HTMLTextAreaElement | undefined;
+  // the box follows its text also when it changes from code (dictation, cleared after sending)
+  createEffect(
+    () => review.composerText(),
+    () => {
+      if (textField) growWithText(textField);
+    },
+  );
   let micButton: HTMLButtonElement | undefined;
   const isTouch = mediaMatches(TOUCH_QUERY);
 
