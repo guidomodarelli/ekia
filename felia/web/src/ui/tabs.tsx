@@ -32,11 +32,15 @@ export function Tabs({ className, ...props }: ComponentProps<typeof ReuiTabs>) {
  * @returns the list.
  */
 export function TabsList({ className, ...props }: ComponentProps<typeof ReuiTabsList>) {
+  // the height follows the tabs: ReUI fixes 32 px on a horizontal list (`group-data-horizontal/tabs:h-8`)
   return (
     <ReuiTabsList
       {...props}
       variant="line"
-      className={cn("h-auto w-full justify-start gap-4 border-b border-line p-0", className)}
+      className={cn(
+        "h-auto w-full justify-start gap-4 border-b border-line p-0 group-data-horizontal/tabs:h-auto",
+        className,
+      )}
     />
   );
 }
