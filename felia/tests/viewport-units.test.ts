@@ -38,19 +38,19 @@ const FULL_SCREEN_LAYERS: readonly FullScreenLayer[] = [
     reason: "revisar un video en el iPhone: video y controles en exactamente una pantalla, sin scroll",
   },
   {
-    file: "web/review.html",
-    selector: "#pl:fullscreen,#pl.ventana-completa",
-    reason: "el reproductor en pantalla completa (la nativa o la de respaldo con el botón)",
+    file: "web/src/app/routes/video/player/player.module.css",
+    selector: ".player:fullscreen",
+    reason: "el reproductor de la página del video en la pantalla completa del navegador",
   },
   {
-    file: "web/review.html",
-    selector: "#pl.ventana-completa",
-    reason: "pantalla completa de respaldo: el reproductor fijo sobre toda la ventana",
+    file: "web/src/app/routes/video/player/player.module.css",
+    selector: ".player:-webkit-full-screen",
+    reason: "la pantalla completa del navegador con el prefijo de WebKit",
   },
   {
-    file: "web/review.html",
-    selector: "#pl:-webkit-full-screen",
-    reason: "la pantalla completa nativa con el prefijo de WebKit",
+    file: "web/src/app/routes/video/player/player.module.css",
+    selector: ".player:global(.ventana-completa)",
+    reason: "«Llenar la ventana»: el reproductor fijo sobre toda la ventana",
   },
 ];
 
@@ -206,7 +206,8 @@ describe("unidades de alto en las fuentes de Felia", () => {
   it("encuentra las páginas y los estilos compartidos", () => {
     expect(files).toEqual(
       expect.arrayContaining([
-        "web/review.html",
+        "web/src/app/routes/video/player/player.module.css",
+        "web/src/app/routes/video/video-page.module.css",
         "web/public/tw.css",
         "web/public/est.css",
         "web/src/app/routes/lite/lite.module.css",

@@ -29,7 +29,7 @@ describe("createApiClient", () => {
 
     await expect(api.get("/api/me")).resolves.toEqual({ email: "local", name: "Guido" });
 
-    expect(felia.requests.at(-1)).toEqual({ method: "GET", path: "/api/me", authorization: "Bearer local" });
+    expect(felia.requests.at(-1)).toMatchObject({ method: "GET", path: "/api/me", authorization: "Bearer local" });
   });
 
   it("sends a JSON body with the method it was given", async () => {

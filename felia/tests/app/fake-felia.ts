@@ -12,25 +12,43 @@ export interface FakeAnswer {
   headers?: Record<string, string>;
 }
 
-/** A running fake Felia: its base URL, the requests it got and how to stop it. */
+/**
+ * A request the fake Felia got. `body` (the raw text) and its `contentType` only when it carried a body; `json`, that
+ * body parsed when it is JSON.
+ */
+export interface FakeRequest {
+  method: string;
+  path: string;
+  authorization: string | undefined;
+  body?: string;
+  contentType?: string | undefined;
+  json?: unknown;
+}
+
+/** A running fake Felia: its base URL, the requests it got, its routes and how to stop it. */
 export interface FakeFelia {
   baseUrl: string;
-  /** Every request, in order. `body` (the raw text) and its `contentType` only when the request carried a body. */
-  requests: {
-    method: string;
-    path: string;
-    authorization: string | undefined;
-    body?: string;
-    contentType?: string | undefined;
-  }[];
+  /** Every request, in order. */
+  requests: FakeRequest[];
+  routes: FakeRoutes;
   stop: () => Promise<void>;
 }
 
 /**
- * The routes a test uses: `"GET /api/me"` → answer. Anything else gets Felia's own 404 for an unknown route. The
+ * The routes a test uses: `"GET /api/me"` → answer, or a function of the request when the answer depends on what was
+ * sent (a comment that comes back in the video's meta). Anything else gets Felia's own 404 for an unknown route. The
  * object is read on every request, so a test can change an answer halfway (`routes["GET /api/x"] = …`).
  */
-export type FakeRoutes = Record<string, FakeAnswer>;
+export type FakeRoutes = Record<string, FakeAnswer | ((request: FakeRequest) => FakeAnswer)>;
+
+function parsedJson(text: string, contentType: string | undefined): unknown {
+  if (!contentType?.includes("json")) return undefined;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined; // not JSON after all: the test still has the raw `body`
+  }
+}
 
 /**
  * Starts the fake Felia on a free port of 127.0.0.1.
@@ -39,20 +57,23 @@ export type FakeRoutes = Record<string, FakeAnswer>;
  * @returns the running server.
  */
 export async function startFakeFelia(routes: FakeRoutes): Promise<FakeFelia> {
-  const requests: FakeFelia["requests"] = [];
+  const requests: FakeRequest[] = [];
   const server = createServer(async (request: IncomingMessage, response: ServerResponse) => {
     const method = request.method ?? "GET";
     const path = request.url ?? "/";
     const chunks: Buffer[] = [];
     for await (const chunk of request) chunks.push(chunk as Buffer);
     const body = Buffer.concat(chunks).toString("utf8");
-    requests.push({
+    const contentType = request.headers["content-type"];
+    const received: FakeRequest = {
       method,
       path,
       authorization: request.headers.authorization,
-      ...(body ? { body, contentType: request.headers["content-type"] } : {}),
-    });
-    const answer = routes[`${method} ${path}`] ?? {
+      ...(body ? { body, contentType, json: parsedJson(body, contentType) } : {}),
+    };
+    requests.push(received);
+    const route = routes[`${method} ${path}`];
+    const answer = (typeof route === "function" ? route(received) : route) ?? {
       status: 404,
       body: { error: `Ruta desconocida: ${method} ${path}` },
     };
@@ -68,6 +89,7 @@ export async function startFakeFelia(routes: FakeRoutes): Promise<FakeFelia> {
   return {
     baseUrl: `http://127.0.0.1:${port}`,
     requests,
+    routes,
     stop: () => new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve()))),
   };
 }

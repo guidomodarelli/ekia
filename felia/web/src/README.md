@@ -1,7 +1,7 @@
 # web/src
 
-- `comun.ts`, `review-fullscreen.ts`, `attentive-dock.ts`: scripts clásicos (IIFE) de las páginas viejas, compilados a
-  `/comun.js`, `/review-fullscreen.js` y `/claude-atento.js`.
+- `comun.ts`, `attentive-dock.ts`: scripts clásicos (IIFE) de las páginas viejas, compilados a `/comun.js` y
+  `/claude-atento.js`.
 - `app/`: la app Solid 2 con TanStack Router y TanStack Query, adonde se migran las páginas de a una.
 
 ## La app (`app/`)
@@ -27,7 +27,12 @@ Convenciones:
   `JSX` se importa de `@solidjs/web`.
 - **Links**: `<Link to>` solo entre rutas de la app (TypeScript no deja otra). A una página no migrada, `<a href>`:
   recarga y el servidor sirve la vieja.
-- **Claude atento**: lo pone `AppLayout`. Una página migrada no carga `/claude-atento.js`.
+- **Claude atento**: lo pone `AppLayout`. Una página migrada no carga `/claude-atento.js`. Para leer qué hace Claude
+  con un video, `useAttentiveResponse()` (la misma respuesta de `GET /api/atento` que el botón flotante) y, después de
+  un cambio, `useAttentiveStore().refresh()`.
+- **`routes/video/`** (`/v/$id`): la página más grande. `state/` (la meta, la reproducción y el comentario en curso,
+  compartidos por contexto), `model/` (las reglas puras, con tests en `tests/app/video-model.test.ts`) y una carpeta por
+  pieza: `player/`, `drawing/`, `comments/`, `transcript/`, `claude/`, `settings/`, `header/`, `help/`.
 - **Varias URLs, un marco**: una página con subrutas (Lite: `/lite`, `/lite/guiones`, `/lite/v/$id`, `/lite/g/$id`) las
   cuelga de una ruta sin `path` (`createRoute({ id: "lite", component: LiteShell })`) que pone lo que comparten. Cada
   URL va en `app-routes.json`; la ruta sin `path` no.

@@ -1,0 +1,115 @@
+/* The transcript tab: a list of sentences (rows, no cards), the one being said with a faint violet tint. */
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 0;
+  border-bottom: 1px solid #e4e3ee;
+}
+
+.hint {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  color: #7b798e;
+}
+
+.headButton {
+  flex: none;
+  padding: 6px 12px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.sentences {
+  flex: 1;
+  min-height: 120px;
+  overflow-y: auto;
+  padding: 6px 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+
+.sentence {
+  display: flex;
+  gap: 16px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.sentence:hover {
+  background: #f1f0f7;
+}
+
+.sentenceOn {
+  background: #eeecfd;
+}
+
+.at {
+  flex: none;
+  width: 40px;
+  padding-top: 2px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #7b798e;
+}
+
+.note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 16px 12px;
+  font-size: 14px;
+  color: #7b798e;
+}
+
+.failed {
+  color: #e5484d;
+}
+
+.working {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #6c58e6;
+  -webkit-animation: workingPulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  animation: workingPulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@-webkit-keyframes workingPulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes workingPulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .working {
+    -webkit-animation: none;
+    animation: none;
+  }
+}

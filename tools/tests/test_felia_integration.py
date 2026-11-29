@@ -9,7 +9,6 @@ Run with the kit's Python, from tools/: ../python/Scripts/python.exe -m pytest
 import concurrent.futures
 import json
 import os
-import re
 import shutil
 import sys
 import tempfile
@@ -146,21 +145,8 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertEqual(status, 200, body)
         return body["comments"]
 
-    def test_compiled_pages_load_comun_first_and_keep_the_server_markers(self):
-        """The Vite build: each page loads the compiled `/comun.js` as a classic script before any other, and `/v/<id>`
-        still gets its title, id and origin from the server."""
-        vid = self.new_video("Título <de> prueba")
-        status, content_type, page = self.server.fetch_text(f"/v/{vid}")
-        self.assertEqual((status, content_type.split(";")[0]), (200, "text/html"), page[:300])
-        self.assertNotIn("{{", page)
-        self.assertIn(f"/raw/{vid}", page)
-        self.assertIn("<title>Título de prueba · Felia</title>", page)
-        self.assertIn(f'content="http://127.0.0.1:{self.server.port}/thumb/{vid}"', page)
-        head = page.split("</head>", 1)[0]
-        first_external_script = head.split('src="', 1)[1].split('"', 1)[0]
-        self.assertEqual(first_external_script, "/comun.js")
-        self.assertNotIn('type="module"', head)
-
+    def test_compiled_pages_load_comun_first(self):
+        """The Vite build: each old page loads the compiled `/comun.js` as a classic script before any other."""
         status, content_type, common_script = self.server.fetch_text("/comun.js")
         self.assertEqual(status, 200)
         self.assertIn("javascript", content_type)
@@ -170,31 +156,98 @@ class FeliaPromisesTests(unittest.TestCase):
                 status, _, page = self.server.fetch_text(route)
                 self.assertEqual(status, 200)
                 self.assertIn("window.FELIA_LOCAL=1", page)
-                self.assertIn('src="/comun.js"', page)
+                head = page.split("</head>", 1)[0]
+                self.assertEqual(head.split('src="', 1)[1].split('"', 1)[0], "/comun.js")
 
-    def test_review_offers_both_fullscreens_with_their_compiled_script(self):
-        """The review player has two fullscreens, like YouTube: «Llenar la ventana» and the browser's «Pantalla completa».
-        `/v/<id>` serves both buttons and loads `/review-fullscreen.js` (compiled from `web/src`) before its inline script."""
-        vid = self.new_video("Dos pantallas completas")
-        status, _, page = self.server.fetch_text(f"/v/{vid}")
-        self.assertEqual(status, 200, page[:300])
-        for button in ('id="fsWindow"', 'id="fs"'):
-            with self.subTest(button=button):
-                self.assertIn(button, page, f"ERROR: /v/<id> no trae el botón {button}. POR QUÉ: el reproductor ofrece las "
-                                            "dos pantallas completas. CÓMO: revisá la barra #ctl de felia/web/review.html.")
-        script_tag = re.search(r'<script\s+src="/review-fullscreen\.js"></script>', page)   # Vite drops `vite-ignore`
-        self.assertIsNotNone(script_tag, "ERROR: /v/<id> no carga /review-fullscreen.js como script clásico. POR QUÉ: "
-                                         "sin él no hay pantallas completas. CÓMO: <script vite-ignore src=...> en review.html.")
-        self.assertLess(script_tag.start(), page.index("window.installReviewFullscreen("),
-                        "ERROR: review.html usa installReviewFullscreen antes de cargar /review-fullscreen.js. POR QUÉ: el "
-                        "script inline fallaría al leerse. CÓMO: dejá el <script src> antes del <script> inline.")
+    def test_the_video_page_is_the_solid_app_with_its_head(self):
+        """/v/<id> is the Solid app (felia-app.html) with the video's title and link preview, which the server builds
+        (link previews do not run JavaScript); a video that does not exist still answers 404."""
+        status, body = self.server.request("POST", "/api/upload/start", {"title": 'Reel "uno" <final>', "type": "video/mp4"})
+        self.assertEqual(status, 200, body)
+        vid = body["vid"]
+        origin = f"http://127.0.0.1:{self.server.port}"
 
-        status, content_type, fullscreen_script = self.server.fetch_text("/review-fullscreen.js")
-        self.assertEqual(status, 200, "ERROR: /review-fullscreen.js no se sirve. POR QUÉ: sin él los botones de pantalla "
-                                      "completa no andan. CÓMO: registrá classicScript en felia/vite.config.ts.")
-        self.assertIn("javascript", content_type)
-        self.assertNotRegex(fullscreen_script, r"(?m)^\s*(import|export)\b")   # classic, it runs before the inline script
-        self.assertIn("installReviewFullscreen", fullscreen_script)
+        status, content_type, page = self.server.fetch_text(f"/v/{vid}")
+
+        self.assertEqual((status, content_type.split(";")[0]), (200, "text/html"), page[:300])
+        self.assertIn('src="/felia-app/felia-app.js"', page, "ERROR: /v/<id> no sirve la app. "
+                      "CÓMO: revisá la rama /v/ de felia/web/public/_worker.js y app-routes.json.")
+        head = page.split("</head>", 1)[0]
+        for expected in ("<title>Reel uno final · Felia</title>", '<meta property="og:title" content="Reel uno final">',
+                         '<meta property="og:description" content="Video para revisar">',
+                         f'<meta property="og:image" content="{origin}/thumb/{vid}">',
+                         '<meta name="twitter:card" content="summary_large_image">'):
+            self.assertIn(expected, head, f"ERROR: la app en /v/<id> no trae {expected} en el <head>. POR QUÉ: la "
+                          "vista previa del link (WhatsApp, Slack) no corre JavaScript: el servidor la arma. CÓMO: "
+                          "revisá videoHead en felia/web/public/_worker.js.")
+        self.assertTrue(page.startswith('<!doctype html><html lang="es"><head><script>window.FELIA_LOCAL=1;'))
+        self.assertNotIn("{{", page)
+
+        for missing_video in ("/v/abcdef0123", "/v/no-es-un-id"):   # one that does not exist, one that is not an id
+            with self.subTest(missing_video=missing_video):
+                status, _, missing = self.server.fetch_text(missing_video)
+                self.assertEqual(status, 404, f"ERROR: {missing_video} sirve la app. POR QUÉ: un video que no existe "
+                                 f"responde 404, como antes. CÓMO: la app va solo para un video con meta. {missing[:120]}")
+
+    def test_the_old_video_page_and_its_scripts_are_gone(self):
+        """review.html, its fullscreen script and its ☰ menu were replaced by the app's video page (29/11/2026): they are
+        not served anymore, and the app's bundle carries the two fullscreens."""
+        for gone in ("/review.html", "/review-fullscreen.js", "/menu.js"):
+            with self.subTest(path=gone):
+                status, _, _ = self.server.fetch_text(gone)
+                self.assertEqual(status, 404, f"ERROR: {gone} se sigue sirviendo. POR QUÉ: la página del video es la "
+                                              "app Solid. CÓMO: borralo de felia/web y de vite.config.ts.")
+        status, _, bundle = self.server.fetch_text("/felia-app/felia-app.js")
+        self.assertEqual(status, 200)
+        for label in ("Llenar la ventana", "Pantalla completa"):
+            self.assertIn(label, bundle, f"ERROR: la app no trae el botón «{label}». POR QUÉ: el reproductor ofrece las "
+                                         "dos pantallas completas. CÓMO: revisá web/src/app/routes/video/player/.")
+
+    def test_the_video_page_calls_work_against_the_server(self):
+        """The calls the video page makes (web/src/app/api/queries/video.ts), with the same paths and bodies: comment,
+        reply, resolve, edit, delete and the owner's settings, each answering the whole meta the page shows."""
+        vid = self.new_video("Llamadas de la página")
+        status, meta = self.server.request("POST", f"/api/comment/{vid}", {"name": "Ana", "text": "Subí la música", "t": 1.5,
+                                                                           "out": 3, "draw": [], "pin": {"x": 0.5, "y": 0.25},
+                                                                           "verdict": "mal"})
+        self.assertEqual(status, 200, meta)
+        [saved] = meta["comments"]
+        self.assertEqual((saved["text"], saved["t"], saved["out"], saved["pin"], saved["verdict"]),
+                         ("Subí la música", 1.5, 3, {"x": 0.5, "y": 0.25}, "mal"))
+        cid = saved["id"]
+        status, meta = self.server.request("POST", f"/api/reply/{vid}", {"cid": cid, "name": "Guido", "text": "Listo"})
+        self.assertEqual((status, meta["comments"][0]["replies"][0]["text"]), (200, "Listo"), meta)
+        status, meta = self.server.request("POST", f"/api/resolve/{vid}", {"cid": cid, "resolved": True, "name": "Guido"})
+        self.assertEqual((status, meta["comments"][0]["resolved"]), (200, True), meta)
+        status, meta = self.server.request("PATCH", f"/api/comment/{vid}", {"cid": cid, "name": "Ana", "text": "Más corto",
+                                                                            "t": 1.5, "out": None, "draw": [], "pin": None,
+                                                                            "verdict": None})
+        self.assertEqual((status, meta["comments"][0]["text"], meta["comments"][0]["out"]), (200, "Más corto", None), meta)
+        status, meta = self.server.request("PATCH", f"/api/meta/{vid}", {"ajustes": {"com": False}})
+        self.assertEqual((status, meta["ajustes"]), (200, {"tx": True, "com": False, "dl": True}), meta)
+        status, meta = self.server.request("DELETE", f"/api/comment/{vid}?cid={cid}")
+        self.assertEqual((status, meta["comments"]), (200, []), meta)
+
+    def test_a_video_claude_has_keeps_its_status_with_the_message_the_page_shows(self):
+        """While Claude atento has the video («Hacer de nuevo con Claude atento» on the video page), its status does
+        not change: PATCH /api/meta answers 409 with the message the page shows next to «No se pudo guardar el estado.»"""
+        vid = self.new_video("Lo tiene Claude")
+        status, attentive = self.server.request("PUT", "/api/atento", {"prendido": True})
+        self.assertEqual(status, 200, attentive)
+        try:
+            status, attentive = self.server.request("POST", "/api/atento/pedir", {"vid": vid})
+            self.assertEqual((status, attentive["videos"][vid]["estado"]), (200, "pedido"), attentive)
+
+            status, answer = self.server.request("PATCH", f"/api/meta/{vid}", {"status": "aprobado"})
+
+            self.assertEqual(status, 409, answer)
+            self.assertIn("Claude está corrigiendo este video", answer["error"],
+                          "ERROR: el 409 no dice por qué. POR QUÉ: la página del video muestra este mensaje. CÓMO: "
+                          "revisá statusLockedReply en felia/web/public/_worker.js.")
+            status, meta = self.server.request("GET", f"/api/meta/{vid}")
+            self.assertEqual(meta["status"], "hacer de nuevo")
+        finally:
+            self.server.request("PUT", "/api/atento", {"prendido": False})   # drops the «pedido» ones
 
     def test_the_migrated_routes_get_the_solid_app_and_the_rest_keep_their_old_page(self):
         """While the pages move to Solid: the routes of web/public/app-routes.json get the app (felia-app.html) with
@@ -239,8 +292,8 @@ class FeliaPromisesTests(unittest.TestCase):
                 status, _, _ = self.server.fetch_text(route)
                 self.assertEqual(status, 404)
         vid = self.new_video("Sin enlaces")
-        for route in ("/", "/lite", "/preproduction", "/scale", "/studio", f"/v/{vid}", "/app.js", "/menu.js"):
-            with self.subTest(page=route):   # app.js builds the account menu and menu.js the review's ☰
+        for route in ("/", "/lite", "/preproduction", "/scale", "/studio", f"/v/{vid}", "/app.js", "/felia-app/felia-app.js"):
+            with self.subTest(page=route):   # app.js builds the account menu; the app's bundle, the video page's ☰
                 _, _, page = self.server.fetch_text(route)
                 self.assertNotIn("/enlaces", page)
                 self.assertNotIn("/youtube", page)
@@ -299,9 +352,11 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertNotIn("rx", meta)
         status, _, page = self.server.fetch_text(f"/v/{vid}")
         self.assertEqual(status, 200)
+        status, _, bundle = self.server.fetch_text("/felia-app/felia-app.js")   # the video page lives in the app
         for leftover in ('id="react"', 'id="marks"', "/api/react/", "EMOJIS"):
-            self.assertNotIn(leftover, page, f"ERROR: la página del video todavía tiene {leftover}. POR QUÉ: las "
-                                             "reacciones se sacaron de Felia. CÓMO: borralo de felia/web/review.html.")
+            for where, text in (("/v/<id>", page), ("la app", bundle)):
+                self.assertNotIn(leftover, text, f"ERROR: {where} todavía tiene {leftover}. POR QUÉ: las reacciones se "
+                                                 "sacaron de Felia. CÓMO: borralo de felia/web/src/app/routes/video/.")
 
     def test_zz_a_backup_brings_back_a_deleted_comment(self):
         """README: «Copia de seguridad diaria» and restoring. Runs last: it stops and starts the test Felia."""
@@ -495,62 +550,6 @@ class FeliaPhoneDoorTests(unittest.TestCase):
         status, _, manifest = self.through_door("GET", "/lite.webmanifest", cookie=cookie)
         self.assertEqual(json.loads(manifest)["start_url"], f"/lite#c={self.gate.conf['codigo']}",
                          "ERROR: el ícono de inicio del celu no arranca en Lite con el código. CÓMO: manifest() en tools/phone.py.")
-
-
-def list_the_video_route_as_migrated(web_dir):
-    """Edits a copy's app-routes.json as the subagent that migrates /v/<id> will: the server must then give the app
-    the video's <head> (title and link preview) that review.html gets from the {{...}} markers today."""
-    routes_file = os.path.join(web_dir, "public", "app-routes.json")
-    with open(routes_file, encoding="utf-8") as file:
-        routes = json.load(file)
-    routes["routes"].append({"path": "/v/$id", "title": "Video"})
-    with open(routes_file, "w", encoding="utf-8") as file:
-        json.dump(routes, file, ensure_ascii=False)
-
-
-@unittest.skipIf(wrangler_missing_reason(), wrangler_missing_reason() or "")
-class FeliaVideoRouteInTheAppTests(unittest.TestCase):
-    """A Felia whose /v/<id> is already in the Solid app (only in this test's copy)."""
-
-    @classmethod
-    def setUpClass(cls):
-        cls.workspace = tempfile.mkdtemp(prefix="felia-integration-app-")
-        cls.server = FeliaServer(cls.workspace)
-        cls.server.prepare(change_sources=list_the_video_route_as_migrated)
-        cls.server.start()
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.server.stop()
-        shutil.rmtree(cls.workspace, ignore_errors=True)
-
-    def test_the_video_page_in_the_app_keeps_its_title_and_link_preview(self):
-        status, body = self.server.request("POST", "/api/upload/start", {"title": 'Reel "uno" <final>', "type": "video/mp4"})
-        self.assertEqual(status, 200, body)
-        vid = body["vid"]
-        origin = f"http://127.0.0.1:{self.server.port}"
-
-        status, content_type, page = self.server.fetch_text(f"/v/{vid}")
-
-        self.assertEqual((status, content_type.split(";")[0]), (200, "text/html"), page[:300])
-        self.assertIn('src="/felia-app/felia-app.js"', page, "ERROR: /v/<id> en app-routes.json no sirve la app. "
-                      "CÓMO: revisá la rama /v/ de felia/web/public/_worker.js.")
-        head = page.split("</head>", 1)[0]
-        for expected in ("<title>Reel uno final · Felia</title>", '<meta property="og:title" content="Reel uno final">',
-                         '<meta property="og:description" content="Video para revisar">',
-                         f'<meta property="og:image" content="{origin}/thumb/{vid}">',
-                         '<meta name="twitter:card" content="summary_large_image">'):
-            self.assertIn(expected, head, f"ERROR: la app en /v/<id> no trae {expected} en el <head>. POR QUÉ: la "
-                          "vista previa del link (WhatsApp, Slack) no corre JavaScript: el servidor la arma. CÓMO: "
-                          "revisá videoHead en felia/web/public/_worker.js.")
-        self.assertTrue(page.startswith('<!doctype html><html lang="es"><head><script>window.FELIA_LOCAL=1;'))
-        self.assertNotIn("{{", page)
-
-        for missing_video in ("/v/abcdef0123", "/v/no-es-un-id"):   # one that does not exist, one that is not an id
-            with self.subTest(missing_video=missing_video):
-                status, _, missing = self.server.fetch_text(missing_video)
-                self.assertEqual(status, 404, f"ERROR: {missing_video} sirve la app. POR QUÉ: un video que no existe "
-                                 f"responde 404, como antes. CÓMO: la app va solo para un video con meta. {missing[:120]}")
 
 
 if __name__ == "__main__":

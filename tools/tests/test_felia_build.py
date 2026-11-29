@@ -85,10 +85,8 @@ class ViteBuildTests(unittest.TestCase):
             self.assertEqual(built.read(), source.read())
         self.assertEqual(result["changed"][-2:], ["_worker.js", "app-routes.json"])   # the server and what it imports, last
         self.assertIn("comun.js", result["changed"])
-        review_page = read(out_dir, "review.html")
-        for marker in ("{{TITLE}}", "{{VID}}", "{{ORIGIN}}", "{{AR}}"):
-            self.assertIn(marker, review_page)
-        self.assertIn("<head>", review_page)   # the server injects its local script right after it
+        library_page = read(out_dir, "index.html")
+        self.assertIn("<head>", library_page)   # the server injects its local script right after it
         self.assertFalse(os.path.exists(os.path.join(out_dir, "assets")))
 
     def test_builds_the_solid_app_with_fixed_names_and_the_head_marks_for_the_server(self):

@@ -243,7 +243,15 @@ class AttentiveVideoStateTests(unittest.TestCase):
         self.assertNotRegex(script, r"(?m)^\s*(import|export)\b")   # classic: the inline scripts use window.feliaAttentive
         self.assertIn("feliaAttentive", script)
         pages = {"/": None, "/preproduction": None, "/scale": 'id="atento"', "/studio": None,
-                 f"/v/{vid}": 'id="atentoRv"', "/esta-pagina-no-existe": None}
+                 "/esta-pagina-no-existe": None}
+        # the video page is the Solid app: its shared layout mounts the button (not /claude-atento.js, which would be a second one)
+        _, _, video_page = self.server.fetch_text(f"/v/{vid}")
+        self.assertIn('src="/felia-app/felia-app.js"', video_page)
+        self.assertNotIn("/claude-atento.js", video_page, "ERROR: /v/<id> carga /claude-atento.js además de la app. "
+                         "POR QUÉ: el layout de la app ya pone el botón flotante y saldrían dos. CÓMO: sacalo de felia-app.html.")
+        _, _, bundle = self.server.fetch_text("/felia-app/felia-app.js")
+        self.assertIn("felia-atento", bundle, "ERROR: la app no trae el botón flotante de Claude atento. CÓMO: revisá "
+                                              "ClaudeAttentiveProvider en web/src/app/components/claude-attentive-dock.tsx.")
         for route, old_card in pages.items():
             with self.subTest(route=route):
                 _, _, page = self.server.fetch_text(route)
