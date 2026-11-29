@@ -1,7 +1,7 @@
 /**
  * What the library keeps in the browser and shares with the video page (review.html, lite.html): the copy of the last
- * visit (`felia_lista`, the video page reads its `all`), the order the video page's «Siguiente» follows
- * (`felia_recorrido`), the status changes the video page writes down (`felia_cambios`) and the person's view choices.
+ * visit (`library_cache`, the video page reads its `all`), the order the video page's «Siguiente» follows
+ * (`folder_sequence`), the status changes the video page writes down (`library_pending_changes`) and the person's view choices.
  */
 import { afterEach, describe, expect, it } from "vitest";
 import type { LibraryVideo } from "../../web/src/app/api/queries/library.ts";
@@ -34,14 +34,14 @@ describe("local copy (felia_lista)", () => {
   it("writes {me, all, folders} as the video page reads it, and reads it back", () => {
     writeLocalCopy({ me: { email: "local", name: "Guido" }, all: [video("a")], folders: [{ id: "f", name: "F" }] });
 
-    expect(JSON.parse(localStorage.getItem("felia_lista") ?? "null").all[0].vid).toBe("a");
+    expect(JSON.parse(localStorage.getItem("library_cache") ?? "null").all[0].vid).toBe("a");
     expect(readLocalCopy()?.folders).toEqual([{ id: "f", name: "F" }]);
   });
 
   it("ignores a copy that is broken or has another shape", () => {
-    localStorage.setItem("felia_lista", "{roto");
+    localStorage.setItem("library_cache", "{roto");
     expect(readLocalCopy()).toBeNull();
-    localStorage.setItem("felia_lista", JSON.stringify({ all: "no" }));
+    localStorage.setItem("library_cache", JSON.stringify({ all: "no" }));
     expect(readLocalCopy()).toBeNull();
   });
 });
@@ -49,26 +49,26 @@ describe("local copy (felia_lista)", () => {
 describe("pending status changes (felia_cambios)", () => {
   it("shows a status just changed on the video page until the server says the same", () => {
     const now = Date.now();
-    localStorage.setItem("felia_cambios", JSON.stringify({ a: { status: "aprobado", at: now } }));
+    localStorage.setItem("library_pending_changes", JSON.stringify({ a: { status: "approved", at: now } }));
 
-    const seen = applyPendingStatusChanges([video("a", { status: "revisar" }), video("b")], { fromServer: false, now });
-    expect(seen.map((item) => item.status)).toEqual(["aprobado", undefined]);
+    const seen = applyPendingStatusChanges([video("a", { status: "review" }), video("b")], { fromServer: false, now });
+    expect(seen.map((item) => item.status)).toEqual(["approved", undefined]);
 
-    applyPendingStatusChanges([video("a", { status: "aprobado" })], { fromServer: true, now });
-    expect(JSON.parse(localStorage.getItem("felia_cambios") ?? "{}")).toEqual({}); // the server caught up: forgotten
+    applyPendingStatusChanges([video("a", { status: "approved" })], { fromServer: true, now });
+    expect(JSON.parse(localStorage.getItem("library_pending_changes") ?? "{}")).toEqual({}); // the server caught up: forgotten
   });
 
   it("forgets a change older than two minutes", () => {
     const now = Date.now();
     localStorage.setItem(
-      "felia_cambios",
-      JSON.stringify({ a: { status: "aprobado", at: now - PENDING_CHANGE_MAX_AGE_MS - 1 } }),
+      "library_pending_changes",
+      JSON.stringify({ a: { status: "approved", at: now - PENDING_CHANGE_MAX_AGE_MS - 1 } }),
     );
 
-    expect(applyPendingStatusChanges([video("a", { status: "revisar" })], { fromServer: false, now })[0]?.status).toBe(
-      "revisar",
+    expect(applyPendingStatusChanges([video("a", { status: "review" })], { fromServer: false, now })[0]?.status).toBe(
+      "review",
     );
-    expect(localStorage.getItem("felia_cambios")).toBe("{}");
+    expect(localStorage.getItem("library_pending_changes")).toBe("{}");
   });
 });
 
@@ -76,8 +76,8 @@ describe("browse order and view choices", () => {
   it("writes the order the video page follows with «Siguiente», in both storages", () => {
     saveBrowseOrder([video("a"), video("b")]);
 
-    expect(sessionStorage.getItem("felia_recorrido")).toBe('["a","b"]');
-    expect(localStorage.getItem("felia_recorrido")).toBe('["a","b"]');
+    expect(sessionStorage.getItem("folder_sequence")).toBe('["a","b"]');
+    expect(localStorage.getItem("folder_sequence")).toBe('["a","b"]');
   });
 
   it("remembers squares or list and the list's order, with safe defaults", () => {
@@ -88,7 +88,7 @@ describe("browse order and view choices", () => {
     expect(readListSort()).toEqual({ column: "fec", direction: -1 });
     writeListSort({ column: "nom", direction: 1 });
     expect(readListSort()).toEqual({ column: "nom", direction: 1 });
-    localStorage.setItem("felia_vista_orden", JSON.stringify({ k: "nada", d: 7 }));
+    localStorage.setItem("library_sort", JSON.stringify({ k: "nada", d: 7 }));
     expect(readListSort()).toEqual({ column: "fec", direction: -1 });
   });
 });

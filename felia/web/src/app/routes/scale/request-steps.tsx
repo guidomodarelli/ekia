@@ -55,7 +55,9 @@ export function RequestSteps(): JSX.Element {
   const progress = createMemo(() => scale.attentive().progress);
   const isThisProject = createMemo(() => {
     const now = progress();
-    return scale.attentive().working && !!now && !now.fin && String(now.que ?? "") === String(board()?.nombre ?? "");
+    return (
+      scale.attentive().working && !!now && !now.finishedAt && String(now.task ?? "") === String(board()?.nombre ?? "")
+    );
   });
   const attentiveOn = createMemo(
     () => scale.attentive().on && (scale.attentive().listening || scale.attentive().working),
@@ -71,7 +73,7 @@ export function RequestSteps(): JSX.Element {
       return `Claude atento ya lo tiene: ${whatItDoes()}. Cuando esté, aparece acá solo.`;
     if (scale.attentive().working) {
       const now = progress();
-      const doing = now?.que && !now.fin ? ` («${shortText(now.que, 40)}»)` : "";
+      const doing = now?.task && !now.finishedAt ? ` («${shortText(now.task, 40)}»)` : "";
       return `Claude atento lo toma apenas termine lo que está haciendo${doing}. Cuando esté, aparece acá solo.`;
     }
     return "Listo para Claude. Copiá el pedido y pegalo en un chat de Claude, o prendé Claude atento (el botón de abajo).";

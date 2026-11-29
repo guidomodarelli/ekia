@@ -79,12 +79,12 @@ describe("FeliaApp", () => {
   });
 
   it("asks Felia for «Claude atento» through the app's own client, the same Felia the pages talk to", async () => {
-    localStorage.setItem("felia_token", "local");
+    localStorage.setItem("auth_token", "local");
     mountAt("/prueba-app", felia.baseUrl);
 
     await vi.waitFor(() =>
       expect(felia.requests).toContainEqual(
-        expect.objectContaining({ method: "GET", path: "/api/atento", authorization: "Bearer local" }),
+        expect.objectContaining({ method: "GET", path: "/api/watch", authorization: "Bearer local" }),
       ),
     );
   });

@@ -1,15 +1,15 @@
 /**
  * The library's choices in the browser, with the old page's keys: the order the video page follows with «Siguiente»
- * (`felia_recorrido`, in both storages), squares or list (`felia_vista`) and the list's order (`felia_vista_orden`,
+ * (`folder_sequence`, in both storages), squares or list (`library_view`) and the list's order (`library_sort`,
  * `{k, d}`). The copy of the last visit lives in `api/queries/library-local-copy.ts`.
  */
 import { readStoredJson, writeStoredText } from "../../api/queries/library-local-copy.ts";
 import type { LibraryVideo } from "../../api/queries/library.ts";
 import { DEFAULT_LIST_SORT, LIST_COLUMNS, type ListSort } from "./library-model.ts";
 
-const BROWSE_ORDER_KEY = "felia_recorrido";
-const VIEW_MODE_KEY = "felia_vista";
-const LIST_SORT_KEY = "felia_vista_orden";
+const BROWSE_ORDER_KEY = "folder_sequence";
+const VIEW_MODE_KEY = "library_view";
+const LIST_SORT_KEY = "library_sort";
 
 /** How the videos are shown: thumbnails or Finder-like rows. */
 export type ViewMode = "cuadros" | "lista";

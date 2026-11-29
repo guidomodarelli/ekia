@@ -29,10 +29,10 @@ import { ariaFlag } from "../model/aria.ts";
 /** The statuses of the menu, with their color. */
 export const STATUS_OPTIONS: readonly { value: VideoStatus | null; label: string; color: string }[] = [
   { value: null, label: "Sin estado", color: "#9896aa" },
-  { value: "revisar", label: "Revisar", color: "#F59E0B" },
-  { value: "hacer de nuevo", label: "Hacer de nuevo", color: "#F97316" },
-  { value: "rechazado", label: "Rechazado", color: "#EF4444" },
-  { value: "aprobado", label: "Aprobado", color: "#22C55E" },
+  { value: "review", label: "Revisar", color: "#F59E0B" },
+  { value: "redo", label: "Hacer de nuevo", color: "#F97316" },
+  { value: "rejected", label: "Rechazado", color: "#EF4444" },
+  { value: "approved", label: "Aprobado", color: "#22C55E" },
 ];
 
 /** The kit's skills, until Felia answers with the person's list (or outside the computer, where there is none). */
@@ -49,7 +49,7 @@ const KIT_SKILLS: readonly SkillOption[] = [
 ];
 
 /** Where a status change is noted, so the library shows it at once when the person goes back. */
-const PENDING_CHANGES_KEY = "felia_cambios";
+const PENDING_CHANGES_KEY = "library_pending_changes";
 
 function noteStatusChange(vid: string, status: string | null | undefined): void {
   try {
@@ -176,11 +176,11 @@ export function ClaudePanel(props: {
     setAsking(true);
     try {
       await review.calls.askAttentive();
-      review.setMeta((meta) => ({ ...meta, status: "hacer de nuevo" }));
-      noteStatusChange(review.vid, "hacer de nuevo");
+      review.setMeta((meta) => ({ ...meta, status: "redo" }));
+      noteStatusChange(review.vid, "redo");
     } catch (askError) {
       review.setMeta((meta) => ({ ...meta, status: previous }));
-      console.error(`video-page:askClaude POST /api/atento/pedir falló para el video ${review.vid}`, askError);
+      console.error(`video-page:askClaude POST /api/watch/request falló para el video ${review.vid}`, askError);
       review.toast(reasonForPerson(askError) || VIDEO_ATTENTIVE_TEXTS.noRecibio, 6000);
     } finally {
       setAsking(false);
@@ -287,14 +287,14 @@ export function ClaudePanel(props: {
       <div role="status" aria-live="polite" class={styles.attentiveLive}>
         <Show when={videoState()}>
           {(state) => (
-            <div class={[styles.attentiveLine, styles[`attentive_${state().estado}`]]}>
+            <div class={[styles.attentiveLine, styles[`attentive_${state().state}`]]}>
               <i aria-hidden="true" />
               <p class={styles.attentiveTitle}>{state().titulo}</p>
               <p class={styles.attentiveDetail}>{state().detalle}</p>
-              <Show when={state().nueva ? attentive()?.videos?.[review.vid]?.nueva : null}>
+              <Show when={state().nueva ? attentive()?.videos?.[review.vid]?.newVersion : null}>
                 {(newVersion) => (
                   <Link class={styles.attentiveLink} to="/v/$id" params={{ id: newVersion() }}>
-                    {VIDEO_ATTENTIVE_TEXTS.listo.verVersion}
+                    {VIDEO_ATTENTIVE_TEXTS.done.verVersion}
                   </Link>
                 )}
               </Show>

@@ -11,13 +11,13 @@ Adaptado de Trama (`AGENTS.md`, «Orquestación con subagentes»).
 - Lo que amplía, corrige o desbloquea un cambio ya asignado va al mismo subagente; si ya no se puede recuperar, asigná un reemplazo y pasale lo hecho y lo que falta.
 - Paralelizá lo que avanza por separado. Si dos cambios comparten archivos o un contrato que todavía cambia, ordená las entregas o dejá un único responsable de esas ediciones. Al llegar al límite de concurrencia, encolá; si la sesión no permite delegar, decilo y hacé los cambios uno detrás de otro.
 - El orquestador revisa los diffs, integra los resultados, verifica el conjunto y comunica el estado final. Lo que tiene impacto visible lo revisa él en el navegador antes de entregarlo, aunque lo haya hecho un subagente.
-- Los subagentes trabajan en un worktree propio y nunca tocan la Felia que está andando (`felia/`, puertos 8795 y 8796).
+- Los subagentes trabajan en un worktree propio y nunca tocan la Felia que está andando (`felia/`, sus datos en `felia/data`, puertos 8795 y 8796).
 - Los cambios chicos y puntuales (una línea, un texto, un color) los hace el orquestador directamente: delegarlos cuesta más que hacerlos. Hacerlos directo no saltea nada: llevan las mismas pruebas y verificaciones que correría un subagente. Si tocan comportamiento, datos o un contrato, ya no son chicos y se delegan.
 
 ## Verificación visual de Felia
 
 - Cada cambio con impacto visible en Felia lo revisa el agente principal en el navegador antes de entregarlo, aunque haya delegado la implementación o las pruebas.
-- Probá el flujo afectado con datos reales, en escritorio y en un ancho angosto o en `lite.html` (un reel vertical deja poco lugar a los controles), con textos largos (títulos, comentarios, guiones) y estados límite (vacío, muchos ítems, un error): que todo se lea completo y los controles sigan usables. Si encontrás un problema, corregilo y volvé a mirar.
+- Probá el flujo afectado con datos reales, en escritorio y en un ancho angosto o en `/lite` (un reel vertical deja poco lugar a los controles), con textos largos (títulos, comentarios, guiones) y estados límite (vacío, muchos ítems, un error): que todo se lea completo y los controles sigan usables. Si encontrás un problema, corregilo y volvé a mirar.
 - Buscá la causa de un problema visual en lo compartido (los CSS y scripts de `web/public/`, `web/src/comun.ts`) y, si es común, arreglalo ahí. Cada página tiene su propio `<style>` inline: si el arreglo va en una, buscá la misma regla en las otras páginas y revisalas también.
 - Al entregar, decí qué revisaste y qué quedó sin ver y por qué. Con la revisión pendiente, el cambio visual no está terminado.
 - **Sin cards** (Guido, 29/11/2026): no envuelvas contenido en una caja con borde, sombra, fondo propio y esquinas redondeadas para separarlo. Agrupá y separá con espacio, alineación, títulos, tipografía y, si hace falta, una línea fina; una lista va como filas, no como tarjetas apiladas. Una superficie propia queda solo donde no hay alternativa: lo que flota sobre otra cosa (diálogos, popovers, menús, toasts, controles encima del video) y los controles de formulario. Si dudás, sin card.
@@ -94,9 +94,13 @@ Adaptado de `react-web-template` (`AGENTS.md`, «Promoción de hallazgos de revi
 - Se stagea por ruta. Lo que el usuario tenía sin commitear antes de empezar queda afuera, salvo que lo pida.
 - Vale también para la carpeta de trabajo (`Documents/Editar con IA`, repo `slate`).
 
-## Datos que no se renombran
+## Datos guardados y su esquema
 
-DOOM pasó a llamarse Felia el 28/11/2026, pero estos nombres siguen como estaban porque ya están en los datos guardados: el bucket `doom-videos`, la sal `doom:` de las contraseñas, y la cookie `doom_celu`. `felia/web/src/comun.ts` (compilado a `/comun.js`) migra las preferencias del navegador de `doom_*` a `felia_*`.
+- Los datos guardados (claves del almacén, campos y valores de los JSON, carpetas y archivos de datos, claves del navegador, la cookie y el header del celu) van en inglés y **sin la marca** (ni «felia» ni «doom»): bucket `videos`, cookie `phone_session`, header `x-phone-door`, claves `auth_token`, `library_view`… Así un cambio de nombre de la app no obliga a migrarlos de nuevo. Lo que lee una persona (textos, mensajes, ayuda) queda en castellano.
+- El esquema actual es el 2 (`felia/data/schema.json`). Los datos de antes los pasa una sola vez `tools/data_migration.py`, que corre sola al prender Felia (`felia.py start` u `open`, antes de levantar wrangler) o con `python tools/felia.py migrate`: primero hace un respaldo completo en `felia/backups/before-schema-2-<fecha>/` y, si algo falla, Felia no arranca y el mensaje dice cómo volver (`felia.py migrate --restore <respaldo>`). Con Felia prendida y datos viejos, `felia.py build` y el `deploy` de la sandbox se niegan: hay que apagarla y prenderla.
+- Para cambiar un nombre guardado: sumá un paso nuevo a `tools/data_migration.py` (con su test en `tools/tests/test_data_migration.py` y el de punta a punta en `test_felia_integration.py`), subí `SCHEMA_VERSION` y pasá todos los usos al nombre nuevo en el mismo cambio. Las claves viejas del navegador se pasan en la página (`felia/web/src/comun/browser-keys.ts`); la cookie vieja del celu, en la puerta (`tools/phone.py`).
+- Siguen en castellano, a propósito y hasta que se pasen junto con las skills del repo `slate` (que le dicen a Claude qué JSON mandar): los campos y valores de los documentos de Guiones (`preproduction/…`), Contenido a escala (`scale/…`) y el Estudio (`studio/…`), y el feedback de «Claude revisa primero» (`claudeCheck`). Los prefijos de una letra del almacén (`v/`, `c/`, `a/`, `t/`, `m/`) y `f/folders.json` quedan como están.
+- La sal de las contraseñas (`PASSWORD_SALT`, `login:`) solo se usa fuera de `LOCAL_MODE`, que hoy no existe: no hay hashes guardados que dependan de ella.
 
 ## Tests
 

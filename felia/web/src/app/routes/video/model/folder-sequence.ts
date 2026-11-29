@@ -1,13 +1,13 @@
 /**
  * «Anterior · N de M · Siguiente»: the videos the owner goes through without going back to the library. The list is the
- * one opened from the library (`felia_recorrido`) or, after a direct link, the videos in the same folder in the
+ * one opened from the library (`folder_sequence`) or, after a direct link, the videos in the same folder in the
  * library's order.
  */
 
 /** Where the library leaves the list it opened the video from. */
-export const SEQUENCE_STORAGE_KEY = "felia_recorrido";
+export const SEQUENCE_STORAGE_KEY = "folder_sequence";
 /** The library's cached list (`{ all: rows }`), to avoid asking Felia again. */
-export const LIBRARY_CACHE_KEY = "felia_lista";
+export const LIBRARY_CACHE_KEY = "library_cache";
 
 /** A library row (`GET /api/videos`): only the fields the order uses. */
 export interface LibraryRow {

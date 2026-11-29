@@ -62,7 +62,7 @@ python/Scripts/python.exe brand/generate_logos.py  # logos claro y oscuro, símb
 ```
 
 > [!IMPORTANT]
-> 🗄️ Tres nombres internos quedan como estaban **a propósito**, porque ya están guardados en tus datos: el almacén de videos (`doom-videos`), la sal de las contraseñas y la cookie del celu (`doom_celu`). Cambiarlos haría desaparecer los videos o te dejaría afuera. Las preferencias viejas del navegador pasan solas a `felia_*` la primera vez que abrís Felia.
+> 🗄️ Tus datos se guardan con nombres en inglés y sin la marca (el almacén `videos`, la carpeta `felia/data`, las copias en `felia/backups`, el celu en `felia/phone.json`). Si venías de una versión anterior, la primera vez que prendés Felia los pasa solos al formato nuevo, después de hacer un respaldo completo en `felia/backups/before-schema-2-<fecha>` (`tools/data_migration.py`). Si algo falla, Felia no arranca y te dice cómo volver al respaldo. Las preferencias del navegador y la entrada del celu pasan solas.
 
 ### 🏗️ Fuentes y compilación
 
@@ -83,7 +83,7 @@ cd felia && bun run test                # Vitest (jsdom); `bun test` sería el r
 
 - 🧹 `bun lint`, `bun check` y `bun fmt` corren los scripts del mismo nombre de `felia/package.json`. El Bun 1.4.5 publicado no trae linter propio (solo las versiones canary), así que `lint` usa oxlint, con la config que también lee el linter de Bun. Los `.js` clásicos de `web/public/` y los `<script>` inline de las páginas todavía no se lintean ni se formatean.
 
-- 📜 `web/src/comun.ts` es lo que comparten todas las páginas (`esc` y la migración `doom_*` → `felia_*`). Vite lo compila a `/comun.js` como **script clásico**, no como módulo: un `type="module"` corre recién al terminar de leer la página y los scripts inline lo necesitan antes. Por eso las páginas lo cargan con `<script vite-ignore src="/comun.js">`, primero en el `<head>` (`vite-plugins/classic-script.ts` lo genera).
+- 📜 `web/src/comun.ts` es lo que comparten todas las páginas (`esc` y el paso de las preferencias viejas del navegador a sus nombres nuevos, `comun/browser-keys.ts`). Vite lo compila a `/comun.js` como **script clásico**, no como módulo: un `type="module"` corre recién al terminar de leer la página y los scripts inline lo necesitan antes. Por eso las páginas lo cargan con `<script vite-ignore src="/comun.js">`, primero en el `<head>` (`vite-plugins/classic-script.ts` lo genera).
 - 🧷 Las páginas salen iguales a las fuentes: los `<style>` no se minifican, no hay `assets/` con hash y `_worker.js` se copia tal cual. El `<head>` de la página de un video (título y vista previa del link) lo arma el servidor (`videoHead` en `_worker.js`).
 - 🧩 El resto de los scripts (`proyecto.js`, `mp4fix.js`, …) siguen siendo JavaScript clásico en `web/public/`.
 
@@ -96,7 +96,7 @@ cd felia && bun run test                # Vitest (jsdom); `bun test` sería el r
 - 💬 **Nada se pisa:** los comentarios, estados y vistas se guardan bien aunque lleguen a la vez desde la compu, el celu y Claude.
 - 🗑️ **Papelera de 30 días:** borrar un video no es para siempre. Se recupera con «Deshacer», con «Papelera» en la biblioteca o con `felia.py restore <id>`.
 - ✋ **Guiones sin pisotones:** lo que editás no pisa lo que Claude acaba de corregir. La página te avisa y te muestra la última versión.
-- 💾 **Copia de seguridad diaria:** cada día, al prender Felia, se copian comentarios, estados, guiones, tableros y carpetas en `felia/respaldos`. Quedan las últimas 30.
+- 💾 **Copia de seguridad diaria:** cada día, al prender Felia, se copian comentarios, estados, guiones, tableros y carpetas en `felia/backups`. Quedan las últimas 30.
 
 > [!NOTE]
 > 🎞️ Los videos no entran en la copia: ya están en «3 Editados», y así cada copia pesa unos pocos KB.
@@ -144,9 +144,9 @@ cd tools && ../python/Scripts/python.exe -m pytest
 
 Corren en paralelo, uno por núcleo de la compu (con `-n 0`, de a uno). Si falta pytest: `uv/uv.exe pip install --python python/Scripts/python.exe -r tools/tests/requirements.txt`, desde la carpeta del kit.
 
-Prenden una Felia propia, compilada, en una carpeta temporal y otro puerto (nunca la tuya) y prueban lo que promete este README: comentarios que llegan a la vez, la papelera, los guiones sin pisotones, que un respaldo devuelva lo borrado y que las páginas compiladas carguen `comun.js` primero con los marcadores del servidor reemplazados. También que el kit ande en cualquier carpeta y que la compilación no toque lo que se sirve si falla.
+Prenden una Felia propia, compilada, en una carpeta temporal y otro puerto (nunca la tuya) y prueban lo que promete este README: comentarios que llegan a la vez, la papelera, los guiones sin pisotones, que los datos de una versión anterior pasen al formato nuevo (y que con datos rotos Felia no arranque), que un respaldo devuelva lo borrado y que las páginas compiladas carguen `comun.js` primero con los marcadores del servidor reemplazados. También que el kit ande en cualquier carpeta y que la compilación no toque lo que se sirve si falla.
 
-Los de las páginas (`comun.ts`: la migración `doom_*` → `felia_*` y `esc`) son de Vitest, junto con el lint, los tipos y el formato:
+Los de las páginas (`comun.ts`: el paso de las preferencias viejas del navegador y `esc`) son de Vitest, junto con el lint, los tipos y el formato:
 
 ```bash
 cd felia && bun lint && bun check && bun run fmt:check && bun run test

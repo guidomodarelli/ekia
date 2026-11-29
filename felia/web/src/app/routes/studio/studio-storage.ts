@@ -7,15 +7,15 @@
 import type { PendingRequest, StudioMode, StudioSource } from "./studio-model.ts";
 
 export const STUDIO_STORAGE_KEYS = {
-  mode: "est_modo",
-  source: (mode: StudioMode) => `est_origen_${mode}`,
-  draft: (mode: StudioMode) => `est_texto_${mode}`,
-  video: "est_vid",
-  author: "est_quien",
-  pendingRequest: "est_pedido",
-  captures: (mode: StudioMode) => `est_caps_${mode}`,
+  mode: "studio_mode",
+  source: (mode: StudioMode) => `studio_source_${mode}`,
+  draft: (mode: StudioMode) => `studio_draft_${mode}`,
+  video: "studio_video",
+  author: "studio_author",
+  pendingRequest: "studio_pending_request",
+  captures: (mode: StudioMode) => `studio_captures_${mode}`,
   /** The person's name for the comments (the same one every Felia page uses). */
-  ownerName: "felia_name",
+  ownerName: "reviewer_name",
 } as const;
 
 /** A capture's id in Felia. */

@@ -29,7 +29,7 @@ Convenciones:
 - **Links**: `<Link to>` solo entre rutas de la app (TypeScript no deja otra). A una página no migrada, `<a href>`:
   recarga y el servidor sirve la vieja.
 - **Claude atento**: lo pone `AppLayout`. Una página migrada no carga `/claude-atento.js`. Para leer qué hace Claude
-  con un video, `useAttentiveResponse()` (la misma respuesta de `GET /api/atento` que el botón flotante) y, después de
+  con un video, `useAttentiveResponse()` (la misma respuesta de `GET /api/watch` que el botón flotante) y, después de
   un cambio, `useAttentiveStore().refresh()`.
 - **`routes/video/`** (`/v/$id`): la página más grande. `state/` (la meta, la reproducción y el comentario en curso,
   compartidos por contexto), `model/` (las reglas puras, con tests en `tests/app/video-model.test.ts`) y una carpeta por

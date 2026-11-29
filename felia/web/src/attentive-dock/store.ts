@@ -1,17 +1,17 @@
 /**
- * The single reader of `GET /api/atento` on a page: it asks Felia every few seconds (more often while Claude has
+ * The single reader of `GET /api/watch` on a page: it asks Felia every few seconds (more often while Claude has
  * something), keeps the last answer and tells every listener (the floating button and the page's own lines, such as the
- * review's «Hacer de nuevo con Claude atento»). It also saves the switch (`PUT /api/atento`).
+ * review's «Hacer de nuevo con Claude atento»). It also saves the switch (`PUT /api/watch`).
  */
 import type { AttentiveResponse } from "../comun/attentive-status";
 
 /** How often it asks: while Claude has something (`ocupado`) and otherwise (`quieto`). */
 export const ATTENTIVE_POLL_MS = { ocupado: 3000, quieto: 15000 } as const;
 
-/** The store's port to Felia: one call to `/api/atento` (GET, or PUT with the switch). */
+/** The store's port to Felia: one call to `/api/watch` (GET, or PUT with the switch). */
 export type AttentiveRequest = (
   method: "GET" | "PUT",
-  body?: { prendido: boolean },
+  body?: { enabled: boolean },
 ) => Promise<{ status: number; body: unknown }>;
 
 /** What the store needs from the page. */
@@ -40,13 +40,13 @@ export interface AttentiveStore {
 }
 
 const defaultIsBusy = (response: AttentiveResponse): boolean =>
-  !!response.trabajando ||
-  Object.values(response.videos || {}).some((entry) => entry.estado === "pedido" || entry.estado === "trabajando");
+  !!response.working ||
+  Object.values(response.videos || {}).some((entry) => entry.state === "requested" || entry.state === "working");
 
 /** Felia's message in an error answer, or a precise one when it did not send one. */
 function errorMessage(method: string, status: number, body: unknown): string {
   const sent = body && typeof body === "object" && "error" in body ? String((body as { error: unknown }).error) : "";
-  return sent || `attentive-dock:store ${method} /api/atento respondió ${status}`;
+  return sent || `attentive-dock:store ${method} /api/watch respondió ${status}`;
 }
 
 /**
@@ -89,7 +89,7 @@ export function createAttentiveStore(options: AttentiveStoreOptions): AttentiveS
       current = body as AttentiveResponse;
       publish();
     } catch (readError) {
-      console.warn("attentive-dock:store no pudo leer GET /api/atento", readError); // it shows the last answer and tries again
+      console.warn("attentive-dock:store no pudo leer GET /api/watch", readError); // it shows the last answer and tries again
     } finally {
       schedule();
     }
@@ -101,10 +101,10 @@ export function createAttentiveStore(options: AttentiveStoreOptions): AttentiveS
     refresh,
     async setSwitch(on) {
       const previous = current;
-      current = { ...current, prendido: on };
+      current = { ...current, enabled: on };
       publish();
       try {
-        const { status, body } = await options.request("PUT", { prendido: on });
+        const { status, body } = await options.request("PUT", { enabled: on });
         if (status !== 200 || !body || typeof body !== "object") throw new Error(errorMessage("PUT", status, body));
         current = body as AttentiveResponse;
         return current;

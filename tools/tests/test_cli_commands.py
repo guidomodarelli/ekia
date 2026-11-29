@@ -13,7 +13,7 @@ TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # script → (subcommands its help lists, an old command line that must fail)
 COMMANDS = {
     "felia.py": (["open", "start", "build", "stop", "upload", "list", "feedback", "reply", "resolve", "wait", "skills", "phone",
-                  "trash", "restore", "backup", "sandbox"], ["abrir"]),
+                  "trash", "restore", "backup", "migrate", "sandbox"], ["abrir"]),
     "scale.py": (["upload", "assemble", "delete", "sheet", "helper", "show", "request", "render", "queue", "job", "cut", "make",
                   "claim", "join", "projects", "trimmed", "download"], ["hacer", "tablero", "1"]),
     "studio.py": (["new", "version", "show", "start", "list", "download", "backgrounds"], ["nueva", "config.json"]),
@@ -68,10 +68,10 @@ class CommandNamesTests(unittest.TestCase):
     def test_upload_reads_the_english_flags(self):
         sys.path.insert(0, TOOLS_DIR)
         import felia
-        options = felia.build_parser().parse_args(["upload", "video.mp4", "--title", "Reel 1", "--folder", "Reels", "--status", "revisar",
+        options = felia.build_parser().parse_args(["upload", "video.mp4", "--title", "Reel 1", "--folder", "Reels", "--status", "review",
                                                    "--skill", "reel", "--transcript", "video.words.json", "--code", "tienda_v1"])
         self.assertEqual((options.video, options.title, options.folder, options.status, options.skill, options.transcript, options.code),
-                         ("video.mp4", "Reel 1", "Reels", "revisar", "reel", "video.words.json", "tienda_v1"))
+                         ("video.mp4", "Reel 1", "Reels", "review", "reel", "video.words.json", "tienda_v1"))
 
 
 if __name__ == "__main__":

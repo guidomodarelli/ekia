@@ -11,7 +11,7 @@ import styles from "./drawing.module.css";
 import { ariaFlag } from "../model/aria.ts";
 
 /** The first-time tip about drawing, marked as seen when the person takes a tool. */
-export const TOOLS_TIP_KEY = "felia_tip_tools";
+export const TOOLS_TIP_KEY = "tip_tools_seen";
 
 const TOOLS: readonly { tool: DrawingTool; key: string; label: string; icon: JSX.Element }[] = [
   {

@@ -1,6 +1,6 @@
 /**
  * The library's data in Felia's API (`_worker.js`): the videos (`GET /api/videos`), the folders (`GET /api/folders`),
- * the trash (`GET /api/papelera`) and the storage used (`GET /api/storage`). The library and the shared sidebar read
+ * the trash (`GET /api/trash`) and the storage used (`GET /api/storage`). The library and the shared sidebar read
  * them; TanStack Query keeps one copy for both. Each video's state with «Claude atento» is not here: every page reads
  * it from the floating button's store (`useAttentiveResponse()`, components/claude-attentive-dock.tsx).
  */
@@ -9,7 +9,7 @@ import type { ApiClient } from "../api-client.ts";
 import { applyPendingStatusChanges, readLocalCopy } from "./library-local-copy.ts";
 
 /** A video's review status. `null` is «Sin estado». */
-export type VideoStatus = "revisar" | "hacer de nuevo" | "rechazado" | "aprobado";
+export type VideoStatus = "review" | "redo" | "rejected" | "approved";
 
 /** One row of `GET /api/videos` (only the fields the pages read). Instants are UTC ISO strings. */
 export interface LibraryVideo {
@@ -37,10 +37,10 @@ export interface Folder {
   created?: string;
 }
 
-/** `GET /api/papelera`: the deleted videos (`papelera` is when they went there) and how many days they are kept. */
+/** `GET /api/trash`: the deleted videos (`trashedAt` is when they went there) and how many days they are kept. */
 export interface TrashListing {
-  dias: number;
-  videos: (LibraryVideo & { papelera: string })[];
+  days: number;
+  videos: (LibraryVideo & { trashedAt: string })[];
 }
 
 /** `GET /api/storage`: the bytes the videos take and the free plan's limit (the computer has no limit). */
@@ -68,7 +68,7 @@ export const LIBRARY_KEYS = {
 } as const;
 
 /**
- * The library's videos. The copy of the last visit (`felia_lista`) is drawn at once and refreshed (it counts as old);
+ * The library's videos. The copy of the last visit (`library_cache`) is drawn at once and refreshed (it counts as old);
  * the status changes the video page has just written down show over both.
  *
  * @param api the app's client.
@@ -108,7 +108,7 @@ export function foldersQuery(api: ApiClient) {
  * @returns the query options.
  */
 export function trashQuery(api: ApiClient) {
-  return queryOptions({ queryKey: LIBRARY_KEYS.trash, queryFn: () => api.get<TrashListing>("/api/papelera") });
+  return queryOptions({ queryKey: LIBRARY_KEYS.trash, queryFn: () => api.get<TrashListing>("/api/trash") });
 }
 
 /**

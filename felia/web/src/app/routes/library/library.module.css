@@ -722,17 +722,17 @@
   background: var(--light);
 }
 
-.attentive[data-state="pedido"] > i,
-.attentive[data-state="trabajando"] > i {
+.attentive[data-state="requested"] > i,
+.attentive[data-state="working"] > i {
   animation: attentivePulse 2s ease-out infinite;
 }
 
-.attentive[data-state="listo"] {
+.attentive[data-state="done"] {
   --light: #16a34a;
   color: #15803d;
 }
 
-.attentive[data-state="no_pudo"] {
+.attentive[data-state="failed"] {
   --light: #dc2626;
   color: #b91c1c;
 }

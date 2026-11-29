@@ -23,12 +23,12 @@ import {
 } from "../model/video-meta.ts";
 import { createPlayback, type Playback } from "./playback.ts";
 
-/** Where the page reads the session (`felia_token`; in the local Felia the server sets «local»). */
-const TOKEN_STORAGE_KEY = "felia_token";
+/** Where the page reads the session (`auth_token`; in the local Felia the server sets «local»). */
+const TOKEN_STORAGE_KEY = "auth_token";
 /** Where the commenter's name is remembered. */
-export const NAME_STORAGE_KEY = "felia_name";
+export const NAME_STORAGE_KEY = "reviewer_name";
 /** Where the drawing color is remembered (the same key as the Studio's marks). */
-const DRAW_COLOR_STORAGE_KEY = "felia_draw_color";
+const DRAW_COLOR_STORAGE_KEY = "draw_color";
 /** The drawing colors: red by default, green optional. */
 export const DRAW_COLORS = [
   { color: "#EF4444", name: "Rojo" },

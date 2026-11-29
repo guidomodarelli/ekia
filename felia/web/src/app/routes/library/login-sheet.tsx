@@ -1,6 +1,6 @@
 /**
  * Signing in, for a Felia that is not on the computer (on the computer the server signs the owner in by itself):
- * shown when Felia answers 401 to «who am I». It saves the session where every page reads it (`felia_token`).
+ * shown when Felia answers 401 to «who am I». It saves the session where every page reads it (`auth_token`).
  */
 import { useQueryClient } from "@tanstack/solid-query";
 import { createSignal } from "solid-js";
@@ -31,7 +31,7 @@ export function LoginSheet(): JSX.Element {
         email: emailInput?.value ?? "",
         password: passwordInput?.value ?? "",
       });
-      writeStoredText(localStorage, "felia_token", token);
+      writeStoredText(localStorage, "auth_token", token);
       await queryClient.invalidateQueries();
     } catch (loginError) {
       setError(messageForPerson(loginError));

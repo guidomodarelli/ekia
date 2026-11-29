@@ -1,5 +1,5 @@
 # Felia del curso Editar con IA. Corre solo en tu compu: no hace falta cuenta de Cloudflare.
-# Tus videos y comentarios quedan en la carpeta "datos".
+# Tus videos y comentarios quedan en la carpeta "data".
 name = "felia"
 # Lo compila Vite desde web/ (bun run build o python tools/felia.py build). No editar: se pisa.
 pages_build_output_dir = "./dist"
@@ -10,4 +10,5 @@ LOCAL_MODE = "1"
 
 [[r2_buckets]]
 binding = "VIDEOS"
-bucket_name = "doom-videos"
+# Sin la marca en el nombre: si Felia cambia de nombre, los datos no se mudan otra vez (tools/data_migration.py lo pasó de "doom-videos").
+bucket_name = "videos"

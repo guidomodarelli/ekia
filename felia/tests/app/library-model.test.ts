@@ -28,11 +28,11 @@ const folders: Folder[] = [
 
 describe("libraryView", () => {
   const videos = [
-    video("a", { folder: "reels", created: "2026-11-03T10:00:00.000Z", status: "revisar" }),
+    video("a", { folder: "reels", created: "2026-11-03T10:00:00.000Z", status: "review" }),
     video("b", { created: "2026-11-02T10:00:00.000Z" }),
     video("c", { created: "2026-11-04T10:00:00.000Z", pinnedAt: "2026-11-05T00:00:00.000Z" }),
-    video("d", { folder: "acme", status: "aprobado" }),
-    video("e", { folder: "viejos", status: "revisar" }),
+    video("d", { folder: "acme", status: "approved" }),
+    video("e", { folder: "viejos", status: "review" }),
     video("f", { folder: "no-existe" }),
   ];
 
@@ -79,14 +79,14 @@ describe("libraryView", () => {
   });
 
   it("filters by status the whole view, subfolders included except «Anteriores»", () => {
-    const view = libraryView({ videos, folders, folderId: null, query: "", statusFilter: "revisar" });
+    const view = libraryView({ videos, folders, folderId: null, query: "", statusFilter: "review" });
 
     expect(view.sections.map((section) => [section.title, section.items.map((item) => item.vid)])).toEqual([
       ["Revisar", ["a"]],
     ]);
     expect(view.subtitle).toBe("1 VIDEO");
 
-    const inOld = libraryView({ videos, folders, folderId: "viejos", query: "", statusFilter: "revisar" });
+    const inOld = libraryView({ videos, folders, folderId: "viejos", query: "", statusFilter: "review" });
     expect(inOld.sections[0]?.items.map((item) => item.vid)).toEqual(["e"]); // inside Anteriores it does count
   });
 
@@ -97,7 +97,7 @@ describe("libraryView", () => {
     expect(libraryView({ videos, folders, folderId: null, query: "zzz", statusFilter: "" }).empty?.heading).toBe(
       "No hay videos con ese nombre",
     );
-    expect(libraryView({ videos, folders, folderId: null, query: "", statusFilter: "rechazado" }).empty?.heading).toBe(
+    expect(libraryView({ videos, folders, folderId: null, query: "", statusFilter: "rejected" }).empty?.heading).toBe(
       "No hay videos con ese estado acá",
     );
     expect(libraryView({ videos, folders, folderId: "acme", query: "", statusFilter: "" }).empty).toBeNull();
@@ -116,15 +116,15 @@ describe("libraryView", () => {
 
 describe("statusCounts", () => {
   it("counts each status filter over what the view covers", () => {
-    const scope = [video("a", { status: "revisar" }), video("b"), video("c", { status: "revisar" })];
+    const scope = [video("a", { status: "review" }), video("b"), video("c", { status: "review" })];
 
     expect(statusCounts(scope)).toEqual({
       "": 3,
       sin: 1,
-      revisar: 2,
-      "hacer de nuevo": 0,
-      rechazado: 0,
-      aprobado: 0,
+      review: 2,
+      redo: 0,
+      rejected: 0,
+      approved: 0,
     });
   });
 });

@@ -156,7 +156,7 @@ def upload_plan(plan):
             print(f"⚠️  No encuentro el crudo {v}: el tablero queda sin su miniatura")
             f.setdefault("dur", 0)
             f.setdefault("mini", "")
-    felia.request("PUT", f"/api/escala/{E['id']}", E)
+    felia.request("PUT", f"/api/scale/{E['id']}", E)
     print(f"✔ Tablero listo con {len(E['videos'])} videos: {felia.BASE}/scale")
 
 
@@ -210,10 +210,11 @@ def assemble(plan, code, output, winner):
 # closings, with where each one is in each version. On the Contenido a escala page you move pieces, press «Ver cómo queda» and
 # «Renderizar con Claude»: the helper cuts those pieces from the already edited versions, joins them and uploads the video to Felia.
 H = os.path.dirname(os.path.abspath(__file__))
-CACHE = os.path.join(ff.KIT_DIR, "escala", "versiones")
-HELPER_STATE_FILE = os.path.join(ff.KIT_DIR, "escala", "ayudante.json")
-HELPER_PID_FILE = os.path.join(ff.KIT_DIR, "escala", "ayudante.pid")
-HELPER_LOG_FILE = os.path.join(ff.KIT_DIR, "escala", "ayudante.log")
+SCALE_DIR = os.path.join(ff.KIT_DIR, "scale")
+CACHE = os.path.join(SCALE_DIR, "versions")
+HELPER_STATE_FILE = os.path.join(SCALE_DIR, "helper.json")   # {"enabled": bool}: the automatic render was left on
+HELPER_PID_FILE = os.path.join(SCALE_DIR, "helper.pid")
+HELPER_LOG_FILE = os.path.join(SCALE_DIR, "helper.log")
 HELPER_ENGINE = "ayudante del kit"   # how the helper signs the jobs it claims; Claude signs «Claude»
 STALE_RENDER_MINUTES = 15             # a helper job «renderizando» for longer than this was cut off (the computer shut down or Felia closed)
 VERSION_LETTERS = "ABCDEFGH"
@@ -227,7 +228,7 @@ def _norm(w):
 
 
 def download_version(vid):
-    """The Felia video, saved once in ~/ekia/escala/versiones/<vid>.mp4: the helper cuts from there."""
+    """The Felia video, saved once in ~/ekia/scale/versions/<vid>.mp4: the helper cuts from there."""
     os.makedirs(CACHE, exist_ok=True)
     p = os.path.join(CACHE, f"{vid}.mp4")
     if not (os.path.exists(p) and os.path.getsize(p) > 0):
@@ -336,7 +337,7 @@ def build_sheet(vids, tid, name, folder_name="", kind="Reel", script_id=""):
     ORDINAL = re.compile(r"^(primero|segundo|tercero|cuarto|quinto|sexto|[uú]ltimo|por [uú]ltimo)\b", re.I)
     lines, cur = [], []
     if script_id:   # the versions came from a script on the Guiones page: its lines mark the cuts (the most faithful option)
-        g = felia.request("GET", f"/api/pre/guiones/{script_id}")
+        g = felia.request("GET", f"/api/preproduction/scripts/{script_id}")
         gl = [re.sub(r"<[^>]+>", "", p["texto"]) for p in g.get("partes") or []]
         gw = [(n, _norm(w)) for n, l in enumerate(gl) for w in l.split() if _norm(w)]
         body_words = nb[body_start:body_end + 1]
@@ -455,7 +456,7 @@ def build_sheet(vids, tid, name, folder_name="", kind="Reel", script_id=""):
                 E[k] = A[k]
         if isinstance(A.get("pedido"), dict):
             E["pedido"] = {**A["pedido"], "estado": "listo", "listo": time.strftime("%Y-%m-%dT%H:%M:%S")}
-    felia.request("PUT", f"/api/escala/{tid}", E)
+    felia.request("PUT", f"/api/scale/{tid}", E)
     print(f"✔ Ficha lista: {len(parts)} piezas ({', '.join(p['id'] for p in parts)}) y {len(videos)} versiones en el tablero «{name}»")
     print(f"  {felia.BASE}/scale (elegí «{name}»)")
     for p in parts:
@@ -466,7 +467,7 @@ def build_sheet(vids, tid, name, folder_name="", kind="Reel", script_id=""):
 def combinations(E, tid):
     """What is already done or requested on that board: its videos and the «Renderizar con Claude» queue (without failed ones)."""
     out = [{"piezas": v.get("receta") or [], "nombre": v.get("nombre") or v.get("code"), "donde": "tablero"} for v in E.get("videos") or []]
-    for t in felia.request("GET", f"/api/escala/{tid}/render").get("trabajos") or []:
+    for t in felia.request("GET", f"/api/scale/{tid}/render").get("trabajos") or []:
         if t.get("estado") != "error":
             out.append({"piezas": t.get("piezas") or [], "nombre": t.get("nombre"), "donde": t.get("estado")})
     return out
@@ -474,7 +475,7 @@ def combinations(E, tid):
 
 def show_board(tid):
     felia.ensure_running()
-    E = felia.request("GET", f"/api/escala/{tid}")
+    E = felia.request("GET", f"/api/scale/{tid}")
     f = E["fuentes"][0]
     vs = f.get("versiones") or {}
     print(f"Tablero «{E.get('nombre')}»" + (" · versiones " + ", ".join(f"{k} ({v['vid']})" for k, v in vs.items()) if vs else ""))
@@ -489,7 +490,7 @@ def show_board(tid):
 def request_combination(tid, pieces, name="", allow_duplicate=False):
     """Sends a combination to the queue, like the «Renderizar con Claude» button. Stops if it already exists as is."""
     felia.ensure_running()
-    E = felia.request("GET", f"/api/escala/{tid}")
+    E = felia.request("GET", f"/api/scale/{tid}")
     existing = combinations(E, tid)
     identical = [c for c in existing if c["piezas"] == pieces]
     similar_combos = [c for c in existing if c["piezas"] != pieces and sorted(c["piezas"]) == sorted(pieces)]
@@ -497,7 +498,7 @@ def request_combination(tid, pieces, name="", allow_duplicate=False):
         sys.exit(f"Esta combinación ya existe: «{identical[0]['nombre']}» ({identical[0]['donde']}). Si igual la querés, sumá --same")
     if similar_combos:
         print(f"⚠️  Parecida a «{similar_combos[0]['nombre']}»: las mismas piezas en otro orden")
-    t = felia.request("POST", f"/api/escala/{tid}/render", {"fuente": E["fuentes"][0]["id"], "piezas": pieces, **({"nombre": name} if name else {})})["trabajo"]
+    t = felia.request("POST", f"/api/scale/{tid}/render", {"fuente": E["fuentes"][0]["id"], "piezas": pieces, **({"nombre": name} if name else {})})["trabajo"]
     print(f"✔ En la cola: «{t['nombre']}» ({t['estado']}). "
           + ("El ayudante la hace en un rato y aparece en Felia para revisar." if _helper_alive() else
              "El ayudante está apagado: prendelo con «scale.py helper start», o hacela ya con «scale.py helper once»."))
@@ -532,7 +533,7 @@ def job_steps(tid, E, t):
             continue
         if x.get("de") and x["de"] != tid:   # a part imported from another of your contents
             if x["de"] not in other_boards:
-                other_boards[x["de"]] = felia.request("GET", f"/api/escala/{x['de']}")
+                other_boards[x["de"]] = felia.request("GET", f"/api/scale/{x['de']}")
             B = other_boards[x["de"]]
             g = next((g for g in B.get("fuentes") or [] if g.get("id") == x.get("f")), (B.get("fuentes") or [None])[0])
             p = g and next((q for q in g.get("partes") or [] if q["id"] == x["id"]), None)
@@ -617,7 +618,7 @@ def join_segments(segments, output):
 
 def _work_folder():
     c = felia.work_folder()
-    return c if c and os.path.isdir(c) else os.path.join(ff.KIT_DIR, "escala")
+    return c if c and os.path.isdir(c) else SCALE_DIR
 
 
 def _output_folder(E, tid):
@@ -644,9 +645,9 @@ def run_job(tid, E, t, engine=HELPER_ENGINE, step_files=None, chat=None, video=N
     """A queue job: claims it, renders it, uploads it to Felia and marks it done. If it fails, the helper leaves the error on the
     card; if Claude was doing it, the job goes back to «Espera a Claude» and the error is shown here.
     With video (an already finished file, for example edited with a style) it cuts nothing: it uploads that one."""
-    base = f"/api/escala/{tid}/render/{t['id']}"
+    base = f"/api/scale/{tid}/render/{t['id']}"
     try:
-        felia.request("POST", base + "/tomar", {"motor": engine, **({"chat": chat} if chat else {})})
+        felia.request("POST", base + "/claim", {"motor": engine, **({"chat": chat} if chat else {})})
     except SystemExit as x:
         if engine != HELPER_ENGINE:
             raise
@@ -670,7 +671,7 @@ def run_job(tid, E, t, engine=HELPER_ENGINE, step_files=None, chat=None, video=N
         from fractions import Fraction
         fps = round(float(Fraction(fr))) if re.fullmatch(r"\d+(/\d+)?", fr) else 30
         cmd = [sys.executable, os.path.join(H, "felia.py"), "upload", output, "--title", t.get("nombre") or "Variante",
-               "--status", "revisar", "--fps", str(fps)]
+               "--status", "review", "--fps", str(fps)]
         if E.get("carpetaNombre"):
             cmd += ["--folder", E["carpetaNombre"]]
         skill = t.get("estilo") or E.get("skill")   # with a style, the feedback on that video teaches that skill
@@ -685,7 +686,7 @@ def run_job(tid, E, t, engine=HELPER_ENGINE, step_files=None, chat=None, video=N
         if r.returncode:
             raise RuntimeError((r.stdout + r.stderr).strip()[-300:] or "no se pudo subir a Felia")
         vid = json.loads(r.stdout.strip().splitlines()[-1])["vid"]
-        felia.request("POST", base + "/listo", {"vid": vid})
+        felia.request("POST", base + "/done", {"vid": vid})
         print(f"✔ {t.get('nombre')} → {felia.BASE}/v/{vid} ({output})", flush=True)
         return True
     except BaseException as x:
@@ -694,7 +695,7 @@ def run_job(tid, E, t, engine=HELPER_ENGINE, step_files=None, chat=None, video=N
             if engine == HELPER_ENGINE:
                 felia.request("POST", base + "/error", {"error": reason})
             else:   # Claude was doing it: it goes back to waiting, and Claude sees the error and fixes it
-                felia.request("POST", base + "/reintentar", {})
+                felia.request("POST", base + "/retry", {})
         except BaseException:
             pass
         print(f"✗ {t.get('nombre')}: {reason}", flush=True)
@@ -722,23 +723,23 @@ def run_once():
     moves to «Espera a Claude»."""
     if not felia.is_running():
         return False
-    for b in felia.request("GET", "/api/escala"):
-        queue = felia.request("GET", f"/api/escala/{b['id']}/render").get("trabajos") or []
+    for b in felia.request("GET", "/api/scale"):
+        queue = felia.request("GET", f"/api/scale/{b['id']}/render").get("trabajos") or []
         if not any(t.get("estado") in ("pendiente", "renderizando") for t in queue):
             continue
-        E = felia.request("GET", f"/api/escala/{b['id']}")
-        base = f"/api/escala/{b['id']}/render/"
+        E = felia.request("GET", f"/api/scale/{b['id']}")
+        base = f"/api/scale/{b['id']}/render/"
         for t in queue:   # the computer shut down or Felia closed while rendering: back to the queue
             if t.get("estado") == "renderizando" and t.get("motor") == HELPER_ENGINE and _seconds_since(t.get("tomado")) > STALE_RENDER_MINUTES * 60:
                 try:
-                    felia.request("POST", base + t["id"] + "/reintentar", {})
+                    felia.request("POST", base + t["id"] + "/retry", {})
                     t["estado"] = "aclaude" if t.get("aMano") else "pendiente"
                 except SystemExit:
                     pass
         for t in sorted((t for t in queue if t.get("estado") == "pendiente"), key=lambda t: t.get("creado") or ""):
             if not _is_plain_cut_and_join(E, t):
                 try:
-                    felia.request("POST", base + t["id"] + "/aclaude", {"motivo": "el ayudante solo corta y une piezas de este mismo contenido"})
+                    felia.request("POST", base + t["id"] + "/to-claude", {"motivo": "el ayudante solo corta y une piezas de este mismo contenido"})
                 except SystemExit:
                     pass
                 continue
@@ -751,7 +752,7 @@ QUEUE_STATUS_LABELS = {"aclaude": "espera a Claude", "pendiente": "pendiente", "
 
 
 def _find_job(tid, jid):
-    t = next((x for x in felia.request("GET", f"/api/escala/{tid}/render").get("trabajos") or [] if x.get("id") == jid), None)
+    t = next((x for x in felia.request("GET", f"/api/scale/{tid}/render").get("trabajos") or [] if x.get("id") == jid), None)
     if not t:
         sys.exit(f"El pedido {jid} ya no está en la cola de «{tid}». Mirá los que hay con: scale.py queue")
     return t
@@ -761,8 +762,8 @@ def show_queue():
     """What is left to do, across all boards."""
     felia.ensure_running()
     pending_count = 0
-    for b in felia.request("GET", "/api/escala"):
-        for t in sorted(felia.request("GET", f"/api/escala/{b['id']}/render").get("trabajos") or [], key=lambda t: t.get("creado") or ""):
+    for b in felia.request("GET", "/api/scale"):
+        for t in sorted(felia.request("GET", f"/api/scale/{b['id']}/render").get("trabajos") or [], key=lambda t: t.get("creado") or ""):
             if t.get("estado") not in QUEUE_STATUS_LABELS:
                 continue
             pending_count += 1
@@ -776,7 +777,7 @@ def show_queue():
 def show_job(tid, jid):
     """The details of a job, to do it: each step with its text, its note and where it comes from."""
     felia.ensure_running()
-    E, t = felia.request("GET", f"/api/escala/{tid}"), _find_job(tid, jid)
+    E, t = felia.request("GET", f"/api/scale/{tid}"), _find_job(tid, jid)
     print(f"Pedido {jid} · «{t.get('nombre')}» · {QUEUE_STATUS_LABELS.get(t.get('estado'), t.get('estado'))}" + (f" · tiene {', '.join(t['aMano'])}" if t.get("aMano") else ""))
     for p in job_steps(tid, E, t):
         if p.get("nuevo"):
@@ -804,7 +805,7 @@ def show_job(tid, jid):
 def cut_step(tid, jid, n, output):
     """Saves one step of a job as a file (from its edited version), to apply the note to it."""
     felia.ensure_running()
-    E, t = felia.request("GET", f"/api/escala/{tid}"), _find_job(tid, jid)
+    E, t = felia.request("GET", f"/api/scale/{tid}"), _find_job(tid, jid)
     ps = job_steps(tid, E, t)
     if not 1 <= n <= len(ps):
         sys.exit(f"El pedido tiene {len(ps)} pasos: elegí uno del 1 al {len(ps)}")
@@ -823,15 +824,15 @@ def claim_job(tid, jid, chat=None):
     if t.get("estado") == "renderizando" and t.get("motor") == HELPER_ENGINE and _seconds_since(t.get("tomado")) < STALE_RENDER_MINUTES * 60:
         sys.exit("Lo está haciendo el render automático en este momento: en un minuto aparece en Felia para revisar.")
     if t.get("estado") in ("renderizando", "error"):   # another chat had it, it was cut off or it failed: back to the queue to claim it
-        felia.request("POST", f"/api/escala/{tid}/render/{jid}/reintentar", {})
-    felia.request("POST", f"/api/escala/{tid}/render/{jid}/tomar", {"motor": "Claude", **({"chat": chat} if chat else {})})
+        felia.request("POST", f"/api/scale/{tid}/render/{jid}/retry", {})
+    felia.request("POST", f"/api/scale/{tid}/render/{jid}/claim", {"motor": "Claude", **({"chat": chat} if chat else {})})
     print(f"✔ Tomado: «{t.get('nombre')}». En Felia dice que lo está haciendo Claude" + (" (con «Ir al chat que lo hace»)." if chat and chat.get("link") else "."))
 
 
 def join_job(tid, jid, output, step_files):
     """Cuts and joins all the steps of a job into a file, without uploading anything: the base to edit with a style."""
     felia.ensure_running()
-    E, t = felia.request("GET", f"/api/escala/{tid}"), _find_job(tid, jid)
+    E, t = felia.request("GET", f"/api/scale/{tid}"), _find_job(tid, jid)
     segments, missing = step_segments(job_steps(tid, E, t), step_files)
     if missing:
         sys.exit("Primero armá las escenas nuevas y pasalas con --piece N=archivo.mp4: pasos " + ", ".join(str(p["n"]) for p in missing))
@@ -843,7 +844,7 @@ def join_job(tid, jid, output, step_files):
 def make_job(tid, jid, step_files, chat=None, video=None):
     """Claude does a queue job (the «Espera a Claude» ones or a simple one with the helper off)."""
     felia.ensure_running()
-    E, t = felia.request("GET", f"/api/escala/{tid}"), _find_job(tid, jid)
+    E, t = felia.request("GET", f"/api/scale/{tid}"), _find_job(tid, jid)
     if t.get("vid") or t.get("estado") in ("revisar", "listo"):
         sys.exit(f"Ese pedido ya está hecho: {felia.BASE}/v/{t.get('vid')}")
     if video and not os.path.isfile(video):
@@ -863,9 +864,9 @@ def make_job(tid, jid, step_files, chat=None, video=None):
     if t.get("estilo") and not video:   # without editing it is not what was requested: before touching anything
         sys.exit(f"Este pedido es «Editado · {t['estilo']}»: armá la base con scale.py join {tid} {jid} --output base.mp4, "
                  f"editala con la skill {t['estilo']} y subila con scale.py make {tid} {jid} --video final.mp4")
-    chat = chat or t.get("chat")   # if this chat claimed it with «tomar», it keeps showing «Ir al chat que lo hace»
+    chat = chat or t.get("chat")   # if this chat claimed it with «claim», it keeps showing «Ir al chat que lo hace»
     if t.get("estado") in ("renderizando", "error"):   # it was cut off, it failed or Claude claimed it before: back to the queue to claim it
-        felia.request("POST", f"/api/escala/{tid}/render/{jid}/reintentar", {})
+        felia.request("POST", f"/api/scale/{tid}/render/{jid}/retry", {})
     noted_steps = [] if video else [str(p["n"]) for p in ps if p.get("nota") and p["n"] not in step_files]
     if noted_steps:
         print(f"⚠️  Los pasos {', '.join(noted_steps)} tienen nota y van tal cual: si la nota pide un cambio, aplicalo y pasalo con --piece.")
@@ -879,7 +880,7 @@ MODES = {"cortes": "Crudo cortado (solo cortes)", "estilo": "Editado con un esti
 
 def _get_board(tid):
     """The board if it exists (without exiting the program if it does not)."""
-    req = urllib.request.Request(felia.BASE + f"/api/escala/{tid}", headers={"authorization": "Bearer local"})
+    req = urllib.request.Request(felia.BASE + f"/api/scale/{tid}", headers={"authorization": "Bearer local"})
     try:
         with felia._local.open(req, timeout=60) as r:
             return json.loads(r.read() or b"null")
@@ -909,17 +910,17 @@ def download_video(vid, destination=""):
 def show_projects():
     """The new projects from the page waiting for Claude, with everything needed to build them."""
     felia.ensure_running()
-    boards = [b for b in felia.request("GET", "/api/escala") if b.get("pedido") in ("aclaude", "esperando", "subiendo")]
+    boards = [b for b in felia.request("GET", "/api/scale") if b.get("pedido") in ("aclaude", "esperando", "subiendo")]
     if not boards:
         print("No hay proyectos nuevos esperando a Claude.")
         return
-    styles = {e.get("v"): e.get("n") for e in (felia.request("GET", "/api/estilos").get("estilos") or [])}
+    styles = {e.get("v"): e.get("n") for e in (felia.request("GET", "/api/styles").get("styles") or [])}
     for b in sorted(boards, key=lambda b: b.get("creado") or ""):
         if b["pedido"] != "aclaude":
             print(f"· «{b.get('nombre')}» ({b['id']}): todavía no está listo para vos "
                   + ("(se están subiendo los crudos)." if b["pedido"] == "subiendo" else "(falta que elija en la página si va «Crudo cortado» o «Editado» con un estilo)."))
             continue
-        E = felia.request("GET", f"/api/escala/{b['id']}")
+        E = felia.request("GET", f"/api/scale/{b['id']}")
         P = E.get("pedido") or {}
         folder_name = _folder_name(E.get("carpeta"))
         print(f"\n▸ Proyecto «{E.get('nombre')}» · tablero {E['id']}")
@@ -1004,7 +1005,7 @@ def build_trimmed_raw(tid, json_path):
     join_segments(segments, output)
     subprocess.run([sys.executable, os.path.join(H, "transcribe.py"), output], capture_output=True)
     folder_name = _folder_name(A.get("carpeta")) or name
-    cmd = [sys.executable, os.path.join(H, "felia.py"), "upload", output, "--title", f"{name} · crudo cortado", "--folder", folder_name, "--status", "revisar"]
+    cmd = [sys.executable, os.path.join(H, "felia.py"), "upload", output, "--title", f"{name} · crudo cortado", "--folder", folder_name, "--status", "review"]
     words = os.path.splitext(output)[0] + ".words.json"
     if os.path.exists(words):
         cmd += ["--transcript", words]
@@ -1037,7 +1038,7 @@ def build_trimmed_raw(tid, json_path):
               "videos": []})
     if isinstance(A.get("pedido"), dict):
         E["pedido"] = {**A["pedido"], "estado": "listo", "listo": time.strftime("%Y-%m-%dT%H:%M:%S")}
-    felia.request("PUT", f"/api/escala/{tid}", E)
+    felia.request("PUT", f"/api/scale/{tid}", E)
     print(f"✔ Crudo cortado: {output}\n  En Felia: {felia.BASE}/v/{vid} · la ficha quedó en {felia.BASE}/scale (proyecto «{name}»)")
     for p in parts:
         print(f"  {p['id']:5s} {p['d']:5.1f} s  {p['texto'][:90]}")
@@ -1045,7 +1046,7 @@ def build_trimmed_raw(tid, json_path):
         middle = [p["id"] for p in parts if p["tipo"] in ("cuerpo", "oferta")]
         closing = next((p["id"] for p in parts if p["tipo"] == "cta"), None)
         batch = [{"piezas": [h["id"], *middle, *([closing] if closing else [])], "nombre": f"{name} · gancho {h['id'][1:] or h['id']}"} for h in hooks]
-        d = felia.request("POST", f"/api/escala/{tid}/render", {"fuente": "f1", "estilo": A["estilo"], "lote": batch[:30]})
+        d = felia.request("POST", f"/api/scale/{tid}/render", {"fuente": "f1", "estilo": A["estilo"], "lote": batch[:30]})
         print(f"\n▸ «Editado · {A['estilo']}»: {d.get('creados', 0)} pedidos en la cola, uno por gancho. Hacé cada uno con la skill {A['estilo']}:\n"
               f"  scale.py queue · scale.py claim … · scale.py join … --output base.mp4 · editala · scale.py make … --video final.mp4")
 
@@ -1086,7 +1087,7 @@ def helper(action):
         return
     if action == "start":
         with open(HELPER_STATE_FILE, "w", encoding="utf-8") as f:
-            json.dump({"activo": True}, f)
+            json.dump({"enabled": True}, f)
         felia.ensure_running()
         if not _helper_alive():
             launch_helper()
@@ -1095,11 +1096,11 @@ def helper(action):
         return
     if action == "stop":
         with open(HELPER_STATE_FILE, "w", encoding="utf-8") as f:
-            json.dump({"activo": False}, f)
+            json.dump({"enabled": False}, f)
         stop_helper()
         print("✔ Render automático apagado. Los pedidos quedan esperando en la cola.")
         return
-    enabled = json.load(open(HELPER_STATE_FILE, encoding="utf-8")).get("activo") if os.path.exists(HELPER_STATE_FILE) else False
+    enabled = json.load(open(HELPER_STATE_FILE, encoding="utf-8")).get("enabled") if os.path.exists(HELPER_STATE_FILE) else False
     print(("PRENDIDO" if _helper_alive() else "CAIDO (se prende solo con Felia)") if enabled else "APAGADO (para prenderlo: scale.py helper start)")
 
 
@@ -1145,7 +1146,7 @@ def _notify_felia(alive):
     """Tells Felia whether the helper is on (every 15 s) or turned off. Short and error-free: if Felia is not there, nothing happens."""
     import urllib.request
     try:
-        req = urllib.request.Request(felia.BASE + "/api/ayudante-escala", data=json.dumps({} if alive else {"vivo": False}).encode(), method="POST")
+        req = urllib.request.Request(felia.BASE + "/api/scale-helper", data=json.dumps({} if alive else {"alive": False}).encode(), method="POST")
         req.add_header("content-type", "application/json")
         req.add_header("authorization", "Bearer local")
         felia._local.open(req, timeout=3).read()
@@ -1156,7 +1157,7 @@ def _notify_felia(alive):
 def start_helper_if_enabled():
     """If you left it on, the helper starts together with Felia (felia.py calls it)."""
     try:
-        enabled = json.load(open(HELPER_STATE_FILE, encoding="utf-8")).get("activo") if os.path.exists(HELPER_STATE_FILE) else False
+        enabled = json.load(open(HELPER_STATE_FILE, encoding="utf-8")).get("enabled") if os.path.exists(HELPER_STATE_FILE) else False
         if enabled and not _helper_alive():
             launch_helper()
     except Exception:
@@ -1263,7 +1264,7 @@ if __name__ == "__main__":
         request_combination(a.board, [x.strip() for x in a.pieces.split(",") if x.strip()], a.name, a.same)
     elif a.command == "render":
         felia.ensure_running()
-        E = felia.request("GET", f"/api/escala/{a.board}")
+        E = felia.request("GET", f"/api/scale/{a.board}")
         print("✔ " + render_recipe(E, [x.strip() for x in a.pieces.split(",") if x.strip()], a.output, a.board))
     elif a.command == "upload":
         upload_plan(a.plan)
@@ -1271,5 +1272,5 @@ if __name__ == "__main__":
         assemble(a.plan, a.code, a.output, a.winner)
     else:
         felia.ensure_running()
-        felia.request("DELETE", f"/api/escala/{a.id}")
+        felia.request("DELETE", f"/api/scale/{a.id}")
         print("✔ Tablero borrado")

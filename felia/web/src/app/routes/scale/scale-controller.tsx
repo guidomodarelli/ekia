@@ -204,10 +204,10 @@ export function createScaleController(deps: ScaleControllerDeps) {
   const attentive = createMemo((): AttentiveNow => {
     const response = attentiveResponse();
     return {
-      on: !!response?.prendido,
-      listening: !!response?.escuchando,
-      working: !!response?.trabajando,
-      progress: response?.progreso ?? null,
+      on: !!response?.enabled,
+      listening: !!response?.listening,
+      working: !!response?.working,
+      progress: response?.progress ?? null,
     };
   });
 
@@ -308,7 +308,7 @@ export function createScaleController(deps: ScaleControllerDeps) {
 
   async function updateProject(id: string, changes: Record<string, unknown>, okText?: string) {
     try {
-      const answer = await api.send<ProjectUpdateAnswer>("PATCH", `/api/escala/${encodeURIComponent(id)}`, changes);
+      const answer = await api.send<ProjectUpdateAnswer>("PATCH", `/api/scale/${encodeURIComponent(id)}`, changes);
       const saved = answer.tablero;
       queryClient.setQueryData<ProjectSummary[]>(SCALE_KEYS.projects, (list) =>
         (list ?? []).map((project) =>
@@ -371,7 +371,7 @@ export function createScaleController(deps: ScaleControllerDeps) {
     });
     if (!yes) return;
     try {
-      await api.send("DELETE", `/api/escala/${encodeURIComponent(project.id)}`);
+      await api.send("DELETE", `/api/scale/${encodeURIComponent(project.id)}`);
       queryClient.setQueryData<ProjectSummary[]>(SCALE_KEYS.projects, (list) =>
         (list ?? []).filter((candidate) => candidate.id !== project.id),
       );
@@ -531,7 +531,7 @@ export function createScaleController(deps: ScaleControllerDeps) {
     let failure = "";
     try {
       created = (
-        await api.send<RenderOneAnswer>("POST", `/api/escala/${encodeURIComponent(boardId)}/render`, {
+        await api.send<RenderOneAnswer>("POST", `/api/scale/${encodeURIComponent(boardId)}/render`, {
           fuente: sourceId,
           piezas: ids,
           ...(forClaude ? { pasos: items } : {}),
@@ -576,7 +576,7 @@ export function createScaleController(deps: ScaleControllerDeps) {
     let answer: RenderBatchAnswer | null = null;
     let failure = "";
     try {
-      answer = await api.send<RenderBatchAnswer>("POST", `/api/escala/${encodeURIComponent(current.board.id)}/render`, {
+      answer = await api.send<RenderBatchAnswer>("POST", `/api/scale/${encodeURIComponent(current.board.id)}/render`, {
         fuente: sourceId,
         lote: plan.ready.map((video) => ({
           codigo: video.code,
@@ -606,20 +606,20 @@ export function createScaleController(deps: ScaleControllerDeps) {
       );
   }
 
-  async function jobAction(jobId: string, operation: "borrar" | "reintentar") {
+  async function jobAction(jobId: string, operation: "delete" | "retry") {
     const id = projectId();
     if (!id) return;
     try {
       const answer = await api.send<{ trabajo: RenderJob | null }>(
         "POST",
-        `/api/escala/${encodeURIComponent(id)}/render/${jobId}/${operation}`,
+        `/api/scale/${encodeURIComponent(id)}/render/${jobId}/${operation}`,
       );
-      if (operation === "borrar") putJobs([], [jobId]);
+      if (operation === "delete") putJobs([], [jobId]);
       else if (answer.trabajo) putJobs([answer.trabajo]);
       setExpanded(null);
     } catch (jobError) {
       deps.toaster.error(
-        `${operation === "borrar" ? "No se pudo descartar" : "No se pudo reintentar"}: ${messageForPerson(jobError)}`,
+        `${operation === "delete" ? "No se pudo descartar" : "No se pudo reintentar"}: ${messageForPerson(jobError)}`,
       );
     }
   }
@@ -661,7 +661,7 @@ export function createScaleController(deps: ScaleControllerDeps) {
     try {
       const answer = await api.send<RenderOneAnswer>(
         "POST",
-        `/api/escala/${encodeURIComponent(current.board.id)}/render`,
+        `/api/scale/${encodeURIComponent(current.board.id)}/render`,
         {
           fuente: source.id,
           piezas: items.map((item) => itemKey(item, current.board.id)),
@@ -707,7 +707,7 @@ export function createScaleController(deps: ScaleControllerDeps) {
     try {
       const answer = await api.send<RenderBatchAnswer>(
         "POST",
-        `/api/escala/${encodeURIComponent(current.board.id)}/render`,
+        `/api/scale/${encodeURIComponent(current.board.id)}/render`,
         {
           fuente: sourceId,
           estilo: style,

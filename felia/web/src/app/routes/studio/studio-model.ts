@@ -1,5 +1,5 @@
 /**
- * The Studio's rules, without the page: what a piece is (as `/api/est/*` answers it), the request for Claude from each
+ * The Studio's rules, without the page: what a piece is (as `/api/studio/*` answers it), the request for Claude from each
  * source, which slides and comments a version shows, the downloads' names, the address of the old page
  * (`/studio#/pieza/<id>`) and the request that waits for the piece Claude makes.
  */
@@ -33,7 +33,7 @@ export interface StudioComment {
   resuelto_en?: number;
 }
 
-/** A piece as `GET /api/est/pieza/<id>` answers it (only what the page reads). */
+/** A piece as `GET /api/studio/piece/<id>` answers it (only what the page reads). */
 export interface StudioPiece {
   id: string;
   tipo: StudioMode;
@@ -47,7 +47,7 @@ export interface StudioPiece {
   trabajando?: { que?: string } | null;
 }
 
-/** A piece as `GET /api/est/piezas` lists it. */
+/** A piece as `GET /api/studio/pieces` lists it. */
 export interface StudioPieceRow {
   id: string;
   tipo: StudioMode | null;
@@ -293,7 +293,7 @@ export const HOME_HASH = "/";
 /** A copied request waits this long for its piece; after that it is forgotten. */
 export const PENDING_REQUEST_LIFETIME_MS = 3 * 3600 * 1000;
 
-/** The request copied for Claude, waiting for its piece (`est_pedido`). */
+/** The request copied for Claude, waiting for its piece (`studio_pending_request`). */
 export interface PendingRequest {
   /** When it was copied (ms). */
   t: number;

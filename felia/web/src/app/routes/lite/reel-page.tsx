@@ -118,7 +118,7 @@ export function ReelPage(props: { id: string }): JSX.Element {
   const [drawing, setDrawing] = createSignal<Shape | null>(null);
   const [inPoint, setInPoint] = createSignal<number | null>(null);
   const [outPoint, setOutPoint] = createSignal<number | null>(null);
-  const [verdict, setVerdict] = createSignal<"bien" | "mal" | null>(null);
+  const [verdict, setVerdict] = createSignal<"good" | "bad" | null>(null);
   const [text, setText] = createSignal("");
   const [selectedId, setSelectedId] = createSignal<string | null>(null);
   const [drawerOpen, setDrawerOpen] = createSignal(false);
@@ -660,17 +660,17 @@ export function ReelPage(props: { id: string }): JSX.Element {
           <div class={styles.commentActions}>
             <button
               type="button"
-              class={[styles.verdict, verdict() === "bien" && styles.verdictGood]}
-              aria-pressed={verdict() === "bien" ? "true" : "false"}
-              onClick={() => setVerdict((current) => (current === "bien" ? null : "bien"))}
+              class={[styles.verdict, verdict() === "good" && styles.verdictGood]}
+              aria-pressed={verdict() === "good" ? "true" : "false"}
+              onClick={() => setVerdict((current) => (current === "good" ? null : "good"))}
             >
               ✓ Bien
             </button>
             <button
               type="button"
-              class={[styles.verdict, verdict() === "mal" && styles.verdictBad]}
-              aria-pressed={verdict() === "mal" ? "true" : "false"}
-              onClick={() => setVerdict((current) => (current === "mal" ? null : "mal"))}
+              class={[styles.verdict, verdict() === "bad" && styles.verdictBad]}
+              aria-pressed={verdict() === "bad" ? "true" : "false"}
+              onClick={() => setVerdict((current) => (current === "bad" ? null : "bad"))}
             >
               ✗ Mal
             </button>

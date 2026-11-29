@@ -29,7 +29,7 @@ type Phase = "idle" | "setup" | "ready" | "countdown" | "recording";
 
 const CORNERS: readonly CameraCorner[] = ["bl", "br", "tr", "tl"];
 const SURFACE_NAMES: Record<Surface, string> = { monitor: "Pantalla completa", window: "Ventana", browser: "Pestaña" };
-const SETTINGS_KEY = "felia_cam";
+const SETTINGS_KEY = "recorder_settings";
 const VIDEO_TYPES = [
   "video/mp4;codecs=avc1.640028,mp4a.40.2",
   "video/mp4;codecs=avc1.4d0028,mp4a.40.2",

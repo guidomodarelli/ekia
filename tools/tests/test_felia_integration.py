@@ -11,6 +11,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -25,6 +26,7 @@ import felia_build  # noqa: E402
 import felia_sandbox  # noqa: E402
 import ff  # noqa: E402
 import backup  # noqa: E402
+import data_migration  # noqa: E402
 
 READY_TIMEOUT_SECONDS = 120
 SIMULTANEOUS_COMMENTS = 20
@@ -42,7 +44,7 @@ class FeliaServer:
     def __init__(self, workspace):
         self.folder = workspace
         self.data_folder = os.path.join(workspace, felia_sandbox.SANDBOX_DATA_FOLDER)
-        self.log_path = os.path.join(workspace, "felia.log")
+        self.log_path = os.path.join(workspace, "server.log")
         self.port = None
         self.process = None
 
@@ -210,11 +212,11 @@ class FeliaPromisesTests(unittest.TestCase):
         vid = self.new_video("Llamadas de la página")
         status, meta = self.server.request("POST", f"/api/comment/{vid}", {"name": "Ana", "text": "Subí la música", "t": 1.5,
                                                                            "out": 3, "draw": [], "pin": {"x": 0.5, "y": 0.25},
-                                                                           "verdict": "mal"})
+                                                                           "verdict": "bad"})
         self.assertEqual(status, 200, meta)
         [saved] = meta["comments"]
         self.assertEqual((saved["text"], saved["t"], saved["out"], saved["pin"], saved["verdict"]),
-                         ("Subí la música", 1.5, 3, {"x": 0.5, "y": 0.25}, "mal"))
+                         ("Subí la música", 1.5, 3, {"x": 0.5, "y": 0.25}, "bad"))
         cid = saved["id"]
         status, meta = self.server.request("POST", f"/api/reply/{vid}", {"cid": cid, "name": "Guido", "text": "Listo"})
         self.assertEqual((status, meta["comments"][0]["replies"][0]["text"]), (200, "Listo"), meta)
@@ -224,8 +226,8 @@ class FeliaPromisesTests(unittest.TestCase):
                                                                             "t": 1.5, "out": None, "draw": [], "pin": None,
                                                                             "verdict": None})
         self.assertEqual((status, meta["comments"][0]["text"], meta["comments"][0]["out"]), (200, "Más corto", None), meta)
-        status, meta = self.server.request("PATCH", f"/api/meta/{vid}", {"ajustes": {"com": False}})
-        self.assertEqual((status, meta["ajustes"]), (200, {"tx": True, "com": False, "dl": True}), meta)
+        status, meta = self.server.request("PATCH", f"/api/meta/{vid}", {"settings": {"com": False}})
+        self.assertEqual((status, meta["settings"]), (200, {"tx": True, "com": False, "dl": True}), meta)
         status, meta = self.server.request("DELETE", f"/api/comment/{vid}?cid={cid}")
         self.assertEqual((status, meta["comments"]), (200, []), meta)
 
@@ -233,22 +235,22 @@ class FeliaPromisesTests(unittest.TestCase):
         """While Claude atento has the video («Hacer de nuevo con Claude atento» on the video page), its status does
         not change: PATCH /api/meta answers 409 with the message the page shows next to «No se pudo guardar el estado.»"""
         vid = self.new_video("Lo tiene Claude")
-        status, attentive = self.server.request("PUT", "/api/atento", {"prendido": True})
+        status, attentive = self.server.request("PUT", "/api/watch", {"enabled": True})
         self.assertEqual(status, 200, attentive)
         try:
-            status, attentive = self.server.request("POST", "/api/atento/pedir", {"vid": vid})
-            self.assertEqual((status, attentive["videos"][vid]["estado"]), (200, "pedido"), attentive)
+            status, attentive = self.server.request("POST", "/api/watch/request", {"vid": vid})
+            self.assertEqual((status, attentive["videos"][vid]["state"]), (200, "requested"), attentive)
 
-            status, answer = self.server.request("PATCH", f"/api/meta/{vid}", {"status": "aprobado"})
+            status, answer = self.server.request("PATCH", f"/api/meta/{vid}", {"status": "approved"})
 
             self.assertEqual(status, 409, answer)
             self.assertIn("Claude está corrigiendo este video", answer["error"],
                           "ERROR: el 409 no dice por qué. POR QUÉ: la página del video muestra este mensaje. CÓMO: "
                           "revisá statusLockedReply en felia/web/public/_worker.js.")
             status, meta = self.server.request("GET", f"/api/meta/{vid}")
-            self.assertEqual(meta["status"], "hacer de nuevo")
+            self.assertEqual(meta["status"], "redo")
         finally:
-            self.server.request("PUT", "/api/atento", {"prendido": False})   # drops the «pedido» ones
+            self.server.request("PUT", "/api/watch", {"enabled": False})   # drops the «requested» ones
 
     def test_the_migrated_routes_get_the_solid_app_and_the_rest_keep_their_old_page(self):
         """While the pages move to Solid: the routes of web/public/app-routes.json get the app (felia-app.html) with
@@ -295,14 +297,14 @@ class FeliaPromisesTests(unittest.TestCase):
             self.assertIn(text, bundle, f"ERROR: la app compilada no trae «{text}». CÓMO: revisá web/src/app/routes/scale.")
 
         # the page creates a project («+ Nuevo proyecto»), which waits for Claude, and lists it
-        status, created = self.server.request("POST", "/api/escala", {"nombre": "Escala de prueba", "grupo": "clientes", "desde": "escala"})
+        status, created = self.server.request("POST", "/api/scale", {"nombre": "Escala de prueba", "grupo": "clientes", "desde": "escala"})
         self.assertEqual(status, 200, created)
         board_id = created["id"]
-        status, projects = self.server.request("GET", "/api/escala")
+        status, projects = self.server.request("GET", "/api/scale")
         self.assertEqual(status, 200, projects)
         row = next(project for project in projects if project["id"] == board_id)
         self.assertEqual((row["grupo"], row["pedido"], row["fuentes"]), ("clientes", "esperando", 0))
-        status, changed = self.server.request("PATCH", f"/api/escala/{board_id}", {"oculto": True, "nombre": "Escala renombrada"})
+        status, changed = self.server.request("PATCH", f"/api/scale/{board_id}", {"oculto": True, "nombre": "Escala renombrada"})
         self.assertEqual(status, 200, changed)
         self.assertEqual((changed["tablero"]["nombre"], changed["tablero"]["oculto"]), ("Escala renombrada", True))
 
@@ -313,47 +315,47 @@ class FeliaPromisesTests(unittest.TestCase):
                               "partes": [{"id": "H1", "tipo": "hook", "t": [0, 3], "d": 3, "texto": "Hola", "play": {"A": [0, 3]}},
                                          {"id": "CTA1", "tipo": "cta", "t": [3, 6], "d": 3, "texto": "Comentá", "play": {"A": [3, 6]}}]}],
                  "videos": [], "armador": True}
-        status, body = self.server.request("PUT", f"/api/escala/{board_id}", sheet)
+        status, body = self.server.request("PUT", f"/api/scale/{board_id}", sheet)
         self.assertEqual(status, 200, body)
-        status, body = self.server.request("POST", f"/api/escala/{board_id}/render", {"fuente": "f1", "piezas": ["H1", "CTA1"], "estilo": ""})
+        status, body = self.server.request("POST", f"/api/scale/{board_id}/render", {"fuente": "f1", "piezas": ["H1", "CTA1"], "estilo": ""})
         self.assertEqual(status, 200, body)
         job = body["trabajo"]
         self.assertEqual((job["piezas"], job["estado"], job["estilo"]), (["H1", "CTA1"], "pendiente", ""))
-        status, queue = self.server.request("GET", f"/api/escala/{board_id}/render")
+        status, queue = self.server.request("GET", f"/api/scale/{board_id}/render")
         self.assertEqual(status, 200, queue)
         self.assertEqual([t["id"] for t in queue["trabajos"]], [job["id"]], "ERROR: el pedido no aparece en la cola que lee "
-                         "la página. POR QUÉ: la fila «Renderizando» sale de GET /api/escala/<id>/render. CÓMO: revisá "
+                         "la página. POR QUÉ: la fila «Renderizando» sale de GET /api/scale/<id>/render. CÓMO: revisá "
                          "scaleRenderRoute en felia/web/public/_worker.js.")
-        status, helper = self.server.request("GET", "/api/ayudante-escala")
-        self.assertEqual((status, helper), (200, {"vivo": False}))   # without the helper the page shows «Espera a Claude»
+        status, helper = self.server.request("GET", "/api/scale-helper")
+        self.assertEqual((status, helper), (200, {"alive": False}))   # without the helper the page shows «Espera a Claude»
 
         # a variant with a note waits for Claude (the page sends its steps)
-        status, body = self.server.request("POST", f"/api/escala/{board_id}/render",
+        status, body = self.server.request("POST", f"/api/scale/{board_id}/render",
                                            {"fuente": "f1", "piezas": ["H1", "CTA1"], "pasos": [{"id": "H1", "nota": "más rápido"}, {"id": "CTA1"}]})
         self.assertEqual(status, 200, body)
         self.assertEqual((body["trabajo"]["estado"], body["trabajo"]["aMano"]), ("aclaude", ["notas"]))
 
         # Claude takes it and leaves the video: the row says «Revisar →»; the page can retry and discard
-        status, _ = self.server.request("POST", f"/api/escala/{board_id}/render/{job['id']}/tomar", {"motor": "Claude"})
+        status, _ = self.server.request("POST", f"/api/scale/{board_id}/render/{job['id']}/claim", {"motor": "Claude"})
         self.assertEqual(status, 200)
-        status, body = self.server.request("POST", f"/api/escala/{board_id}/render/{job['id']}/listo", {"vid": vid})
+        status, body = self.server.request("POST", f"/api/scale/{board_id}/render/{job['id']}/done", {"vid": vid})
         self.assertEqual((status, body["trabajo"]["estado"], body["trabajo"]["vid"]), (200, "revisar", vid))
-        status, body = self.server.request("POST", f"/api/escala/{board_id}/render/{job['id']}/borrar")
+        status, body = self.server.request("POST", f"/api/scale/{board_id}/render/{job['id']}/delete")
         self.assertEqual((status, body), (200, {"trabajo": None}))
 
         # the errors the page shows as they come
-        status, body = self.server.request("POST", f"/api/escala/{board_id}/render", {"fuente": "f1", "piezas": ["H9"]})
+        status, body = self.server.request("POST", f"/api/scale/{board_id}/render", {"fuente": "f1", "piezas": ["H9"]})
         self.assertEqual(status, 400)
         self.assertEqual(body["error"], "La pieza H9 no existe en este tablero")
-        status, body = self.server.request("GET", "/api/escala/no-existe-este")
+        status, body = self.server.request("GET", "/api/scale/no-existe-este")
         self.assertEqual(status, 404, body)
-        status, body = self.server.request("DELETE", f"/api/escala/{board_id}")
+        status, body = self.server.request("DELETE", f"/api/scale/{board_id}")
         self.assertEqual((status, body["ok"]), (200, True))
 
     def upload_hidden_image(self):
-        """A slide or capture the way the Studio uploads it: hidden (`oculto=1`), so the library does not list it."""
+        """A slide or capture the way the Studio uploads it: hidden (`hidden=1`), so the library does not list it."""
         capture = os.urandom(5).hex()
-        status, opened = self.server.request("POST", f"/api/upload/open?vid={capture}&type=image%2Fjpeg&oculto=1", {})
+        status, opened = self.server.request("POST", f"/api/upload/open?vid={capture}&type=image%2Fjpeg&hidden=1", {})
         self.assertEqual(status, 200, opened)
         request = urllib.request.Request(f"http://127.0.0.1:{self.server.port}/api/upload/part?vid={capture}"
                                          f"&uploadId={opened['uploadId']}&n=1", data=b"\xff\xd8 no es una foto",
@@ -390,20 +392,20 @@ class FeliaPromisesTests(unittest.TestCase):
         slides = [self.upload_hidden_image(), self.upload_hidden_image()]
         _, library = self.server.request("GET", "/api/videos")
         self.assertFalse({row["vid"] for row in library} & set(slides), "ERROR: las placas del Estudio aparecen en la "
-                         "biblioteca. POR QUÉ: se suben ocultas. CÓMO: revisá oculto=1 en /api/upload/open.")
-        status, created = self.server.request("POST", "/api/est/piezas", {"pieza": {
+                         "biblioteca. POR QUÉ: se suben ocultas. CÓMO: revisá hidden=1 en /api/upload/open.")
+        status, created = self.server.request("POST", "/api/studio/pieces", {"pieza": {
             "tipo": "carrusel", "titulo": "Carrusel de la prueba", "fecha": "2026-11-29",
             "placas": [{"archivo": slide, "mime": "image/jpeg"} for slide in slides]}})
         self.assertEqual(status, 200, created)
         eid = created["pieza"]["id"]
-        status, listing = self.server.request("GET", "/api/est/piezas")
+        status, listing = self.server.request("GET", "/api/studio/pieces")
         self.assertEqual(status, 200, listing)
         row = next(piece for piece in listing["piezas"] if piece["id"] == eid)
         self.assertEqual((row["tipo"], row["estado"], row["version"], row["n"], row["portada"]),
                          ("carrusel", "revisar", 1, 2, slides[0]))
 
         mark = {"tool": "text", "color": "#EF4444", "x1": 0.25, "y1": 0.5, "x2": 0.25, "y2": 0.5, "text": "más grande"}
-        status, body = self.server.request("POST", f"/api/est/pieza/{eid}/comentario",
+        status, body = self.server.request("POST", f"/api/studio/piece/{eid}/comment",
                                            {"placa": 2, "text": "El título, más grande", "draw": [mark], "name": "Guido"})
         self.assertEqual(status, 200, body)
         [comment] = body["pieza"]["comentarios"]
@@ -411,32 +413,32 @@ class FeliaPromisesTests(unittest.TestCase):
                          (2, 1, "El título, más grande", "Guido", False))
         self.assertEqual(comment["draw"], [mark], "ERROR: la marca del comentario no vuelve igual. POR QUÉ: la página "
                          "la vuelve a dibujar sobre la placa. CÓMO: revisá studioStrokes en _worker.js.")
-        status, body = self.server.request("POST", f"/api/est/pieza/{eid}/comentario",
+        status, body = self.server.request("POST", f"/api/studio/piece/{eid}/comment",
                                            {"placa": 1, "text": "", "draw": [], "name": "Guido"})
         self.assertEqual((status, body.get("error")), (400, "Escribí algo o marcá la placa"), body)
 
         for change in ("hacer_de_nuevo", "aprobado", "revisar", "rechazado"):
             with self.subTest(estado=change):
-                status, body = self.server.request("PATCH", f"/api/est/pieza/{eid}", {"estado": change})
+                status, body = self.server.request("PATCH", f"/api/studio/piece/{eid}", {"estado": change})
                 self.assertEqual((status, body["pieza"]["estado"]), (200, change), body)
-                _, listing = self.server.request("GET", "/api/est/piezas")
+                _, listing = self.server.request("GET", "/api/studio/pieces")
                 self.assertEqual(next(piece for piece in listing["piezas"] if piece["id"] == eid)["estado"], change)
-        status, body = self.server.request("PATCH", f"/api/est/pieza/{eid}", {"estado": "listo"})
+        status, body = self.server.request("PATCH", f"/api/studio/piece/{eid}", {"estado": "listo"})
         self.assertEqual(status, 400, body)
         self.assertIn("hacer_de_nuevo", body["error"])
 
-        status, body = self.server.request("DELETE", f"/api/est/pieza/{eid}/comentario?cid={comment['id']}")
+        status, body = self.server.request("DELETE", f"/api/studio/piece/{eid}/comment?cid={comment['id']}")
         self.assertEqual((status, body["pieza"]["comentarios"]), (200, []), body)
 
-        status, body = self.server.request("POST", f"/api/est/pieza/{eid}/version",   # what studio.py sends after redoing
+        status, body = self.server.request("POST", f"/api/studio/piece/{eid}/version",   # what studio.py sends after redoing
                                            {"placas": [{"archivo": slides[1], "mime": "image/jpeg"}], "cambio": "Una sola placa"})
         self.assertEqual((status, body["pieza"]["version"], body["pieza"]["estado"]), (200, 2, "revisar"), body)
-        status, body = self.server.request("POST", f"/api/est/pieza/{eid}/volver", {"version": 1})
+        status, body = self.server.request("POST", f"/api/studio/piece/{eid}/revert", {"version": 1})
         self.assertEqual(status, 200, body)
         self.assertEqual((body["pieza"]["version"], [slide["archivo"] for slide in body["pieza"]["placas"]]), (3, slides))
         self.assertEqual(sorted({version["version"] for version in body["pieza"]["versiones"]}), [1, 2, 3])
 
-        status, body = self.server.request("GET", "/api/est/pieza/e0000000000")
+        status, body = self.server.request("GET", "/api/studio/piece/e0000000000")
         self.assertEqual((status, body.get("error")), (404, "Esa pieza no existe"), body)
 
     def test_the_library_is_the_solid_app_and_its_actions_reach_felia(self):
@@ -475,27 +477,27 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertEqual(self.library_row(vid).get("folder"), folder["id"])
 
         status, body = self.server.request("POST", "/api/videos/bulk", {"vids": [vid], "action": "delete", "value": None})
-        self.assertEqual((status, body.get("papelera")), (200, True), body)
+        self.assertEqual((status, body.get("trashed")), (200, True), body)
         _, rows = self.server.request("GET", "/api/videos")
         self.assertNotIn(vid, [row["vid"] for row in rows])
-        _, trash = self.server.request("GET", "/api/papelera")
+        _, trash = self.server.request("GET", "/api/trash")
         self.assertIn(vid, [row["vid"] for row in trash["videos"]])
         status, body = self.server.request("POST", "/api/videos/bulk", {"vids": [vid], "action": "restore", "value": None})
         self.assertEqual(status, 200, body)
         self.assertEqual(self.library_row(vid).get("folder"), folder["id"])
 
-        status, body = self.server.request("PUT", "/api/atento", {"prendido": True})
+        status, body = self.server.request("PUT", "/api/watch", {"enabled": True})
         self.assertEqual(status, 200, body)
         try:
-            status, body = self.server.request("POST", "/api/atento/pedir", {"vid": vid})
+            status, body = self.server.request("POST", "/api/watch/request", {"vid": vid})
             self.assertEqual(status, 200, body)
-            status, body = self.server.request("POST", "/api/videos/bulk", {"vids": [vid], "action": "status", "value": "aprobado"})
+            status, body = self.server.request("POST", "/api/videos/bulk", {"vids": [vid], "action": "status", "value": "approved"})
             self.assertEqual(status, 409, body)
             self.assertIn("Claude está corrigiendo", body.get("error", ""), "ERROR: el 409 no trae el motivo para la "
                           "persona. POR QUÉ: la biblioteca lo muestra tal cual. CÓMO: revisá statusLockedReply en _worker.js.")
-            self.assertEqual(body.get("ocupados"), [vid])
+            self.assertEqual(body.get("busy"), [vid])
         finally:
-            self.server.request("PUT", "/api/atento", {"prendido": False})
+            self.server.request("PUT", "/api/watch", {"enabled": False})
 
     def test_the_removed_links_and_youtube_features_are_gone(self):
         """Links and YouTube were removed from Felia: their API routes answer 404 and no page offers them."""
@@ -514,6 +516,16 @@ class FeliaPromisesTests(unittest.TestCase):
                 self.assertNotIn("/enlaces", page)
                 self.assertNotIn("/youtube", page)
 
+    def test_the_old_spanish_routes_are_gone(self):
+        """Schema 2 (29/11/2026): the API speaks English only; an old route answers 404, it never keeps working beside the new one."""
+        for path in ("/api/atento", "/api/atento/escuchar", "/api/escala", "/api/ayudante-escala", "/api/estilos", "/api/estados",
+                     "/api/papelera", "/api/pre", f"/api/pre/guiones/{SCRIPT_ID}", "/api/est/piezas"):
+            with self.subTest(path=path):
+                status, body = self.server.request("GET", path)
+                self.assertEqual(status, 404, f"ERROR: {path} sigue respondiendo ({body}). POR QUÉ: sin compatibilidad "
+                                              "hacia atrás, la ruta vieja no convive con la nueva. CÓMO: borrala de "
+                                              "felia/web/public/_worker.js y usá la de inglés.")
+
     def test_simultaneous_comments_are_all_kept(self):
         """README: «Nada se pisa»: comments arriving at once from the computer, the phone and Claude."""
         vid = self.new_video("Comentarios a la vez")
@@ -531,12 +543,12 @@ class FeliaPromisesTests(unittest.TestCase):
         """README: «Papelera de 30 días»: deleting is not forever."""
         vid = self.new_video("Para la papelera")
         status, body = self.server.request("DELETE", f"/api/videos/{vid}")
-        self.assertEqual((status, body.get("papelera"), body.get("dias")), (200, True, 30), body)
-        _, trash = self.server.request("GET", "/api/papelera")
+        self.assertEqual((status, body.get("trashed"), body.get("days")), (200, True, 30), body)
+        _, trash = self.server.request("GET", "/api/trash")
         self.assertIn(vid, json.dumps(trash))
         status, body = self.server.request("POST", "/api/videos/bulk", {"action": "restore", "vids": [vid]})
         self.assertEqual((status, body.get("n")), (200, 1), body)
-        _, trash = self.server.request("GET", "/api/papelera")
+        _, trash = self.server.request("GET", "/api/trash")
         self.assertNotIn(vid, json.dumps(trash))
 
     def test_guiones_is_the_solid_app_and_its_changes_reach_felia(self):
@@ -557,44 +569,44 @@ class FeliaPromisesTests(unittest.TestCase):
 
         script = {"titulo": "Guion de la app", "ganchos": [{"dice": "Arranco fuerte"}], "partes": [{"texto": "Una línea"}],
                   "cierre": "¿Y vos?", "segundos": 30}
-        status, created = self.server.request("PUT", f"/api/pre/guiones/{SCRIPT_ID}", script)
+        status, created = self.server.request("PUT", f"/api/preproduction/scripts/{SCRIPT_ID}", script)
         self.assertEqual(status, 200, created)
-        status, listed = self.server.request("GET", "/api/pre")
+        status, listed = self.server.request("GET", "/api/preproduction")
         self.assertEqual(status, 200, listed)
         row = next(row for row in listed["guiones"] if row["id"] == SCRIPT_ID)
         self.assertEqual((row["estado"], row["segundos"], row["ganchos"]), ("por grabar", 30, 1), row)
 
-        status, recorded = self.server.request("POST", f"/api/pre/guiones/{SCRIPT_ID}", {"estado": "grabado", "editado_base": created["editado"]})
+        status, recorded = self.server.request("POST", f"/api/preproduction/scripts/{SCRIPT_ID}", {"estado": "grabado", "editado_base": created["editado"]})
         self.assertEqual((status, recorded.get("estado")), (200, "grabado"), recorded)
-        _, listed = self.server.request("GET", "/api/pre")
+        _, listed = self.server.request("GET", "/api/preproduction")
         self.assertEqual(next(row for row in listed["guiones"] if row["id"] == SCRIPT_ID)["estado"], "grabado",
-                         "ERROR: «Ya lo grabé» no llega a la lista. POR QUÉ: la lista de Guiones lee /api/pre. "
+                         "ERROR: «Ya lo grabé» no llega a la lista. POR QUÉ: la lista de Guiones lee /api/preproduction. "
                          "CÓMO: revisá preApplyEdit y preSummary en _worker.js.")
-        status, edited = self.server.request("POST", f"/api/pre/guiones/{SCRIPT_ID}", {
+        status, edited = self.server.request("POST", f"/api/preproduction/scripts/{SCRIPT_ID}", {
             "gancho": "Arranco <em>más</em> fuerte", "partes": ["Una línea cambiada"], "cierre": "¿Y vos?",
             "variantes": [{"dice": "Otro gancho"}], "estado": "por grabar", "editado_base": recorded["editado"]})
         self.assertEqual(status, 200, edited)
         self.assertEqual((edited["ganchos"][0]["dice"], edited["partes"][0]["texto"], edited["variantes"][0]["dice"], edited["estado"]),
                          ("Arranco <em>más</em> fuerte", "Una línea cambiada", "Otro gancho", "por grabar"), edited)
 
-        status, deleted = self.server.request("POST", "/api/pre/borrar", {"ids": [SCRIPT_ID]})
+        status, deleted = self.server.request("POST", "/api/preproduction/delete", {"ids": [SCRIPT_ID]})
         self.assertEqual((status, deleted.get("borrados")), (200, 1), deleted)
         self.assertNotIn(SCRIPT_ID, [row["id"] for row in deleted["guiones"]])
-        status, restored = self.server.request("POST", "/api/pre/restaurar", {"ids": [SCRIPT_ID]})
+        status, restored = self.server.request("POST", "/api/preproduction/restore", {"ids": [SCRIPT_ID]})
         self.assertEqual((status, restored.get("restaurados")), (200, 1), restored)
         self.assertIn(SCRIPT_ID, [row["id"] for row in restored["guiones"]])
 
     def test_a_script_edited_in_the_meantime_is_not_overwritten(self):
         """README: «Guiones sin pisotones»: if Claude saved in the meantime, the page gets 409 with the current version."""
         script = {"titulo": "Guion de prueba", "ganchos": [{"dice": "Esto cambia todo"}], "partes": [{"texto": "Primera parte"}]}
-        status, created = self.server.request("PUT", f"/api/pre/guiones/{SCRIPT_ID}", script)
+        status, created = self.server.request("PUT", f"/api/preproduction/scripts/{SCRIPT_ID}", script)
         self.assertEqual(status, 200, created)
         page_base = created["editado"]   # what the page had when it opened the script
 
-        status, claude_edit = self.server.request("POST", f"/api/pre/guiones/{SCRIPT_ID}", {"partes": ["Lo corrigió Claude"], "editado_base": page_base})
+        status, claude_edit = self.server.request("POST", f"/api/preproduction/scripts/{SCRIPT_ID}", {"partes": ["Lo corrigió Claude"], "editado_base": page_base})
         self.assertEqual(status, 200, claude_edit)
         time.sleep(0.01)
-        status, conflict = self.server.request("POST", f"/api/pre/guiones/{SCRIPT_ID}", {"partes": ["Lo pisaría la página"], "editado_base": page_base - 60})
+        status, conflict = self.server.request("POST", f"/api/preproduction/scripts/{SCRIPT_ID}", {"partes": ["Lo pisaría la página"], "editado_base": page_base - 60})
         self.assertEqual(status, 409, conflict)
         self.assertTrue(conflict.get("conflicto"))
         self.assertEqual(conflict["guion"]["partes"][0]["texto"], "Lo corrigió Claude")
@@ -625,10 +637,10 @@ class FeliaPromisesTests(unittest.TestCase):
         status, _ = self.server.request("POST", f"/api/comment/{vid}", {"name": "Guido", "text": "esto no se pierde", "t": 1})
         self.assertEqual(status, 200)
         [saved_comment] = self.comments_of(vid)
-        backups = os.path.join(self.workspace, "respaldos")
+        backups = os.path.join(self.workspace, "backups")
         backup_folder, manifest = backup.create(self.server.data_folder, backups, reason="test")
         meta_key = f"m/{vid}.json"
-        self.assertIn(meta_key, [item["clave"] for item in manifest["objetos"]])
+        self.assertIn(meta_key, [item["key"] for item in manifest["objects"]])
 
         status, _ = self.server.request("DELETE", f"/api/comment/{vid}?cid={saved_comment['id']}")
         self.assertEqual(status, 200)
@@ -639,44 +651,6 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertEqual(restored, [meta_key])
         self.server.start()
         self.assertEqual([comment["text"] for comment in self.comments_of(vid)], ["esto no se pierde"])
-
-    def test_zz_b_reactions_saved_before_are_not_returned(self):
-        """The reactions already saved in a video (before they were removed) stay in its meta file, but Felia neither
-        returns them when reading the video nor after changing it. Runs last: it stops and starts the test Felia."""
-        vid = self.new_video("Con reacciones viejas")
-        listed_vid = self.new_video_with_file("En la biblioteca desde antes")
-        self.library_row(listed_vid)   # leaves its row in the library summary (i/resumen.json)
-        backups = os.path.join(self.workspace, "respaldos-reacciones")
-        backup_folder, _ = backup.create(self.server.data_folder, backups, reason="test")
-        summary_file = os.path.join(backup_folder, "i", "resumen.json")
-        with open(summary_file, encoding="utf-8") as file:
-            summary = json.load(file)
-        summary[listed_vid]["fila"]["reactions"] = 3   # a row saved while the library still counted reactions
-        with open(summary_file, "w", encoding="utf-8") as file:
-            json.dump(summary, file)
-        meta_key = f"m/{vid}.json"
-        meta_file = os.path.join(backup_folder, *meta_key.split("/"))
-        with open(meta_file, encoding="utf-8") as file:
-            old_meta = json.load(file)
-        old_meta.update(reactions={"👏": 2}, rx=[{"e": "👏", "t": 1}, {"e": "👏", "t": 2}])
-        with open(meta_file, "w", encoding="utf-8") as file:
-            json.dump(old_meta, file)
-        self.server.stop()   # restoring needs Felia off: another wrangler in the same folder breaks its build
-        backup.restore(backup_folder, [meta_key, "i/resumen.json"], felia_dir=self.server.folder, data_dir=self.server.data_folder)
-        self.server.start()
-
-        self.assertNotIn("reactions", self.library_row(listed_vid), "ERROR: la biblioteca devuelve el conteo de "
-                         "reacciones de una fila guardada antes. POR QUÉ: las reacciones se sacaron. CÓMO: descartalo al "
-                         "leer i/resumen.json en librarySummary (felia/web/public/_worker.js).")
-        status, meta = self.server.request("GET", f"/api/meta/{vid}")
-        self.assertEqual(status, 200, meta)
-        status, after_comment = self.server.request("POST", f"/api/comment/{vid}", {"name": "Guido", "text": "hola", "t": 1})
-        self.assertEqual(status, 200, after_comment)
-        for answer in (meta, after_comment):
-            self.assertNotIn("reactions", answer, "ERROR: Felia devuelve las reacciones viejas de un video. POR QUÉ: "
-                                                  "las reacciones se sacaron. CÓMO: descartalas al leer la meta en "
-                                                  "felia/web/public/_worker.js.")
-            self.assertNotIn("rx", answer)
 
     # ---- Felia Lite (29/11/2026): the phone's version lives in the Solid app ----
     def test_lite_routes_get_the_solid_app_with_its_title(self):
@@ -690,7 +664,7 @@ class FeliaPromisesTests(unittest.TestCase):
                               "en felia/web/public/app-routes.json.")
                 self.assertIn("<title>Felia Lite | Felia</title>", page)
                 self.assertTrue(page.startswith('<!doctype html><html lang="es"><head><script>window.FELIA_LOCAL=1;'),
-                                "ERROR: Lite no trae el script local (felia_token=local). POR QUÉ: sin él el celu ve "
+                                "ERROR: Lite no trae el script local (auth_token=local). POR QUÉ: sin él el celu ve "
                                 "la pantalla de entrar. CÓMO: serveApp inyecta localJs() en felia/web/public/_worker.js.")
         _, _, script = self.server.fetch_text("/felia-app/felia-app.js")
         for text in ("Leer mientras grabo", "Comentar en", "Seleccionar varios"):
@@ -703,37 +677,37 @@ class FeliaPromisesTests(unittest.TestCase):
     def test_lite_comment_reaches_the_computer_with_its_verdict_drawing_and_range(self):
         """What Lite sends when commenting (reel-page.tsx) is what the computer and Claude read back."""
         vid = self.new_video("Reel comentado desde el celu")
-        body = {"name": "Guido", "text": "Cortá antes del gancho", "t": 2.4, "out": 4.1, "pin": None, "verdict": "mal",
+        body = {"name": "Guido", "text": "Cortá antes del gancho", "t": 2.4, "out": 4.1, "pin": None, "verdict": "bad",
                 "draw": [{"tool": "rect", "color": "#EF4444", "x1": 0.1, "y1": 0.2, "x2": 0.5, "y2": 0.6}]}
         status, meta = self.server.request("POST", f"/api/comment/{vid}", body)
         self.assertEqual(status, 200, meta)
         saved = meta["comments"][-1]
-        self.assertEqual((saved["text"], saved["t"], saved["out"], saved["verdict"]), ("Cortá antes del gancho", 2.4, 4.1, "mal"))
+        self.assertEqual((saved["text"], saved["t"], saved["out"], saved["verdict"]), ("Cortá antes del gancho", 2.4, 4.1, "bad"))
         self.assertEqual(saved["draw"][0]["tool"], "rect")
         feedback = self.comments_of(vid)[-1]
-        self.assertEqual((feedback["verdict"], feedback["drawings"], feedback["when"]["from_s"]), ("mal", ["rect"], 2.4),
+        self.assertEqual((feedback["verdict"], feedback["drawings"], feedback["when"]["from_s"]), ("bad", ["rect"], 2.4),
                          "ERROR: el comentario del celu no llega igual a /api/feedback (lo que lee Claude). CÓMO: "
                          "revisá el cuerpo que arma comment() en felia/web/src/app/routes/lite/reel-page.tsx.")
 
     def test_lite_status_is_locked_with_409_while_claude_has_the_video(self):
-        """Lite locks its status menu reading GET /api/atento → videos[vid].estado (busyVideoIds) and shows the 409's reason."""
+        """Lite locks its status menu reading GET /api/watch → videos[vid].state (busyVideoIds) and shows the 409's reason."""
         vid = self.new_video("Reel que Claude corrige")
-        status, body = self.server.request("PUT", "/api/atento", {"prendido": True})
+        status, body = self.server.request("PUT", "/api/watch", {"enabled": True})
         self.assertEqual(status, 200, body)
-        status, body = self.server.request("POST", "/api/atento/pedir", {"vid": vid})
+        status, body = self.server.request("POST", "/api/watch/request", {"vid": vid})
         self.assertEqual(status, 200, body)
         try:
-            _, attentive = self.server.request("GET", "/api/atento")
-            self.assertIn((attentive.get("videos") or {}).get(vid, {}).get("estado"), ("pedido", "trabajando"),
-                          "ERROR: /api/atento no dice que Claude tiene el video. POR QUÉ: Lite bloquea el estado con "
-                          "busyVideoIds(videos[vid].estado). CÓMO: revisá videoAttentiveStates en _worker.js.")
-            status, answer = self.server.request("PATCH", f"/api/meta/{vid}", {"status": "aprobado"})
+            _, attentive = self.server.request("GET", "/api/watch")
+            self.assertIn((attentive.get("videos") or {}).get(vid, {}).get("state"), ("requested", "working"),
+                          "ERROR: /api/watch no dice que Claude tiene el video. POR QUÉ: Lite bloquea el estado con "
+                          "busyVideoIds(videos[vid].state). CÓMO: revisá videoAttentiveStates en _worker.js.")
+            status, answer = self.server.request("PATCH", f"/api/meta/{vid}", {"status": "approved"})
             self.assertEqual(status, 409, answer)
             self.assertIn("Claude está corrigiendo este video", answer.get("error", ""),
                           "ERROR: el 409 no trae el motivo. POR QUÉ: Lite lo muestra en el aviso (reasonOf). CÓMO: "
                           "statusLockedReply en _worker.js.")
         finally:
-            self.server.request("PUT", "/api/atento", {"prendido": False})
+            self.server.request("PUT", "/api/watch", {"enabled": False})
 
 
 @unittest.skipIf(wrangler_missing_reason(), wrangler_missing_reason() or "")
@@ -781,9 +755,9 @@ class FeliaPhoneDoorTests(unittest.TestCase):
 
     def test_the_phone_enters_with_the_code_and_lands_on_lite_in_the_app(self):
         status, headers, _ = self.through_door("GET", "/lite")
-        self.assertEqual((status, headers.get("location")), (302, "/celu"), "ERROR: sin la cookie del celu, /lite no "
+        self.assertEqual((status, headers.get("location")), (302, "/phone"), "ERROR: sin la cookie del celu, /lite no "
                          "manda a poner el código. CÓMO: revisá handle_request en tools/phone.py.")
-        status, headers, _ = self.through_door("POST", "/celu", {"codigo": self.gate.conf["codigo"]})
+        status, headers, _ = self.through_door("POST", "/phone", {"code": self.gate.conf["code"]})
         self.assertEqual(status, 200)
         cookie = headers["set-cookie"].split(";", 1)[0]
         self.assertTrue(cookie.startswith(f"{self.phone.COOKIE_NAME}="))
@@ -797,7 +771,7 @@ class FeliaPhoneDoorTests(unittest.TestCase):
         self.assertIn("window.FELIA_LOCAL=1", page)
         status, _, script = self.through_door("GET", "/felia-app/felia-app.js", cookie=cookie)
         self.assertEqual(status, 200, "ERROR: el celu no puede bajar el script de la app. CÓMO: la puerta pasa todo "
-                                      "lo que no es /celu a Felia (forward en tools/phone.py).")
+                                      "lo que no es /phone a Felia (forward en tools/phone.py).")
 
         status, body = self.server.request("POST", "/api/upload/start", {"title": "Desde el celu", "type": "video/mp4"})
         vid = body["vid"]
@@ -809,8 +783,147 @@ class FeliaPhoneDoorTests(unittest.TestCase):
         self.assertEqual(status, 200, comment)
 
         status, _, manifest = self.through_door("GET", "/lite.webmanifest", cookie=cookie)
-        self.assertEqual(json.loads(manifest)["start_url"], f"/lite#c={self.gate.conf['codigo']}",
+        self.assertEqual(json.loads(manifest)["start_url"], f"/lite#c={self.gate.conf['code']}",
                          "ERROR: el ícono de inicio del celu no arranca en Lite con el código. CÓMO: manifest() en tools/phone.py.")
+
+    def test_the_old_cookie_becomes_the_new_one(self):
+        old_cookie = f"{self.phone.LEGACY_COOKIE_NAME}={self.gate.conf['session_token']}"
+        status, headers, _ = self.through_door("GET", "/lite", cookie=old_cookie)
+        self.assertEqual((status, headers.get("location")), (302, "/lite"), "ERROR: el celu con la cookie vieja no vuelve a la "
+                         "misma página. CÓMO: revisá session_headers y handle_request en tools/phone.py.")
+        self.assertIn(f"{self.phone.COOKIE_NAME}={self.gate.conf['session_token']}", headers.get("set-cookie", ""))
+        status, _, page = self.through_door("GET", "/lite", cookie=f"{self.phone.COOKIE_NAME}={self.gate.conf['session_token']}")
+        self.assertEqual(status, 200, page[:200])
+        status, headers, _ = self.through_door("GET", "/lite", cookie=f"{self.phone.LEGACY_COOKIE_NAME}=otra-cosa")
+        self.assertEqual((status, headers.get("location")), (302, "/phone"))
+
+
+LEGACY_BUCKET = "doom-videos"
+LEGACY_VID = "a1b2c3d4e5"
+LEGACY_BOARD = "tienda-1a2b"
+
+
+def put_legacy_objects(felia_dir, objects):
+    """Writes `objects` ({key: (bytes, content type)}) with wrangler into a schema 1 store: felia/datos, bucket doom-videos.
+
+    It is the store an older Felia left (the same miniflare files), made with the real wrangler and not by hand."""
+    legacy_config = os.path.join(felia_dir, "legacy-wrangler")
+    os.makedirs(legacy_config, exist_ok=True)
+    with open(os.path.join(felia_dir, "wrangler.toml"), encoding="utf-8") as handle:
+        config = handle.read().replace(f'bucket_name = "{data_migration.BUCKET}"', f'bucket_name = "{LEGACY_BUCKET}"')
+    with open(os.path.join(legacy_config, "wrangler.toml"), "w", encoding="utf-8") as handle:
+        handle.write(config)
+    files = os.path.join(legacy_config, "files")
+    os.makedirs(files, exist_ok=True)
+    for number, (key, (data, content_type)) in enumerate(objects.items()):
+        path = os.path.join(files, str(number))
+        with open(path, "wb") as handle:
+            handle.write(data)
+        result = subprocess.run(ff.wrangler("r2", "object", "put", f"{LEGACY_BUCKET}/{key}", "--file", path, "--content-type", content_type,
+                                            "--local", "--persist-to", os.path.join(felia_dir, data_migration.LEGACY_DATA_FOLDER)),
+                                cwd=legacy_config, env=ff.environment(), capture_output=True, text=True, errors="replace")
+        if result.returncode != 0:
+            raise RuntimeError(f"put_legacy_objects: wrangler no pudo escribir {key} (salida {result.returncode}): "
+                               f"{(result.stderr or result.stdout)[-600:]}")
+    shutil.rmtree(legacy_config)
+
+
+def legacy_json(data):
+    return json.dumps(data, ensure_ascii=False).encode(), "application/json"
+
+
+@unittest.skipIf(wrangler_missing_reason(), wrangler_missing_reason() or "")
+class FeliaDataMigrationTests(unittest.TestCase):
+    """Schema 1 data (an older Felia's store and files, written with the real wrangler) → data_migration → a Felia of its
+    own started on it: the new API returns the same videos, comments, scripts, boards and «Claude atento» state."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.kit = tempfile.mkdtemp(prefix="felia-integration-migration-")
+        cls.felia_dir = os.path.join(cls.kit, "felia")
+        os.makedirs(cls.felia_dir)
+        cls.server = FeliaServer(cls.felia_dir)
+        cls.server.prepare()
+        put_legacy_objects(cls.felia_dir, {
+            f"v/{LEGACY_VID}": (b"not really a video", "video/mp4"),
+            f"m/{LEGACY_VID}.json": legacy_json({
+                "vid": LEGACY_VID, "title": "Reel de antes", "created": "2026-11-20T10:00:00.000Z", "status": "hacer de nuevo",
+                "ajustes": {"tx": True, "com": False, "dl": True}, "views": 2, "reactions": {"👏": 1},
+                "comments": [{"id": "c1", "name": "Guido", "text": "Más corto", "t": 1.5, "verdict": "mal", "replies": []}]}),
+            "i/resumen.json": legacy_json({LEGACY_VID: {"etag": "viejo", "fila": {"vid": LEGACY_VID, "status": "hacer de nuevo"}}}),
+            f"p/g/{SCRIPT_ID}.json": legacy_json({"id": SCRIPT_ID, "titulo": "Guion de antes", "ganchos": [{"dice": "Hola"}],
+                                                  "elegido": 0, "partes": [{"texto": "Una línea"}], "estado": "por grabar", "creado": 1}),
+            "p/atento.json": legacy_json({"prendido": True, "cambios": [], "videos": {LEGACY_VID: {
+                "estado": "no_pudo", "titulo": "Reel de antes", "pedido": None, "tomado": None,
+                "fin": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime()), "motivo": "Se cortó", "nueva": None}}}),
+            f"e/{LEGACY_BOARD}.json": legacy_json({"id": LEGACY_BOARD, "nombre": "Tienda de antes", "fuentes": [], "videos": []}),
+        })
+        with open(os.path.join(cls.felia_dir, "celu.json"), "w", encoding="utf-8") as handle:
+            json.dump({"codigo": "ABCD2345", "galleta": "g" * 48, "puerta": "p" * 48, "activo": False}, handle)
+        cls.result = data_migration.migrate(data_migration.Paths(kit_dir=cls.kit))
+        cls.server.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.stop()
+        shutil.rmtree(cls.kit, ignore_errors=True)
+
+    def test_the_new_api_returns_the_videos_and_comments_of_before(self):
+        self.assertTrue(self.result.migrated)
+        status, rows = self.server.request("GET", "/api/videos")
+        self.assertEqual(status, 200, rows)
+        self.assertEqual([(row["vid"], row["status"], row["comments"]) for row in rows], [(LEGACY_VID, "redo", 1)],
+                         "ERROR: la biblioteca no muestra el video de antes de la migración con su estado en inglés. "
+                         "CÓMO: revisá new_key y migrate_video_meta en tools/data_migration.py.")
+        status, meta = self.server.request("GET", f"/api/meta/{LEGACY_VID}")
+        self.assertEqual((status, meta["settings"], meta["comments"][0]["verdict"], meta["comments"][0]["text"]),
+                         (200, {"tx": True, "com": False, "dl": True}, "bad", "Más corto"), meta)
+        self.assertNotIn("reactions", meta)
+
+    def test_scripts_boards_and_claude_atento_come_back_under_their_new_names(self):
+        status, listed = self.server.request("GET", "/api/preproduction")
+        self.assertEqual(status, 200, listed)
+        self.assertEqual([row["titulo"] for row in listed["guiones"]], ["Guion de antes"])
+        status, boards = self.server.request("GET", "/api/scale")
+        self.assertEqual((status, [board["nombre"] for board in boards]), (200, ["Tienda de antes"]), boards)
+        status, watch = self.server.request("GET", "/api/watch")
+        self.assertEqual((status, watch["enabled"], watch["videos"][LEGACY_VID]["state"]), (200, True, "failed"), watch)
+
+    def test_the_old_names_are_gone_from_disk(self):
+        for gone in ("datos", "celu.json"):
+            self.assertFalse(os.path.exists(os.path.join(self.felia_dir, gone)), gone)
+        with open(os.path.join(self.felia_dir, "phone.json"), encoding="utf-8") as handle:
+            self.assertEqual(json.load(handle)["code"], "ABCD2345")
+        self.assertTrue(os.path.isdir(os.path.join(self.result.backup_dir, "datos")))
+
+
+@unittest.skipIf(wrangler_missing_reason(), wrangler_missing_reason() or "")
+class FeliaDataMigrationFailureTests(unittest.TestCase):
+    """Corrupt schema 1 data: `felia.py start` does not start Felia, says which object is broken, and touches nothing."""
+
+    def test_corrupt_data_keeps_felia_off_and_says_why(self):
+        kit = tempfile.mkdtemp(prefix="felia-integration-migration-broken-")
+        self.addCleanup(shutil.rmtree, kit, ignore_errors=True)
+        felia_dir = os.path.join(kit, "felia")
+        os.makedirs(felia_dir)
+        shutil.copy2(os.path.join(ff.FELIA, "wrangler.toml"), felia_dir)
+        put_legacy_objects(felia_dir, {f"m/{LEGACY_VID}.json": (b"{ esto no es json", "application/json")})
+        legacy_data = os.path.join(felia_dir, data_migration.LEGACY_DATA_FOLDER)
+        before = sorted(os.path.relpath(os.path.join(base, name), legacy_data) for base, _, names in os.walk(legacy_data) for name in names)
+
+        result = subprocess.run([sys.executable, os.path.join(TOOLS_DIR, "felia.py"), "start"], capture_output=True, text=True, encoding="utf-8",
+                                errors="replace", timeout=300,
+                                env={**os.environ, "PYTHONIOENCODING": "utf-8", "EKIA_HOME": kit, "FELIA_PORT": str(felia_sandbox.pick_free_port())})
+
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(f"m/{LEGACY_VID}.json", result.stderr, "ERROR: felia.py start no dice qué dato está roto. CÓMO: "
+                      "revisá prepare_data en tools/felia.py y plan_store en tools/data_migration.py.")
+        self.assertIn("no toqué nada", result.stderr)
+        self.assertFalse(os.path.exists(os.path.join(felia_dir, "server.log")), "ERROR: felia.py start prendió wrangler "
+                         "con los datos sin migrar. CÓMO: prepare_data va antes de lanzar wrangler en start().")
+        self.assertFalse(os.path.exists(os.path.join(felia_dir, data_migration.DATA_FOLDER)))
+        after = sorted(os.path.relpath(os.path.join(base, name), legacy_data) for base, _, names in os.walk(legacy_data) for name in names)
+        self.assertEqual(after, before)
 
 
 OLD_PAGE_ROUTE = "/pagina-vieja"   # a page the first server serves as a file and the rebuilt one with the Solid app

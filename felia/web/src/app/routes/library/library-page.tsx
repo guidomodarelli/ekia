@@ -321,12 +321,10 @@ export function LibraryPage(): JSX.Element {
   // When Claude finishes a video, its new version shows in the list.
   createEffect(
     (): Record<string, string> =>
-      Object.fromEntries(Object.entries(attentiveResponse()?.videos ?? {}).map(([vid, entry]) => [vid, entry.estado])),
+      Object.fromEntries(Object.entries(attentiveResponse()?.videos ?? {}).map(([vid, entry]) => [vid, entry.state])),
     (current, previous) => {
       if (!previous) return;
-      const finishedNow = Object.entries(current).some(
-        ([vid, state]) => state === "listo" && previous[vid] !== "listo",
-      );
+      const finishedNow = Object.entries(current).some(([vid, state]) => state === "done" && previous[vid] !== "done");
       if (finishedNow) void queryClient.invalidateQueries({ queryKey: LIBRARY_KEYS.videos });
     },
   );

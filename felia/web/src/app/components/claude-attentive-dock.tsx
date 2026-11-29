@@ -12,7 +12,7 @@ import type { AttentiveResponse } from "../../comun/attentive-status.ts";
 import { ApiError, type ApiClient } from "../api/api-client.ts";
 import { useApi } from "../api/api-context.tsx";
 
-const ATTENTIVE_PATH = "/api/atento";
+const ATTENTIVE_PATH = "/api/watch";
 
 const AttentiveContext = createContext<AttentiveStore>();
 
@@ -38,7 +38,7 @@ export function attentiveRequestThrough(api: ApiClient): AttentiveRequest {
 
 /**
  * Creates the page's store, mounts the floating button when the layout is on the page and takes both out (it stops
- * asking `/api/atento`) when it leaves.
+ * asking `/api/watch`) when it leaves.
  *
  * @param props the pages under it.
  * @returns the provider.
@@ -71,7 +71,7 @@ export function useAttentiveStore(): AttentiveStore {
 }
 
 /**
- * The last `GET /api/atento` answer, as a signal that follows the store.
+ * The last `GET /api/watch` answer, as a signal that follows the store.
  *
  * @returns the answer (`null` while there is none, or without a session).
  */

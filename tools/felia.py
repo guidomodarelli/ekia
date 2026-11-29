@@ -11,22 +11,23 @@
       sin borrar nada).
   python felia.py stop
       Apaga Felia. Tus videos quedan guardados.
-  python felia.py upload VIDEO.mp4 --title "Reel 1 · v1" [--folder Reels] [--status revisar] [--fps 25]
+  python felia.py upload VIDEO.mp4 --title "Reel 1 · v1" [--folder Reels] [--status review] [--fps 25]
                        [--skill reel] [--transcript VIDEO.words.json] [--code tienda_producto_v1]
       Sube el video, le pone miniatura, lo mete en la carpeta (la crea si no existe), le pone el estado,
       la skill que aprende con ese feedback y, si se la pasás, la transcripción para verla al lado del video.
       Con --code, el video se engancha con su lugar en el tablero de Contenido a escala.
       Skills: reel, intro-podcast, podcast, carrusel-podcast, ugly-ads, ecommerce, escala, historias, otro,
       y las que la persona creó y sumó a Felia (felia.py skills).
-  python felia.py wait ["hacer de nuevo"] ["aprobado"]
-      Se queda mirando Felia y termina apenas un video pasa a ese estado (por defecto «hacer de nuevo»): dice cuál.
+  python felia.py wait [redo] [approved]
+      Se queda mirando Felia y termina apenas un video pasa a ese estado (por defecto redo, «Hacer de nuevo»): dice cuál.
+      Estados: review (Revisar), redo (Hacer de nuevo), approved (Aprobado), rejected (Rechazado).
       Para trabajar con los botones de Felia: Claude lo deja corriendo y, cuando termina, lee el feedback y hace la versión nueva.
   python felia.py skills [list]
   python felia.py skills add <carpeta-de-la-skill> "Nombre en Felia"
   python felia.py skills remove <carpeta-de-la-skill>
       Las skills que se eligen en Felia al revisar: las del kit y las suyas. «add» agrega una skill que creó la persona
       (la de ~/.claude/skills/<carpeta>) a la lista de Felia, en la compu y en el celu; su feedback va a «Mis reglas» de su
-      SKILL.md. La lista vive en ~/ekia/felia/datos/mis-skills.json: las actualizaciones del kit no la tocan.
+      SKILL.md. La lista vive en ~/ekia/felia/data/custom-skills.json: las actualizaciones del kit no la tocan.
   python felia.py list
       Videos con estado y cantidad de comentarios.
   python felia.py feedback <id o link> [carpeta_salida] [--all]
@@ -47,8 +48,12 @@
   python felia.py backup create
   python felia.py backup restore <copia> [--key m/abc1234567.json ...]
       Copias de seguridad de comentarios, estados, guiones, tableros y carpetas (no de los videos: esos están en
-      «3 Editados»). Se hace una sola cada día, al prender Felia, y se guardan las últimas 30 en felia/respaldos.
+      «3 Editados»). Se hace una sola cada día, al prender Felia, y se guardan las últimas 30 en felia/backups.
       «restore» repone una copia entera o solo esas claves: antes copia lo de ahora y apaga Felia un momento.
+  python felia.py migrate [--restore <respaldo>]
+      Pasa tus datos al formato nuevo (nombres en inglés, esquema 2) si todavía no se pasaron. No hace falta
+      correrlo: «open» y «start» lo hacen solos antes de prender Felia. Antes hace un respaldo completo en
+      felia/backups/before-schema-2-<fecha>; con --restore vuelve a ese respaldo (con Felia apagada).
   python felia.py sandbox start [--with-my-data] | build | deploy [--dry-run] [--yes] | stop | status
       Copia de prueba de Felia en otra carpeta y otro puerto, para probar cambios sin colgar Felia real.
       Se editan sus fuentes (web/) y «build» la vuelve a compilar. «deploy» pasa las fuentes que cambiaron, compila
@@ -63,12 +68,17 @@
 import json, math, os, re, shutil, signal, subprocess, sys, tempfile, time, unicodedata, urllib.error, urllib.parse, urllib.request, webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ff, phone, felia_build, backup
+import ff, phone, felia_build, backup, data_migration
 
 PORT = os.environ.get("FELIA_PORT", "8795")
 BASE = os.environ.get("FELIA_URL", "http://127.0.0.1:" + PORT)
 PART_SIZE = 8 * 1024 * 1024   # 8 MB parts (R2 needs 5 MB or more, except the last one)
-PID_FILE = os.path.join(ff.FELIA, "felia.pid")
+PID_FILE = os.path.join(ff.FELIA, "server.pid")
+LOG_FILE = os.path.join(ff.FELIA, "server.log")
+VIDEO_STATUS_LABELS = {"review": "Revisar", "redo": "Hacer de nuevo", "approved": "Aprobado", "rejected": "Rechazado"}   # saved value → what the person reads
+VIDEO_STATUSES = tuple(VIDEO_STATUS_LABELS)
+# The Estudio still saves its pieces' status in Spanish (its documents move to English with the skills): the same buttons
+STUDIO_STATUSES = {"review": "revisar", "redo": "hacer_de_nuevo", "approved": "aprobado", "rejected": "rechazado"}
 _local = urllib.request.build_opener(urllib.request.ProxyHandler({}))   # Felia runs on this computer: never through a proxy
 
 # The kit's skills in Felia: value stored on the video → (name, folder of the skill that learns from that feedback).
@@ -77,9 +87,9 @@ KIT_SKILLS = {"reel": ("Reel", "editar-reels"), "intro-podcast": ("Intro de podc
               "ugly-ads": ("Anuncio ugly ads", "ugly-ads"), "ecommerce": ("Anuncio de e-commerce", "anuncios-ecommerce"),
               "escala": ("Contenido a escala", "contenido-a-escala"), "historias": ("Carrusel o historias", "carruseles-e-historias"),
               "otro": ("Otro", None)}
-# The skills the person created and added to Felia: value (= their skill's folder) → name. Lives in «datos», next to
+# The skills the person created and added to Felia: value (= their skill's folder) → name. Lives in «data», next to
 # their videos: kit updates do not touch it. Felia gets a copy every time it starts or the list changes.
-MY_SKILLS_FILE = os.path.join(ff.FELIA, "datos", "mis-skills.json")
+MY_SKILLS_FILE = os.path.join(ff.FELIA, data_migration.DATA_FOLDER, "custom-skills.json")
 SKILL_VALUE_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,59}$")
 SKILLS_DIR = os.path.expanduser("~/.claude/skills")
 
@@ -107,11 +117,31 @@ def is_running():
         return False
 
 
-def start():
-    """Builds Felia (felia/web → felia/dist) and starts it in the background, with no windows, even if Claude closes.
+def prepare_data(paths=None):
+    """Moves the saved data to the current schema once (data_migration), before Felia starts.
 
-    If the build fails it does not start it (it would be a stale Felia): exits with Vite's error and what to do.
+    If it fails, Felia is not started with data halfway: exits with what happened and how to go back to the backup."""
+    try:
+        result = data_migration.migrate(paths or data_migration.Paths(ff.KIT_DIR))
+    except data_migration.MigrationError as error:
+        sys.exit(f"✗ No prendí Felia: {error}")
+    if result.migrated:
+        print(f"✔ Tus datos pasaron al formato nuevo (respaldo de antes en {result.backup_dir})")
+    return result
+
+
+def data_needs_migration():
+    """The data is still in an older schema (or a migration was cut halfway): only a restart moves it."""
+    return data_migration.needs_migration(data_migration.Paths(ff.KIT_DIR))
+
+
+def start():
+    """Moves the data if needed, builds Felia (felia/web → felia/dist) and starts it in the background, with no windows,
+    even if Claude closes.
+
+    If the migration or the build fails it does not start it (it would be a stale Felia): exits with the error and what to do.
     """
+    prepare_data()
     try:
         felia_build.build_and_sync()
     except felia_build.FeliaBuildError as error:
@@ -120,8 +150,8 @@ def start():
     missing = ff.wrangler_missing_reason()
     if missing:
         sys.exit(f"✗ No puedo prender Felia: {missing}. Después volvé a probar con: python felia.py open")
-    log = open(os.path.join(ff.FELIA, "felia.log"), "ab")
-    cmd = ff.wrangler("pages", "dev", felia_build.OUT_FOLDER, "--ip", "127.0.0.1", "--port", PORT, "--persist-to", "datos")
+    log = open(LOG_FILE, "ab")
+    cmd = ff.wrangler("pages", "dev", felia_build.OUT_FOLDER, "--ip", "127.0.0.1", "--port", PORT, "--persist-to", data_migration.DATA_FOLDER)
     kw = dict(cwd=ff.FELIA, env=ff.environment(), stdin=subprocess.DEVNULL, stdout=log, stderr=log)
     if ff.IS_WINDOWS:
         no_window_flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
@@ -145,6 +175,9 @@ def start():
 def build():
     """Builds felia/web and updates felia/dist without stopping Felia: copies only what changed, the server last, and
     removes what is gone once Felia (if it is on) already serves the new server."""
+    if data_needs_migration():
+        sys.exit("✗ No compilé Felia: tus datos todavía no pasaron al formato nuevo y el servidor nuevo no los leería. "
+                 "Apagala y prendela de nuevo (python felia.py stop y después python felia.py start): al prender los pasa sola.")
     try:
         changes = felia_build.build_and_sync(server_url=BASE, progress=lambda line: print(f"  ⏳ {line}", flush=True))
     except felia_build.FeliaBuildError as error:
@@ -204,7 +237,7 @@ def orphans():
 
 
 def stop():
-    """Stops Felia (only this folder's: if another program uses the port, it is left alone). Videos stay saved in the datos folder."""
+    """Stops Felia (only this folder's: if another program uses the port, it is left alone). Videos stay saved in the data folder."""
     port_pids = port_owners()
     pids = {p for p in port_pids if is_ours(p)} | orphans()
     foreign_pids = port_pids - pids
@@ -281,7 +314,7 @@ def launch_watcher():
     with open(watcher.HEARTBEAT_FILE, "w") as f:
         f.write(str(p.pid))   # just launched: it counts as alive until its first heartbeat
     try:
-        request("POST", "/api/atento/arranca", {})
+        request("POST", "/api/watch/starting", {})
     except SystemExit as error:   # the card says «no está corriendo» for a few seconds: Claude atento itself is fine
         print(f"⚠️  felia.launch_watcher: Felia no anotó que Claude atento está arrancando ({error})", file=sys.stderr)
     return p
@@ -306,14 +339,17 @@ def stop_watcher():
 
 def ensure_running(open_browser=False):
     """Starts Felia if it is not running (and pushes the person's skill list to it)."""
+    if is_running() and data_needs_migration():
+        sys.exit("✗ Felia está prendida con tus datos en el formato viejo. Apagala y prendela de nuevo "
+                 "(python felia.py stop y después python felia.py start): al prender pasa los datos al formato nuevo.")
     if not is_running():
         if not start():
             log_tail = ""
             try:
-                log_tail = open(os.path.join(ff.FELIA, "felia.log"), encoding="utf-8", errors="replace").read()[-1500:]
+                log_tail = open(LOG_FILE, encoding="utf-8", errors="replace").read()[-1500:]
             except OSError:
                 pass
-            sys.exit(f"Felia no arrancó. Pedile a Claude que lo revise (mirá {os.path.join(ff.FELIA, 'felia.log')}).\n{log_tail}")
+            sys.exit(f"Felia no arrancó. Pedile a Claude que lo revise (mirá {LOG_FILE}).\n{log_tail}")
         push_my_skills()
     backup.create_if_due()   # 28/11/2026: the daily backup (comments, scripts, statuses); on failure it only warns
     phone.start_if_enabled()
@@ -337,7 +373,7 @@ def read_my_skills():
         return {}
     if not isinstance(m, dict):
         return {}
-    return {v: str((n.get("nombre") if isinstance(n, dict) else n) or v).strip()[:60] or v for v, n in m.items() if SKILL_VALUE_PATTERN.match(str(v)) and v not in KIT_SKILLS}
+    return {v: str(n or v).strip()[:60] or v for v, n in m.items() if SKILL_VALUE_PATTERN.match(str(v)) and v not in KIT_SKILLS}
 
 
 def save_my_skills(m):
@@ -350,7 +386,7 @@ def save_my_skills(m):
 
 
 def push_my_skills():
-    """Pushes the person's list (datos/mis-skills.json) to Felia. Does nothing if Felia is a version without custom skills."""
+    """Pushes the person's list (data/custom-skills.json) to Felia. Does nothing if Felia is a version without custom skills."""
     req = urllib.request.Request(BASE + "/api/skills", data=json.dumps(read_my_skills()).encode(), method="PUT",
                                  headers={"content-type": "application/json", "authorization": "Bearer local"})
     try:
@@ -577,21 +613,20 @@ def upload(video, title, folder_name, status, fps, skill, transcript, code=""):
         except BaseException:
             pass
         raise
-    print(json.dumps({"vid": vid, "link": link, "carpeta": folder_name or None, "estado": status or None, "skill": skill or None}, ensure_ascii=False))
+    print(json.dumps({"vid": vid, "link": link, "folder": folder_name or None, "status": status or None, "skill": skill or None}, ensure_ascii=False))
 
 
 def wait_for_status(statuses, from_now=True, interval=10):
-    """Watches Felia until a video moves to one of those statuses (for example «hacer de nuevo») and prints it.
+    """Watches Felia until a video moves to one of those statuses (for example «redo») and prints it.
 
     Lets Claude work with Felia's buttons: it runs this in the background and, when it returns, does what was asked.
     """
     ensure_running()
-    # Estudio pieces too (stories and carousels): there the statuses are written with underscores
-    studio_statuses = {e.replace(" ", "_") for e in statuses}
+    studio_statuses = {STUDIO_STATUSES[s]: s for s in statuses}   # Estudio pieces too (stories and carousels)
 
     def studio_pieces():
         try:
-            return request("GET", "/api/est/piezas").get("piezas") or []
+            return request("GET", "/api/studio/pieces").get("piezas") or []
         except SystemExit:   # an old Felia, without Estudio
             return []
 
@@ -601,16 +636,16 @@ def wait_for_status(statuses, from_now=True, interval=10):
         for v in request("GET", "/api/videos"):
             s = v.get("status")
             if s in statuses and previous.get(v["vid"]) != s:
-                print(json.dumps({"vid": v["vid"], "estado": s, "titulo": v.get("title"), "link": f"{BASE}/v/{v['vid']}",
-                                  "comentarios": v.get("comments", 0)}, ensure_ascii=False), flush=True)
+                print(json.dumps({"vid": v["vid"], "status": s, "title": v.get("title"), "link": f"{BASE}/v/{v['vid']}",
+                                  "comments": v.get("comments", 0)}, ensure_ascii=False), flush=True)
                 return
             previous[v["vid"]] = s
         for p in studio_pieces():
             s = p.get("estado")
             if s in studio_statuses and previous_studio.get(p["id"]) != s:
-                print(json.dumps({"pieza": p["id"], "estado": s.replace("_", " "), "tipo": p.get("tipo"), "titulo": p.get("titulo"),
+                print(json.dumps({"piece": p["id"], "status": studio_statuses[s], "type": p.get("tipo"), "title": p.get("titulo"),
                                   "link": f"{BASE}/studio#/pieza/{p['id']}",
-                                  "siguiente": f"studio.py show {p['id']} y después studio.py version {p['id']} <config>"}, ensure_ascii=False), flush=True)
+                                  "next": f"studio.py show {p['id']} y después studio.py version {p['id']} <config>"}, ensure_ascii=False), flush=True)
                 return
             previous_studio[p["id"]] = s
         time.sleep(interval)
@@ -619,7 +654,7 @@ def wait_for_status(statuses, from_now=True, interval=10):
 def list_videos():
     ensure_running()
     for v in request("GET", "/api/videos"):
-        print(f"{v['vid']}  {v.get('status') or 'sin estado':15s} {v.get('comments', 0):3d} coment.  {v['title']}  →  {BASE}/v/{v['vid']}")
+        print(f"{v['vid']}  {VIDEO_STATUS_LABELS.get(v.get('status'), v.get('status')) or 'sin estado':15s} {v.get('comments', 0):3d} coment.  {v['title']}  →  {BASE}/v/{v['vid']}")
 
 
 def feedback(args, include_resolved):
@@ -689,7 +724,7 @@ def feedback(args, include_resolved):
                    + (location or f"~/.claude/skills/{c_sk}/SKILL.md (no encontré ese archivo: preguntale a la persona dónde está su skill)"))
     md = [f"# Feedback de \"{meta.get('title')}\" ({BASE}/v/{vid})",
           f"{len(comments)} comentario(s){'' if include_resolved else ' sin resolver'} · {fps} fps",
-          f"Skill que aprende: {learns} · Estado: {meta.get('status') or 'sin estado'}", ""]
+          f"Skill que aprende: {learns} · Estado: {VIDEO_STATUS_LABELS.get(meta.get('status'), meta.get('status')) or 'sin estado'}", ""]
     for i, c in enumerate(comments, 1):
         t = c["t"] if c.get("out") is None else c["t"] + min(0.5, (c["out"] - c["t"]) / 2)
         img_path = os.path.join(out, f"{i:02d}_{tc(c['t']).replace(':', '-')}.jpg")
@@ -717,13 +752,13 @@ def feedback(args, include_resolved):
 
 def show_trash():
     ensure_running()
-    trash = request("GET", "/api/papelera")
+    trash = request("GET", "/api/trash")
     if not trash["videos"]:
         print("La papelera está vacía.")
     for v in trash["videos"]:
-        print(f"{v['vid']}  borrado {v['papelera'][:10]} · {v.get('comments', 0)} coment.  {v['title']}")
-    if trash.get("vaciados"):
-        print(f"(se borraron del todo {trash['vaciados']} que llevaban más de {trash['dias']} días)")
+        print(f"{v['vid']}  borrado {v['trashedAt'][:10]} · {v.get('comments', 0)} coment.  {v['title']}")
+    if trash.get("purged"):
+        print(f"(se borraron del todo {trash['purged']} que llevaban más de {trash['days']} días)")
 
 
 def restore_videos(links):
@@ -761,6 +796,25 @@ def answer_comment(link, comment_id, text=None):
     print("✔ listo")
 
 
+def migrate_command(restore_from=None):
+    """`felia.py migrate`: moves the data now (Felia off), or with --restore puts a before-schema-2 backup back."""
+    paths = data_migration.Paths(ff.KIT_DIR)
+    if is_running():
+        sys.exit("✗ Felia está prendida: apagala primero (python felia.py stop) y volvé a probar.")
+    if restore_from:
+        backup_dir = restore_from if os.path.isdir(restore_from) else os.path.join(paths.backups_dir, restore_from)
+        try:
+            data_migration.restore(paths, backup_dir)
+        except (data_migration.MigrationError, OSError) as error:
+            sys.exit(f"✗ No pude volver al respaldo: {error}")
+        print(f"✔ Volví a tus datos de antes ({backup_dir}). Lo que tenía el formato nuevo quedó al lado, en felia/data.after-migration-*. "
+              "Para usarlos, volvé a la versión anterior del kit.")
+        return
+    result = prepare_data(paths)
+    if not result.migrated:
+        print(f"✔ Tus datos ya están en el formato nuevo (esquema {data_migration.SCHEMA_VERSION}): no hice nada.")
+
+
 def build_parser():
     """The command line: one subcommand per action (the old Spanish names no longer exist)."""
     import argparse
@@ -774,7 +828,7 @@ def build_parser():
     upload_parser.add_argument("video")
     upload_parser.add_argument("--title", required=True, help="el título en Felia")
     upload_parser.add_argument("--folder", default="", help="la carpeta (se crea si no existe)")
-    upload_parser.add_argument("--status", default="revisar", help="el estado (por defecto «revisar»)")
+    upload_parser.add_argument("--status", default="review", choices=VIDEO_STATUSES, help="el estado (por defecto review, «Revisar»)")
     upload_parser.add_argument("--fps", type=int, default=25)
     upload_parser.add_argument("--skill", default="", help="la skill que aprende con ese feedback")
     upload_parser.add_argument("--transcript", default="", help="el .words.json del video, para verlo al lado")
@@ -792,7 +846,8 @@ def build_parser():
     resolve_parser.add_argument("video")
     resolve_parser.add_argument("comment_id")
     wait_parser = commands.add_parser("wait", help="espera a que un video pase a un estado")
-    wait_parser.add_argument("statuses", nargs="*", default=["hacer de nuevo"], metavar="ESTADO")
+    wait_parser.add_argument("statuses", nargs="*", default=["redo"], choices=VIDEO_STATUSES, metavar="ESTADO",
+                             help="review, redo, approved o rejected (por defecto redo, «Hacer de nuevo»)")
     skills_parser = commands.add_parser("skills", help="las skills de Felia: list, add, remove")
     skills_parser.add_argument("action", nargs="?", default="list", choices=("list", "add", "remove"))
     skills_parser.add_argument("skill", nargs="?", help="la carpeta de la skill")
@@ -808,6 +863,8 @@ def build_parser():
     backup_parser.add_argument("action", nargs="?", default="list", choices=("list", "create", "restore"))
     backup_parser.add_argument("copy", nargs="?", help="la copia a restaurar (con restore)")
     backup_parser.add_argument("--key", action="append", default=[], help="restaurar solo esa clave (se repite)")
+    migrate_parser = commands.add_parser("migrate", help="pasa tus datos al formato nuevo (lo hace solo al prender Felia)")
+    migrate_parser.add_argument("--restore", metavar="RESPALDO", help="vuelve a un respaldo before-schema-2-<fecha> (con Felia apagada)")
     commands.add_parser("sandbox", help="copia de prueba de Felia (python felia.py sandbox --help)")   # main() hands it to felia_sandbox
     commands.add_parser("dev", help="la app Solid con recarga en vivo, usando la Felia prendida (python felia.py dev --help)")   # main() hands it to felia_dev
     return parser
@@ -854,13 +911,15 @@ def main(argv):
     elif command == "backup":
         if options.action == "create":
             backup_folder, manifest = backup.create()
-            print(f"✔ Copia hecha: {backup_folder} ({len(manifest['objetos'])} objetos)")
+            print(f"✔ Copia hecha: {backup_folder} ({len(manifest['objects'])} objetos)")
         elif options.action == "restore":
             if not options.copy:
                 sys.exit("Decime qué copia: felia.py backup restore <copia> (las ves con felia.py backup list)")
             restore_backup(options.copy, options.key)
         else:
             backup.list_backups()
+    elif command == "migrate":
+        migrate_command(options.restore)
     elif command in ("reply", "resolve"):
         answer_comment(options.video, options.comment_id, options.text if command == "reply" else None)
     return 0

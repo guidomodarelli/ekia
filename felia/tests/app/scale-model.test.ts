@@ -164,7 +164,7 @@ describe("scale model: checking a variant", () => {
     expect(texts([{ id: "H1", nota: "título arriba" }, { id: "CTA1" }]).at(-1)).toBe(
       "claude: Tiene 1 nota: esta variante la arma Claude, no el render automático.",
     );
-    const felia = { mate_a: { vid: "v000000001", created: "2026-11-01", status: "aprobado" as const, versiones: 1 } };
+    const felia = { mate_a: { vid: "v000000001", created: "2026-11-01", status: "approved" as const, versiones: 1 } };
     const checks = verify(data({ felia }), SOURCE, ids("H1", "C1", "C2", "CTA1"));
     expect(checks[0]).toEqual({
       kind: "dup",

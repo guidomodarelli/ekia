@@ -1,15 +1,15 @@
 /** Felia Lite's fixed values: statuses, filters, skills, colors, the keys it saves in the phone and its routes. */
 
 /** A video's status in Felia (`""` is «Sin estado»). */
-export type VideoStatus = "" | "revisar" | "hacer de nuevo" | "rechazado" | "aprobado";
+export type VideoStatus = "" | "review" | "redo" | "rejected" | "approved";
 
 /** Each status's label and dot color, the same as in the library. */
 export const STATUSES: Record<VideoStatus, { label: string; color: string }> = {
   "": { label: "Sin estado", color: "#7b798e" },
-  revisar: { label: "Revisar", color: "#F59E0B" },
-  "hacer de nuevo": { label: "Hacer de nuevo", color: "#F97316" },
-  rechazado: { label: "Rechazado", color: "#EF4444" },
-  aprobado: { label: "Aprobado", color: "#22C55E" },
+  review: { label: "Revisar", color: "#F59E0B" },
+  redo: { label: "Hacer de nuevo", color: "#F97316" },
+  rejected: { label: "Rechazado", color: "#EF4444" },
+  approved: { label: "Aprobado", color: "#22C55E" },
 };
 
 /** The status of a video Felia sent (an unknown one reads as «Sin estado»). */
@@ -19,9 +19,9 @@ export function statusOf(value: string | null | undefined): VideoStatus {
 
 /** The review list's filters (`todos` shows every status). */
 export const VIDEO_FILTERS = [
-  { value: "revisar", label: "Por revisar" },
-  { value: "hacer de nuevo", label: "Hacer de nuevo" },
-  { value: "aprobado", label: "Aprobados" },
+  { value: "review", label: "Por revisar" },
+  { value: "redo", label: "Hacer de nuevo" },
+  { value: "approved", label: "Aprobados" },
   { value: "todos", label: "Todos" },
 ] as const;
 export type VideoFilter = (typeof VIDEO_FILTERS)[number]["value"];
@@ -55,13 +55,13 @@ export const DRAW_COLORS = [
 
 /** What Lite keeps in the phone's localStorage (the same keys as the old page, so nothing is lost). */
 export const STORAGE_KEYS = {
-  token: "felia_token",
-  name: "felia_name",
-  videoFilter: "lite_filtro",
-  scriptFilter: "lite_gfiltro",
-  seenScripts: "lite_gvistos",
-  readerSpeed: "lite_gtp_vel",
-  drawColor: "felia_draw_color",
+  token: "auth_token",
+  name: "reviewer_name",
+  videoFilter: "lite_video_filter",
+  scriptFilter: "lite_script_filter",
+  seenScripts: "lite_seen_scripts",
+  readerSpeed: "lite_reader_speed",
+  drawColor: "draw_color",
 } as const;
 
 /** How many videos the list shows before «Ver más». */

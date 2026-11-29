@@ -16,9 +16,9 @@ const NOW = Date.now();
 const ago = (hours: number) => new Date(NOW - hours * 3600_000).toISOString();
 
 const VIDEOS = [
-  { vid: "a000000001", title: "Reel del lunes", created: ago(1), status: "revisar", folder: "reels", duration: 68 },
+  { vid: "a000000001", title: "Reel del lunes", created: ago(1), status: "review", folder: "reels", duration: 68 },
   { vid: "a000000002", title: "Reel del martes", created: ago(2), status: null, folder: "reels", views: 3 },
-  { vid: "a000000003", title: "Suelto fijado", created: ago(3), status: "aprobado", pinnedAt: ago(1) },
+  { vid: "a000000003", title: "Suelto fijado", created: ago(3), status: "approved", pinnedAt: ago(1) },
   { vid: "a000000004", title: "Suelto sin estado", created: ago(4), status: null },
 ];
 const FOLDERS = [
@@ -35,7 +35,7 @@ async function startLibraryFelia(extra: FakeRoutes = {}): Promise<FakeFelia> {
     "GET /api/videos": { status: 200, body: VIDEOS },
     "GET /api/folders": { status: 200, body: FOLDERS },
     "GET /api/storage": { status: 200, body: { bytes: 1024 ** 3 * 1.2, limit: 10 * 1024 ** 3 } },
-    "GET /api/atento": { status: 200, body: { prendido: true, escuchando: true, videos: {} } },
+    "GET /api/watch": { status: 200, body: { enabled: true, listening: true, videos: {} } },
     "POST /api/videos/bulk": { status: 200, body: { ok: true, n: 1 } },
     ...extra,
   });
@@ -99,7 +99,7 @@ describe("library: views", () => {
     await screen.findByText("4 VIDEOS");
 
     fireEvent.click(screen.getByRole("button", { name: /Revisar\s*1/ }));
-    await waitFor(() => expect(router.state.location.search).toEqual({ estado: "revisar" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ estado: "review" }));
     expect(await screen.findByText("1 VIDEO")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Reel del lunes/ })).toBeTruthy();
 
@@ -120,7 +120,7 @@ describe("library: views", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ver en lista" }));
     const table = await screen.findByRole("grid");
     expect(within(table).getAllByRole("row").length).toBe(3); // header + 2 videos
-    expect(localStorage.getItem("felia_vista")).toBe("lista");
+    expect(localStorage.getItem("library_view")).toBe("lista");
 
     fireEvent.click(within(table).getByRole("button", { name: "Nombre" }));
     await waitFor(() => {
@@ -131,7 +131,7 @@ describe("library: views", () => {
       expect(names[0]).toContain("Reel del lunes");
       expect(names[1]).toContain("Reel del martes");
     });
-    expect(JSON.parse(localStorage.getItem("felia_vista_orden") ?? "{}")).toEqual({ k: "nom", d: 1 });
+    expect(JSON.parse(localStorage.getItem("library_sort") ?? "{}")).toEqual({ k: "nom", d: 1 });
   });
 
   it("says why it is empty", async () => {
@@ -180,9 +180,9 @@ describe("library: selection and bulk actions", () => {
 
   it("disables the status change, with the reason, while Claude has a selected video", async () => {
     const server = await startLibraryFelia({
-      "GET /api/atento": {
+      "GET /api/watch": {
         status: 200,
-        body: { prendido: true, escuchando: true, videos: { a000000004: { estado: "trabajando" } } },
+        body: { enabled: true, listening: true, videos: { a000000004: { state: "working" } } },
       },
     });
     mountAt("/", server);
@@ -299,11 +299,11 @@ describe("library: folders, trash and Claude atento", () => {
 
   it("lists the trash and restores a video from it", async () => {
     const server = await startLibraryFelia({
-      "GET /api/papelera": {
+      "GET /api/trash": {
         status: 200,
         body: {
-          dias: 30,
-          videos: [{ vid: "b000000001", title: "Borrado ayer", created: ago(30), papelera: ago(24), comments: 2 }],
+          days: 30,
+          videos: [{ vid: "b000000001", title: "Borrado ayer", created: ago(30), trashedAt: ago(24), comments: 2 }],
         },
       },
     });
@@ -322,12 +322,12 @@ describe("library: folders, trash and Claude atento", () => {
 
   it("shows each video's state with Claude atento and links the new version", async () => {
     const server = await startLibraryFelia({
-      "GET /api/atento": {
+      "GET /api/watch": {
         status: 200,
         body: {
-          prendido: true,
-          escuchando: true,
-          videos: { a000000003: { estado: "listo", nueva: "c000000009" }, a000000004: { estado: "no_pudo" } },
+          enabled: true,
+          listening: true,
+          videos: { a000000003: { state: "done", newVersion: "c000000009" }, a000000004: { state: "failed" } },
         },
       },
     });
@@ -336,9 +336,9 @@ describe("library: folders, trash and Claude atento", () => {
     expect(await screen.findByText("Listo de Claude")).toBeTruthy();
     expect(screen.getByText("Claude no pudo")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Ver la versión nueva" })).toBeTruthy();
-    // the lines read the floating button's answer: one GET /api/atento for the whole tab
+    // the lines read the floating button's answer: one GET /api/watch for the whole tab
     await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(server.requests.filter((request) => request.path === "/api/atento")).toHaveLength(1);
+    expect(server.requests.filter((request) => request.path === "/api/watch")).toHaveLength(1);
   });
 
   it("deletes the open folder after confirming, and goes up to where its videos went", async () => {

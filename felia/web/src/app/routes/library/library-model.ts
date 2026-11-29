@@ -11,10 +11,10 @@ export type StatusFilter = "" | "sin" | VideoStatus;
 
 /** The statuses in their order, with the label and the color of their dot. */
 export const STATUSES: readonly { value: VideoStatus; label: string; color: string }[] = [
-  { value: "revisar", label: "Revisar", color: "#F59E0B" },
-  { value: "hacer de nuevo", label: "Hacer de nuevo", color: "#F97316" },
-  { value: "rechazado", label: "Rechazado", color: "#EF4444" },
-  { value: "aprobado", label: "Aprobado", color: "#22C55E" },
+  { value: "review", label: "Revisar", color: "#F59E0B" },
+  { value: "redo", label: "Hacer de nuevo", color: "#F97316" },
+  { value: "rejected", label: "Rechazado", color: "#EF4444" },
+  { value: "approved", label: "Aprobado", color: "#22C55E" },
 ];
 
 /** The filter's options, in the order the page shows them. */
@@ -325,7 +325,7 @@ export const LIST_COLUMNS: readonly { column: ListColumn; label: string; firstDi
 /** The usual order: by date, newest first. */
 export const DEFAULT_LIST_SORT: ListSort = { column: "fec", direction: -1 };
 
-const STATUS_ORDER: Record<VideoStatus, number> = { revisar: 1, "hacer de nuevo": 2, rechazado: 3, aprobado: 4 };
+const STATUS_ORDER: Record<VideoStatus, number> = { review: 1, redo: 2, rejected: 3, approved: 4 };
 
 /** A folder's name, or «Biblioteca» for none. */
 export function folderName(folderId: string | null | undefined, folders: readonly Folder[]): string {

@@ -1,6 +1,6 @@
 /**
  * The Studio (`/studio`, stories and carousels) in the Solid app, mounted for real in jsdom against a real HTTP server
- * that answers like Felia's `/api/est/*` (fake-felia.ts): asking Claude for a piece from each source (the request is
+ * that answers like Felia's `/api/studio/*` (fake-felia.ts): asking Claude for a piece from each source (the request is
  * copied), the captures that go up to Felia, the pieces of each tab, the request that opens its piece when it arrives,
  * and a piece slide by slide (comments with marks, versions, «Hacer de nuevo», «Aprobar») with the address of the old
  * page (`/studio#/pieza/<id>`).
@@ -108,18 +108,18 @@ function studioRoutes(pieces: Map<string, Piece>): FakeRoutes {
     "GET /api/videos": { status: 200, body: VIDEOS },
     "GET /api/folders": { status: 200, body: [] },
     "GET /api/storage": { status: 200, body: { bytes: 0, limit: 10 * 1024 ** 3 } },
-    "GET /api/atento": { status: 200, body: { prendido: false, videos: {} } },
-    "GET /api/est/piezas": () => ({
+    "GET /api/watch": { status: 200, body: { enabled: false, videos: {} } },
+    "GET /api/studio/pieces": () => ({
       status: 200,
       body: { piezas: [row(pieces.get(CAROUSEL)!), STORIES_ROW, REDO_ROW] },
     }),
-    [`GET /api/est/pieza/${CAROUSEL}`]: () => answer(CAROUSEL),
-    [`PATCH /api/est/pieza/${CAROUSEL}`]: (request: FakeRequest) => {
+    [`GET /api/studio/piece/${CAROUSEL}`]: () => answer(CAROUSEL),
+    [`PATCH /api/studio/piece/${CAROUSEL}`]: (request: FakeRequest) => {
       const piece = pieces.get(CAROUSEL)!;
       piece["estado"] = (request.json as { estado: string }).estado;
       return answer(CAROUSEL);
     },
-    [`POST /api/est/pieza/${CAROUSEL}/comentario`]: (request: FakeRequest) => {
+    [`POST /api/studio/piece/${CAROUSEL}/comment`]: (request: FakeRequest) => {
       const piece = pieces.get(CAROUSEL)!;
       const body = request.json as Record<string, unknown>;
       piece.comentarios = [
@@ -128,12 +128,12 @@ function studioRoutes(pieces: Map<string, Piece>): FakeRoutes {
       ];
       return answer(CAROUSEL);
     },
-    [`DELETE /api/est/pieza/${CAROUSEL}/comentario?cid=c1`]: () => {
+    [`DELETE /api/studio/piece/${CAROUSEL}/comment?cid=c1`]: () => {
       const piece = pieces.get(CAROUSEL)!;
       piece.comentarios = piece.comentarios.filter((comment) => comment["id"] !== "c1");
       return answer(CAROUSEL);
     },
-    [`POST /api/est/pieza/${CAROUSEL}/volver`]: () => {
+    [`POST /api/studio/piece/${CAROUSEL}/revert`]: () => {
       const piece = pieces.get(CAROUSEL)!;
       piece["version"] = 3;
       piece["placas"] = [slide("b1b1b1b1b1", { n: 1 })];
@@ -189,8 +189,8 @@ describe("the Studio", () => {
     copied.length = 0;
     localStorage.clear();
     sessionStorage.clear();
-    localStorage.setItem("felia_token", "local");
-    localStorage.setItem("felia_name", "Guido");
+    localStorage.setItem("auth_token", "local");
+    localStorage.setItem("reviewer_name", "Guido");
   });
 
   afterEach(() => cleanup());
@@ -220,7 +220,7 @@ describe("the Studio", () => {
     expect(carouselLink.textContent).toContain("Revisar");
     expect(carouselLink.textContent).toContain("v2 · 3 placas");
     expect(screen.getByRole("link", { name: /Tres herramientas/ }).textContent).toContain("Hacer de nuevo");
-    expect(localStorage.getItem("est_modo")).toBe("carrusel");
+    expect(localStorage.getItem("studio_mode")).toBe("carrusel");
     expect(router.state.location.pathname).toBe("/studio");
 
     fireEvent.click(carouselLink);
@@ -231,12 +231,15 @@ describe("the Studio", () => {
   });
 
   it("says when there are no pieces yet, and when Felia could not list them", async () => {
-    felia.routes["GET /api/est/piezas"] = { status: 200, body: { piezas: [] } };
+    felia.routes["GET /api/studio/pieces"] = { status: 200, body: { piezas: [] } };
     mountAt("/studio", felia.baseUrl);
     expect(await screen.findByText("Todavía no armaste historias.")).toBeTruthy();
     cleanup();
 
-    felia.routes["GET /api/est/piezas"] = { status: 500, body: { error: "Algo falló en el Estudio: probá de nuevo" } };
+    felia.routes["GET /api/studio/pieces"] = {
+      status: 500,
+      body: { error: "Algo falló en el Estudio: probá de nuevo" },
+    };
     mountAt("/studio", felia.baseUrl);
     const notice = await screen.findByRole("alert");
     expect(notice.textContent).toContain("No se pudieron traer tus piezas.");
@@ -244,7 +247,7 @@ describe("the Studio", () => {
   });
 
   it("copies the request from one of your videos, and then waits for the piece", async () => {
-    localStorage.setItem("est_modo", "carrusel");
+    localStorage.setItem("studio_mode", "carrusel");
     mountAt("/studio", felia.baseUrl);
     const videoPicker = await screen.findByRole("combobox", { name: "El video" });
     await screen.findByRole("option", { name: "Mi podcast 12" });
@@ -261,7 +264,7 @@ describe("the Studio", () => {
       ]),
     );
     expect(await toastSaying("Copiado: pegalo en el chat de Claude. Lo que arme aparece acá solo.")).toBeTruthy();
-    expect(localStorage.getItem("est_vid")).toBe("f1f1f1f1f1");
+    expect(localStorage.getItem("studio_video")).toBe("f1f1f1f1f1");
     expect((screen.getByRole("textbox", { name: "Tu idea" }) as HTMLTextAreaElement).value).toBe("");
     expect(await screen.findByText("Pegá el pedido en el chat de Claude. Lo que arme aparece acá solo.")).toBeTruthy();
 
@@ -273,7 +276,7 @@ describe("the Studio", () => {
     await waitFor(() =>
       expect(screen.queryByText("Pegá el pedido en el chat de Claude. Lo que arme aparece acá solo.")).toBeNull(),
     );
-    expect(localStorage.getItem("est_pedido")).toBeNull();
+    expect(localStorage.getItem("studio_pending_request")).toBeNull();
   });
 
   it("from a topic asks for a little more, and Enter copies it", async () => {
@@ -287,7 +290,7 @@ describe("the Studio", () => {
     fireEvent.keyDown(idea, { key: "Enter" });
     expect(await toastSaying("Contá un poco más: con una o dos frases alcanza.")).toBeTruthy();
     expect(copied).toEqual([]);
-    expect(localStorage.getItem("est_texto_historias")).toBe("edición"); // the draft stays
+    expect(localStorage.getItem("studio_draft_historias")).toBe("edición"); // the draft stays
 
     fireEvent.input(idea, { target: { value: "cómo edito un reel en diez minutos" } });
     fireEvent.keyDown(idea, { key: "Enter" });
@@ -296,7 +299,7 @@ describe("the Studio", () => {
         "Armame una secuencia de historias en el Estudio de Felia sobre esto: cómo edito un reel en diez minutos",
       ]),
     );
-    expect(localStorage.getItem("est_origen_historias")).toBe("tema");
+    expect(localStorage.getItem("studio_source_historias")).toBe("tema");
   });
 
   it("uploads the captures of another creator hidden in Felia and names them in the request", async () => {
@@ -311,7 +314,7 @@ describe("the Studio", () => {
     expect(await toastSaying("Listo: Claude las va a mirar.")).toBeTruthy();
     const [opened] = requestsTo(felia, "POST", "/api/upload/open");
     const id = /vid=([a-f0-9]{10})/.exec(opened!.path)?.[1];
-    expect(opened!.path).toBe(`/api/upload/open?vid=${id}&type=image%2Fpng&oculto=1`);
+    expect(opened!.path).toBe(`/api/upload/open?vid=${id}&type=image%2Fpng&hidden=1`);
     expect(requestsTo(felia, "PUT", "/api/upload/part")[0]!.body).toBe("\u0001\u0002\u0003");
     expect(requestsTo(felia, "POST", "/api/upload/finish")[0]!.json).toEqual({
       vid: id,
@@ -320,7 +323,7 @@ describe("the Studio", () => {
       kind: "v",
     });
     expect(document.querySelector(`img[src="/raw/${id}"]`)).toBeTruthy();
-    expect(JSON.parse(sessionStorage.getItem("est_caps_historias") ?? "[]")).toEqual([id]);
+    expect(JSON.parse(sessionStorage.getItem("studio_captures_historias") ?? "[]")).toEqual([id]);
 
     fireEvent.input(screen.getByRole("textbox", { name: "De quién es" }), { target: { value: "@otra" } });
     fireEvent.input(screen.getByRole("textbox", { name: "Tu idea" }), { target: { value: "mi rutina" } });
@@ -329,28 +332,28 @@ describe("the Studio", () => {
     expect(copied[0]).toBe(
       `Armame una secuencia de historias en el Estudio de Felia inspirado en otro creador (@otra). Mirá las capturas que subí a Felia (${id}): tomá la estructura y el ritmo, no sus textos. Mi tema: mi rutina`,
     );
-    await waitFor(() => expect(sessionStorage.getItem("est_caps_historias")).toBeNull());
+    await waitFor(() => expect(sessionStorage.getItem("studio_captures_historias")).toBeNull());
     expect(document.querySelector(`img[src="/raw/${id}"]`)).toBeNull();
   });
 
   it("opens the piece Claude made for the request on its own", async () => {
-    felia.routes["GET /api/est/piezas"] = {
+    felia.routes["GET /api/studio/pieces"] = {
       status: 200,
       body: { piezas: [row(pieces.get(CAROUSEL)!), { ...REDO_ROW, id: ARRIVED, titulo: "La nueva" }] },
     };
-    felia.routes[`GET /api/est/pieza/${ARRIVED}`] = {
+    felia.routes[`GET /api/studio/piece/${ARRIVED}`] = {
       status: 200,
       body: { pieza: { ...carousel(), id: ARRIVED, titulo: "La nueva", comentarios: [] } },
     };
     localStorage.setItem(
-      "est_pedido",
+      "studio_pending_request",
       JSON.stringify({ t: Date.now(), modo: "historias", p: "Armame…", conocidos: [CAROUSEL] }),
     );
     const router = mountAt("/studio", felia.baseUrl);
 
     expect(await screen.findByRole("heading", { level: 1, name: "La nueva" })).toBeTruthy();
     expect(router.state.location.hash).toBe(`/pieza/${ARRIVED}`);
-    expect(localStorage.getItem("est_pedido")).toBeNull();
+    expect(localStorage.getItem("studio_pending_request")).toBeNull();
     expect(screen.getByRole("tab", { name: "Carruseles" }).getAttribute("aria-selected")).toBe("true");
   });
 
@@ -406,7 +409,7 @@ describe("the Studio", () => {
     fireEvent.click(screen.getByRole("button", { name: "Guardar comentario" }));
 
     expect(await toastSaying("Comentario guardado.")).toBeTruthy();
-    const [saved] = requestsTo(felia, "POST", `/api/est/pieza/${CAROUSEL}/comentario`);
+    const [saved] = requestsTo(felia, "POST", `/api/studio/piece/${CAROUSEL}/comment`);
     expect(saved!.json).toEqual({
       placa: 1,
       text: "El título, más grande",
@@ -430,7 +433,7 @@ describe("the Studio", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Borrar" })[0]!);
 
     await waitFor(() => expect(screen.queryByText(LONG_COMMENT)).toBeNull());
-    expect(requestsTo(felia, "DELETE", `/api/est/pieza/${CAROUSEL}/comentario?cid=c1`)).toHaveLength(1);
+    expect(requestsTo(felia, "DELETE", `/api/studio/piece/${CAROUSEL}/comment?cid=c1`)).toHaveLength(1);
   });
 
   it("«Hacer de nuevo» needs a comment, marks it, copies the request, and «Volver a Revisar» undoes it", async () => {
@@ -440,7 +443,7 @@ describe("the Studio", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Hacer de nuevo" }));
     expect(await toastSaying("Dejá al menos un comentario, así Claude sabe qué cambiar.")).toBeTruthy();
-    expect(requestsTo(felia, "PATCH", `/api/est/pieza/${CAROUSEL}`)).toHaveLength(0);
+    expect(requestsTo(felia, "PATCH", `/api/studio/piece/${CAROUSEL}`)).toHaveLength(0);
 
     pieces.get(CAROUSEL)!.comentarios = carousel().comentarios;
     cleanup();
@@ -453,7 +456,7 @@ describe("the Studio", () => {
         "Listo. Si Claude está mirando Felia, arranca solo. Si no, pegale el pedido (ya está copiado).",
       ),
     ).toBeTruthy();
-    expect(requestsTo(felia, "PATCH", `/api/est/pieza/${CAROUSEL}`).map((request) => request.json)).toEqual([
+    expect(requestsTo(felia, "PATCH", `/api/studio/piece/${CAROUSEL}`).map((request) => request.json)).toEqual([
       { estado: "hacer_de_nuevo" },
     ]);
     expect(copied).toEqual([
@@ -467,7 +470,7 @@ describe("the Studio", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Volver a Revisar" }));
     expect(await screen.findByRole("button", { name: "Aprobar" })).toBeTruthy();
-    expect(requestsTo(felia, "PATCH", `/api/est/pieza/${CAROUSEL}`).at(-1)!.json).toEqual({ estado: "revisar" });
+    expect(requestsTo(felia, "PATCH", `/api/studio/piece/${CAROUSEL}`).at(-1)!.json).toEqual({ estado: "revisar" });
   });
 
   it("«Aprobar» leaves it approved, ready to download", async () => {
@@ -479,7 +482,7 @@ describe("the Studio", () => {
     expect(await toastSaying("Aprobada. Ya la podés descargar.")).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Descargar todo" })).toBeTruthy();
     expect(screen.getByText(/Aprobada\. Descargá las placas/)).toBeTruthy();
-    expect(requestsTo(felia, "PATCH", `/api/est/pieza/${CAROUSEL}`).map((request) => request.json)).toEqual([
+    expect(requestsTo(felia, "PATCH", `/api/studio/piece/${CAROUSEL}`).map((request) => request.json)).toEqual([
       { estado: "aprobado" },
     ]);
   });
@@ -499,7 +502,7 @@ describe("the Studio", () => {
     fireEvent.click(screen.getByRole("button", { name: "Volver a la versión 1" }));
 
     expect(await toastSaying("Listo: volviste a esa versión.")).toBeTruthy();
-    expect(requestsTo(felia, "POST", `/api/est/pieza/${CAROUSEL}/volver`)[0]!.json).toEqual({ version: 1 });
+    expect(requestsTo(felia, "POST", `/api/studio/piece/${CAROUSEL}/revert`)[0]!.json).toEqual({ version: 1 });
     expect(await screen.findByRole("option", { name: "Versión 3 (la última)" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Guardar comentario" })).toBeTruthy();
   });

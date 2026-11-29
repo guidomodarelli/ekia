@@ -17,21 +17,21 @@ const FULL_SCREEN_SHARE = 0.5;
 /** A sticky element whose bottom is this close to the window's is a bar stuck to the bottom. */
 const STUCK_TO_BOTTOM_PX = 24;
 
-/** The owner's session, as every page reads it (`felia_token`; in the local Felia the server sets «local»). */
+/** The owner's session, as every page reads it (`auth_token`; in the local Felia the server sets «local»). */
 function sessionToken(): string {
   try {
-    return localStorage.getItem("felia_token") || "";
+    return localStorage.getItem("auth_token") || "";
   } catch (storageError) {
-    console.warn("attentive-dock:install no pudo leer felia_token", storageError);
+    console.warn("attentive-dock:install no pudo leer auth_token", storageError);
     return "";
   }
 }
 
-/** `/api/atento` through `fetch`, with the session. Without a session it answers 401 without asking. */
+/** `/api/watch` through `fetch`, with the session. Without a session it answers 401 without asking. */
 export const fetchAttentive: AttentiveRequest = async (method, body) => {
   const token = sessionToken();
   if (!token) return { status: 401, body: null };
-  const response = await fetch("/api/atento", {
+  const response = await fetch("/api/watch", {
     method,
     cache: "no-store",
     headers: { authorization: `Bearer ${token}`, ...(body ? { "content-type": "application/json" } : {}) },
@@ -135,7 +135,7 @@ function coversControlsAt(doc: Document, dock: AttentiveDock, size: DockSize): b
 export function sizeThatFits(doc: Document, dock: AttentiveDock): DockSize {
   if (dock.root.hidden) return dock.size();
   const current = dock.size();
-  const fits = (["normal", "luz"] as const).find((size) => !coversControlsAt(doc, dock, size)) || "oculto";
+  const fits = (["normal", "light"] as const).find((size) => !coversControlsAt(doc, dock, size)) || "hidden";
   dock.setSize(current); // measuring left it at another size
   return fits;
 }
@@ -173,7 +173,7 @@ function reserveRoomBelow(doc: Document, dock: AttentiveDock): { apply: () => vo
 const currentVideo = (path: string): string | null => /^\/v\/([a-f0-9]{10})(?:\/|$)/.exec(path)?.[1] || null;
 
 /**
- * The store of «Claude atento» for a page: `GET /api/atento` with the session, quiet while the tab is hidden.
+ * The store of «Claude atento» for a page: `GET /api/watch` with the session, quiet while the tab is hidden.
  *
  * @param win the page's window.
  * @returns the store (it starts asking with `start()`).

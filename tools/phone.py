@@ -14,15 +14,19 @@ import hmac, http.client, http.server, ipaddress, json, os, pathlib, secrets, si
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff
 
-PORT = int(os.environ.get("FELIA_CELU_PORT", "8796"))
+PORT = int(os.environ.get("FELIA_PHONE_PORT", "8796"))
 FELIA_PORT = int(os.environ.get("FELIA_PORT", "8795"))
-CONF = os.path.join(ff.FELIA, "celu.json")
-PID = os.path.join(ff.FELIA, "celu.pid")
-LOG = os.path.join(ff.FELIA, "celu.log")
-QR_PAGE_FILE = os.path.join(ff.FELIA, "celu.html")
+CONF = os.path.join(ff.FELIA, "phone.json")
+PID = os.path.join(ff.FELIA, "phone.pid")
+LOG = os.path.join(ff.FELIA, "phone.log")
+QR_PAGE_FILE = os.path.join(ff.FELIA, "phone.html")
 VARS = os.path.join(ff.FELIA, ".dev.vars")
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # no 0/O or 1/I: they are not mixed up when typed
-COOKIE_NAME = "doom_celu"
+COOKIE_NAME = "phone_session"
+LEGACY_COOKIE_NAME = "doom_celu"   # the cookie phones got before schema 2: worth one entry, then it is replaced by COOKIE_NAME
+DOOR_HEADER = "x-phone-door"       # what the door adds so Felia knows the request came through it (PHONE_DOOR_KEY in .dev.vars)
+DOOR_KEY_VAR = "PHONE_DOOR_KEY"
+CODE_PATH = "/phone"
 PUBLIC_PATHS = {"/lite-180.png", "/lite-192.png", "/lite-512.png", "/icon.svg"}   # the home screen icon, no code needed
 HOP_BY_HOP_HEADERS = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers", "transfer-encoding", "upgrade"}
 
@@ -44,15 +48,15 @@ def save_config(c):
 
 
 def with_keys(c, regenerate=False):
-    if regenerate or not c.get("codigo"):
-        c["codigo"] = "".join(secrets.choice(CODE_ALPHABET) for _ in range(8))
-        c["galleta"] = secrets.token_hex(24)   # what the phone keeps after entering the code
-    c.setdefault("puerta", secrets.token_hex(24))   # the shared key between the gate and Felia
+    if regenerate or not c.get("code"):
+        c["code"] = "".join(secrets.choice(CODE_ALPHABET) for _ in range(8))
+        c["session_token"] = secrets.token_hex(24)   # what the phone keeps after entering the code
+    c.setdefault("door_key", secrets.token_hex(24))   # the shared key between the gate and Felia
     return c
 
 
 def pretty_code(c):
-    return c["codigo"][:4] + "-" + c["codigo"][4:]
+    return c["code"][:4] + "-" + c["code"][4:]
 
 
 def set_dev_var(name, value):
@@ -114,11 +118,11 @@ button{margin-top:12px;width:100%;padding:15px;border:0;border-radius:12px;backg
 </main><script>
 const c = document.getElementById("c"), e = document.getElementById("e"), b = document.getElementById("b");
 async function entrar() {
-  const codigo = c.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  if (codigo.length < 8) { e.textContent = "Son 8 letras y números."; return; }
+  const code = c.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (code.length < 8) { e.textContent = "Son 8 letras y números."; return; }
   b.disabled = true; e.textContent = "";
   try {
-    const r = await fetch("/celu", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ codigo }) });
+    const r = await fetch("/phone", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) });
     const j = await r.json().catch(() => ({}));
     if (r.ok) { location.replace("/lite"); return; }
     e.textContent = j.error || "No entró. Probá de nuevo.";
@@ -126,13 +130,13 @@ async function entrar() {
   b.disabled = false;
 }
 b.onclick = entrar; c.addEventListener("keydown", x => { if (x.key === "Enter") entrar(); });
-const m = location.hash.match(/c=([A-Za-z0-9-]+)/); if (m) { c.value = m[1]; history.replaceState(null, "", "/celu"); entrar(); }
+const m = location.hash.match(/c=([A-Za-z0-9-]+)/); if (m) { c.value = m[1]; history.replaceState(null, "", "/phone"); entrar(); }
 </script></body></html>"""
 
 
 class GateHandler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    server_version = "Felia-celu"
+    server_version = "phone-door"
     sys_version = ""
 
     def log_message(self, message_format, *args):   # no URLs with codes in the log
@@ -151,13 +155,22 @@ class GateHandler(http.server.BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(payload)
 
-    def has_cookie(self):
+    def session_cookie(self):
+        """Which valid session cookie the phone brought: COOKIE_NAME, LEGACY_COOKIE_NAME (it gets the new one) or None."""
         c = self.server.conf
         for part in (self.headers.get("cookie") or "").split(";"):
             k, _, v = part.strip().partition("=")
-            if k == COOKIE_NAME and hmac.compare_digest(v.encode(), c["galleta"].encode()):
-                return True
-        return False
+            if k in (COOKIE_NAME, LEGACY_COOKIE_NAME) and hmac.compare_digest(v.encode(), c["session_token"].encode()):
+                return k
+        return None
+
+    def has_cookie(self):
+        return self.session_cookie() is not None
+
+    def session_headers(self):
+        """The cookie that keeps the phone in for a year (and, if it came with the old one, the order to forget it)."""
+        headers = [("set-cookie", f"{LEGACY_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax")] if self.session_cookie() == LEGACY_COOKIE_NAME else []
+        return headers + [("set-cookie", f"{COOKIE_NAME}={self.server.conf['session_token']}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax")]
 
     def log_in(self):
         ip = self.client_address[0]
@@ -167,21 +180,20 @@ class GateHandler(http.server.BaseHTTPRequestHandler):
             return self.respond(429, json.dumps({"error": "Muchos intentos: esperá 10 minutos."}))
         try:
             length = min(int(self.headers.get("content-length") or 0), 4096)
-            code = str(json.loads(self.rfile.read(length) or b"{}").get("codigo", ""))
+            code = str(json.loads(self.rfile.read(length) or b"{}").get("code", ""))
         except (ValueError, AttributeError):
             code = ""
         code = "".join(ch for ch in code.upper() if ch.isalnum())
-        if not hmac.compare_digest(code.encode(), self.server.conf["codigo"].encode()):
+        if not hmac.compare_digest(code.encode(), self.server.conf["code"].encode()):
             FAILED_ATTEMPTS[ip].append(now)
             return self.respond(403, json.dumps({"error": "Ese código no es. Fijate en tu compu y escribilo de nuevo."}))
         FAILED_ATTEMPTS.pop(ip, None)
-        self.respond(200, json.dumps({"ok": True}),
-                       extra=[("set-cookie", f"{COOKIE_NAME}={self.server.conf['galleta']}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax")])
+        self.respond(200, json.dumps({"ok": True}), extra=self.session_headers())
 
     def manifest(self):
         """Felia Lite's manifest. If the phone already logged in, the home screen icon starts with the code (the home screen app does not share the login with Safari)."""
         c = self.server.conf
-        start_url = f"/lite#c={c['codigo']}" if self.has_cookie() else "/lite"
+        start_url = f"/lite#c={c['code']}" if self.has_cookie() else "/lite"
         m = {"name": "Felia Lite", "short_name": "Felia", "description": "Revisar tus videos y leer tus guiones desde el celu", "start_url": start_url, "scope": "/",
              "display": "standalone", "background_color": "#f7f5f0", "theme_color": "#f7f5f0",
              "icons": [{"src": "/lite-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "/lite-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}
@@ -191,7 +203,7 @@ class GateHandler(http.server.BaseHTTPRequestHandler):
         if not is_home_network(self.client_address[0]):
             return self.respond(403, "Solo desde tu wifi.", "text/plain; charset=utf-8")
         path = urllib.parse.urlsplit(self.path).path
-        if path == "/celu":
+        if path == CODE_PATH:
             if self.command == "POST":
                 return self.log_in()
             if self.has_cookie():
@@ -201,8 +213,10 @@ class GateHandler(http.server.BaseHTTPRequestHandler):
             return self.manifest()
         if path not in PUBLIC_PATHS and not self.has_cookie():
             if self.command in ("GET", "HEAD") and not path.startswith(("/api/", "/raw/", "/thumb/", "/cam/")):
-                return self.respond(302, "", extra=[("location", "/celu")])
+                return self.respond(302, "", extra=[("location", CODE_PATH)])
             return self.respond(401, json.dumps({"error": "Entrá de nuevo con el código de tu compu."}))
+        if self.session_cookie() == LEGACY_COOKIE_NAME and self.command in ("GET", "HEAD") and not path.startswith(("/api/", "/raw/", "/thumb/", "/cam/")):
+            return self.respond(302, "", extra=[("location", self.path)] + self.session_headers())   # 29/11/2026: the old cookie becomes the new one
         if path == "/" and self.command == "GET":
             return self.respond(302, "", extra=[("location", "/lite")])
         if self.command not in ("GET", "HEAD", "OPTIONS"):
@@ -216,8 +230,8 @@ class GateHandler(http.server.BaseHTTPRequestHandler):
         if length > 64 * 1024 * 1024:
             return self.respond(413, json.dumps({"error": "Muy pesado para mandarlo desde el celu."}))
         body = self.rfile.read(length) if length else None
-        h = {k: v for k, v in self.headers.items() if k.lower() not in HOP_BY_HOP_HEADERS | {"cookie", "x-felia-puerta", "content-length"}}
-        h["x-felia-puerta"] = self.server.conf["puerta"]
+        h = {k: v for k, v in self.headers.items() if k.lower() not in HOP_BY_HOP_HEADERS | {"cookie", DOOR_HEADER, "content-length"}}
+        h[DOOR_HEADER] = self.server.conf["door_key"]
         try:
             c = http.client.HTTPConnection("127.0.0.1", FELIA_PORT, timeout=600)
             c.request(self.command, self.path, body=body, headers=h)
@@ -261,7 +275,7 @@ class GateServer(http.server.ThreadingHTTPServer):
 
 def serve():
     conf = read_config()
-    if not conf.get("codigo") or not conf.get("puerta"):
+    if not conf.get("code") or not conf.get("door_key"):
         sys.exit("Falta prender la puerta con: felia.py phone start")
     s = GateServer(("0.0.0.0", PORT), GateHandler)
     s.conf = conf
@@ -328,7 +342,7 @@ def stop_gate():
 
 def start_if_enabled():
     """If the phone access was left on, the gate starts along with Felia."""
-    if read_config().get("activo") and not is_running():
+    if read_config().get("enabled") and not is_running():
         launch()
 
 
@@ -364,12 +378,12 @@ h1{{font:600 44px/1.05 Georgia,"Times New Roman",serif;margin:0 0 18px}}ol{{padd
 def start(open_browser=True, new_code=False):
     import felia
     c = with_keys(read_config(), new_code)
-    c["activo"] = True
+    c["enabled"] = True
     save_config(c)
     ip = wifi_ip()
     if not ip:
         sys.exit("No encuentro tu wifi: conectá esta compu a la red de tu casa y probá de nuevo.")
-    if set_dev_var("CELU_PUERTA", c["puerta"]) and felia.is_running():   # Felia reads the key when it starts: restart it once
+    if set_dev_var(DOOR_KEY_VAR, c["door_key"]) and felia.is_running():   # Felia reads the key when it starts: restart it once
         felia.stop()
         time.sleep(1)
     felia.ensure_running()
@@ -378,12 +392,12 @@ def start(open_browser=True, new_code=False):
         if not launch():
             log_tail = open(LOG, encoding="utf-8", errors="replace").read()[-800:] if os.path.exists(LOG) else ""
             sys.exit(f"La puerta del celu no arrancó. Mirá {LOG}\n{log_tail}")
-    url = f"http://{ip}:{PORT}/celu#c={c['codigo']}"
+    url = f"http://{ip}:{PORT}{CODE_PATH}#c={c['code']}"
     page_path = write_qr_page(url, pretty_code(c))
     print(f"✔ Felia en el celu: prendido en tu wifi ({ip}).")
     print(f"PAGINA {page_path}")
     print(f"CODIGO {pretty_code(c)}")
-    print(f"DIRECCION http://{ip}:{PORT}/celu")
+    print(f"DIRECCION http://{ip}:{PORT}{CODE_PATH}")
     if ff.IS_WINDOWS:
         print("Si Windows pregunta si Python puede usar la red, que la persona toque «Permitir» (redes privadas).")
     if open_browser:
@@ -393,7 +407,7 @@ def start(open_browser=True, new_code=False):
 def stop():
     c = read_config()
     if c:
-        c["activo"] = False
+        c["enabled"] = False
         save_config(c)
     stop_gate()
     print("✔ Felia en el celu: apagado. En la compu sigue igual.")
@@ -401,11 +415,11 @@ def stop():
 
 def status():
     c = read_config()
-    if not c.get("activo"):
+    if not c.get("enabled"):
         print("APAGADO Felia en el celu está apagado. Para prenderlo: felia.py phone start")
         return
     ip = wifi_ip()
-    print(f"{'PRENDIDO' if is_running() else 'CAIDO'} http://{ip}:{PORT}/celu · código {pretty_code(c)} · página con el QR: {QR_PAGE_FILE}")
+    print(f"{'PRENDIDO' if is_running() else 'CAIDO'} http://{ip}:{PORT}{CODE_PATH} · código {pretty_code(c)} · página con el QR: {QR_PAGE_FILE}")
 
 
 if __name__ == "__main__":

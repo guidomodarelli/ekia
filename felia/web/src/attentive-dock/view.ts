@@ -1,7 +1,7 @@
 /**
  * The floating «Claude atento» button on the page. Closed it is a small bar: the light (its color is the state, it
  * beats while Claude works and carries a mark when something just finished) and a switch to turn Claude atento on or
- * off right there. What the light means (the state, which video, the last step, listo or no pudo) goes in its
+ * off right there. What the light means (the state, which video, the last step, done or failed) goes in its
  * accessible name and `title`, in a live region, and in the panel that opens when the light is tapped (every video,
  * its steps, the link). It paints what `describeDock` says each time the store hears Felia. Every text from outside
  * (titles, steps, reasons) goes in as plain text.
@@ -88,7 +88,7 @@ function itemElement(doc: Document, item: DockItem): HTMLLIElement {
  * Puts the button on the page (once) and keeps it painted with what the store hears.
  *
  * @param doc the page.
- * @param store the page's reader of `GET /api/atento`.
+ * @param store the page's reader of `GET /api/watch`.
  * @param options this page's video and the clock.
  */
 export function mountAttentiveDock(doc: Document, store: AttentiveStore, options: DockOptions): AttentiveDock {
@@ -132,18 +132,18 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
     root.hidden = !dock.visible;
     if (!dock.visible) return;
     root.dataset.estado = dock.estado;
-    root.dataset.ocupado = String(dock.ocupado);
-    if (dock.terminado && isOpen()) seenFinished = dock.terminado.clave; // the person is looking at it
-    if (dock.terminado && dock.terminado.clave !== seenFinished) root.dataset.novedad = dock.terminado.estado;
-    else delete root.dataset.novedad;
+    root.dataset.busy = String(dock.busy);
+    if (dock.finished && isOpen()) seenFinished = dock.finished.key; // the person is looking at it
+    if (dock.finished && dock.finished.key !== seenFinished) root.dataset.finished = dock.finished.state;
+    else delete root.dataset.finished;
     $(".fa-cab .fa-ind").textContent = dock.indicador;
     toggle.title = dock.destacado
       ? `${dock.destacado.titulo}. ${dock.destacado.detalle}`
       : `${DOCK_TEXTS.nombre}: ${dock.indicador}`;
     toggle.setAttribute("aria-label", toggle.title);
     for (const switchButton of switches) {
-      switchButton.setAttribute("aria-checked", String(dock.prendido));
-      switchButton.title = dock.prendido ? DOCK_TEXTS.apagar : DOCK_TEXTS.prender;
+      switchButton.setAttribute("aria-checked", String(dock.enabled));
+      switchButton.title = dock.enabled ? DOCK_TEXTS.apagar : DOCK_TEXTS.prender;
       switchButton.disabled = saving;
     }
     $(".fa-det").textContent = dock.detalle;
@@ -190,7 +190,7 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
       showMessage(turnOn ? attentiveTurnedOnMessage(response) : "", false);
     } catch (saveError) {
       console.error(
-        `attentive-dock:view no se pudo ${turnOn ? "prender" : "apagar"} Claude atento (PUT /api/atento)`,
+        `attentive-dock:view no se pudo ${turnOn ? "prender" : "apagar"} Claude atento (PUT /api/watch)`,
         saveError,
       );
       showMessage(saveError instanceof Error && saveError.message ? saveError.message : DOCK_TEXTS.noSeGuardo, true);
@@ -212,14 +212,14 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
       root.style.bottom = bottom === null ? "" : `${Math.round(bottom)}px`;
     },
     setSize(size) {
-      root.classList.toggle(DOCK_SIZE_CLASSES.luz, size === "luz" || size === "oculto"); // hidden keeps the light's place
-      root.classList.toggle(DOCK_SIZE_CLASSES.oculto, size === "oculto");
+      root.classList.toggle(DOCK_SIZE_CLASSES.light, size === "light" || size === "hidden"); // hidden keeps the light's place
+      root.classList.toggle(DOCK_SIZE_CLASSES.hidden, size === "hidden");
     },
     size: () =>
-      root.classList.contains(DOCK_SIZE_CLASSES.oculto)
-        ? "oculto"
-        : root.classList.contains(DOCK_SIZE_CLASSES.luz)
-          ? "luz"
+      root.classList.contains(DOCK_SIZE_CLASSES.hidden)
+        ? "hidden"
+        : root.classList.contains(DOCK_SIZE_CLASSES.light)
+          ? "light"
           : "normal",
     isOpen,
   };

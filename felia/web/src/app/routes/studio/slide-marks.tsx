@@ -22,7 +22,7 @@ export const MARK_COLORS = [
   { color: "#EF4444", label: "Rojo: algo para cambiar" },
   { color: "#22C55E", label: "Verde: así queda" },
 ] as const;
-const COLOR_STORAGE_KEY = "felia_draw_color";
+const COLOR_STORAGE_KEY = "draw_color";
 const DEFAULT_COLOR = MARK_COLORS[0].color;
 
 /** The limits `_worker.js` also keeps. */

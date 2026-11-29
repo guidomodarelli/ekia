@@ -90,7 +90,7 @@ function CommentRow(props: { comment: VideoComment; lit: boolean }): JSX.Element
         <Show when={props.comment.verdict}>
           {(verdict) => (
             <span class={[styles.verdictTag, styles[`verdict_${verdict()}`]]}>
-              {verdict() === "bien" ? "✓ BIEN" : "✗ MAL"}
+              {verdict() === "good" ? "✓ BIEN" : "✗ MAL"}
             </span>
           )}
         </Show>
