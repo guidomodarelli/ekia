@@ -2,7 +2,8 @@
  * Felia's Vite build, in multi-page mode, and its dev server (`bun run dev`, also behind `felia.py dev`).
  *
  * - Sources: `web/` (one `.html` page per screen at its root, TypeScript in `web/src/`).
- * - The Solid app (TanStack Router and Query): `web/felia-app.html` with `web/src/app/`. It compiles to
+ * - The React app (React Compiler, TanStack Router and Query, Tailwind v4 and the ReUI components of `web/src/ui/`):
+ *   `web/felia-app.html` with `web/src/app/`. It compiles to
  *   `felia-app.html` and `felia-app/` (fixed names, no hash). The server serves it only on the routes of
  *   `web/public/app-routes.json`.
  * - Unprocessed static files: `web/public/` (the `_worker.js` server, the classic scripts, CSS, fonts and icons). It is
@@ -18,7 +19,9 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import solid from "@solidjs/vite-plugin";
+import babel from "@rolldown/plugin-babel";
+import tailwindcss from "@tailwindcss/vite";
+import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { classicScript } from "./vite-plugins/classic-script.ts";
 import { feliaDevServer, runningFeliaUrl } from "./vite-plugins/felia-dev-server.ts";
@@ -40,11 +43,18 @@ function pagesIn(webDir: string): Record<string, string> {
 
 export default defineConfig(({ command }) => ({
   root: WEB_DIR,
+  // `@/` is `web/src/` (the shadcn CLI writes the ReUI components with it; see components.json). From the sources being
+  // built, so a sandbox copy uses its own.
+  resolve: { alias: [{ find: /^@\//, replacement: `${path.join(WEB_DIR, "src")}/` }] },
   publicDir: "public",
   logLevel: command === "serve" ? "info" : "warn",
   plugins: [
     resolveFromFelia(FELIA_DIR),
-    solid(),
+    tailwindcss(),
+    react(),
+    // React Compiler (react.dev, «React Compiler» › Installation, plugin-react 6): memoizes every component and hook at
+    // build time, so the pages need no useMemo/useCallback by hand. It must be the first Babel step.
+    babel({ presets: [reactCompilerPreset()] }),
     classicScript({ entry: "src/comun.ts", fileName: "comun.js" }),
     classicScript({ entry: "src/attentive-dock.ts", fileName: "claude-atento.js" }),
     feliaDevServer({ webDir: WEB_DIR, upstream: runningFeliaUrl(process.env) }),
