@@ -12,8 +12,6 @@ import type { AttentiveResponse } from "../../comun/attentive-status.ts";
 import { ApiError, type ApiClient } from "../api/api-client.ts";
 import { useApi } from "../api/api-context.tsx";
 
-const ATTENTIVE_PATH = "/api/watch";
-
 const AttentiveContext = createContext<AttentiveStore>();
 
 /**
@@ -26,7 +24,10 @@ const AttentiveContext = createContext<AttentiveStore>();
 export function attentiveRequestThrough(api: ApiClient): AttentiveRequest {
   return async (method, body) => {
     try {
-      const answer = method === "GET" ? await api.get(ATTENTIVE_PATH) : await api.send(method, ATTENTIVE_PATH, body);
+      const answer =
+        method === "GET" || !body
+          ? await api.call(api.rpc.api.watch.$get())
+          : await api.call(api.rpc.api.watch.$put({ json: body }));
       return { status: 200, body: answer };
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status !== 0)

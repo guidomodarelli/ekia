@@ -7,6 +7,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query";
 import { For, Show, createEffect, createMemo, createSignal, onSettled, useContext } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import type { CommentSent } from "../../../server/routes/review.ts";
 import { useApi } from "../../api/api-context.tsx";
 import { createDictation } from "../../lib/dictation.ts";
 import { videoLink } from "../../lib/share.ts";
@@ -30,7 +31,6 @@ import {
   skillsQuery,
   videoMetaQuery,
   type LiteVideo,
-  type Shape,
   type VideoComment,
   type VideoMeta,
 } from "./lite-queries.ts";
@@ -48,7 +48,9 @@ const TAP_SHAPE = { rect: 0.17, ellipse: 0.12 } as const;
 /** Smaller than this (as a share of the frame) is a tap, not a drag. */
 const TAP_SIZE = 0.03;
 /** The cam bubble's width as a share of the frame. */
-const CAM_SIZES = { S: 0.14, M: 0.2, L: 0.28 } as const;
+const CAM_SIZES: Readonly<Record<string, number>> = { S: 0.14, M: 0.2, L: 0.28 };
+/** The camera's share of the frame for the size the video was saved with (an unknown one is the middle size). */
+const cameraShare = (size: string | null | undefined) => CAM_SIZES[size ?? "M"] ?? 0.2;
 /** The cam bubble is resynced when it drifts more than this. */
 const CAM_DRIFT_SECONDS = 0.2;
 const CAM_SYNC_MS = 700;
@@ -59,6 +61,8 @@ const HINT_TOAST_MS = 1800;
 const DICTATION_TOAST_MS = 4000;
 
 type Tool = "rect" | "ellipse";
+/** A box drawn in the reel (Lite only draws rectangles and ellipses): what the ink shows and what the comment sends. */
+type DraftBox = { tool: Tool; color: string; x1: number; y1: number; x2: number; y2: number };
 
 /** A share of the frame, kept between 0 and 1. */
 const clamp = (value: number): number => Math.max(0, Math.min(1, value));
@@ -114,8 +118,8 @@ export function ReelPage(props: { id: string }): JSX.Element {
   // ---- the draft comment
   const [tool, setTool] = createSignal<Tool | null>(null);
   const [color, setColor] = createSignal(savedColor());
-  const [shapes, setShapes] = createSignal<Shape[]>([]);
-  const [drawing, setDrawing] = createSignal<Shape | null>(null);
+  const [shapes, setShapes] = createSignal<DraftBox[]>([]);
+  const [drawing, setDrawing] = createSignal<DraftBox | null>(null);
   const [inPoint, setInPoint] = createSignal<number | null>(null);
   const [outPoint, setOutPoint] = createSignal<number | null>(null);
   const [verdict, setVerdict] = createSignal<"good" | "bad" | null>(null);
@@ -226,16 +230,16 @@ export function ReelPage(props: { id: string }): JSX.Element {
     if (!finished) return;
     const shape = { ...finished };
     const kind = shape.tool === "rect" ? "rect" : "ellipse";
-    if (Math.abs(shape.x2! - shape.x1!) < TAP_SIZE && Math.abs(shape.y2! - shape.y1!) < TAP_SIZE) {
+    if (Math.abs(shape.x2 - shape.x1) < TAP_SIZE && Math.abs(shape.y2 - shape.y1) < TAP_SIZE) {
       const { width, height } = frame();
       const horizontal = TAP_SHAPE[kind];
       const vertical = horizontal * (width / (height || 1)) * (kind === "rect" ? 0.7 : 1);
-      shape.x1! -= horizontal;
-      shape.x2! += horizontal;
-      shape.y1! -= vertical;
-      shape.y2! += vertical;
+      shape.x1 -= horizontal;
+      shape.x2 += horizontal;
+      shape.y1 -= vertical;
+      shape.y2 += vertical;
     }
-    for (const key of ["x1", "y1", "x2", "y2"] as const) shape[key] = +Math.max(0, Math.min(1, shape[key]!)).toFixed(4);
+    for (const key of ["x1", "y1", "x2", "y2"] as const) shape[key] = +Math.max(0, Math.min(1, shape[key])).toFixed(4);
     setDrawing(null);
     setShapes((current) => [...current, shape]);
   };
@@ -255,7 +259,8 @@ export function ReelPage(props: { id: string }): JSX.Element {
       pause();
       if (inPoint() === null) setInPoint(video.currentTime);
     },
-    transcribe: async (audio) => (await api.send<{ text?: string }>("POST", "/api/dictate", audio)).text ?? "",
+    transcribe: async (audio) =>
+      (await api.call(api.rpc.api.dictate.$post(undefined, { init: { body: audio } }))).text ?? "",
     notify: (notice) => ui.toast(notice, DICTATION_TOAST_MS),
   });
   // the reel has no room for a line under the box: what the dictation is doing goes in a toast
@@ -265,7 +270,8 @@ export function ReelPage(props: { id: string }): JSX.Element {
   });
   const postComment = useMutation(() => ({
     mutationKey: ["lite", "comment"],
-    mutationFn: (body: Record<string, unknown>) => api.send<VideoMeta>("POST", `/api/comment/${props.id}`, body),
+    mutationFn: (body: CommentSent): Promise<VideoMeta> =>
+      api.call(api.rpc.api.comment[":vid"].$post({ param: { vid: props.id }, json: body })),
   }));
   async function sendComment(): Promise<void> {
     const written = text().trim();
@@ -321,8 +327,8 @@ export function ReelPage(props: { id: string }): JSX.Element {
   const shownStatus = (): VideoStatus => pendingStatus() ?? statusOf(loadedMeta()?.status);
   const saveStatus = useMutation(() => ({
     mutationKey: ["lite", "status"],
-    mutationFn: (status: VideoStatus) =>
-      api.send<VideoMeta>("PATCH", `/api/meta/${props.id}`, { status: status || null }),
+    mutationFn: (status: VideoStatus): Promise<VideoMeta> =>
+      api.call(api.rpc.api.meta[":vid"].$patch({ param: { vid: props.id }, json: { status: status || null } })),
   }));
   async function changeStatus(next: VideoStatus, select: HTMLSelectElement): Promise<void> {
     const previous = statusOf(loadedMeta()?.status);
@@ -346,7 +352,8 @@ export function ReelPage(props: { id: string }): JSX.Element {
   // ---- skill
   const saveSkill = useMutation(() => ({
     mutationKey: ["lite", "skill"],
-    mutationFn: (skill: string) => api.send<VideoMeta>("PATCH", `/api/meta/${props.id}`, { skill: skill || null }),
+    mutationFn: (skill: string): Promise<VideoMeta> =>
+      api.call(api.rpc.api.meta[":vid"].$patch({ param: { vid: props.id }, json: { skill: skill || null } })),
   }));
   const skillOptions = () => (skills.isSuccess ? (skills.data ?? []) : []);
   async function changeSkill(value: string, select: HTMLSelectElement): Promise<void> {
@@ -368,7 +375,7 @@ export function ReelPage(props: { id: string }): JSX.Element {
     setDrawerOpen(false);
   };
 
-  const camWidth = () => frame().width * CAM_SIZES[loadedMeta()?.camSize ?? "M"];
+  const camWidth = () => frame().width * cameraShare(loadedMeta()?.camSize);
   const info = () => {
     const current = loadedMeta();
     if (!current) return "";

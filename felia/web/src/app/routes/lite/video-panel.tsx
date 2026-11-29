@@ -91,15 +91,15 @@ export function VideoPanel(props: {
   const rename = useMutation(() => ({
     mutationKey: ["lite", "rename"],
     mutationFn: (change: { vid: string; title: string }) =>
-      api.send("PATCH", `/api/meta/${change.vid}`, { title: change.title }),
+      api.call(api.rpc.api.meta[":vid"].$patch({ param: { vid: change.vid }, json: { title: change.title } })),
   }));
   const remove = useMutation(() => ({
     mutationKey: ["lite", "delete"],
-    mutationFn: (vid: string) => api.send("DELETE", `/api/videos/${vid}`),
+    mutationFn: (vid: string) => api.call(api.rpc.api.videos[":vid"].$delete({ param: { vid } })),
   }));
   const restore = useMutation(() => ({
     mutationKey: ["lite", "restore"],
-    mutationFn: (vid: string) => api.send("POST", "/api/videos/bulk", { vids: [vid], action: "restore" }),
+    mutationFn: (vid: string) => api.call(api.rpc.api.videos.bulk.$post({ json: { vids: [vid], action: "restore" } })),
   }));
 
   const videoOf = (vid: string) => all().find((video) => video.vid === vid);

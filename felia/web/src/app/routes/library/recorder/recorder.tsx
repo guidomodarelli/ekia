@@ -212,8 +212,15 @@ export function createRecorder(deps: RecorderDeps) {
   /** Tells Felia's log what went wrong with a recording (as the old page did), and the console. */
   const report = (message: string) => {
     console.warn(`recorder: ${message}`);
+    const entry = { msg: message, ua: navigator.userAgent, w: screen.width, h: screen.height };
+    // the log keeps the body as text (up to 4000 characters): it goes as JSON, without a schema
     void deps.api
-      .send("POST", "/api/log", { msg: message, ua: navigator.userAgent, w: screen.width, h: screen.height })
+      .call(
+        deps.api.rpc.api.log.$post(undefined, {
+          headers: { "content-type": "application/json" },
+          init: { body: JSON.stringify(entry) },
+        }),
+      )
       .catch((logError: unknown) => console.warn("recorder:report no pudo escribir en /api/log", logError));
   };
   const elapsed = () =>

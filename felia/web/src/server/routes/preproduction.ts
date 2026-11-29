@@ -1,0 +1,202 @@
+/**
+ * Guiones (kit): the scripts your Claude writes (`preproduction.py`), the styles it copies from a video, the speaking
+ * pace, and what you change on the page. Everything under `preproduction/` in the bucket.
+ *
+ * Any error inside these routes answers 400 with its message (a script without hooks, a body that is not JSON); a route
+ * that is not one of these answers 404 «No encontrado».
+ */
+import type { Context } from "hono";
+import { Hono } from "hono";
+import type { Bindings, FeliaEnv } from "../env.ts";
+import {
+  ApiFailure,
+  fail,
+  isPlainObject,
+  jsonBody,
+  objectOrEmpty,
+  parsedOrThrow,
+  sendJson,
+  sendJsonStatus,
+} from "../http.ts";
+import { onlyOnTheComputer, requireOwner } from "../middleware.ts";
+import {
+  PRE_SCRIPTS,
+  PRE_STYLES,
+  PRE_TRASH,
+  cleanPace,
+  editScript,
+  isScriptId,
+  newScript,
+  newStyle,
+  scriptSummary,
+  styleSummary,
+  type PaceRecord,
+  type Script,
+  type ScriptEdit,
+  type ScriptSummary,
+  type Style,
+} from "../storage/preproduction.ts";
+
+const PACE_KEY = "preproduction/pace.json";
+/** Deleted scripts wait this long in the trash. */
+const TRASH_SECONDS = 7 * 86400;
+const DEFAULT_PACE = 2.7;
+const MISSING_SCRIPT = "Ese guion no existe (¿lo borraste?)";
+
+const readDocument = async <T>(env: Bindings, key: string): Promise<T | null> => {
+  const stored = await env.VIDEOS.get(key);
+  return stored ? await stored.json<T>() : null;
+};
+const writeDocument = (env: Bindings, key: string, data: unknown) =>
+  env.VIDEOS.put(key, JSON.stringify(data), { httpMetadata: { contentType: "application/json" } });
+async function listDocuments<T>(env: Bindings, prefix: string): Promise<T[]> {
+  const documents: T[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await env.VIDEOS.list({ prefix, ...(cursor ? { cursor } : {}) });
+    for (const object of page.objects) {
+      const document = await readDocument<T>(env, object.key);
+      if (document) documents.push(document);
+    }
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+  return documents;
+}
+const newestFirst = (first: { creado?: number }, second: { creado?: number }) =>
+  (second.creado || 0) - (first.creado || 0);
+const scriptList = async (env: Bindings): Promise<ScriptSummary[]> =>
+  (await listDocuments<Script>(env, PRE_SCRIPTS)).sort(newestFirst).map(scriptSummary);
+
+const notFound = (c: Context<FeliaEnv>) => sendJsonStatus(c, { error: "No encontrado" }, 404);
+const keyOf = (kind: string, id: string) => `${kind === "scripts" ? PRE_SCRIPTS : PRE_STYLES}${id}.json`;
+/** The script or style id of the path, or a 404 «No encontrado» (as for any other route of these). */
+function documentPath(c: Context<FeliaEnv>): { kind: "scripts" | "styles"; id: string } {
+  const kind = c.req.param("kind");
+  const id = c.req.param("id") ?? "";
+  if ((kind !== "scripts" && kind !== "styles") || !isScriptId(id)) fail(404, "No encontrado");
+  return { kind, id };
+}
+
+/** `{ids}` of the trash actions: valid script ids, up to 200. */
+function trashIds(body: Record<string, unknown>): string[] {
+  return (Array.isArray(body.ids) ? body.ids : [])
+    .filter((id): id is string => typeof id === "string" && isScriptId(id))
+    .slice(0, 200);
+}
+
+export const preproductionRoutes = new Hono<FeliaEnv>()
+  .use("/api/preproduction", onlyOnTheComputer, requireOwner)
+  .use("/api/preproduction/*", onlyOnTheComputer, requireOwner)
+  .get("/api/preproduction", async (c) => {
+    const [scripts, styles, pace] = await Promise.all([
+      listDocuments<Script>(c.env, PRE_SCRIPTS),
+      listDocuments<Style>(c.env, PRE_STYLES),
+      readDocument<PaceRecord>(c.env, PACE_KEY),
+    ]);
+    return sendJson(c, {
+      guiones: scripts.sort(newestFirst).map(scriptSummary),
+      ritmo: pace,
+      ritmoPorDefecto: DEFAULT_PACE,
+      estilos: styles.sort(newestFirst).map(styleSummary),
+    });
+  })
+  .put("/api/preproduction/pace", jsonBody<{ valor: number; fuente?: string }>(), async (c) => {
+    const pace = cleanPace(parsedOrThrow(c.req.valid("json")));
+    await writeDocument(c.env, PACE_KEY, pace);
+    return sendJson(c, pace);
+  })
+  .delete("/api/preproduction/pace", async (c) => {
+    await c.env.VIDEOS.delete(PACE_KEY);
+    return sendJson(c, { ok: true as const });
+  })
+  // the trash: deleted scripts stay 7 days and can be recovered
+  .post("/api/preproduction/delete", jsonBody<{ ids: string[] }>(), async (c) => {
+    const ids = trashIds(objectOrEmpty(c.req.valid("json")));
+    const now = Date.now() / 1000;
+    let moved = 0;
+    for (const id of ids) {
+      const script = await readDocument<Script>(c.env, `${PRE_SCRIPTS}${id}.json`);
+      if (!script) continue;
+      script.borrado = now;
+      await writeDocument(c.env, `${PRE_TRASH}${id}.json`, script);
+      await c.env.VIDEOS.delete(`${PRE_SCRIPTS}${id}.json`);
+      moved++;
+    }
+    for (const trashed of await listDocuments<Script>(c.env, PRE_TRASH)) {
+      if (trashed.id && (trashed.borrado || 0) < now - TRASH_SECONDS)
+        await c.env.VIDEOS.delete(`${PRE_TRASH}${trashed.id}.json`);
+    }
+    return sendJson(c, { ok: true as const, borrados: moved, guiones: await scriptList(c.env) });
+  })
+  .post("/api/preproduction/restore", jsonBody<{ ids: string[] }>(), async (c) => {
+    const ids = trashIds(objectOrEmpty(c.req.valid("json")));
+    let moved = 0;
+    for (const id of ids) {
+      const script = await readDocument<Script>(c.env, `${PRE_TRASH}${id}.json`);
+      if (!script || (await c.env.VIDEOS.head(`${PRE_SCRIPTS}${id}.json`))) continue;
+      delete script.borrado;
+      await writeDocument(c.env, `${PRE_SCRIPTS}${id}.json`, script);
+      await c.env.VIDEOS.delete(`${PRE_TRASH}${id}.json`);
+      moved++;
+    }
+    return sendJson(c, { ok: true as const, restaurados: moved, guiones: await scriptList(c.env) });
+  })
+  .get("/api/preproduction/:kind/:id", async (c) => {
+    const { kind, id } = documentPath(c);
+    const document = await readDocument<Script | Style>(c.env, keyOf(kind, id));
+    if (!document) fail(404, MISSING_SCRIPT);
+    return sendJson(c, document);
+  })
+  // what Claude sends (preproduction.py): the whole script or style, checked
+  .put("/api/preproduction/:kind/:id", jsonBody<Record<string, unknown>>(), async (c) => {
+    const { kind, id } = documentPath(c);
+    const body = parsedOrThrow(c.req.valid("json"));
+    const key = keyOf(kind, id);
+    const existing = await readDocument<Script & Style>(c.env, key);
+    const saved = kind === "scripts" ? newScript(body, id, existing) : newStyle(body, id, existing);
+    await writeDocument(c.env, key, saved);
+    return sendJson(c, saved);
+  })
+  // 28/11/2026: a script goes to the trash as it does from the page (restored with /api/preproduction/restore); a style is deleted
+  .delete("/api/preproduction/:kind/:id", async (c) => {
+    const { kind, id } = documentPath(c);
+    const key = keyOf(kind, id);
+    const existing = await readDocument<Script>(c.env, key);
+    if (kind === "scripts" && existing) {
+      existing.borrado = Date.now() / 1000;
+      await writeDocument(c.env, `${PRE_TRASH}${id}.json`, existing);
+    }
+    await c.env.VIDEOS.delete(key);
+    return sendJson(c, { ok: true as const, papelera: kind === "scripts" });
+  })
+  // what you change on the page: the chosen hook, the texts, the extra hooks and the status
+  .post("/api/preproduction/:kind/:id", jsonBody<ScriptEdit>(), async (c) => {
+    const { kind, id } = documentPath(c);
+    if (kind !== "scripts") fail(404, "No encontrado");
+    const key = keyOf(kind, id);
+    const existing = await readDocument<Script>(c.env, key);
+    if (!existing) fail(404, MISSING_SCRIPT);
+    const body = parsedOrThrow(c.req.valid("json"));
+    const edit = isPlainObject(body) ? body : {};
+    // 28/11/2026: the page sends the «editado» it had; if Claude (or another tab) saved in between, it is not overwritten
+    if (
+      edit.editado_base != null &&
+      existing.editado != null &&
+      Math.abs(Number(edit.editado_base) - existing.editado) > 1e-3
+    ) {
+      fail(409, "El guion cambió mientras lo editabas (lo guardó Claude u otra pestaña)", {
+        conflicto: true,
+        guion: existing,
+      });
+    }
+    const saved = editScript(existing, edit);
+    await writeDocument(c.env, key, saved);
+    return sendJson(c, saved);
+  })
+  .all("/api/preproduction", notFound)
+  .all("/api/preproduction/*", notFound)
+  .onError((caughtError, c) => {
+    if (caughtError instanceof ApiFailure) return sendJsonStatus(c, caughtError.body, caughtError.status);
+    console.error(`preproduction: ${c.req.method} ${new URL(c.req.url).pathname} falló`, caughtError);
+    return sendJsonStatus(c, { error: String((caughtError && caughtError.message) || caughtError).slice(0, 300) }, 400);
+  });

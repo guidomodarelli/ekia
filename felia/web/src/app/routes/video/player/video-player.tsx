@@ -25,7 +25,9 @@ const NARROW_MAX_HEIGHT_SHARE = 0.78;
 /** The player never gets shorter than this (a very low window). */
 const MIN_PLAYER_HEIGHT_PX = 140;
 /** The camera bubble's width for each size the recorder saved. */
-const CAMERA_SIZES = { S: "14%", M: "20%", L: "28%" } as const;
+const CAMERA_SIZES: Readonly<Record<string, string>> = { S: "14%", M: "20%", L: "28%" };
+/** The camera's width for the size the video was saved with (an unknown one is the middle size). */
+const cameraWidth = (size: string | undefined) => CAMERA_SIZES[size ?? "M"] ?? "20%";
 /** The camera follows the screen video within this many seconds. */
 const CAMERA_DRIFT_SECONDS = 0.2;
 
@@ -310,7 +312,7 @@ export function VideoPlayer(): JSX.Element {
             }}
           />
           <Show when={review.meta().cam}>
-            <div class={styles.camera} style={{ width: CAMERA_SIZES[review.meta().camSize ?? "M"] }}>
+            <div class={styles.camera} style={{ width: cameraWidth(review.meta().camSize) }}>
               <video
                 ref={(element) => (camera = element)}
                 src={`/cam/${review.vid}`}

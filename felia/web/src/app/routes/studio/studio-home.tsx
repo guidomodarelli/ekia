@@ -124,7 +124,8 @@ export function StudioHome(props: {
   const dictation = createDictation({
     target: () => ({ read: () => ideaBox?.value ?? "", write: writeIdea, focus: () => ideaBox?.focus() }),
     onStart: () => setNote(DICTATION_NOTES.listening),
-    transcribe: async (audio) => (await api.send<{ text?: string }>("POST", "/api/dictate", audio)).text ?? "",
+    transcribe: async (audio) =>
+      (await api.call(api.rpc.api.dictate.$post(undefined, { init: { body: audio } }))).text ?? "",
     notify: (text) => props.toaster.show(text, COPIED_TOAST_MS),
   });
   createEffect(

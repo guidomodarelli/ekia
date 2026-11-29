@@ -15,15 +15,17 @@ import {
   helperQuery,
   jobsQuery,
   projectsQuery,
+  renderBatch,
+  renderOne,
   stylesQuery,
   type Board,
   type ProjectSummary,
   type ProjectUpdateAnswer,
   type RenderBatchAnswer,
   type RenderJob,
-  type RenderOneAnswer,
   type VideoStyle,
 } from "../../api/queries/scale.ts";
+import type { ProjectChangeSent } from "../../../server/routes/scale.ts";
 import { messageForPerson } from "../../components/api-error-notice.tsx";
 import { useAttentiveResponse } from "../../components/claude-attentive-dock.tsx";
 import type { Dialogs } from "../library/dialogs.tsx";
@@ -306,9 +308,11 @@ export function createScaleController(deps: ScaleControllerDeps) {
     deps.setAddress(id);
   }
 
-  async function updateProject(id: string, changes: Record<string, unknown>, okText?: string) {
+  async function updateProject(id: string, changes: ProjectChangeSent, okText?: string) {
     try {
-      const answer = await api.send<ProjectUpdateAnswer>("PATCH", `/api/scale/${encodeURIComponent(id)}`, changes);
+      const answer: ProjectUpdateAnswer = await api.call(
+        api.rpc.api.scale[":board"].$patch({ param: { board: id }, json: changes }),
+      );
       const saved = answer.tablero;
       queryClient.setQueryData<ProjectSummary[]>(SCALE_KEYS.projects, (list) =>
         (list ?? []).map((project) =>
@@ -371,7 +375,7 @@ export function createScaleController(deps: ScaleControllerDeps) {
     });
     if (!yes) return;
     try {
-      await api.send("DELETE", `/api/scale/${encodeURIComponent(project.id)}`);
+      await api.call(api.rpc.api.scale[":board"].$delete({ param: { board: project.id } }));
       queryClient.setQueryData<ProjectSummary[]>(SCALE_KEYS.projects, (list) =>
         (list ?? []).filter((candidate) => candidate.id !== project.id),
       );
@@ -531,7 +535,7 @@ export function createScaleController(deps: ScaleControllerDeps) {
     let failure = "";
     try {
       created = (
-        await api.send<RenderOneAnswer>("POST", `/api/scale/${encodeURIComponent(boardId)}/render`, {
+        await renderOne(api, boardId, {
           fuente: sourceId,
           piezas: ids,
           ...(forClaude ? { pasos: items } : {}),
@@ -576,7 +580,7 @@ export function createScaleController(deps: ScaleControllerDeps) {
     let answer: RenderBatchAnswer | null = null;
     let failure = "";
     try {
-      answer = await api.send<RenderBatchAnswer>("POST", `/api/scale/${encodeURIComponent(current.board.id)}/render`, {
+      answer = await renderBatch(api, current.board.id, {
         fuente: sourceId,
         lote: plan.ready.map((video) => ({
           codigo: video.code,
@@ -610,9 +614,11 @@ export function createScaleController(deps: ScaleControllerDeps) {
     const id = projectId();
     if (!id) return;
     try {
-      const answer = await api.send<{ trabajo: RenderJob | null }>(
-        "POST",
-        `/api/scale/${encodeURIComponent(id)}/render/${jobId}/${operation}`,
+      const answer = await api.call(
+        api.rpc.api.scale[":board"].render[":job"][":operation"].$post({
+          param: { board: id, job: jobId, operation },
+          json: {},
+        }),
       );
       if (operation === "delete") putJobs([], [jobId]);
       else if (answer.trabajo) putJobs([answer.trabajo]);
@@ -659,17 +665,13 @@ export function createScaleController(deps: ScaleControllerDeps) {
     const style = choice.modo === "cortes" ? "" : (choice.estilo ?? "");
     const name = `${video.nombre || current.felia[code]?.title || code} · ${style ? styleName(style, styleList()) : "crudo cortado"}`;
     try {
-      const answer = await api.send<RenderOneAnswer>(
-        "POST",
-        `/api/scale/${encodeURIComponent(current.board.id)}/render`,
-        {
-          fuente: source.id,
-          piezas: items.map((item) => itemKey(item, current.board.id)),
-          ...(needsManualWork(items, current.board.id) ? { pasos: items } : {}),
-          nombre: name.slice(0, 120),
-          estilo: style,
-        },
-      );
+      const answer = await renderOne(api, current.board.id, {
+        fuente: source.id,
+        piezas: items.map((item) => itemKey(item, current.board.id)),
+        ...(needsManualWork(items, current.board.id) ? { pasos: items } : {}),
+        nombre: name.slice(0, 120),
+        estilo: style,
+      });
       putJobs([answer.trabajo]);
       deps.toaster.show(
         `Listo: Claude lo hace ${style ? `con estilo ${styleName(style, styleList())}` : "como crudo cortado"}.`,
@@ -705,15 +707,11 @@ export function createScaleController(deps: ScaleControllerDeps) {
     const style = choice.modo === "cortes" ? "" : (choice.estilo ?? "");
     const suffix = style ? styleName(style, styleList()) : "crudo cortado";
     try {
-      const answer = await api.send<RenderBatchAnswer>(
-        "POST",
-        `/api/scale/${encodeURIComponent(current.board.id)}/render`,
-        {
-          fuente: sourceId,
-          estilo: style,
-          lote: batch.slice(0, 30).map((entry) => ({ ...entry, nombre: `${entry.nombre} · ${suffix}`.slice(0, 120) })),
-        },
-      );
+      const answer = await renderBatch(api, current.board.id, {
+        fuente: sourceId,
+        estilo: style,
+        lote: batch.slice(0, 30).map((entry) => ({ ...entry, nombre: `${entry.nombre} · ${suffix}`.slice(0, 120) })),
+      });
       putJobs(answer.trabajos ?? []);
       const skipped = answer.omitidos ?? [];
       deps.toaster.show(

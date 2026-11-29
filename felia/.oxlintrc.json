@@ -21,6 +21,18 @@
       "rules": {
         "unicorn/no-array-sort": "off"
       }
+    },
+    {
+      // El servidor (Hono en Workers). Ordena arrays recién armados en la misma función (nadie más los ve), y
+      // `toSorted()` pide la lib ES2023 que tsconfig.json no incluye. `no-async-endpoint-handlers` es de Express: Hono
+      // atrapa el rechazo de un handler async y lo pasa a su `onError`. `_etag` es el etag de la lectura, que nunca se
+      // guarda (storage/studio.ts quita todo campo que empieza con `_`).
+      "files": ["web/src/server/**", "vite-plugins/**"],
+      "rules": {
+        "unicorn/no-array-sort": "off",
+        "oxc/no-async-endpoint-handlers": "off",
+        "eslint/no-underscore-dangle": ["warn", { "allow": ["_etag"] }]
+      }
     }
   ],
   "ignorePatterns": ["dist/**", "node_modules/**", "web/public/**", "web/*.html"]

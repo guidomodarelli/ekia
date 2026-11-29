@@ -1,77 +1,78 @@
 // @vitest-environment node
 /**
- * `bun run dev`'s server (also behind `felia.py dev`): the real Vite dev server with felia/vite.config.ts, in front of a
- * real HTTP server that plays the running Felia (found by `FELIA_PORT`). The app's routes come from Vite (with HMR);
- * everything else goes to Felia untouched, without opening the door for another site to write in it. It never takes
- * Felia's ports and it does not start when Felia is off.
+ * `bun run dev`'s server (also behind `felia.py dev`): the real Vite dev server with felia/vite.config.ts, which runs
+ * Felia's server in the same process (`@cloudflare/vite-plugin`) with a store of its own. It serves the app with HMR,
+ * answers the API itself, reloads a server route when it is saved, keeps Felia's rules (only this computer, writes only
+ * from its own pages) and never takes the running Felia's ports.
+ *
+ * It runs on a copy of `web/` and `wrangler.toml` in a temporary folder (`FELIA_WEB_DIR`), so a test can edit a route,
+ * and with its store in another temporary folder (`FELIA_DEV_DATA_DIR`): never `felia/web`, `felia/dev-data` nor `felia/data`.
  */
-import { createServer as createHttpServer, type IncomingMessage, type Server } from "node:http";
+import {
+  cpSync,
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { createServer as createHttpServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer, type ViteDevServer } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DEFAULT_DEV_PORT, PROTECTED_PORTS } from "../vite-plugins/dev-port.ts";
-import { closedFeliaUrl } from "./app/fake-felia.ts";
 
 const FELIA_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-/** What the running Felia injects right after <head> on its pages (`localJs` in `_worker.js`). */
-const LOCAL_SCRIPT =
-  '<script>window.FELIA_LOCAL=1;window.FELIA_OWNER="Guido";try{localStorage.setItem("auth_token","local")}catch(e){}</script>';
+const RELOAD_TIMEOUT_MS = 30_000;
 
-interface SeenRequest {
-  method: string;
-  url: string;
-  origin: string | undefined;
-  host: string | undefined;
-  body: string;
+interface DevCopy {
+  folder: string;
+  webDir: string;
+  dataDir: string;
 }
 
-async function startUpstream(seen: SeenRequest[]): Promise<{ server: Server; url: string }> {
-  const server = createHttpServer((request: IncomingMessage, response) => {
-    let body = "";
-    request.on("data", (chunk: Buffer) => (body += chunk.toString()));
-    request.on("end", () => {
-      seen.push({
-        method: request.method ?? "",
-        url: request.url ?? "",
-        origin: request.headers.origin,
-        host: request.headers.host,
-        body,
-      });
-      const isPage = !(request.url ?? "").startsWith("/api/");
-      response.writeHead(200, { "content-type": isPage ? "text/html; charset=utf-8" : "application/json" });
-      response.end(
-        isPage
-          ? `<!doctype html><html lang="es"><head>${LOCAL_SCRIPT}<title>Página vieja</title>`
-          : JSON.stringify({ name: "Guido" }),
-      );
-    });
+/** A copy of Felia's sources and config, and an empty store, in a temporary folder. */
+function devCopy(): DevCopy {
+  const folder = mkdtempSync(path.join(tmpdir(), "felia-dev-server-"));
+  const webDir = path.join(folder, "web");
+  cpSync(path.join(FELIA_DIR, "web"), webDir, {
+    recursive: true,
+    filter: (source) => !source.includes(`${path.sep}.wrangler`),
   });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  return { server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+  copyFileSync(path.join(FELIA_DIR, "wrangler.toml"), path.join(folder, "wrangler.toml"));
+  return { folder, webDir, dataDir: path.join(folder, "dev-data") };
 }
 
-/**
- * Starts the dev server as `bun run dev` does (no port given unless `port` says one), pointing at the Felia of
- * `FELIA_PORT`.
- */
+/** Starts the dev server as `bun run dev` does (no port given unless `port` says one), on `copy`. */
 async function startDevServer(
-  upstream: string,
+  copy: DevCopy,
   port?: number,
 ): Promise<{ vite: ViteDevServer; url: string; port: number }> {
-  process.env.FELIA_PORT = new URL(upstream).port;
+  const previous = { web: process.env.FELIA_WEB_DIR, data: process.env.FELIA_DEV_DATA_DIR };
+  process.env.FELIA_WEB_DIR = copy.webDir;
+  process.env.FELIA_DEV_DATA_DIR = copy.dataDir;
   try {
     const vite = await createServer({
       configFile: path.join(FELIA_DIR, "vite.config.ts"),
       logLevel: "silent",
-      server: { ...(port === undefined ? {} : { port }), open: false, hmr: false },
+      server: { ...(port === undefined ? {} : { port }), open: false },
     });
     await vite.listen();
     const address = vite.httpServer?.address() as AddressInfo;
     return { vite, url: `http://127.0.0.1:${address.port}`, port: address.port };
   } finally {
-    delete process.env.FELIA_PORT;
+    for (const [name, value] of [
+      ["FELIA_WEB_DIR", previous.web],
+      ["FELIA_DEV_DATA_DIR", previous.data],
+    ] as const) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
   }
 }
 
@@ -85,22 +86,23 @@ async function occupy(port: number): Promise<Server> {
   return server;
 }
 
+/** A login with no user: the dev server answers its 401 (the message the reload test edits). */
+const logIn = (url: string) => fetch(`${url}/api/login`, { method: "POST", headers: { origin: url }, body: "{}" });
+
 describe("dev server", () => {
-  const seen: SeenRequest[] = [];
-  let upstream: { server: Server; url: string };
+  const copy = devCopy();
   let dev: { vite: ViteDevServer; url: string };
 
   beforeAll(async () => {
-    upstream = await startUpstream(seen);
-    dev = await startDevServer(upstream.url);
-  }, 60_000);
+    dev = await startDevServer(copy);
+  }, 90_000);
 
   afterAll(async () => {
     await dev?.vite.close();
-    await new Promise((resolve) => upstream?.server.close(resolve));
+    rmSync(copy.folder, { recursive: true, force: true });
   });
 
-  it("serves the app on a listed route, with that route's title and Vite's live reload", async () => {
+  it("serves the app on a listed route, with that route's title, the local script and Vite's live reload", async () => {
     const response = await fetch(`${dev.url}/prueba-app`, { headers: { accept: "text/html" } });
     const page = await response.text();
 
@@ -109,72 +111,79 @@ describe("dev server", () => {
     expect(page).toContain("/@vite/client");
     expect(page).toContain('src="/src/app/main.tsx"');
     expect(page).not.toContain("<!--felia:head-->");
-    // the same local script Felia gives its pages: without it the app and «Claude atento» have no session
-    expect(page).toContain(`<head>${LOCAL_SCRIPT}`);
-    expect(seen.some((request) => request.url === "/prueba-app")).toBe(false);
+    expect(page).toMatch(/^<!doctype html><html lang="es"><head><script>window\.FELIA_LOCAL=1;/);
   });
 
-  it("sends a route that is not migrated to the running Felia (its old page)", async () => {
-    // an address that is not in app-routes.json (the pages still to migrate change as they move to the app)
-    const response = await fetch(`${dev.url}/pagina-sin-migrar`);
+  it("serves the classic scripts compiled from their TypeScript", async () => {
+    const response = await fetch(`${dev.url}/comun.js`);
+    const script = await response.text();
 
-    expect(await response.text()).toContain("Página vieja");
-    expect(seen.at(-1)).toMatchObject({ method: "GET", url: "/pagina-sin-migrar" });
+    expect([response.status, response.headers.get("content-type")]).toEqual([200, "text/javascript; charset=utf-8"]);
+    expect(script).not.toMatch(/^\s*(import|export)\s/m);
   });
 
-  it("sends the API to Felia as if the page were Felia's own", async () => {
-    const response = await fetch(`${dev.url}/api/me?x=1`);
-
-    expect(await response.json()).toEqual({ name: "Guido" });
-    expect(seen.at(-1)).toMatchObject({ method: "GET", url: "/api/me?x=1", host: new URL(upstream.url).host });
-  });
-
-  it("lets the app write through the proxy, with Felia's origin so Felia accepts it", async () => {
-    const response = await fetch(`${dev.url}/api/meta/abc1234567`, {
-      method: "PATCH",
+  it("answers the API itself and keeps what it saves in its own store", async () => {
+    const created = await fetch(`${dev.url}/api/folders`, {
+      method: "POST",
       headers: { origin: dev.url, "content-type": "application/json" },
-      body: JSON.stringify({ title: "Nuevo" }),
+      body: JSON.stringify({ name: "Carpeta de desarrollo" }),
     });
-
-    expect(response.status).toBe(200);
-    expect(seen.at(-1)).toMatchObject({ method: "PATCH", origin: upstream.url, body: '{"title":"Nuevo"}' });
+    expect(created.status).toBe(200);
+    const folders = (await (await fetch(`${dev.url}/api/folders`)).json()) as { name: string }[];
+    expect(folders.map((folder) => folder.name)).toContain("Carpeta de desarrollo");
+    expect(
+      existsSync(path.join(copy.dataDir, "v3", "r2")) && readdirSync(path.join(copy.dataDir, "v3", "r2")).length > 0,
+      "ERROR: el servidor de desarrollo no guardó en su almacén (FELIA_DEV_DATA_DIR). POR QUÉ: si guarda en otro lado puede ser el de la Felia real. CÓMO: revisá persistState en felia/vite.config.ts.",
+    ).toBe(true);
   });
 
-  it("refuses a write from another site, like Felia does, before it reaches Felia", async () => {
-    const before = seen.length;
-    const response = await fetch(`${dev.url}/api/meta/abc1234567`, {
-      method: "PATCH",
+  it("refuses a write from another site, like Felia does", async () => {
+    const response = await fetch(`${dev.url}/api/folders`, {
+      method: "POST",
       headers: { origin: "https://otro-sitio.example", "content-type": "application/json" },
       body: "{}",
     });
 
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({ error: "origen no permitido" });
-    expect(seen.length).toBe(before);
   });
 
-  it("never serves the server's source code", async () => {
-    await fetch(`${dev.url}/_worker.js`);
+  it("reloads a server route when it is saved, without restarting", async () => {
+    const route = path.join(copy.webDir, "src", "server", "routes", "session.ts");
+    expect(await (await logIn(dev.url)).json()).toEqual({ error: "Mail o contraseña incorrectos" });
 
-    expect(seen.at(-1)).toMatchObject({ url: "/_worker.js" }); // Felia answers it (with its 404), not Vite
-  });
+    writeFileSync(
+      route,
+      readFileSync(route, "utf8").replace(
+        '"Mail o contraseña incorrectos"',
+        '"Mail o contraseña incorrectos (recargado)"',
+      ),
+    );
+    const deadline = Date.now() + RELOAD_TIMEOUT_MS;
+    let answer: unknown;
+    while (Date.now() < deadline) {
+      answer = await (await logIn(dev.url)).json();
+      if (JSON.stringify(answer).includes("recargado")) break;
+      await new Promise((wake) => setTimeout(wake, 200));
+    }
+    expect(
+      answer,
+      "ERROR: el servidor de desarrollo no recargó la ruta guardada. CÓMO: revisá @cloudflare/vite-plugin en felia/vite.config.ts.",
+    ).toEqual({
+      error: "Mail o contraseña incorrectos (recargado)",
+    });
+  }, 60_000);
 });
 
 describe("dev server ports", () => {
-  let upstream: { server: Server; url: string };
+  const copy = devCopy();
 
-  beforeAll(async () => {
-    upstream = await startUpstream([]);
-  });
-
-  afterAll(async () => {
-    await new Promise((resolve) => upstream?.server.close(resolve));
-  });
+  afterAll(() => rmSync(copy.folder, { recursive: true, force: true }));
 
   it("takes another free port, never Felia's, when its own is busy", async () => {
     const busy = await occupy(DEFAULT_DEV_PORT);
     try {
-      const dev = await startDevServer(upstream.url);
+      const dev = await startDevServer(copy);
       await dev.vite.close();
 
       expect(dev.port).not.toBe(DEFAULT_DEV_PORT);
@@ -182,53 +191,11 @@ describe("dev server ports", () => {
     } finally {
       await new Promise((resolve) => busy.close(resolve));
     }
-  }, 60_000);
+  }, 90_000);
 
   it.each([...PROTECTED_PORTS])("refuses to listen on %i, a port of the running Felia", async (port) => {
-    await expect(startDevServer(upstream.url, port)).rejects.toThrow(
+    await expect(startDevServer(copy, port)).rejects.toThrow(
       `el servidor de desarrollo no puede usar el puerto ${port}`,
     );
-  });
-});
-
-describe("dev server with Felia off when it starts", () => {
-  it("does not start, and says Felia is off and how to turn it on", async () => {
-    const felia = await closedFeliaUrl();
-
-    await expect(startDevServer(felia)).rejects.toThrow(
-      `Felia está apagada (${felia}): prendela con python tools/felia.py start`,
-    );
-  });
-});
-
-describe("dev server when Felia turns off after it started", () => {
-  let dev: { vite: ViteDevServer; url: string };
-  let felia: string;
-
-  beforeAll(async () => {
-    const upstream = await startUpstream([]);
-    felia = upstream.url;
-    dev = await startDevServer(felia);
-    upstream.server.closeAllConnections();
-    await new Promise((resolve) => upstream.server.close(resolve));
-  }, 60_000);
-
-  afterAll(async () => {
-    await dev?.vite.close();
-  });
-
-  it("answers the API with an error that says Felia is off and how to turn it on", async () => {
-    const response = await fetch(`${dev.url}/api/me`);
-    const body = (await response.json()) as { error: string };
-
-    expect(response.status).toBe(502);
-    expect(body.error).toBe(`Felia está apagada (${felia}): prendela con python tools/felia.py start`);
-  });
-
-  it("still serves the app itself, which then shows that error", async () => {
-    const response = await fetch(`${dev.url}/prueba-app`, { headers: { accept: "text/html" } });
-
-    expect(response.status).toBe(200);
-    expect(await response.text()).toContain("/src/app/main.tsx");
   });
 });

@@ -34,10 +34,7 @@ export function LoginPage(props: { notice: string; onSignedIn: () => void }): JS
     setSending(true);
     setErrorText("");
     try {
-      const answer = await api.send<{ token: string; name?: string }>("POST", "/api/login", {
-        email,
-        password,
-      });
+      const answer = await api.call(api.rpc.api.login.$post({ json: { email, password } }));
       savePreference(STORAGE_KEYS.token, answer.token);
       if (!readPreference(STORAGE_KEYS.name))
         savePreference(STORAGE_KEYS.name, String(answer.name || "Vos").split(" ")[0] ?? "Vos");

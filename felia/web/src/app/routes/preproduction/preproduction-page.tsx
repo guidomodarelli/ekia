@@ -111,13 +111,20 @@ export function PreproductionPage(): JSX.Element {
 
   const saveScript = useMutation(() => ({
     mutationKey: ["scripts", "save"],
-    mutationFn: (change: { id: string; edit: ScriptEdit & { editado_base: number | undefined } }) =>
-      api.send<Script>("POST", `/api/preproduction/scripts/${change.id}`, change.edit),
+    mutationFn: (change: { id: string; edit: ScriptEdit & { editado_base: number | undefined } }): Promise<Script> =>
+      api.call(
+        api.rpc.api.preproduction[":kind"][":id"].$post({
+          param: { kind: "scripts", id: change.id },
+          json: change.edit,
+        }),
+      ),
   }));
   const trash = useMutation(() => ({
     mutationKey: ["scripts", "trash"],
-    mutationFn: (change: { action: "delete" | "restore"; ids: string[] }) =>
-      api.send<TrashAnswer>("POST", `/api/preproduction/${change.action}`, { ids: change.ids }),
+    mutationFn: (change: { action: "delete" | "restore"; ids: string[] }): Promise<TrashAnswer> => {
+      const route = change.action === "delete" ? api.rpc.api.preproduction.delete : api.rpc.api.preproduction.restore;
+      return api.call(route.$post({ json: { ids: change.ids } }));
+    },
   }));
 
   function show(data: Script): void {

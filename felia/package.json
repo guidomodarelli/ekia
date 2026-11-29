@@ -19,6 +19,8 @@
     "fmt:check": "bun fmt --no-script --check web/src tests vite-plugins vite.config.ts vitest.config.ts"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "1.70.2",
+    "@cloudflare/workers-types": "5.20261129.1",
     "@solidjs/testing-library": "1.0.0-rc.2",
     "@solidjs/vite-plugin": "3.0.1",
     "@types/node": "26.6.11",
@@ -26,12 +28,13 @@
     "oxlint": "1.95.0",
     "vite": "8.4.0",
     "vitest": "5.1.2",
-    "wrangler": "4.169.0"
+    "wrangler": "4.168.0"
   },
   "dependencies": {
     "@solidjs/web": "2.0.4",
     "@tanstack/solid-query": "6.0.0-rc.6",
     "@tanstack/solid-router": "2.0.0-rc.12",
+    "hono": "4.13.23",
     "solid-js": "2.0.4"
   }
 }

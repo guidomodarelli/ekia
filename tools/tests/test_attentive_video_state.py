@@ -1,6 +1,6 @@
 """Integration tests of «Claude atento» per video, against a real Felia (wrangler + local R2), never the user's one.
 
-The contract (`felia/web/public/_worker.js`, `watchRoute`): `GET /api/watch` answers `videos: {<vid>: {state, requestedAt,
+The contract (`felia/web/src/server`, `watchRoute`): `GET /api/watch` answers `videos: {<vid>: {state, requestedAt,
 takenAt, finishedAt, reason, newVersion}}`, the single source the review (`/v/<id>`) and the library read. `state` goes
 requested → working → done | failed following what the watcher does (`/api/watch/listen` and
 `/api/watch/progress`). Here the watcher is simulated with those same calls, without launching Claude.
@@ -82,10 +82,10 @@ class AttentiveVideoStateTests(unittest.TestCase):
         entry = self.video_state(vid)
         self.assertIsNotNone(entry, f"ERROR: GET /api/watch no trae videos[{vid}]. POR QUÉ: la revisión y la biblioteca "
                                     "leen de ahí si Claude atento tiene ese video. CÓMO: revisá videoAttentiveStates en "
-                                    "felia/web/public/_worker.js.")
+                                    "felia/web/src/server.")
         self.assertEqual(entry["state"], expected,
                          f"ERROR: el video {vid} está «{entry['state']}» y se esperaba «{expected}». POR QUÉ: la página "
-                         "muestra ese estado. CÓMO: seguí el paso en watchRoute (_worker.js): request, listen o progress.")
+                         "muestra ese estado. CÓMO: seguí el paso en watchRoute (felia/web/src/server): request, listen o progress.")
         return entry
 
     # ---- the flows ----
@@ -99,7 +99,7 @@ class AttentiveVideoStateTests(unittest.TestCase):
         self.assertTrue(body["videos"][vid]["requestedAt"].endswith("Z"))
         self.assertEqual(body["videos"][vid].get("title"), "Reel para corregir", "ERROR: videos[vid] no trae el título. "
                          "POR QUÉ: el botón flotante de Claude atento dice «Claude está corrigiendo <título>» en todas las "
-                         "páginas sin pedir cada video. CÓMO: guardá title en notifyWatch (setVideoStates, _worker.js).")
+                         "páginas sin pedir cada video. CÓMO: guardá title en notifyWatch (setVideoStates, felia/web/src/server/storage/watch-state.ts).")
         _, meta = self.server.request("GET", f"/api/meta/{vid}")
         self.assertEqual(meta["status"], "redo")
         self.assert_state(vid, "requested")
@@ -180,14 +180,14 @@ class AttentiveVideoStateTests(unittest.TestCase):
             self.assertEqual(status, 409, f"ERROR: con el video «{step}» en Claude atento, {path_name} respondió {status} "
                              f"({answer}). POR QUÉ: si el estado cambia mientras Claude lo corrige, la persona pierde de vista "
                              "qué está pasando y Claude sube una versión sobre un pedido que ya no existe. CÓMO: rechazá con 409 "
-                             "los cambios de status de un video con isClaudeBusyWith en felia/web/public/_worker.js.")
+                             "los cambios de status de un video con isClaudeBusyWith en felia/web/src/server.")
             self.assertIn("Claude está corrigiendo", answer["error"], f"ERROR: el 409 de {path_name} no le dice a la persona "
-                          "por qué. POR QUÉ: la página muestra ese texto. CÓMO: usá el mensaje de bloqueo de _worker.js.")
+                          "por qué. POR QUÉ: la página muestra ese texto. CÓMO: usá el mensaje de bloqueo de felia/web/src/server/storage/watch-state.ts.")
         self.assertEqual(self.status_of(vid), "redo", "ERROR: un cambio rechazado igual tocó el estado. POR QUÉ: "
-                         "el 409 tiene que ser todo o nada. CÓMO: chequeá el bloqueo antes de editMeta en _worker.js.")
+                         "el 409 tiene que ser todo o nada. CÓMO: chequeá el bloqueo antes de editMeta en felia/web/src/server.")
         _, meta = self.server.request("GET", f"/api/meta/{vid}")
         self.assertNotEqual(meta["title"], "Otro título", "ERROR: el PATCH rechazado cambió el título igual. POR QUÉ: un "
-                            "409 no aplica nada. CÓMO: rechazá antes de editMeta en /api/meta (_worker.js).")
+                            "409 no aplica nada. CÓMO: rechazá antes de editMeta en /api/meta (felia/web/src/server).")
 
     def test_the_status_of_a_video_claude_has_is_locked_until_it_finishes(self):
         vid = self.new_video("Reel con Claude")
@@ -224,7 +224,7 @@ class AttentiveVideoStateTests(unittest.TestCase):
         status, body = self.server.request("POST", "/api/videos/bulk", {"vids": [free, busy], "action": "status", "value": "approved"})
         self.assertEqual(status, 409, body)
         self.assertEqual(body.get("busy"), [busy], "ERROR: el 409 de la acción masiva no dice qué videos tiene Claude. "
-                         "POR QUÉ: la biblioteca los nombra. CÓMO: devolvé busy: [vid] en /api/videos/bulk (_worker.js).")
+                         "POR QUÉ: la biblioteca los nombra. CÓMO: devolvé busy: [vid] en /api/videos/bulk (felia/web/src/server).")
         self.assertIn("Reel ocupado", body["error"])
         self.assertIsNone(self.status_of(free), "ERROR: la acción masiva rechazada cambió igual otro video. POR QUÉ: la "
                           "persona lee «no cambié ninguno». CÓMO: chequeá todos antes de editar en /api/videos/bulk.")

@@ -151,7 +151,7 @@ def start():
     if missing:
         sys.exit(f"✗ No puedo prender Felia: {missing}. Después volvé a probar con: python felia.py open")
     log = open(LOG_FILE, "ab")
-    cmd = ff.wrangler("pages", "dev", felia_build.OUT_FOLDER, "--ip", "127.0.0.1", "--port", PORT, "--persist-to", data_migration.DATA_FOLDER)
+    cmd = felia_build.server_command(PORT, data_migration.DATA_FOLDER)
     kw = dict(cwd=ff.FELIA, env=ff.environment(), stdin=subprocess.DEVNULL, stdout=log, stderr=log)
     if ff.IS_WINDOWS:
         no_window_flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
@@ -231,9 +231,10 @@ def orphans():
         return set()
     r = subprocess.run(["ps", "-eo", "pid=,args="], capture_output=True, text=True, errors="replace")
     root = os.path.join(ff.FELIA, "node_modules")
-    # only Felia's «pages dev»: other programs using the same wrangler are left alone
+    # only Felia's «wrangler dev -c dist/felia/wrangler.json»: other programs using the same wrangler are left alone
+    marker = felia_build.served_config_path()
     return {int(l.split(None, 1)[0]) for l in r.stdout.splitlines()
-            if root in l and " pages dev " in l and l.split(None, 1)[0].isdigit() and int(l.split(None, 1)[0]) != os.getpid()}
+            if root in l and " dev " in l and marker in l and l.split(None, 1)[0].isdigit() and int(l.split(None, 1)[0]) != os.getpid()}
 
 
 def stop():

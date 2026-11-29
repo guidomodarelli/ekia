@@ -27,7 +27,8 @@ export const STUDIO_KEYS = {
 export function studioPiecesQuery(api: ApiClient) {
   return queryOptions({
     queryKey: STUDIO_KEYS.pieces,
-    queryFn: async () => (await api.get<{ piezas: StudioPieceRow[] }>("/api/studio/pieces")).piezas,
+    queryFn: async (): Promise<StudioPieceRow[]> =>
+      (await api.call(api.rpc.api.studio.pieces.$get({ query: {} }))).piezas,
     refetchInterval: STUDIO_POLL_MS,
   });
 }
@@ -42,7 +43,8 @@ export function studioPiecesQuery(api: ApiClient) {
 export function studioPieceQuery(api: ApiClient, id: string) {
   return queryOptions({
     queryKey: STUDIO_KEYS.piece(id),
-    queryFn: async () => (await api.get<{ pieza: StudioPiece }>(`/api/studio/piece/${id}`)).pieza,
+    queryFn: async (): Promise<StudioPiece> =>
+      (await api.call(api.rpc.api.studio.piece[":eid"].$get({ param: { eid: id } }))).pieza,
     refetchInterval: STUDIO_POLL_MS,
   });
 }
@@ -58,17 +60,17 @@ export interface StudioCommentDraft {
 /** The changes to a piece the page makes; each answers the whole piece. */
 export const studioChanges = {
   /** «Hacer de nuevo», «Aprobar», «Volver a Revisar». */
-  setStatus: (api: ApiClient, id: string, estado: PieceStatus) =>
-    api.send<{ pieza: StudioPiece }>("PATCH", `/api/studio/piece/${id}`, { estado }),
+  setStatus: async (api: ApiClient, id: string, estado: PieceStatus): Promise<{ pieza: StudioPiece }> =>
+    api.call(api.rpc.api.studio.piece[":eid"].$patch({ param: { eid: id }, json: { estado } })),
   /** «Guardar comentario». */
-  comment: (api: ApiClient, id: string, draft: StudioCommentDraft) =>
-    api.send<{ pieza: StudioPiece }>("POST", `/api/studio/piece/${id}/comment`, draft),
+  comment: async (api: ApiClient, id: string, draft: StudioCommentDraft): Promise<{ pieza: StudioPiece }> =>
+    api.call(api.rpc.api.studio.piece[":eid"].comment.$post({ param: { eid: id }, json: draft })),
   /** «Borrar» on a comment. */
-  deleteComment: (api: ApiClient, id: string, commentId: string) =>
-    api.send<{ pieza: StudioPiece }>("DELETE", `/api/studio/piece/${id}/comment?cid=${encodeURIComponent(commentId)}`),
+  deleteComment: async (api: ApiClient, id: string, commentId: string): Promise<{ pieza: StudioPiece }> =>
+    api.call(api.rpc.api.studio.piece[":eid"].comment.$delete({ param: { eid: id }, query: { cid: commentId } })),
   /** «Volver a la versión N»: a new version with that one's slides. */
-  goBackTo: (api: ApiClient, id: string, version: number) =>
-    api.send<{ pieza: StudioPiece }>("POST", `/api/studio/piece/${id}/revert`, { version }),
+  goBackTo: async (api: ApiClient, id: string, version: number): Promise<{ pieza: StudioPiece }> =>
+    api.call(api.rpc.api.studio.piece[":eid"].revert.$post({ param: { eid: id }, json: { version } })),
 };
 
 /**
@@ -81,21 +83,16 @@ export const studioChanges = {
  */
 export async function uploadCapture(api: ApiClient, file: File): Promise<string> {
   const id = [...crypto.getRandomValues(new Uint8Array(5))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-  const { uploadId } = await api.send<{ uploadId: string }>(
-    "POST",
-    `/api/upload/open?vid=${id}&type=${encodeURIComponent(file.type)}&hidden=1`,
-    {},
+  const { uploadId } = await api.call(
+    api.rpc.api.upload.open.$post({ query: { vid: id, type: file.type, hidden: "1" } }),
   );
-  const part = await api.send<{ partNumber?: number; etag: string }>(
-    "PUT",
-    `/api/upload/part?vid=${id}&uploadId=${encodeURIComponent(uploadId)}&n=1`,
-    file,
+  const part = await api.call(
+    api.rpc.api.upload.part.$put({ query: { vid: id, uploadId, n: "1" } }, { init: { body: file } }),
   );
-  await api.send("POST", "/api/upload/finish", {
-    vid: id,
-    uploadId,
-    parts: [{ partNumber: part.partNumber || 1, etag: part.etag }],
-    kind: "v",
-  });
+  await api.call(
+    api.rpc.api.upload.finish.$post({
+      json: { vid: id, uploadId, parts: [{ partNumber: part.partNumber || 1, etag: part.etag }], kind: "v" },
+    }),
+  );
   return id;
 }

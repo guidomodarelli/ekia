@@ -281,7 +281,8 @@ export function PieceView(props: {
       focus: () => commentBox?.focus(),
     }),
     onStart: () => undefined,
-    transcribe: async (audio) => (await api.send<{ text?: string }>("POST", "/api/dictate", audio)).text ?? "",
+    transcribe: async (audio) =>
+      (await api.call(api.rpc.api.dictate.$post(undefined, { init: { body: audio } }))).text ?? "",
     notify: (text) => props.toaster.show(text, NOTICE_MS),
   });
 

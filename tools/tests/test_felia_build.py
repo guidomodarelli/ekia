@@ -46,36 +46,36 @@ class SyncOutputTests(unittest.TestCase):
 
     def test_copies_only_what_changed_with_the_server_last_and_removes_what_is_gone(self):
         for folder in (self.staging, self.served):
-            write(folder, "igual.js", "igual")
-        unchanged = os.path.join(self.served, "igual.js")
+            write(folder, "client/igual.js", "igual")
+        unchanged = os.path.join(self.served, "client", "igual.js")
         os.utime(unchanged, (1_000_000_000, 1_000_000_000))
-        write(self.staging, "_worker.js", "servidor nuevo")
-        write(self.staging, "index.html", "página nueva")
-        write(self.staging, "fuentes/a.woff2", "fuente")
-        write(self.served, "_worker.js", "servidor viejo")
-        write(self.served, "viejo/borrado.js", "ya no está")
+        write(self.staging, "felia/index.js", "servidor nuevo")
+        write(self.staging, "client/felia-app.html", "página nueva")
+        write(self.staging, "client/fuentes/a.woff2", "fuente")
+        write(self.served, "felia/index.js", "servidor viejo")
+        write(self.served, "client/viejo/borrado.js", "ya no está")
 
         result = felia_build.sync_output(self.staging, self.served)
 
-        self.assertEqual(result, {"changed": ["fuentes/a.woff2", "index.html", "_worker.js"], "removed": ["viejo/borrado.js"]})
+        self.assertEqual(result, {"changed": ["client/felia-app.html", "client/fuentes/a.woff2", "felia/index.js"],
+                                  "removed": ["client/viejo/borrado.js"]})
         self.assertEqual(felia_build.file_hashes(self.served), felia_build.file_hashes(self.staging))
         self.assertEqual(os.path.getmtime(unchanged), 1_000_000_000)   # an unchanged file is not rewritten
-        self.assertFalse(os.path.exists(os.path.join(self.served, "viejo")))
+        self.assertFalse(os.path.exists(os.path.join(self.served, "client", "viejo")))
 
-    def test_the_list_of_app_routes_goes_with_the_server(self):
-        """The server imports app-routes.json and wrangler rebuilds it as soon as it changes: if it arrived before the
-        app's new files, Felia would serve the app on a route for a moment without its script."""
-        self.assertEqual(felia_build.order_for_copy(["app-routes.json", "felia-app/felia-app.js", "_worker.js", "index.html"]),
-                         ["felia-app/felia-app.js", "index.html", "_worker.js", "app-routes.json"])
+    def test_the_compiled_server_goes_last_after_its_config(self):
+        """wrangler reloads Felia when the compiled server (felia/index.js) changes: the pages it serves (client/) and
+        the rest of its folder (its config, its map, its build id) have to be in place before."""
+        self.assertEqual(felia_build.order_for_copy(["felia/index.js", "felia/wrangler.json", "client/felia-app.html",
+                                                     "felia/server-build.json", "felia/index.js.map", "client/tw.css"]),
+                         ["client/felia-app.html", "client/tw.css", "felia/index.js.map", "felia/server-build.json",
+                          "felia/wrangler.json", "felia/index.js"])
 
-    def test_the_server_goes_last_in_the_sources_too(self):
-        self.assertEqual(felia_build.order_for_copy(["public/_worker.js", "review.html", "public/app.js"]),
-                         ["public/app.js", "review.html", "public/_worker.js"])
-
-    def test_the_server_build_id_goes_the_very_last(self):
-        """A server that answers the new id was built after every other file was saved: the id goes after them all."""
-        self.assertEqual(felia_build.order_for_copy(["server-build.json", "app-routes.json", "_worker.js", "index.html"]),
-                         ["index.html", "_worker.js", "app-routes.json", "server-build.json"])
+    def test_the_server_sources_go_last_in_a_deploy(self):
+        self.assertEqual(felia_build.order_for_copy(["src/server/routes/review.ts", "felia-app.html", "src/app/main.tsx"]),
+                         ["felia-app.html", "src/app/main.tsx", "src/server/routes/review.ts"])
+        self.assertTrue(felia_build.is_worker("src/server/app.ts"))
+        self.assertFalse(felia_build.is_worker("src/app/api/api-client.ts"))
 
 
 class FakeFeliaHandler(http.server.BaseHTTPRequestHandler):
@@ -105,11 +105,11 @@ class SyncWithFeliaOnTests(unittest.TestCase):
         self.served = tempfile.mkdtemp(prefix="felia-build-test-served-")
         self.addCleanup(shutil.rmtree, self.staging, ignore_errors=True)
         self.addCleanup(shutil.rmtree, self.served, ignore_errors=True)
-        write(self.staging, "_worker.js", "servidor nuevo")
-        write(self.staging, "server-build.json", json.dumps({"id": "nuevo"}))
-        write(self.served, "_worker.js", "servidor viejo")
-        write(self.served, "server-build.json", json.dumps({"id": "viejo"}))
-        write(self.served, "studio.html", "la página que el servidor viejo sirve")
+        write(self.staging, "felia/index.js", "servidor nuevo")
+        write(self.staging, "felia/server-build.json", json.dumps({"id": "nuevo"}))
+        write(self.served, "felia/index.js", "servidor viejo")
+        write(self.served, "felia/server-build.json", json.dumps({"id": "viejo"}))
+        write(self.served, "client/studio.html", "la página que el servidor viejo sirve")
         self.felia = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeFeliaHandler)
         self.felia.current_build = "viejo"
         threading.Thread(target=self.felia.serve_forever, daemon=True).start()
@@ -118,7 +118,7 @@ class SyncWithFeliaOnTests(unittest.TestCase):
         self.url = f"http://127.0.0.1:{self.felia.server_address[1]}"
 
     def old_page_is_there(self):
-        return os.path.exists(os.path.join(self.served, "studio.html"))
+        return os.path.exists(os.path.join(self.served, "client", "studio.html"))
 
     def test_removes_what_is_gone_only_after_felia_serves_the_new_server(self):
         progress = []
@@ -135,7 +135,7 @@ class SyncWithFeliaOnTests(unittest.TestCase):
             self.felia.current_build = "nuevo"
             result = sync.result(timeout=10)
 
-        self.assertEqual(result["removed"], ["studio.html"])
+        self.assertEqual(result["removed"], ["client/studio.html"])
         self.assertFalse(self.old_page_is_there())
         self.assertTrue(any("Servidor nuevo andando" in line for line in progress), progress)
 
@@ -156,15 +156,15 @@ class SyncWithFeliaOnTests(unittest.TestCase):
         self.assertIn("no cargó el servidor nuevo en 1 s", str(raised.exception))
         self.assertIn("no borré", str(raised.exception))
         self.assertTrue(self.old_page_is_there())
-        self.assertEqual(read(self.served, "_worker.js"), "servidor nuevo")   # the new files are in place
+        self.assertEqual(read(self.served, "felia/index.js"), "servidor nuevo")   # the new files are in place
 
     def test_with_the_same_server_it_removes_right_away(self):
         """Nothing for wrangler to reload: no wait."""
-        write(self.staging, "_worker.js", "servidor viejo")
-        write(self.staging, "server-build.json", json.dumps({"id": "viejo"}))
+        write(self.staging, "felia/index.js", "servidor viejo")
+        write(self.staging, "felia/server-build.json", json.dumps({"id": "viejo"}))
         progress = []
         result = felia_build.sync_output(self.staging, self.served, self.url, progress.append, reload_timeout_seconds=1)
-        self.assertEqual(result["removed"], ["studio.html"])
+        self.assertEqual(result["removed"], ["client/studio.html"])
         self.assertEqual(progress, [])
 
     def test_something_that_is_not_http_does_not_count_as_felia(self):
@@ -187,7 +187,7 @@ class SyncWithFeliaOnTests(unittest.TestCase):
         self.felia.shutdown()
         self.felia.server_close()
         result = felia_build.sync_output(self.staging, self.served, self.url, reload_timeout_seconds=1)
-        self.assertEqual(result["removed"], ["studio.html"])
+        self.assertEqual(result["removed"], ["client/studio.html"])
         self.assertFalse(self.old_page_is_there())
 
 
@@ -197,21 +197,26 @@ class ViteBuildTests(unittest.TestCase):
         self.workspace = tempfile.mkdtemp(prefix="felia-build-test-")
         self.addCleanup(shutil.rmtree, self.workspace, ignore_errors=True)
 
-    def test_builds_every_page_with_the_server_untouched_and_comun_compiled(self):
+    def test_builds_the_pages_and_the_server_with_its_id_and_config(self):
         out_dir = os.path.join(self.workspace, "dist")
         result = felia_build.build_and_sync(ff.FELIA_WEB, out_dir)
 
         pages = sorted(name for name in os.listdir(ff.FELIA_WEB) if name.endswith(".html"))
         self.assertTrue(pages)
         for page in pages:
-            self.assertIn(page, result["changed"])
-        with open(os.path.join(ff.FELIA_WEB, "public", "_worker.js"), "rb") as source, open(os.path.join(out_dir, "_worker.js"), "rb") as built:
-            self.assertEqual(built.read(), source.read())
-        self.assertEqual(result["changed"][-3:], ["_worker.js", "app-routes.json", "server-build.json"])   # the server and what it imports, last
-        self.assertIn("comun.js", result["changed"])
-        scripts_page = read(out_dir, "404.html")   # an old page (the others move to the Solid app)
-        self.assertIn("<head>", scripts_page)   # the server injects its local script right after it
-        self.assertFalse(os.path.exists(os.path.join(out_dir, "assets")))
+            self.assertIn(f"{felia_build.CLIENT_FOLDER}/{page}", result["changed"])
+        self.assertEqual(result["changed"][-2:], [felia_build.SERVER_CONFIG_PATH, felia_build.WORKER_PATH])   # the server, last
+        server_id = felia_build.build_id(out_dir)
+        self.assertRegex(server_id or "", r"^[a-f0-9]{64}$")
+        self.assertIn(server_id, read(out_dir, felia_build.WORKER_PATH), "ERROR: el servidor compilado no lleva el id "
+                      "de server-build.json. POR QUÉ: felia.py build espera ese id en /api/server-build. CÓMO: revisá "
+                      "felia/vite-plugins/server-build.ts.")
+        config = json.loads(read(out_dir, felia_build.SERVER_CONFIG_PATH))
+        self.assertEqual((config["main"], config["assets"]["directory"], config["r2_buckets"][0]["bucket_name"]),
+                         ("index.js", f"../{felia_build.CLIENT_FOLDER}", "videos"))
+        self.assertIn(f"{felia_build.CLIENT_FOLDER}/comun.js", result["changed"])
+        self.assertIn("<head>", read(out_dir, "client/404.html"))
+        self.assertFalse(os.path.exists(os.path.join(out_dir, felia_build.CLIENT_FOLDER, "assets")))
 
     def test_builds_the_solid_app_with_fixed_names_and_the_head_marks_for_the_server(self):
         """The Solid app (web/felia-app.html + web/src/app) lands in dist next to the old pages: its scripts under
@@ -219,7 +224,7 @@ class ViteBuildTests(unittest.TestCase):
         out_dir = os.path.join(self.workspace, "dist")
         result = felia_build.build_and_sync(ff.FELIA_WEB, out_dir)
 
-        shell = read(out_dir, "felia-app.html")
+        shell = read(out_dir, "client/felia-app.html")
         self.assertIn("<!--felia:head-->", shell, "ERROR: dist/felia-app.html perdió la marca <!--felia:head-->. POR QUÉ: "
                       "el servidor arma ahí el <title> y la vista previa de cada ruta. CÓMO: dejala en web/felia-app.html.")
         self.assertIn("<!--/felia:head-->", shell)
@@ -228,40 +233,41 @@ class ViteBuildTests(unittest.TestCase):
         self.assertNotIn("/claude-atento.js", shell, "ERROR: felia-app.html carga /claude-atento.js. POR QUÉ: en la app "
                          "el botón de Claude atento lo monta el layout compartido; cargarlo también lo duplica. CÓMO: "
                          "sacá el <script> de web/felia-app.html (lo pone ClaudeAttentiveDock).")
-        self.assertIn("felia-atento", read(out_dir, "felia-app/felia-app.js"))   # the layout's «Claude atento» button
+        self.assertIn("felia-atento", read(out_dir, "client/felia-app/felia-app.js"))   # the layout's «Claude atento» button
         self.assertRegex(shell, r'<script type="module" crossorigin src="/felia-app/felia-app\.js"></script>')
-        self.assertIn("felia-app/felia-app.js", result["changed"])
-        self.assertTrue(any(path.startswith("felia-app/") and path.endswith(".css") for path in result["changed"]),
+        self.assertIn("client/felia-app/felia-app.js", result["changed"])
+        self.assertTrue(any(path.startswith("client/felia-app/") and path.endswith(".css") for path in result["changed"]),
                         result["changed"])
-        self.assertEqual(result["changed"][-3:], ["_worker.js", "app-routes.json", "server-build.json"])   # the server and what it imports, last
-        self.assertFalse(os.path.exists(os.path.join(out_dir, "assets")))
+        self.assertFalse(os.path.exists(os.path.join(out_dir, "client", "assets")))
 
-    def test_builds_the_solid_app_from_a_copy_outside_felia(self):
-        """felia.py sandbox and the integration tests build a copy of web/ in a temporary folder: the app's packages
-        (solid-js, TanStack) still come from felia/node_modules."""
-        web_copy = os.path.join(self.workspace, "copia", "web")
-        shutil.copytree(ff.FELIA_WEB, web_copy)
-        out_dir = os.path.join(self.workspace, "copia", "dist")
+    def test_builds_a_copy_outside_felia_with_its_own_config(self):
+        """felia.py sandbox and the integration tests build a copy of web/ (and its wrangler.toml) in a temporary
+        folder: the packages (solid-js, TanStack, hono) still come from felia/node_modules."""
+        copy = os.path.join(self.workspace, "copia")
+        shutil.copytree(ff.FELIA_WEB, os.path.join(copy, "web"), ignore=shutil.ignore_patterns(".wrangler"))
+        shutil.copy2(os.path.join(ff.FELIA, "wrangler.toml"), copy)
+        out_dir = os.path.join(copy, "dist")
 
-        result = felia_build.build_and_sync(web_copy, out_dir)
+        result = felia_build.build_and_sync(os.path.join(copy, "web"), out_dir)
 
-        self.assertIn("felia-app/felia-app.js", result["changed"])
-        self.assertIn("La app de Felia anda", read(out_dir, "felia-app/felia-app.js"))
+        self.assertIn("client/felia-app/felia-app.js", result["changed"])
+        self.assertIn("La app de Felia anda", read(out_dir, "client/felia-app/felia-app.js"))
+        self.assertIn(felia_build.WORKER_PATH, result["changed"])
 
     def test_a_failed_build_leaves_the_served_folder_as_it_was(self):
-        web_dir = os.path.join(self.workspace, "web")
-        write(web_dir, "index.html", '<!doctype html><html><head><script type="module" src="/src/no-existe.ts"></script></head></html>')
-        write(web_dir, "public/_worker.js", "export default {};")
-        write(web_dir, "src/comun.ts", "export {};")
-        out_dir = os.path.join(self.workspace, "dist")
-        write(out_dir, "_worker.js", "el servidor que anda")
+        copy = os.path.join(self.workspace, "copia")
+        shutil.copytree(ff.FELIA_WEB, os.path.join(copy, "web"), ignore=shutil.ignore_patterns(".wrangler"))
+        shutil.copy2(os.path.join(ff.FELIA, "wrangler.toml"), copy)
+        write(copy, "web/src/server/app.ts", "export const app = ;\n")   # the server does not compile
+        out_dir = os.path.join(copy, "dist")
+        write(out_dir, felia_build.WORKER_PATH, "el servidor que anda")
 
         with self.assertRaises(felia_build.FeliaBuildError) as raised:
-            felia_build.build_and_sync(web_dir, out_dir)
+            felia_build.build_and_sync(os.path.join(copy, "web"), out_dir)
 
         self.assertIn("vite build falló", str(raised.exception))
-        self.assertEqual(sorted(felia_build.file_hashes(out_dir)), ["_worker.js"])
-        self.assertEqual(read(out_dir, "_worker.js"), "el servidor que anda")
+        self.assertEqual(sorted(felia_build.file_hashes(out_dir)), [felia_build.WORKER_PATH])
+        self.assertEqual(read(out_dir, felia_build.WORKER_PATH), "el servidor que anda")
 
 
 if __name__ == "__main__":

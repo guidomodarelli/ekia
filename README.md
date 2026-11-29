@@ -31,7 +31,7 @@ Vive en `~/ekia` y se usa desde la carpeta de trabajo (`Documents/Editar con IA`
 
 | Carpeta | Qué es |
 |---|---|
-| 🖥️ `felia/web/` | Las fuentes de Felia: una página `.html` por pantalla, el TypeScript en `web/src/` y lo estático en `web/public/` (el servidor `_worker.js`, los scripts, CSS, fuentes e íconos). Vite las compila a `felia/dist/`, que es lo que sirve `wrangler pages dev` en `http://127.0.0.1:8795`. |
+| 🖥️ `felia/web/` | Las fuentes de Felia: una página `.html` por pantalla, el TypeScript en `web/src/` el servidor (Hono) en `web/src/server/` y lo estático en `web/public/` (los scripts, CSS, fuentes e íconos). Vite las compila a `felia/dist/` (`client/` las páginas, `felia/` el servidor), que es lo que sirve `wrangler dev` en `http://127.0.0.1:8795`. |
 | 📚 `felia/web/src/app/routes/library/` | La biblioteca (`/`, en la app Solid): carpetas, videos, papelera y «Nuevo video». |
 | 👀 `felia/web/src/app/routes/video/` | La página de un video (`/v/<id>`, en la app Solid): comentarios con tiempo, dibujos, transcripción y estados. |
 | 📝 `felia/web/src/app/routes/preproduction/` | Guiones: ganchos, líneas y pregunta final. «Copiar guion» trae los 3 ganchos y una frase por párrafo, para respirar entre frases. |
@@ -84,7 +84,7 @@ cd felia && bun run test                # Vitest (jsdom); `bun test` sería el r
 - 🧹 `bun lint`, `bun check` y `bun fmt` corren los scripts del mismo nombre de `felia/package.json`. El Bun 1.4.5 publicado no trae linter propio (solo las versiones canary), así que `lint` usa oxlint, con la config que también lee el linter de Bun. Los `.js` clásicos de `web/public/` y los `<script>` inline de las páginas todavía no se lintean ni se formatean.
 
 - 📜 `web/src/comun.ts` es lo que comparten todas las páginas (`esc` y el paso de las preferencias viejas del navegador a sus nombres nuevos, `comun/browser-keys.ts`). Vite lo compila a `/comun.js` como **script clásico**, no como módulo: un `type="module"` corre recién al terminar de leer la página y los scripts inline lo necesitan antes. Por eso las páginas lo cargan con `<script vite-ignore src="/comun.js">`, primero en el `<head>` (`vite-plugins/classic-script.ts` lo genera).
-- 🧷 Las páginas salen iguales a las fuentes: los `<style>` no se minifican, no hay `assets/` con hash y `_worker.js` se copia tal cual. El `<head>` de la página de un video (título y vista previa del link) lo arma el servidor (`videoHead` en `_worker.js`).
+- 🧷 Las páginas salen iguales a las fuentes: los `<style>` no se minifican, y no hay `assets/` con hash. El `<head>` de la página de un video (título y vista previa del link) lo arma el servidor (`videoHead` en `web/src/server/routes/pages.ts`).
 - 🧩 El resto de los scripts (`proyecto.js`, `mp4fix.js`, …) siguen siendo JavaScript clásico en `web/public/`.
 
 **¿El kit se mudó de carpeta?** Las herramientas se ubican solas desde donde están. Para forzar otra carpeta: `EKIA_HOME=/otra/ruta`.
@@ -126,7 +126,7 @@ python tools/felia.py sandbox stop                     # 🧹 apaga la copia y b
 
 - 🗂️ **`start`** copia las fuentes (`felia/web`) a una carpeta temporal, las compila en su propio `dist/` y la prende en un puerto libre (nunca el **8795** de Felia ni el **8796** del celu). Con `--with-my-data` le carga tus comentarios y guiones de la última copia de seguridad, sin los videos.
 - 🏗️ **`build`** compila la copia después de editar su `web/`. `deploy` no pasa cambios que no compilaste (no los probaste).
-- 🚀 **`deploy`** pasa a `felia/web` solo las fuentes que cambiaste, compila Felia real y pone al día `felia/dist` con `_worker.js` al final, y comprueba que Felia siga respondiendo. Si no compila, no toca lo que está sirviendo.
+- 🚀 **`deploy`** pasa a `felia/web` solo las fuentes que cambiaste, compila Felia real y pone al día `felia/dist` con el servidor compilado (`felia/index.js`) al final, y comprueba que Felia siga respondiendo. Si no compila, no toca lo que está sirviendo.
 
 > [!TIP]
 > ↩️ Si después de pasar los cambios Felia no se rearma o no responde, `deploy` vuelve a dejar los archivos como estaban y, si hace falta, lo reinicia solo.

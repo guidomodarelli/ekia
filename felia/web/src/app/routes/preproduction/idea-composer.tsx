@@ -52,7 +52,8 @@ export function IdeaComposer(props: {
     }),
     // the notice follows what the dictation is really doing (below): without a microphone it never starts
     onStart: () => undefined,
-    transcribe: async (audio) => (await api.send<{ text?: string }>("POST", "/api/dictate", audio)).text ?? "",
+    transcribe: async (audio) =>
+      (await api.call(api.rpc.api.dictate.$post(undefined, { init: { body: audio } }))).text ?? "",
     notify: (text) => props.toast(text, DICTATION_TOAST_MS),
   });
 
