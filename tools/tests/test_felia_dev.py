@@ -1,7 +1,9 @@
-"""Tests for `felia.py dev`: Vite's dev server with HMR for the Solid app, in front of the running Felia.
+"""Tests for `felia.py dev`: it runs `bun run dev` (Vite's dev server with HMR for the Solid app, in front of the running
+Felia) and opens the browser.
 
-They run the real command (the kit's Node and Vite from felia/node_modules) against a small HTTP server that plays the
-running Felia on a free port: never 8795 or 8796, and no wrangler. Without Node or Vite they are skipped.
+They run the real command (the kit's Bun, Node and Vite from felia/node_modules) against a small HTTP server that plays
+the running Felia on a free port: never 8795 or 8796, and no wrangler. Without Node or Vite they are skipped. The dev
+server's own rules (its port, the proxy, Felia off) are tested in felia/tests/felia-dev-server.test.ts.
 
 Run with the kit's Python, from tools/: ../python/Scripts/python.exe -m pytest
 """
@@ -20,7 +22,6 @@ TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, TOOLS_DIR)
 
 import felia_build  # noqa: E402
-import felia_dev  # noqa: E402
 import felia_sandbox  # noqa: E402
 
 FELIA_SCRIPT = os.path.join(TOOLS_DIR, "felia.py")
@@ -75,19 +76,10 @@ class FeliaOffTests(unittest.TestCase):
         output, _ = process.communicate(timeout=60)
 
         self.assertNotEqual(process.returncode, 0, output)
-        self.assertIn(f"Felia está apagada (http://127.0.0.1:{closed_port})", output)
-        self.assertIn("python tools/felia.py open", output, "ERROR: felia.py dev no dice cómo prender Felia. POR QUÉ: "
-                      "sin Felia el servidor de desarrollo no tiene API. CÓMO: revisá felia_dev.check_felia.")
-
-
-class DevServerPortTests(unittest.TestCase):
-    def test_never_takes_the_ports_of_the_real_felia(self):
-        for _ in range(20):
-            self.assertNotIn(felia_dev.pick_dev_port(), felia_sandbox.PROTECTED_PORTS)
-
-    def test_opens_the_first_route_of_the_app(self):
-        self.assertEqual(felia_dev.start_url(51234, [{"path": "/prueba-app", "title": "Prueba"}]),
-                         "http://127.0.0.1:51234/prueba-app")
+        self.assertIn(f"Felia está apagada (http://127.0.0.1:{closed_port}): prendela con python tools/felia.py start",
+                      output, "ERROR: felia.py dev no dice que Felia está apagada ni cómo prenderla. POR QUÉ: sin Felia "
+                      "el servidor de desarrollo no tiene API. CÓMO: el chequeo vive en "
+                      "felia/vite-plugins/felia-dev-server.ts (requireRunningFelia) y felia.py dev corre bun run dev.")
 
 
 @unittest.skipIf(felia_build.vite_missing_reason(), felia_build.vite_missing_reason() or "")
@@ -113,7 +105,7 @@ class DevServerTests(unittest.TestCase):
     def dev_url(self):
         deadline = time.monotonic() + READY_TIMEOUT_SECONDS
         while time.monotonic() < deadline:
-            match = re.search(r"Link: (http://127\.0\.0\.1:\d+)", "".join(self.output_lines))
+            match = re.search(r"Local:\s+(http://127\.0\.0\.1:\d+)", "".join(self.output_lines))   # Vite's own banner
             if match:
                 return match.group(1)
             if self.process.poll() is not None:
@@ -135,9 +127,10 @@ class DevServerTests(unittest.TestCase):
             self.assertEqual(json.loads(response.read()), {"email": "local", "name": "Guido"})
         with _local.open(url + "/pagina-sin-migrar", timeout=30) as response:   # not in app-routes.json: goes to Felia
             self.assertIn("Pagina vieja", response.read().decode("utf-8"))
-        output = "".join(self.output_lines)
-        self.assertIn(f"http://127.0.0.1:{self.felia.port}", output)
-        self.assertIn("/prueba-app", output)
+        self.assertIn(f"van a la Felia de http://127.0.0.1:{self.felia.port}", "".join(self.output_lines),
+                      "ERROR: el servidor de desarrollo no dice a qué Felia le pasa la API. POR QUÉ: con FELIA_PORT o "
+                      "una sandbox, quien lo prende tiene que ver contra qué Felia trabaja. CÓMO: el aviso lo escribe "
+                      "felia/vite-plugins/felia-dev-server.ts al quedar escuchando.")
 
 
 if __name__ == "__main__":

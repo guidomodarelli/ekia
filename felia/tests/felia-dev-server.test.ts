@@ -1,8 +1,9 @@
 // @vitest-environment node
 /**
- * `felia.py dev`'s server: the real Vite dev server with felia/vite.config.ts, in front of a real HTTP server that plays
- * the running Felia. The app's routes come from Vite (with HMR); everything else goes to Felia untouched, without
- * opening the door for another site to write in it.
+ * `bun run dev`'s server (also behind `felia.py dev`): the real Vite dev server with felia/vite.config.ts, in front of a
+ * real HTTP server that plays the running Felia (found by `FELIA_PORT`). The app's routes come from Vite (with HMR);
+ * everything else goes to Felia untouched, without opening the door for another site to write in it. It never takes
+ * Felia's ports and it does not start when Felia is off.
  */
 import { createServer as createHttpServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -10,6 +11,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer, type ViteDevServer } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { DEFAULT_DEV_PORT, PROTECTED_PORTS } from "../vite-plugins/dev-port.ts";
 import { closedFeliaUrl } from "./app/fake-felia.ts";
 
 const FELIA_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -50,23 +52,40 @@ async function startUpstream(seen: SeenRequest[]): Promise<{ server: Server; url
   return { server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
 }
 
-async function startDevServer(upstream: string): Promise<{ vite: ViteDevServer; url: string }> {
-  process.env.FELIA_DEV_PROXY = upstream;
+/**
+ * Starts the dev server as `bun run dev` does (no port given unless `port` says one), pointing at the Felia of
+ * `FELIA_PORT`.
+ */
+async function startDevServer(
+  upstream: string,
+  port?: number,
+): Promise<{ vite: ViteDevServer; url: string; port: number }> {
+  process.env.FELIA_PORT = new URL(upstream).port;
   try {
     const vite = await createServer({
       configFile: path.join(FELIA_DIR, "vite.config.ts"),
       logLevel: "silent",
-      server: { host: "127.0.0.1", port: 0, strictPort: false, open: false, hmr: false },
+      server: { ...(port === undefined ? {} : { port }), open: false, hmr: false },
     });
     await vite.listen();
     const address = vite.httpServer?.address() as AddressInfo;
-    return { vite, url: `http://127.0.0.1:${address.port}` };
+    return { vite, url: `http://127.0.0.1:${address.port}`, port: address.port };
   } finally {
-    delete process.env.FELIA_DEV_PROXY;
+    delete process.env.FELIA_PORT;
   }
 }
 
-describe("felia.py dev server", () => {
+/** Keeps `port` busy on 127.0.0.1 (or leaves it as it is, when another program already has it). */
+async function occupy(port: number): Promise<Server> {
+  const server = createHttpServer();
+  await new Promise<void>((resolve) => {
+    server.once("error", () => resolve());
+    server.listen(port, "127.0.0.1", resolve);
+  });
+  return server;
+}
+
+describe("dev server", () => {
   const seen: SeenRequest[] = [];
   let upstream: { server: Server; url: string };
   let dev: { vite: ViteDevServer; url: string };
@@ -141,11 +160,57 @@ describe("felia.py dev server", () => {
   });
 });
 
-describe("felia.py dev server with Felia off", () => {
-  let dev: { vite: ViteDevServer; url: string };
+describe("dev server ports", () => {
+  let upstream: { server: Server; url: string };
 
   beforeAll(async () => {
-    dev = await startDevServer(await closedFeliaUrl());
+    upstream = await startUpstream([]);
+  });
+
+  afterAll(async () => {
+    await new Promise((resolve) => upstream?.server.close(resolve));
+  });
+
+  it("takes another free port, never Felia's, when its own is busy", async () => {
+    const busy = await occupy(DEFAULT_DEV_PORT);
+    try {
+      const dev = await startDevServer(upstream.url);
+      await dev.vite.close();
+
+      expect(dev.port).not.toBe(DEFAULT_DEV_PORT);
+      expect(PROTECTED_PORTS.has(dev.port)).toBe(false);
+    } finally {
+      await new Promise((resolve) => busy.close(resolve));
+    }
+  }, 60_000);
+
+  it.each([...PROTECTED_PORTS])("refuses to listen on %i, a port of the running Felia", async (port) => {
+    await expect(startDevServer(upstream.url, port)).rejects.toThrow(
+      `el servidor de desarrollo no puede usar el puerto ${port}`,
+    );
+  });
+});
+
+describe("dev server with Felia off when it starts", () => {
+  it("does not start, and says Felia is off and how to turn it on", async () => {
+    const felia = await closedFeliaUrl();
+
+    await expect(startDevServer(felia)).rejects.toThrow(
+      `Felia está apagada (${felia}): prendela con python tools/felia.py start`,
+    );
+  });
+});
+
+describe("dev server when Felia turns off after it started", () => {
+  let dev: { vite: ViteDevServer; url: string };
+  let felia: string;
+
+  beforeAll(async () => {
+    const upstream = await startUpstream([]);
+    felia = upstream.url;
+    dev = await startDevServer(felia);
+    upstream.server.closeAllConnections();
+    await new Promise((resolve) => upstream.server.close(resolve));
   }, 60_000);
 
   afterAll(async () => {
@@ -157,9 +222,7 @@ describe("felia.py dev server with Felia off", () => {
     const body = (await response.json()) as { error: string };
 
     expect(response.status).toBe(502);
-    expect(body.error).toMatch(
-      /^Felia está apagada \(http:\/\/127\.0\.0\.1:\d+\): prendela con python tools\/felia\.py open$/,
-    );
+    expect(body.error).toBe(`Felia está apagada (${felia}): prendela con python tools/felia.py start`);
   });
 
   it("still serves the app itself, which then shows that error", async () => {

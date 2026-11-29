@@ -1,5 +1,5 @@
 /**
- * Felia's Vite build, in multi-page mode, and the dev server of `felia.py dev`.
+ * Felia's Vite build, in multi-page mode, and its dev server (`bun run dev`, also behind `felia.py dev`).
  *
  * - Sources: `web/` (one `.html` page per screen at its root, TypeScript in `web/src/`).
  * - The Solid app (TanStack Router and Query): `web/felia-app.html` with `web/src/app/`. It compiles to
@@ -11,8 +11,9 @@
  *   server this build has; see `vite-plugins/server-build.ts`).
  *
  * `FELIA_WEB_DIR` and `FELIA_OUT_DIR` change the sources and the output: `felia.py sandbox` and the tests use them to
- * build a copy without touching the real Felia. `FELIA_DEV_PROXY` (set by `felia.py dev`) is the Felia the dev server
- * sends everything that is not the app to.
+ * build a copy without touching the real Felia. The dev server sends everything that is not the app to the running
+ * Felia: `FELIA_URL`, or 127.0.0.1 on `FELIA_PORT` (8795 by default), the same rule as `tools/felia.py`. It takes a port
+ * of its own (never 8795 or 8796) and starts no wrangler (see `vite-plugins/felia-dev-server.ts`).
  */
 import { readdirSync } from "node:fs";
 import path from "node:path";
@@ -20,7 +21,7 @@ import { fileURLToPath } from "node:url";
 import solid from "@solidjs/vite-plugin";
 import { defineConfig } from "vite";
 import { classicScript } from "./vite-plugins/classic-script.ts";
-import { feliaDevServer } from "./vite-plugins/felia-dev-server.ts";
+import { feliaDevServer, runningFeliaUrl } from "./vite-plugins/felia-dev-server.ts";
 import { resolveFromFelia } from "./vite-plugins/resolve-from-felia.ts";
 import { serverBuild } from "./vite-plugins/server-build.ts";
 
@@ -46,7 +47,7 @@ export default defineConfig(({ command }) => ({
     solid(),
     classicScript({ entry: "src/comun.ts", fileName: "comun.js" }),
     classicScript({ entry: "src/attentive-dock.ts", fileName: "claude-atento.js" }),
-    feliaDevServer({ webDir: WEB_DIR, upstream: process.env.FELIA_DEV_PROXY }),
+    feliaDevServer({ webDir: WEB_DIR, upstream: runningFeliaUrl(process.env) }),
     serverBuild(path.join(WEB_DIR, "public")),
   ],
   build: {
