@@ -46,9 +46,14 @@ class FeliaServer:
         self.port = None
         self.process = None
 
-    def prepare(self):
-        """Copies the sources (`felia/web`) and `wrangler.toml`, and compiles them into the copy's own `dist/`."""
+    def prepare(self, change_sources=None):
+        """Copies the sources (`felia/web`) and `wrangler.toml`, and compiles them into the copy's own `dist/`.
+
+        `change_sources(web_dir)`, if given, edits the copy's sources before compiling (never `felia/web`).
+        """
         felia_sandbox.copy_sources(ff.FELIA, self.folder)
+        if change_sources:
+            change_sources(os.path.join(self.folder, felia_sandbox.SOURCES_FOLDER))
         felia_sandbox.build_copy(self.folder)
 
     def start(self):
@@ -191,6 +196,38 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertNotRegex(fullscreen_script, r"(?m)^\s*(import|export)\b")   # classic, it runs before the inline script
         self.assertIn("installReviewFullscreen", fullscreen_script)
 
+    def test_the_migrated_routes_get_the_solid_app_and_the_rest_keep_their_old_page(self):
+        """While the pages move to Solid: the routes of web/public/app-routes.json get the app (felia-app.html) with
+        the <head> the server builds and its local script; any other route keeps its old page."""
+        for route in ("/prueba-app", "/prueba-app/error"):
+            with self.subTest(route=route):
+                status, content_type, page = self.server.fetch_text(route)
+                self.assertEqual((status, content_type.split(";")[0]), (200, "text/html"), page[:300])
+                self.assertIn("<title>Prueba de la app | Felia</title>", page, "ERROR: la ruta migrada no trae el "
+                              "<title> de app-routes.json. POR QUÉ: el servidor arma el <head> de la app. CÓMO: revisá "
+                              "serveApp en felia/web/public/_worker.js.")
+                self.assertNotIn("<!--felia:head-->", page)
+                self.assertTrue(page.startswith('<!doctype html><html lang="es"><head><script>window.FELIA_LOCAL=1;'),
+                                "ERROR: la app no trae el script local del servidor apenas abre el <head>. POR QUÉ: "
+                                "comun.js y la app lo leen antes que nada. CÓMO: inyectá localJs() en serveApp.")
+                self.assertIn('src="/felia-app/felia-app.js"', page)
+        status, content_type, script = self.server.fetch_text("/felia-app/felia-app.js")
+        self.assertEqual(status, 200)
+        self.assertIn("javascript", content_type)
+        self.assertIn("La app de Felia anda", script)
+
+        for route in ("/", "/scale", "/preproduction", "/lite", "/studio"):
+            with self.subTest(old_page=route):
+                status, _, page = self.server.fetch_text(route)
+                self.assertEqual(status, 200)
+                self.assertNotIn("/felia-app/", page, f"ERROR: {route} sirve la app Solid sin estar en "
+                                 "app-routes.json. POR QUÉ: las páginas no migradas siguen con su página vieja. CÓMO: "
+                                 "fijate qué decide appRouteFor en felia/web/public/_worker.js.")
+                self.assertIn("window.FELIA_LOCAL=1", page)
+        status, _, page = self.server.fetch_text("/prueba-app/no-esta-en-la-lista")
+        self.assertEqual(status, 404)
+        self.assertIn("Esta página no existe", page)
+
     def test_the_removed_links_and_youtube_features_are_gone(self):
         """Links and YouTube were removed from Felia: their API routes answer 404 and no page offers them."""
         for method, path in (("GET", "/api/yt"), ("POST", "/api/yt"), ("GET", "/api/links"), ("POST", "/api/links"), ("GET", "/api/enlaces-config")):
@@ -324,6 +361,62 @@ class FeliaPromisesTests(unittest.TestCase):
                                                   "las reacciones se sacaron. CÓMO: descartalas al leer la meta en "
                                                   "felia/web/public/_worker.js.")
             self.assertNotIn("rx", answer)
+
+
+def list_the_video_route_as_migrated(web_dir):
+    """Edits a copy's app-routes.json as the subagent that migrates /v/<id> will: the server must then give the app
+    the video's <head> (title and link preview) that review.html gets from the {{...}} markers today."""
+    routes_file = os.path.join(web_dir, "public", "app-routes.json")
+    with open(routes_file, encoding="utf-8") as file:
+        routes = json.load(file)
+    routes["routes"].append({"path": "/v/$id", "title": "Video"})
+    with open(routes_file, "w", encoding="utf-8") as file:
+        json.dump(routes, file, ensure_ascii=False)
+
+
+@unittest.skipIf(wrangler_missing_reason(), wrangler_missing_reason() or "")
+class FeliaVideoRouteInTheAppTests(unittest.TestCase):
+    """A Felia whose /v/<id> is already in the Solid app (only in this test's copy)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.workspace = tempfile.mkdtemp(prefix="felia-integration-app-")
+        cls.server = FeliaServer(cls.workspace)
+        cls.server.prepare(change_sources=list_the_video_route_as_migrated)
+        cls.server.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.stop()
+        shutil.rmtree(cls.workspace, ignore_errors=True)
+
+    def test_the_video_page_in_the_app_keeps_its_title_and_link_preview(self):
+        status, body = self.server.request("POST", "/api/upload/start", {"title": 'Reel "uno" <final>', "type": "video/mp4"})
+        self.assertEqual(status, 200, body)
+        vid = body["vid"]
+        origin = f"http://127.0.0.1:{self.server.port}"
+
+        status, content_type, page = self.server.fetch_text(f"/v/{vid}")
+
+        self.assertEqual((status, content_type.split(";")[0]), (200, "text/html"), page[:300])
+        self.assertIn('src="/felia-app/felia-app.js"', page, "ERROR: /v/<id> en app-routes.json no sirve la app. "
+                      "CÓMO: revisá la rama /v/ de felia/web/public/_worker.js.")
+        head = page.split("</head>", 1)[0]
+        for expected in ("<title>Reel uno final · Felia</title>", '<meta property="og:title" content="Reel uno final">',
+                         '<meta property="og:description" content="Video para revisar">',
+                         f'<meta property="og:image" content="{origin}/thumb/{vid}">',
+                         '<meta name="twitter:card" content="summary_large_image">'):
+            self.assertIn(expected, head, f"ERROR: la app en /v/<id> no trae {expected} en el <head>. POR QUÉ: la "
+                          "vista previa del link (WhatsApp, Slack) no corre JavaScript: el servidor la arma. CÓMO: "
+                          "revisá videoHead en felia/web/public/_worker.js.")
+        self.assertTrue(page.startswith('<!doctype html><html lang="es"><head><script>window.FELIA_LOCAL=1;'))
+        self.assertNotIn("{{", page)
+
+        for missing_video in ("/v/abcdef0123", "/v/no-es-un-id"):   # one that does not exist, one that is not an id
+            with self.subTest(missing_video=missing_video):
+                status, _, missing = self.server.fetch_text(missing_video)
+                self.assertEqual(status, 404, f"ERROR: {missing_video} sirve la app. POR QUÉ: un video que no existe "
+                                 f"responde 404, como antes. CÓMO: la app va solo para un video con meta. {missing[:120]}")
 
 
 if __name__ == "__main__":

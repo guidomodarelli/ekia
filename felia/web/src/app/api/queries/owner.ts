@@ -1,0 +1,19 @@
+/** Who uses this Felia (`GET /api/me`): on the computer it is the owner the kit set up. */
+import { queryOptions } from "@tanstack/solid-query";
+import type { ApiClient } from "../api-client.ts";
+
+/** What `/api/me` answers. */
+export interface Owner {
+  email: string;
+  name: string;
+}
+
+/**
+ * The query for the owner, to use with `useQuery(() => ownerQuery(api))`.
+ *
+ * @param api the app's client ({@link useApi}).
+ * @returns the query options.
+ */
+export function ownerQuery(api: ApiClient) {
+  return queryOptions({ queryKey: ["owner"], queryFn: () => api.get<Owner>("/api/me") });
+}

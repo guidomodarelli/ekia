@@ -1,0 +1,45 @@
+# web/src
+
+- `comun.ts`, `review-fullscreen.ts`, `attentive-dock.ts`: scripts clásicos (IIFE) de las páginas viejas, compilados a
+  `/comun.js`, `/review-fullscreen.js` y `/claude-atento.js`.
+- `app/`: la app Solid 2 con TanStack Router y TanStack Query, adonde se migran las páginas de a una.
+
+## La app (`app/`)
+
+| Carpeta / archivo  | Qué va                                                                                                                                                                                                   |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main.tsx`         | La entrada (`web/felia-app.html`): monta `FeliaApp` con el historial del navegador.                                                                                                                      |
+| `felia-app.tsx`    | Query, el cliente de la API y el router, en ese orden.                                                                                                                                                   |
+| `router.tsx`       | El árbol de rutas. Cada página migrada suma su ruta acá.                                                                                                                                                 |
+| `routes/<página>/` | Una carpeta por página: `*-routes.tsx` con `createRoute`, sus componentes y su `.module.css`. `routes/app-check/` es la referencia (`/prueba-app`).                                                      |
+| `components/`      | Lo compartido: `AppLayout` (fondo, límites de carga y de error, botón de Claude atento), `ApiErrorNotice`, `NotFoundPage`.                                                                               |
+| `api/`             | `api-client.ts` (la única forma de llamar a `/api/*`), `api-messages.ts` (los mensajes para la persona), `query-client.ts`, `api-context.tsx` (`useApi()`) y `queries/` (un `queryOptions` por recurso). |
+
+Convenciones:
+
+- **Estilos**: las clases de `/tw.css` (las mismas de las páginas viejas: `bg-paper`, `text-ink`, `font-serif`,
+  `btn-ink`) y un `.module.css` al lado de cada componente. Sin cards. `svh` para altos atados al viewport, prefijos
+  `-webkit-` con la propiedad estándar al lado (AGENTS.md, «Chromium y WebKit»).
+- **API**: nunca `fetch` directo. `useQuery(() => miQuery(useApi()))` para leer y `useMutation` para escribir. Toda
+  falla llega como `ApiError` con `userMessage`: mostrala con `<ApiErrorNotice title="No se pudo …" error={…} />`.
+- **Solid 2**: el DOM se actualiza en tanda (en los tests, `await screen.findBy…` después de un evento). Leer `data` de
+  una query pendiente suspende hasta el `<Loading>` del layout: preguntá antes por `isPending`/`isError`/`isSuccess`.
+  `JSX` se importa de `@solidjs/web`.
+- **Links**: `<Link to>` solo entre rutas de la app (TypeScript no deja otra). A una página no migrada, `<a href>`:
+  recarga y el servidor sirve la vieja.
+- **Claude atento**: lo pone `AppLayout`. Una página migrada no carga `/claude-atento.js`.
+- **Tests**: `felia/tests/app/*.test.tsx` con `@solidjs/testing-library` en jsdom, contra `startFakeFelia` (un servidor
+  HTTP real que contesta como `_worker.js`), nunca mockeando `fetch`, Solid ni TanStack.
+
+## Migrar una página
+
+1. Creá `routes/<página>/` con su ruta (`createRoute({ getParentRoute: () => rootRoute, path: "/scale", component })`)
+   y sumala en `router.tsx`, con la misma URL pública de hoy (`/`, `/v/$id`, `/preproduction`, `/scale`, `/studio`,
+   `/lite`).
+2. Sumá `{ "path": "/scale", "title": "Contenido a escala" }` a `web/public/app-routes.json`. Desde ahí el servidor
+   sirve la app en esa URL; un test de Vitest exige que la lista y el router coincidan. Para `/v/$id` el servidor ya
+   arma el `<title>` y la vista previa del link desde la meta del video (`videoHead` en `_worker.js`).
+3. Pasá cada llamada de la página a un `queryOptions` en `api/queries/` y sus textos y estados a componentes.
+4. Probá con `python tools/felia.py dev` (HMR, con la Felia prendida) y escribí los tests en `tests/app/`.
+5. Cuando la ruta anda en la app, borrá la página vieja (`web/<página>.html` y lo que solo ella usa de `web/public/`)
+   y su caso en la lista de `_worker.js` (`["/", "/scale", …]`) en el mismo cambio.

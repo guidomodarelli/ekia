@@ -15,6 +15,7 @@ import ff
 
 OUT_FOLDER = "dist"   # relative to felia/ (wrangler.toml: pages_build_output_dir)
 WORKER_FILE = "_worker.js"
+APP_ROUTES_FILE = "app-routes.json"   # web/public/app-routes.json: the routes the server serves with the Solid app
 VITE_CONFIG = "vite.config.ts"
 BUILD_TIMEOUT_SECONDS = 180
 OUTPUT_TAIL_CHARS = 1500
@@ -41,9 +42,15 @@ def is_worker(path):
     return path.rsplit("/", 1)[-1] == WORKER_FILE
 
 
+def is_app_routes(path):
+    """True for the list of routes in the Solid app (`app-routes.json`): the server imports it, so it goes with it."""
+    return path.rsplit("/", 1)[-1] == APP_ROUTES_FILE
+
+
 def order_for_copy(paths):
-    """Everything else first and the server last: saving `_worker.js` makes wrangler rebuild Felia."""
-    return sorted(paths, key=lambda path: (is_worker(path), path))
+    """Everything else first and the server last: saving `_worker.js` (or the `app-routes.json` it imports) makes
+    wrangler rebuild Felia, so the pages and the app's files have to be in place before."""
+    return sorted(paths, key=lambda path: (is_worker(path) + 2 * is_app_routes(path), path))
 
 
 def vite_missing_reason(felia_dir=None):

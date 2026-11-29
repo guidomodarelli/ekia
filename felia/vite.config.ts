@@ -1,23 +1,32 @@
 /**
- * Felia's Vite build, in multi-page mode.
+ * Felia's Vite build, in multi-page mode, and the dev server of `felia.py dev`.
  *
  * - Sources: `web/` (one `.html` page per screen at its root, TypeScript in `web/src/`).
+ * - The Solid app (TanStack Router and Query): `web/felia-app.html` with `web/src/app/`. It compiles to
+ *   `felia-app.html` and `felia-app/` (fixed names, no hash). The server serves it only on the routes of
+ *   `web/public/app-routes.json`.
  * - Unprocessed static files: `web/public/` (the `_worker.js` server, the classic scripts, CSS, fonts and icons). It is
  *   copied as is to the root of the output.
  * - Output: `dist/`, the folder `wrangler pages dev` serves (see `wrangler.toml`).
  *
  * `FELIA_WEB_DIR` and `FELIA_OUT_DIR` change the sources and the output: `felia.py sandbox` and the tests use them to
- * build a copy without touching the real Felia.
+ * build a copy without touching the real Felia. `FELIA_DEV_PROXY` (set by `felia.py dev`) is the Felia the dev server
+ * sends everything that is not the app to.
  */
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import solid from "@solidjs/vite-plugin";
 import { defineConfig } from "vite";
 import { classicScript } from "./vite-plugins/classic-script.ts";
+import { feliaDevServer } from "./vite-plugins/felia-dev-server.ts";
+import { resolveFromFelia } from "./vite-plugins/resolve-from-felia.ts";
 
 const FELIA_DIR = path.dirname(fileURLToPath(import.meta.url));
 const WEB_DIR = path.resolve(process.env.FELIA_WEB_DIR || path.join(FELIA_DIR, "web"));
 const OUT_DIR = path.resolve(process.env.FELIA_OUT_DIR || path.join(FELIA_DIR, "dist"));
+/** Where the app's scripts and styles land in `dist/`, with fixed names like the rest of Felia's files. */
+const APP_OUTPUT_FOLDER = "felia-app";
 
 /** Each `.html` at the root of `web/` is a page: `{ index: ".../index.html", review: ".../review.html", ... }`. */
 function pagesIn(webDir: string): Record<string, string> {
@@ -26,14 +35,17 @@ function pagesIn(webDir: string): Record<string, string> {
   return Object.fromEntries(pages.map((name) => [path.basename(name, ".html"), path.join(webDir, name)]));
 }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   root: WEB_DIR,
   publicDir: "public",
-  logLevel: "warn",
+  logLevel: command === "serve" ? "info" : "warn",
   plugins: [
+    resolveFromFelia(FELIA_DIR),
+    solid(),
     classicScript({ entry: "src/comun.ts", fileName: "comun.js" }),
     classicScript({ entry: "src/review-fullscreen.ts", fileName: "review-fullscreen.js" }),
     classicScript({ entry: "src/attentive-dock.ts", fileName: "claude-atento.js" }),
+    feliaDevServer({ webDir: WEB_DIR, upstream: process.env.FELIA_DEV_PROXY }),
   ],
   build: {
     outDir: OUT_DIR,
@@ -42,6 +54,13 @@ export default defineConfig({
     modulePreload: false,
     // Each page's <style> stays as is (not minified): the goal is that nothing visible changes.
     cssMinify: false,
-    rolldownOptions: { input: pagesIn(WEB_DIR) },
+    rolldownOptions: {
+      input: pagesIn(WEB_DIR),
+      output: {
+        entryFileNames: `${APP_OUTPUT_FOLDER}/[name].js`,
+        chunkFileNames: `${APP_OUTPUT_FOLDER}/[name].js`,
+        assetFileNames: `${APP_OUTPUT_FOLDER}/[name][extname]`,
+      },
+    },
   },
-});
+}));

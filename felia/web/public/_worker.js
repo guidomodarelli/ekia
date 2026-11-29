@@ -1,5 +1,6 @@
 // Felia (Editar con IA course version): library, review, scripts and Contenido a escala. It runs only on your computer (wrangler + local R2).
-const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+import APP_ROUTES from "./app-routes.json";   // the routes already in the Solid app (wrangler bundles it with the server)
+const json =(d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 10);
 const ok = id => /^[a-f0-9]{10}$/.test(id || "");
 // newest first. No localeCompare: the first time it runs it builds the language collator (~9 ms of CPU)
@@ -161,6 +162,26 @@ async function transcribe(env, vid) {
 // fixed colors per person (you in green, the rest from a palette)
 let OWNER_NAME = "Vos";
 const localJs = () => `<script>window.FELIA_LOCAL=1;window.FELIA_OWNER=${JSON.stringify(OWNER_NAME)};try{localStorage.setItem("felia_token","local");localStorage.getItem("felia_name")||localStorage.setItem("felia_name",window.FELIA_OWNER)}catch(e){}</script>`;
+// ---- the Solid app (29/11/2026, the pages move to it one by one): the routes of app-routes.json get felia-app.html, the rest keep their old page ----
+// The <head> is built here (link previews do not run JavaScript): what goes between the felia:head marks, and localJs right after <head>.
+const APP_SHELL = "/felia-app.html";
+const APP_HEAD_REGION = /<!--felia:head-->[\s\S]*?<!--\/felia:head-->/;
+/** The route of app-routes.json `p` belongs to, or null. A `$name` segment matches any non-empty one (the same rule as felia.py dev). */
+const appRouteFor = p => { const wanted = p.split("/");
+  return APP_ROUTES.routes.find(r => { const s = r.path.split("/"); return s.length === wanted.length && s.every((x, i) => x.startsWith("$") ? wanted[i] !== "" : x === wanted[i]); }) || null; };
+const headText = s => String(s).replace(/[<>&"]/g, "");   // what goes inside <title> and content="": the same cleaning review.html gets
+const videoTitle = m => headText(m.title);
+const titleHead = title => `<title>${headText(title)} | Felia</title>`;
+/** /v/<id>: the same title and link preview review.html gets from {{TITLE}}, {{ORIGIN}} and {{VID}}. */
+const videoHead = (m, url) => { const t = videoTitle(m);
+  return `<title>${t} · Felia</title><meta property="og:title" content="${t}"><meta property="og:description" content="Video para revisar"><meta property="og:image" content="${url.origin}/thumb/${m.vid}"><meta name="twitter:card" content="summary_large_image">`; };
+async function serveApp(env, url, head) {
+  const r = await env.ASSETS.fetch(new URL(APP_SHELL, url)); if (!r.ok) return r;
+  const page = await r.text();
+  if (!APP_HEAD_REGION.test(page)) return new Response(`serveApp: ${APP_SHELL} no tiene las marcas <!--felia:head--> … <!--/felia:head-->. Revisá felia/web/felia-app.html y compilá con: python tools/felia.py build`, { status: 500, headers: { "content-type": "text/plain; charset=utf-8" } });
+  const withHead = page.replace(APP_HEAD_REGION, () => head);   // a function: a title with $& or $1 stays as is
+  return new Response(env.LOCAL_MODE === "1" ? withHead.replace("<head>", () => "<head>" + localJs()) : withHead, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+}
 // ---- Preproduction (kit): the scripts your Claude writes and what you change on the page ----
 const PRE_ID = /^\d{8}-\d{6}(-\d+)?$/;
 const PRE_PART_FORMATS = ["cara", "grafcara", "placa", "grafico", "iphone"];
@@ -1342,11 +1363,14 @@ export default {
     }
     if (seg[1] === "v" && ok(seg[2])) {
       const m = await getMeta(env, seg[2]); if (!m) return new Response("Este video no existe o fue borrado.", { status: 404 });
+      if (appRouteFor(p)) return serveApp(env, url, videoHead(m, url));
       const page = await (await env.ASSETS.fetch(new URL("/review.html", url))).text();
-      const t = String(m.title).replace(/[<>&"]/g, "");
+      const t = videoTitle(m);
       const page2 = env.LOCAL_MODE === "1" ? page.replace("<head>", "<head>" + localJs()) : page;
       return new Response(page2.replaceAll("{{TITLE}}", t).replaceAll("{{VID}}", m.vid).replaceAll("{{ORIGIN}}", url.origin).replaceAll("{{AR}}", m.w && m.h ? String(m.w / m.h) : ""), { headers: { "content-type": "text/html; charset=utf-8" } });
     }
+    const appRoute = seg[1] === "v" ? null : appRouteFor(p);   // /v/<id> goes above: the app only for a video that exists
+    if (appRoute) return serveApp(env, url, titleHead(appRoute.title));
     if (env.LOCAL_MODE === "1" && ["/", "/scale", "/preproduction", "/lite", "/studio"].includes(p)) {
       const r = await env.ASSETS.fetch(req); if (!r.ok) return r;
       return new Response((await r.text()).replace("<head>", "<head>" + localJs()), { headers: { "content-type": "text/html; charset=utf-8" } });
