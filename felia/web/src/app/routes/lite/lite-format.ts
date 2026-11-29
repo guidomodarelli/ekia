@@ -52,17 +52,6 @@ export function shortDate(iso: string | null | undefined, now: Date = new Date()
   return date.toLocaleDateString("es-AR", { day: "numeric", month: "short" });
 }
 
-/**
- * A size in MB (at least 1) or GB with a decimal comma.
- *
- * @param bytes the size.
- * @returns the text.
- */
-export function megabytes(bytes: number): string {
-  if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1).replace(".", ",")} GB`;
-  return `${Math.max(1, Math.round(bytes / 1e6))} MB`;
-}
-
 /** The longest file name a downloaded video gets (cut at the last whole word). */
 const MAX_FILE_NAME_LENGTH = 70;
 

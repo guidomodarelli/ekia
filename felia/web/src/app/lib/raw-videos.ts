@@ -1,6 +1,6 @@
 /**
  * The raw videos a person drops in a Contenido a escala project (components/new-project-dialog.tsx): which files are
- * videos, how heavy they read, and what the browser can tell of each one before it goes up (its length, size and a
+ * videos and what the browser can tell of each one before it goes up (its length, size and a
  * thumbnail).
  */
 import type { UploadJob } from "./video-upload.ts";
@@ -21,17 +21,6 @@ const THUMBNAIL_SIDE = 480;
  * @returns `true` for a video type or a video extension.
  */
 export const isVideoFile = (file: File): boolean => file.type.startsWith("video/") || VIDEO_EXTENSION.test(file.name);
-
-/**
- * A file's weight as the dialog says it: «2,4 GB» from a gigabyte, «35 MB» below (never «0 MB»).
- *
- * @param bytes the size.
- * @returns the text.
- */
-export function formatSize(bytes: number): string {
-  if (bytes > 1e9) return `${(bytes / 1e9).toFixed(1).replace(".", ",")} GB`;
-  return `${Math.max(1, Math.round(bytes / 1e6))} MB`;
-}
 
 /** What the browser read of a video: its seconds and pixels (0 when it could not open it) and maybe a thumbnail. */
 type VideoProbe = Pick<UploadJob, "duration" | "width" | "height" | "thumbnail">;

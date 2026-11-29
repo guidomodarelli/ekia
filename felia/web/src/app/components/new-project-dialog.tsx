@@ -14,7 +14,8 @@ import { cn } from "cn";
 import { useApi } from "../api/api-context.tsx";
 import type { NewProjectSent, ProjectChangeSent } from "../../server/routes/scale.ts";
 import { createUploadJob, uploadRecording } from "../lib/video-upload.ts";
-import { RAW_VIDEO_ACCEPT, formatSize, isVideoFile, probeVideo, videoTypeOf } from "../lib/raw-videos.ts";
+import { fileSizeText } from "../lib/file-size.ts";
+import { RAW_VIDEO_ACCEPT, isVideoFile, probeVideo, videoTypeOf } from "../lib/raw-videos.ts";
 import { PROJECT_GROUPS, type ProjectGroupId } from "../routes/scale/scale-model.ts";
 import { reasonForPerson } from "./api-error-notice.tsx";
 import { Button, IconButton } from "../../ui/button.tsx";
@@ -299,7 +300,7 @@ export function NewProjectDialog({
         <>
           {files.length ? (
             <span className="text-[12.5px] text-ink-mute sm:mr-auto sm:self-center">
-              {`${files.length} video${files.length > 1 ? "s" : ""} · ${formatSize(totalBytes)}`}
+              {`${files.length} video${files.length > 1 ? "s" : ""} · ${fileSizeText(totalBytes)}`}
             </span>
           ) : null}
           <Button disabled={busy} onClick={() => onDone(null)}>
@@ -378,7 +379,7 @@ export function NewProjectDialog({
                     <span className="truncate text-[13.5px] font-medium" title={raw.file.name}>
                       {raw.file.name}
                     </span>
-                    <span className="text-xs text-ink-mute">{formatSize(raw.file.size)}</span>
+                    <span className="text-xs text-ink-mute">{fileSizeText(raw.file.size)}</span>
                     {busy ? (
                       <span aria-hidden="true" className="size-7" />
                     ) : (

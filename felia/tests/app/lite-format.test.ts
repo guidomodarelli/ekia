@@ -2,13 +2,13 @@
 import { describe, expect, it } from "vitest";
 import {
   downloadFileName,
-  megabytes,
   minutesSeconds,
   scriptPlainText,
   scriptRichText,
   scriptWordCount,
   timecode,
 } from "../../web/src/app/routes/lite/lite-format.ts";
+import { fileSizeText } from "../../web/src/app/lib/file-size.ts";
 
 describe("lite-format", () => {
   it("writes the timecode like Felia on the computer (minutes:seconds:frames, hours only when there are)", () => {
@@ -20,9 +20,9 @@ describe("lite-format", () => {
   });
 
   it("says sizes in MB or GB with a comma", () => {
-    expect(megabytes(300_000)).toBe("1 MB");
-    expect(megabytes(123_400_000)).toBe("123 MB");
-    expect(megabytes(1_250_000_000)).toBe("1,3 GB");
+    expect(fileSizeText(300_000)).toBe("1 MB");
+    expect(fileSizeText(123_400_000)).toBe("123 MB");
+    expect(fileSizeText(1_250_000_000)).toBe("1,3 GB");
   });
 
   it("names a downloaded file after its title, cut at a whole word and never twice the same", () => {

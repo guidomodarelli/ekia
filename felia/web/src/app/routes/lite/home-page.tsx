@@ -11,7 +11,7 @@ import { cn } from "cn";
 import { Button } from "../../../ui/button.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { BOTTOM_SAFE_AREA } from "./lite-classes.ts";
-import { megabytes } from "./lite-format.ts";
+import { fileSizeText } from "../../lib/file-size.ts";
 import { liteKeys, videosQuery } from "./lite-queries.ts";
 import { isLayerOpen, useLiteUi } from "./lite-ui.tsx";
 import { PullToRefresh } from "./pull-to-refresh.tsx";
@@ -103,7 +103,7 @@ export function HomePage({ tab }: { tab: HomeTab }) {
                 <b className="block text-base font-semibold text-ink">
                   {selectedVideos.length === 1 ? "1 video" : `${selectedVideos.length} videos`}
                 </b>
-                {selectedBytes ? megabytes(selectedBytes) : ""}
+                {selectedBytes ? fileSizeText(selectedBytes) : ""}
               </>
             ) : (
               <>

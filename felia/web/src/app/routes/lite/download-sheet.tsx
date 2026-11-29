@@ -13,7 +13,8 @@ import { Sheet } from "../../../ui/dialog.tsx";
 import { ProgressBar } from "../../../ui/feedback.tsx";
 import { PHONE_SHEET, SHEET_OPTION } from "./action-sheet.tsx";
 import { MAX_DOWNLOAD_BYTES } from "./lite-constants.ts";
-import { downloadFileName, megabytes } from "./lite-format.ts";
+import { fileSizeText } from "../../lib/file-size.ts";
+import { downloadFileName } from "./lite-format.ts";
 import { Mascot } from "./mascot.tsx";
 
 /** A video to download: its id, title (for the file name) and size when the list knows it. */
@@ -75,15 +76,15 @@ function startDownload(items: DownloadItem[], onChange: (change: Partial<Downloa
   };
   const tooBig = (bytes: number): void =>
     fail(
-      `Es mucho para bajar junto (${megabytes(bytes)})`,
-      count > 1 ? `Elegí menos videos: hasta ${megabytes(MAX_DOWNLOAD_BYTES)} por vez.` : SAFARI_HINT,
+      `Es mucho para bajar junto (${fileSizeText(bytes)})`,
+      count > 1 ? `Elegí menos videos: hasta ${fileSizeText(MAX_DOWNLOAD_BYTES)} por vez.` : SAFARI_HINT,
       null,
       true,
     );
 
   async function downloadAll(): Promise<void> {
     let totalBytes = items.reduce((sum, item) => sum + (item.size || 0), 0);
-    if (totalBytes) update({ detail: `0 % · ${megabytes(totalBytes)}` });
+    if (totalBytes) update({ detail: `0 % · ${fileSizeText(totalBytes)}` });
     if (!("canShare" in navigator && "File" in window)) {
       fail("Este celu no deja guardar desde acá", SAFARI_HINT, null, true);
       return;
@@ -120,7 +121,7 @@ function startDownload(items: DownloadItem[], onChange: (change: Partial<Downloa
               percent: nowPercent,
               title: `Bajando ${whatLabelOf(count)}`,
               detail:
-                `${nowPercent} % · ${megabytes(receivedBytes)} de ${megabytes(totalBytes)}` +
+                `${nowPercent} % · ${fileSizeText(receivedBytes)} de ${fileSizeText(totalBytes)}` +
                 (count > 1 ? ` · va ${index + 1} de ${count}` : ""),
             });
           }
