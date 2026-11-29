@@ -10,6 +10,7 @@ import { SidebarLayout } from "../../components/sidebar-layout.tsx";
 import { BoardView } from "./board-view.tsx";
 import { ImporterDialog } from "./importer-dialog.tsx";
 import { useNamePrompt } from "../../../ui/prompt-dialog.tsx";
+import { Skeleton } from "../../../ui/skeleton.tsx";
 import { PreviewDialog } from "./preview-dialog.tsx";
 import { ProjectZone } from "./project-zone.tsx";
 import { RequestSteps } from "./request-steps.tsx";
@@ -26,7 +27,7 @@ const SUMMARY = "m-0 mt-3 max-w-[760px] text-[15px] leading-[1.55] [overflow-wra
 function SyncTime() {
   const scale = useScale();
   return (
-    <p className="m-0 ml-auto text-xs whitespace-nowrap text-ink-mute">
+    <p className="m-0 ml-auto text-xs whitespace-nowrap text-muted-foreground">
       {scale.updatedAt
         ? `Actualizado ${new Date(scale.updatedAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}`
         : null}
@@ -107,10 +108,7 @@ function Body() {
     return (
       <div className="mt-6 grid gap-4" aria-busy="true">
         {[0, 1].map((placeholder) => (
-          <span
-            key={placeholder}
-            className="h-[72px] animate-shimmer rounded-lg bg-linear-to-r from-line-soft via-paper to-line-soft bg-size-[200%_100%] motion-reduce:animate-none"
-          />
+          <Skeleton key={placeholder} className="h-[72px] motion-reduce:animate-none" />
         ))}
       </div>
     );

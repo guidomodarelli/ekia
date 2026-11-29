@@ -25,15 +25,15 @@ export function PieceTip({ pieces, children }: { pieces: readonly SheetPart[]; c
   if (!pieces.length) return children;
   return (
     <Tooltip
-      className="block max-w-80 rounded-[10px] px-3 py-2.5 text-[13px] leading-[1.45] shadow-[0_24px_60px_-12px_rgba(18,18,21,0.4)]"
+      className="block max-w-80 leading-[1.45]"
       label={pieces.map((piece, index) => (
         <div key={`${piece.id}-${index}`} className={index ? "mt-2" : undefined}>
-          <div className="mb-1 text-[11px] font-medium text-ink-faint">
+          <div className="mb-1 font-medium opacity-70">
             {piece.id} · {PIECE_TYPE_NAMES[piece.tipo]}
             {whereOf(piece)}
           </div>
           <div>{piece.texto}</div>
-          {piece.nota ? <div className="mt-1.5 text-[12.5px] text-[#e7b98a]">{piece.nota}</div> : null}
+          {piece.nota ? <div className="mt-1.5 text-warning">{piece.nota}</div> : null}
         </div>
       ))}
     >

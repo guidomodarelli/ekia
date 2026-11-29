@@ -5,10 +5,12 @@
  */
 import { useNavigate } from "@tanstack/react-router";
 import { useState, type DragEvent } from "react";
+import { MoreHorizontal, Plus } from "lucide-react";
 import { cn } from "cn";
-import { Button } from "../../../ui/button.tsx";
+import { Button, IconButton } from "../../../ui/button.tsx";
 import { Switch } from "../../../ui/fields.tsx";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "../../../ui/popover.tsx";
+import { StatusDot } from "../../../ui/status.tsx";
 import { Tooltip } from "../../../ui/tooltip.tsx";
 import type { Folder } from "../../api/queries/library.ts";
 import type { ProjectSummary } from "../../api/queries/scale.ts";
@@ -18,38 +20,34 @@ import { PROJECT_GROUPS, isWaitingForClaude, projectGroupOf, type ProjectGroupId
 /** What is being dragged: a project or a library folder. */
 type Dragged = { project: string } | { folder: string };
 
-const ROW =
-  "flex min-h-[52px] flex-wrap items-center gap-1.5 border-b border-line-soft py-2 transition-colors sm:gap-2";
-const GROUP_NAME = "w-full flex-none text-xs font-medium text-ink-mute sm:w-[118px]";
-const PILL =
-  "inline-flex max-w-full min-w-0 items-center rounded-full border border-line bg-white transition-[border-color,opacity]";
-const OPEN =
-  "max-w-[230px] min-w-0 cursor-pointer truncate rounded-full border-0 bg-transparent py-1.5 pr-[3px] pl-3 text-[13.5px] font-medium text-ink sm:max-w-[320px] sm:py-[7px] sm:pr-1 sm:pl-3.5 sm:text-sm";
+const ROW = "flex min-h-[52px] flex-wrap items-center gap-1.5 border-b border-border py-2 transition-colors sm:gap-2";
+const GROUP_NAME = "w-full flex-none text-xs font-medium text-muted-foreground sm:w-[118px]";
+/** What is dragged: a project's (or a folder's) buttons, together. */
+const DRAGGABLE = "inline-flex max-w-full min-w-0 cursor-grab items-center gap-0.5 transition-opacity";
+/** The button that opens a project: as wide as its name, up to a limit (the name is cut with «…»). */
+const OPEN = "max-w-[230px] min-w-0 sm:max-w-[320px]";
 
 /** The «⋯» menu of a project: open, rename, move, its folder, hide and delete. */
-function ProjectMenu({ project, current }: { project: ProjectSummary; current: boolean }) {
+function ProjectMenu({ project }: { project: ProjectSummary }) {
   const scale = useScale();
   const navigate = useNavigate();
   const group = projectGroupOf(project);
   return (
     <Menu>
       <MenuTrigger asChild>
-        <button
-          type="button"
-          className={cn(
-            "flex-none cursor-pointer rounded-full border-0 bg-transparent py-1.5 pr-2.5 pl-1 text-[15px] leading-none tracking-[0.04em] text-ink-faint sm:py-[7px] sm:pr-[11px] sm:pl-[5px]",
-            current ? "hover:text-white" : "hover:text-ink",
-          )}
-          aria-label={`Opciones de ${project.nombre}`}
-        >
-          ⋯
-        </button>
+        <IconButton
+          size="icon-sm"
+          noTooltip
+          label={`Opciones de ${project.nombre}`}
+          icon={<MoreHorizontal />}
+          className="flex-none"
+        />
       </MenuTrigger>
       <MenuContent align="start">
         <MenuItem onSelect={() => scale.goToProject(project.id)}>Abrir</MenuItem>
         <MenuItem onSelect={() => void scale.renameProject(project)}>Cambiar el nombre</MenuItem>
         <MenuSeparator />
-        <MenuLabel className="px-2.5 text-xs font-medium text-ink-mute">Mover a</MenuLabel>
+        <MenuLabel>Mover a</MenuLabel>
         {PROJECT_GROUPS.filter((other) => other.id !== group).map((other) => (
           <MenuItem key={other.id} onSelect={() => scale.moveProject(project, other.id)}>
             {other.name}
@@ -130,13 +128,13 @@ export function ProjectZone() {
   const draggedProject = dragged && "project" in dragged ? dragged.project : null;
 
   return (
-    <section className="mt-[22px] border-y border-line" aria-label="Proyectos">
+    <section className="mt-[22px] border-y border-border" aria-label="Proyectos">
       {PROJECT_GROUPS.map((group) => (
         <div
           key={group.id}
           role="group"
           aria-label={group.name}
-          className={cn(ROW, over === group.id && "bg-gold-from shadow-[inset_0_0_0_1.5px_var(--gold-line)]")}
+          className={cn(ROW, over === group.id && "bg-primary/5 ring-1 ring-primary ring-inset")}
           onDragOver={(event) => {
             if (!dragged) return;
             event.preventDefault();
@@ -154,53 +152,40 @@ export function ProjectZone() {
             return (
               <span
                 key={project.id}
-                className={cn(
-                  PILL,
-                  "cursor-grab hover:border-[#b4b2c9]",
-                  current && "border-ink bg-ink hover:border-ink",
-                  project.oculto && "border-dashed opacity-55",
-                  draggedProject === project.id && "opacity-35",
-                )}
+                className={cn(DRAGGABLE, project.oculto && "opacity-55", draggedProject === project.id && "opacity-35")}
                 draggable
                 title={`${project.oculto ? "Oculto del panel · " : ""}Arrastralo a otro grupo para moverlo`}
                 onDragStart={(event) => startDrag(event, { project: project.id })}
                 onDragEnd={endDrag}
               >
-                <button
-                  type="button"
-                  className={cn(OPEN, current && "text-paper")}
+                <Button
+                  variant={current ? "default" : "outline"}
+                  size="sm"
+                  className={OPEN}
                   aria-pressed={current}
                   onClick={() => scale.goToProject(project.id)}
                 >
-                  {project.nombre}
-                  {isWaitingForClaude(project) ? (
-                    <i
-                      className="ml-[7px] inline-block size-[7px] rounded-full bg-[#d97706] align-[1px]"
-                      title="Esperando a Claude"
-                    />
-                  ) : null}
-                </button>
-                <ProjectMenu project={project} current={current} />
+                  <span className="truncate">{project.nombre}</span>
+                  {isWaitingForClaude(project) ? <StatusDot tone="working" label="Esperando a Claude" /> : null}
+                </Button>
+                <ProjectMenu project={project} />
               </span>
             );
           })}
-          <Tooltip label={`Nuevo proyecto en ${group.name}`}>
-            <button
-              type="button"
-              className="inline-grid size-8 cursor-pointer place-items-center rounded-full border border-dashed border-[#c4c2d6] bg-transparent p-0 text-[17px] leading-none text-ink-faint hover:border-ink hover:text-ink"
-              aria-label={`Nuevo proyecto en ${group.name}`}
-              onClick={() => scale.newProject(group.id)}
-            >
-              +
-            </button>
-          </Tooltip>
+          <IconButton
+            variant="outline"
+            size="icon-sm"
+            label={`Nuevo proyecto en ${group.name}`}
+            icon={<Plus />}
+            onClick={() => scale.newProject(group.id)}
+          />
         </div>
       ))}
       {scale.showAll ? (
         <div className={cn(ROW, "pt-3")} role="group" aria-label="Carpetas de la biblioteca">
           <span className={GROUP_NAME}>
             Biblioteca
-            <small className="mt-[3px] block max-w-[112px] text-[11px] leading-[1.35] font-normal text-ink-faint">
+            <small className="mt-[3px] block max-w-[112px] text-[11px] leading-[1.35] font-normal">
               Arrastrá una carpeta a un grupo para trabajarla acá
             </small>
           </span>
@@ -208,41 +193,42 @@ export function ProjectZone() {
             freeFolders.map((folder) => (
               <span
                 key={folder.id}
-                className={cn(PILL, "cursor-grab hover:border-[#b4b2c9]")}
+                className={DRAGGABLE}
                 draggable
                 onDragStart={(event) => startDrag(event, { folder: folder.id })}
                 onDragEnd={endDrag}
               >
-                <button
-                  type="button"
-                  className={cn(OPEN, "pr-3 text-ink-soft sm:pr-3.5")}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className={OPEN}
                   title="Llevar esta carpeta a Contenido a escala"
                   onClick={() => scale.folderToProject(folder)}
                 >
-                  📁 {folderLabel(folder)}
-                </button>
+                  <span className="truncate">📁 {folderLabel(folder)}</span>
+                </Button>
               </span>
             ))
           ) : (
-            <span className="text-sm text-ink-mute">Todas tus carpetas ya son proyectos.</span>
+            <span className="text-sm text-muted-foreground">Todas tus carpetas ya son proyectos.</span>
           )}
         </div>
       ) : null}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 py-2.5">
-        <Button variant="outline" size="sm" className="rounded-lg text-[13.5px]" onClick={() => scale.newProject()}>
+        <Button variant="outline" size="sm" onClick={() => scale.newProject()}>
           + Nuevo proyecto
         </Button>
         <Tooltip label="Muestra los proyectos ocultos y las carpetas de tu biblioteca">
-          <span className="ml-auto flex items-center gap-[9px] text-[13px] text-ink-soft select-none">
+          <span className="ml-auto flex items-center gap-[9px] text-[13px] text-muted-foreground select-none">
             <Switch
               checked={scale.showAll}
               onCheckedChange={(checked) => scale.setShowAll(checked)}
               aria-label="Ver todo"
               label="Ver todo"
-              className="items-center gap-[9px] text-[13px] font-normal text-ink-soft [&>span:first-child]:mt-0"
+              className="items-center gap-[9px] text-[13px] font-normal text-muted-foreground [&>span:first-child]:mt-0"
             />
             {hiddenCount ? (
-              <small className="text-ink-faint">
+              <small>
                 · {hiddenCount} oculto{hiddenCount > 1 ? "s" : ""}
               </small>
             ) : null}

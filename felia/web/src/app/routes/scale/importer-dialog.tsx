@@ -4,11 +4,14 @@
  * the builder with the name of where it comes from. Searching a phrase looks in every content at once. On the phone it
  * fills the screen from the bottom and the list and the pieces take turns (‹ Contenidos goes back).
  */
+import { ChevronLeft, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "cn";
-import { Button } from "../../../ui/button.tsx";
+import { Badge } from "../../../ui/badge.tsx";
+import { Button, IconButton } from "../../../ui/button.tsx";
 import { Dialog } from "../../../ui/dialog.tsx";
 import { TextInput } from "../../../ui/fields.tsx";
+import { Notice } from "../../../ui/notice.tsx";
 import { SegmentedControl } from "../../../ui/tabs.tsx";
 import { Tooltip } from "../../../ui/tooltip.tsx";
 import type { Board, SheetPart, SheetSource } from "../../api/queries/scale.ts";
@@ -30,25 +33,11 @@ const FILTERS = [
 ] as const;
 type ImporterFilter = (typeof FILTERS)[number]["value"];
 
-/** The avatars' colors (one per content, always the same). */
-const AVATAR_COLORS = [
-  "#6c58e6",
-  "#8B5CF6",
-  "#D97706",
-  "#0D9488",
-  "#be123c",
-  "#0f766e",
-  "#7c3aed",
-  "#16A34A",
-  "#475569",
-];
 /** Words that do not give an avatar its second letter. */
 const SHORT_WORDS = ["de", "del", "la", "el", "los", "las", "un", "una", "con", "y"];
 /** From this width the list and the pieces show side by side, and the search takes the focus. */
 const SIDE_BY_SIDE_MIN_PX = 761;
 
-const avatarColor = (id: string) =>
-  AVATAR_COLORS[[...id].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % AVATAR_COLORS.length] as string;
 function initials(name: string): string {
   const words = String(name || "?")
     .split(/\s+/)
@@ -69,10 +58,10 @@ const matches = (part: SheetPart, filter: ImporterFilter) =>
   (filter === "cta" && /^(cta|ext|rmk)$/.test(part.tipo));
 const isFilter = (value: unknown): value is ImporterFilter => FILTERS.some((filter) => filter.value === value);
 
-const SOURCE_NAME = "m-0 mt-[18px] mb-1 ml-0.5 text-[11px] font-medium text-ink-mute";
-const EMPTY = "m-0 mt-4 text-[13px] leading-[1.45] text-ink-mute";
+const SOURCE_NAME = "m-0 mt-[18px] mb-1 ml-0.5 text-[11px] font-medium text-muted-foreground";
+const EMPTY = "m-0 mt-4 text-[13px] leading-[1.45] text-muted-foreground";
 const LIST_TOP =
-  "flex flex-wrap items-baseline gap-2.5 [&>h4]:m-0 [&>h4]:text-[19px] [&>h4]:font-semibold [&>h4]:[overflow-wrap:anywhere] [&>span]:text-[13px] [&>span]:text-ink-mute";
+  "flex flex-wrap items-baseline gap-2.5 [&>h4]:m-0 [&>h4]:text-[19px] [&>h4]:font-semibold [&>h4]:[overflow-wrap:anywhere] [&>span]:text-[13px] [&>span]:text-muted-foreground";
 
 /**
  * The importer (shown while a builder's «Importar de otro contenido» is open).
@@ -94,7 +83,7 @@ export function ImporterDialog() {
         if (innerWidth < SIDE_BY_SIDE_MIN_PX) event.preventDefault(); // the phone's keyboard stays down
       }}
       className={cn(
-        "flex h-[min(680px,calc(100svh-32px))] flex-col gap-0 overflow-hidden bg-paper p-0 sm:max-w-[1040px]",
+        "flex h-[min(680px,calc(100svh-32px))] flex-col gap-0 overflow-hidden p-0 sm:max-w-[1040px]",
         "max-[760px]:top-auto max-[760px]:bottom-0 max-[760px]:h-[calc(100svh-40px)] max-[760px]:max-w-full max-[760px]:translate-y-0 max-[760px]:rounded-b-none",
       )}
     >
@@ -202,7 +191,7 @@ function ImporterBody({ sourceId }: { sourceId: string }) {
     const isAdded = added(item);
     const playing = listening === key;
     return (
-      <li key={key} className="flex flex-wrap items-center gap-x-2.5 gap-y-2 border-b border-line-soft px-0.5 py-[9px]">
+      <li key={key} className="flex flex-wrap items-center gap-x-2.5 gap-y-2 border-b border-border px-0.5 py-[9px]">
         <Tooltip
           label={
             span
@@ -211,45 +200,34 @@ function ImporterBody({ sourceId }: { sourceId: string }) {
           }
         >
           <span className="inline-flex flex-none" tabIndex={span ? undefined : 0}>
-            <button
-              type="button"
-              className={cn(
-                "flex size-8 flex-none cursor-pointer items-center justify-center rounded-full border border-line bg-white text-[11px] text-ink hover:border-ink disabled:cursor-default disabled:opacity-35",
-                playing && "border-ink bg-ink text-white",
-              )}
+            <IconButton
+              variant={playing ? "default" : "outline"}
+              size="icon-sm"
+              noTooltip
               disabled={!span}
-              aria-label={`Escuchar ${part.id}`}
+              label={`Escuchar ${part.id}`}
+              icon={playing ? <Pause /> : <Play />}
               onClick={() => listen(key, source, part)}
-            >
-              {playing ? "❚❚" : "▶"}
-            </button>
+            />
           </span>
         </Tooltip>
-        <b
-          className="min-w-11 flex-none rounded-[5px] border-l-3 border-transparent px-1.5 py-[3px] text-[11px] font-medium"
-          style={pieceStyle(part.tipo)}
-        >
+        <Badge variant="secondary" size="lg" className="min-w-11 border-l-3" style={pieceStyle(part.tipo)}>
           {part.id}
-        </b>
+        </Badge>
         <span className="min-w-0 flex-1 text-[13.5px] leading-[1.4] [overflow-wrap:anywhere] max-[760px]:basis-[calc(100%-100px)]">
           {straightQuotes(part.texto)}
-          <small className="mt-0.5 block text-[11.5px] text-ink-mute">
+          <small className="mt-0.5 block text-[11.5px] text-muted-foreground">
             {span ? straightQuotes(part.donde ?? "") : "Del crudo, sin editar todavía"}
           </small>
         </span>
         {label !== "sin" ? <CloseBadge label={label} /> : null}
-        <span className="flex-none text-[11.5px] font-medium text-ink-mute">
+        <span className="flex-none text-[11.5px] font-medium text-muted-foreground">
           {decimalComma(part.d || pieceLength(part))} s
         </span>
         <Button
-          variant="outline"
+          variant={isAdded ? "secondary" : "default"}
           size="sm"
-          className={cn(
-            "h-auto min-h-[34px] min-w-[88px] rounded-lg font-semibold max-[760px]:ml-auto",
-            isAdded
-              ? "border-[#bbf7d0] bg-status-approved-soft text-[#166534] disabled:opacity-100"
-              : "border-ink bg-ink text-paper hover:border-ink hover:bg-ink",
-          )}
+          className="min-w-[88px] max-[760px]:ml-auto"
           disabled={isAdded}
           aria-label={isAdded ? `${part.id} sumada` : `Sumar ${part.id}`}
           onClick={() => add(item)}
@@ -283,7 +261,7 @@ function ImporterBody({ sourceId }: { sourceId: string }) {
     }))
     .filter((group) => group.rows.length);
   const listTurn = showingList || !!searching;
-  const pieceList = "m-0 mt-2.5 list-none border-t border-line p-0";
+  const pieceList = "m-0 mt-2.5 list-none border-t border-border p-0";
 
   return (
     <>
@@ -293,39 +271,39 @@ function ImporterBody({ sourceId }: { sourceId: string }) {
           <h3 className={DIALOG_TITLE}>Traé una parte de otro video</h3>
         </div>
       </div>
-      <div className="grid min-h-0 flex-1 grid-cols-1 border-t border-line min-[761px]:grid-cols-[270px_minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 border-t border-border min-[761px]:grid-cols-[270px_minmax(0,1fr)]">
         <nav
           className={cn(
-            "min-h-0 overflow-auto px-3 pt-3.5 pb-[18px] min-[761px]:border-r min-[761px]:border-line",
+            "min-h-0 overflow-auto px-3 pt-3.5 pb-[18px] min-[761px]:border-r min-[761px]:border-border",
             listTurn && "max-[760px]:hidden",
           )}
           aria-label="Tus contenidos"
         >
-          <label className="flex items-center gap-2 text-[13.5px] text-ink-mute">
+          <label className="flex items-center gap-2">
             <span className="sr-only">Buscar en todos tus contenidos</span>
             <span className="relative flex w-full items-center">
-              <span className="pointer-events-none absolute left-3 flex text-ink-mute">
+              <span className="pointer-events-none absolute left-3 flex text-muted-foreground">
                 <SearchIcon />
               </span>
               <TextInput
                 type="search"
                 placeholder="Buscar una frase: seguime, comentá…"
                 aria-label="Buscar en todos tus contenidos"
-                className="w-full rounded-lg pl-9 text-base min-[761px]:text-[13.5px]"
+                className="w-full pl-9"
                 value={query}
                 onChange={(event) => setQuery(event.currentTarget.value)}
               />
             </span>
           </label>
-          <p className="m-0 mx-1.5 mt-[18px] mb-[7px] text-[11px] font-medium text-ink-mute">Tus videos</p>
+          <p className="m-0 mx-1.5 mt-[18px] mb-[7px] text-[11px] font-medium text-muted-foreground">Tus videos</p>
           {scale.otherBoardsLoading && boards.length <= 1 ? (
-            <p className="m-0 px-1.5 py-3 text-[13.5px] text-ink-mute">Cargando tus contenidos…</p>
+            <p className="m-0 px-1.5 py-3 text-[13.5px] text-muted-foreground">Cargando tus contenidos…</p>
           ) : (
             <>
               {scale.otherBoardsError ? (
-                <p className="m-0 px-1.5 py-3 text-[13.5px] text-ink-mute" role="alert">
-                  No se pudieron cargar todos tus contenidos: {messageForPerson(scale.otherBoardsError)}
-                </p>
+                <Notice tone="error" title="No se pudieron cargar todos tus contenidos." className="mx-1.5 my-3">
+                  {messageForPerson(scale.otherBoardsError)}
+                </Notice>
               ) : null}
               <ul className="m-0 list-none p-0">
                 {boards.map((board) => {
@@ -334,10 +312,7 @@ function ImporterBody({ sourceId }: { sourceId: string }) {
                     <li key={board.id}>
                       <button
                         type="button"
-                        className={cn(
-                          "flex min-h-12 w-full cursor-pointer items-center gap-2.5 rounded-lg border-0 bg-transparent px-[9px] py-2 text-left text-inherit hover:bg-white/70",
-                          pressed && "bg-white shadow-[inset_3px_0_0_var(--ink)] hover:bg-white",
-                        )}
+                        className="flex min-h-12 w-full cursor-pointer items-center gap-2.5 rounded-md border-0 bg-transparent px-[9px] py-2 text-left text-inherit outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:bg-accent"
                         aria-pressed={pressed}
                         onClick={() => {
                           setChosen(board.id);
@@ -347,23 +322,19 @@ function ImporterBody({ sourceId }: { sourceId: string }) {
                         }}
                       >
                         <span
-                          className="flex size-[30px] flex-none items-center justify-center rounded-lg text-[11.5px] font-semibold text-white"
-                          style={{ background: avatarColor(board.id) }}
+                          className="flex size-8 flex-none items-center justify-center rounded-full bg-muted text-xs font-medium text-muted-foreground"
+                          aria-hidden="true"
                         >
                           {initials(board.nombre)}
                         </span>
                         <span className="min-w-0 flex-1">
                           <b className="block truncate text-sm font-medium">{board.nombre}</b>
-                          <small className="mt-px block text-xs text-ink-mute">
+                          <small className="mt-px block text-xs text-muted-foreground">
                             {pieceCount(board)} piezas
                             {board.fuentes.length > 1 ? ` · ${board.fuentes.length} crudos` : ""}
                           </small>
                         </span>
-                        {board.id === scale.projectId ? (
-                          <span className="flex-none rounded-[4px] border border-line px-[5px] py-px text-[10px] font-medium text-ink-mute">
-                            Este
-                          </span>
-                        ) : null}
+                        {board.id === scale.projectId ? <Badge variant="outline">Este</Badge> : null}
                       </button>
                     </li>
                   );
@@ -376,17 +347,19 @@ function ImporterBody({ sourceId }: { sourceId: string }) {
           className={cn("relative min-h-0 overflow-auto px-5 pt-4 pb-5", !listTurn && "max-[760px]:hidden")}
           aria-label="Piezas"
         >
-          <button
-            type="button"
-            className="hidden w-full cursor-pointer border-0 bg-transparent py-1 text-left text-[15px] font-medium text-brand max-[760px]:block"
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-2 hidden max-[760px]:inline-flex"
             onClick={() => {
               setShowingList(false);
               setQuery("");
               stopListening();
             }}
           >
-            ‹ Contenidos
-          </button>
+            <ChevronLeft />
+            Contenidos
+          </Button>
           {searching ? (
             <>
               <div className={LIST_TOP}>
@@ -445,19 +418,15 @@ function ImporterBody({ sourceId }: { sourceId: string }) {
           )}
         </section>
       </div>
-      <div className="flex items-center gap-3 border-t border-line px-4 py-3 pb-[calc(12px+env(safe-area-inset-bottom))] text-xs text-muted-foreground min-[761px]:px-5 min-[761px]:pb-3 min-[761px]:text-[13px]">
+      <div className="flex items-center gap-3 border-t border-border px-4 py-3 pb-[calc(12px+env(safe-area-inset-bottom))] text-xs text-muted-foreground min-[761px]:px-5 min-[761px]:pb-3 min-[761px]:text-[13px]">
         <span>Lo que sumás va al final del armador, con el nombre de dónde viene. Después lo movés donde quieras.</span>
-        <Button
-          variant="outline"
-          className="ml-auto flex-none rounded-[9px] border-ink bg-ink font-semibold text-paper hover:border-ink hover:bg-ink"
-          onClick={() => scale.setImporterSource(null)}
-        >
+        <Button className="ml-auto flex-none" onClick={() => scale.setImporterSource(null)}>
           Listo
         </Button>
       </div>
       <div
         className={cn(
-          "absolute right-[18px] bottom-[70px] hidden aspect-[9/16] w-[132px] overflow-hidden rounded-[10px] bg-black shadow-[0_14px_30px_-10px_rgba(0,0,0,0.55)]",
+          "dark absolute right-[18px] bottom-[70px] hidden aspect-[9/16] w-[132px] overflow-hidden rounded-lg bg-background shadow-lg",
           listening && "block",
         )}
         aria-hidden="true"

@@ -4,17 +4,20 @@
  * Each line can carry a note for Claude, and «+» adds a new scene after it: how long it lasts (0 to 10 s), what should
  * happen, music and sound effects. Tapping the screen or Space pauses; Escape closes the note, then the preview.
  */
+import { X } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { cn } from "cn";
-import { Button } from "../../../ui/button.tsx";
+import { Badge } from "../../../ui/badge.tsx";
+import { Button, IconButton } from "../../../ui/button.tsx";
 import { Dialog } from "../../../ui/dialog.tsx";
+import { Spinner } from "../../../ui/feedback.tsx";
 import { AutoGrowTextarea, Slider, Switch } from "../../../ui/fields.tsx";
 import { Tooltip } from "../../../ui/tooltip.tsx";
 import type { SheetSource } from "../../api/queries/scale.ts";
 import { Checks, RENDER_AUTOMATIC, RENDER_BY_HAND } from "./builder.tsx";
 import { pieceStyle } from "./piece-colors.ts";
 import { createPreviewPlayer, type PreviewPlayer } from "./preview-player.ts";
-import { EYEBROW, FROM_PILL } from "./scale-classes.ts";
+import { EYEBROW } from "./scale-classes.ts";
 import { NoteIcon, SparkIcon } from "./scale-icons.tsx";
 import { useScale } from "./scale-controller.tsx";
 import {
@@ -36,7 +39,7 @@ import {
   type ScaleData,
 } from "./scale-model.ts";
 import { SendingOverlay } from "./sending-overlay.tsx";
-import { CloseBadge } from "./video-row.tsx";
+import { CloseBadge, FromBadge } from "./video-row.tsx";
 
 /** The marks under the new scene's duration: every second, labeled at 0, 5 and 10. */
 const SECOND_MARKS = Array.from({ length: NEW_SCENE_MAX_SECONDS + 1 }, (_unused, second) => second);
@@ -51,30 +54,27 @@ type PlayLabel = "❚❚ Pausa" | "▶ Seguir" | "▶ Ver de nuevo";
 /** A note as it is kept: without the spaces around it, up to {@link NOTE_LIMIT}. */
 const tidyNote = (text: string) => text.trim().slice(0, NOTE_LIMIT);
 
-const CONTROL = "h-auto rounded-lg px-[11px] py-1.5 text-[13px]";
-const DARK = "border-ink bg-ink text-paper hover:border-ink hover:bg-ink";
-
-/** The slate for what cannot be seen. */
+/**
+ * The slate for what cannot be seen, on the dark stage (its container has the `dark` class). A new scene is a light
+ * card on it: `foreground` and `background` swapped.
+ */
 function Slate({ clip, item }: { clip: PreviewClip; item: DraftItem | undefined }) {
   const piece = clip.piece;
-  const pill = "rounded-full border border-dashed border-[#fca5a5] px-2.5 py-1 text-[11px] font-medium text-[#fca5a5]";
   return (
     <div
       className={cn(
-        "absolute inset-0 flex flex-col items-center justify-center gap-3 bg-stage-raised p-7 text-center text-[17px] leading-[1.4] [overflow-wrap:anywhere] text-paper",
-        clip.slate === "nuevo" && "bg-white text-ink",
+        "absolute inset-0 flex flex-col items-center justify-center gap-3 bg-card p-7 text-center text-[17px] leading-[1.4] [overflow-wrap:anywhere] text-card-foreground",
+        clip.slate === "nuevo" && "bg-foreground text-background",
       )}
       data-kind={clip.slate}
     >
       {clip.slate === "nuevo" ? (
         <>
-          <b className={cn(pill, "border-solid border-line-strong text-ink-soft")}>
-            Escena nueva · {decimalComma(item?.d ?? piece?.d)} s · la hace Claude
-          </b>
+          <Badge variant="secondary" size="lg">Escena nueva · {decimalComma(item?.d ?? piece?.d)} s · la hace Claude</Badge>
           <p className="m-0 text-[22px] leading-[1.3] font-semibold">
             {item?.texto || piece?.texto || "Escribí qué querés que pase acá"}
           </p>
-          <small className="text-[13px] leading-[1.45] text-ink-mute">
+          <small className="text-[13px] leading-[1.45] opacity-70">
             Música: {(item?.musica ?? piece?.musica) ? "sí" : "no"} · Efectos de sonido:{" "}
             {(item?.sfx ?? piece?.sfx) ? "sí" : "no"}
           </small>
@@ -82,9 +82,11 @@ function Slate({ clip, item }: { clip: PreviewClip; item: DraftItem | undefined 
       ) : null}
       {clip.slate === "sinvista" ? (
         <>
-          <b className={cn(pill, "border-ink-soft text-on-stage-soft")}>Sin vista previa</b>
+          <Badge variant="secondary" size="lg" variant="outline">
+            Sin vista previa
+          </Badge>
           <p className="m-0">{piece?.texto}</p>
-          <small className="text-[13px] leading-[1.45] text-ink-faint">
+          <small className="text-[13px] leading-[1.45] text-muted-foreground">
             {piece?.imported
               ? `Viene de "${piece.imported.boardName}" y todavía no tiene una versión editada: Claude la corta del crudo.`
               : "Todavía no tiene una versión editada."}
@@ -93,7 +95,9 @@ function Slate({ clip, item }: { clip: PreviewClip; item: DraftItem | undefined 
       ) : null}
       {clip.slate === "falta" ? (
         <>
-          <b className={pill}>{piece?.grabada ? "Sin editar" : "Falta grabar"}</b>
+          <Badge variant="secondary" size="lg" variant="destructive-light">
+            {piece?.grabada ? "Sin editar" : "Falta grabar"}
+          </Badge>
           <p className="m-0">{piece?.texto}</p>
         </>
       ) : null}
@@ -128,7 +132,7 @@ export function PreviewDialog() {
         event.preventDefault();
         setNoteIndex(null);
       }}
-      className="w-full max-w-[calc(100%-1rem)] gap-[18px] bg-paper p-3 sm:max-w-[calc(100%-2rem)] min-[761px]:w-auto min-[761px]:grid-cols-[auto_minmax(0,360px)] min-[761px]:p-4"
+      className="w-full max-w-[calc(100%-1rem)] gap-[18px] sm:max-w-[calc(100%-2rem)] min-[761px]:w-auto min-[761px]:grid-cols-[auto_minmax(0,360px)]"
     >
       {data && source ? (
         <PreviewBody data={data} source={source} noteIndex={noteIndex} setNoteIndex={setNoteIndex} />
@@ -290,7 +294,7 @@ function PreviewBody({
   return (
     <>
       <div
-        className="relative mx-auto aspect-[9/16] w-[min(calc(100vw-2.5rem),46svh)] max-w-full cursor-pointer overflow-hidden rounded-xl bg-black min-[761px]:h-[min(80svh,760px)] min-[761px]:w-auto"
+        className="dark relative mx-auto aspect-[9/16] w-[min(calc(100vw-2.5rem),46svh)] max-w-full cursor-pointer overflow-hidden rounded-xl bg-background text-foreground min-[761px]:h-[min(80svh,760px)] min-[761px]:w-auto"
         onClick={(event) => {
           if ((event.target as Element).closest("[data-tap]"))
             return void playerRef.current?.togglePause(() => playerRef.current?.start(clipsFrom(0)));
@@ -312,22 +316,17 @@ function PreviewBody({
         {slate ? <Slate clip={slate} item={items[slate.parts[0]?.index ?? -1]} /> : null}
         {tapNeeded ? (
           <div
-            className="absolute inset-0 flex cursor-pointer items-center justify-center bg-black/50 text-base font-semibold text-white"
+            className="absolute inset-0 flex cursor-pointer items-center justify-center bg-background/60 text-base font-semibold"
             data-tap=""
           >
             ▶ Tocá para reproducir
           </div>
         ) : null}
-        {loading ? (
-          <div
-            className="absolute top-3 right-3 size-[18px] animate-spin rounded-full border-2 border-white/35 border-t-white motion-reduce:animate-none"
-            aria-label="Cargando"
-          />
-        ) : null}
+        {loading ? <Spinner className="absolute top-3 right-3 size-[18px] motion-reduce:animate-none" /> : null}
         {flash ? (
           <div
             key={flash.key}
-            className="pointer-events-none absolute top-1/2 left-1/2 -mt-[42px] -ml-[42px] flex size-[84px] animate-flash items-center justify-center rounded-full bg-ink/58 text-[30px] text-white opacity-0 motion-reduce:hidden"
+            className="pointer-events-none absolute top-1/2 left-1/2 -mt-[42px] -ml-[42px] flex size-[84px] animate-flash items-center justify-center rounded-full bg-background/60 text-[30px] opacity-0 motion-reduce:hidden"
             aria-hidden="true"
           >
             {flash.text}
@@ -344,19 +343,14 @@ function PreviewBody({
             <CloseBadge label={closeLabelOf(pieces)} />
           </span>
         </h3>
-        <div className="mt-2.5 h-1 overflow-hidden rounded-[2px] bg-line" aria-hidden="true">
-          <i ref={progressRef} className="block h-full w-0 bg-ink" />
+        <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+          <i ref={progressRef} className="block h-full w-0 bg-primary" />
         </div>
         <div className="mt-2.5 flex flex-wrap gap-[7px]">
-          <Button variant="outline" size="sm" className={cn(CONTROL, DARK)} onClick={togglePause}>
+          <Button variant="secondary" size="sm" onClick={togglePause}>
             {button}
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className={CONTROL}
-            onClick={() => playerRef.current?.start(clipsFrom(0))}
-          >
+          <Button variant="outline" size="sm" onClick={() => playerRef.current?.start(clipsFrom(0))}>
             ↺ Desde el principio
           </Button>
         </div>
@@ -402,15 +396,15 @@ function PreviewBody({
                 )}
                 <button
                   type="button"
-                  className="absolute right-0 -bottom-[9px] left-0 z-(--layer-page-raised) flex h-4 w-full cursor-pointer items-center justify-center border-0 bg-transparent p-0 opacity-0 group-hover/row:opacity-100 before:absolute before:top-[7px] before:right-1 before:left-1 before:h-0.5 before:rounded-[2px] before:bg-ink before:opacity-85 before:content-[''] focus-visible:opacity-100 [@media(hover:none)]:relative [@media(hover:none)]:bottom-auto [@media(hover:none)]:mt-1 [@media(hover:none)]:h-[22px] [@media(hover:none)]:opacity-100 [@media(hover:none)]:before:opacity-15"
+                  className="absolute right-0 -bottom-[9px] left-0 z-(--layer-page-raised) flex h-4 w-full cursor-pointer items-center justify-center border-0 bg-transparent p-0 opacity-0 group-hover/row:opacity-100 before:absolute before:top-[7px] before:right-1 before:left-1 before:h-0.5 before:rounded-[2px] before:bg-foreground before:opacity-85 before:content-[''] focus-visible:opacity-100 [@media(hover:none)]:relative [@media(hover:none)]:bottom-auto [@media(hover:none)]:mt-1 [@media(hover:none)]:h-[22px] [@media(hover:none)]:opacity-100 [@media(hover:none)]:before:opacity-15"
                   aria-label="Sumar una escena nueva después de esta parte"
                   title="Sumar una escena nueva después de esta parte"
                   onClick={() => addScene(index)}
                 >
-                  <i className="relative size-[18px] rounded-full bg-ink text-center text-sm leading-[18px] font-semibold text-white not-italic shadow-[0_0_0_3px_var(--paper)] [@media(hover:none)]:bg-[#bfbecf]">
+                  <i className="relative size-[18px] rounded-full bg-foreground text-center text-sm leading-[18px] font-semibold text-background not-italic ring-3 ring-background [@media(hover:none)]:bg-muted-foreground">
                     +
                   </i>
-                  <span className="absolute -top-px right-2 rounded-[4px] bg-paper px-[5px] text-[10px] font-medium text-ink [@media(hover:none)]:text-ink-faint">
+                  <span className="absolute -top-px right-2 rounded-sm bg-background px-[5px] text-[10px] font-medium text-foreground [@media(hover:none)]:text-muted-foreground">
                     escena nueva
                   </span>
                 </button>
@@ -421,7 +415,7 @@ function PreviewBody({
             <div className="flex flex-wrap gap-1.5">
               <p className={cn(EYEBROW, "w-full")}>Cortes nuevos · escuchá si quedan naturales</p>
               {cuts.map((cut) => (
-                <Button variant="outline" key={cut} size="sm" className={CONTROL} onClick={() => jump(cut)}>
+                <Button variant="outline" key={cut} size="sm" onClick={() => jump(cut)}>
                   ▶ {items[cut]?.nuevo ? "escena nueva" : items[cut]?.id} →{" "}
                   {items[cut + 1]?.nuevo ? "escena nueva" : items[cut + 1]?.id}
                 </Button>
@@ -443,7 +437,7 @@ function PreviewBody({
           </Tooltip>
         </div>
       </div>
-      {sending ? <SendingOverlay text="Mandando a Claude…" withBar={false} className="rounded-2xl" /> : null}
+      {sending ? <SendingOverlay text="Mandando a Claude…" withBar={false} className="rounded-[inherit]" /> : null}
     </>
   );
 }
@@ -478,8 +472,9 @@ function PartLine({
       <div
         className={cn(
           "flex items-start gap-1 rounded-md border-l-3 border-transparent transition-[box-shadow,transform] duration-100",
-          piece?.falta && "border border-dashed border-l-3 border-record bg-white text-status-rejected-foreground",
-          current && "translate-x-[3px] shadow-[0_0_0_2px_var(--ink)] motion-reduce:translate-x-0",
+          piece?.falta &&
+            "border border-dashed border-l-3 border-destructive bg-background text-destructive-foreground",
+          current && "translate-x-[3px] ring-2 ring-foreground motion-reduce:translate-x-0",
         )}
         style={piece && !piece.falta ? pieceStyle(piece.tipo) : undefined}
         data-line={index}
@@ -494,28 +489,30 @@ function PartLine({
           <span>
             {piece?.falta && !piece.imported ? (piece.grabada ? "Sin editar · " : "Falta · ") : ""}
             {piece?.texto}
-            {piece?.imported ? <span className={cn(FROM_PILL, "ml-1.5")}>↗ {piece.imported.boardName}</span> : null}
+            {piece?.imported ? <FromBadge boardName={piece.imported.boardName} className="ml-1.5" /> : null}
           </span>
         </button>
         <Tooltip label={item.nota ? "Ver o cambiar la nota para Claude" : "Dejarle una nota a Claude sobre esta parte"}>
-          <button
-            type="button"
-            className={cn(
-              "mt-[3px] mr-1 flex size-[26px] flex-none cursor-pointer items-center justify-center rounded-[7px] border-0 bg-white/88 text-ink-soft shadow-[0_0_0_1px_rgba(18,18,21,0.1)] hover:text-ink hover:shadow-[0_0_0_1px_var(--ink)]",
-              item.nota && "bg-[#fef3c7] text-[#b45309] shadow-[0_0_0_1px_#fcd34d]",
-            )}
-            aria-label="Nota para Claude"
+          <IconButton
+            variant={item.nota ? "outline" : "ghost"}
+            size="icon-sm"
+            noTooltip
+            className="mt-px mr-1 flex-none"
+            label="Nota para Claude"
             aria-expanded={noteOpen}
+            icon={
+              <span className={cn("inline-flex", item.nota && "text-warning-foreground")}>
+                <NoteIcon />
+              </span>
+            }
             onClick={onNote}
-          >
-            <NoteIcon />
-          </button>
+          />
         </Tooltip>
       </div>
       {item.nota && !noteOpen ? (
         <button
           type="button"
-          className="mt-1 ml-[41px] flex w-[calc(100%-41px)] cursor-pointer items-start gap-1.5 border-0 border-l-2 border-[#fde68a] bg-transparent py-1 pl-[9px] text-left text-[12.5px] leading-[1.4] [overflow-wrap:anywhere] text-[#713f12] [&_svg]:mt-0.5 [&_svg]:flex-none [&_svg]:text-[#b45309]"
+          className="mt-1 ml-[41px] flex w-[calc(100%-41px)] cursor-pointer items-start gap-1.5 border-0 border-l-2 border-warning bg-transparent py-1 pl-[9px] text-left text-[12.5px] leading-[1.4] [overflow-wrap:anywhere] text-warning-foreground [&_svg]:mt-0.5 [&_svg]:flex-none"
           title="Cambiar la nota"
           onClick={onNote}
         >
@@ -549,14 +546,14 @@ function NoteEditor({
 }) {
   const [note, setNote] = useState(saved);
   return (
-    <div className="mt-1.5 mb-1 ml-2.5 border-l-2 border-[#fcd34d] py-2 pl-3">
+    <div className="mt-1.5 mb-1 ml-2.5 border-l-2 border-warning py-2 pl-3">
       <p className={EYEBROW}>Nota para Claude · {pieceId}</p>
       <AutoGrowTextarea
         autoFocus
         maxLength={NOTE_LIMIT}
         aria-label={`Nota para Claude sobre ${pieceId ?? "esta parte"}`}
         placeholder="Qué querés que Claude haga en esta parte. Ej.: poné un mate blanco con las letras animadas, porque acá aparezco con otra ropa"
-        className="mt-1.5 min-h-[84px] w-full bg-[#fffdf2] text-base sm:text-sm"
+        className="mt-1.5 min-h-[84px] w-full"
         value={note}
         onFocus={(event) => {
           const end = event.currentTarget.value.length;
@@ -571,20 +568,10 @@ function NoteEditor({
         }}
       />
       <div className="mt-2 flex items-center justify-between">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="rounded-[7px] text-ink-mute hover:bg-[#fff1f2] hover:text-[#9f1239]"
-          onClick={() => (saved ? onSave("") : onCancel())}
-        >
+        <Button variant={saved ? "destructive" : "ghost"} size="sm" onClick={() => (saved ? onSave("") : onCancel())}>
           {saved ? "Borrar nota" : "Cancelar"}
         </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className={cn("rounded-lg font-semibold", DARK)}
-          onClick={() => onSave(tidyNote(note))}
-        >
+        <Button size="sm" onClick={() => onSave(tidyNote(note))}>
           Guardar
         </Button>
       </div>
@@ -612,24 +599,16 @@ function NewScene({
   return (
     <div
       className={cn(
-        "rounded-[10px] border border-l-3 border-line-strong border-l-ink bg-white px-[11px] pt-2.5 pb-[11px] transition-[box-shadow,transform] duration-100",
-        current && "translate-x-[3px] shadow-[0_0_0_2px_var(--ink)] motion-reduce:translate-x-0",
+        "border-l-3 border-foreground pt-1 pb-2 pl-[11px] transition-[border-color,transform] duration-100",
+        current && "translate-x-[3px] border-primary motion-reduce:translate-x-0",
       )}
       data-line={index}
       onFocus={onFocus}
     >
       <div className="flex items-center gap-2">
         <b className="text-xs font-semibold whitespace-nowrap">✦ Escena nueva</b>
-        <small className="text-[11.5px] text-ink-mute">no está en el crudo: la hace Claude</small>
-        <button
-          type="button"
-          className="ml-auto cursor-pointer rounded-[5px] border-0 bg-transparent px-[5px] text-base text-ink-mute hover:bg-chip hover:text-ink"
-          title="Sacar la escena"
-          aria-label="Sacar la escena nueva"
-          onClick={onRemove}
-        >
-          ×
-        </button>
+        <small className="text-[11.5px] text-muted-foreground">no está en el crudo: la hace Claude</small>
+        <IconButton size="icon-xs" className="ml-auto" label="Sacar la escena nueva" icon={<X />} onClick={onRemove} />
       </div>
       <div className="mt-2.5 flex items-center gap-3">
         <div className="relative min-w-0 flex-1 pb-[15px]">
@@ -639,21 +618,21 @@ function NewScene({
             step={0.1}
             value={seconds}
             aria-label="Cuánto dura la escena, en segundos"
-            className="py-2.5 [&_[data-slot=slider-range]]:bg-ink [&_[data-slot=slider-thumb]]:border-ink"
+            className="py-2.5"
             onValueChange={(value) => onChange({ d: Math.round(value * 10) / 10 })}
           />
           <div className="pointer-events-none absolute right-0 bottom-0 left-0 h-[13px]" aria-hidden="true">
             {SECOND_MARKS.map((second) => (
               <i
                 key={second}
-                className={cn("absolute top-0 h-1 w-px bg-[#bfbecf]", second % 5 ? "" : "h-1.5 bg-ink-faint")}
+                className={cn("absolute top-0 w-px", second % 5 ? "h-1 bg-border" : "h-1.5 bg-muted-foreground")}
                 style={{ left: `${second * 10}%` }}
               />
             ))}
             {LABELED_SECONDS.map((second) => (
               <span
                 key={second}
-                className="absolute top-[5px] -translate-x-1/2 text-[9.5px] font-medium whitespace-nowrap text-ink-faint"
+                className="absolute top-[5px] -translate-x-1/2 text-[9.5px] font-medium whitespace-nowrap text-muted-foreground"
                 style={{ left: `${second * 10}%` }}
               >
                 {second} s
@@ -663,7 +642,7 @@ function NewScene({
         </div>
         <output className="min-w-[58px] flex-none text-right text-xl font-medium tracking-[-0.02em]">
           {decimalComma(seconds)}
-          <small className="ml-0.5 text-xs text-ink-mute">s</small>
+          <small className="ml-0.5 text-xs text-muted-foreground">s</small>
         </output>
       </div>
       <AutoGrowTextarea
@@ -672,7 +651,7 @@ function NewScene({
         maxLength={NOTE_LIMIT}
         aria-label="Qué querés que pase en la escena nueva"
         placeholder="Qué querés que pase acá. Ej.: pantalla de 3 s con texto animado: comentá la palabra Claude"
-        className="mt-2 min-h-[58px] w-full bg-[#f4f4f9] text-base focus-visible:bg-white sm:text-sm"
+        className="mt-2 min-h-[58px] w-full"
         value={item.texto ?? ""}
         onChange={(event) => onChange({ texto: event.currentTarget.value.slice(0, NOTE_LIMIT) })}
       />

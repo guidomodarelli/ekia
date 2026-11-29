@@ -8,7 +8,7 @@
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../ui/button.tsx";
 import { Dialog } from "../../../ui/dialog.tsx";
-import { EYEBROW } from "./scale-classes.ts";
+import { DIALOG_TITLE } from "./scale-classes.ts";
 import { SendingOverlay } from "./sending-overlay.tsx";
 import { SparkIcon } from "./scale-icons.tsx";
 
@@ -87,14 +87,9 @@ export function useScaleConfirm(): { confirm: ScaleConfirm; host: ReactNode } {
       onOpenChange={(next) => {
         if (!next && !sendingText) answer(false);
       }}
-      title={
-        <>
-          <span className={`${EYEBROW} block`}>{content.label}</span>
-          <span className="mt-1 block font-serif text-[28px] leading-[1.08] font-normal sm:text-[31px]">
-            {content.title}
-          </span>
-        </>
-      }
+      eyebrow={content.label}
+      title={content.title}
+      titleClassName={DIALOG_TITLE}
       hideCloseButton
       onOpenAutoFocus={(event) => {
         event.preventDefault();
@@ -103,10 +98,10 @@ export function useScaleConfirm(): { confirm: ScaleConfirm; host: ReactNode } {
         );
         target?.focus();
       }}
-      className="bg-paper p-6 pt-[22px] sm:max-w-[560px]"
+      className="sm:max-w-[560px]"
       footer={
-        <div className="flex w-full items-center justify-between gap-3 pt-2">
-          <Button variant="ghost" data-confirm-no="" className="text-ink-mute" onClick={() => answer(false)}>
+        <div className="flex w-full items-center justify-between gap-3">
+          <Button variant="outline" data-confirm-no="" onClick={() => answer(false)}>
             {content.no ?? "Cancelar"}
           </Button>
           {content.yes ? (
@@ -123,8 +118,8 @@ export function useScaleConfirm(): { confirm: ScaleConfirm; host: ReactNode } {
         </div>
       }
     >
-      <div className="-mt-2">{content.body}</div>
-      {sendingText ? <SendingOverlay text={sendingText} className="rounded-2xl" /> : null}
+      <div>{content.body}</div>
+      {sendingText ? <SendingOverlay text={sendingText} className="rounded-[inherit]" /> : null}
     </Dialog>
   ) : null;
 

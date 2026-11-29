@@ -15,9 +15,9 @@ import { COPIED_MS, EditingLabel } from "./video-row.tsx";
 
 /** How each step's number looks: done, the one happening now, or still to do. */
 const NUMBER_BY_STATE = {
-  ok: "bg-status-approved-soft text-status-approved-foreground",
-  now: "bg-linear-to-b from-gold-from to-gold-to text-gold-ink shadow-[0_0_0_3px_rgba(226,184,77,0.18)]",
-  todo: "bg-chip text-ink-soft",
+  ok: "bg-success/10 text-success-foreground",
+  now: "bg-warning/15 text-warning-foreground ring-3 ring-warning/20",
+  todo: "bg-muted text-muted-foreground",
 } as const;
 
 const TEXT = "m-0 mt-[5px] text-sm leading-normal text-muted-foreground [overflow-wrap:anywhere]";
@@ -36,7 +36,7 @@ function Step({
   children: ReactNode;
 }) {
   return (
-    <li className="grid grid-cols-[34px_minmax(0,1fr)] gap-3.5 border-b border-line py-4" data-state={state}>
+    <li className="grid grid-cols-[34px_minmax(0,1fr)] gap-3.5 border-b border-border py-4" data-state={state}>
       <span
         className={cn(
           "grid size-[30px] place-items-center rounded-full text-[13px] font-medium",
@@ -124,13 +124,13 @@ export function RequestSteps() {
                     href={`/v/${vid}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex max-w-[260px] items-center gap-2 text-[13px] text-ink"
+                    className="flex max-w-[260px] items-center gap-2 text-[13px] text-foreground hover:underline"
                   >
                     <img
                       src={`/thumb/${vid}`}
                       alt=""
                       loading="lazy"
-                      className="size-[34px] flex-none rounded-[7px] bg-line-soft object-cover"
+                      className="size-[34px] flex-none rounded-md bg-muted object-cover"
                       onError={(event) => (event.currentTarget.style.visibility = "hidden")}
                     />
                     <span className="truncate">{titleOf(vid)}</span>
@@ -182,7 +182,7 @@ export function RequestSteps() {
         </Step>
       </ol>
       {script ? (
-        <blockquote className="m-0 border-l-3 border-[#d97706] py-1 pl-4 text-sm leading-[1.55] text-ink-soft [&_b]:text-[#92400e]">
+        <blockquote className="m-0 border-l-3 border-warning py-1 pl-4 text-sm leading-[1.55] text-muted-foreground [&_b]:text-warning-foreground">
           <b>{script.titulo || "Tu guion"}</b>
           {(script.lineas ?? []).map((line, index) => (
             <p key={`linea-${index}`} className="m-0">

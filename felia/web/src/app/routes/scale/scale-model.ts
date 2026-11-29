@@ -3,6 +3,7 @@
  * checked, which render requests are still on their way, which Felia video is each board video, what «Renderizar
  * todos» would send, and the texts Claude reads. Everything here is pure (the page passes the data in).
  */
+import type { StatusTone } from "../../../ui/status.tsx";
 import type { Folder, LibraryVideo } from "../../api/queries/library.ts";
 import type {
   Board,
@@ -759,12 +760,15 @@ export function recipeText(data: ScaleData, source: SheetSource, items: readonly
 /** A Felia video's review state, as the board counts it. */
 export type ReviewState = "sin" | "rev" | "redo" | "ok";
 
-/** Each state's name and colors. */
-export const REVIEW_STATES: Record<ReviewState, { label: string; color: string; background: string; text: string }> = {
-  sin: { label: "Sin hacer", color: "#9795aa", background: "#e8e7f1", text: "#5e5c6e" },
-  rev: { label: "Para revisar", color: "#6c58e6", background: "#eeecfd", text: "#321fad" },
-  redo: { label: "Para rehacer", color: "#EA580C", background: "#FFEDD5", text: "#9A3412" },
-  ok: { label: "Aprobado", color: "#16A34A", background: "#DCFCE7", text: "#15803D" },
+/**
+ * Each state's name and its tone, the one of the shared review status (`StatusDot`, `StatusBadge`): not made → `none`,
+ * to review → `review`, to redo → `redo`, approved → `approved`.
+ */
+export const REVIEW_STATES: Record<ReviewState, { label: string; tone: StatusTone }> = {
+  sin: { label: "Sin hacer", tone: "none" },
+  rev: { label: "Para revisar", tone: "review" },
+  redo: { label: "Para rehacer", tone: "redo" },
+  ok: { label: "Aprobado", tone: "approved" },
 };
 
 /** The board state of a Felia video: not made, to review, to redo (Hacer de nuevo or Rechazado) or approved. */
