@@ -2,7 +2,7 @@
 <title>Guiones | Felia</title><link rel="icon" href="/icon.svg">
 <link rel="stylesheet" href="/tw.css">
 <style>
-  /* Guiones (Editar con IA kit): you tell the idea, the request is copied to the chat and your Claude writes the script (herramientas/preproduccion.py).
+  /* Guiones (Editar con IA kit): you tell the idea, the request is copied to the chat and your Claude writes the script (tools/preproduction.py).
      Here you touch it up, add extra hooks and read it while you record. Everything stays on your computer. */
   [hidden]{display:none!important}
   .nuevo{margin-left:auto;font:500 9.5px 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:0;text-transform:none;background:#6c58e6;color:#fff;border-radius:4px;padding:2px 6px}
@@ -413,12 +413,12 @@ const OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wi
 const MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>';
 const STOP = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/></svg>';
 const ICON_SPINNER = '<svg class="gira" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>';
-let SPEECH_RATE = 2.7;   // your words per second: Claude measures them in your videos (preproduccion.py ritmo); until then, the average
+let SPEECH_RATE = 2.7;   // your words per second: Claude measures them in your videos (preproduction.py pace); until then, the average
 const countWords = h => String(h || "").replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/gi, " ").split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length;
 const saveLocal = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 const readLocal = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 
-// ---------------------------------------------------------------- Felia on your computer: your Claude writes the scripts in the chat (preproduccion.py)
+// ---------------------------------------------------------------- Felia on your computer: your Claude writes the scripts in the chat (preproduction.py)
 let AUTH_TOKEN = "local";
 async function api(p, o = {}) {
   let r; try { r = await fetch(p, { ...o, cache: "no-store", headers: { ...(o.headers || {}), authorization: "Bearer local" } }); } catch (e) { throw new Error("apagado"); }
@@ -679,7 +679,7 @@ $("#grabado").onclick = () => save({ estado: G.estado === "grabado" ? "por graba
 // ---------------------------------------------------------------- extra hooks (Trial Reels)
 // The same video with another opening: you record up to 3 hooks and publish a video with each one in Trial Reels (all 3,
 // the first one too); the one that hooks the most goes to the profile (28/11/2026).
-// «+ Gancho extra» you write yourself; «Con Claude» copies the request for the chat (Claude saves it with preproduccion.py gancho).
+// «+ Gancho extra» you write yourself; «Con Claude» copies the request for the chat (Claude saves it with preproduction.py hook).
 const MAX_EXTRA = 2;
 const ICON_SPARKLES = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 2.5 11.9 8.1 17.5 10l-5.6 1.9L10 17.5l-1.9-5.6L2.5 10l5.6-1.9z"/><path d="m18.5 13.5.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z"/></svg>';
 function variantsHtml() {

@@ -1,21 +1,21 @@
 """Actualizar el kit Editar con IA desde Claude, sin bajar nada a mano.
 
-  python actualizar.py revisar [--ahora]
+  python update.py check [--now]
       ¿Hay una versión nueva? Contesta en una línea y no cambia nada. Mira internet como mucho cada 6 horas.
         NUEVA <versión> · <novedades>   → ofrecé «Actualizar el kit» con un botón
         AL_DIA <versión>                → no digas nada
         POSPUESTA <versión>             → no digas nada (eligió «Más tarde»)
         SIN_CONEXION                    → no digas nada
-  python actualizar.py instalar [--carpeta "<la carpeta Editar con IA donde trabaja>"]
+  python update.py install [--folder "<la carpeta Editar con IA donde trabaja>"]
       Baja la versión nueva (unos 12 MB), revisa su firma, la instala y prueba que todo ande. Tarda unos minutos.
       Lo pesado (Python, el modelo de transcripción, Node) no se vuelve a bajar.
-  python actualizar.py posponer
+  python update.py postpone
       No vuelve a ofrecer esta versión por 3 días.
 
 Lo de la persona no se toca: sus videos (en sus carpetas y en Felia), «Mi estilo», las reglas guardadas en cada
 skill («Mis reglas») y sus guiones. Lo que se reemplaza queda copiado en ~/ekia/respaldos/.
 
-Cómo funciona: la versión instalada baja la nueva y le pasa la posta a la nueva (su propio actualizar.py «aplicar»),
+Cómo funciona: la versión instalada baja la nueva y le pasa la posta a la nueva (su propio update.py «apply»),
 así cada versión sabe cómo instalarse a sí misma.
 """
 import hashlib, json, os, re, shutil, ssl, subprocess, sys, time, urllib.error, urllib.request, zipfile
@@ -241,8 +241,8 @@ def install(work_folder=None, force=False):
     log_line("  ✔ bajada y revisada su firma")
     if not is_kit_work_folder(work_folder):
         work_folder = installed_info().get("kit") or ""
-    new_updater = os.path.join(kit, "instalador", "herramientas", "actualizar.py")
-    r = subprocess.run([sys.executable, new_updater, "aplicar", "--kit", kit, "--carpeta", work_folder, "--antes", v0, "--zip", zipf])
+    new_updater = os.path.join(kit, "instalador", "tools", "update.py")
+    r = subprocess.run([sys.executable, new_updater, "apply", "--kit", kit, "--folder", work_folder, "--from-version", v0, "--zip", zipf])
     if r.returncode == 0:
         e = read_state()
         e.pop("pospuesta", None)
@@ -266,7 +266,7 @@ def apply(kit, work_folder, previous_version, zipf):
     for line in p.stdout:
         print(line.rstrip("\n"), flush=True)
     if p.wait():
-        log_line("\n✗ La actualización no terminó. Lo tuyo está intacto. Corré de nuevo «actualizar.py instalar»: sigue desde donde quedó.")
+        log_line("\n✗ La actualización no terminó. Lo tuyo está intacto. Corré de nuevo «update.py install»: sigue desde donde quedó.")
         sys.exit(1)
     py = sys.executable
     work_dir = installed_info().get("kit") or kit
@@ -291,22 +291,22 @@ def apply(kit, work_folder, previous_version, zipf):
 
 if __name__ == "__main__":
     import argparse
-    if len(sys.argv) < 2:
-        sys.exit(__doc__)
-    cmd, rest = sys.argv[1], sys.argv[2:]
-    if cmd == "revisar":
-        check("--ahora" in rest)
-    elif cmd == "posponer":
+    parser = argparse.ArgumentParser(prog="update.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True, metavar="COMANDO")
+    check_parser = commands.add_parser("check", help="¿hay una versión nueva?")
+    check_parser.add_argument("--now", action="store_true", help="mirar internet ya, sin esperar 6 horas")
+    commands.add_parser("postpone", help="no ofrecer esta versión por 3 días")
+    install_parser = commands.add_parser("install", help="baja e instala la versión nueva")
+    install_parser.add_argument("--folder", default=""); install_parser.add_argument("--force", action="store_true")
+    apply_parser = commands.add_parser("apply", help="lo corre la versión recién bajada")
+    apply_parser.add_argument("--kit", required=True); apply_parser.add_argument("--folder", default="")
+    apply_parser.add_argument("--from-version", default="?"); apply_parser.add_argument("--zip", default="")
+    a = parser.parse_args()
+    if a.command == "check":
+        check(a.now)
+    elif a.command == "postpone":
         postpone()
-    elif cmd == "instalar":
-        ap = argparse.ArgumentParser(prog="actualizar.py instalar")
-        ap.add_argument("--carpeta", default=""); ap.add_argument("--forzar", action="store_true")
-        a = ap.parse_args(rest)
-        install(a.carpeta, a.forzar)
-    elif cmd == "aplicar":
-        ap = argparse.ArgumentParser(prog="actualizar.py aplicar")
-        ap.add_argument("--kit", required=True); ap.add_argument("--carpeta", default=""); ap.add_argument("--antes", default="?"); ap.add_argument("--zip", default="")
-        a = ap.parse_args(rest)
-        apply(a.kit, a.carpeta, a.antes, a.zip)
+    elif a.command == "install":
+        install(a.folder, a.force)
     else:
-        sys.exit(__doc__)
+        apply(a.kit, a.folder, a.from_version, a.zip)

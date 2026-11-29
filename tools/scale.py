@@ -1,61 +1,61 @@
 """Contenido a escala: de un mismo crudo salen muchos videos, de forma ordenada. El tablero queda en la página Contenido a escala de Felia.
 
-  python escala.py subir plan.json
+  python scale.py upload plan.json
       Revisa el plan y lo sube al tablero (con una miniatura de cada crudo). Se puede subir de nuevo cuando cambie.
-  python escala.py armar plan.json <codigo> --salida "3 Editados/<proyecto>"
+  python scale.py assemble plan.json <codigo> --output "3 Editados/<proyecto>"
       Corta las piezas de ese video en el orden de su receta y deja <codigo>_base.mp4, sin textos: el crudo no se toca.
-      Con --ganador H2 reemplaza la pieza GANADOR de la receta por ese hook.
-  python escala.py borrar <id>
+      Con --winner H2 reemplaza la pieza GANADOR de la receta por ese hook.
+  python scale.py delete <id>
       Saca un tablero de Felia (los videos no se tocan).
 
 El armador (v2.5): el mismo video en varias versiones, una por gancho (o por cierre), ya editadas y subidas a Felia.
-  python escala.py ficha <vid A> <vid B> [<vid C>…] --id mi-reel --nombre "Mi reel" [--carpeta Reels] [--guion <id>]
+  python scale.py sheet <vid A> <vid B> [<vid C>…] --id mi-reel --name "Mi reel" [--folder Reels] [--script <id>]
       Baja y transcribe cada versión, separa los ganchos, las líneas del cuerpo y los cierres, y arma el tablero con
       armador: una variante por versión. En la página se mueven piezas, «Ver cómo queda» y «Renderizar con Claude».
-      Con --guion (si las grabó leyendo un guion de la página Guiones), las líneas del guion marcan los cortes.
-  python escala.py ayudante prender | apagar | estado | una
+      Con --script (si las grabó leyendo un guion de la página Guiones), las líneas del guion marcan los cortes.
+  python scale.py helper start | stop | status | once
       El ayudante hace solo los pedidos de «Renderizar con Claude»: corta las piezas de las versiones ya editadas, las une,
       sube el video a Felia («revisar») y marca el pedido listo. Corre en segundo plano y se prende junto con Felia.
-      «una» hace un solo pedido y termina (sin dejar nada prendido).
-  python escala.py ver <tablero>
+      «once» hace un solo pedido y termina (sin dejar nada prendido).
+  python scale.py show <tablero>
       Las piezas de la ficha (con su duración y si son para orgánico) y las combinaciones que ya están hechas o pedidas.
-  python escala.py pedir <tablero> H2,C1,C3,CTA1 [--nombre "…"] [--igual]
+  python scale.py request <tablero> H2,C1,C3,CTA1 [--name "…"] [--same]
       Manda esa combinación a la cola, como «Renderizar con Claude». Frena si ya existe tal cual y avisa si es parecida.
-  python escala.py render <tablero> H2,C1,C2,CTA1 --salida video.mp4
+  python scale.py render <tablero> H2,C1,C2,CTA1 --output video.mp4
       Lo mismo que hace el ayudante, a mano: arma ese video con esas piezas. Una pieza de otro tablero va como otro-tablero/C3.
 
 Los pedidos que esperan a Claude (v2.6): los que tienen notas, escenas nuevas o partes de otro contenido, y los simples cuando
 el ayudante está apagado. En la página dicen «Espera a Claude» y tienen el botón «Copiar para Claude».
-  python escala.py cola
+  python scale.py queue
       Todos los pedidos que faltan, de todos los tableros: los que esperan a Claude, los pendientes y los que fallaron.
-  python escala.py pedido <tablero> <id>
+  python scale.py job <tablero> <id>
       El detalle de un pedido: cada paso con su texto, su nota, de qué versión y en qué segundos sale, y las escenas nuevas.
-  python escala.py hacer <tablero> <id> [--pieza N=archivo.mp4 …]
+  python scale.py make <tablero> <id> [--piece N=archivo.mp4 …]
       Lo hace: corta y une los pasos (también los de otros contenidos), sube el video a Felia («revisar») y marca el pedido listo.
-      Con --pieza N=archivo el paso N (empieza en 1) es ese archivo: una escena nueva que hiciste, o una pieza con su nota aplicada.
+      Con --piece N=archivo el paso N (empieza en 1) es ese archivo: una escena nueva que hiciste, o una pieza con su nota aplicada.
       Frena antes de tocar nada si falta el archivo de una escena nueva.
       Con --video final.mp4 no corta nada: sube ese video ya terminado (por ejemplo, editado con un estilo) y marca el pedido listo.
-      Con --chat LINK --nombre TÍTULO la página muestra «Ir al chat que lo hace» (el link sale de get_session("self") → link).
+      Con --chat LINK --name TÍTULO la página muestra «Ir al chat que lo hace» (el link sale de get_session("self") → link).
 
 Proyectos nuevos, estilos y «Claude atento» (v2.7):
-  python escala.py proyectos
+  python scale.py projects
       Los proyectos nuevos que esperan a Claude (los que se crearon en la página con «+ Nuevo proyecto», desde una carpeta o
       desde Guiones con «Editar a escala»): sus crudos, si van como «Crudo cortado» o «Editado» con un estilo, el guion si lo
       tienen, en qué carpeta van los videos y cómo se arman.
-  python escala.py bajar <id> [archivo]
+  python scale.py download <id> [archivo]
       Baja un video de Felia (un crudo cargado en la página) y dice dónde quedó.
-  python escala.py cortado <tablero> piezas.json
+  python scale.py trimmed <tablero> piezas.json
       El crudo cortado: corta y une la mejor toma de cada parte, en orden y solo con cortes, lo sube a Felia y arma la ficha
       del proyecto (con armador: las variantes las arma la persona). Si el proyecto es «Editado», además deja en la cola un
       video por gancho (gancho + cuerpo y oferta + el primer cierre) con ese estilo.
       piezas.json: {"piezas": [{"id": "H1", "tipo": "hook", "archivo": "crudo.mp4", "t": [12.4, 15.9], "texto": "lo que dice"},
                                {"id": "H2", …}, {"id": "C1", "tipo": "cuerpo", …}, {"id": "CTA1", "tipo": "cta", …}]}
       "archivo" es relativo al piezas.json (o "vid": "<id de Felia>" para un crudo cargado en la página).
-  python escala.py tomar <tablero> <id> [--chat LINK] [--nombre TÍTULO]
+  python scale.py claim <tablero> <id> [--chat LINK] [--name TÍTULO]
       Toma un pedido de la cola antes de empezar: en la página dice que lo está haciendo Claude, con «Ir al chat que lo hace».
-  python escala.py unir <tablero> <id> --salida base.mp4 [--pieza N=archivo.mp4 …]
+  python scale.py join <tablero> <id> --output base.mp4 [--piece N=archivo.mp4 …]
       Corta y une los pasos de un pedido sin subir nada: la base de un pedido con estilo, para editarla con esa skill.
-  python escala.py atento [desde] [--chat LINK] [--nombre TÍTULO] [--horas 12]
+  python scale.py watch [desde] [--chat LINK] [--name TÍTULO] [--hours 12]
       El escucha de «Claude atento»: se corre DE FONDO y pregunta a Felia cada unos segundos si hay algo nuevo (Hacer de nuevo,
       Aprobado, Renderizar con Claude o un proyecto nuevo). Mientras espera no gasta nada. Cuando hay algo, imprime qué pasó y
       qué hacer, y termina: Claude lo hace y lo vuelve a lanzar con el número que imprimió.
@@ -172,7 +172,7 @@ def recipe_pieces(E, v, winner):
             out += [p for p in f["partes"] if p["tipo"] in ("cuerpo", "oferta")]
         elif r == "GANADOR":
             if not winner:
-                sys.exit(f"{v['code']} usa el hook GANADOR: elegilo con --ganador H1")
+                sys.exit(f"{v['code']} usa el hook GANADOR: elegilo con --winner H1")
             out += [p for p in f["partes"] if p["id"] == winner]
         else:
             out += [p for p in f["partes"] if p["id"] == r]
@@ -249,7 +249,7 @@ def transcript_words(video):
     if os.path.exists(cached_words):
         with open(cached_words, encoding="utf-8") as f:
             return json.load(f)
-    r = subprocess.run([sys.executable, os.path.join(H, "transcribir.py"), video, "--salida", os.path.dirname(video)],
+    r = subprocess.run([sys.executable, os.path.join(H, "transcribe.py"), video, "--output", os.path.dirname(video)],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode or not os.path.exists(cached_words):
         sys.exit(f"No pude transcribir {os.path.basename(video)}:\n{(r.stdout + r.stderr)[-600:]}")
@@ -498,13 +498,13 @@ def request_combination(tid, pieces, name="", allow_duplicate=False):
     identical = [c for c in existing if c["piezas"] == pieces]
     similar_combos = [c for c in existing if c["piezas"] != pieces and sorted(c["piezas"]) == sorted(pieces)]
     if identical and not allow_duplicate:
-        sys.exit(f"Esta combinación ya existe: «{identical[0]['nombre']}» ({identical[0]['donde']}). Si igual la querés, sumá --igual")
+        sys.exit(f"Esta combinación ya existe: «{identical[0]['nombre']}» ({identical[0]['donde']}). Si igual la querés, sumá --same")
     if similar_combos:
         print(f"⚠️  Parecida a «{similar_combos[0]['nombre']}»: las mismas piezas en otro orden")
     t = felia.request("POST", f"/api/escala/{tid}/render", {"fuente": E["fuentes"][0]["id"], "piezas": pieces, **({"nombre": name} if name else {})})["trabajo"]
     print(f"✔ En la cola: «{t['nombre']}» ({t['estado']}). "
           + ("El ayudante la hace en un rato y aparece en Felia para revisar." if _helper_alive() else
-             "El ayudante está apagado: prendelo con «escala.py ayudante prender», o hacela ya con «escala.py ayudante una»."))
+             "El ayudante está apagado: prendelo con «scale.py helper start», o hacela ya con «scale.py helper once»."))
 
 
 # ---------------------------------------------------------------- the helper: runs the «Renderizar con Claude» jobs
@@ -554,7 +554,7 @@ def job_steps(tid, E, t):
 
 
 def step_segments(steps, step_files=None):
-    """What gets joined, in order: a cut {arch, a, b} of an edited version or a whole file {arch} (--pieza N=archivo).
+    """What gets joined, in order: a cut {arch, a, b} of an edited version or a whole file {arch} (--piece N=archivo).
     Returns (segments, new-scene steps that have no file)."""
     step_files = step_files or {}
     segments, missing = [], []
@@ -668,23 +668,23 @@ def run_job(tid, E, t, engine=HELPER_ENGINE, step_files=None, chat=None, video=N
             if missing:
                 raise RuntimeError("Faltan las escenas nuevas de los pasos " + ", ".join(str(p["n"]) for p in missing))
             output = join_segments(segments, os.path.join(output_dir, f"{_file_stem(t)}_v{n}.mp4"))
-        subprocess.run([sys.executable, os.path.join(H, "transcribir.py"), output], capture_output=True)
+        subprocess.run([sys.executable, os.path.join(H, "transcribe.py"), output], capture_output=True)
         fr = subprocess.run([ff.ffprobe(), "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate", "-of", "csv=p=0", output],
                             capture_output=True, text=True).stdout.strip() or "30/1"
         from fractions import Fraction
         fps = round(float(Fraction(fr))) if re.fullmatch(r"\d+(/\d+)?", fr) else 30
-        cmd = [sys.executable, os.path.join(H, "felia.py"), "subir", output, "--titulo", t.get("nombre") or "Variante",
-               "--estado", "revisar", "--fps", str(fps)]
+        cmd = [sys.executable, os.path.join(H, "felia.py"), "upload", output, "--title", t.get("nombre") or "Variante",
+               "--status", "revisar", "--fps", str(fps)]
         if E.get("carpetaNombre"):
-            cmd += ["--carpeta", E["carpetaNombre"]]
+            cmd += ["--folder", E["carpetaNombre"]]
         skill = t.get("estilo") or E.get("skill")   # with a style, the feedback on that video teaches that skill
         if skill and skill in felia.all_skills():
             cmd += ["--skill", skill]
         if t.get("codigo"):
-            cmd += ["--codigo", t["codigo"]]
+            cmd += ["--code", t["codigo"]]
         words = os.path.splitext(output)[0] + ".words.json"
         if os.path.exists(words):
-            cmd += ["--transcripcion", words]
+            cmd += ["--transcript", words]
         r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode:
             raise RuntimeError((r.stdout + r.stderr).strip()[-300:] or "no se pudo subir a Felia")
@@ -757,7 +757,7 @@ QUEUE_STATUS_LABELS = {"aclaude": "espera a Claude", "pendiente": "pendiente", "
 def _find_job(tid, jid):
     t = next((x for x in felia.request("GET", f"/api/escala/{tid}/render").get("trabajos") or [] if x.get("id") == jid), None)
     if not t:
-        sys.exit(f"El pedido {jid} ya no está en la cola de «{tid}». Mirá los que hay con: escala.py cola")
+        sys.exit(f"El pedido {jid} ya no está en la cola de «{tid}». Mirá los que hay con: scale.py queue")
     return t
 
 
@@ -773,8 +773,8 @@ def show_queue():
             extra = f"  [tiene {', '.join(t['aMano'])}]" if t.get("aMano") else ""
             extra += f"  [{t['error']}]" if t.get("estado") == "error" and t.get("error") else ""
             print(f"  {b['id']:22s} {t['id']:14s} {QUEUE_STATUS_LABELS[t['estado']]:16s} {t.get('nombre')}{extra}")
-    print("No hay pedidos esperando." if not pending_count else "\nPara ver uno: escala.py pedido <tablero> <id> · para hacerlo: escala.py hacer <tablero> <id>")
-    print("Render automático: " + ("prendido (hace solo los pedidos simples)" if _helper_alive() else "apagado (para prenderlo: escala.py ayudante prender)"))
+    print("No hay pedidos esperando." if not pending_count else "\nPara ver uno: scale.py job <tablero> <id> · para hacerlo: scale.py make <tablero> <id>")
+    print("Render automático: " + ("prendido (hace solo los pedidos simples)" if _helper_alive() else "apagado (para prenderlo: scale.py helper start)"))
 
 
 def show_job(tid, jid):
@@ -795,14 +795,14 @@ def show_job(tid, jid):
         print(f"\nEstilo: «Editado · {t['estilo']}». El video se edita con la skill {t['estilo']} (sus reglas y «Mis reglas»).")
     elif "estilo" in t:
         print("\nCrudo cortado: solo cortes. Cada pieza tal cual se grabó: sin zoom, sin subtítulos ni retoques.")
-    print(f"\nCómo se hace (primero tomalo: escala.py tomar {tid} {jid} --chat \"<link de este chat>\" --nombre \"<título de este chat>\"):\n"
-          "  · un paso con nota: cortá esa pieza (escala.py cortar <tablero> <id> <N> --salida pieza.mp4), aplicale la nota y pasala con --pieza N=pieza.mp4\n"
-          "  · una escena nueva: armala del largo pedido (con música o efectos si lo pide) y pasala con --pieza N=escena.mp4")
+    print(f"\nCómo se hace (primero tomalo: scale.py claim {tid} {jid} --chat \"<link de este chat>\" --name \"<título de este chat>\"):\n"
+          "  · un paso con nota: cortá esa pieza (scale.py cut <tablero> <id> <N> --output pieza.mp4), aplicale la nota y pasala con --piece N=pieza.mp4\n"
+          "  · una escena nueva: armala del largo pedido (con música o efectos si lo pide) y pasala con --piece N=escena.mp4")
     if t.get("estilo"):
-        print(f"  · con estilo: escala.py unir {tid} {jid} --salida base.mp4 [--pieza N=archivo …] te deja la base cortada y unida.\n"
-              f"    Editala con la skill {t['estilo']} y subí el resultado: escala.py hacer {tid} {jid} --video final.mp4 --chat … --nombre …")
+        print(f"  · con estilo: scale.py join {tid} {jid} --output base.mp4 [--piece N=archivo …] te deja la base cortada y unida.\n"
+              f"    Editala con la skill {t['estilo']} y subí el resultado: scale.py make {tid} {jid} --video final.mp4 --chat … --name …")
     else:
-        print(f"  · después: escala.py hacer {tid} {jid} --pieza N=archivo … --chat … --nombre …  (corta y une el resto, lo sube a Felia y marca el pedido listo)")
+        print(f"  · después: scale.py make {tid} {jid} --piece N=archivo … --chat … --name …  (corta y une el resto, lo sube a Felia y marca el pedido listo)")
 
 
 def cut_step(tid, jid, n, output):
@@ -838,10 +838,10 @@ def join_job(tid, jid, output, step_files):
     E, t = felia.request("GET", f"/api/escala/{tid}"), _find_job(tid, jid)
     segments, missing = step_segments(job_steps(tid, E, t), step_files)
     if missing:
-        sys.exit("Primero armá las escenas nuevas y pasalas con --pieza N=archivo.mp4: pasos " + ", ".join(str(p["n"]) for p in missing))
+        sys.exit("Primero armá las escenas nuevas y pasalas con --piece N=archivo.mp4: pasos " + ", ".join(str(p["n"]) for p in missing))
     print("✔ " + join_segments(segments, output))
     if t.get("estilo"):
-        print(f"  Ahora editalo con la skill {t['estilo']} y subilo con: escala.py hacer {tid} {jid} --video <el final>.mp4")
+        print(f"  Ahora editalo con la skill {t['estilo']} y subilo con: scale.py make {tid} {jid} --video <el final>.mp4")
 
 
 def make_job(tid, jid, step_files, chat=None, video=None):
@@ -855,24 +855,24 @@ def make_job(tid, jid, step_files, chat=None, video=None):
     ps = job_steps(tid, E, t)
     for n, path in step_files.items():
         if not 1 <= n <= len(ps):
-            sys.exit(f"--pieza {n}: el pedido tiene {len(ps)} pasos")
+            sys.exit(f"--piece {n}: el pedido tiene {len(ps)} pasos")
         if not os.path.isfile(path):
-            sys.exit(f"--pieza {n}: no encuentro {path}")
+            sys.exit(f"--piece {n}: no encuentro {path}")
     missing = [] if video else [p for p in ps if p.get("nuevo") and p["n"] not in step_files]
     if missing:   # before touching anything
-        sys.exit("Primero armá las escenas nuevas y pasalas con --pieza N=archivo.mp4:\n"
+        sys.exit("Primero armá las escenas nuevas y pasalas con --piece N=archivo.mp4:\n"
                  + "\n".join(f"  paso {p['n']} ({p['d']:.1f} s, música: {'sí' if p['musica'] else 'no'}, efectos: {'sí' if p['sfx'] else 'no'}): {p['texto']}" for p in missing))
     if t.get("estado") == "renderizando" and t.get("motor") == HELPER_ENGINE and _seconds_since(t.get("tomado")) < STALE_RENDER_MINUTES * 60:
         sys.exit("Lo está haciendo el render automático en este momento: en un minuto aparece en Felia para revisar.")
     if t.get("estilo") and not video:   # without editing it is not what was requested: before touching anything
-        sys.exit(f"Este pedido es «Editado · {t['estilo']}»: armá la base con escala.py unir {tid} {jid} --salida base.mp4, "
-                 f"editala con la skill {t['estilo']} y subila con escala.py hacer {tid} {jid} --video final.mp4")
+        sys.exit(f"Este pedido es «Editado · {t['estilo']}»: armá la base con scale.py join {tid} {jid} --output base.mp4, "
+                 f"editala con la skill {t['estilo']} y subila con scale.py make {tid} {jid} --video final.mp4")
     chat = chat or t.get("chat")   # if this chat claimed it with «tomar», it keeps showing «Ir al chat que lo hace»
     if t.get("estado") in ("renderizando", "error"):   # it was cut off, it failed or Claude claimed it before: back to the queue to claim it
         felia.request("POST", f"/api/escala/{tid}/render/{jid}/reintentar", {})
     noted_steps = [] if video else [str(p["n"]) for p in ps if p.get("nota") and p["n"] not in step_files]
     if noted_steps:
-        print(f"⚠️  Los pasos {', '.join(noted_steps)} tienen nota y van tal cual: si la nota pide un cambio, aplicalo y pasalo con --pieza.")
+        print(f"⚠️  Los pasos {', '.join(noted_steps)} tienen nota y van tal cual: si la nota pide un cambio, aplicalo y pasalo con --piece.")
     if not run_job(tid, E, t, engine="Claude", step_files=step_files, chat=chat, video=video):
         sys.exit(1)
 
@@ -936,7 +936,7 @@ def show_projects():
             raw_vids = [v["vid"] for v in felia.request("GET", "/api/videos") if v.get("folder") == E["carpeta"]]
         for v in raw_vids:
             meta = felia.request("GET", f"/api/meta/{v}")
-            print(f"  Crudo: «{meta.get('title')}» ({v}, {round(meta.get('duration') or 0)} s) → escala.py bajar {v}")
+            print(f"  Crudo: «{meta.get('title')}» ({v}, {round(meta.get('duration') or 0)} s) → scale.py download {v}")
         if P.get("ruta"):
             print(f"  Crudo en tu compu (pesaba mucho para subirlo): {P['ruta']}")
         g = P.get("guion") or {}
@@ -948,12 +948,12 @@ def show_projects():
                 print(f"    Gancho extra {i}: {x}")
         print(f"  Carpeta de Felia para los videos: «{folder_name}»")
     print("\nCómo se arma cada uno (skill contenido-a-escala, «Proyectos nuevos de la página»):\n"
-          "  1. Bajá y transcribí cada crudo (escala.py bajar <id> y transcribir.py).\n"
+          "  1. Bajá y transcribí cada crudo (scale.py download <id> y transcribe.py).\n"
           "  2. Elegí la MEJOR TOMA de cada parte, en el orden del guion: cada gancho (H1, H2…), cada línea del cuerpo (C1…),\n"
           "     la oferta (O1…) y cada cierre (CTA1…). Si un gancho se grabó 5 veces, queda solo la mejor. Anotalas en un piezas.json.\n"
-          "  3. escala.py cortado <tablero> piezas.json → corta y une esas tomas en orden (solo cortes: el crudo cortado), lo sube\n"
+          "  3. scale.py trimmed <tablero> piezas.json → corta y une esas tomas en orden (solo cortes: el crudo cortado), lo sube\n"
           "     a Felia y arma la ficha. Con «Crudo cortado» termina ahí: las variantes las arma la persona en el armador.\n"
-          "     Con «Editado», además deja en la cola un video por gancho con ese estilo: hacelos con escala.py cola.")
+          "     Con «Editado», además deja en la cola un video por gancho con ese estilo: hacelos con scale.py queue.")
 
 
 def _piece_path(x, json_dir):
@@ -974,7 +974,7 @@ def build_trimmed_raw(tid, json_path):
     felia.ensure_running()
     A = _get_board(tid)
     if not A:
-        sys.exit(f"No existe el tablero «{tid}». Mirá los proyectos con: escala.py proyectos")
+        sys.exit(f"No existe el tablero «{tid}». Mirá los proyectos con: scale.py projects")
     J = json.load(open(json_path, encoding="utf-8"))
     ps = J.get("piezas") if isinstance(J, dict) else J
     if not ps:
@@ -1006,12 +1006,12 @@ def build_trimmed_raw(tid, json_path):
     output = os.path.join(output_dir, f"crudo_cortado_v{n}.mp4")
     print(f"▸ Cortando y uniendo {len(ps)} tomas (solo cortes)…", flush=True)
     join_segments(segments, output)
-    subprocess.run([sys.executable, os.path.join(H, "transcribir.py"), output], capture_output=True)
+    subprocess.run([sys.executable, os.path.join(H, "transcribe.py"), output], capture_output=True)
     folder_name = _folder_name(A.get("carpeta")) or name
-    cmd = [sys.executable, os.path.join(H, "felia.py"), "subir", output, "--titulo", f"{name} · crudo cortado", "--carpeta", folder_name, "--estado", "revisar"]
+    cmd = [sys.executable, os.path.join(H, "felia.py"), "upload", output, "--title", f"{name} · crudo cortado", "--folder", folder_name, "--status", "revisar"]
     words = os.path.splitext(output)[0] + ".words.json"
     if os.path.exists(words):
-        cmd += ["--transcripcion", words]
+        cmd += ["--transcript", words]
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode:
         sys.exit("No se pudo subir el crudo cortado a Felia: " + (r.stdout + r.stderr).strip()[-300:])
@@ -1051,7 +1051,7 @@ def build_trimmed_raw(tid, json_path):
         batch = [{"piezas": [h["id"], *middle, *([closing] if closing else [])], "nombre": f"{name} · gancho {h['id'][1:] or h['id']}"} for h in hooks]
         d = felia.request("POST", f"/api/escala/{tid}/render", {"fuente": "f1", "estilo": A["estilo"], "lote": batch[:30]})
         print(f"\n▸ «Editado · {A['estilo']}»: {d.get('creados', 0)} pedidos en la cola, uno por gancho. Hacé cada uno con la skill {A['estilo']}:\n"
-              f"  escala.py cola · escala.py tomar … · escala.py unir … --salida base.mp4 · editala · escala.py hacer … --video final.mp4")
+              f"  scale.py queue · scale.py claim … · scale.py join … --output base.mp4 · editala · scale.py make … --video final.mp4")
 
 
 def watch(since=0, chat=None, hours=12.0):
@@ -1074,8 +1074,8 @@ def watch(since=0, chat=None, hours=12.0):
         if head and head[0] == "cambios":
             print(response, flush=True)
             until = head[1] if len(head) > 1 and head[1].isdigit() else str(since)
-            extra = "".join(f' --{a} "{(chat or {})[k]}"' for k, a in (("link", "chat"), ("nombre", "nombre")) if (chat or {}).get(k))
-            print(f"\nPara volver a escuchar (de fondo): {sys.executable} {os.path.abspath(__file__)} atento {until}{extra}", flush=True)
+            extra = "".join(f' --{a} "{(chat or {})[k]}"' for k, a in (("link", "chat"), ("nombre", "name")) if (chat or {}).get(k))
+            print(f"\nPara volver a escuchar (de fondo): {sys.executable} {os.path.abspath(__file__)} watch {until}{extra}", flush=True)
             sys.exit(0)
         if head and head[0] in ("esperar", "dormir"):
             time.sleep(max(5, min(120, int(head[1]) if len(head) > 1 and head[1].isdigit() else 15)))
@@ -1096,7 +1096,7 @@ def _helper_alive(pid=None):
 def helper(action):
     import time
     os.makedirs(os.path.dirname(HELPER_STATE_FILE), exist_ok=True)
-    if action == "bucle":   # what runs in the background: checks Felia every 10 s
+    if action == "loop":   # what runs in the background: checks Felia every 10 s
         import threading
 
         def heartbeat():
@@ -1114,32 +1114,32 @@ def helper(action):
                 if isinstance(x, KeyboardInterrupt):
                     raise
                 time.sleep(20)   # Felia off or restarting: check again in a while
-    if action == "una":
+    if action == "once":
         felia.ensure_running()
         print("✔ Hice un pedido" if run_once() else "No hay pedidos pendientes")
         return
-    if action == "prender":
+    if action == "start":
         with open(HELPER_STATE_FILE, "w", encoding="utf-8") as f:
             json.dump({"activo": True}, f)
         felia.ensure_running()
         if not _helper_alive():
             launch_helper()
         print("✔ El render automático está prendido: cada vez que toques \"Renderizar con Claude\" en Contenido a escala, hace el video solo y lo sube a Felia para revisar.")
-        print("  Se prende solo con Felia. Para apagarlo: escala.py ayudante apagar")
+        print("  Se prende solo con Felia. Para apagarlo: scale.py helper stop")
         return
-    if action == "apagar":
+    if action == "stop":
         with open(HELPER_STATE_FILE, "w", encoding="utf-8") as f:
             json.dump({"activo": False}, f)
         stop_helper()
         print("✔ Render automático apagado. Los pedidos quedan esperando en la cola.")
         return
     enabled = json.load(open(HELPER_STATE_FILE, encoding="utf-8")).get("activo") if os.path.exists(HELPER_STATE_FILE) else False
-    print(("PRENDIDO" if _helper_alive() else "CAIDO (se prende solo con Felia)") if enabled else "APAGADO (para prenderlo: escala.py ayudante prender)")
+    print(("PRENDIDO" if _helper_alive() else "CAIDO (se prende solo con Felia)") if enabled else "APAGADO (para prenderlo: scale.py helper start)")
 
 
 def launch_helper():
     log = open(HELPER_LOG_FILE, "ab")
-    cmd = [sys.executable, os.path.abspath(__file__), "ayudante", "bucle"]
+    cmd = [sys.executable, os.path.abspath(__file__), "helper", "loop"]
     kw = dict(cwd=os.path.dirname(HELPER_STATE_FILE), stdin=subprocess.DEVNULL, stdout=log, stderr=log, env=ff.environment())
     if ff.IS_WINDOWS:
         no_window = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
@@ -1198,119 +1198,116 @@ def start_helper_if_enabled():
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sp = ap.add_subparsers(dest="cmd", required=True)
-    a1 = sp.add_parser("subir")
-    a1.add_argument("plan")
-    a2 = sp.add_parser("armar")
-    a2.add_argument("plan")
-    a2.add_argument("codigo")
-    a2.add_argument("--salida", required=True)
-    a2.add_argument("--ganador", default="")
-    a3 = sp.add_parser("borrar")
-    a3.add_argument("id")
-    a4 = sp.add_parser("ficha")
-    a4.add_argument("vids", nargs="+")
-    a4.add_argument("--id", required=True)
-    a4.add_argument("--nombre", required=True)
-    a4.add_argument("--carpeta", default="")
-    a4.add_argument("--que", default="Reel")
-    a4.add_argument("--guion", default="", help="id del guion de la página Guiones del que salieron las versiones")
-    a5 = sp.add_parser("ayudante")
-    a5.add_argument("accion", nargs="?", default="estado", choices=["prender", "apagar", "estado", "una", "bucle"])
-    a7 = sp.add_parser("ver")
-    a7.add_argument("tablero")
-    a8 = sp.add_parser("pedir")
-    a8.add_argument("tablero")
-    a8.add_argument("piezas")
-    a8.add_argument("--nombre", default="")
-    a8.add_argument("--igual", action="store_true")
-    a6 = sp.add_parser("render")
-    a6.add_argument("tablero")
-    a6.add_argument("piezas")
-    a6.add_argument("--salida", required=True)
-    sp.add_parser("cola")
-    a9 = sp.add_parser("pedido")
-    a9.add_argument("tablero")
-    a9.add_argument("id")
-    a10 = sp.add_parser("cortar")
-    a10.add_argument("tablero")
-    a10.add_argument("id")
-    a10.add_argument("paso", type=int)
-    a10.add_argument("--salida", required=True)
-    a11 = sp.add_parser("hacer")
-    a11.add_argument("tablero")
-    a11.add_argument("id")
-    a11.add_argument("--pieza", action="append", default=[], help="N=archivo.mp4: el paso N es ese archivo (escena nueva o pieza con su nota aplicada)")
-    a11.add_argument("--video", default="", help="el video ya terminado (por ejemplo, editado con el estilo): se sube tal cual")
-    a12 = sp.add_parser("tomar")
-    a12.add_argument("tablero")
-    a12.add_argument("id")
-    a13 = sp.add_parser("unir")
-    a13.add_argument("tablero")
-    a13.add_argument("id")
-    a13.add_argument("--salida", required=True)
-    a13.add_argument("--pieza", action="append", default=[])
-    sp.add_parser("proyectos")
-    a16 = sp.add_parser("cortado")
-    a16.add_argument("tablero")
-    a16.add_argument("piezas", help="piezas.json: la mejor toma de cada parte, en orden")
-    a14 = sp.add_parser("bajar")
-    a14.add_argument("vid")
-    a14.add_argument("destino", nargs="?", default="")
-    a15 = sp.add_parser("atento")
-    a15.add_argument("desde", nargs="?", type=int, default=0)
-    a15.add_argument("--horas", type=float, default=12)
-    for x in (a11, a12, a15):   # the Claude chat doing it: Felia shows «Ir al chat»
-        x.add_argument("--chat", default="", help="el link de este chat (get_session con \"self\" → link)")
-        x.add_argument("--nombre", default="", help="el título de este chat")
-    a = ap.parse_args()
-    if a.cmd in ("hacer", "unir"):
+    parser = argparse.ArgumentParser(prog="scale.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True, metavar="COMANDO")
+    upload_parser = commands.add_parser("upload", help="sube un plan al tablero")
+    upload_parser.add_argument("plan")
+    assemble_parser = commands.add_parser("assemble", help="corta las piezas de un video del plan")
+    assemble_parser.add_argument("plan")
+    assemble_parser.add_argument("code")
+    assemble_parser.add_argument("--output", required=True)
+    assemble_parser.add_argument("--winner", default="", help="el hook que reemplaza a GANADOR en la receta")
+    delete_parser = commands.add_parser("delete", help="saca un tablero de Felia")
+    delete_parser.add_argument("id")
+    sheet_parser = commands.add_parser("sheet", help="arma la ficha de piezas desde varias versiones")
+    sheet_parser.add_argument("vids", nargs="+")
+    sheet_parser.add_argument("--id", required=True)
+    sheet_parser.add_argument("--name", required=True)
+    sheet_parser.add_argument("--folder", default="")
+    sheet_parser.add_argument("--kind", default="Reel", help="qué es (Reel por defecto)")
+    sheet_parser.add_argument("--script", default="", help="id del guion de la página Guiones del que salieron las versiones")
+    helper_parser = commands.add_parser("helper", help="el render automático: start, stop, status, once")
+    helper_parser.add_argument("action", nargs="?", default="status", choices=["start", "stop", "status", "once", "loop"])
+    show_parser = commands.add_parser("show", help="las piezas de un tablero y sus combinaciones")
+    show_parser.add_argument("board")
+    request_parser = commands.add_parser("request", help="manda una combinación a la cola")
+    request_parser.add_argument("board")
+    request_parser.add_argument("pieces")
+    request_parser.add_argument("--name", default="")
+    request_parser.add_argument("--same", action="store_true", help="pedirla aunque ya exista una igual")
+    render_parser = commands.add_parser("render", help="arma un video con esas piezas, a mano")
+    render_parser.add_argument("board")
+    render_parser.add_argument("pieces")
+    render_parser.add_argument("--output", required=True)
+    commands.add_parser("queue", help="los pedidos que faltan, de todos los tableros")
+    job_parser = commands.add_parser("job", help="el detalle de un pedido")
+    job_parser.add_argument("board")
+    job_parser.add_argument("id")
+    cut_parser = commands.add_parser("cut", help="corta un paso de un pedido")
+    cut_parser.add_argument("board")
+    cut_parser.add_argument("id")
+    cut_parser.add_argument("step", type=int)
+    cut_parser.add_argument("--output", required=True)
+    make_parser = commands.add_parser("make", help="hace un pedido y lo sube a Felia")
+    make_parser.add_argument("board")
+    make_parser.add_argument("id")
+    make_parser.add_argument("--piece", action="append", default=[], help="N=archivo.mp4: el paso N es ese archivo (escena nueva o pieza con su nota aplicada)")
+    make_parser.add_argument("--video", default="", help="el video ya terminado (por ejemplo, editado con el estilo): se sube tal cual")
+    claim_parser = commands.add_parser("claim", help="toma un pedido de la cola antes de empezar")
+    claim_parser.add_argument("board")
+    claim_parser.add_argument("id")
+    join_parser = commands.add_parser("join", help="corta y une los pasos de un pedido sin subir nada")
+    join_parser.add_argument("board")
+    join_parser.add_argument("id")
+    join_parser.add_argument("--output", required=True)
+    join_parser.add_argument("--piece", action="append", default=[])
+    commands.add_parser("projects", help="los proyectos nuevos que esperan a Claude")
+    trimmed_parser = commands.add_parser("trimmed", help="el crudo cortado de un proyecto")
+    trimmed_parser.add_argument("board")
+    trimmed_parser.add_argument("pieces", help="piezas.json: la mejor toma de cada parte, en orden")
+    download_parser = commands.add_parser("download", help="baja un video de Felia")
+    download_parser.add_argument("vid")
+    download_parser.add_argument("destination", nargs="?", default="")
+    watch_parser = commands.add_parser("watch", help="el escucha de «Claude atento» (de fondo)")
+    watch_parser.add_argument("since", nargs="?", type=int, default=0)
+    watch_parser.add_argument("--hours", type=float, default=12)
+    for chat_parser in (make_parser, claim_parser, watch_parser):   # the Claude chat doing it: Felia shows «Ir al chat»
+        chat_parser.add_argument("--chat", default="", help="el link de este chat (get_session con \"self\" → link)")
+        chat_parser.add_argument("--name", default="", help="el título de este chat")
+    a = parser.parse_args()
+    if a.command in ("make", "join"):
         step_files = {}
-        for x in a.pieza:
+        for x in a.piece:
             n, _, path = x.partition("=")
             if not n.strip().isdigit() or not path.strip():
-                sys.exit(f"--pieza {x}: va como N=archivo.mp4 (N es el número de paso, empieza en 1)")
+                sys.exit(f"--piece {x}: va como N=archivo.mp4 (N es el número de paso, empieza en 1)")
             step_files[int(n)] = os.path.abspath(path.strip())
-        if a.cmd == "unir":
-            join_job(a.tablero, a.id, a.salida, step_files)
+        if a.command == "join":
+            join_job(a.board, a.id, a.output, step_files)
         else:
-            make_job(a.tablero, a.id, step_files, _chat(a.chat, a.nombre), os.path.abspath(a.video) if a.video else None)
-        sys.exit(0)
-    if a.cmd == "tomar":
-        claim_job(a.tablero, a.id, _chat(a.chat, a.nombre))
-        sys.exit(0)
-    if a.cmd == "proyectos":
+            make_job(a.board, a.id, step_files, _chat(a.chat, a.name), os.path.abspath(a.video) if a.video else None)
+    elif a.command == "claim":
+        claim_job(a.board, a.id, _chat(a.chat, a.name))
+    elif a.command == "projects":
         show_projects()
-        sys.exit(0)
-    if a.cmd == "cortado":
-        build_trimmed_raw(a.tablero, a.piezas)
-        sys.exit(0)
-    if a.cmd == "bajar":
-        download_video(a.vid, a.destino)
-        sys.exit(0)
-    if a.cmd == "atento":
-        watch(a.desde, _chat(a.chat, a.nombre), a.horas)
-        sys.exit(0)
-    if a.cmd in ("cola", "pedido", "cortar"):
-        show_queue() if a.cmd == "cola" else show_job(a.tablero, a.id) if a.cmd == "pedido" else cut_step(a.tablero, a.id, a.paso, a.salida)
-        sys.exit(0)
-    if a.cmd == "ficha":
-        build_sheet(a.vids, a.id, a.nombre, a.carpeta, a.que, a.guion)
-    elif a.cmd == "ayudante":
-        helper(a.accion)
-    elif a.cmd == "ver":
-        show_board(a.tablero)
-    elif a.cmd == "pedir":
-        request_combination(a.tablero, [x.strip() for x in a.piezas.split(",") if x.strip()], a.nombre, a.igual)
-    elif a.cmd == "render":
+    elif a.command == "trimmed":
+        build_trimmed_raw(a.board, a.pieces)
+    elif a.command == "download":
+        download_video(a.vid, a.destination)
+    elif a.command == "watch":
+        watch(a.since, _chat(a.chat, a.name), a.hours)
+    elif a.command == "queue":
+        show_queue()
+    elif a.command == "job":
+        show_job(a.board, a.id)
+    elif a.command == "cut":
+        cut_step(a.board, a.id, a.step, a.output)
+    elif a.command == "sheet":
+        build_sheet(a.vids, a.id, a.name, a.folder, a.kind, a.script)
+    elif a.command == "helper":
+        helper(a.action)
+    elif a.command == "show":
+        show_board(a.board)
+    elif a.command == "request":
+        request_combination(a.board, [x.strip() for x in a.pieces.split(",") if x.strip()], a.name, a.same)
+    elif a.command == "render":
         felia.ensure_running()
-        E = felia.request("GET", f"/api/escala/{a.tablero}")
-        print("✔ " + render_recipe(E, [x.strip() for x in a.piezas.split(",") if x.strip()], a.salida, a.tablero))
-    elif a.cmd == "subir":
+        E = felia.request("GET", f"/api/escala/{a.board}")
+        print("✔ " + render_recipe(E, [x.strip() for x in a.pieces.split(",") if x.strip()], a.output, a.board))
+    elif a.command == "upload":
         upload_plan(a.plan)
-    elif a.cmd == "armar":
-        assemble(a.plan, a.codigo, a.salida, a.ganador)
+    elif a.command == "assemble":
+        assemble(a.plan, a.code, a.output, a.winner)
     else:
         felia.ensure_running()
         felia.request("DELETE", f"/api/escala/{a.id}")

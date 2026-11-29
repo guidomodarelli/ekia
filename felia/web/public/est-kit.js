@@ -1,5 +1,5 @@
 // est-kit.js · the kit's Studio: stories and carousels.
-// Your Claude builds the pieces (herramientas/estudio.py) and they live in your Felia (/api/est/*). Here:
+// Your Claude builds the pieces (tools/studio.py) and they live in your Felia (/api/est/*). Here:
 //   #/            you ask for a piece (from one of your videos, from a topic or inspired by another creator): the request is copied, you paste it in Claude
 //                 and the piece shows up by itself. Below, the ones you already have.
 //   #/pieza/<id>  you review it slide by slide: mark on top, comment, «Hacer de nuevo» (Claude redoes it) or «Aprobar» and download.
@@ -238,7 +238,7 @@
     return view;
   }
 
-  async function uploadFile(f) {   // a capture: it stays in your Felia (hidden: it does not show in the Biblioteca) and Claude downloads it with estudio.py
+  async function uploadFile(f) {   // a capture: it stays in your Felia (hidden: it does not show in the Biblioteca) and Claude downloads it with studio.py download
     const id = [...crypto.getRandomValues(new Uint8Array(5))].map(b => b.toString(16).padStart(2, "0")).join("");
     const { uploadId } = await api(`/api/upload/open?vid=${id}&type=${encodeURIComponent(f.type)}&oculto=1`, { method: "POST", body: {} });
     const r = await api(`/api/upload/part?vid=${id}&uploadId=${encodeURIComponent(uploadId)}&n=1`, { method: "PUT", crudo: f });

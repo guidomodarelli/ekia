@@ -3,9 +3,9 @@
 Los videos no entran (pesan GB y ya están en «3 Editados»): se copian los JSON del almacén de Felia, todo menos
 los archivos de video, cámara, audio y miniaturas (claves v/, c/, a/ y t/). Pesan poco: se guardan las últimas 30.
 
-  python respaldo.py hacer              Hace una copia ahora (felia.py la hace sola una vez por día, al prender Felia).
-  python respaldo.py lista              Las copias que hay, de la más nueva a la más vieja.
-  python felia.py respaldo restaurar <copia> [--clave m/abc1234567.json ...]
+  python backup.py create               Hace una copia ahora (felia.py la hace sola una vez por día, al prender Felia).
+  python backup.py list                 Las copias que hay, de la más nueva a la más vieja.
+  python felia.py backup restore <copia> [--key m/abc1234567.json ...]
                                         Repone una copia (o solo esas claves). Antes hace una copia de lo de ahora,
                                         así restaurar también se puede deshacer. Apaga Felia un momento.
 """
@@ -41,7 +41,7 @@ def _r2_index_path(data_dir):
     pattern = os.path.join(data_dir, "v3", "r2", "miniflare-R2BucketObject", "*.sqlite")
     candidates = [path for path in glob.glob(pattern) if os.path.basename(path) != "metadata.sqlite"]
     if len(candidates) != 1:
-        raise BackupError(f"respaldo: esperaba un índice del almacén en {pattern} y encontré {len(candidates)}")
+        raise BackupError(f"backup: esperaba un índice del almacén en {pattern} y encontré {len(candidates)}")
     return candidates[0]
 
 
@@ -130,7 +130,7 @@ def create_if_due(data_dir=DATA_DIR, destination=BACKUPS_DIR, hours=HOURS_BETWEE
         folder, manifest = create(data_dir, destination, reason="automática")
         return folder
     except Exception as error:   # a failing backup must not leave Felia off
-        print(f"⚠️  respaldo.create_if_due: no pude hacer la copia de todos los días ({type(error).__name__}: {error})", file=sys.stderr)
+        print(f"⚠️  backup.create_if_due: no pude hacer la copia de todos los días ({type(error).__name__}: {error})", file=sys.stderr)
         return None
 
 
@@ -145,7 +145,7 @@ def restore(backup_dir, keys=None, felia_dir=ff.FELIA, data_dir=DATA_DIR):
     if keys:
         missing = sorted(set(keys) - {o["clave"] for o in objects})
         if missing:
-            raise BackupError(f"respaldo.restore: la copia {os.path.basename(backup_dir)} no tiene {', '.join(missing)}")
+            raise BackupError(f"backup.restore: la copia {os.path.basename(backup_dir)} no tiene {', '.join(missing)}")
         objects = [o for o in objects if o["clave"] in set(keys)]
     restored = []
     for entry in objects:
@@ -154,7 +154,7 @@ def restore(backup_dir, keys=None, felia_dir=ff.FELIA, data_dir=DATA_DIR):
                               "--content-type", entry["tipo"], "--local", "--persist-to", data_dir)
         result = subprocess.run(command, cwd=felia_dir, env=ff.environment(), capture_output=True, text=True, errors="replace")
         if result.returncode != 0:
-            raise BackupError(f"respaldo.restore: wrangler no pudo escribir {entry['clave']} "
+            raise BackupError(f"backup.restore: wrangler no pudo escribir {entry['clave']} "
                           f"(salida {result.returncode}): {(result.stderr or result.stdout).strip()[-400:]}")
         restored.append(entry["clave"])
     return restored
@@ -181,9 +181,11 @@ def list_backups(destination=BACKUPS_DIR):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2 or sys.argv[1] not in ("hacer", "lista"):
-        sys.exit(__doc__)
-    if sys.argv[1] == "hacer":
+    import argparse
+    parser = argparse.ArgumentParser(prog="backup.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("action", choices=("create", "list"), help="create: hace una copia ahora · list: las copias que hay")
+    options = parser.parse_args()
+    if options.action == "create":
         folder, manifest = create()
         print(f"✔ Copia hecha: {folder} ({len(manifest['objetos'])} objetos)"
               + (f" · ⚠️ sin copiar: {', '.join(manifest['sin_copiar'])}" if manifest["sin_copiar"] else ""))

@@ -1,0 +1,58 @@
+# Herramientas del kit (para Claude)
+
+Todo vive en `~/ekia/`. Usá siempre el Python del kit:
+
+```bash
+PY=~/ekia/python/bin/python   # en Windows: ~/ekia/python/Scripts/python.exe
+H=~/ekia/tools
+```
+
+**En Linux** todo es igual que en Mac, salvo abrir una carpeta: `xdg-open "<carpeta>"`.
+
+**En Windows** el Python es `python/Scripts/python.exe`. Si los comandos corren en PowerShell (sin Git Bash), usá `$HOME` en vez de `~`:
+
+```powershell
+$PY = "$HOME\ekia\python\Scripts\python.exe"
+$H = "$HOME\ekia\tools"
+& $PY "$H\felia.py" open
+```
+
+Los comandos, subcomandos y flags están en inglés; cada uno tiene su ayuda en castellano con `--help` (por ejemplo `$PY $H/scale.py make --help`).
+
+| Para qué | Comando |
+|---|---|
+| Transcribir (Parakeet, tiempos por palabra, sin internet) | `$PY $H/transcribe.py "<video>" --output "<carpeta>"` → `.txt` y `.words.json` |
+| Reel con gancho y subtítulos palabra por palabra | `$PY $H/reel.py config.json` (el formato del config está arriba de `reel.py`). Si cortaste el crudo, no le pases la transcripción del crudo: transcribe el corte solo. Deja `<reel>.words.json` para Felia |
+| Abrir Felia en el navegador (la compila antes: si falla, no la prende y muestra el error) | `$PY $H/felia.py open` (`start` la prende sin abrir el navegador) |
+| Compilar Felia después de editar `felia/web` sin apagarla (solo lo que cambió, el servidor al final) | `$PY $H/felia.py build` |
+| Probar un cambio de Felia aparte: copia, compilar después de editar, pasar a Felia real | `$PY $H/felia.py sandbox start` · `sandbox build` · `sandbox deploy --yes` · `sandbox stop` |
+| Apagar Felia | `$PY $H/felia.py stop` |
+| Subir una versión a Felia para revisar | `$PY $H/felia.py upload "<video>" --title "…" --folder Reels --skill reel --transcript "<video>.words.json"` |
+| Ver qué hay en Felia | `$PY $H/felia.py list` |
+| Leer el feedback de un video | `$PY $H/felia.py feedback <id> "<carpeta>"` (`--all` suma los resueltos) → `feedback.md` + una imagen por comentario |
+| Sumar a Felia una skill que creó la persona (y verla en la lista) | `$PY $H/felia.py skills add <carpeta-de-la-skill> "Nombre"` · `skills` · `skills remove <carpeta>` (skill `feedback-felia`). La lista queda en `~/ekia/felia/datos/mis-skills.json` y no se toca al actualizar |
+| Contestar y cerrar un comentario | `$PY $H/felia.py reply <id> <id_comentario> "…"` y `$PY $H/felia.py resolve <id> <id_comentario>` |
+| Papelera y copias de seguridad | `$PY $H/felia.py trash` · `restore <id>` · `backup list` · `backup create` · `backup restore <copia> [--key m/<id>.json]` |
+| Carruseles e historias: elegir fondos y dibujar las placas | `$PY $H/slides.py frames "<video>" --output "<carpeta>"` y `build config.json` (skill `carruseles-e-historias`) |
+| El Estudio de Felia (historias y carruseles que se revisan placa por placa) | `$PY $H/studio.py new config.json --title "…"` · `show <id>` · `version <id> config.json --change "…"` · `download <id>` · `backgrounds` |
+| Plan de muchos videos de un crudo | `$PY $H/scale.py upload plan.json` y `assemble …` (skill `contenido-a-escala`) |
+| El armador: de tus versiones (una por gancho) a una ficha de piezas | `$PY $H/scale.py sheet <id A> <id B> … --id <proyecto> --name "…"` · `show <proyecto>` · `request <proyecto> H2,C1,CTA1` (skill `contenido-a-escala`) |
+| El render automático que hace los pedidos de «Renderizar con Claude» | `$PY $H/scale.py helper start` · `status` · `stop` · `once` (arranca solo con Felia) |
+| Los pedidos de «Espera a Claude» (notas, escenas nuevas, partes de otro contenido, un estilo) | `$PY $H/scale.py queue` · `job <tablero> <id>` · `cut <tablero> <id> <N> --output x.mp4` · `make <tablero> <id> --piece N=archivo.mp4` · `claim <tablero> <id> --chat … --name …` · con estilo: `join … --output base.mp4` y `make … --video final.mp4` |
+| Proyectos nuevos de la página (+ Nuevo proyecto, una carpeta, «Editar a escala» en Guiones) | `$PY $H/scale.py projects` · `download <id> [archivo]` · `trimmed <tablero> piezas.json` (la mejor toma de cada parte, en orden: la ficha) (skill `contenido-a-escala`) |
+| «Claude atento» solo con el switch (Mac): queda de fondo y abre Claude cuando hace falta; deja una nota por trabajo en «Lo que hizo Claude atento» (en la carpeta de trabajo) y avisa una vez por tanda. Para la persona nunca es «ayudante» | `$PY $H/watcher.py status` · `authorize` (una vez) · `install --kit --folder "<carpeta>"` · `uninstall` |
+| «Claude atento» en Windows/Linux: un chat abierto al que la persona le escribe "Prendé Claude atento" | `$PY $H/scale.py watch [número] --chat "<link del chat>" --name "<título>"`, de fondo (skill `contenido-a-escala`) |
+| Esperar a que un video pase a «Hacer de nuevo» (trabajar con los botones de Felia) | `$PY $H/felia.py wait "hacer de nuevo"`, en segundo plano (skill `feedback-felia`) |
+| Guiones para grabar (página Guiones), ritmo de habla y estilo de un video | `$PY $H/preproduction.py save guion.json`, `hook`, `pace`, `style "<video>"` (skill `preproduccion`) |
+| Felia en el celu (misma wifi, con código) | `$PY $H/felia.py phone start` · `phone stop` · `phone status` (skill `ayuda`) |
+| ¿Hay una versión nueva del kit? / instalarla | `$PY $H/update.py check` · `install --folder "<carpeta>"` · `postpone` |
+| Podcast en Premiere (leer secuencias, corregir sincronía) | ver `podcast/README.md` |
+
+- ffmpeg y ffprobe: `~/ekia/bin/ffmpeg` y `~/ekia/bin/ffprobe` (`.exe` en Windows).
+- Fuentes (Poppins, Plus Jakarta Sans y Apfel Grotezk, licencia libre OFL): `~/ekia/fonts/`.
+- Glosario de la transcripción: `~/ekia/tools/glossary.txt` (formato `mal | variante => bien`).
+- El modelo de transcripción: `~/ekia/model/`.
+- Felia corre en `http://127.0.0.1:8795`. Los videos y los guiones quedan en `~/ekia/felia/datos/`.
+- Las fuentes de Felia están en `~/ekia/felia/web/` (páginas `.html`, TypeScript en `web/src/`, lo estático y el servidor `_worker.js` en `web/public/`). Vite las compila a `~/ekia/felia/dist/`, que es lo que sirve wrangler: nunca edites `dist/`. Las dependencias se instalan con el Bun del kit (`~/ekia/bun/bun.exe` en Windows, `~/ekia/bun/bin/bun` en Mac y Linux), nunca con npm, pnpm ni Yarn: `cd ~/ekia/felia && ../bun/bun.exe install --frozen-lockfile` (versiones exactas, `bun.lock` va a git). Con `~/ekia/node` y `~/ekia/bun` primero en el `PATH`: `bun run build`, `bun lint` (oxlint), `bun check` (tipos), `bun fmt` (o `bun run fmt:check` para solo revisar) y `bun run test` (Vitest, no `bun test`). Vite y wrangler corren con el Node del kit.
+- Felia en el celu: la puerta (`phone.py`) escucha en el puerto 8796 de la wifi y pide el código; Felia sigue solo en 127.0.0.1.
+- Abrir una carpeta para la persona: `open "<carpeta>"` en Mac, `explorer "<carpeta>"` en Windows, `xdg-open "<carpeta>"` en Linux.

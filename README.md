@@ -36,8 +36,8 @@ Vive en `~/ekia` y se usa desde la carpeta de trabajo (`Documents/Editar con IA`
 | 👀 `felia/web/review.html` | La revisión de un video: comentarios con tiempo, dibujos y estados. |
 | 📝 `felia/web/preproduction.html` | Guiones: ganchos, líneas y pregunta final. «Copiar guion» trae los 3 ganchos y una frase por párrafo, para respirar entre frases. |
 | 📱 `felia/web/lite.html` | Felia en el celu, con «Leer mientras grabo». |
-| 🛠️ `herramientas/` | Los comandos: `felia.py` (abrir, subir, feedback, papelera, respaldo), `respaldo.py`, `preproduccion.py`, `escala.py`, `celu.py`, `reel.py` y los demás. |
-| 🔤 `fuentes/` · 🧭 `guia/` | Tipografías y la guía de sesión nueva. |
+| 🛠️ `tools/` | Los comandos: `felia.py` (open, upload, feedback, trash, backup), `backup.py`, `preproduction.py`, `scale.py`, `phone.py`, `reel.py` y los demás. Comandos y flags en inglés; la ayuda (`--help`), en castellano. |
+| 🔤 `fonts/` · 🧭 `guia/` | Tipografías y la guía de sesión nueva. |
 | 🎨 `brand/` | Los logos de ekia y de Felia (claro y oscuro). Las letras «ia» van siempre en `#8574ED`. |
 
 ---
@@ -55,10 +55,10 @@ Vive en `~/ekia` y se usa desde la carpeta de trabajo (`Documents/Editar con IA`
 
 **Fe**edback + **L**oop + **IA**. El símbolo es un ∞: la mitad oscura es la persona, la violeta es la IA, que pasa por arriba en el cruce y sigue la flecha. La carpeta es `felia/` y el comando, `felia.py`.
 
-Las letras: **Shrikhand** en títulos y logo, **Bricolage Grotesque** en todo lo demás. Están en `fuentes/` (licencia OFL) y Felia las sirve desde la compu, sin Google Fonts. La marca sale toda de un solo script, con la palabra pasada a curvas para que se vea igual en cualquier lado:
+Las letras: **Shrikhand** en títulos y logo, **Bricolage Grotesque** en todo lo demás. Están en `fonts/` (licencia OFL) y Felia las sirve desde la compu, sin Google Fonts. La marca sale toda de un solo script, con la palabra pasada a curvas para que se vea igual en cualquier lado:
 
 ```bash
-python/Scripts/python.exe brand/generar_logos.py   # logos claro y oscuro, símbolo, ícono de la app y PNG del celu
+python/Scripts/python.exe brand/generate_logos.py  # logos claro y oscuro, símbolo, ícono de la app y PNG del celu
 ```
 
 > [!IMPORTANT]
@@ -71,8 +71,8 @@ Felia se edita en `felia/web/` y se compila con **Vite** (multi-página) + **Typ
 📦 Las dependencias se instalan con **Bun** (1.4.5), el que trae el kit en `bun/` (`bun/bun.exe` en Windows, `bun/bin/bun` en Mac y Linux), nunca con npm, pnpm ni Yarn. Las versiones están fijas en `felia/package.json` y en `felia/bun.lock`, que va a git. Vite y wrangler siguen corriendo con el Node del kit (`node/`): poné `node/` y `bun/` primero en el `PATH` para que `bun run` use ese Node.
 
 ```bash
-python herramientas/felia.py abrir      # compila y prende Felia (si no compila, no la prende y muestra el error)
-python herramientas/felia.py compilar   # con Felia prendida: compila y pasa solo lo que cambió, el servidor al final
+python tools/felia.py open             # compila y prende Felia (si no compila, no la prende y muestra el error)
+python tools/felia.py build            # con Felia prendida: compila y pasa solo lo que cambió, el servidor al final
 cd felia && bun install --frozen-lockfile   # las dependencias, tal cual dice bun.lock
 cd felia && bun run build               # vite build directo a dist/ (con Felia apagada: vacía dist/ antes de escribir)
 cd felia && bun lint                    # oxlint (.oxlintrc.json) sobre web/src, tests, vite-plugins y las configs
@@ -94,7 +94,7 @@ cd felia && bun run test                # Vitest (jsdom); `bun test` sería el r
 ## 🛟 Tus datos, siempre a salvo
 
 - 💬 **Nada se pisa:** los comentarios, estados y vistas se guardan bien aunque lleguen a la vez desde la compu, el celu y Claude.
-- 🗑️ **Papelera de 30 días:** borrar un video no es para siempre. Se recupera con «Deshacer», con «Papelera» en la biblioteca o con `felia.py recuperar <id>`.
+- 🗑️ **Papelera de 30 días:** borrar un video no es para siempre. Se recupera con «Deshacer», con «Papelera» en la biblioteca o con `felia.py restore <id>`.
 - ✋ **Guiones sin pisotones:** lo que editás no pisa lo que Claude acaba de corregir. La página te avisa y te muestra la última versión.
 - 💾 **Copia de seguridad diaria:** cada día, al prender Felia, se copian comentarios, estados, guiones, tableros y carpetas en `felia/respaldos`. Quedan las últimas 30.
 
@@ -102,8 +102,8 @@ cd felia && bun run test                # Vitest (jsdom); `bun test` sería el r
 > 🎞️ Los videos no entran en la copia: ya están en «3 Editados», y así cada copia pesa unos pocos KB.
 
 ```bash
-python herramientas/felia.py respaldo lista
-python herramientas/felia.py respaldo restaurar <copia> [--clave m/abc1234567.json]
+python tools/felia.py backup list
+python tools/felia.py backup restore <copia> [--key m/abc1234567.json]
 ```
 
 > [!TIP]
@@ -117,11 +117,11 @@ python herramientas/felia.py respaldo restaurar <copia> [--clave m/abc1234567.js
 > 🚫 Nunca levantes otro `wrangler` dentro de `~/ekia/felia`: comparte la carpeta `.wrangler` y cuelga Felia que está andando. Ya pasó una vez, el 28/11/2026. Para eso está `sandbox`.
 
 ```bash
-python herramientas/felia.py sandbox start [--with-my-data]   # 🧪 copia aparte, en otra carpeta y otro puerto
-python herramientas/felia.py sandbox build                    # 🏗️ después de editar sus fuentes (web/), la vuelve a compilar
-python herramientas/felia.py sandbox deploy --dry-run         # 👀 qué se pasaría a Felia real
-python herramientas/felia.py sandbox deploy                   # 🚀 lo pasa, con el servidor al final
-python herramientas/felia.py sandbox stop                     # 🧹 apaga la copia y borra su carpeta
+python tools/felia.py sandbox start [--with-my-data]   # 🧪 copia aparte, en otra carpeta y otro puerto
+python tools/felia.py sandbox build                    # 🏗️ después de editar sus fuentes (web/), la vuelve a compilar
+python tools/felia.py sandbox deploy --dry-run         # 👀 qué se pasaría a Felia real
+python tools/felia.py sandbox deploy                   # 🚀 lo pasa, con el servidor al final
+python tools/felia.py sandbox stop                     # 🧹 apaga la copia y borra su carpeta
 ```
 
 - 🗂️ **`start`** copia las fuentes (`felia/web`) a una carpeta temporal, las compila en su propio `dist/` y la prende en un puerto libre (nunca el **8795** de Felia ni el **8796** del celu). Con `--with-my-data` le carga tus comentarios y guiones de la última copia de seguridad, sin los videos.
@@ -139,7 +139,7 @@ python herramientas/felia.py sandbox stop                     # 🧹 apaga la co
 ## ✅ Tests
 
 ```bash
-cd herramientas && ../python/Scripts/python.exe -m unittest discover -s tests -v
+cd tools && ../python/Scripts/python.exe -m unittest discover -s tests -v
 ```
 
 Prenden una Felia propia, compilada, en una carpeta temporal y otro puerto (nunca la tuya) y prueban lo que promete este README: comentarios que llegan a la vez, la papelera, los guiones sin pisotones, que un respaldo devuelva lo borrado y que las páginas compiladas carguen `comun.js` primero con los marcadores del servidor reemplazados. También que el kit ande en cualquier carpeta y que la compilación no toque lo que se sirve si falla.
@@ -166,7 +166,7 @@ cd felia && bun lint && bun check && bun run fmt:check && bun run test
    ```
 
 3. 🧩 Instalá las dependencias de Felia (wrangler, Vite, Vitest y oxlint) con el Bun del kit: `cd felia` y `../bun/bun.exe install --frozen-lockfile` (en Mac y Linux, `../bun/bin/bun install --frozen-lockfile`). Hace falta también después de traer una versión que cambie `felia/package.json` o `felia/bun.lock`.
-4. 🚀 Prendelo: `python herramientas/felia.py abrir` (la compila sola antes de prenderla).
+4. 🚀 Prendelo: `python tools/felia.py open` (la compila sola antes de prenderla).
 
 > [!TIP]
 > 🎉 Listo: Felia abre en `http://127.0.0.1:8795` y la copia de seguridad del día se hace sola.

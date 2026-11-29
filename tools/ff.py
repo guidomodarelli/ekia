@@ -7,7 +7,7 @@ IS_LINUX = sys.platform.startswith("linux")
 
 
 def kit_folder():
-    """The kit root: `EKIA_HOME` when set; otherwise the folder that contains `herramientas/`.
+    """The kit root: `EKIA_HOME` when set; otherwise the folder that contains `tools/`.
 
     It is derived from this file so that renaming or moving the kit (it went from ~/editar-con-ia to ~/ekia) does not break it.
     """
@@ -22,11 +22,11 @@ BIN = os.path.join(KIT_DIR, "bin")
 MODEL_NAME = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"
 # On Windows the transcriber cannot open paths with accents (C:\Users\María): then the model goes to a folder without accents.
 if IS_WINDOWS and not KIT_DIR.isascii():
-    MODEL_DIR = os.path.join(os.environ.get("PUBLIC", r"C:\Users\Public"), "editar-con-ia", "modelo", MODEL_NAME)
+    MODEL_DIR = os.path.join(os.environ.get("PUBLIC", r"C:\Users\Public"), "editar-con-ia", "model", MODEL_NAME)
 else:
-    MODEL_DIR = os.path.join(KIT_DIR, "modelo", MODEL_NAME)
-FONTS_DIR = os.path.join(KIT_DIR, "fuentes")
-TOOLS_DIR = os.path.join(KIT_DIR, "herramientas")
+    MODEL_DIR = os.path.join(KIT_DIR, "model", MODEL_NAME)
+FONTS_DIR = os.path.join(KIT_DIR, "fonts")
+TOOLS_DIR = os.path.join(KIT_DIR, "tools")
 FELIA = os.path.join(KIT_DIR, "felia")
 FELIA_WEB = os.path.join(FELIA, "web")     # Felia's sources (pages, TypeScript and web/public)
 FELIA_DIST = os.path.join(FELIA, "dist")   # what Vite compiles and wrangler serves (not in git)

@@ -1,20 +1,20 @@
 """El Estudio de Felia: historias y carruseles que se revisan placa por placa. Lo usa la skill carruseles-e-historias.
 
-  python estudio.py nueva config.json --titulo "Historias del martes" [--tema "de qué trata"] [--subtipo educativo|podcast|inspirado]
-      Dibuja las placas con placas.py (el mismo config), las sube a Felia y crea la pieza en el Estudio (página /studio).
+  python studio.py new config.json --title "Historias del martes" [--topic "de qué trata"] [--subtype educativo|podcast|inspirado]
+      Dibuja las placas con slides.py (el mismo config), las sube a Felia y crea la pieza en el Estudio (página /studio).
       La página la abre sola. Dice el id de la pieza (e + 10 letras) y el link.
-  python estudio.py version <eid> config.json --cambio "Placa 2 más corta" [--resolver todos|ninguno|cid,cid]
+  python studio.py version <eid> config.json --change "Placa 2 más corta" [--resolve all|none|cid,cid]
       Versión nueva de una pieza (por ejemplo después de "Hacer de nuevo"): la dibuja, la sube y la deja en "Revisar".
       Por defecto marca como resueltos todos los comentarios que estaban sin resolver.
-  python estudio.py ver <eid> [carpeta_salida]
+  python studio.py show <eid> [carpeta_salida]
       Lo que hay que saber para rehacerla: placas, comentarios sin resolver por placa, el config de la versión actual
       y una imagen por placa con las marcas dibujadas encima (feedback.md + placa_N.jpg).
-  python estudio.py empezar <eid> ["Rehaciendo las placas"]
+  python studio.py start <eid> ["Rehaciendo las placas"]
       Avisa en la página que estás trabajando en esa pieza (se va solo cuando subís la versión nueva).
-  python estudio.py lista [--estado hacer_de_nuevo]
-  python estudio.py bajar <id> [archivo]
+  python studio.py list [--status hacer_de_nuevo]
+  python studio.py download <id> [archivo]
       Baja de Felia un archivo (por ejemplo una captura de referencia que subió la persona desde el Estudio).
-  python estudio.py fondos [carpeta]
+  python studio.py backgrounds [carpeta]
       Las fotos de la carpeta "Fondos" (Editar con IA > 1 Referencias > Fondos) en una hoja, para elegirlas mirándolas.
 """
 import argparse, copy, datetime, json, math, os, re, shutil, subprocess, sys, unicodedata, urllib.parse, uuid
@@ -60,7 +60,7 @@ def _output_dir(title, version):
 
 
 def _draw(config_path, title, version):
-    """Draws with placas.py into a new folder → (config used, [card paths in order])."""
+    """Draws with slides.py into a new folder → (config used, [card paths in order])."""
     with open(config_path, encoding="utf-8") as f:
         C = json.load(f)
     if C.get("formato") not in SIZES:
@@ -84,16 +84,16 @@ def _draw(config_path, title, version):
     tmp = os.path.join(DATA_DIR, "tmp", uuid.uuid4().hex[:8] + ".json")
     os.makedirs(os.path.dirname(tmp), exist_ok=True)
     json.dump(C, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    r = subprocess.run([sys.executable, os.path.join(ff.TOOLS_DIR, "placas.py"), "armar", tmp], capture_output=True, text=True, encoding="utf-8")
+    r = subprocess.run([sys.executable, os.path.join(ff.TOOLS_DIR, "slides.py"), "build", tmp], capture_output=True, text=True, encoding="utf-8")
     if r.returncode != 0:
-        sys.exit("placas.py no pudo dibujar las placas:\n" + (r.stderr or r.stdout)[-1500:])
+        sys.exit("slides.py no pudo dibujar las placas:\n" + (r.stderr or r.stdout)[-1500:])
     os.remove(tmp)
     paths = []
     for i in range(1, len(C["placas"]) + 1):
         candidates = [os.path.join(output_dir, f"placa_{i:02d}.{x}") for x in ("mp4", "png", "jpg")]
         p = next((c for c in candidates if os.path.exists(c)), None)
         if not p:
-            sys.exit(f"placas.py no dejó la placa {i} en {output_dir}")
+            sys.exit(f"slides.py no dejó la placa {i} en {output_dir}")
         paths.append(p)
     return C, paths
 
@@ -155,10 +155,10 @@ def new_piece(a):
         format_name = json.load(f).get("formato")
     piece_type = PIECE_TYPES.get(format_name) or sys.exit("«formato» tiene que ser carrusel o historias")
     eid = "e" + uuid.uuid4().hex[:10]
-    C, paths = _draw(a.config, a.titulo, 1)
+    C, paths = _draw(a.config, a.title, 1)
     cards = _upload_cards(C, paths)
     w, h = SIZES[format_name]
-    piece = {"id": eid, "tipo": piece_type, "subtipo": a.subtipo or None, "titulo": a.titulo, "tema": a.tema or "",
+    piece = {"id": eid, "tipo": piece_type, "subtipo": a.subtype or None, "titulo": a.title, "tema": a.topic or "",
              "fecha": datetime.date.today().isoformat(), "hora": datetime.datetime.now().strftime("%H:%M"), "formato": {"w": w, "h": h}, "placas": cards,
              "copy": C.get("copy") or "", "cambio": "Primer borrador", "autor": "Claude"}
     felia.request("POST", "/api/est/piezas", {"pieza": piece})
@@ -178,8 +178,8 @@ def version(a):
     C, paths = _draw(a.config, P.get("titulo") or "pieza", next_version)
     cards = _upload_cards(C, paths)
     pending = [c["id"] for c in P.get("comentarios") or [] if not c.get("resuelto")]
-    resolved_ids = pending if a.resolver == "todos" else [] if a.resolver == "ninguno" else [x for x in a.resolver.split(",") if x]
-    body = {"placas": cards, "cambio": a.cambio, "resolver": resolved_ids}
+    resolved_ids = pending if a.resolve == "all" else [] if a.resolve == "none" else [x for x in a.resolve.split(",") if x]
+    body = {"placas": cards, "cambio": a.change, "resolver": resolved_ids}
     if C.get("copy") is not None:
         body["copy"] = C.get("copy") or ""
     felia.request("POST", f"/api/est/pieza/{eid}/version", body)
@@ -250,7 +250,7 @@ def show(a):
     felia.ensure_running()
     eid = _eid(a.eid)
     P = felia.request("GET", f"/api/est/pieza/{eid}")["pieza"]
-    out = a.carpeta or os.path.join(DATA_DIR, eid, "feedback")
+    out = a.folder or os.path.join(DATA_DIR, eid, "feedback")
     os.makedirs(out, exist_ok=True)
     v = int(P.get("version") or 1)
     comments = [c for c in P.get("comentarios") or [] if not c.get("resuelto")]
@@ -258,7 +258,7 @@ def show(a):
     md = [f"# {P.get('titulo')} · {P['tipo']} · versión {v} · estado: {P.get('estado')}", f"Link: {link(eid)}",
           f"Tema: {P.get('tema') or '—'}", ""]
     if os.path.exists(cfg):
-        md += [f"Config de esta versión (copialo, cambialo y subí la nueva con `estudio.py version {eid} <config>`): {cfg}", ""]
+        md += [f"Config de esta versión (copialo, cambialo y subí la nueva con `studio.py version {eid} <config>`): {cfg}", ""]
     else:
         md += ["No está el config de esta versión en esta compu: armalo de nuevo con los «datos» de cada placa (abajo).", ""]
     if P.get("copy"):
@@ -297,7 +297,7 @@ def show(a):
 def start_work(a):
     felia.ensure_running()
     eid = _eid(a.eid)
-    felia.request("PATCH", f"/api/est/pieza/{eid}", {"trabajando": {"que": a.que or "Claude está rehaciendo esta pieza"}})
+    felia.request("PATCH", f"/api/est/pieza/{eid}", {"trabajando": {"que": a.what or "Claude está rehaciendo esta pieza"}})
     print(f"✔ la página muestra que estás trabajando en {eid}")
 
 
@@ -305,7 +305,7 @@ def list_pieces(a):
     felia.ensure_running()
     pieces = felia.request("GET", "/api/est/piezas")["piezas"]
     for p in pieces:
-        if a.estado and p.get("estado") != a.estado:
+        if a.status and p.get("estado") != a.status:
             continue
         print(f"{p['id']}  {p.get('tipo'):9s} {p.get('estado') or '':15s} v{p.get('version')}  {p.get('n')} placas  {p.get('titulo')}  →  {link(p['id'])}")
 
@@ -315,7 +315,7 @@ def download(a):
     file_match = re.search(r"([a-f0-9]{10})", a.id)
     if not file_match:
         sys.exit("Ese no es el id de un archivo de Felia")
-    destination = a.archivo or os.path.join(DATA_DIR, "referencias", file_match.group(1) + ".jpg")
+    destination = a.file or os.path.join(DATA_DIR, "referencias", file_match.group(1) + ".jpg")
     os.makedirs(os.path.dirname(os.path.abspath(destination)), exist_ok=True)
     print(f"✔ {_download(file_match.group(1), destination)}")
 
@@ -323,11 +323,11 @@ def download(a):
 def backgrounds(a):
     from PIL import Image, ImageDraw
     work_folder = felia.work_folder()
-    folder = a.carpeta or os.path.join(work_folder, "1 Referencias", "Fondos")
+    folder = a.folder or os.path.join(work_folder, "1 Referencias", "Fondos")
     os.makedirs(folder, exist_ok=True)
     photos = sorted(f for f in os.listdir(folder) if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".heic")))
     if not photos:
-        print(f"La carpeta de fondos está vacía: {folder}\nSi la persona quiere usar sus fotos, que las ponga ahí. Si no, usá cuadros del video (placas.py cuadros).")
+        print(f"La carpeta de fondos está vacía: {folder}\nSi la persona quiere usar sus fotos, que las ponga ahí. Si no, usá cuadros del video (slides.py frames).")
         return
     a_, cols = 240, 6
     rows = math.ceil(len(photos) / cols)
@@ -352,16 +352,19 @@ def backgrounds(a):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sp = ap.add_subparsers(dest="cmd", required=True)
-    s = sp.add_parser("nueva"); s.add_argument("config"); s.add_argument("--titulo", required=True); s.add_argument("--tema", default="")
-    s.add_argument("--subtipo", choices=["educativo", "podcast", "inspirado"])
-    s = sp.add_parser("version"); s.add_argument("eid"); s.add_argument("config"); s.add_argument("--cambio", default="Cambios del feedback")
-    s.add_argument("--resolver", default="todos")
-    s = sp.add_parser("ver"); s.add_argument("eid"); s.add_argument("carpeta", nargs="?")
-    s = sp.add_parser("empezar"); s.add_argument("eid"); s.add_argument("que", nargs="?")
-    s = sp.add_parser("lista"); s.add_argument("--estado")
-    s = sp.add_parser("bajar"); s.add_argument("id"); s.add_argument("archivo", nargs="?")
-    s = sp.add_parser("fondos"); s.add_argument("carpeta", nargs="?")
-    a = ap.parse_args()
-    {"nueva": new_piece, "version": version, "ver": show, "empezar": start_work, "lista": list_pieces, "bajar": download, "fondos": backgrounds}[a.cmd](a)
+    parser = argparse.ArgumentParser(prog="studio.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True, metavar="COMANDO")
+    s = commands.add_parser("new", help="pieza nueva en el Estudio")
+    s.add_argument("config"); s.add_argument("--title", required=True); s.add_argument("--topic", default="")
+    s.add_argument("--subtype", choices=["educativo", "podcast", "inspirado"])
+    s = commands.add_parser("version", help="versión nueva de una pieza")
+    s.add_argument("eid"); s.add_argument("config"); s.add_argument("--change", default="Cambios del feedback")
+    s.add_argument("--resolve", default="all", help="all (por defecto), none o los ids de comentario separados por coma")
+    s = commands.add_parser("show", help="lo que hay que saber para rehacer una pieza"); s.add_argument("eid"); s.add_argument("folder", nargs="?")
+    s = commands.add_parser("start", help="avisa en la página que estás trabajando en la pieza"); s.add_argument("eid"); s.add_argument("what", nargs="?")
+    s = commands.add_parser("list", help="las piezas del Estudio"); s.add_argument("--status")
+    s = commands.add_parser("download", help="baja un archivo de Felia"); s.add_argument("id"); s.add_argument("file", nargs="?")
+    s = commands.add_parser("backgrounds", help="hoja con las fotos de Fondos"); s.add_argument("folder", nargs="?")
+    a = parser.parse_args()
+    {"new": new_piece, "version": version, "show": show, "start": start_work, "list": list_pieces, "download": download,
+     "backgrounds": backgrounds}[a.command](a)

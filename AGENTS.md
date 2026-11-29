@@ -12,7 +12,7 @@ Reglas para los agentes (Claude, Codex) que trabajan en el kit ekia y en Felia. 
 - Probá el flujo afectado con datos reales, en escritorio y en un ancho angosto o en `lite.html` (un reel vertical deja poco lugar a los controles), con textos largos (títulos, comentarios, guiones) y estados límite (vacío, muchos ítems, un error): que todo se lea completo y los controles sigan usables. Si encontrás un problema, corregilo y volvé a mirar.
 - Buscá la causa de un problema visual en lo compartido (los CSS y scripts de `web/public/`, `web/src/comun.ts`) y, si es común, arreglalo ahí. Cada página tiene su propio `<style>` inline: si el arreglo va en una, buscá la misma regla en las otras páginas y revisalas también.
 - Al entregar, decí qué revisaste y qué quedó sin ver y por qué. Con la revisión pendiente, el cambio visual no está terminado.
-- Para cambios riesgosos del servidor (`felia/web/public/_worker.js`), usá `python herramientas/felia.py sandbox` (`start`, editar su `web/`, `build`, probar, `deploy`): nunca levantes otro `wrangler` dentro de `felia/`, porque cuelga la Felia que está andando.
+- Para cambios riesgosos del servidor (`felia/web/public/_worker.js`), usá `python tools/felia.py sandbox` (`start`, editar su `web/`, `build`, probar, `deploy`): nunca levantes otro `wrangler` dentro de `felia/`, porque cuelga la Felia que está andando.
 
 ## Chromium y WebKit
 
@@ -28,7 +28,7 @@ Adaptado de Trama (`guidomodarelli/trama`, `.agents/rules/cross-engine.md`).
 
 Adaptado de Trama (`.agents/rules/end-to-end-verification.md`) y de `react-web-template` (`docs/defectos-de-frontera.md`).
 
-- Verificá cada cambio en todos los niveles que alcanza: unittest o Vitest para la lógica de un módulo, y `herramientas/tests/test_felia_integration.py` (una Felia propia, compilada) cuando cruza un contrato: una herramienta de `herramientas/*.py` y `_worker.js`, una página y el servidor, o la compu, el celu y Claude escribiendo lo mismo. Si el caso no está, sumalo.
+- Verificá cada cambio en todos los niveles que alcanza: unittest o Vitest para la lógica de un módulo, y `tools/tests/test_felia_integration.py` (una Felia propia, compilada) cuando cruza un contrato: una herramienta de `tools/*.py` y `_worker.js`, una página y el servidor, o la compu, el celu y Claude escribiendo lo mismo. Si el caso no está, sumalo.
 - En ese recorrido buscá lo que los tests aislados no ven:
   - Desajuste de interfaz: una ruta, un campo o un formato que cada lado lee distinto.
   - Estado que no llega de la compu al celu o a Claude (y al revés), o llega viejo: leé desde el otro lado y recargá después de guardar.
@@ -40,7 +40,7 @@ Adaptado de Trama (`.agents/rules/end-to-end-verification.md`) y de `react-web-t
 ## Fuentes y compilación de Felia
 
 - Se edita `felia/web/` (páginas `.html` en su raíz, TypeScript en `web/src/`, lo estático y `_worker.js` en `web/public/`). `felia/dist/` lo genera Vite: no se edita ni se commitea.
-- Con Felia prendida, compilá con `python herramientas/felia.py compilar` (pasa solo lo que cambió, el servidor al final). `bun run build` vacía `dist/` antes de escribir: usalo con Felia apagada o en un worktree. `abrir`/`levantar` compilan solos y, si falla, no prenden Felia.
+- Con Felia prendida, compilá con `python tools/felia.py build` (pasa solo lo que cambió, el servidor al final). `bun run build` vacía `dist/` antes de escribir: usalo con Felia apagada o en un worktree. `open`/`start` compilan solos y, si falla, no prenden Felia.
 - `comun.ts` se compila a `/comun.js` como script clásico (IIFE) y va primero en el `<head>` con `<script vite-ignore src="/comun.js">`: no lo pases a `type="module"`, porque los scripts inline usan `esc` mientras se lee la página.
 - Nada visible cambia con la compilación: no actives la minificación de CSS ni assets con hash sin revisarlo en el navegador, y no toques los marcadores `{{TITLE}}`, `{{VID}}`, `{{ORIGIN}}`, `{{AR}}` ni el `<head>` donde el servidor inyecta su script.
 - Antes de entregar un cambio en `felia/`: `cd felia && bun install --frozen-lockfile && bun run build && bun lint && bun check && bun run fmt:check && bun run test`, con el Bun del kit (`bun/`) y su Node (`node/`) primero en el `PATH`. `bun run test` es Vitest; `bun test` sería el runner de Bun.
@@ -72,7 +72,7 @@ Adaptado de Trama (`.agents/rules/root-cause-bug-fixes.md`, `speculative-complex
 Adaptado de `react-web-template` (`AGENTS.md`, «Promoción de hallazgos de revisión» y «Arquitectura y datos»).
 
 - Cada tipo de error nuevo que encuentra una revisión (Codex, Claude, una persona o la propia) se corrige y además se convierte en un chequeo automático, para que la próxima vez lo detecte la máquina. Es un tipo nuevo si puede repetirse en otro lugar (un patrón de código, un contrato entre piezas, una regla de este archivo) y ningún chequeo lo cubre; si uno lo cubría y no lo detectó, ampliarlo es parte del arreglo. No se promueven preferencias de redacción ni errores de un único dato.
-- Elegí el chequeo más barato que lo detecte siempre: un test de Vitest (páginas y `web/src`) o de unittest (herramientas), un caso en `test_felia_integration.py` si el error está entre piezas, o un hook de git si es del repo (archivos, configuración, dependencias).
+- Elegí el chequeo más barato que lo detecte siempre: un test de Vitest (páginas y `web/src`) o de unittest (tools), un caso en `test_felia_integration.py` si el error está entre piezas, o un hook de git si es del repo (archivos, configuración, dependencias).
 - El chequeo tiene que fallar sin el arreglo: revertilo en tu copia y comprobalo. La respuesta a la revisión nombra el chequeo que se sumó.
 - Cada chequeo nuevo (una aserción, un hook, un script) le habla a quien lo va a corregir, persona o agente, con `ERROR: <qué falló> POR QUÉ: <por qué importa> CÓMO: <cómo arreglarlo>` y el archivo, la línea o el comando concreto.
 - Imponé invariantes, no implementaciones: un chequeo exige un resultado observable (un dato que llega igual a los dos lados, un error que se ve en la pantalla) y deja libre cómo lograrlo. No fijes una librería, un patrón ni una forma de escribir que el kit no haya decidido ya.
@@ -90,7 +90,7 @@ DOOM pasó a llamarse Felia el 28/11/2026, pero estos nombres siguen como estaba
 ## Tests
 
 ```bash
-cd herramientas && ../python/Scripts/python.exe -m unittest discover -s tests -v
+cd tools && ../python/Scripts/python.exe -m unittest discover -s tests -v
 ```
 
 Los de integración compilan y prenden una Felia propia en otro puerto, nunca la del usuario. Los de las páginas son de Vitest: `cd felia && bun run test`.

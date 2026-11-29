@@ -5,9 +5,9 @@ y recién ahí le pasa los pedidos a Felia, con una clave que solo conocen los d
 deja entrar aparatos de tu red de casa.
 
 No se usa a mano: la maneja felia.py.
-  python felia.py celu prender [--sin-navegador] [--codigo-nuevo]   prende la puerta y muestra el QR para el celu
-  python felia.py celu apagar                                       la apaga (el celu deja de entrar)
-  python felia.py celu estado
+  python felia.py phone start [--no-browser] [--new-code]   prende la puerta y muestra el QR para el celu
+  python felia.py phone stop                                la apaga (el celu deja de entrar)
+  python felia.py phone status
 """
 import hmac, http.client, http.server, ipaddress, json, os, pathlib, secrets, signal, socket, subprocess, sys, time, urllib.parse, webbrowser
 
@@ -262,7 +262,7 @@ class GateServer(http.server.ThreadingHTTPServer):
 def serve():
     conf = read_config()
     if not conf.get("codigo") or not conf.get("puerta"):
-        sys.exit("Falta prender la puerta con: felia.py celu prender")
+        sys.exit("Falta prender la puerta con: felia.py phone start")
     s = GateServer(("0.0.0.0", PORT), GateHandler)
     s.conf = conf
     print(f"Puerta del celu escuchando en el puerto {PORT}", flush=True)
@@ -280,7 +280,7 @@ def is_running():
 
 def launch():
     log = open(LOG, "ab")
-    cmd = [sys.executable, os.path.abspath(__file__), "servir"]
+    cmd = [sys.executable, os.path.abspath(__file__), "serve"]
     kw = dict(cwd=ff.FELIA, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
     if ff.IS_WINDOWS:
         no_window_flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
@@ -402,14 +402,14 @@ def stop():
 def status():
     c = read_config()
     if not c.get("activo"):
-        print("APAGADO Felia en el celu está apagado. Para prenderlo: felia.py celu prender")
+        print("APAGADO Felia en el celu está apagado. Para prenderlo: felia.py phone start")
         return
     ip = wifi_ip()
     print(f"{'PRENDIDO' if is_running() else 'CAIDO'} http://{ip}:{PORT}/celu · código {pretty_code(c)} · página con el QR: {QR_PAGE_FILE}")
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["servir"]:
+    if sys.argv[1:2] == ["serve"]:
         serve()
     else:
         sys.exit(__doc__)

@@ -5,7 +5,7 @@ The word is drawn with Shrikhand (Felia's title typeface) converted to outlines,
 violet half is the AI, and the violet one goes over at the crossing with a gap that keeps the loop readable.
 
 Usage (with the kit's Python, which already has fonttools, uharfbuzz and Pillow; see brand/requirements.txt):
-    python brand/generar_logos.py
+    python brand/generate_logos.py
 """
 import math
 import sys
@@ -21,7 +21,7 @@ for _stream in (sys.stdout, sys.stderr):   # the Windows console is not always U
     _stream.reconfigure(encoding="utf-8", errors="replace")
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FONT_FILE = os.path.join(ROOT_DIR, "fuentes", "Shrikhand-Regular.ttf")
+FONT_FILE = os.path.join(ROOT_DIR, "fonts", "Shrikhand-Regular.ttf")
 BRAND_OUTPUT_DIR = os.path.join(ROOT_DIR, "brand")
 APP_OUTPUT_DIR = os.path.join(ROOT_DIR, "felia", "web", "public")   # Felia's static files (Vite copies them as is into felia/dist)
 

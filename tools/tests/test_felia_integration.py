@@ -4,7 +4,7 @@ Each run copies the sources (`felia/web`) and `wrangler.toml` to a temporary fol
 folder's `dist/` and serves it on a free port (never 8795 or 8796), with its own empty storage. They need the kit's Node
 and `felia/node_modules` (`bun install` in `felia/`, with the kit's Bun); without them they are skipped and say why.
 
-Run with the kit's Python: python -m unittest discover -s herramientas/tests
+Run with the kit's Python: python -m unittest discover -s tools/tests
 """
 import concurrent.futures
 import json
@@ -24,7 +24,7 @@ sys.path.insert(0, TOOLS_DIR)
 import felia_build  # noqa: E402
 import felia_sandbox  # noqa: E402
 import ff  # noqa: E402
-import respaldo  # noqa: E402
+import backup  # noqa: E402
 
 READY_TIMEOUT_SECONDS = 120
 SIMULTANEOUS_COMMENTS = 20
@@ -186,6 +186,16 @@ class FeliaPromisesTests(unittest.TestCase):
                 self.assertNotIn("/enlaces", page)
                 self.assertNotIn("/youtube", page)
 
+    def test_the_watcher_request_names_the_english_command(self):
+        """The «Claude atento» request that the page copies for Claude runs tools/scale.py watch with --chat and --name."""
+        status, body = self.server.request("GET", "/api/atento")
+        self.assertEqual(status, 200, body)
+        request_text = body["pedido"]
+        self.assertIn("~/ekia/tools/scale.py watch", request_text)
+        self.assertIn("--chat", request_text)
+        self.assertIn("--name", request_text)
+        self.assertNotIn("herramientas", request_text)
+
     def test_simultaneous_comments_are_all_kept(self):
         """README: «Nada se pisa»: comments arriving at once from the computer, the phone and Claude."""
         vid = self.new_video("Comentarios a la vez")
@@ -233,7 +243,7 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertEqual(status, 200)
         [saved_comment] = self.comments_of(vid)
         backups = os.path.join(self.workspace, "respaldos")
-        backup_folder, manifest = respaldo.create(self.server.data_folder, backups, reason="test")
+        backup_folder, manifest = backup.create(self.server.data_folder, backups, reason="test")
         meta_key = f"m/{vid}.json"
         self.assertIn(meta_key, [item["clave"] for item in manifest["objetos"]])
 
@@ -242,7 +252,7 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertEqual(self.comments_of(vid), [])
 
         self.server.stop()   # restoring needs Felia off: another wrangler in the same folder breaks its build
-        restored = respaldo.restore(backup_folder, [meta_key], felia_dir=self.server.folder, data_dir=self.server.data_folder)
+        restored = backup.restore(backup_folder, [meta_key], felia_dir=self.server.folder, data_dir=self.server.data_folder)
         self.assertEqual(restored, [meta_key])
         self.server.start()
         self.assertEqual([comment["text"] for comment in self.comments_of(vid)], ["esto no se pierde"])

@@ -1,6 +1,6 @@
 # Versiones exactas de todo lo que tiene instalado el Python del kit (python/), incluidas las dependencias
 # indirectas. Lo generó uv pip freeze. Para dejar el entorno igual:
-#   uv/uv.exe pip sync --python python/Scripts/python.exe herramientas/requirements.lock
+#   uv/uv.exe pip sync --python python/Scripts/python.exe tools/requirements.lock
 # Al sumar o cambiar un paquete: editá requirements.txt (o brand/requirements.txt), instalalo y volvé a generar este archivo.
 backports-tarfile==1.2.0
 brotli==1.2.1

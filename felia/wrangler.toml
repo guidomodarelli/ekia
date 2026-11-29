@@ -1,7 +1,7 @@
 # Felia del curso Editar con IA. Corre solo en tu compu: no hace falta cuenta de Cloudflare.
 # Tus videos y comentarios quedan en la carpeta "datos".
 name = "felia"
-# Lo compila Vite desde web/ (bun run build o python herramientas/felia.py compilar). No editar: se pisa.
+# Lo compila Vite desde web/ (bun run build o python tools/felia.py build). No editar: se pisa.
 pages_build_output_dir = "./dist"
 compatibility_date = "2026-10-01"
 
