@@ -1,8 +1,8 @@
 /**
  * Sets up «Claude atento» on a real page: the store over `fetch` (with the owner's session), the floating button once
  * the body exists, and the check that moves it up above a bar fixed at the bottom of the page (the library's bulk bar,
- * the phone's tabs and buttons in Felia Lite, `/lite`) so it never covers their controls, and takes a smaller size where the
- * full one would cover a control of the page.
+ * the phone's tabs and buttons in Felia Lite, `/lite`) so it never covers their controls, and leaves only the light (or
+ * nothing) where the light and the switch would cover a control of the page.
  */
 import { type AttentiveRequest, type AttentiveStore, createAttentiveStore } from "./store";
 import type { DockSize } from "./styles";
@@ -61,15 +61,14 @@ function fixedBarAt(doc: Document, dock: HTMLElement, x: number, y: number): DOM
 
 /**
  * Where the button has to go so it does not cover a bar fixed at the bottom: px from the bottom, or `null` for its
- * place. It looks under the button's own place, closed.
+ * place. It looks under the closed bar's own place.
  */
 export function bottomAboveBars(doc: Document, dock: AttentiveDock): number | null {
-  const view = doc.defaultView!,
-    toggle = dock.root.querySelector<HTMLElement>("[data-atento-abrir]");
-  if (dock.root.hidden || !toggle) return null;
+  const view = doc.defaultView!;
+  if (dock.root.hidden) return null;
   const previousBottom = dock.root.style.bottom;
   dock.root.style.bottom = ""; // measure from its own place
-  const rect = toggle.getBoundingClientRect();
+  const rect = dock.bar.getBoundingClientRect();
   dock.root.style.bottom = previousBottom;
   let top = Infinity;
   for (const x of [rect.left + 4, rect.left + rect.width / 2, rect.right - 4])
@@ -107,9 +106,9 @@ const PAGE_CONTROLS =
  * instead of sampling a few points, which missed short controls between the points (the people's legend under the
  * video, 29/11/2026).
  */
-function coversControlsAt(doc: Document, dock: AttentiveDock, toggle: HTMLElement, size: DockSize): boolean {
+function coversControlsAt(doc: Document, dock: AttentiveDock, size: DockSize): boolean {
   dock.setSize(size);
-  const area = toggle.getBoundingClientRect();
+  const area = dock.bar.getBoundingClientRect();
   const scrolls = pageScrolls(doc);
   for (const control of doc.querySelectorAll<HTMLElement>(PAGE_CONTROLS)) {
     if (dock.root.contains(control)) continue;
@@ -130,15 +129,13 @@ function coversControlsAt(doc: Document, dock: AttentiveDock, toggle: HTMLElemen
 }
 
 /**
- * The biggest size of the closed button that does not cover a control of the page where it is now (the review's tools
- * and reactions, a sidebar's links): full, minimal (like on the phone), only the light or hidden.
+ * The biggest size of the closed bar that does not cover a control of the page where it is now (the review's tools
+ * and reactions, a sidebar's links): the light and the switch, only the light (the switch goes into the panel) or hidden.
  */
 export function sizeThatFits(doc: Document, dock: AttentiveDock): DockSize {
-  const toggle = dock.root.querySelector<HTMLElement>("[data-atento-abrir]");
-  if (dock.root.hidden || !toggle) return dock.size();
+  if (dock.root.hidden) return dock.size();
   const current = dock.size();
-  const fits =
-    (["completo", "minimo", "luz"] as const).find((size) => !coversControlsAt(doc, dock, toggle, size)) || "oculto";
+  const fits = (["normal", "luz"] as const).find((size) => !coversControlsAt(doc, dock, size)) || "oculto";
   dock.setSize(current); // measuring left it at another size
   return fits;
 }
@@ -156,10 +153,9 @@ function reserveRoomBelow(doc: Document, dock: AttentiveDock): { apply: () => vo
   const previous = body.style.paddingBottom;
   let reserved = "";
   const apply = (): void => {
-    const toggle = dock.root.querySelector<HTMLElement>("[data-atento-abrir]");
     const room =
-      toggle && !dock.root.hidden && pageScrolls(doc)
-        ? `${Math.ceil(view.innerHeight - toggle.getBoundingClientRect().top + GAP_ABOVE_BAR_PX)}px`
+      !dock.root.hidden && pageScrolls(doc)
+        ? `${Math.ceil(view.innerHeight - dock.bar.getBoundingClientRect().top + GAP_ABOVE_BAR_PX)}px`
         : "";
     if (room === reserved) return;
     reserved = room;

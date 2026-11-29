@@ -1,12 +1,15 @@
 /**
- * The floating «Claude atento» button on the page: closed, the light, the general state and what Claude is doing (or
- * has just finished); open, the detail (which video, its steps, the link) and the switch. It paints what `describeDock`
- * says each time the store hears Felia. Every text from outside (titles, steps, reasons) goes in as plain text.
+ * The floating «Claude atento» button on the page. Closed it is a small bar: the light (its color is the state, it
+ * beats while Claude works and carries a mark when something just finished) and a switch to turn Claude atento on or
+ * off right there. What the light means (the state, which video, the last step, listo or no pudo) goes in its
+ * accessible name and `title`, in a live region, and in the panel that opens when the light is tapped (every video,
+ * its steps, the link). It paints what `describeDock` says each time the store hears Felia. Every text from outside
+ * (titles, steps, reasons) goes in as plain text.
  */
 import { DOCK_TEXTS, attentiveTurnedOnMessage } from "../comun/attentive-status";
 import { type DockDescription, type DockItem, describeDock } from "./model";
 import type { AttentiveStore } from "./store";
-import { DOCK_CSS, DOCK_ROOT_ID, DOCK_SIZE_CLASSES, type DockSize } from "./styles";
+import { DOCK_CSS, DOCK_MESSAGE_MS, DOCK_ROOT_ID, DOCK_SIZE_CLASSES, type DockSize } from "./styles";
 
 /** Where the button lives: this page's video (to say «este video») and the clock. */
 export interface DockOptions {
@@ -17,34 +20,34 @@ export interface DockOptions {
 /** The mounted button. */
 export interface AttentiveDock {
   root: HTMLElement;
+  /** The closed bar (the light and the switch): what must not cover the page's controls. */
+  bar: HTMLElement;
   open(): void;
   close(focusButton?: boolean): void;
   isOpen(): boolean;
   /** Moves up above a bar fixed at the bottom of the page (`bottom`: px from the bottom), or back with `null`. */
   liftTo(bottom: number | null): void;
-  /** The closed button's size, so it does not cover a control of the page. */
+  /** The closed bar's size, so it does not cover a control of the page. */
   setSize(size: DockSize): void;
   size(): DockSize;
 }
 
 const PANEL_ID = `${DOCK_ROOT_ID}-panel`;
-const CHEVRON =
-  '<svg class="fa-flecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>';
+/** The switch, in the bar and (when only the light fits) in the panel's header: one shows at a time. */
+const SWITCH = `<button type="button" class="fa-sw" role="switch" aria-checked="false" aria-label="${DOCK_TEXTS.nombre}" data-atento-switch><span class="fa-pista" aria-hidden="true"><i></i></span></button>`;
 
 const SKELETON = `
 <div class="fa-panel" id="${PANEL_ID}" data-atento-panel role="region" aria-label="${DOCK_TEXTS.nombre}" hidden>
-  <div class="fa-cab"><span class="fa-luz" aria-hidden="true"></span><span class="fa-nom">${DOCK_TEXTS.nombre}</span><span class="fa-ind"></span>
-    <button type="button" class="fa-sw" role="switch" aria-checked="false" data-atento-switch><i></i></button></div>
+  <div class="fa-cab"><span class="fa-luz" aria-hidden="true"></span><span class="fa-nom">${DOCK_TEXTS.nombre}</span><span class="fa-ind"></span>${SWITCH}</div>
   <p class="fa-det"></p>
-  <p class="fa-msg" role="status"></p>
   <ol class="fa-lista"></ol>
   <p class="fa-vacio">${DOCK_TEXTS.sinNada}</p>
 </div>
-<button type="button" class="fa-btn" data-atento-abrir aria-expanded="false" aria-controls="${PANEL_ID}">
-  <span class="fa-luz" aria-hidden="true"></span>
-  <span class="fa-txt"><span class="fa-linea"><b>${DOCK_TEXTS.nombre}</b><span aria-hidden="true">·</span><span class="fa-ind"></span></span><span class="fa-tit"></span><span class="fa-sub"></span></span>
-  <span class="fa-corto"><b>Claude</b> · <span></span></span>${CHEVRON}
-</button>
+<p class="fa-msg" role="status" hidden></p>
+<div class="fa-barra" data-atento-barra>
+  <button type="button" class="fa-btn" data-atento-abrir aria-expanded="false" aria-controls="${PANEL_ID}"><span class="fa-luz" aria-hidden="true"></span></button>
+  ${SWITCH}
+</div>
 <span class="fa-vivo" aria-live="polite"></span>`;
 
 function itemElement(doc: Document, item: DockItem): HTMLLIElement {
@@ -103,29 +106,46 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
 
   const $ = <T extends Element>(selector: string): T => root.querySelector<T>(selector)!;
   const panel = $<HTMLElement>("[data-atento-panel]"),
+    bar = $<HTMLElement>("[data-atento-barra]"),
     toggle = $<HTMLButtonElement>("[data-atento-abrir]"),
-    switchButton = $<HTMLButtonElement>("[data-atento-switch]"),
+    switches = [...root.querySelectorAll<HTMLButtonElement>("[data-atento-switch]")],
     live = $<HTMLElement>(".fa-vivo"),
     message = $<HTMLElement>(".fa-msg");
   let lastAnnouncement = "",
     lastListSignature = "",
-    saving = false;
+    saving = false,
+    /** The finished result the person already saw (opening the panel): its mark does not show again. */
+    seenFinished = "",
+    messageTimer: ReturnType<typeof setTimeout> | null = null;
 
+  function showMessage(text: string, staysUntilNextTry: boolean): void {
+    if (messageTimer) clearTimeout(messageTimer);
+    messageTimer = null;
+    message.textContent = text;
+    message.hidden = !text;
+    if (text && !staysUntilNextTry) messageTimer = setTimeout(() => showMessage("", true), DOCK_MESSAGE_MS);
+  }
+
+  let current: DockDescription | null = null;
   function paint(dock: DockDescription): void {
+    current = dock;
     root.hidden = !dock.visible;
     if (!dock.visible) return;
     root.dataset.estado = dock.estado;
-    for (const indicator of root.querySelectorAll(".fa-ind")) indicator.textContent = dock.indicador;
-    $(".fa-tit").textContent = dock.destacado ? dock.destacado.titulo : "";
-    $(".fa-sub").textContent = dock.destacado ? dock.destacado.detalle : "";
-    $(".fa-corto span").textContent = dock.corto;
+    root.dataset.ocupado = String(dock.ocupado);
+    if (dock.terminado && isOpen()) seenFinished = dock.terminado.clave; // the person is looking at it
+    if (dock.terminado && dock.terminado.clave !== seenFinished) root.dataset.novedad = dock.terminado.estado;
+    else delete root.dataset.novedad;
+    $(".fa-cab .fa-ind").textContent = dock.indicador;
     toggle.title = dock.destacado
       ? `${dock.destacado.titulo}. ${dock.destacado.detalle}`
       : `${DOCK_TEXTS.nombre}: ${dock.indicador}`;
-    toggle.setAttribute("aria-label", toggle.title); // the same name in every size (with only the light there is no text)
-    switchButton.setAttribute("aria-checked", String(dock.prendido));
-    switchButton.setAttribute("aria-label", dock.prendido ? DOCK_TEXTS.apagar : DOCK_TEXTS.prender);
-    switchButton.disabled = saving;
+    toggle.setAttribute("aria-label", toggle.title);
+    for (const switchButton of switches) {
+      switchButton.setAttribute("aria-checked", String(dock.prendido));
+      switchButton.title = dock.prendido ? DOCK_TEXTS.apagar : DOCK_TEXTS.prender;
+      switchButton.disabled = saving;
+    }
     $(".fa-det").textContent = dock.detalle;
     const listSignature = JSON.stringify(dock.videos);
     if (listSignature !== lastListSignature) {
@@ -146,6 +166,7 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
   function open(): void {
     panel.hidden = false;
     toggle.setAttribute("aria-expanded", "true");
+    if (current) paint(current); // what just finished is seen now: its mark goes
   }
   function close(focusButton = false): void {
     if (!isOpen()) return;
@@ -160,36 +181,37 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
   doc.addEventListener("pointerdown", (event) => {
     if (isOpen() && event.target instanceof Node && !root.contains(event.target)) close();
   });
-  switchButton.addEventListener("click", async () => {
+  async function flipSwitch(switchButton: HTMLButtonElement): Promise<void> {
     const turnOn = switchButton.getAttribute("aria-checked") !== "true";
     saving = true;
-    message.textContent = DOCK_TEXTS.guardando;
+    showMessage(DOCK_TEXTS.guardando, true);
     try {
       const response = await store.setSwitch(turnOn);
-      message.textContent = turnOn ? attentiveTurnedOnMessage(response) : "";
+      showMessage(turnOn ? attentiveTurnedOnMessage(response) : "", false);
     } catch (saveError) {
       console.error(
         `attentive-dock:view no se pudo ${turnOn ? "prender" : "apagar"} Claude atento (PUT /api/atento)`,
         saveError,
       );
-      message.textContent = saveError instanceof Error && saveError.message ? saveError.message : DOCK_TEXTS.noSeGuardo;
+      showMessage(saveError instanceof Error && saveError.message ? saveError.message : DOCK_TEXTS.noSeGuardo, true);
     } finally {
       saving = false;
       repaint();
     }
-  });
+  }
+  for (const switchButton of switches) switchButton.addEventListener("click", () => void flipSwitch(switchButton));
 
   store.subscribe(repaint);
   repaint();
   return {
     root,
+    bar,
     open,
     close,
     liftTo(bottom) {
       root.style.bottom = bottom === null ? "" : `${Math.round(bottom)}px`;
     },
     setSize(size) {
-      root.classList.toggle(DOCK_SIZE_CLASSES.minimo, size === "minimo");
       root.classList.toggle(DOCK_SIZE_CLASSES.luz, size === "luz" || size === "oculto"); // hidden keeps the light's place
       root.classList.toggle(DOCK_SIZE_CLASSES.oculto, size === "oculto");
     },
@@ -198,9 +220,7 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
         ? "oculto"
         : root.classList.contains(DOCK_SIZE_CLASSES.luz)
           ? "luz"
-          : root.classList.contains(DOCK_SIZE_CLASSES.minimo)
-            ? "minimo"
-            : "completo",
+          : "normal",
     isOpen,
   };
 }
