@@ -9,6 +9,7 @@ Run with the kit's Python: python -m unittest discover -s herramientas/tests
 import concurrent.futures
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -143,6 +144,30 @@ class FeliaPromisesTests(unittest.TestCase):
                 self.assertEqual(status, 200)
                 self.assertIn("window.FELIA_LOCAL=1", page)
                 self.assertIn('src="/comun.js"', page)
+
+    def test_review_offers_both_fullscreens_with_their_compiled_script(self):
+        """The review player has two fullscreens, like YouTube: «Llenar la ventana» and the browser's «Pantalla completa».
+        `/v/<id>` serves both buttons and loads `/review-fullscreen.js` (compiled from `web/src`) before its inline script."""
+        vid = self.new_video("Dos pantallas completas")
+        status, _, page = self.server.fetch_text(f"/v/{vid}")
+        self.assertEqual(status, 200, page[:300])
+        for button in ('id="fsWindow"', 'id="fs"'):
+            with self.subTest(button=button):
+                self.assertIn(button, page, f"ERROR: /v/<id> no trae el botón {button}. POR QUÉ: el reproductor ofrece las "
+                                            "dos pantallas completas. CÓMO: revisá la barra #ctl de felia/web/review.html.")
+        script_tag = re.search(r'<script\s+src="/review-fullscreen\.js"></script>', page)   # Vite drops `vite-ignore`
+        self.assertIsNotNone(script_tag, "ERROR: /v/<id> no carga /review-fullscreen.js como script clásico. POR QUÉ: "
+                                         "sin él no hay pantallas completas. CÓMO: <script vite-ignore src=...> en review.html.")
+        self.assertLess(script_tag.start(), page.index("window.installReviewFullscreen("),
+                        "ERROR: review.html usa installReviewFullscreen antes de cargar /review-fullscreen.js. POR QUÉ: el "
+                        "script inline fallaría al leerse. CÓMO: dejá el <script src> antes del <script> inline.")
+
+        status, content_type, fullscreen_script = self.server.fetch_text("/review-fullscreen.js")
+        self.assertEqual(status, 200, "ERROR: /review-fullscreen.js no se sirve. POR QUÉ: sin él los botones de pantalla "
+                                      "completa no andan. CÓMO: registrá classicScript en felia/vite.config.ts.")
+        self.assertIn("javascript", content_type)
+        self.assertNotRegex(fullscreen_script, r"(?m)^\s*(import|export)\b")   # classic, it runs before the inline script
+        self.assertIn("installReviewFullscreen", fullscreen_script)
 
     def test_the_removed_links_and_youtube_features_are_gone(self):
         """Links and YouTube were removed from Felia: their API routes answer 404 and no page offers them."""
