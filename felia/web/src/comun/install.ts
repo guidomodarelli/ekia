@@ -1,9 +1,11 @@
 import {
   VIDEO_ATTENTIVE_TEXTS,
+  busyVideoIds,
   attentiveTurnedOnMessage,
   canAskAttentive,
   describeAttentive,
   describeVideoAttentive,
+  statusLockedText,
 } from "./attentive-status";
 import { escapeHtml } from "./escape-html";
 import { migrateLegacyPreferences } from "./legacy-preferences";
@@ -19,12 +21,15 @@ export type CommonHost = Pick<Window, (typeof STORAGE_NAMES)[number]> & {
   canAskAttentive?: typeof canAskAttentive;
   describeVideoAttentive?: typeof describeVideoAttentive;
   VIDEO_ATTENTIVE_TEXTS?: typeof VIDEO_ATTENTIVE_TEXTS;
+  busyVideoIds?: typeof busyVideoIds;
+  statusLockedText?: typeof statusLockedText;
 };
 
 /**
  * Sets up what every Felia page shares: migrates the `doom_*` preferences to `felia_*` in each storage and puts
  * `escapeHtml` and the «Claude atento» texts (`describeAttentive`, `attentiveTurnedOnMessage`, and per video
- * `canAskAttentive`, `describeVideoAttentive`, `VIDEO_ATTENTIVE_TEXTS`) on the window.
+ * `canAskAttentive`, `describeVideoAttentive`, `VIDEO_ATTENTIVE_TEXTS`, and the status lock `busyVideoIds`,
+ * `statusLockedText`) on the window.
  *
  * If a storage cannot be read (private or blocked mode), the page still works, only without the old preferences: it
  * warns on the console and goes on with the other one.
@@ -45,4 +50,6 @@ export function installCommon(host: CommonHost): void {
   host.canAskAttentive = canAskAttentive;
   host.describeVideoAttentive = describeVideoAttentive;
   host.VIDEO_ATTENTIVE_TEXTS = VIDEO_ATTENTIVE_TEXTS;
+  host.busyVideoIds = busyVideoIds;
+  host.statusLockedText = statusLockedText;
 }

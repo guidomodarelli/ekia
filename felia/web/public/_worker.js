@@ -840,16 +840,27 @@ async function watchPendingJobs(env) {
   return out;
 }
 // 29-11 · each video with Claude atento, the single source the review (/v/<id>) and the library read in GET /api/atento → videos:
-// A.videos = {<vid>: {estado, pedido, tomado, fin, motivo, nueva}} (instants in UTC ISO; nueva = id of the version Claude uploaded).
+// A.videos = {<vid>: {estado, titulo, pedido, tomado, fin, motivo, nueva}} (instants in UTC ISO; nueva = id of the version Claude uploaded;
+// titulo = the video's title when it was asked for, for the floating «Claude atento» button on every page).
 //   pedido     → notifyWatch got that video (Hacer de nuevo or Aprobado, from the review, its status menu or the library)
 //   trabajando → the listener took it (escuchar handed it over) or progreso says Claude is on it (progreso.videos)
 //   listo | no_pudo → progreso with fin (ok false = no_pudo, with its motivo; the watcher also reports a job cut off halfway)
 // Turning the switch off drops the «pedido» ones (nobody will take them). Finished ones show for AT_VIDEO_DONE_MS; at most AT_MAX_VIDEOS.
 const AT_MAX_VIDEOS = 100, AT_VIDEO_DONE_MS = 24 * 3600e3, AT_VIDEO_ID = /^[a-f0-9]{10}$/;
 const isClaudeBusyWith = entry => !!entry && (entry.estado === "pedido" || entry.estado === "trabajando");
-function setVideoStates(A, vids, change) {   // change(previous entry or null, instant ISO) → the new entry
+// 29-11 · while Claude has a video (pedido or trabajando) its status does not change by any path: the review's status menu and the Estudio
+// (PATCH /api/meta), the library's bulk action (POST /api/videos/bulk). 409 with a message for the person; listo or no_pudo unlock it.
+const AT_STATUS_LOCKED = "Claude está corrigiendo este video: esperá a que termine para cambiarle el estado.";
+async function videosClaudeHas(env, vids) { const V = (await readWatchState(env)).A.videos || {}; return vids.filter(v => isClaudeBusyWith(V[v])); }
+async function statusLockedReply(env, vids, busyVids) {   // the 409: one video → the plain message; several → which ones, and that none changed
+  if (vids.length === 1) return json({ error: AT_STATUS_LOCKED, ocupados: busyVids }, 409);
+  const titles = (await Promise.all(busyVids.slice(0, 3).map(v => getMeta(env, v).catch(() => null)))).map((m, i) => `«${String((m && m.title) || busyVids[i]).slice(0, 60)}»`);
+  const more = busyVids.length > 3 ? ` y ${busyVids.length - 3} más` : "";
+  return json({ error: `Claude está corrigiendo ${titles.join(", ")}${more}: esperá a que termine para cambiarles el estado. No cambié ninguno.`, ocupados: busyVids }, 409);
+}
+function setVideoStates(A, vids, change) {   // change(previous entry or null, instant ISO, vid) → the new entry
   const at = new Date().toISOString(), V = { ...(A.videos || {}) };
-  for (const vid of vids) if (AT_VIDEO_ID.test(vid)) V[vid] = change(V[vid] || null, at);
+  for (const vid of vids) if (AT_VIDEO_ID.test(vid)) V[vid] = change(V[vid] || null, at, vid);
   const lastTouched = e => String(e.fin || e.tomado || e.pedido || "");
   A.videos = Object.fromEntries(Object.entries(V).sort((a, b) => lastTouched(b[1]).localeCompare(lastTouched(a[1]))).slice(0, AT_MAX_VIDEOS));
 }
@@ -857,8 +868,9 @@ const visibleVideoStates = (A, nowMs) => Object.fromEntries(Object.entries(A.vid
 function notifyWatch(env, ctx, items) {   // one change (or several) for the listener; with the switch off nothing is recorded
   const l = (Array.isArray(items) ? items : [items]).filter(x => x && AT_CHANGE_LABELS[x.tipo]), ms = Date.now();
   if (!l.length) return null;
-  const p = updateWatchState(env, A => { if (!A.prendido) return false; A.cambios = [...(A.cambios || []), ...l.map((x, i) => ({ ...x, ms: ms + i, titulo: String(x.titulo || "").replace(/\s+/g, " ").slice(0, 120) }))];
-    setVideoStates(A, l.map(x => String(x.vid || "")), (_, at) => ({ estado: "pedido", pedido: at, tomado: null, fin: null, motivo: null, nueva: null })); }).catch(() => null);
+  const changes = l.map((x, i) => ({ ...x, ms: ms + i, titulo: String(x.titulo || "").replace(/\s+/g, " ").slice(0, 120) })), titleOf = Object.fromEntries(changes.map(x => [String(x.vid || ""), x.titulo || null]));
+  const p = updateWatchState(env, A => { if (!A.prendido) return false; A.cambios = [...(A.cambios || []), ...changes];
+    setVideoStates(A, Object.keys(titleOf), (_, at, vid) => ({ estado: "pedido", titulo: titleOf[vid], pedido: at, tomado: null, fin: null, motivo: null, nueva: null })); }).catch(() => null);
   if (ctx && ctx.waitUntil) ctx.waitUntil(p);
   return p;
 }
@@ -1174,6 +1186,7 @@ export default {
       const folder = act === "move" ? (b.value || null) : undefined;
       if (folder && !(await getFolders(env)).some(f => f.id === folder)) return json({ error: "Esa carpeta no existe" }, 400);
       if (act === "status" && b.value && !STATUSES.includes(b.value)) return json({ error: "estado" }, 400);
+      if (act === "status") { const busyVids = await videosClaudeHas(env, vids); if (busyVids.length) return statusLockedReply(env, vids, busyVids); }   // 29-11
       const now = new Date().toISOString(), notices = [];
       await Promise.all(vids.map(async v => {
         let previousValue; const m = await editMeta(env, v, m => { previousValue = m.status;
@@ -1248,6 +1261,7 @@ export default {
         b.status = String(b.status).replace(/_/g, " ").trim().toLowerCase();
         if (!STATUSES.includes(b.status)) return json({ error: `Estado desconocido «${String(b.status).slice(0, 40)}»: puede ser ${STATUSES.join(", ")}` }, 400);
       }
+      if ("status" in b && (await videosClaudeHas(env, [seg[3]])).length) return statusLockedReply(env, [seg[3]], [seg[3]]);   // 29-11: Claude has it
       const skillIsValid = "skill" in b && !!(await skillDisplayName(env, b.skill)), folderIsValid = "folder" in b && !!b.folder && (await getFolders(env)).some(f => f.id === b.folder);
       let previousValue;
       const m = await editMeta(env, seg[3], m => {
