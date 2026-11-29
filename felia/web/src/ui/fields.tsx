@@ -174,21 +174,25 @@ export function Switch({
 /**
  * A range control with one thumb. `onValueChange` gets the number.
  *
- * @param props the value, the range and the accessible name.
+ * @param props the value, the range and the accessible name (`label`, which names the thumb: the `slider` itself).
  * @returns the slider.
  */
 export function Slider({
   value,
   onValueChange,
+  label,
   className,
   ...props
-}: Omit<ComponentProps<typeof ReuiSlider>, "value" | "defaultValue" | "onValueChange"> & {
+}: Omit<ComponentProps<typeof ReuiSlider>, "value" | "defaultValue" | "onValueChange" | "thumbLabel"> & {
   value: number;
   onValueChange?: (value: number) => void;
+  /** What the slider sets, in words: its accessible name. */
+  label?: string;
 }) {
   return (
     <ReuiSlider
       {...props}
+      thumbLabel={label}
       value={[value]}
       onValueChange={(values) => {
         const [next] = values;

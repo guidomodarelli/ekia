@@ -16,6 +16,8 @@
  *   375 for the phone and fire `resize`) and `false` for anything else.
  * - `hasPointerCapture`, `releasePointerCapture`, `scrollIntoView`: Radix's menus and sliders call them; jsdom has none.
  *   They do nothing (there is no pointer nor layout).
+ * - `ResizeObserver`: Radix's slider measures its thumb with one (Chromium and WebKit have it). The stand-in never
+ *   reports a size (there is no layout), so the thumb keeps the position its value gives.
  *
  * Test files that run in Node (`@vitest-environment node`) have no `document` and skip it.
  */
@@ -65,4 +67,10 @@ if (typeof window !== "undefined") {
   elementPrototype.releasePointerCapture ??= () => undefined;
   elementPrototype.setPointerCapture ??= () => undefined;
   elementPrototype.scrollIntoView ??= () => undefined;
+
+  window.ResizeObserver ??= class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  };
 }
