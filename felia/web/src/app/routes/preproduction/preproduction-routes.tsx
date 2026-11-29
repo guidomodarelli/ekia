@@ -1,5 +1,5 @@
 /** `/preproduction`: Guiones. The open script goes in the hash (`#/g/<id>`), as the old page and `preproduction.py open`. */
-import { createRoute } from "@tanstack/solid-router";
+import { createRoute } from "@tanstack/react-router";
 import { rootRoute } from "../root.tsx";
 import { PreproductionPage } from "./preproduction-page.tsx";
 

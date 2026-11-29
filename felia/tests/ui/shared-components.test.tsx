@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button, IconButton } from "../../web/src/ui/button.tsx";
 import { ConfirmProvider, useConfirm } from "../../web/src/ui/confirm-dialog.tsx";
 import { Dialog } from "../../web/src/ui/dialog.tsx";
-import { AutoGrowTextarea, SelectField, Switch } from "../../web/src/ui/fields.tsx";
+import { AutoGrowTextarea, SelectField, Slider, Switch } from "../../web/src/ui/fields.tsx";
 import { Notice } from "../../web/src/ui/notice.tsx";
 import { Toaster, notify } from "../../web/src/ui/toaster.tsx";
 import { TooltipProvider } from "../../web/src/ui/tooltip.tsx";
@@ -219,5 +219,14 @@ describe("form fields", () => {
     expect(control.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(control);
     expect(control.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("the slider is named by its label and hands over the number the keyboard moves it to", () => {
+    const chosen: number[] = [];
+    render(<Slider label="Segundos" min={15} max={90} value={30} onValueChange={(value) => chosen.push(value)} />);
+    const thumb = screen.getByRole("slider", { name: "Segundos" });
+    expect(thumb.getAttribute("aria-valuenow")).toBe("30");
+    fireEvent.keyDown(thumb, { key: "ArrowRight" });
+    expect(chosen).toEqual([31]);
   });
 });

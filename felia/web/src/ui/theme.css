@@ -124,6 +124,16 @@
   --color-gold-track: var(--gold-track);
   --color-gold-fill: var(--gold-fill);
 
+  /* The dark full-screen readers (Guiones' «Leer mientras grabo»): the night, its lines and its green and red */
+  --color-night: var(--night);
+  --color-night-raised: var(--night-raised);
+  --color-night-rule: var(--night-rule);
+  --color-night-line: var(--night-line);
+  --color-night-dim: var(--night-dim);
+  --color-night-soft: var(--night-soft);
+  --color-night-good: var(--night-good);
+  --color-night-miss: var(--night-miss);
+
   /* The four review statuses: the dot, and the chip's background and text */
   --color-status-review: var(--status-review);
   --color-status-review-soft: var(--status-review-soft);
@@ -252,6 +262,15 @@
   --gold-strong: #c9961e;
   --gold-track: #f3e4b8;
   --gold-fill: #d9a21b;
+
+  --night: #0c0c0d;
+  --night-raised: #17161b;
+  --night-rule: #222127;
+  --night-line: #34333c;
+  --night-dim: #4e4d59;
+  --night-soft: #b9b8c9;
+  --night-good: #7fd17a;
+  --night-miss: #f28b82;
 
   --status-review: #f59e0b;
   --status-review-soft: #fef3c7;
