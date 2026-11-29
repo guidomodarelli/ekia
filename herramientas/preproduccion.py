@@ -90,7 +90,7 @@ def free_id():
 
 
 def link(gid=None):
-    return f"{felia.BASE}/preproduccion" + (f"#/g/{gid}" if gid else "")
+    return f"{felia.BASE}/preproduction" + (f"#/g/{gid}" if gid else "")
 
 
 def read_json(path):

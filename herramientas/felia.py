@@ -543,7 +543,7 @@ def wait_for_status(statuses, from_now=True, interval=10):
             s = p.get("estado")
             if s in studio_statuses and previous_studio.get(p["id"]) != s:
                 print(json.dumps({"pieza": p["id"], "estado": s.replace("_", " "), "tipo": p.get("tipo"), "titulo": p.get("titulo"),
-                                  "link": f"{BASE}/estudio#/pieza/{p['id']}",
+                                  "link": f"{BASE}/studio#/pieza/{p['id']}",
                                   "siguiente": f"estudio.py ver {p['id']} y después estudio.py version {p['id']} <config>"}, ensure_ascii=False), flush=True)
                 return
             previous_studio[p["id"]] = s

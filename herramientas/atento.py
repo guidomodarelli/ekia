@@ -361,7 +361,7 @@ def project_name(f, board):
 def link_for(f, t):
     base, saas = f["felia"].rstrip("/"), f.get("tipo") == "saas"
     if t.get("tablero"):
-        return f"{base}{'/app' if saas else ''}/escala?p={t['tablero']}"
+        return f"{base}{'/app/escala' if saas else '/scale'}?p={t['tablero']}"   # the online Felia still serves /app/escala
     if saas and len(t.get("videos") or []) == 1:
         return f"{base}/v/{t['videos'][0]}"
     return base + ("/app" if saas else "/")

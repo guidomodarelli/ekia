@@ -161,7 +161,7 @@ def upload_plan(plan):
             f.setdefault("dur", 0)
             f.setdefault("mini", "")
     felia.request("PUT", f"/api/escala/{E['id']}", E)
-    print(f"✔ Tablero listo con {len(E['videos'])} videos: {felia.BASE}/escala")
+    print(f"✔ Tablero listo con {len(E['videos'])} videos: {felia.BASE}/scale")
 
 
 def recipe_pieces(E, v, winner):
@@ -461,7 +461,7 @@ def build_sheet(vids, tid, name, folder_name="", kind="Reel", script_id=""):
             E["pedido"] = {**A["pedido"], "estado": "listo", "listo": time.strftime("%Y-%m-%dT%H:%M:%S")}
     felia.request("PUT", f"/api/escala/{tid}", E)
     print(f"✔ Ficha lista: {len(parts)} piezas ({', '.join(p['id'] for p in parts)}) y {len(videos)} versiones en el tablero «{name}»")
-    print(f"  {felia.BASE}/escala (elegí «{name}»)")
+    print(f"  {felia.BASE}/scale (elegí «{name}»)")
     for p in parts:
         print(f"  {p['id']:7s} {p['d']:5.1f} s  {p['texto'][:90]}")
 
@@ -1042,7 +1042,7 @@ def build_trimmed_raw(tid, json_path):
     if isinstance(A.get("pedido"), dict):
         E["pedido"] = {**A["pedido"], "estado": "listo", "listo": time.strftime("%Y-%m-%dT%H:%M:%S")}
     felia.request("PUT", f"/api/escala/{tid}", E)
-    print(f"✔ Crudo cortado: {output}\n  En Felia: {felia.BASE}/v/{vid} · la ficha quedó en {felia.BASE}/escala (proyecto «{name}»)")
+    print(f"✔ Crudo cortado: {output}\n  En Felia: {felia.BASE}/v/{vid} · la ficha quedó en {felia.BASE}/scale (proyecto «{name}»)")
     for p in parts:
         print(f"  {p['id']:5s} {p['d']:5.1f} s  {p['texto'][:90]}")
     if A.get("modo") == "estilo" and A.get("estilo"):   # «Editado»: also one video per hook with that style

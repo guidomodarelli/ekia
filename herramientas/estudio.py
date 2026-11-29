@@ -1,7 +1,7 @@
 """El Estudio de Felia: historias y carruseles que se revisan placa por placa. Lo usa la skill carruseles-e-historias.
 
   python estudio.py nueva config.json --titulo "Historias del martes" [--tema "de qué trata"] [--subtipo educativo|podcast|inspirado]
-      Dibuja las placas con placas.py (el mismo config), las sube a Felia y crea la pieza en el Estudio (página /estudio).
+      Dibuja las placas con placas.py (el mismo config), las sube a Felia y crea la pieza en el Estudio (página /studio).
       La página la abre sola. Dice el id de la pieza (e + 10 letras) y el link.
   python estudio.py version <eid> config.json --cambio "Placa 2 más corta" [--resolver todos|ninguno|cid,cid]
       Versión nueva de una pieza (por ejemplo después de "Hacer de nuevo"): la dibuja, la sube y la deja en "Revisar".
@@ -146,7 +146,7 @@ def _save_config(eid, version, C):
 
 
 def link(eid):
-    return f"{felia.BASE}/estudio#/pieza/{eid}"
+    return f"{felia.BASE}/studio#/pieza/{eid}"
 
 
 def new_piece(a):

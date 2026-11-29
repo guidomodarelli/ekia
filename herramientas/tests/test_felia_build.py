@@ -57,8 +57,8 @@ class SyncOutputTests(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.served, "viejo")))
 
     def test_the_server_goes_last_in_the_sources_too(self):
-        self.assertEqual(felia_build.order_for_copy(["public/_worker.js", "ver.html", "public/app.js"]),
-                         ["public/app.js", "ver.html", "public/_worker.js"])
+        self.assertEqual(felia_build.order_for_copy(["public/_worker.js", "review.html", "public/app.js"]),
+                         ["public/app.js", "review.html", "public/_worker.js"])
 
 
 @unittest.skipIf(felia_build.vite_missing_reason(), felia_build.vite_missing_reason() or "")
