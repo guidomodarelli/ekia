@@ -141,66 +141,6 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
-  /*
-   * TEMPORAL: lo borra la tanda final. Felia's old palette, by name (`bg-paper`, `text-ink`, `border-line`,
-   * `bg-status-review`…), as aliases of ReUI's tokens so every page already looks like ReUI while each area moves its
-   * classes to the tokens above. Do not use these names in new code.
-   */
-  --color-ink: var(--foreground);
-  --color-ink-soft: var(--muted-foreground);
-  --color-ink-mute: var(--muted-foreground);
-  --color-ink-faint: color-mix(in oklab, var(--muted-foreground) 65%, var(--background));
-  --color-paper: var(--background);
-  --color-line: var(--border);
-  --color-line-soft: var(--border);
-  --color-line-strong: var(--input);
-  --color-chip: var(--muted);
-  --color-brand: var(--primary);
-  --color-brand-strong: color-mix(in oklab, var(--primary) 85%, black);
-  --color-brand-soft: color-mix(in oklab, var(--primary) 10%, transparent);
-  --color-record: var(--destructive);
-  /* TEMPORAL: «pedirle a Claude» → warning */
-  --color-gold-line: var(--warning);
-  --color-gold-line-soft: color-mix(in oklab, var(--warning) 30%, transparent);
-  --color-gold-from: color-mix(in oklab, var(--warning) 4%, transparent);
-  --color-gold-to: color-mix(in oklab, var(--warning) 10%, transparent);
-  --color-gold-ink: var(--warning-foreground);
-  --color-gold-deep: var(--warning-foreground);
-  --color-gold-icon: var(--warning);
-  --color-gold-strong: var(--warning);
-  --color-gold-track: color-mix(in oklab, var(--warning) 20%, transparent);
-  --color-gold-fill: var(--warning);
-  /* TEMPORAL: the dark stage → ReUI's dark tokens (the values of `.dark` below; the area's tanda puts `dark` on the
-     container and uses `bg-background`, `text-foreground`…) */
-  --color-stage: var(--stage);
-  --color-stage-raised: var(--stage-raised);
-  --color-stage-high: var(--stage-high);
-  --color-stage-line: var(--stage-line);
-  --color-on-stage: var(--on-stage);
-  --color-on-stage-soft: var(--on-stage-soft);
-  --color-on-stage-mute: var(--on-stage-mute);
-  --color-on-stage-faint: var(--on-stage-faint);
-  --color-stage-accent: var(--primary);
-  --color-stage-good: var(--color-emerald-500);
-  --color-stage-miss: var(--stage-miss);
-  /* TEMPORAL: the review statuses → review warning, redo info, rejected destructive, approved success */
-  --color-status-review: var(--warning);
-  --color-status-review-soft: color-mix(in oklab, var(--warning) 10%, transparent);
-  --color-status-review-foreground: var(--warning-foreground);
-  --color-status-redo: var(--info);
-  --color-status-redo-soft: color-mix(in oklab, var(--info) 10%, transparent);
-  --color-status-redo-foreground: var(--info-foreground);
-  --color-status-rejected: var(--destructive);
-  --color-status-rejected-soft: color-mix(in oklab, var(--destructive) 10%, transparent);
-  --color-status-rejected-foreground: var(--destructive-foreground);
-  --color-status-approved: var(--success);
-  --color-status-approved-soft: color-mix(in oklab, var(--success) 10%, transparent);
-  --color-status-approved-foreground: var(--success-foreground);
-  --color-status-none: var(--muted-foreground);
-  /* TEMPORAL: the Estudio's two kinds of piece → info (violet-500) and primary */
-  --color-kind-stories: var(--info);
-  --color-kind-carousel: var(--primary);
-
   /* A status light that pulses (Claude asked or working): a ring of its own color (`text-*`) that grows and fades */
   --animate-light-pulse: light-pulse 2s ease-out infinite;
   @keyframes light-pulse {
@@ -294,29 +234,6 @@
   --invert-foreground: var(--color-zinc-50);
 
   /*
-   * TEMPORAL: lo borra la tanda final. The dark stage's values (ReUI's dark tokens of `.dark`, fixed here so
-   * `bg-stage` stays dark on a light page) and the old raw names a few pages still read in an inline style
-   * (`var(--ink)`, `var(--paper)`…).
-   */
-  --stage: oklch(0.145 0 0);
-  --stage-raised: oklch(0.205 0 0);
-  --stage-high: oklch(0.269 0 0);
-  --stage-line: oklch(1 0 0 / 10%);
-  --on-stage: oklch(0.985 0 0);
-  --on-stage-soft: oklch(0.708 0 0);
-  --on-stage-mute: oklch(0.708 0 0);
-  --on-stage-faint: oklch(0.556 0 0);
-  --stage-miss: oklch(0.704 0.191 22.216);
-  --stage-accent: var(--primary);
-  --ink: var(--foreground);
-  --paper: var(--background);
-  --line: var(--border);
-  --brand: var(--primary);
-  --gold-line: var(--warning);
-  --kind-stories: var(--info);
-  --kind-carousel: var(--primary);
-
-  /*
    * The shared layer scale (AGENTS.md, «Librería de componentes»): nothing else in Felia sets its own z-index for
    * something that floats. Page content stays under 10; the «Claude atento» button sits under the bars that rise over
    * it; dialogs above it; popovers, menus and tooltips above dialogs (a menu opened from a dialog must show); toasts
@@ -379,13 +296,11 @@
 }
 
 /*
- * Felia's motions, as Tailwind animations (`animate-gold-shine`, `motion-reduce:animate-none` next to each): the
- * shine that passes over what asks Claude, a dot that beats while something is on its way, the glow of «Renderizando»,
+ * Felia's motions, as Tailwind animations (`animate-beat`, `motion-reduce:animate-none` next to each): a dot that beats while something is on its way, the glow of «Renderizando»,
  * the mascot's jump and the bar that sways while a request goes to Claude, a row that arrives, a line that nudges when
  * added, the placeholder shimmer while loading, and the ▶/❚❚ flash over a video.
  */
 @theme inline {
-  --animate-gold-shine: gold-shine 3.2s ease-in-out infinite;
   --animate-beat: beat 1.2s ease-in-out infinite;
   --animate-gold-glow: gold-glow 1.8s ease-in-out infinite;
   --animate-mascot-jump: mascot-jump 0.42s ease-in-out infinite alternate;
@@ -395,15 +310,6 @@
   --animate-shimmer: shimmer 1.2s infinite;
   --animate-flash: flash 0.7s ease-out forwards;
 
-  @keyframes gold-shine {
-    0% {
-      left: -45%;
-    }
-    45%,
-    100% {
-      left: 120%;
-    }
-  }
   @keyframes beat {
     50% {
       opacity: 0.35;

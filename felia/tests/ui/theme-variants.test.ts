@@ -152,34 +152,79 @@ describe("the theme's colors", () => {
   });
 });
 
-/** A color utility's prefix (`bg-`, `border-l-`…), to read the token it names. */
-const COLOR_PREFIX =
-  /^(?:bg|text|border(?:-[trblxy])?|outline|ring|fill|stroke|from|via|to|decoration|caret|accent|divide|placeholder)-/;
+/** The colors the theme itself defines (`--color-<name>` in theme.css): ReUI's tokens, nothing of Tailwind's palette. */
+function themeColors(): Set<string> {
+  const theme = readFileSync(THEME_FILE, "utf8");
+  return new Set([...theme.matchAll(/--color-([a-z0-9-]+):/g)].map((match) => match[1]!));
+}
+
+/** The app's own code (`app/`, `ui/` but not ReUI's `ui/reui/`), `.ts` and `.tsx`: where its classes are written. */
+function appSourceFiles(): { file: string; text: string }[] {
+  const files: { file: string; text: string }[] = [];
+  for (const dir of SOURCE_DIRS)
+    for (const file of readdirSync(dir, { recursive: true }) as string[])
+      if (/\.tsx?$/.test(file) && !file.split(/[\\/]/).includes("reui"))
+        files.push({
+          file: path.relative(path.join(FELIA_DIR, "web", "src"), path.join(dir, file)),
+          text: readFileSync(path.join(dir, file), "utf8"),
+        });
+  return files;
+}
 
 /**
- * Felia's old palette: in `theme.css` only as temporary aliases of ReUI's tokens, while each area of pages moves to
- * ReUI's names.
+ * The rule Tailwind wrote for one class (`.bg-primary\/10 { … }`), out of the whole stylesheet `build()` returns (which
+ * also carries the theme's variables).
+ *
+ * @param css what `compiler.build([className])` returned.
+ * @param className the class.
+ * @returns the rule's text, or "" if the class writes none.
  */
-const OLD_PALETTE = /^(?:ink|paper|line|brand|chip|record|gold|stage|on-stage|status|kind)(?:-|\/|$)/;
+function utilityRule(css: string, className: string): string {
+  const selector = "." + className.replace(/[/:.[\]#%()]/g, (character) => `\\${character}`) + " {";
+  const start = css.indexOf(selector);
+  if (start === -1) return "";
+  let depth = 0;
+  for (let index = css.indexOf("{", start); index < css.length; index += 1) {
+    if (css[index] === "{") depth += 1;
+    else if (css[index] === "}" && --depth === 0) return css.slice(start, index + 1);
+  }
+  return css.slice(start);
+}
 
-describe("the shared components' colors", () => {
-  it("use ReUI's tokens only, never Felia's old palette", () => {
-    const sharedDir = path.join(FELIA_DIR, "web", "src", "ui");
-    const files = readdirSync(sharedDir).filter((file) => file.endsWith(".tsx"));
+/** A color written by hand inside a class (`bg-[#fff]`, `border-[#e4e3ee]`). */
+const HAND_COLOR_CLASS =
+  /(?<![\w-])(?:bg|text|border(?:-[trblxy])?|ring|fill|stroke|from|via|to|outline|decoration|shadow)-\[#[0-9a-fA-F]{3,8}\]/g;
+
+describe("the app's colors", () => {
+  it("come only from ReUI's tokens in the theme (no bg-white, no Tailwind palette, no color by hand)", async () => {
+    const compiler = await compile(readFileSync(THEME_FILE, "utf8"), {
+      base: path.dirname(THEME_FILE),
+      loadStylesheet,
+    });
+    const own = themeColors();
     const problems: string[] = [];
-    for (const file of files) {
-      const text = readFileSync(path.join(sharedDir, file), "utf8");
+    const seen = new Set<string>();
+    for (const { file, text } of appSourceFiles()) {
       for (const match of text.matchAll(COLOR_CLASS)) {
-        const token = match[0].replace(COLOR_PREFIX, "");
-        if (OLD_PALETTE.test(token))
+        if (seen.has(match[0]) || PROPERTY_NAMES.has(match[0])) continue;
+        seen.add(match[0]);
+        const foreign = [...utilityRule(compiler.build([match[0]]), match[0]).matchAll(/var\(--color-([a-z0-9-]+)/g)]
+          .map((found) => found[1]!)
+          .filter((name) => !own.has(name));
+        if (foreign.length)
           problems.push(
-            `ERROR: ${match[0]} (web/src/ui/${file}) usa la paleta vieja de Felia. POR QUÉ: los componentes ` +
-              "compartidos son ReUI tal cual y la paleta vieja es solo un alias temporal en theme.css: un componente " +
-              "que la usa vuelve a sobreescribir el look de ReUI y se rompe cuando se borren los alias. CÓMO: usá el " +
-              "token de ReUI (text-foreground, text-muted-foreground, border-border, bg-primary, bg-warning…) o, " +
-              "mejor, sacá la clase y dejá el estilo de ReUI.",
+            `ERROR: ${match[0]} (web/src/${file}) usa un color que no es un token de ReUI (--color-${foreign[0]}). ` +
+              "POR QUÉ: Felia sigue el tema de ReUI tal cual (Guido, 29/11/2026): un color de la paleta de Tailwind " +
+              "o bg-white/text-white no sigue el tema ni el modo oscuro del escenario. CÓMO: usá el token de ReUI " +
+              "de web/src/ui/theme.css (bg-background, text-foreground, text-muted-foreground, border-border, " +
+              "bg-primary, bg-muted, warning, success, destructive, info…).",
           );
       }
+      for (const match of text.matchAll(HAND_COLOR_CLASS))
+        problems.push(
+          `ERROR: ${match[0]} (web/src/${file}) escribe un color a mano. POR QUÉ: Felia usa solo los tokens de ReUI. ` +
+            "CÓMO: reemplazalo por el token de web/src/ui/theme.css que corresponda.",
+        );
     }
     expect(problems).toEqual([]);
   });
