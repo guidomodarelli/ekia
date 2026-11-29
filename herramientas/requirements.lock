@@ -1,0 +1,47 @@
+# Versiones exactas de todo lo que tiene instalado el Python del kit (python/), incluidas las dependencias
+# indirectas. Lo generó uv pip freeze. Para dejar el entorno igual:
+#   uv/uv.exe pip sync --python python/Scripts/python.exe herramientas/requirements.lock
+# Al sumar o cambiar un paquete: editá requirements.txt (o brand/requirements.txt), instalalo y volvé a generar este archivo.
+backports-tarfile==1.2.0
+brotli==1.2.1
+certifi==2026.11.20
+charset-normalizer==3.5.3
+docutils==0.23
+filelock==4.3.1
+flatbuffers==25.12.19
+fonttools==4.60.1
+id==1.6.1
+idna==3.20
+imageio-ffmpeg==0.6.0
+importlib-metadata==10.2.0
+jaraco-classes==3.4.0
+jaraco-context==6.1.2
+jaraco-functools==4.6.0
+keyring==25.7.0
+lazy-importer==0.1.0
+markdown-it-py==4.3.0
+mdurl==0.1.2
+more-itertools==11.2.1
+msvc-runtime==14.44.35112
+nh3==0.3.8
+numpy==2.4.6
+onnxruntime==1.31.1
+packaging==26.4
+pillow==12.3.0
+progress==1.6.1
+protobuf==7.36.2
+pygments==2.21.0
+pywin32-ctypes==0.2.3
+readme-renderer==46.0
+requests==2.34.2
+requests-toolbelt==1.0.0
+rfc3986==2.0.0
+rich==15.0.0
+segno==1.6.6
+sherpa-onnx==1.13.8
+sherpa-onnx-core==1.13.8
+static-ffmpeg==3.0
+twine==7.0.0
+uharfbuzz==0.53.2
+urllib3==2.8.0
+zipp==4.1.2
