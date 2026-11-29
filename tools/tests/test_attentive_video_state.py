@@ -157,6 +157,77 @@ class AttentiveVideoStateTests(unittest.TestCase):
         self.assert_state(single, "pedido")
         self.assert_state(bulk, "pedido")
 
+    # ---- 29-11 · while Claude has a video (pedido or trabajando) its status cannot change, by any path ----
+    def status_of(self, vid):
+        status, meta = self.server.request("GET", f"/api/meta/{vid}")
+        self.assertEqual(status, 200, meta)
+        return meta.get("status")
+
+    def assert_status_locked(self, vid, step):
+        """Every path that changes a video's status answers 409 with a message for the person and changes nothing."""
+        attempts = {
+            "el menú de estado (PATCH /api/meta)": ("PATCH", f"/api/meta/{vid}", {"status": "aprobado"}),
+            "el Estudio (PATCH /api/meta con hacer_de_nuevo)": ("PATCH", f"/api/meta/{vid}", {"status": "hacer_de_nuevo"}),
+            "sin estado (PATCH /api/meta con status null)": ("PATCH", f"/api/meta/{vid}", {"status": None, "title": "Otro título"}),
+            "la acción masiva (POST /api/videos/bulk)": ("POST", "/api/videos/bulk", {"vids": [vid], "action": "status", "value": "rechazado"}),
+        }
+        for path_name, (method, path, body) in attempts.items():
+            status, answer = self.server.request(method, path, body)
+            self.assertEqual(status, 409, f"ERROR: con el video «{step}» en Claude atento, {path_name} respondió {status} "
+                             f"({answer}). POR QUÉ: si el estado cambia mientras Claude lo corrige, la persona pierde de vista "
+                             "qué está pasando y Claude sube una versión sobre un pedido que ya no existe. CÓMO: rechazá con 409 "
+                             "los cambios de status de un video con isClaudeBusyWith en felia/web/public/_worker.js.")
+            self.assertIn("Claude está corrigiendo", answer["error"], f"ERROR: el 409 de {path_name} no le dice a la persona "
+                          "por qué. POR QUÉ: la página muestra ese texto. CÓMO: usá el mensaje de bloqueo de _worker.js.")
+        self.assertEqual(self.status_of(vid), "hacer de nuevo", "ERROR: un cambio rechazado igual tocó el estado. POR QUÉ: "
+                         "el 409 tiene que ser todo o nada. CÓMO: chequeá el bloqueo antes de editMeta en _worker.js.")
+        _, meta = self.server.request("GET", f"/api/meta/{vid}")
+        self.assertNotEqual(meta["title"], "Otro título", "ERROR: el PATCH rechazado cambió el título igual. POR QUÉ: un "
+                            "409 no aplica nada. CÓMO: rechazá antes de editMeta en /api/meta (_worker.js).")
+
+    def test_the_status_of_a_video_claude_has_is_locked_until_it_finishes(self):
+        vid = self.new_video("Reel con Claude")
+        self.ask_redo(vid)
+        self.assert_status_locked(vid, "pedido")
+        self.watcher_listens()
+        self.assert_state(vid, "trabajando")
+        self.assert_status_locked(vid, "trabajando")
+
+        status, body = self.server.request("PATCH", f"/api/meta/{vid}", {"title": "Reel con Claude (renombrado)"})
+        self.assertEqual(status, 200, f"ERROR: con Claude trabajando no se pudo cambiar el título ({body}). POR QUÉ: el "
+                         "bloqueo es solo del estado. CÓMO: bloqueá solo cuando el pedido trae status en /api/meta.")
+
+        self.watcher_reports({"que": "Hacer de nuevo", "pasos": [], "videos": [vid], "fin": 1, "ok": True})
+        self.assert_state(vid, "listo")
+        status, body = self.server.request("PATCH", f"/api/meta/{vid}", {"status": "aprobado"})
+        self.assertEqual(status, 200, f"ERROR: con Claude ya listo el estado sigue bloqueado ({body}). POR QUÉ: cuando "
+                         "termina se puede cambiar de nuevo. CÓMO: isClaudeBusyWith es solo pedido o trabajando.")
+        self.assertEqual(self.status_of(vid), "aprobado")
+
+    def test_after_claude_could_not_the_status_can_change_again(self):
+        vid = self.new_video("Reel que Claude no pudo")
+        self.ask_redo(vid)
+        self.watcher_listens()
+        self.watcher_reports({"que": "Hacer de nuevo", "pasos": [], "videos": [vid], "fin": 1, "ok": False, "motivo": "Sin comentarios"})
+        self.assert_state(vid, "no_pudo")
+        status, body = self.server.request("POST", "/api/videos/bulk", {"vids": [vid], "action": "status", "value": "revisar"})
+        self.assertEqual(status, 200, body)
+        self.assertEqual(self.status_of(vid), "revisar")
+
+    def test_a_bulk_change_with_one_video_claude_has_changes_none(self):
+        busy, free = self.new_video("Reel ocupado"), self.new_video("Reel libre")
+        self.ask_redo(busy)
+        status, body = self.server.request("POST", "/api/videos/bulk", {"vids": [free, busy], "action": "status", "value": "aprobado"})
+        self.assertEqual(status, 409, body)
+        self.assertEqual(body.get("ocupados"), [busy], "ERROR: el 409 de la acción masiva no dice qué videos tiene Claude. "
+                         "POR QUÉ: la biblioteca los nombra. CÓMO: devolvé ocupados: [vid] en /api/videos/bulk (_worker.js).")
+        self.assertIn("Reel ocupado", body["error"])
+        self.assertIsNone(self.status_of(free), "ERROR: la acción masiva rechazada cambió igual otro video. POR QUÉ: la "
+                          "persona lee «no cambié ninguno». CÓMO: chequeá todos antes de editar en /api/videos/bulk.")
+        status, body = self.server.request("POST", "/api/videos/bulk", {"vids": [free, busy], "action": "pin"})
+        self.assertEqual(status, 200, "ERROR: fijar un video que Claude tiene quedó bloqueado. POR QUÉ: solo el estado se "
+                         f"bloquea ({body}). CÓMO: el chequeo va solo con action status.")
+
     def test_unknown_video_is_rejected(self):
         status, body = self.ask_redo("0000000000")
         self.assertEqual(status, 404, body)
