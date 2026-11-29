@@ -56,6 +56,12 @@ class SyncOutputTests(unittest.TestCase):
         self.assertEqual(os.path.getmtime(unchanged), 1_000_000_000)   # an unchanged file is not rewritten
         self.assertFalse(os.path.exists(os.path.join(self.served, "viejo")))
 
+    def test_the_list_of_app_routes_goes_with_the_server(self):
+        """The server imports app-routes.json and wrangler rebuilds it as soon as it changes: if it arrived before the
+        app's new files, Felia would serve the app on a route for a moment without its script."""
+        self.assertEqual(felia_build.order_for_copy(["app-routes.json", "felia-app/felia-app.js", "_worker.js", "index.html"]),
+                         ["felia-app/felia-app.js", "index.html", "_worker.js", "app-routes.json"])
+
     def test_the_server_goes_last_in_the_sources_too(self):
         self.assertEqual(felia_build.order_for_copy(["public/_worker.js", "review.html", "public/app.js"]),
                          ["public/app.js", "review.html", "public/_worker.js"])
@@ -77,7 +83,7 @@ class ViteBuildTests(unittest.TestCase):
             self.assertIn(page, result["changed"])
         with open(os.path.join(ff.FELIA_WEB, "public", "_worker.js"), "rb") as source, open(os.path.join(out_dir, "_worker.js"), "rb") as built:
             self.assertEqual(built.read(), source.read())
-        self.assertEqual(result["changed"][-1], "_worker.js")
+        self.assertEqual(result["changed"][-2:], ["_worker.js", "app-routes.json"])   # the server and what it imports, last
         self.assertIn("comun.js", result["changed"])
         review_page = read(out_dir, "review.html")
         for marker in ("{{TITLE}}", "{{VID}}", "{{ORIGIN}}", "{{AR}}"):
@@ -101,7 +107,7 @@ class ViteBuildTests(unittest.TestCase):
         self.assertIn("felia-app/felia-app.js", result["changed"])
         self.assertTrue(any(path.startswith("felia-app/") and path.endswith(".css") for path in result["changed"]),
                         result["changed"])
-        self.assertEqual(result["changed"][-1], "_worker.js")
+        self.assertEqual(result["changed"][-2:], ["_worker.js", "app-routes.json"])   # the server and what it imports, last
         self.assertFalse(os.path.exists(os.path.join(out_dir, "assets")))
 
     def test_builds_the_solid_app_from_a_copy_outside_felia(self):
