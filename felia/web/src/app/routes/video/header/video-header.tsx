@@ -129,38 +129,33 @@ export function VideoHeader() {
   const downloadHidden = !review.isOwner && !settings.dl;
 
   return (
-    <header className="sticky top-0 z-(--layer-bar) border-b border-line bg-paper/90 backdrop-blur-sm">
+    <header className="sticky top-0 z-(--layer-bar) border-b bg-background/90 backdrop-blur-sm">
       <div className="mx-auto flex max-w-[1500px] items-center gap-1.5 px-4 py-3 min-[381px]:gap-2 sm:px-8">
         {review.isOwner ? <SidebarToggle /> : null}
         <Link to="/" className="mr-auto flex items-center" aria-label="Biblioteca">
           <img src="/logo.svg" alt="felia" className="h-5 w-auto min-[381px]:h-6" />
         </Link>
         {downloadHidden ? null : (
-          <Button variant="outline" asChild className="px-2.5 min-[381px]:px-4">
+          <Button variant="outline" asChild>
             <a
               href={`/raw/${review.vid}?download=1`}
               title={review.isOwner && !settings.dl ? "Descargar (oculto para los demás)" : undefined}
               className="no-underline"
             >
-              <Download aria-hidden="true" className="size-4" />
+              <Download aria-hidden="true" />
               <span className="hidden sm:inline">Descargar</span>
               <span className="sr-only sm:hidden">Descargar el video</span>
             </a>
           </Button>
         )}
-        <Button variant="default" className="px-2.5 whitespace-nowrap min-[381px]:px-4" onClick={copyLink}>
-          <LinkIcon aria-hidden="true" className="size-4" />
+        <Button variant="default" onClick={copyLink}>
+          <LinkIcon aria-hidden="true" />
           Copiar link
         </Button>
         {review.isOwner ? (
           <Menu onOpenChange={(open) => (open ? revealSoon() : undefined)}>
             <MenuTrigger asChild>
-              <IconButton
-                variant="outline"
-                label="Más opciones"
-                noTooltip
-                icon={<Ellipsis className="size-[18px]" />}
-              />
+              <IconButton variant="outline" label="Más opciones" noTooltip icon={<Ellipsis />} />
             </MenuTrigger>
             <MenuContent align="end" className="min-w-60">
               <MenuItem onSelect={() => void showInFolder()}>
@@ -175,10 +170,12 @@ export function VideoHeader() {
           </Menu>
         ) : null}
       </div>
+      {/* one notice that changes in place while the folder is looked for (a toast per step would pile up): it floats,
+          so it has the surface of ReUI's toasts */}
       {revealNotice ? (
         <div
           role="status"
-          className="fixed bottom-[calc(80px+env(safe-area-inset-bottom,0px))] left-1/2 z-(--layer-notice) max-w-[calc(100vw-32px)] -translate-x-1/2 rounded-lg bg-ink px-4 py-2.5 text-center text-sm leading-snug text-paper shadow-[0_24px_60px_-12px_rgba(18,18,21,0.28)]"
+          className="fixed bottom-[calc(80px+env(safe-area-inset-bottom,0px))] left-1/2 z-(--layer-notice) max-w-[calc(100vw-32px)] -translate-x-1/2 rounded-lg border bg-popover px-4 py-2.5 text-center text-sm leading-snug text-popover-foreground shadow-lg"
         >
           {revealNotice}
         </div>

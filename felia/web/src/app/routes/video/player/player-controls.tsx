@@ -2,7 +2,12 @@
  * The YouTube-style controls over the bottom of the video: the timeline (with each comment as a little bubble in its
  * author's color, a strip for a range, the frame under the mouse), play, the time, the volume that unfolds, the speed
  * menu and the two fullscreens. While a control is in use it carries `data-busy`, so the controls do not hide. They
- * float over the video, so they carry their own dark gradient and menus.
+ * float over the video, on the player's dark tokens (the player carries the `dark` class), with a gradient of its
+ * background under them.
+ *
+ * The hover labels and the speed menu live inside the player, not in the shared tooltip and menu: those float in a
+ * portal at the end of `<body>`, which the browser does not show while the player is in fullscreen (only the element
+ * in fullscreen and what is inside it shows). They take ReUI's look: the tooltip's and the popover's tokens.
  */
 import {
   useEffect,
@@ -12,7 +17,11 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { Check } from "lucide-react";
 import { cn } from "cn";
+import { Badge } from "../../../../ui/badge.tsx";
+import { Button } from "../../../../ui/button.tsx";
+import { Slider } from "../../../../ui/fields.tsx";
 import { HOVER_QUERY, mediaMatches } from "../model/media-query.ts";
 import { clockTime, durationText } from "../model/time.ts";
 import { colorForName, type VideoComment } from "../model/video-meta.ts";
@@ -28,20 +37,28 @@ const MENU_MARGIN_PX = 8;
 /** The frame preview's width over the bar, in px (a vertical video: its height). */
 const PREVIEW_WIDTH_PX = 168;
 const PREVIEW_VERTICAL_HEIGHT_PX = 120;
-/** A comment's color on the bar when it has none. */
-const MARKER_FALLBACK_COLOR = "#f1f0f7";
+/** A comment's color on the bar when it has none (its own color is data: the one the video gave its author). */
+const MARKER_FALLBACK_COLOR = "var(--foreground)";
 
 const canHover = (): boolean => mediaMatches(HOVER_QUERY);
 
-/** The label on hover, like YouTube (from `data-tip`), above the control. */
+/**
+ * The text's token (light over the dark player) at an opacity, for the J/L flash.
+ *
+ * @param opacity from 0 to 1.
+ * @returns the CSS color.
+ */
+const foregroundAt = (opacity: number): string =>
+  `color-mix(in oklch, var(--foreground) ${Math.round(opacity * 100)}%, transparent)`;
+
+/** The label on hover, like YouTube (from `data-tip`), above the control, with the look of ReUI's tooltip. */
 const HOVER_TIP =
-  "after:pointer-events-none after:absolute after:bottom-[calc(100%+8px)] after:left-1/2 after:z-10 after:-translate-x-1/2 after:rounded after:bg-stage-raised/90 after:px-[9px] after:py-[5px] after:text-xs after:font-semibold after:whitespace-nowrap after:text-white after:opacity-0 after:transition-opacity after:delay-250 after:duration-100 after:content-[attr(data-tip)] hover:after:opacity-100";
+  "after:pointer-events-none after:absolute after:bottom-[calc(100%+8px)] after:left-1/2 after:z-10 after:-translate-x-1/2 after:rounded-md after:bg-foreground after:px-3 after:py-1.5 after:text-xs after:font-normal after:whitespace-nowrap after:text-background after:opacity-0 after:transition-opacity after:delay-250 after:duration-100 after:content-[attr(data-tip)] hover:after:opacity-100 motion-reduce:after:transition-none";
 /** The first and the last control keep their label inside the player. */
 const TIP_FROM_LEFT = "after:left-0 after:translate-x-0";
 const TIP_FROM_RIGHT = "after:right-0 after:left-auto after:translate-x-0";
-/** A round control of the row. */
-const CONTROL =
-  "relative flex size-[38px] flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-white opacity-92 transition-opacity duration-100 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-stage-accent";
+/** The surface of what floats over the video (the speed menu, the time under the pointer): ReUI's popover. */
+const FLOATING_SURFACE = "rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10";
 /** The pieces of the timeline: thin, and thicker under the mouse or while dragging. */
 const BAR_PIECE =
   "absolute top-[7px] left-0 h-[3px] transition-[top,height] duration-100 group-hover/bar:top-1.5 group-hover/bar:h-[5px] group-data-dragging/bar:top-1.5 group-data-dragging/bar:h-[5px]";
@@ -96,13 +113,13 @@ export function SpeedMenu({ cover = false, player }: { cover?: boolean; player?:
     button.animate(
       [
         {
-          boxShadow: `0 0 0 0 rgba(255,255,255,${alpha}),0 0 ${8 + level * 4}px rgba(255,255,255,${alpha})`,
-          background: `rgba(241,240,247,${0.2 + level * 0.05})`,
+          boxShadow: `0 0 0 0 ${foregroundAt(alpha)},0 0 ${8 + level * 4}px ${foregroundAt(alpha)}`,
+          background: foregroundAt(0.2 + level * 0.05),
           transform: `scale(${1.04 + level * 0.012})`,
         },
         {
-          boxShadow: `0 0 0 ${spread}px rgba(255,255,255,0),0 0 0 rgba(255,255,255,0)`,
-          background: "rgba(241,240,247,.12)",
+          boxShadow: `0 0 0 ${spread}px ${foregroundAt(0)},0 0 0 ${foregroundAt(0)}`,
+          background: foregroundAt(0.12),
           transform: "scale(1)",
         },
       ],
@@ -141,17 +158,15 @@ export function SpeedMenu({ cover = false, player }: { cover?: boolean; player?:
       {PLAYBACK_RATES.map((option) => {
         const current = !backward && speed === option;
         return (
-          <button
+          <Button
             key={option}
-            type="button"
+            variant="ghost"
+            size="sm"
             aria-pressed={current}
             className={cn(
-              "relative block w-full cursor-pointer border-0 bg-transparent py-[7px] pr-[18px] pl-[34px] text-left text-sm font-medium text-white hover:bg-white/10",
-              current &&
-                "font-bold before:absolute before:top-1/2 before:left-3.5 before:h-[5px] before:w-[11px] before:-translate-y-3/4 before:-rotate-45 before:border-b-2 before:border-l-2 before:border-white before:content-['']",
-              cover &&
-                "w-auto rounded-lg px-[7px] py-1.5 text-center text-[13px] text-white/55 before:content-none hover:bg-transparent hover:text-white",
-              cover && current && "text-base text-white",
+              "tabular-nums",
+              !cover && "w-full justify-start",
+              cover && !current && "text-muted-foreground",
             )}
             onClick={(event) => {
               event.stopPropagation();
@@ -160,23 +175,28 @@ export function SpeedMenu({ cover = false, player }: { cover?: boolean; player?:
               event.currentTarget.blur();
             }}
           >
+            {cover ? null : <Check aria-hidden="true" className={cn(!current && "invisible")} />}
             {option}×
-          </button>
+          </Button>
         );
       })}
     </div>
   );
 
-  const saved = savedLine ? (
-    <div
-      className={cn(
-        "mx-3 mt-1.5 mb-0.5 border-t border-white/12 px-1 pt-2 pb-0.5 text-xs font-semibold whitespace-nowrap text-white/80",
-        cover && "m-0 mt-1 rounded-full border border-paper/14 bg-paper/10 px-3 py-1",
-      )}
-    >
-      <s className="mr-1.5 font-medium text-white/40">{savedLine.before}</s>Dura {savedLine.after}
-    </div>
+  const savedText = savedLine ? (
+    <>
+      <s className="mr-1.5 text-muted-foreground">{savedLine.before}</s>Dura {savedLine.after}
+    </>
   ) : null;
+  let saved = null;
+  if (savedLine)
+    saved = cover ? (
+      <Badge variant="secondary" radius="full" className="mt-1">
+        {savedText}
+      </Badge>
+    ) : (
+      <div className="mx-1 mt-1 border-t px-1.5 pt-1.5 pb-0.5 text-xs font-medium whitespace-nowrap">{savedText}</div>
+    );
 
   return (
     <div
@@ -188,14 +208,14 @@ export function SpeedMenu({ cover = false, player }: { cover?: boolean; player?:
     >
       {cover ? (
         <div
-          className="flex cursor-default flex-col items-center gap-0.5 rounded-[14px] bg-stage-raised/88 px-3.5 py-[9px] text-paper backdrop-blur-[6px]"
+          className={cn(FLOATING_SURFACE, "flex cursor-default flex-col items-center gap-0.5 px-3 py-2")}
           onClick={(event) => {
             event.stopPropagation();
             if (!canHover()) setOpen(!open);
           }}
         >
-          <div className="flex items-center gap-[7px] px-2 py-1 text-[15px] font-semibold group-data-open/speed:hidden [@media(hover:hover)]:group-hover/speed:hidden">
-            <PlayerIcon name="gauge" className="size-[15px]" />
+          <div className="flex items-center gap-1.5 px-2 py-1 font-medium group-data-open/speed:hidden [@media(hover:hover)]:group-hover/speed:hidden">
+            <PlayerIcon name="gauge" className="size-4" />
             <span>{label}</span>
           </div>
           {options}
@@ -203,14 +223,15 @@ export function SpeedMenu({ cover = false, player }: { cover?: boolean; player?:
         </div>
       ) : (
         <>
-          <button
+          <Button
             ref={buttonRef}
-            type="button"
+            variant="ghost"
+            size="lg"
             aria-label={`Velocidad: ${label}`}
             aria-expanded={open}
             data-tip="Velocidad"
             className={cn(
-              "relative flex h-[38px] min-w-[38px] cursor-pointer items-center justify-center rounded-[19px] border-0 bg-transparent px-2 text-[13px] font-bold text-white opacity-92 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-stage-accent",
+              "relative tabular-nums",
               HOVER_TIP,
               "group-data-open/speed:after:opacity-0! group-hover/speed:after:opacity-0!",
             )}
@@ -221,19 +242,20 @@ export function SpeedMenu({ cover = false, player }: { cover?: boolean; player?:
             }}
           >
             {label}
-          </button>
+          </Button>
           <div
             ref={popRef}
             style={{ "--speed-shift": `${shift}px` } as CSSProperties}
             className={cn(
-              "pointer-events-none absolute bottom-[calc(100%+10px)] left-1/2 z-(--layer-page-floating) flex w-max min-w-24 translate-x-[calc(-50%+var(--speed-shift,0px))] translate-y-1.5 flex-col rounded-xl bg-stage-raised/92 py-2 opacity-0 shadow-[0_10px_30px_rgba(0,0,0,0.45)] backdrop-blur-sm transition-[opacity,translate] duration-150 motion-reduce:transition-none",
+              FLOATING_SURFACE,
+              "pointer-events-none absolute bottom-[calc(100%+10px)] left-1/2 z-(--layer-page-floating) flex w-max min-w-28 translate-x-[calc(-50%+var(--speed-shift,0px))] translate-y-1.5 flex-col p-1 opacity-0 transition-[opacity,translate] duration-150 motion-reduce:transition-none",
               // the gap between the button and the menu still counts as the menu, so the hover does not drop on the way
               "after:absolute after:top-full after:right-0 after:left-0 after:h-3.5 after:content-['']",
               "group-data-open/speed:pointer-events-auto group-data-open/speed:translate-y-0 group-data-open/speed:opacity-100",
               "[@media(hover:hover)]:group-hover/speed:pointer-events-auto [@media(hover:hover)]:group-hover/speed:translate-y-0 [@media(hover:hover)]:group-hover/speed:opacity-100",
             )}
           >
-            <p className="m-0 px-3.5 pt-1 pb-2 text-center text-xs font-semibold text-white/60">Velocidad</p>
+            <p className="m-0 px-1.5 py-1 text-xs font-medium text-muted-foreground">Velocidad</p>
             {options}
             {saved}
           </div>
@@ -273,7 +295,7 @@ function FramePreview({ vid, wanted, shown }: { vid: string; wanted: number | nu
 
   return (
     <>
-      <canvas ref={canvasRef} className={cn("hidden w-[168px] rounded bg-black", ready && shown && "block")} />
+      <canvas ref={canvasRef} className={cn("hidden w-[168px] rounded-md bg-background", ready && shown && "block")} />
       <video
         ref={videoRef}
         className="hidden"
@@ -309,7 +331,8 @@ function FramePreview({ vid, wanted, shown }: { vid: string; wanted: number | nu
 
 /**
  * One comment on the bar: a little speech bubble in its author's color (the tail points at its second), or a strip
- * for a range.
+ * for a range. It is a plain `<button>` and not the shared one: it is a mark drawn on the bar (a few px, in the color
+ * the video gave its author, which is data), not a control with ReUI's look.
  *
  * @param props the comment, where it goes and what tapping it does.
  * @returns the marker.
@@ -339,11 +362,12 @@ function CommentMarker({
         "pointer-events-auto absolute cursor-pointer border-0 p-0",
         isRange
           ? "top-[7px] h-[3px] opacity-90 group-hover/bar:top-1.5 group-hover/bar:h-[5px] group-data-dragging/bar:top-1.5 group-data-dragging/bar:h-[5px]"
-          : "top-px h-[11px] w-[13px] origin-[1px_100%] -translate-x-px rounded-[6px_6px_6px_1px] shadow-[0_0_0_1.5px_rgba(0,0,0,0.55)] hover:scale-125",
+          : "top-px h-[11px] w-[13px] origin-[1px_100%] -translate-x-px rounded-[6px_6px_6px_1px] ring-[1.5px] ring-background/55 hover:scale-125",
+        // the bubble's two lines of «text»
         !isRange &&
-          "before:absolute before:top-[3px] before:right-[3px] before:left-[3px] before:h-[1.5px] before:rounded-[1px] before:bg-white/90 before:content-['']",
+          "before:absolute before:top-[3px] before:right-[3px] before:left-[3px] before:h-[1.5px] before:rounded-[1px] before:bg-foreground/90 before:content-['']",
         !isRange &&
-          "after:absolute after:top-[6px] after:right-[5px] after:left-[3px] after:h-[1.5px] after:rounded-[1px] after:bg-white/90 after:content-['']",
+          "after:absolute after:top-[6px] after:right-[5px] after:left-[3px] after:h-[1.5px] after:rounded-[1px] after:bg-foreground/90 after:content-['']",
       )}
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => {
@@ -356,7 +380,8 @@ function CommentMarker({
 
 /**
  * The timeline: click or drag to go to a moment; the time (and, with a mouse, the frame) under the pointer; each
- * comment marked on it.
+ * comment marked on it. Its own `role="slider"` and not the shared slider: ReUI's has one track and a thumb, and this
+ * one also carries what is loaded, the comments' bubbles, the range being marked and the frame preview.
  *
  * @param props whether a drag is happening, to tell the progress loop.
  * @returns the bar.
@@ -438,12 +463,12 @@ function TimelineBar({ onScrub }: { onScrub: (scrubbing: boolean) => void }) {
       onPointerCancel={stopDrag}
       onPointerLeave={() => setHover(null)}
     >
-      <div className={cn(BAR_PIECE, "right-0 bg-white/20")} />
+      <div className={cn(BAR_PIECE, "right-0 bg-foreground/20")} />
       <div
-        className={cn(BAR_PIECE, "bg-white/40")}
+        className={cn(BAR_PIECE, "bg-foreground/40")}
         style={{ width: `${Math.min(1, buffered / (duration || 1)) * 100}%` }}
       />
-      <div className={cn(BAR_PIECE, "bg-stage-accent")} style={{ width: `${progress * 100}%` }} />
+      <div className={cn(BAR_PIECE, "bg-primary")} style={{ width: `${progress * 100}%` }} />
       <div className="pointer-events-none absolute inset-0">
         {markers.map((comment) => (
           <CommentMarker
@@ -456,6 +481,7 @@ function TimelineBar({ onScrub }: { onScrub: (scrubbing: boolean) => void }) {
         {tin != null ? (
           <span
             className="pointer-events-none absolute top-[7px] h-[3px] opacity-55 group-hover/bar:top-1.5 group-hover/bar:h-[5px]"
+            // the range being marked, in its author's color (data)
             style={{
               left: percent(tin),
               width: `max(0.4%, ${percent((tout ?? tin) - tin)})`,
@@ -465,13 +491,14 @@ function TimelineBar({ onScrub }: { onScrub: (scrubbing: boolean) => void }) {
         ) : null}
       </div>
       <div
-        className="absolute top-0.5 size-[13px] -translate-x-1/2 scale-0 rounded-full bg-stage-accent transition-transform duration-100 group-hover/bar:scale-100 group-data-dragging/bar:scale-100 motion-reduce:transition-none"
+        className="absolute top-0.5 size-[13px] -translate-x-1/2 scale-0 rounded-full bg-primary transition-transform duration-100 group-hover/bar:scale-100 group-data-dragging/bar:scale-100 motion-reduce:transition-none"
         style={{ left: `${progress * 100}%` }}
       />
       <div
         ref={tipRef}
         className={cn(
-          "pointer-events-none absolute bottom-5 left-0 flex -translate-x-1/2 flex-col items-center gap-1 rounded bg-stage-raised/90 px-2 py-1 text-xs font-semibold whitespace-nowrap text-white opacity-0 transition-opacity duration-100",
+          FLOATING_SURFACE,
+          "pointer-events-none absolute bottom-5 left-0 flex -translate-x-1/2 flex-col items-center gap-1 p-1 text-xs font-medium whitespace-nowrap tabular-nums opacity-0 transition-opacity duration-100 motion-reduce:transition-none",
           hover && "opacity-100",
         )}
         style={{ left: `${hover?.x ?? 0}px` }}
@@ -492,7 +519,7 @@ function TimeReadout() {
   const currentTime = usePlayback((state) => state.currentTime);
   const duration = useDuration();
   return (
-    <span className="ml-1.5 text-xs font-medium whitespace-nowrap text-white tabular-nums sm:text-[13px]">
+    <span className="ml-1.5 text-xs font-medium whitespace-nowrap text-foreground tabular-nums sm:text-sm">
       {clockTime(currentTime)} / {clockTime(duration)}
     </span>
   );
@@ -522,23 +549,23 @@ function ControlButton({
   children: ReactNode;
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="icon-lg"
       aria-label={label}
       aria-pressed={pressed}
       data-tip={tip}
       className={cn(
-        CONTROL,
+        "relative",
         HOVER_TIP,
         tipAlign === "left" && TIP_FROM_LEFT,
         tipAlign === "right" && TIP_FROM_RIGHT,
-        "[&_svg]:size-[22px]",
         className,
       )}
       onClick={onClick}
     >
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -606,28 +633,21 @@ function VolumeControl() {
         className="group-data-open/volume:after:opacity-0!"
         onClick={() => review.playback.toggleMute()}
       >
-        <PlayerIcon name={silent ? "muted" : "volume"} />
+        <PlayerIcon name={silent ? "muted" : "volume"} className="size-5" />
       </ControlButton>
       <div className="flex w-0 items-center overflow-hidden transition-[width] duration-200 ease-out group-focus-within/volume:w-[62px] group-data-open/volume:w-[62px] motion-reduce:transition-none [@media(hover:none)]:hidden">
-        <input
-          type="range"
-          min="0"
-          max="1"
-          step="0.05"
-          aria-label="Volumen"
+        <Slider
+          min={0}
+          max={1}
+          step={0.05}
+          label="Volumen"
           value={level}
-          style={{ "--volume-level": `${level * 100}%` } as CSSProperties}
-          className={cn(
-            "mr-1.5 ml-1 h-5 w-[52px] flex-none cursor-pointer touch-none appearance-none border-0 bg-transparent p-0 [-webkit-appearance:none] focus:shadow-none focus:outline-none",
-            "[&::-webkit-slider-runnable-track]:h-[3px] [&::-webkit-slider-runnable-track]:rounded-[3px] [&::-webkit-slider-runnable-track]:bg-[linear-gradient(to_right,#fff_var(--volume-level),rgba(255,255,255,0.3)_var(--volume-level))]",
-            "[&::-webkit-slider-thumb]:-mt-[4.5px] [&::-webkit-slider-thumb]:size-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:[-webkit-appearance:none] focus-visible:[&::-webkit-slider-thumb]:shadow-[0_0_0_3px_var(--stage-accent)]",
-            "[&::-moz-range-progress]:h-[3px] [&::-moz-range-progress]:rounded-[3px] [&::-moz-range-progress]:bg-white [&::-moz-range-thumb]:size-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white [&::-moz-range-track]:h-[3px] [&::-moz-range-track]:rounded-[3px] [&::-moz-range-track]:bg-white/30",
-          )}
-          onChange={(event) => review.playback.setVolume(Number(event.currentTarget.value))}
-          onPointerDown={(event) => {
+          className="mr-1.5 ml-2 h-5 w-[50px] flex-none"
+          onValueChange={(next) => review.playback.setVolume(next)}
+          // the slider keeps the pointer while it is dragged; this keeps the volume open until it is let go
+          onPointerDown={() => {
             draggingRef.current = true;
             openVolume();
-            event.currentTarget.setPointerCapture?.(event.pointerId);
           }}
         />
       </div>
@@ -658,7 +678,7 @@ export function PlayerControls({
 
   return (
     <div
-      className="@container bg-[linear-gradient(to_top,rgba(0,0,0,0.78),rgba(0,0,0,0.4)_55%,rgba(0,0,0,0))] px-2.5 pt-7 pb-1 text-white select-none [-webkit-user-select:none]"
+      className="@container bg-linear-to-t from-background/80 via-background/40 via-55% to-transparent px-2.5 pt-7 pb-1 text-foreground select-none [-webkit-user-select:none]"
       onClick={(event) => (event.target as HTMLElement).closest("button")?.blur()}
     >
       <TimelineBar onScrub={onScrub} />
@@ -669,7 +689,7 @@ export function PlayerControls({
           tipAlign="left"
           onClick={() => review.playback.togglePlay()}
         >
-          <PlayerIcon name={paused ? "play" : "pause"} />
+          <PlayerIcon name={paused ? "play" : "pause"} className="size-5" />
         </ControlButton>
         <TimeReadout />
         <span className="flex-1" />
@@ -684,7 +704,7 @@ export function PlayerControls({
           className="@max-[290px]:hidden"
           onClick={() => void fullscreen?.toggleWindow()}
         >
-          <PlayerIcon name={mode === "window" ? "fillWindowExit" : "fillWindow"} />
+          <PlayerIcon name={mode === "window" ? "fillWindowExit" : "fillWindow"} className="size-5" />
         </ControlButton>
         <ControlButton
           label={buttons.browser.label}
@@ -693,7 +713,7 @@ export function PlayerControls({
           pressed={buttons.browser.pressed}
           onClick={() => void fullscreen?.toggleBrowser()}
         >
-          <PlayerIcon name={mode === "browser" ? "fullscreenExit" : "fullscreen"} />
+          <PlayerIcon name={mode === "browser" ? "fullscreenExit" : "fullscreen"} className="size-5" />
         </ControlButton>
       </div>
     </div>

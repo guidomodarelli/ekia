@@ -7,7 +7,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState, type Ref } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "cn";
 import { useApi } from "../../../api/api-context.tsx";
 import { skillsQuery, type SkillOption } from "../../../api/queries/video.ts";
@@ -20,6 +20,7 @@ import {
   statusLockedText,
   type VideoAttentiveState,
 } from "../../../../comun/attentive-status.ts";
+import { Badge } from "../../../../ui/badge.tsx";
 import { Button } from "../../../../ui/button.tsx";
 import { SelectField } from "../../../../ui/fields.tsx";
 import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../../../../ui/popover.tsx";
@@ -54,17 +55,16 @@ const KIT_SKILLS: readonly SkillOption[] = [
 /** Where a status change is noted, so the library shows it at once when the person goes back. */
 const PENDING_CHANGES_KEY = "library_pending_changes";
 
-/** The color of what Claude atento is doing with the video. */
-const ATTENTIVE_DOT: Record<VideoAttentiveState, string> = {
-  requested: "bg-warning text-warning animate-working-pulse motion-reduce:animate-none",
-  working: "bg-warning text-warning animate-working-pulse motion-reduce:animate-none",
-  done: "bg-success",
-  failed: "bg-destructive",
+/** The status dot of what Claude atento is doing with the video (while it works, it pulses). */
+const ATTENTIVE_TONE: Record<VideoAttentiveState, StatusTone> = {
+  requested: "working",
+  working: "working",
+  done: "approved",
+  failed: "rejected",
 };
 
-/** The panel's big buttons: the main one, black; the other one, white with a line. */
-const BIG_BUTTON =
-  "h-auto min-h-[50px] w-full gap-2.5 rounded-xl px-[18px] text-[15px] font-semibold max-[400px]:gap-2 max-[400px]:px-3 max-[400px]:text-[14.5px] [@media(min-width:1024px)_and_(max-height:820px)]:min-h-11";
+/** The panel's two actions take the whole width (a long text wraps instead of leaving the panel). */
+const WIDE_BUTTON = "h-auto min-h-9 w-full whitespace-normal";
 
 function noteStatusChange(vid: string, status: string | null | undefined): void {
   try {
@@ -109,35 +109,32 @@ function StatusMenu({ locked, onChanged }: { locked: boolean; onChanged: () => v
     <div>
       <Menu>
         <MenuTrigger asChild>
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="lg"
             title="Estado del video"
             disabled={locked}
             aria-describedby={locked ? "video-status-lock" : undefined}
-            className="group/status flex h-[42px] w-full cursor-pointer items-center gap-2.5 rounded-full border border-line bg-white pr-3.5 pl-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-ink disabled:cursor-not-allowed disabled:opacity-62 disabled:hover:border-line [@media(min-width:1024px)_and_(max-height:820px)]:h-[38px]"
+            className="group/status w-full"
           >
-            <StatusDot tone={tone} className="size-2.5" />
+            <StatusDot tone={tone} />
             <span className="min-w-0 flex-1 truncate text-left">{current?.label}</span>
             {locked ? null : (
               <ChevronDown
                 aria-hidden="true"
-                className="size-4 flex-none text-ink-mute transition-transform duration-150 group-aria-expanded/status:rotate-180"
+                className="text-muted-foreground transition-transform duration-150 group-aria-expanded/status:rotate-180 motion-reduce:transition-none"
               />
             )}
-          </button>
+          </Button>
         </MenuTrigger>
-        <MenuContent align="start" className="w-(--radix-dropdown-menu-trigger-width) min-w-[230px] p-2">
+        <MenuContent align="start" className="w-(--radix-dropdown-menu-trigger-width) min-w-56">
           <MenuRadioGroup
             value={meta.status ?? NO_STATUS}
             onValueChange={(value) => void choose(value === NO_STATUS ? null : (value as VideoStatus))}
           >
             {STATUS_OPTIONS.map((option) => (
-              <MenuRadioItem
-                key={option.label}
-                value={option.value ?? NO_STATUS}
-                className="min-h-10 gap-3 rounded-[10px] px-3.5 text-sm font-medium"
-              >
-                <StatusDot tone={option.value ?? "none"} className="size-2.5" />
+              <MenuRadioItem key={option.label} value={option.value ?? NO_STATUS}>
+                <StatusDot tone={option.value ?? "none"} />
                 {option.label}
               </MenuRadioItem>
             ))}
@@ -147,7 +144,7 @@ function StatusMenu({ locked, onChanged }: { locked: boolean; onChanged: () => v
       {locked ? (
         <p
           id="video-status-lock"
-          className="mx-0.5 mt-2 mb-0 text-[12.5px] leading-snug text-warning-foreground [overflow-wrap:anywhere]"
+          className="mx-0.5 mt-2 mb-0 text-xs leading-snug text-warning-foreground [overflow-wrap:anywhere]"
         >
           {statusLockedText(1, 1)}
         </p>
@@ -167,8 +164,7 @@ function FolderNavigationRow({ navigation }: { navigation: FolderNavigation }) {
   if (!position) return null;
   const isFirst = position.index === 0;
   const isLast = position.index === position.list.length - 1;
-  const buttonClass =
-    "h-9 min-w-0 flex-[1_1_0] gap-1.5 px-3 text-[13.5px] whitespace-nowrap disabled:opacity-45 [@media(min-width:1024px)_and_(max-height:820px)]:h-8";
+  const buttonClass = "min-w-0 flex-[1_1_0]";
   return (
     <nav aria-label="Otros videos de la carpeta" className="flex items-center gap-2">
       <Button
@@ -183,12 +179,10 @@ function FolderNavigationRow({ navigation }: { navigation: FolderNavigation }) {
         }
         onClick={() => void navigation.go(-1)}
       >
-        <span aria-hidden="true" className="-mt-0.5 text-lg leading-none">
-          ‹
-        </span>
+        <ChevronLeft aria-hidden="true" data-icon="inline-start" />
         Anterior
       </Button>
-      <span className="flex-none text-[11.5px] font-medium whitespace-nowrap text-ink-mute">
+      <span className="flex-none text-xs font-medium whitespace-nowrap text-muted-foreground">
         {position.index + 1} de {position.list.length}
       </span>
       <Button
@@ -204,9 +198,7 @@ function FolderNavigationRow({ navigation }: { navigation: FolderNavigation }) {
         onClick={() => void navigation.go(1)}
       >
         Siguiente
-        <span aria-hidden="true" className="-mt-0.5 text-lg leading-none">
-          ›
-        </span>
+        <ChevronRight aria-hidden="true" data-icon="inline-end" />
       </Button>
     </nav>
   );
@@ -276,13 +268,13 @@ export function ClaudePanel({ navigation, ref }: { navigation: FolderNavigation;
     <section
       ref={ref}
       aria-label="Para Claude"
-      className="flex flex-none flex-col gap-3.5 border-b border-line pb-[22px] [@media(min-width:1024px)_and_(max-height:820px)]:gap-2.5 [@media(min-width:1024px)_and_(max-height:820px)]:pb-4"
+      className="flex flex-none flex-col gap-3.5 border-b pb-5 [@media(min-width:1024px)_and_(max-height:820px)]:gap-2.5 [@media(min-width:1024px)_and_(max-height:820px)]:pb-4"
     >
-      <p className="m-0 text-xs font-semibold tracking-[0.04em] text-ink-mute uppercase">Para Claude</p>
+      <p className="m-0 text-xs font-medium text-muted-foreground">Para Claude</p>
       <StatusMenu locked={busy} onChanged={refreshAttentive} />
       <FolderNavigationRow navigation={navigation} />
       <label className="flex items-center gap-3">
-        <span className="w-[58px] flex-none text-[13px] font-medium text-ink-soft">Skill</span>
+        <span className="w-[58px] flex-none text-sm font-medium text-muted-foreground">Skill</span>
         <SelectField
           className="min-w-0 flex-1 [&>select]:w-full"
           value={meta.skill ?? ""}
@@ -296,61 +288,60 @@ export function ClaudePanel({ navigation, ref }: { navigation: FolderNavigation;
       {canAsk || busy ? (
         <Button
           variant="default"
-          className={cn(BIG_BUTTON, "disabled:bg-ink-soft disabled:opacity-100")}
+          size="lg"
+          className={WIDE_BUTTON}
           disabled={busy || asking}
           onClick={() => void askClaude()}
         >
-          <span className="text-center leading-tight whitespace-normal">
+          <span className="py-1.5 text-center leading-tight">
             {busy ? VIDEO_ATTENTIVE_TEXTS.botonOcupado : `✦ ${VIDEO_ATTENTIVE_TEXTS.boton}`}
           </span>
         </Button>
       ) : null}
       {canAsk && !busy && pending > 0 ? (
-        <p className="-mt-1 mb-0 text-[12.5px] leading-snug text-warning-foreground">
+        <p className="-mt-1 mb-0 text-xs leading-snug text-warning-foreground">
           {VIDEO_ATTENTIVE_TEXTS.comentarNoAlcanza}
         </p>
       ) : null}
       <div role="status" aria-live="polite" className="empty:hidden">
         {videoState ? (
           <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-[3px]">
-            <i
-              aria-hidden="true"
-              className={cn("row-span-3 mt-[5px] size-[9px] rounded-full", ATTENTIVE_DOT[videoState.state])}
+            <StatusDot
+              tone={ATTENTIVE_TONE[videoState.state]}
+              className={cn(
+                "row-span-3 mt-1.5",
+                ATTENTIVE_TONE[videoState.state] === "working" &&
+                  "text-warning animate-working-pulse motion-reduce:animate-none",
+              )}
             />
-            <p className="m-0 text-sm leading-[1.3] font-semibold text-ink [overflow-wrap:anywhere]">
+            <p className="m-0 text-sm leading-[1.3] font-semibold text-foreground [overflow-wrap:anywhere]">
               {videoState.titulo}
             </p>
-            <p className="m-0 text-[12.5px] leading-snug text-ink-soft [overflow-wrap:anywhere]">
+            <p className="m-0 text-xs leading-snug text-muted-foreground [overflow-wrap:anywhere]">
               {videoState.detalle}
             </p>
             {newVersion ? (
-              <Link
-                to="/v/$id"
-                params={{ id: newVersion }}
-                className="mt-[3px] justify-self-start text-[13px] font-semibold text-success-foreground underline underline-offset-3"
-              >
-                {VIDEO_ATTENTIVE_TEXTS.done.verVersion}
-              </Link>
+              <Button asChild variant="link" size="sm" className="justify-self-start px-0">
+                <Link to="/v/$id" params={{ id: newVersion }}>
+                  {VIDEO_ATTENTIVE_TEXTS.done.verVersion}
+                </Link>
+              </Button>
             ) : null}
           </div>
         ) : null}
       </div>
       <Button
         variant={canAsk || busy ? "outline" : "default"}
-        className={cn(BIG_BUTTON, (canAsk || busy) && "min-h-10 rounded-xl text-sm")}
+        size="lg"
+        className={cn(WIDE_BUTTON, "flex-wrap py-1.5")}
         title="Claude aprende en esa skill: qué, dónde, cuándo, bien o mal y por qué."
         onClick={() => void copyForClaude()}
       >
         <span className="whitespace-nowrap">✦ Copiar para Claude</span>
         {pendingText ? (
-          <span
-            className={cn(
-              "rounded-full px-[9px] py-[3px] text-xs font-medium whitespace-nowrap max-[400px]:px-[7px] max-[400px]:text-[11px]",
-              canAsk || busy ? "bg-line-soft text-ink-soft" : "bg-paper/16",
-            )}
-          >
+          <Badge variant="secondary" radius="full">
             {pendingText}
-          </span>
+          </Badge>
         ) : null}
       </Button>
     </section>

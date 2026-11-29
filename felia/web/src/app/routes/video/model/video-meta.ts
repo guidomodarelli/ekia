@@ -96,12 +96,19 @@ export interface VideoMeta {
   tx?: Transcript | null;
 }
 
-/** The colors a new person gets, in order, after the ones already taken (the same palette as `_worker.js`). */
+/*
+ * The people's colors are data, not the page's look: the server gives each person one and saves it in the video
+ * (`colors`, `comment.color`), the drawings and pins are painted with it over the video, and Claude reads it in the
+ * feedback. So they are fixed hex values, the same as the server's (`web/src/server/review-input.ts`), and not tokens.
+ */
+/** The colors a new person gets, in order, after the ones already taken (the same palette as the server's). */
 export const PERSON_PALETTE = ["#8B5CF6", "#F97316", "#0EA5E9", "#EC4899", "#EAB308", "#14B8A6", "#EF4444", "#6366F1"];
 /** The owner's color. */
 export const OWNER_COLOR = "#22C55E";
-/** The color of a comment without one. */
+/** The ink of a drawing or a pin painted over the video for a comment without a color (an SVG attribute: no token). */
 export const INK_COLOR = "#121215";
+/** On the page (a dot, an initial, a name), a person without a color: the text's token. */
+export const NO_PERSON_COLOR = "var(--foreground)";
 
 /**
  * What the others may do with the link; a setting that is not saved is allowed.

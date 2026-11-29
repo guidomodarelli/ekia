@@ -30,7 +30,10 @@ const TOKEN_STORAGE_KEY = "auth_token";
 export const NAME_STORAGE_KEY = "reviewer_name";
 /** Where the drawing color is remembered (the same key as the Studio's marks). */
 const DRAW_COLOR_STORAGE_KEY = "draw_color";
-/** The drawing colors: red by default, green optional. */
+/**
+ * The drawing colors: red by default, green optional. They are data, not the page's look (each stroke saves its color,
+ * it is painted over the video and Claude reads it), so they are fixed hex values and not tokens.
+ */
 export const DRAW_COLORS = [
   { color: "#EF4444", name: "Rojo" },
   { color: "#22C55E", name: "Verde" },

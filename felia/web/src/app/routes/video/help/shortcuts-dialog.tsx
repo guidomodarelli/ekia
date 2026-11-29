@@ -60,7 +60,7 @@ export function ShortcutsDialog({
         </Button>
       }
     >
-      <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3.5 gap-y-2 text-sm text-ink-soft">
+      <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3.5 gap-y-2 text-sm text-muted-foreground">
         {SHORTCUTS.filter((shortcut) => !shortcut.navigationOnly || hasNavigation).map((shortcut) => (
           <Fragment key={shortcut.keys}>
             <dt className="m-0">
