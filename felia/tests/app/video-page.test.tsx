@@ -7,7 +7,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@solidjs/testing-library";
 import { createMemoryHistory } from "@tanstack/solid-router";
 import { flush } from "solid-js";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { FeliaApp } from "../../web/src/app/felia-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
@@ -114,17 +114,6 @@ function typeInto(field: HTMLElement, value: string): void {
 }
 
 let felia: FakeFelia;
-
-beforeAll(() => {
-  // jsdom has no document.elementsFromPoint; the shared «Claude atento» button uses it to stay off the page's
-  // controls. The narrowest stand-in: nothing under any point (the button keeps its size).
-  if (!("elementsFromPoint" in document)) Object.assign(document, { elementsFromPoint: () => [] });
-});
-
-afterAll(() => {
-  if (Object.prototype.hasOwnProperty.call(document, "elementsFromPoint"))
-    delete (document as { elementsFromPoint?: unknown }).elementsFromPoint;
-});
 
 beforeEach(() => {
   localStorage.clear();

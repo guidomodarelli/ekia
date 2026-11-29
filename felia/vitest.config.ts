@@ -12,5 +12,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
+    // jsdom has no layout: the shims every test needs (see the file)
+    setupFiles: ["tests/setup/jsdom-layout.ts"],
   },
 });
