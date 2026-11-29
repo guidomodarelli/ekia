@@ -24,6 +24,19 @@ Adaptado de Trama (`guidomodarelli/trama`, `.agents/rules/cross-engine.md`).
 - Una API web que no esté en los dos motores va con detección (`'x' in window`, `CSS.supports`) y una alternativa que ande en WebKit.
 - Ante un bug de interfaz, descartá que sea de un motor y verificá el arreglo en los dos. Si no hay WebKit para probar, verificá en Chromium, revisá el cambio contra esta lista e informá que WebKit quedó sin probar.
 
+## Verificación entre piezas
+
+Adaptado de Trama (`.agents/rules/end-to-end-verification.md`) y de `react-web-template` (`docs/defectos-de-frontera.md`).
+
+- Verificá cada cambio en todos los niveles que alcanza: unittest o Vitest para la lógica de un módulo, y `herramientas/tests/test_felia_integration.py` (una Felia propia, compilada) cuando cruza un contrato: una herramienta de `herramientas/*.py` y `_worker.js`, una página y el servidor, o la compu, el celu y Claude escribiendo lo mismo. Si el caso no está, sumalo.
+- En ese recorrido buscá lo que los tests aislados no ven:
+  - Desajuste de interfaz: una ruta, un campo o un formato que cada lado lee distinto.
+  - Estado que no llega de la compu al celu o a Claude (y al revés), o llega viejo: leé desde el otro lado y recargá después de guardar.
+  - Dependencia del entorno: lo que anda en las fuentes (`felia/web`) y no en lo compilado (`felia/dist`) o en la sandbox.
+  - Errores que no llegan a la pantalla ni a la salida del comando.
+- Cubrí al menos un camino de falla (el servidor responde un error, una respuesta malformada, Felia apagada) y comprobá lo que ve la persona: el aviso de la página o el mensaje del comando, no solo la llamada interna.
+- Un cambio al que le faltó un nivel no está terminado: informá cuál, por qué y qué quedó sin verificar. Si el flujo no tiene recorrido automatizado y no lo sumaste, probalo a mano en la sandbox e informalo.
+
 ## Fuentes y compilación de Felia
 
 - Se edita `felia/web/` (páginas `.html` en su raíz, TypeScript en `web/src/`, lo estático y `_worker.js` en `web/public/`). `felia/dist/` lo genera Vite: no se edita ni se commitea.
