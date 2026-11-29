@@ -249,7 +249,7 @@ def transcript_words(video):
     if os.path.exists(cached_words):
         with open(cached_words, encoding="utf-8") as f:
             return json.load(f)
-    r = subprocess.run([sys.executable, os.path.join(H, "transcribe.py"), video, "--salida", os.path.dirname(video)],
+    r = subprocess.run([sys.executable, os.path.join(H, "transcribe.py"), video, "--output", os.path.dirname(video)],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode or not os.path.exists(cached_words):
         sys.exit(f"No pude transcribir {os.path.basename(video)}:\n{(r.stdout + r.stderr)[-600:]}")
@@ -948,7 +948,7 @@ def show_projects():
                 print(f"    Gancho extra {i}: {x}")
         print(f"  Carpeta de Felia para los videos: «{folder_name}»")
     print("\nCómo se arma cada uno (skill contenido-a-escala, «Proyectos nuevos de la página»):\n"
-          "  1. Bajá y transcribí cada crudo (escala.py bajar <id> y transcribir.py).\n"
+          "  1. Bajá y transcribí cada crudo (escala.py bajar <id> y transcribe.py).\n"
           "  2. Elegí la MEJOR TOMA de cada parte, en el orden del guion: cada gancho (H1, H2…), cada línea del cuerpo (C1…),\n"
           "     la oferta (O1…) y cada cierre (CTA1…). Si un gancho se grabó 5 veces, queda solo la mejor. Anotalas en un piezas.json.\n"
           "  3. escala.py cortado <tablero> piezas.json → corta y une esas tomas en orden (solo cortes: el crudo cortado), lo sube\n"

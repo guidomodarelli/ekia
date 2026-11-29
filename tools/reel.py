@@ -101,14 +101,14 @@ def load_words(cfg, dur):
         if words and words[-1]["end"] > dur + 0.5:
             sys.exit(f"La transcripción «{cfg['words']}» dura {words[-1]['end']:.1f} s y el video {dur:.1f} s: es la de otro video, "
                      "seguramente la del crudo antes de cortarlo. Los subtítulos saldrían corridos. "
-                     "Sacá «words» del config (reel.py transcribe el corte solo) o transcribí el corte con transcribir.py.")
+                     "Sacá «words» del config (reel.py transcribe el corte solo) o transcribí el corte con transcribe.py.")
         if os.path.basename(cfg["words"]).split(".")[0] != os.path.splitext(os.path.basename(cfg["input"]))[0]:
             print(f"⚠️  «words» ({os.path.basename(cfg['words'])}) no tiene el nombre de «input» ({os.path.basename(cfg['input'])}): "
                   "fijate que sea la transcripción de este video y no la del crudo.")
         return words
     print("… transcribiendo el video que se renderiza, para que los subtítulos vayan a tiempo", flush=True)
     with tempfile.TemporaryDirectory() as td:
-        subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "transcribe.py"), cfg["input"], "--salida", td],
+        subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "transcribe.py"), cfg["input"], "--output", td],
                        check=True, stdout=subprocess.DEVNULL)
         with open(os.path.join(td, os.path.splitext(os.path.basename(cfg["input"]))[0] + ".words.json"), encoding="utf-8") as f:
             return json.load(f)

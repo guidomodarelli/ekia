@@ -1,8 +1,8 @@
 """Transcribe un video o audio con Parakeet TDT v3 (sherpa-onnx), en tu compu y sin internet.
 
-Uso: python transcribir.py archivo.mp4 [archivo2.mov ...] [--salida CARPETA]
+Uso: python transcribe.py archivo.mp4 [archivo2.mov ...] [--output CARPETA]
 Genera archivo.txt (texto) y archivo.words.json (tiempos por palabra). Por defecto los deja al lado del
-video; con --salida los guarda en otra carpeta (así la carpeta de crudos queda limpia).
+video; con --output los guarda en otra carpeta (así la carpeta de crudos queda limpia).
 El video original no se toca.
 
 Por qué Parakeet y no Whisper: da español preciso, con puntuación y con el tiempo de cada palabra
@@ -115,11 +115,9 @@ def main(paths, output_dir=None):
 
 
 if __name__ == "__main__":
-    args, out = sys.argv[1:], None
-    if "--salida" in args:
-        i = args.index("--salida")
-        out = args[i + 1]
-        del args[i:i + 2]
-    if not args:
-        sys.exit(__doc__)
-    main(args, out)
+    import argparse
+    parser = argparse.ArgumentParser(prog="transcribe.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("paths", nargs="+", metavar="ARCHIVO", help="video o audio a transcribir")
+    parser.add_argument("--output", default=None, metavar="CARPETA", help="dónde dejar el .txt y el .words.json (por defecto, al lado del video)")
+    options = parser.parse_args()
+    main(options.paths, options.output)

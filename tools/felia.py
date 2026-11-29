@@ -422,7 +422,7 @@ def folder_id(name):
 
 
 def segments(words):
-    """Words from transcribir.py → short timed phrases (for Felia's transcript panel)."""
+    """Words from transcribe.py → short timed phrases (for Felia's transcript panel)."""
     out, cur = [], None
     for w in words:
         if cur and (w["start"] - cur["e"] > 0.6 or len(cur["t"].split()) >= 12):
@@ -452,7 +452,7 @@ def transcript_for(video, transcript, dur):
     else:
         print(f"… no encontré «{transcript}»: transcribo el video que subo.", flush=True)
     with tempfile.TemporaryDirectory() as td:
-        subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "transcribe.py"), video, "--salida", td],
+        subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "transcribe.py"), video, "--output", td],
                        check=True, stdout=subprocess.DEVNULL)
         with open(os.path.join(td, os.path.splitext(os.path.basename(video))[0] + ".words.json"), encoding="utf-8") as f:
             return json.load(f)
