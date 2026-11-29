@@ -3,7 +3,7 @@
  * `tools/preproduction.py` and what the page changes. The texts come already escaped by the server, with only `<em>`
  * (the key word) and `<br>` left.
  */
-import { queryOptions } from "@tanstack/solid-query";
+import { queryOptions } from "@tanstack/react-query";
 import type { Script as StoredScript, Style as StoredStyle } from "../../../server/storage/preproduction.ts";
 import type { ApiClient } from "../api-client.ts";
 

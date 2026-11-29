@@ -19,7 +19,7 @@ export const DOCK_MESSAGE_MS = 6000;
 
 export const DOCK_CSS = `
 #${DOCK_ROOT_ID}{--fa-ink:#121215;--fa-soft:#5e5c6e;--fa-mute:#7b798e;--fa-line:#d7d6e4;--fa-paper:#fff;--fa-luz:#b4b2c9;--fa-pulso:rgba(180,178,201,.45);--fa-foco:#321fad;
-  position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:29;display:flex;flex-direction:column;align-items:flex-start;gap:8px;
+  position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:var(--layer-attentive-dock,29);display:flex;flex-direction:column;align-items:flex-start;gap:8px;
   max-width:calc(100vw - 32px);font-family:'Bricolage Grotesque',system-ui,sans-serif;color:var(--fa-ink);-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #${DOCK_ROOT_ID}[hidden],body.con-ventana-completa #${DOCK_ROOT_ID}{display:none}
 #${DOCK_ROOT_ID}[data-estado=vivo]{--fa-luz:#22C55E;--fa-pulso:rgba(34,197,94,.45)}

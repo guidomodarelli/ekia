@@ -1,10 +1,11 @@
 /**
- * The frame of the pages with the sidebar (the library, Guiones, Estudio, Contenido a escala): the sidebar on the left
- * and, on the right, a header that stays on top and the page. On a narrow screen (under 768 px) the sidebar hides and
- * the header's first button opens it as a panel over the page; following a link, tapping outside or Escape closes it
- * (the panel is `SidebarPanel`, the same one the video page opens with its ☰).
+ * The frames of the pages with the shared sidebar ({@link AppSidebar}):
  *
- * Usage, from a page's component:
+ * - {@link SidebarLayout} (the library, Guiones, Estudio, Contenido a escala): the sidebar on the left and, on the
+ *   right, a header that stays on top and the page. Under 768 px the sidebar hides and the header's first button
+ *   («Abrir el menú») opens it as a panel; following a link, tapping outside or Escape closes it.
+ * - {@link SidebarPanelLayout} (the video page, which needs the whole width): the sidebar is always a panel; the page
+ *   puts {@link SidebarToggle} (its ☰) where it wants.
  *
  * ```tsx
  * <SidebarLayout sidebar={{ active: "scale" }} header={<MyHeaderControls />}>
@@ -12,34 +13,52 @@
  * </SidebarLayout>
  * ```
  */
-import type { JSX } from "@solidjs/web";
-import type { AppSidebarProps } from "./app-sidebar.tsx";
-import { SidebarMenuButton, SidebarPanel, createSidebarPanel } from "./sidebar-panel.tsx";
-import styles from "./sidebar-layout.module.css";
+import type { ReactNode } from "react";
+import { SidebarFrame, SidebarToggle } from "../../ui/sidebar.tsx";
+import { AppSidebar, type AppSidebarProps } from "./app-sidebar.tsx";
 
 /**
- * Lays out a page with the shared sidebar.
+ * Lays out a page with the shared sidebar as a column (a panel on the phone).
  *
- * @param props `sidebar`: what the sidebar marks (see {@link AppSidebarProps}, without `onNavigate`); `header`: the
- *   page's controls for the top bar; `children`: the page.
+ * @param props `sidebar`: what the sidebar marks; `header`: the page's controls for the top bar; `children`: the page.
  * @returns the frame.
  */
-export function SidebarLayout(props: {
-  sidebar: Omit<AppSidebarProps, "onNavigate">;
-  header?: JSX.Element;
-  children: JSX.Element;
-}): JSX.Element {
-  const panel = createSidebarPanel();
+export function SidebarLayout({
+  sidebar,
+  header,
+  children,
+}: {
+  sidebar: AppSidebarProps;
+  header?: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <div class={styles.frame}>
-      <SidebarPanel panel={panel} mode="narrow" sidebar={props.sidebar} />
-      <div class={styles.content}>
-        <header class={styles.topbar}>
-          <SidebarMenuButton panel={panel} mode="narrow" />
-          {props.header}
+    <SidebarFrame>
+      <AppSidebar {...sidebar} />
+      <div className="min-w-0 flex-1">
+        <header className="sticky top-0 z-(--layer-bar) flex min-h-[61px] items-center gap-2 border-b border-line bg-paper/90 px-4 py-2.5 backdrop-blur-sm md:gap-3 md:px-10 md:py-3">
+          <SidebarToggle />
+          {header}
         </header>
-        {props.children}
+        {children}
       </div>
-    </div>
+    </SidebarFrame>
   );
 }
+
+/**
+ * Gives the page the shared sidebar as a panel at every width. The page renders {@link SidebarToggle} inside.
+ *
+ * @param props what the sidebar marks and the page.
+ * @returns the frame.
+ */
+export function SidebarPanelLayout({ sidebar, children }: { sidebar: AppSidebarProps; children: ReactNode }) {
+  return (
+    <SidebarFrame panelOnly>
+      <AppSidebar {...sidebar} />
+      {children}
+    </SidebarFrame>
+  );
+}
+
+export { SidebarToggle };

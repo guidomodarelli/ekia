@@ -1,0 +1,98 @@
+/**
+ * Felia's button, on ReUI's (`reui/button.tsx`). Every button of the app is this one: a fix to how buttons look goes
+ * here and reaches every page.
+ *
+ * - `variant`: `secondary` (the default: white with a thin line, the everyday action), `primary` (the brand's violet,
+ *   the one main action of a screen), `ghost` (no fill: toolbars and rows), `destructive` (deleting, rejecting) and
+ *   `record` (start recording).
+ * - `size`: `default`, `compact` (dense rows and bars), `icon` and `icon-compact` (a square with only an icon: use
+ *   {@link IconButton}, which asks for the accessible name).
+ * - `asChild`: puts the look on the only child (a router `<Link>`, an `<a href>`), so a link that looks like a button is
+ *   still a link.
+ */
+import type { ComponentProps, ReactNode } from "react";
+import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "cn";
+import { Button as ReuiButton } from "./reui/button.tsx";
+import { Tooltip } from "./tooltip.tsx";
+
+/** Felia's look over ReUI's base (focus ring, disabled state, icon sizing). */
+export const buttonVariants = cva("rounded-full font-medium shadow-none active:not-aria-[haspopup]:translate-y-0", {
+  variants: {
+    variant: {
+      secondary: "border-line bg-white text-ink hover:border-ink hover:bg-white aria-expanded:border-ink",
+      primary: "border-transparent bg-brand text-white hover:bg-brand-strong",
+      ghost: "border-transparent bg-transparent text-ink hover:bg-ink/6 aria-expanded:bg-ink/6",
+      destructive: "border-transparent bg-destructive text-white hover:bg-destructive/90",
+      record: "border-transparent bg-record text-white hover:brightness-110",
+    },
+    size: {
+      default: "h-10 gap-2 px-4 text-sm",
+      compact: "h-8 gap-1.5 px-3 text-[13px]",
+      icon: "size-10 px-0",
+      "icon-compact": "size-8 px-0",
+    },
+  },
+  defaultVariants: { variant: "secondary", size: "default" },
+});
+
+/** The props of {@link Button}. */
+export type ButtonProps = Omit<ComponentProps<"button">, "ref"> &
+  VariantProps<typeof buttonVariants> & {
+    /** Puts the look on the only child (a link). */
+    asChild?: boolean;
+    ref?: ComponentProps<"button">["ref"];
+  };
+
+/**
+ * A Felia button. `type="button"` by default (a button inside a form never submits it by accident).
+ *
+ * @param props the button's props, `variant`, `size` and `asChild`.
+ * @returns the button.
+ */
+export function Button({ variant, size, className, type, asChild = false, ...props }: ButtonProps) {
+  return (
+    <ReuiButton
+      {...props}
+      asChild={asChild}
+      type={asChild ? undefined : (type ?? "button")}
+      data-felia-variant={variant ?? "secondary"}
+      className={cn(buttonVariants({ variant, size }), className)}
+    />
+  );
+}
+
+/** The props of {@link IconButton}. */
+export type IconButtonProps = Omit<ButtonProps, "children" | "size" | "aria-label"> & {
+  /** What it does, in words: the accessible name and the tooltip. */
+  label: string;
+  /** The icon (it is hidden from screen readers: the label says it). */
+  icon: ReactNode;
+  size?: "icon" | "icon-compact";
+  /** Without a tooltip (when the label is already visible next to it). */
+  noTooltip?: boolean;
+};
+
+/**
+ * A button with only an icon. It always has a name (`label`), which also shows as a tooltip on hover and focus.
+ *
+ * @param props the button's props, the `label` and the `icon`.
+ * @returns the button.
+ */
+export function IconButton({
+  label,
+  icon,
+  size = "icon",
+  variant = "ghost",
+  noTooltip = false,
+  ...props
+}: IconButtonProps) {
+  const button = (
+    <Button {...props} variant={variant} size={size} aria-label={label}>
+      <span aria-hidden="true" className="contents">
+        {icon}
+      </span>
+    </Button>
+  );
+  return noTooltip ? button : <Tooltip label={label}>{button}</Tooltip>;
+}

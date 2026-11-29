@@ -1,31 +1,35 @@
 /**
- * `/prueba-app` and `/prueba-app/error`: the internal check that the Solid app mounts, reads the API, navigates without
- * reloading and shows an API error. No real page lives here; it is the reference for whoever migrates one.
+ * `/prueba-app` and `/prueba-app/error`: the internal check that the React app mounts, reads the API, navigates without
+ * reloading and shows an API error. No real page lives here; it is the smallest reference of how a page reads the API
+ * and uses the shared components.
  */
-import { useQuery } from "@tanstack/solid-query";
-import { Link, createRoute } from "@tanstack/solid-router";
-import { Match, Switch, createSignal } from "solid-js";
-import type { JSX } from "@solidjs/web";
+import { useQuery } from "@tanstack/react-query";
+import { Link, createRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { Button } from "../../../ui/button.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
 import { rootRoute } from "../root.tsx";
-import styles from "./app-check.module.css";
 import { OwnerLine } from "./owner-line.tsx";
 
 /** A video that does not exist on purpose: Felia answers its 404 «no existe» (the typed client only reaches real routes). */
 const MISSING_VIDEO_ID = "0000000000";
 
-function AppCheckPage(): JSX.Element {
-  const [count, setCount] = createSignal(0);
+const MAIN = "mx-auto max-w-[640px] px-4 py-10";
+const HEADING = "mb-3 font-serif text-[clamp(30px,7vw,40px)] leading-[1.05] [overflow-wrap:anywhere]";
+const TEXT_LINK = "text-[15px] text-brand-strong underline underline-offset-3";
+
+function AppCheckPage() {
+  const [count, setCount] = useState(0);
   return (
-    <main class={styles.main}>
-      <h1 class={`font-serif ${styles.heading}`}>La app de Felia anda</h1>
+    <main className={MAIN}>
+      <h1 className={HEADING}>La app de Felia anda</h1>
       <OwnerLine />
-      <div class={styles.actions}>
-        <button type="button" class={`btn-ink ${styles.action}`} onClick={() => setCount((value) => value + 1)}>
-          Contar: {count()}
-        </button>
-        <Link to="/prueba-app/error" class={styles.link}>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <Button variant="primary" className="min-h-11" onClick={() => setCount((value) => value + 1)}>
+          Contar: {count}
+        </Button>
+        <Link to="/prueba-app/error" className={TEXT_LINK}>
           Probar un error de la API
         </Link>
       </div>
@@ -33,27 +37,24 @@ function AppCheckPage(): JSX.Element {
   );
 }
 
-function AppCheckErrorPage(): JSX.Element {
+function AppCheckErrorPage() {
   const api = useApi();
-  const missing = useQuery(() => ({
+  const missing = useQuery({
     queryKey: ["app-check", "missing"],
     queryFn: () => api.call(api.rpc.api.meta[":vid"].$get({ param: { vid: MISSING_VIDEO_ID } })),
-  }));
+  });
   return (
-    <main class={styles.main}>
-      <h1 class={`font-serif ${styles.heading}`}>Un error de la API</h1>
-      <Switch>
-        <Match when={missing.isPending}>
-          <p class={styles.line}>Pidiéndole a Felia un video que no existe…</p>
-        </Match>
-        <Match when={missing.isError}>
-          <ApiErrorNotice title="No se pudo cargar la prueba de error." error={missing.error} />
-        </Match>
-        <Match when={missing.isSuccess}>
-          <p class={styles.line}>Felia contestó algo para un video que no debería existir.</p>
-        </Match>
-      </Switch>
-      <Link to="/prueba-app" class={styles.link}>
+    <main className={MAIN}>
+      <h1 className={HEADING}>Un error de la API</h1>
+      {missing.isPending ? (
+        <p className="mb-4 text-base">Pidiéndole a Felia un video que no existe…</p>
+      ) : missing.isError ? (
+        <ApiErrorNotice title="No se pudo cargar la prueba de error." error={missing.error} />
+      ) : (
+        <p className="mb-4 text-base">Felia contestó algo para un video que no debería existir.</p>
+      )}
+      <Link to="/prueba-app" className={TEXT_LINK}>
+
         Volver a la prueba
       </Link>
     </main>

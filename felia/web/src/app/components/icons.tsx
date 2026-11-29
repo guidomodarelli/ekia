@@ -1,24 +1,28 @@
 /**
  * The line icons the app's pages share (the same drawings the old pages had inline). Each one is decorative
- * (`aria-hidden`): the button or link around it carries the name.
+ * (`aria-hidden`): the button or link around it carries the name. They are Felia's own drawings (the sidebar's
+ * sections, the library's actions); a generic icon with no Felia drawing comes from `lucide-react`, ReUI's set.
  */
-import type { JSX } from "@solidjs/web";
+import type { ReactNode } from "react";
 
 /** What every icon accepts: a class for its size and color. */
 interface IconProps {
-  class?: string | undefined;
+  className?: string | undefined;
 }
 
-function Svg(props: IconProps & { children: JSX.Element; strokeWidth?: string; fill?: string }): JSX.Element {
+/** The size the old pages gave the icons (`.ic`). */
+const ICON_SIZE = "size-[18px] shrink-0";
+
+function Svg(props: IconProps & { children: ReactNode; strokeWidth?: string; fill?: string }) {
   return (
     <svg
-      class={props.class ?? "ic"}
+      className={props.className ?? ICON_SIZE}
       viewBox="0 0 24 24"
       fill={props.fill ?? "none"}
       stroke="currentColor"
-      stroke-width={props.strokeWidth ?? "1.7"}
-      stroke-linecap="round"
-      stroke-linejoin="round"
+      strokeWidth={props.strokeWidth ?? "1.7"}
+      strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden="true"
     >
       {props.children}
@@ -107,7 +111,7 @@ export const LinkIcon = (props: IconProps) => (
 );
 
 export const MoreIcon = (props: IconProps) => (
-  <svg class={props.class ?? "ic"} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+  <svg className={props.className ?? ICON_SIZE} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <circle cx="5.5" cy="12" r="1.7" />
     <circle cx="12" cy="12" r="1.7" />
     <circle cx="18.5" cy="12" r="1.7" />

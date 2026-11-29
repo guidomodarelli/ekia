@@ -3,7 +3,7 @@
  * that answers with the whole meta (comment, reply, resolve, edit, delete, settings, status) leaves that answer in the
  * query, so the page shows what Felia saved.
  */
-import { queryOptions } from "@tanstack/solid-query";
+import { queryOptions } from "@tanstack/react-query";
 import type { VideoFeedback } from "../../routes/video/model/claude-feedback.ts";
 import type { LibraryRow } from "../../routes/video/model/folder-sequence.ts";
 import type {

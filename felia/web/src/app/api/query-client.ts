@@ -1,5 +1,5 @@
 /** TanStack Query's client for the app: one per app, with the defaults every page shares. */
-import { MutationCache, QueryCache, QueryClient } from "@tanstack/solid-query";
+import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 
 /**
  * Creates the app's query client.

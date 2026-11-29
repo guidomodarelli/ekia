@@ -3,7 +3,8 @@
  * the pages and the server (a Cloudflare Worker with static assets, `wrangler.toml`) in one build and one dev process.
  *
  * - Sources: `web/` (`felia-app.html` and `404.html` at its root, TypeScript in `web/src/`, static files in `web/public/`).
- * - The Solid app (TanStack Router and Query): `web/felia-app.html` with `web/src/app/`. It compiles to
+ * - The React app (React Compiler of Oxc, TanStack Router and Query, Tailwind v4 and the shared components of
+ *   `web/src/ui/` over ReUI; see `vite-plugins/react-app.ts`): `web/felia-app.html` with `web/src/app/`. It compiles to
  *   `felia-app.html` and `felia-app/` (fixed names, no hash). The server serves it only on the routes of
  *   `web/public/app-routes.json`.
  * - The server: `web/src/server/` (Hono). It compiles to `dist/felia/index.js`, with its config for wrangler
@@ -20,12 +21,12 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { cloudflare } from "@cloudflare/vite-plugin";
-import solid from "@solidjs/vite-plugin";
 import { defineConfig } from "vite";
 import { classicScript } from "./vite-plugins/classic-script.ts";
 import { devStateDir } from "./vite-plugins/dev-state.ts";
 import { feliaDevServer } from "./vite-plugins/felia-dev-server.ts";
 import { liveDistGuard } from "./vite-plugins/live-dist-guard.ts";
+import { reactApp } from "./vite-plugins/react-app.ts";
 import { resolveFromFelia } from "./vite-plugins/resolve-from-felia.ts";
 import { serverBuild } from "./vite-plugins/server-build.ts";
 
@@ -50,6 +51,9 @@ export default defineConfig(({ command }) => {
   const devDataDir = command === "serve" ? devStateDir(FELIA_DIR, process.env) : "";
   return {
     root: WEB_DIR,
+    // `@/` is `web/src/` (the shadcn CLI writes the ReUI components with it; see components.json), from the sources
+    // being built, so a sandbox copy uses its own.
+    resolve: { alias: [{ find: /^@\//, replacement: `${path.join(WEB_DIR, "src")}/` }] },
     publicDir: "public",
     logLevel: command === "serve" ? "info" : "warn",
     plugins: [
@@ -66,7 +70,7 @@ export default defineConfig(({ command }) => {
         inspectorPort: false,
         remoteBindings: false,
       }),
-      solid(),
+      ...reactApp(),
     ],
     build: { outDir: OUT_DIR, emptyOutDir: true },
     environments: {

@@ -1,14 +1,20 @@
 /**
  * Felia tests with Vitest. They run in `jsdom`, which brings real `window`, `localStorage` and `sessionStorage`.
  *
- * `@solidjs/vite-plugin` compiles the Solid app's JSX (`web/src/app`, `tests/app/*.test.tsx`) the same way `vite build`
- * does, for the browser.
+ * The React app's JSX (`web/src/app`, `web/src/ui`, `tests/**\/*.test.tsx`) compiles with the same plugins as
+ * `vite build` (`vite-plugins/react-app.ts`: `@vitejs/plugin-react` with the native React Compiler of Oxc), so the tests
+ * run the memoized components the browser runs.
  */
-import solid from "@solidjs/vite-plugin";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
+import { reactApp } from "./vite-plugins/react-app.ts";
+
+const WEB_SOURCES = path.join(path.dirname(fileURLToPath(import.meta.url)), "web", "src");
 
 export default defineConfig({
-  plugins: [solid()],
+  plugins: reactApp(),
+  resolve: { alias: [{ find: /^@\//, replacement: `${WEB_SOURCES}/` }] },
   test: {
     environment: "jsdom",
     include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],

@@ -1,11 +1,11 @@
 /**
  * The list of migrated routes (`web/public/app-routes.json`) is the only place that says which addresses Felia serves
- * with the Solid app: the server (`_worker.js`) and `felia.py dev` read it. These tests keep it and the router in step.
+ * with the React app: the server (`_worker.js`) and `felia.py dev` read it. These tests keep it and the router in step.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createMemoryHistory } from "@tanstack/solid-router";
+import { createMemoryHistory } from "@tanstack/react-router";
 import { describe, expect, it } from "vitest";
 import { createAppRouter } from "../../web/src/app/router.tsx";
 

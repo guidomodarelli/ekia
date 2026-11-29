@@ -13,6 +13,11 @@
     "node": true,
     "es2024": true
   },
+  "rules": {
+    // Los estilos de la app (Tailwind con los tokens de ReUI) entran con `import "../ui/theme.css"` en main.tsx: así
+    // Vite pone una hoja de estilos en el bundle. Cualquier otro import sin nombre sigue siendo un aviso.
+    "import/no-unassigned-import": ["warn", { "allow": ["**/*.css"] }]
+  },
   "overrides": [
     {
       // Los tests ordenan el array que devuelve la función para compararlo: mutarlo no afecta a nadie, y

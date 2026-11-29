@@ -4,8 +4,9 @@
  * browser writes live (SpeechRecognition, `webkitSpeechRecognition` in Safari, none in Firefox: it is detected); at the
  * same time the audio is recorded and, if nothing was written live, Felia transcribes it with Whisper
  * (`POST /api/dictate`). Without a microphone (the phone on the home wifi has no HTTPS) it says to use the keyboard's.
+ *
+ * It knows nothing of React: `useDictation` (use-dictation.ts) follows it with `subscribe`.
  */
-import { createSignal, type Accessor } from "solid-js";
 
 /** The text field the dictation writes to (the composer, the pinned comment's popover, Lite's comment box). */
 export interface DictationTarget {
@@ -42,12 +43,16 @@ export type DictationHint = "listening" | "holding" | "transcribing" | null;
 
 /** The dictation's state for the page. */
 export interface Dictation {
-  recording: Accessor<boolean>;
-  hint: Accessor<DictationHint>;
+  recording(): boolean;
+  hint(): DictationHint;
+  /** Calls `listener` after every change of `recording` or `hint`; answers how to stop. */
+  subscribe(listener: () => void): () => void;
   /** The microphone button and a tap of ⌃: starts (`holding` while ⌃ is held), or stops if it was dictating. */
   toggle(holding?: boolean): Promise<void>;
   /** Stops if it is dictating. */
   stop(): void;
+  /** Replaces what it uses from the page (a React component hands over the ones of its last render). */
+  setOptions(options: DictationOptions): void;
 }
 
 /** The browser's speech recognition (only the members used here). */
@@ -83,8 +88,21 @@ function speechRecognition(): SpeechRecognitionConstructor | null {
  * @returns the dictation.
  */
 export function createDictation(options: DictationOptions): Dictation {
-  const [recording, setRecording] = createSignal(false);
-  const [hint, setHint] = createSignal<DictationHint>(null);
+  let current = options;
+  let recordingNow = false;
+  let hintNow: DictationHint = null;
+  const listeners = new Set<() => void>();
+  const changed = (): void => {
+    for (const listener of listeners) listener();
+  };
+  const setRecording = (value: boolean): void => {
+    recordingNow = value;
+    changed();
+  };
+  const setHint = (value: DictationHint): void => {
+    hintNow = value;
+    changed();
+  };
   let recognition: SpeechRecognitionLike | null = null;
   let recorder: MediaRecorder | null = null;
   let active = false;
@@ -102,15 +120,15 @@ export function createDictation(options: DictationOptions): Dictation {
 
   const toggle = async (holding = false): Promise<void> => {
     if (active) return stop();
-    if (options.canStart && !options.canStart()) return;
-    const target = options.target();
-    options.onStart();
+    if (current.canStart && !current.canStart()) return;
+    const target = current.target();
+    current.onStart();
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     } catch (microphoneError) {
       console.warn("dictation:toggle el navegador no dio el micrófono", microphoneError);
-      options.notify(
+      current.notify(
         window.isSecureContext ? DICTATION_MESSAGES.microphoneDenied : DICTATION_MESSAGES.noMicrophoneWithoutHttps,
       );
       return;
@@ -169,19 +187,33 @@ export function createDictation(options: DictationOptions): Dictation {
       if (target.read().slice(base.length).trim()) return finish();
       setHint("transcribing");
       try {
-        const text = await options.transcribe(new Blob(chunks, { type: activeRecorder.mimeType || "audio/webm" }));
+        const text = await current.transcribe(new Blob(chunks, { type: activeRecorder.mimeType || "audio/webm" }));
         if (text) target.write((base + text).trimStart());
-        else options.notify(DICTATION_MESSAGES.notUnderstood);
+        else current.notify(DICTATION_MESSAGES.notUnderstood);
       } catch (transcribeError) {
         console.warn("dictation:onstop Felia no transcribió el audio (POST /api/dictate)", transcribeError);
-        options.notify(DICTATION_MESSAGES.transcribeFailed);
+        current.notify(DICTATION_MESSAGES.transcribeFailed);
       }
       finish();
     };
     activeRecorder.start(RECORDING_SLICE_MS);
   };
 
-  return { recording, hint, toggle, stop };
+  return {
+    recording: () => recordingNow,
+    hint: () => hintNow,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    toggle,
+    stop,
+    setOptions: (next) => {
+      current = next;
+    },
+  };
 }
 
 /** Holding ⌃ longer than this dictates while it is held; a shorter tap opens or closes the microphone. */

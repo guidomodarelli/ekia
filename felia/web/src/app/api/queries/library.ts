@@ -4,7 +4,7 @@
  * them; TanStack Query keeps one copy for both. Each video's state with «Claude atento» is not here: every page reads
  * it from the floating button's store (`useAttentiveResponse()`, components/claude-attentive-dock.tsx).
  */
-import { queryOptions } from "@tanstack/solid-query";
+import { queryOptions } from "@tanstack/react-query";
 import type { ApiClient } from "../api-client.ts";
 import { applyPendingStatusChanges, readLocalCopy } from "./library-local-copy.ts";
 

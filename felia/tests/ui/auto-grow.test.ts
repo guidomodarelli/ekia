@@ -1,10 +1,10 @@
 /**
- * Tests of `growWithText` (web/src/app/lib/auto-grow.ts): a comment box that grows with what the person writes. Where
+ * Tests of `growWithText` (web/src/ui/auto-grow.ts, used by `AutoGrowTextarea`): a comment box that grows with what the person writes. Where
  * the browser does it with CSS (`field-sizing: content`) the helper leaves it alone; where it does not (older WebKit,
  * jsdom), it sets the height from the text.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { growWithText } from "../../web/src/app/lib/auto-grow.ts";
+import { growWithText } from "../../web/src/ui/auto-grow.ts";
 
 function textareaWithText(textHeight: number): HTMLTextAreaElement {
   const textarea = document.createElement("textarea");

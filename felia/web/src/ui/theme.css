@@ -1,0 +1,201 @@
+/*
+ * Felia's theme for the React app: Tailwind v4, the tokens the ReUI components read (shadcn's plus ReUI's `--success`,
+ * `--warning`, `--info`, `--invert` and their `-foreground`), Felia's own brand and status colors, and the shared layer
+ * scale (`--layer-*`). The ReUI components of `ui/reui/` use only these tokens, so changing a color here changes it in
+ * every page. The fonts are Felia's own (`/fuentes.css`, served from the computer): Bricolage Grotesque for everything,
+ * Shrikhand for titles (`font-serif`).
+ *
+ * Felia has no dark mode: the tokens are the light ones only.
+ */
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@theme inline {
+  --font-sans: "Bricolage Grotesque", system-ui, sans-serif;
+  --font-serif: "Shrikhand", Georgia, serif;
+
+  /* Felia's palette, by name (bg-paper, text-ink, border-line, bg-brand…) */
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-mute: var(--ink-mute);
+  --color-paper: var(--paper);
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-soft: var(--brand-soft);
+  --color-record: var(--record);
+
+  /* The four review statuses: the dot, and the chip's background and text */
+  --color-status-review: var(--status-review);
+  --color-status-review-soft: var(--status-review-soft);
+  --color-status-review-foreground: var(--status-review-foreground);
+  --color-status-redo: var(--status-redo);
+  --color-status-redo-soft: var(--status-redo-soft);
+  --color-status-redo-foreground: var(--status-redo-foreground);
+  --color-status-rejected: var(--status-rejected);
+  --color-status-rejected-soft: var(--status-rejected-soft);
+  --color-status-rejected-foreground: var(--status-rejected-foreground);
+  --color-status-approved: var(--status-approved);
+  --color-status-approved-soft: var(--status-approved-soft);
+  --color-status-approved-foreground: var(--status-approved-foreground);
+  --color-status-none: var(--status-none);
+
+  /* shadcn's semantic tokens */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* ReUI's extended tokens (reui.io/docs/styling) */
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-invert: var(--invert);
+  --color-invert-foreground: var(--invert-foreground);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  /* Felia's brand */
+  --ink: #121215;
+  --ink-soft: #4b4a59;
+  --ink-mute: #7b798e;
+  --paper: #f1f0f7;
+  --line: #d7d6e4;
+  --line-soft: #e4e3ee;
+  --brand: #6c58e6;
+  --brand-strong: #5a46d6;
+  --brand-soft: #eeecfd;
+  --record: #e5484d;
+
+  --status-review: #f59e0b;
+  --status-review-soft: #fef3c7;
+  --status-review-foreground: #92400e;
+  --status-redo: #f97316;
+  --status-redo-soft: #ffedd5;
+  --status-redo-foreground: #c2410c;
+  --status-rejected: #ef4444;
+  --status-rejected-soft: #fee2e2;
+  --status-rejected-foreground: #b91c1c;
+  --status-approved: #22c55e;
+  --status-approved-soft: #dcfce7;
+  --status-approved-foreground: #15803d;
+  --status-none: #9896aa;
+
+  /* shadcn, mapped to Felia */
+  --radius: 0.75rem;
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: #ffffff;
+  --card-foreground: var(--ink);
+  --popover: #ffffff;
+  --popover-foreground: var(--ink);
+  --primary: var(--brand);
+  --primary-foreground: #ffffff;
+  --secondary: #ffffff;
+  --secondary-foreground: var(--ink);
+  --muted: var(--line-soft);
+  --muted-foreground: #5e5c6e;
+  --accent: var(--brand-soft);
+  --accent-foreground: var(--ink);
+  --destructive: #dc2626;
+  --border: var(--line);
+  --input: var(--line);
+  --ring: #321fad;
+  --sidebar: var(--paper);
+  --sidebar-foreground: var(--ink);
+  --sidebar-primary: var(--ink);
+  --sidebar-primary-foreground: var(--paper);
+  --sidebar-accent: var(--line-soft);
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: var(--line);
+  --sidebar-ring: #321fad;
+
+  /* ReUI's extended tokens, in Felia's colors (the statuses' greens, ambers and reds) */
+  --destructive-foreground: #b91c1c;
+  --info: var(--brand);
+  --info-foreground: #3b2aa8;
+  --success: #16a34a;
+  --success-foreground: #166534;
+  --warning: #d97706;
+  --warning-foreground: #92400e;
+  --invert: var(--ink);
+  --invert-foreground: var(--paper);
+
+  /*
+   * The shared layer scale (AGENTS.md, «Librería de componentes»): nothing else in Felia sets its own z-index for
+   * something that floats. Page content stays under 10; the «Claude atento» button sits under the bars that rise over
+   * it; dialogs above it; popovers, menus and tooltips above dialogs (a menu opened from a dialog must show); toasts
+   * on top of everything.
+   */
+  --layer-page-raised: 10;
+  --layer-page-floating: 20;
+  --layer-attentive-dock: 29;
+  --layer-bar: 30;
+  --layer-drawer: 60;
+  --layer-modal: 80;
+  --layer-popover: 100;
+  --layer-tooltip: 110;
+  --layer-notice: 120;
+}
+
+@layer base {
+  *,
+  ::after,
+  ::before {
+    border-color: var(--color-border);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 1px;
+  }
+
+  .font-serif {
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+}

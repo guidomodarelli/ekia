@@ -1,11 +1,11 @@
 /**
- * The Solid app with TanStack Router and TanStack Query, mounted for real in jsdom: it mounts on a route, navigates with
+ * The React app with TanStack Router and TanStack Query, mounted for real in jsdom: it mounts on a route, navigates with
  * the router without reloading, shows Felia's API errors to the person and has a page for unknown addresses.
  *
  * The API is a real HTTP server that answers like Felia (fake-felia.ts); the history is the router's memory one.
  */
-import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
-import { createMemoryHistory } from "@tanstack/solid-router";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { createMemoryHistory } from "@tanstack/react-router";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { FeliaApp } from "../../web/src/app/felia-app.tsx";
@@ -15,7 +15,7 @@ import { closedFeliaUrl, startFakeFelia, type FakeFelia } from "./fake-felia.ts"
 
 function mountAt(path: string, baseUrl: string) {
   const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
-  render(() => <FeliaApp router={router} api={createApiClient({ baseUrl })} />);
+  render(<FeliaApp router={router} api={createApiClient({ baseUrl })} />);
   return router;
 }
 
@@ -50,7 +50,7 @@ describe("FeliaApp", () => {
     await screen.findByText("Felia de Guido");
     const counter = screen.getByRole("button", { name: "Contar: 0" });
     fireEvent.click(counter);
-    expect(await screen.findByRole("button", { name: "Contar: 1" })).toBeTruthy(); // Solid 2 updates the DOM in a batch
+    expect(await screen.findByRole("button", { name: "Contar: 1" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("link", { name: "Probar un error de la API" }));
 
