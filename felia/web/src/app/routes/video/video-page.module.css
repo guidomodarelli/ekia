@@ -149,30 +149,6 @@
   opacity: 0.35 !important;
 }
 
-.timecode {
-  margin: 0;
-  text-align: center;
-  white-space: nowrap;
-}
-
-.timecodeNow {
-  font:
-    500 13px "Bricolage Grotesque",
-    system-ui,
-    sans-serif;
-  font-variant-numeric: tabular-nums;
-  color: #121215;
-}
-
-.timecodeTotal {
-  font:
-    400 12px "Bricolage Grotesque",
-    system-ui,
-    sans-serif;
-  font-variant-numeric: tabular-nums;
-  color: #7b798e;
-}
-
 .loop {
   display: flex;
   align-items: center;

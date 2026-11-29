@@ -328,12 +328,6 @@ function PageBody(): JSX.Element {
           <VideoPlayer />
           <div class={styles.underVideo}>
             <PeopleLegend />
-            <p class={styles.timecode}>
-              <span class={styles.timecodeNow}>{timecode(review.playback.currentTime(), review.fps())}</span>
-              <Show when={review.playback.duration()}>
-                <span class={styles.timecodeTotal}> / {timecode(review.playback.duration(), review.fps())}</span>
-              </Show>
-            </p>
           </div>
           <Show when={review.loop()}>
             {(loop) => (
