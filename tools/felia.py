@@ -52,6 +52,10 @@
       Se editan sus fuentes (web/) y «build» la vuelve a compilar. «deploy» pasa las fuentes que cambiaron, compila
       Felia real (el servidor al final), comprueba que responda y, si no, vuelve atrás.
       Detalle: python felia.py sandbox --help
+  python felia.py dev [--no-browser]
+      La app Solid (felia/web/src/app) con recarga en vivo: Vite en un puerto libre propio (nunca 8795 ni 8796) sirve
+      las rutas de la app y le pasa la API, los videos y las páginas viejas a la Felia prendida. No prende otro
+      wrangler. Editar un componente se ve al instante, sin recargar la página. Abre el navegador; Ctrl+C lo apaga.
 """
 import json, math, os, re, shutil, signal, subprocess, sys, tempfile, time, unicodedata, urllib.error, urllib.parse, urllib.request, webbrowser
 
@@ -801,6 +805,7 @@ def build_parser():
     backup_parser.add_argument("copy", nargs="?", help="la copia a restaurar (con restore)")
     backup_parser.add_argument("--key", action="append", default=[], help="restaurar solo esa clave (se repite)")
     commands.add_parser("sandbox", help="copia de prueba de Felia (python felia.py sandbox --help)")   # main() hands it to felia_sandbox
+    commands.add_parser("dev", help="la app Solid con recarga en vivo, usando la Felia prendida (python felia.py dev --help)")   # main() hands it to felia_dev
     return parser
 
 
@@ -808,6 +813,9 @@ def main(argv):
     if argv[:1] == ["sandbox"]:   # sandbox has its own parser (with its own --help): it gets the rest of the line as is
         import felia_sandbox
         return felia_sandbox.main(argv[1:])
+    if argv[:1] == ["dev"]:   # same: its own parser and output, against the Felia of BASE
+        import felia_dev
+        return felia_dev.main(argv[1:], BASE)
     options = build_parser().parse_args(argv)
     command = options.command
     if command == "open":
