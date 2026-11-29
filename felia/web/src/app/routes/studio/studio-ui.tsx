@@ -1,5 +1,6 @@
 /** The Studio's small pieces: the status chip, the kind pill and the dot of each kind. */
 import { cn } from "cn";
+import { Badge, type BadgeProps } from "../../../ui/badge.tsx";
 import { StatusBadge, type StatusTone } from "../../../ui/status.tsx";
 import { KIND_PILLS, STATUS_CHIPS, WORKING_CHIP, type PieceStatus, type StudioMode } from "./studio-model.ts";
 
@@ -11,16 +12,10 @@ const STATUS_TONES: Record<PieceStatus, StatusTone> = {
   rechazado: "rejected",
 };
 
-/** Each kind's color (the `--kind-*` tokens): the dot and the pill's text and fill. */
-const KIND_COLORS: Record<StudioMode, { dot: string; pill: string }> = {
-  historias: {
-    dot: "bg-kind-stories",
-    pill: "bg-kind-stories/14 text-[color-mix(in_srgb,var(--kind-stories)_72%,var(--ink))]",
-  },
-  carrusel: {
-    dot: "bg-kind-carousel",
-    pill: "bg-kind-carousel/14 text-[color-mix(in_srgb,var(--kind-carousel)_72%,var(--ink))]",
-  },
+/** Each kind's ReUI token: stories are `info`, carousels the `primary` violet (the dot and the pill's soft badge). */
+const KIND_COLORS: Record<StudioMode, { dot: string; badge: NonNullable<BadgeProps["variant"]> }> = {
+  historias: { dot: "bg-info", badge: "info-light" },
+  carrusel: { dot: "bg-primary", badge: "primary-light" },
 };
 
 /**
@@ -51,7 +46,7 @@ export function KindDot({ kind, className }: { kind: StudioMode; className?: str
 }
 
 /**
- * The kind of piece, with its color across Felia.
+ * The kind of piece, with its color across Felia: ReUI's soft badge of its token.
  *
  * @param props the kind.
  * @returns the pill.
@@ -59,14 +54,9 @@ export function KindDot({ kind, className }: { kind: StudioMode; className?: str
 export function KindPill({ kind }: { kind: StudioMode }) {
   const known = kind in KIND_PILLS ? kind : "carrusel";
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full py-0.5 pr-2 pl-1.5 text-[11px] font-semibold whitespace-nowrap",
-        KIND_COLORS[known].pill,
-      )}
-    >
+    <Badge variant={KIND_COLORS[known].badge}>
       <KindDot kind={known} className="size-1.5" />
       {KIND_PILLS[known].label}
-    </span>
+    </Badge>
   );
 }

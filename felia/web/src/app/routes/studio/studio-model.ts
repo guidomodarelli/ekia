@@ -95,20 +95,20 @@ export const SOURCES: Record<StudioMode, readonly { source: StudioSource; title:
   ],
 };
 
-/** Each status's chip: its name and colors (the old page's). */
-export const STATUS_CHIPS: Record<PieceStatus, { label: string; background: string; color: string }> = {
-  revisar: { label: "Revisar", background: "#FEF3C7", color: "#92400E" },
-  hacer_de_nuevo: { label: "Hacer de nuevo", background: "#FFEDD5", color: "#9A3412" },
-  aprobado: { label: "Aprobado", background: "#DCFCE7", color: "#166534" },
-  rechazado: { label: "Descartado", background: "#FEE2E2", color: "#991B1B" },
+/** Each status's name (its color is the status's tone, `StatusBadge`). */
+export const STATUS_CHIPS: Record<PieceStatus, { label: string }> = {
+  revisar: { label: "Revisar" },
+  hacer_de_nuevo: { label: "Hacer de nuevo" },
+  aprobado: { label: "Aprobado" },
+  rechazado: { label: "Descartado" },
 };
 /** The chip while Claude is working on the piece. */
-export const WORKING_CHIP = { label: "Claude trabajando", background: "#FFF7F0", color: "#9A3412" } as const;
+export const WORKING_CHIP = { label: "Claude trabajando" } as const;
 
-/** Each kind's pill: its name and color, the same across Felia. */
-export const KIND_PILLS: Record<StudioMode, { label: string; color: string }> = {
-  historias: { label: "Historias", color: "#8B5CF6" },
-  carrusel: { label: "Carrusel", color: "#6c58e6" },
+/** Each kind's name, the same across Felia (its color is a ReUI token, `studio-ui.tsx`). */
+export const KIND_PILLS: Record<StudioMode, { label: string }> = {
+  historias: { label: "Historias" },
+  carrusel: { label: "Carrusel" },
 };
 
 /** The slides' shape: a carousel is 4:5, stories are 9:16. */

@@ -9,6 +9,7 @@ import { Link } from "@tanstack/react-router";
 import { Mic } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { cn } from "cn";
+import { Badge } from "../../../ui/badge.tsx";
 import { Button } from "../../../ui/button.tsx";
 import { AutoGrowTextarea, SelectField } from "../../../ui/fields.tsx";
 import { Notice } from "../../../ui/notice.tsx";
@@ -45,15 +46,18 @@ const UNSAVED_NOTICE_MS = 4000;
 /** The downloads go one by one, with this pause, so the browser takes them all. */
 const DOWNLOAD_GAP_MS = 450;
 const DOWNLOAD_URL_LIFETIME_MS = 4000;
-/** The color of a comment that comes without one. */
+/**
+ * The color of a comment that comes without one. A content color, not the page's: it is the mark's color as Felia
+ * saves it with the comment (`MARK_COLORS` in slide-marks.tsx), the same one drawn on the slide.
+ */
 const DEFAULT_COMMENT_COLOR = "#22C55E";
 
 const rawUrl = (id: string): string => `/raw/${encodeURIComponent(id)}`;
 const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? "" : "s"}`;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** The footer's buttons: tall and easy to tap; side by side across the width on the phone. */
-const FOOTER_BUTTON = "h-12 rounded-xl px-5 text-[15px] max-sm:flex-1";
+/** The footer's buttons: ReUI's big size (`lg`), side by side across the width on the phone. */
+const FOOTER_BUTTON = "max-sm:flex-1";
 /** A block's title in the side column. */
 const BLOCK_TITLE = "mb-1 text-sm font-semibold";
 
@@ -340,7 +344,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
         <h1 className="mt-0.5 mb-2 font-serif text-[32px] leading-[1.02] font-normal [overflow-wrap:anywhere] sm:text-[38px]">
           {shown.titulo || "Sin título"}
         </h1>
-        <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink-soft">
+        <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
           <KindPill kind={shown.tipo} />
           <StatusChip status={shown.estado ?? null} working={!!working} />
           {versions.length > 1 ? (
@@ -375,9 +379,10 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
           />
         ) : null}
         <Tabs activationMode="manual" value={String(slideNumber)} onValueChange={(next) => chooseSlide(Number(next))}>
+          {/* ReUI's row is as tall as a text tab (h-8): the slides' thumbnails take their own height */}
           <TabsList
             aria-label="Placas"
-            className="gap-2.5 overflow-x-auto border-b-0 px-0.5 pt-[18px] pb-2.5 [scrollbar-width:thin]"
+            className="gap-2.5 overflow-x-auto border-b-0 px-0.5 pt-[18px] pb-2.5 [scrollbar-width:thin] group-data-horizontal/tabs:h-auto"
           >
             {slides.map((each, index) => {
               const number = index + 1;
@@ -387,21 +392,21 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
                   key={number}
                   value={String(number)}
                   aria-label={`Placa ${number}`}
-                  className="h-auto w-[74px] rounded-[10px] border-2 border-transparent p-0 after:hidden data-active:border-ink"
+                  className="h-auto w-[74px] rounded-lg border-2 border-transparent p-0 after:hidden data-active:border-foreground"
                   style={{ aspectRatio }}
                 >
                   <SlideMedia
                     slide={each}
                     aspectRatio={aspectRatio}
-                    className="size-full rounded-lg bg-line-soft object-cover"
+                    className="size-full rounded-md bg-muted object-cover"
                   />
-                  <em className="absolute top-[5px] left-[5px] h-5 min-w-5 rounded-full bg-ink/78 px-[5px] text-center text-[11px] leading-5 font-semibold text-white not-italic">
+                  <Badge variant="invert" radius="full" className="absolute top-[5px] left-[5px]">
                     {number}
-                  </em>
+                  </Badge>
                   {slideHasPending(number) ? (
                     <u
                       aria-hidden="true"
-                      className="absolute top-[5px] right-[5px] size-2.5 rounded-full bg-status-review shadow-[0_0_0_2px_white]"
+                      className="absolute top-[5px] right-[5px] size-2.5 rounded-full bg-warning ring-2 ring-background"
                     />
                   ) : null}
                 </TabsTrigger>
@@ -413,7 +418,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
           {/* the toolbar measures this column: under 600 px only its icons stay */}
           <div className="@container/slide-canvas flex min-w-0 flex-col items-center gap-2.5">
             {olderVersion === null && slide ? <MarksToolbar marks={marks} /> : null}
-            <div className="relative isolate w-full max-w-[360px] overflow-hidden rounded-xl bg-line-soft shadow-[0_8px_28px_-10px_rgba(18,18,21,0.25)] min-[861px]:max-w-[420px]">
+            <div className="relative isolate w-full max-w-[360px] overflow-hidden rounded-xl bg-muted shadow-md min-[861px]:max-w-[420px]">
               <SlideMedia slide={slide} big={olderVersion === null} aspectRatio={aspectRatio} />
               {olderVersion === null && slide ? (
                 <MarksLayer
@@ -424,16 +429,16 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
                 />
               ) : null}
             </div>
-            <p className="m-0 text-center text-[13px] [overflow-wrap:anywhere] text-ink-soft">
+            <p className="m-0 text-center text-[13px] [overflow-wrap:anywhere] text-muted-foreground">
               Placa {slideNumber} de {slides.length}
               {slide?.a_mano ? ` · en Instagram le sumás: ${slide.a_mano}` : ""}
             </p>
           </div>
-          <div className="min-w-0 divide-y divide-line [&>section]:py-5 [&>section:first-child]:pt-0">
+          <div className="min-w-0 divide-y divide-border [&>section]:py-5 [&>section:first-child]:pt-0">
             {olderVersion === null ? (
               <section>
                 <h3 className={BLOCK_TITLE}>Placa {slideNumber}</h3>
-                <p className="text-[13px] text-ink-soft">
+                <p className="text-[13px] text-muted-foreground">
                   Marcá encima lo que cambiarías y escribilo acá. Claude lo lee cuando toques «Hacer de nuevo».
                 </p>
                 <div className="mt-3 flex flex-col gap-2">
@@ -441,14 +446,13 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
                     ref={commentBoxRef}
                     aria-label={`Tu comentario sobre la placa ${slideNumber}`}
                     placeholder="¿Qué cambiarías en esta placa?"
-                    className="min-h-[76px] text-[15px] leading-[1.45] md:text-[15px]"
                     value={commentText}
                     onChange={(event) => setCommentText(event.currentTarget.value)}
                   />
                   <div className="flex gap-2">
                     <Button
                       variant={dictation.recording ? "destructive" : "outline"}
-                      className="max-[900px]:min-h-11"
+
                       onClick={() => void dictation.toggle()}
                     >
                       <Mic aria-hidden="true" />
@@ -456,7 +460,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
                     </Button>
                     <Button
                       variant="default"
-                      className="ml-auto max-[900px]:min-h-11"
+                      className="ml-auto"
                       disabled={commentChange.isPending}
                       onClick={() => void saveComment()}
                     >
@@ -464,7 +468,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
                     </Button>
                   </div>
                   {dictation.hint === "transcribing" ? (
-                    <p className="text-[13px] text-ink-soft">Pasando a texto…</p>
+                    <p className="text-[13px] text-muted-foreground">Pasando a texto…</p>
                   ) : null}
                 </div>
                 <div className="mt-3.5 flex flex-col">
@@ -473,19 +477,19 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
                       <CommentRow key={comment.id} comment={comment} onDelete={() => void deleteComment(comment)} />
                     ))
                   ) : (
-                    <p className="text-[13px] text-ink-soft">Sin comentarios en esta placa.</p>
+                    <p className="text-[13px] text-muted-foreground">Sin comentarios en esta placa.</p>
                   )}
                 </div>
               </section>
             ) : (
               <section>
                 <h3 className={BLOCK_TITLE}>Estás viendo la versión {olderVersion}</h3>
-                <p className="mb-2.5 text-sm leading-normal text-ink-soft">
+                <p className="mb-2.5 text-sm leading-normal text-muted-foreground">
                   Si te gustaba más esta, volvé a ella: queda como una versión nueva para revisar.
                 </p>
                 <Button
                   variant="default"
-                  className="max-[900px]:min-h-11"
+
                   disabled={versionReturn.isPending}
                   onClick={() => void goBackToViewed()}
                 >
@@ -506,7 +510,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
             ) : null}
           </div>
         </div>
-        <div className="sticky bottom-0 z-(--layer-page-floating) -mx-1 mt-7 flex flex-wrap items-center justify-end gap-2.5 bg-[linear-gradient(transparent,var(--paper)_18px)] px-1 pt-3.5 pb-[calc(14px+env(safe-area-inset-bottom))] max-sm:justify-stretch">
+        <div className="sticky bottom-0 z-(--layer-page-floating) -mx-1 mt-7 flex flex-wrap items-center justify-end gap-2.5 bg-[linear-gradient(transparent,var(--background)_18px)] px-1 pt-3.5 pb-[calc(14px+env(safe-area-inset-bottom))] max-sm:justify-stretch">
           {shown.estado === "hacer_de_nuevo" ? (
             <>
               <FooterText>
@@ -515,6 +519,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
               </FooterText>
               <Button
                 variant="outline"
+                size="lg"
                 className={FOOTER_BUTTON}
                 disabled={statusChange.isPending}
                 onClick={() => void setStatus("revisar")}
@@ -523,6 +528,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
               </Button>
               <Button
                 variant="default"
+                size="lg"
                 className={FOOTER_BUTTON}
                 onClick={() => void copyAndSay(redoRequest(shown), "Copiado: pegalo en el chat de Claude.")}
               >
@@ -537,13 +543,14 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
               </FooterText>
               <Button
                 variant="outline"
+                size="lg"
                 className={FOOTER_BUTTON}
                 disabled={statusChange.isPending}
                 onClick={() => void setStatus("revisar")}
               >
                 Volver a Revisar
               </Button>
-              <Button variant="default" className={FOOTER_BUTTON} onClick={() => void downloadAll()}>
+              <Button variant="default" size="lg" className={FOOTER_BUTTON} onClick={() => void downloadAll()}>
                 Descargar todo
               </Button>
             </>
@@ -556,6 +563,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
               </FooterText>
               <Button
                 variant="outline"
+                size="lg"
                 className={FOOTER_BUTTON}
                 disabled={statusChange.isPending}
                 onClick={() => void redo()}
@@ -564,6 +572,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
               </Button>
               <Button
                 variant="default"
+                size="lg"
                 className={FOOTER_BUTTON}
                 disabled={statusChange.isPending}
                 onClick={() => void approve()}
@@ -584,7 +593,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
       <Link
         to="/studio"
         hash={HOME_HASH}
-        className="inline-flex min-h-11 items-center text-sm text-ink-soft no-underline hover:text-ink"
+        className="inline-flex min-h-11 items-center text-sm text-muted-foreground no-underline hover:text-foreground"
       >
         ‹ Estudio
       </Link>
@@ -595,7 +604,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
       ) : query.isError ? (
         <ApiErrorNotice title="No se pudo abrir la pieza." error={query.error} />
       ) : (
-        <p className="text-ink-soft">Abriendo la pieza…</p>
+        <p className="text-muted-foreground">Abriendo la pieza…</p>
       )}
     </>
   );
@@ -604,7 +613,9 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
 /** The footer's sentence: what the status means, to the left of its buttons (above them on the phone). */
 function FooterText({ children }: { children: string | string[] }) {
   return (
-    <p className="mr-auto max-w-[430px] text-[13.5px] leading-[1.4] text-ink-soft max-sm:basis-full">{children}</p>
+    <p className="mr-auto max-w-[430px] text-[13.5px] leading-[1.4] text-muted-foreground max-sm:basis-full">
+      {children}
+    </p>
   );
 }
 
@@ -618,11 +629,11 @@ function CommentRow({ comment, onDelete }: { comment: StudioComment; onDelete: (
   return (
     <div
       className={cn(
-        "border-t border-line-soft py-2.5 text-sm leading-[1.45] [overflow-wrap:anywhere]",
+        "border-t border-border py-2.5 text-sm leading-[1.45] [overflow-wrap:anywhere]",
         comment.resuelto && "opacity-55",
       )}
     >
-      <header className="mb-[3px] flex items-center gap-2 text-xs text-ink-soft">
+      <header className="mb-[3px] flex items-center gap-2 text-xs text-muted-foreground">
         <i
           aria-hidden="true"
           className="size-2 flex-none rounded-full"
@@ -634,12 +645,7 @@ function CommentRow({ comment, onDelete }: { comment: StudioComment; onDelete: (
           {comment.draw?.length ? ` · ${plural(comment.draw.length, "marca")}` : ""}
         </span>
         {comment.resuelto ? null : (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="ml-auto h-8 px-2 text-xs text-destructive-foreground hover:bg-destructive/8 max-[900px]:h-11"
-            onClick={onDelete}
-          >
+          <Button variant="destructive" size="xs" className="ml-auto" onClick={onDelete}>
             Borrar
           </Button>
         )}

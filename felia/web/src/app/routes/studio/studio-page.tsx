@@ -36,7 +36,7 @@ function StudioHeader({ mode, onChoose }: { mode: StudioMode; onChoose: (mode: S
         to="/studio"
         hash={HOME_HASH}
         title="Inicio del Estudio"
-        className="font-serif text-[26px] leading-none tracking-[-0.01em] whitespace-nowrap text-ink no-underline sm:text-[31px]"
+        className="font-serif text-[26px] leading-none tracking-[-0.01em] whitespace-nowrap text-foreground no-underline sm:text-[31px]"
       >
         Estudio
       </Link>

@@ -8,7 +8,6 @@
  */
 import { Circle, MoveUpRight, Pencil, RectangleHorizontal, Type, Undo2, type LucideIcon } from "lucide-react";
 import {
-  type CSSProperties,
   useEffect,
   useEffectEvent,
   useRef,
@@ -18,6 +17,7 @@ import {
 } from "react";
 import { cn } from "cn";
 import { Button } from "../../../ui/button.tsx";
+import { Toggle } from "../../../ui/toggle.tsx";
 import { Separator } from "../../../ui/feedback.tsx";
 import { TextInput } from "../../../ui/fields.tsx";
 import { Tooltip } from "../../../ui/tooltip.tsx";
@@ -27,14 +27,18 @@ import type { DrawShape } from "../video/model/video-meta.ts";
 /** A tool that draws. */
 export type MarkTool = "rect" | "ellipse" | "arrow" | "pen" | "text";
 
-/** The two colors, with what each one means (the drawing color is remembered like on the video page). */
+/**
+ * The two colors, with what each one means (the drawing color is remembered like on the video page). They are content,
+ * not the page's colors: Felia saves them with each mark and comment (and Claude reads them), the same as the video's
+ * marks, so they stay fixed hex and do not follow the theme.
+ */
 export const MARK_COLORS = [
   { color: "#EF4444", label: "Rojo: algo para cambiar" },
   { color: "#22C55E", label: "Verde: así queda" },
 ] as const;
 const COLOR_STORAGE_KEY = "draw_color";
 const DEFAULT_COLOR = MARK_COLORS[0].color;
-/** The color of a saved mark that comes without one (nor its comment). */
+/** The color of a saved mark that comes without one (nor its comment): content too, the green of `MARK_COLORS`. */
 const DEFAULT_SAVED_COLOR = "#22C55E";
 
 /** The limits the server also keeps. */
@@ -195,9 +199,8 @@ function shortcutsPaused(): boolean {
   return !!document.querySelector("[aria-modal='true']");
 }
 
-/** The bar's buttons: 30 px with a mouse, 44 px on small screens or with a finger. */
-const TOOL_BUTTON =
-  "h-[30px] rounded-[7px] max-[900px]:h-11 max-[900px]:min-w-11 pointer-coarse:h-11 pointer-coarse:min-w-11";
+/** Under 600 px of column the bar keeps only its icons. */
+const ICON_ONLY_LABEL = "@max-[600px]/slide-canvas:hidden";
 
 /**
  * The tools bar and its keyboard shortcuts.
@@ -244,20 +247,10 @@ export function MarksToolbar({ marks }: { marks: SlideMarks }) {
       <span className="flex gap-0.5">
         {TOOLS.map(({ tool, label, key, Icon }) => (
           <Tooltip key={tool} label={`${label} (${key})`}>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={label}
-              aria-pressed={marks.tool === tool}
-              className={cn(
-                TOOL_BUTTON,
-                "px-2.5 font-medium @max-[600px]/slide-canvas:px-2 aria-pressed:bg-brand-soft aria-pressed:font-semibold aria-pressed:text-brand",
-              )}
-              onClick={() => toggle(tool)}
-            >
-              <Icon aria-hidden="true" className="size-4" strokeWidth={1.9} />
-              <span className="@max-[600px]/slide-canvas:hidden">{label}</span>
-            </Button>
+            <Toggle aria-label={label} pressed={marks.tool === tool} onPressedChange={() => toggle(tool)}>
+              <Icon aria-hidden="true" strokeWidth={1.9} />
+              <span className={ICON_ONLY_LABEL}>{label}</span>
+            </Toggle>
           </Tooltip>
         ))}
       </span>
@@ -265,20 +258,14 @@ export function MarksToolbar({ marks }: { marks: SlideMarks }) {
       <span className="flex gap-0.5">
         {MARK_COLORS.map((swatch) => (
           <Tooltip key={swatch.color} label={swatch.label}>
-            <Button
-              variant="ghost"
-              size="icon-sm"
+            <Toggle
               aria-label={swatch.label}
-              aria-pressed={marks.color === swatch.color}
-              className={cn(
-                TOOL_BUTTON,
-                "w-[30px] max-[900px]:w-11 pointer-coarse:w-11 aria-pressed:shadow-[inset_0_0_0_2px_var(--swatch)]",
-              )}
-              style={{ "--swatch": swatch.color } as CSSProperties}
-              onClick={() => marks.setColor(swatch.color)}
+              pressed={marks.color === swatch.color}
+              onPressedChange={() => marks.setColor(swatch.color)}
             >
-              <span aria-hidden="true" className="size-4 rounded-full bg-(--swatch)" />
-            </Button>
+              {/* the mark's own color (content, saved with the comment), not a color of the page */}
+              <span aria-hidden="true" className="size-4 rounded-full" style={{ background: swatch.color }} />
+            </Toggle>
           </Tooltip>
         ))}
       </span>
@@ -286,14 +273,12 @@ export function MarksToolbar({ marks }: { marks: SlideMarks }) {
       <Tooltip label="Deshacer (⌘Z)">
         <Button
           variant="ghost"
-          size="sm"
           aria-label="Deshacer"
-          className={cn(TOOL_BUTTON, "px-2.5 font-medium @max-[600px]/slide-canvas:px-2")}
           disabled={!marks.shapes.length && !marks.textField}
           onClick={() => marks.undo()}
         >
-          <Undo2 aria-hidden="true" className="size-4" strokeWidth={1.9} />
-          <span className="@max-[600px]/slide-canvas:hidden">Deshacer</span>
+          <Undo2 aria-hidden="true" strokeWidth={1.9} />
+          <span className={ICON_ONLY_LABEL}>Deshacer</span>
         </Button>
       </Tooltip>
     </div>
@@ -431,7 +416,7 @@ export function MarksLayer({ marks, others }: { marks: SlideMarks; others: Other
           // a new field for each tap
           key={`${field.x},${field.y}`}
           ref={textInputRef}
-          className="absolute z-(--layer-page-floating) h-auto max-w-[80%] min-w-[120px] -translate-y-full rounded-md border-2 border-current bg-white/96 px-2 py-1 text-sm font-bold shadow-[0_6px_18px_rgba(0,0,0,0.18)] focus-visible:border-current focus-visible:ring-0"
+          className="absolute z-(--layer-page-floating) h-auto max-w-[80%] min-w-[120px] -translate-y-full rounded-md border-2 border-current bg-background/95 px-2 py-1 text-sm font-bold shadow-lg focus-visible:border-current focus-visible:ring-0"
           maxLength={MAX_TEXT_LENGTH}
           placeholder="Escribí y Enter"
           autoComplete="off"

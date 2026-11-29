@@ -253,7 +253,7 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
       <h1 className={cn(HOME_TITLE, "m-0 [overflow-wrap:anywhere]")}>
         {isCarousel ? "¿Qué carrusel hacemos?" : "¿Qué historias armamos?"}
       </h1>
-      <p className="mt-2.5 max-w-[560px] text-[15px] leading-normal text-ink-soft">
+      <p className="mt-2.5 max-w-[560px] text-[15px] leading-normal text-muted-foreground">
         Elegí de dónde sale y contale la idea a Claude. Lo que arme aparece acá para que lo revises placa por placa.
       </p>
       <ChoiceGroup
@@ -274,7 +274,7 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
           ) : (
             <SelectField
               aria-label="El video"
-              className="w-full [&>select]:h-[46px] [&>select]:text-[15px]"
+              className="w-full"
               value={videos.isPending || !videoList.length ? "" : vid}
               options={videoOptions(videos.data, videos.isPending)}
               onValueChange={(next) => {
@@ -304,13 +304,13 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
                     key={id}
                     src={`/raw/${id}`}
                     alt=""
-                    className="h-20 w-16 rounded-lg border border-line object-cover"
+                    className="h-20 w-16 rounded-lg border border-border object-cover"
                   />
                 ))}
               </div>
             ) : null}
             <TextInput
-              className="mt-2.5 h-[46px] text-[15px]"
+              className="mt-2.5"
               aria-label="De quién es"
               placeholder="De quién es (opcional): @usuario"
               value={author}
@@ -322,7 +322,7 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
           </>
         ) : null}
       </div>
-      <p className="mx-0.5 mt-3.5 text-[13px] leading-normal text-ink-mute">
+      <p className="mx-0.5 mt-3.5 text-[13px] leading-normal text-muted-foreground">
         Fondos: Claude usa cuadros de tu video o las fotos que pongas en tu carpeta Editar con IA › 1 Referencias ›
         Fondos.
       </p>
@@ -346,12 +346,12 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
         ) : pieces.isError ? (
           <ApiErrorNotice title="No se pudieron traer tus piezas." error={pieces.error} />
         ) : (
-          <p className="text-ink-soft">Trayendo lo que ya armaste…</p>
+          <p className="text-muted-foreground">Trayendo lo que ya armaste…</p>
         )}
       </section>
 
       {/* the box at the bottom, as in Guiones (like WhatsApp's) */}
-      <div className="sticky bottom-0 z-(--layer-page-floating) mt-7 bg-[linear-gradient(transparent,var(--paper)_28px)] pt-7 pb-[calc(16px+env(safe-area-inset-bottom))]">
+      <div className="sticky bottom-0 z-(--layer-page-floating) mt-7 bg-[linear-gradient(transparent,var(--background)_28px)] pt-7 pb-[calc(16px+env(safe-area-inset-bottom))]">
         {pendingRequest ? (
           <Notice
             tone="warning"
@@ -360,7 +360,7 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
               <span className="inline-flex items-baseline gap-2.5 font-normal">
                 <i
                   aria-hidden="true"
-                  className="inline-block size-2.5 shrink-0 animate-pulse rounded-full bg-status-redo motion-reduce:animate-none"
+                  className="inline-block size-2.5 shrink-0 animate-pulse rounded-full bg-info motion-reduce:animate-none"
                 />
                 <span>Pegá el pedido en el chat de Claude. Lo que arme aparece acá solo.</span>
               </span>
@@ -370,21 +370,21 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
                 <Button variant="outline" size="sm" onClick={() => void copyAgain()}>
                   Copiar de nuevo
                 </Button>
-                <Button size="sm" variant="ghost" className="text-brand" onClick={forgetRequest}>
+                <Button size="sm" variant="ghost" onClick={forgetRequest}>
                   Cancelar
                 </Button>
               </div>
             }
           />
         ) : null}
-        {note ? <p className="mb-3 ml-1.5 text-[13.5px] leading-[1.45] text-ink-soft">{note}</p> : null}
+        {note ? <p className="mb-3 ml-1.5 text-[13.5px] leading-[1.45] text-muted-foreground">{note}</p> : null}
         <div className="flex items-end gap-2">
           <AutoGrowTextarea
             ref={ideaBoxRef}
             rows={1}
             aria-label="Tu idea"
             placeholder={placeholderFor(source, mode)}
-            className="min-h-[50px] max-h-[38svh] flex-1 rounded-[25px] px-[18px] py-[12px] text-base leading-normal shadow-[0_2px_12px_rgba(18,18,21,0.07)] md:text-base"
+            className="max-h-[38svh] flex-1"
             value={idea}
             onChange={(event) => {
               writeIdea(event.currentTarget.value);
@@ -395,9 +395,9 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
           <Tooltip label={roundButtonLabel}>
             <Button
               variant={dictation.recording ? "destructive" : "default"}
-              size="icon"
+              size="icon-lg"
               aria-label={roundButtonLabel}
-              className="size-[50px] shrink-0 shadow-[0_2px_12px_rgba(18,18,21,0.18)] [&_svg]:size-[23px]"
+              className="shrink-0"
               onClick={onRoundButton}
             >
               {dictation.recording ? (
@@ -422,7 +422,7 @@ function PieceTile({ piece }: { piece: StudioPieceRow }) {
   return (
     <Link to="/studio" hash={pieceHash(piece.id)} className="block min-w-0 text-inherit no-underline">
       <div
-        className="relative overflow-hidden rounded-xl border border-line bg-line-soft"
+        className="relative overflow-hidden rounded-xl border border-border bg-muted"
         style={{ aspectRatio: aspectRatioOf(piece.tipo) }}
       >
         {cover ? (
@@ -448,7 +448,7 @@ function PieceTile({ piece }: { piece: StudioPieceRow }) {
       <b className="mx-0.5 mt-2 mb-[3px] block text-sm leading-[1.3] font-semibold [overflow-wrap:anywhere]">
         {piece.titulo || "Sin título"}
       </b>
-      <small className="mx-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium tracking-[0.04em] text-ink-soft">
+      <small className="mx-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium tracking-[0.04em] text-muted-foreground">
         <StatusChip status={piece.estado} working={piece.trabajando} />
         <span>
           v{piece.version} · {piece.n} placa{piece.n === 1 ? "" : "s"}
