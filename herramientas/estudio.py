@@ -22,10 +22,10 @@ import argparse, copy, datetime, json, math, os, re, shutil, subprocess, sys, un
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff, felia
 
-DATOS = os.path.join(ff.KIT_DIR, "estudio")          # un config por versión: ~/ekia/estudio/<eid>/v<N>.json
-TIPOS = {"carrusel": "carrusel", "historias": "historias"}
-TAM = {"carrusel": (1080, 1350), "historias": (1080, 1920)}
-EID = re.compile(r"^e[a-f0-9]{10}$")
+DATA_DIR = os.path.join(ff.KIT_DIR, "estudio")          # one config per version: ~/ekia/estudio/<eid>/v<N>.json
+PIECE_TYPES = {"carrusel": "carrusel", "historias": "historias"}
+SIZES = {"carrusel": (1080, 1350), "historias": (1080, 1920)}
+EID_PATTERN = re.compile(r"^e[a-f0-9]{10}$")
 
 
 def _eid(x):
@@ -40,105 +40,105 @@ def _slug(t):
     return re.sub(r"[^a-z0-9]+", "-", t).strip("-")[:40] or "pieza"
 
 
-def _sin_marcas(t):
+def _strip_marks(t):
     if isinstance(t, list):
         t = " ".join(str(x) for x in t)
     return re.sub(r"\s+", " ", str(t or "").replace("*", "")).strip()
 
 
-def _resumen(pl):
+def _summary(card):
     for k in ("titulo", "texto", "tarjetas", "bajada", "antetitulo"):
-        if pl.get(k):
-            return _sin_marcas(pl[k])[:300]
+        if card.get(k):
+            return _strip_marks(card[k])[:300]
     return ""
 
 
-def _carpeta_salida(titulo, version):
-    trabajo = felia.work_folder()
-    base = os.path.join(trabajo, "3 Editados", "Estudio") if trabajo and os.path.isdir(trabajo) else os.path.join(DATOS, "placas")
-    return os.path.join(base, f"{_slug(titulo)} v{version}")
+def _output_dir(title, version):
+    work_folder = felia.work_folder()
+    base = os.path.join(work_folder, "3 Editados", "Estudio") if work_folder and os.path.isdir(work_folder) else os.path.join(DATA_DIR, "placas")
+    return os.path.join(base, f"{_slug(title)} v{version}")
 
 
-def _dibujar(config_path, titulo, version):
-    """Dibuja con placas.py en una carpeta nueva → (config usado, [rutas de las placas en orden])."""
+def _draw(config_path, title, version):
+    """Draws with placas.py into a new folder → (config used, [card paths in order])."""
     with open(config_path, encoding="utf-8") as f:
         C = json.load(f)
-    if C.get("formato") not in TAM:
+    if C.get("formato") not in SIZES:
         sys.exit("«formato» tiene que ser carrusel o historias")
     if not C.get("placas"):
         sys.exit("El config no tiene placas")
     if len(C["placas"]) > 10:
         sys.exit("En el Estudio una pieza lleva hasta 10 placas")
     base = os.path.dirname(os.path.abspath(config_path))
-    for k in ("video",):   # rutas absolutas: el config se guarda en otra carpeta
+    for k in ("video",):   # absolute paths: the config is saved in another folder
         if C.get(k) and not os.path.isabs(C[k]) and os.path.exists(os.path.join(base, C[k])):
             C[k] = os.path.abspath(os.path.join(base, C[k]))
-    for pl in C["placas"]:
+    for card in C["placas"]:
         for k in ("imagen", "imagen_tarjeta"):
-            if pl.get(k) and not os.path.isabs(pl[k]) and os.path.exists(os.path.join(base, pl[k])):
-                pl[k] = os.path.abspath(os.path.join(base, pl[k]))
-    salida = _carpeta_salida(titulo, version)
-    if os.path.isdir(salida):
-        shutil.rmtree(salida)
-    C["salida"] = salida
-    tmp = os.path.join(DATOS, "tmp", uuid.uuid4().hex[:8] + ".json")
+            if card.get(k) and not os.path.isabs(card[k]) and os.path.exists(os.path.join(base, card[k])):
+                card[k] = os.path.abspath(os.path.join(base, card[k]))
+    output_dir = _output_dir(title, version)
+    if os.path.isdir(output_dir):
+        shutil.rmtree(output_dir)
+    C["salida"] = output_dir
+    tmp = os.path.join(DATA_DIR, "tmp", uuid.uuid4().hex[:8] + ".json")
     os.makedirs(os.path.dirname(tmp), exist_ok=True)
     json.dump(C, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     r = subprocess.run([sys.executable, os.path.join(ff.TOOLS_DIR, "placas.py"), "armar", tmp], capture_output=True, text=True, encoding="utf-8")
     if r.returncode != 0:
         sys.exit("placas.py no pudo dibujar las placas:\n" + (r.stderr or r.stdout)[-1500:])
     os.remove(tmp)
-    rutas = []
+    paths = []
     for i in range(1, len(C["placas"]) + 1):
-        cand = [os.path.join(salida, f"placa_{i:02d}.{x}") for x in ("mp4", "png", "jpg")]
-        p = next((c for c in cand if os.path.exists(c)), None)
+        candidates = [os.path.join(output_dir, f"placa_{i:02d}.{x}") for x in ("mp4", "png", "jpg")]
+        p = next((c for c in candidates if os.path.exists(c)), None)
         if not p:
-            sys.exit(f"placas.py no dejó la placa {i} en {salida}")
-        rutas.append(p)
-    return C, rutas
+            sys.exit(f"placas.py no dejó la placa {i} en {output_dir}")
+        paths.append(p)
+    return C, paths
 
 
-def _subir_archivo(ruta):
-    """Sube un archivo oculto a Felia (no sale en la Biblioteca) → (id, mime)."""
+def _upload_file(path):
+    """Uploads a hidden file to Felia (it does not show in the Library) → (id, mime)."""
     from PIL import Image
-    if ruta.endswith(".mp4"):
-        mime, datos = "video/mp4", open(ruta, "rb").read()
+    if path.endswith(".mp4"):
+        mime, data = "video/mp4", open(path, "rb").read()
     else:
-        im = Image.open(ruta).convert("RGB")
-        jpg = os.path.splitext(ruta)[0] + ".jpg"
+        im = Image.open(path).convert("RGB")
+        jpg = os.path.splitext(path)[0] + ".jpg"
         im.save(jpg, quality=92)
-        mime, datos = "image/jpeg", open(jpg, "rb").read()
+        mime, data = "image/jpeg", open(jpg, "rb").read()
     vid = uuid.uuid4().hex[:10]
     up = felia.request("POST", f"/api/upload/open?vid={vid}&type={urllib.parse.quote(mime)}&oculto=1", {})["uploadId"]
-    partes, n = [], 1
-    for i in range(0, max(len(datos), 1), felia.PART_SIZE):
-        r = felia.request("PUT", f"/api/upload/part?vid={vid}&uploadId={urllib.parse.quote(up)}&n={n}", raw=datos[i:i + felia.PART_SIZE], content_type="application/octet-stream")
-        partes.append({"partNumber": r.get("partNumber", n), "etag": r.get("etag")})
+    parts, n = [], 1
+    for i in range(0, max(len(data), 1), felia.PART_SIZE):
+        r = felia.request("PUT", f"/api/upload/part?vid={vid}&uploadId={urllib.parse.quote(up)}&n={n}", raw=data[i:i + felia.PART_SIZE], content_type="application/octet-stream")
+        parts.append({"partNumber": r.get("partNumber", n), "etag": r.get("etag")})
         n += 1
-    felia.request("POST", "/api/upload/finish", {"vid": vid, "uploadId": up, "parts": partes, "kind": "v"})
+    felia.request("POST", "/api/upload/finish", {"vid": vid, "uploadId": up, "parts": parts, "kind": "v"})
     return vid, mime
 
 
-def _placas(C, rutas):
+def _upload_cards(C, paths):
     out = []
-    for i, (pl, ruta) in enumerate(zip(C["placas"], rutas)):
-        archivo, mime = _subir_archivo(ruta)
+    for i, (card, path) in enumerate(zip(C["placas"], paths)):
+        file_id, mime = _upload_file(path)
         dur = None
         if mime == "video/mp4":
             try:
-                dur = round(min(120.0, ff.duration(ruta)), 2)
+                dur = round(min(120.0, ff.duration(path)), 2)
             except BaseException:
                 dur = None
-        rol = pl.get("tipo") or ("historia" if C["formato"] == "historias" else "placa")
-        out.append({"rol": rol, "resumen": _resumen(pl), "datos": pl, "archivo": archivo, "mime": mime, "dur": dur,
-                    "a_mano": pl.get("sticker") or None, "fondo": (f"segundo {pl['segundo']} del video" if pl.get("segundo") is not None
-                                                                     else os.path.basename(pl["imagen"]) if pl.get("imagen") else None)})
+        role = card.get("tipo") or ("historia" if C["formato"] == "historias" else "placa")
+        out.append({"rol": role, "resumen": _summary(card), "datos": card, "archivo": file_id, "mime": mime, "dur": dur,
+                    "a_mano": card.get("sticker") or None, "fondo": (f"segundo {card['segundo']} del video" if card.get("segundo") is not None
+                                                                     else os.path.basename(card["imagen"]) if card.get("imagen") else None)})
         print(f"✔ placa {i + 1} subida", flush=True)
     return out
 
 
-def _guardar_config(eid, version, C):
-    d = os.path.join(DATOS, eid)
+def _save_config(eid, version, C):
+    d = os.path.join(DATA_DIR, eid)
     os.makedirs(d, exist_ok=True)
     p = os.path.join(d, f"v{version}.json")
     json.dump(C, open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
@@ -149,21 +149,21 @@ def link(eid):
     return f"{felia.BASE}/estudio#/pieza/{eid}"
 
 
-def nueva(a):
+def new_piece(a):
     felia.ensure_running()
     with open(a.config, encoding="utf-8") as f:
-        formato = json.load(f).get("formato")
-    tipo = TIPOS.get(formato) or sys.exit("«formato» tiene que ser carrusel o historias")
+        format_name = json.load(f).get("formato")
+    piece_type = PIECE_TYPES.get(format_name) or sys.exit("«formato» tiene que ser carrusel o historias")
     eid = "e" + uuid.uuid4().hex[:10]
-    C, rutas = _dibujar(a.config, a.titulo, 1)
-    placas = _placas(C, rutas)
-    w, h = TAM[formato]
-    pieza = {"id": eid, "tipo": tipo, "subtipo": a.subtipo or None, "titulo": a.titulo, "tema": a.tema or "",
-             "fecha": datetime.date.today().isoformat(), "hora": datetime.datetime.now().strftime("%H:%M"), "formato": {"w": w, "h": h}, "placas": placas,
+    C, paths = _draw(a.config, a.titulo, 1)
+    cards = _upload_cards(C, paths)
+    w, h = SIZES[format_name]
+    piece = {"id": eid, "tipo": piece_type, "subtipo": a.subtipo or None, "titulo": a.titulo, "tema": a.tema or "",
+             "fecha": datetime.date.today().isoformat(), "hora": datetime.datetime.now().strftime("%H:%M"), "formato": {"w": w, "h": h}, "placas": cards,
              "copy": C.get("copy") or "", "cambio": "Primer borrador", "autor": "Claude"}
-    felia.request("POST", "/api/est/piezas", {"pieza": pieza})
-    cfg = _guardar_config(eid, 1, C)
-    print(json.dumps({"eid": eid, "link": link(eid), "carpeta": os.path.dirname(rutas[0]), "config": cfg}, ensure_ascii=False))
+    felia.request("POST", "/api/est/piezas", {"pieza": piece})
+    cfg = _save_config(eid, 1, C)
+    print(json.dumps({"eid": eid, "link": link(eid), "carpeta": os.path.dirname(paths[0]), "config": cfg}, ensure_ascii=False))
 
 
 def version(a):
@@ -171,40 +171,40 @@ def version(a):
     eid = _eid(a.eid)
     P = felia.request("GET", f"/api/est/pieza/{eid}")["pieza"]
     with open(a.config, encoding="utf-8") as f:
-        formato = json.load(f).get("formato")
-    if TIPOS.get(formato) != P["tipo"]:
+        format_name = json.load(f).get("formato")
+    if PIECE_TYPES.get(format_name) != P["tipo"]:
         sys.exit(f"Esa pieza es {P['tipo']}: el config tiene que tener \"formato\": \"{P['tipo']}\"")
-    nv = int(P.get("version") or 1) + 1
-    C, rutas = _dibujar(a.config, P.get("titulo") or "pieza", nv)
-    placas = _placas(C, rutas)
-    pend = [c["id"] for c in P.get("comentarios") or [] if not c.get("resuelto")]
-    resolver = pend if a.resolver == "todos" else [] if a.resolver == "ninguno" else [x for x in a.resolver.split(",") if x]
-    cuerpo = {"placas": placas, "cambio": a.cambio, "resolver": resolver}
+    next_version = int(P.get("version") or 1) + 1
+    C, paths = _draw(a.config, P.get("titulo") or "pieza", next_version)
+    cards = _upload_cards(C, paths)
+    pending = [c["id"] for c in P.get("comentarios") or [] if not c.get("resuelto")]
+    resolved_ids = pending if a.resolver == "todos" else [] if a.resolver == "ninguno" else [x for x in a.resolver.split(",") if x]
+    body = {"placas": cards, "cambio": a.cambio, "resolver": resolved_ids}
     if C.get("copy") is not None:
-        cuerpo["copy"] = C.get("copy") or ""
-    felia.request("POST", f"/api/est/pieza/{eid}/version", cuerpo)
+        body["copy"] = C.get("copy") or ""
+    felia.request("POST", f"/api/est/pieza/{eid}/version", body)
     felia.request("PATCH", f"/api/est/pieza/{eid}", {"trabajando": None})
-    cfg = _guardar_config(eid, nv, C)
-    print(json.dumps({"eid": eid, "version": nv, "link": link(eid), "resueltos": len(resolver), "carpeta": os.path.dirname(rutas[0]), "config": cfg}, ensure_ascii=False))
+    cfg = _save_config(eid, next_version, C)
+    print(json.dumps({"eid": eid, "version": next_version, "link": link(eid), "resueltos": len(resolved_ids), "carpeta": os.path.dirname(paths[0]), "config": cfg}, ensure_ascii=False))
 
 
-def _bajar(archivo, destino):
+def _download(file_id, destination):
     import urllib.request
-    req = urllib.request.Request(f"{felia.BASE}/raw/{archivo}")
+    req = urllib.request.Request(f"{felia.BASE}/raw/{file_id}")
     req.add_header("authorization", "Bearer local")
-    with felia._local.open(req, timeout=120) as r, open(destino, "wb") as f:
+    with felia._local.open(req, timeout=120) as r, open(destination, "wb") as f:
         shutil.copyfileobj(r, f)
-    return destino
+    return destination
 
 
-def _imagen_de(pl, carpeta):
+def _card_image(card, folder):
     from PIL import Image
-    if not pl.get("archivo"):
+    if not card.get("archivo"):
         w, h = 1080, 1350
         return Image.new("RGB", (w, h), "#222")
-    if pl.get("mime") == "video/mp4":
-        mp4 = _bajar(pl["archivo"], os.path.join(carpeta, f"_placa_{pl['n']}.mp4"))
-        jpg = os.path.join(carpeta, f"_placa_{pl['n']}.jpg")
+    if card.get("mime") == "video/mp4":
+        mp4 = _download(card["archivo"], os.path.join(folder, f"_placa_{card['n']}.mp4"))
+        jpg = os.path.join(folder, f"_placa_{card['n']}.jpg")
         subprocess.run([ff.ffmpeg(), "-v", "error", "-y", "-ss", "0.5", "-i", mp4, "-frames:v", "1", jpg], check=False)
         os.remove(mp4)
         if os.path.exists(jpg):
@@ -212,19 +212,19 @@ def _imagen_de(pl, carpeta):
             os.remove(jpg)
             return im
         return Image.new("RGB", (1080, 1920), "#222")
-    p = _bajar(pl["archivo"], os.path.join(carpeta, f"_placa_{pl['n']}.jpg"))
+    p = _download(card["archivo"], os.path.join(folder, f"_placa_{card['n']}.jpg"))
     im = Image.open(p).convert("RGB")
     os.remove(p)
     return im
 
 
-def _marcas(img, trazos, color):
+def _draw_marks(img, strokes, color):
     from PIL import ImageDraw, ImageFont
     d = ImageDraw.Draw(img)
     W, H = img.size
     lw = max(5, int(W * 0.006))
     P = lambda x, y: (x * W, y * H)
-    for s in trazos or []:
+    for s in strokes or []:
         col = s.get("color") or color or "#EF4444"
         t = s.get("tool")
         if t == "pen" and s.get("pts"):
@@ -236,8 +236,8 @@ def _marcas(img, trazos, color):
         elif t == "arrow":
             (a, b), (c, e) = P(s["x1"], s["y1"]), P(s["x2"], s["y2"])
             d.line([a, b, c, e], fill=col, width=lw)
-            an, L = math.atan2(e - b, c - a), max(22, W * 0.03)
-            d.polygon([(c, e), (c - L * math.cos(an - .45), e - L * math.sin(an - .45)), (c - L * math.cos(an + .45), e - L * math.sin(an + .45))], fill=col)
+            angle, L = math.atan2(e - b, c - a), max(22, W * 0.03)
+            d.polygon([(c, e), (c - L * math.cos(angle - .45), e - L * math.sin(angle - .45)), (c - L * math.cos(angle + .45), e - L * math.sin(angle + .45))], fill=col)
         elif t == "text":
             try:
                 f = ImageFont.truetype(ff.font("Poppins-SemiBold"), int(H * 0.035))
@@ -246,15 +246,15 @@ def _marcas(img, trazos, color):
             d.text(P(s["x1"], max(0, s["y1"] - 0.03)), s.get("text", ""), fill=col, font=f, stroke_width=3, stroke_fill="black")
 
 
-def ver(a):
+def show(a):
     felia.ensure_running()
     eid = _eid(a.eid)
     P = felia.request("GET", f"/api/est/pieza/{eid}")["pieza"]
-    out = a.carpeta or os.path.join(DATOS, eid, "feedback")
+    out = a.carpeta or os.path.join(DATA_DIR, eid, "feedback")
     os.makedirs(out, exist_ok=True)
     v = int(P.get("version") or 1)
-    coms = [c for c in P.get("comentarios") or [] if not c.get("resuelto")]
-    cfg = os.path.join(DATOS, eid, f"v{v}.json")
+    comments = [c for c in P.get("comentarios") or [] if not c.get("resuelto")]
+    cfg = os.path.join(DATA_DIR, eid, f"v{v}.json")
     md = [f"# {P.get('titulo')} · {P['tipo']} · versión {v} · estado: {P.get('estado')}", f"Link: {link(eid)}",
           f"Tema: {P.get('tema') or '—'}", ""]
     if os.path.exists(cfg):
@@ -263,90 +263,90 @@ def ver(a):
         md += ["No está el config de esta versión en esta compu: armalo de nuevo con los «datos» de cada placa (abajo).", ""]
     if P.get("copy"):
         md += ["## Texto de la publicación", P["copy"], ""]
-    md += [f"## Comentarios sin resolver: {len(coms)}", ""]
-    for pl in P.get("placas") or []:
-        n = pl["n"]
-        cs = [c for c in coms if c.get("placa") == n]
-        img = _imagen_de(pl, out)
+    md += [f"## Comentarios sin resolver: {len(comments)}", ""]
+    for card in P.get("placas") or []:
+        n = card["n"]
+        cs = [c for c in comments if c.get("placa") == n]
+        img = _card_image(card, out)
         for c in cs:
-            _marcas(img, c.get("draw"), c.get("color"))
-        ruta = os.path.join(out, f"placa_{n}.jpg")
+            _draw_marks(img, c.get("draw"), c.get("color"))
+        path = os.path.join(out, f"placa_{n}.jpg")
         img.thumbnail((720, 1280))
-        img.save(ruta, quality=85)
-        md.append(f"### Placa {n} · {pl.get('rol') or ''} · {pl.get('resumen') or ''}")
-        md.append(f"Imagen con las marcas: {ruta}")
-        if pl.get("a_mano"):
-            md.append(f"Se agrega a mano en Instagram: {pl['a_mano']}")
+        img.save(path, quality=85)
+        md.append(f"### Placa {n} · {card.get('rol') or ''} · {card.get('resumen') or ''}")
+        md.append(f"Imagen con las marcas: {path}")
+        if card.get("a_mano"):
+            md.append(f"Se agrega a mano en Instagram: {card['a_mano']}")
         for c in cs:
-            marcas = f" (con {len(c.get('draw') or [])} marca(s) dibujada(s))" if c.get("draw") else ""
-            md.append(f"- [{c['id']}] {c.get('name') or ''}: {c.get('text') or '(solo marcas)'}{marcas}")
+            marks_note = f" (con {len(c.get('draw') or [])} marca(s) dibujada(s))" if c.get("draw") else ""
+            md.append(f"- [{c['id']}] {c.get('name') or ''}: {c.get('text') or '(solo marcas)'}{marks_note}")
         if not cs:
             md.append("- sin comentarios")
-        md.append("Datos: " + json.dumps(pl.get("datos"), ensure_ascii=False))
+        md.append("Datos: " + json.dumps(card.get("datos"), ensure_ascii=False))
         md.append("")
-    generales = [c for c in coms if not c.get("placa")]
-    if generales:
+    general_comments = [c for c in comments if not c.get("placa")]
+    if general_comments:
         md.append("### Comentarios de toda la pieza")
-        md += [f"- [{c['id']}] {c.get('name') or ''}: {c.get('text') or ''}" for c in generales]
+        md += [f"- [{c['id']}] {c.get('name') or ''}: {c.get('text') or ''}" for c in general_comments]
     p = os.path.join(out, "feedback.md")
     open(p, "w", encoding="utf-8").write("\n".join(md) + "\n")
     print("\n".join(md))
     print(f"\n✔ {p}")
 
 
-def empezar(a):
+def start_work(a):
     felia.ensure_running()
     eid = _eid(a.eid)
     felia.request("PATCH", f"/api/est/pieza/{eid}", {"trabajando": {"que": a.que or "Claude está rehaciendo esta pieza"}})
     print(f"✔ la página muestra que estás trabajando en {eid}")
 
 
-def lista(a):
+def list_pieces(a):
     felia.ensure_running()
-    ps = felia.request("GET", "/api/est/piezas")["piezas"]
-    for p in ps:
+    pieces = felia.request("GET", "/api/est/piezas")["piezas"]
+    for p in pieces:
         if a.estado and p.get("estado") != a.estado:
             continue
         print(f"{p['id']}  {p.get('tipo'):9s} {p.get('estado') or '':15s} v{p.get('version')}  {p.get('n')} placas  {p.get('titulo')}  →  {link(p['id'])}")
 
 
-def bajar(a):
+def download(a):
     felia.ensure_running()
-    arch = re.search(r"([a-f0-9]{10})", a.id)
-    if not arch:
+    file_match = re.search(r"([a-f0-9]{10})", a.id)
+    if not file_match:
         sys.exit("Ese no es el id de un archivo de Felia")
-    destino = a.archivo or os.path.join(DATOS, "referencias", arch.group(1) + ".jpg")
-    os.makedirs(os.path.dirname(os.path.abspath(destino)), exist_ok=True)
-    print(f"✔ {_bajar(arch.group(1), destino)}")
+    destination = a.archivo or os.path.join(DATA_DIR, "referencias", file_match.group(1) + ".jpg")
+    os.makedirs(os.path.dirname(os.path.abspath(destination)), exist_ok=True)
+    print(f"✔ {_download(file_match.group(1), destination)}")
 
 
-def fondos(a):
+def backgrounds(a):
     from PIL import Image, ImageDraw
-    trabajo = felia.work_folder()
-    carpeta = a.carpeta or os.path.join(trabajo, "1 Referencias", "Fondos")
-    os.makedirs(carpeta, exist_ok=True)
-    fotos = sorted(f for f in os.listdir(carpeta) if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".heic")))
-    if not fotos:
-        print(f"La carpeta de fondos está vacía: {carpeta}\nSi la persona quiere usar sus fotos, que las ponga ahí. Si no, usá cuadros del video (placas.py cuadros).")
+    work_folder = felia.work_folder()
+    folder = a.carpeta or os.path.join(work_folder, "1 Referencias", "Fondos")
+    os.makedirs(folder, exist_ok=True)
+    photos = sorted(f for f in os.listdir(folder) if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".heic")))
+    if not photos:
+        print(f"La carpeta de fondos está vacía: {folder}\nSi la persona quiere usar sus fotos, que las ponga ahí. Si no, usá cuadros del video (placas.py cuadros).")
         return
     a_, cols = 240, 6
-    filas = math.ceil(len(fotos) / cols)
-    hoja = Image.new("RGB", (cols * (a_ + 8) + 8, filas * (a_ + 40) + 8), (30, 30, 30))
-    d = ImageDraw.Draw(hoja)
+    rows = math.ceil(len(photos) / cols)
+    sheet = Image.new("RGB", (cols * (a_ + 8) + 8, rows * (a_ + 40) + 8), (30, 30, 30))
+    d = ImageDraw.Draw(sheet)
     ok = []
-    for i, f in enumerate(fotos):
+    for i, f in enumerate(photos):
         try:
-            im = Image.open(os.path.join(carpeta, f)).convert("RGB")
+            im = Image.open(os.path.join(folder, f)).convert("RGB")
         except Exception:
             continue
         im.thumbnail((a_, a_))
         x, y = 8 + (i % cols) * (a_ + 8), 8 + (i // cols) * (a_ + 40)
-        hoja.paste(im, (x + (a_ - im.width) // 2, y + (a_ - im.height) // 2))
+        sheet.paste(im, (x + (a_ - im.width) // 2, y + (a_ - im.height) // 2))
         d.text((x + 4, y + a_ + 6), f[:30], fill=(255, 255, 255))
-        ok.append(os.path.join(carpeta, f))
-    p = os.path.join(DATOS, "hoja_de_fondos.jpg")
-    os.makedirs(DATOS, exist_ok=True)
-    hoja.save(p, quality=85)
+        ok.append(os.path.join(folder, f))
+    p = os.path.join(DATA_DIR, "hoja_de_fondos.jpg")
+    os.makedirs(DATA_DIR, exist_ok=True)
+    sheet.save(p, quality=85)
     print("\n".join(ok))
     print(f"✔ {p}  (miralas todas juntas acá; en el config van como \"imagen\": \"<ruta>\")")
 
@@ -364,4 +364,4 @@ if __name__ == "__main__":
     s = sp.add_parser("bajar"); s.add_argument("id"); s.add_argument("archivo", nargs="?")
     s = sp.add_parser("fondos"); s.add_argument("carpeta", nargs="?")
     a = ap.parse_args()
-    {"nueva": nueva, "version": version, "ver": ver, "empezar": empezar, "lista": lista, "bajar": bajar, "fondos": fondos}[a.cmd](a)
+    {"nueva": new_piece, "version": version, "ver": show, "empezar": start_work, "lista": list_pieces, "bajar": download, "fondos": backgrounds}[a.cmd](a)
