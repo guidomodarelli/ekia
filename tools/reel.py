@@ -14,7 +14,7 @@ config.json (lo que no pongas toma el valor por defecto del estilo):
 }
 Otros valores (opcionales): hook_y 330, hook_size 64, hook_tracking -50, hook_box "white"|"black",
 sub_y 1398, sub_size 78, sub_tracking -50, crf 17.
-Al lado del reel deja <reel>.words.json, con los tiempos del reel: es el que va en felia.py subir --transcripcion.
+Al lado del reel deja <reel>.words.json, con los tiempos del reel: es el que va en felia.py upload --transcript.
 """
 import json, os, shutil, subprocess, sys, tempfile
 from PIL import Image, ImageDraw, ImageFont
@@ -153,7 +153,7 @@ def main(cfg_path):
     with open(words_path, "w", encoding="utf-8") as f:
         json.dump(words, f, ensure_ascii=False, indent=1)
     print("✔", os.path.abspath(cfg["output"]))
-    print("✔", os.path.abspath(words_path), "(para felia.py subir --transcripcion)")
+    print("✔", os.path.abspath(words_path), "(para felia.py upload --transcript)")
 
 
 if __name__ == "__main__":

@@ -267,7 +267,7 @@ def load_my_data(console, sandbox_dir):
     import backup
     backup_dir = latest_backup()
     if not backup_dir:
-        console.status("warn", "Todavía no hay copias de seguridad: la copia arranca vacía", "python felia.py respaldo hacer")
+        console.status("warn", "Todavía no hay copias de seguridad: la copia arranca vacía", "python felia.py backup create")
         return
     with open(os.path.join(backup_dir, backup.MANIFEST_FILE), encoding="utf-8") as handle:
         keys = [item["clave"] for item in json.load(handle)["objetos"]]

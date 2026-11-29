@@ -673,18 +673,18 @@ def run_job(tid, E, t, engine=HELPER_ENGINE, step_files=None, chat=None, video=N
                             capture_output=True, text=True).stdout.strip() or "30/1"
         from fractions import Fraction
         fps = round(float(Fraction(fr))) if re.fullmatch(r"\d+(/\d+)?", fr) else 30
-        cmd = [sys.executable, os.path.join(H, "felia.py"), "subir", output, "--titulo", t.get("nombre") or "Variante",
-               "--estado", "revisar", "--fps", str(fps)]
+        cmd = [sys.executable, os.path.join(H, "felia.py"), "upload", output, "--title", t.get("nombre") or "Variante",
+               "--status", "revisar", "--fps", str(fps)]
         if E.get("carpetaNombre"):
-            cmd += ["--carpeta", E["carpetaNombre"]]
+            cmd += ["--folder", E["carpetaNombre"]]
         skill = t.get("estilo") or E.get("skill")   # with a style, the feedback on that video teaches that skill
         if skill and skill in felia.all_skills():
             cmd += ["--skill", skill]
         if t.get("codigo"):
-            cmd += ["--codigo", t["codigo"]]
+            cmd += ["--code", t["codigo"]]
         words = os.path.splitext(output)[0] + ".words.json"
         if os.path.exists(words):
-            cmd += ["--transcripcion", words]
+            cmd += ["--transcript", words]
         r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode:
             raise RuntimeError((r.stdout + r.stderr).strip()[-300:] or "no se pudo subir a Felia")
@@ -1008,10 +1008,10 @@ def build_trimmed_raw(tid, json_path):
     join_segments(segments, output)
     subprocess.run([sys.executable, os.path.join(H, "transcribe.py"), output], capture_output=True)
     folder_name = _folder_name(A.get("carpeta")) or name
-    cmd = [sys.executable, os.path.join(H, "felia.py"), "subir", output, "--titulo", f"{name} · crudo cortado", "--carpeta", folder_name, "--estado", "revisar"]
+    cmd = [sys.executable, os.path.join(H, "felia.py"), "upload", output, "--title", f"{name} · crudo cortado", "--folder", folder_name, "--status", "revisar"]
     words = os.path.splitext(output)[0] + ".words.json"
     if os.path.exists(words):
-        cmd += ["--transcripcion", words]
+        cmd += ["--transcript", words]
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode:
         sys.exit("No se pudo subir el crudo cortado a Felia: " + (r.stdout + r.stderr).strip()[-300:])

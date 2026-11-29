@@ -1,50 +1,52 @@
 """Felia en tu compu: subir versiones para revisar y leer el feedback que dejaste.
 
-  python felia.py abrir
+  python felia.py open
       Levanta Felia (si no está corriendo) y lo abre en el navegador. Antes de prenderla la compila (felia/web →
       felia/dist): si la compilación falla, no la prende y muestra el error.
-  python felia.py compilar
+  python felia.py start
+      Lo mismo que «open», sin abrir el navegador.
+  python felia.py build
       Compila felia/web y pone al día felia/dist sin apagar Felia (solo lo que cambió, con el servidor al final).
-  python felia.py cerrar
+  python felia.py stop
       Apaga Felia. Tus videos quedan guardados.
-  python felia.py subir VIDEO.mp4 --titulo "Reel 1 · v1" [--carpeta Reels] [--estado revisar] [--fps 25]
-                       [--skill reel] [--transcripcion VIDEO.words.json] [--codigo tienda_producto_v1]
+  python felia.py upload VIDEO.mp4 --title "Reel 1 · v1" [--folder Reels] [--status revisar] [--fps 25]
+                       [--skill reel] [--transcript VIDEO.words.json] [--code tienda_producto_v1]
       Sube el video, le pone miniatura, lo mete en la carpeta (la crea si no existe), le pone el estado,
       la skill que aprende con ese feedback y, si se la pasás, la transcripción para verla al lado del video.
-      Con --codigo, el video se engancha con su lugar en el tablero de Contenido a escala.
+      Con --code, el video se engancha con su lugar en el tablero de Contenido a escala.
       Skills: reel, intro-podcast, podcast, carrusel-podcast, ugly-ads, ecommerce, escala, historias, otro,
       y las que la persona creó y sumó a Felia (felia.py skills).
-  python felia.py esperar ["hacer de nuevo"] ["aprobado"]
+  python felia.py wait ["hacer de nuevo"] ["aprobado"]
       Se queda mirando Felia y termina apenas un video pasa a ese estado (por defecto «hacer de nuevo»): dice cuál.
       Para trabajar con los botones de Felia: Claude lo deja corriendo y, cuando termina, lee el feedback y hace la versión nueva.
-  python felia.py skills
-  python felia.py skills sumar <carpeta-de-la-skill> "Nombre en Felia"
-  python felia.py skills sacar <carpeta-de-la-skill>
-      Las skills que se eligen en Felia al revisar: las del kit y las suyas. «sumar» agrega una skill que creó la persona
+  python felia.py skills [list]
+  python felia.py skills add <carpeta-de-la-skill> "Nombre en Felia"
+  python felia.py skills remove <carpeta-de-la-skill>
+      Las skills que se eligen en Felia al revisar: las del kit y las suyas. «add» agrega una skill que creó la persona
       (la de ~/.claude/skills/<carpeta>) a la lista de Felia, en la compu y en el celu; su feedback va a «Mis reglas» de su
       SKILL.md. La lista vive en ~/ekia/felia/datos/mis-skills.json: las actualizaciones del kit no la tocan.
-  python felia.py lista
+  python felia.py list
       Videos con estado y cantidad de comentarios.
-  python felia.py feedback <id o link> [carpeta_salida] [--todos]
+  python felia.py feedback <id o link> [carpeta_salida] [--all]
       Genera feedback.md (comentarios, tiempos, respuestas, estado) y una imagen por comentario con el
-      cuadro del video y los dibujos encima. Sin --todos solo trae los que no están resueltos.
-  python felia.py responder <id> <id_comentario> "texto"
-  python felia.py resolver <id> <id_comentario>
+      cuadro del video y los dibujos encima. Sin --all solo trae los que no están resueltos.
+  python felia.py reply <id> <id_comentario> "texto"
+  python felia.py resolve <id> <id_comentario>
       Contesta en el hilo como "Claude" y marca el comentario como resuelto.
-  python felia.py celu prender [--sin-navegador] [--codigo-nuevo]
-  python felia.py celu apagar
-  python felia.py celu estado
-      Felia en tu celu, en la misma wifi: prende la puerta que pide un código y abre la página con el QR (celu.py).
-  python felia.py papelera
-  python felia.py recuperar <id o link> [<id> ...]
+  python felia.py phone start [--no-browser] [--new-code]
+  python felia.py phone stop
+  python felia.py phone status
+      Felia en tu celu, en la misma wifi: prende la puerta que pide un código y abre la página con el QR (phone.py).
+  python felia.py trash
+  python felia.py restore <id o link> [<id> ...]
       Los videos borrados van a la papelera con sus comentarios y se borran del todo a los 30 días.
-      «papelera» los lista y «recuperar» los devuelve a la biblioteca (en la compu también: «Papelera», en la biblioteca).
-  python felia.py respaldo [lista]
-  python felia.py respaldo hacer
-  python felia.py respaldo restaurar <copia> [--clave m/abc1234567.json ...]
+      «trash» los lista y «restore» los devuelve a la biblioteca (en la compu también: «Papelera», en la biblioteca).
+  python felia.py backup [list]
+  python felia.py backup create
+  python felia.py backup restore <copia> [--key m/abc1234567.json ...]
       Copias de seguridad de comentarios, estados, guiones, tableros y carpetas (no de los videos: esos están en
       «3 Editados»). Se hace una sola cada día, al prender Felia, y se guardan las últimas 30 en felia/respaldos.
-      «restaurar» repone una copia entera o solo esas claves: antes copia lo de ahora y apaga Felia un momento.
+      «restore» repone una copia entera o solo esas claves: antes copia lo de ahora y apaga Felia un momento.
   python felia.py sandbox start [--with-my-data] | build | deploy [--dry-run] [--yes] | stop | status
       Copia de prueba de Felia en otra carpeta y otro puerto, para probar cambios sin colgar Felia real.
       Se editan sus fuentes (web/) y «build» la vuelve a compilar. «deploy» pasa las fuentes que cambiaron, compila
@@ -87,7 +89,7 @@ def request(method, path, data=None, raw=None, content_type="application/json"):
     except urllib.error.HTTPError as e:
         sys.exit(f"Felia respondió {e.code} en {path}: {e.read()[:300].decode(errors='ignore')}")
     except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
-        sys.exit(f"Se cortó la conexión con Felia ({getattr(e, 'reason', e)}). Fijate que esté prendido (felia.py abrir) y probá de nuevo: no queda nada duplicado.")
+        sys.exit(f"Se cortó la conexión con Felia ({getattr(e, 'reason', e)}). Fijate que esté prendido (felia.py open) y probá de nuevo: no queda nada duplicado.")
 
 
 def is_running():
@@ -107,10 +109,10 @@ def start():
         felia_build.build_and_sync()
     except felia_build.FeliaBuildError as error:
         sys.exit(f"✗ No pude compilar Felia, así que no la prendí (seguiría la versión de antes).\n{error}\n"
-                 f"Corregí el error en {ff.FELIA_WEB} y volvé a probar con: python felia.py abrir")
+                 f"Corregí el error en {ff.FELIA_WEB} y volvé a probar con: python felia.py open")
     missing = ff.wrangler_missing_reason()
     if missing:
-        sys.exit(f"✗ No puedo prender Felia: {missing}. Después volvé a probar con: python felia.py abrir")
+        sys.exit(f"✗ No puedo prender Felia: {missing}. Después volvé a probar con: python felia.py open")
     log = open(os.path.join(ff.FELIA, "felia.log"), "ab")
     cmd = ff.wrangler("pages", "dev", felia_build.OUT_FOLDER, "--ip", "127.0.0.1", "--port", PORT, "--persist-to", "datos")
     kw = dict(cwd=ff.FELIA, env=ff.environment(), stdin=subprocess.DEVNULL, stdout=log, stderr=log)
@@ -252,7 +254,7 @@ def ensure_running(open_browser=False):
         push_my_skills()
     backup.create_if_due()   # 28/11/2026: the daily backup (comments, scripts, statuses); on failure it only warns
     phone.start_if_enabled()
-    try:   # the Contenido a escala helper, if it was left on (escala.py ayudante prender)
+    try:   # the Contenido a escala helper, if it was left on (scale.py helper start)
         import scale
         scale.start_helper_if_enabled()
     except Exception:
@@ -351,10 +353,10 @@ def ensure_my_rules_section(p):
 
 
 def skills_cmd(rest):
-    sub_ = rest[0] if rest else "lista"
-    if sub_ == "sumar":
+    sub_ = rest[0] if rest else "list"
+    if sub_ == "add":
         if len(rest) < 2:
-            sys.exit('Uso: felia.py skills sumar <carpeta-de-la-skill> "Nombre en Felia"')
+            sys.exit('Uso: felia.py skills add <carpeta-de-la-skill> "Nombre en Felia"')
         requested = rest[1]
         name = " ".join(rest[2:]).strip().strip("«»\"'")[:60]
         value = next((v for v in (requested, requested.lower(), _slug(requested)) if skill_md(v)), None)
@@ -384,10 +386,10 @@ def skills_cmd(rest):
         print(f"  El feedback de esos videos va a «Mis reglas» de {md}" + (" (le agregué esa sección al final)." if section_added else "."))
         print(f"  Tu lista queda guardada en {MY_SKILLS_FILE}: las actualizaciones del kit no la tocan.")
         if ok is None:
-            print("⚠️  La Felia que está prendida es de una versión anterior: cerrala y abrila de nuevo (felia.py cerrar y felia.py abrir).")
-    elif sub_ == "sacar":
+            print("⚠️  La Felia que está prendida es de una versión anterior: cerrala y abrila de nuevo (felia.py stop y felia.py open).")
+    elif sub_ == "remove":
         if len(rest) < 2:
-            sys.exit("Uso: felia.py skills sacar <carpeta-de-la-skill>")
+            sys.exit("Uso: felia.py skills remove <carpeta-de-la-skill>")
         m = read_my_skills()
         v = rest[1] if rest[1] in m else next((k for k, n in m.items() if _slug(n) == _slug(rest[1]) or k == _slug(rest[1])), None)
         if not v:
@@ -464,7 +466,7 @@ def upload(video, title, folder_name, status, fps, skill, transcript, code=""):
     ensure_running()
     if skill and skill not in all_skills():
         sys.exit(f"La skill «{skill}» no está en Felia. Usá una de estas: {', '.join(all_skills())}. "
-                 f"Si es una skill que creó la persona, primero sumala: felia.py skills sumar {skill} \"Nombre\"")
+                 f"Si es una skill que creó la persona, primero sumala: felia.py skills add {skill} \"Nombre\"")
     # everything that can fail is prepared BEFORE creating the video in Felia: never a half-made or duplicate one
     info = json.loads(subprocess.run([ff.ffprobe(), "-v", "error", "-select_streams", "v:0", "-show_entries",
                                       "stream=width,height:format=duration", "-of", "json", video],
@@ -544,7 +546,7 @@ def wait_for_status(statuses, from_now=True, interval=10):
             if s in studio_statuses and previous_studio.get(p["id"]) != s:
                 print(json.dumps({"pieza": p["id"], "estado": s.replace("_", " "), "tipo": p.get("tipo"), "titulo": p.get("titulo"),
                                   "link": f"{BASE}/studio#/pieza/{p['id']}",
-                                  "siguiente": f"estudio.py ver {p['id']} y después estudio.py version {p['id']} <config>"}, ensure_ascii=False), flush=True)
+                                  "siguiente": f"studio.py show {p['id']} y después studio.py version {p['id']} <config>"}, ensure_ascii=False), flush=True)
                 return
             previous_studio[p["id"]] = s
         time.sleep(interval)
@@ -649,91 +651,152 @@ def feedback(args, include_resolved):
     print("\n".join(md))
 
 
-if __name__ == "__main__":
-    import argparse
-    if len(sys.argv) < 2:
-        sys.exit(__doc__)
-    cmd, rest = sys.argv[1], sys.argv[2:]
-    if cmd == "abrir":
-        ensure_running(open_browser=True)
-    elif cmd == "levantar":
+def show_trash():
+    ensure_running()
+    trash = request("GET", "/api/papelera")
+    if not trash["videos"]:
+        print("La papelera está vacía.")
+    for v in trash["videos"]:
+        print(f"{v['vid']}  borrado {v['papelera'][:10]} · {v.get('comments', 0)} coment.  {v['title']}")
+    if trash.get("vaciados"):
+        print(f"(se borraron del todo {trash['vaciados']} que llevaban más de {trash['dias']} días)")
+
+
+def restore_videos(links):
+    ensure_running()
+    vids = [m.group(1) for x in links for m in [re.search(r"([a-f0-9]{10})", x)] if m]
+    if not vids:
+        sys.exit("Decime qué video recuperar: felia.py restore <id o link> (los ves con felia.py trash)")
+    r = request("POST", "/api/videos/bulk", {"vids": vids, "action": "restore"})
+    print(f"✔ {r['n']} video(s) de vuelta en la biblioteca" if r["n"] else "Ninguno de esos videos estaba en la papelera")
+
+
+def restore_backup(copy_name, keys):
+    """Restores a backup (all of it or only `keys`), after copying what there is now so the restore can be undone."""
+    backup_dir = copy_name if os.path.isdir(copy_name) else os.path.join(backup.BACKUPS_DIR, copy_name)
+    if not os.path.isfile(os.path.join(backup_dir, backup.MANIFEST_FILE)):
+        sys.exit(f"No encontré la copia «{copy_name}» (las ves con felia.py backup list)")
+    pre_restore_backup, _ = backup.create(reason=f"antes de restaurar {os.path.basename(backup_dir)}")
+    print(f"✔ Copié lo de ahora en {pre_restore_backup} (para deshacer: felia.py backup restore {os.path.basename(pre_restore_backup)})")
+    stop()
+    try:
+        restored = backup.restore(backup_dir, keys or None)
+    finally:
         ensure_running()
-    elif cmd == "compilar":
+    print(f"✔ Repuse {len(restored)} objeto(s) de la copia {os.path.basename(backup_dir)}")
+
+
+def answer_comment(link, comment_id, text=None):
+    """Replies in a comment's thread as «Claude» (with `text`) or marks it resolved (without it)."""
+    ensure_running()
+    vid = re.search(r"([a-f0-9]{10})", link).group(1)
+    if text is not None:
+        request("POST", f"/api/reply/{vid}", {"cid": comment_id, "name": "Claude", "text": text})
+    else:
+        request("POST", f"/api/resolve/{vid}", {"cid": comment_id, "resolved": True, "name": "Claude"})
+    print("✔ listo")
+
+
+def build_parser():
+    """The command line: one subcommand per action (the old Spanish names no longer exist)."""
+    import argparse
+    parser = argparse.ArgumentParser(prog="felia.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True, metavar="COMANDO")
+    commands.add_parser("open", help="prende Felia (si hace falta) y la abre en el navegador")
+    commands.add_parser("start", help="prende Felia sin abrir el navegador")
+    commands.add_parser("build", help="compila felia/web sin apagar Felia")
+    commands.add_parser("stop", help="apaga Felia")
+    upload_parser = commands.add_parser("upload", help="sube una versión para revisar")
+    upload_parser.add_argument("video")
+    upload_parser.add_argument("--title", required=True, help="el título en Felia")
+    upload_parser.add_argument("--folder", default="", help="la carpeta (se crea si no existe)")
+    upload_parser.add_argument("--status", default="revisar", help="el estado (por defecto «revisar»)")
+    upload_parser.add_argument("--fps", type=int, default=25)
+    upload_parser.add_argument("--skill", default="", help="la skill que aprende con ese feedback")
+    upload_parser.add_argument("--transcript", default="", help="el .words.json del video, para verlo al lado")
+    upload_parser.add_argument("--code", default="", help="el código de su lugar en el tablero de Contenido a escala")
+    commands.add_parser("list", help="los videos con estado y comentarios")
+    feedback_parser = commands.add_parser("feedback", help="baja el feedback de un video a feedback.md con imágenes")
+    feedback_parser.add_argument("video", help="id o link del video")
+    feedback_parser.add_argument("output", nargs="?", help="carpeta donde dejarlo")
+    feedback_parser.add_argument("--all", action="store_true", help="también los comentarios resueltos")
+    reply_parser = commands.add_parser("reply", help="contesta un comentario como «Claude»")
+    reply_parser.add_argument("video")
+    reply_parser.add_argument("comment_id")
+    reply_parser.add_argument("text")
+    resolve_parser = commands.add_parser("resolve", help="marca un comentario como resuelto")
+    resolve_parser.add_argument("video")
+    resolve_parser.add_argument("comment_id")
+    wait_parser = commands.add_parser("wait", help="espera a que un video pase a un estado")
+    wait_parser.add_argument("statuses", nargs="*", default=["hacer de nuevo"], metavar="ESTADO")
+    skills_parser = commands.add_parser("skills", help="las skills de Felia: list, add, remove")
+    skills_parser.add_argument("action", nargs="?", default="list", choices=("list", "add", "remove"))
+    skills_parser.add_argument("skill", nargs="?", help="la carpeta de la skill")
+    skills_parser.add_argument("name", nargs="*", help="el nombre en Felia (con add)")
+    phone_parser = commands.add_parser("phone", help="Felia en el celu: start, stop, status")
+    phone_parser.add_argument("action", nargs="?", default="status", choices=("start", "stop", "status"))
+    phone_parser.add_argument("--no-browser", action="store_true", help="no abrir la página con el QR")
+    phone_parser.add_argument("--new-code", action="store_true", help="cambiar el código (los celus viejos dejan de entrar)")
+    commands.add_parser("trash", help="los videos en la papelera")
+    restore_parser = commands.add_parser("restore", help="devuelve videos de la papelera a la biblioteca")
+    restore_parser.add_argument("videos", nargs="*", metavar="VIDEO")
+    backup_parser = commands.add_parser("backup", help="copias de seguridad: list, create, restore")
+    backup_parser.add_argument("action", nargs="?", default="list", choices=("list", "create", "restore"))
+    backup_parser.add_argument("copy", nargs="?", help="la copia a restaurar (con restore)")
+    backup_parser.add_argument("--key", action="append", default=[], help="restaurar solo esa clave (se repite)")
+    commands.add_parser("sandbox", help="copia de prueba de Felia (python felia.py sandbox --help)")   # main() hands it to felia_sandbox
+    return parser
+
+
+def main(argv):
+    if argv[:1] == ["sandbox"]:   # sandbox has its own parser (with its own --help): it gets the rest of the line as is
+        import felia_sandbox
+        return felia_sandbox.main(argv[1:])
+    options = build_parser().parse_args(argv)
+    command = options.command
+    if command == "open":
+        ensure_running(open_browser=True)
+    elif command == "start":
+        ensure_running()
+    elif command == "build":
         build()
-    elif cmd == "cerrar":
+    elif command == "stop":
         stop()
-    elif cmd == "subir":
-        ap = argparse.ArgumentParser(prog="felia.py subir")
-        ap.add_argument("video"); ap.add_argument("--titulo", required=True); ap.add_argument("--carpeta", default="")
-        ap.add_argument("--estado", default="revisar"); ap.add_argument("--fps", type=int, default=25)
-        ap.add_argument("--skill", default=""); ap.add_argument("--transcripcion", default=""); ap.add_argument("--codigo", default="")
-        a = ap.parse_args(rest)
-        upload(a.video, a.titulo, a.carpeta, a.estado, a.fps, a.skill, a.transcripcion, a.codigo)
-    elif cmd == "lista":
+    elif command == "upload":
+        upload(options.video, options.title, options.folder, options.status, options.fps, options.skill, options.transcript, options.code)
+    elif command == "list":
         list_videos()
-    elif cmd == "feedback":
-        feedback([x for x in rest if not x.startswith("--")], "--todos" in rest)
-    elif cmd == "skills":
-        skills_cmd(rest)
-    elif cmd == "esperar":
-        wanted = [x for x in rest if not x.startswith("--")] or ["hacer de nuevo"]
-        wait_for_status(set(wanted))
-    elif cmd == "celu":
-        sub_ = rest[0] if rest else "estado"
-        if sub_ == "prender":
-            phone.start(open_browser="--sin-navegador" not in rest, new_code="--codigo-nuevo" in rest)
-        elif sub_ == "apagar":
+    elif command == "feedback":
+        feedback([options.video] + ([options.output] if options.output else []), options.all)
+    elif command == "skills":
+        skills_cmd([options.action] + ([options.skill] if options.skill else []) + options.name)
+    elif command == "wait":
+        wait_for_status(set(options.statuses))
+    elif command == "phone":
+        if options.action == "start":
+            phone.start(open_browser=not options.no_browser, new_code=options.new_code)
+        elif options.action == "stop":
             phone.stop()
         else:
             phone.status()
-    elif cmd == "papelera":
-        ensure_running()
-        trash = request("GET", "/api/papelera")
-        if not trash["videos"]:
-            print("La papelera está vacía.")
-        for v in trash["videos"]:
-            print(f"{v['vid']}  borrado {v['papelera'][:10]} · {v.get('comments', 0)} coment.  {v['title']}")
-        if trash.get("vaciados"):
-            print(f"(se borraron del todo {trash['vaciados']} que llevaban más de {trash['dias']} días)")
-    elif cmd == "recuperar":
-        ensure_running()
-        vids = [m.group(1) for x in rest for m in [re.search(r"([a-f0-9]{10})", x)] if m]
-        if not vids:
-            sys.exit("Decime qué video recuperar: felia.py recuperar <id o link> (los ves con felia.py papelera)")
-        r = request("POST", "/api/videos/bulk", {"vids": vids, "action": "restore"})
-        print(f"✔ {r['n']} video(s) de vuelta en la biblioteca" if r["n"] else "Ninguno de esos videos estaba en la papelera")
-    elif cmd == "respaldo":
-        sub_ = rest[0] if rest else "lista"
-        if sub_ == "hacer":
+    elif command == "trash":
+        show_trash()
+    elif command == "restore":
+        restore_videos(options.videos)
+    elif command == "backup":
+        if options.action == "create":
             backup_folder, manifest = backup.create()
             print(f"✔ Copia hecha: {backup_folder} ({len(manifest['objetos'])} objetos)")
-        elif sub_ == "restaurar":
-            if len(rest) < 2:
-                sys.exit("Decime qué copia: felia.py respaldo restaurar <copia> (las ves con felia.py respaldo lista)")
-            backup_dir = rest[1] if os.path.isdir(rest[1]) else os.path.join(backup.BACKUPS_DIR, rest[1])
-            if not os.path.isfile(os.path.join(backup_dir, backup.MANIFEST_FILE)):
-                sys.exit(f"No encontré la copia «{rest[1]}» (las ves con felia.py respaldo lista)")
-            keys = [rest[i + 1] for i, x in enumerate(rest) if x == "--clave" and i + 1 < len(rest)]
-            pre_restore_backup, _ = backup.create(reason=f"antes de restaurar {os.path.basename(backup_dir)}")
-            print(f"✔ Copié lo de ahora en {pre_restore_backup} (para deshacer: felia.py respaldo restaurar {os.path.basename(pre_restore_backup)})")
-            stop()
-            try:
-                restored = backup.restore(backup_dir, keys or None)
-            finally:
-                ensure_running()
-            print(f"✔ Repuse {len(restored)} objeto(s) de la copia {os.path.basename(backup_dir)}")
+        elif options.action == "restore":
+            if not options.copy:
+                sys.exit("Decime qué copia: felia.py backup restore <copia> (las ves con felia.py backup list)")
+            restore_backup(options.copy, options.key)
         else:
             backup.list_backups()
-    elif cmd == "sandbox":
-        import felia_sandbox
-        sys.exit(felia_sandbox.main(rest))
-    elif cmd in ("responder", "resolver"):
-        ensure_running()
-        vid = re.search(r"([a-f0-9]{10})", rest[0]).group(1)
-        if cmd == "responder":
-            request("POST", f"/api/reply/{vid}", {"cid": rest[1], "name": "Claude", "text": rest[2]})
-        else:
-            request("POST", f"/api/resolve/{vid}", {"cid": rest[1], "resolved": True, "name": "Claude"})
-        print("✔ listo")
-    else:
-        sys.exit(__doc__)
+    elif command in ("reply", "resolve"):
+        answer_comment(options.video, options.comment_id, options.text if command == "reply" else None)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
