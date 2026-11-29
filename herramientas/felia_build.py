@@ -48,13 +48,7 @@ def order_for_copy(paths):
 
 def vite_missing_reason(felia_dir=None):
     """Why Vite cannot run here, or None when it can."""
-    felia_dir = felia_dir or ff.FELIA
-    command = ff.vite()
-    if not os.path.exists(command[0]):
-        return f"falta el Node del kit en {command[0]}"
-    if not os.path.exists(command[1]):
-        return f"falta Vite en {command[1]}: corré «npm install» en {felia_dir}"
-    return None
+    return ff.node_package_missing_reason(ff.vite(), "Vite", felia_dir or ff.FELIA)
 
 
 def compile_felia(web_dir, out_dir, felia_dir=None):
