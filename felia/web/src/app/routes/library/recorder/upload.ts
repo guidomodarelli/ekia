@@ -60,18 +60,15 @@ async function uploadFile(
   options: UploadOptions,
 ): Promise<void> {
   const partBytes = options.partBytes ?? PART_BYTES;
-  const { uploadId } = await api.send<{ uploadId: string }>(
-    "POST",
-    `/api/upload/open?vid=${vid}&kind=${kind}&type=${encodeURIComponent(file.type)}`,
-  );
+  const { uploadId } = await api.call(api.rpc.api.upload.open.$post({ query: { vid, kind, type: file.type } }));
   const pieceCount = Math.max(1, Math.ceil(file.size / partBytes));
-  const parts: unknown[] = [];
+  const parts: { partNumber: number; etag: string }[] = [];
   for (let index = 0; index < pieceCount; index++) {
-    const path = `/api/upload/part?vid=${vid}&kind=${kind}&uploadId=${encodeURIComponent(uploadId)}&n=${index + 1}`;
+    const query = { vid, kind, uploadId, n: String(index + 1) };
     const piece = file.slice(index * partBytes, (index + 1) * partBytes);
     for (let attempt = 0; ; attempt++) {
       try {
-        parts.push(await api.send("PUT", path, piece));
+        parts.push(await api.call(api.rpc.api.upload.part.$put({ query }, { init: { body: piece } })));
         break;
       } catch (partError) {
         if (attempt >= PART_RETRIES) throw partError;
@@ -85,7 +82,7 @@ async function uploadFile(
     const percent = Math.round(((index + 1) / pieceCount) * 100);
     options.onProgress(percent, `${label.toUpperCase()} · ${percent}%`);
   }
-  await api.send("POST", "/api/upload/finish", { vid, kind, uploadId, parts });
+  await api.call(api.rpc.api.upload.finish.$post({ json: { vid, kind, uploadId, parts } }));
 }
 
 /**
@@ -98,21 +95,25 @@ async function uploadFile(
  */
 export async function uploadRecording(api: ApiClient, job: UploadJob, options: UploadOptions): Promise<string> {
   if (!job.vid) {
-    const started = await api.send<{ vid: string }>("POST", "/api/upload/start", {
-      title: job.title,
-      type: job.video.type,
-      duration: job.duration,
-      camIn: job.withCamera,
-      w: job.width,
-      h: job.height,
-      fps: 30,
-      folder: job.folder,
-    });
+    const started = await api.call(
+      api.rpc.api.upload.start.$post({
+        json: {
+          title: job.title,
+          type: job.video.type,
+          duration: job.duration,
+          camIn: job.withCamera,
+          w: job.width,
+          h: job.height,
+          fps: 30,
+          folder: job.folder,
+        },
+      }),
+    );
     job.vid = started.vid;
   }
   const vid = job.vid;
   if (job.thumbnail && !job.thumbnailDone) {
-    await api.send("PUT", `/api/thumb/${vid}`, job.thumbnail);
+    await api.call(api.rpc.api.thumb[":vid"].$put({ param: { vid } }, { init: { body: job.thumbnail } }));
     job.thumbnailDone = true;
   }
   if (!job.videoDone) {
@@ -124,7 +125,7 @@ export async function uploadRecording(api: ApiClient, job: UploadJob, options: U
       await uploadFile(api, vid, "a", job.audio, "Audio para transcribir", options);
       job.audioDone = true;
       void api
-        .send("POST", `/api/transcribe/${vid}`)
+        .call(api.rpc.api.transcribe[":vid"].$post({ param: { vid } }))
         .catch((transcribeError: unknown) =>
           console.warn(`upload: no arrancó la transcripción de ${vid}`, transcribeError),
         );

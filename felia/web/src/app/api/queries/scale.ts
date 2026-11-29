@@ -5,6 +5,7 @@
  * /api/scale-helper`) and the styles («Editado · …», `GET /api/styles`). Instants are UTC ISO strings.
  */
 import { queryOptions } from "@tanstack/solid-query";
+import type { RenderSent } from "../../../server/routes/scale.ts";
 import type { ApiClient } from "../api-client.ts";
 
 /** The kinds of piece of a sheet; `nuevo` is a scene that is not in the raw video (Claude makes it). */
@@ -82,7 +83,8 @@ export interface RenderStep {
   de?: string;
   f?: string;
   deNombre?: string;
-  tipo?: PieceType;
+  /** Copied as it was from the other board's piece (the server does not check it): read it with isPieceType. */
+  tipo?: unknown;
   donde?: string;
   clic?: boolean;
   organico?: boolean;
@@ -144,7 +146,7 @@ export interface Board {
 export interface ProjectSummary {
   id: string;
   nombre: string;
-  campana?: string;
+  campana?: string | undefined;
   total?: number;
   grupo?: string | null;
   oculto?: boolean;
@@ -238,7 +240,24 @@ export const VIDEOS_POLL_MS = 60000;
  * @returns the query options.
  */
 export function projectsQuery(api: ApiClient) {
-  return queryOptions({ queryKey: SCALE_KEYS.projects, queryFn: () => api.get<ProjectSummary[]>("/api/scale") });
+  return queryOptions({
+    queryKey: SCALE_KEYS.projects,
+    queryFn: (): Promise<ProjectSummary[]> => api.call(api.rpc.api.scale.$get()),
+  });
+}
+
+/**
+ * A board as Felia keeps it. The server gives the document as Claude uploaded it (`scale.py`, `PUT /api/scale/<id>`)
+ * without checking its sheets and videos (its type only knows the fields the server itself reads), so here it is
+ * read as the {@link Board} that `scale.py` writes.
+ *
+ * @param api the app's client.
+ * @param id the board.
+ * @returns the board.
+ */
+async function boardOf(api: ApiClient, id: string): Promise<Partial<Board> & Pick<Board, "id" | "nombre">> {
+  const stored = await api.call(api.rpc.api.scale[":board"].$get({ param: { board: id } }));
+  return stored as unknown as Partial<Board> & Pick<Board, "id" | "nombre">;
 }
 
 /**
@@ -253,7 +272,7 @@ export function boardQuery(api: ApiClient, id: string) {
   return queryOptions({
     queryKey: SCALE_KEYS.board(id),
     queryFn: async (): Promise<Board> => {
-      const board = await api.get<Board>(`/api/scale/${encodeURIComponent(id)}`);
+      const board = await boardOf(api, id);
       return { ...board, grupos: board.grupos ?? [], fuentes: board.fuentes ?? [], videos: board.videos ?? [] };
     },
     refetchInterval: (query) => (query.state.data && !query.state.data.fuentes.length ? REQUEST_POLL_MS : false),
@@ -272,7 +291,8 @@ export function boardQuery(api: ApiClient, id: string) {
 export function jobsQuery(api: ApiClient, id: string, active: (jobs: RenderJob[]) => boolean) {
   return queryOptions({
     queryKey: SCALE_KEYS.jobs(id),
-    queryFn: async () => (await api.get<RenderQueue>(`/api/scale/${encodeURIComponent(id)}/render`)).trabajos ?? [],
+    queryFn: async (): Promise<RenderJob[]> =>
+      (await api.call(api.rpc.api.scale[":board"].render.$get({ param: { board: id } }))).trabajos ?? [],
     refetchInterval: (query) => (query.state.data && active(query.state.data) ? JOBS_POLL_MS : false),
   });
 }
@@ -286,7 +306,7 @@ export function jobsQuery(api: ApiClient, id: string, active: (jobs: RenderJob[]
 export function helperQuery(api: ApiClient) {
   return queryOptions({
     queryKey: SCALE_KEYS.helper,
-    queryFn: async () => !!(await api.get<{ alive?: boolean }>("/api/scale-helper")).alive,
+    queryFn: async () => (await api.call(api.rpc.api["scale-helper"].$get())).alive,
     refetchInterval: JOBS_POLL_MS,
   });
 }
@@ -300,7 +320,47 @@ export function helperQuery(api: ApiClient) {
 export function stylesQuery(api: ApiClient) {
   return queryOptions({
     queryKey: SCALE_KEYS.styles,
-    queryFn: async () => (await api.get<{ styles?: VideoStyle[] }>("/api/styles")).styles ?? [],
+    queryFn: async (): Promise<VideoStyle[]> => (await api.call(api.rpc.api.styles.$get())).styles,
     staleTime: Infinity,
   });
+}
+
+/**
+ * «Renderizar con Claude» with one variant (`POST /api/scale/<id>/render`): the job queued, or the one already there.
+ *
+ * @param api the app's client.
+ * @param boardId the board.
+ * @param sent the variant.
+ * @returns the job.
+ * @throws when Felia answers without a job (it always gives one for a single variant).
+ */
+export async function renderOne(
+  api: ApiClient,
+  boardId: string,
+  sent: Omit<RenderSent, "lote">,
+): Promise<RenderOneAnswer> {
+  const answer = await api.call(api.rpc.api.scale[":board"].render.$post({ param: { board: boardId }, json: sent }));
+  if (!("trabajo" in answer) || !answer.trabajo)
+    throw new Error(`scale:renderOne Felia no devolvió el pedido del tablero ${boardId}`);
+  return { trabajo: answer.trabajo };
+}
+
+/**
+ * «Renderizar todos» (`POST /api/scale/<id>/render` with a batch): what was queued and what was skipped.
+ *
+ * @param api the app's client.
+ * @param boardId the board.
+ * @param sent the batch.
+ * @returns the jobs, how many were created and why the rest were skipped.
+ * @throws when Felia answers as for a single variant.
+ */
+export async function renderBatch(
+  api: ApiClient,
+  boardId: string,
+  sent: RenderSent & { lote: NonNullable<RenderSent["lote"]> },
+): Promise<RenderBatchAnswer> {
+  const answer = await api.call(api.rpc.api.scale[":board"].render.$post({ param: { board: boardId }, json: sent }));
+  if (!("trabajos" in answer))
+    throw new Error(`scale:renderBatch Felia respondió un solo pedido al lote del tablero ${boardId}`);
+  return answer;
 }

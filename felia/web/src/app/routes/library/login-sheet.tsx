@@ -27,10 +27,9 @@ export function LoginSheet(): JSX.Element {
     setBusy(true);
     setError("");
     try {
-      const { token } = await api.send<{ token: string }>("POST", "/api/login", {
-        email: emailInput?.value ?? "",
-        password: passwordInput?.value ?? "",
-      });
+      const { token } = await api.call(
+        api.rpc.api.login.$post({ json: { email: emailInput?.value ?? "", password: passwordInput?.value ?? "" } }),
+      );
       writeStoredText(localStorage, "auth_token", token);
       await queryClient.invalidateQueries();
     } catch (loginError) {

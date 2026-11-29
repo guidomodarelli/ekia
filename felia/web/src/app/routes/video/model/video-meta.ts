@@ -84,7 +84,8 @@ export interface VideoMeta {
   h?: number;
   duration?: number;
   cam?: boolean;
-  camSize?: "S" | "M" | "L";
+  /** «S», «M» or «L» as the recorder saves it; the server keeps what it gets, so another value is possible. */
+  camSize?: string;
   status?: VideoStatus | null;
   skill?: string | null;
   folder?: string | null;

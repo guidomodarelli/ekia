@@ -19,7 +19,8 @@ export interface LibraryVideo {
   status?: VideoStatus | null;
   folder?: string | null;
   pinnedAt?: string | null;
-  duration?: number | null;
+  /** Missing in a meta that never had one. */
+  duration?: number | null | undefined;
   cam?: boolean | null;
   views?: number | null;
   comments?: number | null;
@@ -59,6 +60,11 @@ export interface BulkRequest {
   value?: string | null;
 }
 
+/** The library's videos as Felia lists them (`GET /api/videos`). */
+async function libraryVideos(api: ApiClient): Promise<LibraryVideo[]> {
+  return api.call(api.rpc.api.videos.$get());
+}
+
 /** The query keys of the library, so a change in one place refreshes the others. */
 export const LIBRARY_KEYS = {
   videos: ["library", "videos"],
@@ -77,7 +83,7 @@ export const LIBRARY_KEYS = {
 export function videosQuery(api: ApiClient) {
   return queryOptions({
     queryKey: LIBRARY_KEYS.videos,
-    queryFn: async () => applyPendingStatusChanges(await api.get<LibraryVideo[]>("/api/videos"), { fromServer: true }),
+    queryFn: async () => applyPendingStatusChanges(await libraryVideos(api), { fromServer: true }),
     initialData: () => {
       const copy = readLocalCopy();
       return copy ? applyPendingStatusChanges(copy.all, { fromServer: false }) : undefined;
@@ -95,7 +101,7 @@ export function videosQuery(api: ApiClient) {
 export function foldersQuery(api: ApiClient) {
   return queryOptions({
     queryKey: LIBRARY_KEYS.folders,
-    queryFn: () => api.get<Folder[]>("/api/folders"),
+    queryFn: (): Promise<Folder[]> => api.call(api.rpc.api.folders.$get()),
     initialData: () => readLocalCopy()?.folders,
     initialDataUpdatedAt: 0,
   });
@@ -108,7 +114,10 @@ export function foldersQuery(api: ApiClient) {
  * @returns the query options.
  */
 export function trashQuery(api: ApiClient) {
-  return queryOptions({ queryKey: LIBRARY_KEYS.trash, queryFn: () => api.get<TrashListing>("/api/trash") });
+  return queryOptions({
+    queryKey: LIBRARY_KEYS.trash,
+    queryFn: (): Promise<TrashListing> => api.call(api.rpc.api.trash.$get()),
+  });
 }
 
 /**
@@ -120,7 +129,7 @@ export function trashQuery(api: ApiClient) {
 export function storageQuery(api: ApiClient) {
   return queryOptions({
     queryKey: LIBRARY_KEYS.storage,
-    queryFn: () => api.get<StorageUsage>("/api/storage"),
+    queryFn: (): Promise<StorageUsage> => api.call(api.rpc.api.storage.$get()),
     staleTime: 10 * 60 * 1000,
   });
 }

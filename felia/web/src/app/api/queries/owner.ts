@@ -15,5 +15,5 @@ export interface Owner {
  * @returns the query options.
  */
 export function ownerQuery(api: ApiClient) {
-  return queryOptions({ queryKey: ["owner"], queryFn: () => api.get<Owner>("/api/me") });
+  return queryOptions({ queryKey: ["owner"], queryFn: (): Promise<Owner> => api.call(api.rpc.api.me.$get()) });
 }

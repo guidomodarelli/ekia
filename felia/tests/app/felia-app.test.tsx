@@ -23,7 +23,11 @@ describe("FeliaApp", () => {
   let felia: FakeFelia;
 
   beforeAll(async () => {
-    felia = await startFakeFelia({ "GET /api/me": { status: 200, body: { email: "local", name: "Guido" } } });
+    felia = await startFakeFelia({
+      "GET /api/me": { status: 200, body: { email: "local", name: "Guido" } },
+      // the check page asks for a video that does not exist on purpose, and Felia answers as it does
+      "GET /api/meta/0000000000": { status: 404, body: { error: "no existe" } },
+    });
   });
 
   afterEach(() => {
@@ -53,9 +57,7 @@ describe("FeliaApp", () => {
     const notice = await screen.findByRole("alert");
     expect(router.state.location.pathname).toBe("/prueba-app/error");
     expect(notice.textContent).toContain("No se pudo cargar la prueba de error.");
-    expect(notice.textContent).toContain(
-      "Felia respondió: Ruta desconocida: GET /api/prueba-app/no-existe (error 404).",
-    );
+    expect(notice.textContent).toContain("Felia respondió: no existe (error 404).");
   });
 
   it("tells the person Felia is off when the API does not answer", async () => {

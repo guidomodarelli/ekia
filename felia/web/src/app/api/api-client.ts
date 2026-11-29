@@ -1,7 +1,15 @@
 /**
- * The Solid app's only way to talk to Felia's API (`_worker.js`): same authorization as the old pages, JSON in and out,
- * and every failure turned into an {@link ApiError} that carries a message for the person and the context for the log.
+ * The Solid app's only way to talk to Felia's API: the typed Hono client (`hc`) of the server itself
+ * (`web/src/server/app.ts`, `AppType`), so a route, a method, a param, a query or a body field that does not match does
+ * not compile. Same authorization as the old pages, never from the browser cache, and every failure turned into an
+ * {@link ApiError} that carries a message for the person and the context for the log.
+ *
+ * ```ts
+ * const meta = await api.call(api.rpc.api.meta[":vid"].$get({ param: { vid } }));
+ * ```
  */
+import { hc, type ClientResponse } from "hono/client";
+import type { AppType } from "../../server/app.ts";
 import { FELIA_OFF_MESSAGE, apiErrorMessage, notJsonMessage } from "./api-messages.ts";
 
 /** The HTTP methods the API uses. */
@@ -9,7 +17,7 @@ export type ApiMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 /** Request id headers Felia (or Cloudflare in front of it) may answer with, in order of preference. */
 const REQUEST_ID_HEADERS = ["x-request-id", "cf-ray"] as const;
-/** Where the old pages keep the session token; on the computer the server sets it to `local` (`localJs`). */
+/** Where the old pages keep the session token; on the computer the server sets it to `local` (`localScript`). */
 const TOKEN_STORAGE_KEY = "auth_token";
 
 /** What went wrong in a call to Felia's API. `status` 0 means Felia did not answer at all. */
@@ -48,17 +56,19 @@ export class ApiError extends Error {
   }
 }
 
-/** The calls the pages make. Paths are Felia's, starting with `/api/`. */
-export interface ApiClient {
-  get<T>(path: string): Promise<T>;
-  /** Sends `body` as JSON, or as it is when it is a `Blob` (with the Blob's type). */
-  send<T>(method: Exclude<ApiMethod, "GET">, path: string, body?: unknown, options?: SendOptions): Promise<T>;
-}
+/** The typed routes of Felia's API: `rpc.api.videos.$get()`, `rpc.api.meta[":vid"].$patch({ param, json })`… */
+export type FeliaRpc = ReturnType<typeof hc<AppType>>;
 
-/** How a change goes out. */
-export interface SendOptions {
-  /** It keeps going if the person leaves the page right after (a status chosen just before going to the library). */
-  keepalive?: boolean;
+/** A call already sent through {@link FeliaRpc}. */
+type SentCall = Promise<ClientResponse<unknown, number, "json">>;
+/** What the call answers when it goes well. */
+type AnswerOf<Call> = Call extends Promise<ClientResponse<infer Data, number, "json">> ? Data : never;
+
+/** The app's client: the typed routes, and `call` to get each answer (or an {@link ApiError}). */
+export interface ApiClient {
+  rpc: FeliaRpc;
+  /** The answer of a call made with `rpc`, parsed; any failure is an {@link ApiError}. */
+  call<Call extends SentCall>(request: Call): Promise<AnswerOf<Call>>;
 }
 
 /** `createApiClient` options. */
@@ -94,29 +104,27 @@ function serverMessageOf(parsedBody: unknown): string | null {
 }
 
 /**
- * Creates the client the app shares through {@link ApiProvider}.
- *
- * @param options where Felia is (only tests change it).
- * @returns the client.
+ * Felia's `fetch` for the typed client: it never uses the browser cache (going back must not show a stale answer), and
+ * it turns Felia off, an error status or a body that is not JSON into an {@link ApiError}, with the method and the route
+ * (it is the only place that sees both). A good answer goes on with its JSON (`null` when it has no body).
  */
-export function createApiClient({ baseUrl = "" }: ApiClientOptions = {}): ApiClient {
-  async function request<T>(method: ApiMethod, path: string, body?: unknown, options: SendOptions = {}): Promise<T> {
-    const headers: Record<string, string> = { authorization: `Bearer ${readToken()}` };
-    // a Blob (the dictation's audio) goes as it is, with its own type; anything else, as JSON
-    const isBlob = body instanceof Blob;
-    if (body !== undefined)
-      headers["content-type"] = isBlob ? body.type || "application/octet-stream" : "application/json";
-    // the Blob's bytes, read before sending: every fetch takes an ArrayBuffer
-    const payload = body === undefined ? undefined : isBlob ? await body.arrayBuffer() : JSON.stringify(body);
+function feliaFetch(baseUrl: string): typeof fetch {
+  const prefix = baseUrl.replace(/\/+$/, "");
+  return async (input, init) => {
+    const method = (init?.method ?? "GET").toUpperCase() as ApiMethod;
+    const url = String(input instanceof Request ? input.url : input);
+    const path = url.startsWith(prefix) ? url.slice(prefix.length) : url;
+    // a Blob (the dictation's audio, a video part, a thumbnail) goes as its bytes, with its own type: every fetch takes an
+    // ArrayBuffer, not every one a Blob of another realm
+    const headers = new Headers(init?.headers);
+    let body = init?.body;
+    if (body instanceof Blob) {
+      if (!headers.has("content-type")) headers.set("content-type", body.type || "application/octet-stream");
+      body = await body.arrayBuffer();
+    }
     let response: Response;
     try {
-      response = await fetch(baseUrl + path, {
-        method,
-        headers,
-        cache: "no-store", // like the old pages: going back must not show a stale answer
-        ...(options.keepalive ? { keepalive: true } : {}),
-        ...(payload === undefined ? {} : { body: payload }),
-      });
+      response = await fetch(input, { ...init, headers, ...(body === undefined ? {} : { body }), cache: "no-store" });
     } catch (networkError) {
       throw new ApiError({
         method,
@@ -159,11 +167,23 @@ export function createApiClient({ baseUrl = "" }: ApiClientOptions = {}): ApiCli
         userMessage: apiErrorMessage({ status: response.status, serverMessage, requestId }),
       });
     }
-    return parsedBody as T;
-  }
+    return new Response(JSON.stringify(parsedBody), { status: response.status, headers: response.headers });
+  };
+}
 
+/**
+ * Creates the client the app shares through {@link ApiProvider}.
+ *
+ * @param options where Felia is (only tests change it).
+ * @returns the client.
+ */
+export function createApiClient({ baseUrl = "" }: ApiClientOptions = {}): ApiClient {
+  const rpc = hc<AppType>(baseUrl, {
+    fetch: feliaFetch(baseUrl),
+    headers: () => ({ authorization: `Bearer ${readToken()}` }),
+  });
   return {
-    get: (path) => request("GET", path),
-    send: (method, path, body, options) => request(method, path, body, options),
+    rpc,
+    call: async (request) => (await (await request).json()) as never,
   };
 }

@@ -68,7 +68,7 @@ export function useLibraryActions(deps: LibraryActionsDeps) {
     queryClient.setQueryData<LibraryVideo[]>(LIBRARY_KEYS.videos, (videos) => (videos ? change(videos) : videos));
   const bulk = useMutation(() => ({
     mutationKey: ["library", "bulk"],
-    mutationFn: (body: BulkRequest) => api.send<{ ok: boolean }>("POST", "/api/videos/bulk", body),
+    mutationFn: (body: BulkRequest) => api.call(api.rpc.api.videos.bulk.$post({ json: body })),
   }));
   /**
    * Shows the change at once, sends it, and puts the list back if Felia refuses it. The snapshot and the rollback
@@ -216,7 +216,7 @@ export function useLibraryActions(deps: LibraryActionsDeps) {
         check: async (name) => {
           if (!name) return "Poné un nombre";
           try {
-            made = await api.send<Folder>("POST", "/api/folders", { name, parent: parentId });
+            made = await api.call(api.rpc.api.folders.$post({ json: { name, parent: parentId } }));
             return null;
           } catch (createError) {
             return messageForPerson(createError);
@@ -238,7 +238,9 @@ export function useLibraryActions(deps: LibraryActionsDeps) {
         check: async (name) => {
           if (!name) return "Poné un nombre";
           try {
-            const renamed = await api.send<Folder>("PATCH", `/api/folders/${folder.id}`, { name });
+            const renamed: Folder = await api.call(
+              api.rpc.api.folders[":folder"].$patch({ param: { folder: folder.id }, json: { name } }),
+            );
             queryClient.setQueryData<Folder[]>(LIBRARY_KEYS.folders, (folders) =>
               (folders ?? []).map((item) => (item.id === folder.id ? { ...item, ...renamed } : item)),
             );
@@ -260,7 +262,7 @@ export function useLibraryActions(deps: LibraryActionsDeps) {
       });
       if (!confirmed) return;
       try {
-        await api.send("DELETE", `/api/folders/${folder.id}`);
+        await api.call(api.rpc.api.folders[":folder"].$delete({ param: { folder: folder.id } }));
       } catch (deleteError) {
         deps.toaster.error(`No se pudo borrar la carpeta: ${messageForPerson(deleteError)}`);
         return;

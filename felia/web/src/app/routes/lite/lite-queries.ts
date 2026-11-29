@@ -6,6 +6,7 @@
  */
 import { queryOptions } from "@tanstack/solid-query";
 import type { ApiClient } from "../../api/api-client.ts";
+import { scriptOf } from "../../api/queries/scripts.ts";
 import { DEFAULT_SKILLS, LIST_STALE_MS } from "./lite-constants.ts";
 
 /** A row of `GET /api/videos`. */
@@ -14,7 +15,8 @@ export interface LiteVideo {
   title?: string | null;
   status?: string | null;
   created?: string | null;
-  duration?: number | null;
+  /** Missing in a meta that never had one. */
+  duration?: number | null | undefined;
   comments?: number;
   size?: number;
   pinnedAt?: string | null;
@@ -57,7 +59,8 @@ export interface VideoMeta {
   fps?: number | null;
   type?: string | null;
   cam?: boolean | null;
-  camSize?: "S" | "M" | "L" | null;
+  /** «S», «M» or «L» as the recorder saves it; the server keeps what it gets. */
+  camSize?: string | null;
   w?: number | null;
   h?: number | null;
   created?: string | null;
@@ -114,26 +117,33 @@ export const liteKeys = {
 export function videosQuery(api: ApiClient) {
   return queryOptions({
     queryKey: liteKeys.videos,
-    queryFn: () => api.get<LiteVideo[]>("/api/videos"),
+    queryFn: (): Promise<LiteVideo[]> => api.call(api.rpc.api.videos.$get()),
     staleTime: LIST_STALE_MS,
   });
 }
 
 /** One video with its comments. */
 export function videoMetaQuery(api: ApiClient, vid: string) {
-  return queryOptions({ queryKey: liteKeys.meta(vid), queryFn: () => api.get<VideoMeta>(`/api/meta/${vid}`) });
+  return queryOptions({
+    queryKey: liteKeys.meta(vid),
+    queryFn: (): Promise<VideoMeta> => api.call(api.rpc.api.meta[":vid"].$get({ param: { vid } })),
+  });
 }
 
 /** The scripts of the Guiones page and the person's speaking rate. */
 export function scriptsQuery(api: ApiClient) {
-  return queryOptions({ queryKey: liteKeys.scripts, queryFn: () => api.get<ScriptsAnswer>("/api/preproduction") });
+  return queryOptions({
+    queryKey: liteKeys.scripts,
+    queryFn: (): Promise<ScriptsAnswer> => api.call(api.rpc.api.preproduction.$get()),
+  });
 }
 
 /** One script. */
 export function scriptQuery(api: ApiClient, id: string) {
   return queryOptions({
     queryKey: liteKeys.script(id),
-    queryFn: () => api.get<Script>(`/api/preproduction/scripts/${id}`),
+    queryFn: async (): Promise<Script> =>
+      scriptOf(await api.call(api.rpc.api.preproduction[":kind"][":id"].$get({ param: { kind: "scripts", id } }))),
   });
 }
 
@@ -146,8 +156,7 @@ export function skillsQuery(api: ApiClient) {
     queryKey: liteKeys.skills,
     queryFn: async (): Promise<SkillOption[]> => {
       try {
-        const answer = await api.get<{ skills?: { v: string; n: string }[] }>("/api/skills");
-        if (!Array.isArray(answer?.skills)) return [...DEFAULT_SKILLS];
+        const answer = await api.call(api.rpc.api.skills.$get());
         return answer.skills.map((skill) => ({ value: skill.v, name: skill.n }));
       } catch (skillsError) {
         console.warn("lite:skillsQuery no pudo leer /api/skills; quedan las skills del kit", skillsError);

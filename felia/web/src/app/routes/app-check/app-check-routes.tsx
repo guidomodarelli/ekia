@@ -12,8 +12,8 @@ import { rootRoute } from "../root.tsx";
 import styles from "./app-check.module.css";
 import { OwnerLine } from "./owner-line.tsx";
 
-/** An API route that does not exist on purpose: Felia answers its 404 «Ruta desconocida». */
-const MISSING_API_PATH = "/api/prueba-app/no-existe";
+/** A video that does not exist on purpose: Felia answers its 404 «no existe» (the typed client only reaches real routes). */
+const MISSING_VIDEO_ID = "0000000000";
 
 function AppCheckPage(): JSX.Element {
   const [count, setCount] = createSignal(0);
@@ -35,19 +35,22 @@ function AppCheckPage(): JSX.Element {
 
 function AppCheckErrorPage(): JSX.Element {
   const api = useApi();
-  const missing = useQuery(() => ({ queryKey: ["app-check", "missing"], queryFn: () => api.get(MISSING_API_PATH) }));
+  const missing = useQuery(() => ({
+    queryKey: ["app-check", "missing"],
+    queryFn: () => api.call(api.rpc.api.meta[":vid"].$get({ param: { vid: MISSING_VIDEO_ID } })),
+  }));
   return (
     <main class={styles.main}>
       <h1 class={`font-serif ${styles.heading}`}>Un error de la API</h1>
       <Switch>
         <Match when={missing.isPending}>
-          <p class={styles.line}>Pidiéndole a Felia una ruta que no existe…</p>
+          <p class={styles.line}>Pidiéndole a Felia un video que no existe…</p>
         </Match>
         <Match when={missing.isError}>
           <ApiErrorNotice title="No se pudo cargar la prueba de error." error={missing.error} />
         </Match>
         <Match when={missing.isSuccess}>
-          <p class={styles.line}>Felia contestó algo para una ruta que no debería existir.</p>
+          <p class={styles.line}>Felia contestó algo para un video que no debería existir.</p>
         </Match>
       </Switch>
       <Link to="/prueba-app" class={styles.link}>

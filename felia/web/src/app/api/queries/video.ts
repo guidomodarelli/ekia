@@ -6,9 +6,16 @@
 import { queryOptions } from "@tanstack/solid-query";
 import type { VideoFeedback } from "../../routes/video/model/claude-feedback.ts";
 import type { LibraryRow } from "../../routes/video/model/folder-sequence.ts";
-import type { DrawShape, Pin, ShareSettings, VideoMeta, Verdict } from "../../routes/video/model/video-meta.ts";
+import type {
+  DrawShape,
+  Pin,
+  ShareSettings,
+  VideoMeta,
+  VideoStatus,
+  Verdict,
+} from "../../routes/video/model/video-meta.ts";
 import type { AttentiveResponse } from "../../../comun/attentive-status.ts";
-import type { ApiClient, SendOptions } from "../api-client.ts";
+import type { ApiClient } from "../api-client.ts";
 
 /** The query key of a video's meta. */
 export const videoMetaKey = (vid: string) => ["video", vid, "meta"] as const;
@@ -21,7 +28,10 @@ export const videoMetaKey = (vid: string) => ["video", vid, "meta"] as const;
  * @returns the query options.
  */
 export function videoMetaQuery(api: ApiClient, vid: string) {
-  return queryOptions({ queryKey: videoMetaKey(vid), queryFn: () => api.get<VideoMeta>(`/api/meta/${vid}`) });
+  return queryOptions({
+    queryKey: videoMetaKey(vid),
+    queryFn: (): Promise<VideoMeta> => api.call(api.rpc.api.meta[":vid"].$get({ param: { vid } })),
+  });
 }
 
 /** A skill to choose (`GET /api/skills`): its value and its name. */
@@ -46,7 +56,7 @@ export interface Folder {
 export function skillsQuery(api: ApiClient) {
   return queryOptions({
     queryKey: ["skills"],
-    queryFn: async () => (await api.get<{ skills: SkillOption[] }>("/api/skills")).skills,
+    queryFn: async (): Promise<SkillOption[]> => (await api.call(api.rpc.api.skills.$get())).skills,
   });
 }
 
@@ -57,7 +67,10 @@ export function skillsQuery(api: ApiClient) {
  * @returns the query options.
  */
 export function foldersQuery(api: ApiClient) {
-  return queryOptions({ queryKey: ["folders"], queryFn: () => api.get<Folder[]>("/api/folders") });
+  return queryOptions({
+    queryKey: ["folders"],
+    queryFn: (): Promise<Folder[]> => api.call(api.rpc.api.folders.$get()),
+  });
 }
 
 /** A new comment, or the new version of one being edited (`cid`). */
@@ -74,16 +87,23 @@ export interface CommentDraft {
 /** The changes `PATCH /api/meta/<vid>` takes from the video page. */
 export interface MetaChange {
   title?: string;
-  status?: string | null;
+  status?: VideoStatus | null;
   skill?: string | null;
   folder?: string | null;
   pinned?: boolean;
   settings?: Partial<ShareSettings>;
 }
 
+/** How a change goes out. */
+export interface SendOptions {
+  /** It keeps going if the person leaves the page right after (a status chosen just before going to the library). */
+  keepalive?: boolean;
+}
+
 /** `POST /api/watch/reveal` with a video: the request the background program answers. */
 export interface RevealRequest {
-  id?: string;
+  /** Null when «Claude atento» is off (nobody would open the folder). */
+  id?: string | null;
   listening?: boolean;
   working?: boolean;
 }
@@ -102,29 +122,42 @@ export interface RevealStatus {
  * @returns the calls.
  */
 export function videoApi(api: ApiClient, vid: string) {
+  const { rpc } = api;
+  const param = { vid };
   return {
-    comment: (draft: CommentDraft) => api.send<VideoMeta>("POST", `/api/comment/${vid}`, draft),
-    editComment: (cid: string, draft: CommentDraft) =>
-      api.send<VideoMeta>("PATCH", `/api/comment/${vid}`, { ...draft, cid }),
-    deleteComment: (cid: string) => api.send<VideoMeta>("DELETE", `/api/comment/${vid}?cid=${encodeURIComponent(cid)}`),
-    reply: (cid: string, name: string, text: string) =>
-      api.send<VideoMeta>("POST", `/api/reply/${vid}`, { cid, name, text }),
-    resolve: (cid: string, resolved: boolean, name: string) =>
-      api.send<VideoMeta>("POST", `/api/resolve/${vid}`, { cid, resolved, name }),
-    changeMeta: (change: MetaChange, options?: SendOptions) =>
-      api.send<VideoMeta>("PATCH", `/api/meta/${vid}`, change, options),
-    feedback: () => api.get<VideoFeedback>(`/api/feedback/${vid}`),
-    transcribe: () => api.send<{ ok: true }>("POST", `/api/transcribe/${vid}`),
-    countView: () => api.send<VideoMeta>("POST", `/api/view/${vid}`),
-    deleteVideo: () => api.send<{ ok: true }>("DELETE", `/api/videos/${vid}`),
-    askAttentive: () => api.send<AttentiveResponse>("POST", "/api/watch/request", { vid }),
-    revealFast: () => api.send<unknown>("POST", "/api/watch/reveal", { fast: true }),
-    reveal: () => api.send<RevealRequest>("POST", "/api/watch/reveal", { vid }),
-    revealStatus: (id: string) => api.get<RevealStatus>(`/api/watch/reveal?id=${encodeURIComponent(id)}`),
-    library: () => api.get<LibraryRow[]>("/api/videos"),
-    dictate: (audio: Blob) => api.send<{ text?: string }>("POST", "/api/dictate", audio),
+    comment: (draft: CommentDraft): Promise<VideoMeta> =>
+      api.call(rpc.api.comment[":vid"].$post({ param, json: draft })),
+    editComment: (cid: string, draft: CommentDraft): Promise<VideoMeta> =>
+      api.call(rpc.api.comment[":vid"].$patch({ param, json: { ...draft, cid } })),
+    deleteComment: (cid: string): Promise<VideoMeta> =>
+      api.call(rpc.api.comment[":vid"].$delete({ param, query: { cid } })),
+    reply: (cid: string, name: string, text: string): Promise<VideoMeta> =>
+      api.call(rpc.api.reply[":vid"].$post({ param, json: { cid, name, text } })),
+    resolve: (cid: string, resolved: boolean, name: string): Promise<VideoMeta> =>
+      api.call(rpc.api.resolve[":vid"].$post({ param, json: { cid, resolved, name } })),
+    changeMeta: (change: MetaChange, options?: SendOptions): Promise<VideoMeta> =>
+      api.call(
+        rpc.api.meta[":vid"].$patch(
+          { param, json: change },
+          options?.keepalive ? { init: { keepalive: true } } : undefined,
+        ),
+      ),
+    feedback: (): Promise<VideoFeedback> => api.call(rpc.api.feedback[":vid"].$get({ param })),
+    transcribe: () => api.call(rpc.api.transcribe[":vid"].$post({ param })),
+    countView: (): Promise<VideoMeta> => api.call(rpc.api.view[":vid"].$post({ param })),
+    deleteVideo: () => api.call(rpc.api.videos[":vid"].$delete({ param })),
+    askAttentive: (): Promise<AttentiveResponse> => api.call(rpc.api.watch.request.$post({ json: { vid } })),
+    revealFast: () => api.call(rpc.api.watch.reveal.$post({ json: { fast: true } })),
+    reveal: async (): Promise<RevealRequest> => {
+      const answer = await api.call(rpc.api.watch.reveal.$post({ json: { vid } }));
+      // the same route answers `{ok}` to `{fast: true}`; with a video it is always the request
+      return "id" in answer ? answer : {};
+    },
+    revealStatus: (id: string): Promise<RevealStatus> => api.call(rpc.api.watch.reveal.$get({ query: { id } })),
+    library: (): Promise<LibraryRow[]> => api.call(rpc.api.videos.$get()),
+    dictate: (audio: Blob): Promise<{ text?: string }> =>
+      api.call(rpc.api.dictate.$post(undefined, { init: { body: audio } })),
   };
 }
-
 /** The calls of the video page. */
 export type VideoApi = ReturnType<typeof videoApi>;

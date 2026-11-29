@@ -18,11 +18,11 @@ async function startUploadFelia(extra: FakeRoutes = {}): Promise<FakeFelia> {
     "POST /api/upload/start": { status: 200, body: { vid: "d000000001" } },
     "PUT /api/thumb/d000000001": { status: 200, body: { ok: true } },
     "POST /api/upload/open?vid=d000000001&kind=v&type=video%2Fmp4": { status: 200, body: { uploadId: "up 1" } },
-    "PUT /api/upload/part?vid=d000000001&kind=v&uploadId=up%201&n=1": {
+    "PUT /api/upload/part?vid=d000000001&kind=v&uploadId=up+1&n=1": {
       status: 200,
       body: { partNumber: 1, etag: "a" },
     },
-    "PUT /api/upload/part?vid=d000000001&kind=v&uploadId=up%201&n=2": {
+    "PUT /api/upload/part?vid=d000000001&kind=v&uploadId=up+1&n=2": {
       status: 200,
       body: { partNumber: 2, etag: "b" },
     },
