@@ -1,6 +1,6 @@
-import type { BrowserFullscreenPort, WindowFillPort } from "./controller";
+import type { BrowserFullscreenPort, WindowFillPort } from "./controller.ts";
 
-/** The class that makes the player fill the window (the page's CSS: `#pl.ventana-completa`). */
+/** The class that makes the player fill the window (the player's CSS module). */
 export const WINDOW_FILL_PLAYER_CLASS = "ventana-completa";
 /** The class on `<body>` while the player fills the window, so the page does not scroll underneath. */
 export const WINDOW_FILL_BODY_CLASS = "con-ventana-completa";

@@ -1,0 +1,459 @@
+/* The comments as rows of a list (no cards: a thin line between rows) and the comment box under them. */
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.empty {
+  margin: 0;
+  padding: 24px 4px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #7b798e;
+}
+
+.row {
+  position: relative;
+  padding: 14px 12px 12px 16px;
+  border-bottom: 1px solid #e4e3ee;
+  font-size: 14px;
+  line-height: 1.5;
+  transition: background 0.15s;
+}
+
+/* the comment on screen (or chosen): a line in its author's color on the left and a faint tint */
+.row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 3px;
+  background: transparent;
+}
+
+.rowLit {
+  background: color-mix(in srgb, var(--c) 7%, transparent);
+}
+
+.rowLit::before {
+  background: var(--c);
+}
+
+.rowResolved > :not(.actions) {
+  opacity: 0.55;
+}
+
+.rowClaude::before {
+  background: #f5a54a;
+}
+
+.rowClaude .author {
+  color: #b4541a;
+}
+
+.rowHead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.author {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.rowHeadEnd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.verdictTag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font:
+    600 10px "Bricolage Grotesque",
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.04em;
+}
+
+.verdict_bien {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.verdict_mal {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.loopButton,
+.when {
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.loopButton {
+  border: 1px solid #d7d6e4;
+  background: none;
+  color: #4b4a59;
+}
+
+.loopButton:hover {
+  border-color: #6c58e6;
+  color: #6c58e6;
+}
+
+.when {
+  border: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.text {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.marks {
+  margin: 4px 0 0;
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #7b798e;
+}
+
+.replies {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0 0 0 12px;
+  border-left: 1px solid #d7d6e4;
+  list-style: none;
+}
+
+.reply {
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: #4b4a59;
+}
+
+.resolved {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  cursor: pointer;
+}
+
+.resolved input {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+}
+
+.action {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: #4b4a59;
+  font: inherit;
+  cursor: pointer;
+}
+
+.action:hover {
+  color: #121215;
+}
+
+.actionDanger {
+  color: #7b798e;
+}
+
+.actionDanger:hover {
+  color: #e5484d;
+}
+
+.replyForm {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.replyField {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.replySend {
+  padding: 4px 12px;
+  font-size: 12px;
+}
+
+/* the comment box */
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 0 4px;
+  border-top: 1px solid #d7d6e4;
+}
+
+.composerCompact .verdictRow,
+.composerCompact .rangeRow {
+  display: none;
+}
+
+.ownerOnly {
+  margin: 0 0 2px;
+  font:
+    500 11px "Bricolage Grotesque",
+    system-ui,
+    sans-serif;
+  color: #7b798e;
+}
+
+.nameRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.myColor {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.nameField {
+  width: 100%;
+  padding: 6px 10px;
+  font-size: 14px;
+}
+
+.textBox {
+  position: relative;
+}
+
+.textField {
+  display: block;
+  width: 100%;
+  padding-right: 44px;
+  font-size: 14px;
+}
+
+.mic {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+.mic svg {
+  width: 16px;
+  height: 16px;
+}
+
+.micOn {
+  border-color: #e5484d;
+  background: #e5484d;
+  color: #fff;
+  -webkit-animation: recordingGlow 1.2s infinite;
+  animation: recordingGlow 1.2s infinite;
+}
+
+@-webkit-keyframes recordingGlow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(229, 72, 77, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(229, 72, 77, 0.18);
+  }
+}
+
+@keyframes recordingGlow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(229, 72, 77, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(229, 72, 77, 0.18);
+  }
+}
+
+.micHint {
+  margin: 0;
+  font-size: 11px;
+  color: #e5484d;
+}
+
+.verdictRow,
+.rangeRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.verdict {
+  padding: 3px 10px;
+  border: 1px solid #d7d6e4;
+  border-radius: 999px;
+  background: #fff;
+  font:
+    500 12px "Bricolage Grotesque",
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+
+.verdictGood {
+  border-color: #22c55e;
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.verdictBad {
+  border-color: #ef4444;
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.optional {
+  margin-left: auto;
+  font-size: 10px;
+  color: #7b798e;
+}
+
+.rangeButton {
+  padding: 4px 8px;
+  border: 1px solid #d7d6e4;
+  border-radius: 6px;
+  background: #f1f0f7;
+  color: #7b798e;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.rangeSet {
+  border-color: #6c58e6;
+  background: #6c58e6;
+  color: #fff;
+  -webkit-animation: rangeGlow 1.8s ease-in-out infinite;
+  animation: rangeGlow 1.8s ease-in-out infinite;
+}
+
+@-webkit-keyframes rangeGlow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(108, 88, 230, 0.35);
+  }
+  50% {
+    box-shadow:
+      0 0 0 5px rgba(108, 88, 230, 0.18),
+      0 0 14px rgba(108, 88, 230, 0.45);
+  }
+}
+
+@keyframes rangeGlow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(108, 88, 230, 0.35);
+  }
+  50% {
+    box-shadow:
+      0 0 0 5px rgba(108, 88, 230, 0.18),
+      0 0 14px rgba(108, 88, 230, 0.45);
+  }
+}
+
+.rangeClear,
+.rangeLoop {
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.rangeClear {
+  color: #4b4a59;
+}
+
+.rangeLoop {
+  color: #6c58e6;
+}
+
+.rangeText {
+  margin-left: auto;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: #4b4a59;
+}
+
+.send {
+  width: 100%;
+  padding: 10px 14px;
+}
+
+.sendTime {
+  font-variant-numeric: tabular-nums;
+}
+
+.cancelEdit {
+  padding: 4px;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  color: #4b4a59;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .micOn,
+  .rangeSet {
+    -webkit-animation: none;
+    animation: none;
+  }
+}

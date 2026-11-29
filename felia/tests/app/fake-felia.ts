@@ -12,44 +12,42 @@ export interface FakeAnswer {
   headers?: Record<string, string>;
 }
 
-/** A request the fake Felia got. `body`: the parsed JSON, `{ bytes }` for anything else (an upload), or null. */
+/**
+ * A request the fake Felia got. `body` (the raw text) and its `contentType` only when it carried a body; `json`, that
+ * body parsed when it is JSON.
+ */
 export interface FakeRequest {
   method: string;
   path: string;
   authorization: string | undefined;
-  body: unknown;
+  body?: string;
+  contentType?: string | undefined;
+  json?: unknown;
 }
 
-/** A running fake Felia: its base URL, the requests it got and how to stop it. */
+/** A running fake Felia: its base URL, the requests it got, its routes and how to stop it. */
 export interface FakeFelia {
   baseUrl: string;
+  /** Every request, in order. */
   requests: FakeRequest[];
+  routes: FakeRoutes;
   stop: () => Promise<void>;
 }
 
 /**
- * The routes a test uses: `"GET /api/me"` → answer, or a function of the request that returns the answer (a server
- * that changes as the page writes). Anything else gets Felia's own 404 for an unknown route.
+ * The routes a test uses: `"GET /api/me"` → answer, or a function of the request when the answer depends on what was
+ * sent (a comment that comes back in the video's meta). Anything else gets Felia's own 404 for an unknown route. The
+ * object is read on every request, so a test can change an answer halfway (`routes["GET /api/x"] = …`).
  */
 export type FakeRoutes = Record<string, FakeAnswer | ((request: FakeRequest) => FakeAnswer)>;
 
-function readBody(request: IncomingMessage): Promise<unknown> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    request.on("data", (chunk: Buffer) => chunks.push(chunk));
-    request.on("error", reject);
-    request.on("end", () => {
-      const bytes = Buffer.concat(chunks);
-      if (!bytes.length) return resolve(null);
-      if (!(request.headers["content-type"] ?? "").includes("application/json"))
-        return resolve({ bytes: bytes.length });
-      try {
-        resolve(JSON.parse(bytes.toString("utf8")));
-      } catch (parseError) {
-        reject(new Error("fake-felia:readBody: el cuerpo dice JSON y no lo es", { cause: parseError }));
-      }
-    });
-  });
+function parsedJson(text: string, contentType: string | undefined): unknown {
+  if (!contentType?.includes("json")) return undefined;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined; // not JSON after all: the test still has the raw `body`
+  }
 }
 
 /**
@@ -63,8 +61,16 @@ export async function startFakeFelia(routes: FakeRoutes): Promise<FakeFelia> {
   const server = createServer(async (request: IncomingMessage, response: ServerResponse) => {
     const method = request.method ?? "GET";
     const path = request.url ?? "/";
-    const body = await readBody(request).catch((readError: unknown) => ({ readError: String(readError) }));
-    const received: FakeRequest = { method, path, authorization: request.headers.authorization, body };
+    const chunks: Buffer[] = [];
+    for await (const chunk of request) chunks.push(chunk as Buffer);
+    const body = Buffer.concat(chunks).toString("utf8");
+    const contentType = request.headers["content-type"];
+    const received: FakeRequest = {
+      method,
+      path,
+      authorization: request.headers.authorization,
+      ...(body ? { body, contentType, json: parsedJson(body, contentType) } : {}),
+    };
     requests.push(received);
     const route = routes[`${method} ${path}`];
     const answer = (typeof route === "function" ? route(received) : route) ?? {
@@ -83,6 +89,7 @@ export async function startFakeFelia(routes: FakeRoutes): Promise<FakeFelia> {
   return {
     baseUrl: `http://127.0.0.1:${port}`,
     requests,
+    routes,
     stop: () => new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve()))),
   };
 }

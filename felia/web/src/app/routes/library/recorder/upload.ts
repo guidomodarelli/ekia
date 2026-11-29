@@ -71,7 +71,7 @@ async function uploadFile(
     const piece = file.slice(index * partBytes, (index + 1) * partBytes);
     for (let attempt = 0; ; attempt++) {
       try {
-        parts.push(await api.sendBlob("PUT", path, piece));
+        parts.push(await api.send("PUT", path, piece));
         break;
       } catch (partError) {
         if (attempt >= PART_RETRIES) throw partError;
@@ -112,7 +112,7 @@ export async function uploadRecording(api: ApiClient, job: UploadJob, options: U
   }
   const vid = job.vid;
   if (job.thumbnail && !job.thumbnailDone) {
-    await api.sendBlob("PUT", `/api/thumb/${vid}`, job.thumbnail);
+    await api.send("PUT", `/api/thumb/${vid}`, job.thumbnail);
     job.thumbnailDone = true;
   }
   if (!job.videoDone) {

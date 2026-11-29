@@ -6,7 +6,8 @@
  * - No bare `vh`: it is only allowed as a fallback right before the same property with `svh` or `dvh`
  *   (`height:100vh;height:100dvh`).
  *
- * Reads the `.html` files of `felia/web`, the `.css` and `.js` files of `felia/web/public` and the `.ts` files of `felia/web/src`.
+ * Reads the `.html` files of `felia/web`, the `.css` and `.js` files of `felia/web/public` and the `.ts`, `.tsx` and
+ * `.css` files of `felia/web/src` (the Solid app's components and their `.module.css`).
  * Runs in Node and not in jsdom: it reads files from disk and needs no window.
  *
  * @vitest-environment node
@@ -32,24 +33,24 @@ interface FullScreenLayer {
 /** The layers that follow the real screen height while Safari shows or hides its bars. */
 const FULL_SCREEN_LAYERS: readonly FullScreenLayer[] = [
   {
-    file: "web/lite.html",
+    file: "web/src/app/routes/lite/lite.module.css",
     selector: ".fold",
     reason: "revisar un video en el iPhone: video y controles en exactamente una pantalla, sin scroll",
   },
   {
-    file: "web/review.html",
-    selector: "#pl:fullscreen,#pl.ventana-completa",
-    reason: "el reproductor en pantalla completa (la nativa o la de respaldo con el botón)",
+    file: "web/src/app/routes/video/player/player.module.css",
+    selector: ".player:fullscreen",
+    reason: "el reproductor de la página del video en la pantalla completa del navegador",
   },
   {
-    file: "web/review.html",
-    selector: "#pl.ventana-completa",
-    reason: "pantalla completa de respaldo: el reproductor fijo sobre toda la ventana",
+    file: "web/src/app/routes/video/player/player.module.css",
+    selector: ".player:-webkit-full-screen",
+    reason: "la pantalla completa del navegador con el prefijo de WebKit",
   },
   {
-    file: "web/review.html",
-    selector: "#pl:-webkit-full-screen",
-    reason: "la pantalla completa nativa con el prefijo de WebKit",
+    file: "web/src/app/routes/video/player/player.module.css",
+    selector: ".player:global(.ventana-completa)",
+    reason: "«Llenar la ventana»: el reproductor fijo sobre toda la ventana",
   },
 ];
 
@@ -88,7 +89,9 @@ function isFallback(text: string, index: number): boolean {
   if (text[end] !== ";") return false;
   const property = propertyOf(text.slice(start, end));
   if (property === "") return false;
-  const next = declarationAround(text, end + 1);
+  // the next declaration may start on the next line (the formatted .module.css of the Solid app)
+  const nextStart = end + 1 + (/^\s*/.exec(text.slice(end + 1))?.[0].length ?? 0);
+  const next = declarationAround(text, nextStart);
   const nextDeclaration = text.slice(end + 1, next.end);
   return propertyOf(nextDeclaration) === property && /\d(?:svh|dvh)\b/.test(nextDeclaration);
 }
@@ -158,7 +161,7 @@ function sourceFiles(): string[] {
   return [
     ...listed(WEB_ROOT, [".html"], false),
     ...listed(join(WEB_ROOT, "public"), [".css", ".js"], true),
-    ...listed(join(WEB_ROOT, "src"), [".ts"], true),
+    ...listed(join(WEB_ROOT, "src"), [".ts", ".tsx", ".css"], true),
   ].sort();
 }
 
@@ -185,10 +188,11 @@ describe("findViewportViolations", () => {
 
   it("acepta svh y dvh solo en las capas permitidas", () => {
     expect(findViewportViolations("web/x.html", ".b{min-height:calc(100svh - 57px)}")).toEqual([]);
-    expect(findViewportViolations("web/lite.html", "  .fold{height:100vh;height:100dvh}")).toEqual([]);
-    const outside = findViewportViolations("web/lite.html", "  #vHome{min-height:100dvh}");
+    const lite = "web/src/app/routes/lite/lite.module.css";
+    expect(findViewportViolations(lite, ".fold {\n  height: 100vh;\n  height: 100dvh;\n}")).toEqual([]);
+    const outside = findViewportViolations(lite, ".home {\n  min-height: 100dvh;\n}");
     expect(outside).toHaveLength(1);
-    expect(outside[0]?.message).toContain("«#vHome»");
+    expect(outside[0]?.message).toContain("«.home»");
   });
 
   it("ignora las unidades dentro de comentarios", () => {
@@ -201,7 +205,13 @@ describe("unidades de alto en las fuentes de Felia", () => {
 
   it("encuentra las páginas y los estilos compartidos", () => {
     expect(files).toEqual(
-      expect.arrayContaining(["web/lite.html", "web/review.html", "web/public/tw.css", "web/public/est.css"]),
+      expect.arrayContaining([
+        "web/src/app/routes/video/player/player.module.css",
+        "web/src/app/routes/video/video-page.module.css",
+        "web/public/tw.css",
+        "web/public/est.css",
+        "web/src/app/routes/lite/lite.module.css",
+      ]),
     );
   });
 

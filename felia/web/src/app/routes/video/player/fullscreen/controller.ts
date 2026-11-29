@@ -1,4 +1,4 @@
-import type { BrowserFullscreenFailure, FullscreenMode } from "./messages";
+import type { BrowserFullscreenFailure, FullscreenMode } from "./messages.ts";
 
 /** How long the browser has to enter fullscreen before it counts as ignored (the app's built-in viewer ignores it silently). */
 export const BROWSER_FULLSCREEN_WAIT_MS = 400;

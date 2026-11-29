@@ -5,7 +5,7 @@
 //     .setDraw(draw)          replaces the own marks (for example, when moving to another slide)
 //     .paintOthers([{ draw, color }])   saved comments, only to look at (under the own marks)
 //     .setActiveTool(tool|null)         "rect" | "ellipse" | "arrow" | "pen" | "text" | null · .tool (the active one)
-//     .color(c?)              changes or returns the color (#EF4444 red · #22C55E green; remembered in felia_draw_color as in review.html)
+//     .color(c?)              changes or returns the color (#EF4444 red · #22C55E green; remembered in felia_draw_color as on the video page)
 //     .undo() .clear() .repaint() .destroy()
 //     onChange(draw, marks)   called every time the own marks change
 //   The box must have exactly the image's shape (for example a <div> with the <img> inside at 100 % width):
@@ -48,7 +48,7 @@
     }).filter(Boolean);
   }
 
-  // draws a mark (copied from review.html: same stroke width and same arrowheads)
+  // draws a mark (the same as the video page: same stroke width and same arrowheads)
   function drawShape(s, w, h) {
     const g = document.createElementNS(NS, "g"), strokeWidth = Math.max(2.5, w * 0.004), strokeColor = s.color || "#EF4444";
     const add = (tag, attributes) => { const e = document.createElementNS(NS, tag); for (const k in attributes) e.setAttribute(k, attributes[k]); g.appendChild(e); return e; };
@@ -64,7 +64,7 @@
     if (s.tool === "text") { const [a, b] = toPixels(s.x1, s.y1), fontSize = Math.max(14, h * 0.045); const t = add("text", { x: a, y: b, fill: strokeColor, "font-size": fontSize, "font-weight": "700", "font-family": "'Bricolage Grotesque',sans-serif", stroke: "#000", "stroke-width": fontSize * 0.08, "paint-order": "stroke" }); t.textContent = s.text || ""; }
     return g;
   }
-  // crosshair cursor in the chosen color (the one in review.html)
+  // crosshair cursor in the chosen color (the one on the video page)
   const crosshairCursor = c => { const e = encodeURIComponent(c); return `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='26' height='26'><g stroke-linecap='round'><path d='M13 3v7M13 16v7M3 13h7M16 13h7' stroke='white' stroke-width='4'/><path d='M13 3v7M13 16v7M3 13h7M16 13h7' stroke='${e}' stroke-width='2'/></g></svg>") 13 13, crosshair`; };
 
   // ---------------------------------------------------------------- the marks layer
@@ -104,7 +104,7 @@
     const release = () => {
       if (!layerState.cur) return; const c = layerState.cur; layerState.cur = null;
       const tooSmall = c.tool === "pen" ? c.pts.length < 2 : Math.abs(c.x2 - c.x1) < 0.01 && Math.abs(c.y2 - c.y1) < 0.01;
-      if (tooSmall) layerState.draw.pop();   // a tap without dragging leaves nothing (as in review.html)
+      if (tooSmall) layerState.draw.pop();   // a tap without dragging leaves nothing (as on the video page)
       repaint(); if (!tooSmall) emitChange();
     };
     svg.addEventListener("pointerup", release);
@@ -215,7 +215,7 @@
 
   // ---------------------------------------------------------------- the voice button
   // Records with MediaRecorder (audio/webm;codecs=opus when possible; otherwise audio/mp4, like Lite) and sends the raw audio to /api/dictate,
-  // like lite.html and review.html (no session header, the body is the Blob) → { text }.
+  // like lite.html and the video page (no session header, the body is the Blob) → { text }.
   const MIC = svgIcon('<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M19 10.5v1.5a7 7 0 0 1-14 0v-1.5"/><path d="M12 19v2.5"/>');
   const STOP_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/></svg>';
   const MAX_SECONDS = 60;

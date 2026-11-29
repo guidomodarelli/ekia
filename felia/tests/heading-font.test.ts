@@ -7,7 +7,8 @@
  *   by its tag (`.parte .d em`, `.cf .est b`, `.slate p`…): those are words inside running text, not headings.
  * - The generic utility classes `font-serif` (tw.css) and `serif` (lite.html) only go on `<h1>`–`<h6>`.
  *
- * Reads the `.html` files of `felia/web` and the `.css` and `.js` files of `felia/web/public` (the scripts carry CSS in
+ * Reads the `.html` files of `felia/web`, the `.css` and `.tsx` files of `felia/web/src` (the Solid app) and the `.css`
+ * and `.js` files of `felia/web/public` (the scripts carry CSS in
  * template strings). Runs in Node: it reads files from disk and needs no window.
  *
  * @vitest-environment node
@@ -68,7 +69,11 @@ function sourceFiles(): string[] {
   const assets = readdirSync(publicDir)
     .filter((name) => /\.(css|js)$/.test(name))
     .map((name) => join(publicDir, name));
-  return [...pages, ...assets].map((file) => relative(FELIA_ROOT, file).replaceAll("\\", "/"));
+  // the Solid app: its components (`class="..."` in JSX) and their CSS modules
+  const appFiles = readdirSync(join(WEB_ROOT, "src"), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && /\.(css|tsx)$/.test(entry.name))
+    .map((entry) => join(entry.parentPath, entry.name));
+  return [...pages, ...assets, ...appFiles].map((file) => relative(FELIA_ROOT, file).replaceAll("\\", "/"));
 }
 
 const lineOf = (text: string, index: number): number => text.slice(0, index).split("\n").length;
@@ -146,7 +151,14 @@ describe("Shrikhand only on titles and headings", () => {
   it("no page, style or script puts Shrikhand on running text", () => {
     const files = sourceFiles();
     expect(files).toEqual(
-      expect.arrayContaining(["web/preproduction.html", "web/scale.html", "web/public/est.css", "web/public/tw.css"]),
+      expect.arrayContaining([
+        "web/preproduction.html",
+        "web/scale.html",
+        "web/public/est.css",
+        "web/public/tw.css",
+        "web/src/app/routes/video/video-page.module.css",
+        "web/src/app/routes/video/comments/comment-list.tsx",
+      ]),
     );
     const messages = files.flatMap((file) => {
       const text = readFileSync(join(FELIA_ROOT, file), "utf8");

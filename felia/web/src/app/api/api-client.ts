@@ -51,9 +51,14 @@ export class ApiError extends Error {
 /** The calls the pages make. Paths are Felia's, starting with `/api/`. */
 export interface ApiClient {
   get<T>(path: string): Promise<T>;
-  send<T>(method: Exclude<ApiMethod, "GET">, path: string, body?: unknown): Promise<T>;
-  /** Sends a file as it is (a recording, its thumbnail), with the file's own type instead of JSON. */
-  sendBlob<T>(method: Exclude<ApiMethod, "GET">, path: string, body: Blob): Promise<T>;
+  /** Sends `body` as JSON, or as it is when it is a `Blob` (with the Blob's type). */
+  send<T>(method: Exclude<ApiMethod, "GET">, path: string, body?: unknown, options?: SendOptions): Promise<T>;
+}
+
+/** How a change goes out. */
+export interface SendOptions {
+  /** It keeps going if the person leaves the page right after (a status chosen just before going to the library). */
+  keepalive?: boolean;
 }
 
 /** `createApiClient` options. */
@@ -95,16 +100,22 @@ function serverMessageOf(parsedBody: unknown): string | null {
  * @returns the client.
  */
 export function createApiClient({ baseUrl = "" }: ApiClientOptions = {}): ApiClient {
-  async function request<T>(method: ApiMethod, path: string, body?: unknown, isFile = false): Promise<T> {
+  async function request<T>(method: ApiMethod, path: string, body?: unknown, options: SendOptions = {}): Promise<T> {
     const headers: Record<string, string> = { authorization: `Bearer ${readToken()}` };
-    if (body !== undefined && !isFile) headers["content-type"] = "application/json";
+    // a Blob (the dictation's audio) goes as it is, with its own type; anything else, as JSON
+    const isBlob = body instanceof Blob;
+    if (body !== undefined)
+      headers["content-type"] = isBlob ? body.type || "application/octet-stream" : "application/json";
+    // the Blob's bytes, read before sending: every fetch takes an ArrayBuffer
+    const payload = body === undefined ? undefined : isBlob ? await body.arrayBuffer() : JSON.stringify(body);
     let response: Response;
     try {
       response = await fetch(baseUrl + path, {
         method,
         headers,
         cache: "no-store", // like the old pages: going back must not show a stale answer
-        ...(body === undefined ? {} : { body: isFile ? (body as Blob) : JSON.stringify(body) }),
+        ...(options.keepalive ? { keepalive: true } : {}),
+        ...(payload === undefined ? {} : { body: payload }),
       });
     } catch (networkError) {
       throw new ApiError({
@@ -153,7 +164,6 @@ export function createApiClient({ baseUrl = "" }: ApiClientOptions = {}): ApiCli
 
   return {
     get: (path) => request("GET", path),
-    send: (method, path, body) => request(method, path, body),
-    sendBlob: (method, path, body) => request(method, path, body, true),
+    send: (method, path, body, options) => request(method, path, body, options),
   };
 }

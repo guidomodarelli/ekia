@@ -3,6 +3,11 @@
   "routes": [
     { "path": "/", "title": "Videos" },
     { "path": "/prueba-app", "title": "Prueba de la app" },
-    { "path": "/prueba-app/error", "title": "Prueba de la app" }
+    { "path": "/prueba-app/error", "title": "Prueba de la app" },
+    { "path": "/lite", "title": "Felia Lite" },
+    { "path": "/lite/guiones", "title": "Felia Lite" },
+    { "path": "/lite/v/$id", "title": "Felia Lite" },
+    { "path": "/lite/g/$id", "title": "Felia Lite" },
+    { "path": "/v/$id", "title": "Video" }
   ]
 }

@@ -48,8 +48,8 @@ function mountAt(path: string, server: FakeFelia) {
   return router;
 }
 
-const bulkCalls = (server: FakeFelia): FakeRequest["body"][] =>
-  server.requests.filter((request) => request.path === "/api/videos/bulk").map((request) => request.body);
+const bulkCalls = (server: FakeFelia): FakeRequest["json"][] =>
+  server.requests.filter((request) => request.path === "/api/videos/bulk").map((request) => request.json);
 
 afterEach(async () => {
   cleanup();
@@ -261,7 +261,7 @@ describe("library: folders, trash and Claude atento", () => {
     const server = await startLibraryFelia({
       "GET /api/folders": () => ({ status: 200, body: folders }),
       "POST /api/folders": (request) => {
-        const made = { id: "nueva1", name: (request.body as { name: string }).name };
+        const made = { id: "nueva1", name: (request.json as { name: string }).name };
         folders = [...folders, made];
         return { status: 200, body: made };
       },

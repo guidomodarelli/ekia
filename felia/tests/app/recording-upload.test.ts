@@ -3,14 +3,13 @@
  * created, its thumbnail goes up, the file goes in pieces (a piece that fails is tried again) and the upload is
  * closed. A retry after a failure continues where it stopped instead of creating another video.
  */
-import { Blob as NodeBlob } from "node:buffer";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { createUploadJob, uploadRecording } from "../../web/src/app/routes/library/recorder/upload.ts";
 import { startFakeFelia, type FakeFelia, type FakeRoutes } from "./fake-felia.ts";
 
-/** Node's Blob: Node's fetch (the one the tests use) cannot read jsdom's. */
-const blobOf = (bytes: number, type: string) => new NodeBlob([new Uint8Array(bytes)], { type }) as unknown as Blob;
+/** A file of `bytes` zeros with its type. */
+const blobOf = (bytes: number, type: string) => new Blob([new Uint8Array(bytes)], { type });
 
 let felia: FakeFelia | null = null;
 
@@ -69,7 +68,7 @@ describe("uploadRecording", () => {
       "PUT /api/upload/part",
       "POST /api/upload/finish",
     ]);
-    expect(server.requests[0]?.body).toEqual({
+    expect(server.requests[0]?.json).toEqual({
       title: "Mi video",
       type: "video/mp4",
       duration: 12.5,
@@ -79,7 +78,7 @@ describe("uploadRecording", () => {
       fps: 30,
       folder: "reels",
     });
-    expect(server.requests[5]?.body).toEqual({
+    expect(server.requests[5]?.json).toEqual({
       vid: "d000000001",
       kind: "v",
       uploadId: "up 1",
