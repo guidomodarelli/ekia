@@ -12,9 +12,9 @@ import { ApiError } from "../../api/api-client.ts";
 import { useApi } from "../../api/api-context.tsx";
 import { STUDIO_KEYS, studioChanges, studioPieceQuery, type StudioCommentDraft } from "../../api/queries/studio.ts";
 import { ApiErrorNotice, messageForPerson } from "../../components/api-error-notice.tsx";
-import { copyText } from "../library/library-actions.ts";
+import { copyText } from "../../lib/share.ts";
 import type { Toaster } from "../library/toaster.tsx";
-import { createDictation } from "../video/comments/dictation.ts";
+import { createDictation } from "../../lib/dictation.ts";
 import { MarksLayer, MarksToolbar, createSlideMarks } from "./slide-marks.tsx";
 import {
   HOME_HASH,
@@ -280,7 +280,6 @@ export function PieceView(props: {
       },
       focus: () => commentBox?.focus(),
     }),
-    canStart: () => true,
     onStart: () => undefined,
     transcribe: async (audio) => (await api.send<{ text?: string }>("POST", "/api/dictate", audio)).text ?? "",
     notify: (text) => props.toaster.show(text, NOTICE_MS),

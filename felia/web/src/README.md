@@ -37,7 +37,7 @@ Convenciones:
 - **`routes/studio/`** (`/studio`): el Estudio. Conserva el hash de la página vieja (`#/` el inicio, `#/pieza/<id>` una
   pieza, los links que imprimen `studio.py` y `felia.py`): la página lo lee con `useLocation().hash` y navega con
   `<Link to="/studio" hash=…>`. Las reglas puras en `studio-model.ts` (tests en `tests/app/studio-model.test.ts`), las
-  marcas sobre la placa en `slide-marks.tsx` (dibujan con `shapeParts` del video) y el dictado es el del video.
+  marcas sobre la placa en `slide-marks.tsx` (dibujan con `shapeParts` del video) y el dictado es `lib/dictation.ts`.
 - **Efectos**: el segundo argumento de `createEffect` devuelve nada o una función de limpieza. Escribilo en bloque si
   llama algo que devuelve un valor: `scrollTo` de Chromium devuelve una Promise y Solid la toma como limpieza (el setup
   de Vitest la imita para que un test lo detecte).

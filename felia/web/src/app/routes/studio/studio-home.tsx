@@ -11,9 +11,9 @@ import { useApi } from "../../api/api-context.tsx";
 import { videosQuery, type LibraryVideo } from "../../api/queries/library.ts";
 import { STUDIO_KEYS, studioPiecesQuery, uploadCapture } from "../../api/queries/studio.ts";
 import { ApiErrorNotice, messageForPerson } from "../../components/api-error-notice.tsx";
-import { copyText } from "../library/library-actions.ts";
+import { copyText } from "../../lib/share.ts";
 import type { Toaster } from "../library/toaster.tsx";
-import { createDictation } from "../video/comments/dictation.ts";
+import { createDictation } from "../../lib/dictation.ts";
 import { TOUCH_QUERY, mediaMatches } from "../video/model/media-query.ts";
 import {
   SOURCES,
@@ -123,7 +123,6 @@ export function StudioHome(props: {
 
   const dictation = createDictation({
     target: () => ({ read: () => ideaBox?.value ?? "", write: writeIdea, focus: () => ideaBox?.focus() }),
-    canStart: () => true,
     onStart: () => setNote(DICTATION_NOTES.listening),
     transcribe: async (audio) => (await api.send<{ text?: string }>("POST", "/api/dictate", audio)).text ?? "",
     notify: (text) => props.toaster.show(text, COPIED_TOAST_MS),
