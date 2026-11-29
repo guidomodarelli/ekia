@@ -23,7 +23,7 @@ for _salida in (sys.stdout, sys.stderr):   # la consola de Windows no siempre es
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FUENTE = os.path.join(RAIZ, "fuentes", "Shrikhand-Regular.ttf")
 SALIDA_MARCA = os.path.join(RAIZ, "brand")
-SALIDA_APP = os.path.join(RAIZ, "felia", "public")
+SALIDA_APP = os.path.join(RAIZ, "felia", "web", "public")   # lo estático de Felia (Vite lo copia tal cual a felia/dist)
 
 # ---- identidad (las mismas tintas que ekia) ----
 TINTA = "#151412"
@@ -275,7 +275,7 @@ def main():
     escribir(os.path.join(SALIDA_APP, "icon.svg"), icono_svg(trazo))
     for lado, redondeado, nombre, relleno in ((180, False, "lite-180.png", 0.70), (192, True, "lite-192.png", 0.70), (512, False, "lite-512.png", 0.60)):
         icono_png(trazo, lado, redondeado, os.path.join(SALIDA_APP, nombre), relleno)   # el de 512 es «maskable»: el dibujo entra en la zona segura
-        print(f"  ✔ felia/public/{nombre}")
+        print(f"  ✔ felia/web/public/{nombre}")
 
 
 if __name__ == "__main__":

@@ -28,6 +28,8 @@ else:
 FUENTES = os.path.join(EIA, "fuentes")
 HERRAMIENTAS = os.path.join(EIA, "herramientas")
 FELIA = os.path.join(EIA, "felia")
+FELIA_WEB = os.path.join(FELIA, "web")     # las fuentes de Felia (páginas, TypeScript y web/public)
+FELIA_DIST = os.path.join(FELIA, "dist")   # lo que compila Vite y sirve wrangler (no va a git)
 
 # En Windows la consola no siempre es UTF-8: sin esto, un ✔ o un acento rompen el programa.
 for _s in (sys.stdout, sys.stderr):
@@ -88,3 +90,8 @@ def entorno():
 def wrangler(*args):
     """Comando para correr wrangler, igual en Mac y en Windows."""
     return [node(), os.path.join(FELIA, "node_modules", "wrangler", "bin", "wrangler.js"), *args]
+
+
+def vite(*args):
+    """Comando para correr Vite (el que compila Felia), igual en Mac y en Windows."""
+    return [node(), os.path.join(FELIA, "node_modules", "vite", "bin", "vite.js"), *args]

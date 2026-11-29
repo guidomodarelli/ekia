@@ -1,8 +1,8 @@
 """Integration tests for the promises in the README, against a real Felia (wrangler + local R2), never the user's one.
 
-Each run copies `felia/public` and `wrangler.toml` to a temporary folder and serves it on a free port (never 8795 or 8796),
-with its own empty storage. They need the kit's Node and `felia/node_modules` (`npm install` in `felia/`); without them
-they are skipped and say why.
+Each run copies the sources (`felia/web`) and `wrangler.toml` to a temporary folder, compiles them with Vite into that
+folder's `dist/` and serves it on a free port (never 8795 or 8796), with its own empty storage. They need the kit's Node
+and `felia/node_modules` (`npm install` in `felia/`); without them they are skipped and say why.
 
 Run with the kit's Python: python -m unittest discover -s herramientas/tests
 """
@@ -20,6 +20,7 @@ import urllib.request
 TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, TOOLS_DIR)
 
+import felia_build  # noqa: E402
 import felia_sandbox  # noqa: E402
 import ff  # noqa: E402
 import respaldo  # noqa: E402
@@ -35,7 +36,7 @@ def wrangler_missing_reason():
         return f"falta el Node del kit en {ff.node()}"
     if not os.path.exists(ff.wrangler()[1]):
         return f"falta wrangler en {ff.wrangler()[1]} (corré npm install en felia/)"
-    return None
+    return felia_build.vite_missing_reason()
 
 
 class FeliaServer:
@@ -49,8 +50,9 @@ class FeliaServer:
         self.process = None
 
     def prepare(self):
-        shutil.copytree(os.path.join(ff.FELIA, "public"), os.path.join(self.folder, "public"))
-        shutil.copy2(os.path.join(ff.FELIA, "wrangler.toml"), os.path.join(self.folder, "wrangler.toml"))
+        """Copies the sources (`felia/web`) and `wrangler.toml`, and compiles them into the copy's own `dist/`."""
+        felia_sandbox.copy_sources(ff.FELIA, self.folder)
+        felia_sandbox.build_copy(self.folder)
 
     def start(self):
         self.port = felia_sandbox.pick_free_port()
@@ -75,6 +77,14 @@ class FeliaServer:
             except Exception as wait_error:   # the tree is already killed; a slow exit must not hide the test result
                 print(f"FeliaServer.stop: wrangler (pid {self.process.pid}) tardó en salir: {wait_error}", file=sys.stderr)
         self.process = None
+
+    def fetch_text(self, path):
+        """GET of a page or file. Returns (status, content type, body as text)."""
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{self.port}{path}", timeout=30) as response:
+                return response.status, response.headers.get("content-type", ""), response.read().decode("utf-8")
+        except urllib.error.HTTPError as http_error:
+            return http_error.code, http_error.headers.get("content-type", ""), http_error.read().decode("utf-8", errors="replace")
 
     def request(self, method, path, body=None):
         """Calls the API like the pages do. Returns (status, parsed JSON)."""
@@ -111,6 +121,32 @@ class FeliaPromisesTests(unittest.TestCase):
         status, body = self.server.request("GET", f"/api/feedback/{vid}")
         self.assertEqual(status, 200, body)
         return body["comments"]
+
+    def test_compiled_pages_load_comun_first_and_keep_the_server_markers(self):
+        """The Vite build: each page loads the compiled `/comun.js` as a classic script before any other, and `/v/<id>`
+        still gets its title, id and origin from the server."""
+        vid = self.new_video("Título <de> prueba")
+        status, content_type, page = self.server.fetch_text(f"/v/{vid}")
+        self.assertEqual((status, content_type.split(";")[0]), (200, "text/html"), page[:300])
+        self.assertNotIn("{{", page)
+        self.assertIn(f"/raw/{vid}", page)
+        self.assertIn("<title>Título de prueba · Felia</title>", page)
+        self.assertIn(f'content="http://127.0.0.1:{self.server.port}/thumb/{vid}"', page)
+        head = page.split("</head>", 1)[0]
+        first_external_script = head.split('src="', 1)[1].split('"', 1)[0]
+        self.assertEqual(first_external_script, "/comun.js")
+        self.assertNotIn('type="module"', head)
+
+        status, content_type, comun = self.server.fetch_text("/comun.js")
+        self.assertEqual(status, 200)
+        self.assertIn("javascript", content_type)
+        self.assertNotRegex(comun, r"(?m)^\s*(import|export)\b")   # a classic script, it runs before the inline ones
+        for route in ("/", "/lite", "/preproduccion", "/escala", "/estudio", "/enlaces", "/youtube"):
+            with self.subTest(route=route):
+                status, _, page = self.server.fetch_text(route)
+                self.assertEqual(status, 200)
+                self.assertIn("window.FELIA_LOCAL=1", page)
+                self.assertIn('src="/comun.js"', page)
 
     def test_simultaneous_comments_are_all_kept(self):
         """README: «Nada se pisa»: comentarios que llegan a la vez desde la compu, el celu y Claude."""

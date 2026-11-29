@@ -1,7 +1,10 @@
 """Felia en tu compu: subir versiones para revisar y leer el feedback que dejaste.
 
   python felia.py abrir
-      Levanta Felia (si no está corriendo) y lo abre en el navegador.
+      Levanta Felia (si no está corriendo) y lo abre en el navegador. Antes de prenderla la compila (felia/web →
+      felia/dist): si la compilación falla, no la prende y muestra el error.
+  python felia.py compilar
+      Compila felia/web y pone al día felia/dist sin apagar Felia (solo lo que cambió, con el servidor al final).
   python felia.py cerrar
       Apaga Felia. Tus videos quedan guardados.
   python felia.py subir VIDEO.mp4 --titulo "Reel 1 · v1" [--carpeta Reels] [--estado revisar] [--fps 25]
@@ -42,15 +45,16 @@
       Copias de seguridad de comentarios, estados, guiones, tableros y carpetas (no de los videos: esos están en
       «3 Editados»). Se hace una sola cada día, al prender Felia, y se guardan las últimas 30 en felia/respaldos.
       «restaurar» repone una copia entera o solo esas claves: antes copia lo de ahora y apaga Felia un momento.
-  python felia.py sandbox start [--with-my-data] | deploy [--dry-run] [--yes] | stop | status
+  python felia.py sandbox start [--with-my-data] | build | deploy [--dry-run] [--yes] | stop | status
       Copia de prueba de Felia en otra carpeta y otro puerto, para probar cambios sin colgar Felia real.
-      «deploy» pasa lo que cambió (el servidor al final), comprueba que Felia responda y, si no, vuelve atrás.
+      Se editan sus fuentes (web/) y «build» la vuelve a compilar. «deploy» pasa las fuentes que cambiaron, compila
+      Felia real (el servidor al final), comprueba que responda y, si no, vuelve atrás.
       Detalle: python felia.py sandbox --help
 """
 import json, math, os, re, shutil, signal, subprocess, sys, tempfile, time, unicodedata, urllib.error, urllib.parse, urllib.request, webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ff, celu, respaldo
+import ff, celu, felia_build, respaldo
 
 PUERTO = os.environ.get("FELIA_PORT", "8795")
 BASE = os.environ.get("FELIA_URL", "http://127.0.0.1:" + PUERTO)
@@ -95,9 +99,17 @@ def anda():
 
 
 def levantar():
-    """Prende Felia en segundo plano, sin ventanas, y queda corriendo aunque se cierre Claude."""
+    """Compila Felia (felia/web → felia/dist) y la prende en segundo plano, sin ventanas, aunque se cierre Claude.
+
+    Si la compilación falla, no la prende (sería una Felia vieja): sale con el error de Vite y qué hacer.
+    """
+    try:
+        felia_build.build_and_sync()
+    except felia_build.FeliaBuildError as error:
+        sys.exit(f"✗ No pude compilar Felia, así que no la prendí (seguiría la versión de antes).\n{error}\n"
+                 f"Corregí el error en {ff.FELIA_WEB} y volvé a probar con: python felia.py abrir")
     log = open(os.path.join(ff.FELIA, "felia.log"), "ab")
-    cmd = ff.wrangler("pages", "dev", "public", "--ip", "127.0.0.1", "--port", PUERTO, "--persist-to", "datos")
+    cmd = ff.wrangler("pages", "dev", felia_build.OUT_FOLDER, "--ip", "127.0.0.1", "--port", PUERTO, "--persist-to", "datos")
     kw = dict(cwd=ff.FELIA, env=ff.entorno(), stdin=subprocess.DEVNULL, stdout=log, stderr=log)
     if ff.ES_WINDOWS:
         sin_ventana = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
@@ -116,6 +128,22 @@ def levantar():
             return False
         time.sleep(1)
     return False
+
+
+def compilar():
+    """Compila felia/web y pone al día felia/dist sin apagar Felia: solo copia lo que cambió, con el servidor al final."""
+    try:
+        cambios = felia_build.build_and_sync()
+    except felia_build.FeliaBuildError as error:
+        sys.exit(f"✗ No pude compilar Felia: lo que está sirviendo quedó como estaba.\n{error}")
+    if not cambios["changed"] and not cambios["removed"]:
+        print("✔ Felia compilada: no cambió nada")
+        return
+    for ruta in cambios["changed"]:
+        print(f"  ↻ {ruta}")
+    for ruta in cambios["removed"]:
+        print(f"  · {ruta} (ya no está)")
+    print(f"✔ Felia compilada: {len(cambios['changed'])} archivo(s) al día en {ff.FELIA_DIST}")
 
 
 def duenos_del_puerto():
@@ -625,6 +653,8 @@ if __name__ == "__main__":
         asegurar(navegador=True)
     elif cmd == "levantar":
         asegurar()
+    elif cmd == "compilar":
+        compilar()
     elif cmd == "cerrar":
         cerrar()
     elif cmd == "subir":

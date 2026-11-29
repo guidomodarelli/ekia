@@ -10,6 +10,7 @@
 #   - los logs y los pid ............................ felia/*.log, felia/*.pid
 #   - lo que se instala aparte ...................... python, node, uv, bin, modelo, npm-cache, felia/node_modules
 #   - lo que arma wrangler y Python solos ........... felia/.wrangler, __pycache__
+#   - lo que compila Vite ............................ felia/dist
 
 # 1. Afuera todo lo de la raíz...
 /*
@@ -31,9 +32,15 @@
 __pycache__/
 *.pyc
 
-# 4. De felia/ entra solo la app y su configuración (no los datos, las copias, las claves ni los logs)
+# 4. De felia/ entra solo la app y su configuración (no los datos, las copias, las claves ni los logs).
+#    Las fuentes están en felia/web; felia/dist lo arma `vite build` y no se sube, como felia/node_modules.
 /felia/*
-!/felia/public/
+!/felia/web/
+!/felia/tests/
+!/felia/vite-plugins/
 !/felia/package.json
 !/felia/package-lock.json
+!/felia/tsconfig.json
+!/felia/vite.config.ts
+!/felia/vitest.config.ts
 !/felia/wrangler.toml

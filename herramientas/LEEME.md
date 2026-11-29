@@ -21,7 +21,9 @@ $H = "$HOME\ekia\herramientas"
 |---|---|
 | Transcribir (Parakeet, tiempos por palabra, sin internet) | `$PY $H/transcribir.py "<video>" --salida "<carpeta>"` → `.txt` y `.words.json` |
 | Reel con gancho y subtítulos palabra por palabra | `$PY $H/reel.py config.json` (el formato del config está arriba de `reel.py`). Si cortaste el crudo, no le pases la transcripción del crudo: transcribe el corte solo. Deja `<reel>.words.json` para Felia |
-| Abrir Felia en el navegador | `$PY $H/felia.py abrir` |
+| Abrir Felia en el navegador (la compila antes: si falla, no la prende y muestra el error) | `$PY $H/felia.py abrir` |
+| Compilar Felia después de editar `felia/web` sin apagarla (solo lo que cambió, el servidor al final) | `$PY $H/felia.py compilar` |
+| Probar un cambio de Felia aparte: copia, compilar después de editar, pasar a Felia real | `$PY $H/felia.py sandbox start` · `sandbox build` · `sandbox deploy --yes` · `sandbox stop` |
 | Apagar Felia | `$PY $H/felia.py cerrar` |
 | Subir una versión a Felia para revisar | `$PY $H/felia.py subir "<video>" --titulo "…" --carpeta Reels --skill reel --transcripcion "<video>.words.json"` |
 | Ver qué hay en Felia | `$PY $H/felia.py lista` |
@@ -49,5 +51,6 @@ $H = "$HOME\ekia\herramientas"
 - Fuentes (Poppins, Plus Jakarta Sans y Apfel Grotezk, licencia libre OFL): `~/ekia/fuentes/`.
 - Glosario de la transcripción: `~/ekia/herramientas/glosario.txt` (formato `mal | variante => bien`).
 - Felia corre en `http://127.0.0.1:8795`. Los videos y los guiones quedan en `~/ekia/felia/datos/`.
+- Las fuentes de Felia están en `~/ekia/felia/web/` (páginas `.html`, TypeScript en `web/src/`, lo estático y el servidor `_worker.js` en `web/public/`). Vite las compila a `~/ekia/felia/dist/`, que es lo que sirve wrangler: nunca edites `dist/`. Chequeo de tipos y tests de las páginas: `cd ~/ekia/felia && npm run typecheck && npm test` (usa el Node del kit: `~/ekia/node`).
 - Felia en el celu: la puerta (`celu.py`) escucha en el puerto 8796 de la wifi y pide el código; Felia sigue solo en 127.0.0.1.
 - Abrir una carpeta para la persona: `open "<carpeta>"` en Mac, `explorer "<carpeta>"` en Windows, `xdg-open "<carpeta>"` en Linux.
