@@ -1,19 +1,18 @@
 /**
- * The video page's header: the ☰ menu (owner), the logo, «Descargar», «Copiar link» and the ⋯ menu (owner: show the
- * file in its folder on the computer, delete the video).
+ * The video page's header: the ☰ that opens Felia's sidebar as a panel (owner, with the video's folder marked), the logo,
+ * «Descargar», «Copiar link» and the ⋯ menu (owner: show the file in its folder on the computer, delete the video).
  */
-import { useQuery, useQueryClient } from "@tanstack/solid-query";
+import { useQueryClient } from "@tanstack/solid-query";
 import { Link, useNavigate } from "@tanstack/solid-router";
 import { Show, createSignal, onSettled } from "solid-js";
-import type { JSX } from "@solidjs/web";
-import { useApi } from "../../../api/api-context.tsx";
+import { Portal, type JSX } from "@solidjs/web";
 import { LIBRARY_KEYS, type LibraryVideo } from "../../../api/queries/library.ts";
-import { foldersQuery, type RevealStatus } from "../../../api/queries/video.ts";
+import type { RevealStatus } from "../../../api/queries/video.ts";
 import { VIDEO_ATTENTIVE_TEXTS } from "../../../../comun/attentive-status.ts";
 import { useAttentiveResponse } from "../../../components/claude-attentive-dock.tsx";
+import { SidebarMenuButton, SidebarPanel, createSidebarPanel } from "../../../components/sidebar-panel.tsx";
 import { listenForDismiss } from "../state/dismiss.ts";
 import { personMessage, useReview } from "../state/review-context.ts";
-import { VideoMenu } from "./video-menu.tsx";
 import styles from "./header.module.css";
 import { ariaFlag } from "../model/aria.ts";
 
@@ -31,11 +30,10 @@ const isWindows = (): boolean => /Win/.test(navigator.platform || navigator.user
  */
 export function VideoHeader(): JSX.Element {
   const review = useReview();
-  const api = useApi();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const attentive = useAttentiveResponse();
-  const folders = useQuery(() => ({ ...foldersQuery(api), enabled: review.isOwner }));
+  const sidebar = createSidebarPanel();
   const [moreOpen, setMoreOpen] = createSignal(false);
   const [revealNotice, setRevealNotice] = createSignal<string | null>(null);
   let revealTimer = 0;
@@ -136,12 +134,15 @@ export function VideoHeader(): JSX.Element {
     <header class={styles.header}>
       <div class={styles.bar}>
         <Show when={review.isOwner}>
-          <VideoMenu
-            folder={
-              folders.isSuccess ? (folders.data ?? []).find((item) => item.id === review.meta().folder) : undefined
-            }
-            isLocal={review.isLocal}
-          />
+          <SidebarMenuButton panel={sidebar} mode="always" />
+          {/* to <body>: the header's backdrop-filter would hold a fixed panel inside it */}
+          <Portal mount={document.body}>
+            <SidebarPanel
+              panel={sidebar}
+              mode="always"
+              sidebar={{ active: "library", currentFolderId: review.meta().folder ?? null }}
+            />
+          </Portal>
         </Show>
         <Link to="/" class={styles.logo} aria-label="Biblioteca">
           <img src="/logo.svg" alt="felia" />

@@ -1,4 +1,4 @@
-/* The video page's header and its ☰ menu (a panel that slides in from the left: it floats, so it has a surface). */
+/* The video page's header (its ☰ opens the shared sidebar: components/sidebar-panel.module.css) and its ⋯ menu. */
 
 .header {
   position: sticky;
@@ -148,201 +148,12 @@
   box-shadow: 0 24px 60px -12px rgba(18, 18, 21, 0.28);
 }
 
-/* ☰ */
-.menuButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 40px;
-  height: 40px;
-  margin-left: -8px;
-  padding: 0;
-  border: 0;
-  border-radius: 10px;
-  background: none;
-  color: #121215;
-  cursor: pointer;
-  transition: background 0.12s;
-}
-
-.menuButton:hover {
-  background: #e0dfea;
-}
-
-.menuButton:focus {
-  outline: none;
-}
-
-.menuButton:focus-visible {
-  outline: 2px solid #6c58e6;
-  outline-offset: 2px;
-}
-
-.menuButton .menuIcon {
-  width: 22px;
-  height: 22px;
-  stroke-width: 2;
-}
-
-.menuIcon {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.menuBackdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 84;
-  background: rgba(18, 18, 21, 0.38);
-  opacity: 0;
-  transition: opacity 0.22s ease;
-}
-
-.menuPanel {
-  position: fixed;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 85;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  width: min(300px, 86vw);
-  padding: 0 14px calc(18px + env(safe-area-inset-bottom, 0px));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border-right: 1px solid #d7d6e4;
-  background: #fff;
-  box-shadow: 18px 0 50px -20px rgba(18, 18, 21, 0.45);
-  font-family: "Bricolage Grotesque", system-ui, sans-serif;
-  transform: translateX(-102%);
-  transition: transform 0.24s cubic-bezier(0.2, 0.7, 0.3, 1);
-}
-
-.menuOn {
-  opacity: 1;
-  transform: none;
-}
-
-.menuTop {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-  height: 63px;
-  margin: 0 -14px;
-  padding: 0 14px 0 32px;
-  border-bottom: 1px solid #d7d6e4;
-}
-
-.menuLogo {
-  height: 24px;
-  width: auto;
-}
-
-.menuBody {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-  padding-top: 12px;
-}
-
-.menuNav,
-.menuFooter {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.menuFooter {
-  margin-top: auto;
-  padding-top: 14px;
-  border-top: 1px solid #d7d6e4;
-}
-
-.menuFolder {
-  margin: 12px 0 0;
-  padding-top: 12px;
-  border-top: 1px solid #d7d6e4;
-}
-
-.menuLink {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 10px;
-  background: none;
-  color: #121215;
-  text-align: left;
-  text-decoration: none;
-  font:
-    500 15px/1.25 "Bricolage Grotesque",
-    system-ui,
-    sans-serif;
-  cursor: pointer;
-  transition: background 0.12s;
-}
-
-.menuLink .menuIcon {
-  color: #4b4a59;
-}
-
-.menuLink:hover,
-.menuLink:focus-visible {
-  background: #f1f0f7;
-}
-
-.menuLink:focus {
-  outline: none;
-}
-
-.menuLink:focus-visible {
-  outline: 2px solid #6c58e6;
-  outline-offset: -2px;
-}
-
-.menuBack {
-  min-height: 48px;
-  padding: 8px 12px;
-  font-size: 14px;
-  color: #4b4a59;
-}
-
-.menuBack span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.menuBack b {
-  color: #121215;
-  font-weight: 600;
-}
-
-:global(html).menuLocked {
-  overflow: hidden;
-}
-
 @media (max-width: 640px) {
   .bar {
     padding: 12px 16px;
   }
   .copy {
     white-space: nowrap;
-  }
-  .menuTop {
-    padding-left: 16px;
   }
 }
 
@@ -356,12 +167,5 @@
   .headerButton {
     padding-left: 10px;
     padding-right: 10px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .menuPanel,
-  .menuBackdrop {
-    transition: none;
   }
 }

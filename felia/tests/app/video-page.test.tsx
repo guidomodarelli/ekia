@@ -548,3 +548,54 @@ describe("dictar", () => {
     }
   });
 });
+
+describe("la barra lateral (solo el dueño)", () => {
+  it("el ☰ abre la barra lateral de Felia con la carpeta del video marcada, y un link va con el router", async () => {
+    localStorage.setItem("felia_token", "local");
+    felia = await startVideoFelia(
+      { folder: "reels" },
+      {
+        "GET /api/folders": { status: 200, body: [{ id: "reels", name: "Reels" }] },
+        "GET /api/videos": { status: 200, body: [{ vid: VID, created: "2026-11-28T10:00:00Z", folder: "reels" }] },
+        "GET /api/storage": { status: 200, body: { bytes: 0, limit: 0 } },
+      },
+    );
+    const router = mountVideo(felia);
+    await screen.findByRole("heading", { level: 1, name: "Reel de prueba" });
+    const toggle = screen.getByRole("button", { name: "Abrir el menú" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+
+    fireEvent.click(toggle);
+    await vi.waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("true"));
+    const nav = screen.getByRole("navigation", { name: "Felia" });
+    const folder = await within(nav).findByRole("link", { name: /Reels/ });
+    expect(folder.getAttribute("aria-current")).toBe("page");
+    expect(
+      within(nav)
+        .getByRole("link", { name: /Guiones/ })
+        .getAttribute("href"),
+    ).toBe("/preproduction");
+
+    // while it is open the page's keys do nothing («?» would open the keyboard help)
+    fireEvent.keyDown(document, { key: "?" });
+    flush();
+    expect(screen.queryByText("Más rápido con el teclado")).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await vi.waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("false"));
+
+    fireEvent.click(toggle);
+    fireEvent.click(
+      await within(screen.getByRole("navigation", { name: "Felia" })).findByRole("link", { name: /Reels/ }),
+    );
+    await vi.waitFor(() => expect(router.state.location.search).toEqual({ carpeta: "reels" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Reels" })).toBeTruthy();
+  });
+
+  it("quien no es el dueño no tiene ☰ ni barra lateral", async () => {
+    felia = await startVideoFelia();
+    mountVideo(felia);
+    await screen.findByRole("heading", { level: 1, name: "Reel de prueba" });
+    expect(screen.queryByRole("button", { name: "Abrir el menú" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Felia" })).toBeNull();
+  });
+});

@@ -57,6 +57,9 @@ La biblioteca (`/`), Guiones, Estudio y Contenido a escala comparten la barra iz
 - `header`: los controles de la barra de arriba de la página (la biblioteca pone la búsqueda, «Nuevo video» y la cuenta).
 - En menos de 768 px la barra se esconde y el primer botón de la cabecera («Abrir el menú») la abre como panel; un link,
   tocar afuera o Escape la cierran.
+- El video (`/v/$id`) necesita todo el ancho: su ☰ (solo el dueño) abre la misma barra siempre como panel, con la
+  carpeta del video marcada. El panel y su botón están en `components/sidebar-panel.tsx` (`mode="narrow"` en
+  `SidebarLayout`, `mode="always"` en el video); abierto, marca `data-modal-open` y los atajos del video no corren.
 - La barra lee las mismas queries que la biblioteca (`api/queries/library.ts`), así que los conteos coinciden.
 - Al migrar Guiones, Estudio o Contenido a escala, cambiá su `<a href>` en `app-sidebar.tsx` por un `<Link>`.
 - Las carpetas llevan `data-drop-folder`: la biblioteca escucha ahí cuando arrastrás videos para moverlos.
