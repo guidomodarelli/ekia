@@ -1,0 +1,102 @@
+/* A menu over the page, under its button: a white sheet with a thin border (a floating layer, not a card in the page). */
+.menu {
+  position: fixed;
+  z-index: 70;
+  min-width: 200px;
+  max-width: calc(100vw - 16px);
+  max-height: min(420px, 70svh);
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid #d7d6e4;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 18px 44px -12px rgba(18, 18, 21, 0.3);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #121215;
+  font:
+    400 14px "Bricolage Grotesque",
+    system-ui,
+    sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+
+.item:hover,
+.item:focus-visible {
+  background: #e8e8f1;
+  outline: none;
+}
+
+.item :global(svg) {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: #4b4a59;
+}
+
+.item[data-danger],
+.item[data-danger] :global(svg) {
+  color: #c4373c;
+}
+
+.item[data-current] {
+  font-weight: 600;
+}
+
+.item[data-current]::after {
+  content: "✓";
+  margin-left: auto;
+  color: #6c58e6;
+}
+
+/* while Claude has a video its status does not change: the options show disabled, with the reason above */
+.item:disabled {
+  color: #9896aa;
+  cursor: not-allowed;
+  background: none;
+}
+
+.item:disabled .dot {
+  opacity: 0.45;
+}
+
+.dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.separator {
+  margin: 5px 2px;
+  border: 0;
+  border-top: 1px solid #e5e5ee;
+}
+
+.title {
+  margin: 0;
+  padding: 6px 10px 4px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #7b798e;
+}
+
+.note {
+  max-width: 260px;
+  margin: 0;
+  padding: 4px 10px 8px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #92400e;
+  overflow-wrap: anywhere;
+}

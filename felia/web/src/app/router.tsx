@@ -4,9 +4,10 @@
  */
 import { createRouter, type RouterHistory } from "@tanstack/solid-router";
 import { appCheckErrorRoute, appCheckRoute } from "./routes/app-check/app-check-routes.tsx";
+import { libraryRoute } from "./routes/library/library-routes.tsx";
 import { rootRoute } from "./routes/root.tsx";
 
-const routeTree = rootRoute.addChildren([appCheckRoute, appCheckErrorRoute]);
+const routeTree = rootRoute.addChildren([appCheckRoute, appCheckErrorRoute, libraryRoute]);
 
 /** `createAppRouter` options. */
 export interface AppRouterOptions {

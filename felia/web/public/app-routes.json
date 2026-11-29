@@ -1,6 +1,7 @@
 {
   "description": "Las rutas que Felia sirve con la app Solid (felia-app.html); las demás siguen con su página vieja. La leen _worker.js y felia.py dev. Cada ruta va también en web/src/app/router.tsx (un test lo controla). path: la URL con la sintaxis de TanStack Router (/v/$id); title: el <title> sin « | Felia».",
   "routes": [
+    { "path": "/", "title": "Videos" },
     { "path": "/prueba-app", "title": "Prueba de la app" },
     { "path": "/prueba-app/error", "title": "Prueba de la app" }
   ]

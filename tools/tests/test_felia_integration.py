@@ -216,7 +216,7 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertIn("javascript", content_type)
         self.assertIn("La app de Felia anda", script)
 
-        for route in ("/", "/scale", "/preproduction", "/lite", "/studio"):
+        for route in ("/scale", "/preproduction", "/lite", "/studio"):
             with self.subTest(old_page=route):
                 status, _, page = self.server.fetch_text(route)
                 self.assertEqual(status, 200)
@@ -227,6 +227,64 @@ class FeliaPromisesTests(unittest.TestCase):
         status, _, page = self.server.fetch_text("/prueba-app/no-esta-en-la-lista")
         self.assertEqual(status, 404)
         self.assertIn("Esta página no existe", page)
+
+    def test_the_library_is_the_solid_app_and_its_actions_reach_felia(self):
+        """The library (`/`, with its `?carpeta=` and `?estado=`) is served by the Solid app, the old page and its
+        scripts are gone, the classic scripts it still loads on demand are there, and the calls it makes reach the real
+        server: create a folder, move to it, send to the trash and back, and the 409 while Claude has the video."""
+        for route in ("/", "/?carpeta=abc12345&estado=revisar"):
+            with self.subTest(route=route):
+                status, content_type, page = self.server.fetch_text(route)
+                self.assertEqual((status, content_type.split(";")[0]), (200, "text/html"), page[:300])
+                self.assertIn('src="/felia-app/felia-app.js"', page, "ERROR: / no sirve la app Solid. POR QUÉ: la "
+                              "biblioteca se migró a la app. CÓMO: sumá / a felia/web/public/app-routes.json.")
+                self.assertIn("<title>Videos | Felia</title>", page)
+                self.assertTrue(page.startswith('<!doctype html><html lang="es"><head><script>window.FELIA_LOCAL=1;'))
+                self.assertNotIn("/claude-atento.js", page)   # the app's layout puts the floating button
+        for removed in ("/app.js", "/rec.js", "/index.html"):
+            with self.subTest(removed=removed):
+                status, content_type, _ = self.server.fetch_text(removed)
+                self.assertFalse(status == 200 and "javascript" in content_type, f"ERROR: {removed} se sigue sirviendo. "
+                                 "POR QUÉ: la biblioteca vieja se borró al migrarla. CÓMO: borrala de felia/web.")
+        for on_demand in ("/proyecto.js", "/mp4fix.js"):   # «Nuevo proyecto» and the recorder load them when needed
+            with self.subTest(on_demand=on_demand):
+                status, content_type, script = self.server.fetch_text(on_demand)
+                self.assertEqual(status, 200, f"ERROR: {on_demand} no se sirve. POR QUÉ: la biblioteca lo carga al "
+                                 "abrir «Nuevo proyecto» o al terminar de grabar. CÓMO: dejalo en felia/web/public/.")
+                self.assertIn("javascript", content_type)
+        _, _, bundle = self.server.fetch_text("/felia-app/felia-app.js")
+        for text in ("Tus videos", "Papelera", "¿Qué grabamos?"):
+            self.assertIn(text, bundle, f"ERROR: la app compilada no trae «{text}». CÓMO: revisá web/src/app/routes/library.")
+
+        vid = self.new_video_with_file("Reel para la biblioteca")
+        status, folder = self.server.request("POST", "/api/folders", {"name": "Clientes de prueba", "parent": None})
+        self.assertEqual(status, 200, folder)
+        status, body = self.server.request("POST", "/api/videos/bulk", {"vids": [vid], "action": "move", "value": folder["id"]})
+        self.assertEqual(status, 200, body)
+        self.assertEqual(self.library_row(vid).get("folder"), folder["id"])
+
+        status, body = self.server.request("POST", "/api/videos/bulk", {"vids": [vid], "action": "delete", "value": None})
+        self.assertEqual((status, body.get("papelera")), (200, True), body)
+        _, rows = self.server.request("GET", "/api/videos")
+        self.assertNotIn(vid, [row["vid"] for row in rows])
+        _, trash = self.server.request("GET", "/api/papelera")
+        self.assertIn(vid, [row["vid"] for row in trash["videos"]])
+        status, body = self.server.request("POST", "/api/videos/bulk", {"vids": [vid], "action": "restore", "value": None})
+        self.assertEqual(status, 200, body)
+        self.assertEqual(self.library_row(vid).get("folder"), folder["id"])
+
+        status, body = self.server.request("PUT", "/api/atento", {"prendido": True})
+        self.assertEqual(status, 200, body)
+        try:
+            status, body = self.server.request("POST", "/api/atento/pedir", {"vid": vid})
+            self.assertEqual(status, 200, body)
+            status, body = self.server.request("POST", "/api/videos/bulk", {"vids": [vid], "action": "status", "value": "aprobado"})
+            self.assertEqual(status, 409, body)
+            self.assertIn("Claude está corrigiendo", body.get("error", ""), "ERROR: el 409 no trae el motivo para la "
+                          "persona. POR QUÉ: la biblioteca lo muestra tal cual. CÓMO: revisá statusLockedReply en _worker.js.")
+            self.assertEqual(body.get("ocupados"), [vid])
+        finally:
+            self.server.request("PUT", "/api/atento", {"prendido": False})
 
     def test_the_removed_links_and_youtube_features_are_gone(self):
         """Links and YouTube were removed from Felia: their API routes answer 404 and no page offers them."""
@@ -239,8 +297,8 @@ class FeliaPromisesTests(unittest.TestCase):
                 status, _, _ = self.server.fetch_text(route)
                 self.assertEqual(status, 404)
         vid = self.new_video("Sin enlaces")
-        for route in ("/", "/lite", "/preproduction", "/scale", "/studio", f"/v/{vid}", "/app.js", "/menu.js"):
-            with self.subTest(page=route):   # app.js builds the account menu and menu.js the review's ☰
+        for route in ("/", "/lite", "/preproduction", "/scale", "/studio", f"/v/{vid}", "/menu.js"):
+            with self.subTest(page=route):   # menu.js builds the review's ☰
                 _, _, page = self.server.fetch_text(route)
                 self.assertNotIn("/enlaces", page)
                 self.assertNotIn("/youtube", page)
