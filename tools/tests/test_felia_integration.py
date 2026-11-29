@@ -118,6 +118,24 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertEqual(status, 200, body)
         return body["vid"]
 
+    def new_video_with_file(self, title):
+        """A video with an uploaded file (a few bytes), so it shows in the library (`/api/videos` lists `v/`)."""
+        vid = self.new_video(title)
+        status, opened = self.server.request("POST", f"/api/upload/open?vid={vid}&type=video/mp4")
+        self.assertEqual(status, 200, opened)
+        request = urllib.request.Request(f"http://127.0.0.1:{self.server.port}/api/upload/part?vid={vid}"
+                                         f"&uploadId={opened['uploadId']}&n=1", data=b"not really a video", method="PUT")
+        with urllib.request.urlopen(request, timeout=30) as response:
+            part = json.loads(response.read())
+        status, body = self.server.request("POST", "/api/upload/finish", {"vid": vid, "uploadId": opened["uploadId"], "parts": [part]})
+        self.assertEqual(status, 200, body)
+        return vid
+
+    def library_row(self, vid):
+        status, rows = self.server.request("GET", "/api/videos")
+        self.assertEqual(status, 200, rows)
+        return next(row for row in rows if row["vid"] == vid)
+
     def comments_of(self, vid):
         status, body = self.server.request("GET", f"/api/feedback/{vid}")
         self.assertEqual(status, 200, body)
@@ -230,6 +248,24 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertTrue(conflict.get("conflicto"))
         self.assertEqual(conflict["guion"]["partes"][0]["texto"], "Lo corrigió Claude")
 
+    def test_videos_have_no_reactions(self):
+        """Reactions were removed from Felia (29/11/2026): no route to leave one, nothing about them in a new video's
+        meta, and the video page has neither the emoji picker nor the marks over the bar."""
+        vid = self.new_video_with_file("Sin reacciones")
+        self.assertNotIn("reactions", self.library_row(vid))
+        status, _ = self.server.request("POST", f"/api/react/{vid}", {"e": "👏", "t": 3})
+        self.assertEqual(status, 404, "ERROR: /api/react/<vid> sigue respondiendo. POR QUÉ: las reacciones se sacaron "
+                                      "de Felia. CÓMO: borrá la ruta en felia/web/public/_worker.js.")
+        status, meta = self.server.request("GET", f"/api/meta/{vid}")
+        self.assertEqual(status, 200, meta)
+        self.assertNotIn("reactions", meta)
+        self.assertNotIn("rx", meta)
+        status, _, page = self.server.fetch_text(f"/v/{vid}")
+        self.assertEqual(status, 200)
+        for leftover in ('id="react"', 'id="marks"', "/api/react/", "EMOJIS"):
+            self.assertNotIn(leftover, page, f"ERROR: la página del video todavía tiene {leftover}. POR QUÉ: las "
+                                             "reacciones se sacaron de Felia. CÓMO: borralo de felia/web/review.html.")
+
     def test_zz_a_backup_brings_back_a_deleted_comment(self):
         """README: «Copia de seguridad diaria» and restoring. Runs last: it stops and starts the test Felia."""
         vid = self.new_video("Para el respaldo")
@@ -250,6 +286,44 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertEqual(restored, [meta_key])
         self.server.start()
         self.assertEqual([comment["text"] for comment in self.comments_of(vid)], ["esto no se pierde"])
+
+    def test_zz_b_reactions_saved_before_are_not_returned(self):
+        """The reactions already saved in a video (before they were removed) stay in its meta file, but Felia neither
+        returns them when reading the video nor after changing it. Runs last: it stops and starts the test Felia."""
+        vid = self.new_video("Con reacciones viejas")
+        listed_vid = self.new_video_with_file("En la biblioteca desde antes")
+        self.library_row(listed_vid)   # leaves its row in the library summary (i/resumen.json)
+        backups = os.path.join(self.workspace, "respaldos-reacciones")
+        backup_folder, _ = backup.create(self.server.data_folder, backups, reason="test")
+        summary_file = os.path.join(backup_folder, "i", "resumen.json")
+        with open(summary_file, encoding="utf-8") as file:
+            summary = json.load(file)
+        summary[listed_vid]["fila"]["reactions"] = 3   # a row saved while the library still counted reactions
+        with open(summary_file, "w", encoding="utf-8") as file:
+            json.dump(summary, file)
+        meta_key = f"m/{vid}.json"
+        meta_file = os.path.join(backup_folder, *meta_key.split("/"))
+        with open(meta_file, encoding="utf-8") as file:
+            old_meta = json.load(file)
+        old_meta.update(reactions={"👏": 2}, rx=[{"e": "👏", "t": 1}, {"e": "👏", "t": 2}])
+        with open(meta_file, "w", encoding="utf-8") as file:
+            json.dump(old_meta, file)
+        self.server.stop()   # restoring needs Felia off: another wrangler in the same folder breaks its build
+        backup.restore(backup_folder, [meta_key, "i/resumen.json"], felia_dir=self.server.folder, data_dir=self.server.data_folder)
+        self.server.start()
+
+        self.assertNotIn("reactions", self.library_row(listed_vid), "ERROR: la biblioteca devuelve el conteo de "
+                         "reacciones de una fila guardada antes. POR QUÉ: las reacciones se sacaron. CÓMO: descartalo al "
+                         "leer i/resumen.json en librarySummary (felia/web/public/_worker.js).")
+        status, meta = self.server.request("GET", f"/api/meta/{vid}")
+        self.assertEqual(status, 200, meta)
+        status, after_comment = self.server.request("POST", f"/api/comment/{vid}", {"name": "Guido", "text": "hola", "t": 1})
+        self.assertEqual(status, 200, after_comment)
+        for answer in (meta, after_comment):
+            self.assertNotIn("reactions", answer, "ERROR: Felia devuelve las reacciones viejas de un video. POR QUÉ: "
+                                                  "las reacciones se sacaron. CÓMO: descartalas al leer la meta en "
+                                                  "felia/web/public/_worker.js.")
+            self.assertNotIn("rx", answer)
 
 
 if __name__ == "__main__":

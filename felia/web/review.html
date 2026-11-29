@@ -36,20 +36,15 @@
   /* the comments marked on the bar, like YouTube's markers: one dot per comment and a strip when it is a range */
   #bar .marcas{position:absolute;inset:0;pointer-events:none}
   #bar .bm-pin,#bar .bm-rng{position:absolute;padding:0;border:0;cursor:pointer;pointer-events:auto}
-  /* a comment on the bar is a little speech bubble in its author's color (the tail points at its second); reactions are the emojis above */
+  /* a comment on the bar is a little speech bubble in its author's color (the tail points at its second) */
   #bar .bm-pin{top:1px;width:13px;height:11px;border-radius:6px 6px 6px 1px;transform:translateX(-1px);box-shadow:0 0 0 1.5px rgba(0,0,0,.55)}
   #bar .bm-pin::before,#bar .bm-pin::after{content:"";position:absolute;left:3px;right:3px;height:1.5px;border-radius:1px;background:rgba(255,255,255,.9)}
   #bar .bm-pin::before{top:3px}#bar .bm-pin::after{top:6px;right:5px}
   #bar .bm-rng{top:7px;height:3px;opacity:.9}
   #bar:hover .bm-rng,#bar.drag .bm-rng{top:6px;height:5px}
   #bar .bm-pin:hover{transform:translateX(-1px) scale(1.25);transform-origin:1px 100%}
-  /* below the video only what is not on the bar remains: the per-person legend and the reactions, if any */
+  /* below the video only what is not on the bar remains: the per-person legend */
   #lanesBox,#tcIn{display:none!important}
-  /* the reactions sit right above the bar, as wide as it, each one at the second it was left */
-  #marks{position:relative;height:22px;margin:0 2px}#marks:empty{display:none}
-  /* the reaction picker, right under the video: one row even under a narrow reel (it may be wider than the video) */
-  #react{width:max-content;max-width:calc(100vw - 32px);margin:12px 0 16px 50%;transform:translateX(-50%)}
-  #marks .mk{top:auto;bottom:2px;font-size:16px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
   .crow{display:flex;align-items:center;gap:2px;height:40px}
   /* a narrow player (a reel on a small phone) does not fit both fullscreen buttons: the browser's stays (more room, and on
      the iPhone its native player); «Llenar la ventana» is still the double click's fallback and the V key */
@@ -403,7 +398,6 @@ font:400 34px/1.15 Shrikhand,Georgia,serif;letter-spacing:0;color:#121215;
         <div id="cover"><button id="bigPlay" class="bp" aria-label="Reproducir"></button><div class="spd cov" id="spdCov"></div></div>
       </div>
       <div id="ctl">
-        <div id="marks" aria-label="Reacciones"></div>
         <div id="bar" aria-label="Línea de tiempo"><div class="trk"></div><div class="buf"></div><div class="pld"></div><div class="marcas"></div><div class="thb"></div><div class="tip">0:00</div></div>
         <div class="crow">
           <button id="pp" class="cb" aria-label="Reproducir o pausar" data-tip="Reproducir (k)"></button>
@@ -421,7 +415,6 @@ font:400 34px/1.15 Shrikhand,Georgia,serif;letter-spacing:0;color:#121215;
     <div id="tlWrap">
       <div id="legend"></div>
       <div id="lanesBox"><div id="lanes"></div><div id="ph"></div></div>
-      <div id="react" class="flex flex-wrap justify-center gap-1.5"></div>
       <div id="tcFila" class="flex items-center gap-2"><span id="tcIn"><span id="tc">00:00:00:00</span><span id="tcTot"></span></span><div id="atentoRv" hidden></div></div>
     </div>
     <div id="loopBar" hidden class="mt-2 flex items-center gap-3 rounded-md bg-brand px-3 py-2 text-sm text-white"><span class="text-base">↻</span><span>Repitiendo <b id="loopTxt" class="font-mono"></b> en loop</span><button id="loopStop" class="ml-auto rounded bg-white/20 px-2.5 py-1 text-xs font-medium hover:bg-white/30">Detener</button></div>
@@ -529,7 +522,7 @@ font:400 34px/1.15 Shrikhand,Georgia,serif;letter-spacing:0;color:#121215;
 const VID="{{VID}}", $=s=>document.querySelector(s), v=$("#v"), tok=localStorage.getItem("felia_token")||"";
 const fmt=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,"0")}`;
 const toast=(t,durationMs=2500)=>{const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),durationMs)};
-const EMOJIS=["👍","❤️","😂","🔥","👏","🤯"], PALETTE=["#8B5CF6","#F97316","#0EA5E9","#EC4899","#EAB308","#14B8A6","#EF4444","#6366F1"];
+const PALETTE=["#8B5CF6","#F97316","#0EA5E9","#EC4899","#EAB308","#14B8A6","#EF4444","#6366F1"];
 let meta={}, FPS=30, sel=null, tool=null;
 // video settings (chosen by the owner): visible transcript, open comments, download. When missing, everything is allowed.
 function shareSettings(){const a=meta.ajustes||{};return{tx:a.tx!==false,com:a.com!==false,dl:a.dl!==false}}
@@ -653,8 +646,7 @@ function marks(){const d=dur();if(!d)return;const all=(meta.comments||[]).filter
     if(markClass==="bm-rng")e.style.width=Math.max(0.6,((c.out??c.t)-c.t)/d*100)+"%";if(alpha)e.style.opacity=alpha;return e};
   all.forEach(c=>{const e=makeMarker(c,c.out!=null?"bm-rng":"bm-pin",c.color||"#f1f0f7");e.title=`${c.name}: ${c.text||"(dibujo)"}`;e.setAttribute("aria-label",e.title);
     e.addEventListener("pointerdown",ev=>ev.stopPropagation());e.onclick=ev=>{ev.stopPropagation();go(c)};barMarkers.appendChild(e)});
-  if(draft.tin!=null){const e=makeMarker({t:draft.tin,out:draft.tout??draft.tin},"bm-rng",myColor(),.55);e.tabIndex=-1;e.style.pointerEvents="none";barMarkers.appendChild(e)}
-  const markersBox=$("#marks");markersBox.innerHTML="";(meta.rx||[]).forEach(r=>{const s=document.createElement("span");s.className="mk";s.textContent=r.e;s.style.left=Math.min(100,r.t/d*100)+"%";s.onclick=()=>{v.currentTime=r.t};markersBox.appendChild(s)})}
+  if(draft.tin!=null){const e=makeMarker({t:draft.tin,out:draft.tout??draft.tin},"bm-rng",myColor(),.55);e.tabIndex=-1;e.style.pointerEvents="none";barMarkers.appendChild(e)}}
 $("#lanesBox").onclick=e=>{const r=e.currentTarget.getBoundingClientRect(),d=dur();if(d){uncover();v.currentTime=(e.clientX-r.left)/r.width*d}};
 const go=c=>{sel=c.id;uncover();v.pause();v.currentTime=c.t;setTimeout(paint,80);document.querySelector(`.card[data-id="${c.id}"]`)?.scrollIntoView({block:"nearest",behavior:"smooth"})};
 v.addEventListener("timeupdate",()=>{const d=dur();$("#ph").style.left=(d?v.currentTime/d*100:0)+"%";$("#tc").textContent=timecode(v.currentTime);if(draft.tin==null)$("#at").textContent=timecode(v.currentTime);paint();txHi()});
@@ -795,7 +787,6 @@ $("#cancelEd").onclick=()=>{endEdit();$("#txt").value="";draft.draw=[];draft.pin
 
 // ---------- list, threads and status ----------
 function render(){setTimeout(marks,0);
-  $("#react").innerHTML="";EMOJIS.forEach(e=>{const b=document.createElement("button");b.className="flex items-center gap-1 rounded-full border border-line bg-white px-2.5 py-1 text-[15px] transition hover:border-ink";b.innerHTML=`<span>${e}</span>${meta.reactions?.[e]?`<span class="font-mono text-xs text-ink-soft">${meta.reactions[e]}</span>`:""}`;b.onclick=()=>react(e);$("#react").appendChild(b)});
   const all=meta.comments||[];
   const c=all.filter(passes).sort((a,b)=>a.t-b.t),open=all.filter(x=>!x.resolved).length,pendingLabel=`${open} pendiente${open===1?"":"s"}`;
   $("#nCom").textContent=all.length||"";$("#toN").textContent=all.length?(open?pendingLabel:"todo resuelto"):"";
@@ -885,8 +876,6 @@ $("#tx").addEventListener("mouseenter",()=>txHover=true);$("#tx").addEventListen
 $("#txCopy").onclick=()=>{navigator.clipboard.writeText(sentences(meta.tx.segments).map(r=>r.t).join(" ")||meta.tx.text);toast("Transcripción copiada")};
 $("#txGo").onclick=async()=>{const r=await fetch(`/api/transcribe/${VID}`,{method:"POST",headers:{authorization:"Bearer "+tok}});const d=await r.json();if(!r.ok)return toast(d.error||"No se pudo");meta.tx={status:"working"};renderTx()};
 
-async function react(e){const r=await fetch(`/api/react/${VID}`,{method:"POST",body:JSON.stringify({e,t:v.currentTime})});meta=await r.json();render();
-  const s=document.createElement("span");s.className="rx";s.textContent=e;s.style.left=(20+Math.random()*60)+"%";s.style.bottom="60px";$("#stage").appendChild(s);setTimeout(()=>s.remove(),1700)}
 $("#copy").onclick=()=>{navigator.clipboard.writeText(location.origin+location.pathname);toast("Link copiado")};
 $("#dl").onclick=()=>location.href=`/raw/${VID}?download=1`;
 let counted=false;v.onplay=()=>{if(!counted){counted=true;fetch(`/api/view/${VID}`,{method:"POST"})}};

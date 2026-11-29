@@ -6,12 +6,22 @@ const ok = id => /^[a-f0-9]{10}$/.test(id || "");
 // and with the 10 ms limit of the free plan the server cut off with «error code: 1102» (09/11/2026). ISO dates sort fine as text.
 const newestFirst = (a, b) => { const x = String(a.created), y = String(b.created); return x < y ? 1 : x > y ? -1 : 0; };
 
+/**
+ * A video's meta as saved, brought up to date: 'pendiente' was renamed to 'revisar', and the reactions (`reactions`,
+ * `rx`) were removed from Felia on 29/11/2026; the old ones stay in the file until it is saved again, never returned.
+ */
+function fromStorage(m) {
+  if (m.status === "pendiente") m.status = "revisar";
+  delete m.reactions;
+  delete m.rx;
+  return m;
+}
 async function getMeta(env, vid) {
   const o = await env.VIDEOS.get(`m/${vid}.json`);
-  if (o) { const m = await o.json(); if (m.status === "pendiente") m.status = "revisar"; return m; }   // 'pendiente' was renamed to 'revisar'
+  if (o) return fromStorage(await o.json());
   const h = await env.VIDEOS.head(`v/${vid}`);  // old videos without meta
   if (!h || h.customMetadata?.oculto === "1") return null;   // hidden upload (slides, plates): not a library video
-  return { vid, title: h.customMetadata?.title || "Video", created: h.customMetadata?.created || h.uploaded, views: 0, comments: [], reactions: {} };
+  return { vid, title: h.customMetadata?.title || "Video", created: h.customMetadata?.created || h.uploaded, views: 0, comments: [] };
 }
 const putMeta = (env, m) => env.VIDEOS.put(`m/${m.vid}.json`, JSON.stringify(m), { httpMetadata: { contentType: "application/json" } });
 /**
@@ -28,7 +38,7 @@ async function editMeta(env, vid, change) {
   for (let attempt = 0; attempt < 12; attempt++) {
     const o = await env.VIDEOS.get(storageKey);
     let m, putCondition;
-    if (o) { m = await o.json(); if (m.status === "pendiente") m.status = "revisar"; putCondition = { etagMatches: o.etag }; }
+    if (o) { m = fromStorage(await o.json()); putCondition = { etagMatches: o.etag }; }
     else { m = await getMeta(env, vid); if (!m) return null; putCondition = { etagDoesNotMatch: "*" }; }   // old videos without meta: it gets created
     const r = await change(m);
     if (r === false) return m;
@@ -71,7 +81,7 @@ const cleanCheck = b => {
 
 // ---- library summary: i/resumen.json = {vid: {etag, fila}}. Listing m/ brings each file's etag, so only what changed is read
 // and the library comes from one read instead of one per video. Since it compares etags, it also sees what scripts upload straight to R2. ----
-const videoRow = m => ({ vid: m.vid, title: m.title, cam: !!(m.cam || m.camIn), author: m.author || OWNER_NAME, created: m.created, duration: m.duration, views: m.views, comments: (m.comments || []).length, status: m.status || null, reactions: Object.values(m.reactions || {}).reduce((x, y) => x + y, 0), folder: m.folder || null, pinnedAt: m.pinnedAt || null, w: m.w || null, h: m.h || null, code: m.code || null, iter: m.iter || null, skill: m.skill || null, papelera: m.papelera || null });
+const videoRow = m => ({ vid: m.vid, title: m.title, cam: !!(m.cam || m.camIn), author: m.author || OWNER_NAME, created: m.created, duration: m.duration, views: m.views, comments: (m.comments || []).length, status: m.status || null, folder: m.folder || null, pinnedAt: m.pinnedAt || null, w: m.w || null, h: m.h || null, code: m.code || null, iter: m.iter || null, skill: m.skill || null, papelera: m.papelera || null });
 async function listObjects(env, prefix) {
   const objs = []; let cur;
   do { const l = await env.VIDEOS.list({ prefix, cursor: cur, include: ["httpMetadata", "customMetadata"] }); objs.push(...l.objects); cur = l.truncated ? l.cursor : null; } while (cur);   // with the file type (loose images are not read one by one) and the hidden-upload mark
@@ -80,6 +90,7 @@ async function listObjects(env, prefix) {
 async function librarySummary(env) {
   const [metaObjects, cachedSummary] = await Promise.all([listObjects(env, "m/"), env.VIDEOS.get("i/resumen.json").then(o => o ? o.json() : {}).catch(() => ({}))]);
   const nextSummary = {}, staleEntries = []; let legacyRowBudget = 30;   // 21-11: rows saved before the skill was added are re-read 30 per request (all together would exceed the CPU limit)
+  for (const cached of Object.values(cachedSummary)) delete cached.fila?.reactions;   // rows saved while the library still counted reactions (removed 29/11/2026)
   for (const o of metaObjects) {
     const x = /^m\/([a-f0-9]{10})\.json$/.exec(o.key); if (!x) continue;
     if (cachedSummary[x[1]] && cachedSummary[x[1]].etag === o.etag && ("skill" in cachedSummary[x[1]].fila || legacyRowBudget-- <= 0)) nextSummary[x[1]] = cachedSummary[x[1]]; else staleEntries.push([x[1], o.etag]);
@@ -1052,7 +1063,7 @@ export default {
       // cam = camera in a separate file (old videos); camIn = camera already merged into the video
       await putMeta(env, { vid, title: title || "Video", created: new Date().toISOString(), duration: duration || 0, type, cam: !!cam, camSize: camSize || "M", camIn: !!camIn,
         ...(w > 0 && h > 0 ? { w: Math.round(w), h: Math.round(h) } : {}), ...(fps > 0 ? { fps: Math.round(fps) } : {}), folder: inFolder,
-        author: user.name, authorEmail: user.email, views: 0, comments: [], reactions: {} });
+        author: user.name, authorEmail: user.email, views: 0, comments: [] });
       return json({ vid });
     }
     if (p === "/api/upload/open" && req.method === "POST") {
@@ -1275,7 +1286,7 @@ export default {
       if (!authed) return need(); const cid = url.searchParams.get("cid");
       return editMetaRoute(env, seg[3], m => { const previousValue = (m.comments || []).length; m.comments = (m.comments || []).filter(x => x.id !== cid); if (m.comments.length === previousValue) return false; });
     }
-    if (["view", "comment", "react"].includes(seg[2]) && ok(seg[3]) && req.method === "POST") {
+    if (["view", "comment"].includes(seg[2]) && ok(seg[3]) && req.method === "POST") {
       const b = seg[2] === "view" ? {} : await req.json().catch(() => ({}));
       return editMetaRoute(env, seg[3], m => {
       if (seg[2] === "view") m.views = (m.views || 0) + 1;
@@ -1286,7 +1297,6 @@ export default {
         const t = Math.max(0, +b.t || 0), out = b.out != null && +b.out > t ? +b.out : null;
         (m.comments ||= []).push({ id: crypto.randomUUID().slice(0, 8), name: String(b.name).slice(0, 60), color: colorFor(m, b.name), text: String(b.text || "").slice(0, 4000), t, out, draw, pin, verdict: cleanVerdict(b.verdict), replies: [], resolved: false, at: new Date().toISOString() });
       }
-      if (seg[2] === "react") { const e = String(b.e || "").slice(0, 8); if (e) { (m.reactions ||= {})[e] = (m.reactions[e] || 0) + 1; (m.rx ||= []).push({ e, t: Math.max(0, +b.t || 0) }); } }
       });
     }
     // ---- files ----
