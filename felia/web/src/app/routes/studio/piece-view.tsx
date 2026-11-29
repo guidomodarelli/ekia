@@ -387,7 +387,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
                   key={number}
                   value={String(number)}
                   aria-label={`Placa ${number}`}
-                  className="h-auto w-[74px] rounded-[10px] border-2 border-transparent p-0 after:hidden data-[state=active]:border-ink"
+                  className="h-auto w-[74px] rounded-[10px] border-2 border-transparent p-0 after:hidden data-active:border-ink"
                   style={{ aspectRatio }}
                 >
                   <SlideMedia

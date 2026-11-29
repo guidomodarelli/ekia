@@ -7,6 +7,7 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Tabs, TabsList, TabsTrigger } from "../../../ui/tabs.tsx";
+import { useRaisedNotices } from "../../../ui/toaster.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
 import { PieceView } from "./piece-view.tsx";
 import { StudioHome } from "./studio-home.tsx";
@@ -48,11 +49,7 @@ function StudioHeader({ mode, onChoose }: { mode: StudioMode; onChoose: (mode: S
       >
         <TabsList aria-label="Qué hacés" className="w-auto gap-5 border-b-0 max-[560px]:w-full">
           {TABS.map((tab) => (
-            <TabsTrigger
-              key={tab.mode}
-              value={tab.mode}
-              className="h-10 gap-2 data-[state=active]:text-ink data-[state=active]:after:opacity-100 max-[560px]:flex-1"
-            >
+            <TabsTrigger key={tab.mode} value={tab.mode} className="h-10 gap-2 max-[560px]:flex-1">
               <KindDot kind={tab.mode} />
               {tab.label}
             </TabsTrigger>
@@ -71,6 +68,8 @@ function StudioHeader({ mode, onChoose }: { mode: StudioMode; onChoose: (mode: S
 export function StudioPage() {
   const hash = useLocation({ select: (location) => location.hash });
   const navigate = useNavigate();
+  // Both views keep a bar at the bottom (the idea box, the piece's buttons): the notices go above it.
+  useRaisedNotices(true);
   const view = parseStudioHash(hash);
   const pieceId = view.view === "piece" ? view.id : null;
   const [mode, setModeState] = useState<StudioMode>(readMode);

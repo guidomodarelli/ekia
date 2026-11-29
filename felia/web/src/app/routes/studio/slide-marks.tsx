@@ -261,7 +261,7 @@ export function MarksToolbar({ marks }: { marks: SlideMarks }) {
           </Tooltip>
         ))}
       </span>
-      <Separator orientation="vertical" className="mx-0.5 h-5" />
+      <Separator orientation="vertical" className="mx-0.5 h-5 data-vertical:self-center" />
       <span className="flex gap-0.5">
         {MARK_COLORS.map((swatch) => (
           <Tooltip key={swatch.color} label={swatch.label}>
@@ -282,7 +282,7 @@ export function MarksToolbar({ marks }: { marks: SlideMarks }) {
           </Tooltip>
         ))}
       </span>
-      <Separator orientation="vertical" className="mx-0.5 h-5" />
+      <Separator orientation="vertical" className="mx-0.5 h-5 data-vertical:self-center" />
       <Tooltip label="Deshacer (⌘Z)">
         <Button
           variant="ghost"

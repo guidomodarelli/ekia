@@ -63,7 +63,7 @@ export function ChoiceGroup<Value extends string>({
               value={option.value}
               aria-labelledby={titleId}
               aria-describedby={option.description ? descriptionId : undefined}
-              className="sr-only"
+              className="sr-only absolute size-px"
             />
             <b
               id={titleId}
