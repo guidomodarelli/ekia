@@ -75,20 +75,20 @@
   .spd svg{width:15px;height:15px}
   .spd-btn{position:relative;display:flex;align-items:center;justify-content:center;min-width:38px;height:38px;padding:0 8px;border:0;border-radius:19px;background:transparent;color:#fff;font:700 13px 'Bricolage Grotesque',system-ui,sans-serif;cursor:pointer;opacity:.92}
   .spd-btn:hover{opacity:1}.spd-btn svg{display:none}
-  .spd-pop{position:absolute;right:0;bottom:calc(100% + 10px);z-index:9;display:flex;flex-direction:column;min-width:170px;padding:8px 0;border-radius:12px;background:rgba(28,28,28,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 10px 30px rgba(0,0,0,.45);opacity:0;pointer-events:none;transform:translateY(6px);transition:opacity .15s,transform .15s}
-  .spd-pop::before{content:"Velocidad";padding:4px 16px 8px;font:600 12px 'Bricolage Grotesque',system-ui,sans-serif;color:rgba(255,255,255,.6)}
+  .spd-pop{position:absolute;left:50%;right:auto;bottom:calc(100% + 10px);z-index:9;display:flex;flex-direction:column;width:max-content;min-width:96px;padding:8px 0;border-radius:12px;background:rgba(28,28,28,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 10px 30px rgba(0,0,0,.45);opacity:0;pointer-events:none;transform:translate(calc(-50% + var(--corrimiento,0px)),6px);transition:opacity .15s,transform .15s}
+  .spd-pop::before{content:"Velocidad";padding:4px 14px 8px;text-align:center;font:600 12px 'Bricolage Grotesque',system-ui,sans-serif;color:rgba(255,255,255,.6)}
   .spd-pop::after{content:"";position:absolute;left:0;right:0;top:100%;height:14px}
-  .spd.open .spd-pop{opacity:1;pointer-events:auto;transform:none}
-  @media (hover:hover){.spd:hover .spd-pop{opacity:1;pointer-events:auto;transform:none}}
+  .spd.open .spd-pop{opacity:1;pointer-events:auto;transform:translate(calc(-50% + var(--corrimiento,0px)),0)}
+  @media (hover:hover){.spd:hover .spd-pop{opacity:1;pointer-events:auto;transform:translate(calc(-50% + var(--corrimiento,0px)),0)}}
   .spd-row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:1px}
   .spd-pop .spd-row{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:0}
   .spd-opt{border:0;background:none;color:rgba(255,255,255,.55);font:500 13px 'Bricolage Grotesque',system-ui,sans-serif;padding:6px 7px;border-radius:8px;cursor:pointer;transition:color .12s,background .12s}
   .spd-opt:hover{color:#fff;background:rgba(255,255,255,.08)}
   .spd-opt.on{color:#fff;font-weight:700;font-size:16px}
-  .spd-pop .spd-opt{position:relative;display:block;width:100%;padding:8px 16px 8px 40px;border-radius:0;color:#fff;font-size:14px;text-align:left}
+  .spd-pop .spd-opt{position:relative;display:block;width:100%;padding:7px 18px 7px 34px;border-radius:0;color:#fff;font-size:14px;text-align:left}
   .spd-pop .spd-opt:hover{background:rgba(255,255,255,.1)}
   .spd-pop .spd-opt.on{font-size:14px}
-  .spd-pop .spd-opt.on::before{content:"";position:absolute;left:17px;top:50%;width:11px;height:5px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:translateY(-75%) rotate(-45deg)}
+  .spd-pop .spd-opt.on::before{content:"";position:absolute;left:14px;top:50%;width:11px;height:5px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:translateY(-75%) rotate(-45deg)}
   .spd-save{font:600 13px 'Bricolage Grotesque',system-ui,sans-serif;color:#fff;text-align:center;padding:5px 6px 2px;white-space:nowrap}
   .spd-pop .spd-save{margin:6px 12px 2px;padding:8px 4px 2px;border-top:1px solid rgba(255,255,255,.12);font-size:12px;color:rgba(255,255,255,.8);text-align:left}
   .spd-save s{color:rgba(255,255,255,.4);font-weight:500;margin-right:6px}
@@ -1023,11 +1023,13 @@ function spdPaint(){const d=dur(),cur=shDir?SH[shLvl]:rate,back=shDir===-1;docum
   // a 1× la duración ya está en los controles: solo se muestra cuando la velocidad la cambia
   const s=el.querySelector(".spd-save");if(s){s.hidden=!d||rate===1;s.innerHTML=!d||rate===1?"":`<s>${durTxt(d)}</s>Dura ${durTxt(d/rate)}`}})}
 spdBuild($("#spdBar"),false);spdBuild($("#spdCov"),true);spdPaint();
-// el menú de velocidad sale pegado al botón (mismo borde derecho) y nunca se corre: si no entra a lo ancho del video
-// (un reel vertical es angosto), las velocidades bajan a una segunda fila en vez de desplazar el menú
+// el menú de velocidad sale centrado sobre el botón; si cerca del borde no entra, se corre lo justo para no salirse del video
 const MARGEN_MENU_PX=8;
-function fitPop(){const pop=$("#spdBar .spd-pop"),btn=$("#spdBar .spd-btn");if(!pop||!btn)return;pop.style.right="0";
-  const pr=$("#pl").getBoundingClientRect(),br=btn.getBoundingClientRect();pop.style.maxWidth=Math.max(140,br.right-pr.left-MARGEN_MENU_PX)+"px"}
+function fitPop(){const pop=$("#spdBar .spd-pop"),btn=$("#spdBar .spd-btn");if(!pop||!btn)return;
+  const pr=$("#pl").getBoundingClientRect(),br=btn.getBoundingClientRect(),ancho=pop.offsetWidth,centro=br.left+br.width/2;
+  const izquierda=centro-ancho/2,derecha=centro+ancho/2;let corrimiento=0;
+  if(derecha>pr.right-MARGEN_MENU_PX)corrimiento=pr.right-MARGEN_MENU_PX-derecha;else if(izquierda<pr.left+MARGEN_MENU_PX)corrimiento=pr.left+MARGEN_MENU_PX-izquierda;
+  pop.style.setProperty("--corrimiento",Math.round(corrimiento)+"px")}
 $("#spdBar").addEventListener("mouseenter",fitPop);$("#spdBar").addEventListener("click",()=>setTimeout(fitPop,0));addEventListener("resize",fitPop);
 // verticales (reels, carruseles): el reproductor toma la forma del video, hasta el 78 % del alto de la pantalla
 v.addEventListener("loadedmetadata",fitPlayer);v.addEventListener("resize",fitPlayer);addEventListener("resize",fitPlayer);
