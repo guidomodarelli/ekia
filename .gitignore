@@ -37,6 +37,8 @@ __pycache__/
 #    Las fuentes están en felia/web; felia/dist lo arma `vite build` y no se sube, como felia/node_modules.
 /felia/*
 !/felia/web/
+# lo que @cloudflare/vite-plugin deja en web/ al compilar (una redirección para `wrangler deploy`, que no se usa)
+/felia/web/.wrangler/
 !/felia/tests/
 !/felia/vite-plugins/
 !/felia/package.json

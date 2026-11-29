@@ -1,70 +1,56 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import type { Plugin } from "vite";
+import type { Plugin, Rolldown } from "vite";
 
-/** The file the build writes next to `_worker.js`; the server imports it and answers it on `GET /api/server-build`. */
+/** The file the build writes next to the compiled server (`dist/felia/`); `felia.py build` reads the id it expects. */
 export const SERVER_BUILD_FILE = "server-build.json";
-const WORKER_FILE = "_worker.js";
-/** `import X from "./file"` at the start of a line: the relative files wrangler bundles with the server. */
-const RELATIVE_IMPORT = /^\s*import\s+(?:[^"';]*?\s+from\s+)?["'](\.\/[^"']+)["']/gm;
+/** The global the server answers in `GET /api/server-build` (`web/src/server/build-id.d.ts`). */
+export const SERVER_BUILD_GLOBAL = "FELIA_SERVER_BUILD";
+/** What the global holds in `vite` (dev): the server reloads by itself, nobody waits for an id. */
+export const DEV_SERVER_BUILD = "dev";
+/** 64 characters, like the sha256 that replaces it: the source map stays aligned. */
+const PLACEHOLDER = "felia-server-build-placeholder-".padEnd(64, "0");
 
 /**
- * The relative files `file` imports (and those they import), inside `folder`, never `server-build.json` itself.
+ * Which server a build has: the sha256 of the compiled server's chunks (with the placeholder, in a fixed order).
  *
- * @param folder the folder of `_worker.js` (`web/public`).
- * @param file the file to read, relative to `folder`.
- * @param found the files already found (also the result).
- * @returns `found`, in the order they were found.
- */
-function serverFiles(folder: string, file: string, found: string[] = []): string[] {
-  found.push(file);
-  if (!file.endsWith(".js")) return found;
-  const source = readFileSync(path.join(folder, file), "utf8");
-  for (const [, relative = ""] of source.matchAll(RELATIVE_IMPORT)) {
-    const imported = path.posix.normalize(relative);
-    if (imported !== SERVER_BUILD_FILE && !found.includes(imported)) serverFiles(folder, imported, found);
-  }
-  return found;
-}
-
-/**
- * Which server a build has: a hash of `_worker.js` and every file it imports (what wrangler bundles and watches).
+ * It changes exactly when the compiled server changes, so `felia.py build` knows, by asking the running Felia, when the
+ * new server is the one answering (`tools/felia_build.py`).
  *
- * It changes exactly when wrangler has to rebuild the server, so `felia.py build` knows, by asking the running Felia,
- * when the new server is the one answering (`tools/felia_build.py`).
- *
- * @param publicDir the folder with `_worker.js` (`web/public`).
+ * @param chunks the server's chunks: name and code.
  * @returns the sha256, in hex.
  */
-export function serverBuildId(publicDir: string): string {
+export function serverBuildId(chunks: { fileName: string; code: string }[]): string {
   const hash = createHash("sha256");
-  const files = serverFiles(publicDir, WORKER_FILE);
-  files.sort(); // the same id whatever the order of the imports
-  for (const file of files) {
-    hash.update(`${file}\0`);
-    hash.update(readFileSync(path.join(publicDir, file)));
-    hash.update("\0");
+  for (const chunk of [...chunks].sort((first, second) => (first.fileName < second.fileName ? -1 : 1))) {
+    hash.update(`${chunk.fileName}\0${chunk.code}\0`);
   }
   return hash.digest("hex");
 }
 
 /**
- * Writes `server-build.json` (`{ "id": serverBuildId }`) next to `_worker.js` in the output of `vite build`.
+ * Gives the compiled server its id: `FELIA_SERVER_BUILD` is replaced by {@link serverBuildId} of its own code, and
+ * `server-build.json` (`{ "id": … }`) goes next to it.
  *
- * @param publicDir the folder with `_worker.js` (`web/public`).
- * @returns the Vite plugin (only for `vite build`).
+ * @param serverEnvironment the name of the server's Vite environment (`felia`: the Worker's name).
+ * @returns the Vite plugin.
  */
-export function serverBuild(publicDir: string): Plugin {
+export function serverBuild(serverEnvironment: string): Plugin {
   return {
     name: "felia:server-build",
-    apply: "build",
-    generateBundle() {
-      this.emitFile({
-        type: "asset",
-        fileName: SERVER_BUILD_FILE,
-        source: `${JSON.stringify({ id: serverBuildId(publicDir) })}\n`,
-      });
+    config: (_config, { command }) => ({
+      define: { [SERVER_BUILD_GLOBAL]: JSON.stringify(command === "build" ? PLACEHOLDER : DEV_SERVER_BUILD) },
+    }),
+    applyToEnvironment: (environment) => environment.name === serverEnvironment,
+    generateBundle(_options, bundle) {
+      const chunks = Object.values(bundle).filter((file): file is Rolldown.OutputChunk => file.type === "chunk");
+      const withId = chunks.filter((chunk) => chunk.code.includes(PLACEHOLDER));
+      if (withId.length === 0)
+        this.error(
+          `felia:server-build: el servidor compilado no usa ${SERVER_BUILD_GLOBAL} (revisá web/src/server/routes/session.ts)`,
+        );
+      const id = serverBuildId(chunks);
+      for (const chunk of withId) chunk.code = chunk.code.replaceAll(PLACEHOLDER, id);
+      this.emitFile({ type: "asset", fileName: SERVER_BUILD_FILE, source: `${JSON.stringify({ id })}\n` });
     },
   };
 }
