@@ -84,18 +84,27 @@ export function bottomAboveBars(doc: Document, dock: AttentiveDock): number | nu
 const PAGE_CONTROLS =
   "a[href],button,input,select,textarea,label,summary,[role=button],[role=switch],[tabindex]:not([tabindex='-1'])";
 
-/** Whether the closed button, at this size, covers a control of the page where it is now. */
+/**
+ * Whether the closed button, at this size, covers a control of the page where it is now: a control whose box overlaps
+ * the button's and that is really there under it (not clipped by a list that scrolled it away). It compares boxes
+ * instead of sampling a few points, which missed short controls between the points (the people's legend under the
+ * video, 29/11/2026).
+ */
 function coversControlsAt(doc: Document, dock: AttentiveDock, toggle: HTMLElement, size: DockSize): boolean {
   dock.setSize(size);
-  const rect = toggle.getBoundingClientRect();
-  let covers = false;
-  for (const x of [rect.left + 2, rect.left + rect.width / 3, rect.left + (rect.width * 2) / 3, rect.right - 2])
-    for (const y of [rect.top + 2, rect.top + rect.height / 2, rect.bottom - 2])
-      covers ||= doc.elementsFromPoint(x, y).some((element) => {
-        const control = element.closest(PAGE_CONTROLS);
-        return !!control && !dock.root.contains(control);
-      });
-  return covers;
+  const area = toggle.getBoundingClientRect();
+  for (const control of doc.querySelectorAll<HTMLElement>(PAGE_CONTROLS)) {
+    if (dock.root.contains(control)) continue;
+    const box = control.getBoundingClientRect();
+    const left = Math.max(box.left, area.left);
+    const right = Math.min(box.right, area.right);
+    const top = Math.max(box.top, area.top);
+    const bottom = Math.min(box.bottom, area.bottom);
+    if (right <= left || bottom <= top) continue;
+    const under = doc.elementsFromPoint((left + right) / 2, (top + bottom) / 2);
+    if (under.some((element) => control.contains(element))) return true;
+  }
+  return false;
 }
 
 /**
