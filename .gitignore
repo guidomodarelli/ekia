@@ -18,6 +18,8 @@
 !/.gitignore
 !/.gitattributes
 !/README.md
+!/AGENTS.md
+!/CLAUDE.md
 !/brand/
 !/herramientas/
 !/felia/
