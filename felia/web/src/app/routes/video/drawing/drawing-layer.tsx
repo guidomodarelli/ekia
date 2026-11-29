@@ -32,7 +32,13 @@ export function isCommentActive(comment: VideoComment, seconds: number, selected
   return Math.abs(seconds - comment.t) < MOMENT_WINDOW_SECONDS || selectedPaused;
 }
 
-function ShapeElement(props: { part: ShapePart }): JSX.Element {
+/**
+ * One SVG element of a shape (the Studio's marks draw with it too).
+ *
+ * @param props the element's tag, attributes and text.
+ * @returns the element.
+ */
+export function ShapeElement(props: { part: ShapePart }): JSX.Element {
   return (
     <Switch>
       <Match when={props.part.tag === "polyline"}>

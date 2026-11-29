@@ -9,6 +9,7 @@ Run with the kit's Python, from tools/: ../python/Scripts/python.exe -m pytest
 import concurrent.futures
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -151,7 +152,7 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("javascript", content_type)
         self.assertNotRegex(common_script, r"(?m)^\s*(import|export)\b")   # a classic script, it runs before the inline ones
-        for route in ("/", "/preproduction", "/scale", "/studio"):
+        for route in ("/", "/preproduction", "/scale"):
             with self.subTest(route=route):
                 status, _, page = self.server.fetch_text(route)
                 self.assertEqual(status, 200)
@@ -269,7 +270,7 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertIn("javascript", content_type)
         self.assertIn("La app de Felia anda", script)
 
-        for route in ("/scale", "/preproduction", "/studio"):
+        for route in ("/scale", "/preproduction"):
             with self.subTest(old_page=route):
                 status, _, page = self.server.fetch_text(route)
                 self.assertEqual(status, 200)
@@ -280,6 +281,95 @@ class FeliaPromisesTests(unittest.TestCase):
         status, _, page = self.server.fetch_text("/prueba-app/no-esta-en-la-lista")
         self.assertEqual(status, 404)
         self.assertIn("Esta página no existe", page)
+
+    def upload_hidden_image(self):
+        """A slide or capture the way the Studio uploads it: hidden (`oculto=1`), so the library does not list it."""
+        capture = os.urandom(5).hex()
+        status, opened = self.server.request("POST", f"/api/upload/open?vid={capture}&type=image%2Fjpeg&oculto=1", {})
+        self.assertEqual(status, 200, opened)
+        request = urllib.request.Request(f"http://127.0.0.1:{self.server.port}/api/upload/part?vid={capture}"
+                                         f"&uploadId={opened['uploadId']}&n=1", data=b"\xff\xd8 no es una foto",
+                                         method="PUT", headers={"content-type": "image/jpeg"})
+        with urllib.request.urlopen(request, timeout=30) as response:
+            part = json.loads(response.read())
+        status, body = self.server.request("POST", "/api/upload/finish", {"vid": capture, "uploadId": opened["uploadId"],
+                                                                          "parts": [part], "kind": "v"})
+        self.assertEqual(status, 200, body)
+        return capture
+
+    def test_the_studio_is_the_solid_app_and_its_calls_reach_felia(self):
+        """The Studio (`/studio`; a piece keeps the old `#/pieza/<id>` address) is served by the Solid app and its old
+        page and scripts are gone. The calls the page makes (web/src/app/api/queries/studio.ts), with the same paths
+        and bodies, reach the real server: list the pieces, comment a slide with a mark, change the status (with
+        «hacer_de_nuevo»), delete the comment and go back to an older version; a wrong status and a missing piece
+        answer the message the page shows."""
+        status, content_type, page = self.server.fetch_text("/studio")
+        self.assertEqual((status, content_type.split(";")[0]), (200, "text/html"), page[:300])
+        self.assertIn('src="/felia-app/felia-app.js"', page, "ERROR: /studio no sirve la app Solid. POR QUÉ: el Estudio "
+                      "se migró a la app. CÓMO: sumá /studio a felia/web/public/app-routes.json.")
+        self.assertIn("<title>Estudio | Felia</title>", page)
+        self.assertNotIn("/claude-atento.js", page)
+        for removed in ("/studio.html", "/est-kit.js", "/est-marcas.js", "/est.css"):
+            with self.subTest(removed=removed):
+                status, removed_type, _ = self.server.fetch_text(removed)
+                self.assertFalse(status == 200 and re.search(r"html|javascript|css", removed_type),
+                                 f"ERROR: {removed} se sigue sirviendo ({removed_type}). POR QUÉ: el Estudio viejo se "
+                                 "borró al migrarlo a la app. CÓMO: borralo de felia/web.")
+        _, _, bundle = self.server.fetch_text("/felia-app/felia-app.js")
+        for text in ("¿Qué carrusel hacemos?", "Guardar comentario", "Volver a Revisar"):
+            self.assertIn(text, bundle, f"ERROR: la app compilada no trae «{text}». CÓMO: revisá web/src/app/routes/studio.")
+
+        slides = [self.upload_hidden_image(), self.upload_hidden_image()]
+        _, library = self.server.request("GET", "/api/videos")
+        self.assertFalse({row["vid"] for row in library} & set(slides), "ERROR: las placas del Estudio aparecen en la "
+                         "biblioteca. POR QUÉ: se suben ocultas. CÓMO: revisá oculto=1 en /api/upload/open.")
+        status, created = self.server.request("POST", "/api/est/piezas", {"pieza": {
+            "tipo": "carrusel", "titulo": "Carrusel de la prueba", "fecha": "2026-11-29",
+            "placas": [{"archivo": slide, "mime": "image/jpeg"} for slide in slides]}})
+        self.assertEqual(status, 200, created)
+        eid = created["pieza"]["id"]
+        status, listing = self.server.request("GET", "/api/est/piezas")
+        self.assertEqual(status, 200, listing)
+        row = next(piece for piece in listing["piezas"] if piece["id"] == eid)
+        self.assertEqual((row["tipo"], row["estado"], row["version"], row["n"], row["portada"]),
+                         ("carrusel", "revisar", 1, 2, slides[0]))
+
+        mark = {"tool": "text", "color": "#EF4444", "x1": 0.25, "y1": 0.5, "x2": 0.25, "y2": 0.5, "text": "más grande"}
+        status, body = self.server.request("POST", f"/api/est/pieza/{eid}/comentario",
+                                           {"placa": 2, "text": "El título, más grande", "draw": [mark], "name": "Guido"})
+        self.assertEqual(status, 200, body)
+        [comment] = body["pieza"]["comentarios"]
+        self.assertEqual((comment["placa"], comment["version"], comment["text"], comment["name"], comment["resuelto"]),
+                         (2, 1, "El título, más grande", "Guido", False))
+        self.assertEqual(comment["draw"], [mark], "ERROR: la marca del comentario no vuelve igual. POR QUÉ: la página "
+                         "la vuelve a dibujar sobre la placa. CÓMO: revisá studioStrokes en _worker.js.")
+        status, body = self.server.request("POST", f"/api/est/pieza/{eid}/comentario",
+                                           {"placa": 1, "text": "", "draw": [], "name": "Guido"})
+        self.assertEqual((status, body.get("error")), (400, "Escribí algo o marcá la placa"), body)
+
+        for change in ("hacer_de_nuevo", "aprobado", "revisar", "rechazado"):
+            with self.subTest(estado=change):
+                status, body = self.server.request("PATCH", f"/api/est/pieza/{eid}", {"estado": change})
+                self.assertEqual((status, body["pieza"]["estado"]), (200, change), body)
+                _, listing = self.server.request("GET", "/api/est/piezas")
+                self.assertEqual(next(piece for piece in listing["piezas"] if piece["id"] == eid)["estado"], change)
+        status, body = self.server.request("PATCH", f"/api/est/pieza/{eid}", {"estado": "listo"})
+        self.assertEqual(status, 400, body)
+        self.assertIn("hacer_de_nuevo", body["error"])
+
+        status, body = self.server.request("DELETE", f"/api/est/pieza/{eid}/comentario?cid={comment['id']}")
+        self.assertEqual((status, body["pieza"]["comentarios"]), (200, []), body)
+
+        status, body = self.server.request("POST", f"/api/est/pieza/{eid}/version",   # what studio.py sends after redoing
+                                           {"placas": [{"archivo": slides[1], "mime": "image/jpeg"}], "cambio": "Una sola placa"})
+        self.assertEqual((status, body["pieza"]["version"], body["pieza"]["estado"]), (200, 2, "revisar"), body)
+        status, body = self.server.request("POST", f"/api/est/pieza/{eid}/volver", {"version": 1})
+        self.assertEqual(status, 200, body)
+        self.assertEqual((body["pieza"]["version"], [slide["archivo"] for slide in body["pieza"]["placas"]]), (3, slides))
+        self.assertEqual(sorted({version["version"] for version in body["pieza"]["versiones"]}), [1, 2, 3])
+
+        status, body = self.server.request("GET", "/api/est/pieza/e0000000000")
+        self.assertEqual((status, body.get("error")), (404, "Esa pieza no existe"), body)
 
     def test_the_library_is_the_solid_app_and_its_actions_reach_felia(self):
         """The library (`/`, with its `?carpeta=` and `?estado=`) is served by the Solid app, the old page and its

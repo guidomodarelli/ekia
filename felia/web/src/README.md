@@ -34,6 +34,13 @@ Convenciones:
 - **`routes/video/`** (`/v/$id`): la página más grande. `state/` (la meta, la reproducción y el comentario en curso,
   compartidos por contexto), `model/` (las reglas puras, con tests en `tests/app/video-model.test.ts`) y una carpeta por
   pieza: `player/`, `drawing/`, `comments/`, `transcript/`, `claude/`, `settings/`, `header/`, `help/`.
+- **`routes/studio/`** (`/studio`): el Estudio. Conserva el hash de la página vieja (`#/` el inicio, `#/pieza/<id>` una
+  pieza, los links que imprimen `studio.py` y `felia.py`): la página lo lee con `useLocation().hash` y navega con
+  `<Link to="/studio" hash=…>`. Las reglas puras en `studio-model.ts` (tests en `tests/app/studio-model.test.ts`), las
+  marcas sobre la placa en `slide-marks.tsx` (dibujan con `shapeParts` del video) y el dictado es `lib/dictation.ts`.
+- **Efectos**: el segundo argumento de `createEffect` devuelve nada o una función de limpieza. Escribilo en bloque si
+  llama algo que devuelve un valor: `scrollTo` de Chromium devuelve una Promise y Solid la toma como limpieza (el setup
+  de Vitest la imita para que un test lo detecte).
 - **Varias URLs, un marco**: una página con subrutas (Lite: `/lite`, `/lite/guiones`, `/lite/v/$id`, `/lite/g/$id`) las
   cuelga de una ruta sin `path` (`createRoute({ id: "lite", component: LiteShell })`) que pone lo que comparten. Cada
   URL va en `app-routes.json`; la ruta sin `path` no.

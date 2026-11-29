@@ -36,7 +36,8 @@ export interface FakeFelia {
 
 /**
  * The routes a test uses: `"GET /api/me"` → answer, or a function of the request when the answer depends on what was
- * sent (a comment that comes back in the video's meta). Anything else gets Felia's own 404 for an unknown route. The
+ * sent (a comment that comes back in the video's meta). A key without query (`"POST /api/upload/open"`) answers that
+ * path with any query the exact key does not cover. Anything else gets Felia's own 404 for an unknown route. The
  * object is read on every request, so a test can change an answer halfway (`routes["GET /api/x"] = …`).
  */
 export type FakeRoutes = Record<string, FakeAnswer | ((request: FakeRequest) => FakeAnswer)>;
@@ -72,7 +73,8 @@ export async function startFakeFelia(routes: FakeRoutes): Promise<FakeFelia> {
       ...(body ? { body, contentType, json: parsedJson(body, contentType) } : {}),
     };
     requests.push(received);
-    const route = routes[`${method} ${path}`];
+    // the exact path first; then the path without its query, for calls whose query carries a fresh id (an upload)
+    const route = routes[`${method} ${path}`] ?? routes[`${method} ${path.split("?")[0]}`];
     const answer = (typeof route === "function" ? route(received) : route) ?? {
       status: 404,
       body: { error: `Ruta desconocida: ${method} ${path}` },

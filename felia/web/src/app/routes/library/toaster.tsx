@@ -18,8 +18,8 @@ interface Toast {
 
 /** What the page calls to show a notice. */
 export interface Toaster {
-  /** Something that went well. */
-  show(text: string): void;
+  /** Something that went well; a long notice can stay longer than the usual 2.6 s. */
+  show(text: string, durationMs?: number): void;
   /** Something that failed: it stays until the person taps it. */
   error(text: string): void;
   /** Something that can be undone, with a «Deshacer» button (replaces the other notices). */
@@ -41,7 +41,7 @@ export function createToaster(): { toaster: Toaster; ToastHost: (props: { raised
     if (lifetimeMs) setTimeout(() => remove(id), lifetimeMs);
   };
   const toaster: Toaster = {
-    show: (text) => add({ text, kind: "info" }, INFO_MS),
+    show: (text, durationMs = INFO_MS) => add({ text, kind: "info" }, durationMs),
     error: (text) => add({ text, kind: "error" }, null),
     undoable: (text, undo) => add({ text, kind: "undo", undo }, UNDO_MS, true),
   };
