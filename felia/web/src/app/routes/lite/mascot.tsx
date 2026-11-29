@@ -2,8 +2,7 @@
  * The loading mascot: the Editar con IA clapperboard (curso/marca/marca.py) in pixels. While something loads it walks in
  * place and opens and closes the clapperboard, like Claude's little mascot.
  */
-import { createSignal, onSettled } from "solid-js";
-import type { JSX } from "@solidjs/web";
+import { useEffect, useState } from "react";
 
 const PIXELS = [
   "..KKWWKKWWKKWWK.",
@@ -65,8 +64,26 @@ const BODY = pixelRuns(1, 10);
 const LEFT_LEG = pixelRuns(10, 12, 0, 8);
 const RIGHT_LEG = pixelRuns(10, 12, 8, 16);
 
-function Runs(props: { runs: PixelRun[] }): JSX.Element {
-  return props.runs.map((run) => <rect x={run.x} y={run.y} width={run.width} height="1" fill={run.fill} />);
+function Runs({ runs }: { runs: PixelRun[] }) {
+  return runs.map((run) => (
+    <rect key={`${run.x}-${run.y}`} x={run.x} y={run.y} width={run.width} height="1" fill={run.fill} />
+  ));
+}
+
+/**
+ * Counts steps while `walking` is true (one every {@link STEP_MS}).
+ *
+ * @param walking whether the mascot walks now.
+ * @returns the step count.
+ */
+function useSteps(walking: boolean): number {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!walking) return;
+    const timer = setInterval(() => setTick((value) => value + 1), STEP_MS);
+    return () => clearInterval(timer);
+  }, [walking]);
+  return tick;
 }
 
 /**
@@ -75,38 +92,36 @@ function Runs(props: { runs: PixelRun[] }): JSX.Element {
  * @param props `walking` while something loads; `opened` (0 to 1) opens the top without walking (pull to refresh).
  * @returns the SVG.
  */
-export function Mascot(props: {
-  walking?: boolean | undefined;
-  opened?: number | undefined;
-  class?: string | undefined;
-}): JSX.Element {
-  const [tick, setTick] = createSignal(0);
-  onSettled(() => {
-    const timer = setInterval(() => {
-      if (props.walking) setTick((value) => value + 1);
-    }, STEP_MS);
-    return () => clearInterval(timer);
-  });
-  const step = () => (props.walking ? tick() % 2 : 0);
-  const topAngle = () => (props.walking ? (tick() % 6 < 2 ? OPEN_DEGREES : 0) : OPEN_DEGREES * (props.opened ?? 0));
+export function Mascot({
+  walking = false,
+  opened = 0,
+  className,
+}: {
+  walking?: boolean;
+  opened?: number;
+  className?: string;
+}) {
+  const tick = useSteps(walking);
+  const step = walking ? tick % 2 : 0;
+  const topAngle = walking ? (tick % 6 < 2 ? OPEN_DEGREES : 0) : OPEN_DEGREES * opened;
   return (
     <svg
-      class={props.class}
+      className={className}
       viewBox="-1 -7 18 20"
-      shape-rendering="crispEdges"
+      shapeRendering="crispEdges"
       aria-hidden="true"
-      data-walking={props.walking ? "true" : "false"}
+      data-walking={walking ? "true" : "false"}
     >
-      <g transform={`translate(0 ${step() ? -1 : 0})`}>
-        <g transform={`rotate(${topAngle()} 2 1)`}>
+      <g transform={`translate(0 ${step ? -1 : 0})`}>
+        <g transform={`rotate(${topAngle} 2 1)`}>
           <Runs runs={TOP} />
         </g>
         <Runs runs={BODY} />
       </g>
-      <g transform={`translate(0 ${step() ? -1 : 0})`}>
+      <g transform={`translate(0 ${step ? -1 : 0})`}>
         <Runs runs={LEFT_LEG} />
       </g>
-      <g transform={`translate(0 ${props.walking && !step() ? -1 : 0})`}>
+      <g transform={`translate(0 ${walking && !step ? -1 : 0})`}>
         <Runs runs={RIGHT_LEG} />
       </g>
     </svg>

@@ -1,11 +1,11 @@
 /**
- * Felia Lite (`/lite`, the phone's version) in the Solid app, mounted for real in jsdom against a real HTTP server that
+ * Felia Lite (`/lite`, the phone's version) in the React app, mounted for real in jsdom against a real HTTP server that
  * answers like Felia (fake-felia.ts): the review list with its filters, search, row actions and selection; the reel
  * with its comment, verdict, status (locked while Claude has the video), skill and comments drawer; the scripts with
  * «Leer mientras grabo»; and the sign-in when there is no session.
  */
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@solidjs/testing-library";
-import { createMemoryHistory } from "@tanstack/solid-router";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { createMemoryHistory } from "@tanstack/react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { FeliaApp } from "../../web/src/app/felia-app.tsx";
@@ -98,7 +98,7 @@ function baseRoutes(): FakeRoutes {
 
 function mountAt(path: string, baseUrl: string) {
   const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
-  render(() => <FeliaApp router={router} api={createApiClient({ baseUrl })} />);
+  render(<FeliaApp router={router} api={createApiClient({ baseUrl })} />);
   return router;
 }
 
@@ -108,11 +108,6 @@ async function rowOf(title: string): Promise<HTMLElement> {
   const row = text.closest<HTMLElement>("[data-vid]");
   if (!row) throw new Error(`rowOf: «${title}» no está dentro de una fila con data-vid`);
   return row;
-}
-
-/** A link's classes without the `active` TanStack's <Link> adds by itself. */
-function ownClasses(name: string): string[] {
-  return [...screen.getByRole("link", { name }).classList].filter((token) => token !== "active");
 }
 
 function lastBodyOf(felia: FakeFelia, method: string, path: string): unknown {
@@ -169,10 +164,9 @@ describe("Felia Lite", () => {
     }
     expect(screen.getByRole("link", { name: "Revisar" }).getAttribute("href")).toBe("/lite");
     expect(screen.getByRole("link", { name: "Guiones" }).getAttribute("href")).toBe("/lite/guiones");
-    // the open tab carries its own class on top of the tab's (a class list joined with commas styles nothing)
-    expect(ownClasses("Revisar")).toHaveLength(2);
-    expect(ownClasses("Guiones")).toHaveLength(1);
-    expect(ownClasses("Revisar")).toContain(ownClasses("Guiones")[0]);
+    // the open tab is marked as the current page (its violet hangs from that mark), the other one is not
+    expect(screen.getByRole("link", { name: "Revisar" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "Guiones" }).getAttribute("aria-current")).toBeNull();
   });
 
   it("filters by status (and remembers it) and searches by title in every status", async () => {

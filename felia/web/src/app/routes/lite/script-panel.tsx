@@ -3,12 +3,15 @@
  * «Grabados» and «Todos»; a script written in the last two days and not opened yet gets «NUEVO». While the list is on
  * screen it asks again every 15 s, so the script Claude just wrote shows up by itself.
  */
-import { useQuery } from "@tanstack/solid-query";
-import { useNavigate } from "@tanstack/solid-router";
-import { For, Match, Show, Switch, createMemo, createSignal } from "solid-js";
-import type { JSX } from "@solidjs/web";
+import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { Check, ChevronRight, FileText } from "lucide-react";
+import { useState } from "react";
+import { cn } from "cn";
+import { Button } from "../../../ui/button.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
+import { EMPTY_TEXT, FILTER_CHIP, FILTER_CHIPS } from "./lite-classes.ts";
 import {
   DEFAULT_SPEAKING_RATE,
   SCRIPTS_REFRESH_MS,
@@ -17,11 +20,10 @@ import {
   type ScriptFilter,
 } from "./lite-constants.ts";
 import { scriptDuration, scriptRichText } from "./lite-format.ts";
-import { CheckIcon, ChevronRightIcon, ScriptIcon } from "./lite-icons.tsx";
 import { scriptsQuery, type ScriptSummary, type ScriptsAnswer } from "./lite-queries.ts";
 import { readPreference, savePreference } from "./lite-storage.ts";
-import { Mascot } from "./mascot.tsx";
-import styles from "./lite.module.css";
+import { LoadingMascot } from "./loading-mascot.tsx";
+import { NewBadge } from "./video-panel.tsx";
 
 /** A script newer than this is «NUEVO» until it is opened. */
 const NEW_SCRIPT_SECONDS = 2 * 86400;
@@ -42,7 +44,7 @@ export function seenScripts(): Set<string> {
   try {
     return new Set(JSON.parse(readPreference(STORAGE_KEYS.seenScripts) || "[]") as string[]);
   } catch (parseError) {
-    console.warn("lite:seenScripts lite_gvistos no es una lista", parseError);
+    console.warn("lite:seenScripts lite_seen_scripts no es una lista", parseError);
     return new Set();
   }
 }
@@ -68,131 +70,131 @@ function savedFilter(): ScriptFilter {
   return SCRIPT_FILTERS.some((filter) => filter.value === saved) ? (saved as ScriptFilter) : "por grabar";
 }
 
-const HowToAsk = (): JSX.Element => (
-  <>
-    Los escribe Claude en la compu. Pedile, por ejemplo: <b>escribí un guion sobre cómo edito un reel en 10 minutos</b>.
-  </>
-);
+/** The square with the script's icon (amber to record, green when recorded). */
+const SCRIPT_ICON =
+  "flex size-11 flex-none items-center justify-center rounded-xl bg-status-review-soft text-warning [&_svg]:size-[22px]";
+
+function HowToAsk() {
+  return (
+    <>
+      Los escribe Claude en la compu. Pedile, por ejemplo:{" "}
+      <b className="font-semibold text-ink-soft">escribí un guion sobre cómo edito un reel en 10 minutos</b>.
+    </>
+  );
+}
 
 /**
  * The scripts panel.
  *
  * @returns the panel.
  */
-export function ScriptPanel(): JSX.Element {
+export function ScriptPanel() {
   const api = useApi();
   const navigate = useNavigate();
-  const scripts = useQuery(() => ({ ...scriptsQuery(api), refetchInterval: SCRIPTS_REFRESH_MS }));
-  const [filter, setFilter] = createSignal<ScriptFilter>(savedFilter());
-  const all = createMemo(() => (scripts.isSuccess ? (scripts.data?.guiones ?? []) : []));
-  const listed = createMemo(() => all().filter((script) => filter() === "todos" || stateOf(script) === filter()));
+  const scripts = useQuery({ ...scriptsQuery(api), refetchInterval: SCRIPTS_REFRESH_MS });
+  const [filter, setFilter] = useState<ScriptFilter>(savedFilter);
+  const [seen] = useState(seenScripts);
+  const all = scripts.isSuccess ? (scripts.data.guiones ?? []) : [];
+  const listed = all.filter((script) => filter === "todos" || stateOf(script) === filter);
   const countFor = (value: ScriptFilter) =>
-    all().filter((script) => value === "todos" || stateOf(script) === value).length;
-  const seen = seenScripts();
+    all.filter((script) => value === "todos" || stateOf(script) === value).length;
   const isNew = (script: ScriptSummary) =>
     stateOf(script) !== "grabado" &&
     !seen.has(script.id) &&
     (script.creado || 0) > Date.now() / 1000 - NEW_SCRIPT_SECONDS;
+  const open = (id: string) => void navigate({ to: "/lite/g/$id", params: { id } });
 
   const chooseFilter = (value: ScriptFilter): void => {
     setFilter(value);
     savePreference(STORAGE_KEYS.scriptFilter, value);
-    window.scrollTo(0, 0);
+    void window.scrollTo(0, 0);
   };
 
+  if (scripts.isPending) return <LoadingMascot text="Cargando tus guiones…" />;
+  if (scripts.isError)
+    return (
+      <div className="px-4">
+        <ApiErrorNotice
+          title="No se pudieron cargar tus guiones."
+          error={scripts.error}
+          onRetry={() => void scripts.refetch()}
+        />
+      </div>
+    );
+  if (!all.length)
+    return (
+      <div className="px-[22px] pt-[30px] pb-[26px] text-center text-[14.5px] leading-normal text-ink-mute">
+        <span className={cn(SCRIPT_ICON, "mx-auto mb-3.5 size-14 rounded-2xl [&_svg]:size-[30px]")}>
+          <FileText strokeWidth={1.8} aria-hidden="true" />
+        </span>
+        <b className="mb-1.5 block text-[17px] font-semibold text-ink">Todavía no tenés guiones</b>
+        <p>
+          <HowToAsk />
+        </p>
+        <p className="mt-2.5">Aparecen acá solos, para leerlos mientras grabás.</p>
+      </div>
+    );
+
   return (
-    <Switch>
-      <Match when={scripts.isPending}>
-        <div class={styles.loadingBox}>
-          <Mascot walking class={styles.loadingMascot} />
-          <span>Cargando tus guiones…</span>
-        </div>
-      </Match>
-      <Match when={scripts.isError}>
-        <div class={styles.noticeBox}>
-          <ApiErrorNotice
-            title="No se pudieron cargar tus guiones."
-            error={scripts.error}
-            onRetry={() => scripts.refetch()}
-          />
-        </div>
-      </Match>
-      <Match when={scripts.isSuccess && !all().length}>
-        <div class={styles.scriptsEmpty}>
-          <span class={styles.scriptIcon}>
-            <ScriptIcon />
-          </span>
-          <b>Todavía no tenés guiones</b>
-          <p>
-            <HowToAsk />
-          </p>
-          <p>Aparecen acá solos, para leerlos mientras grabás.</p>
-        </div>
-      </Match>
-      <Match when={scripts.isSuccess}>
-        <div class={styles.chips}>
-          <For each={SCRIPT_FILTERS}>
-            {(option) => (
-              <button
-                type="button"
-                class={[styles.chip, filter() === option.value && styles.chipOn]}
-                aria-pressed={filter() === option.value ? "true" : "false"}
-                onClick={() => chooseFilter(option.value)}
+    <>
+      <div className={FILTER_CHIPS}>
+        {SCRIPT_FILTERS.map((option) => (
+          <Button
+            key={option.value}
+            className={FILTER_CHIP}
+            aria-pressed={filter === option.value}
+            onClick={() => chooseFilter(option.value)}
+          >
+            {option.label} <b>{countFor(option.value)}</b>
+          </Button>
+        ))}
+      </div>
+      {listed.length ? (
+        <div className="overflow-hidden border-y border-line-soft">
+          {listed.map((script) => (
+            <div
+              key={script.id}
+              className="flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors duration-200 [-webkit-touch-callout:none] not-first:border-t not-first:border-line-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand active:bg-line-soft"
+              role="button"
+              tabIndex={0}
+              onClick={() => open(script.id)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") open(script.id);
+              }}
+            >
+              <span
+                className={cn(SCRIPT_ICON, stateOf(script) === "grabado" && "bg-status-approved-soft text-success")}
               >
-                {option.label} <b>{countFor(option.value)}</b>
-              </button>
-            )}
-          </For>
+                {stateOf(script) === "grabado" ? (
+                  <Check strokeWidth={2.6} aria-hidden="true" />
+                ) : (
+                  <FileText strokeWidth={1.8} aria-hidden="true" />
+                )}
+              </span>
+              <div className="min-w-0 flex-1">
+                <b className="line-clamp-2 text-[15.5px] leading-[1.3] font-semibold [overflow-wrap:anywhere] [&_em]:font-semibold [&_em]:not-italic">
+                  {isNew(script) ? <NewBadge>NUEVO</NewBadge> : null}
+                  <span dangerouslySetInnerHTML={{ __html: scriptRichText(script.titulo) }} />
+                </b>
+                <small className="mt-1 block truncate text-[12.5px] text-ink-mute">
+                  ≈ {scriptDuration(script.palabras || 0, speakingRateOf(scripts.data))} a tu ritmo
+                  {(script.ganchos || 1) > 1 ? ` · ${script.ganchos} ganchos` : ""}
+                </small>
+              </div>
+              <ChevronRight className="size-4 flex-none text-line-strong" strokeWidth={2.4} aria-hidden="true" />
+            </div>
+          ))}
         </div>
-        <Show
-          when={listed().length}
-          fallback={
-            <p class={styles.empty}>
-              {filter() === "grabado"
-                ? "Todavía no marcaste ningún guion como grabado."
-                : "No te queda ninguno por grabar."}
-            </p>
-          }
-        >
-          <div class={styles.list}>
-            <For each={listed()}>
-              {(script) => (
-                <div
-                  class={styles.scriptRow}
-                  role="button"
-                  tabindex="0"
-                  onClick={() => void navigate({ to: "/lite/g/$id", params: { id: script.id } })}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") void navigate({ to: "/lite/g/$id", params: { id: script.id } });
-                  }}
-                >
-                  <span class={[styles.scriptIcon, stateOf(script) === "grabado" && styles.scriptIconDone]}>
-                    {stateOf(script) === "grabado" ? <CheckIcon width="2.6" /> : <ScriptIcon />}
-                  </span>
-                  <div class={styles.rowText}>
-                    <b>
-                      <Show when={isNew(script)}>
-                        <span class={styles.newBadge}>NUEVO</span>
-                      </Show>
-                      <span innerHTML={scriptRichText(script.titulo)} />
-                    </b>
-                    <small>
-                      ≈ {scriptDuration(script.palabras || 0, speakingRateOf(scripts.data))} a tu ritmo
-                      {(script.ganchos || 1) > 1 ? ` · ${script.ganchos} ganchos` : ""}
-                    </small>
-                  </div>
-                  <ChevronRightIcon class={styles.chevron} />
-                </div>
-              )}
-            </For>
-          </div>
-        </Show>
-        <Show when={all().length <= FEW_SCRIPTS}>
-          <p class={styles.scriptsHelp}>
-            <HowToAsk />
-          </p>
-        </Show>
-      </Match>
-    </Switch>
+      ) : (
+        <p className={EMPTY_TEXT}>
+          {filter === "grabado" ? "Todavía no marcaste ningún guion como grabado." : "No te queda ninguno por grabar."}
+        </p>
+      )}
+      {all.length <= FEW_SCRIPTS ? (
+        <p className="mx-4 mt-4 text-[13.5px] leading-[1.45] text-ink-mute">
+          <HowToAsk />
+        </p>
+      ) : null}
+    </>
   );
 }

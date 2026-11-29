@@ -87,6 +87,31 @@ export function useRaisedNotices(raised: boolean): void {
   }, [raised]);
 }
 
+/** How many screens ask now to show the notices at the top (see {@link useTopNotices}). */
+let topScreens = 0;
+const isOnTop = () => topScreens > 0;
+
+/**
+ * Shows the notices at the top of the screen, under its header, while `onTop` is true: Felia Lite on the phone, where
+ * the bottom is the tab bar or the reel's comment box (a notice there would cover what the person is touching).
+ *
+ * @param onTop whether this screen is on the page now.
+ */
+export function useTopNotices(onTop: boolean): void {
+  useEffect(() => {
+    if (!onTop) return;
+    topScreens += 1;
+    for (const listener of raisedListeners) listener();
+    return () => {
+      topScreens -= 1;
+      for (const listener of raisedListeners) listener();
+    };
+  }, [onTop]);
+}
+
+/** Under a phone header (52 px) and the iPhone's notch. */
+const TOP_OFFSET = "calc(58px + env(safe-area-inset-top, 0px))";
+
 /**
  * Where the notices show. Once, in the app's layout.
  *
@@ -94,11 +119,12 @@ export function useRaisedNotices(raised: boolean): void {
  */
 export function Toaster() {
   const raised = useSyncExternalStore(subscribeRaised, isRaised);
+  const onTop = useSyncExternalStore(subscribeRaised, isOnTop);
   return (
     <ReuiToaster
-      position="bottom-center"
-      offset={{ bottom: raised ? 96 : 24 }}
-      mobileOffset={{ bottom: raised ? 96 : 16 }}
+      position={onTop ? "top-center" : "bottom-center"}
+      offset={onTop ? { top: TOP_OFFSET } : { bottom: raised ? 96 : 24 }}
+      mobileOffset={onTop ? { top: TOP_OFFSET } : { bottom: raised ? 96 : 16 }}
       containerAriaLabel="Avisos"
       toastOptions={{
         classNames: {
