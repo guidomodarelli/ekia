@@ -25,6 +25,7 @@ import { defineConfig } from "vite";
 import { classicScript } from "./vite-plugins/classic-script.ts";
 import { devStateDir } from "./vite-plugins/dev-state.ts";
 import { feliaDevServer } from "./vite-plugins/felia-dev-server.ts";
+import { liveDistGuard } from "./vite-plugins/live-dist-guard.ts";
 import { resolveFromFelia } from "./vite-plugins/resolve-from-felia.ts";
 import { serverBuild } from "./vite-plugins/server-build.ts";
 
@@ -52,6 +53,7 @@ export default defineConfig(({ command }) => {
     publicDir: "public",
     logLevel: command === "serve" ? "info" : "warn",
     plugins: [
+      liveDistGuard(FELIA_DIR, OUT_DIR, process.env),
       resolveFromFelia(FELIA_DIR),
       classicScript({ entry: "src/comun.ts", fileName: "comun.js" }),
       classicScript({ entry: "src/attentive-dock.ts", fileName: "claude-atento.js" }),
