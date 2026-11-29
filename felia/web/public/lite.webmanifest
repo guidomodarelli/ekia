@@ -1,7 +1,7 @@
 {
   "name": "Felia Lite",
   "short_name": "Felia",
-  "description": "Revisar videos y crear enlaces de Felia desde el celu",
+  "description": "Revisar videos y leer tus guiones de Felia desde el celu",
   "start_url": "/lite",
   "scope": "/",
   "display": "standalone",

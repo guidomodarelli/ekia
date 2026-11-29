@@ -30,7 +30,6 @@ $H = "$HOME\ekia\herramientas"
 | Leer el feedback de un video | `$PY $H/felia.py feedback <id> "<carpeta>"` → `feedback.md` + una imagen por comentario |
 | Sumar a Felia una skill que creó la persona (y verla en la lista) | `$PY $H/felia.py skills sumar <carpeta-de-la-skill> "Nombre"` · `skills` · `skills sacar <carpeta>` (skill `feedback-felia`). La lista queda en `~/ekia/felia/datos/mis-skills.json` y no se toca al actualizar |
 | Contestar y cerrar un comentario | `$PY $H/felia.py responder <id> <id_comentario> "…"` y `$PY $H/felia.py resolver <id> <id_comentario>` |
-| Preparar un video para YouTube | `$PY $H/youtube.py preparar …` y `guardar …` (skill `toolkit-youtube`) |
 | Carruseles e historias: elegir fondos y dibujar las placas | `$PY $H/placas.py cuadros …` y `armar config.json` (skill `carruseles-e-historias`) |
 | El Estudio de Felia (historias y carruseles que se revisan placa por placa) | `$PY $H/estudio.py nueva config.json --titulo "…"` · `ver <id>` · `version <id> config.json --cambio "…"` · `bajar <id>` · `fondos` |
 | Plan de muchos videos de un crudo | `$PY $H/escala.py subir plan.json` y `armar …` (skill `contenido-a-escala`) |
@@ -41,7 +40,6 @@ $H = "$HOME\ekia\herramientas"
 | «Claude atento» solo con el switch (Mac): queda de fondo y abre Claude cuando hace falta; deja una nota por trabajo en «Lo que hizo Claude atento» (en la carpeta de trabajo) y avisa una vez por tanda. Para la persona nunca es «ayudante» | `$PY $H/atento.py estado` · `autorizar` (una vez) · `instalar --kit --carpeta "<carpeta>"` · `desinstalar` |
 | «Claude atento» en Windows/Linux: un chat abierto al que la persona le escribe "Prendé Claude atento" | `$PY $H/escala.py atento [número] --chat "<link del chat>" --nombre "<título>"`, de fondo (skill `contenido-a-escala`) |
 | Esperar a que un video pase a «Hacer de nuevo» (trabajar con los botones de Felia) | `$PY $H/felia.py esperar "hacer de nuevo"`, en segundo plano (skill `feedback-felia`) |
-| Publicar los enlaces | `$PY $H/enlaces.py publicar …` (skill `enlaces`) |
 | Guiones para grabar (página Guiones), ritmo de habla y estilo de un video | `$PY $H/preproduccion.py guardar guion.json`, `gancho`, `ritmo`, `estilo "<video>"` (skill `preproduccion`) |
 | Felia en el celu (misma wifi, con código) | `$PY $H/felia.py celu prender` · `celu apagar` · `celu estado` (skill `ayuda`) |
 | ¿Hay una versión nueva del kit? / instalarla | `$PY $H/actualizar.py revisar` · `instalar --carpeta "<carpeta>"` · `posponer` |

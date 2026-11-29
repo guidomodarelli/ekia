@@ -137,12 +137,29 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("javascript", content_type)
         self.assertNotRegex(comun, r"(?m)^\s*(import|export)\b")   # a classic script, it runs before the inline ones
-        for route in ("/", "/lite", "/preproduccion", "/escala", "/estudio", "/enlaces", "/youtube"):
+        for route in ("/", "/lite", "/preproduccion", "/escala", "/estudio"):
             with self.subTest(route=route):
                 status, _, page = self.server.fetch_text(route)
                 self.assertEqual(status, 200)
                 self.assertIn("window.FELIA_LOCAL=1", page)
                 self.assertIn('src="/comun.js"', page)
+
+    def test_the_removed_links_and_youtube_features_are_gone(self):
+        """Enlaces y YouTube se sacaron de Felia: sus rutas de la API responden 404 y ninguna página los ofrece."""
+        for method, path in (("GET", "/api/yt"), ("POST", "/api/yt"), ("GET", "/api/links"), ("POST", "/api/links"), ("GET", "/api/enlaces-config")):
+            with self.subTest(method=method, path=path):
+                status, body = self.server.request(method, path, {} if method == "POST" else None)
+                self.assertEqual(status, 404, body)
+        for route in ("/enlaces", "/youtube"):
+            with self.subTest(route=route):
+                status, _, _ = self.server.fetch_text(route)
+                self.assertEqual(status, 404)
+        vid = self.new_video("Sin enlaces")
+        for route in ("/", "/lite", "/preproduccion", "/escala", "/estudio", f"/v/{vid}", "/app.js", "/menu.js"):
+            with self.subTest(page=route):   # app.js arma el menú de la cuenta y menu.js el ☰ de la revisión
+                _, _, page = self.server.fetch_text(route)
+                self.assertNotIn("/enlaces", page)
+                self.assertNotIn("/youtube", page)
 
     def test_simultaneous_comments_are_all_kept(self):
         """README: «Nada se pisa»: comentarios que llegan a la vez desde la compu, el celu y Claude."""

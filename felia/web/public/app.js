@@ -548,7 +548,7 @@ $("#doLogin").onclick = async () => {
   tok = d.token; localStorage.setItem("felia_token", tok); $("#login").hidden = true; boot();
 };
 $("#pass").addEventListener("keydown", e => { if (e.key === "Enter") $("#doLogin").click(); });
-$("#me").onclick = e => menu(e.currentTarget, [{ ttl: me?.name || "Vos" }, { label: "Enlaces", icon: IC.link, fn: () => location.href = "/enlaces" }, { label: "YouTube", icon: IC.home, fn: () => location.href = "/youtube" }, { label: "Actualizar", icon: IC.home, fn: () => location.reload() }]);
+$("#me").onclick = e => menu(e.currentTarget, [{ ttl: me?.name || "Vos" }, { label: "Actualizar", icon: IC.home, fn: () => location.reload() }]);
 addEventListener("pageshow", e => { if (!e.persisted || !tok) return; if (aplicarCambios()) render(); load().catch(() => {}); });   // el navegador restauró la página guardada
 addEventListener("pagehide", () => { guardarCopia(); escribirJ(VISTA, { u: location.search, shown, y: scrollY }, sessionStorage); });
 addEventListener("storage", e => { if (e.key === CAMBIOS && listo && aplicarCambios()) render(); });   // el video abierto en otra pestaña

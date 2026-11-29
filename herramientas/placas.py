@@ -33,7 +33,7 @@ tono: positivo (línea verde) o negativo (línea roja). posicion: arriba, centro
 import argparse, json, math, os, re, subprocess, sys, tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ff, reel, youtube
+import ff, reel
 from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 TAMANOS = {"carrusel": (1080, 1350), "historias": (1080, 1920)}
@@ -41,6 +41,24 @@ ESTILO = {"fondo": "#181646", "texto": "#FFFFFF", "tinta": "#141428", "acento": 
 Y_HISTORIAS = {"arriba": 460, "centro": 900, "abajo": 1240}   # dentro de la zona segura: Instagram tapa arriba y abajo
 MARGEN = 70
 SEGUNDOS_REVISION = 4
+TAMANO_CUADRO_VACIO = (1920, 1080)   # si ffmpeg no puede sacar ningún cuadro, la placa recibe uno negro de este tamaño
+
+
+def cuadro(video, t):
+    """Un cuadro del video en el segundo `t`, como imagen RGB.
+
+    Si ese segundo falla (por ejemplo, justo al final), prueba un segundo antes y después el primer cuadro. Si ffmpeg no
+    puede leer el video, devuelve una imagen negra de TAMANO_CUADRO_VACIO para que la placa se pueda dibujar igual.
+    """
+    with tempfile.TemporaryDirectory() as td:
+        p = os.path.join(td, "c.png")
+        for tt in (t, max(0, t - 1), 0):
+            r = subprocess.run([ff.ffmpeg(), "-v", "error", "-y", "-ss", f"{tt:.2f}", "-i", video, "-frames:v", "1", p], capture_output=True)
+            if r.returncode == 0 and os.path.exists(p):
+                im = Image.open(p).convert("RGB")
+                im.load()
+                return im
+    return Image.new("RGB", TAMANO_CUADRO_VACIO, "black")
 
 
 def rgb(c):
@@ -86,7 +104,7 @@ def base_de(C, pl):
     if pl.get("segundo") is not None:
         if not C.get("video"):
             sys.exit("Una placa pide un cuadro del video, pero el config no tiene «video»")
-        return youtube.cuadro(C["video"], float(pl["segundo"]))
+        return cuadro(C["video"], float(pl["segundo"]))
     return None
 
 
@@ -439,7 +457,7 @@ def cuadros(video, salida, cantidad):
     f = tipografia("Bold", 22)
     for i in range(cantidad):
         t = dur * (i + 0.5) / cantidad
-        c = youtube.cuadro(video, t)
+        c = cuadro(video, t)
         c.thumbnail((a, al), Image.LANCZOS)
         x, y = 8 + (i % cols) * (a + 8), 8 + (i // cols) * (al + 8)
         hoja.paste(c, (x + (a - c.width) // 2, y + (al - c.height) // 2))

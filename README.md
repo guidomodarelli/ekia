@@ -37,7 +37,7 @@ Vive en `~/ekia` y se usa desde la carpeta de trabajo (`Documents/Editar con IA`
 | 📝 `felia/web/preproduccion.html` | Guiones: ganchos, líneas y pregunta final. «Copiar guion» trae los 3 ganchos y una frase por párrafo, para respirar entre frases. |
 | 📱 `felia/web/lite.html` | Felia en el celu, con «Leer mientras grabo». |
 | 🛠️ `herramientas/` | Los comandos: `felia.py` (abrir, subir, feedback, papelera, respaldo), `respaldo.py`, `preproduccion.py`, `escala.py`, `celu.py`, `reel.py` y los demás. |
-| 🔗 `enlaces/` · 🔤 `fuentes/` · 🧭 `guia/` | Links cortos, tipografías y la guía de sesión nueva. |
+| 🔤 `fuentes/` · 🧭 `guia/` | Tipografías y la guía de sesión nueva. |
 | 🎨 `brand/` | Los logos de ekia y de Felia (claro y oscuro). Las letras «ia» van siempre en `#8574ED`. |
 
 ---

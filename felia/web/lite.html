@@ -15,7 +15,7 @@
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
   html,body{background:var(--paper);color:var(--ink);font:15px/1.4 'Bricolage Grotesque',-apple-system,system-ui,sans-serif;overscroll-behavior-y:none;-webkit-text-size-adjust:100%}
   body{min-height:100dvh;-webkit-user-select:none;user-select:none}
-  input,textarea,.cm p,.lkcab .corto,.lkcab .dest{-webkit-user-select:text;user-select:text}
+  input,textarea,.cm p{-webkit-user-select:text;user-select:text}
   button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;transition:transform .08s,opacity .08s}
   button:active:not(:disabled){transform:scale(.96);opacity:.85}
   input,textarea,select{font:16px 'Bricolage Grotesque',-apple-system,system-ui,sans-serif;color:var(--ink)}   /* 16 px: así el iPhone no hace zoom al escribir */
@@ -40,7 +40,7 @@
   .campo input{height:50px;border:1px solid var(--line);border-radius:14px;padding:0 14px;background:#fff}
   .error{color:#b42318;font-size:14px;min-height:20px}
 
-  /* ---------- inicio: revisar y enlaces ---------- */
+  /* ---------- inicio: revisar y guiones ---------- */
   #vHome{min-height:100dvh;padding:calc(8px + var(--top)) 0 calc(78px + var(--bot))}
   .htop{display:flex;align-items:flex-end;gap:10px;padding:10px 16px 12px}
   .htop img{width:32px;height:32px;border-radius:9px;margin-bottom:6px}
@@ -64,19 +64,12 @@
   .tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;background:rgba(241,240,247,.9);backdrop-filter:saturate(1.6) blur(16px);-webkit-backdrop-filter:saturate(1.6) blur(16px);border-top:1px solid var(--line);padding:6px 0 var(--bot)}
   .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;height:50px;justify-content:center;font-size:11.5px;font-weight:600;color:var(--mute)}
   .tab svg{width:25px;height:25px}.tab.on{color:var(--blue)}
-  /* enlaces */
-  .form{padding:6px 14px 14px;display:flex;flex-direction:column;gap:12px}
-  .form .campo input{background:var(--paper)}
-  .pegar{display:flex;gap:8px}.pegar input{flex:1;min-width:0}.pegar .btn{height:50px}
-  .nuevoL{margin:12px 16px 0;border-radius:16px;background:#e9f4e6;border:1px solid #cfe6c8;padding:12px 14px;display:flex;align-items:center;gap:10px}
-  .nuevoL p{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .cop2{height:36px;padding:0 14px;border-radius:10px;border:1px solid #cfe6c8;background:#fff;font-size:13.5px;font-weight:600;flex:none}
+  /* filas de acciones (Copiar link, Descargar, Ver más) */
   .lk{display:flex;align-items:center;gap:10px;padding:12px 14px;position:relative}
   .lk+.lk::before{content:"";position:absolute;left:14px;right:0;top:0;height:1px;background:var(--hair)}
   .lk .tx{min-width:0;flex:1}
   .lk b{display:block;font-size:15.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .lk small{display:block;font-size:12.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .lk .cop{height:36px;padding:0 14px;border-radius:10px;background:var(--fill);font-size:13.5px;font-weight:600;flex:none;color:var(--blue)}
 
   /* ---------- revisar un video: todo en una pantalla del iPhone ---------- */
   #vRev{background:var(--paper)}
@@ -163,7 +156,7 @@
   .cm p{font-size:15px;line-height:1.4;margin-top:4px;white-space:pre-wrap;word-break:break-word}
   .badge{font:600 10.5px 'Bricolage Grotesque',system-ui,sans-serif;border-radius:6px;padding:2px 6px}
   .badge.bien{background:#DCFCE7;color:#15803D}.badge.mal{background:#FEE2E2;color:#B91C1C}.badge.ok{background:var(--hair);color:var(--soft)}
-  /* ---- v3 (8/11): carga, tirar para actualizar, gestos en las filas, hojas de abajo y métricas de enlaces ---- */
+  /* ---- v3 (8/11): carga, tirar para actualizar, gestos en las filas y hojas de abajo ---- */
   .spin{display:inline-block;width:24px;height:24px;border-radius:50%;border:2.6px solid var(--blue);border-top-color:transparent;animation:spin .8s linear infinite}
   @keyframes spin{to{transform:rotate(360deg)}}
   .cargandoL{display:flex;flex-direction:column;align-items:center;gap:12px;padding:44px 16px;color:var(--mute);font-size:14px}
@@ -196,40 +189,6 @@
   .hoja .opc{display:block;width:100%;height:56px;font-size:18px;color:var(--blue);border-top:1px solid var(--hair)}
   .hoja .opc.peligro{color:#E5484D;font-weight:600}
   .hoja .cancelar{height:56px;border-radius:16px;background:#fff;font-size:18px;font-weight:600;color:var(--blue)}
-  /* enlaces: cada uno con sus clics, y al tocarlo sus métricas */
-  .lkf{display:flex;align-items:center;gap:10px;padding:12px 14px;position:relative;cursor:pointer;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:background .2s}
-  .lkf.apretada{background:#e6e5ef}
-  .lkf+.lkf::before{content:"";position:absolute;left:14px;right:0;top:0;height:1px;background:var(--hair)}
-  .lkf .tx{min-width:0;flex:1}
-  .lkf .tx>b{display:block;font-size:15.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .lkf small{display:block;font:500 12px 'Bricolage Grotesque',system-ui,sans-serif;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
-  .lkf .num{display:block;font-size:13px;color:var(--soft);margin-top:3px}.lkf .num b{font-weight:700;color:var(--ink)}
-  .lkf .cop{height:36px;padding:0 14px;border-radius:10px;background:var(--fill);font-size:13.5px;font-weight:600;flex:none;color:var(--blue)}
-  #vLink{min-height:100dvh;padding:var(--top) 0 calc(24px + var(--bot))}
-  .lkcab{padding:14px}
-  .lkcab .corto{font:600 17px 'Bricolage Grotesque',system-ui,sans-serif;word-break:break-all}
-  .lkcab .dest{font-size:13px;color:var(--mute);margin-top:4px;word-break:break-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-  .lkcab .dos{display:flex;gap:10px;margin-top:12px}.lkcab .dos .btn{flex:1;height:46px}
-  .seg{display:flex;margin:16px 16px 0;background:var(--fill);border-radius:11px;padding:2px}
-  .seg button{flex:1;height:34px;border-radius:9px;font-size:14px;font-weight:600;color:var(--soft)}
-  .seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
-  .kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 16px 0}
-  .kpi{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px}
-  .kpi span{display:block;font:500 10.5px 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:0;text-transform:none;color:var(--mute)}
-  .kpi b{display:block;font:600 30px/1.1 'Bricolage Grotesque',system-ui,sans-serif;margin-top:5px;letter-spacing:-.02em}
-  .kpi small{display:block;font-size:12px;color:var(--mute);margin-top:3px}
-  .graf{padding:14px 12px 10px}
-  .graf .cols{display:flex;align-items:flex-end;gap:2px;height:110px}
-  .graf .cols i{flex:1;background:var(--blue);border-radius:3px 3px 0 0;min-width:2px}
-  .graf .cols i.z{height:2px;background:var(--hair)}
-  .graf .eje{display:flex;justify-content:space-between;margin-top:6px;font:500 10.5px 'Bricolage Grotesque',system-ui,sans-serif;color:var(--mute)}
-  .rk{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;font-size:14.5px}
-  .rk::before{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--w);background:rgba(108,88,230,.08)}
-  .rk+.rk{border-top:1px solid var(--hair)}
-  .rk span,.rk b{position:relative}
-  .rk span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .rk b{font-weight:600;white-space:nowrap}.rk em{font-style:normal;color:var(--mute);font-weight:500;margin-left:4px}
-  #lkStats .nota{font-size:13px;color:var(--mute);line-height:1.4;margin:12px 32px 0}
   /* ---- v4 (8/11): elegir varios videos (como en Fotos) y bajarlos juntos a Fotos ---- */
   .elegir{flex:none;height:34px;padding:0 15px;margin-bottom:5px;border-radius:999px;background:var(--fill);font-size:15px;font-weight:600;color:var(--ink)}
   .elegir.on{background:var(--ink);color:var(--paper)}
@@ -328,18 +287,6 @@
     <div class="grupo" id="gLista"></div>
     <p class="gayuda" id="gAyuda" hidden>Los escribe Claude en la compu. Pedile, por ejemplo: <b>escribí un guion sobre cómo edito un reel en 10 minutos</b>.</p>
   </div>
-  <div id="pLinks" hidden>
-    <p class="seccion" style="margin-top:4px">Nuevo enlace</p>
-    <div class="grupo"><form class="form" id="fLink" novalidate>
-      <label class="campo" style="margin-top:8px">Link largo<span class="pegar"><input id="lUrl" type="url" inputmode="url" placeholder="https://…" autocapitalize="off" autocorrect="off"><button type="button" class="btn" id="pegar">Pegar</button></span></label>
-      <label class="campo">Nombre corto (opcional)<input id="lSlug" placeholder="ej.: claude" autocapitalize="off" autocorrect="off"></label>
-      <label class="campo">Título (opcional)<input id="lTit" placeholder="Para reconocerlo en la lista"></label>
-      <button class="btn ink" type="submit" id="lCrear">Crear enlace</button>
-    </form></div>
-    <div class="nuevoL" id="nuevoL" hidden><p id="nuevoTxt"></p><button class="cop2" id="nuevoCop">Copiar</button></div>
-    <p class="seccion">Tus enlaces</p>
-    <div class="grupo" id="links"></div>
-  </div>
   </div>
   <nav class="tabs">
     <button class="tab on" data-tab="rev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m10 9.5 4.5 2.5-4.5 2.5z"/></svg>Revisar</button>
@@ -399,16 +346,6 @@
   <header class="rtop"><button class="ico" id="gdVolver" aria-label="Volver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="gdT"></h1></header>
   <div id="gdC" class="empuja"><p class="gmeta" id="gdMeta"></p><div id="gdCuerpo"></div></div>
   <div class="gacc" id="gdAcc"><button class="btn ink" id="gdLeer"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>Leer mientras grabo</button><button class="btn" id="gdGrabe">Ya lo grabé</button></div>
-</section>
-
-<section id="vLink" hidden>
-  <header class="rtop"><button class="ico" id="lkVolver" aria-label="Volver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="lkT"></h1></header>
-  <div id="lkC" class="empuja">
-    <div class="grupo lkcab"><p class="corto" id="lkCorto"></p><p class="dest" id="lkDest"></p>
-      <div class="dos"><button class="btn ink" id="lkCop">Copiar enlace</button><button class="btn" id="lkComp">Compartir</button></div></div>
-    <div class="seg" id="lkRango"><button data-v="7">7 días</button><button data-v="30" class="on">30 días</button><button data-v="0">Todo</button></div>
-    <div id="lkStats"></div>
-  </div>
 </section>
 
 
@@ -478,14 +415,12 @@ $("#lPass").addEventListener("keydown", e => { if (e.key === "Enter") $("#lGo").
 
 // ---------------------------------------------------------------- pantallas
 let desdeAfuera = true;   // si la app arrancó en un video, «volver» lleva a la lista
-function mostrar(cual) { $("#vLogin").hidden = cual !== "login"; $("#vHome").hidden = cual !== "home"; $("#vRev").hidden = cual !== "rev"; $("#vLink").hidden = cual !== "link"; $("#vGuion").hidden = cual !== "guion";
+function mostrar(cual) { $("#vLogin").hidden = cual !== "login"; $("#vHome").hidden = cual !== "home"; $("#vRev").hidden = cual !== "rev"; $("#vGuion").hidden = cual !== "guion";
 }
 function ruta() {
   if (!tok()) { cerrarVideo(); return mostrar("login"); }
   const m = location.hash.match(/^#\/v\/([a-f0-9]{10})/);
   if (m) { abrirVideo(m[1]); return; }
-  const l = location.hash.match(/^#\/l\/([a-z0-9-]{2,41})/);
-  if (l) { cerrarVideo(); abrirLink(l[1]); return; }
   const gk = location.hash.match(/^#\/g\/(\d{8}-\d{6}(?:-\d+)?)$/);
   if (gk) { cerrarVideo(); abrirGuion(gk[1]); return; }
   desdeAfuera = false; cerrarVideo(); mostrar("home");
@@ -608,7 +543,7 @@ const ICO_BORRAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const ICO_LAPIZ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>';
 function pestana(t) {
   $$(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
-  $("#pRev").hidden = t !== "rev"; $("#pLinks").hidden = true; $("#pGuiK").hidden = t !== "gui"; $("#hT").textContent = t === "rev" ? "Revisar" : "Guiones";
+  $("#pRev").hidden = t !== "rev"; $("#pGuiK").hidden = t !== "gui"; $("#hT").textContent = t === "rev" ? "Revisar" : "Guiones";
   $("#elegir").hidden = t !== "rev"; if (t !== "rev" && ELIGIENDO) elegir(false);
   if (t === "rev") cargarVideos(); else if (t === "gui") cargarGuiones();
 }
@@ -746,7 +681,7 @@ function bajarVideos(vids) {
 // ---------------------------------------------------------------- tirar para abajo para actualizar (sin botón, como en las apps)
 const PTR = { x0: 0, y0: null, h: 0, dir: null, cargando: false }, ptrEl = $("#ptr");
 ptrEl.innerHTML = MASCOTA_SVG(); const ptrM = ptrEl.querySelector("svg");
-const CAPAS = [["#vLink", "#lkC"], ["#vGuion", "#gdC"]];   // pantallas de detalle con su propia capa que baja al tirar
+const CAPAS = [["#vGuion", "#gdC"]];   // pantallas de detalle con su propia capa que baja al tirar
 const capa = () => { for (const [p, c] of CAPAS) if (!$(p).hidden) return $(c); return $("#homeC"); };
 function ptrPintar(h, p) {
   ptrEl.style.height = h + "px"; ptrEl.style.opacity = Math.min(1, p * 1.5);
@@ -768,7 +703,7 @@ async function ptrFin() { if (PTR.y0 == null) return; const listo = PTR.h >= 78;
 async function refrescar() {
   if (PTR.cargando) return; PTR.cargando = true; ptrM.classList.add("anda"); ptrPintar(78, 1);
   try {
-    if (!$("#vGuion").hidden) await abrirGuion(GK.id, true); else if (!$("#vLink").hidden) await abrirLink(LK.slug, true); else if (!$("#pGuiK").hidden) await cargarGuiones(true); else await cargarVideos(true);
+    if (!$("#vGuion").hidden) await abrirGuion(GK.id, true); else if (!$("#pGuiK").hidden) await cargarGuiones(true); else await cargarVideos(true);
   }
   finally { await new Promise(r => setTimeout(r, 400)); PTR.cargando = false; ptrM.classList.remove("anda"); ["mc", "p1", "p2"].forEach(k => ptrM.querySelector("." + k).removeAttribute("transform")); ptrPintar(0, 0); }
 }
@@ -776,7 +711,7 @@ addEventListener("touchstart", e => { if (e.touches.length === 1) ptrInicio(e.to
 addEventListener("touchmove", e => ptrMover(e.touches[0].clientX, e.touches[0].clientY, e), { passive: false });
 addEventListener("touchend", ptrFin); addEventListener("touchcancel", ptrCortar);
 // con el mouse, para probarlo en la compu (las filas no: ahí el mouse desliza)
-addEventListener("mousedown", e => { if (e.button === 0 && !e.target.closest(".fila, .lkf, button, input, select, textarea, a")) ptrInicio(e.clientX, e.clientY); });
+addEventListener("mousedown", e => { if (e.button === 0 && !e.target.closest(".fila, button, input, select, textarea, a")) ptrInicio(e.clientX, e.clientY); });
 addEventListener("mousemove", e => { if (PTR.y0 != null && e.buttons === 1) ptrMover(e.clientX, e.clientY); });
 addEventListener("mouseup", ptrFin);
 // al volver a la app después de un rato, se actualiza sola
@@ -918,106 +853,11 @@ function gCerrarTp() { const T = GTP; if (!T) return; GTP = null; cancelAnimatio
 addEventListener("keydown", e => { if (e.key === "Escape" && GTP) gCerrarTp(); });
 addEventListener("hashchange", () => gCerrarTp());   // «atrás» mientras leés: se cierra la lectura
 
-// ---------------------------------------------------------------- inicio · enlaces
-// tus enlaces viven en tu cuenta de Cloudflare (los publica Claude): el link corto usa esa dirección
-let ENL = "";
-async function dirEnlaces() { if (!ENL) try { ENL = (await api("/api/enlaces-config")).url || ""; } catch (e) {} }
-const corto = s => `${ENL || location.origin}/l/${s}`;
+// ---------------------------------------------------------------- copiar al portapapeles (con alternativa para Safari viejo)
 async function copiar(t, msg = "Copiado") {
   try { await navigator.clipboard.writeText(t); }
   catch (e) { const a = document.createElement("textarea"); a.value = t; a.setAttribute("readonly", ""); a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select(); a.setSelectionRange(0, t.length); document.execCommand("copy"); a.remove(); }
   toast(msg);
-}
-let LINKS = null;
-async function cargarLinks(forzar) {
-  if (LINKS && !forzar) return pintarLinks();
-  if (!LINKS) $("#links").innerHTML = CARGA("Cargando tus enlaces…");
-  try { await dirEnlaces(); LINKS = await api("/api/links"); pintarLinks(); }
-  catch (e) { if (!LINKS) $("#links").innerHTML = `<p class="vacio">${esc(e.message)}</p>`; else toast(e.message); }
-}
-function pintarLinks() {
-  $("#links").innerHTML = LINKS.length ? LINKS.map(l => `<div class="lkf" data-s="${esc(l.slug)}"><div class="tx"><b>${esc(l.title || l.url)}</b><small>/l/${esc(l.slug)}</small>
-      <span class="num"><b>${l.clicks || 0}</b> ${(l.clicks || 0) === 1 ? "clic" : "clics"}${l.inapp ? ` · ${l.inapp} desde apps` : ""}</span></div>
-      <button class="cop" data-s="${esc(l.slug)}">Copiar</button>${CHEV}</div>`).join("")
-    : '<p class="vacio">Todavía no hay enlaces.</p>';
-}
-$("#links").addEventListener("click", e => { const b = e.target.closest(".cop"); if (b) copiar(corto(b.dataset.s), "Enlace copiado"); });
-gestos($("#links"), ".lkf", f => { location.hash = "#/l/" + f.dataset.s; }, f => {
-  const l = (LINKS || []).find(x => x.slug === f.dataset.s), u = corto(f.dataset.s);
-  hoja({ titulo: l ? (l.title || l.url) : f.dataset.s, opciones: [{ t: "Copiar enlace" }, { t: "Compartir…" }] }).then(r => { if (r) r.i === 0 ? copiar(u, "Enlace copiado") : compartir(u, l && l.title); });
-}, false);
-$("#pegar").onclick = async () => { try { const t = (await navigator.clipboard.readText()).trim(); if (t) $("#lUrl").value = t; } catch (e) { toast("Mantené apretado el campo y tocá «Pegar»"); } };
-$("#fLink").onsubmit = async e => {
-  e.preventDefault();
-  let url = $("#lUrl").value.trim(); if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
-  if (!url) return toast("Pegá el link largo");
-  $("#lCrear").disabled = true;
-  try {
-    const L = await api("/api/links", { method: "POST", body: JSON.stringify({ url, slug: $("#lSlug").value.trim(), title: $("#lTit").value.trim() }) });
-    $("#lUrl").value = $("#lSlug").value = $("#lTit").value = "";
-    $("#nuevoL").hidden = false; $("#nuevoTxt").textContent = corto(L.slug).replace(/^https?:\/\//, ""); $("#nuevoCop").onclick = () => copiar(corto(L.slug), "Enlace copiado");
-    copiar(corto(L.slug), "Listo: el enlace ya está copiado"); cargarLinks(true);
-  } catch (err) { toast(err.message, 4000); }
-  $("#lCrear").disabled = false;
-};
-
-// ---------------------------------------------------------------- un enlace: sus métricas (las mismas que en la compu)
-const FLAG = c => /^[A-Z]{2}$/.test(c || "") && c !== "XX" && c !== "T1" ? String.fromCodePoint(...[...c].map(x => 127397 + x.charCodeAt(0))) : "🌐";
-const RN = (() => { try { return new Intl.DisplayNames(["es"], { type: "region" }); } catch (e) { return null; } })();
-const pais = c => !c || c === "XX" || c === "T1" ? "Sin dato" : (RN ? RN.of(c) : c);
-const DEV = { ios: "iPhone", android: "Android", pc: "Computadora", otro: "Otro" };
-const esYT = u => /(^|\.)youtube\.com\/|youtu\.be\//.test(u || "");
-const pct = (a, b) => b ? Math.round(a * 100 / b) + "%" : "–";
-let LK = { slug: "" }, EVENTOS = [], RANGO = 30;
-async function abrirLink(slug, forzar) {
-  mostrar("link"); if (!forzar) scrollTo(0, 0);
-  if (!LINKS || forzar) { try { await dirEnlaces(); LINKS = await api("/api/links"); } catch (e) {} }
-  LK = (LINKS || []).find(l => l.slug === slug) || { slug, url: "", title: "" };
-  $("#lkT").textContent = LK.title || "/l/" + slug; $("#lkCorto").textContent = corto(slug).replace(/^https?:\/\//, ""); $("#lkDest").textContent = LK.url || "";
-  if (!forzar) $("#lkStats").innerHTML = CARGA("Cargando métricas…");
-  try { EVENTOS = (await api(`/api/links/${slug}/stats`)).events || []; } catch (e) { $("#lkStats").innerHTML = `<p class="vacio">${esc(e.message)}</p>`; return; }
-  pintarStats();
-}
-$("#lkVolver").onclick = () => { if (desdeAfuera) location.hash = "#/enlaces"; else history.back(); };
-$("#lkCop").onclick = () => copiar(corto(LK.slug), "Enlace copiado");
-$("#lkComp").onclick = () => compartir(corto(LK.slug), LK.title);
-$("#lkRango").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; RANGO = +b.dataset.v; $$("#lkRango button").forEach(x => x.classList.toggle("on", x === b)); pintarStats(); });
-function barras(titulo, cuentas, etiquetas) {
-  const max = Math.max(1, ...cuentas);
-  return `<p class="seccion">${titulo}</p><div class="grupo graf"><div class="cols">${cuentas.map(c => `<i${c ? ` style="height:${Math.max(5, Math.round(c * 100 / max))}%"` : ' class="z"'}></i>`).join("")}</div><div class="eje">${etiquetas.map(x => `<span>${esc(x)}</span>`).join("")}</div></div>`;
-}
-function ranking(titulo, ev, clave, etiqueta) {
-  const m = new Map(); for (const e of ev) { const k = clave(e); m.set(k, (m.get(k) || 0) + 1); }
-  const filas = [...m].sort((a, b) => b[1] - a[1]), top = filas.slice(0, 6), resto = filas.slice(6).reduce((s, r) => s + r[1], 0);
-  const fila = (k, c) => `<div class="rk" style="--w:${Math.round(c * 100 / ev.length)}%"><span>${k}</span><b>${c} <em>${pct(c, ev.length)}</em></b></div>`;
-  return `<p class="seccion">${titulo}</p><div class="grupo">${top.map(([k, c]) => fila(etiqueta(k), c)).join("")}${resto ? fila("Otros", resto) : ""}</div>`;
-}
-function pintarStats() {
-  const ahora = Date.now(), ev = RANGO ? EVENTOS.filter(e => ahora - Date.parse(e.t) < RANGO * 864e5) : EVENTOS;
-  const personas = new Set(ev.map(e => e.u)).size, ig = ev.filter(e => e.b === "Instagram").length, yt = esYT(LK.url);
-  const mandados = ev.filter(e => e.m === (yt ? "app" : "navegador")), salieron = mandados.filter(e => e.ok).length;
-  const viejos = LK.base ?? Math.max(0, (LK.clicks || 0) - EVENTOS.length);
-  let html = `<div class="kpis">
-    <div class="kpi"><span>Clics</span><b>${ev.length}</b><small>${RANGO ? `últimos ${RANGO} días` : "desde que hay métricas"}</small></div>
-    <div class="kpi"><span>Personas</span><b>${personas}</b><small>sin contar dos veces a nadie</small></div>
-    <div class="kpi"><span>Desde Instagram</span><b>${pct(ig, ev.length)}</b><small>${ig} de ${ev.length} clics</small></div>
-    <div class="kpi"><span>${yt ? "Abrieron la app" : "Salieron de Instagram"}</span><b>${pct(salieron, mandados.length)}</b><small>${salieron} de ${mandados.length}</small></div></div>`;
-  if (!ev.length) html += `<p class="vacio">Todavía no hay clics ${RANGO ? `en los últimos ${RANGO} días` : "con detalle"}. Cuando alguien toque el link vas a ver acá de dónde viene.</p>`;
-  else {
-    const d0 = new Date(RANGO ? ahora - (RANGO - 1) * 864e5 : Math.min(...ev.map(e => Date.parse(e.t)))); d0.setHours(0, 0, 0, 0);
-    const dias = Math.floor((ahora - d0) / 864e5) + 1, paso = dias > 60 ? 7 : 1, n = Math.ceil(dias / paso), porDia = Array(n).fill(0), porHora = Array(24).fill(0);
-    for (const e of ev) { const t = Date.parse(e.t); porDia[Math.min(n - 1, Math.max(0, Math.floor((t - d0) / (paso * 864e5))))]++; porHora[new Date(t).getHours()]++; }
-    const dm = i => new Date(+d0 + i * paso * 864e5).toLocaleDateString("es-AR", { day: "numeric", month: "numeric" });
-    html += barras(paso === 7 ? "Clics por semana" : "Clics por día", porDia, [dm(0), dm(Math.floor((n - 1) / 2)), dm(n - 1)])
-      + barras("Hora del día", porHora, ["0 h", "6 h", "12 h", "18 h", "23 h"])
-      + ranking("De dónde vienen", ev, e => e.s || "Directo", k => esc(k === "Directo" ? "Directo o sin dato" : k))
-      + ranking("App o navegador", ev, e => e.b || "Otro", k => esc(k))
-      + ranking("Dispositivo", ev, e => e.d || "otro", k => esc(DEV[k] || k))
-      + ranking("Países", ev, e => e.c || "", k => `${FLAG(k)} ${esc(pais(k))}`)
-      + ranking("Ciudades", ev, e => `${e.c || ""}|${e.ci || ""}`, k => { const [c, x] = k.split("|"); return `${FLAG(c)} ${esc(x || "Sin dato")}`; });
-  }
-  if (viejos > 0) html += `<p class="nota">${viejos === 1 ? "El primer clic es" : `Los primeros ${viejos} clics son`} de antes de las métricas: ${viejos === 1 ? "cuenta" : "cuentan"} en el total, pero sin país ni dispositivo.</p>`;
-  $("#lkStats").innerHTML = html;
 }
 
 // ---------------------------------------------------------------- revisar un video
