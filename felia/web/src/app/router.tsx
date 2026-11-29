@@ -4,9 +4,10 @@
  */
 import { createRouter, type RouterHistory } from "@tanstack/react-router";
 import { appCheckErrorRoute, appCheckRoute } from "./routes/app-check/app-check-routes.tsx";
+import { libraryRoute } from "./routes/library/library-routes.tsx";
 import { PageError, rootRoute } from "./routes/root.tsx";
 
-const routeTree = rootRoute.addChildren([appCheckRoute, appCheckErrorRoute]);
+const routeTree = rootRoute.addChildren([libraryRoute, appCheckRoute, appCheckErrorRoute]);
 
 /** `createAppRouter` options. */
 export interface AppRouterOptions {

@@ -1,8 +1,8 @@
 /**
  * `/`: the library. Its address keeps the old page's parameters: `?carpeta=<id>` (the open folder) and
- * `?estado=<filtro>` (`sin`, `revisar`, `hacer de nuevo`, `rechazado`, `aprobado`; nothing is «Todos»).
+ * `?estado=<filtro>` (`sin`, `review`, `redo`, `rejected`, `approved`; nothing is «Todos»).
  */
-import { createRoute } from "@tanstack/solid-router";
+import { createRoute } from "@tanstack/react-router";
 import { rootRoute } from "../root.tsx";
 import { LibraryPage } from "./library-page.tsx";
 import { isStatusFilter, type StatusFilter } from "./library-model.ts";

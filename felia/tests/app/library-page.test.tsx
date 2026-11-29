@@ -1,15 +1,18 @@
 /**
- * The library (`/`) in the Solid app, mounted for real in jsdom against a server that answers like Felia: the views
+ * The library (`/`) in the React app, mounted for real in jsdom against a server that answers like Felia: the views
  * (home, folder, search, status filter), squares and list, the selection with its bulk actions (and the status lock
  * while Claude has a video), pin, move, delete with «Deshacer», the trash, folders, Claude atento per video and the
- * errors the person sees. No mocks of fetch, Solid or TanStack.
+ * errors the person sees. No mocks of fetch, React or TanStack. The menus are Radix's: they open on the pointer, so
+ * they are opened with `user-event` (a real pointer down, up and click), not a bare `click` event.
  */
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@solidjs/testing-library";
-import { createMemoryHistory } from "@tanstack/solid-router";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { FeliaApp } from "../../web/src/app/felia-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
+import { notify } from "../../web/src/ui/toaster.tsx";
 import { startFakeFelia, type FakeFelia, type FakeRequest, type FakeRoutes } from "./fake-felia.ts";
 
 const NOW = Date.now();
@@ -44,7 +47,7 @@ async function startLibraryFelia(extra: FakeRoutes = {}): Promise<FakeFelia> {
 
 function mountAt(path: string, server: FakeFelia) {
   const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
-  render(() => <FeliaApp router={router} api={createApiClient({ baseUrl: server.baseUrl })} />);
+  render(<FeliaApp router={router} api={createApiClient({ baseUrl: server.baseUrl })} />);
   return router;
 }
 
@@ -52,6 +55,7 @@ const bulkCalls = (server: FakeFelia): FakeRequest["json"][] =>
   server.requests.filter((request) => request.path === "/api/videos/bulk").map((request) => request.json);
 
 afterEach(async () => {
+  notify.clear(); // Sonner keeps its notices in the module: the next test starts without them
   cleanup();
   localStorage.clear();
   sessionStorage.clear();
@@ -75,6 +79,15 @@ describe("library: views", () => {
     expect(screen.getByRole("heading", { name: /Sin carpeta/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Suelto fijado/ }).getAttribute("href")).toBe("/v/a000000003");
     await waitFor(() => expect(document.title).toBe("Videos | Felia"));
+  });
+
+  it("names each video's status in words on its square", async () => {
+    const server = await startLibraryFelia();
+    mountAt("/", server);
+
+    const pinned = await screen.findByRole("link", { name: /Suelto fijado/ });
+    expect(pinned.textContent).toContain("Aprobado");
+    expect(pinned.textContent).not.toContain("approved");
   });
 
   it("opens a folder from the URL, with breadcrumbs, its actions and the folder marked in the sidebar", async () => {
@@ -105,7 +118,7 @@ describe("library: views", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Todos/ }));
     await waitFor(() => expect(router.state.location.search).toEqual({}));
-    fireEvent.input(screen.getByRole("searchbox", { name: "Buscar en todas las carpetas" }), {
+    fireEvent.change(screen.getByRole("searchbox", { name: "Buscar en todas las carpetas" }), {
       target: { value: "martes" },
     });
     expect(await screen.findByRole("heading", { level: 1, name: "“martes”" })).toBeTruthy();
@@ -117,7 +130,8 @@ describe("library: views", () => {
     mountAt("/?carpeta=reels", server);
     await screen.findByRole("heading", { level: 1, name: "Reels" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Ver en lista" }));
+    const viewSwitch = screen.getByRole("radiogroup", { name: "Cómo ver los videos" });
+    fireEvent.click(within(viewSwitch).getByRole("radio", { name: "Ver en lista" }));
     const table = await screen.findByRole("grid");
     expect(within(table).getAllByRole("row").length).toBe(3); // header + 2 videos
     expect(localStorage.getItem("library_view")).toBe("lista");
@@ -158,6 +172,7 @@ describe("library: views", () => {
 
 describe("library: selection and bulk actions", () => {
   it("moves the selected videos to a folder from the bulk bar", async () => {
+    const user = userEvent.setup();
     const server = await startLibraryFelia();
     mountAt("/", server);
     await screen.findByText("4 VIDEOS");
@@ -168,8 +183,8 @@ describe("library: selection and bulk actions", () => {
     const bar = await screen.findByRole("toolbar", { name: "Videos seleccionados" });
     expect(bar.textContent).toContain("2 videos seleccionados");
 
-    fireEvent.click(within(bar).getByRole("button", { name: "Mover" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Podcast" }));
+    await user.click(within(bar).getByRole("button", { name: "Mover" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Podcast" }));
 
     expect(await screen.findByText("2 videos movidos a Podcast")).toBeTruthy();
     await waitFor(() =>
@@ -179,6 +194,7 @@ describe("library: selection and bulk actions", () => {
   });
 
   it("disables the status change, with the reason, while Claude has a selected video", async () => {
+    const user = userEvent.setup();
     const server = await startLibraryFelia({
       "GET /api/watch": {
         status: 200,
@@ -190,17 +206,19 @@ describe("library: selection and bulk actions", () => {
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Seleccionar «Suelto fijado»" }));
     fireEvent.click(await screen.findByRole("checkbox", { name: "Seleccionar «Suelto sin estado»" }));
-    fireEvent.click(within(await screen.findByRole("toolbar")).getByRole("button", { name: "Estado" }));
+    await user.click(within(await screen.findByRole("toolbar")).getByRole("button", { name: "Estado" }));
 
     const menu = await screen.findByRole("menu");
     expect(menu.textContent).toContain(
       "Claude está corrigiendo 1 de los 2 videos elegidos: cuando termine, podés cambiarles el estado.",
     );
-    expect((within(menu).getByRole("menuitem", { name: "Aprobado" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(within(menu).getByRole("menuitem", { name: "Aprobado" }).getAttribute("aria-disabled")).toBe("true");
+    await user.click(within(menu).getByRole("menuitem", { name: "Aprobado" }));
     expect(bulkCalls(server)).toEqual([]);
   });
 
   it("shows Felia's 409 and puts the status back when the server refuses the change", async () => {
+    const user = userEvent.setup();
     const server = await startLibraryFelia({
       "POST /api/videos/bulk": {
         status: 409,
@@ -211,8 +229,8 @@ describe("library: selection and bulk actions", () => {
     await screen.findByText("4 VIDEOS");
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Seleccionar «Suelto sin estado»" }));
-    fireEvent.click(within(await screen.findByRole("toolbar")).getByRole("button", { name: "Estado" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Rechazado" }));
+    await user.click(within(await screen.findByRole("toolbar")).getByRole("button", { name: "Estado" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Rechazado" }));
 
     const alert = await screen.findByText(/No se pudo guardar: Felia respondió: Claude está corrigiendo este video/);
     expect(alert.textContent).toContain("(error 409)");
@@ -221,30 +239,48 @@ describe("library: selection and bulk actions", () => {
   });
 
   it("pins a video from its menu", async () => {
+    const user = userEvent.setup();
     const server = await startLibraryFelia();
     mountAt("/", server);
     await screen.findByText("4 VIDEOS");
 
-    fireEvent.click(screen.getByRole("button", { name: "Más opciones de «Suelto sin estado»" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Fijar arriba" }));
+    await user.click(screen.getByRole("button", { name: "Más opciones de «Suelto sin estado»" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Fijar arriba" }));
 
     expect(await screen.findByText("Fijado arriba")).toBeTruthy();
     await waitFor(() => expect(bulkCalls(server)).toEqual([{ vids: ["a000000004"], action: "pin", value: null }]));
   });
 
+  it("moves a video to a folder from its menu", async () => {
+    const user = userEvent.setup();
+    const server = await startLibraryFelia();
+    mountAt("/", server);
+    await screen.findByRole("list", { name: "Carpetas" });
+
+    await user.click(screen.getByRole("button", { name: "Más opciones de «Suelto sin estado»" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Mover a una carpeta…" }));
+    // a click without moving the pointer: jsdom has no layout, so Radix reads a move off the submenu's trigger as
+    // leaving it and closes the submenu before the pointer gets there
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Reels" }));
+
+    expect(await screen.findByText("1 video movido a Reels")).toBeTruthy();
+    await waitFor(() => expect(bulkCalls(server)).toEqual([{ vids: ["a000000004"], action: "move", value: "reels" }]));
+  });
+
   it("sends a deleted video to the trash and brings it back with «Deshacer»", async () => {
+    const user = userEvent.setup();
     const server = await startLibraryFelia();
     mountAt("/", server);
     await screen.findByText("4 VIDEOS");
 
-    fireEvent.click(screen.getByRole("button", { name: "Más opciones de «Suelto sin estado»" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Borrar" }));
-    const dialog = await screen.findByRole("dialog", { name: "¿Borrar “Suelto sin estado”?" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Borrar" }));
+    await user.click(screen.getByRole("button", { name: "Más opciones de «Suelto sin estado»" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Borrar" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Borrar “Suelto sin estado”?" });
+    await user.click(within(dialog).getByRole("button", { name: "Borrar" }));
 
     expect(await screen.findByText("Video en la papelera")).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Suelto sin estado/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
+    await user.click(screen.getByRole("button", { name: "Deshacer" }));
     await waitFor(() =>
       expect(bulkCalls(server)).toEqual([
         { vids: ["a000000004"], action: "delete", value: null },
@@ -272,7 +308,7 @@ describe("library: folders, trash and Claude atento", () => {
     const sidebar = screen.getByRole("navigation", { name: "Felia" });
     fireEvent.click(within(sidebar).getByRole("button", { name: "Nueva carpeta" }));
     const dialog = await screen.findByRole("dialog", { name: "Nueva carpeta" });
-    fireEvent.input(within(dialog).getByRole("textbox"), { target: { value: "  Clientes   nuevos " } });
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "  Clientes   nuevos " } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Crear carpeta" }));
 
     expect(await screen.findByText("Carpeta “Clientes nuevos” creada")).toBeTruthy();
@@ -291,7 +327,7 @@ describe("library: folders, trash and Claude atento", () => {
       within(screen.getByRole("navigation", { name: "Felia" })).getByRole("button", { name: "Nueva carpeta" }),
     );
     const dialog = await screen.findByRole("dialog", { name: "Nueva carpeta" });
-    fireEvent.input(within(dialog).getByRole("textbox"), { target: { value: "Reels" } });
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Reels" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Crear carpeta" }));
 
     expect(await within(dialog).findByText(/Ya tenés una carpeta "Reels" acá/)).toBeTruthy();
@@ -320,6 +356,31 @@ describe("library: folders, trash and Claude atento", () => {
     expect(await screen.findByText("Video recuperado")).toBeTruthy();
   });
 
+  it("deletes a video from the trash for good after confirming", async () => {
+    const user = userEvent.setup();
+    const server = await startLibraryFelia({
+      "GET /api/trash": {
+        status: 200,
+        body: {
+          days: 30,
+          videos: [{ vid: "b000000001", title: "Borrado ayer", created: ago(30), trashedAt: ago(24) }],
+        },
+      },
+    });
+    mountAt("/", server);
+    await screen.findByText("4 VIDEOS");
+
+    await user.click(screen.getByRole("button", { name: "Papelera" }));
+    const trash = await screen.findByRole("dialog", { name: "Papelera" });
+    await user.click(await within(trash).findByRole("button", { name: "Borrar del todo" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "¿Borrar del todo “Borrado ayer”?" });
+    await user.click(within(confirm).getByRole("button", { name: "Borrar del todo" }));
+
+    await waitFor(() => expect(bulkCalls(server)).toEqual([{ vids: ["b000000001"], action: "purge", value: null }]));
+    expect(await screen.findByText("Borrado del todo")).toBeTruthy();
+    expect(await screen.findByText("La papelera está vacía.")).toBeTruthy();
+  });
+
   it("shows each video's state with Claude atento and links the new version", async () => {
     const server = await startLibraryFelia({
       "GET /api/watch": {
@@ -342,14 +403,15 @@ describe("library: folders, trash and Claude atento", () => {
   });
 
   it("deletes the open folder after confirming, and goes up to where its videos went", async () => {
+    const user = userEvent.setup();
     const server = await startLibraryFelia({ "DELETE /api/folders/reels": { status: 200, body: { ok: true } } });
     const router = mountAt("/?carpeta=reels", server);
     await screen.findByRole("heading", { level: 1, name: "Reels" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Borrar carpeta" }));
-    const dialog = await screen.findByRole("dialog", { name: "¿Borrar la carpeta “Reels”?" });
+    await user.click(screen.getByRole("button", { name: "Borrar carpeta" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Borrar la carpeta “Reels”?" });
     expect(dialog.textContent).toContain("Los 2 videos de adentro no se borran: vuelven a la Biblioteca, sin carpeta.");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Borrar carpeta" }));
+    await user.click(within(dialog).getByRole("button", { name: "Borrar carpeta" }));
 
     expect(await screen.findByText("Carpeta borrada")).toBeTruthy();
     await waitFor(() => expect(router.state.location.search).toEqual({}));

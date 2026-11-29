@@ -1,0 +1,130 @@
+/**
+ * The library's menus over videos: «Mover a» (the folders, with ✓ where the videos already are, and «Nueva carpeta…»)
+ * and a video's «⋯» (pin, move, copy link, select, delete). They are the shared `Menu` (Radix): arrows, Enter and
+ * Escape work, and «Mover a una carpeta…» opens as a submenu.
+ */
+import type { ReactNode } from "react";
+import { Check } from "lucide-react";
+import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuLabel,
+  MenuSeparator,
+  MenuSub,
+  MenuSubContent,
+  MenuSubTrigger,
+  MenuTrigger,
+} from "../../../ui/popover.tsx";
+import type { LibraryVideo } from "../../api/queries/library.ts";
+import {
+  FolderIcon,
+  LibraryIcon,
+  LinkIcon,
+  PinIcon,
+  PlusIcon,
+  SelectIcon,
+  TrashIcon,
+} from "../../components/icons.tsx";
+import { useLibrary } from "./library-context.tsx";
+import { moveTargets } from "./library-model.ts";
+
+/** The indentation of each subfolder level in «Mover a», and the item's own padding. */
+const DEPTH_INDENT_PX = 14;
+const ITEM_PADDING_PX = 10;
+
+/** The look of a submenu's row, the same as {@link MenuItem}'s. */
+const SUB_TRIGGER_CLASS = "min-h-9 gap-2.5 rounded-lg px-2.5 text-sm";
+
+/**
+ * The «Mover a» entries for some videos: the library and each folder, then «Nueva carpeta…» (it moves them there).
+ *
+ * @param props the videos to move.
+ * @returns the menu's items.
+ */
+export function MoveMenuItems({ vids }: { vids: string[] }) {
+  const library = useLibrary();
+  const targets = moveTargets(vids, library.videos, library.folders);
+  return (
+    <>
+      <MenuLabel>Mover a</MenuLabel>
+      {targets.map((target) => (
+        <MenuItem
+          key={target.folderId ?? ""}
+          data-current={target.current ? "" : undefined}
+          style={target.depth ? { paddingLeft: `${ITEM_PADDING_PX + target.depth * DEPTH_INDENT_PX}px` } : undefined}
+          onSelect={() => void library.actions.move(vids, target.folderId)}
+        >
+          {target.folderId ? <FolderIcon className="size-4" /> : <LibraryIcon className="size-4" />}
+          <span className="min-w-0 truncate">{target.name}</span>
+          {target.current ? <Check aria-hidden="true" className="ml-auto size-4 text-brand" /> : null}
+        </MenuItem>
+      ))}
+      <MenuSeparator />
+      <MenuItem
+        onSelect={() => {
+          void (async () => {
+            const made = await library.actions.createFolder();
+            if (made) await library.actions.move(vids, made.id);
+          })();
+        }}
+      >
+        <PlusIcon className="size-4" />
+        Nueva carpeta…
+      </MenuItem>
+    </>
+  );
+}
+
+/**
+ * A video's «⋯» menu around its button.
+ *
+ * @param props the video, the button that opens it and, for the list's right click, its controlled state.
+ * @returns the menu.
+ */
+export function VideoMenu({
+  video,
+  trigger,
+  open,
+  onOpenChange,
+}: {
+  video: LibraryVideo;
+  trigger: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
+  const library = useLibrary();
+  return (
+    <Menu {...(open === undefined ? {} : { open })} {...(onOpenChange ? { onOpenChange } : {})}>
+      <MenuTrigger asChild>{trigger}</MenuTrigger>
+      <MenuContent align="end" onCloseAutoFocus={(event) => event.preventDefault()}>
+        <MenuItem onSelect={() => void library.actions.setPinned([video.vid], !video.pinnedAt)}>
+          <PinIcon className="size-4" />
+          {video.pinnedAt ? "Desfijar" : "Fijar arriba"}
+        </MenuItem>
+        <MenuSub>
+          <MenuSubTrigger className={SUB_TRIGGER_CLASS}>
+            <FolderIcon className="size-4" />
+            Mover a una carpeta…
+          </MenuSubTrigger>
+          <MenuSubContent className="max-h-[min(24rem,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto">
+            <MoveMenuItems vids={[video.vid]} />
+          </MenuSubContent>
+        </MenuSub>
+        <MenuItem onSelect={() => void library.actions.copyLink(video.vid)}>
+          <LinkIcon className="size-4" />
+          Copiar link
+        </MenuItem>
+        <MenuItem onSelect={() => library.selection.toggle(video.vid)}>
+          <SelectIcon className="size-4" />
+          Seleccionar
+        </MenuItem>
+        <MenuSeparator />
+        <MenuItem variant="destructive" onSelect={() => void library.actions.deleteVideos([video.vid])}>
+          <TrashIcon className="size-4" />
+          Borrar
+        </MenuItem>
+      </MenuContent>
+    </Menu>
+  );
+}

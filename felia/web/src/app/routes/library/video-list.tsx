@@ -1,139 +1,171 @@
 /**
  * The list view, like Finder: one row per video with its columns, sortable by tapping a column's name. A click picks
- * one, Cmd/Ctrl+click adds or removes, Shift+click picks a range, double click opens. On a touch screen a tap opens
- * (or, with something selected, adds or removes). ↑↓, Space (preview) and Enter are handled by the page.
+ * one, Cmd/Ctrl+click adds or removes, Shift+click picks a range, double click opens, a right click opens its menu. On a
+ * touch screen a tap opens (or, with something selected, adds or removes). ↑↓, Space (preview) and Enter are handled
+ * by the page. Columns that do not fit hide from the right as the list gets narrower (container queries).
  */
-import { For, Show } from "solid-js";
-import type { JSX } from "@solidjs/web";
+import { useState, type MouseEvent } from "react";
+import { cn } from "cn";
+import { StatusDot } from "../../../ui/status.tsx";
 import type { LibraryVideo } from "../../api/queries/library.ts";
 import { MoreIcon, PinIcon } from "../../components/icons.tsx";
 import { AttentiveLine } from "./attentive-line.tsx";
 import { useLibrary } from "./library-context.tsx";
 import { formatDuration, formatListDate, timeAgo } from "./library-format.ts";
-import { LIST_COLUMNS, STATUSES, folderName, folderOf, statusLabel, type ListColumn } from "./library-model.ts";
-import styles from "./video-list.module.css";
+import { LIST_COLUMNS, folderName, folderOf, statusLabel, type ListColumn } from "./library-model.ts";
+import { VideoMenu } from "./video-menus.tsx";
 
 /** Whether the screen is touch only (a tap opens instead of selecting). */
 export const isTouchScreen = (): boolean => typeof matchMedia === "function" && matchMedia("(hover: none)").matches;
 
-function ListRow(props: { video: LibraryVideo; items: readonly LibraryVideo[]; showFolder: boolean }): JSX.Element {
+/** Where a click on a row's own «⋯» lands: it does not select. */
+const ROW_MORE_ATTRIBUTE = "data-row-more";
+
+const CELL = "flex-none min-w-0 overflow-hidden px-2 text-ellipsis whitespace-nowrap";
+/** The secondary columns' text, lighter (white on a selected row). */
+const SECONDARY = "text-xs text-ink-soft group-aria-selected/row:text-white/82";
+
+/** Each column's width and when it hides (the list's own width, not the window's). */
+const COLUMN_CLASS: Record<ListColumn, string> = {
+  nom: "flex flex-1 items-center gap-2.5 pl-0",
+  est: "flex w-[140px] items-center gap-2 @max-[480px]:w-[26px]",
+  fec: "w-[168px] @max-[620px]:hidden",
+  dur: "w-[76px] text-right @max-[480px]:hidden",
+  car: "w-[170px] @max-[1000px]:hidden",
+  com: "w-[110px] text-right @max-[1000px]:hidden",
+  vis: "w-[76px] text-right @max-[760px]:hidden",
+};
+const MORE_COLUMN = "flex w-[34px] justify-center px-0";
+/** The columns whose header aligns to the right (numbers). */
+const RIGHT_ALIGNED: readonly ListColumn[] = ["dur", "com", "vis"];
+
+function ListRow({
+  video,
+  items,
+  showFolder,
+}: {
+  video: LibraryVideo;
+  items: readonly LibraryVideo[];
+  showFolder: boolean;
+}) {
   const library = useLibrary();
-  const vid = () => props.video.vid;
-  const title = () => props.video.title || "Sin título";
-  const isVertical = () => Number(props.video.w) > 0 && Number(props.video.h) > Number(props.video.w);
-  const statusColor = () => STATUSES.find((status) => status.value === props.video.status)?.color ?? "#9d9caa";
-  let moreButton: HTMLButtonElement | undefined;
-  const openMenu = () => moreButton && library.menu.open(moreButton, library.videoMenu(props.video, moreButton));
-  const onClick = (event: MouseEvent) => {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { vid } = video;
+  const title = video.title || "Sin título";
+  const isVertical = Number(video.w) > 0 && Number(video.h) > Number(video.w);
+  const selected = library.selection.has(vid);
+  const touch = isTouchScreen();
+  const select = (event: MouseEvent) => {
     const { selection } = library;
-    const order = library.visibleOrder();
-    if (isTouchScreen() && !selection.size() && !event.shiftKey) return library.openVideo(vid(), props.items);
+    const order = library.visibleOrder;
+    if (isTouchScreen() && !selection.size && !event.shiftKey) {
+      library.openVideo(vid, items);
+      return;
+    }
     if (event.shiftKey)
-      selection.selectRange(selection.anchor(order) ?? vid(), vid(), order, event.metaKey || event.ctrlKey);
-    else if (event.metaKey || event.ctrlKey || isTouchScreen()) selection.toggle(vid());
-    else selection.selectOnly(vid());
-    selection.setCursor(vid());
+      selection.selectRange(selection.anchor(order) ?? vid, vid, order, event.metaKey || event.ctrlKey);
+    else if (event.metaKey || event.ctrlKey || isTouchScreen()) selection.toggle(vid);
+    else selection.selectOnly(vid);
+    selection.setCursor(vid);
   };
+  /**
+   * Whether a click is not the row's own: on its «⋯», or inside its menu (React passes the events of the menu, which
+   * floats in a portal, through the row).
+   */
+  const onRowMore = (event: MouseEvent) =>
+    !event.currentTarget.contains(event.target as Node) ||
+    !!(event.target as Element).closest(`[${ROW_MORE_ATTRIBUTE}]`);
   return (
     <div
       role="row"
-      class={styles.row}
-      data-vid={vid()}
-      aria-selected={library.selection.has(vid()) ? "true" : "false"}
-      draggable={isTouchScreen() ? "false" : "true"}
+      className="group/row flex h-10 scroll-mt-[84px] scroll-mb-24 items-center border-b border-line-soft pr-1 pl-2 text-[13.5px] text-ink hover:bg-line-soft aria-selected:bg-brand aria-selected:text-white data-[dragging]:opacity-45"
+      data-vid={vid}
+      aria-selected={selected}
+      draggable={!touch}
       onClick={(event) => {
-        if (!(event.target as Element).closest("[data-row-more]")) onClick(event);
+        if (!onRowMore(event)) select(event);
       }}
-      onDblClick={(event) => {
-        if ((event.target as Element).closest("[data-row-more]") || event.shiftKey || event.metaKey || event.ctrlKey)
-          return;
-        library.openVideo(vid(), props.items);
+      onDoubleClick={(event) => {
+        if (onRowMore(event) || event.shiftKey || event.metaKey || event.ctrlKey) return;
+        library.openVideo(vid, items);
       }}
       onContextMenu={(event) => {
+        if (!event.currentTarget.contains(event.target as Node)) return;
         event.preventDefault();
-        if (!library.selection.has(vid())) library.selection.selectOnly(vid());
-        openMenu();
+        if (!library.selection.has(vid)) library.selection.selectOnly(vid);
+        setMenuOpen(true);
       }}
       onDragStart={(event) => {
-        if (!library.selection.has(vid())) library.selection.selectOnly(vid());
-        library.startDrag(props.video, event);
+        if (!library.selection.has(vid)) library.selection.selectOnly(vid);
+        library.startDrag(video, event);
       }}
       onDragEnd={() => library.endDrag()}
     >
-      <div role="gridcell" class={`${styles.cell} ${styles.name}`}>
-        <span class={styles.thumb} data-vertical={isVertical() ? "" : undefined}>
-          <span>
+      <div role="gridcell" className={cn(CELL, COLUMN_CLASS.nom)}>
+        <span className="flex w-[50px] flex-none justify-center">
+          <span className={cn("block h-7 overflow-hidden rounded bg-line-soft", isVertical ? "w-4" : "w-[50px]")}>
             <img
-              src={`/thumb/${vid()}`}
+              src={`/thumb/${vid}`}
               alt=""
               loading="lazy"
               draggable={false}
+              className="block size-full object-cover"
               onError={(event) => event.currentTarget.remove()}
             />
           </span>
         </span>
-        <span class={styles.title} title={props.video.title || ""}>
-          {title()}
+        <span className="min-w-[6em] flex-[0_1_auto] truncate font-medium" title={video.title || ""}>
+          {title}
         </span>
-        <Show when={props.video.pinnedAt}>
-          <span class={styles.pin} title="Fijado arriba">
-            <PinIcon class={styles.pinIcon} />
+        {video.pinnedAt ? (
+          <span className="flex flex-none text-brand group-aria-selected/row:text-white" title="Fijado arriba">
+            <PinIcon className="size-[13px]" />
           </span>
-        </Show>
-        <AttentiveLine description={library.attentiveFor(vid())} compact onOpenNewVersion={library.openAddress} />
+        ) : null}
+        <AttentiveLine description={library.attentiveFor(vid)} compact onOpenNewVersion={library.openAddress} />
       </div>
-      <div role="gridcell" class={`${styles.cell} ${styles.est}`}>
-        <i class={styles.dot} style={{ background: statusColor() }} aria-hidden="true" />
-        <span class={styles.statusText}>{statusLabel(props.video.status)}</span>
+      <div role="gridcell" className={cn(CELL, COLUMN_CLASS.est)}>
+        <StatusDot tone={video.status ?? "none"} className="group-aria-selected/row:shadow-[0_0_0_1.5px_#fff]" />
+        <span className="truncate @max-[480px]:hidden">{statusLabel(video.status)}</span>
       </div>
-      <div role="gridcell" class={`${styles.cell} ${styles.fec}`} title={timeAgo(props.video.created)}>
-        {formatListDate(props.video.created)}
+      <div role="gridcell" className={cn(CELL, COLUMN_CLASS.fec, SECONDARY)} title={timeAgo(video.created)}>
+        {formatListDate(video.created)}
       </div>
-      <div role="gridcell" class={`${styles.cell} ${styles.dur}`}>
-        {props.video.duration ? formatDuration(Number(props.video.duration)) : "—"}
+      <div role="gridcell" className={cn(CELL, COLUMN_CLASS.dur, SECONDARY)}>
+        {video.duration ? formatDuration(Number(video.duration)) : "—"}
       </div>
-      <Show when={props.showFolder}>
-        <div role="gridcell" class={`${styles.cell} ${styles.car}`}>
-          {folderOf(props.video, library.folders()) ? folderName(props.video.folder, library.folders()) : "—"}
+      {showFolder ? (
+        <div role="gridcell" className={cn(CELL, COLUMN_CLASS.car, SECONDARY)}>
+          {folderOf(video, library.folders) ? folderName(video.folder, library.folders) : "—"}
         </div>
-      </Show>
-      <div role="gridcell" class={`${styles.cell} ${styles.com}`}>
-        {Number(props.video.comments) || 0}
+      ) : null}
+      <div role="gridcell" className={cn(CELL, COLUMN_CLASS.com, SECONDARY)}>
+        {Number(video.comments) || 0}
       </div>
-      <div role="gridcell" class={`${styles.cell} ${styles.vis}`}>
-        {Number(props.video.views) || 0}
+      <div role="gridcell" className={cn(CELL, COLUMN_CLASS.vis, SECONDARY)}>
+        {Number(video.views) || 0}
       </div>
-      <div role="gridcell" class={`${styles.cell} ${styles.more}`}>
-        <button
-          type="button"
-          ref={(element) => {
-            moreButton = element;
-          }}
-          data-row-more=""
-          class={styles.moreButton}
-          title="Más opciones"
-          aria-label={`Más opciones de «${title()}»`}
-          onClick={(event) => {
-            event.stopPropagation();
-            openMenu();
-          }}
-        >
-          <MoreIcon class={styles.moreIcon} />
-        </button>
+      <div role="gridcell" className={cn(CELL, MORE_COLUMN)}>
+        <VideoMenu
+          video={video}
+          open={menuOpen}
+          onOpenChange={setMenuOpen}
+          trigger={
+            <button
+              type="button"
+              {...{ [ROW_MORE_ATTRIBUTE]: "" }}
+              className="flex size-7 cursor-pointer items-center justify-center rounded-[7px] border-0 bg-transparent text-inherit opacity-0 group-hover/row:opacity-100 group-aria-selected/row:opacity-100 hover:bg-ink/8 group-aria-selected/row:hover:bg-white/18 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
+              title="Más opciones"
+              aria-label={`Más opciones de «${title}»`}
+            >
+              <MoreIcon className="size-4" />
+            </button>
+          }
+        />
       </div>
     </div>
   );
 }
-
-const COLUMN_CLASS: Record<ListColumn, string | undefined> = {
-  nom: styles.name,
-  est: styles.est,
-  fec: styles.fec,
-  dur: styles.dur,
-  car: styles.car,
-  com: styles.com,
-  vis: styles.vis,
-};
 
 /**
  * A section's rows.
@@ -142,52 +174,63 @@ const COLUMN_CLASS: Record<ListColumn, string | undefined> = {
  *   «Carpeta» column shows.
  * @returns the list.
  */
-export function VideoList(props: {
-  items: LibraryVideo[];
+export function VideoList({
+  items,
+  section,
+  showFolder,
+}: {
+  items: readonly LibraryVideo[];
   section: readonly LibraryVideo[];
   showFolder: boolean;
-}): JSX.Element {
+}) {
   const library = useLibrary();
-  const columns = () => LIST_COLUMNS.filter((column) => column.column !== "car" || props.showFolder);
+  const { listSort } = library;
+  const columns = LIST_COLUMNS.filter((column) => column.column !== "car" || showFolder);
   return (
-    <div role="grid" class={styles.table} aria-label="Videos">
-      <div role="row" class={styles.head}>
-        <For each={columns()}>
-          {(column) => {
-            const isSorted = () => library.listSort().column === column.column;
-            return (
-              <div
-                role="columnheader"
-                class={`${styles.cell} ${COLUMN_CLASS[column.column] ?? ""}`}
-                aria-sort={isSorted() ? (library.listSort().direction > 0 ? "ascending" : "descending") : undefined}
+    <div
+      role="grid"
+      aria-label="Videos"
+      className="@container border-t border-line select-none [-webkit-user-select:none]"
+    >
+      <div role="row" className="flex h-8 items-center border-b border-line-soft pr-1 pl-2">
+        {columns.map((column) => {
+          const isSorted = listSort.column === column.column;
+          return (
+            <div
+              key={column.column}
+              role="columnheader"
+              className={cn(CELL, COLUMN_CLASS[column.column], column.column === "est" && "@max-[480px]:invisible")}
+              aria-sort={isSorted ? (listSort.direction > 0 ? "ascending" : "descending") : undefined}
+            >
+              <button
+                type="button"
+                className={cn(
+                  "flex h-8 w-full cursor-pointer items-center gap-[5px] border-0 bg-transparent p-0 text-[10.5px] font-medium whitespace-nowrap text-ink-mute hover:text-ink",
+                  isSorted && "text-ink",
+                  RIGHT_ALIGNED.includes(column.column) && "justify-end",
+                )}
+                onClick={() =>
+                  library.setListSort({
+                    column: column.column,
+                    direction: isSorted ? (listSort.direction > 0 ? -1 : 1) : column.firstDirection,
+                  })
+                }
               >
-                <button
-                  type="button"
-                  class={styles.sortButton}
-                  data-on={isSorted() ? "" : undefined}
-                  onClick={() =>
-                    library.setListSort({
-                      column: column.column,
-                      direction: isSorted() ? (library.listSort().direction > 0 ? -1 : 1) : column.firstDirection,
-                    })
-                  }
-                >
-                  {column.label}
-                  <Show when={isSorted()}>
-                    <i class={styles.arrow} aria-hidden="true">
-                      {library.listSort().direction > 0 ? "▲" : "▼"}
-                    </i>
-                  </Show>
-                </button>
-              </div>
-            );
-          }}
-        </For>
-        <div role="columnheader" class={`${styles.cell} ${styles.more}`} aria-label="Acciones" />
+                {column.label}
+                {isSorted ? (
+                  <i className="text-[8px] not-italic" aria-hidden="true">
+                    {listSort.direction > 0 ? "▲" : "▼"}
+                  </i>
+                ) : null}
+              </button>
+            </div>
+          );
+        })}
+        <div role="columnheader" className={cn(CELL, MORE_COLUMN)} aria-label="Acciones" />
       </div>
-      <For each={props.items} keyed={(video) => video.vid}>
-        {(video) => <ListRow video={video()} items={props.section} showFolder={props.showFolder} />}
-      </For>
+      {items.map((video) => (
+        <ListRow key={video.vid} video={video} items={section} showFolder={showFolder} />
+      ))}
     </div>
   );
 }

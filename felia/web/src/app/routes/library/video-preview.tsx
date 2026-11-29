@@ -2,55 +2,54 @@
  * The list's preview (Space, like Finder's Quick Look): the video big without leaving the list. Space or Escape
  * closes it, ↑↓ go to the next one and Enter opens its page (the page handles the keys).
  */
-import { onCleanup } from "solid-js";
-import type { JSX } from "@solidjs/web";
+import { Dialog } from "../../../ui/dialog.tsx";
+import { Kbd } from "../../../ui/feedback.tsx";
 import type { LibraryVideo } from "../../api/queries/library.ts";
-import styles from "./library.module.css";
+
+/** Stops the player and lets the browser drop the file when the preview closes or moves to another video. */
+function releasePlayer(player: HTMLVideoElement): void {
+  player.pause();
+  player.removeAttribute("src");
+  player.load();
+}
 
 /**
  * The preview of one video.
  *
  * @param props the video and what closing does.
- * @returns the layer.
+ * @returns the dialog.
  */
-export function VideoPreview(props: { video: LibraryVideo; onClose: () => void }): JSX.Element {
-  let player: HTMLVideoElement | undefined;
-  onCleanup(() => {
-    if (!player) return;
-    player.pause();
-    player.removeAttribute("src");
-    player.load();
-  });
+export function VideoPreview({ video, onClose }: { video: LibraryVideo; onClose: () => void }) {
+  const title = video.title || "Sin título";
   return (
-    <div
-      class={`modal ${styles.preview}`}
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Vista previa de «${props.video.title || "Sin título"}»`}
-      onPointerDown={(event) => {
-        if (event.target === event.currentTarget) props.onClose();
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
       }}
+      title={<span className="block truncate text-[15px] font-medium">{title}</span>}
+      description={
+        <span className="max-sm:hidden">
+          <Kbd>Espacio</Kbd> cierra · <Kbd>↑↓</Kbd> pasan · <Kbd>Enter</Kbd> abre
+        </span>
+      }
+      onOpenAutoFocus={(event) => event.preventDefault()}
+      className="gap-2.5 sm:max-w-[min(980px,calc(100vw-2rem))]"
     >
-      <div class={styles.previewBox}>
-        <div class={styles.previewHead}>
-          <span class={styles.previewTitle}>{props.video.title || "Sin título"}</span>
-          <span class={styles.previewKeys}>Espacio cierra · ↑↓ pasan · Enter abre</span>
-          <button type="button" class={styles.previewClose} aria-label="Cerrar" onClick={() => props.onClose()}>
-            ×
-          </button>
-        </div>
-        <video
-          ref={(element) => {
-            player = element;
-          }}
-          class={styles.previewVideo}
-          autoplay
-          src={`/raw/${props.video.vid}`}
-          poster={`/thumb/${props.video.vid}`}
-          controls
-          playsinline
-        />
-      </div>
-    </div>
+      <video
+        key={video.vid}
+        ref={(player) => {
+          if (!player) return;
+          return () => releasePlayer(player);
+        }}
+        aria-label={`Vista previa de «${title}»`}
+        className="block max-h-[calc(100svh-140px)] w-full rounded-[10px] bg-black"
+        autoPlay
+        src={`/raw/${video.vid}`}
+        poster={`/thumb/${video.vid}`}
+        controls
+        playsInline
+      />
+    </Dialog>
   );
 }
