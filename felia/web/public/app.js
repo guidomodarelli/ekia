@@ -78,7 +78,7 @@ async function boot() {
   const hadLocalCopy = isLoaded, meRequest = tok && api("/api/me").catch(() => null), listRequest = tok && load().catch(e => e), meResponse = await meRequest;
   if (!tok || meResponse?.status === 401 || (meResponse && !meResponse.ok && !hadLocalCopy)) { localStorage.removeItem("felia_token"); localStorage.removeItem(LIBRARY_CACHE_KEY); tok = ""; isLoaded = false; all = []; folders = []; $("#lib").innerHTML = ""; $("#login").hidden = false; return; }
   if (meResponse?.ok) { me = await meResponse.json(); $("#me").textContent = initials(me.name); }
-  storage().catch(() => {});
+  storage().catch(() => {}); pollAttentive();
   const e = await listRequest; if (e instanceof Error) toastErr("No se pudo actualizar la lista: " + e.message);
   saveLocalCopy();
 }
@@ -206,6 +206,7 @@ function card(v, showFolder) {
     <p class="mt-1.5 flex flex-wrap items-center gap-x-3 font-mono text-[11px] uppercase tracking-wider text-ink-mute"><span class="au"></span><span>${ago(v.created)}</span><span>${v.views || 0} vistas</span>${v.comments ? `<span>${v.comments} coment.</span>` : ""}${fn ? `<span class="fl">${ICONS.folderSm}<span class="fn"></span></span>` : ""}</p>`;
   a.querySelector(".nm").textContent = v.title || "Sin título"; a.querySelector(".au").textContent = (v.author || "").split(" ")[0];
   if (fn) a.querySelector(".fn").textContent = fn;
+  paintAttentiveChip(a, v.vid);
   if (sel.has(v.vid)) a.classList.add("sel");
   const stop = e => { e.preventDefault(); e.stopPropagation(); };
   a.onclick = e => { if (e.metaKey || e.ctrlKey) return; if (sel.size || e.shiftKey) { e.preventDefault(); toggleSel(v.vid, e.shiftKey); } };
@@ -219,6 +220,39 @@ function card(v, showFolder) {
   a.ondragend = () => { a.classList.remove("drag"); dragging = null; document.querySelectorAll(".drop").forEach(x => x.classList.remove("drop")); };
   return a;
 }
+// ---------- 29-11 · each video with «Claude atento»: pedido, trabajando, listo (with the new version) or no pudo ----------
+// The state comes from GET /api/atento → videos (the same the review reads, kept by _worker.js); the texts from comun.js
+// (describeVideoAttentive). While the page is visible it asks every few seconds and only repaints the lines that changed.
+const ATTENTIVE_POLL_MS = 5000;
+let attentiveResponse = null, attentiveSignature = "";
+function paintAttentiveChip(element, vid) {   // a status line under the card's title (in the list, next to the name), no box
+  const description = describeVideoAttentive(attentiveResponse, vid), isRow = element.classList.contains("lrow");
+  let line = element.querySelector(".atv");
+  if (!description) { line?.remove(); return; }
+  if (!line) {
+    line = document.createElement("span"); line.innerHTML = '<i aria-hidden="true"></i><span class="atvT"></span><button type="button" class="atvL" hidden></button>';
+    (isRow ? element.querySelector(".lc.nom") : element).appendChild(line);
+  }
+  line.className = "atv " + description.estado; line.title = description.detalle;
+  line.querySelector(".atvT").textContent = description.chip;
+  const newVersion = line.querySelector(".atvL"); newVersion.hidden = !description.nueva;
+  if (description.nueva) { newVersion.textContent = VIDEO_ATTENTIVE_TEXTS.listo.verVersion; newVersion.onclick = e => { e.preventDefault(); e.stopPropagation(); navigateTo(description.nueva); }; }
+}
+async function pollAttentive() {
+  if (!tok || document.hidden) return;
+  let response;
+  try { const r = await api("/api/atento"); if (!r.ok) return; response = await r.json(); }
+  catch (error) { console.warn("app:pollAttentive GET /api/atento falló", error); return; }
+  const videos = response.videos || {}, signature = JSON.stringify(videos);
+  if (signature === attentiveSignature) return;
+  const finishedNow = !!attentiveResponse && Object.entries(videos).some(([vid, e]) => e.estado === "listo" && attentiveResponse.videos?.[vid]?.estado !== "listo");
+  attentiveResponse = response; attentiveSignature = signature;
+  document.querySelectorAll(".vc[data-vid], .lrow[data-vid]").forEach(element => paintAttentiveChip(element, element.dataset.vid));
+  if (finishedNow) load().catch(error => console.warn("app:pollAttentive no pudo traer la versión nueva a la lista", error));   // the new version shows in the list
+}
+setInterval(pollAttentive, ATTENTIVE_POLL_MS);
+document.addEventListener("visibilitychange", pollAttentive);
+
 // «⋯» menu of a video (the same on the card and on the list row)
 const videoMenuItems = (v, anchorButton) => [
   { label: v.pinnedAt ? "Desfijar" : "Fijar arriba", icon: ICONS.pin, fn: () => setPin([v.vid], !v.pinnedAt) },
@@ -270,6 +304,7 @@ function listRow(v, showFolder, items) {
     (showFolder ? '<div class="lc car"></div>' : "") + `<div class="lc com">${+v.comments || 0}</div><div class="lc vis">${+v.views || 0}</div>` +
     `<div class="lc mas"><button class="lmas" title="Más opciones" aria-label="Más opciones">${ICONS.more}</button></div>`;
   r.querySelector(".lnm").textContent = v.title || "Sin título"; r.querySelector(".lnm").title = v.title || "";
+  paintAttentiveChip(r, v.vid);
   r.querySelector(".et").textContent = st ? st[1] : v.status || "Sin estado";
   r.querySelector(".fec").textContent = formatListDate(v.created); r.querySelector(".fec").title = v.created ? ago(v.created) : "";
   if (showFolder) r.querySelector(".car").textContent = folderOf(v) ? fName(v.folder) : "—";
