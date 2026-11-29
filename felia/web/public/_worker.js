@@ -299,9 +299,9 @@ async function skillDisplayName(env, v) {   // the name that goes in the feedbac
 // ---- Contenido a escala · «Renderizar con Claude» (13/11): the queue of variants assembled on the board ----
 // er/<tablero>.json = {trabajos: [{id, fuente, piezas, nombre, texto, dur, estado, creado, tomado, listo, vid, error}]}
 // estado: pendiente (just sent) → renderizando (Claude took it) → revisar (already in Felia: vid) · or error. The page sends it (POST) and Claude moves it
-// with escala_cola.py (tomar / listo / error / reintentar / borrar). The videos themselves live in Felia as always: here there is only the queue row.
+// with scale.py (claim / make; the routes are tomar / listo / error / reintentar / borrar). The videos themselves live in Felia as always: here there is only the queue row.
 // 13/11: «aclaude» = Espera a Claude. The variant has notes, new scenes or pieces from other content (pasos + aMano), or the automatic helper cannot
-// do that board (action aclaude). No automatic helper takes it (they only look at «pendiente»): Claude does it in a chat with escala_cola.py.
+// do that board (action aclaude). No automatic helper takes it (they only look at «pendiente»): Claude does it in a chat with scale.py.
 const isRenderJobId = id => /^r[a-f0-9]{10}$/.test(id || ""), SCALE_MAX_JOBS = 80, SCALE_MAX_ACTIVE = 40, SCALE_BATCH_MAX = 30, SCALE_STALE_MS = 30 * 60e3;
 const SCALE_MANUAL_REASONS = ["notas", "escenas nuevas", "partes de otro contenido"];
 async function validateManualSteps(env, tab, f, inputSteps, cache) {   // validates each step of a «a mano» variant and stores what is imported with its text (the page shows it without reading the other board)
@@ -768,7 +768,7 @@ async function updateScaleProject(req, env, ctx, id) {
 }
 
 // ---- 21-11 · «Claude atento» (same as in the online Felia): your Claude keeps listening and starts on its own when you press Hacer de nuevo, Aprobado,
-// «Renderizar con Claude» or build a new project. Felia cannot wake Claude up: a background listener (felia_atento.py, on your computer) asks here
+// «Renderizar con Claude» or build a new project. Felia cannot wake Claude up: a background listener (tools/watcher.py or scale.py watch, on your computer) asks here
 // every ~12 s without spending tokens and ends when there is a change; Claude wakes up with that notice, does the work and launches it again.
 // p/atento.json = {prendido, latido (ms), chat: {link, nombre}, cambios: [{ms, tipo, …}]}. The page shows green only with a recent heartbeat.
 const AT_KEY = "p/atento.json", AT_WAIT_SECONDS = 5, AT_SLEEP_SECONDS = 30, AT_ALIVE_SECONDS = 45, AT_MAX_CHANGES = 40, AT_REVEAL_TTL_MS = 30e3;
@@ -805,8 +805,8 @@ function notifyWatch(env, ctx, items) {   // one change (or several) for the lis
   if (ctx && ctx.waitUntil) ctx.waitUntil(p);
   return p;
 }
-const AT_CMD = "~/ekia/python/bin/python ~/ekia/herramientas/escala.py atento";   // the listener on your computer (the kit sets its own)
-const AT_REQUEST = `Prendé el modo atento de Felia: corré de fondo (Bash con run_in_background) ${AT_CMD} --chat "<el link de este chat>" --nombre "<el título de este chat>". Mientras espera no gasta tokens; cuando termine, hacé lo que dice y volvé a lanzarlo.`;
+const AT_CMD = "~/ekia/python/bin/python ~/ekia/tools/scale.py watch";   // the listener on your computer (the kit sets its own)
+const AT_REQUEST = `Prendé el modo atento de Felia: corré de fondo (Bash con run_in_background) ${AT_CMD} --chat "<el link de este chat>" --name "<el título de este chat>". Mientras espera no gasta tokens; cuando termine, hacé lo que dice y volvé a lanzarlo.`;
 async function watchRoute(req, env, url, user) {
   if (!user) return json({ error: "clave incorrecta" }, 401);
   const sub = url.pathname.split("/")[3] || "", nowMs = Date.now();
@@ -911,7 +911,7 @@ export default {
     if (env.LOCAL_MODE === "1") {
       OWNER_NAME = String(env.OWNER_NAME || "Vos").replace(/[<>&"\\]/g, "").trim().slice(0, 60) || "Vos";
       // only from this computer: another site open in the browser cannot touch your videos. From your phone you come in through the
-      // kit's gate (celu.py): it asks for the code you see on the computer and adds this key, which only Felia and the gate know
+      // kit's gate (phone.py): it asks for the code you see on the computer and adds this key, which only Felia and the gate know
       const viaPhoneGate = !!env.CELU_PUERTA && req.headers.get("x-felia-puerta") === env.CELU_PUERTA;
       if (!viaPhoneGate && !/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(url.host)) return new Response("Felia solo funciona en esta compu.", { status: 403 });
       const o = req.headers.get("origin");
@@ -944,16 +944,16 @@ export default {
       return json({ skills: await skillOptions(env) });
     }
 
-    // ---- preproduction: the scripts your Claude writes (preproduccion.py) and what you change on the page ----
+    // ---- preproduction: the scripts your Claude writes (preproduction.py) and what you change on the page ----
     if (seg[1] === "api" && seg[2] === "pre" && env.LOCAL_MODE === "1") {
       if (!authed) return need();
       return preproductionRoute(req, env, seg);
     }
 
-    // ---- the Studio: stories and carousels (your Claude builds them with estudio.py; you mark, comment and approve in /studio) ----
+    // ---- the Studio: stories and carousels (your Claude builds them with studio.py; you mark, comment and approve in /studio) ----
     if (seg[1] === "api" && seg[2] === "est" && env.LOCAL_MODE === "1") return studioRoute(req, env, ctx, seg, url, user);
 
-    // ---- Contenido a escala: «Renderizar con Claude» (the variant queue; the kit's helper does it, escala.py ayudante) ----
+    // ---- Contenido a escala: «Renderizar con Claude» (the variant queue; the kit's helper does it, scale.py helper) ----
     // (v2.6) the helper reports every 15 s that it is on: if it does not, the page shows its requests as «Espera a Claude»
     // (with «Copiar para Claude») instead of leaving them in «Renderizando» with nobody doing them
     if (p === "/api/ayudante-escala") {
@@ -969,7 +969,7 @@ export default {
     }
     if (seg[1] === "api" && seg[2] === "escala" && seg[4] === "render" && /^[a-z0-9-]{2,40}$/.test(seg[3] || "")) return scaleRenderRoute(req, env, seg, user);
 
-    // ---- Contenido a escala: one board per project in e/<id>.json (Claude uploads it with escala.py) ----
+    // ---- Contenido a escala: one board per project in e/<id>.json (Claude uploads it with scale.py) ----
     if (p === "/api/escala") {
       if (!authed) return need();
       if (req.method === "POST") return createScaleProject(req, env, ctx, user);   // 21-11: new project from the page (Guiones, Biblioteca or Contenido a escala)

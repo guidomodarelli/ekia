@@ -238,7 +238,7 @@
     return view;
   }
 
-  async function uploadFile(f) {   // a capture: it stays in your Felia (hidden: it does not show in the Biblioteca) and Claude downloads it with estudio.py
+  async function uploadFile(f) {   // a capture: it stays in your Felia (hidden: it does not show in the Biblioteca) and Claude downloads it with studio.py download
     const id = [...crypto.getRandomValues(new Uint8Array(5))].map(b => b.toString(16).padStart(2, "0")).join("");
     const { uploadId } = await api(`/api/upload/open?vid=${id}&type=${encodeURIComponent(f.type)}&oculto=1`, { method: "POST", body: {} });
     const r = await api(`/api/upload/part?vid=${id}&uploadId=${encodeURIComponent(uploadId)}&n=1`, { method: "PUT", crudo: f });
