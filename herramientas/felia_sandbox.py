@@ -1,16 +1,20 @@
 """Try a Felia change in an isolated copy, then deploy it to the real Felia without breaking it.
 
 A second `wrangler pages dev` started inside ~/ekia/felia shares its `.wrangler/` folder and hangs the Felia
-that is running (it happened on 28/11/2026). This command keeps the copy in its own temporary folder and port, and
-deploys file by file with `_worker.js` last, checking that Felia still answers and rolling back if it does not.
+that is running (it happened on 28/11/2026). This command keeps the copy in its own temporary folder and port.
+
+The copy holds the sources (`web/`) and its own compiled output (`dist/`, what its wrangler serves). After editing
+`web/`, `build` compiles the copy again. `deploy` copies the changed sources into the real `felia/web`, compiles the
+real Felia and updates `felia/dist` file by file with `_worker.js` last, checking that Felia still answers and rolling
+back (sources and output) if it does not.
 
   python felia.py sandbox start [--with-my-data]
+  python felia.py sandbox build
   python felia.py sandbox deploy [--dry-run] [--yes]
   python felia.py sandbox stop
   python felia.py sandbox status
 """
 import argparse
-import hashlib
 import json
 import os
 import shutil
@@ -24,9 +28,10 @@ import urllib.error
 import urllib.request
 
 import console_ui
+import felia_build
 import ff
 
-VERSION = "1.0.0"
+VERSION = "2.0.0"
 PROGRAM = "felia.py sandbox"
 DESCRIPTION = "Probá cambios de Felia en una copia aparte y pasalos sin romperlo"
 
@@ -34,7 +39,9 @@ PROTECTED_PORTS = frozenset({8795, 8796})   # the real Felia and the phone door 
 SANDBOX_ROOT = os.path.join(tempfile.gettempdir(), "felia-sandbox")
 STATE_FILE = os.path.join(SANDBOX_ROOT, "state.json")
 SANDBOX_DATA_FOLDER = "data"
-WORKER_FILE = "_worker.js"
+SOURCES_FOLDER = "web"                      # felia/web: what gets edited and deployed
+OUTPUT_FOLDER = felia_build.OUT_FOLDER     # felia/dist: what wrangler serves
+WORKER_FILE = felia_build.WORKER_FILE
 READY_TIMEOUT_SECONDS = 90
 DEPLOY_TIMEOUT_SECONDS = 45
 POLL_INTERVAL_SECONDS = 0.5
@@ -45,6 +52,7 @@ BUILD_FAILED_MARKERS = ("Build failed", "[ERROR]")
 EXIT_OK, EXIT_FAILED, EXIT_USAGE, EXIT_CANCELLED = 0, 1, 2, 130
 ACTIONS = (
     ("start", "Prender la copia de prueba"),
+    ("build", "Compilar la copia después de editarla"),
     ("deploy", "Pasar lo que cambiaste a Felia real"),
     ("stop", "Apagar la copia y borrar su carpeta"),
     ("status", "Ver si la copia está prendida y su link"),
@@ -78,16 +86,7 @@ def pick_free_port(protected=PROTECTED_PORTS):
     raise SandboxError("pick_free_port: no encontré un puerto libre después de 20 intentos")
 
 
-def file_hashes(directory):
-    """{relative path with '/': sha256} of every file under `directory`."""
-    hashes = {}
-    for root, _, files in os.walk(directory):
-        for name in files:
-            path = os.path.join(root, name)
-            relative = os.path.relpath(path, directory).replace(os.sep, "/")
-            with open(path, "rb") as handle:
-                hashes[relative] = hashlib.sha256(handle.read()).hexdigest()
-    return hashes
+file_hashes = felia_build.file_hashes
 
 
 def plan_deploy(sandbox_hashes, baseline_hashes, live_hashes):
@@ -104,8 +103,13 @@ def plan_deploy(sandbox_hashes, baseline_hashes, live_hashes):
 
 
 def order_for_deploy(paths):
-    """Pages first and the server last: saving `_worker.js` makes Felia rebuild, so it goes when everything else is in place."""
-    return sorted(paths, key=lambda path: (path == WORKER_FILE, path))
+    """Pages first and the server last (`_worker.js` or `public/_worker.js`): saving it makes Felia rebuild."""
+    return felia_build.order_for_copy(paths)
+
+
+def unbuilt_changes(source_hashes, built_hashes):
+    """Sources edited in the copy after its last build (they were never tried compiled)."""
+    return sorted(path for path in set(source_hashes) | set(built_hashes) if source_hashes.get(path) != built_hashes.get(path))
 
 
 def build_outcome(log_text):
@@ -166,8 +170,8 @@ def kill_tree(pid):
 
 
 def launch_wrangler(sandbox_dir, port, log_path):
-    """`wrangler pages dev` with its working folder inside the sandbox, so its `.wrangler/` is the sandbox's own."""
-    command = ff.wrangler("pages", "dev", "public", "--ip", "127.0.0.1", "--port", str(port), "--persist-to", SANDBOX_DATA_FOLDER)
+    """`wrangler pages dev` serving the compiled `dist/`, with its working folder inside the sandbox (its own `.wrangler/`)."""
+    command = ff.wrangler("pages", "dev", OUTPUT_FOLDER, "--ip", "127.0.0.1", "--port", str(port), "--persist-to", SANDBOX_DATA_FOLDER)
     with open(log_path, "ab") as log:   # the child keeps its own handle: this one closes once it started
         options = dict(cwd=sandbox_dir, env=ff.entorno(), stdin=subprocess.DEVNULL, stdout=log, stderr=log)
         if os.name == "nt":
@@ -177,6 +181,21 @@ def launch_wrangler(sandbox_dir, port, log_path):
             except OSError:
                 return subprocess.Popen(command, creationflags=flags, **options)
         return subprocess.Popen(command, start_new_session=True, **options)
+
+
+def copy_sources(felia_dir, copy_dir):
+    """Copies Felia's sources (`web/`) and its `wrangler.toml` into `copy_dir`. Returns the hashes of the copied sources."""
+    shutil.copytree(os.path.join(felia_dir, SOURCES_FOLDER), os.path.join(copy_dir, SOURCES_FOLDER))
+    shutil.copy2(os.path.join(felia_dir, "wrangler.toml"), os.path.join(copy_dir, "wrangler.toml"))
+    return file_hashes(os.path.join(copy_dir, SOURCES_FOLDER))
+
+
+def build_copy(copy_dir):
+    """Compiles `copy_dir/web` into `copy_dir/dist` (only what changed, the server last). Returns what changed."""
+    try:
+        return felia_build.build_and_sync(os.path.join(copy_dir, SOURCES_FOLDER), os.path.join(copy_dir, OUTPUT_FOLDER))
+    except felia_build.FeliaBuildError as error:
+        raise SandboxError(f"No se pudo compilar {os.path.join(copy_dir, SOURCES_FOLDER)}: lo que se sirve quedó como estaba.\n{error}") from error
 
 
 def latest_backup():
@@ -194,18 +213,20 @@ def start(console, with_my_data):
         return EXIT_OK
     if state:   # a copy that died: clean it before starting again
         stop(console, quiet=True)
-    total = 4 if with_my_data else 3
+    total = 5 if with_my_data else 4
     sandbox_dir = os.path.join(SANDBOX_ROOT, time.strftime("%Y%m%d-%H%M%S"))
     port = pick_free_port()
 
-    console.step(1, total, "Copiar Felia a una carpeta aparte")
-    source = os.path.join(target_felia_dir(), "public")
-    shutil.copytree(source, os.path.join(sandbox_dir, "public"))
-    shutil.copy2(os.path.join(target_felia_dir(), "wrangler.toml"), os.path.join(sandbox_dir, "wrangler.toml"))
-    baseline = file_hashes(os.path.join(sandbox_dir, "public"))
+    console.step(1, total, "Copiar las fuentes de Felia a una carpeta aparte")
+    baseline = copy_sources(target_felia_dir(), sandbox_dir)
     console.status("ok", f"{len(baseline)} archivos copiados", sandbox_dir)
 
-    step = 2
+    console.step(2, total, "Compilar la copia")
+    with console.spinner("vite build"):
+        built = build_copy(sandbox_dir)
+    console.status("ok", f"{len(built['changed'])} archivos en {OUTPUT_FOLDER}/")
+
+    step = 3
     if with_my_data:
         console.step(step, total, "Cargar una copia de tus datos (sin los videos)")
         load_my_data(console, sandbox_dir)
@@ -214,7 +235,7 @@ def start(console, with_my_data):
     console.step(step, total, f"Prender la copia en el puerto {port}")
     process = launch_wrangler(sandbox_dir, port, os.path.join(sandbox_dir, "sandbox.log"))
     write_state({"dir": sandbox_dir, "port": port, "pid": process.pid, "started": time.time(), "baseline": baseline,
-                 "target": target_felia_dir(), "with_my_data": with_my_data})
+                 "built": baseline, "target": target_felia_dir(), "with_my_data": with_my_data})
     with console.spinner(f"Esperando que responda (hasta {READY_TIMEOUT_SECONDS} s)"):
         deadline = time.monotonic() + READY_TIMEOUT_SECONDS
         while time.monotonic() < deadline and not answers(port, timeout=2):
@@ -229,7 +250,8 @@ def start(console, with_my_data):
     console.step(step + 1, total, "Listo para probar")
     console.summary("ok", "La copia de prueba está prendida", [
         f"Link: http://127.0.0.1:{port}",
-        f"Editá los archivos en: {os.path.join(sandbox_dir, 'public')}",
+        f"Editá las fuentes en: {os.path.join(sandbox_dir, SOURCES_FOLDER)}",
+        "Después de editar, compilá la copia: python felia.py sandbox build",
         "Cuando ande: python felia.py sandbox deploy",
     ])
     if with_my_data:
@@ -259,20 +281,26 @@ def deploy(console, dry_run, assume_yes, no_input):
     if not state:
         raise SandboxError("No hay ninguna copia de prueba: prendela con python felia.py sandbox start")
     target = state.get("target") or target_felia_dir()
-    sandbox_public, live_public = os.path.join(state["dir"], "public"), os.path.join(target, "public")
-    plan = plan_deploy(file_hashes(sandbox_public), state["baseline"], file_hashes(live_public))
+    sandbox_sources = sources_of_copy(state)
+    live_sources = os.path.join(target, SOURCES_FOLDER)
+    sandbox_hashes = file_hashes(sandbox_sources)
+    plan = plan_deploy(sandbox_hashes, state["baseline"], file_hashes(live_sources))
 
-    console.step(1, 3, "Ver qué cambió en la copia")
+    console.step(1, 4, "Ver qué cambió en la copia")
     if not plan["changed"]:
         console.summary("ok", "No hay nada para pasar: la copia está igual que cuando la prendiste")
         return EXIT_OK
     for path in plan["changed"]:
-        console.status("changed", path, "el servidor va al final" if path == WORKER_FILE else "")
+        console.status("changed", path, "el servidor va al final" if felia_build.is_worker(path) else "")
     for path in plan["removed"]:
         console.status("skip", f"{path} se borró en la copia", "en Felia real no se borra")
     if plan["conflicts"]:
         raise SandboxError("Estos archivos también cambiaron en Felia real después de prender la copia, y se pisarían: "
                            + ", ".join(plan["conflicts"]) + ". Pasá esos cambios a la copia (o apagala y prendela de nuevo) y volvé a probar.")
+    unbuilt = unbuilt_changes(sandbox_hashes, state.get("built", state["baseline"]))
+    if unbuilt:
+        raise SandboxError("Estos cambios de la copia todavía no se compilaron, así que no los probaste: " + ", ".join(unbuilt)
+                           + ". Compilala con python felia.py sandbox build, probala y volvé a pasar los cambios.")
     if dry_run:
         console.summary("ok", f"Se pasarían {len(plan['changed'])} archivos (--dry-run: no se cambió nada)")
         return EXIT_OK
@@ -284,33 +312,72 @@ def deploy(console, dry_run, assume_yes, no_input):
             console.summary("warn", "No se pasó nada")
             return EXIT_OK
 
-    console.step(2, 3, "Pasar los archivos (el servidor al final)")
+    console.step(2, 4, f"Pasar las fuentes a {live_sources}")
     backup_dir = os.path.join(state["dir"], "deploy-backup-" + time.strftime("%Y%m%d-%H%M%S"))
     for path in plan["changed"]:
-        live_file = os.path.join(live_public, *path.split("/"))
+        live_file = os.path.join(live_sources, *path.split("/"))
         if os.path.exists(live_file):
             saved = os.path.join(backup_dir, *path.split("/"))
             os.makedirs(os.path.dirname(saved), exist_ok=True)
             shutil.copy2(live_file, saved)
-    log_path = os.path.join(target, "felia.log")
-    log_size_before = os.path.getsize(log_path) if os.path.exists(log_path) else 0
     for path in plan["changed"]:
-        live_file = os.path.join(live_public, *path.split("/"))
+        live_file = os.path.join(live_sources, *path.split("/"))
         os.makedirs(os.path.dirname(live_file), exist_ok=True)
-        shutil.copy2(os.path.join(sandbox_public, *path.split("/")), live_file)
+        shutil.copy2(os.path.join(sandbox_sources, *path.split("/")), live_file)
         console.status("ok", path)
 
-    console.step(3, 3, "Comprobar que Felia sigue andando")
-    healthy, reason = wait_for_live_felia(console, WORKER_FILE in plan["changed"], log_path, log_size_before)
+    console.step(3, 4, f"Compilar Felia real y poner al día {OUTPUT_FOLDER}/ (el servidor al final)")
+    log_path = os.path.join(target, "felia.log")
+    log_size_before = os.path.getsize(log_path) if os.path.exists(log_path) else 0
+    try:
+        with console.spinner("vite build"):
+            served = felia_build.build_and_sync(live_sources, os.path.join(target, OUTPUT_FOLDER))
+    except felia_build.FeliaBuildError as error:
+        restore_sources(console, plan["changed"], backup_dir, live_sources)
+        raise SandboxError("Felia real no compiló con los cambios: volví a dejar sus fuentes como estaban y lo que sirve no se tocó.\n"
+                           f"{error}") from error
+    for path in served["changed"]:
+        console.status("ok", f"{OUTPUT_FOLDER}/{path}")
+
+    console.step(4, 4, "Comprobar que Felia sigue andando")
+    healthy, reason = wait_for_live_felia(console, WORKER_FILE in served["changed"], log_path, log_size_before)
     if healthy:
-        state["baseline"] = file_hashes(sandbox_public)   # the next deploy only brings what changes from now on
+        state["baseline"] = sandbox_hashes   # the next deploy only brings what changes from now on
         write_state(state)
-        console.summary("ok", f"Listo: {len(plan['changed'])} archivo(s) en Felia real y Felia responde",
+        console.summary("ok", f"Listo: {len(plan['changed'])} fuente(s) en Felia real, compilada, y Felia responde",
                         [f"Copia de lo que había antes: {backup_dir}"])
         return EXIT_OK
-    rollback(console, plan["changed"], backup_dir, live_public, target)
+    rollback(console, plan["changed"], backup_dir, live_sources, target)
     raise SandboxError(f"Felia dejó de andar después de pasar los cambios ({reason}): volví a dejar los archivos como estaban. "
                        f"Revisá el error en la copia ({os.path.join(state['dir'], 'sandbox.log')}).")
+
+
+def sources_of_copy(state):
+    """The copy's `web/` folder. A copy started by the previous version (with `public/`) cannot be deployed."""
+    sources = os.path.join(state["dir"], SOURCES_FOLDER)
+    if not os.path.isdir(sources):
+        raise SandboxError(f"La copia de prueba ({state['dir']}) es de antes de que Felia se compilara con Vite: "
+                           "apagala con python felia.py sandbox stop y prendela de nuevo con sandbox start.")
+    return sources
+
+
+def build_action(console):
+    """Compiles the copy's sources again, so what it serves is what you edited."""
+    state = read_state()
+    if not state:
+        raise SandboxError("No hay ninguna copia de prueba: prendela con python felia.py sandbox start")
+    sources = sources_of_copy(state)
+    console.step(1, 1, "Compilar la copia")
+    source_hashes = file_hashes(sources)
+    with console.spinner("vite build"):
+        served = build_copy(state["dir"])
+    state["built"] = source_hashes
+    write_state(state)
+    for path in served["changed"]:
+        console.status("changed", f"{OUTPUT_FOLDER}/{path}", "el servidor va al final" if path == WORKER_FILE else "")
+    console.summary("ok", f"Copia compilada: {len(served['changed'])} archivo(s) nuevos o cambiados",
+                    [f"Probala en: http://127.0.0.1:{state['port']}"])
+    return EXIT_OK
 
 
 def wait_for_live_felia(console, worker_changed, log_path, log_size_before):
@@ -332,16 +399,27 @@ def wait_for_live_felia(console, worker_changed, log_path, log_size_before):
     return False, f"no respondió en {DEPLOY_TIMEOUT_SECONDS} s"
 
 
-def rollback(console, changed, backup_dir, live_public, target):
-    """Puts back the files that were there before; files that were new are removed. Restarts the real Felia if needed."""
+def restore_sources(console, changed, backup_dir, live_sources):
+    """Puts back the sources that were there before; files that were new are removed."""
     for path in order_for_deploy(changed):
-        live_file = os.path.join(live_public, *path.split("/"))
+        live_file = os.path.join(live_sources, *path.split("/"))
         saved = os.path.join(backup_dir, *path.split("/"))
         if os.path.exists(saved):
             shutil.copy2(saved, live_file)
         elif os.path.exists(live_file):
             os.remove(live_file)
         console.status("changed", f"{path} vuelto atrás")
+
+
+def rollback(console, changed, backup_dir, live_sources, target):
+    """Restores the sources, compiles them again into `dist/` and restarts the real Felia if it still does not answer."""
+    restore_sources(console, changed, backup_dir, live_sources)
+    try:
+        with console.spinner("Compilando lo de antes"):
+            felia_build.build_and_sync(live_sources, os.path.join(target, OUTPUT_FOLDER))
+        console.status("ok", f"{OUTPUT_FOLDER}/ como estaba")
+    except felia_build.FeliaBuildError as error:
+        console.status("error", f"No pude volver a compilar lo de antes: {error}")
     if os.path.normcase(os.path.abspath(target)) == os.path.normcase(os.path.abspath(ff.FELIA)) and not answers(target_port(), timeout=5):
         import felia
         with console.spinner("Reiniciando Felia"):
@@ -377,11 +455,15 @@ def status(console):
         console.summary("ok", "No hay ninguna copia prendida", ["Prendela con: python felia.py sandbox start"])
         return EXIT_OK
     alive = process_alive(state.get("pid")) and answers(state["port"])
-    changed = plan_deploy(file_hashes(os.path.join(state["dir"], "public")), state["baseline"], {})["changed"] if os.path.isdir(state["dir"]) else []
+    sources = os.path.join(state["dir"], SOURCES_FOLDER)
+    source_hashes = file_hashes(sources) if os.path.isdir(sources) else {}
+    changed = plan_deploy(source_hashes, state["baseline"], {})["changed"] if source_hashes else []
+    unbuilt = unbuilt_changes(source_hashes, state.get("built", state["baseline"])) if source_hashes else []
     console.summary("ok" if alive else "warn", "Prendida" if alive else "Apagada (se cortó): python felia.py sandbox stop", [
         f"Link: http://127.0.0.1:{state['port']}",
-        f"Carpeta: {os.path.join(state['dir'], 'public')}",
+        f"Fuentes: {sources}",
         f"Archivos cambiados: {len(changed)}" + (f" ({', '.join(changed)})" if changed else ""),
+        f"Sin compilar: {len(unbuilt)}" + (f" ({', '.join(unbuilt)}): python felia.py sandbox build" if unbuilt else ""),
     ])
     return EXIT_OK
 
@@ -430,6 +512,7 @@ def help_text(console):
         "",
         title("Ejemplos"),
         f"  python {PROGRAM} start --with-my-data",
+        f"  python {PROGRAM} build             # después de editar web/ en la copia",
         f"  python {PROGRAM} deploy --dry-run",
         "",
         title("Sin acción"),
@@ -470,6 +553,8 @@ def main(argv=None):
             console.header(PROGRAM, VERSION, DESCRIPTION)
         if action == "start":
             return start(console, options.with_my_data)
+        if action == "build":
+            return build_action(console)
         if action == "deploy":
             return deploy(console, options.dry_run, options.yes, options.no_input)
         if action == "stop":

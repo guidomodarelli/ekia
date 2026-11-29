@@ -33,6 +33,23 @@ class PlanDeployTests(unittest.TestCase):
         self.assertEqual(plan["changed"], [])
         self.assertEqual(plan["removed"], ["viejo.js"])
 
+    def test_sources_are_planned_with_the_server_in_web_public_last(self):
+        baseline = {"index.html": "a", "public/_worker.js": "w", "public/menu.js": "m", "src/comun.ts": "c"}
+        sandbox = {"index.html": "A", "public/_worker.js": "W", "public/menu.js": "M", "src/comun.ts": "C"}
+        plan = felia_sandbox.plan_deploy(sandbox, baseline, dict(baseline))
+        self.assertEqual(plan["changed"], ["index.html", "public/menu.js", "src/comun.ts", "public/_worker.js"])
+
+
+class UnbuiltChangesTests(unittest.TestCase):
+    def test_sources_edited_after_the_last_build_are_listed(self):
+        built = {"index.html": "a", "src/comun.ts": "c", "viejo.html": "v"}
+        now = {"index.html": "a", "src/comun.ts": "C", "nuevo.html": "n"}
+        self.assertEqual(felia_sandbox.unbuilt_changes(now, built), ["nuevo.html", "src/comun.ts", "viejo.html"])
+
+    def test_nothing_is_listed_right_after_a_build(self):
+        hashes = {"index.html": "a"}
+        self.assertEqual(felia_sandbox.unbuilt_changes(hashes, dict(hashes)), [])
+
 
 class BuildOutcomeTests(unittest.TestCase):
     def test_reads_wrangler_messages(self):
@@ -75,6 +92,11 @@ class CliWithoutTerminalTests(unittest.TestCase):
 
     def test_deploy_without_a_sandbox_fails_with_what_to_do(self):
         result = self.run_cli("deploy", "--yes")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("sandbox start", result.stderr)
+
+    def test_build_without_a_sandbox_fails_with_what_to_do(self):
+        result = self.run_cli("build")
         self.assertEqual(result.returncode, 1)
         self.assertIn("sandbox start", result.stderr)
 
