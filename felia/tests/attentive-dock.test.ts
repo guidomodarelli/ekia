@@ -457,23 +457,62 @@ describe("el botón en una página que se desplaza (el celu)", () => {
     vi.restoreAllMocks();
   });
 
+  /** A small control (a drawing tool, «✓ Bien») that the bar covers most of, at the bottom left. */
+  const SMALL_CONTROL_BOX = [16, 770, 70, 40];
+  /** A list's row, as wide as the phone: the bar covers only its corner. */
+  const ROW_BOX = [0, 740, 375, 92];
+
   /** Mounts the button with its bar where the phone puts it (bottom left) and a page control under it. */
-  function mountOverControl(pageHeight: number, controlIsFixed = false) {
+  function mountOverControl(pageHeight: number, options: { controlIsFixed?: boolean; controlBox?: number[] } = {}) {
     const page = layOutPhonePage({ pageHeight });
     const control = document.getElementById("herramienta")!;
-    if (controlIsFixed) control.parentElement!.style.position = "fixed";
+    if (options.controlIsFixed) control.parentElement!.style.position = "fixed";
     const dock = mountAttentiveDock(document, store, { currentVid: null, now: () => NOW });
     page.place(bar(), [12, 764, 92, 36]);
-    page.place(control, [16, 770, 70, 40]);
+    page.place(control, options.controlBox ?? SMALL_CONTROL_BOX);
     return dock;
   }
 
-  it("no se esconde por un control que pasa debajo al desplazar: la persona lo corre con el dedo", () => {
+  it("no se esconde por una fila de una lista que pasa debajo al desplazar: solo le tapa una esquina", () => {
+    const dock = mountOverControl(1557, { controlBox: ROW_BOX });
+    const fits = sizeThatFits(document, dock);
+    expect(
+      fits,
+      `ERROR: el botón quedó «${fits}» sobre una fila de una lista. POR QUÉ: en el celu las filas llenan la pantalla y Claude atento desaparecía (29/11/2026). CÓMO: en install.ts, un control que se va al desplazar cuenta solo si el botón le tapa una buena parte (COVERED_SHARE).`,
+    ).toBe("normal");
+  });
+
+  it("en una página que se desplaza no tapa un control chico que está debajo al abrirla", () => {
     const dock = mountOverControl(1557);
     const fits = sizeThatFits(document, dock);
     expect(
       fits,
-      `ERROR: el botón quedó «${fits}» en una página que se desplaza. POR QUÉ: en el celu siempre pasa algún control debajo y Claude atento desaparecía (29/11/2026). CÓMO: en install.ts, no contar los controles que se van al desplazar la página.`,
+      `ERROR: el botón quedó «${fits}» encima de un control chico (una herramienta de dibujo, «✓ Bien»). POR QUÉ: al abrir el video o el reel en el celu lo tapaba hasta desplazar la página (29/11/2026). CÓMO: en install.ts, contar los controles que se van al desplazar cuando el botón les tapa al menos COVERED_SHARE.`,
+    ).not.toBe("normal");
+  });
+
+  it("tampoco tapa la esquina de un botón («✓ Bien» bajo la luz sola, un 21 %)", () => {
+    const dock = mountOverControl(1557, { controlBox: [60, 740, 100, 46] });
+    const fits = sizeThatFits(document, dock);
+    expect(
+      fits,
+      `ERROR: el botón quedó «${fits}» sobre la esquina de un botón. POR QUÉ: en el reel de Lite la luz sola tapaba la esquina de «✓ Bien» (29/11/2026). CÓMO: en install.ts, bajar COVERED_SHARE por debajo de lo que tapa (21 %) y por encima de una fila (menos del 10 %).`,
+    ).not.toBe("normal");
+  });
+
+  it("no cuenta un control escondido detrás de otra cosa (el «Eliminar» detrás de una fila de Lite)", () => {
+    const page = layOutPhonePage({ pageHeight: 1557 });
+    const hiddenAction = document.getElementById("herramienta")!;
+    const row = document.createElement("div");
+    document.querySelector("main")!.append(row);
+    const dock = mountAttentiveDock(document, store, { currentVid: null, now: () => NOW });
+    page.place(bar(), [12, 764, 92, 36]);
+    page.place(hiddenAction, [0, 740, 96, 92]);
+    page.place(row, [0, 740, 375, 92]); // placed last: on top of the action
+    const fits = sizeThatFits(document, dock);
+    expect(
+      fits,
+      `ERROR: el botón quedó «${fits}» por un control que no se ve. POR QUÉ: en la lista de Lite cada fila esconde su «Eliminar» y Claude atento desaparecía. CÓMO: en install.ts, contar un control solo si es lo primero que se ve en ese punto (sin contar el botón).`,
     ).toBe("normal");
   });
 
@@ -483,7 +522,7 @@ describe("el botón en una página que se desplaza (el celu)", () => {
   });
 
   it("un control fijo (que no se va al desplazar) sigue contando", () => {
-    const dock = mountOverControl(1557, true);
+    const dock = mountOverControl(1557, { controlIsFixed: true });
     expect(sizeThatFits(document, dock)).not.toBe("normal");
   });
 

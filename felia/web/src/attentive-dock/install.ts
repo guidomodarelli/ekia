@@ -73,6 +73,13 @@ function staysWhenScrolling(doc: Document, element: Element): boolean {
   return false;
 }
 
+/**
+ * How much of a control in the page's flow the button has to cover for it to count: the small controls it covered on
+ * the phone went from 21% (the corner of «✓ Bien» under the light alone) to 90% (a drawing tool); a list's row, which
+ * still takes the tap elsewhere, stays under 10%.
+ */
+const COVERED_SHARE = 0.15;
+
 /** What counts as a control of the page: what the person taps or types in. */
 const PAGE_CONTROLS =
   "a[href],button,input,select,textarea,label,summary,[role=button],[role=switch],[tabindex]:not([tabindex='-1'])";
@@ -89,18 +96,25 @@ function coversControlsAt(doc: Document, dock: AttentiveDock, size: DockSize): b
   const scrolls = pageScrolls(doc);
   for (const control of doc.querySelectorAll<HTMLElement>(PAGE_CONTROLS)) {
     if (dock.root.contains(control)) continue;
-    // on a page that scrolls, a control in its flow goes out from under the button with a swipe (and the page's end
-    // has room for it, see `reserveRoomBelow`): only the ones that stay put count. Without this, on the phone some
-    // control was always under it and the button hid (29/11/2026).
-    if (scrolls && !staysWhenScrolling(doc, control)) continue;
     const box = control.getBoundingClientRect();
     const left = Math.max(box.left, area.left);
     const right = Math.min(box.right, area.right);
     const top = Math.max(box.top, area.top);
     const bottom = Math.min(box.bottom, area.bottom);
     if (right <= left || bottom <= top) continue;
-    const under = doc.elementsFromPoint((left + right) / 2, (top + bottom) / 2);
-    if (under.some((element) => control.contains(element))) return true;
+    // on a page that scrolls, a control in its flow counts only if the button covers a good part of it: a drawing tool
+    // or «✓ Bien» under it when the page opens (29/11/2026), not the corner of a list's row, which still takes the tap
+    // and fills the phone's screen (counting those, the button was always hidden, 29/11/2026).
+    if (scrolls && !staysWhenScrolling(doc, control)) {
+      const coveredShare = ((right - left) * (bottom - top)) / (box.width * box.height);
+      if (coveredShare < COVERED_SHARE) continue;
+    }
+    // really there: the first thing seen at that point (leaving out the button) is the control, not something on top
+    // of it (a list's row over the «Eliminar» it hides, 29/11/2026) nor a list that scrolled it away
+    const seen = doc
+      .elementsFromPoint((left + right) / 2, (top + bottom) / 2)
+      .find((element) => !dock.root.contains(element));
+    if (seen && control.contains(seen)) return true;
   }
   return false;
 }
