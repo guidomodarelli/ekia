@@ -291,13 +291,13 @@
             <p class="est-mute" style="font-size:13px;margin:0;text-align:center">Placa ${view.selectedSlide} de ${slides.length}${slide && slide.a_mano ? ` · en Instagram le sumás: ${escapeHtml(slide.a_mano)}` : ""}</p>
           </div>
           <div class="ek-lado">
-            ${isOldVersion ? `<div class="est-card"><h3>Estás viendo la versión ${view.viewedVersion}</h3><p class="est-p est-mute">Si te gustaba más esta, volvé a ella: queda como una versión nueva para revisar.</p>
+            ${isOldVersion ? `<div class="est-bloque"><h3>Estás viendo la versión ${view.viewedVersion}</h3><p class="est-p est-mute">Si te gustaba más esta, volvé a ella: queda como una versión nueva para revisar.</p>
                 <button type="button" class="est-btn est-btn-ink" id="volverA">Volver a la versión ${view.viewedVersion}</button></div>`
-              : `<div class="est-card"><h3>Placa ${view.selectedSlide}</h3><p class="est-mute" style="font-size:13px;margin:0">Marcá encima lo que cambiarías y escribilo acá. Claude lo lee cuando toques «Hacer de nuevo».</p>
+              : `<div class="est-bloque"><h3>Placa ${view.selectedSlide}</h3><p class="est-mute" style="font-size:13px;margin:0">Marcá encima lo que cambiarías y escribilo acá. Claude lo lee cuando toques «Hacer de nuevo».</p>
                 <div class="ek-escribir"><textarea id="com" placeholder="¿Qué cambiarías en esta placa?"></textarea>
                   <div><button type="button" class="est-btn" id="dictar">${MIC_ICON.replace("<svg ", '<svg width="15" height="15" ')}Dictar</button><button type="button" class="est-btn est-btn-ink" id="guardar" style="margin-left:auto">Guardar comentario</button></div></div>
                 <div class="ek-coms" id="coms"></div></div>`}
-            ${piece.copy ? `<div class="est-card" style="margin-top:12px"><h3>Texto de la publicación</h3><p class="ek-copy">${escapeHtml(piece.copy)}</p><button type="button" class="est-btn est-btn-chico" id="copyBtn">Copiar el texto</button></div>` : ""}
+            ${piece.copy ? `<div class="est-bloque"><h3>Texto de la publicación</h3><p class="ek-copy">${escapeHtml(piece.copy)}</p><button type="button" class="est-btn est-btn-chico" id="copyBtn">Copiar el texto</button></div>` : ""}
           </div>
         </div>
         <div class="ek-pie" id="pie"></div>`;

@@ -7,7 +7,6 @@
   [hidden]{display:none!important}
   .nuevo{margin-left:auto;font:500 9.5px 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:0;text-transform:none;background:#6c58e6;color:#fff;border-radius:4px;padding:2px 6px}
   .how{margin-top:12px;font-size:15px;line-height:1.55;color:#5e5c6e;max-width:780px}
-  .card{border:1px solid #d7d6e4;border-radius:14px;background:#fff;padding:20px 22px;margin-top:20px}
   .chip{display:inline-flex;align-items:center;gap:5px;font:500 10.5px 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:0;text-transform:none;padding:3px 8px;border-radius:5px;background:#ebebf3;color:#4b4a59;white-space:nowrap}
   .chip.ok{background:#e5f2e2;color:#2f6b2a}.chip.blue{background:#e9e6fb;color:#6c58e6}.chip.warn{background:#fbefdc;color:#8a5a12}
   .mono{font-family:'Bricolage Grotesque',system-ui,sans-serif}.mute{color:#7b798e}
@@ -26,8 +25,9 @@
   .step.done{background:#e5f2e2;border-color:#e5f2e2;color:#2f6b2a}.step.done b{background:#2f6b2a;color:#fff}
   .step.now{background:#121215;border-color:#121215;color:#fff}.step.now b{background:#fff;color:#121215}
   .steps .sep{width:14px;height:1px;background:#cac8d9}
-  .aviso{display:flex;gap:12px;align-items:flex-start;border-radius:12px;padding:14px 16px;font-size:14px;line-height:1.5}
-  .aviso.info{background:#ebebf3;color:#373640}.aviso.ok{background:#e9f4e6;border:1px solid #cfe6c8;color:#1f4d1b}
+  /* notices: a line on the left and the text, no box (no cards, Guido 29/11/2026) */
+  .aviso{display:flex;gap:12px;align-items:flex-start;padding:2px 0 2px 14px;border-left:2px solid #7b798e;font-size:14px;line-height:1.5}
+  .aviso.info{color:#373640}.aviso.ok{border-left-color:#2f6b2a;color:#1f4d1b}
   .ai{width:22px;height:22px;border-radius:50%;background:#121215;color:#fff;display:inline-flex;align-items:center;justify-content:center;font:600 12px 'Bricolage Grotesque',system-ui,sans-serif;flex:none;margin-top:1px}
   .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:60;background:#121215;color:#f1f0f7;border-radius:10px;padding:10px 16px;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.2);max-width:calc(100vw - 32px)}
   .bar{position:relative;left:auto;bottom:auto;z-index:auto;display:block;padding:0;height:6px;border-radius:999px;background:#e4e3ee;overflow:hidden}   /* tw.css brings another .bar (the recorder's), fixed at the bottom left */
@@ -60,7 +60,7 @@
   .acciones{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 
   /* your scripts */
-  .gitem{display:flex;align-items:center;gap:14px;background:#fff;padding:16px 18px;border:0;border-top:1px solid #e4e3ee}
+  .gitem{display:flex;align-items:center;gap:14px;padding:16px 18px;border:0;border-top:1px solid #e4e3ee}
   .gitem:first-child{border-top:0}
   /* thumbnail of each script: a tiny reel with the hook, drawn according to the style (it used to be the style's initial) */
   .gitem .t{font-size:16px;font-weight:600;line-height:1.25}.gitem .s{font-size:13px;color:#5e5c6e;margin-top:2px}
@@ -96,7 +96,7 @@
   button.gitem.on{background:#ebebf3}
   .gitem .t em,.parte .d em{font-style:normal;font-weight:700;color:#6c58e6}
   .gitem.elegido .t em{color:#fff}   /* on the violet selected row the highlight keeps the weight, in white */
-  .aviso.err{background:#fde8e8;color:#7a1a12}
+  .aviso.err{border-left-color:#b42318;color:#7a1a12}
   .btn .chip{margin-left:2px}
   .btn>svg{width:16px;height:16px;flex:none}
   /* --- extra hooks for Trial Reels: they go below the hook, in the script (7/11/2026) --- */
@@ -177,12 +177,6 @@
   .lbtn.ia{border-color:#523dd9;color:#cfc9f6}
   .clave-in{display:block;width:100%;max-width:520px;margin-top:22px;border:1px solid #34333c;background:#17161b;color:#f1f0f7;border-radius:10px;padding:12px 14px;font:15px 'Bricolage Grotesque',system-ui,sans-serif}
   .clave-in:focus{outline:2px solid #f1f0f7;outline-offset:1px}
-  .voces{display:flex;flex-direction:column;gap:8px;margin-top:16px;max-height:46svh;overflow:auto;padding-right:4px}
-  .voz-fila{display:flex;align-items:center;gap:10px;border:1px solid #222127;border-radius:12px;padding:10px 12px;background:#121115}
-  .voz-fila>div{flex:1;min-width:0}
-  .voz-fila b{display:block;font-weight:600;color:#f1f0f7;font-size:15px}
-  .voz-fila small{display:block;color:#7b798e;font-size:12.5px;margin-top:2px}
-  .voz-fila .lbtn{padding:6px 12px;font-size:13px}
   .lec-intro .tip{margin-top:18px;font-size:14.5px;line-height:1.5;color:#7b798e}
   .lec-intro select{margin-left:6px;border:1px solid #34333c;background:#17161b;color:#f1f0f7;border-radius:8px;padding:6px 8px;font:14px 'Bricolage Grotesque',system-ui,sans-serif;max-width:260px}
   .lec-intro .fila-voz{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:20px;font-size:14.5px;color:#b9b8c9}
@@ -197,14 +191,14 @@
   .vacio-ic{width:60px;height:60px;border-radius:50%;background:#e4e3ee;color:#121215;display:inline-flex;align-items:center;justify-content:center;margin-bottom:16px}
   .vacio-ic svg{width:26px;height:26px}
   .vacio.sin-compu{display:none}
-  #secGuion{margin-top:36px;padding:26px 26px 22px}
+  #secGuion{margin-top:44px}
   .idea-de{width:100%;text-align:left;border:0;background:none;padding:0;margin-top:10px;font:14px/1.5 'Bricolage Grotesque',system-ui,sans-serif;color:#7b798e;cursor:pointer;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
   .idea-de:hover{color:#121215}
   #secGuion .nota{margin-top:16px}
   .lista-sec{margin-top:48px}
   .lista-cab{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 4px 12px}
   .h3{font:600 17px/1.2 'Bricolage Grotesque',system-ui,sans-serif}
-  .grupo{border-radius:16px;background:#fff;border:1px solid #d7d6e4;overflow:hidden}
+  .grupo{border-top:1px solid #d7d6e4;border-bottom:1px solid #d7d6e4}   /* the list: rows between two lines, no box around them */
   .compo-zona{position:sticky;bottom:0;z-index:15;margin-top:auto;padding:32px 0 16px;padding-bottom:calc(16px + env(safe-area-inset-bottom));background:linear-gradient(rgba(241,240,247,0),#f1f0f7 28px)}
   .compo{display:flex;align-items:flex-end;gap:8px}
   .campo{flex:1;min-width:0;min-height:50px;display:flex;align-items:center;background:#fff;border:1px solid #d7d6e4;border-radius:25px;padding:0 18px;box-shadow:0 2px 12px rgba(18,18,21,.07)}
@@ -237,7 +231,7 @@
   @media (max-width:640px){
     .pre{padding:30px 16px 0}
     .h1{font-size:40px}
-    #secGuion{margin-top:28px;padding:22px 18px 18px;border-radius:18px}
+    #secGuion{margin-top:32px}
     .parte{grid-template-columns:40px minmax(0,1fr);padding:14px 0}
     .var{grid-template-columns:40px minmax(0,1fr) auto}
     .var-acc{padding-left:58px;gap:10px}
@@ -325,7 +319,7 @@
 
       <div class="vacio" id="vacio"><span class="vacio-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></span><b>Contá tu idea abajo</b>Escribila o dictala con el micrófono: el tema, a quién le hablás y algún dato real. Después tocá la flecha y pegá el pedido en el chat de Claude.</div>
 
-      <section class="card" id="secGuion" hidden>
+      <section id="secGuion" hidden>
         <h2 class="h2" id="guionT">Tu guion</h2>
         <button class="idea-de" id="ideaDe" type="button" title="Tocá para cambiar la idea y escribir otro guion"></button>
         <div class="medidor"><b id="medT" style="font-size:14px;font-weight:500;color:#4b4a59"></b><div class="bar"><i id="medBar"></i></div></div>
