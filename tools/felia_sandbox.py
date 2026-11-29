@@ -15,6 +15,7 @@ back (sources and output) if it does not.
   python felia.py sandbox status
 """
 import argparse
+import http.client
 import json
 import os
 import shutil
@@ -142,7 +143,7 @@ def answers(port, timeout=3):
     try:
         _local_http.open(f"http://127.0.0.1:{port}{HEALTH_ROUTE}", timeout=timeout)
         return True
-    except (urllib.error.URLError, OSError, ValueError):
+    except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException):   # an answer that is not HTTP is not Felia
         return False
 
 
@@ -190,10 +191,18 @@ def copy_sources(felia_dir, copy_dir):
     return file_hashes(os.path.join(copy_dir, SOURCES_FOLDER))
 
 
-def build_copy(copy_dir):
-    """Compiles `copy_dir/web` into `copy_dir/dist` (only what changed, the server last). Returns what changed."""
+def local_url(port):
+    return f"http://127.0.0.1:{port}"
+
+
+def build_copy(copy_dir, port=None, progress=None):
+    """Compiles `copy_dir/web` into `copy_dir/dist` (only what changed, the server last). Returns what changed.
+
+    `port` is the copy's wrangler, if it is on: what is gone is removed once it serves the new server.
+    """
     try:
-        return felia_build.build_and_sync(os.path.join(copy_dir, SOURCES_FOLDER), os.path.join(copy_dir, OUTPUT_FOLDER))
+        return felia_build.build_and_sync(os.path.join(copy_dir, SOURCES_FOLDER), os.path.join(copy_dir, OUTPUT_FOLDER),
+                                          server_url=local_url(port) if port else None, progress=progress)
     except felia_build.FeliaBuildError as error:
         raise SandboxError(f"No se pudo compilar {os.path.join(copy_dir, SOURCES_FOLDER)}: lo que se sirve quedó como estaba.\n{error}") from error
 
@@ -333,8 +342,9 @@ def deploy(console, dry_run, assume_yes, no_input):
     log_path = os.path.join(target, "felia.log")
     log_size_before = os.path.getsize(log_path) if os.path.exists(log_path) else 0
     try:
-        with console.spinner("vite build"):
-            served = felia_build.build_and_sync(live_sources, os.path.join(target, OUTPUT_FOLDER))
+        with console.spinner("vite build") as spinner:
+            served = felia_build.build_and_sync(live_sources, os.path.join(target, OUTPUT_FOLDER),
+                                                server_url=local_url(target_port()), progress=spinner.update)
     except felia_build.FeliaBuildError as error:
         restore_sources(console, plan["changed"], backup_dir, live_sources)
         raise SandboxError("Felia real no compiló con los cambios: volví a dejar sus fuentes como estaban y lo que sirve no se tocó.\n"
@@ -372,8 +382,8 @@ def build_action(console):
     sources = sources_of_copy(state)
     console.step(1, 1, "Compilar la copia")
     source_hashes = file_hashes(sources)
-    with console.spinner("vite build"):
-        served = build_copy(state["dir"])
+    with console.spinner("vite build") as spinner:
+        served = build_copy(state["dir"], state["port"], spinner.update)
     state["built"] = source_hashes
     write_state(state)
     for path in served["changed"]:
@@ -418,8 +428,9 @@ def rollback(console, changed, backup_dir, live_sources, target):
     """Restores the sources, compiles them again into `dist/` and restarts the real Felia if it still does not answer."""
     restore_sources(console, changed, backup_dir, live_sources)
     try:
-        with console.spinner("Compilando lo de antes"):
-            felia_build.build_and_sync(live_sources, os.path.join(target, OUTPUT_FOLDER))
+        with console.spinner("Compilando lo de antes") as spinner:
+            felia_build.build_and_sync(live_sources, os.path.join(target, OUTPUT_FOLDER),
+                                       server_url=local_url(target_port()), progress=spinner.update)
         console.status("ok", f"{OUTPUT_FOLDER}/ como estaba")
     except felia_build.FeliaBuildError as error:
         console.status("error", f"No pude volver a compilar lo de antes: {error}")

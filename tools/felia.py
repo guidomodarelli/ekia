@@ -7,6 +7,8 @@
       Lo mismo que «open», sin abrir el navegador.
   python felia.py build
       Compila felia/web y pone al día felia/dist sin apagar Felia (solo lo que cambió, con el servidor al final).
+      Lo que ya no está se borra recién cuando Felia atiende con el servidor nuevo (si no aparece en 60 s, falla
+      sin borrar nada).
   python felia.py stop
       Apaga Felia. Tus videos quedan guardados.
   python felia.py upload VIDEO.mp4 --title "Reel 1 · v1" [--folder Reels] [--status revisar] [--fps 25]
@@ -140,9 +142,10 @@ def start():
 
 
 def build():
-    """Builds felia/web and updates felia/dist without stopping Felia: copies only what changed, the server last."""
+    """Builds felia/web and updates felia/dist without stopping Felia: copies only what changed, the server last, and
+    removes what is gone once Felia (if it is on) already serves the new server."""
     try:
-        changes = felia_build.build_and_sync()
+        changes = felia_build.build_and_sync(server_url=BASE, progress=lambda line: print(f"  ⏳ {line}", flush=True))
     except felia_build.FeliaBuildError as error:
         sys.exit(f"✗ No pude compilar Felia: lo que está sirviendo quedó como estaba.\n{error}")
     if not changes["changed"] and not changes["removed"]:

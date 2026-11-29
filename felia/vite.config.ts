@@ -7,7 +7,8 @@
  *   `web/public/app-routes.json`.
  * - Unprocessed static files: `web/public/` (the `_worker.js` server, the classic scripts, CSS, fonts and icons). It is
  *   copied as is to the root of the output.
- * - Output: `dist/`, the folder `wrangler pages dev` serves (see `wrangler.toml`).
+ * - Output: `dist/`, the folder `wrangler pages dev` serves (see `wrangler.toml`), plus `server-build.json` (which
+ *   server this build has; see `vite-plugins/server-build.ts`).
  *
  * `FELIA_WEB_DIR` and `FELIA_OUT_DIR` change the sources and the output: `felia.py sandbox` and the tests use them to
  * build a copy without touching the real Felia. `FELIA_DEV_PROXY` (set by `felia.py dev`) is the Felia the dev server
@@ -21,6 +22,7 @@ import { defineConfig } from "vite";
 import { classicScript } from "./vite-plugins/classic-script.ts";
 import { feliaDevServer } from "./vite-plugins/felia-dev-server.ts";
 import { resolveFromFelia } from "./vite-plugins/resolve-from-felia.ts";
+import { serverBuild } from "./vite-plugins/server-build.ts";
 
 const FELIA_DIR = path.dirname(fileURLToPath(import.meta.url));
 const WEB_DIR = path.resolve(process.env.FELIA_WEB_DIR || path.join(FELIA_DIR, "web"));
@@ -45,6 +47,7 @@ export default defineConfig(({ command }) => ({
     classicScript({ entry: "src/comun.ts", fileName: "comun.js" }),
     classicScript({ entry: "src/attentive-dock.ts", fileName: "claude-atento.js" }),
     feliaDevServer({ webDir: WEB_DIR, upstream: process.env.FELIA_DEV_PROXY }),
+    serverBuild(path.join(WEB_DIR, "public")),
   ],
   build: {
     outDir: OUT_DIR,

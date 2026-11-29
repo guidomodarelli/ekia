@@ -58,6 +58,25 @@ class BuildOutcomeTests(unittest.TestCase):
         self.assertIsNone(felia_sandbox.build_outcome("[wrangler:info] GET /api/me 200 OK"))
 
 
+class AnswersTests(unittest.TestCase):
+    def test_something_that_is_not_http_does_not_count_as_felia(self):
+        """On Windows a connection to a port nobody listens on yet can land on itself and read back its own request
+        (seen while a test Felia was starting: BadStatusLine «GET /api/me HTTP/1.1»). That is not Felia answering."""
+        import threading
+        echo = socket.socket()
+        echo.bind(("127.0.0.1", 0))
+        echo.listen(1)
+        self.addCleanup(echo.close)
+
+        def answer_with_the_request():
+            connection, _ = echo.accept()
+            with connection:
+                connection.sendall(connection.recv(1024))
+
+        threading.Thread(target=answer_with_the_request, daemon=True).start()
+        self.assertFalse(felia_sandbox.answers(echo.getsockname()[1]))
+
+
 class PortTests(unittest.TestCase):
     def test_free_port_is_bindable_and_never_a_protected_one(self):
         port = felia_sandbox.pick_free_port()
