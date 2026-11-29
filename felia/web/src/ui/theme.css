@@ -149,26 +149,26 @@
   --color-ink: var(--foreground);
   --color-ink-soft: var(--muted-foreground);
   --color-ink-mute: var(--muted-foreground);
-  --color-ink-faint: color-mix(in oklch, var(--muted-foreground) 65%, var(--background));
+  --color-ink-faint: color-mix(in oklab, var(--muted-foreground) 65%, var(--background));
   --color-paper: var(--background);
   --color-line: var(--border);
   --color-line-soft: var(--border);
   --color-line-strong: var(--input);
   --color-chip: var(--muted);
   --color-brand: var(--primary);
-  --color-brand-strong: color-mix(in oklch, var(--primary) 85%, black);
-  --color-brand-soft: color-mix(in oklch, var(--primary) 10%, transparent);
+  --color-brand-strong: color-mix(in oklab, var(--primary) 85%, black);
+  --color-brand-soft: color-mix(in oklab, var(--primary) 10%, transparent);
   --color-record: var(--destructive);
   /* TEMPORAL: «pedirle a Claude» → warning */
   --color-gold-line: var(--warning);
-  --color-gold-line-soft: color-mix(in oklch, var(--warning) 30%, transparent);
-  --color-gold-from: color-mix(in oklch, var(--warning) 4%, transparent);
-  --color-gold-to: color-mix(in oklch, var(--warning) 10%, transparent);
+  --color-gold-line-soft: color-mix(in oklab, var(--warning) 30%, transparent);
+  --color-gold-from: color-mix(in oklab, var(--warning) 4%, transparent);
+  --color-gold-to: color-mix(in oklab, var(--warning) 10%, transparent);
   --color-gold-ink: var(--warning-foreground);
   --color-gold-deep: var(--warning-foreground);
   --color-gold-icon: var(--warning);
   --color-gold-strong: var(--warning);
-  --color-gold-track: color-mix(in oklch, var(--warning) 20%, transparent);
+  --color-gold-track: color-mix(in oklab, var(--warning) 20%, transparent);
   --color-gold-fill: var(--warning);
   /* TEMPORAL: the dark stage → ReUI's dark tokens (the values of `.dark` below; the area's tanda puts `dark` on the
      container and uses `bg-background`, `text-foreground`…) */
@@ -185,16 +185,16 @@
   --color-stage-miss: var(--stage-miss);
   /* TEMPORAL: the review statuses → review warning, redo info, rejected destructive, approved success */
   --color-status-review: var(--warning);
-  --color-status-review-soft: color-mix(in oklch, var(--warning) 10%, transparent);
+  --color-status-review-soft: color-mix(in oklab, var(--warning) 10%, transparent);
   --color-status-review-foreground: var(--warning-foreground);
   --color-status-redo: var(--info);
-  --color-status-redo-soft: color-mix(in oklch, var(--info) 10%, transparent);
+  --color-status-redo-soft: color-mix(in oklab, var(--info) 10%, transparent);
   --color-status-redo-foreground: var(--info-foreground);
   --color-status-rejected: var(--destructive);
-  --color-status-rejected-soft: color-mix(in oklch, var(--destructive) 10%, transparent);
+  --color-status-rejected-soft: color-mix(in oklab, var(--destructive) 10%, transparent);
   --color-status-rejected-foreground: var(--destructive-foreground);
   --color-status-approved: var(--success);
-  --color-status-approved-soft: color-mix(in oklch, var(--success) 10%, transparent);
+  --color-status-approved-soft: color-mix(in oklab, var(--success) 10%, transparent);
   --color-status-approved-foreground: var(--success-foreground);
   --color-status-none: var(--muted-foreground);
   /* TEMPORAL: the Estudio's two kinds of piece → info (violet-500) and primary */
@@ -223,21 +223,21 @@
   @keyframes recording-glow {
     0%,
     100% {
-      box-shadow: 0 0 0 0 color-mix(in oklch, var(--destructive) 35%, transparent);
+      box-shadow: 0 0 0 0 color-mix(in oklab, var(--destructive) 35%, transparent);
     }
     50% {
-      box-shadow: 0 0 0 5px color-mix(in oklch, var(--destructive) 18%, transparent);
+      box-shadow: 0 0 0 5px color-mix(in oklab, var(--destructive) 18%, transparent);
     }
   }
   @keyframes range-glow {
     0%,
     100% {
-      box-shadow: 0 0 0 0 color-mix(in oklch, var(--primary) 35%, transparent);
+      box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 35%, transparent);
     }
     50% {
       box-shadow:
-        0 0 0 5px color-mix(in oklch, var(--primary) 18%, transparent),
-        0 0 14px color-mix(in oklch, var(--primary) 45%, transparent);
+        0 0 0 5px color-mix(in oklab, var(--primary) 18%, transparent),
+        0 0 14px color-mix(in oklab, var(--primary) 45%, transparent);
     }
   }
   @keyframes working-pulse {
@@ -413,7 +413,7 @@
   }
   @keyframes gold-glow {
     50% {
-      box-shadow: 0 0 0 4px color-mix(in oklch, var(--warning) 30%, transparent);
+      box-shadow: 0 0 0 4px color-mix(in oklab, var(--warning) 30%, transparent);
     }
   }
   @keyframes mascot-jump {
@@ -429,8 +429,8 @@
   }
   @keyframes arrived {
     40% {
-      background: color-mix(in oklch, var(--warning) 6%, var(--background));
-      box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--warning) 50%, transparent);
+      background: color-mix(in oklab, var(--warning) 6%, var(--background));
+      box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--warning) 50%, transparent);
     }
   }
   @keyframes nudge {
@@ -486,7 +486,7 @@
    * components put `outline-none` and their own `focus-visible:ring-3 ring-ring/50`, which win over this base).
    */
   :focus-visible {
-    outline: 3px solid color-mix(in oklch, var(--ring) 50%, transparent);
+    outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent);
     outline-offset: 1px;
   }
 
@@ -513,7 +513,7 @@
   @keyframes arrival {
     0%,
     45% {
-      background-color: color-mix(in oklch, var(--primary) 10%, var(--background));
+      background-color: color-mix(in oklab, var(--primary) 10%, var(--background));
     }
     100% {
       background-color: var(--background);
@@ -523,12 +523,12 @@
   @keyframes glow {
     0%,
     100% {
-      box-shadow: 0 0 0 0 color-mix(in oklch, var(--primary) 35%, transparent);
+      box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 35%, transparent);
     }
     50% {
       box-shadow:
-        0 0 0 5px color-mix(in oklch, var(--primary) 18%, transparent),
-        0 0 14px color-mix(in oklch, var(--primary) 45%, transparent);
+        0 0 0 5px color-mix(in oklab, var(--primary) 18%, transparent),
+        0 0 14px color-mix(in oklab, var(--primary) 45%, transparent);
     }
   }
 }

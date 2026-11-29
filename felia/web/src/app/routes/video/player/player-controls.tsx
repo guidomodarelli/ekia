@@ -49,7 +49,7 @@ const canHover = (): boolean => mediaMatches(HOVER_QUERY);
  * @returns the CSS color.
  */
 const foregroundAt = (opacity: number): string =>
-  `color-mix(in oklch, var(--foreground) ${Math.round(opacity * 100)}%, transparent)`;
+  `color-mix(in oklab, var(--foreground) ${Math.round(opacity * 100)}%, transparent)`;
 
 /** The label on hover, like YouTube (from `data-tip`), above the control, with the look of ReUI's tooltip. */
 const HOVER_TIP =

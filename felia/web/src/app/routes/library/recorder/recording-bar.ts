@@ -35,8 +35,8 @@ const ICONS = {
 export const BAR_CSS = `.rb{display:inline-flex;align-items:center;gap:4px;padding:6px;border-radius:calc(var(--radius) + 4px);background:var(--popover);color:var(--popover-foreground);box-shadow:0 0 0 1px var(--border);font:500 13px 'Bricolage Grotesque',system-ui,sans-serif;-webkit-user-select:none;user-select:none;white-space:nowrap}
 .rb button{display:flex;align-items:center;justify-content:center;gap:6px;width:32px;height:32px;flex:none;padding:0;border:0;border-radius:var(--radius);background:transparent;color:var(--muted-foreground);font:inherit;cursor:pointer;transition:background .12s,color .12s}
 .rb button:hover{background:var(--accent);color:var(--accent-foreground)}.rb button svg{width:16px;height:16px;flex:none}
-.rb .stop,.rb [data-a=camera].on,.rb button.warn{background:color-mix(in oklch,var(--destructive) 20%,transparent);color:var(--destructive)}
-.rb .stop:hover,.rb [data-a=camera].on:hover,.rb button.warn:hover{background:color-mix(in oklch,var(--destructive) 30%,transparent);color:var(--destructive)}
+.rb .stop,.rb [data-a=camera].on,.rb button.warn{background:color-mix(in oklab,var(--destructive) 20%,transparent);color:var(--destructive)}
+.rb .stop:hover,.rb [data-a=camera].on:hover,.rb button.warn:hover{background:color-mix(in oklab,var(--destructive) 30%,transparent);color:var(--destructive)}
 .rb .stop{width:auto;height:32px;padding:0 12px 0 11px;gap:8px;font:500 13px 'Bricolage Grotesque',system-ui,sans-serif}
 .rb .stop i{display:block;width:10px;height:10px;border-radius:calc(var(--radius) - 7px);background:currentColor}.rb .stop .t{min-width:34px;text-align:left}
 .rb.paused .stop .t{animation:rbblink 1.2s infinite}.rb.paused [data-a=pause]{background:var(--foreground);color:var(--background)}
@@ -54,11 +54,11 @@ export const BAR_CSS = `.rb{display:inline-flex;align-items:center;gap:4px;paddi
 export const PIP_CSS = `[hidden]{display:none!important}html,body{margin:0;height:100%;background:var(--popover);color:var(--popover-foreground);overflow:hidden;font-family:'Bricolage Grotesque',system-ui,sans-serif}
 body{display:flex;flex-direction:column}
 .mv{position:relative;flex:1;min-height:0;background:var(--background)}.mv video{display:block;width:100%;height:100%;object-fit:contain}
-.mv .hit{position:absolute;width:26px;height:26px;padding:0;border:2px dashed color-mix(in oklch,var(--foreground) 85%,transparent);border-radius:50%;background:color-mix(in oklch,var(--background) 35%,transparent);cursor:pointer;opacity:0;transition:opacity .15s}
-.mv:hover .hit{opacity:1}.mv .hit:hover{background:color-mix(in oklch,var(--foreground) 35%,transparent)}
+.mv .hit{position:absolute;width:26px;height:26px;padding:0;border:2px dashed color-mix(in oklab,var(--foreground) 85%,transparent);border-radius:50%;background:color-mix(in oklab,var(--background) 35%,transparent);cursor:pointer;opacity:0;transition:opacity .15s}
+.mv:hover .hit{opacity:1}.mv .hit:hover{background:color-mix(in oklab,var(--foreground) 35%,transparent)}
 .mv .hit[data-c=tl]{left:8px;top:8px}.mv .hit[data-c=tr]{right:8px;top:8px}.mv .hit[data-c=bl]{left:8px;bottom:8px}.mv .hit[data-c=br]{right:8px;bottom:8px}
 .mv .hit.on{display:none}
-.cd{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:color-mix(in oklch,var(--popover) 82%,transparent);font:400 72px 'Bricolage Grotesque',system-ui,sans-serif}
+.cd{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:color-mix(in oklab,var(--popover) 82%,transparent);font:400 72px 'Bricolage Grotesque',system-ui,sans-serif}
 body.pill .cd{font-size:28px;background:var(--popover)}
 body.pill{justify-content:flex-start;align-items:flex-start;gap:10px;padding:10px 10px 0;box-sizing:border-box}
 .bub{width:150px;height:150px;flex:none;margin-left:auto;margin-right:2px;border-radius:50%;overflow:hidden;background:var(--background);box-shadow:0 0 0 3px var(--foreground)}
