@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { describeDock, DOCK_RECENT_MS } from "../web/src/attentive-dock/model.ts";
 import { createAttentiveStore, type AttentiveRequest, ATTENTIVE_POLL_MS } from "../web/src/attentive-dock/store.ts";
 import { mountAttentiveDock } from "../web/src/attentive-dock/view.ts";
+import { mountDockOnPage, sizeThatFits } from "../web/src/attentive-dock/install.ts";
 import {
   type AttentiveResponse,
   DOCK_TEXTS,
@@ -342,5 +343,100 @@ describe("mountAttentiveDock", () => {
     const link = panel().querySelector<HTMLAnchorElement>("a[href='/v/bbbbbbbbbb']");
     expect(link?.textContent).toBe(VIDEO_ATTENTIVE_TEXTS.listo.verVersion);
     expect(panel().textContent).toContain("Listo: Claude corrigió Reel");
+  });
+});
+
+/** A phone-sized page laid out by hand (jsdom has no layout): each element says its own box, and `elementsFromPoint`
+ * answers the elements whose box holds the point, the topmost (last added) first. */
+function layOutPhonePage(options: { pageHeight: number }): { place: (element: Element, box: number[]) => void } {
+  const viewportHeight = 812;
+  const boxes = new Map<Element, DOMRect>();
+  const place = (element: Element, [left, top, width, height]: number[]): void => {
+    const box = new DOMRect(left, top, width, height);
+    boxes.set(element, box);
+    element.getBoundingClientRect = () => box;
+  };
+  Object.defineProperty(window, "innerHeight", { configurable: true, value: viewportHeight });
+  const scroller = document.scrollingElement ?? document.documentElement;
+  Object.defineProperty(scroller, "clientHeight", { configurable: true, value: viewportHeight });
+  Object.defineProperty(scroller, "scrollHeight", {
+    configurable: true,
+    get: () => options.pageHeight + (parseFloat(document.body.style.paddingBottom) || 0),
+  });
+  vi.spyOn(document, "elementsFromPoint").mockImplementation((x, y) =>
+    [...boxes]
+      .filter(
+        ([element, box]) => element.isConnected && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom,
+      )
+      .reduce<Element[]>((topmostFirst, [element]) => [element, ...topmostFirst], []),
+  );
+  return { place };
+}
+
+describe("el botón en una página que se desplaza (el celu)", () => {
+  let felia: FakeFelia, store: ReturnType<typeof createAttentiveStore>;
+  beforeEach(async () => {
+    document.body.innerHTML = '<main><button id="herramienta">Pin</button></main>';
+    document.body.style.paddingBottom = "";
+    felia = new FakeFelia();
+    store = createAttentiveStore({ request: felia.request, isHidden: () => true });
+    await store.refresh();
+  });
+  afterEach(() => {
+    store.stop();
+    vi.restoreAllMocks();
+  });
+
+  /** Mounts the button with the toggle where the phone puts it (bottom left) and a page control under it. */
+  function mountOverControl(pageHeight: number, controlIsFixed = false) {
+    const page = layOutPhonePage({ pageHeight });
+    const control = document.getElementById("herramienta")!;
+    if (controlIsFixed) control.parentElement!.style.position = "fixed";
+    const dock = mountAttentiveDock(document, store, { currentVid: null, now: () => NOW });
+    page.place(toggle(), [12, 764, 120, 36]);
+    page.place(control, [16, 770, 70, 40]);
+    return dock;
+  }
+
+  it("no se esconde por un control que pasa debajo al desplazar: la persona lo corre con el dedo", () => {
+    const dock = mountOverControl(1557);
+    const fits = sizeThatFits(document, dock);
+    expect(
+      fits,
+      `ERROR: el botón quedó «${fits}» en una página que se desplaza. POR QUÉ: en el celu siempre pasa algún control debajo y Claude atento desaparecía (29/11/2026). CÓMO: en install.ts, no contar los controles que se van al desplazar la página.`,
+    ).toBe("completo");
+  });
+
+  it("en una página que no se desplaza sigue achicándose para no tapar un control", () => {
+    const dock = mountOverControl(700);
+    expect(sizeThatFits(document, dock)).not.toBe("completo");
+  });
+
+  it("un control fijo (que no se va al desplazar) sigue contando", () => {
+    const dock = mountOverControl(1557, true);
+    expect(sizeThatFits(document, dock)).not.toBe("completo");
+  });
+
+  it("deja lugar abajo de la página para que el último control quede por encima del botón", () => {
+    const unmount = mountDockOnPage(window, store);
+    const page = layOutPhonePage({ pageHeight: 1557 });
+    page.place(toggle(), [12, 764, 120, 36]);
+    window.dispatchEvent(new Event("resize"));
+    const reserve = parseFloat(document.body.style.paddingBottom) || 0;
+    expect(
+      reserve,
+      "ERROR: la página no deja lugar abajo para el botón. POR QUÉ: al final de la página el botón tapa «Comentar» y lo pega al borde. CÓMO: mountDockOnPage reserva en el body el alto del botón y su margen cuando la página se desplaza.",
+    ).toBeGreaterThanOrEqual(812 - 764);
+    unmount();
+    expect(document.body.style.paddingBottom).toBe("");
+  });
+
+  it("no agrega lugar en una página que entra entera en la pantalla", () => {
+    const unmount = mountDockOnPage(window, store);
+    const page = layOutPhonePage({ pageHeight: 700 });
+    page.place(toggle(), [12, 764, 120, 36]);
+    window.dispatchEvent(new Event("resize"));
+    expect(document.body.style.paddingBottom).toBe("");
+    unmount();
   });
 });

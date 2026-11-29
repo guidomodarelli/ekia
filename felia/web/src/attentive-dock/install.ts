@@ -80,6 +80,23 @@ export function bottomAboveBars(doc: Document, dock: AttentiveDock): number | nu
   return top === Infinity ? null : view.innerHeight - top + GAP_ABOVE_BAR_PX;
 }
 
+/** Whether the page scrolls, without the room the button itself reserved at its end (see `reserveRoomBelow`). */
+export function pageScrolls(doc: Document): boolean {
+  const scroller = doc.scrollingElement ?? doc.documentElement;
+  const reserved = parseFloat(doc.body.style.paddingBottom) || 0;
+  return scroller.scrollHeight - reserved > scroller.clientHeight + 1;
+}
+
+/** Whether the element stays put when the page scrolls (it or an ancestor is fixed or sticky). */
+function staysWhenScrolling(doc: Document, element: Element): boolean {
+  const view = doc.defaultView!;
+  for (let node: Element | null = element; node && node !== doc.documentElement; node = node.parentElement) {
+    const position = view.getComputedStyle(node).position;
+    if (position === "fixed" || position === "sticky") return true;
+  }
+  return false;
+}
+
 /** What counts as a control of the page: what the person taps or types in. */
 const PAGE_CONTROLS =
   "a[href],button,input,select,textarea,label,summary,[role=button],[role=switch],[tabindex]:not([tabindex='-1'])";
@@ -93,8 +110,13 @@ const PAGE_CONTROLS =
 function coversControlsAt(doc: Document, dock: AttentiveDock, toggle: HTMLElement, size: DockSize): boolean {
   dock.setSize(size);
   const area = toggle.getBoundingClientRect();
+  const scrolls = pageScrolls(doc);
   for (const control of doc.querySelectorAll<HTMLElement>(PAGE_CONTROLS)) {
     if (dock.root.contains(control)) continue;
+    // on a page that scrolls, a control in its flow goes out from under the button with a swipe (and the page's end
+    // has room for it, see `reserveRoomBelow`): only the ones that stay put count. Without this, on the phone some
+    // control was always under it and the button hid (29/11/2026).
+    if (scrolls && !staysWhenScrolling(doc, control)) continue;
     const box = control.getBoundingClientRect();
     const left = Math.max(box.left, area.left);
     const right = Math.min(box.right, area.right);
@@ -119,6 +141,36 @@ export function sizeThatFits(doc: Document, dock: AttentiveDock): DockSize {
     (["completo", "minimo", "luz"] as const).find((size) => !coversControlsAt(doc, dock, toggle, size)) || "oculto";
   dock.setSize(current); // measuring left it at another size
   return fits;
+}
+
+/**
+ * Room at the page's end for the button, when the page scrolls: the last control (the review's «Comentar») can go
+ * above the button instead of under it, and does not end stuck to the screen's edge. A page that fits in the screen
+ * gets none (it would start scrolling just for that).
+ *
+ * @returns `apply` (measure again and set it) and `remove` (give the page back its own padding).
+ */
+function reserveRoomBelow(doc: Document, dock: AttentiveDock): { apply: () => void; remove: () => void } {
+  const body = doc.body,
+    view = doc.defaultView!;
+  const previous = body.style.paddingBottom;
+  let reserved = "";
+  const apply = (): void => {
+    const toggle = dock.root.querySelector<HTMLElement>("[data-atento-abrir]");
+    const room =
+      toggle && !dock.root.hidden && pageScrolls(doc)
+        ? `${Math.ceil(view.innerHeight - toggle.getBoundingClientRect().top + GAP_ABOVE_BAR_PX)}px`
+        : "";
+    if (room === reserved) return;
+    reserved = room;
+    body.style.paddingBottom = room || previous;
+  };
+  return {
+    apply,
+    remove: () => {
+      body.style.paddingBottom = previous;
+    },
+  };
 }
 
 /** This page's video, on the review (`/v/<id>`). */
@@ -151,7 +203,9 @@ export function mountDockOnPage(win: Window, store: AttentiveStore): () => void 
     },
     now: () => Date.now(),
   });
+  const room = reserveRoomBelow(doc, dock);
   const fitToPage = (): void => {
+    room.apply();
     dock.liftTo(bottomAboveBars(doc, dock));
     if (!dock.isOpen()) dock.setSize(sizeThatFits(doc, dock)); // open, the person is using it: it stays as it is
   };
@@ -164,6 +218,7 @@ export function mountDockOnPage(win: Window, store: AttentiveStore): () => void 
     stopHearing();
     win.clearInterval(fitTimer);
     win.removeEventListener("resize", fitToPage);
+    room.remove();
     dock.root.remove();
   };
 }
