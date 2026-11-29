@@ -9,6 +9,7 @@ import { createMemoryHistory } from "@tanstack/solid-router";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { FeliaApp } from "../../web/src/app/felia-app.tsx";
+import { DOCK_ROOT_ID } from "../../web/src/attentive-dock/styles.ts";
 import { createAppRouter } from "../../web/src/app/router.tsx";
 import { closedFeliaUrl, startFakeFelia, type FakeFelia } from "./fake-felia.ts";
 
@@ -63,6 +64,18 @@ describe("FeliaApp", () => {
     const notice = await screen.findByRole("alert");
     expect(notice.textContent).toContain("No se pudo leer quién usa Felia.");
     expect(notice.textContent).toContain("No hay conexión con Felia.");
+  });
+
+  it("puts the «Claude atento» button once, from the shared layout, and takes it out when the app leaves", async () => {
+    mountAt("/prueba-app", felia.baseUrl);
+    await screen.findByText("Felia de Guido");
+    fireEvent.click(await screen.findByRole("link", { name: "Probar un error de la API" }));
+    await screen.findByRole("alert");
+
+    expect(document.querySelectorAll(`#${DOCK_ROOT_ID}`)).toHaveLength(1); // navigating does not mount another one
+
+    cleanup();
+    expect(document.getElementById(DOCK_ROOT_ID)).toBeNull();
   });
 
   it("shows the not-found page for an address the app does not have", async () => {

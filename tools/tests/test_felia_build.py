@@ -103,6 +103,10 @@ class ViteBuildTests(unittest.TestCase):
         self.assertIn("<!--/felia:head-->", shell)
         self.assertIn("<head>", shell)   # the server injects its local script right after it
         self.assertIn('src="/comun.js"', shell)
+        self.assertNotIn("/claude-atento.js", shell, "ERROR: felia-app.html carga /claude-atento.js. POR QUÉ: en la app "
+                         "el botón de Claude atento lo monta el layout compartido; cargarlo también lo duplica. CÓMO: "
+                         "sacá el <script> de web/felia-app.html (lo pone ClaudeAttentiveDock).")
+        self.assertIn("felia-atento", read(out_dir, "felia-app/felia-app.js"))   # the layout's «Claude atento» button
         self.assertRegex(shell, r'<script type="module" crossorigin src="/felia-app/felia-app\.js"></script>')
         self.assertIn("felia-app/felia-app.js", result["changed"])
         self.assertTrue(any(path.startswith("felia-app/") and path.endswith(".css") for path in result["changed"]),

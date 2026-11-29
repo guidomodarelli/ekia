@@ -116,28 +116,60 @@ export function sizeThatFits(doc: Document, dock: AttentiveDock): DockSize {
 const currentVideo = (path: string): string | null => /^\/v\/([a-f0-9]{10})(?:\/|$)/.exec(path)?.[1] || null;
 
 /**
- * Sets up «Claude atento» on the page: the store starts asking right away and the button appears when the body exists.
+ * The store of «Claude atento» for a page: `GET /api/atento` with the session, quiet while the tab is hidden.
+ *
+ * @param win the page's window.
+ * @returns the store (it starts asking with `start()`).
+ */
+export function createPageAttentiveStore(win: Window): AttentiveStore {
+  return createAttentiveStore({ request: fetchAttentive, isHidden: () => win.document.hidden });
+}
+
+/**
+ * Puts the floating button in a page that has its body, with the check that keeps it off the page's bars and
+ * controls. The video it calls «este video» is read from the address on every paint, so it also follows the Solid
+ * app's navigation.
+ *
+ * @param win the page's window.
+ * @param store the page's store.
+ * @returns how to take the button and its listeners out (the Solid app's layout calls it when it unmounts).
+ */
+export function mountDockOnPage(win: Window, store: AttentiveStore): () => void {
+  const doc = win.document;
+  const dock = mountAttentiveDock(doc, store, {
+    get currentVid() {
+      return currentVideo(win.location.pathname);
+    },
+    now: () => Date.now(),
+  });
+  const fitToPage = (): void => {
+    dock.liftTo(bottomAboveBars(doc, dock));
+    if (!dock.isOpen()) dock.setSize(sizeThatFits(doc, dock)); // open, the person is using it: it stays as it is
+  };
+  const fitTimer = win.setInterval(() => {
+    if (!doc.hidden) fitToPage();
+  }, BOTTOM_BAR_CHECK_MS);
+  win.addEventListener("resize", fitToPage);
+  const stopHearing = store.subscribe(() => win.requestAnimationFrame(fitToPage));
+  return () => {
+    stopHearing();
+    win.clearInterval(fitTimer);
+    win.removeEventListener("resize", fitToPage);
+    dock.root.remove();
+  };
+}
+
+/**
+ * Sets up «Claude atento» on an old page: the store starts asking right away and the button appears when the body exists.
  *
  * @param win the page's window.
  * @returns the store the page's own scripts can read (`window.feliaAttentive`).
  */
 export function installAttentiveDock(win: Window): AttentiveStore {
   const doc = win.document;
-  const store = createAttentiveStore({ request: fetchAttentive, isHidden: () => doc.hidden });
+  const store = createPageAttentiveStore(win);
   const mount = (): void => {
-    const dock = mountAttentiveDock(doc, store, {
-      currentVid: currentVideo(win.location.pathname),
-      now: () => Date.now(),
-    });
-    const fitToPage = (): void => {
-      dock.liftTo(bottomAboveBars(doc, dock));
-      if (!dock.isOpen()) dock.setSize(sizeThatFits(doc, dock)); // open, the person is using it: it stays as it is
-    };
-    win.setInterval(() => {
-      if (!doc.hidden) fitToPage();
-    }, BOTTOM_BAR_CHECK_MS);
-    win.addEventListener("resize", fitToPage);
-    store.subscribe(() => win.requestAnimationFrame(fitToPage));
+    mountDockOnPage(win, store);
   };
   if (doc.body) mount();
   else doc.addEventListener("DOMContentLoaded", mount, { once: true });

@@ -1,10 +1,12 @@
 /**
  * The frame every page of the app shares: the paper background, the page width and the two boundaries a page needs,
- * one for what is still loading and one for an error nobody caught (so the page never goes blank).
+ * one for what is still loading and one for an error nobody caught (so the page never goes blank), and the floating
+ * «Claude atento» button every Felia page has.
  */
 import { Errored, Loading } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { ApiErrorNotice } from "./api-error-notice.tsx";
+import { ClaudeAttentiveDock } from "./claude-attentive-dock.tsx";
 import styles from "./app-layout.module.css";
 
 /**
@@ -25,6 +27,7 @@ export function AppLayout(props: { children: JSX.Element }): JSX.Element {
       >
         <Loading fallback={<p class={styles.loading}>Cargando…</p>}>{props.children}</Loading>
       </Errored>
+      <ClaudeAttentiveDock />
     </div>
   );
 }
