@@ -242,13 +242,14 @@ class AttentiveVideoStateTests(unittest.TestCase):
         self.assertIn("javascript", content_type)
         self.assertNotRegex(script, r"(?m)^\s*(import|export)\b")   # classic: the inline scripts use window.feliaAttentive
         self.assertIn("feliaAttentive", script)
-        pages = {"/": None, "/preproduction": None, "/scale": 'id="atento"', "/studio": None,
+        pages = {"/preproduction": None, "/scale": 'id="atento"', "/studio": None,
                  "/esta-pagina-no-existe": None}
-        # the video page is the Solid app: its shared layout mounts the button (not /claude-atento.js, which would be a second one)
-        _, _, video_page = self.server.fetch_text(f"/v/{vid}")
-        self.assertIn('src="/felia-app/felia-app.js"', video_page)
-        self.assertNotIn("/claude-atento.js", video_page, "ERROR: /v/<id> carga /claude-atento.js además de la app. "
-                         "POR QUÉ: el layout de la app ya pone el botón flotante y saldrían dos. CÓMO: sacalo de felia-app.html.")
+        # the library (/) and the video page are the Solid app: its shared layout mounts the button (not /claude-atento.js, which would be a second one)
+        for app_route in ("/", f"/v/{vid}"):
+            _, _, app_page = self.server.fetch_text(app_route)
+            self.assertIn('src="/felia-app/felia-app.js"', app_page)
+            self.assertNotIn("/claude-atento.js", app_page, f"ERROR: {app_route} carga /claude-atento.js además de la app. "
+                             "POR QUÉ: el layout de la app ya pone el botón flotante y saldrían dos. CÓMO: sacalo de felia-app.html.")
         _, _, bundle = self.server.fetch_text("/felia-app/felia-app.js")
         self.assertIn("felia-atento", bundle, "ERROR: la app no trae el botón flotante de Claude atento. CÓMO: revisá "
                                               "ClaudeAttentiveProvider en web/src/app/components/claude-attentive-dock.tsx.")

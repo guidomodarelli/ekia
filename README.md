@@ -32,7 +32,7 @@ Vive en `~/ekia` y se usa desde la carpeta de trabajo (`Documents/Editar con IA`
 | Carpeta | Qué es |
 |---|---|
 | 🖥️ `felia/web/` | Las fuentes de Felia: una página `.html` por pantalla, el TypeScript en `web/src/` y lo estático en `web/public/` (el servidor `_worker.js`, los scripts, CSS, fuentes e íconos). Vite las compila a `felia/dist/`, que es lo que sirve `wrangler pages dev` en `http://127.0.0.1:8795`. |
-| 📚 `felia/web/index.html` | La biblioteca: carpetas, videos y papelera. |
+| 📚 `felia/web/src/app/routes/library/` | La biblioteca (`/`, en la app Solid): carpetas, videos, papelera y «Nuevo video». |
 | 👀 `felia/web/src/app/routes/video/` | La página de un video (`/v/<id>`, en la app Solid): comentarios con tiempo, dibujos, transcripción y estados. |
 | 📝 `felia/web/preproduction.html` | Guiones: ganchos, líneas y pregunta final. «Copiar guion» trae los 3 ganchos y una frase por párrafo, para respirar entre frases. |
 | 📱 `felia/web/src/app/routes/lite/` | Felia Lite (`/lite`), la del celu, con «Leer mientras grabo». |
@@ -85,7 +85,7 @@ cd felia && bun run test                # Vitest (jsdom); `bun test` sería el r
 
 - 📜 `web/src/comun.ts` es lo que comparten todas las páginas (`esc` y la migración `doom_*` → `felia_*`). Vite lo compila a `/comun.js` como **script clásico**, no como módulo: un `type="module"` corre recién al terminar de leer la página y los scripts inline lo necesitan antes. Por eso las páginas lo cargan con `<script vite-ignore src="/comun.js">`, primero en el `<head>` (`vite-plugins/classic-script.ts` lo genera).
 - 🧷 Las páginas salen iguales a las fuentes: los `<style>` no se minifican, no hay `assets/` con hash y `_worker.js` se copia tal cual. El `<head>` de la página de un video (título y vista previa del link) lo arma el servidor (`videoHead` en `_worker.js`).
-- 🧩 El resto de los scripts (`app.js`, `proyecto.js`, …) siguen siendo JavaScript clásico en `web/public/`.
+- 🧩 El resto de los scripts (`proyecto.js`, `mp4fix.js`, …) siguen siendo JavaScript clásico en `web/public/`.
 
 **¿El kit se mudó de carpeta?** Las herramientas se ubican solas desde donde están. Para forzar otra carpeta: `EKIA_HOME=/otra/ruta`.
 

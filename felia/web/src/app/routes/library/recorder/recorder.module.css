@@ -1,0 +1,323 @@
+/* «Nuevo video»: the two steps (sheets), the layer while recording and the upload. */
+.sheet {
+  max-height: calc(100svh - 32px);
+  overflow-y: auto;
+}
+
+.wide {
+  max-width: 640px;
+}
+
+.title {
+  margin: 4px 0 20px;
+  font-size: 30px;
+  line-height: 1.1;
+}
+
+.field {
+  width: 100%;
+}
+
+.modes,
+.sizes {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  margin-top: 16px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #e0dfeb;
+}
+
+.modes button,
+.sizes button {
+  min-height: 40px;
+  padding: 8px 6px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: #4b4a59;
+  font:
+    500 13px "Bricolage Grotesque",
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+
+.modes button[aria-checked="true"],
+.sizes button[aria-checked="true"] {
+  background: #fff;
+  color: #121215;
+}
+
+.sizes {
+  flex: 1;
+  max-width: 340px;
+  margin-top: 0;
+}
+
+.options {
+  margin-top: 16px;
+  border-top: 1px solid #d7d6e4;
+  border-bottom: 1px solid #d7d6e4;
+  font-size: 15px;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+}
+
+.option + .option {
+  border-top: 1px solid #d7d6e4;
+}
+
+.destination {
+  min-width: 0;
+  max-width: 60%;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  font-size: 14px;
+}
+
+.hint {
+  margin: 16px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #4b4a59;
+}
+
+.hint b {
+  font-weight: 500;
+  color: #121215;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.recDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.readyHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sourceInfo {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #7b798e;
+}
+
+.preview {
+  position: relative;
+  margin: 16px auto 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #0d0d0f;
+  aspect-ratio: 16 / 9;
+}
+
+.preview video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.previewWait {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(241, 240, 247, 0.6);
+  font-size: 13px;
+}
+
+.cornerHit {
+  position: absolute;
+  width: 50%;
+  height: 50%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.cornerHit[data-corner="tl"] {
+  left: 0;
+  top: 0;
+}
+
+.cornerHit[data-corner="tr"] {
+  right: 0;
+  top: 0;
+}
+
+.cornerHit[data-corner="bl"] {
+  left: 0;
+  bottom: 0;
+}
+
+.cornerHit[data-corner="br"] {
+  right: 0;
+  bottom: 0;
+}
+
+.previewHint {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(18, 18, 21, 0.72);
+  color: #f1f0f7;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.preview:hover .previewHint {
+  opacity: 1;
+}
+
+.cameraRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.cameraLabel {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.smallButton {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+/* while recording, in this tab (the same controls are in Chrome's floating window) */
+.recording {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 24px;
+  background: #0d0d0f;
+  color: #f1f0f7;
+}
+
+.recording[hidden] {
+  display: none;
+}
+
+.recording[data-full-screen] {
+  gap: 28px;
+}
+
+.recording[data-full-screen] .liveVideo {
+  display: none;
+}
+
+.recordingTitle {
+  margin: 0;
+  font:
+    400 clamp(28px, 6vw, 40px) / 1.1 "Bricolage Grotesque",
+    system-ui,
+    sans-serif;
+}
+
+.liveVideo {
+  max-width: min(1100px, 100%);
+  max-height: calc(100svh - 230px);
+  border-radius: 12px;
+  background: #000;
+}
+
+.recordingMessage {
+  max-width: 520px;
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(241, 240, 247, 0.65);
+}
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #f1f0f7;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.uploadSheet {
+  text-align: center;
+}
+
+.progressTrack {
+  height: 6px;
+  margin-top: 20px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #d7d6e4;
+}
+
+.progressBar {
+  height: 100%;
+  border-radius: 999px;
+  background: #121215;
+  transition: width 0.3s;
+}
+
+.progressText {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: #4b4a59;
+  overflow-wrap: anywhere;
+}
+
+.uploadActions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .previewHint,
+  .progressBar {
+    transition: none;
+  }
+}

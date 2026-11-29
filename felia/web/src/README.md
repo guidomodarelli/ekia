@@ -12,7 +12,7 @@
 | `felia-app.tsx`    | Query, el cliente de la API y el router, en ese orden.                                                                                                                                                   |
 | `router.tsx`       | El árbol de rutas. Cada página migrada suma su ruta acá.                                                                                                                                                 |
 | `routes/<página>/` | Una carpeta por página: `*-routes.tsx` con `createRoute`, sus componentes y su `.module.css`. `routes/app-check/` es la referencia (`/prueba-app`).                                                      |
-| `components/`      | Lo compartido: `AppLayout` (fondo, límites de carga y de error, botón de Claude atento), `ApiErrorNotice`, `NotFoundPage`.                                                                               |
+| `components/`      | Lo compartido: `AppLayout` (fondo, límites de carga y de error, botón de Claude atento), `ApiErrorNotice`, `NotFoundPage`, `SidebarLayout` con `AppSidebar` y los íconos (`icons.tsx`).                  |
 | `api/`             | `api-client.ts` (la única forma de llamar a `/api/*`), `api-messages.ts` (los mensajes para la persona), `query-client.ts`, `api-context.tsx` (`useApi()`) y `queries/` (un `queryOptions` por recurso). |
 
 Convenciones:
@@ -38,6 +38,27 @@ Convenciones:
   URL va en `app-routes.json`; la ruta sin `path` no.
 - **Tests**: `felia/tests/app/*.test.tsx` con `@solidjs/testing-library` en jsdom, contra `startFakeFelia` (un servidor
   HTTP real que contesta como `_worker.js`), nunca mockeando `fetch`, Solid ni TanStack.
+
+## Páginas con barra lateral
+
+La biblioteca (`/`), Guiones, Estudio y Contenido a escala comparten la barra izquierda: Biblioteca con sus carpetas
+(y cuántos videos tiene cada una), Guiones, Estudio, Contenido a escala y Almacenamiento. Está en
+`components/app-sidebar.tsx` y se usa siempre a través de `components/sidebar-layout.tsx`:
+
+```tsx
+<SidebarLayout sidebar={{ active: "scale" }} header={<MisControles />}>
+  <main>…</main>
+</SidebarLayout>
+```
+
+- `active`: `"library" | "preproduction" | "studio" | "scale"`, la sección marcada. La biblioteca pasa además
+  `currentFolderId` (la carpeta abierta, con su rama desplegada) y `libraryActions` (Nueva carpeta y Papelera).
+- `header`: los controles de la barra de arriba de la página (la biblioteca pone la búsqueda, «Nuevo video» y la cuenta).
+- En menos de 768 px la barra se esconde y el primer botón de la cabecera («Abrir el menú») la abre como panel; un link,
+  tocar afuera o Escape la cierran.
+- La barra lee las mismas queries que la biblioteca (`api/queries/library.ts`), así que los conteos coinciden.
+- Al migrar Guiones, Estudio o Contenido a escala, cambiá su `<a href>` en `app-sidebar.tsx` por un `<Link>`.
+- Las carpetas llevan `data-drop-folder`: la biblioteca escucha ahí cuando arrastrás videos para moverlos.
 
 ## Migrar una página
 
