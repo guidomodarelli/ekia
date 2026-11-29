@@ -3,9 +3,23 @@
   "version": "2.0.0",
   "private": true,
   "description": "Felia del curso Editar con IA: biblioteca, revisión, YouTube, Contenido a escala y Enlaces, corriendo en tu compu.",
-  "engines": { "node": ">=22" },
-  "scripts": {
-    "dev": "wrangler pages dev public --ip 127.0.0.1 --port 8795 --persist-to datos"
+  "type": "module",
+  "engines": {
+    "node": ">=22"
   },
-  "devDependencies": { "wrangler": "4.151.3" }
+  "scripts": {
+    "build": "vite build",
+    "build:watch": "vite build --watch",
+    "dev": "vite build && wrangler pages dev dist --ip 127.0.0.1 --port 8795 --persist-to datos",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "happy-dom": "21.0.4",
+    "typescript": "7.0.2",
+    "vite": "8.4.0",
+    "vitest": "5.1.2",
+    "wrangler": "4.169.0"
+  }
 }
