@@ -46,11 +46,34 @@ function isViteOwned(pathname: string, webDir: string): boolean {
   return file.startsWith(publicDir + path.sep) && existsSync(file) && statSync(file).isFile();
 }
 
+/** The local script Felia injects right after `<head>` (`localJs` in `_worker.js`): read from its library page. */
+const FELIA_LOCAL_SCRIPT = /^<!doctype html><html[^>]*><head>(<script>window\.FELIA_LOCAL=1;[\s\S]*?<\/script>)/i;
+
+/**
+ * The same local script the running Felia gives its pages (session `local`, owner's name), so the app and «Claude
+ * atento» run in dev as in Felia. Read from Felia every time: the server stays its only author.
+ *
+ * @param upstream the running Felia.
+ * @returns the `<script>`, or "" when Felia is off or not local (the app then shows the API errors).
+ */
+async function feliaLocalScript(upstream: URL): Promise<string> {
+  try {
+    const page = await (await fetch(new URL("/", upstream))).text();
+    const script = FELIA_LOCAL_SCRIPT.exec(page)?.[1];
+    if (!script) console.warn(`felia:dev-server: ${upstream.origin}/ no trae el script local de Felia (localJs)`);
+    return script ?? "";
+  } catch (fetchError) {
+    console.warn(`felia:dev-server: no pude leer el script local de ${upstream.origin}/`, fetchError);
+    return "";
+  }
+}
+
 async function serveAppShell(
   server: ViteDevServer,
   webDir: string,
   route: AppRoute,
   url: string,
+  upstream: URL,
   response: ServerResponse,
 ) {
   const shellPath = path.join(webDir, APP_SHELL_FILE);
@@ -58,8 +81,10 @@ async function serveAppShell(
   if (!HEAD_REGION.test(shell)) {
     throw new Error(`felia:dev-server: ${shellPath} no tiene las marcas <!--felia:head--> … <!--/felia:head-->`);
   }
-  const html = shell.replace(HEAD_REGION, `<title>${escapeHtml(route.title + TITLE_SUFFIX)}</title>`);
-  const transformed = await server.transformIndexHtml(url, html);
+  const localScript = await feliaLocalScript(upstream);
+  const html = shell.replace(HEAD_REGION, () => `<title>${escapeHtml(route.title + TITLE_SUFFIX)}</title>`);
+  // after Vite's transform, so nothing goes before it: comun.js reads it while the page is read, as in Felia
+  const transformed = (await server.transformIndexHtml(url, html)).replace("<head>", () => `<head>${localScript}`);
   response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
   response.end(transformed);
 }
@@ -140,7 +165,7 @@ export function feliaDevServer({ webDir, upstream }: FeliaDevServerOptions): Plu
         }
         const route = SAFE_METHODS.has(method) ? matchAppRoute(readAppRoutes(webDir), pathname) : null;
         if (route) {
-          serveAppShell(server, webDir, route, request.url ?? pathname, response).catch(next);
+          serveAppShell(server, webDir, route, request.url ?? pathname, upstreamUrl, response).catch(next);
           return;
         }
         proxyToFelia(request, response, upstreamUrl);

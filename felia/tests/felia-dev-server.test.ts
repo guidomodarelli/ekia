@@ -13,6 +13,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { closedFeliaUrl } from "./app/fake-felia.ts";
 
 const FELIA_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+/** What the running Felia injects right after <head> on its pages (`localJs` in `_worker.js`). */
+const LOCAL_SCRIPT =
+  '<script>window.FELIA_LOCAL=1;window.FELIA_OWNER="Guido";try{localStorage.setItem("felia_token","local")}catch(e){}</script>';
 
 interface SeenRequest {
   method: string;
@@ -36,7 +39,11 @@ async function startUpstream(seen: SeenRequest[]): Promise<{ server: Server; url
       });
       const isPage = !(request.url ?? "").startsWith("/api/");
       response.writeHead(200, { "content-type": isPage ? "text/html; charset=utf-8" : "application/json" });
-      response.end(isPage ? "<!doctype html><title>Página vieja</title>" : JSON.stringify({ name: "Guido" }));
+      response.end(
+        isPage
+          ? `<!doctype html><html lang="es"><head>${LOCAL_SCRIPT}<title>Página vieja</title>`
+          : JSON.stringify({ name: "Guido" }),
+      );
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -83,6 +90,8 @@ describe("felia.py dev server", () => {
     expect(page).toContain("/@vite/client");
     expect(page).toContain('src="/src/app/main.tsx"');
     expect(page).not.toContain("<!--felia:head-->");
+    // the same local script Felia gives its pages: without it the app and «Claude atento» have no session
+    expect(page).toContain(`<head>${LOCAL_SCRIPT}`);
     expect(seen.some((request) => request.url === "/prueba-app")).toBe(false);
   });
 
