@@ -3,13 +3,50 @@ import { request as httpRequest, type IncomingMessage, type ServerResponse } fro
 import path from "node:path";
 import type { Plugin, ViteDevServer } from "vite";
 import { TITLE_SUFFIX, matchAppRoute, readAppRoutes, type AppRoute } from "./app-routes.ts";
+import { DEV_HOST, FELIA_PORT, pickDevPort } from "./dev-port.ts";
 
 /** `feliaDevServer` options. */
 export interface FeliaDevServerOptions {
   /** The sources folder: `felia/web`. */
   webDir: string;
-  /** The running Felia (`http://127.0.0.1:8795`); `felia.py dev` passes it in `FELIA_DEV_PROXY`. */
-  upstream: string | undefined;
+  /** The running Felia (`http://127.0.0.1:8795`, see `runningFeliaUrl`). */
+  upstream: string;
+}
+
+/** The route that tells whether Felia is on (the same `felia.py` and the sandbox ask). */
+const FELIA_HEALTH_ROUTE = "/api/me";
+const FELIA_HEALTH_TIMEOUT_MS = 3000;
+
+/**
+ * The running Felia, with `tools/felia.py`'s rule: `FELIA_URL`, else 127.0.0.1 on `FELIA_PORT` (8795 by default).
+ *
+ * @param environment the process environment.
+ * @returns Felia's base URL, without a trailing slash.
+ */
+export function runningFeliaUrl(environment: NodeJS.ProcessEnv): string {
+  const url = environment.FELIA_URL || `http://${DEV_HOST}:${environment.FELIA_PORT || FELIA_PORT}`;
+  return url.replace(/\/+$/, "");
+}
+
+/** What the person reads when Felia is off: what is off and how to turn it on. */
+function feliaOffMessage(origin: string): string {
+  return `Felia está apagada (${origin}): prendela con python tools/felia.py start`;
+}
+
+/**
+ * Fails when the running Felia does not answer: without it the app has no API, and the dev server never starts
+ * another one.
+ */
+async function requireRunningFelia(upstream: URL): Promise<void> {
+  try {
+    await fetch(new URL(FELIA_HEALTH_ROUTE, upstream), { signal: AbortSignal.timeout(FELIA_HEALTH_TIMEOUT_MS) });
+  } catch (fetchError) {
+    throw new Error(
+      `felia:dev-server: ${feliaOffMessage(upstream.origin)}. El servidor de desarrollo le pasa la API a esa ` +
+        "Felia y no prende otra.",
+      { cause: fetchError },
+    );
+  }
 }
 
 /** The app's shell, at the root of `web/`. */
@@ -104,7 +141,7 @@ function proxyToFelia(request: IncomingMessage, response: ServerResponse, upstre
     },
   );
   forwarded.on("error", (proxyError) => {
-    const message = `Felia está apagada (${upstream.origin}): prendela con python tools/felia.py open`;
+    const message = feliaOffMessage(upstream.origin);
     console.error(`felia:dev-server: ${request.method} ${request.url} → ${upstream.origin} falló`, proxyError);
     if (response.headersSent) {
       response.destroy(proxyError);
@@ -119,8 +156,9 @@ function proxyToFelia(request: IncomingMessage, response: ServerResponse, upstre
 }
 
 /**
- * The dev server of `felia.py dev`: Vite with HMR for the Solid app, in front of the running Felia.
+ * The dev server of `bun run dev` (and `felia.py dev`): Vite with HMR for the Solid app, in front of the running Felia.
  *
+ * - It starts only when that Felia answers, and on a port of its own (`pickDevPort`): never 8795 or 8796.
  * - A route of `web/public/app-routes.json`: the app's shell (`felia-app.html`) with that route's title, through
  *   Vite (HMR client and the TypeScript of `web/src/app` compiled on the fly).
  * - Vite's modules and the files of `web/public` (except `_worker.js`): Vite.
@@ -134,17 +172,26 @@ function proxyToFelia(request: IncomingMessage, response: ServerResponse, upstre
  * @returns the Vite plugin, active only in `vite` (serve).
  */
 export function feliaDevServer({ webDir, upstream }: FeliaDevServerOptions): Plugin {
+  const upstreamUrl = new URL(upstream);
   return {
     name: "felia:dev-server",
-    apply: "serve",
+    apply: (_config, { command, isPreview }) => command === "serve" && !isPreview,
+    async config(config) {
+      await requireRunningFelia(upstreamUrl);
+      return {
+        server: {
+          host: config.server?.host ?? DEV_HOST,
+          port: await pickDevPort(config.server?.port),
+          strictPort: true,
+        },
+      };
+    },
     configureServer(server) {
-      if (!upstream) {
-        throw new Error(
-          "felia:dev-server: falta FELIA_DEV_PROXY, la Felia a la que mandar la API. " +
-            "Prendé el servidor de desarrollo con: python tools/felia.py dev",
+      server.httpServer?.once("listening", () => {
+        server.config.logger.info(
+          `  Felia: la API, los videos y las páginas viejas van a la Felia de ${upstreamUrl.origin}. Ctrl+C lo apaga.`,
         );
-      }
-      const upstreamUrl = new URL(upstream);
+      });
       server.middlewares.use((request, response, next) => {
         const host = request.headers.host ?? "";
         if (!LOCAL_HOST.test(host)) {
