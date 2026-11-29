@@ -5,9 +5,11 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, type ReactNode, type Ref } from "react";
 import { cn } from "cn";
+import { Badge } from "../../../ui/badge.tsx";
 import { Button } from "../../../ui/button.tsx";
-import { PIECE_COLORS, groupColor, pieceStyle } from "./piece-colors.ts";
-import { EYEBROW, GOLD_SOFT } from "./scale-classes.ts";
+import { StatusDot, type StatusTone } from "../../../ui/status.tsx";
+import { groupColor, pieceStyle } from "./piece-colors.ts";
+import { EYEBROW } from "./scale-classes.ts";
 import { ArrowIcon } from "./scale-icons.tsx";
 import { useScale } from "./scale-controller.tsx";
 import {
@@ -27,20 +29,27 @@ const BAR_HEIGHT_PX = 61;
 /** The room left between the tabs and what is pinned under them. */
 const STUCK_GAP_PX = 6;
 
-const LEGEND_DOT = "inline-block size-[9px] flex-none rounded-full";
-const NUMBER = "text-right text-xs font-medium text-ink-soft";
+/** A group's dot (its color comes from the board, as an inline style). */
+const GROUP_DOT = "inline-block size-2 flex-none rounded-full";
+const NUMBER = "text-right text-xs font-medium text-muted-foreground";
+
+/** The fill of each state's part of a {@link StateBar}: the token of its review tone. */
+const BAR_FILL: Partial<Record<StatusTone, string>> = {
+  approved: "bg-success",
+  review: "bg-warning",
+  redo: "bg-info",
+};
 
 /** A bar split by state (approved, to review, to redo). */
 function StateBar({ states }: { states: readonly ReviewState[] }) {
   return (
-    <span className="flex h-2 overflow-hidden rounded-full bg-line-soft" aria-hidden="true">
+    <span className="flex h-2 overflow-hidden rounded-full bg-muted" aria-hidden="true">
       {(["ok", "rev", "redo"] as const).map((state) => (
         <i
           key={state}
-          className="block h-full transition-[width] duration-400"
+          className={cn("block h-full transition-[width] duration-400", BAR_FILL[REVIEW_STATES[state].tone])}
           style={{
             width: `${states.length ? (states.filter((one) => one === state).length / states.length) * 100 : 0}%`,
-            background: REVIEW_STATES[state].color,
           }}
         />
       ))}
@@ -62,15 +71,15 @@ function Progress() {
   const inGroup = (groupId: string) => states.filter((_state, index) => board?.videos[index]?.grupo === groupId);
 
   return (
-    <div className="grid grid-cols-1 gap-x-10 gap-y-5 border-b border-line py-[22px] min-[900px]:grid-cols-[minmax(220px,300px)_1fr]">
+    <div className="grid grid-cols-1 gap-x-10 gap-y-5 border-b border-border py-[22px] min-[900px]:grid-cols-[minmax(220px,300px)_1fr]">
       <section aria-label="Listo para distribuir">
         <p className={EYEBROW}>Listo para distribuir</p>
         <p className="m-0 mt-2 text-[64px] leading-[0.9] font-bold tracking-[-0.03em]">
           {percent(states)}
           <small className="ml-0.5 text-[30px]">%</small>
         </p>
-        <p className="m-0 mt-2 text-sm text-ink-soft">
-          <b className="text-ink">
+        <p className="m-0 mt-2 text-sm text-muted-foreground">
+          <b className="text-foreground">
             {approved(states)} de {states.length}
           </b>{" "}
           videos aprobados en Felia
@@ -83,18 +92,18 @@ function Progress() {
           </span>
           <span className={NUMBER}>{percent(states)}%</span>
         </p>
-        <ul className="m-0 mt-3 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0 text-[13px] text-ink-soft">
+        <ul className="m-0 mt-3 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0 text-[13px] text-muted-foreground">
           {(["ok", "rev", "redo", "sin"] as const).map((state) => (
             <li key={state} className="flex items-center gap-1.5">
-              <i className={LEGEND_DOT} style={{ background: REVIEW_STATES[state].color }} />
-              {REVIEW_STATES[state].label} <b className="font-medium text-ink">{count(state)}</b>
+              <StatusDot tone={REVIEW_STATES[state].tone} />
+              {REVIEW_STATES[state].label} <b className="font-medium text-foreground">{count(state)}</b>
             </li>
           ))}
         </ul>
       </section>
       <section
         aria-label="Videos, por tipo"
-        className="min-[900px]:border-l min-[900px]:border-line-soft min-[900px]:pl-10"
+        className="min-[900px]:border-l min-[900px]:border-border min-[900px]:pl-10"
       >
         <p className={EYEBROW}>Videos, por tipo</p>
         <ul className="m-0 list-none p-0">
@@ -105,7 +114,7 @@ function Progress() {
             >
               <span className="[overflow-wrap:anywhere]">
                 <i
-                  className={cn(LEGEND_DOT, "mr-[7px]")}
+                  className={cn(GROUP_DOT, "mr-[7px]")}
                   style={{ background: groupColor(board?.grupos ?? [], group.id) }}
                 />
                 {group.nombre}
@@ -121,12 +130,12 @@ function Progress() {
           <Link
             to="/"
             search={{ carpeta: board.carpeta }}
-            className="mt-3 inline-flex items-center gap-1.5 text-[13.5px] font-medium [overflow-wrap:anywhere] text-brand hover:underline"
+            className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium [overflow-wrap:anywhere] text-primary underline-offset-4 hover:underline"
           >
             Abrir la carpeta {scale.folderName} <ArrowIcon />
           </Link>
         ) : null}
-        <p className="m-0 mt-2 text-xs leading-normal text-ink-mute">
+        <p className="m-0 mt-2 text-xs leading-normal text-muted-foreground">
           Cuenta los videos de esa carpeta y sus subcarpetas, enganchados por su código aunque les cambies el nombre.
           Manda la versión más nueva (v1.1, v1.2…). Aprobado = listo para distribuir. Hacer de nuevo = Claude lo rehace.
           Rechazado = no se toca.
@@ -147,27 +156,24 @@ function RedoQueue() {
     : [];
   if (!toRedo.length) return null;
   return (
-    <section className="border-b border-line py-3.5" aria-label="Cola para rehacer">
-      <h2 className="m-0 text-sm font-semibold text-[#9a3412]">Cola para rehacer · {toRedo.length}</h2>
+    <section className="border-b border-border py-3.5" aria-label="Cola para rehacer">
+      <h2 className="m-0 text-sm font-semibold text-info-foreground">Cola para rehacer · {toRedo.length}</h2>
       <ul className="m-0 mt-1.5 list-none p-0">
         {toRedo.map((video) => (
           <li
             key={video.vid}
-            className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-[#fde2c4] py-[7px] text-sm first:border-t-0"
+            className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-border py-[7px] text-sm first:border-t-0"
           >
-            <i className={LEGEND_DOT} style={{ background: REVIEW_STATES.redo.color }} />
+            <StatusDot tone={REVIEW_STATES.redo.tone} />
             <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{video.title}</span>
             <span className="text-muted-foreground">
               {video.comments ?? 0} comentario{video.comments === 1 ? "" : "s"}
             </span>
-            <a
-              href={`/v/${video.vid}`}
-              target="_blank"
-              rel="noreferrer"
-              className="ml-auto text-[13px] font-medium text-[#9a3412]"
-            >
-              Ver en Felia
-            </a>
+            <Button variant="link" size="sm" asChild className="ml-auto">
+              <a href={`/v/${video.vid}`} target="_blank" rel="noreferrer">
+                Ver en Felia
+              </a>
+            </Button>
           </li>
         ))}
       </ul>
@@ -197,7 +203,7 @@ function FilterTabs({ tabsRef }: { tabsRef: Ref<HTMLDivElement> }) {
   return (
     <div
       ref={tabsRef}
-      className="sticky top-[61px] z-(--layer-page-floating) mt-[18px] flex flex-wrap gap-1.5 bg-paper py-2.5 md:mt-[26px]"
+      className="sticky top-[61px] z-(--layer-page-floating) mt-[18px] flex flex-wrap gap-1.5 bg-background py-2.5 md:mt-[26px]"
       role="group"
       aria-label="Filtrar videos"
     >
@@ -206,29 +212,18 @@ function FilterTabs({ tabsRef }: { tabsRef: Ref<HTMLDivElement> }) {
         const rendering = tab.id === "renderizando";
         return (
           <Button
-            variant="outline"
+            variant={pressed ? "default" : "outline"}
             key={tab.id}
             size="sm"
             aria-pressed={pressed}
-            className={cn(
-              "h-auto gap-[7px] px-[13px] py-[7px] text-[13.5px]",
-              pressed && "border-ink bg-ink text-paper hover:border-ink hover:bg-ink",
-              rendering && tab.total > 0 && !pressed && GOLD_SOFT,
-            )}
             onClick={() => scale.setFilter(tab.id)}
           >
-            {tab.color !== null ? (
-              <i
-                className={cn(
-                  LEGEND_DOT,
-                  rendering && "bg-[#d97706]",
-                  rendering && tab.total > 0 && "animate-beat motion-reduce:animate-none",
-                )}
-                style={tab.color ? { background: tab.color } : undefined}
-              />
+            {rendering ? (
+              <StatusDot tone="working" className={cn(tab.total > 0 && "animate-beat motion-reduce:animate-none")} />
+            ) : tab.color ? (
+              <i className={GROUP_DOT} style={{ background: tab.color }} aria-hidden="true" />
             ) : null}
-            {tab.name}{" "}
-            <span className={cn("text-[11px]", pressed ? "text-on-stage-soft" : "text-ink-mute")}>{tab.total}</span>
+            {tab.name} <span className={pressed ? "opacity-75" : "text-muted-foreground"}>{tab.total}</span>
           </Button>
         );
       })}
@@ -270,7 +265,7 @@ function TabDescription() {
           <b>
             {group.largo}: {total}.
           </b>{" "}
-          {group.como ?? ""} <span className="text-ink-mute">· {group.donde ?? ""}</span>
+          {group.como ?? ""} <span>· {group.donde ?? ""}</span>
         </>
       );
     } else
@@ -281,7 +276,9 @@ function TabDescription() {
           : "");
   }
   return (
-    <p className="m-0 mt-2.5 max-w-[760px] text-[13.5px] leading-normal text-muted-foreground [&_b]:text-ink">{text}</p>
+    <p className="m-0 mt-2.5 max-w-[760px] text-[13.5px] leading-normal text-muted-foreground [&_b]:text-foreground">
+      {text}
+    </p>
   );
 }
 
@@ -332,12 +329,10 @@ export function BoardView() {
       <FilterTabs tabsRef={tabsRef} />
       <ul className="m-0 mt-1 flex list-none flex-wrap gap-1.5 p-0" aria-label="Tipos de pieza">
         {usedTypes.map((type) => (
-          <li
-            key={type}
-            className="rounded-md px-[9px] py-[3px] text-xs font-medium"
-            style={{ ...pieceStyle(type), borderLeft: `3px solid ${PIECE_COLORS[type].accent}` }}
-          >
-            {PIECE_TYPE_NAMES[type]}
+          <li key={type} className="flex">
+            <Badge size="lg" className="border-l-3" style={pieceStyle(type)}>
+              {PIECE_TYPE_NAMES[type]}
+            </Badge>
           </li>
         ))}
       </ul>

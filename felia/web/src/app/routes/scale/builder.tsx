@@ -6,15 +6,17 @@
  */
 import { useRef, useState, type Ref } from "react";
 import { cn } from "cn";
-import { Button } from "../../../ui/button.tsx";
+import { X } from "lucide-react";
+import { Badge, type BadgeProps } from "../../../ui/badge.tsx";
+import { Button, IconButton } from "../../../ui/button.tsx";
 import { SelectField, type SelectOption } from "../../../ui/fields.tsx";
+import { Notice } from "../../../ui/notice.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { Tooltip } from "../../../ui/tooltip.tsx";
 import type { SheetSource } from "../../api/queries/scale.ts";
 import { copyToClipboard } from "./clipboard.ts";
 import { pieceStyle } from "./piece-colors.ts";
 import { PieceTip } from "./piece-tooltip.tsx";
-import { FROM_PILL } from "./scale-classes.ts";
 import { BuilderIcon, ImportIcon, NoteIcon, SparkIcon } from "./scale-icons.tsx";
 import { useScale } from "./scale-controller.tsx";
 import {
@@ -34,17 +36,17 @@ import {
 } from "./scale-model.ts";
 import { AS_ALWAYS } from "./scale-storage.ts";
 import { SendingOverlay } from "./sending-overlay.tsx";
-import { COPIED_MS, COPY_REFUSED, ChatLink, CloseBadge, CopyJobButton } from "./video-row.tsx";
+import { COPIED_MS, COPY_REFUSED, ChatLink, CloseBadge, CopyJobButton, FromBadge } from "./video-row.tsx";
 
 /** The symbol of each kind of check. */
 const CHECK_MARKS: Record<Check["kind"], string> = { ok: "✓", ojo: "!", dup: "=", claude: "✦", info: "i" };
-/** The text and mark colors of each kind of check. */
-const CHECK_COLORS: Record<Check["kind"], { text: string; mark: string }> = {
-  ok: { text: "text-[#166534]", mark: "bg-success" },
-  ojo: { text: "text-[#92400e]", mark: "bg-warning" },
-  info: { text: "text-[#321fad]", mark: "bg-brand" },
-  dup: { text: "text-[#9f1239]", mark: "bg-[#e11d48]" },
-  claude: { text: "text-gold-ink", mark: "bg-gold-strong" },
+/** The text color and the mark's badge of each kind of check. */
+const CHECK_LOOKS: Record<Check["kind"], { text: string; mark: BadgeProps["variant"] }> = {
+  ok: { text: "text-success-foreground", mark: "success" },
+  ojo: { text: "text-warning-foreground", mark: "warning" },
+  info: { text: "text-primary", mark: "default" },
+  dup: { text: "text-destructive-foreground", mark: "destructive" },
+  claude: { text: "text-warning-foreground", mark: "warning" },
 };
 
 /** Why «Renderizar con Claude» goes to Claude by hand, or to the automatic render. */
@@ -62,19 +64,13 @@ export function Checks({ checks }: { checks: readonly Check[] }) {
           key={`${check.kind}-${index}`}
           className={cn(
             "flex items-start gap-2 py-[5px] text-[12.5px] leading-[1.45] [overflow-wrap:anywhere]",
-            CHECK_COLORS[check.kind].text,
+            CHECK_LOOKS[check.kind].text,
           )}
           data-kind={check.kind}
         >
-          <i
-            aria-hidden="true"
-            className={cn(
-              "mt-px inline-flex size-[15px] flex-none items-center justify-center rounded-full text-[10px] font-bold text-white not-italic",
-              CHECK_COLORS[check.kind].mark,
-            )}
-          >
+          <Badge variant={CHECK_LOOKS[check.kind].mark} size="sm" radius="full" className="mt-px" aria-hidden="true">
             {CHECK_MARKS[check.kind]}
-          </i>
+          </Badge>
           <span>
             {check.text}
             {check.link ? (
@@ -122,8 +118,9 @@ function Chip({
       <li
         className={cn(
           "inline-flex max-w-full cursor-grab touch-none items-center gap-[5px] rounded-md border-l-3 border-transparent py-[3px] pr-[3px] pl-[7px] text-xs leading-[1.3] select-none data-lifted:opacity-35",
-          item.nuevo && "border border-l-3 border-[#bfbecf] border-l-ink bg-white text-ink",
-          piece?.falta && "border border-dashed border-l-3 border-record bg-white text-status-rejected-foreground",
+          item.nuevo && "border border-l-3 border-input border-l-foreground bg-background text-foreground",
+          piece?.falta &&
+            "border border-dashed border-l-3 border-destructive bg-background text-destructive-foreground",
         )}
         style={colored ? pieceStyle(piece.tipo) : undefined}
         data-chip-index={index}
@@ -137,24 +134,21 @@ function Chip({
             ? `${decimalComma(item.d)} s · ${shortText(item.texto || "sin pedido todavía", 26)}`
             : shortText(piece?.texto ?? "", imported ? 24 : 34)}
         </span>
-        {imported && piece?.imported?.boardName ? (
-          <span className={FROM_PILL}>↗ {piece.imported.boardName}</span>
-        ) : null}
+        {imported && piece?.imported?.boardName ? <FromBadge boardName={piece.imported.boardName} /> : null}
         {item.nota ? (
-          <span className="inline-flex flex-none text-[#b45309]" title={`Tu nota: ${item.nota}`}>
+          <span className="inline-flex flex-none text-warning-foreground" title={`Tu nota: ${item.nota}`}>
             <NoteIcon />
           </span>
         ) : null}
-        <button
-          type="button"
+        <IconButton
           data-chip-remove=""
-          className="cursor-pointer rounded-[4px] border-0 bg-transparent px-1 py-px text-sm leading-none text-inherit opacity-50 hover:bg-ink/8 hover:opacity-100"
+          size="icon-xs"
+          noTooltip
           title="Sacar"
-          aria-label={item.nuevo ? "Sacar la escena nueva" : `Sacar ${piece?.id ?? item.id}`}
+          label={item.nuevo ? "Sacar la escena nueva" : `Sacar ${piece?.id ?? item.id}`}
+          icon={<X />}
           onClick={onRemove}
-        >
-          ×
-        </button>
+        />
       </li>
     </PieceTip>
   );
@@ -222,7 +216,7 @@ export function Builder({
         {items.length ? (
           <>
             <CloseBadge label={closeLabelOf(pieces)} />
-            <small className="ml-auto text-[11.5px] font-medium text-ink-mute">
+            <small className="ml-auto text-[11.5px] font-medium text-muted-foreground">
               {items.length} pieza{items.length > 1 ? "s" : ""} · ≈ {duration} s
             </small>
           </>
@@ -230,12 +224,12 @@ export function Builder({
       </h3>
       <ul
         ref={laneRef}
-        className="m-0 mt-3 flex min-h-14 list-none flex-wrap content-start gap-[7px] border-y-[1.5px] border-dashed border-line-strong px-0.5 py-[9px]"
+        className="m-0 mt-3 flex min-h-14 list-none flex-wrap content-start gap-[7px] border-y border-dashed border-input px-0.5 py-[9px]"
         aria-label="Piezas de la variante"
       >
         {lane.map((row) =>
           row.kind === "mark" ? (
-            <li key="drop-mark" role="none" className="min-h-[22px] w-[3px] self-stretch rounded-[2px] bg-ink" />
+            <li key="drop-mark" role="none" className="min-h-[22px] w-[3px] self-stretch rounded-[2px] bg-foreground" />
           ) : (
             <Chip
               key={`chip-${row.index}`}
@@ -247,16 +241,15 @@ export function Builder({
           ),
         )}
         {!items.length && dropIndex === null ? (
-          <li role="none" className="p-1.5 text-[12.5px] leading-[1.45] text-ink-mute">
+          <li role="none" className="p-1.5 text-[12.5px] leading-[1.45] text-muted-foreground">
             Arrastrá líneas de la ficha hasta acá, o tocalas. Después ordenalas arrastrando.
           </li>
         ) : null}
       </ul>
       <div className="mt-[13px] flex flex-wrap items-center gap-2">
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
-          className="rounded-lg border-transparent bg-ink font-semibold text-paper hover:border-transparent hover:bg-ink disabled:opacity-30"
           disabled={!items.length}
           onClick={() => scale.setPreviewSource(source.id)}
         >
@@ -285,48 +278,35 @@ export function Builder({
             </Button>
           </span>
         </Tooltip>
-        <Button variant="outline" size="sm" className="rounded-lg" disabled={!items.length} onClick={() => void copy()}>
+        <Button variant="outline" size="sm" disabled={!items.length} onClick={() => void copy()}>
           {copied ? "¡Copiado!" : "Copiar para Claude"}
         </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="rounded-lg"
-          disabled={!items.length}
-          onClick={() => scale.setDraft(source.id, [])}
-        >
+        <Button variant="outline" size="sm" disabled={!items.length} onClick={() => scale.setDraft(source.id, [])}>
           Vaciar
         </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="rounded-lg sm:ml-auto [&_svg]:text-ink-soft"
-          onClick={() => scale.setImporterSource(source.id)}
-        >
+        <Button variant="outline" size="sm" className="sm:ml-auto" onClick={() => scale.setImporterSource(source.id)}>
           <ImportIcon />
           Importar de otro contenido
         </Button>
       </div>
       <Checks checks={checks} />
       {notice ? (
-        <p
-          className="m-0 mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-l-2 border-success pl-2.5 text-[13px] text-[#166534]"
-          role="status"
-        >
-          <span>✓ Mandado a Claude.</span>
-          {notice.chat?.link ? (
-            <ChatLink chat={notice.chat} text="Ir al chat que lo hace" />
-          ) : scale.attentive.listening || scale.attentive.working ? (
-            "Claude atento lo toma."
-          ) : notice.estado === "aclaude" ? (
-            <>
-              <CopyJobButton job={notice} />
-              <span>y pegalo en un chat de Claude</span>
-            </>
-          ) : (
-            "Va en la cola."
-          )}
-        </p>
+        <Notice tone="success" title="Mandado a Claude." className="mt-2.5 mb-0">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            {notice.chat?.link ? (
+              <ChatLink chat={notice.chat} text="Ir al chat que lo hace" />
+            ) : scale.attentive.listening || scale.attentive.working ? (
+              "Claude atento lo toma."
+            ) : notice.estado === "aclaude" ? (
+              <>
+                <CopyJobButton job={notice} />
+                <span>y pegalo en un chat de Claude</span>
+              </>
+            ) : (
+              "Va en la cola."
+            )}
+          </span>
+        </Notice>
       ) : null}
       {sending ? <SendingOverlay text="Mandando a Claude…" /> : null}
     </section>

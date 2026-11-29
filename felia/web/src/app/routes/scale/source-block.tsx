@@ -44,7 +44,7 @@ function PinSwitch({ which, text, title }: { which: "sheet" | "builder"; text: s
           onCheckedChange={() => scale.togglePin(which)}
           aria-label={text}
           label={text}
-          className="items-center gap-[9px] text-[11px] font-medium text-ink-mute select-none hover:text-ink [&>span:first-child]:mt-0"
+          className="items-center gap-[9px] text-[11px] font-medium text-muted-foreground select-none hover:text-foreground [&>span:first-child]:mt-0"
         />
       </span>
     </Tooltip>
@@ -82,7 +82,7 @@ interface Wire {
 
 /** Where the pinned sheet and builder stop under what is stuck at the top (the page's bar and the tabs). */
 const PINNED =
-  "sticky top-[var(--scale-stuck,112px)] z-(--layer-page-raised) flex max-h-[calc(100svh-var(--scale-stuck,112px)-12px)] flex-col bg-paper @max-[560px]:static @max-[560px]:max-h-none @max-[560px]:shadow-none";
+  "sticky top-[var(--scale-stuck,112px)] z-(--layer-page-raised) flex max-h-[calc(100svh-var(--scale-stuck,112px)-12px)] flex-col bg-background @max-[560px]:static @max-[560px]:max-h-none @max-[560px]:shadow-none";
 
 /**
  * The block.
@@ -231,7 +231,7 @@ export function SourceBlock({ source }: { source: SheetSource }) {
         className="m-0 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 font-serif text-[32px] leading-[1.1] [overflow-wrap:anywhere]"
       >
         {source.nombre || source.perfume || source.archivo}{" "}
-        <small className="font-sans text-[11px] font-medium text-ink-mute">
+        <small className="font-sans text-[11px] font-medium text-muted-foreground">
           {total} video{total === 1 ? "" : "s"}
         </small>
       </h2>
@@ -255,7 +255,7 @@ export function SourceBlock({ source }: { source: SheetSource }) {
                 markerHeight="7"
                 orient="auto"
               >
-                <path d="M0 0 8 4 0 8z" fill={color} />
+                <path d="M0 0 8 4 0 8z" style={{ fill: color }} />
               </marker>
             ))}
           </defs>
@@ -267,12 +267,14 @@ export function SourceBlock({ source }: { source: SheetSource }) {
                 scale.highlighted === wire.code ? "stroke-[2.6] opacity-100" : "stroke-[1.6] opacity-45",
               )}
               d={wire.path}
-              stroke={wire.color}
+              style={{ stroke: wire.color }}
               markerEnd={`url(#${arrowPrefix}-${arrowColors.indexOf(wire.color)})`}
             />
           ))}
         </svg>
-        <div className={cn("col-start-1 min-w-0", pinnedSheet && cn(PINNED, "pb-1.5 shadow-[0_-8px_0_var(--paper)]"))}>
+        <div
+          className={cn("col-start-1 min-w-0", pinnedSheet && cn(PINNED, "pb-1.5 shadow-[0_-8px_0_var(--background)]"))}
+        >
           <PinSwitch
             which="sheet"
             text="Fijar ficha"
@@ -281,7 +283,7 @@ export function SourceBlock({ source }: { source: SheetSource }) {
           <div
             ref={sheetRef}
             className={cn(
-              "min-w-0 border-r border-line pr-3 @max-[560px]:border-r-0 @max-[560px]:border-b @max-[560px]:px-0 @max-[560px]:pb-3.5",
+              "min-w-0 border-r border-border pr-3 @max-[560px]:border-r-0 @max-[560px]:border-b @max-[560px]:px-0 @max-[560px]:pb-3.5",
               pinnedSheet && "min-h-0 overflow-y-auto overscroll-contain",
             )}
           >
@@ -290,13 +292,13 @@ export function SourceBlock({ source }: { source: SheetSource }) {
                 ref={thumbRef}
                 src={source.mini}
                 alt=""
-                className="h-[103px] w-[58px] flex-none rounded-lg bg-line-soft object-cover"
+                className="h-[103px] w-[58px] flex-none rounded-lg bg-muted object-cover"
                 onLoad={redraw}
                 onError={(event) => event.currentTarget.removeAttribute("src")}
               />
               <div>
                 <div className="text-xs leading-[1.35] font-medium [overflow-wrap:anywhere]">{source.archivo}</div>
-                <div className="mt-1 text-xs leading-[1.4] text-ink-mute">
+                <div className="mt-1 text-xs leading-[1.4] text-muted-foreground">
                   {source.que || "Crudo"}
                   {creator ? ` de ${creator}` : ""} · {mmss(source.dur)}
                   <br />
@@ -321,15 +323,15 @@ export function SourceBlock({ source }: { source: SheetSource }) {
                       className={cn(
                         "flex min-w-0 items-center gap-[7px] rounded-md border-l-3 border-transparent px-[7px] py-[3px] text-xs leading-[1.3] transition-[box-shadow,transform] duration-100",
                         part.falta &&
-                          "border border-dashed border-l-3 border-record bg-white text-status-rejected-foreground",
-                        usedIds.has(part.id) && "translate-x-[3px] shadow-[0_0_0_2px_var(--ink)]",
+                          "border border-dashed border-l-3 border-destructive bg-background text-destructive-foreground",
+                        usedIds.has(part.id) && "translate-x-[3px] ring-2 ring-foreground",
                       )}
                       style={part.falta ? undefined : pieceStyle(part.tipo)}
                     >
                       {hasBuilder ? (
                         <button
                           type="button"
-                          className="-mx-[7px] -my-[3px] flex w-full min-w-0 cursor-grab touch-manipulation items-center gap-[7px] rounded-md border-0 bg-transparent px-[7px] py-[3px] text-left text-inherit select-none hover:shadow-[0_0_0_1.5px_var(--ink)] data-added:animate-nudge motion-reduce:data-added:animate-none"
+                          className="-mx-[7px] -my-[3px] flex w-full min-w-0 cursor-grab touch-manipulation items-center gap-[7px] rounded-md border-0 bg-transparent px-[7px] py-[3px] text-left text-inherit select-none hover:ring-1 hover:ring-foreground data-added:animate-nudge motion-reduce:data-added:animate-none"
                           data-part-id={part.id}
                           title="Tocala o arrastrala al armador"
                           onClick={(event) => {
@@ -359,24 +361,16 @@ export function SourceBlock({ source }: { source: SheetSource }) {
               ))}
               {source.cortado ? (
                 <Tooltip label="El crudo con todos los cortes, en el orden del guion">
-                  <a
-                    className="text-[13px] font-semibold whitespace-nowrap text-[#321fad] hover:underline hover:underline-offset-3"
-                    href={`/v/${source.cortado}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Ver el crudo cortado →
-                  </a>
+                  <Button variant="link" size="sm" asChild>
+                    <a href={`/v/${source.cortado}`} target="_blank" rel="noreferrer">
+                      Ver el crudo cortado →
+                    </a>
+                  </Button>
                 </Tooltip>
               ) : null}
               {hasBuilder ? (
                 <Tooltip label="Claude hace los videos de este crudo con un estilo: salen como videos nuevos y los que ya están no se tocan">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-auto px-[11px] py-[3px] text-[12.5px] text-ink-soft hover:text-ink"
-                    onClick={() => void scale.otherStyleForSource(source.id)}
-                  >
+                  <Button variant="outline" size="xs" onClick={() => void scale.otherStyleForSource(source.id)}>
                     {anyStyled ? "Otro estilo" : "Editar con un estilo"}
                   </Button>
                 </Tooltip>
@@ -393,12 +387,9 @@ export function SourceBlock({ source }: { source: SheetSource }) {
           {hasBuilder ? (
             <div
               className={cn(
-                "min-w-0 border-b border-line pb-5",
+                "min-w-0 border-b border-border pb-5",
                 scale.pinned.builder &&
-                  cn(
-                    PINNED,
-                    "overflow-y-auto overscroll-contain shadow-[0_-8px_0_var(--paper),0_14px_14px_-14px_rgba(18,18,21,0.28)]",
-                  ),
+                  cn(PINNED, "overflow-y-auto overscroll-contain shadow-[0_-8px_0_var(--background)]"),
               )}
             >
               <PinSwitch
@@ -417,7 +408,7 @@ export function SourceBlock({ source }: { source: SheetSource }) {
                 <li
                   key={`heading:${entry.heading}`}
                   role="none"
-                  className="mt-5 mb-1 ml-0.5 text-[11px] font-medium text-ink-mute"
+                  className="mt-5 mb-1 ml-0.5 text-[11px] font-medium text-muted-foreground"
                 >
                   {entry.heading}
                 </li>
@@ -427,14 +418,14 @@ export function SourceBlock({ source }: { source: SheetSource }) {
         </div>
       </div>
       {plan?.ready.length ? (
-        <div className="pointer-events-none sticky bottom-0 z-(--layer-page-raised) mt-1.5 flex flex-col items-center gap-[5px] bg-linear-to-b from-paper/0 to-paper to-62% px-3 pt-[30px] pb-3.5 [&>*]:pointer-events-auto">
+        <div className="pointer-events-none sticky bottom-0 z-(--layer-page-raised) mt-1.5 flex flex-col items-center gap-[5px] bg-linear-to-b from-background/0 to-background to-62% px-3 pt-[30px] pb-3.5 [&>*]:pointer-events-auto">
           <Tooltip label="Claude hace de a uno los videos de esta lista que están completos y todavía no se hicieron">
             <Button variant="default" size="lg" onClick={() => void scale.renderAll(source.id)}>
               <SparkIcon size={15} />
               {plan.label} <span className="text-xs font-semibold opacity-75">{plan.ready.length}</span>
             </Button>
           </Tooltip>
-          <p className="m-0 max-w-[620px] rounded-lg bg-paper/85 px-2 text-center text-[12.5px] leading-[1.4] text-ink-mute">
+          <p className="m-0 max-w-[620px] bg-background/85 px-2 text-center text-[12.5px] leading-[1.4] text-muted-foreground">
             {plan.ready.length} video{plan.ready.length > 1 ? "s" : ""} para renderizar
             {leftOut.length ? ` · no entran: ${leftOut.join(" · ")}` : ""}
           </p>

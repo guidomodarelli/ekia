@@ -5,6 +5,8 @@
  */
 
 const FLIGHT_MS = 850;
+/** The flying copy's shadow: ReUI's for what floats (a Tailwind class, so it follows the theme). */
+const FLYER_SHADOW = "shadow-lg";
 /** In a background tab the animation stalls: the row shows up anyway after this. */
 const FLIGHT_LIMIT_MS = 1700;
 
@@ -58,6 +60,7 @@ export async function animateArrival(from: DOMRect | null, code: string): Promis
     flyer.removeAttribute("data-code");
     flyer.setAttribute("aria-hidden", "true");
     flyer.dataset["flying"] = "";
+    flyer.classList.add(FLYER_SHADOW);
     Object.assign(flyer.style, {
       position: "fixed",
       zIndex: "var(--layer-drawer)",
@@ -68,13 +71,11 @@ export async function animateArrival(from: DOMRect | null, code: string): Promis
       ...box(from),
     });
     document.body.append(flyer);
-    const flight = flyer.animate(
-      [
-        { ...box(from), boxShadow: "0 26px 60px -16px rgba(201,150,30,.6)" },
-        { ...box(to), boxShadow: "0 2px 6px rgba(201,150,30,.18)" },
-      ],
-      { duration: FLIGHT_MS, easing: "cubic-bezier(.25,.8,.25,1)", fill: "forwards" },
-    );
+    const flight = flyer.animate([box(from), box(to)], {
+      duration: FLIGHT_MS,
+      easing: "cubic-bezier(.25,.8,.25,1)",
+      fill: "forwards",
+    });
     try {
       await Promise.race([flight.finished, sleep(FLIGHT_LIMIT_MS)]);
     } catch (flightError) {

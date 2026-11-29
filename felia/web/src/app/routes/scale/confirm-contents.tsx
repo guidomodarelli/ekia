@@ -3,7 +3,9 @@
  * «Esta variante la arma Claude» and «¿Seguro que querés renderizar N videos?». Text and rows between thin lines.
  */
 import type { ReactNode } from "react";
-import { GOLD_SOFT } from "./scale-classes.ts";
+import { Badge } from "../../../ui/badge.tsx";
+import { Button } from "../../../ui/button.tsx";
+import { StatusBadge } from "../../../ui/status.tsx";
 import type { ConfirmContent } from "./scale-confirm.tsx";
 import {
   REVIEW_STATES,
@@ -19,22 +21,17 @@ import {
   type ScaleData,
 } from "./scale-model.ts";
 
-const TEXT = "m-0 mt-2.5 text-[14.5px] leading-normal text-ink-soft [&_b]:text-ink";
-const ASIDE = "m-0 mt-2.5 text-[12.5px] leading-normal text-muted-foreground [&_b]:text-ink";
+const TEXT = "m-0 mt-2.5 text-[14.5px] leading-normal text-muted-foreground [&_b]:text-foreground";
+const ASIDE = "m-0 mt-2.5 text-[12.5px] leading-normal text-muted-foreground [&_b]:text-foreground";
 const LIST =
-  "m-0 mt-3 flex max-h-[188px] list-none flex-col overflow-auto border-t border-line p-0 [&>li]:flex [&>li]:items-center [&>li]:gap-2.5 [&>li]:border-b [&>li]:border-line-soft [&>li]:px-0.5 [&>li]:py-1.5 [&>li]:text-[13px]";
+  "m-0 mt-3 flex max-h-[188px] list-none flex-col overflow-auto border-t border-border p-0 [&>li]:flex [&>li]:items-center [&>li]:gap-2.5 [&>li]:border-b [&>li]:border-border [&>li]:px-0.5 [&>li]:py-1.5 [&>li]:text-[13px]";
 const ROW_TEXT = "min-w-0 flex-1 truncate";
-const ROW_ASIDE = "flex-none text-[11.5px] font-medium text-ink-mute not-italic";
-const CHIP = "inline-flex items-center rounded-full px-[9px] py-[3px] text-xs font-medium";
+const ROW_ASIDE = "flex-none text-[11.5px] font-medium text-muted-foreground not-italic";
 
-/** A state chip: «Aprobado», «Para revisar», «Renderizando»… */
+/** A state chip: «Aprobado», «Para revisar»… */
 export function StateChip({ state }: { state: keyof typeof REVIEW_STATES }) {
   const look = REVIEW_STATES[state];
-  return (
-    <span className={CHIP} style={{ background: look.background, color: look.text }}>
-      {state === "ok" ? "Aprobado" : look.label}
-    </span>
-  );
+  return <StatusBadge tone={look.tone}>{look.label}</StatusBadge>;
 }
 
 /**
@@ -59,21 +56,18 @@ export function confirmRepeatedContent(matches: DoneMatch[], inQueue: boolean): 
         </p>
         <ul className="m-0 mt-3 list-none p-0">
           {matches.slice(0, 3).map((match) => (
-            <li key={`${match.name}-${match.vid ?? ""}`} className="border-l-3 border-[#fecdd3] py-2.5 pl-3">
+            <li key={`${match.name}-${match.vid ?? ""}`} className="border-l-3 border-destructive/30 py-2.5 pl-3">
               <b className="block text-sm leading-[1.35] font-semibold [overflow-wrap:anywhere]">{match.name}</b>
               <span className="mt-[7px] flex flex-wrap gap-1.5">
                 {match.state ? <StateChip state={match.state} /> : null}
-                {match.active && !match.vid ? <span className={`${CHIP} ${GOLD_SOFT}`}>Renderizando</span> : null}
+                {match.active && !match.vid ? <Badge variant="warning-light">Renderizando</Badge> : null}
               </span>
               {match.vid ? (
-                <a
-                  href={`/v/${match.vid}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-2 inline-block text-[13px] font-medium text-[#9f1239]"
-                >
-                  Ver el video que ya existe →
-                </a>
+                <Button variant="link" size="sm" asChild className="mt-1 px-0">
+                  <a href={`/v/${match.vid}`} target="_blank" rel="noreferrer">
+                    Ver el video que ya existe →
+                  </a>
+                </Button>
               ) : null}
             </li>
           ))}
@@ -181,8 +175,8 @@ export function renderAllContent(data: ScaleData, plan: RenderAllPlan): ConfirmC
           Claude los hace <b>de a uno</b> y esto puede tardar bastante. Tu compu tiene que quedar prendida mientras
           tanto.
         </p>
-        <p className="m-0 mt-3.5 flex items-baseline justify-between gap-3 border-y border-gold-line-soft py-2.5">
-          <span className="text-[11px] font-medium text-gold-deep">Tiempo estimado</span>
+        <p className="m-0 mt-3.5 flex items-baseline justify-between gap-3 border-y border-warning/30 py-2.5">
+          <span className="text-[11px] font-medium text-warning-foreground">Tiempo estimado</span>
           <b className="text-[28px] leading-none font-bold">≈ {formatMinutes(total)}</b>
         </p>
         <ul className={LIST}>

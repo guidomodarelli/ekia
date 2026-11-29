@@ -31,9 +31,10 @@ const GHOST_STYLE: Partial<CSSStyleDeclaration> = {
   listStyle: "none",
   pointerEvents: "none",
   opacity: "0.95",
-  boxShadow: "0 14px 30px -10px rgba(18, 18, 21, 0.5)",
   transform: "rotate(-1.5deg)",
 };
+/** The ghost's shadow: ReUI's for what floats (a Tailwind class, so it follows the theme). */
+const GHOST_SHADOW = "shadow-lg";
 
 /** What was pressed: a sheet line, a strip or a chip. */
 function sourceOf(target: Element, pointerType: string): { source: DragSource; element: HTMLElement } | null {
@@ -99,6 +100,7 @@ export function listenForDrags(block: HTMLElement, options: BuilderDragOptions):
     ghost.removeAttribute("data-part-id");
     ghost.setAttribute("aria-hidden", "true");
     ghost.dataset["ghost"] = "";
+    ghost.classList.add(GHOST_SHADOW);
     Object.assign(ghost.style, GHOST_STYLE, {
       left: `${rect.left}px`,
       top: `${rect.top}px`,

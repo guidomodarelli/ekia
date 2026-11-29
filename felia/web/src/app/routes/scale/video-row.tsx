@@ -4,16 +4,17 @@
  * and, when opened, what each piece says and its actions. The same row is a board video or a variant sent to
  * render.
  */
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { cn } from "cn";
+import { Badge, type BadgeProps } from "../../../ui/badge.tsx";
 import { Button } from "../../../ui/button.tsx";
+import { StatusBadge, StatusDot, type StatusTone } from "../../../ui/status.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { Tooltip } from "../../../ui/tooltip.tsx";
 import type { BoardVideo } from "../../api/queries/scale.ts";
 import { copyToClipboard } from "./clipboard.ts";
 import { PIECE_COLORS, groupColor } from "./piece-colors.ts";
 import { PieceTip } from "./piece-tooltip.tsx";
-import { FROM_PILL, GOLD_SOFT, SMALL_ACTION } from "./scale-classes.ts";
 import { NoteIcon, SparkIcon } from "./scale-icons.tsx";
 import { useScale } from "./scale-controller.tsx";
 import {
@@ -49,50 +50,49 @@ export const COPIED_MS = 1400;
 /** What the browser says when it does not let the page copy. */
 export const COPY_REFUSED = "El navegador no dejó copiar: seleccioná el texto a mano";
 
-/** The look of a label chip (Anuncio, Reel, 2 hooks…). */
-const BADGE = "flex-none rounded-[5px] bg-chip px-1.5 py-0.5 text-[10.5px] font-medium tracking-[0.03em] text-ink-mute";
-const BADGE_BY_LABEL: Partial<Record<CloseLabel, string>> = {
-  anuncio: "bg-[#ccfbf1] text-[#115e59]",
-  reel: "bg-[#ede9fe] text-[#5b21b6]",
+/** The badge of each closing that has a name of its own («Anuncio», «Reel»); «Sin cierre» is a plain one. */
+const CLOSE_VARIANTS: Partial<Record<CloseLabel, BadgeProps["variant"]>> = {
+  anuncio: "success-light",
+  reel: "primary-light",
 };
+
+/** «↗ Otro contenido»: where an imported piece comes from. */
+export function FromBadge({ boardName, className }: { boardName: string | undefined; className?: string }) {
+  return (
+    <Badge variant="outline" className={className} title="Viene de otro contenido">
+      ↗ {boardName}
+    </Badge>
+  );
+}
 
 /** «Crudo cortado» / «Editado · Reel» (with how many, under the sheet). */
 export function EditingLabel({ editing, count = 0 }: { editing: Editing; count?: number }) {
   const scale = useScale();
   const label = editingLabel(editing, scale.styleList);
   return (
-    <span
-      title={label.title}
-      className={cn(
-        "inline-flex flex-none items-center rounded-full border px-[9px] text-[11.5px] leading-[18px] font-medium whitespace-nowrap",
-        editing.modo === "cortes"
-          ? "border-dashed border-[#b4b2c9] bg-chip text-ink-soft"
-          : "border-gold-line-soft bg-linear-to-b from-gold-from to-gold-to text-gold-ink",
-      )}
-    >
+    <Badge title={label.title} variant={editing.modo === "cortes" ? "outline" : "warning-light"}>
       {label.text}
       {count ? ` · ${count}` : ""}
-    </span>
+    </Badge>
   );
 }
 
 /** «Anuncio» / «Reel» / «Sin cierre», from what the closing says. */
 export function CloseBadge({ label }: { label: CloseLabel }) {
   return (
-    <span className={cn(BADGE, BADGE_BY_LABEL[label])} data-label={label} title={CLOSE_LABELS[label].title}>
+    <Badge variant={CLOSE_VARIANTS[label] ?? "secondary"} data-label={label} title={CLOSE_LABELS[label].title}>
       {CLOSE_LABELS[label].name}
-    </span>
+    </Badge>
   );
 }
 
-/** The campaigns' colors (the stores' boards). */
-const CAMPAIGN_COLORS: Record<string, [string, string]> = {
-  ABO: ["#eeecfd", "#321fad"],
-  CBO: ["#e0e7ff", "#3730a3"],
-  Tibio: ["#E2E8F0", "#1E293B"],
-  Caliente: ["#FFE4E6", "#9F1239"],
+/** The campaigns' badges (the stores' boards); any other campaign is a plain one. */
+const CAMPAIGN_VARIANTS: Record<string, BadgeProps["variant"]> = {
+  ABO: "primary-light",
+  CBO: "info-light",
+  Tibio: "secondary",
+  Caliente: "destructive-light",
 };
-const CAMPAIGN_FALLBACK: [string, string] = ["#e4e3ee", "#4b4a59"];
 
 /** A link to the Claude chat doing a request. */
 export function ChatLink({ chat, text }: { chat: KitJob["chat"]; text?: string }) {
@@ -101,23 +101,20 @@ export function ChatLink({ chat, text }: { chat: KitJob["chat"]; text?: string }
     <Tooltip
       label={chat.nombre ? `Lo está haciendo el chat "${chat.nombre}"` : "Abrir el chat de Claude que lo está haciendo"}
     >
-      <a
-        className="flex-none text-xs font-semibold whitespace-nowrap text-[#321fad] hover:underline hover:underline-offset-3"
-        href={chat.link}
-      >
-        {text ?? (chat.nombre ? `Ir al chat "${shortText(chat.nombre, 26)}"` : "Ir al chat")} →
-      </a>
+      <Button variant="link" size="xs" asChild className="flex-none">
+        <a href={chat.link}>{text ?? (chat.nombre ? `Ir al chat "${shortText(chat.nombre, 26)}"` : "Ir al chat")} →</a>
+      </Button>
     </Tooltip>
   );
 }
 
 /** How each mark of a strip block looks (a winner to choose, a missing piece, a new scene, an imported one). */
 const BLOCK_MARKS: Record<string, string> = {
-  ganador:
-    "border border-dashed border-[#d97706] bg-[repeating-linear-gradient(135deg,#fef3c7_0_6px,#fff_6px_12px)] text-[#92400e]",
-  falta: "border border-dashed border-record bg-white text-status-rejected-foreground",
-  nuevo: "border border-[#bfbecf] bg-white text-ink",
-  importada: "bg-[repeating-linear-gradient(135deg,rgba(255,255,255,0.55)_0_5px,transparent_5px_10px)]",
+  ganador: "border border-dashed border-warning bg-warning/10 text-warning-foreground",
+  falta: "border border-dashed border-destructive bg-background text-destructive-foreground",
+  nuevo: "border border-input bg-background text-foreground",
+  importada:
+    "bg-[repeating-linear-gradient(135deg,color-mix(in_oklch,var(--background)_55%,transparent)_0_5px,transparent_5px_10px)]",
 };
 
 /** A video's color strip: hooks, the body together, the closings. */
@@ -135,7 +132,7 @@ export function Strip({ pieces, draggable = false }: { pieces: readonly Piece[];
           <PieceTip key={`${block.label}-${index}`} pieces={block.pieces}>
             <i
               className={cn(
-                "flex min-w-[26px] items-center justify-center overflow-hidden rounded-[4px] text-[10.5px] font-medium whitespace-nowrap not-italic",
+                "flex min-w-[26px] items-center justify-center overflow-hidden rounded-sm text-[10.5px] font-medium whitespace-nowrap not-italic",
                 BLOCK_MARKS[mark],
               )}
               data-mark={mark}
@@ -174,14 +171,14 @@ function lineName(piece: Piece): string {
 const LINE =
   "grid grid-cols-[86px_minmax(0,1fr)] gap-2.5 rounded-md px-2 py-1.5 text-sm leading-[1.45] [overflow-wrap:anywhere]";
 const LINE_KEY = "pt-0.5 text-[11px] font-medium";
-const LINE_WHEN = "mt-px block text-[10.5px] text-ink-mute not-italic";
-const LINE_NOTE = "mt-0.5 block text-[12.5px] text-ink-soft";
+const LINE_WHEN = "mt-px block text-[10.5px] text-muted-foreground not-italic";
+const LINE_NOTE = "mt-0.5 block text-[12.5px] text-muted-foreground";
 
 /** «Tu nota: …» under a piece. */
 function MyNote({ note }: { note: string | undefined }) {
   if (!note) return null;
   return (
-    <span className="mt-[3px] flex items-start gap-[5px] text-[12.5px] text-[#92400e] [&_svg]:mt-0.5 [&_svg]:flex-none">
+    <span className="mt-[3px] flex items-start gap-[5px] text-[12.5px] text-warning-foreground [&_svg]:mt-0.5 [&_svg]:flex-none">
       <NoteIcon />
       <span>Tu nota: {note}</span>
     </span>
@@ -196,7 +193,7 @@ export function PieceLines({ pieces }: { pieces: readonly Piece[] }) {
         const key = `${piece.id}-${index}`;
         if (piece.isNew)
           return (
-            <li key={key} className={cn(LINE, "border border-l-3 border-[#c6c4d6] border-l-ink bg-white")}>
+            <li key={key} className={cn(LINE, "border border-l-3 border-input border-l-foreground bg-background")}>
               <span className={LINE_KEY}>
                 Escena nueva<em className={LINE_WHEN}>{decimalComma(piece.d)} s</em>
               </span>
@@ -225,7 +222,7 @@ export function PieceLines({ pieces }: { pieces: readonly Piece[] }) {
         return (
           <li
             key={key}
-            className={cn(LINE, missing && "border border-dashed border-record bg-white")}
+            className={cn(LINE, missing && "border border-dashed border-destructive bg-background")}
             style={missing ? undefined : { background: colors.background }}
           >
             <span className={LINE_KEY} style={{ color: colors.text }}>
@@ -234,11 +231,7 @@ export function PieceLines({ pieces }: { pieces: readonly Piece[] }) {
             </span>
             <span>
               {piece.texto}
-              {piece.imported ? (
-                <span className={cn(FROM_PILL, "ml-1.5 align-[1px]")} title="Viene de otro contenido">
-                  ↗ {piece.imported.boardName}
-                </span>
-              ) : null}
+              {piece.imported ? <FromBadge boardName={piece.imported.boardName} className="ml-1.5" /> : null}
               {piece.nota ? <span className={LINE_NOTE}>{piece.nota}</span> : null}
               <MyNote note={piece.myNote} />
             </span>
@@ -249,58 +242,36 @@ export function PieceLines({ pieces }: { pieces: readonly Piece[] }) {
   );
 }
 
-/** The kinds of state chip of a row. */
-type TagKind = "state" | "render" | "claude" | "error";
-const TAG =
-  "relative inline-flex flex-none items-center gap-1.5 rounded-full px-[9px] py-[3px] text-xs font-medium whitespace-nowrap no-underline";
-const TAG_BY_KIND: Record<TagKind, string> = {
-  state: "",
-  render: cn(GOLD_SOFT, "font-semibold animate-gold-glow motion-reduce:animate-none"),
-  claude: cn(GOLD_SOFT, "font-semibold [&_svg]:text-gold-icon"),
-  error: "bg-[#ffe4e6] text-[#9f1239]",
+/** The kinds of chip a request has on its row: rendering, waiting for Claude, failed. */
+type TagKind = "render" | "claude" | "error";
+const TAG_VARIANTS: Record<TagKind, BadgeProps["variant"]> = {
+  render: "warning-light",
+  claude: "warning-light",
+  error: "destructive-light",
 };
 
-/** A state chip of the row, with its explanation on hover. */
-function Tag({
-  kind,
-  title,
-  style,
-  children,
-}: {
-  kind: TagKind;
-  title?: string;
-  style?: CSSProperties;
-  children: ReactNode;
-}) {
-  const tag = (
-    <span className={cn(TAG, TAG_BY_KIND[kind])} data-kind={kind} style={style} tabIndex={title ? 0 : undefined}>
-      {children}
-    </span>
-  );
-  return title ? <Tooltip label={title}>{tag}</Tooltip> : tag;
-}
-
-/** A link chip to the video in Felia («Revisar →», «Aprobado»). */
-function StateLink({
-  vid,
-  look,
-  children,
-}: {
-  vid: string;
-  look: (typeof REVIEW_STATES)[keyof typeof REVIEW_STATES];
-  children: ReactNode;
-}) {
+/** A request's chip on the row, with its explanation on hover and on keyboard focus. */
+function Tag({ kind, title, children }: { kind: TagKind; title: string; children: ReactNode }) {
   return (
-    <Tooltip label="Abrir el video en la biblioteca de Felia">
-      <a
-        className={cn(TAG, "hover:underline")}
-        data-kind="state"
-        style={{ background: look.background, color: look.text }}
-        href={`/v/${vid}`}
-        target="_blank"
-        rel="noreferrer"
+    <Tooltip label={title}>
+      <Badge
+        variant={TAG_VARIANTS[kind]}
+        data-kind={kind}
+        tabIndex={0}
+        className={cn(kind === "render" && "animate-gold-glow motion-reduce:animate-none")}
       >
         {children}
+      </Badge>
+    </Tooltip>
+  );
+}
+
+/** A link to the video in Felia with its state («Revisar →», «Aprobado»). */
+function StateLink({ vid, tone, children }: { vid: string; tone: StatusTone; children: ReactNode }) {
+  return (
+    <Tooltip label="Abrir el video en la biblioteca de Felia">
+      <a className="inline-flex hover:underline" data-kind="state" href={`/v/${vid}`} target="_blank" rel="noreferrer">
+        <StatusBadge tone={tone}>{children}</StatusBadge>
       </a>
     </Tooltip>
   );
@@ -312,7 +283,6 @@ function DetailButton({ onClick, title, children }: { onClick: () => void; title
     <Button
       variant="outline"
       size="sm"
-      className={SMALL_ACTION}
       onClick={(event) => {
         event.stopPropagation();
         onClick();
@@ -366,12 +336,6 @@ function JobActions({ job }: { job: KitJob }) {
   );
 }
 
-/** The dot's color for what is waiting or on its way. */
-const DOT_BY_KIND: Record<string, string> = {
-  claude: "bg-gold-strong",
-  rendering: "bg-[#d97706] animate-beat motion-reduce:animate-none",
-};
-
 /**
  * A row of the list.
  *
@@ -398,15 +362,14 @@ export function VideoRow({ video }: { video: ListedVideo }) {
   const name = isJobRow ? video.nombre || code : video.nombre || felia?.title || code;
   const editing = data ? editingOf(data, video, scale.styleList) : null;
   const badge = isJobRow ? { label: closeLabelOf(pieces) } : videoBadge(video as BoardVideo, pieces);
-  const colors = REVIEW_STATES[state];
+  const look = REVIEW_STATES[state];
 
-  /** The dot and the state on the right. */
-  let dot = colors.color;
-  let dotKind: string | undefined;
+  /** The dot (its tone, and whether it beats: on its way) and the state on the right. */
+  let dotTone: StatusTone = look.tone;
+  let dotBeats = false;
   let tag: ReactNode;
   if (job && job.estado === "aclaude") {
-    dot = "";
-    dotKind = "claude";
+    dotTone = "working";
     tag = (
       <Tag kind="claude" title={textForClaude(job, scale.attentive)}>
         <SparkIcon size={12} />
@@ -414,8 +377,8 @@ export function VideoRow({ video }: { video: ListedVideo }) {
       </Tag>
     );
   } else if (job && jobActive(job)) {
-    dot = "";
-    dotKind = "rendering";
+    dotTone = "working";
+    dotBeats = true;
     tag = (
       <Tag
         kind="render"
@@ -425,7 +388,7 @@ export function VideoRow({ video }: { video: ListedVideo }) {
       </Tag>
     );
   } else if (job && job.estado === "error" && (isJobRow || !felia)) {
-    dot = "#E11D48";
+    dotTone = "rejected";
     tag = (
       <Tag kind="error" title={job.error || "No se pudo renderizar"}>
         No salió
@@ -433,13 +396,13 @@ export function VideoRow({ video }: { video: ListedVideo }) {
     );
   } else if (isJobRow && job?.vid) {
     tag = (
-      <StateLink vid={job.vid} look={colors}>
+      <StateLink vid={job.vid} tone={look.tone}>
         {state === "ok" ? "Aprobado" : state === "redo" ? "Para rehacer" : "Revisar →"}
       </StateLink>
     );
   } else if (job?.vid && felia && state === "rev") {
     tag = (
-      <StateLink vid={felia.vid} look={colors}>
+      <StateLink vid={felia.vid} tone={look.tone}>
         Revisar →
       </StateLink>
     );
@@ -451,10 +414,10 @@ export function VideoRow({ video }: { video: ListedVideo }) {
           ? ` · ${felia.versiones} versiones`
           : "";
     tag = (
-      <Tag kind="state" style={{ background: colors.background, color: colors.text }}>
-        {colors.label}
+      <StatusBadge tone={look.tone}>
+        {look.label}
         {versions}
-      </Tag>
+      </StatusBadge>
     );
   }
 
@@ -464,15 +427,14 @@ export function VideoRow({ video }: { video: ListedVideo }) {
   const message = job ? jobMessage(job, scale.attentive) : "";
   const shownVid = isJobRow ? job?.vid : felia?.vid;
   const campaign = "campaign" in badge ? badge.campaign : null;
-  const campaignColors = campaign ? (CAMPAIGN_COLORS[campaign] ?? CAMPAIGN_FALLBACK) : CAMPAIGN_FALLBACK;
 
   return (
     <li
       className={cn(
-        "relative cursor-pointer border-b border-line-soft py-3 pr-1 pl-2.5 transition-colors hover:bg-white/60",
+        "relative cursor-pointer border-b border-border py-3 pr-1 pl-2.5 transition-colors hover:bg-muted/50",
         "before:absolute before:top-2.5 before:bottom-2.5 before:left-0 before:w-0.5 before:rounded-[2px] before:content-['']",
-        jobLike && "before:bg-gold-line-soft",
-        open && "bg-white before:bg-ink hover:bg-white",
+        jobLike && "before:bg-warning/40",
+        open && "bg-muted/50 before:bg-foreground",
         "data-arrived:animate-arrived motion-reduce:data-arrived:animate-none",
       )}
       aria-label={name}
@@ -489,15 +451,10 @@ export function VideoRow({ video }: { video: ListedVideo }) {
       }}
     >
       <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
-        <i
-          className={cn("size-[9px] flex-none rounded-full bg-[#9795aa]", dotKind && DOT_BY_KIND[dotKind])}
-          data-kind={dotKind}
-          style={dot ? { background: dot } : undefined}
-          aria-hidden="true"
-        />
+        <StatusDot tone={dotTone} className={cn(dotBeats && "animate-beat motion-reduce:animate-none")} />
         <button
           type="button"
-          className="min-w-0 flex-[1_1_160px] cursor-pointer truncate border-0 bg-transparent p-0 text-left text-sm font-medium text-ink"
+          className="min-w-0 flex-[1_1_160px] cursor-pointer truncate border-0 bg-transparent p-0 text-left text-sm font-medium text-foreground"
           aria-expanded={open}
           title={felia?.title ?? name}
           onClick={toggle}
@@ -505,30 +462,24 @@ export function VideoRow({ video }: { video: ListedVideo }) {
           {name}
         </button>
         {"label" in badge && badge.label ? <CloseBadge label={badge.label} /> : null}
-        {campaign ? (
-          <span className={BADGE} style={{ background: campaignColors[0], color: campaignColors[1] }}>
-            {campaign}
-          </span>
-        ) : null}
+        {campaign ? <Badge variant={CAMPAIGN_VARIANTS[campaign] ?? "secondary"}>{campaign}</Badge> : null}
         {editing ? <EditingLabel editing={editing} /> : null}
-        {video.combo ? (
-          <span className={BADGE} style={{ background: PIECE_COLORS.hook.background, color: PIECE_COLORS.hook.text }}>
-            2 hooks
-          </span>
-        ) : null}
-        <span className="flex-none text-[11.5px] font-medium text-ink-mute">~{videoDuration(video, pieces)} s</span>
+        {video.combo ? <Badge variant="warning-light">2 hooks</Badge> : null}
+        <span className="flex-none text-[11.5px] font-medium text-muted-foreground">
+          ~{videoDuration(video, pieces)} s
+        </span>
         {job && jobActive(job) ? <ChatLink chat={job.chat} text="Ir al chat" /> : null}
         <span className="ml-auto flex">{tag}</span>
       </div>
       <Strip pieces={pieces} draggable={!!source?.versiones} />
       {open ? (
-        <div className="mt-3 cursor-default border-t border-[#e5e4ef] pt-2.5">
+        <div className="mt-3 cursor-default border-t border-border pt-2.5">
           <PieceLines pieces={pieces} />
           {!isJobRow && video.nota ? <p className={NOTE}>{video.nota}</p> : null}
           {message ? <p className={NOTE}>{message}</p> : null}
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
             {shownVid ? (
-              <Button variant="outline" asChild size="sm" className={SMALL_ACTION}>
+              <Button variant="outline" asChild size="sm">
                 <a href={`/v/${shownVid}`} target="_blank" rel="noreferrer">
                   Abrir en Felia
                 </a>
@@ -546,7 +497,7 @@ export function VideoRow({ video }: { video: ListedVideo }) {
               </>
             ) : null}
             {job ? <JobActions job={job} /> : null}
-            <span className="text-[12.5px] [overflow-wrap:anywhere] text-ink-mute">
+            <span className="text-[12.5px] [overflow-wrap:anywhere] text-muted-foreground">
               {felia
                 ? `${felia.title ?? ""} · ${felia.comments ?? 0} comentario${felia.comments === 1 ? "" : "s"}` +
                   (felia.versiones > 1 ? ` · ${felia.versiones} versiones` : "")
@@ -563,4 +514,4 @@ export function VideoRow({ video }: { video: ListedVideo }) {
   );
 }
 
-const NOTE = "m-0 mt-2.5 border-l-2 border-line pl-2.5 text-[13px] leading-[1.45] text-ink-soft";
+const NOTE = "m-0 mt-2.5 border-l-2 border-border pl-2.5 text-[13px] leading-[1.45] text-muted-foreground";

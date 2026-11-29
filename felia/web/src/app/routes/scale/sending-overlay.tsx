@@ -24,15 +24,15 @@ export function SendingOverlay({
     <div
       role="status"
       className={cn(
-        "absolute inset-0 z-(--layer-page-raised) flex flex-col items-center justify-center gap-[9px] bg-paper/95",
+        "absolute inset-0 z-(--layer-page-raised) flex flex-col items-center justify-center gap-[9px] bg-background/95",
         className,
       )}
     >
-      <Mascot className="h-[66px] w-[88px] animate-mascot-jump drop-shadow-[0_8px_6px_rgba(201,150,30,0.25)] [image-rendering:pixelated] motion-reduce:animate-none" />
-      <p className="m-0 text-[11.5px] font-medium text-gold-deep">{text}</p>
+      <Mascot className="h-[66px] w-[88px] animate-mascot-jump [image-rendering:pixelated] motion-reduce:animate-none" />
+      <p className="m-0 text-[11.5px] font-medium text-warning-foreground">{text}</p>
       {withBar ? (
-        <div className="h-[5px] w-[150px] overflow-hidden rounded-full bg-gold-track" aria-hidden="true">
-          <i className="block h-full w-[42%] animate-sway rounded-full bg-gold-fill motion-reduce:animate-none" />
+        <div className="h-1 w-[150px] overflow-hidden rounded-full bg-warning/20" aria-hidden="true">
+          <i className="block h-full w-[42%] animate-sway rounded-full bg-warning motion-reduce:animate-none" />
         </div>
       ) : null}
     </div>

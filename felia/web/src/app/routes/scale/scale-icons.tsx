@@ -81,7 +81,10 @@ export const ArrowIcon = () => (
   </svg>
 );
 
-/** The mascot's pixels: [x, y, width, color]. */
+/**
+ * The mascot's pixels: [x, y, width, color]. Its colors are the drawing's own (Felia's orange cat, the same in every
+ * theme), not the page's look: they stay as they are on purpose instead of ReUI's tokens.
+ */
 const MASCOT_PIXELS: [number, number, number, string][] = [
   [2, 0, 2, "#15123a"],
   [4, 0, 2, "#ffffff"],
