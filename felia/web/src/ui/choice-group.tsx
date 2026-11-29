@@ -18,7 +18,7 @@ export interface ChoiceOption<Value extends string> {
 }
 
 /**
- * The choice, always one chosen.
+ * The choice. `value` is `null` while nothing is chosen yet (the person has to pick one).
  *
  * @param props the options, the chosen value, what to do on a change and the group's accessible name.
  * @returns the group.
@@ -31,7 +31,7 @@ export function ChoiceGroup<Value extends string>({
   className,
 }: {
   options: readonly ChoiceOption<Value>[];
-  value: Value;
+  value: Value | null;
   onValueChange: (value: Value) => void;
   label: string;
   className?: string;
@@ -39,7 +39,7 @@ export function ChoiceGroup<Value extends string>({
   const groupId = useId();
   return (
     <RadioGroup
-      value={value}
+      value={value ?? ""}
       aria-label={label}
       onValueChange={(next) => onValueChange(next as Value)}
       className={cn("grid-cols-1 gap-2.5 sm:auto-cols-fr sm:grid-flow-col sm:gap-6", className)}

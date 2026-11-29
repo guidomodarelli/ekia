@@ -29,7 +29,7 @@ import {
 } from "../../api/queries/scale.ts";
 import { messageForPerson } from "../../components/api-error-notice.tsx";
 import { useAttentiveResponse } from "../../components/claude-attentive-dock.tsx";
-import { useProjectDialogs, type ChooseModeOptions } from "../../components/project-dialogs.tsx";
+import { useProjectDialogs } from "../../components/project-dialogs.tsx";
 import { useConfirm } from "../../../ui/confirm-dialog.tsx";
 import { animateArrival } from "./arrival.ts";
 import { copyToClipboard } from "./clipboard.ts";
@@ -87,17 +87,6 @@ const NOTICE_MS = 60e3;
 const BOARD_ID_PATTERN = /^[a-z0-9-]{2,40}$/;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/**
- * Tells the person that a project dialog (`/proyecto.js`) did not open, and logs why.
- *
- * @param what the dialog, as the person knows it («Nuevo proyecto»).
- * @returns the handler for the failure.
- */
-const reportDialogError = (what: string) => (dialogError: unknown) => {
-  console.error(`scale: no se pudo abrir ${what}`, dialogError);
-  notify.error(`No se pudo abrir ${what}: ${messageForPerson(dialogError)}`);
-};
 
 /** The page's search params, already checked. */
 export interface ScaleSearch {
@@ -396,15 +385,11 @@ export function useScaleController(deps: ScaleControllerDeps) {
   }
 
   function newProject(group?: ProjectGroupId) {
-    projectDialogs
-      .openProject({ desde: "escala", ...(group ? { grupo: group } : {}) })
-      .catch(reportDialogError("«Nuevo proyecto»"));
+    projectDialogs.openProject({ origin: "escala", ...(group ? { group } : {}) });
   }
 
   function folderToProject(folder: Folder, group?: ProjectGroupId) {
-    projectDialogs
-      .openProject({ carpeta: folder.id, nombre: folder.name, desde: "carpeta", ...(group ? { grupo: group } : {}) })
-      .catch(reportDialogError("«Llevar la carpeta»"));
+    projectDialogs.openProject({ folder, origin: "carpeta", ...(group ? { group } : {}) });
   }
 
   function setShowAll(value: boolean) {
@@ -416,38 +401,25 @@ export function useScaleController(deps: ScaleControllerDeps) {
   function loadRaw() {
     if (!boardData) return;
     const current = boardData;
-    projectDialogs
-      .openProject({
-        proyecto: current.id,
-        crudosCarpeta: current.crudosCarpeta || current.carpeta || null,
-        listo: () => {
-          void queryClient.invalidateQueries({ queryKey: SCALE_KEYS.board(current.id) });
-          void queryClient.invalidateQueries({ queryKey: SCALE_KEYS.projects });
-          void queryClient.invalidateQueries({ queryKey: LIBRARY_KEYS.videos });
-        },
-      })
-      .catch(reportDialogError("la carga del crudo"));
+    projectDialogs.openProject({
+      projectId: current.id,
+      rawFolderId: current.crudosCarpeta || current.carpeta || null,
+      stayOnPage: true,
+    });
   }
 
   async function chooseProjectMode(current: Board | null = boardData) {
     if (!current) return;
-    let choice: Awaited<ReturnType<typeof projectDialogs.chooseMode>>;
-    try {
-      choice = await projectDialogs.chooseMode({
-        titulo: "¿Cómo lo trabaja Claude?",
-        actual: { modo: current.modo ?? null, estilo: current.estilo ?? null },
-        boton: current.fuentes.length ? "Listo" : "Listo, que lo arme",
-        texto:
-          "Podés empezar con el crudo cortado y armar vos las variantes, o pedir los videos ya editados con un estilo. Esto lo podés cambiar después.",
-      });
-    } catch (dialogError) {
-      reportDialogError("«Cómo lo trabaja Claude»")(dialogError);
-      return;
-    }
+    const choice = await projectDialogs.chooseMode({
+      title: "¿Cómo lo trabaja Claude?",
+      current: { mode: current.modo ?? null, style: current.estilo ?? null },
+      confirmLabel: current.fuentes.length ? "Listo" : "Listo, que lo arme",
+      text: "Podés empezar con el crudo cortado y armar vos las variantes, o pedir los videos ya editados con un estilo. Esto lo podés cambiar después.",
+    });
     if (!choice) return;
     const answer = await updateProject(current.id, {
-      modo: choice.modo,
-      ...(choice.estilo ? { estilo: choice.estilo } : {}),
+      modo: choice.mode,
+      ...(choice.style ? { estilo: choice.style } : {}),
     });
     if (answer?.tablero.pedido?.estado === "aclaude")
       notify.info(
@@ -631,21 +603,15 @@ export function useScaleController(deps: ScaleControllerDeps) {
   }
 
   // ---- «Otro estilo»
-  async function askStyle(titulo: string, texto: string, cortes: string) {
-    const options: ChooseModeOptions = {
-      titulo,
-      boton: "Pedírselo a Claude",
-      actual: { modo: "estilo" },
-      texto,
-      cortes,
-      editado: "Claude los edita completos con la skill que elijas: subtítulos, zooms, cortes con ritmo.",
-    };
-    try {
-      return await projectDialogs.chooseMode(options);
-    } catch (dialogError) {
-      reportDialogError("«Otro estilo»")(dialogError);
-      return null;
-    }
+  function askStyle(title: string, text: string, cutsDescription: string) {
+    return projectDialogs.chooseMode({
+      title,
+      confirmLabel: "Pedírselo a Claude",
+      current: { mode: "estilo" },
+      text,
+      cutsDescription,
+      styledDescription: "Claude los edita completos con la skill que elijas: subtítulos, zooms, cortes con ritmo.",
+    });
   }
 
   async function otherStyleForVideo(code: string) {
@@ -663,7 +629,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
     );
     if (!choice) return;
     const items = itemsOfVideo(current, video);
-    const style = choice.modo === "cortes" ? "" : (choice.estilo ?? "");
+    const style = choice.mode === "cortes" ? "" : (choice.style ?? "");
     const name = `${video.nombre || current.felia[code]?.title || code} · ${style ? styleName(style, styleList) : "crudo cortado"}`;
     try {
       const answer = await renderOne(api, current.board.id, {
@@ -706,7 +672,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
         : "Los mismos videos, solo con los cortes: sin zoom, sin subtítulos, sin retoques.",
     );
     if (!choice) return;
-    const style = choice.modo === "cortes" ? "" : (choice.estilo ?? "");
+    const style = choice.mode === "cortes" ? "" : (choice.style ?? "");
     const suffix = style ? styleName(style, styleList) : "crudo cortado";
     try {
       const answer = await renderBatch(api, current.board.id, {

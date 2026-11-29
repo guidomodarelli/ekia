@@ -573,3 +573,145 @@ describe("scale: a new project", () => {
     expect(screen.getByText("Crudo cortado")).toBeTruthy();
   });
 });
+
+/** A video file the person drops (its bytes do not matter: the fake Felia keeps them). */
+const videoFile = (name: string, bytes = 2_500_000) => new File([new Uint8Array(bytes)], name, { type: "video/mp4" });
+
+/** The routes a raw video's upload goes through, for the video `vid`. */
+const uploadRoutes = (vid: string): FakeRoutes => ({
+  "POST /api/upload/start": { status: 200, body: { vid } },
+  "POST /api/upload/open": { status: 200, body: { uploadId: "u1" } },
+  "PUT /api/upload/part": { status: 200, body: { partNumber: 1, etag: "e1" } },
+  "POST /api/upload/finish": { status: 200, body: { ok: true } },
+});
+
+/** What PATCH /api/scale/espera answers: the summary of the waiting project. */
+const PATCHED_WAITING = {
+  status: 200,
+  body: {
+    ok: true,
+    tablero: { id: "espera", nombre: WAITING.nombre, grupo: "clientes", oculto: false, modo: null, estilo: null },
+  },
+};
+
+describe("scale: the project dialogs", () => {
+  it("«+ Nuevo proyecto» creates the project in its group, uploads the raw video and asks how Claude works it", async () => {
+    const server = await startScaleFelia({
+      "POST /api/scale": { status: 200, body: { id: "espera", carpeta: "fold0002", crudosCarpeta: "crudos01" } },
+      "PATCH /api/scale/espera": PATCHED_WAITING,
+      ...uploadRoutes("e000000001"),
+    });
+    const router = mountAt("/scale?p=mate", server);
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { level: 1, name: "Mate en 30 segundos" });
+
+    await user.click(screen.getByRole("button", { name: "+ Nuevo proyecto" }));
+    const dialog = await screen.findByRole("dialog", { name: "Nuevo proyecto" });
+    expect(dialog.textContent).toContain("Un proyecto es un crudo (o varios) del que salen muchos videos");
+    await user.type(within(dialog).getByRole("textbox", { name: "Nombre del proyecto" }), "Mate del viernes");
+    await user.click(within(dialog).getByRole("radio", { name: "Clientes" }));
+    expect(within(dialog).getByRole("button", { name: "Crear sin crudo por ahora" })).toBeTruthy();
+
+    await user.upload(within(dialog).getByLabelText(/Arrastrá acá el video que grabaste/), videoFile("crudo.mp4"));
+    expect(within(dialog).getByText("crudo.mp4")).toBeTruthy();
+    expect(within(dialog).getByText("1 video · 3 MB")).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Subir y seguir" }));
+
+    await waitFor(() =>
+      expect(sent(server, "PATCH", "/api/scale/espera")).toEqual([{ crudos: ["e000000001"], subido: true }]),
+    );
+    expect(sent(server, "POST", "/api/scale")).toEqual([
+      { nombre: "Mate del viernes", grupo: "clientes", desde: "escala", subiendo: true },
+    ]);
+    expect(server.requests.find((request) => request.path === "/api/upload/start")?.json).toMatchObject({
+      title: "crudo",
+      type: "video/mp4",
+      folder: "crudos01",
+    });
+
+    // it goes to the new project, which asks how Claude works it
+    const modeDialog = await screen.findByRole("dialog", { name: "¿Cómo lo trabaja Claude?" });
+    expect(router.state.location.pathname).toBe("/scale");
+    const ready = within(modeDialog).getByRole("button", { name: "Listo, que lo arme" });
+    expect((ready as HTMLButtonElement).disabled).toBe(true);
+    await user.click(within(modeDialog).getByRole("radio", { name: "Editado con un estilo" }));
+    expect((within(modeDialog).getByRole("combobox", { name: "Estilo" }) as HTMLSelectElement).value).toBe("reel");
+    await user.click(ready);
+    await waitFor(() =>
+      expect(sent(server, "PATCH", "/api/scale/espera").at(-1)).toEqual({ modo: "estilo", estilo: "reel" }),
+    );
+    expect(localStorage.getItem("scale_last_style")).toBe("reel");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("refuses a file that is not a video, and says which raw video did not upload", async () => {
+    const server = await startScaleFelia({
+      "POST /api/scale": { status: 200, body: { id: "espera", carpeta: "fold0002", crudosCarpeta: "crudos01" } },
+      ...uploadRoutes("e000000001"),
+      "POST /api/upload/open": { status: 500, body: { error: "No hay lugar" } },
+    });
+    mountAt("/scale?p=mate", server);
+    const user = userEvent.setup({ applyAccept: false });
+    await screen.findByRole("heading", { level: 1, name: "Mate en 30 segundos" });
+
+    await user.click(screen.getByRole("button", { name: "Nuevo proyecto en Clientes" }));
+    const dialog = await screen.findByRole("dialog", { name: "Nuevo proyecto" });
+    expect(within(dialog).getByRole("radio", { name: "Clientes" }).getAttribute("aria-checked")).toBe("true");
+    await user.type(within(dialog).getByRole("textbox", { name: "Nombre del proyecto" }), "Mate");
+    const picker = within(dialog).getByLabelText(/Arrastrá acá el video que grabaste/);
+    await user.upload(picker, new File(["hola"], "notas.txt", { type: "text/plain" }));
+    expect(within(dialog).getByText('"notas.txt" no es un video')).toBeTruthy();
+
+    await user.upload(picker, videoFile("crudo.mp4"));
+    await user.click(within(dialog).getByRole("button", { name: "Subir y seguir" }));
+    expect(await within(dialog).findByText(/No se pudo subir "crudo.mp4": No hay lugar/)).toBeTruthy();
+    expect((within(dialog).getByRole("button", { name: "Subir y seguir" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(sent(server, "PATCH", "/api/scale/espera")).toEqual([]);
+
+    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("«Cargar el crudo» takes where it is on the computer instead of uploading it, and stays on the project", async () => {
+    const server = await startScaleFelia({ "PATCH /api/scale/espera": PATCHED_WAITING });
+    const router = mountAt("/scale?p=espera", server);
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { level: 1, name: "Proyecto que espera a Claude" });
+
+    await user.click(screen.getByRole("button", { name: "Cargar el crudo" }));
+    const dialog = await screen.findByRole("dialog", { name: "Cargá el crudo" });
+    expect(within(dialog).queryByRole("textbox", { name: "Nombre del proyecto" })).toBeNull();
+    expect((within(dialog).getByRole("button", { name: "Subir y seguir" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(within(dialog).queryByRole("button", { name: /Pegá dónde está/ })).toBeNull();
+
+    await user.upload(within(dialog).getByLabelText(/Arrastrá acá el video que grabaste/), videoFile("crudo.mov"));
+    await user.click(within(dialog).getByRole("button", { name: "¿Pesa mucho? Pegá dónde está en tu compu" }));
+    await user.click(within(dialog).getByRole("button", { name: "Sacar crudo.mov" }));
+    const path = within(dialog).getByRole("textbox", { name: "Dónde está el crudo en tu compu" });
+    await user.type(path, "/Users/vos/Movies/Guion del viernes");
+    await user.click(within(dialog).getByRole("button", { name: "Seguir" }));
+
+    await waitFor(() =>
+      expect(sent(server, "PATCH", "/api/scale/espera")).toEqual([
+        { ruta: "/Users/vos/Movies/Guion del viernes", subido: true },
+      ]),
+    );
+    expect(sent(server, "POST", "/api/scale")).toEqual([]);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(router.state.location.search).toEqual({ p: "espera" });
+  });
+
+  it("closes how Claude works it with «Después» without changing anything", async () => {
+    const server = await startScaleFelia();
+    mountAt("/scale?p=espera", server);
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { level: 1, name: "Proyecto que espera a Claude" });
+
+    await user.click(screen.getByRole("button", { name: "Elegir" }));
+    const dialog = await screen.findByRole("dialog", { name: "¿Cómo lo trabaja Claude?" });
+    expect(within(dialog).getByRole("radio", { name: "Crudo cortado" })).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Después" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(server.requests.some((request) => request.method === "PATCH")).toBe(false);
+  });
+});

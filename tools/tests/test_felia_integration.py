@@ -459,14 +459,17 @@ class FeliaPromisesTests(unittest.TestCase):
                 status, content_type, _ = self.server.fetch_text(removed)
                 self.assertFalse(status == 200 and "javascript" in content_type, f"ERROR: {removed} se sigue sirviendo. "
                                  "POR QUÉ: la biblioteca vieja se borró al migrarla. CÓMO: borrala de felia/web.")
-        for on_demand in ("/proyecto.js", "/mp4fix.js"):   # «Nuevo proyecto» and the recorder load them when needed
-            with self.subTest(on_demand=on_demand):
-                status, content_type, script = self.server.fetch_text(on_demand)
-                self.assertEqual(status, 200, f"ERROR: {on_demand} no se sirve. POR QUÉ: la biblioteca lo carga al "
-                                 "abrir «Nuevo proyecto» o al terminar de grabar. CÓMO: dejalo en felia/web/public/.")
-                self.assertIn("javascript", content_type)
+        status, content_type, script = self.server.fetch_text("/mp4fix.js")   # the recorder loads it when it finishes
+        self.assertEqual(status, 200, "ERROR: /mp4fix.js no se sirve. POR QUÉ: la biblioteca lo carga al terminar de "
+                         "grabar. CÓMO: dejalo en felia/web/public/.")
+        self.assertIn("javascript", content_type)
+        status, content_type, _ = self.server.fetch_text("/proyecto.js")
+        self.assertFalse(status == 200 and "javascript" in content_type, "ERROR: /proyecto.js se sigue sirviendo. "
+                         "POR QUÉ: los diálogos de proyecto pasaron a la app (components/project-dialogs.tsx). CÓMO: "
+                         "borralo de felia/web/public/.")
         _, _, bundle = self.server.fetch_text("/felia-app/felia-app.js")
-        for text in ("Tus videos", "Papelera", "¿Qué grabamos?"):
+        for text in ("Tus videos", "Papelera", "¿Qué grabamos?", "Llevar esta carpeta a Contenido a escala",
+                     "¿Pesa mucho? Pegá dónde está en tu compu", "¿Cómo lo trabaja Claude?"):
             self.assertIn(text, bundle, f"ERROR: la app compilada no trae «{text}». CÓMO: revisá web/src/app/routes/library.")
 
         vid = self.new_video_with_file("Reel para la biblioteca")

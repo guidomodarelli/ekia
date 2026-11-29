@@ -12,6 +12,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { cn } from "cn";
+import { useNavigate } from "@tanstack/react-router";
 import { Button } from "../../../ui/button.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { ApiError } from "../../api/api-client.ts";
@@ -193,6 +194,7 @@ export function ScriptEditor({
   projectId: string | null;
 } & ScriptEditorEvents) {
   const projectDialogs = useProjectDialogs();
+  const navigate = useNavigate();
   // What the save queue reads right away (the version it sends); the status the page shows is state.
   const saving = useRef({ editado: script.editado, estado: script.estado, queue: Promise.resolve() });
   const [status, setStatus] = useState<ScriptStatus>(script.estado ?? "por grabar");
@@ -387,7 +389,7 @@ export function ScriptEditor({
 
   function openScale(): void {
     if (projectId) {
-      window.location.assign(`/scale?p=${encodeURIComponent(projectId)}`);
+      void navigate({ to: "/scale", search: { p: projectId } });
       return;
     }
     const scriptLines = [
@@ -400,15 +402,10 @@ export function ScriptEditor({
     const hooks = readVariants()
       .map((variant) => plainTextOf(variant.dice))
       .filter(Boolean);
-    projectDialogs
-      .openScriptProject({ id: script.id, title, lines: scriptLines, hooks })
-      .catch((dialogError: unknown) => {
-        console.error(
-          `preproduction:openScale no se pudo abrir el diálogo de proyecto del guion ${script.id}`,
-          dialogError,
-        );
-        notify.error(`No se pudo abrir Contenido a escala: ${messageForPerson(dialogError)}`);
-      });
+    projectDialogs.openProject({
+      origin: "guiones",
+      script: { id: script.id, title, lines: scriptLines, hooks },
+    });
   }
 
   // On mount: the meter measures what is on screen, and what is on screen is what is saved (opening sends nothing).

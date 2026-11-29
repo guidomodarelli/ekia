@@ -17,7 +17,7 @@ import type { ConfirmOptions } from "../../../../ui/confirm-dialog.tsx";
 import { formatDuration } from "../library-format.ts";
 import { Compositor, type CameraCorner, type CameraSize } from "./compositor.ts";
 import { BAR_CSS, PIP_CSS, barHtml, paintBar, wireBar, type BarAction } from "./recording-bar.ts";
-import { createUploadJob, uploadRecording, type UploadJob } from "./upload.ts";
+import { createUploadJob, uploadRecording, type UploadJob } from "../../../lib/video-upload.ts";
 
 /** What is recorded: screen and camera, only the screen, only the camera. */
 export type RecordMode = "both" | "screen" | "cam";

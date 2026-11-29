@@ -1,10 +1,11 @@
 /**
- * Uploading a recording to Felia (`_worker.js`): `POST /api/upload/start` creates the video, its thumbnail goes to
+ * Uploading a video to Felia (`_worker.js`): a recording of «Nuevo video», or a raw video dropped in a Contenido a
+ * escala project (components/new-project-dialog.tsx). `POST /api/upload/start` creates the video, its thumbnail goes to
  * `PUT /api/thumb/<id>`, and the file goes in 10 MB pieces (`/api/upload/open`, `part`, `finish`). A piece that fails
  * is tried again three times. The job remembers what already went up, so «Reintentar» continues the same video.
  * Outside the computer, a light audio track also goes up and Felia transcribes it.
  */
-import type { ApiClient } from "../../../api/api-client.ts";
+import type { ApiClient } from "../api/api-client.ts";
 
 /** What gets uploaded, and what already went up (filled in as it goes). */
 export interface UploadJob {

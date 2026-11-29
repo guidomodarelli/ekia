@@ -47,7 +47,7 @@ demás se agrupa con espacio, títulos y líneas finas.
 | `routes/<página>/` | Una carpeta por página: `*-routes.tsx` con `createRoute`, sus componentes y su lógica pura.                                                                                                                                                                                               |
 | `components/`      | Lo de la app que comparten las páginas: `AppLayout`, `ApiErrorNotice`, `NotFoundPage`, `AppSidebar`, `SidebarLayout`, `ClaudeAttentiveProvider` (`useAttentiveResponse`, `useAttentiveStore`), `useProjectDialogs` y los íconos de Felia (`icons.tsx`; los genéricos, de `lucide-react`). |
 | `api/`             | `api-client.ts` (la única forma de llamar a `/api/*`, sin React), `api-messages.ts`, `query-client.ts`, `api-context.tsx` (`useApi()`) y `queries/` (un `queryOptions` por recurso).                                                                                                      |
-| `lib/`             | Lo que usan varias páginas y no es un componente: `dictation.ts` con `use-dictation.ts`, `share.ts`, `load-classic-script.ts`.                                                                                                                                                            |
+| `lib/`             | Lo que usan varias páginas y no es un componente: `dictation.ts` con `use-dictation.ts`, `share.ts`, `load-classic-script.ts`, `video-upload.ts` (subir un video: el grabador y los crudos de un proyecto) y `raw-videos.ts`.                                                             |
 
 Convenciones:
 

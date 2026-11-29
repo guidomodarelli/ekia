@@ -385,6 +385,52 @@ describe("Guiones", () => {
     expect(await screen.findByRole("button", { name: /Abrir en Contenido a escala/ })).toBeTruthy();
   });
 
+  it("«Abrir en Contenido a escala» goes to the script's project", async () => {
+    routes["GET /api/scale"] = { status: 200, body: [{ id: "proyecto1", nombre: "X", guion: OPEN_ID }] };
+    const router = mountAt(`/preproduction#/g/${OPEN_ID}`, felia.baseUrl);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Abrir en Contenido a escala/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/scale"));
+    expect(router.state.location.search).toEqual({ p: "proyecto1" });
+  });
+
+  it("«Editar a escala» creates the project with the script and goes to it", async () => {
+    routes["POST /api/scale"] = {
+      status: 200,
+      body: { id: "como-edito-ab12", carpeta: "f0000001", crudosCarpeta: "c1" },
+    };
+    const router = mountAt(`/preproduction#/g/${OPEN_ID}`, felia.baseUrl);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Editar a escala/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Llevá tu guion a Contenido a escala" });
+    expect(within(dialog).getByText("Primera línea del guion.", { exact: false })).toBeTruthy();
+    expect((within(dialog).getByRole("textbox", { name: "Nombre del proyecto" }) as HTMLInputElement).value).toBe(
+      "Cómo edito un reel en 10 minutos",
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Crear sin crudo por ahora" }));
+
+    await waitFor(() => expect(router.state.location.search).toEqual({ p: "como-edito-ab12", elegir: true }));
+    expect(bodiesOf(felia, "POST", "/api/scale")).toEqual([
+      {
+        nombre: "Cómo edito un reel en 10 minutos",
+        grupo: "tus",
+        desde: "guiones",
+        guion: {
+          id: OPEN_ID,
+          titulo: "Cómo edito un reel en 10 minutos",
+          lineas: [
+            "Esto cambia todo.",
+            "Primera línea del guion.",
+            "Segunda línea. Con dos frases.",
+            "¿Y vos cuánto tardás?",
+          ],
+          ganchos: ["Nadie te cuenta este truco."],
+        },
+        subiendo: false,
+      },
+    ]);
+  });
+
   it("selects several scripts, deletes them and brings them back with «Deshacer»", async () => {
     routes["POST /api/preproduction/delete"] = { status: 200, body: { ok: true, borrados: 2, guiones: [] } };
     routes["POST /api/preproduction/restore"] = { status: 200, body: { ok: true, restaurados: 2, guiones: SUMMARIES } };

@@ -456,3 +456,55 @@ describe("library: new video", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });
+
+describe("library: Contenido a escala", () => {
+  const created = { status: 200, body: { id: "mate-ab12", carpeta: "f0000001", crudosCarpeta: "c0000001" } };
+
+  it("«Nuevo proyecto» creates an empty project and goes to it in Contenido a escala", async () => {
+    const server = await startLibraryFelia({ "POST /api/scale": created });
+    const router = mountAt("/", server);
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { level: 1, name: "Tus videos" });
+
+    await user.click(await screen.findByRole("button", { name: "Nuevo proyecto" }));
+    const dialog = await screen.findByRole("dialog", { name: "Nuevo proyecto" });
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "Nombre del proyecto" }),
+      "Anuncios del viernes{Enter}",
+    );
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/scale"));
+    expect(router.state.location.search).toEqual({ p: "mate-ab12", elegir: true });
+    expect(server.requests.find((request) => request.path === "/api/scale")?.json).toEqual({
+      nombre: "Anuncios del viernes",
+      grupo: "tus",
+      desde: "biblioteca",
+      subiendo: false,
+    });
+    expect(server.requests.some((request) => request.method === "PATCH")).toBe(false);
+  });
+
+  it("«Llevar a Contenido a escala» turns the open folder into a project, with its name", async () => {
+    const server = await startLibraryFelia({ "POST /api/scale": created });
+    const router = mountAt("/?carpeta=reels", server);
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { level: 1, name: "Reels" });
+
+    await user.click(screen.getByRole("button", { name: "Llevar a Contenido a escala" }));
+    const dialog = await screen.findByRole("dialog", { name: "Llevar esta carpeta a Contenido a escala" });
+    expect((within(dialog).getByRole("textbox", { name: "Nombre del proyecto" }) as HTMLInputElement).value).toBe(
+      "Reels",
+    );
+    expect(within(dialog).queryByLabelText(/Arrastrá acá el video/)).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Crear proyecto" }));
+
+    await waitFor(() => expect(router.state.location.search).toEqual({ p: "mate-ab12", elegir: true }));
+    expect(server.requests.find((request) => request.path === "/api/scale")?.json).toEqual({
+      nombre: "Reels",
+      grupo: "tus",
+      desde: "biblioteca",
+      carpeta: "reels",
+      subiendo: false,
+    });
+  });
+});

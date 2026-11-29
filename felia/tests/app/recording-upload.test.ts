@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
-import { createUploadJob, uploadRecording } from "../../web/src/app/routes/library/recorder/upload.ts";
+import { createUploadJob, uploadRecording } from "../../web/src/app/lib/video-upload.ts";
 import { startFakeFelia, type FakeFelia, type FakeRoutes } from "./fake-felia.ts";
 
 /** A file of `bytes` zeros with its type. */

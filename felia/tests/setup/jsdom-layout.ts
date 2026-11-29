@@ -18,6 +18,10 @@
  *   They do nothing (there is no pointer nor layout).
  * - `ResizeObserver`: Radix's slider and switch measure their thumb with one (Chromium and WebKit have it). The stand-in never
  *   reports a size (there is no layout), so the thumb keeps the position its value gives.
+ * - A `<video>` or `<audio>` given a `blob:` source (a file of the person: a raw video dropped in a project, a recording
+ *   checked before it goes up): jsdom has no media pipeline and fires nothing, so code that waits for `loadedmetadata`
+ *   or `error` waits until its own timeout. The stand-in fires `error` right after, what Chromium and WebKit do with a
+ *   file they cannot decode (and no test file is a real video).
  *
  * Test files that run in Node (`@vitest-environment node`) have no `document` and skip it.
  */
@@ -73,4 +77,16 @@ if (typeof window !== "undefined") {
     unobserve(): void {}
     disconnect(): void {}
   };
+
+  const mediaSource = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "src");
+  if (mediaSource?.set && mediaSource.get) {
+    const setSource = mediaSource.set;
+    Object.defineProperty(HTMLMediaElement.prototype, "src", {
+      ...mediaSource,
+      set(this: HTMLMediaElement, value: string) {
+        setSource.call(this, value);
+        if (String(value).startsWith("blob:")) setTimeout(() => this.dispatchEvent(new Event("error")), 0);
+      },
+    });
+  }
 }

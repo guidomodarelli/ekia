@@ -1,6 +1,6 @@
 /**
  * Loads one of `web/public`'s classic scripts on demand, once: the recorder uses `/mp4fix.js` (it finishes Chrome's MP4
- * recordings) and the project dialogs (components/project-dialogs.tsx) use `/proyecto.js`.
+ * recordings).
  */
 
 const loading = new Map<string, Promise<void>>();
@@ -8,7 +8,7 @@ const loading = new Map<string, Promise<void>>();
 /**
  * Adds `<script src>` the first time and resolves when it ran. A failure is forgotten, so the next call tries again.
  *
- * @param src the script's address (`/proyecto.js`).
+ * @param src the script's address (`/mp4fix.js`).
  * @returns when it is ready.
  */
 export function loadClassicScript(src: string): Promise<void> {

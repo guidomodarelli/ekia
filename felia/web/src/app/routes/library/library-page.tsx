@@ -10,7 +10,6 @@ import { Button } from "../../../ui/button.tsx";
 import { useConfirm } from "../../../ui/confirm-dialog.tsx";
 import { EmptyState } from "../../../ui/empty-state.tsx";
 import { SegmentedControl } from "../../../ui/tabs.tsx";
-import { notify } from "../../../ui/toaster.tsx";
 import { describeVideoAttentive } from "../../../comun/attentive-status.ts";
 import { ApiError } from "../../api/api-client.ts";
 import { useApi } from "../../api/api-context.tsx";
@@ -21,7 +20,7 @@ import {
 } from "../../api/queries/library-local-copy.ts";
 import { LIBRARY_KEYS, foldersQuery, videosQuery, type Folder, type LibraryVideo } from "../../api/queries/library.ts";
 import { ownerQuery } from "../../api/queries/owner.ts";
-import { ApiErrorNotice, messageForPerson } from "../../components/api-error-notice.tsx";
+import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
 import { DROP_FOLDER_ATTRIBUTE } from "../../components/app-sidebar.tsx";
 import { useAttentiveResponse } from "../../components/claude-attentive-dock.tsx";
 import { GridIcon, ListIcon, PlusIcon, TrashIcon } from "../../components/icons.tsx";
@@ -224,10 +223,7 @@ export function LibraryPage() {
     writeViewMode(mode);
   };
   const openProject = (folder?: Folder) =>
-    projectDialogs.openLibraryProject(folder).catch((projectError: unknown) => {
-      console.error("LibraryPage:openProject failed", { folderId: folder?.id ?? null }, projectError);
-      notify.error(`No se pudo abrir Contenido a escala: ${messageForPerson(projectError)}`);
-    });
+    projectDialogs.openProject({ origin: "biblioteca", ...(folder ? { folder } : {}) });
 
   // «Ver más» of this view, remembered for when the person comes back.
   useEffect(() => {
@@ -465,7 +461,7 @@ export function LibraryPage() {
                   <Button
                     className={FOLDER_ACTION}
                     title="Los videos de esta carpeta pasan a ser los crudos de un proyecto: Claude los corta en muchos videos"
-                    onClick={() => void openProject(shownFolder)}
+                    onClick={() => openProject(shownFolder)}
                   >
                     Llevar a Contenido a escala
                   </Button>
@@ -516,7 +512,7 @@ export function LibraryPage() {
               videos={videoList}
               folders={folderList}
               onNewFolder={() => void actions.createFolder(view.folderRows?.parentId ?? null)}
-              onNewProject={() => void openProject()}
+              onNewProject={() => openProject()}
             />
           ) : null}
           {view.sections.map((section) => {

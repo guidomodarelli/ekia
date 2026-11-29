@@ -4,8 +4,8 @@
  * place where a box with its own background is right (AGENTS.md, «Sin cards»): what goes inside is rows and text, not
  * more boxes.
  *
- * - {@link Dialog}: centered. `title` is required (it names the dialog for screen readers); `description` and
- *   `footer` (the actions, right-aligned) are optional.
+ * - {@link Dialog}: centered. `title` is required (it names the dialog for screen readers); `eyebrow` (a small label
+ *   above the title: where it belongs), `description` and `footer` (the actions, right-aligned) are optional.
  * - {@link Sheet}: slides in from an edge (`side`): the phone's bottom sheets and side panels.
  *
  * While open, the dialog marks itself `data-modal-open`: the video page's keyboard shortcuts do not run under it.
@@ -47,7 +47,8 @@ interface FloatingPanelProps {
 /**
  * A centered dialog.
  *
- * @param props whether it is open, its title, its content and its actions (`size`: `default` 28 rem, `wide` 40 rem).
+ * @param props whether it is open, its title (and the `eyebrow` above it), its content and its actions (`size`:
+ *   `default` 28 rem, `wide` 40 rem).
  * @returns the dialog (nothing in the page while closed).
  */
 export function Dialog({
@@ -61,10 +62,11 @@ export function Dialog({
   onOpenAutoFocus,
   onEscapeKeyDown,
   size = "default",
+  eyebrow,
   className,
   titleClassName,
   children,
-}: FloatingPanelProps & { size?: "default" | "wide" }) {
+}: FloatingPanelProps & { size?: "default" | "wide"; eyebrow?: ReactNode }) {
   return (
     <ReuiDialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -80,6 +82,9 @@ export function Dialog({
         )}
       >
         <DialogHeader className={cn("pr-8", hideTitle && "sr-only")}>
+          {eyebrow ? (
+            <p className="m-0 text-[11px] font-medium tracking-[0.06em] text-ink-mute uppercase">{eyebrow}</p>
+          ) : null}
           <DialogTitle className={cn("text-lg leading-snug font-semibold text-ink", titleClassName)}>
             {title}
           </DialogTitle>
