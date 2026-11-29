@@ -129,7 +129,7 @@ Prenden una Felia propia en una carpeta temporal y otro puerto (nunca la tuya) y
    ```bash
    cd ~/ekia
    git init
-   git remote add origin git@github.com:guidomodarelli/editar-con-ia-kit.git
+   git remote add origin git@github.com:guidomodarelli/ekia.git
    git fetch origin
    git reset --hard origin/main
    ```

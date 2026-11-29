@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff
 
 # la versión nueva se anuncia en un archivo chico (versión, link del zip, firma y novedades) cuya dirección va en EIA_ACTUALIZACIONES.
-# Desde el 28/11/2026 no hay ninguna por defecto: el kit se mantiene en su repo (editar-con-ia-kit) y no se actualiza solo.
+# Desde el 28/11/2026 no hay ninguna por defecto: el kit se mantiene en su repo (ekia) y no se actualiza solo.
 MANIFIESTO = os.environ.get("EIA_ACTUALIZACIONES", "")
 ESTADO = os.path.join(ff.EIA, ".actualizacion.json")
 CARPETA = os.path.join(ff.EIA, "actualizacion")
