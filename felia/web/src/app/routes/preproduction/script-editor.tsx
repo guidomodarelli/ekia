@@ -15,7 +15,7 @@ import type { Script, ScriptEdit, ScriptStatus, ScriptVariant } from "../../api/
 import { messageForPerson } from "../../components/api-error-notice.tsx";
 import { ScaleIcon } from "../../components/icons.tsx";
 import { openScriptProjectDialog } from "../library/project-dialog.ts";
-import { copyToClipboard } from "./clipboard.ts";
+import { copyText } from "../../lib/share.ts";
 import { AUTOSAVE_DELAY_MS, MAX_EXTRA_HOOKS } from "./preproduction-constants.ts";
 import { MicrophoneIcon, SparklesIcon } from "./preproduction-icons.tsx";
 import { ReadingMode, type ReadingScript } from "./reading/reading-mode.tsx";
@@ -253,7 +253,10 @@ export function ScriptEditor(
       lines: partLines.map(plainOf),
       closing: plainOf(closingLine),
     });
-    await copyToClipboard(text);
+    if (!(await copyText(text))) {
+      props.toastError("No se pudo copiar el guion: el navegador no dejó usar el portapapeles. Probá de nuevo.");
+      return;
+    }
     props.toast(hooks > 1 ? `Copiado: ${hooks} ganchos + guion` : "Copiado: pegalo donde quieras.");
   }
 

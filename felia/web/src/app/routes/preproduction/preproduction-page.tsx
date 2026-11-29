@@ -23,9 +23,9 @@ import {
 } from "../../api/queries/scripts.ts";
 import { ApiErrorNotice, messageForPerson } from "../../components/api-error-notice.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
+import { copyText } from "../../lib/share.ts";
 import { createToaster } from "../library/toaster.tsx";
 import { readPreference, savePreference } from "../lite/lite-storage.ts";
-import { copyToClipboard } from "./clipboard.ts";
 import { IdeaComposer } from "./idea-composer.tsx";
 import { LengthSheet } from "./length-sheet.tsx";
 import {
@@ -50,6 +50,7 @@ const OPEN_SCRIPT_HASH = /^\/g\/([\d-]+)$/;
 const WAITING_NOTICE = "Pegalo en el chat de Claude. El guion aparece acá solo cuando lo guarda.";
 const COPIED_FOR_CLAUDE = "Copiado: pegalo en el chat de Claude. Lo que escriba aparece acá solo.";
 const COPIED_TOAST_MS = 5000;
+const COPY_REFUSED = "No se pudo copiar el pedido: el navegador no dejó usar el portapapeles. Probá de nuevo.";
 const LONG_TOAST_MS = 6000;
 
 const clampSeconds = (seconds: number) => Math.max(MIN_SECONDS, Math.min(MAX_SECONDS, seconds));
@@ -204,19 +205,25 @@ export function PreproductionPage(): JSX.Element {
     setNotice(WAITING_NOTICE);
   }
 
-  async function askClaude(request: string): Promise<void> {
-    await copyToClipboard(request);
+  /** Copies a request for Claude's chat and says so; when the browser does not let it, says that instead. */
+  async function askClaude(request: string): Promise<boolean> {
+    if (!(await copyText(request))) {
+      toaster.error(COPY_REFUSED);
+      return false;
+    }
     toaster.show(COPIED_FOR_CLAUDE, COPIED_TOAST_MS);
+    return true;
   }
 
-  function submitIdea(): void {
+  async function submitIdea(): Promise<void> {
     const text = (ideaField?.value ?? idea()).trim();
     if (countWords(text) < MIN_IDEA_WORDS) {
       ideaField?.focus();
       toaster.show("Contá un poco más de la idea: con dos o tres frases alcanza.", 3200);
       return;
     }
-    void askClaude(scriptRequest(seconds(), text));
+    // the idea stays in the box if the request could not be copied
+    if (!(await askClaude(scriptRequest(seconds(), text)))) return;
     markRequested();
     changeIdea("");
   }
@@ -372,10 +379,11 @@ export function PreproductionPage(): JSX.Element {
                   toaster.error(`No se pudo traer la versión de ahora: ${messageForPerson(fetchError)}`);
                 }
               }}
-              onAnotherVersion={(request) => {
-                void askClaude(request);
-                markRequested();
-              }}
+              onAnotherVersion={(request) =>
+                void askClaude(request).then((copied) => {
+                  if (copied) markRequested();
+                })
+              }
               askClaude={(request) => void askClaude(request)}
               onUseIdea={useIdea}
               toast={(text, durationMs) => toaster.show(text, durationMs)}
@@ -399,7 +407,7 @@ export function PreproductionPage(): JSX.Element {
           notice={notice()}
           onNotice={setNotice}
           onOpenLength={() => setLengthOpen(true)}
-          onSubmit={submitIdea}
+          onSubmit={() => void submitIdea()}
           toast={(text, durationMs) => toaster.show(text, durationMs)}
           textareaRef={(element) => (ideaField = element)}
         />

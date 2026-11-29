@@ -6,7 +6,7 @@
 import { Show, createEffect, onSettled } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { useApi } from "../../api/api-context.tsx";
-import { createDictation } from "../lite/dictation.ts";
+import { createDictation } from "../../lib/dictation.ts";
 import { MicrophoneIcon, SendIcon, StopIcon } from "./preproduction-icons.tsx";
 import styles from "./preproduction.module.css";
 
@@ -17,6 +17,8 @@ const MAX_HEIGHT_SHARE = 0.38;
 /** The textarea's own height for one line, and its vertical padding. */
 const ONE_LINE_PX = 24;
 const VERTICAL_PADDING_PX = 26;
+/** How long a dictation notice (no microphone, not understood) stays. */
+const DICTATION_TOAST_MS = 6000;
 
 /**
  * The composer.
@@ -37,16 +39,20 @@ export function IdeaComposer(props: {
   textareaRef: (element: HTMLTextAreaElement) => void;
 }): JSX.Element {
   let textarea!: HTMLTextAreaElement;
+  const api = useApi();
   const dictation = createDictation({
-    api: useApi(),
-    getText: () => textarea.value,
-    setText: (text) => {
-      textarea.value = text;
-      props.onIdeaChange(text);
-      fitHeight();
-    },
-    toast: props.toast,
+    target: () => ({
+      read: () => textarea.value,
+      write: (text) => {
+        textarea.value = text;
+        props.onIdeaChange(text);
+        fitHeight();
+      },
+      focus: () => textarea.focus(),
+    }),
     onStart: () => props.onNotice("Contá tu idea. Cuando termines, tocá el cuadrado."),
+    transcribe: async (audio) => (await api.send<{ text?: string }>("POST", "/api/dictate", audio)).text ?? "",
+    notify: (text) => props.toast(text, DICTATION_TOAST_MS),
   });
 
   function fitHeight(): void {
@@ -56,9 +62,10 @@ export function IdeaComposer(props: {
   }
 
   createEffect(
-    () => dictation.recording(),
-    (recording, wasRecording) => {
-      if (wasRecording && !recording)
+    () => dictation.hint(),
+    (hint, previous) => {
+      if (hint === "transcribing") props.onNotice("Pasando a texto…");
+      else if (!hint && previous)
         props.onNotice(textarea.value.trim() ? "Revisá la idea y tocá la flecha para copiar el pedido." : "");
     },
   );
@@ -132,7 +139,7 @@ export function IdeaComposer(props: {
           onClick={() => {
             if (dictation.recording()) return dictation.stop();
             if (textarea.value.trim()) return props.onSubmit();
-            dictation.toggle();
+            void dictation.toggle();
           }}
         >
           <Show when={!dictation.recording()} fallback={<StopIcon />}>

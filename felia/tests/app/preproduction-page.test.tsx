@@ -192,6 +192,32 @@ describe("Guiones", () => {
     await waitFor(() => expect(router.state.location.hash).toBe(`/g/${newId}`));
   });
 
+  it("when the browser does not let it copy, says so and keeps the idea in the box", async () => {
+    const refusing = navigator.clipboard;
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async () => {
+          throw new DOMException("Sin permiso", "NotAllowedError");
+        },
+      },
+    });
+    // jsdom has no execCommand (the hidden-field copy): without it, that path fails too, as a browser that refuses both
+    try {
+      mountAt("/preproduction", felia.baseUrl);
+      const idea = await screen.findByRole("textbox", { name: "Tu idea" });
+      await screen.findByText("● En tu compu"); // the round button works once Felia answered
+      fireEvent.input(idea, { target: { value: "Cómo grabo tres reels en una tarde con el celu" } });
+      fireEvent.click(await screen.findByRole("button", { name: "Copiar el pedido para Claude" }));
+
+      expect(await screen.findByText(/No se pudo copiar el pedido/)).toBeTruthy();
+      expect((idea as HTMLTextAreaElement).value).toBe("Cómo grabo tres reels en una tarde con el celu");
+      expect(localStorage.getItem("pre_pedido")).toBeNull();
+    } finally {
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: refusing });
+    }
+  });
+
   it("opens a script from its address with its hooks, lines, final question and how long it takes", async () => {
     mountAt(`/preproduction#/g/${OPEN_ID}`, felia.baseUrl);
 
