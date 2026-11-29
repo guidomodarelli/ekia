@@ -206,8 +206,9 @@ def suma(path):
 
 
 def es_carpeta_del_kit(c):
+    """La carpeta de trabajo del kit: sus reglas viven en AGENTS.md (CLAUDE.md solo lo importa) y empiezan con «# Editar con IA»."""
     try:
-        return bool(c) and open(os.path.join(c, "CLAUDE.md"), encoding="utf-8").read(200).startswith("# Editar con IA")
+        return bool(c) and open(os.path.join(c, "AGENTS.md"), encoding="utf-8").read(200).startswith("# Editar con IA")
     except OSError:
         return False
 
