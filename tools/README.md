@@ -25,6 +25,7 @@ Los comandos, subcomandos y flags están en inglés; cada uno tiene su ayuda en 
 | Reel con gancho y subtítulos palabra por palabra | `$PY $H/reel.py config.json` (el formato del config está arriba de `reel.py`). Si cortaste el crudo, no le pases la transcripción del crudo: transcribe el corte solo. Deja `<reel>.words.json` para Felia |
 | Abrir Felia en el navegador (la compila antes: si falla, no la prende y muestra el error) | `$PY $H/felia.py open` (`start` la prende sin abrir el navegador) |
 | Compilar Felia después de editar `felia/web` sin apagarla (solo lo que cambió, el servidor al final) | `$PY $H/felia.py build` |
+| Trabajar en la app Solid de Felia con recarga en vivo (Vite con HMR en un puerto propio, la API y las páginas viejas van a la Felia prendida; abre el navegador) | `$PY $H/felia.py dev` (`--no-browser` para no abrirlo; Ctrl+C lo apaga) |
 | Probar un cambio de Felia aparte: copia, compilar después de editar, pasar a Felia real | `$PY $H/felia.py sandbox start` · `sandbox build` · `sandbox deploy --yes` · `sandbox stop` |
 | Apagar Felia | `$PY $H/felia.py stop` |
 | Subir una versión a Felia para revisar | `$PY $H/felia.py upload "<video>" --title "…" --folder Reels --skill reel --transcript "<video>.words.json"` |
