@@ -9,7 +9,14 @@
 import { DOCK_TEXTS, attentiveTurnedOnMessage } from "../comun/attentive-status";
 import { type DockDescription, type DockItem, describeDock } from "./model";
 import type { AttentiveStore } from "./store";
-import { DOCK_CSS, DOCK_MESSAGE_MS, DOCK_ROOT_ID, DOCK_SIZE_CLASSES, type DockSize } from "./styles";
+import {
+  DOCK_CSS,
+  DOCK_FLOATING_CLASSES,
+  DOCK_MESSAGE_MS,
+  DOCK_ROOT_ID,
+  DOCK_SIZE_CLASSES,
+  type DockSize,
+} from "./styles";
 
 /** Where the button lives: this page's video (to say «este video») and the clock. */
 export interface DockOptions {
@@ -37,14 +44,14 @@ const PANEL_ID = `${DOCK_ROOT_ID}-panel`;
 const SWITCH = `<button type="button" class="fa-sw" role="switch" aria-checked="false" aria-label="${DOCK_TEXTS.nombre}" data-atento-switch><span class="fa-pista" aria-hidden="true"><i></i></span></button>`;
 
 const SKELETON = `
-<div class="fa-panel" id="${PANEL_ID}" data-atento-panel role="region" aria-label="${DOCK_TEXTS.nombre}" hidden>
+<div class="fa-panel ${DOCK_FLOATING_CLASSES}" id="${PANEL_ID}" data-atento-panel role="region" aria-label="${DOCK_TEXTS.nombre}" hidden>
   <div class="fa-cab"><span class="fa-luz" aria-hidden="true"></span><span class="fa-nom">${DOCK_TEXTS.nombre}</span><span class="fa-ind"></span>${SWITCH}</div>
   <p class="fa-det"></p>
   <ol class="fa-lista"></ol>
   <p class="fa-vacio">${DOCK_TEXTS.sinNada}</p>
 </div>
-<p class="fa-msg" role="status" hidden></p>
-<div class="fa-barra" data-atento-barra>
+<p class="fa-msg ${DOCK_FLOATING_CLASSES}" role="status" hidden></p>
+<div class="fa-barra ${DOCK_FLOATING_CLASSES}" data-atento-barra>
   <button type="button" class="fa-btn" data-atento-abrir aria-expanded="false" aria-controls="${PANEL_ID}"><span class="fa-luz" aria-hidden="true"></span></button>
   ${SWITCH}
 </div>
