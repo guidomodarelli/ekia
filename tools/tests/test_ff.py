@@ -1,6 +1,6 @@
 """Tests for ff.kit_folder: the kit has to work wherever its folder lives (it moved from ~/editar-con-ia to ~/ekia).
 
-Run with the kit's Python: python -m unittest discover -s herramientas/tests
+Run with the kit's Python: python -m unittest discover -s tools/tests
 """
 import os
 import shutil
@@ -28,7 +28,7 @@ class KitRootTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.workspace, ignore_errors=True)
 
     def copy_tools_into(self, kit_name):
-        tools_dir = os.path.join(self.workspace, kit_name, "herramientas")
+        tools_dir = os.path.join(self.workspace, kit_name, "tools")
         os.makedirs(tools_dir)
         shutil.copy(FF_SOURCE, tools_dir)
         return tools_dir
@@ -49,6 +49,18 @@ class KitRootTests(unittest.TestCase):
         kit_root, _ = kit_root_seen_from(TOOLS_DIR)
         self.assertEqual(os.path.normcase(kit_root), os.path.normcase(os.path.dirname(TOOLS_DIR)))
 
+    def test_the_kit_folders_have_their_english_names(self):
+        """tools/, fonts/ and model/ (not herramientas/, fuentes/ nor modelo/): the skills and Slate call them by path."""
+        tools_dir = self.copy_tools_into("ekia")
+        kit_root = os.path.dirname(tools_dir)
+        env = {key: value for key, value in os.environ.items() if key != "EKIA_HOME"}
+        result = subprocess.run([sys.executable, "-c", "import ff; print(ff.TOOLS_DIR); print(ff.FONTS_DIR); print(ff.MODEL_DIR)"],
+                                cwd=tools_dir, env=env, capture_output=True, text=True, check=True)
+        tools_seen, fonts_seen, model_seen = result.stdout.splitlines()
+        self.assertEqual(os.path.normcase(tools_seen), os.path.normcase(tools_dir))
+        self.assertEqual(os.path.normcase(fonts_seen), os.path.normcase(os.path.join(kit_root, "fonts")))
+        self.assertEqual(os.path.normcase(os.path.dirname(model_seen)), os.path.normcase(os.path.join(kit_root, "model")))
+
 
 def run_in_kit(tools_dir, code):
     """Runs `code` after `import ff` in a fresh interpreter from `tools_dir`; returns (exit code, stdout, stderr)."""
@@ -65,7 +77,7 @@ class KitBunTests(unittest.TestCase):
         self.workspace = tempfile.mkdtemp(prefix="ekia-ff-bun-test-")
         self.addCleanup(shutil.rmtree, self.workspace, ignore_errors=True)
         self.kit_root = os.path.join(self.workspace, "ekia")
-        self.tools_dir = os.path.join(self.kit_root, "herramientas")
+        self.tools_dir = os.path.join(self.kit_root, "tools")
         os.makedirs(self.tools_dir)
         shutil.copy(FF_SOURCE, self.tools_dir)
         self.expected_bun = (os.path.join(self.kit_root, "bun", "bun.exe") if os.name == "nt"

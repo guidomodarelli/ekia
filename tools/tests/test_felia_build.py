@@ -3,7 +3,7 @@
 The build tests run the real Vite from felia/node_modules (`bun install` in felia/, with the kit's Bun); without it they
 are skipped.
 
-Run with the kit's Python: python -m unittest discover -s herramientas/tests
+Run with the kit's Python: python -m unittest discover -s tools/tests
 """
 import os
 import shutil

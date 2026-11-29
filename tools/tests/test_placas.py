@@ -1,7 +1,7 @@
 """Tests for placas.video_frame: the frame that backs a carousel or story card («segundo» in the config).
 
 It used to live in youtube.py; it moved here when the YouTube toolkit was removed. Run with the kit's Python:
-python -m unittest discover -s herramientas/tests
+python -m unittest discover -s tools/tests
 """
 import os
 import shutil

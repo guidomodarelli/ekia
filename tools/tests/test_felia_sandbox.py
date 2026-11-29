@@ -1,6 +1,6 @@
 """Tests for felia_sandbox: deploy planning, ordering, build detection and the CLI contract without a terminal.
 
-Run with the kit's Python: python herramientas/tests/test_felia_sandbox.py
+Run with the kit's Python: python tools/tests/test_felia_sandbox.py
 """
 import os
 import socket

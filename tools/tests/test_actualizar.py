@@ -1,6 +1,6 @@
 """Tests for actualizar.is_kit_work_folder: the work folder is recognized by its AGENTS.md (CLAUDE.md only imports it).
 
-Run with the kit's Python: python -m unittest discover -s herramientas/tests
+Run with the kit's Python: python -m unittest discover -s tools/tests
 """
 import os
 import shutil

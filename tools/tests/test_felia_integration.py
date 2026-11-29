@@ -4,7 +4,7 @@ Each run copies the sources (`felia/web`) and `wrangler.toml` to a temporary fol
 folder's `dist/` and serves it on a free port (never 8795 or 8796), with its own empty storage. They need the kit's Node
 and `felia/node_modules` (`bun install` in `felia/`, with the kit's Bun); without them they are skipped and say why.
 
-Run with the kit's Python: python -m unittest discover -s herramientas/tests
+Run with the kit's Python: python -m unittest discover -s tools/tests
 """
 import concurrent.futures
 import json
