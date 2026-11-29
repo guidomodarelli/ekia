@@ -1,5 +1,5 @@
 // Menú ☰ que entra desde la izquierda, para la página de revisión (/v/<id>). Copia el de Felia nueva, con el look de esta Felia.
-// - Las secciones: Biblioteca, Enlaces, Guiones y Contenido a escala.
+// - Las secciones: Biblioteca, Guiones y Contenido a escala.
 // - Abajo, "Volver a la carpeta: <nombre>" si el video está en una carpeta.
 // - Al pie, Salir (en Felia local, sin login, no aparece).
 // Se cierra tocando afuera, con Esc o con el mismo botón. Mientras está abierto, Tab no se sale del menú
@@ -13,7 +13,6 @@
   const ICON = {
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
     vid: '<rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
-    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
     guion: '<path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v4h4M9 12h6M9 16h4"/>',
     escala: '<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><path d="M17 14v6M14 17h6"/>',
     folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
@@ -22,7 +21,6 @@
   const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
   const SECCIONES = [
     ["/", "vid", "Biblioteca"],
-    ["/enlaces", "link", "Enlaces"],
     ["/preproduccion", "guion", "Guiones"],
     ["/escala", "escala", "Contenido a escala"],
   ];

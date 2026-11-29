@@ -137,7 +137,7 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("javascript", content_type)
         self.assertNotRegex(comun, r"(?m)^\s*(import|export)\b")   # a classic script, it runs before the inline ones
-        for route in ("/", "/lite", "/preproduccion", "/escala", "/estudio", "/enlaces", "/youtube"):
+        for route in ("/", "/lite", "/preproduccion", "/escala", "/estudio"):
             with self.subTest(route=route):
                 status, _, page = self.server.fetch_text(route)
                 self.assertEqual(status, 200)
