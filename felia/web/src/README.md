@@ -28,6 +28,9 @@ Convenciones:
 - **Links**: `<Link to>` solo entre rutas de la app (TypeScript no deja otra). A una página no migrada, `<a href>`:
   recarga y el servidor sirve la vieja.
 - **Claude atento**: lo pone `AppLayout`. Una página migrada no carga `/claude-atento.js`.
+- **Varias URLs, un marco**: una página con subrutas (Lite: `/lite`, `/lite/guiones`, `/lite/v/$id`, `/lite/g/$id`) las
+  cuelga de una ruta sin `path` (`createRoute({ id: "lite", component: LiteShell })`) que pone lo que comparten. Cada
+  URL va en `app-routes.json`; la ruta sin `path` no.
 - **Tests**: `felia/tests/app/*.test.tsx` con `@solidjs/testing-library` en jsdom, contra `startFakeFelia` (un servidor
   HTTP real que contesta como `_worker.js`), nunca mockeando `fetch`, Solid ni TanStack.
 

@@ -1,7 +1,7 @@
 /**
  * Sets up «Claude atento» on a real page: the store over `fetch` (with the owner's session), the floating button once
  * the body exists, and the check that moves it up above a bar fixed at the bottom of the page (the library's bulk bar,
- * the phone's tabs and buttons in `lite.html`) so it never covers their controls, and takes a smaller size where the
+ * the phone's tabs and buttons in Felia Lite, `/lite`) so it never covers their controls, and takes a smaller size where the
  * full one would cover a control of the page.
  */
 import { type AttentiveRequest, type AttentiveStore, createAttentiveStore } from "./store";

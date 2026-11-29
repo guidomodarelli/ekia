@@ -242,7 +242,7 @@ class AttentiveVideoStateTests(unittest.TestCase):
         self.assertIn("javascript", content_type)
         self.assertNotRegex(script, r"(?m)^\s*(import|export)\b")   # classic: the inline scripts use window.feliaAttentive
         self.assertIn("feliaAttentive", script)
-        pages = {"/": None, "/lite": None, "/preproduction": None, "/scale": 'id="atento"', "/studio": None,
+        pages = {"/": None, "/preproduction": None, "/scale": 'id="atento"', "/studio": None,
                  f"/v/{vid}": 'id="atentoRv"', "/esta-pagina-no-existe": None}
         for route, old_card in pages.items():
             with self.subTest(route=route):
