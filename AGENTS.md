@@ -4,12 +4,7 @@ Reglas para los agentes (Claude, Codex) que trabajan en el kit ekia y en Felia. 
 
 ## Orquestación con subagentes
 
-Adaptado de Trama (`guidomodarelli/trama`, `AGENTS.md`).
-
-- Para cada tarea nueva del usuario, creá un subagente nuevo y delegale el trabajo, sea de análisis, búsqueda, implementación o verificación operativa.
-- Si una instrucción continúa una tarea que ya está atendiendo un subagente activo, o trata un tema parecido, pasásela a ese subagente para no duplicar el trabajo.
-- El chat principal orquesta: reparte las tareas, integra y verifica lo que devuelven los subagentes y le cuenta al usuario el estado y el resultado.
-- Los cambios chicos y puntuales (una línea, un texto, un color) los hace el chat principal directamente: delegarlos cuesta más que hacerlos. Hacerlo directo no saltea nada: corré las mismas pruebas y verificaciones que correría un subagente. Si el cambio toca comportamiento, datos o un contrato, ya no es chico y se delega.
+- La orquestación con subagentes, con la excepción de los cambios chicos, está en las reglas globales de Guido.
 
 ## Verificación visual de Felia
 
