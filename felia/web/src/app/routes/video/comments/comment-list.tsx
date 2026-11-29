@@ -1,29 +1,30 @@
 /**
  * The comments, as rows of a list (no cards): who, good or bad, when (a moment or a range, which repeats in a loop),
  * the text, whether it has a pin or drawings, its replies, and resolve, edit, reply and delete. Claude's comments carry
- * an orange mark. While the video plays, the row of what is on screen lights up and comes into view.
+ * a mark in `warning`, the color of asking Claude. While the video plays, the row of what is on screen lights up and comes into view.
  */
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { cn } from "cn";
 import { Button } from "../../../../ui/button.tsx";
 import { useConfirm } from "../../../../ui/confirm-dialog.tsx";
 import { Checkbox, Label, TextInput } from "../../../../ui/fields.tsx";
+import { StatusBadge } from "../../../../ui/status.tsx";
 import { isCommentActive } from "../drawing/drawing-layer.tsx";
 import { initials, timecode } from "../model/time.ts";
-import { INK_COLOR, type VideoComment } from "../model/video-meta.ts";
+import { NO_PERSON_COLOR, type VideoComment } from "../model/video-meta.ts";
 import { usePlayback, useReview, useReviewValue, useVideoMeta } from "../state/review-context.tsx";
 import { editComment } from "./draft-actions.ts";
 
 const isClaude = (name: string): boolean => /^claude$/i.test(name.trim());
 
-/** Good and bad, with their colors. */
+/** Good and bad, with the review status of their color (approved, rejected). */
 const VERDICT_TAGS = {
-  good: { text: "✓ BIEN", className: "bg-status-approved-soft text-status-approved-foreground" },
-  bad: { text: "✗ MAL", className: "bg-status-rejected-soft text-status-rejected-foreground" },
+  good: { text: "✓ BIEN", tone: "approved" },
+  bad: { text: "✗ MAL", tone: "rejected" },
 } as const;
 
-/** The small actions of a row: words, no box. */
-const ROW_ACTION = "cursor-pointer border-0 bg-transparent px-0 py-1 text-xs text-ink-soft hover:text-ink";
+/** Claude's comments: their mark is the token of asking Claude. */
+const CLAUDE_COLOR = "var(--warning)";
 
 /**
  * One comment.
@@ -39,7 +40,7 @@ function CommentRow({ comment, lit }: { comment: VideoComment; lit: boolean }) {
   const [replying, setReplying] = useState(false);
   const [reply, setReply] = useState("");
   const replyRef = useRef<HTMLInputElement>(null);
-  const color = comment.color || INK_COLOR;
+  const color = comment.color || NO_PERSON_COLOR;
   const when = timecode(comment.t, fps) + (comment.out != null ? ` → ${timecode(comment.out, fps)}` : "");
   const drawings = comment.draw?.length ?? 0;
   const marks = [comment.pin ? "📍 anclado" : "", drawings ? `✎ ${drawings} dibujo${drawings > 1 ? "s" : ""}` : ""]
@@ -83,13 +84,14 @@ function CommentRow({ comment, lit }: { comment: VideoComment; lit: boolean }) {
   return (
     <li
       data-comment-id={comment.id}
-      style={{ "--comment-color": claude ? "#f5a54a" : color } as CSSProperties}
+      // the author's color is data (the one the video gave them); Claude's, the token of asking Claude
+      style={{ "--comment-color": claude ? CLAUDE_COLOR : color } as CSSProperties}
       className={cn(
-        "relative border-b border-line-soft py-3.5 pr-3 pl-4 text-sm leading-normal transition-colors duration-150",
+        "relative border-b py-3.5 pr-3 pl-4 text-sm leading-normal transition-colors duration-150",
         // the comment on screen (or chosen): a line in its author's color on the left and a faint tint
         "before:absolute before:top-2.5 before:bottom-2.5 before:left-0 before:w-[3px] before:rounded-[3px] before:content-['']",
         (lit || claude) && "before:bg-(--comment-color)",
-        lit && "bg-[color-mix(in_srgb,var(--comment-color)_7%,transparent)]",
+        lit && "bg-muted",
       )}
       onClick={(event) => {
         const target = event.target as HTMLElement;
@@ -98,48 +100,41 @@ function CommentRow({ comment, lit }: { comment: VideoComment; lit: boolean }) {
     >
       <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1.5", faded)}>
         <span
-          className="flex size-6 flex-none items-center justify-center rounded-full text-[10px] font-semibold text-white"
+          className="flex size-6 flex-none items-center justify-center rounded-full text-[10px] font-semibold text-background"
           style={{ background: color }}
           aria-hidden="true"
         >
           {initials(comment.name)}
         </span>
-        <b className={cn("min-w-0 font-semibold [overflow-wrap:anywhere]", claude && "text-[#b4541a]")}>
+        <b className={cn("min-w-0 font-semibold [overflow-wrap:anywhere]", claude && "text-warning-foreground")}>
           {comment.name}
         </b>
         {comment.verdict ? (
-          <span
-            className={cn(
-              "inline-block rounded-[5px] px-1.5 py-px text-[10px] font-semibold tracking-[0.04em]",
-              VERDICT_TAGS[comment.verdict].className,
-            )}
-          >
-            {VERDICT_TAGS[comment.verdict].text}
-          </span>
+          <StatusBadge tone={VERDICT_TAGS[comment.verdict].tone}>{VERDICT_TAGS[comment.verdict].text}</StatusBadge>
         ) : null}
         <span className="ml-auto flex items-center gap-1.5">
           {comment.out != null ? (
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="xs"
               title="Repetir este rango en loop"
-              className="cursor-pointer rounded border border-line bg-transparent px-1.5 py-0.5 text-[11px] whitespace-nowrap text-ink-soft hover:border-brand hover:text-brand"
               onClick={(event) => {
                 event.stopPropagation();
                 review.startLoop(comment.t, comment.out ?? comment.t);
               }}
             >
               ↻ Repetir
-            </button>
+            </Button>
           ) : null}
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="xs"
             aria-label={`Ir a ${when}`}
-            className="cursor-pointer rounded border-0 px-1.5 py-0.5 text-[11px] whitespace-nowrap tabular-nums"
-            style={{ color, background: `color-mix(in srgb, ${color} 13%, transparent)` }}
+            className="tabular-nums"
             onClick={() => review.goToComment(comment)}
           >
             {when}
-          </button>
+          </Button>
         </span>
       </div>
       <p data-comment-text className={cn("mt-2 mb-0 whitespace-pre-wrap [overflow-wrap:anywhere]", faded)}>
@@ -147,53 +142,44 @@ function CommentRow({ comment, lit }: { comment: VideoComment; lit: boolean }) {
         {comment.edited ? " (editado)" : ""}
       </p>
       {marks ? (
-        <p className={cn("mt-1 mb-0 text-[10px] tracking-[0.05em] text-ink-mute uppercase", faded)}>{marks}</p>
+        <p className={cn("mt-1 mb-0 text-[10px] tracking-[0.05em] text-muted-foreground uppercase", faded)}>{marks}</p>
       ) : null}
       {comment.replies?.length ? (
         <ul
           aria-label={`Respuestas a ${comment.name}`}
-          className={cn("mt-2 mb-0 flex list-none flex-col gap-1.5 border-l border-line py-0 pr-0 pl-3", faded)}
+          className={cn("mt-2 mb-0 flex list-none flex-col gap-1.5 border-l py-0 pr-0 pl-3", faded)}
         >
           {comment.replies.map((item, index) => (
             // a reply has no id: its place under the comment is what it is (new ones go at the end)
             // oxlint-disable-next-line react/no-array-index-key
             <li key={index} className="text-[12.5px] leading-normal [overflow-wrap:anywhere]">
-              <b style={{ color: meta.colors?.[item.name.trim().toLowerCase()] ?? INK_COLOR }}>{item.name}</b>{" "}
+              <b style={{ color: meta.colors?.[item.name.trim().toLowerCase()] ?? NO_PERSON_COLOR }}>{item.name}</b>{" "}
               <span>{item.text}</span>
             </li>
           ))}
         </ul>
       ) : null}
-      <div className="mt-2 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-ink-soft">
+      <div className="mt-2 flex flex-wrap items-center gap-x-1 gap-y-1 text-xs text-muted-foreground">
         <span className="mr-auto flex items-center gap-1.5">
           <Checkbox id={resolvedId} checked={!!comment.resolved} onCheckedChange={resolve} />
-          <Label htmlFor={resolvedId} className="cursor-pointer text-xs font-normal text-ink-soft">
+          <Label htmlFor={resolvedId} className="cursor-pointer text-xs font-normal text-muted-foreground">
             Resuelto
           </Label>
         </span>
         {canComment ? (
           <>
-            <button type="button" className={ROW_ACTION} onClick={() => editComment(review, comment)}>
+            <Button variant="ghost" size="xs" onClick={() => editComment(review, comment)}>
               Editar
-            </button>
-            <button
-              type="button"
-              className={ROW_ACTION}
-              aria-expanded={replying}
-              onClick={() => setReplying(!replying)}
-            >
+            </Button>
+            <Button variant="ghost" size="xs" aria-expanded={replying} onClick={() => setReplying(!replying)}>
               Responder
-            </button>
+            </Button>
           </>
         ) : null}
         {review.isOwner ? (
-          <button
-            type="button"
-            className={cn(ROW_ACTION, "text-ink-mute hover:text-record")}
-            onClick={() => void remove()}
-          >
+          <Button variant="ghost" size="xs" onClick={() => void remove()}>
             Borrar
-          </button>
+          </Button>
         ) : null}
       </div>
       {replying ? (
@@ -206,7 +192,7 @@ function CommentRow({ comment, lit }: { comment: VideoComment; lit: boolean }) {
         >
           <TextInput
             ref={replyRef}
-            className="h-8 min-w-0 flex-1 text-[13px]"
+            className="min-w-0 flex-1"
             placeholder="Tu respuesta…"
             aria-label={`Tu respuesta a ${comment.name}`}
             value={reply}
@@ -262,7 +248,7 @@ export function CommentList() {
 
   if (!comments.length)
     return (
-      <p className="m-0 px-1 py-6 text-sm leading-normal text-ink-mute">
+      <p className="m-0 px-1 py-6 text-sm leading-normal text-muted-foreground">
         Todavía no hay comentarios. Pausá, dibujá sobre el video y escribí.
       </p>
     );

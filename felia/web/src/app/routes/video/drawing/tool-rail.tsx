@@ -3,8 +3,9 @@
  * drawing and pin, and the keyboard help. A column on the computer, a row under the video on the phone.
  */
 import type { ReactNode, Ref } from "react";
-import { cn } from "cn";
 import { IconButton } from "../../../../ui/button.tsx";
+import { Separator } from "../../../../ui/feedback.tsx";
+import { IconToggle } from "../../../../ui/toggle.tsx";
 import type { Coach } from "../help/coach.tsx";
 import { useCoach } from "../help/coach.tsx";
 import type { DrawingTool } from "../model/shortcuts.ts";
@@ -33,10 +34,6 @@ const TOOLS: readonly { tool: DrawingTool; key: string; label: string; icon: Rea
   { tool: "text", key: "T", label: "Texto (T)", icon: <path d="M5 6h14M12 6v13" /> },
 ];
 
-/** The rail's square buttons: white with Felia's line, black while the tool is in hand. */
-const RAIL_BUTTON =
-  "relative size-10 rounded-[10px] border-line bg-white text-ink hover:border-ink hover:bg-white aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper [&_svg]:size-[19px]";
-
 function RailIcon({ children }: { children: ReactNode }) {
   return (
     <svg
@@ -53,9 +50,14 @@ function RailIcon({ children }: { children: ReactNode }) {
   );
 }
 
-/** A thin line between the rail's groups. */
+/** A thin line between the rail's groups: across the row on the phone, under the column on the computer. */
 function RailSeparator() {
-  return <span className="mx-0.5 h-[26px] w-px bg-line lg:mx-0 lg:my-0.5 lg:h-px lg:w-[26px]" />;
+  return (
+    <>
+      <Separator orientation="vertical" className="mx-0.5 lg:hidden" />
+      <Separator className="my-0.5 hidden lg:block" />
+    </>
+  );
 }
 
 /**
@@ -101,14 +103,15 @@ export function ToolRail({ onHelp, ref }: { onHelp: () => void; ref?: Ref<HTMLEl
       className="flex flex-wrap items-center gap-1.5 lg:flex-col lg:flex-nowrap lg:pt-0.5"
     >
       {TOOLS.map((item) => (
-        <IconButton
+        <IconToggle
           key={item.tool}
           variant="outline"
+          size="lg"
           label={item.label}
           tooltipSide={tooltipSide}
-          aria-pressed={tool === item.tool}
-          className={RAIL_BUTTON}
-          onClick={() => takeTool(review, coach, item.tool)}
+          pressed={tool === item.tool}
+          onPressedChange={() => takeTool(review, coach, item.tool)}
+          className="relative"
           icon={
             <>
               <RailIcon>{item.icon}</RailIcon>
@@ -119,26 +122,23 @@ export function ToolRail({ onHelp, ref }: { onHelp: () => void; ref?: Ref<HTMLEl
       ))}
       <RailSeparator />
       {DRAW_COLORS.map((swatch) => (
-        <button
+        <IconToggle
           key={swatch.color}
-          type="button"
-          title={swatch.name}
-          aria-label={`Dibujar en ${swatch.name.toLowerCase()}`}
-          aria-pressed={drawColor === swatch.color}
-          style={{ background: swatch.color }}
-          className={cn(
-            "size-6 cursor-pointer rounded-full border-2 border-solid border-white p-0 shadow-[0_0_0_1px_var(--line)] transition-transform duration-100 hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:transition-none",
-            drawColor === swatch.color && "shadow-[0_0_0_2px_var(--ink)]",
-          )}
-          onClick={() => review.setDrawColor(swatch.color)}
+          size="lg"
+          label={`Dibujar en ${swatch.name.toLowerCase()}`}
+          tooltipSide={tooltipSide}
+          pressed={drawColor === swatch.color}
+          onPressedChange={() => review.setDrawColor(swatch.color)}
+          // the drawing's color is data (it is saved in the stroke and painted over the video)
+          icon={<span className="block size-5 rounded-full" style={{ background: swatch.color }} />}
         />
       ))}
       <RailSeparator />
       <IconButton
         variant="outline"
+        size="icon-lg"
         label="Deshacer (⌘Z)"
         tooltipSide={tooltipSide}
-        className={RAIL_BUTTON}
         onClick={() => undoDraft(review)}
         icon={
           <RailIcon>
@@ -149,9 +149,9 @@ export function ToolRail({ onHelp, ref }: { onHelp: () => void; ref?: Ref<HTMLEl
       />
       <IconButton
         variant="outline"
+        size="icon-lg"
         label="Borrar dibujo y ancla"
         tooltipSide={tooltipSide}
-        className={RAIL_BUTTON}
         onClick={() => review.updateDraft({ draw: [], pin: null })}
         icon={
           <RailIcon>
@@ -161,9 +161,9 @@ export function ToolRail({ onHelp, ref }: { onHelp: () => void; ref?: Ref<HTMLEl
       />
       <IconButton
         variant="outline"
+        size="icon-lg"
         label="Atajos de teclado (?)"
         tooltipSide={tooltipSide}
-        className={cn(RAIL_BUTTON, "text-[15px] font-semibold")}
         onClick={onHelp}
         icon="?"
       />

@@ -8,6 +8,7 @@ import { Mic } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "../../../../ui/button.tsx";
 import { AutoGrowTextarea, TextInput } from "../../../../ui/fields.tsx";
+import { Toggle } from "../../../../ui/toggle.tsx";
 import { useDictation } from "../../../lib/use-dictation.ts";
 import type { DictationTarget } from "../../../lib/dictation.ts";
 import { useCoach } from "../help/coach.tsx";
@@ -27,9 +28,6 @@ const HINTS = {
   holding: "● Escuchando… soltá ⌃ Control para terminar",
   transcribing: "Transcribiendo…",
 } as const;
-
-/** «Esto está» and the range's small buttons. */
-const CHIP = "cursor-pointer border border-solid border-line text-xs";
 
 /**
  * The moment the comment goes to: its in, or where the video is (it changes on every frame while it plays, so it
@@ -160,21 +158,21 @@ export function Composer() {
   return (
     <div
       ref={boxRef}
-      className="flex flex-none flex-col gap-2 border-t border-line pt-3.5 pb-1"
+      className="flex flex-none flex-col gap-2 border-t pt-3.5 pb-1"
       onFocus={() => setFocused(true)}
       onBlur={() => setTimeout(() => setFocused(!!boxRef.current?.contains(document.activeElement)), FOLD_DELAY_MS)}
     >
       {review.isOwner && !settings.com ? (
-        <p className="m-0 mb-0.5 text-[11px] font-medium text-ink-mute">Cerrados para los demás · vos sí podés</p>
+        <p className="m-0 mb-0.5 text-xs font-medium text-muted-foreground">Cerrados para los demás · vos sí podés</p>
       ) : null}
       <div className="flex items-center gap-2">
+        {/* the person's color is data (the one the video gives them) */}
         <span
           className="size-3 flex-none rounded-full"
           style={{ background: colorForName(meta, name, review.ownerName) }}
           aria-hidden="true"
         />
         <TextInput
-          className="h-9"
           placeholder="Tu nombre"
           aria-label="Tu nombre"
           value={name}
@@ -185,7 +183,7 @@ export function Composer() {
         <AutoGrowTextarea
           ref={textRef}
           // it grows with the text up to a third of the screen (then it scrolls), never shorter than three lines
-          className="block min-h-[82px] max-h-[33svh] w-full pr-11 text-sm"
+          className="block min-h-[82px] max-h-[33svh] w-full pr-11"
           rows={3}
           placeholder="Escribí o dictá con ⌃ Control… (podés dibujar sobre el video)"
           aria-label="Comentario"
@@ -197,16 +195,16 @@ export function Composer() {
           }}
         />
         <Button
-          variant="outline"
+          // recording, ReUI's destructive button (the red of recording) with its glow
+          variant={dictation.recording ? "destructive" : "outline"}
           ref={micRef}
           size="icon-sm"
           aria-label="Dictar"
           aria-pressed={dictation.recording}
           title="Dictar (tocá ⌃ Control, o mantenela apretada mientras hablás)"
           className={cn(
-            "absolute right-2 bottom-2 [&_svg]:size-4",
-            dictation.recording &&
-              "animate-recording-glow border-record bg-record text-white hover:border-record hover:bg-record motion-reduce:animate-none",
+            "absolute right-2 bottom-2",
+            dictation.recording && "animate-recording-glow motion-reduce:animate-none",
           )}
           onClick={() => {
             // the first time, the tip explains how to dictate instead of starting
@@ -217,94 +215,71 @@ export function Composer() {
         </Button>
       </div>
       {dictation.hint ? (
-        <p role="status" className="m-0 text-[11px] text-record">
+        <p role="status" className="m-0 text-xs text-destructive">
           {HINTS[dictation.hint]}
         </p>
       ) : null}
       <div className={cn("flex flex-wrap items-center gap-1.5", !inUse && "hidden")}>
-        <span className="text-xs font-medium text-ink-soft">Esto está</span>
-        <button
-          type="button"
-          aria-pressed={draft.verdict === "good"}
-          className={cn(
-            CHIP,
-            "rounded-full bg-white px-2.5 py-[3px] font-medium",
-            draft.verdict === "good" &&
-              "border-status-approved bg-status-approved-soft text-status-approved-foreground",
-          )}
-          onClick={() => setVerdict("good")}
+        <span className="text-xs font-medium text-muted-foreground">Esto está</span>
+        {/* pressed, the word takes the color of its review status (approved, rejected) */}
+        <Toggle
+          variant="outline"
+          size="sm"
+          pressed={draft.verdict === "good"}
+          onPressedChange={() => setVerdict("good")}
+          className="aria-pressed:text-success-foreground"
         >
           ✓ Bien
-        </button>
-        <button
-          type="button"
-          aria-pressed={draft.verdict === "bad"}
-          className={cn(
-            CHIP,
-            "rounded-full bg-white px-2.5 py-[3px] font-medium",
-            draft.verdict === "bad" && "border-status-rejected bg-status-rejected-soft text-status-rejected-foreground",
-          )}
-          onClick={() => setVerdict("bad")}
+        </Toggle>
+        <Toggle
+          variant="outline"
+          size="sm"
+          pressed={draft.verdict === "bad"}
+          onPressedChange={() => setVerdict("bad")}
+          className="aria-pressed:text-destructive"
         >
           ✗ Mal
-        </button>
-        <span className="ml-auto text-[10px] text-ink-mute">opcional</span>
+        </Toggle>
+        <span className="ml-auto text-xs text-muted-foreground">opcional</span>
       </div>
       <div className={cn("flex flex-wrap items-center gap-1.5", !inUse && "hidden")}>
-        <button
-          type="button"
-          aria-pressed={draft.tin != null}
-          className={cn(
-            CHIP,
-            "rounded-md bg-paper px-2 py-1 text-ink-mute",
-            draft.tin != null && "animate-range-glow border-brand bg-brand text-white motion-reduce:animate-none",
-          )}
-          onClick={() => markIn(review)}
+        {/* a set point glows in the violet (the shared `animate-range-glow`) */}
+        <Toggle
+          variant="outline"
+          size="sm"
+          pressed={draft.tin != null}
+          onPressedChange={() => markIn(review)}
+          className={cn(draft.tin != null && "animate-range-glow motion-reduce:animate-none")}
         >
           Entrada (Q)
-        </button>
-        <button
-          type="button"
-          aria-pressed={draft.tout != null}
-          className={cn(
-            CHIP,
-            "rounded-md bg-paper px-2 py-1 text-ink-mute",
-            draft.tout != null && "animate-range-glow border-brand bg-brand text-white motion-reduce:animate-none",
-          )}
-          onClick={() => markOut(review)}
+        </Toggle>
+        <Toggle
+          variant="outline"
+          size="sm"
+          pressed={draft.tout != null}
+          onPressedChange={() => markOut(review)}
+          className={cn(draft.tout != null && "animate-range-glow motion-reduce:animate-none")}
         >
           Salida (E)
-        </button>
-        <button
-          type="button"
-          className="cursor-pointer border-0 bg-transparent px-2 py-1 text-xs text-ink-soft"
-          onClick={() => clearRange(review)}
-        >
+        </Toggle>
+        <Button variant="ghost" size="sm" onClick={() => clearRange(review)}>
           Quitar rango
-        </button>
+        </Button>
         {draft.tin != null && draft.tout != null ? (
-          <button
-            type="button"
-            className="cursor-pointer border-0 bg-transparent px-2 py-1 text-xs text-brand"
-            onClick={() => review.startLoop(draft.tin ?? 0, draft.tout ?? 0)}
-          >
+          <Button variant="link" size="sm" onClick={() => review.startLoop(draft.tin ?? 0, draft.tout ?? 0)}>
             ↻ Repetir rango
-          </button>
+          </Button>
         ) : null}
-        <span className="ml-auto text-[11px] text-ink-soft tabular-nums">{range}</span>
+        <span className="ml-auto text-xs text-muted-foreground tabular-nums">{range}</span>
       </div>
       <Button variant="default" className="w-full" onClick={() => void send()}>
         {editing ? "Guardar cambios en " : "Comentar en "}
         <CommentMoment tin={draft.tin} />
       </Button>
       {editing ? (
-        <button
-          type="button"
-          className="cursor-pointer border-0 bg-transparent p-1 text-xs text-ink-soft"
-          onClick={() => review.resetDraft()}
-        >
+        <Button variant="ghost" size="sm" onClick={() => review.resetDraft()}>
           Cancelar edición
-        </button>
+        </Button>
       ) : null}
     </div>
   );

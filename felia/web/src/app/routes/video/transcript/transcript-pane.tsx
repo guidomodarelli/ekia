@@ -10,6 +10,7 @@ import { cn } from "cn";
 import { videoMetaKey } from "../../../api/queries/video.ts";
 import { reasonForPerson } from "../../../components/api-error-notice.tsx";
 import { Button } from "../../../../ui/button.tsx";
+import { Spinner } from "../../../../ui/feedback.tsx";
 import { currentSentenceIndex, sentencesOf, type TranscriptSentence } from "../model/sentences.ts";
 import { clockTime } from "../model/time.ts";
 import { usePlayback, useReview, useVideoMeta } from "../state/review-context.tsx";
@@ -18,7 +19,7 @@ import { usePlayback, useReview, useVideoMeta } from "../state/review-context.ts
 const TRANSCRIBING_POLL_MS = 4000;
 
 /** A line of the pane that says how the transcript is. */
-const NOTE = "m-0 flex items-center gap-2 px-3 py-4 text-sm text-ink-mute";
+const NOTE = "m-0 flex items-center gap-2 px-3 py-4 text-sm text-muted-foreground";
 
 /**
  * The sentences, the one being said lit up and in view.
@@ -54,7 +55,7 @@ function Sentences({ sentences, active }: { sentences: TranscriptSentence[]; act
   return (
     <div
       ref={boxRef}
-      className="min-h-[120px] flex-1 overflow-y-auto py-1.5 text-[14.5px] leading-[1.55]"
+      className="min-h-[120px] flex-1 overflow-y-auto py-1.5"
       onMouseEnter={() => {
         hoveringRef.current = true;
       }}
@@ -63,25 +64,28 @@ function Sentences({ sentences, active }: { sentences: TranscriptSentence[]; act
       }}
     >
       {sentences.map((sentence, index) => (
-        <button
+        <Button
           // a sentence is its place in the transcript
           // oxlint-disable-next-line react/no-array-index-key
           key={index}
-          type="button"
+          variant="ghost"
           data-sentence={index}
           aria-current={index === current ? "true" : undefined}
+          // a row of text: as tall as its sentence, which wraps; the one being said, ReUI's primary tint
           className={cn(
-            "flex w-full cursor-pointer gap-4 rounded-md border-0 bg-transparent px-3 py-2 text-left text-inherit transition-colors duration-150 hover:bg-paper",
-            index === current && "bg-brand-soft hover:bg-brand-soft",
+            "h-auto w-full items-start justify-start gap-4 py-2 text-left leading-normal font-normal whitespace-normal",
+            index === current && "bg-primary/10 hover:bg-primary/10",
           )}
           onClick={() => {
             review.playback.seek(sentence.start);
             review.playback.play();
           }}
         >
-          <span className="w-10 flex-none pt-0.5 text-xs text-ink-mute tabular-nums">{clockTime(sentence.start)}</span>
-          <span>{sentence.text}</span>
-        </button>
+          <span className="w-10 flex-none pt-0.5 text-xs text-muted-foreground tabular-nums">
+            {clockTime(sentence.start)}
+          </span>
+          <span className="[overflow-wrap:anywhere]">{sentence.text}</span>
+        </Button>
       ))}
     </div>
   );
@@ -144,8 +148,8 @@ export function TranscriptPane({ active }: { active: boolean }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-12 flex-wrap items-center gap-2 border-b border-line-soft py-2">
-        <span className="min-w-0 flex-1 text-[11px] text-ink-mute">Tocá una frase para ir a ese momento</span>
+      <div className="flex min-h-12 flex-wrap items-center gap-2 border-b py-2">
+        <span className="min-w-0 flex-1 text-xs text-muted-foreground">Tocá una frase para ir a ese momento</span>
         {review.isOwner && !review.isLocal && (!transcript || transcript.status === "error") ? (
           <Button variant="outline" size="sm" onClick={() => void transcribe()}>
             Transcribir
@@ -163,14 +167,11 @@ export function TranscriptPane({ active }: { active: boolean }) {
         <div className="min-h-[120px] flex-1 overflow-y-auto py-1.5">
           {working ? (
             <p className={NOTE}>
-              <span
-                className="size-2 animate-pulse rounded-full bg-brand motion-reduce:animate-none"
-                aria-hidden="true"
-              />
+              <Spinner aria-hidden="true" role="presentation" className="text-primary" />
               Transcribiendo… aparece acá sola en unos segundos.
             </p>
           ) : (
-            <p className={cn(NOTE, transcript?.status === "error" && "text-record")}>{note}</p>
+            <p className={cn(NOTE, transcript?.status === "error" && "text-destructive")}>{note}</p>
           )}
         </div>
       )}

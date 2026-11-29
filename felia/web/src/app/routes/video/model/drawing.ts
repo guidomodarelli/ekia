@@ -84,6 +84,8 @@ export function shapeParts(shape: DrawShape, width: number, height: number): Sha
           "font-size": fontSize,
           "font-weight": "700",
           "font-family": DRAWING_FONT,
+          // part of the drawing over the video (the Studio paints the same shapes), not the page's look: a black outline
+          // keeps the text readable on any frame, whatever the theme (an SVG attribute takes no token)
           stroke: "#000",
           "stroke-width": fontSize * 0.08,
           "paint-order": "stroke",

@@ -11,6 +11,9 @@ import { cn } from "cn";
 import { canAskAttentive } from "../../../comun/attentive-status.ts";
 import { useAttentiveStore } from "../../components/claude-attentive-dock.tsx";
 import { SidebarPanelLayout } from "../../components/sidebar-layout.tsx";
+import { Badge } from "../../../ui/badge.tsx";
+import { Button } from "../../../ui/button.tsx";
+import { Notice } from "../../../ui/notice.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../ui/tabs.tsx";
 import { ClaudePanel } from "./claude/claude-panel.tsx";
 import { CommentList } from "./comments/comment-list.tsx";
@@ -23,7 +26,7 @@ import { CoachProvider, useCoach, type Coach } from "./help/coach.tsx";
 import { ShortcutsDialog } from "./help/shortcuts-dialog.tsx";
 import { shortcutFor } from "./model/shortcuts.ts";
 import { timecode } from "./model/time.ts";
-import { INK_COLOR, colorForName } from "./model/video-meta.ts";
+import { NO_PERSON_COLOR, colorForName } from "./model/video-meta.ts";
 import { VideoPlayer } from "./player/video-player.tsx";
 import { SettingsPane } from "./settings/settings-pane.tsx";
 import type { PanelTab, Review } from "./state/review.ts";
@@ -57,28 +60,23 @@ function PeopleLegend() {
   if (people.length < 2) return null;
   const colorOf = (person: string): string =>
     meta.colors?.[person.trim().toLowerCase()] ??
-    (person === me ? colorForName(meta, person, review.ownerName) : INK_COLOR);
+    (person === me ? colorForName(meta, person, review.ownerName) : NO_PERSON_COLOR);
   return (
-    <div
-      role="group"
-      aria-label="Personas"
-      className="mb-[5px] flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] font-medium text-muted-foreground"
-    >
+    <div role="group" aria-label="Personas" className="mb-1 flex flex-wrap justify-center gap-x-1 gap-y-0.5">
       {people.map((person) => (
-        <button
+        <Button
           key={person}
-          type="button"
+          variant="ghost"
+          size="xs"
           aria-pressed={!hiddenPeople.has(person)}
           title={`Mostrar u ocultar los comentarios de ${person}`}
-          className={cn(
-            "flex cursor-pointer items-center gap-[5px] border-0 bg-transparent p-0 text-inherit opacity-90",
-            hiddenPeople.has(person) && "opacity-35",
-          )}
+          className={cn("text-muted-foreground", hiddenPeople.has(person) && "opacity-50")}
           onClick={() => review.togglePerson(person)}
         >
+          {/* the person's color is data (the one the video gave them) */}
           <i className="inline-block size-2 rounded-full" style={{ background: colorOf(person) }} aria-hidden="true" />
           <span>{person}</span>
-        </button>
+        </Button>
       ))}
     </div>
   );
@@ -95,26 +93,31 @@ function LoopLine() {
   const loop = useReviewValue((state) => state.loop);
   if (!loop) return null;
   return (
-    <div role="status" className="mt-2 flex w-full items-center gap-3 rounded-md bg-brand px-3 py-2 text-sm text-white">
-      <span aria-hidden="true">↻</span>
-      <span>
-        Repitiendo{" "}
-        <b className="tabular-nums">
-          {timecode(loop.from, fps)} → {timecode(loop.to, fps)}
-        </b>{" "}
-        en loop
-      </span>
-      <button
-        type="button"
-        className="ml-auto cursor-pointer rounded border-0 bg-white/20 px-2.5 py-1 text-xs font-medium text-white hover:bg-white/30"
-        onClick={() => {
-          review.stopLoop();
-          review.playback.pause();
-        }}
-      >
-        Detener
-      </button>
-    </div>
+    <Notice
+      title={
+        <>
+          <span aria-hidden="true">↻ </span>
+          Repitiendo{" "}
+          <b className="tabular-nums">
+            {timecode(loop.from, fps)} → {timecode(loop.to, fps)}
+          </b>{" "}
+          en loop
+        </>
+      }
+      action={
+        <Button
+          variant="outline"
+          size="xs"
+          onClick={() => {
+            review.stopLoop();
+            review.playback.pause();
+          }}
+        >
+          Detener
+        </Button>
+      }
+      className="mt-2 mb-0 w-full"
+    />
   );
 }
 
@@ -146,7 +149,7 @@ function PanelTabs() {
   let current = tab;
   if (tab === "transcript" && !transcriptVisible) current = "comments";
   if (tab === "settings" && !review.isOwner) current = "comments";
-  const tabClass = "h-auto gap-[7px] px-3 py-2.5 font-medium whitespace-nowrap";
+  const tabClass = "whitespace-nowrap";
 
   return (
     <Tabs
@@ -158,27 +161,24 @@ function PanelTabs() {
         <TabsTrigger value="comments" className={tabClass}>
           Comentarios
           {count ? (
-            <span className="rounded-full bg-line-soft px-[7px] py-px text-[11px] font-medium text-ink-soft">
+            <Badge variant="secondary" radius="full">
               {count}
-            </span>
+            </Badge>
           ) : null}
         </TabsTrigger>
         {transcriptVisible ? (
           <TabsTrigger value="transcript" className={tabClass}>
             Transcripción
             {review.isOwner && !settings.tx ? (
-              <span
-                title="Oculta para los demás"
-                className="rounded-[5px] bg-line-soft px-1.5 py-px text-[10px] font-medium text-ink-mute"
-              >
+              <Badge variant="secondary" title="Oculta para los demás">
                 oculta
-              </span>
+              </Badge>
             ) : null}
           </TabsTrigger>
         ) : null}
         {review.isOwner ? (
-          <TabsTrigger value="settings" aria-label="Ajustes" title="Ajustes" className={cn(tabClass, "ml-auto px-2")}>
-            <Settings aria-hidden="true" className="size-[18px]" />
+          <TabsTrigger value="settings" aria-label="Ajustes" title="Ajustes" className={cn(tabClass, "ml-auto")}>
+            <Settings aria-hidden="true" />
           </TabsTrigger>
         ) : null}
       </TabsList>
@@ -189,7 +189,7 @@ function PanelTabs() {
         {canComment ? (
           <Composer />
         ) : (
-          <p className="m-0 flex-none border-t border-line py-[22px] text-center text-sm text-ink-mute">
+          <p className="m-0 flex-none border-t py-5 text-center text-sm text-muted-foreground">
             Los comentarios están cerrados
           </p>
         )}
@@ -372,14 +372,14 @@ function PageBody() {
           </div>
           <LoopLine />
           {canComment ? (
-            <p className="mx-0 mt-1.5 mb-0 hidden self-stretch px-2 text-center text-[11px] leading-4 text-balance text-ink-mute md:block">
+            <p className="mx-0 mt-1.5 mb-0 hidden self-stretch px-2 text-center text-xs text-balance text-muted-foreground md:block">
               <span className="whitespace-nowrap">Q entrada</span> · <span className="whitespace-nowrap">E salida</span>{" "}
               · <span className="whitespace-nowrap">W bien/mal</span> · <span className="whitespace-nowrap">A S D</span>{" "}
               · <span className="whitespace-nowrap">? atajos</span>
             </p>
           ) : null}
         </div>
-        <aside className="order-3 mt-6 flex min-w-0 flex-col border-t border-line pt-5 lg:col-3 lg:row-[1/3] lg:mt-0 lg:min-h-0 lg:border-t-0 lg:border-l lg:pt-0.5 lg:pl-[22px]">
+        <aside className="order-3 mt-6 flex min-w-0 flex-col border-t pt-5 lg:col-3 lg:row-[1/3] lg:mt-0 lg:min-h-0 lg:border-t-0 lg:border-l lg:pt-0.5 lg:pl-[22px]">
           {review.isOwner ? <ClaudePanel navigation={navigation} ref={claudePanelRef} /> : null}
           <PanelTabs />
         </aside>

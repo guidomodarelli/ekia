@@ -24,7 +24,7 @@ const SHARE_SETTINGS: readonly { key: keyof ShareSettings; label: string; off: s
 ];
 
 /** The small headings of the tab. */
-const SECTION_LABEL = "m-0 text-xs font-semibold tracking-[0.04em] text-ink-mute uppercase";
+const SECTION_LABEL = "m-0 text-xs font-medium text-muted-foreground";
 
 /**
  * The pane.
@@ -66,12 +66,12 @@ export function SettingsPane() {
     <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pt-[18px] pb-6">
       <p className={SECTION_LABEL}>Para los demás</p>
       {SHARE_SETTINGS.map((setting) => (
-        <div key={setting.key} className="border-b border-line-soft py-[15px]">
+        <div key={setting.key} className="border-b py-3.5">
           <Switch
             label={setting.label}
             checked={settings[setting.key]}
             onCheckedChange={(checked) => void changeSetting(setting, checked)}
-            className="flex w-full flex-row-reverse justify-between text-[14.5px] font-normal"
+            className="flex w-full flex-row-reverse justify-between font-normal"
           />
         </div>
       ))}
@@ -79,7 +79,7 @@ export function SettingsPane() {
       <p className={SECTION_LABEL}>Biblioteca</p>
       <div className="mt-3.5 flex flex-col gap-3.5">
         <label className="flex items-center gap-3">
-          <span className="w-[58px] flex-none text-[13px] font-medium text-ink-soft">Carpeta</span>
+          <span className="w-[58px] flex-none text-sm font-medium text-muted-foreground">Carpeta</span>
           <SelectField
             className="min-w-0 flex-1 [&>select]:w-full"
             value={meta.folder ?? ""}
@@ -90,7 +90,7 @@ export function SettingsPane() {
             ]}
           />
         </label>
-        <Button variant="outline" onClick={() => void togglePinned()} className="rounded-[10px]">
+        <Button variant="outline" onClick={() => void togglePinned()}>
           {meta.pinnedAt ? "Desfijar" : "Fijar arriba"}
         </Button>
       </div>

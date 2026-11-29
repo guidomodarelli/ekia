@@ -1,8 +1,10 @@
 /**
  * First-time tips, like Loom's: a bubble that points at ONE thing, a short title and one line, one button. Each one
- * shows once (remembered in this browser) and never two at a time. A floating surface over a dimmed page.
+ * shows once (remembered in this browser) and never two at a time. A floating surface over a dimmed page: ReUI's
+ * popover on its dark tokens (the `dark` class), so it stands out from the light page.
  */
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Button } from "../../../../ui/button.tsx";
 import { createStore } from "../state/store.ts";
 import { useStoreValue } from "../state/use-store-value.ts";
 
@@ -182,28 +184,24 @@ function CoachBubble({ tip, onClose }: { tip: CoachTip; onClose: () => void }) {
       <div className="fixed inset-0 z-(--layer-modal)" onClick={onClose} />
       <div
         ref={ringRef}
-        className="pointer-events-none fixed z-(--layer-modal) rounded-2xl shadow-[0_0_0_3px_var(--paper),0_0_0_9999px_rgba(18,18,21,0.42)] transition-[left,top,width,height] duration-200 motion-reduce:transition-none"
+        // a ring of the page's background around what it points at, and the rest of the page dimmed with the text's color
+        className="pointer-events-none fixed z-(--layer-modal) rounded-xl shadow-[0_0_0_3px_var(--background),0_0_0_9999px_color-mix(in_oklch,var(--foreground)_40%,transparent)] transition-[left,top,width,height] duration-200 motion-reduce:transition-none"
       />
       <div
         ref={bubbleRef}
         role="dialog"
         aria-modal="false"
         aria-labelledby="video-coach-title"
-        className="fixed z-(--layer-modal) w-[min(300px,calc(100vw-32px))] animate-in rounded-[20px] bg-ink px-7 pt-[30px] pb-[26px] text-paper shadow-[0_24px_60px_rgba(0,0,0,0.35)] duration-200 fade-in-0 slide-in-from-bottom-1.5 motion-reduce:animate-none"
+        className="dark fixed z-(--layer-modal) w-[min(300px,calc(100vw-32px))] animate-in rounded-xl bg-popover p-5 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-200 fade-in-0 slide-in-from-bottom-1.5 motion-reduce:animate-none"
       >
-        <i ref={arrowRef} className="absolute size-3.5 rotate-45 rounded-[3px] bg-ink" />
-        <h2 id="video-coach-title" className="m-0 text-[29px] leading-[1.15] font-normal tracking-[-0.01em]">
+        <i ref={arrowRef} className="absolute size-3.5 rotate-45 rounded-[3px] bg-popover" />
+        <h2 id="video-coach-title" className="m-0 font-serif text-[29px] leading-[1.15]">
           {tip.title}
         </h2>
-        {tip.text ? <p className="mt-3 mb-0 text-[15px] leading-normal text-paper/72">{tip.text}</p> : null}
-        <button
-          ref={okRef}
-          type="button"
-          className="mt-7 block h-[46px] w-full cursor-pointer rounded-xl border-0 bg-paper text-[15px] font-semibold text-ink hover:bg-white focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-paper/55"
-          onClick={onClose}
-        >
+        {tip.text ? <p className="mt-3 mb-0 text-[15px] leading-normal text-muted-foreground">{tip.text}</p> : null}
+        <Button ref={okRef} size="lg" className="mt-6 w-full" onClick={onClose}>
           Entendido
-        </button>
+        </Button>
       </div>
     </>
   );

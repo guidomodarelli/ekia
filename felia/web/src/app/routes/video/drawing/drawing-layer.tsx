@@ -36,17 +36,18 @@ function PinMark({ pin, frame, color, label }: { pin: Pin; frame: FrameRect; col
   const radius = PIN_RADIUS;
   return (
     <g transform={`translate(${pin.x * frame.width},${pin.y * frame.height})`}>
+      {/* the pin in its author's color (data), outlined and lettered with the player's text token */}
       <path
         d={`M0 0 C-4 -9 -${radius} -13 -${radius} -${radius * 1.9} A${radius} ${radius} 0 1 1 ${radius} -${radius * 1.9} C${radius} -13 4 -9 0 0Z`}
         fill={color}
-        stroke="#fff"
+        className="stroke-foreground"
         strokeWidth="2.5"
       />
       <text
         x="0"
         y={-radius * 1.9 + 4}
         textAnchor="middle"
-        fill="#fff"
+        className="fill-foreground"
         fontSize="11"
         fontWeight="700"
         fontFamily={DRAWING_FONT}

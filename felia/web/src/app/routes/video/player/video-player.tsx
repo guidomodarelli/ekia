@@ -1,10 +1,12 @@
 /**
  * The player: the video with the exact shape of the video (no black bars), as large as fits in its place, the camera
  * bubble when there is one, the drawing layer, the pinned comment's popover, the cover before playing and the controls
- * that hide while it plays. It also counts the view the first time it plays and repeats the loop.
+ * that hide while it plays. It also counts the view the first time it plays and repeats the loop. The player is a dark
+ * stage: it carries the `dark` class, so what goes on it and over it uses ReUI's dark tokens.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "cn";
+import { Button } from "../../../../ui/button.tsx";
 import { DrawingLayer } from "../drawing/drawing-layer.tsx";
 import { PinPopover } from "../drawing/pin-popover.tsx";
 import { fitFrame } from "../model/drawing.ts";
@@ -314,7 +316,7 @@ export function VideoPlayer() {
         data-idle={controlsHidden && !paused ? "" : undefined}
         style={{ width: size ? `${size.width}px` : undefined }}
         className={cn(
-          "group/player relative flex max-w-full flex-col overflow-hidden rounded-xl bg-black",
+          "group/player dark relative flex max-w-full flex-col overflow-hidden rounded-xl bg-background text-foreground",
           // the browser's fullscreen sizes the player itself (its own stylesheet fills the screen)
           mode === "browser" && "rounded-none",
           // «Llenar la ventana» (its button and V): the player covers the browser window, without the browser's fullscreen
@@ -328,13 +330,13 @@ export function VideoPlayer() {
           ref={stageRef}
           style={{ height: size ? `${size.height}px` : undefined }}
           className={cn(
-            "relative flex-none bg-black group-data-idle/player:cursor-none",
+            "relative flex-none bg-background group-data-idle/player:cursor-none",
             filling && "flex min-h-0 flex-1",
           )}
         >
           <video
             ref={videoRef}
-            className="block size-full max-w-none bg-black object-contain"
+            className="block size-full max-w-none bg-background object-contain"
             src={`/raw/${review.vid}`}
             poster={`/thumb/${review.vid}`}
             preload="metadata"
@@ -351,7 +353,7 @@ export function VideoPlayer() {
           />
           {hasCamera ? (
             <div
-              className="absolute bottom-[14%] left-[3%] aspect-square overflow-hidden rounded-full bg-black shadow-[0_0_0_3px_rgba(255,255,255,0.9),0_24px_60px_-12px_rgba(18,18,21,0.28)]"
+              className="absolute bottom-[14%] left-[3%] aspect-square overflow-hidden rounded-full bg-background shadow-md ring-3 ring-foreground/90"
               style={{ width: cameraWidth(meta.camSize) }}
             >
               <video
@@ -369,20 +371,19 @@ export function VideoPlayer() {
           {pinOpen ? <PinPopover frame={frame} stageWidth={stageSize.width} stageHeight={stageSize.height} /> : null}
           {covered ? (
             <div
-              className="absolute inset-0 z-(--layer-page-raised) flex cursor-pointer flex-col items-center justify-center gap-2.5 bg-black/28 sm:gap-4"
+              className="absolute inset-0 z-(--layer-page-raised) flex cursor-pointer flex-col items-center justify-center gap-2.5 bg-background/30 sm:gap-4"
               onClick={() => review.playback.play()}
             >
-              <button
-                type="button"
-                aria-label="Reproducir"
-                className="flex size-16 cursor-pointer items-center justify-center rounded-full border-0 bg-white/94 text-ink shadow-[0_0_0_8px_rgba(255,255,255,0.22)] transition-transform duration-150 hover:scale-106 motion-reduce:transition-none sm:size-[92px] sm:shadow-[0_0_0_12px_rgba(255,255,255,0.22)] [&_svg]:ml-1 [&_svg]:size-[26px] sm:[&_svg]:ml-[5px] sm:[&_svg]:size-9"
+              <Button
+                size="lg"
                 onClick={(event) => {
                   event.stopPropagation();
                   review.playback.play();
                 }}
               >
-                <PlayerIcon name="play" />
-              </button>
+                <PlayerIcon name="play" className="size-4" />
+                Reproducir
+              </Button>
               <SpeedMenu cover />
             </div>
           ) : null}

@@ -1,21 +1,55 @@
 /**
- * A button that stays on or off (a drawing tool, the reader's voice): ReUI's toggle (`reui/toggle.tsx`, Radix) as it
- * is, with its variants (`default`, `outline`) and sizes (`default`, `sm`, `lg`). It says its state with
- * `aria-pressed`, and ReUI marks it on with its muted fill. For one option among a few that are always chosen, use
- * {@link SegmentedControl} (`tabs.tsx`) instead.
+ * Felia's toggles: ReUI's toggle (`reui/toggle.tsx`, Radix) as it is, a button that stays pressed (`aria-pressed`;
+ * pressed, ReUI's soft fill). For an on/off with its words next to it use {@link Switch}; for one choice among a few,
+ * `SegmentedControl` (`tabs.tsx`).
+ *
+ * - {@link Toggle}: with text («✓ Bien», «Entrada (Q)»).
+ * - {@link IconToggle}: with only an icon (a drawing tool, a color), named by its `label`, which also shows as a tooltip.
+ *
+ * `variant`: `default` (no line) or `outline`; `size`: `default`, `sm`, `lg`. What Felia adds is not look: it never
+ * submits a form (Radix's toggle is already `type="button"`) and {@link IconToggle} always has a name.
  */
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Toggle as ReuiToggle } from "./reui/toggle.tsx";
+import { Tooltip } from "./tooltip.tsx";
 
-/** The props of {@link Toggle}: ReUI's (`pressed`, `onPressedChange`, `variant`, `size`). */
+/** The props of {@link Toggle}: ReUI's (`variant`, `size`, `pressed`, `onPressedChange`). */
 export type ToggleProps = ComponentProps<typeof ReuiToggle>;
 
 /**
- * The toggle. `type="button"` like every Felia button (Radix already renders it so).
+ * A button that stays pressed.
  *
- * @param props ReUI's toggle props.
+ * @param props ReUI's toggle props: `pressed`, `onPressedChange`, `variant` and `size`.
  * @returns the toggle.
  */
 export function Toggle(props: ToggleProps) {
-  return <ReuiToggle type="button" {...props} />;
+  return <ReuiToggle {...props} />;
+}
+
+/** The props of {@link IconToggle}. */
+export type IconToggleProps = Omit<ToggleProps, "children" | "aria-label"> & {
+  /** What it does, in words: the accessible name and the tooltip. */
+  label: string;
+  /** The icon (hidden from screen readers: the label says it). */
+  icon: ReactNode;
+  /** Where the tooltip goes (`top` by default; a column of tools wants it on the `right`). */
+  tooltipSide?: "top" | "bottom" | "left" | "right";
+};
+
+/**
+ * A toggle with only an icon. It always has a name (`label`), which also shows as a tooltip on hover and focus.
+ *
+ * @param props the toggle's props, the `label` and the `icon`.
+ * @returns the toggle with its tooltip.
+ */
+export function IconToggle({ label, icon, tooltipSide = "top", ...props }: IconToggleProps) {
+  return (
+    <Tooltip label={label} side={tooltipSide}>
+      <ReuiToggle {...props} aria-label={label}>
+        <span aria-hidden="true" className="contents">
+          {icon}
+        </span>
+      </ReuiToggle>
+    </Tooltip>
+  );
 }
