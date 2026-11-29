@@ -91,6 +91,15 @@ describe("installCommon", () => {
     expect(window.escapeHtml("<b>")).toBe("&lt;b&gt;");
   });
 
+  it("deja en la ventana lo de Claude atento por video que usan la revisión y la biblioteca", () => {
+    installCommon(window);
+
+    const response = { prendido: true, escuchando: true, videos: { a1b2c3d4e5: { estado: "pedido" as const } } };
+    expect(window.canAskAttentive(response)).toBe(true);
+    expect(window.describeVideoAttentive(response, "a1b2c3d4e5")?.estado).toBe("pedido");
+    expect(window.VIDEO_ATTENTIVE_TEXTS.boton).toBe("Hacer de nuevo con Claude atento");
+  });
+
   it("si un almacenamiento está bloqueado, avisa, migra el otro y define escapeHtml igual", () => {
     const warnings = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     fill(window.sessionStorage, { doom_recorrido: "1" });

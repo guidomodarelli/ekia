@@ -8,9 +8,17 @@
  * 1. Moves the preferences saved under the old name (doom_*) to the new one (felia_*).
  * 2. `escapeHtml`: the only way to put text into HTML.
  * 3. `describeAttentive` and `attentiveTurnedOnMessage`: what the «Claude atento» card says, the same on every page.
+ * 4. `canAskAttentive`, `describeVideoAttentive` and `VIDEO_ATTENTIVE_TEXTS`: each video with Claude atento (review and
+ *    library).
  */
 import { installCommon } from "./comun/install";
-import type { attentiveTurnedOnMessage, describeAttentive } from "./comun/attentive-status";
+import type {
+  VIDEO_ATTENTIVE_TEXTS,
+  attentiveTurnedOnMessage,
+  canAskAttentive,
+  describeAttentive,
+  describeVideoAttentive,
+} from "./comun/attentive-status";
 import type { escapeHtml } from "./comun/escape-html";
 
 declare global {
@@ -21,6 +29,12 @@ declare global {
     describeAttentive: typeof describeAttentive;
     /** The toast after turning «Claude atento» on. */
     attentiveTurnedOnMessage: typeof attentiveTurnedOnMessage;
+    /** Whether the review offers «Hacer de nuevo con Claude atento». */
+    canAskAttentive: typeof canAskAttentive;
+    /** One video's state with Claude atento (review and library). */
+    describeVideoAttentive: typeof describeVideoAttentive;
+    /** The per-video Claude atento texts. */
+    VIDEO_ATTENTIVE_TEXTS: typeof VIDEO_ATTENTIVE_TEXTS;
   }
 }
 
