@@ -32,6 +32,8 @@ dejá las de Felia.
 | `tabs.tsx`           | `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` y `SegmentedControl` (una opción entre pocas).                                                                                                                         |
 | `sidebar.tsx`        | El marco de la barra lateral: columna en la compu, panel en el celu (`SidebarFrame`, `SidebarItem`…).                                                                                                                   |
 | `feedback.tsx`       | `ProgressBar`, `Spinner`, `Kbd`, `Separator`.                                                                                                                                                                           |
+| `choice-group.tsx`   | `ChoiceGroup`: una opción entre pocas, cada una con título y explicación (sobre el radio group de shadcn).                                                                                                              |
+| `file-drop-zone.tsx` | `FileDropZone`: soltar o elegir archivos (los crudos de un proyecto, las capturas del Estudio).                                                                                                                         |
 
 Un arreglo de cómo se ve algo va en su componente de `ui/` y llega a todas las páginas. En la página queda solo lo
 del contexto (un margen, dónde va). Sin cards: lo que flota (diálogos, menús, avisos) tiene superficie propia; lo
