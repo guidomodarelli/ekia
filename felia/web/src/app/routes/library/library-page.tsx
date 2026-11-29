@@ -5,10 +5,20 @@
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { useEffect, useEffectEvent, useRef, useState, type DragEvent as ReactDragEvent } from "react";
+import { Fragment, useEffect, useEffectEvent, useRef, useState, type DragEvent as ReactDragEvent } from "react";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "../../../ui/breadcrumb.tsx";
 import { Button } from "../../../ui/button.tsx";
 import { useConfirm } from "../../../ui/confirm-dialog.tsx";
 import { EmptyState } from "../../../ui/empty-state.tsx";
+import { Separator } from "../../../ui/feedback.tsx";
+import { SidebarItem } from "../../../ui/sidebar.tsx";
 import { SegmentedControl } from "../../../ui/tabs.tsx";
 import { describeVideoAttentive } from "../../../comun/attentive-status.ts";
 import { ApiError } from "../../api/api-client.ts";
@@ -71,10 +81,8 @@ const VIEW_OPTIONS = [
   { value: "lista", label: <ListIcon className="size-4" />, ariaLabel: "Ver en lista" },
 ] as const;
 
-/** The look of the sidebar's «Nueva carpeta» and «Papelera». */
-const SIDEBAR_ACTION = "h-8 justify-start rounded-md px-2 text-[13px] text-ink-mute hover:text-ink";
-/** The look of the folder's actions next to its title. */
-const FOLDER_ACTION = "h-8 px-3 text-xs";
+/** A breadcrumb that takes the videos dragged over it lights up like a hovered row. */
+const CRUMB_DROP = "rounded-sm data-[drop-active]:bg-muted data-[drop-active]:text-foreground";
 
 /** Where a dragged video would land: a folder of the sidebar, a folder row or a breadcrumb. */
 const dropTargetOf = (event: DragEvent): Element | null =>
@@ -386,15 +394,15 @@ export function LibraryPage() {
           active: "library",
           currentFolderId: view.folder?.id ?? null,
           libraryActions: (
-            <div className="mt-1 ml-6 flex flex-col items-start">
-              <Button variant="ghost" className={SIDEBAR_ACTION} onClick={() => void actions.createFolder()}>
-                <PlusIcon className="size-4" />
+            <div className="mt-1 ml-6 flex flex-col">
+              <SidebarItem compact type="button" onClick={() => void actions.createFolder()}>
+                <PlusIcon />
                 Nueva carpeta
-              </Button>
-              <Button variant="ghost" className={SIDEBAR_ACTION} onClick={() => setTrashOpen(true)}>
-                <TrashIcon className="size-4" />
+              </SidebarItem>
+              <SidebarItem compact type="button" onClick={() => setTrashOpen(true)}>
+                <TrashIcon />
                 Papelera
-              </Button>
+              </SidebarItem>
             </div>
           ),
         }}
@@ -412,79 +420,65 @@ export function LibraryPage() {
       >
         <main className="px-4 pt-6 pb-32 md:px-10 md:pt-8">
           {view.breadcrumbs.length && !searching ? (
-            <nav
-              className="mb-3 flex flex-wrap items-center gap-2 text-xs text-ink-mute"
-              aria-label="Ruta de la carpeta"
-            >
-              <Link
-                to="/"
-                search={{}}
-                activeOptions={{ exact: true }}
-                className="rounded px-1 py-0.5 text-inherit no-underline hover:bg-white hover:text-ink data-[drop-active]:bg-white data-[drop-active]:text-ink"
-                {...{ [DROP_FOLDER_ATTRIBUTE]: "" }}
-              >
-                Biblioteca
-              </Link>
-              {view.breadcrumbs.map((folder, index) => (
-                <span key={folder.id} className="contents">
-                  <span aria-hidden="true">/</span>
-                  {index < view.breadcrumbs.length - 1 ? (
-                    <Link
-                      to="/"
-                      search={{ carpeta: folder.id }}
-                      activeOptions={{ exact: true }}
-                      className="rounded px-1 py-0.5 text-inherit no-underline hover:bg-white hover:text-ink data-[drop-active]:bg-white data-[drop-active]:text-ink"
-                      {...{ [DROP_FOLDER_ATTRIBUTE]: folder.id }}
-                    >
-                      {folder.name}
+            <Breadcrumb className="mb-3" aria-label="Ruta de la carpeta">
+              <BreadcrumbList>
+                <BreadcrumbItem>
+                  <BreadcrumbLink asChild className={CRUMB_DROP}>
+                    <Link to="/" search={{}} activeOptions={{ exact: true }} {...{ [DROP_FOLDER_ATTRIBUTE]: "" }}>
+                      Biblioteca
                     </Link>
-                  ) : (
-                    <span className="[overflow-wrap:anywhere] text-ink-soft" aria-current="page">
-                      {folder.name}
-                    </span>
-                  )}
-                </span>
-              ))}
-            </nav>
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                {view.breadcrumbs.map((folder, index) => (
+                  <Fragment key={folder.id}>
+                    <BreadcrumbSeparator />
+                    <BreadcrumbItem className="min-w-0">
+                      {index < view.breadcrumbs.length - 1 ? (
+                        <BreadcrumbLink asChild className={CRUMB_DROP}>
+                          <Link
+                            to="/"
+                            search={{ carpeta: folder.id }}
+                            activeOptions={{ exact: true }}
+                            {...{ [DROP_FOLDER_ATTRIBUTE]: folder.id }}
+                          >
+                            {folder.name}
+                          </Link>
+                        </BreadcrumbLink>
+                      ) : (
+                        <BreadcrumbPage className="[overflow-wrap:anywhere]">{folder.name}</BreadcrumbPage>
+                      )}
+                    </BreadcrumbItem>
+                  </Fragment>
+                ))}
+              </BreadcrumbList>
+            </Breadcrumb>
           ) : null}
-          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
             <div className="min-w-0">
-              <p className="m-0 text-[12.5px] font-medium text-ink-mute">{view.kicker}</p>
+              <p className="m-0 text-[12.5px] font-medium text-muted-foreground">{view.kicker}</p>
               <h1 className="mt-1 mb-0 font-serif text-[clamp(36px,8vw,48px)] leading-none tracking-[-0.01em] [overflow-wrap:anywhere]">
                 {view.heading}
               </h1>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <p className="m-0 text-xs text-ink-mute">{view.subtitle}</p>
+              <p className="m-0 text-xs text-muted-foreground">{view.subtitle}</p>
               {shownFolder ? (
                 <span className="flex flex-wrap gap-2">
                   <Button
                     variant="outline"
-                    className={FOLDER_ACTION}
+                    size="sm"
                     title="Los videos de esta carpeta pasan a ser los crudos de un proyecto: Claude los corta en muchos videos"
                     onClick={() => openProject(shownFolder)}
                   >
                     Llevar a Contenido a escala
                   </Button>
-                  <Button
-                    variant="outline"
-                    className={FOLDER_ACTION}
-                    onClick={() => void actions.createFolder(shownFolder.id)}
-                  >
+                  <Button variant="outline" size="sm" onClick={() => void actions.createFolder(shownFolder.id)}>
                     Nueva subcarpeta
                   </Button>
-                  <Button
-                    variant="outline"
-                    className={FOLDER_ACTION}
-                    onClick={() => void actions.renameFolder(shownFolder)}
-                  >
+                  <Button variant="outline" size="sm" onClick={() => void actions.renameFolder(shownFolder)}>
                     Renombrar
                   </Button>
-                  <Button
-                    variant="ghost"
-                    className={`${FOLDER_ACTION} text-ink-soft hover:bg-record/10 hover:text-record`}
-                    onClick={() => void actions.deleteFolder(shownFolder)}
-                  >
+                  <Button variant="destructive" size="sm" onClick={() => void actions.deleteFolder(shownFolder)}>
                     Borrar carpeta
                   </Button>
                 </span>
@@ -512,7 +506,9 @@ export function LibraryPage() {
             />
           ) : null}
 
-          {videos.isPending ? <p className="mt-6 mb-0 text-[15px] text-ink-soft">Cargando tus videos…</p> : null}
+          {videos.isPending ? (
+            <p className="mt-6 mb-0 text-[15px] text-muted-foreground">Cargando tus videos…</p>
+          ) : null}
           {view.scope ? <StatusFilters scope={view.scope} current={statusFilter} onChoose={chooseFilter} /> : null}
           {!searching && folders.isSuccess && view.folderRows ? (
             <FolderRows
@@ -554,12 +550,15 @@ export function LibraryPage() {
             );
           })}
           {!videos.isPending && !videos.isError && view.empty ? (
-            <EmptyState
-              className="mt-10 rounded-none border-t border-solid border-line py-16"
-              title={<h2 className="m-0 font-serif text-4xl leading-[1.1] font-normal">{view.empty.heading}</h2>}
-            >
-              {view.empty.text}
-            </EmptyState>
+            <>
+              <Separator className="mt-10" />
+              <EmptyState
+                className="py-16"
+                title={<h2 className="m-0 font-serif text-4xl leading-[1.1] font-normal">{view.empty.heading}</h2>}
+              >
+                {view.empty.text}
+              </EmptyState>
+            </>
           ) : null}
         </main>
       </SidebarLayout>

@@ -36,7 +36,7 @@ export function SidebarLayout({
     <SidebarFrame>
       <AppSidebar {...sidebar} />
       <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-(--layer-bar) flex min-h-[61px] items-center gap-2 border-b border-line bg-paper/90 px-4 py-2.5 backdrop-blur-sm md:gap-3 md:px-10 md:py-3">
+        <header className="sticky top-0 z-(--layer-bar) flex min-h-[61px] items-center gap-2 border-b border-border bg-background/90 px-4 py-2.5 backdrop-blur-sm md:gap-3 md:px-10 md:py-3">
           <SidebarToggle />
           {header}
         </header>

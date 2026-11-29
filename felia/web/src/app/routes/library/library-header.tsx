@@ -27,10 +27,10 @@ export function LibraryHeader({
   return (
     <>
       <label className="relative flex min-w-0 max-w-md flex-1 items-center">
-        <SearchIcon className="pointer-events-none absolute left-3 size-[18px] text-ink-mute" />
+        <SearchIcon className="pointer-events-none absolute left-3 size-[18px] text-muted-foreground" />
         <TextInput
           type="search"
-          className="h-9 rounded-md pl-9 text-base md:text-sm"
+          className="pl-9"
           placeholder="Buscar en todas las carpetas"
           aria-label="Buscar en todas las carpetas"
           value={query}
@@ -39,19 +39,14 @@ export function LibraryHeader({
       </label>
       <div className="ml-auto flex flex-none items-center gap-2">
         <Button variant="destructive" className="whitespace-nowrap max-sm:px-3" onClick={onNewVideo}>
-          <span className="size-2 rounded-full bg-white" aria-hidden="true" />
+          <span className="size-2 rounded-full bg-current" aria-hidden="true" />
           Nuevo video
         </Button>
         <Menu>
           <MenuTrigger asChild>
-            <button
-              type="button"
-              aria-label="Tu cuenta"
-              title="Tu cuenta"
-              className="flex size-9 flex-none cursor-pointer items-center justify-center rounded-full border border-line bg-white text-xs font-medium text-ink hover:border-ink aria-expanded:border-ink"
-            >
+            <Button variant="outline" size="icon" aria-label="Tu cuenta" title="Tu cuenta" className="text-xs">
               {ownerName ? initials(ownerName) : "··"}
-            </button>
+            </Button>
           </MenuTrigger>
           <MenuContent align="end">
             <MenuLabel className="max-w-64 truncate">{ownerName ?? "Vos"}</MenuLabel>

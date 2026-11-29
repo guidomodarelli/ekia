@@ -147,7 +147,7 @@ export function findViewportViolations(file: string, source: string): Violation[
       if (!isAllowedLayer(selector)) violations.push(dvhOutsideLayer(line, match[0], selector ?? declaration));
     }
   }
-  // the classes are used in components and pages; a .css (the compiled tw.css) defines them, with its own units
+  // the classes are used in components and pages; a .css (a compiled stylesheet) defines them, with its own units
   const usesClasses = isComponent(file) || file.endsWith(".html");
   for (const match of usesClasses ? text.matchAll(TAILWIND_VIEWPORT_CLASS) : []) {
     const line = lineAt(text, match.index);
@@ -236,7 +236,6 @@ describe("unidades de alto en las fuentes de Felia", () => {
       expect.arrayContaining([
         "web/src/app/routes/video/player/video-player.tsx",
         "web/src/app/routes/video/video-page.tsx",
-        "web/public/tw.css",
         "web/src/app/routes/studio/studio-home.tsx",
         "web/src/app/routes/lite/reel-page.tsx",
       ]),

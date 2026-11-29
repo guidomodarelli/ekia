@@ -17,10 +17,10 @@ export function NotFoundPage() {
       <h1 className="font-serif text-[clamp(30px,8vw,44px)] leading-[1.05] [overflow-wrap:anywhere]">
         Esta página no existe
       </h1>
-      <p className="max-w-[420px] text-[15px] leading-normal text-ink-soft">
+      <p className="max-w-[420px] text-[15px] leading-normal text-muted-foreground">
         La dirección no es de ninguna página de Felia. Puede que la hayan sacado o que el link esté mal escrito.
       </p>
-      <Button asChild variant="default" className="mt-1.5 min-h-11 px-5">
+      <Button asChild variant="default" size="lg" className="mt-1.5">
         <Link to="/">Ir a la biblioteca</Link>
       </Button>
     </main>

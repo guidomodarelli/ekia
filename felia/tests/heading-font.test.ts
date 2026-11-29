@@ -5,7 +5,7 @@
  *
  * - A CSS rule that applies Shrikhand (directly or through `var(--est-serif)`) must not target a text-level element
  *   by its tag (`.parte .d em`, `.cf .est b`, `.slate p`…): those are words inside running text, not headings.
- * - The generic utility classes `font-serif` (tw.css) and `serif` (lite.html) only go on `<h1>`–`<h6>`.
+ * - The generic utility classes `font-serif` (ui/theme.css) and `serif` (lite.html) only go on `<h1>`–`<h6>`.
  *
  * Reads the `.html` files of `felia/web`, the `.css` and `.tsx` files of `felia/web/src` (the React app) and the `.css`
  * and `.js` files of `felia/web/public` (the scripts carry CSS in
@@ -153,7 +153,6 @@ describe("Shrikhand only on titles and headings", () => {
     expect(files).toEqual(
       expect.arrayContaining([
         "web/src/ui/theme.css",
-        "web/public/tw.css",
         "web/src/app/routes/video/header/editable-title.tsx",
         "web/src/app/routes/video/comments/comment-list.tsx",
       ]),

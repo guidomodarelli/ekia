@@ -9,12 +9,12 @@ import { plural } from "./library-format.ts";
 /** The status filter: `""` is «Todos», `"sin"` is «Sin estado», the rest are the statuses. */
 export type StatusFilter = "" | "sin" | VideoStatus;
 
-/** The statuses in their order, with the label and the color of their dot. */
-export const STATUSES: readonly { value: VideoStatus; label: string; color: string }[] = [
-  { value: "review", label: "Revisar", color: "#F59E0B" },
-  { value: "redo", label: "Hacer de nuevo", color: "#F97316" },
-  { value: "rejected", label: "Rechazado", color: "#EF4444" },
-  { value: "approved", label: "Aprobado", color: "#22C55E" },
+/** The statuses in their order, with their label (the color of their dot is the shared `StatusDot`'s tone). */
+export const STATUSES: readonly { value: VideoStatus; label: string }[] = [
+  { value: "review", label: "Revisar" },
+  { value: "redo", label: "Hacer de nuevo" },
+  { value: "rejected", label: "Rechazado" },
+  { value: "approved", label: "Aprobado" },
 ];
 
 /** The filter's options, in the order the page shows them. */

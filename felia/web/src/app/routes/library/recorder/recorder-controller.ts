@@ -157,6 +157,27 @@ const errorText = (error: unknown): string => (error instanceof Error ? error.me
 const errorName = (error: unknown): string => (error instanceof Error ? error.name : "");
 
 /**
+ * The page's own styles as text (Tailwind with ReUI's tokens, `ui/theme.css`), for Chrome's floating window: it is
+ * another document, and the bar's colors are those tokens. A sheet that cannot be read (another origin) is left out
+ * and reported.
+ *
+ * @param onUnreadable what to do with a sheet that could not be read.
+ * @returns the CSS.
+ */
+function pageStylesText(onUnreadable: (message: string) => void): string {
+  return [...document.styleSheets]
+    .map((sheet) => {
+      try {
+        return [...sheet.cssRules].map((rule) => rule.cssText).join("\n");
+      } catch (readError) {
+        onUnreadable(`pipStyles: no se pudo leer ${sheet.href ?? "una hoja inline"}: ${errorText(readError)}`);
+        return "";
+      }
+    })
+    .join("\n");
+}
+
+/**
  * Checks that the finished MP4 opens and can be seeked to the end.
  *
  * @param file the finished file.
@@ -727,7 +748,11 @@ export function createRecorderController(api: ApiClient) {
     current.floatingWindow = floating;
     update({ floatingOpen: true });
     const floatingDocument = floating.document;
-    floatingDocument.head.innerHTML = `<meta charset="utf-8"><title>Grabando · Felia</title><style>${BAR_CSS}${PIP_CSS}</style>`;
+    floatingDocument.head.innerHTML = `<meta charset="utf-8"><title>Grabando · Felia</title>`;
+    const floatingStyles = floatingDocument.createElement("style");
+    floatingStyles.textContent = `${pageStylesText(report)}\n${BAR_CSS}${PIP_CSS}`;
+    floatingDocument.head.append(floatingStyles);
+    floatingDocument.documentElement.classList.add("dark"); // ReUI's dark tokens, like the recording layer in the page
     floatingDocument.body.className = liveView ? "mon" : "pill";
     floatingDocument.body.innerHTML = liveView
       ? `<div class="mv"><video autoplay muted playsinline></video>${withCamera ? CORNERS.map((item) => `<button class="hit" data-c="${item}" title="Mover la cámara acá"></button>`).join("") : ""}<div class="cd" hidden></div></div><div class="foot">${barHtml(withCamera)}</div>`

@@ -29,7 +29,7 @@ function TrashRows({ listing }: { listing: TrashListing }) {
     );
   return (
     <>
-      <p className="m-0 text-sm leading-relaxed text-ink-soft">
+      <p className="m-0 text-sm leading-relaxed text-muted-foreground">
         {listing.videos.length
           ? `Se borran del todo ${listing.days} días después de ir a la papelera.`
           : "La papelera está vacía."}
@@ -39,18 +39,18 @@ function TrashRows({ listing }: { listing: TrashListing }) {
           {listing.videos.map((video) => {
             const left = daysLeft(video.trashedAt, listing.days);
             return (
-              <li key={video.vid} className="flex items-center gap-3 border-t border-line py-2.5">
+              <li key={video.vid} className="flex items-center gap-3 border-t border-border py-2.5">
                 <img
                   src={`/thumb/${video.vid}`}
                   alt=""
-                  className="size-12 flex-none rounded-md bg-line object-cover"
+                  className="size-12 flex-none rounded-md bg-muted object-cover"
                   onError={(event) => {
                     event.currentTarget.style.visibility = "hidden";
                   }}
                 />
                 <div className="min-w-0 flex-1">
                   <p className="m-0 truncate text-sm font-medium">{video.title || "Video"}</p>
-                  <p className="mt-0.5 mb-0 text-xs text-ink-soft">
+                  <p className="mt-0.5 mb-0 text-xs text-muted-foreground">
                     {commentsText(video.comments)}se borra en {left} día{left === 1 ? "" : "s"}
                   </p>
                 </div>
@@ -66,9 +66,9 @@ function TrashRows({ listing }: { listing: TrashListing }) {
                   Recuperar
                 </Button>
                 <Button
-                  variant="ghost"
+                  variant="destructive"
                   size="sm"
-                  className="flex-none px-2 text-record hover:bg-record/10"
+                  className="flex-none"
                   onClick={async () => {
                     if (await library.actions.purgeVideo(video)) dropFromList(video.vid);
                   }}
@@ -109,7 +109,7 @@ export function TrashDialog({ open, onClose }: { open: boolean; onClose: () => v
       }
     >
       {trash.isPending ? (
-        <p className="m-0 text-sm text-ink-soft">Leyendo la papelera…</p>
+        <p className="m-0 text-sm text-muted-foreground">Leyendo la papelera…</p>
       ) : trash.isError ? (
         <ApiErrorNotice
           title="No se pudo abrir la papelera."

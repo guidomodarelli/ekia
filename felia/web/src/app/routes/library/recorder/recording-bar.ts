@@ -25,32 +25,43 @@ const ICONS = {
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><circle cx="${corner[1] === "l" ? 7.5 : 16.5}" cy="${corner[0] === "t" ? 9.5 : 14.5}" r="2.6" fill="currentColor" stroke="none"/></svg>`,
 } as const;
 
-/** The bar's styles, put once in each document that has a bar. */
-export const BAR_CSS = `.rb{display:inline-flex;align-items:center;gap:4px;padding:6px;border-radius:999px;background:#19181d;color:#f1f0f7;box-shadow:0 0 0 1px rgba(241,240,247,.08);font:500 13px 'Bricolage Grotesque',system-ui,sans-serif;-webkit-user-select:none;user-select:none;white-space:nowrap}
-.rb button{display:flex;align-items:center;justify-content:center;gap:6px;width:32px;height:32px;flex:none;padding:0;border:0;border-radius:999px;background:transparent;color:rgba(241,240,247,.82);font:inherit;cursor:pointer;transition:background .12s,color .12s}
-.rb button:hover{background:rgba(241,240,247,.14);color:#f1f0f7}.rb button svg{width:17px;height:17px;flex:none}
-.rb .stop{width:auto;height:32px;padding:0 12px 0 11px;gap:8px;background:#e5484d;color:#fff;font:500 13px 'Bricolage Grotesque',system-ui,sans-serif}.rb .stop:hover{background:#ef5f63;color:#fff}
-.rb .stop i{display:block;width:10px;height:10px;border-radius:2.5px;background:#fff}.rb .stop .t{min-width:34px;text-align:left}
-.rb.paused .stop .t{animation:rbblink 1.2s infinite}.rb.paused [data-a=pause]{background:#f1f0f7;color:#121215}
-.rb .sep{width:1px;height:18px;margin:0 3px;background:rgba(241,240,247,.16);flex:none}
-.rb [data-a=camera]{color:#fff}.rb [data-a=camera].on{background:rgba(229,72,77,.24);color:#ff7477}.rb [data-a=camera].on:hover{background:rgba(229,72,77,.36)}
-.rb button.warn{width:auto;padding:0 12px;background:#e5484d;color:#fff}.rb .lb2{display:none}.rb button.warn .lb2{display:inline}
+/**
+ * The bar's styles, put once in each document that has a bar. Its colors and radii are ReUI's tokens (`ui/theme.css`)
+ * under the `dark` class: in the page the bar goes inside the recording layer, which is `dark`; the floating window
+ * gets the page's styles and `dark` on its root (`recorder-controller.ts`). Its buttons look like ReUI's: `ghost`
+ * (`--accent` on hover), and the soft `destructive` (its color at 20 %, 30 % on hover) for finishing, the camera on and
+ * confirming.
+ */
+export const BAR_CSS = `.rb{display:inline-flex;align-items:center;gap:4px;padding:6px;border-radius:calc(var(--radius) + 4px);background:var(--popover);color:var(--popover-foreground);box-shadow:0 0 0 1px var(--border);font:500 13px 'Bricolage Grotesque',system-ui,sans-serif;-webkit-user-select:none;user-select:none;white-space:nowrap}
+.rb button{display:flex;align-items:center;justify-content:center;gap:6px;width:32px;height:32px;flex:none;padding:0;border:0;border-radius:var(--radius);background:transparent;color:var(--muted-foreground);font:inherit;cursor:pointer;transition:background .12s,color .12s}
+.rb button:hover{background:var(--accent);color:var(--accent-foreground)}.rb button svg{width:16px;height:16px;flex:none}
+.rb .stop,.rb [data-a=camera].on,.rb button.warn{background:color-mix(in oklch,var(--destructive) 20%,transparent);color:var(--destructive)}
+.rb .stop:hover,.rb [data-a=camera].on:hover,.rb button.warn:hover{background:color-mix(in oklch,var(--destructive) 30%,transparent);color:var(--destructive)}
+.rb .stop{width:auto;height:32px;padding:0 12px 0 11px;gap:8px;font:500 13px 'Bricolage Grotesque',system-ui,sans-serif}
+.rb .stop i{display:block;width:10px;height:10px;border-radius:calc(var(--radius) - 7px);background:currentColor}.rb .stop .t{min-width:34px;text-align:left}
+.rb.paused .stop .t{animation:rbblink 1.2s infinite}.rb.paused [data-a=pause]{background:var(--foreground);color:var(--background)}
+.rb .sep{width:1px;height:18px;margin:0 3px;background:var(--border);flex:none}
+.rb [data-a=camera]{color:var(--foreground)}
+.rb button.warn{width:auto;padding:0 12px}.rb .lb2{display:none}.rb button.warn .lb2{display:inline}
 .rb.warning button:not(.warn):not(.stop),.rb.warning .sep{display:none}
 @keyframes rbblink{50%{opacity:.3}}
 @media (prefers-reduced-motion:reduce){.rb.paused .stop .t{animation:none}}`;
 
-/** The floating window's own styles (the whole window is the bar, or the live view with the bar under it). */
-export const PIP_CSS = `[hidden]{display:none!important}html,body{margin:0;height:100%;background:#19181d;color:#f1f0f7;overflow:hidden;font-family:'Bricolage Grotesque',system-ui,sans-serif}
+/**
+ * The floating window's own styles (the whole window is the bar, or the live view with the bar under it), with
+ * ReUI's dark tokens like the bar.
+ */
+export const PIP_CSS = `[hidden]{display:none!important}html,body{margin:0;height:100%;background:var(--popover);color:var(--popover-foreground);overflow:hidden;font-family:'Bricolage Grotesque',system-ui,sans-serif}
 body{display:flex;flex-direction:column}
-.mv{position:relative;flex:1;min-height:0;background:#000}.mv video{display:block;width:100%;height:100%;object-fit:contain}
-.mv .hit{position:absolute;width:26px;height:26px;padding:0;border:2px dashed rgba(241,240,247,.85);border-radius:50%;background:rgba(18,18,21,.35);cursor:pointer;opacity:0;transition:opacity .15s}
-.mv:hover .hit{opacity:1}.mv .hit:hover{background:rgba(241,240,247,.35)}
+.mv{position:relative;flex:1;min-height:0;background:var(--background)}.mv video{display:block;width:100%;height:100%;object-fit:contain}
+.mv .hit{position:absolute;width:26px;height:26px;padding:0;border:2px dashed color-mix(in oklch,var(--foreground) 85%,transparent);border-radius:50%;background:color-mix(in oklch,var(--background) 35%,transparent);cursor:pointer;opacity:0;transition:opacity .15s}
+.mv:hover .hit{opacity:1}.mv .hit:hover{background:color-mix(in oklch,var(--foreground) 35%,transparent)}
 .mv .hit[data-c=tl]{left:8px;top:8px}.mv .hit[data-c=tr]{right:8px;top:8px}.mv .hit[data-c=bl]{left:8px;bottom:8px}.mv .hit[data-c=br]{right:8px;bottom:8px}
 .mv .hit.on{display:none}
-.cd{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(25,24,29,.82);font:400 72px 'Bricolage Grotesque',system-ui,sans-serif}
-body.pill .cd{font-size:28px;background:#19181d}
+.cd{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:color-mix(in oklch,var(--popover) 82%,transparent);font:400 72px 'Bricolage Grotesque',system-ui,sans-serif}
+body.pill .cd{font-size:28px;background:var(--popover)}
 body.pill{justify-content:flex-start;align-items:flex-start;gap:10px;padding:10px 10px 0;box-sizing:border-box}
-.bub{width:150px;height:150px;flex:none;margin-left:auto;margin-right:2px;border-radius:50%;overflow:hidden;background:#000;box-shadow:0 0 0 3px #f1f0f7}
+.bub{width:150px;height:150px;flex:none;margin-left:auto;margin-right:2px;border-radius:50%;overflow:hidden;background:var(--background);box-shadow:0 0 0 3px var(--foreground)}
 .bub video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
 .rb{transition:opacity .25s,filter .25s}html:not(:hover) .rb{opacity:.72;filter:grayscale(.55)}
 .foot{flex:none;display:flex;justify-content:center;padding:6px}.foot .rb,body.pill .rb{box-shadow:none;background:transparent;padding:0}`;

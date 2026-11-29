@@ -6,6 +6,7 @@
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { cn } from "cn";
+import { Badge } from "../../../../ui/badge.tsx";
 import { Button } from "../../../../ui/button.tsx";
 import { useConfirm } from "../../../../ui/confirm-dialog.tsx";
 import { Dialog } from "../../../../ui/dialog.tsx";
@@ -55,7 +56,7 @@ const SEGMENTS_FILL =
 /** The small line over a dialog's title («Nuevo video», «Paso 2 de 2»): seen, not part of the dialog's name. */
 function Kicker({ children }: { children: string }) {
   return (
-    <span aria-hidden="true" className="mb-1 block text-[12.5px] font-medium text-ink-mute">
+    <span aria-hidden="true" className="mb-1 block text-[12.5px] font-medium text-muted-foreground">
       {children}
     </span>
   );
@@ -130,7 +131,7 @@ function SetupDialog({
             className={SEGMENTS_FILL}
           />
         ) : null}
-        <div className="divide-y divide-line border-y border-line text-[15px]">
+        <div className="divide-y divide-border border-y border-border text-[15px]">
           <div className="py-3">
             <Switch label="Micrófono" checked={withMic} onCheckedChange={setWithMic} />
           </div>
@@ -154,10 +155,10 @@ function SetupDialog({
           </label>
         </div>
         {state.mode === "cam" ? null : (
-          <p className="m-0 text-[13px] leading-relaxed text-ink-soft">
-            En el paso siguiente Chrome te deja elegir una <b className="font-medium text-ink">pestaña</b>, una{" "}
-            <b className="font-medium text-ink">ventana</b> o la{" "}
-            <b className="font-medium text-ink">pantalla completa</b>.
+          <p className="m-0 text-[13px] leading-relaxed text-muted-foreground">
+            En el paso siguiente Chrome te deja elegir una <b className="font-medium text-foreground">pestaña</b>, una{" "}
+            <b className="font-medium text-foreground">ventana</b> o la{" "}
+            <b className="font-medium text-foreground">pantalla completa</b>.
           </p>
         )}
       </form>
@@ -191,7 +192,7 @@ function ReadyDialog({ recorder, state }: { recorder: RecorderController; state:
       title={<DialogHeading kicker="Paso 2 de 2" title="Así va a quedar" />}
       description={
         previewShape ? (
-          <span className="text-[11px] tracking-[0.05em] text-ink-mute uppercase">
+          <span className="text-[11px] tracking-[0.05em] text-muted-foreground uppercase">
             {session?.mode === "cam" ? "Cámara" : SURFACE_NAMES[session?.surface ?? "monitor"]} · {previewShape.width}×
             {previewShape.height}
           </span>
@@ -204,14 +205,14 @@ function ReadyDialog({ recorder, state }: { recorder: RecorderController; state:
             Cancelar
           </Button>
           <Button variant="destructive" onClick={() => void recorder.recordNow()}>
-            <span className="size-2.5 rounded-full bg-white" aria-hidden="true" />
+            <span className="size-2.5 rounded-full bg-current" aria-hidden="true" />
             Grabar
           </Button>
         </>
       }
     >
       <div
-        className="group/preview relative mx-auto w-full overflow-hidden rounded-xl bg-stage"
+        className="dark group/preview relative mx-auto w-full overflow-hidden rounded-xl bg-background"
         style={
           previewShape
             ? {
@@ -233,7 +234,9 @@ function ReadyDialog({ recorder, state }: { recorder: RecorderController; state:
           style={{ transform: session?.mode === "cam" && state.facing === "user" ? "scaleX(-1)" : "" }}
         />
         {previewShape ? null : (
-          <div className="absolute inset-0 flex items-center justify-center text-[13px] text-paper/60">Conectando…</div>
+          <div className="absolute inset-0 flex items-center justify-center text-[13px] text-muted-foreground">
+            Conectando…
+          </div>
         )}
         {bubbleVisible ? (
           <>
@@ -246,9 +249,13 @@ function ReadyDialog({ recorder, state }: { recorder: RecorderController; state:
                 onClick={() => recorder.setCorner(corner)}
               />
             ))}
-            <span className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-ink/70 px-2.5 py-1 text-xs whitespace-nowrap text-paper opacity-0 transition-opacity group-hover/preview:opacity-100 motion-reduce:transition-none">
+            <Badge
+              variant="invert"
+              size="lg"
+              className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 opacity-0 transition-opacity group-hover/preview:opacity-100 motion-reduce:transition-none"
+            >
               Tocá una esquina para mover la cámara
-            </span>
+            </Badge>
           </>
         ) : null}
       </div>
@@ -273,7 +280,7 @@ function ReadyDialog({ recorder, state }: { recorder: RecorderController; state:
           ) : null}
         </div>
       ) : null}
-      <p className="m-0 text-[13px] leading-relaxed text-ink-soft">{readyNote(session)}</p>
+      <p className="m-0 text-[13px] leading-relaxed text-muted-foreground">{readyNote(session)}</p>
     </Dialog>
   );
 }
@@ -294,7 +301,7 @@ function RecordingLayer({ recorder, state }: { recorder: RecorderController; sta
     <div
       hidden={hidden}
       className={cn(
-        "fixed inset-0 z-(--layer-modal) flex flex-col items-center justify-center bg-stage p-6 text-paper",
+        "dark fixed inset-0 z-(--layer-modal) flex flex-col items-center justify-center bg-background p-6 text-foreground",
         fullScreen ? "gap-7" : "gap-[18px]",
         hidden && "hidden",
       )}
@@ -306,10 +313,7 @@ function RecordingLayer({ recorder, state }: { recorder: RecorderController; sta
           recorder.attachLive(element);
           return () => recorder.attachLive(null);
         }}
-        className={cn(
-          "max-h-[calc(100svh-230px)] max-w-[min(1100px,100%)] rounded-xl bg-black",
-          fullScreen && "hidden",
-        )}
+        className={cn("max-h-[calc(100svh-230px)] max-w-[min(1100px,100%)] rounded-xl", fullScreen && "hidden")}
         autoPlay
         muted
         playsInline
@@ -320,14 +324,14 @@ function RecordingLayer({ recorder, state }: { recorder: RecorderController; sta
           return () => recorder.attachBarHost(null);
         }}
       />
-      <p className="m-0 max-w-[520px] text-center text-sm leading-normal text-paper/65">
+      <p className="m-0 max-w-[520px] text-center text-sm leading-normal text-muted-foreground">
         {state.recordingMessage === "camera" ? "Tocá el botón rojo para terminar." : null}
         {state.recordingMessage === "floatingClosed" ? (
           <>
             Cerraste la barrita flotante.{" "}
-            <button
-              type="button"
-              className="cursor-pointer border-0 bg-transparent p-0 text-paper underline underline-offset-3"
+            <Button
+              variant="link"
+              className="h-auto p-0"
               onClick={() =>
                 void recorder.openFloatingWindow().catch((floatingError: unknown) => {
                   console.error("RecordingLayer:openFloatingWindow failed", floatingError);
@@ -338,7 +342,7 @@ function RecordingLayer({ recorder, state }: { recorder: RecorderController; sta
               }
             >
               Abrirla de nuevo
-            </button>
+            </Button>
           </>
         ) : null}
         {state.recordingMessage === "comeBack" ? "Volvé a esta pestaña para pausar o terminar." : null}
@@ -359,7 +363,7 @@ function UploadDialog({ recorder, state }: { recorder: RecorderController; state
       className="text-center [&_[data-slot=dialog-header]]:text-center"
     >
       <ProgressBar value={view.percent} label="Subida del video" className="mt-1" />
-      <p className="m-0 text-xs [overflow-wrap:anywhere] text-ink-soft">{view.text}</p>
+      <p className="m-0 text-xs [overflow-wrap:anywhere] text-muted-foreground">{view.text}</p>
       {view.failed ? (
         <div className="mt-1 grid gap-2">
           <Button variant="default" onClick={() => recorder.retryUpload()}>
@@ -405,7 +409,7 @@ export function useRecorder({
       {state.phase === "recording" ? <RecordingLayer recorder={recorder} state={state} /> : null}
       {state.countdown > 0 ? (
         <div
-          className="fixed inset-0 z-(--layer-modal) flex items-center justify-center bg-ink/55 text-[220px] leading-none text-paper"
+          className="fixed inset-0 z-(--layer-modal) flex items-center justify-center bg-background/80 text-[220px] leading-none text-foreground backdrop-blur-xs"
           aria-live="assertive"
         >
           {state.countdown}

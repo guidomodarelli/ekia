@@ -8,7 +8,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { MouseEvent, ReactNode } from "react";
 import { SidebarColumn, SidebarHeading, SidebarItem, useCloseSidebarPanel } from "../../ui/sidebar.tsx";
+import { Badge } from "../../ui/badge.tsx";
 import { ProgressBar } from "../../ui/feedback.tsx";
+import { SidebarMenuSub } from "../../ui/sidebar-menu.tsx";
 import { useApi } from "../api/api-context.tsx";
 import { foldersQuery, storageQuery, videosQuery, type Folder, type StorageUsage } from "../api/queries/library.ts";
 import { childFolders, folderChain, videosInside } from "../routes/library/library-model.ts";
@@ -45,7 +47,7 @@ function isLocalFelia(): boolean {
 function StorageMeter({ usage }: { usage: StorageUsage }) {
   if (isLocalFelia()) {
     return (
-      <p className="mt-2 text-xs text-ink-soft" title="Lo que ocupan tus videos en esta compu">
+      <p className="mt-2 text-xs text-muted-foreground" title="Lo que ocupan tus videos en esta compu">
         {formatBytes(usage.bytes)} en tu compu
       </p>
     );
@@ -53,10 +55,10 @@ function StorageMeter({ usage }: { usage: StorageUsage }) {
   const percent = (usage.bytes / usage.limit) * 100;
   const barColor =
     percent < STORAGE_WARNING_PERCENT
-      ? "[&>[data-slot=progress-indicator]]:bg-ink"
+      ? "" // ReUI's own (the violet)
       : percent < STORAGE_FULL_PERCENT
         ? "[&>[data-slot=progress-indicator]]:bg-warning"
-        : "[&>[data-slot=progress-indicator]]:bg-record";
+        : "[&>[data-slot=progress-indicator]]:bg-destructive";
   return (
     <>
       <div
@@ -64,21 +66,28 @@ function StorageMeter({ usage }: { usage: StorageUsage }) {
       >
         <ProgressBar value={Math.max(1, percent)} label="Almacenamiento usado" className={barColor} />
       </div>
-      <p className="mt-2 text-xs text-ink-soft">
+      <p className="mt-2 text-xs text-muted-foreground">
         {formatBytes(usage.bytes)} de {CLOUD_LIMIT_TEXT}
       </p>
     </>
   );
 }
 
-/** The «Nuevo» mark next to a recent section. */
+/** The «Nuevo» mark next to a recent section: ReUI's badge, at the row's end. */
 function NewBadge() {
-  return <span className="ml-auto rounded px-1.5 py-0.5 text-[9.5px] font-medium text-white bg-brand">Nuevo</span>;
+  return (
+    <Badge variant="primary-light" size="sm" className="ml-auto">
+      Nuevo
+    </Badge>
+  );
 }
 
-/** A row's count at its end (nothing when it is 0). */
+/**
+ * A row's count at its end (nothing when it is 0), with the text of ReUI's `SidebarMenuBadge`. It stays inside the
+ * row's link, so the count is part of its name («Reels 3»).
+ */
 function Count({ value }: { value: number }) {
-  return <span className="ml-auto text-[11px] font-medium text-ink-mute">{value || ""}</span>;
+  return <span className="ml-auto shrink-0 text-xs font-medium tabular-nums">{value || ""}</span>;
 }
 
 /**
@@ -141,7 +150,7 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
         </a>
       </SidebarItem>
       {rows.length ? (
-        <ul className="mt-0.5 ml-3.5 list-none border-l border-line pl-2.5">
+        <SidebarMenuSub>
           {rows.map(({ folder, depth }) => (
             <li key={folder.id}>
               <SidebarItem
@@ -163,7 +172,7 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
               </SidebarItem>
             </li>
           ))}
-        </ul>
+        </SidebarMenuSub>
       ) : null}
       {libraryActions}
       <SidebarItem asChild current={active === "preproduction"} className="mt-3">
@@ -192,11 +201,11 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
         {storage.isSuccess && storage.data ? (
           <StorageMeter usage={storage.data} />
         ) : storage.isError ? (
-          <p className="mt-2 text-xs text-ink-soft" title={String(storage.error)}>
+          <p className="mt-2 text-xs text-muted-foreground" title={String(storage.error)}>
             No se pudo medir
           </p>
         ) : (
-          <p className="mt-2 text-xs text-ink-soft">–</p>
+          <p className="mt-2 text-xs text-muted-foreground">–</p>
         )}
       </section>
     </SidebarColumn>

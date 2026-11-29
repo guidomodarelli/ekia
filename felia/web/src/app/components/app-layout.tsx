@@ -19,7 +19,7 @@ import { ProjectDialogsProvider } from "./project-dialogs.tsx";
  */
 export function AppLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-svh bg-paper font-sans text-ink">
+    <div className="min-h-svh bg-background font-sans text-foreground">
       <TooltipProvider>
         <ConfirmProvider>
           <ClaudeAttentiveProvider>

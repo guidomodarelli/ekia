@@ -4,14 +4,16 @@
  * full text is in its tooltip).
  */
 import { cn } from "cn";
+import { Button } from "../../../ui/button.tsx";
+import { StatusDot, type StatusTone } from "../../../ui/status.tsx";
 import { VIDEO_ATTENTIVE_TEXTS, type VideoAttentiveDescription } from "../../../comun/attentive-status.ts";
 
-/** The text's and the light's color for each state (amber and pulsing while asked or working). */
-const STATE_COLORS: Record<VideoAttentiveDescription["state"], { text: string; light: string }> = {
-  requested: { text: "text-warning-foreground", light: "bg-warning text-warning motion-safe:animate-light-pulse" },
-  working: { text: "text-warning-foreground", light: "bg-warning text-warning motion-safe:animate-light-pulse" },
-  done: { text: "text-success-foreground", light: "bg-success" },
-  failed: { text: "text-destructive-foreground", light: "bg-destructive" },
+/** Each state's text color and light: «Claude trabajando» (`warning`, pulsing while asked or working), done, failed. */
+const STATE_LOOK: Record<VideoAttentiveDescription["state"], { text: string; tone: StatusTone; pulse: boolean }> = {
+  requested: { text: "text-warning-foreground", tone: "working", pulse: true },
+  working: { text: "text-warning-foreground", tone: "working", pulse: true },
+  done: { text: "text-success-foreground", tone: "approved", pulse: false },
+  failed: { text: "text-destructive-foreground", tone: "rejected", pulse: false },
 };
 
 /**
@@ -30,7 +32,7 @@ export function AttentiveLine({
   onOpenNewVersion: (address: string) => void;
 }) {
   if (!description) return null;
-  const colors = STATE_COLORS[description.state];
+  const look = STATE_LOOK[description.state];
   const newVersion = compact ? null : description.nueva;
   return (
     <span
@@ -38,18 +40,20 @@ export function AttentiveLine({
       title={description.detalle}
       className={cn(
         "flex min-w-0 items-center gap-x-2 gap-y-1 text-xs leading-[1.3] font-medium",
-        colors.text,
+        look.text,
         compact
           ? "ml-auto min-w-[7px] flex-[0_1_auto] flex-nowrap overflow-hidden whitespace-nowrap"
           : "mt-1.5 flex-wrap",
       )}
     >
-      <i aria-hidden="true" className={cn("size-[7px] flex-none rounded-full", colors.light)} />
+      {/* the pulse is a ring of the text color (`animate-light-pulse` reads `currentColor`) */}
+      <StatusDot tone={look.tone} className={cn(look.pulse && "text-warning motion-safe:animate-light-pulse")} />
       <span className="overflow-hidden text-ellipsis">{description.chip}</span>
       {newVersion ? (
-        <button
-          type="button"
-          className="cursor-pointer border-0 bg-transparent p-0 text-xs font-semibold text-success-foreground underline underline-offset-3"
+        <Button
+          variant="link"
+          size="xs"
+          className="h-auto p-0"
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -57,7 +61,7 @@ export function AttentiveLine({
           }}
         >
           {VIDEO_ATTENTIVE_TEXTS.done.verVersion}
-        </button>
+        </Button>
       ) : null}
     </span>
   );
