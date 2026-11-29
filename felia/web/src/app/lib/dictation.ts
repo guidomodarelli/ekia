@@ -1,41 +1,50 @@
 /**
- * Voice dictation for a comment (the microphone button, or ⌃ Control: a tap opens and closes it; holding it dictates
- * while it is held). While the person speaks the browser writes live (SpeechRecognition, where there is one); at the
- * same time the audio is recorded and, if the browser did not write anything live, Felia transcribes it with Whisper
- * (`POST /api/dictate`). SpeechRecognition is not in every browser (Safari has it as webkitSpeechRecognition, Firefox
- * has none): it is detected, and without it only the recording is used.
+ * Commenting by voice, the same in Lite's reel and the video page's composer (the microphone button and, on the
+ * computer, ⌃ Control: a tap opens and closes it; holding it dictates while it is held). While the person speaks the
+ * browser writes live (SpeechRecognition, `webkitSpeechRecognition` in Safari, none in Firefox: it is detected); at the
+ * same time the audio is recorded and, if nothing was written live, Felia transcribes it with Whisper
+ * (`POST /api/dictate`). Without a microphone (the phone on the home wifi has no HTTPS) it says to use the keyboard's.
  */
 import { createSignal, type Accessor } from "solid-js";
 
-/** The text field the dictation writes to: the composer or the pinned comment's popover. */
+/** The text field the dictation writes to (the composer, the pinned comment's popover, Lite's comment box). */
 export interface DictationTarget {
   read(): string;
   write(text: string): void;
-  focus(): void;
+  /** Puts the cursor in it (the computer's composer); Lite leaves it out so the phone's keyboard does not open. */
+  focus?(): void;
 }
 
 /** What the dictation needs from the page. */
 export interface DictationOptions {
-  /** Where to write now (the popover when it is open, otherwise the composer). */
+  /** Where to write now. */
   target(): DictationTarget;
-  /** Whether this person can comment (with comments closed, it does not start). */
-  canStart(): boolean;
-  /** Called when it starts: the page pauses the video and marks the comment's moment. */
+  /** Whether this person can comment now (by default, yes). */
+  canStart?(): boolean;
+  /** Runs right before recording: the page pauses the video and marks the comment's moment. */
   onStart(): void;
-  /** Sends the audio to Felia and answers the text. */
+  /** Sends the audio to Felia (`POST /api/dictate`) and answers the text (empty when it understood nothing). */
   transcribe(audio: Blob): Promise<string>;
-  /** Tells the person something (the microphone was not allowed). */
+  /** Tells the person something (one of {@link DICTATION_MESSAGES}). */
   notify(text: string): void;
 }
 
-/** The hint under the composer: live, while holding ⌃, and while Felia transcribes. */
+/** What the person is told when dictating fails. */
+export const DICTATION_MESSAGES = {
+  microphoneDenied: "Permití el micrófono para dictar",
+  noMicrophoneWithoutHttps: "Sin HTTPS no hay micrófono: dictá con el micrófono del teclado",
+  notUnderstood: "No se entendió: probá de nuevo",
+  transcribeFailed: "No se pudo transcribir lo que dictaste. Probá de nuevo o escribilo.",
+} as const;
+
+/** The state to show while dictating: live, while holding ⌃, and while Felia transcribes. */
 export type DictationHint = "listening" | "holding" | "transcribing" | null;
 
 /** The dictation's state for the page. */
 export interface Dictation {
   recording: Accessor<boolean>;
   hint: Accessor<DictationHint>;
-  /** The microphone button and a tap of ⌃: starts, or stops if it was dictating. */
+  /** The microphone button and a tap of ⌃: starts (`holding` while ⌃ is held), or stops if it was dictating. */
   toggle(holding?: boolean): Promise<void>;
   /** Stops if it is dictating. */
   stop(): void;
@@ -54,7 +63,9 @@ interface SpeechRecognitionLike {
 
 type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
 
-const RECORDING_TYPE = "audio/webm;codecs=opus";
+/** The recording formats to try, in order (Chromium records webm; the iPhone, only mp4). */
+const RECORDING_TYPES = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"];
+/** How often the recorder hands over audio. */
 const RECORDING_SLICE_MS = 500;
 
 function speechRecognition(): SpeechRecognitionConstructor | null {
@@ -76,7 +87,6 @@ export function createDictation(options: DictationOptions): Dictation {
   const [hint, setHint] = createSignal<DictationHint>(null);
   let recognition: SpeechRecognitionLike | null = null;
   let recorder: MediaRecorder | null = null;
-  let stream: MediaStream | null = null;
   let active = false;
 
   const stop = (): void => {
@@ -85,28 +95,31 @@ export function createDictation(options: DictationOptions): Dictation {
     try {
       recognition?.stop();
     } catch (stopError) {
-      console.warn("video-page:dictation no pudo parar el reconocimiento de voz", stopError);
+      console.warn("dictation:stop no pudo parar el reconocimiento de voz", stopError);
     }
     if (recorder && recorder.state !== "inactive") recorder.stop();
   };
 
   const toggle = async (holding = false): Promise<void> => {
     if (active) return stop();
-    if (!options.canStart()) return;
+    if (options.canStart && !options.canStart()) return;
     const target = options.target();
     options.onStart();
+    let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     } catch (microphoneError) {
-      console.warn("video-page:dictation el navegador no dio el micrófono", microphoneError);
-      options.notify("Permití el micrófono para dictar");
+      console.warn("dictation:toggle el navegador no dio el micrófono", microphoneError);
+      options.notify(
+        window.isSecureContext ? DICTATION_MESSAGES.microphoneDenied : DICTATION_MESSAGES.noMicrophoneWithoutHttps,
+      );
       return;
     }
     const base = target.read() ? target.read().replace(/\s*$/, " ") : "";
     active = true;
     setRecording(true);
     setHint(holding ? "holding" : "listening");
-    target.focus();
+    target.focus?.();
 
     // 1) the text while speaking, where the browser has speech recognition
     const Recognition = speechRecognition();
@@ -124,40 +137,44 @@ export function createDictation(options: DictationOptions): Dictation {
           target.write((base + said).replace(/\s+/g, " ").trimStart());
         };
         live.onend = () => {
-          if (active) live.start();
+          if (!active) return;
+          try {
+            live.start(); // iOS stops it after a pause: it keeps listening while the dictation is on
+          } catch (restartError) {
+            console.warn("dictation:onend no pudo seguir escuchando", restartError);
+          }
         };
         live.start();
         recognition = live;
       } catch (recognitionError) {
-        console.warn("video-page:dictation no arrancó el reconocimiento de voz", recognitionError);
+        console.warn("dictation:toggle no arrancó el reconocimiento de voz, queda la grabación", recognitionError);
       }
     }
 
     // 2) the recording, transcribed by Felia only if nothing was written live
     const chunks: Blob[] = [];
-    const mimeType = MediaRecorder.isTypeSupported(RECORDING_TYPE) ? RECORDING_TYPE : "";
-    const activeStream = stream;
-    const activeRecorder = new MediaRecorder(activeStream, mimeType ? { mimeType } : undefined);
+    const mimeType = RECORDING_TYPES.find((type) => MediaRecorder.isTypeSupported(type)) ?? "";
+    const activeRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
     recorder = activeRecorder;
     activeRecorder.ondataavailable = (event) => {
       if (event.data.size) chunks.push(event.data);
     };
     activeRecorder.onstop = async () => {
-      for (const track of activeStream.getTracks()) track.stop();
+      for (const track of stream.getTracks()) track.stop();
       setRecording(false);
-      const live = target.read().slice(base.length).trim();
       const finish = (): void => {
         setHint(null);
-        target.focus();
+        target.focus?.();
       };
-      if (live) return finish();
+      if (target.read().slice(base.length).trim()) return finish();
       setHint("transcribing");
       try {
         const text = await options.transcribe(new Blob(chunks, { type: activeRecorder.mimeType || "audio/webm" }));
         if (text) target.write((base + text).trimStart());
+        else options.notify(DICTATION_MESSAGES.notUnderstood);
       } catch (transcribeError) {
-        console.warn("video-page:dictation Felia no transcribió el audio", transcribeError);
-        options.notify("No se pudo transcribir lo que dictaste. Probá de nuevo o escribilo.");
+        console.warn("dictation:onstop Felia no transcribió el audio (POST /api/dictate)", transcribeError);
+        options.notify(DICTATION_MESSAGES.transcribeFailed);
       }
       finish();
     };

@@ -5,9 +5,10 @@
  * Scrolling down: the skill that learns from the comments, copy the link and download to Photos.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query";
-import { For, Show, createMemo, createSignal, onSettled, useContext } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, onSettled, useContext } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { useApi } from "../../api/api-context.tsx";
+import { createDictation } from "../../lib/dictation.ts";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
 import { busyVideoIds, statusLockedText } from "../../../comun/attentive-status.ts";
 import { DRAW_COLORS, STATUSES, STORAGE_KEYS, statusOf, type VideoStatus } from "./lite-constants.ts";
@@ -36,7 +37,6 @@ import { readPreference, savePreference } from "./lite-storage.ts";
 import { LiteUiContext, reasonOf } from "./lite-ui.tsx";
 import { BackButton } from "./back-button.tsx";
 import { CommentsDrawer } from "./comments-drawer.tsx";
-import { createDictation } from "./dictation.ts";
 import { InkLayer, isCommentActive } from "./reel-ink.tsx";
 import { copyText, videoLink } from "./share.ts";
 import styles from "./lite.module.css";
@@ -52,6 +52,9 @@ const CAM_DRIFT_SECONDS = 0.2;
 const CAM_SYNC_MS = 700;
 /** The frame's shape when the video does not say it yet. */
 const DEFAULT_ASPECT = 16 / 9;
+/** How long the dictation's hints and its failures stay on screen. */
+const HINT_TOAST_MS = 1800;
+const DICTATION_TOAST_MS = 4000;
 
 type Tool = "rect" | "ellipse";
 
@@ -245,14 +248,18 @@ export function ReelPage(props: { id: string }): JSX.Element {
 
   // ---- the comment
   const dictation = createDictation({
-    api,
-    getText: text,
-    setText,
-    toast: ui.toast,
+    target: () => ({ read: text, write: setText }),
     onStart: () => {
       pause();
       if (inPoint() === null) setInPoint(video.currentTime);
     },
+    transcribe: async (audio) => (await api.send<{ text?: string }>("POST", "/api/dictate", audio)).text ?? "",
+    notify: (notice) => ui.toast(notice, DICTATION_TOAST_MS),
+  });
+  // the reel has no room for a line under the box: what the dictation is doing goes in a toast
+  createEffect(dictation.hint, (hint) => {
+    if (hint === "listening") ui.toast("Hablá… tocá de nuevo para terminar", HINT_TOAST_MS);
+    else if (hint === "transcribing") ui.toast("Pasando a texto…", HINT_TOAST_MS);
   });
   const postComment = useMutation(() => ({
     mutationKey: ["lite", "comment"],
@@ -643,7 +650,7 @@ export function ReelPage(props: { id: string }): JSX.Element {
               class={[styles.mic, dictation.recording() && styles.micOn]}
               aria-label="Dictar"
               aria-pressed={dictation.recording() ? "true" : "false"}
-              onClick={() => dictation.toggle()}
+              onClick={() => void dictation.toggle()}
             >
               <MicIcon />
             </button>

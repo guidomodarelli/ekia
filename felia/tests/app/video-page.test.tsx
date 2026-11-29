@@ -14,6 +14,7 @@ import { createAppRouter } from "../../web/src/app/router.tsx";
 import type { VideoComment, VideoMeta } from "../../web/src/app/routes/video/model/video-meta.ts";
 import { VIDEO_ATTENTIVE_TEXTS, statusLockedText } from "../../web/src/comun/attentive-status.ts";
 import { startFakeFelia, type FakeFelia, type FakeRequest } from "./fake-felia.ts";
+import { installFakeMicrophone } from "./fake-microphone.ts";
 
 const VID = "abcdef0123";
 const SEEN_TIPS = ["felia_tip_tools", "felia_tip_claude", "felia_tip_dictado"];
@@ -493,5 +494,54 @@ describe("el teclado", () => {
     fireEvent.keyDown(box, { key: "r" });
 
     expect(screen.getByRole("button", { name: "Rectángulo (R)" }).getAttribute("aria-pressed")).toBe("false");
+  });
+});
+
+describe("dictar", () => {
+  it("⌃ Control abre el micrófono: lo que el navegador escribe en vivo va al comentario y no se manda a Felia", async () => {
+    const microphone = installFakeMicrophone();
+    try {
+      felia = await startVideoFelia();
+      mountVideo(felia);
+      await screen.findByRole("heading", { level: 1, name: "Reel de prueba" });
+
+      fireEvent.keyDown(document, { key: "Control" });
+      fireEvent.keyUp(document, { key: "Control" });
+      expect(await screen.findByText("● Escuchando… tocá ⌃ Control para terminar")).toBeTruthy();
+      microphone.recognitions[0]!.hear("Subí la música");
+      flush(); // in the browser the live result and the click are separate tasks (see typeInto)
+      fireEvent.click(screen.getByRole("button", { name: "Dictar" }));
+
+      const box = screen.getByRole("textbox", { name: "Comentario" }) as HTMLTextAreaElement;
+      await vi.waitFor(() => expect(box.value).toBe("Subí la música"));
+      await vi.waitFor(() => expect(screen.queryByText(/Escuchando/)).toBeNull());
+      expect(felia.requests.some((request) => request.path === "/api/dictate")).toBe(false);
+    } finally {
+      microphone.uninstall();
+    }
+  });
+
+  it("sin texto en vivo, Felia transcribe la grabación; si falla, lo dice", async () => {
+    const microphone = installFakeMicrophone({ liveRecognition: false });
+    try {
+      felia = await startVideoFelia(
+        {},
+        { "POST /api/dictate": { status: 500, body: { error: "Whisper no respondió" } } },
+      );
+      mountVideo(felia);
+      await screen.findByRole("heading", { level: 1, name: "Reel de prueba" });
+      const mic = screen.getByRole("button", { name: "Dictar" });
+
+      fireEvent.click(mic);
+      await vi.waitFor(() => expect(mic.getAttribute("aria-pressed")).toBe("true"));
+      fireEvent.click(mic);
+
+      expect(
+        await screen.findByText("No se pudo transcribir lo que dictaste. Probá de nuevo o escribilo."),
+      ).toBeTruthy();
+      expect((await waitForRequest(felia, "POST", "/api/dictate")).contentType).toContain("audio/webm");
+    } finally {
+      microphone.uninstall();
+    }
   });
 });
