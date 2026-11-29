@@ -1,17 +1,16 @@
 /**
- * Guiones (`/preproduction`) in the Solid app, mounted for real in jsdom against a server that answers like Felia: the
+ * Guiones (`/preproduction`) in the React app, mounted for real in jsdom against a server that answers like Felia: the
  * idea (written, with the length sheet) and the request copied for Claude, the new script opening by itself, «Tus
  * guiones» with its statuses, selection and delete with «Deshacer», the open script (hooks, lines, final question,
  * edits that save themselves, the 409 when Claude saved first), «Copiar guion», «Ya lo grabé», «Leer mientras grabo»
- * and Felia off. No mocks of fetch, Solid or TanStack.
+ * and Felia off. No mocks of fetch, React or TanStack.
  */
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@solidjs/testing-library";
-import { createMemoryHistory } from "@tanstack/solid-router";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { createMemoryHistory } from "@tanstack/react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { FeliaApp } from "../../web/src/app/felia-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
-import { flush } from "solid-js";
 import { closedFeliaUrl, startFakeFelia, type FakeFelia, type FakeRoutes } from "./fake-felia.ts";
 import { installFakeMicrophone } from "./fake-microphone.ts";
 
@@ -68,7 +67,7 @@ function baseRoutes(): FakeRoutes {
 
 function mountAt(path: string, baseUrl: string) {
   const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
-  render(() => <FeliaApp router={router} api={createApiClient({ baseUrl })} />);
+  render(<FeliaApp router={router} api={createApiClient({ baseUrl })} />);
   return router;
 }
 
@@ -154,9 +153,9 @@ describe("Guiones", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Cuánto dura el video" }));
     const sheet = await screen.findByRole("dialog", { name: "Cuánto dura el video" });
-    fireEvent.input(within(sheet).getByRole("slider", { name: "Cuántos segundos dura el video" }), {
-      target: { value: "45" },
-    });
+    // 30 s by default, one second per → (the bar is ReUI's slider: the keyboard moves it, as in the browser)
+    const slider = within(sheet).getByRole("slider", { name: "Cuántos segundos dura el video" });
+    for (let step = 0; step < 15; step++) fireEvent.keyDown(slider, { key: "ArrowRight" });
     expect(await within(sheet).findByText("≈ 90 palabras a tu ritmo")).toBeTruthy();
     fireEvent.click(within(sheet).getByRole("button", { name: "Listo" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Cuánto dura el video" })).toBeNull());
@@ -228,8 +227,8 @@ describe("Guiones", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "Dictar tu idea" }));
       expect(await screen.findByText("Contá tu idea. Cuando termines, tocá el cuadrado.")).toBeTruthy();
-      microphone.recognitions[0]!.hear("Cómo grabo tres reels en una tarde");
-      flush(); // in the browser the live result and the click are separate tasks
+      // in the browser the live result and the click are separate tasks
+      act(() => microphone.recognitions[0]!.hear("Cómo grabo tres reels en una tarde"));
       fireEvent.click(screen.getByRole("button", { name: "Terminar" }));
 
       const box = screen.getByRole("textbox", { name: "Tu idea" }) as HTMLTextAreaElement;

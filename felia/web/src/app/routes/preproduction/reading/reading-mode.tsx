@@ -5,66 +5,31 @@
  * listens (it uses the internet); nothing is recorded. Without recognition (Safari, Firefox), the person moves on with →.
  *
  * The first time it explains itself in three steps; then it starts at «Empezar». It lives in the browser's history:
- * «back» while reading returns to «Empezar», and back again closes it.
+ * «back» while reading returns to «Empezar», and back again closes it. What it does sentence by sentence is the engine
+ * (reading-engine.ts); this is what it shows and what depends on the page (history, full screen, closing).
+ *
+ * It is a full-screen layer of its own (dark, over everything but the notices) and not the shared `Dialog`: it handles
+ * its own keys (space, ← →, Escape only outside full screen) and the browser's full screen.
  */
-import { For, Show, createSignal, onSettled } from "solid-js";
-import type { JSX } from "@solidjs/web";
-import { useRouter } from "@tanstack/solid-router";
-import { readPreference, savePreference } from "../../lite/lite-storage.ts";
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useRouter } from "@tanstack/react-router";
+import { cn } from "cn";
+import { Button, type ButtonProps } from "../../../../ui/button.tsx";
+import { Kbd } from "../../../../ui/feedback.tsx";
+import { SelectField } from "../../../../ui/fields.tsx";
+import { readPreference } from "../../lite/lite-storage.ts";
 import { PREPRODUCTION_STORAGE_KEYS } from "../preproduction-constants.ts";
-import { countWords } from "../script-text.ts";
+import { chosenVoice, spanishVoices, speechRecognition } from "./reading-audio.ts";
 import {
-  playSound,
-  speechRecognition,
-  spanishVoices,
-  stopVoice,
-  utteranceFor,
-  wakeAudio,
-  chosenVoice,
-  type ReadingSound,
-  type SpeechErrorEvent,
-  type SpeechRecognitionLike,
-  type SpeechResultEvent,
-} from "./reading-audio.ts";
-import {
-  alignWords,
-  normalizeWord,
-  scriptSentences,
-  sentenceWords,
-  speakableText,
-  type Alignment,
-  type ReadingSentence,
-} from "./reading-match.ts";
-import styles from "./reading.module.css";
+  SEEN_TUTORIAL,
+  TUTORIAL_STEPS,
+  createReadingEngine,
+  type ReadingPreferences,
+  type ReadingStatusKind,
+} from "./reading-engine.ts";
+import { scriptSentences, sentenceWords, type Alignment, type ReadingSentence } from "./reading-match.ts";
 
-/** How it works, one step at a time. */
-const TUTORIAL_STEPS = [
-  "Poné la compu al costado de la cámara, con el volumen bajo, y arrancá a grabar con el teléfono.",
-  "Felia te dice una frase y vos la repetís mirando a cámara. Mientras hablás, se iluminan las palabras que ya dijiste.",
-  "Si la dijiste completa, en un segundo suena una campanita y pasa a la que sigue. Si faltó una parte, suena un aviso y la volvés a decir.",
-];
-const SEEN_TUTORIAL = "visto";
-
-/** Timings, in ms. */
-const SILENCE_BEFORE_CHIME_MS = 1000;
-const PAUSE_BEFORE_INCOMPLETE_MS = 1900;
-const NEXT_SENTENCE_MS = 1000;
-const LISTEN_AGAIN_AFTER_MISS_MS = 1300;
-const READ_AGAIN_IF_SILENT_MS = 4000;
-const AFTER_VOICE_MS = 250;
-const VOICE_START_DELAY_MS = 60;
-/** In case Chrome does not say the voice finished: a fixed part and a part per word. */
-const VOICE_TIMEOUT_BASE_MS = 3000;
-const VOICE_TIMEOUT_PER_WORD_MS = 650;
-const RESTART_LISTENING_MS = 120;
-const RESTART_AFTER_NETWORK_ERROR_MS = 2000;
-const NETWORK_ERROR_WINDOW_MS = 3000;
 const FOCUS_DELAY_MS = 30;
-/** How much of what was heard is shown. */
-const HEARD_TAIL_CHARACTERS = 140;
-
-type Phase = "" | "lee" | "oye" | "bien" | "mal" | "fin";
-type StatusKind = "" | "lee" | "oye" | "bien" | "mal";
 
 /** What the reader reads. */
 export interface ReadingScript {
@@ -74,6 +39,15 @@ export interface ReadingScript {
   lines: string[];
   closing: string;
 }
+
+/** The person's choices, as the browser kept them. */
+const readPreferences = (): ReadingPreferences => ({
+  tutorialStep:
+    readPreference(PREPRODUCTION_STORAGE_KEYS.readingTutorial) === SEEN_TUTORIAL ? TUTORIAL_STEPS.length : 0,
+  voiceOn: readPreference(PREPRODUCTION_STORAGE_KEYS.readingVoice) !== "no",
+  soundsOn: readPreference(PREPRODUCTION_STORAGE_KEYS.readingSounds) !== "no",
+  voiceName: readPreference(PREPRODUCTION_STORAGE_KEYS.readingVoiceName) ?? "",
+});
 
 /** Leaves full screen, if the reader is in it. */
 function exitFullscreen(): void {
@@ -89,731 +63,379 @@ const readingDepthOf = (state: unknown): number => {
   return typeof depth === "number" ? depth : 0;
 };
 
+/** A button of the dark reader: a thin line on the night, or `white` for the main action. */
+function NightButton({
+  white = false,
+  dimmed = false,
+  className,
+  ...props
+}: ButtonProps & { white?: boolean; dimmed?: boolean }) {
+  return (
+    <Button
+      {...props}
+      size="compact"
+      className={cn(
+        "h-auto rounded-full border-night-line bg-night-raised px-3.5 py-[7px] text-[13.5px] text-paper hover:border-ink-mute hover:bg-night-raised focus-visible:outline-paper disabled:opacity-35",
+        white && "border-paper bg-paper px-[22px] py-[11px] text-base text-ink hover:bg-white",
+        dimmed && "text-ink-mute",
+        className,
+      )}
+    />
+  );
+}
+
+/** A key of the shortcuts line, on the night. */
+function NightKey({ children }: { children: ReactNode }) {
+  return <Kbd className="border-night-line bg-transparent text-ink-mute">{children}</Kbd>;
+}
+
+/** What the status of each kind looks like (the reading's footer): its text and its dot. */
+const STATUS_LOOK: Record<ReadingStatusKind, { text: string; dot: string }> = {
+  "": { text: "text-night-soft", dot: "bg-night-dim" },
+  lee: { text: "text-night-soft", dot: "animate-pulse bg-paper" },
+  oye: { text: "text-paper", dot: "animate-pulse bg-record" },
+  bien: { text: "text-night-good", dot: "bg-night-good" },
+  mal: { text: "text-night-miss", dot: "bg-night-miss" },
+};
+
+/** The look of the intro's and the end's big heading. */
+const BIG_HEADING = "text-[34px] leading-[1.05] font-normal text-paper sm:text-[46px]";
+/** A tutorial step appearing. */
+const STEP_APPEARS = "mt-[30px] animate-in fade-in-0 slide-in-from-bottom-2 duration-300 motion-reduce:animate-none";
+/** A row of the reader's buttons. */
+const ACTIONS_ROW = "mt-7 flex flex-wrap items-center gap-2.5";
+
 /**
  * The reader, full screen.
  *
  * @param props the script, whether it is already recorded, how to mark it recorded and how to close it.
  * @returns the layer.
  */
-export function ReadingMode(props: {
+export function ReadingMode({
+  script,
+  recorded,
+  onMarkRecorded,
+  onClose,
+}: {
   script: ReadingScript;
   recorded: boolean;
   onMarkRecorded: () => Promise<boolean>;
   onClose: () => void;
-}): JSX.Element {
+}) {
   const router = useRouter();
-  const sentences: ReadingSentence[] = scriptSentences(props.script);
-  const hasRecognition = !!speechRecognition();
-
-  const initial = {
-    tutorialStep:
-      readPreference(PREPRODUCTION_STORAGE_KEYS.readingTutorial) === SEEN_TUTORIAL ? TUTORIAL_STEPS.length : 0,
-    voiceOn: readPreference(PREPRODUCTION_STORAGE_KEYS.readingVoice) !== "no",
-    soundsOn: readPreference(PREPRODUCTION_STORAGE_KEYS.readingSounds) !== "no",
-    voiceName: readPreference(PREPRODUCTION_STORAGE_KEYS.readingVoiceName) ?? "",
-  };
-  const [tutorialStep, setTutorialStep] = createSignal(initial.tutorialStep);
-  const [reading, setReading] = createSignal(false);
-  const [finished, setFinished] = createSignal(false);
-  const [current, setCurrent] = createSignal(0);
-  const [status, setStatus] = createSignal<{ kind: StatusKind; text: string }>({ kind: "", text: "" });
-  const [alignment, setAlignment] = createSignal<Alignment | null>(null);
-  const [missing, setMissing] = createSignal<Set<number> | null>(null);
-  const [sentenceOk, setSentenceOk] = createSignal(false);
-  const [heardText, setHeardText] = createSignal("");
-  const [voiceOn, setVoiceOn] = createSignal(initial.voiceOn);
-  const [soundsOn, setSoundsOn] = createSignal(initial.soundsOn);
-  const [voiceName, setVoiceName] = createSignal(initial.voiceName);
-  const [voices, setVoices] = createSignal(spanishVoices());
-  const [doneCount, setDoneCount] = createSignal(0);
-  const [recordedNow, setRecordedNow] = createSignal(false);
-  /** Whether it was already recorded when the reading ended (then there is nothing to mark). */
-  const [recordedAtEnd, setRecordedAtEnd] = createSignal(false);
-  const [marking, setMarking] = createSignal(false);
-
-  // The engine's state, read right after it changes (signals give the new value only after the next flush).
-  const engine = {
-    on: false,
-    phase: "" as Phase,
-    index: 0,
-    expected: [] as string[],
-    attempt: 0,
-    recognition: null as SpeechRecognitionLike | null,
-    utterance: null as SpeechSynthesisUtterance | null,
-    accumulated: "",
-    session: "",
-    spoke: false,
-    statusWasMiss: false,
-    networkErrorAt: 0,
-    done: new Set<number>(),
-    timers: new Map<string, ReturnType<typeof setTimeout>>(),
-    ...initial,
-  };
-  let layer!: HTMLDivElement;
-  let wakeLock: WakeLockSentinel | null = null;
-
-  const setTimer = (name: string, run: () => void, delayMs: number) => {
-    clearTimeout(engine.timers.get(name));
-    engine.timers.set(name, setTimeout(run, delayMs));
-  };
-  const clearTimer = (name: string) => clearTimeout(engine.timers.get(name));
-  const clearTimers = () => {
-    engine.timers.forEach((timer) => clearTimeout(timer));
-    engine.timers.clear();
-  };
-  const sound = (kind: ReadingSound) => {
-    if (engine.soundsOn) playSound(kind);
-  };
-  const showStatus = (kind: StatusKind, text: string): void => {
-    setStatus({ kind, text });
-  };
-
-  function stopListening(): void {
-    engine.attempt++;
-    const recognition = engine.recognition;
-    engine.recognition = null;
-    recognition?.abort();
-  }
-  function stopSpeaking(): void {
-    engine.utterance = null;
-    stopVoice();
-  }
-
-  function goToSentence(index: number): void {
-    if (index >= sentences.length && engine.phase === "fin") return;
-    clearTimers();
-    stopListening();
-    stopSpeaking();
-    if (index >= sentences.length) return finishReading();
-    engine.index = Math.max(0, index);
-    engine.phase = "";
-    engine.expected = sentenceWords(sentences[engine.index]!.html).expected;
-    setCurrent(engine.index);
-    setHeardText("");
-    readSentence();
-  }
-
-  function readSentence(): void {
-    clearTimers();
-    stopListening();
-    stopSpeaking();
-    if (!engine.on || engine.phase === "fin") return;
-    const sentence = sentences[engine.index];
-    if (!sentence) return;
-    setAlignment(null);
-    setMissing(null);
-    setSentenceOk(false);
-    if (!engine.voiceOn || !("speechSynthesis" in window)) return listen();
-    engine.phase = "lee";
-    showStatus("lee", "Escuchá…");
-    const utterance = utteranceFor(speakableText(sentence.html), engine.voiceName);
-    engine.utterance = utterance;
-    const onSpoken = () => {
-      if (engine.utterance !== utterance || engine.phase !== "lee") return;
-      engine.phase = "";
-      setTimer("after-voice", listen, AFTER_VOICE_MS);
-    };
-    utterance.addEventListener("end", onSpoken);
-    utterance.addEventListener("error", onSpoken);
-    setTimer("voice-timeout", onSpoken, VOICE_TIMEOUT_BASE_MS + countWords(sentence.html) * VOICE_TIMEOUT_PER_WORD_MS);
-    setTimeout(() => {
-      if (engine.utterance === utterance && engine.phase === "lee") speechSynthesis.speak(utterance);
-    }, VOICE_START_DELAY_MS);
-  }
-
-  function listen(): void {
-    if (!engine.on) return;
-    clearTimers();
-    stopListening();
-    engine.phase = "oye";
-    engine.accumulated = "";
-    engine.session = "";
-    engine.spoke = false;
-    setAlignment(null);
-    setMissing(null);
-    setHeardText("");
-    if (!hasRecognition) return showStatus("oye", "Decila y pasá con →");
-    showStatus("oye", "Tu turno");
-    startListening();
-  }
-
-  function startListening(): void {
-    const Recognition = speechRecognition();
-    if (!Recognition) return;
-    const recognition = new Recognition();
-    const attempt = ++engine.attempt;
-    recognition.lang = "es-AR";
-    recognition.continuous = true;
-    recognition.interimResults = true;
-    recognition.maxAlternatives = 1;
-    recognition.addEventListener("result", (event) => {
-      if (attempt !== engine.attempt) return;
-      let text = "";
-      const { results } = event as SpeechResultEvent;
-      for (let index = 0; index < results.length; index++) text += ` ${results[index]![0]!.transcript}`;
-      engine.session = text;
-      onHeard(`${engine.accumulated} ${text}`.trim());
-    });
-    recognition.addEventListener("error", (errorEvent) => {
-      if (attempt !== engine.attempt) return;
-      const event = errorEvent as SpeechErrorEvent;
-      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-        engine.phase = "";
-        showStatus(
-          "mal",
-          "Chrome no nos deja usar el micrófono: tocá el candado al lado de la dirección → Micrófono → Permitir, y después «Repetir la frase».",
-        );
-      } else if (event.error === "network") {
-        engine.networkErrorAt = Date.now();
-        showStatus("mal", "Sin internet: Chrome necesita conexión para escucharte.");
-      } else if (event.error === "audio-capture") {
-        engine.phase = "";
-        showStatus("mal", "No encontramos el micrófono de la compu.");
-      }
-    });
-    recognition.addEventListener("end", () => {
-      // Chrome stops by itself every so often: keep listening
-      if (attempt !== engine.attempt || engine.phase !== "oye") return;
-      engine.accumulated = `${engine.accumulated} ${engine.session}`.trim();
-      engine.session = "";
-      const delay =
-        Date.now() - engine.networkErrorAt < NETWORK_ERROR_WINDOW_MS
-          ? RESTART_AFTER_NETWORK_ERROR_MS
-          : RESTART_LISTENING_MS;
-      setTimer(
-        "listen-again",
-        () => {
-          if (attempt !== engine.attempt || engine.phase !== "oye") return;
-          try {
-            recognition.start();
-          } catch (restartError) {
-            console.warn(
-              "reading-mode:startListening el reconocimiento no volvió a arrancar, uso uno nuevo",
-              restartError,
-            );
-            startListening();
-          }
-        },
-        delay,
-      );
-    });
-    engine.recognition = recognition;
-    try {
-      recognition.start();
-    } catch (startError) {
-      console.warn("reading-mode:startListening el reconocimiento no arrancó", startError);
-    }
-  }
-
-  function onHeard(text: string): void {
-    if (engine.phase !== "oye") return;
-    const heard = text.split(/\s+/).map(normalizeWord).filter(Boolean);
-    if (!heard.length) return;
-    engine.spoke = true;
-    const result = alignWords(engine.expected, heard);
-    setAlignment(result);
-    setHeardText(
-      `Te escucho: «${text.length > HEARD_TAIL_CHARACTERS ? `…${text.slice(-HEARD_TAIL_CHARACTERS)}` : text}»`,
-    );
-    if (engine.statusWasMiss) {
-      engine.statusWasMiss = false;
-      showStatus("oye", "Tu turno");
-    }
-    clearTimer("good");
-    clearTimer("miss");
-    clearTimer("read-again");
-    if (result.complete) setTimer("good", onCorrect, SILENCE_BEFORE_CHIME_MS);
-    else setTimer("miss", () => onIncomplete(result), PAUSE_BEFORE_INCOMPLETE_MS);
-  }
-
-  function onCorrect(): void {
-    if (engine.phase !== "oye") return;
-    engine.phase = "bien";
-    stopListening();
-    sound("bien");
-    showStatus("bien", "¡Bien!");
-    engine.done.add(engine.index);
-    setDoneCount(engine.done.size);
-    setSentenceOk(true);
-    setTimer("next", () => goToSentence(engine.index + 1), NEXT_SENTENCE_MS);
-  }
-
-  function onIncomplete(result: Alignment): void {
-    if (engine.phase !== "oye") return;
-    engine.phase = "mal";
-    stopListening();
-    sound("mal");
-    showStatus("mal", "Faltó una parte: decila de nuevo, completa");
-    setMissing(
-      new Set(
-        engine.expected.map((_, index) => index).filter((index) => index >= result.index || result.skipped.has(index)),
-      ),
-    );
-    setTimer(
-      "listen-after-miss",
-      () => {
-        if (engine.phase !== "mal") return;
-        listen();
-        showStatus("mal", "Faltó una parte: decila de nuevo, completa");
-        engine.statusWasMiss = true;
-        // if the person does not start, it says the sentence again
-        setTimer(
-          "read-again",
-          () => {
-            if (engine.phase === "oye" && !engine.spoke && engine.voiceOn) readSentence();
-          },
-          READ_AGAIN_IF_SILENT_MS,
-        );
-      },
-      LISTEN_AGAIN_AFTER_MISS_MS,
-    );
-  }
-
-  function finishReading(): void {
-    clearTimers();
-    stopListening();
-    stopSpeaking();
-    engine.phase = "fin";
-    engine.index = sentences.length;
-    setCurrent(sentences.length);
-    sound("fin");
-    showStatus("bien", "Terminaste");
-    setRecordedAtEnd(props.recorded);
-    setRecordedNow(false);
-    setFinished(true);
-  }
-
-  function requestWakeLock(): void {
-    if (!("wakeLock" in navigator)) return;
-    navigator.wakeLock
-      .request("screen")
-      .then((lock) => {
-        if (engine.on) wakeLock = lock;
-        else void lock.release();
-      })
-      .catch((lockError: unknown) =>
-        console.warn("reading-mode: la pantalla se puede apagar (sin wake lock)", lockError),
-      );
-  }
-
-  function startReading(): void {
-    if (engine.on) return;
-    engine.on = true;
-    engine.done = new Set();
-    setDoneCount(0);
-    setFinished(false);
-    setReading(true);
-    // «back» while recording returns to this screen, not to the list
-    router.history.push(router.history.location.href, { lectura: 2 });
-    wakeAudio();
-    requestWakeLock();
-    goToSentence(0);
-  }
-
-  function stopReading(): void {
-    engine.on = false;
-    engine.phase = "";
-    clearTimers();
-    stopListening();
-    stopSpeaking();
-    void wakeLock?.release().catch((releaseError: unknown) => console.warn("reading-mode:wakeLock", releaseError));
-    wakeLock = null;
-  }
-
-  function backToStart(): void {
-    stopReading();
-    setReading(false);
-    setFinished(false);
-    showStatus("", "");
-    goToTutorialStep(TUTORIAL_STEPS.length);
-  }
+  const layer = useRef<HTMLDivElement>(null);
+  const [sentences] = useState<ReadingSentence[]>(() => scriptSentences(script));
+  const [hasRecognition] = useState(() => !!speechRecognition());
+  const [engine] = useState(() =>
+    createReadingEngine({
+      sentences,
+      preferences: readPreferences(),
+      recorded,
+      // «back» while recording returns to this screen, not to the list
+      onReadingStarted: () => router.history.push(router.history.location.href, { lectura: 2 }),
+    }),
+  );
+  const view = useSyncExternalStore(engine.subscribe, engine.view);
+  // the engine reads it when the reading ends, after renders that may have changed it
+  useEffect(() => engine.setRecorded(recorded), [engine, recorded]);
+  // each tutorial step (and «Empezar») puts the focus on its main button, for Enter
+  useEffect(() => {
+    if (view.reading) return;
+    const timer = setTimeout(() => {
+      layer.current?.querySelector<HTMLButtonElement>("[data-tutorial-next], [data-start]")?.focus();
+    }, FOCUS_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [view.reading, view.tutorialStep]);
+  const [voices, setVoices] = useState(spanishVoices);
 
   /** «Salir», «Cerrar» or Esc: closes and takes the reading out of the history. */
   function exit(): void {
     const depth = readingDepthOf(router.history.location.state);
-    stopReading();
+    engine.stopReading();
     exitFullscreen();
-    props.onClose();
+    onClose();
     if (depth) router.history.go(-depth);
   }
 
-  function goToTutorialStep(step: number): void {
-    const bounded = Math.max(0, Math.min(TUTORIAL_STEPS.length, step));
-    engine.tutorialStep = bounded;
-    setTutorialStep(bounded);
-    if (bounded >= TUTORIAL_STEPS.length) savePreference(PREPRODUCTION_STORAGE_KEYS.readingTutorial, SEEN_TUTORIAL);
-    setTimeout(() => {
-      layer?.querySelector<HTMLButtonElement>("[data-tutorial-next], [data-start]")?.focus();
-    }, FOCUS_DELAY_MS);
-  }
-
-  function toggleVoice(): void {
-    engine.voiceOn = !engine.voiceOn;
-    setVoiceOn(engine.voiceOn);
-    savePreference(PREPRODUCTION_STORAGE_KEYS.readingVoice, engine.voiceOn ? "si" : "no");
-    if (!engine.voiceOn && engine.phase === "lee") {
-      stopSpeaking();
-      listen();
-    }
-  }
-  function toggleSounds(): void {
-    engine.soundsOn = !engine.soundsOn;
-    setSoundsOn(engine.soundsOn);
-    savePreference(PREPRODUCTION_STORAGE_KEYS.readingSounds, engine.soundsOn ? "si" : "no");
-  }
-  function chooseVoice(name: string): void {
-    engine.voiceName = name;
-    setVoiceName(name);
-    savePreference(PREPRODUCTION_STORAGE_KEYS.readingVoiceName, name);
-  }
-  function testVoice(): void {
-    if (!("speechSynthesis" in window)) return;
-    stopSpeaking();
-    speechSynthesis.speak(utteranceFor("Hola. Así te voy a decir cada frase.", engine.voiceName));
-  }
   function toggleFullscreen(): void {
+    const element = layer.current;
     if (document.fullscreenElement) exitFullscreen();
-    else if (layer.requestFullscreen)
-      void layer
+    else if (element?.requestFullscreen)
+      void element
         .requestFullscreen()
         .catch((fullscreenError: unknown) => console.warn("reading-mode: sin pantalla completa", fullscreenError));
   }
-  async function markRecorded(): Promise<void> {
-    setMarking(true);
-    try {
-      setRecordedNow(await props.onMarkRecorded());
-    } finally {
-      setMarking(false);
-    }
-  }
 
-  const refreshVoices = () => setVoices(spanishVoices());
-  onSettled(() => {
+  // Chrome's back and forward buttons (or the trackpad gesture)
+  const onHistoryMove = useEffectEvent(() => {
+    const depth = readingDepthOf(router.history.location.state);
+    if (depth === 0) {
+      engine.stopReading();
+      exitFullscreen();
+      onClose();
+    } else if (depth === 1 && engine.isOn()) engine.backToStart();
+  });
+  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest?.("select")) return;
+    if (event.key === "Escape") {
+      if (!document.fullscreenElement) exit();
+      return;
+    }
+    if (!engine.isOn() && target?.closest?.("[data-keep-keys]")) return;
+    if (engine.handleKey(event)) event.preventDefault();
+  });
+  useEffect(() => {
     router.history.push(router.history.location.href, { lectura: 1 });
+    engine.goToTutorialStep(engine.view().tutorialStep);
     document.body.style.overflow = "hidden";
-    goToTutorialStep(engine.tutorialStep);
+    const refreshVoices = () => setVoices(spanishVoices());
     if ("speechSynthesis" in window) speechSynthesis.addEventListener("voiceschanged", refreshVoices);
-    // Chrome's back and forward buttons (or the trackpad gesture)
     const unsubscribe = router.history.subscribe(({ action }) => {
       if (action.type === "PUSH" || action.type === "REPLACE") return;
-      const depth = readingDepthOf(router.history.location.state);
-      if (depth === 0) {
-        stopReading();
-        exitFullscreen();
-        props.onClose();
-      } else if (depth === 1 && engine.on) backToStart();
+      onHistoryMove();
     });
-    const onKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target?.closest?.("select")) return;
-      if (event.key === "Escape") {
-        if (!document.fullscreenElement) exit();
-        return;
-      }
-      if (!engine.on) {
-        const isTutorialDone = engine.tutorialStep >= TUTORIAL_STEPS.length;
-        if (target?.closest?.("[data-keep-keys]")) return;
-        if (event.key === "Enter") {
-          event.preventDefault();
-          if (isTutorialDone) startReading();
-          else goToTutorialStep(engine.tutorialStep + 1);
-        } else if (event.key === "ArrowRight" && !isTutorialDone) {
-          event.preventDefault();
-          goToTutorialStep(engine.tutorialStep + 1);
-        } else if (event.key === "ArrowLeft" && engine.tutorialStep > 0 && !isTutorialDone) {
-          event.preventDefault();
-          goToTutorialStep(engine.tutorialStep - 1);
-        }
-        return;
-      }
-      if (event.key === " ") {
-        event.preventDefault();
-        if (engine.phase !== "fin") readSentence();
-      } else if (event.key === "ArrowRight") {
-        event.preventDefault();
-        goToSentence(engine.index + 1);
-      } else if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        goToSentence(Math.max(0, engine.index - 1));
-      }
-    };
-    document.addEventListener("keydown", onKeyDown);
+    const listenKeys = (event: KeyboardEvent) => onKeyDown(event);
+    document.addEventListener("keydown", listenKeys);
     return () => {
-      stopReading();
+      engine.stopReading();
       unsubscribe();
-      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("keydown", listenKeys);
       if ("speechSynthesis" in window) speechSynthesis.removeEventListener("voiceschanged", refreshVoices);
       document.body.style.overflow = "";
     };
-  });
+  }, [engine, router]);
 
-  const progressWidth = () => `${finished() ? 100 : reading() ? (100 * current()) / sentences.length : 0}%`;
-  const shownVoice = () => chosenVoice(voiceName());
+  const { tutorialStep, reading, finished, current, status, doneCount } = view;
+  const progressWidth = `${finished ? 100 : reading ? (100 * current) / sentences.length : 0}%`;
+  const shownVoice = chosenVoice(view.voiceName);
+  const voiceOptions = voices.length
+    ? voices.map((voice) => ({ value: voice.name, label: `${voice.name.replace(/^Google /, "")} · ${voice.lang}` }))
+    : [{ value: "", label: "La de tu compu" }];
+  const statusLook = STATUS_LOOK[status.kind];
+
+  let center: ReactNode;
+  if (!reading) {
+    center = (
+      <div className="max-w-[660px] text-left">
+        <p className="text-xs font-medium text-ink-mute">Leer mientras grabo</p>
+        <h2 className={BIG_HEADING}>Felia te va diciendo el guion</h2>
+        {tutorialStep < TUTORIAL_STEPS.length ? (
+          <div key={tutorialStep} className={STEP_APPEARS}>
+            <p className="max-w-[640px] text-[clamp(22px,2.2vw,28px)] leading-[1.45] text-paper">
+              {TUTORIAL_STEPS[tutorialStep]}
+            </p>
+            <div className={ACTIONS_ROW}>
+              {tutorialStep > 0 ? (
+                <NightButton onClick={() => engine.goToTutorialStep(tutorialStep - 1)}>Atrás</NightButton>
+              ) : null}
+              <NightButton white data-tutorial-next="" onClick={() => engine.goToTutorialStep(tutorialStep + 1)}>
+                Siguiente
+              </NightButton>
+            </div>
+            <div className="mt-[26px] flex gap-2" aria-hidden="true">
+              {TUTORIAL_STEPS.map((step, index) => (
+                <i
+                  key={step}
+                  className={cn(
+                    "size-2 rounded-full",
+                    index === tutorialStep ? "bg-paper" : index < tutorialStep ? "bg-ink-mute" : "bg-night-line",
+                  )}
+                />
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className={STEP_APPEARS}>
+            <div className="flex flex-wrap items-center gap-2 text-[14.5px] text-night-soft" data-keep-keys="">
+              Voz que te lee
+              <SelectField
+                compact
+                aria-label="Voz que te lee"
+                value={shownVoice?.name ?? ""}
+                options={voiceOptions}
+                onValueChange={engine.chooseVoice}
+                className="ml-1.5 max-w-[260px] [&>select]:border-night-line [&>select]:bg-night-raised [&>select]:text-paper"
+              />
+              <NightButton data-keep-keys="" onClick={engine.testVoice}>
+                Probar
+              </NightButton>
+            </div>
+            {hasRecognition ? (
+              <p className="mt-[18px] text-[14.5px] leading-normal text-ink-mute">
+                Chrome te va a pedir permiso para usar el micrófono: tocá <b className="text-paper">Permitir</b>.
+              </p>
+            ) : (
+              <p className="mt-[18px] text-[14.5px] leading-normal text-night-miss">
+                Este navegador no te puede escuchar: abrí Felia en Google Chrome. Igual podés usarlo pasando de frase
+                con la flecha →.
+              </p>
+            )}
+            <div className={ACTIONS_ROW}>
+              <NightButton white data-start="" onClick={engine.startReading}>
+                Empezar
+              </NightButton>
+              <NightButton data-keep-keys="" onClick={() => engine.goToTutorialStep(0)}>
+                Ver cómo funciona
+              </NightButton>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  } else if (finished) {
+    center = (
+      <div className="max-w-[660px] text-center">
+        <h2 className={BIG_HEADING}>¡Listo, terminaste!</h2>
+        <p className="mt-[18px] text-[17px] leading-normal text-night-soft">
+          {doneCount >= sentences.length
+            ? `Dijiste las ${sentences.length} frases.`
+            : `Dijiste ${doneCount} de ${sentences.length} frases; las otras las pasaste con la flecha.`}{" "}
+          Pasá el video del teléfono a la compu y pedile a Claude que lo edite.
+        </p>
+        <div className={cn(ACTIONS_ROW, "justify-center")}>
+          {!view.recordedAtEnd ? (
+            <NightButton
+              white
+              disabled={view.marking || view.recordedNow}
+              onClick={() => void engine.markRecorded(onMarkRecorded)}
+            >
+              {view.recordedNow ? "✓ Marcado como grabado" : "Marcar como grabado"}
+            </NightButton>
+          ) : null}
+          <NightButton onClick={engine.startAgain}>Empezar de nuevo</NightButton>
+          <NightButton onClick={exit}>Cerrar</NightButton>
+        </div>
+      </div>
+    );
+  } else {
+    center = (
+      <Sentence
+        sentence={sentences[current]}
+        next={sentences[current + 1]}
+        alignment={view.alignment}
+        missing={view.missing}
+        ok={view.sentenceOk}
+        heard={view.heard}
+      />
+    );
+  }
 
   return (
     <div
-      class={styles.reading}
-      ref={(element) => (layer = element)}
+      ref={layer}
+      className="fixed inset-0 z-(--layer-modal) flex flex-col bg-night text-paper"
       role="dialog"
       aria-modal="true"
       aria-label="Leer mientras grabo"
     >
-      <div class={styles.progress}>
-        <i style={{ width: progressWidth() }} />
+      <div className="h-[3px] flex-none bg-night-rule">
+        <i
+          className="block h-full bg-night-good transition-[width] duration-400 motion-reduce:transition-none"
+          style={{ width: progressWidth }}
+        />
       </div>
-      <div class={styles.top}>
-        <span class={styles.title}>Leer mientras grabo · {props.script.title}</span>
-        <button
-          type="button"
-          class={[styles.button, !voiceOn() && styles.off]}
+      <div className="flex flex-none flex-wrap items-center gap-x-3.5 gap-y-2.5 border-b border-night-rule px-4 py-3 sm:px-[22px] sm:py-3.5">
+        <span className="min-w-0 flex-1 truncate text-xs font-medium text-ink-mute">
+          Leer mientras grabo · {script.title}
+        </span>
+        <NightButton
+          dimmed={!view.voiceOn}
           title="La compu te dice cada frase en voz alta"
-          onClick={toggleVoice}
+          onClick={engine.toggleVoice}
         >
-          {voiceOn() ? "🔈 Voz alta" : "🔇 Sin voz"}
-        </button>
-        <button
-          type="button"
-          class={[styles.button, !soundsOn() && styles.off]}
+          {view.voiceOn ? "🔈 Voz alta" : "🔇 Sin voz"}
+        </NightButton>
+        <NightButton
+          dimmed={!view.soundsOn}
           title="Campanita cuando sale bien y un aviso cuando falta una parte"
-          onClick={toggleSounds}
+          onClick={engine.toggleSounds}
         >
-          {soundsOn() ? "🔔 Sonidos" : "🔕 Sin sonidos"}
-        </button>
-        <button type="button" class={styles.button} title="Usar toda la pantalla" onClick={toggleFullscreen}>
+          {view.soundsOn ? "🔔 Sonidos" : "🔕 Sin sonidos"}
+        </NightButton>
+        <NightButton title="Usar toda la pantalla" onClick={toggleFullscreen}>
           ⛶ Pantalla completa
-        </button>
-        <button type="button" class={styles.button} onClick={exit}>
-          Salir
-        </button>
+        </NightButton>
+        <NightButton onClick={exit}>Salir</NightButton>
       </div>
-      <div class={styles.center}>
-        <Show
-          when={reading()}
-          fallback={
-            <div class={styles.intro}>
-              <p class={`label ${styles.introLabel}`}>Leer mientras grabo</p>
-              <h2>Felia te va diciendo el guion</h2>
-              <Show
-                when={tutorialStep() < TUTORIAL_STEPS.length}
-                fallback={
-                  <div class={styles.step}>
-                    <div class={styles.voiceRow} data-keep-keys>
-                      Voz que te lee
-                      <select
-                        aria-label="Voz que te lee"
-                        value={shownVoice()?.name ?? ""}
-                        onChange={(event) => chooseVoice(event.currentTarget.value)}
-                      >
-                        <Show when={voices().length} fallback={<option value="">La de tu compu</option>}>
-                          <For each={voices()}>
-                            {(voice) => (
-                              <option value={voice.name}>
-                                {voice.name.replace(/^Google /, "")} · {voice.lang}
-                              </option>
-                            )}
-                          </For>
-                        </Show>
-                      </select>
-                      <button type="button" class={styles.button} data-keep-keys onClick={testVoice}>
-                        Probar
-                      </button>
-                    </div>
-                    <Show
-                      when={hasRecognition}
-                      fallback={
-                        <p class={`${styles.tip} ${styles.tipWarning}`}>
-                          Este navegador no te puede escuchar: abrí Felia en Google Chrome. Igual podés usarlo pasando
-                          de frase con la flecha →.
-                        </p>
-                      }
-                    >
-                      <p class={styles.tip}>
-                        Chrome te va a pedir permiso para usar el micrófono: tocá <b>Permitir</b>.
-                      </p>
-                    </Show>
-                    <div class={styles.tutorialActions}>
-                      <button
-                        type="button"
-                        class={`${styles.button} ${styles.white}`}
-                        data-start
-                        onClick={startReading}
-                      >
-                        Empezar
-                      </button>
-                      <button type="button" class={styles.button} data-keep-keys onClick={() => goToTutorialStep(0)}>
-                        Ver cómo funciona
-                      </button>
-                    </div>
-                  </div>
-                }
-              >
-                <div class={styles.step}>
-                  <p class={styles.tutorialText}>{TUTORIAL_STEPS[tutorialStep()]}</p>
-                  <div class={styles.tutorialActions}>
-                    <Show when={tutorialStep() > 0}>
-                      <button
-                        type="button"
-                        class={styles.button}
-                        onClick={() => goToTutorialStep(engine.tutorialStep - 1)}
-                      >
-                        Atrás
-                      </button>
-                    </Show>
-                    <button
-                      type="button"
-                      class={`${styles.button} ${styles.white}`}
-                      data-tutorial-next
-                      onClick={() => goToTutorialStep(engine.tutorialStep + 1)}
-                    >
-                      Siguiente
-                    </button>
-                  </div>
-                  <div class={styles.dots} aria-hidden="true">
-                    <For each={TUTORIAL_STEPS}>
-                      {(_, index) => (
-                        <i
-                          class={[
-                            index() === tutorialStep() && styles.dotOn,
-                            index() < tutorialStep() && styles.dotSeen,
-                          ]}
-                        />
-                      )}
-                    </For>
-                  </div>
-                </div>
-              </Show>
-            </div>
-          }
-        >
-          <Show
-            when={!finished()}
-            fallback={
-              <div class={`${styles.intro} ${styles.finished}`}>
-                <h2>¡Listo, terminaste!</h2>
-                <p class={styles.tip}>
-                  {doneCount() >= sentences.length
-                    ? `Dijiste las ${sentences.length} frases.`
-                    : `Dijiste ${doneCount()} de ${sentences.length} frases; las otras las pasaste con la flecha.`}{" "}
-                  Pasá el video del teléfono a la compu y pedile a Claude que lo edite.
-                </p>
-                <div class={styles.finishedActions}>
-                  <Show when={!recordedAtEnd()}>
-                    <button
-                      type="button"
-                      class={`${styles.button} ${styles.white}`}
-                      disabled={marking() || recordedNow()}
-                      onClick={() => void markRecorded()}
-                    >
-                      {recordedNow() ? "✓ Marcado como grabado" : "Marcar como grabado"}
-                    </button>
-                  </Show>
-                  <button
-                    type="button"
-                    class={styles.button}
-                    onClick={() => {
-                      engine.done = new Set();
-                      setDoneCount(0);
-                      setFinished(false);
-                      engine.phase = "";
-                      goToSentence(0);
-                    }}
-                  >
-                    Empezar de nuevo
-                  </button>
-                  <button type="button" class={styles.button} onClick={exit}>
-                    Cerrar
-                  </button>
-                </div>
-              </div>
-            }
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-auto px-[6vw] py-6 text-center">
+        {center}
+      </div>
+      {reading ? (
+        <div className="flex flex-none flex-wrap items-center justify-between gap-x-3.5 gap-y-2.5 border-t border-night-rule px-4 py-3 sm:px-[22px] sm:py-3.5">
+          <span
+            className={cn("inline-flex min-w-[200px] items-center gap-2.5 text-[17px] font-medium", statusLook.text)}
+            data-kind={status.kind || undefined}
+            role="status"
           >
-            <Sentence
-              sentence={sentences[current()]}
-              next={sentences[current() + 1]}
-              alignment={alignment()}
-              missing={missing()}
-              ok={sentenceOk()}
-              heard={heardText()}
-            />
-          </Show>
-        </Show>
-      </div>
-      <Show when={reading()}>
-        <div class={styles.footer}>
-          <span class={styles.status} data-kind={status().kind || undefined} role="status">
-            <i />
-            <span>{status().text}</span>
+            <i className={cn("size-3 flex-none rounded-full motion-reduce:animate-none", statusLook.dot)} />
+            <span>{status.text}</span>
           </span>
-          <div class={styles.footerButtons}>
-            <button
-              type="button"
-              class={styles.button}
-              disabled={current() === 0}
-              onClick={() => goToSentence(Math.max(0, engine.index - 1))}
-            >
+          <div className="flex flex-wrap gap-2">
+            <NightButton disabled={current === 0} onClick={engine.previousSentence}>
               ← Anterior
-            </button>
-            <button
-              type="button"
-              class={styles.button}
-              onClick={() => (engine.phase === "fin" ? goToSentence(0) : readSentence())}
-            >
-              Repetir la frase
-            </button>
-            <button type="button" class={styles.button} onClick={() => goToSentence(engine.index + 1)}>
-              Siguiente →
-            </button>
+            </NightButton>
+            <NightButton onClick={engine.repeat}>Repetir la frase</NightButton>
+            <NightButton onClick={engine.nextSentence}>Siguiente →</NightButton>
           </div>
-          <span class={styles.keys}>
-            <kbd>espacio</kbd> repetir · <kbd>←</kbd> <kbd>→</kbd> cambiar de frase · <kbd>esc</kbd> salir
+          <span className="hidden text-[11.5px] font-medium tracking-[0.03em] text-night-dim sm:inline">
+            <NightKey>espacio</NightKey> repetir · <NightKey>←</NightKey> <NightKey>→</NightKey> cambiar de frase ·{" "}
+            <NightKey>esc</NightKey> salir
           </span>
         </div>
-      </Show>
+      ) : null}
     </div>
   );
 }
 
 /** The sentence to say, its words lighting up as the person says them, and the next one below. */
-function Sentence(props: {
+function Sentence({
+  sentence,
+  next,
+  alignment,
+  missing,
+  ok,
+  heard,
+}: {
   sentence: ReadingSentence | undefined;
   next: ReadingSentence | undefined;
   alignment: Alignment | null;
   missing: Set<number> | null;
   ok: boolean;
   heard: string;
-}): JSX.Element {
-  const words = () => sentenceWords(props.sentence?.html ?? "");
+}) {
+  const words = sentenceWords(sentence?.html ?? "");
   const wordClass = (word: number) => {
-    const alignment = props.alignment;
-    const classes = [styles.word];
-    if (props.missing?.has(word)) classes.push(styles.wordMissing);
-    else if (alignment && word < alignment.index && !alignment.skipped.has(word)) classes.push(styles.wordSaid);
-    if (!props.missing && (alignment ? word === alignment.index : word === 0)) classes.push(styles.wordNow);
-    return classes.join(" ");
+    if (ok) return "text-night-good";
+    if (missing?.has(word)) return "text-night-miss";
+    const said = alignment && word < alignment.index && !alignment.skipped.has(word);
+    const now = !missing && (alignment ? word === alignment.index : word === 0);
+    return cn(
+      "rounded-[0.1em] transition-colors duration-150 motion-reduce:transition-none",
+      said ? "text-paper" : "text-night-dim",
+      now && "underline decoration-ink-mute decoration-[0.06em] underline-offset-[0.16em]",
+    );
   };
   return (
     <>
-      <p class={styles.chip}>
-        {props.sentence?.chip}
-        <Show when={props.sentence?.trial}>
-          <span class={styles.trial}>Trial Reel</span>
-        </Show>
+      <p className="mb-6 text-xs font-medium text-ink-mute">
+        {sentence?.chip}
+        {sentence?.trial ? (
+          <span className="ml-2 rounded-[5px] bg-status-review-soft px-2 py-[3px] text-status-review-foreground">
+            Trial Reel
+          </span>
+        ) : null}
       </p>
-      <p class={[styles.sentence, props.ok && styles.sentenceOk]}>
-        <For each={words().pieces}>
-          {(piece) => {
-            const text = () =>
-              piece.word === null ? piece.text : <span class={wordClass(piece.word!)}>{piece.text}</span>;
-            return piece.keyword ? <em>{text()}</em> : text();
-          }}
-        </For>
+      <p className="max-w-[1200px] text-[clamp(34px,5vw,76px)] leading-[1.2] font-semibold tracking-[-0.015em] [overflow-wrap:anywhere] [&_em]:font-bold [&_em]:text-brand [&_em]:not-italic">
+        {words.pieces.map((piece, index) => {
+          const text = piece.word === null ? piece.text : <span className={wordClass(piece.word)}>{piece.text}</span>;
+          return piece.keyword ? <em key={index}>{text}</em> : <span key={index}>{text}</span>;
+        })}
       </p>
-      <p class={styles.heard}>{props.heard}</p>
-      <p class={styles.next}>
-        <b>Después</b>
-        <Show when={props.next} fallback="Terminaste">
-          {(next) => <span innerHTML={next().html} />}
-        </Show>
+      <p className="mt-7 min-h-[1.4em] max-w-[900px] text-[15px] leading-[1.4] text-muted-foreground">{heard}</p>
+      <p className="mt-[34px] max-w-[1000px] text-[clamp(16px,1.6vw,22px)] leading-[1.4] text-night-dim">
+        <b className="mb-1.5 block text-[11px] font-medium text-night-dim">Después</b>
+        {next ? <span dangerouslySetInnerHTML={{ __html: next.html }} /> : "Terminaste"}
       </p>
     </>
   );
