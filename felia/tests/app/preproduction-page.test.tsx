@@ -1,0 +1,436 @@
+/**
+ * Guiones (`/preproduction`) in the Solid app, mounted for real in jsdom against a server that answers like Felia: the
+ * idea (written, with the length sheet) and the request copied for Claude, the new script opening by itself, «Tus
+ * guiones» with its statuses, selection and delete with «Deshacer», the open script (hooks, lines, final question,
+ * edits that save themselves, the 409 when Claude saved first), «Copiar guion», «Ya lo grabé», «Leer mientras grabo»
+ * and Felia off. No mocks of fetch, Solid or TanStack.
+ */
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@solidjs/testing-library";
+import { createMemoryHistory } from "@tanstack/solid-router";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { createApiClient } from "../../web/src/app/api/api-client.ts";
+import { FeliaApp } from "../../web/src/app/felia-app.tsx";
+import { createAppRouter } from "../../web/src/app/router.tsx";
+import { closedFeliaUrl, startFakeFelia, type FakeFelia, type FakeRoutes } from "./fake-felia.ts";
+
+const OPEN_ID = "20261128-120000";
+const RECORDED_ID = "20261127-090000";
+const NOW_SECONDS = Date.now() / 1000;
+
+const SCRIPT = {
+  id: OPEN_ID,
+  titulo: "Cómo edito un reel en <em>10 minutos</em>",
+  idea: "Contar cómo edito un reel rápido con Claude",
+  ganchos: [{ dice: "Esto <em>cambia</em> todo." }],
+  elegido: 0,
+  variantes: [{ dice: "Nadie te cuenta este truco." }],
+  partes: [{ texto: "Primera línea del guion." }, { texto: "Segunda línea. Con dos frases." }],
+  cierre: "¿Y vos cuánto tardás?",
+  cierres_extra: ["¿Probaste editar así?"],
+  segundos: 30,
+  estado: "por grabar",
+  editado: 100,
+};
+
+const SUMMARIES = [
+  { id: OPEN_ID, titulo: SCRIPT.titulo, segundos: 30, palabras: 20, ganchos: 2, estado: "por grabar", creado: 1 },
+  {
+    id: RECORDED_ID,
+    titulo: "Un guion ya grabado",
+    segundos: 45,
+    palabras: 60,
+    ganchos: 1,
+    estado: "grabado",
+    creado: 0,
+  },
+];
+
+/** What a test copied: jsdom has no clipboard (Chromium and WebKit do), so this stand-in records what the page wrote. */
+let copied: string[] = [];
+
+function baseRoutes(): FakeRoutes {
+  return {
+    "GET /api/videos": { status: 200, body: [] },
+    "GET /api/folders": { status: 200, body: [] },
+    "GET /api/storage": { status: 200, body: { bytes: 0, limit: 10 * 1024 ** 3 } },
+    "GET /api/atento": { status: 200, body: { prendido: false, videos: {} } },
+    "GET /api/escala": { status: 200, body: [] },
+    "GET /api/pre": { status: 200, body: { guiones: SUMMARIES, ritmo: { valor: 2 }, ritmoPorDefecto: 2.7 } },
+    [`GET /api/pre/guiones/${OPEN_ID}`]: { status: 200, body: SCRIPT },
+    [`POST /api/pre/guiones/${OPEN_ID}`]: (request) => ({
+      status: 200,
+      body: { ...SCRIPT, ...(request.json as object), editado: 101 },
+    }),
+  };
+}
+
+function mountAt(path: string, baseUrl: string) {
+  const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
+  render(() => <FeliaApp router={router} api={createApiClient({ baseUrl })} />);
+  return router;
+}
+
+function bodiesOf(felia: FakeFelia, method: string, path: string): Record<string, unknown>[] {
+  return felia.requests
+    .filter((request) => request.method === method && request.path === path)
+    .map((request) => request.json as Record<string, unknown>);
+}
+
+/** Types in one of the script's editable lines and leaves it, the way the person does. */
+function editLine(line: HTMLElement, html: string): void {
+  line.focus();
+  line.innerHTML = html;
+  fireEvent.input(line);
+  fireEvent.focusOut(line);
+}
+
+describe("Guiones", () => {
+  let felia: FakeFelia;
+  let routes: FakeRoutes;
+
+  beforeAll(async () => {
+    routes = baseRoutes();
+    felia = await startFakeFelia(routes);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (text: string) => void copied.push(text) },
+    });
+  });
+
+  beforeEach(() => {
+    for (const key of Object.keys(routes)) delete routes[key];
+    Object.assign(routes, baseRoutes());
+    felia.requests.length = 0;
+    copied = [];
+    localStorage.clear();
+    localStorage.setItem("felia_token", "local");
+  });
+
+  afterEach(() => cleanup());
+
+  afterAll(async () => {
+    await felia.stop();
+  });
+
+  it("shows the page in the shared sidebar, the list with its statuses and names the tab", async () => {
+    mountAt("/preproduction", felia.baseUrl);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Tu próximo guion" })).toBeTruthy();
+    const sidebar = screen.getByRole("navigation", { name: "Felia" });
+    const scriptsLink = within(sidebar).getByRole("link", { name: /Guiones/ });
+    expect(scriptsLink.getAttribute("href")).toBe("/preproduction");
+    expect(scriptsLink.getAttribute("aria-current")).toBe("page");
+    const list = await screen.findByRole("list", { name: "Tus guiones" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByText("1 por grabar")).toBeTruthy();
+    expect(within(list).getByText("Por grabar")).toBeTruthy();
+    expect(within(list).getByText("Grabado")).toBeTruthy();
+    expect(within(list).getByText(/45 s · 60 palabras/)).toBeTruthy();
+    expect(screen.getByText("● En tu compu")).toBeTruthy();
+    expect(screen.getByText("Contá tu idea abajo")).toBeTruthy();
+    await waitFor(() => expect(document.title).toBe("Guiones | Felia"));
+  });
+
+  it("without scripts shows only the hint and the composer", async () => {
+    routes["GET /api/pre"] = { status: 200, body: { guiones: [], ritmoPorDefecto: 2.7 } };
+    mountAt("/preproduction", felia.baseUrl);
+
+    expect(await screen.findByText("Contá tu idea abajo")).toBeTruthy();
+    await screen.findByText("● En tu compu");
+    expect(screen.queryByRole("list", { name: "Tus guiones" })).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Tu idea" })).toBeTruthy();
+  });
+
+  it("copies the request for Claude with the chosen length and opens the new script when Claude saves it", async () => {
+    const router = mountAt("/preproduction", felia.baseUrl);
+    const idea = await screen.findByRole("textbox", { name: "Tu idea" });
+
+    fireEvent.input(idea, { target: { value: "Muy corta" } });
+    fireEvent.keyDown(idea, { key: "Enter" });
+    expect(await screen.findByText("Contá un poco más de la idea: con dos o tres frases alcanza.")).toBeTruthy();
+    expect(copied).toEqual([]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Cuánto dura el video" }));
+    const sheet = await screen.findByRole("dialog", { name: "Cuánto dura el video" });
+    fireEvent.input(within(sheet).getByRole("slider", { name: "Cuántos segundos dura el video" }), {
+      target: { value: "45" },
+    });
+    expect(await within(sheet).findByText("≈ 90 palabras a tu ritmo")).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Listo" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Cuánto dura el video" })).toBeNull());
+    expect(localStorage.getItem("pre_seg")).toBe("45");
+
+    fireEvent.input(idea, { target: { value: "Cómo grabo tres reels en una tarde con el celu" } });
+    expect(localStorage.getItem("pre_idea")).toBe("Cómo grabo tres reels en una tarde con el celu");
+    fireEvent.click(screen.getByRole("button", { name: "Copiar el pedido para Claude" }));
+
+    await waitFor(() =>
+      expect(copied).toEqual([
+        "Armame un guion de 45 segundos con esta idea: Cómo grabo tres reels en una tarde con el celu",
+      ]),
+    );
+    expect(
+      await screen.findByText("Pegalo en el chat de Claude. El guion aparece acá solo cuando lo guarda."),
+    ).toBeTruthy();
+    expect((idea as HTMLTextAreaElement).value).toBe("");
+
+    const newId = "20261129-100000";
+    routes["GET /api/pre"] = {
+      status: 200,
+      body: {
+        guiones: [{ id: newId, titulo: "El guion nuevo", segundos: 45, estado: "por grabar", creado: NOW_SECONDS + 5 }],
+        ritmoPorDefecto: 2.7,
+      },
+    };
+    routes[`GET /api/pre/guiones/${newId}`] = {
+      status: 200,
+      body: { ...SCRIPT, id: newId, titulo: "El guion nuevo", variantes: [], cierres_extra: [], segundos: 45 },
+    };
+    document.dispatchEvent(new Event("visibilitychange"));
+
+    expect(await screen.findByRole("heading", { level: 2, name: "El guion nuevo" })).toBeTruthy();
+    await waitFor(() => expect(router.state.location.hash).toBe(`/g/${newId}`));
+  });
+
+  it("opens a script from its address with its hooks, lines, final question and how long it takes", async () => {
+    mountAt(`/preproduction#/g/${OPEN_ID}`, felia.baseUrl);
+
+    expect(await screen.findByRole("heading", { level: 2, name: "Cómo edito un reel en 10 minutos" })).toBeTruthy();
+    const script = screen.getByRole("list", { name: "Tu guion" });
+    expect(within(script).getByText("G1 · Trial Reel")).toBeTruthy();
+    expect(within(script).getByText("G2")).toBeTruthy();
+    expect(within(script).getByText("Primera línea del guion.")).toBeTruthy();
+    expect(within(script).getByText("Pregunta final · elegida")).toBeTruthy();
+    expect(within(script).getByText("¿Probaste editar así?")).toBeTruthy();
+    // 3 + 4 + 5 + 4 words at 2 words per second: 8 s
+    expect(screen.getByText("16 palabras · dura ≈ 0:08 a tu ritmo · pediste 30 s")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Tu idea: Contar cómo edito/ })).toBeTruthy();
+  });
+
+  it("saves an edited line by itself, sending the version it had", async () => {
+    mountAt(`/preproduction#/g/${OPEN_ID}`, felia.baseUrl);
+    const line = await screen.findByText("Primera línea del guion.");
+
+    editLine(line, "Primera línea <em>cambiada</em>.");
+
+    await waitFor(() =>
+      expect(bodiesOf(felia, "POST", `/api/pre/guiones/${OPEN_ID}`)).toEqual([
+        {
+          gancho: "Esto <em>cambia</em> todo.",
+          partes: ["Primera línea <em>cambiada</em>.", "Segunda línea. Con dos frases."],
+          cierre: "¿Y vos cuánto tardás?",
+          editado_base: 100,
+        },
+      ]),
+    );
+  });
+
+  it("when Claude saved first, shows the current version instead of overwriting it", async () => {
+    routes[`POST /api/pre/guiones/${OPEN_ID}`] = {
+      status: 409,
+      body: { error: "El guion cambió mientras lo editabas", conflicto: true },
+    };
+    mountAt(`/preproduction#/g/${OPEN_ID}`, felia.baseUrl);
+    const line = await screen.findByText("Primera línea del guion.");
+    routes[`GET /api/pre/guiones/${OPEN_ID}`] = {
+      status: 200,
+      body: { ...SCRIPT, partes: [{ texto: "Lo que escribió Claude." }], editado: 200 },
+    };
+
+    editLine(line, "Mi cambio.");
+
+    expect(await screen.findByText(/Mientras editabas, el guion cambió/)).toBeTruthy();
+    expect(await screen.findByText("Lo que escribió Claude.")).toBeTruthy();
+  });
+
+  it("marks it as recorded and back, and the list follows", async () => {
+    mountAt(`/preproduction#/g/${OPEN_ID}`, felia.baseUrl);
+    fireEvent.click(await screen.findByRole("button", { name: "Ya lo grabé" }));
+
+    await waitFor(() =>
+      expect(bodiesOf(felia, "POST", `/api/pre/guiones/${OPEN_ID}`).at(-1)).toEqual({
+        estado: "grabado",
+        editado_base: 100,
+      }),
+    );
+    expect(await screen.findByRole("button", { name: /Ya lo grabaste/ })).toBeTruthy();
+    await waitFor(() =>
+      expect(felia.requests.filter((request) => request.path === "/api/pre").length).toBeGreaterThan(1),
+    );
+  });
+
+  it("copies the script with its hooks numbered, the body once and the final question", async () => {
+    mountAt(`/preproduction#/g/${OPEN_ID}`, felia.baseUrl);
+    fireEvent.click(await screen.findByRole("button", { name: "Copiar guion" }));
+
+    await waitFor(() =>
+      expect(copied).toEqual([
+        [
+          "GANCHO 1\n\nEsto cambia todo.",
+          "GANCHO 2\n\nNadie te cuenta este truco.",
+          "GUION (igual para los 2)\n\nPrimera línea del guion.\n\nSegunda línea.\n\nCon dos frases.",
+          "¿Y vos cuánto tardás?",
+        ].join("\n\n\n"),
+      ]),
+    );
+    expect(await screen.findByText("Copiado: 2 ganchos + guion")).toBeTruthy();
+  });
+
+  it("removes an extra hook, adds one written by hand and picks another final question", async () => {
+    mountAt(`/preproduction#/g/${OPEN_ID}`, felia.baseUrl);
+    fireEvent.click(await screen.findByRole("button", { name: "Quitar el gancho 2" }));
+    await waitFor(() =>
+      expect(bodiesOf(felia, "POST", `/api/pre/guiones/${OPEN_ID}`).at(-1)).toEqual({
+        variantes: [],
+        editado_base: 100,
+      }),
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "+ Gancho extra" }));
+    const newHook = await screen.findByRole("textbox", { name: "Gancho 2" });
+    editLine(newHook, "Mi gancho nuevo");
+    await waitFor(() =>
+      expect(bodiesOf(felia, "POST", `/api/pre/guiones/${OPEN_ID}`).at(-1)?.["variantes"]).toEqual([
+        { dice: "Mi gancho nuevo" },
+      ]),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Elegir" }));
+    await waitFor(() =>
+      expect(bodiesOf(felia, "POST", `/api/pre/guiones/${OPEN_ID}`).at(-1)).toMatchObject({
+        cierre: "¿Probaste editar así?",
+        cierres_extra: ["¿Y vos cuánto tardás?"],
+      }),
+    );
+    expect(await screen.findByText("Listo: esa es ahora la pregunta final.")).toBeTruthy();
+  });
+
+  it("asks Claude for another version and another hook", async () => {
+    mountAt(`/preproduction#/g/${OPEN_ID}`, felia.baseUrl);
+    fireEvent.click(await screen.findByRole("button", { name: "Otra versión" }));
+    fireEvent.click(screen.getByRole("button", { name: /Con Claude/ }));
+
+    await waitFor(() =>
+      expect(copied).toEqual([
+        'Escribí otra versión de mi guion "Cómo edito un reel en 10 minutos" (30 s): otro gancho, otro orden y otros ejemplos, con la misma idea.',
+        'Escribí otro gancho para mi guion "Cómo edito un reel en 10 minutos"',
+      ]),
+    );
+  });
+
+  it("offers to open the script's project in Contenido a escala when it has one", async () => {
+    routes["GET /api/escala"] = { status: 200, body: [{ id: "proyecto1", nombre: "X", guion: OPEN_ID }] };
+    mountAt(`/preproduction#/g/${OPEN_ID}`, felia.baseUrl);
+
+    expect(await screen.findByRole("button", { name: /Abrir en Contenido a escala/ })).toBeTruthy();
+  });
+
+  it("selects several scripts, deletes them and brings them back with «Deshacer»", async () => {
+    routes["POST /api/pre/borrar"] = { status: 200, body: { ok: true, borrados: 2, guiones: [] } };
+    routes["POST /api/pre/restaurar"] = { status: 200, body: { ok: true, restaurados: 2, guiones: SUMMARIES } };
+    mountAt("/preproduction", felia.baseUrl);
+    const list = await screen.findByRole("list", { name: "Tus guiones" });
+
+    const checks = within(list).getAllByRole("checkbox", { name: "Elegir este guion" });
+    fireEvent.click(checks[0]!);
+    fireEvent.click(checks[1]!);
+    const bar = await screen.findByRole("toolbar", { name: "Guiones seleccionados" });
+    expect(within(bar).getByText("2 guiones seleccionados")).toBeTruthy();
+    expect(within(bar).getByRole("button", { name: "Ninguno" })).toBeTruthy();
+
+    fireEvent.click(within(bar).getByRole("button", { name: "Borrar" }));
+    await waitFor(() => expect(bodiesOf(felia, "POST", "/api/pre/borrar")).toEqual([{ ids: [OPEN_ID, RECORDED_ID] }]));
+    expect(await screen.findByText("Borraste 2 guiones. Se eliminan del todo en 7 días.")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("list", { name: "Tus guiones" })).toBeNull());
+
+    fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
+    await waitFor(() =>
+      expect(bodiesOf(felia, "POST", "/api/pre/restaurar")).toEqual([{ ids: [OPEN_ID, RECORDED_ID] }]),
+    );
+    expect(await screen.findByText("Volvieron 2 guiones.")).toBeTruthy();
+    expect(await screen.findByRole("list", { name: "Tus guiones" })).toBeTruthy();
+  });
+
+  it("deletes one script from its trash button and closes it if it was open", async () => {
+    routes["POST /api/pre/borrar"] = { status: 200, body: { ok: true, borrados: 1, guiones: [SUMMARIES[1]] } };
+    mountAt(`/preproduction#/g/${OPEN_ID}`, felia.baseUrl);
+    await screen.findByRole("heading", { level: 2, name: "Cómo edito un reel en 10 minutos" });
+    const list = screen.getByRole("list", { name: "Tus guiones" });
+
+    fireEvent.click(within(list).getAllByRole("button", { name: "Borrar este guion" })[0]!);
+
+    expect(await screen.findByText("Borraste el guion. Se elimina del todo en 7 días.")).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.queryByRole("heading", { level: 2, name: "Cómo edito un reel en 10 minutos" })).toBeNull(),
+    );
+  });
+
+  it("says which script could not be opened", async () => {
+    mountAt("/preproduction#/g/20261101-000000", felia.baseUrl);
+
+    expect(await screen.findByText(/No se pudo abrir el guion/)).toBeTruthy();
+    expect(screen.getByText(/Ruta desconocida/)).toBeTruthy();
+  });
+
+  it("follows the address to another script, and says so if it cannot open it", async () => {
+    const router = mountAt(`/preproduction#/g/${OPEN_ID}`, felia.baseUrl);
+    await screen.findByRole("heading", { level: 2, name: "Cómo edito un reel en 10 minutos" });
+
+    await router.navigate({ to: "/preproduction", hash: "/g/20261101-000000" });
+
+    expect(await screen.findByText(/No se pudo abrir el guion/)).toBeTruthy();
+    expect(screen.queryByRole("heading", { level: 2, name: "Cómo edito un reel en 10 minutos" })).toBeNull();
+  });
+
+  it("reads the script while recording: the steps, each sentence, and the end", async () => {
+    localStorage.setItem("pre_lec_tuto", "visto");
+    mountAt(`/preproduction#/g/${OPEN_ID}`, felia.baseUrl);
+    fireEvent.click(await screen.findByRole("button", { name: "Leer mientras grabo" }));
+
+    const reader = await screen.findByRole("dialog", { name: "Leer mientras grabo" });
+    expect(within(reader).getByText("Felia te va diciendo el guion")).toBeTruthy();
+    fireEvent.click(within(reader).getByRole("button", { name: "Ver cómo funciona" }));
+    expect(await within(reader).findByText(/Poné la compu al costado de la cámara/)).toBeTruthy();
+    fireEvent.click(within(reader).getByRole("button", { name: "Siguiente" }));
+    fireEvent.click(within(reader).getByRole("button", { name: "Siguiente" }));
+    fireEvent.click(within(reader).getByRole("button", { name: "Siguiente" }));
+    fireEvent.click(await within(reader).findByRole("button", { name: "Empezar" }));
+
+    expect(await within(reader).findByText("Gancho 1 de 2")).toBeTruthy();
+    expect(within(reader).getByText("Decila y pasá con →")).toBeTruthy();
+    fireEvent.click(within(reader).getByRole("button", { name: "Siguiente →" }));
+    expect(await within(reader).findByText("Gancho 2 de 2")).toBeTruthy();
+    // 2 hooks + 3 sentences of the body + the final question
+    for (let step = 0; step < 5; step++) fireEvent.click(within(reader).getByRole("button", { name: "Siguiente →" }));
+    expect(await within(reader).findByText("¡Listo, terminaste!")).toBeTruthy();
+
+    fireEvent.click(within(reader).getByRole("button", { name: "Marcar como grabado" }));
+    await waitFor(() =>
+      expect(bodiesOf(felia, "POST", `/api/pre/guiones/${OPEN_ID}`).at(-1)).toMatchObject({ estado: "grabado" }),
+    );
+    fireEvent.click(await within(reader).findByRole("button", { name: "Cerrar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Leer mientras grabo" })).toBeNull());
+  });
+
+  it("when Felia goes off with the page open, says so and keeps the list it had", async () => {
+    const goingOff = await startFakeFelia(baseRoutes());
+    mountAt("/preproduction", goingOff.baseUrl);
+    await screen.findByRole("list", { name: "Tus guiones" });
+    await goingOff.stop();
+
+    document.dispatchEvent(new Event("visibilitychange"));
+
+    expect(await screen.findByText("Felia apagada")).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Tus guiones" })).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Dictar tu idea" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("with Felia off says so, disables what needs it and connects again by itself", async () => {
+    mountAt("/preproduction", await closedFeliaUrl());
+
+    expect(await screen.findByText("Felia apagada")).toBeTruthy();
+    expect(screen.getByText(/Felia está apagada\./)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Dictar tu idea" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByText("Contá tu idea abajo")).toBeNull();
+  });
+});

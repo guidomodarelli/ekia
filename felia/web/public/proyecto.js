@@ -1,6 +1,6 @@
 /* Contenido a escala projects (21-11): a single dialog to create a project and load its raw videos, from Guiones («Editar a escala»),
    the Biblioteca («Nuevo proyecto») or Contenido a escala (the «+» of each group). And the dialog to choose how Claude works on it:
-   «Crudo cortado» (cuts only) or «Editado» with a style (a skill). Used by scale.html, preproduction.html and the library (the Solid app loads it on demand).
+   «Crudo cortado» (cuts only) or «Editado» with a style (a skill). Used by scale.html and the Solid app (the library and Guiones load it on demand).
 
    FeliaProject.openProject({ nombre, grupo, guion, desde, proyecto, carpeta, ir })   → creates it (or loads raw videos into `proyecto`) and goes to /scale?p=<id>&elegir=1
    FeliaProject.chooseMode({ titulo, actual: {modo, estilo}, boton, texto })        → Promise<{modo, estilo} | null>

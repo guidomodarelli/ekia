@@ -57,7 +57,12 @@ La biblioteca (`/`), Guiones, Estudio y Contenido a escala comparten la barra iz
 - En menos de 768 px la barra se esconde y el primer botón de la cabecera («Abrir el menú») la abre como panel; un link,
   tocar afuera o Escape la cierran.
 - La barra lee las mismas queries que la biblioteca (`api/queries/library.ts`), así que los conteos coinciden.
-- Al migrar Guiones, Estudio o Contenido a escala, cambiá su `<a href>` en `app-sidebar.tsx` por un `<Link>`.
+- Al migrar Estudio o Contenido a escala, cambiá su `<a href>` en `app-sidebar.tsx` por un `<Link>` (Guiones ya lo
+  tiene).
+- **`routes/preproduction/`** (`/preproduction`, Guiones): el guion abierto va en el hash (`#/g/<id>`, lo usa
+  `preproduction.py open`). Las líneas son `contenteditable`: el editor pone su HTML una vez y lo lee del DOM, y la
+  página monta un editor nuevo por cada versión que llega del servidor (no mientras la persona escribe o lee).
+  «Leer mientras grabo» (voz, reconocimiento y la comparación de palabras) está en `reading/`.
 - Las carpetas llevan `data-drop-folder`: la biblioteca escucha ahí cuando arrastrás videos para moverlos.
 
 ## Migrar una página
