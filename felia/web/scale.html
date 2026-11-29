@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><script vite-ignore src="/comun.js"></script><link rel="stylesheet" href="/fuentes.css"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="es"><head><meta charset="utf-8"><script vite-ignore src="/comun.js"></script><script vite-ignore src="/claude-atento.js"></script><link rel="stylesheet" href="/fuentes.css"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Contenido a escala | Felia</title><link rel="icon" href="/icon.svg">
 <link rel="stylesheet" href="/tw.css">
 <style>
@@ -76,39 +76,8 @@
   .ped-paso .crudos span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .ped .guion{border-left:3px solid #D97706;background:#fffbef;border-radius:0 12px 12px 0;padding:12px 16px;font-size:14px;line-height:1.55;color:#4b4a59}
   .ped .guion b{color:#92400E}
-  /* ---- 21-11 · «Claude atento» (as in online Felia) ---- */
-  .at{margin-top:18px;display:flex;align-items:center;gap:18px;border:1px solid #d7d6e4;border-radius:14px;background:#fff;padding:16px 20px}
-  .at .izq{flex:1;min-width:0}
-  .at .tt{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
-  .at h2{margin:0;font:400 24px/1.1 'Bricolage Grotesque',system-ui,sans-serif}
-  .at .ind{display:inline-flex;align-items:center;gap:6px;font:500 11.5px 'Bricolage Grotesque',system-ui,sans-serif;color:#7b798e}
-  .at .led{width:8px;height:8px;border-radius:50%;background:#b4b2c9}
-  .at.vivo .led{background:#22C55E;box-shadow:0 0 0 0 rgba(34,197,94,.45);animation:latido 2s ease-out infinite}
-  .at.vivo .ind{color:#15803D}
-  .at.sin .led{background:#F59E0B}
-  .at.trab .led{background:#D97706;animation:latido 2s ease-out infinite}.at.trab .ind{color:#92400E}
-  @keyframes latido{0%{box-shadow:0 0 0 0 rgba(34,197,94,.45)}70%{box-shadow:0 0 0 7px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
-  .at p{margin:6px 0 0;font-size:14px;line-height:1.5;color:#5e5c6e}
-  .at .der{display:flex;align-items:center;gap:12px;flex:none}
-  .at.falta .led{background:#DC2626}.at.falta .ind,.at.sin .ind{color:#92400E}
-  .at.arranca .led{background:#F59E0B;animation:latidoA 2s ease-out infinite}
-  @keyframes latidoA{0%{box-shadow:0 0 0 0 rgba(245,158,11,.45)}70%,100%{box-shadow:0 0 0 7px rgba(245,158,11,0)}}
-  .at p.at-aviso{color:#7c2d12;font-weight:500;overflow-wrap:anywhere}
-  @media (max-width:640px){.at{flex-wrap:wrap}.at .der{width:100%;justify-content:space-between}}
-  @media (prefers-reduced-motion:reduce){.at.vivo .led,.at.trab .led,.at.arranca .led{animation:none}}
   .irchat{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:#321fad;text-decoration:none;white-space:nowrap}
   .irchat:hover{text-decoration:underline;text-underline-offset:3px}
-  .at .irchat{margin-top:8px}
-  .at-prog{margin-top:8px;display:grid;gap:5px;justify-items:start}
-  .at-paso{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:#19191f}
-  .at-prog .led{width:8px;height:8px;border-radius:50%;background:#D97706;animation:latido 2s ease-out infinite;flex:none}
-  .at-prog.listo .at-paso::before{content:"✓";color:#15803D;font-weight:600}
-  .at-prog.fallo .at-paso{color:#9a3412}
-  .at-meta{font-size:13px;color:#7b798e;overflow-wrap:anywhere}
-  .at-acc{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px}
-  button.at-finder{border:0;background:none;padding:0;font:inherit;font-size:13px;font-weight:600;cursor:pointer}button.at-finder:disabled{opacity:.5;cursor:default}
-  .at-pasos{font-size:13px;color:#5e5c6e}.at-pasos summary{cursor:pointer;color:#7b798e}
-  .at-pasos ol{margin:6px 0 0;padding-left:20px;display:grid;gap:3px}
   .out .top .irchat{flex:none;font-size:12px}
   /* ---- 21-11 · «Crudo cortado» / «Editado · estilo»: on each video and under each sheet (the stack) ---- */
   .out .top .dp-etq{flex:none}
@@ -572,7 +541,6 @@
 
       <div id="pedido"></div>
       <section class="prog" id="prog"><div class="skel"></div><div class="skel"></div></section>
-      <div id="atento"></div>
       <div id="queue"></div>
 
       <div class="tabs" id="tabs"></div>
@@ -900,7 +868,6 @@ function render() {
   measureSticky();
   requestAnimationFrame(drawWires);
   renderAllBuilders();
-  renderAttentive();
 }
 function imagesBlock(imgs) {
   return `<section class="imgblk"><h2>Imágenes estáticas <small>${imgs.length} imágenes</small></h2>${IMAGE_GROUPS.map(g => {
@@ -1231,8 +1198,6 @@ document.addEventListener("click", e => {
   const loadRawButton = e.target.closest("[data-ped-cargar]"); if (loadRawButton) return FeliaProject.openProject({ proyecto: E.id, crudosCarpeta: E.crudosCarpeta || E.carpeta, listo: () => loadBoard() });
   const chooseModeButton = e.target.closest("[data-ped-elegir]"); if (chooseModeButton) return chooseMode();
   const copyRequestButton = e.target.closest("[data-ped-copiar]"); if (copyRequestButton) return copyText(projectRequestText(), copyRequestButton);
-  const finderButton = e.target.closest("[data-at-finder]"); if (finderButton) return showInFolder(finderButton.dataset.atFinder, finderButton);
-  const attentiveSwitchButton = e.target.closest("[data-at-sw]"); if (attentiveSwitchButton) return toggleAttentive();
   const pt = e.target.closest(".flow.arm .src .pt");
   if (pt) {
     const fid = pt.closest(".blk").dataset.f; draftOf(sourceById(fid)).push({ id: pt.dataset.pt }); draftChanged(fid);
@@ -1998,15 +1963,11 @@ function builderNotice(fid) {   // just sent: which chat it went to
   return `<div class="arm-aviso">✓ Mandado a Claude. ${ch && ch.link ? chatLink(ch, "Ir al chat que lo hace") : ATTENTIVE.vivo || ATTENTIVE.trabajando ? "Claude atento lo toma." : j.estado === "aclaude" ? `<button type="button" class="lnk" data-job-copiar="${escapeHtml(j.id)}">Copiar para Claude</button><span>y pegalo en un chat de Claude</span>` : "Va en la cola."}</div>`;
 }
 
-// ---- 21-11 · «Claude atento» (tools/watcher.py, launched with Felia): the card's texts come from comun.js (describeAttentive) ----
-let ATTENTIVE = { prendido: false, vivo: false, trabajando: false, hace: null, progreso: null, d: null }, attentiveFetchedAt = 0;
-const attentiveFrom = d => ({ prendido: !!d.prendido, vivo: !!d.escuchando, trabajando: !!d.trabajando, hace: d.latido_hace, progreso: d.progreso || null, d });
+// ---- 21-11 · «Claude atento» (tools/watcher.py, launched with Felia) · 29-11: its card and its switch moved to the floating button of every page
+// (/claude-atento.js). The board only reads that same state (window.feliaAttentive, GET /api/atento) for its texts («Claude atento lo toma solo»).
+let ATTENTIVE = { prendido: false, vivo: false, trabajando: false, progreso: null, d: null };
+const attentiveFrom = d => ({ prendido: !!d.prendido, vivo: !!d.escuchando, trabajando: !!d.trabajando, progreso: d.progreso || null, d });
 const chatLink = (ch, txt) => ch && ch.link ? `<a class="irchat" href="${escapeHtml(ch.link)}" title="${escapeHtml(ch.nombre ? `Lo está haciendo el chat "${ch.nombre}"` : "Abrir el chat de Claude que lo está haciendo")}">${txt ? escapeHtml(txt) : ch.nombre ? `Ir al chat "${escapeHtml(shortText(ch.nombre, 26))}"` : "Ir al chat"} →</a>` : "";   // the chat that claimed a job (scale.py claim --chat)
-async function loadAttentive() {
-  try { ATTENTIVE = attentiveFrom(await api("/api/atento")); attentiveFetchedAt = Date.now(); } catch (e) { console.warn("scale:loadAttentive no pudo leer /api/atento", e); }
-  renderAttentive();
-  refreshRequest();
-}
 // 23-11 · while the project waits for Claude, every 15 s it checks whether the sheet is ready: it shows up on its own, without reloading the page
 let refreshing = false;
 async function refreshRequest() {
@@ -2024,61 +1985,18 @@ async function refreshRequest() {
     else renderRequest();   // step 3 changes with Claude atento («lo está haciendo ahora»)
   } catch (e) {} finally { refreshing = false; }
 }
-function renderAttentive() {
-  const el = $("#atento"); if (!el) return;
-  const { estado: st, indicador, detalle } = describeAttentive(ATTENTIVE.d), secondsAgo = ATTENTIVE.hace != null ? ATTENTIVE.hace + Math.round((Date.now() - attentiveFetchedAt) / 1000) : null;
-  const indicator = st === "vivo" ? `atento · hace ${secondsAgo} s` : indicador;
-  const expanded = !!(el.querySelector(".at-pasos") || {}).open, P = st !== "off" ? ATTENTIVE.progreso : null;
-  el.innerHTML = `<section class="at ${st}" aria-label="Claude atento"><div class="izq"><div class="tt"><h2>Claude atento</h2><span class="ind"><i class="led"></i>${st === "trab" && P && P.que && !P.fin ? `trabajando en «${escapeHtml(shortText(P.que, 40))}»` : escapeHtml(indicator)}</span></div>${st === "sin" || st === "falta" ? `<p class="at-aviso">${escapeHtml(detalle)}</p>` : ""}${P ? progressHtml(P) : st === "sin" || st === "falta" ? "" : `<p>${escapeHtml(detalle)}</p>`}</div>`
-    + `<div class="der"><button type="button" class="sw" role="switch" aria-checked="${ATTENTIVE.prendido}" aria-label="${ATTENTIVE.prendido ? "Apagar" : "Prender"} Claude atento" data-at-sw><i></i></button></div></section>`;
-  if (expanded) { const d = el.querySelector(".at-pasos"); if (d) d.open = true; }
+// The store asks every few seconds (more often while Claude works): the texts that depend on it repaint when it changes, and the waiting
+// project checks its sheet at most every 15 s, as before.
+const REQUEST_REFRESH_MS = 15000;
+let requestRefreshedAt = 0;
+function onAttentive(d) {
+  if (!d) return;
+  const before = ATTENTIVE; ATTENTIVE = attentiveFrom(d);
+  if (E && (before.prendido !== ATTENTIVE.prendido || before.vivo !== ATTENTIVE.vivo || before.trabajando !== ATTENTIVE.trabajando)) { if (E.fuentes.length) render(); else renderRequest(); }
+  if (Date.now() - requestRefreshedAt >= REQUEST_REFRESH_MS) { requestRefreshedAt = Date.now(); refreshRequest(); }
 }
-// 23-11 ("¿dónde es que Claude edita ese video?"): what Claude is doing on your computer, step by step, and when done where it ended up
-const minutesBetween = (a, b) => Math.max(1, Math.round((b - a) / 60000));
-function progressHtml(P) {
-  const steps = Array.isArray(P.pasos) ? P.pasos : [];
-  const list = steps.length ? `<details class="at-pasos"><summary>Ver los pasos (${steps.length})</summary><ol>${steps.map(x => `<li>${escapeHtml(x)}</li>`).join("")}</ol></details>` : "";
-  if (!P.fin) return `<div class="at-prog"><div class="at-paso"><i class="led"></i>${escapeHtml(steps.length ? steps[steps.length - 1] : "Arrancando…")}</div><div class="at-meta">En tu compu, sin ventana · hace ${minutesBetween(P.empezo || Date.now(), Date.now())} min</div>${list}</div>`;
-  const dur = P.empezo ? ` en ${minutesBetween(P.empezo, P.fin)} min` : "";
-  if (P.ok === false) return `<div class="at-prog fallo"><div class="at-paso">No pudo terminar «${escapeHtml(P.que || "")}»${escapeHtml(dur)}</div>${P.motivo ? `<div class="at-meta">${escapeHtml(P.motivo)}</div>` : ""}${list}</div>`;
-  const savedFolder = P.archivo ? escapeHtml(String(P.archivo).replace(/^\/Volumes\/([^/]+)\//, "$1 › ").replace(/^\/Users\/[^/]+\//, "").replace(/\//g, " › ")) : "";
-  return `<div class="at-prog listo"><div class="at-paso">Listo «${escapeHtml(P.que || "")}»${escapeHtml(dur)}</div>${savedFolder ? `<div class="at-meta" title="${escapeHtml(P.archivo)}">Guardado en ${savedFolder}</div>` : ""}${P.video ? `<div class="at-acc"><a class="irchat" href="${escapeHtml(P.video)}">Revisar →</a>${vidFromLink(P.video) ? `<button type="button" class="irchat at-finder" data-at-finder="${vidFromLink(P.video)}">${FINDER_LABEL}</button>` : ""}</div>` : ""}${list}</div>`;
-}
-// 23-11 · «Mostrar en Finder»: Claude atento (the computer's background program, without Claude) finds the video by its exact size and opens the folder
-const FINDER_LABEL = /Win/.test(navigator.platform || navigator.userAgent) ? "Mostrar en el Explorador" : "Mostrar en Finder";
-const vidFromLink = u => (String(u || "").match(/\/v\/([a-f0-9]{10})/) || [])[1] || "";
-async function showInFolder(vid, btn) {
-  const H = { authorization: "Bearer " + tok, "content-type": "application/json" }, turnOnMessage = "Prendé Claude atento (el switch de abajo): es el que abre la carpeta en tu compu.";
-  if (!ATTENTIVE.prendido) return notify(turnOnMessage, true);
-  if (btn) btn.disabled = true;
-  try {
-    notify("Buscándolo en tu compu…");
-    let j; try { const r = await fetch("/api/atento/revelar", { method: "POST", headers: H, body: JSON.stringify({ vid }) }); j = await r.json(); if (!r.ok) throw new Error(j.error || "No se pudo"); } catch (e) { return notify(escapeHtml(e.message || "No se pudo"), true); }
-    if (!j.id) return notify(turnOnMessage, true);
-    if (!j.escuchando && !j.trabajando) return notify("Claude atento no responde en tu compu. Fijate que esté prendida y que la tarjeta diga «atento».", true);
-    for (let i = 0; i < 25; i++) {
-      await new Promise(r => setTimeout(r, 1000));
-      const s = await fetch("/api/atento/revelar?id=" + j.id, { headers: H }).then(r => r.json()).catch(() => ({}));
-      if (s.estado === "abierto") return notify(FINDER_LABEL === "Mostrar en Finder" ? "Listo: está abierto en Finder." : "Listo: está abierto en el Explorador.");
-      if (s.estado === "no_esta") return notify("Este video no está en esta compu (se subió desde otra o lo moviste).", true);
-      if (s.estado === "vencido") break;
-    }
-    notify("Claude atento no respondió a tiempo. Probá de nuevo en unos segundos.", true);
-  } finally { if (btn) btn.disabled = false; }
-}
-async function toggleAttentive() {
-  const wantOn = !ATTENTIVE.prendido, previous = ATTENTIVE; ATTENTIVE = { ...ATTENTIVE, prendido: wantOn, d: { ...(ATTENTIVE.d || {}), prendido: wantOn } }; renderAttentive();
-  try {
-    const r = await fetch("/api/atento", { method: "PUT", headers: { authorization: "Bearer " + tok, "content-type": "application/json" }, body: JSON.stringify({ prendido: wantOn }) }), d = await r.json();
-    if (!r.ok) throw new Error(d.error || "No se pudo");
-    ATTENTIVE = attentiveFrom(d); attentiveFetchedAt = Date.now();
-    if (wantOn) notify(escapeHtml(attentiveTurnedOnMessage(d)), !ATTENTIVE.vivo && !ATTENTIVE.trabajando && !d.arrancando);
-  } catch (e) { ATTENTIVE = previous; notify(escapeHtml(e.message || "No se pudo guardar el switch de Claude atento"), true); }
-  renderAttentive(); if (E && E.fuentes.length) render();
-}
-loadAttentive();
-setInterval(() => { if (!document.hidden) loadAttentive(); }, 15000);
-setInterval(() => { if (!document.hidden && (ATTENTIVE.vivo || ATTENTIVE.progreso)) renderAttentive(); }, 5000);
+window.feliaAttentive.subscribe(onAttentive);
+onAttentive(window.feliaAttentive.get());
 
 // ---- 21-11 · new project: what is missing (the raw video, how Claude works it) and the request for Claude ----
 function projectRequestText() {
@@ -2114,7 +2032,6 @@ function renderRequest() {
     ${ready && !attentiveOn ? `<div class="acc"><button type="button" data-ped-copiar>Copiar para Claude</button></div>` : ""}</div></div>`;
   const scriptHtml = g && (g.lineas || []).length ? `<div class="guion"><b>${escapeHtml(g.titulo || "Tu guion")}</b><br>${g.lineas.map(escapeHtml).join("<br>")}${(g.ganchos || []).length ? `<br><br><b>Ganchos extra</b><br>${g.ganchos.map(escapeHtml).join("<br>")}` : ""}</div>` : "";
   $("#pedido").innerHTML = `<div class="ped">${p1}${p2}${p3}${scriptHtml}</div>`;
-  renderAttentive();
 }
 
 // the state changes in the Felia tab next door: it updates when you come back and every minute

@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><script vite-ignore src="/comun.js"></script><link rel="stylesheet" href="/fuentes.css">
+<!doctype html><html lang="es"><head><meta charset="utf-8"><script vite-ignore src="/comun.js"></script><script vite-ignore src="/claude-atento.js"></script><link rel="stylesheet" href="/fuentes.css">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Felia Lite</title>
 <!-- Felia Lite: the phone version. Only reviewing videos (in/out, rectangle, circle, red and green, comment by voice or text,
@@ -1036,12 +1036,17 @@ $("#send").onclick = async () => {
 $("#txt").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#txt").blur(); } });
 
 // status (the same as in the Library)
-function renderStatus() { const s = meta.status || "", [n, c] = STATUSES[s] || STATUSES[""]; $("#estTxt").textContent = n; $("#estDot").style.background = c; $("#estSel").value = s; }
+function renderStatus() { const s = meta.status || "", [n, c] = STATUSES[s] || STATUSES[""]; $("#estTxt").textContent = n; $("#estDot").style.background = c; $("#estSel").value = s; paintStatusLock(); }
+// 29-11 · while Claude atento has this video (pedido or trabajando) its status does not change (the server answers 409 too): tapping it says why
+const statusLocked = () => !!VID && busyVideoIds(window.feliaAttentive.get(), [VID]).length > 0;
+function paintStatusLock() { const locked = statusLocked(); $("#estSel").disabled = locked; $("#estSel").style.pointerEvents = locked ? "none" : ""; $("#est").style.opacity = locked ? ".55" : ""; $("#est").title = locked ? statusLockedText(1, 1) : ""; }
+$("#est").addEventListener("click", () => { if (statusLocked()) toast(statusLockedText(1, 1)); });
+window.feliaAttentive.subscribe(paintStatusLock);
 $("#estSel").onchange = async () => {
   const s = $("#estSel").value || null, previous = meta.status || null; meta.status = s; renderStatus();
   try { await api(`/api/meta/${VID}`, { method: "PATCH", body: JSON.stringify({ status: s }) }); toast(s ? "Estado: " + STATUSES[s][0] : "Sin estado");
     const row = VIDEOS && VIDEOS.find(x => x.vid === VID); if (row) row.status = s; }
-  catch (e) { meta.status = previous; renderStatus(); toast("No se pudo guardar el estado"); }
+  catch (e) { console.error(`lite:estSel no se pudo guardar el estado «${s}» del video ${VID}`, e); meta.status = previous; renderStatus(); toast(e.message || "No se pudo guardar el estado"); }
 };
 // skill
 function renderSkillOptions() { $("#skill").innerHTML = '<option value="">Sin elegir</option>' + Object.entries(SKILLS).map(([k, n]) => `<option value="${escapeHtml(k)}">${escapeHtml(n)}</option>`).join(""); }

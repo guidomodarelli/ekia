@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><script vite-ignore src="/comun.js"></script><link rel="stylesheet" href="/fuentes.css"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="es"><head><meta charset="utf-8"><script vite-ignore src="/comun.js"></script><script vite-ignore src="/claude-atento.js"></script><link rel="stylesheet" href="/fuentes.css"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{TITLE}} · Felia</title><link rel="icon" href="/icon.svg">
 <meta property="og:title" content="{{TITLE}}"><meta property="og:description" content="Video para revisar"><meta property="og:image" content="{{ORIGIN}}/thumb/{{VID}}"><meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/tw.css">
@@ -154,35 +154,9 @@
   #atajos{display:none;align-self:stretch;margin:6px 0 0;padding:0 8px;text-align:center;font:400 11px/16px 'Bricolage Grotesque',system-ui,sans-serif;color:#7b798e;text-wrap:balance}
   #atajos span{white-space:nowrap}
   @media (min-width:768px){#atajos{display:block}}
-  /* 23-11 · «Claude atento» also in the review, like in the new Felia: the same switch as Contenido a escala, only for the owner.
-     With room beside the video (computer, vertical video) it goes bottom right; otherwise, to the right of the counter; narrow, below the counter. */
+  /* 29-11 · «Claude atento» (its state and its switch) lives in the floating button of every page (/claude-atento.js) */
   #tcIn{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
-  #tcFila.conAt{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;column-gap:14px;white-space:normal}
-  #tcFila.conAt #tcIn{grid-column:2}
-  #tcFila.conAt #atentoRv{grid-column:3;justify-self:end;width:100%;max-width:280px;min-width:0}
-  #tcFila.conAt.atAbajo{grid-template-columns:minmax(0,1fr);row-gap:12px}
-  #tcFila.conAt.atAbajo #tcIn{grid-column:1;justify-self:center}
-  #tcFila.conAt.atAbajo #atentoRv{grid-column:1;justify-self:stretch;max-width:none}
-  #center.atCostado{position:relative}
-  #atentoRv[hidden]{display:none}
-  #atentoRv.costado{position:absolute;right:0;bottom:0}
-  /* 29-11 · no card: a status line beside the video (the light, the name, what it is doing and the switch), without a box */
-  .atF{display:flex;align-items:center;gap:12px;box-sizing:border-box;width:100%;padding:4px 0;text-align:left}
-  .atF .atTx{display:grid;gap:5px;min-width:0;flex:1}
-  .atF .atNom{font:600 14px/1.2 'Bricolage Grotesque',system-ui,sans-serif;color:#121215}
-  .atF .atInd{display:flex;align-items:center;gap:7px;min-width:0;font:400 12.5px/1.3 'Bricolage Grotesque',system-ui,sans-serif;color:#7b798e}
-  .atF .atInd i{width:8px;height:8px;border-radius:50%;background:#b4b2c9;flex:none}
-  .atF.vivo .atInd{color:#15803D}.atF.vivo .atInd i{background:#22C55E;animation:atLatido 2s ease-out infinite}
-  .atF.trab .atInd{color:#92400E}.atF.trab .atInd i{background:#D97706;animation:atLatidoT 2s ease-out infinite}
-  .atF.sin .atInd,.atF.falta .atInd,.atF.arranca .atInd{color:#92400E}.atF.sin .atInd i,.atF.arranca .atInd i{background:#F59E0B}.atF.falta .atInd i{background:#DC2626}
-  .atF .atAviso{font:400 12.5px/1.4 'Bricolage Grotesque',system-ui,sans-serif;color:#7c2d12;overflow-wrap:anywhere}
-  @keyframes atLatido{0%{box-shadow:0 0 0 0 rgba(34,197,94,.45)}70%,100%{box-shadow:0 0 0 7px rgba(34,197,94,0)}}
   @keyframes atLatidoT{0%{box-shadow:0 0 0 0 rgba(217,119,6,.45)}70%,100%{box-shadow:0 0 0 7px rgba(217,119,6,0)}}
-  @media (prefers-reduced-motion:reduce){.atF .atInd i{animation:none!important}}
-  .atSw{position:relative;flex:none;width:40px;height:24px;margin-left:auto;border:0;border-radius:999px;padding:0;background:#c8c7d6;cursor:pointer;transition:background .22s}
-  .atSw i{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(18,18,21,.35);transition:transform .22s cubic-bezier(.3,.7,.4,1)}
-  .atSw[aria-checked="true"]{background:#34C759}.atSw[aria-checked="true"] i{transform:translateX(16px)}
-  .atSw:focus-visible{outline:2px solid #6c58e6;outline-offset:2px}
   /* duration bubble separate from the speeds */
   .spd-save{margin-top:6px;align-self:center;padding:4px 12px;border-radius:999px;background:rgba(241,240,247,.1);border:1px solid rgba(241,240,247,.14);font-size:12px}
   /* preview when hovering over the bar */
@@ -268,6 +242,9 @@ font:400 34px/1.15 Shrikhand,Georgia,serif;letter-spacing:0;color:#121215;
   .stSel{position:relative;flex:1;min-width:0}
   .stBtn{--c:#9896aa;display:flex;align-items:center;gap:10px;width:100%;height:42px;padding:0 14px 0 16px;border:1px solid color-mix(in srgb,var(--c) 45%,#d7d6e4);border-radius:999px;background:color-mix(in srgb,var(--c) 9%,#fff);font:500 14px 'Bricolage Grotesque',system-ui,sans-serif;color:#121215;cursor:pointer;transition:border-color .15s,background .15s}
   .stBtn:hover{border-color:var(--c)}
+  /* 29-11 · while Claude has the video, its status does not change (the server also answers 409): the button says why */
+  .stBtn:disabled{cursor:not-allowed;opacity:.62}.stBtn:disabled:hover{border-color:color-mix(in srgb,var(--c) 45%,#d7d6e4)}.stBtn:disabled svg{display:none}
+  .stLock{margin:8px 2px 0;font:400 12.5px/1.4 'Bricolage Grotesque',system-ui,sans-serif;color:#92400E;overflow-wrap:anywhere}.stLock[hidden]{display:none}
   .stDot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 22%,transparent)}
   .stBtn span{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .stBtn svg{flex:none;width:16px;height:16px;color:#7b798e;transition:transform .15s}
@@ -422,7 +399,7 @@ font:400 34px/1.15 Shrikhand,Georgia,serif;letter-spacing:0;color:#121215;
       <div id="legend"></div>
       <div id="lanesBox"><div id="lanes"></div><div id="ph"></div></div>
       <div id="react" class="flex flex-wrap justify-center gap-1.5"></div>
-      <div id="tcFila" class="flex items-center gap-2"><span id="tcIn"><span id="tc">00:00:00:00</span><span id="tcTot"></span></span><div id="atentoRv" hidden></div></div>
+      <div id="tcFila" class="flex items-center gap-2"><span id="tcIn"><span id="tc">00:00:00:00</span><span id="tcTot"></span></span></div>
     </div>
     <div id="loopBar" hidden class="mt-2 flex items-center gap-3 rounded-md bg-brand px-3 py-2 text-sm text-white"><span class="text-base">↻</span><span>Repitiendo <b id="loopTxt" class="font-mono"></b> en loop</span><button id="loopStop" class="ml-auto rounded bg-white/20 px-2.5 py-1 text-xs font-medium hover:bg-white/30">Detener</button></div>
     <p id="atajos" class="hint"><span>Q entrada</span> · <span>E salida</span> · <span>W bien/mal</span> · <span>A S D</span> · <span>? atajos</span></p>
@@ -441,6 +418,7 @@ font:400 34px/1.15 Shrikhand,Georgia,serif;letter-spacing:0;color:#121215;
             <button class="stb" data-s="rechazado" role="option"><i></i>Rechazado</button>
             <button class="stb" data-s="aprobado" role="option"><i></i>Aprobado</button>
           </div>
+          <p class="stLock" id="stLock" hidden></p>
         </div>
       </div>
       <!-- move through the videos in the same folder (or the ones you opened from the library), in the library order -->
@@ -850,8 +828,8 @@ document.querySelectorAll("[data-aj]").forEach(i=>i.onchange=async()=>{const k=i
 // the status shows right away: it is noted so the library shows it when you come back, and the save continues even if you already left the page
 const noteStatusChange=s=>{try{const c=JSON.parse(localStorage.getItem("felia_cambios")||"{}");if(s===undefined)delete c[VID];else c[VID]={status:s,at:Date.now()};localStorage.setItem("felia_cambios",JSON.stringify(c))}catch(e){}};
 document.querySelectorAll(".stb").forEach(b=>b.onclick=async()=>{stMenu(false);const s=b.dataset.s||null,previous=meta.status||null;noteStatusChange(s);meta.status=s;render();toast(s?"Estado: "+s:"Sin estado");
-  try{const r=await fetch(`/api/meta/${VID}`,{method:"PATCH",keepalive:true,headers:{authorization:"Bearer "+tok},body:JSON.stringify({status:s})});if(!r.ok)throw new Error(r.status);fetchAttentive()}
-  catch(e){if(meta.status===s){noteStatusChange();meta.status=previous;render();toast("No se pudo guardar el estado")}}});
+  try{const r=await fetch(`/api/meta/${VID}`,{method:"PATCH",keepalive:true,headers:{authorization:"Bearer "+tok},body:JSON.stringify({status:s})});if(!r.ok){const d=await r.json().catch(()=>({})),failure=new Error(`PATCH /api/meta/${VID} respondió ${r.status}`);failure.forPerson=d.error;throw failure}fetchAttentive()}
+  catch(e){console.error(`review:status no se pudo guardar el estado «${s}» del video ${VID}`,e);if(meta.status===s){noteStatusChange();meta.status=previous;render();toast(e.forPerson||"No se pudo guardar el estado")}fetchAttentive()}});
 async function folderBox(){if(!tok)return;$("#fdBox").hidden=false;const sel=$("#fold");
   try{const F=await (await fetch("/api/folders",{headers:{authorization:"Bearer "+tok}})).json();if(Array.isArray(F)){sel.innerHTML='<option value="">Biblioteca (sin carpeta)</option>';F.forEach(f=>{const o=document.createElement("option");o.value=f.id;o.textContent=f.name;sel.appendChild(o)});MENU?.showFolder(meta.folder||null,F)}}catch(e){}
   sel.value=meta.folder||"";$("#pinV").textContent=meta.pinnedAt?"Desfijar":"Fijar arriba"}
@@ -932,22 +910,11 @@ function editableTitle(){const t=$("#title");let saved=t.textContent.trim(),canc
     catch(saveError){console.error(`review:editableTitle no pudo guardar el título del video ${VID}`,saveError);t.textContent=saved;toast("No se pudo guardar el título. Probá de nuevo")}})}
 // header ☰ menu (menu.js, owner only): Felia's sections and "Volver a la carpeta" (folderBox puts it)
 const MENU=tok&&window.mountMenu?window.mountMenu($("#mlBtn")):null;
-// 23-11 · «Claude atento» here too, like in the new Felia: it is the same switch as Contenido a escala (a single state for all of Felia).
-// Owner only. Beside the video if there is room (computer, vertical video); otherwise, to the right of the counter; narrow, below the counter.
-// It moves beside with 270 px free and leaves with less than 230, so it does not jump while the video settles.
-const attentiveState={d:null,costado:false,listo:false,modo:"",firma:""};
-// The texts (and the state) come from comun.js (describeAttentive): the same as the Contenido a escala card.
-function paintAttentive(takeFocus){const el=$("#atentoRv");if(!attentiveState.d)return;paintVideoAttentive();const {estado:st,indicador,detalle}=describeAttentive(attentiveState.d),on=!!attentiveState.d.prendido,P=attentiveState.d.progreso,taskName=P&&P.que&&!P.fin?String(P.que):"";
-  const indicatorText=st==="trab"&&taskName?`Trabajando en «${taskName.length>34?taskName.slice(0,33)+"…":taskName}»`:indicador,warning=st==="sin"||st==="falta"?detalle:"";
-  const signature=st+"|"+on+"|"+indicatorText+"|"+warning;if(signature===attentiveState.firma&&el.firstChild&&!takeFocus)return;attentiveState.firma=signature;
-  el.innerHTML=`<div class="atF ${st}" title="${escapeHtml(detalle)}"><div class="atTx"><span class="atNom">Claude atento</span><span class="atInd"><i></i><span></span></span>${warning?`<span class="atAviso"></span>`:""}</div><button type="button" class="atSw" role="switch" aria-checked="${on}" aria-label="${on?"Apagar":"Prender"} Claude atento"><i></i></button></div>`;
-  el.querySelector(".atInd span").textContent=indicatorText;   // plain text: the task name comes from outside
-  if(warning)el.querySelector(".atAviso").textContent=warning
-  const b=el.querySelector(".atSw");b.onclick=toggleAttentive;if(takeFocus)b.focus()}
-// 29-11 · this video with Claude atento (GET /api/atento → videos[VID], the same the library reads): the main button asks
-// Claude directly when something is listening, and the line below says pedido → trabajando → listo (with the new version) or no pudo.
-// While Claude has it, it asks again every few seconds, so it changes without reloading.
-const ATTENTIVE_FAST_MS=3000;let attentiveFastTimer=0;
+// 29-11 · «Claude atento»: its general state and its switch live in the floating button of every page (/claude-atento.js), which reads
+// GET /api/atento for the whole page (window.feliaAttentive, the same the library reads). Here only this video: the main button asks
+// Claude directly when something is listening, the line below says pedido → trabajando → listo (with the new version) or no pudo, and
+// while Claude has it the status cannot change (the server also answers 409). The store asks more often while Claude has something.
+const attentiveState={d:null,pidiendo:false};
 function paintVideoAttentive(){if(!tok)return;const T=VIDEO_ATTENTIVE_TEXTS,d=attentiveState.d,canAsk=canAskAttentive(d),v=describeVideoAttentive(d,VID),busy=!!(v&&v.ocupado);
   const redo=$("#redoClaude"),copy=$("#toClaude"),box=$("#atVideo"),hint=$("#atHint"),openComments=(meta.comments||[]).filter(c=>!c.resolved).length;
   redo.hidden=!canAsk&&!busy;redo.disabled=busy||attentiveState.pidiendo;redo.firstChild.textContent=busy?T.botonOcupado:"✦ "+T.boton;
@@ -955,43 +922,27 @@ function paintVideoAttentive(){if(!tok)return;const T=VIDEO_ATTENTIVE_TEXTS,d=at
   hint.hidden=!(canAsk&&!busy&&openComments>0);hint.textContent=T.comentarNoAlcanza;   // the comments alone do not reach Claude
   box.hidden=!v;if(v){box.className="atVid "+v.estado;box.querySelector(".atVidT").textContent=v.titulo;box.querySelector(".atVidD").textContent=v.detalle;
     const link=box.querySelector(".atVidL");link.hidden=!v.nueva;if(v.nueva){link.href=v.nueva;link.textContent=T.listo.verVersion}}
-  clearTimeout(attentiveFastTimer);if(busy&&!document.hidden)attentiveFastTimer=setTimeout(fetchAttentive,ATTENTIVE_FAST_MS)}
+  paintStatusLock(busy)}
+function paintStatusLock(busy){const button=$("#stBtn"),lock=$("#stLock");button.disabled=busy;lock.hidden=!busy;lock.textContent=busy?statusLockedText(1,1):"";
+  if(busy){stMenu(false);button.setAttribute("aria-describedby","stLock")}else button.removeAttribute("aria-describedby")}
 $("#redoClaude").onclick=async()=>{const previous=meta.status||null;attentiveState.pidiendo=true;paintVideoAttentive();
   try{const r=await fetch("/api/atento/pedir",{method:"POST",headers:{authorization:"Bearer "+tok,"content-type":"application/json"},body:JSON.stringify({vid:VID})});const d=await r.json().catch(()=>({}));
-    if(!r.ok)throw new Error(d.error||VIDEO_ATTENTIVE_TEXTS.noRecibio);attentiveState.d=d;meta.status="hacer de nuevo";noteStatusChange(meta.status);stPaint();paintAttentive()}
+    if(!r.ok)throw new Error(d.error||VIDEO_ATTENTIVE_TEXTS.noRecibio);attentiveState.d=d;meta.status="hacer de nuevo";noteStatusChange(meta.status);stPaint();fetchAttentive()}
   catch(e){meta.status=previous;console.error(`review:redoClaude POST /api/atento/pedir falló para el video ${VID}`,e);toast(e.message||VIDEO_ATTENTIVE_TEXTS.noRecibio)}
   finally{attentiveState.pidiendo=false;paintVideoAttentive()}};
-async function fetchAttentive(){try{const r=await fetch("/api/atento",{headers:{authorization:"Bearer "+tok}});if(!r.ok)return;attentiveState.d=await r.json()}catch(e){return}
-  const el=$("#atentoRv");if(el.hidden){el.hidden=false;attentiveState.listo=true;placeAttentive()}paintAttentive()}
-async function toggleAttentive(){const wantOn=!attentiveState.d.prendido,previous=attentiveState.d;attentiveState.d={...previous,prendido:wantOn};paintAttentive(true);
-  try{const r=await fetch("/api/atento",{method:"PUT",headers:{authorization:"Bearer "+tok,"content-type":"application/json"},body:JSON.stringify({prendido:wantOn})});const d=await r.json().catch(()=>({}));
-    if(!r.ok)throw new Error(d.error||"No se pudo guardar");attentiveState.d=d;toast(wantOn?attentiveTurnedOnMessage(d):"Claude atento: apagado")}
-  catch(e){attentiveState.d=previous;toast(e.message||"No se pudo guardar")}
-  paintAttentive(true)}
-function placeAttentive(){if(!attentiveState.listo)return;const el=$("#atentoRv"),c=$("#center"),timecodeRow=$("#tcFila"),shortcutsLine=$("#atajos");
-  let txt=0;if(shortcutsLine.offsetWidth){const g=document.createRange();g.selectNodeContents(shortcutsLine);txt=g.getBoundingClientRect().width}   // the width of the shortcuts line
-  const freeSpace=matchMedia("(min-width:1024px)").matches?(c.clientWidth-$("#pl").offsetWidth)/2:0;
-  const besideVideo=attentiveState.costado?freeSpace>=230:freeSpace>=270;attentiveState.costado=besideVideo;
-  const width=Math.floor(Math.min(freeSpace-32,300));   // room between the video and the card
-  el.style.bottom=besideVideo&&width+16>(c.clientWidth-txt)/2?(shortcutsLine.offsetHeight+10)+"px":"";   // if it collides with the shortcuts line, it goes right above
-  const below=!besideVideo&&$("#tlWrap").clientWidth<560,layoutMode=besideVideo?"costado":below?"abajo":"fila";
-  el.classList.toggle("costado",besideVideo);c.classList.toggle("atCostado",besideVideo);timecodeRow.classList.toggle("conAt",!besideVideo);timecodeRow.classList.toggle("atAbajo",below);
-  el.style.width=besideVideo?width+"px":"";
-  const destination=besideVideo?c:timecodeRow;if(el.parentNode!==destination)destination.appendChild(el);
-  if(layoutMode!==attentiveState.modo){attentiveState.modo=layoutMode;requestAnimationFrame(fitPlayer)}}   // with the card below the counter the video fits the remaining height
-if(tok){fetchAttentive();setInterval(()=>{if(!document.hidden)fetchAttentive()},15000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)fetchAttentive()});
-  const ro=new ResizeObserver(()=>placeAttentive());ro.observe($("#pl"));ro.observe($("#center"))}
+const fetchAttentive=()=>window.feliaAttentive.refresh();   // after a change here, the floating button and this video's line hear it at once
+if(tok){attentiveState.d=window.feliaAttentive.get();window.feliaAttentive.subscribe(d=>{attentiveState.d=d;paintVideoAttentive()})}
 // 23-11 · «Mostrar en Finder» (⋯ menu): Claude atento looks for this video on the computer by its exact size and opens the folder with the file selected.
 // The background program does it, without Claude. When the menu opens, the program polls more often (2 min) to answer right away.
 const FINDER_TX=/Win/.test(navigator.platform||navigator.userAgent)?"Mostrar en el Explorador":"Mostrar en Finder";
 let attentiveRevealedAt=0;
 function finderNotice(t,durationMs){let a=$("#finderAviso");if(!a){a=document.createElement("div");a.id="finderAviso";a.className="toast";a.setAttribute("role","status");document.body.appendChild(a)}a.textContent=t;clearTimeout(a._t);a._t=setTimeout(()=>a.remove(),durationMs||60000)}
-async function showInFolder(){const H={authorization:"Bearer "+tok,"content-type":"application/json"},TURN_ON_HINT="Prendé «Claude atento» (al lado del video): es el que abre la carpeta en tu compu.";
+async function showInFolder(){const H={authorization:"Bearer "+tok,"content-type":"application/json"},TURN_ON_HINT=VIDEO_ATTENTIVE_TEXTS.carpetaPrendelo;
   if(attentiveState.d&&!attentiveState.d.prendido)return finderNotice(TURN_ON_HINT,6000);
   finderNotice("Buscándolo en tu compu…");
   let j;try{const r=await fetch("/api/atento/revelar",{method:"POST",headers:H,body:JSON.stringify({vid:VID})});j=await r.json();if(!r.ok)throw new Error(j.error||"No se pudo")}catch(e){return finderNotice(e.message||"No se pudo",5000)}
   if(!j.id)return finderNotice(TURN_ON_HINT,6000);
-  if(!j.escuchando&&!j.trabajando)return finderNotice("Claude atento no responde en tu compu. Fijate que esté prendida y que la tarjeta diga «Atento».",6000);
+  if(!j.escuchando&&!j.trabajando)return finderNotice(VIDEO_ATTENTIVE_TEXTS.carpetaNoResponde,6000);
   for(let i=0;i<25;i++){await new Promise(r=>setTimeout(r,1000));const s=await fetch("/api/atento/revelar?id="+j.id,{headers:H}).then(r=>r.json()).catch(()=>({}));
     if(s.estado==="abierto")return finderNotice(FINDER_TX==="Mostrar en Finder"?"Listo: está abierto en Finder.":"Listo: está abierto en el Explorador.",4000);
     if(s.estado==="no_esta")return finderNotice("Este video no está en esta compu (se subió desde otra o lo moviste).",6000);

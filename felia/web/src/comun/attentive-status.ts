@@ -130,6 +130,10 @@ export const VIDEO_ATTENTIVE_TEXTS = {
   noRecibio: "Claude atento no recibió el pedido: probá de nuevo.",
   /** Why the status control is disabled while Claude has the video (the server answers the same with a 409). */
   estadoBloqueado: "Claude está corrigiendo este video: cuando termine, podés cambiarle el estado.",
+  /** «Mostrar en Finder» (review and Contenido a escala): the folder is opened by Claude atento, from the floating button. */
+  carpetaPrendelo: "Prendé «Claude atento» (el botón de abajo a la izquierda): es el que abre la carpeta en tu compu.",
+  carpetaNoResponde:
+    "Claude atento no responde en tu compu. Fijate que esté prendida y que el botón de abajo a la izquierda diga «Atento».",
   pedido: {
     chip: "Pedido a Claude",
     titulo: "Recibido: Claude va a corregir este video",

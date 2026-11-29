@@ -481,7 +481,12 @@ async function openTrash() {
 $("#navTrash").onclick = () => openTrash();
 $("#bMove").onclick = e => menu(e.currentTarget, moveItems([...sel]));
 $("#bPin").onclick = () => setPin([...sel], !([...sel].every(id => vidOf(id)?.pinnedAt)));
-$("#bState").onclick = e => menu(e.currentTarget, [{ ttl: "Cambiar estado" }, ...STATES.map(([v, l, c]) => ({ label: l, dot: c, fn: () => setState([...sel], v) })), { hr: 1 }, { label: "Sin estado", fn: () => setState([...sel], null) }]);
+// 29-11 · while Claude atento has one of the chosen videos (pedido or trabajando) the status does not change (the server answers 409 too):
+// the options show disabled, with the reason
+$("#bState").onclick = e => {
+  const chosen = [...sel], busy = busyVideoIds(attentiveResponse, chosen), locked = busy.length > 0;
+  menu(e.currentTarget, [{ ttl: "Cambiar estado" }, ...(locked ? [{ note: statusLockedText(busy.length, chosen.length) }] : []), ...STATES.map(([v, l, c]) => ({ label: l, dot: c, disabled: locked, fn: () => setState(chosen, v) })), { hr: 1 }, { label: "Sin estado", disabled: locked, fn: () => setState(chosen, null) }]);
+};
 $("#bShare").onclick = async () => { const L = [...sel].map(vidOf).filter(Boolean).sort(byNew).map(v => `${v.title || "Video"}: ${location.origin}/v/${v.vid}`); toast(await copy(L.join("\n")) ? `${plural(L.length, "link copiado", "links copiados")}` : "No se pudo copiar"); };
 $("#bDel").onclick = () => delVids([...sel]);
 $("#bX").onclick = () => { sel.clear(); paintSel(); };
@@ -529,15 +534,16 @@ function menu(anchor, items) {
   for (const it of items) {
     if (it.hr) { m.appendChild(document.createElement("hr")); continue; }
     if (it.ttl) { const t = document.createElement("div"); t.className = "ttl"; t.textContent = it.ttl; m.appendChild(t); continue; }
+    if (it.note) { const t = document.createElement("p"); t.className = "note"; t.textContent = it.note; m.appendChild(t); continue; }   // 29-11: why the options below are disabled
     const b = document.createElement("button"); b.innerHTML = (it.icon || "") + (it.dot ? `<i class="dot" style="background:${it.dot}"></i>` : ""); const s = document.createElement("span"); s.textContent = it.label; b.appendChild(s);
-    if (it.red) b.classList.add("red"); if (it.cur) b.classList.add("cur");
+    if (it.red) b.classList.add("red"); if (it.cur) b.classList.add("cur"); if (it.disabled) b.disabled = true;
     b.onclick = e => { e.preventDefault(); e.stopPropagation(); closeMenu(); it.fn(); }; m.appendChild(b);
   }
   document.body.appendChild(m);
   const r = anchor.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
   let x = Math.min(innerWidth - mw - 8, Math.max(8, r.right - mw)), y = r.bottom + 6; if (y + mh > innerHeight - 8) y = Math.max(8, r.top - mh - 6);
   m.style.left = x + "px"; m.style.top = y + "px"; openMenu = m; setTimeout(() => document.addEventListener("pointerdown", outside, true));
-  m.querySelector("button")?.focus({ preventScroll: true });
+  m.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
 }
 addEventListener("scroll", closeMenu, true); addEventListener("resize", closeMenu);
 function dialog({ title, text = "", ok = "OK", danger = false, input = false, value = "", placeholder = "", check = null }) {

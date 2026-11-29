@@ -233,6 +233,30 @@ class AttentiveVideoStateTests(unittest.TestCase):
         self.assertEqual(status, 200, "ERROR: fijar un video que Claude tiene quedó bloqueado. POR QUÉ: solo el estado se "
                          f"bloquea ({body}). CÓMO: el chequeo va solo con action status.")
 
+    # ---- 29-11 · the floating «Claude atento» button: one shared script on every page, one single place ----
+    def test_every_page_loads_the_floating_button_and_no_page_keeps_its_own_card(self):
+        vid = self.new_video("Reel para el flotante")
+        status, content_type, script = self.server.fetch_text("/claude-atento.js")
+        self.assertEqual(status, 200, "ERROR: /claude-atento.js no se sirve. POR QUÉ: es el botón flotante de Claude atento "
+                                      "de todas las páginas. CÓMO: registrá classicScript de src/attentive-dock.ts en felia/vite.config.ts.")
+        self.assertIn("javascript", content_type)
+        self.assertNotRegex(script, r"(?m)^\s*(import|export)\b")   # classic: the inline scripts use window.feliaAttentive
+        self.assertIn("feliaAttentive", script)
+        pages = {"/": None, "/lite": None, "/preproduction": None, "/scale": 'id="atento"', "/studio": None,
+                 f"/v/{vid}": 'id="atentoRv"', "/esta-pagina-no-existe": None}
+        for route, old_card in pages.items():
+            with self.subTest(route=route):
+                _, _, page = self.server.fetch_text(route)
+                head = page.split("</head>", 1)[0]
+                self.assertRegex(head, r'<script\s+src="/comun\.js"></script>\s*<script\s+src="/claude-atento\.js"></script>',
+                                 f"ERROR: {route} no carga /claude-atento.js justo después de /comun.js. POR QUÉ: el botón "
+                                 "flotante tiene que estar en todas las páginas y sus scripts inline leen window.feliaAttentive. "
+                                 'CÓMO: sumá <script vite-ignore src="/claude-atento.js"></script> después de comun.js en felia/web/<página>.html.')
+                if old_card:
+                    self.assertNotIn(old_card, page, f"ERROR: {route} todavía tiene su propia tarjeta de Claude atento "
+                                     f"({old_card}). POR QUÉ: el estado general y el switch van en un solo lugar, el botón "
+                                     "flotante. CÓMO: sacá esa tarjeta de la página y leé window.feliaAttentive.")
+
     def test_unknown_video_is_rejected(self):
         status, body = self.ask_redo("0000000000")
         self.assertEqual(status, 404, body)
