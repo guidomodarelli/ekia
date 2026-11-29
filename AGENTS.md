@@ -9,7 +9,7 @@ Adaptado de Trama (`guidomodarelli/trama`, `AGENTS.md`).
 - Para cada tarea nueva del usuario, creá un subagente nuevo y delegale el trabajo, sea de análisis, búsqueda, implementación o verificación operativa.
 - Si una instrucción continúa una tarea que ya está atendiendo un subagente activo, o trata un tema parecido, pasásela a ese subagente para no duplicar el trabajo.
 - El chat principal orquesta: reparte las tareas, integra y verifica lo que devuelven los subagentes y le cuenta al usuario el estado y el resultado.
-- Cambios chicos y puntuales (una línea, un texto, un color) los puede hacer el chat principal directamente: delegar cuesta más que hacerlos.
+- Los cambios chicos y puntuales (una línea, un texto, un color) los hace el chat principal directamente: delegarlos cuesta más que hacerlos. Hacerlo directo no saltea nada: corré las mismas pruebas y verificaciones que correría un subagente. Si el cambio toca comportamiento, datos o un contrato, ya no es chico y se delega.
 
 ## Verificación visual de Felia
 
