@@ -37,6 +37,8 @@ interface FloatingPanelProps {
   /** Runs when it opens; `event.preventDefault()` keeps the focus from moving to the first control. */
   onOpenAutoFocus?: (event: Event) => void;
   className?: string;
+  /** Extra classes for the title (a page's big title in Shrikhand: `font-serif text-3xl`). */
+  titleClassName?: string;
   children?: ReactNode;
 }
 
@@ -57,6 +59,7 @@ export function Dialog({
   onOpenAutoFocus,
   size = "default",
   className,
+  titleClassName,
   children,
 }: FloatingPanelProps & { size?: "default" | "wide" }) {
   return (
@@ -73,7 +76,9 @@ export function Dialog({
         )}
       >
         <DialogHeader className={cn("pr-8", hideTitle && "sr-only")}>
-          <DialogTitle className="text-lg leading-snug font-semibold text-ink">{title}</DialogTitle>
+          <DialogTitle className={cn("text-lg leading-snug font-semibold text-ink", titleClassName)}>
+            {title}
+          </DialogTitle>
           {description ? <DialogDescription className="text-sm text-ink-soft">{description}</DialogDescription> : null}
         </DialogHeader>
         {children}

@@ -1,9 +1,10 @@
 /**
- * The video element as signals: the page reads the time, the pause, the duration, the speed and the volume from here,
- * and plays, pauses and seeks through here. J and L (A and D) are the shuttle of Premiere: forward at 1×, 1.2×, 1.5×…
- * and backward stepping the frame (the browser does not play backwards).
+ * The video element as a store: the page reads the time, the pause, the duration, the speed and the volume from here
+ * (`usePlayback` in a component, `playback.state()` in a listener), and plays, pauses and seeks through here. J and L
+ * (A and D) are the shuttle of Premiere: forward at 1×, 1.2×, 1.5×… and backward stepping the frame (the browser does not
+ * play backwards).
  */
-import { createSignal, type Accessor } from "solid-js";
+import { createStore, type Store } from "./store.ts";
 
 /** The shuttle's speeds, one more with each press of J or L. */
 export const SHUTTLE_SPEEDS = [1, 1.2, 1.5, 1.7, 2, 2.5] as const;
@@ -12,22 +13,37 @@ export const PLAYBACK_RATES = [0.8, 1, 1.2, 1.5, 1.7, 2, 2.5] as const;
 /** Where the chosen speed is remembered in this browser. */
 const RATE_STORAGE_KEY = "playback_rate";
 
+/** The shuttle: 0 when it is off, 1 forward, -1 backward, and its speed. */
+export interface Shuttle {
+  direction: -1 | 0 | 1;
+  speed: number;
+}
+
+/** What the video is doing now. */
+export interface PlaybackState {
+  currentTime: number;
+  paused: boolean;
+  /** The duration the video knows (0 until it knows it: {@link Playback.duration} falls back to the saved one). */
+  realDuration: number;
+  buffered: number;
+  volume: number;
+  muted: boolean;
+  /** The chosen speed (the menu's). */
+  rate: number;
+  shuttle: Shuttle;
+  videoSize: { width: number; height: number } | null;
+}
+
 /** The playing video, as the page sees it. */
 export interface Playback {
+  /** The state, to follow it in a component (`usePlayback`). */
+  store: Store<PlaybackState>;
   attach(video: HTMLVideoElement): () => void;
   element(): HTMLVideoElement | null;
-  currentTime: Accessor<number>;
-  paused: Accessor<boolean>;
+  /** The state now (for listeners and actions). */
+  state(): PlaybackState;
   /** The real duration once the video knows it, or the saved one. */
-  duration: Accessor<number>;
-  buffered: Accessor<number>;
-  volume: Accessor<number>;
-  muted: Accessor<boolean>;
-  /** The chosen speed (the menu's). */
-  rate: Accessor<number>;
-  /** The shuttle: 0 when it is off, 1 forward, -1 backward, and its speed. */
-  shuttle: Accessor<{ direction: -1 | 0 | 1; speed: number }>;
-  videoSize: Accessor<{ width: number; height: number } | null>;
+  duration(): number;
   play(): void;
   pause(): void;
   togglePlay(): void;
@@ -60,31 +76,43 @@ function savedRate(): number {
  * @param savedDuration the duration in the meta, until the video knows its own.
  * @returns the playback.
  */
-export function createPlayback(savedDuration: Accessor<number>): Playback {
+export function createPlayback(savedDuration: () => number): Playback {
   let video: HTMLVideoElement | null = null;
-  const [currentTime, setCurrentTime] = createSignal(0);
-  const [paused, setPaused] = createSignal(true);
-  const [realDuration, setRealDuration] = createSignal(0);
-  const [buffered, setBuffered] = createSignal(0);
-  const [volume, setVolumeSignal] = createSignal(1);
-  const [muted, setMuted] = createSignal(false);
-  const [rate, setRateSignal] = createSignal(savedRate());
-  const [shuttle, setShuttle] = createSignal<{ direction: -1 | 0 | 1; speed: number }>({ direction: 0, speed: 1 });
-  const [videoSize, setVideoSize] = createSignal<{ width: number; height: number } | null>(null);
+  const store = createStore<PlaybackState>({
+    currentTime: 0,
+    paused: true,
+    realDuration: 0,
+    buffered: 0,
+    volume: 1,
+    muted: false,
+    rate: savedRate(),
+    shuttle: { direction: 0, speed: 1 },
+    videoSize: null,
+  });
+  const setCurrentTime = (currentTime: number): void => store.set({ currentTime });
+  const setPaused = (paused: boolean): void => store.set({ paused });
+  const setRealDuration = (realDuration: number): void => store.set({ realDuration });
+  const setShuttle = (shuttle: Shuttle): void => store.set({ shuttle });
+  const setVideoSize = (videoSize: { width: number; height: number }): void => {
+    const current = store.get().videoSize;
+    if (current?.width !== videoSize.width || current.height !== videoSize.height) store.set({ videoSize });
+  };
+  const rate = (): number => store.get().rate;
+  const shuttle = (): Shuttle => store.get().shuttle;
   let shuttleLevel = 0;
   let reverseFrame = 0;
   let reverseTime = 0;
   let reverseLast = 0;
   let reverseSeeking = false;
 
-  const duration = (): number => realDuration() || savedDuration() || 0;
+  const duration = (): number => store.get().realDuration || savedDuration() || 0;
 
   const sync = (): void => {
     if (!video) return;
     setCurrentTime(video.currentTime);
     try {
       const ranges = video.buffered;
-      if (ranges.length) setBuffered(ranges.end(ranges.length - 1));
+      if (ranges.length) store.set({ buffered: ranges.end(ranges.length - 1) });
     } catch (bufferError) {
       console.warn("video-page:playback no pudo leer lo cargado del video", bufferError);
     }
@@ -181,13 +209,7 @@ export function createPlayback(savedDuration: Accessor<number>): Playback {
               setVideoSize({ width: element.videoWidth, height: element.videoHeight });
           },
         ],
-        [
-          "volumechange",
-          () => {
-            setVolumeSignal(element.volume);
-            setMuted(element.muted);
-          },
-        ],
+        ["volumechange", () => store.set({ volume: element.volume, muted: element.muted })],
       ];
       for (const [name, listener] of listeners) element.addEventListener(name, listener);
       return () => {
@@ -196,16 +218,10 @@ export function createPlayback(savedDuration: Accessor<number>): Playback {
         video = null;
       };
     },
+    store,
     element: () => video,
-    currentTime,
-    paused,
+    state: store.get,
     duration,
-    buffered,
-    volume,
-    muted,
-    rate,
-    shuttle,
-    videoSize,
     play,
     pause: () => video?.pause(),
     togglePlay: () => (video?.paused ? play() : video?.pause()),
@@ -218,7 +234,7 @@ export function createPlayback(savedDuration: Accessor<number>): Playback {
     },
     setRate(nextRate) {
       stopShuttle();
-      setRateSignal(nextRate);
+      store.set({ rate: nextRate });
       if (video) video.playbackRate = nextRate;
       try {
         localStorage.setItem(RATE_STORAGE_KEY, String(nextRate));

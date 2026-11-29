@@ -1,11 +1,12 @@
 /**
  * The keyboard help (the ? key and the rail's ? button): the same shortcuts as the new Felia. J K L and I still work,
- * but are not shown. A modal surface: the focus goes to «Listo», Tab does not leave it and Esc closes it (the page's
- * keyboard handles Esc and Tab while it is open).
+ * but are not shown. The shared dialog: the focus goes to «Listo», Tab does not leave it and Esc closes it; while it is
+ * open it carries `data-modal-open`, so the page's keys do not run under it.
  */
-import { For, onSettled } from "solid-js";
-import type { JSX } from "@solidjs/web";
-import styles from "./help.module.css";
+import { Fragment } from "react";
+import { Button } from "../../../../ui/button.tsx";
+import { Dialog } from "../../../../ui/dialog.tsx";
+import { Kbd } from "../../../../ui/feedback.tsx";
 
 /** Each shortcut and what it does, in the order of the help. */
 const SHORTCUTS: readonly { keys: string; does: string; navigationOnly?: boolean }[] = [
@@ -31,50 +32,44 @@ const SHORTCUTS: readonly { keys: string; does: string; navigationOnly?: boolean
 /**
  * The help window.
  *
- * @param props whether the video has «Anterior» and «Siguiente», and how to close it.
+ * @param props whether it is open, whether the video has «Anterior» and «Siguiente», and how to close it.
  * @returns the dialog.
  */
-export function ShortcutsDialog(props: { hasNavigation: boolean; onClose: () => void }): JSX.Element {
-  let doneButton: HTMLButtonElement | undefined;
-  onSettled(() => {
-    const returnFocus = document.activeElement as HTMLElement | null;
-    doneButton?.focus({ preventScroll: true });
-    return () => returnFocus?.focus?.({ preventScroll: true });
-  });
+export function ShortcutsDialog({
+  open,
+  hasNavigation,
+  onClose,
+}: {
+  open: boolean;
+  hasNavigation: boolean;
+  onClose: () => void;
+}) {
   return (
-    <div
-      class={styles.backdrop}
-      data-modal-open
-      onClick={(event) => {
-        if (event.target === event.currentTarget) props.onClose();
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
       }}
-    >
-      <div class={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="video-shortcuts-title">
-        <p class="label">Atajos de teclado</p>
-        <h2 id="video-shortcuts-title" class={`font-serif ${styles.dialogTitle}`}>
-          Más rápido con el teclado
-        </h2>
-        <dl class={styles.keys}>
-          <For each={SHORTCUTS.filter((shortcut) => !shortcut.navigationOnly || props.hasNavigation)}>
-            {(shortcut) => (
-              <>
-                <dt>
-                  <kbd>{shortcut.keys}</kbd>
-                </dt>
-                <dd>{shortcut.does}</dd>
-              </>
-            )}
-          </For>
-        </dl>
-        <button
-          type="button"
-          class={`btn-ink ${styles.done}`}
-          ref={(element) => (doneButton = element)}
-          onClick={() => props.onClose()}
-        >
+      title="Más rápido con el teclado"
+      titleClassName="font-serif text-[30px] leading-[1.15]"
+      description="Atajos de teclado"
+      hideCloseButton
+      footer={
+        <Button variant="ink" className="w-full" onClick={onClose}>
           Listo
-        </button>
-      </div>
-    </div>
+        </Button>
+      }
+    >
+      <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3.5 gap-y-2 text-sm text-ink-soft">
+        {SHORTCUTS.filter((shortcut) => !shortcut.navigationOnly || hasNavigation).map((shortcut) => (
+          <Fragment key={shortcut.keys}>
+            <dt className="m-0">
+              <Kbd>{shortcut.keys}</Kbd>
+            </dt>
+            <dd className="m-0">{shortcut.does}</dd>
+          </Fragment>
+        ))}
+      </dl>
+    </Dialog>
   );
 }

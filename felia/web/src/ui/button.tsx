@@ -3,7 +3,7 @@
  * here and reaches every page.
  *
  * - `variant`: `secondary` (the default: white with a thin line, the everyday action), `primary` (the brand's violet,
- *   the one main action of a screen), `ghost` (no fill: toolbars and rows), `destructive` (deleting, rejecting) and
+ *   the one main action of a screen), `ink` (Felia's black: the main action next to the video, «Copiar link»), `ghost` (no fill: toolbars and rows), `destructive` (deleting, rejecting) and
  *   `record` (start recording).
  * - `size`: `default`, `compact` (dense rows and bars), `icon` and `icon-compact` (a square with only an icon: use
  *   {@link IconButton}, which asks for the accessible name).
@@ -22,6 +22,7 @@ export const buttonVariants = cva("rounded-full font-medium shadow-none active:n
     variant: {
       secondary: "border-line bg-white text-ink hover:border-ink hover:bg-white aria-expanded:border-ink",
       primary: "border-transparent bg-brand text-white hover:bg-brand-strong",
+      ink: "border-transparent bg-ink text-paper hover:bg-black",
       ghost: "border-transparent bg-transparent text-ink hover:bg-ink/6 aria-expanded:bg-ink/6",
       destructive: "border-transparent bg-destructive text-white hover:bg-destructive/90",
       record: "border-transparent bg-record text-white hover:brightness-110",
@@ -71,6 +72,8 @@ export type IconButtonProps = Omit<ButtonProps, "children" | "size" | "aria-labe
   size?: "icon" | "icon-compact";
   /** Without a tooltip (when the label is already visible next to it). */
   noTooltip?: boolean;
+  /** Where the tooltip goes (`top` by default; a column of tools wants it on the `right`). */
+  tooltipSide?: "top" | "bottom" | "left" | "right";
 };
 
 /**
@@ -85,6 +88,7 @@ export function IconButton({
   size = "icon",
   variant = "ghost",
   noTooltip = false,
+  tooltipSide = "top",
   ...props
 }: IconButtonProps) {
   const button = (
@@ -94,5 +98,11 @@ export function IconButton({
       </span>
     </Button>
   );
-  return noTooltip ? button : <Tooltip label={label}>{button}</Tooltip>;
+  return noTooltip ? (
+    button
+  ) : (
+    <Tooltip label={label} side={tooltipSide}>
+      {button}
+    </Tooltip>
+  );
 }

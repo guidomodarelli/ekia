@@ -3,21 +3,24 @@
  * <moment>» (or «Guardar cambios en» while editing). It starts compact, like Loom: «Esto está» and the range show up
  * when it is touched or when a comment is already under way.
  */
-import { Show, createEffect, createMemo, createSignal, onSettled } from "solid-js";
-import type { JSX } from "@solidjs/web";
+import { useEffect, useRef, useState } from "react";
+import { Mic } from "lucide-react";
+import { cn } from "cn";
+import { Button } from "../../../../ui/button.tsx";
+import { AutoGrowTextarea, TextInput } from "../../../../ui/fields.tsx";
+import { useDictation } from "../../../lib/use-dictation.ts";
+import type { DictationTarget } from "../../../lib/dictation.ts";
 import { useCoach } from "../help/coach.tsx";
 import { TOUCH_QUERY, mediaMatches } from "../model/media-query.ts";
 import { timecode } from "../model/time.ts";
-import type { Verdict } from "../model/video-meta.ts";
-import { useReview } from "../state/review-context.ts";
-import { createDictation, listenToControlKey, type Dictation, type DictationTarget } from "../../../lib/dictation.ts";
+import { colorForName, type Verdict } from "../model/video-meta.ts";
+import { usePlayback, useReview, useReviewValue, useVideoMeta } from "../state/review-context.tsx";
 import { clearRange, markIn, markOut } from "./draft-actions.ts";
-import styles from "./comments.module.css";
-import { ariaFlag } from "../model/aria.ts";
-import { growWithText } from "../../../lib/auto-grow.ts";
 
 /** The first-time tip about dictating, shown the first time the comment box is touched. */
 const DICTATION_TIP_KEY = "tip_dictation_seen";
+/** After the focus leaves the box, it waits this long before folding (a tap on one of its buttons moves the focus). */
+const FOLD_DELAY_MS = 120;
 
 const HINTS = {
   listening: "● Escuchando… tocá ⌃ Control para terminar",
@@ -25,245 +28,283 @@ const HINTS = {
   transcribing: "Transcribiendo…",
 } as const;
 
+/** «Esto está» and the range's small buttons. */
+const CHIP = "cursor-pointer border border-solid border-line text-xs";
+
+/**
+ * The moment the comment goes to: its in, or where the video is (it changes on every frame while it plays, so it
+ * re-renders alone).
+ *
+ * @param props the comment's in.
+ * @returns the timecode.
+ */
+function CommentMoment({ tin }: { tin: number | null }) {
+  const { fps } = useVideoMeta();
+  const currentTime = usePlayback((state) => state.currentTime);
+  return <span className="tabular-nums">{timecode(tin ?? currentTime, fps)}</span>;
+}
+
 /**
  * The composer.
  *
  * @returns the comment box.
  */
-export function Composer(): JSX.Element {
+export function Composer() {
   const review = useReview();
   const coach = useCoach();
-  const [focused, setFocused] = createSignal(false);
-  let box: HTMLDivElement | undefined;
-  let textField: HTMLTextAreaElement | undefined;
-  // the box follows its text also when it changes from code (dictation, cleared after sending)
-  createEffect(
-    () => review.composerText(),
-    () => {
-      if (textField) growWithText(textField);
-    },
-  );
-  let micButton: HTMLButtonElement | undefined;
+  const { meta, fps, settings, canComment } = useVideoMeta();
+  const draft = useReviewValue((state) => state.draft);
+  const name = useReviewValue((state) => state.name);
+  const composerText = useReviewValue((state) => state.composerText);
+  const editing = useReviewValue((state) => state.editing);
+  const pinOpen = useReviewValue((state) => state.pinOpen);
+  const pinText = useReviewValue((state) => state.pinText);
+  const [focused, setFocused] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  const micRef = useRef<HTMLButtonElement>(null);
   const isTouch = mediaMatches(TOUCH_QUERY);
 
   const composerTarget: DictationTarget = {
-    read: () => review.composerText(),
+    read: () => composerText,
     write: (text) => review.setComposerText(text),
-    focus: () => textField?.focus(),
+    focus: () => textRef.current?.focus(),
   };
   const pinTarget: DictationTarget = {
-    read: () => review.pinText(),
+    read: () => pinText,
     write: (text) => review.setPinText(text),
     focus: () => document.querySelector<HTMLTextAreaElement>("[data-pin-text]")?.focus(),
   };
-  const dictation: Dictation = createDictation({
-    target: () => (review.pinOpen() ? pinTarget : composerTarget),
-    canStart: () => review.canComment(),
-    onStart: () => {
-      review.playback.pause();
-      if (review.draft.tin == null) {
-        const now = review.playback.currentTime();
-        review.setDraft((draft) => void (draft.tin = now));
-      }
+  const dictation = useDictation(
+    {
+      target: () => (pinOpen ? pinTarget : composerTarget),
+      canStart: () => canComment,
+      onStart: () => {
+        review.playback.pause();
+        if (review.state().draft.tin == null) review.updateDraft({ tin: review.playback.state().currentTime });
+      },
+      transcribe: async (audio) => (await review.calls.dictate(audio)).text ?? "",
+      notify: (text) => review.toast(text, 4000),
     },
-    transcribe: async (audio) => (await review.calls.dictate(audio)).text ?? "",
-    notify: (text) => review.toast(text, 4000),
-  });
-
-  onSettled(() => {
-    review.registerComposerFocus(() => textField?.focus());
-    return listenToControlKey(dictation);
-  });
-
-  const inUse = createMemo(
-    () =>
-      focused() ||
-      !!review.composerText().trim() ||
-      review.draft.tin != null ||
-      review.draft.draw.length > 0 ||
-      !!review.draft.pin ||
-      !!review.draft.verdict ||
-      !!review.editing() ||
-      dictation.recording(),
+    true,
   );
 
-  const moment = (): string => timecode(review.draft.tin ?? review.playback.currentTime(), review.fps());
-  const rangeText = createMemo(() => {
-    const { tin, tout, pin, draw } = review.draft;
-    if (tin == null) return "";
-    const fps = review.fps();
-    const range = tout != null ? `${timecode(tin, fps)} → ${timecode(tout, fps)}` : `desde ${timecode(tin, fps)}`;
-    const strokes = draw.length ? ` · ${draw.length} trazo${draw.length > 1 ? "s" : ""}` : "";
-    return range + (pin ? " · 📍" : "") + strokes;
-  });
+  useEffect(() => {
+    review.registerComposerFocus(() => textRef.current?.focus());
+    return () => review.registerComposerFocus(null);
+  }, [review]);
+
+  const inUse =
+    focused ||
+    !!composerText.trim() ||
+    draft.tin != null ||
+    draft.draw.length > 0 ||
+    !!draft.pin ||
+    !!draft.verdict ||
+    !!editing ||
+    dictation.recording;
+
+  const range =
+    draft.tin == null
+      ? ""
+      : (draft.tout != null
+          ? `${timecode(draft.tin, fps)} → ${timecode(draft.tout, fps)}`
+          : `desde ${timecode(draft.tin, fps)}`) +
+        (draft.pin ? " · 📍" : "") +
+        (draft.draw.length ? ` · ${draft.draw.length} trazo${draft.draw.length > 1 ? "s" : ""}` : "");
 
   /** The first time the box is touched: how to dictate (a tip pointing at the microphone). */
   const dictationTip = (): boolean => {
-    if (dictation.recording() || coach.seen(DICTATION_TIP_KEY) || !micButton) return false;
+    const mic = micRef.current;
+    if (dictation.recording || coach.seen(DICTATION_TIP_KEY) || !mic) return false;
     return coach.show({
       key: DICTATION_TIP_KEY,
-      target: micButton,
+      target: mic,
       title: isTouch ? "Dictá con el micrófono" : "Dictá con ⌃ Control",
       text: isTouch ? "Tocalo para hablar y otra vez para terminar." : "Un toque para hablar, otro para terminar.",
-      onDone: () => textField?.focus(),
+      onDone: () => textRef.current?.focus(),
     });
   };
 
   const setVerdict = (verdict: Verdict): void =>
-    review.setDraft((draft) => void (draft.verdict = draft.verdict === verdict ? null : verdict));
+    review.updateDraft((current) => ({ verdict: current.verdict === verdict ? null : verdict }));
 
   const send = async (): Promise<void> => {
-    const name = review.name().trim();
-    const text = review.composerText().trim();
-    const draft = review.draft;
-    if (!name) return review.toast("Poné tu nombre");
-    if (!text && !draft.draw.length && !draft.pin) return review.toast("Escribí algo o dibujá sobre el video");
-    review.rememberName(name);
+    const current = review.state();
+    const author = current.name.trim();
+    const text = current.composerText.trim();
+    const { draft: written } = current;
+    if (!author) return review.toast("Poné tu nombre");
+    if (!text && !written.draw.length && !written.pin) return review.toast("Escribí algo o dibujá sobre el video");
+    review.rememberName(author);
     const body = {
-      name,
+      name: author,
       text,
-      t: draft.tin ?? review.playback.currentTime(),
-      out: draft.tout,
-      draw: [...draft.draw],
-      pin: draft.pin,
-      verdict: draft.verdict,
+      t: written.tin ?? review.playback.state().currentTime,
+      out: written.tout,
+      draw: [...written.draw],
+      pin: written.pin,
+      verdict: written.verdict,
     };
-    const editing = review.editing();
-    const meta = await review.save(
-      () => (editing ? review.calls.editComment(editing, body) : review.calls.comment(body)),
+    const editingId = current.editing;
+    const saved = await review.save(
+      () => (editingId ? review.calls.editComment(editingId, body) : review.calls.comment(body)),
       "No se pudo guardar el comentario.",
     );
-    if (!meta) return;
+    if (!saved) return;
     review.resetDraft();
     review.chooseTool(null);
-    review.toast(editing ? "Comentario actualizado" : "Comentario guardado");
+    review.toast(editingId ? "Comentario actualizado" : "Comentario guardado");
   };
 
   return (
     <div
-      ref={(element) => (box = element)}
-      class={[styles.composer, { [styles.composerCompact ?? ""]: !inUse() }]}
-      onFocusIn={() => setFocused(true)}
-      onFocusOut={() => setTimeout(() => setFocused(!!box?.contains(document.activeElement)), 120)}
+      ref={boxRef}
+      className="flex flex-none flex-col gap-2 border-t border-line pt-3.5 pb-1"
+      onFocus={() => setFocused(true)}
+      onBlur={() => setTimeout(() => setFocused(!!boxRef.current?.contains(document.activeElement)), FOLD_DELAY_MS)}
     >
-      <Show when={review.isOwner && !review.settings().com}>
-        <p class={styles.ownerOnly}>Cerrados para los demás · vos sí podés</p>
-      </Show>
-      <div class={styles.nameRow}>
-        <span class={styles.myColor} style={{ background: review.myColor() }} aria-hidden="true" />
-        <input
-          class={styles.nameField}
+      {review.isOwner && !settings.com ? (
+        <p className="m-0 mb-0.5 text-[11px] font-medium text-ink-mute">Cerrados para los demás · vos sí podés</p>
+      ) : null}
+      <div className="flex items-center gap-2">
+        <span
+          className="size-3 flex-none rounded-full"
+          style={{ background: colorForName(meta, name, review.ownerName) }}
+          aria-hidden="true"
+        />
+        <TextInput
+          className="h-9"
           placeholder="Tu nombre"
           aria-label="Tu nombre"
-          value={review.name()}
-          onInput={(event) => review.setName(event.currentTarget.value)}
+          value={name}
+          onChange={(event) => review.setName(event.currentTarget.value)}
         />
       </div>
-      <div class={styles.textBox}>
-        <textarea
-          ref={(element) => (textField = element)}
-          class={styles.textField}
+      <div className="relative">
+        <AutoGrowTextarea
+          ref={textRef}
+          // it grows with the text up to a third of the screen (then it scrolls), never shorter than three lines
+          className="block min-h-[82px] max-h-[33svh] w-full pr-11 text-sm"
           rows={3}
           placeholder="Escribí o dictá con ⌃ Control… (podés dibujar sobre el video)"
           aria-label="Comentario"
-          value={review.composerText()}
-          onInput={(event) => review.setComposerText(event.currentTarget.value)}
+          value={composerText}
+          onChange={(event) => review.setComposerText(event.currentTarget.value)}
           onFocus={() => {
             review.uncover();
             dictationTip();
           }}
         />
-        <button
-          ref={(element) => (micButton = element)}
-          type="button"
-          class={[`btn-line ${styles.mic}`, { [styles.micOn ?? ""]: dictation.recording() }]}
+        <Button
+          ref={micRef}
+          size="icon-compact"
           aria-label="Dictar"
-          aria-pressed={ariaFlag(dictation.recording())}
+          aria-pressed={dictation.recording}
           title="Dictar (tocá ⌃ Control, o mantenela apretada mientras hablás)"
+          className={cn(
+            "absolute right-2 bottom-2 [&_svg]:size-4",
+            dictation.recording &&
+              "animate-recording-glow border-record bg-record text-white hover:border-record hover:bg-record motion-reduce:animate-none",
+          )}
           onClick={() => {
             // the first time, the tip explains how to dictate instead of starting
             if (!dictationTip()) void dictation.toggle(false);
           }}
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <rect x="9" y="3" width="6" height="11" rx="3" />
-            <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-          </svg>
-        </button>
+          <Mic aria-hidden="true" />
+        </Button>
       </div>
-      <Show when={dictation.hint()}>
-        {(hint) => (
-          <p class={styles.micHint} role="status">
-            {HINTS[hint()]}
-          </p>
-        )}
-      </Show>
-      <div class={styles.verdictRow}>
-        <span class="label">Esto está</span>
+      {dictation.hint ? (
+        <p role="status" className="m-0 text-[11px] text-record">
+          {HINTS[dictation.hint]}
+        </p>
+      ) : null}
+      <div className={cn("flex flex-wrap items-center gap-1.5", !inUse && "hidden")}>
+        <span className="text-xs font-medium text-ink-soft">Esto está</span>
         <button
           type="button"
-          class={[styles.verdict, { [styles.verdictGood ?? ""]: review.draft.verdict === "good" }]}
-          aria-pressed={ariaFlag(review.draft.verdict === "good")}
+          aria-pressed={draft.verdict === "good"}
+          className={cn(
+            CHIP,
+            "rounded-full bg-white px-2.5 py-[3px] font-medium",
+            draft.verdict === "good" &&
+              "border-status-approved bg-status-approved-soft text-status-approved-foreground",
+          )}
           onClick={() => setVerdict("good")}
         >
           ✓ Bien
         </button>
         <button
           type="button"
-          class={[styles.verdict, { [styles.verdictBad ?? ""]: review.draft.verdict === "bad" }]}
-          aria-pressed={ariaFlag(review.draft.verdict === "bad")}
+          aria-pressed={draft.verdict === "bad"}
+          className={cn(
+            CHIP,
+            "rounded-full bg-white px-2.5 py-[3px] font-medium",
+            draft.verdict === "bad" && "border-status-rejected bg-status-rejected-soft text-status-rejected-foreground",
+          )}
           onClick={() => setVerdict("bad")}
         >
           ✗ Mal
         </button>
-        <span class={styles.optional}>opcional</span>
+        <span className="ml-auto text-[10px] text-ink-mute">opcional</span>
       </div>
-      <div class={styles.rangeRow}>
+      <div className={cn("flex flex-wrap items-center gap-1.5", !inUse && "hidden")}>
         <button
           type="button"
-          class={[styles.rangeButton, { [styles.rangeSet ?? ""]: review.draft.tin != null }]}
-          aria-pressed={ariaFlag(review.draft.tin != null)}
+          aria-pressed={draft.tin != null}
+          className={cn(
+            CHIP,
+            "rounded-md bg-paper px-2 py-1 text-ink-mute",
+            draft.tin != null && "animate-range-glow border-brand bg-brand text-white motion-reduce:animate-none",
+          )}
           onClick={() => markIn(review)}
         >
           Entrada (Q)
         </button>
         <button
           type="button"
-          class={[styles.rangeButton, { [styles.rangeSet ?? ""]: review.draft.tout != null }]}
-          aria-pressed={ariaFlag(review.draft.tout != null)}
+          aria-pressed={draft.tout != null}
+          className={cn(
+            CHIP,
+            "rounded-md bg-paper px-2 py-1 text-ink-mute",
+            draft.tout != null && "animate-range-glow border-brand bg-brand text-white motion-reduce:animate-none",
+          )}
           onClick={() => markOut(review)}
         >
           Salida (E)
         </button>
-        <button type="button" class={styles.rangeClear} onClick={() => clearRange(review)}>
+        <button
+          type="button"
+          className="cursor-pointer border-0 bg-transparent px-2 py-1 text-xs text-ink-soft"
+          onClick={() => clearRange(review)}
+        >
           Quitar rango
         </button>
-        <Show when={review.draft.tin != null && review.draft.tout != null}>
+        {draft.tin != null && draft.tout != null ? (
           <button
             type="button"
-            class={styles.rangeLoop}
-            onClick={() => review.startLoop(review.draft.tin ?? 0, review.draft.tout ?? 0)}
+            className="cursor-pointer border-0 bg-transparent px-2 py-1 text-xs text-brand"
+            onClick={() => review.startLoop(draft.tin ?? 0, draft.tout ?? 0)}
           >
             ↻ Repetir rango
           </button>
-        </Show>
-        <span class={styles.rangeText}>{rangeText()}</span>
+        ) : null}
+        <span className="ml-auto text-[11px] text-ink-soft tabular-nums">{range}</span>
       </div>
-      <button type="button" class={`btn-ink ${styles.send}`} onClick={() => void send()}>
-        {review.editing() ? "Guardar cambios en " : "Comentar en "}
-        <span class={styles.sendTime}>{moment()}</span>
-      </button>
-      <Show when={review.editing()}>
+      <Button variant="ink" className="w-full" onClick={() => void send()}>
+        {editing ? "Guardar cambios en " : "Comentar en "}
+        <CommentMoment tin={draft.tin} />
+      </Button>
+      {editing ? (
         <button
           type="button"
-          class={styles.cancelEdit}
-          onClick={() => {
-            review.resetDraft();
-          }}
+          className="cursor-pointer border-0 bg-transparent p-1 text-xs text-ink-soft"
+          onClick={() => review.resetDraft()}
         >
           Cancelar edición
         </button>
-      </Show>
+      ) : null}
     </div>
   );
 }

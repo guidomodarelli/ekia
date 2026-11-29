@@ -4,37 +4,43 @@
  * Claude does it on the computer) and anyone with it visible can copy the text. While it is transcribing, it asks
  * again every few seconds.
  */
-import { useQueryClient } from "@tanstack/solid-query";
-import { For, Match, Show, Switch, createEffect, createMemo, onSettled } from "solid-js";
-import type { JSX } from "@solidjs/web";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+import { cn } from "cn";
 import { videoMetaKey } from "../../../api/queries/video.ts";
-import { currentSentenceIndex, sentencesOf } from "../model/sentences.ts";
-import { clockTime } from "../model/time.ts";
-import { useReview } from "../state/review-context.ts";
 import { reasonForPerson } from "../../../components/api-error-notice.tsx";
-import styles from "./transcript.module.css";
+import { Button } from "../../../../ui/button.tsx";
+import { currentSentenceIndex, sentencesOf, type TranscriptSentence } from "../model/sentences.ts";
+import { clockTime } from "../model/time.ts";
+import { usePlayback, useReview, useVideoMeta } from "../state/review-context.tsx";
 
 /** While Felia transcribes, the page asks for the meta again this often. */
 const TRANSCRIBING_POLL_MS = 4000;
 
-/**
- * The pane.
- *
- * @param props whether the tab is the one showing (only then the current sentence scrolls into view).
- * @returns the transcript.
- */
-export function TranscriptPane(props: { active: boolean }): JSX.Element {
-  const review = useReview();
-  const queryClient = useQueryClient();
-  let box: HTMLDivElement | undefined;
-  let hovering = false;
-  const transcript = (): ReturnType<typeof review.meta>["tx"] => review.meta().tx;
-  const sentences = createMemo(() => sentencesOf(transcript()?.segments));
-  const current = createMemo(() => currentSentenceIndex(sentences(), review.playback.currentTime()));
+/** A line of the pane that says how the transcript is. */
+const NOTE = "m-0 flex items-center gap-2 px-3 py-4 text-sm text-ink-mute";
 
-  const scrollToCurrent = (instant: boolean): void => {
-    if (!box || hovering || !props.active) return;
-    const row = box.querySelector<HTMLElement>(`[data-sentence="${current()}"]`);
+/**
+ * The sentences, the one being said lit up and in view.
+ *
+ * @param props the sentences and whether the tab is the one showing (only then the current one scrolls into view).
+ * @returns the list.
+ */
+function Sentences({ sentences, active }: { sentences: TranscriptSentence[]; active: boolean }) {
+  const review = useReview();
+  const currentTime = usePlayback((state) => state.currentTime);
+  const current = currentSentenceIndex(sentences, currentTime);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const hoveringRef = useRef(false);
+  const wasActiveRef = useRef<boolean | null>(null);
+
+  useEffect(() => {
+    const box = boxRef.current;
+    // the first time and when the tab comes into view it jumps; while it plays it slides
+    const instant = wasActiveRef.current !== active;
+    wasActiveRef.current = active;
+    if (!box || hoveringRef.current || !active) return;
+    const row = box.querySelector<HTMLElement>(`[data-sentence="${current}"]`);
     if (!row) return;
     const rowRect = row.getBoundingClientRect();
     const boxRect = box.getBoundingClientRect();
@@ -43,26 +49,75 @@ export function TranscriptPane(props: { active: boolean }): JSX.Element {
         top: box.scrollTop + rowRect.top - boxRect.top - box.clientHeight / 3,
         behavior: instant ? "auto" : "smooth",
       });
-  };
+  }, [current, active]);
 
-  createEffect(
-    () => [current(), props.active] as const,
-    ([, active], previous) => scrollToCurrent(!previous || previous[1] !== active),
+  return (
+    <div
+      ref={boxRef}
+      className="min-h-[120px] flex-1 overflow-y-auto py-1.5 text-[14.5px] leading-[1.55]"
+      onMouseEnter={() => {
+        hoveringRef.current = true;
+      }}
+      onMouseLeave={() => {
+        hoveringRef.current = false;
+      }}
+    >
+      {sentences.map((sentence, index) => (
+        <button
+          // a sentence is its place in the transcript
+          // oxlint-disable-next-line react/no-array-index-key
+          key={index}
+          type="button"
+          data-sentence={index}
+          aria-current={index === current ? "true" : undefined}
+          className={cn(
+            "flex w-full cursor-pointer gap-4 rounded-md border-0 bg-transparent px-3 py-2 text-left text-inherit transition-colors duration-150 hover:bg-paper",
+            index === current && "bg-brand-soft hover:bg-brand-soft",
+          )}
+          onClick={() => {
+            review.playback.seek(sentence.start);
+            review.playback.play();
+          }}
+        >
+          <span className="w-10 flex-none pt-0.5 text-xs text-ink-mute tabular-nums">{clockTime(sentence.start)}</span>
+          <span>{sentence.text}</span>
+        </button>
+      ))}
+    </div>
   );
+}
 
-  onSettled(() => {
-    const timer = window.setInterval(() => {
-      if (transcript()?.status !== "working") return;
-      void queryClient.invalidateQueries({ queryKey: videoMetaKey(review.vid) });
-    }, TRANSCRIBING_POLL_MS);
+/**
+ * The pane.
+ *
+ * @param props whether the tab is the one showing.
+ * @returns the transcript.
+ */
+export function TranscriptPane({ active }: { active: boolean }) {
+  const review = useReview();
+  const queryClient = useQueryClient();
+  const { meta } = useVideoMeta();
+  const transcript = meta.tx;
+  const sentences = sentencesOf(transcript?.segments);
+  const working = transcript?.status === "working";
+
+  useEffect(() => {
+    if (!working) return;
+    const timer = window.setInterval(
+      () => void queryClient.invalidateQueries({ queryKey: videoMetaKey(review.vid) }),
+      TRANSCRIBING_POLL_MS,
+    );
     return () => clearInterval(timer);
-  });
+  }, [working, queryClient, review]);
 
   const copy = (): void => {
-    const text = sentences()
-      .map((sentence) => sentence.text)
-      .join(" ");
-    navigator.clipboard?.writeText(text || transcript()?.text || "").then(
+    const text = sentences.map((sentence) => sentence.text).join(" ");
+    const written = navigator.clipboard?.writeText(text || transcript?.text || "");
+    if (!written) {
+      review.toast("No se pudo copiar la transcripción");
+      return;
+    }
+    written.then(
       () => review.toast("Transcripción copiada"),
       (copyError: unknown) => {
         console.warn("video-page:TranscriptPane el navegador no dejó copiar", copyError);
@@ -74,73 +129,51 @@ export function TranscriptPane(props: { active: boolean }): JSX.Element {
   const transcribe = async (): Promise<void> => {
     try {
       await review.calls.transcribe();
-      review.setMeta((meta) => ({ ...meta, tx: { status: "working" } }));
+      review.setMeta((current) => ({ ...current, tx: { status: "working" } }));
     } catch (transcribeError) {
       console.error(`video-page:transcribe POST /api/transcribe/${review.vid} falló`, transcribeError);
       review.toast(`No se pudo transcribir. ${reasonForPerson(transcribeError)}`, 6000);
     }
   };
 
+  const hasSentences = !!transcript && !working && transcript.status !== "error" && sentences.length > 0;
+  let note = "";
+  if (!transcript) note = review.isOwner ? "Este video todavía no tiene transcripción." : "Sin transcripción.";
+  else if (transcript.status === "error") note = "No se pudo transcribir. Probá de nuevo con «Transcribir».";
+  else if (!working && !sentences.length) note = "No se detectó voz en este video.";
+
   return (
-    <div class={styles.pane}>
-      <div class={styles.head}>
-        <span class={styles.hint}>Tocá una frase para ir a ese momento</span>
-        <Show when={review.isOwner && !review.isLocal && (!transcript() || transcript()?.status === "error")}>
-          <button type="button" class={`btn-line ${styles.headButton}`} onClick={() => void transcribe()}>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-12 flex-wrap items-center gap-2 border-b border-line-soft py-2">
+        <span className="min-w-0 flex-1 text-[11px] text-ink-mute">Tocá una frase para ir a ese momento</span>
+        {review.isOwner && !review.isLocal && (!transcript || transcript.status === "error") ? (
+          <Button size="compact" onClick={() => void transcribe()}>
             Transcribir
-          </button>
-        </Show>
-        <Show when={transcript()?.status === "done"}>
-          <button type="button" class={`btn-line ${styles.headButton}`} onClick={copy}>
+          </Button>
+        ) : null}
+        {transcript?.status === "done" ? (
+          <Button size="compact" onClick={copy}>
             Copiar texto
-          </button>
-        </Show>
+          </Button>
+        ) : null}
       </div>
-      <div
-        ref={(element) => (box = element)}
-        class={styles.sentences}
-        onMouseEnter={() => (hovering = true)}
-        onMouseLeave={() => (hovering = false)}
-      >
-        <Switch>
-          <Match when={!transcript()}>
-            <p class={styles.note}>
-              {review.isOwner ? "Este video todavía no tiene transcripción." : "Sin transcripción."}
-            </p>
-          </Match>
-          <Match when={transcript()?.status === "working"}>
-            <p class={styles.note}>
-              <span class={styles.working} aria-hidden="true" />
+      {hasSentences ? (
+        <Sentences sentences={sentences} active={active} />
+      ) : (
+        <div className="min-h-[120px] flex-1 overflow-y-auto py-1.5">
+          {working ? (
+            <p className={NOTE}>
+              <span
+                className="size-2 animate-pulse rounded-full bg-brand motion-reduce:animate-none"
+                aria-hidden="true"
+              />
               Transcribiendo… aparece acá sola en unos segundos.
             </p>
-          </Match>
-          <Match when={transcript()?.status === "error"}>
-            <p class={`${styles.note} ${styles.failed}`}>No se pudo transcribir. Probá de nuevo con «Transcribir».</p>
-          </Match>
-          <Match when={!sentences().length}>
-            <p class={styles.note}>No se detectó voz en este video.</p>
-          </Match>
-          <Match when={sentences().length}>
-            <For each={sentences()}>
-              {(sentence, index) => (
-                <button
-                  type="button"
-                  class={[styles.sentence, { [styles.sentenceOn ?? ""]: index() === current() }]}
-                  data-sentence={index()}
-                  aria-current={index() === current() ? "true" : undefined}
-                  onClick={() => {
-                    review.playback.seek(sentence.start);
-                    review.playback.play();
-                  }}
-                >
-                  <span class={styles.at}>{clockTime(sentence.start)}</span>
-                  <span>{sentence.text}</span>
-                </button>
-              )}
-            </For>
-          </Match>
-        </Switch>
-      </div>
+          ) : (
+            <p className={cn(NOTE, transcript?.status === "error" && "text-record")}>{note}</p>
+          )}
+        </div>
+      )}
     </div>
   );
 }
