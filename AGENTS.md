@@ -66,6 +66,16 @@ Adaptado de Trama (`.agents/rules/root-cause-bug-fixes.md`, `speculative-complex
 - Nada de abstracciones con una sola implementación, opciones de configuración «por las dudas» ni una segunda implementación al lado de la vieja: pasá todos los usos al camino nuevo y borrá el viejo en el mismo cambio.
 - Guardá los instantes en UTC (ISO con `Z`) y pasalos a la hora local solo al mostrarlos. Una fecha sin hora queda como fecha.
 
+## Promoción de hallazgos de revisión
+
+Adaptado de `react-web-template` (`AGENTS.md`, «Promoción de hallazgos de revisión» y «Arquitectura y datos»).
+
+- Cada tipo de error nuevo que encuentra una revisión (Codex, Claude, una persona o la propia) se corrige y además se convierte en un chequeo automático, para que la próxima vez lo detecte la máquina. Es un tipo nuevo si puede repetirse en otro lugar (un patrón de código, un contrato entre piezas, una regla de este archivo) y ningún chequeo lo cubre; si uno lo cubría y no lo detectó, ampliarlo es parte del arreglo. No se promueven preferencias de redacción ni errores de un único dato.
+- Elegí el chequeo más barato que lo detecte siempre: un test de Vitest (páginas y `web/src`) o de unittest (herramientas), un caso en `test_felia_integration.py` si el error está entre piezas, o un hook de git si es del repo (archivos, configuración, dependencias).
+- El chequeo tiene que fallar sin el arreglo: revertilo en tu copia y comprobalo. La respuesta a la revisión nombra el chequeo que se sumó.
+- Cada chequeo nuevo (una aserción, un hook, un script) le habla a quien lo va a corregir, persona o agente, con `ERROR: <qué falló> POR QUÉ: <por qué importa> CÓMO: <cómo arreglarlo>` y el archivo, la línea o el comando concreto.
+- Imponé invariantes, no implementaciones: un chequeo exige un resultado observable (un dato que llega igual a los dos lados, un error que se ve en la pantalla) y deja libre cómo lograrlo. No fijes una librería, un patrón ni una forma de escribir que el kit no haya decidido ya.
+
 ## Commits
 
 - Cada cambio chico se commitea y se pushea apenas está terminado y verificado, sin esperar a que lo pidan (Guido, 28/11/2026). Un commit por cambio, con un mensaje en español que describa solo lo que trae ese diff.
