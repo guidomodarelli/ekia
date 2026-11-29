@@ -97,6 +97,9 @@ class AttentiveVideoStateTests(unittest.TestCase):
         self.assertEqual(body["videos"][vid]["estado"], "pedido", "ERROR: la respuesta de pedir no confirma el pedido. "
                          "POR QUÉ: la página muestra «Recibido» con eso. CÓMO: devolvé status(A) en /api/atento/pedir.")
         self.assertTrue(body["videos"][vid]["pedido"].endswith("Z"))
+        self.assertEqual(body["videos"][vid].get("titulo"), "Reel para corregir", "ERROR: videos[vid] no trae el título. "
+                         "POR QUÉ: el botón flotante de Claude atento dice «Claude está corrigiendo <título>» en todas las "
+                         "páginas sin pedir cada video. CÓMO: guardá titulo en notifyWatch (setVideoStates, _worker.js).")
         _, meta = self.server.request("GET", f"/api/meta/{vid}")
         self.assertEqual(meta["status"], "hacer de nuevo")
         self.assert_state(vid, "pedido")
@@ -116,6 +119,8 @@ class AttentiveVideoStateTests(unittest.TestCase):
                               "fin": 1, "ok": True, "video": f"http://127.0.0.1:{self.server.port}/v/{new_version}"})
         done = self.assert_state(vid, "listo")
         self.assertEqual(done["nueva"], new_version)
+        self.assertEqual(done.get("titulo"), "Reel para corregir", "ERROR: al terminar se perdió el título del video. "
+                         "POR QUÉ: el flotante dice «Listo: Claude corrigió <título>». CÓMO: conservá titulo en /api/atento/progreso.")
         self.assertTrue(done["fin"].endswith("Z"))
 
     def test_when_claude_cannot_the_reason_reaches_the_page_and_it_can_be_asked_again(self):

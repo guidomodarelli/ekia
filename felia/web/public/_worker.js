@@ -808,7 +808,8 @@ async function watchPendingJobs(env) {
   return out;
 }
 // 29-11 · each video with Claude atento, the single source the review (/v/<id>) and the library read in GET /api/atento → videos:
-// A.videos = {<vid>: {estado, pedido, tomado, fin, motivo, nueva}} (instants in UTC ISO; nueva = id of the version Claude uploaded).
+// A.videos = {<vid>: {estado, titulo, pedido, tomado, fin, motivo, nueva}} (instants in UTC ISO; nueva = id of the version Claude uploaded;
+// titulo = the video's title when it was asked for, for the floating «Claude atento» button on every page).
 //   pedido     → notifyWatch got that video (Hacer de nuevo or Aprobado, from the review, its status menu or the library)
 //   trabajando → the listener took it (escuchar handed it over) or progreso says Claude is on it (progreso.videos)
 //   listo | no_pudo → progreso with fin (ok false = no_pudo, with its motivo; the watcher also reports a job cut off halfway)
@@ -825,9 +826,9 @@ async function statusLockedReply(env, vids, busyVids) {   // the 409: one video 
   const more = busyVids.length > 3 ? ` y ${busyVids.length - 3} más` : "";
   return json({ error: `Claude está corrigiendo ${titles.join(", ")}${more}: esperá a que termine para cambiarles el estado. No cambié ninguno.`, ocupados: busyVids }, 409);
 }
-function setVideoStates(A, vids, change) {   // change(previous entry or null, instant ISO) → the new entry
+function setVideoStates(A, vids, change) {   // change(previous entry or null, instant ISO, vid) → the new entry
   const at = new Date().toISOString(), V = { ...(A.videos || {}) };
-  for (const vid of vids) if (AT_VIDEO_ID.test(vid)) V[vid] = change(V[vid] || null, at);
+  for (const vid of vids) if (AT_VIDEO_ID.test(vid)) V[vid] = change(V[vid] || null, at, vid);
   const lastTouched = e => String(e.fin || e.tomado || e.pedido || "");
   A.videos = Object.fromEntries(Object.entries(V).sort((a, b) => lastTouched(b[1]).localeCompare(lastTouched(a[1]))).slice(0, AT_MAX_VIDEOS));
 }
@@ -835,8 +836,9 @@ const visibleVideoStates = (A, nowMs) => Object.fromEntries(Object.entries(A.vid
 function notifyWatch(env, ctx, items) {   // one change (or several) for the listener; with the switch off nothing is recorded
   const l = (Array.isArray(items) ? items : [items]).filter(x => x && AT_CHANGE_LABELS[x.tipo]), ms = Date.now();
   if (!l.length) return null;
-  const p = updateWatchState(env, A => { if (!A.prendido) return false; A.cambios = [...(A.cambios || []), ...l.map((x, i) => ({ ...x, ms: ms + i, titulo: String(x.titulo || "").replace(/\s+/g, " ").slice(0, 120) }))];
-    setVideoStates(A, l.map(x => String(x.vid || "")), (_, at) => ({ estado: "pedido", pedido: at, tomado: null, fin: null, motivo: null, nueva: null })); }).catch(() => null);
+  const changes = l.map((x, i) => ({ ...x, ms: ms + i, titulo: String(x.titulo || "").replace(/\s+/g, " ").slice(0, 120) })), titleOf = Object.fromEntries(changes.map(x => [String(x.vid || ""), x.titulo || null]));
+  const p = updateWatchState(env, A => { if (!A.prendido) return false; A.cambios = [...(A.cambios || []), ...changes];
+    setVideoStates(A, Object.keys(titleOf), (_, at, vid) => ({ estado: "pedido", titulo: titleOf[vid], pedido: at, tomado: null, fin: null, motivo: null, nueva: null })); }).catch(() => null);
   if (ctx && ctx.waitUntil) ctx.waitUntil(p);
   return p;
 }
