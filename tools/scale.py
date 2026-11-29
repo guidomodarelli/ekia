@@ -37,7 +37,7 @@ el ayudante está apagado. En la página dicen «Espera a Claude» y tienen el b
       Con --video final.mp4 no corta nada: sube ese video ya terminado (por ejemplo, editado con un estilo) y marca el pedido listo.
       Con --chat LINK --name TÍTULO la página muestra «Ir al chat que lo hace» (el link sale de get_session("self") → link).
 
-Proyectos nuevos, estilos y «Claude atento» (v2.7):
+Proyectos nuevos y estilos (v2.7; con el switch «Claude atento», los hace solo watcher.py):
   python scale.py projects
       Los proyectos nuevos que esperan a Claude (los que se crearon en la página con «+ Nuevo proyecto», desde una carpeta o
       desde Guiones con «Editar a escala»): sus crudos, si van como «Crudo cortado» o «Editado» con un estilo, el guion si lo
@@ -55,10 +55,6 @@ Proyectos nuevos, estilos y «Claude atento» (v2.7):
       Toma un pedido de la cola antes de empezar: en la página dice que lo está haciendo Claude, con «Ir al chat que lo hace».
   python scale.py join <tablero> <id> --output base.mp4 [--piece N=archivo.mp4 …]
       Corta y une los pasos de un pedido sin subir nada: la base de un pedido con estilo, para editarla con esa skill.
-  python scale.py watch [desde] [--chat LINK] [--name TÍTULO] [--hours 12]
-      El escucha de «Claude atento»: se corre DE FONDO y pregunta a Felia cada unos segundos si hay algo nuevo (Hacer de nuevo,
-      Aprobado, Renderizar con Claude o un proyecto nuevo). Mientras espera no gasta nada. Cuando hay algo, imprime qué pasó y
-      qué hacer, y termina: Claude lo hace y lo vuelve a lanzar con el número que imprimió.
 
 plan.json:
 {
@@ -1054,36 +1050,6 @@ def build_trimmed_raw(tid, json_path):
               f"  scale.py queue · scale.py claim … · scale.py join … --output base.mp4 · editala · scale.py make … --video final.mp4")
 
 
-def watch(since=0, chat=None, hours=12.0):
-    """«Claude atento»: asks Felia every few seconds whether there is something for Claude. When there is, prints it and exits (code 0)."""
-    import time
-    felia.ensure_running()
-    since = since or int(time.time() * 1000)
-    deadline = time.time() + hours * 3600
-    print(f"Atento: esperando cambios en Felia (desde {since}). Mientras espera no gasta nada.", flush=True)
-    while time.time() < deadline:
-        q = urllib.parse.urlencode({"desde": since, **({"chat": chat["link"]} if chat and chat.get("link") else {}), **({"nombre": chat["nombre"]} if chat and chat.get("nombre") else {})})
-        req = urllib.request.Request(felia.BASE + "/api/atento/escuchar?" + q, headers={"authorization": "Bearer local"})
-        try:
-            with felia._local.open(req, timeout=25) as r:
-                response = r.read().decode("utf-8", "replace").strip()
-        except Exception:   # Felia closed or restarting: try again
-            time.sleep(30)
-            continue
-        head = (response.splitlines() or [""])[0].split()
-        if head and head[0] == "cambios":
-            print(response, flush=True)
-            until = head[1] if len(head) > 1 and head[1].isdigit() else str(since)
-            extra = "".join(f' --{a} "{(chat or {})[k]}"' for k, a in (("link", "chat"), ("nombre", "name")) if (chat or {}).get(k))
-            print(f"\nPara volver a escuchar (de fondo): {sys.executable} {os.path.abspath(__file__)} watch {until}{extra}", flush=True)
-            sys.exit(0)
-        if head and head[0] in ("esperar", "dormir"):
-            time.sleep(max(5, min(120, int(head[1]) if len(head) > 1 and head[1].isdigit() else 15)))
-            continue
-        time.sleep(30)
-    print(f"Sin cambios en {hours:g} h: si seguís trabajando, volvé a lanzar el escucha con {since}.")
-
-
 def _helper_alive(pid=None):
     """Alive = its file has a heartbeat less than 45 s old (the helper touches it every 15 s, also while rendering)."""
     import time
@@ -1258,10 +1224,7 @@ if __name__ == "__main__":
     download_parser = commands.add_parser("download", help="baja un video de Felia")
     download_parser.add_argument("vid")
     download_parser.add_argument("destination", nargs="?", default="")
-    watch_parser = commands.add_parser("watch", help="el escucha de «Claude atento» (de fondo)")
-    watch_parser.add_argument("since", nargs="?", type=int, default=0)
-    watch_parser.add_argument("--hours", type=float, default=12)
-    for chat_parser in (make_parser, claim_parser, watch_parser):   # the Claude chat doing it: Felia shows «Ir al chat»
+    for chat_parser in (make_parser, claim_parser):   # the Claude chat doing it: Felia shows «Ir al chat»
         chat_parser.add_argument("--chat", default="", help="el link de este chat (get_session con \"self\" → link)")
         chat_parser.add_argument("--name", default="", help="el título de este chat")
     a = parser.parse_args()
@@ -1284,8 +1247,6 @@ if __name__ == "__main__":
         build_trimmed_raw(a.board, a.pieces)
     elif a.command == "download":
         download_video(a.vid, a.destination)
-    elif a.command == "watch":
-        watch(a.since, _chat(a.chat, a.name), a.hours)
     elif a.command == "queue":
         show_queue()
     elif a.command == "job":

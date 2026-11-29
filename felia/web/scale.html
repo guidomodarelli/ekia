@@ -90,9 +90,12 @@
   @keyframes latido{0%{box-shadow:0 0 0 0 rgba(34,197,94,.45)}70%{box-shadow:0 0 0 7px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
   .at p{margin:6px 0 0;font-size:14px;line-height:1.5;color:#5e5c6e}
   .at .der{display:flex;align-items:center;gap:12px;flex:none}
-  .at .der button.cp{border:1px solid #d7d6e4;border-radius:9px;background:#fff;padding:7px 12px;font-size:13px;font-weight:500;cursor:pointer}
+  .at.falta .led{background:#DC2626}.at.falta .ind,.at.sin .ind{color:#92400E}
+  .at.arranca .led{background:#F59E0B;animation:latidoA 2s ease-out infinite}
+  @keyframes latidoA{0%{box-shadow:0 0 0 0 rgba(245,158,11,.45)}70%,100%{box-shadow:0 0 0 7px rgba(245,158,11,0)}}
+  .at p.at-aviso{color:#7c2d12;font-weight:500;overflow-wrap:anywhere}
   @media (max-width:640px){.at{flex-wrap:wrap}.at .der{width:100%;justify-content:space-between}}
-  @media (prefers-reduced-motion:reduce){.at.vivo .led{animation:none}}
+  @media (prefers-reduced-motion:reduce){.at.vivo .led,.at.trab .led,.at.arranca .led{animation:none}}
   .irchat{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:#321fad;text-decoration:none;white-space:nowrap}
   .irchat:hover{text-decoration:underline;text-underline-offset:3px}
   .at .irchat{margin-top:8px}
@@ -920,7 +923,7 @@ function outCard(v) {
   else if (jb && jb.estado === "error" && !d) { dotHtml = `<i class="dot" style="background:#E11D48"></i>`; tag = `<span class="st err" title="${escapeHtml(jb.error || "No se pudo renderizar")}">No salió</span>`; extraClass = " job"; }
   else if (jb && jb.vid && d && k === "rev") tag = `<a class="st" style="background:${s.bg};color:${s.tx}" href="/v/${d.vid}" target="_blank" title="Abrir el video en la biblioteca de Felia">Revisar →</a>`;
   return `<div class="out${extraClass} ${isOpen ? "open" : ""}" data-code="${v.code}" data-g="${v.grupo}">
-    <div class="top">${dotHtml}<code title="${escapeHtml(d ? d.title : v.code)}">${escapeHtml(v.nombre || (d ? d.title : v.code))}</code>${videoBadge(v)}${FeliaProject.modeLabel(editingOf(v), STYLES)}${jb && jobActive(jb) ? chatLink(jb.chat || attentiveChat(), "Ir al chat") : ""}${v.combo ? `<span class="badge" style="background:var(--hook-bg);color:var(--hook-tx)">2 hooks</span>` : ""}${instagramChip(d)}<span class="dur">~${videoDuration(v)} s</span>
+    <div class="top">${dotHtml}<code title="${escapeHtml(d ? d.title : v.code)}">${escapeHtml(v.nombre || (d ? d.title : v.code))}</code>${videoBadge(v)}${FeliaProject.modeLabel(editingOf(v), STYLES)}${jb && jobActive(jb) ? chatLink(jb.chat, "Ir al chat") : ""}${v.combo ? `<span class="badge" style="background:var(--hook-bg);color:var(--hook-tx)">2 hooks</span>` : ""}${instagramChip(d)}<span class="dur">~${videoDuration(v)} s</span>
       ${tag}</div>
     <div class="strip">${strip(v)}</div>
     ${isOpen ? detailHtml(v) : ""}</div>`;
@@ -1230,7 +1233,6 @@ document.addEventListener("click", e => {
   const copyRequestButton = e.target.closest("[data-ped-copiar]"); if (copyRequestButton) return copyText(projectRequestText(), copyRequestButton);
   const finderButton = e.target.closest("[data-at-finder]"); if (finderButton) return showInFolder(finderButton.dataset.atFinder, finderButton);
   const attentiveSwitchButton = e.target.closest("[data-at-sw]"); if (attentiveSwitchButton) return toggleAttentive();
-  const attentiveCopyButton = e.target.closest("[data-at-copiar]"); if (attentiveCopyButton) return copyText(ATTENTIVE.pedido || "", attentiveCopyButton);
   const pt = e.target.closest(".flow.arm .src .pt");
   if (pt) {
     const fid = pt.closest(".blk").dataset.f; draftOf(sourceById(fid)).push({ id: pt.dataset.pt }); draftChanged(fid);
@@ -1291,10 +1293,10 @@ async function loadJobs() {
 const jobGroup = () => ((E.grupos.find(g => /complet/i.test(g.id + " " + g.nombre)) || E.grupos[0]) || {}).id;
 const jobVideo = j => ({ job: true, j, code: "job_" + j.id, nombre: j.nombre, grupo: jobGroup(), fuente: j.fuente, receta: j.piezas, ...(Array.isArray(j.pasos) ? { pasos: j.pasos } : {}), campana: "" });
 // 13/11: anything with notes, new scenes or parts of other content (or from a content the helper cannot do) waits for Claude
-const textForClaude = j => {   // 23-11: with your Mac's helper listening, there is no need to ask for it in a chat anymore
+const textForClaude = j => {   // 23-11: with Claude atento listening on your computer, there is no need to ask for it in a chat anymore
   const P = ATTENTIVE.progreso;
-  if (ATTENTIVE.trabajando && P && !P.fin && P.que && P.que === j.nombre) return `Claude lo está armando en tu Mac: ${(P.pasos || []).slice(-1)[0] || "arrancando"}. Cuando esté, esta tarjeta dice "Revisar".`;
-  if (ATTENTIVE.prendido && (ATTENTIVE.vivo || ATTENTIVE.trabajando)) return `Claude atento lo toma solo y lo arma en tu Mac. Cuando esté, esta tarjeta dice "Revisar".`;
+  if (ATTENTIVE.trabajando && P && !P.fin && P.que && P.que === j.nombre) return `Claude lo está armando en tu compu: ${(P.pasos || []).slice(-1)[0] || "arrancando"}. Cuando esté, esta tarjeta dice "Revisar".`;
+  if (ATTENTIVE.prendido && (ATTENTIVE.vivo || ATTENTIVE.trabajando)) return `Claude atento lo toma solo y lo arma en tu compu. Cuando esté, esta tarjeta dice "Revisar".`;
   return textForClaudeChat(j);
 };
 const textForClaudeChat = j => j.sinAyudante
@@ -1323,7 +1325,7 @@ function jobCard(v) {
     tag = `<a class="st" style="background:${s.bg};color:${s.tx}" href="/v/${j.vid}" target="_blank" title="Abrir el video en la biblioteca de Felia">${k === "ok" ? "Aprobado" : k === "redo" ? "Para rehacer" : "Revisar →"}</a>`;
   }
   return `<div class="out job${j.vid ? " hecho" : ""}${isOpen ? " open" : ""}" data-code="${v.code}" data-g="${v.grupo}"${FLY === j.id ? ' style="visibility:hidden"' : ""}>
-    <div class="top">${dot}<code title="${escapeHtml(d ? d.title : v.nombre)}">${escapeHtml(v.nombre)}</code>${labelHtml(piecesOf(v))}${FeliaProject.modeLabel(editingOf(v), STYLES)}${instagramChip(d)}<span class="dur">~${videoDuration(v)} s</span>${!j.vid && j.estado !== "error" ? chatLink(j.chat || attentiveChat(), "Ir al chat") : ""}${tag}</div>
+    <div class="top">${dot}<code title="${escapeHtml(d ? d.title : v.nombre)}">${escapeHtml(v.nombre)}</code>${labelHtml(piecesOf(v))}${FeliaProject.modeLabel(editingOf(v), STYLES)}${instagramChip(d)}<span class="dur">~${videoDuration(v)} s</span>${!j.vid && j.estado !== "error" ? chatLink(j.chat, "Ir al chat") : ""}${tag}</div>
     <div class="strip">${strip(v)}</div>
     ${isOpen ? jobDetail(v) : ""}</div>`;
 }
@@ -1961,7 +1963,7 @@ async function otherStyleForVideo(code) {
   try {
     const j = (await post(`/api/escala/${projectId}/render`, { fuente: f.id, piezas: items.map(itemKey), ...(needsManualWork(items) ? { pasos: items } : {}), nombre: displayName.slice(0, 120), estilo: styleId })).trabajo;
     if (j && !JOBS.some(x => x.id === j.id)) JOBS.push(j);
-    render(); notify(`Listo: Claude lo hace ${styleId ? "con estilo " + escapeHtml(FeliaProject.styleName(styleId, STYLES)) : "como crudo cortado"}. ${ATTENTIVE.vivo && ATTENTIVE.chat ? chatLink(ATTENTIVE.chat).replace('class="irchat"', 'class="irchat" style="color:#93c5fd"') : ""}`);
+    render(); notify(`Listo: Claude lo hace ${styleId ? "con estilo " + escapeHtml(FeliaProject.styleName(styleId, STYLES)) : "como crudo cortado"}.`);
   } catch (e) { notify(e.message || "No se pudo", true); }
 }
 async function otherStyleForStack(fid) {
@@ -1992,16 +1994,16 @@ const BUILDER_NOTICES = {};
 function builderNotice(fid) {   // just sent: which chat it went to
   const a = BUILDER_NOTICES[fid]; if (!a || Date.now() - a.t > 60e3) return "";
   const j = JOBS.find(x => x.id === a.j); if (!j) return "";
-  const ch = j.chat || attentiveChat();
-  return `<div class="arm-aviso">✓ Mandado a Claude. ${ch && ch.link ? chatLink(ch, j.chat ? "Ir al chat que lo hace" : "Ir al chat de Claude atento") : ATTENTIVE.vivo || ATTENTIVE.trabajando ? "Claude atento lo toma." : j.estado === "aclaude" ? `<button type="button" class="lnk" data-job-copiar="${escapeHtml(j.id)}">Copiar para Claude</button><span>y pegalo en un chat de Claude</span>` : "Va en la cola."}</div>`;
+  const ch = j.chat;
+  return `<div class="arm-aviso">✓ Mandado a Claude. ${ch && ch.link ? chatLink(ch, "Ir al chat que lo hace") : ATTENTIVE.vivo || ATTENTIVE.trabajando ? "Claude atento lo toma." : j.estado === "aclaude" ? `<button type="button" class="lnk" data-job-copiar="${escapeHtml(j.id)}">Copiar para Claude</button><span>y pegalo en un chat de Claude</span>` : "Va en la cola."}</div>`;
 }
 
-// ---- 21-11 · «Claude atento» ----
-let ATTENTIVE = { prendido: false, vivo: false, trabajando: false, hace: null, chat: null, pedido: "", progreso: null }, attentiveFetchedAt = 0;
-const attentiveChat = () => ATTENTIVE.vivo || ATTENTIVE.trabajando ? ATTENTIVE.chat : null;   // the chat that is attentive (or working)
-const chatLink = (ch, txt) => ch && ch.link ? `<a class="irchat" href="${escapeHtml(ch.link)}" title="${escapeHtml(ch.nombre ? `Lo está haciendo el chat "${ch.nombre}"` : "Abrir el chat de Claude que lo está haciendo")}">${txt ? escapeHtml(txt) : ch.nombre ? `Ir al chat "${escapeHtml(shortText(ch.nombre, 26))}"` : "Ir al chat"} →</a>` : "";
+// ---- 21-11 · «Claude atento» (tools/watcher.py, launched with Felia): the card's texts come from comun.js (describeAttentive) ----
+let ATTENTIVE = { prendido: false, vivo: false, trabajando: false, hace: null, progreso: null, d: null }, attentiveFetchedAt = 0;
+const attentiveFrom = d => ({ prendido: !!d.prendido, vivo: !!d.escuchando, trabajando: !!d.trabajando, hace: d.latido_hace, progreso: d.progreso || null, d });
+const chatLink = (ch, txt) => ch && ch.link ? `<a class="irchat" href="${escapeHtml(ch.link)}" title="${escapeHtml(ch.nombre ? `Lo está haciendo el chat "${ch.nombre}"` : "Abrir el chat de Claude que lo está haciendo")}">${txt ? escapeHtml(txt) : ch.nombre ? `Ir al chat "${escapeHtml(shortText(ch.nombre, 26))}"` : "Ir al chat"} →</a>` : "";   // the chat that claimed a job (scale.py claim --chat)
 async function loadAttentive() {
-  try { const d = await api("/api/atento"); ATTENTIVE = { prendido: !!d.prendido, vivo: !!d.escuchando, trabajando: !!d.trabajando, hace: d.latido_hace, chat: d.chat || null, pedido: d.pedido || "", progreso: d.progreso || null, ayudante: !!d.ayudante }; attentiveFetchedAt = Date.now(); } catch (e) {}
+  try { ATTENTIVE = attentiveFrom(await api("/api/atento")); attentiveFetchedAt = Date.now(); } catch (e) { console.warn("scale:loadAttentive no pudo leer /api/atento", e); }
   renderAttentive();
   refreshRequest();
 }
@@ -2024,22 +2026,19 @@ async function refreshRequest() {
 }
 function renderAttentive() {
   const el = $("#atento"); if (!el) return;
-  const st = !ATTENTIVE.prendido ? "off" : ATTENTIVE.vivo ? "vivo" : ATTENTIVE.trabajando ? "trab" : "sin", secondsAgo = ATTENTIVE.hace != null ? ATTENTIVE.hace + Math.round((Date.now() - attentiveFetchedAt) / 1000) : null;
-  const indicator = st === "vivo" ? `atento · hace ${secondsAgo} s` : st === "trab" ? "trabajando en lo que pediste" : st === "sin" ? "Claude no está escuchando" : "Apagado";
-  const description = st === "trab" ? "Claude está haciendo lo que pediste. Cuando termine, vuelve a quedar atento solo." : st === "vivo" ? "Cuando apretás Hacer de nuevo, Renderizar con Claude o armás un proyecto, Claude empieza a trabajar en el siguiente video."
-    : st === "sin" ? "Está prendido, pero Claude no está escuchando. Copiá esto y pegalo en un chat de Claude (en la pestaña Code) para que vuelva."
-    : "Render manual: se lo pedís vos a Claude en un chat.";
+  const { estado: st, indicador, detalle } = describeAttentive(ATTENTIVE.d), secondsAgo = ATTENTIVE.hace != null ? ATTENTIVE.hace + Math.round((Date.now() - attentiveFetchedAt) / 1000) : null;
+  const indicator = st === "vivo" ? `atento · hace ${secondsAgo} s` : indicador;
   const expanded = !!(el.querySelector(".at-pasos") || {}).open, P = st !== "off" ? ATTENTIVE.progreso : null;
-  el.innerHTML = `<section class="at ${st}" aria-label="Claude atento"><div class="izq"><div class="tt"><h2>Claude atento</h2><span class="ind"><i class="led"></i>${st === "trab" && P && P.que && !P.fin ? `trabajando en «${escapeHtml(shortText(P.que, 40))}»` : indicator}</span></div>${P ? progressHtml(P) : `<p>${description}</p>`}${st === "vivo" || st === "trab" ? chatLink(ATTENTIVE.chat) : ""}</div>`
-    + `<div class="der">${st === "sin" ? `<button type="button" class="cp" data-at-copiar>Copiar para Claude</button>` : ""}<button type="button" class="sw" role="switch" aria-checked="${ATTENTIVE.prendido}" aria-label="${ATTENTIVE.prendido ? "Apagar" : "Prender"} Claude atento" data-at-sw><i></i></button></div></section>`;
+  el.innerHTML = `<section class="at ${st}" aria-label="Claude atento"><div class="izq"><div class="tt"><h2>Claude atento</h2><span class="ind"><i class="led"></i>${st === "trab" && P && P.que && !P.fin ? `trabajando en «${escapeHtml(shortText(P.que, 40))}»` : escapeHtml(indicator)}</span></div>${st === "sin" || st === "falta" ? `<p class="at-aviso">${escapeHtml(detalle)}</p>` : ""}${P ? progressHtml(P) : st === "sin" || st === "falta" ? "" : `<p>${escapeHtml(detalle)}</p>`}</div>`
+    + `<div class="der"><button type="button" class="sw" role="switch" aria-checked="${ATTENTIVE.prendido}" aria-label="${ATTENTIVE.prendido ? "Apagar" : "Prender"} Claude atento" data-at-sw><i></i></button></div></section>`;
   if (expanded) { const d = el.querySelector(".at-pasos"); if (d) d.open = true; }
 }
-// 23-11 ("¿dónde es que Claude edita ese video?"): what Claude is doing on your Mac, step by step, and when done where it ended up
+// 23-11 ("¿dónde es que Claude edita ese video?"): what Claude is doing on your computer, step by step, and when done where it ended up
 const minutesBetween = (a, b) => Math.max(1, Math.round((b - a) / 60000));
 function progressHtml(P) {
   const steps = Array.isArray(P.pasos) ? P.pasos : [];
   const list = steps.length ? `<details class="at-pasos"><summary>Ver los pasos (${steps.length})</summary><ol>${steps.map(x => `<li>${escapeHtml(x)}</li>`).join("")}</ol></details>` : "";
-  if (!P.fin) return `<div class="at-prog"><div class="at-paso"><i class="led"></i>${escapeHtml(steps.length ? steps[steps.length - 1] : "Arrancando…")}</div><div class="at-meta">En tu Mac, sin ventana · hace ${minutesBetween(P.empezo || Date.now(), Date.now())} min</div>${list}</div>`;
+  if (!P.fin) return `<div class="at-prog"><div class="at-paso"><i class="led"></i>${escapeHtml(steps.length ? steps[steps.length - 1] : "Arrancando…")}</div><div class="at-meta">En tu compu, sin ventana · hace ${minutesBetween(P.empezo || Date.now(), Date.now())} min</div>${list}</div>`;
   const dur = P.empezo ? ` en ${minutesBetween(P.empezo, P.fin)} min` : "";
   if (P.ok === false) return `<div class="at-prog fallo"><div class="at-paso">No pudo terminar «${escapeHtml(P.que || "")}»${escapeHtml(dur)}</div>${P.motivo ? `<div class="at-meta">${escapeHtml(P.motivo)}</div>` : ""}${list}</div>`;
   const savedFolder = P.archivo ? escapeHtml(String(P.archivo).replace(/^\/Volumes\/([^/]+)\//, "$1 › ").replace(/^\/Users\/[^/]+\//, "").replace(/\//g, " › ")) : "";
@@ -2057,7 +2056,6 @@ async function showInFolder(vid, btn) {
     let j; try { const r = await fetch("/api/atento/revelar", { method: "POST", headers: H, body: JSON.stringify({ vid }) }); j = await r.json(); if (!r.ok) throw new Error(j.error || "No se pudo"); } catch (e) { return notify(escapeHtml(e.message || "No se pudo"), true); }
     if (!j.id) return notify(turnOnMessage, true);
     if (!j.escuchando && !j.trabajando) return notify("Claude atento no responde en tu compu. Fijate que esté prendida y que la tarjeta diga «atento».", true);
-    if (!j.ayudante) return notify("Por ahora abrir la carpeta funciona con Claude atento en la Mac.", true);
     for (let i = 0; i < 25; i++) {
       await new Promise(r => setTimeout(r, 1000));
       const s = await fetch("/api/atento/revelar?id=" + j.id, { headers: H }).then(r => r.json()).catch(() => ({}));
@@ -2069,13 +2067,13 @@ async function showInFolder(vid, btn) {
   } finally { if (btn) btn.disabled = false; }
 }
 async function toggleAttentive() {
-  const wantOn = !ATTENTIVE.prendido; ATTENTIVE.prendido = wantOn; renderAttentive();
+  const wantOn = !ATTENTIVE.prendido, previous = ATTENTIVE; ATTENTIVE = { ...ATTENTIVE, prendido: wantOn, d: { ...(ATTENTIVE.d || {}), prendido: wantOn } }; renderAttentive();
   try {
     const r = await fetch("/api/atento", { method: "PUT", headers: { authorization: "Bearer " + tok, "content-type": "application/json" }, body: JSON.stringify({ prendido: wantOn }) }), d = await r.json();
     if (!r.ok) throw new Error(d.error || "No se pudo");
-    ATTENTIVE = { prendido: !!d.prendido, vivo: !!d.escuchando, trabajando: !!d.trabajando, hace: d.latido_hace, chat: d.chat || null, pedido: d.pedido || "", progreso: d.progreso || null }; attentiveFetchedAt = Date.now();
-    if (wantOn && !ATTENTIVE.vivo) notify("Prendido. En unos segundos se pone verde (si no, tocá \"Copiar para Claude\" y pegalo en un chat de Claude)");
-  } catch (e) { ATTENTIVE.prendido = !wantOn; notify(e.message || "No se pudo", true); }
+    ATTENTIVE = attentiveFrom(d); attentiveFetchedAt = Date.now();
+    if (wantOn) notify(escapeHtml(attentiveTurnedOnMessage(d)), !ATTENTIVE.vivo && !ATTENTIVE.trabajando && !d.arrancando);
+  } catch (e) { ATTENTIVE = previous; notify(escapeHtml(e.message || "No se pudo guardar el switch de Claude atento"), true); }
   renderAttentive(); if (E && E.fuentes.length) render();
 }
 loadAttentive();
@@ -2107,13 +2105,13 @@ function renderRequest() {
   const p2 = `<div class="ped-paso ${E.modo ? "ok" : ""}"><span class="n">${E.modo ? "✓" : "2"}</span><div><b>Cómo lo trabaja Claude</b>
     <p>${E.modo ? FeliaProject.modeLabel({ modo: E.modo, estilo: E.estilo }, STYLES) : "Crudo cortado (la mejor toma de cada parte, en orden, sin editar) o los videos ya editados con un estilo."}</p>
     <div class="acc"><button type="button" class="${E.modo ? "" : hasRaw ? "ink" : ""}" data-ped-elegir>${E.modo ? "Cambiar" : "Elegir"}</button></div></div></div>`;
-  const ready = requestState === "aclaude", ch = attentiveChat();
+  const ready = requestState === "aclaude";
   // 23-11: Claude atento is already on THIS project (it used to say «lo toma cuando termine lo que está haciendo»)
   const attentiveProgress = ATTENTIVE.progreso, isThisProject = ATTENTIVE.trabajando && attentiveProgress && !attentiveProgress.fin && String(attentiveProgress.que || "") === String(E.nombre || ""), attentiveOn = ATTENTIVE.prendido && (ATTENTIVE.vivo || ATTENTIVE.trabajando);
   const whatItDoes = E.modo === "estilo" ? "corta el crudo en piezas y arma un video por gancho con ese estilo" : "se queda con la mejor toma de cada parte y las deja en orden";
   const p3 = `<div class="ped-paso ${ready ? "on" : ""}"><span class="n">3</span><div><b>${E.modo === "estilo" ? "Claude arma la ficha y los videos" : "Claude corta el crudo"}</b>
     <p>${ready ? (isThisProject ? `Claude atento lo está haciendo ahora: ${whatItDoes}. Cuando esté, aparece acá solo.` : ATTENTIVE.vivo ? `Claude atento ya lo tiene: ${whatItDoes}. Cuando esté, aparece acá solo.` : ATTENTIVE.trabajando ? `Claude atento lo toma apenas termine lo que está haciendo${attentiveProgress && attentiveProgress.que && !attentiveProgress.fin ? ` («${escapeHtml(shortText(attentiveProgress.que, 40))}»)` : ""}. Cuando esté, aparece acá solo.` : "Listo para Claude. Copiá el pedido y pegalo en un chat de Claude, o prendé Claude atento (acá abajo).") : "Cuando cargues el crudo y elijas cómo, se lo pasás a Claude."}</p>
-    ${ready && (ch && ch.link || !attentiveOn) ? `<div class="acc">${ch && ch.link ? chatLink(ch, "Ir al chat de Claude atento") : ""}${attentiveOn ? "" : `<button type="button" data-ped-copiar>Copiar para Claude</button>`}</div>` : ""}</div></div>`;
+    ${ready && !attentiveOn ? `<div class="acc"><button type="button" data-ped-copiar>Copiar para Claude</button></div>` : ""}</div></div>`;
   const scriptHtml = g && (g.lineas || []).length ? `<div class="guion"><b>${escapeHtml(g.titulo || "Tu guion")}</b><br>${g.lineas.map(escapeHtml).join("<br>")}${(g.ganchos || []).length ? `<br><br><b>Ganchos extra</b><br>${g.ganchos.map(escapeHtml).join("<br>")}` : ""}</div>` : "";
   $("#pedido").innerHTML = `<div class="ped">${p1}${p2}${p3}${scriptHtml}</div>`;
   renderAttentive();

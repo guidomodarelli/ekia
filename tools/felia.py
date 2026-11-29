@@ -208,6 +208,7 @@ def stop():
             pass
     if not pids and saved_pid is None:
         phone.stop_gate()
+        stop_watcher()
         print("Felia ya estaba apagada" + (f" (el puerto {PORT} lo usa otro programa: no lo toqué)" if foreign_pids else ""))
         return
     if ff.IS_WINDOWS:
@@ -231,6 +232,7 @@ def stop():
             break
         time.sleep(0.2)
     phone.stop_gate()   # without Felia the phone gate has nobody to forward requests to (it starts again with Felia)
+    stop_watcher()
     try:   # the Contenido a escala helper rests too (it starts again with Felia if it was left on)
         import scale
         scale.stop_helper()
@@ -239,6 +241,59 @@ def stop():
     if foreign_pids:
         print(f"⚠️  El puerto {PORT} lo usa otro programa que no es tu Felia: no lo toqué.")
     print("✔ Felia apagada")
+
+
+# ---------------------------------------------------------------- «Claude atento»: the kit launches it with Felia (Windows, Mac and Linux alike)
+WATCHER_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "watcher.py")
+
+
+def watcher_enabled():
+    """«Claude atento» was set up for this Felia (watcher.py install --kit writes its config)."""
+    import watcher
+    return any(f.get("tipo") == "kit" and f.get("felia", "").rstrip("/") == BASE for f in watcher.sources())
+
+
+def launch_watcher():
+    """Starts «Claude atento» in place, in the background and without a window (it knows the kit and its Python from here).
+
+    It tells Felia it is starting so the card says «arrancando» (and not «no está corriendo») until its first poll."""
+    import watcher
+    os.makedirs(watcher.DIR, exist_ok=True)
+    log = open(os.path.join(watcher.DIR, "felia-lanzo.log"), "ab")
+    cmd = [sys.executable, WATCHER_SCRIPT, "run", "--with-felia"]
+    kw = dict(cwd=watcher.DIR, stdin=subprocess.DEVNULL, stdout=log, stderr=log, env={**ff.environment(), "EKIA_HOME": ff.KIT_DIR})
+    if ff.IS_WINDOWS:
+        no_window = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
+        try:
+            p = subprocess.Popen(cmd, creationflags=no_window | subprocess.CREATE_BREAKAWAY_FROM_JOB, **kw)
+        except OSError:   # some sessions do not allow breaking away: it works without it too
+            p = subprocess.Popen(cmd, creationflags=no_window, **kw)
+    else:
+        p = subprocess.Popen(cmd, start_new_session=True, **kw)
+    with open(watcher.HEARTBEAT_FILE, "w") as f:
+        f.write(str(p.pid))   # just launched: it counts as alive until its first heartbeat
+    try:
+        request("POST", "/api/atento/arranca", {})
+    except SystemExit as error:   # the card says «no está corriendo» for a few seconds: Claude atento itself is fine
+        print(f"⚠️  felia.launch_watcher: Felia no anotó que Claude atento está arrancando ({error})", file=sys.stderr)
+    return p
+
+
+def start_watcher_if_enabled():
+    """If «Claude atento» is set up, it starts together with Felia (a second one would exit: there is one per computer)."""
+    import watcher
+    if watcher_enabled() and not watcher.heartbeat_alive():
+        launch_watcher()
+
+
+def stop_watcher():
+    """«Claude atento» rests with Felia, and so does the Claude working for it (it starts again with Felia).
+
+    If it also listens to an online Felia, it belongs to launchd and keeps going for that one."""
+    import watcher
+    if any(f.get("tipo") != "kit" for f in watcher.sources()):
+        return False
+    return watcher.stop_running()
 
 
 def ensure_running(open_browser=False):
@@ -259,6 +314,7 @@ def ensure_running(open_browser=False):
         scale.start_helper_if_enabled()
     except Exception:
         pass
+    start_watcher_if_enabled()
     if open_browser:
         print(f"✔ Felia lista: {BASE}")
         webbrowser.open(BASE)

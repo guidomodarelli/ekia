@@ -7,14 +7,20 @@
  *
  * 1. Moves the preferences saved under the old name (doom_*) to the new one (felia_*).
  * 2. `escapeHtml`: the only way to put text into HTML.
+ * 3. `describeAttentive` and `attentiveTurnedOnMessage`: what the «Claude atento» card says, the same on every page.
  */
 import { installCommon } from "./comun/install";
+import type { attentiveTurnedOnMessage, describeAttentive } from "./comun/attentive-status";
 import type { escapeHtml } from "./comun/escape-html";
 
 declare global {
   interface Window {
     /** Escapes text to put it into HTML. `comun.js` defines it before any other script. */
     escapeHtml: typeof escapeHtml;
+    /** The «Claude atento» card's state and texts for a `GET /api/atento` response. */
+    describeAttentive: typeof describeAttentive;
+    /** The toast after turning «Claude atento» on. */
+    attentiveTurnedOnMessage: typeof attentiveTurnedOnMessage;
   }
 }
 

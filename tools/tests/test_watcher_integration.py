@@ -1,0 +1,311 @@
+"""«Claude atento» end to end: felia.py launches tools/watcher.py, the watcher asks a real test Felia (FeliaServer, on a
+free port) and opens a fake `claude` when something needs it.
+
+The external edge is Claude's executable: a script that records argv, folder, environment and whether it has a visible
+window, and answers stream-json with one step and a result (FELIA_WATCHER_CLAUDE points to it). The real Claude is never
+launched and the user's Felia is never touched: Claude atento's state goes to a temporary folder (FELIA_ATENTO_DIR) and
+the kit to another one (EKIA_HOME).
+
+Run with the kit's Python: python -m unittest discover -s tools/tests
+"""
+import ctypes
+import glob
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS_DIR)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import felia_sandbox  # noqa: E402
+from test_felia_integration import FeliaServer, wrangler_missing_reason  # noqa: E402
+
+GREEN_WITHIN_SECONDS = 45
+JOB_WITHIN_SECONDS = 60
+QUIET_SECONDS = 12   # long enough for two polls of the watcher («esperar 5»)
+BOARD_ID = "prueba-atento"
+
+FAKE_CLAUDE = r'''
+import ctypes, json, os, sys, time
+record_dir = os.environ["FAKE_CLAUDE_DIR"]
+args = sys.argv[1:]
+if args[:2] == ["auth", "status"]:
+    authorized_file = os.path.join(record_dir, "autorizado")
+    authorized = not os.path.exists(authorized_file) or open(authorized_file).read().strip() == "1"
+    print(json.dumps({"loggedIn": authorized}))
+    sys.exit(0)
+window_visible = None
+if os.name == "nt":
+    window = ctypes.windll.kernel32.GetConsoleWindow()
+    window_visible = bool(window) and bool(ctypes.windll.user32.IsWindowVisible(window))
+record = {"argv": args, "cwd": os.getcwd(), "pid": os.getpid(), "start": time.time(), "window_visible": window_visible,
+          "claude_env": sorted(k for k in os.environ if k.startswith("CLAUDE") or k.startswith("ANTHROPIC")),
+          "prompt": sys.stdin.read()}
+path = os.path.join(record_dir, "runs", "%d.json" % os.getpid())
+os.makedirs(os.path.dirname(path), exist_ok=True)
+with open(path, "w", encoding="utf-8") as f:
+    json.dump(record, f)
+step = {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"description": "Leyendo el feedback del video"}}]}}
+print(json.dumps(step), flush=True)
+seconds_file = os.path.join(record_dir, "segundos")
+time.sleep(float(open(seconds_file).read()) if os.path.exists(seconds_file) else 0)
+final = "Corregí el video.\nARCHIVO: -\nVIDEO: -\nLISTOS: 1\nRESULTADO: listo"
+print(json.dumps({"type": "result", "is_error": False, "result": final}), flush=True)
+record["end"] = time.time()
+with open(path, "w", encoding="utf-8") as f:
+    json.dump(record, f)
+'''
+
+
+def process_alive(pid):
+    """Is that process still running? (Windows: os.kill would terminate it, so it asks the system instead.)"""
+    if os.name == "nt":
+        handle = ctypes.windll.kernel32.OpenProcess(0x1000, False, int(pid))   # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return False
+        exit_code = ctypes.c_ulong()
+        ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code))
+        ctypes.windll.kernel32.CloseHandle(handle)
+        return exit_code.value == 259   # STILL_ACTIVE
+    try:
+        os.kill(int(pid), 0)
+        return True
+    except OSError:
+        return False
+
+
+def wait_for(condition, timeout, message):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        value = condition()
+        if value:
+            return value
+        time.sleep(0.5)
+    raise AssertionError(message)
+
+
+@unittest.skipIf(wrangler_missing_reason(), wrangler_missing_reason() or "")
+class ClaudeAtentoTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.workspace = tempfile.mkdtemp(prefix="felia-atento-")
+        cls.server = FeliaServer(cls.workspace)
+        cls.server.prepare()
+        cls.server.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.stop()
+        shutil.rmtree(cls.workspace, ignore_errors=True)
+
+    def setUp(self):
+        self.started_ms = int(time.time() * 1000)
+        self.case_dir = tempfile.mkdtemp(prefix="caso-", dir=self.workspace)
+        self.state_dir, self.fake_dir, self.work_folder, self.kit_dir = (os.path.join(self.case_dir, x) for x in ("estado", "claude", "trabajo", "kit"))
+        for folder in (self.state_dir, self.fake_dir, self.work_folder, self.kit_dir):
+            os.makedirs(folder)
+        with open(os.path.join(self.fake_dir, "fake_claude.py"), "w", encoding="utf-8") as f:
+            f.write(FAKE_CLAUDE)
+        if os.name == "nt":
+            self.claude = os.path.join(self.fake_dir, "claude.cmd")
+            with open(self.claude, "w", encoding="utf-8") as f:
+                f.write(f'@"{sys.executable}" "{os.path.join(self.fake_dir, "fake_claude.py")}" %*\n')
+        else:
+            self.claude = os.path.join(self.fake_dir, "claude")
+            with open(self.claude, "w", encoding="utf-8") as f:
+                f.write(f'#!/bin/sh\nexec "{sys.executable}" "{os.path.join(self.fake_dir, "fake_claude.py")}" "$@"\n')
+            os.chmod(self.claude, 0o755)
+        self.env = {**os.environ, "FELIA_PORT": str(self.server.port), "FELIA_ATENTO_DIR": self.state_dir, "EKIA_HOME": self.kit_dir,
+                    "FELIA_WATCHER_CLAUDE": self.claude, "FAKE_CLAUDE_DIR": self.fake_dir,
+                    "FELIA_CELU_PORT": str(felia_sandbox.pick_free_port())}
+        self.env.pop("FELIA_URL", None)
+        self.switch(False)
+        self.run_tool("watcher.py", "install", "--kit", "--folder", self.work_folder, "--no-login", "--no-background")
+
+    def tearDown(self):
+        self.run_tool("felia.py", "stop")
+        self.switch(False)
+
+    # ---------------------------------------------------------------- helpers
+    def run_tool(self, script, *args, env=None, timeout=120):
+        result = subprocess.run([sys.executable, os.path.join(TOOLS_DIR, script), *args], capture_output=True, text=True,
+                                encoding="utf-8", errors="replace", env=env or self.env, timeout=timeout)
+        self.assertEqual(result.returncode, 0, f"{script} {' '.join(args)} falló:\n{result.stdout}\n{result.stderr}")
+        return result.stdout + result.stderr
+
+    def switch(self, on):
+        status, body = self.server.request("PUT", "/api/atento", {"prendido": on})
+        self.assertEqual(status, 200, body)
+        return body
+
+    def attentive(self):
+        status, body = self.server.request("GET", "/api/atento")
+        self.assertEqual(status, 200, body)
+        return body
+
+    def start_with_felia(self):
+        """What happens every time Felia starts: felia.py (here through «list», which calls ensure_running) launches the watcher."""
+        self.run_tool("felia.py", "list")
+        return wait_for(lambda: self.attentive().get("escuchando"), GREEN_WITHIN_SECONDS,
+                        f"ERROR: Claude atento no se puso verde en {GREEN_WITHIN_SECONDS} s después de felia.py. POR QUÉ: la persona "
+                        "ve «no está corriendo» con todo prendido. CÓMO: revisá felia.start_watcher_if_enabled y watcher.run_loop "
+                        f"(log en {self.state_dir}).")
+
+    def runs(self, finished_only=False):
+        out = []
+        for path in glob.glob(os.path.join(self.fake_dir, "runs", "*.json")):
+            try:
+                with open(path, encoding="utf-8") as f:
+                    run = json.load(f)
+            except ValueError:   # being written right now
+                continue
+            if not finished_only or "end" in run:
+                out.append(run)
+        return sorted(out, key=lambda run: run["start"])
+
+    def finished_progress(self, ok):
+        """The card's last job of THIS test (Felia keeps the previous one for 2 h), once it finished with that result."""
+        progress = self.attentive().get("progreso") or {}
+        fresh = (progress.get("empezo") or 0) >= self.started_ms and progress.get("fin") and progress.get("ok") is ok
+        return progress if fresh else None
+
+    def watcher_pid(self):
+        with open(os.path.join(self.state_dir, "correr.pid")) as f:
+            return int(f.read().strip())
+
+    def ask_to_redo(self, title):
+        status, body = self.server.request("POST", "/api/upload/start", {"title": title, "type": "video/mp4", "duration": 12})
+        self.assertEqual(status, 200, body)
+        status, meta = self.server.request("PATCH", f"/api/meta/{body['vid']}", {"status": "hacer de nuevo"})
+        self.assertEqual(status, 200, meta)
+        return body["vid"]
+
+    def set_fake(self, name, value):
+        with open(os.path.join(self.fake_dir, name), "w") as f:
+            f.write(str(value))
+
+    # ---------------------------------------------------------------- tests
+    def test_the_card_no_longer_offers_a_chat_request(self):
+        body = self.attentive()
+        for removed in ("pedido", "chat", "ayudante"):
+            self.assertNotIn(removed, body, f"ERROR: /api/atento todavía trae «{removed}». POR QUÉ: el modo chat se borró; "
+                                            "Claude atento lo lanza el kit. CÓMO: sacalo de status() en watchRoute (_worker.js).")
+
+    def test_redo_opens_a_hidden_clean_claude_and_the_card_shows_its_steps(self):
+        self.switch(True)
+        self.start_with_felia()
+        self.ask_to_redo("Reel de prueba")
+        run = wait_for(lambda: (self.runs(finished_only=True) or [None])[0], JOB_WITHIN_SECONDS,
+                       "ERROR: pasar un video a «Hacer de nuevo» no abrió a Claude. POR QUÉ: es lo que promete el switch. "
+                       "CÓMO: seguí /api/atento/escuchar → watcher.handle_job → run_claude.")
+        for flag in ("-p", "--output-format", "stream-json", "--permission-mode", "dontAsk", "--strict-mcp-config", "--session-id"):
+            self.assertIn(flag, run["argv"])
+        self.assertEqual(run["argv"][run["argv"].index("--tools") + 1], "Bash,Read,Write,Edit,Glob,Grep,Skill,TodoWrite")
+        self.assertEqual(os.path.normcase(os.path.realpath(run["cwd"])), os.path.normcase(os.path.realpath(self.work_folder)))
+        self.assertEqual(run["claude_env"], [], "ERROR: el Claude lanzado hereda variables CLAUDE*/ANTHROPIC*. POR QUÉ: usaría "
+                                               "la sesión o la llave de otro. CÓMO: watcher.claude_environment.")
+        if os.name == "nt":
+            self.assertFalse(run["window_visible"], "ERROR: Claude se abrió con una ventana visible. POR QUÉ: trabaja de fondo. "
+                                                    "CÓMO: CREATE_NO_WINDOW en watcher.WIN_CLAUDE_FLAGS.")
+        self.assertIn("Hacer de nuevo", run["prompt"])
+        progress = wait_for(lambda: self.finished_progress(True), 20, "ERROR: la tarjeta no muestra el fin del trabajo.")
+        self.assertIn("Leyendo el feedback del video", progress["pasos"])
+        notes = wait_for(lambda: glob.glob(os.path.join(self.work_folder, "Lo que hizo Claude atento", "*.md")), 10,
+                         "ERROR: no quedó la nota del trabajo en «Lo que hizo Claude atento».")
+        self.assertEqual(len(notes), 1)
+
+    def test_one_watcher_per_computer_and_one_claude_at_a_time(self):
+        self.switch(True)
+        self.start_with_felia()
+        second = subprocess.run([sys.executable, os.path.join(TOOLS_DIR, "watcher.py"), "run", "--with-felia"], capture_output=True,
+                                text=True, encoding="utf-8", errors="replace", env=self.env, timeout=30)
+        self.assertIn("ya está corriendo", second.stdout, "ERROR: un segundo watcher.py run no salió. POR QUÉ: dos abrirían dos "
+                                                         "Claude por cada botón. CÓMO: watcher.take_single_instance_lock.")
+        self.set_fake("segundos", 4)
+        self.ask_to_redo("Primero")
+        wait_for(lambda: self.runs(), JOB_WITHIN_SECONDS, "ERROR: el primer cambio no abrió a Claude.")
+        self.ask_to_redo("Segundo")
+        first, then = wait_for(lambda: (lambda done: done if len(done) >= 2 else None)(self.runs(finished_only=True)), JOB_WITHIN_SECONDS,
+                               "ERROR: el segundo cambio no se hizo después del primero.")
+        self.assertGreaterEqual(then["start"], first["end"], "ERROR: dos Claude trabajaron a la vez. POR QUÉ: se pisan en la misma "
+                                                             "carpeta. CÓMO: un trabajo por vez en watcher.run_loop.")
+
+    def test_stop_takes_claude_down_and_the_cut_job_is_not_repeated(self):
+        self.switch(True)
+        self.start_with_felia()
+        self.set_fake("segundos", 120)
+        self.ask_to_redo("Se corta a la mitad")
+        run = wait_for(lambda: (self.runs() or [None])[0], JOB_WITHIN_SECONDS, "ERROR: el cambio no abrió a Claude.")
+        watcher_pid = self.watcher_pid()
+        self.run_tool("felia.py", "stop")
+        wait_for(lambda: not process_alive(watcher_pid) and not process_alive(run["pid"]), 20,
+                 "ERROR: felia.py stop dejó vivos a Claude atento o al Claude que trabajaba. POR QUÉ: seguiría trabajando sin "
+                 "Felia. CÓMO: felia.stop_watcher → watcher.stop_running (taskkill /T en Windows).")
+        self.set_fake("segundos", 0)
+        self.start_with_felia()
+        progress = wait_for(lambda: self.finished_progress(False), 20, "ERROR: el trabajo cortado no figura como falla en la tarjeta.")
+        self.assertIn("Se cortó a la mitad", progress["motivo"])
+        time.sleep(QUIET_SECONDS)
+        self.assertEqual(len(self.runs()), 1, "ERROR: el trabajo cortado se repitió al volver. POR QUÉ: la persona no lo pidió de "
+                                              "nuevo y gasta del plan. CÓMO: guardá «desde» antes de lanzar (watcher.handle_job).")
+
+    def test_without_authorization_the_job_fails_with_the_reason_and_is_not_repeated(self):
+        self.set_fake("autorizado", 0)
+        self.switch(True)
+        self.start_with_felia()
+        wait_for(lambda: self.attentive().get("claude") == "falta_autorizar", 30,
+                 "ERROR: la tarjeta no sabe que falta autorizar a Claude. CÓMO: watcher manda claude=falta_autorizar al escuchar.")
+        self.ask_to_redo("Sin autorizar")
+        progress = wait_for(lambda: self.finished_progress(False), JOB_WITHIN_SECONDS,
+                            "ERROR: sin autorizar, el trabajo no falló con su motivo en la tarjeta.")
+        self.assertIn("Falta autorizar", progress["motivo"])
+        self.set_fake("autorizado", 1)
+        time.sleep(QUIET_SECONDS)
+        self.assertEqual(self.runs(), [], "ERROR: el trabajo que falló por falta de autorización se repitió solo.")
+
+    def test_with_felia_off_claude_is_never_opened(self):
+        dead_port = str(felia_sandbox.pick_free_port())
+        env = {**self.env, "FELIA_PORT": dead_port, "FELIA_ATENTO_DIR": os.path.join(self.case_dir, "estado-sin-felia")}
+        self.run_tool("watcher.py", "install", "--kit", "--folder", self.work_folder, "--no-login", "--no-background", env=env)
+        watcher = subprocess.Popen([sys.executable, os.path.join(TOOLS_DIR, "watcher.py"), "run", "--with-felia"], env=env,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            time.sleep(QUIET_SECONDS)
+            self.assertIsNone(watcher.poll(), "ERROR: sin Felia, watcher.py se cerró enseguida (tiene que esperar ~10 min).")
+            self.assertEqual(self.runs(), [], "ERROR: con Felia apagada se abrió Claude.")
+        finally:
+            felia_sandbox.kill_tree(watcher.pid)
+            watcher.wait(timeout=30)
+
+    def test_a_plain_render_does_not_open_claude_but_one_that_needs_it_does(self):
+        board = {"id": BOARD_ID, "nombre": "Prueba atento", "videos": [],
+                 "fuentes": [{"id": "f1", "perfume": "Prueba", "versiones": [{"vid": "a"}],
+                              "partes": [{"id": "H1", "tipo": "hook", "texto": "Hola", "d": 3}, {"id": "C1", "tipo": "cuerpo", "texto": "Cuerpo", "d": 5}]}]}
+        status, body = self.server.request("PUT", f"/api/escala/{BOARD_ID}", board)
+        self.assertEqual(status, 200, body)
+        self.switch(True)
+        self.start_with_felia()
+        status, body = self.server.request("POST", "/api/ayudante-escala", {})   # the automatic render is on
+        self.assertEqual(status, 200, body)
+        status, body = self.server.request("POST", f"/api/escala/{BOARD_ID}/render", {"fuente": "f1", "piezas": ["H1", "C1"], "nombre": "Simple"})
+        self.assertEqual((status, body["trabajo"]["estado"]), (200, "pendiente"), body)
+        time.sleep(QUIET_SECONDS)
+        self.assertEqual(self.runs(), [], "ERROR: un pedido «pendiente» (lo hace gratis el render automático) abrió a Claude. "
+                                          "POR QUÉ: gasta del plan sin necesidad. CÓMO: notificá solo needsClaude en _worker.js.")
+        status, body = self.server.request("POST", f"/api/escala/{BOARD_ID}/render",
+                                           {"fuente": "f1", "pasos": [{"id": "H1", "nota": "más rápido"}, {"id": "C1"}], "nombre": "Con nota"})
+        self.assertEqual((status, body["trabajo"]["estado"]), (200, "aclaude"), body)
+        run = wait_for(lambda: (self.runs() or [None])[0], JOB_WITHIN_SECONDS, "ERROR: un pedido que espera a Claude no lo abrió.")
+        self.assertIn(f"tablero {BOARD_ID}", run["prompt"])
+        status, body = self.server.request("DELETE", f"/api/escala/{BOARD_ID}")
+        self.assertEqual(status, 200, body)
+
+
+if __name__ == "__main__":
+    unittest.main()
