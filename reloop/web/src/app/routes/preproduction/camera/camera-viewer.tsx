@@ -230,7 +230,7 @@ export function CameraViewer({
                 <figcaption className={CAPTION}>Cómo lo grabás</figcaption>
                 <canvas
                   ref={setCanvas}
-                  className="block min-h-0 w-full flex-1 touch-none rounded-md border border-border"
+                  className="block min-h-0 w-full flex-1 touch-none"
                   aria-label="El set desde afuera: tocá y arrastrá para girarlo"
                 />
                 {stageStatus.kind === "loading" ? (
