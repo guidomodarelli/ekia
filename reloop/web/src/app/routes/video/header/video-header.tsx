@@ -130,7 +130,7 @@ export function VideoHeader() {
 
   return (
     <header className="sticky top-0 z-(--layer-bar) border-b bg-background/90 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-[1500px] items-center gap-1.5 px-4 py-3 min-[381px]:gap-2 sm:px-8">
+      <div className="flex items-center gap-1.5 px-4 py-3 min-[381px]:gap-2 sm:px-8">
         {review.isOwner ? <SidebarToggle /> : null}
         <Link to="/" className="mr-auto flex items-center" aria-label="Biblioteca">
           <img src="/logo.svg" alt="reloop" className="h-5 w-auto min-[381px]:h-6" />
