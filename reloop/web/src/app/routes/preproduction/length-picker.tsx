@@ -75,7 +75,9 @@ export function LengthPicker({
           {/* each mark sets its value with one tap (Guido, 30/11/2026: «puedo apretar en 60 segundos y la barrita se
               mueve sola ahí»): under its point of the bar as before, its touch area (44 × 32 px) around the text without
               moving it, and the current one in the strong text color */}
-          <div className="relative h-[18px]">
+          {/* the row is as tall as the touch area (inside the popover, so its body never scrolls) and the buttons sit
+              in it without a vertical translate: the shared Button's press nudge (`active:translate-y-px`) would replace it */}
+          <div className="relative -mt-[7px] h-8">
             {ticks.map((value) => (
               <Button
                 key={value}
@@ -83,7 +85,7 @@ export function LengthPicker({
                 size="xs"
                 aria-label={`${value} segundos`}
                 aria-pressed={value === seconds}
-                className="absolute top-1/2 h-8 w-11 -translate-x-1/2 -translate-y-1/2 px-0 text-[11px] font-medium whitespace-nowrap text-muted-foreground aria-pressed:text-foreground"
+                className="absolute top-0 h-8 w-11 -translate-x-1/2 px-0 text-[11px] font-medium whitespace-nowrap text-muted-foreground aria-pressed:text-foreground"
                 style={{ left: position(value) }}
                 onClick={() => onChange(value)}
               >
