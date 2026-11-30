@@ -101,6 +101,10 @@ Adaptado de `react-web-template` (`AGENTS.md`, «Promoción de hallazgos de revi
 - Cada chequeo nuevo (una aserción, un hook, un script) le habla a quien lo va a corregir, persona o agente, con `ERROR: <qué falló> POR QUÉ: <por qué importa> CÓMO: <cómo arreglarlo>` y el archivo, la línea o el comando concreto.
 - Imponé invariantes, no implementaciones: un chequeo exige un resultado observable (un dato que llega igual a los dos lados, un error que se ve en la pantalla) y deja libre cómo lograrlo. No fijes una librería, un patrón ni una forma de escribir que el kit no haya decidido ya.
 
+## Ideas de Guido
+
+- Cuando Guido tire una idea (de contenido, de videos, de público, para Reloop), guardala en la página Ideas de Reloop con `tools/ideas.py add "<título corto>" --body "<la idea con sus palabras y dudas>" --tag …`, sin esperar a que lo pida, y pasale el link. Una idea por `add`; si es una vuelta sobre una que ya está (`ideas.py list`), editala con `ideas.py edit`.
+
 ## Commits
 
 - Cada cambio chico se commitea y se pushea apenas está terminado y verificado, sin esperar a que lo pidan (Guido, 28/11/2026). Un commit por cambio, con un mensaje en español que describa solo lo que trae ese diff.
