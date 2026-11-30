@@ -174,7 +174,12 @@ describe("the ideas page", () => {
     expect(within(row).getByRole("heading", { level: 3, name: "💡 La idea" })).toBeTruthy();
     expect(within(row).getByRole("heading", { level: 3, name: "❓ Preguntas para vos" })).toBeTruthy();
     expect(within(row).getByText("pedido vago").tagName).toBe("STRONG");
+    // the list shows the first lines only, so a long idea does not push the others away
+    expect(within(row).queryByText("¿Lo grabás vos?")).toBeNull();
+    fireEvent.click(within(row).getByRole("button", { name: "Ver más" }));
     expect(within(row).getByText("¿Lo grabás vos?").closest("ol")).toBeTruthy();
+    fireEvent.click(within(row).getByRole("button", { name: "Ver menos" }));
+    expect(within(row).queryByText("¿Lo grabás vos?")).toBeNull();
     expect(within(row).getByText("camisetas con **ia** <b>ya</b>")).toBeTruthy();
   });
 

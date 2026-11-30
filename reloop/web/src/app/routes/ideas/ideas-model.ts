@@ -97,3 +97,23 @@ export const tagsText = (tags: readonly string[]): string => tags.join(", ");
 /** When the idea was written, as the scripts' list says it («hoy 14:05», «ayer 09:10», «28/11»). */
 export const formatIdeaDate = (createdAt: string, now: Date = new Date()): string =>
   formatScriptDate(Date.parse(createdAt) / 1000, now);
+
+/** How many lines with text the list shows of an idea's detail before «Ver más». */
+export const PREVIEW_LINES = 3;
+
+/**
+ * The start of the idea's detail for the list, cut on whole lines of its Markdown (a title, a bullet) so it still
+ * reads well: the first {@link PREVIEW_LINES} lines with text, with the blank lines between them.
+ *
+ * @param body the detail, in Markdown.
+ * @returns what the list shows and whether there is more to see.
+ */
+export function bodyPreview(body: string): { preview: string; truncated: boolean } {
+  const lines = body.split("\n");
+  const lastShown = lines
+    .map((line) => line.trim() !== "")
+    .reduce<number[]>((withText, hasText, index) => (hasText ? [...withText, index] : withText), []);
+  const cutAt = lastShown[PREVIEW_LINES - 1];
+  if (cutAt === undefined || lastShown.length === PREVIEW_LINES) return { preview: body, truncated: false };
+  return { preview: lines.slice(0, cutAt + 1).join("\n"), truncated: true };
+}

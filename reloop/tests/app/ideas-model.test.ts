@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Idea } from "../../web/src/app/api/queries/ideas.ts";
 import {
+  bodyPreview,
   countInFilter,
   hasRawIdeas,
   ideaName,
@@ -77,5 +78,13 @@ describe("parseTags", () => {
 
   it("writes the tags back as the box shows them", () => {
     expect(tagsText(["público", "pymes"])).toBe("público, pymes");
+  });
+
+  it("previews the first three lines with text of the detail, and says when there is more", () => {
+    expect(bodyPreview("## 💡 La idea\n\n- uno\n- dos\n\n## 🎬 Cómo se vería\n- tres")).toEqual({
+      preview: "## 💡 La idea\n\n- uno\n- dos",
+      truncated: true,
+    });
+    expect(bodyPreview("Una línea\n\notra\n")).toEqual({ preview: "Una línea\n\notra\n", truncated: false });
   });
 });

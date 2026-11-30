@@ -15,7 +15,7 @@ import { SelectField } from "../../../ui/fields.tsx";
 import { Markdown } from "../../../ui/markdown.tsx";
 import type { Idea, IdeaDraft, IdeaStatus } from "../../api/queries/ideas.ts";
 import { IdeaFields, draftOf, fieldsOf, type IdeaFieldsValue } from "./idea-fields.tsx";
-import { IDEA_STATUS_LABELS, RAW_IDEA_MARKS, formatIdeaDate, ideaName, isRawIdea } from "./ideas-model.ts";
+import { IDEA_STATUS_LABELS, RAW_IDEA_MARKS, bodyPreview, formatIdeaDate, ideaName, isRawIdea } from "./ideas-model.ts";
 
 const STATUS_OPTIONS = Object.entries(IDEA_STATUS_LABELS).map(([value, label]) => ({ value, label }));
 
@@ -83,9 +83,7 @@ export function IdeaRow({
               <IconButton label={`Borrar «${name}»`} icon={<Trash2 className="size-4" />} onClick={onDelete} />
             </div>
           </div>
-          {idea.body ? (
-            <Markdown className="mt-2 text-[15px] leading-[1.6] text-foreground/85">{idea.body}</Markdown>
-          ) : null}
+          {idea.body ? <IdeaBody body={idea.body} /> : null}
           {!raw && idea.raw ? (
             <details className="mt-2 text-[13.5px] text-muted-foreground">
               <summary className="w-fit cursor-pointer select-none hover:text-foreground">Lo que dijiste</summary>
@@ -108,6 +106,39 @@ export function IdeaRow({
         </>
       )}
     </li>
+  );
+}
+
+/**
+ * The idea's detail: its first lines (so a long idea does not push the others away) and «Ver más» for the rest.
+ *
+ * @param props the detail, in Markdown.
+ * @returns the detail and, when there is more, the button that unfolds or folds it.
+ */
+function IdeaBody({ body }: { body: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const detailId = useId();
+  const { preview, truncated } = bodyPreview(body);
+  return (
+    <div className="mt-2">
+      <div id={detailId}>
+        <Markdown className="text-[15px] leading-[1.6] text-foreground/85">
+          {expanded || !truncated ? body : preview}
+        </Markdown>
+      </div>
+      {truncated ? (
+        <Button
+          variant="link"
+          size="sm"
+          className="h-auto px-0 text-[13.5px]"
+          aria-expanded={expanded}
+          aria-controls={detailId}
+          onClick={() => setExpanded((current) => !current)}
+        >
+          {expanded ? "Ver menos" : "Ver más"}
+        </Button>
+      ) : null}
+    </div>
   );
 }
 
