@@ -418,6 +418,13 @@ describe("mountAttentiveDock", () => {
 
 /** A phone-sized page laid out by hand (jsdom has no layout): each element says its own box, and `elementsFromPoint`
  * answers the elements whose box holds the point, the topmost (last added) first. */
+/** The room the button reserved at the page's end (in the content's column or, without one, in the body). */
+const reservedRoom = (): number =>
+  [document.body, document.querySelector<HTMLElement>("[data-attentive-room]")].reduce(
+    (total, element) => total + (parseFloat(element?.style.paddingBottom ?? "") || 0),
+    0,
+  );
+
 function layOutPhonePage(options: { pageHeight: number }): { place: (element: Element, box: number[]) => void } {
   const viewportHeight = 812;
   const boxes = new Map<Element, DOMRect>();
@@ -431,7 +438,7 @@ function layOutPhonePage(options: { pageHeight: number }): { place: (element: El
   Object.defineProperty(scroller, "clientHeight", { configurable: true, value: viewportHeight });
   Object.defineProperty(scroller, "scrollHeight", {
     configurable: true,
-    get: () => options.pageHeight + (parseFloat(document.body.style.paddingBottom) || 0),
+    get: () => options.pageHeight + reservedRoom(),
   });
   vi.spyOn(document, "elementsFromPoint").mockImplementation((x, y) =>
     [...boxes]
@@ -538,6 +545,23 @@ describe("el botón en una página que se desplaza (el celu)", () => {
     ).toBeGreaterThanOrEqual(812 - 764);
     unmount();
     expect(document.body.style.paddingBottom).toBe("");
+  });
+
+  it("deja el lugar dentro de la columna del contenido, no en el body (la barra lateral sticky no se corta)", () => {
+    const column = document.createElement("div");
+    column.setAttribute("data-attentive-room", "");
+    document.body.append(column);
+    const unmount = mountDockOnPage(window, store);
+    const page = layOutPhonePage({ pageHeight: 1557 });
+    page.place(bar(), [12, 764, 92, 36]);
+    window.dispatchEvent(new Event("resize"));
+    expect(
+      { column: parseFloat(column.style.paddingBottom) || 0, body: document.body.style.paddingBottom },
+      `ERROR: Claude atento reservó su lugar en el body. POR QUÉ: el lugar queda fuera del marco y la barra lateral (sticky) termina antes del final de la página, con un hueco blanco abajo (29/11/2026). CÓMO: en install.ts, reservá el lugar en el elemento [data-attentive-room] (la columna del contenido de SidebarLayout) y en el body solo si la página no tiene uno.`,
+    ).toEqual({ column: expect.any(Number), body: "" });
+    expect(parseFloat(column.style.paddingBottom)).toBeGreaterThanOrEqual(812 - 764);
+    unmount();
+    expect(column.style.paddingBottom).toBe("");
   });
 
   it("no agrega lugar en una página que entra entera en la pantalla", () => {

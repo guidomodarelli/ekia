@@ -1,5 +1,5 @@
 /**
- * «Claude atento» inside the React app: the floating button (bottom left, a light with a switch; web/src/attentive-dock,
+ * «Claude atento» inside the React app: the floating button (bottom right, a light with a switch; web/src/attentive-dock,
  * plain DOM that rises above the bars fixed at the bottom and never hides on pages that scroll), mounted once by the
  * shared layout, and the store behind it shared with the pages (the video page reads what Claude is doing with its
  * video from it). It talks to Felia through the app's {@link ApiClient}, so it reads the same Felia the pages read.

@@ -16,6 +16,7 @@
 import type { ReactNode } from "react";
 import { SidebarFrame, SidebarToggle } from "../../ui/sidebar.tsx";
 import { AppSidebar, type AppSidebarProps } from "./app-sidebar.tsx";
+import { ROOM_HOST_ATTRIBUTE } from "../../attentive-dock/install.ts";
 
 /**
  * Lays out a page with the shared sidebar as a column (a panel on the phone).
@@ -35,7 +36,8 @@ export function SidebarLayout({
   return (
     <SidebarFrame>
       <AppSidebar {...sidebar} />
-      <div className="min-w-0 flex-1">
+      {/* the column takes Claude atento's room at the page's end, so the sticky sidebar reaches the bottom */}
+      <div className="min-w-0 flex-1" {...{ [ROOM_HOST_ATTRIBUTE]: "" }}>
         <header className="sticky top-0 z-(--layer-bar) flex min-h-[61px] items-center gap-2 border-b border-border bg-background/90 px-4 py-2.5 backdrop-blur-sm md:gap-3 md:px-10 md:py-3">
           <SidebarToggle />
           {header}

@@ -56,10 +56,22 @@ export function bottomAboveBars(doc: Document, dock: AttentiveDock): number | nu
   return top === Infinity ? null : view.innerHeight - top + GAP_ABOVE_BAR_PX;
 }
 
+/** The attribute of the element that takes the button's room at the page's end (the content's column). */
+export const ROOM_HOST_ATTRIBUTE = "data-attentive-room";
+
+/**
+ * Where the button reserves its room at the page's end: the content's column (`[data-attentive-room]`, SidebarLayout's)
+ * or, in a page without one, the body. Not the body when there is a column: the room would fall outside the frame and
+ * the sticky sidebar would end before the page does, leaving a blank strip under it (29/11/2026).
+ */
+function roomHost(doc: Document): HTMLElement {
+  return doc.querySelector<HTMLElement>(`[${ROOM_HOST_ATTRIBUTE}]`) ?? doc.body;
+}
+
 /** Whether the page scrolls, without the room the button itself reserved at its end (see `reserveRoomBelow`). */
 export function pageScrolls(doc: Document): boolean {
   const scroller = doc.scrollingElement ?? doc.documentElement;
-  const reserved = parseFloat(doc.body.style.paddingBottom) || 0;
+  const reserved = parseFloat(roomHost(doc).style.paddingBottom) || 0;
   return scroller.scrollHeight - reserved > scroller.clientHeight + 1;
 }
 
@@ -139,25 +151,32 @@ export function sizeThatFits(doc: Document, dock: AttentiveDock): DockSize {
  * @returns `apply` (measure again and set it) and `remove` (give the page back its own padding).
  */
 function reserveRoomBelow(doc: Document, dock: AttentiveDock): { apply: () => void; remove: () => void } {
-  const body = doc.body,
-    view = doc.defaultView!;
-  const previous = body.style.paddingBottom;
+  const view = doc.defaultView!;
+  // the element holding the room and its own padding, given back when the room moves (the app changed page) or goes
+  let host: HTMLElement | null = null;
+  let previous = "";
   let reserved = "";
+  const release = (): void => {
+    if (host) host.style.paddingBottom = previous;
+    host = null;
+    reserved = "";
+  };
   const apply = (): void => {
+    const target = roomHost(doc);
+    if (target !== host) {
+      release();
+      host = target;
+      previous = target.style.paddingBottom;
+    }
     const room =
       !dock.root.hidden && pageScrolls(doc)
         ? `${Math.ceil(view.innerHeight - dock.bar.getBoundingClientRect().top + GAP_ABOVE_BAR_PX)}px`
         : "";
     if (room === reserved) return;
     reserved = room;
-    body.style.paddingBottom = room || previous;
+    target.style.paddingBottom = room || previous;
   };
-  return {
-    apply,
-    remove: () => {
-      body.style.paddingBottom = previous;
-    },
-  };
+  return { apply, remove: release };
 }
 
 /** This page's video, on the review (`/v/<id>`). */

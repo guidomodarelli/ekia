@@ -1,6 +1,6 @@
 /**
  * The floating button's styles, injected once by `mountAttentiveDock`: the button carries them with it, so every page
- * gets it from the app's layout. Closed it is a small bar bottom left (the light and a small switch, no text) that
+ * gets it from the app's layout. Closed it is a small bar bottom right (the light and a small switch, no text) that
  * floats over the page; open, a panel above it. It stays under the pages' overlays (`--layer-attentive-dock`) and
  * hidden while the review's video fills the window. Chromium and WebKit: `-webkit-` prefixes next to the standard
  * properties, `svh` for the panel.
@@ -32,7 +32,7 @@ const FOCUS_RING = "0 0 0 3px color-mix(in oklab,var(--ring) 50%,transparent)";
 
 export const DOCK_CSS = `
 #${DOCK_ROOT_ID}{--fa-luz:var(--muted-foreground);
-  position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:var(--layer-attentive-dock);display:flex;flex-direction:column;align-items:flex-start;gap:8px;
+  position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:var(--layer-attentive-dock);display:flex;flex-direction:column;align-items:flex-end;gap:8px;
   max-width:calc(100vw - 32px);color:var(--popover-foreground);-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #${DOCK_ROOT_ID}[hidden],body.con-ventana-completa #${DOCK_ROOT_ID}{display:none}
 #${DOCK_ROOT_ID}[data-estado=vivo]{--fa-luz:var(--success)}
@@ -95,7 +95,7 @@ export const DOCK_CSS = `
 #${DOCK_ROOT_ID}.fa-light-only .fa-barra .fa-sw{display:none}
 #${DOCK_ROOT_ID}.fa-hidden .fa-barra{visibility:hidden}
 @media (max-width:640px){
-  #${DOCK_ROOT_ID}{left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 24px)}
+  #${DOCK_ROOT_ID}{right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 24px)}
   #${DOCK_ROOT_ID} .fa-panel{width:calc(100vw - 24px);max-height:calc(100svh - 96px)}
 }
 @media (prefers-reduced-motion:reduce){
