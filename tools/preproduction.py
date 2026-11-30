@@ -61,6 +61,11 @@ SHAPES = {"pasos": "Lista de pasos", "caso": "Caso real", "error": "Error común
           "comentario": "Respondo un comentario", "historia": "Historia"}
 PART_FORMATS = ("cara", "grafcara", "placa", "grafico", "iphone")
 CLOSING_MIN_WORDS, CLOSING_MAX_WORDS = 6, 25   # words in the closing question (28/11/2026)
+# The 3 hooks of a script go to Trial Reels to learn which opening hooks more, so each one starts differently (30/11/2026).
+# Earlier scripts are not compared: an opening that worked may be used again. These words do not open a hook on their
+# own, so they are compared with the next one.
+OPENING_FUNCTION_WORDS = {"a", "al", "con", "de", "del", "el", "en", "es", "la", "las", "le", "lo", "los", "me", "mi",
+                          "mis", "no", "para", "por", "que", "se", "si", "te", "tu", "tus", "un", "una", "unos", "unas", "y"}
 ID_PATTERN = re.compile(r"\d{8}-\d{6}(-\d+)?")
 
 
@@ -194,6 +199,26 @@ def simple_to_full(g):
     return g
 
 
+def hook_opening(text):
+    """How a hook starts: its first word, or the first two when the first one is an article or a preposition («la
+    misma…» and «la diferencia…» start differently), in lowercase and without «¿», «¡» or punctuation."""
+    words = [re.sub(r"^\W+|\W+$", "", w) for w in re.sub(r"<[^>]+>|&[a-z#0-9]+;", " ", text or "").lower().split()]
+    words = [w for w in words if w]
+    if not words:
+        return ""
+    return " ".join(words[:2]) if words[0] in OPENING_FUNCTION_WORDS else words[0]
+
+
+def opening_warnings(hook_texts):
+    """Hooks of this script that start like another one of the same script."""
+    warnings, openings = [], [hook_opening(t) for t in hook_texts]
+    for i, opening in enumerate(openings):
+        twin = next((j for j in range(i) if opening and openings[j] == opening), None)
+        if twin is not None:
+            warnings.append(f"los ganchos {twin + 1} y {i + 1} arrancan igual («{opening}»): que cada uno empiece de otra forma")
+    return warnings
+
+
 def check_script(g):
     """What must be fixed before saving (errors, they stop the save) and what is worth a look (warnings)."""
     errors, warnings = [], []
@@ -215,6 +240,8 @@ def check_script(g):
             warnings.append(f"la placa del gancho {i} es larga: 2 líneas de hasta unas 22 letras")
         if "¿" in card or "¡" in card:
             warnings.append(f"la placa del gancho {i} lleva «¿» o «¡»: en pantalla van sin")
+    hook_texts = [x.get("dice") for x in hooks] + [x.get("dice") for x in g.get("variantes") or [] if isinstance(x, dict)]
+    warnings.extend(opening_warnings(hook_texts))
     for i, x in enumerate(parts, 1):
         if word_count(x.get("texto")) > 15:
             warnings.append(f"la parte {i} tiene {word_count(x.get('texto'))} palabras: partila (hasta 12, 15 como mucho)")
