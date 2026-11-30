@@ -83,20 +83,41 @@ Convenciones:
   del módulo); el compilador saltea lo que no cumple y lo avisa (`compiler.reportDiagnostics`).
   `tests/react-compiler.test.ts` corre el mismo compilador sobre cada archivo de `app/` y `ui/` y falla con el motivo.
 - **3D** (el visor «Movimiento de cámara» de Guiones, `routes/preproduction/camera/`, que se abre desde el botón de
-  cada toma, al lado de su frase, en esa toma): la lógica pura de cada toma (`shot-plan.ts`, con sus tests en Node) va aparte del dibujo con Three.js (`stage-scene.ts`, `camera-stage.ts`). El
-  dibujo se carga con `import()` desde un módulo propio (`load-camera-stage.ts`; el React Compiler nativo no compila un
-  `import()` dentro de un componente), así la página no baja Three.js hasta abrir el visor. Sin WebGL, el visor lo dice
-  y muestra igual las indicaciones; al cerrarlo se liberan los renderers, la escena y el loop.
+  cada toma, al lado de su frase, en esa toma): la lógica pura de cada toma (`shot-plan.ts`, con sus tests en Node)
+  va aparte del dibujo con Three.js. El dibujo se carga con `import()` desde un módulo propio (`load-camera-stage.ts`;
+  el React Compiler nativo no compila un `import()` dentro de un componente), así la página no baja Three.js hasta
+  abrir el visor. Sin WebGL, el visor lo dice y muestra igual las indicaciones; al cerrarlo se liberan los renderers,
+  la escena y el loop.
+- **La habitación del visor** (`camera/room/`): cada toma pasa en un lugar (`room-places.ts`: `living`, `estudio` o
+  `abierto`, según los muebles que le da el motor y su `lugar`), una habitación moderna armada en Blender con la luz
+  horneada en una textura, que se dibuja sin luces (`baked-room.ts`). Los muebles (`furniture.ts`) se muestran solo si
+  la toma los tiene y van donde dice `plan.props`: el sillón o la silla bajo la cadera, el escritorio con su cuaderno,
+  la notebook de las tomas sobre el hombro y la pantalla sobre pie de las tomas «pantalla». `room-scene.ts` junta el
+  lugar, los muebles y el maniquí con la vida del ambiente (la planta, el polvo, la lámpara, las pantallas, el vapor,
+  la respiración y el parpadeo; quieta con `prefers-reduced-motion`), y `room-stage.ts` la dibuja: las dos vistas
+  fuera de la página, copiadas a los lienzos del visor, con las guías del celu nítidas encima y la calidad que baja
+  sola (`frame-rate-governor.ts`). El visor carga al abrirse los lugares de sus tomas, los muebles y el maniquí; el
+  set de alambre de siempre (`stage-scene.ts`, `camera-stage.ts`) es su red, con un aviso corto: si un lugar no carga
+  o si la compu no llega a 20 cuadros por segundo ni en la calidad más baja. Los lugares y los muebles los arma
+  `reloop/blender/diorama.py` (headless, unos 25 minutos todo en un Ryzen 7 5700G), desde la raíz del kit:
+  `"C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" --background --factory-startup --python-exit-code 1 --python reloop/blender/diorama.py`
+  (`-- --only living,muebles` arma solo esos; `-- --renders <carpeta>` deja renders de Cycles y primeros planos de
+  lo horneado, tal como lo dibuja el visor, para mirarlos antes de dar por buenos los GLB). Los escribe en
+  `web/public/models/` (`place-<lugar>.glb` y `furniture.glb`, una malla por archivo o por mueble, un solo material
+  `baked` con su textura WebP). Se niega a hornear piezas que se atraviesan (la luz sale negra donde se cruzan) y
+  hornea aparte lo que va sobre el escritorio (la notebook y el cuaderno), para que su huella no quede en la mesa.
+  Después, `bun run test tests/app/camera-places-model.test.ts` comprueba el contrato: los nodos que lee el código, el
+  material, el peso y cada mueble del tamaño y en el lugar que da el motor.
 - **El maniquí del visor** se arma en Blender: `reloop/blender/mannequin.py` lo construye desde cero con las medidas de
   `camera/body-measures.json` (las mismas que lee `body.ts`) y lo exporta a `web/public/models/mannequin.glb`, que
   Reloop sirve como archivo estático y el visor carga con `GLTFLoader` al abrirse (`mannequin-model.ts`, junto con el
-  3D). El GLB no decide colores (sus materiales `body`, `ink` y `nose` toman los del tema) y cada articulación es un nodo
-  con el pivote donde la pone `body.ts`. Si no carga, el visor lo dice y muestra igual las indicaciones. Para
+  3D). Está pintado: sus materiales con nombre (`shirt`, `pants`, `shoes`, `skin`, `hair`, `ink` y `nose`) traen sus
+  colores y el código los respeta. Cada articulación es un nodo con el pivote donde la pone `body.ts`. Si no carga, el visor lo dice y muestra igual las indicaciones. Para
   regenerarlo (headless, Blender 5.3), desde la raíz del kit:
   `"C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" --background --factory-startup --python-exit-code 1 --python reloop/blender/mannequin.py`
   (con `-- --renders <carpeta>` deja PNG de frente, perfil y poses exigentes para mirarlo). Después,
   `bun run test tests/app/camera-mannequin-model.test.ts` comprueba el contrato (pivotes, piezas con nombre,
-  materiales y peso, menos de 250 KB) y `tests/app/camera-stage-scene.test.ts`, que la cabeza y las manos caen donde
+  materiales y en qué segmento va cada uno, y peso, menos de 250 KB) y `tests/app/camera-stage-scene.test.ts`, que la cabeza y las manos caen donde
   las calculó el motor.
 - **Links**: `<Link to>` entre rutas de la app; un botón con forma de link es `<Button asChild><Link …/></Button>`.
 - **Claude atento**: lo pone `AppLayout`. Para leer qué hace Claude con un video, `useAttentiveResponse()` (la misma

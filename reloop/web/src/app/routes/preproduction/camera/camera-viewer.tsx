@@ -1,14 +1,17 @@
 /**
  * «Movimiento de cámara»: a simulation of how to record each shot of the script (Guido records alone, with the phone).
- * It opens from the button next to each phrase with shots, on that shot, and goes on to the others. Two views in step: «Cómo lo grabás» (the wireframe set from outside, with the mannequin, the phone on its
- * tripod or in a hand, its pyramid of view and its path) and «Lo que se ve» (from the phone, 9:16, with the zoom of
- * the edit and the fragment said). Side by side on the computer; on the phone, one at a time with a switch. Under
+ * It opens from the button next to each phrase with shots, on that shot, and goes on to the others. Two views in step:
+ * «Cómo lo grabás» (the room from outside, with the painted mannequin, the phone on its tripod or in a hand, its pyramid
+ * of view and its path) and «Lo que se ve» (from the phone, 9:16, with the zoom of the edit and the fragment said). Side by side on the computer; on the phone, one at a time with a switch. Under
  * them: the line with the fragment marked, the instruction in Spanish and the controls (play, pause, previous and
  * next shot; space and the arrows too).
  *
- * The 3D (`camera-stage.ts`, Three.js) loads only when the viewer opens. Without WebGL, the viewer says so and still
- * shows each shot's instruction. With reduced motion it does not play by itself. Closing it frees the renderers, the
- * scene and the animation loop.
+ * The 3D loads only when the viewer opens (`load-camera-stage.ts`): the room (`room/room-stage.ts`: each shot's place
+ * made in Blender with its light baked, its furniture where the engine puts it, the room's life), with the places its
+ * shots use. Today's wire set (`camera-stage.ts`) is its safety net, with a short notice: when a place does not load,
+ * and when this computer cannot draw the room fast enough even at its lowest quality. Without WebGL, the viewer says
+ * so and still shows each shot's instruction. With reduced motion it does not play by itself and the room does not
+ * move by itself. Closing it frees the renderers, the scene and the animation loop.
  */
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { cn } from "cn";
@@ -24,6 +27,7 @@ import type { CameraStage } from "./camera-stage.ts";
 import { cameraSteps, highlightFragment, stepOf, type CameraLine } from "./camera-steps.ts";
 import { loadCameraStage } from "./load-camera-stage.ts";
 import { MannequinModelError } from "./mannequin-model-error.ts";
+import { placeOf } from "./room/room-places.ts";
 import { poseAt } from "./shot-plan.ts";
 import { shotDetails, shotInstruction } from "./shot-words.ts";
 import { createShotPlayer } from "./shot-player.ts";
@@ -63,6 +67,8 @@ const secondsText = (seconds: number) =>
   seconds.toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 /** How smeared the result looks at the peak of a whip, in pixels: light, so the turn reads in slow motion. */
 const WHIP_BLUR_PIXELS = 3;
+/** What the viewer says when this computer cannot draw the room fast enough: the wire set takes over. */
+const SLOW_ROOM_NOTICE = "Esta compu va lenta con la habitación: va el set de siempre.";
 /** The label above each view (on the phone the switch above already says which view it is). */
 const CAPTION = "mb-1.5 text-xs font-medium text-muted-foreground max-md:sr-only";
 const ZOOMS_IN_THE_EDIT = new Set(["acercamiento", "alejamiento"]);
@@ -106,6 +112,11 @@ export function CameraViewer({
   const view = useSyncExternalStore(player.subscribe, player.view, player.view);
   const [webgl] = useState(hasWebGL);
   const [stageStatus, setStageStatus] = useState<StageStatus>({ kind: "loading" });
+  /** The places the shots use: they load with the 3D, all at once (changing shot never waits for one). */
+  const [places] = useState(() => [...new Set(steps.map((step) => placeOf(step.plan)))]);
+  /** Today's wire set instead of the room (this computer is too slow for it), and the notice that says why. */
+  const [wireSet, setWireSet] = useState(false);
+  const [stageNotice, setStageNotice] = useState("");
   const [shownView, setShownView] = useState<ViewName>("set");
   /** The viewer's seconds into the shot (slower where the phone moves too fast), as the bar shows them. */
   const [shownTime, setShownTime] = useState(0);
@@ -161,12 +172,29 @@ export function CameraViewer({
     };
     animation = requestAnimationFrame(draw);
     if (webgl)
-      loadCameraStage()
-        .then(({ createCameraStage, paletteFrom, mannequinModel }) => {
+      loadCameraStage(places)
+        .then((loaded) => {
           const set = setCanvas.current;
           const phone = phoneCanvas.current;
           if (closed || !set || !phone) return;
-          stage = createCameraStage({ set, phone }, paletteFrom(set), mannequinModel);
+          const palette = loaded.paletteFrom(set);
+          if (loaded.kind === "room" && !wireSet)
+            stage = loaded.createRoomStage({ set, phone }, palette, loaded.models, {
+              motion: !mediaMatches(REDUCED_MOTION_QUERY),
+              onTooSlow: (tier) => {
+                // a deliberate net: the room is too slow here even at its lowest quality, today's set needs far less
+                console.warn(
+                  `camera-viewer:onTooSlow la habitación no llega a 20 cuadros por segundo en esta compu ni en calidad ${tier}: vuelve el set de siempre`,
+                );
+                if (closed) return;
+                setStageNotice(SLOW_ROOM_NOTICE);
+                setWireSet(true);
+              },
+            });
+          else {
+            stage = loaded.createCameraStage({ set, phone }, palette, loaded.mannequinModel);
+            if (loaded.kind === "set") setStageNotice(loaded.notice);
+          }
           setStageStatus({ kind: "ready" });
         })
         .catch((stageError: unknown) => {
@@ -184,7 +212,7 @@ export function CameraViewer({
       stage?.dispose();
       stage = null;
     };
-  }, [player, steps, webgl]);
+  }, [player, steps, webgl, places, wireSet]);
 
   const step = steps[view.step];
   if (!step) return null;
@@ -258,6 +286,7 @@ export function CameraViewer({
               >
                 <figcaption className={CAPTION}>Cómo lo grabás</figcaption>
                 <canvas
+                  key={wireSet ? "wire" : "room"}
                   ref={setCanvas}
                   className="block min-h-0 w-full flex-1 touch-none"
                   aria-label="El set desde afuera: tocá y arrastrá para girarlo"
@@ -284,6 +313,7 @@ export function CameraViewer({
                   style={{ width: frame.width, height: frame.height }}
                 >
                   <canvas
+                    key={wireSet ? "wire" : "room"}
                     ref={phoneCanvas}
                     className="block size-full"
                     aria-label="Lo que graba el celu, en vertical"
@@ -315,6 +345,11 @@ export function CameraViewer({
           )}
         </div>
         <section aria-label="La toma" className="grid gap-2 border-t border-border pt-3">
+          {stageNotice ? (
+            <p role="status" className="m-0 text-xs text-muted-foreground">
+              {stageNotice}
+            </p>
+          ) : null}
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <p className="m-0 text-xs font-medium text-warning-foreground">{step.label}</p>
             <span className="text-xs text-muted-foreground">
