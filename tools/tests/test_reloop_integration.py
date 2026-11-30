@@ -106,6 +106,23 @@ class ReloopServer:
             return http_error.code, json.loads(http_error.read() or b"null")
 
 
+def run_ideas(test, *arguments):
+    """Runs `tools/ideas.py` against the test's Reloop (`test.server`), with a kit of its own (as `run_preproduction`)."""
+    kit = tempfile.mkdtemp(prefix="reloop-integration-kit-")
+    test.addCleanup(shutil.rmtree, kit, ignore_errors=True)
+    return subprocess.run([sys.executable, os.path.join(TOOLS_DIR, "ideas.py"), *arguments], capture_output=True,
+                          text=True, encoding="utf-8", errors="replace", timeout=120,
+                          env={**os.environ, "PYTHONIOENCODING": "utf-8", "EKIA_HOME": kit,
+                               "RELOOP_URL": f"http://127.0.0.1:{test.server.port}"})
+
+
+def idea_from_api(test, idea_id):
+    """The idea as the page reads it (`GET /api/ideas`), or None when it is not there."""
+    status, listed = test.server.request("GET", "/api/ideas")
+    test.assertEqual(status, 200, listed)
+    return next((idea for idea in listed["ideas"] if idea["id"] == idea_id), None)
+
+
 @unittest.skipIf(wrangler_missing_reason(), wrangler_missing_reason() or "")
 class ReloopPromisesTests(unittest.TestCase):
     @classmethod
@@ -704,18 +721,10 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertIn("WebGLRenderer", stage_chunk)
 
     def run_ideas(self, *arguments):
-        """Runs `tools/ideas.py` against this test Reloop, with a kit of its own (as `run_preproduction`)."""
-        kit = tempfile.mkdtemp(prefix="reloop-integration-kit-")
-        self.addCleanup(shutil.rmtree, kit, ignore_errors=True)
-        return subprocess.run([sys.executable, os.path.join(TOOLS_DIR, "ideas.py"), *arguments], capture_output=True,
-                              text=True, encoding="utf-8", errors="replace", timeout=120,
-                              env={**os.environ, "PYTHONIOENCODING": "utf-8", "EKIA_HOME": kit,
-                                   "RELOOP_URL": f"http://127.0.0.1:{self.server.port}"})
+        return run_ideas(self, *arguments)
 
     def idea_from_api(self, idea_id):
-        status, listed = self.server.request("GET", "/api/ideas")
-        self.assertEqual(status, 200, listed)
-        return next((idea for idea in listed["ideas"] if idea["id"] == idea_id), None)
+        return idea_from_api(self, idea_id)
 
     def test_an_idea_claude_saves_with_the_tool_is_the_one_the_page_reads(self):
         """Ideas (`/ideas`, 30/11/2026): `ideas.py add` saves what Claude heard, the API the page reads gives it back
@@ -861,6 +870,81 @@ class ReloopPromisesTests(unittest.TestCase):
             self.assertIn("Claude está corrigiendo este video", answer.get("error", ""),
                           "ERROR: el 409 no trae el motivo. POR QUÉ: Lite lo muestra en el aviso (reasonOf). CÓMO: "
                           "statusLockedReply en reloop/web/src/server.")
+        finally:
+            self.server.request("PUT", "/api/watch", {"enabled": False})
+
+
+@unittest.skipIf(wrangler_missing_reason(), wrangler_missing_reason() or "")
+class ReloopRawIdeasTests(unittest.TestCase):
+    """Ideas written or dictated on /ideas (30/11/2026) are saved raw and Claude atento organizes them with ideas.py. It
+    turns the switch on and off: in a Reloop of its own, so it never crosses another test's Claude atento."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.workspace = tempfile.mkdtemp(prefix="reloop-integration-ideas-")
+        cls.server = ReloopServer(cls.workspace)
+        cls.server.prepare()
+        cls.server.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.stop()
+        shutil.rmtree(cls.workspace, ignore_errors=True)
+
+    def listen(self, since):
+        """What watcher.py reads from Reloop, split by the watcher itself: (until, change lines, instructions)."""
+        import watcher
+        _, _, text = self.server.fetch_text(f"/api/watch/listen?since={since}&claude=ready")
+        if not text.startswith("changes "):
+            return None, [], text
+        return watcher.split_changes(text)
+
+    def test_a_raw_idea_reaches_claude_atento_and_ideas_py_organizes_it(self):
+        import watcher
+        status, body = self.server.request("PUT", "/api/watch", {"enabled": True})
+        self.assertEqual(status, 200, body)
+        try:
+            said = "bueno, una idea: un reel de los errores de luz, no sé si con un cliente"
+            status, raw = self.server.request("POST", "/api/ideas", {"raw": said})   # what the page sends
+            self.assertEqual((status, raw["title"], raw["raw"], raw["organizedAt"]), (200, "", said, None), raw)
+
+            until, lines, instructions = self.listen(0)
+            self.assertEqual(lines, [f'- Ordenar ideas: 1 idea sin ordenar en la página Ideas ("{said}").'],
+                             "ERROR: Claude atento no recibe la idea cruda. CÓMO: POST /api/ideas llama a notifyWatch "
+                             "(kind idea) y changeLine la escribe (reloop/web/src/server/routes/watch.ts).")
+            self.assertIn("python ideas.py list --unorganized", instructions)
+            self.assertEqual(watcher.task_title(lines), "Ordenar 1 idea")
+            self.assertEqual(list(watcher.batch_keys(lines)), ["i"])
+
+            unorganized = run_ideas(self, "list", "--unorganized")
+            self.assertEqual(unorganized.returncode, 0, unorganized.stdout + unorganized.stderr)
+            self.assertIn(raw["id"], unorganized.stdout)
+            self.assertIn(said, unorganized.stdout, "ERROR: ideas.py list --unorganized no muestra lo que dijo la "
+                          "persona. POR QUÉ: Claude ordena a partir de eso. CÓMO: idea_line en tools/ideas.py.")
+
+            organized = run_ideas(self, "organize", raw["id"], "--title", "Reel de errores de luz", "--body",
+                                  "Mostrar los errores de luz más comunes. Duda: ¿con un cliente?", "--tag", "reels",
+                                  "--tag", "luz")
+            self.assertEqual(organized.returncode, 0, organized.stdout + organized.stderr)
+            after = idea_from_api(self, raw["id"])
+            self.assertEqual((after["title"], after["body"], after["tags"], after["raw"]),
+                             ("Reel de errores de luz", "Mostrar los errores de luz más comunes. Duda: ¿con un cliente?",
+                              ["reels", "luz"], said),
+                             "ERROR: la página no lee la idea como la ordenó ideas.py organize. CÓMO: revisá "
+                             "tools/ideas.py (organize) y POST /api/ideas/:id/organize.")
+            self.assertIsNotNone(after["organizedAt"])
+            self.assertNotIn(raw["id"], run_ideas(self, "list", "--unorganized").stdout)
+
+            again = run_ideas(self, "organize", raw["id"], "--title", "Otro título")
+            self.assertNotEqual(again.returncode, 0, again.stdout)
+            self.assertIn("ya está ordenada", again.stdout + again.stderr, "ERROR: un segundo organize pisó la idea en "
+                          "silencio. POR QUÉ: otra corrida de Claude borraría lo que la persona cambió a mano.")
+
+            # turning the switch on again hands the ones still raw: none now
+            self.server.request("PUT", "/api/watch", {"enabled": False})
+            self.server.request("PUT", "/api/watch", {"enabled": True})
+            self.assertEqual(self.listen(until)[1], [], "ERROR: una idea ya ordenada sigue pendiente para Claude atento. "
+                             "CÓMO: watchPendingJobs filtra con isRawIdea (reloop/web/src/server/storage/watch-state.ts).")
         finally:
             self.server.request("PUT", "/api/watch", {"enabled": False})
 

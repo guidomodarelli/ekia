@@ -1,7 +1,10 @@
 /**
  * One idea in the list, as a row (no card): the title, the whole text (long ones are read complete), the tags, when it
  * was written, its status (a select: the iPhone opens its wheel), and the buttons to edit and delete it. Editing turns the
- * row into the same boxes as the new idea, with «Guardar» and «Cancelar».
+ * row into the idea's boxes, with «Guardar» and «Cancelar».
+ *
+ * A raw idea (saved from the box, Claude atento did not organize it yet) shows what the person said, whole, with its
+ * mark («Ordenando…» or «Sin ordenar»). Once organized, what the person said stays folded under the detail.
  */
 import { useId, useState } from "react";
 import { Pencil, Trash2 } from "lucide-react";
@@ -10,19 +13,20 @@ import { Button, IconButton } from "../../../ui/button.tsx";
 import { SelectField } from "../../../ui/fields.tsx";
 import type { Idea, IdeaDraft, IdeaStatus } from "../../api/queries/ideas.ts";
 import { IdeaFields, draftOf, fieldsOf, type IdeaFieldsValue } from "./idea-fields.tsx";
-import { IDEA_STATUS_LABELS, formatIdeaDate } from "./ideas-model.ts";
+import { IDEA_STATUS_LABELS, RAW_IDEA_MARKS, formatIdeaDate, ideaName, isRawIdea } from "./ideas-model.ts";
 
 const STATUS_OPTIONS = Object.entries(IDEA_STATUS_LABELS).map(([value, label]) => ({ value, label }));
 
 /**
  * The row.
  *
- * @param props the idea, whether it is being edited, and what to do on each action. `onSave` answers whether it was
- *   saved (the editor stays open when it was not, with what the person wrote).
+ * @param props the idea, what a raw one says next to it, whether it is being edited, and what to do on each action.
+ *   `onSave` answers whether it was saved (the editor stays open when it was not, with what the person wrote).
  * @returns the list item.
  */
 export function IdeaRow({
   idea,
+  rawMark,
   editing,
   onEdit,
   onCancelEdit,
@@ -31,6 +35,7 @@ export function IdeaRow({
   onDelete,
 }: {
   idea: Idea;
+  rawMark: string;
   editing: boolean;
   onEdit: () => void;
   onCancelEdit: () => void;
@@ -39,6 +44,8 @@ export function IdeaRow({
   onDelete: () => void;
 }) {
   const titleId = useId();
+  const name = ideaName(idea);
+  const raw = isRawIdea(idea);
   return (
     <li aria-labelledby={titleId} className="border-b border-border py-5 last:border-b-0">
       {editing ? (
@@ -46,23 +53,32 @@ export function IdeaRow({
       ) : (
         <>
           <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
-            <h2
-              id={titleId}
-              className="min-w-0 flex-1 basis-[16rem] text-[17px] leading-snug font-medium [overflow-wrap:anywhere]"
-            >
-              {idea.title}
-            </h2>
+            {raw ? (
+              <p
+                id={titleId}
+                className="min-w-0 flex-1 basis-[16rem] text-[17px] leading-snug whitespace-pre-wrap [overflow-wrap:anywhere]"
+              >
+                {idea.raw}
+              </p>
+            ) : (
+              <h2
+                id={titleId}
+                className="min-w-0 flex-1 basis-[16rem] text-[17px] leading-snug font-medium [overflow-wrap:anywhere]"
+              >
+                {idea.title}
+              </h2>
+            )}
             <div className="flex shrink-0 items-center gap-1">
               <SelectField
                 compact
-                aria-label={`Estado de «${idea.title}»`}
+                aria-label={`Estado de «${name}»`}
                 options={STATUS_OPTIONS}
                 value={idea.status}
                 onValueChange={(status) => onStatusChange(status as IdeaStatus)}
                 className="w-[8.5rem]"
               />
-              <IconButton label={`Editar «${idea.title}»`} icon={<Pencil className="size-4" />} onClick={onEdit} />
-              <IconButton label={`Borrar «${idea.title}»`} icon={<Trash2 className="size-4" />} onClick={onDelete} />
+              <IconButton label={`Editar «${name}»`} icon={<Pencil className="size-4" />} onClick={onEdit} />
+              <IconButton label={`Borrar «${name}»`} icon={<Trash2 className="size-4" />} onClick={onDelete} />
             </div>
           </div>
           {idea.body ? (
@@ -70,7 +86,16 @@ export function IdeaRow({
               {idea.body}
             </p>
           ) : null}
+          {!raw && idea.raw ? (
+            <details className="mt-2 text-[13.5px] text-muted-foreground">
+              <summary className="w-fit cursor-pointer select-none hover:text-foreground">Lo que dijiste</summary>
+              <p className="mt-1.5 leading-[1.55] whitespace-pre-wrap [overflow-wrap:anywhere]">{idea.raw}</p>
+            </details>
+          ) : null}
           <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            {raw ? (
+              <Badge variant={rawMark === RAW_IDEA_MARKS.organizing ? "info-light" : "secondary"}>{rawMark}</Badge>
+            ) : null}
             {idea.tags.map((tag) => (
               <Badge key={tag} variant="secondary" className="max-w-full truncate">
                 {tag}
@@ -102,7 +127,7 @@ function IdeaEditor({
   const draft = draftOf(fields);
   return (
     <form
-      aria-label={`Editar «${idea.title}»`}
+      aria-label={`Editar «${ideaName(idea)}»`}
       onSubmit={(event) => {
         event.preventDefault();
         if (!draft.title || saving) return;
@@ -111,7 +136,7 @@ function IdeaEditor({
       }}
     >
       <h2 id={titleId} className="sr-only">
-        {idea.title}
+        {ideaName(idea)}
       </h2>
       <IdeaFields value={fields} onChange={setFields} disabled={saving} autoFocus>
         <div className="flex justify-end gap-2">

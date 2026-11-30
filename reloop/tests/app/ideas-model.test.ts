@@ -1,7 +1,15 @@
 /** The page of ideas' pure logic: which ideas each filter shows, how many, and the tags typed in one box. */
 import { describe, expect, it } from "vitest";
 import type { Idea } from "../../web/src/app/api/queries/ideas.ts";
-import { countInFilter, ideasInFilter, parseTags, tagsText } from "../../web/src/app/routes/ideas/ideas-model.ts";
+import {
+  countInFilter,
+  hasRawIdeas,
+  ideaName,
+  ideasInFilter,
+  parseTags,
+  rawIdeaMark,
+  tagsText,
+} from "../../web/src/app/routes/ideas/ideas-model.ts";
 
 const idea = (id: string, status: Idea["status"]): Idea => ({
   id,
@@ -9,8 +17,36 @@ const idea = (id: string, status: Idea["status"]): Idea => ({
   body: "",
   tags: [],
   status,
+  raw: "",
+  organizedAt: "2026-11-30T12:00:00.000Z",
   createdAt: "2026-11-30T12:00:00.000Z",
   updatedAt: "2026-11-30T12:00:00.000Z",
+});
+
+const rawIdea = (raw: string): Idea => ({ ...idea("r", "new"), title: "", raw, organizedAt: null });
+
+describe("raw ideas", () => {
+  it("names an idea by its title, or by the start of what the person said while it is raw", () => {
+    expect(ideaName(idea("a", "new"))).toBe("Idea a");
+    expect(ideaName(rawIdea("  un reel\nde luz  "))).toBe("un reel de luz");
+    const long = "una idea muy larga ".repeat(10);
+    expect(ideaName(rawIdea(long))).toBe(`${long.trim().slice(0, 60).trimEnd()}…`);
+  });
+
+  it("says whether any idea still waits for Claude", () => {
+    expect(hasRawIdeas([idea("a", "new")])).toBe(false);
+    expect(hasRawIdeas([idea("a", "new"), rawIdea("algo")])).toBe(true);
+  });
+
+  it("says «Ordenando…» only while Claude atento is on and can work, and «Sin ordenar» otherwise", () => {
+    expect(rawIdeaMark({ enabled: true, listening: true, claude: "ready" })).toBe("Ordenando…");
+    expect(rawIdeaMark({ enabled: true, working: true })).toBe("Ordenando…");
+    expect(rawIdeaMark({ enabled: true, starting: true })).toBe("Ordenando…");
+    expect(rawIdeaMark({ enabled: false, listening: true })).toBe("Sin ordenar");
+    expect(rawIdeaMark({ enabled: true, listening: false })).toBe("Sin ordenar");
+    expect(rawIdeaMark({ enabled: true, listening: true, claude: "needs_authorization" })).toBe("Sin ordenar");
+    expect(rawIdeaMark(null)).toBe("Sin ordenar");
+  });
 });
 
 const IDEAS = [idea("a", "new"), idea("b", "done"), idea("c", "doing"), idea("d", "discarded")];

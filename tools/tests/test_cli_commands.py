@@ -19,7 +19,7 @@ COMMANDS = {
     "studio.py": (["new", "version", "show", "start", "list", "download", "backgrounds"], ["nueva", "config.json"]),
     "preproduction.py": (["pace", "save", "list", "show", "hook", "style", "save-style", "show-style", "recorded", "open", "delete"],
                          ["guardar", "guion.json"]),
-    "ideas.py": (["add", "list", "show", "status", "edit", "delete", "open"], ["agregar"]),
+    "ideas.py": (["add", "list", "show", "status", "edit", "organize", "delete", "open"], ["agregar"]),
     "slides.py": (["frames", "build"], ["armar", "config.json"]),
     "watcher.py": (["install", "uninstall", "status", "authorize", "is-authorized", "check", "run"], ["estado"]),
     "update.py": (["check", "postpone", "install", "apply"], ["revisar"]),

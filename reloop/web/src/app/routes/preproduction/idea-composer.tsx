@@ -3,18 +3,16 @@
  * the main button: microphone with the box empty, arrow to copy the request with text, square while dictating. On the
  * computer Enter copies the request (Shift+Enter adds a line); on the phone Enter adds a line and the arrow copies it.
  */
-import { useEffect, useRef, type RefObject } from "react";
+import type { RefObject } from "react";
 import { Button } from "../../../ui/button.tsx";
 import { AutoGrowTextarea } from "../../../ui/fields.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { useApi } from "../../api/api-context.tsx";
-import type { DictationHint } from "../../lib/dictation.ts";
-import { useDictation } from "../../lib/use-dictation.ts";
+import { IS_PHONE } from "../../lib/device.ts";
+import { useDictation, useDictationNotice } from "../../lib/use-dictation.ts";
 import { LengthPicker } from "./length-picker.tsx";
 import { MicrophoneIcon, SendIcon, StopIcon } from "./preproduction-icons.tsx";
 
-/** Phones (Enter adds a line there). */
-const IS_PHONE = /iphone|ipad|android/i.test(navigator.userAgent);
 /** How long a dictation notice (no microphone, not understood) stays. */
 const DICTATION_TOAST_MS = 6000;
 /** What the notice above the box says while the dictation listens, transcribes and after it. */
@@ -69,14 +67,8 @@ export function IdeaComposer({
     notify: (text) => notify.info(text, DICTATION_TOAST_MS),
   });
 
-  const previousHint = useRef<DictationHint>(null);
-  useEffect(() => {
-    const previous = previousHint.current;
-    previousHint.current = dictation.hint;
-    if (dictation.hint === "listening" || dictation.hint === "holding") onNotice(DICTATION_NOTICES.listening);
-    else if (dictation.hint === "transcribing") onNotice(DICTATION_NOTICES.transcribing);
-    else if (previous) onNotice(textareaRef.current?.value.trim() ? DICTATION_NOTICES.review : "");
-  }, [dictation.hint, onNotice, textareaRef]);
+  // the notice follows what the dictation is really doing: without a microphone it never starts
+  useDictationNotice(dictation.hint, DICTATION_NOTICES, () => !!textareaRef.current?.value.trim(), onNotice);
 
   const hasText = !!idea.trim();
   const buttonLabel = dictation.recording ? "Terminar" : hasText ? "Copiar el pedido para Claude" : "Dictar tu idea";

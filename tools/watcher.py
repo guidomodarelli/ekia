@@ -5,6 +5,7 @@ Queda de fondo en la compu. Con el Reloop del kit lo lanza reloop.py junto con R
 cierra solo si Reloop se apaga; con un Reloop online o uno viejo propio, en la Mac lo deja launchd. Pregunta a Reloop cada pocos segundos
 SIN usar Claude, así que mientras espera no gasta nada del plan. Cuando la persona aprieta Hacer de nuevo, Renderizar o Aprobado,
 o arma un proyecto con el switch «atento» prendido, abre Claude Code sin ventana en la carpeta de trabajo para que lo haga.
+30-11: también cuando guarda una idea en la página Ideas (escrita o dictada): Claude la ordena con ideas.py organize.
 Mientras pregunta, Reloop muestra «Atento» en verde; mientras Claude trabaja, «Trabajando en …».
 23-11 (1.3): por cada trabajo deja una nota en «<carpeta de trabajo>/Lo que hizo Claude atento/» (qué se pidió, los pasos, el
 resultado y dónde quedó) y avisa UNA vez por tanda (cuando no quedan pedidos de ese proyecto o de ese grupo de Hacer de nuevo):
@@ -358,6 +359,9 @@ def split_changes(body):
 
 
 def task_title(lines):
+    ideas = [m for m in (RX_IDEAS.match(l) for l in lines) if m]
+    if ideas and len(ideas) == len(lines):   # what the card says, never the person's words as the task
+        return ideas_text(sum(int(m.group(1)) for m in ideas))
     if len(lines) == 1:
         m = re.search(r'"([^"]+)"', lines[0])
         return (m.group(1) if m else lines[0][2:])[:110]
@@ -370,14 +374,25 @@ def task_title(lines):
 RX_RENDER = re.compile(r"^- Renderizar: (\d+) video.*?tablero ([\w-]+)")
 RX_PROJECT = re.compile(r'^- Proyecto nuevo para armar: "(.*?)" · tablero ([\w-]+)')
 RX_VIDEO = re.compile(r'^- (Hacer de nuevo|Aprobado): "(.*?)" \((?:video_id|video) ([\w-]+)\)')
+RX_IDEAS = re.compile(r"^- Ordenar ideas: (\d+) idea")   # 30-11 · the raw ideas of the Ideas page (tools/ideas.py organize)
 BATCHES = {}      # Reloop → {key: what was collected}
 _PROJECT_NAMES = {}    # Reloop → (when, {board: project name})
 
 
+def ideas_text(n):
+    return f"Ordenar {n} idea{'s' if n != 1 else ''}"
+
+
 def batch_keys(lines):
-    """{key: {...}}: each Contenido a escala project is «t:<board>»; Hacer de nuevo or Aprobado videos go together under «v»."""
+    """{key: {...}}: each Contenido a escala project is «t:<board>»; Hacer de nuevo or Aprobado videos go together under «v»;
+    the raw ideas under «i»."""
     out = {}
     for l in lines:
+        m = RX_IDEAS.match(l)
+        if m:
+            c = out.setdefault("i", {"tipo": "ideas", "n": 0, "titulos": [], "videos": []})
+            c["n"] += int(m.group(1))
+            continue
         m = RX_RENDER.match(l) or RX_PROJECT.match(l)
         if m:
             is_new = m.re is RX_PROJECT
@@ -407,6 +422,9 @@ def readable(l, f=None):
     m = RX_VIDEO.match(l)
     if m:
         return f'{m.group(1)}: "{m.group(2)}"'
+    m = RX_IDEAS.match(l)
+    if m:
+        return ideas_text(int(m.group(1))) + " de la página Ideas"
     return re.sub(r"^-\s*", "", l)
 
 
@@ -429,6 +447,8 @@ def link_for(f, t):
     base, saas = f["url"].rstrip("/"), f.get("tipo") == "saas"
     if t.get("tablero"):
         return f"{base}{'/app/escala' if saas else '/scale'}?p={t['tablero']}"   # the online Reloop still serves /app/escala
+    if t.get("tipo") == "ideas":
+        return base + "/ideas"
     if saas and len(t.get("videos") or []) == 1:
         return f"{base}/v/{t['videos'][0]}"
     return base + ("/app" if saas else "/")
@@ -465,6 +485,10 @@ def notify_batch(f, t):
     n, failures = t["listos"], t["fallas"]
     if not n and not failures:
         return   # nothing left to review (for example, an Aprobado that requested nothing)
+    if t["tipo"] == "ideas":   # 30-11 · organized ideas show on the page by themselves: only a failure is told
+        if failures:
+            send_notification(f, "Claude atento", "No pudo ordenar tus ideas", shorten(failures[-1], 140), link_for(f, t), False)
+        return
     titles = t["titulos"]
     if t["tipo"] == "proyecto":
         name = t.get("nombre") or project_name(f, t.get("tablero") or "") or ""

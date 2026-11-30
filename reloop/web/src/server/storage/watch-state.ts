@@ -15,6 +15,7 @@
 import type { ExecutionContext } from "@cloudflare/workers-types/index.ts";
 import type { Bindings } from "../env.ts";
 import { ApiFailure } from "../http.ts";
+import { isRawIdea, readIdeas } from "./ideas.ts";
 import { SCALE_QUEUES, needsClaude, scaleHelperAlive, type RenderQueue } from "./render-queue.ts";
 import { getMeta } from "./video-meta.ts";
 
@@ -35,6 +36,7 @@ export const CHANGE_LABELS = {
   approved: "Aprobado",
   render: "Renderizar",
   project: "Proyecto nuevo",
+  idea: "Ordenar ideas",
 } as const;
 export type ChangeKind = keyof typeof CHANGE_LABELS;
 /** A video status → the change kind for the listener. */
@@ -227,9 +229,14 @@ export function notifyWatch(
   return saving;
 }
 
-/** What was already waiting for Claude («Espera a Claude» in each board's queue) when the switch is turned on. */
+/**
+ * What was already waiting for Claude when the switch is turned on: «Espera a Claude» in each board's queue, and the
+ * ideas of the page still raw (one change for all of them; Claude lists them with `ideas.py list --unorganized`).
+ */
 export async function watchPendingJobs(env: Bindings): Promise<WatchNotice[]> {
   const pending: WatchNotice[] = [];
+  const rawIdeas = (await readIdeas(env)).filter(isRawIdea);
+  if (rawIdeas.length) pending.push({ kind: "idea", n: rawIdeas.length, title: rawIdeas[0]!.raw });
   const forClaude = needsClaude(await scaleHelperAlive(env));
   let cursor: string | undefined;
   do {

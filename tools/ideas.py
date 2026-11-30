@@ -1,10 +1,16 @@
 """Ideas: lo que le contás a Claude (ideas de contenido, de videos, de tu público) guardado en Reloop, para volver a
 verlo en la página Ideas (/ideas). Cada idea tiene un título corto, un texto (opcional), etiquetas y un estado.
 
+Lo que la persona escribe o dicta en la página queda «sin ordenar»: guarda lo que dijo tal cual (raw), sin título.
+Claude atento la ordena con organize (título, detalle y etiquetas); lo que dijo se conserva.
+
   python ideas.py add "<título>" [--body "…"] [--tag público --tag reels]
-      Guarda una idea nueva (queda como «new»). El título es una frase corta; el detalle va en --body.
-  python ideas.py list [--status new|doing|done|discarded]
-      Tus ideas, la más nueva primero (sin --status, todas).
+      Guarda una idea nueva, ya ordenada (queda como «new»). El título es una frase corta; el detalle va en --body.
+  python ideas.py list [--status new|doing|done|discarded] [--unorganized]
+      Tus ideas, la más nueva primero (sin --status, todas). Con --unorganized, solo las que falta ordenar, con lo que
+      dijo la persona.
+  python ideas.py organize <id> --title "…" [--body "…"] [--tag x …]
+      Ordena una idea sin ordenar: le pone título, detalle y etiquetas. Si ya estaba ordenada, falla (cambiala con edit).
   python ideas.py show <id>
       Una idea completa, con su texto.
   python ideas.py status <id> <new|doing|done|discarded>
@@ -30,9 +36,15 @@ def link():
     return f"{reloop.BASE}/ideas"
 
 
+def is_unorganized(idea):
+    """True while the idea waits for Claude atento (the server's isRawIdea: no organizedAt)."""
+    return idea["organizedAt"] is None
+
+
 def idea_line(idea):
     tags = f"  #{' #'.join(idea['tags'])}" if idea.get("tags") else ""
-    return f"  {idea['id']}  {STATUS_LABELS.get(idea['status'], idea['status']):10s} {idea['createdAt'][:10]}  {idea['title']}{tags}"
+    name = f"(sin ordenar) {' '.join(idea['raw'].split())}" if is_unorganized(idea) else idea["title"]
+    return f"  {idea['id']}  {STATUS_LABELS.get(idea['status'], idea['status']):10s} {idea['createdAt'][:10]}  {name}{tags}"
 
 
 def all_ideas():
@@ -56,11 +68,12 @@ def add(title, body, tags):
     print(f"LINK {link()}")
 
 
-def list_ideas(status):
+def list_ideas(status, unorganized=False):
     reloop.ensure_running()
-    ideas = [idea for idea in all_ideas() if not status or idea["status"] == status]
+    ideas = [idea for idea in all_ideas()
+             if (not status or idea["status"] == status) and (not unorganized or is_unorganized(idea))]
     which = f" {STATUS_LABELS[status]}s" if status else ""
-    print(f"Ideas{which} ({len(ideas)}):")
+    print(f"Ideas{which}{' sin ordenar' if unorganized else ''} ({len(ideas)}):")
     for idea in ideas:
         print(idea_line(idea))
     print(f"\nEn Reloop: {link()}")
@@ -69,11 +82,15 @@ def list_ideas(status):
 def show(idea_id):
     reloop.ensure_running()
     idea = find(idea_id)
-    print(f"# {idea['title']}  ({STATUS_LABELS.get(idea['status'], idea['status'])})")
+    print(f"# {idea['title'] or '(sin ordenar)'}  ({STATUS_LABELS.get(idea['status'], idea['status'])})")
     print(f"Etiquetas: {', '.join(idea['tags']) if idea['tags'] else '(ninguna)'}")
     print(f"Creada: {idea['createdAt']} · cambiada: {idea['updatedAt']}")
     print()
     print(idea["body"] or "(sin texto)")
+    if idea["raw"]:
+        print()
+        print("Lo que dijo la persona:")
+        print(idea["raw"])
 
 
 def change(idea_id, changes, done_message):
@@ -91,6 +108,7 @@ def build_parser():
     command.add_argument("--tag", action="append", default=[], help="una etiqueta (repetilo para sumar varias)")
     command = commands.add_parser("list", help="tus ideas, la más nueva primero")
     command.add_argument("--status", choices=list(STATUS_LABELS), help="solo las de ese estado")
+    command.add_argument("--unorganized", action="store_true", help="solo las que falta ordenar (las que guarda la página)")
     command = commands.add_parser("show", help="una idea completa")
     command.add_argument("id")
     command = commands.add_parser("status", help="le cambia el estado a una idea")
@@ -101,6 +119,11 @@ def build_parser():
     command.add_argument("--title")
     command.add_argument("--body")
     command.add_argument("--tag", action="append", help="reemplaza todas las etiquetas (repetilo para varias)")
+    command = commands.add_parser("organize", help="ordena una idea sin ordenar: título, detalle y etiquetas")
+    command.add_argument("id")
+    command.add_argument("--title", required=True, help="la idea en pocas palabras (hasta 160 caracteres)")
+    command.add_argument("--body", default="", help="el detalle, más claro que lo que dijo la persona")
+    command.add_argument("--tag", action="append", default=[], help="una etiqueta (repetilo para sumar varias)")
     command = commands.add_parser("delete", help="borra una idea")
     command.add_argument("id")
     command.add_argument("--confirm", action="store_true", required=True, help="hace falta para borrar")
@@ -114,7 +137,12 @@ def main(argv=None):
     if args.command == "add":
         add(args.title, args.body, args.tag)
     elif args.command == "list":
-        list_ideas(args.status)
+        list_ideas(args.status, args.unorganized)
+    elif args.command == "organize":
+        reloop.ensure_running()
+        idea = reloop.request("POST", f"{IDEAS_PATH}/{args.id}/organize",
+                              {"title": args.title, "body": args.body, "tags": args.tag})
+        print(f"✔ Idea ordenada: «{idea['title']}»")
     elif args.command == "show":
         show(args.id)
     elif args.command == "status":

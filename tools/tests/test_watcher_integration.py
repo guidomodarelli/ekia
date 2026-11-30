@@ -246,6 +246,33 @@ class RedoTests(ClaudeAtentoCase):
         self.assertEqual(len(notes), 1)
 
 
+class IdeasTests(ClaudeAtentoCase):
+    def test_an_idea_saved_raw_opens_claude_to_organize_it(self):
+        """Ideas (30/11/2026): what the person writes or dictates on /ideas is saved raw and Claude atento organizes it with
+        `ideas.py organize`. The card says «Ordenar 1 idea» (never the person's words as the task) and a good run of an
+        idea sends no «listo para revisar» notification: the page shows it organized by itself."""
+        self.switch(True)
+        self.start_with_reloop()
+        status, idea = self.server.request("POST", "/api/ideas", {"raw": "un reel de los errores de luz"})
+        self.assertEqual(status, 200, idea)
+        run = wait_for(lambda: (self.runs(finished_only=True) or [None])[0], JOB_WITHIN_SECONDS,
+                       "ERROR: guardar una idea cruda en /ideas no abrió a Claude. POR QUÉ: Claude atento la tiene que "
+                       "ordenar. CÓMO: seguí POST /api/ideas → notifyWatch (kind idea) → /api/watch/listen → watcher.handle_job.")
+        # only ASCII pieces: the fake Claude reads its stdin with the system's encoding
+        self.assertIn("- Ordenar ideas: 1 idea sin ordenar en la p", run["prompt"])
+        self.assertIn('Ideas ("un reel de los errores de luz").', run["prompt"])
+        self.assertIn("python ideas.py list --unorganized", run["prompt"])
+        self.assertIn("ideas.py organize", run["prompt"])
+        progress = wait_for(lambda: self.finished_progress(True), 20, "ERROR: la tarjeta no muestra el fin del trabajo.")
+        self.assertEqual(progress["task"], "Ordenar 1 idea", "ERROR: la tarjeta de Claude atento no dice qué hace con las "
+                         "ideas. CÓMO: watcher.task_title con RX_IDEAS.")
+        self.wait_until_listened()   # the batch closes on the next poll: that is when a notification would go out
+        log_path = os.path.join(self.state_dir, "ayudante.log")
+        with open(log_path, encoding="utf-8", errors="replace") as log:
+            self.assertNotIn("listo para revisar", log.read(), "ERROR: ordenar una idea avisó «listo para revisar». POR QUÉ: "
+                             "no hay ningún video para revisar. CÓMO: watcher.notify_batch con tipo «ideas».")
+
+
 class OneAtATimeTests(ClaudeAtentoCase):
     def test_one_watcher_per_computer_and_one_claude_at_a_time(self):
         self.switch(True)

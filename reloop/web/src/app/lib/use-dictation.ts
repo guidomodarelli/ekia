@@ -2,7 +2,7 @@
  * The dictation (dictation.ts) inside a React component: one per component, its state (`recording`, `hint`) re-renders
  * the component when it changes, and it stops (and stops listening to ⌃) when the component leaves.
  */
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   createDictation,
   listenToControlKey,
@@ -42,4 +42,40 @@ export function useDictation(options: DictationOptions, controlKey = false): Dic
     };
   }, [dictation, controlKey]);
   return { recording, hint, toggle: dictation.toggle, stop: dictation.stop };
+}
+
+/** What the notice above a dictated box says while the dictation listens (or ⌃ is held), transcribes and after it. */
+export interface DictationNotices {
+  listening: string;
+  /** While ⌃ Control is held (by default, the `listening` one). */
+  holding?: string;
+  transcribing: string;
+  /** Once the text is in the box: what to do with it. */
+  review: string;
+}
+
+/**
+ * Keeps the notice above a dictated box following what the dictation really does (without a microphone it never
+ * starts, so nothing is said): listening, transcribing and, when it ends, the review one if the box has text (or none).
+ *
+ * @param hint the dictation's {@link DictationState.hint}.
+ * @param notices the texts.
+ * @param hasText whether the box has text now.
+ * @param onNotice shows the notice ("" hides it).
+ */
+export function useDictationNotice(
+  hint: DictationHint,
+  notices: DictationNotices,
+  hasText: () => boolean,
+  onNotice: (text: string) => void,
+): void {
+  const previousHint = useRef<DictationHint>(null);
+  useEffect(() => {
+    const previous = previousHint.current;
+    previousHint.current = hint;
+    if (hint === "holding") onNotice(notices.holding ?? notices.listening);
+    else if (hint === "listening") onNotice(notices.listening);
+    else if (hint === "transcribing") onNotice(notices.transcribing);
+    else if (previous) onNotice(hasText() ? notices.review : "");
+  }, [hint, notices, hasText, onNotice]);
 }

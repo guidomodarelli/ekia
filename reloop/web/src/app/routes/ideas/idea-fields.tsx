@@ -1,6 +1,7 @@
 /**
- * The boxes of an idea, the same for writing a new one and for editing one: the title (one line), the text (grows with
- * what is written, optional) and the tags (separated by commas, optional). The text box can also be dictated.
+ * The boxes to edit an idea by hand: the title (one line), the text (grows with what is written, optional) and the tags
+ * (separated by commas, optional). The text box can also be dictated. A new idea is written in one box instead
+ * (`new-idea-box.tsx`), and Claude atento organizes it.
  */
 import { useRef, type ReactNode } from "react";
 import { Mic, Square } from "lucide-react";
@@ -9,8 +10,8 @@ import { AutoGrowTextarea, TextInput } from "../../../ui/fields.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { useDictation } from "../../lib/use-dictation.ts";
-import type { IdeaDraft } from "../../api/queries/ideas.ts";
-import { parseTags, tagsText } from "./ideas-model.ts";
+import type { Idea, IdeaDraft } from "../../api/queries/ideas.ts";
+import { isRawIdea, parseTags, tagsText } from "./ideas-model.ts";
 
 /** How long a dictation notice (no microphone, not understood) stays. */
 const DICTATION_TOAST_MS = 6000;
@@ -22,12 +23,13 @@ export interface IdeaFieldsValue {
   tags: string;
 }
 
-export const EMPTY_IDEA_FIELDS: IdeaFieldsValue = { title: "", body: "", tags: "" };
-
-/** The boxes of a saved idea. */
-export const fieldsOf = (idea: { title: string; body: string; tags: readonly string[] }): IdeaFieldsValue => ({
+/**
+ * The boxes of a saved idea. A raw one (Claude atento did not organize it yet) starts with what the person said as its
+ * text: giving it a title by hand organizes it.
+ */
+export const fieldsOf = (idea: Idea): IdeaFieldsValue => ({
   title: idea.title,
-  body: idea.body,
+  body: isRawIdea(idea) ? idea.raw : idea.body,
   tags: tagsText(idea.tags),
 });
 

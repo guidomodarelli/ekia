@@ -1,8 +1,9 @@
 /**
  * Ideas (`/ideas`): where the person keeps the ideas they tell Claude (content, videos, audience) or write here, to come
- * back to them. Above, the boxes to write one; below, the list as rows, the ones to do first (the done and discarded ones
- * have their own filter, so they never hide the new ones). Claude saves ideas with `tools/ideas.py`: they show up here
- * when the person comes back to the tab.
+ * back to them. Above, one box to write or dictate one (⌃ Control); below, the list as rows, the ones to do first (the
+ * done and discarded ones have their own filter, so they never hide the new ones). What the box saves is raw: Claude
+ * atento organizes it (`tools/ideas.py organize`) and, while some idea is raw, the page asks Reloop again every few
+ * seconds, so it shows up organized by itself. Ideas Claude saves show up when the person comes back to the tab.
  *
  * The status and deleting change the list at once and go back if Reloop refuses; a new idea and an edit wait for Reloop
  * (it cleans the texts), with the button saying so.
@@ -10,7 +11,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lightbulb } from "lucide-react";
-import { Button } from "../../../ui/button.tsx";
 import { useConfirm } from "../../../ui/confirm-dialog.tsx";
 import { EmptyState } from "../../../ui/empty-state.tsx";
 import { Skeleton } from "../../../ui/skeleton.tsx";
@@ -19,12 +19,23 @@ import { notify } from "../../../ui/toaster.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { ideaKeys, ideaListQuery, type Idea, type IdeaChanges, type IdeaDraft } from "../../api/queries/ideas.ts";
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
+import { useAttentiveResponse } from "../../components/claude-attentive-dock.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
-import { EMPTY_IDEA_FIELDS, IdeaFields, draftOf, type IdeaFieldsValue } from "./idea-fields.tsx";
 import { IdeaRow } from "./idea-row.tsx";
-import { IDEA_FILTERS, countInFilter, ideasInFilter, type IdeaFilter } from "./ideas-model.ts";
+import {
+  IDEA_FILTERS,
+  countInFilter,
+  hasRawIdeas,
+  ideaName,
+  ideasInFilter,
+  rawIdeaMark,
+  type IdeaFilter,
+} from "./ideas-model.ts";
+import { NewIdeaBox } from "./new-idea-box.tsx";
 
 const PAGE_TITLE = "Ideas | Reloop";
+/** How often the list is asked again while some idea waits for Claude atento. */
+const RAW_IDEAS_POLL_MS = 3000;
 /** What the list says when the filter has none (and there are ideas in others). */
 const EMPTY_FILTER_TEXT: Record<IdeaFilter, string> = {
   active: "No te queda ninguna por hacer: mirá las hechas o anotá una nueva.",
@@ -50,8 +61,12 @@ export function IdeasPage() {
   const confirm = useConfirm();
   const [filter, setFilter] = useState<IdeaFilter>("active");
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [newFields, setNewFields] = useState<IdeaFieldsValue>(EMPTY_IDEA_FIELDS);
-  const list = useQuery(ideaListQuery(api));
+  const [newIdea, setNewIdea] = useState("");
+  const list = useQuery({
+    ...ideaListQuery(api),
+    refetchInterval: (query) => (hasRawIdeas(query.state.data ?? []) ? RAW_IDEAS_POLL_MS : false),
+  });
+  const rawMark = rawIdeaMark(useAttentiveResponse());
 
   useEffect(() => {
     document.title = PAGE_TITLE;
@@ -69,10 +84,10 @@ export function IdeasPage() {
 
   const create = useMutation({
     mutationKey: ["ideas", "create"],
-    mutationFn: (draft: IdeaDraft) => api.call(api.rpc.api.ideas.$post({ json: draft })),
+    mutationFn: (raw: string) => api.call(api.rpc.api.ideas.$post({ json: { raw } })),
     onSuccess: (idea) => {
       setIdeas((ideas) => [idea, ...ideas.filter((one) => one.id !== idea.id)]);
-      setNewFields(EMPTY_IDEA_FIELDS);
+      setNewIdea("");
       if (filter !== "active" && filter !== "all") setFilter("active");
     },
     onError: (error) => notify.error(`No se pudo guardar la idea: ${reasonForPerson(error)}`),
@@ -131,14 +146,13 @@ export function IdeasPage() {
 
   async function deleteIdea(idea: Idea): Promise<void> {
     const confirmed = await confirm({
-      title: `¿Borrar «${idea.title}»?`,
+      title: `¿Borrar «${ideaName(idea)}»?`,
       description: "Se borra del todo: no va a una papelera.",
       confirmLabel: "Borrar",
     });
     if (confirmed) remove.mutate(idea.id);
   }
 
-  const newDraft = draftOf(newFields);
   const ideas = list.data ?? [];
   const shown = ideasInFilter(ideas, filter);
 
@@ -150,26 +164,16 @@ export function IdeasPage() {
       <main className="mx-auto flex min-h-[calc(100svh-61px)] max-w-[760px] flex-col px-4 pt-[30px] pb-16 sm:px-6 sm:pt-11">
         <h1 className="mt-1 font-serif text-[40px] leading-none tracking-[-0.01em] sm:text-5xl">Tus ideas</h1>
         <p className="mt-2.5 text-[15px] leading-[1.55] text-muted-foreground">
-          Anotá acá lo que se te ocurre para tu contenido, tus videos o tu público, o contáselo a Claude y pedile que la
-          guarde. Quedan todas juntas para cuando quieras grabar.
+          Escribí o dictá lo que se te ocurre para tu contenido, tus videos o tu público, tal como te sale. Claude
+          atento la ordena: le pone un título, la cuenta con más detalle y le suma etiquetas.
         </p>
 
-        <form
-          aria-label="Nueva idea"
-          className="mt-8"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (newDraft.title && !create.isPending) create.mutate(newDraft);
-          }}
-        >
-          <IdeaFields value={newFields} onChange={setNewFields} disabled={create.isPending}>
-            <div className="flex justify-end">
-              <Button type="submit" disabled={!newDraft.title || create.isPending}>
-                {create.isPending ? "Guardando…" : "Guardar idea"}
-              </Button>
-            </div>
-          </IdeaFields>
-        </form>
+        <NewIdeaBox
+          value={newIdea}
+          onChange={setNewIdea}
+          saving={create.isPending}
+          onSave={() => create.mutate(newIdea)}
+        />
 
         <section aria-label="Tus ideas" className="mt-10">
           {/* a failed refetch keeps the last list on screen, under the notice */}
@@ -191,7 +195,7 @@ export function IdeasPage() {
             )
           ) : !ideas.length ? (
             <EmptyState title="Todavía no anotaste ideas" icon={<Lightbulb />} className="mx-auto max-w-[360px] py-6">
-              Escribí la primera arriba, o contásela a Claude y pedile «guardá esta idea».
+              Escribí o dictá la primera arriba, o contásela a Claude y pedile «guardá esta idea».
             </EmptyState>
           ) : (
             <>
@@ -216,6 +220,7 @@ export function IdeasPage() {
                     <IdeaRow
                       key={idea.id}
                       idea={idea}
+                      rawMark={rawMark}
                       editing={editingId === idea.id}
                       onEdit={() => setEditingId(idea.id)}
                       onCancelEdit={() => setEditingId(null)}

@@ -2,6 +2,10 @@
  * Ideas: what the person tells Claude (content, videos, audience) or writes on the page, to keep for later. All of them
  * live in one document of the bucket ({@link IDEAS_KEY}), newest first when listed. Texts are plain text (the page shows
  * them as text, never as HTML). Instants in ISO UTC with `Z`.
+ *
+ * An idea is born in one of two ways: organized (a title, from Claude with `ideas.py add`), or raw (what the person
+ * wrote or dictated on the page, in `raw`, with no title yet and `organizedAt` null). Claude atento organizes the raw
+ * ones (`ideas.py organize`: title, detail and tags); `raw` stays as the person said it.
  */
 import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
@@ -15,6 +19,8 @@ export const MAX_TITLE_LENGTH = 160;
 export const MAX_BODY_LENGTH = 20_000;
 export const MAX_TAGS = 12;
 export const MAX_TAG_LENGTH = 40;
+/** What the person says of an idea before Claude organizes it, at most (the same as the text). */
+export const MAX_RAW_LENGTH = MAX_BODY_LENGTH;
 const IDEA_ID = /^[a-f0-9]{12}$/;
 
 /** An idea, as it is saved and as the API answers it. */
@@ -24,11 +30,15 @@ export interface Idea {
   body: string;
   tags: string[];
   status: IdeaStatus;
+  /** What the person wrote or dictated on the page, as they said it ("" when it came organized). */
+  raw: string;
+  /** When it got its title (by Claude or by hand); null while it is raw, waiting for Claude atento. */
+  organizedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
-/** What `POST /api/ideas` takes: only the title is required. */
+/** An organized idea for `POST /api/ideas` (Claude with `ideas.py add`): only the title is required. */
 export interface IdeaDraft {
   title: string;
   body?: string;
@@ -36,13 +46,25 @@ export interface IdeaDraft {
   status?: IdeaStatus;
 }
 
-/** What `PATCH /api/ideas/:id` takes: at least one field. */
+/** A raw idea for `POST /api/ideas` (the page): what the person said, for Claude atento to organize. */
+export interface RawIdeaDraft {
+  raw: string;
+}
+
+/** What `PATCH /api/ideas/:id` takes: at least one field. A title on a raw idea organizes it. */
 export type IdeaChanges = Partial<IdeaDraft>;
+
+/** What `POST /api/ideas/:id/organize` takes (Claude with `ideas.py organize`). */
+export type IdeaOrganization = Omit<IdeaDraft, "status">;
 
 export const MISSING_IDEA = "Esa idea no existe (¿la borraste?)";
 const MISSING_TITLE = "A la idea le falta el título (title): una frase corta que la nombre.";
 const NOT_AN_OBJECT = 'Mandá la idea como un objeto JSON: {"title": "…"}.';
 const NOTHING_TO_CHANGE = "No mandaste nada para cambiar: van title, body, tags o status.";
+const EMPTY_RAW = "La idea está vacía: escribí o dictá lo que se te ocurrió (raw).";
+const RAW_OR_TITLE =
+  "Mandá title (una idea ya ordenada) o raw (lo que dijo la persona, para que Claude la ordene), no los dos.";
+export const ALREADY_ORGANIZED = "Esa idea ya está ordenada: cambiala con ideas.py edit.";
 const TAGS_NOT_A_LIST = 'Las etiquetas (tags) van como una lista de textos: ["público", "reels"].';
 
 /** True for an idea id (12 hex). */
@@ -71,6 +93,14 @@ function cleanBody(sent: unknown): string {
   return body;
 }
 
+function cleanRaw(sent: unknown): string {
+  const raw = typeof sent === "string" ? sent.replace(/\r\n/g, "\n").trim() : "";
+  if (!raw) fail(400, EMPTY_RAW);
+  if (raw.length > MAX_RAW_LENGTH)
+    fail(400, `La idea tiene ${raw.length} caracteres y van hasta ${MAX_RAW_LENGTH}: partila en dos.`);
+  return raw;
+}
+
 function cleanTags(sent: unknown): string[] {
   if (sent === undefined || sent === null) return [];
   if (!Array.isArray(sent) || sent.some((tag) => typeof tag !== "string")) fail(400, TAGS_NOT_A_LIST);
@@ -94,22 +124,49 @@ function sentObject(body: unknown): Record<string, unknown> {
 }
 
 /**
- * A new idea from what came.
+ * A new idea from what came: raw (`raw`, from the page) or organized (`title`, from `ideas.py add`).
  *
  * @param body what the page or `ideas.py` sent.
  * @param now the instant, in ISO UTC.
- * @returns the idea, with its id and its defaults (no text, no tags, `new`).
+ * @returns the idea, with its id and its defaults (no text, no tags, `new`); a raw one has no title and `organizedAt`
+ *   null.
  * @throws an ApiFailure 400 that says what is wrong.
  */
 export function newIdea(body: unknown, now: string): Idea {
   const sent = sentObject(body);
+  const base = { id: newIdeaId(), status: cleanStatus(sent.status), createdAt: now, updatedAt: now };
+  if (Object.hasOwn(sent, "raw")) {
+    if (Object.hasOwn(sent, "title")) fail(400, RAW_OR_TITLE);
+    return { ...base, title: "", body: "", tags: [], raw: cleanRaw(sent.raw), organizedAt: null };
+  }
   return {
-    id: newIdeaId(),
+    ...base,
     title: cleanTitle(sent.title),
     body: cleanBody(sent.body),
     tags: cleanTags(sent.tags),
-    status: cleanStatus(sent.status),
-    createdAt: now,
+    raw: "",
+    organizedAt: now,
+  };
+}
+
+/** True while the idea waits for Claude atento to organize it. */
+export const isRawIdea = (idea: Idea) => idea.organizedAt === null;
+
+/**
+ * The raw idea with the title, detail and tags Claude wrote.
+ *
+ * @throws an ApiFailure 409 when it was already organized (another run of Claude, or the person by hand), 400 for a
+ *   wrong field.
+ */
+export function organizedIdea(idea: Idea, body: unknown, now: string): Idea {
+  const sent = sentObject(body);
+  if (!isRawIdea(idea)) fail(409, ALREADY_ORGANIZED);
+  return {
+    ...idea,
+    title: cleanTitle(sent.title),
+    body: cleanBody(sent.body),
+    tags: cleanTags(sent.tags),
+    organizedAt: now,
     updatedAt: now,
   };
 }
@@ -129,6 +186,8 @@ export function editedIdea(idea: Idea, body: unknown, now: string): Idea {
     ...(Object.hasOwn(sent, "body") ? { body: cleanBody(sent.body) } : {}),
     ...(Object.hasOwn(sent, "tags") ? { tags: cleanTags(sent.tags) } : {}),
     ...(Object.hasOwn(sent, "status") ? { status: cleanStatus(sent.status) } : {}),
+    // a title given by hand organizes a raw idea (Claude atento leaves it alone)
+    ...(Object.hasOwn(sent, "title") && isRawIdea(idea) ? { organizedAt: now } : {}),
     updatedAt: now,
   };
 }

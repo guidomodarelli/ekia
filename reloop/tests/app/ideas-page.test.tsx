@@ -27,10 +27,15 @@ const stored = (id: string, extra: Partial<Idea>): Idea => ({
   body: "",
   tags: [],
   status: "new",
+  raw: "",
+  organizedAt: "2026-11-30T12:00:00.000Z",
   createdAt: "2026-11-30T12:00:00.000Z",
   updatedAt: "2026-11-30T12:00:00.000Z",
   ...extra,
 });
+/** What the page saves: what the person said, with no title until Claude atento organizes it. */
+const raw = (id: string, said: string, extra: Partial<Idea> = {}): Idea =>
+  stored(id, { title: "", raw: said, organizedAt: null, ...extra });
 
 function startingIdeas(): Idea[] {
   return [
@@ -64,12 +69,12 @@ function ideasRoutes(ideas: Map<string, Idea>): FakeRoutes {
     "POST /api/ideas": (request: FakeRequest) => {
       created++;
       const sent = request.json as Partial<Idea>;
-      const idea = stored(`d${String(created).padStart(11, "0")}`, {
-        title: sent.title ?? "",
-        body: sent.body ?? "",
-        tags: sent.tags ?? [],
-        createdAt: "2026-12-01T09:00:00.000Z",
-      });
+      const id = `d${String(created).padStart(11, "0")}`;
+      const createdAt = "2026-12-01T09:00:00.000Z";
+      const idea =
+        sent.raw !== undefined
+          ? raw(id, sent.raw.trim(), { createdAt })
+          : stored(id, { title: sent.title ?? "", body: sent.body ?? "", tags: sent.tags ?? [], createdAt });
       ideas.set(idea.id, idea);
       return { status: 200, body: idea };
     },
@@ -164,48 +169,116 @@ describe("the ideas page", () => {
     expect(screen.queryByRole("listitem", { name: "Errores al grabar con el celu" })).toBeNull();
   });
 
-  it("saves an idea written by hand and shows it first", async () => {
+  it("saves what the person wrote in the one box, as it is, and shows it first marked «Sin ordenar»", async () => {
     mountAt("/ideas", reloop.baseUrl);
     await screen.findByRole("listitem", { name: "Errores al grabar con el celu" });
-    const save = screen.getByRole("button", { name: "Guardar idea" });
-    expect((save as HTMLButtonElement).disabled).toBe(true);
+    const form = screen.getByRole("form", { name: "Nueva idea" });
+    expect(
+      within(form)
+        .getAllByRole("textbox")
+        .map((box) => box.getAttribute("aria-label")),
+    ).toEqual(["Tu idea"]);
+    const save = within(form).getByRole("button", { name: "Guardar idea" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    const box = within(form).getByRole("textbox", { name: "Tu idea" }) as HTMLTextAreaElement;
 
-    fireEvent.change(screen.getByRole("textbox", { name: "Título de la idea" }), {
-      target: { value: "Video de antes y después" },
-    });
-    fireEvent.change(screen.getByRole("textbox", { name: "Texto de la idea" }), {
-      target: { value: "Con un cliente real" },
-    });
-    fireEvent.change(screen.getByRole("textbox", { name: "Etiquetas" }), { target: { value: "clientes, reels" } });
-    fireEvent.click(save);
+    fireEvent.change(box, { target: { value: "un video de antes y después\ncon un cliente real" } });
+    // Shift+Enter adds a line: it does not save
+    fireEvent.keyDown(box, { key: "Enter", shiftKey: true });
+    expect(requestsTo(reloop, "POST", "/api/ideas")).toEqual([]);
+    fireEvent.keyDown(box, { key: "Enter" });
 
-    expect(await screen.findByRole("listitem", { name: "Video de antes y después" })).toBeTruthy();
-    expect(requestsTo(reloop, "POST", "/api/ideas")[0]?.json).toEqual({
-      title: "Video de antes y después",
-      body: "Con un cliente real",
-      tags: ["clientes", "reels"],
-    });
-    expect(rowTitles()[0]).toBe("Video de antes y después");
-    expect((screen.getByRole("textbox", { name: "Título de la idea" }) as HTMLInputElement).value).toBe("");
+    const row = await screen.findByRole("listitem", { name: /un video de antes y después/ });
+    expect(requestsTo(reloop, "POST", "/api/ideas").map((request) => request.json)).toEqual([
+      { raw: "un video de antes y después\ncon un cliente real" },
+    ]);
+    expect(within(row).getByText(/con un cliente real/)).toBeTruthy();
+    expect(within(row).getByText("Sin ordenar")).toBeTruthy();
+    expect(within(ideaList()).getAllByRole("listitem")[0]).toBe(row);
+    expect(box.value).toBe("");
   });
 
-  it("dictates the idea's text into its box", async () => {
+  it("saves with the button too, and keeps what was written when Reloop refuses", async () => {
+    reloop.routes["POST /api/ideas"] = { status: 500, body: { error: "No pude guardar" } };
+    mountAt("/ideas", reloop.baseUrl);
+    const form = await screen.findByRole("form", { name: "Nueva idea" });
+    const box = within(form).getByRole("textbox", { name: "Tu idea" }) as HTMLTextAreaElement;
+
+    fireEvent.change(box, { target: { value: "una idea que no se pierde" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Guardar idea" }));
+
+    expect(await screen.findByText(/No se pudo guardar la idea: No pude guardar/)).toBeTruthy();
+    expect(box.value).toBe("una idea que no se pierde");
+  });
+
+  it("dictates into the box while ⌃ Control is used, and says what the dictation is doing", async () => {
     const microphone = installFakeMicrophone();
     try {
       mountAt("/ideas", reloop.baseUrl);
       const form = await screen.findByRole("form", { name: "Nueva idea" });
 
-      fireEvent.click(within(form).getByRole("button", { name: "Dictar el texto" }));
+      fireEvent.keyDown(document, { key: "Control" });
+      fireEvent.keyUp(document, { key: "Control" });
       await waitFor(() => expect(microphone.recognitions.length).toBe(1));
+      expect(within(form).getByRole("status").textContent).toBe("Contá tu idea. Cuando termines, tocá el cuadrado.");
       act(() => microphone.recognitions[0]!.hear("Un reel con tres errores de luz"));
-      fireEvent.click(within(form).getByRole("button", { name: "Terminar de dictar" }));
+      fireEvent.keyDown(document, { key: "Control" });
+      fireEvent.keyUp(document, { key: "Control" });
 
-      const box = within(form).getByRole("textbox", { name: "Texto de la idea" }) as HTMLTextAreaElement;
+      const box = within(form).getByRole("textbox", { name: "Tu idea" }) as HTMLTextAreaElement;
       await waitFor(() => expect(box.value).toBe("Un reel con tres errores de luz"));
+      await waitFor(() =>
+        expect(within(form).getByRole("status").textContent).toBe(
+          "Revisá la idea y guardala: Claude le pone título y etiquetas.",
+        ),
+      );
     } finally {
       microphone.uninstall();
     }
   });
+
+  it("dictates with the microphone button (the phone)", async () => {
+    const microphone = installFakeMicrophone();
+    try {
+      mountAt("/ideas", reloop.baseUrl);
+      const form = await screen.findByRole("form", { name: "Nueva idea" });
+
+      fireEvent.click(within(form).getByRole("button", { name: "Dictar la idea" }));
+      await waitFor(() => expect(microphone.recognitions.length).toBe(1));
+      act(() => microphone.recognitions[0]!.hear("Carrusel de precios"));
+      fireEvent.click(within(form).getByRole("button", { name: "Terminar de dictar" }));
+
+      const box = within(form).getByRole("textbox", { name: "Tu idea" }) as HTMLTextAreaElement;
+      await waitFor(() => expect(box.value).toBe("Carrusel de precios"));
+    } finally {
+      microphone.uninstall();
+    }
+  });
+
+  it("marks a raw idea «Ordenando…» while Claude atento listens, and shows it organized by itself", async () => {
+    ideas.set("eeeeeeeeeeee", raw("eeeeeeeeeeee", "bueno, una idea: reel de errores de luz, no sé si con un cliente"));
+    reloop.routes["GET /api/watch"] = {
+      status: 200,
+      body: { enabled: true, listening: true, claude: "ready", videos: {} },
+    };
+    mountAt("/ideas", reloop.baseUrl);
+    const row = await screen.findByRole("listitem", { name: /bueno, una idea: reel de errores de luz/ });
+    expect(await within(row).findByText("Ordenando…")).toBeTruthy();
+
+    // Claude organizes it (ideas.py organize): the page sees it without reloading
+    ideas.set("eeeeeeeeeeee", {
+      ...ideas.get("eeeeeeeeeeee")!,
+      title: "Reel de errores de luz",
+      body: "Los errores de luz más comunes. Duda: ¿con un cliente?",
+      tags: ["reels"],
+      organizedAt: "2026-11-30T16:00:00.000Z",
+    });
+    const organized = await screen.findByRole("listitem", { name: "Reel de errores de luz" }, { timeout: 8000 });
+    expect(within(organized).queryByText("Ordenando…")).toBeNull();
+    expect(within(organized).getByText("Los errores de luz más comunes. Duda: ¿con un cliente?")).toBeTruthy();
+    // what the person said stays, folded under the detail
+    expect(within(organized).getByText("Lo que dijiste")).toBeTruthy();
+  }, 15_000);
 
   it("changes an idea's status at once, and puts it back when Reloop refuses", async () => {
     mountAt("/ideas", reloop.baseUrl);

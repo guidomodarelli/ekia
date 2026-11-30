@@ -50,15 +50,15 @@ demás se agrupa con espacio, títulos y líneas finas.
 
 ## La app (`app/`)
 
-| Carpeta / archivo  | Qué va                                                                                                                                                                                                                                                                                     |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `main.tsx`         | La entrada: importa `ui/theme.css` y monta `ReloopApp` con el historial del navegador.                                                                                                                                                                                                     |
-| `reloop-app.tsx`   | Query, el cliente de la API y el router, en ese orden.                                                                                                                                                                                                                                     |
-| `router.tsx`       | El árbol de rutas y el límite de error por defecto. Cada página suma su ruta acá.                                                                                                                                                                                                          |
-| `routes/<página>/` | Una carpeta por página: `*-routes.tsx` con `createRoute`, sus componentes y su lógica pura.                                                                                                                                                                                                |
-| `components/`      | Lo de la app que comparten las páginas: `AppLayout`, `ApiErrorNotice`, `NotFoundPage`, `AppSidebar`, `SidebarLayout`, `ClaudeAttentiveProvider` (`useAttentiveResponse`, `useAttentiveStore`), `useProjectDialogs` y los íconos de Reloop (`icons.tsx`; los genéricos, de `lucide-react`). |
-| `api/`             | `api-client.ts` (la única forma de llamar a `/api/*`, sin React), `api-messages.ts`, `query-client.ts`, `api-context.tsx` (`useApi()`) y `queries/` (un `queryOptions` por recurso).                                                                                                       |
-| `lib/`             | Lo que usan varias páginas y no es un componente: `dictation.ts` con `use-dictation.ts`, `share.ts`, `load-classic-script.ts`, `video-upload.ts` (subir un video: el grabador y los crudos de un proyecto) y `raw-videos.ts`.                                                              |
+| Carpeta / archivo  | Qué va                                                                                                                                                                                                                                                                                                                           |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main.tsx`         | La entrada: importa `ui/theme.css` y monta `ReloopApp` con el historial del navegador.                                                                                                                                                                                                                                           |
+| `reloop-app.tsx`   | Query, el cliente de la API y el router, en ese orden.                                                                                                                                                                                                                                                                           |
+| `router.tsx`       | El árbol de rutas y el límite de error por defecto. Cada página suma su ruta acá.                                                                                                                                                                                                                                                |
+| `routes/<página>/` | Una carpeta por página: `*-routes.tsx` con `createRoute`, sus componentes y su lógica pura.                                                                                                                                                                                                                                      |
+| `components/`      | Lo de la app que comparten las páginas: `AppLayout`, `ApiErrorNotice`, `NotFoundPage`, `AppSidebar`, `SidebarLayout`, `ClaudeAttentiveProvider` (`useAttentiveResponse`, `useAttentiveStore`), `useProjectDialogs` y los íconos de Reloop (`icons.tsx`; los genéricos, de `lucide-react`).                                       |
+| `api/`             | `api-client.ts` (la única forma de llamar a `/api/*`, sin React), `api-messages.ts`, `query-client.ts`, `api-context.tsx` (`useApi()`) y `queries/` (un `queryOptions` por recurso).                                                                                                                                             |
+| `lib/`             | Lo que usan varias páginas y no es un componente: `dictation.ts` con `use-dictation.ts` (`useDictation` y `useDictationNotice`, el aviso de qué hace el dictado), `device.ts` (`IS_PHONE`), `share.ts`, `load-classic-script.ts`, `video-upload.ts` (subir un video: el grabador y los crudos de un proyecto) y `raw-videos.ts`. |
 
 Convenciones:
 
@@ -101,6 +101,10 @@ Convenciones:
 - **Links**: `<Link to>` entre rutas de la app; un botón con forma de link es `<Button asChild><Link …/></Button>`.
 - **Claude atento**: lo pone `AppLayout`. Para leer qué hace Claude con un video, `useAttentiveResponse()` (la misma
   respuesta de `GET /api/watch` que el botón flotante) y, después de un cambio, `useAttentiveStore().refresh()`.
+- **Ideas** (`routes/ideas/`): un solo cuadro (`new-idea-box.tsx`) para escribir o dictar (⌃ Control en la compu, el
+  micrófono en el celu); se guarda crudo (`raw`, sin título, `organizedAt` null) y lo ordena Claude atento con
+  `tools/ideas.py organize`. Mientras haya una sin ordenar, la lista se vuelve a pedir cada 3 s y la fila dice
+  «Ordenando…» (Claude atento puede trabajar) o «Sin ordenar».
 - **Confirmar**: `const confirm = useConfirm(); if (!(await confirm({ title, confirmLabel }))) return;`.
 - **Avisos**: `notify.info("Fijado arriba")`, `notify.undoable("Video en la papelera", deshacer)`, `notify.error(…)`.
 - **Varias URLs, un marco**: una página con subrutas (Lite: `/lite`, `/lite/guiones`, `/lite/v/$id`, `/lite/g/$id`) las
