@@ -22,6 +22,7 @@ import { REDUCED_MOTION_QUERY, mediaMatches } from "../../video/model/media-quer
 import type { CameraStage } from "./camera-stage.ts";
 import { cameraSteps, firstStepOf, highlightFragment, type CameraLine } from "./camera-steps.ts";
 import { loadCameraStage } from "./load-camera-stage.ts";
+import { MannequinModelError } from "./mannequin-model-error.ts";
 import { poseAt } from "./shot-plan.ts";
 import { shotDetails, shotInstruction } from "./shot-words.ts";
 import { createShotPlayer } from "./shot-player.ts";
@@ -43,8 +44,11 @@ const WHIP_BLUR_PIXELS = 6;
 const CAPTION = "mb-1.5 text-xs font-medium text-muted-foreground max-md:sr-only";
 const ZOOMS_IN_THE_EDIT = new Set(["acercamiento", "alejamiento"]);
 
-/** Whether the 3D is starting, drawing or could not start (with why, for the console). */
-type StageStatus = "loading" | "ready" | "failed";
+/**
+ * Whether the 3D is starting, drawing, could not start or draw (WebGL or Three.js), or started without the mannequin's
+ * model (with why, for the person; the console gets the details).
+ */
+type StageStatus = { kind: "loading" } | { kind: "ready" } | { kind: "failed" } | { kind: "no-model"; reason: string };
 
 /**
  * The viewer.
@@ -76,7 +80,7 @@ export function CameraViewer({
   );
   const view = useSyncExternalStore(player.subscribe, player.view, player.view);
   const [webgl] = useState(hasWebGL);
-  const [stageStatus, setStageStatus] = useState<StageStatus>("loading");
+  const [stageStatus, setStageStatus] = useState<StageStatus>({ kind: "loading" });
   const [shownView, setShownView] = useState<ViewName>("set");
   const [progress, setProgress] = useState(0);
   const setCanvas = useRef<HTMLCanvasElement>(null);
@@ -123,7 +127,7 @@ export function CameraViewer({
             console.error(`camera-viewer:draw no se pudo dibujar la toma ${index + 1} (${step.label})`, drawError);
             stage.dispose();
             stage = null;
-            setStageStatus("failed");
+            setStageStatus({ kind: "failed" });
           }
         }
       }
@@ -132,16 +136,21 @@ export function CameraViewer({
     animation = requestAnimationFrame(draw);
     if (webgl)
       loadCameraStage()
-        .then(({ createCameraStage, paletteFrom }) => {
+        .then(({ createCameraStage, paletteFrom, mannequinModel }) => {
           const set = setCanvas.current;
           const phone = phoneCanvas.current;
           if (closed || !set || !phone) return;
-          stage = createCameraStage({ set, phone }, paletteFrom(set));
-          setStageStatus("ready");
+          stage = createCameraStage({ set, phone }, paletteFrom(set), mannequinModel);
+          setStageStatus({ kind: "ready" });
         })
         .catch((stageError: unknown) => {
+          if (stageError instanceof MannequinModelError) {
+            console.error(`camera-viewer:start no se pudo cargar el maniquí: ${stageError.message}`, stageError);
+            if (!closed) setStageStatus({ kind: "no-model", reason: stageError.userMessage });
+            return;
+          }
           console.error("camera-viewer:start no arrancó el 3D del visor de cámara (Three.js o WebGL)", stageError);
-          if (!closed) setStageStatus("failed");
+          if (!closed) setStageStatus({ kind: "failed" });
         });
     return () => {
       closed = true;
@@ -153,7 +162,7 @@ export function CameraViewer({
 
   const step = steps[view.step];
   if (!step) return null;
-  const showsThreeD = webgl && stageStatus !== "failed";
+  const showsThreeD = webgl && (stageStatus.kind === "loading" || stageStatus.kind === "ready");
   const marked = step.said === step.lineText ? null : highlightFragment(step.lineText, step.said);
   const details = shotDetails(step.plan.shot);
 
@@ -222,7 +231,7 @@ export function CameraViewer({
                   className="block min-h-0 w-full flex-1 touch-none rounded-md border border-border"
                   aria-label="El set desde afuera: tocá y arrastrá para girarlo"
                 />
-                {stageStatus === "loading" ? (
+                {stageStatus.kind === "loading" ? (
                   <span className="absolute inset-0 grid place-items-center text-sm text-muted-foreground">
                     <span className="inline-flex items-center gap-2">
                       <Spinner /> Armando el set…
@@ -259,6 +268,11 @@ export function CameraViewer({
                 </div>
               </figure>
             </>
+          ) : stageStatus.kind === "no-model" ? (
+            <Notice tone="error" title="No se pudo cargar el maniquí de la simulación en 3D." className="self-start">
+              {stageStatus.reason} Abajo tenés cómo grabar cada toma. Recargá la página para probar de nuevo; si sigue,
+              compilá Reloop otra vez (python tools/reloop.py build).
+            </Notice>
           ) : (
             <Notice
               title="Este navegador no puede mostrar la simulación en 3D (le falta WebGL)."

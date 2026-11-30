@@ -3,7 +3,10 @@
  * The upload (start, multipart, thumbnail), the files (`/raw`, `/cam`, `/thumb`, with ranges) and the pages: the app's
  * shell with each route's `<head>` (the link preview of `/v/<id>`) and the 404 page for the rest.
  */
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { MANNEQUIN_MODEL_PATH } from "../../web/src/app/routes/preproduction/camera/mannequin-model.ts";
+import { MANNEQUIN_MODEL_FILE } from "../app/mannequin-model-file.ts";
 import { addVideo, startTestServer, type TestServer } from "./server-harness.ts";
 
 let reloop: TestServer;
@@ -121,6 +124,17 @@ describe("pages", () => {
   it("each route of app-routes.json gets the app with its title", async () => {
     const page = await reloop.request("GET", "/preproduction");
     expect([page.status, (await page.text()).includes("<title>Guiones | Reloop</title>")]).toEqual([200, true]);
+  });
+
+  it("serves the camera viewer's mannequin as the very file of web/public, and a 404 for a model that is not there", async () => {
+    const model = await reloop.request("GET", MANNEQUIN_MODEL_PATH);
+    expect([model.status, model.headers.get("content-type")]).toEqual([200, "model/gltf-binary"]);
+    expect(
+      Buffer.from(await model.arrayBuffer()).equals(readFileSync(MANNEQUIN_MODEL_FILE)),
+      "ERROR: Reloop no sirve mannequin.glb tal cual está en web/public/models. POR QUÉ: el visor de cámara se queda sin maniquí. CÓMO: revisá que web/src/server/routes no atienda /models/* y que el archivo esté en web/public/models/.",
+    ).toBe(true);
+    const missing = await reloop.request("GET", "/models/no-existe.glb");
+    expect(missing.status).toBe(404);
   });
 
   it("serves the static files and the 404 page for the rest", async () => {

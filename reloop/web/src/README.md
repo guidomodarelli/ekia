@@ -87,6 +87,17 @@ Convenciones:
   dibujo se carga con `import()` desde un módulo propio (`load-camera-stage.ts`; el React Compiler nativo no compila un
   `import()` dentro de un componente), así la página no baja Three.js hasta abrir el visor. Sin WebGL, el visor lo dice
   y muestra igual las indicaciones; al cerrarlo se liberan los renderers, la escena y el loop.
+- **El maniquí del visor** se arma en Blender: `reloop/blender/mannequin.py` lo construye desde cero con las medidas de
+  `camera/body-measures.json` (las mismas que lee `body.ts`) y lo exporta a `web/public/models/mannequin.glb`, que
+  Reloop sirve como archivo estático y el visor carga con `GLTFLoader` al abrirse (`mannequin-model.ts`, junto con el
+  3D). El GLB no decide colores (sus materiales `body`, `ink` y `nose` toman los del tema) y cada articulación es un nodo
+  con el pivote donde la pone `body.ts`. Si no carga, el visor lo dice y muestra igual las indicaciones. Para
+  regenerarlo (headless, Blender 5.3), desde la raíz del kit:
+  `"C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" --background --factory-startup --python-exit-code 1 --python reloop/blender/mannequin.py`
+  (con `-- --renders <carpeta>` deja PNG de frente, perfil y poses exigentes para mirarlo). Después,
+  `bun run test tests/app/camera-mannequin-model.test.ts` comprueba el contrato (pivotes, piezas con nombre,
+  materiales y peso, menos de 250 KB) y `tests/app/camera-stage-scene.test.ts`, que la cabeza y las manos caen donde
+  las calculó el motor.
 - **Links**: `<Link to>` entre rutas de la app; un botón con forma de link es `<Button asChild><Link …/></Button>`.
 - **Claude atento**: lo pone `AppLayout`. Para leer qué hace Claude con un video, `useAttentiveResponse()` (la misma
   respuesta de `GET /api/watch` que el botón flotante) y, después de un cambio, `useAttentiveStore().refresh()`.

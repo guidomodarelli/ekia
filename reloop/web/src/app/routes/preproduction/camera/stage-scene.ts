@@ -1,6 +1,6 @@
 /**
  * The camera viewer's 3D scene, without a renderer (`camera-stage.ts` draws it twice, from outside and from the
- * phone): a wireframe set (a floor with a grid and two walls of wire), the mannequin, the phone with its pyramid of
+ * phone): a wireframe set (a floor with a grid and two walls of wire), the mannequin (`mannequin.glb`), the phone with its pyramid of
  * view (what ends in the reel, with the zoom of the edit) on its tripod, on a stand with an arm over the desk, in the
  * mannequin's own hand (a selfie), on a selfie stick in that hand or, to orbit or follow, in someone's hand from
  * behind, and each shot's props (a seat, a desk with a notebook, a screen) and paths (where the phone goes, where its
@@ -384,9 +384,11 @@ function createPhoneHolder(palette: StagePalette): { root: Group; place(holder: 
  * The scene.
  *
  * @param palette its colors.
+ * @param mannequinModel the mannequin's model, already loaded (`mannequin-model.ts`): the scene copies it.
  * @returns the scene and how to show each shot and instant.
+ * @throws when the model is not the mannequin this code poses (`createMannequin`).
  */
-export function createStageScene(palette: StagePalette): StageScene {
+export function createStageScene(palette: StagePalette, mannequinModel: Object3D): StageScene {
   const scene = new Scene();
   scene.background = new Color(palette.background);
   scene.add(new HemisphereLight(0xffffff, 0x9a9a9a, 2.3));
@@ -407,7 +409,7 @@ export function createStageScene(palette: StagePalette): StageScene {
   sideWall.position.set(SET_WALLS.side, 0, FLOOR.centerZ);
   scene.add(floor, backWall, sideWall);
 
-  const mannequin = createMannequin({ body: palette.body, ink: palette.ink, object: palette.prop });
+  const mannequin = createMannequin(mannequinModel, { body: palette.body, ink: palette.ink, object: palette.prop });
   scene.add(mannequin.root);
 
   // the phone: its body, its lens (flush on the side that faces the person), its pyramid of view

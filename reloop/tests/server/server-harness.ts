@@ -56,6 +56,12 @@ export async function startTestServer(vars: Record<string, string> = { LOCAL_MOD
   copyFileSync(path.join(RELOOP_DIR, "web", "reloop-app.html"), path.join(assets, "reloop-app.html"));
   copyFileSync(path.join(RELOOP_DIR, "web", "404.html"), path.join(assets, "404.html"));
   writeFileSync(path.join(assets, "tw.css"), "body {}");
+  // a binary file of web/public, as Vite ships it: the camera viewer's mannequin
+  mkdirSync(path.join(assets, "models"));
+  copyFileSync(
+    path.join(RELOOP_DIR, "web", "public", "models", "mannequin.glb"),
+    path.join(assets, "models", "mannequin.glb"),
+  );
   const configPath = path.join(folder, "wrangler.json");
   writeFileSync(
     configPath,

@@ -7,7 +7,7 @@
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
@@ -101,6 +101,33 @@ function bodiesOf(reloop: FakeReloop, method: string, path: string): Record<stri
   return reloop.requests
     .filter((request) => request.method === method && request.path === path)
     .map((request) => request.json as Record<string, unknown>);
+}
+
+/** The page's jsdom (Vitest's jsdom environment shares it as `jsdom`): to move the page to another origin. */
+const pageDom = () => (globalThis as unknown as { jsdom: { reconfigure(options: { url: string }): void } }).jsdom;
+
+/** What `hasWebGL()` looks for before it tries a context: the `WebGL2RenderingContext` class. */
+function WebGL2ContextStandIn(): void {}
+
+/**
+ * jsdom has no WebGL (Chromium and WebKit do), so the camera viewer never goes past «no WebGL» in a test. The narrowest
+ * stand-in: a canvas that answers `webgl2` with a context that has nothing, only so `hasWebGL()` says yes and the viewer
+ * goes on to load its 3D. Only for a test where the model fails to load, which happens before anything draws.
+ *
+ * @returns how to undo it.
+ */
+function pretendWebGL(): () => void {
+  const canvas = HTMLCanvasElement.prototype;
+  const getContext = canvas.getContext;
+  const hadWebGL = "WebGL2RenderingContext" in globalThis;
+  Object.assign(globalThis, { WebGL2RenderingContext: WebGL2ContextStandIn });
+  canvas.getContext = function (this: HTMLCanvasElement, kind: string, ...options: unknown[]) {
+    return kind === "webgl2" ? { getExtension: () => null } : getContext.call(this, kind, ...options);
+  } as typeof canvas.getContext;
+  return () => {
+    canvas.getContext = getContext;
+    if (!hadWebGL) delete (globalThis as { WebGL2RenderingContext?: unknown }).WebGL2RenderingContext;
+  };
 }
 
 /** Types in one of the script's editable lines and leaves it, the way the person does. */
@@ -639,6 +666,36 @@ describe("Guiones", () => {
       expect(within(viewer).getByRole("button", { name: "Reproducir" })).toBeTruthy();
     } finally {
       window.matchMedia = motion;
+    }
+  });
+
+  it("when the mannequin's model does not load, the viewer says so, logs why and still tells how to record each shot", async () => {
+    const restoreWebGL = pretendWebGL();
+    // the page's own origin is Reloop's (here the fake one), where the viewer asks for the model: it answers 404, like a
+    // Reloop compiled without it
+    const startUrl = window.location.href;
+    pageDom().reconfigure({ url: `${reloop.baseUrl}/preproduction` });
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      mountAt(`/preproduction#/g/${SHOTS_ID}`, reloop.baseUrl);
+      fireEvent.click(await screen.findByRole("button", { name: "Ver movimiento de cámara" }));
+
+      const viewer = await screen.findByRole("dialog", { name: "Movimiento de cámara" });
+      expect(await within(viewer).findByText("No se pudo cargar el maniquí de la simulación en 3D.")).toBeTruthy();
+      expect(within(viewer).getByText(/Reloop respondió 404 al pedir el maniquí\./)).toBeTruthy();
+      expect(within(viewer).queryByText(/le falta WebGL/)).toBeNull();
+      expect(within(viewer).getByText("Gancho · toma 1 de 3")).toBeTruthy();
+      expect(reloop.requests.map((request) => `${request.method} ${request.path}`)).toContain(
+        "GET /models/mannequin.glb",
+      );
+      expect(errors).toHaveBeenCalledWith(
+        expect.stringMatching(/^camera-viewer:start .*GET http:\/\/127\.0\.0\.1:\d+\/models\/mannequin\.glb → 404/),
+        expect.any(Error),
+      );
+    } finally {
+      errors.mockRestore();
+      pageDom().reconfigure({ url: startUrl });
+      restoreWebGL();
     }
   });
 

@@ -4,14 +4,19 @@
  * 9:16, with the zoom of the edit). The page loads this module only when the viewer opens (`import()`), so Guiones does
  * not download Three.js until then.
  *
+ * The mannequin comes from `mannequin.glb` (made in Blender, see `mannequin-model.ts`): `load-camera-stage.ts` loads it
+ * with this module and hands it to {@link createCameraStage} already loaded.
+ *
  * Its colors are Reloop's tokens, read from the page (they are `oklch()`, which Three.js does not parse: a 2D canvas
  * turns them into sRGB). WebGL 2 (what Three.js draws with), the same in Chromium and WebKit. `dispose` frees the renderers (and their
  * contexts), the controls and every geometry and material.
  */
-import { PerspectiveCamera, Vector2, Vector3, WebGLRenderer } from "three";
+import { PerspectiveCamera, Vector2, Vector3, WebGLRenderer, type Object3D } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { ShotPlan, ShotPose } from "./shot-plan.ts";
 import { HELPERS_LAYER, createStageScene, type StagePalette } from "./stage-scene.ts";
+
+export { loadMannequinModel } from "./mannequin-model.ts";
 
 /** The view of the set: from the front-left and above, so the person, the phone and its path are seen at once. */
 const OBSERVER_DIRECTION = new Vector3(-1.25, 0.9, 1.1).normalize();
@@ -89,18 +94,20 @@ function fitToCanvas(renderer: WebGLRenderer, camera: PerspectiveCamera, size: V
  *
  * @param canvases the set's and the phone's.
  * @param palette the colors ({@link paletteFrom}).
+ * @param mannequinModel the mannequin's model, already loaded (`loadMannequinModel`).
  * @returns the stage.
  * @throws when WebGL cannot start here (the viewer then says it cannot show the 3D).
  */
 export function createCameraStage(
   canvases: { set: HTMLCanvasElement; phone: HTMLCanvasElement },
   palette: StagePalette,
+  mannequinModel: Object3D,
 ): CameraStage {
   const setRenderer = new WebGLRenderer({ canvas: canvases.set, antialias: true });
   const phoneRenderer = new WebGLRenderer({ canvas: canvases.phone, antialias: true });
   for (const renderer of [setRenderer, phoneRenderer])
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LARGEST_PIXEL_RATIO));
-  const stage = createStageScene(palette);
+  const stage = createStageScene(palette, mannequinModel);
   const observer = new PerspectiveCamera(OBSERVER_FOV, 1, 0.05, 80);
   observer.layers.enable(HELPERS_LAYER);
   const controls = new OrbitControls(observer, canvases.set);
