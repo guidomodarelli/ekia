@@ -1,9 +1,7 @@
-/** The library's top bar: the search (every folder), «Nuevo video» and the account button with its menu. */
-import { useQueryClient } from "@tanstack/react-query";
+/** The library's top bar: the search (every folder), «Nuevo video» and the owner's initials. */
 import { Button } from "../../../ui/button.tsx";
 import { TextInput } from "../../../ui/fields.tsx";
-import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "../../../ui/popover.tsx";
-import { LibraryIcon, SearchIcon } from "../../components/icons.tsx";
+import { SearchIcon } from "../../components/icons.tsx";
 import { initials } from "./library-format.ts";
 
 /**
@@ -23,7 +21,6 @@ export function LibraryHeader({
   onNewVideo: () => void;
   ownerName: string | null;
 }) {
-  const queryClient = useQueryClient();
   return (
     <>
       <label className="relative flex min-w-0 max-w-md flex-1 items-center">
@@ -42,20 +39,15 @@ export function LibraryHeader({
           <span className="size-2 rounded-full bg-current" aria-hidden="true" />
           Nuevo video
         </Button>
-        <Menu>
-          <MenuTrigger asChild>
-            <Button variant="outline" size="icon" aria-label="Tu cuenta" title="Tu cuenta" className="text-xs">
-              {ownerName ? initials(ownerName) : "··"}
-            </Button>
-          </MenuTrigger>
-          <MenuContent align="end">
-            <MenuLabel className="max-w-64 truncate">{ownerName ?? "Vos"}</MenuLabel>
-            <MenuItem onSelect={() => void queryClient.invalidateQueries()}>
-              <LibraryIcon className="size-4" />
-              Actualizar
-            </MenuItem>
-          </MenuContent>
-        </Menu>
+        {/* the owner, by initials (the list updates by itself, so the old menu with «Actualizar» went, 29/11/2026) */}
+        <span
+          role="img"
+          aria-label={ownerName ?? "Vos"}
+          title={ownerName ?? "Vos"}
+          className="grid size-8 flex-none place-items-center rounded-full bg-muted text-xs font-medium text-muted-foreground"
+        >
+          {ownerName ? initials(ownerName) : "··"}
+        </span>
       </div>
     </>
   );

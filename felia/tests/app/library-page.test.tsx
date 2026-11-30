@@ -9,6 +9,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, describe, expect, it } from "vitest";
+import { ATTENTIVE_POLL_MS } from "../../web/src/attentive-dock/store.ts";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { FeliaApp } from "../../web/src/app/felia-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
@@ -433,6 +434,25 @@ describe("library: folders, trash and Claude atento", () => {
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(server.requests.filter((request) => request.path === "/api/watch")).toHaveLength(1);
   });
+
+  it("shows the new version by itself when Claude finishes a video, without reloading", async () => {
+    const working = { enabled: true, listening: true, videos: { a000000003: { state: "working" } } };
+    const server = await startLibraryFelia({ "GET /api/watch": { status: 200, body: working } });
+    mountAt("/", server);
+    await screen.findByText("4 VIDEOS");
+
+    const newVersion = { vid: "c000000009", title: "Suelto fijado v2", created: ago(0), status: "review" };
+    server.routes["GET /api/videos"] = { status: 200, body: [newVersion, ...VIDEOS] };
+    server.routes["GET /api/watch"] = {
+      status: 200,
+      body: { ...working, videos: { a000000003: { state: "done", newVersion: newVersion.vid } } },
+    };
+    // Claude atento asks again while Claude works (ATTENTIVE_POLL_MS.ocupado); there is no «Actualizar» to press
+    expect(
+      await screen.findByText("5 VIDEOS", {}, { timeout: ATTENTIVE_POLL_MS.ocupado + 2000 }),
+      `ERROR: la Biblioteca no mostró la versión nueva cuando Claude terminó. POR QUÉ: no hay botón «Actualizar» (29/11/2026): la lista se pone al día sola cuando /api/watch pasa un video a «done». CÓMO: en library-page.tsx, invalidá LIBRARY_KEYS.videos cuando un video de la respuesta de Claude atento pasa a «done».`,
+    ).toBeTruthy();
+  }, 10_000);
 
   it("deletes the open folder after confirming, and goes up to where its videos went", async () => {
     const user = userEvent.setup();
