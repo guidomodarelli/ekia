@@ -27,6 +27,8 @@ type Idea = {
   raw: string;
   organizedAt: string | null;
   messages: { id: string; author: "person" | "claude"; text: string; at: string }[];
+  links: { id: string; kind: "related" | "variant" }[];
+  merges: { said: string; note: string; at: string }[];
   createdAt: string;
   updatedAt: string;
 };
@@ -52,6 +54,8 @@ describe("ideas", () => {
       status: "new",
       raw: "",
       messages: [],
+      links: [],
+      merges: [],
     });
     expect(first.id).toMatch(/^[a-f0-9]{12}$/);
     expect(first.createdAt).toMatch(ISO_UTC);
@@ -337,6 +341,182 @@ describe("the conversation with Claude about an idea", () => {
     await chat.json("POST", `/api/ideas/${idea.id}/messages`, { json: { text: "con dos invitados" } });
     const [, edited] = await chat.json<Idea>("PATCH", `/api/ideas/${idea.id}`, { json: { status: "doing" } });
     expect(edited.messages.map((message) => message.text)).toEqual(["con dos invitados"]);
+  });
+});
+
+describe("relations between ideas and merges", () => {
+  let linked: TestServer;
+
+  beforeAll(async () => {
+    linked = await startTestServer();
+  });
+  afterAll(async () => {
+    await linked.stop();
+  });
+
+  const titled = async (title: string, extra: Record<string, unknown> = {}) =>
+    (await linked.json<Idea>("POST", "/api/ideas", { json: { title, ...extra } }))[1];
+  const raw = async (said: string) => (await linked.json<Idea>("POST", "/api/ideas", { json: { raw: said } }))[1];
+  const listed = async () => (await linked.json<{ ideas: Idea[] }>("GET", "/api/ideas"))[1].ideas;
+  const find = async (id: string) => (await listed()).find((idea) => idea.id === id);
+
+  it("organizes a raw idea as a variant of one and related to another, keeping the links on it", async () => {
+    const mother = await titled("Pedido vago vs. pedido claro");
+    const cousin = await titled("Errores al pedirle a ChatGPT");
+    expect(mother.links).toEqual([]);
+    const said = await raw("lo mismo del pedido vago pero en carrusel");
+
+    const [organized, variant] = await linked.json<Idea>("POST", `/api/ideas/${said.id}/organize`, {
+      json: {
+        title: "Pedido vago vs. claro, en carrusel",
+        links: [
+          { id: mother.id, kind: "variant" },
+          { id: cousin.id, kind: "related" },
+        ],
+      },
+    });
+    expect(organized).toBe(200);
+    expect(variant.links).toEqual([
+      { id: mother.id, kind: "variant" },
+      { id: cousin.id, kind: "related" },
+    ]);
+    // the other side is computed by the readers: the mother is not rewritten
+    expect((await find(mother.id))?.links).toEqual([]);
+  });
+
+  it("saves an organized idea (ideas.py add) related to another", async () => {
+    const first = await titled("Reel de luz");
+    const second = await titled("Carrusel de luz", { links: [{ id: first.id, kind: "related" }] });
+    expect(second.links).toEqual([{ id: first.id, kind: "related" }]);
+  });
+
+  it("refuses a link to a missing idea, to itself, of an unknown kind, two mothers or a repeated one", async () => {
+    const one = await titled("Una");
+    const other = await titled("Otra");
+    const said = await raw("algo");
+    const organize = (links: unknown) =>
+      linked.json("POST", `/api/ideas/${said.id}/organize`, { json: { title: "Algo", links } });
+    expect(await organize([{ id: "000000000000", kind: "related" }])).toEqual([
+      404,
+      { error: "La idea que querés vincular (000000000000) no existe: mirá las que hay con ideas.py list." },
+    ]);
+    expect(await organize([{ id: said.id, kind: "related" }])).toEqual([
+      400,
+      { error: "Una idea no se puede vincular consigo misma." },
+    ]);
+    expect(await organize([{ id: one.id, kind: "cousin" }])).toEqual([
+      400,
+      { error: "El vínculo «cousin» no existe: usá related (relacionada) o variant (variante de esa idea)." },
+    ]);
+    expect(
+      await organize([
+        { id: one.id, kind: "variant" },
+        { id: other.id, kind: "variant" },
+      ]),
+    ).toEqual([400, { error: "Una idea es variante de una sola: elegí cuál es su idea madre." }]);
+    expect(
+      await organize([
+        { id: one.id, kind: "related" },
+        { id: one.id, kind: "variant" },
+      ]),
+    ).toEqual([400, { error: `La idea ${one.id} está dos veces en los vínculos: dejala una sola vez.` }]);
+    expect(await organize("x")).toEqual([
+      400,
+      { error: 'Los vínculos (links) van como una lista: [{"id": "…", "kind": "related"}].' },
+    ]);
+    // a refused organize changed nothing: it is still raw
+    expect((await find(said.id))?.organizedAt).toBeNull();
+  });
+
+  it("removes a relation by hand from either side, and a missing one answers 404", async () => {
+    const mother = await titled("Madre");
+    const variant = await titled("Variante", { links: [{ id: mother.id, kind: "variant" }] });
+    const [removed, list] = await linked.json<{ ideas: Idea[] }>(
+      "DELETE",
+      `/api/ideas/${mother.id}/links/${variant.id}`,
+    );
+    expect(removed).toBe(200);
+    expect(list.ideas.find((idea) => idea.id === variant.id)?.links).toEqual([]);
+    expect(await linked.json("DELETE", `/api/ideas/${mother.id}/links/${variant.id}`)).toEqual([
+      404,
+      { error: "Esas dos ideas no están vinculadas." },
+    ]);
+  });
+
+  it("cleans the relations that pointed to an idea when it is deleted", async () => {
+    const gone = await titled("Se va");
+    const stays = await titled("Queda", { links: [{ id: gone.id, kind: "related" }] });
+    await linked.json("DELETE", `/api/ideas/${gone.id}`);
+    expect((await find(stays.id))?.links).toEqual([]);
+  });
+
+  it("merges a raw idea into an existing one: the target gets what is new and a note, what was said is kept", async () => {
+    const target = await titled("Reel de luz", { body: "## 💡 La idea\n- Errores de luz" });
+    const said = await raw("y que muestre la ventana de atrás como error");
+    const [merged, improved] = await linked.json<Idea>("POST", `/api/ideas/${target.id}/merge`, {
+      json: {
+        from: said.id,
+        note: "Sumé la ventana de atrás como error.",
+        body: "## 💡 La idea\n- Errores de luz\n- La **ventana de atrás**",
+      },
+    });
+    expect(merged).toBe(200);
+    expect(improved.body).toBe("## 💡 La idea\n- Errores de luz\n- La **ventana de atrás**");
+    expect(improved.merges).toHaveLength(1);
+    expect(improved.merges[0]).toMatchObject({
+      said: "y que muestre la ventana de atrás como error",
+      note: "Sumé la ventana de atrás como error.",
+    });
+    expect(improved.merges[0]!.at).toMatch(ISO_UTC);
+    // the raw one is not pending any more: it lives in the target
+    expect(await find(said.id)).toBeUndefined();
+
+    // from the chat (ideas.py add decided it was an improvement): what was said comes as text
+    const [, again] = await linked.json<Idea>("POST", `/api/ideas/${target.id}/merge`, {
+      json: { said: "con luz de tarde", note: "Sumé la luz de tarde." },
+    });
+    expect(again.merges.map((merge) => merge.said)).toEqual([
+      "y que muestre la ventana de atrás como error",
+      "con luz de tarde",
+    ]);
+  });
+
+  it("refuses a merge without a note or what was said, from itself, from an organized idea or a missing one", async () => {
+    const target = await titled("Destino");
+    const organizedOne = await titled("Ya ordenada");
+    const said = await raw("algo nuevo");
+    const merge = (json: unknown) => linked.json("POST", `/api/ideas/${target.id}/merge`, { json });
+    expect(await merge({ from: said.id })).toEqual([
+      400,
+      { error: "Falta la nota (note): qué le sumaste a la idea, en una oración, para que la persona lo vea." },
+    ]);
+    expect(await merge({ note: "Sumé algo" })).toEqual([
+      400,
+      {
+        error: "Mandá from (el id de la idea sin ordenar) o said (lo que dijo la persona en el chat), uno de los dos.",
+      },
+    ]);
+    expect(await merge({ from: target.id, note: "x" })).toEqual([
+      400,
+      { error: "Una idea no se puede fusionar consigo misma." },
+    ]);
+    expect(await merge({ from: organizedOne.id, note: "x" })).toEqual([
+      409,
+      { error: "Esa idea ya está ordenada: solo se fusiona una idea sin ordenar (vinculala con related o variant)." },
+    ]);
+    expect(await merge({ from: "000000000000", note: "x" })).toEqual([
+      404,
+      {
+        error:
+          "La idea que querés fusionar (000000000000) no existe: mirá las sin ordenar con ideas.py list --unorganized.",
+      },
+    ]);
+    expect(await linked.json("POST", "/api/ideas/000000000000/merge", { json: { from: said.id, note: "x" } })).toEqual([
+      404,
+      MISSING_IDEA,
+    ]);
+    // nothing changed: the raw one is still there, still raw
+    expect((await find(said.id))?.organizedAt).toBeNull();
   });
 });
 

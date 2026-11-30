@@ -7,6 +7,8 @@
  *
  * A raw idea (saved from the box, Claude atento did not organize it yet) shows what the person said, whole, with its
  * mark («Ordenando…» or «Sin ordenar»). Once organized, what the person said stays folded under the detail.
+ *
+ * Under it, its relations with other ideas (links that take the person there) and what Claude merged into it.
  */
 import { useId, useState } from "react";
 import { Pencil, Sparkles, Trash2 } from "lucide-react";
@@ -16,21 +18,35 @@ import { SelectField } from "../../../ui/fields.tsx";
 import { Markdown } from "../../../ui/markdown.tsx";
 import type { Idea, IdeaDraft, IdeaStatus } from "../../api/queries/ideas.ts";
 import { IdeaFields, draftOf, fieldsOf, type IdeaFieldsValue } from "./idea-fields.tsx";
-import { IDEA_STATUS_LABELS, RAW_IDEA_MARKS, bodyPreview, formatIdeaDate, ideaName, isRawIdea } from "./ideas-model.ts";
+import { IdeaMergeNotes, IdeaRelationLines } from "./idea-relations.tsx";
+import {
+  IDEA_STATUS_LABELS,
+  RAW_IDEA_MARKS,
+  bodyPreview,
+  formatIdeaDate,
+  ideaName,
+  isRawIdea,
+  type IdeaRelations,
+} from "./ideas-model.ts";
 
 const STATUS_OPTIONS = Object.entries(IDEA_STATUS_LABELS).map(([value, label]) => ({ value, label }));
 
 /**
  * The row.
  *
- * @param props the idea, what a raw one says next to it, whether it is being edited, and what to do on each action.
- *   `onSave` answers whether it was saved (the editor stays open when it was not, with what the person wrote).
+ * @param props the idea, its relations, what a raw one says next to it, whether it is being edited or highlighted (the
+ *   person came from a relation), and what to do on each action. `onSave` answers whether it was saved (the editor
+ *   stays open when it was not, with what the person wrote).
  * @returns the list item.
  */
 export function IdeaRow({
   idea,
+  relations,
   rawMark,
   editing,
+  highlighted,
+  onGoTo,
+  onUnlink,
   onEdit,
   onChat,
   onCancelEdit,
@@ -39,8 +55,12 @@ export function IdeaRow({
   onDelete,
 }: {
   idea: Idea;
+  relations: IdeaRelations;
   rawMark: string;
   editing: boolean;
+  highlighted: boolean;
+  onGoTo: (id: string) => void;
+  onUnlink: (other: Idea) => void;
   onEdit: () => void;
   onChat: () => void;
   onCancelEdit: () => void;
@@ -52,7 +72,12 @@ export function IdeaRow({
   const name = ideaName(idea);
   const raw = isRawIdea(idea);
   return (
-    <li aria-labelledby={titleId} className="border-b border-border py-5 last:border-b-0">
+    <li
+      id={ideaRowId(idea.id)}
+      aria-labelledby={titleId}
+      data-highlighted={highlighted}
+      className="-mx-3 scroll-mt-20 rounded-sm border-b border-border px-3 py-5 transition-colors duration-700 last:border-b-0 data-[highlighted=true]:bg-primary/8"
+    >
       {editing ? (
         <IdeaEditor idea={idea} titleId={titleId} onCancel={onCancelEdit} onSave={onSave} />
       ) : (
@@ -100,6 +125,8 @@ export function IdeaRow({
               <p className="mt-1.5 leading-[1.55] whitespace-pre-wrap [overflow-wrap:anywhere]">{idea.raw}</p>
             </details>
           ) : null}
+          <IdeaMergeNotes merges={idea.merges} />
+          <IdeaRelationLines relations={relations} onGoTo={onGoTo} onUnlink={onUnlink} />
           <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             {raw ? (
               <Badge variant={rawMark === RAW_IDEA_MARKS.organizing ? "info-light" : "secondary"}>{rawMark}</Badge>
@@ -118,6 +145,9 @@ export function IdeaRow({
     </li>
   );
 }
+
+/** The id of an idea's row in the page (a relation scrolls to it). */
+export const ideaRowId = (id: string) => `idea-${id}`;
 
 /**
  * The idea's detail: its first lines (so a long idea does not push the others away) and «Ver más» for the rest.

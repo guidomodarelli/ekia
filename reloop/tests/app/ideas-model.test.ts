@@ -7,6 +7,7 @@ import {
   chatWaitText,
   countInFilter,
   hasIdeasWaitingForClaude,
+  ideaRelations,
   ideaName,
   ideasInFilter,
   parseTags,
@@ -23,6 +24,8 @@ const idea = (id: string, status: Idea["status"]): Idea => ({
   raw: "",
   organizedAt: "2026-11-30T12:00:00.000Z",
   messages: [],
+  links: [],
+  merges: [],
   createdAt: "2026-11-30T12:00:00.000Z",
   updatedAt: "2026-11-30T12:00:00.000Z",
 });
@@ -73,6 +76,27 @@ describe("the conversation with Claude", () => {
     expect(chatWaitText({ enabled: true, starting: true })).toBe("Claude está editando…");
     for (const off of [{ enabled: false }, { enabled: true, listening: false }, null])
       expect(chatWaitText(off)).toBe("Claude atento está apagado: prendelo para que te responda.");
+  });
+});
+
+describe("ideaRelations", () => {
+  it("shows each link on both ideas: the mother and its variants, and the related ones from either side", () => {
+    const mother = idea("m", "new");
+    const variant = {
+      ...idea("v", "new"),
+      links: [
+        { id: "m", kind: "variant" as const },
+        { id: "x", kind: "related" as const },
+      ],
+    };
+    const cousin = idea("x", "done");
+    const gone = { ...idea("g", "new"), links: [{ id: "deleted", kind: "related" as const }] };
+    const all = [mother, variant, cousin, gone];
+    expect(ideaRelations(variant, all)).toEqual({ mother, variants: [], related: [cousin] });
+    expect(ideaRelations(mother, all)).toEqual({ mother: null, variants: [variant], related: [] });
+    expect(ideaRelations(cousin, all)).toEqual({ mother: null, variants: [], related: [variant] });
+    // a link to an idea that is not there is not shown
+    expect(ideaRelations(gone, all)).toEqual({ mother: null, variants: [], related: [] });
   });
 });
 

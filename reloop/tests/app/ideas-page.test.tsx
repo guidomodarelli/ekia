@@ -30,6 +30,8 @@ const stored = (id: string, extra: Partial<Idea>): Idea => ({
   raw: "",
   organizedAt: "2026-11-30T12:00:00.000Z",
   messages: [],
+  links: [],
+  merges: [],
   createdAt: "2026-11-30T12:00:00.000Z",
   updatedAt: "2026-11-30T12:00:00.000Z",
   ...extra,
@@ -100,6 +102,16 @@ function ideasRoutes(ideas: Map<string, Idea>): FakeRoutes {
         ideas.set(id, sent);
         return { status: 200, body: sent };
       })();
+    for (const other of ideas.keys())
+      routes[`DELETE /api/ideas/${id}/links/${other}`] = () => {
+        for (const [key, idea] of ideas)
+          if (key === id || key === other)
+            ideas.set(key, { ...idea, links: idea.links.filter((link) => link.id !== id && link.id !== other) });
+        return {
+          status: 200,
+          body: { ideas: [...ideas.values()].sort((first, second) => second.createdAt.localeCompare(first.createdAt)) },
+        };
+      };
     routes[`DELETE /api/ideas/${id}`] = one(id, () => {
       ideas.delete(id);
       return { status: 200, body: { ok: true, id } };
@@ -108,6 +120,11 @@ function ideasRoutes(ideas: Map<string, Idea>): FakeRoutes {
   return routes;
 }
 
+/** «Errores…» related to «Carrusel de precios» (done), and «Podcast…» a variant of «Errores…». */
+function relatedIdeas(ideas: Map<string, Idea>) {
+  ideas.set("aaaaaaaaaaaa", { ...ideas.get("aaaaaaaaaaaa")!, links: [{ id: "cccccccccccc", kind: "related" }] });
+  ideas.set("bbbbbbbbbbbb", { ...ideas.get("bbbbbbbbbbbb")!, links: [{ id: "aaaaaaaaaaaa", kind: "variant" }] });
+}
 function mountAt(path: string, baseUrl: string) {
   const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
   render(<ReloopApp router={router} api={createApiClient({ baseUrl })} />);
@@ -483,6 +500,74 @@ describe("the ideas page", () => {
       mountAt("/ideas", reloop.baseUrl);
       const row = await screen.findByRole("listitem", { name: /una idea cruda/ });
       expect(within(row).queryByRole("button", { name: /con Claude/ })).toBeNull();
+    });
+  });
+
+  describe("relations and merges", () => {
+    it("shows the relations on both ideas as links, and takes the person to the other one even in another filter", async () => {
+      relatedIdeas(ideas);
+      mountAt("/ideas", reloop.baseUrl);
+      const mother = await screen.findByRole("listitem", { name: "Errores al grabar con el celu" });
+      const variant = rowOf("Podcast con un cliente");
+      expect(within(variant).getByText(/Variante de/)).toBeTruthy();
+      expect(within(variant).getByRole("button", { name: "Errores al grabar con el celu" })).toBeTruthy();
+      expect(within(mother).getByText(/Variantes/)).toBeTruthy();
+      expect(within(mother).getByRole("button", { name: "Podcast con un cliente" })).toBeTruthy();
+      expect(within(mother).getByText(/Relacionada con/)).toBeTruthy();
+      // «Carrusel de precios» is done: it is not in «Por hacer», the link shows it anyway
+      expect(screen.queryByRole("listitem", { name: "Carrusel de precios" })).toBeNull();
+
+      fireEvent.click(within(mother).getByRole("button", { name: "Carrusel de precios" }));
+
+      const target = await screen.findByRole("listitem", { name: "Carrusel de precios" });
+      expect(target.getAttribute("data-highlighted")).toBe("true");
+      expect(within(target).getByRole("button", { name: "Errores al grabar con el celu" })).toBeTruthy();
+    });
+
+    it("removes a relation by hand", async () => {
+      relatedIdeas(ideas);
+      mountAt("/ideas", reloop.baseUrl);
+      const variant = await screen.findByRole("listitem", { name: "Podcast con un cliente" });
+
+      fireEvent.click(
+        within(variant).getByRole("button", { name: "Quitar la relación con «Errores al grabar con el celu»" }),
+      );
+
+      await waitFor(() => expect(within(rowOf("Podcast con un cliente")).queryByText(/Variante de/)).toBeNull());
+      expect(requestsTo(reloop, "DELETE", "/api/ideas/bbbbbbbbbbbb/links/aaaaaaaaaaaa")).toHaveLength(1);
+    });
+
+    it("says why when Reloop refuses to remove a relation, and keeps it", async () => {
+      relatedIdeas(ideas);
+      reloop.routes["DELETE /api/ideas/bbbbbbbbbbbb/links/aaaaaaaaaaaa"] = {
+        status: 404,
+        body: { error: "Esas dos ideas no están vinculadas." },
+      };
+      mountAt("/ideas", reloop.baseUrl);
+      const variant = await screen.findByRole("listitem", { name: "Podcast con un cliente" });
+      fireEvent.click(
+        within(variant).getByRole("button", { name: "Quitar la relación con «Errores al grabar con el celu»" }),
+      );
+      expect(await screen.findByText(/No se pudo quitar la relación: Esas dos ideas no están vinculadas/)).toBeTruthy();
+      expect(within(rowOf("Podcast con un cliente")).getByText(/Variante de/)).toBeTruthy();
+    });
+
+    it("tells the person when Claude merged something they said into an idea, with their words", async () => {
+      ideas.set("aaaaaaaaaaaa", {
+        ...ideas.get("aaaaaaaaaaaa")!,
+        merges: [
+          {
+            said: "y que muestre la ventana de atrás como error",
+            note: "Sumé la ventana de atrás como error.",
+            at: "2026-11-30T15:30:00.000Z",
+          },
+        ],
+      });
+      mountAt("/ideas", reloop.baseUrl);
+      const row = await screen.findByRole("listitem", { name: "Errores al grabar con el celu" });
+      expect(within(row).getByText(/Claude sumó acá algo que dijiste/)).toBeTruthy();
+      expect(within(row).getByText(/Sumé la ventana de atrás como error\./)).toBeTruthy();
+      expect(within(row).getByText("y que muestre la ventana de atrás como error")).toBeTruthy();
     });
   });
 });

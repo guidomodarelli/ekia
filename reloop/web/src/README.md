@@ -132,6 +132,10 @@ Convenciones:
   para escribir o dictar (`dictated-box.tsx`, que usa también la idea nueva; ⌃ Control dicta en el cuadro que está a la
   vista). El mensaje va a Claude atento como «Editar ideas» y Claude contesta con `tools/ideas.py reply`; mientras
   espera, el panel dice «Claude está editando…» o que Claude atento está apagado, y la lista se vuelve a pedir cada 3 s.
+  Las relaciones entre ideas (`links`, guardadas una sola vez en la idea que las declara; `ideaRelations` las muestra en
+  las dos) y lo que Claude fusionó en una idea (`merges`) van en `idea-relations.tsx`: «Variante de …», «Variantes: …» y
+  «Relacionada con: …» como links que llevan a esa idea (si el filtro la esconde, pasa a «Todas» y la resalta), con ✕
+  para quitarlas, y la nota de lo que Claude sumó con las palabras de la persona plegadas.
 - **Confirmar**: `const confirm = useConfirm(); if (!(await confirm({ title, confirmLabel }))) return;`.
 - **Avisos**: `notify.info("Fijado arriba")`, `notify.undoable("Video en la papelera", deshacer)`, `notify.error(…)`.
 - **Varias URLs, un marco**: una página con subrutas (Lite: `/lite`, `/lite/guiones`, `/lite/v/$id`, `/lite/g/$id`) las

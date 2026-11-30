@@ -952,6 +952,71 @@ class ReloopRawIdeasTests(unittest.TestCase):
         finally:
             self.server.request("PUT", "/api/watch", {"enabled": False})
 
+    def new_raw_idea(self, said):
+        status, raw = self.server.request("POST", "/api/ideas", {"raw": said})   # what the page sends
+        self.assertEqual(status, 200, raw)
+        return raw
+
+    def new_idea(self, title, body=""):
+        added = run_ideas(self, "add", title, "--body", body)
+        self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
+        return next(line.split()[1] for line in added.stdout.splitlines() if line.startswith("ID "))
+
+    def test_claude_sees_the_ideas_there_are_and_relates_a_new_one(self):
+        """Relations (30/11/2026): `list --unorganized` shows Claude the ideas there are (id, title, tags, a summary) to
+        compare, and `organize --link` relates the new one. The page reads the link, and ideas.py shows it on both."""
+        cousin = self.new_idea("Errores al pedirle a ChatGPT", "## 💡 La idea\n- Los **tres errores** más comunes")
+        raw = self.new_raw_idea("un carrusel con prompts buenos y malos")
+        listed = run_ideas(self, "list", "--unorganized")
+        for part in ("Las ideas que ya tenés", cousin, "Errores al pedirle a ChatGPT", "Los tres errores más comunes",
+                     "nueva y suelta", "nueva y relacionada", "variante", "mejora de una existente"):
+            self.assertIn(part, listed.stdout, "ERROR: ideas.py list --unorganized no muestra las ideas que ya hay o los "
+                          "criterios para decidir. POR QUÉ: Claude tiene que comparar antes de ordenar. CÓMO: "
+                          "existing_ideas y ORGANIZE_GUIDE en tools/ideas.py.")
+        organized = run_ideas(self, "organize", raw["id"], "--title", "Prompts buenos y malos", "--link", cousin)
+        self.assertEqual(organized.returncode, 0, organized.stdout + organized.stderr)
+        self.assertEqual(idea_from_api(self, raw["id"])["links"], [{"id": cousin, "kind": "related"}],
+                         "ERROR: la página no lee la relación que guardó ideas.py organize --link. CÓMO: tools/ideas.py "
+                         "(organize) y POST /api/ideas/:id/organize con links.")
+        self.assertIn("Relacionada con: Prompts buenos y malos", run_ideas(self, "show", cousin).stdout,
+                      "ERROR: la relación no se ve desde la otra idea. CÓMO: relations_lines en tools/ideas.py.")
+        missing = run_ideas(self, "organize", self.new_raw_idea("otra")["id"], "--title", "X", "--link", "000000000000")
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertIn("no existe", missing.stdout + missing.stderr)
+
+    def test_a_new_idea_saved_from_the_chat_as_a_variant_of_another(self):
+        """`ideas.py add --variant-of` saves an idea of its own marked as a variant: the page reads its mother and the
+        mother shows it among its variants."""
+        mother = self.new_idea("Pedido vago vs. pedido claro")
+        added = run_ideas(self, "add", "Pedido vago vs. claro, en carrusel", "--variant-of", mother)
+        self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
+        variant = next(line.split()[1] for line in added.stdout.splitlines() if line.startswith("ID "))
+        self.assertEqual(idea_from_api(self, variant)["links"], [{"id": mother, "kind": "variant"}],
+                         "ERROR: la página no lee que es variante. CÓMO: tools/ideas.py (add --variant-of).")
+        self.assertIn("Variantes: Pedido vago vs. claro, en carrusel", run_ideas(self, "show", mother).stdout)
+        self.assertIn("Variante de: Pedido vago vs. pedido claro", run_ideas(self, "show", variant).stdout)
+
+    def test_a_raw_idea_merged_into_an_existing_one_is_never_lost(self):
+        """`ideas.py merge --from` adds what is new to an existing idea: what the person said stays in its `merges` with
+        the note, and the raw idea is no longer pending (neither for the page nor for Claude atento)."""
+        target = self.new_idea("Reel de errores de luz", "## 💡 La idea\n- Errores de luz")
+        said = "y que muestre la ventana de atrás como error"
+        raw = self.new_raw_idea(said)
+        merged = run_ideas(self, "merge", target, "--from", raw["id"], "--note", "Sumé la ventana de atrás.",
+                           "--body", "## 💡 La idea\n- Errores de luz\n- La ventana de atrás")
+        self.assertEqual(merged.returncode, 0, merged.stdout + merged.stderr)
+        after = idea_from_api(self, target)
+        self.assertEqual([(m["said"], m["note"]) for m in after["merges"]], [(said, "Sumé la ventana de atrás.")],
+                         "ERROR: lo que dijo la persona se perdió al fusionar. CÓMO: POST /api/ideas/:id/merge guarda "
+                         "said y note en merges (reloop/web/src/server/storage/ideas.ts, mergedIdea).")
+        self.assertIn("La ventana de atrás", after["body"])
+        self.assertIsNone(idea_from_api(self, raw["id"]), "ERROR: la idea cruda fusionada sigue en la lista.")
+        self.assertNotIn(raw["id"], run_ideas(self, "list", "--unorganized").stdout)
+        self.assertIn("Sumé la ventana de atrás.", run_ideas(self, "show", target).stdout)
+        again = run_ideas(self, "merge", target, "--from", raw["id"], "--note", "otra vez")
+        self.assertNotEqual(again.returncode, 0)
+        self.assertIn("no existe", again.stdout + again.stderr)
+
     def test_a_message_about_an_idea_reaches_claude_atento_and_ideas_py_replies(self):
         """«Editar con Claude» (30/11/2026): the person writes about an organized idea on the page, Claude atento gets an
         «Editar ideas» job, `ideas.py pending-chats` shows it with the idea and the guide, and `ideas.py reply` changes the

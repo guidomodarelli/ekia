@@ -6,6 +6,37 @@ import { describeAttentive, type AttentiveResponse, type AttentiveState } from "
 import type { Idea, IdeaStatus } from "../../api/queries/ideas.ts";
 import { formatScriptDate } from "../preproduction/script-text.ts";
 
+/** The ideas linked to one, on either side (each link is kept once, on the idea that declared it). */
+export interface IdeaRelations {
+  /** The idea it is a variant of. */
+  mother: Idea | null;
+  /** The ideas that are variants of it. */
+  variants: Idea[];
+  /** The ideas related to it (declared by it or by them). */
+  related: Idea[];
+}
+
+type LinkKind = Idea["links"][number]["kind"];
+
+/**
+ * The relations of an idea as the page shows them: on both ideas, and only with ideas that are still there.
+ *
+ * @param idea the idea.
+ * @param ideas every idea.
+ */
+export function ideaRelations(idea: Idea, ideas: readonly Idea[]): IdeaRelations {
+  const byId = new Map(ideas.map((other) => [other.id, other]));
+  const pointsHere = (other: Idea, kind: LinkKind) =>
+    other.links.some((link) => link.id === idea.id && link.kind === kind);
+  const declared = (kind: LinkKind) =>
+    idea.links.filter((link) => link.kind === kind).flatMap((link) => byId.get(link.id) ?? []);
+  return {
+    mother: declared("variant")[0] ?? null,
+    variants: ideas.filter((other) => pointsHere(other, "variant")),
+    related: [...declared("related"), ...ideas.filter((other) => pointsHere(other, "related"))],
+  };
+}
+
 /** What the list shows: the ones to do (new and in progress), the done, the discarded, or all. */
 export type IdeaFilter = "active" | "done" | "discarded" | "all";
 

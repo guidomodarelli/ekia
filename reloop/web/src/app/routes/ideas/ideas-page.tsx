@@ -25,11 +25,12 @@ import { ideaKeys, ideaListQuery, type Idea, type IdeaChanges, type IdeaDraft } 
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
 import { useAttentiveResponse } from "../../components/claude-attentive-dock.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
-import { IdeaRow } from "./idea-row.tsx";
+import { IdeaRow, ideaRowId } from "./idea-row.tsx";
 import {
   IDEA_FILTERS,
   countInFilter,
   hasIdeasWaitingForClaude,
+  ideaRelations,
   ideaName,
   ideasInFilter,
   rawIdeaMark,
@@ -41,6 +42,8 @@ import { NewIdeaBox } from "./new-idea-box.tsx";
 const PAGE_TITLE = "Ideas | Reloop";
 /** How often the list is asked again while some idea waits for Claude atento (raw, or a message not answered). */
 const WAITING_IDEAS_POLL_MS = 3000;
+/** How long a row stays highlighted after a relation took the person to it. */
+const HIGHLIGHT_MS = 2500;
 /** What the list says when the filter has none (and there are ideas in others). */
 const EMPTY_FILTER_TEXT: Record<IdeaFilter, string> = {
   active: "No te queda ninguna por hacer: mirá las hechas o anotá una nueva.",
@@ -67,6 +70,7 @@ export function IdeasPage() {
   const [filter, setFilter] = useState<IdeaFilter>("active");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [chatId, setChatId] = useState<string | null>(null);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
   const [newIdea, setNewIdea] = useState("");
   const list = useQuery({
     ...ideaListQuery(api),
@@ -77,6 +81,14 @@ export function IdeasPage() {
   useEffect(() => {
     document.title = PAGE_TITLE;
   }, []);
+
+  // a relation took the person to an idea: it comes into view, highlighted for a moment
+  useEffect(() => {
+    if (!highlightId) return;
+    document.getElementById(ideaRowId(highlightId))?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+    const timer = setTimeout(() => setHighlightId(null), HIGHLIGHT_MS);
+    return () => clearTimeout(timer);
+  }, [highlightId]);
 
   const setIdeas = (change: (ideas: Idea[]) => Idea[]) =>
     queryClient.setQueryData<Idea[]>(ideaKeys.list, (ideas) => change(ideas ?? []));
@@ -138,6 +150,21 @@ export function IdeasPage() {
       return false;
     }
     return true;
+  }
+
+  const unlink = useMutation({
+    mutationKey: ["ideas", "unlink"],
+    mutationFn: ({ id, other }: { id: string; other: string }) =>
+      api.call(api.rpc.api.ideas[":id"].links[":other"].$delete({ param: { id, other } })),
+    onSuccess: ({ ideas: saved }) => queryClient.setQueryData(ideaKeys.list, saved),
+    onError: (error) => notify.error(`No se pudo quitar la relación: ${reasonForPerson(error)}`),
+  });
+
+  /** Takes the person to another idea, showing every idea when the filter hides it. */
+  function goTo(id: string): void {
+    const target = ideas.find((idea) => idea.id === id);
+    if (target && !ideasInFilter([target], filter).length) setFilter("all");
+    setHighlightId(id);
   }
 
   const remove = useMutation({
@@ -245,8 +272,12 @@ export function IdeasPage() {
                     <IdeaRow
                       key={idea.id}
                       idea={idea}
+                      relations={ideaRelations(idea, ideas)}
                       rawMark={rawMark}
                       editing={editingId === idea.id}
+                      highlighted={highlightId === idea.id}
+                      onGoTo={goTo}
+                      onUnlink={(other) => unlink.mutate({ id: idea.id, other: other.id })}
                       onEdit={() => setEditingId(idea.id)}
                       onChat={() => setChatId(idea.id)}
                       onCancelEdit={() => setEditingId(null)}

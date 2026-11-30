@@ -10,6 +10,10 @@
  * «Editar con Claude»: the person talks with Claude about an organized idea (`POST /api/ideas/:id/messages`, 409 for a
  * raw one). Each message goes to Claude atento as an «Editar ideas» change, and Claude answers with `ideas.py reply`
  * (`POST /api/ideas/:id/reply`: the idea's new fields and its message in one step, 409 when nothing waits).
+ *
+ * Relations (`storage/idea-links.ts`): `links` on `POST /api/ideas` and on organize (404 for an idea that is not there),
+ * `DELETE /api/ideas/:id/links/:other` removes one by hand, and `POST /api/ideas/:id/merge` merges a raw idea (`from`)
+ * or what was said in the chat (`said`) into an existing one, keeping it in `merges`.
  */
 import type { Context } from "hono";
 import { Hono } from "hono";
@@ -21,6 +25,8 @@ import {
   NOT_A_MESSAGE,
   awaitsClaude,
   editedIdea,
+  mergeSource,
+  mergedIdea,
   isIdeaId,
   isRawIdea,
   newIdea,
@@ -38,6 +44,7 @@ import {
   withClaudeReply,
   withPersonMessage,
 } from "../storage/ideas.ts";
+import { NOT_LINKED, linksTo, withoutLinksTo, type IdeaMergeDraft } from "../storage/idea-links.ts";
 import { notifyWatch } from "../storage/watch-state.ts";
 
 const NOT_JSON = 'Mandá la idea como un objeto JSON: {"title": "…"}.';
@@ -63,6 +70,7 @@ function indexOfIdea(ideas: Idea[], id: string): number {
 }
 
 const now = () => new Date().toISOString();
+const idsOf = (ideas: Idea[]) => new Set(ideas.map((idea) => idea.id));
 
 /**
  * Changes the idea of the path's `:id` and saves the list.
@@ -71,11 +79,14 @@ const now = () => new Date().toISOString();
  * @returns the changed idea.
  * @throws the 404 of a missing idea.
  */
-async function replaceIdea(c: Context<ReloopEnv>, change: (idea: Idea) => Idea): Promise<Idea> {
+async function replaceIdea(
+  c: Context<ReloopEnv>,
+  change: (idea: Idea, existingIds: ReadonlySet<string>) => Idea,
+): Promise<Idea> {
   const id = ideaIdParam(c);
   const ideas = await readIdeas(c.env);
   const index = indexOfIdea(ideas, id);
-  const changed = change(ideas[index]!);
+  const changed = change(ideas[index]!, idsOf(ideas));
   await writeIdeas(
     c.env,
     ideas.map((idea, position) => (position === index ? changed : idea)),
@@ -88,8 +99,9 @@ export const ideasRoutes = new Hono<ReloopEnv>()
   .use("/api/ideas/*", onlyOnTheComputer, requireOwner)
   .get("/api/ideas", async (c) => sendJson(c, { ideas: newestFirst(await readIdeas(c.env)) }))
   .post("/api/ideas", jsonBody<IdeaDraft | RawIdeaDraft>(), async (c) => {
-    const idea = newIdea(receivedBody(c.req.valid("json")), now());
-    await writeIdeas(c.env, [...(await readIdeas(c.env)), idea]);
+    const ideas = await readIdeas(c.env);
+    const idea = newIdea(receivedBody(c.req.valid("json")), now(), idsOf(ideas));
+    await writeIdeas(c.env, [...ideas, idea]);
     // with the switch off nothing is recorded: turning it on hands the ones still raw
     if (isRawIdea(idea)) await notifyWatch(c.env, null, { kind: "idea", n: 1, title: idea.raw });
     return sendJson(c, idea);
@@ -98,7 +110,12 @@ export const ideasRoutes = new Hono<ReloopEnv>()
     sendJson(c, await replaceIdea(c, (idea) => editedIdea(idea, receivedBody(c.req.valid("json")), now()))),
   )
   .post("/api/ideas/:id/organize", jsonBody<IdeaOrganization>(), async (c) =>
-    sendJson(c, await replaceIdea(c, (idea) => organizedIdea(idea, receivedBody(c.req.valid("json")), now()))),
+    sendJson(
+      c,
+      await replaceIdea(c, (idea, existingIds) =>
+        organizedIdea(idea, receivedBody(c.req.valid("json")), now(), existingIds),
+      ),
+    ),
   )
   .post("/api/ideas/:id/messages", jsonBody<PersonMessageDraft>(), async (c) => {
     const idea = await replaceIdea(c, (current) =>
@@ -111,13 +128,47 @@ export const ideasRoutes = new Hono<ReloopEnv>()
   .post("/api/ideas/:id/reply", jsonBody<ClaudeReply>(), async (c) =>
     sendJson(c, await replaceIdea(c, (idea) => withClaudeReply(idea, receivedBody(c.req.valid("json")), now()))),
   )
+  .post("/api/ideas/:id/merge", jsonBody<IdeaMergeDraft>(), async (c) => {
+    const id = ideaIdParam(c);
+    const ideas = await readIdeas(c.env);
+    const target = ideas[indexOfIdea(ideas, id)]!;
+    const sent = receivedBody(c.req.valid("json"));
+    const source = mergeSource(sent, target, ideas);
+    const merged = mergedIdea(target, sent, now(), source);
+    // the raw idea lives on in the target (its words in `merges`): it is not pending any more
+    await writeIdeas(
+      c.env,
+      ideas
+        .filter((idea) => idea.id !== source?.id)
+        .map((idea) => (idea.id === id ? merged : { ...idea, links: withoutLinksTo(idea.links, source?.id ?? "") })),
+    );
+    return sendJson(c, merged);
+  })
+  .delete("/api/ideas/:id/links/:other", async (c) => {
+    const id = ideaIdParam(c);
+    const other = c.req.param("other") ?? "";
+    const ideas = await readIdeas(c.env);
+    indexOfIdea(ideas, id);
+    if (!ideas.some((idea) => (idea.id === id && linksTo(idea, other)) || (idea.id === other && linksTo(idea, id))))
+      fail(404, NOT_LINKED);
+    const unlinked = ideas.map((idea) =>
+      idea.id === id
+        ? { ...idea, links: withoutLinksTo(idea.links, other) }
+        : idea.id === other
+          ? { ...idea, links: withoutLinksTo(idea.links, id) }
+          : idea,
+    );
+    await writeIdeas(c.env, unlinked);
+    return sendJson(c, { ideas: newestFirst(unlinked) });
+  })
   .delete("/api/ideas/:id", async (c) => {
     const id = ideaIdParam(c);
     const ideas = await readIdeas(c.env);
     indexOfIdea(ideas, id);
+    // the relations that pointed to it go with it
     await writeIdeas(
       c.env,
-      ideas.filter((idea) => idea.id !== id),
+      ideas.filter((idea) => idea.id !== id).map((idea) => ({ ...idea, links: withoutLinksTo(idea.links, id) })),
     );
     return sendJson(c, { ok: true as const, id });
   });

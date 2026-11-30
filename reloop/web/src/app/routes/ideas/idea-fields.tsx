@@ -34,7 +34,7 @@ export const fieldsOf = (idea: Idea): IdeaFieldsValue => ({
 });
 
 /** What goes to Reloop from the boxes. */
-export const draftOf = (fields: IdeaFieldsValue): Required<Omit<IdeaDraft, "status">> => ({
+export const draftOf = (fields: IdeaFieldsValue): Required<Omit<IdeaDraft, "status" | "links">> => ({
   title: fields.title.trim(),
   body: fields.body.trim(),
   tags: parseTags(fields.tags),

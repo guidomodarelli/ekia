@@ -9,6 +9,16 @@
  */
 import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
+import {
+  FROM_OR_SAID,
+  MERGE_ORGANIZED,
+  SELF_MERGE,
+  cleanLinks,
+  cleanNote,
+  missingMergeSource,
+  type IdeaLink,
+  type IdeaMerge,
+} from "./idea-links.ts";
 
 /** The document with every idea. */
 export const IDEAS_KEY = "ideas/ideas.json";
@@ -39,6 +49,10 @@ export interface Idea {
    * person's, the idea waits for Claude atento ({@link awaitsClaude}).
    */
   messages: IdeaMessage[];
+  /** Its relations, kept on the idea that declared them (see `idea-links.ts`): the page shows them on both ideas. */
+  links: IdeaLink[];
+  /** What Claude merged into it (ideas the person said that were the same with something more), oldest first. */
+  merges: IdeaMerge[];
   createdAt: string;
   updatedAt: string;
 }
@@ -75,6 +89,7 @@ export interface IdeaDraft {
   body?: string;
   tags?: string[];
   status?: IdeaStatus;
+  links?: IdeaLink[];
 }
 
 /** A raw idea for `POST /api/ideas` (the page): what the person said, for Claude atento to organize. */
@@ -83,7 +98,7 @@ export interface RawIdeaDraft {
 }
 
 /** What `PATCH /api/ideas/:id` takes: at least one field. A title on a raw idea organizes it. */
-export type IdeaChanges = Partial<IdeaDraft>;
+export type IdeaChanges = Partial<Omit<IdeaDraft, "links">>;
 
 /** What `POST /api/ideas/:id/organize` takes (Claude with `ideas.py organize`). */
 export type IdeaOrganization = Omit<IdeaDraft, "status">;
@@ -172,18 +187,20 @@ function sentObject(body: unknown): Record<string, unknown> {
  *   null.
  * @throws an ApiFailure 400 that says what is wrong.
  */
-export function newIdea(body: unknown, now: string): Idea {
+export function newIdea(body: unknown, now: string, existingIds: ReadonlySet<string>): Idea {
   const sent = sentObject(body);
+  const id = newIdeaId();
   const base = {
-    id: newIdeaId(),
+    id,
     status: cleanStatus(sent.status),
     messages: [] as IdeaMessage[],
+    merges: [] as IdeaMerge[],
     createdAt: now,
     updatedAt: now,
   };
   if (Object.hasOwn(sent, "raw")) {
     if (Object.hasOwn(sent, "title")) fail(400, RAW_OR_TITLE);
-    return { ...base, title: "", body: "", tags: [], raw: cleanRaw(sent.raw), organizedAt: null };
+    return { ...base, title: "", body: "", tags: [], raw: cleanRaw(sent.raw), organizedAt: null, links: [] };
   }
   return {
     ...base,
@@ -192,6 +209,7 @@ export function newIdea(body: unknown, now: string): Idea {
     tags: cleanTags(sent.tags),
     raw: "",
     organizedAt: now,
+    links: cleanLinks(sent.links, id, existingIds),
   };
 }
 
@@ -199,12 +217,13 @@ export function newIdea(body: unknown, now: string): Idea {
 export const isRawIdea = (idea: Idea) => idea.organizedAt === null;
 
 /**
- * The raw idea with the title, detail and tags Claude wrote.
+ * The raw idea with the title, detail, tags and relations Claude wrote.
  *
+ * @param existingIds the ids of every idea (a link to one that is not there is a 404).
  * @throws an ApiFailure 409 when it was already organized (another run of Claude, or the person by hand), 400 for a
  *   wrong field.
  */
-export function organizedIdea(idea: Idea, body: unknown, now: string): Idea {
+export function organizedIdea(idea: Idea, body: unknown, now: string, existingIds: ReadonlySet<string>): Idea {
   const sent = sentObject(body);
   if (!isRawIdea(idea)) fail(409, ALREADY_ORGANIZED);
   return {
@@ -212,9 +231,53 @@ export function organizedIdea(idea: Idea, body: unknown, now: string): Idea {
     title: cleanTitle(sent.title),
     body: cleanBody(sent.body),
     tags: cleanTags(sent.tags),
+    links: cleanLinks(sent.links, idea.id, existingIds),
     organizedAt: now,
     updatedAt: now,
   };
+}
+
+/**
+ * The idea with what Claude merged into it: the title, detail and tags that came (the others stay) and, in `merges`,
+ * what the person said and the note of what was added.
+ *
+ * @param source the raw idea merged (null when what was said came from the chat, in `said`).
+ * @throws an ApiFailure 400 for a missing note, neither or both of `from` and `said`, or a wrong field.
+ */
+export function mergedIdea(target: Idea, body: unknown, now: string, source: Idea | null): Idea {
+  const sent = sentObject(body);
+  const note = cleanNote(sent.note);
+  const said = source ? source.raw : cleanMessage(sent.said, FROM_OR_SAID);
+  return {
+    ...target,
+    ...(Object.hasOwn(sent, "title") ? { title: cleanTitle(sent.title) } : {}),
+    ...(Object.hasOwn(sent, "body") ? { body: cleanBody(sent.body) } : {}),
+    ...(Object.hasOwn(sent, "tags") ? { tags: cleanTags(sent.tags) } : {}),
+    merges: [...target.merges, { said, note, at: now }],
+    updatedAt: now,
+  };
+}
+
+/**
+ * The raw idea a merge takes (`from`), or null when what was said comes from the chat (`said`).
+ *
+ * @throws an ApiFailure 400 when both or neither came, or it is the target itself; 404 when it is not there; 409 when
+ *   it is already organized.
+ */
+export function mergeSource(body: unknown, target: Idea, ideas: Idea[]): Idea | null {
+  const sent = sentObject(body);
+  const hasFrom = Object.hasOwn(sent, "from");
+  if (hasFrom === Object.hasOwn(sent, "said")) {
+    cleanNote(sent.note); // the note is said first: it is what the person reads
+    fail(400, FROM_OR_SAID);
+  }
+  if (!hasFrom) return null;
+  const from = String(sent.from);
+  if (from === target.id) fail(400, SELF_MERGE);
+  const source = ideas.find((idea) => idea.id === from);
+  if (!source) fail(404, missingMergeSource(from));
+  if (!isRawIdea(source)) fail(409, MERGE_ORGANIZED);
+  return source;
 }
 
 /**
@@ -306,7 +369,13 @@ export async function readIdeas(env: Bindings): Promise<Idea[]> {
   if (!isPlainObject(document) || !Array.isArray(document.ideas))
     throw new Error(`ideas:readIdeas ${IDEAS_KEY} no tiene la forma {"ideas": [...]}: revisalo antes de guardar otra`);
   // the ideas saved before «Editar con Claude» have no conversation yet: an absent one is an empty one
-  return (document.ideas as Idea[]).map((idea) => (Array.isArray(idea.messages) ? idea : { ...idea, messages: [] }));
+  // the ideas saved before the conversation and the relations do not have those lists yet: an absent one is empty
+  return (document.ideas as Idea[]).map((idea) => ({
+    ...idea,
+    messages: Array.isArray(idea.messages) ? idea.messages : [],
+    links: Array.isArray(idea.links) ? idea.links : [],
+    merges: Array.isArray(idea.merges) ? idea.merges : [],
+  }));
 }
 
 /** Saves every idea in {@link IDEAS_KEY}. */
