@@ -1,6 +1,7 @@
 /**
  * The mannequin of the camera viewer: an artist's jointed mannequin made in Blender (`reloop/blender/mannequin.py`,
- * loaded from `mannequin.glb` by `mannequin-model.ts`), in the theme's flat neutral color, with joints that the engine's
+ * loaded from `mannequin.glb` by `mannequin-model.ts`), painted (a T-shirt, trousers, sneakers, skin and hair: the
+ * model's own named materials and colors, which this keeps), with joints that the engine's
  * poses move (`shot-plan.ts`): it walks, sits, raises a hand, points, covers the lens, holds the phone in a selfie,
  * shows an object, writes and counts with its fingers. Its measures (an adult's, the head 1/7.5 of the height) and the
  * way its joints turn are those of `body.ts`, so its head and hands are where the engine computed them (the framing
@@ -14,8 +15,6 @@ import type { SubjectPose } from "./shot-plan.ts";
 
 const FINGERS = 5;
 const SIDES: readonly Side[] = ["left", "right"];
-/** How far the nose's color goes from the body's toward the ink's. */
-const NOSE_SHADE = 0.3;
 /** The box held up in front of the right hand («muestra_objeto»): its size and where, from the palm. */
 const HELD_OBJECT = { size: [0.13, 0.17, 0.03], offset: [0, -0.06, 0.06] } as const;
 const REGENERATE =
@@ -37,8 +36,19 @@ export const MANNEQUIN_NODES = {
   finger: (index: number) => `finger-${index}`,
 } as const;
 
-/** The model's material slots: each one gets a color of the theme (the GLB does not choose colors). */
-type MaterialSlot = "body" | "ink" | "nose";
+/**
+ * The model's named materials (`reloop/blender/mannequin.py` paints each segment with them): each keeps the model's
+ * color, lit by the scene.
+ */
+export const MANNEQUIN_MATERIALS: ReadonlySet<string> = new Set([
+  "shirt",
+  "pants",
+  "shoes",
+  "skin",
+  "hair",
+  "ink",
+  "nose",
+]);
 
 /** One arm's joints, to turn them. */
 interface ArmRig {
@@ -69,20 +79,23 @@ function partOf(root: Object3D, name: string): Object3D {
 }
 
 /**
- * Gives each mesh of the copy its own geometry and the theme's material for its slot, so the scene owns (and frees)
- * everything it draws and the template stays as it was loaded.
+ * Gives each mesh of the copy its own geometry and a lit material in its painted color (one per named material), so
+ * the scene owns (and frees) everything it draws and the template stays as it was loaded.
  */
-function paint(root: Object3D, materials: Record<MaterialSlot, Material>): void {
+function paint(root: Object3D): void {
+  const made = new Map<string, Material>();
   root.traverse((object) => {
     const mesh = object as Partial<Mesh>;
     if (!mesh.isMesh || !mesh.geometry) return;
-    const slot = (mesh.material as Material | undefined)?.name ?? "";
-    if (!(slot in materials))
+    const original = mesh.material as (Material & { color?: Color }) | undefined;
+    const slot = original?.name ?? "";
+    if (!MANNEQUIN_MATERIALS.has(slot) || !original?.color)
       throw new Error(
-        `mannequin:createMannequin la pieza «${object.name}» de mannequin.glb tiene el material «${slot}», que el visor no conoce (body, ink o nose): ${REGENERATE}`,
+        `mannequin:createMannequin la pieza «${object.name}» de mannequin.glb tiene el material «${slot}», que el visor no conoce (${[...MANNEQUIN_MATERIALS].join(", ")}): ${REGENERATE}`,
       );
+    if (!made.has(slot)) made.set(slot, new MeshLambertMaterial({ color: original.color.clone(), name: slot }));
     mesh.geometry = mesh.geometry.clone();
-    mesh.material = materials[slot as MaterialSlot];
+    mesh.material = made.get(slot)!;
   });
 }
 
@@ -90,17 +103,13 @@ function paint(root: Object3D, materials: Record<MaterialSlot, Material>): void 
  * Builds the mannequin from the model.
  *
  * @param model the loaded `mannequin.glb` (its scene): a template, copied here and never changed.
- * @param colors its neutral color, the darker one (eyes) and the held object's.
+ * @param colors the held object's color (the props').
  * @returns the mannequin (its root goes in the scene; disposing the scene frees its geometries and materials).
  * @throws when the model lacks a node or has a material slot this code does not know (an old or broken GLB).
  */
-export function createMannequin(model: Object3D, colors: { body: number; ink: number; object: number }): Mannequin {
+export function createMannequin(model: Object3D, colors: { object: number }): Mannequin {
   const root = partOf(model, MANNEQUIN_NODES.root).clone();
-  paint(root, {
-    body: new MeshLambertMaterial({ color: colors.body }),
-    ink: new MeshLambertMaterial({ color: colors.ink }),
-    nose: new MeshLambertMaterial({ color: new Color(colors.body).lerp(new Color(colors.ink), NOSE_SHADE) }),
-  });
+  paint(root);
   const pelvis = partOf(root, MANNEQUIN_NODES.pelvis);
   const arms = Object.fromEntries(
     SIDES.map((side) => {

@@ -28,7 +28,10 @@ convierte con `export_yup`):
 - `head` (en el centro de la cabeza) con `eye-left`, `eye-right` y `nose`; `neck`; `shoulder-left` y `shoulder-right`
   (la bola de cada hombro, sobre el tronco); `mitten-<lado>` (los dedos juntos y el pulgar) y, en la mano derecha,
   `finger-0` … `finger-4` (índice, medio, anular, meñique y pulgar, para «cuenta_con_dedos»).
-- Tres materiales con nombre y sin textura: `body`, `ink` (los ojos) y `nose`. El código les pone los colores del tema.
+- Pintado, sin geometría nueva: materiales con nombre y sin textura, con su color, asignados por segmento y, en la
+  cabeza y las canillas, por cara: `shirt` (una remera lisa en el torso, los hombros y la parte alta de los brazos),
+  `pants` (la pelvis y las piernas), `shoes` (los pies), `skin` (la cara, el cuello, los antebrazos, las manos y los
+  dedos), `hair` (arriba y atrás de la cabeza), `ink` (los ojos) y `nose`. El código respeta sus colores.
 """
 import argparse
 import json
@@ -51,8 +54,14 @@ DEFAULT_OUTPUT = RELOOP_DIR / "web" / "public" / "models" / "mannequin.glb"
 SIDE_SIGN = {"left": 1, "right": -1}
 SIDES = ("left", "right")
 
-# ---- the material slots the code recolors with the theme (these colors only show in the renders) ----
+# ---- the material slots the shapes are built with (`dress` paints them over) ----
 MATERIAL_COLORS = {"body": (0.46, 0.46, 0.48), "ink": (0.03, 0.03, 0.035), "nose": (0.34, 0.34, 0.36)}
+# ---- what it wears (sRGB hex): a petrol-blue T-shirt, charcoal trousers, off-white sneakers, warm skin, dark hair ----
+DRESS_COLORS = {"skin": 0xD8A486, "shirt": 0x3F6670, "pants": 0x2E3138, "shoes": 0xEDE9E2, "hair": 0x3A2A21,
+                "ink": 0x1A1412, "nose": 0xC9906F}
+# what each segment wears, by its mesh's name (the head and the shins are split by face: hair, sneakers)
+WEARS = {"pelvis": "pants", "chest": "shirt", "neck": "skin", "shoulder": "shirt", "upper-arm": "shirt",
+         "forearm": "skin", "hand": "skin", "thigh": "pants", "eye": "ink", "nose": "nose"}
 
 # ---- the shapes, in meters (the joints' places come from body-measures.json) ----
 SHOULDER_SEGMENTS = 16
@@ -73,6 +82,8 @@ KNUCKLES_BELOW_PALM = 0.05
 ANKLE_BELOW_KNEE = 0.385
 EAR_OUT = 0.005
 EYE = {"apart": 0.032, "height": 0.004, "radius": 0.0125, "inset": 0.003}
+# where the hair starts: above this share of the head's height, plus this much more the further to the front
+HAIRLINE = (0.5, 0.32)
 
 
 @dataclass(frozen=True)
@@ -442,6 +453,64 @@ def build(measures):
     return nodes
 
 
+def dressed_material(name):
+    """A named material in its color (`ink` and `nose` already exist: the same slot, recolored)."""
+    hex_color = DRESS_COLORS[name]
+    channels = [((hex_color >> shift) & 0xFF) / 255 for shift in (16, 8, 0)]
+    color = (*[value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4 for value in channels], 1.0)
+    made = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    made.diffuse_color = color
+    shader = made.node_tree.nodes.get("Principled BSDF") if made.node_tree else None
+    if shader:
+        shader.inputs["Base Color"].default_value = color
+        shader.inputs["Roughness"].default_value = 0.85
+    return made
+
+
+def _share(value, low, high):
+    return (value - low) / max(high - low, 1e-6)
+
+
+def dress(nodes):
+    """Paints the mannequin without touching its shape: each segment's faces get the material of what it wears. The
+    head's back and crown are hair (so where the person looks reads from far), its face and ears skin; the shins' feet
+    are sneakers."""
+    surfaces = {name: dressed_material(name) for name in DRESS_COLORS}
+    done = set()
+    for made in nodes.values():
+        mesh = made.data
+        if mesh is None or mesh.name in done:
+            continue
+        done.add(mesh.name)
+        base = mesh.name.rsplit("-", 1)[0] if mesh.name.startswith(("mitten-", "finger-")) else mesh.name
+        mesh.materials.clear()
+        if base == "head":
+            for name in ("skin", "hair"):
+                mesh.materials.append(surfaces[name])
+            xs = [vertex.co.x for vertex in mesh.vertices]
+            fronts = [-vertex.co.y for vertex in mesh.vertices]  # Three.js' +Z, the face
+            ups = [vertex.co.z for vertex in mesh.vertices]
+            reach = max(abs(min(xs)), abs(max(xs)))
+            for face in mesh.polygons:
+                up = _share(face.center.z, min(ups), max(ups))
+                front = _share(-face.center.y, min(fronts), max(fronts))
+                ear = abs(face.center.x) > 0.92 * reach and up < 0.62
+                # a hairline that slopes from the forehead down to the nape
+                hair = up > HAIRLINE[0] + HAIRLINE[1] * front or (front < 0.3 and up > 0.22)
+                face.material_index = 1 if hair and not ear else 0
+        elif base == "shin":
+            for name in ("pants", "shoes"):
+                mesh.materials.append(surfaces[name])
+            for face in mesh.polygons:
+                face.material_index = 1 if face.center.z < -(ANKLE_BELOW_KNEE - 0.02) else 0
+        else:
+            mesh.materials.append(surfaces[WEARS.get(base, "skin")])
+            for face in mesh.polygons:
+                face.material_index = 0
+    if (unused := bpy.data.materials.get("body")) is not None:
+        bpy.data.materials.remove(unused)
+
+
 def export(path):
     path.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.export_scene.gltf(
@@ -564,7 +633,8 @@ def main():
         measures = json.loads(MEASURES_FILE.read_text(encoding="utf-8"))
         bpy.ops.wm.read_factory_settings(use_empty=True)
         nodes = build(measures)
-        console.status("ok", f"{len(nodes)} piezas", f"medidas de {MEASURES_FILE.name}")
+        dress(nodes)
+        console.status("ok", f"{len(nodes)} piezas, pintadas", f"medidas de {MEASURES_FILE.name}")
         console.step(2, total, "Exportar a GLB")
         export(options.out)
         size = options.out.stat().st_size

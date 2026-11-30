@@ -6,7 +6,7 @@
  * the theme colors and the weight budget. It parses the real file with Three.js' `GLTFLoader`, as the viewer does.
  */
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { Box3, Quaternion, Vector3, type Group, type Mesh, type Object3D } from "three";
+import { Box3, Quaternion, Vector3, type Group, type Mesh, type MeshStandardMaterial, type Object3D } from "three";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   BODY,
@@ -104,7 +104,7 @@ describe("the mannequin's model", () => {
     expect(body.min.y).toBeCloseTo(0, 3);
   });
 
-  it("has the face, the shoulders and the hands' parts the code shows and hides, with the theme's material slots", () => {
+  it("has the face, the shoulders and the hands' parts the code shows and hides", () => {
     const eyes = ["eye-left", "eye-right"].map((name) => part(name) as Mesh);
     const headCenter = part("head").getWorldPosition(new Vector3());
     for (const eye of eyes) {
@@ -120,12 +120,61 @@ describe("the mannequin's model", () => {
     const hand = part("hand-right");
     for (const name of ["mitten-right", "finger-0", "finger-1", "finger-2", "finger-3", "finger-4"])
       expect(part(name).parent, `«${name}» cuelga de la mano derecha`).toBe(hand);
+  });
 
-    const materials = new Set<string>();
+  it("is painted: a shirt, trousers, sneakers, warm skin and hair, each on its segments, each with its own color", () => {
+    const materials = new Map<string, string>();
     model.traverse((object) => {
       const { material } = object as Partial<Mesh>;
-      for (const each of Array.isArray(material) ? material : material ? [material] : []) materials.add(each.name);
+      for (const each of Array.isArray(material) ? material : material ? [material] : [])
+        materials.set(each.name, (each as Partial<MeshStandardMaterial>).color?.getHexString() ?? "");
     });
-    expect([...materials].sort()).toEqual(["body", "ink", "nose"]);
+    expect([...materials.keys()].sort()).toEqual(["hair", "ink", "nose", "pants", "shirt", "shoes", "skin"]);
+    expect(new Set(materials.values()).size, "cada material con su color").toBe(materials.size);
+    const wears: Record<string, string[]> = {
+      chest: ["shirt"],
+      "shoulder-left": ["shirt"],
+      "upper-arm-right": ["shirt"],
+      "forearm-left": ["skin"],
+      "hand-right": ["skin"],
+      "mitten-right": ["skin"],
+      "finger-0": ["skin"],
+      neck: ["skin"],
+      pelvis: ["pants"],
+      "thigh-left": ["pants"],
+      "shin-right": ["pants", "shoes"],
+      head: ["hair", "skin"],
+      "eye-left": ["ink"],
+      nose: ["nose"],
+    };
+    for (const [name, expected] of Object.entries(wears))
+      expect(materialsOf(part(name)), `ERROR: «${name}» no lleva ${expected.join(" y ")}. CÓMO: ${REGENERATE}`).toEqual(
+        expected,
+      );
+    // the hair on the back and the top of the head, the face in front; the sneakers at the bottom of the shin
+    const head = part("head");
+    expect(centerOf(head, "hair").z).toBeLessThan(centerOf(head, "skin").z);
+    expect(centerOf(head, "hair").y).toBeGreaterThan(centerOf(head, "skin").y);
+    const shin = part("shin-right");
+    expect(centerOf(shin, "shoes").y).toBeLessThan(centerOf(shin, "pants").y - 0.2);
   });
 });
+
+/** The material names of a node's own surface (its mesh, or the meshes glTF split it into by material). */
+function materialsOf(node: Object3D): string[] {
+  return [...new Set(ownMeshes(node).map((mesh) => (mesh.material as { name: string }).name))].sort();
+}
+
+/** A node's own meshes: itself, or its children made from its mesh's primitives (not the parts hung from it). */
+function ownMeshes(node: Object3D): Mesh[] {
+  if ((node as Mesh).isMesh) return [node as Mesh];
+  return node.children.filter((child) => (child as Mesh).isMesh && child.userData.name === undefined) as Mesh[];
+}
+
+/** The world center of the part of a node's surface in one material. */
+function centerOf(node: Object3D, material: string): Vector3 {
+  const box = new Box3();
+  for (const mesh of ownMeshes(node))
+    if ((mesh.material as { name: string }).name === material) box.expandByObject(mesh);
+  return box.getCenter(new Vector3());
+}

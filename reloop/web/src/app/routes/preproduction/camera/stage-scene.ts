@@ -409,7 +409,7 @@ export function createStageScene(palette: StagePalette, mannequinModel: Object3D
   sideWall.position.set(SET_WALLS.side, 0, FLOOR.centerZ);
   scene.add(floor, backWall, sideWall);
 
-  const mannequin = createMannequin(mannequinModel, { body: palette.body, ink: palette.ink, object: palette.prop });
+  const mannequin = createMannequin(mannequinModel, { object: palette.prop });
   scene.add(mannequin.root);
 
   // the phone: its body, its lens (flush on the side that faces the person), its pyramid of view

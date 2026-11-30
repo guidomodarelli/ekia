@@ -58,6 +58,17 @@ function resourcesOf(root: Object3D): { geometries: Set<BufferGeometry>; materia
   return { geometries, materials };
 }
 
+/** The color of each named material under `root`. */
+function painted(root: Object3D): Map<string, number> {
+  const colors = new Map<string, number>();
+  root.traverse((object) => {
+    const { material } = object as Partial<Mesh>;
+    for (const each of Array.isArray(material) ? material : material ? [material] : [])
+      if (each.name) colors.set(each.name, (each as MeshLambertMaterial).color.getHex());
+  });
+  return colors;
+}
+
 /** Counts the `dispose` of each resource. */
 function watchDisposal(resources: { geometries: Set<BufferGeometry>; materials: Set<Material> }) {
   const disposed = new Set<BufferGeometry | Material>();
@@ -133,15 +144,22 @@ describe("the stage scene", () => {
     const headCenter = head.getCenter(new Vector3());
     for (const eye of eyes) {
       expect(eye.getWorldPosition(new Vector3()).z - headCenter.z).toBeGreaterThan(0.05);
-      expect((eye.material as MeshLambertMaterial).color.getHex()).toBe(PALETTE.ink);
+      // dark, so they read on the skin
+      expect((eye.material as MeshLambertMaterial).color.getHSL({ h: 0, s: 0, l: 0 }).l).toBeLessThan(0.15);
     }
     const turned = { ...poseAt(standing, 0) };
     stage.place({ ...turned, subject: { ...turned.subject, yaw: Math.PI / 2 } });
     stage.scene.updateMatrixWorld(true);
     for (const eye of eyes) expect(eye.getWorldPosition(new Vector3()).x - headCenter.x).toBeGreaterThan(0.05);
-    expect(((stage.scene.getObjectByName("head") as Mesh).material as MeshLambertMaterial).color.getHex()).toBe(
-      PALETTE.body,
-    );
+    stage.dispose();
+  });
+
+  it("keeps the colors the mannequin is painted with (the shirt, the skin, the eyes), not one of the theme's", () => {
+    const stage = createStageScene(PALETTE, model);
+    const inModel = painted(model);
+    const onStage = painted(stage.scene.getObjectByName("mannequin")!);
+    for (const slot of ["shirt", "pants", "shoes", "skin", "hair", "ink", "nose"])
+      expect(onStage.get(slot), `el color de «${slot}»`).toBe(inModel.get(slot));
     stage.dispose();
   });
 
