@@ -27,12 +27,15 @@ import type {
 } from "../../../../server/storage/shots.ts";
 import { countWords } from "../script-text.ts";
 import {
+  ARM_REACH,
   BODY,
   SEAT_HEIGHT,
   armJoints,
   bodyToWorld,
   headHeightOf,
+  headTopOf,
   reachToward,
+  shoulderOf,
   worldToBody,
   type ArmPose,
 } from "./body.ts";
@@ -59,7 +62,7 @@ export type { Vec3 } from "./vector.ts";
 /** The phone's own field of view in vertical (its main camera, about), before any zoom of the edit. */
 export const BASE_FOV_DEGREES = 52;
 /** The height of a face, to measure how much of the frame it fills. */
-export const FACE_HEIGHT = 0.24;
+export const FACE_HEIGHT = BODY.head.height;
 /** The 9:16 frame of a reel: width over height. */
 export const REEL_ASPECT = 9 / 16;
 /** «acercamiento»: the edit crops this much into what the phone recorded. */
@@ -106,6 +109,25 @@ const DETAIL_HEIGHT = 0.45;
 const OVER_THE_SHOULDER: Vec3 = [-0.34, 0.2, -0.62];
 const DESK = { height: 0.75, depth: 0.6, width: 1.1, distance: 0.48 } as const;
 const SAMPLES = 48;
+/**
+ * The framings around a face, as a phone frames a person in vertical: how much of the frame's width the head takes
+ * and the room left above it (Guido, 30/11/2026: «medio corto del pecho para arriba, con la cabeza ocupando alrededor de
+ * un tercio del ancho; primer plano con la cara llenando el cuadro»).
+ */
+const HEAD_FRAMINGS = {
+  medio: { headWidthShare: 0.25, headroom: 0.1 },
+  medio_corto: { headWidthShare: 0.33, headroom: 0.07 },
+  primer_plano: { headWidthShare: 0.6, headroom: 0.025 },
+} as const;
+/** Where the hand holds the phone: this far under its center, toward its bottom edge. */
+const PHONE_GRIP_BELOW_CENTER = 0.06;
+/** A tripod's head, under the phone. */
+const TRIPOD_HEAD_BELOW_PHONE = 0.09;
+/**
+ * The stand with an arm, when the phone is over the desk: its column this far off the desk's side, and its arm this
+ * high over the phone. Also how much room a tripod's legs need around it (they would go through the desk).
+ */
+const ARM_STAND = { offDesk: 0.35, overPhone: 0.12, legsRoom: 0.3 } as const;
 
 /** A shot with every field filled: what was missing, with its default (nothing of this is saved). */
 export interface ResolvedShot {
@@ -169,6 +191,19 @@ export interface ShotPose {
   /** How covered the lens is by the hand, 0 to 1. */
   lensCover: number;
   subject: SubjectPose;
+  /** With `support: "mano"`: the arm of whoever holds the phone, from behind it (its hand on the phone). */
+  holder: { hand: Vec3; elbow: Vec3; shoulder: Vec3 } | null;
+}
+
+/**
+ * What the phone stands on: a tripod under it, or («brazo») a stand beside the desk with an arm over the table, so
+ * nothing goes through it. `foot` is on the floor, `top` is the top of the column and `grip` where it holds the phone.
+ */
+export interface PhoneStand {
+  kind: "tripode" | "brazo";
+  foot: Vec3;
+  top: Vec3;
+  grip: Vec3;
 }
 
 type WalkMode = "none" | "in" | "follow" | "across";
@@ -200,8 +235,10 @@ interface ShotLayout {
 export interface ShotPlan {
   shot: ResolvedShot;
   seconds: number;
-  /** On a tripod or in a hand. */
-  support: "tripode" | "mano";
+  /** On a stand, held by the person (arm stretched, a selfie) or by a hand from behind the phone. */
+  support: "tripode" | "selfie" | "mano";
+  /** The tripod or the stand with an arm, when it is on one. */
+  stand: PhoneStand | null;
   props: StageProps;
   baseFov: number;
   /** Where the phone goes, where its frame points (a little ahead of it) and where the person walks. */
@@ -319,17 +356,17 @@ function screenOf(
 
 /** What the frame holds at the end of the shot: its center and its height in meters. */
 function frameOf(shot: ResolvedShot, seated: boolean, props: StageProps): { center: Vec3; height: number } {
-  const head = headHeightOf(seated);
   switch (shot.plano) {
     case "general":
       return seated ? { center: [0, 0.78, 0], height: 1.9 } : { center: [0, 0.97, 0], height: 2.4 };
-    // in a vertical frame the width is what fits the person: 9/16 of these heights
+    // in a vertical frame the width is what fits the person: the height follows from the head's share of the width
     case "medio":
-      return { center: [0, head - 0.3, 0], height: 1.05 };
     case "medio_corto":
-      return { center: [0, head - 0.2, 0], height: 0.82 };
-    case "primer_plano":
-      return { center: [0, head - 0.08, 0], height: 0.56 };
+    case "primer_plano": {
+      const { headWidthShare, headroom } = HEAD_FRAMINGS[shot.plano];
+      const height = BODY.head.width / headWidthShare / REEL_ASPECT;
+      return { center: [0, headTopOf(seated) + headroom - height / 2, 0], height };
+    }
     case "pantalla": {
       const screen = props.screen!;
       return { center: screen.center, height: screen.size[1] * 1.12 };
@@ -403,6 +440,55 @@ function secondsOf(shot: ResolvedShot, wordsPerSecond: number, whips: boolean, c
   const speech = countWords(shot.dice) / Math.max(0.5, wordsPerSecond) + SPEECH_PADDING_SECONDS;
   const base = Math.max(MIN_SHOT_SECONDS, speech, MOVEMENT_MIN_SECONDS[shot.movimiento] ?? 0);
   return base + (whips ? WHIP_SECONDS : 0) + (covers ? COVER_SECONDS * 0.5 : 0);
+}
+
+/** Where a hand holds the phone: toward its bottom edge, a little under its center. */
+const phoneGrip = (camera: CameraPose): Vec3 =>
+  subtract(camera.position, scale(phoneAxes(camera).up, PHONE_GRIP_BELOW_CENTER));
+
+/**
+ * What holds the phone: a stand for the still movements; in a hand otherwise, the person's own stretched left arm (a
+ * selfie, the right one stays for the gestures) when it reaches, or else a hand from behind the phone (orbiting or
+ * over the shoulder it is never the person's).
+ */
+function supportOf(shot: ResolvedShot, seated: boolean, camera: CameraPose): ShotPlan["support"] {
+  if (ON_A_TRIPOD.has(shot.movimiento)) return "tripode";
+  if (shot.movimiento === "orbita" || shot.angulo === "sobre_hombro") return "mano";
+  return distanceBetween(shoulderOf("left", seated), phoneGrip(camera)) <= ARM_REACH - 0.02 ? "selfie" : "mano";
+}
+
+/**
+ * What the phone stands on: a tripod under it, unless it is over the desk (its legs would go through the table): then a
+ * column beside the desk, on the side away from the person, with an arm over the table to the phone.
+ */
+function standOf(support: ShotPlan["support"], phone: Vec3, desk: StageProps["desk"]): PhoneStand | null {
+  if (support !== "tripode") return null;
+  const overDesk =
+    !!desk &&
+    phone[1] > desk.height &&
+    Math.abs(phone[0] - desk.center[0]) < desk.width / 2 + ARM_STAND.legsRoom &&
+    Math.abs(phone[2] - desk.center[2]) < desk.depth / 2 + ARM_STAND.legsRoom;
+  if (!desk || !overDesk) {
+    const top: Vec3 = [phone[0], phone[1] - TRIPOD_HEAD_BELOW_PHONE, phone[2]];
+    return { kind: "tripode", foot: [phone[0], 0, phone[2]], top, grip: top };
+  }
+  const column = desk.center[0] + desk.width / 2 + ARM_STAND.offDesk;
+  const armHeight = phone[1] + ARM_STAND.overPhone;
+  return {
+    kind: "brazo",
+    foot: [column, 0, phone[2]],
+    top: [column, armHeight, phone[2]],
+    grip: [phone[0], armHeight, phone[2]],
+  };
+}
+
+/** The arm of whoever holds the phone from behind it: the hand on its back, the forearm and the arm going away. */
+function holderOf(camera: CameraPose): NonNullable<ShotPose["holder"]> {
+  const { forward, up } = phoneAxes(camera);
+  const hand = add(phoneGrip(camera), scale(forward, -0.015));
+  const elbow = add(hand, scale(normalize(add(scale(forward, -0.75), scale(up, -0.65))), BODY.forearm));
+  const shoulder = add(elbow, scale(normalize(add(scale(forward, -0.9), scale(up, -0.2))), BODY.upperArm));
+  return { hand, elbow, shoulder };
 }
 
 /**
@@ -483,10 +569,12 @@ export function planShot(shot: Shot, context: { text: string; wordsPerSecond: nu
     gesturePose: gesturePoseOf(resolved, seated, props),
     restingArms: restingArmsOf(seated, props),
   };
+  const support = supportOf(resolved, seated, { position: cameraBase, target: targetBase, up });
   const plan: ShotPlan = {
     shot: resolved,
     seconds,
-    support: ON_A_TRIPOD.has(resolved.movimiento) ? "tripode" : "mano",
+    support,
+    stand: standOf(support, cameraBase, props.desk),
     props,
     baseFov: BASE_FOV_DEGREES,
     paths: { camera: [], aim: [], subject: [] },
@@ -633,6 +721,9 @@ export function poseAt(plan: ShotPlan, seconds: number): ShotPose {
     if (plan.shot.plano === "detalle" && plan.shot.gesto !== "escribe")
       leftArm = blendArms(leftArm, { ...HANDS_FRONT, spread: HANDS_FRONT.spread + 0.1 }, gestureWeight);
   }
+  // a selfie: the left hand holds the phone all along, wherever the phone goes (its shake, a whip)
+  if (plan.support === "selfie")
+    leftArm = reachToward("left", layout.seated, worldToBody(place.position, place.yaw, phoneGrip(camera)), 0);
   let lensCover = 0;
   if (layout.coverStart !== null) {
     const reach = smoothstep(layout.coverStart, layout.coverStart + COVER_SECONDS * 0.6, time);
@@ -665,7 +756,15 @@ export function poseAt(plan: ShotPlan, seconds: number): ShotPose {
       holding: plan.shot.gesto === "muestra_objeto",
       fingers,
     },
+    holder: plan.support === "mano" ? holderOf(camera) : null,
   };
+}
+
+/** The phone's own axes at one instant: where it looks, its right and its up (square to the look). */
+function phoneAxes(camera: CameraPose): { forward: Vec3; right: Vec3; up: Vec3 } {
+  const forward = normalize(subtract(camera.target, camera.position));
+  const right = normalize(cross(forward, camera.up));
+  return { forward, right, up: cross(right, forward) };
 }
 
 /**
@@ -677,4 +776,20 @@ export function frameShare(pose: ShotPose, point: Vec3, size: number): number {
   const depth = dot(subtract(point, pose.camera.position), forward);
   if (depth <= 0) return 0;
   return size / (2 * depth * Math.tan(radians(pose.outputFov) / 2));
+}
+
+/** The same across: how much of the result's width (9:16) something of `size` meters at `point` takes. */
+export function frameWidthShare(pose: ShotPose, point: Vec3, size: number): number {
+  return frameShare(pose, point, size) / REEL_ASPECT;
+}
+
+/**
+ * Where a point falls in the height of the result: 1 at its top edge, 0 in the middle, -1 at its bottom edge (beyond
+ * them, out of the frame).
+ */
+export function frameHeightOf(pose: ShotPose, point: Vec3): number {
+  const { forward, up } = phoneAxes(pose.camera);
+  const offset = subtract(point, pose.camera.position);
+  const depth = dot(offset, forward);
+  return dot(offset, up) / (depth * Math.tan(radians(pose.outputFov) / 2));
 }

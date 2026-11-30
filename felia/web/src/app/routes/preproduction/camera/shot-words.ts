@@ -13,7 +13,7 @@ import type {
   ShotPosture,
   ShotTransition,
 } from "../../../../server/storage/shots.ts";
-import type { ResolvedShot } from "./shot-plan.ts";
+import type { PhoneStand, ResolvedShot, ShotPlan } from "./shot-plan.ts";
 
 /** The framing's name, as said in a sentence («frená en plano medio»). */
 export const FRAMING_NAMES: Record<ShotFraming, string> = {
@@ -79,8 +79,26 @@ const TRANSITION_SENTENCES: Record<ShotTransition, string> = {
 /** «, de tres cuartos» when it is not from the front (the default, not worth saying in every sentence). */
 const unlessFrontal = (shot: ResolvedShot) => (shot.angulo === "frontal" ? "" : `, ${ANGLE_NAMES[shot.angulo]}`);
 
+/**
+ * Who holds the phone when it is in a hand: the person's own left arm (the engine decides it when the phone is within
+ * reach), or someone else's hand, which alone means a selfie stick.
+ */
+const HELD_BY = {
+  selfie: "Celu en tu mano izquierda, con el brazo estirado como en una selfie",
+  mano: "Celu en la mano de alguien (si grabás solo, en un palo de selfie)",
+} as const;
+
+/** What the phone stands on when it is still, at the start of a sentence. */
+const STANDING_ON: Record<PhoneStand["kind"], string> = {
+  tripode: "Celu fijo en el trípode",
+  brazo: "Celu fijo arriba de la mesa, en un soporte con brazo o una pinza en el borde",
+};
+
 /** What the phone and the person do: the first sentence (or two) of the instruction. */
-function movementSentence(shot: ResolvedShot): string {
+function movementSentence(plan: InstructionPlan): string {
+  const { shot } = plan;
+  const held = HELD_BY[plan.support === "selfie" ? "selfie" : "mano"];
+  const still = STANDING_ON[plan.stand?.kind ?? "tripode"];
   const framing = FRAMING_NAMES[shot.plano];
   const angle = ANGLE_NAMES[shot.angulo];
   const editZoom =
@@ -100,38 +118,44 @@ function movementSentence(shot: ResolvedShot): string {
     return `Celu detrás tuyo, por encima de tu hombro, mirando lo que mirás, en ${framing}${editZoom ? `: ${editZoom}` : ""}.`;
   switch (shot.movimiento) {
     case "fija":
-      return `Celu fijo en el trípode, en ${framing}, ${angle}.`;
+      return `${still}, en ${framing}, ${angle}.`;
     case "acercamiento":
     case "alejamiento":
-      return `Celu fijo en el trípode, en ${framing}, ${angle}: ${editZoom}.`;
+      return `${still}, en ${framing}, ${angle}: ${editZoom}.`;
     case "camina_hacia_camara":
       return `Entrá caminando hacia la cámara desde unos 3 pasos y frená en ${framing}. El celu queda quieto en el trípode${unlessFrontal(shot)}.`;
     case "sigue":
-      return `Caminá mientras hablás y que el celu te acompañe a la misma distancia, en ${framing}${unlessFrontal(shot)}.`;
+      return plan.support === "selfie"
+        ? `Caminá mientras hablás con el celu en tu mano izquierda, el brazo estirado, en ${framing}${unlessFrontal(shot)}.`
+        : `Caminá mientras hablás y que el celu te acompañe a la misma distancia (en la mano de alguien o en un palo de selfie), en ${framing}${unlessFrontal(shot)}.`;
     case "paneo":
       return `Entrá desde el costado: el celu, en el trípode, gira siguiéndote hasta dejarte en ${framing}.`;
     case "barrido":
-      return `Celu en la mano, en ${framing}, ${angle}. Al final, giralo rápido hacia un costado: ese barrido es el pase a la próxima toma.`;
+      return `${held}, en ${framing}, ${angle}. Al final, giralo rápido hacia un costado: ese barrido es el pase a la próxima toma.`;
     case "en_mano":
-      return `Celu en la mano, en ${framing}, ${angle}: un poco de movimiento está bien.`;
+      return `${held}, en ${framing}, ${angle}: un poco de movimiento está bien.`;
     case "orbita":
-      return `El celu gira alrededor tuyo mientras hablás (media vuelta), en ${framing}.`;
+      return `El celu gira alrededor tuyo mientras hablás (media vuelta, en la mano de alguien o en un estabilizador), en ${framing}.`;
   }
 }
 
+/** What the instruction needs of a shot's plan: its fields and what holds the phone. */
+type InstructionPlan = Pick<ShotPlan, "shot" | "support" | "stand">;
+
 /**
- * How to record a shot, in a few sentences: what the phone and the person do, the gesture and how to pass to the next
- * one.
+ * How to record a shot, in a few sentences: what holds the phone and what it and the person do, the gesture and how to
+ * pass to the next one.
  *
- * @param shot the shot with its defaults ({@link resolveShot}).
+ * @param plan the shot's plan ({@link planShot}): its fields with their defaults and what holds the phone.
  * @returns the instruction.
  */
-export function shotInstruction(shot: ResolvedShot): string {
+export function shotInstruction(plan: InstructionPlan): string {
+  const { shot } = plan;
   const gesture = GESTURE_SENTENCES[shot.gesto];
   const transition =
     shot.movimiento === "barrido" && shot.transicion === "barrido" ? "" : TRANSITION_SENTENCES[shot.transicion];
   const coversTwice = shot.gesto === "mano_al_lente" && shot.transicion === "mano_al_lente";
-  return [movementSentence(shot), coversTwice ? "" : gesture, transition].filter(Boolean).join(" ");
+  return [movementSentence(plan), coversTwice ? "" : gesture, transition].filter(Boolean).join(" ");
 }
 
 /**

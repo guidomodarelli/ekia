@@ -114,7 +114,7 @@ export function CameraViewer({
               shownStep = index;
             }
             const pose = poseAt(step.plan, time);
-            stage.render(pose, step.plan);
+            stage.render(pose);
             if (lensCover.current) lensCover.current.style.opacity = String(pose.lensCover);
             if (phoneCanvas.current)
               phoneCanvas.current.style.filter =
@@ -286,7 +286,7 @@ export function CameraViewer({
               step.lineText
             )}
           </p>
-          <p className="m-0 text-base leading-snug font-medium text-foreground">{shotInstruction(step.plan.shot)}</p>
+          <p className="m-0 text-base leading-snug font-medium text-foreground">{shotInstruction(step.plan)}</p>
           <ul className="m-0 flex list-none flex-wrap gap-x-3 gap-y-0.5 p-0 text-[13px] text-muted-foreground">
             {details.map((detail) => (
               <li key={detail}>{detail}</li>

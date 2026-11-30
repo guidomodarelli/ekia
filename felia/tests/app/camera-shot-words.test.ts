@@ -4,10 +4,10 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Shot } from "../../web/src/server/storage/shots.ts";
-import { resolveShot } from "../../web/src/app/routes/preproduction/camera/shot-plan.ts";
+import { planShot, resolveShot } from "../../web/src/app/routes/preproduction/camera/shot-plan.ts";
 import { shotDetails, shotInstruction, shotSummary } from "../../web/src/app/routes/preproduction/camera/shot-words.ts";
 
-const instruction = (shot: Shot) => shotInstruction(resolveShot(shot, "Una línea"));
+const instruction = (shot: Shot) => shotInstruction(planShot(shot, { text: "Una línea", wordsPerSecond: 2.5 }));
 
 describe("the instruction of a shot", () => {
   it("walking in: from about 3 steps, stopping in the framing, with the phone still", () => {
@@ -32,11 +32,21 @@ describe("the instruction of a shot", () => {
         transicion: "mano_al_lente",
       }),
     ).toBe(
-      "Celu en la mano, en primer plano, de tres cuartos: un poco de movimiento está bien. Levantá la mano. Para pasar a la próxima, tapá el lente con la mano.",
+      "Celu en tu mano izquierda, con el brazo estirado como en una selfie, en primer plano, de tres cuartos: un poco de movimiento está bien. Levantá la mano. Para pasar a la próxima, tapá el lente con la mano.",
     );
     expect(instruction({ gesto: "mano_al_lente", transicion: "mano_al_lente" }).match(/tapá el lente/g)).toHaveLength(
       1,
     );
+  });
+
+  it("says what holds the phone: your arm, someone's hand (or a selfie stick) or a stand over the desk", () => {
+    expect(instruction({ plano: "medio_corto", movimiento: "en_mano" })).toBe(
+      "Celu en la mano de alguien (si grabás solo, en un palo de selfie), en plano medio corto, de frente: un poco de movimiento está bien.",
+    );
+    expect(instruction({ plano: "detalle", angulo: "cenital", gesto: "escribe", postura: "sentado" })).toMatch(
+      /^Celu fijo arriba de la mesa, en un soporte con brazo o una pinza en el borde, en plano detalle, desde arriba/,
+    );
+    expect(instruction({ plano: "primer_plano", movimiento: "sigue" })).toContain("con el celu en tu mano izquierda");
   });
 
   it("a screen is recorded as a screen, and over the shoulder as what the person looks at", () => {

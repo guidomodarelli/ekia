@@ -4,7 +4,7 @@
  * the one before, and closing the viewer frees every geometry and material, so opening and closing it many times
  * does not keep memory (Guido, 30/11/2026: «liberá todo al cerrar»).
  */
-import type { BufferGeometry, Material, Mesh, Object3D } from "three";
+import { Box3, Vector3, type BufferGeometry, type Material, type Mesh, type Object3D } from "three";
 import { describe, expect, it } from "vitest";
 import { planShot, poseAt } from "../../web/src/app/routes/preproduction/camera/shot-plan.ts";
 import { createStageScene, type StagePalette } from "../../web/src/app/routes/preproduction/camera/stage-scene.ts";
@@ -45,13 +45,60 @@ describe("the stage scene", () => {
     const stage = createStageScene(PALETTE);
     const seated = planShot({ postura: "sentado", gesto: "escribe", plano: "detalle", angulo: "cenital" }, context);
     stage.showShot(seated);
-    stage.place(poseAt(seated, 1), seated);
+    stage.place(poseAt(seated, 1));
     expect(stage.scene.getObjectByName("mannequin")).toBeTruthy();
     expect(stage.scene.getObjectByName("phone")).toBeTruthy();
     expect(stage.scene.getObjectByName("seat")).toBeTruthy();
     expect(stage.scene.getObjectByName("desk")).toBeTruthy();
     expect(stage.scene.getObjectByName("notebook")).toBeTruthy();
+    expect(stage.scene.getObjectByName("stand")).toBeTruthy();
+    expect(stage.scene.getObjectByName("phone-holder")!.visible).toBe(false);
     expect(stage.scene.getObjectByName("screen")).toBeUndefined();
+    stage.dispose();
+  });
+
+  it("a phone out of the person's reach is held by a hand from behind, a selfie by the person's arm", () => {
+    const stage = createStageScene(PALETTE);
+    const handheld = planShot({ plano: "medio_corto", movimiento: "en_mano" }, context);
+    stage.showShot(handheld);
+    stage.place(poseAt(handheld, 1));
+    expect(stage.scene.getObjectByName("phone-holder")!.visible).toBe(true);
+    expect(stage.scene.getObjectByName("stand")).toBeUndefined();
+    const selfie = planShot({ plano: "primer_plano", movimiento: "en_mano" }, context);
+    stage.showShot(selfie);
+    stage.place(poseAt(selfie, 1));
+    expect(stage.scene.getObjectByName("phone-holder")!.visible).toBe(false);
+    stage.dispose();
+  });
+
+  it("the mannequin has a face at the front of its head and an adult's proportions", () => {
+    const stage = createStageScene(PALETTE);
+    const standing = planShot({}, context);
+    stage.showShot(standing);
+    stage.place(poseAt(standing, 0));
+    stage.scene.updateMatrixWorld(true);
+    const boxOf = (name: string) => new Box3().setFromObject(stage.scene.getObjectByName(name)!);
+    const body = boxOf("mannequin");
+    const head = boxOf("head");
+    const headHeight = head.max.y - head.min.y;
+    expect((body.max.y - body.min.y) / headHeight).toBeGreaterThan(7);
+    expect((body.max.y - body.min.y) / headHeight).toBeLessThan(8);
+    const shoulders = boxOf("shoulder-left").union(boxOf("shoulder-right"));
+    expect((shoulders.max.x - shoulders.min.x) / headHeight).toBeGreaterThan(1.8);
+    expect((shoulders.max.x - shoulders.min.x) / headHeight).toBeLessThan(2.2);
+    const neck = boxOf("neck");
+    expect(head.min.y - shoulders.max.y).toBeGreaterThan(0.02); // a neck shows between the chin and the shoulders
+    expect(neck.max.y).toBeGreaterThan(head.min.y);
+
+    // two eyes on the front of the face: looking toward +Z, and toward +X once turned a quarter
+    const eyes = stage.scene.getObjectsByProperty("name", "eye");
+    expect(eyes).toHaveLength(2);
+    const headCenter = head.getCenter(new Vector3());
+    for (const eye of eyes) expect(eye.getWorldPosition(new Vector3()).z - headCenter.z).toBeGreaterThan(0.05);
+    const turned = { ...poseAt(standing, 0) };
+    stage.place({ ...turned, subject: { ...turned.subject, yaw: Math.PI / 2 } });
+    stage.scene.updateMatrixWorld(true);
+    for (const eye of eyes) expect(eye.getWorldPosition(new Vector3()).x - headCenter.x).toBeGreaterThan(0.05);
     stage.dispose();
   });
 
@@ -76,7 +123,7 @@ describe("the stage scene", () => {
     const stage = createStageScene(PALETTE);
     const walk = planShot({ movimiento: "camina_hacia_camara", gesto: "muestra_objeto" }, context);
     stage.showShot(walk);
-    stage.place(poseAt(walk, 0.5), walk);
+    stage.place(poseAt(walk, 0.5));
     const resources = resourcesOf(stage.scene);
     expect(resources.geometries.size).toBeGreaterThan(10);
     expect(resources.materials.size).toBeGreaterThan(3);

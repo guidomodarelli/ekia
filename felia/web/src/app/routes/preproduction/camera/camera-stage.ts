@@ -25,7 +25,7 @@ export interface CameraStage {
   /** Shows a shot: its props and paths, and the view of the set framing it. */
   showShot(plan: ShotPlan): void;
   /** Draws both views as the shot is at one instant. */
-  render(pose: ShotPose, plan: ShotPlan): void;
+  render(pose: ShotPose): void;
   dispose(): void;
 }
 
@@ -121,8 +121,8 @@ export function createCameraStage(
       controls.target.copy(center);
       controls.update();
     },
-    render(pose, plan) {
-      stage.place(pose, plan);
+    render(pose) {
+      stage.place(pose);
       controls.update();
       if (fitToCanvas(setRenderer, observer, canvasSize)) setRenderer.render(stage.scene, observer);
       // the phone's canvas is 9:16 on the page (use-reel-frame.ts): its camera takes that shape

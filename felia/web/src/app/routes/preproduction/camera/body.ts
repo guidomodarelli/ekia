@@ -5,25 +5,36 @@
  *
  * The body's frame: the origin between the feet, on the floor, the person looking toward +Z; their left is +X.
  */
-import { add, clamp, normalize, rotateX, rotateY, rotateZ, subtract, type Vec3 } from "./vector.ts";
+import { add, clamp, normalize, rotateX, rotateY, rotateZ, scale, subtract, type Vec3 } from "./vector.ts";
 
-/** The measures of the mannequin, in meters. */
+/**
+ * The measures of the mannequin, in meters: an adult of 1.75 m (Guido, 30/11/2026: the head about 1/7.5 of the
+ * height, the shoulders about two heads wide, a neck that shows), so a framing looks as it does with a real person.
+ */
 export const BODY = {
   /** The hips standing, and sitting (on a seat of {@link SEAT_HEIGHT}). */
-  hipHeight: 0.92,
+  hipHeight: 0.9,
   seatedHipHeight: 0.46,
-  /** From the hips to the shoulders. */
-  torso: 0.55,
-  /** From the shoulders to the bottom of the head. */
-  neck: 0.08,
-  headRadius: 0.11,
-  shoulderHalfWidth: 0.2,
-  hipHalfWidth: 0.1,
+  /** From the hips to the shoulder joints. */
+  torso: 0.54,
+  /** From the shoulder joints to the chin: the neck that shows. */
+  neck: 0.075,
+  /** The head, chin to crown, ear to ear and nose to nape. */
+  head: { height: 0.233, width: 0.155, depth: 0.19 },
+  shoulderHalfWidth: 0.19,
+  /** The round of each shoulder, over its joint. */
+  shoulderRadius: 0.05,
+  hipHalfWidth: 0.095,
   upperArm: 0.3,
-  forearm: 0.28,
-  thigh: 0.45,
-  shin: 0.45,
+  forearm: 0.27,
+  thigh: 0.44,
+  shin: 0.44,
 } as const;
+
+/** From the outer edge of one shoulder to the other. */
+export const SHOULDER_WIDTH = 2 * (BODY.shoulderHalfWidth + BODY.shoulderRadius);
+/** How far a stretched arm reaches from its shoulder. */
+export const ARM_REACH = BODY.upperArm + BODY.forearm;
 
 /** The seat's top, a little under the seated hips. */
 export const SEAT_HEIGHT = 0.43;
@@ -51,7 +62,9 @@ export const SIDE_SIGN: Record<Side, 1 | -1> = { left: 1, right: -1 };
 export const hipHeightOf = (seated: boolean): number => (seated ? BODY.seatedHipHeight : BODY.hipHeight);
 export const shoulderHeightOf = (seated: boolean): number => hipHeightOf(seated) + BODY.torso;
 /** The center of the head. */
-export const headHeightOf = (seated: boolean): number => shoulderHeightOf(seated) + BODY.neck + BODY.headRadius;
+export const headHeightOf = (seated: boolean): number => shoulderHeightOf(seated) + BODY.neck + BODY.head.height / 2;
+/** The crown, the top of the head. */
+export const headTopOf = (seated: boolean): number => headHeightOf(seated) + BODY.head.height / 2;
 
 /** Where a shoulder is, in the body's frame. */
 export const shoulderOf = (side: Side, seated: boolean): Vec3 => [
@@ -92,22 +105,29 @@ export function armJoints(side: Side, arm: ArmPose, seated: boolean): { shoulder
  * @returns the pose.
  */
 export function reachToward(side: Side, seated: boolean, point: Vec3, margin = 0.04): ArmPose {
-  const toPoint = subtract(point, shoulderOf(side, seated));
-  const distance = Math.hypot(toPoint[0], toPoint[1], toPoint[2]);
   const upper = BODY.upperArm;
   const lower = BODY.forearm;
+  const toPoint = subtract(point, shoulderOf(side, seated));
+  const distance = Math.hypot(toPoint[0], toPoint[1], toPoint[2]);
   const reach = clamp(distance - margin, 0.12, upper + lower - 0.001);
-  // the law of cosines: how much the elbow bends to shorten the arm to `reach`, and how much the upper arm then
-  // drops under the line to the point so the forearm, bending up, lands on it
-  const elbow =
-    Math.PI - Math.acos(clamp((upper * upper + lower * lower - reach * reach) / (2 * upper * lower), -1, 1));
-  const offLine = Math.acos(clamp((upper * upper + reach * reach - lower * lower) / (2 * upper * reach), -1, 1));
-  const direction = normalize(toPoint);
-  return {
-    raise: Math.atan2(direction[2], -direction[1]) - offLine,
-    spread: SIDE_SIGN[side] * Math.asin(clamp(direction[0], -1, 1)),
-    elbow,
-  };
+  // where the hand goes, from the shoulder
+  const [x, y, z] = scale(normalize(toPoint), reach);
+  // the law of cosines: how much the elbow bends (0 straight) to shorten the arm to `reach`
+  const elbow = Math.acos(clamp((reach * reach - upper * upper - lower * lower) / (2 * upper * lower), -1, 1));
+  // The forearm bends in the plane of the upper arm `u` and the shoulder's own +Z, `w` = (0, sin raise, cos raise)
+  // (the elbow turns around the upper arm's own X, not the world's). The hand's part along `w` is the forearm's
+  // sideways reach, which gives the raise; the hand has nothing along the shoulder's own X, which gives the spread.
+  const sideways = lower * Math.sin(elbow);
+  const around = Math.hypot(y, z);
+  const tilt = Math.atan2(y, z);
+  const offset = Math.acos(clamp(around > 1e-6 ? sideways / around : 0, -1, 1));
+  const solutions = [tilt + offset, tilt - offset].map((raise) => ({
+    raise,
+    spread: Math.atan2(x, -(y * Math.cos(raise) - z * Math.sin(raise))),
+  }));
+  // of the two, the one that opens the arm least (the other one turns it inside out)
+  const best = solutions.reduce((first, second) => (Math.abs(second.spread) < Math.abs(first.spread) ? second : first));
+  return { raise: best.raise, spread: SIDE_SIGN[side] * best.spread, elbow };
 }
 
 /** Each leg's pose: standing still, walking (`walk` 0 to 1, at `stride`, its phase in radians) or sitting. */

@@ -7,8 +7,16 @@
 import { describe, expect, it } from "vitest";
 import type { Shot } from "../../web/src/server/storage/shots.ts";
 import {
+  BODY,
+  SHOULDER_WIDTH,
+  headHeightOf,
+  shoulderHeightOf,
+} from "../../web/src/app/routes/preproduction/camera/body.ts";
+import {
   FACE_HEIGHT,
+  frameHeightOf,
   frameShare,
+  frameWidthShare,
   planShot,
   poseAt,
   type ShotPlan,
@@ -116,6 +124,84 @@ describe("framing", () => {
     const middle = poseAt(detailPlan, detailPlan.seconds / 2);
     expect(middle.subject.holding).toBe(true);
     expect(distance(middle.camera.target, middle.subject.rightHand)).toBeLessThan(0.12);
+  });
+});
+
+/** How much of the frame's width the head takes, halfway through the shot. */
+const headWidthShare = (shotPlan: ShotPlan) => {
+  const pose = poseAt(shotPlan, shotPlan.seconds / 2);
+  return frameWidthShare(pose, pose.subject.head, BODY.head.width);
+};
+
+describe("framing as a phone frames a person (Guido, 30/11/2026)", () => {
+  it("the head takes about a third of the width in a medium close-up and most of it in a close-up", () => {
+    expect(headWidthShare(plan({ plano: "primer_plano" }))).toBeGreaterThan(0.55);
+    const mediumCloseUp = headWidthShare(plan({ plano: "medio_corto" }));
+    expect(mediumCloseUp).toBeGreaterThan(0.28);
+    expect(mediumCloseUp).toBeLessThan(0.4);
+    const medium = headWidthShare(plan({ plano: "medio" }));
+    expect(medium).toBeGreaterThan(0.18);
+    expect(medium).toBeLessThan(0.3);
+    expect(headWidthShare(plan({ plano: "general" }))).toBeLessThan(0.15);
+  });
+
+  it("in a medium close-up the head sits high, with a little room above, and the hips are out of the frame", () => {
+    const pose = start(plan({ plano: "medio_corto" }));
+    const headTop: Vec3 = [pose.subject.head[0], pose.subject.head[1] + BODY.head.height / 2, pose.subject.head[2]];
+    const top = frameHeightOf(pose, headTop);
+    expect(top).toBeGreaterThan(0.75); // 1 is the top edge, -1 the bottom one
+    expect(top).toBeLessThan(1);
+    expect(frameHeightOf(pose, [0, BODY.hipHeight, 0])).toBeLessThan(-1);
+  });
+
+  it("the body is an adult's: the head about 1/7.5 of the height, the shoulders about two heads, a neck", () => {
+    const height = headHeightOf(false) + BODY.head.height / 2;
+    expect(height / BODY.head.height).toBeGreaterThan(7);
+    expect(height / BODY.head.height).toBeLessThan(8);
+    expect(SHOULDER_WIDTH / BODY.head.height).toBeGreaterThan(1.8);
+    expect(SHOULDER_WIDTH / BODY.head.height).toBeLessThan(2.2);
+    const chin = headHeightOf(false) - BODY.head.height / 2;
+    expect(chin - shoulderHeightOf(false)).toBeGreaterThan(0.04);
+  });
+});
+
+describe("what holds the phone", () => {
+  it("handheld close, the person holds it with the left arm stretched, like a selfie, all along", () => {
+    const selfie = plan({ plano: "primer_plano", angulo: "tres_cuartos", movimiento: "en_mano" });
+    expect(selfie.support).toBe("selfie");
+    for (const pose of timeline(selfie)) {
+      expect(distance(pose.subject.leftHand, pose.camera.position)).toBeLessThan(0.1);
+      expect(pose.holder).toBeNull();
+    }
+  });
+
+  it("handheld out of reach, a hand holds it from behind the phone, never loose", () => {
+    const handheld = plan({ plano: "medio_corto", movimiento: "en_mano" });
+    expect(handheld.support).toBe("mano");
+    for (const pose of timeline(handheld)) {
+      const holder = pose.holder!;
+      expect(distance(holder.hand, pose.camera.position)).toBeLessThan(0.1);
+      const looking = unit(minus(pose.camera.target, pose.camera.position));
+      const toShoulder = minus(holder.shoulder, pose.camera.position);
+      expect(toShoulder[0] * looking[0] + toShoulder[1] * looking[1] + toShoulder[2] * looking[2]).toBeLessThan(-0.15);
+    }
+  });
+
+  it("a tripod stands under the phone, and over a desk a stand beside it reaches with an arm over the table", () => {
+    const tripod = plan({});
+    expect(tripod.stand).toMatchObject({ kind: "tripode" });
+    const phone = start(tripod).camera.position;
+    expect([tripod.stand!.foot[0], tripod.stand!.foot[2]]).toEqual([phone[0], phone[2]]);
+    expect(plan({ plano: "primer_plano", movimiento: "en_mano" }).stand).toBeNull();
+
+    const overhead = plan({ plano: "detalle", angulo: "cenital", gesto: "escribe", postura: "sentado" });
+    const desk = overhead.props.desk!;
+    const stand = overhead.stand!;
+    const above = start(overhead).camera.position;
+    expect(stand.kind).toBe("brazo");
+    expect(Math.abs(stand.foot[0] - desk.center[0])).toBeGreaterThan(desk.width / 2 + 0.1); // its foot is off the desk
+    expect(stand.top[1]).toBeGreaterThan(above[1]);
+    expect(Math.hypot(stand.grip[0] - above[0], stand.grip[2] - above[2])).toBeLessThan(0.01); // the arm ends over the phone
   });
 });
 

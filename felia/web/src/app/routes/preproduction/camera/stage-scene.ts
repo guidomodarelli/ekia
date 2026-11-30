@@ -1,19 +1,20 @@
 /**
  * The camera viewer's 3D scene, without a renderer (`camera-stage.ts` draws it twice, from outside and from the
  * phone): a wireframe set (a floor with a grid and two walls of wire), the mannequin, the phone with its pyramid of
- * view (what ends in the reel, with the zoom of the edit) on its tripod or in a hand, and each shot's props (a seat, a
- * desk with a notebook, a screen) and paths (where the phone goes, where its frame points and where the person
- * walks), in the accent color.
+ * view (what ends in the reel, with the zoom of the edit) on its tripod, on a stand with an arm over the desk, in the
+ * mannequin's own hand (a selfie) or in a hand from behind, and each shot's props (a seat, a desk with a notebook, a
+ * screen) and paths (where the phone goes, where its frame points and where the person walks), in the accent color.
  *
  * The phone, its pyramid, its support and the paths live on {@link HELPERS_LAYER}: the view from the phone does not
- * see them. Everything it creates is freed when the shot changes (the props and paths) and in `dispose`.
+ * see them. Everything it creates is freed when the shot changes (the props, paths and stand) and in `dispose`.
  */
 import {
   BoxGeometry,
   BufferGeometry,
-  CapsuleGeometry,
+  CircleGeometry,
   Color,
   ConeGeometry,
+  CylinderGeometry,
   DirectionalLight,
   DoubleSide,
   EdgesGeometry,
@@ -29,14 +30,22 @@ import {
   MeshLambertMaterial,
   PerspectiveCamera,
   PlaneGeometry,
-  Quaternion,
   Scene,
+  SphereGeometry,
   Vector3,
   type Material,
   type Object3D,
 } from "three";
 import { createMannequin } from "./mannequin.ts";
-import { REEL_ASPECT, SET_WALLS, type ShotPlan, type ShotPose, type StageProps, type Vec3 } from "./shot-plan.ts";
+import {
+  REEL_ASPECT,
+  SET_WALLS,
+  type PhoneStand,
+  type ShotPlan,
+  type ShotPose,
+  type StageProps,
+  type Vec3,
+} from "./shot-plan.ts";
 import { disposeObjectTree } from "./three-dispose.ts";
 
 /** The layer of what only the view of the set shows (the phone and its helpers). */
@@ -45,6 +54,8 @@ export const HELPERS_LAYER = 1;
 const FLOOR = { size: 7, step: 0.5, centerZ: 0.5 } as const;
 const WALL_STEP = 0.5;
 const PHONE = { width: 0.075, height: 0.155, depth: 0.009 } as const;
+/** A tripod's legs: how wide they open for its height (between these), and its stem down from the head. */
+const TRIPOD = { spreadPerHeight: 0.3, narrowest: 0.12, widest: 0.38, stem: 0.25 } as const;
 /** How far the pyramid of view reaches (to the framed person, within these). */
 const PYRAMID_REACH = { min: 0.35, max: 3.2 } as const;
 const PATH_MIN_LENGTH = 0.05;
@@ -77,7 +88,7 @@ export interface StageScene {
   /** Puts the props and paths of a shot (freeing those of the one before). */
   showShot(plan: ShotPlan): void;
   /** Puts the mannequin and the phone as they are at one instant. */
-  place(pose: ShotPose, plan: ShotPlan): void;
+  place(pose: ShotPose): void;
   dispose(): void;
 }
 
@@ -266,6 +277,92 @@ function buildPaths(plan: ShotPlan, palette: StagePalette): Group {
   return group;
 }
 
+/** Line segments through pairs of points, in one geometry. */
+function segments(pairs: readonly (readonly [Vec3, Vec3])[], material: Material): LineSegments {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new Float32BufferAttribute(
+      pairs.flatMap(([from, to]) => [...from, ...to]),
+      3,
+    ),
+  );
+  return new LineSegments(geometry, material);
+}
+
+/** Three legs opening from `top` down to the floor around `center`. */
+function legsAround(top: Vec3, center: Vec3, spread: number): [Vec3, Vec3][] {
+  return [0, 1, 2].map((leg) => {
+    const angle = (leg * 2 * Math.PI) / 3 + Math.PI / 6;
+    return [top, [center[0] + spread * Math.cos(angle), 0, center[2] + spread * Math.sin(angle)]];
+  });
+}
+
+/**
+ * What the phone stands on (`plan.stand`): a tripod under it, or a column beside the desk with its legs, an arm over
+ * the table and the clamp down to the phone's back. In the ink color, thin lines like the rest of the set.
+ *
+ * @param stand the stand.
+ * @param phone where the phone is (the tripod's stem and the clamp reach it).
+ * @param palette the colors.
+ */
+function buildStand(stand: PhoneStand, phone: Vec3 | undefined, palette: StagePalette): Group {
+  const group = new Group();
+  group.name = "stand";
+  const ink = new LineBasicMaterial({ color: palette.ink });
+  if (stand.kind === "tripode") {
+    const spread = Math.min(TRIPOD.widest, Math.max(TRIPOD.narrowest, stand.top[1] * TRIPOD.spreadPerHeight));
+    const stemBottom: Vec3 = [stand.top[0], Math.max(0, stand.top[1] - TRIPOD.stem), stand.top[2]];
+    const toPhone: [Vec3, Vec3][] = phone ? [[stand.top, [phone[0], phone[1] - PHONE.height / 2, phone[2]]]] : [];
+    group.add(segments([...legsAround(stand.top, stand.foot, spread), [stand.top, stemBottom], ...toPhone], ink));
+  } else {
+    const baseTop: Vec3 = [stand.foot[0], TRIPOD.stem, stand.foot[2]];
+    const clamp: [Vec3, Vec3][] = phone ? [[stand.grip, [phone[0], phone[1] + PHONE.depth, phone[2]]]] : [];
+    group.add(
+      segments(
+        [
+          ...legsAround(baseTop, stand.foot, TRIPOD.narrowest * 1.6),
+          [stand.foot, stand.top],
+          [stand.top, stand.grip],
+          ...clamp,
+        ],
+        ink,
+      ),
+    );
+  }
+  return group;
+}
+
+/** The hand (and arm) that holds the phone from behind when it is not the person's: placed each instant. */
+function createPhoneHolder(palette: StagePalette): { root: Group; place(holder: ShotPose["holder"]): void } {
+  const root = new Group();
+  root.name = "phone-holder";
+  const skin = new MeshLambertMaterial({ color: palette.body });
+  const forearm = new Mesh(new CylinderGeometry(0.033, 0.033, 1, 12), skin);
+  const upperArm = new Mesh(new CylinderGeometry(0.04, 0.04, 1, 12), skin);
+  const hand = new Mesh(new SphereGeometry(0.04, 12, 8), skin);
+  const elbow = new Mesh(new SphereGeometry(0.036, 12, 8), skin);
+  root.add(forearm, upperArm, hand, elbow);
+  const up = new Vector3(0, 1, 0);
+  const between = (mesh: Mesh, from: Vec3, to: Vec3) => {
+    const direction = new Vector3(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+    mesh.position.set((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2);
+    mesh.scale.set(1, direction.length(), 1);
+    mesh.quaternion.setFromUnitVectors(up, direction.normalize());
+  };
+  return {
+    root,
+    place(holder) {
+      root.visible = holder !== null;
+      if (!holder) return;
+      between(forearm, holder.hand, holder.elbow);
+      between(upperArm, holder.elbow, holder.shoulder);
+      hand.position.set(holder.hand[0], holder.hand[1], holder.hand[2]);
+      elbow.position.set(holder.elbow[0], holder.elbow[1], holder.elbow[2]);
+    },
+  };
+}
+
 /**
  * The scene.
  *
@@ -296,13 +393,13 @@ export function createStageScene(palette: StagePalette): StageScene {
   const mannequin = createMannequin({ body: palette.body, ink: palette.ink, object: palette.prop });
   scene.add(mannequin.root);
 
-  // the phone: its body, its lens, its pyramid of view and its support (a tripod or a hand)
+  // the phone: its body, its lens (flush on the side that faces the person), its pyramid of view
   const phone = new Group();
   phone.name = "phone";
   const accentSolid = new MeshLambertMaterial({ color: palette.accent });
-  const inkSolid = new MeshLambertMaterial({ color: palette.ink });
-  const lens = new Mesh(new CapsuleGeometry(0.008, 0.001, 2, 8), inkSolid);
-  lens.position.set(-0.022, 0.06, -PHONE.depth / 2 - 0.002);
+  const lens = new Mesh(new CircleGeometry(0.0075, 16), new MeshBasicMaterial({ color: palette.ink }));
+  lens.rotation.y = Math.PI;
+  lens.position.set(-0.022, 0.06, -PHONE.depth / 2 - 0.0008);
   phone.add(new Mesh(new BoxGeometry(PHONE.width, PHONE.height, PHONE.depth), accentSolid), lens);
   const pyramidGeometry = new BufferGeometry();
   pyramidGeometry.setAttribute("position", new Float32BufferAttribute(new Float32Array(16 * 3), 3));
@@ -319,19 +416,11 @@ export function createStageScene(palette: StagePalette): StageScene {
     }),
   );
   phone.add(pyramid, frame);
-  const tripodGeometry = new BufferGeometry();
-  tripodGeometry.setAttribute("position", new Float32BufferAttribute(new Float32Array(8 * 3), 3));
-  const tripod = new LineSegments(tripodGeometry, new LineBasicMaterial({ color: palette.ink }));
-  tripod.name = "tripod";
-  tripod.frustumCulled = false;
-  const hand = new Mesh(new CapsuleGeometry(0.03, 0.06, 4, 8), new MeshLambertMaterial({ color: palette.body }));
-  hand.name = "phone-hand";
-  scene.add(onHelpersLayer(phone), onHelpersLayer(tripod), onHelpersLayer(hand));
+  const holder = createPhoneHolder(palette);
+  scene.add(onHelpersLayer(phone), onHelpersLayer(holder.root));
 
   const phoneCamera = new PerspectiveCamera(52, REEL_ASPECT, 0.02, 60);
   let shotObjects: Group | null = null;
-  const lookDown = new Vector3();
-  const tilt = new Quaternion();
 
   return {
     scene,
@@ -344,9 +433,10 @@ export function createStageScene(palette: StagePalette): StageScene {
       shotObjects = new Group();
       shotObjects.name = "shot";
       shotObjects.add(buildProps(plan.props, palette), buildPaths(plan, palette));
+      if (plan.stand) shotObjects.add(onHelpersLayer(buildStand(plan.stand, plan.paths.camera[0], palette)));
       scene.add(shotObjects);
     },
-    place(pose, plan) {
+    place(pose) {
       mannequin.pose(pose.subject);
       const [x, y, z] = pose.camera.position;
       phoneCamera.position.set(x, y, z);
@@ -379,28 +469,8 @@ export function createStageScene(palette: StagePalette): StageScene {
       positions.needsUpdate = true;
       frame.position.set(0, 0, -depth);
       frame.scale.set(halfWidth * 2, halfHeight * 2, 1);
-
-      // the support: a tripod to the floor, or the hand that holds it
-      const onTripod = plan.support === "tripode";
-      tripod.visible = onTripod;
-      hand.visible = !onTripod;
-      lookDown.set(0, -1, 0).applyQuaternion(phoneCamera.quaternion);
-      if (onTripod) {
-        const legs = tripodGeometry.getAttribute("position") as Float32BufferAttribute;
-        const top = new Vector3(x, y, z).addScaledVector(lookDown, PHONE.height / 2);
-        const spread = Math.min(0.38, Math.max(0.12, top.y * 0.3));
-        for (let leg = 0; leg < 3; leg++) {
-          const angle = (leg * 2 * Math.PI) / 3 + Math.PI / 6;
-          legs.setXYZ(leg * 2, top.x, top.y, top.z);
-          legs.setXYZ(leg * 2 + 1, top.x + spread * Math.cos(angle), 0, top.z + spread * Math.sin(angle));
-        }
-        legs.setXYZ(6, top.x, top.y, top.z);
-        legs.setXYZ(7, top.x, Math.max(0, top.y - 0.25), top.z);
-        legs.needsUpdate = true;
-      } else {
-        hand.position.set(x, y, z).addScaledVector(lookDown, PHONE.height / 2 + 0.03);
-        hand.quaternion.copy(tilt.copy(phoneCamera.quaternion));
-      }
+      // a selfie is held by the mannequin's own arm and a stand is part of the shot: only a hand from behind is here
+      holder.place(pose.holder);
     },
     dispose() {
       disposeObjectTree(scene);
