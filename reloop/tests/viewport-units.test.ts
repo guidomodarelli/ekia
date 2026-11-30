@@ -38,6 +38,12 @@ const FULL_SCREEN_LAYERS: readonly FullScreenLayer[] = [
     selector: "h-dvh",
     reason: "revisar un video en el iPhone: video y controles en exactamente una pantalla, sin scroll",
   },
+  {
+    file: "web/src/ui/dialog.tsx",
+    selector: "h-dvh",
+    reason:
+      "el diálogo `full` (el visor de cámara de Guiones) ocupa toda la pantalla, plano y de borde a borde: sus vistas y controles en exactamente una pantalla",
+  },
 ];
 
 /** A height unit use that breaks the rule. */

@@ -263,9 +263,10 @@ export function CameraViewer({
                 )}
               >
                 <figcaption className={CAPTION}>Lo que se ve</figcaption>
-                {/* the reel's frame is a dark stage (the `dark` tokens): the covered lens and the subtitles */}
+                {/* the reel's frame: the image itself, with no surface of its own (a blurred whip does not show a dark edge);
+                    the `dark` tokens are for what goes over it, the covered lens and the subtitles */}
                 <div
-                  className="dark relative overflow-hidden rounded-md bg-background text-foreground"
+                  className="dark relative overflow-hidden text-foreground"
                   style={{ width: frame.width, height: frame.height }}
                 >
                   <canvas

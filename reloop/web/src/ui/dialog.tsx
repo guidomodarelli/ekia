@@ -50,14 +50,16 @@ interface FloatingPanelProps {
 }
 
 /**
- * What each size adds to ReUI's dialog: `wide` is 40 rem; `full` takes almost the whole screen (a viewer that needs
- * the room, like the camera movement of Guiones), with a fixed height whose body (the row after the header) gets the
- * rest and handles its own scroll.
+ * What each size adds to ReUI's dialog: `wide` is 40 rem; `full` is the whole screen, edge to edge (a viewer that
+ * needs the room, like the camera movement of Guiones): flat, its content right on the page's background, with no
+ * surface, radius, ring, shadow nor margin around it (Guido, 30/11/2026: «que no esté sobre una carta»), a height of
+ * the screen as it is now (`dvh`, a full-screen layer on the phone) and a body (the row after the header) that gets
+ * the rest and handles its own scroll. It is still a dialog: it traps the focus and closes with ✕ and Escape.
  */
 const DIALOG_SIZES = {
   default: "max-h-[calc(100svh-2rem)] overflow-y-auto",
   wide: "max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-[40rem]",
-  full: "h-[calc(100svh-1rem)] max-w-[calc(100%-1rem)] grid-rows-[auto_minmax(0,1fr)] gap-3 overflow-hidden sm:h-[calc(100svh-2rem)] sm:max-w-[calc(100%-2rem)]",
+  full: "inset-0 top-0 left-0 h-dvh w-full max-w-none translate-x-0 translate-y-0 grid-rows-[auto_minmax(0,1fr)] gap-3 overflow-hidden rounded-none bg-background text-foreground ring-0 sm:max-w-none sm:p-6 data-open:zoom-in-100 data-closed:zoom-out-100",
 } as const;
 
 /**
