@@ -246,6 +246,16 @@ describe("Guiones", () => {
     for (let step = 0; step < 15; step++) fireEvent.keyDown(slider, { key: "ArrowRight" });
     expect(await within(picker).findByText("≈ 90 palabras a tu ritmo")).toBeTruthy();
     expect(lengthButton.textContent).toBe("45 s");
+    // each mark under the bar sets its value with one tap, and the current one says so
+    expect(within(picker).getByRole("button", { name: "45 segundos" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(within(picker).getByRole("button", { name: "60 segundos" }));
+    await waitFor(() => expect(lengthButton.textContent).toBe("60 s"));
+    expect(slider.getAttribute("aria-valuenow")).toBe("60");
+    expect(within(picker).getByText("≈ 120 palabras a tu ritmo")).toBeTruthy();
+    expect(within(picker).getByRole("button", { name: "60 segundos" }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(picker).getByRole("button", { name: "45 segundos" }).getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(within(picker).getByRole("button", { name: "45 segundos" }));
+    await waitFor(() => expect(lengthButton.textContent).toBe("45 s"));
     // Escape closes it and gives the focus back to its button
     fireEvent.keyDown(slider, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Cuánto dura el video" })).toBeNull());

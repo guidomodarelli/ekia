@@ -1,9 +1,9 @@
 /**
  * «Cuánto dura»: the composer's «45 s» button and, right at it, a popover (Guido, 30/11/2026: «un pop-up que esté más
  * cerca del botón») with a bar from 15 s to 90 s and how many words that is at the person's rate. An older, longer
- * script stretches the bar. It opens above the button (the button sits at the bottom of the page) without dimming the
- * page, the bar gets the focus, and tapping outside or Escape closes it (the focus goes back to the button): a popover
- * needs no «Listo».
+ * script stretches the bar, and each mark under it (15 s, 30 s…) sets its value with one tap. It opens above the
+ * button (the button sits at the bottom of the page) without dimming the page, the bar gets the focus, and tapping
+ * outside or Escape closes it (the focus goes back to the button): a popover needs no «Listo».
  */
 import { Button } from "../../../ui/button.tsx";
 import { Slider } from "../../../ui/fields.tsx";
@@ -72,15 +72,23 @@ export function LengthPicker({
             className="h-8"
             onValueChange={onChange}
           />
-          <div className="relative h-[18px] text-[11px] font-medium text-muted-foreground" aria-hidden="true">
+          {/* each mark sets its value with one tap (Guido, 30/11/2026: «puedo apretar en 60 segundos y la barrita se
+              mueve sola ahí»): under its point of the bar as before, its touch area (44 × 32 px) around the text without
+              moving it, and the current one in the strong text color */}
+          <div className="relative h-[18px]">
             {ticks.map((value) => (
-              <span
+              <Button
                 key={value}
-                className="absolute top-0 -translate-x-1/2 whitespace-nowrap"
+                variant="ghost"
+                size="xs"
+                aria-label={`${value} segundos`}
+                aria-pressed={value === seconds}
+                className="absolute top-1/2 h-8 w-11 -translate-x-1/2 -translate-y-1/2 px-0 text-[11px] font-medium whitespace-nowrap text-muted-foreground aria-pressed:text-foreground"
                 style={{ left: position(value) }}
+                onClick={() => onChange(value)}
               >
                 {value} s
-              </span>
+              </Button>
             ))}
           </div>
         </div>
