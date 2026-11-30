@@ -1,11 +1,12 @@
 /**
- * The left sidebar the library, Guiones, Estudio and Contenido a escala share (and the video page, as a panel): the
+ * The left sidebar the library, Guiones, Ideas, Estudio and Contenido a escala share (and the video page, as a panel): the
  * library with its folders (and how many videos each has), the other sections, and the storage used. The folders come
  * from the same queries the library uses, so the counts are the same everywhere. Its frame (column on the computer,
  * panel on the phone) is the shared `ui/sidebar.tsx`.
  */
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { Lightbulb } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 import { SidebarColumn, SidebarHeading, SidebarItem, useCloseSidebarPanel } from "../../ui/sidebar.tsx";
 import { ProgressBar } from "../../ui/feedback.tsx";
@@ -17,7 +18,7 @@ import { formatBytes } from "../routes/library/library-format.ts";
 import { FolderIcon, LibraryIcon, ScaleIcon, ScriptsIcon, StudioIcon } from "./icons.tsx";
 
 /** The sections of the sidebar; the page says which one it is. */
-export type SidebarSection = "library" | "preproduction" | "studio" | "scale";
+export type SidebarSection = "library" | "preproduction" | "ideas" | "studio" | "scale";
 
 /** What a page tells the sidebar. */
 export interface AppSidebarProps {
@@ -169,6 +170,12 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
         <Link to="/preproduction" onClick={closePanel}>
           <ScriptsIcon />
           Guiones
+        </Link>
+      </SidebarItem>
+      <SidebarItem asChild current={active === "ideas"}>
+        <Link to="/ideas" onClick={closePanel}>
+          <Lightbulb className="size-[18px] shrink-0" strokeWidth={1.7} aria-hidden="true" />
+          Ideas
         </Link>
       </SidebarItem>
       <SidebarItem asChild current={active === "studio"}>

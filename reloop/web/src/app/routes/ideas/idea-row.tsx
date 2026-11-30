@@ -1,0 +1,128 @@
+/**
+ * One idea in the list, as a row (no card): the title, the whole text (long ones are read complete), the tags, when it
+ * was written, its status (a select: the iPhone opens its wheel), and the buttons to edit and delete it. Editing turns the
+ * row into the same boxes as the new idea, with «Guardar» and «Cancelar».
+ */
+import { useId, useState } from "react";
+import { Pencil, Trash2 } from "lucide-react";
+import { Badge } from "../../../ui/badge.tsx";
+import { Button, IconButton } from "../../../ui/button.tsx";
+import { SelectField } from "../../../ui/fields.tsx";
+import type { Idea, IdeaDraft, IdeaStatus } from "../../api/queries/ideas.ts";
+import { IdeaFields, draftOf, fieldsOf, type IdeaFieldsValue } from "./idea-fields.tsx";
+import { IDEA_STATUS_LABELS, formatIdeaDate } from "./ideas-model.ts";
+
+const STATUS_OPTIONS = Object.entries(IDEA_STATUS_LABELS).map(([value, label]) => ({ value, label }));
+
+/**
+ * The row.
+ *
+ * @param props the idea, whether it is being edited, and what to do on each action. `onSave` answers whether it was
+ *   saved (the editor stays open when it was not, with what the person wrote).
+ * @returns the list item.
+ */
+export function IdeaRow({
+  idea,
+  editing,
+  onEdit,
+  onCancelEdit,
+  onSave,
+  onStatusChange,
+  onDelete,
+}: {
+  idea: Idea;
+  editing: boolean;
+  onEdit: () => void;
+  onCancelEdit: () => void;
+  onSave: (draft: IdeaDraft) => Promise<boolean>;
+  onStatusChange: (status: IdeaStatus) => void;
+  onDelete: () => void;
+}) {
+  const titleId = useId();
+  return (
+    <li aria-labelledby={titleId} className="border-b border-border py-5 last:border-b-0">
+      {editing ? (
+        <IdeaEditor idea={idea} titleId={titleId} onCancel={onCancelEdit} onSave={onSave} />
+      ) : (
+        <>
+          <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+            <h2
+              id={titleId}
+              className="min-w-0 flex-1 basis-[16rem] text-[17px] leading-snug font-medium [overflow-wrap:anywhere]"
+            >
+              {idea.title}
+            </h2>
+            <div className="flex shrink-0 items-center gap-1">
+              <SelectField
+                compact
+                aria-label={`Estado de «${idea.title}»`}
+                options={STATUS_OPTIONS}
+                value={idea.status}
+                onValueChange={(status) => onStatusChange(status as IdeaStatus)}
+                className="w-[8.5rem]"
+              />
+              <IconButton label={`Editar «${idea.title}»`} icon={<Pencil className="size-4" />} onClick={onEdit} />
+              <IconButton label={`Borrar «${idea.title}»`} icon={<Trash2 className="size-4" />} onClick={onDelete} />
+            </div>
+          </div>
+          {idea.body ? (
+            <p className="mt-2 text-[15px] leading-[1.6] whitespace-pre-wrap text-foreground/85 [overflow-wrap:anywhere]">
+              {idea.body}
+            </p>
+          ) : null}
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            {idea.tags.map((tag) => (
+              <Badge key={tag} variant="secondary" className="max-w-full truncate">
+                {tag}
+              </Badge>
+            ))}
+            <time dateTime={idea.createdAt} className={idea.tags.length ? "ml-1" : undefined}>
+              {formatIdeaDate(idea.createdAt)}
+            </time>
+          </div>
+        </>
+      )}
+    </li>
+  );
+}
+
+function IdeaEditor({
+  idea,
+  titleId,
+  onCancel,
+  onSave,
+}: {
+  idea: Idea;
+  titleId: string;
+  onCancel: () => void;
+  onSave: (draft: IdeaDraft) => Promise<boolean>;
+}) {
+  const [fields, setFields] = useState<IdeaFieldsValue>(() => fieldsOf(idea));
+  const [saving, setSaving] = useState(false);
+  const draft = draftOf(fields);
+  return (
+    <form
+      aria-label={`Editar «${idea.title}»`}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!draft.title || saving) return;
+        setSaving(true);
+        void onSave(draft).finally(() => setSaving(false));
+      }}
+    >
+      <h2 id={titleId} className="sr-only">
+        {idea.title}
+      </h2>
+      <IdeaFields value={fields} onChange={setFields} disabled={saving} autoFocus>
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onCancel} disabled={saving}>
+            Cancelar
+          </Button>
+          <Button type="submit" disabled={!draft.title || saving}>
+            {saving ? "Guardando…" : "Guardar"}
+          </Button>
+        </div>
+      </IdeaFields>
+    </form>
+  );
+}

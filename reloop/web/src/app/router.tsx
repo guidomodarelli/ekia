@@ -4,6 +4,7 @@
  */
 import { createRouter, type RouterHistory } from "@tanstack/react-router";
 import { appCheckErrorRoute, appCheckRoute } from "./routes/app-check/app-check-routes.tsx";
+import { ideasRoute } from "./routes/ideas/ideas-routes.tsx";
 import { libraryRoute } from "./routes/library/library-routes.tsx";
 import { liteRouteTree } from "./routes/lite/lite-routes.tsx";
 import { preproductionRoute } from "./routes/preproduction/preproduction-routes.tsx";
@@ -18,6 +19,7 @@ const routeTree = rootRoute.addChildren([
   appCheckErrorRoute,
   liteRouteTree,
   preproductionRoute,
+  ideasRoute,
   scaleRoute,
   studioRoute,
   videoRoute,

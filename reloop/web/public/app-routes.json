@@ -11,6 +11,7 @@
     { "path": "/scale", "title": "Contenido a escala" },
     { "path": "/studio", "title": "Estudio" },
     { "path": "/v/$id", "title": "Video" },
-    { "path": "/preproduction", "title": "Guiones" }
+    { "path": "/preproduction", "title": "Guiones" },
+    { "path": "/ideas", "title": "Ideas" }
   ]
 }

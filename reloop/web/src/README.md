@@ -112,7 +112,7 @@ Convenciones:
 
 ## Páginas con barra lateral
 
-La biblioteca (`/`), Guiones, Estudio y Contenido a escala comparten la barra izquierda (`components/app-sidebar.tsx`)
+La biblioteca (`/`), Guiones, Ideas, Estudio y Contenido a escala comparten la barra izquierda (`components/app-sidebar.tsx`)
 a través de `components/sidebar-layout.tsx`:
 
 ```tsx
@@ -121,7 +121,7 @@ a través de `components/sidebar-layout.tsx`:
 </SidebarLayout>
 ```
 
-- `active`: `"library" | "preproduction" | "studio" | "scale"`. La biblioteca pasa además `currentFolderId` y
+- `active`: `"library" | "preproduction" | "ideas" | "studio" | "scale"`. La biblioteca pasa además `currentFolderId` y
   `libraryActions` (Nueva carpeta y Papelera).
 - En menos de 768 px la barra se esconde y el primer botón de la cabecera («Abrir el menú») la abre como panel; un link,
   tocar afuera o Escape la cierran. Abierta como panel, marca `data-modal-open` y los atajos del video no corren.
