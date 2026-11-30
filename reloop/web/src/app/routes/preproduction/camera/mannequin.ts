@@ -28,6 +28,8 @@ export const MANNEQUIN_NODES = {
   root: "mannequin",
   /** The hips' center: it goes up and down (standing, sitting, the walk's bob). */
   pelvis: "pelvis",
+  /** The chest: the room's mannequin breathes with it (the head and the arms hang from the pelvis, not from it). */
+  chest: "chest",
   arm: (side: Side) => ({ shoulder: `upper-arm-${side}`, elbow: `forearm-${side}`, hand: `hand-${side}` }),
   leg: (side: Side) => ({ hip: `thigh-${side}`, knee: `shin-${side}` }),
   /** The right hand's fingers together and its thumb: hidden while it counts with its fingers. */

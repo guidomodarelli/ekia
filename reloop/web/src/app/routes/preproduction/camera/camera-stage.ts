@@ -89,6 +89,43 @@ function fitToCanvas(renderer: WebGLRenderer, camera: PerspectiveCamera, size: V
   return true;
 }
 
+/** The view of the set: its camera, the controls that turn it and how it frames a shot. */
+export interface SetObserver {
+  camera: PerspectiveCamera;
+  controls: OrbitControls;
+  /** Frames a shot: everything that happens in it, from the front-left and above. */
+  frame(plan: ShotPlan): void;
+}
+
+/**
+ * The camera of «Cómo lo grabás», turned with the mouse or a finger on `canvas`.
+ *
+ * @param canvas where it listens to the pointer.
+ * @returns the camera, its controls and how it frames a shot.
+ */
+export function createSetObserver(canvas: HTMLCanvasElement): SetObserver {
+  const camera = new PerspectiveCamera(OBSERVER_FOV, 1, 0.05, 80);
+  camera.layers.enable(HELPERS_LAYER);
+  const controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.12;
+  controls.enablePan = false;
+  controls.minDistance = 0.8;
+  controls.maxDistance = 14;
+  controls.maxPolarAngle = Math.PI * 0.49;
+  return {
+    camera,
+    controls,
+    frame(plan) {
+      const center = new Vector3(plan.focus.center[0], Math.max(0.6, plan.focus.center[1]), plan.focus.center[2]);
+      const fit = plan.focus.radius / Math.sin((OBSERVER_FOV * Math.PI) / 360);
+      camera.position.copy(center).addScaledVector(OBSERVER_DIRECTION, fit * OBSERVER_MARGIN + 0.6);
+      controls.target.copy(center);
+      controls.update();
+    },
+  };
+}
+
 /**
  * Starts the 3D on the viewer's canvases.
  *
@@ -108,25 +145,13 @@ export function createCameraStage(
   for (const renderer of [setRenderer, phoneRenderer])
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LARGEST_PIXEL_RATIO));
   const stage = createStageScene(palette, mannequinModel);
-  const observer = new PerspectiveCamera(OBSERVER_FOV, 1, 0.05, 80);
-  observer.layers.enable(HELPERS_LAYER);
-  const controls = new OrbitControls(observer, canvases.set);
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.12;
-  controls.enablePan = false;
-  controls.minDistance = 0.8;
-  controls.maxDistance = 14;
-  controls.maxPolarAngle = Math.PI * 0.49;
+  const { camera: observer, controls, frame } = createSetObserver(canvases.set);
   const canvasSize = new Vector2();
 
   return {
     showShot(plan) {
       stage.showShot(plan);
-      const center = new Vector3(plan.focus.center[0], Math.max(0.6, plan.focus.center[1]), plan.focus.center[2]);
-      const fit = plan.focus.radius / Math.sin((OBSERVER_FOV * Math.PI) / 360);
-      observer.position.copy(center).addScaledVector(OBSERVER_DIRECTION, fit * OBSERVER_MARGIN + 0.6);
-      controls.target.copy(center);
-      controls.update();
+      frame(plan);
     },
     render(pose) {
       stage.place(pose);
