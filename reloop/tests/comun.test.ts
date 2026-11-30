@@ -1,85 +1,11 @@
 /**
- * Tests of `web/src/comun.ts`: the move of the browser preferences to their schema 2 names and the `escapeHtml` the
- * pages share.
+ * Tests of `web/src/comun.ts`: the `escapeHtml` and the «Claude atento» helpers every page shares.
  *
- * They run in jsdom, with its window's `localStorage` and `sessionStorage`.
+ * They run in jsdom, with its window.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { escapeHtml } from "../web/src/comun/escape-html.ts";
 import { installCommon, type CommonHost } from "../web/src/comun/install.ts";
-import { migrateBrowserKeys } from "../web/src/comun/browser-keys.ts";
-
-/** Everything left saved in a storage, as an object. */
-function entriesOf(storage: Storage): Record<string, string> {
-  const entries: Record<string, string> = {};
-  for (let index = 0; index < storage.length; index++) {
-    const key = storage.key(index);
-    if (key !== null) entries[key] = storage.getItem(key) ?? "";
-  }
-  return entries;
-}
-
-/** Fills a storage with these keys and values. */
-function fill(storage: Storage, entries: Record<string, string>): void {
-  for (const [key, value] of Object.entries(entries)) storage.setItem(key, value);
-}
-
-beforeEach(() => {
-  window.localStorage.clear();
-  window.sessionStorage.clear();
-});
-
-describe("migrateBrowserKeys", () => {
-  it("pasa cada preferencia vieja (escala_*, pre_*, est_*, lite_*) a su nombre nuevo en inglés", () => {
-    fill(window.localStorage, {
-      escala_filtro: "tus",
-      "escala_arm_tienda-1a2b_f1": "[]",
-      "escala_est_tienda-1a2b_f1": "reel",
-      pre_lec_voz: "1",
-      est_caps_historias: "[]",
-      est_motor: "http://127.0.0.1:4321",
-      lite_gtp_vel: "1.2",
-      otra_cosa: "x",
-    });
-
-    const migrated = migrateBrowserKeys(window.localStorage);
-
-    expect(entriesOf(window.localStorage)).toEqual({
-      scale_filter: "tus",
-      "scale_draft_tienda-1a2b_f1": "[]",
-      "scale_draft_style_tienda-1a2b_f1": "reel",
-      reading_voice: "1",
-      studio_captures_historias: "[]",
-      studio_engine_url: "http://127.0.0.1:4321",
-      lite_reader_speed: "1.2",
-      otra_cosa: "x",
-    });
-    expect(migrated.sort()).toEqual([
-      "escala_arm_tienda-1a2b_f1",
-      "escala_est_tienda-1a2b_f1",
-      "escala_filtro",
-      "est_caps_historias",
-      "est_motor",
-      "lite_gtp_vel",
-      "pre_lec_voz",
-    ]);
-  });
-
-  it("si ya hay un valor con el nombre nuevo, gana ese y se borra el viejo", () => {
-    fill(window.localStorage, { est_quien: "viejo", studio_author: "Guido" });
-
-    migrateBrowserKeys(window.localStorage);
-
-    expect(entriesOf(window.localStorage)).toEqual({ studio_author: "Guido" });
-  });
-
-  it("sin claves viejas no cambia nada", () => {
-    fill(window.sessionStorage, { folder_sequence: "1" });
-
-    expect(migrateBrowserKeys(window.sessionStorage)).toEqual([]);
-    expect(entriesOf(window.sessionStorage)).toEqual({ folder_sequence: "1" });
-  });
-});
 
 describe("escapeHtml", () => {
   it("neutraliza los cinco caracteres de HTML", () => {
@@ -99,18 +25,9 @@ describe("escapeHtml", () => {
 });
 
 describe("installCommon", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it("migra los dos almacenamientos de la ventana y define window.escapeHtml", () => {
-    fill(window.localStorage, { escala_filtro: "tus" });
-    fill(window.sessionStorage, { pre_idea: "Un reel" });
-
+  it("define window.escapeHtml", () => {
     installCommon(window);
 
-    expect(entriesOf(window.localStorage)).toEqual({ scale_filter: "tus" });
-    expect(entriesOf(window.sessionStorage)).toEqual({ preproduction_idea: "Un reel" });
     expect(window.escapeHtml("<b>")).toBe("&lt;b&gt;");
   });
 
@@ -125,33 +42,28 @@ describe("installCommon", () => {
     expect(window.statusLockedText(1, 1)).toContain("Claude está corrigiendo este video");
   });
 
-  it("si un almacenamiento está bloqueado, avisa, migra el otro y define escapeHtml igual", () => {
+  it("no lee los almacenamientos del navegador: con uno bloqueado define todo igual y sin avisos", () => {
     const warnings = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    fill(window.sessionStorage, { pre_idea: "Un reel" });
-    const host = {
+    const host: CommonHost & { readonly localStorage: Storage } = {
       get localStorage(): Storage {
         throw new DOMException("The operation is insecure.", "SecurityError");
       },
-      sessionStorage: window.sessionStorage,
-    } as CommonHost;
+    };
 
     installCommon(host);
 
-    expect(entriesOf(window.sessionStorage)).toEqual({ preproduction_idea: "Un reel" });
     expect(host.escapeHtml?.("'")).toBe("&#39;");
-    expect(warnings).toHaveBeenCalledOnce();
-    expect(String(warnings.mock.calls[0]?.[0])).toContain("localStorage");
+    expect(warnings).not.toHaveBeenCalled();
+    warnings.mockRestore();
   });
 });
 
 describe("comun.ts (lo que carga cada página)", () => {
-  it("al cargarse migra las preferencias de la página y deja window.escapeHtml", async () => {
-    fill(window.localStorage, { est_quien: "Guido" });
+  it("al cargarse deja window.escapeHtml", async () => {
     vi.resetModules();
 
     await import("../web/src/comun.ts");
 
-    expect(entriesOf(window.localStorage)).toEqual({ studio_author: "Guido" });
     expect(window.escapeHtml('"')).toBe("&quot;");
   });
 });

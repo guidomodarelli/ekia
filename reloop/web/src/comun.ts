@@ -3,12 +3,11 @@
  * `export`) that each page loads first in the <head>, before any other script.
  *
  * It has to be classic and not `type="module"`: a module runs only once the page has been read (like `defer`), and
- * each page's inline scripts use `escapeHtml` and read the saved preferences while the HTML is being read.
+ * each page's inline scripts use `escapeHtml` while the HTML is being read.
  *
- * 1. Moves the preferences an older Reloop saved to their schema 2 names (comun/browser-keys.ts).
- * 2. `escapeHtml`: the only way to put text into HTML.
- * 3. `describeAttentive` and `attentiveTurnedOnMessage`: what the «Claude atento» card says, the same on every page.
- * 4. `canAskAttentive`, `describeVideoAttentive` and `VIDEO_ATTENTIVE_TEXTS`: each video with Claude atento (review and
+ * 1. `escapeHtml`: the only way to put text into HTML.
+ * 2. `describeAttentive` and `attentiveTurnedOnMessage`: what the «Claude atento» card says, the same on every page.
+ * 3. `canAskAttentive`, `describeVideoAttentive` and `VIDEO_ATTENTIVE_TEXTS`: each video with Claude atento (review and
  *    library), and `busyVideoIds` and `statusLockedText`: the status is locked while Claude has the video.
  */
 import { installCommon } from "./comun/install";

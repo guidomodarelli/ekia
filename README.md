@@ -62,7 +62,7 @@ python/Scripts/python.exe brand/generate_logos.py  # logos claro y oscuro, símb
 ```
 
 > [!IMPORTANT]
-> 🗄️ Tus datos se guardan con nombres en inglés y sin la marca (el almacén `videos`, la carpeta `reloop/data`, las copias en `reloop/backups`, el celu en `reloop/phone.json`). Las preferencias que la página guardó en el navegador con nombres en castellano pasan solas a sus nombres en inglés.
+> 🗄️ Tus datos se guardan con nombres en inglés y sin la marca (el almacén `videos`, la carpeta `reloop/data`, las copias en `reloop/backups`, el celu en `reloop/phone.json`).
 
 ### 🏗️ Fuentes y compilación
 
@@ -83,7 +83,7 @@ cd reloop && bun run test                # Vitest (jsdom); `bun test` sería el 
 
 - 🧹 `bun lint`, `bun check` y `bun fmt` corren los scripts del mismo nombre de `reloop/package.json`. El Bun 1.4.5 publicado no trae linter propio (solo las versiones canary), así que `lint` usa oxlint, con la config que también lee el linter de Bun. Los `.js` clásicos de `web/public/` y los `<script>` inline de las páginas todavía no se lintean ni se formatean.
 
-- 📜 `web/src/comun.ts` es lo que comparten todas las páginas (`esc` y el paso de las preferencias viejas del navegador a sus nombres nuevos, `comun/browser-keys.ts`). Vite lo compila a `/comun.js` como **script clásico**, no como módulo: un `type="module"` corre recién al terminar de leer la página y los scripts inline lo necesitan antes. Por eso las páginas lo cargan con `<script vite-ignore src="/comun.js">`, primero en el `<head>` (`vite-plugins/classic-script.ts` lo genera).
+- 📜 `web/src/comun.ts` es lo que comparten todas las páginas (`esc` y los textos de Claude atento). Vite lo compila a `/comun.js` como **script clásico**, no como módulo: un `type="module"` corre recién al terminar de leer la página y los scripts inline lo necesitan antes. Por eso las páginas lo cargan con `<script vite-ignore src="/comun.js">`, primero en el `<head>` (`vite-plugins/classic-script.ts` lo genera).
 - 🧷 Las páginas salen iguales a las fuentes: los `<style>` no se minifican, y no hay `assets/` con hash. El `<head>` de la página de un video (título y vista previa del link) lo arma el servidor (`videoHead` en `web/src/server/routes/pages.ts`).
 - 🧩 El resto de los scripts (`mp4fix.js`, …) siguen siendo JavaScript clásico en `web/public/`. Los diálogos de proyecto de Contenido a escala ya son de la app (`web/src/app/components/project-dialogs.tsx`).
 
@@ -146,7 +146,7 @@ Corren en paralelo, uno por núcleo de la compu (con `-n 0`, de a uno). Si falta
 
 Prenden un Reloop propio, compilado, en una carpeta temporal y otro puerto (nunca el tuyo) y prueban lo que promete este README: comentarios que llegan a la vez, la papelera, los guiones sin pisotones, que un respaldo devuelva lo borrado y que las páginas compiladas carguen `comun.js` primero con los marcadores del servidor reemplazados. También que el kit ande en cualquier carpeta y que la compilación no toque lo que se sirve si falla.
 
-Los de las páginas (`comun.ts`: el paso de las preferencias viejas del navegador y `esc`) son de Vitest, junto con el lint, los tipos y el formato:
+Los de las páginas (`comun.ts`: `esc` y los textos de Claude atento) son de Vitest, junto con el lint, los tipos y el formato:
 
 ```bash
 cd reloop && bun lint && bun check && bun run fmt:check && bun run test
