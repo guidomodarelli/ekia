@@ -703,6 +703,69 @@ class ReloopPromisesTests(unittest.TestCase):
                          "revisá load-camera-stage.ts y chunkFileNames en reloop/vite.config.ts.")
         self.assertIn("WebGLRenderer", stage_chunk)
 
+    def run_ideas(self, *arguments):
+        """Runs `tools/ideas.py` against this test Reloop, with a kit of its own (as `run_preproduction`)."""
+        kit = tempfile.mkdtemp(prefix="reloop-integration-kit-")
+        self.addCleanup(shutil.rmtree, kit, ignore_errors=True)
+        return subprocess.run([sys.executable, os.path.join(TOOLS_DIR, "ideas.py"), *arguments], capture_output=True,
+                              text=True, encoding="utf-8", errors="replace", timeout=120,
+                              env={**os.environ, "PYTHONIOENCODING": "utf-8", "EKIA_HOME": kit,
+                                   "RELOOP_URL": f"http://127.0.0.1:{self.server.port}"})
+
+    def idea_from_api(self, idea_id):
+        status, listed = self.server.request("GET", "/api/ideas")
+        self.assertEqual(status, 200, listed)
+        return next((idea for idea in listed["ideas"] if idea["id"] == idea_id), None)
+
+    def test_an_idea_claude_saves_with_the_tool_is_the_one_the_page_reads(self):
+        """Ideas (`/ideas`, 30/11/2026): `ideas.py add` saves what Claude heard, the API the page reads gives it back
+        the same (title, whole text, tags, «new»), a change made like the page does reaches the tool, and the tool's
+        status, edit and delete reach the API. A missing idea fails with Reloop's message, never silently."""
+        status, content_type, page = self.server.fetch_text("/ideas")
+        self.assertEqual((status, content_type.split(";")[0]), (200, "text/html"), page[:300])
+        self.assertIn("<title>Ideas | Reloop</title>", page, "ERROR: /ideas no sirve la app con su título. CÓMO: sumá "
+                      "/ideas a reloop/web/public/app-routes.json y a web/src/app/router.tsx.")
+        _, _, bundle = self.server.fetch_text("/reloop-app/reloop-app.js")
+        self.assertIn("Tus ideas", bundle, "ERROR: la app compilada no trae la página Ideas. CÓMO: revisá web/src/app/routes/ideas.")
+
+        body = "Para dueños de pymes que graban con el celu.\nTres errores de luz y una pregunta al final."
+        added = self.run_ideas("add", "Reel de errores de luz", "--body", body, "--tag", "reels", "--tag", "luz")
+        self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
+        idea_id = next(line.split()[1] for line in added.stdout.splitlines() if line.startswith("ID "))
+        saved = self.idea_from_api(idea_id)
+        self.assertEqual((saved["title"], saved["body"], saved["tags"], saved["status"]),
+                         ("Reel de errores de luz", body, ["reels", "luz"], "new"),
+                         "ERROR: la página no lee la idea como la guardó ideas.py. POR QUÉ: la página y la herramienta "
+                         "comparten /api/ideas. CÓMO: revisá tools/ideas.py (add) y web/src/server/storage/ideas.ts.")
+
+        status, edited = self.server.request("PATCH", f"/api/ideas/{idea_id}", {"status": "doing"})
+        self.assertEqual(status, 200, edited)
+        listed = self.run_ideas("list", "--status", "doing")
+        self.assertEqual(listed.returncode, 0, listed.stdout + listed.stderr)
+        self.assertIn(idea_id, listed.stdout, "ERROR: lo que cambió la página no le llega a ideas.py list.")
+        shown = self.run_ideas("show", idea_id)
+        self.assertIn("Tres errores de luz y una pregunta al final.", shown.stdout, shown.stdout + shown.stderr)
+
+        self.assertEqual(self.run_ideas("status", idea_id, "done").returncode, 0)
+        self.assertEqual(self.run_ideas("edit", idea_id, "--title", "Reel de luz").returncode, 0)
+        after = self.idea_from_api(idea_id)
+        self.assertEqual((after["status"], after["title"], after["body"]), ("done", "Reel de luz", body), after)
+
+        refused = self.run_ideas("delete", idea_id)
+        self.assertEqual(refused.returncode, 2, "ERROR: ideas.py delete borró sin --confirm.")
+        self.assertIsNotNone(self.idea_from_api(idea_id))
+        deleted = self.run_ideas("delete", idea_id, "--confirm")
+        self.assertEqual(deleted.returncode, 0, deleted.stdout + deleted.stderr)
+        self.assertIsNone(self.idea_from_api(idea_id))
+
+        for missing in (self.run_ideas("status", idea_id, "done"), self.run_ideas("show", idea_id)):
+            self.assertNotEqual(missing.returncode, 0, missing.stdout)
+            self.assertIn("Esa idea no existe", missing.stdout + missing.stderr,
+                          "ERROR: una idea borrada no lo dice. CÓMO: reloop.request sale con el mensaje de Reloop.")
+        empty_title = self.run_ideas("add", "   ")
+        self.assertNotEqual(empty_title.returncode, 0)
+        self.assertIn("le falta el título", empty_title.stdout + empty_title.stderr)
+
     def test_videos_have_no_reactions(self):
         """Reactions were removed from Reloop (29/11/2026): no route to leave one, nothing about them in a new video's
         meta, and the video page has neither the emoji picker nor the marks over the bar."""
