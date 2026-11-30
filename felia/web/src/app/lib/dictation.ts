@@ -139,9 +139,12 @@ export function createDictation(options: DictationOptions): Dictation {
     setHint(holding ? "holding" : "listening");
     target.focus?.();
 
-    // 1) the text while speaking, where the browser has speech recognition
+    // 1) the text while speaking, where the browser has speech recognition. It hands over its last, final result a
+    // moment after stop(), and then `end`: `recognitionEnded` lets the recording wait for it before deciding.
     const Recognition = speechRecognition();
     recognition = null;
+    let recognitionEnded: Promise<void> = Promise.resolve();
+    let listenedLive = false;
     if (Recognition) {
       try {
         const live = new Recognition();
@@ -154,16 +157,22 @@ export function createDictation(options: DictationOptions): Dictation {
             said += event.results[index]?.[0]?.transcript ?? "";
           target.write((base + said).replace(/\s+/g, " ").trimStart());
         };
+        let ended: (() => void) | null = null;
+        recognitionEnded = new Promise((resolve) => {
+          ended = resolve;
+        });
         live.onend = () => {
-          if (!active) return;
+          if (!active) return ended?.();
           try {
             live.start(); // iOS stops it after a pause: it keeps listening while the dictation is on
           } catch (restartError) {
             console.warn("dictation:onend no pudo seguir escuchando", restartError);
+            ended?.(); // it will not end again: the recording must not wait for it
           }
         };
         live.start();
         recognition = live;
+        listenedLive = true;
       } catch (recognitionError) {
         console.warn("dictation:toggle no arrancó el reconocimiento de voz, queda la grabación", recognitionError);
       }
@@ -184,6 +193,7 @@ export function createDictation(options: DictationOptions): Dictation {
         setHint(null);
         target.focus?.();
       };
+      if (listenedLive) await recognitionEnded; // without live recognition there is nothing to wait for
       if (target.read().slice(base.length).trim()) return finish();
       setHint("transcribing");
       try {

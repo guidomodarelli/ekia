@@ -69,6 +69,26 @@ describe("dictation", () => {
     expect(microphone.stoppedTracks()).toBe(1);
   });
 
+  it("waits for the browser's last result after stopping: what it writes live is not sent to Felia", async () => {
+    microphone = installFakeMicrophone();
+    const page = dictationOver("", {
+      transcribe: async () => {
+        throw new Error("POST /api/dictate respondió 501");
+      },
+    });
+    await page.dictation.toggle();
+    microphone.recognitions[0]!.hearWhenStopped("Hola cómo estás todo bien");
+
+    page.dictation.stop();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await settle();
+    expect(page.text()).toBe("Hola cómo estás todo bien");
+    expect(
+      { transcribed: page.transcribed.length, notices: page.notices },
+      `ERROR: el dictado mandó el audio a Felia y avisó que falló aunque el navegador escribió el texto. POR QUÉ: Chromium entrega el resultado final un momento después de stop(); decidir antes avisa «No se pudo transcribir» con el texto bien escrito (29/11/2026). CÓMO: en dictation.ts, esperá el end del reconocimiento antes de mirar si se escribió algo.`,
+    ).toEqual({ transcribed: 0, notices: [] });
+  });
+
   it("without live text, Felia transcribes the recording, in mp4 where the browser only records that (iPhone)", async () => {
     microphone = installFakeMicrophone({ liveRecognition: false, recordingTypes: ["audio/mp4"] });
     const page = dictationOver("");

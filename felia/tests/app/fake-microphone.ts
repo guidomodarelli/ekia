@@ -44,9 +44,26 @@ export class FakeSpeechRecognition {
     this.started += 1;
   }
 
+  /** What the browser hands over only after it is stopped (see {@link FakeSpeechRecognition.hearWhenStopped}). */
+  private finalPhrases: string[] | null = null;
+
   stop(): void {
     this.stopped = true;
-    this.onend?.();
+    const phrases = this.finalPhrases;
+    if (!phrases) {
+      this.onend?.();
+      return;
+    }
+    // Chromium sends the last, final result a moment after stop(), and only then `end`
+    setTimeout(() => {
+      this.onresult?.({ results: phrases.map((transcript) => [{ transcript }]) });
+      this.onend?.();
+    }, 0);
+  }
+
+  /** The person said these phrases and the browser writes them only once it is stopped (its final result). */
+  hearWhenStopped(...phrases: string[]): void {
+    this.finalPhrases = phrases;
   }
 
   /** The browser heard these phrases (each one a result, as SpeechRecognition sends them). */
