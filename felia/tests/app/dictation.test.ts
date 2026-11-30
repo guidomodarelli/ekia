@@ -89,6 +89,32 @@ describe("dictation", () => {
     ).toEqual({ transcribed: 0, notices: [] });
   });
 
+  it("knows by itself what it wrote live, even when the page reads the text of its last render (React)", async () => {
+    microphone = installFakeMicrophone();
+    let shown = "";
+    const notices: string[] = [];
+    const transcribed: Blob[] = [];
+    const renderedText = shown; // a React component's `read` returns the state of the render that made it: ""
+    const dictation = createDictation({
+      target: () => ({ read: () => renderedText, write: (text) => void (shown = text) }),
+      onStart: () => undefined,
+      transcribe: async (audio) => {
+        transcribed.push(audio);
+        throw new Error("POST /api/dictate respondió 501");
+      },
+      notify: (notice) => void notices.push(notice),
+    });
+    await dictation.toggle();
+    microphone.recognitions[0]!.hear("Hola cómo estás todo bien");
+    dictation.stop();
+    await settle();
+    expect(shown).toBe("Hola cómo estás todo bien");
+    expect(
+      { transcribed: transcribed.length, notices },
+      `ERROR: el dictado mandó el audio a Felia y avisó «No se pudo transcribir» con el texto escrito en vivo. POR QUÉ: el comentador y Lite leen el texto de su último render (vacío), así que el dictado creía que no se había escrito nada (29/11/2026). CÓMO: en dictation.ts, decidí si hace falta Felia con lo que escribió el reconocimiento en vivo, no releyendo target.read().`,
+    ).toEqual({ transcribed: 0, notices: [] });
+  });
+
   it("without live text, Felia transcribes the recording, in mp4 where the browser only records that (iPhone)", async () => {
     microphone = installFakeMicrophone({ liveRecognition: false, recordingTypes: ["audio/mp4"] });
     const page = dictationOver("");

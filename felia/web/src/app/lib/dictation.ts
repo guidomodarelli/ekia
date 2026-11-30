@@ -145,6 +145,9 @@ export function createDictation(options: DictationOptions): Dictation {
     recognition = null;
     let recognitionEnded: Promise<void> = Promise.resolve();
     let listenedLive = false;
+    // what the browser wrote live: the dictation decides with it, not by reading the field back (a React page's `read`
+    // answers the text of its last render, empty, and the audio went to Felia with the text already written, 29/11/2026)
+    let saidLive = "";
     if (Recognition) {
       try {
         const live = new Recognition();
@@ -155,6 +158,7 @@ export function createDictation(options: DictationOptions): Dictation {
           let said = "";
           for (let index = 0; index < event.results.length; index++)
             said += event.results[index]?.[0]?.transcript ?? "";
+          saidLive = said;
           target.write((base + said).replace(/\s+/g, " ").trimStart());
         };
         let ended: (() => void) | null = null;
@@ -194,7 +198,7 @@ export function createDictation(options: DictationOptions): Dictation {
         target.focus?.();
       };
       if (listenedLive) await recognitionEnded; // without live recognition there is nothing to wait for
-      if (target.read().slice(base.length).trim()) return finish();
+      if (saidLive.trim()) return finish();
       setHint("transcribing");
       try {
         const text = await current.transcribe(new Blob(chunks, { type: activeRecorder.mimeType || "audio/webm" }));
