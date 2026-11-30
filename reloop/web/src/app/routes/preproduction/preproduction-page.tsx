@@ -28,7 +28,6 @@ import { SidebarLayout } from "../../components/sidebar-layout.tsx";
 import { copyText } from "../../lib/share.ts";
 import { readPreference, savePreference } from "../lite/lite-storage.ts";
 import { IdeaComposer } from "./idea-composer.tsx";
-import { LengthSheet } from "./length-sheet.tsx";
 import {
   DEFAULT_SECONDS,
   MAX_SECONDS,
@@ -103,7 +102,6 @@ export function PreproductionPage() {
   const [seconds, setSeconds] = useState(() =>
     clampSeconds(Number(readPreference(PREPRODUCTION_STORAGE_KEYS.seconds)) || DEFAULT_SECONDS),
   );
-  const [lengthOpen, setLengthOpen] = useState(false);
   const [shown, setShown] = useState<ShownScript | null>(null);
   // What the effects compare right away: the script on screen (its last saved version) and whether it is being read.
   const onScreen = useRef<{ id: string | null; editado: number | undefined; reading: boolean; version: number }>({
@@ -412,10 +410,14 @@ export function PreproductionPage() {
           idea={idea}
           onIdeaChange={changeIdea}
           seconds={seconds}
+          wordsPerSecond={wordsPerSecond}
+          onSecondsChange={(value) => {
+            setSeconds(value);
+            savePreference(PREPRODUCTION_STORAGE_KEYS.seconds, String(value));
+          }}
           online={online}
           notice={notice}
           onNotice={setNotice}
-          onOpenLength={() => setLengthOpen(true)}
           onSubmit={() => void submitIdea()}
           textareaRef={ideaField}
         />
@@ -427,16 +429,6 @@ export function PreproductionPage() {
           onDelete={(ids) => void deleteScripts(ids)}
         />
       ) : null}
-      <LengthSheet
-        open={lengthOpen}
-        seconds={seconds}
-        wordsPerSecond={wordsPerSecond}
-        onChange={(value) => {
-          setSeconds(value);
-          savePreference(PREPRODUCTION_STORAGE_KEYS.seconds, String(value));
-        }}
-        onClose={() => setLengthOpen(false)}
-      />
     </SidebarLayout>
   );
 }

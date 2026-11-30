@@ -1,5 +1,5 @@
 /**
- * The box fixed at the bottom, like WhatsApp's: the length («30 s», opens the sheet), the idea (typed or dictated) and
+ * The box fixed at the bottom, like WhatsApp's: the length («30 s», its popover right at it), the idea (typed or dictated) and
  * the main button: microphone with the box empty, arrow to copy the request with text, square while dictating. On the
  * computer Enter copies the request (Shift+Enter adds a line); on the phone Enter adds a line and the arrow copies it.
  */
@@ -10,6 +10,7 @@ import { notify } from "../../../ui/toaster.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import type { DictationHint } from "../../lib/dictation.ts";
 import { useDictation } from "../../lib/use-dictation.ts";
+import { LengthPicker } from "./length-picker.tsx";
 import { MicrophoneIcon, SendIcon, StopIcon } from "./preproduction-icons.tsx";
 
 /** Phones (Enter adds a line there). */
@@ -26,7 +27,8 @@ const DICTATION_NOTICES = {
 /**
  * The composer.
  *
- * @param props the idea and how to change it, the length, whether Reloop is on, the notice above, what to do and the
+ * @param props the idea and how to change it, the length (and the rate, for its words) and how to change it, whether
+ *   Reloop is on, the notice above, what to do and the
  *   box's ref (the page focuses it).
  * @returns the zone.
  */
@@ -34,20 +36,22 @@ export function IdeaComposer({
   idea,
   onIdeaChange,
   seconds,
+  wordsPerSecond,
+  onSecondsChange,
   online,
   notice,
   onNotice,
-  onOpenLength,
   onSubmit,
   textareaRef,
 }: {
   idea: string;
   onIdeaChange: (idea: string) => void;
   seconds: number;
+  wordsPerSecond: number;
+  onSecondsChange: (seconds: number) => void;
   online: boolean;
   notice: string;
   onNotice: (text: string) => void;
-  onOpenLength: () => void;
   onSubmit: () => void;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
 }) {
@@ -85,16 +89,7 @@ export function IdeaComposer({
         </p>
       ) : null}
       <div className="flex items-end gap-2">
-        <Button
-          variant="outline"
-          size="lg"
-          className="shrink-0"
-          title="Cuánto dura el video"
-          aria-label="Cuánto dura el video"
-          onClick={onOpenLength}
-        >
-          {seconds} s
-        </Button>
+        <LengthPicker seconds={seconds} wordsPerSecond={wordsPerSecond} onChange={onSecondsChange} />
         <AutoGrowTextarea
           ref={textareaRef}
           rows={1}

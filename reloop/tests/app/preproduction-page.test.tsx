@@ -228,14 +228,28 @@ describe("Guiones", () => {
     expect(await screen.findByText("Contá un poco más de la idea: con dos o tres frases alcanza.")).toBeTruthy();
     expect(copied).toEqual([]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Cuánto dura el video" }));
-    const sheet = await screen.findByRole("dialog", { name: "Cuánto dura el video" });
+    // «Cuánto dura» opens right at its button, as a popover anchored to it (not a modal layer far from it): the page
+    // stays usable around it, and the bar gets the focus
+    const lengthButton = screen.getByRole("button", { name: "Cuánto dura el video" });
+    fireEvent.click(lengthButton);
+    const picker = await screen.findByRole("dialog", { name: "Cuánto dura el video" });
+    expect(picker.getAttribute("data-slot")).toBe("popover-content");
+    expect(picker.getAttribute("aria-modal")).toBeNull();
+    expect([lengthButton.getAttribute("aria-expanded"), lengthButton.getAttribute("aria-controls")]).toEqual([
+      "true",
+      picker.id,
+    ]);
+    expect(screen.getByRole("textbox", { name: "Tu idea" })).toBeTruthy();
     // 30 s by default, one second per → (the bar is ReUI's slider: the keyboard moves it, as in the browser)
-    const slider = within(sheet).getByRole("slider", { name: "Cuántos segundos dura el video" });
+    const slider = within(picker).getByRole("slider", { name: "Cuántos segundos dura el video" });
+    await waitFor(() => expect(document.activeElement).toBe(slider));
     for (let step = 0; step < 15; step++) fireEvent.keyDown(slider, { key: "ArrowRight" });
-    expect(await within(sheet).findByText("≈ 90 palabras a tu ritmo")).toBeTruthy();
-    fireEvent.click(within(sheet).getByRole("button", { name: "Listo" }));
+    expect(await within(picker).findByText("≈ 90 palabras a tu ritmo")).toBeTruthy();
+    expect(lengthButton.textContent).toBe("45 s");
+    // Escape closes it and gives the focus back to its button
+    fireEvent.keyDown(slider, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Cuánto dura el video" })).toBeNull());
+    expect(document.activeElement).toBe(lengthButton);
     expect(localStorage.getItem("preproduction_seconds")).toBe("45");
 
     fireEvent.input(idea, { target: { value: "Cómo grabo tres reels en una tarde con el celu" } });
