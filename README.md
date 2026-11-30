@@ -62,7 +62,7 @@ python/Scripts/python.exe brand/generate_logos.py  # logos claro y oscuro, símb
 ```
 
 > [!IMPORTANT]
-> 🗄️ Tus datos se guardan con nombres en inglés y sin la marca (el almacén `videos`, la carpeta `reloop/data`, las copias en `reloop/backups`, el celu en `reloop/phone.json`). Si tenés datos del esquema 1, con nombres en castellano (`reloop/datos`, `reloop/respaldos`, `celu.json`), la primera vez que prendés Reloop los pasa solos al formato nuevo, después de hacer un respaldo completo en `reloop/backups/before-schema-2-<fecha>` (`tools/data_migration.py`). Si algo falla, Reloop no arranca y te dice cómo volver al respaldo. Las preferencias que la página guardó en el navegador con nombres en castellano también pasan solas.
+> 🗄️ Tus datos se guardan con nombres en inglés y sin la marca (el almacén `videos`, la carpeta `reloop/data`, las copias en `reloop/backups`, el celu en `reloop/phone.json`). Las preferencias que la página guardó en el navegador con nombres en castellano pasan solas a sus nombres en inglés.
 
 ### 🏗️ Fuentes y compilación
 
@@ -144,7 +144,7 @@ cd tools && ../python/Scripts/python.exe -m pytest
 
 Corren en paralelo, uno por núcleo de la compu (con `-n 0`, de a uno). Si falta pytest: `uv/uv.exe pip install --python python/Scripts/python.exe -r tools/tests/requirements.txt`, desde la carpeta del kit.
 
-Prenden un Reloop propio, compilado, en una carpeta temporal y otro puerto (nunca el tuyo) y prueban lo que promete este README: comentarios que llegan a la vez, la papelera, los guiones sin pisotones, que los datos del esquema 1 pasen al formato nuevo (y que con datos rotos Reloop no arranque), que un respaldo devuelva lo borrado y que las páginas compiladas carguen `comun.js` primero con los marcadores del servidor reemplazados. También que el kit ande en cualquier carpeta y que la compilación no toque lo que se sirve si falla.
+Prenden un Reloop propio, compilado, en una carpeta temporal y otro puerto (nunca el tuyo) y prueban lo que promete este README: comentarios que llegan a la vez, la papelera, los guiones sin pisotones, que un respaldo devuelva lo borrado y que las páginas compiladas carguen `comun.js` primero con los marcadores del servidor reemplazados. También que el kit ande en cualquier carpeta y que la compilación no toque lo que se sirve si falla.
 
 Los de las páginas (`comun.ts`: el paso de las preferencias viejas del navegador y `esc`) son de Vitest, junto con el lint, los tipos y el formato:
 

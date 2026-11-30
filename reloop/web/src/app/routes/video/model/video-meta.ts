@@ -66,7 +66,7 @@ export interface ShareSettings {
 /** The video statuses (`_worker.js`, STATUSES). */
 export type VideoStatus = "review" | "redo" | "rejected" | "approved";
 
-/** What the person reads for each status (the saved value is English since schema 2; the words stay Spanish). */
+/** What the person reads for each status (the saved value is English; the words stay Spanish). */
 export const VIDEO_STATUS_LABELS: Readonly<Record<VideoStatus, string>> = {
   review: "Revisar",
   redo: "Hacer de nuevo",

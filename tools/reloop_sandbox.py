@@ -210,16 +210,11 @@ def build_copy(copy_dir, port=None, progress=None):
 
 
 def latest_backup(reloop_dir=None):
-    """The newest daily backup folder (tools/backup.py) of the real Reloop, or None.
-
-    While the real Reloop has not moved its data to schema 2 yet (it does when it starts), its backups are still in
-    reloop/respaldos with the old manifest: that one counts too, and load_my_data converts a copy of it."""
+    """The newest daily backup folder (tools/backup.py) of the real Reloop, or None."""
     import backup
-    import data_migration
-    paths = data_migration.Paths(os.path.dirname(reloop_dir or ff.RELOOP), reloop_dir or ff.RELOOP)
-    copies = [os.path.join(folder, name) for folder in (paths.backups_dir, paths.legacy_backups_dir) if os.path.isdir(folder)
-              for name in os.listdir(folder) if os.path.isfile(os.path.join(folder, name, backup.MANIFEST_FILE))
-              or os.path.isfile(os.path.join(folder, name, data_migration.LEGACY_BACKUP_MANIFEST))]
+    folder = os.path.join(reloop_dir or ff.RELOOP, backup.BACKUPS_FOLDER)
+    copies = [os.path.join(folder, name) for name in os.listdir(folder)
+              if os.path.isfile(os.path.join(folder, name, backup.MANIFEST_FILE))] if os.path.isdir(folder) else []
     dated = [path for path in copies if _is_backup_name(os.path.basename(path))]
     return max(dated, key=os.path.basename) if dated else None
 
@@ -294,17 +289,14 @@ def start(console, with_my_data):
 def load_my_data(console, sandbox_dir):
     """Writes the newest backup into the sandbox's own storage, before wrangler starts (never into the real one).
 
-    The backup is copied into the sandbox first and, if it is still in the old format, the copy is moved to schema 2
-    (data_migration.migrate_backup_folder): the real backup is never changed."""
+    The backup is copied into the sandbox first: the real backup is never changed."""
     import backup
-    import data_migration
     source_dir = latest_backup()
     if not source_dir:
         console.status("warn", "Todavía no hay copias de seguridad: la copia arranca vacía", "python reloop.py backup create")
         return
     backup_dir = os.path.join(sandbox_dir, "my-data", os.path.basename(source_dir))
     shutil.copytree(source_dir, backup_dir)
-    data_migration.migrate_backup_folder(backup_dir)
     with open(os.path.join(backup_dir, backup.MANIFEST_FILE), encoding="utf-8") as handle:
         keys = [item["key"] for item in json.load(handle)["objects"]]
     data_dir = os.path.join(sandbox_dir, SANDBOX_DATA_FOLDER)
@@ -320,11 +312,6 @@ def deploy(console, dry_run, assume_yes, no_input):
     if not state:
         raise SandboxError("No hay ninguna copia de prueba: prendela con python reloop.py sandbox start")
     target = state.get("target") or target_reloop_dir()
-    import data_migration
-    if data_migration.needs_migration(data_migration.Paths(os.path.dirname(target), target)):
-        raise SandboxError(f"Reloop real ({target}) todavía tiene los datos en el formato viejo y el servidor nuevo no los leería. "
-                           "Apagalo y prendelo de nuevo (python reloop.py stop y python reloop.py start): al prender los pasa solo. "
-                           "Después volvé a correr el deploy.")
     sandbox_sources = sources_of_copy(state)
     live_sources = os.path.join(target, SOURCES_FOLDER)
     sandbox_hashes = file_hashes(sandbox_sources)

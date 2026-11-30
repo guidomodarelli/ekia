@@ -3,6 +3,7 @@
 Run with the kit's Python, from tools/: ../python/Scripts/python.exe -m pytest tests/test_reloop_sandbox.py
 """
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -38,6 +39,31 @@ class PlanDeployTests(unittest.TestCase):
         sandbox = {"index.html": "A", "src/server/index.ts": "W", "public/menu.js": "M", "src/comun.ts": "C"}
         plan = reloop_sandbox.plan_deploy(sandbox, baseline, dict(baseline))
         self.assertEqual(plan["changed"], ["index.html", "public/menu.js", "src/comun.ts", "src/server/index.ts"])
+
+
+class LatestBackupTests(unittest.TestCase):
+    def setUp(self):
+        self.reloop_dir = tempfile.mkdtemp(prefix="reloop-sandbox-backups-")
+        self.addCleanup(shutil.rmtree, self.reloop_dir, ignore_errors=True)
+
+    def add_backup(self, name, with_manifest=True):
+        folder = os.path.join(self.reloop_dir, "backups", name)
+        os.makedirs(folder)
+        if with_manifest:
+            with open(os.path.join(folder, "manifest.json"), "w", encoding="utf-8") as handle:
+                handle.write('{"objects": []}')
+
+    def test_the_newest_dated_backup_with_its_manifest_is_loaded(self):
+        self.add_backup("2026-11-28_171810")
+        self.add_backup("2026-11-29_090000")
+        self.add_backup("2026-11-30_090000", with_manifest=False)   # half made: no manifest
+        self.add_backup("copia-a-mano")                              # not a daily backup name
+        self.assertEqual(reloop_sandbox.latest_backup(self.reloop_dir), os.path.join(self.reloop_dir, "backups", "2026-11-29_090000"),
+                         "ERROR: sandbox start --with-my-data no carga la copia diaria más nueva. CÓMO: revisá latest_backup en "
+                         "tools/reloop_sandbox.py.")
+
+    def test_without_backups_there_is_nothing_to_load(self):
+        self.assertIsNone(reloop_sandbox.latest_backup(self.reloop_dir))
 
 
 class UnbuiltChangesTests(unittest.TestCase):

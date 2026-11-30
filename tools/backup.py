@@ -12,6 +12,8 @@ los archivos de video, cámara, audio y miniaturas (claves v/, c/, a/ y t/). Pes
 import contextlib
 import datetime
 import glob
+import hashlib
+import hmac
 import json
 import os
 import shutil
@@ -19,29 +21,41 @@ import sqlite3
 import subprocess
 import sys
 
-import data_migration
 import ff
 
-BACKUPS_DIR = os.path.join(ff.RELOOP, data_migration.BACKUPS_FOLDER)
-BUCKET = data_migration.BUCKET
+BACKUPS_FOLDER = "backups"   # inside reloop/
+BACKUPS_DIR = os.path.join(ff.RELOOP, BACKUPS_FOLDER)
+BUCKET = "videos"            # Reloop's store (r2_buckets in reloop/wrangler.toml)
 MEDIA_PREFIXES = ("v/", "c/", "a/", "t/")   # video, camera, audio and thumbnail: heavy and can be uploaded again
 KEPT_BACKUPS = 30
 HOURS_BETWEEN_BACKUPS = 20
 NAME_FORMAT = "%Y-%m-%d_%H%M%S"
-MANIFEST_FILE = data_migration.BACKUP_MANIFEST
+MANIFEST_FILE = "manifest.json"
 STAGING_SUFFIX = ".partial"   # a backup being made; it gets its date name only once complete
+INDEX_FOLDER = "miniflare-R2BucketObject"   # where Reloop's local store keeps one sqlite index per bucket
+INDEX_UNIQUE_KEY = b"miniflare-R2BucketObject"
 
 
 class BackupError(Exception):
     """Something prevents creating or restoring a backup (no store, broken backup, wrangler failing)."""
 
 
-DATA_DIR = os.path.join(ff.RELOOP, data_migration.DATA_FOLDER)   # what Reloop uses with --persist-to
+DATA_DIR = ff.RELOOP_DATA   # what Reloop uses with --persist-to
+
+
+def bucket_index_name(bucket):
+    """The index file of a bucket in Reloop's local store: workerd's id for the Durable Object named after the bucket.
+
+    id = HMAC(key, name)[:16] + HMAC(key, those 16 bytes)[:16], with key = SHA-256 of the class's unique key.
+    """
+    key = hashlib.sha256(INDEX_UNIQUE_KEY).digest()
+    first = hmac.new(key, bucket.encode(), hashlib.sha256).digest()[:16]
+    return (first + hmac.new(key, first, hashlib.sha256).digest()[:16]).hex() + ".sqlite"
 
 
 def _r2_index_path(data_dir):
     """The sqlite database where Reloop's local store records every object (key → blob file)."""
-    path = data_migration.Store(data_dir, BUCKET).index
+    path = os.path.join(data_dir, "v3", "r2", INDEX_FOLDER, bucket_index_name(BUCKET))
     if not os.path.isfile(path):
         raise BackupError(f"backup: no encuentro el índice del almacén en {path}")
     return path

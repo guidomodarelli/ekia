@@ -30,6 +30,8 @@ TOOLS_DIR = os.path.join(KIT_DIR, "tools")
 RELOOP = os.path.join(KIT_DIR, "reloop")
 RELOOP_WEB = os.path.join(RELOOP, "web")     # Reloop's sources (pages, TypeScript and web/public)
 RELOOP_DIST = os.path.join(RELOOP, "dist")   # what Vite compiles and wrangler serves (not in git)
+RELOOP_DATA_FOLDER = "data"                  # Reloop's store and the person's lists, inside reloop/ (wrangler --persist-to)
+RELOOP_DATA = os.path.join(RELOOP, RELOOP_DATA_FOLDER)
 
 # On Windows the console is not always UTF-8: without this, a ✔ or an accent crashes the program.
 for _s in (sys.stdout, sys.stderr):

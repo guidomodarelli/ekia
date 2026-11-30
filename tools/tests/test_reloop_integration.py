@@ -26,7 +26,6 @@ import reloop_build  # noqa: E402
 import reloop_sandbox  # noqa: E402
 import ff  # noqa: E402
 import backup  # noqa: E402
-import data_migration  # noqa: E402
 import preproduction  # noqa: E402
 
 READY_TIMEOUT_SECONDS = 120
@@ -521,7 +520,7 @@ class ReloopPromisesTests(unittest.TestCase):
                 self.assertNotIn("/youtube", page)
 
     def test_the_old_spanish_routes_are_gone(self):
-        """Schema 2 (29/11/2026): the API speaks English only; an old route answers 404, it never keeps working beside the new one."""
+        """The API speaks English only (29/11/2026): an old route answers 404, it never keeps working beside the new one."""
         for path in ("/api/atento", "/api/atento/escuchar", "/api/escala", "/api/ayudante-escala", "/api/estilos", "/api/estados",
                      "/api/papelera", "/api/pre", f"/api/pre/guiones/{SCRIPT_ID}", "/api/est/piezas"):
             with self.subTest(path=path):
@@ -884,136 +883,6 @@ class ReloopPhoneDoorTests(unittest.TestCase):
         self.assertEqual((status, headers.get("location")), (302, "/phone"), "ERROR: la puerta del celu dejó pasar una cookie "
                          "con otro token. POR QUÉ: cualquiera en la wifi entraría sin el código. CÓMO: revisá has_cookie en "
                          "tools/phone.py.")
-
-
-LEGACY_VID = "a1b2c3d4e5"
-LEGACY_BOARD = "tienda-1a2b"
-
-
-def put_objects(app_dir, objects, data_folder):
-    """Writes `objects` ({key: (bytes, content type)}) with wrangler into `app_dir/data_folder`, bucket `videos`.
-
-    It is the store an older version left (the same miniflare files), made with the real wrangler and not by hand."""
-    bucket = data_migration.BUCKET
-    config_dir = os.path.join(app_dir, "store-wrangler")
-    os.makedirs(config_dir, exist_ok=True)
-    shutil.copy2(os.path.join(ff.RELOOP, "wrangler.toml"), config_dir)
-    files = os.path.join(config_dir, "files")
-    os.makedirs(files, exist_ok=True)
-    for number, (key, (data, content_type)) in enumerate(objects.items()):
-        path = os.path.join(files, str(number))
-        with open(path, "wb") as handle:
-            handle.write(data)
-        result = subprocess.run(ff.wrangler("r2", "object", "put", f"{bucket}/{key}", "--file", path, "--content-type", content_type,
-                                            "--local", "--persist-to", os.path.join(app_dir, data_folder)),
-                                cwd=config_dir, env=ff.environment(), capture_output=True, text=True, errors="replace")
-        if result.returncode != 0:
-            raise RuntimeError(f"put_objects: wrangler no pudo escribir {key} en {bucket} (salida {result.returncode}): "
-                               f"{(result.stderr or result.stdout)[-600:]}")
-    shutil.rmtree(config_dir)
-
-
-def put_legacy_objects(reloop_dir, objects):
-    """A schema 1 store: reloop/datos (see put_objects)."""
-    put_objects(reloop_dir, objects, data_folder=data_migration.LEGACY_DATA_FOLDER)
-
-
-def legacy_json(data):
-    return json.dumps(data, ensure_ascii=False).encode(), "application/json"
-
-
-@unittest.skipIf(wrangler_missing_reason(), wrangler_missing_reason() or "")
-class ReloopDataMigrationTests(unittest.TestCase):
-    """Schema 1 data (an older Reloop's store and files, written with the real wrangler) → data_migration → a Reloop of its
-    own started on it: the new API returns the same videos, comments, scripts, boards and «Claude atento» state."""
-
-    @classmethod
-    def setUpClass(cls):
-        cls.kit = tempfile.mkdtemp(prefix="reloop-integration-migration-")
-        cls.reloop_dir = os.path.join(cls.kit, "reloop")
-        os.makedirs(cls.reloop_dir)
-        cls.server = ReloopServer(cls.reloop_dir)
-        cls.server.prepare()
-        put_legacy_objects(cls.reloop_dir, {
-            f"v/{LEGACY_VID}": (b"not really a video", "video/mp4"),
-            f"m/{LEGACY_VID}.json": legacy_json({
-                "vid": LEGACY_VID, "title": "Reel de antes", "created": "2026-11-20T10:00:00.000Z", "status": "hacer de nuevo",
-                "ajustes": {"tx": True, "com": False, "dl": True}, "views": 2, "reactions": {"👏": 1},
-                "comments": [{"id": "c1", "name": "Guido", "text": "Más corto", "t": 1.5, "verdict": "mal", "replies": []}]}),
-            "i/resumen.json": legacy_json({LEGACY_VID: {"etag": "viejo", "fila": {"vid": LEGACY_VID, "status": "hacer de nuevo"}}}),
-            f"p/g/{SCRIPT_ID}.json": legacy_json({"id": SCRIPT_ID, "titulo": "Guion de antes", "ganchos": [{"dice": "Hola"}],
-                                                  "elegido": 0, "partes": [{"texto": "Una línea"}], "estado": "por grabar", "creado": 1}),
-            "p/atento.json": legacy_json({"prendido": True, "cambios": [], "videos": {LEGACY_VID: {
-                "estado": "no_pudo", "titulo": "Reel de antes", "pedido": None, "tomado": None,
-                "fin": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime()), "motivo": "Se cortó", "nueva": None}}}),
-            f"e/{LEGACY_BOARD}.json": legacy_json({"id": LEGACY_BOARD, "nombre": "Tienda de antes", "fuentes": [], "videos": []}),
-        })
-        with open(os.path.join(cls.reloop_dir, "celu.json"), "w", encoding="utf-8") as handle:
-            json.dump({"codigo": "ABCD2345", "galleta": "g" * 48, "puerta": "p" * 48, "activo": False}, handle)
-        cls.result = data_migration.migrate(data_migration.Paths(kit_dir=cls.kit))
-        cls.server.start()
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.server.stop()
-        shutil.rmtree(cls.kit, ignore_errors=True)
-
-    def test_the_new_api_returns_the_videos_and_comments_of_before(self):
-        self.assertTrue(self.result.migrated)
-        status, rows = self.server.request("GET", "/api/videos")
-        self.assertEqual(status, 200, rows)
-        self.assertEqual([(row["vid"], row["status"], row["comments"]) for row in rows], [(LEGACY_VID, "redo", 1)],
-                         "ERROR: la biblioteca no muestra el video de antes de la migración con su estado en inglés. "
-                         "CÓMO: revisá new_key y migrate_video_meta en tools/data_migration.py.")
-        status, meta = self.server.request("GET", f"/api/meta/{LEGACY_VID}")
-        self.assertEqual((status, meta["settings"], meta["comments"][0]["verdict"], meta["comments"][0]["text"]),
-                         (200, {"tx": True, "com": False, "dl": True}, "bad", "Más corto"), meta)
-        self.assertNotIn("reactions", meta)
-
-    def test_scripts_boards_and_claude_atento_come_back_under_their_new_names(self):
-        status, listed = self.server.request("GET", "/api/preproduction")
-        self.assertEqual(status, 200, listed)
-        self.assertEqual([row["titulo"] for row in listed["guiones"]], ["Guion de antes"])
-        status, boards = self.server.request("GET", "/api/scale")
-        self.assertEqual((status, [board["nombre"] for board in boards]), (200, ["Tienda de antes"]), boards)
-        status, watch = self.server.request("GET", "/api/watch")
-        self.assertEqual((status, watch["enabled"], watch["videos"][LEGACY_VID]["state"]), (200, True, "failed"), watch)
-
-    def test_the_old_names_are_gone_from_disk(self):
-        for gone in ("datos", "celu.json"):
-            self.assertFalse(os.path.exists(os.path.join(self.reloop_dir, gone)), gone)
-        with open(os.path.join(self.reloop_dir, "phone.json"), encoding="utf-8") as handle:
-            self.assertEqual(json.load(handle)["code"], "ABCD2345")
-        self.assertTrue(os.path.isdir(os.path.join(self.result.backup_dir, "datos")))
-
-
-@unittest.skipIf(wrangler_missing_reason(), wrangler_missing_reason() or "")
-class ReloopDataMigrationFailureTests(unittest.TestCase):
-    """Corrupt schema 1 data: `reloop.py start` does not start Reloop, says which object is broken, and touches nothing."""
-
-    def test_corrupt_data_keeps_reloop_off_and_says_why(self):
-        kit = tempfile.mkdtemp(prefix="reloop-integration-migration-broken-")
-        self.addCleanup(shutil.rmtree, kit, ignore_errors=True)
-        reloop_dir = os.path.join(kit, "reloop")
-        os.makedirs(reloop_dir)
-        shutil.copy2(os.path.join(ff.RELOOP, "wrangler.toml"), reloop_dir)
-        put_legacy_objects(reloop_dir, {f"m/{LEGACY_VID}.json": (b"{ esto no es json", "application/json")})
-        legacy_data = os.path.join(reloop_dir, data_migration.LEGACY_DATA_FOLDER)
-        before = sorted(os.path.relpath(os.path.join(base, name), legacy_data) for base, _, names in os.walk(legacy_data) for name in names)
-
-        result = subprocess.run([sys.executable, os.path.join(TOOLS_DIR, "reloop.py"), "start"], capture_output=True, text=True, encoding="utf-8",
-                                errors="replace", timeout=300,
-                                env={**os.environ, "PYTHONIOENCODING": "utf-8", "EKIA_HOME": kit, "RELOOP_PORT": str(reloop_sandbox.pick_free_port())})
-
-        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn(f"m/{LEGACY_VID}.json", result.stderr, "ERROR: reloop.py start no dice qué dato está roto. CÓMO: "
-                      "revisá prepare_data en tools/reloop.py y plan_store en tools/data_migration.py.")
-        self.assertIn("no toqué nada", result.stderr)
-        self.assertFalse(os.path.exists(os.path.join(reloop_dir, "server.log")), "ERROR: reloop.py start prendió wrangler "
-                         "con los datos sin migrar. CÓMO: prepare_data va antes de lanzar wrangler en start().")
-        self.assertFalse(os.path.exists(os.path.join(reloop_dir, data_migration.DATA_FOLDER)))
-        after = sorted(os.path.relpath(os.path.join(base, name), legacy_data) for base, _, names in os.walk(legacy_data) for name in names)
-        self.assertEqual(after, before)
 
 
 OLD_PAGE_ROUTE = "/pagina-vieja"   # a page the first server serves as a file and the rebuilt one with the React app

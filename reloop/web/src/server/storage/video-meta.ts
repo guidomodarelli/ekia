@@ -1,7 +1,5 @@
 /**
- * Each video's meta (`m/<vid>.json`, schema 2: English names) and the library summary built from them.
- *
- * The saved data is in schema 2: `tools/data_migration.py` moved the older data once, before Reloop started.
+ * Each video's meta (`m/<vid>.json`, with English names) and the library summary built from them.
  */
 import type { R2Bucket } from "@cloudflare/workers-types/index.ts";
 import type { Bindings } from "../env.ts";

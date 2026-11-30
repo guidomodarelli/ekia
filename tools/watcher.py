@@ -280,7 +280,7 @@ def mcp_config_for(f):
 
 
 # ---------------------------------------------------------------- how each Reloop speaks
-# The kit's Reloop («kit», tools/reloop.py) speaks the English contract of its schema 2 (29/11/2026). An online Reloop («saas»)
+# The kit's Reloop («kit», tools/reloop.py) speaks its English contract (since 29/11/2026). An online Reloop («saas»)
 # and an own older Reloop («viejo») are other servers that keep the contract they had: the watcher speaks that one to them.
 KIT_PROTOCOL = {
     "listen": "/api/watch/listen", "progress": "/api/watch/progress", "reveal_queue": "/api/watch/reveal?queue=1",

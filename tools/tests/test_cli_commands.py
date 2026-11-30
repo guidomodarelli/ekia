@@ -13,7 +13,7 @@ TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # script → (subcommands its help lists, an old command line that must fail)
 COMMANDS = {
     "reloop.py": (["open", "start", "build", "stop", "upload", "list", "feedback", "reply", "resolve", "wait", "skills", "phone",
-                  "trash", "restore", "backup", "migrate", "sandbox"], ["abrir"]),
+                  "trash", "restore", "backup", "sandbox"], ["abrir"]),
     "scale.py": (["upload", "assemble", "delete", "sheet", "helper", "show", "request", "render", "queue", "job", "cut", "make",
                   "claim", "join", "projects", "trimmed", "download"], ["hacer", "tablero", "1"]),
     "studio.py": (["new", "version", "show", "start", "list", "download", "backgrounds"], ["nueva", "config.json"]),
@@ -55,6 +55,14 @@ class CommandNamesTests(unittest.TestCase):
         code, output = run_tool("scale.py", "watch")
         self.assertEqual(code, 2, f"ERROR: «scale.py watch» todavía existe. POR QUÉ: Claude atento lo lanza reloop.py "
                                   f"(watcher.py), sin un chat abierto. CÓMO: borrá el subcomando watch de tools/scale.py. {output}")
+        self.assertIn("invalid choice", output)
+
+    def test_the_migrate_command_is_gone(self):
+        """The saved data has no schema migration: a rename moves the live data once, with the change that renames it."""
+        code, output = run_tool("reloop.py", "migrate", "--help")
+        self.assertEqual(code, 2, f"ERROR: el subcomando migrate de reloop.py todavía existe. POR QUÉ: el kit ya no migra "
+                                  f"datos entre esquemas ni guarda compatibilidad hacia atrás. CÓMO: borralo del parser de "
+                                  f"tools/reloop.py. {output}")
         self.assertIn("invalid choice", output)
 
     def test_the_old_spanish_flags_fail(self):

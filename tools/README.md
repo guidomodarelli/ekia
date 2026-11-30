@@ -34,7 +34,6 @@ Los comandos, subcomandos y flags están en inglés; cada uno tiene su ayuda en 
 | Sumar a Reloop una skill que creó la persona (y verla en la lista) | `$PY $H/reloop.py skills add <carpeta-de-la-skill> "Nombre"` · `skills` · `skills remove <carpeta>` (skill `feedback-reloop`). La lista queda en `~/ekia/reloop/data/custom-skills.json` y no se toca al actualizar |
 | Contestar y cerrar un comentario | `$PY $H/reloop.py reply <id> <id_comentario> "…"` y `$PY $H/reloop.py resolve <id> <id_comentario>` |
 | Papelera y copias de seguridad | `$PY $H/reloop.py trash` · `restore <id>` · `backup list` · `backup create` · `backup restore <copia> [--key m/<id>.json]` |
-| Pasar los datos al formato nuevo (lo hace solo al prender Reloop) o volver al respaldo de antes | `$PY $H/reloop.py migrate` · `migrate --restore <before-schema-2-…>` (con Reloop apagado) |
 | Carruseles e historias: elegir fondos y dibujar las placas | `$PY $H/slides.py frames "<video>" --output "<carpeta>"` y `build config.json` (skill `carruseles-e-historias`) |
 | El Estudio de Reloop (historias y carruseles que se revisan placa por placa) | `$PY $H/studio.py new config.json --title "…"` · `show <id>` · `version <id> config.json --change "…"` · `download <id>` · `backgrounds` |
 | Plan de muchos videos de un crudo | `$PY $H/scale.py upload plan.json` y `assemble …` (skill `contenido-a-escala`) |
@@ -53,7 +52,7 @@ Los comandos, subcomandos y flags están en inglés; cada uno tiene su ayuda en 
 - Fuentes (Poppins, Plus Jakarta Sans y Apfel Grotezk, licencia libre OFL): `~/ekia/fonts/`.
 - Glosario de la transcripción: `~/ekia/tools/glossary.txt` (formato `mal | variante => bien`).
 - El modelo de transcripción: `~/ekia/model/`.
-- Reloop corre en `http://127.0.0.1:8795`. Los videos y los guiones quedan en `~/ekia/reloop/data/` (esquema 2, `schema.json`); las copias de seguridad, en `~/ekia/reloop/backups/`.
+- Reloop corre en `http://127.0.0.1:8795`. Los videos y los guiones quedan en `~/ekia/reloop/data/`; las copias de seguridad, en `~/ekia/reloop/backups/`.
 - Las fuentes de Reloop están en `~/ekia/reloop/web/` (páginas `.html`, TypeScript en `web/src/`, el servidor Hono en `web/src/server/` y lo estático en `web/public/`). Vite las compila a `~/ekia/reloop/dist/`, que es lo que sirve wrangler: nunca edites `dist/`. Las dependencias se instalan con el Bun del kit (`~/ekia/bun/bun.exe` en Windows, `~/ekia/bun/bin/bun` en Mac y Linux), nunca con npm, pnpm ni Yarn: `cd ~/ekia/reloop && ../bun/bun.exe install --frozen-lockfile` (versiones exactas, `bun.lock` va a git). Con `~/ekia/node` y `~/ekia/bun` primero en el `PATH`: `bun run build`, `bun lint` (oxlint), `bun check` (tipos), `bun fmt` (o `bun run fmt:check` para solo revisar) y `bun run test` (Vitest, no `bun test`). Vite y wrangler corren con el Node del kit.
 - Reloop en el celu: la puerta (`phone.py`) escucha en el puerto 8796 de la wifi y pide el código; Reloop sigue solo en 127.0.0.1.
 - Abrir una carpeta para la persona: `open "<carpeta>"` en Mac, `explorer "<carpeta>"` en Windows, `xdg-open "<carpeta>"` en Linux.

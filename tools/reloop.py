@@ -50,10 +50,6 @@
       Copias de seguridad de comentarios, estados, guiones, tableros y carpetas (no de los videos: esos están en
       «3 Editados»). Se hace una sola cada día, al prender Reloop, y se guardan las últimas 30 en reloop/backups.
       «restore» repone una copia entera o solo esas claves: antes copia lo de ahora y apaga Reloop un momento.
-  python reloop.py migrate [--restore <respaldo>]
-      Pasa tus datos al formato nuevo (nombres en inglés, esquema 2) si todavía no se pasaron. No hace falta
-      correrlo: «open» y «start» lo hacen solos antes de prender Reloop. Antes hace un respaldo completo en
-      reloop/backups/before-schema-2-<fecha>; con --restore vuelve a ese respaldo (con Reloop apagado).
   python reloop.py sandbox start [--with-my-data] | build | deploy [--dry-run] [--yes] | stop | status
       Copia de prueba de Reloop en otra carpeta y otro puerto, para probar cambios sin colgar Reloop real.
       Se editan sus fuentes (web/) y «build» la vuelve a compilar. «deploy» pasa las fuentes que cambiaron, compila
@@ -68,7 +64,7 @@
 import json, math, os, re, shutil, signal, subprocess, sys, tempfile, time, unicodedata, urllib.error, urllib.parse, urllib.request, webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ff, phone, reloop_build, backup, data_migration
+import ff, phone, reloop_build, backup
 
 PORT = os.environ.get("RELOOP_PORT", "8795")
 BASE = os.environ.get("RELOOP_URL", "http://127.0.0.1:" + PORT)
@@ -89,7 +85,7 @@ KIT_SKILLS = {"reel": ("Reel", "editar-reels"), "intro-podcast": ("Intro de podc
               "otro": ("Otro", None)}
 # The skills the person created and added to Reloop: value (= their skill's folder) → name. Lives in «data», next to
 # their videos: kit updates do not touch it. Reloop gets a copy every time it starts or the list changes.
-MY_SKILLS_FILE = os.path.join(ff.RELOOP, data_migration.DATA_FOLDER, "custom-skills.json")
+MY_SKILLS_FILE = os.path.join(ff.RELOOP_DATA, "custom-skills.json")
 SKILL_VALUE_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,59}$")
 SKILLS_DIR = os.path.expanduser("~/.claude/skills")
 
@@ -117,31 +113,11 @@ def is_running():
         return False
 
 
-def prepare_data(paths=None):
-    """Moves the saved data to the current schema once (data_migration), before Reloop starts.
-
-    If it fails, Reloop is not started with data halfway: exits with what happened and how to go back to the backup."""
-    try:
-        result = data_migration.migrate(paths or data_migration.Paths(ff.KIT_DIR))
-    except data_migration.MigrationError as error:
-        sys.exit(f"✗ No prendí Reloop: {error}")
-    if result.migrated:
-        print(f"✔ Tus datos pasaron al formato nuevo (respaldo de antes en {result.backup_dir})")
-    return result
-
-
-def data_needs_migration():
-    """The data is still in an older schema (or a migration was cut halfway): only a restart moves it."""
-    return data_migration.needs_migration(data_migration.Paths(ff.KIT_DIR))
-
-
 def start():
-    """Moves the data if needed, builds Reloop (reloop/web → reloop/dist) and starts it in the background, with no windows,
-    even if Claude closes.
+    """Builds Reloop (reloop/web → reloop/dist) and starts it in the background, with no windows, even if Claude closes.
 
-    If the migration or the build fails it does not start it (it would be a stale Reloop): exits with the error and what to do.
+    If the build fails it does not start it (it would be a stale Reloop): exits with the error and what to do.
     """
-    prepare_data()
     try:
         reloop_build.build_and_sync()
     except reloop_build.ReloopBuildError as error:
@@ -151,7 +127,7 @@ def start():
     if missing:
         sys.exit(f"✗ No puedo prender Reloop: {missing}. Después volvé a probar con: python reloop.py open")
     log = open(LOG_FILE, "ab")
-    cmd = reloop_build.server_command(PORT, data_migration.DATA_FOLDER)
+    cmd = reloop_build.server_command(PORT, ff.RELOOP_DATA_FOLDER)
     kw = dict(cwd=ff.RELOOP, env=ff.environment(), stdin=subprocess.DEVNULL, stdout=log, stderr=log)
     if ff.IS_WINDOWS:
         no_window_flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
@@ -175,9 +151,6 @@ def start():
 def build():
     """Builds reloop/web and updates reloop/dist without stopping Reloop: copies only what changed, the server last, and
     removes what is gone once Reloop (if it is on) already serves the new server."""
-    if data_needs_migration():
-        sys.exit("✗ No compilé Reloop: tus datos todavía no pasaron al formato nuevo y el servidor nuevo no los leería. "
-                 "Apagalo y prendelo de nuevo (python reloop.py stop y después python reloop.py start): al prender los pasa solo.")
     try:
         changes = reloop_build.build_and_sync(server_url=BASE, progress=lambda line: print(f"  ⏳ {line}", flush=True))
     except reloop_build.ReloopBuildError as error:
@@ -331,9 +304,6 @@ def stop_watcher():
 
 def ensure_running(open_browser=False):
     """Starts Reloop if it is not running (and pushes the person's skill list to it)."""
-    if is_running() and data_needs_migration():
-        sys.exit("✗ Reloop está prendido con tus datos en el formato viejo. Apagalo y prendelo de nuevo "
-                 "(python reloop.py stop y después python reloop.py start): al prender pasa los datos al formato nuevo.")
     if not is_running():
         if not start():
             log_tail = ""
@@ -788,25 +758,6 @@ def answer_comment(link, comment_id, text=None):
     print("✔ listo")
 
 
-def migrate_command(restore_from=None):
-    """`reloop.py migrate`: moves the data now (Reloop off), or with --restore puts a before-schema-2 backup back."""
-    paths = data_migration.Paths(ff.KIT_DIR)
-    if is_running():
-        sys.exit("✗ Reloop está prendido: apagalo primero (python reloop.py stop) y volvé a probar.")
-    if restore_from:
-        backup_dir = restore_from if os.path.isdir(restore_from) else os.path.join(paths.backups_dir, restore_from)
-        try:
-            data_migration.restore(paths, backup_dir)
-        except (data_migration.MigrationError, OSError) as error:
-            sys.exit(f"✗ No pude volver al respaldo: {error}")
-        print(f"✔ Volví a tus datos de antes ({backup_dir}). Lo que tenía el formato nuevo quedó al lado, en reloop/data.after-migration-*. "
-              "Para usarlos, volvé a la versión anterior del kit.")
-        return
-    result = prepare_data(paths)
-    if not result.migrated:
-        print(f"✔ Tus datos ya están en el formato nuevo (esquema {data_migration.SCHEMA_VERSION}): no hice nada.")
-
-
 def build_parser():
     """The command line: one subcommand per action (the old Spanish names no longer exist)."""
     import argparse
@@ -855,8 +806,6 @@ def build_parser():
     backup_parser.add_argument("action", nargs="?", default="list", choices=("list", "create", "restore"))
     backup_parser.add_argument("copy", nargs="?", help="la copia a restaurar (con restore)")
     backup_parser.add_argument("--key", action="append", default=[], help="restaurar solo esa clave (se repite)")
-    migrate_parser = commands.add_parser("migrate", help="pasa tus datos al formato nuevo (lo hace solo al prender Reloop)")
-    migrate_parser.add_argument("--restore", metavar="RESPALDO", help="vuelve a un respaldo before-schema-2-<fecha> (con Reloop apagado)")
     commands.add_parser("sandbox", help="copia de prueba de Reloop (python reloop.py sandbox --help)")   # main() hands it to reloop_sandbox
     commands.add_parser("dev", help="la app de React con recarga en vivo y sus propios datos de prueba (python reloop.py dev --help)")   # main() hands it to reloop_dev
     return parser
@@ -910,8 +859,6 @@ def main(argv):
             restore_backup(options.copy, options.key)
         else:
             backup.list_backups()
-    elif command == "migrate":
-        migrate_command(options.restore)
     elif command in ("reply", "resolve"):
         answer_comment(options.video, options.comment_id, options.text if command == "reply" else None)
     return 0
