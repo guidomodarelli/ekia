@@ -41,6 +41,8 @@ __pycache__/
 /reloop/web/.wrangler/
 !/reloop/tests/
 !/reloop/vite-plugins/
+# el script de Blender que arma el maniquí del visor de cámara (web/public/models/mannequin.glb)
+!/reloop/blender/
 !/reloop/package.json
 !/reloop/bun.lock
 !/reloop/bunfig.toml

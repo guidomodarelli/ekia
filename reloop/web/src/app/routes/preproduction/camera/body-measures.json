@@ -1,0 +1,14 @@
+{
+  "hipHeight": 0.9,
+  "seatedHipHeight": 0.46,
+  "torso": 0.54,
+  "neck": 0.075,
+  "head": { "height": 0.233, "width": 0.155, "depth": 0.19 },
+  "shoulderHalfWidth": 0.19,
+  "shoulderRadius": 0.05,
+  "hipHalfWidth": 0.095,
+  "upperArm": 0.3,
+  "forearm": 0.27,
+  "thigh": 0.44,
+  "shin": 0.44
+}

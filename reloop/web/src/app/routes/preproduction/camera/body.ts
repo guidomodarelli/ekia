@@ -5,31 +5,37 @@
  *
  * The body's frame: the origin between the feet, on the floor, the person looking toward +Z; their left is +X.
  */
+import MEASURES from "./body-measures.json";
 import { add, clamp, normalize, rotateX, rotateY, rotateZ, scale, subtract, type Vec3 } from "./vector.ts";
 
-/**
- * The measures of the mannequin, in meters: an adult of 1.75 m (Guido, 30/11/2026: the head about 1/7.5 of the
- * height, the shoulders about two heads wide, a neck that shows), so a framing looks as it does with a real person.
- */
-export const BODY = {
+/** The mannequin's measures, in meters. */
+export interface BodyMeasures {
   /** The hips standing, and sitting (on a seat of {@link SEAT_HEIGHT}). */
-  hipHeight: 0.9,
-  seatedHipHeight: 0.46,
+  hipHeight: number;
+  seatedHipHeight: number;
   /** From the hips to the shoulder joints. */
-  torso: 0.54,
+  torso: number;
   /** From the shoulder joints to the chin: the neck that shows. */
-  neck: 0.075,
+  neck: number;
   /** The head, chin to crown, ear to ear and nose to nape. */
-  head: { height: 0.233, width: 0.155, depth: 0.19 },
-  shoulderHalfWidth: 0.19,
+  head: { height: number; width: number; depth: number };
+  shoulderHalfWidth: number;
   /** The round of each shoulder, over its joint. */
-  shoulderRadius: 0.05,
-  hipHalfWidth: 0.095,
-  upperArm: 0.3,
-  forearm: 0.27,
-  thigh: 0.44,
-  shin: 0.44,
-} as const;
+  shoulderRadius: number;
+  hipHalfWidth: number;
+  upperArm: number;
+  forearm: number;
+  thigh: number;
+  shin: number;
+}
+
+/**
+ * The measures of the mannequin: an adult of 1.75 m (Guido, 30/11/2026: the head about 1/7.5 of the height, the
+ * shoulders about two heads wide, a neck that shows), so a framing looks as it does with a real person. They live in
+ * `body-measures.json`, which the Blender script that makes the 3D mannequin reads too (`reloop/blender/mannequin.py`):
+ * one source for the engine and the model.
+ */
+export const BODY: Readonly<BodyMeasures> = MEASURES;
 
 /** From the outer edge of one shoulder to the other. */
 export const SHOULDER_WIDTH = 2 * (BODY.shoulderHalfWidth + BODY.shoulderRadius);
