@@ -13,14 +13,14 @@ De la idea al video.
 
 ---
 
-El kit con el que Guido edita sus videos junto a Claude. 🤝 Tiene **Felia**, la app donde se revisa cada versión, y todas las herramientas que la rodean: subir, leer el feedback, armar guiones, sacar contenido a escala y cuidar tus datos.
+El kit con el que Guido edita sus videos junto a Claude. 🤝 Tiene **Reloop**, la app donde se revisa cada versión, y todas las herramientas que la rodean: subir, leer el feedback, armar guiones, sacar contenido a escala y cuidar tus datos.
 
 Vive en `~/ekia` y se usa desde la carpeta de trabajo (`Documents/Editar con IA`, el repo `slate`). Cada cambio se hace directo acá y se commitea en este repo. ✍️
 
 | | Qué hace |
 |---|---|
 | **ekia** · Editor Kit + IA | Creación y producción: cortar, subtitular, armar guiones y contenido a escala. |
-| **felia** · Feedback Loop + IA | Revisión y retroalimentación: cada versión se comenta, se corrige y vuelve. *Cada iteración, mejor que la anterior.* |
+| **reloop** · Revisión en loop | Revisión y retroalimentación: cada versión se comenta, se corrige y vuelve. *Cada iteración, mejor que la anterior.* |
 
 > [!IMPORTANT]
 > 🔒 Este repo es **privado** y se queda así: no se publica.
@@ -31,57 +31,59 @@ Vive en `~/ekia` y se usa desde la carpeta de trabajo (`Documents/Editar con IA`
 
 | Carpeta | Qué es |
 |---|---|
-| 🖥️ `felia/web/` | Las fuentes de Felia: una página `.html` por pantalla, el TypeScript en `web/src/` el servidor (Hono) en `web/src/server/` y lo estático en `web/public/` (los scripts, CSS, fuentes e íconos). Vite las compila a `felia/dist/` (`client/` las páginas, `felia/` el servidor), que es lo que sirve `wrangler dev` en `http://127.0.0.1:8795`. |
-| 📚 `felia/web/src/app/routes/library/` | La biblioteca (`/`, en la app de React): carpetas, videos, papelera y «Nuevo video». |
-| 👀 `felia/web/src/app/routes/video/` | La página de un video (`/v/<id>`, en la app de React): comentarios con tiempo, dibujos, transcripción y estados. |
-| 📝 `felia/web/src/app/routes/preproduction/` | Guiones: ganchos, líneas y pregunta final. «Copiar guion» trae los 3 ganchos y una frase por párrafo, para respirar entre frases. |
-| 📱 `felia/web/src/app/routes/lite/` | Felia Lite (`/lite`), la del celu, con «Leer mientras grabo». |
-| 🛠️ `tools/` | Los comandos: `felia.py` (open, upload, feedback, trash, backup), `backup.py`, `preproduction.py`, `scale.py`, `phone.py`, `reel.py` y los demás. Comandos y flags en inglés; la ayuda (`--help`), en castellano. |
+| 🖥️ `reloop/web/` | Las fuentes de Reloop: una página `.html` por pantalla, el TypeScript en `web/src/` el servidor (Hono) en `web/src/server/` y lo estático en `web/public/` (los scripts, CSS, fuentes e íconos). Vite las compila a `reloop/dist/` (`client/` las páginas, `reloop/` el servidor), que es lo que sirve `wrangler dev` en `http://127.0.0.1:8795`. |
+| 📚 `reloop/web/src/app/routes/library/` | La biblioteca (`/`, en la app de React): carpetas, videos, papelera y «Nuevo video». |
+| 👀 `reloop/web/src/app/routes/video/` | La página de un video (`/v/<id>`, en la app de React): comentarios con tiempo, dibujos, transcripción y estados. |
+| 📝 `reloop/web/src/app/routes/preproduction/` | Guiones: ganchos, líneas y pregunta final. «Copiar guion» trae los 3 ganchos y una frase por párrafo, para respirar entre frases. |
+| 📱 `reloop/web/src/app/routes/lite/` | Reloop Lite (`/lite`), el del celu, con «Leer mientras grabo». |
+| 🛠️ `tools/` | Los comandos: `reloop.py` (open, upload, feedback, trash, backup), `backup.py`, `preproduction.py`, `scale.py`, `phone.py`, `reel.py` y los demás. Comandos y flags en inglés; la ayuda (`--help`), en castellano. |
 | 🔤 `fonts/` · 🧭 `guia/` | Tipografías y la guía de sesión nueva. |
-| 🎨 `brand/` | Los logos de ekia y de Felia (claro y oscuro). Las letras «ia» van siempre en `#8574ED`. |
+| 🎨 `brand/` | Los logos de ekia y de Reloop (claro y oscuro). El violeta es siempre `#8574ED`: las letras «ia» en ekia y «loop» en reloop. |
 
 ---
 
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="brand/felia-logo-dark.svg">
-  <img src="brand/felia-logo-light.svg" width="300" alt="felia">
+  <source media="(prefers-color-scheme: dark)" srcset="brand/reloop-logo-dark.svg">
+  <img src="brand/reloop-logo-light.svg" width="300" alt="reloop">
 </picture>
 
 </div>
 
-## 🔁 Felia
+## 🔁 Reloop
 
-**Fe**edback + **L**oop + **IA**. El símbolo es un ∞: la mitad oscura es la persona, la violeta es la IA, que pasa por arriba en el cruce y sigue la flecha. La carpeta es `felia/` y el comando, `felia.py`.
+**Re** + **loop**: cada versión vuelve a pasar por la revisión hasta que queda. Se llamó Felia hasta el 30/11/2026 (y DOOM antes). El símbolo es un ∞: la mitad oscura es la persona, la violeta es la IA, que pasa por arriba en el cruce y sigue la flecha. En la palabra, «re» va en tinta y «loop» en violeta. La carpeta es `reloop/` y el comando, `reloop.py`.
 
-Las letras: **Shrikhand** en títulos y logo, **Bricolage Grotesque** en todo lo demás. Están en `fonts/` (licencia OFL) y Felia las sirve desde la compu, sin Google Fonts. La marca sale toda de un solo script, con la palabra pasada a curvas para que se vea igual en cualquier lado:
+Las letras: **Shrikhand** en títulos y logo, **Bricolage Grotesque** en todo lo demás. Están en `fonts/` (licencia OFL) y Reloop las sirve desde la compu, sin Google Fonts. La marca sale toda de un solo script, con la palabra pasada a curvas para que se vea igual en cualquier lado:
 
 ```bash
 python/Scripts/python.exe brand/generate_logos.py  # logos claro y oscuro, símbolo, ícono de la app y PNG del celu
 ```
 
 > [!IMPORTANT]
-> 🗄️ Tus datos se guardan con nombres en inglés y sin la marca (el almacén `videos`, la carpeta `felia/data`, las copias en `felia/backups`, el celu en `felia/phone.json`). Si venías de una versión anterior, la primera vez que prendés Felia los pasa solos al formato nuevo, después de hacer un respaldo completo en `felia/backups/before-schema-2-<fecha>` (`tools/data_migration.py`). Si algo falla, Felia no arranca y te dice cómo volver al respaldo. Las preferencias del navegador y la entrada del celu pasan solas.
+> 🗄️ Tus datos se guardan con nombres en inglés y sin la marca (el almacén `videos`, la carpeta `reloop/data`, las copias en `reloop/backups`, el celu en `reloop/phone.json`). Si venías de una versión anterior, la primera vez que prendés Reloop los pasa solos al formato nuevo, después de hacer un respaldo completo en `reloop/backups/before-schema-2-<fecha>` (`tools/data_migration.py`). Si algo falla, Reloop no arranca y te dice cómo volver al respaldo. Las preferencias del navegador y la entrada del celu pasan solas.
+>
+> 🔁 ¿Venías de Felia? Apagala antes de traer esta versión (`python tools/felia.py stop`). Después, la primera vez que prendés Reloop pasa solo lo tuyo de `felia/` a `reloop/` (datos, respaldos, claves del celu, `node_modules`) y Claude atento de `~/.config/felia-atento` a `~/.config/reloop-atento` (`tools/folder_migration.py`). Si quedó algo de Felia prendido o un archivo está en las dos carpetas, no mueve nada y te dice qué hacer.
 
 ### 🏗️ Fuentes y compilación
 
-Felia se edita en `felia/web/` y se compila con **Vite** (multi-página) + **TypeScript** estricto. `felia/dist/` lo arma la compilación: no se edita ni va a git.
+Reloop se edita en `reloop/web/` y se compila con **Vite** (multi-página) + **TypeScript** estricto. `reloop/dist/` lo arma la compilación: no se edita ni va a git.
 
-📦 Las dependencias se instalan con **Bun** (1.4.5), el que trae el kit en `bun/` (`bun/bun.exe` en Windows, `bun/bin/bun` en Mac y Linux), nunca con npm, pnpm ni Yarn. Las versiones están fijas en `felia/package.json` y en `felia/bun.lock`, que va a git. Vite y wrangler siguen corriendo con el Node del kit (`node/`): poné `node/` y `bun/` primero en el `PATH` para que `bun run` use ese Node.
+📦 Las dependencias se instalan con **Bun** (1.4.5), el que trae el kit en `bun/` (`bun/bun.exe` en Windows, `bun/bin/bun` en Mac y Linux), nunca con npm, pnpm ni Yarn. Las versiones están fijas en `reloop/package.json` y en `reloop/bun.lock`, que va a git. Vite y wrangler siguen corriendo con el Node del kit (`node/`): poné `node/` y `bun/` primero en el `PATH` para que `bun run` use ese Node.
 
 ```bash
-python tools/felia.py open             # compila y prende Felia (si no compila, no la prende y muestra el error)
-python tools/felia.py build            # con Felia prendida: compila y pasa solo lo que cambió, el servidor al final
-cd felia && bun install --frozen-lockfile   # las dependencias, tal cual dice bun.lock
-cd felia && bun run build               # vite build directo a dist/ (con Felia apagada: vacía dist/ antes de escribir)
-cd felia && bun lint                    # oxlint (.oxlintrc.json) sobre web/src, tests, vite-plugins y las configs
-cd felia && bun check                   # tipos estrictos, como tsc, sobre lo que incluye tsconfig.json
-cd felia && bun fmt                     # formatea esas mismas rutas (bun run fmt:check solo revisa)
-cd felia && bun run test                # Vitest (jsdom); `bun test` sería el runner de Bun, no este
+python tools/reloop.py open             # compila y prende Reloop (si no compila, no lo prende y muestra el error)
+python tools/reloop.py build            # con Reloop prendido: compila y pasa solo lo que cambió, el servidor al final
+cd reloop && bun install --frozen-lockfile   # las dependencias, tal cual dice bun.lock
+cd reloop && bun run build               # vite build directo a dist/ (con Reloop apagado: vacía dist/ antes de escribir)
+cd reloop && bun lint                    # oxlint (.oxlintrc.json) sobre web/src, tests, vite-plugins y las configs
+cd reloop && bun check                   # tipos estrictos, como tsc, sobre lo que incluye tsconfig.json
+cd reloop && bun fmt                     # formatea esas mismas rutas (bun run fmt:check solo revisa)
+cd reloop && bun run test                # Vitest (jsdom); `bun test` sería el runner de Bun, no este
 ```
 
-- 🧹 `bun lint`, `bun check` y `bun fmt` corren los scripts del mismo nombre de `felia/package.json`. El Bun 1.4.5 publicado no trae linter propio (solo las versiones canary), así que `lint` usa oxlint, con la config que también lee el linter de Bun. Los `.js` clásicos de `web/public/` y los `<script>` inline de las páginas todavía no se lintean ni se formatean.
+- 🧹 `bun lint`, `bun check` y `bun fmt` corren los scripts del mismo nombre de `reloop/package.json`. El Bun 1.4.5 publicado no trae linter propio (solo las versiones canary), así que `lint` usa oxlint, con la config que también lee el linter de Bun. Los `.js` clásicos de `web/public/` y los `<script>` inline de las páginas todavía no se lintean ni se formatean.
 
 - 📜 `web/src/comun.ts` es lo que comparten todas las páginas (`esc` y el paso de las preferencias viejas del navegador a sus nombres nuevos, `comun/browser-keys.ts`). Vite lo compila a `/comun.js` como **script clásico**, no como módulo: un `type="module"` corre recién al terminar de leer la página y los scripts inline lo necesitan antes. Por eso las páginas lo cargan con `<script vite-ignore src="/comun.js">`, primero en el `<head>` (`vite-plugins/classic-script.ts` lo genera).
 - 🧷 Las páginas salen iguales a las fuentes: los `<style>` no se minifican, y no hay `assets/` con hash. El `<head>` de la página de un video (título y vista previa del link) lo arma el servidor (`videoHead` en `web/src/server/routes/pages.ts`).
@@ -94,16 +96,16 @@ cd felia && bun run test                # Vitest (jsdom); `bun test` sería el r
 ## 🛟 Tus datos, siempre a salvo
 
 - 💬 **Nada se pisa:** los comentarios, estados y vistas se guardan bien aunque lleguen a la vez desde la compu, el celu y Claude.
-- 🗑️ **Papelera de 30 días:** borrar un video no es para siempre. Se recupera con «Deshacer», con «Papelera» en la biblioteca o con `felia.py restore <id>`.
+- 🗑️ **Papelera de 30 días:** borrar un video no es para siempre. Se recupera con «Deshacer», con «Papelera» en la biblioteca o con `reloop.py restore <id>`.
 - ✋ **Guiones sin pisotones:** lo que editás no pisa lo que Claude acaba de corregir. La página te avisa y te muestra la última versión.
-- 💾 **Copia de seguridad diaria:** cada día, al prender Felia, se copian comentarios, estados, guiones, tableros y carpetas en `felia/backups`. Quedan las últimas 30.
+- 💾 **Copia de seguridad diaria:** cada día, al prender Reloop, se copian comentarios, estados, guiones, tableros y carpetas en `reloop/backups`. Quedan las últimas 30.
 
 > [!NOTE]
 > 🎞️ Los videos no entran en la copia: ya están en «3 Editados», y así cada copia pesa unos pocos KB.
 
 ```bash
-python tools/felia.py backup list
-python tools/felia.py backup restore <copia> [--key m/abc1234567.json]
+python tools/reloop.py backup list
+python tools/reloop.py backup restore <copia> [--key m/abc1234567.json]
 ```
 
 > [!TIP]
@@ -111,28 +113,28 @@ python tools/felia.py backup restore <copia> [--key m/abc1234567.json]
 
 ---
 
-## 🧪 Probar un cambio sin romper Felia
+## 🧪 Probar un cambio sin romper Reloop
 
 > [!WARNING]
-> 🚫 Nunca levantes otro `wrangler` dentro de `~/ekia/felia`: comparte la carpeta `.wrangler` y cuelga Felia que está andando. Ya pasó una vez, el 28/11/2026. Para eso está `sandbox`.
+> 🚫 Nunca levantes otro `wrangler` dentro de `~/ekia/reloop`: comparte la carpeta `.wrangler` y cuelga el Reloop que está andando. Ya pasó una vez, el 28/11/2026. Para eso está `sandbox`.
 
 ```bash
-python tools/felia.py sandbox start [--with-my-data]   # 🧪 copia aparte, en otra carpeta y otro puerto
-python tools/felia.py sandbox build                    # 🏗️ después de editar sus fuentes (web/), la vuelve a compilar
-python tools/felia.py sandbox deploy --dry-run         # 👀 qué se pasaría a Felia real
-python tools/felia.py sandbox deploy                   # 🚀 lo pasa, con el servidor al final
-python tools/felia.py sandbox stop                     # 🧹 apaga la copia y borra su carpeta
+python tools/reloop.py sandbox start [--with-my-data]   # 🧪 copia aparte, en otra carpeta y otro puerto
+python tools/reloop.py sandbox build                    # 🏗️ después de editar sus fuentes (web/), la vuelve a compilar
+python tools/reloop.py sandbox deploy --dry-run         # 👀 qué se pasaría a Reloop real
+python tools/reloop.py sandbox deploy                   # 🚀 lo pasa, con el servidor al final
+python tools/reloop.py sandbox stop                     # 🧹 apaga la copia y borra su carpeta
 ```
 
-- 🗂️ **`start`** copia las fuentes (`felia/web`) a una carpeta temporal, las compila en su propio `dist/` y la prende en un puerto libre (nunca el **8795** de Felia ni el **8796** del celu). Con `--with-my-data` le carga tus comentarios y guiones de la última copia de seguridad, sin los videos.
+- 🗂️ **`start`** copia las fuentes (`reloop/web`) a una carpeta temporal, las compila en su propio `dist/` y la prende en un puerto libre (nunca el **8795** de Reloop ni el **8796** del celu). Con `--with-my-data` le carga tus comentarios y guiones de la última copia de seguridad, sin los videos.
 - 🏗️ **`build`** compila la copia después de editar su `web/`. `deploy` no pasa cambios que no compilaste (no los probaste).
-- 🚀 **`deploy`** pasa a `felia/web` solo las fuentes que cambiaste, compila Felia real y pone al día `felia/dist` con el servidor compilado (`felia/index.js`) al final, y comprueba que Felia siga respondiendo. Si no compila, no toca lo que está sirviendo.
+- 🚀 **`deploy`** pasa a `reloop/web` solo las fuentes que cambiaste, compila Reloop real y pone al día `reloop/dist` con el servidor compilado (`reloop/index.js`) al final, y comprueba que Reloop siga respondiendo. Si no compila, no toca lo que está sirviendo.
 
 > [!TIP]
-> ↩️ Si después de pasar los cambios Felia no se rearma o no responde, `deploy` vuelve a dejar los archivos como estaban y, si hace falta, lo reinicia solo.
+> ↩️ Si después de pasar los cambios Reloop no se rearma o no responde, `deploy` vuelve a dejar los archivos como estaban y, si hace falta, lo reinicia solo.
 
 > [!CAUTION]
-> ✋ Si un archivo también cambió en Felia real después de prender la copia, `deploy` no lo pisa: frena y te dice cuál.
+> ✋ Si un archivo también cambió en Reloop real después de prender la copia, `deploy` no lo pisa: frena y te dice cuál.
 
 ---
 
@@ -144,12 +146,12 @@ cd tools && ../python/Scripts/python.exe -m pytest
 
 Corren en paralelo, uno por núcleo de la compu (con `-n 0`, de a uno). Si falta pytest: `uv/uv.exe pip install --python python/Scripts/python.exe -r tools/tests/requirements.txt`, desde la carpeta del kit.
 
-Prenden una Felia propia, compilada, en una carpeta temporal y otro puerto (nunca la tuya) y prueban lo que promete este README: comentarios que llegan a la vez, la papelera, los guiones sin pisotones, que los datos de una versión anterior pasen al formato nuevo (y que con datos rotos Felia no arranque), que un respaldo devuelva lo borrado y que las páginas compiladas carguen `comun.js` primero con los marcadores del servidor reemplazados. También que el kit ande en cualquier carpeta y que la compilación no toque lo que se sirve si falla.
+Prenden un Reloop propio, compilado, en una carpeta temporal y otro puerto (nunca el tuyo) y prueban lo que promete este README: comentarios que llegan a la vez, la papelera, los guiones sin pisotones, que los datos de una versión anterior pasen al formato nuevo (y que con datos rotos Reloop no arranque), que un respaldo devuelva lo borrado y que las páginas compiladas carguen `comun.js` primero con los marcadores del servidor reemplazados. También que el kit ande en cualquier carpeta y que la compilación no toque lo que se sirve si falla.
 
 Los de las páginas (`comun.ts`: el paso de las preferencias viejas del navegador y `esc`) son de Vitest, junto con el lint, los tipos y el formato:
 
 ```bash
-cd felia && bun lint && bun check && bun run fmt:check && bun run test
+cd reloop && bun lint && bun check && bun run fmt:check && bun run test
 ```
 
 ---
@@ -167,11 +169,11 @@ cd felia && bun lint && bun check && bun run fmt:check && bun run test
    git reset --hard origin/main
    ```
 
-3. 🧩 Instalá las dependencias de Felia (wrangler, Vite, Vitest y oxlint) con el Bun del kit: `cd felia` y `../bun/bun.exe install --frozen-lockfile` (en Mac y Linux, `../bun/bin/bun install --frozen-lockfile`). Hace falta también después de traer una versión que cambie `felia/package.json` o `felia/bun.lock`.
-4. 🚀 Prendelo: `python tools/felia.py open` (la compila sola antes de prenderla).
+3. 🧩 Instalá las dependencias de Reloop (wrangler, Vite, Vitest y oxlint) con el Bun del kit: `cd reloop` y `../bun/bun.exe install --frozen-lockfile` (en Mac y Linux, `../bun/bin/bun install --frozen-lockfile`). Hace falta también después de traer una versión que cambie `reloop/package.json` o `reloop/bun.lock`.
+4. 🚀 Prendelo: `python tools/reloop.py open` (lo compila solo antes de prenderlo).
 
 > [!TIP]
-> 🎉 Listo: Felia abre en `http://127.0.0.1:8795` y la copia de seguridad del día se hace sola.
+> 🎉 Listo: Reloop abre en `http://127.0.0.1:8795` y la copia de seguridad del día se hace sola.
 
 ---
 

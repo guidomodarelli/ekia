@@ -1,30 +1,30 @@
-"""Felia en tu celu: la puerta que deja entrar a tu celu (en la misma wifi) con un código.
+"""Reloop en tu celu: la puerta que deja entrar a tu celu (en la misma wifi) con un código.
 
-Felia sigue escuchando solo en tu compu (127.0.0.1). La puerta escucha en tu wifi, pide el código que ves en la compu
-y recién ahí le pasa los pedidos a Felia, con una clave que solo conocen los dos. Desde internet no se llega: solo
+Reloop sigue escuchando solo en tu compu (127.0.0.1). La puerta escucha en tu wifi, pide el código que ves en la compu
+y recién ahí le pasa los pedidos a Reloop, con una clave que solo conocen los dos. Desde internet no se llega: solo
 deja entrar aparatos de tu red de casa.
 
-No se usa a mano: la maneja felia.py.
-  python felia.py phone start [--no-browser] [--new-code]   prende la puerta y muestra el QR para el celu
-  python felia.py phone stop                                la apaga (el celu deja de entrar)
-  python felia.py phone status
+No se usa a mano: la maneja reloop.py.
+  python reloop.py phone start [--no-browser] [--new-code]   prende la puerta y muestra el QR para el celu
+  python reloop.py phone stop                                la apaga (el celu deja de entrar)
+  python reloop.py phone status
 """
 import hmac, http.client, http.server, ipaddress, json, os, pathlib, secrets, signal, socket, subprocess, sys, time, urllib.parse, webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff
 
-PORT = int(os.environ.get("FELIA_PHONE_PORT", "8796"))
-FELIA_PORT = int(os.environ.get("FELIA_PORT", "8795"))
-CONF = os.path.join(ff.FELIA, "phone.json")
-PID = os.path.join(ff.FELIA, "phone.pid")
-LOG = os.path.join(ff.FELIA, "phone.log")
-QR_PAGE_FILE = os.path.join(ff.FELIA, "phone.html")
-VARS = os.path.join(ff.FELIA, ".dev.vars")
+PORT = int(os.environ.get("RELOOP_PHONE_PORT", "8796"))
+RELOOP_PORT = int(os.environ.get("RELOOP_PORT", "8795"))
+CONF = os.path.join(ff.RELOOP, "phone.json")
+PID = os.path.join(ff.RELOOP, "phone.pid")
+LOG = os.path.join(ff.RELOOP, "phone.log")
+QR_PAGE_FILE = os.path.join(ff.RELOOP, "phone.html")
+VARS = os.path.join(ff.RELOOP, ".dev.vars")
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # no 0/O or 1/I: they are not mixed up when typed
 COOKIE_NAME = "phone_session"
 LEGACY_COOKIE_NAME = "doom_celu"   # the cookie phones got before schema 2: worth one entry, then it is replaced by COOKIE_NAME
-DOOR_HEADER = "x-phone-door"       # what the door adds so Felia knows the request came through it (PHONE_DOOR_KEY in .dev.vars)
+DOOR_HEADER = "x-phone-door"       # what the door adds so Reloop knows the request came through it (PHONE_DOOR_KEY in .dev.vars)
 DOOR_KEY_VAR = "PHONE_DOOR_KEY"
 CODE_PATH = "/phone"
 PUBLIC_PATHS = {"/lite-180.png", "/lite-192.png", "/lite-512.png", "/icon.svg"}   # the home screen icon, no code needed
@@ -51,7 +51,7 @@ def with_keys(c, regenerate=False):
     if regenerate or not c.get("code"):
         c["code"] = "".join(secrets.choice(CODE_ALPHABET) for _ in range(8))
         c["session_token"] = secrets.token_hex(24)   # what the phone keeps after entering the code
-    c.setdefault("door_key", secrets.token_hex(24))   # the shared key between the gate and Felia
+    c.setdefault("door_key", secrets.token_hex(24))   # the shared key between the gate and Reloop
     return c
 
 
@@ -100,7 +100,7 @@ def is_home_network(ip):
 FAILED_ATTEMPTS = {}   # ip → [times of wrong codes]
 
 CODE_PAGE_HTML = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Felia en tu celu</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Felia">
+<title>Reloop en tu celu</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Reloop">
 <link rel="apple-touch-icon" href="/lite-180.png"><link rel="icon" href="/icon.svg">
 <style>
 :root{color-scheme:light}body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;background:#ffffff;color:#0a0a0a;
@@ -111,8 +111,8 @@ padding:14px;border:1.5px solid #d9d4c7;border-radius:12px;background:#fff;color
 button{margin-top:12px;width:100%;padding:15px;border:0;border-radius:12px;background:#0a0a0a;color:#fff;font:600 17px -apple-system,sans-serif}
 .err{color:#b42318;min-height:22px;margin-top:12px;font-size:15px}
 </style></head><body><main>
-<h1>Felia en tu celu</h1>
-<p>Escribí el código que ves en tu compu, en la página «Felia en tu celu».</p>
+<h1>Reloop en tu celu</h1>
+<p>Escribí el código que ves en tu compu, en la página «Reloop en tu celu».</p>
 <input id="c" maxlength="9" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Código">
 <button id="b">Entrar</button><p class="err" id="e"></p>
 </main><script>
@@ -191,10 +191,10 @@ class GateHandler(http.server.BaseHTTPRequestHandler):
         self.respond(200, json.dumps({"ok": True}), extra=self.session_headers())
 
     def manifest(self):
-        """Felia Lite's manifest. If the phone already logged in, the home screen icon starts with the code (the home screen app does not share the login with Safari)."""
+        """Reloop Lite's manifest. If the phone already logged in, the home screen icon starts with the code (the home screen app does not share the login with Safari)."""
         c = self.server.conf
         start_url = f"/lite#c={c['code']}" if self.has_cookie() else "/lite"
-        m = {"name": "Felia Lite", "short_name": "Felia", "description": "Revisar tus videos y leer tus guiones desde el celu", "start_url": start_url, "scope": "/",
+        m = {"name": "Reloop Lite", "short_name": "Reloop", "description": "Revisar tus videos y leer tus guiones desde el celu", "start_url": start_url, "scope": "/",
              "display": "standalone", "background_color": "#ffffff", "theme_color": "#ffffff",
              "icons": [{"src": "/lite-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "/lite-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}
         self.respond(200, json.dumps(m), "application/manifest+json")
@@ -233,11 +233,11 @@ class GateHandler(http.server.BaseHTTPRequestHandler):
         h = {k: v for k, v in self.headers.items() if k.lower() not in HOP_BY_HOP_HEADERS | {"cookie", DOOR_HEADER, "content-length"}}
         h[DOOR_HEADER] = self.server.conf["door_key"]
         try:
-            c = http.client.HTTPConnection("127.0.0.1", FELIA_PORT, timeout=600)
+            c = http.client.HTTPConnection("127.0.0.1", RELOOP_PORT, timeout=600)
             c.request(self.command, self.path, body=body, headers=h)
             r = c.getresponse()
         except OSError:
-            return self.respond(502, "Felia está apagada en tu compu. Prendela y probá de nuevo.", "text/plain; charset=utf-8")
+            return self.respond(502, "Reloop está apagado en tu compu. Prendelo y probá de nuevo.", "text/plain; charset=utf-8")
         try:
             response_length = r.getheader("content-length")
             payload = None
@@ -276,14 +276,14 @@ class GateServer(http.server.ThreadingHTTPServer):
 def serve():
     conf = read_config()
     if not conf.get("code") or not conf.get("door_key"):
-        sys.exit("Falta prender la puerta con: felia.py phone start")
+        sys.exit("Falta prender la puerta con: reloop.py phone start")
     s = GateServer(("0.0.0.0", PORT), GateHandler)
     s.conf = conf
     print(f"Puerta del celu escuchando en el puerto {PORT}", flush=True)
     s.serve_forever()
 
 
-# ---------------------------------------------------------------- start and stop (used by felia.py)
+# ---------------------------------------------------------------- start and stop (used by reloop.py)
 def is_running():
     try:
         socket.create_connection(("127.0.0.1", PORT), timeout=1).close()
@@ -295,7 +295,7 @@ def is_running():
 def launch():
     log = open(LOG, "ab")
     cmd = [sys.executable, os.path.abspath(__file__), "serve"]
-    kw = dict(cwd=ff.FELIA, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+    kw = dict(cwd=ff.RELOOP, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
     if ff.IS_WINDOWS:
         no_window_flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
         try:
@@ -341,7 +341,7 @@ def stop_gate():
 
 
 def start_if_enabled():
-    """If the phone access was left on, the gate starts along with Felia."""
+    """If the phone access was left on, the gate starts along with Reloop."""
     if read_config().get("enabled") and not is_running():
         launch()
 
@@ -353,7 +353,7 @@ def write_qr_page(url, code):
     except Exception:
         qr = '<p style="font:600 18px monospace;word-break:break-all">' + url + "</p>"
     html = f"""<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Felia en tu celu</title><style>
+<title>Reloop en tu celu</title><style>
 body{{margin:0;background:#ffffff;color:#0a0a0a;font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}}
 main{{max-width:880px;margin:0 auto;padding:44px 28px;display:flex;gap:48px;flex-wrap:wrap;align-items:center}}
 .qr{{background:#fff;border:1px solid #e4e0d6;border-radius:18px;padding:18px;line-height:0}}.qr svg{{width:300px;height:auto}}
@@ -362,13 +362,13 @@ h1{{font:600 44px/1.05 Georgia,"Times New Roman",serif;margin:0 0 18px}}ol{{padd
 .nota{{color:#6b675f;font-size:15px;margin-top:22px}}
 </style></head><body><main>
 <div class="qr">{qr}</div>
-<div style="flex:1;min-width:300px"><h1>Felia en tu celu</h1><ol>
+<div style="flex:1;min-width:300px"><h1>Reloop en tu celu</h1><ol>
 <li>Conectá el celu a <b>la misma wifi</b> que esta compu.</li>
 <li>Abrí la cámara del celu y apuntá al código. Tocá el aviso que aparece.</li>
 <li>Para tenerlo como app: en Safari, <b>Compartir → Agregar a inicio</b> (en Android, menú ⋮ → Agregar a la pantalla principal).</li>
 </ol>
 <p class="nota">Si te pide un código, es este:<br><span class="cod">{code}</span></p>
-<p class="nota">Funciona mientras esta compu esté prendida, con Felia abierta y en tu wifi. Desde internet no se puede entrar. Para apagarlo, pedile a Claude: «apagá Felia en el celu».</p>
+<p class="nota">Funciona mientras esta compu esté prendida, con Reloop abierto y en tu wifi. Desde internet no se puede entrar. Para apagarlo, pedile a Claude: «apagá Reloop en el celu».</p>
 </div></main></body></html>"""
     with open(QR_PAGE_FILE, "w", encoding="utf-8") as f:
         f.write(html)
@@ -376,17 +376,17 @@ h1{{font:600 44px/1.05 Georgia,"Times New Roman",serif;margin:0 0 18px}}ol{{padd
 
 
 def start(open_browser=True, new_code=False):
-    import felia
+    import reloop
     c = with_keys(read_config(), new_code)
     c["enabled"] = True
     save_config(c)
     ip = wifi_ip()
     if not ip:
         sys.exit("No encuentro tu wifi: conectá esta compu a la red de tu casa y probá de nuevo.")
-    if set_dev_var(DOOR_KEY_VAR, c["door_key"]) and felia.is_running():   # Felia reads the key when it starts: restart it once
-        felia.stop()
+    if set_dev_var(DOOR_KEY_VAR, c["door_key"]) and reloop.is_running():   # Reloop reads the key when it starts: restart it once
+        reloop.stop()
         time.sleep(1)
-    felia.ensure_running()
+    reloop.ensure_running()
     if new_code or not is_running():
         stop_gate()
         if not launch():
@@ -394,7 +394,7 @@ def start(open_browser=True, new_code=False):
             sys.exit(f"La puerta del celu no arrancó. Mirá {LOG}\n{log_tail}")
     url = f"http://{ip}:{PORT}{CODE_PATH}#c={c['code']}"
     page_path = write_qr_page(url, pretty_code(c))
-    print(f"✔ Felia en el celu: prendido en tu wifi ({ip}).")
+    print(f"✔ Reloop en el celu: prendido en tu wifi ({ip}).")
     print(f"PAGINA {page_path}")
     print(f"CODIGO {pretty_code(c)}")
     print(f"DIRECCION http://{ip}:{PORT}{CODE_PATH}")
@@ -410,13 +410,13 @@ def stop():
         c["enabled"] = False
         save_config(c)
     stop_gate()
-    print("✔ Felia en el celu: apagado. En la compu sigue igual.")
+    print("✔ Reloop en el celu: apagado. En la compu sigue igual.")
 
 
 def status():
     c = read_config()
     if not c.get("enabled"):
-        print("APAGADO Felia en el celu está apagado. Para prenderlo: felia.py phone start")
+        print("APAGADO Reloop en el celu está apagado. Para prenderlo: reloop.py phone start")
         return
     ip = wifi_ip()
     print(f"{'PRENDIDO' if is_running() else 'CAIDO'} http://{ip}:{PORT}{CODE_PATH} · código {pretty_code(c)} · página con el QR: {QR_PAGE_FILE}")

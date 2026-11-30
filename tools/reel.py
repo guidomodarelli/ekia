@@ -14,7 +14,7 @@ config.json (lo que no pongas toma el valor por defecto del estilo):
 }
 Otros valores (opcionales): hook_y 330, hook_size 64, hook_tracking -50, hook_box "white"|"black",
 sub_y 1398, sub_size 78, sub_tracking -50, crf 17.
-Al lado del reel deja <reel>.words.json, con los tiempos del reel: es el que va en felia.py upload --transcript.
+Al lado del reel deja <reel>.words.json, con los tiempos del reel: es el que va en reloop.py upload --transcript.
 """
 import json, os, shutil, subprocess, sys, tempfile
 from PIL import Image, ImageDraw, ImageFont
@@ -149,11 +149,11 @@ def main(cfg_path):
     proc.wait()
     if proc.returncode:
         sys.exit("ffmpeg falló al renderizar")
-    words_path = os.path.splitext(cfg["output"])[0] + ".words.json"   # the reel's transcript, for uploading it to Felia
+    words_path = os.path.splitext(cfg["output"])[0] + ".words.json"   # the reel's transcript, for uploading it to Reloop
     with open(words_path, "w", encoding="utf-8") as f:
         json.dump(words, f, ensure_ascii=False, indent=1)
     print("✔", os.path.abspath(cfg["output"]))
-    print("✔", os.path.abspath(words_path), "(para felia.py upload --transcript)")
+    print("✔", os.path.abspath(words_path), "(para reloop.py upload --transcript)")
 
 
 if __name__ == "__main__":

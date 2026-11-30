@@ -1,6 +1,6 @@
-"""Integration tests of «Claude atento» per video, against a real Felia (wrangler + local R2), never the user's one.
+"""Integration tests of «Claude atento» per video, against a real Reloop (wrangler + local R2), never the user's one.
 
-The contract (`felia/web/src/server`, `watchRoute`): `GET /api/watch` answers `videos: {<vid>: {state, requestedAt,
+The contract (`reloop/web/src/server`, `watchRoute`): `GET /api/watch` answers `videos: {<vid>: {state, requestedAt,
 takenAt, finishedAt, reason, newVersion}}`, the single source the review (`/v/<id>`) and the library read. `state` goes
 requested → working → done | failed following what the watcher does (`/api/watch/listen` and
 `/api/watch/progress`). Here the watcher is simulated with those same calls, without launching Claude.
@@ -19,15 +19,15 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from test_felia_integration import FeliaServer, wrangler_missing_reason  # noqa: E402
+from test_reloop_integration import ReloopServer, wrangler_missing_reason  # noqa: E402
 
 
 @unittest.skipIf(wrangler_missing_reason(), wrangler_missing_reason() or "")
 class AttentiveVideoStateTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.workspace = tempfile.mkdtemp(prefix="felia-atento-videos-")
-        cls.server = FeliaServer(cls.workspace)
+        cls.workspace = tempfile.mkdtemp(prefix="reloop-atento-videos-")
+        cls.server = ReloopServer(cls.workspace)
         cls.server.prepare()
         cls.server.start()
 
@@ -82,10 +82,10 @@ class AttentiveVideoStateTests(unittest.TestCase):
         entry = self.video_state(vid)
         self.assertIsNotNone(entry, f"ERROR: GET /api/watch no trae videos[{vid}]. POR QUÉ: la revisión y la biblioteca "
                                     "leen de ahí si Claude atento tiene ese video. CÓMO: revisá videoAttentiveStates en "
-                                    "felia/web/src/server.")
+                                    "reloop/web/src/server.")
         self.assertEqual(entry["state"], expected,
                          f"ERROR: el video {vid} está «{entry['state']}» y se esperaba «{expected}». POR QUÉ: la página "
-                         "muestra ese estado. CÓMO: seguí el paso en watchRoute (felia/web/src/server): request, listen o progress.")
+                         "muestra ese estado. CÓMO: seguí el paso en watchRoute (reloop/web/src/server): request, listen o progress.")
         return entry
 
     # ---- the flows ----
@@ -99,7 +99,7 @@ class AttentiveVideoStateTests(unittest.TestCase):
         self.assertTrue(body["videos"][vid]["requestedAt"].endswith("Z"))
         self.assertEqual(body["videos"][vid].get("title"), "Reel para corregir", "ERROR: videos[vid] no trae el título. "
                          "POR QUÉ: el botón flotante de Claude atento dice «Claude está corrigiendo <título>» en todas las "
-                         "páginas sin pedir cada video. CÓMO: guardá title en notifyWatch (setVideoStates, felia/web/src/server/storage/watch-state.ts).")
+                         "páginas sin pedir cada video. CÓMO: guardá title en notifyWatch (setVideoStates, reloop/web/src/server/storage/watch-state.ts).")
         _, meta = self.server.request("GET", f"/api/meta/{vid}")
         self.assertEqual(meta["status"], "redo")
         self.assert_state(vid, "requested")
@@ -115,7 +115,7 @@ class AttentiveVideoStateTests(unittest.TestCase):
         self.assertEqual(attentive["progress"]["videos"], [vid], "ERROR: progress no dice de qué videos es el trabajo. "
                          "POR QUÉ: la revisión muestra los pasos solo en ese video. CÓMO: guardá b.videos en /api/watch/progress.")
 
-        self.watcher_reports({"task": "Hacer de nuevo «Reel para corregir»", "steps": ["Subiendo el video a Felia"], "videos": [vid],
+        self.watcher_reports({"task": "Hacer de nuevo «Reel para corregir»", "steps": ["Subiendo el video a Reloop"], "videos": [vid],
                               "finishedAt": 1, "ok": True, "video": f"http://127.0.0.1:{self.server.port}/v/{new_version}"})
         done = self.assert_state(vid, "done")
         self.assertEqual(done["newVersion"], new_version)
@@ -180,14 +180,14 @@ class AttentiveVideoStateTests(unittest.TestCase):
             self.assertEqual(status, 409, f"ERROR: con el video «{step}» en Claude atento, {path_name} respondió {status} "
                              f"({answer}). POR QUÉ: si el estado cambia mientras Claude lo corrige, la persona pierde de vista "
                              "qué está pasando y Claude sube una versión sobre un pedido que ya no existe. CÓMO: rechazá con 409 "
-                             "los cambios de status de un video con isClaudeBusyWith en felia/web/src/server.")
+                             "los cambios de status de un video con isClaudeBusyWith en reloop/web/src/server.")
             self.assertIn("Claude está corrigiendo", answer["error"], f"ERROR: el 409 de {path_name} no le dice a la persona "
-                          "por qué. POR QUÉ: la página muestra ese texto. CÓMO: usá el mensaje de bloqueo de felia/web/src/server/storage/watch-state.ts.")
+                          "por qué. POR QUÉ: la página muestra ese texto. CÓMO: usá el mensaje de bloqueo de reloop/web/src/server/storage/watch-state.ts.")
         self.assertEqual(self.status_of(vid), "redo", "ERROR: un cambio rechazado igual tocó el estado. POR QUÉ: "
-                         "el 409 tiene que ser todo o nada. CÓMO: chequeá el bloqueo antes de editMeta en felia/web/src/server.")
+                         "el 409 tiene que ser todo o nada. CÓMO: chequeá el bloqueo antes de editMeta en reloop/web/src/server.")
         _, meta = self.server.request("GET", f"/api/meta/{vid}")
         self.assertNotEqual(meta["title"], "Otro título", "ERROR: el PATCH rechazado cambió el título igual. POR QUÉ: un "
-                            "409 no aplica nada. CÓMO: rechazá antes de editMeta en /api/meta (felia/web/src/server).")
+                            "409 no aplica nada. CÓMO: rechazá antes de editMeta en /api/meta (reloop/web/src/server).")
 
     def test_the_status_of_a_video_claude_has_is_locked_until_it_finishes(self):
         vid = self.new_video("Reel con Claude")
@@ -224,7 +224,7 @@ class AttentiveVideoStateTests(unittest.TestCase):
         status, body = self.server.request("POST", "/api/videos/bulk", {"vids": [free, busy], "action": "status", "value": "approved"})
         self.assertEqual(status, 409, body)
         self.assertEqual(body.get("busy"), [busy], "ERROR: el 409 de la acción masiva no dice qué videos tiene Claude. "
-                         "POR QUÉ: la biblioteca los nombra. CÓMO: devolvé busy: [vid] en /api/videos/bulk (felia/web/src/server).")
+                         "POR QUÉ: la biblioteca los nombra. CÓMO: devolvé busy: [vid] en /api/videos/bulk (reloop/web/src/server).")
         self.assertIn("Reel ocupado", body["error"])
         self.assertIsNone(self.status_of(free), "ERROR: la acción masiva rechazada cambió igual otro video. POR QUÉ: la "
                           "persona lee «no cambié ninguno». CÓMO: chequeá todos antes de editar en /api/videos/bulk.")
@@ -240,13 +240,13 @@ class AttentiveVideoStateTests(unittest.TestCase):
         for route in ("/", "/preproduction", "/studio", "/scale", f"/v/{vid}", "/lite", "/esta-pagina-no-existe"):
             with self.subTest(route=route):
                 _, _, page = self.server.fetch_text(route)
-                self.assertIn('src="/felia-app/felia-app.js"', page, f"ERROR: {route} no carga la app. POR QUÉ: el "
+                self.assertIn('src="/reloop-app/reloop-app.js"', page, f"ERROR: {route} no carga la app. POR QUÉ: el "
                               "botón flotante de Claude atento lo pone el layout de la app en todas las páginas. CÓMO: "
-                              "cargá /src/app/main.tsx en la página de felia/web.")
+                              "cargá /src/app/main.tsx en la página de reloop/web.")
                 self.assertNotIn("/claude-atento.js", page, f"ERROR: {route} carga /claude-atento.js. POR QUÉ: el "
                                  "layout de la app ya pone el botón flotante y saldrían dos. CÓMO: sacalo de la página.")
-        _, _, bundle = self.server.fetch_text("/felia-app/felia-app.js")
-        self.assertIn("felia-atento", bundle, "ERROR: la app no trae el botón flotante de Claude atento. CÓMO: revisá "
+        _, _, bundle = self.server.fetch_text("/reloop-app/reloop-app.js")
+        self.assertIn("reloop-atento", bundle, "ERROR: la app no trae el botón flotante de Claude atento. CÓMO: revisá "
                                               "ClaudeAttentiveProvider en web/src/app/components/claude-attentive-dock.tsx.")
 
     def test_unknown_video_is_rejected(self):

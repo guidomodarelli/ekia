@@ -1,0 +1,639 @@
+/**
+ * The video page (`/v/$id`) mounted for real in jsdom against a fake Reloop that answers like `_worker.js`: what it
+ * shows from the video's meta, commenting, replying, resolving and editing, the owner's «Para Claude» panel (status,
+ * Claude atento, the status locked while Claude has the video), the settings, the transcript, the keyboard and moving to
+ * another video. jsdom has no media playback: these tests do not play the video.
+ */
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createMemoryHistory } from "@tanstack/react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createApiClient } from "../../web/src/app/api/api-client.ts";
+import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
+import { createAppRouter } from "../../web/src/app/router.tsx";
+import type { VideoComment, VideoMeta } from "../../web/src/app/routes/video/model/video-meta.ts";
+import { VIDEO_ATTENTIVE_TEXTS, statusLockedText } from "../../web/src/comun/attentive-status.ts";
+import { startFakeReloop, type FakeReloop, type FakeRequest } from "./fake-reloop.ts";
+import { installFakeMicrophone } from "./fake-microphone.ts";
+
+const VID = "abcdef0123";
+const SEEN_TIPS = ["tip_tools_seen", "tip_claude_seen", "tip_dictation_seen"];
+
+const comment = (fields: Partial<VideoComment> & Pick<VideoComment, "id" | "name" | "t">): VideoComment => ({
+  text: "",
+  color: "#8B5CF6",
+  replies: [],
+  resolved: false,
+  ...fields,
+});
+
+/** A Reloop with one video whose meta changes with each call, like the real one. */
+async function startVideoReloop(initial: Partial<VideoMeta> = {}, extra: Record<string, unknown> = {}) {
+  let meta: VideoMeta = { vid: VID, title: "Reel de prueba", type: "video/mp4", fps: 25, comments: [], ...initial };
+  const answerMeta = () => ({ status: 200, body: meta });
+  const reloop = await startFakeReloop({
+    [`GET /api/meta/${VID}`]: answerMeta,
+    [`POST /api/comment/${VID}`]: (request: FakeRequest) => {
+      const body = request.json as VideoComment;
+      meta = { ...meta, comments: [...(meta.comments ?? []), comment({ ...body, id: "nuevo123" })] };
+      return answerMeta();
+    },
+    [`PATCH /api/comment/${VID}`]: (request: FakeRequest) => {
+      const body = request.json as VideoComment & { cid: string };
+      meta = {
+        ...meta,
+        comments: (meta.comments ?? []).map((item) =>
+          item.id === body.cid ? { ...item, text: body.text ?? "" } : item,
+        ),
+      };
+      return answerMeta();
+    },
+    [`POST /api/resolve/${VID}`]: (request: FakeRequest) => {
+      const body = request.json as { cid: string; resolved: boolean };
+      meta = {
+        ...meta,
+        comments: (meta.comments ?? []).map((item) =>
+          item.id === body.cid ? { ...item, resolved: body.resolved } : item,
+        ),
+      };
+      return answerMeta();
+    },
+    [`POST /api/reply/${VID}`]: (request: FakeRequest) => {
+      const body = request.json as { cid: string; name: string; text: string };
+      meta = {
+        ...meta,
+        comments: (meta.comments ?? []).map((item) =>
+          item.id === body.cid
+            ? { ...item, replies: [...(item.replies ?? []), { name: body.name, text: body.text }] }
+            : item,
+        ),
+      };
+      return answerMeta();
+    },
+    [`DELETE /api/comment/${VID}?cid=c1`]: () => {
+      meta = { ...meta, comments: (meta.comments ?? []).filter((item) => item.id !== "c1") };
+      return answerMeta();
+    },
+    [`PATCH /api/meta/${VID}`]: (request: FakeRequest) => {
+      const change = request.json as Record<string, unknown>;
+      if ("settings" in change) meta = { ...meta, settings: { ...meta.settings, ...(change.settings as object) } };
+      if ("title" in change) meta = { ...meta, title: String(change.title) };
+      if ("status" in change) meta = { ...meta, status: (change.status ?? null) as NonNullable<VideoMeta["status"]> };
+      return answerMeta();
+    },
+    "GET /api/watch": { status: 200, body: { enabled: false } },
+    "GET /api/skills": { status: 200, body: { skills: [{ v: "reel", n: "Reel" }] } },
+    "GET /api/folders": { status: 200, body: [] },
+    "GET /api/videos": { status: 200, body: [] },
+    "GET /api/storage": { status: 200, body: { bytes: 0, limit: 0 } },
+    "POST /api/watch/reveal": { status: 200, body: {} },
+    ...(extra as Record<string, never>),
+  });
+  return reloop;
+}
+
+function mountVideo(reloop: FakeReloop, path = `/v/${VID}`) {
+  const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
+  render(<ReloopApp router={router} api={createApiClient({ baseUrl: reloop.baseUrl })} />);
+  return router;
+}
+
+const lastRequest = (reloop: FakeReloop, method: string, pathStart: string) =>
+  reloop.requests.filter((request) => request.method === method && request.path.startsWith(pathStart)).at(-1);
+
+async function waitForRequest(reloop: FakeReloop, method: string, pathStart: string): Promise<FakeRequest> {
+  await vi.waitFor(() => expect(lastRequest(reloop, method, pathStart)).toBeTruthy());
+  return lastRequest(reloop, method, pathStart) as FakeRequest;
+}
+
+/** Types a whole value into a field at once, like pasting it (React reads it on the `input` event). */
+function typeInto(field: HTMLElement, value: string): void {
+  fireEvent.input(field, { target: { value } });
+}
+
+/** The first row of the comments list (the notices at the bottom are a list too). */
+async function firstCommentRow(): Promise<HTMLElement> {
+  const [row] = within(await screen.findByRole("list", { name: "Comentarios" })).getAllByRole("listitem");
+  if (!row) throw new Error("video-page.test: la lista de comentarios no tiene filas");
+  return row;
+}
+
+let reloop: FakeReloop;
+
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  for (const tip of SEEN_TIPS) localStorage.setItem(tip, "1");
+});
+
+afterEach(async () => {
+  cleanup();
+  await reloop?.stop();
+});
+
+describe("lo que muestra", () => {
+  it("el título, el video y los comentarios como filas de una lista, por tiempo", async () => {
+    reloop = await startVideoReloop({
+      comments: [
+        comment({ id: "c2", name: "Ana", t: 8, text: "Después" }),
+        comment({ id: "c1", name: "Beto", t: 2, out: 4, text: "Antes", verdict: "bad" }),
+      ],
+    });
+    mountVideo(reloop);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Reel de prueba" })).toBeTruthy();
+    expect(document.querySelector("video")?.getAttribute("src")).toBe(`/raw/${VID}`);
+    const list = await screen.findByRole("list", { name: "Comentarios" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringContaining("Antes"),
+      expect.stringContaining("Después"),
+    ]);
+    expect(rows[0]?.textContent).toContain("00:00:02:00 → 00:00:04:00");
+    expect(rows[0]?.textContent).toContain("✗ MAL");
+  });
+
+  it("sin comentarios dice cómo empezar", async () => {
+    reloop = await startVideoReloop();
+    mountVideo(reloop);
+
+    expect(await screen.findByText("Todavía no hay comentarios. Pausá, dibujá sobre el video y escribí.")).toBeTruthy();
+  });
+
+  it("si Reloop no tiene el video lo dice, con lo que respondió", async () => {
+    reloop = await startVideoReloop({}, { [`GET /api/meta/${VID}`]: { status: 404, body: { error: "no existe" } } });
+    mountVideo(reloop);
+
+    const notice = await screen.findByRole("alert");
+    expect(notice.textContent).toContain("No se pudo cargar el video.");
+    expect(notice.textContent).toContain("Reloop respondió: no existe (error 404).");
+  });
+
+  it("la leyenda de personas aparece solo con dos o más", async () => {
+    reloop = await startVideoReloop({ comments: [comment({ id: "c1", name: "Ana", t: 1, text: "Uno" })] });
+    mountVideo(reloop);
+    await screen.findByRole("list", { name: "Comentarios" });
+    expect(screen.queryByRole("group", { name: "Personas" })).toBeNull();
+    cleanup();
+    await reloop.stop();
+
+    reloop = await startVideoReloop({
+      comments: [comment({ id: "c1", name: "Ana", t: 1 }), comment({ id: "c2", name: "Beto", t: 2 })],
+    });
+    mountVideo(reloop);
+    const legend = await screen.findByRole("group", { name: "Personas" });
+    expect(within(legend).getByRole("button", { name: /Ana/ })).toBeTruthy();
+  });
+});
+
+describe("comentar", () => {
+  it("manda el comentario con el nombre y el momento, y lo muestra", async () => {
+    reloop = await startVideoReloop();
+    mountVideo(reloop);
+    typeInto(await screen.findByPlaceholderText("Tu nombre"), "Ana");
+    typeInto(screen.getByPlaceholderText(/Escribí o dictá/), "Subí la música");
+    fireEvent.click(screen.getByRole("button", { name: /Comentar en 00:00:00:00/ }));
+
+    const request = await waitForRequest(reloop, "POST", `/api/comment/${VID}`);
+    expect(request.json).toMatchObject({ name: "Ana", text: "Subí la música", t: 0, out: null, draw: [], pin: null });
+    expect(await screen.findByText("Subí la música")).toBeTruthy();
+    expect(await screen.findByText("Comentario guardado")).toBeTruthy();
+    expect(localStorage.getItem("reviewer_name")).toBe("Ana");
+  });
+
+  it("sin nombre avisa y no manda nada", async () => {
+    reloop = await startVideoReloop();
+    mountVideo(reloop);
+    typeInto(await screen.findByPlaceholderText(/Escribí o dictá/), "Hola");
+    fireEvent.click(screen.getByRole("button", { name: /Comentar en/ }));
+
+    expect(await screen.findByText("Poné tu nombre")).toBeTruthy();
+    expect(lastRequest(reloop, "POST", "/api/comment/")).toBeUndefined();
+  });
+
+  it("resolver, responder y editar llegan a Reloop y se ven", async () => {
+    reloop = await startVideoReloop({ comments: [comment({ id: "c1", name: "Ana", t: 1, text: "Muy largo" })] });
+    localStorage.setItem("reviewer_name", "Ana");
+    mountVideo(reloop);
+    const row = await firstCommentRow();
+
+    fireEvent.click(within(row).getByRole("checkbox", { name: "Resuelto" }));
+    expect((await waitForRequest(reloop, "POST", `/api/resolve/${VID}`)).json).toMatchObject({
+      cid: "c1",
+      resolved: true,
+    });
+
+    fireEvent.click(within(row).getByRole("button", { name: "Responder" }));
+    typeInto(await within(row).findByPlaceholderText("Tu respuesta…"), "Ya lo corto");
+    fireEvent.click(within(row).getByRole("button", { name: "Enviar" }));
+    expect((await waitForRequest(reloop, "POST", `/api/reply/${VID}`)).json).toMatchObject({
+      cid: "c1",
+      name: "Ana",
+      text: "Ya lo corto",
+    });
+    expect(await screen.findByText("Ya lo corto")).toBeTruthy();
+
+    const [commentRow] = within(screen.getByRole("list", { name: "Comentarios" })).getAllByRole("listitem");
+    fireEvent.click(within(commentRow as HTMLElement).getByRole("button", { name: "Editar" }));
+    const box = screen.getByPlaceholderText(/Escribí o dictá/) as HTMLTextAreaElement;
+    await vi.waitFor(() => expect(box.value).toBe("Muy largo"));
+    typeInto(box, "Más corto");
+    fireEvent.click(screen.getByRole("button", { name: /Guardar cambios en/ }));
+    expect((await waitForRequest(reloop, "PATCH", `/api/comment/${VID}`)).json).toMatchObject({
+      cid: "c1",
+      text: "Más corto",
+    });
+    expect(await screen.findByText("Comentario actualizado")).toBeTruthy();
+  });
+
+  it("el dueño borra un comentario después de confirmarlo", async () => {
+    localStorage.setItem("auth_token", "local");
+    reloop = await startVideoReloop({ comments: [comment({ id: "c1", name: "Ana", t: 1, text: "Borrame" })] });
+    mountVideo(reloop);
+
+    fireEvent.click(within(await firstCommentRow()).getByRole("button", { name: "Borrar" }));
+    const question = await screen.findByRole("alertdialog", { name: "¿Borrar este comentario?" });
+    expect(lastRequest(reloop, "DELETE", "/api/comment/")).toBeUndefined();
+    fireEvent.click(within(question).getByRole("button", { name: "Borrar" }));
+
+    await waitForRequest(reloop, "DELETE", `/api/comment/${VID}?cid=c1`);
+    expect(await screen.findByText("Todavía no hay comentarios. Pausá, dibujá sobre el video y escribí.")).toBeTruthy();
+  });
+
+  it("si el dueño no confirma, el comentario queda", async () => {
+    localStorage.setItem("auth_token", "local");
+    reloop = await startVideoReloop({ comments: [comment({ id: "c1", name: "Ana", t: 1, text: "Quedate" })] });
+    mountVideo(reloop);
+
+    fireEvent.click(within(await firstCommentRow()).getByRole("button", { name: "Borrar" }));
+    const question = await screen.findByRole("alertdialog", { name: "¿Borrar este comentario?" });
+    fireEvent.click(within(question).getByRole("button", { name: "Cancelar" }));
+
+    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    // a DELETE would already be at the server by now
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(lastRequest(reloop, "DELETE", "/api/comment/")).toBeUndefined();
+    expect(screen.getByText("Quedate")).toBeTruthy();
+  });
+
+  it("con los comentarios cerrados, quien no es el dueño lo lee y no puede comentar", async () => {
+    reloop = await startVideoReloop({ settings: { com: false } });
+    mountVideo(reloop);
+
+    expect(await screen.findByText("Los comentarios están cerrados")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Comentar en/ })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Herramientas" })).toBeNull();
+  });
+});
+
+describe("el panel «Para Claude» (solo el dueño)", () => {
+  beforeEach(() => {
+    localStorage.setItem("auth_token", "local");
+  });
+
+  it("quien no es el dueño no lo ve, ni los ajustes ni el botón de borrar", async () => {
+    localStorage.removeItem("auth_token");
+    reloop = await startVideoReloop({ comments: [comment({ id: "c1", name: "Ana", t: 1, text: "Hola" })] });
+    mountVideo(reloop);
+    await firstCommentRow();
+
+    expect(screen.queryByRole("region", { name: "Para Claude" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Ajustes" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Borrar" })).toBeNull();
+  });
+
+  it("cambia el estado del video desde su menú", async () => {
+    reloop = await startVideoReloop({ status: "review" });
+    mountVideo(reloop);
+    const panel = await screen.findByRole("region", { name: "Para Claude" });
+
+    await userEvent.click(within(panel).getByRole("button", { name: /Revisar/ }));
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "Aprobado" }));
+
+    expect((await waitForRequest(reloop, "PATCH", `/api/meta/${VID}`)).json).toEqual({ status: "approved" });
+    expect(await within(panel).findByRole("button", { name: /Aprobado/ })).toBeTruthy();
+  });
+
+  it("si Reloop responde 409 porque Claude tiene el video, lo dice y el estado vuelve", async () => {
+    reloop = await startVideoReloop(
+      { status: "review" },
+      {
+        [`PATCH /api/meta/${VID}`]: {
+          status: 409,
+          body: { error: "Claude está corrigiendo este video: esperá a que termine para cambiarle el estado." },
+        },
+      },
+    );
+    mountVideo(reloop);
+    const panel = await screen.findByRole("region", { name: "Para Claude" });
+
+    await userEvent.click(within(panel).getByRole("button", { name: /Revisar/ }));
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "Rechazado" }));
+
+    expect(await screen.findByText(/Claude está corrigiendo este video: esperá a que termine/)).toBeTruthy();
+    expect(await within(panel).findByRole("button", { name: /Revisar/ })).toBeTruthy();
+  });
+
+  it("mientras Claude tiene el video el estado queda bloqueado y dice por qué", async () => {
+    reloop = await startVideoReloop(
+      { status: "redo" },
+      {
+        "GET /api/watch": {
+          status: 200,
+          body: { enabled: true, listening: true, claude: "ready", videos: { [VID]: { state: "working" } } },
+        },
+      },
+    );
+    mountVideo(reloop);
+    const panel = await screen.findByRole("region", { name: "Para Claude" });
+
+    const statusButton = await within(panel).findByRole("button", { name: /Hacer de nuevo/ });
+    await vi.waitFor(() => expect((statusButton as HTMLButtonElement).disabled).toBe(true));
+    expect(within(panel).getByText(statusLockedText(1, 1))).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: VIDEO_ATTENTIVE_TEXTS.botonOcupado })).toHaveProperty(
+      "disabled",
+      true,
+    );
+    expect(within(panel).getByText(VIDEO_ATTENTIVE_TEXTS.working.titulo)).toBeTruthy();
+    // the panel, the header and the page read the floating button's answer: one GET /api/watch for the whole tab
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(reloop.requests.filter((request) => request.path === "/api/watch")).toHaveLength(1);
+  });
+
+  it("con Claude atento escuchando, «Hacer de nuevo con Claude atento» se lo pide y avisa que comentar solo no alcanza", async () => {
+    const listening = { enabled: true, listening: true, claude: "ready" };
+    const asked = { ...listening, videos: { [VID]: { state: "requested" } } };
+    let askedForIt = false; // like the server: after the request, GET /api/watch has the video «pedido»
+    reloop = await startVideoReloop(
+      { status: "review", comments: [comment({ id: "c1", name: "Ana", t: 1, text: "Pendiente" })] },
+      {
+        "GET /api/watch": () => ({ status: 200, body: askedForIt ? asked : listening }),
+        "POST /api/watch/request": () => {
+          askedForIt = true;
+          return { status: 200, body: asked };
+        },
+      },
+    );
+    mountVideo(reloop);
+    const panel = await screen.findByRole("region", { name: "Para Claude" });
+
+    expect(await within(panel).findByText(VIDEO_ATTENTIVE_TEXTS.comentarNoAlcanza)).toBeTruthy();
+    fireEvent.click(await within(panel).findByRole("button", { name: `✦ ${VIDEO_ATTENTIVE_TEXTS.boton}` }));
+
+    expect((await waitForRequest(reloop, "POST", "/api/watch/request")).json).toEqual({ vid: VID });
+    expect(await within(panel).findByText(VIDEO_ATTENTIVE_TEXTS.requested.titulo)).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: /Copiar para Claude/ })).toBeTruthy();
+  });
+
+  it("sin Claude atento, el botón principal es «Copiar para Claude» con los pendientes", async () => {
+    reloop = await startVideoReloop({ comments: [comment({ id: "c1", name: "Ana", t: 1, text: "Pendiente" })] });
+    mountVideo(reloop);
+    const panel = await screen.findByRole("region", { name: "Para Claude" });
+
+    const copy = await within(panel).findByRole("button", { name: /Copiar para Claude/ });
+    expect(copy.textContent).toContain("1 pendiente");
+    expect(within(panel).queryByRole("button", { name: `✦ ${VIDEO_ATTENTIVE_TEXTS.boton}` })).toBeNull();
+  });
+
+  it("la skill elegida se ve elegida también después de que llega la lista de skills de la persona", async () => {
+    (window as { RELOOP_LOCAL?: number }).RELOOP_LOCAL = 1; // the skills list only exists on the computer
+    reloop = await startVideoReloop(
+      { skill: "mia" },
+      {
+        "GET /api/skills": {
+          status: 200,
+          body: {
+            skills: [
+              { v: "reel", n: "Reel" },
+              { v: "mia", n: "Mi skill" },
+            ],
+          },
+        },
+      },
+    );
+    mountVideo(reloop);
+    const panel = await screen.findByRole("region", { name: "Para Claude" });
+
+    await within(panel).findByRole("option", { name: "Mi skill" });
+    await vi.waitFor(() => expect((within(panel).getByRole("combobox") as HTMLSelectElement).value).toBe("mia"));
+    delete (window as { RELOOP_LOCAL?: number }).RELOOP_LOCAL;
+  });
+
+  it("los ajustes guardan qué pueden hacer los demás", async () => {
+    reloop = await startVideoReloop();
+    mountVideo(reloop);
+
+    await userEvent.click(await screen.findByRole("tab", { name: "Ajustes" }));
+    fireEvent.click(await screen.findByRole("switch", { name: "Permitir comentarios" }));
+
+    expect((await waitForRequest(reloop, "PATCH", `/api/meta/${VID}`)).json).toEqual({ settings: { com: false } });
+    expect(await screen.findByText("Comentarios cerrados para los demás")).toBeTruthy();
+  });
+
+  it("el título se edita en el lugar y se guarda al salir", async () => {
+    reloop = await startVideoReloop();
+    mountVideo(reloop);
+    const title = await screen.findByRole("heading", { level: 1, name: "Reel de prueba" });
+
+    title.textContent = "Reel final";
+    fireEvent.blur(title);
+
+    expect((await waitForRequest(reloop, "PATCH", `/api/meta/${VID}`)).json).toEqual({ title: "Reel final" });
+    expect(await screen.findByText("Título guardado")).toBeTruthy();
+  });
+
+  it("Anterior y Siguiente recorren la lista que se abrió desde la biblioteca", async () => {
+    sessionStorage.setItem("folder_sequence", JSON.stringify(["aaaaaaaaaa", VID, "cccccccccc"]));
+    reloop = await startVideoReloop();
+    const router = mountVideo(reloop);
+    const navigation = await screen.findByRole("navigation", { name: "Otros videos de la carpeta" });
+
+    expect(navigation.textContent).toContain("2 de 3");
+    fireEvent.click(within(navigation).getByRole("button", { name: /Siguiente/ }));
+
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/v/cccccccccc"));
+  });
+
+  it("con un comentario sin enviar, pasar al siguiente pregunta antes", async () => {
+    sessionStorage.setItem("folder_sequence", JSON.stringify(["aaaaaaaaaa", VID, "cccccccccc"]));
+    reloop = await startVideoReloop();
+    const router = mountVideo(reloop);
+    const navigation = await screen.findByRole("navigation", { name: "Otros videos de la carpeta" });
+    typeInto(screen.getByPlaceholderText(/Escribí o dictá/), "Todavía no lo mandé");
+
+    fireEvent.click(within(navigation).getByRole("button", { name: /Siguiente/ }));
+    const question = await screen.findByRole("alertdialog", {
+      name: "Tenés un comentario sin enviar. ¿Pasar al siguiente igual?",
+    });
+    fireEvent.click(within(question).getByRole("button", { name: "Cancelar" }));
+    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(router.state.location.pathname).toBe(`/v/${VID}`);
+
+    fireEvent.click(within(navigation).getByRole("button", { name: /Siguiente/ }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Pasar al siguiente" }));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/v/cccccccccc"));
+  });
+
+  it("el consejo de «Para Claude» explica Claude atento", async () => {
+    localStorage.removeItem("tip_claude_seen");
+    reloop = await startVideoReloop(
+      {},
+      { "GET /api/watch": { status: 200, body: { enabled: true, listening: true, claude: "ready" } } },
+    );
+    mountVideo(reloop);
+
+    const tip = await screen.findByRole("dialog", { name: "Esto es para Claude" }, { timeout: 4000 });
+    expect(tip.textContent).toContain("Hacer de nuevo con Claude atento");
+  });
+});
+
+describe("la transcripción", () => {
+  it("muestra las frases y, si está oculta, quien no es el dueño no tiene la pestaña", async () => {
+    const tx = { status: "done" as const, segments: [{ s: 0, e: 2, t: "Hola. Chau." }] };
+    reloop = await startVideoReloop({ tx });
+    mountVideo(reloop);
+
+    await userEvent.click(await screen.findByRole("tab", { name: /Transcripción/ }));
+    expect(await screen.findByRole("button", { name: /Hola\./ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Chau\./ })).toBeTruthy();
+    cleanup();
+    await reloop.stop();
+
+    reloop = await startVideoReloop({ tx, settings: { tx: false } });
+    mountVideo(reloop);
+    await screen.findByRole("tab", { name: /Comentarios/ });
+    expect(screen.queryByRole("tab", { name: /Transcripción/ })).toBeNull();
+  });
+});
+
+describe("el teclado", () => {
+  it("? abre la ayuda y Esc la cierra; R toma el rectángulo y Esc lo suelta; Q marca la entrada", async () => {
+    reloop = await startVideoReloop();
+    mountVideo(reloop);
+    await screen.findByRole("heading", { level: 1 });
+
+    fireEvent.keyDown(document.body, { key: "?" });
+    expect(await screen.findByRole("dialog", { name: "Más rápido con el teclado" })).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    await vi.waitFor(() => expect(screen.queryByRole("dialog", { name: "Más rápido con el teclado" })).toBeNull());
+
+    fireEvent.keyDown(document.body, { key: "r" });
+    const rectangle = screen.getByRole("button", { name: "Rectángulo (R)" });
+    await vi.waitFor(() => expect(rectangle.getAttribute("aria-pressed")).toBe("true"));
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    await vi.waitFor(() => expect(rectangle.getAttribute("aria-pressed")).toBe("false"));
+
+    fireEvent.keyDown(document.body, { key: "q" });
+    expect(await screen.findByText("desde 00:00:00:00")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Entrada (Q)" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("los atajos no se disparan mientras se escribe un comentario", async () => {
+    reloop = await startVideoReloop();
+    mountVideo(reloop);
+    const box = await screen.findByPlaceholderText(/Escribí o dictá/);
+
+    fireEvent.keyDown(box, { key: "r" });
+
+    expect(screen.getByRole("button", { name: "Rectángulo (R)" }).getAttribute("aria-pressed")).toBe("false");
+  });
+});
+
+describe("dictar", () => {
+  it("⌃ Control abre el micrófono: lo que el navegador escribe en vivo va al comentario y no se manda a Reloop", async () => {
+    const microphone = installFakeMicrophone();
+    try {
+      reloop = await startVideoReloop();
+      mountVideo(reloop);
+      await screen.findByRole("heading", { level: 1, name: "Reel de prueba" });
+
+      fireEvent.keyDown(document, { key: "Control" });
+      fireEvent.keyUp(document, { key: "Control" });
+      expect(await screen.findByText("● Escuchando… tocá ⌃ Control para terminar")).toBeTruthy();
+      act(() => microphone.recognitions[0]!.hear("Subí la música"));
+      fireEvent.click(screen.getByRole("button", { name: "Dictar" }));
+
+      const box = screen.getByRole("textbox", { name: "Comentario" }) as HTMLTextAreaElement;
+      await vi.waitFor(() => expect(box.value).toBe("Subí la música"));
+      await vi.waitFor(() => expect(screen.queryByText(/Escuchando/)).toBeNull());
+      expect(reloop.requests.some((request) => request.path === "/api/dictate")).toBe(false);
+    } finally {
+      microphone.uninstall();
+    }
+  });
+
+  it("sin texto en vivo, Reloop transcribe la grabación; si falla, lo dice", async () => {
+    const microphone = installFakeMicrophone({ liveRecognition: false });
+    try {
+      reloop = await startVideoReloop(
+        {},
+        { "POST /api/dictate": { status: 500, body: { error: "Whisper no respondió" } } },
+      );
+      mountVideo(reloop);
+      await screen.findByRole("heading", { level: 1, name: "Reel de prueba" });
+      const mic = screen.getByRole("button", { name: "Dictar" });
+
+      fireEvent.click(mic);
+      await vi.waitFor(() => expect(mic.getAttribute("aria-pressed")).toBe("true"));
+      fireEvent.click(mic);
+
+      expect(
+        await screen.findByText("No se pudo transcribir lo que dictaste. Probá de nuevo o escribilo."),
+      ).toBeTruthy();
+      expect((await waitForRequest(reloop, "POST", "/api/dictate")).contentType).toContain("audio/webm");
+    } finally {
+      microphone.uninstall();
+    }
+  });
+});
+
+describe("la barra lateral (solo el dueño)", () => {
+  it("el ☰ abre la barra lateral de Reloop con la carpeta del video marcada, y un link va con el router", async () => {
+    localStorage.setItem("auth_token", "local");
+    reloop = await startVideoReloop(
+      { folder: "reels" },
+      {
+        "GET /api/folders": { status: 200, body: [{ id: "reels", name: "Reels" }] },
+        "GET /api/videos": { status: 200, body: [{ vid: VID, created: "2026-11-28T10:00:00Z", folder: "reels" }] },
+        "GET /api/storage": { status: 200, body: { bytes: 0, limit: 0 } },
+      },
+    );
+    const router = mountVideo(reloop);
+    await screen.findByRole("heading", { level: 1, name: "Reel de prueba" });
+    const toggle = screen.getByRole("button", { name: "Abrir el menú" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+
+    fireEvent.click(toggle);
+    await vi.waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("true"));
+    const nav = screen.getByRole("navigation", { name: "Reloop" });
+    const folder = await within(nav).findByRole("link", { name: /Reels/ });
+    expect(folder.getAttribute("aria-current")).toBe("page");
+    expect(
+      within(nav)
+        .getByRole("link", { name: /Guiones/ })
+        .getAttribute("href"),
+    ).toBe("/preproduction");
+
+    // while it is open the page's keys do nothing («?» would open the keyboard help)
+    fireEvent.keyDown(document, { key: "?" });
+    expect(screen.queryByText("Más rápido con el teclado")).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await vi.waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("false"));
+
+    fireEvent.click(toggle);
+    fireEvent.click(
+      await within(screen.getByRole("navigation", { name: "Reloop" })).findByRole("link", { name: /Reels/ }),
+    );
+    await vi.waitFor(() => expect(router.state.location.search).toEqual({ carpeta: "reels" }));
+    expect(router.state.location.pathname).toBe("/");
+    expect(await screen.findByRole("heading", { level: 1, name: "Reels" })).toBeTruthy();
+  });
+
+  it("quien no es el dueño no tiene ☰ ni barra lateral", async () => {
+    reloop = await startVideoReloop();
+    mountVideo(reloop);
+    await screen.findByRole("heading", { level: 1, name: "Reel de prueba" });
+    expect(screen.queryByRole("button", { name: "Abrir el menú" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Reloop" })).toBeNull();
+  });
+});

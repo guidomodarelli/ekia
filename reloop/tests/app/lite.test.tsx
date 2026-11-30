@@ -1,0 +1,458 @@
+/**
+ * Reloop Lite (`/lite`, the phone's version) in the React app, mounted for real in jsdom against a real HTTP server that
+ * answers like Reloop (fake-reloop.ts): the review list with its filters, search, row actions and selection; the reel
+ * with its comment, verdict, status (locked while Claude has the video), skill and comments drawer; the scripts with
+ * «Leer mientras grabo»; and the sign-in when there is no session.
+ */
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { createMemoryHistory } from "@tanstack/react-router";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { createApiClient } from "../../web/src/app/api/api-client.ts";
+import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
+import { createAppRouter } from "../../web/src/app/router.tsx";
+import { VIDEO_ATTENTIVE_TEXTS } from "../../web/src/comun/attentive-status.ts";
+import { startFakeReloop, type FakeReloop, type FakeRoutes } from "./fake-reloop.ts";
+import { installFakeMicrophone } from "./fake-microphone.ts";
+
+const REEL = "a1a1a1a1a1";
+const PODCAST = "b2b2b2b2b2";
+const APPROVED = "c3c3c3c3c3";
+const REDO = "d4d4d4d4d4";
+const SCRIPT_ID = "20261128-120000";
+const LONG_PRESS_WAIT_MS = 650;
+
+const VIDEOS = [
+  { vid: REEL, title: "Reel corto", status: "review", created: "2026-11-29T10:00:00Z", duration: 12, comments: 2 },
+  { vid: PODCAST, title: "Podcast episodio 4", status: "review", created: "2026-11-28T10:00:00Z", duration: 90 },
+  { vid: APPROVED, title: "Aprobado final", status: "approved", created: "2026-11-27T10:00:00Z" },
+  { vid: REDO, title: "Hacer de nuevo v2", status: "redo", created: "2026-11-26T10:00:00Z" },
+];
+
+const REEL_COMMENTS = [
+  { id: "c1", name: "Guido", text: "El gancho tarda", t: 3, out: null, color: "#22C55E", verdict: "bad", draw: [] },
+  { id: "c2", name: "Ana", text: "Arranca bien", t: 1, out: 2, color: "#3B82F6", verdict: "good", draw: [] },
+];
+
+const reelMeta = (extra: Record<string, unknown> = {}) => ({
+  vid: REEL,
+  title: "Reel corto",
+  status: "review",
+  duration: 12,
+  fps: 25,
+  type: "video/mp4",
+  comments: REEL_COMMENTS,
+  ...extra,
+});
+
+const SCRIPT = {
+  id: SCRIPT_ID,
+  titulo: "Cómo edito un reel en <em>10 minutos</em>",
+  ganchos: [{ dice: "Esto <em>cambia</em> todo" }],
+  elegido: 0,
+  variantes: [{ dice: "Nadie te cuenta este truco" }],
+  partes: [{ texto: "Primera línea del guion" }, { texto: "Segunda línea" }],
+  cierre: "¿Y vos cuánto tardás?",
+  estado: "por grabar",
+  editado: 1,
+};
+
+function baseRoutes(): FakeRoutes {
+  return {
+    "GET /api/videos": { status: 200, body: VIDEOS },
+    "GET /api/watch": { status: 200, body: { enabled: false, videos: {} } },
+    "GET /api/skills": {
+      status: 200,
+      body: {
+        skills: [
+          { v: "reel", n: "Reel" },
+          { v: "mia", n: "Mi skill" },
+        ],
+      },
+    },
+    [`GET /api/meta/${REEL}`]: { status: 200, body: reelMeta() },
+    [`PATCH /api/meta/${REEL}`]: { status: 200, body: reelMeta({ status: "approved" }) },
+    [`POST /api/comment/${REEL}`]: {
+      status: 200,
+      body: reelMeta({ comments: [...REEL_COMMENTS, { id: "c3", name: "Guido", text: "Cortá antes", t: 0 }] }),
+    },
+    [`DELETE /api/videos/${REEL}`]: { status: 200, body: { ok: true, trashed: true, days: 30 } },
+    "POST /api/videos/bulk": { status: 200, body: { n: 1 } },
+    "GET /api/preproduction": {
+      status: 200,
+      body: {
+        ritmo: { valor: 2.5 },
+        guiones: [
+          { id: SCRIPT_ID, titulo: SCRIPT.titulo, estado: "por grabar", palabras: 25, ganchos: 2, creado: 0 },
+          { id: "20261127-090000", titulo: "Un guion ya grabado", estado: "grabado", palabras: 10, creado: 0 },
+        ],
+      },
+    },
+    [`GET /api/preproduction/scripts/${SCRIPT_ID}`]: { status: 200, body: SCRIPT },
+    [`POST /api/preproduction/scripts/${SCRIPT_ID}`]: {
+      status: 200,
+      body: { ...SCRIPT, estado: "grabado", editado: 2 },
+    },
+    "POST /api/login": { status: 200, body: { token: "abc.firma", name: "Guido Modarelli" } },
+  };
+}
+
+function mountAt(path: string, baseUrl: string) {
+  const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
+  render(<ReloopApp router={router} api={createApiClient({ baseUrl })} />);
+  return router;
+}
+
+/** The row of a video in the list (its swipe actions live in the same wrapper). */
+async function rowOf(title: string): Promise<HTMLElement> {
+  const text = await screen.findByText(title);
+  const row = text.closest<HTMLElement>("[data-vid]");
+  if (!row) throw new Error(`rowOf: «${title}» no está dentro de una fila con data-vid`);
+  return row;
+}
+
+function lastBodyOf(reloop: FakeReloop, method: string, path: string): unknown {
+  const request = reloop.requests.filter((entry) => entry.method === method && entry.path === path).at(-1);
+  if (!request?.body) throw new Error(`lastBodyOf: no hubo ${method} ${path} con cuerpo`);
+  return JSON.parse(request.body);
+}
+
+describe("Reloop Lite", () => {
+  let reloop: FakeReloop;
+  let routes: FakeRoutes;
+
+  beforeAll(async () => {
+    // jsdom has no layout, so it does not implement ResizeObserver (Chromium and WebKit do): the reel measures its
+    // stage with it. Without sizes there is nothing to observe, so this no-op stands in for it only here.
+    globalThis.ResizeObserver ??= class {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    };
+    routes = baseRoutes();
+    reloop = await startFakeReloop(routes);
+  });
+
+  beforeEach(() => {
+    Object.assign(routes, baseRoutes());
+    localStorage.clear();
+    localStorage.setItem("auth_token", "local");
+    localStorage.setItem("reviewer_name", "Guido");
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  afterAll(async () => {
+    await reloop.stop();
+  });
+
+  it("lists the videos to review with each filter's count, and the two tabs", async () => {
+    mountAt("/lite", reloop.baseUrl);
+
+    expect(await screen.findByRole("heading", { name: "Revisar" })).toBeTruthy();
+    expect(await screen.findByText("Reel corto")).toBeTruthy();
+    expect(screen.getByText("Podcast episodio 4")).toBeTruthy();
+    expect(screen.queryByText("Aprobado final")).toBeNull();
+    for (const [name, count] of [
+      ["Por revisar", "2"],
+      ["Hacer de nuevo", "1"],
+      ["Aprobados", "1"],
+      ["Todos", "4"],
+    ]) {
+      expect(screen.getByRole("button", { name: `${name} ${count}` })).toBeTruthy();
+    }
+    expect(screen.getByRole("link", { name: "Revisar" }).getAttribute("href")).toBe("/lite");
+    expect(screen.getByRole("link", { name: "Guiones" }).getAttribute("href")).toBe("/lite/guiones");
+    // the open tab is marked as the current page (its violet hangs from that mark), the other one is not
+    expect(screen.getByRole("link", { name: "Revisar" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "Guiones" }).getAttribute("aria-current")).toBeNull();
+  });
+
+  it("filters by status (and remembers it) and searches by title in every status", async () => {
+    mountAt("/lite", reloop.baseUrl);
+    await screen.findByText("Reel corto");
+
+    fireEvent.click(screen.getByRole("button", { name: "Aprobados 1" }));
+
+    expect(await screen.findByText("Aprobado final")).toBeTruthy();
+    expect(screen.queryByText("Reel corto")).toBeNull();
+    expect(localStorage.getItem("lite_video_filter")).toBe("approved");
+
+    fireEvent.input(screen.getByRole("searchbox", { name: "Buscar" }), { target: { value: "podcast" } });
+    expect(await screen.findByText("Podcast episodio 4")).toBeTruthy();
+
+    fireEvent.input(screen.getByRole("searchbox", { name: "Buscar" }), { target: { value: "nada parecido" } });
+    expect(await screen.findByText("No hay videos con ese nombre.")).toBeTruthy();
+  });
+
+  it("tells the person when the videos could not be loaded", async () => {
+    routes["GET /api/videos"] = { status: 500, body: { error: "R2 no respondió" } };
+    mountAt("/lite", reloop.baseUrl);
+
+    const notice = await screen.findByRole("alert");
+    expect(notice.textContent).toContain("No se pudieron cargar tus videos.");
+    expect(notice.textContent).toContain("Reloop respondió: R2 no respondió (error 500).");
+  });
+
+  it("opens a video from the list and comments at the playhead with its verdict", async () => {
+    const router = mountAt("/lite", reloop.baseUrl);
+    fireEvent.click(await screen.findByRole("button", { name: /Reel corto/ }));
+
+    expect(await screen.findByRole("heading", { name: "Reel corto" })).toBeTruthy();
+    expect(router.state.location.pathname).toBe(`/lite/v/${REEL}`);
+    expect((await screen.findByRole("button", { name: "Comentarios (2)" })).textContent).toContain("2");
+
+    fireEvent.input(screen.getByRole("textbox", { name: "Comentario" }), { target: { value: "Cortá antes" } });
+    fireEvent.click(screen.getByRole("button", { name: "✗ Mal" }));
+    expect((await screen.findByRole("button", { name: "✗ Mal" })).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: /Comentar en/ }));
+
+    expect(await screen.findByText("Comentario guardado")).toBeTruthy();
+    expect(lastBodyOf(reloop, "POST", `/api/comment/${REEL}`)).toMatchObject({
+      name: "Guido",
+      text: "Cortá antes",
+      t: 0,
+      out: null,
+      draw: [],
+      verdict: "bad",
+    });
+    expect(await screen.findByRole("button", { name: "Comentarios (3)" })).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: "Comentario" }) as HTMLTextAreaElement).value).toBe("");
+  });
+
+  it("dictates the comment: without live text, Reloop transcribes the iPhone's mp4 and it lands in the box", async () => {
+    routes["POST /api/dictate"] = { status: 200, body: { text: "Cortá el silencio" } };
+    const microphone = installFakeMicrophone({ liveRecognition: false, recordingTypes: ["audio/mp4"] });
+    try {
+      mountAt(`/lite/v/${REEL}`, reloop.baseUrl);
+      await screen.findByRole("heading", { name: "Reel corto" });
+      const mic = screen.getByRole("button", { name: "Dictar" });
+
+      fireEvent.click(mic);
+      expect(await screen.findByText("Hablá… tocá de nuevo para terminar")).toBeTruthy();
+      await waitFor(() => expect(mic.getAttribute("aria-pressed")).toBe("true"));
+      fireEvent.click(mic);
+
+      const box = screen.getByRole("textbox", { name: "Comentario" }) as HTMLTextAreaElement;
+      await waitFor(() => expect(box.value).toBe("Cortá el silencio"));
+      const sent = reloop.requests.filter((request) => request.method === "POST" && request.path === "/api/dictate");
+      expect(sent.map((request) => request.contentType)).toEqual(["audio/mp4"]);
+      expect(mic.getAttribute("aria-pressed")).toBe("false");
+    } finally {
+      microphone.uninstall();
+    }
+  });
+
+  it("says how to dictate when the phone gives no microphone (no HTTPS on the home wifi)", async () => {
+    const microphone = installFakeMicrophone({ allowed: false, secureContext: false });
+    try {
+      mountAt(`/lite/v/${REEL}`, reloop.baseUrl);
+      await screen.findByRole("heading", { name: "Reel corto" });
+      fireEvent.click(screen.getByRole("button", { name: "Dictar" }));
+      expect(await screen.findByText("Sin HTTPS no hay micrófono: dictá con el micrófono del teclado")).toBeTruthy();
+    } finally {
+      microphone.uninstall();
+    }
+  });
+
+  it("asks for a text or a drawing before commenting", async () => {
+    mountAt(`/lite/v/${REEL}`, reloop.baseUrl);
+    await screen.findByRole("heading", { name: "Reel corto" });
+    const requestsBefore = reloop.requests.length;
+
+    fireEvent.click(screen.getByRole("button", { name: /Comentar en/ }));
+
+    expect(await screen.findByText("Escribí algo o dibujá sobre el video")).toBeTruthy();
+    expect(reloop.requests.slice(requestsBefore).some((request) => request.path === `/api/comment/${REEL}`)).toBe(
+      false,
+    );
+  });
+
+  it("changes the status and says so; Reloop's 409 puts it back and says why", async () => {
+    mountAt(`/lite/v/${REEL}`, reloop.baseUrl);
+    const status = (await screen.findByRole("combobox", { name: "Estado" })) as HTMLSelectElement;
+    await waitFor(() => expect(status.value).toBe("review"));
+
+    fireEvent.change(status, { target: { value: "approved" } });
+
+    expect(await screen.findByText("Estado: Aprobado")).toBeTruthy();
+    expect(lastBodyOf(reloop, "PATCH", `/api/meta/${REEL}`)).toEqual({ status: "approved" });
+
+    routes[`PATCH /api/meta/${REEL}`] = {
+      status: 409,
+      body: { error: "Claude está corrigiendo este video: esperá a que termine para cambiarle el estado." },
+    };
+    fireEvent.change(status, { target: { value: "rejected" } });
+
+    expect(await screen.findByText(/esperá a que termine para cambiarle el estado/)).toBeTruthy();
+    await waitFor(() => expect(status.value).toBe("approved"));
+  });
+
+  it("locks the status while Claude atento has the video, and tapping it says why", async () => {
+    routes["GET /api/watch"] = { status: 200, body: { enabled: true, videos: { [REEL]: { state: "working" } } } };
+    const requestsBefore = reloop.requests.length;
+    mountAt(`/lite/v/${REEL}`, reloop.baseUrl);
+    await screen.findByRole("heading", { name: "Reel corto" }); // the video loaded: only Claude can lock it now
+    const status = (await screen.findByRole("combobox", { name: "Estado" })) as HTMLSelectElement;
+
+    await waitFor(() => expect(status.disabled).toBe(true));
+    fireEvent.click(status.closest("label")!);
+
+    expect(await screen.findByText(VIDEO_ATTENTIVE_TEXTS.estadoBloqueado)).toBeTruthy();
+    // the lock reads the floating button's answer: one GET /api/watch for the whole tab
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const reads = reloop.requests.slice(requestsBefore).filter((request) => request.path === "/api/watch");
+    expect(reads).toHaveLength(1);
+  });
+
+  it("opens the comments drawer in time order, and closes it when one is picked or with Listo", async () => {
+    mountAt(`/lite/v/${REEL}`, reloop.baseUrl);
+    fireEvent.click(await screen.findByRole("button", { name: "Comentarios (2)" }));
+
+    const drawer = await screen.findByRole("dialog", { name: "Comentarios" });
+    const items = within(drawer).getAllByRole("button", { name: /Guido|Ana/ });
+    expect(items.map((item) => item.textContent?.includes("Ana"))).toEqual([true, false]);
+    expect(within(drawer).getByText("Arranca bien")).toBeTruthy();
+
+    fireEvent.click(items[1]!);
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Comentarios" })).toBeNull());
+
+    fireEvent.click(screen.getByRole("button", { name: "Comentarios (2)" }));
+    fireEvent.click(
+      within(await screen.findByRole("dialog", { name: "Comentarios" })).getByRole("button", { name: "Listo" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Comentarios" })).toBeNull());
+  });
+
+  it("saves the skill that learns from the comments, with the person's own skills", async () => {
+    routes[`PATCH /api/meta/${REEL}`] = { status: 200, body: reelMeta({ skill: "mia" }) };
+    mountAt(`/lite/v/${REEL}`, reloop.baseUrl);
+    const skill = (await screen.findByRole("combobox", {
+      name: "Skill que aprende de tus comentarios",
+    })) as HTMLSelectElement;
+    await screen.findByRole("option", { name: "Mi skill" });
+
+    fireEvent.change(skill, { target: { value: "mia" } });
+
+    expect(await screen.findByText("Skill: Mi skill")).toBeTruthy();
+    expect(lastBodyOf(reloop, "PATCH", `/api/meta/${REEL}`)).toEqual({ skill: "mia" });
+  });
+
+  it("renames and deletes a video from its row's actions, and the delete can be undone", async () => {
+    routes[`PATCH /api/meta/${REEL}`] = { status: 200, body: reelMeta({ title: "Reel nuevo" }) };
+    mountAt("/lite", reloop.baseUrl);
+
+    fireEvent.click(within(await rowOf("Reel corto")).getByRole("button", { name: "Renombrar" }));
+    const renameSheet = await screen.findByRole("dialog", { name: "Cambiar el nombre" });
+    fireEvent.input(within(renameSheet).getByRole("textbox"), { target: { value: "Reel nuevo" } });
+    fireEvent.click(within(renameSheet).getByRole("button", { name: "Guardar" }));
+
+    expect(await screen.findByText("Nombre cambiado")).toBeTruthy();
+    expect(lastBodyOf(reloop, "PATCH", `/api/meta/${REEL}`)).toEqual({ title: "Reel nuevo" });
+
+    fireEvent.click(within(await rowOf("Reel nuevo")).getByRole("button", { name: "Eliminar" }));
+    const deleteSheet = await screen.findByRole("dialog", { name: "¿Eliminar «Reel nuevo»?" });
+    fireEvent.click(within(deleteSheet).getByRole("button", { name: "Eliminar video" }));
+
+    expect(await screen.findByText("Video en la papelera")).toBeTruthy();
+    expect(
+      reloop.requests.some((request) => request.method === "DELETE" && request.path === `/api/videos/${REEL}`),
+    ).toBe(true);
+    await waitFor(() => expect(screen.queryByText("Reel nuevo")).toBeNull());
+
+    fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
+
+    expect(await screen.findByText("Video recuperado")).toBeTruthy();
+    expect(lastBodyOf(reloop, "POST", "/api/videos/bulk")).toEqual({ vids: [REEL], action: "restore" });
+  });
+
+  it("a long press offers the link actions, and «Seleccionar varios» starts choosing videos", async () => {
+    mountAt("/lite", reloop.baseUrl);
+    const reelRow = within(await rowOf("Reel corto")).getByRole("button", { name: /Reel corto/ });
+
+    fireEvent.pointerDown(reelRow, { pointerId: 1, clientX: 40, clientY: 40, button: 0, pointerType: "touch" });
+    await new Promise((resolve) => setTimeout(resolve, LONG_PRESS_WAIT_MS));
+    fireEvent.pointerUp(reelRow, { pointerId: 1, clientX: 40, clientY: 40, pointerType: "touch" });
+
+    const sheet = await screen.findByRole("dialog", { name: "Reel corto" });
+    for (const option of ["Copiar link", "Compartir…", "Descargar", "Seleccionar varios"]) {
+      expect(within(sheet).getByRole("button", { name: option })).toBeTruthy();
+    }
+    fireEvent.click(within(sheet).getByRole("button", { name: "Seleccionar varios" }));
+
+    expect(await screen.findByText("1 video")).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Secciones" })).toBeNull();
+    fireEvent.click(within(await rowOf("Podcast episodio 4")).getByRole("button", { name: /Podcast episodio 4/ }));
+    expect(await screen.findByText("2 videos")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByText("2 videos")).toBeNull());
+    expect(screen.getByRole("navigation", { name: "Secciones" })).toBeTruthy();
+  });
+
+  it("lists the scripts to record and marks one as recorded", async () => {
+    const router = mountAt("/lite/guiones", reloop.baseUrl);
+
+    expect(await screen.findByRole("heading", { name: "Guiones" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Por grabar 1" })).toBeTruthy();
+    expect(screen.queryByText("Un guion ya grabado")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Cómo edito un reel en 10 minutos/ }));
+
+    expect(await screen.findByText("Primera línea del guion")).toBeTruthy();
+    expect(router.state.location.pathname).toBe(`/lite/g/${SCRIPT_ID}`);
+    expect(screen.getByText("Gancho 1 de 2 · Trial Reel")).toBeTruthy();
+    expect(screen.getByText("Pregunta final")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Ya lo grabé" }));
+
+    expect(await screen.findByText('Listo: quedó en "Grabados"')).toBeTruthy();
+    expect(lastBodyOf(reloop, "POST", `/api/preproduction/scripts/${SCRIPT_ID}`)).toEqual({ estado: "grabado" });
+    expect(await screen.findByRole("button", { name: 'Volver a "Por grabar"' })).toBeTruthy();
+  });
+
+  it("reads the script while recording, in big type, and closes with Listo", async () => {
+    mountAt(`/lite/g/${SCRIPT_ID}`, reloop.baseUrl);
+    fireEvent.click(await screen.findByRole("button", { name: "Leer mientras grabo" }));
+
+    const reader = await screen.findByRole("dialog", { name: "Leer mientras grabo" });
+    expect(within(reader).getByText("Primera línea del guion")).toBeTruthy();
+    expect(within(reader).getByText("El texto sube solo · tocá para pausar")).toBeTruthy();
+
+    fireEvent.click(within(reader).getByRole("button", { name: "Listo" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Leer mientras grabo" })).toBeNull());
+  });
+
+  it("asks to sign in without a session, says what failed, and enters with the Reloop account", async () => {
+    localStorage.clear();
+    routes["POST /api/login"] = { status: 401, body: { error: "Mail o contraseña incorrectos" } };
+    mountAt("/lite", reloop.baseUrl);
+
+    expect(await screen.findByRole("heading", { name: "Reloop Lite" })).toBeTruthy();
+    fireEvent.input(screen.getByLabelText("Mail"), { target: { value: "guido@ejemplo.com" } });
+    fireEvent.input(screen.getByLabelText("Contraseña"), { target: { value: "bad" } });
+    fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
+    expect(await screen.findByText("Mail o contraseña incorrectos")).toBeTruthy();
+
+    routes["POST /api/login"] = { status: 200, body: { token: "abc.firma", name: "Guido Modarelli" } };
+    fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
+
+    expect(await screen.findByRole("heading", { name: "Revisar" })).toBeTruthy();
+    expect(localStorage.getItem("auth_token")).toBe("abc.firma");
+    expect(localStorage.getItem("reviewer_name")).toBe("Guido");
+  });
+
+  it("puts the phone's manifest and home screen icon in the <head> while Lite is open", async () => {
+    mountAt("/lite", reloop.baseUrl);
+    await screen.findByText("Reel corto");
+
+    expect(document.head.querySelector('link[rel="manifest"]')?.getAttribute("href")).toBe("/lite.webmanifest");
+    expect(document.head.querySelector('link[rel="apple-touch-icon"]')?.getAttribute("href")).toBe("/lite-180.png");
+    expect(document.head.querySelector('meta[name="apple-mobile-web-app-capable"]')?.getAttribute("content")).toBe(
+      "yes",
+    );
+
+    cleanup();
+    expect(document.head.querySelector('link[rel="manifest"]')).toBeNull();
+  });
+});

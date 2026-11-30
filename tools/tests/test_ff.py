@@ -17,7 +17,7 @@ def kit_root_seen_from(tools_dir, extra_env=None):
     """Imports ff from `tools_dir` in a fresh interpreter and returns the kit root it computed."""
     env = {key: value for key, value in os.environ.items() if key != "EKIA_HOME"}
     env.update(extra_env or {})
-    result = subprocess.run([sys.executable, "-c", "import ff; print(ff.KIT_DIR); print(ff.FELIA)"], cwd=tools_dir, env=env,
+    result = subprocess.run([sys.executable, "-c", "import ff; print(ff.KIT_DIR); print(ff.RELOOP)"], cwd=tools_dir, env=env,
                             capture_output=True, text=True, check=True)
     return result.stdout.splitlines()
 
@@ -35,9 +35,9 @@ class KitRootTests(unittest.TestCase):
 
     def test_a_renamed_kit_finds_its_own_folder(self):
         tools_dir = self.copy_tools_into("un-nombre-nuevo")
-        kit_root, felia_dir = kit_root_seen_from(tools_dir)
+        kit_root, reloop_dir = kit_root_seen_from(tools_dir)
         self.assertEqual(os.path.normcase(kit_root), os.path.normcase(os.path.join(self.workspace, "un-nombre-nuevo")))
-        self.assertEqual(os.path.normcase(felia_dir), os.path.normcase(os.path.join(kit_root, "felia")))
+        self.assertEqual(os.path.normcase(reloop_dir), os.path.normcase(os.path.join(kit_root, "reloop")))
 
     def test_ekia_home_overrides_the_folder(self):
         tools_dir = self.copy_tools_into("ekia")
@@ -71,7 +71,7 @@ def run_in_kit(tools_dir, code):
 
 
 class KitBunTests(unittest.TestCase):
-    """Felia's packages are installed with the kit's own Bun (`bun/`), never a global one, and the errors say how."""
+    """Reloop's packages are installed with the kit's own Bun (`bun/`), never a global one, and the errors say how."""
 
     def setUp(self):
         self.workspace = tempfile.mkdtemp(prefix="ekia-ff-bun-test-")
@@ -111,7 +111,7 @@ class KitBunTests(unittest.TestCase):
             handle.write("")
         code = f"print(ff.node_package_missing_reason([{node!r}, 'no-existe/vite.js'], 'Vite'))"
         _, stdout, _ = run_in_kit(self.tools_dir, code)
-        self.assertIn(f"corré «{self.expected_bun} install» en {os.path.join(self.kit_root, 'felia')}", stdout)
+        self.assertIn(f"corré «{self.expected_bun} install» en {os.path.join(self.kit_root, 'reloop')}", stdout)
         self.assertNotIn("npm", stdout)
 
     def test_without_bun_the_hint_also_says_where_to_download_it(self):

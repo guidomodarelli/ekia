@@ -1,0 +1,14 @@
+# Configuración de Bun para Reloop: el gestor de paquetes (`bun install`) y el formateo (`bun fmt`, que corre el
+# script `fmt` de package.json sobre web/src, tests, vite-plugins y las configs; ni los HTML ni web/public).
+# Se usa el Bun del kit (`../bun/bun.exe` en Windows, `../bun/bin/bun` en Mac y Linux), nunca uno global.
+
+[install]
+# `bun add` guarda la versión exacta, sin `^`: las dependencias quedan fijas en package.json y en bun.lock.
+exact = true
+
+[fmt]
+# El estilo que ya tiene el código: comillas dobles, punto y coma, comas finales y líneas de hasta 120 columnas.
+printWidth = 120
+semi = true
+singleQuote = false
+trailingComma = "all"

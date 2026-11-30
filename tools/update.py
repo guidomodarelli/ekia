@@ -12,7 +12,7 @@
   python update.py postpone
       No vuelve a ofrecer esta versión por 3 días.
 
-Lo de la persona no se toca: sus videos (en sus carpetas y en Felia), «Mi estilo», las reglas guardadas en cada
+Lo de la persona no se toca: sus videos (en sus carpetas y en Reloop), «Mi estilo», las reglas guardadas en cada
 skill («Mis reglas») y sus guiones. Lo que se reemplaza queda copiado en ~/ekia/backups/.
 
 Cómo funciona: la versión instalada baja la nueva y le pasa la posta a la nueva (su propio update.py «apply»),

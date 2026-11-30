@@ -1,7 +1,7 @@
-"""El Estudio de Felia: historias y carruseles que se revisan placa por placa. Lo usa la skill carruseles-e-historias.
+"""El Estudio de Reloop: historias y carruseles que se revisan placa por placa. Lo usa la skill carruseles-e-historias.
 
   python studio.py new config.json --title "Historias del martes" [--topic "de qué trata"] [--subtype educativo|podcast|inspirado]
-      Dibuja las placas con slides.py (el mismo config), las sube a Felia y crea la pieza en el Estudio (página /studio).
+      Dibuja las placas con slides.py (el mismo config), las sube a Reloop y crea la pieza en el Estudio (página /studio).
       La página la abre sola. Dice el id de la pieza (e + 10 letras) y el link.
   python studio.py version <eid> config.json --change "Placa 2 más corta" [--resolve all|none|cid,cid]
       Versión nueva de una pieza (por ejemplo después de "Hacer de nuevo"): la dibuja, la sube y la deja en "Revisar".
@@ -13,14 +13,14 @@
       Avisa en la página que estás trabajando en esa pieza (se va solo cuando subís la versión nueva).
   python studio.py list [--status hacer_de_nuevo]
   python studio.py download <id> [archivo]
-      Baja de Felia un archivo (por ejemplo una captura de referencia que subió la persona desde el Estudio).
+      Baja de Reloop un archivo (por ejemplo una captura de referencia que subió la persona desde el Estudio).
   python studio.py backgrounds [carpeta]
       Las fotos de la carpeta "Fondos" (Editar con IA > 1 Referencias > Fondos) en una hoja, para elegirlas mirándolas.
 """
 import argparse, copy, datetime, json, math, os, re, shutil, subprocess, sys, unicodedata, urllib.parse, uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ff, felia
+import ff, reloop
 
 DATA_DIR = os.path.join(ff.KIT_DIR, "studio")          # one config per version: ~/ekia/studio/<eid>/v<N>.json
 PIECE_TYPES = {"carrusel": "carrusel", "historias": "historias"}
@@ -54,7 +54,7 @@ def _summary(card):
 
 
 def _output_dir(title, version):
-    work_folder = felia.work_folder()
+    work_folder = reloop.work_folder()
     base = os.path.join(work_folder, "3 Editados", "Estudio") if work_folder and os.path.isdir(work_folder) else os.path.join(DATA_DIR, "slides")
     return os.path.join(base, f"{_slug(title)} v{version}")
 
@@ -99,7 +99,7 @@ def _draw(config_path, title, version):
 
 
 def _upload_file(path):
-    """Uploads a hidden file to Felia (it does not show in the Library) → (id, mime)."""
+    """Uploads a hidden file to Reloop (it does not show in the Library) → (id, mime)."""
     from PIL import Image
     if path.endswith(".mp4"):
         mime, data = "video/mp4", open(path, "rb").read()
@@ -109,13 +109,13 @@ def _upload_file(path):
         im.save(jpg, quality=92)
         mime, data = "image/jpeg", open(jpg, "rb").read()
     vid = uuid.uuid4().hex[:10]
-    up = felia.request("POST", f"/api/upload/open?vid={vid}&type={urllib.parse.quote(mime)}&hidden=1", {})["uploadId"]
+    up = reloop.request("POST", f"/api/upload/open?vid={vid}&type={urllib.parse.quote(mime)}&hidden=1", {})["uploadId"]
     parts, n = [], 1
-    for i in range(0, max(len(data), 1), felia.PART_SIZE):
-        r = felia.request("PUT", f"/api/upload/part?vid={vid}&uploadId={urllib.parse.quote(up)}&n={n}", raw=data[i:i + felia.PART_SIZE], content_type="application/octet-stream")
+    for i in range(0, max(len(data), 1), reloop.PART_SIZE):
+        r = reloop.request("PUT", f"/api/upload/part?vid={vid}&uploadId={urllib.parse.quote(up)}&n={n}", raw=data[i:i + reloop.PART_SIZE], content_type="application/octet-stream")
         parts.append({"partNumber": r.get("partNumber", n), "etag": r.get("etag")})
         n += 1
-    felia.request("POST", "/api/upload/finish", {"vid": vid, "uploadId": up, "parts": parts, "kind": "v"})
+    reloop.request("POST", "/api/upload/finish", {"vid": vid, "uploadId": up, "parts": parts, "kind": "v"})
     return vid, mime
 
 
@@ -146,11 +146,11 @@ def _save_config(eid, version, C):
 
 
 def link(eid):
-    return f"{felia.BASE}/studio#/pieza/{eid}"
+    return f"{reloop.BASE}/studio#/pieza/{eid}"
 
 
 def new_piece(a):
-    felia.ensure_running()
+    reloop.ensure_running()
     with open(a.config, encoding="utf-8") as f:
         format_name = json.load(f).get("formato")
     piece_type = PIECE_TYPES.get(format_name) or sys.exit("«formato» tiene que ser carrusel o historias")
@@ -161,15 +161,15 @@ def new_piece(a):
     piece = {"id": eid, "tipo": piece_type, "subtipo": a.subtype or None, "titulo": a.title, "tema": a.topic or "",
              "fecha": datetime.date.today().isoformat(), "hora": datetime.datetime.now().strftime("%H:%M"), "formato": {"w": w, "h": h}, "placas": cards,
              "copy": C.get("copy") or "", "cambio": "Primer borrador", "autor": "Claude"}
-    felia.request("POST", "/api/studio/pieces", {"pieza": piece})
+    reloop.request("POST", "/api/studio/pieces", {"pieza": piece})
     cfg = _save_config(eid, 1, C)
     print(json.dumps({"eid": eid, "link": link(eid), "carpeta": os.path.dirname(paths[0]), "config": cfg}, ensure_ascii=False))
 
 
 def version(a):
-    felia.ensure_running()
+    reloop.ensure_running()
     eid = _eid(a.eid)
-    P = felia.request("GET", f"/api/studio/piece/{eid}")["pieza"]
+    P = reloop.request("GET", f"/api/studio/piece/{eid}")["pieza"]
     with open(a.config, encoding="utf-8") as f:
         format_name = json.load(f).get("formato")
     if PIECE_TYPES.get(format_name) != P["tipo"]:
@@ -182,17 +182,17 @@ def version(a):
     body = {"placas": cards, "cambio": a.change, "resolver": resolved_ids}
     if C.get("copy") is not None:
         body["copy"] = C.get("copy") or ""
-    felia.request("POST", f"/api/studio/piece/{eid}/version", body)
-    felia.request("PATCH", f"/api/studio/piece/{eid}", {"trabajando": None})
+    reloop.request("POST", f"/api/studio/piece/{eid}/version", body)
+    reloop.request("PATCH", f"/api/studio/piece/{eid}", {"trabajando": None})
     cfg = _save_config(eid, next_version, C)
     print(json.dumps({"eid": eid, "version": next_version, "link": link(eid), "resueltos": len(resolved_ids), "carpeta": os.path.dirname(paths[0]), "config": cfg}, ensure_ascii=False))
 
 
 def _download(file_id, destination):
     import urllib.request
-    req = urllib.request.Request(f"{felia.BASE}/raw/{file_id}")
+    req = urllib.request.Request(f"{reloop.BASE}/raw/{file_id}")
     req.add_header("authorization", "Bearer local")
-    with felia._local.open(req, timeout=120) as r, open(destination, "wb") as f:
+    with reloop._local.open(req, timeout=120) as r, open(destination, "wb") as f:
         shutil.copyfileobj(r, f)
     return destination
 
@@ -247,9 +247,9 @@ def _draw_marks(img, strokes, color):
 
 
 def show(a):
-    felia.ensure_running()
+    reloop.ensure_running()
     eid = _eid(a.eid)
-    P = felia.request("GET", f"/api/studio/piece/{eid}")["pieza"]
+    P = reloop.request("GET", f"/api/studio/piece/{eid}")["pieza"]
     out = a.folder or os.path.join(DATA_DIR, eid, "feedback")
     os.makedirs(out, exist_ok=True)
     v = int(P.get("version") or 1)
@@ -295,15 +295,15 @@ def show(a):
 
 
 def start_work(a):
-    felia.ensure_running()
+    reloop.ensure_running()
     eid = _eid(a.eid)
-    felia.request("PATCH", f"/api/studio/piece/{eid}", {"trabajando": {"que": a.what or "Claude está rehaciendo esta pieza"}})
+    reloop.request("PATCH", f"/api/studio/piece/{eid}", {"trabajando": {"que": a.what or "Claude está rehaciendo esta pieza"}})
     print(f"✔ la página muestra que estás trabajando en {eid}")
 
 
 def list_pieces(a):
-    felia.ensure_running()
-    pieces = felia.request("GET", "/api/studio/pieces")["piezas"]
+    reloop.ensure_running()
+    pieces = reloop.request("GET", "/api/studio/pieces")["piezas"]
     for p in pieces:
         if a.status and p.get("estado") != a.status:
             continue
@@ -311,10 +311,10 @@ def list_pieces(a):
 
 
 def download(a):
-    felia.ensure_running()
+    reloop.ensure_running()
     file_match = re.search(r"([a-f0-9]{10})", a.id)
     if not file_match:
-        sys.exit("Ese no es el id de un archivo de Felia")
+        sys.exit("Ese no es el id de un archivo de Reloop")
     destination = a.file or os.path.join(DATA_DIR, "references", file_match.group(1) + ".jpg")
     os.makedirs(os.path.dirname(os.path.abspath(destination)), exist_ok=True)
     print(f"✔ {_download(file_match.group(1), destination)}")
@@ -322,7 +322,7 @@ def download(a):
 
 def backgrounds(a):
     from PIL import Image, ImageDraw
-    work_folder = felia.work_folder()
+    work_folder = reloop.work_folder()
     folder = a.folder or os.path.join(work_folder, "1 Referencias", "Fondos")
     os.makedirs(folder, exist_ok=True)
     photos = sorted(f for f in os.listdir(folder) if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".heic")))
@@ -363,7 +363,7 @@ if __name__ == "__main__":
     s = commands.add_parser("show", help="lo que hay que saber para rehacer una pieza"); s.add_argument("eid"); s.add_argument("folder", nargs="?")
     s = commands.add_parser("start", help="avisa en la página que estás trabajando en la pieza"); s.add_argument("eid"); s.add_argument("what", nargs="?")
     s = commands.add_parser("list", help="las piezas del Estudio"); s.add_argument("--status")
-    s = commands.add_parser("download", help="baja un archivo de Felia"); s.add_argument("id"); s.add_argument("file", nargs="?")
+    s = commands.add_parser("download", help="baja un archivo de Reloop"); s.add_argument("id"); s.add_argument("file", nargs="?")
     s = commands.add_parser("backgrounds", help="hoja con las fotos de Fondos"); s.add_argument("folder", nargs="?")
     a = parser.parse_args()
     {"new": new_piece, "version": version, "show": show, "start": start_work, "list": list_pieces, "download": download,

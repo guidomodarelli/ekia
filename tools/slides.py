@@ -4,7 +4,7 @@
       Deja hoja_de_cuadros.jpg: cuadros del video con su segundo escrito, para elegir los fondos mirándolos.
   python slides.py build config.json
       Dibuja las placas (placa_01.png…; las que usan un tramo de video salen .mp4), y además:
-      hoja.jpg (todas juntas), revision.mp4 (para subir a Felia y dejar feedback) y guia.md (cómo publicarlas).
+      hoja.jpg (todas juntas), revision.mp4 (para subir a Reloop y dejar feedback) y guia.md (cómo publicarlas).
 
 config.json (las rutas pueden ser relativas a la carpeta de trabajo o a la del config):
 {
@@ -370,7 +370,7 @@ def contact_sheet(C, paths):
 
 
 def review_video(C, paths):
-    """All the cards in one video, to leave comments in Felia: each card lasts a few seconds."""
+    """All the cards in one video, to leave comments in Reloop: each card lasts a few seconds."""
     W, H = C["tam"]
     inputs, filter_graph = [], ""
     for i, p in enumerate(paths):
@@ -440,7 +440,7 @@ def build(config_path):
         paths.append(draw_carousel_card(C, card, i, n) if C["formato"] == "carrusel" else draw_story_card(C, card, i))
         print(f"✔ {os.path.abspath(paths[-1])}", flush=True)
     print(f"✔ {os.path.abspath(contact_sheet(C, paths))}  (miralas todas juntas acá)")
-    print(f"✔ {os.path.abspath(review_video(C, paths))}  (subí este a Felia)")
+    print(f"✔ {os.path.abspath(review_video(C, paths))}  (subí este a Reloop)")
     print(f"✔ {os.path.abspath(write_guide(C, paths))}")
 
 

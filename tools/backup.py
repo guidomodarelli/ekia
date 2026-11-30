@@ -1,13 +1,13 @@
-"""Copias de seguridad de lo que no se puede volver a hacer en Felia: comentarios, estados, guiones, tableros y carpetas.
+"""Copias de seguridad de lo que no se puede volver a hacer en Reloop: comentarios, estados, guiones, tableros y carpetas.
 
-Los videos no entran (pesan GB y ya están en «3 Editados»): se copian los JSON del almacén de Felia, todo menos
+Los videos no entran (pesan GB y ya están en «3 Editados»): se copian los JSON del almacén de Reloop, todo menos
 los archivos de video, cámara, audio y miniaturas (claves v/, c/, a/ y t/). Pesan poco: se guardan las últimas 30.
 
-  python backup.py create               Hace una copia ahora (felia.py la hace sola una vez por día, al prender Felia).
+  python backup.py create               Hace una copia ahora (reloop.py la hace sola una vez por día, al prender Reloop).
   python backup.py list                 Las copias que hay, de la más nueva a la más vieja.
-  python felia.py backup restore <copia> [--key m/abc1234567.json ...]
+  python reloop.py backup restore <copia> [--key m/abc1234567.json ...]
                                         Repone una copia (o solo esas claves). Antes hace una copia de lo de ahora,
-                                        así restaurar también se puede deshacer. Apaga Felia un momento.
+                                        así restaurar también se puede deshacer. Apaga Reloop un momento.
 """
 import contextlib
 import datetime
@@ -22,7 +22,7 @@ import sys
 import data_migration
 import ff
 
-BACKUPS_DIR = os.path.join(ff.FELIA, data_migration.BACKUPS_FOLDER)
+BACKUPS_DIR = os.path.join(ff.RELOOP, data_migration.BACKUPS_FOLDER)
 BUCKET = data_migration.BUCKET
 MEDIA_PREFIXES = ("v/", "c/", "a/", "t/")   # video, camera, audio and thumbnail: heavy and can be uploaded again
 KEPT_BACKUPS = 30
@@ -36,11 +36,11 @@ class BackupError(Exception):
     """Something prevents creating or restoring a backup (no store, broken backup, wrangler failing)."""
 
 
-DATA_DIR = os.path.join(ff.FELIA, data_migration.DATA_FOLDER)   # what Felia uses with --persist-to
+DATA_DIR = os.path.join(ff.RELOOP, data_migration.DATA_FOLDER)   # what Reloop uses with --persist-to
 
 
 def _r2_index_path(data_dir):
-    """The sqlite database where Felia's local store records every object (key → blob file)."""
+    """The sqlite database where Reloop's local store records every object (key → blob file)."""
     path = data_migration.Store(data_dir, BUCKET).index
     if not os.path.isfile(path):
         raise BackupError(f"backup: no encuentro el índice del almacén en {path}")
@@ -48,7 +48,7 @@ def _r2_index_path(data_dir):
 
 
 def _read_index(data_dir):
-    """The rows (key, blob, size, etag, type) of everything that is not media, read without locking Felia."""
+    """The rows (key, blob, size, etag, type) of everything that is not media, read without locking Reloop."""
     path = _r2_index_path(data_dir)
     uri = "file:" + path.replace("\\", "/") + "?mode=ro"
     with contextlib.closing(sqlite3.connect(uri, uri=True, timeout=10)) as connection:
@@ -95,7 +95,7 @@ def create(data_dir=DATA_DIR, destination=BACKUPS_DIR, keep=KEPT_BACKUPS, reason
     staging = folder + STAGING_SUFFIX
     os.makedirs(staging, exist_ok=True)
     copied, skipped = [], []
-    for attempt in range(2):   # if Felia overwrote an object while copying, its old blob is gone: re-read the index once
+    for attempt in range(2):   # if Reloop overwrote an object while copying, its old blob is gone: re-read the index once
         pending = {row["key"]: row for row in _read_index(data_dir)}
         for done in copied:
             pending.pop(done["key"], None)
@@ -122,7 +122,7 @@ def create(data_dir=DATA_DIR, destination=BACKUPS_DIR, keep=KEPT_BACKUPS, reason
 
 
 def create_if_due(data_dir=DATA_DIR, destination=BACKUPS_DIR, hours=HOURS_BETWEEN_BACKUPS):
-    """The daily backup: made when the latest one is older than `hours`. Never blocks Felia: on failure it warns and goes on."""
+    """The daily backup: made when the latest one is older than `hours`. Never blocks Reloop: on failure it warns and goes on."""
     try:
         latest = _backups(destination)[:1]
         if latest:
@@ -131,15 +131,15 @@ def create_if_due(data_dir=DATA_DIR, destination=BACKUPS_DIR, hours=HOURS_BETWEE
                 return None
         folder, manifest = create(data_dir, destination, reason="automática")
         return folder
-    except Exception as error:   # a failing backup must not leave Felia off
+    except Exception as error:   # a failing backup must not leave Reloop off
         print(f"⚠️  backup.create_if_due: no pude hacer la copia de todos los días ({type(error).__name__}: {error})", file=sys.stderr)
         return None
 
 
-def restore(backup_dir, keys=None, felia_dir=ff.FELIA, data_dir=DATA_DIR):
-    """Writes a backup's objects (all of them or only `keys`) into the store with wrangler, from `felia_dir` (the one with wrangler.toml).
+def restore(backup_dir, keys=None, reloop_dir=ff.RELOOP, data_dir=DATA_DIR):
+    """Writes a backup's objects (all of them or only `keys`) into the store with wrangler, from `reloop_dir` (the one with wrangler.toml).
 
-    Felia has to be off: another wrangler in the same folder breaks its build. Returns the restored keys.
+    Reloop has to be off: another wrangler in the same folder breaks its build. Returns the restored keys.
     """
     with open(os.path.join(backup_dir, MANIFEST_FILE), encoding="utf-8") as file:
         manifest = json.load(file)
@@ -154,7 +154,7 @@ def restore(backup_dir, keys=None, felia_dir=ff.FELIA, data_dir=DATA_DIR):
         file = os.path.join(backup_dir, *entry["key"].split("/"))
         command = ff.wrangler("r2", "object", "put", f"{BUCKET}/{entry['key']}", "--file", file,
                               "--content-type", entry["type"], "--local", "--persist-to", data_dir)
-        result = subprocess.run(command, cwd=felia_dir, env=ff.environment(), capture_output=True, text=True, errors="replace")
+        result = subprocess.run(command, cwd=reloop_dir, env=ff.environment(), capture_output=True, text=True, errors="replace")
         if result.returncode != 0:
             raise BackupError(f"backup.restore: wrangler no pudo escribir {entry['key']} "
                           f"(salida {result.returncode}): {(result.stderr or result.stdout).strip()[-400:]}")

@@ -1,0 +1,24 @@
+# Reloop del curso Editar con IA. Corre solo en tu compu: no hace falta cuenta de Cloudflare.
+# Tus videos y comentarios quedan en la carpeta "data".
+name = "reloop"
+# El servidor (Hono). Vite lo compila con @cloudflare/vite-plugin a dist/reloop/index.js, junto con su
+# configuración (dist/reloop/wrangler.json), y las páginas a dist/client/: bun run build o python tools/reloop.py build.
+main = "./web/src/server/index.ts"
+compatibility_date = "2026-10-01"
+
+[assets]
+# El servidor atiende todo pedido primero (run_worker_first): solo responde en esta compu (o por la puerta del celu)
+# y arma el <head> de las rutas de la app. Lo demás lo pide a env.ASSETS; lo que no existe, con 404.html.
+binding = "ASSETS"
+# Lo que arma Vite (@cloudflare/vite-plugin lo pisa con su salida; los comandos de wrangler como «r2 object put» lo piden).
+directory = "./dist/client"
+run_worker_first = true
+not_found_handling = "404-page"
+
+[vars]
+LOCAL_MODE = "1"
+
+[[r2_buckets]]
+binding = "VIDEOS"
+# Sin la marca en el nombre: si Reloop cambia de nombre, los datos no se mudan otra vez (tools/data_migration.py lo pasó de "doom-videos").
+bucket_name = "videos"

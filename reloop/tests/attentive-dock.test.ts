@@ -1,0 +1,577 @@
+/**
+ * Tests of the floating «Claude atento» button (`web/src/attentive-dock/`), the same on every Reloop page: what it says
+ * for each `GET /api/watch` response (`describeDock`), how it keeps that response up to date (`createAttentiveStore`)
+ * and how it behaves on the page (`mountAttentiveDock`: open and close, Escape, the switch, the live region).
+ *
+ * The store runs with a fake of its own port to Reloop (`AttentiveRequest`, the project's edge); the view, over jsdom's
+ * real DOM.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describeDock, DOCK_RECENT_MS } from "../web/src/attentive-dock/model.ts";
+import { createAttentiveStore, type AttentiveRequest, ATTENTIVE_POLL_MS } from "../web/src/attentive-dock/store.ts";
+import { mountAttentiveDock } from "../web/src/attentive-dock/view.ts";
+import { mountDockOnPage, sizeThatFits } from "../web/src/attentive-dock/install.ts";
+import {
+  type AttentiveResponse,
+  DOCK_TEXTS,
+  VIDEO_ATTENTIVE_TEXTS,
+  busyVideoIds,
+  statusLockedText,
+} from "../web/src/comun/attentive-status.ts";
+
+const NOW = Date.parse("2026-11-29T15:00:00Z");
+const minutesAgo = (minutes: number): string => new Date(NOW - minutes * 60e3).toISOString();
+const listening: AttentiveResponse = { enabled: true, listening: true, claude: "ready" };
+
+describe("statusLockedText y busyVideoIds", () => {
+  it("un video: «Claude está corrigiendo este video» y cuándo se puede cambiar", () => {
+    expect(statusLockedText(1, 1)).toBe(VIDEO_ATTENTIVE_TEXTS.estadoBloqueado);
+    expect(statusLockedText(1, 1)).toContain("Claude está corrigiendo este video");
+  });
+
+  it("varios: cuántos de los elegidos tiene Claude", () => {
+    expect(statusLockedText(2, 2)).toContain("estos 2 videos");
+    expect(statusLockedText(1, 3)).toContain("1 de los 3 videos elegidos");
+  });
+
+  it("solo cuentan los pedidos y los que Claude está trabajando", () => {
+    const response: AttentiveResponse = {
+      ...listening,
+      videos: {
+        aaaaaaaaaa: { state: "requested" },
+        bbbbbbbbbb: { state: "working" },
+        cccccccccc: { state: "done", finishedAt: minutesAgo(1) },
+        dddddddddd: { state: "failed", finishedAt: minutesAgo(1) },
+      },
+    };
+    expect(busyVideoIds(response, ["aaaaaaaaaa", "bbbbbbbbbb", "cccccccccc", "dddddddddd", "eeeeeeeeee"])).toEqual([
+      "aaaaaaaaaa",
+      "bbbbbbbbbb",
+    ]);
+    expect(busyVideoIds(null, ["aaaaaaaaaa"])).toEqual([]);
+  });
+});
+
+describe("describeDock", () => {
+  it("sin respuesta todavía no se muestra", () => {
+    expect(describeDock(null, { nowMs: NOW }).visible).toBe(false);
+  });
+
+  it("apagado: la luz apagada y el switch para prenderlo, sin nada destacado", () => {
+    const dock = describeDock({ enabled: false }, { nowMs: NOW });
+    expect(dock).toMatchObject({
+      visible: true,
+      enabled: false,
+      estado: "off",
+      indicador: "Apagado",
+      destacado: null,
+    });
+    expect(dock.anuncio).toBe("Claude atento: Apagado");
+  });
+
+  it("atento sin pedidos: solo el estado general", () => {
+    const dock = describeDock(listening, { nowMs: NOW });
+    expect(dock).toMatchObject({ estado: "vivo", indicador: "Atento", destacado: null, busy: false, videos: [] });
+  });
+
+  it("falta un paso: lo dice y explica qué hacer en el detalle", () => {
+    const dock = describeDock({ enabled: true, listening: true, claude: "needs_authorization" }, { nowMs: NOW });
+    expect(dock.indicador).toBe("Falta un paso");
+    expect(dock.detalle).toContain("Autorizá Claude atento");
+  });
+
+  it("trabajando en un video: su título, el último paso y la lista de pasos", () => {
+    const vid = "a1b2c3d4e5";
+    const dock = describeDock(
+      {
+        enabled: true,
+        working: true,
+        progress: { steps: ["Leyendo los comentarios", "Cortando el gancho"], videos: [vid], finishedAt: null },
+        videos: {
+          [vid]: { state: "working", title: "#4 · gancho 3 · v9", requestedAt: minutesAgo(3), takenAt: minutesAgo(2) },
+        },
+      },
+      { nowMs: NOW },
+    );
+    expect(dock.destacado).toMatchObject({
+      vid,
+      estado: "working",
+      titulo: "Claude está corrigiendo #4 · gancho 3 · v9",
+      detalle: "Cortando el gancho",
+      pasos: ["Leyendo los comentarios", "Cortando el gancho"],
+      enlace: `/v/${vid}`,
+    });
+    expect(dock.busy).toBe(true);
+    expect(dock.finished).toBeNull();
+    expect(dock.anuncio).toBe("Claude está corrigiendo #4 · gancho 3 · v9. Cortando el gancho");
+  });
+
+  it("en la página de ese mismo video dice «este video» y no ofrece ir a él", () => {
+    const vid = "a1b2c3d4e5";
+    const dock = describeDock(
+      { ...listening, videos: { [vid]: { state: "requested", title: "Reel", requestedAt: minutesAgo(0) } } },
+      { nowMs: NOW, currentVid: vid },
+    );
+    expect(dock.destacado?.titulo).toBe(VIDEO_ATTENTIVE_TEXTS.requested.titulo);
+    expect(dock.destacado?.enlace).toBeNull();
+  });
+
+  it("no pudo: el motivo completo, aunque sea largo", () => {
+    const vid = "f0f0f0f0f0",
+      motivo =
+        "El gancho 2 v6 no tiene comentarios y la v7 ya está en Revisar: no hay nada nuevo para corregir. Dejá un comentario y apretá de nuevo.";
+    const dock = describeDock(
+      {
+        ...listening,
+        videos: { [vid]: { state: "failed", title: "gancho 2 v6", finishedAt: minutesAgo(5), reason: motivo } },
+      },
+      { nowMs: NOW },
+    );
+    expect(dock.destacado).toMatchObject({ titulo: "Claude no pudo corregir gancho 2 v6", detalle: motivo });
+    expect(dock.busy).toBe(false);
+    expect(dock.finished).toEqual({ state: "failed", key: `${vid}:failed:${minutesAgo(5)}` });
+  });
+
+  it("listo: link a la versión nueva", () => {
+    const vid = "f0f0f0f0f0";
+    const dock = describeDock(
+      {
+        ...listening,
+        videos: { [vid]: { state: "done", title: "Reel", finishedAt: minutesAgo(1), newVersion: "abababab01" } },
+      },
+      { nowMs: NOW },
+    );
+    expect(dock.destacado).toMatchObject({
+      titulo: "Listo: Claude corrigió Reel",
+      enlace: "/v/abababab01",
+      enlaceTexto: VIDEO_ATTENTIVE_TEXTS.done.verVersion,
+    });
+  });
+
+  it("lo que está en curso gana sobre lo que ya terminó, y lo terminado hace mucho no se destaca", () => {
+    const dock = describeDock(
+      {
+        ...listening,
+        videos: {
+          aaaaaaaaaa: { state: "done", title: "Recién", finishedAt: minutesAgo(1) },
+          bbbbbbbbbb: { state: "requested", title: "Pedido", requestedAt: minutesAgo(2) },
+          cccccccccc: {
+            state: "failed",
+            title: "Viejo",
+            finishedAt: new Date(NOW - DOCK_RECENT_MS - 60e3).toISOString(),
+          },
+        },
+      },
+      { nowMs: NOW },
+    );
+    expect(dock.destacado?.vid).toBe("bbbbbbbbbb");
+    expect(dock.videos.map((video) => video.vid)).toEqual(["bbbbbbbbbb", "aaaaaaaaaa"]);
+  });
+
+  it("un video sin título guardado se nombra igual", () => {
+    const dock = describeDock({ ...listening, videos: { aaaaaaaaaa: { state: "requested" } } }, { nowMs: NOW });
+    expect(dock.destacado?.titulo).toBe(DOCK_TEXTS.requested(DOCK_TEXTS.unVideo));
+  });
+
+  it("un trabajo que no es de un video (renderizar, proyecto): qué hace y el último paso", () => {
+    const dock = describeDock(
+      {
+        enabled: true,
+        working: true,
+        progress: { task: "Renderizar «Lanzamiento»", steps: ["Armando el video 2 de 3"], finishedAt: null },
+      },
+      { nowMs: NOW },
+    );
+    expect(dock.destacado).toMatchObject({
+      vid: null,
+      estado: "working",
+      titulo: DOCK_TEXTS.trabajandoEn("Renderizar «Lanzamiento»"),
+      detalle: "Armando el video 2 de 3",
+    });
+    expect(dock.busy).toBe(true);
+  });
+});
+
+/** A Reloop that answers `GET /api/watch` and `PUT /api/watch` from memory. */
+class FakeReloop {
+  response: AttentiveResponse = listening;
+  status = 200;
+  calls: string[] = [];
+  request: AttentiveRequest = async (method, body) => {
+    this.calls.push(method);
+    if (method === "PUT" && body) this.response = { ...this.response, enabled: body.enabled };
+    return { status: this.status, body: this.status === 200 ? this.response : { error: "clave incorrecta" } };
+  };
+}
+
+describe("createAttentiveStore", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("le avisa a cada página lo mismo que leyó, y pregunta más seguido mientras Claude tiene algo", async () => {
+    const reloop = new FakeReloop(),
+      store = createAttentiveStore({ request: reloop.request, isHidden: () => false }),
+      seen: (AttentiveResponse | null)[] = [];
+    store.subscribe((response) => seen.push(response));
+    reloop.response = { ...listening, videos: { aaaaaaaaaa: { state: "working" } } };
+    await store.start();
+    expect(seen.at(-1)).toEqual(reloop.response);
+    await vi.advanceTimersByTimeAsync(ATTENTIVE_POLL_MS.ocupado);
+    expect(reloop.calls.filter((method) => method === "GET")).toHaveLength(2);
+
+    reloop.response = listening;
+    await vi.advanceTimersByTimeAsync(ATTENTIVE_POLL_MS.ocupado);
+    const getsWhenIdle = reloop.calls.length;
+    await vi.advanceTimersByTimeAsync(ATTENTIVE_POLL_MS.ocupado);
+    expect(reloop.calls).toHaveLength(getsWhenIdle);
+    await vi.advanceTimersByTimeAsync(ATTENTIVE_POLL_MS.quieto);
+    expect(reloop.calls.length).toBeGreaterThan(getsWhenIdle);
+    store.stop();
+  });
+
+  it("sin sesión (401) no muestra nada y vuelve a probar despacio, por si la persona entra", async () => {
+    const reloop = new FakeReloop();
+    reloop.status = 401;
+    const store = createAttentiveStore({ request: reloop.request, isHidden: () => false }),
+      listener = vi.fn<(response: AttentiveResponse | null) => void>();
+    store.subscribe(listener);
+    await store.start();
+    await vi.advanceTimersByTimeAsync(ATTENTIVE_POLL_MS.ocupado);
+    expect(reloop.calls).toEqual(["GET"]);
+    expect(listener).not.toHaveBeenCalled();
+
+    reloop.status = 200;
+    await vi.advanceTimersByTimeAsync(ATTENTIVE_POLL_MS.quieto);
+    expect(listener).toHaveBeenLastCalledWith(listening);
+
+    reloop.status = 401; // signed out: the button goes away
+    await vi.advanceTimersByTimeAsync(ATTENTIVE_POLL_MS.quieto);
+    expect(listener).toHaveBeenLastCalledWith(null);
+    expect(store.get()).toBeNull();
+    store.stop();
+  });
+
+  it("el switch guarda y avisa la respuesta nueva; si falla, vuelve atrás y lo dice", async () => {
+    const reloop = new FakeReloop(),
+      store = createAttentiveStore({ request: reloop.request, isHidden: () => false });
+    await store.start();
+    await store.setSwitch(false);
+    expect(store.get()?.enabled).toBe(false);
+
+    reloop.status = 409;
+    await expect(store.setSwitch(true)).rejects.toThrow("clave incorrecta");
+    expect(store.get()?.enabled).toBe(false);
+    store.stop();
+  });
+});
+
+/** The button and its panel on the page. */
+const toggle = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>("[data-atento-abrir]")!;
+const panel = (): HTMLElement => document.querySelector<HTMLElement>("[data-atento-panel]")!;
+/** The closed bar: the light and the switch, what the page has to leave room for. */
+const bar = (): HTMLElement => document.querySelector<HTMLElement>("[data-atento-barra]")!;
+const barSwitch = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>(".fa-barra [data-atento-switch]")!;
+
+describe("mountAttentiveDock", () => {
+  let reloop: FakeReloop,
+    store: ReturnType<typeof createAttentiveStore>,
+    mounted: ReturnType<typeof mountAttentiveDock>;
+  beforeEach(async () => {
+    document.body.innerHTML = '<main><button id="otro">Otro</button></main>';
+    reloop = new FakeReloop();
+    store = createAttentiveStore({ request: reloop.request, isHidden: () => true });
+    mounted = mountAttentiveDock(document, store, { currentVid: null, now: () => NOW });
+    await store.refresh();
+  });
+  afterEach(() => store.stop());
+
+  it("cerrado es solo la bolita y el switch, sin texto; al tocar la bolita se despliega con aria-expanded", () => {
+    expect(toggle().textContent?.trim()).toBe("");
+    expect(barSwitch().getAttribute("role")).toBe("switch");
+    expect(barSwitch().getAttribute("aria-checked")).toBe("true");
+    expect(panel().contains(barSwitch())).toBe(false);
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    expect(panel().hidden).toBe(true);
+    toggle().click();
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+    expect(panel().hidden).toBe(false);
+    expect(toggle().getAttribute("aria-controls")).toBe(panel().id);
+    expect(panel().textContent).toContain("Atento");
+  });
+
+  it("la bolita dice qué pasa en su nombre accesible y su title, con cualquier tamaño", () => {
+    const dock = document.getElementById("reloop-atento")!;
+    expect(toggle().getAttribute("aria-label")).toBe("Claude atento: Atento");
+    expect(toggle().title).toBe("Claude atento: Atento");
+    for (const [size, className] of [
+      ["light", "fa-light-only"],
+      ["hidden", "fa-hidden"],
+    ] as const) {
+      mounted.setSize(size);
+      expect(mounted.size()).toBe(size);
+      expect(dock.classList.contains(className)).toBe(true);
+    }
+    mounted.setSize("normal");
+    expect(mounted.size()).toBe("normal");
+    expect(dock.className).toBe("");
+  });
+
+  it("solo la bolita: el switch pasa al panel, con el mismo estado", () => {
+    mounted.setSize("light");
+    const panelSwitch = panel().querySelector<HTMLButtonElement>("[data-atento-switch]")!;
+    expect(panelSwitch.getAttribute("role")).toBe("switch");
+    expect(panelSwitch.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("Escape lo cierra y devuelve el foco a la bolita", () => {
+    toggle().click();
+    panel().querySelector<HTMLButtonElement>("[data-atento-switch]")!.focus();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(panel().hidden).toBe(true);
+    expect(document.activeElement).toBe(toggle());
+  });
+
+  it("el estado va en una región aria-live polite que cambia solo cuando cambia lo que dice", async () => {
+    const live = document.querySelector<HTMLElement>("[aria-live]")!;
+    expect(live.getAttribute("aria-live")).toBe("polite");
+    expect(live.textContent).toBe("Claude atento: Atento");
+    reloop.response = {
+      enabled: true,
+      working: true,
+      videos: { aaaaaaaaaa: { state: "working", title: "Reel <b>largo</b>" } },
+    };
+    await store.refresh();
+    expect(live.textContent).toBe(
+      `Claude está corrigiendo Reel <b>largo</b>. ${VIDEO_ATTENTIVE_TEXTS.working.detalle}`,
+    );
+    expect([...document.querySelectorAll("b")].map((bold) => bold.textContent)).not.toContain("largo");
+    expect(toggle().title).toBe(`Claude está corrigiendo Reel <b>largo</b>. ${VIDEO_ATTENTIVE_TEXTS.working.detalle}`);
+    expect(toggle().getAttribute("aria-label")).toBe(toggle().title);
+  });
+
+  it("mientras Claude trabaja la bolita late, y quieto no", async () => {
+    const dock = document.getElementById("reloop-atento")!;
+    expect(dock.dataset.busy).toBe("false");
+    reloop.response = { ...listening, videos: { aaaaaaaaaa: { state: "requested", title: "Reel" } } };
+    await store.refresh();
+    expect(dock.dataset.busy).toBe("true");
+  });
+
+  it("lo que terminó hace poco deja una marca en la bolita hasta que la persona abre el panel", async () => {
+    const dock = document.getElementById("reloop-atento")!;
+    expect(dock.dataset.finished).toBeUndefined();
+    reloop.response = {
+      ...listening,
+      videos: { aaaaaaaaaa: { state: "failed", title: "Reel", finishedAt: new Date(NOW - 60e3).toISOString() } },
+    };
+    await store.refresh();
+    expect(dock.dataset.finished).toBe("failed");
+    toggle().click();
+    expect(dock.dataset.finished).toBeUndefined();
+    toggle().click();
+    await store.refresh();
+    expect(dock.dataset.finished, "ya la vio: no vuelve a marcarla").toBeUndefined();
+
+    reloop.response = {
+      ...listening,
+      videos: { bbbbbbbbbb: { state: "done", title: "Otro", finishedAt: new Date(NOW - 30e3).toISOString() } },
+    };
+    await store.refresh();
+    expect(dock.dataset.finished).toBe("done");
+  });
+
+  it("el switch de la barra lo apaga sin abrir el panel", async () => {
+    barSwitch().click();
+    await vi.waitFor(() => expect(barSwitch().getAttribute("aria-checked")).toBe("false"));
+    expect(reloop.calls).toContain("PUT");
+    expect(panel().hidden).toBe(true);
+    expect(toggle().getAttribute("aria-label")).toBe("Claude atento: Apagado");
+  });
+
+  it("si el switch no se guarda, vuelve atrás y lo dice a la vista, con el panel cerrado", async () => {
+    reloop.status = 409;
+    barSwitch().click();
+    const message = document.querySelector<HTMLElement>("#reloop-atento [role=status]")!;
+    await vi.waitFor(() => expect(message.textContent).toBe("clave incorrecta"));
+    expect(barSwitch().getAttribute("aria-checked")).toBe("true");
+    expect(panel().contains(message), "el aviso no puede quedar adentro del panel cerrado").toBe(false);
+    expect(message.hidden).toBe(false);
+  });
+
+  it("el panel lista los videos con su detalle y el link", async () => {
+    reloop.response = {
+      ...listening,
+      videos: {
+        aaaaaaaaaa: {
+          state: "done",
+          title: "Reel",
+          finishedAt: new Date(NOW - 60e3).toISOString(),
+          newVersion: "bbbbbbbbbb",
+        },
+      },
+    };
+    await store.refresh();
+    toggle().click();
+    const link = panel().querySelector<HTMLAnchorElement>("a[href='/v/bbbbbbbbbb']");
+    expect(link?.textContent).toBe(VIDEO_ATTENTIVE_TEXTS.done.verVersion);
+    expect(panel().textContent).toContain("Listo: Claude corrigió Reel");
+  });
+});
+
+/** A phone-sized page laid out by hand (jsdom has no layout): each element says its own box, and `elementsFromPoint`
+ * answers the elements whose box holds the point, the topmost (last added) first. */
+/** The room the button reserved at the page's end (in the content's column or, without one, in the body). */
+const reservedRoom = (): number =>
+  [document.body, document.querySelector<HTMLElement>("[data-attentive-room]")].reduce(
+    (total, element) => total + (parseFloat(element?.style.paddingBottom ?? "") || 0),
+    0,
+  );
+
+function layOutPhonePage(options: { pageHeight: number }): { place: (element: Element, box: number[]) => void } {
+  const viewportHeight = 812;
+  const boxes = new Map<Element, DOMRect>();
+  const place = (element: Element, [left, top, width, height]: number[]): void => {
+    const box = new DOMRect(left, top, width, height);
+    boxes.set(element, box);
+    element.getBoundingClientRect = () => box;
+  };
+  Object.defineProperty(window, "innerHeight", { configurable: true, value: viewportHeight });
+  const scroller = document.scrollingElement ?? document.documentElement;
+  Object.defineProperty(scroller, "clientHeight", { configurable: true, value: viewportHeight });
+  Object.defineProperty(scroller, "scrollHeight", {
+    configurable: true,
+    get: () => options.pageHeight + reservedRoom(),
+  });
+  vi.spyOn(document, "elementsFromPoint").mockImplementation((x, y) =>
+    [...boxes]
+      .filter(
+        ([element, box]) => element.isConnected && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom,
+      )
+      .reduce<Element[]>((topmostFirst, [element]) => [element, ...topmostFirst], []),
+  );
+  return { place };
+}
+
+describe("el botón en una página que se desplaza (el celu)", () => {
+  let reloop: FakeReloop, store: ReturnType<typeof createAttentiveStore>;
+  beforeEach(async () => {
+    document.body.innerHTML = '<main><button id="herramienta">Pin</button></main>';
+    document.body.style.paddingBottom = "";
+    reloop = new FakeReloop();
+    store = createAttentiveStore({ request: reloop.request, isHidden: () => true });
+    await store.refresh();
+  });
+  afterEach(() => {
+    store.stop();
+    vi.restoreAllMocks();
+  });
+
+  /** A small control (a drawing tool, «✓ Bien») that the bar covers most of, at the bottom left. */
+  const SMALL_CONTROL_BOX = [16, 770, 70, 40];
+  /** A list's row, as wide as the phone: the bar covers only its corner. */
+  const ROW_BOX = [0, 740, 375, 92];
+
+  /** Mounts the button with its bar where the phone puts it (bottom left) and a page control under it. */
+  function mountOverControl(pageHeight: number, options: { controlIsFixed?: boolean; controlBox?: number[] } = {}) {
+    const page = layOutPhonePage({ pageHeight });
+    const control = document.getElementById("herramienta")!;
+    if (options.controlIsFixed) control.parentElement!.style.position = "fixed";
+    const dock = mountAttentiveDock(document, store, { currentVid: null, now: () => NOW });
+    page.place(bar(), [12, 764, 92, 36]);
+    page.place(control, options.controlBox ?? SMALL_CONTROL_BOX);
+    return dock;
+  }
+
+  it("no se esconde por una fila de una lista que pasa debajo al desplazar: solo le tapa una esquina", () => {
+    const dock = mountOverControl(1557, { controlBox: ROW_BOX });
+    const fits = sizeThatFits(document, dock);
+    expect(
+      fits,
+      `ERROR: el botón quedó «${fits}» sobre una fila de una lista. POR QUÉ: en el celu las filas llenan la pantalla y Claude atento desaparecía (29/11/2026). CÓMO: en install.ts, un control que se va al desplazar cuenta solo si el botón le tapa una buena parte (COVERED_SHARE).`,
+    ).toBe("normal");
+  });
+
+  it("en una página que se desplaza no tapa un control chico que está debajo al abrirla", () => {
+    const dock = mountOverControl(1557);
+    const fits = sizeThatFits(document, dock);
+    expect(
+      fits,
+      `ERROR: el botón quedó «${fits}» encima de un control chico (una herramienta de dibujo, «✓ Bien»). POR QUÉ: al abrir el video o el reel en el celu lo tapaba hasta desplazar la página (29/11/2026). CÓMO: en install.ts, contar los controles que se van al desplazar cuando el botón les tapa al menos COVERED_SHARE.`,
+    ).not.toBe("normal");
+  });
+
+  it("tampoco tapa la esquina de un botón («✓ Bien» bajo la luz sola, un 21 %)", () => {
+    const dock = mountOverControl(1557, { controlBox: [60, 740, 100, 46] });
+    const fits = sizeThatFits(document, dock);
+    expect(
+      fits,
+      `ERROR: el botón quedó «${fits}» sobre la esquina de un botón. POR QUÉ: en el reel de Lite la luz sola tapaba la esquina de «✓ Bien» (29/11/2026). CÓMO: en install.ts, bajar COVERED_SHARE por debajo de lo que tapa (21 %) y por encima de una fila (menos del 10 %).`,
+    ).not.toBe("normal");
+  });
+
+  it("no cuenta un control escondido detrás de otra cosa (el «Eliminar» detrás de una fila de Lite)", () => {
+    const page = layOutPhonePage({ pageHeight: 1557 });
+    const hiddenAction = document.getElementById("herramienta")!;
+    const row = document.createElement("div");
+    document.querySelector("main")!.append(row);
+    const dock = mountAttentiveDock(document, store, { currentVid: null, now: () => NOW });
+    page.place(bar(), [12, 764, 92, 36]);
+    page.place(hiddenAction, [0, 740, 96, 92]);
+    page.place(row, [0, 740, 375, 92]); // placed last: on top of the action
+    const fits = sizeThatFits(document, dock);
+    expect(
+      fits,
+      `ERROR: el botón quedó «${fits}» por un control que no se ve. POR QUÉ: en la lista de Lite cada fila esconde su «Eliminar» y Claude atento desaparecía. CÓMO: en install.ts, contar un control solo si es lo primero que se ve en ese punto (sin contar el botón).`,
+    ).toBe("normal");
+  });
+
+  it("en una página que no se desplaza sigue achicándose para no tapar un control", () => {
+    const dock = mountOverControl(700);
+    expect(sizeThatFits(document, dock)).not.toBe("normal");
+  });
+
+  it("un control fijo (que no se va al desplazar) sigue contando", () => {
+    const dock = mountOverControl(1557, { controlIsFixed: true });
+    expect(sizeThatFits(document, dock)).not.toBe("normal");
+  });
+
+  it("deja lugar abajo de la página para que el último control quede por encima del botón", () => {
+    const unmount = mountDockOnPage(window, store);
+    const page = layOutPhonePage({ pageHeight: 1557 });
+    page.place(bar(), [12, 764, 92, 36]);
+    window.dispatchEvent(new Event("resize"));
+    const reserve = parseFloat(document.body.style.paddingBottom) || 0;
+    expect(
+      reserve,
+      "ERROR: la página no deja lugar abajo para el botón. POR QUÉ: al final de la página el botón tapa «Comentar» y lo pega al borde. CÓMO: mountDockOnPage reserva en el body el alto del botón y su margen cuando la página se desplaza.",
+    ).toBeGreaterThanOrEqual(812 - 764);
+    unmount();
+    expect(document.body.style.paddingBottom).toBe("");
+  });
+
+  it("deja el lugar dentro de la columna del contenido, no en el body (la barra lateral sticky no se corta)", () => {
+    const column = document.createElement("div");
+    column.setAttribute("data-attentive-room", "");
+    document.body.append(column);
+    const unmount = mountDockOnPage(window, store);
+    const page = layOutPhonePage({ pageHeight: 1557 });
+    page.place(bar(), [12, 764, 92, 36]);
+    window.dispatchEvent(new Event("resize"));
+    expect(
+      { column: parseFloat(column.style.paddingBottom) || 0, body: document.body.style.paddingBottom },
+      `ERROR: Claude atento reservó su lugar en el body. POR QUÉ: el lugar queda fuera del marco y la barra lateral (sticky) termina antes del final de la página, con un hueco blanco abajo (29/11/2026). CÓMO: en install.ts, reservá el lugar en el elemento [data-attentive-room] (la columna del contenido de SidebarLayout) y en el body solo si la página no tiene uno.`,
+    ).toEqual({ column: expect.any(Number), body: "" });
+    expect(parseFloat(column.style.paddingBottom)).toBeGreaterThanOrEqual(812 - 764);
+    unmount();
+    expect(column.style.paddingBottom).toBe("");
+  });
+
+  it("no agrega lugar en una página que entra entera en la pantalla", () => {
+    const unmount = mountDockOnPage(window, store);
+    const page = layOutPhonePage({ pageHeight: 700 });
+    page.place(bar(), [12, 764, 92, 36]);
+    window.dispatchEvent(new Event("resize"));
+    expect(document.body.style.paddingBottom).toBe("");
+    unmount();
+  });
+});

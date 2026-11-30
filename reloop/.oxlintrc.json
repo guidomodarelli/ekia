@@ -1,0 +1,44 @@
+{
+  // Config de oxlint para `bun lint` (el script `lint` de package.json). Cubre el TypeScript de Reloop: web/src, tests,
+  // vite-plugins y las configs. Los scripts clásicos de web/public y los <script> inline de las páginas quedan afuera
+  // por ahora: no son módulos y comparten globales entre sí.
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "vitest"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "env": {
+    "browser": true,
+    "node": true,
+    "es2024": true
+  },
+  "rules": {
+    // Los estilos de la app (Tailwind con los tokens de ReUI) entran con `import "../ui/theme.css"` en main.tsx: así
+    // Vite pone una hoja de estilos en el bundle. Cualquier otro import sin nombre sigue siendo un aviso.
+    "import/no-unassigned-import": ["warn", { "allow": ["**/*.css"] }]
+  },
+  "overrides": [
+    {
+      // Los tests ordenan el array que devuelve la función para compararlo: mutarlo no afecta a nadie, y
+      // `toSorted()` pide la lib ES2023, que tsconfig.json no incluye (apunta a ES2022 como las páginas).
+      "files": ["tests/**"],
+      "rules": {
+        "unicorn/no-array-sort": "off"
+      }
+    },
+    {
+      // El servidor (Hono en Workers). Ordena arrays recién armados en la misma función (nadie más los ve), y
+      // `toSorted()` pide la lib ES2023 que tsconfig.json no incluye. `no-async-endpoint-handlers` es de Express: Hono
+      // atrapa el rechazo de un handler async y lo pasa a su `onError`. `_etag` es el etag de la lectura, que nunca se
+      // guarda (storage/studio.ts quita todo campo que empieza con `_`).
+      "files": ["web/src/server/**", "vite-plugins/**"],
+      "rules": {
+        "unicorn/no-array-sort": "off",
+        "oxc/no-async-endpoint-handlers": "off",
+        "eslint/no-underscore-dangle": ["warn", { "allow": ["_etag"] }]
+      }
+    }
+  ],
+  "ignorePatterns": ["dist/**", "node_modules/**", "web/public/**", "web/*.html"]
+}

@@ -1,5 +1,5 @@
 """Shared paths of the ekia kit. Works on Mac, Windows and Linux, wherever the kit folder lives."""
-import os, shutil, subprocess, sys
+import os, re, shutil, subprocess, sys
 
 IS_WINDOWS = os.name == "nt"
 IS_MAC = sys.platform == "darwin"
@@ -27,9 +27,9 @@ else:
     MODEL_DIR = os.path.join(KIT_DIR, "model", MODEL_NAME)
 FONTS_DIR = os.path.join(KIT_DIR, "fonts")
 TOOLS_DIR = os.path.join(KIT_DIR, "tools")
-FELIA = os.path.join(KIT_DIR, "felia")
-FELIA_WEB = os.path.join(FELIA, "web")     # Felia's sources (pages, TypeScript and web/public)
-FELIA_DIST = os.path.join(FELIA, "dist")   # what Vite compiles and wrangler serves (not in git)
+RELOOP = os.path.join(KIT_DIR, "reloop")
+RELOOP_WEB = os.path.join(RELOOP, "web")     # Reloop's sources (pages, TypeScript and web/public)
+RELOOP_DIST = os.path.join(RELOOP, "dist")   # what Vite compiles and wrangler serves (not in git)
 
 # On Windows the console is not always UTF-8: without this, a ✔ or an accent crashes the program.
 for _s in (sys.stdout, sys.stderr):
@@ -78,7 +78,7 @@ def node():
     return os.path.join(KIT_DIR, "node", "node.exe") if IS_WINDOWS else os.path.join(KIT_DIR, "node", "bin", "node")
 
 
-BUN_VERSION = "1.4.5"   # the same as `packageManager` in felia/package.json
+BUN_VERSION = "1.4.5"   # the same as `packageManager` in reloop/package.json
 BUN_RELEASE_URL = f"https://github.com/oven-sh/bun/releases/tag/bun-v{BUN_VERSION}"
 
 
@@ -86,7 +86,7 @@ def bun_path():
     """Where the kit's own Bun goes, whether it is there or not: `bun/bun.exe` on Windows and `bun/bin/bun` on Mac and Linux.
 
     It is the executable from the official zip (`bun-windows-x64.zip`, `bun-darwin-aarch64.zip`, `bun-linux-x64.zip`…), like
-    the kit's Node in `node/`. Felia uses it as its package manager (`bun install`) and for its scripts.
+    the kit's Node in `node/`. Reloop uses it as its package manager (`bun install`) and for its scripts.
     """
     return os.path.join(KIT_DIR, "bun", "bun.exe") if IS_WINDOWS else os.path.join(KIT_DIR, "bun", "bin", "bun")
 
@@ -100,21 +100,21 @@ def bun():
     return path
 
 
-def bun_install_hint(felia_dir=None):
-    """What to run to install Felia's dependencies with the kit's Bun (what the error messages ask for)."""
-    felia_dir = felia_dir or FELIA
-    hint = f"corré «{bun_path()} install» en {felia_dir}"
+def bun_install_hint(reloop_dir=None):
+    """What to run to install Reloop's dependencies with the kit's Bun (what the error messages ask for)."""
+    reloop_dir = reloop_dir or RELOOP
+    hint = f"corré «{bun_path()} install» en {reloop_dir}"
     if not os.path.exists(bun_path()):
         hint = f"bajá Bun {BUN_VERSION} de {BUN_RELEASE_URL} a {bun_path()} y {hint}"
     return hint
 
 
-def node_package_missing_reason(command, package_name, felia_dir=None):
+def node_package_missing_reason(command, package_name, reloop_dir=None):
     """Why `command` (from `vite()` or `wrangler()`) cannot run, or None when it can."""
     if not os.path.exists(command[0]):
         return f"falta el Node del kit en {command[0]}"
     if not os.path.exists(command[1]):
-        return f"falta {package_name} en {command[1]}: {bun_install_hint(felia_dir)}"
+        return f"falta {package_name} en {command[1]}: {bun_install_hint(reloop_dir)}"
     return None
 
 
@@ -127,15 +127,35 @@ def environment():
 
 
 def wrangler_missing_reason():
-    """Why wrangler cannot start (the kit's Node or Felia's `bun install` is missing), or None when it can."""
+    """Why wrangler cannot start (the kit's Node or Reloop's `bun install` is missing), or None when it can."""
     return node_package_missing_reason(wrangler(), "wrangler")
 
 
 def wrangler(*args):
     """Command to run wrangler, the same on Mac and Windows."""
-    return [node(), os.path.join(FELIA, "node_modules", "wrangler", "bin", "wrangler.js"), *args]
+    return [node(), os.path.join(RELOOP, "node_modules", "wrangler", "bin", "wrangler.js"), *args]
 
 
 def vite(*args):
-    """Command to run Vite (which compiles Felia), the same on Mac and Windows."""
-    return [node(), os.path.join(FELIA, "node_modules", "vite", "bin", "vite.js"), *args]
+    """Command to run Vite (which compiles Reloop), the same on Mac and Windows."""
+    return [node(), os.path.join(RELOOP, "node_modules", "vite", "bin", "vite.js"), *args]
+
+
+def listening_pids(port):
+    """The processes listening on TCP `port` on this computer (an empty set if none or if it cannot be found out)."""
+    port = str(port)
+    if IS_WINDOWS:
+        r = subprocess.run(["netstat", "-ano", "-p", "TCP"], capture_output=True, text=True, errors="replace")
+        # the state is translated to Windows' language («ESCUCHANDO»): recognize it by the empty remote address
+        return {int(c[-1]) for c in (l.split() for l in r.stdout.splitlines()) if len(c) >= 5 and c[1].endswith(":" + port) and c[2] in ("0.0.0.0:0", "[::]:0") and c[-1].isdigit()}
+    if shutil.which("lsof"):
+        r = subprocess.run(["lsof", "-t", "-iTCP:" + port, "-sTCP:LISTEN"], capture_output=True, text=True)
+        return {int(x) for x in r.stdout.split()}
+    # on Linux without lsof: ss, which is always there (… users:(("workerd",pid=1234,fd=3)))
+    r = subprocess.run(["ss", "-ltnpH", f"sport = :{port}"], capture_output=True, text=True, errors="replace")
+    return {int(x) for x in re.findall(r"pid=(\d+)", r.stdout)}
+
+
+def stop_process_command(pid):
+    """The exact command that stops process `pid` and its children, for a person to copy (Windows or Mac and Linux)."""
+    return f"taskkill /PID {int(pid)} /T /F" if IS_WINDOWS else f"kill {int(pid)}"

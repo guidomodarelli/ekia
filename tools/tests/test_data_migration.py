@@ -1,8 +1,8 @@
-"""Tests of tools/data_migration.py: the one-time move of Felia's saved data to the English names (schema 2).
+"""Tests of tools/data_migration.py: the one-time move of Reloop's saved data to the English names (schema 2).
 
-Each test builds a legacy kit in a temporary folder with the same layout Felia's local store (miniflare) uses on disk:
-`felia/datos/v3/r2/miniflare-R2BucketObject/<id>.sqlite` (key → blob) and `felia/datos/v3/r2/doom-videos/blobs/<blob>`.
-The end-to-end run against a real wrangler is in test_felia_integration.py (FeliaDataMigrationTests).
+Each test builds a legacy kit in a temporary folder with the same layout Reloop's local store (miniflare) uses on disk:
+`reloop/datos/v3/r2/miniflare-R2BucketObject/<id>.sqlite` (key → blob) and `reloop/datos/v3/r2/doom-videos/blobs/<blob>`.
+The end-to-end run against a real wrangler is in test_reloop_integration.py (ReloopDataMigrationTests).
 """
 import contextlib
 import hashlib
@@ -61,12 +61,12 @@ def read_json(path):
 
 
 class LegacyKit:
-    """A kit folder as it was before schema 2: felia/datos with the doom-videos store, felia/respaldos, celu.json, …"""
+    """A kit folder as it was before schema 2: reloop/datos with the doom-videos store, reloop/respaldos, celu.json, …"""
 
     def __init__(self, root):
         self.root = root
-        self.felia = os.path.join(root, "felia")
-        self.store = os.path.join(self.felia, "datos", "v3", "r2")
+        self.reloop = os.path.join(root, "reloop")
+        self.store = os.path.join(self.reloop, "datos", "v3", "r2")
         self.index = os.path.join(self.store, "miniflare-R2BucketObject", data_migration.bucket_index_name(LEGACY_BUCKET))
         os.makedirs(os.path.join(self.store, LEGACY_BUCKET, "blobs"))
         os.makedirs(os.path.dirname(self.index))
@@ -103,14 +103,14 @@ class LegacyKit:
         self.put("est/p/e0123456789.json", {"id": "e0123456789"}, {"tipo": "carrusel", "estado": "revisar"})
         self.put("est/v/e0123456789/1.json", {"version": 1})
         self.put("papelera/2026-11-20/e/viejo-1a2b.json", {"id": "viejo-1a2b"}, {"borrado": "2026-11-20T10:00:00.000Z"})
-        write_json(os.path.join(self.felia, "datos", "mis-skills.json"), {"estilo-kallaway": {"nombre": "Estilo Kallaway"}})
-        write_json(os.path.join(self.felia, "celu.json"), {"codigo": "ABCD2345", "galleta": "g" * 48, "puerta": "p" * 48, "activo": True})
+        write_json(os.path.join(self.reloop, "datos", "mis-skills.json"), {"estilo-kallaway": {"nombre": "Estilo Kallaway"}})
+        write_json(os.path.join(self.reloop, "celu.json"), {"codigo": "ABCD2345", "galleta": "g" * 48, "puerta": "p" * 48, "activo": True})
         for name in ("celu.log", "celu.pid", "celu.html", "felia.log", "felia.pid"):
-            with open(os.path.join(self.felia, name), "w", encoding="utf-8") as handle:
+            with open(os.path.join(self.reloop, name), "w", encoding="utf-8") as handle:
                 handle.write(name)
-        with open(os.path.join(self.felia, ".dev.vars"), "w", encoding="utf-8", newline="\n") as handle:
+        with open(os.path.join(self.reloop, ".dev.vars"), "w", encoding="utf-8", newline="\n") as handle:
             handle.write('OWNER_NAME="Guido"\nCELU_PUERTA="' + "p" * 48 + '"\n')
-        daily = os.path.join(self.felia, "respaldos", "2026-11-28_171810")
+        daily = os.path.join(self.reloop, "respaldos", "2026-11-28_171810")
         write_json(os.path.join(daily, "m", "a1b2c3d4e5.json"), LEGACY_VIDEO_META)
         write_json(os.path.join(daily, "p", "g", f"{SCRIPT['id']}.json"), SCRIPT)
         write_json(os.path.join(daily, "i", "resumen.json"), {})
@@ -125,8 +125,8 @@ class LegacyKit:
 
 
 def migrated_store(root):
-    """{key: (content bytes, custom metadata)} of the migrated store, read the way Felia's store reads it."""
-    store = os.path.join(root, "felia", "data", "v3", "r2")
+    """{key: (content bytes, custom metadata)} of the migrated store, read the way Reloop's store reads it."""
+    store = os.path.join(root, "reloop", "data", "v3", "r2")
     index = os.path.join(store, "miniflare-R2BucketObject", data_migration.bucket_index_name(data_migration.BUCKET))
     with contextlib.closing(sqlite3.connect(index)) as connection:
         rows = connection.execute("SELECT key, blob_id, size, etag, custom_metadata FROM _mf_objects").fetchall()
@@ -152,7 +152,7 @@ def tree(folder):
 
 class DataMigrationTests(unittest.TestCase):
     def setUp(self):
-        self.root = tempfile.mkdtemp(prefix="felia-migration-")
+        self.root = tempfile.mkdtemp(prefix="reloop-migration-")
         self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
         self.paths = data_migration.Paths(kit_dir=self.root)
 
@@ -171,11 +171,11 @@ class DataMigrationTests(unittest.TestCase):
     def test_the_bucket_and_the_folders_get_their_new_names(self):
         LegacyKit(self.root).with_typical_content()
         data_migration.migrate(self.paths)
-        felia = os.path.join(self.root, "felia")
-        self.assertFalse(os.path.exists(os.path.join(felia, "datos")))
-        self.assertFalse(os.path.exists(os.path.join(felia, "data", "v3", "r2", LEGACY_BUCKET)))
-        self.assertTrue(os.path.isdir(os.path.join(felia, "data", "v3", "r2", "videos", "blobs")))
-        self.assertEqual(read_json(os.path.join(felia, "data", "schema.json"))["version"], data_migration.SCHEMA_VERSION)
+        reloop = os.path.join(self.root, "reloop")
+        self.assertFalse(os.path.exists(os.path.join(reloop, "datos")))
+        self.assertFalse(os.path.exists(os.path.join(reloop, "data", "v3", "r2", LEGACY_BUCKET)))
+        self.assertTrue(os.path.isdir(os.path.join(reloop, "data", "v3", "r2", "videos", "blobs")))
+        self.assertEqual(read_json(os.path.join(reloop, "data", "schema.json"))["version"], data_migration.SCHEMA_VERSION)
         for old, new in (("preproduccion", "preproduction"), ("estudio", "studio"), ("escala", "scale")):
             self.assertFalse(os.path.exists(os.path.join(self.root, old)), old)
             self.assertEqual(read_json(os.path.join(self.root, new, "algo.json")), {"carpeta": old})
@@ -211,22 +211,22 @@ class DataMigrationTests(unittest.TestCase):
     def test_the_phone_files_and_the_door_key_get_their_new_names(self):
         LegacyKit(self.root).with_typical_content()
         data_migration.migrate(self.paths)
-        felia = os.path.join(self.root, "felia")
-        self.assertEqual(read_json(os.path.join(felia, "phone.json")),
+        reloop = os.path.join(self.root, "reloop")
+        self.assertEqual(read_json(os.path.join(reloop, "phone.json")),
                          {"code": "ABCD2345", "session_token": "g" * 48, "door_key": "p" * 48, "enabled": True})
         for old, new in (("celu.log", "phone.log"), ("celu.pid", "phone.pid"), ("celu.html", "phone.html"),
                          ("felia.log", "server.log"), ("felia.pid", "server.pid"), ("celu.json", "phone.json")):
-            self.assertFalse(os.path.exists(os.path.join(felia, old)), old)
-            self.assertTrue(os.path.exists(os.path.join(felia, new)), new)
-        with open(os.path.join(felia, ".dev.vars"), encoding="utf-8") as handle:
+            self.assertFalse(os.path.exists(os.path.join(reloop, old)), old)
+            self.assertTrue(os.path.exists(os.path.join(reloop, new)), new)
+        with open(os.path.join(reloop, ".dev.vars"), encoding="utf-8") as handle:
             self.assertEqual(handle.read(), 'OWNER_NAME="Guido"\nPHONE_DOOR_KEY="' + "p" * 48 + '"\n')
-        self.assertEqual(read_json(os.path.join(felia, "data", "custom-skills.json")), {"estilo-kallaway": "Estilo Kallaway"})
+        self.assertEqual(read_json(os.path.join(reloop, "data", "custom-skills.json")), {"estilo-kallaway": "Estilo Kallaway"})
 
     def test_the_daily_backups_move_and_speak_the_new_format(self):
         LegacyKit(self.root).with_typical_content()
         data_migration.migrate(self.paths)
-        daily = os.path.join(self.root, "felia", "backups", "2026-11-28_171810")
-        self.assertFalse(os.path.exists(os.path.join(self.root, "felia", "respaldos")))
+        daily = os.path.join(self.root, "reloop", "backups", "2026-11-28_171810")
+        self.assertFalse(os.path.exists(os.path.join(self.root, "reloop", "respaldos")))
         manifest = read_json(os.path.join(daily, "manifest.json"))
         self.assertEqual(manifest, {"created": "2026-11-28T17:18:10-03:00", "reason": "automática", "skipped": [], "objects": [
             {"key": "m/a1b2c3d4e5.json", "size": manifest["objects"][0]["size"], "etag": manifest["objects"][0]["etag"], "type": "application/json"},
@@ -239,7 +239,7 @@ class DataMigrationTests(unittest.TestCase):
 
     def test_a_full_backup_of_the_old_data_is_made_first(self):
         LegacyKit(self.root).with_typical_content()
-        before = tree(os.path.join(self.root, "felia", "datos"))
+        before = tree(os.path.join(self.root, "reloop", "datos"))
         result = data_migration.migrate(self.paths)
         self.assertEqual(tree(os.path.join(result.backup_dir, "datos")), before)
         self.assertEqual(read_json(os.path.join(result.backup_dir, "celu.json"))["codigo"], "ABCD2345")
@@ -248,16 +248,16 @@ class DataMigrationTests(unittest.TestCase):
     def test_running_it_twice_changes_nothing_the_second_time(self):
         LegacyKit(self.root).with_typical_content()
         first = data_migration.migrate(self.paths)
-        after_first = tree(os.path.join(self.root, "felia"))
+        after_first = tree(os.path.join(self.root, "reloop"))
         second = data_migration.migrate(self.paths)
         self.assertEqual((first.migrated, second.migrated), (True, False))
-        self.assertEqual(tree(os.path.join(self.root, "felia")), after_first)
+        self.assertEqual(tree(os.path.join(self.root, "reloop")), after_first)
 
     def test_a_new_kit_without_data_just_gets_the_schema_mark(self):
-        os.makedirs(os.path.join(self.root, "felia"))
+        os.makedirs(os.path.join(self.root, "reloop"))
         result = data_migration.migrate(self.paths)
         self.assertFalse(result.migrated)
-        self.assertEqual(read_json(os.path.join(self.root, "felia", "data", "schema.json"))["version"], data_migration.SCHEMA_VERSION)
+        self.assertEqual(read_json(os.path.join(self.root, "reloop", "data", "schema.json"))["version"], data_migration.SCHEMA_VERSION)
 
     def test_corrupt_data_stops_it_before_touching_anything(self):
         kit = LegacyKit(self.root).with_typical_content()
@@ -270,7 +270,7 @@ class DataMigrationTests(unittest.TestCase):
 
     def test_without_a_backup_nothing_is_touched(self):
         LegacyKit(self.root).with_typical_content()
-        with open(os.path.join(self.root, "felia", "backups"), "w", encoding="utf-8") as handle:   # a file where the backups folder goes
+        with open(os.path.join(self.root, "reloop", "backups"), "w", encoding="utf-8") as handle:   # a file where the backups folder goes
             handle.write("no soy una carpeta")
         before = tree(self.root)
         with self.assertRaises(data_migration.MigrationError) as raised:
@@ -284,31 +284,31 @@ class DataMigrationTests(unittest.TestCase):
         with self.assertRaises(data_migration.MigrationError) as raised:
             data_migration.migrate(self.paths)
         message = str(raised.exception)
-        backups = [name for name in os.listdir(os.path.join(self.root, "felia", "backups")) if name.startswith("before-schema-")]
+        backups = [name for name in os.listdir(os.path.join(self.root, "reloop", "backups")) if name.startswith("before-schema-")]
         self.assertEqual(len(backups), 1)
         self.assertIn(backups[0], message)
         self.assertIn("preproduction", message)
-        self.assertFalse(os.path.exists(os.path.join(self.root, "felia", "data", "schema.json")))
+        self.assertFalse(os.path.exists(os.path.join(self.root, "reloop", "data", "schema.json")))
         shutil.rmtree(os.path.join(self.root, "preproduction"))
         result = data_migration.migrate(self.paths)
         self.assertTrue(result.migrated)
-        self.assertEqual([name for name in os.listdir(os.path.join(self.root, "felia", "backups")) if name.startswith("before-schema-")], backups)
+        self.assertEqual([name for name in os.listdir(os.path.join(self.root, "reloop", "backups")) if name.startswith("before-schema-")], backups)
         self.assertEqual(json.loads(migrated_store(self.root)["m/a1b2c3d4e5.json"][0])["status"], "redo")
 
     def test_restore_puts_the_old_data_back(self):
         LegacyKit(self.root).with_typical_content()
-        before = tree(os.path.join(self.root, "felia", "datos"))
+        before = tree(os.path.join(self.root, "reloop", "datos"))
         result = data_migration.migrate(self.paths)
-        self.assertFalse(os.path.exists(os.path.join(self.root, "felia", "datos")))
+        self.assertFalse(os.path.exists(os.path.join(self.root, "reloop", "datos")))
         data_migration.restore(self.paths, result.backup_dir)
-        self.assertEqual(tree(os.path.join(self.root, "felia", "datos")), before)
-        self.assertFalse(os.path.exists(os.path.join(self.root, "felia", "data")))
-        self.assertTrue(os.path.exists(os.path.join(self.root, "felia", "celu.json")))
+        self.assertEqual(tree(os.path.join(self.root, "reloop", "datos")), before)
+        self.assertFalse(os.path.exists(os.path.join(self.root, "reloop", "data")))
+        self.assertTrue(os.path.exists(os.path.join(self.root, "reloop", "celu.json")))
 
 
 class KitFolderTests(unittest.TestCase):
     def setUp(self):
-        self.root = tempfile.mkdtemp(prefix="felia-migration-kit-")
+        self.root = tempfile.mkdtemp(prefix="reloop-migration-kit-")
         self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
         self.paths = data_migration.Paths(kit_dir=self.root)
         LegacyKit(self.root).with_typical_content()
@@ -346,7 +346,7 @@ class KeyMappingTests(unittest.TestCase):
                  "log/1": "log/1", "preproduction/pace.json": "preproduction/pace.json", "trash/2026-01-01/scale/boards/b.json": "trash/2026-01-01/scale/boards/b.json"}
         self.assertEqual({old: data_migration.new_key(old) for old in cases}, cases)
 
-    def test_the_index_name_is_the_one_felias_store_derives_from_the_bucket(self):
+    def test_the_index_name_is_the_one_reloops_store_derives_from_the_bucket(self):
         self.assertEqual(data_migration.bucket_index_name("doom-videos"),
                          "fa398f58ba7eb0c8c5c62352435241b894076254f5d72b5c98b503920a58df5b.sqlite")
 

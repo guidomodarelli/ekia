@@ -1,0 +1,4 @@
+/* Reloop's fonts, served from the computer (no Google Fonts: it works without internet).
+   Shrikhand: titles and logo. Bricolage Grotesque: everything else. Both under the free OFL license (see ekia/fonts/). */
+@font-face{font-family:"Shrikhand";src:url(/fuentes/Shrikhand.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Bricolage Grotesque";src:url(/fuentes/BricolageGrotesque.woff2) format("woff2");font-weight:200 800;font-stretch:75% 100%;font-style:normal;font-display:swap}

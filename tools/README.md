@@ -14,7 +14,7 @@ H=~/ekia/tools
 ```powershell
 $PY = "$HOME\ekia\python\Scripts\python.exe"
 $H = "$HOME\ekia\tools"
-& $PY "$H\felia.py" open
+& $PY "$H\reloop.py" open
 ```
 
 Los comandos, subcomandos y flags están en inglés; cada uno tiene su ayuda en castellano con `--help` (por ejemplo `$PY $H/scale.py make --help`).
@@ -22,30 +22,30 @@ Los comandos, subcomandos y flags están en inglés; cada uno tiene su ayuda en 
 | Para qué | Comando |
 |---|---|
 | Transcribir (Parakeet, tiempos por palabra, sin internet) | `$PY $H/transcribe.py "<video>" --output "<carpeta>"` → `.txt` y `.words.json` |
-| Reel con gancho y subtítulos palabra por palabra | `$PY $H/reel.py config.json` (el formato del config está arriba de `reel.py`). Si cortaste el crudo, no le pases la transcripción del crudo: transcribe el corte solo. Deja `<reel>.words.json` para Felia |
-| Abrir Felia en el navegador (la compila antes: si falla, no la prende y muestra el error) | `$PY $H/felia.py open` (`start` la prende sin abrir el navegador) |
-| Compilar Felia después de editar `felia/web` sin apagarla (solo lo que cambió, el servidor al final) | `$PY $H/felia.py build` |
-| Trabajar en la app de React de Felia con recarga en vivo (Vite con HMR y el servidor de Felia en el mismo proceso, en un puerto propio y con sus propios datos de prueba en `felia/dev-data`; abre el navegador) | `$PY $H/felia.py dev` (corre `bun run dev` de `felia/`; `--no-browser` para no abrirlo; Ctrl+C lo apaga) |
-| Probar un cambio de Felia aparte: copia, compilar después de editar, pasar a Felia real | `$PY $H/felia.py sandbox start` · `sandbox build` · `sandbox deploy --yes` · `sandbox stop` |
-| Apagar Felia | `$PY $H/felia.py stop` |
-| Subir una versión a Felia para revisar | `$PY $H/felia.py upload "<video>" --title "…" --folder Reels --skill reel --transcript "<video>.words.json"` |
-| Ver qué hay en Felia | `$PY $H/felia.py list` |
-| Leer el feedback de un video | `$PY $H/felia.py feedback <id> "<carpeta>"` (`--all` suma los resueltos) → `feedback.md` + una imagen por comentario |
-| Sumar a Felia una skill que creó la persona (y verla en la lista) | `$PY $H/felia.py skills add <carpeta-de-la-skill> "Nombre"` · `skills` · `skills remove <carpeta>` (skill `feedback-felia`). La lista queda en `~/ekia/felia/data/custom-skills.json` y no se toca al actualizar |
-| Contestar y cerrar un comentario | `$PY $H/felia.py reply <id> <id_comentario> "…"` y `$PY $H/felia.py resolve <id> <id_comentario>` |
-| Papelera y copias de seguridad | `$PY $H/felia.py trash` · `restore <id>` · `backup list` · `backup create` · `backup restore <copia> [--key m/<id>.json]` |
-| Pasar los datos al formato nuevo (lo hace solo al prender Felia) o volver al respaldo de antes | `$PY $H/felia.py migrate` · `migrate --restore <before-schema-2-…>` (con Felia apagada) |
+| Reel con gancho y subtítulos palabra por palabra | `$PY $H/reel.py config.json` (el formato del config está arriba de `reel.py`). Si cortaste el crudo, no le pases la transcripción del crudo: transcribe el corte solo. Deja `<reel>.words.json` para Reloop |
+| Abrir Reloop en el navegador (lo compila antes: si falla, no lo prende y muestra el error) | `$PY $H/reloop.py open` (`start` lo prende sin abrir el navegador) |
+| Compilar Reloop después de editar `reloop/web` sin apagarlo (solo lo que cambió, el servidor al final) | `$PY $H/reloop.py build` |
+| Trabajar en la app de React de Reloop con recarga en vivo (Vite con HMR y el servidor de Reloop en el mismo proceso, en un puerto propio y con sus propios datos de prueba en `reloop/dev-data`; abre el navegador) | `$PY $H/reloop.py dev` (corre `bun run dev` de `reloop/`; `--no-browser` para no abrirlo; Ctrl+C lo apaga) |
+| Probar un cambio de Reloop aparte: copia, compilar después de editar, pasar a Reloop real | `$PY $H/reloop.py sandbox start` · `sandbox build` · `sandbox deploy --yes` · `sandbox stop` |
+| Apagar Reloop | `$PY $H/reloop.py stop` |
+| Subir una versión a Reloop para revisar | `$PY $H/reloop.py upload "<video>" --title "…" --folder Reels --skill reel --transcript "<video>.words.json"` |
+| Ver qué hay en Reloop | `$PY $H/reloop.py list` |
+| Leer el feedback de un video | `$PY $H/reloop.py feedback <id> "<carpeta>"` (`--all` suma los resueltos) → `feedback.md` + una imagen por comentario |
+| Sumar a Reloop una skill que creó la persona (y verla en la lista) | `$PY $H/reloop.py skills add <carpeta-de-la-skill> "Nombre"` · `skills` · `skills remove <carpeta>` (skill `feedback-reloop`). La lista queda en `~/ekia/reloop/data/custom-skills.json` y no se toca al actualizar |
+| Contestar y cerrar un comentario | `$PY $H/reloop.py reply <id> <id_comentario> "…"` y `$PY $H/reloop.py resolve <id> <id_comentario>` |
+| Papelera y copias de seguridad | `$PY $H/reloop.py trash` · `restore <id>` · `backup list` · `backup create` · `backup restore <copia> [--key m/<id>.json]` |
+| Pasar los datos al formato nuevo (lo hace solo al prender Reloop) o volver al respaldo de antes | `$PY $H/reloop.py migrate` · `migrate --restore <before-schema-2-…>` (con Reloop apagado) |
 | Carruseles e historias: elegir fondos y dibujar las placas | `$PY $H/slides.py frames "<video>" --output "<carpeta>"` y `build config.json` (skill `carruseles-e-historias`) |
-| El Estudio de Felia (historias y carruseles que se revisan placa por placa) | `$PY $H/studio.py new config.json --title "…"` · `show <id>` · `version <id> config.json --change "…"` · `download <id>` · `backgrounds` |
+| El Estudio de Reloop (historias y carruseles que se revisan placa por placa) | `$PY $H/studio.py new config.json --title "…"` · `show <id>` · `version <id> config.json --change "…"` · `download <id>` · `backgrounds` |
 | Plan de muchos videos de un crudo | `$PY $H/scale.py upload plan.json` y `assemble …` (skill `contenido-a-escala`) |
 | El armador: de tus versiones (una por gancho) a una ficha de piezas | `$PY $H/scale.py sheet <id A> <id B> … --id <proyecto> --name "…"` · `show <proyecto>` · `request <proyecto> H2,C1,CTA1` (skill `contenido-a-escala`) |
-| El render automático que hace los pedidos de «Renderizar con Claude» | `$PY $H/scale.py helper start` · `status` · `stop` · `once` (arranca solo con Felia) |
+| El render automático que hace los pedidos de «Renderizar con Claude» | `$PY $H/scale.py helper start` · `status` · `stop` · `once` (arranca solo con Reloop) |
 | Los pedidos de «Espera a Claude» (notas, escenas nuevas, partes de otro contenido, un estilo) | `$PY $H/scale.py queue` · `job <tablero> <id>` · `cut <tablero> <id> <N> --output x.mp4` · `make <tablero> <id> --piece N=archivo.mp4` · `claim <tablero> <id> --chat … --name …` · con estilo: `join … --output base.mp4` y `make … --video final.mp4` |
 | Proyectos nuevos de la página (+ Nuevo proyecto, una carpeta, «Editar a escala» en Guiones) | `$PY $H/scale.py projects` · `download <id> [archivo]` · `trimmed <tablero> piezas.json` (la mejor toma de cada parte, en orden: la ficha) (skill `contenido-a-escala`) |
-| «Claude atento» solo con el switch (Windows, Mac y Linux): arranca con Felia (lo lanza `felia.py`), queda de fondo sin ventana y abre Claude cuando hace falta; deja una nota por trabajo en «Lo que hizo Claude atento» (en la carpeta de trabajo) y avisa una vez por tanda. Para la persona nunca es «ayudante» | `$PY $H/watcher.py status` · `authorize` (una vez) · `install --kit --folder "<carpeta>"` (una vez) · `uninstall` |
-| Esperar a que un video pase a «Hacer de nuevo» (trabajar con los botones de Felia) | `$PY $H/felia.py wait redo`, en segundo plano (skill `feedback-felia`). Estados: `review`, `redo`, `approved`, `rejected` |
+| «Claude atento» solo con el switch (Windows, Mac y Linux): arranca con Reloop (lo lanza `reloop.py`), queda de fondo sin ventana y abre Claude cuando hace falta; deja una nota por trabajo en «Lo que hizo Claude atento» (en la carpeta de trabajo) y avisa una vez por tanda. Para la persona nunca es «ayudante» | `$PY $H/watcher.py status` · `authorize` (una vez) · `install --kit --folder "<carpeta>"` (una vez) · `uninstall` |
+| Esperar a que un video pase a «Hacer de nuevo» (trabajar con los botones de Reloop) | `$PY $H/reloop.py wait redo`, en segundo plano (skill `feedback-reloop`). Estados: `review`, `redo`, `approved`, `rejected` |
 | Guiones para grabar (página Guiones), ritmo de habla y estilo de un video | `$PY $H/preproduction.py save guion.json`, `hook`, `pace`, `style "<video>"` (skill `preproduccion`) |
-| Felia en el celu (misma wifi, con código) | `$PY $H/felia.py phone start` · `phone stop` · `phone status` (skill `ayuda`) |
+| Reloop en el celu (misma wifi, con código) | `$PY $H/reloop.py phone start` · `phone stop` · `phone status` (skill `ayuda`) |
 | ¿Hay una versión nueva del kit? / instalarla | `$PY $H/update.py check` · `install --folder "<carpeta>"` · `postpone` |
 | Podcast en Premiere (leer secuencias, corregir sincronía) | ver `podcast/README.md` |
 
@@ -53,7 +53,7 @@ Los comandos, subcomandos y flags están en inglés; cada uno tiene su ayuda en 
 - Fuentes (Poppins, Plus Jakarta Sans y Apfel Grotezk, licencia libre OFL): `~/ekia/fonts/`.
 - Glosario de la transcripción: `~/ekia/tools/glossary.txt` (formato `mal | variante => bien`).
 - El modelo de transcripción: `~/ekia/model/`.
-- Felia corre en `http://127.0.0.1:8795`. Los videos y los guiones quedan en `~/ekia/felia/data/` (esquema 2, `schema.json`); las copias de seguridad, en `~/ekia/felia/backups/`.
-- Las fuentes de Felia están en `~/ekia/felia/web/` (páginas `.html`, TypeScript en `web/src/`, el servidor Hono en `web/src/server/` y lo estático en `web/public/`). Vite las compila a `~/ekia/felia/dist/`, que es lo que sirve wrangler: nunca edites `dist/`. Las dependencias se instalan con el Bun del kit (`~/ekia/bun/bun.exe` en Windows, `~/ekia/bun/bin/bun` en Mac y Linux), nunca con npm, pnpm ni Yarn: `cd ~/ekia/felia && ../bun/bun.exe install --frozen-lockfile` (versiones exactas, `bun.lock` va a git). Con `~/ekia/node` y `~/ekia/bun` primero en el `PATH`: `bun run build`, `bun lint` (oxlint), `bun check` (tipos), `bun fmt` (o `bun run fmt:check` para solo revisar) y `bun run test` (Vitest, no `bun test`). Vite y wrangler corren con el Node del kit.
-- Felia en el celu: la puerta (`phone.py`) escucha en el puerto 8796 de la wifi y pide el código; Felia sigue solo en 127.0.0.1.
+- Reloop corre en `http://127.0.0.1:8795`. Los videos y los guiones quedan en `~/ekia/reloop/data/` (esquema 2, `schema.json`); las copias de seguridad, en `~/ekia/reloop/backups/`.
+- Las fuentes de Reloop están en `~/ekia/reloop/web/` (páginas `.html`, TypeScript en `web/src/`, el servidor Hono en `web/src/server/` y lo estático en `web/public/`). Vite las compila a `~/ekia/reloop/dist/`, que es lo que sirve wrangler: nunca edites `dist/`. Las dependencias se instalan con el Bun del kit (`~/ekia/bun/bun.exe` en Windows, `~/ekia/bun/bin/bun` en Mac y Linux), nunca con npm, pnpm ni Yarn: `cd ~/ekia/reloop && ../bun/bun.exe install --frozen-lockfile` (versiones exactas, `bun.lock` va a git). Con `~/ekia/node` y `~/ekia/bun` primero en el `PATH`: `bun run build`, `bun lint` (oxlint), `bun check` (tipos), `bun fmt` (o `bun run fmt:check` para solo revisar) y `bun run test` (Vitest, no `bun test`). Vite y wrangler corren con el Node del kit.
+- Reloop en el celu: la puerta (`phone.py`) escucha en el puerto 8796 de la wifi y pide el código; Reloop sigue solo en 127.0.0.1.
 - Abrir una carpeta para la persona: `open "<carpeta>"` en Mac, `explorer "<carpeta>"` en Windows, `xdg-open "<carpeta>"` en Linux.

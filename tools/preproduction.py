@@ -1,10 +1,10 @@
-"""Preproducción: de tu idea a un guion para grabar, a tu ritmo de habla. Lo escribe Claude en el chat; Felia lo muestra.
+"""Preproducción: de tu idea a un guion para grabar, a tu ritmo de habla. Lo escribe Claude en el chat; Reloop lo muestra.
 
   python preproduction.py pace [VIDEO o .words.json …]
-      Mide tu ritmo de habla (palabras por segundo) y lo guarda en Felia. Sin archivos, usa tus últimos videos
+      Mide tu ritmo de habla (palabras por segundo) y lo guarda en Reloop. Sin archivos, usa tus últimos videos
       editados (los .words.json de «3 Editados»). Con un video, lo transcribe en tu compu y mide ese.
   python preproduction.py save guion.json [--id <id>] [--open]
-      Revisa el guion, lo guarda en Felia y dice cuánto dura a tu ritmo. Con --id reemplaza ese guion.
+      Revisa el guion, lo guarda en Reloop y dice cuánto dura a tu ritmo. Con --id reemplaza ese guion.
   python preproduction.py list
       Tus guiones, tus estilos y tu ritmo.
   python preproduction.py show <id>
@@ -21,7 +21,7 @@
   python preproduction.py recorded <id>
       Lo marca como grabado (también se marca desde la página).
   python preproduction.py open [<id>]
-      Abre Preproducción en Felia (en ese guion).
+      Abre Preproducción en Reloop (en ese guion).
   python preproduction.py delete <id> --confirm
 
 guion.json (lo escribe Claude). Desde la v2.5 es el guion simple de la página Guiones: el gancho y las líneas.
@@ -43,7 +43,7 @@ cámara», con una simulación en 3D de cada toma.
   "gancho": {"dice": "…", "tomas": [ … ]}                         (el gancho suele tener de 2 a 4 tomas)
   "ganchos_extra": [{"dice": "…", "tomas": [ … ]}, "…"]
   "lineas": [{"texto": "…", "tomas": [ … ]}, "una línea sin tomas", …]   (una línea suele tener 1)
-  "cierre": {"texto": "¿…?", "tomas": [ … ]}                      (Felia lo guarda como «cierre» y «cierre_tomas»)
+  "cierre": {"texto": "¿…?", "tomas": [ … ]}                      (Reloop lo guarda como «cierre» y «cierre_tomas»)
 Cada toma (hasta 6 por línea; los campos que faltan los completa el visor, no se guardan):
   {"dice": "el fragmento de la línea que va en esta toma (si falta, la línea entera)",
    "plano": "general | medio | medio_corto | primer_plano | detalle | pantalla",
@@ -76,7 +76,7 @@ Se sigue aceptando el formato anterior (v2.2 a v2.4), con 3 ganchos y partes:
 import argparse, json, os, re, statistics, subprocess, sys, tempfile, time, webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ff, felia
+import ff, reloop
 
 DATA_DIR = os.path.join(ff.KIT_DIR, "preproduction")
 STYLES_DIR = os.path.join(DATA_DIR, "styles")
@@ -86,7 +86,7 @@ SHAPES = {"pasos": "Lista de pasos", "caso": "Caso real", "error": "Error común
 PART_FORMATS = ("cara", "grafcara", "placa", "grafico", "iphone")
 CLOSING_MIN_WORDS, CLOSING_MAX_WORDS = 6, 25   # words in the closing question (28/11/2026)
 # How to record each line («tomas», 30/11/2026): the values of each field, the same lists the server accepts
-# (felia/web/src/server/storage/shots.ts) and the camera viewer of the page knows how to show.
+# (reloop/web/src/server/storage/shots.ts) and the camera viewer of the page knows how to show.
 SHOT_VALUES = {
     "plano": ("general", "medio", "medio_corto", "primer_plano", "detalle", "pantalla"),
     "angulo": ("frontal", "tres_cuartos", "perfil", "picado", "contrapicado", "cenital", "sobre_hombro"),
@@ -127,7 +127,7 @@ def new_id():
 def free_id():
     """A new id no other script uses: with the time down to the second, two saves in the same second overwrote each other (28/11/2026)."""
     base = new_id()
-    used = {g.get("id") for g in felia.request("GET", "/api/preproduction").get("guiones") or []}
+    used = {g.get("id") for g in reloop.request("GET", "/api/preproduction").get("guiones") or []}
     gid, n = base, 2
     while gid in used:
         gid, n = f"{base}-{n}", n + 1
@@ -135,7 +135,7 @@ def free_id():
 
 
 def link(gid=None):
-    return f"{felia.BASE}/preproduction" + (f"#/g/{gid}" if gid else "")
+    return f"{reloop.BASE}/preproduction" + (f"#/g/{gid}" if gid else "")
 
 
 def read_json(path):
@@ -209,14 +209,14 @@ def measure_pace(files):
     if not 1.2 <= v <= 5:
         sys.exit(f"Me dio {decimal_comma(v, 2)} palabras por segundo, que no parece alguien hablando. ¿Es un video con voz?")
     source = f"medido en {len(measured)} video{'s' if len(measured) > 1 else ''} tuyo{'s' if len(measured) > 1 else ''}"
-    felia.ensure_running()
-    felia.request("PUT", "/api/preproduction/pace", {"valor": round(v, 2), "fuente": source})
+    reloop.ensure_running()
+    reloop.request("PUT", "/api/preproduction/pace", {"valor": round(v, 2), "fuente": source})
     print(f"✔ Tu ritmo: {decimal_comma(v, 2)} palabras por segundo ({source}). Un guion de 30 s tiene unas {round(30 * v)} palabras; uno de 60 s, unas {round(60 * v)}.")
 
 
 def saved_pace():
     try:
-        r = felia.request("GET", "/api/preproduction").get("ritmo")
+        r = reloop.request("GET", "/api/preproduction").get("ritmo")
         return (r["valor"], r.get("fuente") or "") if r and r.get("valor") else (AVERAGE_PACE, "")
     except SystemExit:
         return AVERAGE_PACE, ""
@@ -239,7 +239,7 @@ def with_shots(entry, shots):
 
 
 def simple_to_full(g):
-    """Turns the simple script (hook + lines) into the shape Felia stores (one chosen hook + parts), as the page does.
+    """Turns the simple script (hook + lines) into the shape Reloop stores (one chosen hook + parts), as the page does.
     Each line, hook and the final question may come as an object with its `tomas` (how to record it)."""
     if isinstance(g.get("gancho"), (str, dict)) and isinstance(g.get("lineas"), list):
         g = dict(g)
@@ -405,14 +405,14 @@ def save(path, gid=None, open_browser=False):
         sys.exit("✗ No lo guardé: " + "; ".join(errors) + ".")
     if gid and not ID_PATTERN.fullmatch(gid):
         sys.exit("El id tiene que ser como 20261108-153000")
-    felia.ensure_running()
+    reloop.ensure_running()
     v, source = saved_pace()
     suggested = next((x for x in g["ganchos"] if x.get("sugerido")), g["ganchos"][0])
     total = word_count(suggested.get("dice")) + sum(word_count(p.get("texto")) for p in g["partes"]) + word_count(g.get("cierre"))
     duration, requested_seconds = total / v, float(g.get("segundos") or 0)
     g["ritmo"] = round(v, 2)
     gid = gid or free_id()
-    d = felia.request("PUT", f"/api/preproduction/scripts/{gid}", g)
+    d = reloop.request("PUT", f"/api/preproduction/scripts/{gid}", g)
     print(f"✔ Guion guardado: «{re.sub('<[^>]+>', '', d['titulo'])}» · {total} palabras ≈ {mmss(duration)} a tu ritmo "
           f"({decimal_comma(v, 2)} palabras por segundo{', ' + source if source else ', el promedio: todavía no lo medimos'})"
           + (f" · pediste {round(requested_seconds)} s" if requested_seconds else ""))
@@ -429,8 +429,8 @@ def save(path, gid=None, open_browser=False):
 
 
 def list_all():
-    felia.ensure_running()
-    d = felia.request("GET", "/api/preproduction")
+    reloop.ensure_running()
+    d = reloop.request("GET", "/api/preproduction")
     r = d.get("ritmo")
     print(f"Tu ritmo: {decimal_comma(r['valor'], 2)} palabras por segundo ({r.get('fuente')})" if r else
           f"Tu ritmo: sin medir (se usa {decimal_comma(AVERAGE_PACE)}, el promedio)")
@@ -444,8 +444,8 @@ def list_all():
 
 
 def show(gid):
-    felia.ensure_running()
-    g = felia.request("GET", f"/api/preproduction/scripts/{gid}")
+    reloop.ensure_running()
+    g = reloop.request("GET", f"/api/preproduction/scripts/{gid}")
     strip_tags = lambda t: re.sub(r"<[^>]+>", "", (t or "").replace("<br>", " / "))
     chosen_hook = g["ganchos"][g.get("elegido", 0)]
     print(f"# {strip_tags(g['titulo'])}  ({g['estado']}, {g['segundos']} s, estilo {g['estilo'].get('nombre')}, forma {SHAPES.get(g.get('forma'), g.get('forma'))})")
@@ -473,13 +473,13 @@ def show(gid):
 
 
 def add_hook(gid, says, card, angle):
-    felia.ensure_running()
-    g = felia.request("GET", f"/api/preproduction/scripts/{gid}")
+    reloop.ensure_running()
+    g = reloop.request("GET", f"/api/preproduction/scripts/{gid}")
     vs = [v for v in g.get("variantes") or [] if v.get("dice")]
     if len(vs) >= 2:
         sys.exit("Ya tiene 3 ganchos: con eso alcanza para Trial Reels (van los 3 y el que más enganche pasa al perfil).")
     vs.append({"dice": says, "placa": card, "angulo": angle})
-    felia.request("POST", f"/api/preproduction/scripts/{gid}", {"variantes": vs})
+    reloop.request("POST", f"/api/preproduction/scripts/{gid}", {"variantes": vs})
     print(f"✔ Gancho extra {len(vs) + 1} guardado en «{re.sub('<[^>]+>', '', g['titulo'])}» → {link(gid)}")
 
 
@@ -507,7 +507,7 @@ def measure_style(video):
     if len(words) < 8:
         sys.exit("En este video casi no se escucha a nadie hablando: para copiar un estilo de guion hace falta un video con voz.")
     shots = len(shot_changes(video)) + 1
-    phrases = [{"de": round(s["s"], 1), "a": round(s["e"], 1), "texto": s["t"]} for s in felia.segments(words)]
+    phrases = [{"de": round(s["s"], 1), "a": round(s["e"], 1), "texto": s["t"]} for s in reloop.segments(words)]
     eid = new_id()
     data = {"id": eid, "archivo": os.path.basename(video), "segundos": round(dur), "planos": shots, "cambio": round(dur / shots, 1),
              "palabras": len(words), "ritmo_ref": round(pace_of(words) or 0, 2), "transcripcion": " ".join(w["word"] for w in words)[:8000],
@@ -535,22 +535,22 @@ def save_style(eid, path):
             e[k] = measured_style[k]
     if not e.get("nombre") or not e.get("estructura"):
         sys.exit("Al estilo le falta «nombre» o «estructura».")
-    felia.ensure_running()
-    d = felia.request("PUT", f"/api/preproduction/styles/{eid}", e)
+    reloop.ensure_running()
+    d = reloop.request("PUT", f"/api/preproduction/styles/{eid}", e)
     print(f"✔ Estilo «{d['nombre']}» guardado ({d.get('segundos')} s, cambia cada {decimal_comma(d.get('cambio') or 0)} s). Ya se puede usar en un guion → {link()}")
 
 
 def show_style(eid):
-    felia.ensure_running()
-    print(json.dumps(felia.request("GET", f"/api/preproduction/styles/{eid}"), ensure_ascii=False, indent=1))
+    reloop.ensure_running()
+    print(json.dumps(reloop.request("GET", f"/api/preproduction/styles/{eid}"), ensure_ascii=False, indent=1))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(prog="preproduction.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMANDO")
     s = commands.add_parser("pace", help="mide tu ritmo de habla"); s.add_argument("files", nargs="*")
-    s = commands.add_parser("save", help="revisa y guarda un guion en Felia")
-    s.add_argument("file"); s.add_argument("--id"); s.add_argument("--open", action="store_true", help="abrirlo en Felia")
+    s = commands.add_parser("save", help="revisa y guarda un guion en Reloop")
+    s.add_argument("file"); s.add_argument("--id"); s.add_argument("--open", action="store_true", help="abrirlo en Reloop")
     commands.add_parser("list", help="tus guiones, estilos y ritmo")
     s = commands.add_parser("show", help="un guion completo"); s.add_argument("id")
     s = commands.add_parser("hook", help="suma un gancho extra")
@@ -559,7 +559,7 @@ if __name__ == "__main__":
     s = commands.add_parser("save-style", help="guarda el estilo que escribió Claude"); s.add_argument("id"); s.add_argument("file")
     s = commands.add_parser("show-style", help="un estilo guardado"); s.add_argument("id")
     s = commands.add_parser("recorded", help="marca un guion como grabado"); s.add_argument("id")
-    s = commands.add_parser("open", help="abre Guiones en Felia"); s.add_argument("id", nargs="?")
+    s = commands.add_parser("open", help="abre Guiones en Reloop"); s.add_argument("id", nargs="?")
     s = commands.add_parser("delete", help="borra un guion"); s.add_argument("id")
     s.add_argument("--confirm", action="store_true", required=True, help="hace falta para borrar")
     a = parser.parse_args()
@@ -580,14 +580,14 @@ if __name__ == "__main__":
     elif a.command == "show-style":
         show_style(a.id)
     elif a.command == "recorded":
-        felia.ensure_running()
-        g = felia.request("POST", f"/api/preproduction/scripts/{a.id}", {"estado": "grabado"})
+        reloop.ensure_running()
+        g = reloop.request("POST", f"/api/preproduction/scripts/{a.id}", {"estado": "grabado"})
         print(f"✔ «{re.sub('<[^>]+>', '', g['titulo'])}» quedó como grabado")
     elif a.command == "open":
-        felia.ensure_running()
+        reloop.ensure_running()
         webbrowser.open(link(a.id))
         print(f"✔ {link(a.id)}")
     elif a.command == "delete":
-        felia.ensure_running()
-        felia.request("DELETE", f"/api/preproduction/scripts/{a.id}")
+        reloop.ensure_running()
+        reloop.request("DELETE", f"/api/preproduction/scripts/{a.id}")
         print("✔ Guion borrado")

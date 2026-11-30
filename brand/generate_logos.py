@@ -1,6 +1,6 @@
-"""Generates Felia's brand from a single place: light and dark logos, the symbol alone, the app icon and the PNGs.
+"""Generates Reloop's brand from a single place: light and dark logos, the symbol alone, the app icon and the PNGs.
 
-The word is drawn with Shrikhand (Felia's title typeface) converted to outlines, so it looks the same on GitHub, in an
+The word is drawn with Shrikhand (Reloop's title typeface) converted to outlines, so it looks the same on GitHub, in an
 <img> or on a computer without the font. The symbol is an ∞ made of true circle arcs: the dark half is the person, the
 violet half is the AI, and the violet one goes over at the crossing with a gap that keeps the loop readable.
 
@@ -23,7 +23,7 @@ for _stream in (sys.stdout, sys.stderr):   # the Windows console is not always U
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONT_FILE = os.path.join(ROOT_DIR, "fonts", "Shrikhand-Regular.ttf")
 BRAND_OUTPUT_DIR = os.path.join(ROOT_DIR, "brand")
-APP_OUTPUT_DIR = os.path.join(ROOT_DIR, "felia", "web", "public")   # Felia's static files (Vite copies them as is into felia/dist)
+APP_OUTPUT_DIR = os.path.join(ROOT_DIR, "reloop", "web", "public")   # Reloop's static files (Vite copies them as is into reloop/dist)
 
 # ---- identity (the same inks as ekia) ----
 INK = "#151412"
@@ -31,7 +31,7 @@ PAPER = "#f7f5f0"
 VIOLET = "#8574ed"
 
 # ---- word ----
-BLACK_WORD_PART, VIOLET_WORD_PART = "fel", "ia"
+BLACK_WORD_PART, VIOLET_WORD_PART = "re", "loop"   # «loop» in violet: the part the symbol draws
 WEIGHT = None                     # Shrikhand has a single weight; with a variable font, put the number here (for example 600)
 SIZE = 64
 LETTER_SPACING = 0                   # between letters, in SVG units (like letter-spacing)
@@ -195,16 +195,16 @@ def logo_svg(dark_color, black, violet, metrics, width_px=None):
     box = (x0 - MARGIN, top - MARGIN, right - x0 + 2 * MARGIN, bottom - top + 2 * MARGIN)
     # width and height together: with only the width, an SVG embedded in a page is 150 px tall and gets cropped at the bottom
     size_attributes = f' width="{width_px}" height="{width_px * box[3] / box[2]:.0f}"' if width_px else ""
-    prefix = "felia-claro" if dark_color == INK else "felia-oscuro"
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{box[0]:.1f} {box[1]:.1f} {box[2]:.1f} {box[3]:.1f}"{size_attributes} role="img" aria-label="felia">'
-            f"<title>felia</title>{symbol_svg(dark_color, stroke, prefix)}"
+    prefix = "reloop-claro" if dark_color == INK else "reloop-oscuro"
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{box[0]:.1f} {box[1]:.1f} {box[2]:.1f} {box[3]:.1f}"{size_attributes} role="img" aria-label="reloop">'
+            f"<title>reloop</title>{symbol_svg(dark_color, stroke, prefix)}"
             f'<g transform="translate({word_start:.2f} {base:.2f})"><path fill="{dark_color}" d="{black}"/><path fill="{VIOLET}" d="{violet}"/></g></svg>\n')
 
 
 def symbol_only_svg(dark_color, stroke):
     x0, y0, x1, y1 = symbol_box(stroke)
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x0 - MARGIN:.1f} {y0 - MARGIN:.1f} {x1 - x0 + 2 * MARGIN:.1f} {y1 - y0 + 2 * MARGIN:.1f}" role="img" aria-label="felia">'
-            f"<title>felia</title>{symbol_svg(dark_color, stroke, 'felia-simbolo')}</svg>\n")
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x0 - MARGIN:.1f} {y0 - MARGIN:.1f} {x1 - x0 + 2 * MARGIN:.1f} {y1 - y0 + 2 * MARGIN:.1f}" role="img" aria-label="reloop">'
+            f"<title>reloop</title>{symbol_svg(dark_color, stroke, 'reloop-simbolo')}</svg>\n")
 
 
 def icon_svg(stroke):
@@ -215,7 +215,7 @@ def icon_svg(stroke):
     dx = side_length / 2 - (x0 + x1) / 2 * scale
     dy = side_length / 2 - (CENTER_Y) * scale
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="{INK}"/>'
-            f'<g transform="translate({dx:.2f} {dy:.2f}) scale({scale:.4f})">{symbol_svg(PAPER, stroke * 1.15, "felia-icono")}</g></svg>\n')
+            f'<g transform="translate({dx:.2f} {dy:.2f}) scale({scale:.4f})">{symbol_svg(PAPER, stroke * 1.15, "reloop-icono")}</g></svg>\n')
 
 
 def icon_png(stroke, side_length, rounded, path, fill_ratio=0.70):
@@ -268,14 +268,14 @@ def main():
     black, violet, metrics = word_outlines()
     stroke = metrics["stroke"]
     print(f"{os.path.basename(FONT_FILE)} a {SIZE}: trazo {stroke:.1f}, x {metrics['x_height']:.1f}, palabra {metrics['right'] - metrics['left']:.1f}")
-    write_file(os.path.join(BRAND_OUTPUT_DIR, "felia-logo-light.svg"), logo_svg(INK, black, violet, metrics, width_px=360))
-    write_file(os.path.join(BRAND_OUTPUT_DIR, "felia-logo-dark.svg"), logo_svg(PAPER, black, violet, metrics, width_px=360))
-    write_file(os.path.join(BRAND_OUTPUT_DIR, "felia-simbolo.svg"), symbol_only_svg(INK, stroke))
+    write_file(os.path.join(BRAND_OUTPUT_DIR, "reloop-logo-light.svg"), logo_svg(INK, black, violet, metrics, width_px=360))
+    write_file(os.path.join(BRAND_OUTPUT_DIR, "reloop-logo-dark.svg"), logo_svg(PAPER, black, violet, metrics, width_px=360))
+    write_file(os.path.join(BRAND_OUTPUT_DIR, "reloop-simbolo.svg"), symbol_only_svg(INK, stroke))
     write_file(os.path.join(APP_OUTPUT_DIR, "logo.svg"), logo_svg(INK, black, violet, metrics))
     write_file(os.path.join(APP_OUTPUT_DIR, "icon.svg"), icon_svg(stroke))
     for side_length, rounded, name, fill_ratio in ((180, False, "lite-180.png", 0.70), (192, True, "lite-192.png", 0.70), (512, False, "lite-512.png", 0.60)):
         icon_png(stroke, side_length, rounded, os.path.join(APP_OUTPUT_DIR, name), fill_ratio)   # the 512 one is «maskable»: the drawing fits in the safe zone
-        print(f"  ✔ felia/web/public/{name}")
+        print(f"  ✔ reloop/web/public/{name}")
 
 
 if __name__ == "__main__":

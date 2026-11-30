@@ -1,6 +1,6 @@
 """The kit's commands and flags are in English and the old Spanish names no longer exist (no aliases).
 
-The skills, Slate's hooks and Felia's texts call these commands by name: if one is renamed, they have to change with it.
+The skills, Slate's hooks and Reloop's texts call these commands by name: if one is renamed, they have to change with it.
 Run with the kit's Python, from tools/: ../python/Scripts/python.exe -m pytest
 """
 import os
@@ -12,7 +12,7 @@ TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # script → (subcommands its help lists, an old command line that must fail)
 COMMANDS = {
-    "felia.py": (["open", "start", "build", "stop", "upload", "list", "feedback", "reply", "resolve", "wait", "skills", "phone",
+    "reloop.py": (["open", "start", "build", "stop", "upload", "list", "feedback", "reply", "resolve", "wait", "skills", "phone",
                   "trash", "restore", "backup", "migrate", "sandbox"], ["abrir"]),
     "scale.py": (["upload", "assemble", "delete", "sheet", "helper", "show", "request", "render", "queue", "job", "cut", "make",
                   "claim", "join", "projects", "trimmed", "download"], ["hacer", "tablero", "1"]),
@@ -27,7 +27,7 @@ COMMANDS = {
 
 
 def run_tool(script, *args):
-    """Runs a kit script with the kit's Python, without touching Felia; returns (exit code, stdout + stderr)."""
+    """Runs a kit script with the kit's Python, without touching Reloop; returns (exit code, stdout + stderr)."""
     result = subprocess.run([sys.executable, os.path.join(TOOLS_DIR, script), *args], capture_output=True, text=True,
                             encoding="utf-8", errors="replace", cwd=TOOLS_DIR, timeout=60)
     return result.returncode, result.stdout + result.stderr
@@ -51,24 +51,24 @@ class CommandNamesTests(unittest.TestCase):
                 self.assertIn("invalid choice", output)
 
     def test_the_chat_listener_is_gone(self):
-        """«Claude atento» is the kit's watcher.py (launched with Felia): the chat listener «scale.py watch» no longer exists."""
+        """«Claude atento» is the kit's watcher.py (launched with Reloop): the chat listener «scale.py watch» no longer exists."""
         code, output = run_tool("scale.py", "watch")
-        self.assertEqual(code, 2, f"ERROR: «scale.py watch» todavía existe. POR QUÉ: Claude atento lo lanza felia.py "
+        self.assertEqual(code, 2, f"ERROR: «scale.py watch» todavía existe. POR QUÉ: Claude atento lo lanza reloop.py "
                                   f"(watcher.py), sin un chat abierto. CÓMO: borrá el subcomando watch de tools/scale.py. {output}")
         self.assertIn("invalid choice", output)
 
     def test_the_old_spanish_flags_fail(self):
         for script, args in (("transcribe.py", ["--salida", "x", "video.mp4"]),
-                             ("felia.py", ["upload", "video.mp4", "--titulo", "Reel"]),
-                             ("felia.py", ["feedback", "abc1234567", "--todos"])):
+                             ("reloop.py", ["upload", "video.mp4", "--titulo", "Reel"]),
+                             ("reloop.py", ["feedback", "abc1234567", "--todos"])):
             with self.subTest(script=script, args=args):
                 code, output = run_tool(script, *args)
                 self.assertEqual(code, 2, output)
 
     def test_upload_reads_the_english_flags(self):
         sys.path.insert(0, TOOLS_DIR)
-        import felia
-        options = felia.build_parser().parse_args(["upload", "video.mp4", "--title", "Reel 1", "--folder", "Reels", "--status", "review",
+        import reloop
+        options = reloop.build_parser().parse_args(["upload", "video.mp4", "--title", "Reel 1", "--folder", "Reels", "--status", "review",
                                                    "--skill", "reel", "--transcript", "video.words.json", "--code", "tienda_v1"])
         self.assertEqual((options.video, options.title, options.folder, options.status, options.skill, options.transcript, options.code),
                          ("video.mp4", "Reel 1", "Reels", "review", "reel", "video.words.json", "tienda_v1"))

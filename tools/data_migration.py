@@ -1,20 +1,20 @@
-"""Felia's saved data, moved once to the English names (schema 2, 29/11/2026).
+"""Reloop's saved data, moved once to the English names (schema 2, 29/11/2026).
 
-Until schema 1 the data had Spanish or old names: the `felia/datos` folder with the `doom-videos` store, `felia/respaldos`,
+Until schema 1 the data had Spanish or old names: the `reloop/datos` folder with the `doom-videos` store, `reloop/respaldos`,
 `celu.json`, keys like `p/g/<id>.json` or `papelera/…`, and values like the status «hacer de nuevo». Schema 2 renames all of
 that (the tables of NEW NAMES below). There is no compatibility layer: the code only knows the new names, and this
-migration runs once, before Felia starts (felia.py start/open) or with `python felia.py migrate`.
+migration runs once, before Reloop starts (reloop.py start/open) or with `python reloop.py migrate`.
 
   1. Checks everything it is going to rewrite (a JSON that does not parse stops it before touching anything).
-  2. Makes a full backup of what it rewrites in felia/backups/before-schema-2-<date>/ (the old `datos` folder whole, the
+  2. Makes a full backup of what it rewrites in reloop/backups/before-schema-2-<date>/ (the old `datos` folder whole, the
      daily backups, celu.json and .dev.vars). If the backup cannot be made, it stops without touching anything.
-  3. Writes a journal (felia/schema-migration.json) and does each step; every step can run again (a run cut halfway
+  3. Writes a journal (reloop/schema-migration.json) and does each step; every step can run again (a run cut halfway
      finishes the next time, with the same backup).
-  4. Marks the data with felia/data/schema.json = {"version": 2}. With that mark it never runs again.
+  4. Marks the data with reloop/data/schema.json = {"version": 2}. With that mark it never runs again.
 
-The store is Felia's local R2 (miniflare): an sqlite index per bucket (key → blob file) and a folder of blobs. The
+The store is Reloop's local R2 (miniflare): an sqlite index per bucket (key → blob file) and a folder of blobs. The
 migration changes the index rows (key, blob, size, etag, custom metadata) in one transaction and writes the rewritten
-JSON as new blob files, while Felia is off. The index file name is derived from the bucket name the way workerd names a
+JSON as new blob files, while Reloop is off. The index file name is derived from the bucket name the way workerd names a
 Durable Object (bucket_index_name), so renaming the bucket is renaming the blob folder and the index files.
 """
 import contextlib
@@ -33,11 +33,11 @@ BUCKET = "videos"
 LEGACY_BUCKET = "doom-videos"
 DATA_FOLDER, LEGACY_DATA_FOLDER = "data", "datos"
 BACKUPS_FOLDER, LEGACY_BACKUPS_FOLDER = "backups", "respaldos"
-SCHEMA_FILE = "schema.json"                 # in felia/data
-JOURNAL_FILE = "schema-migration.json"      # in felia/, only while a migration is halfway
+SCHEMA_FILE = "schema.json"                 # in reloop/data
+JOURNAL_FILE = "schema-migration.json"      # in reloop/, only while a migration is halfway
 BACKUP_PREFIX = f"before-schema-{SCHEMA_VERSION}-"
 BACKUP_NAME_FORMAT = "%Y-%m-%d_%H%M%S"
-INDEX_FOLDER = "miniflare-R2BucketObject"   # where Felia's store keeps one sqlite index per bucket
+INDEX_FOLDER = "miniflare-R2BucketObject"   # where Reloop's store keeps one sqlite index per bucket
 INDEX_UNIQUE_KEY = b"miniflare-R2BucketObject"
 SQLITE_SUFFIXES = ("", "-wal", "-shm")
 
@@ -51,7 +51,7 @@ KEY_PREFIX_RENAMES = (
 )
 KEY_RENAMES = {"p/ritmo.json": "preproduction/pace.json", "p/mis-skills.json": "settings/custom-skills.json",
                "p/atento.json": "watch/state.json"}
-DROPPED_KEYS = {"i/resumen.json",            # the library summary: a cache, Felia rebuilds it (now index/library.json)
+DROPPED_KEYS = {"i/resumen.json",            # the library summary: a cache, Reloop rebuilds it (now index/library.json)
                 "p/ayudante-escala.json"}    # the automatic render's heartbeat: it writes it again every 15 s
 LEGACY_TRASH_PREFIX, TRASH_PREFIX = "papelera/", "trash/"
 CUSTOM_METADATA_RENAMES = {"oculto": "hidden", "borrado": "deletedAt"}
@@ -60,7 +60,7 @@ VIDEO_STATUSES = {"revisar": "review", "pendiente": "review", "hacer de nuevo": 
                   "rechazado": "rejected", "aprobado": "approved"}
 VERDICTS = {"bien": "good", "mal": "bad"}
 VIDEO_FIELDS = {"papelera": "trashedAt", "ajustes": "settings"}
-VIDEO_DROPPED_FIELDS = ("reactions", "rx")   # removed from Felia on 29/11/2026
+VIDEO_DROPPED_FIELDS = ("reactions", "rx")   # removed from Reloop on 29/11/2026
 
 WATCH_FIELDS = {"prendido": "enabled", "latido": "heartbeatAt", "arranca": "startingAt", "trabajando": "workingAt",
                 "cambios": "changes", "progreso": "progress", "rutas": "paths", "revelar": "reveals", "revelados": "revealed",
@@ -81,8 +81,9 @@ BACKUP_OBJECT_FIELDS = {"clave": "key", "tam": "size", "tipo": "type"}
 LEGACY_BACKUP_STAGING_SUFFIX = ".armando"
 
 PHONE_CONFIG_FIELDS = {"codigo": "code", "galleta": "session_token", "puerta": "door_key", "activo": "enabled"}
-FELIA_FILE_RENAMES = (("celu.log", "phone.log"), ("celu.pid", "phone.pid"), ("celu.html", "phone.html"),
-                      ("felia.log", "server.log"), ("felia.pid", "server.pid"))
+# The app folder's files in schema 1, when the app was still called Felia (felia.log and felia.pid are those names).
+APP_FILE_RENAMES = (("celu.log", "phone.log"), ("celu.pid", "phone.pid"), ("celu.html", "phone.html"),
+                    ("felia.log", "server.log"), ("felia.pid", "server.pid"))
 DEV_VARS_RENAMES = {"CELU_PUERTA": "PHONE_DOOR_KEY"}
 DATA_FILE_RENAMES = (("mis-skills.json", "custom-skills.json"),)
 KIT_FOLDER_RENAMES = (("preproduccion", "preproduction"), ("estudio", "studio"), ("escala", "scale"), ("respaldos", "backups"),
@@ -104,15 +105,15 @@ class MigrationError(Exception):
 class Paths:
     """Where the data of one kit lives (tests use a temporary kit)."""
 
-    def __init__(self, kit_dir, felia_dir=None):
+    def __init__(self, kit_dir, reloop_dir=None):
         self.kit_dir = kit_dir
-        self.felia_dir = felia_dir or os.path.join(kit_dir, "felia")
-        self.data_dir = os.path.join(self.felia_dir, DATA_FOLDER)
-        self.legacy_data_dir = os.path.join(self.felia_dir, LEGACY_DATA_FOLDER)
-        self.backups_dir = os.path.join(self.felia_dir, BACKUPS_FOLDER)
-        self.legacy_backups_dir = os.path.join(self.felia_dir, LEGACY_BACKUPS_FOLDER)
+        self.reloop_dir = reloop_dir or os.path.join(kit_dir, "reloop")
+        self.data_dir = os.path.join(self.reloop_dir, DATA_FOLDER)
+        self.legacy_data_dir = os.path.join(self.reloop_dir, LEGACY_DATA_FOLDER)
+        self.backups_dir = os.path.join(self.reloop_dir, BACKUPS_FOLDER)
+        self.legacy_backups_dir = os.path.join(self.reloop_dir, LEGACY_BACKUPS_FOLDER)
         self.schema_file = os.path.join(self.data_dir, SCHEMA_FILE)
-        self.journal_file = os.path.join(self.felia_dir, JOURNAL_FILE)
+        self.journal_file = os.path.join(self.reloop_dir, JOURNAL_FILE)
 
 
 class Result:
@@ -124,7 +125,7 @@ class Result:
 
 # ---------------------------------------------------------------- names and values (pure)
 def bucket_index_name(bucket):
-    """The index file of a bucket in Felia's store: workerd's id for the Durable Object named after the bucket.
+    """The index file of a bucket in Reloop's store: workerd's id for the Durable Object named after the bucket.
 
     id = HMAC(key, name)[:16] + HMAC(key, those 16 bytes)[:16], with key = SHA-256 of the class's unique key.
     """
@@ -215,9 +216,9 @@ def migrate_custom_metadata(custom):
     return {CUSTOM_METADATA_RENAMES.get(k, k): v for k, v in custom.items()}
 
 
-# ---------------------------------------------------------------- the store (Felia's local R2)
+# ---------------------------------------------------------------- the store (Reloop's local R2)
 class Store:
-    """One bucket of Felia's local store: `<r2>/<INDEX_FOLDER>/<index>.sqlite` (key → blob) and `<r2>/<bucket>/blobs/`."""
+    """One bucket of Reloop's local store: `<r2>/<INDEX_FOLDER>/<index>.sqlite` (key → blob) and `<r2>/<bucket>/blobs/`."""
 
     def __init__(self, data_dir, bucket):
         self.r2_dir = os.path.join(data_dir, "v3", "r2")
@@ -274,7 +275,7 @@ def plan_store(store):
 
 
 def new_blob_id():
-    """A blob file name like the ones Felia's store writes: 32 random bytes and the time in ms, in hex."""
+    """A blob file name like the ones Reloop's store writes: 32 random bytes and the time in ms, in hex."""
     return secrets.token_hex(32) + format(int(time.time() * 1000), "016x")
 
 
@@ -381,7 +382,7 @@ def move(old, new):
 
 
 def migrate_data_files(paths):
-    """felia/data: mis-skills.json → custom-skills.json ({value: name}; the old {value: {nombre}} becomes the name)."""
+    """reloop/data: mis-skills.json → custom-skills.json ({value: name}; the old {value: {nombre}} becomes the name)."""
     for old, new in DATA_FILE_RENAMES:
         old_path, new_path = os.path.join(paths.data_dir, old), os.path.join(paths.data_dir, new)
         if not os.path.exists(old_path):
@@ -433,7 +434,7 @@ def migrate_backup_folder(folder):
 
 
 def migrate_daily_backups(paths):
-    """felia/respaldos → felia/backups, each backup converted before it moves."""
+    """reloop/respaldos → reloop/backups, each backup converted before it moves."""
     if not os.path.isdir(paths.legacy_backups_dir):
         return
     os.makedirs(paths.backups_dir, exist_ok=True)
@@ -449,17 +450,17 @@ def migrate_daily_backups(paths):
         os.rmdir(paths.legacy_backups_dir)
 
 
-def migrate_felia_files(paths):
+def migrate_reloop_files(paths):
     """celu.json → phone.json (fields in English), the phone and server logs and pids, and the door key in .dev.vars."""
-    legacy_phone, phone = os.path.join(paths.felia_dir, "celu.json"), os.path.join(paths.felia_dir, "phone.json")
+    legacy_phone, phone = os.path.join(paths.reloop_dir, "celu.json"), os.path.join(paths.reloop_dir, "phone.json")
     if os.path.exists(legacy_phone):
         if os.path.exists(phone):
             raise MigrationError(f"data_migration: están {legacy_phone} y {phone} a la vez: dejá uno solo y volvé a probar")
         _write_json(phone, rename_fields(_read_json(legacy_phone), PHONE_CONFIG_FIELDS), indent=1)
         os.remove(legacy_phone)
-    for old, new in FELIA_FILE_RENAMES:
-        move(os.path.join(paths.felia_dir, old), os.path.join(paths.felia_dir, new))
-    dev_vars = os.path.join(paths.felia_dir, ".dev.vars")
+    for old, new in APP_FILE_RENAMES:
+        move(os.path.join(paths.reloop_dir, old), os.path.join(paths.reloop_dir, new))
+    dev_vars = os.path.join(paths.reloop_dir, ".dev.vars")
     if os.path.exists(dev_vars):
         with open(dev_vars, encoding="utf-8") as handle:
             lines = handle.read().splitlines()
@@ -487,8 +488,8 @@ def migrate_kit_folders(paths):
 # ---------------------------------------------------------------- the run
 def _legacy_paths(paths):
     """What of schema 1 is still around."""
-    candidates = [paths.legacy_data_dir, paths.legacy_backups_dir, os.path.join(paths.felia_dir, "celu.json")]
-    candidates += [os.path.join(paths.felia_dir, old) for old, _ in FELIA_FILE_RENAMES]
+    candidates = [paths.legacy_data_dir, paths.legacy_backups_dir, os.path.join(paths.reloop_dir, "celu.json")]
+    candidates += [os.path.join(paths.reloop_dir, old) for old, _ in APP_FILE_RENAMES]
     candidates += [os.path.join(paths.kit_dir, old) for old, _ in KIT_FOLDER_RENAMES + KIT_FILE_RENAMES]
     return [path for path in candidates if os.path.lexists(path)]
 
@@ -547,7 +548,7 @@ def preflight(paths):
 
 
 def make_backup(paths):
-    """Copies everything the migration rewrites to felia/backups/before-schema-2-<date>/. Nothing else is touched until it is done."""
+    """Copies everything the migration rewrites to reloop/backups/before-schema-2-<date>/. Nothing else is touched until it is done."""
     stamp = datetime.datetime.now().strftime(BACKUP_NAME_FORMAT)
     target = os.path.join(paths.backups_dir, BACKUP_PREFIX + stamp)
     staging = target + ".partial"
@@ -558,8 +559,8 @@ def make_backup(paths):
             if os.path.isdir(folder):
                 shutil.copytree(folder, os.path.join(staging, name))
         for name in ("celu.json", ".dev.vars"):
-            if os.path.exists(os.path.join(paths.felia_dir, name)):
-                shutil.copy2(os.path.join(paths.felia_dir, name), os.path.join(staging, name))
+            if os.path.exists(os.path.join(paths.reloop_dir, name)):
+                shutil.copy2(os.path.join(paths.reloop_dir, name), os.path.join(staging, name))
         os.replace(staging, target)
     except OSError as error:
         shutil.rmtree(staging, ignore_errors=True)
@@ -570,7 +571,7 @@ def make_backup(paths):
 
 def restore_instructions(paths, backup_dir):
     return (f"Tus datos de antes están completos en {backup_dir}. Para volver a como estaban: "
-            f"python tools/felia.py migrate --restore \"{backup_dir}\" (con Felia apagada) y después volvé a la versión anterior del kit")
+            f"python tools/reloop.py migrate --restore \"{backup_dir}\" (con Reloop apagado) y después volvé a la versión anterior del kit")
 
 
 def migrate(paths):
@@ -601,8 +602,8 @@ def migrate(paths):
         migrate_data_files(paths)
         step = "las copias de seguridad de todos los días"
         migrate_daily_backups(paths)
-        step = "los archivos de Felia en el celu"
-        migrate_felia_files(paths)
+        step = "los archivos de Reloop en el celu"
+        migrate_reloop_files(paths)
         step = "las carpetas del kit"
         migrate_kit_folders(paths)
         _mark_current(paths)
@@ -610,13 +611,13 @@ def migrate(paths):
     except (OSError, ValueError, sqlite3.Error, MigrationError) as error:
         detail = str(error) if isinstance(error, MigrationError) else f"{type(error).__name__}: {error}"
         raise MigrationError(f"data_migration: se cortó al pasar {step} al formato nuevo ({detail}). "
-                             f"Felia no arranca con los datos a medio pasar: cuando lo arregles, la próxima vez sigue desde ahí. "
+                             f"Reloop no arranca con los datos a medio pasar: cuando lo arregles, la próxima vez sigue desde ahí. "
                              + restore_instructions(paths, backup_dir)) from error
     return Result(True, backup_dir)
 
 
 def restore(paths, backup_dir):
-    """Puts the data of a before-schema-2 backup back (Felia has to be off). What schema 2 had is kept aside, not deleted."""
+    """Puts the data of a before-schema-2 backup back (Reloop has to be off). What schema 2 had is kept aside, not deleted."""
     if not os.path.isdir(os.path.join(backup_dir, LEGACY_DATA_FOLDER)):
         raise MigrationError(f"data_migration.restore: {backup_dir} no es un respaldo de antes de la migración (le falta la carpeta {LEGACY_DATA_FOLDER})")
     stamp = datetime.datetime.now().strftime(BACKUP_NAME_FORMAT)
@@ -629,7 +630,7 @@ def restore(paths, backup_dir):
         shutil.copytree(os.path.join(backup_dir, LEGACY_BACKUPS_FOLDER), paths.legacy_backups_dir)
     for name in ("celu.json", ".dev.vars"):
         if os.path.exists(os.path.join(backup_dir, name)):
-            shutil.copy2(os.path.join(backup_dir, name), os.path.join(paths.felia_dir, name))
+            shutil.copy2(os.path.join(backup_dir, name), os.path.join(paths.reloop_dir, name))
     helper_state = os.path.join(paths.kit_dir, *SCALE_HELPER_STATE.split("/"))
     if os.path.exists(helper_state):
         _write_json(helper_state, rename_fields(_read_json(helper_state), {new: old for old, new in SCALE_HELPER_FIELDS.items()}))

@@ -4,13 +4,13 @@
 # Un archivo o carpeta nueva NO se sube si no se la agrega acá a propósito.
 #
 # Queda afuera, aunque esté en ~/ekia:
-#   - tus videos, comentarios y guiones ............ felia/data
-#   - las copias de seguridad diarias ............... felia/backups
-#   - las claves de Felia y del celu ................. felia/.dev.vars, felia/phone.json
-#   - los logs y los pid ............................ felia/*.log, felia/*.pid
-#   - lo que se instala aparte ...................... python, node, bun, uv, bin, model, npm-cache, felia/node_modules
-#   - lo que arma wrangler y Python solos ........... felia/.wrangler, __pycache__
-#   - lo que compila Vite ............................ felia/dist
+#   - tus videos, comentarios y guiones ............ reloop/data
+#   - las copias de seguridad diarias ............... reloop/backups
+#   - las claves de Reloop y del celu ................ reloop/.dev.vars, reloop/phone.json
+#   - los logs y los pid ............................ reloop/*.log, reloop/*.pid
+#   - lo que se instala aparte ...................... python, node, bun, uv, bin, model, npm-cache, reloop/node_modules
+#   - lo que arma wrangler y Python solos ........... reloop/.wrangler, __pycache__
+#   - lo que compila Vite ............................ reloop/dist
 
 # 1. Afuera todo lo de la raíz...
 /*
@@ -24,7 +24,7 @@
 !/CLAUDE.md
 !/brand/
 !/tools/
-!/felia/
+!/reloop/
 !/fonts/
 !/guia/
 
@@ -33,20 +33,20 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
-# 4. De felia/ entra solo la app y su configuración (no los datos, las copias, las claves ni los logs).
-#    Las fuentes están en felia/web; felia/dist lo arma `vite build` y no se sube, como felia/node_modules.
-/felia/*
-!/felia/web/
+# 4. De reloop/ entra solo la app y su configuración (no los datos, las copias, las claves ni los logs).
+#    Las fuentes están en reloop/web; reloop/dist lo arma `vite build` y no se sube, como reloop/node_modules.
+/reloop/*
+!/reloop/web/
 # lo que @cloudflare/vite-plugin deja en web/ al compilar (una redirección para `wrangler deploy`, que no se usa)
-/felia/web/.wrangler/
-!/felia/tests/
-!/felia/vite-plugins/
-!/felia/package.json
-!/felia/bun.lock
-!/felia/bunfig.toml
-!/felia/.oxlintrc.json
-!/felia/components.json
-!/felia/tsconfig.json
-!/felia/vite.config.ts
-!/felia/vitest.config.ts
-!/felia/wrangler.toml
+/reloop/web/.wrangler/
+!/reloop/tests/
+!/reloop/vite-plugins/
+!/reloop/package.json
+!/reloop/bun.lock
+!/reloop/bunfig.toml
+!/reloop/.oxlintrc.json
+!/reloop/components.json
+!/reloop/tsconfig.json
+!/reloop/vite.config.ts
+!/reloop/vitest.config.ts
+!/reloop/wrangler.toml

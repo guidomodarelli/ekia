@@ -1,12 +1,12 @@
-"""«Claude atento» end to end: felia.py launches tools/watcher.py, the watcher asks a real test Felia (FeliaServer, on a
+"""«Claude atento» end to end: reloop.py launches tools/watcher.py, the watcher asks a real test Reloop (ReloopServer, on a
 free port) and opens a fake `claude` when something needs it.
 
 The external edge is Claude's executable: a script that records argv, folder, environment and whether it has a visible
-window, and answers stream-json with one step and a result (FELIA_WATCHER_CLAUDE points to it). The real Claude is never
-launched and the user's Felia is never touched: Claude atento's state goes to a temporary folder (FELIA_ATENTO_DIR) and
+window, and answers stream-json with one step and a result (RELOOP_WATCHER_CLAUDE points to it). The real Claude is never
+launched and the user's Reloop is never touched: Claude atento's state goes to a temporary folder (RELOOP_ATENTO_DIR) and
 the kit to another one (EKIA_HOME).
 
-Each test class has its own test Felia: the switch, the card and the pending changes belong to a Felia, so two watchers on
+Each test class has its own test Reloop: the switch, the card and the pending changes belong to a Reloop, so two watchers on
 the same one would take each other's jobs. That lets pytest-xdist (`--dist loadscope`) run each class in its own worker.
 
 Run with the kit's Python, from tools/: ../python/Scripts/python.exe -m pytest
@@ -26,17 +26,17 @@ TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, TOOLS_DIR)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import felia_sandbox  # noqa: E402
-from test_felia_integration import FeliaServer, wrangler_missing_reason  # noqa: E402
+import reloop_sandbox  # noqa: E402
+from test_reloop_integration import ReloopServer, wrangler_missing_reason  # noqa: E402
 
 GREEN_WITHIN_SECONDS = 45
 JOB_WITHIN_SECONDS = 60
 LISTENED_WITHIN_SECONDS = 45
 # The watcher's loop is synchronous: a poll that brings a job runs it to the end before the next poll. So once two more
-# polls reached Felia, a job that was going to be (wrongly) opened already left its run record.
+# polls reached Reloop, a job that was going to be (wrongly) opened already left its run record.
 POLLS_TO_SETTLE = 2
-LISTENER_POLL_LOG_LINE = "GET /api/watch/listen "   # what wrangler writes in the test Felia's log for each poll
-FELIA_OFF_SECONDS = 12   # without Felia there is no poll to count: the watcher must still be alive after this long
+LISTENER_POLL_LOG_LINE = "GET /api/watch/listen "   # what wrangler writes in the test Reloop's log for each poll
+RELOOP_OFF_SECONDS = 12   # without Reloop there is no poll to count: the watcher must still be alive after this long
 BOARD_ID = "prueba-atento"
 
 FAKE_CLAUDE = r'''
@@ -100,12 +100,12 @@ def wait_for(condition, timeout, message):
 
 @unittest.skipIf(wrangler_missing_reason(), wrangler_missing_reason() or "")
 class ClaudeAtentoCase(unittest.TestCase):
-    """Base of the Claude atento tests: one test Felia per class (see the module docstring); it has no tests of its own."""
+    """Base of the Claude atento tests: one test Reloop per class (see the module docstring); it has no tests of its own."""
 
     @classmethod
     def setUpClass(cls):
-        cls.workspace = tempfile.mkdtemp(prefix="felia-atento-")
-        cls.server = FeliaServer(cls.workspace)
+        cls.workspace = tempfile.mkdtemp(prefix="reloop-atento-")
+        cls.server = ReloopServer(cls.workspace)
         cls.server.prepare()
         cls.server.start()
 
@@ -131,16 +131,16 @@ class ClaudeAtentoCase(unittest.TestCase):
             with open(self.claude, "w", encoding="utf-8") as f:
                 f.write(f'#!/bin/sh\nexec "{sys.executable}" "{os.path.join(self.fake_dir, "fake_claude.py")}" "$@"\n')
             os.chmod(self.claude, 0o755)
-        self.env = {**os.environ, "FELIA_PORT": str(self.server.port), "FELIA_ATENTO_DIR": self.state_dir, "EKIA_HOME": self.kit_dir,
-                    "FELIA_WATCHER_CLAUDE": self.claude, "FAKE_CLAUDE_DIR": self.fake_dir,
-                    "FELIA_PHONE_PORT": str(felia_sandbox.pick_free_port())}
-        self.env.pop("FELIA_URL", None)
+        self.env = {**os.environ, "RELOOP_PORT": str(self.server.port), "RELOOP_ATENTO_DIR": self.state_dir, "EKIA_HOME": self.kit_dir,
+                    "RELOOP_WATCHER_CLAUDE": self.claude, "FAKE_CLAUDE_DIR": self.fake_dir,
+                    "RELOOP_PHONE_PORT": str(reloop_sandbox.pick_free_port())}
+        self.env.pop("RELOOP_URL", None)
         self.switch(False)
         # The --notify program goes before the Mac or Windows notification: Python (which just exits) keeps toasts off the screen
         self.run_tool("watcher.py", "install", "--kit", "--folder", self.work_folder, "--no-login", "--no-background", "--notify", sys.executable)
 
     def tearDown(self):
-        self.run_tool("felia.py", "stop")
+        self.run_tool("reloop.py", "stop")
         self.switch(False)
 
     # ---------------------------------------------------------------- helpers
@@ -160,12 +160,12 @@ class ClaudeAtentoCase(unittest.TestCase):
         self.assertEqual(status, 200, body)
         return body
 
-    def start_with_felia(self):
-        """What happens every time Felia starts: felia.py (here through «list», which calls ensure_running) launches the watcher."""
-        self.run_tool("felia.py", "list")
+    def start_with_reloop(self):
+        """What happens every time Reloop starts: reloop.py (here through «list», which calls ensure_running) launches the watcher."""
+        self.run_tool("reloop.py", "list")
         return wait_for(lambda: self.attentive().get("listening"), GREEN_WITHIN_SECONDS,
-                        f"ERROR: Claude atento no se puso verde en {GREEN_WITHIN_SECONDS} s después de felia.py. POR QUÉ: la persona "
-                        "ve «no está corriendo» con todo prendido. CÓMO: revisá felia.start_watcher_if_enabled y watcher.run_loop "
+                        f"ERROR: Claude atento no se puso verde en {GREEN_WITHIN_SECONDS} s después de reloop.py. POR QUÉ: la persona "
+                        "ve «no está corriendo» con todo prendido. CÓMO: revisá reloop.start_watcher_if_enabled y watcher.run_loop "
                         f"(log en {self.state_dir}).")
 
     def runs(self, finished_only=False):
@@ -181,7 +181,7 @@ class ClaudeAtentoCase(unittest.TestCase):
         return sorted(out, key=lambda run: run["start"])
 
     def finished_progress(self, ok):
-        """The card's last job of THIS test (Felia keeps the previous one for 2 h), once it finished with that result."""
+        """The card's last job of THIS test (Reloop keeps the previous one for 2 h), once it finished with that result."""
         progress = self.attentive().get("progress") or {}
         fresh = (progress.get("startedAt") or 0) >= self.started_ms and progress.get("finishedAt") and progress.get("ok") is ok
         return progress if fresh else None
@@ -205,10 +205,10 @@ class ClaudeAtentoCase(unittest.TestCase):
         return self.server.log_text().count(LISTENER_POLL_LOG_LINE)
 
     def wait_until_listened(self):
-        """Waits until the watcher asked Felia POLLS_TO_SETTLE more times: by then it saw what changed and did its part."""
+        """Waits until the watcher asked Reloop POLLS_TO_SETTLE more times: by then it saw what changed and did its part."""
         target = self.listener_polls() + POLLS_TO_SETTLE
         wait_for(lambda: self.listener_polls() >= target, LISTENED_WITHIN_SECONDS,
-                 f"ERROR: Claude atento no le preguntó a Felia {POLLS_TO_SETTLE} veces en {LISTENED_WITHIN_SECONDS} s. POR QUÉ: "
+                 f"ERROR: Claude atento no le preguntó a Reloop {POLLS_TO_SETTLE} veces en {LISTENED_WITHIN_SECONDS} s. POR QUÉ: "
                  "sin esas preguntas no se puede afirmar que no hizo nada. CÓMO: revisá watcher.run_loop y que wrangler siga "
                  f"anotando «{LISTENER_POLL_LOG_LINE.strip()}» en {self.server.log_path}.")
 
@@ -218,13 +218,13 @@ class CardTests(ClaudeAtentoCase):
         body = self.attentive()
         for removed in ("pedido", "chat", "ayudante"):
             self.assertNotIn(removed, body, f"ERROR: /api/watch todavía trae «{removed}». POR QUÉ: el modo chat se borró; "
-                                            "Claude atento lo lanza el kit. CÓMO: sacalo de status() en watchRoute (felia/web/src/server).")
+                                            "Claude atento lo lanza el kit. CÓMO: sacalo de status() en watchRoute (reloop/web/src/server).")
 
 
 class RedoTests(ClaudeAtentoCase):
     def test_redo_opens_a_hidden_clean_claude_and_the_card_shows_its_steps(self):
         self.switch(True)
-        self.start_with_felia()
+        self.start_with_reloop()
         self.ask_to_redo("Reel de prueba")
         run = wait_for(lambda: (self.runs(finished_only=True) or [None])[0], JOB_WITHIN_SECONDS,
                        "ERROR: pasar un video a «Hacer de nuevo» no abrió a Claude. POR QUÉ: es lo que promete el switch. "
@@ -249,8 +249,8 @@ class RedoTests(ClaudeAtentoCase):
 class OneAtATimeTests(ClaudeAtentoCase):
     def test_one_watcher_per_computer_and_one_claude_at_a_time(self):
         self.switch(True)
-        self.start_with_felia()
-        second = subprocess.run([sys.executable, os.path.join(TOOLS_DIR, "watcher.py"), "run", "--with-felia"], capture_output=True,
+        self.start_with_reloop()
+        second = subprocess.run([sys.executable, os.path.join(TOOLS_DIR, "watcher.py"), "run", "--with-reloop"], capture_output=True,
                                 text=True, encoding="utf-8", errors="replace", env=self.env, timeout=30)
         self.assertIn("ya está corriendo", second.stdout, "ERROR: un segundo watcher.py run no salió. POR QUÉ: dos abrirían dos "
                                                          "Claude por cada botón. CÓMO: watcher.take_single_instance_lock.")
@@ -267,17 +267,17 @@ class OneAtATimeTests(ClaudeAtentoCase):
 class StopTests(ClaudeAtentoCase):
     def test_stop_takes_claude_down_and_the_cut_job_is_not_repeated(self):
         self.switch(True)
-        self.start_with_felia()
+        self.start_with_reloop()
         self.set_fake("segundos", 120)
         self.ask_to_redo("Se corta a la mitad")
         run = wait_for(lambda: (self.runs() or [None])[0], JOB_WITHIN_SECONDS, "ERROR: el cambio no abrió a Claude.")
         watcher_pid = self.watcher_pid()
-        self.run_tool("felia.py", "stop")
+        self.run_tool("reloop.py", "stop")
         wait_for(lambda: not process_alive(watcher_pid) and not process_alive(run["pid"]), 20,
-                 "ERROR: felia.py stop dejó vivos a Claude atento o al Claude que trabajaba. POR QUÉ: seguiría trabajando sin "
-                 "Felia. CÓMO: felia.stop_watcher → watcher.stop_running (taskkill /T en Windows).")
+                 "ERROR: reloop.py stop dejó vivos a Claude atento o al Claude que trabajaba. POR QUÉ: seguiría trabajando sin "
+                 "Reloop. CÓMO: reloop.stop_watcher → watcher.stop_running (taskkill /T en Windows).")
         self.set_fake("segundos", 0)
-        self.start_with_felia()
+        self.start_with_reloop()
         progress = wait_for(lambda: self.finished_progress(False), 20, "ERROR: el trabajo cortado no figura como falla en la tarjeta.")
         self.assertIn("Se cortó a la mitad", progress["reason"])
         self.wait_until_listened()
@@ -289,7 +289,7 @@ class AuthorizationTests(ClaudeAtentoCase):
     def test_without_authorization_the_job_fails_with_the_reason_and_is_not_repeated(self):
         self.set_fake("autorizado", 0)
         self.switch(True)
-        self.start_with_felia()
+        self.start_with_reloop()
         wait_for(lambda: self.attentive().get("claude") == "needs_authorization", 30,
                  "ERROR: la tarjeta no sabe que falta autorizar a Claude. CÓMO: watcher manda claude=needs_authorization al escuchar (listen_url).")
         self.ask_to_redo("Sin autorizar")
@@ -301,19 +301,19 @@ class AuthorizationTests(ClaudeAtentoCase):
         self.assertEqual(self.runs(), [], "ERROR: el trabajo que falló por falta de autorización se repitió solo.")
 
 
-class FeliaOffTests(ClaudeAtentoCase):
-    def test_with_felia_off_claude_is_never_opened(self):
-        dead_port = str(felia_sandbox.pick_free_port())
-        env = {**self.env, "FELIA_PORT": dead_port, "FELIA_ATENTO_DIR": os.path.join(self.case_dir, "estado-sin-felia")}
+class ReloopOffTests(ClaudeAtentoCase):
+    def test_with_reloop_off_claude_is_never_opened(self):
+        dead_port = str(reloop_sandbox.pick_free_port())
+        env = {**self.env, "RELOOP_PORT": dead_port, "RELOOP_ATENTO_DIR": os.path.join(self.case_dir, "estado-sin-reloop")}
         self.run_tool("watcher.py", "install", "--kit", "--folder", self.work_folder, "--no-login", "--no-background", env=env)
-        watcher = subprocess.Popen([sys.executable, os.path.join(TOOLS_DIR, "watcher.py"), "run", "--with-felia"], env=env,
+        watcher = subprocess.Popen([sys.executable, os.path.join(TOOLS_DIR, "watcher.py"), "run", "--with-reloop"], env=env,
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
-            time.sleep(FELIA_OFF_SECONDS)
-            self.assertIsNone(watcher.poll(), "ERROR: sin Felia, watcher.py se cerró enseguida (tiene que esperar ~10 min).")
-            self.assertEqual(self.runs(), [], "ERROR: con Felia apagada se abrió Claude.")
+            time.sleep(RELOOP_OFF_SECONDS)
+            self.assertIsNone(watcher.poll(), "ERROR: sin Reloop, watcher.py se cerró enseguida (tiene que esperar ~10 min).")
+            self.assertEqual(self.runs(), [], "ERROR: con Reloop apagado se abrió Claude.")
         finally:
-            felia_sandbox.kill_tree(watcher.pid)
+            reloop_sandbox.kill_tree(watcher.pid)
             watcher.wait(timeout=30)
 
 
@@ -325,14 +325,14 @@ class RenderTests(ClaudeAtentoCase):
         status, body = self.server.request("PUT", f"/api/scale/{BOARD_ID}", board)
         self.assertEqual(status, 200, body)
         self.switch(True)
-        self.start_with_felia()
+        self.start_with_reloop()
         status, body = self.server.request("POST", "/api/scale-helper", {})   # the automatic render is on
         self.assertEqual(status, 200, body)
         status, body = self.server.request("POST", f"/api/scale/{BOARD_ID}/render", {"fuente": "f1", "piezas": ["H1", "C1"], "nombre": "Simple"})
         self.assertEqual((status, body["trabajo"]["estado"]), (200, "pendiente"), body)
         self.wait_until_listened()
         self.assertEqual(self.runs(), [], "ERROR: un pedido «pendiente» (lo hace gratis el render automático) abrió a Claude. "
-                                          "POR QUÉ: gasta del plan sin necesidad. CÓMO: notificá solo needsClaude en felia/web/src/server.")
+                                          "POR QUÉ: gasta del plan sin necesidad. CÓMO: notificá solo needsClaude en reloop/web/src/server.")
         status, body = self.server.request("POST", f"/api/scale/{BOARD_ID}/render",
                                            {"fuente": "f1", "pasos": [{"id": "H1", "nota": "más rápido"}, {"id": "C1"}], "nombre": "Con nota"})
         self.assertEqual((status, body["trabajo"]["estado"]), (200, "aclaude"), body)
