@@ -183,8 +183,8 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
           Contenido a escala
         </Link>
       </SidebarItem>
-      {/* The storage sits at the bottom, above the floating «Claude atento» button (bottom left, from the layout). */}
-      <section className="mt-auto mb-[92px] pt-8" aria-label="Almacenamiento">
+      {/* The storage sits at the very bottom («Claude atento» floats at the bottom right, not over the sidebar). */}
+      <section className="mt-auto pt-8" aria-label="Almacenamiento">
         <SidebarHeading>Almacenamiento</SidebarHeading>
         {storage.isSuccess && storage.data ? (
           <StorageMeter usage={storage.data} />
