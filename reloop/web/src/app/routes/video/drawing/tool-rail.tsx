@@ -1,6 +1,8 @@
 /**
  * The tools rail: pinned comment, rectangle, circle, arrow, pencil and text, the two drawing colors, undo, clear the
- * drawing and pin, and the keyboard help. A column on the computer, a row under the video on the phone.
+ * drawing and pin, and the keyboard help. A column beside the video while the page's stage (`@container/stage`, in
+ * video-page.tsx) is at least 28rem wide, so both fit without shrinking the video; a row under it otherwise (a narrow
+ * phone).
  */
 import type { ReactNode, Ref } from "react";
 import { IconButton } from "../../../../ui/button.tsx";
@@ -50,12 +52,12 @@ function RailIcon({ children }: { children: ReactNode }) {
   );
 }
 
-/** A thin line between the rail's groups: across the row on the phone, under the column on the computer. */
+/** A thin line between the rail's groups: across the row under the video, under the column beside it. */
 function RailSeparator() {
   return (
     <>
-      <Separator orientation="vertical" className="mx-0.5 lg:hidden" />
-      <Separator className="my-0.5 hidden lg:block" />
+      <Separator orientation="vertical" className="mx-0.5 @md/stage:hidden" />
+      <Separator className="my-0.5 hidden @md/stage:block" />
     </>
   );
 }
@@ -93,14 +95,14 @@ export function ToolRail({ onHelp, ref }: { onHelp: () => void; ref?: Ref<HTMLEl
   const coach = useCoach();
   const tool = useReviewValue((state) => state.tool);
   const drawColor = useReviewValue((state) => state.drawColor);
-  // the label goes to the right of the column on the computer (the tooltip moves when it would leave the screen)
+  // the label goes to the right of the column beside the video (the tooltip moves when it would leave the screen)
   const tooltipSide = "right";
 
   return (
     <nav
       ref={ref}
       aria-label="Herramientas"
-      className="flex flex-wrap items-center gap-1.5 lg:flex-col lg:flex-nowrap lg:pt-0.5"
+      className="flex flex-wrap items-center gap-1.5 @md/stage:flex-col @md/stage:flex-nowrap @md/stage:pt-0.5"
     >
       {TOOLS.map((item) => (
         <IconToggle

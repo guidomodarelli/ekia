@@ -357,32 +357,39 @@ function PageBody() {
   return (
     <div className="flex min-h-svh flex-col lg:h-svh lg:min-h-0">
       <VideoHeader />
-      <div className="flex flex-col px-4 pt-4 lg:mx-auto lg:box-border lg:grid lg:min-h-0 lg:w-full lg:max-w-[1900px] lg:flex-1 lg:grid-cols-[44px_minmax(0,1fr)_360px] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-[22px] lg:gap-y-3.5 lg:py-3.5 lg:pr-[22px] lg:pl-[18px]">
-        <div className="mb-2.5 flex min-w-0 items-center lg:col-[1/3] lg:row-1 lg:mb-0">
+      <div className="flex flex-col px-4 pt-4 lg:mx-auto lg:box-border lg:grid lg:min-h-0 lg:w-full lg:max-w-[1900px] lg:flex-1 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-[22px] lg:gap-y-3.5 lg:py-3.5 lg:pr-[22px] lg:pl-[18px]">
+        <div className="mb-2.5 flex min-w-0 items-center lg:col-1 lg:row-1 lg:mb-0">
           <EditableTitle />
         </div>
-        {canComment ? (
-          <div className="order-2 mt-3 lg:col-1 lg:row-2 lg:mt-0">
-            <ToolRail onHelp={() => review.setShortcutsOpen(true)} ref={railRef} />
+        {/* the stage: the video and the drawing rail, beside it while the stage is 28rem wide (both fit without
+            shrinking a vertical video), in a row under it on a narrow phone. The rail reads the same container. */}
+        <div className="@container/stage lg:col-1 lg:row-2 lg:min-h-0">
+          <div className="flex flex-col @md/stage:grid @md/stage:grid-cols-[44px_minmax(0,1fr)] @md/stage:gap-x-4 lg:h-full lg:grid-rows-[minmax(0,1fr)] lg:gap-x-[22px]">
+            <div className="flex min-w-0 flex-col items-center @md/stage:col-2 @md/stage:row-1 lg:min-h-0">
+              <VideoPlayer />
+              <div className="mt-2.5 w-full max-w-full">
+                <PeopleLegend />
+              </div>
+              <LoopLine />
+              {canComment ? (
+                <p className="mx-0 mt-1.5 mb-0 hidden self-stretch px-2 text-center text-xs text-balance text-muted-foreground md:block">
+                  <span className="whitespace-nowrap">Q entrada</span> ·{" "}
+                  <span className="whitespace-nowrap">E salida</span> ·{" "}
+                  <span className="whitespace-nowrap">W bien/mal</span> ·{" "}
+                  <span className="whitespace-nowrap">A S D</span> · <span className="whitespace-nowrap">? atajos</span>
+                </p>
+              ) : null}
+            </div>
+            {canComment ? (
+              <div className="mt-3 @md/stage:col-1 @md/stage:row-1 @md/stage:mt-0">
+                <ToolRail onHelp={() => review.setShortcutsOpen(true)} ref={railRef} />
+              </div>
+            ) : null}
           </div>
-        ) : null}
-        <div className="order-1 flex min-w-0 flex-col items-center lg:col-2 lg:row-2 lg:min-h-0">
-          <VideoPlayer />
-          <div className="mt-2.5 w-full max-w-full">
-            <PeopleLegend />
-          </div>
-          <LoopLine />
-          {canComment ? (
-            <p className="mx-0 mt-1.5 mb-0 hidden self-stretch px-2 text-center text-xs text-balance text-muted-foreground md:block">
-              <span className="whitespace-nowrap">Q entrada</span> · <span className="whitespace-nowrap">E salida</span>{" "}
-              · <span className="whitespace-nowrap">W bien/mal</span> · <span className="whitespace-nowrap">A S D</span>{" "}
-              · <span className="whitespace-nowrap">? atajos</span>
-            </p>
-          ) : null}
         </div>
         {/* Claude atento goes beside this column on the computer, not over its «Comentar» */}
         <aside
-          className="order-3 mt-6 flex min-w-0 flex-col border-t pt-5 lg:col-3 lg:row-[1/3] lg:mt-0 lg:min-h-0 lg:border-t-0 lg:border-l lg:pt-0.5 lg:pl-[22px]"
+          className="mt-6 flex min-w-0 flex-col border-t pt-5 lg:col-2 lg:row-[1/3] lg:mt-0 lg:min-h-0 lg:border-t-0 lg:border-l lg:pt-0.5 lg:pl-[22px]"
           {...{ [SIDE_PANEL_ATTRIBUTE]: "" }}
         >
           {review.isOwner ? <ClaudePanel navigation={navigation} ref={claudePanelRef} /> : null}
