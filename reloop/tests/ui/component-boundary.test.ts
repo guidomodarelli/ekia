@@ -1,8 +1,8 @@
 // @vitest-environment node
 /**
  * The component library's boundary (AGENTS.md, «Librería de componentes»): ReUI's code (`web/src/ui/reui/`, installed
- * with the shadcn CLI) and the libraries under it (Radix, Sonner) are imported only by Reloop's shared components in
- * `web/src/ui/`. The pages use those shared components, so a fix in a shared one reaches every page.
+ * with the shadcn CLI) and the libraries under it (Radix, Sonner), like the Markdown renderer (`react-markdown` and its
+ * `remark-`/`rehype-` plugins), are imported only by Reloop's shared components in `web/src/ui/`. The pages use those shared components, so a fix in a shared one reaches every page.
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
@@ -13,7 +13,17 @@ const WEB_SOURCES = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."
 const SHARED_COMPONENTS = path.join(WEB_SOURCES, "ui");
 
 /** What only the shared components may import. */
-const LIBRARY_IMPORTS: RegExp[] = [/\/ui\/reui\//, /^@\/ui\/reui\//, /^radix-ui$/, /^@radix-ui\//, /^sonner$/];
+const LIBRARY_IMPORTS: RegExp[] = [
+  /\/ui\/reui\//,
+  /^@\/ui\/reui\//,
+  /^radix-ui$/,
+  /^@radix-ui\//,
+  /^sonner$/,
+  // the Markdown renderer: its safe setup (no raw HTML, only http/https/mailto links, no images) lives in ui/markdown.tsx
+  /^react-markdown$/,
+  /^remark-/,
+  /^rehype-/,
+];
 
 function sourceFiles(folder: string): string[] {
   return readdirSync(folder).flatMap((name) => {
@@ -40,9 +50,10 @@ function importsPastTheBoundary(): string[] {
         .filter((specifier) => LIBRARY_IMPORTS.some((pattern) => pattern.test(specifier)))
         .map(
           (specifier) =>
-            `ERROR: web/src/${relative} importa «${specifier}» directo. POR QUÉ: ReUI (y Radix y Sonner debajo) se ` +
-            "usan solo dentro de los componentes compartidos de web/src/ui/, así un arreglo en el compartido llega a " +
-            "todas las páginas. CÓMO: usá el componente compartido de web/src/ui/ (Button, Dialog, Menu, notify…) o, " +
+            `ERROR: web/src/${relative} importa «${specifier}» directo. POR QUÉ: ReUI (y Radix y Sonner debajo) y el ` +
+            "lector de Markdown se usan solo dentro de los componentes compartidos de web/src/ui/, así un arreglo en " +
+            "el compartido llega a todas las páginas. CÓMO: usá el componente compartido de web/src/ui/ (Button, " +
+            "Dialog, Menu, notify, Markdown…) o, " +
             "si no existe, crealo ahí sobre el de ui/reui/ y usalo desde la página.",
         );
     });

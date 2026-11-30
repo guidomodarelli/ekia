@@ -1,5 +1,6 @@
 /**
- * One idea in the list, as a row (no card): the title, the whole text (long ones are read complete), the tags, when it
+ * One idea in the list, as a row (no card): the title, the whole detail (Claude writes it in Markdown, read with the
+ * shared `Markdown`; long ones are read complete), the tags, when it
  * was written, its status (a select: the iPhone opens its wheel), and the buttons to edit and delete it. Editing turns the
  * row into the idea's boxes, with «Guardar» and «Cancelar».
  *
@@ -11,6 +12,7 @@ import { Pencil, Trash2 } from "lucide-react";
 import { Badge } from "../../../ui/badge.tsx";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { SelectField } from "../../../ui/fields.tsx";
+import { Markdown } from "../../../ui/markdown.tsx";
 import type { Idea, IdeaDraft, IdeaStatus } from "../../api/queries/ideas.ts";
 import { IdeaFields, draftOf, fieldsOf, type IdeaFieldsValue } from "./idea-fields.tsx";
 import { IDEA_STATUS_LABELS, RAW_IDEA_MARKS, formatIdeaDate, ideaName, isRawIdea } from "./ideas-model.ts";
@@ -82,9 +84,7 @@ export function IdeaRow({
             </div>
           </div>
           {idea.body ? (
-            <p className="mt-2 text-[15px] leading-[1.6] whitespace-pre-wrap text-foreground/85 [overflow-wrap:anywhere]">
-              {idea.body}
-            </p>
+            <Markdown className="mt-2 text-[15px] leading-[1.6] text-foreground/85">{idea.body}</Markdown>
           ) : null}
           {!raw && idea.raw ? (
             <details className="mt-2 text-[13.5px] text-muted-foreground">

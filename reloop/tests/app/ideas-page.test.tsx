@@ -158,6 +158,26 @@ describe("the ideas page", () => {
     expect(sidebarLink.getAttribute("aria-current")).toBe("page");
   });
 
+  it("reads the detail Claude wrote in Markdown, and keeps what the person said as plain text", async () => {
+    ideas.set(
+      "eeeeeeeeeeee",
+      stored("eeeeeeeeeeee", {
+        title: "Camisetas con IA",
+        body: "## 💡 La idea\n- Un **pedido vago** contra uno claro\n\n## ❓ Preguntas para vos\n1. ¿Lo grabás vos?",
+        raw: "camisetas con **ia** <b>ya</b>",
+        createdAt: "2026-12-01T10:00:00.000Z",
+      }),
+    );
+    mountAt("/ideas", reloop.baseUrl);
+
+    const row = await screen.findByRole("listitem", { name: "Camisetas con IA" });
+    expect(within(row).getByRole("heading", { level: 3, name: "💡 La idea" })).toBeTruthy();
+    expect(within(row).getByRole("heading", { level: 3, name: "❓ Preguntas para vos" })).toBeTruthy();
+    expect(within(row).getByText("pedido vago").tagName).toBe("STRONG");
+    expect(within(row).getByText("¿Lo grabás vos?").closest("ol")).toBeTruthy();
+    expect(within(row).getByText("camisetas con **ia** <b>ya</b>")).toBeTruthy();
+  });
+
   it("shows the done ones only when asked, so they never hide the new ones", async () => {
     mountAt("/ideas", reloop.baseUrl);
     await screen.findByRole("listitem", { name: "Errores al grabar con el celu" });
