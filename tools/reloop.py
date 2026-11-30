@@ -60,6 +60,8 @@
       y abre el navegador. Vite, en un puerto libre propio (nunca 8795 ni 8796), sirve la app y, en el mismo proceso,
       el servidor de Reloop con sus propios datos de prueba (reloop/dev-data): no usa ni toca el Reloop prendido. No
       prende otro wrangler. Editar un componente se ve al instante, sin recargar la página. Ctrl+C lo apaga.
+      Si Claude atento está instalado para este Reloop, mientras el dev está prendido también lo escucha (el switch de
+      la página del dev) y trabaja sobre el dev (RELOOP_URL); lo prende si no estaba corriendo.
 """
 import json, math, os, re, shutil, signal, subprocess, sys, tempfile, time, unicodedata, urllib.error, urllib.parse, urllib.request, webbrowser
 
@@ -260,9 +262,7 @@ def watcher_enabled():
 
 
 def launch_watcher():
-    """Starts «Claude atento» in place, in the background and without a window (it knows the kit and its Python from here).
-
-    It tells Reloop it is starting so the card says «arrancando» (and not «no está corriendo») until its first poll."""
+    """Starts «Claude atento» in place, in the background and without a window (it knows the kit and its Python from here)."""
     import watcher
     os.makedirs(watcher.DIR, exist_ok=True)
     log = open(os.path.join(watcher.DIR, "reloop-lanzo.log"), "ab")
@@ -278,18 +278,20 @@ def launch_watcher():
         p = subprocess.Popen(cmd, start_new_session=True, **kw)
     with open(watcher.HEARTBEAT_FILE, "w") as f:
         f.write(str(p.pid))   # just launched: it counts as alive until its first heartbeat
-    try:
-        request("POST", "/api/watch/starting", {})
-    except SystemExit as error:   # the card says «no está corriendo» for a few seconds: Claude atento itself is fine
-        print(f"⚠️  reloop.launch_watcher: Reloop no anotó que Claude atento está arrancando ({error})", file=sys.stderr)
     return p
 
 
 def start_watcher_if_enabled():
-    """If «Claude atento» is set up, it starts together with Reloop (a second one would exit: there is one per computer)."""
+    """If «Claude atento» is set up, it starts together with Reloop (a second one would exit: there is one per computer).
+
+    It tells Reloop it is starting so the card says «arrancando» (and not «no está corriendo») until its first poll."""
     import watcher
     if watcher_enabled() and not watcher.heartbeat_alive():
         launch_watcher()
+        try:
+            request("POST", "/api/watch/starting", {})
+        except SystemExit as error:   # the card says «no está corriendo» for a few seconds: Claude atento itself is fine
+            print(f"⚠️  reloop.start_watcher_if_enabled: Reloop no anotó que Claude atento está arrancando ({error})", file=sys.stderr)
 
 
 def stop_watcher():

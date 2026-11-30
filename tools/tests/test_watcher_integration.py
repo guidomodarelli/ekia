@@ -54,7 +54,16 @@ if os.name == "nt":
     window_visible = bool(window) and bool(ctypes.windll.user32.IsWindowVisible(window))
 record = {"argv": args, "cwd": os.getcwd(), "pid": os.getpid(), "start": time.time(), "window_visible": window_visible,
           "claude_env": sorted(k for k in os.environ if k.startswith("CLAUDE") or k.startswith("ANTHROPIC")),
-          "prompt": sys.stdin.read()}
+          "prompt": sys.stdin.read(), "reloop_url": os.environ.get("RELOOP_URL")}
+# What a real Claude would do with an idea: run the kit's tool as is, with the environment Claude atento gave it
+organize_file = os.path.join(record_dir, "organizar.json")
+if os.path.exists(organize_file):
+    import subprocess
+    with open(organize_file, encoding="utf-8") as f:
+        organize = json.load(f)
+    done = subprocess.run([sys.executable, organize["ideas_tool"], "organize", organize["id"], "--title", organize["title"]],
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
+    record["organize"] = {"exit": done.returncode, "output": done.stdout + done.stderr}
 path = os.path.join(record_dir, "runs", "%d.json" % os.getpid())
 os.makedirs(os.path.dirname(path), exist_ok=True)
 with open(path, "w", encoding="utf-8") as f:
@@ -372,6 +381,80 @@ class ReloopOffTests(ClaudeAtentoCase):
         finally:
             reloop_sandbox.kill_tree(watcher.pid)
             watcher.wait(timeout=30)
+
+
+class TwoReloopsTests(ClaudeAtentoCase):
+    """Claude atento listening to two kit Reloops at once (the one of reloop.py start and the one of reloop.py dev): the
+    Claude it opens works on the Reloop its job came from, and one that is off does not hold up the other."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.second_workspace = tempfile.mkdtemp(prefix="reloop-atento-segundo-")
+        cls.second_server = ReloopServer(cls.second_workspace)
+        try:
+            cls.second_server.prepare()
+            cls.second_server.start()
+        except Exception:
+            super().tearDownClass()
+            raise
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.second_server.stop()
+        shutil.rmtree(cls.second_workspace, ignore_errors=True)
+        super().tearDownClass()
+
+    def tearDown(self):
+        super().tearDown()
+        status, body = self.second_server.request("PUT", "/api/watch", {"enabled": False})
+        self.assertEqual(status, 200, body)
+
+    def listen_also_to(self, url):
+        self.run_tool("watcher.py", "install", "--kit", "--reloop", url, "--folder", self.work_folder, "--no-login", "--no-background")
+
+    def test_an_idea_in_the_second_reloop_is_organized_there_and_not_in_the_first(self):
+        second_url = f"http://127.0.0.1:{self.second_server.port}"
+        self.listen_also_to(second_url)
+        status, body = self.second_server.request("PUT", "/api/watch", {"enabled": True})
+        self.assertEqual(status, 200, body)
+        self.start_with_reloop()   # the first Reloop launches it, as reloop.py start does
+        status, idea = self.second_server.request("POST", "/api/ideas", {"raw": "un reel del segundo Reloop"})
+        self.assertEqual(status, 200, idea)
+        with open(os.path.join(self.fake_dir, "organizar.json"), "w", encoding="utf-8") as handle:
+            json.dump({"ideas_tool": os.path.join(TOOLS_DIR, "ideas.py"), "id": idea["id"], "title": "Ordenada en el segundo"}, handle)
+        run = wait_for(lambda: (self.runs(finished_only=True) or [None])[0], JOB_WITHIN_SECONDS,
+                       "ERROR: una idea guardada en el segundo Reloop no abrió a Claude. CÓMO: watcher.run_loop con dos fuentes kit.")
+        self.assertEqual(run["reloop_url"], second_url,
+                         "ERROR: el Claude que abrió Claude atento para un trabajo del segundo Reloop no recibió RELOOP_URL de "
+                         "ese Reloop. POR QUÉ: ideas.py, scale.py y las demás herramientas del kit escribirían en el Reloop del "
+                         "8795 (reloop.BASE) y no en el del trabajo. CÓMO: run_claude en tools/watcher.py le pasa "
+                         "RELOOP_URL=<url de la fuente> a las fuentes kit.")
+        self.assertEqual(run["organize"]["exit"], 0, run["organize"]["output"])
+        status, listed = self.second_server.request("GET", "/api/ideas")
+        self.assertEqual(status, 200, listed)
+        organized = next((item for item in listed["ideas"] if item["id"] == idea["id"]), None)
+        self.assertEqual((organized or {}).get("title"), "Ordenada en el segundo",
+                         "ERROR: la idea del segundo Reloop no quedó ordenada en el segundo. CÓMO: RELOOP_URL en watcher.run_claude.")
+        status, first_listed = self.server.request("GET", "/api/ideas")
+        self.assertEqual(status, 200, first_listed)
+        self.assertEqual([item["id"] for item in first_listed["ideas"] if item["id"] == idea["id"]], [],
+                         "ERROR: la idea del segundo Reloop apareció en el primero.")
+
+    def test_a_kit_reloop_that_is_off_does_not_hold_up_the_jobs_of_the_other(self):
+        dead_url = f"http://127.0.0.1:{reloop_sandbox.pick_free_port()}"
+        self.listen_also_to(dead_url)
+        self.switch(True)
+        self.start_with_reloop()
+        self.ask_to_redo("Con el otro Reloop apagado")
+        run = wait_for(lambda: (self.runs(finished_only=True) or [None])[0], JOB_WITHIN_SECONDS,
+                       "ERROR: con una fuente kit apagada, Claude atento no hizo el trabajo del Reloop prendido. POR QUÉ: el "
+                       "Reloop de desarrollo casi siempre está apagado y no puede frenar al de todos los días. CÓMO: en "
+                       "watcher.run_loop, una fuente que no responde se reintenta más tarde sin trabar a las demás.")
+        self.assertEqual(run["reloop_url"], f"http://127.0.0.1:{self.server.port}",
+                         "ERROR: el Claude del trabajo del Reloop prendido no recibió su RELOOP_URL. CÓMO: watcher.run_claude.")
+        wait_for(lambda: self.finished_progress(True), 20, "ERROR: la tarjeta del Reloop prendido no muestra el fin del trabajo.")
+        self.assertTrue(process_alive(self.watcher_pid()), "ERROR: Claude atento se cerró con una fuente apagada.")
 
 
 class RenderTests(ClaudeAtentoCase):

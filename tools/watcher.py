@@ -16,6 +16,10 @@ Para la persona se llama «Claude atento»: la palabra «ayudante» queda solo e
 Sirve para estas Reloop (pueden estar varios a la vez):
   · un Reloop online (--reloop <dirección>): se conecta con un código de un solo uso que da la herramienta atento_ayudante del conector de Reloop.
   · Reloop del kit «Editar con IA» (en esta compu, 127.0.0.1:8795): no necesita código.
+  · el Reloop de desarrollo (reloop.py dev, 127.0.0.1:5173 o el puerto libre que tome): mientras está prendido, reloop.py dev
+    lo suma como fuente kit con la carpeta del Reloop del kit y lo saca al apagarlo. Hace falta haber instalado el del kit.
+  Cada fuente kit se pregunta por separado: una apagada se espera en silencio y no frena a las demás. El Claude que se
+  abre para un trabajo de una fuente kit recibe RELOOP_URL con su dirección: las herramientas del kit escriben en ese Reloop.
   · un Reloop viejo propio (--reloop <dirección>): con --legacy y la sesión guardada en un archivo (--session).
 
 Uso:
@@ -257,6 +261,33 @@ def sources():
     return [f for f in read_json(CONF, {}).get("fuentes", []) if f.get("url")]
 
 
+def add_dev_source(url, kit_url):
+    """`reloop.py dev` (30-11): while the dev Reloop is on, Claude atento also listens to it, as a kit source with the work
+    folder, extra folders and model of the kit's Reloop (`kit_url`), marked «dev». There is at most one: it replaces the one
+    a dev that closed without cleaning up left (its port may have changed). False if Claude atento is not set up for the
+    kit's Reloop (there is no work folder to open Claude in)."""
+    conf = read_json(CONF, {})
+    all_sources = conf.get("fuentes", [])
+    kit = next((x for x in all_sources if x.get("tipo") == "kit" and not x.get("dev") and x.get("url", "").rstrip("/") == kit_url.rstrip("/")), None)
+    if not kit:
+        return False
+    dev = {"tipo": "kit", "url": url, **{k: kit[k] for k in ("carpeta", "dirs", "modelo") if k in kit}, "dev": True}
+    conf["fuentes"] = [x for x in all_sources if not x.get("dev") and x.get("url") != url] + [dev]
+    write_json(CONF, conf)
+    E = read_json(STATE_FILE, {})
+    if not E.get(url, {}).get("desde"):   # like install: what was pressed before it listened is not done automatically
+        E[url] = {"desde": now_ms()}
+        write_json(STATE_FILE, E)
+    return True
+
+
+def remove_dev_source(url):
+    """The dev Reloop went off: Claude atento stops listening to it (a stale one would only be waited for in silence)."""
+    conf = read_json(CONF, {})
+    conf["fuentes"] = [x for x in conf.get("fuentes", []) if not (x.get("dev") and x.get("url") == url)]
+    write_json(CONF, conf)
+
+
 def is_kit_like(f):
     """The kit's Reloop and an own legacy Reloop speak the same way (same code): no connector, their own tools."""
     return f.get("tipo") in ("kit", "viejo")
@@ -325,6 +356,7 @@ def preamble(f, lines, instructions):
                 "los demás los renderiza solo el render automático de esta compu.")
     elif is_kit_like(f):
         how = ("Para Reloop usá las herramientas del kit, como siempre (reloop.py, scale.py y las skills feedback-reloop y contenido-a-escala). "
+               f"Ya apuntan al Reloop de este trabajo ({f['url']}, en RELOOP_URL): no cambies RELOOP_URL ni RELOOP_PORT. "
                 "Es un trabajo automático: no hagas la bienvenida, no revises ni ofrezcas actualizaciones del kit y no abras el navegador.")
     else:
         how = "Para Reloop usá las herramientas del conector reloop (get_feedback, upload_video, resolve_comments, set_status y las de Contenido a escala)."
@@ -689,6 +721,15 @@ def steps_of(ev):
     return [re.sub(r"\s+", " ", x).strip()[:140] for x in out if x.strip()]
 
 
+def job_environment(f):
+    """What the Claude of a job of `f` gets on top of the clean environment: a kit Reloop's address (the kit's tools pick
+    their Reloop with RELOOP_URL, reloop.BASE: the job's, not the 8795 one), an online Reloop's key. A legacy Reloop
+    uses the person's own tools: nothing."""
+    if f.get("tipo") == "kit":
+        return {"RELOOP_URL": f["url"].rstrip("/")}
+    return {} if is_kit_like(f) else {"RELOOP_AYUDANTE_LLAVE": f.get("llave", "")}
+
+
 def run_claude(f, prompt, task, prog=None):
     """prog: dict shared with handle_job() ({"pasos": [...]}) to send Reloop what it is doing."""
     prog = prog if prog is not None else {"pasos": []}
@@ -715,7 +756,7 @@ def run_claude(f, prompt, task, prog=None):
         cmd = ["/usr/bin/caffeinate", "-i", "/usr/bin/nice", "-n", "5"] + cmd
     elif not WIN and shutil.which("nice"):
         cmd = ["nice", "-n", "5"] + cmd
-    env = claude_environment({} if is_kit_like(f) else {"RELOOP_AYUDANTE_LLAVE": f.get("llave", "")})
+    env = claude_environment(job_environment(f))
     time_limit = int(conf.get("max_min", 60)) * 60
     log(f"▸ trabajo «{task}» · sesión {sid}")
     t0 = time.time()

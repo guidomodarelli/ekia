@@ -71,5 +71,68 @@ class WatcherSourcesTests(unittest.TestCase):
                          "cortá con el largo del prefijo (RELOOP_TOOL_PREFIX) en tools/watcher.py.")
 
 
+class DevSourceTests(unittest.TestCase):
+    """`reloop.py dev` makes Claude atento listen to the dev Reloop while it is on (watcher.add_dev_source and
+    remove_dev_source), with the kit source's work folder: Guido's switch in the dev page works without installing anything."""
+
+    KIT_URL = "http://127.0.0.1:8795"
+
+    def setUp(self):
+        self.folder = tempfile.mkdtemp(prefix="reloop-atento-dev-")
+        self.addCleanup(shutil.rmtree, self.folder, ignore_errors=True)
+        self.config_path = os.path.join(self.folder, "config.json")
+        self.state_path = os.path.join(self.folder, "estado.json")
+        for name, path in (("CONF", self.config_path), ("STATE_FILE", self.state_path)):
+            patcher = mock.patch.object(watcher, name, path)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def save_sources(self, sources):
+        with open(self.config_path, "w", encoding="utf-8") as handle:
+            json.dump({"fuentes": sources, "aviso": "programa"}, handle)
+
+    def saved_config(self):
+        with open(self.config_path, encoding="utf-8") as handle:
+            return json.load(handle)
+
+    def test_the_dev_reloop_is_listened_with_the_kit_source_s_folder_and_replaces_a_stale_one(self):
+        kit = {"tipo": "kit", "url": self.KIT_URL, "carpeta": self.folder, "dirs": ["otra"], "modelo": "sonnet"}
+        stale = {"tipo": "kit", "url": "http://127.0.0.1:5174", "carpeta": self.folder, "dev": True}
+        self.save_sources([kit, stale])
+
+        self.assertTrue(watcher.add_dev_source("http://127.0.0.1:5173", self.KIT_URL))
+
+        config = self.saved_config()
+        self.assertEqual(config["fuentes"], [kit, {"tipo": "kit", "url": "http://127.0.0.1:5173", "carpeta": self.folder,
+                                                   "dirs": ["otra"], "modelo": "sonnet", "dev": True}],
+                         "ERROR: reloop.py dev no sumó el Reloop de desarrollo como fuente kit con la carpeta de la del kit, o "
+                         "dejó la de un dev anterior. POR QUÉ: sin ella Claude atento no escucha el switch del dev, y una vieja "
+                         "lo haría preguntarle a un puerto que ya no es. CÓMO: watcher.add_dev_source.")
+        self.assertEqual(config["aviso"], "programa")
+        with open(self.state_path, encoding="utf-8") as handle:
+            self.assertIn("desde", json.load(handle)["http://127.0.0.1:5173"],
+                          "ERROR: la fuente del dev no arranca desde ahora. CÓMO: watcher.add_dev_source guarda «desde».")
+
+    def test_without_claude_atento_set_up_for_the_kit_the_dev_adds_nothing(self):
+        self.save_sources([])
+        self.assertFalse(watcher.add_dev_source("http://127.0.0.1:5173", self.KIT_URL))
+        self.assertEqual(self.saved_config()["fuentes"], [], "ERROR: el dev sumó una fuente sin Claude atento instalado. "
+                         "POR QUÉ: no hay carpeta de trabajo para abrir a Claude. CÓMO: watcher.add_dev_source devuelve False.")
+
+    def test_closing_the_dev_removes_only_its_source(self):
+        kit = {"tipo": "kit", "url": self.KIT_URL, "carpeta": self.folder}
+        self.save_sources([kit, {"tipo": "kit", "url": "http://127.0.0.1:5173", "carpeta": self.folder, "dev": True}])
+
+        watcher.remove_dev_source("http://127.0.0.1:5173")
+
+        self.assertEqual(self.saved_config()["fuentes"], [kit], "ERROR: al apagar el dev quedó su fuente o se fue otra. "
+                         "CÓMO: watcher.remove_dev_source saca solo la fuente con «dev» y esa dirección.")
+
+    def test_a_kit_job_gets_its_reloop_s_address(self):
+        self.assertEqual(watcher.job_environment({"tipo": "kit", "url": "http://127.0.0.1:5173/"}), {"RELOOP_URL": "http://127.0.0.1:5173"})
+        self.assertEqual(watcher.job_environment({"tipo": "viejo", "url": "https://viejo"}), {})
+        self.assertEqual(watcher.job_environment({"tipo": "saas", "url": "https://online", "llave": "k"}), {"RELOOP_AYUDANTE_LLAVE": "k"})
+
+
 if __name__ == "__main__":
     unittest.main()
