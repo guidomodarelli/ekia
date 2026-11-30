@@ -1,8 +1,9 @@
 /**
  * Puts «Claude atento» on the page (the React app's layout mounts it, components/claude-attentive-dock.tsx): the floating
  * button, and the check that moves it up above a bar fixed at the bottom of the page (the library's bulk bar,
- * the phone's tabs and buttons in Reloop Lite, `/lite`) so it never covers their controls, and leaves only the light (or
- * nothing) where the light and the switch would cover a control of the page.
+ * the phone's tabs and buttons in Reloop Lite, `/lite`) so it never covers their controls, that moves it beside a side
+ * panel the page marks (the video page's comments column on the computer), and leaves only the light (or nothing) where
+ * the light and the switch would cover a control of the page.
  */
 import type { AttentiveStore } from "./store";
 import type { DockSize } from "./styles";
@@ -54,6 +55,40 @@ export function bottomAboveBars(doc: Document, dock: AttentiveDock): number | nu
       if (bar) top = Math.min(top, bar.top);
     }
   return top === Infinity ? null : view.innerHeight - top + GAP_ABOVE_BAR_PX;
+}
+
+/**
+ * The attribute of a side panel the button goes beside instead of over (the video page's comments column on the
+ * computer: a column as tall as the screen, with «Comentar» at its bottom right, where the button hid in all its sizes
+ * because the page does not scroll, 30/11/2026).
+ */
+export const SIDE_PANEL_ATTRIBUTE = "data-attentive-beside";
+/** The space between a side panel's left edge and the button beside it. */
+const GAP_BESIDE_PANEL_PX = 16;
+
+/** Whether two boxes overlap. */
+const boxesOverlap = (first: DOMRect, second: DOMRect): boolean =>
+  first.left < second.right && second.left < first.right && first.top < second.bottom && second.top < first.bottom;
+
+/**
+ * Where the button has to go so it sits beside the page's side panel (`[data-attentive-beside]`) instead of over
+ * it: px from the right (the panel's left edge and a gap), or `null` for its corner. Only a panel on the window's right
+ * half that is under the button's own place counts: on the phone the same column goes under the video, as wide as the
+ * screen, and the button keeps its corner.
+ */
+export function rightBesidePanel(doc: Document, dock: AttentiveDock): number | null {
+  if (dock.root.hidden) return null;
+  const sidePanel = doc.querySelector<HTMLElement>(`[${SIDE_PANEL_ATTRIBUTE}]`);
+  if (!sidePanel) return null;
+  const previousRight = dock.root.style.right;
+  dock.root.style.right = ""; // measure from its own place
+  const ownPlace = dock.bar.getBoundingClientRect();
+  dock.root.style.right = previousRight;
+  const panelBox = sidePanel.getBoundingClientRect();
+  // the window's width without its scrollbar: what a fixed element's `right` counts from
+  const windowWidth = (doc.scrollingElement ?? doc.documentElement).clientWidth;
+  const isOnRightSide = panelBox.width > 0 && panelBox.left >= windowWidth / 2;
+  return isOnRightSide && boxesOverlap(panelBox, ownPlace) ? windowWidth - panelBox.left + GAP_BESIDE_PANEL_PX : null;
 }
 
 /** The attribute of the element that takes the button's room at the page's end (the content's column). */
@@ -202,6 +237,7 @@ export function mountDockOnPage(win: Window, store: AttentiveStore): () => void 
   const room = reserveRoomBelow(doc, dock);
   const fitToPage = (): void => {
     room.apply();
+    dock.moveLeftTo(rightBesidePanel(doc, dock));
     dock.liftTo(bottomAboveBars(doc, dock));
     if (!dock.isOpen()) dock.setSize(sizeThatFits(doc, dock)); // open, the person is using it: it stays as it is
   };

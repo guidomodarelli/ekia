@@ -34,6 +34,8 @@ export interface AttentiveDock {
   isOpen(): boolean;
   /** Moves up above a bar fixed at the bottom of the page (`bottom`: px from the bottom), or back with `null`. */
   liftTo(bottom: number | null): void;
+  /** Moves left, beside a side panel of the page (`right`: px from the right), or back to its corner with `null`. */
+  moveLeftTo(right: number | null): void;
   /** The closed bar's size, so it does not cover a control of the page. */
   setSize(size: DockSize): void;
   size(): DockSize;
@@ -217,6 +219,9 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
     close,
     liftTo(bottom) {
       root.style.bottom = bottom === null ? "" : `${Math.round(bottom)}px`;
+    },
+    moveLeftTo(right) {
+      root.style.right = right === null ? "" : `${Math.round(right)}px`;
     },
     setSize(size) {
       root.classList.toggle(DOCK_SIZE_CLASSES.light, size === "light" || size === "hidden"); // hidden keeps the light's place

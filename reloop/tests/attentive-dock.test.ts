@@ -11,6 +11,7 @@ import { describeDock, DOCK_RECENT_MS } from "../web/src/attentive-dock/model.ts
 import { createAttentiveStore, type AttentiveRequest, ATTENTIVE_POLL_MS } from "../web/src/attentive-dock/store.ts";
 import { mountAttentiveDock } from "../web/src/attentive-dock/view.ts";
 import { mountDockOnPage, sizeThatFits } from "../web/src/attentive-dock/install.ts";
+import { DOCK_ROOT_ID, DOCK_SIZE_CLASSES } from "../web/src/attentive-dock/styles.ts";
 import {
   type AttentiveResponse,
   DOCK_TEXTS,
@@ -418,8 +419,6 @@ describe("mountAttentiveDock", () => {
   });
 });
 
-/** A phone-sized page laid out by hand (jsdom has no layout): each element says its own box, and `elementsFromPoint`
- * answers the elements whose box holds the point, the topmost (last added) first. */
 /** The room the button reserved at the page's end (in the content's column or, without one, in the body). */
 const reservedRoom = (): number =>
   [document.body, document.querySelector<HTMLElement>("[data-attentive-room]")].reduce(
@@ -427,23 +426,37 @@ const reservedRoom = (): number =>
     0,
   );
 
-function layOutPhonePage(options: { pageHeight: number }): { place: (element: Element, box: number[]) => void } {
-  const viewportHeight = 812;
-  const boxes = new Map<Element, DOMRect>();
-  const place = (element: Element, [left, top, width, height]: number[]): void => {
-    const box = new DOMRect(left, top, width, height);
-    boxes.set(element, box);
-    element.getBoundingClientRect = () => box;
+/** An element's box on the page (left, top, width, height): fixed, or measured again each time (the button moves). */
+type PageBox = number[] | (() => number[]);
+
+/**
+ * A page laid out by hand (jsdom has no layout): each element says its own box, and `elementsFromPoint` answers the
+ * elements whose box holds the point, the topmost (last added) first. By default it is the phone's screen (375 × 812).
+ */
+function layOutPage(options: { pageHeight: number; viewportWidth?: number; viewportHeight?: number }): {
+  place: (element: Element, box: PageBox) => void;
+} {
+  const viewportHeight = options.viewportHeight ?? 812;
+  const boxes = new Map<Element, () => DOMRect>();
+  const place = (element: Element, box: PageBox): void => {
+    const measure = (): DOMRect => {
+      const [left, top, width, height] = typeof box === "function" ? box() : box;
+      return new DOMRect(left, top, width, height);
+    };
+    boxes.set(element, measure);
+    element.getBoundingClientRect = measure;
   };
   Object.defineProperty(window, "innerHeight", { configurable: true, value: viewportHeight });
   const scroller = document.scrollingElement ?? document.documentElement;
   Object.defineProperty(scroller, "clientHeight", { configurable: true, value: viewportHeight });
+  Object.defineProperty(scroller, "clientWidth", { configurable: true, value: options.viewportWidth ?? 375 });
   Object.defineProperty(scroller, "scrollHeight", {
     configurable: true,
     get: () => options.pageHeight + reservedRoom(),
   });
   vi.spyOn(document, "elementsFromPoint").mockImplementation((x, y) =>
     [...boxes]
+      .map(([element, measure]) => [element, measure()] as const)
       .filter(
         ([element, box]) => element.isConnected && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom,
       )
@@ -473,7 +486,7 @@ describe("el botón en una página que se desplaza (el celu)", () => {
 
   /** Mounts the button with its bar where the phone puts it (bottom left) and a page control under it. */
   function mountOverControl(pageHeight: number, options: { controlIsFixed?: boolean; controlBox?: number[] } = {}) {
-    const page = layOutPhonePage({ pageHeight });
+    const page = layOutPage({ pageHeight });
     const control = document.getElementById("herramienta")!;
     if (options.controlIsFixed) control.parentElement!.style.position = "fixed";
     const dock = mountAttentiveDock(document, store, { currentVid: null, now: () => NOW });
@@ -510,7 +523,7 @@ describe("el botón en una página que se desplaza (el celu)", () => {
   });
 
   it("no cuenta un control escondido detrás de otra cosa (el «Eliminar» detrás de una fila de Lite)", () => {
-    const page = layOutPhonePage({ pageHeight: 1557 });
+    const page = layOutPage({ pageHeight: 1557 });
     const hiddenAction = document.getElementById("herramienta")!;
     const row = document.createElement("div");
     document.querySelector("main")!.append(row);
@@ -537,7 +550,7 @@ describe("el botón en una página que se desplaza (el celu)", () => {
 
   it("deja lugar abajo de la página para que el último control quede por encima del botón", () => {
     const unmount = mountDockOnPage(window, store);
-    const page = layOutPhonePage({ pageHeight: 1557 });
+    const page = layOutPage({ pageHeight: 1557 });
     page.place(bar(), [12, 764, 92, 36]);
     window.dispatchEvent(new Event("resize"));
     const reserve = parseFloat(document.body.style.paddingBottom) || 0;
@@ -554,7 +567,7 @@ describe("el botón en una página que se desplaza (el celu)", () => {
     column.setAttribute("data-attentive-room", "");
     document.body.append(column);
     const unmount = mountDockOnPage(window, store);
-    const page = layOutPhonePage({ pageHeight: 1557 });
+    const page = layOutPage({ pageHeight: 1557 });
     page.place(bar(), [12, 764, 92, 36]);
     window.dispatchEvent(new Event("resize"));
     expect(
@@ -568,10 +581,77 @@ describe("el botón en una página que se desplaza (el celu)", () => {
 
   it("no agrega lugar en una página que entra entera en la pantalla", () => {
     const unmount = mountDockOnPage(window, store);
-    const page = layOutPhonePage({ pageHeight: 700 });
+    const page = layOutPage({ pageHeight: 700 });
     page.place(bar(), [12, 764, 92, 36]);
     window.dispatchEvent(new Event("resize"));
     expect(document.body.style.paddingBottom).toBe("");
+    unmount();
+  });
+});
+
+/** The closed bar's size, and its margin from the window's right edge. */
+const BAR_WIDTH = 108;
+const BAR_HEIGHT = 36;
+const BAR_MARGIN = 16;
+const sidePanel = (): HTMLElement => document.querySelector<HTMLElement>("aside")!;
+const commentButton = (): HTMLElement => document.getElementById("comentar")!;
+const dockRoot = (): HTMLElement => document.getElementById(DOCK_ROOT_ID)!;
+const dockSize = (): string =>
+  dockRoot().classList.contains(DOCK_SIZE_CLASSES.hidden)
+    ? "hidden"
+    : dockRoot().classList.contains(DOCK_SIZE_CLASSES.light)
+      ? "light"
+      : "normal";
+
+/** Places the closed bar where the dock's `right` puts it (16 px from the window's edge by default), at the bottom. */
+function placeBar(page: ReturnType<typeof layOutPage>, viewportWidth: number, viewportHeight: number): void {
+  page.place(bar(), () => {
+    const right = parseFloat(dockRoot().style.right) || BAR_MARGIN;
+    return [viewportWidth - right - BAR_WIDTH, viewportHeight - BAR_MARGIN - BAR_HEIGHT, BAR_WIDTH, BAR_HEIGHT];
+  });
+}
+
+describe("el botón junto a un panel lateral (la columna de comentarios del video en la compu)", () => {
+  let reloop: FakeReloop, store: ReturnType<typeof createAttentiveStore>;
+  beforeEach(async () => {
+    document.body.innerHTML =
+      '<main><aside data-attentive-beside><button id="comentar">Comentar en 00:00:00:00</button></aside></main>';
+    reloop = new FakeReloop();
+    store = createAttentiveStore({ request: reloop.request, isHidden: () => true });
+    await store.refresh();
+  });
+  afterEach(() => {
+    store.stop();
+    vi.restoreAllMocks();
+  });
+
+  it("en la compu se pone a la izquierda de la columna, a su lado, y se ve sin tapar «Comentar»", () => {
+    const unmount = mountDockOnPage(window, store);
+    const page = layOutPage({ pageHeight: 950, viewportWidth: 1864, viewportHeight: 950 });
+    page.place(sidePanel(), [1482, 0, 382, 950]);
+    page.place(commentButton(), [1505, 902, 343, 36]);
+    placeBar(page, 1864, 950);
+    window.dispatchEvent(new Event("resize"));
+    const barBox = bar().getBoundingClientRect();
+    const shown = dockSize();
+    expect(
+      { size: shown, besideColumn: barBox.right <= 1482 && barBox.right >= 1482 - 2 * BAR_MARGIN },
+      `ERROR: en la página del video en la compu Claude atento quedó «${shown}» y no al lado de la columna de comentarios (su borde derecho en ${barBox.right}, la columna empieza en 1482). POR QUÉ: abajo a la derecha tapaba «Comentar» en todos sus tamaños y no aparecía nunca (30/11/2026). CÓMO: en install.ts, si un [data-attentive-beside] está debajo del lugar del botón y ocupa el lado derecho, correr el botón a su izquierda (right = ancho de la ventana - left de la columna + margen).`,
+    ).toEqual({ size: "normal", besideColumn: true });
+    unmount();
+  });
+
+  it("en el celu la columna va abajo, a todo el ancho: el botón queda en su lugar de siempre", () => {
+    const unmount = mountDockOnPage(window, store);
+    const page = layOutPage({ pageHeight: 1557 });
+    page.place(sidePanel(), [0, 700, 375, 857]);
+    page.place(commentButton(), [16, 1500, 343, 36]);
+    placeBar(page, 375, 812);
+    window.dispatchEvent(new Event("resize"));
+    expect(
+      dockRoot().style.right,
+      "ERROR: en el celu Claude atento se corrió por la columna de comentarios. POR QUÉ: ahí la columna va abajo del video, a todo el ancho, y el botón tiene que quedar abajo a la derecha. CÓMO: en install.ts, correr el botón solo junto a un panel que ocupa el lado derecho de la ventana.",
+    ).toBe("");
     unmount();
   });
 });

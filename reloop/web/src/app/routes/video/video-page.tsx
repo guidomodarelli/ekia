@@ -8,6 +8,7 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Settings } from "lucide-react";
 import { cn } from "cn";
+import { SIDE_PANEL_ATTRIBUTE } from "../../../attentive-dock/install.ts";
 import { canAskAttentive } from "../../../comun/attentive-status.ts";
 import { useAttentiveStore } from "../../components/claude-attentive-dock.tsx";
 import { SidebarPanelLayout } from "../../components/sidebar-layout.tsx";
@@ -379,7 +380,11 @@ function PageBody() {
             </p>
           ) : null}
         </div>
-        <aside className="order-3 mt-6 flex min-w-0 flex-col border-t pt-5 lg:col-3 lg:row-[1/3] lg:mt-0 lg:min-h-0 lg:border-t-0 lg:border-l lg:pt-0.5 lg:pl-[22px]">
+        {/* Claude atento goes beside this column on the computer, not over its «Comentar» */}
+        <aside
+          className="order-3 mt-6 flex min-w-0 flex-col border-t pt-5 lg:col-3 lg:row-[1/3] lg:mt-0 lg:min-h-0 lg:border-t-0 lg:border-l lg:pt-0.5 lg:pl-[22px]"
+          {...{ [SIDE_PANEL_ATTRIBUTE]: "" }}
+        >
           {review.isOwner ? <ClaudePanel navigation={navigation} ref={claudePanelRef} /> : null}
           <PanelTabs />
         </aside>
