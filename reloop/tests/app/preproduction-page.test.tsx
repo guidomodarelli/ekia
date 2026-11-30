@@ -57,6 +57,18 @@ const SCRIPT_WITH_SHOTS = {
   cierre_tomas: [{ plano: "primer_plano", angulo: "tres_cuartos" }],
 };
 
+/** The button next to each phrase of {@link SCRIPT_WITH_SHOTS} that opens the viewer on one of its shots. */
+const SHOT_BUTTONS = {
+  hook: [
+    "Ver cómo grabar el gancho, toma 1 de 3: plano medio · caminás hacia la cámara",
+    "Ver cómo grabar el gancho, toma 2 de 3: plano medio · acercamiento",
+    "Ver cómo grabar el gancho, toma 3 de 3: pantalla",
+  ],
+  extraHook: "Ver cómo grabar el gancho 2: primer plano · en la mano",
+  line2: "Ver cómo grabar la línea 2: plano medio · sillón",
+  closing: "Ver cómo grabar la pregunta final: primer plano · de tres cuartos",
+} as const;
+
 const SUMMARIES = [
   { id: OPEN_ID, titulo: SCRIPT.titulo, segundos: 30, palabras: 20, ganchos: 2, estado: "por grabar", creado: 1 },
   {
@@ -129,6 +141,9 @@ function pretendWebGL(): () => void {
     if (!hadWebGL) delete (globalThis as { WebGL2RenderingContext?: unknown }).WebGL2RenderingContext;
   };
 }
+
+/** A phrase of the open script and what sits right next to it (its shots), by the phrase's name. */
+const phraseOf = (name: string) => screen.getByRole("textbox", { name }).parentElement!;
 
 /** Types in one of the script's editable lines and leaves it, the way the person does. */
 function editLine(line: HTMLElement, html: string): void {
@@ -582,24 +597,41 @@ describe("Guiones", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Leer mientras grabo" })).toBeNull());
   });
 
-  it("without shots there is no camera viewer, with shots each line that has them gets its camera mark", async () => {
+  it("each phrase with shots has, next to it, how each of its shots is recorded; without shots, nothing", async () => {
     mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
     await screen.findByRole("heading", { level: 2, name: "Cómo edito un reel en 10 minutos" });
+    expect(screen.queryAllByRole("button", { name: /^Ver cómo grabar/ })).toEqual([]);
     expect(screen.queryByRole("button", { name: "Ver movimiento de cámara" })).toBeNull();
     cleanup();
 
     mountAt(`/preproduction#/g/${SHOTS_ID}`, reloop.baseUrl);
-    expect(await screen.findByRole("button", { name: "Ver movimiento de cámara" })).toBeTruthy();
-    const script = screen.getByRole("list", { name: "Tu guion" });
-    const marks = within(script)
+    const script = await screen.findByRole("list", { name: "Tu guion" });
+    await within(script).findByRole("button", { name: SHOT_BUTTONS.hook[0] });
+    const shots = within(script)
       .getAllByRole("button", { name: /^Ver cómo grabar/ })
-      .map((mark) => mark.getAttribute("aria-label"));
-    expect(marks).toEqual([
-      "Ver cómo grabar el gancho (3 tomas)",
-      "Ver cómo grabar el gancho 2 (1 toma)",
-      "Ver cómo grabar la línea 2 (1 toma)",
-      "Ver cómo grabar la pregunta final (1 toma)",
-    ]);
+      .map((button) => button.getAttribute("aria-label"));
+    expect(shots).toEqual([...SHOT_BUTTONS.hook, SHOT_BUTTONS.extraHook, SHOT_BUTTONS.line2, SHOT_BUTTONS.closing]);
+    // each one next to its phrase, saying in short how it is recorded
+    expect(within(phraseOf("Gancho")).getByRole("button", { name: SHOT_BUTTONS.hook[1] }).textContent).toBe(
+      "2 · Plano medio · acercamiento",
+    );
+    expect(within(phraseOf("Línea 2")).getByRole("button", { name: SHOT_BUTTONS.line2 }).textContent).toBe(
+      "Plano medio · sillón",
+    );
+    expect(within(phraseOf("Gancho 2")).getByRole("button", { name: SHOT_BUTTONS.extraHook })).toBeTruthy();
+    expect(within(phraseOf("Pregunta final")).getByRole("button", { name: SHOT_BUTTONS.closing })).toBeTruthy();
+    // the line without shots has none, and the button at the end of the script is gone
+    expect(within(phraseOf("Línea 1")).queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ver movimiento de cámara" })).toBeNull();
+  });
+
+  it("tapping a phrase to edit it does not open the camera viewer", async () => {
+    mountAt(`/preproduction#/g/${SHOTS_ID}`, reloop.baseUrl);
+    const line = await screen.findByRole("textbox", { name: "Línea 2" });
+    fireEvent.click(line);
+    line.focus();
+    expect(document.activeElement).toBe(line);
+    expect(screen.queryByRole("dialog", { name: "Movimiento de cámara" })).toBeNull();
   });
 
   it("editing a line or an extra hook keeps their shots: the extra hooks go back with theirs", async () => {
@@ -622,7 +654,7 @@ describe("Guiones", () => {
   it("the camera viewer without WebGL says so and still tells how to record each shot, with the keyboard", async () => {
     // jsdom has no WebGL: like a browser without it, the viewer shows the instructions without the 3D
     mountAt(`/preproduction#/g/${SHOTS_ID}`, reloop.baseUrl);
-    fireEvent.click(await screen.findByRole("button", { name: "Ver movimiento de cámara" }));
+    fireEvent.click(await screen.findByRole("button", { name: SHOT_BUTTONS.hook[0] }));
 
     const viewer = await screen.findByRole("dialog", { name: "Movimiento de cámara" });
     expect(within(viewer).getByText(/Este navegador no puede mostrar la simulación en 3D/)).toBeTruthy();
@@ -650,20 +682,36 @@ describe("Guiones", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Movimiento de cámara" })).toBeNull());
   });
 
-  it("a line's camera mark opens the viewer on that line, paused with reduced motion", async () => {
+  it("the button next to a phrase opens the viewer on that phrase's shot, not on the first of the script", async () => {
     const motion = window.matchMedia;
     window.matchMedia = (query: string) =>
       ({ ...motion(query), matches: query.includes("prefers-reduced-motion") }) as MediaQueryList;
     try {
       mountAt(`/preproduction#/g/${SHOTS_ID}`, reloop.baseUrl);
-      fireEvent.click(await screen.findByRole("button", { name: "Ver cómo grabar la línea 2 (1 toma)" }));
-
-      const viewer = await screen.findByRole("dialog", { name: "Movimiento de cámara" });
+      fireEvent.click(await screen.findByRole("button", { name: SHOT_BUTTONS.line2 }));
+      let viewer = await screen.findByRole("dialog", { name: "Movimiento de cámara" });
       expect(within(viewer).getByText("Línea 2")).toBeTruthy();
       expect(within(viewer).getByText("Toma 5 de 6")).toBeTruthy();
       expect(within(viewer).getByText(/Sentado/)).toBeTruthy();
       expect(within(viewer).getByText("Lugar: sillón")).toBeTruthy();
       expect(within(viewer).getByRole("button", { name: "Reproducir" })).toBeTruthy();
+      // from there, the other shots as always
+      fireEvent.keyDown(viewer, { key: "ArrowRight" });
+      expect(await within(viewer).findByText("Toma 6 de 6")).toBeTruthy();
+      fireEvent.keyDown(viewer, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Movimiento de cámara" })).toBeNull());
+
+      // a phrase with several shots: each of its buttons opens on its own shot
+      fireEvent.click(screen.getByRole("button", { name: SHOT_BUTTONS.hook[1] }));
+      viewer = await screen.findByRole("dialog", { name: "Movimiento de cámara" });
+      expect(within(viewer).getByText("Gancho · toma 2 de 3")).toBeTruthy();
+      expect(within(viewer).getByText("Toma 2 de 6")).toBeTruthy();
+      fireEvent.keyDown(viewer, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Movimiento de cámara" })).toBeNull());
+
+      fireEvent.click(screen.getByRole("button", { name: SHOT_BUTTONS.closing }));
+      viewer = await screen.findByRole("dialog", { name: "Movimiento de cámara" });
+      expect(within(viewer).getByText("Toma 6 de 6")).toBeTruthy();
     } finally {
       window.matchMedia = motion;
     }
@@ -678,7 +726,7 @@ describe("Guiones", () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
       mountAt(`/preproduction#/g/${SHOTS_ID}`, reloop.baseUrl);
-      fireEvent.click(await screen.findByRole("button", { name: "Ver movimiento de cámara" }));
+      fireEvent.click(await screen.findByRole("button", { name: SHOT_BUTTONS.hook[0] }));
 
       const viewer = await screen.findByRole("dialog", { name: "Movimiento de cámara" });
       expect(await within(viewer).findByText("No se pudo cargar el maniquí de la simulación en 3D.")).toBeTruthy();

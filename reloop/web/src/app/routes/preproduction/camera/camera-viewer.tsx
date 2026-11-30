@@ -1,6 +1,6 @@
 /**
- * «Ver movimiento de cámara»: a simulation of how to record each shot of the script (Guido records alone, with the
- * phone). Two views in step: «Cómo lo grabás» (the wireframe set from outside, with the mannequin, the phone on its
+ * «Movimiento de cámara»: a simulation of how to record each shot of the script (Guido records alone, with the phone).
+ * It opens from the button next to each phrase with shots, on that shot, and goes on to the others. Two views in step: «Cómo lo grabás» (the wireframe set from outside, with the mannequin, the phone on its
  * tripod or in a hand, its pyramid of view and its path) and «Lo que se ve» (from the phone, 9:16, with the zoom of
  * the edit and the fragment said). Side by side on the computer; on the phone, one at a time with a switch. Under
  * them: the line with the fragment marked, the instruction in Spanish and the controls (play, pause, previous and
@@ -20,7 +20,7 @@ import { Notice } from "../../../../ui/notice.tsx";
 import { SegmentedControl } from "../../../../ui/tabs.tsx";
 import { REDUCED_MOTION_QUERY, mediaMatches } from "../../video/model/media-query.ts";
 import type { CameraStage } from "./camera-stage.ts";
-import { cameraSteps, firstStepOf, highlightFragment, type CameraLine } from "./camera-steps.ts";
+import { cameraSteps, highlightFragment, stepOf, type CameraLine } from "./camera-steps.ts";
 import { loadCameraStage } from "./load-camera-stage.ts";
 import { MannequinModelError } from "./mannequin-model-error.ts";
 import { poseAt } from "./shot-plan.ts";
@@ -53,8 +53,8 @@ type StageStatus = { kind: "loading" } | { kind: "ready" } | { kind: "failed" } 
 /**
  * The viewer.
  *
- * @param props the script's title, its lines as the page has them (with their shots), the speaking pace, the line to
- *   open at (its camera mark) and how to close it.
+ * @param props the script's title, its lines as the page has them (with their shots), the speaking pace, the phrase
+ *   and the shot of it to open at (the button next to that phrase) and how to close it.
  * @returns the dialog.
  */
 export function CameraViewer({
@@ -62,19 +62,21 @@ export function CameraViewer({
   lines,
   wordsPerSecond,
   startLine,
+  startShot = 0,
   onClose,
 }: {
   title: string;
   lines: readonly CameraLine[];
   wordsPerSecond: number;
   startLine: string;
+  startShot?: number;
   onClose: () => void;
 }) {
   const [steps] = useState(() => cameraSteps(lines, wordsPerSecond));
   const [player] = useState(() =>
     createShotPlayer({
       durations: steps.map((step) => step.plan.seconds),
-      start: firstStepOf(steps, startLine),
+      start: stepOf(steps, startLine, startShot),
       playing: !mediaMatches(REDUCED_MOTION_QUERY),
     }),
   );

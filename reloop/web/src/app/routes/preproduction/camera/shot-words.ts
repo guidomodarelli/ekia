@@ -1,7 +1,7 @@
 /**
  * What the camera viewer says of a shot, in Spanish: how to record it (one or a few sentences, in the voice of the
  * page: «Entrá caminando hacia la cámara desde unos 3 pasos y frená en plano medio»), its details (posture, place,
- * action) and the short summary of the camera mark of a line. Every value of the lists has its words (the `Record`s
+ * action) and the short summary on the button next to each phrase. Every value of the lists has its words (the `Record`s
  * fail to compile when a value is added to `server/storage/shots.ts` without them).
  */
 import type {

@@ -9,7 +9,7 @@ import { planShot, type ShotPlan } from "./shot-plan.ts";
 
 /** A line of the script with its shots, as the page has it now (the person's edits included). */
 export interface CameraLine {
-  /** Which line («hook», «variant-0», «line-3», «closing»): a line's camera mark opens the viewer on it. */
+  /** Which line («hook», «variant-0», «line-3», «closing»): the buttons next to it open the viewer on its shots. */
   key: string;
   label: string;
   /** Its text, with `<em>`. */
@@ -20,6 +20,8 @@ export interface CameraLine {
 /** One shot of the viewer. */
 export interface CameraStep {
   lineKey: string;
+  /** Which of its line's shots it is (from 0). */
+  shotIndex: number;
   label: string;
   /** The whole line, in plain text. */
   lineText: string;
@@ -41,6 +43,7 @@ export function cameraSteps(lines: readonly CameraLine[], wordsPerSecond: number
       const plan = planShot(shot, { text: line.text, wordsPerSecond });
       return {
         lineKey: line.key,
+        shotIndex: index,
         label: line.shots.length > 1 ? `${line.label} · toma ${index + 1} de ${line.shots.length}` : line.label,
         lineText: plainTextOf(line.text),
         said: plainTextOf(plan.shot.dice),
@@ -50,11 +53,18 @@ export function cameraSteps(lines: readonly CameraLine[], wordsPerSecond: number
   );
 }
 
-/** The first shot of a line (or the first of all, if that line has none). */
-export function firstStepOf(steps: readonly CameraStep[], lineKey: string): number {
+/**
+ * Where the viewer opens for a phrase's button: that phrase's shot.
+ *
+ * @param steps the viewer's shots ({@link cameraSteps}).
+ * @param lineKey the phrase («hook», «variant-0», «line-3», «closing»).
+ * @param shotIndex which of its shots (the first by default).
+ * @returns the step, or the first of all when the phrase has no such shot.
+ */
+export function stepOf(steps: readonly CameraStep[], lineKey: string, shotIndex = 0): number {
   return Math.max(
     0,
-    steps.findIndex((step) => step.lineKey === lineKey),
+    steps.findIndex((step) => step.lineKey === lineKey && step.shotIndex === shotIndex),
   );
 }
 

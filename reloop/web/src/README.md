@@ -82,8 +82,8 @@ Convenciones:
   mano. Escribí componentes puros (nada de mutar props ni leer refs mientras se renderiza, ni `++` sobre una variable
   del módulo); el compilador saltea lo que no cumple y lo avisa (`compiler.reportDiagnostics`).
   `tests/react-compiler.test.ts` corre el mismo compilador sobre cada archivo de `app/` y `ui/` y falla con el motivo.
-- **3D** (el visor «Ver movimiento de cámara» de Guiones, `routes/preproduction/camera/`): la lógica pura de cada toma
-  (`shot-plan.ts`, con sus tests en Node) va aparte del dibujo con Three.js (`stage-scene.ts`, `camera-stage.ts`). El
+- **3D** (el visor «Movimiento de cámara» de Guiones, `routes/preproduction/camera/`, que se abre desde el botón de
+  cada toma, al lado de su frase, en esa toma): la lógica pura de cada toma (`shot-plan.ts`, con sus tests en Node) va aparte del dibujo con Three.js (`stage-scene.ts`, `camera-stage.ts`). El
   dibujo se carga con `import()` desde un módulo propio (`load-camera-stage.ts`; el React Compiler nativo no compila un
   `import()` dentro de un componente), así la página no baja Three.js hasta abrir el visor. Sin WebGL, el visor lo dice
   y muestra igual las indicaciones; al cerrarlo se liberan los renderers, la escena y el loop.

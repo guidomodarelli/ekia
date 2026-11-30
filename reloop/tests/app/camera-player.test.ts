@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import {
   cameraSteps,
-  firstStepOf,
+  stepOf,
   highlightFragment,
   type CameraLine,
 } from "../../web/src/app/routes/preproduction/camera/camera-steps.ts";
@@ -35,11 +35,14 @@ describe("the steps", () => {
     expect(steps[2]!.lineText).toBe("Otra línea");
   });
 
-  it("a line's mark opens at its first shot", () => {
+  it("a phrase's button opens at its shot: the first by default, the one it names when the phrase has several", () => {
     const steps = cameraSteps(LINES, 2.5);
-    expect(firstStepOf(steps, "line-2")).toBe(2);
-    expect(firstStepOf(steps, "hook")).toBe(0);
-    expect(firstStepOf(steps, "line-1")).toBe(0);
+    expect(stepOf(steps, "line-2")).toBe(2);
+    expect(stepOf(steps, "hook")).toBe(0);
+    expect(stepOf(steps, "hook", 1)).toBe(1);
+    // a line without shots, or a shot it does not have: the first of all
+    expect(stepOf(steps, "line-1")).toBe(0);
+    expect(stepOf(steps, "line-2", 4)).toBe(0);
   });
 
   it("finds the fragment said in the line, to mark it", () => {
