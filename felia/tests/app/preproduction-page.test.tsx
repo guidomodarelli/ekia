@@ -127,7 +127,6 @@ describe("Guiones", () => {
     expect(within(list).getByText("Por grabar")).toBeTruthy();
     expect(within(list).getByText("Grabado")).toBeTruthy();
     expect(within(list).getByText(/45 s · 60 palabras/)).toBeTruthy();
-    expect(screen.getByText("● En tu compu")).toBeTruthy();
     expect(screen.getByText("Contá tu idea abajo")).toBeTruthy();
     await waitFor(() => expect(document.title).toBe("Guiones | Felia"));
   });
@@ -137,7 +136,6 @@ describe("Guiones", () => {
     mountAt("/preproduction", felia.baseUrl);
 
     expect(await screen.findByText("Contá tu idea abajo")).toBeTruthy();
-    await screen.findByText("● En tu compu");
     expect(screen.queryByRole("list", { name: "Tus guiones" })).toBeNull();
     expect(screen.getByRole("textbox", { name: "Tu idea" })).toBeTruthy();
   });
@@ -207,7 +205,9 @@ describe("Guiones", () => {
     try {
       mountAt("/preproduction", felia.baseUrl);
       const idea = await screen.findByRole("textbox", { name: "Tu idea" });
-      await screen.findByText("● En tu compu"); // the round button works once Felia answered
+      await waitFor(() =>
+        expect((screen.getByRole("button", { name: "Dictar tu idea" }) as HTMLButtonElement).disabled).toBe(false),
+      ); // the round button works once Felia answered
       fireEvent.input(idea, { target: { value: "Cómo grabo tres reels en una tarde con el celu" } });
       fireEvent.click(await screen.findByRole("button", { name: "Copiar el pedido para Claude" }));
 
@@ -223,7 +223,9 @@ describe("Guiones", () => {
     const microphone = installFakeMicrophone();
     try {
       mountAt("/preproduction", felia.baseUrl);
-      await screen.findByText("● En tu compu");
+      await waitFor(() =>
+        expect((screen.getByRole("button", { name: "Dictar tu idea" }) as HTMLButtonElement).disabled).toBe(false),
+      );
 
       fireEvent.click(screen.getByRole("button", { name: "Dictar tu idea" }));
       expect(await screen.findByText("Contá tu idea. Cuando termines, tocá el cuadrado.")).toBeTruthy();
@@ -243,7 +245,9 @@ describe("Guiones", () => {
   it("without a microphone says so and does not leave «tocá el cuadrado» behind", async () => {
     // jsdom has no navigator.mediaDevices: the same as a browser without a microphone
     mountAt("/preproduction", felia.baseUrl);
-    await screen.findByText("● En tu compu");
+    await waitFor(() =>
+      expect((screen.getByRole("button", { name: "Dictar tu idea" }) as HTMLButtonElement).disabled).toBe(false),
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Dictar tu idea" }));
 
@@ -533,7 +537,7 @@ describe("Guiones", () => {
 
     document.dispatchEvent(new Event("visibilitychange"));
 
-    expect(await screen.findByText("Felia apagada")).toBeTruthy();
+    expect(await screen.findByText(/Felia está apagada\./)).toBeTruthy();
     expect(screen.getByRole("list", { name: "Tus guiones" })).toBeTruthy();
     expect((screen.getByRole("button", { name: "Dictar tu idea" }) as HTMLButtonElement).disabled).toBe(true);
   });
@@ -541,8 +545,7 @@ describe("Guiones", () => {
   it("with Felia off says so, disables what needs it and connects again by itself", async () => {
     mountAt("/preproduction", await closedFeliaUrl());
 
-    expect(await screen.findByText("Felia apagada")).toBeTruthy();
-    expect(screen.getByText(/Felia está apagada\./)).toBeTruthy();
+    expect(await screen.findByText(/Felia está apagada\./)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Dictar tu idea" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByText("Contá tu idea abajo")).toBeNull();
   });

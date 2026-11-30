@@ -10,7 +10,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { EmptyState } from "../../../ui/empty-state.tsx";
 import { Notice } from "../../../ui/notice.tsx";
-import { StatusBadge } from "../../../ui/status.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { ApiError } from "../../api/api-client.ts";
 import { useApi } from "../../api/api-context.tsx";
@@ -334,12 +333,6 @@ export function PreproductionPage() {
       header={
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <span className="text-xs font-medium text-muted-foreground">Guiones</span>
-          <StatusBadge
-            tone={online ? "approved" : list.isError ? "review" : "none"}
-            className="ml-auto whitespace-nowrap"
-          >
-            {online ? "● En tu compu" : list.isError ? "Felia apagada" : "Conectando…"}
-          </StatusBadge>
         </div>
       }
     >
