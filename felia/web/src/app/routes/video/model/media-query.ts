@@ -6,6 +6,8 @@ export const WIDE_LAYOUT_QUERY = "(min-width: 1024px)";
 export const HOVER_QUERY = "(hover: hover)";
 /** A touch screen: the dictation tip talks about the microphone instead of ⌃ Control. */
 export const TOUCH_QUERY = "(pointer: coarse)";
+/** The person asked the system for less motion: nothing plays by itself (Guiones' camera viewer). */
+export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 /**
  * Whether a media query matches now. Every browser Felia supports has `matchMedia`; jsdom (the tests) does not, and

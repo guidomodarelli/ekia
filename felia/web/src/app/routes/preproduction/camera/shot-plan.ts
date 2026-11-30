@@ -68,8 +68,14 @@ const ZOOM_CROP = 1.6;
 const WALK_IN_METERS = 2.1;
 const STEP_METERS = 0.7;
 const LONGEST_WALK_IN_SECONDS = 2;
-/** «sigue»: walking while talking. */
+/** «sigue»: walking while talking, at most this far (the set is a room: the back wall is at 3 m). */
 const FOLLOW_METERS_PER_SECOND = 0.8;
+const LONGEST_FOLLOW_METERS = 2.4;
+/**
+ * The walls of the set, in meters from the origin: the back one behind the person and the one at their left (+X), the
+ * far side for the view of the set, which looks from the front-right.
+ */
+export const SET_WALLS = { back: -3, side: 2.6, height: 2.8 } as const;
 /** «paneo»: the person comes in from the side. */
 const PAN_METERS = 1.4;
 const WHIP_SECONDS = 0.35;
@@ -91,7 +97,13 @@ const MOVEMENT_MIN_SECONDS: Partial<Record<ShotMovement, number>> = {
 };
 const GESTURE_RAMP_SECONDS = 0.35;
 const COUNT_SECONDS = 0.6;
+/** A phone's screen standing up (what «pantalla» shows, at a size that reads in the set) and a laptop's. */
 const SCREEN_SIZE: readonly [number, number] = [0.34, 0.6];
+const LAPTOP_SIZE: readonly [number, number] = [0.36, 0.23];
+/** «detalle»: the hands, the object or the notebook, with some of what is around (a notebook is 28 cm long). */
+const DETAIL_HEIGHT = 0.45;
+/** «sobre_hombro»: the phone behind the person's right shoulder, a little above, from the head. */
+const OVER_THE_SHOULDER: Vec3 = [-0.34, 0.2, -0.62];
 const DESK = { height: 0.75, depth: 0.6, width: 1.1, distance: 0.48 } as const;
 const SAMPLES = 48;
 
@@ -115,8 +127,8 @@ export interface StageProps {
   /** `center` is the middle of its top. */
   desk: { center: Vec3; width: number; depth: number; height: number } | null;
   notebook: { center: Vec3 } | null;
-  /** A phone-like screen, facing `yaw` (0: toward +Z). */
-  screen: { center: Vec3; size: readonly [number, number]; yaw: number } | null;
+  /** A screen facing `yaw` (0: toward +Z): on a stand to the floor, or a laptop's on the desk. */
+  screen: { center: Vec3; size: readonly [number, number]; yaw: number; base: "stand" | "laptop" } | null;
 }
 
 /** The phone at one instant: where it is, where it looks and which way is up in its frame. */
@@ -267,20 +279,42 @@ function propsOf(shot: ResolvedShot, seated: boolean, walkMode: WalkMode): Stage
   const desk = hasDesk
     ? { center: [0, DESK.height, DESK.distance] as Vec3, width: DESK.width, depth: DESK.depth, height: DESK.height }
     : null;
-  const behind = shot.angulo === "sobre_hombro";
+  const notebook =
+    desk && shot.gesto === "escribe" ? { center: [-0.1, DESK.height + 0.006, DESK.distance - 0.1] as Vec3 } : null;
   return {
     seat: seated
       ? { kind: mentions("sillon", "sofa") ? "sillon" : "silla", position: [0, 0, 0], height: SEAT_HEIGHT }
       : null,
     desk,
-    notebook: desk && shot.gesto === "escribe" ? { center: [-0.1, DESK.height + 0.006, DESK.distance - 0.1] } : null,
-    screen:
-      shot.plano === "pantalla"
-        ? behind
-          ? { center: [0, seated ? 1.02 : 1.38, 0.7], size: SCREEN_SIZE, yaw: Math.PI }
-          : { center: [0.95, 1.15, 0.1], size: SCREEN_SIZE, yaw: 0 }
-        : null,
+    notebook,
+    screen: screenOf(shot, seated, desk, !!notebook),
   };
+}
+
+/**
+ * The screen of the set: for «pantalla», a phone's beside the person, facing the phone that records it; over the
+ * shoulder, what the person looks at, in front of them (a laptop's on the desk, when there is one and they are not
+ * writing; a phone's held up otherwise).
+ */
+function screenOf(
+  shot: ResolvedShot,
+  seated: boolean,
+  desk: StageProps["desk"],
+  writes: boolean,
+): StageProps["screen"] {
+  if (shot.angulo === "sobre_hombro") {
+    if (desk && !writes)
+      return {
+        center: [0, desk.height + LAPTOP_SIZE[1] / 2 + 0.02, desk.center[2] + 0.12],
+        size: LAPTOP_SIZE,
+        yaw: Math.PI,
+        base: "laptop",
+      };
+    if (shot.plano === "pantalla" || !desk)
+      return { center: [0, seated ? 1.02 : 1.38, 0.7], size: SCREEN_SIZE, yaw: Math.PI, base: "stand" };
+    return null;
+  }
+  return shot.plano === "pantalla" ? { center: [0.95, 1.15, 0.1], size: SCREEN_SIZE, yaw: 0, base: "stand" } : null;
 }
 
 /** What the frame holds at the end of the shot: its center and its height in meters. */
@@ -289,21 +323,22 @@ function frameOf(shot: ResolvedShot, seated: boolean, props: StageProps): { cent
   switch (shot.plano) {
     case "general":
       return seated ? { center: [0, 0.78, 0], height: 1.9 } : { center: [0, 0.97, 0], height: 2.4 };
+    // in a vertical frame the width is what fits the person: 9/16 of these heights
     case "medio":
       return { center: [0, head - 0.3, 0], height: 1.05 };
     case "medio_corto":
-      return { center: [0, head - 0.17, 0], height: 0.72 };
+      return { center: [0, head - 0.2, 0], height: 0.82 };
     case "primer_plano":
-      return { center: [0, head - 0.05, 0], height: 0.42 };
+      return { center: [0, head - 0.08, 0], height: 0.56 };
     case "pantalla": {
       const screen = props.screen!;
       return { center: screen.center, height: screen.size[1] * 1.12 };
     }
     case "detalle": {
-      if (props.notebook) return { center: props.notebook.center, height: 0.32 };
+      if (props.notebook) return { center: props.notebook.center, height: DETAIL_HEIGHT };
       const pose =
         shot.gesto === "levanta_mano" ? RAISED_HAND : shot.gesto === "cuenta_con_dedos" ? COUNTING_HAND : HANDS_FRONT;
-      return { center: armJoints("right", pose, seated).hand, height: 0.32 };
+      return { center: armJoints("right", pose, seated).hand, height: DETAIL_HEIGHT };
     }
   }
 }
@@ -391,7 +426,7 @@ export function planShot(shot: Shot, context: { text: string; wordsPerSecond: nu
   let up: Vec3 = [0, 1, 0];
   if (resolved.angulo === "sobre_hombro") {
     const head: Vec3 = [0, headHeightOf(seated), 0];
-    cameraBase = add(head, [-0.2, 0.1, -0.42]);
+    cameraBase = add(head, OVER_THE_SHOULDER);
     targetBase = lookedAt(props, seated);
   } else {
     const frame = frameOf(resolved, seated, props);
@@ -409,7 +444,7 @@ export function planShot(shot: Shot, context: { text: string; wordsPerSecond: nu
     walkMode === "in"
       ? scale(flatDirection, -WALK_IN_METERS)
       : walkMode === "follow"
-        ? scale(flatDirection, -FOLLOW_METERS_PER_SECOND * seconds)
+        ? scale(flatDirection, -Math.min(FOLLOW_METERS_PER_SECOND * seconds, LONGEST_FOLLOW_METERS))
         : walkMode === "across"
           ? scale(phoneRight, -PAN_METERS)
           : [0, 0, 0];
@@ -521,7 +556,7 @@ function subjectPlace(plan: ShotPlan, seconds: number): { position: Vec3; walk: 
   const { layout } = plan;
   if (layout.walkMode === "none") return { position: [0, 0, 0], walk: 0, stride: 0, yaw: 0 };
   if (layout.walkMode === "follow") {
-    const traveled = FOLLOW_METERS_PER_SECOND * seconds;
+    const traveled = distanceBetween(layout.subjectStart, [0, 0, 0]) * (seconds / plan.seconds);
     return {
       position: add(layout.subjectStart, scale(layout.walkDirection, traveled)),
       walk: 1,

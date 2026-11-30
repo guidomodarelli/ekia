@@ -13,16 +13,18 @@ import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type R
 import { flushSync } from "react-dom";
 import { cn } from "cn";
 import { useNavigate } from "@tanstack/react-router";
-import { X } from "lucide-react";
+import { Video, X } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { ProgressBar } from "../../../ui/feedback.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { ApiError } from "../../api/api-client.ts";
-import type { Script, ScriptEdit, ScriptStatus, ScriptVariant } from "../../api/queries/scripts.ts";
+import type { Script, ScriptEdit, ScriptStatus, ScriptVariant, Shot } from "../../api/queries/scripts.ts";
 import { messageForPerson } from "../../components/api-error-notice.tsx";
 import { ScaleIcon } from "../../components/icons.tsx";
 import { useProjectDialogs } from "../../components/project-dialogs.tsx";
 import { copyText } from "../../lib/share.ts";
+import type { CameraLine } from "./camera/camera-steps.ts";
+import { CameraViewer } from "./camera/camera-viewer.tsx";
 import { AUTOSAVE_DELAY_MS, MAX_EXTRA_HOOKS } from "./preproduction-constants.ts";
 import { MicrophoneIcon, SparklesIcon } from "./preproduction-icons.tsx";
 import { ReadingMode, type ReadingScript } from "./reading/reading-mode.tsx";
@@ -59,7 +61,10 @@ export interface ScriptEditorEvents {
   askClaude: (request: string) => void;
   /** «Tu idea: …»: puts the idea back in the composer. */
   onUseIdea: (idea: string) => void;
-  /** «Leer mientras grabo» opened or closed (the page does not refresh the script while it is open). */
+  /**
+   * «Leer mientras grabo» or «Ver movimiento de cámara» opened or closed (the page does not refresh the script while one
+   * of them is open: a new version would close it).
+   */
   onReadingChange: (open: boolean) => void;
 }
 
@@ -147,23 +152,55 @@ function EditableLine({
   );
 }
 
-/** When a line starts and, under it, its label. */
-function LineTime({ start, label }: { start: string; label?: ReactNode }) {
+/** When a line starts and, under it, its label and its camera mark. */
+function LineTime({ start, label, camera }: { start: string; label?: ReactNode; camera?: ReactNode }) {
   return (
     <span className="pt-1 text-xs font-medium text-muted-foreground">
       <span>{start}</span>
       {label ? <small className="mt-[3px] block text-[9px] font-medium text-warning-foreground">{label}</small> : null}
+      {camera}
     </span>
   );
 }
 
-/** The label of an extra hook or another final question: «G2 · Trial Reel», «P2 · Opción». */
-function OptionLabel({ name, detail, className }: { name: string; detail: string; className?: string }) {
+/** The label of an extra hook or another final question: «G2 · Trial Reel», «P2 · Opción» (and its camera mark). */
+function OptionLabel({
+  name,
+  detail,
+  className,
+  camera,
+}: {
+  name: string;
+  detail: string;
+  className?: string;
+  camera?: ReactNode;
+}) {
   return (
     <span className={cn("pt-[5px] text-[11px] font-medium tracking-[0.04em] text-warning-foreground", className)}>
       {name}
       <small className="mt-[3px] block text-[9px] font-medium tracking-normal">{detail}</small>
+      {camera}
     </span>
+  );
+}
+
+/**
+ * A line's camera mark: it opens «Ver movimiento de cámara» on that line. Only on lines with shots.
+ *
+ * @param props which line it is (as said in a sentence: «la línea 2»), its shots and what to do on a tap.
+ * @returns the mark, or nothing without shots.
+ */
+function CameraMark({ lineName, shots, onOpen }: { lineName: string; shots: readonly Shot[]; onOpen: () => void }) {
+  if (!shots.length) return null;
+  return (
+    <IconButton
+      label={`Ver cómo grabar ${lineName} (${shots.length} ${shots.length === 1 ? "toma" : "tomas"})`}
+      icon={<Video />}
+      size="icon-xs"
+      tooltipSide="right"
+      className="mt-1 -ml-1 flex text-muted-foreground hover:text-primary"
+      onClick={onOpen}
+    />
   );
 }
 
@@ -209,8 +246,17 @@ export function ScriptEditor({
   const [lineTexts, setLineTexts] = useState<string[]>([]);
   const [variantFilled, setVariantFilled] = useState<boolean[]>([]);
   const [reading, setReading] = useState<ReadingScript | null>(null);
+  /** «Ver movimiento de cámara» open: the lines as they were on screen and the one it opened on. */
+  const [camera, setCamera] = useState<{ lines: CameraLine[]; start: string } | null>(null);
 
   const hookHtml = script.ganchos[script.elegido ?? 0]?.dice ?? "";
+  const hookShots = script.ganchos[script.elegido ?? 0]?.tomas ?? [];
+  const closingShots = script.cierre_tomas ?? [];
+  const hasShots =
+    hookShots.length > 0 ||
+    closingShots.length > 0 ||
+    script.partes.some((part) => part.tomas?.length) ||
+    variants.some((row) => row.saved.tomas?.length);
   const partHtml = script.partes.map((part) => part.texto ?? "");
   const title = plainTextOf(script.titulo) || "Tu guion";
 
@@ -298,10 +344,12 @@ export function ScriptEditor({
     autosave.current.lastVariants = key;
     const filled = readVariants(rows).filter((variant) => variant.dice);
     return save({
+      // what Claude saved with each one goes back as it was: its card, its angle and how to record it
       variantes: filled.map((variant) => ({
         dice: variant.dice ?? "",
         ...(variant.placa ? { placa: variant.placa } : {}),
         ...(variant.angulo ? { angulo: variant.angulo } : {}),
+        ...(variant.tomas?.length ? { tomas: variant.tomas } : {}),
       })),
     });
   }
@@ -378,6 +426,37 @@ export function ScriptEditor({
 
   function closeReading(): void {
     setReading(null);
+    onReadingChange(false);
+  }
+
+  /** The lines for «Ver movimiento de cámara», with the texts as they are on screen now. */
+  function cameraLines(): CameraLine[] {
+    const texts = currentTexts();
+    return [
+      { key: "hook", label: "Gancho", text: texts.hook, shots: hookShots },
+      ...variants.map((row, index) => ({
+        key: `variant-${row.key}`,
+        label: `Gancho ${index + 2}`,
+        text: textOf(lines.current.variants.get(row.key)),
+        shots: row.saved.tomas ?? [],
+      })),
+      ...script.partes.map((part, index) => ({
+        key: `line-${index}`,
+        label: `Línea ${index + 1}`,
+        text: texts.parts[index] ?? "",
+        shots: part.tomas ?? [],
+      })),
+      { key: "closing", label: "Pregunta final", text: texts.closing, shots: closingShots },
+    ];
+  }
+
+  function openCamera(start: string): void {
+    onReadingChange(true);
+    setCamera({ lines: cameraLines(), start });
+  }
+
+  function closeCamera(): void {
+    setCamera(null);
     onReadingChange(false);
   }
 
@@ -471,7 +550,11 @@ export function ScriptEditor({
       </div>
       <ol className="mt-4 list-none border-t border-border p-0" aria-label="Tu guion">
         <li className={cn(LINE_GRID, "pt-3 pb-1 sm:pt-3")}>
-          <LineTime start={startOf(0)} label={variants.length ? "G1 · Trial Reel" : "Gancho"} />
+          <LineTime
+            start={startOf(0)}
+            label={variants.length ? "G1 · Trial Reel" : "Gancho"}
+            camera={<CameraMark lineName="el gancho" shots={hookShots} onOpen={() => openCamera("hook")} />}
+          />
           <EditableLine
             label="Gancho"
             html={hookHtml}
@@ -486,7 +569,17 @@ export function ScriptEditor({
         <li className="border-b border-border pb-3.5">
           {variants.map((row, index) => (
             <div key={row.key} className={cn(OPTION_GRID, "items-start pt-2.5 pb-1")}>
-              <OptionLabel name={`G${index + 2}`} detail="Trial Reel" />
+              <OptionLabel
+                name={`G${index + 2}`}
+                detail="Trial Reel"
+                camera={
+                  <CameraMark
+                    lineName={`el gancho ${index + 2}`}
+                    shots={row.saved.tomas ?? []}
+                    onOpen={() => openCamera(`variant-${row.key}`)}
+                  />
+                }
+              />
               <EditableLine
                 label={`Gancho ${index + 2}`}
                 html={row.initial}
@@ -530,7 +623,16 @@ export function ScriptEditor({
         </li>
         {partHtml.map((html, index) => (
           <li key={index} className={cn(LINE_GRID, "border-b border-border py-3.5 sm:py-3")}>
-            <LineTime start={startOf(index + 1)} />
+            <LineTime
+              start={startOf(index + 1)}
+              camera={
+                <CameraMark
+                  lineName={`la línea ${index + 1}`}
+                  shots={script.partes[index]?.tomas ?? []}
+                  onOpen={() => openCamera(`line-${index}`)}
+                />
+              }
+            />
             <EditableLine
               label={`Línea ${index + 1}`}
               html={html}
@@ -546,6 +648,9 @@ export function ScriptEditor({
           <LineTime
             start={startOf(partHtml.length + 1)}
             label={closings.others.length ? "Pregunta final · elegida" : "Pregunta final"}
+            camera={
+              <CameraMark lineName="la pregunta final" shots={closingShots} onOpen={() => openCamera("closing")} />
+            }
           />
           <EditableLine
             label="Pregunta final"
@@ -637,6 +742,18 @@ export function ScriptEditor({
           <MicrophoneIcon />
           Leer mientras grabo
         </Button>
+        {hasShots ? (
+          <Button
+            variant="outline"
+            size="lg"
+            className={ACTION}
+            title="Una simulación de cómo grabar cada toma: dónde va el celu, cómo se mueve y qué se ve"
+            onClick={() => openCamera("hook")}
+          >
+            <Video />
+            Ver movimiento de cámara
+          </Button>
+        ) : null}
         <Button
           variant={recorded || projectId ? "default" : "outline"}
           size="lg"
@@ -661,6 +778,15 @@ export function ScriptEditor({
           recorded={recorded}
           onMarkRecorded={markRecordedFromReading}
           onClose={closeReading}
+        />
+      ) : null}
+      {camera ? (
+        <CameraViewer
+          title={title}
+          lines={camera.lines}
+          wordsPerSecond={script.ritmo || wordsPerSecond}
+          startLine={camera.start}
+          onClose={closeCamera}
         />
       ) : null}
     </section>

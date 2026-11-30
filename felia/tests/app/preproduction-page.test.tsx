@@ -33,6 +33,30 @@ const SCRIPT = {
   editado: 100,
 };
 
+/** A script with shots: how to record the hook (3), the extra hook, the second line and the final question. */
+const SHOTS_ID = "20261130-100000";
+const SCRIPT_WITH_SHOTS = {
+  ...SCRIPT,
+  id: SHOTS_ID,
+  titulo: "Guion con tomas",
+  ganchos: [
+    {
+      dice: "Esto <em>cambia</em> todo. Mirá.",
+      tomas: [
+        { dice: "Esto cambia todo", plano: "medio", movimiento: "camina_hacia_camara" },
+        { dice: "Mirá", plano: "medio", movimiento: "acercamiento" },
+        { plano: "pantalla" },
+      ],
+    },
+  ],
+  variantes: [{ dice: "Nadie te cuenta este truco.", tomas: [{ plano: "primer_plano", movimiento: "en_mano" }] }],
+  partes: [
+    { texto: "Primera línea del guion." },
+    { texto: "Segunda línea. Con dos frases.", tomas: [{ plano: "medio", postura: "sentado", lugar: "sillón" }] },
+  ],
+  cierre_tomas: [{ plano: "primer_plano", angulo: "tres_cuartos" }],
+};
+
 const SUMMARIES = [
   { id: OPEN_ID, titulo: SCRIPT.titulo, segundos: 30, palabras: 20, ganchos: 2, estado: "por grabar", creado: 1 },
   {
@@ -62,6 +86,8 @@ function baseRoutes(): FakeRoutes {
       status: 200,
       body: { ...SCRIPT, ...(request.json as object), editado: 101 },
     }),
+    [`GET /api/preproduction/scripts/${SHOTS_ID}`]: { status: 200, body: SCRIPT_WITH_SHOTS },
+    [`POST /api/preproduction/scripts/${SHOTS_ID}`]: { status: 200, body: { ...SCRIPT_WITH_SHOTS, editado: 101 } },
   };
 }
 
@@ -527,6 +553,93 @@ describe("Guiones", () => {
     );
     fireEvent.click(await within(reader).findByRole("button", { name: "Cerrar" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Leer mientras grabo" })).toBeNull());
+  });
+
+  it("without shots there is no camera viewer, with shots each line that has them gets its camera mark", async () => {
+    mountAt(`/preproduction#/g/${OPEN_ID}`, felia.baseUrl);
+    await screen.findByRole("heading", { level: 2, name: "Cómo edito un reel en 10 minutos" });
+    expect(screen.queryByRole("button", { name: "Ver movimiento de cámara" })).toBeNull();
+    cleanup();
+
+    mountAt(`/preproduction#/g/${SHOTS_ID}`, felia.baseUrl);
+    expect(await screen.findByRole("button", { name: "Ver movimiento de cámara" })).toBeTruthy();
+    const script = screen.getByRole("list", { name: "Tu guion" });
+    const marks = within(script)
+      .getAllByRole("button", { name: /^Ver cómo grabar/ })
+      .map((mark) => mark.getAttribute("aria-label"));
+    expect(marks).toEqual([
+      "Ver cómo grabar el gancho (3 tomas)",
+      "Ver cómo grabar el gancho 2 (1 toma)",
+      "Ver cómo grabar la línea 2 (1 toma)",
+      "Ver cómo grabar la pregunta final (1 toma)",
+    ]);
+  });
+
+  it("editing a line or an extra hook keeps their shots: the extra hooks go back with theirs", async () => {
+    mountAt(`/preproduction#/g/${SHOTS_ID}`, felia.baseUrl);
+    editLine(await screen.findByRole("textbox", { name: "Gancho 2" }), "Nadie te cuenta <em>este</em> truco.");
+    await waitFor(() =>
+      expect(bodiesOf(felia, "POST", `/api/preproduction/scripts/${SHOTS_ID}`).at(-1)?.["variantes"]).toEqual([
+        { dice: "Nadie te cuenta <em>este</em> truco.", tomas: [{ plano: "primer_plano", movimiento: "en_mano" }] },
+      ]),
+    );
+    // the hook and the lines go as their texts: the server changes only the text and keeps their shots
+    editLine(screen.getByRole("textbox", { name: "Línea 2" }), "Segunda línea cambiada.");
+    await waitFor(() =>
+      expect(bodiesOf(felia, "POST", `/api/preproduction/scripts/${SHOTS_ID}`).at(-1)).toMatchObject({
+        partes: ["Primera línea del guion.", "Segunda línea cambiada."],
+      }),
+    );
+  });
+
+  it("the camera viewer without WebGL says so and still tells how to record each shot, with the keyboard", async () => {
+    // jsdom has no WebGL: like a browser without it, the viewer shows the instructions without the 3D
+    mountAt(`/preproduction#/g/${SHOTS_ID}`, felia.baseUrl);
+    fireEvent.click(await screen.findByRole("button", { name: "Ver movimiento de cámara" }));
+
+    const viewer = await screen.findByRole("dialog", { name: "Movimiento de cámara" });
+    expect(within(viewer).getByText(/Este navegador no puede mostrar la simulación en 3D/)).toBeTruthy();
+    expect(within(viewer).getByText("Gancho · toma 1 de 3")).toBeTruthy();
+    expect(
+      within(viewer).getByText(
+        "Entrá caminando hacia la cámara desde unos 3 pasos y frená en plano medio. El celu queda quieto en el trípode.",
+      ),
+    ).toBeTruthy();
+    expect(within(viewer).getByText("Esto cambia todo").tagName).toBe("MARK");
+    expect(within(viewer).getByText("Toma 1 de 6")).toBeTruthy();
+
+    fireEvent.keyDown(viewer, { key: "ArrowRight" });
+    expect(await within(viewer).findByText("Gancho · toma 2 de 3")).toBeTruthy();
+    expect(within(viewer).getByText(/el acercamiento lo hacés en la edición, sin mover el celu/)).toBeTruthy();
+    fireEvent.click(within(viewer).getByRole("button", { name: "Toma anterior" }));
+    expect(await within(viewer).findByText("Gancho · toma 1 de 3")).toBeTruthy();
+
+    // it starts playing (no reduced motion here); the space bar pauses and plays
+    expect(within(viewer).getByRole("button", { name: "Pausar" })).toBeTruthy();
+    fireEvent.keyDown(viewer, { key: " " });
+    expect(await within(viewer).findByRole("button", { name: "Reproducir" })).toBeTruthy();
+
+    fireEvent.keyDown(viewer, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Movimiento de cámara" })).toBeNull());
+  });
+
+  it("a line's camera mark opens the viewer on that line, paused with reduced motion", async () => {
+    const motion = window.matchMedia;
+    window.matchMedia = (query: string) =>
+      ({ ...motion(query), matches: query.includes("prefers-reduced-motion") }) as MediaQueryList;
+    try {
+      mountAt(`/preproduction#/g/${SHOTS_ID}`, felia.baseUrl);
+      fireEvent.click(await screen.findByRole("button", { name: "Ver cómo grabar la línea 2 (1 toma)" }));
+
+      const viewer = await screen.findByRole("dialog", { name: "Movimiento de cámara" });
+      expect(within(viewer).getByText("Línea 2")).toBeTruthy();
+      expect(within(viewer).getByText("Toma 5 de 6")).toBeTruthy();
+      expect(within(viewer).getByText(/Sentado/)).toBeTruthy();
+      expect(within(viewer).getByText("Lugar: sillón")).toBeTruthy();
+      expect(within(viewer).getByRole("button", { name: "Reproducir" })).toBeTruthy();
+    } finally {
+      window.matchMedia = motion;
+    }
   });
 
   it("when Felia goes off with the page open, says so and keeps the list it had", async () => {

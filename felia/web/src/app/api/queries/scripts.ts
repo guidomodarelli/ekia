@@ -4,8 +4,10 @@
  * (the key word) and `<br>` left.
  */
 import { queryOptions } from "@tanstack/react-query";
-import type { Script as StoredScript, Style as StoredStyle } from "../../../server/storage/preproduction.ts";
+import type { Shot, Script as StoredScript, Style as StoredStyle } from "../../../server/storage/preproduction.ts";
 import type { ApiClient } from "../api-client.ts";
+
+export type { Shot } from "../../../server/storage/preproduction.ts";
 
 /** Recorded or still to record. */
 export type ScriptStatus = "por grabar" | "grabado";
@@ -37,6 +39,8 @@ export interface ScriptVariant {
   dice?: string;
   placa?: string;
   angulo?: string;
+  /** How to record it (the page sends them back with the hook, so editing its text keeps them). */
+  tomas?: Shot[];
 }
 
 /** `GET /api/preproduction/scripts/<id>`. */
@@ -44,15 +48,21 @@ export interface Script {
   id: string;
   titulo?: string;
   idea?: string;
-  ganchos: { dice?: string }[];
+  /** Each hook, with how to record it when Claude said so. */
+  ganchos: { dice?: string; tomas?: Shot[] }[];
   /** The chosen hook (old scripts had several to pick from). */
   elegido?: number;
   variantes?: ScriptVariant[];
-  partes: { texto?: string }[];
+  /** Each line, with how to record it when Claude said so. */
+  partes: { texto?: string; tomas?: Shot[] }[];
   /** The final question, so people comment. */
   cierre?: string;
   /** The other final questions Claude proposed. */
   cierres_extra?: string[];
+  /** How to record the final question. */
+  cierre_tomas?: Shot[];
+  /** The speaking pace it was written for (words per second). */
+  ritmo?: number | null;
   segundos?: number;
   estado?: ScriptStatus;
   /** When it was last saved: the page sends it back so a newer save by Claude is not overwritten (409). */

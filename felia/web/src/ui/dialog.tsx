@@ -13,7 +13,7 @@
  *
  * While open, the dialog marks itself `data-modal-open`: the video page's keyboard shortcuts do not run under it.
  */
-import type { ReactNode } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import { cn } from "cn";
 import {
   Dialog as ReuiDialog,
@@ -41,6 +41,8 @@ interface FloatingPanelProps {
   onOpenAutoFocus?: (event: Event) => void;
   /** Runs on Escape before it closes; `event.preventDefault()` keeps it open (the Escape closed something inside). */
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
+  /** The dialog's own keys (a player's space and arrows), for any key pressed inside it. */
+  onKeyDown?: (event: ReactKeyboardEvent<HTMLDivElement>) => void;
   className?: string;
   /** Extra classes for the title (a page's big title in Shrikhand: `font-serif text-3xl`). */
   titleClassName?: string;
@@ -48,10 +50,21 @@ interface FloatingPanelProps {
 }
 
 /**
+ * What each size adds to ReUI's dialog: `wide` is 40 rem; `full` takes almost the whole screen (a viewer that needs
+ * the room, like the camera movement of Guiones), with a fixed height whose body (the row after the header) gets the
+ * rest and handles its own scroll.
+ */
+const DIALOG_SIZES = {
+  default: "max-h-[calc(100svh-2rem)] overflow-y-auto",
+  wide: "max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-[40rem]",
+  full: "h-[calc(100svh-1rem)] max-w-[calc(100%-1rem)] grid-rows-[auto_minmax(0,1fr)] gap-3 overflow-hidden sm:h-[calc(100svh-2rem)] sm:max-w-[calc(100%-2rem)]",
+} as const;
+
+/**
  * A centered dialog.
  *
  * @param props whether it is open, its title (and the `eyebrow` above it), its content and its actions (`size`:
- *   `default` is ReUI's width, `wide` 40 rem).
+ *   `default` is ReUI's width, `wide` 40 rem, `full` almost the whole screen).
  * @returns the dialog (nothing in the page while closed).
  */
 export function Dialog({
@@ -64,12 +77,13 @@ export function Dialog({
   hideCloseButton = false,
   onOpenAutoFocus,
   onEscapeKeyDown,
+  onKeyDown,
   size = "default",
   eyebrow,
   className,
   titleClassName,
   children,
-}: FloatingPanelProps & { size?: "default" | "wide"; eyebrow?: ReactNode }) {
+}: FloatingPanelProps & { size?: keyof typeof DIALOG_SIZES; eyebrow?: ReactNode }) {
   return (
     <ReuiDialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -77,8 +91,9 @@ export function Dialog({
         showCloseButton={!hideCloseButton}
         onOpenAutoFocus={onOpenAutoFocus}
         onEscapeKeyDown={onEscapeKeyDown}
+        onKeyDown={onKeyDown}
         {...(description ? {} : { "aria-describedby": undefined })}
-        className={cn("max-h-[calc(100svh-2rem)] overflow-y-auto", size === "wide" && "sm:max-w-[40rem]", className)}
+        className={cn(DIALOG_SIZES[size], className)}
       >
         <DialogHeader className={cn("pr-8", hideTitle && "sr-only")}>
           {eyebrow ? <p className="m-0 text-xs font-medium text-muted-foreground">{eyebrow}</p> : null}
