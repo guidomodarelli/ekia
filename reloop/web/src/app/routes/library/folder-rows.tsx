@@ -42,7 +42,7 @@ export function FolderRows({
     <section className="mt-8.5">
       <SectionHeading title={title} count={list.length} />
       {list.length ? (
-        <ul className="m-0 list-none border-t border-border p-0" aria-label={title}>
+        <ul className="m-0 list-none p-0" aria-label={title}>
           {list.map((folder) => {
             const inside = newestFirst(videosInside(folder.id, videos, folders));
             const newest = inside[0];

@@ -199,7 +199,7 @@ export function VideoList({
     <div
       role="grid"
       aria-label="Videos"
-      className="@container border-t border-border select-none [-webkit-user-select:none]"
+      className="@container select-none [-webkit-user-select:none]"
     >
       <div role="row" className="flex h-8 items-center border-b border-border pr-1 pl-2">
         {columns.map((column) => {
