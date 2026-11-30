@@ -10,6 +10,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "cn";
 import { Tabs, TabsContent, TabsList as ReuiTabsList, TabsTrigger as ReuiTabsTrigger } from "./reui/tabs.tsx";
 import { ToggleGroup, ToggleGroupItem } from "./reui/toggle-group.tsx";
+import { PRESSED_STATE } from "./toggle.tsx";
 
 /**
  * The row of tabs: ReUI's `line` variant, laid out across the width from the start.
@@ -42,9 +43,17 @@ export interface SegmentOption<Value extends string> {
 }
 
 /**
+ * What `fill` adds: the options share the width equally and a long label wraps, and every option stretches to the
+ * tallest one (ReUI's group centers its items, so a label in two lines left the others shorter, 29/11/2026).
+ */
+const FILL_GROUP = "w-full items-stretch";
+const FILL_ITEM = "h-auto min-h-8 min-w-0 flex-1 px-2 py-1 leading-tight whitespace-normal";
+
+/**
  * One choice among a few, always one chosen.
  *
- * @param props the options, the chosen value, what to do on a change and the group's accessible name.
+ * @param props the options, the chosen value, what to do on a change, the group's accessible name and `fill` (spread
+ *   the options over the whole width, wrapping long labels, all the same height).
  * @returns the group.
  */
 export function SegmentedControl<Value extends string>({
@@ -52,12 +61,14 @@ export function SegmentedControl<Value extends string>({
   value,
   onValueChange,
   label,
+  fill = false,
   className,
 }: {
   options: readonly SegmentOption<Value>[];
   value: Value;
   onValueChange: (value: Value) => void;
   label: string;
+  fill?: boolean;
   className?: string;
 }) {
   return (
@@ -71,10 +82,15 @@ export function SegmentedControl<Value extends string>({
       onValueChange={(next) => {
         if (next) onValueChange(next as Value); // a second tap on the chosen one does not leave it empty
       }}
-      className={className}
+      className={cn(fill && FILL_GROUP, className)}
     >
       {options.map((option) => (
-        <ToggleGroupItem key={option.value} value={option.value} aria-label={option.ariaLabel}>
+        <ToggleGroupItem
+          key={option.value}
+          value={option.value}
+          aria-label={option.ariaLabel}
+          className={cn(PRESSED_STATE, fill && FILL_ITEM)}
+        >
           {option.label}
         </ToggleGroupItem>
       ))}

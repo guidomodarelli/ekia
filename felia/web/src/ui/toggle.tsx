@@ -10,8 +10,20 @@
  * submits a form (Radix's toggle is already `type="button"`) and {@link IconToggle} always has a name.
  */
 import type { ComponentProps, ReactNode } from "react";
+import { cn } from "cn";
 import { Toggle as ReuiToggle } from "./reui/toggle.tsx";
 import { Tooltip } from "./tooltip.tsx";
+
+/**
+ * How a pressed toggle (or the chosen option of a `SegmentedControl`) looks: ReUI marks it only with `bg-muted`, a grey
+ * that on Felia's white background cannot be told from the others (the drawing colors, squares/list, 29/11/2026). Felia
+ * marks it with its violet: a soft background, the text and a line inside the edge. It reads `aria-pressed` (a toggle)
+ * and `aria-checked` (an option of a group), not `data-state`: a `Tooltip` around the toggle puts its own `data-state`
+ * («closed») on it.
+ */
+export const PRESSED_STATE =
+  "aria-pressed:bg-primary/10 aria-pressed:text-primary aria-pressed:inset-ring aria-pressed:inset-ring-primary/60 " +
+  "aria-checked:bg-primary/10 aria-checked:text-primary aria-checked:inset-ring aria-checked:inset-ring-primary/60";
 
 /** The props of {@link Toggle}: ReUI's (`variant`, `size`, `pressed`, `onPressedChange`). */
 export type ToggleProps = ComponentProps<typeof ReuiToggle>;
@@ -22,8 +34,8 @@ export type ToggleProps = ComponentProps<typeof ReuiToggle>;
  * @param props ReUI's toggle props: `pressed`, `onPressedChange`, `variant` and `size`.
  * @returns the toggle.
  */
-export function Toggle(props: ToggleProps) {
-  return <ReuiToggle {...props} />;
+export function Toggle({ className, ...props }: ToggleProps) {
+  return <ReuiToggle {...props} className={cn(PRESSED_STATE, className)} />;
 }
 
 /** The props of {@link IconToggle}. */
@@ -42,10 +54,10 @@ export type IconToggleProps = Omit<ToggleProps, "children" | "aria-label"> & {
  * @param props the toggle's props, the `label` and the `icon`.
  * @returns the toggle with its tooltip.
  */
-export function IconToggle({ label, icon, tooltipSide = "top", ...props }: IconToggleProps) {
+export function IconToggle({ label, icon, tooltipSide = "top", className, ...props }: IconToggleProps) {
   return (
     <Tooltip label={label} side={tooltipSide}>
-      <ReuiToggle {...props} aria-label={label}>
+      <ReuiToggle {...props} aria-label={label} className={cn(PRESSED_STATE, className)}>
         <span aria-hidden="true" className="contents">
           {icon}
         </span>
