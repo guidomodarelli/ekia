@@ -921,7 +921,7 @@ class ReloopRawIdeasTests(unittest.TestCase):
             self.assertIn(raw["id"], unorganized.stdout)
             self.assertIn(said, unorganized.stdout, "ERROR: ideas.py list --unorganized no muestra lo que dijo la "
                           "persona. POR QUÉ: Claude ordena a partir de eso. CÓMO: idea_line en tools/ideas.py.")
-            for part in ("Cómo se vería", "Preguntas para vos", "son propuestas"):
+            for part in ("## 🎬 Cómo se vería", "## ❓ Preguntas para vos", "Markdown", "son propuestas"):
                 self.assertIn(part, unorganized.stdout, "ERROR: ideas.py list --unorganized no trae la guía para "
                               "mejorar la idea. POR QUÉ: Claude atento la lee ahí para llevarla a algo grabable y "
                               "preguntar lo que falta. CÓMO: ORGANIZE_GUIDE en tools/ideas.py, impresa en list_ideas.")
