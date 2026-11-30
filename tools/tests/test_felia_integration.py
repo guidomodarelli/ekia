@@ -27,6 +27,7 @@ import felia_sandbox  # noqa: E402
 import ff  # noqa: E402
 import backup  # noqa: E402
 import data_migration  # noqa: E402
+import preproduction  # noqa: E402
 
 READY_TIMEOUT_SECONDS = 120
 SIMULTANEOUS_COMMENTS = 20
@@ -613,6 +614,95 @@ class FeliaPromisesTests(unittest.TestCase):
         self.assertEqual(status, 409, conflict)
         self.assertTrue(conflict.get("conflicto"))
         self.assertEqual(conflict["guion"]["partes"][0]["texto"], "Lo corrigió Claude")
+
+    def run_preproduction(self, *arguments):
+        """Runs `tools/preproduction.py` against this test Felia, with a kit of its own (its backup and its phone door
+        are a throwaway folder's, never the real kit's)."""
+        kit = tempfile.mkdtemp(prefix="felia-integration-kit-")
+        self.addCleanup(shutil.rmtree, kit, ignore_errors=True)
+        return subprocess.run([sys.executable, os.path.join(TOOLS_DIR, "preproduction.py"), *arguments], capture_output=True,
+                              text=True, encoding="utf-8", errors="replace", timeout=120,
+                              env={**os.environ, "PYTHONIOENCODING": "utf-8", "EKIA_HOME": kit,
+                                   "FELIA_URL": f"http://127.0.0.1:{self.server.port}"})
+
+    def test_camera_shots_go_from_the_tool_to_the_page_and_survive_its_edits(self):
+        """Guiones' camera shots («tomas», 30/11/2026): `preproduction.py save` sends them in the simple script, the server
+        gives them back as they were, `show` lists them, and an edit like the page's (the texts, and the extra hooks with
+        what Claude saved) keeps every one. Every value the tool accepts, the server accepts too. A value off the list
+        stops the save and says what goes. The page downloads Three.js only when the viewer opens."""
+        shots_id = "20261130-090000"
+        every_value = [{field: value} for field, values in preproduction.SHOT_VALUES.items() for value in values]
+        lines = [{"texto": f"Línea {number} que se dice de un tirón para probar.", "tomas": every_value[start:start + 6]}
+                 for number, start in enumerate(range(0, len(every_value), 6), 1)]
+        hook_shots = [{"dice": "Arranco fuerte", "plano": "medio", "movimiento": "camina_hacia_camara"},
+                      {"plano": "medio", "movimiento": "acercamiento"}, {"plano": "pantalla"}]
+        extra_shots = [{"plano": "primer_plano", "angulo": "tres_cuartos", "movimiento": "en_mano"}]
+        closing_shots = [{"angulo": "tres_cuartos", "movimiento": "orbita", "lugar": "sillón"}]
+        script = {"titulo": "Guion con tomas", "segundos": 30,
+                  "gancho": {"dice": "Arranco fuerte con esto que te cambia la forma de grabar.", "tomas": hook_shots},
+                  "ganchos_extra": [{"dice": "Nadie te cuenta cómo se graba un reel solo.", "tomas": extra_shots}],
+                  "lineas": lines, "cierre": {"texto": "¿Y vos cómo grabás tus reels cuando estás solo?", "tomas": closing_shots}}
+        script_file = os.path.join(self.workspace, "guion-con-tomas.json")
+        with open(script_file, "w", encoding="utf-8") as file:
+            json.dump(script, file, ensure_ascii=False)
+
+        saved = self.run_preproduction("save", script_file, "--id", shots_id)
+        self.assertEqual(saved.returncode, 0, saved.stdout + saved.stderr)
+        status, stored = self.server.request("GET", f"/api/preproduction/scripts/{shots_id}")
+        self.assertEqual(status, 200, stored)
+        lost = "ERROR: el servidor no guardó las tomas como las mandó preproduction.py. POR QUÉ: el visor de cámara de la " \
+               "página las lee de ahí. CÓMO: revisá cleanShots en felia/web/src/server/storage/preproduction.ts y SHOT_VALUES en tools/preproduction.py."
+        self.assertEqual(stored["ganchos"][0].get("tomas"), hook_shots, lost)
+        self.assertEqual([part.get("tomas") for part in stored["partes"]], [line["tomas"] for line in lines], lost)
+        self.assertEqual(stored["variantes"][0].get("tomas"), extra_shots, lost)
+        self.assertEqual(stored.get("cierre_tomas"), closing_shots, lost)
+        shown = self.run_preproduction("show", shots_id)
+        self.assertIn("🎥 [medio · camina hacia camara] «Arranco fuerte»", shown.stdout, shown.stdout[:800] + shown.stderr)
+
+        # what the page sends when the person edits the texts: the hook and the lines as texts, the extra hooks whole
+        status, edited = self.server.request("POST", f"/api/preproduction/scripts/{shots_id}", {
+            "gancho": "Arranco <em>más</em> fuerte con esto.",
+            "partes": [f"Línea {number} cambiada en la página." for number in range(1, len(lines) + 1)],
+            "cierre": "¿Y vos cómo grabás tus reels?",
+            "variantes": [{**variant, "dice": "Nadie te cuenta esto."} for variant in stored["variantes"]],
+            "editado_base": stored["editado"]})
+        self.assertEqual(status, 200, edited)
+        status, after_edit = self.server.request("GET", f"/api/preproduction/scripts/{shots_id}")
+        self.assertEqual((after_edit["ganchos"][0]["dice"], after_edit["partes"][0]["texto"]),
+                         ("Arranco <em>más</em> fuerte con esto.", "Línea 1 cambiada en la página."))
+        erased = "ERROR: editar el texto en la página borró tomas. POR QUÉ: Claude las escribió y el visor las necesita; la " \
+                 "página solo cambió textos. CÓMO: editScript tiene que cambiar solo el texto, y cleanVariant conservar «tomas»."
+        self.assertEqual(after_edit["ganchos"][0].get("tomas"), hook_shots, erased)
+        self.assertEqual([part.get("tomas") for part in after_edit["partes"]], [line["tomas"] for line in lines], erased)
+        self.assertEqual(after_edit["variantes"][0].get("tomas"), extra_shots, erased)
+        self.assertEqual(after_edit.get("cierre_tomas"), closing_shots, erased)
+
+        # a value off the list: the tool stops before saving and says what goes; the server refuses it too
+        wrong = {**script, "lineas": [{"texto": "Una línea que se dice de un tirón.", "tomas": [{"movimiento": "zoom"}]},
+                                      "Otra línea que se dice de un tirón."]}
+        with open(script_file, "w", encoding="utf-8") as file:
+            json.dump(wrong, file, ensure_ascii=False)
+        refused = self.run_preproduction("save", script_file, "--id", shots_id)
+        self.assertNotEqual(refused.returncode, 0, refused.stdout)
+        self.assertIn("la línea 1, toma 1: «movimiento» dice «zoom»", refused.stderr)
+        self.assertIn("fija, acercamiento, alejamiento", refused.stderr)
+        _, unchanged = self.server.request("GET", f"/api/preproduction/scripts/{shots_id}")
+        self.assertEqual(unchanged["partes"][0]["texto"], "Línea 1 cambiada en la página.")
+        status, server_refusal = self.server.request("PUT", f"/api/preproduction/scripts/{shots_id}", {
+            "ganchos": [{"dice": "Hola", "tomas": [{"plano": "cerquita"}]}], "partes": [{"texto": "Una"}]})
+        self.assertEqual(status, 400, server_refusal)
+        self.assertIn("«plano» dice «cerquita»", server_refusal["error"])
+
+        # Three.js (about 570 KB) comes only with the viewer, in a chunk of its own
+        _, _, app_bundle = self.server.fetch_text("/felia-app/felia-app.js")
+        # assertFalse and not assertNotIn: the message would carry the whole bundle (more than 1 MB)
+        self.assertFalse("WebGLRenderer" in app_bundle, "ERROR: Three.js quedó en el bundle principal de la app. POR QUÉ: "
+                         "Guiones (y toda la app) lo bajaría sin abrir el visor. CÓMO: importalo solo desde "
+                         "web/src/app/routes/preproduction/camera/camera-stage.ts, que carga load-camera-stage.ts con import().")
+        status, _, stage_chunk = self.server.fetch_text("/felia-app/camera-stage.js")
+        self.assertEqual(status, 200, "ERROR: no está el chunk del visor de cámara (felia-app/camera-stage.js). CÓMO: "
+                         "revisá load-camera-stage.ts y chunkFileNames en felia/vite.config.ts.")
+        self.assertIn("WebGLRenderer", stage_chunk)
 
     def test_videos_have_no_reactions(self):
         """Reactions were removed from Felia (29/11/2026): no route to leave one, nothing about them in a new video's
