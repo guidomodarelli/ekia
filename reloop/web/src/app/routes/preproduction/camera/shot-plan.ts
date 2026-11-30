@@ -82,6 +82,8 @@ export const SET_WALLS = { back: -3, side: 2.6, height: 2.8 } as const;
 /** «paneo»: the person comes in from the side. */
 const PAN_METERS = 1.4;
 const WHIP_SECONDS = 0.35;
+/** A movement of the phone shorter than this is too fast to follow in the viewer: it goes in slow motion. */
+export const FAST_CAMERA_MOVE_SECONDS = 0.5;
 const WHIP_DEGREES = 110;
 /** How long the hand takes to reach the lens, and how long the result takes to go dark. */
 const COVER_SECONDS = 0.9;
@@ -252,6 +254,11 @@ export interface ShotPlan {
   paths: { camera: Vec3[]; aim: Vec3[]; subject: Vec3[] };
   /** A sphere with everything that happens in the shot, to frame the view of the set. */
   focus: { center: Vec3; radius: number };
+  /**
+   * The phone's movements too fast to follow (shorter than {@link FAST_CAMERA_MOVE_SECONDS}: the whip), in the shot's
+   * seconds and in the order they happen: the viewer stops before them and shows them slowly (`slow-motion.ts`).
+   */
+  fastMoves: { start: number; end: number }[];
   layout: ShotLayout;
 }
 
@@ -498,6 +505,11 @@ function holderOf(camera: CameraPose): NonNullable<ShotPose["holder"]> {
   return { hand, elbow, shoulder };
 }
 
+/** The phone's own movements that take part of the shot (the rest move along it all, or not at all): the whip. */
+function cameraMovesOf(layout: ShotLayout): { start: number; end: number }[] {
+  return layout.whipStart === null ? [] : [{ start: layout.whipStart, end: layout.whipStart + WHIP_SECONDS }];
+}
+
 /**
  * Plans one shot.
  *
@@ -586,6 +598,7 @@ export function planShot(shot: Shot, context: { text: string; wordsPerSecond: nu
     baseFov: BASE_FOV_DEGREES,
     paths: { camera: [], aim: [], subject: [] },
     focus: { center: [0, 1, 0], radius: 2 },
+    fastMoves: cameraMovesOf(layout).filter((move) => move.end - move.start < FAST_CAMERA_MOVE_SECONDS),
     layout,
   };
   return withPathsAndFocus(plan);

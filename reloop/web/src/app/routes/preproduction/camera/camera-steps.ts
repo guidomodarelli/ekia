@@ -6,6 +6,7 @@
 import type { Shot } from "../../../../server/storage/shots.ts";
 import { plainTextOf } from "../script-text.ts";
 import { planShot, type ShotPlan } from "./shot-plan.ts";
+import { viewerTimeline, type ViewerTimeline } from "./slow-motion.ts";
 
 /** A line of the script with its shots, as the page has it now (the person's edits included). */
 export interface CameraLine {
@@ -28,6 +29,8 @@ export interface CameraStep {
   /** What is said in this shot, in plain text. */
   said: string;
   plan: ShotPlan;
+  /** How the viewer plays it: its own seconds, slower where the phone moves too fast to follow. */
+  timeline: ViewerTimeline;
 }
 
 /**
@@ -48,6 +51,7 @@ export function cameraSteps(lines: readonly CameraLine[], wordsPerSecond: number
         lineText: plainTextOf(line.text),
         said: plainTextOf(plan.shot.dice),
         plan,
+        timeline: viewerTimeline(plan),
       };
     }),
   );

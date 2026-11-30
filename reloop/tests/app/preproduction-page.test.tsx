@@ -57,6 +57,16 @@ const SCRIPT_WITH_SHOTS = {
   cierre_tomas: [{ plano: "primer_plano", angulo: "tres_cuartos" }],
 };
 
+/** A script whose one line ends with a whip: the fast move the viewer shows in slow motion. */
+const WHIP_ID = "20261130-110000";
+const SCRIPT_WITH_WHIP = {
+  ...SCRIPT,
+  id: WHIP_ID,
+  titulo: "Guion con barrido",
+  partes: [{ texto: "Y para cerrar, un giro rápido.", tomas: [{ plano: "medio", movimiento: "barrido" }] }],
+};
+const SLOW_MOTION_NOTICE = "En cámara lenta para que veas cómo se hace: al grabar, este giro es rápido.";
+
 /** The button next to each phrase of {@link SCRIPT_WITH_SHOTS} that opens the viewer on one of its shots. */
 const SHOT_BUTTONS = {
   hook: [
@@ -100,6 +110,7 @@ function baseRoutes(): FakeRoutes {
     }),
     [`GET /api/preproduction/scripts/${SHOTS_ID}`]: { status: 200, body: SCRIPT_WITH_SHOTS },
     [`POST /api/preproduction/scripts/${SHOTS_ID}`]: { status: 200, body: { ...SCRIPT_WITH_SHOTS, editado: 101 } },
+    [`GET /api/preproduction/scripts/${WHIP_ID}`]: { status: 200, body: SCRIPT_WITH_WHIP },
   };
 }
 
@@ -745,6 +756,28 @@ describe("Guiones", () => {
       // the space bar on it still plays, as everywhere in the viewer
       fireEvent.keyDown(bar, { key: " " });
       expect(await within(viewer).findByRole("button", { name: "Pausar" })).toBeTruthy();
+    } finally {
+      window.matchMedia = motion;
+    }
+  });
+
+  it("a whip goes in slow motion: the viewer says so while it plays slowly, and only then", async () => {
+    const motion = window.matchMedia;
+    window.matchMedia = (query: string) =>
+      ({ ...motion(query), matches: query.includes("prefers-reduced-motion") }) as MediaQueryList;
+    try {
+      mountAt(`/preproduction#/g/${WHIP_ID}`, reloop.baseUrl);
+      fireEvent.click(await screen.findByRole("button", { name: "Ver cómo grabar la línea 1: plano medio · barrido" }));
+      const viewer = await screen.findByRole("dialog", { name: "Movimiento de cámara" });
+      expect(within(viewer).queryByText(SLOW_MOTION_NOTICE)).toBeNull();
+      const bar = within(viewer).getByRole("slider", { name: "Momento de la toma" });
+      // the whip is at the end of the shot: there, the viewer goes slowly and says why
+      bar.focus();
+      fireEvent.keyDown(bar, { key: "End" });
+      expect(await within(viewer).findByText(SLOW_MOTION_NOTICE)).toBeTruthy();
+      expect(bar.getAttribute("aria-valuetext")).toMatch(/en cámara lenta$/);
+      fireEvent.keyDown(bar, { key: "Home" });
+      await waitFor(() => expect(within(viewer).queryByText(SLOW_MOTION_NOTICE)).toBeNull());
     } finally {
       window.matchMedia = motion;
     }

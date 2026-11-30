@@ -39,14 +39,16 @@ const VIEW_OPTIONS = [
 const LONGEST_FRAME_SECONDS = 0.1;
 /** The bar moves in steps of this share of the shot while it plays (fewer renders than one per frame). */
 const PROGRESS_STEP = 0.01;
+/** What the viewer says while it shows a fast move slowly (`slow-motion.ts`). */
+const SLOW_MOTION_NOTICE = "En cámara lenta para que veas cómo se hace: al grabar, este giro es rápido.";
 /** How far the bar goes per arrow key, in seconds (and what dragging snaps to). */
 const SCRUB_STEP_SECONDS = 0.25;
 
 /** Seconds as the bar says them: «2,1». */
 const secondsText = (seconds: number) =>
   seconds.toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-/** How smeared the result looks at the peak of a whip, in pixels. */
-const WHIP_BLUR_PIXELS = 6;
+/** How smeared the result looks at the peak of a whip, in pixels: light, so the turn reads in slow motion. */
+const WHIP_BLUR_PIXELS = 3;
 /** The label above each view (on the phone the switch above already says which view it is). */
 const CAPTION = "mb-1.5 text-xs font-medium text-muted-foreground max-md:sr-only";
 const ZOOMS_IN_THE_EDIT = new Set(["acercamiento", "alejamiento"]);
@@ -82,7 +84,7 @@ export function CameraViewer({
   const [steps] = useState(() => cameraSteps(lines, wordsPerSecond));
   const [player] = useState(() =>
     createShotPlayer({
-      durations: steps.map((step) => step.plan.seconds),
+      durations: steps.map((step) => step.timeline.seconds),
       start: stepOf(steps, startLine, startShot),
       playing: !mediaMatches(REDUCED_MOTION_QUERY),
     }),
@@ -91,7 +93,7 @@ export function CameraViewer({
   const [webgl] = useState(hasWebGL);
   const [stageStatus, setStageStatus] = useState<StageStatus>({ kind: "loading" });
   const [shownView, setShownView] = useState<ViewName>("set");
-  /** Seconds into the shot, as the bar shows them. */
+  /** The viewer's seconds into the shot (slower where the phone moves too fast), as the bar shows them. */
   const [shownTime, setShownTime] = useState(0);
   const setCanvas = useRef<HTMLCanvasElement>(null);
   const phoneCanvas = useRef<HTMLCanvasElement>(null);
@@ -113,7 +115,7 @@ export function CameraViewer({
       const { step: index, time } = player.state();
       const step = steps[index];
       if (step) {
-        const share = step.plan.seconds ? time / step.plan.seconds : 0;
+        const share = step.timeline.seconds ? time / step.timeline.seconds : 0;
         if (
           Math.abs(share - shownProgress) >= PROGRESS_STEP ||
           (share !== shownProgress && (share === 0 || share === 1))
@@ -127,7 +129,7 @@ export function CameraViewer({
               stage.showShot(step.plan);
               shownStep = index;
             }
-            const pose = poseAt(step.plan, time);
+            const pose = poseAt(step.plan, step.timeline.shotTimeAt(time));
             stage.render(pose);
             if (lensCover.current) lensCover.current.style.opacity = String(pose.lensCover);
             if (phoneCanvas.current)
@@ -175,6 +177,10 @@ export function CameraViewer({
   const showsThreeD = webgl && (stageStatus.kind === "loading" || stageStatus.kind === "ready");
   const marked = step.said === step.lineText ? null : highlightFragment(step.lineText, step.said);
   const details = shotDetails(step.plan.shot);
+  const seconds = step.timeline.seconds;
+  const barTime = Math.min(shownTime, seconds);
+  // a fast move (the whip): from the pause before it to the pause after, the viewer goes slowly and says why
+  const inSlowMotion = step.timeline.slowed.some((stretch) => barTime >= stretch.start && barTime <= stretch.end);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -317,6 +323,12 @@ export function CameraViewer({
               <li key={detail}>{detail}</li>
             ))}
           </ul>
+          {step.timeline.slowed.length ? (
+            // its line is there all along the shot (nothing jumps when it appears) and it is read when it changes
+            <p aria-live="polite" className="m-0 min-h-5 text-[13px] leading-5 font-medium text-warning-foreground">
+              {inSlowMotion ? SLOW_MOTION_NOTICE : ""}
+            </p>
+          ) : null}
           <div className="flex items-center gap-1.5 pt-1">
             <IconButton
               label="Toma anterior"
@@ -342,19 +354,19 @@ export function CameraViewer({
             <div className="mx-2 flex min-w-16 flex-1 items-center" data-own-keys="arrows">
               <Slider
                 min={0}
-                max={step.plan.seconds}
+                max={seconds}
                 step={SCRUB_STEP_SECONDS}
-                value={Math.min(shownTime, step.plan.seconds)}
+                value={barTime}
                 label="Momento de la toma"
-                valueText={`${secondsText(Math.min(shownTime, step.plan.seconds))} de ${secondsText(step.plan.seconds)} s`}
+                valueText={`${secondsText(barTime)} de ${secondsText(seconds)} s${inSlowMotion ? " · en cámara lenta" : ""}`}
                 // a tall row for the finger; the slider takes the touch, so dragging it never scrolls the page
                 className="h-8"
                 onPointerDown={() => player.holdForScrub(true)}
                 onPointerUp={() => player.holdForScrub(false)}
                 onPointerCancel={() => player.holdForScrub(false)}
-                onValueChange={(seconds) => {
-                  player.seek(seconds);
-                  setShownTime(seconds);
+                onValueChange={(instant) => {
+                  player.seek(instant);
+                  setShownTime(instant);
                 }}
               />
             </div>
