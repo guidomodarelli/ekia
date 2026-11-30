@@ -125,6 +125,20 @@ describe("library: views", () => {
     expect(screen.getByText("1 RESULTADO")).toBeTruthy();
   });
 
+  it("offers the grid/list switch only where there are videos to lay out (not on a page of folders only)", async () => {
+    const inFolders = VIDEOS.filter((video) => video.folder);
+    const server = await startLibraryFelia({ "GET /api/videos": { status: 200, body: inFolders } });
+    mountAt("/", server);
+    await screen.findByText(`${inFolders.length} VIDEOS`);
+    expect(
+      screen.queryByRole("radiogroup", { name: "Cómo ver los videos" }),
+      `ERROR: la Biblioteca muestra el selector cuadrados/lista en una página sin videos sueltos. POR QUÉ: las carpetas siempre van en filas, así que el selector cambia y no pasa nada («no funciona», 29/11/2026). CÓMO: en library-page.tsx, mostrá el SegmentedControl solo si view.sections tiene alguna sección.`,
+    ).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /Revisar\s*1/ }));
+    expect(await screen.findByRole("radiogroup", { name: "Cómo ver los videos" })).toBeTruthy();
+  });
+
   it("shows the list view with its columns, sorts by a column and remembers the choice", async () => {
     const server = await startLibraryFelia();
     mountAt("/?carpeta=reels", server);

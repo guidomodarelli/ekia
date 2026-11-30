@@ -483,12 +483,15 @@ export function LibraryPage() {
                   </Button>
                 </span>
               ) : null}
-              <SegmentedControl
-                label="Cómo ver los videos"
-                options={VIEW_OPTIONS}
-                value={viewMode}
-                onValueChange={chooseViewMode}
-              />
+              {view.sections.length ? (
+                // only where there are videos to lay out: folders always go in rows
+                <SegmentedControl
+                  label="Cómo ver los videos"
+                  options={VIEW_OPTIONS}
+                  value={viewMode}
+                  onValueChange={chooseViewMode}
+                />
+              ) : null}
             </div>
           </div>
 
