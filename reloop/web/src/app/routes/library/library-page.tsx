@@ -17,7 +17,6 @@ import {
 import { Button } from "../../../ui/button.tsx";
 import { useConfirm } from "../../../ui/confirm-dialog.tsx";
 import { EmptyState } from "../../../ui/empty-state.tsx";
-import { Separator } from "../../../ui/feedback.tsx";
 import { SidebarItem } from "../../../ui/sidebar.tsx";
 import { SegmentedControl } from "../../../ui/tabs.tsx";
 import { describeVideoAttentive } from "../../../comun/attentive-status.ts";
@@ -554,7 +553,6 @@ export function LibraryPage() {
           })}
           {!videos.isPending && !videos.isError && view.empty ? (
             <>
-              <Separator className="mt-10" />
               <EmptyState
                 className="py-16"
                 title={<h2 className="m-0 font-serif text-4xl leading-[1.1] font-normal">{view.empty.heading}</h2>}
