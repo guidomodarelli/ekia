@@ -189,16 +189,24 @@ export function CameraViewer({
         (event.target as HTMLElement | null)?.focus();
       }}
     >
-      <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-3 md:grid-rows-[minmax(0,1fr)_auto]">
-        <div className="md:hidden" data-own-keys="">
-          <SegmentedControl
-            options={VIEW_OPTIONS}
-            value={shownView}
-            onValueChange={setShownView}
-            label="Qué vista mostrar"
-            fill
-          />
-        </div>
+      <div
+        className={cn(
+          "grid min-h-0 gap-3",
+          // without the 3D there are no views to give the room to: the shot goes right under the notice
+          showsThreeD ? "grid-rows-[auto_minmax(0,1fr)_auto] md:grid-rows-[minmax(0,1fr)_auto]" : "content-start",
+        )}
+      >
+        {showsThreeD ? (
+          <div className="md:hidden" data-own-keys="">
+            <SegmentedControl
+              options={VIEW_OPTIONS}
+              value={shownView}
+              onValueChange={setShownView}
+              label="Qué vista mostrar"
+              fill
+            />
+          </div>
+        ) : null}
         <div ref={setViewsRow} className="flex min-h-0 gap-4">
           {showsThreeD ? (
             <>

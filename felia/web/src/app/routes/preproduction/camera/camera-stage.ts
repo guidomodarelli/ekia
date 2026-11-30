@@ -5,7 +5,7 @@
  * not download Three.js until then.
  *
  * Its colors are Felia's tokens, read from the page (they are `oklch()`, which Three.js does not parse: a 2D canvas
- * turns them into sRGB). WebGL 1 or 2, the same in Chromium and WebKit. `dispose` frees the renderers (and their
+ * turns them into sRGB). WebGL 2 (what Three.js draws with), the same in Chromium and WebKit. `dispose` frees the renderers (and their
  * contexts), the controls and every geometry and material.
  */
 import { PerspectiveCamera, Vector2, Vector3, WebGLRenderer } from "three";
