@@ -29,6 +29,7 @@ const stored = (id: string, extra: Partial<Idea>): Idea => ({
   status: "new",
   raw: "",
   organizedAt: "2026-11-30T12:00:00.000Z",
+  messages: [],
   createdAt: "2026-11-30T12:00:00.000Z",
   updatedAt: "2026-11-30T12:00:00.000Z",
   ...extra,
@@ -86,6 +87,19 @@ function ideasRoutes(ideas: Map<string, Idea>): FakeRoutes {
         ideas.set(id, edited);
         return { status: 200, body: edited };
       })();
+    routes[`POST /api/ideas/${id}/messages`] = (request: FakeRequest) =>
+      one(id, (idea) => {
+        const text = (request.json as { text: string }).text.trim();
+        const message = {
+          id: `m${String(idea.messages.length + 1).padStart(11, "0")}`,
+          author: "person" as const,
+          text,
+          at: "2026-11-30T16:00:00.000Z",
+        };
+        const sent = { ...idea, messages: [...idea.messages, message] };
+        ideas.set(id, sent);
+        return { status: 200, body: sent };
+      })();
     routes[`DELETE /api/ideas/${id}`] = one(id, () => {
       ideas.delete(id);
       return { status: 200, body: { ok: true, id } };
@@ -107,6 +121,11 @@ const rowTitles = () =>
     .getAllByRole("listitem")
     .map((row) => within(row).getByRole("heading").textContent);
 const rowOf = (title: string) => screen.getByRole("listitem", { name: title });
+/** «Editar con Claude»: the panel, its conversation and its box. */
+const panel = () => screen.getByRole("dialog", { name: "Editar con Claude" });
+const conversation = () => within(panel()).getByRole("list", { name: "Conversación con Claude" });
+const messageBox = () =>
+  within(panel()).getByRole("textbox", { name: "Tu mensaje para Claude" }) as HTMLTextAreaElement;
 const requestsTo = (reloop: FakeReloop, method: string, pathStart: string) =>
   reloop.requests.filter((request) => request.method === method && request.path.startsWith(pathStart));
 
@@ -387,5 +406,83 @@ describe("the ideas page", () => {
 
     expect(await screen.findByText("No se pudieron traer tus ideas.")).toBeTruthy();
     expect(screen.getByText(/No hay conexión con Reloop/)).toBeTruthy();
+  });
+
+  describe("«Editar con Claude»", () => {
+    it("opens the conversation on an organized idea, sends what the person writes and says Claude atento is off", async () => {
+      mountAt("/ideas", reloop.baseUrl);
+      const row = await screen.findByRole("listitem", { name: "Errores al grabar con el celu" });
+
+      fireEvent.click(within(row).getByRole("button", { name: "Editar «Errores al grabar con el celu» con Claude" }));
+
+      expect(await screen.findByRole("dialog", { name: "Editar con Claude" })).toBeTruthy();
+      // the idea as it is now, above the conversation
+      expect(within(panel()).getByRole("heading", { name: "Errores al grabar con el celu" })).toBeTruthy();
+      expect(within(panel()).getByText(LONG_BODY)).toBeTruthy();
+      expect(within(panel()).getByText(/Pedile cambios/)).toBeTruthy();
+
+      fireEvent.change(messageBox(), { target: { value: "que el vago esté comiendo papas fritas" } });
+      fireEvent.keyDown(messageBox(), { key: "Enter" });
+
+      await within(panel()).findByRole("list", { name: "Conversación con Claude" });
+      expect(within(conversation()).getByText("que el vago esté comiendo papas fritas")).toBeTruthy();
+      expect(requestsTo(reloop, "POST", "/api/ideas/aaaaaaaaaaaa/messages").map((request) => request.json)).toEqual([
+        { text: "que el vago esté comiendo papas fritas" },
+      ]);
+      expect(within(conversation()).getByText("Vos")).toBeTruthy();
+      expect(messageBox().value).toBe("");
+      expect(within(panel()).getByText("Claude atento está apagado: prendelo para que te responda.")).toBeTruthy();
+    });
+
+    it("says Claude is editing while Claude atento listens, and shows its answer and the edited idea by itself", async () => {
+      reloop.routes["GET /api/watch"] = {
+        status: 200,
+        body: { enabled: true, listening: true, claude: "ready", videos: {} },
+      };
+      mountAt("/ideas", reloop.baseUrl);
+      const row = await screen.findByRole("listitem", { name: "Podcast con un cliente" });
+      fireEvent.click(within(row).getByRole("button", { name: "Editar «Podcast con un cliente» con Claude" }));
+      await screen.findByRole("dialog", { name: "Editar con Claude" });
+
+      fireEvent.change(messageBox(), { target: { value: "con dos invitados" } });
+      fireEvent.click(within(panel()).getByRole("button", { name: "Mandar" }));
+      expect(await within(panel()).findByText("Claude está editando…")).toBeTruthy();
+
+      // Claude answers (ideas.py reply): the panel sees it without reloading
+      const idea = ideas.get("bbbbbbbbbbbb")!;
+      ideas.set("bbbbbbbbbbbb", {
+        ...idea,
+        body: "## 🎬 Cómo se vería\n- **Dos invitados** en la mesa",
+        messages: [
+          ...idea.messages,
+          { id: "m00000000002", author: "claude", text: "Sumé un segundo invitado.", at: "2026-11-30T16:01:00.000Z" },
+        ],
+      });
+      expect(await within(panel()).findByText("Sumé un segundo invitado.", {}, { timeout: 8000 })).toBeTruthy();
+      expect(within(panel()).getByText("Dos invitados").tagName).toBe("STRONG");
+      expect(within(conversation()).getByText("Claude")).toBeTruthy();
+      expect(within(panel()).queryByText("Claude está editando…")).toBeNull();
+    }, 15_000);
+
+    it("keeps what the person wrote and says why when Reloop refuses the message", async () => {
+      reloop.routes["POST /api/ideas/aaaaaaaaaaaa/messages"] = { status: 500, body: { error: "No pude guardar" } };
+      mountAt("/ideas", reloop.baseUrl);
+      const row = await screen.findByRole("listitem", { name: "Errores al grabar con el celu" });
+      fireEvent.click(within(row).getByRole("button", { name: "Editar «Errores al grabar con el celu» con Claude" }));
+      await screen.findByRole("dialog", { name: "Editar con Claude" });
+
+      fireEvent.change(messageBox(), { target: { value: "un mensaje que no se pierde" } });
+      fireEvent.click(within(panel()).getByRole("button", { name: "Mandar" }));
+
+      expect(await screen.findByText(/No se pudo mandar el mensaje: No pude guardar/)).toBeTruthy();
+      expect(messageBox().value).toBe("un mensaje que no se pierde");
+    });
+
+    it("is not offered on a raw idea (Claude atento organizes it first)", async () => {
+      ideas.set("eeeeeeeeeeee", raw("eeeeeeeeeeee", "una idea cruda"));
+      mountAt("/ideas", reloop.baseUrl);
+      const row = await screen.findByRole("listitem", { name: /una idea cruda/ });
+      expect(within(row).queryByRole("button", { name: /con Claude/ })).toBeNull();
+    });
   });
 });

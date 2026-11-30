@@ -26,12 +26,14 @@ type Idea = {
   status: string;
   raw: string;
   organizedAt: string | null;
+  messages: { id: string; author: "person" | "claude"; text: string; at: string }[];
   createdAt: string;
   updatedAt: string;
 };
 
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const MISSING_IDEA = { error: "Esa idea no existe (¿la borraste?)" };
+const ALREADY_ANSWERED = "Esa conversación ya está respondida: no hay mensajes de la persona esperando a Claude.";
 
 describe("ideas", () => {
   it("starts empty", async () => {
@@ -43,7 +45,14 @@ describe("ideas", () => {
       json: { title: "  Reel sobre   errores de edición  " },
     });
     expect(created).toBe(200);
-    expect(first).toMatchObject({ title: "Reel sobre errores de edición", body: "", tags: [], status: "new", raw: "" });
+    expect(first).toMatchObject({
+      title: "Reel sobre errores de edición",
+      body: "",
+      tags: [],
+      status: "new",
+      raw: "",
+      messages: [],
+    });
     expect(first.id).toMatch(/^[a-f0-9]{12}$/);
     expect(first.createdAt).toMatch(ISO_UTC);
     expect(first.updatedAt).toBe(first.createdAt);
@@ -212,6 +221,125 @@ describe("ideas", () => {
   });
 });
 
+describe("the conversation with Claude about an idea", () => {
+  let chat: TestServer;
+
+  beforeAll(async () => {
+    chat = await startTestServer();
+  });
+  afterAll(async () => {
+    await chat.stop();
+  });
+
+  const organized = async (title = "Pedido vago vs. pedido claro") =>
+    (
+      await chat.json<Idea>("POST", "/api/ideas", {
+        json: { title, body: "## 💡 La idea\n- El contraste", tags: ["ia"] },
+      })
+    )[1];
+
+  it("keeps what the person says as a message that waits for Claude, and Claude's reply edits the idea and answers", async () => {
+    const idea = await organized();
+    const [sent, waiting] = await chat.json<Idea>("POST", `/api/ideas/${idea.id}/messages`, {
+      json: { text: "  que el vago esté\r\ncomiendo papas fritas  " },
+    });
+    expect(sent).toBe(200);
+    expect(waiting.messages).toHaveLength(1);
+    expect(waiting.messages[0]).toMatchObject({ author: "person", text: "que el vago esté\ncomiendo papas fritas" });
+    expect(waiting.messages[0]!.id).toMatch(/^[a-f0-9]{12}$/);
+    expect(waiting.messages[0]!.at).toMatch(ISO_UTC);
+    // the idea itself does not change until Claude answers
+    expect([waiting.title, waiting.body, waiting.tags]).toEqual([idea.title, idea.body, idea.tags]);
+
+    const [replied, edited] = await chat.json<Idea>("POST", `/api/ideas/${idea.id}/reply`, {
+      json: {
+        message: "Listo: el vago come papas fritas en el sillón.",
+        body: "## 💡 La idea\n- El vago **come papas fritas**",
+        tags: ["ia", "humor"],
+      },
+    });
+    expect(replied).toBe(200);
+    expect([edited.title, edited.body, edited.tags]).toEqual([
+      idea.title,
+      "## 💡 La idea\n- El vago **come papas fritas**",
+      ["ia", "humor"],
+    ]);
+    expect(edited.messages.map((message) => [message.author, message.text])).toEqual([
+      ["person", "que el vago esté\ncomiendo papas fritas"],
+      ["claude", "Listo: el vago come papas fritas en el sillón."],
+    ]);
+    expect(edited.updatedAt).toBe(edited.messages[1]!.at);
+    const [, list] = await chat.json<{ ideas: Idea[] }>("GET", "/api/ideas");
+    expect(list.ideas.find((one) => one.id === idea.id)?.messages).toHaveLength(2);
+  });
+
+  it("never lets a second reply overwrite an answered conversation", async () => {
+    const idea = await organized("Carrusel de precios");
+    await chat.json("POST", `/api/ideas/${idea.id}/messages`, { json: { text: "¿Y si son 5 slides?" } });
+    await chat.json("POST", `/api/ideas/${idea.id}/reply`, { json: { message: "Pasé a 5 slides." } });
+    expect(
+      await chat.json("POST", `/api/ideas/${idea.id}/reply`, { json: { message: "Otra vuelta", title: "Pisado" } }),
+    ).toEqual([409, { error: ALREADY_ANSWERED }]);
+    // nor a reply when the person never wrote
+    const quiet = await organized("Sin conversación");
+    expect(await chat.json("POST", `/api/ideas/${quiet.id}/reply`, { json: { message: "Hola" } })).toEqual([
+      409,
+      { error: ALREADY_ANSWERED },
+    ]);
+  });
+
+  it("refuses an empty or long message, a reply without its message, a raw idea and a missing one", async () => {
+    const idea = await organized("Reel de luz");
+    expect(await chat.json("POST", `/api/ideas/${idea.id}/messages`, { json: { text: "   " } })).toEqual([
+      400,
+      { error: "El mensaje está vacío: escribí o dictá qué querés cambiar de la idea (text)." },
+    ]);
+    expect(await chat.json("POST", `/api/ideas/${idea.id}/messages`, { json: { text: "x".repeat(4001) } })).toEqual([
+      400,
+      { error: "El mensaje tiene 4001 caracteres y van hasta 4000: mandalo en dos." },
+    ]);
+    expect(await chat.json("POST", `/api/ideas/${idea.id}/messages`, { body: "no es json" })).toEqual([
+      400,
+      { error: 'Mandá el mensaje como un objeto JSON: {"text": "…"}.' },
+    ]);
+    await chat.json("POST", `/api/ideas/${idea.id}/messages`, { json: { text: "más luz" } });
+    expect(await chat.json("POST", `/api/ideas/${idea.id}/reply`, { json: { message: " ", title: "x" } })).toEqual([
+      400,
+      { error: "A la respuesta le falta el mensaje para la persona (message): qué cambiaste o qué le preguntás." },
+    ]);
+    expect(await chat.json("POST", `/api/ideas/${idea.id}/reply`, { json: { message: "ok", title: "  " } })).toEqual([
+      400,
+      { error: "A la idea le falta el título (title): una frase corta que la nombre." },
+    ]);
+    // a refused reply changed nothing: the conversation still waits
+    const [, still] = await chat.json<{ ideas: Idea[] }>("GET", "/api/ideas");
+    expect(still.ideas.find((one) => one.id === idea.id)?.messages.map((message) => message.author)).toEqual([
+      "person",
+    ]);
+
+    const [, raw] = await chat.json<Idea>("POST", "/api/ideas", { json: { raw: "algo crudo" } });
+    expect(await chat.json("POST", `/api/ideas/${raw.id}/messages`, { json: { text: "cambiala" } })).toEqual([
+      409,
+      { error: "Esa idea todavía no está ordenada: Claude atento la ordena primero y después le podés pedir cambios." },
+    ]);
+    expect(await chat.json("POST", "/api/ideas/000000000000/messages", { json: { text: "hola" } })).toEqual([
+      404,
+      MISSING_IDEA,
+    ]);
+    expect(await chat.json("POST", "/api/ideas/000000000000/reply", { json: { message: "hola" } })).toEqual([
+      404,
+      MISSING_IDEA,
+    ]);
+  });
+
+  it("keeps the conversation when the idea is edited by hand", async () => {
+    const idea = await organized("Podcast");
+    await chat.json("POST", `/api/ideas/${idea.id}/messages`, { json: { text: "con dos invitados" } });
+    const [, edited] = await chat.json<Idea>("PATCH", `/api/ideas/${idea.id}`, { json: { status: "doing" } });
+    expect(edited.messages.map((message) => message.text)).toEqual(["con dos invitados"]);
+  });
+});
+
 describe("ideas and Claude atento", () => {
   let watched: TestServer;
 
@@ -276,5 +404,36 @@ describe("ideas and Claude atento", () => {
     for (const idea of burst)
       await watched.json("POST", `/api/ideas/${idea.id}/organize`, { json: { title: "Ordenada" } });
     expect((await listen(since)).startsWith("wait ")).toBe(true);
+  });
+
+  it("hands a message of the person to the listener as «Editar ideas», a burst as one job, only while it waits", async () => {
+    await switchTo(true);
+    const since = Date.now();
+    const [, first] = await watched.json<Idea>("POST", "/api/ideas", { json: { title: "Reel de luz" } });
+    const [, second] = await watched.json<Idea>("POST", "/api/ideas", { json: { title: "Carrusel de precios" } });
+    await watched.json("POST", `/api/ideas/${first.id}/messages`, { json: { text: "que sea de noche" } });
+    await watched.json("POST", `/api/ideas/${first.id}/messages`, { json: { text: "y con velas" } });
+    await watched.json("POST", `/api/ideas/${second.id}/messages`, { json: { text: "5 slides" } });
+
+    const pending = await listen(since);
+    expect(pending.match(/- Editar ideas:/g)).toHaveLength(1);
+    expect(pending).toMatch(
+      /- Editar ideas: 2 ideas con mensajes de la persona esperando a Claude en la página Ideas \("(Reel de luz|Carrusel de precios)"\)\./,
+    );
+    expect(pending).toContain("python ideas.py pending-chats");
+    expect(pending).toContain("ideas.py reply");
+
+    // answered while Claude worked: no second run for nothing
+    await watched.json("POST", `/api/ideas/${first.id}/reply`, { json: { message: "Listo" } });
+    await watched.json("POST", `/api/ideas/${second.id}/reply`, { json: { message: "Listo" } });
+    expect((await listen(since)).startsWith("wait ")).toBe(true);
+
+    // with the switch off nothing is handed; turning it on hands the conversations still waiting
+    await switchTo(false);
+    await watched.json("POST", `/api/ideas/${second.id}/messages`, { json: { text: "mejor 7" } });
+    await switchTo(true);
+    expect(await listen(since)).toMatch(/- Editar ideas: 1 idea con mensajes de la persona esperando a Claude/);
+    await watched.json("POST", `/api/ideas/${second.id}/reply`, { json: { message: "Pasé a 7" } });
+    await switchTo(false);
   });
 });

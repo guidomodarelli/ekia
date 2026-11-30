@@ -273,6 +273,36 @@ class IdeasTests(ClaudeAtentoCase):
                              "no hay ningún video para revisar. CÓMO: watcher.notify_batch con tipo «ideas».")
 
 
+class IdeaChatTests(ClaudeAtentoCase):
+    def test_a_message_about_an_idea_opens_claude_to_edit_it(self):
+        """«Editar con Claude» (30/11/2026): a message of the person about an idea opens Claude atento to answer it with
+        `ideas.py reply`. The card says «Editar 1 idea» (never the person's words as the task) and a good run sends no
+        «listo para revisar» notification: the panel shows the answer by itself."""
+        status, idea = self.server.request("POST", "/api/ideas", {"title": "Reel de luz"})
+        self.assertEqual(status, 200, idea)
+        self.switch(True)
+        self.start_with_reloop()
+        status, waiting = self.server.request("POST", f"/api/ideas/{idea['id']}/messages", {"text": "que sea de noche"})
+        self.assertEqual(status, 200, waiting)
+        run = wait_for(lambda: (self.runs(finished_only=True) or [None])[0], JOB_WITHIN_SECONDS,
+                       "ERROR: mandar un mensaje sobre una idea no abrió a Claude. POR QUÉ: Claude atento lo tiene que "
+                       "responder. CÓMO: seguí POST /api/ideas/:id/messages → notifyWatch (kind chat) → /api/watch/listen "
+                       "→ watcher.handle_job.")
+        # only ASCII pieces: the fake Claude reads its stdin with the system's encoding
+        self.assertIn("- Editar ideas: 1 idea con mensajes de la persona esperando a Claude en la p", run["prompt"])
+        self.assertIn('Ideas ("Reel de luz").', run["prompt"])
+        self.assertIn("python ideas.py pending-chats", run["prompt"])
+        self.assertIn("ideas.py reply", run["prompt"])
+        progress = wait_for(lambda: self.finished_progress(True), 20, "ERROR: la tarjeta no muestra el fin del trabajo.")
+        self.assertEqual(progress["task"], "Editar 1 idea", "ERROR: la tarjeta de Claude atento no dice qué hace con la "
+                         "conversación. CÓMO: watcher.task_title con RX_IDEA_JOBS.")
+        self.wait_until_listened()   # the batch closes on the next poll: that is when a notification would go out
+        log_path = os.path.join(self.state_dir, "ayudante.log")
+        with open(log_path, encoding="utf-8", errors="replace") as log:
+            self.assertNotIn("listo para revisar", log.read(), "ERROR: responder una conversación avisó «listo para "
+                             "revisar». POR QUÉ: no hay ningún video para revisar. CÓMO: watcher.notify_batch con tipo «chats».")
+
+
 class OneAtATimeTests(ClaudeAtentoCase):
     def test_one_watcher_per_computer_and_one_claude_at_a_time(self):
         self.switch(True)

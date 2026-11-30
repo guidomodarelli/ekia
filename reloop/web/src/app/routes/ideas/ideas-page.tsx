@@ -5,8 +5,12 @@
  * atento organizes it (`tools/ideas.py organize`) and, while some idea is raw, the page asks Reloop again every few
  * seconds, so it shows up organized by itself. Ideas Claude saves show up when the person comes back to the tab.
  *
- * The status and deleting change the list at once and go back if Reloop refuses; a new idea and an edit wait for Reloop
- * (it cleans the texts), with the button saying so.
+ * Each organized idea can also be edited with Claude («Editar con Claude», `IdeaChatSheet`): the person writes or
+ * dictates what to change and Claude atento edits it and answers (`ideas.py reply`); while a message waits, the list is
+ * asked again the same way.
+ *
+ * The status and deleting change the list at once and go back if Reloop refuses; a new idea, an edit and a message wait
+ * for Reloop (it cleans the texts), with the button saying so.
  */
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -25,17 +29,18 @@ import { IdeaRow } from "./idea-row.tsx";
 import {
   IDEA_FILTERS,
   countInFilter,
-  hasRawIdeas,
+  hasIdeasWaitingForClaude,
   ideaName,
   ideasInFilter,
   rawIdeaMark,
   type IdeaFilter,
 } from "./ideas-model.ts";
+import { IdeaChatSheet } from "./idea-chat-sheet.tsx";
 import { NewIdeaBox } from "./new-idea-box.tsx";
 
 const PAGE_TITLE = "Ideas | Reloop";
-/** How often the list is asked again while some idea waits for Claude atento. */
-const RAW_IDEAS_POLL_MS = 3000;
+/** How often the list is asked again while some idea waits for Claude atento (raw, or a message not answered). */
+const WAITING_IDEAS_POLL_MS = 3000;
 /** What the list says when the filter has none (and there are ideas in others). */
 const EMPTY_FILTER_TEXT: Record<IdeaFilter, string> = {
   active: "No te queda ninguna por hacer: mirá las hechas o anotá una nueva.",
@@ -61,10 +66,11 @@ export function IdeasPage() {
   const confirm = useConfirm();
   const [filter, setFilter] = useState<IdeaFilter>("active");
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [chatId, setChatId] = useState<string | null>(null);
   const [newIdea, setNewIdea] = useState("");
   const list = useQuery({
     ...ideaListQuery(api),
-    refetchInterval: (query) => (hasRawIdeas(query.state.data ?? []) ? RAW_IDEAS_POLL_MS : false),
+    refetchInterval: (query) => (hasIdeasWaitingForClaude(query.state.data ?? []) ? WAITING_IDEAS_POLL_MS : false),
   });
   const rawMark = rawIdeaMark(useAttentiveResponse());
 
@@ -117,6 +123,23 @@ export function IdeasPage() {
     onSettled: refreshList,
   });
 
+  const sendMessage = useMutation({
+    mutationKey: ["ideas", "message"],
+    mutationFn: ({ id, text }: { id: string; text: string }) =>
+      api.call(api.rpc.api.ideas[":id"].messages.$post({ param: { id }, json: { text } })),
+    onSuccess: replaceIdea,
+  });
+
+  async function sendToClaude(idea: Idea, text: string): Promise<boolean> {
+    try {
+      await sendMessage.mutateAsync({ id: idea.id, text });
+    } catch (sendError) {
+      notify.error(`No se pudo mandar el mensaje: ${reasonForPerson(sendError)}`);
+      return false;
+    }
+    return true;
+  }
+
   const remove = useMutation({
     mutationKey: ["ideas", "delete"],
     mutationFn: (id: string) => api.call(api.rpc.api.ideas[":id"].$delete({ param: { id } })),
@@ -155,6 +178,7 @@ export function IdeasPage() {
 
   const ideas = list.data ?? [];
   const shown = ideasInFilter(ideas, filter);
+  const chatIdea = ideas.find((idea) => idea.id === chatId) ?? null;
 
   return (
     <SidebarLayout
@@ -173,6 +197,7 @@ export function IdeasPage() {
           onChange={setNewIdea}
           saving={create.isPending}
           onSave={() => create.mutate(newIdea)}
+          controlKey={!chatIdea}
         />
 
         <section aria-label="Tus ideas" className="mt-10">
@@ -223,6 +248,7 @@ export function IdeasPage() {
                       rawMark={rawMark}
                       editing={editingId === idea.id}
                       onEdit={() => setEditingId(idea.id)}
+                      onChat={() => setChatId(idea.id)}
                       onCancelEdit={() => setEditingId(null)}
                       onSave={(draft) => saveEdit(idea.id, draft)}
                       onStatusChange={(status) => changeStatus.mutate({ id: idea.id, changes: { status } })}
@@ -236,6 +262,7 @@ export function IdeasPage() {
             </>
           )}
         </section>
+        <IdeaChatSheet idea={chatIdea} onClose={() => setChatId(null)} onSend={sendToClaude} />
       </main>
     </SidebarLayout>
   );

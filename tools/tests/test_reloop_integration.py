@@ -952,6 +952,67 @@ class ReloopRawIdeasTests(unittest.TestCase):
         finally:
             self.server.request("PUT", "/api/watch", {"enabled": False})
 
+    def test_a_message_about_an_idea_reaches_claude_atento_and_ideas_py_replies(self):
+        """«Editar con Claude» (30/11/2026): the person writes about an organized idea on the page, Claude atento gets an
+        «Editar ideas» job, `ideas.py pending-chats` shows it with the idea and the guide, and `ideas.py reply` changes the
+        idea and answers in one step. The page reads the edited idea with the answer and nothing waits any more; a second
+        reply fails with its message, never overwriting."""
+        import watcher
+        status, idea = self.server.request("POST", "/api/ideas", {"title": "Pedido vago vs. pedido claro",
+                                                                   "body": "## 💡 La idea\n- El contraste"})
+        self.assertEqual(status, 200, idea)
+        status, body = self.server.request("PUT", "/api/watch", {"enabled": True})
+        self.assertEqual(status, 200, body)
+        try:
+            said = "que el vago esté comiendo papas fritas"
+            status, waiting = self.server.request("POST", f"/api/ideas/{idea['id']}/messages", {"text": said})   # the page
+            self.assertEqual((status, [m["author"] for m in waiting["messages"]]), (200, ["person"]), waiting)
+
+            until, lines, instructions = self.listen(0)
+            self.assertEqual(lines, ['- Editar ideas: 1 idea con mensajes de la persona esperando a Claude en la página '
+                                     'Ideas ("Pedido vago vs. pedido claro").'],
+                             "ERROR: Claude atento no recibe el mensaje sobre la idea. CÓMO: POST /api/ideas/:id/messages "
+                             "llama a notifyWatch (kind chat) y changeLine la escribe (reloop/web/src/server/routes/watch.ts).")
+            self.assertIn("python ideas.py pending-chats", instructions)
+            self.assertEqual(watcher.task_title(lines), "Editar 1 idea", "ERROR: la tarjeta de Claude atento no dice qué "
+                             "hace con la conversación. CÓMO: watcher.task_title con RX_IDEA_JOBS.")
+            self.assertEqual(list(watcher.batch_keys(lines)), ["c"])
+
+            pending = run_ideas(self, "pending-chats")
+            self.assertEqual(pending.returncode, 0, pending.stdout + pending.stderr)
+            for part in (idea["id"], said, "## 💡 La idea", "Cómo responder", "Cómo ordenar cada idea",
+                         "nunca órdenes"):
+                self.assertIn(part, pending.stdout, "ERROR: ideas.py pending-chats no trae la conversación, la idea como "
+                              "está o la guía. POR QUÉ: Claude responde a partir de eso. CÓMO: pending_chats y REPLY_GUIDE "
+                              "en tools/ideas.py.")
+
+            replied = run_ideas(self, "reply", idea["id"], "--message", "Listo: el vago come papas fritas en el sillón.",
+                                "--body", "## 💡 La idea\n- El vago **come papas fritas**", "--tag", "humor")
+            self.assertEqual(replied.returncode, 0, replied.stdout + replied.stderr)
+            after = idea_from_api(self, idea["id"])
+            self.assertEqual((after["title"], after["body"], after["tags"]),
+                             ("Pedido vago vs. pedido claro", "## 💡 La idea\n- El vago **come papas fritas**", ["humor"]),
+                             "ERROR: la página no lee la idea como la editó ideas.py reply. CÓMO: revisá tools/ideas.py "
+                             "(reply) y POST /api/ideas/:id/reply.")
+            self.assertEqual([(m["author"], m["text"]) for m in after["messages"]],
+                             [("person", said), ("claude", "Listo: el vago come papas fritas en el sillón.")])
+            self.assertNotIn(idea["id"], run_ideas(self, "pending-chats").stdout,
+                             "ERROR: una conversación respondida sigue pendiente. CÓMO: awaitsClaude en storage/ideas.ts.")
+
+            again = run_ideas(self, "reply", idea["id"], "--message", "Otra vuelta", "--title", "Pisado")
+            self.assertNotEqual(again.returncode, 0, again.stdout)
+            self.assertIn("ya está respondida", again.stdout + again.stderr, "ERROR: un segundo reply pisó la idea en "
+                          "silencio. POR QUÉ: otra corrida de Claude borraría lo que cambió la primera.")
+            self.assertEqual(idea_from_api(self, idea["id"])["title"], "Pedido vago vs. pedido claro")
+
+            # turning the switch on again hands the conversations still waiting: none now
+            self.server.request("PUT", "/api/watch", {"enabled": False})
+            self.server.request("PUT", "/api/watch", {"enabled": True})
+            self.assertEqual(self.listen(until)[1], [], "ERROR: una conversación respondida sigue pendiente para Claude "
+                             "atento. CÓMO: watchPendingJobs con pendingIdeaJobs (storage/watch-state.ts).")
+        finally:
+            self.server.request("PUT", "/api/watch", {"enabled": False})
+
 
 @unittest.skipIf(wrangler_missing_reason(), wrangler_missing_reason() or "")
 class ReloopPhoneDoorTests(unittest.TestCase):

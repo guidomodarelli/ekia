@@ -15,7 +15,7 @@
 import type { ExecutionContext } from "@cloudflare/workers-types/index.ts";
 import type { Bindings } from "../env.ts";
 import { ApiFailure } from "../http.ts";
-import { isRawIdea, readIdeas, type Idea } from "./ideas.ts";
+import { awaitsClaude, isRawIdea, readIdeas, type Idea } from "./ideas.ts";
 import { SCALE_QUEUES, needsClaude, scaleHelperAlive, type RenderQueue } from "./render-queue.ts";
 import { getMeta } from "./video-meta.ts";
 
@@ -37,6 +37,7 @@ export const CHANGE_LABELS = {
   render: "Renderizar",
   project: "Proyecto nuevo",
   idea: "Ordenar ideas",
+  chat: "Editar ideas",
 } as const;
 export type ChangeKind = keyof typeof CHANGE_LABELS;
 /** A video status → the change kind for the listener. */
@@ -229,36 +230,56 @@ export function notifyWatch(
   return saving;
 }
 
+/** The idea jobs, each with the ideas it has to do and the name of the first one (its title on the listener's line). */
+const IDEA_JOBS: readonly { kind: ChangeKind; pending: (idea: Idea) => boolean; name: (idea: Idea) => string }[] = [
+  { kind: "idea", pending: isRawIdea, name: (idea) => idea.raw },
+  { kind: "chat", pending: awaitsClaude, name: (idea) => idea.title },
+];
+const IDEA_KINDS: readonly ChangeKind[] = IDEA_JOBS.map((job) => job.kind);
+
 /**
- * The changes for the listener with the «Ordenar ideas» ones as they are now: all of them as one change with how many
- * ideas are still raw, or none when a run of Claude already organized them (ideas saved in a burst while it worked would
- * otherwise open another run that finds nothing to do).
+ * The changes for the listener with the idea jobs («Ordenar ideas» and «Editar ideas») as they are now: each kind as
+ * one change with how many ideas still need it, or none when a run of Claude already did them (ideas saved or messages
+ * sent in a burst while it worked would otherwise open another run that finds nothing to do).
  *
  * @param changes the new changes, oldest first.
- * @param rawIdeas the ideas still raw, read when the listener asks.
- * @returns the changes, oldest first, with at most one «Ordenar ideas» (at the instant of the last one).
+ * @param ideas every idea, read when the listener asks.
+ * @returns the changes, oldest first, with at most one change of each idea kind (at the instant of its last one).
  */
-export function withIdeasStillRaw(changes: WatchChange[], rawIdeas: Idea[]): WatchChange[] {
-  const ideaChanges = changes.filter((change) => change.kind === "idea");
-  const others = changes.filter((change) => change.kind !== "idea");
-  const lastIdeaChange = ideaChanges[ideaChanges.length - 1];
-  if (!lastIdeaChange || !rawIdeas.length) return others;
-  const ideaChange = {
-    ...lastIdeaChange,
-    n: rawIdeas.length,
-    title: rawIdeas[0]!.raw.replace(/\s+/g, " ").slice(0, 120),
-  };
-  return [...others, ideaChange].sort((first, second) => first.ms - second.ms);
+export function withIdeaJobsStillPending(changes: WatchChange[], ideas: Idea[]): WatchChange[] {
+  const result = changes.filter((change) => !IDEA_KINDS.includes(change.kind));
+  for (const job of IDEA_JOBS) {
+    const ofKind = changes.filter((change) => change.kind === job.kind);
+    const lastChange = ofKind[ofKind.length - 1];
+    const pending = ideas.filter(job.pending);
+    if (lastChange && pending.length)
+      result.push({
+        ...lastChange,
+        n: pending.length,
+        title: job.name(pending[0]!).replace(/\s+/g, " ").slice(0, 120),
+      });
+  }
+  return result.sort((first, second) => first.ms - second.ms);
 }
 
 /**
- * What was already waiting for Claude when the switch is turned on: «Espera a Claude» in each board's queue, and the
- * ideas of the page still raw (one change for all of them; Claude lists them with `ideas.py list --unorganized`).
+ * The idea jobs waiting now, one notice per kind (for when the switch is turned on).
+ *
+ * @param ideas every idea.
+ */
+export const pendingIdeaJobs = (ideas: Idea[]): WatchNotice[] =>
+  IDEA_JOBS.flatMap((job) => {
+    const pending = ideas.filter(job.pending);
+    return pending.length ? [{ kind: job.kind, n: pending.length, title: job.name(pending[0]!) }] : [];
+  });
+
+/**
+ * What was already waiting for Claude when the switch is turned on: «Espera a Claude» in each board's queue, the
+ * ideas of the page still raw and the conversations waiting for Claude (one change for each kind; Claude lists them with
+ * `ideas.py list --unorganized` and `ideas.py pending-chats`).
  */
 export async function watchPendingJobs(env: Bindings): Promise<WatchNotice[]> {
-  const pending: WatchNotice[] = [];
-  const rawIdeas = (await readIdeas(env)).filter(isRawIdea);
-  if (rawIdeas.length) pending.push({ kind: "idea", n: rawIdeas.length, title: rawIdeas[0]!.raw });
+  const pending: WatchNotice[] = pendingIdeaJobs(await readIdeas(env));
   const forClaude = needsClaude(await scaleHelperAlive(env));
   let cursor: string | undefined;
   do {

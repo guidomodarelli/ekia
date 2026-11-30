@@ -1,14 +1,15 @@
 /**
  * One idea in the list, as a row (no card): the title, the whole detail (Claude writes it in Markdown, read with the
  * shared `Markdown`; long ones are read complete), the tags, when it
- * was written, its status (a select: the iPhone opens its wheel), and the buttons to edit and delete it. Editing turns the
+ * was written, its status (a select: the iPhone opens its wheel), and the buttons to edit it with Claude (a
+ * conversation, `IdeaChatSheet`; only once it is organized), edit it by hand and delete it. Editing by hand turns the
  * row into the idea's boxes, with «Guardar» and «Cancelar».
  *
  * A raw idea (saved from the box, Claude atento did not organize it yet) shows what the person said, whole, with its
  * mark («Ordenando…» or «Sin ordenar»). Once organized, what the person said stays folded under the detail.
  */
 import { useId, useState } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Sparkles, Trash2 } from "lucide-react";
 import { Badge } from "../../../ui/badge.tsx";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { SelectField } from "../../../ui/fields.tsx";
@@ -31,6 +32,7 @@ export function IdeaRow({
   rawMark,
   editing,
   onEdit,
+  onChat,
   onCancelEdit,
   onSave,
   onStatusChange,
@@ -40,6 +42,7 @@ export function IdeaRow({
   rawMark: string;
   editing: boolean;
   onEdit: () => void;
+  onChat: () => void;
   onCancelEdit: () => void;
   onSave: (draft: IdeaDraft) => Promise<boolean>;
   onStatusChange: (status: IdeaStatus) => void;
@@ -79,6 +82,13 @@ export function IdeaRow({
                 onValueChange={(status) => onStatusChange(status as IdeaStatus)}
                 className="w-[8.5rem]"
               />
+              {raw ? null : (
+                <IconButton
+                  label={`Editar «${name}» con Claude`}
+                  icon={<Sparkles className="size-4" />}
+                  onClick={onChat}
+                />
+              )}
               <IconButton label={`Editar «${name}»`} icon={<Pencil className="size-4" />} onClick={onEdit} />
               <IconButton label={`Borrar «${name}»`} icon={<Trash2 className="size-4" />} onClick={onDelete} />
             </div>

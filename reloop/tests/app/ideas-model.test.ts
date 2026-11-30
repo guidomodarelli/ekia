@@ -2,9 +2,11 @@
 import { describe, expect, it } from "vitest";
 import type { Idea } from "../../web/src/app/api/queries/ideas.ts";
 import {
+  awaitsClaude,
   bodyPreview,
+  chatWaitText,
   countInFilter,
-  hasRawIdeas,
+  hasIdeasWaitingForClaude,
   ideaName,
   ideasInFilter,
   parseTags,
@@ -20,11 +22,16 @@ const idea = (id: string, status: Idea["status"]): Idea => ({
   status,
   raw: "",
   organizedAt: "2026-11-30T12:00:00.000Z",
+  messages: [],
   createdAt: "2026-11-30T12:00:00.000Z",
   updatedAt: "2026-11-30T12:00:00.000Z",
 });
 
 const rawIdea = (raw: string): Idea => ({ ...idea("r", "new"), title: "", raw, organizedAt: null });
+const withMessages = (...authors: ("person" | "claude")[]): Idea => ({
+  ...idea("m", "new"),
+  messages: authors.map((author, index) => ({ id: `m${index}`, author, text: "…", at: "2026-11-30T12:00:00.000Z" })),
+});
 
 describe("raw ideas", () => {
   it("names an idea by its title, or by the start of what the person said while it is raw", () => {
@@ -34,9 +41,11 @@ describe("raw ideas", () => {
     expect(ideaName(rawIdea(long))).toBe(`${long.trim().slice(0, 60).trimEnd()}…`);
   });
 
-  it("says whether any idea still waits for Claude", () => {
-    expect(hasRawIdeas([idea("a", "new")])).toBe(false);
-    expect(hasRawIdeas([idea("a", "new"), rawIdea("algo")])).toBe(true);
+  it("says whether any idea still waits for Claude: raw, or with a message of the person not answered", () => {
+    expect(hasIdeasWaitingForClaude([idea("a", "new")])).toBe(false);
+    expect(hasIdeasWaitingForClaude([idea("a", "new"), rawIdea("algo")])).toBe(true);
+    expect(hasIdeasWaitingForClaude([withMessages("person")])).toBe(true);
+    expect(hasIdeasWaitingForClaude([withMessages("person", "claude")])).toBe(false);
   });
 
   it("says «Ordenando…» only while Claude atento is on and can work, and «Sin ordenar» otherwise", () => {
@@ -47,6 +56,23 @@ describe("raw ideas", () => {
     expect(rawIdeaMark({ enabled: true, listening: false })).toBe("Sin ordenar");
     expect(rawIdeaMark({ enabled: true, listening: true, claude: "needs_authorization" })).toBe("Sin ordenar");
     expect(rawIdeaMark(null)).toBe("Sin ordenar");
+  });
+});
+
+describe("the conversation with Claude", () => {
+  it("waits for Claude while the last message is the person's", () => {
+    expect(awaitsClaude(idea("a", "new"))).toBe(false);
+    expect(awaitsClaude(withMessages("person"))).toBe(true);
+    expect(awaitsClaude(withMessages("person", "claude"))).toBe(false);
+    expect(awaitsClaude(withMessages("person", "claude", "person"))).toBe(true);
+  });
+
+  it("says Claude is editing while Claude atento can work, and that it is off otherwise", () => {
+    expect(chatWaitText({ enabled: true, listening: true, claude: "ready" })).toBe("Claude está editando…");
+    expect(chatWaitText({ enabled: true, working: true })).toBe("Claude está editando…");
+    expect(chatWaitText({ enabled: true, starting: true })).toBe("Claude está editando…");
+    for (const off of [{ enabled: false }, { enabled: true, listening: false }, null])
+      expect(chatWaitText(off)).toBe("Claude atento está apagado: prendelo para que te responda.");
   });
 });
 

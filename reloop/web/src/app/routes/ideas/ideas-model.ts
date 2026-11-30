@@ -1,6 +1,6 @@
 /**
- * The page of ideas' pure logic: the filters, the status names, the tags typed in one box and the raw ideas (saved as
- * the person said them, waiting for Claude atento to organize them).
+ * The page of ideas' pure logic: the filters, the status names, the tags typed in one box, the raw ideas (saved as
+ * the person said them, waiting for Claude atento to organize them) and the conversation with Claude about an idea.
  */
 import { describeAttentive, type AttentiveResponse, type AttentiveState } from "../../../comun/attentive-status.ts";
 import type { Idea, IdeaStatus } from "../../api/queries/ideas.ts";
@@ -61,14 +61,25 @@ export function parseTags(text: string): string[] {
 const RAW_NAME_LENGTH = 60;
 /** What a raw idea says next to it: Claude atento is organizing it, or nothing is listening to do it. */
 export const RAW_IDEA_MARKS = { organizing: "Ordenando…", waiting: "Sin ordenar" } as const;
-/** The states of the «Claude atento» card in which Claude takes a raw idea on its own. */
-const ATTENTIVE_STATES_THAT_ORGANIZE: readonly AttentiveState[] = ["vivo", "trab", "arranca"];
+/** The states of the «Claude atento» card in which Claude takes an idea's job on its own. */
+const ATTENTIVE_STATES_THAT_WORK: readonly AttentiveState[] = ["vivo", "trab", "arranca"];
 
 /** True while the idea waits for Claude atento to organize it (the server's `isRawIdea`). */
 export const isRawIdea = (idea: Idea): boolean => idea.organizedAt === null;
 
-/** True when some idea still waits for Claude (the page asks Reloop again until none does). */
-export const hasRawIdeas = (ideas: readonly Idea[]): boolean => ideas.some(isRawIdea);
+/** True while the last message of the idea's conversation is the person's (the server's `awaitsClaude`). */
+export const awaitsClaude = (idea: Idea): boolean => idea.messages[idea.messages.length - 1]?.author === "person";
+
+/**
+ * True when some idea still waits for Claude: raw, or with a message of the person not answered yet (the page asks
+ * Reloop again until none does).
+ */
+export const hasIdeasWaitingForClaude = (ideas: readonly Idea[]): boolean =>
+  ideas.some((idea) => isRawIdea(idea) || awaitsClaude(idea));
+
+/** True while Claude atento is on and can work (listening, working or starting). */
+const attentiveCanWork = (response: AttentiveResponse | null): boolean =>
+  ATTENTIVE_STATES_THAT_WORK.includes(describeAttentive(response).estado);
 
 /**
  * The idea's name for its row, its buttons and the confirmation: its title or, while it is raw, the start of what the
@@ -87,9 +98,22 @@ export function ideaName(idea: Idea): string {
  * @param response the last `GET /api/watch` (null while there is none).
  */
 export const rawIdeaMark = (response: AttentiveResponse | null): string =>
-  ATTENTIVE_STATES_THAT_ORGANIZE.includes(describeAttentive(response).estado)
-    ? RAW_IDEA_MARKS.organizing
-    : RAW_IDEA_MARKS.waiting;
+  attentiveCanWork(response) ? RAW_IDEA_MARKS.organizing : RAW_IDEA_MARKS.waiting;
+
+/** What the conversation says while a message of the person waits for Claude. */
+export const CHAT_WAIT_TEXTS = {
+  editing: "Claude está editando…",
+  off: "Claude atento está apagado: prendelo para que te responda.",
+} as const;
+
+/**
+ * What the conversation says while it waits for Claude: «Claude está editando…» while Claude atento can work,
+ * otherwise that it is off (off, not running, or Claude needs a step).
+ *
+ * @param response the last `GET /api/watch` (null while there is none).
+ */
+export const chatWaitText = (response: AttentiveResponse | null): string =>
+  attentiveCanWork(response) ? CHAT_WAIT_TEXTS.editing : CHAT_WAIT_TEXTS.off;
 
 /** The tags as the box shows them («público, pymes»). */
 export const tagsText = (tags: readonly string[]): string => tags.join(", ");

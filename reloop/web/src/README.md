@@ -126,7 +126,12 @@ Convenciones:
 - **Ideas** (`routes/ideas/`): un solo cuadro (`new-idea-box.tsx`) para escribir o dictar (⌃ Control en la compu, el
   micrófono en el celu); se guarda crudo (`raw`, sin título, `organizedAt` null) y lo ordena Claude atento con
   `tools/ideas.py organize`. Mientras haya una sin ordenar, la lista se vuelve a pedir cada 3 s y la fila dice
-  «Ordenando…» (Claude atento puede trabajar) o «Sin ordenar».
+  «Ordenando…» (Claude atento puede trabajar) o «Sin ordenar». Cada idea ordenada tiene «Editar con Claude»
+  (`idea-chat-sheet.tsx`): un `Sheet` (del costado en la compu, desde abajo en el celu o en menos de 768 px) con la
+  idea como está ahora, la conversación como filas (`messages`, la de Claude con una línea violeta) y el mismo cuadro
+  para escribir o dictar (`dictated-box.tsx`, que usa también la idea nueva; ⌃ Control dicta en el cuadro que está a la
+  vista). El mensaje va a Claude atento como «Editar ideas» y Claude contesta con `tools/ideas.py reply`; mientras
+  espera, el panel dice «Claude está editando…» o que Claude atento está apagado, y la lista se vuelve a pedir cada 3 s.
 - **Confirmar**: `const confirm = useConfirm(); if (!(await confirm({ title, confirmLabel }))) return;`.
 - **Avisos**: `notify.info("Fijado arriba")`, `notify.undoable("Video en la papelera", deshacer)`, `notify.error(…)`.
 - **Varias URLs, un marco**: una página con subrutas (Lite: `/lite`, `/lite/guiones`, `/lite/v/$id`, `/lite/g/$id`) las

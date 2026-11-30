@@ -6,6 +6,10 @@
  * What the page saves is raw (`raw`): it goes to Claude atento as an «Ordenar ideas» change (with the switch on; the ones
  * left raw are handed when it is turned on, `watchPendingJobs`), and Claude organizes it with `ideas.py organize`
  * (`POST /api/ideas/:id/organize`, 409 when it was already organized).
+ *
+ * «Editar con Claude»: the person talks with Claude about an organized idea (`POST /api/ideas/:id/messages`, 409 for a
+ * raw one). Each message goes to Claude atento as an «Editar ideas» change, and Claude answers with `ideas.py reply`
+ * (`POST /api/ideas/:id/reply`: the idea's new fields and its message in one step, 409 when nothing waits).
  */
 import type { Context } from "hono";
 import { Hono } from "hono";
@@ -14,6 +18,8 @@ import { fail, jsonBody, sendJson, type ReceivedJson } from "../http.ts";
 import { onlyOnTheComputer, requireOwner } from "../middleware.ts";
 import {
   MISSING_IDEA,
+  NOT_A_MESSAGE,
+  awaitsClaude,
   editedIdea,
   isIdeaId,
   isRawIdea,
@@ -23,18 +29,22 @@ import {
   readIdeas,
   writeIdeas,
   type Idea,
+  type ClaudeReply,
   type IdeaChanges,
   type IdeaDraft,
   type IdeaOrganization,
+  type PersonMessageDraft,
   type RawIdeaDraft,
+  withClaudeReply,
+  withPersonMessage,
 } from "../storage/ideas.ts";
 import { notifyWatch } from "../storage/watch-state.ts";
 
 const NOT_JSON = 'Mandá la idea como un objeto JSON: {"title": "…"}.';
 
-/** The body as it came, or a 400 when it was not JSON. */
-function receivedBody(received: ReceivedJson): unknown {
-  if (received.malformed) fail(400, NOT_JSON);
+/** The body as it came, or a 400 when it was not JSON (`notJson` says what to send). */
+function receivedBody(received: ReceivedJson, notJson = NOT_JSON): unknown {
+  if (received.malformed) fail(400, notJson);
   return received.value;
 }
 
@@ -89,6 +99,17 @@ export const ideasRoutes = new Hono<ReloopEnv>()
   )
   .post("/api/ideas/:id/organize", jsonBody<IdeaOrganization>(), async (c) =>
     sendJson(c, await replaceIdea(c, (idea) => organizedIdea(idea, receivedBody(c.req.valid("json")), now()))),
+  )
+  .post("/api/ideas/:id/messages", jsonBody<PersonMessageDraft>(), async (c) => {
+    const idea = await replaceIdea(c, (current) =>
+      withPersonMessage(current, receivedBody(c.req.valid("json"), NOT_A_MESSAGE), now()),
+    );
+    // with the switch off nothing is recorded: turning it on hands the conversations still waiting
+    if (awaitsClaude(idea)) await notifyWatch(c.env, null, { kind: "chat", n: 1, title: idea.title });
+    return sendJson(c, idea);
+  })
+  .post("/api/ideas/:id/reply", jsonBody<ClaudeReply>(), async (c) =>
+    sendJson(c, await replaceIdea(c, (idea) => withClaudeReply(idea, receivedBody(c.req.valid("json")), now()))),
   )
   .delete("/api/ideas/:id", async (c) => {
     const id = ideaIdParam(c);
