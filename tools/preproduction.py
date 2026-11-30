@@ -35,7 +35,31 @@ guion.json (lo escribe Claude). Desde la v2.5 es el guion simple de la página G
   "cierre": "la pregunta final: una pregunta abierta sobre el tema, para que comenten (6 a 25 palabras)",
   "cierres_extra": ["otra pregunta final para elegir en la página", "…"]   (opcional, hasta 2)
 }
-Los textos llevan solo <em> para la palabra clave. Se sigue aceptando el formato anterior (v2.2 a v2.4), con 3 ganchos y partes:
+Los textos llevan solo <em> para la palabra clave.
+
+Cómo grabar cada línea (opcional, desde el 30/11/2026): el gancho, cada gancho extra, cada línea y la pregunta final
+pueden ir como objeto con sus «tomas» (el texto de siempre sigue andando). La página las muestra en «Ver movimiento de
+cámara», con una simulación en 3D de cada toma.
+  "gancho": {"dice": "…", "tomas": [ … ]}                         (el gancho suele tener de 2 a 4 tomas)
+  "ganchos_extra": [{"dice": "…", "tomas": [ … ]}, "…"]
+  "lineas": [{"texto": "…", "tomas": [ … ]}, "una línea sin tomas", …]   (una línea suele tener 1)
+  "cierre": {"texto": "¿…?", "tomas": [ … ]}                      (Felia lo guarda como «cierre» y «cierre_tomas»)
+Cada toma (hasta 6 por línea; los campos que faltan los completa el visor, no se guardan):
+  {"dice": "el fragmento de la línea que va en esta toma (si falta, la línea entera)",
+   "plano": "general | medio | medio_corto | primer_plano | detalle | pantalla",
+   "angulo": "frontal | tres_cuartos | perfil | picado | contrapicado | cenital | sobre_hombro",
+   "movimiento": "fija | acercamiento | alejamiento | camina_hacia_camara | sigue | paneo | barrido | en_mano | orbita",
+   "postura": "de_pie | sentado | caminando",
+   "gesto": "ninguno | levanta_mano | senala | mano_al_lente | muestra_objeto | escribe | cuenta_con_dedos",
+   "transicion": "corte | mano_al_lente | barrido | ninguna",
+   "lugar": "texto corto (sillón, escritorio, otra pared)",
+   "accion": "texto corto de lo que hace (tira el expediente sobre la mesa)"}
+  acercamiento y alejamiento son zoom en la edición (el celu no se mueve); camina_hacia_camara: la persona entra
+  caminando y el celu queda quieto; sigue: el celu acompaña a la persona; barrido: un giro brusco del celu (sirve de
+  pase); en_mano: el celu en la mano, con un poco de movimiento; orbita: el celu gira alrededor de la persona;
+  pantalla: se ve la pantalla de un celu o una compu; detalle: las manos o un objeto; sobre_hombro: el celu detrás de la
+  persona, mirando lo que ella mira. Un valor que no está en la lista frena el guardado y dice cuál va.
+Se sigue aceptando el formato anterior (v2.2 a v2.4), con 3 ganchos y partes:
 {
   "titulo": "3 a 6 palabras",
   "idea": "lo que contó la persona, tal cual",
@@ -61,6 +85,20 @@ SHAPES = {"pasos": "Lista de pasos", "caso": "Caso real", "error": "Error común
           "comentario": "Respondo un comentario", "historia": "Historia"}
 PART_FORMATS = ("cara", "grafcara", "placa", "grafico", "iphone")
 CLOSING_MIN_WORDS, CLOSING_MAX_WORDS = 6, 25   # words in the closing question (28/11/2026)
+# How to record each line («tomas», 30/11/2026): the values of each field, the same lists the server accepts
+# (felia/web/src/server/storage/shots.ts) and the camera viewer of the page knows how to show.
+SHOT_VALUES = {
+    "plano": ("general", "medio", "medio_corto", "primer_plano", "detalle", "pantalla"),
+    "angulo": ("frontal", "tres_cuartos", "perfil", "picado", "contrapicado", "cenital", "sobre_hombro"),
+    "movimiento": ("fija", "acercamiento", "alejamiento", "camina_hacia_camara", "sigue", "paneo", "barrido", "en_mano",
+                   "orbita"),
+    "postura": ("de_pie", "sentado", "caminando"),
+    "gesto": ("ninguno", "levanta_mano", "senala", "mano_al_lente", "muestra_objeto", "escribe", "cuenta_con_dedos"),
+    "transicion": ("corte", "mano_al_lente", "barrido", "ninguna"),
+}
+SHOT_TEXTS = ("dice", "lugar", "accion")   # free text: the fragment said in that shot, where and what the person does
+SHOT_FIELDS = ("dice", *SHOT_VALUES, "lugar", "accion")
+MAX_SHOTS = 6   # shots of one line (a hook usually has 2 to 4)
 # The 3 hooks of a script go to Trial Reels to learn which opening hooks more, so each one starts differently (30/11/2026).
 # Earlier scripts are not compared: an opening that worked may be used again. These words do not open a hook on their
 # own, so they are compared with the next one.
@@ -185,16 +223,46 @@ def saved_pace():
 
 
 # ---------------------------------------------------------------- scripts
+def text_and_shots(item, text_field):
+    """A line of the simple script: a plain text, or an object with its text (`texto` for the lines and the final
+    question, `dice` for the hooks) and its `tomas`. Returns (text, shots or None)."""
+    if isinstance(item, dict):
+        return str(item.get(text_field) or ""), item.get("tomas")
+    return str(item), None
+
+
+def with_shots(entry, shots):
+    """`entry` with its `tomas` when it has any (an empty list is no shots; anything else goes on, for check_script)."""
+    if shots is not None and shots != []:
+        entry["tomas"] = shots
+    return entry
+
+
 def simple_to_full(g):
-    """Turns the simple script (hook + lines) into the shape Felia stores (one chosen hook + parts), as the page does."""
-    if isinstance(g.get("gancho"), str) and isinstance(g.get("lineas"), list):
+    """Turns the simple script (hook + lines) into the shape Felia stores (one chosen hook + parts), as the page does.
+    Each line, hook and the final question may come as an object with its `tomas` (how to record it)."""
+    if isinstance(g.get("gancho"), (str, dict)) and isinstance(g.get("lineas"), list):
         g = dict(g)
-        g["ganchos"] = [{"placa": "", "dice": g.pop("gancho"), "porque": "", "sugerido": True}]
-        g["partes"] = [{"texto": str(x), "formato": "cara", "pantalla": "", "dato": False} for x in g.pop("lineas") if str(x).strip()]
-        extra = g.pop("ganchos_extra", None) or []
-        g["variantes"] = [{"dice": str(x), "placa": "", "angulo": ""} for x in extra if str(x).strip()][:2]
+        hook, hook_shots = text_and_shots(g.pop("gancho"), "dice")
+        g["ganchos"] = [with_shots({"placa": "", "dice": hook, "porque": "", "sugerido": True}, hook_shots)]
+        g["partes"] = []
+        for line in g.pop("lineas"):
+            text, shots = text_and_shots(line, "texto")
+            if text.strip():
+                g["partes"].append(with_shots({"texto": text, "formato": "cara", "pantalla": "", "dato": False}, shots))
+        g["variantes"] = []
+        for extra in g.pop("ganchos_extra", None) or []:
+            text, shots = text_and_shots(extra, "dice")
+            fields = extra if isinstance(extra, dict) else {}
+            if text.strip():
+                g["variantes"].append(with_shots({"dice": text, "placa": str(fields.get("placa") or ""),
+                                                  "angulo": str(fields.get("angulo") or "")}, shots))
+        g["variantes"] = g["variantes"][:2]
         g["simple"] = True
-    g["cierre"] = str(g.get("cierre") or "").strip()
+    closing, closing_shots = text_and_shots(g.get("cierre") or "", "texto")
+    g["cierre"] = closing.strip()
+    if closing_shots is not None and closing_shots != []:
+        g["cierre_tomas"] = closing_shots
     g["cierres_extra"] = [str(x).strip() for x in g.get("cierres_extra") or [] if str(x).strip()][:2]
     return g
 
@@ -219,6 +287,65 @@ def opening_warnings(hook_texts):
     return warnings
 
 
+def shot_errors(shots, where):
+    """What is wrong with the shots of one line (`where`: «la línea 3», «el gancho»…): a value off its list, a field
+    that does not exist, a shot that is not an object or too many of them. A missing field is fine (the viewer shows a
+    sensible default); `null` or "" counts as missing."""
+    if shots is None:
+        return []
+    if not isinstance(shots, list):
+        return [f"las tomas de {where} tienen que ser una lista («tomas»: [{{\"plano\": \"medio\", …}}])"]
+    errors = []
+    if len(shots) > MAX_SHOTS:
+        errors.append(f"{where} tiene {len(shots)} tomas y van hasta {MAX_SHOTS}: partila en dos líneas")
+    for number, shot in enumerate(shots, 1):
+        at = f"{where}, toma {number}"
+        if not isinstance(shot, dict):
+            errors.append(f"{at}: cada toma es un objeto con plano, angulo, movimiento… y vino "
+                          f"{json.dumps(shot, ensure_ascii=False)[:60]}")
+            continue
+        for field, value in shot.items():
+            if field not in SHOT_FIELDS:
+                errors.append(f"{at}: «{field}» no es un campo de las tomas; los campos son {', '.join(SHOT_FIELDS)}")
+            elif value is None or value == "":
+                continue
+            elif field in SHOT_VALUES and value not in SHOT_VALUES[field]:
+                errors.append(f"{at}: «{field}» dice «{value}», que no es un valor válido; usá uno de estos: "
+                              f"{', '.join(SHOT_VALUES[field])}")
+            elif field in SHOT_TEXTS and not isinstance(value, str):
+                errors.append(f"{at}: «{field}» tiene que ser un texto")
+    return errors
+
+
+def script_shot_errors(hooks, variants, parts, closing_shots):
+    """The shot errors of the whole script, each one saying where it is."""
+    errors = []
+    for i, hook in enumerate(hooks, 1):
+        errors += shot_errors(hook.get("tomas"), "el gancho" if len(hooks) == 1 else f"el gancho {i}")
+    for k, variant in enumerate(variants, 2):
+        errors += shot_errors(variant.get("tomas"), f"el gancho extra {k}")
+    for i, part in enumerate(parts, 1):
+        errors += shot_errors(part.get("tomas"), f"la línea {i}")
+    return errors + shot_errors(closing_shots, "la pregunta final")
+
+
+def shot_value_text(value):
+    """A value of a shot as the person reads it: «primer_plano» → «primer plano»."""
+    return str(value).replace("_", " ")
+
+
+def shot_line(shot):
+    """A shot in one line, for `show`: «[medio · frontal · fija · sillón] «lo que dice»», then the posture, the gesture,
+    the action and the transition to the next shot."""
+    framing = [shot_value_text(shot[f]) for f in ("plano", "angulo", "movimiento") if shot.get(f)]
+    framing += [str(shot["lugar"])] if shot.get("lugar") else []
+    rest = [f"«{re.sub(r'<[^>]+>', '', str(shot['dice']))}»"] if shot.get("dice") else []
+    rest += [shot_value_text(shot[f]) for f in ("postura", "gesto") if shot.get(f) and shot[f] != "ninguno"]
+    rest += [str(shot["accion"])] if shot.get("accion") else []
+    rest += [f"pase: {shot_value_text(shot['transicion'])}"] if shot.get("transicion") and shot["transicion"] != "ninguna" else []
+    return f"[{' · '.join(framing) or 'sin indicaciones'}]" + (" " + " · ".join(rest) if rest else "")
+
+
 def check_script(g):
     """What must be fixed before saving (errors, they stop the save) and what is worth a look (warnings)."""
     errors, warnings = [], []
@@ -231,6 +358,8 @@ def check_script(g):
         warnings.append(f"hay {len(hooks)} gancho(s): lo normal son 3 para elegir")
     if len(parts) < 2:
         errors.append("faltan las partes del guion")
+    variants = [x for x in g.get("variantes") or [] if isinstance(x, dict)]
+    errors.extend(script_shot_errors(hooks, variants, parts, g.get("cierre_tomas")))
     if not str(g.get("titulo") or "").strip():
         warnings.append("no tiene «titulo»")
     for i, x in enumerate(hooks, 1):
@@ -321,14 +450,22 @@ def show(gid):
     chosen_hook = g["ganchos"][g.get("elegido", 0)]
     print(f"# {strip_tags(g['titulo'])}  ({g['estado']}, {g['segundos']} s, estilo {g['estilo'].get('nombre')}, forma {SHAPES.get(g.get('forma'), g.get('forma'))})")
     print(f"Idea: {g.get('idea') or '(sin idea guardada)'}\n")
+    def print_shots(shots):
+        for shot in shots or []:
+            print(f"      🎥 {shot_line(shot)}")
+
     for i, x in enumerate(g["ganchos"]):
         print(f"{'→' if i == g.get('elegido', 0) else ' '} Gancho {i + 1}: {strip_tags(x['dice'])}  [placa: {strip_tags(x['placa'])}]")
+        print_shots(x.get("tomas"))
     for k, v in enumerate(g.get("variantes") or [], 2):
         print(f"  Gancho extra {k}: {strip_tags(v['dice'])}  [placa: {strip_tags(v.get('placa'))}]")
+        print_shots(v.get("tomas"))
     print()
     for i, p in enumerate(g["partes"], 1):
         print(f"{i:2d}. [{p['formato']}] {strip_tags(p['texto'])}  ({strip_tags(p.get('pantalla'))})")
+        print_shots(p.get("tomas"))
     print(f"\nPregunta final: {strip_tags(g.get('cierre')) or '(falta)'}")
+    print_shots(g.get("cierre_tomas"))
     for k, alternative in enumerate(g.get("cierres_extra") or [], 2):
         print(f"  Opción {k}: {strip_tags(alternative)}")
     print("\n" + json.dumps(g, ensure_ascii=False, indent=1))
