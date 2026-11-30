@@ -87,8 +87,8 @@ function initialPendingRequest(): PendingRequest | null {
   return isRequestWaiting(saved, Date.now()) ? saved : null;
 }
 
-/** The Studio's titles: Shrikhand, like the rest of Felia. */
-const HOME_TITLE = "font-serif text-[40px] leading-[0.98] font-normal tracking-[-0.015em] sm:text-5xl";
+/** The home's title: Shrikhand, the same size as Guiones'. */
+const HOME_TITLE = "font-serif text-[40px] leading-none font-normal tracking-[-0.01em] sm:text-5xl";
 
 /**
  * The home of one tab. The page mounts one per tab (`key`), so `mode` does not change while it lives.
@@ -253,7 +253,7 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
       <h1 className={cn(HOME_TITLE, "m-0 [overflow-wrap:anywhere]")}>
         {isCarousel ? "¿Qué carrusel hacemos?" : "¿Qué historias armamos?"}
       </h1>
-      <p className="mt-2.5 max-w-[560px] text-[15px] leading-normal text-muted-foreground">
+      <p className="mt-2.5 text-[15px] leading-[1.55] text-muted-foreground">
         Elegí de dónde sale y contale la idea a Claude. Lo que arme aparece acá para que lo revises placa por placa.
       </p>
       <ChoiceGroup
@@ -327,7 +327,7 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
         Fondos.
       </p>
 
-      <section className="mt-10">
+      <section className="mt-10 mb-7">
         <h2 className="mb-3.5 font-serif text-[30px] leading-none font-normal">
           {isCarousel ? "Tus carruseles" : "Tus historias"}
         </h2>
@@ -351,7 +351,7 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
       </section>
 
       {/* the box at the bottom, as in Guiones (like WhatsApp's) */}
-      <div className="sticky bottom-0 z-(--layer-page-floating) mt-7 bg-[linear-gradient(transparent,var(--background)_28px)] pt-7 pb-[calc(16px+env(safe-area-inset-bottom))]">
+      <div className="sticky bottom-0 z-(--layer-page-floating) mt-auto bg-[linear-gradient(transparent,var(--background)_28px)] pt-7 pb-[calc(16px+env(safe-area-inset-bottom))]">
         {pendingRequest ? (
           <Notice
             tone="warning"

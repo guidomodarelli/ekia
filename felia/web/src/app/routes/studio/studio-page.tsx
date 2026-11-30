@@ -23,40 +23,55 @@ const TABS: readonly { mode: StudioMode; label: string }[] = [
 const isStudioMode = (value: string): value is StudioMode => TABS.some((tab) => tab.mode === value);
 
 /**
- * The header's controls: the Studio's name (back to its home) and the two tabs. On a phone the tabs go under the name,
- * the full width.
+ * The top bar's name, as in Guiones: the body's letter, small and muted (Shrikhand is for the page's titles). It goes
+ * back to the home of the chosen tab.
  *
- * @param props the chosen tab and what choosing one does.
- * @returns the controls.
+ * @returns the name.
  */
-function StudioHeader({ mode, onChoose }: { mode: StudioMode; onChoose: (mode: StudioMode) => void }) {
+function StudioHeader() {
   return (
-    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3.5 gap-y-2.5">
+    <div className="flex min-w-0 flex-1 items-center gap-3">
       <Link
         to="/studio"
         hash={HOME_HASH}
         title="Inicio del Estudio"
-        className="font-serif text-[26px] leading-none tracking-[-0.01em] whitespace-nowrap text-foreground no-underline sm:text-[31px]"
+        className="text-xs font-medium text-muted-foreground no-underline hover:text-foreground"
       >
         Estudio
       </Link>
-      <Tabs
-        value={mode}
-        onValueChange={(next) => {
-          if (isStudioMode(next)) onChoose(next);
-        }}
-        className="max-[560px]:order-5 max-[560px]:w-full"
-      >
-        <TabsList aria-label="Qué hacés" className="w-auto gap-5 border-b-0 max-[560px]:w-full">
-          {TABS.map((tab) => (
-            <TabsTrigger key={tab.mode} value={tab.mode} className="h-10 gap-2 max-[560px]:flex-1">
-              <KindDot kind={tab.mode} />
-              {tab.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
     </div>
+  );
+}
+
+/**
+ * The two tabs (Historias | Carruseles), the first thing on the Studio's home: in the top bar they went unnoticed
+ * (Guido, 29/11/2026). A piece leaves them out: it already says its kind, and «‹ Estudio» goes back to its tab.
+ *
+ * @param props the chosen tab and what choosing one does.
+ * @returns the tabs.
+ */
+function StudioTabs({ mode, onChoose }: { mode: StudioMode; onChoose: (mode: StudioMode) => void }) {
+  return (
+    <Tabs
+      value={mode}
+      onValueChange={(next) => {
+        if (isStudioMode(next)) onChoose(next);
+      }}
+      className="mb-7 sm:mb-9"
+    >
+      <TabsList aria-label="Qué armás" className="gap-6 border-b border-border p-0 group-data-horizontal/tabs:h-11">
+        {TABS.map((tab) => (
+          <TabsTrigger
+            key={tab.mode}
+            value={tab.mode}
+            className="h-full gap-2 px-0.5 text-base group-data-horizontal/tabs:after:-bottom-px max-[560px]:flex-1"
+          >
+            <KindDot kind={tab.mode} />
+            {tab.label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
   );
 }
 
@@ -84,24 +99,26 @@ export function StudioPage() {
   useEffect(() => {
     scrollTo(0, 0);
   }, [pieceId]);
-  const chooseTab = (next: StudioMode): void => {
-    setMode(next);
-    if (pieceId) goTo(HOME_HASH);
-  };
   const openPiece = (piece: StudioPieceRow): void => {
     if (piece.tipo) setMode(piece.tipo);
     goTo(pieceHash(piece.id));
   };
 
   return (
-    <SidebarLayout sidebar={{ active: "studio" }} header={<StudioHeader mode={mode} onChoose={chooseTab} />}>
-      <main className="max-w-[980px] px-4 pt-6 pb-4 md:px-10 md:pt-8 md:pb-6" aria-live="polite">
-        {pieceId ? (
+    <SidebarLayout sidebar={{ active: "studio" }} header={<StudioHeader />}>
+      {pieceId ? (
+        <main className="mx-auto max-w-[980px] px-4 pt-6 pb-4 md:px-10 md:pt-8 md:pb-6" aria-live="polite">
           <PieceView key={pieceId} id={pieceId} onPieceMode={setMode} />
-        ) : (
+        </main>
+      ) : (
+        <main
+          className="mx-auto flex min-h-[calc(100svh-61px)] max-w-[760px] flex-col px-4 pt-5 sm:px-6 sm:pt-8"
+          aria-live="polite"
+        >
+          <StudioTabs mode={mode} onChoose={setMode} />
           <StudioHome key={mode} mode={mode} onOpenPiece={openPiece} />
-        )}
-      </main>
+        </main>
+      )}
     </SidebarLayout>
   );
 }

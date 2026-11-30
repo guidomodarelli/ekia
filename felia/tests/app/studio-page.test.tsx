@@ -163,6 +163,12 @@ async function toastSaying(text: string): Promise<HTMLElement> {
   return screen.findByText(text, { selector: "[data-sonner-toast] *" });
 }
 
+/**
+ * The top bar of the shared layout: the first `header` of the page (jsdom also calls the piece's own header a banner,
+ * although it is inside `main`).
+ */
+const topBar = (): HTMLElement => screen.getAllByRole("banner")[0]!;
+
 describe("the Studio", () => {
   let felia: FakeFelia;
   /** The pieces Felia keeps; each test starts from the carousel. */
@@ -213,8 +219,12 @@ describe("the Studio", () => {
   it("opens on the stories tab with the sidebar marking the Studio, and remembers the tab", async () => {
     const router = mountAt("/studio", felia.baseUrl);
 
-    expect(await screen.findByRole("heading", { level: 1, name: "¿Qué historias armamos?" })).toBeTruthy();
+    const title = await screen.findByRole("heading", { level: 1, name: "¿Qué historias armamos?" });
     expect(screen.getByRole("tab", { name: "Historias" }).getAttribute("aria-selected")).toBe("true");
+    // the tabs are the first thing in the page, above its title (in the top bar they went unnoticed, 29/11/2026)
+    const tabs = within(screen.getByRole("main")).getByRole("tablist", { name: "Qué armás" });
+    expect(tabs.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(topBar()).queryByRole("tablist")).toBeNull();
     const sidebarLink = within(screen.getByRole("navigation", { name: "Felia" })).getByRole("link", {
       name: /Estudio/,
     });
@@ -364,6 +374,8 @@ describe("the Studio", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "La nueva" })).toBeTruthy();
     expect(router.state.location.hash).toBe(`/pieza/${ARRIVED}`);
     expect(localStorage.getItem("studio_pending_request")).toBeNull();
+    await user.click(screen.getByRole("link", { name: "‹ Estudio" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "¿Qué carrusel hacemos?" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Carruseles" }).getAttribute("aria-selected")).toBe("true");
   });
 
@@ -528,14 +540,15 @@ describe("the Studio", () => {
     expect(screen.getByRole("link", { name: "‹ Estudio" })).toBeTruthy();
   });
 
-  it("the tabs go back to the Studio's home from a piece", async () => {
+  it("a piece leaves the tabs out, and the header's «Estudio» goes back to the home of the piece's tab", async () => {
     const router = mountAt(`/studio#/pieza/${CAROUSEL}`, felia.baseUrl);
     await screen.findByRole("heading", { level: 1, name: "Cinco errores al editar" });
+    expect(screen.queryByRole("tab", { name: "Historias" })).toBeNull();
+
+    await user.click(within(topBar()).getByRole("link", { name: "Estudio" }));
+
+    expect(await screen.findByRole("heading", { level: 1, name: "¿Qué carrusel hacemos?" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Carruseles" }).getAttribute("aria-selected")).toBe("true");
-
-    await user.click(screen.getByRole("tab", { name: "Historias" }));
-
-    expect(await screen.findByRole("heading", { level: 1, name: "¿Qué historias armamos?" })).toBeTruthy();
     expect(router.state.location.hash).toBe("/");
   });
 });
