@@ -2,8 +2,9 @@
  * The camera viewer's 3D scene, without a renderer (`camera-stage.ts` draws it twice, from outside and from the
  * phone): a wireframe set (a floor with a grid and two walls of wire), the mannequin, the phone with its pyramid of
  * view (what ends in the reel, with the zoom of the edit) on its tripod, on a stand with an arm over the desk, in the
- * mannequin's own hand (a selfie) or in a hand from behind, and each shot's props (a seat, a desk with a notebook, a
- * screen) and paths (where the phone goes, where its frame points and where the person walks), in the accent color.
+ * mannequin's own hand (a selfie), on a selfie stick in that hand or, to orbit or follow, in someone's hand from
+ * behind, and each shot's props (a seat, a desk with a notebook, a screen) and paths (where the phone goes, where its
+ * frame points and where the person walks), in the accent color.
  *
  * The phone, its pyramid, its support and the paths live on {@link HELPERS_LAYER}: the view from the phone does not
  * see them. Everything it creates is freed when the shot changes (the props, paths and stand) and in `dispose`.
@@ -333,7 +334,30 @@ function buildStand(stand: PhoneStand, phone: Vec3 | undefined, palette: StagePa
   return group;
 }
 
-/** The hand (and arm) that holds the phone from behind when it is not the person's: placed each instant. */
+const UP = new Vector3(0, 1, 0);
+
+/** Stretches a cylinder of height 1 (along Y) from one point to another. */
+function placeBetween(mesh: Mesh, from: Vec3, to: Vec3): void {
+  const direction = new Vector3(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+  mesh.position.set((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2);
+  mesh.scale.set(1, direction.length(), 1);
+  mesh.quaternion.setFromUnitVectors(UP, direction.normalize());
+}
+
+/** The selfie stick, a thin rod from the person's left hand to the phone: placed each instant. */
+function createSelfieStick(palette: StagePalette): { root: Mesh; place(stick: ShotPose["stick"]): void } {
+  const root = new Mesh(new CylinderGeometry(0.007, 0.007, 1, 10), new MeshLambertMaterial({ color: palette.ink }));
+  root.name = "selfie-stick";
+  return {
+    root,
+    place(stick) {
+      root.visible = stick !== null;
+      if (stick) placeBetween(root, stick.hand, stick.tip);
+    },
+  };
+}
+
+/** The hand (and arm) that holds the phone from behind to orbit or follow the person: placed each instant. */
 function createPhoneHolder(palette: StagePalette): { root: Group; place(holder: ShotPose["holder"]): void } {
   const root = new Group();
   root.name = "phone-holder";
@@ -343,20 +367,13 @@ function createPhoneHolder(palette: StagePalette): { root: Group; place(holder: 
   const hand = new Mesh(new SphereGeometry(0.04, 12, 8), skin);
   const elbow = new Mesh(new SphereGeometry(0.036, 12, 8), skin);
   root.add(forearm, upperArm, hand, elbow);
-  const up = new Vector3(0, 1, 0);
-  const between = (mesh: Mesh, from: Vec3, to: Vec3) => {
-    const direction = new Vector3(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
-    mesh.position.set((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2);
-    mesh.scale.set(1, direction.length(), 1);
-    mesh.quaternion.setFromUnitVectors(up, direction.normalize());
-  };
   return {
     root,
     place(holder) {
       root.visible = holder !== null;
       if (!holder) return;
-      between(forearm, holder.hand, holder.elbow);
-      between(upperArm, holder.elbow, holder.shoulder);
+      placeBetween(forearm, holder.hand, holder.elbow);
+      placeBetween(upperArm, holder.elbow, holder.shoulder);
       hand.position.set(holder.hand[0], holder.hand[1], holder.hand[2]);
       elbow.position.set(holder.elbow[0], holder.elbow[1], holder.elbow[2]);
     },
@@ -417,7 +434,8 @@ export function createStageScene(palette: StagePalette): StageScene {
   );
   phone.add(pyramid, frame);
   const holder = createPhoneHolder(palette);
-  scene.add(onHelpersLayer(phone), onHelpersLayer(holder.root));
+  const stick = createSelfieStick(palette);
+  scene.add(onHelpersLayer(phone), onHelpersLayer(holder.root), onHelpersLayer(stick.root));
 
   const phoneCamera = new PerspectiveCamera(52, REEL_ASPECT, 0.02, 60);
   let shotObjects: Group | null = null;
@@ -469,8 +487,10 @@ export function createStageScene(palette: StagePalette): StageScene {
       positions.needsUpdate = true;
       frame.position.set(0, 0, -depth);
       frame.scale.set(halfWidth * 2, halfHeight * 2, 1);
-      // a selfie is held by the mannequin's own arm and a stand is part of the shot: only a hand from behind is here
+      // the mannequin's own arm holds a selfie, and a stand is part of the shot: here only the stick and the hand from
+      // behind (orbiting, following)
       holder.place(pose.holder);
+      stick.place(pose.stick);
     },
     dispose() {
       disposeObjectTree(scene);

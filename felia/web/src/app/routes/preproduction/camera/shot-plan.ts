@@ -121,6 +121,8 @@ const HEAD_FRAMINGS = {
 } as const;
 /** Where the hand holds the phone: this far under its center, toward its bottom edge. */
 const PHONE_GRIP_BELOW_CENTER = 0.06;
+/** On a selfie stick, the hand goes this far from the shoulder toward the phone (the arm forward, a little bent). */
+const STICK_HAND_FROM_SHOULDER = 0.42;
 /** A tripod's head, under the phone. */
 const TRIPOD_HEAD_BELOW_PHONE = 0.09;
 /**
@@ -193,6 +195,8 @@ export interface ShotPose {
   subject: SubjectPose;
   /** With `support: "mano"`: the arm of whoever holds the phone, from behind it (its hand on the phone). */
   holder: { hand: Vec3; elbow: Vec3; shoulder: Vec3 } | null;
+  /** With `support: "palo"`: the selfie stick, from the person's left hand to the phone. */
+  stick: { hand: Vec3; tip: Vec3 } | null;
 }
 
 /**
@@ -235,8 +239,11 @@ interface ShotLayout {
 export interface ShotPlan {
   shot: ResolvedShot;
   seconds: number;
-  /** On a stand, held by the person (arm stretched, a selfie) or by a hand from behind the phone. */
-  support: "tripode" | "selfie" | "mano";
+  /**
+   * On a stand; held by the person, with the arm stretched (a selfie) or on a selfie stick in that hand when the arm
+   * does not reach; or, for what one person alone cannot do (orbiting, following), by someone else's hand.
+   */
+  support: "tripode" | "selfie" | "palo" | "mano";
   /** The tripod or the stand with an arm, when it is on one. */
   stand: PhoneStand | null;
   props: StageProps;
@@ -447,14 +454,14 @@ const phoneGrip = (camera: CameraPose): Vec3 =>
   subtract(camera.position, scale(phoneAxes(camera).up, PHONE_GRIP_BELOW_CENTER));
 
 /**
- * What holds the phone: a stand for the still movements; in a hand otherwise, the person's own stretched left arm (a
- * selfie, the right one stays for the gestures) when it reaches, or else a hand from behind the phone (orbiting or
- * over the shoulder it is never the person's).
+ * What holds the phone (Guido records alone, 30/11/2026): a stand for the still movements; for orbiting and following,
+ * which one person alone cannot do, someone else's hand (or a gimbal); otherwise the person's own left hand (the
+ * right one stays for the gestures), with the arm stretched when it reaches the phone (a selfie) or on a selfie stick.
  */
 function supportOf(shot: ResolvedShot, seated: boolean, camera: CameraPose): ShotPlan["support"] {
   if (ON_A_TRIPOD.has(shot.movimiento)) return "tripode";
-  if (shot.movimiento === "orbita" || shot.angulo === "sobre_hombro") return "mano";
-  return distanceBetween(shoulderOf("left", seated), phoneGrip(camera)) <= ARM_REACH - 0.02 ? "selfie" : "mano";
+  if (shot.movimiento === "orbita" || shot.movimiento === "sigue") return "mano";
+  return distanceBetween(shoulderOf("left", seated), phoneGrip(camera)) <= ARM_REACH - 0.02 ? "selfie" : "palo";
 }
 
 /**
@@ -721,9 +728,20 @@ export function poseAt(plan: ShotPlan, seconds: number): ShotPose {
     if (plan.shot.plano === "detalle" && plan.shot.gesto !== "escribe")
       leftArm = blendArms(leftArm, { ...HANDS_FRONT, spread: HANDS_FRONT.spread + 0.1 }, gestureWeight);
   }
-  // a selfie: the left hand holds the phone all along, wherever the phone goes (its shake, a whip)
+  const bob = 0.02 * place.walk * Math.abs(Math.sin(place.stride));
+  const lifted = add(place.position, [0, bob, 0]);
+  // the person's left hand holds the phone all along, wherever it goes (its shake, a whip): on it (a selfie), or on a
+  // selfie stick that goes from the hand to the phone
+  let stick: ShotPose["stick"] = null;
   if (plan.support === "selfie")
-    leftArm = reachToward("left", layout.seated, worldToBody(place.position, place.yaw, phoneGrip(camera)), 0);
+    leftArm = reachToward("left", layout.seated, worldToBody(lifted, place.yaw, phoneGrip(camera)), 0);
+  if (plan.support === "palo") {
+    const tip = add(phoneGrip(camera), scale(phoneAxes(camera).forward, -0.01));
+    const shoulder = shoulderOf("left", layout.seated);
+    const towardPhone = normalize(subtract(worldToBody(lifted, place.yaw, tip), shoulder));
+    leftArm = reachToward("left", layout.seated, add(shoulder, scale(towardPhone, STICK_HAND_FROM_SHOULDER)), 0);
+    stick = { hand: bodyToWorld(lifted, place.yaw, armJoints("left", leftArm, layout.seated).hand), tip };
+  }
   let lensCover = 0;
   if (layout.coverStart !== null) {
     const reach = smoothstep(layout.coverStart, layout.coverStart + COVER_SECONDS * 0.6, time);
@@ -731,8 +749,6 @@ export function poseAt(plan: ShotPlan, seconds: number): ShotPose {
     lensCover = smoothstep(plan.seconds - LENS_DARK_SECONDS, plan.seconds, time);
   }
 
-  const bob = 0.02 * place.walk * Math.abs(Math.sin(place.stride));
-  const lifted = add(place.position, [0, bob, 0]);
   const fingers =
     plan.shot.gesto === "cuenta_con_dedos" && layout.gesture && gestureWeight > 0.5
       ? 1 + (Math.floor((time - layout.gesture.start) / COUNT_SECONDS) % 5)
@@ -757,6 +773,7 @@ export function poseAt(plan: ShotPlan, seconds: number): ShotPose {
       fingers,
     },
     holder: plan.support === "mano" ? holderOf(camera) : null,
+    stick,
   };
 }
 

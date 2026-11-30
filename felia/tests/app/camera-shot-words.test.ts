@@ -39,14 +39,24 @@ describe("the instruction of a shot", () => {
     );
   });
 
-  it("says what holds the phone: your arm, someone's hand (or a selfie stick) or a stand over the desk", () => {
+  it("says what holds the phone: your arm, a selfie stick in your hand, a stand over the desk", () => {
     expect(instruction({ plano: "medio_corto", movimiento: "en_mano" })).toBe(
-      "Celu en la mano de alguien (si grabás solo, en un palo de selfie), en plano medio corto, de frente: un poco de movimiento está bien.",
+      "Celu en un palo de selfie, en tu mano izquierda, en plano medio corto, de frente: un poco de movimiento está bien.",
+    );
+    expect(instruction({ plano: "medio_corto", movimiento: "barrido" })).toMatch(
+      /^Celu en un palo de selfie, en tu mano izquierda, en plano medio corto, de frente\. Al final, giralo rápido/,
     );
     expect(instruction({ plano: "detalle", angulo: "cenital", gesto: "escribe", postura: "sentado" })).toMatch(
       /^Celu fijo arriba de la mesa, en un soporte con brazo o una pinza en el borde, en plano detalle, desde arriba/,
     );
-    expect(instruction({ plano: "primer_plano", movimiento: "sigue" })).toContain("con el celu en tu mano izquierda");
+  });
+
+  it("orbiting or following needs someone else or a gimbal, and says so", () => {
+    for (const movimiento of ["orbita", "sigue"] as const) {
+      const said = instruction({ plano: "primer_plano", movimiento });
+      expect(said).toContain("hace falta alguien que lleve el celu, o un gimbal");
+      expect(said).not.toContain("palo de selfie");
+    }
   });
 
   it("a screen is recorded as a screen, and over the shoulder as what the person looks at", () => {

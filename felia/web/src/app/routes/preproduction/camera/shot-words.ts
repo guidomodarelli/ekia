@@ -80,13 +80,15 @@ const TRANSITION_SENTENCES: Record<ShotTransition, string> = {
 const unlessFrontal = (shot: ResolvedShot) => (shot.angulo === "frontal" ? "" : `, ${ANGLE_NAMES[shot.angulo]}`);
 
 /**
- * Who holds the phone when it is in a hand: the person's own left arm (the engine decides it when the phone is within
- * reach), or someone else's hand, which alone means a selfie stick.
+ * How the person holds the phone in a handheld shot: in the left hand with the arm stretched (the engine decides it
+ * when the phone is within reach), or on a selfie stick in that hand. Guido records alone.
  */
 const HELD_BY = {
   selfie: "Celu en tu mano izquierda, con el brazo estirado como en una selfie",
-  mano: "Celu en la mano de alguien (si grabás solo, en un palo de selfie)",
+  palo: "Celu en un palo de selfie, en tu mano izquierda",
 } as const;
+/** Orbiting and following: what one person alone cannot do. */
+const NEEDS_SOMEONE = "hace falta alguien que lleve el celu, o un gimbal";
 
 /** What the phone stands on when it is still, at the start of a sentence. */
 const STANDING_ON: Record<PhoneStand["kind"], string> = {
@@ -97,7 +99,7 @@ const STANDING_ON: Record<PhoneStand["kind"], string> = {
 /** What the phone and the person do: the first sentence (or two) of the instruction. */
 function movementSentence(plan: InstructionPlan): string {
   const { shot } = plan;
-  const held = HELD_BY[plan.support === "selfie" ? "selfie" : "mano"];
+  const held = HELD_BY[plan.support === "selfie" ? "selfie" : "palo"];
   const still = STANDING_ON[plan.stand?.kind ?? "tripode"];
   const framing = FRAMING_NAMES[shot.plano];
   const angle = ANGLE_NAMES[shot.angulo];
@@ -125,9 +127,7 @@ function movementSentence(plan: InstructionPlan): string {
     case "camina_hacia_camara":
       return `Entrá caminando hacia la cámara desde unos 3 pasos y frená en ${framing}. El celu queda quieto en el trípode${unlessFrontal(shot)}.`;
     case "sigue":
-      return plan.support === "selfie"
-        ? `Caminá mientras hablás con el celu en tu mano izquierda, el brazo estirado, en ${framing}${unlessFrontal(shot)}.`
-        : `Caminá mientras hablás y que el celu te acompañe a la misma distancia (en la mano de alguien o en un palo de selfie), en ${framing}${unlessFrontal(shot)}.`;
+      return `Caminá mientras hablás y que el celu te acompañe a la misma distancia (${NEEDS_SOMEONE}), en ${framing}${unlessFrontal(shot)}.`;
     case "paneo":
       return `Entrá desde el costado: el celu, en el trípode, gira siguiéndote hasta dejarte en ${framing}.`;
     case "barrido":
@@ -135,7 +135,7 @@ function movementSentence(plan: InstructionPlan): string {
     case "en_mano":
       return `${held}, en ${framing}, ${angle}: un poco de movimiento está bien.`;
     case "orbita":
-      return `El celu gira alrededor tuyo mientras hablás (media vuelta, en la mano de alguien o en un estabilizador), en ${framing}.`;
+      return `El celu gira alrededor tuyo mientras hablás (media vuelta; ${NEEDS_SOMEONE}), en ${framing}.`;
   }
 }
 

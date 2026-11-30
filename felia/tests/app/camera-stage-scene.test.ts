@@ -57,17 +57,29 @@ describe("the stage scene", () => {
     stage.dispose();
   });
 
-  it("a phone out of the person's reach is held by a hand from behind, a selfie by the person's arm", () => {
+  it("shows a selfie stick from the mannequin's hand out of reach, someone's hand only to orbit, nothing in a selfie", () => {
     const stage = createStageScene(PALETTE);
-    const handheld = planShot({ plano: "medio_corto", movimiento: "en_mano" }, context);
-    stage.showShot(handheld);
-    stage.place(poseAt(handheld, 1));
-    expect(stage.scene.getObjectByName("phone-holder")!.visible).toBe(true);
+    const visible = (name: string) => stage.scene.getObjectByName(name)!.visible;
+    const onAStick = planShot({ plano: "medio_corto", movimiento: "en_mano" }, context);
+    stage.showShot(onAStick);
+    stage.place(poseAt(onAStick, 1));
+    expect([visible("selfie-stick"), visible("phone-holder")]).toEqual([true, false]);
     expect(stage.scene.getObjectByName("stand")).toBeUndefined();
+    // the stick goes from the mannequin's left hand to the phone
+    stage.scene.updateMatrixWorld(true);
+    const stick = new Box3().setFromObject(stage.scene.getObjectByName("selfie-stick")!);
+    const pose = poseAt(onAStick, 1);
+    for (const end of [pose.stick!.hand, pose.stick!.tip])
+      expect(stick.distanceToPoint(new Vector3(end[0], end[1], end[2]))).toBeLessThan(0.02);
+
+    const orbit = planShot({ plano: "medio_corto", movimiento: "orbita" }, context);
+    stage.showShot(orbit);
+    stage.place(poseAt(orbit, 1));
+    expect([visible("selfie-stick"), visible("phone-holder")]).toEqual([false, true]);
     const selfie = planShot({ plano: "primer_plano", movimiento: "en_mano" }, context);
     stage.showShot(selfie);
     stage.place(poseAt(selfie, 1));
-    expect(stage.scene.getObjectByName("phone-holder")!.visible).toBe(false);
+    expect([visible("selfie-stick"), visible("phone-holder")]).toEqual([false, false]);
     stage.dispose();
   });
 

@@ -175,10 +175,30 @@ describe("what holds the phone", () => {
     }
   });
 
-  it("handheld out of reach, a hand holds it from behind the phone, never loose", () => {
-    const handheld = plan({ plano: "medio_corto", movimiento: "en_mano" });
+  it("handheld out of reach, the person holds a selfie stick: its hand at one end, the phone at the other", () => {
+    for (const shot of [
+      { plano: "medio_corto", movimiento: "en_mano" },
+      { plano: "medio_corto", movimiento: "barrido" },
+    ] as const) {
+      const onAStick = plan(shot);
+      expect(onAStick.support).toBe("palo");
+      for (const pose of timeline(onAStick)) {
+        const stick = pose.stick!;
+        expect(distance(pose.subject.leftHand, stick.hand)).toBeLessThan(0.01);
+        expect(distance(stick.tip, pose.camera.position)).toBeLessThan(0.1);
+        expect(distance(stick.hand, stick.tip)).toBeGreaterThan(0.15);
+        expect(pose.holder).toBeNull();
+      }
+    }
+    expect(start(plan({ plano: "primer_plano", movimiento: "en_mano" })).stick).toBeNull();
+  });
+
+  it("only what one person alone cannot do, orbiting and following, takes someone else's hand from behind", () => {
+    expect(plan({ plano: "primer_plano", movimiento: "sigue" }).support).toBe("mano");
+    const handheld = plan({ plano: "medio_corto", movimiento: "orbita" });
     expect(handheld.support).toBe("mano");
     for (const pose of timeline(handheld)) {
+      expect(pose.stick).toBeNull();
       const holder = pose.holder!;
       expect(distance(holder.hand, pose.camera.position)).toBeLessThan(0.1);
       const looking = unit(minus(pose.camera.target, pose.camera.position));
@@ -260,7 +280,7 @@ describe("movement", () => {
     const drift = Math.max(...handheld.map((pose) => distance(pose.camera.position, handheld[0]!.camera.position)));
     expect(drift).toBeGreaterThan(0.004);
     expect(drift).toBeLessThan(0.06);
-    expect(plan({ movimiento: "en_mano" }).support).toBe("mano");
+    expect(plan({ movimiento: "en_mano" }).support).toBe("palo");
     expect(plan({ movimiento: "fija" }).support).toBe("tripode");
   });
 
