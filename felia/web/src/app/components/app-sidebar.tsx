@@ -8,7 +8,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { MouseEvent, ReactNode } from "react";
 import { SidebarColumn, SidebarHeading, SidebarItem, useCloseSidebarPanel } from "../../ui/sidebar.tsx";
-import { Badge } from "../../ui/badge.tsx";
 import { ProgressBar } from "../../ui/feedback.tsx";
 import { SidebarMenuSub } from "../../ui/sidebar-menu.tsx";
 import { useApi } from "../api/api-context.tsx";
@@ -70,15 +69,6 @@ function StorageMeter({ usage }: { usage: StorageUsage }) {
         {formatBytes(usage.bytes)} de {CLOUD_LIMIT_TEXT}
       </p>
     </>
-  );
-}
-
-/** The «Nuevo» mark next to a recent section: ReUI's badge, at the row's end. */
-function NewBadge() {
-  return (
-    <Badge variant="primary-light" size="sm" className="ml-auto">
-      Nuevo
-    </Badge>
   );
 }
 
@@ -179,14 +169,12 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
         <Link to="/preproduction" onClick={closePanel}>
           <ScriptsIcon />
           Guiones
-          <NewBadge />
         </Link>
       </SidebarItem>
       <SidebarItem asChild current={active === "studio"}>
         <Link to="/studio" onClick={closePanel}>
           <StudioIcon />
           Estudio
-          <NewBadge />
         </Link>
       </SidebarItem>
       <SidebarItem asChild current={active === "scale"} className="mt-3">
