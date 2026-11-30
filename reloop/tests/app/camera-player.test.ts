@@ -95,6 +95,31 @@ describe("the player", () => {
     expect(player.state().playing).toBe(false);
   });
 
+  it("goes to an instant of the shot like a video's bar: never to another shot, and on from there if it played", () => {
+    const player = createShotPlayer({ durations: [2, 1, 3], start: 1, playing: true });
+    player.tick(0.5);
+    player.seek(0.2);
+    expect(player.state()).toEqual({ step: 1, time: 0.2, playing: true });
+    // the start and the end of the shot are as far as it goes: it does not jump to the shot before or after
+    player.seek(-4);
+    expect(player.state()).toEqual({ step: 1, time: 0, playing: true });
+    player.seek(9);
+    expect(player.state()).toEqual({ step: 1, time: 1, playing: true });
+    // dragging holds the instant where the finger is, still playing; letting go goes on from there
+    player.seek(0.3);
+    player.holdForScrub(true);
+    player.tick(0.4);
+    expect(player.state()).toEqual({ step: 1, time: 0.3, playing: true });
+    player.holdForScrub(false);
+    player.tick(0.4);
+    expect(player.state().time).toBeCloseTo(0.7);
+    // paused, it stays paused at the instant
+    player.pause();
+    player.seek(0.9);
+    player.tick(1);
+    expect(player.state()).toEqual({ step: 1, time: 0.9, playing: false });
+  });
+
   it("tells who listens when the shot or play changes, not on every frame", () => {
     const player = createShotPlayer({ durations: [1, 1], start: 0, playing: true });
     let changes = 0;

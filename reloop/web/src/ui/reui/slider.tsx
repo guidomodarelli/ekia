@@ -9,10 +9,13 @@ function Slider({
   min = 0,
   max = 100,
   thumbLabel,
+  thumbValueText,
   ...props
 }: React.ComponentProps<typeof SliderPrimitive.Root> & {
   /** Reloop: the accessible name of the thumb (the element with `role="slider"`). */
   thumbLabel?: string | undefined;
+  /** Reloop: what the value means, read instead of the bare number («2,1 de 4,0 s»). */
+  thumbValueText?: string | undefined;
 }) {
   const thumbValues = React.useMemo(
     () => (Array.isArray(value) ? value : Array.isArray(defaultValue) ? defaultValue : [min, max]),
@@ -46,6 +49,7 @@ function Slider({
           data-slot="slider-thumb"
           key={index}
           aria-label={thumbLabel}
+          aria-valuetext={thumbValueText}
           className="relative block size-3 shrink-0 rounded-full border border-ring bg-white ring-ring/50 transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-3 focus-visible:ring-3 focus-visible:outline-hidden active:ring-3 disabled:pointer-events-none disabled:opacity-50"
         />
       ))}

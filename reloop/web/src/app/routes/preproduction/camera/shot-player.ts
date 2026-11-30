@@ -33,6 +33,13 @@ export interface ShotPlayer {
   next(): void;
   /** The previous shot (the first one starts again). */
   previous(): void;
+  /**
+   * Goes to an instant of the shot, like a video's bar: within the shot (its start and end are as far as it goes, it
+   * never moves to another one) and keeping whether it plays.
+   */
+  seek(seconds: number): void;
+  /** While the bar is dragged the time stays where the finger puts it, even playing; letting go, it goes on. */
+  holdForScrub(holding: boolean): void;
   subscribe(listener: () => void): () => void;
 }
 
@@ -53,6 +60,7 @@ export function createShotPlayer(options: {
   let step = Math.min(Math.max(0, options.start), last);
   let time = 0;
   let playing = options.playing && durations.length > 0;
+  let scrubbing = false;
   let view: PlayerView = { step, playing };
   const listeners = new Set<() => void>();
   const changed = () => {
@@ -73,7 +81,7 @@ export function createShotPlayer(options: {
     state: () => ({ step, time, playing }),
     view: () => view,
     tick(seconds) {
-      if (!playing) return;
+      if (!playing || scrubbing) return;
       let moved = false;
       time += seconds;
       while (time >= durationOf(step)) {
@@ -102,6 +110,12 @@ export function createShotPlayer(options: {
       step = Math.max(0, step - 1);
       time = 0;
       changed();
+    },
+    seek(seconds) {
+      time = Math.min(Math.max(0, seconds), durationOf(step));
+    },
+    holdForScrub(holding) {
+      scrubbing = holding;
     },
     subscribe(listener) {
       listeners.add(listener);

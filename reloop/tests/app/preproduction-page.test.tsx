@@ -717,6 +717,39 @@ describe("Guiones", () => {
     }
   });
 
+  it("the viewer's bar moves through the shot like a video's: the time shown changes, the shot does not", async () => {
+    const motion = window.matchMedia;
+    window.matchMedia = (query: string) =>
+      ({ ...motion(query), matches: query.includes("prefers-reduced-motion") }) as MediaQueryList;
+    try {
+      mountAt(`/preproduction#/g/${SHOTS_ID}`, reloop.baseUrl);
+      fireEvent.click(await screen.findByRole("button", { name: SHOT_BUTTONS.line2 }));
+      const viewer = await screen.findByRole("dialog", { name: "Movimiento de cámara" });
+      const bar = within(viewer).getByRole("slider", { name: "Momento de la toma" });
+      expect(bar.getAttribute("aria-valuetext")).toMatch(/^0,0 de \d+,\d s$/);
+      const seconds = bar.getAttribute("aria-valuetext")!.split(" de ")[1] ?? "";
+
+      bar.focus();
+      for (let press = 0; press < 4; press++) fireEvent.keyDown(bar, { key: "ArrowRight" });
+      await waitFor(() => expect(bar.getAttribute("aria-valuetext")).toBe(`1,0 de ${seconds}`));
+      // the arrows on the bar move the time: the shot is the same, and paused it stays paused
+      expect(within(viewer).getByText("Toma 5 de 6")).toBeTruthy();
+      expect(within(viewer).getByRole("button", { name: "Reproducir" })).toBeTruthy();
+      fireEvent.keyDown(bar, { key: "End" });
+      await waitFor(() =>
+        expect(bar.getAttribute("aria-valuetext")).toBe(`${seconds.replace(" s", "")} de ${seconds}`),
+      );
+      fireEvent.keyDown(bar, { key: "Home" });
+      await waitFor(() => expect(bar.getAttribute("aria-valuetext")).toBe(`0,0 de ${seconds}`));
+      expect(within(viewer).getByText("Toma 5 de 6")).toBeTruthy();
+      // the space bar on it still plays, as everywhere in the viewer
+      fireEvent.keyDown(bar, { key: " " });
+      expect(await within(viewer).findByRole("button", { name: "Pausar" })).toBeTruthy();
+    } finally {
+      window.matchMedia = motion;
+    }
+  });
+
   it("when the mannequin's model does not load, the viewer says so, logs why and still tells how to record each shot", async () => {
     const restoreWebGL = pretendWebGL();
     // the page's own origin is Reloop's (here the fake one), where the viewer asks for the model: it answers 404, like a

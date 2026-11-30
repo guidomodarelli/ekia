@@ -15,7 +15,8 @@ import { cn } from "cn";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { IconButton } from "../../../../ui/button.tsx";
 import { Dialog } from "../../../../ui/dialog.tsx";
-import { Kbd, ProgressBar, Spinner } from "../../../../ui/feedback.tsx";
+import { Kbd, Spinner } from "../../../../ui/feedback.tsx";
+import { Slider } from "../../../../ui/fields.tsx";
 import { Notice } from "../../../../ui/notice.tsx";
 import { SegmentedControl } from "../../../../ui/tabs.tsx";
 import { REDUCED_MOTION_QUERY, mediaMatches } from "../../video/model/media-query.ts";
@@ -36,8 +37,14 @@ const VIEW_OPTIONS = [
 ] as const;
 /** The longest frame the clock takes (a tab in the background comes back without a jump). */
 const LONGEST_FRAME_SECONDS = 0.1;
-/** The progress bar moves in steps of this share of the shot (fewer renders than one per frame). */
+/** The bar moves in steps of this share of the shot while it plays (fewer renders than one per frame). */
 const PROGRESS_STEP = 0.01;
+/** How far the bar goes per arrow key, in seconds (and what dragging snaps to). */
+const SCRUB_STEP_SECONDS = 0.25;
+
+/** Seconds as the bar says them: «2,1». */
+const secondsText = (seconds: number) =>
+  seconds.toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 /** How smeared the result looks at the peak of a whip, in pixels. */
 const WHIP_BLUR_PIXELS = 6;
 /** The label above each view (on the phone the switch above already says which view it is). */
@@ -84,7 +91,8 @@ export function CameraViewer({
   const [webgl] = useState(hasWebGL);
   const [stageStatus, setStageStatus] = useState<StageStatus>({ kind: "loading" });
   const [shownView, setShownView] = useState<ViewName>("set");
-  const [progress, setProgress] = useState(0);
+  /** Seconds into the shot, as the bar shows them. */
+  const [shownTime, setShownTime] = useState(0);
   const setCanvas = useRef<HTMLCanvasElement>(null);
   const phoneCanvas = useRef<HTMLCanvasElement>(null);
   const lensCover = useRef<HTMLDivElement>(null);
@@ -111,7 +119,7 @@ export function CameraViewer({
           (share !== shownProgress && (share === 0 || share === 1))
         ) {
           shownProgress = share;
-          setProgress(share);
+          setShownTime(time);
         }
         if (stage) {
           try {
@@ -170,8 +178,9 @@ export function CameraViewer({
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    // the view switch moves with the arrows by itself
-    if ((event.target as HTMLElement).closest("[data-own-keys]")) return;
+    // the view switch moves with the arrows by itself, and the shot's bar with the arrows (the space bar still plays)
+    const ownKeys = (event.target as HTMLElement).closest("[data-own-keys]")?.getAttribute("data-own-keys");
+    if (ownKeys !== undefined && ownKeys !== null && (ownKeys !== "arrows" || event.key !== " ")) return;
     if (event.key === " ") {
       event.preventDefault();
       player.toggle();
@@ -328,7 +337,27 @@ export function CameraViewer({
               disabled={view.step >= steps.length - 1}
               onClick={() => player.next()}
             />
-            <ProgressBar value={progress * 100} label="Cuánto va de la toma" className="mx-2 min-w-16 flex-1" />
+            {/* the shot's bar, like a video's: drag it or tap it to go to an instant; with it focused, the arrows move
+                the time (and not the shot) and the space bar still plays */}
+            <div className="mx-2 flex min-w-16 flex-1 items-center" data-own-keys="arrows">
+              <Slider
+                min={0}
+                max={step.plan.seconds}
+                step={SCRUB_STEP_SECONDS}
+                value={Math.min(shownTime, step.plan.seconds)}
+                label="Momento de la toma"
+                valueText={`${secondsText(Math.min(shownTime, step.plan.seconds))} de ${secondsText(step.plan.seconds)} s`}
+                // a tall row for the finger; the slider takes the touch, so dragging it never scrolls the page
+                className="h-8"
+                onPointerDown={() => player.holdForScrub(true)}
+                onPointerUp={() => player.holdForScrub(false)}
+                onPointerCancel={() => player.holdForScrub(false)}
+                onValueChange={(seconds) => {
+                  player.seek(seconds);
+                  setShownTime(seconds);
+                }}
+              />
+            </div>
             <span className="hidden items-center gap-1 text-xs text-muted-foreground lg:inline-flex">
               <Kbd>Espacio</Kbd> reproducir · <Kbd>←</Kbd>
               <Kbd>→</Kbd> otra toma

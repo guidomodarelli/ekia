@@ -153,31 +153,46 @@ export function Switch({
 }
 
 /**
- * A range control with one thumb. `onValueChange` gets the number.
+ * A range control with one thumb. `onValueChange` gets the number while it moves; `onValueCommit`, when it is let go
+ * (or after each key).
  *
- * @param props the value, the range and the accessible name (`label`, which names the thumb: the `slider` itself).
+ * @param props the value, the range, the accessible name (`label`, which names the thumb: the `slider` itself) and,
+ *   optionally, what the value means in words (`valueText`, read instead of the bare number).
  * @returns the slider.
  */
 export function Slider({
   value,
   onValueChange,
+  onValueCommit,
   label,
+  valueText,
   className,
   ...props
-}: Omit<ComponentProps<typeof ReuiSlider>, "value" | "defaultValue" | "onValueChange" | "thumbLabel"> & {
+}: Omit<
+  ComponentProps<typeof ReuiSlider>,
+  "value" | "defaultValue" | "onValueChange" | "onValueCommit" | "thumbLabel" | "thumbValueText"
+> & {
   value: number;
   onValueChange?: (value: number) => void;
+  onValueCommit?: (value: number) => void;
   /** What the slider sets, in words: its accessible name. */
   label?: string;
+  /** Its value in words («2,1 de 4,0 s»). */
+  valueText?: string;
 }) {
   return (
     <ReuiSlider
       {...props}
       thumbLabel={label}
+      thumbValueText={valueText}
       value={[value]}
       onValueChange={(values) => {
         const [next] = values;
         if (next !== undefined) onValueChange?.(next);
+      }}
+      onValueCommit={(values) => {
+        const [next] = values;
+        if (next !== undefined) onValueCommit?.(next);
       }}
       className={className}
     />
