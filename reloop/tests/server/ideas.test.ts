@@ -258,4 +258,23 @@ describe("ideas and Claude atento", () => {
     await switchTo(true);
     expect((await listen(Date.now())).startsWith("wait ")).toBe(true);
   });
+
+  it("does not hand ideas already organized while Claude was working, and hands a burst as one job", async () => {
+    await switchTo(true);
+    const since = Date.now();
+    // a burst: three ideas saved while Claude is working on another one
+    const burst: Idea[] = [];
+    for (const raw of ["primera idea", "segunda idea", "tercera idea"])
+      burst.push((await watched.json<Idea>("POST", "/api/ideas", { json: { raw } }))[1]);
+
+    // the ones still raw go as a single job, with how many are left now
+    const pending = await listen(since);
+    expect(pending.match(/- Ordenar ideas:/g)).toHaveLength(1);
+    expect(pending).toContain("- Ordenar ideas: 3 ideas sin ordenar");
+
+    // the run that was working organized them all (`ideas.py list --unorganized`): no second run for nothing
+    for (const idea of burst)
+      await watched.json("POST", `/api/ideas/${idea.id}/organize`, { json: { title: "Ordenada" } });
+    expect((await listen(since)).startsWith("wait ")).toBe(true);
+  });
 });

@@ -7,6 +7,7 @@ import { Hono } from "hono";
 import type { ReloopEnv } from "../env.ts";
 import { fail, jsonBody, objectOrEmpty, queryOf, sendJson, sendText } from "../http.ts";
 import { requireOwner } from "../middleware.ts";
+import { isRawIdea, readIdeas } from "../storage/ideas.ts";
 import { editMeta, getMeta } from "../storage/video-meta.ts";
 import {
   CHANGE_LABELS,
@@ -18,6 +19,7 @@ import {
   updateWatchState,
   visibleVideoStates,
   watchPendingJobs,
+  withIdeasStillRaw,
   type ClaudeState,
   type WatchChange,
   type WatchProgress,
@@ -160,12 +162,16 @@ async function listen(c: Context<ReloopEnv>) {
   const askedClaude = c.req.query("claude");
   const claudeState = CLAUDE_STATES.includes(askedClaude as ClaudeState) ? askedClaude : null;
   let newChanges: WatchChange[] = [];
+  const rawIdeas = (await readIdeas(c.env)).filter(isRawIdea);
   const state =
     (await updateWatchState(c.env, (current) => {
       newChanges = current.enabled
-        ? (current.changes || [])
-            .filter((change) => Number(change.ms) > since)
-            .sort((first, second) => first.ms - second.ms)
+        ? withIdeasStillRaw(
+            (current.changes || [])
+              .filter((change) => Number(change.ms) > since)
+              .sort((first, second) => first.ms - second.ms),
+            rawIdeas,
+          )
         : [];
       const claudeChanged = claudeState && claudeState !== current.claude;
       // the heartbeat is saved every ~20 s (not on every poll)

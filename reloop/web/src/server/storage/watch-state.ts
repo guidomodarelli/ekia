@@ -15,7 +15,7 @@
 import type { ExecutionContext } from "@cloudflare/workers-types/index.ts";
 import type { Bindings } from "../env.ts";
 import { ApiFailure } from "../http.ts";
-import { isRawIdea, readIdeas } from "./ideas.ts";
+import { isRawIdea, readIdeas, type Idea } from "./ideas.ts";
 import { SCALE_QUEUES, needsClaude, scaleHelperAlive, type RenderQueue } from "./render-queue.ts";
 import { getMeta } from "./video-meta.ts";
 
@@ -227,6 +227,28 @@ export function notifyWatch(
   });
   if (ctx) ctx.waitUntil(saving);
   return saving;
+}
+
+/**
+ * The changes for the listener with the «Ordenar ideas» ones as they are now: all of them as one change with how many
+ * ideas are still raw, or none when a run of Claude already organized them (ideas saved in a burst while it worked would
+ * otherwise open another run that finds nothing to do).
+ *
+ * @param changes the new changes, oldest first.
+ * @param rawIdeas the ideas still raw, read when the listener asks.
+ * @returns the changes, oldest first, with at most one «Ordenar ideas» (at the instant of the last one).
+ */
+export function withIdeasStillRaw(changes: WatchChange[], rawIdeas: Idea[]): WatchChange[] {
+  const ideaChanges = changes.filter((change) => change.kind === "idea");
+  const others = changes.filter((change) => change.kind !== "idea");
+  const lastIdeaChange = ideaChanges[ideaChanges.length - 1];
+  if (!lastIdeaChange || !rawIdeas.length) return others;
+  const ideaChange = {
+    ...lastIdeaChange,
+    n: rawIdeas.length,
+    title: rawIdeas[0]!.raw.replace(/\s+/g, " ").slice(0, 120),
+  };
+  return [...others, ideaChange].sort((first, second) => first.ms - second.ms);
 }
 
 /**
