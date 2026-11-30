@@ -38,7 +38,7 @@ export function SidebarFrame({
   return (
     <SidebarProvider
       panelOnly={panelOnly}
-      className={cn(panelOnly ? "contents" : "mx-auto max-w-[1600px] min-h-svh", className)}
+      className={cn(panelOnly ? "contents" : "min-h-svh", className)}
       style={{ "--sidebar-width": "256px" } as CSSProperties}
     >
       {children}
