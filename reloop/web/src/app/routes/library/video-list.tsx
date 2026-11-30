@@ -196,11 +196,7 @@ export function VideoList({
   const { listSort } = library;
   const columns = LIST_COLUMNS.filter((column) => column.column !== "car" || showFolder);
   return (
-    <div
-      role="grid"
-      aria-label="Videos"
-      className="@container select-none [-webkit-user-select:none]"
-    >
+    <div role="grid" aria-label="Videos" className="@container select-none [-webkit-user-select:none]">
       <div role="row" className="flex h-8 items-center border-b border-border pr-1 pl-2">
         {columns.map((column) => {
           const isSorted = listSort.column === column.column;
