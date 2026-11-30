@@ -237,3 +237,64 @@ describe("pace", () => {
     expect(body.error.length).toBeGreaterThan(0);
   });
 });
+
+describe("a script made from an idea («Crear guion» on Ideas)", () => {
+  let linked: TestServer;
+
+  beforeAll(async () => {
+    linked = await startTestServer();
+  });
+  afterAll(async () => {
+    await linked.stop();
+  });
+
+  type IdeaRow = { id: string; status: string };
+  const newIdea = async (status = "new") =>
+    (await linked.json<IdeaRow>("POST", "/api/ideas", { json: { title: "Pedido vago vs. claro", status } }))[1];
+  const ideaStatus = async (id: string) =>
+    (await linked.json<{ ideas: IdeaRow[] }>("GET", "/api/ideas"))[1].ideas.find((idea) => idea.id === id)?.status;
+
+  it("remembers the idea it came from, lists it, and puts a new idea «doing»", async () => {
+    const idea = await newIdea();
+    const [saved, body] = await linked.json<Script & { idea_id: string }>(
+      "PUT",
+      "/api/preproduction/scripts/20261130-100000",
+      { json: { ...script, idea_id: idea.id } },
+    );
+    expect([saved, body.idea_id]).toEqual([200, idea.id]);
+    const [, list] = await linked.json<{ guiones: { id: string; idea_id: string }[] }>("GET", "/api/preproduction");
+    expect(list.guiones.find((row) => row.id === "20261130-100000")?.idea_id).toBe(idea.id);
+    expect(await ideaStatus(idea.id)).toBe("doing");
+
+    // saved again with --id and without idea_id (another round of Claude): it still remembers it
+    const [, again] = await linked.json<{ idea_id: string }>("PUT", "/api/preproduction/scripts/20261130-100000", {
+      json: script,
+    });
+    expect(again.idea_id).toBe(idea.id);
+  });
+
+  it("leaves an idea that was already done as it was, and a script without an idea has none", async () => {
+    const done = await newIdea("done");
+    await linked.json("PUT", "/api/preproduction/scripts/20261130-110000", { json: { ...script, idea_id: done.id } });
+    expect(await ideaStatus(done.id)).toBe("done");
+    const [, plain] = await linked.json<{ idea_id: string }>("PUT", "/api/preproduction/scripts/20261130-120000", {
+      json: script,
+    });
+    expect(plain.idea_id).toBe("");
+  });
+
+  it("refuses a script from an idea that is not there, saving nothing", async () => {
+    expect(
+      await linked.json("PUT", "/api/preproduction/scripts/20261130-130000", {
+        json: { ...script, idea_id: "000000000000" },
+      }),
+    ).toEqual([
+      404,
+      {
+        error:
+          "La idea de la que sale el guion (idea_id 000000000000) no existe: sacá idea_id o mirá las ideas con ideas.py list.",
+      },
+    ]);
+    expect((await linked.request("GET", "/api/preproduction/scripts/20261130-130000")).status).toBe(404);
+  });
+});

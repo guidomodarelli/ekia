@@ -8,15 +8,20 @@
  * A raw idea (saved from the box, Claude atento did not organize it yet) shows what the person said, whole, with its
  * mark («Ordenando…» or «Sin ordenar»). Once organized, what the person said stays folded under the detail.
  *
- * Under it, its relations with other ideas (links that take the person there) and what Claude merged into it.
+ * Under it, its relations with other ideas (links that take the person there) and what Claude merged into it. An
+ * organized idea has «Crear guion» (Guiones with the idea in its composer, `?idea=<id>`) and, once Claude saved a
+ * script from it, «Guion: …» with a link that opens it.
  */
 import { useId, useState } from "react";
-import { Pencil, Sparkles, Trash2 } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { FileText, Pencil, Sparkles, Trash2 } from "lucide-react";
 import { Badge } from "../../../ui/badge.tsx";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { SelectField } from "../../../ui/fields.tsx";
 import { Markdown } from "../../../ui/markdown.tsx";
 import type { Idea, IdeaDraft, IdeaStatus } from "../../api/queries/ideas.ts";
+import type { ScriptSummary } from "../../api/queries/scripts.ts";
+import { plainTextOf } from "../preproduction/script-text.ts";
 import { IdeaFields, draftOf, fieldsOf, type IdeaFieldsValue } from "./idea-fields.tsx";
 import { IdeaMergeNotes, IdeaRelationLines } from "./idea-relations.tsx";
 import {
@@ -42,6 +47,7 @@ const STATUS_OPTIONS = Object.entries(IDEA_STATUS_LABELS).map(([value, label]) =
 export function IdeaRow({
   idea,
   relations,
+  scripts,
   rawMark,
   editing,
   highlighted,
@@ -56,6 +62,8 @@ export function IdeaRow({
 }: {
   idea: Idea;
   relations: IdeaRelations;
+  /** The scripts Claude saved from this idea. */
+  scripts: ScriptSummary[];
   rawMark: string;
   editing: boolean;
   highlighted: boolean;
@@ -127,6 +135,19 @@ export function IdeaRow({
           ) : null}
           <IdeaMergeNotes merges={idea.merges} />
           <IdeaRelationLines relations={relations} onGoTo={onGoTo} onUnlink={onUnlink} />
+          {scripts.map((script) => (
+            <p key={script.id} className="mt-1 flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
+              <FileText aria-hidden className="size-3.5 shrink-0" />
+              <span>Guion:</span>
+              <Link
+                to="/preproduction"
+                hash={`/g/${script.id}`}
+                className="min-w-0 font-medium text-primary [overflow-wrap:anywhere] hover:underline"
+              >
+                {plainTextOf(script.titulo)}
+              </Link>
+            </p>
+          ))}
           <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             {raw ? (
               <Badge variant={rawMark === RAW_IDEA_MARKS.organizing ? "info-light" : "secondary"}>{rawMark}</Badge>
@@ -139,6 +160,14 @@ export function IdeaRow({
             <time dateTime={idea.createdAt} className={idea.tags.length ? "ml-1" : undefined}>
               {formatIdeaDate(idea.createdAt)}
             </time>
+            {raw ? null : (
+              <Button asChild variant="outline" size="xs" className="ml-auto">
+                <Link to="/preproduction" search={{ idea: idea.id }}>
+                  <FileText aria-hidden />
+                  Crear guion
+                </Link>
+              </Button>
+            )}
           </div>
         </>
       )}

@@ -353,6 +353,26 @@ export function withClaudeReply(idea: Idea, body: unknown, now: string): Idea {
   };
 }
 
+/** The 404 of a script that says it comes from an idea that is not there. */
+export const missingScriptIdea = (id: string) =>
+  `La idea de la que sale el guion (idea_id ${id.slice(0, 40)}) no existe: sacá idea_id o mirá las ideas con ideas.py list.`;
+
+/**
+ * A script was made from this idea («Crear guion»): a new idea goes «doing» (one in progress, done or set aside stays).
+ *
+ * @throws an ApiFailure 404 when the idea is not there (the script is not saved).
+ */
+export async function startIdeaForScript(env: Bindings, ideaId: string, now: string): Promise<void> {
+  const ideas = await readIdeas(env);
+  const idea = ideas.find((one) => one.id === ideaId);
+  if (!idea) fail(404, missingScriptIdea(ideaId));
+  if (idea.status !== "new") return;
+  await writeIdeas(
+    env,
+    ideas.map((one) => (one.id === ideaId ? { ...one, status: "doing" as const, updatedAt: now } : one)),
+  );
+}
+
 /** Newest first (ISO UTC strings sort as the instants). */
 export const newestFirst = (ideas: Idea[]) =>
   [...ideas].sort((first, second) => second.createdAt.localeCompare(first.createdAt));

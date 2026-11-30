@@ -210,6 +210,60 @@ describe("Guiones", () => {
     await waitFor(() => expect(document.title).toBe("Guiones | Reloop"));
   });
 
+  describe("«Crear guion» from an idea (Ideas)", () => {
+    const IDEA_ID = "aaaaaaaaaaaa";
+    const IDEA = {
+      id: IDEA_ID,
+      title: "🤖 Pedido vago vs. pedido claro",
+      body:
+        "## 💡 La idea\n- Un **pedido vago** contra uno claro\n\n## 🎬 Cómo se vería\n- El vago *come* papas fritas\n" +
+        "- Texto en pantalla: [¿cuál sos?](https://example.com)\n\n## ❓ Preguntas para vos\n1. ¿Lo grabás vos?\n" +
+        "2. ¿Tenés la camiseta?\n\n## ⚠️ Ojo con\n- Que no parezca una burla",
+      tags: ["ia"],
+      status: "new",
+      raw: "",
+      organizedAt: "2026-11-30T12:00:00.000Z",
+      messages: [],
+      links: [],
+      merges: [],
+      createdAt: "2026-11-30T12:00:00.000Z",
+      updatedAt: "2026-11-30T12:00:00.000Z",
+    };
+
+    it("loads the composer with the idea as text for a script, and the request carries the idea's id", async () => {
+      routes["GET /api/ideas"] = { status: 200, body: { ideas: [IDEA] } };
+      const router = mountAt(`/preproduction?idea=${IDEA_ID}`, reloop.baseUrl);
+
+      const idea = (await screen.findByRole("textbox", { name: "Tu idea" })) as HTMLTextAreaElement;
+      await waitFor(() =>
+        expect(idea.value).toBe(
+          "Pedido vago vs. pedido claro\n\nLa idea:\n- Un pedido vago contra uno claro\n\nCómo se vería:\n" +
+            "- El vago come papas fritas\n- Texto en pantalla: ¿cuál sos?\n\nOjo con:\n- Que no parezca una burla",
+        ),
+      );
+      expect(screen.getByText(/Desde la idea «🤖 Pedido vago vs. pedido claro»/)).toBeTruthy();
+      // the id stays out of the address once it is read
+      await waitFor(() => expect(router.state.location.search).toEqual({}));
+
+      fireEvent.click(screen.getByRole("button", { name: "Copiar el pedido para Claude" }));
+
+      await waitFor(() => expect(copied).toHaveLength(1));
+      expect(copied[0]).toMatch(/^Armame un guion de \d+ segundos con esta idea: Pedido vago vs\. pedido claro\n/);
+      expect(copied[0]).toContain(
+        `Sale de la idea ${IDEA_ID} de la página Ideas: poné "idea_id": "${IDEA_ID}" en el guion.json.`,
+      );
+      expect(screen.queryByText(/Desde la idea/)).toBeNull();
+    });
+
+    it("says so when the idea is not there any more, and leaves the composer as it was", async () => {
+      routes["GET /api/ideas"] = { status: 200, body: { ideas: [] } };
+      mountAt(`/preproduction?idea=${IDEA_ID}`, reloop.baseUrl);
+
+      expect(await screen.findByText("Esa idea ya no está en Ideas (¿la borraste?): contá la idea acá.")).toBeTruthy();
+      expect(((await screen.findByRole("textbox", { name: "Tu idea" })) as HTMLTextAreaElement).value).toBe("");
+    });
+  });
+
   it("without scripts shows only the hint and the composer", async () => {
     routes["GET /api/preproduction"] = { status: 200, body: { guiones: [], ritmoPorDefecto: 2.7 } };
     mountAt("/preproduction", reloop.baseUrl);

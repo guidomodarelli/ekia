@@ -71,6 +71,8 @@ export interface Script {
   cierre_tomas?: Shot[];
   variantes: ScriptVariant[];
   idea: string;
+  /** The idea of the Ideas page it came from («Crear guion»), or "" (the field stays in Spanish, as every Guiones one). */
+  idea_id: string;
   forma: string;
   segundos: number;
   pedido: { tipo: string; palabra: string; que: string };
@@ -133,6 +135,8 @@ export interface ScriptSummary {
   creado: number;
   palabras: number;
   ganchos: number;
+  /** The idea it came from, or "". */
+  idea_id: string;
 }
 
 /** Cleans a text: one space, only `<em>` (and `<br>` with `lineBreaks`), the rest escaped. */
@@ -308,6 +312,8 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
       .map(cleanVariant)
       .filter((variant) => variant !== null),
     idea: cut(sent.idea, 4000),
+    // saved again without it (another round of Claude with --id), it keeps the idea it came from
+    idea_id: typeof sent.idea_id === "string" ? cut(sent.idea_id, 40).trim() : existing?.idea_id || "",
     forma: cut(sent.forma, 20),
     segundos: Math.max(5, Math.min(600, Math.round(Number(sent.segundos) || 60))),
     pedido: { tipo: cut(request.tipo, 20), palabra: cut(request.palabra, 30), que: cut(request.que, 200) },
@@ -397,6 +403,7 @@ export function scriptSummary(script: Script): ScriptSummary {
       (script.partes || []).reduce((total, part) => total + wordCount(part.texto), 0) +
       wordCount(script.cierre),
     ganchos: 1 + (script.variantes || []).length,
+    idea_id: script.idea_id || "",
   };
 }
 

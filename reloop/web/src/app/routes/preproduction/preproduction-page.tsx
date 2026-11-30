@@ -4,10 +4,14 @@
  * itself as soon as Claude saves it (the page asks again every 5 s while it waits, and when the person comes back to
  * the tab). Below, «Tus guiones»; the open script is in the address (`#/g/<id>`, the same as the old page, which
  * `preproduction.py open` uses).
+ *
+ * «Crear guion» on Ideas comes with `?idea=<id>`: the page reads that idea from the API, puts it in the composer as
+ * text for a script (`ideaAsScriptIdea`) and drops the id from the address; the request then carries the id, so the
+ * script remembers it (`idea_id`) and the idea shows its script.
  */
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { EmptyState } from "../../../ui/empty-state.tsx";
 import { Notice } from "../../../ui/notice.tsx";
 import { notify } from "../../../ui/toaster.tsx";
@@ -23,10 +27,12 @@ import {
   type ScriptsAnswer,
   type TrashAnswer,
 } from "../../api/queries/scripts.ts";
+import { ideaListQuery, type Idea } from "../../api/queries/ideas.ts";
 import { ApiErrorNotice, messageForPerson } from "../../components/api-error-notice.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
 import { copyText } from "../../lib/share.ts";
 import { readPreference, savePreference } from "../lite/lite-storage.ts";
+import { ideaAsScriptIdea } from "../ideas/ideas-model.ts";
 import { IdeaComposer } from "./idea-composer.tsx";
 import {
   DEFAULT_SECONDS,
@@ -53,6 +59,26 @@ const COPY_REFUSED = "No se pudo copiar el pedido: el navegador no dejó usar el
 const SHORT_IDEA = "Contá un poco más de la idea: con dos o tres frases alcanza.";
 const SHORT_IDEA_TOAST_MS = 3200;
 const LONG_TOAST_MS = 6000;
+const MISSING_IDEA = "Esa idea ya no está en Ideas (¿la borraste?): contá la idea acá.";
+
+/** The idea of the Ideas page the composer's idea came from. */
+interface IdeaOrigin {
+  id: string;
+  title: string;
+}
+
+/** The saved origin, or null (none, or a value that is not one). */
+function savedOrigin(): IdeaOrigin | null {
+  try {
+    const saved: unknown = JSON.parse(readPreference(PREPRODUCTION_STORAGE_KEYS.ideaOrigin) ?? "null");
+    return saved && typeof saved === "object" && "id" in saved && "title" in saved
+      ? { id: String(saved.id), title: String(saved.title) }
+      : null;
+  } catch (parseError) {
+    console.warn("preproduction:savedOrigin la idea de origen guardada no es JSON: se ignora", parseError);
+    return null;
+  }
+}
 
 const clampSeconds = (seconds: number) => Math.max(MIN_SECONDS, Math.min(MAX_SECONDS, seconds));
 
@@ -92,6 +118,8 @@ export function PreproductionPage() {
   const selection = useScriptSelection();
   const hash = useLocation({ select: (location) => location.hash });
   const openId = OPEN_SCRIPT_HASH.exec(hash ?? "")?.[1] ?? null;
+  const fromIdea = useSearch({ from: "/preproduction", select: (search) => search.idea ?? null });
+  const [origin, setOrigin] = useState<IdeaOrigin | null>(savedOrigin);
 
   const [requestedAt, setRequestedAt] = useState(
     () => Number(readPreference(PREPRODUCTION_STORAGE_KEYS.requestedAt)) || 0,
@@ -119,6 +147,7 @@ export function PreproductionPage() {
   });
   const script = useQuery({ ...scriptQuery(api, openId ?? ""), enabled: !!openId });
   const projects = useQuery(scaleProjectsQuery(api));
+  const ideas = useQuery({ ...ideaListQuery(api), enabled: !!fromIdea });
 
   const online = list.isSuccess;
   /** The last list Reloop sent: with Reloop off it stays on screen, as it did on the old page. */
@@ -227,6 +256,11 @@ export function PreproductionPage() {
     savePreference(PREPRODUCTION_STORAGE_KEYS.idea, text);
   }
 
+  function changeOrigin(next: IdeaOrigin | null): void {
+    setOrigin(next);
+    savePreference(PREPRODUCTION_STORAGE_KEYS.ideaOrigin, next ? JSON.stringify(next) : null);
+  }
+
   function markRequested(): void {
     const now = Date.now();
     setRequestedAt(now);
@@ -242,15 +276,32 @@ export function PreproductionPage() {
       return;
     }
     // the idea stays in the box if the request could not be copied
-    if (!(await askClaude(scriptRequest(seconds, text)))) return;
+    if (!(await askClaude(scriptRequest(seconds, text, origin?.id ?? null)))) return;
     markRequested();
     changeIdea("");
+    changeOrigin(null);
   }
 
   function bringIdeaBack(text: string): void {
     changeIdea(text);
     ideaField.current?.focus();
   }
+
+  // «Crear guion» on Ideas: the idea goes into the composer, and its id leaves the address
+  const onIdeaToScript = useEffectEvent((id: string, all: Idea[]) => {
+    const chosen = all.find((one) => one.id === id);
+    if (chosen) {
+      changeIdea(ideaAsScriptIdea(chosen));
+      changeOrigin({ id: chosen.id, title: chosen.title });
+      ideaField.current?.focus();
+    } else {
+      setNotice(MISSING_IDEA);
+    }
+    void navigate({ to: "/preproduction", search: {}, hash: hash ?? "", replace: true });
+  });
+  useEffect(() => {
+    if (fromIdea && ideas.data) onIdeaToScript(fromIdea, ideas.data);
+  }, [fromIdea, ideas.data]);
 
   async function deleteScripts(ids: string[]): Promise<void> {
     if (!ids.length) return;
@@ -418,6 +469,8 @@ export function PreproductionPage() {
           online={online}
           notice={notice}
           onNotice={setNotice}
+          origin={origin}
+          onDropOrigin={() => changeOrigin(null)}
           onSubmit={() => void submitIdea()}
           textareaRef={ideaField}
         />

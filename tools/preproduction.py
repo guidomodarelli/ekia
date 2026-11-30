@@ -28,6 +28,7 @@ guion.json (lo escribe Claude). Desde la v2.5 es el guion simple de la página G
 {
   "titulo": "3 a 6 palabras",
   "idea": "lo que contó la persona, tal cual",
+  "idea_id": "el id de la idea de la página Ideas, si el pedido dice «Sale de la idea <id>» (opcional)",
   "segundos": 30,
   "gancho": "lo primero que dice: una afirmación fuerte y una promesa (12 a 25 palabras)",
   "lineas": ["una frase por línea, que se dice de un tirón (5 a 12 palabras)", "…"],

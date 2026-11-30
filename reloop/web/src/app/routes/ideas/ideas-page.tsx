@@ -22,6 +22,7 @@ import { SegmentedControl } from "../../../ui/tabs.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { ideaKeys, ideaListQuery, type Idea, type IdeaChanges, type IdeaDraft } from "../../api/queries/ideas.ts";
+import { scriptListQuery } from "../../api/queries/scripts.ts";
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
 import { useAttentiveResponse } from "../../components/claude-attentive-dock.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
@@ -77,6 +78,8 @@ export function IdeasPage() {
     refetchInterval: (query) => (hasIdeasWaitingForClaude(query.state.data ?? []) ? WAITING_IDEAS_POLL_MS : false),
   });
   const rawMark = rawIdeaMark(useAttentiveResponse());
+  // the scripts made from each idea («Guion: …»); without them the ideas still show, only that line is missing
+  const scripts = useQuery(scriptListQuery(api)).data?.guiones ?? [];
 
   useEffect(() => {
     document.title = PAGE_TITLE;
@@ -273,6 +276,7 @@ export function IdeasPage() {
                       key={idea.id}
                       idea={idea}
                       relations={ideaRelations(idea, ideas)}
+                      scripts={scripts.filter((script) => script.idea_id === idea.id)}
                       rawMark={rawMark}
                       editing={editingId === idea.id}
                       highlighted={highlightId === idea.id}

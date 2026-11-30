@@ -19,6 +19,7 @@ import {
   sendJsonStatus,
 } from "../http.ts";
 import { onlyOnTheComputer, requireOwner } from "../middleware.ts";
+import { startIdeaForScript } from "../storage/ideas.ts";
 import {
   PRE_SCRIPTS,
   PRE_STYLES,
@@ -154,6 +155,11 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
     const key = keyOf(kind, id);
     const existing = await readDocument<Script & Style>(c.env, key);
     const saved = kind === "scripts" ? newScript(body, id, existing) : newStyle(body, id, existing);
+    // «Crear guion» on Ideas: the idea it says it comes from must be there, and a new one goes «doing» (one kept from
+    // an earlier save is not checked again: the idea may have been deleted since)
+    const sentIdea =
+      kind === "scripts" && isPlainObject(body) && typeof body.idea_id === "string" ? body.idea_id.trim() : "";
+    if (sentIdea) await startIdeaForScript(c.env, sentIdea, new Date().toISOString());
     await writeDocument(c.env, key, saved);
     return sendJson(c, saved);
   })

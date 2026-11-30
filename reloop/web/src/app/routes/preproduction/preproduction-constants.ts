@@ -4,6 +4,8 @@
 export const PREPRODUCTION_STORAGE_KEYS = {
   /** The idea being written, so it survives a reload. */
   idea: "preproduction_idea",
+  /** The idea of the Ideas page the composer's idea came from («Crear guion»): `{"id", "title"}`, or nothing. */
+  ideaOrigin: "preproduction_idea_origin",
   /** The last length chosen, in seconds. */
   seconds: "preproduction_seconds",
   /** When the last request was copied (ms): the new script opens by itself when Claude saves it. */

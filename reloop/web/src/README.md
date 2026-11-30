@@ -135,7 +135,10 @@ Convenciones:
   Las relaciones entre ideas (`links`, guardadas una sola vez en la idea que las declara; `ideaRelations` las muestra en
   las dos) y lo que Claude fusionó en una idea (`merges`) van en `idea-relations.tsx`: «Variante de …», «Variantes: …» y
   «Relacionada con: …» como links que llevan a esa idea (si el filtro la esconde, pasa a «Todas» y la resalta), con ✕
-  para quitarlas, y la nota de lo que Claude sumó con las palabras de la persona plegadas.
+  para quitarlas, y la nota de lo que Claude sumó con las palabras de la persona plegadas. «Crear guion» lleva a
+  `/preproduction?idea=<id>`: Guiones lee la idea de la API, la pone en el compositor como texto para un guion
+  (`ideaAsScriptIdea`: título y detalle sin Markdown y sin «Preguntas para vos»), saca el id de la dirección y el pedido
+  lleva el id para que el guion lo guarde (`idea_id`); la fila muestra «Guion: …» con el link.
 - **Confirmar**: `const confirm = useConfirm(); if (!(await confirm({ title, confirmLabel }))) return;`.
 - **Avisos**: `notify.info("Fijado arriba")`, `notify.undoable("Video en la papelera", deshacer)`, `notify.error(…)`.
 - **Varias URLs, un marco**: una página con subrutas (Lite: `/lite`, `/lite/guiones`, `/lite/v/$id`, `/lite/g/$id`) las

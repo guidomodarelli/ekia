@@ -641,6 +641,38 @@ class ReloopPromisesTests(unittest.TestCase):
                               env={**os.environ, "PYTHONIOENCODING": "utf-8", "EKIA_HOME": kit,
                                    "RELOOP_URL": f"http://127.0.0.1:{self.server.port}"})
 
+    def test_a_script_made_from_an_idea_is_linked_to_it(self):
+        """«Crear guion» on Ideas (30/11/2026): the request Guiones copies carries the idea's id, Claude puts it in the
+        guion.json as `idea_id`, `preproduction.py save` sends it, and the page reads the script linked to its idea (the
+        scripts list has `idea_id`) with the idea «doing». An idea that is not there stops the save with its message."""
+        status, idea = self.server.request("POST", "/api/ideas", {"title": "Pedido vago vs. pedido claro"})
+        self.assertEqual(status, 200, idea)
+        script = {"titulo": "Pedido vago contra claro", "segundos": 30, "idea": "Pedido vago vs. pedido claro",
+                  "idea_id": idea["id"], "gancho": "Si le pedís así a la IA, te va a contestar cualquier cosa.",
+                  "lineas": ["Mirá este pedido vago.", "Ahora mirá este claro."], "cierre": "¿Cuál de los dos sos?"}
+        script_file = os.path.join(self.workspace, "guion-desde-idea.json")
+        with open(script_file, "w", encoding="utf-8") as file:
+            json.dump(script, file, ensure_ascii=False)
+        saved = self.run_preproduction("save", script_file, "--id", "20261130-140000")
+        self.assertEqual(saved.returncode, 0, saved.stdout + saved.stderr)
+        status, listed = self.server.request("GET", "/api/preproduction")
+        row = next(one for one in listed["guiones"] if one["id"] == "20261130-140000")
+        self.assertEqual(row.get("idea_id"), idea["id"], "ERROR: el guion no recuerda de qué idea salió. POR QUÉ: la página "
+                         "Ideas muestra «Guion: …» con eso. CÓMO: idea_id en newScript y scriptSummary "
+                         "(reloop/web/src/server/storage/preproduction.ts).")
+        status, ideas = self.server.request("GET", "/api/ideas")
+        self.assertEqual(next(one for one in ideas["ideas"] if one["id"] == idea["id"])["status"], "doing",
+                         "ERROR: la idea no pasó a «En curso» al crear su guion. CÓMO: startIdeaForScript en "
+                         "reloop/web/src/server/storage/ideas.ts.")
+
+        script["idea_id"] = "000000000000"
+        with open(script_file, "w", encoding="utf-8") as file:
+            json.dump(script, file, ensure_ascii=False)
+        refused = self.run_preproduction("save", script_file, "--id", "20261130-150000")
+        self.assertNotEqual(refused.returncode, 0, refused.stdout)
+        self.assertIn("no existe", refused.stdout + refused.stderr)
+        self.assertEqual(self.server.request("GET", "/api/preproduction/scripts/20261130-150000")[0], 404)
+
     def test_camera_shots_go_from_the_tool_to_the_page_and_survive_its_edits(self):
         """Guiones' camera shots («tomas», 30/11/2026): `preproduction.py save` sends them in the simple script, the server
         gives them back as they were, `show` lists them, and an edit like the page's (the texts, and the extra hooks with

@@ -4,7 +4,8 @@
  * computer Enter copies the request (Shift+Enter adds a line); on the phone Enter adds a line and the arrow copies it.
  */
 import type { RefObject } from "react";
-import { Button } from "../../../ui/button.tsx";
+import { X } from "lucide-react";
+import { Button, IconButton } from "../../../ui/button.tsx";
 import { AutoGrowTextarea } from "../../../ui/fields.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { useApi } from "../../api/api-context.tsx";
@@ -26,7 +27,7 @@ const DICTATION_NOTICES = {
  * The composer.
  *
  * @param props the idea and how to change it, the length (and the rate, for its words) and how to change it, whether
- *   Reloop is on, the notice above, what to do and the
+ *   Reloop is on, the notice above, the idea of the Ideas page it came from (and how to drop it), what to do and the
  *   box's ref (the page focuses it).
  * @returns the zone.
  */
@@ -39,6 +40,8 @@ export function IdeaComposer({
   online,
   notice,
   onNotice,
+  origin,
+  onDropOrigin,
   onSubmit,
   textareaRef,
 }: {
@@ -50,6 +53,8 @@ export function IdeaComposer({
   online: boolean;
   notice: string;
   onNotice: (text: string) => void;
+  origin: { id: string; title: string } | null;
+  onDropOrigin: () => void;
   onSubmit: () => void;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
 }) {
@@ -78,6 +83,17 @@ export function IdeaComposer({
       {notice ? (
         <p className="mb-3 ml-1.5 text-[13.5px] leading-snug text-muted-foreground" role="status">
           {notice}
+        </p>
+      ) : null}
+      {origin ? (
+        <p className="mb-2 ml-1.5 flex items-center gap-1 text-[13px] leading-snug text-muted-foreground">
+          <span className="min-w-0 [overflow-wrap:anywhere]">Desde la idea «{origin.title}»</span>
+          <IconButton
+            label="Ya no sale de esa idea"
+            size="icon-xs"
+            icon={<X className="size-3" />}
+            onClick={onDropOrigin}
+          />
         </p>
       ) : null}
       <div className="flex items-end gap-2">

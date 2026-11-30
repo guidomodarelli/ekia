@@ -570,4 +570,35 @@ describe("the ideas page", () => {
       expect(within(row).getByText("y que muestre la ventana de atrás como error")).toBeTruthy();
     });
   });
+
+  describe("«Crear guion»", () => {
+    it("takes an organized idea to Guiones by its id, and a raw one has no button", async () => {
+      ideas.set("eeeeeeeeeeee", raw("eeeeeeeeeeee", "una idea cruda"));
+      mountAt("/ideas", reloop.baseUrl);
+      const row = await screen.findByRole("listitem", { name: "Errores al grabar con el celu" });
+      expect(within(row).getByRole("link", { name: "Crear guion" }).getAttribute("href")).toBe(
+        "/preproduction?idea=aaaaaaaaaaaa",
+      );
+      expect(within(rowOf("una idea cruda")).queryByRole("link", { name: "Crear guion" })).toBeNull();
+    });
+
+    it("shows the script made from the idea, with a link that opens it", async () => {
+      reloop.routes["GET /api/preproduction"] = {
+        status: 200,
+        body: {
+          guiones: [
+            { id: "20261130-100000", titulo: "Errores al grabar <em>con el celu</em>", idea_id: "aaaaaaaaaaaa" },
+            { id: "20261130-110000", titulo: "Otro guion", idea_id: "" },
+          ],
+          ritmoPorDefecto: 2.7,
+        },
+      };
+      mountAt("/ideas", reloop.baseUrl);
+      const row = await screen.findByRole("listitem", { name: "Errores al grabar con el celu" });
+      const script = await within(row).findByRole("link", { name: "Errores al grabar con el celu" });
+      expect(script.getAttribute("href")).toBe("/preproduction#/g/20261130-100000");
+      expect(within(row).getByText(/Guion:/)).toBeTruthy();
+      expect(within(rowOf("Podcast con un cliente")).queryByText(/Guion:/)).toBeNull();
+    });
+  });
 });

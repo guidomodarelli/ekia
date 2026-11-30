@@ -169,8 +169,9 @@ export function scriptTextToCopy(script: ScriptForCopy): { text: string; hooks: 
 }
 
 /** The request copied for Claude's chat from the idea (`preproduccion` skill). */
-export const scriptRequest = (seconds: number, idea: string): string =>
-  `Armame un guion de ${seconds} segundos con esta idea: ${idea}`;
+export const scriptRequest = (seconds: number, idea: string, ideaId: string | null = null): string =>
+  `Armame un guion de ${seconds} segundos con esta idea: ${idea}` +
+  (ideaId ? `\n\nSale de la idea ${ideaId} de la página Ideas: poné "idea_id": "${ideaId}" en el guion.json.` : "");
 
 /** «Otra versión»: the same idea, another hook, order and examples. */
 export const anotherVersionRequest = (titleHtml: string | undefined, seconds: number): string =>

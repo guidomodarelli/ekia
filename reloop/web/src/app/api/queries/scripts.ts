@@ -23,6 +23,8 @@ export interface ScriptSummary {
   ganchos?: number;
   /** When Claude saved it, in seconds since 1970 (UTC). */
   creado?: number;
+  /** The idea of the Ideas page it came from («Crear guion»), or "". */
+  idea_id?: string;
 }
 
 /** `GET /api/preproduction`: the scripts, newest first, and the person's speaking rate. */

@@ -37,6 +37,49 @@ export function ideaRelations(idea: Idea, ideas: readonly Idea[]): IdeaRelations
   };
 }
 
+/** An emoji (and its spaces) at the start of a title or a heading. */
+const LEADING_EMOJI = /^(?:\p{Extended_Pictographic}|️|‍)+\s*/u;
+/** The section of Claude's questions to the person: they have no answer yet, so a script does not take them. */
+const QUESTIONS_HEADING = /preguntas para vos/i;
+
+/** A line of Markdown as plain text: no emphasis marks, links as their text, a heading as «Título:». */
+function plainLine(line: string): string | null {
+  const text = line
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/(\*\*|__|\*|_|`)/g, "")
+    .trimEnd();
+  const heading = /^#{1,6}\s+(.*)$/.exec(text);
+  if (!heading) return text;
+  const title = heading[1]!.replace(LEADING_EMOJI, "").trim();
+  return title ? `${title}:` : null;
+}
+
+/**
+ * The idea as an idea for a script («Crear guion»): its title and its detail as plain text (no Markdown marks, each
+ * `##` part as «Parte:»), without «Preguntas para vos» (Claude's questions with no answer would end up in the script
+ * as if they were decided). The rest stays: what it is, how it would look, why it works and what to watch out for are
+ * what the script needs.
+ *
+ * @param idea an organized idea.
+ * @returns the text for Guiones' composer.
+ */
+export function ideaAsScriptIdea(idea: Idea): string {
+  const lines: string[] = [];
+  let skipping = false;
+  for (const line of idea.body.split("\n")) {
+    if (/^#{1,6}\s/.test(line)) skipping = QUESTIONS_HEADING.test(line);
+    if (skipping) continue;
+    const plain = plainLine(line);
+    if (plain !== null) lines.push(plain);
+  }
+  const detail = lines
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  const title = idea.title.replace(LEADING_EMOJI, "").trim();
+  return detail ? `${title}\n\n${detail}` : title;
+}
+
 /** What the list shows: the ones to do (new and in progress), the done, the discarded, or all. */
 export type IdeaFilter = "active" | "done" | "discarded" | "all";
 
