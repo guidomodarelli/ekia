@@ -53,7 +53,7 @@ Vive en `~/ekia` y se usa desde la carpeta de trabajo (`Documents/Editar con IA`
 
 ## 🔁 Reloop
 
-**Re** + **loop**: cada versión vuelve a pasar por la revisión hasta que queda. Se llamó Felia hasta el 30/11/2026 (y DOOM antes). El símbolo es un ∞: la mitad oscura es la persona, la violeta es la IA, que pasa por arriba en el cruce y sigue la flecha. En la palabra, «re» va en tinta y «loop» en violeta. La carpeta es `reloop/` y el comando, `reloop.py`.
+**Re** + **loop**: cada versión vuelve a pasar por la revisión hasta que queda. El símbolo es un ∞: la mitad oscura es la persona, la violeta es la IA, que pasa por arriba en el cruce y sigue la flecha. En la palabra, «re» va en tinta y «loop» en violeta. La carpeta es `reloop/` y el comando, `reloop.py`.
 
 Las letras: **Shrikhand** en títulos y logo, **Bricolage Grotesque** en todo lo demás. Están en `fonts/` (licencia OFL) y Reloop las sirve desde la compu, sin Google Fonts. La marca sale toda de un solo script, con la palabra pasada a curvas para que se vea igual en cualquier lado:
 
@@ -62,9 +62,7 @@ python/Scripts/python.exe brand/generate_logos.py  # logos claro y oscuro, símb
 ```
 
 > [!IMPORTANT]
-> 🗄️ Tus datos se guardan con nombres en inglés y sin la marca (el almacén `videos`, la carpeta `reloop/data`, las copias en `reloop/backups`, el celu en `reloop/phone.json`). Si venías de una versión anterior, la primera vez que prendés Reloop los pasa solos al formato nuevo, después de hacer un respaldo completo en `reloop/backups/before-schema-2-<fecha>` (`tools/data_migration.py`). Si algo falla, Reloop no arranca y te dice cómo volver al respaldo. Las preferencias del navegador y la entrada del celu pasan solas.
->
-> 🔁 ¿Venías de Felia? Apagala antes de traer esta versión (`python tools/felia.py stop`). Después, la primera vez que prendés Reloop pasa solo lo tuyo de `felia/` a `reloop/` (datos, respaldos, claves del celu, `node_modules`) y Claude atento de `~/.config/felia-atento` a `~/.config/reloop-atento` (`tools/folder_migration.py`). Si quedó algo de Felia prendido o un archivo está en las dos carpetas, no mueve nada y te dice qué hacer.
+> 🗄️ Tus datos se guardan con nombres en inglés y sin la marca (el almacén `videos`, la carpeta `reloop/data`, las copias en `reloop/backups`, el celu en `reloop/phone.json`). Si tenés datos del esquema 1, con nombres en castellano (`reloop/datos`, `reloop/respaldos`, `celu.json`), la primera vez que prendés Reloop los pasa solos al formato nuevo, después de hacer un respaldo completo en `reloop/backups/before-schema-2-<fecha>` (`tools/data_migration.py`). Si algo falla, Reloop no arranca y te dice cómo volver al respaldo. Las preferencias que la página guardó en el navegador con nombres en castellano también pasan solas.
 
 ### 🏗️ Fuentes y compilación
 
@@ -146,7 +144,7 @@ cd tools && ../python/Scripts/python.exe -m pytest
 
 Corren en paralelo, uno por núcleo de la compu (con `-n 0`, de a uno). Si falta pytest: `uv/uv.exe pip install --python python/Scripts/python.exe -r tools/tests/requirements.txt`, desde la carpeta del kit.
 
-Prenden un Reloop propio, compilado, en una carpeta temporal y otro puerto (nunca el tuyo) y prueban lo que promete este README: comentarios que llegan a la vez, la papelera, los guiones sin pisotones, que los datos de una versión anterior pasen al formato nuevo (y que con datos rotos Reloop no arranque), que un respaldo devuelva lo borrado y que las páginas compiladas carguen `comun.js` primero con los marcadores del servidor reemplazados. También que el kit ande en cualquier carpeta y que la compilación no toque lo que se sirve si falla.
+Prenden un Reloop propio, compilado, en una carpeta temporal y otro puerto (nunca el tuyo) y prueban lo que promete este README: comentarios que llegan a la vez, la papelera, los guiones sin pisotones, que los datos del esquema 1 pasen al formato nuevo (y que con datos rotos Reloop no arranque), que un respaldo devuelva lo borrado y que las páginas compiladas carguen `comun.js` primero con los marcadores del servidor reemplazados. También que el kit ande en cualquier carpeta y que la compilación no toque lo que se sirve si falla.
 
 Los de las páginas (`comun.ts`: el paso de las preferencias viejas del navegador y `esc`) son de Vitest, junto con el lint, los tipos y el formato:
 

@@ -23,7 +23,6 @@ QR_PAGE_FILE = os.path.join(ff.RELOOP, "phone.html")
 VARS = os.path.join(ff.RELOOP, ".dev.vars")
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # no 0/O or 1/I: they are not mixed up when typed
 COOKIE_NAME = "phone_session"
-LEGACY_COOKIE_NAME = "doom_celu"   # the cookie phones got before schema 2: worth one entry, then it is replaced by COOKIE_NAME
 DOOR_HEADER = "x-phone-door"       # what the door adds so Reloop knows the request came through it (PHONE_DOOR_KEY in .dev.vars)
 DOOR_KEY_VAR = "PHONE_DOOR_KEY"
 CODE_PATH = "/phone"
@@ -155,22 +154,18 @@ class GateHandler(http.server.BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(payload)
 
-    def session_cookie(self):
-        """Which valid session cookie the phone brought: COOKIE_NAME, LEGACY_COOKIE_NAME (it gets the new one) or None."""
+    def has_cookie(self):
+        """Whether the phone brought the valid session cookie (COOKIE_NAME with the configured session token)."""
         c = self.server.conf
         for part in (self.headers.get("cookie") or "").split(";"):
             k, _, v = part.strip().partition("=")
-            if k in (COOKIE_NAME, LEGACY_COOKIE_NAME) and hmac.compare_digest(v.encode(), c["session_token"].encode()):
-                return k
-        return None
-
-    def has_cookie(self):
-        return self.session_cookie() is not None
+            if k == COOKIE_NAME and hmac.compare_digest(v.encode(), c["session_token"].encode()):
+                return True
+        return False
 
     def session_headers(self):
-        """The cookie that keeps the phone in for a year (and, if it came with the old one, the order to forget it)."""
-        headers = [("set-cookie", f"{LEGACY_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax")] if self.session_cookie() == LEGACY_COOKIE_NAME else []
-        return headers + [("set-cookie", f"{COOKIE_NAME}={self.server.conf['session_token']}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax")]
+        """The cookie that keeps the phone in for a year."""
+        return [("set-cookie", f"{COOKIE_NAME}={self.server.conf['session_token']}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax")]
 
     def log_in(self):
         ip = self.client_address[0]
@@ -215,8 +210,6 @@ class GateHandler(http.server.BaseHTTPRequestHandler):
             if self.command in ("GET", "HEAD") and not path.startswith(("/api/", "/raw/", "/thumb/", "/cam/")):
                 return self.respond(302, "", extra=[("location", CODE_PATH)])
             return self.respond(401, json.dumps({"error": "Entrá de nuevo con el código de tu compu."}))
-        if self.session_cookie() == LEGACY_COOKIE_NAME and self.command in ("GET", "HEAD") and not path.startswith(("/api/", "/raw/", "/thumb/", "/cam/")):
-            return self.respond(302, "", extra=[("location", self.path)] + self.session_headers())   # 29/11/2026: the old cookie becomes the new one
         if path == "/" and self.command == "GET":
             return self.respond(302, "", extra=[("location", "/lite")])
         if self.command not in ("GET", "HEAD", "OPTIONS"):

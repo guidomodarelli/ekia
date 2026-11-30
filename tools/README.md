@@ -35,7 +35,6 @@ Los comandos, subcomandos y flags están en inglés; cada uno tiene su ayuda en 
 | Contestar y cerrar un comentario | `$PY $H/reloop.py reply <id> <id_comentario> "…"` y `$PY $H/reloop.py resolve <id> <id_comentario>` |
 | Papelera y copias de seguridad | `$PY $H/reloop.py trash` · `restore <id>` · `backup list` · `backup create` · `backup restore <copia> [--key m/<id>.json]` |
 | Pasar los datos al formato nuevo (lo hace solo al prender Reloop) o volver al respaldo de antes | `$PY $H/reloop.py migrate` · `migrate --restore <before-schema-2-…>` (con Reloop apagado) |
-| Cambio en vivo de Felia a Reloop en la compu de Guido (una sola vez, con Felia apagada, después de mergear el renombre) | `$PY $H/cutover_to_reloop.py --dry-run` y después `$PY $H/cutover_to_reloop.py` (otra compu no lo necesita: `reloop.py start` pasa solo `felia/` a `reloop/`) |
 | Carruseles e historias: elegir fondos y dibujar las placas | `$PY $H/slides.py frames "<video>" --output "<carpeta>"` y `build config.json` (skill `carruseles-e-historias`) |
 | El Estudio de Reloop (historias y carruseles que se revisan placa por placa) | `$PY $H/studio.py new config.json --title "…"` · `show <id>` · `version <id> config.json --change "…"` · `download <id>` · `backgrounds` |
 | Plan de muchos videos de un crudo | `$PY $H/scale.py upload plan.json` y `assemble …` (skill `contenido-a-escala`) |

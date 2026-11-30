@@ -62,9 +62,6 @@ HOME = os.path.expanduser("~")
 # The kit folder. This file is copied to another folder (watcher.py in DIR), so it cannot derive it from __file__.
 KIT = os.environ.get("EKIA_HOME") or os.path.join(HOME, "ekia")
 DIR = os.environ.get("RELOOP_ATENTO_DIR") or os.path.join(HOME, ".config", "reloop-atento")
-# Where its state was while the app was called Felia (folder_migration moves it to DIR once). Only for the default DIR:
-# a RELOOP_ATENTO_DIR of its own (the tests') has no old folder, and the real one is never touched from there.
-LEGACY_DIR = None if os.environ.get("RELOOP_ATENTO_DIR") else os.path.join(HOME, ".config", "felia-atento")
 CONF, STATE_FILE, JOBS_DIR = (os.path.join(DIR, x) for x in ("config.json", "estado.json", "trabajos"))
 LOG = os.path.join(HOME, "Library", "Logs", "reloop-ayudante.log") if MAC and not os.environ.get("RELOOP_ATENTO_DIR") else os.path.join(DIR, "ayudante.log")
 def _label():

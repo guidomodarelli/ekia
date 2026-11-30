@@ -20,5 +20,5 @@ LOCAL_MODE = "1"
 
 [[r2_buckets]]
 binding = "VIDEOS"
-# Sin la marca en el nombre: si Reloop cambia de nombre, los datos no se mudan otra vez (tools/data_migration.py lo pasó de "doom-videos").
+# Sin la marca en el nombre: si Reloop cambia de nombre, los datos no se mudan.
 bucket_name = "videos"

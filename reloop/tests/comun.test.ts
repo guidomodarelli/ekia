@@ -30,11 +30,8 @@ beforeEach(() => {
 });
 
 describe("migrateBrowserKeys", () => {
-  it("pasa cada preferencia vieja (felia_*, doom_*, escala_*, pre_*, est_*, lite_*) a su nombre nuevo, sin la marca", () => {
+  it("pasa cada preferencia vieja (escala_*, pre_*, est_*, lite_*) a su nombre nuevo en inglés", () => {
     fill(window.localStorage, {
-      felia_token: "local",
-      doom_vista: "grilla",
-      felia_draw_color: "#e5484d",
       escala_filtro: "tus",
       "escala_arm_tienda-1a2b_f1": "[]",
       "escala_est_tienda-1a2b_f1": "reel",
@@ -48,9 +45,6 @@ describe("migrateBrowserKeys", () => {
     const migrated = migrateBrowserKeys(window.localStorage);
 
     expect(entriesOf(window.localStorage)).toEqual({
-      auth_token: "local",
-      library_view: "grilla",
-      draw_color: "#e5484d",
       scale_filter: "tus",
       "scale_draft_tienda-1a2b_f1": "[]",
       "scale_draft_style_tienda-1a2b_f1": "reel",
@@ -61,25 +55,22 @@ describe("migrateBrowserKeys", () => {
       otra_cosa: "x",
     });
     expect(migrated.sort()).toEqual([
-      "doom_vista",
       "escala_arm_tienda-1a2b_f1",
       "escala_est_tienda-1a2b_f1",
       "escala_filtro",
       "est_caps_historias",
       "est_motor",
-      "felia_draw_color",
-      "felia_token",
       "lite_gtp_vel",
       "pre_lec_voz",
     ]);
   });
 
   it("si ya hay un valor con el nombre nuevo, gana ese y se borra el viejo", () => {
-    fill(window.localStorage, { doom_name: "viejo", felia_name: "otro", reviewer_name: "Guido" });
+    fill(window.localStorage, { est_quien: "viejo", studio_author: "Guido" });
 
     migrateBrowserKeys(window.localStorage);
 
-    expect(entriesOf(window.localStorage)).toEqual({ reviewer_name: "Guido" });
+    expect(entriesOf(window.localStorage)).toEqual({ studio_author: "Guido" });
   });
 
   it("sin claves viejas no cambia nada", () => {
@@ -113,13 +104,13 @@ describe("installCommon", () => {
   });
 
   it("migra los dos almacenamientos de la ventana y define window.escapeHtml", () => {
-    fill(window.localStorage, { felia_vista: "lista" });
-    fill(window.sessionStorage, { felia_recorrido: "1" });
+    fill(window.localStorage, { escala_filtro: "tus" });
+    fill(window.sessionStorage, { pre_idea: "Un reel" });
 
     installCommon(window);
 
-    expect(entriesOf(window.localStorage)).toEqual({ library_view: "lista" });
-    expect(entriesOf(window.sessionStorage)).toEqual({ folder_sequence: "1" });
+    expect(entriesOf(window.localStorage)).toEqual({ scale_filter: "tus" });
+    expect(entriesOf(window.sessionStorage)).toEqual({ preproduction_idea: "Un reel" });
     expect(window.escapeHtml("<b>")).toBe("&lt;b&gt;");
   });
 
@@ -136,7 +127,7 @@ describe("installCommon", () => {
 
   it("si un almacenamiento está bloqueado, avisa, migra el otro y define escapeHtml igual", () => {
     const warnings = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    fill(window.sessionStorage, { felia_recorrido: "1" });
+    fill(window.sessionStorage, { pre_idea: "Un reel" });
     const host = {
       get localStorage(): Storage {
         throw new DOMException("The operation is insecure.", "SecurityError");
@@ -146,7 +137,7 @@ describe("installCommon", () => {
 
     installCommon(host);
 
-    expect(entriesOf(window.sessionStorage)).toEqual({ folder_sequence: "1" });
+    expect(entriesOf(window.sessionStorage)).toEqual({ preproduction_idea: "Un reel" });
     expect(host.escapeHtml?.("'")).toBe("&#39;");
     expect(warnings).toHaveBeenCalledOnce();
     expect(String(warnings.mock.calls[0]?.[0])).toContain("localStorage");
@@ -155,12 +146,12 @@ describe("installCommon", () => {
 
 describe("comun.ts (lo que carga cada página)", () => {
   it("al cargarse migra las preferencias de la página y deja window.escapeHtml", async () => {
-    fill(window.localStorage, { doom_name: "Guido" });
+    fill(window.localStorage, { est_quien: "Guido" });
     vi.resetModules();
 
     await import("../web/src/comun.ts");
 
-    expect(entriesOf(window.localStorage)).toEqual({ reviewer_name: "Guido" });
+    expect(entriesOf(window.localStorage)).toEqual({ studio_author: "Guido" });
     expect(window.escapeHtml('"')).toBe("&quot;");
   });
 });

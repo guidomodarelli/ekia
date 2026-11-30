@@ -1,7 +1,7 @@
 """Tests of tools/data_migration.py: the one-time move of Reloop's saved data to the English names (schema 2).
 
 Each test builds a legacy kit in a temporary folder with the same layout Reloop's local store (miniflare) uses on disk:
-`reloop/datos/v3/r2/miniflare-R2BucketObject/<id>.sqlite` (key → blob) and `reloop/datos/v3/r2/doom-videos/blobs/<blob>`.
+`reloop/datos/v3/r2/miniflare-R2BucketObject/<id>.sqlite` (key → blob) and `reloop/datos/v3/r2/videos/blobs/<blob>`.
 The end-to-end run against a real wrangler is in test_reloop_integration.py (ReloopDataMigrationTests).
 """
 import contextlib
@@ -19,7 +19,6 @@ sys.path.insert(0, TOOLS_DIR)
 
 import data_migration  # noqa: E402
 
-LEGACY_BUCKET = "doom-videos"
 SCHEMA = """
 CREATE TABLE _mf_objects (key TEXT PRIMARY KEY, blob_id TEXT, version TEXT NOT NULL, size INTEGER NOT NULL, etag TEXT NOT NULL,
     uploaded INTEGER NOT NULL, checksums TEXT NOT NULL, http_metadata TEXT NOT NULL, custom_metadata TEXT NOT NULL);
@@ -61,14 +60,14 @@ def read_json(path):
 
 
 class LegacyKit:
-    """A kit folder as it was before schema 2: reloop/datos with the doom-videos store, reloop/respaldos, celu.json, …"""
+    """A kit folder as it was before schema 2: reloop/datos with the videos store, reloop/respaldos, celu.json, …"""
 
     def __init__(self, root):
         self.root = root
         self.reloop = os.path.join(root, "reloop")
         self.store = os.path.join(self.reloop, "datos", "v3", "r2")
-        self.index = os.path.join(self.store, "miniflare-R2BucketObject", data_migration.bucket_index_name(LEGACY_BUCKET))
-        os.makedirs(os.path.join(self.store, LEGACY_BUCKET, "blobs"))
+        self.index = os.path.join(self.store, "miniflare-R2BucketObject", data_migration.bucket_index_name(data_migration.BUCKET))
+        os.makedirs(os.path.join(self.store, data_migration.BUCKET, "blobs"))
         os.makedirs(os.path.dirname(self.index))
         with contextlib.closing(sqlite3.connect(self.index)) as connection, connection:
             connection.executescript(SCHEMA)
@@ -78,7 +77,7 @@ class LegacyKit:
     def put(self, key, content, custom_metadata=None, content_type="application/json"):
         data = content if isinstance(content, bytes) else json.dumps(content, ensure_ascii=False).encode()
         blob = hashlib.sha256(key.encode()).hexdigest() + "0000019a00000000"
-        with open(os.path.join(self.store, LEGACY_BUCKET, "blobs", blob), "wb") as handle:
+        with open(os.path.join(self.store, data_migration.BUCKET, "blobs", blob), "wb") as handle:
             handle.write(data)
         with contextlib.closing(sqlite3.connect(self.index)) as connection, connection:
             connection.execute("INSERT INTO _mf_objects VALUES (?,?,?,?,?,?,?,?,?)",
@@ -105,7 +104,7 @@ class LegacyKit:
         self.put("papelera/2026-11-20/e/viejo-1a2b.json", {"id": "viejo-1a2b"}, {"borrado": "2026-11-20T10:00:00.000Z"})
         write_json(os.path.join(self.reloop, "datos", "mis-skills.json"), {"estilo-kallaway": {"nombre": "Estilo Kallaway"}})
         write_json(os.path.join(self.reloop, "celu.json"), {"codigo": "ABCD2345", "galleta": "g" * 48, "puerta": "p" * 48, "activo": True})
-        for name in ("celu.log", "celu.pid", "celu.html", "felia.log", "felia.pid"):
+        for name in ("celu.log", "celu.pid", "celu.html"):
             with open(os.path.join(self.reloop, name), "w", encoding="utf-8") as handle:
                 handle.write(name)
         with open(os.path.join(self.reloop, ".dev.vars"), "w", encoding="utf-8", newline="\n") as handle:
@@ -168,12 +167,11 @@ class DataMigrationTests(unittest.TestCase):
             f"scale/render-queues/{BOARD['id']}.json", "studio/pieces/e0123456789.json", "studio/versions/e0123456789/1.json",
             "trash/2026-11-20/scale/boards/viejo-1a2b.json"})
 
-    def test_the_bucket_and_the_folders_get_their_new_names(self):
+    def test_the_folders_get_their_new_names(self):
         LegacyKit(self.root).with_typical_content()
         data_migration.migrate(self.paths)
         reloop = os.path.join(self.root, "reloop")
         self.assertFalse(os.path.exists(os.path.join(reloop, "datos")))
-        self.assertFalse(os.path.exists(os.path.join(reloop, "data", "v3", "r2", LEGACY_BUCKET)))
         self.assertTrue(os.path.isdir(os.path.join(reloop, "data", "v3", "r2", "videos", "blobs")))
         self.assertEqual(read_json(os.path.join(reloop, "data", "schema.json"))["version"], data_migration.SCHEMA_VERSION)
         for old, new in (("preproduccion", "preproduction"), ("estudio", "studio"), ("escala", "scale")):
@@ -215,7 +213,7 @@ class DataMigrationTests(unittest.TestCase):
         self.assertEqual(read_json(os.path.join(reloop, "phone.json")),
                          {"code": "ABCD2345", "session_token": "g" * 48, "door_key": "p" * 48, "enabled": True})
         for old, new in (("celu.log", "phone.log"), ("celu.pid", "phone.pid"), ("celu.html", "phone.html"),
-                         ("felia.log", "server.log"), ("felia.pid", "server.pid"), ("celu.json", "phone.json")):
+                         ("celu.json", "phone.json")):
             self.assertFalse(os.path.exists(os.path.join(reloop, old)), old)
             self.assertTrue(os.path.exists(os.path.join(reloop, new)), new)
         with open(os.path.join(reloop, ".dev.vars"), encoding="utf-8") as handle:
@@ -347,8 +345,9 @@ class KeyMappingTests(unittest.TestCase):
         self.assertEqual({old: data_migration.new_key(old) for old in cases}, cases)
 
     def test_the_index_name_is_the_one_reloops_store_derives_from_the_bucket(self):
-        self.assertEqual(data_migration.bucket_index_name("doom-videos"),
-                         "fa398f58ba7eb0c8c5c62352435241b894076254f5d72b5c98b503920a58df5b.sqlite")
+        # the name workerd gave the index of the videos bucket in a real Reloop store (reloop/data/v3/r2/miniflare-R2BucketObject)
+        self.assertEqual(data_migration.bucket_index_name("videos"),
+                         "427b084c8339ea3021ff7b2211eb81c2025518cd081854fad747ec9b25846539.sqlite")
 
 
 if __name__ == "__main__":

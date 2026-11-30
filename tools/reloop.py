@@ -51,8 +51,7 @@
       «3 Editados»). Se hace una sola cada día, al prender Reloop, y se guardan las últimas 30 en reloop/backups.
       «restore» repone una copia entera o solo esas claves: antes copia lo de ahora y apaga Reloop un momento.
   python reloop.py migrate [--restore <respaldo>]
-      Pasa tus datos al formato nuevo (nombres en inglés, esquema 2) si todavía no se pasaron, y antes, si el kit
-      todavía tiene la carpeta de Felia (felia/), pasa lo tuyo a reloop/ (folder_migration.py). No hace falta
+      Pasa tus datos al formato nuevo (nombres en inglés, esquema 2) si todavía no se pasaron. No hace falta
       correrlo: «open» y «start» lo hacen solos antes de prender Reloop. Antes hace un respaldo completo en
       reloop/backups/before-schema-2-<fecha>; con --restore vuelve a ese respaldo (con Reloop apagado).
   python reloop.py sandbox start [--with-my-data] | build | deploy [--dry-run] [--yes] | stop | status
@@ -69,7 +68,7 @@
 import json, math, os, re, shutil, signal, subprocess, sys, tempfile, time, unicodedata, urllib.error, urllib.parse, urllib.request, webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ff, phone, reloop_build, backup, data_migration, folder_migration
+import ff, phone, reloop_build, backup, data_migration
 
 PORT = os.environ.get("RELOOP_PORT", "8795")
 BASE = os.environ.get("RELOOP_URL", "http://127.0.0.1:" + PORT)
@@ -118,32 +117,10 @@ def is_running():
         return False
 
 
-def folder_locations():
-    """Where this kit kept its things under the app's old name (felia/, Claude atento's felia-atento) and where they go."""
-    import watcher
-    return folder_migration.Locations(ff.KIT_DIR, watcher_dir=watcher.DIR, legacy_watcher_dir=watcher.LEGACY_DIR,
-                                      ports=(int(PORT), phone.PORT))
-
-
-def prepare_folders():
-    """Moves once what the kit still has under Felia's name to Reloop's folders (folder_migration), before anything reads
-    them. If it cannot (the same file in both folders, the old Felia still running), exits saying what to do."""
-    try:
-        result = folder_migration.migrate(folder_locations())
-    except folder_migration.FolderMigrationError as error:
-        sys.exit(f"✗ No prendí Reloop: {error}")
-    if result.moved or result.deleted:
-        moved = sorted({os.path.relpath(old, ff.KIT_DIR).replace(os.sep, "/") for old, _ in result.moved})
-        print(f"✔ Felia ahora se llama Reloop: pasé lo tuyo de felia/ a reloop/ ({', '.join(moved) or 'nada más que lo que se rearma'}).")
-    return result
-
-
 def prepare_data(paths=None):
-    """Moves the folders (folder_migration) and then the saved data to the current schema (data_migration), once each,
-    before Reloop starts.
+    """Moves the saved data to the current schema once (data_migration), before Reloop starts.
 
     If it fails, Reloop is not started with data halfway: exits with what happened and how to go back to the backup."""
-    prepare_folders()
     try:
         result = data_migration.migrate(paths or data_migration.Paths(ff.KIT_DIR))
     except data_migration.MigrationError as error:
@@ -154,8 +131,8 @@ def prepare_data(paths=None):
 
 
 def data_needs_migration():
-    """The data is still under the old folder or in an older schema (or a migration was cut halfway): only a restart moves it."""
-    return folder_migration.needs_migration(folder_locations()) or data_migration.needs_migration(data_migration.Paths(ff.KIT_DIR))
+    """The data is still in an older schema (or a migration was cut halfway): only a restart moves it."""
+    return data_migration.needs_migration(data_migration.Paths(ff.KIT_DIR))
 
 
 def start():
@@ -354,7 +331,6 @@ def stop_watcher():
 
 def ensure_running(open_browser=False):
     """Starts Reloop if it is not running (and pushes the person's skill list to it)."""
-    prepare_folders()   # first: after the rename, what answers on the port can be the old Felia (it says how to stop it)
     if is_running() and data_needs_migration():
         sys.exit("✗ Reloop está prendido con tus datos en el formato viejo. Apagalo y prendelo de nuevo "
                  "(python reloop.py stop y después python reloop.py start): al prender pasa los datos al formato nuevo.")
@@ -815,8 +791,6 @@ def answer_comment(link, comment_id, text=None):
 def migrate_command(restore_from=None):
     """`reloop.py migrate`: moves the data now (Reloop off), or with --restore puts a before-schema-2 backup back."""
     paths = data_migration.Paths(ff.KIT_DIR)
-    # before asking whether it runs: what answers can be the old Felia, which reloop.py stop does not know
-    folders = None if restore_from else prepare_folders()
     if is_running():
         sys.exit("✗ Reloop está prendido: apagalo primero (python reloop.py stop) y volvé a probar.")
     if restore_from:
@@ -829,7 +803,7 @@ def migrate_command(restore_from=None):
               "Para usarlos, volvé a la versión anterior del kit.")
         return
     result = prepare_data(paths)
-    if not result.migrated and not folders.moved:
+    if not result.migrated:
         print(f"✔ Tus datos ya están en el formato nuevo (esquema {data_migration.SCHEMA_VERSION}): no hice nada.")
 
 

@@ -879,33 +879,25 @@ class ReloopPhoneDoorTests(unittest.TestCase):
         self.assertEqual(json.loads(manifest)["start_url"], f"/lite#c={self.gate.conf['code']}",
                          "ERROR: el ícono de inicio del celu no arranca en Lite con el código. CÓMO: manifest() en tools/phone.py.")
 
-    def test_the_old_cookie_becomes_the_new_one(self):
-        old_cookie = f"{self.phone.LEGACY_COOKIE_NAME}={self.gate.conf['session_token']}"
-        status, headers, _ = self.through_door("GET", "/lite", cookie=old_cookie)
-        self.assertEqual((status, headers.get("location")), (302, "/lite"), "ERROR: el celu con la cookie vieja no vuelve a la "
-                         "misma página. CÓMO: revisá session_headers y handle_request en tools/phone.py.")
-        self.assertIn(f"{self.phone.COOKIE_NAME}={self.gate.conf['session_token']}", headers.get("set-cookie", ""))
-        status, _, page = self.through_door("GET", "/lite", cookie=f"{self.phone.COOKIE_NAME}={self.gate.conf['session_token']}")
-        self.assertEqual(status, 200, page[:200])
-        status, headers, _ = self.through_door("GET", "/lite", cookie=f"{self.phone.LEGACY_COOKIE_NAME}=otra-cosa")
-        self.assertEqual((status, headers.get("location")), (302, "/phone"))
+    def test_a_session_cookie_with_another_token_goes_back_to_the_code(self):
+        status, headers, _ = self.through_door("GET", "/lite", cookie=f"{self.phone.COOKIE_NAME}=otra-cosa")
+        self.assertEqual((status, headers.get("location")), (302, "/phone"), "ERROR: la puerta del celu dejó pasar una cookie "
+                         "con otro token. POR QUÉ: cualquiera en la wifi entraría sin el código. CÓMO: revisá has_cookie en "
+                         "tools/phone.py.")
 
 
-LEGACY_BUCKET = "doom-videos"
 LEGACY_VID = "a1b2c3d4e5"
 LEGACY_BOARD = "tienda-1a2b"
 
 
-def put_objects(app_dir, objects, bucket=data_migration.BUCKET, data_folder=data_migration.DATA_FOLDER):
-    """Writes `objects` ({key: (bytes, content type)}) with wrangler into `app_dir/data_folder`, bucket `bucket`.
+def put_objects(app_dir, objects, data_folder):
+    """Writes `objects` ({key: (bytes, content type)}) with wrangler into `app_dir/data_folder`, bucket `videos`.
 
     It is the store an older version left (the same miniflare files), made with the real wrangler and not by hand."""
+    bucket = data_migration.BUCKET
     config_dir = os.path.join(app_dir, "store-wrangler")
     os.makedirs(config_dir, exist_ok=True)
-    with open(os.path.join(ff.RELOOP, "wrangler.toml"), encoding="utf-8") as handle:
-        config = handle.read().replace(f'bucket_name = "{data_migration.BUCKET}"', f'bucket_name = "{bucket}"')
-    with open(os.path.join(config_dir, "wrangler.toml"), "w", encoding="utf-8") as handle:
-        handle.write(config)
+    shutil.copy2(os.path.join(ff.RELOOP, "wrangler.toml"), config_dir)
     files = os.path.join(config_dir, "files")
     os.makedirs(files, exist_ok=True)
     for number, (key, (data, content_type)) in enumerate(objects.items()):
@@ -922,8 +914,8 @@ def put_objects(app_dir, objects, bucket=data_migration.BUCKET, data_folder=data
 
 
 def put_legacy_objects(reloop_dir, objects):
-    """A schema 1 store: reloop/datos, bucket doom-videos (see put_objects)."""
-    put_objects(reloop_dir, objects, bucket=LEGACY_BUCKET, data_folder=data_migration.LEGACY_DATA_FOLDER)
+    """A schema 1 store: reloop/datos (see put_objects)."""
+    put_objects(reloop_dir, objects, data_folder=data_migration.LEGACY_DATA_FOLDER)
 
 
 def legacy_json(data):
@@ -1021,105 +1013,6 @@ class ReloopDataMigrationFailureTests(unittest.TestCase):
                          "con los datos sin migrar. CÓMO: prepare_data va antes de lanzar wrangler en start().")
         self.assertFalse(os.path.exists(os.path.join(reloop_dir, data_migration.DATA_FOLDER)))
         after = sorted(os.path.relpath(os.path.join(base, name), legacy_data) for base, _, names in os.walk(legacy_data) for name in names)
-        self.assertEqual(after, before)
-
-
-RENAMED_VID = "f0e1d2c3b4"
-
-
-def tool_environment(kit, atento_dir):
-    """A run of a kit tool on a temporary kit: its own ports and its own Claude atento folder (never the real ones)."""
-    env = {**os.environ, "PYTHONIOENCODING": "utf-8", "EKIA_HOME": kit, "RELOOP_PORT": str(reloop_sandbox.pick_free_port()),
-           "RELOOP_PHONE_PORT": str(reloop_sandbox.pick_free_port()), "RELOOP_ATENTO_DIR": atento_dir}
-    env.pop("RELOOP_URL", None)
-    return env
-
-
-def write_felia_folder(felia_dir):
-    """What Felia left in the kit before the rename (schema 2): its store written with the real wrangler, the schema
-    mark, the phone gate's config and the server's keys."""
-    put_objects(felia_dir, {
-        f"v/{RENAMED_VID}": (b"not really a video", "video/mp4"),
-        f"m/{RENAMED_VID}.json": legacy_json({"vid": RENAMED_VID, "title": "Reel de Felia", "created": "2026-11-29T10:00:00.000Z",
-                                              "status": "review", "comments": [{"id": "c1", "name": "Guido", "text": "Más corto",
-                                                                                "t": 1.5, "replies": []}]}),
-    })
-    with open(os.path.join(felia_dir, data_migration.DATA_FOLDER, data_migration.SCHEMA_FILE), "w", encoding="utf-8") as handle:
-        json.dump({"version": data_migration.SCHEMA_VERSION}, handle)
-    with open(os.path.join(felia_dir, "phone.json"), "w", encoding="utf-8") as handle:
-        json.dump({"code": "ABCD2345", "enabled": False}, handle)
-    with open(os.path.join(felia_dir, ".dev.vars"), "w", encoding="utf-8", newline="\n") as handle:
-        handle.write("PHONE_DOOR_KEY=secreto\n")
-
-
-@unittest.skipIf(wrangler_missing_reason(), wrangler_missing_reason() or "")
-class ReloopFolderRenameTests(unittest.TestCase):
-    """A kit right after the pull that renamed Felia to Reloop: git moved the code to reloop/ and Felia's store, phone
-    config and keys stayed in felia/. `reloop.py migrate` moves them, and a Reloop started on reloop/ returns the same
-    videos and comments."""
-
-    @classmethod
-    def setUpClass(cls):
-        cls.kit = tempfile.mkdtemp(prefix="reloop-integration-rename-")
-        cls.reloop_dir, cls.felia_dir = os.path.join(cls.kit, "reloop"), os.path.join(cls.kit, "felia")
-        os.makedirs(cls.reloop_dir)
-        cls.server = ReloopServer(cls.reloop_dir)
-        cls.server.prepare()
-        write_felia_folder(cls.felia_dir)
-        cls.migrate = subprocess.run([sys.executable, os.path.join(TOOLS_DIR, "reloop.py"), "migrate"], capture_output=True, text=True,
-                                     encoding="utf-8", errors="replace", timeout=300,
-                                     env=tool_environment(cls.kit, os.path.join(cls.kit, "atento")))
-        cls.server.start()
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.server.stop()
-        shutil.rmtree(cls.kit, ignore_errors=True)
-
-    def test_migrate_moves_felia_into_reloop_and_says_so(self):
-        self.assertEqual(self.migrate.returncode, 0, self.migrate.stdout + self.migrate.stderr)
-        self.assertIn("felia/", self.migrate.stdout, "ERROR: reloop.py migrate no dice que pasó tus datos de felia/ a reloop/. "
-                      "CÓMO: revisá prepare_folders en tools/reloop.py.")
-        self.assertFalse(os.path.exists(self.felia_dir), "ERROR: quedó felia/ después de migrar. CÓMO: prepare_data corre "
-                         "folder_migration antes que data_migration (tools/reloop.py).")
-        with open(os.path.join(self.reloop_dir, "phone.json"), encoding="utf-8") as handle:
-            self.assertEqual(json.load(handle)["code"], "ABCD2345")
-        with open(os.path.join(self.reloop_dir, ".dev.vars"), encoding="utf-8") as handle:
-            self.assertIn("PHONE_DOOR_KEY=secreto", handle.read())
-
-    def test_the_videos_and_comments_of_felia_come_back_in_reloop(self):
-        status, rows = self.server.request("GET", "/api/videos")
-        self.assertEqual(status, 200, rows)
-        self.assertEqual([(row["vid"], row["title"], row["comments"]) for row in rows], [(RENAMED_VID, "Reel de Felia", 1)],
-                         "ERROR: Reloop no muestra los videos que estaban en felia/data. POR QUÉ: después del cambio de nombre "
-                         "la persona perdería su biblioteca. CÓMO: revisá folder_migration.migrate y prepare_data en tools/reloop.py.")
-
-
-@unittest.skipIf(wrangler_missing_reason(), wrangler_missing_reason() or "")
-class ReloopFolderRenameConflictTests(unittest.TestCase):
-    """felia/ and reloop/ both have data: `reloop.py start` does not start Reloop, says which files, and moves nothing."""
-
-    def test_the_same_file_in_both_folders_keeps_reloop_off_and_says_which(self):
-        kit = tempfile.mkdtemp(prefix="reloop-integration-rename-conflict-")
-        self.addCleanup(shutil.rmtree, kit, ignore_errors=True)
-        reloop_dir, felia_dir = os.path.join(kit, "reloop"), os.path.join(kit, "felia")
-        os.makedirs(os.path.join(reloop_dir, data_migration.DATA_FOLDER))
-        shutil.copy2(os.path.join(ff.RELOOP, "wrangler.toml"), reloop_dir)
-        write_felia_folder(felia_dir)
-        with open(os.path.join(reloop_dir, data_migration.DATA_FOLDER, data_migration.SCHEMA_FILE), "w", encoding="utf-8") as handle:
-            json.dump({"version": data_migration.SCHEMA_VERSION}, handle)
-        before = sorted(os.path.relpath(os.path.join(base, name), felia_dir) for base, _, names in os.walk(felia_dir) for name in names)
-
-        result = subprocess.run([sys.executable, os.path.join(TOOLS_DIR, "reloop.py"), "start"], capture_output=True, text=True,
-                                encoding="utf-8", errors="replace", timeout=300, env=tool_environment(kit, os.path.join(kit, "atento")))
-
-        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("data/schema.json", result.stderr, "ERROR: reloop.py start no dice qué archivo está en felia/ y en reloop/ "
-                      "a la vez. CÓMO: revisá prepare_folders en tools/reloop.py y FolderMigrationError en tools/folder_migration.py.")
-        self.assertIn("No moví nada", result.stderr)
-        self.assertFalse(os.path.exists(os.path.join(reloop_dir, "server.log")), "ERROR: reloop.py start prendió wrangler sin "
-                         "mudar los datos de felia/. CÓMO: prepare_folders va antes de lanzar wrangler.")
-        after = sorted(os.path.relpath(os.path.join(base, name), felia_dir) for base, _, names in os.walk(felia_dir) for name in names)
         self.assertEqual(after, before)
 
 

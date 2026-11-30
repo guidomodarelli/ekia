@@ -1,8 +1,8 @@
 """Reloop's saved data, moved once to the English names (schema 2, 29/11/2026).
 
-Until schema 1 the data had Spanish or old names: the `reloop/datos` folder with the `doom-videos` store, `reloop/respaldos`,
-`celu.json`, keys like `p/g/<id>.json` or `papelera/…`, and values like the status «hacer de nuevo». Schema 2 renames all of
-that (the tables of NEW NAMES below). There is no compatibility layer: the code only knows the new names, and this
+Until schema 1 the data had Spanish names: the `reloop/datos` folder, `reloop/respaldos`, `celu.json`, keys like
+`p/g/<id>.json` or `papelera/…`, and values like the status «hacer de nuevo». Schema 2 renames all of that (the tables
+of NEW NAMES below). There is no compatibility layer: the code only knows the new names, and this
 migration runs once, before Reloop starts (reloop.py start/open) or with `python reloop.py migrate`.
 
   1. Checks everything it is going to rewrite (a JSON that does not parse stops it before touching anything).
@@ -15,7 +15,7 @@ migration runs once, before Reloop starts (reloop.py start/open) or with `python
 The store is Reloop's local R2 (miniflare): an sqlite index per bucket (key → blob file) and a folder of blobs. The
 migration changes the index rows (key, blob, size, etag, custom metadata) in one transaction and writes the rewritten
 JSON as new blob files, while Reloop is off. The index file name is derived from the bucket name the way workerd names a
-Durable Object (bucket_index_name), so renaming the bucket is renaming the blob folder and the index files.
+Durable Object (bucket_index_name).
 """
 import contextlib
 import datetime
@@ -30,7 +30,6 @@ import time
 
 SCHEMA_VERSION = 2
 BUCKET = "videos"
-LEGACY_BUCKET = "doom-videos"
 DATA_FOLDER, LEGACY_DATA_FOLDER = "data", "datos"
 BACKUPS_FOLDER, LEGACY_BACKUPS_FOLDER = "backups", "respaldos"
 SCHEMA_FILE = "schema.json"                 # in reloop/data
@@ -39,7 +38,6 @@ BACKUP_PREFIX = f"before-schema-{SCHEMA_VERSION}-"
 BACKUP_NAME_FORMAT = "%Y-%m-%d_%H%M%S"
 INDEX_FOLDER = "miniflare-R2BucketObject"   # where Reloop's store keeps one sqlite index per bucket
 INDEX_UNIQUE_KEY = b"miniflare-R2BucketObject"
-SQLITE_SUFFIXES = ("", "-wal", "-shm")
 
 # ---------------------------------------------------------------- NEW NAMES
 # Store keys. The one-letter media prefixes (v/ video, c/ camera, a/ audio, t/ thumbnail, m/ meta) and f/folders.json
@@ -81,9 +79,8 @@ BACKUP_OBJECT_FIELDS = {"clave": "key", "tam": "size", "tipo": "type"}
 LEGACY_BACKUP_STAGING_SUFFIX = ".armando"
 
 PHONE_CONFIG_FIELDS = {"codigo": "code", "galleta": "session_token", "puerta": "door_key", "activo": "enabled"}
-# The app folder's files in schema 1, when the app was still called Felia (felia.log and felia.pid are those names).
-APP_FILE_RENAMES = (("celu.log", "phone.log"), ("celu.pid", "phone.pid"), ("celu.html", "phone.html"),
-                    ("felia.log", "server.log"), ("felia.pid", "server.pid"))
+# The phone gate's files in the app folder, in schema 1.
+APP_FILE_RENAMES = (("celu.log", "phone.log"), ("celu.pid", "phone.pid"), ("celu.html", "phone.html"))
 DEV_VARS_RENAMES = {"CELU_PUERTA": "PHONE_DOOR_KEY"}
 DATA_FILE_RENAMES = (("mis-skills.json", "custom-skills.json"),)
 KIT_FOLDER_RENAMES = (("preproduccion", "preproduction"), ("estudio", "studio"), ("escala", "scale"), ("respaldos", "backups"),
@@ -324,24 +321,6 @@ def apply_store(store, changes):
             _remove_file(os.path.join(store.blobs, blob))
 
 
-def rename_bucket(data_dir):
-    """r2/doom-videos → r2/videos and its index files (the store finds them by the bucket name)."""
-    old, new = Store(data_dir, LEGACY_BUCKET), Store(data_dir, BUCKET)
-    if not os.path.exists(old.bucket_dir) and not os.path.exists(old.index):
-        return
-    if os.path.exists(new.bucket_dir) or os.path.exists(new.index):
-        raise MigrationError(f"data_migration: están el almacén viejo ({old.bucket_dir}) y el nuevo ({new.bucket_dir}) a la vez: "
-                             "no sé cuál es el bueno, así que no los toqué")
-    if os.path.exists(old.index):
-        with contextlib.closing(sqlite3.connect(old.index, timeout=30)) as connection:   # everything into the main file before renaming it
-            connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-        for suffix in SQLITE_SUFFIXES:
-            if os.path.exists(old.index + suffix):
-                os.replace(old.index + suffix, new.index + suffix)
-    if os.path.exists(old.bucket_dir):
-        os.replace(old.bucket_dir, new.bucket_dir)
-
-
 # ---------------------------------------------------------------- files and folders
 def _remove_file(path):
     try:
@@ -514,9 +493,8 @@ def _mark_current(paths):
 
 
 def _current_store(paths):
-    data_dir = paths.legacy_data_dir if os.path.isdir(paths.legacy_data_dir) else paths.data_dir
-    legacy = Store(data_dir, LEGACY_BUCKET)
-    return data_dir, legacy if legacy.exists() else Store(data_dir, BUCKET)
+    """The store as it is now: in the old data folder until that folder moves, then in the new one."""
+    return Store(paths.legacy_data_dir if os.path.isdir(paths.legacy_data_dir) else paths.data_dir, BUCKET)
 
 
 def preflight(paths):
@@ -524,7 +502,7 @@ def preflight(paths):
     if os.path.isdir(paths.legacy_data_dir) and os.path.isdir(paths.data_dir) and not os.path.exists(paths.journal_file):
         raise MigrationError(f"data_migration: están {paths.legacy_data_dir} (los datos viejos) y {paths.data_dir} a la vez: "
                              "no sé cuál es el bueno, así que no toqué nada. Dejá una sola y volvé a probar")
-    _, store = _current_store(paths)
+    store = _current_store(paths)
     changes = plan_store(store) if store.exists() else []
     problems = []
     daily_backups = os.listdir(paths.legacy_backups_dir) if os.path.isdir(paths.legacy_backups_dir) else []
@@ -591,11 +569,9 @@ def migrate(paths):
         backup_dir = journal["backup"]
     step = "el almacén de videos"
     try:
-        data_dir, store = _current_store(paths)
+        store = _current_store(paths)
         if store.exists():
             apply_store(store, changes)
-        step = "el nombre del almacén"
-        rename_bucket(data_dir)
         step = f"la carpeta {paths.legacy_data_dir}"
         move(paths.legacy_data_dir, paths.data_dir)
         step = "tu lista de skills"
