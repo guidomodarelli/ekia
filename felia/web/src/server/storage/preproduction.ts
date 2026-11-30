@@ -3,6 +3,16 @@
  * checks of what Claude and the page send. Texts keep only `<em>` (and `<br>` on the slides); the rest is escaped.
  */
 import { isPlainObject } from "../http.ts";
+import {
+  MAX_SHOTS,
+  SHOT_TEXT_LIMITS,
+  SHOT_VALUES,
+  type Shot,
+  type ShotChoiceField,
+  type ShotTextField,
+} from "./shots.ts";
+
+export type { Shot } from "./shots.ts";
 
 export const PRE_SCRIPTS = "preproduction/scripts/";
 export const PRE_STYLES = "preproduction/styles/";
@@ -21,20 +31,22 @@ const SCRIPT_FORMATS: Record<string, string> = {
 /** True for a script or style id (`AAAAMMDD-HHMMSS`, with an optional `-n`). */
 export const isScriptId = (id: string) => SCRIPT_ID.test(id);
 
-/** A hook: what is said and what the slide shows. */
+/** A hook: what is said and what the slide shows (and how to record it, when Claude said so). */
 export interface Hook {
   placa: string;
   dice: string;
   porque: string;
   sugerido: boolean;
+  tomas?: Shot[];
 }
 
-/** A line of the script. */
+/** A line of the script (and how to record it, when Claude said so). */
 export interface ScriptPart {
   texto: string;
   formato: string;
   pantalla: string;
   dato: boolean;
+  tomas?: Shot[];
 }
 
 /** An extra hook to record another version. */
@@ -42,6 +54,7 @@ export interface ScriptVariant {
   dice: string;
   placa: string;
   angulo: string;
+  tomas?: Shot[];
 }
 
 /** A script (`preproduction/scripts/<id>.json`). Instants in seconds since 1970. */
@@ -54,6 +67,8 @@ export interface Script {
   falta: string;
   cierre: string;
   cierres_extra: string[];
+  /** How to record the final question (whichever of the options is chosen). */
+  cierre_tomas?: Shot[];
   variantes: ScriptVariant[];
   idea: string;
   forma: string;
@@ -148,14 +163,70 @@ const wordCount = (html: unknown) =>
 const cut = (text: unknown, max: number) => String(text ?? "").slice(0, max);
 const nowSeconds = () => Date.now() / 1000;
 
-function cleanVariant(variant: unknown): ScriptVariant | null {
+/** «la línea 2, toma 1» → «La línea 2, toma 1», to start an error message. */
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/**
+ * One shot, checked: the fields with a list take one of its values, the free texts are cleaned and cut, `null` and ""
+ * count as missing, and a field that is not a shot's is dropped (as any other unknown field Claude sends).
+ *
+ * @param sent what came.
+ * @param where where it is, for the error («la línea 2, toma 1»).
+ * @throws an Error that says where, which field and which values go (the route answers 400 with it).
+ */
+function cleanShot(sent: unknown, where: string): Shot {
+  if (!isPlainObject(sent))
+    throw new Error(`${capitalized(where)}: cada toma es un objeto con plano, angulo, movimiento…`);
+  const shot: Record<string, string> = {};
+  for (const [field, value] of Object.entries(sent)) {
+    if (value === null || value === undefined || value === "") continue;
+    if (Object.hasOwn(SHOT_VALUES, field)) {
+      const allowed: readonly string[] = SHOT_VALUES[field as ShotChoiceField];
+      if (typeof value !== "string" || !allowed.includes(value))
+        throw new Error(
+          `${capitalized(where)}: «${field}» dice «${String(value).slice(0, 40)}», que no es un valor válido; usá uno de estos: ${allowed.join(", ")}`,
+        );
+      shot[field] = value;
+    } else if (Object.hasOwn(SHOT_TEXT_LIMITS, field)) {
+      if (typeof value !== "string") throw new Error(`${capitalized(where)}: «${field}» tiene que ser un texto`);
+      const cleaned = preClean(value.slice(0, SHOT_TEXT_LIMITS[field as ShotTextField]));
+      if (cleaned) shot[field] = cleaned;
+    }
+  }
+  return shot as Shot;
+}
+
+/**
+ * The shots of one line (how to record it), checked one by one.
+ *
+ * @param sent the `tomas` that came (missing: none).
+ * @param where the line, for the errors («la línea 2», «el gancho», «la pregunta final»).
+ * @returns the shots (an empty list when none came).
+ * @throws an Error when they are not a list, there are more than {@link MAX_SHOTS} or one is wrong.
+ */
+function cleanShots(sent: unknown, where: string): Shot[] {
+  if (sent === undefined || sent === null) return [];
+  if (!Array.isArray(sent)) throw new Error(`Las tomas de ${where} tienen que ser una lista`);
+  if (sent.length > MAX_SHOTS)
+    throw new Error(`${capitalized(where)} tiene ${sent.length} tomas y van hasta ${MAX_SHOTS}: partila en dos líneas`);
+  return sent.map((shot, index) => cleanShot(shot, `${where}, toma ${index + 1}`));
+}
+
+/** `entry` with its shots when it has any: a line without them is saved as before. */
+const withShots = <Entry extends object>(entry: Entry, shots: Shot[]): Entry & { tomas?: Shot[] } =>
+  shots.length ? { ...entry, tomas: shots } : entry;
+
+function cleanVariant(variant: unknown, index: number): ScriptVariant | null {
   const value = typeof variant === "string" ? { dice: variant } : variant;
   if (!isPlainObject(value) || !preClean(value.dice)) return null;
-  return {
-    dice: preClean(value.dice),
-    placa: preClean(value.placa, true),
-    angulo: preClean(value.angulo).slice(0, 40),
-  };
+  return withShots(
+    {
+      dice: preClean(value.dice),
+      placa: preClean(value.placa, true),
+      angulo: preClean(value.angulo).slice(0, 40),
+    },
+    cleanShots(value.tomas, `el gancho extra ${index + 2}`),
+  );
 }
 
 /** The other final questions to choose from (28/11/2026): the chosen one goes in «cierre» and up to 2 more here. */
@@ -174,29 +245,40 @@ const objects = (list: unknown) => (Array.isArray(list) ? list : []).filter(isPl
  */
 export function newScript(body: unknown, id: string, existing: Script | null): Script {
   const sent = isPlainObject(body) ? body : {};
-  const hooks: Hook[] = objects(sent.ganchos)
+  const sentHooks = objects(sent.ganchos)
     .slice(0, 3)
-    .filter((hook) => preClean(hook.dice))
-    .map((hook) => ({
-      placa:
-        preClean(hook.placa, true) ||
-        preClean(hook.dice)
-          .replace(/<[^>]+>/g, "")
-          .slice(0, 40),
-      dice: preClean(hook.dice),
-      porque: preClean(hook.porque),
-      sugerido: !!hook.sugerido,
-    }));
+    .filter((hook) => preClean(hook.dice));
+  const hooks: Hook[] = sentHooks.map((hook, index) =>
+    withShots(
+      {
+        placa:
+          preClean(hook.placa, true) ||
+          preClean(hook.dice)
+            .replace(/<[^>]+>/g, "")
+            .slice(0, 40),
+        dice: preClean(hook.dice),
+        porque: preClean(hook.porque),
+        sugerido: !!hook.sugerido,
+      },
+      cleanShots(hook.tomas, sentHooks.length === 1 ? "el gancho" : `el gancho ${index + 1}`),
+    ),
+  );
   const parts: ScriptPart[] = objects(sent.partes)
     .slice(0, 80)
     .filter((part) => preClean(part.texto))
-    .map((part) => ({
-      texto: preClean(part.texto),
-      formato: PART_FORMATS.includes(String(part.formato)) ? String(part.formato) : "cara",
-      pantalla: preClean(part.pantalla),
-      dato: !!part.dato,
-    }));
+    .map((part, index) =>
+      withShots(
+        {
+          texto: preClean(part.texto),
+          formato: PART_FORMATS.includes(String(part.formato)) ? String(part.formato) : "cara",
+          pantalla: preClean(part.pantalla),
+          dato: !!part.dato,
+        },
+        cleanShots(part.tomas, `la línea ${index + 1}`),
+      ),
+    );
   if (!hooks.length || !parts.length) throw new Error("Al guion le faltan los ganchos o las partes");
+  const closingShots = cleanShots(sent.cierre_tomas, "la pregunta final");
   const suggestedIndex = Math.max(
     0,
     hooks.findIndex((hook) => hook.sugerido),
@@ -220,6 +302,7 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
     falta: preClean(sent.falta),
     cierre: preClean(sent.cierre), // the final question for the comments (28/11/2026)
     cierres_extra: extraClosings(sent.cierres_extra),
+    ...(closingShots.length ? { cierre_tomas: closingShots } : {}),
     variantes: (Array.isArray(sent.variantes) ? sent.variantes : [])
       .slice(0, 2)
       .map(cleanVariant)

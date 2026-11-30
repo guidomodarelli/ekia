@@ -103,6 +103,118 @@ describe("scripts", () => {
   });
 });
 
+describe("shots (how to record each line)", () => {
+  const SHOTS_ID = "20261130-090000";
+  const walkIn = { dice: "Esto <b>cambia</b>", plano: "medio", movimiento: "camina_hacia_camara" };
+  const zoom = { plano: "medio", movimiento: "acercamiento", gesto: null, lugar: "" };
+  const seated = { plano: "medio", angulo: "frontal", postura: "sentado", lugar: "sillón", inventado: "x" };
+  const closeUp = {
+    plano: "primer_plano",
+    angulo: "tres_cuartos",
+    movimiento: "en_mano",
+    accion: "tira el expediente",
+  };
+  const withShots = {
+    titulo: "Con tomas",
+    ganchos: [{ dice: "Esto cambia todo", sugerido: true, tomas: [walkIn, zoom] }],
+    partes: [{ texto: "Primera línea", tomas: [seated] }, { texto: "Segunda línea" }],
+    variantes: [{ dice: "Otro gancho", tomas: [closeUp] }],
+    cierre: "¿Y vos?",
+    cierre_tomas: [closeUp],
+  };
+  type Shot = Record<string, string>;
+  type ScriptWithShots = {
+    editado: number;
+    ganchos: { dice: string; tomas?: Shot[] }[];
+    partes: { texto: string; tomas?: Shot[] }[];
+    variantes: { dice: string; tomas?: Shot[] }[];
+    cierre_tomas?: Shot[];
+  };
+  /** What Felia keeps: the texts cleaned, `null` and "" left out, unknown fields dropped, nothing added. */
+  const savedShots = {
+    hook: [
+      { dice: "Esto <em>cambia</em>", plano: "medio", movimiento: "camina_hacia_camara" },
+      { plano: "medio", movimiento: "acercamiento" },
+    ],
+    line: [{ plano: "medio", angulo: "frontal", postura: "sentado", lugar: "sillón" }],
+    other: [closeUp],
+  };
+
+  it("keeps the shots of the hook, the lines, the extra hooks and the final question, without inventing fields", async () => {
+    const [status, saved] = await felia.json<ScriptWithShots>("PUT", `/api/preproduction/scripts/${SHOTS_ID}`, {
+      json: withShots,
+    });
+    expect(status).toBe(200);
+    expect(saved.ganchos[0]!.tomas).toEqual(savedShots.hook);
+    expect(saved.partes[0]!.tomas).toEqual(savedShots.line);
+    expect(saved.partes[1]!).not.toHaveProperty("tomas");
+    expect(saved.variantes[0]!.tomas).toEqual(savedShots.other);
+    expect(saved.cierre_tomas).toEqual(savedShots.other);
+    const [, read] = await felia.json<ScriptWithShots>("GET", `/api/preproduction/scripts/${SHOTS_ID}`);
+    expect(read).toEqual(saved);
+  });
+
+  it("editing the texts from the page (as it sends them) keeps every shot", async () => {
+    const [, current] = await felia.json<ScriptWithShots>("GET", `/api/preproduction/scripts/${SHOTS_ID}`);
+    const [status, edited] = await felia.json<ScriptWithShots>("POST", `/api/preproduction/scripts/${SHOTS_ID}`, {
+      json: {
+        gancho: "Esto <em>cambia</em> todo",
+        partes: ["Primera línea cambiada", "Segunda línea"],
+        cierre: "¿Y vos qué hacés?",
+        variantes: current.variantes.map((variant) => ({ ...variant, dice: `${variant.dice} cambiado` })),
+        editado_base: current.editado,
+      },
+    });
+    expect(status).toBe(200);
+    expect([edited.ganchos[0]!.dice, edited.partes[0]!.texto, edited.variantes[0]!.dice]).toEqual([
+      "Esto <em>cambia</em> todo",
+      "Primera línea cambiada",
+      "Otro gancho cambiado",
+    ]);
+    expect(edited.ganchos[0]!.tomas).toEqual(savedShots.hook);
+    expect(edited.partes[0]!.tomas).toEqual(savedShots.line);
+    expect(edited.variantes[0]!.tomas).toEqual(savedShots.other);
+    expect(edited.cierre_tomas).toEqual(savedShots.other);
+  });
+
+  it("refuses a value off the list with where it is and what to write (400)", async () => {
+    const wrongLine = { ...withShots, partes: [{ texto: "Una", tomas: [{ plano: "medio" }, { movimiento: "zoom" }] }] };
+    expect(await felia.json("PUT", `/api/preproduction/scripts/${SHOTS_ID}`, { json: wrongLine })).toEqual([
+      400,
+      {
+        error:
+          "La línea 1, toma 2: «movimiento» dice «zoom», que no es un valor válido; usá uno de estos: fija, acercamiento, alejamiento, camina_hacia_camara, sigue, paneo, barrido, en_mano, orbita",
+      },
+    ]);
+    const cases: [Record<string, unknown>, string][] = [
+      [
+        { ganchos: [{ dice: "Hola", tomas: [{ angulo: "de_costado" }] }] },
+        "El gancho, toma 1: «angulo» dice «de_costado»",
+      ],
+      [
+        { variantes: [{ dice: "Otro", tomas: [{ gesto: "baila" }] }] },
+        "El gancho extra 2, toma 1: «gesto» dice «baila»",
+      ],
+      [{ cierre_tomas: [{ transicion: "fundido" }] }, "La pregunta final, toma 1: «transicion» dice «fundido»"],
+      [{ cierre_tomas: { plano: "medio" } }, "Las tomas de la pregunta final tienen que ser una lista"],
+      [{ cierre_tomas: ["medio"] }, "La pregunta final, toma 1: cada toma es un objeto"],
+      [
+        { cierre_tomas: Array.from({ length: 7 }, () => ({ plano: "medio" })) },
+        "La pregunta final tiene 7 tomas y van hasta 6",
+      ],
+      [{ cierre_tomas: [{ lugar: 3 }] }, "La pregunta final, toma 1: «lugar» tiene que ser un texto"],
+    ];
+    for (const [change, message] of cases) {
+      const [status, body] = await felia.json<{ error: string }>("PUT", `/api/preproduction/scripts/${SHOTS_ID}`, {
+        json: { ...withShots, ...change },
+      });
+      expect([status, body.error.slice(0, message.length)]).toEqual([400, message]);
+    }
+    const [, stillThere] = await felia.json<ScriptWithShots>("GET", `/api/preproduction/scripts/${SHOTS_ID}`);
+    expect(stillThere.partes[0]!.texto).toBe("Primera línea cambiada");
+  });
+});
+
 describe("pace", () => {
   it("keeps a human pace and refuses another", async () => {
     const [saved, pace] = await felia.json<{ valor: number }>("PUT", "/api/preproduction/pace", {
