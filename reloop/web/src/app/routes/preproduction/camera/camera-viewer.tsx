@@ -44,6 +44,20 @@ const SLOW_MOTION_NOTICE = "En cámara lenta para que veas cómo se hace: al gra
 /** How far the bar goes per arrow key, in seconds (and what dragging snaps to). */
 const SCRUB_STEP_SECONDS = 0.25;
 
+/**
+ * The counter next to the bar, in whole seconds: «2 / 5 s». At the end it says the total, even when the shot ends in
+ * the middle of a second.
+ *
+ * @param time where the bar is.
+ * @param total how long the bar is.
+ * @returns the counter's text.
+ */
+function wholeSecondsCounter(time: number, total: number): string {
+  const whole = Math.round(total);
+  const current = time >= total - 0.05 ? whole : Math.min(Math.floor(time), whole);
+  return `${current} / ${whole} s`;
+}
+
 /** Seconds as the bar says them: «2,1». */
 const secondsText = (seconds: number) =>
   seconds.toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -371,6 +385,11 @@ export function CameraViewer({
                 }}
               />
             </div>
+            {/* the counter, like a video's: whole seconds of what the bar goes through (only for the eyes: the bar's
+                value says it to the screen reader without announcing every frame) */}
+            <span aria-hidden="true" className="shrink-0 text-xs text-muted-foreground tabular-nums lg:mr-4">
+              {wholeSecondsCounter(barTime, seconds)}
+            </span>
             <span className="hidden items-center gap-1 text-xs text-muted-foreground lg:inline-flex">
               <Kbd>Espacio</Kbd> reproducir · <Kbd>←</Kbd>
               <Kbd>→</Kbd> otra toma

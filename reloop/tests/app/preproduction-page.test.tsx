@@ -777,6 +777,17 @@ describe("Guiones", () => {
       fireEvent.keyDown(bar, { key: "Home" });
       await waitFor(() => expect(bar.getAttribute("aria-valuetext")).toBe(`0,0 de ${seconds}`));
       expect(within(viewer).getByText("Toma 5 de 6")).toBeTruthy();
+      // next to the bar, like a video's: the second it is in over the whole of what it shows (the bar says it to the
+      // screen reader, so this one is only for the eyes)
+      const total = Math.round(Number(seconds.replace(" s", "").replace(",", ".")));
+      const counter = within(viewer).getByText(`0 / ${total} s`);
+      expect(counter.closest("[aria-hidden='true']")).toBeTruthy();
+      for (let press = 0; press < 8; press++) fireEvent.keyDown(bar, { key: "ArrowRight" });
+      await waitFor(() => expect(counter.textContent).toBe(`2 / ${total} s`));
+      fireEvent.keyDown(bar, { key: "End" });
+      await waitFor(() => expect(counter.textContent).toBe(`${total} / ${total} s`));
+      fireEvent.keyDown(bar, { key: "Home" });
+      await waitFor(() => expect(counter.textContent).toBe(`0 / ${total} s`));
       // the space bar on it still plays, as everywhere in the viewer
       fireEvent.keyDown(bar, { key: " " });
       expect(await within(viewer).findByRole("button", { name: "Pausar" })).toBeTruthy();
