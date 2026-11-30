@@ -256,7 +256,7 @@ export interface ShotPlan {
   focus: { center: Vec3; radius: number };
   /**
    * The phone's movements too fast to follow (shorter than {@link FAST_CAMERA_MOVE_SECONDS}: the whip), in the shot's
-   * seconds and in the order they happen: the viewer stops before them and shows them slowly (`slow-motion.ts`).
+   * seconds and in the order they happen: the viewer stops before them and shows them slowly (`viewer-time.ts`).
    */
   fastMoves: { start: number; end: number }[];
   layout: ShotLayout;

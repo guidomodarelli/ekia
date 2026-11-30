@@ -6,7 +6,7 @@
 import type { Shot } from "../../../../server/storage/shots.ts";
 import { plainTextOf } from "../script-text.ts";
 import { planShot, type ShotPlan } from "./shot-plan.ts";
-import { viewerTimeline, type ViewerTimeline } from "./slow-motion.ts";
+import { viewerTimeline, type ViewerTimeline } from "./viewer-time.ts";
 
 /** A line of the script with its shots, as the page has it now (the person's edits included). */
 export interface CameraLine {

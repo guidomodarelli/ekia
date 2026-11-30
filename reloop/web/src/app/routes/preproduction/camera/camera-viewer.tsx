@@ -39,7 +39,7 @@ const VIEW_OPTIONS = [
 const LONGEST_FRAME_SECONDS = 0.1;
 /** The bar moves in steps of this share of the shot while it plays (fewer renders than one per frame). */
 const PROGRESS_STEP = 0.01;
-/** What the viewer says while it shows a fast move slowly (`slow-motion.ts`). */
+/** What the viewer says while it shows a fast move slowly (`viewer-time.ts`). */
 const SLOW_MOTION_NOTICE = "En cámara lenta para que veas cómo se hace: al grabar, este giro es rápido.";
 /** How far the bar goes per arrow key, in seconds (and what dragging snaps to). */
 const SCRUB_STEP_SECONDS = 0.25;
