@@ -1,5 +1,5 @@
 /**
- * The camera viewer's places and furniture straight from the disk (`web/public/models/`, what Vite ships and Reloop
+ * The camera viewer's places, furniture and props straight from the disk (`web/public/models/`, what Vite ships and Reloop
  * serves), parsed the way the viewer parses them, for the tests: jsdom decodes no images (the browser does), so they are
  * parsed without their texture; the texture itself is checked by `camera-places-model.test.ts`.
  */
@@ -14,14 +14,20 @@ const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..",
 /** Where a model the viewer asks for at `published` is on the disk. */
 export const modelFile = (published: string) => path.join(PUBLIC_DIR, ...published.split("/").filter(Boolean));
 
-/** A GLB without its texture (its images, textures and samplers, and the material's reference to them). */
+/** A GLB without its textures (its images, textures and samplers, and the materials' references to them). */
 export function withoutTexture(bytes: Buffer): Buffer {
   const jsonLength = bytes.readUInt32LE(12);
   const json = JSON.parse(bytes.subarray(20, 20 + jsonLength).toString("utf8"));
   delete json.images;
   delete json.textures;
   delete json.samplers;
-  for (const material of json.materials ?? []) delete material.pbrMetallicRoughness?.baseColorTexture;
+  for (const material of json.materials ?? []) {
+    delete material.pbrMetallicRoughness?.baseColorTexture;
+    delete material.pbrMetallicRoughness?.metallicRoughnessTexture;
+    delete material.normalTexture;
+    delete material.occlusionTexture;
+    delete material.emissiveTexture;
+  }
   json.extensionsUsed = (json.extensionsUsed ?? []).filter((name: string) => name !== "EXT_texture_webp");
   json.extensionsRequired = (json.extensionsRequired ?? []).filter((name: string) => name !== "EXT_texture_webp");
   let text = JSON.stringify(json);
@@ -40,7 +46,7 @@ export function withoutTexture(bytes: Buffer): Buffer {
 /**
  * Reads and parses a place or the furniture, without its texture.
  *
- * @param published where the viewer asks for it (`placeModelPath`, `FURNITURE_MODEL_PATH`).
+ * @param published where the viewer asks for it (`placeModelPath`, `FURNITURE_MODEL_PATH`, `PROP_MODELS`).
  * @returns its scene.
  */
 export async function readRoomModel(published: string): Promise<Group> {

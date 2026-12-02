@@ -991,10 +991,12 @@ def unwrap(objects):
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def bake(objects, name, size, samples, image_path, console, passes=None):
+def bake(objects, name, size, samples, image_path, console, passes=None, glossy=False):
     """Bakes all the light (direct, bounced, the ambient occlusion it brings) into one texture of all `objects`. With
     `passes` (lists of objects), into the same texture: the first pass with the others hidden (the desk without what
-    stands on it), then each other pass with the first and itself only (each thing on the desk, on the desk)."""
+    stands on it), then each other pass with the first and itself only (each thing on the desk, on the desk). With
+    `glossy`, the reflections too: only for rough metals (`simready.py`), whose reflection seen along each face's
+    normal is a soft, even tint of the room; on glossy surfaces it leaves white stains."""
     passes = passes or [objects]
     check_apart(passes)
     image = bpy.data.images.new(f"{name}-light", size, size, float_buffer=True)
@@ -1016,7 +1018,7 @@ def bake(objects, name, size, samples, image_path, console, passes=None):
     bake_settings.use_pass_indirect = True
     bake_settings.use_pass_diffuse = True
     bake_settings.use_pass_emit = True
-    bake_settings.use_pass_glossy = False
+    bake_settings.use_pass_glossy = glossy
     bake_settings.use_pass_transmission = False
     for number, group in enumerate(passes):
         away = [made for index, other in enumerate(passes) if index not in (0, number) for made in other]

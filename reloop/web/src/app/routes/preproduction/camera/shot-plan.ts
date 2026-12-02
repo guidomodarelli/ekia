@@ -11,7 +11,7 @@
  * - `barrido`: a fast whip of the phone at the end (a transition). `en_mano`: a little handheld drift. `orbita`: the
  *   phone goes around the person.
  * - `pantalla`: the result is the screen of a phone or a computer (in the set, a plane with a screen). `detalle`: the
- *   hands or the object. `sobre_hombro`: the phone behind the person, looking at what they look at.
+ *   hands or the object (the alarm clock on the desk, when the shot names a clock: {@link ALARM_CLOCK}). `sobre_hombro`: the phone behind the person, looking at what they look at.
  *
  * Units: meters, seconds and, for the fields of view, degrees (vertical, of the 9:16 frame). The person ends each
  * shot at the origin looking toward +Z (where the phone usually is).
@@ -132,6 +132,33 @@ const TRIPOD_HEAD_BELOW_PHONE = 0.09;
  * high over the phone. Also how much room a tripod's legs need around it (they would go through the desk).
  */
 const ARM_STAND = { offDesk: 0.35, overPhone: 0.12, legsRoom: 0.3 } as const;
+/**
+ * The alarm clock on the desk (`prop-clock.glb`, from NVIDIA's SimReady `measurement_clock_alarm_a01`, made by
+ * `reloop/blender/simready.py`), for a shot whose `lugar` or `accion` names a clock or a stopwatch (Guido, 02/12/2026:
+ * «un reloj o el celu con el cronómetro sobre la mesa»). Standing, its face toward the phone; in a «cenital», lying on
+ * its back so the phone sees its face from above, its top away from the person (upright in the frame). `face` is the
+ * middle of its face from where it touches the desk, in each pose, and `footprint` what it covers of the desk ([from,
+ * to] in x and in z, from there): the GLB's, checked by `camera-props-model.test.ts`. `spots` is where it goes on the
+ * desk ([x, z], from the person's feet): in front of the person, between their hands, or beside the notebook or the
+ * laptop when they are on the desk (and the mug always free).
+ */
+export const ALARM_CLOCK = {
+  words: ["reloj", "cronometro", "despertador", "temporizador", "timer"],
+  face: { standing: [0, 0.109, 0.047], lying: [0, 0.097, 0] },
+  footprint: {
+    standing: { x: [-0.106, 0.106], z: [-0.05, 0.05] },
+    lying: { x: [-0.106, 0.106], z: [-0.109, 0.185] },
+  },
+  spots: { alone: [0, 0.5], besideNotebook: [0.2, 0.45], besideLaptop: [-0.32, 0.4] },
+  /** How far over the desk it rests (so the two never cross). */
+  lift: 0.001,
+} as const satisfies {
+  words: readonly string[];
+  face: Record<AlarmClockPose, Vec3>;
+  footprint: Record<AlarmClockPose, { x: readonly [number, number]; z: readonly [number, number] }>;
+  spots: Record<string, readonly [number, number]>;
+  lift: number;
+};
 
 /** A shot with every field filled: what was missing, with its default (nothing of this is saved). */
 export interface ResolvedShot {
@@ -155,7 +182,15 @@ export interface StageProps {
   notebook: { center: Vec3 } | null;
   /** A screen facing `yaw` (0: toward +Z): on a stand to the floor, or a laptop's on the desk. */
   screen: { center: Vec3; size: readonly [number, number]; yaw: number; base: "stand" | "laptop" } | null;
+  /**
+   * The alarm clock ({@link ALARM_CLOCK}): `position` is where it touches the desk, `face` the middle of its face (what
+   * a «detalle» frames).
+   */
+  alarmClock: { position: Vec3; pose: AlarmClockPose; face: Vec3 } | null;
 }
+
+/** How the alarm clock rests on the desk: standing, or lying on its back (face up). */
+export type AlarmClockPose = "standing" | "lying";
 
 /** The phone at one instant: where it is, where it looks and which way is up in its frame. */
 export interface CameraPose {
@@ -332,14 +367,37 @@ function propsOf(shot: ResolvedShot, seated: boolean, walkMode: WalkMode): Stage
     : null;
   const notebook =
     desk && shot.gesto === "escribe" ? { center: [-0.1, DESK.height + 0.006, DESK.distance - 0.1] as Vec3 } : null;
+  const screen = screenOf(shot, seated, desk, !!notebook);
   return {
     seat: seated
       ? { kind: mentions("sillon", "sofa") ? "sillon" : "silla", position: [0, 0, 0], height: SEAT_HEIGHT }
       : null,
     desk,
     notebook,
-    screen: screenOf(shot, seated, desk, !!notebook),
+    screen,
+    alarmClock:
+      desk && mentions(...ALARM_CLOCK.words) ? alarmClockOf(shot, desk, !!notebook, screen?.base === "laptop") : null,
   };
+}
+
+/**
+ * Where the alarm clock goes on the desk: standing, or lying face up in a «cenital» (from above a standing clock is
+ * only its bells); in front of the person, or beside the notebook or the laptop when one is there.
+ */
+function alarmClockOf(
+  shot: ResolvedShot,
+  desk: NonNullable<StageProps["desk"]>,
+  notebook: boolean,
+  laptop: boolean,
+): NonNullable<StageProps["alarmClock"]> {
+  const pose: AlarmClockPose = shot.angulo === "cenital" ? "lying" : "standing";
+  const [x, z] = laptop
+    ? ALARM_CLOCK.spots.besideLaptop
+    : notebook
+      ? ALARM_CLOCK.spots.besideNotebook
+      : ALARM_CLOCK.spots.alone;
+  const position: Vec3 = [x, desk.height + ALARM_CLOCK.lift, z];
+  return { position, pose, face: add(position, ALARM_CLOCK.face[pose]) };
 }
 
 /**
@@ -386,6 +444,8 @@ function frameOf(shot: ResolvedShot, seated: boolean, props: StageProps): { cent
       return { center: screen.center, height: screen.size[1] * 1.12 };
     }
     case "detalle": {
+      // the clock the shot names first (with a notebook too, the clock is what it talks about)
+      if (props.alarmClock) return { center: props.alarmClock.face, height: DETAIL_HEIGHT };
       if (props.notebook) return { center: props.notebook.center, height: DETAIL_HEIGHT };
       const pose =
         shot.gesto === "levanta_mano" ? RAISED_HAND : shot.gesto === "cuenta_con_dedos" ? COUNTING_HAND : HANDS_FRONT;
@@ -405,6 +465,12 @@ function lookedAt(props: StageProps, seated: boolean): Vec3 {
 /** The vertical field of view that frames `height` meters at `distance`, and the inverse. */
 const fovFor = (height: number, distance: number) => (2 * Math.atan(height / 2 / distance) * 180) / Math.PI;
 const distanceFor = (height: number, fov: number) => height / 2 / Math.tan(radians(fov) / 2);
+
+/**
+ * A «detalle» shows the hands, held up in front of the chest, unless it shows the clock on the desk: then they rest on
+ * the desk beside it (held up, they would cover it from above).
+ */
+const handsInDetail = (shot: ResolvedShot, props: StageProps) => shot.plano === "detalle" && !props.alarmClock;
 
 /** The right arm's pose at the height of the gesture, if it has one. */
 function gesturePoseOf(
@@ -431,7 +497,7 @@ function gesturePoseOf(
     }
     case "ninguno":
     case "mano_al_lente":
-      return shot.plano === "detalle" ? () => HANDS_FRONT : () => null;
+      return handsInDetail(shot, props) ? () => HANDS_FRONT : () => null;
   }
 }
 
@@ -584,7 +650,9 @@ export function planShot(shot: Shot, context: { text: string; wordsPerSecond: nu
     shake: resolved.movimiento === "en_mano" ? 1 : resolved.movimiento === "sigue" ? 0.6 : 0,
     orbit: resolved.movimiento === "orbita",
     gesture:
-      resolved.gesto === "ninguno" && resolved.plano !== "detalle" ? null : { start: gestureStarts, end: gestureEnds },
+      resolved.gesto === "ninguno" && !handsInDetail(resolved, props)
+        ? null
+        : { start: gestureStarts, end: gestureEnds },
     gesturePose: gesturePoseOf(resolved, seated, props),
     restingArms: restingArmsOf(seated, props),
   };
@@ -615,6 +683,7 @@ function withPathsAndFocus(plan: ShotPlan): ShotPlan {
     ...poses.flatMap((pose) => [pose.camera.position, pose.subject.position, pose.subject.head]),
     ...(plan.props.screen ? [plan.props.screen.center] : []),
     ...(plan.props.desk ? [plan.props.desk.center] : []),
+    ...(plan.props.alarmClock ? [plan.props.alarmClock.face] : []),
   ];
   const low = points.reduce<Vec3>(
     (min, point) => [Math.min(min[0], point[0]), Math.min(min[1], point[1]), Math.min(min[2], point[2])],
@@ -738,7 +807,7 @@ export function poseAt(plan: ShotPlan, seconds: number): ShotPose {
     const goingOut = end >= plan.seconds ? 1 : 1 - smoothstep(end - GESTURE_RAMP_SECONDS, end, time);
     gestureWeight = comingIn * goingOut;
     rightArm = blendArms(rightArm, gestureArm, gestureWeight);
-    if (plan.shot.plano === "detalle" && plan.shot.gesto !== "escribe")
+    if (handsInDetail(plan.shot, plan.props) && plan.shot.gesto !== "escribe")
       leftArm = blendArms(leftArm, { ...HANDS_FRONT, spread: HANDS_FRONT.spread + 0.1 }, gestureWeight);
   }
   const bob = 0.02 * place.walk * Math.abs(Math.sin(place.stride));

@@ -1,7 +1,7 @@
 /**
  * The camera viewer's room, without a renderer (`room-stage.ts` draws it): the place of each shot (`place-<lugar>.glb`,
- * loaded before the viewer opens, `baked-room.ts`), the furniture the engine gives the shot (`furniture.ts`) and the
- * painted mannequin (`mannequin.ts`) under two simple warm lights, with a soft shadow on the floor.
+ * loaded before the viewer opens, `baked-room.ts`), the furniture the engine gives the shot (`furniture.ts`), the
+ * realistic props that loaded (`room-props.ts`: the alarm clock) and the painted mannequin (`mannequin.ts`) under two simple warm lights, with a soft shadow on the floor.
  *
  * Its life, on the stage's clock: the plant, the dust, the lamp's glow, the screens and the steam (`baked-room.ts`), and
  * the mannequin's breathing (its chest's node widens: the head and the hands, on other nodes, stay where `body.ts` puts
@@ -22,7 +22,8 @@ import { createMannequin, MANNEQUIN_NODES } from "../mannequin.ts";
 import type { ShotPlan, ShotPose } from "../shot-plan.ts";
 import { ROOM_LIFE, createBakedRoom, floatingPoints, softSpot, type BakedRoom, type RoomClock } from "./baked-room.ts";
 import { createFurniture } from "./furniture.ts";
-import { placeOf, type Place } from "./room-places.ts";
+import { createRoomProps } from "./room-props.ts";
+import { placeOf, type Place, type PropName } from "./room-places.ts";
 
 /** Breathing (the chest widens a little) and blinking. */
 const BREATH = { seconds: 4.2, widen: 0.018 } as const;
@@ -41,6 +42,8 @@ export interface RoomModels {
   mannequin: Object3D;
   furniture: Object3D;
   places: ReadonlyMap<Place, Object3D>;
+  /** The realistic props the shots use that loaded (one that did not is simply not there). */
+  props: ReadonlyMap<PropName, Object3D>;
 }
 
 /** The room and how to show each shot in it. */
@@ -72,6 +75,8 @@ export function createRoomScene(models: RoomModels, options: { motion: boolean; 
 
   const furniture = createFurniture(models.furniture, clock);
   scene.add(furniture.root);
+  const props = createRoomProps(models.props, clock);
+  scene.add(props.root);
   const person = createMannequin(models.mannequin, { object: options.heldColor });
   scene.add(person.root);
   const chest = person.root.getObjectByName(MANNEQUIN_NODES.chest);
@@ -134,6 +139,7 @@ export function createRoomScene(models: RoomModels, options: { motion: boolean; 
       const place = placeOf(plan);
       if (room?.place !== place) useRoom(place);
       furniture.show(plan.props);
+      props.show(plan.props);
       useSteam(plan);
     },
     place(pose, seconds) {
@@ -156,6 +162,7 @@ export function createRoomScene(models: RoomModels, options: { motion: boolean; 
     dispose() {
       room?.baked.dispose();
       furniture.dispose();
+      props.dispose();
       steam?.geometry.dispose();
       steam?.material.dispose();
       shadow.geometry.dispose();

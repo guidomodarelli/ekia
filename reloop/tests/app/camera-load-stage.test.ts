@@ -2,6 +2,7 @@
  * What the camera viewer loads when it opens (`load-camera-stage.ts`), against a real server with Reloop's models
  * (`web/public`): the room (the places the shots use, the furniture and the mannequin) when they all load, and today's
  * set, with a short notice for the person, when a place or the furniture does not (the mannequin is enough for it).
+ * The realistic props (the alarm clock) load only when a shot has them, and one that does not load is left out.
  * The server sends the places without their texture (jsdom decodes no images: the browser does).
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -49,6 +50,28 @@ describe("loading the camera viewer's 3D", () => {
     expect([...loaded.models.places.keys()].sort()).toEqual(["abierto", "living"]);
     expect(loaded.models.furniture.getObjectByName("furniture-desk")).toBeTruthy();
     expect(loaded.models.mannequin.getObjectByName("mannequin")).toBeTruthy();
+  }, 30_000);
+
+  it("loads the alarm clock only when a shot has it, and the room without it when it does not load", async () => {
+    missing.clear();
+    const loaded = await loadCameraStage(["estudio"], base, ["alarmClock"]);
+    expect(loaded.kind).toBe("room");
+    if (loaded.kind !== "room") return;
+    expect(loaded.models.props.get("alarmClock")?.getObjectByName("prop-clock-lying")).toBeTruthy();
+    const withoutClock = await loadCameraStage(["estudio"], base);
+    expect(withoutClock.kind === "room" && withoutClock.models.props.size).toBe(0);
+
+    missing.add("/models/prop-clock.glb");
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const broken = await loadCameraStage(["estudio"], base, ["alarmClock"]);
+    expect(broken.kind, "sin el reloj, la habitación sigue: no vuelve el set").toBe("room");
+    if (broken.kind !== "room") return;
+    expect(broken.models.props.size).toBe(0);
+    // the console says which file, what the server answered and how to make it again
+    expect(String(error.mock.calls[0]?.[0])).toMatch(
+      /load-camera-stage.*alarmClock.*prop-clock\.glb.*404.*simready\.py/,
+    );
+    error.mockRestore();
   }, 30_000);
 
   it("goes back to today's set, saying so, when a place does not load", async () => {

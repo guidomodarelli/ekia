@@ -8,7 +8,7 @@
  * Which place a shot happens in: a desk is the study; an armchair, or a `lugar` that names the living room, the
  * living; a `lugar` that names a desk or an office, the study; anything else (standing, walking) the open room.
  */
-import type { ResolvedShot, StageProps } from "../shot-plan.ts";
+import type { AlarmClockPose, ResolvedShot, StageProps } from "../shot-plan.ts";
 
 /** The places, as `diorama.py` names them. */
 export const PLACES = ["living", "estudio", "abierto"] as const;
@@ -33,6 +33,31 @@ export const FURNITURE_NODES = {
   screen: "furniture-screen",
   screenPole: "furniture-screen-pole",
 } as const;
+
+/**
+ * The realistic props (`reloop/blender/simready.py`, from NVIDIA's SimReady assets, CC BY 4.0: `models/CREDITS.md`),
+ * each in a file of its own that loads only when a shot has it: one node per pose (`<node>-<pose>`, its origin where it
+ * touches the desk, put by the code where the engine says), with its mesh and its face's empty node
+ * (`<node>-<pose>-face`).
+ */
+export const PROP_MODELS = {
+  alarmClock: { path: "/models/prop-clock.glb", node: "prop-clock", poses: ["standing", "lying"] },
+} as const satisfies Record<string, { path: string; node: string; poses: readonly AlarmClockPose[] }>;
+export type PropName = keyof typeof PROP_MODELS;
+
+/** A prop's node for a pose, and its face's. */
+export const propNode = (prop: PropName, pose: AlarmClockPose) => `${PROP_MODELS[prop].node}-${pose}`;
+export const propFaceNode = (prop: PropName, pose: AlarmClockPose) => `${propNode(prop, pose)}-face`;
+
+/**
+ * The realistic props a shot shows (its file loads with the viewer only when some shot has it).
+ *
+ * @param plan the shot's plan.
+ * @returns their names.
+ */
+export function propsOfPlan(plan: { props: StageProps }): PropName[] {
+  return plan.props.alarmClock ? ["alarmClock"] : [];
+}
 
 /** The lowercase text without accents. */
 const plainWords = (text: string) =>

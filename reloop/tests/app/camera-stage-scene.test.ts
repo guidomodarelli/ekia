@@ -91,6 +91,23 @@ describe("the stage scene", () => {
     expect(stage.scene.getObjectByName("stand")).toBeTruthy();
     expect(stage.scene.getObjectByName("phone-holder")!.visible).toBe(false);
     expect(stage.scene.getObjectByName("screen")).toBeUndefined();
+    expect(stage.scene.getObjectByName("alarm-clock")).toBeUndefined();
+    stage.dispose();
+  });
+
+  it("puts the alarm clock on the desk, its face where the engine frames it, when the shot names a clock", () => {
+    const stage = createStageScene(PALETTE, model);
+    const stopwatch = planShot(
+      { postura: "sentado", plano: "detalle", angulo: "cenital", lugar: "escritorio", accion: "el cronómetro" },
+      context,
+    );
+    stage.showShot(stopwatch);
+    const clock = stage.scene.getObjectByName("alarm-clock")!;
+    expect(clock.position.toArray()).toEqual(stopwatch.props.alarmClock!.face);
+    // lying face up: its case goes down from the face, toward the desk, not through it
+    const bounds = new Box3().setFromObject(clock);
+    expect(bounds.min.y).toBeGreaterThan(stopwatch.props.desk!.height);
+    expect(bounds.max.y).toBeLessThan(stopwatch.props.alarmClock!.face[1] + 0.01);
     stage.dispose();
   });
 

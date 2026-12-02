@@ -109,6 +109,18 @@ Convenciones:
   hornea aparte lo que va sobre el escritorio (la notebook y el cuaderno), para que su huella no quede en la mesa.
   Después, `bun run test tests/app/camera-places-model.test.ts` comprueba el contrato: los nodos que lee el código, el
   material, el peso y cada mueble del tamaño y en el lugar que da el motor.
+- **Los objetos realistas del visor** (hoy, el reloj despertador de las tomas que nombran un reloj o un cronómetro:
+  `ALARM_CLOCK` en `shot-plan.ts`) salen de los assets SimReady de NVIDIA (CC BY 4.0), y sus créditos están en
+  `web/public/models/CREDITS.md`, junto a los modelos. `reloop/blender/simready.py` los baja de Hugging Face
+  (`-- --download`, a `reloop/asset-sources/`, fuera de git), hornea en cada uno la luz de la habitación sobre la malla
+  original, la baja a unos miles de triángulos y lo exporta como `web/public/models/prop-<objeto>.glb`, con el mismo
+  material `baked` que los muebles y un nodo por pose (parado, o acostado boca arriba para las tomas cenitales). El
+  visor los carga solo si alguna toma los tiene (`propsOfPlan`, `room/room-props.ts`); si uno no carga, la habitación
+  sigue sin él. Desde la raíz del kit:
+  `"C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" --background --factory-startup --python-exit-code 1 --python reloop/blender/simready.py -- --download`
+  (unos 4 minutos; `-- --renders <carpeta>` deja renders del original y de lo horneado). Después,
+  `bun run test tests/app/camera-props-model.test.ts` comprueba el contrato. Para sumar otro objeto: `PROPS` en el
+  script, `PROP_MODELS` en `room/room-places.ts` y una línea en los créditos.
 - **El maniquí del visor** se arma en Blender: `reloop/blender/mannequin.py` lo construye desde cero con las medidas de
   `camera/body-measures.json` (las mismas que lee `body.ts`) y lo exporta a `web/public/models/mannequin.glb`, que
   Reloop sirve como archivo estático y el visor carga con `GLTFLoader` al abrirse (`mannequin-model.ts`, junto con el

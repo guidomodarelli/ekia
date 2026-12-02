@@ -27,7 +27,7 @@ import type { CameraStage } from "./camera-stage.ts";
 import { cameraSteps, highlightFragment, stepOf, type CameraLine } from "./camera-steps.ts";
 import { loadCameraStage } from "./load-camera-stage.ts";
 import { MannequinModelError } from "./mannequin-model-error.ts";
-import { placeOf } from "./room/room-places.ts";
+import { placeOf, propsOfPlan } from "./room/room-places.ts";
 import { poseAt } from "./shot-plan.ts";
 import { shotDetails, shotInstruction } from "./shot-words.ts";
 import { createShotPlayer } from "./shot-player.ts";
@@ -114,6 +114,8 @@ export function CameraViewer({
   const [stageStatus, setStageStatus] = useState<StageStatus>({ kind: "loading" });
   /** The places the shots use: they load with the 3D, all at once (changing shot never waits for one). */
   const [places] = useState(() => [...new Set(steps.map((step) => placeOf(step.plan)))]);
+  /** The realistic props the shots use (the alarm clock): they load with the 3D too, only when some shot has them. */
+  const [props] = useState(() => [...new Set(steps.flatMap((step) => propsOfPlan(step.plan)))]);
   /** Today's wire set instead of the room (this computer is too slow for it), and the notice that says why. */
   const [wireSet, setWireSet] = useState(false);
   const [stageNotice, setStageNotice] = useState("");
@@ -172,7 +174,7 @@ export function CameraViewer({
     };
     animation = requestAnimationFrame(draw);
     if (webgl)
-      loadCameraStage(places)
+      loadCameraStage(places, document.baseURI, props)
         .then((loaded) => {
           const set = setCanvas.current;
           const phone = phoneCanvas.current;
@@ -212,7 +214,7 @@ export function CameraViewer({
       stage?.dispose();
       stage = null;
     };
-  }, [player, steps, webgl, places, wireSet]);
+  }, [player, steps, webgl, places, props, wireSet]);
 
   const step = steps[view.step];
   if (!step) return null;

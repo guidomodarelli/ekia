@@ -64,6 +64,8 @@ const PATH_MIN_LENGTH = 0.05;
 const SCREEN_ROW_STEP = 0.07;
 /** An open notebook on the desk and the spacing of its ruled lines, in meters. */
 const NOTEBOOK = { width: 0.21, length: 0.28, ruleStep: 0.025 } as const;
+/** The alarm clock in the wire set: its round case (the room has the real one, `prop-clock.glb`) and its two hands. */
+const WIRE_CLOCK = { radius: 0.085, depth: 0.05, segments: 28 } as const;
 const AIM_MIN_DEGREES = 8;
 
 /** The colors of the scene, from Reloop's tokens (`camera-stage.ts` reads them from the page). */
@@ -157,7 +159,7 @@ function aimTurnDegrees(plan: ShotPlan): number {
   return (look(0).angleTo(look(plan.paths.aim.length - 1)) * 180) / Math.PI;
 }
 
-/** The props of a shot: a seat, a desk with its notebook, a screen on its stand. */
+/** The props of a shot: a seat, a desk with its notebook and its alarm clock, a screen on its stand. */
 function buildProps(props: StageProps, palette: StagePalette): Group {
   const group = new Group();
   const fill = new MeshLambertMaterial({ color: palette.prop, transparent: true, opacity: 0.55 });
@@ -219,6 +221,45 @@ function buildProps(props: StageProps, palette: StagePalette): Group {
       ),
     );
     group.add(notebook);
+  }
+  if (props.alarmClock) {
+    const { face, pose } = props.alarmClock;
+    const clock = new Group();
+    clock.name = "alarm-clock";
+    const caseGeometry = new CylinderGeometry(
+      WIRE_CLOCK.radius,
+      WIRE_CLOCK.radius,
+      WIRE_CLOCK.depth,
+      WIRE_CLOCK.segments,
+    );
+    // the cylinder stands along Y: standing, its face toward the phone (+Z); lying, face up
+    caseGeometry.rotateX(Math.PI / 2).translate(0, 0, -WIRE_CLOCK.depth / 2);
+    const paper = new MeshBasicMaterial({ color: palette.background });
+    const hands: number[] = [
+      0,
+      0,
+      0.002,
+      0,
+      WIRE_CLOCK.radius * 0.6,
+      0.002,
+      0,
+      0,
+      0.002,
+      WIRE_CLOCK.radius * 0.45,
+      0,
+      0.002,
+    ];
+    const handsGeometry = new BufferGeometry();
+    handsGeometry.setAttribute("position", new Float32BufferAttribute(hands, 3));
+    clock.add(
+      new Mesh(caseGeometry, paper),
+      new LineSegments(new EdgesGeometry(caseGeometry, 20), edges),
+      new LineSegments(handsGeometry, new LineBasicMaterial({ color: palette.ink })),
+    );
+    clock.position.set(face[0], face[1], face[2]);
+    // lying: tipped back, its top away from the person (as `ALARM_CLOCK` in shot-plan.ts)
+    if (pose === "lying") clock.rotation.set(-Math.PI / 2, Math.PI, 0, "YXZ");
+    group.add(clock);
   }
   if (props.screen) {
     const { center, size, yaw, base } = props.screen;
