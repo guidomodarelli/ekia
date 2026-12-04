@@ -151,6 +151,14 @@ Convenciones:
   `/preproduction?idea=<id>`: Guiones lee la idea de la API, la pone en el compositor como texto para un guion
   (`ideaAsScriptIdea`: título y detalle sin Markdown y sin «Preguntas para vos»), saca el id de la dirección y el pedido
   lleva el id para que el guion lo guarde (`idea_id`); la fila muestra «Guion: …» con el link.
+- **Pausas** (`components/pause-review.tsx`, con su lógica en `lib/pause-review.ts` y la API en `api/queries/pauses.ts`):
+  las pausas entre palabras que midió `cut.py` y las marcas de la persona y de Claude (`pauses/<vid>.json`, servidor en
+  `server/routes/pauses.ts` y `server/storage/pauses.ts`, con la forma de los archivos de slate). La misma lista va en la
+  pestaña «Pausas» del video (solo el dueño, si el video se subió con `--pauses`) y en el panel de pausas de Lite. Arriba,
+  «Para decidir» (Claude pidió que decida la persona, o la medición no está segura y nadie la marcó); las demás, plegadas.
+  «Está bien», «Respetar» y «Achicar» guardan la marca enseguida (vuelve atrás si Reloop no la guarda), y la pausa
+  marcada queda en su lugar hasta cerrar el panel. «Escuchar» repite la pausa en el reel desde un segundo antes. Las
+  marcas llegan al archivo de la compu con `tools/reloop.py pauses sync`.
 - **Confirmar**: `const confirm = useConfirm(); if (!(await confirm({ title, confirmLabel }))) return;`.
 - **Avisos**: `notify.info("Fijado arriba")`, `notify.undoable("Video en la papelera", deshacer)`, `notify.error(…)`.
 - **Varias URLs, un marco**: una página con subrutas (Lite: `/lite`, `/lite/guiones`, `/lite/v/$id`, `/lite/g/$id`) las

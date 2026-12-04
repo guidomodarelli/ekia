@@ -51,7 +51,7 @@ export interface Draft {
 }
 
 /** The panel's tabs. */
-export type PanelTab = "comments" | "transcript" | "settings";
+export type PanelTab = "comments" | "transcript" | "pauses" | "settings";
 
 /** A range repeating in a loop. */
 export interface LoopRange {

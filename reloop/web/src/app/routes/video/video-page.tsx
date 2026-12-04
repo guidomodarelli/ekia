@@ -1,7 +1,7 @@
 /**
  * The page of one video, like Frame.io: tools | video | panel, without page scroll on the computer. Under the video,
  * the people's legend (two or more), the loop and the shortcuts; on the right «Para Claude» (owner) and the tabs
- * Comentarios · Transcripción · Ajustes. It handles the keyboard and the first-time tips. No cards: the panel is a
+ * Comentarios · Transcripción · Pausas (owner, when the video was uploaded with its pauses) · Ajustes. It handles the keyboard and the first-time tips. No cards: the panel is a
  * column separated from the video by space and a thin line; the comments are rows.
  */
 import { useLocation, useNavigate } from "@tanstack/react-router";
@@ -12,6 +12,7 @@ import { SIDE_PANEL_ATTRIBUTE } from "../../../attentive-dock/install.ts";
 import { canAskAttentive } from "../../../comun/attentive-status.ts";
 import { useAttentiveStore } from "../../components/claude-attentive-dock.tsx";
 import { SidebarPanelLayout } from "../../components/sidebar-layout.tsx";
+import { PauseReview, useWaitingPauses } from "../../components/pause-review.tsx";
 import { Badge } from "../../../ui/badge.tsx";
 import { Button } from "../../../ui/button.tsx";
 import { Notice } from "../../../ui/notice.tsx";
@@ -147,8 +148,11 @@ function PanelTabs() {
   const tab = useReviewValue((state) => state.tab);
   const count = (meta.comments ?? []).length;
   const transcriptVisible = review.isOwner || (settings.tx && meta.tx?.status === "done");
+  const waitingPauses = useWaitingPauses(review.vid, review.isOwner && !!meta.hasPauses);
+  const pausesVisible = review.isOwner && waitingPauses != null;
   let current = tab;
   if (tab === "transcript" && !transcriptVisible) current = "comments";
+  if (tab === "pauses" && !pausesVisible) current = "comments";
   if (tab === "settings" && !review.isOwner) current = "comments";
   const tabClass = "whitespace-nowrap";
 
@@ -177,6 +181,16 @@ function PanelTabs() {
             ) : null}
           </TabsTrigger>
         ) : null}
+        {pausesVisible ? (
+          <TabsTrigger value="pauses" className={tabClass}>
+            Pausas
+            {waitingPauses ? (
+              <Badge variant="warning-light" radius="full" title="Esperan tu decisión">
+                {waitingPauses}
+              </Badge>
+            ) : null}
+          </TabsTrigger>
+        ) : null}
         {review.isOwner ? (
           <TabsTrigger value="settings" aria-label="Ajustes" title="Ajustes" className={cn(tabClass, "ml-auto")}>
             <Settings aria-hidden="true" />
@@ -198,6 +212,19 @@ function PanelTabs() {
       {transcriptVisible ? (
         <PanelPane value="transcript" shown={current === "transcript"}>
           <TranscriptPane active={current === "transcript"} />
+        </PanelPane>
+      ) : null}
+      {pausesVisible ? (
+        <PanelPane value="pauses" shown={current === "pauses"}>
+          <div className="min-h-[120px] overflow-y-auto overscroll-contain max-lg:max-h-[60svh] lg:flex-1">
+            <PauseReview
+              vid={review.vid}
+              onListen={(from, to) => {
+                review.startLoop(from, to);
+                review.playback.play();
+              }}
+            />
+          </div>
         </PanelPane>
       ) : null}
       {review.isOwner && current === "settings" ? (

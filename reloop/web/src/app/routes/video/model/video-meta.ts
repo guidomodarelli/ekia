@@ -94,6 +94,8 @@ export interface VideoMeta {
   colors?: Record<string, string>;
   settings?: Partial<ShareSettings>;
   tx?: Transcript | null;
+  /** It was uploaded with its pauses: the «Pausas» tab asks for them. */
+  hasPauses?: boolean;
 }
 
 /*

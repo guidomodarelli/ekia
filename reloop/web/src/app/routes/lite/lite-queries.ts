@@ -66,6 +66,8 @@ export interface VideoMeta {
   created?: string | null;
   author?: string | null;
   comments?: VideoComment[];
+  /** It was uploaded with its pauses: the pauses button asks for them. */
+  hasPauses?: boolean;
 }
 
 /** A row of `GET /api/preproduction` → `guiones`. */

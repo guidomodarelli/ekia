@@ -17,6 +17,7 @@ import { fileRoutes } from "./routes/files.ts";
 import { ideasRoutes } from "./routes/ideas.ts";
 import { libraryRoutes } from "./routes/library.ts";
 import { pageRoutes } from "./routes/pages.ts";
+import { pausesRoutes } from "./routes/pauses.ts";
 import { preproductionRoutes } from "./routes/preproduction.ts";
 import { reviewRoutes } from "./routes/review.ts";
 import { scaleRoutes } from "./routes/scale.ts";
@@ -37,7 +38,8 @@ const api = new Hono<ReloopEnv>()
   .route("/", watchRoutes)
   .route("/", uploadRoutes)
   .route("/", libraryRoutes)
-  .route("/", reviewRoutes);
+  .route("/", reviewRoutes)
+  .route("/", pausesRoutes);
 
 /** The routes of the API, for the app's typed client. */
 export type AppType = typeof api;

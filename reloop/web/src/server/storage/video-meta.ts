@@ -4,6 +4,7 @@
 import type { R2Bucket } from "@cloudflare/workers-types/index.ts";
 import type { Bindings } from "../env.ts";
 import { ApiFailure } from "../http.ts";
+import { pausesKey } from "./pauses.ts";
 
 /** A drawing on the video frame; coordinates relative (0-1) to the frame. */
 export type DrawShape =
@@ -124,6 +125,8 @@ export interface VideoMeta {
   tx?: Transcription | null;
   claudeCheck?: ClaudeCheck;
   trashedAt?: string;
+  /** It was uploaded with its pauses (`pauses/<vid>.json`): the page asks for them only then. */
+  hasPauses?: boolean;
 }
 
 /** One row of the library (`GET /api/videos`, `GET /api/trash`). */
@@ -333,9 +336,9 @@ export async function eachMeta(env: Bindings, visit: (meta: VideoMeta) => Promis
 /** How many days a deleted video waits in the trash. */
 export const TRASH_DAYS = 30;
 
-/** Deletes a video for good: its files, its meta and its thumbnail. */
+/** Deletes a video for good: its files, its meta, its thumbnail and its pauses. */
 export async function deleteForever(env: Bindings, vid: string): Promise<void> {
-  await env.VIDEOS.delete([`v/${vid}`, `c/${vid}`, `a/${vid}`, metaKey(vid), `t/${vid}`]);
+  await env.VIDEOS.delete([`v/${vid}`, `c/${vid}`, `a/${vid}`, metaKey(vid), `t/${vid}`, pausesKey(vid)]);
 }
 
 /** To the trash (or back, with `restore`). Returns the meta, or null if the video does not exist. */

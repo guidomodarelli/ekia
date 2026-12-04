@@ -118,6 +118,66 @@ async function firstCommentRow(): Promise<HTMLElement> {
   return row;
 }
 
+/** One pause of `cut.py`, with its moment in the reel. */
+const fixturePause = (id: string, before: string, after: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  segment: 1,
+  before: { index: 1, word: before },
+  after: { index: 2, word: after },
+  start: 4,
+  end: 4.33,
+  duration: 0.33,
+  kind: "unintentional",
+  reasons: ["la voz sigue en el mismo tono"],
+  signals: {},
+  confidence: "high",
+  confidence_reasons: [],
+  decided_by: "classifier",
+  result_duration: 0.13,
+  shortened: true,
+  mark: null,
+  reelAt: 2.4,
+  reelNote: null,
+  ...extra,
+});
+
+/** The pauses of a video as Reloop keeps them (`pauses/<vid>.json`): one sure, one Claude left for the person, one low. */
+const videoPauses = (marks: Record<string, unknown>[] = []) => {
+  return {
+    person: "guido",
+    updatedAt: "2026-12-03T12:00:00.000Z",
+    sources: [
+      {
+        raw: "IMG_5064.MOV",
+        marksFile: "C:/3 Editados/skill/IMG_5064.pause_marks.json",
+        marksSource: "../../2 Crudos/IMG_5064.MOV",
+        pausesFiles: [],
+        pauses: [
+          fixturePause("psure000001", "segura", "pausa"),
+          fixturePause("pclaude0001", "ceba", "mate", { kind: "action", reelAt: 5, result_duration: 1.2 }),
+          fixturePause("plow0000001", "dudosa", "medida", {
+            confidence: "low",
+            confidence_reasons: ["el movimiento queda cerca del umbral"],
+            reelAt: null,
+            reelNote: "esta pausa no quedó en este reel",
+          }),
+        ],
+        marks: [
+          {
+            id: "pclaude0001",
+            decision: "keep",
+            author: "claude",
+            at: "2026-12-03T11:00:00Z",
+            needs_review: true,
+            note: "¿ceba el mate o piensa?",
+          },
+          ...marks,
+        ],
+      },
+    ],
+  };
+};
+
 let reloop: FakeReloop;
 
 beforeEach(() => {
@@ -635,5 +695,111 @@ describe("la barra lateral (solo el dueño)", () => {
     await screen.findByRole("heading", { level: 1, name: "Reel de prueba" });
     expect(screen.queryByRole("button", { name: "Abrir el menú" })).toBeNull();
     expect(screen.queryByRole("navigation", { name: "Reloop" })).toBeNull();
+  });
+});
+
+describe("las pausas (solo el dueño, si el video se subió con sus pausas)", () => {
+  beforeEach(() => {
+    localStorage.setItem("auth_token", "local");
+  });
+
+  it("sin pausas no hay pestaña", async () => {
+    reloop = await startVideoReloop();
+    mountVideo(reloop);
+    await screen.findByRole("tab", { name: /Comentarios/ });
+    expect(screen.queryByRole("tab", { name: /Pausas/ })).toBeNull();
+    // no pauses in the meta: it does not even ask (no 404 in the console for every video)
+    expect(lastRequest(reloop, "GET", "/api/pauses")).toBeUndefined();
+  });
+
+  it("muestra arriba las que esperan a la persona, con su clase, duración, quién decidió y por qué", async () => {
+    reloop = await startVideoReloop(
+      { hasPauses: true },
+      { [`GET /api/pauses/${VID}`]: { status: 200, body: videoPauses() } },
+    );
+    mountVideo(reloop);
+    const tab = await screen.findByRole("tab", { name: /Pausas/ });
+    expect(tab.textContent).toContain("2");
+    await userEvent.click(tab);
+
+    const toDecide = await screen.findByRole("region", { name: "Para decidir" });
+    const rows = within(toDecide).getAllByRole("listitem");
+    expect(rows.map((row) => row.getAttribute("data-pause"))).toEqual(["pclaude0001", "plow0000001"]);
+    expect(rows[0]?.textContent).toContain("acción");
+    expect(rows[0]?.textContent).toContain("0,33 s → quedó en 1,20 s");
+    expect(rows[0]?.textContent).toContain("Decidió Claude: Respetar");
+    expect(rows[0]?.textContent).toContain("¿ceba el mate o piensa?");
+    expect(within(rows[0]!).getByRole("button", { name: "Escuchar la pausa en 0:05" })).toBeTruthy();
+    expect(rows[1]?.textContent).toContain("no está segura: el movimiento queda cerca del umbral");
+    expect(rows[1]?.textContent).toContain("No se puede escuchar: esta pausa no quedó en este reel");
+    expect(screen.getByText("Resueltas (1)")).toBeTruthy();
+  });
+
+  it("marcar una pausa la guarda con el autor de la persona y la deja en su lugar, marcada", async () => {
+    let pauses = videoPauses();
+    reloop = await startVideoReloop(
+      { hasPauses: true },
+      {
+        [`GET /api/pauses/${VID}`]: () => ({ status: 200, body: pauses }),
+        [`POST /api/pauses/${VID}/mark`]: (request: FakeRequest) => {
+          const sent = request.json as { id: string; decision: string };
+          pauses = videoPauses([
+            { id: sent.id, decision: sent.decision, author: "guido", at: "2026-12-03T12:30:00Z", needs_review: false },
+          ]);
+          return { status: 200, body: pauses };
+        },
+      },
+    );
+    mountVideo(reloop);
+    await userEvent.click(await screen.findByRole("tab", { name: /Pausas/ }));
+    const row = (await screen.findAllByRole("listitem")).find(
+      (item) => item.getAttribute("data-pause") === "pclaude0001",
+    )!;
+
+    await userEvent.click(within(row).getByRole("button", { name: "Achicar" }));
+
+    expect((await waitForRequest(reloop, "POST", `/api/pauses/${VID}/mark`)).json).toEqual({
+      id: "pclaude0001",
+      decision: "shorten",
+    });
+    await vi.waitFor(() => expect(screen.getByText(/1 espera tu decisión/)).toBeTruthy());
+    expect(
+      within(screen.getByRole("region", { name: "Para decidir" }))
+        .getAllByRole("listitem")
+        .map((item) => item.getAttribute("data-pause")),
+    ).toEqual(["pclaude0001", "plow0000001"]);
+    const markedRow = document.querySelector<HTMLElement>('[data-pause="pclaude0001"]')!;
+    expect(markedRow.textContent).toContain("Decidió Guido: Achicar");
+    expect(within(markedRow).getByRole("button", { name: "Achicar" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("tab", { name: /Pausas/ }).textContent).toBe("Pausas1");
+  });
+
+  it("si Reloop no guarda la marca, lo dice y la pausa vuelve a esperar", async () => {
+    reloop = await startVideoReloop(
+      { hasPauses: true },
+      {
+        [`GET /api/pauses/${VID}`]: { status: 200, body: videoPauses() },
+        [`POST /api/pauses/${VID}/mark`]: {
+          status: 404,
+          body: { error: "Este video no tiene la pausa «pclaude0001»" },
+        },
+      },
+    );
+    mountVideo(reloop);
+    await userEvent.click(await screen.findByRole("tab", { name: /Pausas/ }));
+    const row = (await screen.findAllByRole("listitem")).find(
+      (item) => item.getAttribute("data-pause") === "pclaude0001",
+    )!;
+
+    await userEvent.click(within(row).getByRole("button", { name: "Respetar" }));
+
+    expect(await screen.findByText(/No se guardó la marca de la pausa\. Este video no tiene la pausa/)).toBeTruthy();
+    await vi.waitFor(() =>
+      expect(
+        within(screen.getByRole("region", { name: "Para decidir" }))
+          .getAllByRole("listitem")
+          .map((item) => item.getAttribute("data-pause")),
+      ).toEqual(["pclaude0001", "plow0000001"]),
+    );
   });
 });

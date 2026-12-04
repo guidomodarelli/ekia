@@ -5,7 +5,7 @@
  * Scrolling down: the skill that learns from the comments, copy the link and download to Photos.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Circle, Menu, Mic, Pause, Play, RectangleHorizontal, Undo2, ChevronDown } from "lucide-react";
+import { AudioLines, Circle, Menu, Mic, Pause, Play, RectangleHorizontal, Undo2, ChevronDown } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { cn } from "cn";
 import type { CommentSent } from "../../../server/routes/review.ts";
@@ -21,6 +21,8 @@ import { videoLink } from "../../lib/share.ts";
 import { useDictation } from "../../lib/use-dictation.ts";
 import { BackButton } from "./back-button.tsx";
 import { CommentsDrawer } from "./comments-drawer.tsx";
+import { PausesDrawer } from "./pauses-drawer.tsx";
+import { useWaitingPauses } from "../../components/pause-review.tsx";
 import { BOTTOM_SAFE_AREA, TOP_BAR, TOP_BAR_TITLE } from "./lite-classes.ts";
 import { DRAW_COLORS, HINT_TOAST_MS, STATUSES, STORAGE_KEYS, statusOf, type VideoStatus } from "./lite-constants.ts";
 import { DEFAULT_FPS, minutesSeconds, timecode } from "./lite-format.ts";
@@ -126,6 +128,8 @@ export function ReelPage({ id }: { id: string }) {
   const [text, setText] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [pausesOpen, setPausesOpen] = useState(false);
+  const waitingPauses = useWaitingPauses(id, !!loadedMeta?.hasPauses);
   const [pendingStatus, setPendingStatus] = useState<VideoStatus | null>(null);
 
   const aspect = videoAspect ?? (loadedMeta?.w && loadedMeta?.h ? loadedMeta.w / loadedMeta.h : DEFAULT_ASPECT);
@@ -439,6 +443,25 @@ export function ReelPage({ id }: { id: string }) {
               )}
             />
           </label>
+          {waitingPauses != null ? (
+            <IconButton
+              label={waitingPauses ? `Pausas (${waitingPauses} para decidir)` : "Pausas"}
+              noTooltip
+              size="icon-lg"
+              className="relative flex-none"
+              icon={
+                <>
+                  <AudioLines />
+                  {waitingPauses ? (
+                    <Badge size="sm" radius="full" variant="warning" className="absolute -top-0.5 -right-0.5">
+                      {waitingPauses}
+                    </Badge>
+                  ) : null}
+                </>
+              }
+              onClick={() => setPausesOpen(true)}
+            />
+          ) : null}
           <IconButton
             label={comments.length ? `Comentarios (${comments.length})` : "Comentarios"}
             noTooltip
@@ -806,6 +829,19 @@ export function ReelPage({ id }: { id: string }) {
           fps={fps}
           onPick={pickComment}
           onClose={() => setDrawerOpen(false)}
+        />
+      ) : null}
+      {pausesOpen ? (
+        <PausesDrawer
+          vid={id}
+          onListen={(from) => {
+            setPausesOpen(false);
+            seek(from);
+            video.current
+              ?.play()
+              .catch((playError: unknown) => console.warn("lite:reel la pausa no arrancó", playError));
+          }}
+          onClose={() => setPausesOpen(false)}
         />
       ) : null}
       {meta.isPending ? (

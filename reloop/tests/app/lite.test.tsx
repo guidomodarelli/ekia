@@ -56,6 +56,66 @@ const SCRIPT = {
   editado: 1,
 };
 
+/** One pause of `cut.py`, with its moment in the reel. */
+const fixturePause = (id: string, before: string, after: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  segment: 1,
+  before: { index: 1, word: before },
+  after: { index: 2, word: after },
+  start: 4,
+  end: 4.33,
+  duration: 0.33,
+  kind: "unintentional",
+  reasons: ["la voz sigue en el mismo tono"],
+  signals: {},
+  confidence: "high",
+  confidence_reasons: [],
+  decided_by: "classifier",
+  result_duration: 0.13,
+  shortened: true,
+  mark: null,
+  reelAt: 2.4,
+  reelNote: null,
+  ...extra,
+});
+
+/** The pauses of a video as Reloop keeps them (`pauses/<vid>.json`): one sure, one Claude left for the person, one low. */
+const videoPauses = (marks: Record<string, unknown>[] = []) => {
+  return {
+    person: "guido",
+    updatedAt: "2026-12-03T12:00:00.000Z",
+    sources: [
+      {
+        raw: "IMG_5064.MOV",
+        marksFile: "C:/3 Editados/skill/IMG_5064.pause_marks.json",
+        marksSource: "../../2 Crudos/IMG_5064.MOV",
+        pausesFiles: [],
+        pauses: [
+          fixturePause("psure000001", "segura", "pausa"),
+          fixturePause("pclaude0001", "ceba", "mate", { kind: "action", reelAt: 5, result_duration: 1.2 }),
+          fixturePause("plow0000001", "dudosa", "medida", {
+            confidence: "low",
+            confidence_reasons: ["el movimiento queda cerca del umbral"],
+            reelAt: null,
+            reelNote: "esta pausa no quedó en este reel",
+          }),
+        ],
+        marks: [
+          {
+            id: "pclaude0001",
+            decision: "keep",
+            author: "claude",
+            at: "2026-12-03T11:00:00Z",
+            needs_review: true,
+            note: "¿ceba el mate o piensa?",
+          },
+          ...marks,
+        ],
+      },
+    ],
+  };
+};
+
 function baseRoutes(): FakeRoutes {
   return {
     "GET /api/videos": { status: 200, body: VIDEOS },
@@ -323,6 +383,36 @@ describe("Reloop Lite", () => {
       within(await screen.findByRole("dialog", { name: "Comentarios" })).getByRole("button", { name: "Listo" }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Comentarios" })).toBeNull());
+  });
+
+  it("opens the pauses from their button, with the ones waiting for the person on top, and marks one", async () => {
+    let pauses = videoPauses();
+    routes[`GET /api/meta/${REEL}`] = { status: 200, body: reelMeta({ hasPauses: true }) };
+    routes[`GET /api/pauses/${REEL}`] = () => ({ status: 200, body: pauses });
+    routes[`POST /api/pauses/${REEL}/mark`] = (request) => {
+      const sent = request.json as { id: string; decision: string };
+      pauses = videoPauses([
+        { id: sent.id, decision: sent.decision, author: "guido", at: "2026-12-03T12:30:00Z", needs_review: false },
+      ]);
+      return { status: 200, body: pauses };
+    };
+    mountAt(`/lite/v/${REEL}`, reloop.baseUrl);
+    fireEvent.click(await screen.findByRole("button", { name: "Pausas (2 para decidir)" }));
+
+    const drawer = await screen.findByRole("dialog", { name: "Pausas" });
+    const toDecide = within(drawer).getByRole("region", { name: "Para decidir" });
+    const row = within(toDecide).getAllByRole("listitem")[0]!;
+    expect(row.textContent).toContain("ceba");
+    fireEvent.click(within(row).getByRole("button", { name: "Está bien" }));
+    await waitFor(() => expect(within(drawer).getByText(/1 espera tu decisión/)).toBeTruthy());
+    expect(reloop.requests.find((request) => request.path === `/api/pauses/${REEL}/mark`)?.json).toEqual({
+      id: "pclaude0001",
+      decision: "ok",
+    });
+
+    fireEvent.click(within(drawer).getByRole("button", { name: "Listo" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Pausas" })).toBeNull());
+    expect(screen.getByRole("button", { name: "Pausas (1 para decidir)" })).toBeTruthy();
   });
 
   it("saves the skill that learns from the comments, with the person's own skills", async () => {
