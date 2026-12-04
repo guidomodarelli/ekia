@@ -6,7 +6,8 @@
 arma lo que `reloop.py upload --pauses` le manda a Reloop (con el momento de cada pausa en el reel, sacado de
 `<reel>.cuts.json`) y sincroniza las marcas: Reloop (que corre en wrangler) no puede escribir en la compu, así que
 `reloop.py pauses sync` junta las de Reloop y las del archivo (una por pausa y por autor, Claude o la persona; gana la
-más nueva) y escribe el resultado en los dos lados.
+más nueva) y escribe el resultado en los dos lados. Desde el 03/12/2026 «Claude atento» (watcher.py) corre esa
+sincronización solo (`sync_all`): apenas se marca una pausa y cada minuto.
 """
 import json
 import os
@@ -14,6 +15,7 @@ import re
 import sys
 import urllib.error
 import urllib.request
+from dataclasses import dataclass, field
 
 PAUSES_SUFFIX = ".pauses.json"
 PAUSES_SCHEMA = "slate.cut_pauses/1"
@@ -277,6 +279,60 @@ def sync_video(base, vid):
         except (PausesError, OSError) as error:
             results.append((source["marksFile"], str(error)))
     return results
+
+
+@dataclass
+class SyncReport:
+    """What a sync of every video with pauses did (`sync_all`), for Claude atento's log and status.
+
+    `written`: [(vid, marks file, marks that arrived)] of the files that changed. `problems`: [(vid, marks file or None,
+    message)] of what could not be synced; the rest went on."""
+    videos: list = field(default_factory=list)
+    written: list = field(default_factory=list)
+    problems: list = field(default_factory=list)
+
+    @property
+    def arrived_marks(self):
+        return sum(count for _, _, count in self.written)
+
+
+def _mark_key(mark):
+    return json.dumps(mark, sort_keys=True, ensure_ascii=False)
+
+
+def arrived_count(before, after):
+    """How many marks of `after` were not in `before` (new or changed): what a sync brought to the file."""
+    known = {_mark_key(mark) for mark in before}
+    return sum(1 for mark in after if _mark_key(mark) not in known)
+
+
+def sync_all(base, vids=None):
+    """Syncs every marks file of `vids` (without them, every video with pauses) and reports it (SyncReport).
+
+    A broken file, a folder that is gone or a video Reloop no longer has goes to `problems` and the rest goes on; only a
+    Reloop that does not answer at all (ReloopAnswer with status 0) stops it, because nothing else could be synced."""
+    report = SyncReport(videos=list(vids) if vids else api(base, "GET", "/api/pauses")["videos"])
+    for vid in report.videos:
+        try:
+            sources = api(base, "GET", f"/api/pauses/{vid}")["sources"]
+        except ReloopAnswer as answer:
+            if answer.status == 0:
+                raise
+            report.problems.append((vid, None, f"Reloop no dio sus pausas ({answer.status}): {answer}"))
+            continue
+        for source in sources:
+            path = source["marksFile"]
+            try:
+                before = read_marks(path) if os.path.isdir(os.path.dirname(path)) else []
+                if sync_source(base, vid, source):
+                    report.written.append((vid, path, arrived_count(before, read_marks(path))))
+            except ReloopAnswer as answer:
+                if answer.status == 0:
+                    raise
+                report.problems.append((vid, path, f"Reloop no aceptó las marcas ({answer.status}): {answer}"))
+            except (PausesError, OSError) as error:
+                report.problems.append((vid, path, str(error)))
+    return report
 
 
 def items_of(video_pauses):

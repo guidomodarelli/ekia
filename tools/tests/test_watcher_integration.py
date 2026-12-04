@@ -482,5 +482,131 @@ class RenderTests(ClaudeAtentoCase):
         self.assertEqual(status, 200, body)
 
 
+def pause_item(pause_id, start):
+    """One pause as cut.py measures it (`slate.cut_pauses/1`)."""
+    return {"id": pause_id, "segment": 1, "before": {"index": 1, "word": "que"}, "after": {"index": 2, "word": "escriba"},
+            "start": start, "end": start + 0.4, "duration": 0.4, "kind": "unintentional", "reasons": ["duda"], "signals": {},
+            "confidence": "high", "confidence_reasons": [], "decided_by": "classifier", "result_duration": 0.13,
+            "shortened": True, "mark": None}
+
+
+class PauseMarksSyncTests(ClaudeAtentoCase):
+    """03/12/2026 · «Sí, sincronizalas»: the pause marks made on the page reach `<raw>.pause_marks.json` by themselves,
+    without running `reloop.py pauses sync` and without opening Claude: right after the mark (the listener's
+    `pauses:<ms>`) and, as a backup, every RELOOP_PAUSE_SYNC_SECONDS."""
+
+    def project_with_pauses(self, name, pause_ids):
+        """A project in the work folder with a cut's pauses and a reel, uploaded to the test Reloop with its pauses
+        (what `reloop.py upload --pauses` does). Returns (vid, marks file)."""
+        raw = os.path.join(self.work_folder, "2 Crudos", f"{name}.MOV")
+        project = os.path.join(self.work_folder, "3 Editados", name)
+        os.makedirs(os.path.dirname(raw), exist_ok=True)
+        os.makedirs(project)
+        open(raw, "wb").close()
+        reel = os.path.join(project, "reel_v1.mp4")
+        open(reel, "wb").close()
+        with open(os.path.join(project, "project.txt"), "w", encoding="utf-8") as handle:
+            handle.write("para: guido\n")
+        with open(os.path.join(project, f"{name}_cut.pauses.json"), "w", encoding="utf-8") as handle:
+            json.dump({"schema": "slate.cut_pauses/1", "source": f"../../2 Crudos/{name}.MOV",
+                       "pauses": [pause_item(pause_id, 2.0 + 3 * index) for index, pause_id in enumerate(pause_ids)]}, handle)
+        with open(os.path.join(project, "reel_v1.cuts.json"), "w", encoding="utf-8") as handle:
+            json.dump({"fuente": f"../../2 Crudos/{name}.MOV", "segmentos": [[0.0, 20.0]]}, handle)
+        status, body = self.server.request("POST", "/api/upload/start", {"title": name, "type": "video/mp4", "duration": 20})
+        self.assertEqual(status, 200, body)
+        import pauses
+        status, saved = self.server.request("PUT", f"/api/pauses/{body['vid']}", pauses.build_upload(reel, [project]))
+        self.assertEqual(status, 200, saved)
+        return body["vid"], os.path.join(project, f"{name}.pause_marks.json")
+
+    def marks_in(self, marks_file):
+        try:
+            with open(marks_file, encoding="utf-8") as handle:
+                return json.load(handle)["marks"]
+        except (OSError, ValueError, KeyError):
+            return None
+
+    def sync_status(self):
+        return read_state_json(os.path.join(self.state_dir, "pause_sync.json")).get(f"http://127.0.0.1:{self.server.port}") or {}
+
+    def log_text(self):
+        with open(os.path.join(self.state_dir, "ayudante.log"), encoding="utf-8", errors="replace") as log:
+            return log.read()
+
+    def test_a_mark_on_the_page_reaches_the_file_right_away_without_claude(self):
+        self.env["RELOOP_PAUSE_SYNC_SECONDS"] = "3600"   # only the event can bring it within the test
+        vid, marks_file = self.project_with_pauses("IMG_EVENTO", ["pa11111111", "pb22222222"])
+        self.switch(True)   # with it on, Claude atento asks every few seconds (off, every 30 s: the sync goes the same)
+        self.start_with_reloop()
+        wait_for(lambda: self.sync_status().get("last_sync_at"), 30,
+                 "ERROR: Claude atento no hizo la primera sincronización de pausas al arrancar. CÓMO: watcher.run_loop lanza "
+                 "PauseMarksSync.run_forever.")
+        status, body = self.server.request("POST", f"/api/pauses/{vid}/mark", {"id": "pa11111111", "decision": "keep"})
+        self.assertEqual(status, 200, body)
+        marks = wait_for(lambda: self.marks_in(marks_file), 30,
+                         "ERROR: una marca hecha en la página no llegó sola al .pause_marks.json. POR QUÉ: cut.py lee ese "
+                         "archivo al volver a cortar y nadie corrió reloop.py pauses sync. CÓMO: POST /api/pauses/<vid>/mark → "
+                         "notePauseMark → «pauses:<ms>» en /api/watch/listen → watcher.PauseMarksSync.notice.")
+        self.assertEqual([(mark["id"], mark["author"], mark["decision"]) for mark in marks], [("pa11111111", "guido", "keep")])
+        self.wait_until_listened()   # a poll that would (wrongly) open Claude for it already happened
+        with open(marks_file, encoding="utf-8") as handle:
+            self.assertEqual(json.load(handle)["schema"], "slate.pause_marks/1")
+        self.assertEqual(self.runs(), [], "ERROR: sincronizar las marcas de pausas abrió a Claude. POR QUÉ: es copiar "
+                                          "archivos y gasta del plan. CÓMO: watcher.PauseMarksSync no pasa por handle_job.")
+        self.assertIn("1 marca de Reloop en", self.log_text())
+        status_text = self.run_tool("watcher.py", "status")
+        self.assertIn("1 marca de pausas llevada a 1 archivo", status_text,
+                      "ERROR: watcher.py status no dice cuántas marcas de pausas sincronizó. CÓMO: watcher.pause_sync_summary.")
+
+    def test_the_backup_sync_brings_marks_rewrites_nothing_unchanged_and_a_broken_project_does_not_stop_it(self):
+        self.env["RELOOP_PAUSE_SYNC_SECONDS"] = "2"
+        good_vid, good_file = self.project_with_pauses("IMG_BUENO", ["pc33333333"])
+        gone_vid, gone_file = self.project_with_pauses("IMG_MOVIDO", ["pd44444444"])
+        shutil.rmtree(os.path.dirname(gone_file))   # the project was moved after uploading the reel
+        self.start_with_reloop()
+        # a mark that reaches Reloop without the event (POST /sync does not announce it): only the backup sync brings it
+        person_mark = {"id": "pc33333333", "decision": "shorten", "author": "guido", "at": "2026-12-03T12:00:00.000Z",
+                       "needs_review": False}
+        status, body = self.server.request("POST", f"/api/pauses/{good_vid}/sync", {"marksFile": good_file, "marks": [person_mark]})
+        self.assertEqual(status, 200, body)
+        marks = wait_for(lambda: self.marks_in(good_file), 30,
+                         "ERROR: la sincronización de respaldo no trajo una marca de Reloop. CÓMO: watcher.PauseMarksSync.run_forever "
+                         "cada PAUSE_SYNC_SECONDS.")
+        self.assertEqual([(mark["id"], mark["decision"]) for mark in marks], [("pc33333333", "shorten")])
+
+        written_at = os.stat(good_file).st_mtime_ns
+        status, before = self.server.request("GET", f"/api/pauses/{good_vid}")
+        self.assertEqual(status, 200, before)
+        rounds_from = self.sync_status().get("last_sync_at") or 0
+        wait_for(lambda: (self.sync_status().get("last_sync_at") or 0) > rounds_from + 2500, 30,
+                 "ERROR: la sincronización de respaldo no volvió a correr. CÓMO: watcher.PauseMarksSync.run_forever.")
+        self.assertEqual(os.stat(good_file).st_mtime_ns, written_at,
+                         "ERROR: la sincronización reescribió un .pause_marks.json que no cambió. CÓMO: pauses.sync_source "
+                         "escribe solo si la mezcla cambió.")
+        status, after = self.server.request("GET", f"/api/pauses/{good_vid}")
+        self.assertEqual(after["updatedAt"], before["updatedAt"],
+                         "ERROR: cada vuelta de la sincronización reescribe las pausas en Reloop. CÓMO: POST /api/pauses/<vid>/sync "
+                         "devuelve false a editPauses cuando el archivo no trae nada nuevo.")
+
+        log = self.log_text()
+        problem_line = f"no pude sincronizar {gone_file} (video {gone_vid}"
+        self.assertEqual(log.count(problem_line), 1,
+                         "ERROR: el proyecto que ya no está no quedó anotado una sola vez en el log, con su archivo y su video. "
+                         f"CÓMO: watcher.PauseMarksSync.log_problems. Log:\n{log[-2000:]}")
+        self.assertIn("ya no está", log)
+        self.assertFalse(os.path.exists(os.path.dirname(gone_file)), "ERROR: la sincronización creó la carpeta de un proyecto movido.")
+        self.assertTrue(process_alive(self.watcher_pid()), "ERROR: Claude atento se cerró por un proyecto que ya no está.")
+        self.assertEqual(self.runs(), [])
+        self.assertIn("1 con problemas", self.run_tool("watcher.py", "status"))
+
+
+def read_state_json(path):
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, ValueError):
+        return {}
+
+
 if __name__ == "__main__":
     unittest.main()

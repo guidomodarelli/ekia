@@ -8,6 +8,8 @@ o arma un proyecto con el switch «atento» prendido, abre Claude Code sin venta
 30-11: también cuando guarda una idea en la página Ideas (escrita o dictada): Claude la ordena con ideas.py organize; y
 cuando le escribe a Claude sobre una idea («Editar con Claude»): Claude la edita y le contesta con ideas.py reply.
 Mientras pregunta, Reloop muestra «Atento» en verde; mientras Claude trabaja, «Trabajando en …».
+03-12 (1.7): las marcas de pausas del Reloop del kit llegan solas a su <crudo>.pause_marks.json, sin abrir a Claude: apenas
+se marca una (la línea del escucha trae «pauses:<ms>») y, de respaldo, cada PAUSE_SYNC_SECONDS (PauseMarksSync).
 23-11 (1.3): por cada trabajo deja una nota en «<carpeta de trabajo>/Lo que hizo Claude atento/» (qué se pidió, los pasos, el
 resultado y dónde quedó) y avisa UNA vez por tanda (cuando no quedan pedidos de ese proyecto o de ese grupo de Hacer de nuevo):
 al celu y a la compu por un Reloop online, con el programa de --notify, o con un aviso de la Mac o de Windows.
@@ -55,7 +57,7 @@ import threading
 import time
 import uuid
 
-VERSION = "1.6 (2026-11-29)"
+VERSION = "1.7 (2026-12-03)"
 # On Windows the console (or a pipe) is not always UTF-8: without this, a ✓ or an accent crashes the program (like in ff.py,
 # which this file cannot import: launchd runs a copy of it outside the kit)
 for _stream in (sys.stdout, sys.stderr):
@@ -104,6 +106,11 @@ PING = 60                   # how often it reports «still working» while Claud
 OTHERS_HEARTBEAT_SECONDS = 20           # 23-11 · while working for one Reloop, how often it tells the others it is still alive
 CLAUDE_TOOLS = "Bash,Read,Write,Edit,Glob,Grep,Skill,TodoWrite"
 NOTES_FOLDER = "Lo que hizo Claude atento"   # 23-11 · the folder (inside the work folder) with one note per job
+# 03/12/2026 · the pause marks of the kit's Reloop go to their `<raw>.pause_marks.json` by themselves (a file sync, not a job):
+# right after a mark (the listener's line carries «pauses:<ms>») and, as a backup, every PAUSE_SYNC_SECONDS
+PAUSE_SYNC_SECONDS = int(os.environ.get("RELOOP_PAUSE_SYNC_SECONDS") or 60)   # the override is only for the tests
+PAUSE_SYNC_FILE = os.path.join(DIR, "pause_sync.json")   # what it synced and when (watcher.py status reads it)
+PAUSES_TOKEN = "pauses:"
 USAGE_LIMIT_PATTERN = re.compile(r"usage limit|limit reached|hit your .{0,40}limit|rate.?limit|out of (extra )?usage|límite de uso", re.I)
 
 
@@ -963,6 +970,124 @@ def reveal_pending(f):
             pass
 
 
+# ---------------------------------------------------------------- pause marks (03/12/2026)
+def pauses_tool():
+    """The kit's `tools/pauses.py` (it merges Reloop's marks with the files), or None when this copy cannot reach the kit."""
+    try:
+        import pauses
+    except ImportError:
+        tools_dir = os.path.join(KIT, "tools")
+        if tools_dir not in sys.path:
+            sys.path.insert(0, tools_dir)
+        try:
+            import pauses
+        except ImportError:
+            return None
+    return pauses
+
+
+def pause_mark_ms(first_line):
+    """The last pause mark (ms) of the listener's first line («wait 5 pauses:<ms>»), or None when it does not say."""
+    for word in str(first_line or "").split()[1:]:
+        if word.startswith(PAUSES_TOKEN) and word[len(PAUSES_TOKEN):].isdigit():
+            return int(word[len(PAUSES_TOKEN):])
+    return None
+
+
+def clock_of(ms):
+    return time.strftime("%d-%m %H:%M:%S", time.localtime(ms / 1000)) if ms else "nunca"
+
+
+class PauseMarksSync:
+    """Brings the pause marks of each kit Reloop to their `<raw>.pause_marks.json` files, in its own thread: a Claude job
+    (which holds the main loop up to an hour) does not hold it. It runs when the listener's line says a pause was marked
+    (`notice`) and every PAUSE_SYNC_SECONDS. It only writes the files that changed (pauses.sync_source), never opens
+    Claude, and a problem (a folder that is gone, Reloop off) goes to the log once, with its context, without stopping
+    the rest. What it did stays in PAUSE_SYNC_FILE for `watcher.py status`."""
+
+    def __init__(self):
+        self.wake = threading.Event()
+        self.seen_marks = {}       # Reloop → the last «pauses:<ms>» it saw
+        self.logged_problems = {}  # Reloop → the problems already in the log (each one is logged once, until it goes away)
+
+    def notice(self, f, first_line):
+        """The listener's first line of `f`: a new «pauses:<ms>» wakes the sync up right away."""
+        ms = pause_mark_ms(first_line)
+        if ms is None or f.get("tipo") != "kit" or f.get("dev") or self.seen_marks.get(f["url"]) == ms:
+            return
+        self.seen_marks[f["url"]] = ms
+        self.wake.set()
+
+    def run_forever(self):
+        while True:
+            self.sync_once()
+            self.wake.wait(PAUSE_SYNC_SECONDS)
+            self.wake.clear()
+
+    def sync_once(self):
+        # not the dev Reloop's (reloop.py dev): its test marks must not end up in the real projects' files
+        for f in [x for x in sources() if x.get("tipo") == "kit" and not x.get("dev")]:
+            try:
+                self.sync_reloop(f)
+            except Exception as error:   # a bug here must never stop Claude atento or the other Reloops
+                self.log_problems(f, [f"watcher.PauseMarksSync: falló la sincronización de pausas de {f['url']} "
+                                      f"({type(error).__name__}: {shorten(error, 200)})"])
+
+    def log_problems(self, f, problems):
+        before = self.logged_problems.get(f["url"], set())
+        for problem in problems:
+            if problem not in before:
+                log(f"  pausas: {problem}")
+        self.logged_problems[f["url"]] = set(problems)
+
+    def sync_reloop(self, f):
+        pauses = pauses_tool()
+        if not pauses:
+            self.log_problems(f, [f"no encuentro tools/pauses.py del kit en {KIT}: las marcas de pausas no se sincronizan solas"])
+            return
+        url = f["url"].rstrip("/")
+        try:
+            report = pauses.sync_all(url)
+        except pauses.ReloopAnswer as answer:
+            if answer.status == 0:   # Reloop off: the main loop already waits for it; the sync tries again next time
+                self.log_problems(f, [f"{url} no responde: las marcas de pausas se sincronizan cuando vuelva ({shorten(answer, 160)})"])
+            else:
+                self.log_problems(f, [f"{url} no dio la lista de videos con pausas ({answer.status}): {shorten(answer, 160)}"])
+            return
+        for vid, marks_file, count in report.written:
+            log(f"  pausas: {count} marca{'s' if count != 1 else ''} de Reloop en {marks_file} (video {vid}, {url})")
+        self.log_problems(f, [f"no pude sincronizar {marks_file or 'sus marcas'} (video {vid}, {url}): {shorten(message, 240)}"
+                              for vid, marks_file, message in report.problems])
+        self.save_status(f, report)
+
+    @staticmethod
+    def save_status(f, report):
+        all_status = read_json(PAUSE_SYNC_FILE, {})
+        status_of = all_status.get(f["url"], {})
+        status_of.update({"last_sync_at": now_ms(), "videos": len(report.videos),
+                          "problems": [message for _, _, message in report.problems][:10]})
+        if report.written:
+            status_of["marks_synced"] = int(status_of.get("marks_synced") or 0) + report.arrived_marks
+            status_of["files_written"] = int(status_of.get("files_written") or 0) + len(report.written)
+            status_of["last_written_at"] = now_ms()
+            status_of["last_written_file"] = report.written[-1][1]
+        all_status[f["url"]] = status_of
+        write_json(PAUSE_SYNC_FILE, all_status)
+
+
+def pause_sync_summary(url):
+    """One line for `watcher.py status`: how many marks it brought to the files and when."""
+    status_of = read_json(PAUSE_SYNC_FILE, {}).get(url)
+    if not status_of:
+        return "las marcas de pausas todavía no se sincronizaron (se hace solo con Claude atento corriendo)"
+    marks, files = int(status_of.get("marks_synced") or 0), int(status_of.get("files_written") or 0)
+    text = (f"{marks} marca{'s' if marks != 1 else ''} de pausas llevada{'s' if marks != 1 else ''} a "
+            f"{files} archivo{'s' if files != 1 else ''} · última escritura {clock_of(status_of.get('last_written_at'))} · "
+            f"última revisión {clock_of(status_of.get('last_sync_at'))} ({status_of.get('videos', 0)} video(s) con pausas)")
+    problems = status_of.get("problems") or []
+    return text + (f" · {len(problems)} con problemas: {shorten(problems[0], 160)}" if problems else "")
+
+
 # ---------------------------------------------------------------- the loop
 def take_single_instance_lock():
     """Only one per computer: the lock lives as long as the returned file stays open. None if another one is running."""
@@ -1046,6 +1171,8 @@ def run_loop(with_reloop=False):
                 last_check = time.time()
             time.sleep(HEARTBEAT_SECONDS)
     threading.Thread(target=background_heartbeat, daemon=True).start()
+    pause_sync = PauseMarksSync()
+    threading.Thread(target=pause_sync.run_forever, daemon=True).start()
     next_poll, pending_reports = {}, {}   # pending_reports: what to tell Reloop on the next poll (ok=1 or fallo=…)
     last_answer = time.time()
     while True:
@@ -1082,7 +1209,9 @@ def run_loop(with_reloop=False):
             if code != 200:
                 next_poll[k] = time.time() + 30
                 continue
-            words = (txt.split("\n", 1)[0] or "").split()
+            first_line = txt.split("\n", 1)[0] or ""
+            pause_sync.notice(f, first_line)   # 03/12/2026: someone marked a pause, its file is written now
+            words = first_line.split()
             command = words[0] if words else ""
             speaks = protocol(f)
             if command in (speaks["wait"], speaks["sleep"]):
@@ -1384,6 +1513,8 @@ def status():
     print("Claude Code:", b or "no encontrado", "·", {True: "autorizado", False: "FALTA AUTORIZAR", None: "-"}[is_logged_in(b) if b else None])
     for f in conf.get("fuentes", []):
         print(f"- {f['url']} ({f.get('tipo') if is_kit_like(f) else 'llave ' + str(f.get('llave', ''))[:10] + '…'}) · carpeta {f.get('carpeta')} · desde {E.get(f['url'], {}).get('desde')}")
+        if f.get("tipo") == "kit" and not f.get("dev"):
+            print(f"  pausas: {pause_sync_summary(f['url'])}")
     for p in sorted(glob.glob(os.path.join(JOBS_DIR, "*.json")))[-5:]:
         t = read_json(p, {})
         print(f"  {os.path.basename(p)[:15]} «{t.get('que')}» {t.get('segundos')} s · {str((t.get('resultado') or {}).get('result', ''))[:120]}")

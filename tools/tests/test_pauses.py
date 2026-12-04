@@ -145,5 +145,18 @@ class ReviewStateTests(unittest.TestCase):
         self.assertTrue(pauses.review_state(pause("p1", 1, 2, confidence="low"), [])["waits_for_person"])
 
 
+class ArrivedCountTests(unittest.TestCase):
+    """What Claude atento counts as «marcas sincronizadas»: the new or changed marks a sync left in the file."""
+
+    def test_counts_new_and_changed_marks_but_not_the_ones_already_there(self):
+        kept = {"id": "p1", "decision": "ok", "author": "guido", "at": "2026-12-03T09:00:00Z", "needs_review": False}
+        changed_before = {"id": "p2", "decision": "keep", "author": "claude", "at": "2026-12-03T09:00:00Z", "needs_review": True}
+        changed_after = dict(changed_before, decision="shorten", at="2026-12-03T10:00:00Z")
+        new = {"id": "p3", "decision": "keep", "author": "guido", "at": "2026-12-03T11:00:00Z", "needs_review": False}
+        self.assertEqual(pauses.arrived_count([kept, changed_before], [kept, changed_after, new]), 2)
+        self.assertEqual(pauses.arrived_count([kept], [dict(reversed(list(kept.items())))]), 0)
+        self.assertEqual(pauses.arrived_count([], []), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

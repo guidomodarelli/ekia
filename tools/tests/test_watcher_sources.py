@@ -134,5 +134,31 @@ class DevSourceTests(unittest.TestCase):
         self.assertEqual(watcher.job_environment({"tipo": "saas", "url": "https://online", "llave": "k"}), {"RELOOP_AYUDANTE_LLAVE": "k"})
 
 
+class PauseMarkTokenTests(unittest.TestCase):
+    """03/12/2026 · the listener's first line says when a pause was marked last («pauses:<ms>»), after the command and the
+    other tokens: only a new one wakes the pause sync up, and never for the dev Reloop or an online one."""
+
+    def test_the_token_is_read_after_any_other_word(self):
+        self.assertEqual(watcher.pause_mark_ms("wait 5 reveal pauses:1796344098060"), 1796344098060)
+        self.assertEqual(watcher.pause_mark_ms("changes 17 pauses:42"), 42)
+        self.assertIsNone(watcher.pause_mark_ms("wait 5 reveal"))
+        self.assertIsNone(watcher.pause_mark_ms("pauses:12"))   # the first word is the command, never a token
+        self.assertIsNone(watcher.pause_mark_ms("sleep 30 pauses:nope"))
+
+    def test_only_a_new_mark_of_a_kit_reloop_wakes_the_sync(self):
+        sync = watcher.PauseMarksSync()
+        kit = {"tipo": "kit", "url": "http://127.0.0.1:8795"}
+        sync.notice(kit, "wait 5 pauses:10")
+        self.assertTrue(sync.wake.is_set())
+        sync.wake.clear()
+        sync.notice(kit, "wait 5 pauses:10")
+        self.assertFalse(sync.wake.is_set(), "ERROR: la misma marca despertó otra vez la sincronización.")
+        for other in ({**kit, "dev": True, "url": "http://127.0.0.1:5173"}, {"tipo": "saas", "url": "https://online"}):
+            sync.notice(other, "wait 5 pauses:11")
+            self.assertFalse(sync.wake.is_set(), f"ERROR: «pauses:» despertó la sincronización para {other}.")
+        sync.notice(kit, "wait 5 pauses:12")
+        self.assertTrue(sync.wake.is_set())
+
+
 if __name__ == "__main__":
     unittest.main()
