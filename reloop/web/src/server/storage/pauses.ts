@@ -212,13 +212,15 @@ export async function videosWithPauses(env: Bindings): Promise<string[]> {
  * Reads a video's pauses, changes them and saves them only if nobody touched them in between (as `editMeta`): two marks
  * at once (the computer and the phone, the page and Claude) are both kept. `change` may run more than once.
  *
+ * @param change returns false when there is nothing to save (03/12/2026: Claude atento's periodic sync of the marks
+ *   files must not rewrite every video every minute).
  * @param create what to save when the video has no pauses yet; without it, a 404.
  * @throws the {@link ApiFailure} `change` threw, a 404 without pauses, or an Error after {@link EDIT_ATTEMPTS} attempts.
  */
 export async function editPauses(
   env: Bindings,
   vid: string,
-  change: (pauses: VideoPauses) => void,
+  change: (pauses: VideoPauses) => false | void,
   create?: () => VideoPauses,
 ): Promise<VideoPauses> {
   const key = pausesKey(vid);
@@ -228,7 +230,7 @@ export async function editPauses(
     if (stored) pauses = await stored.json<VideoPauses>();
     else if (create) pauses = create();
     else throw new ApiFailure(404, { error: NO_PAUSES });
-    change(pauses);
+    if (change(pauses) === false && stored) return pauses;
     pauses.updatedAt = new Date().toISOString();
     const condition = stored ? { etagMatches: stored.etag } : { etagDoesNotMatch: "*" };
     if (await env.VIDEOS.put(key, JSON.stringify(pauses), { ...JSON_TYPE, onlyIf: condition })) return pauses;

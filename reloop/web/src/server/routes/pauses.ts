@@ -1,7 +1,8 @@
 /**
  * The pauses of a video (owner only, 03/12/2026): `reloop.py upload --pauses` saves them, the page (computer and phone)
  * marks each one with the person's name, Claude marks with `reloop.py pauses mark`, and `reloop.py pauses sync` merges
- * the marks of Reloop and of the `<raw>.pause_marks.json` file and writes the result in both places.
+ * the marks of Reloop and of the `<raw>.pause_marks.json` file and writes the result in both places. Since 03/12/2026
+ * Claude atento (`tools/watcher.py`) runs that sync by itself: right after each mark (`notePauseMark`) and every minute.
  */
 import { Hono } from "hono";
 import type { ReloopEnv } from "../env.ts";
@@ -22,6 +23,7 @@ import {
   type VideoPauses,
 } from "../storage/pauses.ts";
 import { editMeta, getMeta } from "../storage/video-meta.ts";
+import { notePauseMark } from "../storage/watch-state.ts";
 
 const VID = ":vid";
 
@@ -99,6 +101,8 @@ export const pausesRoutes = new Hono<ReloopEnv>()
         fail(409, `La pausa ${mark.id} ya tiene una marca de la persona: Claude no la pisa`);
       source.marks = [...source.marks.filter((each) => each.id !== mark.id || isClaude(each.author) !== claude), mark];
     });
+    // 03/12/2026 · Claude atento writes it in the marks file by itself (the `pauses:<ms>` token of the listener)
+    await notePauseMark(c.env, vid);
     return sendJson(c, saved);
   })
   // the marks of a file: merged with Reloop's; the answer is what `reloop.py` writes back to the file
@@ -113,8 +117,10 @@ export const pausesRoutes = new Hono<ReloopEnv>()
       const source = pauses.sources.find((each) => each.marksFile === sent.marksFile);
       if (!source)
         fail(404, `Este video no tiene pausas con el archivo de marcas «${String(sent.marksFile).slice(0, 300)}»`);
-      source.marks = mergeMarks(source.marks, fromFile);
-      merged = source.marks;
+      merged = mergeMarks(source.marks, fromFile);
+      // nothing new from the file: no write (Claude atento syncs every video every minute)
+      if (JSON.stringify(merged) === JSON.stringify(source.marks)) return false;
+      source.marks = merged;
     });
     return sendJson(c, { marks: merged });
   });

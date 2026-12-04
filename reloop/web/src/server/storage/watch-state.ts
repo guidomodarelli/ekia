@@ -4,7 +4,12 @@
  * without spending tokens and, when there is a change, opens Claude without a window to do it.
  *
  * `watch/state.json` = {enabled, heartbeatAt (ms), claude, startingAt (ms), workingAt, progress, changes: [{ms, kind, …}],
- * videos: {<vid>: {state, title, requestedAt, takenAt, finishedAt, reason, newVersion}}, reveals, revealed, paths, fastPollAt}.
+ * videos: {<vid>: {state, title, requestedAt, takenAt, finishedAt, reason, newVersion}}, reveals, revealed, paths, fastPollAt,
+ * pauseMarkedAt (ms)}.
+ *
+ * 03/12/2026 · `pauseMarkedAt` is the last time someone marked a pause (the page or `reloop.py pauses mark`): the
+ * listener's line carries it as `pauses:<ms>` and the watcher brings the marks to the `<raw>.pause_marks.json` files by
+ * itself (a file sync, never a job for Claude). It is saved with the switch off too.
  *
  * Each video with Claude atento is the single source the review (`/v/<id>`) and the library read in `GET /api/watch`:
  *   requested → notifyWatch got that video (Hacer de nuevo or Aprobado, from the review, its status menu or the library)
@@ -106,7 +111,12 @@ export interface WatchState {
   reveals?: RevealRequestEntry[];
   revealed?: Record<string, { path: string; ms: number }>;
   paths?: Record<string, string>;
+  /** 03/12/2026 · the last pause mark (ms): the listener's `pauses:<ms>` token. */
+  pauseMarkedAt?: number;
 }
+
+/** The token of the listener's first line that says when a pause was marked last (`pauses:<ms>`). */
+export const PAUSES_TOKEN = "pauses:";
 
 /** The state and its etag (null when it was never saved). */
 export async function readWatchState(env: Bindings): Promise<{ state: WatchState; etag: string | null }> {
@@ -149,6 +159,25 @@ export async function updateWatchState(
       return state;
   }
   return null;
+}
+
+/**
+ * Tells the listener a pause was just marked, so the watcher writes it in its marks file without waiting. A failure is
+ * logged and swallowed: the mark is already saved and the watcher's periodic sync brings it anyway.
+ *
+ * @param vid the video whose pause was marked (only for the log).
+ */
+export async function notePauseMark(env: Bindings, vid: string): Promise<void> {
+  const nowMs = Date.now();
+  try {
+    const saved = await updateWatchState(env, (state) => {
+      state.pauseMarkedAt = Math.max(nowMs, (state.pauseMarkedAt || 0) + 1);
+    });
+    if (!saved)
+      console.warn(`watch-state:notePauseMark no pude anotar la marca de pausa de ${vid}: se cruzaron otros cambios`);
+  } catch (saveError) {
+    console.error(`watch-state:notePauseMark no pude anotar la marca de pausa de ${vid} para Claude atento`, saveError);
+  }
 }
 
 /** When a video's entry was touched last (to keep the newest). */

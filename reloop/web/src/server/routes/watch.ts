@@ -12,6 +12,7 @@ import { editMeta, getMeta } from "../storage/video-meta.ts";
 import {
   CHANGE_LABELS,
   CLAUDE_STATES,
+  PAUSES_TOKEN,
   isClaudeBusyWith,
   notifyWatch,
   readWatchState,
@@ -209,10 +210,12 @@ async function listen(c: Context<ReloopEnv>) {
         .map((change) => change.vid as string);
       setVideoStates(current, taken, (entry, at) => ({ ...entry!, state: "working", takenAt: at }));
     })) || (await readWatchState(c.env)).state;
+  // 03/12/2026: the last pause mark, on every first line (switch on or off): the watcher syncs the marks files by itself
+  const pausesSuffix = state.pauseMarkedAt ? ` ${PAUSES_TOKEN}${state.pauseMarkedAt}` : "";
   if (!state.enabled) {
     return sendText(
       c,
-      `sleep ${SLEEP_SECONDS}\nEl switch «Claude atento» está apagado en Reloop: el escucha espera sin hacer nada hasta que lo prendas (en Contenido a escala).\n`,
+      `sleep ${SLEEP_SECONDS}${pausesSuffix}\nEl switch «Claude atento» está apagado en Reloop: el escucha espera sin hacer nada hasta que lo prendas (en Contenido a escala).\n`,
     );
   }
   // 23-11: there is a «Mostrar en Finder» waiting
@@ -221,9 +224,12 @@ async function listen(c: Context<ReloopEnv>) {
   if (!last)
     return sendText(
       c,
-      `wait ${state.fastPollAt && nowMs - state.fastPollAt < FAST_POLL_MS ? FAST_WAIT_SECONDS : WAIT_SECONDS}${revealSuffix}\n`,
+      `wait ${state.fastPollAt && nowMs - state.fastPollAt < FAST_POLL_MS ? FAST_WAIT_SECONDS : WAIT_SECONDS}${revealSuffix}${pausesSuffix}\n`,
     );
-  return sendText(c, `${[`changes ${last.ms}`, ...newChanges.map(changeLine), ...WHAT_TO_DO].join("\n")}\n`);
+  return sendText(
+    c,
+    `${[`changes ${last.ms}${pausesSuffix}`, ...newChanges.map(changeLine), ...WHAT_TO_DO].join("\n")}\n`,
+  );
 }
 
 export const watchRoutes = new Hono<ReloopEnv>()
@@ -417,6 +423,7 @@ export const watchRoutes = new Hono<ReloopEnv>()
     });
     return sendJson(c, { id: queued ? id : null, ...statusOf(savedOrConflict(state), nowMs) });
   })
-  // the listener: plain text, the first line says what to do → «wait 5» · «sleep 30» · «changes <until>» + one line per change
+  // the listener: plain text, the first line says what to do → «wait 5» · «sleep 30» · «changes <until>» + one line per change;
+  // after it, optional tokens: «reveal» (wait only) and «pauses:<ms>» (the last pause mark, 03/12/2026)
   .get("/api/watch/listen", queryOf<{ since?: string; claude?: string }>(), listen)
   .all("/api/watch/*", () => fail(404, "no existe"));
