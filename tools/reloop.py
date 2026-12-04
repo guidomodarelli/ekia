@@ -16,8 +16,17 @@
       Sube el video, le pone miniatura, lo mete en la carpeta (la crea si no existe), le pone el estado,
       la skill que aprende con ese feedback y, si se la pasás, la transcripción para verla al lado del video.
       Con --code, el video se engancha con su lugar en el tablero de Contenido a escala.
+      Con --pauses (la carpeta del proyecto o los .pauses.json que deja cut.py), Reloop muestra cada pausa entre
+      palabras para que la persona marque cuáles están bien (sección «Pausas» del video, también en el celu).
       Skills: reel, intro-podcast, podcast, carrusel-podcast, ugly-ads, ecommerce, escala, historias, otro,
       y las que la persona creó y sumó a Reloop (reloop.py skills).
+  python reloop.py pauses list <id> [--json]
+  python reloop.py pauses mark <id> <id_pausa> ok|keep|shorten --author claude [--needs-review] [--note "…"]
+  python reloop.py pauses sync [<id> ...]
+      Las pausas que midió cut.py y sus marcas (de la persona en Reloop y de Claude). «list» las muestra con su
+      estado (⚠ las que esperan a la persona), «mark» deja una marca (Claude nunca pisa la de la persona) y «sync»
+      escribe en cada <crudo>.pause_marks.json lo que se marcó en Reloop (sin id, de todos los videos), para que
+      cut.py lo use al volver a cortar. list, mark y feedback sincronizan solos.
   python reloop.py wait [redo] [approved]
       Se queda mirando Reloop y termina apenas un video pasa a ese estado (por defecto redo, «Hacer de nuevo»): dice cuál.
       Estados: review (Revisar), redo (Hacer de nuevo), approved (Aprobado), rejected (Rechazado).
@@ -524,7 +533,7 @@ def transcript_for(video, transcript, dur):
             return json.load(f)
 
 
-def upload(video, title, folder_name, status, fps, skill, transcript, code=""):
+def upload(video, title, folder_name, status, fps, skill, transcript, code="", pauses_paths=()):
     if not os.path.exists(video):
         sys.exit(f"No encuentro el video «{video}»")
     ensure_running()
@@ -546,6 +555,13 @@ def upload(video, title, folder_name, status, fps, skill, transcript, code=""):
         changes["code"] = code
     if transcript:
         changes["tx"] = {"segments": segments(transcript_for(video, transcript, dur))}
+    pauses_upload = None
+    if pauses_paths:
+        import pauses
+        try:
+            pauses_upload = pauses.build_upload(video, list(pauses_paths))
+        except pauses.PausesError as error:
+            sys.exit(f"✗ No subí nada: {error}")
     with tempfile.TemporaryDirectory() as td:   # thumbnail: a frame from the first second
         jpg = os.path.join(td, "t.jpg")
         subprocess.run([ff.ffmpeg(), "-v", "error", "-y", "-ss", "0.6", "-i", video, "-frames:v", "1", "-vf", "scale=480:-2", jpg], check=True)
@@ -571,13 +587,18 @@ def upload(video, title, folder_name, status, fps, skill, transcript, code=""):
         request("PUT", f"/api/thumb/{vid}", raw=thumbnail, content_type="image/jpeg")
         if changes:
             request("PATCH", f"/api/meta/{vid}", changes)
+        if pauses_upload:
+            request("PUT", f"/api/pauses/{vid}", pauses_upload)
     except BaseException:
         try:   # if it broke halfway, remove it from Reloop: retrying leaves no duplicate
             request("POST", "/api/videos/bulk", {"vids": [vid], "action": "delete"})
         except BaseException:
             pass
         raise
-    print(json.dumps({"vid": vid, "link": link, "folder": folder_name or None, "status": status or None, "skill": skill or None}, ensure_ascii=False))
+    answer = {"vid": vid, "link": link, "folder": folder_name or None, "status": status or None, "skill": skill or None}
+    if pauses_upload:
+        answer["pauses"] = sum(len(source["pauses"]) for source in pauses_upload["sources"])
+    print(json.dumps(answer, ensure_ascii=False))
 
 
 def wait_for_status(statuses, from_now=True, interval=10):
@@ -709,9 +730,102 @@ def feedback(args, include_resolved):
         for r in c.get("replies") or []:
             md.append(f"  - ↳ **{r['name']}**: {r['text']}")
         md.append("")
+    md += pauses_feedback(vid)
     open(os.path.join(out, "feedback.md"), "w", encoding="utf-8").write("\n".join(md))
     print(os.path.abspath(out))
     print("\n".join(md))
+
+
+def video_id_of(link):
+    match = re.search(r"([a-f0-9]{10})", link)
+    if not match:
+        sys.exit(f"«{link}» no es un video de Reloop: pasá su id (10 letras y números) o su link")
+    return match.group(1)
+
+
+def pauses_feedback(vid):
+    """The «Pausas» part of feedback.md: syncs the marks to their files first, then lists what the person marked and
+    what still waits for them. Nothing when the video has no pauses."""
+    import pauses
+    try:
+        pauses.sync_video(BASE, vid)
+        video_pauses = pauses.api(BASE, "GET", f"/api/pauses/{vid}")
+    except pauses.ReloopAnswer as answer:
+        if answer.status == 404:
+            return []
+        return ["## Pausas", f"⚠️ No pude leer las pausas: {answer}", ""]
+    items = pauses.items_of(video_pauses)
+    marked = [item for item in items if item["review"]["person"]]
+    waiting = [item for item in items if item["review"]["waits_for_person"]]
+    lines = ["## Pausas", f"{len(items)} pausa(s) · {len(marked)} marcada(s) por la persona · {len(waiting)} "
+             f"{'espera' if len(waiting) == 1 else 'esperan'} a la persona "
+             f"· las marcas ya están en su .pause_marks.json (cut.py las usa al volver a cortar)", ""]
+    lines += [pauses.describe(item) for item in marked + waiting]
+    return lines + [""]
+
+
+def pauses_cmd(options):
+    """`pauses list | mark | sync`: the pauses of a video and their marks, the same ones the page shows."""
+    import pauses
+    pauses.print_utf8()
+    ensure_running()
+    try:
+        if options.action == "sync":
+            vids = [video_id_of(link) for link in options.videos] or pauses.api(BASE, "GET", "/api/pauses")["videos"]
+            failed = 0
+            for vid in vids:
+                for marks_file, result in pauses.sync_video(BASE, vid):
+                    if isinstance(result, str):
+                        failed += 1
+                        print(f"✗ {vid}: {result}")
+                    else:
+                        print(f"{'✔ escribí' if result else '· al día'} {marks_file}")
+            if not vids:
+                print("Ningún video tiene pausas (se suben con reloop.py upload … --pauses)")
+            return 1 if failed else 0
+        vid = video_id_of(options.video)
+        if options.action == "mark":
+            items = pauses.items_of(pauses.api(BASE, "GET", f"/api/pauses/{vid}"))
+            matches = [item for item in items if item["id"].startswith(options.pause_id)]
+            if len(matches) != 1:
+                sys.exit(f"✗ El id «{options.pause_id}» {'no es de ninguna pausa' if not matches else 'es de varias pausas'} "
+                         f"de este video. Las ves con: reloop.py pauses list {vid}")
+            sent = {"id": matches[0]["id"], "decision": options.decision, "author": options.author,
+                    "needsReview": options.needs_review}
+            if options.note:
+                sent["note"] = options.note
+            try:
+                pauses.api(BASE, "POST", f"/api/pauses/{vid}/mark", sent)
+            except pauses.ReloopAnswer as answer:
+                if answer.status == 409:
+                    print(f"✗ {answer}")
+                    return 1
+                raise
+            results = pauses.sync_video(BASE, vid)
+            marks_file = matches[0]["marksFile"]
+            problem = next((result for path, result in results if path == marks_file and isinstance(result, str)), None)
+            print(f"✔ {matches[0]['id']} → {pauses.DECISION_LABELS[options.decision]} ({options.author}"
+                  f"{', para que decida la persona' if options.needs_review else ''})"
+                  + (f", pero no la pude escribir en el archivo: {problem}" if problem else f" · en {marks_file}"))
+            return 1 if problem else 0
+        results = pauses.sync_video(BASE, vid)
+        video_pauses = pauses.api(BASE, "GET", f"/api/pauses/{vid}")
+        items = pauses.items_of(video_pauses)
+        waiting = [item["id"] for item in items if item["review"]["waits_for_person"]]
+        problems = [result for _, result in results if isinstance(result, str)]
+        if options.json:
+            print(json.dumps({"vid": vid, "person": video_pauses["person"], "waiting": waiting,
+                              "sync_problems": problems, "pauses": items}, ensure_ascii=False))
+            return 0
+        for item in items:
+            print(pauses.describe(item))
+        for problem in problems:
+            print(f"✗ {problem}")
+        print(f"{'⚠' if waiting else '✔'} {len(items)} pausa(s), {len(waiting)} {'espera' if len(waiting) == 1 else 'esperan'} a la persona · marcas de la página: "
+              f"{video_pauses['person']} · {BASE}/v/{vid}")
+        return 0
+    except pauses.ReloopAnswer as answer:
+        sys.exit(f"✗ {answer}")
 
 
 def show_trash():
@@ -778,6 +892,8 @@ def build_parser():
     upload_parser.add_argument("--skill", default="", help="la skill que aprende con ese feedback")
     upload_parser.add_argument("--transcript", default="", help="el .words.json del video, para verlo al lado")
     upload_parser.add_argument("--code", default="", help="el código de su lugar en el tablero de Contenido a escala")
+    upload_parser.add_argument("--pauses", nargs="+", default=[], metavar="RUTA",
+                               help="la carpeta del proyecto o los .pauses.json de cut.py: Reloop muestra cada pausa para marcarla")
     commands.add_parser("list", help="los videos con estado y comentarios")
     feedback_parser = commands.add_parser("feedback", help="baja el feedback de un video a feedback.md con imágenes")
     feedback_parser.add_argument("video", help="id o link del video")
@@ -790,6 +906,21 @@ def build_parser():
     resolve_parser = commands.add_parser("resolve", help="marca un comentario como resuelto")
     resolve_parser.add_argument("video")
     resolve_parser.add_argument("comment_id")
+    pauses_parser = commands.add_parser("pauses", help="las pausas de un video y sus marcas: list, mark, sync")
+    pauses_actions = pauses_parser.add_subparsers(dest="action", required=True, metavar="ACCIÓN")
+    pauses_list = pauses_actions.add_parser("list", help="todas las pausas con su estado (⚠ las que esperan a la persona)")
+    pauses_list.add_argument("video", help="id o link del video")
+    pauses_list.add_argument("--json", action="store_true", help="un solo documento JSON")
+    pauses_mark = pauses_actions.add_parser("mark", help="deja una marca en una pausa (y la escribe en su archivo)")
+    pauses_mark.add_argument("video", help="id o link del video")
+    pauses_mark.add_argument("pause_id", metavar="ID_PAUSA", help="el id de la pausa (alcanza con el principio)")
+    pauses_mark.add_argument("decision", choices=("ok", "keep", "shorten"),
+                             help="ok: la clase está bien · keep: respetarla · shorten: achicarla")
+    pauses_mark.add_argument("--author", required=True, help="quién marca: claude o el nombre de la persona")
+    pauses_mark.add_argument("--needs-review", action="store_true", help="que la decida la persona (Claude no está seguro)")
+    pauses_mark.add_argument("--note", default="", help="por qué")
+    pauses_sync = pauses_actions.add_parser("sync", help="escribe en cada .pause_marks.json lo que se marcó en Reloop")
+    pauses_sync.add_argument("videos", nargs="*", metavar="VIDEO", help="ids o links (sin ninguno: todos los que tienen pausas)")
     wait_parser = commands.add_parser("wait", help="espera a que un video pase a un estado")
     wait_parser.add_argument("statuses", nargs="*", default=["redo"], choices=VIDEO_STATUSES, metavar="ESTADO",
                              help="review, redo, approved o rejected (por defecto redo, «Hacer de nuevo»)")
@@ -831,7 +962,10 @@ def main(argv):
     elif command == "stop":
         stop()
     elif command == "upload":
-        upload(options.video, options.title, options.folder, options.status, options.fps, options.skill, options.transcript, options.code)
+        upload(options.video, options.title, options.folder, options.status, options.fps, options.skill, options.transcript, options.code,
+               options.pauses)
+    elif command == "pauses":
+        return pauses_cmd(options)
     elif command == "list":
         list_videos()
     elif command == "feedback":

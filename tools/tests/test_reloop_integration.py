@@ -27,6 +27,7 @@ import reloop_sandbox  # noqa: E402
 import ff  # noqa: E402
 import backup  # noqa: E402
 import preproduction  # noqa: E402
+import pauses  # noqa: E402
 
 READY_TIMEOUT_SECONDS = 120
 SIMULTANEOUS_COMMENTS = 20
@@ -111,6 +112,16 @@ def run_ideas(test, *arguments):
     kit = tempfile.mkdtemp(prefix="reloop-integration-kit-")
     test.addCleanup(shutil.rmtree, kit, ignore_errors=True)
     return subprocess.run([sys.executable, os.path.join(TOOLS_DIR, "ideas.py"), *arguments], capture_output=True,
+                          text=True, encoding="utf-8", errors="replace", timeout=120,
+                          env={**os.environ, "PYTHONIOENCODING": "utf-8", "EKIA_HOME": kit,
+                               "RELOOP_URL": f"http://127.0.0.1:{test.server.port}"})
+
+
+def run_reloop(test, *arguments):
+    """Runs `tools/reloop.py` against the test's Reloop (`test.server`), with a kit of its own (as `run_ideas`)."""
+    kit = tempfile.mkdtemp(prefix="reloop-integration-kit-")
+    test.addCleanup(shutil.rmtree, kit, ignore_errors=True)
+    return subprocess.run([sys.executable, os.path.join(TOOLS_DIR, "reloop.py"), *arguments], capture_output=True,
                           text=True, encoding="utf-8", errors="replace", timeout=120,
                           env={**os.environ, "PYTHONIOENCODING": "utf-8", "EKIA_HOME": kit,
                                "RELOOP_URL": f"http://127.0.0.1:{test.server.port}"})
@@ -806,6 +817,66 @@ class ReloopPromisesTests(unittest.TestCase):
         empty_title = self.run_ideas("add", "   ")
         self.assertNotEqual(empty_title.returncode, 0)
         self.assertIn("le falta el título", empty_title.stdout + empty_title.stderr)
+
+    def test_pauses_marked_on_the_page_and_by_claude_reach_the_marks_file_cut_py_reads(self):
+        """Pauses (03/12/2026): what `upload --pauses` sends is what the page reads; a mark made like the page does
+        (author: the person of the project) and one Claude makes with `pauses mark` end up in `<raw>.pause_marks.json`
+        (slate.pause_marks/1) after `pauses sync`; Claude never overwrites the person's; `pauses list --json` says which
+        ones wait for the person. A video without pauses says how to add them."""
+        root = tempfile.mkdtemp(prefix="reloop-integration-pauses-")
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        raw = os.path.join(root, "2 Crudos", "IMG_5064.MOV")
+        project = os.path.join(root, "3 Editados", "skill")
+        os.makedirs(os.path.dirname(raw))
+        os.makedirs(project)
+        open(raw, "wb").close()
+        reel = os.path.join(project, "reel_v1.mp4")
+        open(reel, "wb").close()
+        with open(os.path.join(project, "project.txt"), "w", encoding="utf-8") as handle:
+            handle.write("para: guido\nestilo: kinetic\n")
+
+        def pause(pause_id, start, confidence="high"):
+            return {"id": pause_id, "segment": 1, "before": {"index": 1, "word": "que"}, "after": {"index": 2, "word": "escriba"},
+                    "start": start, "end": start + 0.4, "duration": 0.4, "kind": "unintentional", "reasons": ["duda"],
+                    "signals": {}, "confidence": confidence, "confidence_reasons": [], "decided_by": "classifier",
+                    "result_duration": 0.13, "shortened": True, "mark": None}
+        with open(os.path.join(project, "IMG_5064_cut.pauses.json"), "w", encoding="utf-8") as handle:
+            json.dump({"schema": "slate.cut_pauses/1", "source": "../../2 Crudos/IMG_5064.MOV", "transcript": "IMG_5064.words.json",
+                       "pauses": [pause("pa11111111", 2.0), pause("pb22222222", 5.0, "low")]}, handle)
+        with open(os.path.join(project, "reel_v1.cuts.json"), "w", encoding="utf-8") as handle:
+            json.dump({"fuente": "../../2 Crudos/IMG_5064.MOV", "segmentos": [[1.0, 8.0]]}, handle)
+
+        vid = self.new_video_with_file("Reel con pausas")
+        status, saved = self.server.request("PUT", f"/api/pauses/{vid}", pauses.build_upload(reel, [project]))
+        self.assertEqual(status, 200, saved)
+        self.assertEqual((saved["person"], saved["sources"][0]["pauses"][0]["reelAt"]), ("guido", 1.0),
+                         "ERROR: Reloop no guardó lo que manda upload --pauses. CÓMO: revisá tools/pauses.build_upload y "
+                         "web/src/server/routes/pauses.ts (PUT).")
+
+        status, _ = self.server.request("POST", f"/api/pauses/{vid}/mark", {"id": "pa11111111", "decision": "keep"})
+        self.assertEqual(status, 200)
+        marked = run_reloop(self, "pauses", "mark", vid, "pb2", "shorten", "--author", "claude", "--needs-review", "--note", "¿piensa?")
+        self.assertEqual(marked.returncode, 0, marked.stdout + marked.stderr)
+        refused = run_reloop(self, "pauses", "mark", vid, "pa1", "ok", "--author", "claude")
+        self.assertEqual(refused.returncode, 1, refused.stdout + refused.stderr)
+        self.assertIn("persona", refused.stdout, "ERROR: Claude pisó (o no explicó por qué no pisa) la marca de la persona.")
+
+        synced = run_reloop(self, "pauses", "sync", vid)
+        self.assertEqual(synced.returncode, 0, synced.stdout + synced.stderr)
+        with open(os.path.join(project, "IMG_5064.pause_marks.json"), encoding="utf-8") as handle:
+            marks_file = json.load(handle)
+        self.assertEqual((marks_file["schema"], marks_file["source"]), ("slate.pause_marks/1", "../../2 Crudos/IMG_5064.MOV"))
+        self.assertEqual(sorted((mark["id"], mark["author"], mark["decision"], mark["needs_review"]) for mark in marks_file["marks"]),
+                         [("pa11111111", "guido", "keep", False), ("pb22222222", "claude", "shorten", True)],
+                         "ERROR: el archivo de marcas no tiene lo que se marcó en Reloop. POR QUÉ: cut.py lee ese archivo "
+                         "al volver a cortar. CÓMO: revisá pauses.sync_source y POST /api/pauses/<vid>/sync.")
+
+        listed = run_reloop(self, "pauses", "list", vid, "--json")
+        self.assertEqual(listed.returncode, 0, listed.stdout + listed.stderr)
+        self.assertEqual(json.loads(listed.stdout)["waiting"], ["pb22222222"])
+        without = run_reloop(self, "pauses", "list", self.new_video_with_file("Sin pausas"))
+        self.assertNotEqual(without.returncode, 0)
+        self.assertIn("--pauses", without.stdout + without.stderr, "ERROR: un video sin pausas no dice cómo sumarlas.")
 
     def test_videos_have_no_reactions(self):
         """Reactions were removed from Reloop (29/11/2026): no route to leave one, nothing about them in a new video's

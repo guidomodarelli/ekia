@@ -13,7 +13,7 @@ TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # script → (subcommands its help lists, an old command line that must fail)
 COMMANDS = {
     "reloop.py": (["open", "start", "build", "stop", "upload", "list", "feedback", "reply", "resolve", "wait", "skills", "phone",
-                  "trash", "restore", "backup", "sandbox"], ["abrir"]),
+                  "trash", "restore", "backup", "sandbox", "pauses"], ["abrir"]),
     "scale.py": (["upload", "assemble", "delete", "sheet", "helper", "show", "request", "render", "queue", "job", "cut", "make",
                   "claim", "join", "projects", "trimmed", "download"], ["hacer", "tablero", "1"]),
     "studio.py": (["new", "version", "show", "start", "list", "download", "backgrounds"], ["nueva", "config.json"]),
@@ -83,6 +83,22 @@ class CommandNamesTests(unittest.TestCase):
                                                    "--skill", "reel", "--transcript", "video.words.json", "--code", "tienda_v1"])
         self.assertEqual((options.video, options.title, options.folder, options.status, options.skill, options.transcript, options.code),
                          ("video.mp4", "Reel 1", "Reels", "review", "reel", "video.words.json", "tienda_v1"))
+
+    def test_upload_takes_the_pauses_and_pauses_has_list_mark_and_sync(self):
+        """`upload --pauses` and `pauses list|mark|sync` (03/12/2026): Slate's skills call them by these names."""
+        sys.path.insert(0, TOOLS_DIR)
+        import reloop
+        parser = reloop.build_parser()
+        options = parser.parse_args(["upload", "reel.mp4", "--title", "Reel", "--pauses", "3 Editados/skill", "x.pauses.json"])
+        self.assertEqual(options.pauses, ["3 Editados/skill", "x.pauses.json"])
+        marked = parser.parse_args(["pauses", "mark", "abc1234567", "p8e9", "shorten", "--author", "claude", "--needs-review",
+                                    "--note", "¿piensa?"])
+        self.assertEqual((marked.action, marked.video, marked.pause_id, marked.decision, marked.author, marked.needs_review,
+                          marked.note), ("mark", "abc1234567", "p8e9", "shorten", "claude", True, "¿piensa?"))
+        self.assertEqual(parser.parse_args(["pauses", "list", "abc1234567", "--json"]).json, True)
+        self.assertEqual(parser.parse_args(["pauses", "sync"]).videos, [])
+        code, output = run_tool("reloop.py", "pauses", "mark", "abc1234567", "p8e9", "borrar", "--author", "claude")
+        self.assertEqual(code, 2, output)
 
 
 if __name__ == "__main__":
