@@ -7,6 +7,7 @@ import io
 import json
 import os
 import shutil
+import socket
 import sys
 import tempfile
 import threading
@@ -69,8 +70,10 @@ class RecordingEditTests(unittest.TestCase):
 class FakeReloop:
     """A real HTTP server (the tool talks to it as to Reloop) that holds one script and answers like the real one."""
 
-    def __init__(self, script, conflict_on_save=False):
-        self.script, self.conflict_on_save, self.requests = script, conflict_on_save, []
+    def __init__(self, script, conflict_on_save=False, read_failure=None):
+        # `read_failure`: what the read of the script does instead of answering it: a status (500) or "cut" (the
+        # connection closes with no answer)
+        self.script, self.conflict_on_save, self.read_failure, self.requests = script, conflict_on_save, read_failure, []
         owner = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -90,11 +93,25 @@ class FakeReloop:
                 if self.path == "/api/me":
                     return self.answer(200, {"name": "Prueba"})
                 if self.path == f"/api/preproduction/scripts/{owner.script['id']}":
+                    if owner.read_failure == "cut":
+                        self.connection.shutdown(socket.SHUT_RDWR)
+                        return
+                    if owner.read_failure:
+                        return self.answer(owner.read_failure, {"error": "R2 no respondió"})
                     return self.answer(200, owner.script)
                 self.answer(404, {"error": "No existe"})
 
-            def do_POST(self):
+            def do_PUT(self):
                 body = json.loads(self.rfile.read(int(self.headers.get("content-length") or 0)) or b"null")
+                owner.requests.append(("PUT", self.path, body))
+                self.answer(200, {**body, "titulo": body.get("titulo", "")})
+
+            def do_POST(self):
+                raw = self.rfile.read(int(self.headers.get("content-length") or 0))
+                if self.path.split("?")[0].endswith("/files"):
+                    owner.requests.append(("POST", self.path, None))
+                    return self.answer(200, {"id": "a" * 32, "nombre": "guia.pdf", "tipo": "application/pdf", "bytes": len(raw)})
+                body = json.loads(raw or b"null")
                 owner.requests.append(("POST", self.path, body))
                 if owner.conflict_on_save:
                     return self.answer(409, {"conflicto": True, "guion": owner.script})
@@ -146,6 +163,48 @@ class SaveRecordingTests(unittest.TestCase):
         self.assertIn("20260101-000000", str(stopped.exception))
         self.assertIn("save", str(stopped.exception))
         self.assertEqual([method for method, _, _ in fake.requests if method == "POST"], [])
+
+    # a read that fails is not «the script does not exist»: it says what failed and sends nothing (not even the files)
+    READ_FAILURES = (
+        (500, "Reloop respondió 500", "R2 no respondió"),
+        ("cut", "Se cortó la conexión con Reloop", "prendido"),
+    )
+
+    def written(self, fake):
+        return [(method, path) for method, path, _ in fake.requests if method in ("POST", "PUT")]
+
+    def test_a_read_that_fails_is_not_taken_for_a_script_that_is_not_there_in_recording(self):
+        for failure, said, detail in self.READ_FAILURES:
+            with self.subTest(failure=failure):
+                fake = self.reloop_with(read_failure=failure)
+                with open(os.path.join(self.folder, "guia.pdf"), "wb") as file:
+                    file.write(PDF_BYTES)
+                with self.assertRaises(SystemExit) as stopped:
+                    preproduction.save_recording(self.SCRIPT["id"], self.json_file({"recursos": {"archivos": ["guia.pdf"]}}))
+                message = str(stopped.exception)
+                self.assertIn(said, message, "ERROR: «recording» no mostró por qué falló la lectura. POR QUÉ: la persona no sabe si Reloop falló o el guion no existe. CÓMO: stored_script (tools/preproduction.py) solo devuelve None con un 404 y deja salir cualquier otro error.")
+                self.assertNotIn("No hay un guion", message, "ERROR: una lectura que falló se tomó por «el guion no existe». POR QUÉ: tapa el error real y sugiere crear el guion. CÓMO: stored_script solo devuelve None con un 404.")
+                self.assertEqual(self.written(fake), [], "ERROR: se subió o guardó algo tras una lectura fallida. POR QUÉ: sin saber el guion no hay versión base. CÓMO: parar en stored_script antes de upload_resource_files.")
+
+    def test_a_read_that_fails_stops_save_with_an_id_before_uploading_or_saving(self):
+        for failure, said, detail in self.READ_FAILURES:
+            with self.subTest(failure=failure):
+                fake = self.reloop_with(read_failure=failure)
+                with open(os.path.join(self.folder, "guia.pdf"), "wb") as file:
+                    file.write(PDF_BYTES)
+                path = self.json_file({"titulo": "Guion", "gancho": "Un gancho", "lineas": ["Una línea", "Otra línea"],
+                                       "cierre": "¿Y vos?", "segundos": 30, "recursos": {"archivos": ["guia.pdf"]}})
+                with self.assertRaises(SystemExit) as stopped:
+                    preproduction.save(path, gid=self.SCRIPT["id"])
+                self.assertIn(said, str(stopped.exception), "ERROR: «save --id» siguió con un guion que no pudo leer. POR QUÉ: lo trata como nuevo y puede pisar el existente. CÓMO: stored_script deja salir todo error que no sea un 404.")
+                self.assertEqual(self.written(fake), [], "ERROR: «save --id» subió o guardó tras una lectura fallida. POR QUÉ: pisaría un guion que existe. CÓMO: parar en stored_script antes de subir.")
+
+    def test_a_404_on_save_with_an_id_is_a_new_script_and_it_is_saved(self):
+        fake = self.reloop_with()
+        path = self.json_file({"titulo": "Guion", "gancho": "Un gancho", "lineas": ["Una línea", "Otra línea"], "cierre": "¿Y vos?", "segundos": 30})
+        with contextlib.redirect_stdout(io.StringIO()):
+            preproduction.save(path, gid="20260101-000000")
+        self.assertEqual(self.written(fake), [("PUT", "/api/preproduction/scripts/20260101-000000")])
 
     def test_a_409_says_the_script_changed_and_what_to_do(self):
         self.reloop_with(conflict_on_save=True)

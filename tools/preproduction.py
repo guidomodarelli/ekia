@@ -743,14 +743,22 @@ def check_script(g):
     return errors, warnings
 
 
+def refused_with(error, status):
+    """True when `error` (the SystemExit of `reloop.request`) is Reloop answering that HTTP status."""
+    return f"Reloop respondió {status} en " in str(error.code)
+
+
 def stored_script(gid):
-    """The script Reloop has with that id (what a save without some fields keeps), or None for a new one."""
+    """The script Reloop has with that id (what a save without some fields keeps), or None when Reloop confirms with a
+    404 that there is none. Any other failure (a 500, a cut connection) stops with its own message: it is not a new script."""
     if not gid:
         return None
     try:
         return reloop.request("GET", f"/api/preproduction/scripts/{gid}")
-    except SystemExit:   # «Reloop respondió 404»: it is a new script
-        return None
+    except SystemExit as failed:
+        if refused_with(failed, 404):
+            return None
+        raise
 
 
 def upload_resource_files(gid, g, files):
@@ -845,7 +853,7 @@ def save_recording(gid, path):
     try:
         d = reloop.request("POST", f"/api/preproduction/scripts/{gid}", {**edit, "editado_base": base})
     except SystemExit as refused:
-        if "respondió 409" in str(refused.code):
+        if refused_with(refused, 409):
             sys.exit(f"✗ No lo guardé: el guion {gid} cambió mientras lo completabas (la persona lo corrigió en la página, o se guardó otra versión). "
                      f"Miralo con «show {gid}», ajustá el archivo y volvé a correr «recording».")
         raise
