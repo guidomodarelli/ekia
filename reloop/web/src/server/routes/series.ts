@@ -15,6 +15,7 @@ import { fail, jsonBody, sendJson, type ReceivedJson } from "../http.ts";
 import { onlyOnTheComputer, requireOwner } from "../middleware.ts";
 import {
   MISSING_SERIES,
+  editSeries,
   editedSeries,
   isSeriesId,
   newSeries,
@@ -25,7 +26,6 @@ import {
   restoreSeries,
   trashSeries,
   writeSeries,
-  type Series,
   type SeriesChanges,
   type SeriesDraft,
 } from "../storage/series.ts";
@@ -46,21 +46,6 @@ function seriesIdParam(c: Context<ReloopEnv>): string {
   return id;
 }
 
-/**
- * Changes the series of the path's `:id`.
- *
- * @param change the stored series → the changed one (it throws the 400 or 409 of a wrong change).
- * @returns the saved series.
- * @throws the 404 of a missing series.
- */
-async function replaceSeries(c: Context<ReloopEnv>, change: (existing: Series) => Series): Promise<Series> {
-  const existing = await readSeries(c.env, seriesIdParam(c));
-  if (!existing) fail(404, MISSING_SERIES);
-  const changed = change(existing);
-  await writeSeries(c.env, changed);
-  return changed;
-}
-
 export const seriesRoutes = new Hono<ReloopEnv>()
   .use("/api/series", onlyOnTheComputer, requireOwner)
   .use("/api/series/*", onlyOnTheComputer, requireOwner)
@@ -78,11 +63,18 @@ export const seriesRoutes = new Hono<ReloopEnv>()
   .put("/api/series/:id", jsonBody<SeriesDraft>(), async (c) =>
     sendJson(
       c,
-      await replaceSeries(c, (existing) => replacedSeries(existing, receivedBody(c.req.valid("json")), now())),
+      await editSeries(c.env, seriesIdParam(c), (existing) =>
+        replacedSeries(existing, receivedBody(c.req.valid("json")), now()),
+      ),
     ),
   )
   .patch("/api/series/:id", jsonBody<SeriesChanges>(), async (c) =>
-    sendJson(c, await replaceSeries(c, (existing) => editedSeries(existing, receivedBody(c.req.valid("json")), now()))),
+    sendJson(
+      c,
+      await editSeries(c.env, seriesIdParam(c), (existing) =>
+        editedSeries(existing, receivedBody(c.req.valid("json")), now()),
+      ),
+    ),
   )
   .delete("/api/series/:id", async (c) => {
     const id = seriesIdParam(c);

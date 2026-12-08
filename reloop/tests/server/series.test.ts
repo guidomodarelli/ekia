@@ -6,7 +6,8 @@
  * changed meanwhile), the trash, and the link of a script to its episode (`episodio_id`).
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { startTestServer, type TestServer } from "./server-harness.ts";
+import { editedSeries, editSeries, replacedSeries } from "../../web/src/server/storage/series.ts";
+import { startTestServer, type BucketAccess, type TestServer } from "./server-harness.ts";
 
 let reloop: TestServer;
 let online: TestServer;
@@ -447,5 +448,81 @@ describe("the script of an episode", () => {
     expect(answer.error).toContain("Ese episodio no existe en Series");
     expect(answer.error).toContain("000000000000");
     expect((await reloop.json("GET", "/api/preproduction/scripts/20261208-120000"))[0]).toBe(404);
+  });
+});
+
+/**
+ * The real bucket of the test server, with a hook that runs once right after a read of the series: what another save
+ * does between the read and the put of the first one.
+ */
+function bucketWithWriteAfterRead(key: string, between: () => Promise<void>): { VIDEOS: BucketAccess } {
+  let crossed = false;
+  const bucket = new Proxy(reloop.bucket, {
+    get(target, property, receiver) {
+      const member = Reflect.get(target, property, receiver);
+      if (property !== "get" || typeof member !== "function") return member;
+      return async (readKey: string, ...rest: unknown[]) => {
+        const read = await member.call(target, readKey, ...rest);
+        if (readKey === key && !crossed) {
+          crossed = true;
+          await between();
+        }
+        return read;
+      };
+    },
+  });
+  return { VIDEOS: bucket as BucketAccess };
+}
+
+describe("saving a series that another save crosses", () => {
+  it("does not overwrite a save that came in between: it reads again and answers the 409", async () => {
+    const created = await createSeries(reloop);
+    const key = `series/items/${created.id}.json`;
+    const env = bucketWithWriteAfterRead(key, async () => {
+      // Claude saves the series after the page's save read it and before it wrote
+      await reloop.json("PUT", `/api/series/${created.id}`, {
+        json: { title: "La de Claude", episodes: [{ topic: "Uno" }] },
+      });
+    });
+
+    const outcome = await editSeries(env as never, created.id, (existing) =>
+      editedSeries(existing, { title: "La de la página", baseUpdatedAt: created.updatedAt }, new Date().toISOString()),
+    ).catch((error: unknown) => error);
+
+    expect(outcome).toMatchObject({ status: 409 });
+    expect((await reloop.json<Series>("GET", `/api/series/${created.id}`))[1].title).toBe("La de Claude");
+  });
+
+  it("keeps a save that started from the version it finds when it reads again", async () => {
+    const created = await createSeries(reloop);
+    const key = `series/items/${created.id}.json`;
+    // a save that does not depend on the base (Claude's PUT without one) crossed by an edit of the page
+    const env = bucketWithWriteAfterRead(key, async () => {
+      await reloop.json("PATCH", `/api/series/${created.id}`, {
+        json: { description: "De la página", baseUpdatedAt: created.updatedAt },
+      });
+    });
+    const saved = await editSeries(env as never, created.id, (existing) =>
+      replacedSeries(existing, { title: "Reescrita", episodes: [{ topic: "Uno" }] }, new Date().toISOString()),
+    );
+    expect(saved.title).toBe("Reescrita");
+    const [, stored] = await reloop.json<Series>("GET", `/api/series/${created.id}`);
+    expect(stored.updatedAt).toBe(saved.updatedAt);
+    expect(stored.updatedAt > created.updatedAt).toBe(true);
+  });
+
+  it("does not bring back a series that was deleted after the save read it", async () => {
+    const created = await createSeries(reloop);
+    const key = `series/items/${created.id}.json`;
+    const env = bucketWithWriteAfterRead(key, async () => {
+      await reloop.json("DELETE", `/api/series/${created.id}`);
+    });
+    const outcome = await editSeries(env as never, created.id, (existing) =>
+      editedSeries(existing, { title: "Tarde", baseUpdatedAt: created.updatedAt }, new Date().toISOString()),
+    ).catch((error: unknown) => error);
+
+    expect(outcome).toMatchObject({ status: 404 });
+    expect((await reloop.json("GET", `/api/series/${created.id}`))[0]).toBe(404);
+    expect(await reloop.bucket.get(key)).toBeNull();
   });
 });

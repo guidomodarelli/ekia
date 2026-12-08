@@ -326,6 +326,39 @@ export const readSeries = (env: Bindings, id: string): Promise<Series | null> =>
 export const writeSeries = (env: Bindings, series: Series): Promise<unknown> =>
   env.VIDEOS.put(seriesKey(series.id), JSON.stringify(series), jsonHeaders);
 
+/** How many times a save that another one crossed reads the series again before giving up. */
+const EDIT_ATTEMPTS = 12;
+
+/**
+ * Changes a stored series without ever overwriting a save that came in after the read: the put only goes through if the
+ * series is still the version that was read (`etagMatches`). If it crossed with another save or a delete, it reads again
+ * and evaluates the change on what is there now: an older base answers the 409 with the current series, a series that
+ * is gone the 404 (it is never created again).
+ *
+ * `change` may run more than once: it must not read the request body nor have effects outside the series.
+ *
+ * @param change the stored series → the changed one (it throws the 400 or 409 of a wrong change).
+ * @returns the saved series.
+ * @throws the 404 of a missing series, what `change` threw, or an Error after {@link EDIT_ATTEMPTS} crossed attempts.
+ */
+export async function editSeries(env: Bindings, id: string, change: (existing: Series) => Series): Promise<Series> {
+  const key = seriesKey(id);
+  for (let attempt = 0; attempt < EDIT_ATTEMPTS; attempt++) {
+    const stored = await env.VIDEOS.get(key);
+    if (!stored) fail(404, MISSING_SERIES);
+    const changed = change(await stored.json<Series>());
+    const written = await env.VIDEOS.put(key, JSON.stringify(changed), {
+      ...jsonHeaders,
+      onlyIf: { etagMatches: stored.etag },
+    });
+    if (written) return changed;
+    await new Promise((wake) => setTimeout(wake, 5 + Math.random() * 20 * (attempt + 1)));
+  }
+  throw new Error(
+    `editSeries: no se pudo guardar ${key} después de ${EDIT_ATTEMPTS} intentos (demasiados cambios a la vez)`,
+  );
+}
+
 /**
  * Moves a series to the trash and empties what has been there for more than {@link SERIES_TRASH_DAYS} days.
  *
