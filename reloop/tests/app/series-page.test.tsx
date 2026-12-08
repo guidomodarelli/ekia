@@ -1183,6 +1183,70 @@ describe("the series page", () => {
       expect((title as HTMLTextAreaElement).value).toBe("La reescribió Claude");
     });
 
+    it("does not say a text was discarded when the person had none unsaved, only the box focused", async () => {
+      mountAt("/series", reloop.baseUrl);
+      await screen.findByRole("region", { name: "Objeciones de los clientes" });
+      store.set(OBJECTIONS_ID, {
+        ...store.get(OBJECTIONS_ID)!,
+        title: "La reescribió Claude",
+        updatedAt: "2026-12-08T11:00:00.000Z",
+      });
+      // adds an episode with Enter and stays in the box: everything typed was already sent
+      const next = within(sectionOf("Objeciones de los clientes")).getByRole("textbox", {
+        name: "Tema del próximo episodio",
+      });
+      next.focus();
+      fireEvent.change(next, { target: { value: "«Es complicado»" } });
+      fireEvent.keyDown(next, { key: "Enter" });
+
+      await screen.findByRole("region", { name: "La reescribió Claude" });
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(
+        screen.queryByText(/Tu texto sin guardar se descartó/),
+        "ERROR: el aviso dice que se descartó un texto sin guardar y no había ninguno. POR QUÉ: le dice a la persona algo que no pasó. CÓMO: showWhatReloopHas (web/src/app/routes/series/use-series-editor.ts) tiene que comparar el contenido (título, descripción y episodios) de lo que se ve con lo enviado, no los objetos.",
+      ).toBeNull();
+    });
+
+    it("gives one notice when a refused save drops several changes, and does not say the series changed if it did not", async () => {
+      mountAt("/series", reloop.baseUrl);
+      await screen.findByRole("region", { name: "Objeciones de los clientes" });
+      const { held, release } = aGate();
+      holdPatch = (request) => (request === patchesOf(reloop)[0] ? held : undefined);
+
+      // a save that Reloop refuses with 400, and two changes queued behind it
+      const topic = within(episodeRows("Objeciones de los clientes")[0]!).getByRole("textbox", {
+        name: /^Tema del episodio/,
+      });
+      fireEvent.change(topic, { target: { value: "VALOR PROHIBIDO" } });
+      fireEvent.blur(topic);
+      await waitFor(() =>
+        expect(
+          patchesOf(reloop),
+          "ERROR: el guardado que iba a rechazarse no salió. POR QUÉ: sin él no hay cambios en cola que descartar. CÓMO: revisá leaveTopic en web/src/app/routes/series/series-section.tsx.",
+        ).toHaveLength(1),
+      );
+      fireEvent.click(
+        within(episodeRows("Objeciones de los clientes")[1]!).getByRole("button", { name: /^Bajar el episodio/ }),
+      );
+      fireEvent.click(
+        within(episodeRows("Objeciones de los clientes")[0]!).getByRole("button", { name: /^Bajar el episodio/ }),
+      );
+      release();
+
+      await waitFor(() =>
+        expect(
+          screen.queryAllByText(/Lo que cambiaste después tampoco se guardó/).length,
+          "ERROR: no hay exactamente un aviso por rechazo cuando se descartan varios cambios. POR QUÉ: se apilan avisos iguales o la persona no se entera de que sus cambios no se guardaron. CÓMO: en web/src/app/routes/series/use-series-editor.ts avisá una vez por rechazo (una marca que se reinicia en cada rechazo) con un texto que valga para 409 y 400.",
+        ).toBe(1),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(screen.queryAllByText(/Lo que cambiaste después tampoco se guardó/)).toHaveLength(1);
+      expect(
+        screen.queryByText(/cambió mientras tanto/),
+        "ERROR: el aviso dice que la serie cambió mientras tanto en un rechazo que no fue un 409. POR QUÉ: es falso. CÓMO: usá un texto que valga para cualquier rechazo (web/src/app/routes/series/use-series-editor.ts).",
+      ).toBeNull();
+    });
+
     it("when the current version cannot be fetched after a 409, the screen goes back to what is saved and says why", async () => {
       mountAt("/series", reloop.baseUrl);
       await screen.findByRole("region", { name: "Objeciones de los clientes" });

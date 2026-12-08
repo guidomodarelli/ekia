@@ -30,8 +30,13 @@ const CONFLICT_NOTICE =
 const CONFLICT_NOTICE_MS = 6000;
 const DISCARDED_TEXT_NOTICE =
   "Tu texto sin guardar se descartó porque la serie cambió: mirá la de ahora y volvé a escribirlo.";
-const DROPPED_CHANGE_NOTICE =
-  "Ese cambio no se guardó porque la serie cambió mientras tanto: mirá la de ahora y volvé a hacerlo.";
+const DROPPED_CHANGE_NOTICE = "Lo que cambiaste después tampoco se guardó: mirá cómo quedó la serie y volvé a hacerlo.";
+
+/** Whether two drafts say the same (the title, the description and the episodes), not whether they are the same object. */
+const sameContent = (first: SeriesDraft, second: SeriesDraft): boolean =>
+  first.title === second.title &&
+  first.description === second.description &&
+  JSON.stringify(first.episodes) === JSON.stringify(second.episodes);
 
 const draftOf = (series: Series): SeriesDraft => ({
   title: series.title,
@@ -81,6 +86,8 @@ export function useSeriesEditor({ series, send, fetchCurrent, onSeries, sectionR
     pending: 0,
     epoch: 0,
     queue: Promise.resolve(),
+    /** Whether the notice of dropped changes was already shown for the last refusal. */
+    droppedNoticed: false,
   });
 
   /** Puts what Reloop has on screen and as the point everything starts from. */
@@ -119,7 +126,10 @@ export function useSeriesEditor({ series, send, fetchCurrent, onSeries, sectionR
     own.queue = own.queue.then(async () => {
       // after a refusal, what was waiting (and what was done while Reloop's version was fetched) is not sent over what
       // Reloop has
-      if (epoch !== own.epoch) notify.info(DROPPED_CHANGE_NOTICE, CONFLICT_NOTICE_MS);
+      if (epoch !== own.epoch && !own.droppedNoticed) {
+        own.droppedNoticed = true;
+        notify.info(DROPPED_CHANGE_NOTICE, CONFLICT_NOTICE_MS);
+      }
       if (epoch === own.epoch) {
         try {
           const saved = await send(series.id, { ...changes, baseUpdatedAt: own.base });
@@ -129,6 +139,7 @@ export function useSeriesEditor({ series, send, fetchCurrent, onSeries, sectionR
         } catch (saveError) {
           if (epoch === own.epoch) {
             own.epoch++;
+            own.droppedNoticed = false;
             await showWhatReloopHas(saveError);
           }
         }
@@ -149,7 +160,7 @@ export function useSeriesEditor({ series, send, fetchCurrent, onSeries, sectionR
       try {
         const current = await fetchCurrent(series.id);
         // a text that was being typed goes with the rest: the person is told
-        if (isTypingIn(sectionRef.current) && state.current.draft !== state.current.committed)
+        if (isTypingIn(sectionRef.current) && !sameContent(state.current.draft, state.current.committed))
           notify.info(DISCARDED_TEXT_NOTICE, CONFLICT_NOTICE_MS);
         adopt(current);
         onSeries(current);
