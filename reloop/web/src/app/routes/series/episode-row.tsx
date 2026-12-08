@@ -2,8 +2,9 @@
  * One episode of a series, as a row (no card): its place, the day (with its weekday), the topic (written whole, it grows
  * with the text), what it is for and its format (the scripts' own menus, with the suggested formats first), whether it
  * already has a script (with the script's state and a link) or «Crear guion», and the buttons to move it up or down and
- * to delete it. The topic saves on leaving the box; the day and the menus, at once.
+ * to delete it. The topic and a day typed with the keyboard save on leaving the box; a day chosen in the calendar and the menus, at once.
  */
+import { useRef, useState } from "react";
 import { ArrowDown, ArrowUp, FileText, Trash2 } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { ChoiceMenu } from "../../../ui/choice-menu.tsx";
@@ -62,6 +63,18 @@ export function EpisodeRow({
   const shape: ScriptShape | "" = isShape(episode.shape) ? episode.shape : "";
   const weekday = weekdayOf(episode.date);
   const onlyOne = total === 1;
+  // a day typed with the keyboard shows while it is typed and saves on leaving the field (Chromium emits a change per
+  // key: 0002, 0020, 0202, 2026); one chosen in the calendar saves at once
+  const [typedDay, setTypedDay] = useState<string | null>(null);
+  const typingDay = useRef(false);
+  function leaveDay(box: HTMLInputElement): void {
+    typingDay.current = false;
+    const typed = typedDay;
+    setTypedDay(null);
+    // an incomplete day reads as empty with `badInput`: it goes back to the saved one instead of erasing it
+    if (typed === null || typed === episode.date || box.validity.badInput) return;
+    onChange({ date: typed });
+  }
   return (
     <li className="flex gap-3 border-b border-border py-4 last:border-b-0">
       <span aria-hidden="true" className="w-6 shrink-0 pt-2 text-right text-sm text-muted-foreground tabular-nums">
@@ -82,9 +95,16 @@ export function EpisodeRow({
             <TextInput
               type="date"
               aria-label={`Día del episodio ${position}`}
-              value={episode.date}
+              value={typedDay ?? episode.date}
               disabled={!online}
-              onChange={(event) => onChange({ date: event.currentTarget.value })}
+              onKeyDown={() => {
+                typingDay.current = true;
+              }}
+              onChange={(event) => {
+                if (typingDay.current) setTypedDay(event.currentTarget.value);
+                else onChange({ date: event.currentTarget.value });
+              }}
+              onBlur={(event) => leaveDay(event.currentTarget)}
               className="h-8 w-[9.5rem] text-sm"
             />
             {weekday ? <span className="w-8 text-xs text-muted-foreground">{weekday}</span> : null}

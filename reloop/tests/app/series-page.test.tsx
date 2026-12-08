@@ -84,6 +84,7 @@ function aGate(): { held: Promise<void>; release: () => void } {
   return { held, release: () => resolvers.forEach((resolve) => resolve()) };
 }
 
+const secondDayBox = () => within(secondRow()).getByLabelText(/^Día del episodio/);
 const secondRow = () => episodeRows("Objeciones de los clientes")[1]!;
 const patchesOf = (reloop: FakeReloop, id = OBJECTIONS_ID) =>
   reloop.requests.filter((request) => request.method === "PATCH" && request.path === `/api/series/${id}`);
@@ -459,6 +460,41 @@ describe("the series page", () => {
         ["e1e1e1e1e1e1", "2026-12-11"],
         ["e2e2e2e2e2e2", "2026-12-12"],
       ]);
+    });
+
+    it("a day typed with the keyboard shows while it is typed and saves when the person leaves the field", async () => {
+      mountAt("/series", reloop.baseUrl);
+      await screen.findByRole("region", { name: "Objeciones de los clientes" });
+
+      // typing the year: Chromium emits 0002, 0020, 0202 and 2027, one change per key
+      fireEvent.keyDown(secondDayBox(), { key: "2" });
+      for (const partial of ["0002-12-11", "0020-12-11", "0202-12-11", "2027-12-11"])
+        fireEvent.change(secondDayBox(), { target: { value: partial } });
+      expect((secondDayBox() as HTMLInputElement).value).toBe("2027-12-11");
+      await new Promise((wait) => setTimeout(wait, 150));
+      expect(patchesOf(reloop)).toHaveLength(0);
+
+      fireEvent.blur(secondDayBox());
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
+      expect(sentOf(patchesOf(reloop)[0]!).episodes![1]).toMatchObject({ id: "e2e2e2e2e2e2", date: "2027-12-11" });
+      expect(screen.queryByText(/No se pudo guardar/)).toBeNull();
+    });
+
+    it("a day chosen in the calendar saves at once, and a half-typed day that is left goes back to the saved one", async () => {
+      mountAt("/series", reloop.baseUrl);
+      await screen.findByRole("region", { name: "Objeciones de los clientes" });
+
+      fireEvent.change(secondDayBox(), { target: { value: "2026-12-30" } });
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
+
+      // Chromium reports an incomplete date as an empty value with `badInput`
+      Object.defineProperty(secondDayBox(), "validity", { configurable: true, value: { badInput: true } });
+      fireEvent.keyDown(secondDayBox(), { key: "Backspace" });
+      fireEvent.change(secondDayBox(), { target: { value: "" } });
+      fireEvent.blur(secondDayBox());
+      await new Promise((wait) => setTimeout(wait, 150));
+      expect(patchesOf(reloop)).toHaveLength(1);
+      expect((secondDayBox() as HTMLInputElement).value).toBe("2026-12-30");
     });
 
     it("deletes an episode with «Deshacer», and never the only one of a series", async () => {
