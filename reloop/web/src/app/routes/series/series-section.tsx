@@ -10,6 +10,11 @@ import { AutoGrowTextarea, TextInput } from "../../../ui/fields.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import type { Episode, Series, SeriesChanges } from "../../api/queries/series.ts";
 import type { ScriptSummary } from "../../api/queries/scripts.ts";
+import {
+  MAX_EPISODE_TOPIC_LENGTH,
+  MAX_SERIES_DESCRIPTION_LENGTH,
+  MAX_SERIES_TITLE_LENGTH,
+} from "../../../server/storage/series-limits.ts";
 import { EpisodeRow, type EpisodePatch } from "./episode-row.tsx";
 import { episodeScripts, moveEpisode, nextEpisodeDate } from "./series-model.ts";
 import { useSeriesEditor } from "./use-series-editor.ts";
@@ -120,7 +125,7 @@ export function SeriesSection({
           aria-label="Título de la serie"
           value={title}
           disabled={!online}
-          maxLength={160}
+          maxLength={MAX_SERIES_TITLE_LENGTH}
           onChange={(event) => editor.type({ title: event.currentTarget.value })}
           onBlur={(event) => leaveTitle(event.currentTarget.value)}
           onKeyDown={(event) => {
@@ -142,6 +147,7 @@ export function SeriesSection({
         rows={1}
         aria-label="Descripción de la serie"
         placeholder="De qué va la serie (opcional)"
+        maxLength={MAX_SERIES_DESCRIPTION_LENGTH}
         value={description}
         disabled={!online}
         onChange={(event) => editor.type({ description: event.currentTarget.value })}
@@ -172,6 +178,7 @@ export function SeriesSection({
         <TextInput
           aria-label="Tema del próximo episodio"
           placeholder="Tema del próximo episodio…"
+          maxLength={MAX_EPISODE_TOPIC_LENGTH}
           value={nextTopic}
           disabled={!online}
           onChange={(event) => setNextTopic(event.currentTarget.value)}

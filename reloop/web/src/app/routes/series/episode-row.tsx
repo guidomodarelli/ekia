@@ -13,6 +13,7 @@ import { StatusBadge } from "../../../ui/status.tsx";
 import { Link } from "@tanstack/react-router";
 import type { Episode } from "../../api/queries/series.ts";
 import type { ScriptSummary } from "../../api/queries/scripts.ts";
+import { MAX_EPISODE_TOPIC_LENGTH } from "../../../server/storage/series-limits.ts";
 import { plainTextOf } from "../preproduction/script-text.ts";
 import {
   intentGroups,
@@ -86,6 +87,7 @@ export function EpisodeRow({
           aria-label={`Tema del episodio ${position}`}
           value={episode.topic}
           disabled={!online}
+          maxLength={MAX_EPISODE_TOPIC_LENGTH}
           onChange={(event) => onTopicType(event.currentTarget.value)}
           onBlur={(event) => onTopicDone(event.currentTarget.value)}
           className="min-h-9 max-h-[40svh] w-full py-1.5 text-[15.5px] leading-snug"

@@ -8,6 +8,11 @@
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import {
+  MAX_EPISODE_TOPIC_LENGTH,
+  MAX_SERIES_DESCRIPTION_LENGTH,
+  MAX_SERIES_TITLE_LENGTH,
+} from "../../web/src/server/storage/series-limits.ts";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
@@ -84,6 +89,7 @@ function aGate(): { held: Promise<void>; release: () => void } {
   return { held, release: () => resolvers.forEach((resolve) => resolve()) };
 }
 
+const limit = (box: HTMLElement) => (box as HTMLTextAreaElement).maxLength;
 const secondDayBox = () => within(secondRow()).getByLabelText(/^Día del episodio/);
 const secondRow = () => episodeRows("Objeciones de los clientes")[1]!;
 const patchesOf = (reloop: FakeReloop, id = OBJECTIONS_ID) =>
@@ -495,6 +501,21 @@ describe("the series page", () => {
       await new Promise((wait) => setTimeout(wait, 150));
       expect(patchesOf(reloop)).toHaveLength(1);
       expect((secondDayBox() as HTMLInputElement).value).toBe("2026-12-30");
+    });
+
+    it("stops the typing at what Reloop keeps, so no text is cut without a warning", async () => {
+      mountAt("/series", reloop.baseUrl);
+      const section = await screen.findByRole("region", { name: "Objeciones de los clientes" });
+      expect(limit(within(section).getByRole("textbox", { name: "Título de la serie" }))).toBe(MAX_SERIES_TITLE_LENGTH);
+      expect(limit(within(section).getByRole("textbox", { name: "Descripción de la serie" }))).toBe(
+        MAX_SERIES_DESCRIPTION_LENGTH,
+      );
+      expect(limit(within(secondRow()).getByRole("textbox", { name: /^Tema del episodio/ }))).toBe(
+        MAX_EPISODE_TOPIC_LENGTH,
+      );
+      expect(limit(within(section).getByRole("textbox", { name: "Tema del próximo episodio" }))).toBe(
+        MAX_EPISODE_TOPIC_LENGTH,
+      );
     });
 
     it("deletes an episode with «Deshacer», and never the only one of a series", async () => {
