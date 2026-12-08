@@ -74,6 +74,8 @@ export const LIST_PAGE_SIZE = 60;
 export const MAX_DOWNLOAD_BYTES = 700e6;
 /** How often the scripts list asks again while it is on screen (the script Claude just wrote shows up). */
 export const SCRIPTS_REFRESH_MS = 15_000;
+/** How often the stories list on screen asks again, so the story Claude just saved shows up by itself. */
+export const STORIES_REFRESH_MS = 15_000;
 /** After this long, coming back to the list asks Reloop again. */
 export const LIST_STALE_MS = 60_000;
 /** The speaking rate (words per second) until Reloop says the person's. */

@@ -12,7 +12,7 @@ import { IconButton } from "../../../ui/button.tsx";
  * @param props where to go when there is nothing to go back to.
  * @returns the button.
  */
-export function BackButton({ fallback }: { fallback: "/lite" | "/lite/guiones" }) {
+export function BackButton({ fallback }: { fallback: "/lite" | "/lite/guiones" | "/lite/historias" }) {
   const router = useRouter();
   const navigate = useNavigate();
   const canGoBack = useCanGoBack();

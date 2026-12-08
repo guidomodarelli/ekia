@@ -17,6 +17,7 @@ import { liteKeys, scriptQuery, scriptsQuery, type Script, type ScriptsAnswer } 
 import { isLayerOpen, useLiteUi } from "./lite-ui.tsx";
 import { LoadingMascot } from "./loading-mascot.tsx";
 import { RecordingNotes } from "./recording-notes.tsx";
+import { ScriptStories } from "./script-stories.tsx";
 import { PullToRefresh } from "./pull-to-refresh.tsx";
 import { markScriptSeen, speakingRateOf } from "./script-panel.tsx";
 import { Teleprompter, type TeleprompterText } from "./teleprompter.tsx";
@@ -200,6 +201,7 @@ function ScriptBody({ script, rate }: { script: Script; rate: number }) {
         </div>
       ) : null}
       {closing ? <Hook label={closingTexts(script.pedido?.tipo).name} text={closing} /> : null}
+      <ScriptStories scriptId={script.id} />
     </div>
   );
 }

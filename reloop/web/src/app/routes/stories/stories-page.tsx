@@ -23,6 +23,7 @@ import { storiesKeys, storiesListQuery, storyQuery, type Story, type StoryChange
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
 import { copyText } from "../../lib/share.ts";
+import { putStoryInCaches } from "./story-cache.ts";
 import { StoryEditor } from "./story-editor.tsx";
 import { StoryRequestBox, type StoriesAsk } from "./story-request-box.tsx";
 import { StoryRow } from "./story-row.tsx";
@@ -32,7 +33,6 @@ import {
   STORY_FILTERS,
   WEEK_GUIDE,
   countsByFilter,
-  mergeStories,
   newFrame,
   newFrameId,
   storiesInGroups,
@@ -121,7 +121,7 @@ export function StoriesPage() {
 
   /** A story came from Reloop: the list takes it unless it already has a newer one. */
   function takeStory(saved: Story): void {
-    queryClient.setQueryData<Story[]>(storiesKeys.list, (current) => mergeStories(current ?? [], saved));
+    putStoryInCaches(queryClient, saved);
   }
 
   async function ask(input: StoriesAsk): Promise<boolean> {
