@@ -487,6 +487,36 @@ describe("the series page", () => {
       expect(onlyOne.hasAttribute("disabled")).toBe(true);
     });
 
+    it("«Deshacer» of an episode puts back only that one, in its place, over what was changed after", async () => {
+      mountAt("/series", reloop.baseUrl);
+      await screen.findByRole("region", { name: "Objeciones de los clientes" });
+      fireEvent.click(
+        within(episodeRows("Objeciones de los clientes")[1]!).getByRole("button", { name: /^Borrar el episodio/ }),
+      );
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
+
+      // after the delete the person corrects the topic of another episode
+      const topic = within(episodeRows("Objeciones de los clientes")[0]!).getByRole("textbox", {
+        name: /^Tema del episodio/,
+      });
+      fireEvent.change(topic, { target: { value: "«Es carísimo»" } });
+      fireEvent.blur(topic);
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(2));
+
+      fireEvent.click(await screen.findByRole("button", { name: "Deshacer" }));
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(3));
+      expect(episodeRows("Objeciones de los clientes").map(topicOf)).toEqual([
+        "«Es carísimo»",
+        "«No tengo tiempo»",
+        LONG_TOPIC,
+      ]);
+      expect(store.get(OBJECTIONS_ID)!.episodes.map((one) => [one.id, one.topic])).toEqual([
+        ["e1e1e1e1e1e1", "«Es carísimo»"],
+        ["e2e2e2e2e2e2", "«No tengo tiempo»"],
+        ["e3e3e3e3e3e3", LONG_TOPIC],
+      ]);
+    });
+
     it("deletes a series to the trash and brings it back with «Deshacer»", async () => {
       mountAt("/series", reloop.baseUrl);
       await screen.findByRole("region", { name: "Preguntas frecuentes" });

@@ -86,9 +86,18 @@ export function SeriesSection({
     editor.change({ episodes: moveEpisode(episodes, from, from + direction) });
   }
   function deleteEpisode(id: string): void {
-    const before = editor.shown.episodes;
-    editor.change({ episodes: before.filter((one) => one.id !== id) });
-    notify.undoable(UNDO_EPISODE_NOTICE, () => editor.change({ episodes: before }));
+    const index = editor.shown.episodes.findIndex((one) => one.id === id);
+    const removed = editor.shown.episodes[index];
+    if (!removed) return;
+    editor.change({ episodes: editor.shown.episodes.filter((one) => one.id !== id) });
+    // «Deshacer» puts back only this episode, in its place, over what is there when it is clicked
+    notify.undoable(UNDO_EPISODE_NOTICE, () => {
+      const current = editor.draft().episodes;
+      if (current.some((one) => one.id === removed.id)) return;
+      const restored = [...current];
+      restored.splice(Math.min(index, restored.length), 0, removed);
+      editor.change({ episodes: restored });
+    });
   }
   function addEpisode(): void {
     const topic = nextTopic.trim();

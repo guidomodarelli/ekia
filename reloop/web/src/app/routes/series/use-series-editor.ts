@@ -154,6 +154,8 @@ export function useSeriesEditor({ series, send, fetchCurrent, onSeries, sectionR
   return {
     /** What is on screen. */
     shown,
+    /** What is on screen right now (not as of the render a handler was made in): for a handler that runs later. */
+    draft: () => state.current.draft,
     /** The last text of each field that was sent (a field left as it is does not save again). */
     committed: () => state.current.committed,
     type,
