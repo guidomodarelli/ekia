@@ -34,7 +34,7 @@ historia.json (lo escribe Claude):
   title: obligatorio, hasta 160 caracteres.
   purpose: para qué es (opcional): connect (Acercar: detrás de escena, el día, una opinión) | show (Mostrar: se ve cómo
     trabaja o un resultado, sin pedir nada) | sell (Vender: lleva un pedido).
-  status: idea (por defecto) | ready (lista para publicar) | published | discarded. Publicar o descartar es cosa de la persona.
+  status: idea (por defecto al crear; al reemplazar sin «status» se queda el que la persona eligió) | ready (lista para publicar) | published | discarded. Publicar o descartar es cosa de la persona.
   why: opcional, hasta 600 caracteres. scriptId: el guion de Reloop que acompaña a la historia (opcional; tiene que existir).
   frames: de 1 a 10 pantallas, en orden; lo que mejor anda son 3 a 5 (si mandás otra cantidad, te aviso, no se frena).
     visual: qué se ve (una foto, un video, la pantalla), hasta 300. text: el texto de la pantalla, hasta 400, con varias

@@ -125,6 +125,16 @@ def run_series(test, *arguments):
                                "RELOOP_URL": f"http://127.0.0.1:{test.server.port}"})
 
 
+def run_stories(test, *arguments):
+    """Runs `tools/stories.py` against the test's Reloop (`test.server`), with a kit of its own (as `run_series`)."""
+    kit = tempfile.mkdtemp(prefix="reloop-integration-kit-")
+    test.addCleanup(shutil.rmtree, kit, ignore_errors=True)
+    return subprocess.run([sys.executable, os.path.join(TOOLS_DIR, "stories.py"), *arguments], capture_output=True,
+                          text=True, encoding="utf-8", errors="replace", timeout=120,
+                          env={**os.environ, "PYTHONIOENCODING": "utf-8", "EKIA_HOME": kit,
+                               "RELOOP_URL": f"http://127.0.0.1:{test.server.port}"})
+
+
 def run_ideas(test, *arguments):
     """Runs `tools/ideas.py` against the test's Reloop (`test.server`), with a kit of its own (as `run_preproduction`)."""
     kit = tempfile.mkdtemp(prefix="reloop-integration-kit-")
@@ -820,6 +830,70 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertNotEqual(refused.returncode, 0, refused.stdout)
         self.assertIn("no existe", refused.stdout + refused.stderr)
         self.assertEqual(self.server.request("GET", "/api/preproduction/scripts/20261208-110000")[0], 404)
+
+    def test_a_story_claude_saves_gets_its_photo_and_what_happened_and_claude_reads_it_back(self):
+        """Historias (`/stories`, 08/12/2026): `stories.py save` puts a story in Reloop, the API the page reads gives it
+        back, a photo goes up through the file route and is read back by bytes, the person's page records the result
+        (published, replies, a note) and `stories.py learnings` shows it to Claude; saving again with --id never
+        overwrites what the person answered, and a story the server would refuse stops the save with its words."""
+        story = {"title": "Un día de grabación", "purpose": "connect", "why": "Muestra el proceso real",
+                 "frames": [{"visual": "el escritorio con el micrófono", "text": "Arrancamos"},
+                            {"text": "¿Cuál te gusta más?",
+                             "sticker": {"type": "poll", "prompt": "Elegí", "options": ["Este", "Aquel"]}}]}
+        story_file = os.path.join(self.workspace, "historia.json")
+        with open(story_file, "w", encoding="utf-8") as file:
+            json.dump(story, file, ensure_ascii=False)
+        saved = run_stories(self, "save", story_file)
+        self.assertEqual(saved.returncode, 0, saved.stdout + saved.stderr)
+        status, listed = self.server.request("GET", "/api/stories")
+        self.assertEqual(status, 200, listed)
+        stored = next(one for one in listed["stories"] if one["title"] == "Un día de grabación")
+        self.assertEqual([(frame["visual"], frame["text"], frame["sticker"]["type"]) for frame in stored["frames"]],
+                         [("el escritorio con el micrófono", "Arrancamos", "none"), ("", "¿Cuál te gusta más?", "poll")],
+                         "ERROR: la historia que guardó stories.py no llegó a la página como la mandó. POR QUÉ: /stories lee de "
+                         "GET /api/stories. CÓMO: revisá reloop/web/src/server/routes/stories.ts y tools/stories.py.")
+
+        png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+        upload = urllib.request.Request(f"http://127.0.0.1:{self.server.port}/api/stories/{stored['id']}/files?name=foto.png",
+                                        data=png, method="POST", headers={"content-type": "application/octet-stream"})
+        with urllib.request.urlopen(upload, timeout=30) as response:
+            media = json.loads(response.read())
+        self.assertEqual((media["type"], media["bytes"]), ("image/png", len(png)))
+        status, _, body = self.server.fetch_bytes(f"/api/stories/{stored['id']}/files/{media['id']}")
+        self.assertEqual((status, body), (200, png),
+                         "ERROR: la foto que se subió no vuelve igual. POR QUÉ: la página la muestra y la descarga de esa ruta. "
+                         "CÓMO: revisá reloop/web/src/server/storage/story-files.ts.")
+
+        frames = [dict(stored["frames"][0], media=media), stored["frames"][1]]
+        status, edited = self.server.request("PATCH", f"/api/stories/{stored['id']}", {
+            "frames": frames, "status": "published", "feedback": {"replies": 7, "note": "Anduvo la encuesta"},
+            "baseUpdatedAt": stored["updatedAt"]})
+        self.assertEqual(status, 200, edited)
+        self.assertTrue(edited["publishedAt"])
+        self.assertEqual(edited["frames"][0]["media"]["id"], media["id"])
+
+        learned = run_stories(self, "learnings")
+        self.assertEqual(learned.returncode, 0, learned.stdout + learned.stderr)
+        for expected in ("Un día de grabación", "Publicada", "Respuestas: 7", "Anduvo la encuesta", "Encuesta"):
+            self.assertIn(expected, learned.stdout, "ERROR: learnings no le cuenta a Claude lo que pasó con la historia. "
+                          "POR QUÉ: Claude lo lee antes de proponer otras. CÓMO: learning_lines en tools/stories.py.")
+
+        story["title"] = "Un día de grabación (otra vuelta)"
+        with open(story_file, "w", encoding="utf-8") as file:
+            json.dump(story, file, ensure_ascii=False)
+        again = run_stories(self, "save", story_file, "--id", stored["id"])
+        self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
+        _, current = self.server.request("GET", f"/api/stories/{stored['id']}")
+        self.assertEqual((current["feedback"], current["status"]), ({"replies": 7, "note": "Anduvo la encuesta"}, "published"),
+                         "ERROR: guardar de nuevo con --id pisó lo que la persona respondió. POR QUÉ: el feedback es suyo y "
+                         "Claude nunca lo toca. CÓMO: replacedStory en reloop/web/src/server/storage/stories.ts.")
+
+        story["scriptId"] = "20261208-999999"
+        with open(story_file, "w", encoding="utf-8") as file:
+            json.dump(story, file, ensure_ascii=False)
+        refused = run_stories(self, "save", story_file)
+        self.assertNotEqual(refused.returncode, 0, refused.stdout)
+        self.assertIn("no existe", refused.stdout + refused.stderr)
 
     def test_what_a_script_is_for_its_format_and_its_request_go_from_the_tool_to_the_page(self):
         """Intention, format and request (07/12/2026): Claude saves the three with `preproduction.py save`, the server

@@ -379,7 +379,8 @@ export function newStory(body: unknown, id: string, now: string, uploaded: Uploa
 export function replacedStory(existing: Story, body: unknown, now: string, uploaded: UploadedFiles): Story {
   const sent = bodyObject(body);
   assertCurrentVersion(existing, sent.baseUpdatedAt, false, VERSION_WORDS);
-  const status = cleanStatus(sent.status);
+  // Claude replacing a story without a status leaves the one the person chose (publishing or discarding is theirs)
+  const status = sent.status !== undefined ? cleanStatus(sent.status) : existing.status;
   return {
     id: existing.id,
     title: cleanTitle(sent.title),

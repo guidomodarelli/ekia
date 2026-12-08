@@ -354,6 +354,18 @@ describe("historias", () => {
       expect(replaced.title).toBe("Otro título");
     });
 
+    it("keeps the status the person chose when Claude replaces the story without saying one", async () => {
+      const created = await createStory(reloop);
+      const [, published] = await reloop.json<Story>("PATCH", `/api/stories/${created.id}`, {
+        json: { status: "published", baseUpdatedAt: created.updatedAt },
+      });
+      const [status, replaced] = await reloop.json<Story>("PUT", `/api/stories/${created.id}`, {
+        json: { title: "Otra vuelta", frames: [{ visual: "uno" }] },
+      });
+      expect(status).toBe(200);
+      expect([replaced.status, replaced.publishedAt]).toEqual(["published", published.publishedAt]);
+    });
+
     it.each([
       [{ id: "no-es-un-id", visual: "uno" }, "La pantalla 1: «id» dice «no-es-un-id», que no es un id de pantalla"],
       [
