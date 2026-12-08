@@ -163,6 +163,21 @@ Convenciones:
   `episodeScripts`). «Crear guion» lleva a `/preproduction?episode=<id>`: Guiones lee el episodio de la API, lo pone en el
   compositor (`episodeAsScriptIdea`) con su intención y formato, y el pedido lleva «Sale del episodio <id>…» para que el
   guion.json traiga `episodio_id`. Borrar una serie la manda a la papelera 7 días («Deshacer»); sus guiones no se borran.
+- **Historias** (`routes/stories/`, `/stories`): secuencias cortas de pantallas para las historias de Instagram (Reloop no
+  publica: se copia el texto, se baja el archivo y se publica a mano). Arriba, «Nueva historia» y «Pedile ideas a Claude»
+  (`story-request-box.tsx`): copia el pedido (`storiesRequest`, que manda leer `stories.py learnings`, proponer 3
+  secuencias sin inventar experiencias y guardarlas con `stories.py save`, con el formato y las listas). La lista son filas
+  (`story-row.tsx`) con los filtros Por publicar / Publicadas / Descartadas / Todas (`storiesWithFilter`); una fila abre la
+  historia (`story-editor.tsx`): título, estado, para qué, «por qué podría andar» en voz baja, sus pantallas
+  (`story-frame-editor.tsx`, reutilizable: lo visto, el texto con «Copiar texto», el sticker en `sticker-editor.tsx` y la
+  foto o el video en `frame-media.tsx`) y, al publicar o descartar, `story-feedback.tsx` («¿Cómo te fue?» / «¿Por qué
+  no?»), que Claude lee antes de proponer otras. Se guarda solo con `use-story-editor.ts`, que es el editor compartido
+  `lib/use-versioned-editor.ts` (el mismo de Series: cola por documento, `baseUpdatedAt`, 409) en modo `keep`: si Reloop no
+  toma un guardado, lo escrito se queda en pantalla, un aviso dice que no se guardó y «Guardar de nuevo» lo reenvía. Un
+  sticker incompleto no se manda hasta que lo esté (`stickerGap`); los archivos se revisan antes de subir
+  (`refusalOfStoryFile`: foto hasta 20 MB, video hasta 100 MB). La consulta `storiesOfScriptQuery` (`?scriptId=`) y
+  `StoryFrameEditor` quedan para mostrar las historias de un guion. Borrar manda la historia a la papelera 7 días
+  («Deshacer»); sus archivos se borran al vaciarla.
 - **Ideas** (`routes/ideas/`): un solo cuadro (`new-idea-box.tsx`) para escribir o dictar (⌃ Control en la compu, el
   micrófono en el celu); se guarda crudo (`raw`, sin título, `organizedAt` null) y lo ordena Claude atento con
   `tools/ideas.py organize`. Mientras haya una sin ordenar, la lista se vuelve a pedir cada 3 s y la fila dice
@@ -199,7 +214,7 @@ Convenciones:
 
 ## Páginas con barra lateral
 
-La biblioteca (`/`), Guiones, Ideas, Series, Estudio y Contenido a escala comparten la barra izquierda (`components/app-sidebar.tsx`)
+La biblioteca (`/`), Guiones, Ideas, Series, Historias, Estudio y Contenido a escala comparten la barra izquierda (`components/app-sidebar.tsx`)
 a través de `components/sidebar-layout.tsx`:
 
 ```tsx
@@ -208,7 +223,7 @@ a través de `components/sidebar-layout.tsx`:
 </SidebarLayout>
 ```
 
-- `active`: `"library" | "preproduction" | "ideas" | "series" | "studio" | "scale"`. La biblioteca pasa además `currentFolderId` y
+- `active`: `"library" | "preproduction" | "ideas" | "series" | "stories" | "studio" | "scale"`. La biblioteca pasa además `currentFolderId` y
   `libraryActions` (Nueva carpeta y Papelera).
 - En menos de 768 px la barra se esconde y el primer botón de la cabecera («Abrir el menú») la abre como panel; un link,
   tocar afuera o Escape la cierran. Abierta como panel, marca `data-modal-open` y los atajos del video no corren.
