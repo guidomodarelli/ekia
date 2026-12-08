@@ -15,15 +15,17 @@
 import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
 import { SCRIPT_INTENTS, SCRIPT_SHAPES } from "./script-intent.ts";
+import {
+  MAX_EPISODES,
+  MAX_EPISODE_TOPIC_LENGTH,
+  MAX_SERIES_DESCRIPTION_LENGTH,
+  MAX_SERIES_TITLE_LENGTH,
+} from "./series-limits.ts";
 
 export const SERIES_PREFIX = "series/items/";
 export const SERIES_TRASH_PREFIX = "series/trash/";
 /** Deleted series wait this long in the trash. */
 export const SERIES_TRASH_DAYS = 7;
-export const MAX_SERIES_TITLE_LENGTH = 160;
-export const MAX_SERIES_DESCRIPTION_LENGTH = 2000;
-export const MAX_EPISODE_TOPIC_LENGTH = 300;
-export const MAX_EPISODES = 100;
 const SERIES_ID = /^[a-f0-9]{12}$/;
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MILLISECONDS_PER_DAY = 86_400_000;

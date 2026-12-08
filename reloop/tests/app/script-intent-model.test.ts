@@ -69,11 +69,23 @@ describe("the request copied for Claude", () => {
 
   it("is short: the idea, the four decisions and one paragraph of instructions", () => {
     expect(scriptRequest(30, "Mi idea").split("\n\n")).toHaveLength(3);
-    expect(scriptRequest(30, "Mi idea", "abc", { intent: "vender", shape: "oferta" }).split("\n\n")).toHaveLength(4);
+    expect(
+      scriptRequest(
+        30,
+        "Mi idea",
+        { kind: "idea", id: "abc", title: "Mi idea" },
+        { intent: "vender", shape: "oferta" },
+      ).split("\n\n"),
+    ).toHaveLength(4);
   });
 
   it("keeps the idea id sentence", () => {
-    const request = scriptRequest(30, "Mi idea", "abc123", { intent: "vender", shape: "oferta" });
+    const request = scriptRequest(
+      30,
+      "Mi idea",
+      { kind: "idea", id: "abc123", title: "Mi idea" },
+      { intent: "vender", shape: "oferta" },
+    );
     expect(request).toContain('Sale de la idea abc123 de la página Ideas: poné "idea_id": "abc123" en el guion.json.');
   });
 

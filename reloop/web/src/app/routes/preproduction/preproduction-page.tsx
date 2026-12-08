@@ -7,7 +7,9 @@
  *
  * «Crear guion» on Ideas comes with `?idea=<id>`: the page reads that idea from the API, puts it in the composer as
  * text for a script (`ideaAsScriptIdea`) and drops the id from the address; the request then carries the id, so the
- * script remembers it (`idea_id`) and the idea shows its script.
+ * script remembers it (`idea_id`) and the idea shows its script. On a Series episode it is `?episode=<id>`: the composer
+ * gets the episode as text (`episodeAsScriptIdea`) and its intention and format (or «Que Claude proponga» for what it has
+ * not decided), and the script remembers the episode (`episodio_id`), which then shows its script.
  */
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -28,11 +30,13 @@ import {
   type TrashAnswer,
 } from "../../api/queries/scripts.ts";
 import { ideaListQuery, type Idea } from "../../api/queries/ideas.ts";
+import { seriesListQuery, type Series } from "../../api/queries/series.ts";
 import { ApiErrorNotice, messageForPerson } from "../../components/api-error-notice.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
 import { copyText } from "../../lib/share.ts";
 import { readPreference, savePreference } from "../lite/lite-storage.ts";
 import { ideaAsScriptIdea } from "../ideas/ideas-model.ts";
+import { episodeAsScriptIdea } from "../series/series-model.ts";
 import { IdeaComposer } from "./idea-composer.tsx";
 import {
   DEFAULT_SECONDS,
@@ -49,7 +53,7 @@ import { MicrophoneIcon } from "./preproduction-icons.tsx";
 import { isIntent, isShape, type ScriptIntent, type ScriptShape } from "./script-intent-model.ts";
 import { SCRIPT_SECTION_ID, ScriptEditor, scrollToScript } from "./script-editor.tsx";
 import { ScriptBulkBar, ScriptList, useScriptSelection } from "./script-list.tsx";
-import { DEFAULT_SPEECH_RATE, countWords, scriptRequest } from "./script-text.ts";
+import { DEFAULT_SPEECH_RATE, countWords, scriptRequest, type ScriptOrigin } from "./script-text.ts";
 
 const PAGE_TITLE = "Guiones | Reloop";
 const OPEN_SCRIPT_HASH = /^\/g\/([\d-]+)$/;
@@ -61,20 +65,21 @@ const SHORT_IDEA = "Contá un poco más de la idea: con dos o tres frases alcanz
 const SHORT_IDEA_TOAST_MS = 3200;
 const LONG_TOAST_MS = 6000;
 const MISSING_IDEA = "Esa idea ya no está en Ideas (¿la borraste?): contá la idea acá.";
+const MISSING_EPISODE = "Ese episodio ya no está en Series (¿borraste la serie?): contá la idea acá.";
 
-/** The idea of the Ideas page the composer's idea came from. */
-interface IdeaOrigin {
-  id: string;
-  title: string;
-}
-
-/** The saved origin, or null (none, or a value that is not one). */
-function savedOrigin(): IdeaOrigin | null {
+/** The saved origin, or null (none, or a value that is not one). One saved before episodes has no `kind`: it is an idea. */
+function savedOrigin(): ScriptOrigin | null {
   try {
     const saved: unknown = JSON.parse(readPreference(PREPRODUCTION_STORAGE_KEYS.ideaOrigin) ?? "null");
-    return saved && typeof saved === "object" && "id" in saved && "title" in saved
-      ? { id: String(saved.id), title: String(saved.title) }
-      : null;
+    if (!saved || typeof saved !== "object" || !("id" in saved) || !("title" in saved)) return null;
+    if ("kind" in saved && saved.kind === "episode")
+      return {
+        kind: "episode",
+        id: String(saved.id),
+        title: String(saved.title),
+        seriesTitle: "seriesTitle" in saved ? String(saved.seriesTitle) : "",
+      };
+    return { kind: "idea", id: String(saved.id), title: String(saved.title) };
   } catch (parseError) {
     console.warn("preproduction:savedOrigin la idea de origen guardada no es JSON: se ignora", parseError);
     return null;
@@ -135,7 +140,8 @@ export function PreproductionPage() {
   const hash = useLocation({ select: (location) => location.hash });
   const openId = OPEN_SCRIPT_HASH.exec(hash ?? "")?.[1] ?? null;
   const fromIdea = useSearch({ from: "/preproduction", select: (search) => search.idea ?? null });
-  const [origin, setOrigin] = useState<IdeaOrigin | null>(savedOrigin);
+  const fromEpisode = useSearch({ from: "/preproduction", select: (search) => search.episode ?? null });
+  const [origin, setOrigin] = useState<ScriptOrigin | null>(savedOrigin);
 
   const [requestedAt, setRequestedAt] = useState(
     () => Number(readPreference(PREPRODUCTION_STORAGE_KEYS.requestedAt)) || 0,
@@ -168,6 +174,7 @@ export function PreproductionPage() {
   const script = useQuery({ ...scriptQuery(api, openId ?? ""), enabled: !!openId });
   const projects = useQuery(scaleProjectsQuery(api));
   const ideas = useQuery({ ...ideaListQuery(api), enabled: !!fromIdea });
+  const series = useQuery({ ...seriesListQuery(api), enabled: !!fromEpisode });
 
   const online = list.isSuccess;
   /** The last list Reloop sent: with Reloop off it stays on screen, as it did on the old page. */
@@ -277,7 +284,7 @@ export function PreproductionPage() {
     savePreference(PREPRODUCTION_STORAGE_KEYS.idea, text);
   }
 
-  function changeOrigin(next: IdeaOrigin | null): void {
+  function changeOrigin(next: ScriptOrigin | null): void {
     setOrigin(next);
     savePreference(PREPRODUCTION_STORAGE_KEYS.ideaOrigin, next ? JSON.stringify(next) : null);
   }
@@ -297,7 +304,7 @@ export function PreproductionPage() {
       return;
     }
     // the idea stays in the box if the request could not be copied
-    if (!(await askClaude(scriptRequest(seconds, text, origin?.id ?? null, { intent, shape })))) return;
+    if (!(await askClaude(scriptRequest(seconds, text, origin, { intent, shape })))) return;
     markRequested();
     changeIdea("");
     changeOrigin(null);
@@ -313,7 +320,7 @@ export function PreproductionPage() {
     const chosen = all.find((one) => one.id === id);
     if (chosen) {
       changeIdea(ideaAsScriptIdea(chosen));
-      changeOrigin({ id: chosen.id, title: chosen.title });
+      changeOrigin({ kind: "idea", id: chosen.id, title: chosen.title });
       ideaField.current?.focus();
     } else {
       setNotice(MISSING_IDEA);
@@ -323,6 +330,30 @@ export function PreproductionPage() {
   useEffect(() => {
     if (fromIdea && ideas.data) onIdeaToScript(fromIdea, ideas.data);
   }, [fromIdea, ideas.data]);
+
+  // «Crear guion» on a Series episode: its text, intention and format go into the composer, and its id leaves the address
+  const onEpisodeToScript = useEffectEvent((id: string, all: Series[]) => {
+    const owner = all.find((one) => one.episodes.some((episode) => episode.id === id));
+    const chosen = owner?.episodes.find((episode) => episode.id === id);
+    if (owner && chosen) {
+      changeIdea(episodeAsScriptIdea(owner, chosen));
+      changeOrigin({ kind: "episode", id: chosen.id, title: chosen.topic, seriesTitle: owner.title });
+      // what the episode has not decided is «Que Claude proponga», not what was chosen for another script
+      const episodeIntent = isIntent(chosen.intent) ? chosen.intent : "";
+      const episodeShape = isShape(chosen.shape) ? chosen.shape : "";
+      setIntent(episodeIntent);
+      savePreference(PREPRODUCTION_STORAGE_KEYS.intent, episodeIntent || null);
+      setShape(episodeShape);
+      savePreference(PREPRODUCTION_STORAGE_KEYS.shape, episodeShape || null);
+      ideaField.current?.focus();
+    } else {
+      setNotice(MISSING_EPISODE);
+    }
+    void navigate({ to: "/preproduction", search: {}, hash: hash ?? "", replace: true });
+  });
+  useEffect(() => {
+    if (fromEpisode && series.data) onEpisodeToScript(fromEpisode, series.data);
+  }, [fromEpisode, series.data]);
 
   async function deleteScripts(ids: string[]): Promise<void> {
     if (!ids.length) return;

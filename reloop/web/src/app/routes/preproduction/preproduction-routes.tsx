@@ -1,6 +1,7 @@
 /**
  * `/preproduction`: Guiones. The open script goes in the hash (`#/g/<id>`), as the old page and `preproduction.py open`.
- * `?idea=<id>` («Crear guion» on Ideas) loads the composer with that idea, read from the API (never its text in the
+ * `?idea=<id>` («Crear guion» on Ideas) loads the composer with that idea, and `?episode=<id>` («Crear guion» on a
+ * Series episode) with that episode, its intention and its format: both read from the API (never their text in the
  * address).
  */
 import { createRoute } from "@tanstack/react-router";
@@ -11,6 +12,8 @@ export const preproductionRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/preproduction",
   component: PreproductionPage,
-  validateSearch: (search: Record<string, unknown>): { idea?: string } =>
-    typeof search.idea === "string" && search.idea ? { idea: search.idea } : {},
+  validateSearch: (search: Record<string, unknown>): { idea?: string; episode?: string } => ({
+    ...(typeof search.idea === "string" && search.idea ? { idea: search.idea } : {}),
+    ...(typeof search.episode === "string" && search.episode ? { episode: search.episode } : {}),
+  }),
 });

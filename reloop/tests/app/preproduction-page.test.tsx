@@ -585,6 +585,82 @@ describe("Guiones", () => {
     });
   });
 
+  describe("«Crear guion» from an episode (Series)", () => {
+    const EPISODE_ID = "e2e2e2e2e2e2";
+    const SERIES = {
+      id: "aaaaaaaaaaaa",
+      title: "Objeciones de los clientes",
+      description: "",
+      episodes: [
+        { id: "e1e1e1e1e1e1", topic: "«Es caro»", date: "2026-12-10", intent: "", shape: "" },
+        { id: EPISODE_ID, topic: "«No tengo tiempo»", date: "2026-12-11", intent: "vender", shape: "objecion" },
+      ],
+      createdAt: "2026-12-08T10:00:00.000Z",
+      updatedAt: "2026-12-08T10:00:00.000Z",
+    };
+
+    it("loads the composer with the episode, its intention and its format, and the request carries the episode's id", async () => {
+      routes["GET /api/series"] = { status: 200, body: { series: [SERIES] } };
+      const router = mountAt(`/preproduction?episode=${EPISODE_ID}`, reloop.baseUrl);
+
+      const idea = (await screen.findByRole("textbox", { name: "Tu idea" })) as HTMLTextAreaElement;
+      await waitFor(() =>
+        expect(idea.value).toBe(
+          "«No tengo tiempo»\n\nEs el episodio 2 de 2 de la serie «Objeciones de los clientes», y se entiende solo, aunque sea parte de la serie.",
+        ),
+      );
+      expect(screen.getByText(/Desde el episodio ««No tengo tiempo»»/)).toBeTruthy();
+      expect(screen.getByRole("button", { name: "¿Para qué es?: Vender" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Formato: Responder una objeción" })).toBeTruthy();
+      // the id stays out of the address once it is read
+      await waitFor(() => expect(router.state.location.search).toEqual({}));
+
+      fireEvent.click(screen.getByRole("button", { name: "Copiar el pedido para Claude" }));
+
+      await waitFor(() => expect(copied).toHaveLength(1));
+      expect(copied[0]).toContain('"intencion": "vender"');
+      expect(copied[0]).toContain('"forma": "objecion"');
+      expect(copied[0]).toContain(
+        `Sale del episodio ${EPISODE_ID} de la serie «Objeciones de los clientes» de la página Series: poné "episodio_id": "${EPISODE_ID}" en el guion.json.`,
+      );
+      expect(copied[0]).not.toContain("idea_id");
+      expect(screen.queryByText(/Desde el episodio/)).toBeNull();
+    });
+
+    it("leaves «Que Claude proponga» for what the episode has not decided, whatever was chosen before", async () => {
+      localStorage.setItem("preproduction_intent", "inspirar");
+      localStorage.setItem("preproduction_shape", "historia");
+      routes["GET /api/series"] = { status: 200, body: { series: [SERIES] } };
+      mountAt("/preproduction?episode=e1e1e1e1e1e1", reloop.baseUrl);
+
+      await screen.findByText(/Desde el episodio ««Es caro»»/);
+      expect(screen.getByRole("button", { name: "¿Para qué es?: Que Claude proponga" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Formato: Que Claude proponga" })).toBeTruthy();
+    });
+
+    it("says so when the episode is not there any more, and leaves the composer as it was", async () => {
+      routes["GET /api/series"] = { status: 200, body: { series: [] } };
+      mountAt(`/preproduction?episode=${EPISODE_ID}`, reloop.baseUrl);
+
+      expect(
+        await screen.findByText("Ese episodio ya no está en Series (¿borraste la serie?): contá la idea acá."),
+      ).toBeTruthy();
+      expect(((await screen.findByRole("textbox", { name: "Tu idea" })) as HTMLTextAreaElement).value).toBe("");
+    });
+
+    it("keeps the origin when the person goes away and comes back, and can drop it", async () => {
+      routes["GET /api/series"] = { status: 200, body: { series: [SERIES] } };
+      mountAt(`/preproduction?episode=${EPISODE_ID}`, reloop.baseUrl);
+      await screen.findByText(/Desde el episodio/);
+      cleanup();
+
+      mountAt("/preproduction", reloop.baseUrl);
+      await screen.findByText(/Desde el episodio ««No tengo tiempo»»/);
+      fireEvent.click(screen.getByRole("button", { name: "Ya no sale de ese episodio" }));
+      expect(screen.queryByText(/Desde el episodio/)).toBeNull();
+    });
+  });
+
   it("without scripts shows only the hint and the composer", async () => {
     routes["GET /api/preproduction"] = { status: 200, body: { guiones: [], ritmoPorDefecto: 2.7 } };
     mountAt("/preproduction", reloop.baseUrl);

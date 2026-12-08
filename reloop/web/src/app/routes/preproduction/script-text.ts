@@ -212,18 +212,29 @@ function decisionLines({ intent, shape }: ScriptChoices): string {
   ].join("\n");
 }
 
+/** What a script is made from when it does not come from the composer's own idea: an idea of the Ideas page or an episode of a series. */
+export type ScriptOrigin =
+  { kind: "idea"; id: string; title: string } | { kind: "episode"; id: string; title: string; seriesTitle: string };
+
+/** The line of the request that makes Claude save the script with the id of what it comes from. */
+function originLine(origin: ScriptOrigin): string {
+  return origin.kind === "idea"
+    ? `Sale de la idea ${origin.id} de la página Ideas: poné "idea_id": "${origin.id}" en el guion.json.`
+    : `Sale del episodio ${origin.id} de la serie «${origin.seriesTitle}» de la página Series: poné "episodio_id": "${origin.id}" en el guion.json.`;
+}
+
 /** The request copied for Claude's chat from the idea (`preproduccion` skill). */
 export const scriptRequest = (
   seconds: number,
   idea: string,
-  ideaId: string | null = null,
+  origin: ScriptOrigin | null = null,
   choices: ScriptChoices = { intent: "", shape: "" },
 ): string =>
   [
     `Armame un guion de ${seconds} segundos con esta idea: ${idea}`,
     decisionLines(choices),
     HOW_TO_CHOOSE,
-    ...(ideaId ? [`Sale de la idea ${ideaId} de la página Ideas: poné "idea_id": "${ideaId}" en el guion.json.`] : []),
+    ...(origin ? [originLine(origin)] : []),
   ].join("\n\n");
 
 /** «Otra versión»: the same idea, another hook, order and examples, with the same intention, format and request. */

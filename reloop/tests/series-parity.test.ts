@@ -11,7 +11,8 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ApiFailure } from "../web/src/server/http.ts";
 import { SCRIPT_INTENTS, SCRIPT_SHAPES } from "../web/src/server/storage/script-intent.ts";
-import { MAX_EPISODES, MAX_SERIES_TITLE_LENGTH, newSeries } from "../web/src/server/storage/series.ts";
+import { MAX_EPISODES, MAX_SERIES_TITLE_LENGTH } from "../web/src/server/storage/series-limits.ts";
+import { newSeries } from "../web/src/server/storage/series.ts";
 
 const KIT_DIR = resolve(import.meta.dirname, "../..");
 const KIT_PYTHON =

@@ -6,7 +6,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Lightbulb } from "lucide-react";
+import { CalendarRange, Lightbulb } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 import { SidebarColumn, SidebarHeading, SidebarItem, useCloseSidebarPanel } from "../../ui/sidebar.tsx";
 import { ProgressBar } from "../../ui/feedback.tsx";
@@ -18,7 +18,7 @@ import { formatBytes } from "../routes/library/library-format.ts";
 import { FolderIcon, LibraryIcon, ScaleIcon, ScriptsIcon, StudioIcon } from "./icons.tsx";
 
 /** The sections of the sidebar; the page says which one it is. */
-export type SidebarSection = "library" | "preproduction" | "ideas" | "studio" | "scale";
+export type SidebarSection = "library" | "preproduction" | "ideas" | "series" | "studio" | "scale";
 
 /** What a page tells the sidebar. */
 export interface AppSidebarProps {
@@ -176,6 +176,12 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
         <Link to="/ideas" onClick={closePanel}>
           <Lightbulb className="size-[18px] shrink-0" strokeWidth={1.7} aria-hidden="true" />
           Ideas
+        </Link>
+      </SidebarItem>
+      <SidebarItem asChild current={active === "series"}>
+        <Link to="/series" onClick={closePanel}>
+          <CalendarRange className="size-[18px] shrink-0" strokeWidth={1.7} aria-hidden="true" />
+          Series
         </Link>
       </SidebarItem>
       <SidebarItem asChild current={active === "studio"}>
