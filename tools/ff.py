@@ -9,12 +9,13 @@ IS_LINUX = sys.platform.startswith("linux")
 def kit_folder():
     """The kit root: `EKIA_HOME` when set; otherwise the folder that contains `tools/`.
 
+    Always its real path: ~/ekia can be a link to the clone, and Node runs (and shows up in the process list) with the real one.
     It is derived from this file so that renaming or moving the kit (it went from ~/editar-con-ia to ~/ekia) does not break it.
     """
     chosen = os.environ.get("EKIA_HOME")
     if chosen:
-        return os.path.abspath(os.path.expanduser(chosen))
-    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        return os.path.realpath(os.path.expanduser(chosen))
+    return os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 
 
 KIT_DIR = kit_folder()

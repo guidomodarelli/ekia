@@ -45,6 +45,21 @@ class KitRootTests(unittest.TestCase):
         kit_root, _ = kit_root_seen_from(tools_dir, {"EKIA_HOME": elsewhere})
         self.assertEqual(os.path.normcase(kit_root), os.path.normcase(elsewhere))
 
+    @unittest.skipIf(os.name == "nt", "en Windows crear un enlace pide permisos")
+    def test_a_kit_reached_through_a_link_has_a_single_name(self):
+        kit_root = os.path.realpath(os.path.dirname(self.copy_tools_into("clon")))
+        link = os.path.join(self.workspace, "ekia")
+        os.symlink(kit_root, link)
+        for extra_env in ({}, {"EKIA_HOME": link}):
+            with self.subTest(extra_env):
+                # like «python ~/ekia/tools/reloop.py»: sys.path gets the link's path (the working folder would give the real one)
+                env = {**{key: value for key, value in os.environ.items() if key != "EKIA_HOME"}, **extra_env}
+                result = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import ff; print(ff.KIT_DIR)",
+                                         os.path.join(link, "tools")], cwd=self.workspace, env=env, capture_output=True, text=True, check=True)
+                self.assertEqual(result.stdout.strip(), kit_root, "ERROR: el kit tiene dos nombres, el del enlace ~/ekia y el de su carpeta. POR QUÉ: "
+                                 "Node corre con la ruta real, y reloop.py stop no reconoce a su propio Reloop. CÓMO: "
+                                 "ff.kit_folder() devuelve siempre la ruta real.")
+
     def test_the_kit_no_longer_points_at_the_old_folder(self):
         kit_root, _ = kit_root_seen_from(TOOLS_DIR)
         self.assertEqual(os.path.normcase(kit_root), os.path.normcase(os.path.dirname(TOOLS_DIR)))
