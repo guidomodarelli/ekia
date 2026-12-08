@@ -133,6 +133,19 @@ class WarningTests(unittest.TestCase):
         self.assertEqual(stories.check_story(story(frames=[{"visual": f"P{n}"} for n in range(10)])), [])
 
 
+class StatusNoteTests(unittest.TestCase):
+    def test_a_status_that_reloop_did_not_apply_is_told_with_the_one_it_kept(self):
+        note = stories.status_note({"status": "idea"}, {"status": "published"})
+        self.assertIn("«status» dice «idea»", note)
+        self.assertIn("sigue publicada", note)
+        self.assertIn("persona", note)
+
+    def test_no_note_when_the_status_was_applied_or_was_not_sent(self):
+        self.assertIsNone(stories.status_note({"status": "ready"}, {"status": "ready"}))
+        self.assertIsNone(stories.status_note({}, {"status": "published"}))
+        self.assertIsNone(stories.status_note({"status": None}, {"status": "published"}))
+
+
 class SendingTests(unittest.TestCase):
     def test_what_is_sent_is_the_story_as_it_came(self):
         data = story(why="x")

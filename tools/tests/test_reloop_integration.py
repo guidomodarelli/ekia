@@ -888,6 +888,20 @@ class ReloopPromisesTests(unittest.TestCase):
                          "ERROR: guardar de nuevo con --id pisó lo que la persona respondió. POR QUÉ: el feedback es suyo y "
                          "Claude nunca lo toca. CÓMO: replacedStory en reloop/web/src/server/storage/stories.ts.")
 
+        story["status"] = "idea"
+        with open(story_file, "w", encoding="utf-8") as file:
+            json.dump(story, file, ensure_ascii=False)
+        pushed = run_stories(self, "save", story_file, "--id", stored["id"])
+        self.assertEqual(pushed.returncode, 0, pushed.stdout + pushed.stderr)
+        _, kept = self.server.request("GET", f"/api/stories/{stored['id']}")
+        self.assertEqual((kept["status"], kept["publishedAt"]), ("published", edited["publishedAt"]),
+                         "ERROR: guardar con --id y «status»: «idea» sacó de publicada una historia. POR QUÉ: publicar y descartar "
+                         "es de la persona y reemplazar nunca lo cambia. CÓMO: statusAfterReplacing en reloop/web/src/server/storage/stories.ts.")
+        self.assertIn("«status» dice «idea»", pushed.stdout,
+                      "ERROR: stories.py no le avisó a Claude que su «status» no se aplicó. POR QUÉ: si no, cree que la historia "
+                      "volvió a idea. CÓMO: status_note en tools/stories.py.")
+        story.pop("status")
+
         story["scriptId"] = "20261208-999999"
         with open(story_file, "w", encoding="utf-8") as file:
             json.dump(story, file, ensure_ascii=False)

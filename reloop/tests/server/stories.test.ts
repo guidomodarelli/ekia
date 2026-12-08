@@ -60,6 +60,19 @@ const BEHIND_THE_SCENES = {
   ],
 };
 
+/** A story the page moved to `status`, then replaced the way `stories.py save --id` does with `sent`. */
+async function replacedAfter(status: string, sent: string | undefined) {
+  const created = await createStory(reloop);
+  const [, moved] = await reloop.json<Story>("PATCH", `/api/stories/${created.id}`, {
+    json: { status, baseUpdatedAt: created.updatedAt },
+  });
+  const [httpStatus, replaced] = await reloop.json<Story>("PUT", `/api/stories/${created.id}`, {
+    json: { ...BEHIND_THE_SCENES, ...(sent === undefined ? {} : { status: sent }) },
+  });
+  expect(httpStatus).toBe(200);
+  return { moved, replaced };
+}
+
 /** Guarda una historia como lo hace Claude (POST) y la devuelve. */
 async function createStory(server: TestServer, body: unknown = BEHIND_THE_SCENES): Promise<Story> {
   const [status, created] = await server.json<Story>("POST", "/api/stories", { json: body });
@@ -418,6 +431,35 @@ describe("historias", () => {
       });
       expect(status).toBe(200);
       expect([replaced.status, replaced.publishedAt]).toEqual(["published", published.publishedAt]);
+    });
+
+    describe("the status when Claude replaces a story (publishing and discarding are the person's)", () => {
+      it.each([
+        ["published", "idea"],
+        ["published", "ready"],
+        ["published", "discarded"],
+        ["discarded", "idea"],
+        ["discarded", "published"],
+      ])("leaves a %s story as it is when the replacement says %s, with its publishedAt", async (status, sent) => {
+        const { moved, replaced } = await replacedAfter(status, sent);
+        expect([replaced.status, replaced.publishedAt]).toEqual([status, moved.publishedAt]);
+      });
+
+      it.each([
+        ["idea", "published"],
+        ["ready", "discarded"],
+      ])("does not publish or discard a %s story when the replacement says %s", async (status, sent) => {
+        const { replaced } = await replacedAfter(status, sent);
+        expect([replaced.status, replaced.publishedAt]).toEqual([status, ""]);
+      });
+
+      it.each([
+        ["idea", "ready"],
+        ["ready", "idea"],
+      ])("lets Claude move a %s story to %s", async (status, sent) => {
+        const { replaced } = await replacedAfter(status, sent);
+        expect(replaced.status).toBe(sent);
+      });
     });
 
     it.each([

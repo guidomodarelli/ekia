@@ -401,6 +401,17 @@ export function newStory(body: unknown, id: string, now: string, uploaded: Uploa
 }
 
 /**
+ * The status a replacement leaves: Claude only moves a story between idea and ready. Publishing and discarding are the
+ * person's, so a published or discarded story keeps its status (and its publishedAt), and a replacement never
+ * publishes or discards. A status beyond that is ignored.
+ */
+function statusAfterReplacing(current: Story["status"], sent: unknown): Story["status"] {
+  if (current === "published" || current === "discarded" || sent === undefined) return current;
+  const wanted = cleanStatus(sent);
+  return wanted === "idea" || wanted === "ready" ? wanted : current;
+}
+
+/**
  * The story Claude sent in place of the stored one (the same id, creation and feedback).
  *
  * @throws a 400 that says what is wrong, or the 409 of {@link assertCurrentVersion} when it starts from an older version.
@@ -408,8 +419,7 @@ export function newStory(body: unknown, id: string, now: string, uploaded: Uploa
 export function replacedStory(existing: Story, body: unknown, now: string, uploaded: UploadedFiles): Story {
   const sent = bodyObject(body);
   assertCurrentVersion(existing, sent.baseUpdatedAt, false, VERSION_WORDS);
-  // Claude replacing a story without a status leaves the one the person chose (publishing or discarding is theirs)
-  const status = sent.status !== undefined ? cleanStatus(sent.status) : existing.status;
+  const status = statusAfterReplacing(existing.status, sent.status);
   const purpose = cleanPurpose(sent.purpose);
   return {
     id: existing.id,

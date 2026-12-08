@@ -35,7 +35,7 @@ historia.json (lo escribe Claude):
   title: obligatorio, hasta 160 caracteres.
   purpose: el grupo de la historia (opcional): brand (De marca: crea confianza, sin pedir nada) | show (Vender sin vender: muestra que lo que ofrecés funciona, sin un pedido directo) | sell (De venta: lleva a una acción).
   kind: el tipo, dentro de su grupo (opcional; sin «purpose» no hay tipo, y uno de otro grupo se rechaza): mirá la lista al final de la ayuda.
-  status: idea (por defecto al crear; al reemplazar sin «status» se queda el que la persona eligió) | ready (lista para publicar) | published | discarded. Publicar o descartar es cosa de la persona.
+  status: idea (por defecto) | ready (lista para publicar) | published | discarded. Al reemplazar con --id solo podés pasar una historia entre idea y ready: si la persona la publicó o la descartó se queda así (y su fecha de publicación), y un «status» published o discarded no se aplica. Publicar o descartar es cosa de la persona, desde la página; si tu «status» no se aplicó, el guardado te lo avisa.
   why: opcional, hasta 600 caracteres. scriptId: el guion de Reloop que acompaña a la historia (opcional; tiene que existir).
   frames: de 1 a 10 pantallas, en orden; lo que mejor anda son 3 a 5 (si mandás otra cantidad, te aviso, no se frena).
     visual: qué se ve (una foto, un video, la pantalla), hasta 300. text: el texto de la pantalla, hasta 400, con varias
@@ -263,6 +263,15 @@ def frames_warning(data):
     return f"Aviso: la historia tiene {count} pantallas y lo que mejor anda son {low} a {high}. Se guardó igual."
 
 
+def status_note(sent, saved):
+    """A line when the `status` Claude sent is not the one Reloop kept (publishing and discarding are the person's), or None."""
+    wanted = sent.get("status")
+    if wanted is None or wanted == saved["status"]:
+        return None
+    return (f"Aviso: tu «status» dice «{shown(wanted)}» y no se aplicó: la historia sigue {label(STATUSES, saved['status']).lower()}. "
+            "Publicar, descartar o sacarla de ahí lo decide la persona desde la página.")
+
+
 def body_to_send(data, replacing):
     """What goes to Reloop: the story without the fields it keeps itself (and without what the person answered).
     Replacing one, the `updatedAt` it was read with goes as the version it starts from (Reloop refuses with 409 if the
@@ -387,9 +396,9 @@ def save(path, story_id=None, open_browser=False):
     saved = (reloop.request("PUT", f"{STORIES_PATH}/{story_id}", sent) if story_id
              else reloop.request("POST", STORIES_PATH, sent))
     print(f"✔ Historia guardada: «{saved['title']}» · {len(saved['frames'])} pantallas · {label(STATUSES, saved['status'])}")
-    warning = frames_warning(saved)
-    if warning:
-        print(warning)
+    for warning in (frames_warning(saved), status_note(sent, saved)):
+        if warning:
+            print(warning)
     print(f"ID {saved['id']}")
     print(f"LINK {link()}")
     if open_browser:
