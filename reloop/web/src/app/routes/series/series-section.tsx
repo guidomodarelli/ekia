@@ -26,9 +26,11 @@ const UNDO_EPISODE_NOTICE = "Borraste el episodio.";
 const newEpisodeId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 
 /** «3 episodios», «1 episodio», and how many have a script when some do. */
-function countText(episodes: readonly Episode[], scripts: readonly ScriptSummary[]): string {
+function countText(episodes: readonly Episode[], scripts: readonly ScriptSummary[] | null): string {
+  const count = `${episodes.length} ${episodes.length === 1 ? "episodio" : "episodios"}`;
+  if (!scripts) return count;
   const withScript = episodes.filter((episode) => episodeScripts(episode.id, scripts).length).length;
-  return `${episodes.length} ${episodes.length === 1 ? "episodio" : "episodios"}${withScript ? ` · ${withScript} con guion` : ""}`;
+  return `${count}${withScript ? ` · ${withScript} con guion` : ""}`;
 }
 
 /**
@@ -48,7 +50,8 @@ export function SeriesSection({
   onDelete,
 }: {
   series: Series;
-  scripts: ScriptSummary[];
+  /** The scripts of Reloop, or null while they have not arrived (nothing is said about an episode's script then). */
+  scripts: ScriptSummary[] | null;
   online: boolean;
   send: (id: string, changes: SeriesChanges) => Promise<Series>;
   fetchCurrent: (id: string) => Promise<Series>;
@@ -171,7 +174,7 @@ export function SeriesSection({
             episode={episode}
             position={index + 1}
             total={episodes.length}
-            scripts={episodeScripts(episode.id, scripts)}
+            scripts={scripts && episodeScripts(episode.id, scripts)}
             online={online}
             onTopicType={(topic) => typeTopic(episode.id, topic)}
             onTopicDone={(topic) => leaveTopic(episode.id, topic)}

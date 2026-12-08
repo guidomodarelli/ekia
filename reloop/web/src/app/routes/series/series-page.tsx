@@ -50,8 +50,9 @@ export function SeriesPage() {
     ...seriesListQuery(api),
     refetchInterval: waiting ? WAITING_POLL_MS : false,
   });
-  // the scripts made from each episode; without them the series still show, only their scripts are missing
-  const scripts = useQuery(scriptListQuery(api)).data?.guiones ?? [];
+  // the scripts made from each episode: until they arrive nothing says «Sin guion» (null), and the series show anyway
+  const scriptList = useQuery(scriptListQuery(api));
+  const scripts = scriptList.data?.guiones ?? null;
   const online = !list.isError;
   const series = list.data ?? [];
 
@@ -143,6 +144,16 @@ export function SeriesPage() {
                 title="No se pudieron traer tus series."
                 error={list.error}
                 onRetry={() => void list.refetch()}
+              />
+            </div>
+          ) : null}
+          {/* a failed refresh keeps the scripts it had, under the notice */}
+          {scriptList.isError ? (
+            <div className="mb-6">
+              <ApiErrorNotice
+                title="No se pudieron traer tus guiones."
+                error={scriptList.error}
+                onRetry={() => void scriptList.refetch()}
               />
             </div>
           ) : null}

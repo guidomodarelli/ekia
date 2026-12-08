@@ -53,7 +53,8 @@ export function EpisodeRow({
   episode: Episode;
   position: number;
   total: number;
-  scripts: ScriptSummary[];
+  /** The episode's scripts, or null while the scripts have not arrived: then the row says nothing about them. */
+  scripts: ScriptSummary[] | null;
   online: boolean;
   onTopicType: (topic: string) => void;
   onTopicDone: (topic: string) => void;
@@ -134,7 +135,7 @@ export function EpisodeRow({
           />
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-muted-foreground">
-          {scripts.length ? (
+          {scripts === null ? null : scripts.length ? (
             scripts.map((script) => (
               <p key={script.id} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                 <FileText aria-hidden className="size-3.5 shrink-0" />

@@ -397,6 +397,57 @@ describe("the series page", () => {
     });
   });
 
+  describe("the scripts of the episodes", () => {
+    it("does not say «Sin guion» nor count scripts when the scripts could not be read, and offers to try again", async () => {
+      reloop.routes["GET /api/preproduction"] = { status: 500, body: { error: "Falla de prueba" } };
+      mountAt("/series", reloop.baseUrl);
+      await screen.findByRole("region", { name: "Objeciones de los clientes" });
+
+      expect(await screen.findByText("No se pudieron traer tus guiones.")).toBeTruthy();
+      expect(screen.queryByText("Sin guion")).toBeNull();
+      expect(screen.queryByRole("link", { name: "Crear guion" })).toBeNull();
+      expect(screen.queryByText(/con guion/)).toBeNull();
+      // the series themselves are still there to correct
+      expect(screen.getAllByRole("textbox", { name: "Título de la serie" }).length).toBeGreaterThan(0);
+
+      scripts = [{ id: "20261209-100000", titulo: "Es caro", estado: "por grabar", episodio_id: "e1e1e1e1e1e1" }];
+      reloop.routes["GET /api/preproduction"] = () => ({
+        status: 200,
+        body: { guiones: scripts, ritmoPorDefecto: 2.7 },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Probar de nuevo" }));
+      expect(await screen.findByRole("link", { name: "Es caro" })).toBeTruthy();
+      expect(screen.queryByText("No se pudieron traer tus guiones.")).toBeNull();
+    });
+
+    it("does not say «Sin guion» while the scripts are still loading", async () => {
+      const { held, release } = aGate();
+      reloop.routes["GET /api/preproduction"] = async () => {
+        await held;
+        return { status: 200, body: { guiones: scripts, ritmoPorDefecto: 2.7 } };
+      };
+      mountAt("/series", reloop.baseUrl);
+      await screen.findByRole("region", { name: "Objeciones de los clientes" });
+      expect(screen.queryByText("Sin guion")).toBeNull();
+      expect(screen.queryByRole("link", { name: "Crear guion" })).toBeNull();
+      release();
+      expect((await screen.findAllByRole("link", { name: "Crear guion" })).length).toBeGreaterThan(0);
+    });
+
+    it("keeps showing the scripts it had when a refresh fails, with the notice", async () => {
+      scripts = [{ id: "20261209-100000", titulo: "Es caro", estado: "por grabar", episodio_id: "e1e1e1e1e1e1" }];
+      mountAt("/series", reloop.baseUrl);
+      await screen.findByRole("link", { name: "Es caro" });
+
+      reloop.routes["GET /api/preproduction"] = { status: 500, body: { error: "Falla de prueba" } };
+      await act(async () => {
+        window.dispatchEvent(new Event("visibilitychange"));
+      });
+      expect(await screen.findByText("No se pudieron traer tus guiones.")).toBeTruthy();
+      expect(screen.getByRole("link", { name: "Es caro" })).toBeTruthy();
+    });
+  });
+
   describe("correcting what is on the page", () => {
     it("saves a corrected title on leaving the box, with the version it had, and not when nothing changed", async () => {
       mountAt("/series", reloop.baseUrl);
