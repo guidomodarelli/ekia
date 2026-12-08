@@ -4,14 +4,15 @@
  * version it had, the resources show only when the video promises something (with the warning while no file is there),
  * files are seen, downloaded, uploaded and removed, and the message and the question are copied. No mocks.
  */
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
-import { startFakeReloop, type FakeReloop, type FakeRoutes } from "./fake-reloop.ts";
+import { notify } from "../../web/src/ui/toaster.tsx";
+import { startFakeReloop, type FakeAnswer, type FakeReloop, type FakeRequest, type FakeRoutes } from "./fake-reloop.ts";
 
 const SCRIPT_ID = "20261208-100000";
 const FILE_ID = "a".repeat(32);
@@ -92,6 +93,14 @@ function userWithClipboard() {
   return user;
 }
 
+/** The next saves of the script answer 500 (`failures` of them), then go back to answering like Reloop. */
+function failNextSaves(failures: number): void {
+  let failed = 0;
+  const answerOk = routes[`POST /api/preproduction/scripts/${SCRIPT_ID}`] as (request: FakeRequest) => FakeAnswer;
+  routes[`POST /api/preproduction/scripts/${SCRIPT_ID}`] = (request) =>
+    failed++ < failures ? { status: 500, body: { error: "R2 no respondió" } } : answerOk(request);
+}
+
 describe("«Para grabar» y «Recursos para compartir»", () => {
   beforeAll(async () => {
     routes = baseRoutes();
@@ -105,7 +114,10 @@ describe("«Para grabar» y «Recursos para compartir»", () => {
     localStorage.clear();
     localStorage.setItem("auth_token", "local");
   });
-  afterEach(() => cleanup());
+  afterEach(() => {
+    act(() => notify.clear());
+    cleanup();
+  });
   afterAll(async () => {
     await reloop.stop();
   });
@@ -161,6 +173,91 @@ describe("«Para grabar» y «Recursos para compartir»", () => {
       cleanup();
       openScript({ ...PLANNED_SCRIPT, ...SHARING_SCRIPT, para_grabar: PLANNED_SCRIPT.para_grabar });
       expect((await screen.findByText(/palabras · dura/)).textContent).toBe(before);
+    });
+  });
+
+  describe("when a save fails", () => {
+    it("«Para grabar» tries the text again the next time the person leaves the box", async () => {
+      openScript(PLANNED_SCRIPT);
+      failNextSaves(1);
+      const reason = await screen.findByRole("textbox", { name: "Por qué ese gancho" });
+      fireEvent.change(reason, { target: { value: "Porque abre con la promesa." } });
+      fireEvent.blur(reason);
+      expect(await screen.findByText(/No se pudo guardar/)).toBeTruthy();
+      fireEvent.blur(reason);
+      await waitFor(() =>
+        expect(
+          savesOf(),
+          "ERROR: un guardado que falló quedó marcado como guardado. POR QUÉ: la persona ve el aviso pero al salir del campo de nuevo no se reintenta y lo escrito se pierde. CÓMO: use-recording-plan.ts y use-share-resources.ts desmarcan lo que falló (report de save en script-editor.tsx).",
+        ).toHaveLength(2),
+      );
+      expect(savesOf()[1]).toMatchObject({ para_grabar: { porque: "Porque abre con la promesa." } });
+    });
+
+    it("the message of the resources is tried again the same way", async () => {
+      openScript(SHARING_SCRIPT);
+      failNextSaves(1);
+      const message = await screen.findByRole("textbox", { name: "Mensaje para mandar con los archivos" });
+      fireEvent.change(message, { target: { value: "Otro mensaje." } });
+      fireEvent.blur(message);
+      expect(await screen.findByText(/No se pudo guardar/)).toBeTruthy();
+      fireEvent.blur(message);
+      await waitFor(() =>
+        expect(
+          savesOf(),
+          "ERROR: un guardado que falló quedó marcado como guardado. POR QUÉ: la persona ve el aviso pero al salir del campo de nuevo no se reintenta y lo escrito se pierde. CÓMO: use-recording-plan.ts y use-share-resources.ts desmarcan lo que falló (report de save en script-editor.tsx).",
+        ).toHaveLength(2),
+      );
+      expect(savesOf()[1]).toMatchObject({ recursos: { mensaje: "Otro mensaje." } });
+    });
+
+    it("a file that was uploaded but could not be listed does not stay on screen as if the script had it", async () => {
+      routes[`POST /api/preproduction/scripts/${SCRIPT_ID}/files`] = { status: 200, body: GUIDE_FILE };
+      const user = userWithClipboard();
+      openScript(PROMISING_SCRIPT);
+      failNextSaves(1);
+      await user.upload(
+        await screen.findByLabelText(/Sumar un archivo/),
+        new File(["%PDF-1.4 test"], "guia.pdf", { type: "application/pdf" }),
+      );
+      expect(await screen.findByText(/No se pudo guardar/)).toBeTruthy();
+      await waitFor(() =>
+        expect(
+          screen.queryByText("PDF · 340 KB"),
+          "ERROR: «Ver» daría 404: el guion no tiene ese archivo. POR QUÉ: la lista en pantalla no coincide con lo guardado. CÓMO: use-share-resources.ts vuelve a la lista guardada si el guardado falla.",
+        ).toBeNull(),
+      );
+      expect(screen.getByText("Falta hacer el recurso antes de publicar")).toBeTruthy();
+    });
+
+    it("a file that could not be removed comes back to the list", async () => {
+      const user = userWithClipboard();
+      openScript(SHARING_SCRIPT);
+      failNextSaves(1);
+      await user.click(await screen.findByRole("button", { name: "Quitar guia.pdf" }));
+      await user.click(await screen.findByRole("button", { name: "Quitar" }));
+      expect(await screen.findByText(/No se pudo guardar/)).toBeTruthy();
+      await waitFor(() => expect(screen.getByText("PDF · 340 KB")).toBeTruthy());
+    });
+
+    it("a removed hook moves the recommendation back if its save failed", async () => {
+      const user = userWithClipboard();
+      openScript({
+        ...PLANNED_SCRIPT,
+        variantes: [{ dice: "Segundo gancho." }, { dice: "Tercer gancho." }],
+        para_grabar: { ...PLANNED_SCRIPT.para_grabar, gancho: 3 },
+      });
+      failNextSaves(1);
+      await user.click(await screen.findByRole("button", { name: "Quitar el gancho 2" }));
+      expect(await screen.findByText(/No se pudo guardar/)).toBeTruthy();
+      // the plan on screen was moved with the hook; the later save of the plan carries it again
+      fireEvent.blur(screen.getByRole("textbox", { name: "Por qué ese gancho" }));
+      await waitFor(() =>
+        expect(
+          savesOf().at(-1),
+          "ERROR: un guardado que falló quedó marcado como guardado. POR QUÉ: la persona ve el aviso pero al salir del campo de nuevo no se reintenta y lo escrito se pierde. CÓMO: use-recording-plan.ts y use-share-resources.ts desmarcan lo que falló (report de save en script-editor.tsx).",
+        ).toMatchObject({ para_grabar: { gancho: 2 } }),
+      );
     });
   });
 

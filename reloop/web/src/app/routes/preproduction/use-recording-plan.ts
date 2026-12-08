@@ -17,8 +17,10 @@ export interface RecordingPlanState {
   flush: () => void;
   /** The plan as it is now (what the editor reads when it saves something else together with it). */
   current: () => RecordingPlan;
-  /** Shows `next` as already saved: another save carries it (removing a hook moves the recommendation in the same change). */
+  /** Shows `next` without saving it: another save carries it (removing a hook moves the recommendation in the same change). */
   adopt: (next: RecordingPlan) => void;
+  /** That other save went through: `next` counts as saved (if it failed, the next save of the plan sends it). */
+  markSaved: (next: RecordingPlan) => void;
 }
 
 /**
@@ -27,7 +29,7 @@ export interface RecordingPlanState {
  */
 export function useRecordingPlan(
   initial: RecordingPlan,
-  save: (edit: ScriptEdit) => Promise<void>,
+  save: (edit: ScriptEdit, report?: (saved: boolean) => void) => Promise<void>,
 ): RecordingPlanState {
   const [plan, setPlan] = useState(initial);
   const latest = useRef({
@@ -40,8 +42,12 @@ export function useRecordingPlan(
     clearTimeout(latest.current.timer);
     const key = JSON.stringify(latest.current.plan);
     if (key === latest.current.saved) return;
+    const before = latest.current.saved;
     latest.current.saved = key;
-    void save({ para_grabar: latest.current.plan });
+    // a save that fails leaves the plan unsaved: leaving the field again (or the next change) sends it again
+    void save({ para_grabar: latest.current.plan }, (saved) => {
+      if (!saved && latest.current.saved === key) latest.current.saved = before;
+    });
   }
 
   function change(next: RecordingPlan, when: "now" | "later"): void {
@@ -55,8 +61,11 @@ export function useRecordingPlan(
   function adopt(next: RecordingPlan): void {
     clearTimeout(latest.current.timer);
     latest.current.plan = next;
-    latest.current.saved = JSON.stringify(next);
     setPlan(next);
+  }
+
+  function markSaved(next: RecordingPlan): void {
+    latest.current.saved = JSON.stringify(next);
   }
 
   useEffect(() => {
@@ -64,5 +73,5 @@ export function useRecordingPlan(
     return () => clearTimeout(current.timer);
   }, []);
 
-  return { plan, change, flush, current: () => latest.current.plan, adopt };
+  return { plan, change, flush, current: () => latest.current.plan, adopt, markSaved };
 }

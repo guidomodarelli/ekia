@@ -353,8 +353,11 @@ export function ScriptEditor({
     setVariantFilled(rows.map((row) => !!textOf(lines.current.variants.get(row.key))));
   }
 
-  /** Queues a save; each one waits for the previous and sends the version it had. */
-  function save(edit: ScriptEdit): Promise<void> {
+  /**
+   * Queues a save; each one waits for the previous and sends the version it had. `report` (only «Para grabar» and the
+   * resources use it) is told whether the server took it: a failed save or a 409 is `false`.
+   */
+  function save(edit: ScriptEdit, report?: (saved: boolean) => void): Promise<void> {
     const state = saving.current;
     state.queue = state.queue.then(async () => {
       try {
@@ -373,7 +376,9 @@ export function ScriptEditor({
           pedido: hasNewerEdit("pedido") ? current.pedido : answered.pedido,
         }));
         onSaved(saved);
+        report?.(true);
       } catch (saveError) {
+        report?.(false);
         if (saveError instanceof ApiError && saveError.status === 409) {
           notify.info(
             "Mientras editabas, el guion cambió (lo guardó Claude u otra pestaña). Te muestro la versión de ahora: volvé a hacer tu cambio.",
@@ -406,22 +411,29 @@ export function ScriptEditor({
     return save({ gancho: texts.hook, partes: texts.parts, cierre: texts.closing });
   }
 
-  function saveVariants(rows: readonly VariantRow[] = variants, together: ScriptEdit = {}): Promise<void> {
+  function saveVariants(
+    rows: readonly VariantRow[] = variants,
+    together: ScriptEdit = {},
+    report?: (saved: boolean) => void,
+  ): Promise<void> {
     clearTimeout(autosave.current.variantsTimer);
     const key = variantsKey(rows);
     if (key === autosave.current.lastVariants) return saving.current.queue;
     autosave.current.lastVariants = key;
     const filled = readVariants(rows).filter((variant) => variant.dice);
-    return save({
-      ...together,
-      // what Claude saved with each one goes back as it was: its card, its angle and how to record it
-      variantes: filled.map((variant) => ({
-        dice: variant.dice ?? "",
-        ...(variant.placa ? { placa: variant.placa } : {}),
-        ...(variant.angulo ? { angulo: variant.angulo } : {}),
-        ...(variant.tomas?.length ? { tomas: variant.tomas } : {}),
-      })),
-    });
+    return save(
+      {
+        ...together,
+        // what Claude saved with each one goes back as it was: its card, its angle and how to record it
+        variantes: filled.map((variant) => ({
+          dice: variant.dice ?? "",
+          ...(variant.placa ? { placa: variant.placa } : {}),
+          ...(variant.angulo ? { angulo: variant.angulo } : {}),
+          ...(variant.tomas?.length ? { tomas: variant.tomas } : {}),
+        })),
+      },
+      report,
+    );
   }
 
   function onLineInput(): void {
@@ -454,12 +466,15 @@ export function ScriptEditor({
     const plan = recordingPlan.current();
     const moved = wasSaved ? hookAfterRemoving(plan.gancho, removedNumber) : plan.gancho;
     const planChange: ScriptEdit = moved === plan.gancho ? {} : { para_grabar: { ...plan, gancho: moved } };
-    if (moved !== plan.gancho) recordingPlan.adopt({ ...plan, gancho: moved });
+    const adopted = { ...plan, gancho: moved };
+    if (moved !== plan.gancho) recordingPlan.adopt(adopted);
     const remaining = readVariants(variants.filter((row) => row.key !== key));
     const rows = remaining.map(variantRow);
     flushSync(() => setVariants(rows));
     refreshMeter(rows);
-    void saveVariants(rows, planChange);
+    void saveVariants(rows, planChange, (saved) => {
+      if (saved && moved !== plan.gancho) recordingPlan.markSaved(adopted);
+    });
   }
 
   function chooseClosing(index: number): void {

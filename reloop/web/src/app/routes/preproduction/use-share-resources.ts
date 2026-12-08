@@ -75,7 +75,7 @@ async function copy(text: string, what: string): Promise<void> {
 export function useShareResources(
   scriptId: string,
   initial: ShareResources,
-  save: (edit: ScriptEdit) => Promise<void>,
+  save: (edit: ScriptEdit, report?: (saved: boolean) => void) => Promise<void>,
 ): ShareResourcesState {
   const api = useApi();
   const confirm = useConfirm();
@@ -84,6 +84,8 @@ export function useShareResources(
   const latest = useRef({
     resources: initial,
     savedTexts: JSON.stringify([initial.mensaje, initial.pregunta]),
+    /** The files the script has saved: what the list goes back to when a save of it fails. */
+    savedFiles: initial.archivos as readonly ResourceFile[],
     timer: undefined as ReturnType<typeof setTimeout> | undefined,
   });
 
@@ -97,8 +99,12 @@ export function useShareResources(
     const { mensaje, pregunta } = latest.current.resources;
     const key = JSON.stringify([mensaje, pregunta]);
     if (key === latest.current.savedTexts) return;
+    const before = latest.current.savedTexts;
     latest.current.savedTexts = key;
-    void save({ recursos: { mensaje, pregunta } });
+    // a save that fails leaves the texts unsaved: leaving the box again (or the next change) sends them again
+    void save({ recursos: { mensaje, pregunta } }, (saved) => {
+      if (!saved && latest.current.savedTexts === key) latest.current.savedTexts = before;
+    });
   }
 
   function changeText(field: "mensaje" | "pregunta", text: string): void {
@@ -107,9 +113,17 @@ export function useShareResources(
     latest.current.timer = setTimeout(flushTexts, AUTOSAVE_DELAY_MS);
   }
 
-  /** Lists these files in the script (what is already listed goes by its id). */
-  function saveFiles(archivos: readonly ResourceFile[]): Promise<void> {
-    return save({ recursos: { archivos: archivos.map((file) => ({ id: file.id, nombre: file.nombre })) } });
+  /**
+   * Lists these files in the script (what is already listed goes by its id). If the save fails the list goes back to
+   * what the script has saved: a file on screen that the script does not have would answer 404 on «Ver».
+   */
+  async function saveFiles(archivos: readonly ResourceFile[]): Promise<void> {
+    let accepted = false;
+    await save({ recursos: { archivos: archivos.map((file) => ({ id: file.id, nombre: file.nombre })) } }, (saved) => {
+      accepted = saved;
+    });
+    if (accepted) latest.current.savedFiles = archivos;
+    else show({ ...latest.current.resources, archivos: [...latest.current.savedFiles] });
   }
 
   async function addFiles(files: File[]): Promise<void> {
