@@ -9,7 +9,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import type { Frame, Story } from "../../web/src/app/api/queries/stories.ts";
 import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
@@ -274,6 +274,27 @@ describe("the stories page", () => {
     await user.tab();
     await screen.findByText(/Esto todavía no se guardó/);
   }
+  /** Opens the story and starts uploading a video on its third screen, held until `finishUpload()` lets it end. */
+  async function startHeldUpload() {
+    const gate = closedGate();
+    onTestFinished(gate.resolve);
+    reloop.routes[`POST /api/stories/${IDEA_ID}/files`] = async () => {
+      await gate.promise;
+      return { status: 200, body: { id: "7".repeat(32), name: "largo.mp4", type: "video/mp4", bytes: 9 } };
+    };
+    store.set(IDEA_ID, {
+      ...store.get(IDEA_ID)!,
+      frames: store.get(IDEA_ID)!.frames.map((one, index) => (index === 2 ? { ...one, media: null } : one)),
+    });
+    const user = await openIdea();
+    await user.upload(
+      within(frameRows(TITLE)[2]!).getByLabelText(/Foto o video de la pantalla 3/),
+      new File(["x"], "largo.mp4", { type: "video/mp4" }),
+    );
+    await within(frameRows(TITLE)[2]!).findByText("Subiendo…");
+    return { user, finishUpload: gate.resolve };
+  }
+
   async function openIdea(user = newUser()) {
     mountAt("/stories", reloop.baseUrl);
     await user.click(await screen.findByRole("button", { name: `Abrir la historia «${TITLE}»` }));
@@ -710,6 +731,42 @@ describe("the stories page", () => {
       expect(within(frameRows(TITLE)[0]!).getByText("Subiendo…")).toBeTruthy();
       finishFirstUpload();
       await waitFor(() => expect(patchesOf(reloop)).toHaveLength(2));
+    });
+
+    it("asks before leaving while a file is still uploading, without waiting for the upload, and says why", async () => {
+      const { user } = await startHeldUpload();
+      expect(tabAsksBeforeClosing()).toBe(true);
+      await user.click(within(sectionOf(TITLE)).getByRole("button", { name: "Todas las historias" }));
+      const question = await screen.findByRole("alertdialog");
+      expect(within(question).getByText(/se está subiendo/)).toBeTruthy();
+      expect(within(question).queryByText(/no tomó lo que escribiste/)).toBeNull();
+      await user.click(screen.getByRole("button", { name: "Seguir esperando" }));
+      expect(screen.getByRole("region", { name: TITLE })).toBeTruthy();
+    });
+
+    it("asks before another page of the app takes the person away from an upload", async () => {
+      const { user } = await startHeldUpload();
+      await user.click(within(screen.getByRole("navigation", { name: "Reloop" })).getByRole("link", { name: /Ideas/ }));
+      expect(await screen.findByRole("alertdialog")).toBeTruthy();
+    });
+
+    it("saves the file on the screen when the upload ends while the question is open and the person leaves anyway", async () => {
+      const { user, finishUpload } = await startHeldUpload();
+      await user.click(within(sectionOf(TITLE)).getByRole("button", { name: "Todas las historias" }));
+      await screen.findByRole("alertdialog");
+      finishUpload();
+      await user.click(screen.getByRole("button", { name: "Salir igual" }));
+      await waitFor(() => expect(store.get(IDEA_ID)!.frames[2]!.media?.name).toBe("largo.mp4"));
+      expect(await screen.findByRole("heading", { level: 1, name: "Tus historias" })).toBeTruthy();
+    });
+
+    it("saves the file even when the person left while it was still uploading", async () => {
+      const { user, finishUpload } = await startHeldUpload();
+      await user.click(within(sectionOf(TITLE)).getByRole("button", { name: "Todas las historias" }));
+      await user.click(await screen.findByRole("button", { name: "Salir igual" }));
+      expect(await screen.findByRole("heading", { level: 1, name: "Tus historias" })).toBeTruthy();
+      finishUpload();
+      await waitFor(() => expect(store.get(IDEA_ID)!.frames[2]!.media?.name).toBe("largo.mp4"));
     });
 
     it("takes a file off the screen, but not when it would leave the screen with nothing", async () => {

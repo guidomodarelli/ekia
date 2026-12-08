@@ -56,6 +56,12 @@ const UNSAVED_QUESTION = {
   confirmLabel: "Salir sin guardar",
   cancelLabel: "Seguir editando",
 } as const;
+const UPLOADING_QUESTION = {
+  title: "Todavía se está subiendo un archivo",
+  description: "Se sigue subiendo mientras uses Reloop, pero si cerrás la pestaña antes de que termine, se pierde.",
+  confirmLabel: "Salir igual",
+  cancelLabel: "Seguir esperando",
+} as const;
 const NOT_CHOSEN = { value: "", label: "Sin elegir" } as const;
 const PURPOSE_GROUPS = [
   { heading: "Grupo", options: Object.entries(STORY_PURPOSES).map(([value, label]) => ({ value, label })) },
@@ -121,14 +127,17 @@ export function StoryEditor({
   }, []);
 
   /**
-   * Waits for the saves that are going and says whether the person can leave: with nothing unsaved, yes; otherwise they
-   * are asked, and what they wrote stays on screen unless they choose to leave without saving.
+   * Waits for the saves that are going (not for an upload, which can take minutes) and says whether the person can
+   * leave: with nothing unsaved and nothing uploading, yes; otherwise they are asked, and what they wrote stays on
+   * screen unless they choose to leave without saving.
    */
   async function canLeave(): Promise<boolean> {
     await editor.settled();
-    if (!editor.hasUnsavedWork()) return true;
-    return confirm(UNSAVED_QUESTION);
+    if (editor.hasUnsavedWork()) return confirm(UNSAVED_QUESTION);
+    if (isUploading()) return confirm(UPLOADING_QUESTION);
+    return true;
   }
+  const isUploading = () => Object.keys(latestPick.current).length > 0;
   async function goBack(): Promise<void> {
     if (leaving.current) return;
     leaving.current = true;
@@ -140,7 +149,7 @@ export function StoryEditor({
   useBlocker({ shouldBlockFn: async () => !(await canLeave()), enableBeforeUnload: false });
   // closing or reloading the tab: the browser asks first while something would be lost
   const warnBeforeClosing = useEffectEvent((event: BeforeUnloadEvent) => {
-    if (!editor.hasUnsavedWork()) return;
+    if (!editor.hasUnsavedWork() && !isUploading()) return;
     event.preventDefault();
     event.returnValue = "";
   });
@@ -200,8 +209,9 @@ export function StoryEditor({
       notify.error(`No se pudo subir «${file.name}»: ${reasonForPerson(uploadError)}`);
     }
     // a file picked on this screen after this one is the one that stays: this one is left out when it finishes
-    if (!mounted.current || latestPick.current[frameId] !== pick) return;
+    if (latestPick.current[frameId] !== pick) return;
     delete latestPick.current[frameId];
+    // the person may have left the story meanwhile: the file is still put on its screen and saved
     setUploadingIds((current) => current.filter((id) => id !== frameId));
     if (uploaded) changeFrame(frameId, { media: uploaded });
   }
