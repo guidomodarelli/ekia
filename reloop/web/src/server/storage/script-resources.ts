@@ -5,8 +5,9 @@
  * is absent.
  */
 import { fail, isPlainObject } from "../http.ts";
-import { MAX_FOLLOW_UP_QUESTION_LENGTH, MAX_SHARE_MESSAGE_LENGTH } from "./recording-limits.ts";
+import { MAX_FOLLOW_UP_QUESTION_LENGTH, MAX_RESOURCE_FILES, MAX_SHARE_MESSAGE_LENGTH } from "./recording-limits.ts";
 import { paragraphText, textField } from "./recording-plan.ts";
+import { cleanFileName, isFileId } from "./script-files.ts";
 
 /** What the script shares (`recursos`). */
 export interface ShareResources {
@@ -32,6 +33,49 @@ export interface ResourceFile {
 /** A script that shares nothing (what one saved before this field has). */
 export const EMPTY_RESOURCES: ShareResources = { archivos: [], mensaje: "", pregunta: "" };
 
+/** A value as an error shows it: text as is, anything else as JSON, cut at 40. */
+const shown = (sent: unknown): string =>
+  (typeof sent === "string" ? sent : (JSON.stringify(sent) ?? String(sent))).slice(0, 40);
+
+/**
+ * The files the script lists: absent keeps `previous`, `null` empties it, a list replaces it. Each one names a file
+ * already uploaded (`id`, and optionally the `nombre` to show); its type and size are filled from what was uploaded
+ * (`settleScriptFiles`). The same file twice counts once.
+ *
+ * @throws a 400 for what is not a list of files, an id that is not one or more files than a script can list.
+ */
+function filesOf(sent: unknown, previous: ResourceFile[]): ResourceFile[] {
+  if (sent === undefined) return previous;
+  if (sent === null) return [];
+  if (!Array.isArray(sent)) fail(400, "«recursos.archivos» tiene que ser una lista de archivos");
+  const files = new Map<string, ResourceFile>();
+  for (const entry of sent) {
+    const sentId = isPlainObject(entry) ? entry.id : entry;
+    if (typeof sentId !== "string" || !isFileId(sentId))
+      fail(
+        400,
+        `«recursos.archivos» dice «${shown(sentId)}», que no es un id de archivo: usá el id que devuelve la subida (32 letras y números)`,
+      );
+    const kept = previous.find((file) => file.id === sentId);
+    const sentName =
+      isPlainObject(entry) && typeof entry.nombre === "string" && entry.nombre.trim()
+        ? cleanFileName(entry.nombre)
+        : "";
+    files.set(sentId, {
+      id: sentId,
+      nombre: sentName || kept?.nombre || "",
+      tipo: kept?.tipo ?? "",
+      bytes: kept?.bytes ?? 0,
+    });
+  }
+  if (files.size > MAX_RESOURCE_FILES)
+    fail(
+      400,
+      `«recursos.archivos» tiene ${files.size} archivos y van hasta ${MAX_RESOURCE_FILES}: dejá los que se mandan`,
+    );
+  return [...files.values()];
+}
+
 /**
  * The resources as they come: absent keeps the script's, an object changes only the fields it brings.
  *
@@ -44,7 +88,7 @@ export function resourcesOf(sent: unknown, previous: ShareResources | undefined)
   if (sent === undefined) return kept;
   if (!isPlainObject(sent)) fail(400, "«recursos» tiene que ser un objeto con archivos, mensaje y pregunta");
   return {
-    archivos: kept.archivos,
+    archivos: filesOf(sent.archivos, kept.archivos),
     mensaje: textField(sent.mensaje, "recursos.mensaje", kept.mensaje, (text) =>
       paragraphText(text, MAX_SHARE_MESSAGE_LENGTH),
     ),

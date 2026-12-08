@@ -5,6 +5,7 @@
  */
 import type { Bindings } from "../env.ts";
 import { PRE_SCRIPTS, type Script } from "./preproduction.ts";
+import { settleScriptFiles } from "./script-files.ts";
 
 const jsonHeaders = { httpMetadata: { contentType: "application/json" } };
 /** How many times a save that another one crossed reads the script again before giving up. */
@@ -18,6 +19,8 @@ export const scriptKey = (id: string) => `${PRE_SCRIPTS}${id}.json`;
  * is still the version that was read (`etagMatches`; for one that did not exist, if it still does not). If it crossed
  * with another save or a delete, it reads again and evaluates the change on what is there now: an older base answers
  * the 409 with the current script, a script that is gone the 404 (it is never created again by an edit).
+ *
+ * Every file the changed script lists is checked to be stored (`settleScriptFiles`) before the put.
  *
  * `change` may run more than once: it must not read the request body nor have effects outside the script it returns.
  *
@@ -37,6 +40,8 @@ export async function changeScript(
     const stored = await env.VIDEOS.get(key);
     const existing = stored ? await stored.json<Script>() : null;
     const changed = change(existing);
+    // what the script lists must be there at the moment it is written (a file may have been removed since it was uploaded)
+    await settleScriptFiles(env, changed);
     const written = await env.VIDEOS.put(key, JSON.stringify(changed), {
       ...jsonHeaders,
       onlyIf: stored ? { etagMatches: stored.etag } : { etagDoesNotMatch: "*" },
