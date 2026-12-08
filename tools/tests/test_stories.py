@@ -44,11 +44,27 @@ class CheckTests(unittest.TestCase):
             self.assertEqual(stories.check_story(sticker_with(type=kind, prompt="Algo")), [], kind)
         self.assertEqual(stories.check_story(sticker_with(type="none")), [])
 
+    def test_every_kind_is_accepted_in_its_own_group_and_only_there(self):
+        for key, (purpose, label, hint, only_if_it_happened) in stories.KINDS.items():
+            self.assertEqual(stories.check_story(story(purpose=purpose, kind=key)), [], key)
+            other = next(name for name in stories.PURPOSES if name != purpose)
+            self.assertIn("que no es un valor válido", stories.check_story(story(purpose=other, kind=key))[0], key)
+        self.assertEqual(stories.check_story(story(purpose="brand", kind="")), [])
+        self.assertEqual(stories.check_story(story(purpose="brand", kind=None)), [])
+
+    def test_a_kind_without_a_group_says_to_choose_the_group_first(self):
+        self.assertEqual(stories.check_story(story(kind="method")),
+                         ["«kind» dice «method», pero la historia no tiene «purpose»: el tipo es de un grupo, elegí primero uno (brand, show, sell)"])
+
+    def test_a_kind_of_another_group_lists_the_ones_that_go(self):
+        self.assertEqual(stories.check_story(story(purpose="brand", kind="testimonial")),
+                         ["«kind» dice «testimonial», que no es un valor válido; usá uno de estos: behind_scenes, daily_life, personal_story, opinion"])
+
     def test_a_wrong_value_says_where_and_which_go(self):
         cases = [
             (story(title=""), "«title» es obligatorio"),
             (story(title="   "), "«title» es obligatorio"),
-            (story(purpose="vender"), "«purpose» dice «vender», que no es un valor válido; usá uno de estos: connect, show, sell"),
+            (story(purpose="vender"), "«purpose» dice «vender», que no es un valor válido; usá uno de estos: brand, show, sell"),
             (story(status="hecha"), "«status» dice «hecha», que no es un valor válido; usá uno de estos: idea, ready, published, discarded"),
             (story(why=["x"]), "«why» tiene que ser un texto"),
             (story(scriptId="mi-guion"), "«scriptId» dice «mi-guion», que no es un id de guion"),
@@ -173,7 +189,7 @@ class FileTests(unittest.TestCase):
 
 def stored_story(**fields):
     base = {
-        "id": "aaaaaaaaaaaa", "title": "Un día de grabación", "purpose": "connect", "status": "published", "why": "Cercanía",
+        "id": "aaaaaaaaaaaa", "title": "Un día de grabación", "purpose": "brand", "kind": "behind_scenes", "status": "published", "why": "Cercanía",
         "scriptId": "", "createdAt": "2026-12-01T10:00:00.000Z", "updatedAt": "2026-12-05T10:00:00.000Z",
         "publishedAt": "2026-12-04T09:00:00.000Z", "feedback": {"replies": 12, "note": "La encuesta anduvo, el link no"},
         "frames": [
@@ -189,12 +205,18 @@ def stored_story(**fields):
 class DisplayTests(unittest.TestCase):
     def test_a_story_line_says_state_purpose_screens_script_and_title(self):
         line = stories.story_line(stored_story(scriptId="20261208-120000"), [{"id": "20261208-120000", "titulo": "Mi guion"}])
-        for expected in ("aaaaaaaaaaaa", "Publicada", "Acercar", "2 pantallas", "guion 20261208-120000 «Mi guion»", "Un día de grabación"):
+        for expected in ("aaaaaaaaaaaa", "Publicada", "De marca", "Detrás de escena", "2 pantallas", "guion 20261208-120000 «Mi guion»", "Un día de grabación"):
             self.assertIn(expected, line)
 
     def test_a_story_without_a_script_or_with_a_script_that_is_gone_says_so(self):
         self.assertIn("sin guion", stories.story_line(stored_story(), []))
         self.assertIn("(ya no existe)", stories.story_line(stored_story(scriptId="20261208-120000"), []))
+
+    def test_the_kinds_that_must_have_happened_say_so_when_they_are_listed(self):
+        text = stories.kinds_help()
+        self.assertIn("Detrás de escena", text)
+        self.assertRegex(text, r"personal_story[^\n]*solo si pasó de verdad")
+        self.assertNotRegex(text, r"behind_scenes[^\n]*solo si pasó de verdad")
 
     def test_a_screen_says_what_is_seen_the_text_the_sticker_and_the_file(self):
         text = "\n".join(stories.frame_lines(1, stored_story()["frames"][0]))
@@ -208,7 +230,7 @@ class DisplayTests(unittest.TestCase):
 class LearningsTests(unittest.TestCase):
     def test_a_published_story_says_when_how_it_was_built_the_replies_and_what_she_learned(self):
         text = "\n".join(stories.learning_lines(stored_story()))
-        for expected in ("«Un día de grabación»", "Publicada el 2026-12-04", "Acercar", "2 pantallas", "stickers: Encuesta",
+        for expected in ("«Un día de grabación»", "Publicada el 2026-12-04", "De marca", "Detrás de escena", "2 pantallas", "stickers: Encuesta",
                          "Respuestas: 12", "Por qué se pensó: Cercanía", "Lo que aprendió: La encuesta anduvo, el link no",
                          "Arrancaba con: Hoy grabo"):
             self.assertIn(expected, text)

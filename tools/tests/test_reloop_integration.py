@@ -836,7 +836,7 @@ class ReloopPromisesTests(unittest.TestCase):
         back, a photo goes up through the file route and is read back by bytes, the person's page records the result
         (published, replies, a note) and `stories.py learnings` shows it to Claude; saving again with --id never
         overwrites what the person answered, and a story the server would refuse stops the save with its words."""
-        story = {"title": "Un día de grabación", "purpose": "connect", "why": "Muestra el proceso real",
+        story = {"title": "Un día de grabación", "purpose": "brand", "why": "Muestra el proceso real",
                  "frames": [{"visual": "el escritorio con el micrófono", "text": "Arrancamos"},
                             {"text": "¿Cuál te gusta más?",
                              "sticker": {"type": "poll", "prompt": "Elegí", "options": ["Este", "Aquel"]}}]}

@@ -32,6 +32,7 @@ type Story = {
   id: string;
   title: string;
   purpose: string;
+  kind: string;
   status: string;
   why: string;
   scriptId: string;
@@ -47,7 +48,7 @@ const HEX_ID = /^[a-f0-9]{12}$/;
 const MISSING_STORY = { error: "Esa historia no existe (¿la borraste?)" };
 const BEHIND_THE_SCENES = {
   title: "Un día de grabación",
-  purpose: "connect",
+  purpose: "brand",
   frames: [
     { visual: "El escritorio con el micrófono", text: "Hoy grabo" },
     {
@@ -99,7 +100,7 @@ describe("historias", () => {
     const created = await createStory(reloop);
     expect(created).toMatchObject({
       title: "Un día de grabación",
-      purpose: "connect",
+      purpose: "brand",
       status: "idea",
       why: "",
       scriptId: "",
@@ -177,7 +178,7 @@ describe("historias", () => {
       [{ title: 5, frames: [frame()] }, "«title» es obligatorio"],
       [
         { title: "Mal", purpose: "vender", frames: [frame()] },
-        "«purpose» dice «vender», que no es un valor válido; usá uno de estos: connect, show, sell",
+        "«purpose» dice «vender», que no es un valor válido; usá uno de estos: brand, show, sell",
       ],
       [
         { title: "Mal", status: "hecha", frames: [frame()] },
@@ -321,6 +322,56 @@ describe("historias", () => {
         json: { scriptId: "", baseUpdatedAt: created.updatedAt },
       });
       expect(loose.scriptId).toBe("");
+    });
+  });
+
+  describe("the group and the kind", () => {
+    it("keeps the kind of the group it is in, and starts without one", async () => {
+      expect((await createStory(reloop)).kind).toBe("");
+      const created = await createStory(reloop, { ...BEHIND_THE_SCENES, kind: "behind_scenes" });
+      expect([created.purpose, created.kind]).toEqual(["brand", "behind_scenes"]);
+    });
+
+    it.each([
+      [
+        { purpose: "brand", kind: "testimonial" },
+        "«kind» dice «testimonial», que no es un valor válido; usá uno de estos: behind_scenes, daily_life, personal_story, opinion",
+      ],
+      [{ purpose: "sell", kind: "nada" }, "«kind» dice «nada», que no es un valor válido; usá uno de estos: testimonial, method"],
+      [
+        { kind: "method" },
+        "«kind» dice «method», pero la historia no tiene «purpose»: el tipo es de un grupo, elegí primero uno (brand, show, sell)",
+      ],
+      [{ purpose: "sell", kind: 5 }, "«kind» dice «5», que no es un valor válido"],
+    ])("refuses a kind that is not of its group, or has no group (%j)", async (fields, message) => {
+      expect(await refusal("POST", "/api/stories", { ...oneFrame(), ...fields })).toContain(message);
+    });
+
+    it("lets the page change the group and empties the kind that does not go with the new one", async () => {
+      const created = await createStory(reloop, { ...BEHIND_THE_SCENES, kind: "behind_scenes" });
+      const [, sameGroup] = await reloop.json<Story>("PATCH", `/api/stories/${created.id}`, {
+        json: { kind: "opinion", baseUpdatedAt: created.updatedAt },
+      });
+      expect(sameGroup.kind).toBe("opinion");
+      const [status, moved] = await reloop.json<Story>("PATCH", `/api/stories/${created.id}`, {
+        json: { purpose: "sell", baseUpdatedAt: sameGroup.updatedAt },
+      });
+      expect([status, moved.purpose, moved.kind]).toEqual([200, "sell", ""]);
+      const [, withBoth] = await reloop.json<Story>("PATCH", `/api/stories/${created.id}`, {
+        json: { purpose: "show", kind: "client_win", baseUpdatedAt: moved.updatedAt },
+      });
+      expect([withBoth.purpose, withBoth.kind]).toEqual(["show", "client_win"]);
+      expect(
+        await refusal("PATCH", `/api/stories/${created.id}`, { kind: "method", baseUpdatedAt: withBoth.updatedAt }),
+      ).toContain("«kind» dice «method»");
+    });
+
+    it("replaces the kind with the story (Claude sends the whole story)", async () => {
+      const created = await createStory(reloop, { ...BEHIND_THE_SCENES, kind: "behind_scenes" });
+      const [, replaced] = await reloop.json<Story>("PUT", `/api/stories/${created.id}`, {
+        json: { ...BEHIND_THE_SCENES, kind: "daily_life" },
+      });
+      expect(replaced.kind).toBe("daily_life");
     });
   });
 

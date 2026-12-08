@@ -18,6 +18,8 @@ import {
   MIN_POLL_OPTIONS,
   RECOMMENDED_FRAMES,
   STICKER_TYPES,
+  STORY_KINDS,
+  STORY_PURPOSE_HINTS,
   STORY_PURPOSES,
   STORY_STATUSES,
 } from "../web/src/server/storage/stories-limits.ts";
@@ -39,6 +41,9 @@ const WRONG_BODIES: Record<string, unknown> = {
   "título que no es texto": { title: 5, frames: [frame()] },
   "propósito fuera de lista": { ...withFrames([frame()]), purpose: "vender" },
   "propósito que no es texto": { ...withFrames([frame()]), purpose: ["show"] },
+  "tipo de otro grupo": { ...withFrames([frame()]), purpose: "brand", kind: "testimonial" },
+  "tipo sin grupo": { ...withFrames([frame()]), kind: "method" },
+  "tipo que no es texto": { ...withFrames([frame()]), purpose: "sell", kind: 5 },
   "estado fuera de lista": { ...withFrames([frame()]), status: "hecha" },
   "por qué que no es texto": { ...withFrames([frame()]), why: ["x"] },
   "guion con otra forma": { ...withFrames([frame()]), scriptId: "mi-guion" },
@@ -77,6 +82,7 @@ const GOOD_BODIES: Record<string, unknown> = {
   completa: {
     title: "Una historia",
     purpose: "sell",
+    kind: "strategic_qa",
     status: "ready",
     why: "Porque lleva un pedido",
     scriptId: "20261208-120000",
@@ -110,6 +116,8 @@ const GOOD_BODIES: Record<string, unknown> = {
 function pythonSays(bodies: Record<string, unknown>): {
   errors: Record<string, string[]>;
   purposes: [string, string][];
+  kinds: [string, string, string, string, boolean][];
+  hints: Record<string, string>;
   statuses: [string, string][];
   stickers: [string, string][];
   limits: { frames: number; title: number; why: number; minOptions: number; maxOptions: number; recommended: number[] };
@@ -118,7 +126,7 @@ function pythonSays(bodies: Record<string, unknown>): {
     "import json, sys; sys.path.insert(0, 'tools'); import stories as s; " +
     "bodies = json.load(sys.stdin); " +
     "print(json.dumps({'errors': {name: s.check_story(body) for name, body in bodies.items()}, " +
-    "'purposes': list(s.PURPOSES.items()), 'statuses': list(s.STATUSES.items()), 'stickers': list(s.STICKERS.items()), " +
+    "'purposes': list(s.PURPOSES.items()), 'kinds': [[key, *values] for key, values in s.KINDS.items()], 'hints': s.PURPOSE_HINTS, 'statuses': list(s.STATUSES.items()), 'stickers': list(s.STICKERS.items()), " +
     "'limits': {'frames': s.MAX_FRAMES, 'title': s.MAX_TITLE_LENGTH, 'why': s.MAX_WHY_LENGTH, " +
     "'minOptions': s.MIN_POLL_OPTIONS, 'maxOptions': s.MAX_POLL_OPTIONS, 'recommended': list(s.RECOMMENDED_FRAMES)}}))";
   return JSON.parse(
@@ -130,6 +138,7 @@ const STORED: Story = {
   id: "bbbbbbbbbbbb",
   title: "Guardada",
   purpose: "",
+  kind: "",
   status: "idea",
   why: "",
   scriptId: "",
@@ -161,6 +170,8 @@ describe("what tools/stories.py and the server accept of a story", () => {
     expect(
       {
         purposes: python.purposes,
+        kinds: python.kinds,
+        hints: python.hints,
         statuses: python.statuses,
         stickers: python.stickers,
         limits: python.limits,
@@ -168,6 +179,14 @@ describe("what tools/stories.py and the server accept of a story", () => {
       "ERROR: una lista o un límite de tools/stories.py no es el del servidor. POR QUÉ: Claude armaría historias que Reloop después rechaza. CÓMO: igualá tools/stories.py con web/src/server/storage/stories-limits.ts.",
     ).toEqual({
       purposes: Object.entries(STORY_PURPOSES),
+      kinds: Object.entries(STORY_KINDS).map(([key, kind]) => [
+        key,
+        kind.purpose,
+        kind.label,
+        kind.hint,
+        "onlyIfItHappened" in kind,
+      ]),
+      hints: STORY_PURPOSE_HINTS,
       statuses: Object.entries(STORY_STATUSES),
       stickers: Object.entries(STICKER_TYPES),
       limits: {

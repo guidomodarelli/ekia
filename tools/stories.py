@@ -20,7 +20,8 @@ página Historias (/stories), y ahí anota cómo le fue.
 historia.json (lo escribe Claude):
 {
   "title": "Un día de grabación",
-  "purpose": "connect",
+  "purpose": "brand",
+  "kind": "behind_scenes",
   "status": "idea",
   "why": "por qué puede funcionar, en una frase (opcional)",
   "scriptId": "20261208-120000",
@@ -32,8 +33,8 @@ historia.json (lo escribe Claude):
   ]
 }
   title: obligatorio, hasta 160 caracteres.
-  purpose: para qué es (opcional): connect (Acercar: detrás de escena, el día, una opinión) | show (Mostrar: se ve cómo
-    trabaja o un resultado, sin pedir nada) | sell (Vender: lleva un pedido).
+  purpose: el grupo de la historia (opcional): brand (De marca: crea confianza, sin pedir nada) | show (Vender sin vender: muestra que lo que ofrecés funciona, sin un pedido directo) | sell (De venta: lleva a una acción).
+  kind: el tipo, dentro de su grupo (opcional; sin «purpose» no hay tipo, y uno de otro grupo se rechaza): mirá la lista al final de la ayuda.
   status: idea (por defecto al crear; al reemplazar sin «status» se queda el que la persona eligió) | ready (lista para publicar) | published | discarded. Publicar o descartar es cosa de la persona.
   why: opcional, hasta 600 caracteres. scriptId: el guion de Reloop que acompaña a la historia (opcional; tiene que existir).
   frames: de 1 a 10 pantallas, en orden; lo que mejor anda son 3 a 5 (si mandás otra cantidad, te aviso, no se frena).
@@ -65,7 +66,31 @@ MAX_FRAMES = 10
 RECOMMENDED_FRAMES = (3, 5)
 MIN_POLL_OPTIONS = 2
 MAX_POLL_OPTIONS = 4
-PURPOSES = {"connect": "Acercar", "show": "Mostrar", "sell": "Vender"}
+PURPOSES = {"brand": "De marca", "show": "Vender sin vender", "sell": "De venta"}
+PURPOSE_HINTS = {
+    "brand": "Crean confianza: que te conozcan, sin pedir nada.",
+    "show": "Muestran que lo que ofrecés funciona, sin un pedido directo.",
+    "sell": "Llevan a una acción: contratar, escribir, descargar.",
+}
+# kind -> (group, how it is said, what it is, whether it only goes when it really happened)
+KINDS = {
+    "behind_scenes": ("brand", "Detrás de escena", "lo que nadie ve de tu trabajo", False),
+    "daily_life": ("brand", "Tu día a día", "rutinas y gustos", False),
+    "personal_story": ("brand", "Historia personal", "un error, un cambio, un aprendizaje", True),
+    "opinion": ("brand", "Opiniones y valores", "cómo pensás", False),
+    "life_result": ("show", "El resultado en tu día", "se ve que lo que ofrecés funciona", True),
+    "new_client": ("show", "Cliente nuevo", "alguien nuevo se suma", True),
+    "client_win": ("show", "Logro de un cliente", "lo que consiguió", True),
+    "service_review": ("show", "Opinión sobre tu servicio", "lo que dicen de lo que hacés", True),
+    "testimonial": ("sell", "Testimonio", "una persona cuenta lo que vivió", True),
+    "method": ("sell", "Tu método", "por qué funciona y qué creencia da vuelta", False),
+    "own_result": ("sell", "Resultado propio", "lo que lograste vos", True),
+    "tutorial": ("sell", "Tutorial corto", "algo útil en el momento", False),
+    "free_resource": ("sell", "Recurso gratis", "algo para llevarse", False),
+    "direct_offer": ("sell", "Oferta directa", "si querés esto, hacé esto", False),
+    "strategic_qa": ("sell", "Preguntas y respuestas", "responde dudas y objeciones (conviene de 5 a 7)", False),
+    "launch": ("sell", "Lanzamiento", "genera expectativa", False),
+}
 STATUSES = {"idea": "Idea", "ready": "Lista para publicar", "published": "Publicada", "discarded": "Descartada"}
 STICKERS = {"none": "Sin sticker", "poll": "Encuesta", "question": "Caja de preguntas",
             "reply": "Que respondan la historia", "link": "Enlace"}
@@ -83,6 +108,23 @@ def link():
 def wrong_choice(where, field, value, allowed):
     start = f"{where}: " if where else ""
     return f"{start}«{field}» dice «{shown(value)}», que no es un valor válido; usá uno de estos: {', '.join(allowed)}"
+
+
+def kinds_of(purpose):
+    return [key for key, values in KINDS.items() if values[0] == purpose]
+
+
+def kinds_help():
+    """The groups and their kinds, for the end of the help (one source: KINDS)."""
+    lines = ["\nGrupos y tipos (purpose / kind):"]
+    for purpose, name in PURPOSES.items():
+        lines.append(f"  {purpose} ({name}): {PURPOSE_HINTS[purpose]}")
+        for key in kinds_of(purpose):
+            _, kind_label, what, only_if_it_happened = KINDS[key]
+            lines.append(f"    {key} ({kind_label}): {what}" + (" [solo si pasó de verdad: no lo inventes]" if only_if_it_happened else ""))
+    lines.append("  Una caja de preguntas (sticker) no define el grupo: sirve para conocer a la gente y, si responde dudas antes de "
+                 "contratar, la historia es sell + strategic_qa.")
+    return "\n".join(lines)
 
 
 def is_one_of(value, allowed):
@@ -184,6 +226,14 @@ def check_story(data):
     purpose = data.get("purpose")
     if not is_missing(purpose) and not is_one_of(purpose, PURPOSES):
         errors.append(wrong_choice("", "purpose", purpose, PURPOSES))
+    kind = data.get("kind")
+    if not is_missing(kind):
+        group = purpose if is_one_of(purpose, PURPOSES) else None
+        if not group and is_missing(purpose):
+            errors.append(f"«kind» dice «{shown(kind)}», pero la historia no tiene «purpose»: el tipo es de un grupo, elegí primero uno "
+                          f"({', '.join(PURPOSES)})")
+        elif group and not is_one_of(kind, kinds_of(group)):
+            errors.append(wrong_choice("", "kind", kind, kinds_of(group)))
     if data.get("why") is not None and not isinstance(data.get("why"), str):
         errors.append("«why» tiene que ser un texto")
     script_id = data.get("scriptId")
@@ -249,9 +299,15 @@ def script_note(story, scripts):
     return f"guion {story['scriptId']}" + (f" «{title}»" if title else " (ya no existe)")
 
 
+def group_text(story):
+    """«De marca · Detrás de escena», «De venta» (no kind) or «sin elegir»."""
+    kind = story.get("kind") or ""
+    return label(PURPOSES, story["purpose"]) + (f" · {KINDS[kind][1]}" if kind in KINDS else "")
+
+
 def story_line(story, scripts):
     """One story on one line: id, state, purpose, screens, script and title."""
-    return (f"  {story['id']}  {label(STATUSES, story['status'])} · {label(PURPOSES, story['purpose'])} · "
+    return (f"  {story['id']}  {label(STATUSES, story['status'])} · {group_text(story)} · "
             f"{len(story['frames'])} pantallas · {script_note(story, scripts)}  ·  {story['title']}")
 
 
@@ -285,7 +341,7 @@ def learning_lines(story):
     kinds = [STICKERS[frame["sticker"]["type"]] for frame in story["frames"] if frame["sticker"]["type"] != "none"]
     replies = "no dijo cuántas" if feedback["replies"] is None else str(feedback["replies"])
     when = (story.get("publishedAt") or story["updatedAt"])[:10]
-    lines = [f"- «{story['title']}» · {label(STATUSES, story['status'])} el {when} · {label(PURPOSES, story['purpose'])} · "
+    lines = [f"- «{story['title']}» · {label(STATUSES, story['status'])} el {when} · {group_text(story)} · "
              f"{len(story['frames'])} pantallas" + (f" · stickers: {', '.join(kinds)}" if kinds else " · sin stickers"),
              f"    Respuestas: {replies}"]
     if story["why"]:
@@ -357,7 +413,7 @@ def show(story_id, only_json=False):
     if only_json:
         print(json.dumps(story, ensure_ascii=False, indent=1))
         return
-    print(f"# {story['title']}  ({label(STATUSES, story['status'])} · {label(PURPOSES, story['purpose'])} · "
+    print(f"# {story['title']}  ({label(STATUSES, story['status'])} · {group_text(story)} · "
           f"{len(story['frames'])} pantallas · {script_note(story, all_scripts())})")
     if story["why"]:
         print(f"Por qué: {story['why']}")
@@ -372,7 +428,7 @@ def show(story_id, only_json=False):
 
 
 def build_parser():
-    parser = argparse.ArgumentParser(prog="stories.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(prog="stories.py", description=__doc__ + kinds_help(), formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMANDO")
     command = commands.add_parser("save", help="guarda una historia")
     command.add_argument("path", help="el historia.json")

@@ -29,8 +29,10 @@ import {
   MAX_STORY_WHY_LENGTH,
   MIN_POLL_OPTIONS,
   STICKER_TYPES,
+  STORY_KINDS,
   STORY_PURPOSES,
   STORY_STATUSES,
+  kindsOfPurpose,
   type StoryFileType,
 } from "./stories-limits.ts";
 import { cleanStoryFileName, deleteStoryFiles, isStoryFileId, type StoryMedia } from "./story-files.ts";
@@ -83,8 +85,10 @@ export interface Feedback {
 export interface Story {
   id: string;
   title: string;
-  /** A key of `STORY_PURPOSES`, or "". */
+  /** The group: a key of `STORY_PURPOSES`, or "". */
   purpose: string;
+  /** The kind, of the group's own (`STORY_KINDS`), or "" (no group, or none chosen). */
+  kind: string;
   /** A key of `STORY_STATUSES`. */
   status: keyof typeof STORY_STATUSES;
   why: string;
@@ -114,6 +118,7 @@ export interface FrameInput {
 export interface StoryChanges {
   title?: string;
   purpose?: string;
+  kind?: string;
   status?: string;
   why?: string;
   scriptId?: string;
@@ -126,6 +131,7 @@ export interface StoryChanges {
 export interface StoryDraft {
   title: string;
   purpose?: string;
+  kind?: string;
   status?: string;
   why?: string;
   scriptId?: string;
@@ -294,6 +300,27 @@ function cleanTitle(sent: unknown): string {
   return title;
 }
 
+/** The group: absent is none. @throws a 400 for a value that is not on the list. */
+const cleanPurpose = (sent: unknown): string => listValue(sent, "", "purpose", STORY_PURPOSES);
+
+/**
+ * The kind, which has to be one of its group's (a kind without a group, or of another one, is refused).
+ *
+ * @param sent what came as `kind`.
+ * @param purpose the group already cleaned.
+ * @throws a 400 that says which kinds go.
+ */
+function cleanKind(sent: unknown, purpose: string): string {
+  if (sent === undefined || sent === null || sent === "") return "";
+  if (!purpose)
+    fail(
+      400,
+      `«kind» dice «${shown(sent)}», pero la historia no tiene «purpose»: el tipo es de un grupo, elegí primero uno (${Object.keys(STORY_PURPOSES).join(", ")})`,
+    );
+  const ofTheGroup = Object.fromEntries(kindsOfPurpose(purpose).map((kind) => [kind, STORY_KINDS[kind].label]));
+  return listValue(sent, "", "kind", ofTheGroup);
+}
+
 /** The status: absent is an idea. @throws a 400 for a value that is not on the list. */
 const cleanStatus = (sent: unknown): Story["status"] =>
   (listValue(sent, "", "status", STORY_STATUSES) || "idea") as Story["status"];
@@ -356,10 +383,12 @@ const framesByIdOf = (story: Story | null): ReadonlyMap<string, Frame> =>
 export function newStory(body: unknown, id: string, now: string, uploaded: UploadedFiles = new Map()): Story {
   const sent = bodyObject(body);
   const status = cleanStatus(sent.status);
+  const purpose = cleanPurpose(sent.purpose);
   return {
     id,
     title: cleanTitle(sent.title),
-    purpose: listValue(sent.purpose, "", "purpose", STORY_PURPOSES),
+    purpose,
+    kind: cleanKind(sent.kind, purpose),
     status,
     why: paragraphs(sent.why, MAX_STORY_WHY_LENGTH, "why"),
     scriptId: cleanScriptId(sent.scriptId),
@@ -381,10 +410,12 @@ export function replacedStory(existing: Story, body: unknown, now: string, uploa
   assertCurrentVersion(existing, sent.baseUpdatedAt, false, VERSION_WORDS);
   // Claude replacing a story without a status leaves the one the person chose (publishing or discarding is theirs)
   const status = sent.status !== undefined ? cleanStatus(sent.status) : existing.status;
+  const purpose = cleanPurpose(sent.purpose);
   return {
     id: existing.id,
     title: cleanTitle(sent.title),
-    purpose: listValue(sent.purpose, "", "purpose", STORY_PURPOSES),
+    purpose,
+    kind: cleanKind(sent.kind, purpose),
     status,
     why: paragraphs(sent.why, MAX_STORY_WHY_LENGTH, "why"),
     scriptId: cleanScriptId(sent.scriptId),
@@ -410,10 +441,14 @@ export function editedStory(existing: Story, body: unknown, now: string, uploade
   const sent = bodyObject(body);
   assertCurrentVersion(existing, sent.baseUpdatedAt, true, VERSION_WORDS);
   const status = sent.status !== undefined ? cleanStatus(sent.status) : existing.status;
+  const purpose = sent.purpose !== undefined ? cleanPurpose(sent.purpose) : existing.purpose;
+  // changing the group alone keeps the kind only when it is of the new group; a kind sent goes by the group it ends in
+  const keptKind = kindsOfPurpose(purpose).includes(existing.kind as never) ? existing.kind : "";
   return {
     ...existing,
     ...(sent.title !== undefined ? { title: cleanTitle(sent.title) } : {}),
-    ...(sent.purpose !== undefined ? { purpose: listValue(sent.purpose, "", "purpose", STORY_PURPOSES) } : {}),
+    purpose,
+    kind: sent.kind !== undefined ? cleanKind(sent.kind, purpose) : keptKind,
     status,
     ...(sent.why !== undefined ? { why: paragraphs(sent.why, MAX_STORY_WHY_LENGTH, "why") } : {}),
     ...(sent.scriptId !== undefined ? { scriptId: cleanScriptId(sent.scriptId) } : {}),
