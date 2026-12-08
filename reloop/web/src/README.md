@@ -139,7 +139,7 @@ Convenciones:
   respuesta de `GET /api/watch` que el botón flotante) y, después de un cambio, `useAttentiveStore().refresh()`.
 - **«Para grabar» y «Recursos para compartir»** (`routes/preproduction/recording-*.ts(x)`, `share-resources-section.tsx`,
   `resource-file-row.tsx`, `use-recording-plan.ts`, `use-share-resources.ts`; el celu los muestra en `routes/lite/recording-notes.tsx`):
-  dos partes de cada guion que Claude escribe con `tools/preproduction.py save` (`para_grabar`, `recursos`) y la persona
+  dos partes de cada guion que Claude escribe con `tools/preproduction.py save` o, en un guion ya guardado y sin tocar sus líneas, con `preproduction.py recording <id> archivo.json` (`para_grabar`, `recursos`; los pedidos que copia la página nombran ese comando y `tests/copied-commands.test.ts` comprueba que la herramienta lo conoce) y la persona
   corrige. «Para grabar» va arriba de las líneas: gancho recomendado (G1 es el del guion, G2 y G3 los extra), por qué, qué
   preparar y en qué orden grabar; un guion viejo muestra una sola línea con «Completar» y «Que lo complete Claude» (no es un
   error). «Recursos para compartir» va debajo de las líneas y solo se ve si el pedido es «comenta» o ya hay algo cargado

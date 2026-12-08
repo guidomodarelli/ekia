@@ -76,15 +76,16 @@ describe("the requests copied for Claude", () => {
     const request = planRequest("20261208-120000", "Un <em>guion</em> de prueba");
     expect(request).toContain('"Un guion de prueba"');
     expect(request).toContain("20261208-120000");
-    for (const part of ["gancho", "por qué", "preparar", "orden"]) expect(request).toContain(part);
-    expect(request).toContain("preproduction.py recording 20261208-120000");
+    expect(request).toContain('"para_grabar": {"gancho": 1, "porque": "…", "preparar": ["…"], "orden": ["…"]}');
+    expect(request).toContain("preproduction.py recording 20261208-120000 para-grabar.json");
   });
 
   it("the resource names the word, what is sent and what is missing", () => {
     const request = resourceRequest("20261208-120000", "Un guion", { palabra: "GUIA", que: "la guía en PDF" });
     expect(request).toContain("«GUIA»");
     expect(request).toContain("la guía en PDF");
-    expect(request).toContain("preproduction.py recording 20261208-120000");
+    expect(request).toContain('"recursos": {"archivos": ["ruta/del/archivo.pdf"], "mensaje": "…", "pregunta": "…"}');
+    expect(request).toContain("preproduction.py recording 20261208-120000 recursos.json");
     expect(resourceRequest("20261208-120000", "Un guion", { palabra: "", que: "" })).toContain("lo que promete");
   });
 });

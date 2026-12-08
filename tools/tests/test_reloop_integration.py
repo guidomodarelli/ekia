@@ -744,6 +744,27 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual([one["id"] for one in stored_again["recursos"]["archivos"]], [file_entry["id"]],
                          "ERROR: guardar dos veces duplicó el archivo. POR QUÉ: el id sale del contenido. CÓMO: fileIdOf en script-files.ts.")
 
+        # «recording»: completes the plan and the resources of a saved script without touching its lines
+        extra_file = os.path.join(self.workspace, "plantilla.pdf")
+        with open(extra_file, "wb") as file:
+            file.write(pdf_bytes + b"%otra\n")
+        recording_file = os.path.join(self.workspace, "recording.json")
+        with open(recording_file, "w", encoding="utf-8") as file:
+            json.dump({"para_grabar": {"gancho": 1, "porque": "Cambiado con recording"},
+                       "recursos": {"archivos": ["guia.pdf", "plantilla.pdf"], "pregunta": "¿Cuál usás?"}}, file, ensure_ascii=False)
+        completed = self.run_preproduction("recording", script_id, recording_file)
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        _, completed_script = self.server.request("GET", f"/api/preproduction/scripts/{script_id}")
+        self.assertEqual(completed_script["para_grabar"]["porque"], "Cambiado con recording")
+        self.assertEqual(completed_script["para_grabar"]["preparar"], ["Camisa lisa"], "ERROR: «recording» pisó lo que no mandó. POR QUÉ: lo ausente conserva. CÓMO: recordingPlanOf (reloop/web/src/server/storage/recording-plan.ts).")
+        self.assertEqual((completed_script["recursos"]["mensaje"], completed_script["recursos"]["pregunta"]), ("Acá está la guía.", "¿Cuál usás?"))
+        self.assertEqual(len(completed_script["recursos"]["archivos"]), 2)
+        self.assertEqual((completed_script["partes"], completed_script["cierre"]), (stored["partes"], stored["cierre"]),
+                         "ERROR: «recording» cambió las líneas del guion. POR QUÉ: solo completa el plan y los recursos. CÓMO: save_recording en tools/preproduction.py.")
+        missing = self.run_preproduction("recording", "20261208-999999", recording_file)
+        self.assertNotEqual(missing.returncode, 0, missing.stdout)
+        self.assertIn("20261208-999999", missing.stdout + missing.stderr)
+
         script["recursos"]["archivos"] = ["no-esta.pdf"]
         with open(script_file, "w", encoding="utf-8") as file:
             json.dump(script, file, ensure_ascii=False)

@@ -91,7 +91,9 @@ export function formatFileSize(bytes: number): string {
 export const planRequest = (scriptId: string, titleHtml: string | undefined): string =>
   `Completá el «Para grabar» de mi guion "${plainTextOf(titleHtml)}" (id ${scriptId}): qué gancho recomendás y por qué, ` +
   "qué tengo que preparar antes (ropa, objetos, hojas impresas, luz) y en qué orden grabar para cambiarme y mover la cámara lo menos posible. " +
-  `Guardalo con \`preproduction.py recording ${scriptId} para-grabar.json\`.`;
+  `Escribí un para-grabar.json con {"para_grabar": {"gancho": 1, "porque": "…", "preparar": ["…"], "orden": ["…"]}} ` +
+  '("gancho" es el número con que la página muestra los ganchos: 1, 2 o 3; hasta 12 cosas por lista) y guardalo con ' +
+  `\`preproduction.py recording ${scriptId} para-grabar.json\`: solo cambia eso, no toca las líneas. Si dudás, mirá \`preproduction.py --help\`.`;
 
 /**
  * The request «Que lo haga Claude» copies for the resources: the file to make, the message and the question.
@@ -112,6 +114,8 @@ export function resourceRequest(
   return (
     `Armá los recursos de mi guion "${plainTextOf(titleHtml)}" (id ${scriptId}): ${promise}. ` +
     "Hacé el archivo (un PDF o imágenes), escribí el mensaje para mandarlo y la pregunta que sigue cuando contestan. " +
-    `Guardalo con \`preproduction.py recording ${scriptId} recursos.json\`.`
+    `Escribí un recursos.json con {"recursos": {"archivos": ["ruta/del/archivo.pdf"], "mensaje": "…", "pregunta": "…"}} ` +
+    "(hasta 6 archivos, imagen o PDF de hasta 10 MB; las rutas son relativas al json) y guardalo con " +
+    `\`preproduction.py recording ${scriptId} recursos.json\`: sube los archivos y no toca las líneas. Si dudás, mirá \`preproduction.py --help\`.`
   );
 }

@@ -5,6 +5,10 @@
       editados (los .words.json de «3 Editados»). Con un video, lo transcribe en tu compu y mide ese.
   python preproduction.py save guion.json [--id <id>] [--open]
       Revisa el guion, lo guarda en Reloop y dice cuánto dura a tu ritmo. Con --id reemplaza ese guion.
+  python preproduction.py recording <id> archivo.json
+      Completa «para_grabar» y/o «recursos» de un guion que ya está guardado, sin tocar sus líneas: el archivo trae solo
+      esas claves (la sintaxis está abajo; «null» vacía una) y sube los archivos de las rutas. Parte de la versión que
+      leyó: si la persona corrigió el guion mientras tanto, no pisa nada y lo dice (volvé a mirarlo con «show»).
   python preproduction.py list
       Tus guiones, tus estilos y tu ritmo.
   python preproduction.py show <id>
@@ -798,6 +802,60 @@ def save(path, gid=None, open_browser=False):
         webbrowser.open(link(gid))
 
 
+def recording_edit(path):
+    """What `recording` sends, read from its JSON: only «para_grabar» and/or «recursos» (the lines are not touched).
+
+    Returns (edit, files, errors): `edit` has the fields the file brings (`null` empties it), `files` are the files
+    `recursos.archivos` names by path (read from this computer, relative to the folder of the JSON), and `errors` is
+    everything the server would refuse plus anything else the file carries.
+    """
+    g = read_json(path)
+    if not isinstance(g, dict):
+        return {}, [], ["el archivo tiene que ser un objeto con «para_grabar» y/o «recursos»"]
+    edit = {field: g[field] for field in ("para_grabar", "recursos") if field in g}
+    extra = [field for field in g if field not in edit]
+    if not edit:
+        return {}, [], ["el archivo no trae «para_grabar» ni «recursos»: es lo único que cambia «recording»"]
+    if extra:
+        return edit, [], [f"«recording» solo cambia «para_grabar» y «recursos», y el archivo trae también {', '.join('«' + field + '»' for field in extra)}: "
+                          "sacalos (para cambiar las líneas o el resto del guion usá «save» con el guion.json completo)"]
+    errors = recording_plan_errors(edit) + resources_errors(edit)
+    files, file_errors = local_resource_files(edit, os.path.dirname(os.path.abspath(path)))
+    return edit, files, errors + file_errors
+
+
+def save_recording(gid, path):
+    """Changes only «para_grabar» and «recursos» of the script `gid`, uploading the files the JSON names by path.
+
+    The version of the script is read first and sent back with the change (`editado_base`): if the script changed in
+    between (the person corrected it on the page), nothing is overwritten and the message says what to do.
+    """
+    if not ID_PATTERN.fullmatch(gid):
+        sys.exit("El id tiene que ser como 20261108-153000")
+    edit, files, errors = recording_edit(path)
+    if errors:
+        sys.exit("✗ No lo guardé: " + "; ".join(errors) + ".")
+    reloop.ensure_running()
+    stored = stored_script(gid)
+    if stored is None:
+        sys.exit(f"✗ No hay un guion con el id {gid}: «recording» solo completa uno que ya está guardado (mirá los ids con «list», o creá el guion con «save»).")
+    base = stored.get("editado")
+    if isinstance(edit.get("recursos"), dict) and isinstance(edit["recursos"].get("archivos"), list):
+        upload_resource_files(gid, edit, files)
+    try:
+        d = reloop.request("POST", f"/api/preproduction/scripts/{gid}", {**edit, "editado_base": base})
+    except SystemExit as refused:
+        if "respondió 409" in str(refused.code):
+            sys.exit(f"✗ No lo guardé: el guion {gid} cambió mientras lo completabas (la persona lo corrigió en la página, o se guardó otra versión). "
+                     f"Miralo con «show {gid}», ajustá el archivo y volvé a correr «recording».")
+        raise
+    print(f"✔ «Para grabar» y recursos guardados en «{re.sub('<[^>]+>', '', d['titulo'])}» (las líneas quedaron como estaban)")
+    for a in recording_warnings(edit, stored):
+        print(f"  ⚠️  {a}")
+    print(f"ID {gid}")
+    print(f"LINK {link(gid)}")
+
+
 def list_all():
     reloop.ensure_running()
     d = reloop.request("GET", "/api/preproduction")
@@ -951,6 +1009,8 @@ if __name__ == "__main__":
     s = commands.add_parser("pace", help="mide tu ritmo de habla"); s.add_argument("files", nargs="*")
     s = commands.add_parser("save", help="revisa y guarda un guion en Reloop")
     s.add_argument("file"); s.add_argument("--id"); s.add_argument("--open", action="store_true", help="abrirlo en Reloop")
+    s = commands.add_parser("recording", help="completa «para_grabar» y «recursos» de un guion ya guardado, sin tocar las líneas")
+    s.add_argument("id"); s.add_argument("file", help="un JSON con «para_grabar» y/o «recursos» (sintaxis en la ayuda de este archivo)")
     commands.add_parser("list", help="tus guiones, estilos y ritmo")
     s = commands.add_parser("show", help="un guion completo"); s.add_argument("id")
     s = commands.add_parser("hook", help="suma un gancho extra")
@@ -967,6 +1027,8 @@ if __name__ == "__main__":
         measure_pace(a.files)
     elif a.command == "save":
         save(a.file, a.id, a.open)
+    elif a.command == "recording":
+        save_recording(a.id, a.file)
     elif a.command == "list":
         list_all()
     elif a.command == "show":
