@@ -134,7 +134,7 @@ export function SeriesSection({
               event.currentTarget.blur();
             }
           }}
-          className="min-h-0 min-w-0 flex-1 resize-none border-transparent bg-transparent px-2 py-1 font-serif text-[26px] leading-tight shadow-none hover:border-input focus-visible:border-ring sm:text-3xl"
+          className="min-h-0 min-w-0 flex-1 resize-none border-transparent bg-transparent px-2 py-1 font-serif text-[26px] leading-tight shadow-none hover:border-input focus-visible:border-ring md:text-3xl"
         />
         <IconButton
           label={`Borrar la serie «${title}»`}
