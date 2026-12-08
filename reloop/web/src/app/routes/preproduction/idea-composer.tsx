@@ -108,7 +108,7 @@ export function IdeaComposer({
       {origin ? (
         <p className="mb-2 ml-1.5 flex items-center gap-1 text-[13px] leading-snug text-muted-foreground">
           <span className="min-w-0 [overflow-wrap:anywhere]">
-            {origin.kind === "idea" ? "Desde la idea" : "Desde el episodio"} «{origin.title}»
+            {origin.kind === "idea" ? `Desde la idea «${origin.title}»` : `Desde el episodio: ${origin.title}`}
           </span>
           <IconButton
             label={origin.kind === "idea" ? "Ya no sale de esa idea" : "Ya no sale de ese episodio"}

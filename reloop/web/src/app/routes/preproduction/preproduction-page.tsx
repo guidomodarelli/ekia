@@ -67,19 +67,21 @@ const LONG_TOAST_MS = 6000;
 const MISSING_IDEA = "Esa idea ya no está en Ideas (¿la borraste?): contá la idea acá.";
 const MISSING_EPISODE = "Ese episodio ya no está en Series (¿borraste la serie?): contá la idea acá.";
 
-/** The saved origin, or null (none, or a value that is not one). One saved before episodes has no `kind`: it is an idea. */
+/** The saved origin, or null (none, or a value that is not one: there is no reading of older shapes). */
 function savedOrigin(): ScriptOrigin | null {
   try {
     const saved: unknown = JSON.parse(readPreference(PREPRODUCTION_STORAGE_KEYS.ideaOrigin) ?? "null");
-    if (!saved || typeof saved !== "object" || !("id" in saved) || !("title" in saved)) return null;
-    if ("kind" in saved && saved.kind === "episode")
+    if (!saved || typeof saved !== "object" || !("id" in saved) || !("title" in saved) || !("kind" in saved))
+      return null;
+    if (saved.kind === "episode")
       return {
         kind: "episode",
         id: String(saved.id),
         title: String(saved.title),
         seriesTitle: "seriesTitle" in saved ? String(saved.seriesTitle) : "",
       };
-    return { kind: "idea", id: String(saved.id), title: String(saved.title) };
+    if (saved.kind === "idea") return { kind: "idea", id: String(saved.id), title: String(saved.title) };
+    return null;
   } catch (parseError) {
     console.warn("preproduction:savedOrigin la idea de origen guardada no es JSON: se ignora", parseError);
     return null;

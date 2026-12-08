@@ -609,7 +609,7 @@ describe("Guiones", () => {
           "«No tengo tiempo»\n\nEs el episodio 2 de 2 de la serie «Objeciones de los clientes», y se entiende solo, aunque sea parte de la serie.",
         ),
       );
-      expect(screen.getByText(/Desde el episodio ««No tengo tiempo»»/)).toBeTruthy();
+      expect(screen.getByText(/Desde el episodio: «No tengo tiempo»/)).toBeTruthy();
       expect(screen.getByRole("button", { name: "¿Para qué es?: Vender" })).toBeTruthy();
       expect(screen.getByRole("button", { name: "Formato: Responder una objeción" })).toBeTruthy();
       // the id stays out of the address once it is read
@@ -633,7 +633,7 @@ describe("Guiones", () => {
       routes["GET /api/series"] = { status: 200, body: { series: [SERIES] } };
       mountAt("/preproduction?episode=e1e1e1e1e1e1", reloop.baseUrl);
 
-      await screen.findByText(/Desde el episodio ««Es caro»»/);
+      await screen.findByText(/Desde el episodio: «Es caro»/);
       expect(screen.getByRole("button", { name: "¿Para qué es?: Que Claude proponga" })).toBeTruthy();
       expect(screen.getByRole("button", { name: "Formato: Que Claude proponga" })).toBeTruthy();
     });
@@ -648,6 +648,13 @@ describe("Guiones", () => {
       expect(((await screen.findByRole("textbox", { name: "Tu idea" })) as HTMLTextAreaElement).value).toBe("");
     });
 
+    it("does not read an origin saved without its kind (the shape from before episodes)", async () => {
+      localStorage.setItem("preproduction_idea_origin", JSON.stringify({ id: "abc", title: "Una idea vieja" }));
+      mountAt("/preproduction", reloop.baseUrl);
+      await screen.findByRole("textbox", { name: "Tu idea" });
+      expect(screen.queryByText(/Una idea vieja/)).toBeNull();
+    });
+
     it("keeps the origin when the person goes away and comes back, and can drop it", async () => {
       routes["GET /api/series"] = { status: 200, body: { series: [SERIES] } };
       mountAt(`/preproduction?episode=${EPISODE_ID}`, reloop.baseUrl);
@@ -655,7 +662,7 @@ describe("Guiones", () => {
       cleanup();
 
       mountAt("/preproduction", reloop.baseUrl);
-      await screen.findByText(/Desde el episodio ««No tengo tiempo»»/);
+      await screen.findByText(/Desde el episodio: «No tengo tiempo»/);
       fireEvent.click(screen.getByRole("button", { name: "Ya no sale de ese episodio" }));
       expect(screen.queryByText(/Desde el episodio/)).toBeNull();
     });
