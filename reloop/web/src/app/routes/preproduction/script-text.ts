@@ -3,6 +3,8 @@
  * line saves, what «Copiar guion» copies, the requests copied for Claude and the short dates of the list.
  */
 
+import { isIntent, isShape, SCRIPT_INTENTS, SCRIPT_SHAPES } from "./script-intent-model.ts";
+
 /** The words per second Reloop assumes until Claude measures the person's (`preproduction.py pace`). */
 export const DEFAULT_SPEECH_RATE = 2.7;
 /** Within this share of the requested length, the meter turns green. */
@@ -168,14 +170,80 @@ export function scriptTextToCopy(script: ScriptForCopy): { text: string; hooks: 
   return { text: blocks.join("\n\n\n"), hooks: hooks.length };
 }
 
-/** The request copied for Claude's chat from the idea (`preproduccion` skill). */
-export const scriptRequest = (seconds: number, idea: string, ideaId: string | null = null): string =>
-  `Armame un guion de ${seconds} segundos con esta idea: ${idea}` +
-  (ideaId ? `\n\nSale de la idea ${ideaId} de la página Ideas: poné "idea_id": "${ideaId}" en el guion.json.` : "");
+/** What the person chose in the composer ("" for «Que Claude proponga»). */
+export interface ScriptChoices {
+  intent: string;
+  shape: string;
+}
 
-/** «Otra versión»: the same idea, another hook, order and examples. */
-export const anotherVersionRequest = (titleHtml: string | undefined, seconds: number): string =>
-  `Escribí otra versión de mi guion "${plainTextOf(titleHtml)}" (${seconds} s): otro gancho, otro orden y otros ejemplos, con la misma idea.`;
+/** The intention, the format and the request type a script has (what «Otra versión» keeps). */
+export interface ScriptDecisions {
+  intencion: string;
+  forma: string;
+  pedido: string;
+}
+
+/** One thing left to the chat: show options, recommend one with why, wait for the answer (its value goes in `field`). */
+const toChoose = (what: string, options: string, field: string): string =>
+  `${what}: antes de escribir, mostrame ${options}, marcá cuál recomendás y por qué en una línea, y esperá que yo elija. Cuando elija, poné su valor en "${field}" del guion.json.`;
+
+/**
+ * The lines of a request about the intention, the format and the hook: what the person chose goes as decided, with the
+ * exact value that goes in guion.json (Claude does not ask it again); what was left in «Que Claude proponga» means «help
+ * me choose»: Claude shows short options, marks the one it recommends and why in a line, and waits for the answer before
+ * writing the script. The hook's type is always chosen in the chat (the page has no selector for it). The request at the
+ * end is Claude's to pick from the intention (the closing line then fulfils it).
+ */
+function choiceLines({ intent, shape }: ScriptChoices): string[] {
+  const lines = [
+    isIntent(intent)
+      ? `Ya elegí para qué es, no me lo vuelvas a preguntar: ${SCRIPT_INTENTS[intent].toLowerCase()}. Poné "intencion": "${intent}" en el guion.json.`
+      : toChoose("Todavía no elegí para qué es", "las 4 opciones (educar, inspirar, entretener o vender)", "intencion"),
+    isShape(shape)
+      ? `Ya elegí el formato, no me lo vuelvas a preguntar: ${SCRIPT_SHAPES[shape]}. Poné "forma": "${shape}" en el guion.json.`
+      : toChoose(
+          "Todavía no elegí el formato",
+          "los formatos que mejor le quedan a la idea (primero los sugeridos para la intención, y cualquier otro que sirva)",
+          "forma",
+        ),
+    "El tipo de gancho lo elijo en el chat: antes de escribir, mostrame opciones de gancho, marcá cuál recomendás y por qué en una línea, y esperá que yo elija.",
+    'El pedido del final ("pedido" en el guion.json, con su "tipo") lo elegís vos según la intención, y el cierre lo cumple: decime cuál es.',
+    "No escribas el guion hasta que yo haya elegido lo que falta. Si te digo «elegí vos», usá lo que recomendás y decime qué elegiste.",
+  ];
+  return lines;
+}
+
+/** The request copied for Claude's chat from the idea (`preproduccion` skill). */
+export const scriptRequest = (
+  seconds: number,
+  idea: string,
+  ideaId: string | null = null,
+  choices: ScriptChoices = { intent: "", shape: "" },
+): string =>
+  [
+    `Armame un guion de ${seconds} segundos con esta idea: ${idea}`,
+    choiceLines(choices).join("\n"),
+    ...(ideaId ? [`Sale de la idea ${ideaId} de la página Ideas: poné "idea_id": "${ideaId}" en el guion.json.`] : []),
+  ].join("\n\n");
+
+/** «Otra versión»: the same idea, another hook, order and examples, with the same intention, format and request. */
+export const anotherVersionRequest = (
+  titleHtml: string | undefined,
+  seconds: number,
+  kept?: ScriptDecisions,
+): string => {
+  const decisions = kept
+    ? [
+        kept.intencion ? `"intencion": "${kept.intencion}"` : "",
+        kept.forma ? `"forma": "${kept.forma}"` : "",
+        kept.pedido ? `"pedido": {"tipo": "${kept.pedido}", …}` : "",
+      ].filter(Boolean)
+    : [];
+  return (
+    `Escribí otra versión de mi guion "${plainTextOf(titleHtml)}" (${seconds} s): otro gancho, otro orden y otros ejemplos, con la misma idea.` +
+    (decisions.length ? ` Mantené lo que ya tiene: ${decisions.join(", ")}.` : "")
+  );
+};
 
 /** «Con Claude», under the hooks: an extra hook for Trial Reels (`preproduction.py hook`). */
 export const extraHookRequest = (titleHtml: string | undefined): string =>

@@ -59,14 +59,18 @@ export function splitSentence(html: string | null | undefined): string[] {
 /**
  * The sentences in reading order: the hooks (the chosen one and the extra ones), the body and the final question.
  *
- * @param script the hooks, the body's lines and the final question.
+ * @param script the hooks, the body's lines and the closing.
+ * @param closingName what the closing is called («Pregunta final», «Cierre»…): its chip.
  * @returns the sentences.
  */
-export function scriptSentences(script: {
-  hooks: readonly string[];
-  lines: readonly string[];
-  closing: string;
-}): ReadingSentence[] {
+export function scriptSentences(
+  script: {
+    hooks: readonly string[];
+    lines: readonly string[];
+    closing: string;
+  },
+  closingName = "Pregunta final",
+): ReadingSentence[] {
   const hooks = script.hooks.filter(Boolean);
   const out: ReadingSentence[] = [];
   hooks.forEach((hook, index) =>
@@ -80,7 +84,7 @@ export function scriptSentences(script: {
   );
   const body = script.lines.flatMap((line) => splitSentence(line));
   body.forEach((html, index) => out.push({ html, chip: `Frase ${index + 1} de ${body.length}`, trial: false }));
-  splitSentence(script.closing).forEach((html) => out.push({ html, chip: "Pregunta final", trial: false }));
+  splitSentence(script.closing).forEach((html) => out.push({ html, chip: closingName, trial: false }));
   return out;
 }
 

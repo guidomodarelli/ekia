@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { Button } from "../../../ui/button.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
+import { closingTexts, intentLabel, requestLabel, shapeLabel } from "../preproduction/script-intent-model.ts";
 import { BackButton } from "./back-button.tsx";
 import { BOTTOM_SAFE_AREA, TOP_BAR, TOP_BAR_TITLE } from "./lite-classes.ts";
 import { scriptDuration, scriptPlainText, scriptRichText, scriptWordCount } from "./lite-format.ts";
@@ -169,11 +170,15 @@ function ScriptBody({ script, rate }: { script: Script; rate: number }) {
   const lines = linesOf(script);
   const closing = closingOf(script);
   const words = scriptWordCount([...hooks.slice(0, 1), ...lines, closing]);
+  const decisions = [intentLabel(script.intencion), shapeLabel(script.forma), requestLabel(script.pedido?.tipo)]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <div>
       <p className="px-[22px] pt-0.5 pb-3 text-xs font-medium tracking-[0.04em] text-muted-foreground">
         ≈ {scriptDuration(words, rate)} a tu ritmo · {script.estado === "grabado" ? "Grabado" : "Por grabar"}
       </p>
+      {decisions ? <p className="px-[22px] pb-3 text-[13px] leading-snug text-muted-foreground">{decisions}</p> : null}
       {hooks.map((hook, index) => (
         <Hook
           key={`hook-${index}`}
@@ -192,7 +197,7 @@ function ScriptBody({ script, rate }: { script: Script; rate: number }) {
           ))}
         </div>
       ) : null}
-      {closing ? <Hook label="Pregunta final" text={closing} /> : null}
+      {closing ? <Hook label={closingTexts(script.pedido?.tipo).name} text={closing} /> : null}
     </div>
   );
 }

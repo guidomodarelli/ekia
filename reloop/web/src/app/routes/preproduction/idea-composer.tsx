@@ -1,11 +1,14 @@
 /**
- * The box fixed at the bottom, like WhatsApp's: the length («30 s», its popover right at it), the idea (typed or dictated) and
+ * The box fixed at the bottom, like WhatsApp's: above it «¿Para qué es?» and «Formato» (what the video is for and how it
+ * is built; each one «Que Claude proponga» until the person chooses), then the length («30 s», its popover right at it),
+ * the idea (typed or dictated) and
  * the main button: microphone with the box empty, arrow to copy the request with text, square while dictating. On the
  * computer Enter copies the request (Shift+Enter adds a line); on the phone Enter adds a line and the arrow copies it.
  */
 import type { RefObject } from "react";
 import { X } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
+import { ChoiceMenu } from "../../../ui/choice-menu.tsx";
 import { AutoGrowTextarea } from "../../../ui/fields.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { useApi } from "../../api/api-context.tsx";
@@ -13,6 +16,14 @@ import { IS_PHONE } from "../../lib/device.ts";
 import { useDictation, useDictationNotice } from "../../lib/use-dictation.ts";
 import { LengthPicker } from "./length-picker.tsx";
 import { MicrophoneIcon, SendIcon, StopIcon } from "./preproduction-icons.tsx";
+import {
+  LET_CLAUDE_PROPOSE,
+  intentGroups,
+  isIntent,
+  shapeGroups,
+  type ScriptIntent,
+  type ScriptShape,
+} from "./script-intent-model.ts";
 
 /** How long a dictation notice (no microphone, not understood) stays. */
 const DICTATION_TOAST_MS = 6000;
@@ -26,8 +37,8 @@ const DICTATION_NOTICES = {
 /**
  * The composer.
  *
- * @param props the idea and how to change it, the length (and the rate, for its words) and how to change it, whether
- *   Reloop is on, the notice above, the idea of the Ideas page it came from (and how to drop it), what to do and the
+ * @param props the idea and how to change it, the length (and the rate, for its words) and how to change it, what it is
+ *   for and its format (and how to change them), whether Reloop is on, the notice above, the idea of the Ideas page it came from (and how to drop it), what to do and the
  *   box's ref (the page focuses it).
  * @returns the zone.
  */
@@ -37,6 +48,10 @@ export function IdeaComposer({
   seconds,
   wordsPerSecond,
   onSecondsChange,
+  intent,
+  onIntentChange,
+  shape,
+  onShapeChange,
   online,
   notice,
   onNotice,
@@ -50,6 +65,10 @@ export function IdeaComposer({
   seconds: number;
   wordsPerSecond: number;
   onSecondsChange: (seconds: number) => void;
+  intent: ScriptIntent | "";
+  onIntentChange: (intent: ScriptIntent | "") => void;
+  shape: ScriptShape | "";
+  onShapeChange: (shape: ScriptShape | "") => void;
   online: boolean;
   notice: string;
   onNotice: (text: string) => void;
@@ -96,6 +115,22 @@ export function IdeaComposer({
           />
         </p>
       ) : null}
+      <div className="mb-2 flex flex-wrap gap-2">
+        <ChoiceMenu
+          question="¿Para qué es?"
+          value={intent}
+          noAnswer={{ value: "", label: LET_CLAUDE_PROPOSE, hint: "Claude te muestra opciones y recomienda una." }}
+          groups={intentGroups}
+          onValueChange={onIntentChange}
+        />
+        <ChoiceMenu
+          question="Formato"
+          value={shape}
+          noAnswer={{ value: "", label: LET_CLAUDE_PROPOSE, hint: "Claude te muestra opciones y recomienda una." }}
+          groups={shapeGroups(isIntent(intent) ? intent : "")}
+          onValueChange={onShapeChange}
+        />
+      </div>
       <div className="flex items-end gap-2">
         <LengthPicker seconds={seconds} wordsPerSecond={wordsPerSecond} onChange={onSecondsChange} />
         <AutoGrowTextarea

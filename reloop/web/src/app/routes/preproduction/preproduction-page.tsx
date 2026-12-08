@@ -46,6 +46,7 @@ import {
   WAITING_POLL_MS,
 } from "./preproduction-constants.ts";
 import { MicrophoneIcon } from "./preproduction-icons.tsx";
+import { isIntent, isShape, type ScriptIntent, type ScriptShape } from "./script-intent-model.ts";
 import { ScriptEditor, scrollToScript } from "./script-editor.tsx";
 import { ScriptBulkBar, ScriptList, useScriptSelection } from "./script-list.tsx";
 import { DEFAULT_SPEECH_RATE, countWords, scriptRequest } from "./script-text.ts";
@@ -79,6 +80,12 @@ function savedOrigin(): IdeaOrigin | null {
     return null;
   }
 }
+
+/** What the browser kept of a choice of the composer: a value of its list, or "" («Que Claude proponga»). */
+const savedChoice = <Value extends string>(key: string, isValue: (value: unknown) => value is Value): Value | "" => {
+  const saved = readPreference(key);
+  return isValue(saved) ? saved : "";
+};
 
 const clampSeconds = (seconds: number) => Math.max(MIN_SECONDS, Math.min(MAX_SECONDS, seconds));
 
@@ -130,6 +137,10 @@ export function PreproductionPage() {
   const [seconds, setSeconds] = useState(() =>
     clampSeconds(Number(readPreference(PREPRODUCTION_STORAGE_KEYS.seconds)) || DEFAULT_SECONDS),
   );
+  const [intent, setIntent] = useState<ScriptIntent | "">(() =>
+    savedChoice(PREPRODUCTION_STORAGE_KEYS.intent, isIntent),
+  );
+  const [shape, setShape] = useState<ScriptShape | "">(() => savedChoice(PREPRODUCTION_STORAGE_KEYS.shape, isShape));
   const [shown, setShown] = useState<ShownScript | null>(null);
   // What the effects compare right away: the script on screen (its last saved version) and whether it is being read.
   const onScreen = useRef<{ id: string | null; editado: number | undefined; reading: boolean; version: number }>({
@@ -276,7 +287,7 @@ export function PreproductionPage() {
       return;
     }
     // the idea stays in the box if the request could not be copied
-    if (!(await askClaude(scriptRequest(seconds, text, origin?.id ?? null)))) return;
+    if (!(await askClaude(scriptRequest(seconds, text, origin?.id ?? null, { intent, shape })))) return;
     markRequested();
     changeIdea("");
     changeOrigin(null);
@@ -465,6 +476,16 @@ export function PreproductionPage() {
           onSecondsChange={(value) => {
             setSeconds(value);
             savePreference(PREPRODUCTION_STORAGE_KEYS.seconds, String(value));
+          }}
+          intent={intent}
+          onIntentChange={(value) => {
+            setIntent(value);
+            savePreference(PREPRODUCTION_STORAGE_KEYS.intent, value || null);
+          }}
+          shape={shape}
+          onShapeChange={(value) => {
+            setShape(value);
+            savePreference(PREPRODUCTION_STORAGE_KEYS.shape, value || null);
           }}
           online={online}
           notice={notice}

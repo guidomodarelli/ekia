@@ -20,6 +20,7 @@ import {
   type ScriptFilter,
 } from "./lite-constants.ts";
 import { scriptDuration, scriptRichText } from "./lite-format.ts";
+import { intentLabel, shapeLabel } from "../preproduction/script-intent-model.ts";
 import { scriptsQuery, type ScriptSummary, type ScriptsAnswer } from "./lite-queries.ts";
 import { readPreference, savePreference } from "./lite-storage.ts";
 import { LoadingMascot } from "./loading-mascot.tsx";
@@ -159,7 +160,9 @@ export function ScriptPanel() {
                   <span dangerouslySetInnerHTML={{ __html: scriptRichText(script.titulo) }} />
                 </b>
                 <small className="mt-1 block truncate text-[12.5px] text-muted-foreground">
-                  ≈ {scriptDuration(script.palabras || 0, speakingRateOf(scripts.data))} a tu ritmo
+                  {[intentLabel(script.intencion), shapeLabel(script.forma)].filter(Boolean).join(" · ")}
+                  {script.intencion || script.forma ? " · " : ""}≈{" "}
+                  {scriptDuration(script.palabras || 0, speakingRateOf(scripts.data))} a tu ritmo
                   {(script.ganchos || 1) > 1 ? ` · ${script.ganchos} ganchos` : ""}
                 </small>
               </div>

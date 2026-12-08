@@ -77,6 +77,9 @@ export interface ScriptSummary {
   estado?: "por grabar" | "grabado";
   palabras?: number;
   ganchos?: number;
+  /** What the video is for and its format (the values of `SCRIPT_INTENTS` and `SCRIPT_SHAPES`), or "". */
+  intencion?: string;
+  forma?: string;
   /** When Claude wrote it, in seconds since 1970. */
   creado?: number;
 }
@@ -98,6 +101,10 @@ export interface Script {
   variantes?: { dice?: string }[];
   partes?: { texto?: string }[];
   cierre?: string;
+  /** What the video is for, how it is built and what it asks at the end ("" in a script saved before them). */
+  intencion?: string;
+  forma?: string;
+  pedido?: { tipo?: string };
   editado?: number;
 }
 
