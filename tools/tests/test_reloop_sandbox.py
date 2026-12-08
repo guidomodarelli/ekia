@@ -4,10 +4,12 @@ Run with the kit's Python, from tools/: ../python/Scripts/python.exe -m pytest t
 """
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -148,6 +150,100 @@ class CliWithoutTerminalTests(unittest.TestCase):
     def test_status_and_stop_without_a_sandbox_are_fine(self):
         self.assertEqual(self.run_cli("status").returncode, 0)
         self.assertEqual(self.run_cli("stop").returncode, 0)
+
+
+# Each process writes its pid and waits; the first argument says how many more it starts below it.
+CHAIN_SCRIPT = """
+import os, subprocess, sys, time
+print(os.getpid(), flush=True)
+below = int(sys.argv[1])
+if below:
+    subprocess.Popen([sys.executable, "-c", sys.argv[2], str(below - 1), sys.argv[2]])
+time.sleep(60)
+"""
+# A leader whose grandchild lost its parent: it stays in the leader's group, but it is no longer its descendant.
+ORPHAN_SCRIPT = """
+import os, subprocess, sys, time
+print(os.getpid(), flush=True)
+middle = "import subprocess, sys; print(subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], stdout=subprocess.DEVNULL).pid, flush=True)"
+subprocess.run([sys.executable, "-c", middle])
+time.sleep(60)
+"""
+
+
+@unittest.skipIf(os.name == "nt", "en Windows lo hace taskkill /T")
+class KillTreeTests(unittest.TestCase):
+    DIES_WITHIN_SECONDS = 10
+
+    def launch(self, script, *arguments, pid_count, **options):
+        """Starts `script` and returns its process and the pids it and the ones below it wrote."""
+        process = subprocess.Popen([sys.executable, "-c", script, *arguments], stdout=subprocess.PIPE, text=True, **options)
+        self.addCleanup(process.stdout.close)
+        self.addCleanup(process.wait)
+        pids = []
+        self.addCleanup(self.kill_left_over, pids)
+        for _ in range(pid_count):
+            pids.append(int(process.stdout.readline()))
+        return process, pids
+
+    def kill_left_over(self, pids):
+        for pid in pids:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:   # what the test expects
+                pass
+
+    def running(self, pids):
+        """Which of `pids` still run. A zombie (state Z) already finished: it only waits for its parent to collect it."""
+        listing = subprocess.run(["ps", "-o", "pid=", "-o", "stat=", "-p", ",".join(map(str, pids))],
+                                 capture_output=True, text=True).stdout
+        return [int(pid) for pid, state in map(str.split, listing.splitlines()) if not state.startswith("Z")]
+
+    def still_alive(self, pids):
+        """Which of `pids` are alive once they had time to finish."""
+        deadline = time.monotonic() + self.DIES_WITHIN_SECONDS
+        while time.monotonic() < deadline:
+            alive = self.running(pids)
+            if not alive:
+                break
+            time.sleep(0.05)
+        return alive
+
+    def test_a_process_that_shares_the_group_of_its_caller_dies_with_all_below_it_and_nobody_else(self):
+        neighbour, _ = self.launch(CHAIN_SCRIPT, "0", CHAIN_SCRIPT, pid_count=1)
+        process, pids = self.launch(CHAIN_SCRIPT, "2", CHAIN_SCRIPT, pid_count=3)
+        self.assertEqual({os.getpgid(pid) for pid in (*pids, neighbour.pid)}, {os.getpgrp()})
+
+        reloop_sandbox.kill_tree(process.pid)
+
+        self.assertEqual(self.still_alive(pids), [], "ERROR: kill_tree dejó procesos vivos. POR QUÉ: reloop.py dev lanza "
+                         "Vite en su mismo grupo, y quedaría prendido trabando el próximo dev. CÓMO: kill_tree() termina el "
+                         "proceso y sus descendientes aunque no lidere su grupo.")
+        self.assertIsNone(neighbour.poll(), "ERROR: kill_tree mató a un proceso de afuera del árbol. POR QUÉ: el grupo es también "
+                          "el de quien llama. CÓMO: no señales el grupo de un proceso que no lo lidera.")
+
+    def test_a_leader_also_takes_down_the_ones_of_its_group_that_lost_their_parent(self):
+        process, pids = self.launch(ORPHAN_SCRIPT, pid_count=2, start_new_session=True)
+
+        reloop_sandbox.kill_tree(process.pid)
+
+        self.assertEqual(self.still_alive(pids), [], "ERROR: quedó vivo un proceso del grupo que ya no tenía a su padre. "
+                         "POR QUÉ: la copia de «sandbox stop» dejaría un workerd ocupando su puerto. CÓMO: kill_tree() suma a "
+                         "los descendientes los procesos del grupo que lidera el pid.")
+
+    def test_a_finished_process_that_nobody_collected_does_not_count_as_alive(self):
+        process, pids = self.launch(CHAIN_SCRIPT, "0", CHAIN_SCRIPT, pid_count=1)
+        self.assertEqual(self.running(pids), pids)
+
+        process.kill()   # without wait() or poll() it stays as a zombie
+
+        self.assertEqual(self.still_alive(pids), [], "ERROR: un zombi cuenta como vivo. POR QUÉ: en un contenedor cuyo PID 1 no "
+                         "recoge huérfanos, estos tests fallarían aunque kill_tree ande. CÓMO: running() descarta los de estado Z.")
+
+    def test_a_process_that_already_finished_is_not_an_error(self):
+        process = subprocess.Popen([sys.executable, "-c", ""])
+        process.wait()
+        reloop_sandbox.kill_tree(process.pid)
 
 
 if __name__ == "__main__":

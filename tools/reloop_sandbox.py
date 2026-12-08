@@ -160,14 +160,29 @@ def process_alive(pid):
         return False
 
 
+def process_tree(pid):
+    """`pid`, everything below it and the processes of the group it leads, even those that lost their parent (Mac and Linux).
+
+    The group only counts when `pid` leads it: otherwise it is also the group of whoever started it."""
+    # one -o per column: in «pid=,ppid=», POSIX (and the Mac's ps) takes everything after the first = as the title
+    listing = subprocess.run(["ps", "-e", "-o", "pid=", "-o", "ppid=", "-o", "pgid="], capture_output=True, text=True, check=True).stdout
+    processes = [tuple(map(int, line.split())) for line in listing.splitlines()]
+    tree = [pid, *(member for member, _, group in processes if group == pid and member != pid)]
+    for parent in tree:   # it grows while it is walked: children, grandchildren…
+        tree += [child for child, its_parent, _ in processes if its_parent == parent and child not in tree]
+    return tree
+
+
 def kill_tree(pid):
+    """Ends `pid` and everything it started, whether or not it leads its process group."""
     if os.name == "nt":
         subprocess.run(["taskkill", "/PID", str(int(pid)), "/T", "/F"], capture_output=True)
         return
-    try:
-        os.killpg(int(pid), signal.SIGTERM)
-    except (OSError, ProcessLookupError):
-        pass
+    for member in process_tree(int(pid)):   # listed before the first signal: a child whose parent died is no longer below it
+        try:
+            os.kill(member, signal.SIGTERM)
+        except ProcessLookupError:   # it finished on its own, or when its parent did
+            pass
 
 
 def launch_wrangler(sandbox_dir, port, log_path):
