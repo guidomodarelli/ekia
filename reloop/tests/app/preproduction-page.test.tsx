@@ -655,6 +655,27 @@ describe("Guiones", () => {
       expect(screen.queryByText(/Una idea vieja/)).toBeNull();
     });
 
+    it("reads the list of series when it arrives, not a cached one that does not have the episode yet", async () => {
+      // a list read before the episode was added stays in the cache
+      routes["GET /api/series"] = { status: 200, body: { series: [] } };
+      const router = mountAt("/preproduction?episode=000000000000", reloop.baseUrl);
+      await screen.findByText(/Ese episodio ya no está en Series/);
+      routes["GET /api/series"] = { status: 200, body: { series: [SERIES] } };
+      await router.navigate({ to: "/preproduction", search: { episode: EPISODE_ID } });
+
+      const idea = (await screen.findByRole("textbox", { name: "Tu idea" })) as HTMLTextAreaElement;
+      await waitFor(() => expect(idea.value).toContain("«No tengo tiempo»"));
+    });
+
+    it("says why when the list of series cannot be read, and takes the episode out of the address", async () => {
+      routes["GET /api/series"] = { status: 500, body: { error: "Falla de prueba" } };
+      const router = mountAt(`/preproduction?episode=${EPISODE_ID}`, reloop.baseUrl);
+
+      expect(await screen.findByText(/No se pudo traer el episodio de Series: .*Falla de prueba/)).toBeTruthy();
+      await waitFor(() => expect(router.state.location.search).toEqual({}));
+      expect(((await screen.findByRole("textbox", { name: "Tu idea" })) as HTMLTextAreaElement).value).toBe("");
+    });
+
     it("keeps the origin when the person goes away and comes back, and can drop it", async () => {
       routes["GET /api/series"] = { status: 200, body: { series: [SERIES] } };
       mountAt(`/preproduction?episode=${EPISODE_ID}`, reloop.baseUrl);

@@ -154,6 +154,19 @@ export function useSeriesEditor({ series, send, fetchCurrent, onSeries, sectionR
   return {
     /** What is on screen. */
     shown,
+    /**
+     * Waits for every save of this series that is going or waiting, and says whether all of them went through (a
+     * refused one already told the person why).
+     */
+    settled: async (): Promise<boolean> => {
+      const epochBefore = state.current.epoch;
+      let queue: Promise<void>;
+      do {
+        queue = state.current.queue;
+        await queue;
+      } while (queue !== state.current.queue);
+      return state.current.epoch === epochBefore;
+    },
     /** What is on screen right now (not as of the render a handler was made in): for a handler that runs later. */
     draft: () => state.current.draft,
     /** The last text of each field that was sent (a field left as it is does not save again). */

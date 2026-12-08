@@ -323,6 +323,80 @@ describe("the series page", () => {
     });
   });
 
+  describe("«Crear guion» while a save is still going", () => {
+    it("waits for the saves of that series, so Guiones imports the episode as the person just left it", async () => {
+      const user = userEvent.setup();
+      mountAt("/series", reloop.baseUrl);
+      await screen.findByRole("region", { name: "Objeciones de los clientes" });
+      const { held, release } = aGate();
+      holdPatch = () => held;
+
+      // a new episode that Reloop has not answered yet, and «Crear guion» on it
+      const next = within(sectionOf("Objeciones de los clientes")).getByRole("textbox", {
+        name: "Tema del próximo episodio",
+      });
+      fireEvent.change(next, { target: { value: "«Es complicado»" } });
+      fireEvent.keyDown(next, { key: "Enter" });
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
+      const added = episodeRows("Objeciones de los clientes")[3]!;
+      await user.click(within(added).getByRole("link", { name: "Crear guion" }));
+
+      // nothing moves while the save is going
+      await new Promise((wait) => setTimeout(wait, 150));
+      expect(screen.queryByRole("textbox", { name: "Tu idea" })).toBeNull();
+      release();
+
+      const idea = (await screen.findByRole("textbox", { name: "Tu idea" })) as HTMLTextAreaElement;
+      await waitFor(() => expect(idea.value).toContain("«Es complicado»"));
+      expect(screen.queryByText(/Ese episodio ya no está en Series/)).toBeNull();
+    });
+
+    it("imports the topic as it was corrected, not the one the list had", async () => {
+      const user = userEvent.setup();
+      mountAt("/series", reloop.baseUrl);
+      await screen.findByRole("region", { name: "Objeciones de los clientes" });
+      const { held, release } = aGate();
+      holdPatch = () => held;
+
+      const row = episodeRows("Objeciones de los clientes")[0]!;
+      const topic = within(row).getByRole("textbox", { name: /^Tema del episodio/ });
+      fireEvent.change(topic, { target: { value: "«Es carísimo»" } });
+      fireEvent.blur(topic);
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
+      await user.click(within(row).getByRole("link", { name: "Crear guion" }));
+      release();
+
+      const idea = (await screen.findByRole("textbox", { name: "Tu idea" })) as HTMLTextAreaElement;
+      await waitFor(() => expect(idea.value).toContain("«Es carísimo»"));
+      expect(idea.value).not.toContain("«Es caro»");
+    });
+  });
+
+  describe("«Crear guion» when the save it waits for is refused", () => {
+    it("stays on the page and says why, instead of opening Guiones with an episode that is not there", async () => {
+      const user = userEvent.setup();
+      mountAt("/series", reloop.baseUrl);
+      await screen.findByRole("region", { name: "Objeciones de los clientes" });
+      const { held, release } = aGate();
+      holdPatch = () => held;
+      const next = within(sectionOf("Objeciones de los clientes")).getByRole("textbox", {
+        name: "Tema del próximo episodio",
+      });
+      fireEvent.change(next, { target: { value: "VALOR PROHIBIDO" } });
+      fireEvent.keyDown(next, { key: "Enter" });
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
+      await user.click(
+        within(episodeRows("Objeciones de los clientes")[3]!).getByRole("link", { name: "Crear guion" }),
+      );
+      release();
+
+      expect(await screen.findByText(/No se pudo guardar: .*«topic» es obligatorio/)).toBeTruthy();
+      await new Promise((wait) => setTimeout(wait, 150));
+      expect(screen.queryByRole("textbox", { name: "Tu idea" })).toBeNull();
+      expect(screen.getByRole("heading", { level: 1, name: "Tus series" })).toBeTruthy();
+    });
+  });
+
   describe("correcting what is on the page", () => {
     it("saves a corrected title on leaving the box, with the version it had, and not when nothing changed", async () => {
       mountAt("/series", reloop.baseUrl);

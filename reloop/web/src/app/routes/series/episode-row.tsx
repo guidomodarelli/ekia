@@ -48,6 +48,7 @@ export function EpisodeRow({
   onChange,
   onMove,
   onDelete,
+  onCreateScript,
 }: {
   episode: Episode;
   position: number;
@@ -59,6 +60,8 @@ export function EpisodeRow({
   onChange: (patch: EpisodePatch) => void;
   onMove: (direction: -1 | 1) => void;
   onDelete: () => void;
+  /** «Crear guion» was clicked (a plain click: Guiones opens once this series' saves are done). */
+  onCreateScript: () => void;
 }) {
   const intent: ScriptIntent | "" = isIntent(episode.intent) ? episode.intent : "";
   const shape: ScriptShape | "" = isShape(episode.shape) ? episode.shape : "";
@@ -151,7 +154,17 @@ export function EpisodeRow({
             <>
               <span>Sin guion</span>
               <Button asChild variant="outline" size="xs">
-                <Link to="/preproduction" search={{ episode: episode.id }}>
+                <Link
+                  to="/preproduction"
+                  search={{ episode: episode.id }}
+                  onClick={(event) => {
+                    // a click that opens elsewhere (new tab, window) goes as the browser does it
+                    if (event.defaultPrevented || event.button !== 0) return;
+                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    onCreateScript();
+                  }}
+                >
                   <FileText aria-hidden />
                   Crear guion
                 </Link>

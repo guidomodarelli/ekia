@@ -176,7 +176,6 @@ export function PreproductionPage() {
   const script = useQuery({ ...scriptQuery(api, openId ?? ""), enabled: !!openId });
   const projects = useQuery(scaleProjectsQuery(api));
   const ideas = useQuery({ ...ideaListQuery(api), enabled: !!fromIdea });
-  const series = useQuery({ ...seriesListQuery(api), enabled: !!fromEpisode });
 
   const online = list.isSuccess;
   /** The last list Reloop sent: with Reloop off it stays on screen, as it did on the old page. */
@@ -353,9 +352,30 @@ export function PreproductionPage() {
     }
     void navigate({ to: "/preproduction", search: {}, hash: hash ?? "", replace: true });
   });
+  // a list asked for now, never the cached one: the episode may have been added or corrected a moment ago
+  const onEpisodeUnreadable = useEffectEvent((id: string, readError: unknown) => {
+    console.error(
+      `preproduction:onEpisodeToScript no se pudo traer la lista de series para el episodio ${id}`,
+      readError,
+    );
+    setNotice(`No se pudo traer el episodio de Series: ${messageForPerson(readError)}. Volvé a tocar «Crear guion».`);
+    void navigate({ to: "/preproduction", search: {}, hash: hash ?? "", replace: true });
+  });
   useEffect(() => {
-    if (fromEpisode && series.data) onEpisodeToScript(fromEpisode, series.data);
-  }, [fromEpisode, series.data]);
+    if (!fromEpisode) return;
+    let stale = false;
+    queryClient.fetchQuery({ ...seriesListQuery(api), staleTime: 0 }).then(
+      (all) => {
+        if (!stale) onEpisodeToScript(fromEpisode, all);
+      },
+      (readError: unknown) => {
+        if (!stale) onEpisodeUnreadable(fromEpisode, readError);
+      },
+    );
+    return () => {
+      stale = true;
+    };
+  }, [fromEpisode, api, queryClient]);
 
   async function deleteScripts(ids: string[]): Promise<void> {
     if (!ids.length) return;

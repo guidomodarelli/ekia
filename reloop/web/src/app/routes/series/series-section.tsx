@@ -4,6 +4,7 @@
  * by itself (`useSeriesEditor`): the texts when the person leaves the box, the days and the menus at once.
  */
 import { useId, useRef, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { Plus, Trash2 } from "lucide-react";
 import { IconButton } from "../../../ui/button.tsx";
 import { AutoGrowTextarea, TextInput } from "../../../ui/fields.tsx";
@@ -59,6 +60,7 @@ export function SeriesSection({
   const { title, description, episodes } = editor.shown;
   const [nextTopic, setNextTopic] = useState("");
   const headingId = useId();
+  const navigate = useNavigate();
 
   /** Saves a text box that lost the focus when it changed; an empty title or topic goes back to what it was. */
   function leaveTitle(text: string): void {
@@ -103,6 +105,11 @@ export function SeriesSection({
       restored.splice(Math.min(index, restored.length), 0, removed);
       editor.change({ episodes: restored });
     });
+  }
+  /** Guiones reads the episode from Reloop: it goes once the saves of this series are done, and not after a refused one. */
+  async function createScript(episodeId: string): Promise<void> {
+    if (!(await editor.settled())) return;
+    await navigate({ to: "/preproduction", search: { episode: episodeId } });
   }
   function addEpisode(): void {
     const topic = nextTopic.trim();
@@ -171,6 +178,7 @@ export function SeriesSection({
             onChange={(patch: EpisodePatch) => changeEpisode(episode.id, patch)}
             onMove={(direction) => move(index, direction)}
             onDelete={() => deleteEpisode(episode.id)}
+            onCreateScript={() => void createScript(episode.id)}
           />
         ))}
       </ol>
