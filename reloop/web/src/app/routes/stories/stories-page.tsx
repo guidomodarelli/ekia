@@ -77,6 +77,11 @@ export function StoriesPage() {
     document.title = PAGE_TITLE;
   }, []);
 
+  // opening a story (or going back to the list) starts at the top, not where the list was scrolled to
+  useEffect(() => {
+    if (typeof window.scrollTo === "function") window.scrollTo({ top: 0 });
+  }, [openId]);
+
   // the story Claude saved after the request: the wait is over
   const onListData = useEffectEvent((all: Story[]) => {
     if (!requestedAt) return;
