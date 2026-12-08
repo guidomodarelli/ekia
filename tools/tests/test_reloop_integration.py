@@ -1461,6 +1461,50 @@ class ReloopPhoneDoorTests(unittest.TestCase):
         self.assertEqual(json.loads(manifest)["start_url"], f"/lite#c={self.gate.conf['code']}",
                          "ERROR: el ícono de inicio del celu no arranca en Lite con el código. CÓMO: manifest() en tools/phone.py.")
 
+    def test_the_files_of_a_script_open_and_download_on_the_phone_with_only_its_cookie(self):
+        """«Recursos para compartir» (08/12/2026): the phone opens a script's file the way the browser does when a person
+        taps «Ver» or «Descargar» in /lite (a plain navigation: only the cookie, none of the headers `fetch` adds). The
+        door lets it through with the session and answers 401 without it, and the file arrives intact with its headers."""
+        import http.client
+        pdf_bytes = b"%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF\n"
+        script_id = "20261208-120000"
+        uploaded = urllib.request.urlopen(urllib.request.Request(
+            f"http://127.0.0.1:{self.server.port}/api/preproduction/scripts/{script_id}/files?name=guia.pdf", data=pdf_bytes,
+            method="POST", headers={"content-type": "application/octet-stream"}), timeout=30)
+        entry = json.loads(uploaded.read())
+        status, created = self.server.request("PUT", f"/api/preproduction/scripts/{script_id}", {
+            "titulo": "Guion con archivo", "ganchos": [{"dice": "Mirá esto"}], "partes": [{"texto": "Una línea"}, {"texto": "Otra línea"}],
+            "recursos": {"archivos": [{"id": entry["id"], "nombre": "guia.pdf"}]}})
+        self.assertEqual(status, 200, created)
+        _, headers, _ = self.through_door("POST", "/phone", {"code": self.gate.conf["code"]})
+        cookie = headers["set-cookie"].split(";", 1)[0]
+
+        def file_through_door(query, with_cookie):
+            connection = http.client.HTTPConnection("127.0.0.1", self.gate_port, timeout=30)
+            connection.request("GET", f"/api/preproduction/scripts/{script_id}/files/{entry['id']}{query}",
+                               headers={"cookie": cookie} if with_cookie else {})
+            response = connection.getresponse()
+            answer = (response.status, {k.lower(): v for k, v in response.getheaders()}, response.read())
+            connection.close()
+            return answer
+
+        status, seen, body = file_through_door("", True)
+        self.assertEqual((status, body, seen.get("content-type")), (200, pdf_bytes, "application/pdf"),
+                         "ERROR: el celu no puede ver el archivo del guion con solo su cookie. POR QUÉ: «Ver» es un link, no un fetch: "
+                         "no lleva ningún header propio. CÓMO: revisá forward() en tools/phone.py y las rutas de archivos en "
+                         "reloop/web/src/server/routes/preproduction.ts.")
+        self.assertIn("inline", seen.get("content-disposition", ""))
+        self.assertEqual(seen.get("x-content-type-options"), "nosniff")
+        status, seen, body = file_through_door("?download=1", True)
+        self.assertEqual((status, body), (200, pdf_bytes))
+        self.assertIn("attachment", seen.get("content-disposition", ""))
+        self.assertIn("guia.pdf", seen.get("content-disposition", ""))
+        status, _, _ = file_through_door("", False)
+        self.assertEqual(status, 401, "ERROR: la puerta del celu dejó bajar un archivo del guion sin la cookie. POR QUÉ: cualquiera "
+                                      "en la wifi lo vería. CÓMO: handle_request en tools/phone.py.")
+        status, _, page = self.through_door("GET", f"/lite/g/{script_id}", cookie=cookie)
+        self.assertEqual(status, 200, page[:300])
+
     def test_a_session_cookie_with_another_token_goes_back_to_the_code(self):
         status, headers, _ = self.through_door("GET", "/lite", cookie=f"{self.phone.COOKIE_NAME}=otra-cosa")
         self.assertEqual((status, headers.get("location")), (302, "/phone"), "ERROR: la puerta del celu dejó pasar una cookie "
