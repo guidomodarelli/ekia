@@ -501,6 +501,55 @@ describe("Reloop Lite", () => {
     expect(await screen.findByRole("button", { name: 'Volver a "Por grabar"' })).toBeTruthy();
   });
 
+  it("shows «Para grabar» and the resources of a script that promises something, to see and download from the phone", async () => {
+    const fileId = "c".repeat(32);
+    const copiedTexts: string[] = [];
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (text: string) => void copiedTexts.push(text) },
+    });
+    routes[`GET /api/preproduction/scripts/${SCRIPT_ID}`] = {
+      status: 200,
+      body: {
+        ...SCRIPT,
+        pedido: { tipo: "comenta", palabra: "GUIA", que: "la guía en PDF" },
+        para_grabar: {
+          gancho: 1,
+          porque: "Abre con la promesa.",
+          preparar: ["Camisa lisa"],
+          orden: ["Primero el cierre"],
+        },
+        recursos: {
+          archivos: [{ id: fileId, nombre: "guia.pdf", tipo: "application/pdf", bytes: 2048 }],
+          mensaje: "Acá está la guía.",
+          pregunta: "¿Qué te pareció?",
+        },
+      },
+    };
+    mountAt(`/lite/g/${SCRIPT_ID}`, reloop.baseUrl);
+
+    const plan = await screen.findByRole("region", { name: "Para grabar" });
+    expect(within(plan).getByText(/Abre con la promesa/)).toBeTruthy();
+    expect(within(plan).getByText("Camisa lisa")).toBeTruthy();
+    expect(within(plan).getByText("Primero el cierre")).toBeTruthy();
+    const resources = screen.getByRole("region", { name: "Recursos para compartir" });
+    expect(within(resources).getByText("GUIA")).toBeTruthy();
+    expect(within(resources).getByRole("link", { name: "Descargar" }).getAttribute("href")).toBe(
+      `/api/preproduction/scripts/${SCRIPT_ID}/files/${fileId}?download=1`,
+    );
+    expect(within(resources).queryByRole("button", { name: /Quitar/ })).toBeNull();
+    expect(within(resources).getByText("Acá está la guía.")).toBeTruthy();
+    fireEvent.click(within(resources).getByRole("button", { name: "Copiar mensaje" }));
+    await waitFor(() => expect(copiedTexts).toContain("Acá está la guía."));
+  });
+
+  it("opens a script saved before «Para grabar» without those sections", async () => {
+    mountAt(`/lite/g/${SCRIPT_ID}`, reloop.baseUrl);
+    await screen.findByRole("button", { name: "Leer mientras grabo" });
+    expect(screen.queryByRole("region", { name: "Para grabar" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Recursos para compartir" })).toBeNull();
+  });
+
   it("reads the script while recording, in big type, and closes with Listo", async () => {
     mountAt(`/lite/g/${SCRIPT_ID}`, reloop.baseUrl);
     fireEvent.click(await screen.findByRole("button", { name: "Leer mientras grabo" }));

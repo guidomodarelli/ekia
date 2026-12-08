@@ -6,7 +6,7 @@
  */
 import { queryOptions } from "@tanstack/react-query";
 import type { ApiClient } from "../../api/api-client.ts";
-import { scriptOf } from "../../api/queries/scripts.ts";
+import { scriptOf, type RecordingPlan, type ShareResources } from "../../api/queries/scripts.ts";
 import { DEFAULT_SKILLS, LIST_STALE_MS } from "./lite-constants.ts";
 
 /** A row of `GET /api/videos`. */
@@ -104,7 +104,10 @@ export interface Script {
   /** What the video is for, how it is built and what it asks at the end ("" in a script saved before them). */
   intencion?: string;
   forma?: string;
-  pedido?: { tipo?: string };
+  pedido?: { tipo?: string; palabra?: string; que?: string };
+  /** «Para grabar» and the resources to share ("missing" in a script saved before them). */
+  para_grabar?: RecordingPlan;
+  recursos?: ShareResources;
   editado?: number;
 }
 

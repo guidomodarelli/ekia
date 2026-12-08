@@ -31,6 +31,12 @@ import { AUTOSAVE_DELAY_MS, MAX_EXTRA_HOOKS } from "./preproduction-constants.ts
 import { MicrophoneIcon, SparklesIcon } from "./preproduction-icons.tsx";
 import { ReadingMode, type ReadingScript } from "./reading/reading-mode.tsx";
 import { ScriptDecisions, type ScriptDecisionEdit, type ScriptDecisionValues } from "./script-decisions.tsx";
+import type { RecordingPlan } from "../../api/queries/scripts.ts";
+import { RecordingPlanSection } from "./recording-plan-section.tsx";
+import { followHook, planOf, planRequest, promisesResources, resourceRequest, resourcesOf } from "./recording-model.ts";
+import { ShareResourcesSection } from "./share-resources-section.tsx";
+import { useRecordingPlan } from "./use-recording-plan.ts";
+import { useShareResources } from "./use-share-resources.ts";
 import { closingTexts } from "./script-intent-model.ts";
 import {
   anotherVersionRequest,
@@ -283,10 +289,24 @@ export function ScriptEditor({
     (script.variantes ?? []).map((saved, index) => ({ key: -1 - index, initial: saved.dice ?? "", saved })),
   );
   const [lineTexts, setLineTexts] = useState<string[]>([]);
-  const [variantFilled, setVariantFilled] = useState<boolean[]>([]);
+  /** The plain text of each extra hook row and of the first hook, as they are on screen (what «Gancho que recomendamos» offers). */
+  const [variantTexts, setVariantTexts] = useState<string[]>(() =>
+    (script.variantes ?? []).map((saved) => plainTextOf(saved.dice)),
+  );
+  const variantFilled = variantTexts.map(Boolean);
+  /**
+   * The keys of the extra hook rows that have text, in order: G2 is the first. «Para grabar» keeps its recommended hook
+   * by that number, so when this list changes the recommendation follows the same row (`followHook`).
+   */
+  const hookKeys = useRef<number[]>(
+    (script.variantes ?? []).flatMap((saved, index) => (saved.dice ? [-1 - index] : [])),
+  );
   const [reading, setReading] = useState<ReadingScript | null>(null);
   /** «Movimiento de cámara» open: the lines as they were on screen and the phrase and shot it opened on. */
   const [camera, setCamera] = useState<{ lines: CameraLine[]; start: string; shot: number } | null>(null);
+
+  const recordingPlan = useRecordingPlan(planOf(script), save);
+  const shareResources = useShareResources(script.id, resourcesOf(script), save);
 
   const hookHtml = script.ganchos[script.elegido ?? 0]?.dice ?? "";
   const hookShots = script.ganchos[script.elegido ?? 0]?.tomas ?? [];
@@ -335,11 +355,14 @@ export function ScriptEditor({
   function refreshMeter(rows: readonly VariantRow[] = variants): void {
     const texts = currentTexts();
     setLineTexts([texts.hook, ...texts.parts, texts.closing]);
-    setVariantFilled(rows.map((row) => !!textOf(lines.current.variants.get(row.key))));
+    setVariantTexts(rows.map((row) => plainOf(lines.current.variants.get(row.key))));
   }
 
-  /** Queues a save; each one waits for the previous and sends the version it had. */
-  function save(edit: ScriptEdit): Promise<void> {
+  /**
+   * Queues a save; each one waits for the previous and sends the version it had. `report` (only «Para grabar» and the
+   * resources use it) is told whether the server took it: a failed save or a 409 is `false`.
+   */
+  function save(edit: ScriptEdit, report?: (saved: boolean) => void): Promise<void> {
     const state = saving.current;
     state.queue = state.queue.then(async () => {
       try {
@@ -358,7 +381,9 @@ export function ScriptEditor({
           pedido: hasNewerEdit("pedido") ? current.pedido : answered.pedido,
         }));
         onSaved(saved);
+        report?.(true);
       } catch (saveError) {
+        report?.(false);
         if (saveError instanceof ApiError && saveError.status === 409) {
           notify.info(
             "Mientras editabas, el guion cambió (lo guardó Claude u otra pestaña). Te muestro la versión de ahora: volvé a hacer tu cambio.",
@@ -391,21 +416,29 @@ export function ScriptEditor({
     return save({ gancho: texts.hook, partes: texts.parts, cierre: texts.closing });
   }
 
-  function saveVariants(rows: readonly VariantRow[] = variants): Promise<void> {
+  function saveVariants(
+    rows: readonly VariantRow[] = variants,
+    together: ScriptEdit = {},
+    report?: (saved: boolean) => void,
+  ): Promise<void> {
     clearTimeout(autosave.current.variantsTimer);
     const key = variantsKey(rows);
     if (key === autosave.current.lastVariants) return saving.current.queue;
     autosave.current.lastVariants = key;
     const filled = readVariants(rows).filter((variant) => variant.dice);
-    return save({
-      // what Claude saved with each one goes back as it was: its card, its angle and how to record it
-      variantes: filled.map((variant) => ({
-        dice: variant.dice ?? "",
-        ...(variant.placa ? { placa: variant.placa } : {}),
-        ...(variant.angulo ? { angulo: variant.angulo } : {}),
-        ...(variant.tomas?.length ? { tomas: variant.tomas } : {}),
-      })),
-    });
+    return save(
+      {
+        ...together,
+        // what Claude saved with each one goes back as it was: its card, its angle and how to record it
+        variantes: filled.map((variant) => ({
+          dice: variant.dice ?? "",
+          ...(variant.placa ? { placa: variant.placa } : {}),
+          ...(variant.angulo ? { angulo: variant.angulo } : {}),
+          ...(variant.tomas?.length ? { tomas: variant.tomas } : {}),
+        })),
+      },
+      report,
+    );
   }
 
   function onLineInput(): void {
@@ -413,16 +446,50 @@ export function ScriptEditor({
     clearTimeout(autosave.current.textsTimer);
     autosave.current.textsTimer = setTimeout(() => void saveTexts(), AUTOSAVE_DELAY_MS);
   }
+  /**
+   * The plan after the extra hooks that have text changed to `rows` (null when its hook does not move). It also takes
+   * the new list of hooks as the one the numbers refer to.
+   */
+  function planFollowing(keysAfter: number[]): RecordingPlan | null {
+    const plan = recordingPlan.current();
+    const moved = followHook(plan.gancho, hookKeys.current, keysAfter);
+    hookKeys.current = keysAfter;
+    return moved === plan.gancho ? null : { ...plan, gancho: moved };
+  }
+
+  /** Saves the extra hooks together with the plan whose recommended hook moved with them (the same change). */
+  function saveVariantsWithPlan(rows: readonly VariantRow[], moved: RecordingPlan | null): void {
+    if (!moved) {
+      void saveVariants(rows);
+      return;
+    }
+    recordingPlan.adopt(moved);
+    void saveVariants(rows, { para_grabar: moved }, (saved) => {
+      if (saved) recordingPlan.markSaved(moved);
+    });
+  }
+
+  const keysWithText = (rows: readonly VariantRow[]) =>
+    rows.filter((row) => textOf(lines.current.variants.get(row.key))).map((row) => row.key);
+
   function onVariantInput(): void {
     refreshMeter();
     clearTimeout(autosave.current.variantsTimer);
+    const moved = planFollowing(keysWithText(variants));
+    if (moved) {
+      // a hook was emptied or filled in the middle: the numbers moved, so the hooks and the plan go out together now
+      saveVariantsWithPlan(variants, moved);
+      return;
+    }
     autosave.current.variantsTimer = setTimeout(() => void saveVariants(), AUTOSAVE_DELAY_MS);
   }
 
   function addVariant(): void {
     const kept = readVariants().filter((variant) => variant.dice);
     if (kept.length >= MAX_EXTRA_HOOKS) return;
-    const rows = [...kept.map(variantRow), variantRow({ dice: "" })];
+    const keptRows = kept.map(variantRow);
+    hookKeys.current = keptRows.map((row) => row.key);
+    const rows = [...keptRows, variantRow({ dice: "" })];
     flushSync(() => setVariants(rows));
     refreshMeter(rows);
     const last = rows.at(-1);
@@ -430,11 +497,14 @@ export function ScriptEditor({
   }
 
   function removeVariant(key: number): void {
-    const remaining = readVariants(variants.filter((row) => row.key !== key));
-    const rows = remaining.map(variantRow);
+    const remainingRows = variants.filter((row) => row.key !== key);
+    // the recommendation follows its hook (the hooks after the removed one move up a number); an empty row has none
+    const moved = planFollowing(keysWithText(remainingRows));
+    const rows = readVariants(remainingRows).map(variantRow);
+    hookKeys.current = rows.filter((row) => row.saved.dice).map((row) => row.key);
     flushSync(() => setVariants(rows));
     refreshMeter(rows);
-    void saveVariants(rows);
+    saveVariantsWithPlan(rows, moved);
   }
 
   function chooseClosing(index: number): void {
@@ -604,6 +674,17 @@ export function ScriptEditor({
           )}
         />
       </div>
+      <RecordingPlanSection
+        plan={recordingPlan.plan}
+        hookTexts={[
+          lineTexts.length ? plainTextOf(lineTexts[0]) : plainTextOf(hookHtml),
+          ...variantTexts.filter(Boolean),
+        ]}
+        online={online}
+        onChange={recordingPlan.change}
+        onCommit={recordingPlan.flush}
+        onAskClaude={() => askClaude(planRequest(script.id, script.titulo))}
+      />
       <ol className="mt-4 list-none border-t border-border p-0" aria-label="Tu guion">
         <li className={cn(LINE_GRID, "pt-3 pb-1 sm:pt-3")}>
           <LineTime start={startOf(0)} label={variants.length ? "G1 · Trial Reel" : "Gancho"} />
@@ -622,37 +703,42 @@ export function ScriptEditor({
           </div>
         </li>
         <li className="border-b border-border pb-3.5">
-          {variants.map((row, index) => (
-            <div key={row.key} className={cn(OPTION_GRID, "items-start pt-2.5 pb-1")}>
-              <OptionLabel name={`G${index + 2}`} detail="Trial Reel" />
-              <div className="min-w-0">
-                <EditableLine
-                  label={`Gancho ${index + 2}`}
-                  html={row.initial}
-                  placeholder="Escribí otra forma de arrancar el video…"
-                  className="font-medium"
-                  lineRef={(element) => {
-                    if (element) lines.current.variants.set(row.key, element);
-                    else lines.current.variants.delete(row.key);
-                  }}
-                  onInput={onVariantInput}
-                  onLeave={() => void saveVariants()}
-                />
-                <PhraseShots
-                  phraseName={`el gancho ${index + 2}`}
-                  shots={row.saved.tomas ?? []}
-                  onOpen={(shot) => openCamera(`variant-${row.key}`, shot)}
+          {variants.map((row, index) => {
+            // the number a hook is saved with: its place among the hooks that have text (an empty row takes none)
+            const empty = variantFilled[index] === false;
+            const number = empty ? index + 2 : variantFilled.slice(0, index).filter(Boolean).length + 2;
+            return (
+              <div key={row.key} className={cn(OPTION_GRID, "items-start pt-2.5 pb-1")}>
+                <OptionLabel name={empty ? "Nuevo" : `G${number}`} detail="Trial Reel" />
+                <div className="min-w-0">
+                  <EditableLine
+                    label={`Gancho ${number}`}
+                    html={row.initial}
+                    placeholder="Escribí otra forma de arrancar el video…"
+                    className="font-medium"
+                    lineRef={(element) => {
+                      if (element) lines.current.variants.set(row.key, element);
+                      else lines.current.variants.delete(row.key);
+                    }}
+                    onInput={onVariantInput}
+                    onLeave={() => void saveVariants()}
+                  />
+                  <PhraseShots
+                    phraseName={`el gancho ${number}`}
+                    shots={row.saved.tomas ?? []}
+                    onOpen={(shot) => openCamera(`variant-${row.key}`, shot)}
+                  />
+                </div>
+                <IconButton
+                  label={`Quitar el gancho ${number}`}
+                  icon={<X />}
+                  size="icon-sm"
+                  className="ml-auto"
+                  onClick={() => removeVariant(row.key)}
                 />
               </div>
-              <IconButton
-                label={`Quitar el gancho ${index + 2}`}
-                icon={<X />}
-                size="icon-sm"
-                className="ml-auto"
-                onClick={() => removeVariant(row.key)}
-              />
-            </div>
-          ))}
+            );
+          })}
           <div className={cn("flex flex-wrap items-center gap-2.5 pt-2 sm:gap-2", UNDER_FIRST_COLUMN)}>
             {variants.length < MAX_EXTRA_HOOKS ? (
               <>
@@ -746,6 +832,22 @@ export function ScriptEditor({
           </li>
         ) : null}
       </ol>
+      {promisesResources(decisions.pedido.tipo, shareResources.resources) ? (
+        <ShareResourcesSection
+          scriptId={script.id}
+          request={decisions.pedido}
+          resources={shareResources.resources}
+          online={online}
+          uploading={shareResources.uploading}
+          onMessageChange={shareResources.setMessage}
+          onQuestionChange={shareResources.setQuestion}
+          onCommitTexts={shareResources.flushTexts}
+          onCopy={(text, what) => void shareResources.copy(text, what)}
+          onPickFiles={(files) => void shareResources.addFiles(files)}
+          onRemoveFile={(fileId) => void shareResources.removeFile(fileId)}
+          onAskClaude={() => askClaude(resourceRequest(script.id, script.titulo, decisions.pedido))}
+        />
+      ) : null}
       <div className="mt-[22px] grid grid-cols-2 gap-2.5 sm:mt-[18px] sm:flex sm:flex-wrap sm:gap-2">
         <Button variant="default" size="lg" className={ACTION} onClick={() => void copyScript()}>
           Copiar guion

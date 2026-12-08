@@ -15,6 +15,7 @@ import {
   jsonBody,
   objectOrEmpty,
   parsedOrThrow,
+  queryOf,
   sendJson,
   sendJsonStatus,
 } from "../http.ts";
@@ -38,6 +39,16 @@ import {
   type ScriptSummary,
   type Style,
 } from "../storage/preproduction.ts";
+import { changeScript } from "../storage/script-documents.ts";
+import {
+  contentDispositionOf,
+  deleteScriptFiles,
+  settleScriptFiles,
+  fileKey,
+  isFileId,
+  refuseHeavyFile,
+  storeScriptFile,
+} from "../storage/script-files.ts";
 
 const PACE_KEY = "preproduction/pace.json";
 /** Deleted scripts wait this long in the trash. */
@@ -77,6 +88,13 @@ function documentPath(c: Context<ReloopEnv>): { kind: "scripts" | "styles"; id: 
   const id = c.req.param("id") ?? "";
   if ((kind !== "scripts" && kind !== "styles") || !isScriptId(id)) fail(404, "No encontrado");
   return { kind, id };
+}
+
+/** The id of the script of the path, or a 404 «No encontrado». */
+function scriptIdOf(c: Context<ReloopEnv>): string {
+  const id = c.req.param("id") ?? "";
+  if (!isScriptId(id)) fail(404, "No encontrado");
+  return id;
 }
 
 /** `{ids}` of the trash actions: valid script ids, up to 200. */
@@ -125,8 +143,11 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
       moved++;
     }
     for (const trashed of await listDocuments<Script>(c.env, PRE_TRASH)) {
-      if (trashed.id && (trashed.borrado || 0) < now - TRASH_SECONDS)
+      if (trashed.id && (trashed.borrado || 0) < now - TRASH_SECONDS) {
+        // a script saved again with the same id (`save --id`) is alive: the files are its, not the trash copy's
+        if (!(await c.env.VIDEOS.head(`${PRE_SCRIPTS}${trashed.id}.json`))) await deleteScriptFiles(c.env, trashed.id);
         await c.env.VIDEOS.delete(`${PRE_TRASH}${trashed.id}.json`);
+      }
     }
     return sendJson(c, { ok: true as const, borrados: moved, guiones: await scriptList(c.env) });
   })
@@ -143,6 +164,34 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
     }
     return sendJson(c, { ok: true as const, restaurados: moved, guiones: await scriptList(c.env) });
   })
+  // the files of «Recursos para compartir»: uploaded (the script lists them afterwards) and served to see and download
+  .post("/api/preproduction/scripts/:id/files", queryOf<{ name?: string }>(), async (c) => {
+    const id = scriptIdOf(c);
+    refuseHeavyFile(Number(c.req.header("content-length")) || 0);
+    const bytes = new Uint8Array(await c.req.arrayBuffer());
+    return sendJson(c, await storeScriptFile(c.env, id, c.req.query("name") ?? "", bytes));
+  })
+  .get("/api/preproduction/scripts/:id/files/:fileId", async (c) => {
+    const id = scriptIdOf(c);
+    const fileId = c.req.param("fileId") ?? "";
+    if (!isFileId(fileId)) fail(404, "No encontrado");
+    const script = await readDocument<Script>(c.env, keyOf("scripts", id));
+    if (!script) fail(404, MISSING_SCRIPT);
+    const file = script.recursos?.archivos.find((listed) => listed.id === fileId);
+    if (!file) fail(404, "Ese archivo no está en el guion (¿lo quitaste?)");
+    const stored = await c.env.VIDEOS.get(fileKey(id, fileId));
+    if (!stored) fail(404, "Ese archivo ya no está guardado: subilo de nuevo desde el guion");
+    const headers: Record<string, string> = {
+      "content-type": file.tipo,
+      "content-length": String(stored.size),
+      "content-disposition": contentDispositionOf(file.nombre, !!c.req.query("download")),
+      "x-content-type-options": "nosniff",
+      "cache-control": "private, max-age=300",
+    };
+    // an image never runs as a page (a PDF does not take a sandbox: Chrome's viewer refuses it)
+    if (file.tipo.startsWith("image/")) headers["content-security-policy"] = "default-src 'none'; sandbox";
+    return c.body(stored.body as never, 200, headers);
+  })
   .get("/api/preproduction/:kind/:id", async (c) => {
     const { kind, id } = documentPath(c);
     const document = await readDocument<Script | Style>(c.env, keyOf(kind, id));
@@ -155,7 +204,10 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
     const body = parsedOrThrow(c.req.valid("json"));
     const key = keyOf(kind, id);
     const existing = await readDocument<Script & Style>(c.env, key);
-    const saved = kind === "scripts" ? newScript(body, id, existing) : newStyle(body, id, existing);
+    // a style is plain; a script is written only if no other save crossed it (see `changeScript`)
+    const checkedStyle = kind === "styles" ? newStyle(body, id, existing as Style | null) : null;
+    // a body that is wrong, or that lists a file that is not uploaded, answers 400 before any effect (the idea's)
+    if (kind === "scripts") await settleScriptFiles(c.env, newScript(body, id, existing as Script | null));
     // «Crear guion» on Series: the episode it says it comes from must be there (one kept from an earlier save is not
     // checked again: its series may have been deleted since). Before the idea's effect: a script that is refused
     // leaves everything as it was
@@ -172,7 +224,11 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
     const sentIdea =
       kind === "scripts" && isPlainObject(body) && typeof body.idea_id === "string" ? body.idea_id.trim() : "";
     if (sentIdea) await startIdeaForScript(c.env, sentIdea, new Date().toISOString());
-    await writeDocument(c.env, key, saved);
+    if (checkedStyle) {
+      await writeDocument(c.env, key, checkedStyle);
+      return sendJson(c, checkedStyle);
+    }
+    const saved = await changeScript(c.env, id, (current) => newScript(body, id, current));
     return sendJson(c, saved);
   })
   // 28/11/2026: a script goes to the trash as it does from the page (restored with /api/preproduction/restore); a style is deleted
@@ -191,24 +247,24 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
   .post("/api/preproduction/:kind/:id", jsonBody<ScriptEdit>(), async (c) => {
     const { kind, id } = documentPath(c);
     if (kind !== "scripts") fail(404, "No encontrado");
-    const key = keyOf(kind, id);
-    const existing = await readDocument<Script>(c.env, key);
-    if (!existing) fail(404, MISSING_SCRIPT);
     const body = parsedOrThrow(c.req.valid("json"));
     const edit = isPlainObject(body) ? body : {};
-    // 28/11/2026: the page sends the «editado» it had; if Claude (or another tab) saved in between, it is not overwritten
-    if (
-      edit.editado_base != null &&
-      existing.editado != null &&
-      Math.abs(Number(edit.editado_base) - existing.editado) > 1e-3
-    ) {
-      fail(409, "El guion cambió mientras lo editabas (lo guardó Claude u otra pestaña)", {
-        conflicto: true,
-        guion: existing,
-      });
-    }
-    const saved = editScript(existing, edit);
-    await writeDocument(c.env, key, saved);
+    // 28/11/2026: the page sends the «editado» it had; if Claude (or another tab) saved in between, it is not
+    // overwritten, not even by a save that lands while this one is being written (`changeScript`)
+    const saved = await changeScript(c.env, id, (existing) => {
+      if (!existing) fail(404, MISSING_SCRIPT);
+      if (
+        edit.editado_base != null &&
+        existing.editado != null &&
+        Math.abs(Number(edit.editado_base) - existing.editado) > 1e-3
+      ) {
+        fail(409, "El guion cambió mientras lo editabas (lo guardó Claude u otra pestaña)", {
+          conflicto: true,
+          guion: existing,
+        });
+      }
+      return editScript(existing, edit);
+    });
     return sendJson(c, saved);
   })
   .all("/api/preproduction", notFound)

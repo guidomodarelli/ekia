@@ -5,6 +5,10 @@
       editados (los .words.json de «3 Editados»). Con un video, lo transcribe en tu compu y mide ese.
   python preproduction.py save guion.json [--id <id>] [--open]
       Revisa el guion, lo guarda en Reloop y dice cuánto dura a tu ritmo. Con --id reemplaza ese guion.
+  python preproduction.py recording <id> archivo.json
+      Completa «para_grabar» y/o «recursos» de un guion que ya está guardado, sin tocar sus líneas: el archivo trae solo
+      esas claves (la sintaxis está abajo; «null» vacía una) y sube los archivos de las rutas. Parte de la versión que
+      leyó: si la persona corrigió el guion mientras tanto, no pisa nada y lo dice (volvé a mirarlo con «show»).
   python preproduction.py list
       Tus guiones, tus estilos y tu ritmo.
   python preproduction.py show <id>
@@ -101,6 +105,31 @@ Cada toma (hasta 6 por línea; los campos que faltan los completa el visor, no s
   pase); en_mano: el celu en la mano, con un poco de movimiento; orbita: el celu gira alrededor de la persona;
   pantalla: se ve la pantalla de un celu o una compu; detalle: las manos o un objeto; sobre_hombro: el celu detrás de la
   persona, mirando lo que ella mira. Un valor que no está en la lista frena el guardado y dice cuál va.
+Para grabar y recursos para compartir (opcional, desde el 08/12/2026): la página los muestra arriba de las líneas y la
+persona los corrige ahí. Lo que no mandás queda como estaba, y un guion de antes se abre igual.
+  "para_grabar": {
+    "gancho": 1,             el gancho que recomendás, con el número con que la página los muestra: 1 es el gancho
+                             del guion (G1) y 2 y 3 son los «ganchos_extra» en orden (G2, G3); null si ninguno
+    "porque": "por qué ese gancho, en una o dos frases",
+    "preparar": ["ropa, objetos, hojas impresas, luz… una cosa por ítem (hasta 12)"],
+    "orden": ["en qué orden grabar para cambiarte y mover la cámara lo menos posible (hasta 12)"]
+  }
+  "recursos": {              solo si el video promete mandar algo (pedido.tipo «comenta»)
+    "archivos": [            hasta 6, imágenes (PNG, JPG, WEBP, GIF) o PDF, de hasta 10 MB cada uno
+      {"ruta": "recursos/guia.pdf", "nombre": "Guía para compartir.pdf"},    un archivo de tu compu (la ruta es
+                             relativa a la carpeta del guion.json); «nombre» es opcional: sin él, el del archivo
+      {"id": "…"}            uno que el guion ya tiene (el id sale de «show»): así no se vuelve a subir
+    ],
+    "mensaje": "el mensaje para mandar junto con los archivos (hasta 1000 letras)",
+    "pregunta": "la pregunta que sigue cuando contestan (hasta 300 letras)"
+  }
+  La palabra que comentan no se repite acá: es «pedido.palabra». Las rutas se leen y se suben al guardar; si una no
+  existe, no se guarda nada y el mensaje dice cuál. Guardar dos veces el mismo guion no duplica los archivos (un archivo
+  es el mismo si tiene el mismo contenido). «archivos»: [] los quita todos; sin «archivos» quedan los que había.
+  Si el video promete algo y todavía no hay archivos, el guardado avisa que falta hacer el recurso antes de publicar.
+  «para_grabar.porque» es el motivo del gancho que recomendás; «porque» y «sugerido» de «ganchos» son del formato
+  anterior (v2.2 a v2.4) y la página no los muestra.
+
 Se sigue aceptando el formato anterior (v2.2 a v2.4), con 3 ganchos y partes:
 {
   "titulo": "3 a 6 palabras",
@@ -116,7 +145,7 @@ Se sigue aceptando el formato anterior (v2.2 a v2.4), con 3 ganchos y partes:
   "falta": "si le falta un dato real para quedar mejor, en una línea; si no, vacío"
 }
 """
-import argparse, json, os, re, statistics, subprocess, sys, tempfile, time, webbrowser
+import argparse, hashlib, json, os, re, statistics, subprocess, sys, tempfile, time, urllib.parse, webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff, reloop
@@ -154,6 +183,21 @@ SHOT_VALUES = {
 }
 SHOT_TEXTS = ("dice", "lugar", "accion")   # free text: the fragment said in that shot, where and what the person does
 SHOT_FIELDS = ("dice", *SHOT_VALUES, "lugar", "accion")
+# «Para grabar» and «Recursos para compartir» (08/12/2026): how much each field holds and which files can be shared, the
+# same numbers and types the server keeps (reloop/web/src/server/storage/recording-limits.ts; a test compares them).
+MAX_HOOK_NUMBER = 3
+MAX_RECORDING_LIST_ITEMS = 12
+MAX_RECORDING_ITEM_LENGTH = 200
+MAX_RECORDING_REASON_LENGTH = 400
+MAX_SHARE_MESSAGE_LENGTH = 1000
+MAX_FOLLOW_UP_QUESTION_LENGTH = 300
+MAX_RESOURCE_FILES = 6
+MAX_RESOURCE_FILE_BYTES = 10 * 1024 * 1024
+MAX_RESOURCE_FILE_NAME_LENGTH = 120
+RESOURCE_FILE_TYPES = {"image/png": ("png",), "image/jpeg": ("jpg", "jpeg"), "image/webp": ("webp",), "image/gif": ("gif",),
+                       "application/pdf": ("pdf",)}
+NOT_SHAREABLE = "tiene que ser una imagen (PNG, JPG, WEBP o GIF) o un PDF"
+FILE_ID_PATTERN = re.compile(r"[a-f0-9]{32}")
 MAX_SHOTS = 6   # shots of one line (a hook usually has 2 to 4)
 # The 3 hooks of a script go to Trial Reels to learn which opening hooks more, so each one starts differently (30/11/2026).
 # Earlier scripts are not compared: an opening that worked may be used again. These words do not open a hook on their
@@ -492,6 +536,165 @@ def closing_warnings(g):
     return warnings
 
 
+def shown_value(value):
+    """A wrong value as an error shows it (the server says it the same way): text as is, anything else as JSON, cut at 40."""
+    return (value if isinstance(value, str) else json.dumps(value, ensure_ascii=False))[:40]
+
+
+def recording_plan_errors(g):
+    """What the server would refuse in «para_grabar» (the same words): not an object, a hook that is not 1, 2 or 3, a text
+    that is not text, a list that is not a list of texts or has too many things."""
+    if "para_grabar" not in g or g["para_grabar"] is None:
+        return []
+    plan = g["para_grabar"]
+    if not isinstance(plan, dict):
+        return ["«para_grabar» tiene que ser un objeto con gancho, porque, preparar y orden"]
+    errors = []
+    hook = plan.get("gancho")
+    if hook is not None and hook != "" and not (isinstance(hook, (int, float)) and not isinstance(hook, bool)
+                                                and float(hook).is_integer() and 1 <= hook <= MAX_HOOK_NUMBER):
+        errors.append(f"«para_grabar.gancho» dice «{shown_value(hook)}», que no es un gancho; usá 1, 2 o 3 (el número con el que la "
+                      "página muestra los ganchos: G1, G2, G3)")
+    if plan.get("porque") is not None and not isinstance(plan["porque"], str):
+        errors.append("«para_grabar.porque» tiene que ser un texto")
+    for field in ("preparar", "orden"):
+        items = plan.get(field)
+        if items is None:
+            continue
+        if not isinstance(items, list) or any(not isinstance(item, str) for item in items):
+            errors.append(f"«para_grabar.{field}» tiene que ser una lista de textos")
+            continue
+        count = len([item for item in items if item.strip()])
+        if count > MAX_RECORDING_LIST_ITEMS:
+            errors.append(f"«para_grabar.{field}» tiene {count} cosas y van hasta {MAX_RECORDING_LIST_ITEMS}: dejá las que importan")
+    return errors
+
+
+def resources_errors(g):
+    """What the server would refuse in «recursos» (the same words), without looking at each file (`local_resource_files`)."""
+    if "recursos" not in g or g["recursos"] is None:
+        return []
+    resources = g["recursos"]
+    if not isinstance(resources, dict):
+        return ["«recursos» tiene que ser un objeto con archivos, mensaje y pregunta"]
+    errors = []
+    for field in ("mensaje", "pregunta"):
+        if resources.get(field) is not None and not isinstance(resources[field], str):
+            errors.append(f"«recursos.{field}» tiene que ser un texto")
+    if resources.get("archivos") is not None and not isinstance(resources["archivos"], list):
+        errors.append("«recursos.archivos» tiene que ser una lista de archivos")
+    return errors
+
+
+def sniff_file_type(content):
+    """The type of a file by its first bytes (what the server does): a type of RESOURCE_FILE_TYPES, or None."""
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if content.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if content.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if content.startswith(b"RIFF") and content[8:12] == b"WEBP":
+        return "image/webp"
+    if content.startswith(b"%PDF-"):
+        return "application/pdf"
+    return None
+
+
+def file_id_of(content):
+    """The id the server gives a file: the first 32 hex characters of the SHA-256 of its content."""
+    return hashlib.sha256(content).hexdigest()[:32]
+
+
+def local_resource_files(g, base_folder):
+    """The files `recursos.archivos` names, read from this computer before anything is uploaded.
+
+    Each entry is a path (text, or `{"ruta": …, "nombre": …}`, relative to the folder of guion.json) or a file the script
+    already has (`{"id": …}`, kept as it is). Returns (files, errors): each file as {id, nombre, bytes, content or None};
+    one that is not found, is a folder, is empty, is too heavy or is not an image or a PDF is an error that says its path.
+    """
+    resources = g.get("recursos")
+    entries = resources.get("archivos") if isinstance(resources, dict) else None
+    if not isinstance(entries, list):
+        return [], []
+    files, errors, seen = [], [], set()
+    for number, entry in enumerate(entries, 1):
+        where = f"recursos.archivos[{number}]"
+        path = entry.get("ruta") if isinstance(entry, dict) else entry
+        sent_id = entry.get("id") if isinstance(entry, dict) else None
+        name = str(entry.get("nombre") or "") if isinstance(entry, dict) else ""
+        if isinstance(path, str) and path.strip():
+            shown = path.strip()
+            full = os.path.join(base_folder, os.path.expanduser(shown))
+            if os.path.isdir(full):
+                errors.append(f"{where}: «{shown}» es una carpeta; mandá el archivo que se comparte")
+                continue
+            if not os.path.isfile(full):
+                errors.append(f"{where}: no existe el archivo «{shown}» (se busca desde la carpeta de guion.json: {os.path.abspath(base_folder)})")
+                continue
+            with open(full, "rb") as file:
+                content = file.read()
+            if not content:
+                errors.append(f"{where}: «{shown}» está vacío")
+            elif len(content) > MAX_RESOURCE_FILE_BYTES:
+                errors.append(f"{where}: «{shown}» pesa {len(content) / 1048576:.1f} MB y se admiten hasta {MAX_RESOURCE_FILE_BYTES // 1048576} MB".replace(".", ",", 1))
+            elif sniff_file_type(content) is None:
+                errors.append(f"{where}: «{shown}» no se puede compartir: {NOT_SHAREABLE}")
+            else:
+                file_id = file_id_of(content)
+                if file_id not in seen:
+                    seen.add(file_id)
+                    files.append({"id": file_id, "nombre": name or os.path.basename(full), "bytes": len(content), "content": content})
+        elif isinstance(sent_id, str):
+            if not FILE_ID_PATTERN.fullmatch(sent_id):
+                errors.append(f"{where}: «{shown_value(sent_id)}» no es un id de archivo: usá el que devuelve «show» (32 letras y números)")
+            elif sent_id not in seen:
+                seen.add(sent_id)
+                files.append({"id": sent_id, "nombre": name, "bytes": None, "content": None})
+        else:
+            errors.append(f"{where}: cada archivo es una ruta de tu compu, o un objeto con «ruta» (un archivo nuevo) o «id» (uno que el guion ya tiene)")
+    if len(files) > MAX_RESOURCE_FILES and not errors:
+        errors.append(f"«recursos.archivos» tiene {len(files)} archivos y van hasta {MAX_RESOURCE_FILES}: dejá los que se mandan")
+    return files, errors
+
+
+def recording_warnings(g, stored):
+    """What a script is missing before recording or publishing: «para_grabar», and the resources a video that promises
+    something needs (files, message and question). `stored` is the script Reloop already has when saving again with
+    --id (what this one does not send stays as it was), or None.
+    """
+    stored = stored or {}
+    warnings = []
+    plan = g.get("para_grabar") if "para_grabar" in g else stored.get("para_grabar")
+    plan = plan if isinstance(plan, dict) else {}
+    if not (plan.get("porque") or plan.get("preparar") or plan.get("orden")):
+        warnings.append("falta «para_grabar»: qué gancho recomendás y por qué, qué preparar antes (ropa, objetos, hojas, luz) y en "
+                        "qué orden grabar para cambiarte y mover la cámara lo menos posible")
+    hooks = 1 + len([x for x in g.get("variantes") or [] if isinstance(x, dict)]) if "variantes" in g or "ganchos" in g else None
+    recommended = plan.get("gancho")
+    if hooks is not None and isinstance(recommended, int) and not isinstance(recommended, bool) and recommended > hooks:
+        warnings.append(f"«para_grabar.gancho» dice {recommended}, pero el guion tiene {hooks} gancho{'s' if hooks > 1 else ''}: "
+                        f"el gancho {recommended} no existe")
+    request = (g.get("pedido") if "pedido" in g else stored.get("pedido")) or {}
+    request = request if isinstance(request, dict) else {}
+    resources = g.get("recursos") if isinstance(g.get("recursos"), dict) else {}
+    kept = stored.get("recursos") if isinstance(stored.get("recursos"), dict) else {}
+
+    def has(field):
+        return resources.get(field) if field in resources else kept.get(field)
+
+    if request.get("tipo") == "comenta":
+        keyword = str(request.get("palabra") or "").strip()
+        if not has("archivos"):
+            warnings.append(f"el video promete mandar algo a quien comente «{keyword or 'la palabra'}» pero no tiene archivos para "
+                            "mandar («recursos.archivos»): hacé el recurso y sumalo antes de publicar")
+        if not str(has("mensaje") or "").strip():
+            warnings.append("falta «recursos.mensaje»: el mensaje para mandar junto con los archivos")
+        if not str(has("pregunta") or "").strip():
+            warnings.append("falta «recursos.pregunta»: la pregunta que sigue cuando contestan")
+    return warnings
+
+
 def check_script(g):
     """What must be fixed before saving (errors, they stop the save) and what is worth a look (warnings)."""
     errors, warnings = [], []
@@ -506,6 +709,8 @@ def check_script(g):
         errors.append("faltan las partes del guion")
     variants = [x for x in g.get("variantes") or [] if isinstance(x, dict)]
     errors.extend(script_shot_errors(hooks, variants, parts, g.get("cierre_tomas")))
+    errors.extend(recording_plan_errors(g))
+    errors.extend(resources_errors(g))
     intent_errors, intent_warnings = intent_checks(g)
     errors.extend(intent_errors)
     warnings.extend(intent_warnings)
@@ -538,20 +743,57 @@ def check_script(g):
     return errors, warnings
 
 
+def refused_with(error, status):
+    """True when `error` (the SystemExit of `reloop.request`) is Reloop answering that HTTP status."""
+    return f"Reloop respondió {status} en " in str(error.code)
+
+
+def stored_script(gid):
+    """The script Reloop has with that id (what a save without some fields keeps), or None when Reloop confirms with a
+    404 that there is none. Any other failure (a 500, a cut connection) stops with its own message: it is not a new script."""
+    if not gid:
+        return None
+    try:
+        return reloop.request("GET", f"/api/preproduction/scripts/{gid}")
+    except SystemExit as failed:
+        if refused_with(failed, 404):
+            return None
+        raise
+
+
+def upload_resource_files(gid, g, files):
+    """Uploads the files of `recursos.archivos` that came as paths and puts what the script lists in their place:
+    `{id, nombre}` of each one (the same content uploaded again is the same file, so saving twice never duplicates)."""
+    listed = []
+    for file in files:
+        if file["content"] is not None:
+            name = urllib.parse.quote(file["nombre"], safe="")
+            reloop.request("POST", f"/api/preproduction/scripts/{gid}/files?name={name}", raw=file["content"],
+                           content_type="application/octet-stream")
+            print(f"  ↑ {file['nombre']} ({max(1, round(file['bytes'] / 1024))} KB)")
+        listed.append({"id": file["id"], **({"nombre": file["nombre"]} if file["nombre"] else {})})
+    g["recursos"] = {**g["recursos"], "archivos": listed}
+
+
 def save(path, gid=None, open_browser=False):
     g = simple_to_full(read_json(path))
     errors, warnings = check_script(g)
+    files, file_errors = local_resource_files(g, os.path.dirname(os.path.abspath(path)))
+    errors.extend(file_errors)
     if errors:
         sys.exit("✗ No lo guardé: " + "; ".join(errors) + ".")
     if gid and not ID_PATTERN.fullmatch(gid):
         sys.exit("El id tiene que ser como 20261108-153000")
     reloop.ensure_running()
+    warnings.extend(recording_warnings(g, stored_script(gid)))
     v, source = saved_pace()
     suggested = next((x for x in g["ganchos"] if x.get("sugerido")), g["ganchos"][0])
     total = word_count(suggested.get("dice")) + sum(word_count(p.get("texto")) for p in g["partes"]) + word_count(g.get("cierre"))
     duration, requested_seconds = total / v, float(g.get("segundos") or 0)
     g["ritmo"] = round(v, 2)
     gid = gid or free_id()
+    if isinstance(g.get("recursos"), dict) and isinstance(g["recursos"].get("archivos"), list):
+        upload_resource_files(gid, g, files)
     d = reloop.request("PUT", f"/api/preproduction/scripts/{gid}", g)
     print(f"✔ Guion guardado: «{re.sub('<[^>]+>', '', d['titulo'])}» · {total} palabras ≈ {mmss(duration)} a tu ritmo "
           f"({decimal_comma(v, 2)} palabras por segundo{', ' + source if source else ', el promedio: todavía no lo medimos'})"
@@ -568,6 +810,60 @@ def save(path, gid=None, open_browser=False):
         webbrowser.open(link(gid))
 
 
+def recording_edit(path):
+    """What `recording` sends, read from its JSON: only «para_grabar» and/or «recursos» (the lines are not touched).
+
+    Returns (edit, files, errors): `edit` has the fields the file brings (`null` empties it), `files` are the files
+    `recursos.archivos` names by path (read from this computer, relative to the folder of the JSON), and `errors` is
+    everything the server would refuse plus anything else the file carries.
+    """
+    g = read_json(path)
+    if not isinstance(g, dict):
+        return {}, [], ["el archivo tiene que ser un objeto con «para_grabar» y/o «recursos»"]
+    edit = {field: g[field] for field in ("para_grabar", "recursos") if field in g}
+    extra = [field for field in g if field not in edit]
+    if not edit:
+        return {}, [], ["el archivo no trae «para_grabar» ni «recursos»: es lo único que cambia «recording»"]
+    if extra:
+        return edit, [], [f"«recording» solo cambia «para_grabar» y «recursos», y el archivo trae también {', '.join('«' + field + '»' for field in extra)}: "
+                          "sacalos (para cambiar las líneas o el resto del guion usá «save» con el guion.json completo)"]
+    errors = recording_plan_errors(edit) + resources_errors(edit)
+    files, file_errors = local_resource_files(edit, os.path.dirname(os.path.abspath(path)))
+    return edit, files, errors + file_errors
+
+
+def save_recording(gid, path):
+    """Changes only «para_grabar» and «recursos» of the script `gid`, uploading the files the JSON names by path.
+
+    The version of the script is read first and sent back with the change (`editado_base`): if the script changed in
+    between (the person corrected it on the page), nothing is overwritten and the message says what to do.
+    """
+    if not ID_PATTERN.fullmatch(gid):
+        sys.exit("El id tiene que ser como 20261108-153000")
+    edit, files, errors = recording_edit(path)
+    if errors:
+        sys.exit("✗ No lo guardé: " + "; ".join(errors) + ".")
+    reloop.ensure_running()
+    stored = stored_script(gid)
+    if stored is None:
+        sys.exit(f"✗ No hay un guion con el id {gid}: «recording» solo completa uno que ya está guardado (mirá los ids con «list», o creá el guion con «save»).")
+    base = stored.get("editado")
+    if isinstance(edit.get("recursos"), dict) and isinstance(edit["recursos"].get("archivos"), list):
+        upload_resource_files(gid, edit, files)
+    try:
+        d = reloop.request("POST", f"/api/preproduction/scripts/{gid}", {**edit, "editado_base": base})
+    except SystemExit as refused:
+        if refused_with(refused, 409):
+            sys.exit(f"✗ No lo guardé: el guion {gid} cambió mientras lo completabas (la persona lo corrigió en la página, o se guardó otra versión). "
+                     f"Miralo con «show {gid}», ajustá el archivo y volvé a correr «recording».")
+        raise
+    print(f"✔ «Para grabar» y recursos guardados en «{re.sub('<[^>]+>', '', d['titulo'])}» (las líneas quedaron como estaban)")
+    for a in recording_warnings(edit, stored):
+        print(f"  ⚠️  {a}")
+    print(f"ID {gid}")
+    print(f"LINK {link(gid)}")
+
+
 def list_all():
     reloop.ensure_running()
     d = reloop.request("GET", "/api/preproduction")
@@ -582,6 +878,27 @@ def list_all():
     print(f"\nEstilos ({len(d['estilos'])}):")
     for e in d["estilos"]:
         print(f"  {e['id']}  {e['nombre']} · {e.get('segundos') or '?'} s · cambia cada {e.get('cambio') or '?'} s")
+
+
+def print_recording(g):
+    """«Para grabar» and «Recursos para compartir» of a script, as `show` prints them (nothing when it has neither)."""
+    plan = g.get("para_grabar") or {}
+    if plan.get("gancho") or plan.get("porque") or plan.get("preparar") or plan.get("orden"):
+        print("\nPara grabar:")
+        if plan.get("gancho") or plan.get("porque"):
+            print(f"  Gancho recomendado: {'G' + str(plan['gancho']) if plan.get('gancho') else '(ninguno)'} · {plan.get('porque') or '(sin motivo)'}")
+        for title, items in (("Preparar", plan.get("preparar")), ("Orden para grabar", plan.get("orden"))):
+            for number, item in enumerate(items or [], 1):
+                print(f"  {title if number == 1 else ' ' * len(title)} {number}. {item}")
+    resources = g.get("recursos") or {}
+    if resources.get("archivos") or resources.get("mensaje") or resources.get("pregunta"):
+        print("\nRecursos para compartir:")
+        if request_of(g).get("palabra"):
+            print(f"  Palabra que comentan: {request_of(g)['palabra']}")
+        for file in resources.get("archivos") or []:
+            print(f"  Archivo {file['id']}  {file['nombre']} ({file['tipo']}, {max(1, round(file['bytes'] / 1024))} KB)")
+        print(f"  Mensaje: {resources.get('mensaje') or '(falta)'}")
+        print(f"  Pregunta que sigue: {resources.get('pregunta') or '(falta)'}")
 
 
 def show(gid):
@@ -613,6 +930,7 @@ def show(gid):
     print_shots(g.get("cierre_tomas"))
     for k, alternative in enumerate(g.get("cierres_extra") or [], 2):
         print(f"  Opción {k}: {strip_tags(alternative)}")
+    print_recording(g)
     print("\n" + json.dumps(g, ensure_ascii=False, indent=1))
     return chosen_hook
 
@@ -699,6 +1017,8 @@ if __name__ == "__main__":
     s = commands.add_parser("pace", help="mide tu ritmo de habla"); s.add_argument("files", nargs="*")
     s = commands.add_parser("save", help="revisa y guarda un guion en Reloop")
     s.add_argument("file"); s.add_argument("--id"); s.add_argument("--open", action="store_true", help="abrirlo en Reloop")
+    s = commands.add_parser("recording", help="completa «para_grabar» y «recursos» de un guion ya guardado, sin tocar las líneas")
+    s.add_argument("id"); s.add_argument("file", help="un JSON con «para_grabar» y/o «recursos» (sintaxis en la ayuda de este archivo)")
     commands.add_parser("list", help="tus guiones, estilos y ritmo")
     s = commands.add_parser("show", help="un guion completo"); s.add_argument("id")
     s = commands.add_parser("hook", help="suma un gancho extra")
@@ -715,6 +1035,8 @@ if __name__ == "__main__":
         measure_pace(a.files)
     elif a.command == "save":
         save(a.file, a.id, a.open)
+    elif a.command == "recording":
+        save_recording(a.id, a.file)
     elif a.command == "list":
         list_all()
     elif a.command == "show":

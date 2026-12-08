@@ -16,6 +16,7 @@ import { scriptDuration, scriptPlainText, scriptRichText, scriptWordCount } from
 import { liteKeys, scriptQuery, scriptsQuery, type Script, type ScriptsAnswer } from "./lite-queries.ts";
 import { isLayerOpen, useLiteUi } from "./lite-ui.tsx";
 import { LoadingMascot } from "./loading-mascot.tsx";
+import { RecordingNotes } from "./recording-notes.tsx";
 import { PullToRefresh } from "./pull-to-refresh.tsx";
 import { markScriptSeen, speakingRateOf } from "./script-panel.tsx";
 import { Teleprompter, type TeleprompterText } from "./teleprompter.tsx";
@@ -179,6 +180,7 @@ function ScriptBody({ script, rate }: { script: Script; rate: number }) {
         ≈ {scriptDuration(words, rate)} a tu ritmo · {script.estado === "grabado" ? "Grabado" : "Por grabar"}
       </p>
       {decisions ? <p className="px-[22px] pb-3 text-[13px] leading-snug text-muted-foreground">{decisions}</p> : null}
+      <RecordingNotes script={script} />
       {hooks.map((hook, index) => (
         <Hook
           key={`hook-${index}`}

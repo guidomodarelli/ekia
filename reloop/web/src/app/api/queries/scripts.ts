@@ -10,9 +10,12 @@ import type {
   Script as StoredScript,
   Style as StoredStyle,
 } from "../../../server/storage/preproduction.ts";
+import type { RecordingPlan, RecordingPlanEdit } from "../../../server/storage/recording-plan.ts";
+import type { ResourceFile, ResourcesEdit, ShareResources } from "../../../server/storage/script-resources.ts";
 import type { ApiClient } from "../api-client.ts";
 
 export type { ScriptRequest, Shot } from "../../../server/storage/preproduction.ts";
+export type { RecordingPlan, ResourceFile, ShareResources };
 
 /** Recorded or still to record. */
 export type ScriptStatus = "por grabar" | "grabado";
@@ -82,6 +85,10 @@ export interface Script {
   forma?: string;
   /** What the viewer is asked at the end; the closing fulfils it. */
   pedido?: ScriptRequest;
+  /** What to know before recording; missing in a script saved before it. */
+  para_grabar?: RecordingPlan;
+  /** What the video promises to send (the word the viewers comment is `pedido.palabra`); missing in a script saved before it. */
+  recursos?: ShareResources;
   /** The speaking pace it was written for (words per second). */
   ritmo?: number | null;
   segundos?: number;
@@ -101,6 +108,10 @@ export interface ScriptEdit {
   intencion?: string;
   forma?: string;
   pedido?: Partial<ScriptRequest>;
+  /** «Para grabar»: the fields that change (what is absent stays as it was). */
+  para_grabar?: RecordingPlanEdit;
+  /** «Recursos para compartir»: the fields that change; the files are the ids of the ones already uploaded. */
+  recursos?: ResourcesEdit;
 }
 
 /** `POST /api/preproduction/delete` and `/api/preproduction/restore`. */
@@ -152,6 +163,36 @@ export function scriptQuery(api: ApiClient, id: string) {
     queryFn: async (): Promise<Script> =>
       scriptOf(await api.call(api.rpc.api.preproduction[":kind"][":id"].$get({ param: { kind: "scripts", id } }))),
   });
+}
+
+/**
+ * Where a file of the script's resources is served: to see it (`inline`) or, with `download`, to save it. The same
+ * address on the computer and on the phone (it goes through the phone's door with the rest of the script).
+ *
+ * @param scriptId the script.
+ * @param fileId the file (`ResourceFile.id`).
+ * @param download whether the browser should save it instead of showing it.
+ * @returns the path.
+ */
+export const scriptFileUrl = (scriptId: string, fileId: string, download = false): string =>
+  `/api/preproduction/scripts/${scriptId}/files/${fileId}${download ? "?download=1" : ""}`;
+
+/**
+ * Uploads a file for the script's resources (it still has to be listed with an edit of `recursos.archivos`). Uploading
+ * the same content again answers the same file.
+ *
+ * @param api the client.
+ * @param scriptId the script it is for.
+ * @param file what the person picked.
+ * @returns the file as the script lists it.
+ */
+export function uploadScriptFile(api: ApiClient, scriptId: string, file: File): Promise<ResourceFile> {
+  return api.call(
+    api.rpc.api.preproduction.scripts[":id"].files.$post(
+      { param: { id: scriptId }, query: { name: file.name } },
+      { init: { body: file } },
+    ),
+  );
 }
 
 /** The Contenido a escala projects, to know which scripts already have one. */

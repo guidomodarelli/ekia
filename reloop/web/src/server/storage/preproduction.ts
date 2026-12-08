@@ -3,6 +3,8 @@
  * checks of what Claude and the page send. Texts keep only `<em>` (and `<br>` on the slides); the rest is escaped.
  */
 import { isPlainObject } from "../http.ts";
+import { recordingPlanOf, type RecordingPlan, type RecordingPlanEdit } from "./recording-plan.ts";
+import { resourcesOf, type ResourcesEdit, type ShareResources } from "./script-resources.ts";
 import { SCRIPT_INTENTS, SCRIPT_REQUEST_TYPES, SCRIPT_SHAPES } from "./script-intent.ts";
 import {
   MAX_SHOTS,
@@ -82,6 +84,10 @@ export interface Script {
   segundos: number;
   /** What the viewer is asked at the end (`SCRIPT_REQUEST_TYPES`, with the keyword and what is sent for «comenta»). */
   pedido: ScriptRequest;
+  /** What to know before recording (the hook to record, what to prepare, in which order): missing in a script saved before it. */
+  para_grabar?: RecordingPlan;
+  /** What the video promises to send (files, message and question; the keyword is `pedido.palabra`): missing in a script saved before it. */
+  recursos?: ShareResources;
   estilo: { id: string; nombre: string; segundos: number | null; cambio: number | null };
   ritmo: number | null;
   estado: "por grabar" | "grabado";
@@ -122,6 +128,8 @@ export interface ScriptEdit {
   intencion?: string;
   forma?: string;
   pedido?: Partial<ScriptRequest>;
+  para_grabar?: RecordingPlanEdit;
+  recursos?: ResourcesEdit;
   /** The `editado` the page had: if the script changed after it, the answer is a 409 with the current one. */
   editado_base?: number | undefined;
 }
@@ -181,6 +189,9 @@ const wordCount = (html: unknown) =>
     .filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 const cut = (text: unknown, max: number) => String(text ?? "").slice(0, max);
 const nowSeconds = () => Date.now() / 1000;
+/** A save moves `editado` forward at least this much (seconds), so two in the same millisecond still tell which one is older. */
+const MIN_EDITED_STEP = 0.01;
+const nextEdited = (previous: number | undefined) => Math.max(nowSeconds(), (previous ?? 0) + MIN_EDITED_STEP);
 
 /**
  * A field that takes one value of a list: absent keeps `previous`, `null` and "" leave it empty, anything else must be
@@ -373,6 +384,8 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
     forma: choiceOf(sent.forma, "forma", SCRIPT_SHAPES, existing?.forma ?? ""),
     segundos: Math.max(5, Math.min(600, Math.round(Number(sent.segundos) || 60))),
     pedido: requestOf(sent.pedido, existing?.pedido),
+    para_grabar: recordingPlanOf(sent.para_grabar, existing?.para_grabar),
+    recursos: resourcesOf(sent.recursos, existing?.recursos),
     estilo: {
       id: cut(style.id, 40),
       nombre: preClean(style.nombre).slice(0, 40) || "Tu estilo",
@@ -382,7 +395,7 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
     ritmo: Number(sent.ritmo) || null,
     estado: sent.estado === "grabado" ? "grabado" : existing?.estado || "por grabar",
     creado: existing?.creado || nowSeconds(),
-    editado: nowSeconds(),
+    editado: nextEdited(existing?.editado),
   };
 }
 
@@ -407,11 +420,13 @@ export function editScript(script: Script, edit: Record<string, unknown>): Scrip
   script.intencion = choiceOf(edit.intencion, "intencion", SCRIPT_INTENTS, script.intencion ?? "");
   script.forma = choiceOf(edit.forma, "forma", SCRIPT_SHAPES, script.forma ?? "");
   script.pedido = requestOf(edit.pedido, script.pedido);
+  script.para_grabar = recordingPlanOf(edit.para_grabar, script.para_grabar);
+  script.recursos = resourcesOf(edit.recursos, script.recursos);
   if (typeof edit.cierre === "string") script.cierre = preClean(edit.cierre);
   if (Array.isArray(edit.cierres_extra)) script.cierres_extra = extraClosings(edit.cierres_extra);
   if (edit.estado === "por grabar" || edit.estado === "grabado") script.estado = edit.estado;
   if (typeof edit.titulo === "string" && edit.titulo.trim()) script.titulo = preClean(edit.titulo).slice(0, 80);
-  script.editado = nowSeconds();
+  script.editado = nextEdited(script.editado);
   return script;
 }
 
