@@ -193,12 +193,17 @@ class KillTreeTests(unittest.TestCase):
             except ProcessLookupError:   # what the test expects
                 pass
 
-    def still_alive(self, process, pids):
+    def running(self, pids):
+        """Which of `pids` still run. A zombie (state Z) already finished: it only waits for its parent to collect it."""
+        listing = subprocess.run(["ps", "-o", "pid=", "-o", "stat=", "-p", ",".join(map(str, pids))],
+                                 capture_output=True, text=True).stdout
+        return [int(pid) for pid, state in map(str.split, listing.splitlines()) if not state.startswith("Z")]
+
+    def still_alive(self, pids):
         """Which of `pids` are alive once they had time to finish."""
         deadline = time.monotonic() + self.DIES_WITHIN_SECONDS
         while time.monotonic() < deadline:
-            process.poll()   # collects it: a finished child that nobody waited for still looks alive
-            alive = [pid for pid in pids if reloop_sandbox.process_alive(pid)]
+            alive = self.running(pids)
             if not alive:
                 break
             time.sleep(0.05)
@@ -211,7 +216,7 @@ class KillTreeTests(unittest.TestCase):
 
         reloop_sandbox.kill_tree(process.pid)
 
-        self.assertEqual(self.still_alive(process, pids), [], "ERROR: kill_tree dejó procesos vivos. POR QUÉ: reloop.py dev lanza "
+        self.assertEqual(self.still_alive(pids), [], "ERROR: kill_tree dejó procesos vivos. POR QUÉ: reloop.py dev lanza "
                          "Vite en su mismo grupo, y quedaría prendido trabando el próximo dev. CÓMO: kill_tree() termina el "
                          "proceso y sus descendientes aunque no lidere su grupo.")
         self.assertIsNone(neighbour.poll(), "ERROR: kill_tree mató a un proceso de afuera del árbol. POR QUÉ: el grupo es también "
@@ -222,9 +227,18 @@ class KillTreeTests(unittest.TestCase):
 
         reloop_sandbox.kill_tree(process.pid)
 
-        self.assertEqual(self.still_alive(process, pids), [], "ERROR: quedó vivo un proceso del grupo que ya no tenía a su padre. "
+        self.assertEqual(self.still_alive(pids), [], "ERROR: quedó vivo un proceso del grupo que ya no tenía a su padre. "
                          "POR QUÉ: la copia de «sandbox stop» dejaría un workerd ocupando su puerto. CÓMO: kill_tree() suma a "
                          "los descendientes los procesos del grupo que lidera el pid.")
+
+    def test_a_finished_process_that_nobody_collected_does_not_count_as_alive(self):
+        process, pids = self.launch(CHAIN_SCRIPT, "0", CHAIN_SCRIPT, pid_count=1)
+        self.assertEqual(self.running(pids), pids)
+
+        process.kill()   # without wait() or poll() it stays as a zombie
+
+        self.assertEqual(self.still_alive(pids), [], "ERROR: un zombi cuenta como vivo. POR QUÉ: en un contenedor cuyo PID 1 no "
+                         "recoge huérfanos, estos tests fallarían aunque kill_tree ande. CÓMO: running() descarta los de estado Z.")
 
     def test_a_process_that_already_finished_is_not_an_error(self):
         process = subprocess.Popen([sys.executable, "-c", ""])
