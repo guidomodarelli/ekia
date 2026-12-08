@@ -11,7 +11,6 @@ export const storiesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/stories",
   component: StoriesPage,
-  validateSearch: (search: Record<string, unknown>): { open?: string } => ({
-    ...(typeof search.open === "string" && search.open ? { open: search.open } : {}),
-  }),
+  validateSearch: (search: Record<string, unknown>): { open?: string } =>
+    typeof search.open === "string" && search.open ? { open: search.open } : {},
 });

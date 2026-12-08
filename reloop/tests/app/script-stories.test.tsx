@@ -102,6 +102,13 @@ function newUser() {
   return user;
 }
 
+/** An answer the test settles when it wants (what the page does while the list is still on its way). */
+function heldAnswer(): { promise: Promise<FakeAnswer>; resolve: (answer: FakeAnswer) => void } {
+  let resolve!: (answer: FakeAnswer) => void;
+  const promise = new Promise<FakeAnswer>((settle) => void (resolve = settle));
+  return { promise, resolve };
+}
+
 const sectionOf = () => screen.findByRole("region", { name: SECTION });
 const storiesRequestsOf = () =>
   reloop.requests.filter((request) => request.method === "GET" && request.path.startsWith("/api/stories"));
@@ -230,14 +237,14 @@ describe("Historias para acompañarlo", () => {
 
   describe("while it loads and when it fails", () => {
     it("says it is loading and does not say there are none", async () => {
-      let answer: (value: FakeAnswer) => void = () => undefined;
-      storiesAnswer = () => new Promise<FakeAnswer>((resolve) => void (answer = resolve));
+      const held = heldAnswer();
+      storiesAnswer = () => held.promise;
       openScript();
       const section = within(await sectionOf());
 
       expect(await section.findByLabelText("Cargando las historias del guion")).toBeTruthy();
       expect(section.queryByText("Todavía no hay historias para este guion.")).toBeNull();
-      answer({ status: 200, body: { stories: [TALLER] } });
+      held.resolve({ status: 200, body: { stories: [TALLER] } });
       expect(await section.findByText("Mi día en el taller")).toBeTruthy();
     });
 

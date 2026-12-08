@@ -38,6 +38,12 @@ const COPIED_TEXT = "Texto copiado.";
 const COPIED_TEXT_MS = 3000;
 const COPY_TEXT_REFUSED = "No se pudo copiar el texto: el navegador no dejó usar el portapapeles.";
 
+/** Copies a screen's text and says whether it could. */
+async function copyFrameText(text: string): Promise<void> {
+  if (await copyText(text)) notify.info(COPIED_TEXT, COPIED_TEXT_MS);
+  else notify.error(COPY_TEXT_REFUSED);
+}
+
 /**
  * One story of the script: its line and its screens.
  *
@@ -47,10 +53,6 @@ const COPY_TEXT_REFUSED = "No se pudo copiar el texto: el navegador no dejó usa
 function ScriptStory({ story }: { story: Story }) {
   const headingId = useId();
   const meta = [storyPurposeLabel(story.purpose), storyKindLabel(story.kind)].filter(Boolean);
-  async function copyFrameText(text: string): Promise<void> {
-    if (await copyText(text)) notify.info(COPIED_TEXT, COPIED_TEXT_MS);
-    else notify.error(COPY_TEXT_REFUSED);
-  }
   return (
     <article
       aria-labelledby={headingId}
