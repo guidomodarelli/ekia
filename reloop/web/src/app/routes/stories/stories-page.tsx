@@ -263,7 +263,7 @@ export function StoriesPage() {
                     label="Qué historias ver"
                     value={filter}
                     onValueChange={setFilter}
-                    className="max-w-full flex-wrap"
+                    fill
                     options={STORY_FILTERS.map((option) => ({
                       value: option.value,
                       label: (
