@@ -156,7 +156,8 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
     }
     for (const trashed of await listDocuments<Script>(c.env, PRE_TRASH)) {
       if (trashed.id && (trashed.borrado || 0) < now - TRASH_SECONDS) {
-        await deleteScriptFiles(c.env, trashed.id);
+        // a script saved again with the same id (`save --id`) is alive: the files are its, not the trash copy's
+        if (!(await c.env.VIDEOS.head(`${PRE_SCRIPTS}${trashed.id}.json`))) await deleteScriptFiles(c.env, trashed.id);
         await c.env.VIDEOS.delete(`${PRE_TRASH}${trashed.id}.json`);
       }
     }

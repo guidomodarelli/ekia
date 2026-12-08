@@ -351,4 +351,25 @@ describe("what happens to the files when the script changes", () => {
     expect(await reloop.bucket.get(trashKey)).toBeNull();
     expect(await storedFiles(scriptId)).toEqual([]);
   });
+
+  it("emptying an expired copy in the trash never takes the files of a live script with the same id", async () => {
+    const scriptId = "20261208-150300";
+    const [, entry] = await upload(PDF("vivo"), "vivo.pdf", { scriptId });
+    await saveScript({ recursos: { archivos: [{ id: entry.id }] } }, scriptId);
+    // deleted, then saved again with the same id (`preproduction.py save --id`): the live script and the trash copy coexist
+    await reloop.json("POST", "/api/preproduction/delete", { json: { ids: [scriptId] } });
+    await saveScript({ recursos: { archivos: [{ id: entry.id }] } }, scriptId);
+    const trashKey = `preproduction/trash/${scriptId}.json`;
+    const trashed = await (await reloop.bucket.get(trashKey))!.json<Record<string, unknown>>();
+    await reloop.bucket.put(trashKey, JSON.stringify({ ...trashed, borrado: Date.now() / 1000 - 8 * 86400 }));
+
+    await reloop.json("POST", "/api/preproduction/delete", { json: { ids: [] } });
+
+    expect(await reloop.bucket.get(trashKey)).toBeNull();
+    expect(
+      await storedFiles(scriptId),
+      "ERROR: al vencer la copia de la papelera se borraron los archivos de un guion vivo con el mismo id. POR QUÉ: «Ver» y «Descargar» darían 404 y el recurso se perdería sin aviso. CÓMO: deleteScriptFiles (web/src/server/storage/script-files.ts) solo borra si no queda un guion vivo con ese id.",
+    ).toHaveLength(1);
+    expect((await reloop.request("GET", fileUrl(entry.id, scriptId))).status).toBe(200);
+  });
 });
