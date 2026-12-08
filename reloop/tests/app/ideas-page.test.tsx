@@ -65,6 +65,7 @@ function ideasRoutes(ideas: Map<string, Idea>): FakeRoutes {
     "GET /api/folders": { status: 200, body: [] },
     "GET /api/storage": { status: 200, body: { bytes: 0, limit: 10 * 1024 ** 3 } },
     "GET /api/watch": { status: 200, body: { enabled: false, videos: {} } },
+    "GET /api/preproduction": { status: 200, body: { guiones: [], ritmoPorDefecto: 2.7 } },
     "GET /api/ideas": () => ({
       status: 200,
       body: { ideas: [...ideas.values()].sort((first, second) => second.createdAt.localeCompare(first.createdAt)) },
@@ -124,6 +125,12 @@ function ideasRoutes(ideas: Map<string, Idea>): FakeRoutes {
 function relatedIdeas(ideas: Map<string, Idea>) {
   ideas.set("aaaaaaaaaaaa", { ...ideas.get("aaaaaaaaaaaa")!, links: [{ id: "cccccccccccc", kind: "related" }] });
   ideas.set("bbbbbbbbbbbb", { ...ideas.get("bbbbbbbbbbbb")!, links: [{ id: "aaaaaaaaaaaa", kind: "variant" }] });
+}
+/** A promise that waits until `release` is called: a test holds an answer open to see the page meanwhile. */
+function aGate(): { held: Promise<void>; release: () => void } {
+  const resolvers: (() => void)[] = [];
+  const held = new Promise<void>((resolve) => resolvers.push(resolve));
+  return { held, release: () => resolvers.forEach((resolve) => resolve()) };
 }
 function mountAt(path: string, baseUrl: string) {
   const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
@@ -580,6 +587,74 @@ describe("the ideas page", () => {
         "/preproduction?idea=aaaaaaaaaaaa",
       );
       expect(within(rowOf("una idea cruda")).queryByRole("link", { name: "Crear guion" })).toBeNull();
+    });
+
+    it("offers no «Crear guion» while the scripts are not known, and offers it once they arrive", async () => {
+      const { held, release } = aGate();
+      reloop.routes["GET /api/preproduction"] = async () => {
+        await held;
+        return { status: 200, body: { guiones: [], ritmoPorDefecto: 2.7 } };
+      };
+      mountAt("/ideas", reloop.baseUrl);
+      const row = await screen.findByRole("listitem", { name: "Errores al grabar con el celu" });
+
+      expect(
+        within(row).queryByRole("link", { name: "Crear guion" }),
+        "ERROR: la idea ofrece «Crear guion» mientras los guiones no llegaron. POR QUÉ: sin la lista no se sabe si ya tiene guion, y la lista vacía se lee como «sin guion». CÓMO: IdeaRow (web/src/app/routes/ideas/idea-row.tsx) tiene que recibir scripts en null hasta que lleguen y no ofrecerlo.",
+      ).toBeNull();
+      expect(within(row).getByRole("button", { name: "Editar «Errores al grabar con el celu»" })).toBeTruthy();
+
+      release();
+      expect(await within(row).findByRole("link", { name: "Crear guion" })).toBeTruthy();
+    });
+
+    it("says the scripts could not be read, offers no «Crear guion», and brings it back after a good retry", async () => {
+      reloop.routes["GET /api/preproduction"] = { status: 500, body: { error: "Falla de prueba" } };
+      mountAt("/ideas", reloop.baseUrl);
+      const row = await screen.findByRole("listitem", { name: "Errores al grabar con el celu" });
+
+      expect(
+        await screen.findByText("No se pudieron traer tus guiones.", {}, { timeout: 2000 }),
+        "ERROR: no se avisa que los guiones no se pudieron traer. POR QUÉ: la persona cree que la idea no tiene guion. CÓMO: IdeasPage (web/src/app/routes/ideas/ideas-page.tsx) tiene que mostrar un ApiErrorNotice con «Probar de nuevo».",
+      ).toBeTruthy();
+      expect(within(row).queryByRole("link", { name: "Crear guion" })).toBeNull();
+
+      reloop.routes["GET /api/preproduction"] = {
+        status: 200,
+        body: {
+          guiones: [{ id: "20261130-100000", titulo: "Un guion", idea_id: "aaaaaaaaaaaa" }],
+          ritmoPorDefecto: 2.7,
+        },
+      };
+      fireEvent.click(screen.getByRole("button", { name: "Probar de nuevo" }));
+
+      expect(await within(row).findByText(/Guion:/)).toBeTruthy();
+      expect(within(row).getByRole("link", { name: "Crear guion" })).toBeTruthy();
+      expect(screen.queryByText("No se pudieron traer tus guiones.")).toBeNull();
+    });
+
+    it("keeps the scripts it had, with the notice, when a refresh fails", async () => {
+      reloop.routes["GET /api/preproduction"] = {
+        status: 200,
+        body: {
+          guiones: [{ id: "20261130-100000", titulo: "Un guion", idea_id: "aaaaaaaaaaaa" }],
+          ritmoPorDefecto: 2.7,
+        },
+      };
+      mountAt("/ideas", reloop.baseUrl);
+      const row = await screen.findByRole("listitem", { name: "Errores al grabar con el celu" });
+      await within(row).findByText(/Guion:/);
+
+      reloop.routes["GET /api/preproduction"] = { status: 500, body: { error: "Falla de prueba" } };
+      await act(async () => {
+        window.dispatchEvent(new Event("visibilitychange"));
+      });
+
+      await screen.findByText("No se pudieron traer tus guiones.");
+      expect(
+        within(row).queryByText(/Guion:/),
+        "ERROR: un refresco fallido hizo desaparecer el guion que ya se mostraba. POR QUÉ: la idea vuelve a ofrecer «Crear guion» como si no tuviera. CÓMO: usá scriptList.data (TanStack lo conserva) en web/src/app/routes/ideas/ideas-page.tsx.",
+      ).toBeTruthy();
     });
 
     it("shows the script made from the idea, with a link that opens it", async () => {

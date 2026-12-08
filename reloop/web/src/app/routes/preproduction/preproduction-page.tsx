@@ -29,13 +29,14 @@ import {
   type ScriptsAnswer,
   type TrashAnswer,
 } from "../../api/queries/scripts.ts";
-import { ideaListQuery, type Idea } from "../../api/queries/ideas.ts";
+import { ideaKeys, ideaListQuery, type Idea } from "../../api/queries/ideas.ts";
 import { seriesKeys, seriesListQuery, type Series } from "../../api/queries/series.ts";
 import { ApiErrorNotice, messageForPerson } from "../../components/api-error-notice.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
 import { copyText } from "../../lib/share.ts";
 import { readPreference, savePreference } from "../lite/lite-storage.ts";
 import { ideaAsScriptIdea } from "../ideas/ideas-model.ts";
+import { useFreshListRead } from "./use-fresh-list-read.ts";
 import { episodeAsScriptIdea } from "../series/series-model.ts";
 import { IdeaComposer } from "./idea-composer.tsx";
 import {
@@ -175,7 +176,6 @@ export function PreproductionPage() {
   });
   const script = useQuery({ ...scriptQuery(api, openId ?? ""), enabled: !!openId });
   const projects = useQuery(scaleProjectsQuery(api));
-  const ideas = useQuery({ ...ideaListQuery(api), enabled: !!fromIdea });
 
   const online = list.isSuccess;
   /** The last list Reloop sent: with Reloop off it stays on screen, as it did on the old page. */
@@ -328,9 +328,18 @@ export function PreproductionPage() {
     }
     void navigate({ to: "/preproduction", search: {}, hash: hash ?? "", replace: true });
   });
-  useEffect(() => {
-    if (fromIdea && ideas.data) onIdeaToScript(fromIdea, ideas.data);
-  }, [fromIdea, ideas.data]);
+  const onIdeaUnreadable = useEffectEvent((id: string, readError: unknown) => {
+    console.error(`preproduction:onIdeaToScript no se pudo traer la lista de ideas para la idea ${id}`, readError);
+    setNotice(`No se pudo traer la idea de Ideas: ${messageForPerson(readError)}. Volvé a tocar «Crear guion».`);
+    void navigate({ to: "/preproduction", search: {}, hash: hash ?? "", replace: true });
+  });
+  useFreshListRead(
+    fromIdea,
+    ideaKeys.list,
+    () => queryClient.fetchQuery({ ...ideaListQuery(api), staleTime: 0 }),
+    onIdeaToScript,
+    onIdeaUnreadable,
+  );
 
   // «Crear guion» on a Series episode: its text, intention and format go into the composer, and its id leaves the address
   const onEpisodeToScript = useEffectEvent((id: string, all: Series[]) => {
@@ -352,7 +361,6 @@ export function PreproductionPage() {
     }
     void navigate({ to: "/preproduction", search: {}, hash: hash ?? "", replace: true });
   });
-  // a list asked for now, never the cached one: the episode may have been added or corrected a moment ago
   const onEpisodeUnreadable = useEffectEvent((id: string, readError: unknown) => {
     console.error(
       `preproduction:onEpisodeToScript no se pudo traer la lista de series para el episodio ${id}`,
@@ -361,26 +369,13 @@ export function PreproductionPage() {
     setNotice(`No se pudo traer el episodio de Series: ${messageForPerson(readError)}. Volvé a tocar «Crear guion».`);
     void navigate({ to: "/preproduction", search: {}, hash: hash ?? "", replace: true });
   });
-  useEffect(() => {
-    if (!fromEpisode) return;
-    let stale = false;
-    // a read of the list that is already going (the Series page asks for it) may have left before the episode existed:
-    // fetchQuery would hand its answer back, so it is cancelled first and its answer never reaches the cache
-    queryClient
-      .cancelQueries({ queryKey: seriesKeys.list })
-      .then(() => queryClient.fetchQuery({ ...seriesListQuery(api), staleTime: 0 }))
-      .then(
-        (all) => {
-          if (!stale) onEpisodeToScript(fromEpisode, all);
-        },
-        (readError: unknown) => {
-          if (!stale) onEpisodeUnreadable(fromEpisode, readError);
-        },
-      );
-    return () => {
-      stale = true;
-    };
-  }, [fromEpisode, api, queryClient]);
+  useFreshListRead(
+    fromEpisode,
+    seriesKeys.list,
+    () => queryClient.fetchQuery({ ...seriesListQuery(api), staleTime: 0 }),
+    onEpisodeToScript,
+    onEpisodeUnreadable,
+  );
 
   async function deleteScripts(ids: string[]): Promise<void> {
     if (!ids.length) return;

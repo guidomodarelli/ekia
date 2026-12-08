@@ -583,6 +583,42 @@ describe("Guiones", () => {
       expect(await screen.findByText("Esa idea ya no está en Ideas (¿la borraste?): contá la idea acá.")).toBeTruthy();
       expect(((await screen.findByRole("textbox", { name: "Tu idea" })) as HTMLTextAreaElement).value).toBe("");
     });
+
+    it("reads the list of ideas when it arrives, not a cached one that does not have the idea yet", async () => {
+      // a list read before the idea was added stays in the cache
+      routes["GET /api/ideas"] = { status: 200, body: { ideas: [] } };
+      const router = mountAt("/preproduction?idea=000000000000", reloop.baseUrl);
+      await screen.findByText(/Esa idea ya no está en Ideas/);
+      routes["GET /api/ideas"] = { status: 200, body: { ideas: [IDEA] } };
+      await router.navigate({ to: "/preproduction", search: { idea: IDEA_ID } });
+
+      const idea = (await screen.findByRole("textbox", { name: "Tu idea" })) as HTMLTextAreaElement;
+      await waitFor(() =>
+        expect(
+          idea.value,
+          "ERROR: Guiones importó la idea de la lista cacheada (que no la tenía). POR QUÉ: una idea recién sumada o corregida en Ideas entra con el texto viejo o dice que ya no existe. CÓMO: el efecto de ?idea en web/src/app/routes/preproduction/preproduction-page.tsx tiene que pedir la lista con fetchQuery y staleTime 0.",
+        ).toContain("Pedido vago vs. pedido claro"),
+      );
+    });
+
+    it("says why when the list of ideas cannot be read, and takes the idea out of the address", async () => {
+      routes["GET /api/ideas"] = { status: 500, body: { error: "Falla de prueba" } };
+      const router = mountAt(`/preproduction?idea=${IDEA_ID}`, reloop.baseUrl);
+
+      await waitFor(() =>
+        expect(
+          screen.queryByText(/No se pudo traer la idea de Ideas: .*Falla de prueba/),
+          "ERROR: no se ve el motivo de que la lista de ideas no se pudo traer. POR QUÉ: la persona toca «Crear guion» y no pasa nada. CÓMO: onIdeaUnreadable en web/src/app/routes/preproduction/preproduction-page.tsx tiene que mostrar el aviso con setNotice.",
+        ).toBeTruthy(),
+      );
+      await waitFor(() =>
+        expect(
+          router.state.location.search,
+          "ERROR: ?idea quedó en la dirección después de la falla. POR QUÉ: recargar la página repetiría el pedido sin que la persona lo haya vuelto a tocar. CÓMO: onIdeaUnreadable (web/src/app/routes/preproduction/preproduction-page.tsx) tiene que navegar con search vacío.",
+        ).toEqual({}),
+      );
+      expect(((await screen.findByRole("textbox", { name: "Tu idea" })) as HTMLTextAreaElement).value).toBe("");
+    });
   });
 
   describe("«Crear guion» from an episode (Series)", () => {

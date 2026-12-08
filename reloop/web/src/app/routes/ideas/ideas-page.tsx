@@ -78,8 +78,10 @@ export function IdeasPage() {
     refetchInterval: (query) => (hasIdeasWaitingForClaude(query.state.data ?? []) ? WAITING_IDEAS_POLL_MS : false),
   });
   const rawMark = rawIdeaMark(useAttentiveResponse());
-  // the scripts made from each idea («Guion: …»); without them the ideas still show, only that line is missing
-  const scripts = useQuery(scriptListQuery(api)).data?.guiones ?? [];
+  // the scripts made from each idea («Guion: …»): until they arrive nothing says an idea has none nor offers «Crear
+  // guion» (null), and the ideas show anyway
+  const scriptList = useQuery(scriptListQuery(api));
+  const scripts = scriptList.data?.guiones ?? null;
 
   useEffect(() => {
     document.title = PAGE_TITLE;
@@ -241,6 +243,16 @@ export function IdeasPage() {
               />
             </div>
           ) : null}
+          {/* a failed refresh keeps the scripts it had, under the notice; with the ideas failing too (Reloop off) one notice is enough */}
+          {scriptList.isError && !list.isError ? (
+            <div className="mb-6">
+              <ApiErrorNotice
+                title="No se pudieron traer tus guiones."
+                error={scriptList.error}
+                onRetry={() => void scriptList.refetch()}
+              />
+            </div>
+          ) : null}
           {list.data === undefined ? (
             list.isError ? null : (
               <div aria-busy="true" aria-label="Cargando tus ideas" className="flex flex-col gap-6">
@@ -276,7 +288,7 @@ export function IdeasPage() {
                       key={idea.id}
                       idea={idea}
                       relations={ideaRelations(idea, ideas)}
-                      scripts={scripts.filter((script) => script.idea_id === idea.id)}
+                      scripts={scripts && scripts.filter((script) => script.idea_id === idea.id)}
                       rawMark={rawMark}
                       editing={editingId === idea.id}
                       highlighted={highlightId === idea.id}
