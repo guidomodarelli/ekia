@@ -46,6 +46,7 @@ const WRONG_PLANS: Record<string, unknown> = {
 };
 const GOOD_PLANS: Record<string, unknown> = {
   "con todo": { gancho: 2, porque: "Va primero", preparar: ["Camisa"], orden: ["Primero el cierre"] },
+  "null entero, que lo vacía": null,
   "con vacíos que significan «ninguno»": { gancho: null, porque: null, preparar: [], orden: ["", "  "] },
   "justo en los límites": {
     gancho: MAX_HOOK_NUMBER,
@@ -61,6 +62,11 @@ const WRONG_RESOURCES: Record<string, unknown> = {
   "demasiados archivos": {
     archivos: Array.from({ length: MAX_RESOURCE_FILES + 1 }, (_, n) => ({ id: String(n).padStart(32, "a") })),
   },
+};
+
+const GOOD_RESOURCES: Record<string, unknown> = {
+  "null entero, que lo vacía": null,
+  "con vacíos que significan «ninguno»": { archivos: null, mensaje: null, pregunta: "" },
 };
 
 /** The first problem the server finds in a plan or in the resources, or null when it takes the body. */
@@ -112,7 +118,7 @@ function pythonSays(): PythonAnswer {
     execFileSync(KIT_PYTHON, ["-I", "-c", program], {
       cwd: KIT_DIR,
       encoding: "utf8",
-      input: JSON.stringify({ plans: { ...WRONG_PLANS, ...GOOD_PLANS }, resources: WRONG_RESOURCES, files: FILES }),
+      input: JSON.stringify({ plans: { ...WRONG_PLANS, ...GOOD_PLANS }, resources: { ...WRONG_RESOURCES, ...GOOD_RESOURCES }, files: FILES }),
     }),
   );
 }
@@ -137,6 +143,14 @@ describe("what tools/preproduction.py and the server accept of «para_grabar» a
 
   it.each(Object.keys(GOOD_PLANS))("both take a plan that is %s", (name) => {
     expect([name, python.plans[name], serverSays(() => recordingPlanOf(GOOD_PLANS[name], undefined))]).toEqual([
+      name,
+      [],
+      null,
+    ]);
+  });
+
+  it.each(Object.keys(GOOD_RESOURCES))("both take resources that are %s", (name) => {
+    expect([name, python.resources[name], serverSays(() => resourcesOf(GOOD_RESOURCES[name], undefined))]).toEqual([
       name,
       [],
       null,

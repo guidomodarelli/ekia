@@ -59,6 +59,23 @@ describe("para_grabar", () => {
     );
   });
 
+  it("sending null for the whole plan or the whole resources empties them, as null does in each field", async () => {
+    const id = "20261208-090200";
+    await save(id, {
+      para_grabar: { gancho: 1, porque: "Motivo", preparar: ["Camisa"], orden: ["Uno"] },
+      recursos: { mensaje: "Hola", pregunta: "¿Cómo?" },
+    });
+    const [status, emptied] = await edit(id, { para_grabar: null, recursos: null });
+    expect(
+      [status, emptied.para_grabar, emptied.recursos],
+      "ERROR: «para_grabar»: null o «recursos»: null no los vació. POR QUÉ: preproduction.py los deja pasar y el contrato dice que null vacía, como en cada campo. CÓMO: recordingPlanOf y resourcesOf (web/src/server/storage) tratan null como vacío.",
+    ).toEqual([
+      200,
+      { gancho: null, porque: "", preparar: [], orden: [] },
+      { archivos: [], mensaje: "", pregunta: "" },
+    ]);
+  });
+
   it("a script saved without it opens with an empty one", async () => {
     const [, plain] = await save("20261208-090100");
     expect(plain.para_grabar).toEqual({ gancho: null, porque: "", preparar: [], orden: [] });

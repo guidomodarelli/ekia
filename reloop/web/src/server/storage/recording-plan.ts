@@ -96,7 +96,7 @@ function hookField(sent: unknown, previous: HookNumber | null): HookNumber | nul
 }
 
 /**
- * «Para grabar» as it comes: absent keeps the script's, an object changes only the fields it brings.
+ * «Para grabar» as it comes: absent keeps the script's, `null` empties it, an object changes only the fields it brings.
  *
  * @param sent the `para_grabar` that came.
  * @param previous the script's, or undefined when it has none (a new script, or one saved before this field).
@@ -105,6 +105,7 @@ function hookField(sent: unknown, previous: HookNumber | null): HookNumber | nul
 export function recordingPlanOf(sent: unknown, previous: RecordingPlan | undefined): RecordingPlan {
   const kept = previous ?? EMPTY_RECORDING_PLAN;
   if (sent === undefined) return kept;
+  if (sent === null) return EMPTY_RECORDING_PLAN;
   if (!isPlainObject(sent)) fail(400, "«para_grabar» tiene que ser un objeto con gancho, porque, preparar y orden");
   return {
     gancho: hookField(sent.gancho, kept.gancho),

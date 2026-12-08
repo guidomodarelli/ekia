@@ -93,6 +93,7 @@ function filesOf(sent: unknown, previous: ResourceFile[]): ResourceFile[] {
 export function resourcesOf(sent: unknown, previous: ShareResources | undefined): ShareResources {
   const kept = previous ?? EMPTY_RESOURCES;
   if (sent === undefined) return kept;
+  if (sent === null) return EMPTY_RESOURCES;
   if (!isPlainObject(sent)) fail(400, "«recursos» tiene que ser un objeto con archivos, mensaje y pregunta");
   return {
     archivos: filesOf(sent.archivos, kept.archivos),
