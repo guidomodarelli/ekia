@@ -140,6 +140,32 @@ describe("library: views", () => {
     expect(await screen.findByRole("radiogroup", { name: "Cómo ver los videos" })).toBeTruthy();
   });
 
+  it("waits for the folders before laying out the videos, so a video in a folder never shows as a loose one", async () => {
+    let releaseFolders: (() => void) | undefined;
+    const foldersHeld = new Promise<void>((resolve) => {
+      releaseFolders = () => resolve();
+    });
+    const server = await startLibraryReloop({
+      "GET /api/folders": async () => {
+        await foldersHeld;
+        return { status: 200, body: FOLDERS };
+      },
+    });
+    mountAt("/", server);
+    await waitFor(() => expect(server.requests.some((request) => request.path === "/api/videos")).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 150)); // the videos answer well within this
+
+    expect(
+      screen.queryByRole("link", { name: /Reel del lunes/ }),
+      `ERROR: la Biblioteca dibuja un video de una carpeta como suelto mientras llegan las carpetas. POR QUÉ: sin la lista de carpetas no se sabe cuál es cuál, y la pantalla salta (y muestra el selector cuadrados/lista) cuando llegan. CÓMO: en library-page.tsx, no armes la vista hasta que cargaron los videos y las carpetas.`,
+    ).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: "Cómo ver los videos" })).toBeNull();
+
+    releaseFolders?.();
+    expect(await screen.findByRole("link", { name: /Suelto fijado/ })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Reel del lunes/ })).toBeNull();
+  });
+
   it("shows the list view with its columns, sorts by a column and remembers the choice", async () => {
     const server = await startLibraryReloop();
     mountAt("/?carpeta=reels", server);
@@ -391,13 +417,13 @@ describe("library: folders, trash and Claude atento", () => {
 
   it("deletes a video from the trash for good after confirming", async () => {
     const user = userEvent.setup();
-    const server = await startLibraryReloop({
-      "GET /api/trash": {
-        status: 200,
-        body: {
-          days: 30,
-          videos: [{ vid: "b000000001", title: "Borrado ayer", created: ago(30), trashedAt: ago(24) }],
-        },
+    const trashed = [{ vid: "b000000001", title: "Borrado ayer", created: ago(30), trashedAt: ago(24) }];
+    // Like Reloop, the trash stops listing a video once it was purged: the page refetches the trash after the purge,
+    // and a fixed answer would bring the video back over the page's own update (when it lands is up to the machine).
+    const server: FakeReloop = await startLibraryReloop({
+      "GET /api/trash": () => {
+        const purged = bulkCalls(server).flatMap((call) => (call as { vids: string[] }).vids);
+        return { status: 200, body: { days: 30, videos: trashed.filter((video) => !purged.includes(video.vid)) } };
       },
     });
     mountAt("/", server);
