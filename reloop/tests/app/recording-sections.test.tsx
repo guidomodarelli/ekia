@@ -144,6 +144,26 @@ describe("«Para grabar» y «Recursos para compartir»", () => {
     });
   });
 
+  describe("lo que no es una línea del guion", () => {
+    it("«Copiar guion» copia solo lo que se dice: ni «Para grabar» ni los recursos", async () => {
+      const user = userWithClipboard();
+      openScript({ ...SHARING_SCRIPT, ...PLANNED_SCRIPT, recursos: SHARING_SCRIPT.recursos });
+      await user.click(await screen.findByRole("button", { name: "Copiar guion" }));
+      await waitFor(() => expect(copied).toHaveLength(1));
+      for (const notSaid of ["Camisa lisa", "Primero el cierre", "Es el más directo", "Acá está la guía", "GUIA"])
+        expect(copied[0]).not.toContain(notSaid);
+      expect(copied[0]).toContain("Una línea.");
+    });
+
+    it("no cambia cuánto dura el guion: las palabras cuentan solo las líneas", async () => {
+      openScript(OLD_SCRIPT);
+      const before = (await screen.findByText(/palabras · dura/)).textContent;
+      cleanup();
+      openScript({ ...PLANNED_SCRIPT, ...SHARING_SCRIPT, para_grabar: PLANNED_SCRIPT.para_grabar });
+      expect((await screen.findByText(/palabras · dura/)).textContent).toBe(before);
+    });
+  });
+
   describe("«Para grabar»", () => {
     it("shows the recommended hook with the number the page gives it, why, and the two lists", async () => {
       openScript(PLANNED_SCRIPT);
