@@ -48,7 +48,7 @@ const FALLBACK_REQUESTED_SECONDS = 60;
 /** The length «Otra versión» asks for when the script does not say it. */
 const FALLBACK_VERSION_SECONDS = 30;
 const SCROLL_DELAY_MS = 60;
-const SCRIPT_SECTION_ID = "guion-abierto";
+export const SCRIPT_SECTION_ID = "guion-abierto";
 const CONFLICT_TOAST_MS = 9000;
 
 /** What the editor tells the page. */

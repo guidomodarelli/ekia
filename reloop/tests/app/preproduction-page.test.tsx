@@ -133,6 +133,10 @@ function mountAt(path: string, baseUrl: string) {
   return router;
 }
 
+function listRequestsOf(reloop: FakeReloop): number {
+  return reloop.requests.filter((request) => request.path === "/api/preproduction").length;
+}
+
 function bodiesOf(reloop: FakeReloop, method: string, path: string): Record<string, unknown>[] {
   return reloop.requests
     .filter((request) => request.method === method && request.path === path)
@@ -340,6 +344,63 @@ describe("Guiones", () => {
           forma: "aprendizajes",
         }),
       );
+    });
+
+    describe("when the page refreshes while a text field of the script has the focus", () => {
+      const NEWER = { ...SOLD, pedido: { tipo: "comenta", palabra: "OTRA", que: "la guía en PDF" }, editado: 200 };
+
+      async function typeInKeywordWithoutLeaving(user: ReturnType<typeof userWithClipboard>) {
+        mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+        const keyword = (await screen.findByRole("textbox", { name: "Palabra clave" })) as HTMLInputElement;
+        await user.click(keyword);
+        await user.type(keyword, "2");
+        routes[`GET /api/preproduction/scripts/${OPEN_ID}`] = { status: 200, body: NEWER };
+        const listsBefore = listRequestsOf(reloop);
+        document.dispatchEvent(new Event("visibilitychange"));
+        await waitFor(() => expect(listRequestsOf(reloop)).toBeGreaterThan(listsBefore)); // the refresh ran
+        return keyword;
+      }
+
+      it("keeps what the person is typing in «Palabra clave»", async () => {
+        const user = userWithClipboard();
+        const keyword = await typeInKeywordWithoutLeaving(user);
+
+        expect(keyword.isConnected).toBe(true);
+        expect(keyword.value).toBe("GUIA2");
+        expect(
+          reloop.requests.filter((request) => request.method === "GET" && request.path.endsWith(OPEN_ID)),
+        ).toHaveLength(1);
+      });
+
+      it("on leaving the field, a newer version from Claude wins and says so, as with a line", async () => {
+        const user = userWithClipboard();
+        routes[`POST /api/preproduction/scripts/${OPEN_ID}`] = {
+          status: 409,
+          body: { error: "El guion cambió mientras lo editabas", conflicto: true },
+        };
+        await typeInKeywordWithoutLeaving(user);
+
+        await user.tab();
+
+        expect(await screen.findByText(/Mientras editabas, el guion cambió/)).toBeTruthy();
+        await waitFor(() =>
+          expect((screen.getByRole("textbox", { name: "Palabra clave" }) as HTMLInputElement).value).toBe("OTRA"),
+        );
+      });
+
+      it("does refresh the script when the focus is in the composer below", async () => {
+        const user = userWithClipboard();
+        mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+        await screen.findByRole("textbox", { name: "Palabra clave" });
+        await user.click(screen.getByRole("textbox", { name: "Tu idea" }));
+        routes[`GET /api/preproduction/scripts/${OPEN_ID}`] = { status: 200, body: NEWER };
+
+        document.dispatchEvent(new Event("visibilitychange"));
+
+        await waitFor(() =>
+          expect((screen.getByRole("textbox", { name: "Palabra clave" }) as HTMLInputElement).value).toBe("OTRA"),
+        );
+      });
     });
 
     it("calls the last line by what the script asks: a closing, a closing phrase or a final question", async () => {

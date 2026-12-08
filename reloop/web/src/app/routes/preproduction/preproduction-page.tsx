@@ -47,7 +47,7 @@ import {
 } from "./preproduction-constants.ts";
 import { MicrophoneIcon } from "./preproduction-icons.tsx";
 import { isIntent, isShape, type ScriptIntent, type ScriptShape } from "./script-intent-model.ts";
-import { ScriptEditor, scrollToScript } from "./script-editor.tsx";
+import { SCRIPT_SECTION_ID, ScriptEditor, scrollToScript } from "./script-editor.tsx";
 import { ScriptBulkBar, ScriptList, useScriptSelection } from "./script-list.tsx";
 import { DEFAULT_SPEECH_RATE, countWords, scriptRequest } from "./script-text.ts";
 
@@ -89,8 +89,17 @@ const savedChoice = <Value extends string>(key: string, isValue: (value: unknown
 
 const clampSeconds = (seconds: number) => Math.max(MIN_SECONDS, Math.min(MAX_SECONDS, seconds));
 
-/** Whether the person is typing in one of the script's lines (a refresh then does not replace them). */
-const isEditingLine = () => !!(document.activeElement as HTMLElement | null)?.isContentEditable;
+/**
+ * Whether the person is typing in the open script: in one of its lines or in one of its text fields («Palabra clave»,
+ * «Qué reciben»), which save on leaving. A refresh then does not replace them; the composer below is not the script.
+ */
+const isEditingOpenScript = () => {
+  const focused = document.activeElement as HTMLElement | null;
+  if (!focused) return false;
+  if (focused.isContentEditable) return true;
+  const isTextField = focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement;
+  return isTextField && !!document.getElementById(SCRIPT_SECTION_ID)?.contains(focused);
+};
 
 /**
  * Copies a request for Claude's chat and says so; when the browser does not let it, says that instead.
@@ -226,7 +235,8 @@ export function PreproductionPage() {
   const onScriptData = useEffectEvent((id: string | null, data: Script | undefined) => {
     if (!id || !data || data.id !== id) return;
     const current = onScreen.current;
-    if (data.id === current.id && (data.editado === current.editado || isEditingLine() || current.reading)) return;
+    if (data.id === current.id && (data.editado === current.editado || isEditingOpenScript() || current.reading))
+      return;
     show(data);
   });
   useEffect(() => onScriptData(openId, script.data), [openId, script.data]);
@@ -258,7 +268,7 @@ export function PreproductionPage() {
 
   function refresh(): void {
     void queryClient.invalidateQueries({ queryKey: scriptKeys.list });
-    if (openId && !isEditingLine() && !onScreen.current.reading)
+    if (openId && !isEditingOpenScript() && !onScreen.current.reading)
       void queryClient.invalidateQueries({ queryKey: scriptKeys.one(openId) });
   }
 
