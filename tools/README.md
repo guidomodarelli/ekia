@@ -50,6 +50,7 @@ Los comandos, subcomandos y flags están en inglés; cada uno tiene su ayuda en 
 | Ordenar las ideas que la persona escribió o dictó en la página Ideas (quedan «sin ordenar» hasta que Claude atento les pone título, detalle y etiquetas; lo que dijo se conserva) | `$PY $H/ideas.py list --unorganized` · `organize <id> --title "…" --body "…" --tag … --tag …` (falla si ya estaba ordenada: cambiala con `edit`) |
 | Responder las conversaciones de «Editar con Claude» en la página Ideas (la persona pide cambios sobre una idea ordenada; Claude atento los recibe como «Editar ideas»): la idea como está, lo que se habló y la guía para responder | `$PY $H/ideas.py pending-chats` · `reply <id> --message "…" [--title "…"] [--body "…"] [--tag …]` (cambia la idea y contesta en un paso; falla si ya estaba respondida) |
 | Reloop en el celu (misma wifi, con código) | `$PY $H/reloop.py phone start` · `phone stop` · `phone status` (skill `ayuda`) |
+| Instalar el kit en una compu Linux nueva, o ver qué le falta a esta (corre con el `python3` del sistema; guía en `INSTALL.md`) | `python3 $H/install.py` · `--check` · `--folder "<carpeta>"` |
 | ¿Hay una versión nueva del kit? / instalarla | `$PY $H/update.py check` · `install --folder "<carpeta>"` · `postpone` |
 | Podcast en Premiere (leer secuencias, corregir sincronía) | ver `podcast/README.md` |
 
