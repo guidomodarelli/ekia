@@ -39,6 +39,7 @@ const story = (id: string, title: string, status: Story["status"], extra: Partia
   id,
   title,
   purpose: "",
+  kind: "",
   status,
   why: "",
   scriptId: "",
@@ -53,7 +54,8 @@ const story = (id: string, title: string, status: Story["status"], extra: Partia
 function startingStories(): Story[] {
   return [
     story(IDEA_ID, "Mi día en el taller", "idea", {
-      purpose: "connect",
+      purpose: "brand",
+      kind: "behind_scenes",
       why: "Muestra el proceso real",
       scriptId: "guion00000001",
       createdAt: "2026-12-03T10:00:00.000Z",
@@ -67,8 +69,14 @@ function startingStories(): Story[] {
         }),
       ],
     }),
-    story(READY_ID, "Preguntas de la semana", "ready", { createdAt: "2026-12-02T10:00:00.000Z" }),
+    story(READY_ID, "Preguntas de la semana", "ready", {
+      purpose: "sell",
+      kind: "strategic_qa",
+      createdAt: "2026-12-02T10:00:00.000Z",
+    }),
     story(PUBLISHED_ID, "La de ayer", "published", {
+      purpose: "show",
+      kind: "client_win",
       createdAt: "2026-12-01T10:00:00.000Z",
       publishedAt: "2026-12-02T10:00:00.000Z",
       feedback: { replies: 12, note: "Anduvo la encuesta" },
@@ -105,6 +113,8 @@ function mountAt(path: string, baseUrl: string) {
 
 type Changes = {
   baseUpdatedAt: string;
+  purpose?: string;
+  kind?: string;
   frames?: Frame[];
   status?: Story["status"];
   title?: string;
@@ -181,6 +191,8 @@ describe("the stories page", () => {
           ...existing,
           ...(changes.title !== undefined ? { title: changes.title } : {}),
           ...(changes.status !== undefined ? { status: changes.status } : {}),
+          ...(changes.purpose !== undefined ? { purpose: changes.purpose } : {}),
+          ...(changes.kind !== undefined ? { kind: changes.kind } : {}),
           ...(changes.frames ? { frames: changes.frames } : {}),
           ...(changes.feedback ? { feedback: { ...existing.feedback, ...(changes.feedback as object) } } : {}),
           updatedAt: laterThan(existing.updatedAt),
@@ -239,34 +251,51 @@ describe("the stories page", () => {
   }
 
   describe("the list", () => {
-    it("shows what is left to publish first, as rows with status, purpose, screens and the script, and the filters change it", async () => {
+    it("lists the stories by group, each with its line, and every row with its kind, status, screens and script", async () => {
       const user = newUser();
       mountAt("/stories", reloop.baseUrl);
 
       expect(await screen.findByRole("heading", { level: 1, name: "Tus historias" })).toBeTruthy();
-      const list = await screen.findByRole("list", { name: "Tus historias" });
-      const rows = within(list).getAllByRole("listitem");
+      await screen.findByRole("region", { name: "De marca" });
+      expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(
+        expect.arrayContaining(["De marca", "Vender sin vender", "De venta"]),
+      );
+      const brand = within(screen.getByRole("region", { name: "De marca" }));
+      expect(brand.getByText(/Crean confianza/)).toBeTruthy();
+      const rows = within(brand.getByRole("list", { name: "Historias De marca" })).getAllByRole("listitem");
       expect(rows.map((row) => within(row).getByRole("button").getAttribute("aria-label"))).toEqual([
         `Abrir la historia «${TITLE}»`,
-        "Abrir la historia «Preguntas de la semana»",
       ]);
+      expect(within(rows[0]!).getByText("Detrás de escena")).toBeTruthy();
       expect(within(rows[0]!).getByText("Idea")).toBeTruthy();
-      expect(within(rows[0]!).getByText("Acercar")).toBeTruthy();
       expect(within(rows[0]!).getByText("3 pantallas")).toBeTruthy();
-      expect(within(rows[1]!).getByText("1 pantalla")).toBeTruthy();
       expect((await within(rows[0]!).findByRole("link", { name: "Guion del taller" })).getAttribute("href")).toContain(
         "guion00000001",
       );
+      // «Por publicar» holds the ready one of the sell group, and nothing in «Vender sin vender» (its story is published)
+      const sell = within(screen.getByRole("region", { name: "De venta" }));
+      expect(sell.getByText("Preguntas y respuestas")).toBeTruthy();
+      expect(
+        within(screen.getByRole("region", { name: "Vender sin vender" })).queryByRole("list", {
+          name: "Historias Vender sin vender",
+        }),
+      ).toBeNull();
+      expect(screen.queryByRole("region", { name: "Sin elegir" })).toBeNull();
       // no card around a row
       for (const row of rows) expect(row.className).not.toMatch(/\bshadow|\bbg-card|\brounded-(lg|xl|2xl)/);
 
       await user.click(screen.getByRole("radio", { name: /Publicadas/ }));
-      expect(within(screen.getByRole("list", { name: "Tus historias" })).getAllByRole("listitem")).toHaveLength(1);
       expect(screen.getByRole("button", { name: "Abrir la historia «La de ayer»" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: `Abrir la historia «${TITLE}»` })).toBeNull();
       await user.click(screen.getByRole("radio", { name: /Descartadas/ }));
-      expect(screen.getByRole("button", { name: "Abrir la historia «Una que no cerraba»" })).toBeTruthy();
+      // a story without a group goes under «Sin elegir»
+      expect(
+        within(screen.getByRole("region", { name: "Sin elegir" })).getByRole("button", {
+          name: "Abrir la historia «Una que no cerraba»",
+        }),
+      ).toBeTruthy();
       await user.click(screen.getByRole("radio", { name: /Todas/ }));
-      expect(within(screen.getByRole("list", { name: "Tus historias" })).getAllByRole("listitem")).toHaveLength(4);
+      expect(screen.getAllByRole("button", { name: /^Abrir la historia/ })).toHaveLength(4);
       const sidebarLink = within(screen.getByRole("navigation", { name: "Reloop" })).getByRole("link", {
         name: /Historias/,
       });
@@ -275,6 +304,30 @@ describe("the stories page", () => {
         "page",
       ]);
       await waitFor(() => expect(document.title).toBe("Historias | Reloop"));
+    });
+
+    it("shows an empty group short, with «Pedir ideas» for that group, which copies the request of that group", async () => {
+      const user = newUser();
+      mountAt("/stories", reloop.baseUrl);
+      const show = within(await screen.findByRole("region", { name: "Vender sin vender" }));
+      expect(show.getByText(/Todavía no hay historias acá/)).toBeTruthy();
+      await user.click(show.getByRole("button", { name: "Pedir ideas de Vender sin vender" }));
+      await waitFor(() => expect(copied).toHaveLength(1));
+      expect(copied[0]).toContain("Para qué son: Vender sin vender (show)");
+      expect(copied[0]).toContain("life_result (El resultado en tu día)");
+      expect(copied[0]).not.toContain("behind_scenes (");
+    });
+
+    it("has the week's guide folded, with the days and that it is a guide, not a rule", async () => {
+      const user = newUser();
+      mountAt("/stories", reloop.baseUrl);
+      const guide = (await screen.findByText("Cómo repartirlas en la semana")).closest("details")!;
+      expect(guide.open).toBe(false);
+      await user.click(screen.getByText("Cómo repartirlas en la semana"));
+      expect(guide.open).toBe(true);
+      expect(within(guide).getByText("Lunes")).toBeTruthy();
+      expect(within(guide).getByText("De marca o vender sin vender")).toBeTruthy();
+      expect(within(guide).getByText("Es una guía, no una regla.")).toBeTruthy();
     });
 
     it("says there are no stories yet, and offers how to make the first", async () => {
@@ -306,15 +359,15 @@ describe("the stories page", () => {
     it("copies the request for Claude with the topic and the purpose, and says where it will show up", async () => {
       const user = newUser();
       mountAt("/stories", reloop.baseUrl);
-      await screen.findByRole("list", { name: "Tus historias" });
+      await screen.findByRole("region", { name: "De marca" });
       await user.type(screen.getByRole("textbox", { name: "¿Sobre qué?" }), "mis clientes");
-      await user.click(screen.getByRole("button", { name: "Para qué: Lo que veas" }));
-      await user.click(await screen.findByRole("menuitemradio", { name: "Vender" }));
+      await user.click(screen.getByRole("button", { name: "Grupo: Lo que veas" }));
+      await user.click(await screen.findByRole("menuitemradio", { name: "De venta" }));
       await user.click(screen.getByRole("button", { name: "Copiar el pedido para Claude" }));
       await waitFor(() => expect(copied).toHaveLength(1));
       expect(copied[0]).toContain("mis clientes");
       expect(copied[0]).toContain("stories.py learnings");
-      expect(copied[0]).toContain("Vender (sell)");
+      expect(copied[0]).toContain("De venta (sell)");
       expect((await screen.findAllByText(/Las historias aparecen acá solas/)).length).toBeGreaterThan(0);
     });
   });
@@ -368,6 +421,37 @@ describe("the stories page", () => {
       // the second save starts from the version the first one left
       expect(second.baseUpdatedAt).not.toBe("2026-12-01T10:00:00.000Z");
       expect(second.frames).toHaveLength(3);
+    });
+
+    it("shows the group and the kind, offers only the kinds of the group, and says which go only if they happened", async () => {
+      const user = await openIdea();
+      expect(screen.getByRole("button", { name: "Grupo: De marca" })).toBeTruthy();
+      await user.click(screen.getByRole("button", { name: "Tipo: Detrás de escena" }));
+      // «Sin elegir» and the four kinds of De marca
+      expect(await screen.findAllByRole("menuitemradio")).toHaveLength(5);
+      expect(screen.queryByRole("menuitemradio", { name: /Testimonio/ })).toBeNull();
+      expect(screen.getByRole("menuitemradio", { name: /Historia personal.*solo si pasó de verdad/ })).toBeTruthy();
+      await user.click(screen.getByRole("menuitemradio", { name: /^Opiniones y valores/ }));
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
+      expect(sentOf(patchesOf(reloop)[0]!).kind).toBe("opinion");
+    });
+
+    it("empties the kind when the group changes to one that does not have it, and sends both", async () => {
+      const user = await openIdea();
+      await user.click(screen.getByRole("button", { name: "Grupo: De marca" }));
+      await user.click(await screen.findByRole("menuitemradio", { name: "De venta" }));
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
+      expect(sentOf(patchesOf(reloop)[0]!)).toMatchObject({ purpose: "sell", kind: "" });
+      expect(await screen.findByRole("button", { name: "Tipo: Sin elegir" })).toBeTruthy();
+    });
+
+    it("cannot choose a kind while the story has no group", async () => {
+      const user = newUser();
+      mountAt("/stories", reloop.baseUrl);
+      await user.click(await screen.findByRole("radio", { name: /Descartadas/ }));
+      await user.click(await screen.findByRole("button", { name: "Abrir la historia «Una que no cerraba»" }));
+      const kindMenu = await screen.findByRole("button", { name: "Tipo: Sin elegir" });
+      expect((kindMenu as HTMLButtonElement).disabled).toBe(true);
     });
 
     it("copies a screen's text as it is written", async () => {

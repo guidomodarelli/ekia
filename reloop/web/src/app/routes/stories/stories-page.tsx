@@ -8,16 +8,16 @@
  * A story Claude saves shows up when the person comes back to the tab, and every few seconds while a request waits. A
  * deleted story goes to the trash for 7 days, with «Deshacer». The saving of each story is `useStoryEditor`.
  */
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Smartphone } from "lucide-react";
+import { Lightbulb, Plus, Smartphone } from "lucide-react";
 import { Button } from "../../../ui/button.tsx";
 import { EmptyState } from "../../../ui/empty-state.tsx";
 import { Skeleton } from "../../../ui/skeleton.tsx";
 import { SegmentedControl } from "../../../ui/tabs.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { useApi } from "../../api/api-context.tsx";
-import { scriptListQuery } from "../../api/queries/scripts.ts";
+import { scriptListQuery, type ScriptSummary } from "../../api/queries/scripts.ts";
 import { storiesKeys, storiesListQuery, storyQuery, type Story, type StoryChanges } from "../../api/queries/stories.ts";
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
@@ -27,13 +27,15 @@ import { StoryRequestBox, type StoriesAsk } from "./story-request-box.tsx";
 import { StoryRow } from "./story-row.tsx";
 import {
   STORY_FILTERS,
+  WEEK_GUIDE,
   countsByFilter,
   mergeStories,
   newFrame,
   newFrameId,
+  storiesInGroups,
   storiesRequest,
-  storiesWithFilter,
   type StoryFilter,
+  type StoryGroup,
 } from "./stories-model.ts";
 
 const PAGE_TITLE = "Historias | Reloop";
@@ -163,7 +165,7 @@ export function StoriesPage() {
     story.scriptId && scripts ? (scripts.find((one) => one.id === story.scriptId) ?? null) : null;
   const scriptMissing = (story: Story) => !!story.scriptId && !!scripts && !scriptOf(story);
   const open = openId ? (stories.find((one) => one.id === openId) ?? null) : null;
-  const shown = storiesWithFilter(stories, filter);
+  const groups = storiesInGroups(stories, filter);
   const counts = countsByFilter(stories);
 
   return (
@@ -214,7 +216,9 @@ export function StoriesPage() {
 
             <StoryRequestBox online={online} notice={waiting ? WAITING_NOTICE : ""} onAsk={ask} />
 
-            <div className="mt-10">
+            <WeekGuide />
+
+            <div className="mt-8">
               {list.isError ? (
                 <div className="mb-6">
                   <ApiErrorNotice
@@ -265,21 +269,17 @@ export function StoriesPage() {
                       ),
                     }))}
                   />
-                  {shown.length ? (
-                    <ul aria-label="Tus historias" className="mt-2">
-                      {shown.map((story) => (
-                        <StoryRow
-                          key={story.id}
-                          story={story}
-                          script={scriptOf(story)}
-                          scriptMissing={scriptMissing(story)}
-                          onOpen={() => setOpenId(story.id)}
-                        />
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="mt-6 text-[14px] text-muted-foreground">No hay historias en esta vista.</p>
-                  )}
+                  {groups.map((group) => (
+                    <StoryGroupSection
+                      key={group.purpose || "none"}
+                      group={group}
+                      online={online}
+                      scriptOf={scriptOf}
+                      scriptMissing={scriptMissing}
+                      onOpen={setOpenId}
+                      onAskIdeas={(purpose) => void ask({ topic: "", purpose })}
+                    />
+                  ))}
                 </>
               )}
             </div>
@@ -287,5 +287,84 @@ export function StoriesPage() {
         )}
       </main>
     </SidebarLayout>
+  );
+}
+
+/** The week's guide, folded: what kind of story goes each day (a guide, not a rule; no dates). */
+function WeekGuide() {
+  return (
+    <details className="mt-8 text-[14px]">
+      <summary className="w-fit cursor-pointer text-[15px] font-medium">Cómo repartirlas en la semana</summary>
+      <dl className="mt-3 grid max-w-[28rem] grid-cols-[6rem_1fr] gap-x-4 gap-y-1.5">
+        {WEEK_GUIDE.map((entry) => (
+          <div key={entry.day} className="contents">
+            <dt className="text-muted-foreground">{entry.day}</dt>
+            <dd className="m-0">{entry.plan}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-3 text-[13px] text-muted-foreground">Es una guía, no una regla.</p>
+    </details>
+  );
+}
+
+/**
+ * One group of the list: its name and what it is for, then its rows; an empty group stays short, with «Pedir ideas».
+ *
+ * @param props the group, whether Reloop is on, how to find each story's script, what to do on open and on «Pedir ideas».
+ * @returns the section.
+ */
+function StoryGroupSection({
+  group,
+  online,
+  scriptOf,
+  scriptMissing,
+  onOpen,
+  onAskIdeas,
+}: {
+  group: StoryGroup;
+  online: boolean;
+  scriptOf: (story: Story) => ScriptSummary | null;
+  scriptMissing: (story: Story) => boolean;
+  onOpen: (id: string) => void;
+  onAskIdeas: (purpose: string) => void;
+}) {
+  const headingId = useId();
+  return (
+    <section aria-labelledby={headingId} className="mt-8 first:mt-6">
+      <h2 id={headingId} className="text-[19px] leading-tight font-medium">
+        {group.label}
+      </h2>
+      <p className="mt-0.5 text-[13.5px] text-muted-foreground">{group.hint}</p>
+      {group.stories.length ? (
+        <ul aria-label={`Historias ${group.label}`} className="mt-1">
+          {group.stories.map((story) => (
+            <StoryRow
+              key={story.id}
+              story={story}
+              script={scriptOf(story)}
+              scriptMissing={scriptMissing(story)}
+              onOpen={() => onOpen(story.id)}
+            />
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[14px] text-muted-foreground">
+          <span>Todavía no hay historias acá.</span>
+          {group.purpose ? (
+            <Button
+              variant="outline"
+              size="xs"
+              disabled={!online}
+              aria-label={`Pedir ideas de ${group.label}`}
+              onClick={() => onAskIdeas(group.purpose)}
+            >
+              <Lightbulb aria-hidden />
+              Pedir ideas
+            </Button>
+          ) : null}
+        </p>
+      )}
+    </section>
   );
 }

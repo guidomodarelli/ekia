@@ -337,7 +337,10 @@ describe("historias", () => {
         { purpose: "brand", kind: "testimonial" },
         "«kind» dice «testimonial», que no es un valor válido; usá uno de estos: behind_scenes, daily_life, personal_story, opinion",
       ],
-      [{ purpose: "sell", kind: "nada" }, "«kind» dice «nada», que no es un valor válido; usá uno de estos: testimonial, method"],
+      [
+        { purpose: "sell", kind: "nada" },
+        "«kind» dice «nada», que no es un valor válido; usá uno de estos: testimonial, method",
+      ],
       [
         { kind: "method" },
         "«kind» dice «method», pero la historia no tiene «purpose»: el tipo es de un grupo, elegí primero uno (brand, show, sell)",

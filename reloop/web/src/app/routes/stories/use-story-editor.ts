@@ -12,6 +12,7 @@ import { useVersionedEditor, type EditorWords } from "../../lib/use-versioned-ed
 export interface StoryDraftOnScreen {
   title: string;
   purpose: string;
+  kind: string;
   status: string;
   why: string;
   frames: Frame[];
@@ -29,6 +30,7 @@ const STORY_WORDS: EditorWords = {
 const draftOf = (story: Story): StoryDraftOnScreen => ({
   title: story.title,
   purpose: story.purpose,
+  kind: story.kind,
   status: story.status,
   why: story.why,
   frames: story.frames,

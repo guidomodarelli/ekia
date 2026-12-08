@@ -8,18 +8,23 @@ import {
   STORY_FILTERS,
   countsByFilter,
   frameClipboardText,
+  WEEK_GUIDE,
   isFrameEmpty,
+  kindAfterGroupChange,
+  kindsOfGroup,
   mergeStories,
   moveFrame,
   newFrame,
   refusalOfStoryFile,
   stickerWithType,
   stickerGap,
+  storiesInGroups,
   storiesRequest,
   storiesWithFilter,
   type StoryFilter,
 } from "../../web/src/app/routes/stories/stories-model.ts";
 import {
+  STORY_KINDS,
   MAX_STICKER_OPTION_LENGTH,
   MAX_STORY_FRAMES,
   MAX_STORY_TITLE_LENGTH,
@@ -40,6 +45,7 @@ const story = (id: string, status: Story["status"], extra: Partial<Story> = {}):
   id,
   title: `Historia ${id}`,
   purpose: "",
+  kind: "",
   status,
   why: "",
   scriptId: "",
@@ -128,11 +134,11 @@ describe("mergeStories", () => {
 });
 
 describe("storiesRequest", () => {
-  const request = storiesRequest({ topic: "  el detrás de escena de mis clientes ", purpose: "connect" });
+  const request = storiesRequest({ topic: "  el detrás de escena de mis clientes ", purpose: "brand" });
 
   it("asks for what the person wrote and for what the story is for", () => {
     expect(request).toContain("el detrás de escena de mis clientes");
-    expect(request).toContain("Para qué son: Acercar (connect)");
+    expect(request).toContain("Para qué son: De marca (brand)");
   });
 
   it("asks to read first what was learned, the stories, the ideas and the scripts that are there", () => {
@@ -231,5 +237,106 @@ describe("refusalOfStoryFile", () => {
       "«a.png» pesa 25 MB y se admiten hasta 20 MB las fotos y 100 MB los videos",
     );
     expect(refusalOfStoryFile(file("a.mp4", 101 * MEGABYTE))).toContain("pesa 101 MB");
+  });
+});
+
+const withGroup = (id: string, purpose: string, status: Story["status"] = "idea") => story(id, status, { purpose });
+
+describe("storiesInGroups", () => {
+  it("lists the groups in their order (De marca, Vender sin vender, De venta), each with its line, and the stories without a group last", () => {
+    const groups = storiesInGroups(
+      [withGroup("a", "sell"), withGroup("b", "brand"), withGroup("c", ""), withGroup("d", "brand")],
+      "all",
+    );
+    expect(groups.map((group) => [group.label, group.stories.map((one) => one.id)])).toEqual([
+      ["De marca", ["b", "d"]],
+      ["Vender sin vender", []],
+      ["De venta", ["a"]],
+      ["Sin elegir", ["c"]],
+    ]);
+    expect(groups.every((group) => group.hint.length > 0)).toBe(true);
+  });
+
+  it("leaves «Sin elegir» out when nothing is in it, and keeps the empty groups", () => {
+    const groups = storiesInGroups([withGroup("a", "show")], "all");
+    expect(groups.map((group) => group.label)).toEqual(["De marca", "Vender sin vender", "De venta"]);
+    expect(groups[1]!.stories).toHaveLength(1);
+    expect(groups[0]!.stories).toEqual([]);
+  });
+
+  it("combines with the status filter", () => {
+    const stories = [
+      withGroup("a", "brand", "published"),
+      withGroup("b", "brand", "idea"),
+      withGroup("c", "sell", "ready"),
+    ];
+    expect(storiesInGroups(stories, "pending").map((group) => group.stories.map((one) => one.id))).toEqual([
+      ["b"],
+      [],
+      ["c"],
+    ]);
+    expect(storiesInGroups(stories, "published").map((group) => group.stories.length)).toEqual([1, 0, 0]);
+  });
+
+  it("names each group by its purpose key, so «Pedir ideas» knows which one it is", () => {
+    expect(storiesInGroups([], "all").map((group) => group.purpose)).toEqual(["brand", "show", "sell"]);
+  });
+});
+
+describe("the kinds", () => {
+  it("lists the kinds of a group with what each is, and says which only go when it really happened", () => {
+    expect(kindsOfGroup("brand").map((kind) => kind.value)).toEqual([
+      "behind_scenes",
+      "daily_life",
+      "personal_story",
+      "opinion",
+    ]);
+    expect(kindsOfGroup("brand").find((kind) => kind.value === "personal_story")).toMatchObject({
+      label: "Historia personal",
+      hint: "un error, un cambio, un aprendizaje · solo si pasó de verdad",
+    });
+    expect(kindsOfGroup("brand").find((kind) => kind.value === "opinion")!.hint).toBe("cómo pensás");
+    expect(kindsOfGroup("")).toEqual([]);
+    for (const kind of Object.values(STORY_KINDS).filter((one) => "onlyIfItHappened" in one))
+      expect(kindsOfGroup(kind.purpose).find((one) => one.label === kind.label)!.hint).toContain(
+        "solo si pasó de verdad",
+      );
+  });
+
+  it("keeps the kind when the group still has it and empties it otherwise", () => {
+    expect(kindAfterGroupChange("behind_scenes", "brand")).toBe("behind_scenes");
+    expect(kindAfterGroupChange("behind_scenes", "sell")).toBe("");
+    expect(kindAfterGroupChange("behind_scenes", "")).toBe("");
+    expect(kindAfterGroupChange("", "sell")).toBe("");
+  });
+});
+
+describe("WEEK_GUIDE", () => {
+  it("says what goes each day, without dates, from Monday to Sunday", () => {
+    expect(WEEK_GUIDE).toEqual([
+      { day: "Lunes", plan: "De venta" },
+      { day: "Martes", plan: "Vender sin vender" },
+      { day: "Miércoles", plan: "De marca" },
+      { day: "Jueves", plan: "De venta" },
+      { day: "Viernes", plan: "De marca o vender sin vender" },
+      { day: "Sábado", plan: "Descanso" },
+      { day: "Domingo", plan: "Libre" },
+    ]);
+  });
+});
+
+describe("the request for Claude, with groups and kinds", () => {
+  it("lists each kind of the group chosen with what it is, and which go only if they happened", () => {
+    const request = storiesRequest({ topic: "", purpose: "sell" });
+    expect(request).toContain("strategic_qa (Preguntas y respuestas): responde dudas y objeciones");
+    expect(request).toMatch(/testimonial \(Testimonio\)[^\n]*solo si pasó de verdad/);
+    expect(request).not.toContain("behind_scenes (");
+  });
+
+  it("lists all the groups and kinds when none is chosen, and explains that a question sticker does not decide the group", () => {
+    const request = storiesRequest({ topic: "", purpose: "" });
+    for (const key of Object.keys(STORY_KINDS)) expect(request).toContain(`${key} (`);
+    expect(request).toContain('"kind"');
+    expect(request).toMatch(/caja de preguntas[^.]*no define el grupo/i);
   });
 });

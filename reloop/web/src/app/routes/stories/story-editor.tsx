@@ -39,6 +39,8 @@ import { StoryFrameEditor, type FrameTextField } from "./story-frame-editor.tsx"
 import {
   frameClipboardText,
   isFrameEmpty,
+  kindAfterGroupChange,
+  kindsOfGroup,
   moveFrame,
   newFrame,
   newFrameId,
@@ -47,9 +49,9 @@ import {
 import { useStoryEditor } from "./use-story-editor.ts";
 
 const UNDO_FRAME_NOTICE = "Borraste la pantalla.";
-const NO_PURPOSE = { value: "", label: "Sin elegir" } as const;
+const NOT_CHOSEN = { value: "", label: "Sin elegir" } as const;
 const PURPOSE_GROUPS = [
-  { heading: "Para qué", options: Object.entries(STORY_PURPOSES).map(([value, label]) => ({ value, label })) },
+  { heading: "Grupo", options: Object.entries(STORY_PURPOSES).map(([value, label]) => ({ value, label })) },
 ];
 const STATUS_OPTIONS = Object.entries(STORY_STATUSES).map(([value, label]) => ({ value, label }));
 
@@ -91,7 +93,8 @@ export function StoryEditor({
   const api = useApi();
   const sectionRef = useRef<HTMLElement | null>(null);
   const editor = useStoryEditor({ story, send, fetchCurrent, onStory, sectionRef });
-  const { title, why, status, purpose, frames, feedback } = editor.shown;
+  const { title, why, status, purpose, kind, frames, feedback } = editor.shown;
+  const kindOptions = kindsOfGroup(purpose);
   const [nextVisual, setNextVisual] = useState("");
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [deletingNow, setDeletingNow] = useState(false);
@@ -267,12 +270,20 @@ export function StoryEditor({
           options={STATUS_OPTIONS}
         />
         <ChoiceMenu
-          question="Para qué"
+          question="Grupo"
           value={purpose}
-          noAnswer={NO_PURPOSE}
+          noAnswer={NOT_CHOSEN}
           groups={PURPOSE_GROUPS}
           disabled={!online}
-          onValueChange={(next) => editor.change({ purpose: next })}
+          onValueChange={(next) => editor.change({ purpose: next, kind: kindAfterGroupChange(kind, next) })}
+        />
+        <ChoiceMenu
+          question="Tipo"
+          value={kind}
+          noAnswer={NOT_CHOSEN}
+          groups={kindOptions.length ? [{ heading: "Tipos", options: kindOptions }] : []}
+          disabled={!online || !purpose}
+          onValueChange={(next) => editor.change({ kind: next })}
         />
       </div>
       {script ? (

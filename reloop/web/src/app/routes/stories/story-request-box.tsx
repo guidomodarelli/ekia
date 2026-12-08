@@ -1,5 +1,5 @@
 /**
- * «Pedile ideas a Claude»: the person writes what the stories are about (optional) and what they are for (optional).
+ * «Pedile ideas a Claude»: the person writes what the stories are about (optional) and which group they are for (optional).
  * The button copies the request for Claude's chat (`storiesRequest`); Claude saves the sequences with `tools/stories.py`
  * and they show up on the page by itself. As a plain form, no card.
  */
@@ -18,7 +18,7 @@ export interface StoriesAsk {
 const NO_PURPOSE = { value: "", label: "Lo que veas" } as const;
 const PURPOSE_GROUPS = [
   {
-    heading: "Para qué",
+    heading: "Grupo",
     options: Object.entries(STORY_PURPOSES).map(([value, label]) => ({ value, label })),
   },
 ];
@@ -68,7 +68,7 @@ export function StoryRequestBox({
       />
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-3">
         <ChoiceMenu
-          question="Para qué"
+          question="Grupo"
           value={purpose}
           noAnswer={NO_PURPOSE}
           groups={PURPOSE_GROUPS}

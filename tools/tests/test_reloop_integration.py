@@ -836,7 +836,7 @@ class ReloopPromisesTests(unittest.TestCase):
         back, a photo goes up through the file route and is read back by bytes, the person's page records the result
         (published, replies, a note) and `stories.py learnings` shows it to Claude; saving again with --id never
         overwrites what the person answered, and a story the server would refuse stops the save with its words."""
-        story = {"title": "Un día de grabación", "purpose": "brand", "why": "Muestra el proceso real",
+        story = {"title": "Un día de grabación", "purpose": "brand", "kind": "behind_scenes", "why": "Muestra el proceso real",
                  "frames": [{"visual": "el escritorio con el micrófono", "text": "Arrancamos"},
                             {"text": "¿Cuál te gusta más?",
                              "sticker": {"type": "poll", "prompt": "Elegí", "options": ["Este", "Aquel"]}}]}
@@ -874,7 +874,7 @@ class ReloopPromisesTests(unittest.TestCase):
 
         learned = run_stories(self, "learnings")
         self.assertEqual(learned.returncode, 0, learned.stdout + learned.stderr)
-        for expected in ("Un día de grabación", "Publicada", "Respuestas: 7", "Anduvo la encuesta", "Encuesta"):
+        for expected in ("Un día de grabación", "Publicada", "Respuestas: 7", "Anduvo la encuesta", "Encuesta", "De marca", "Detrás de escena"):
             self.assertIn(expected, learned.stdout, "ERROR: learnings no le cuenta a Claude lo que pasó con la historia. "
                           "POR QUÉ: Claude lo lee antes de proponer otras. CÓMO: learning_lines en tools/stories.py.")
 

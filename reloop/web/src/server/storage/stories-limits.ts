@@ -76,7 +76,12 @@ export const STORY_KINDS = {
     hint: "lo que dicen de lo que hacés",
     onlyIfItHappened: true,
   },
-  testimonial: { purpose: "sell", label: "Testimonio", hint: "una persona cuenta lo que vivió", onlyIfItHappened: true },
+  testimonial: {
+    purpose: "sell",
+    label: "Testimonio",
+    hint: "una persona cuenta lo que vivió",
+    onlyIfItHappened: true,
+  },
   method: { purpose: "sell", label: "Tu método", hint: "por qué funciona y qué creencia da vuelta" },
   own_result: { purpose: "sell", label: "Resultado propio", hint: "lo que lograste vos", onlyIfItHappened: true },
   tutorial: { purpose: "sell", label: "Tutorial corto", hint: "algo útil en el momento" },
