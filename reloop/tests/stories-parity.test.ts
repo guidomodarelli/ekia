@@ -158,18 +158,26 @@ describe("what tools/stories.py and the server accept of a story", () => {
   const python = pythonSays({ ...WRONG_BODIES, ...GOOD_BODIES });
 
   it("share the lists of purposes, statuses and stickers, and the limits", () => {
-    const why = (what: string) =>
-      `ERROR: ${what} de stories.py no es el del servidor. POR QUÉ: Claude armaría historias que Reloop después rechaza. CÓMO: igualá tools/stories.py con web/src/server/storage/stories-limits.ts.`;
-    expect(python.purposes, why("la lista de «purpose»")).toEqual(Object.entries(STORY_PURPOSES));
-    expect(python.statuses, why("la lista de «status»")).toEqual(Object.entries(STORY_STATUSES));
-    expect(python.stickers, why("la lista de stickers")).toEqual(Object.entries(STICKER_TYPES));
-    expect(python.limits, why("un límite")).toEqual({
-      frames: MAX_STORY_FRAMES,
-      title: MAX_STORY_TITLE_LENGTH,
-      why: MAX_STORY_WHY_LENGTH,
-      minOptions: MIN_POLL_OPTIONS,
-      maxOptions: MAX_POLL_OPTIONS,
-      recommended: [RECOMMENDED_FRAMES.min, RECOMMENDED_FRAMES.max],
+    expect(
+      {
+        purposes: python.purposes,
+        statuses: python.statuses,
+        stickers: python.stickers,
+        limits: python.limits,
+      },
+      "ERROR: una lista o un límite de tools/stories.py no es el del servidor. POR QUÉ: Claude armaría historias que Reloop después rechaza. CÓMO: igualá tools/stories.py con web/src/server/storage/stories-limits.ts.",
+    ).toEqual({
+      purposes: Object.entries(STORY_PURPOSES),
+      statuses: Object.entries(STORY_STATUSES),
+      stickers: Object.entries(STICKER_TYPES),
+      limits: {
+        frames: MAX_STORY_FRAMES,
+        title: MAX_STORY_TITLE_LENGTH,
+        why: MAX_STORY_WHY_LENGTH,
+        minOptions: MIN_POLL_OPTIONS,
+        maxOptions: MAX_POLL_OPTIONS,
+        recommended: [RECOMMENDED_FRAMES.min, RECOMMENDED_FRAMES.max],
+      },
     });
   });
 
