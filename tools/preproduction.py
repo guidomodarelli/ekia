@@ -406,9 +406,16 @@ def shot_line(shot):
     return f"[{' · '.join(framing) or 'sin indicaciones'}]" + (" " + " · ".join(rest) if rest else "")
 
 
+def is_request_type(value):
+    """Whether it is one of the request types (anything else, a number or a list included, is not)."""
+    return isinstance(value, str) and value in REQUEST_TYPES
+
+
 def closing_name(request_type):
     """What the last line is called for that request («pregunta final» also when the script has no request yet)."""
-    return CLOSING_NAMES.get(request_type or "pregunta", "cierre")
+    if not is_request_type(request_type):
+        return CLOSING_NAMES["pregunta"]
+    return CLOSING_NAMES.get(request_type, "cierre")
 
 
 def request_of(g):
@@ -418,7 +425,8 @@ def request_of(g):
 
 def intent_summary(g):
     """«Vender · Qué hago · Que escriba por privado»: the three decisions as the person reads them."""
-    parts = [INTENTS.get(g.get("intencion")), SHAPES.get(g.get("forma")), REQUEST_TYPES.get(request_of(g).get("tipo"))]
+    label = lambda allowed, value: allowed.get(value) if isinstance(value, str) else None
+    parts = [label(INTENTS, g.get("intencion")), label(SHAPES, g.get("forma")), label(REQUEST_TYPES, request_of(g).get("tipo"))]
     return " · ".join(p for p in parts if p) or "sin intención, formato ni pedido"
 
 
@@ -449,7 +457,11 @@ def closing_warnings(g):
     """What is worth a look in the closing, by what the script asks the viewer («pedido»): a question needs «?» and 6
     to 25 words; no request needs nothing; any other request needs a closing, and «comenta» says its keyword in it."""
     request = request_of(g)
-    request_type = request.get("tipo") or "pregunta"   # a script without a request is judged as before: a question
+    request_type = request.get("tipo")
+    if request_type is None or request_type == "":
+        request_type = "pregunta"   # a script without a request is judged as before: a question
+    elif not is_request_type(request_type):
+        return []   # a type off the list is already an error (intent_checks): there is no request whose closing to judge
     closing = g.get("cierre") or ""
     if request_type == "ninguno":
         return []

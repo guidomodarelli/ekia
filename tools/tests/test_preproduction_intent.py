@@ -68,6 +68,29 @@ class ListsTests(unittest.TestCase):
         self.assertTrue(any("«pedido.tipo»" in w for w in warnings), warnings)
 
 
+class AnInvalidRequestTypeIsReportedNotCrashedTests(unittest.TestCase):
+    """The error of a `pedido.tipo` off the list (or not even text) is the message of «No lo guardé…», never a traceback:
+    with a type that is not valid there is no closing to judge, and every step of the check has to take any value."""
+
+    def test_a_type_off_the_list_or_not_text_gives_its_error_with_or_without_a_closing(self):
+        for tipo in ("comentar", 5, ["guardar"], {"a": 1}, True):
+            for closing in ("", "Comentá GUIA y te la mando."):
+                with self.subTest(tipo=tipo, closing=closing):
+                    errors, warnings = checked(script(pedido={"tipo": tipo}, cierre=closing))
+                    self.assertEqual(len(errors), 1, errors)
+                    self.assertIn("«pedido.tipo» dice", errors[0])
+                    self.assertIn("pregunta, guardar, compartir", errors[0])
+                    self.assertEqual(about_closing(warnings), [], warnings)
+
+    def test_the_summary_line_takes_any_value(self):
+        self.assertEqual(preproduction.intent_summary({"intencion": ["x"], "forma": 3, "pedido": {"tipo": {}}}),
+                         "sin intención, formato ni pedido")
+
+    def test_the_name_of_the_last_line_takes_any_value(self):
+        for tipo in (5, ["guardar"], {"a": 1}, "comentar", None):
+            self.assertEqual(preproduction.closing_name(tipo), "pregunta final", tipo)
+
+
 class ClosingFollowsTheRequestTests(unittest.TestCase):
     def test_a_question_needs_its_question_mark_and_its_length(self):
         _, warnings = checked(script(cierre="Contame en los comentarios qué te pasó a vos con esto."))
