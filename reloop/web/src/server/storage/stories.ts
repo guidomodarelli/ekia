@@ -212,7 +212,7 @@ function cleanMedia(
   if (typeof sent.id !== "string" || !isStoryFileId(sent.id))
     fail(
       400,
-      `${where}: «media.id» dice «${shown(sent.id)}», que no es un id de archivo (usá el id que devuelve la subida: 32 letras y números)`,
+      `${where}: «media.id» dice «${shown(sent.id ?? null)}», que no es un id de archivo (usá el id que devuelve la subida: 32 letras y números)`,
     );
   const file = uploaded.get(sent.id);
   if (!file)

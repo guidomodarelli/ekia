@@ -1,0 +1,191 @@
+// @vitest-environment node
+/**
+ * What a story may hold is checked twice: by the server (`server/storage/stories.ts`, which refuses a wrong body with its
+ * reason) and by `tools/stories.py` (which stops it before saving). If they disagree, Claude is told a story is fine that
+ * the server then refuses, or the other way round. Here both read the same bodies: the same limits, the same lists, and
+ * for every wrong body the same message.
+ */
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { ApiFailure } from "../web/src/server/http.ts";
+import {
+  MAX_POLL_OPTIONS,
+  MAX_STORY_FRAMES,
+  MAX_STORY_TITLE_LENGTH,
+  MAX_STORY_WHY_LENGTH,
+  MIN_POLL_OPTIONS,
+  RECOMMENDED_FRAMES,
+  STICKER_TYPES,
+  STORY_PURPOSES,
+  STORY_STATUSES,
+} from "../web/src/server/storage/stories-limits.ts";
+import { replacedStory, type Story } from "../web/src/server/storage/stories.ts";
+
+const KIT_DIR = resolve(import.meta.dirname, "../..");
+const KIT_PYTHON =
+  [`${KIT_DIR}/python/Scripts/python.exe`, `${KIT_DIR}/python/bin/python`].find(existsSync) ?? "python3";
+
+const frame = (fields: Record<string, unknown> = {}) => ({ visual: "Algo que se ve", ...fields });
+const withFrames = (frames: unknown) => ({ title: "Una historia", frames });
+const withSticker = (sticker: unknown) => withFrames([frame(), frame({ sticker })]);
+const duplicate = { id: "aaaaaaaaaaaa", visual: "Uno" };
+
+/** Bodies that must be refused, each one with its first problem. */
+const WRONG_BODIES: Record<string, unknown> = {
+  "no es un objeto": ["una historia"],
+  "sin título": { frames: [frame()] },
+  "título que no es texto": { title: 5, frames: [frame()] },
+  "propósito fuera de lista": { ...withFrames([frame()]), purpose: "vender" },
+  "propósito que no es texto": { ...withFrames([frame()]), purpose: ["show"] },
+  "estado fuera de lista": { ...withFrames([frame()]), status: "hecha" },
+  "por qué que no es texto": { ...withFrames([frame()]), why: ["x"] },
+  "guion con otra forma": { ...withFrames([frame()]), scriptId: "mi-guion" },
+  "guion que no es texto": { ...withFrames([frame()]), scriptId: 5 },
+  "sin lista de pantallas": { title: "Una historia" },
+  "lista vacía": withFrames([]),
+  "demasiadas pantallas": withFrames(Array.from({ length: MAX_STORY_FRAMES + 1 }, () => frame())),
+  "pantalla que no es un objeto": withFrames([frame(), "dos"]),
+  "lo que se ve no es texto": withFrames([frame({ visual: 5 })]),
+  "texto que no es texto": withFrames([frame({ text: ["x"] })]),
+  "pantalla vacía": withFrames([frame(), { visual: "  ", text: "" }]),
+  "sticker que no es un objeto": withSticker("poll"),
+  "sticker de otro tipo": withSticker({ type: "emoji" }),
+  "sticker con tipo que no es texto": withSticker({ type: 5 }),
+  "encuesta sin pregunta": withSticker({ type: "poll", prompt: "", options: ["a", "b"] }),
+  "caja de preguntas sin pregunta": withSticker({ type: "question" }),
+  "enlace con el texto en blanco": withSticker({ type: "link", prompt: " " }),
+  "pregunta que no es texto": withSticker({ type: "reply", prompt: 5 }),
+  "encuesta con una opción": withSticker({ type: "poll", prompt: "¿?", options: ["a"] }),
+  "encuesta con cinco opciones": withSticker({ type: "poll", prompt: "¿?", options: ["a", "b", "c", "d", "e"] }),
+  "opciones que no son texto": withSticker({ type: "poll", prompt: "¿?", options: ["a", 5] }),
+  "opciones que no son una lista": withSticker({ type: "poll", prompt: "¿?", options: "a" }),
+  "opciones en blanco": withSticker({ type: "poll", prompt: "¿?", options: ["a", " "] }),
+  "opciones en un sticker que no es encuesta": withSticker({ type: "question", prompt: "¿?", options: ["a", "b"] }),
+  "pregunta en una pantalla sin sticker": withSticker({ type: "none", prompt: "algo" }),
+  "id de pantalla con otra forma": withFrames([frame({ id: "no-es-un-id" })]),
+  "id de pantalla repetido": withFrames([duplicate, { ...duplicate, visual: "Dos" }]),
+  "archivo que no es un objeto": withFrames([frame({ media: "foto.png" })]),
+  "archivo con un id que no es uno": withFrames([frame({ media: { id: "corto" } })]),
+  "archivo sin id": withFrames([frame({ media: {} })]),
+};
+
+/** Bodies both must accept. */
+const GOOD_BODIES: Record<string, unknown> = {
+  mínima: withFrames([frame()]),
+  completa: {
+    title: "Una historia",
+    purpose: "sell",
+    status: "ready",
+    why: "Porque lleva un pedido",
+    scriptId: "20261208-120000",
+    frames: [
+      frame({
+        id: "aaaaaaaaaaaa",
+        text: "Con\nvarias líneas",
+        sticker: { type: "poll", prompt: "¿?", options: ["a", "b", "c", "d"] },
+      }),
+      frame({ sticker: { type: "link", prompt: "Mirá" } }),
+      { text: "Solo texto" },
+      { sticker: { type: "question", prompt: "¿Y vos?" } },
+      { media: { id: "b".repeat(32) }, visual: "" },
+    ],
+  },
+  "con vacíos que significan «sin elegir»": {
+    ...withFrames([frame({ id: "", sticker: null, media: null, text: null })]),
+    purpose: "",
+    status: null,
+    why: null,
+    scriptId: "",
+  },
+  "justo en los límites": {
+    title: "x".repeat(MAX_STORY_TITLE_LENGTH),
+    why: "y".repeat(MAX_STORY_WHY_LENGTH),
+    frames: Array.from({ length: MAX_STORY_FRAMES }, () => frame()),
+  },
+};
+
+/** What `tools/stories.py` says of each body (its `check_story`) and its lists and limits. */
+function pythonSays(bodies: Record<string, unknown>): {
+  errors: Record<string, string[]>;
+  purposes: [string, string][];
+  statuses: [string, string][];
+  stickers: [string, string][];
+  limits: { frames: number; title: number; why: number; minOptions: number; maxOptions: number; recommended: number[] };
+} {
+  const program =
+    "import json, sys; sys.path.insert(0, 'tools'); import stories as s; " +
+    "bodies = json.load(sys.stdin); " +
+    "print(json.dumps({'errors': {name: s.check_story(body) for name, body in bodies.items()}, " +
+    "'purposes': list(s.PURPOSES.items()), 'statuses': list(s.STATUSES.items()), 'stickers': list(s.STICKERS.items()), " +
+    "'limits': {'frames': s.MAX_FRAMES, 'title': s.MAX_TITLE_LENGTH, 'why': s.MAX_WHY_LENGTH, " +
+    "'minOptions': s.MIN_POLL_OPTIONS, 'maxOptions': s.MAX_POLL_OPTIONS, 'recommended': list(s.RECOMMENDED_FRAMES)}}))";
+  return JSON.parse(
+    execFileSync(KIT_PYTHON, ["-I", "-c", program], { cwd: KIT_DIR, encoding: "utf8", input: JSON.stringify(bodies) }),
+  );
+}
+
+const STORED: Story = {
+  id: "bbbbbbbbbbbb",
+  title: "Guardada",
+  purpose: "",
+  status: "idea",
+  why: "",
+  scriptId: "",
+  frames: [],
+  feedback: { replies: null, note: "" },
+  createdAt: "2026-12-08T09:00:00.000Z",
+  updatedAt: "2026-12-08T09:00:00.000Z",
+  publishedAt: "",
+};
+
+/** The message of the first problem the server finds, or null when it takes the body. */
+function serverSays(body: unknown): string | null {
+  try {
+    // replacing a story is the path that checks and keeps the ids a body brings; a file it names must be uploaded (the
+    // server's own check, which the tool cannot make), so the bodies that name one are given it
+    const uploaded = new Map([["b".repeat(32), { id: "b".repeat(32), name: "foto.png", type: "image/png", bytes: 5 }]]);
+    replacedStory(STORED, body, "2026-12-08T10:00:00.000Z", uploaded);
+    return null;
+  } catch (caught) {
+    if (caught instanceof ApiFailure) return String(caught.body.error);
+    throw caught;
+  }
+}
+
+describe("what tools/stories.py and the server accept of a story", () => {
+  const python = pythonSays({ ...WRONG_BODIES, ...GOOD_BODIES });
+
+  it("share the lists of purposes, statuses and stickers, and the limits", () => {
+    const why = (what: string) =>
+      `ERROR: ${what} de stories.py no es el del servidor. POR QUÉ: Claude armaría historias que Reloop después rechaza. CÓMO: igualá tools/stories.py con web/src/server/storage/stories-limits.ts.`;
+    expect(python.purposes, why("la lista de «purpose»")).toEqual(Object.entries(STORY_PURPOSES));
+    expect(python.statuses, why("la lista de «status»")).toEqual(Object.entries(STORY_STATUSES));
+    expect(python.stickers, why("la lista de stickers")).toEqual(Object.entries(STICKER_TYPES));
+    expect(python.limits, why("un límite")).toEqual({
+      frames: MAX_STORY_FRAMES,
+      title: MAX_STORY_TITLE_LENGTH,
+      why: MAX_STORY_WHY_LENGTH,
+      minOptions: MIN_POLL_OPTIONS,
+      maxOptions: MAX_POLL_OPTIONS,
+      recommended: [RECOMMENDED_FRAMES.min, RECOMMENDED_FRAMES.max],
+    });
+  });
+
+  it.each(Object.keys(GOOD_BODIES))("both take a body that is %s", (name) => {
+    expect([name, python.errors[name], serverSays(GOOD_BODIES[name])]).toEqual([name, [], null]);
+  });
+
+  it.each(Object.keys(WRONG_BODIES))("both refuse a body with %s, with the same words", (name) => {
+    const server = serverSays(WRONG_BODIES[name]);
+    expect(
+      server,
+      `ERROR: el servidor aceptó «${name}». POR QUÉ: stories.py lo frena y Claude no podría guardarlo. CÓMO: igualá web/src/server/storage/stories.ts con tools/stories.py.`,
+    ).not.toBeNull();
+    expect(
+      python.errors[name]?.[0],
+      `ERROR: stories.py no dice lo mismo que el servidor con «${name}». POR QUÉ: Claude ve un mensaje distinto según por dónde guarde. CÓMO: igualá check_story (tools/stories.py) con storage/stories.ts.`,
+    ).toBe(server);
+  });
+});
