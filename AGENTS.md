@@ -123,6 +123,7 @@ Adaptado de `react-web-template` (`AGENTS.md`, «Promoción de hallazgos de revi
 - Los datos guardados (claves del almacén, campos y valores de los JSON, carpetas y archivos de datos, claves del navegador, la cookie y el header del celu) van en inglés y **sin la marca de la app**: bucket `videos`, cookie `phone_session`, header `x-phone-door`, claves `auth_token`, `library_view`… Así un cambio de nombre de la app no los toca. Lo que lee una persona (textos, mensajes, ayuda) queda en castellano.
 - Para cambiar un nombre guardado no hay migraciones ni compatibilidad hacia atrás: el mismo cambio pasa todos los usos al nombre nuevo, sin leer el viejo como respaldo, y los datos vivos se mueven una sola vez al integrarlo.
 - Siguen en castellano, a propósito y hasta que se pasen junto con las skills del repo `slate` (que le dicen a Claude qué JSON mandar): los campos y valores de los documentos de Guiones (`preproduction/…`), Contenido a escala (`scale/…`) y el Estudio (`studio/…`), y el feedback de «Claude revisa primero» (`claudeCheck`). Los prefijos de una letra del almacén (`v/`, `c/`, `a/`, `t/`, `m/`) y `f/folders.json` quedan como están.
+- Los archivos de «Recursos para compartir» de un guion viven en `preproduction/files/<guion>/<id>` (el id sale del contenido): entran en las copias de seguridad (`tools/backup.py` copia todo menos los videos) y se borran cuando se vacía la papelera.
 - La sal de las contraseñas (`PASSWORD_SALT`, `login:`) solo se usa fuera de `LOCAL_MODE`, que hoy no existe: no hay hashes guardados que dependan de ella.
 
 ## Tests
