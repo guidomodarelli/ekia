@@ -117,6 +117,22 @@ function holdSaves(): { answered: () => number; settle: (index: number, outcome:
   return { answered: () => waiting.length, settle: (index, outcome) => waiting[index]!(outcome) };
 }
 
+/** Types in an editable line of the script and leaves it, the way the person does (an empty text empties the line). */
+function editLine(name: string, text: string): void {
+  const line = screen.getByRole("textbox", { name });
+  line.focus();
+  line.innerHTML = text;
+  fireEvent.input(line);
+}
+
+/** The labels of the options of the recommended hook, read by opening the menu. */
+async function hookOptions(user: ReturnType<typeof userEvent.setup>): Promise<string[]> {
+  await user.click(screen.getByRole("combobox", { name: "Gancho que recomendamos" }));
+  const labels = (await screen.findAllByRole("option")).map((option) => option.textContent ?? "");
+  await user.keyboard("{Escape}");
+  return labels;
+}
+
 /** Removes a file of the list asking for it as the person does (the button and the dialog's confirmation). */
 async function removeFileOf(user: ReturnType<typeof userEvent.setup>, name: string): Promise<void> {
   await user.click(await screen.findByRole("button", { name: `Quitar ${name}` }));
@@ -413,6 +429,74 @@ describe("«Para grabar» y «Recursos para compartir»", () => {
       expect(savesOf()[0]).toEqual({
         para_grabar: { gancho: 2, porque: "Es el más directo.", preparar: ["Camisa lisa"], orden: [] },
         editado_base: 100,
+      });
+    });
+
+    describe("the recommended hook follows the hooks as they are on screen", () => {
+      const THREE_HOOKS = {
+        ...PLANNED_SCRIPT,
+        variantes: [{ dice: "Segundo gancho." }, { dice: "Tercer gancho." }],
+        para_grabar: { ...PLANNED_SCRIPT.para_grabar, gancho: 3 },
+      };
+
+      it("a new extra hook is offered as soon as it is written, and an edited first hook with its new text", async () => {
+        const user = userWithClipboard();
+        openScript(PLANNED_SCRIPT);
+        await screen.findByRole("region", { name: "Para grabar" });
+        await user.click(screen.getByRole("button", { name: "+ Gancho extra" }));
+        editLine("Gancho 3", "Un gancho recién escrito");
+        editLine("Gancho", "Primero reescrito");
+        expect(
+          await hookOptions(user),
+          "ERROR: las opciones de «Gancho que recomendamos» salen del texto con que abrió el guion. POR QUÉ: un gancho nuevo o editado no se puede recomendar hasta recargar. CÓMO: script-editor.tsx arma hookTexts con el texto actual de cada gancho (lineTexts y variantTexts).",
+        ).toEqual([
+          "Sin recomendar",
+          "G1 · Primero reescrito",
+          "G2 · Segundo gancho.",
+          "G3 · Un gancho recién escrito",
+        ]);
+      });
+
+      it("emptying a hook that comes before the recommended one keeps the recommendation on its hook, in the same save", async () => {
+        openScript(THREE_HOOKS);
+        await screen.findByRole("region", { name: "Para grabar" });
+        editLine("Gancho 2", "");
+        await waitFor(() => expect(savesOf()).toHaveLength(1));
+        expect(
+          savesOf()[0],
+          "ERROR: al vaciar un gancho la recomendación quedó en otro. POR QUÉ: el gancho vacío no se guarda y los que siguen cambian de número. CÓMO: onVariantInput (script-editor.tsx) mueve la recomendación con followHook y la guarda junto con las variantes.",
+        ).toMatchObject({ variantes: [{ dice: "Tercer gancho." }], para_grabar: { gancho: 2 }, editado_base: 100 });
+        expect(screen.getByRole("combobox", { name: "Gancho que recomendamos" }).textContent).toContain(
+          "G2 · Tercer gancho.",
+        );
+      });
+
+      it("emptying the recommended hook leaves «Sin recomendar»", async () => {
+        openScript({ ...THREE_HOOKS, para_grabar: { ...THREE_HOOKS.para_grabar, gancho: 2 } });
+        await screen.findByRole("region", { name: "Para grabar" });
+        editLine("Gancho 2", "");
+        await waitFor(() => expect(savesOf()).toHaveLength(1));
+        expect(savesOf()[0]).toMatchObject({ variantes: [{ dice: "Tercer gancho." }], para_grabar: { gancho: null } });
+        expect(screen.getByRole("combobox", { name: "Gancho que recomendamos" }).textContent).toContain(
+          "Sin recomendar",
+        );
+      });
+
+      it("with an empty hook in the middle the menu, the labels of the page and what is saved use the same numbers", async () => {
+        const user = userWithClipboard();
+        openScript(THREE_HOOKS);
+        await screen.findByRole("region", { name: "Para grabar" });
+        editLine("Gancho 2", "");
+        await waitFor(() => expect(savesOf()).toHaveLength(1));
+        expect(
+          await hookOptions(user),
+          "ERROR: el menú numera un gancho vacío del medio. POR QUÉ: «G3» en el menú sería «G2» en lo guardado y la recomendación apuntaría a otro gancho. CÓMO: hookChoices numera solo los ganchos con texto, igual que lo que se guarda.",
+        ).toEqual(["Sin recomendar", "G1 · Primer gancho del guion.", "G2 · Tercer gancho."]);
+        const script = within(screen.getByRole("list", { name: "Tu guion" }));
+        expect(
+          [script.queryByText("G2") !== null, script.queryByText("G3") !== null, script.queryByText("Nuevo") !== null],
+          "ERROR: la fila del tercer gancho sigue rotulada «G3» con un hueco vacío arriba. POR QUÉ: la página y lo guardado numeran distinto. CÓMO: los rótulos de las filas de script-editor.tsx cuentan solo las filas con texto y la vacía queda como «Nuevo».",
+        ).toEqual([true, false, true]);
       });
     });
 

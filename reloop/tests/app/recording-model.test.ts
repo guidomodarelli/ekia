@@ -5,7 +5,7 @@ import {
   EMPTY_PLAN,
   EMPTY_RESOURCES,
   formatFileSize,
-  hookAfterRemoving,
+  followHook,
   hookChoices,
   isPlanEmpty,
   planRequest,
@@ -51,29 +51,33 @@ describe("when a video promises something", () => {
 });
 
 describe("the hooks as the page numbers them", () => {
-  it("G1 is the chosen hook and the extra ones follow; long ones are cut and empty ones are not offered", () => {
+  it("G1 is the chosen hook and the extra ones follow, numbered as they are saved (an empty one is not offered and takes no number)", () => {
     const long = "Esto cambia la forma en que grabás todos tus videos desde hoy mismo y para siempre";
     expect(hookChoices([long, "", "Otro gancho"])).toEqual([
       { number: 1, label: "G1 · Esto cambia la forma en que grabás todos tus…" },
-      { number: 3, label: "G3 · Otro gancho" },
+      { number: 2, label: "G2 · Otro gancho" },
     ]);
   });
 });
 
-describe("the recommended hook when a hook is removed", () => {
+describe("the recommended hook when the extra hooks change", () => {
+  // the extra hooks are identified by the key of their row: [10, 11] are G2 and G3
   it.each([
-    [null, 2, null],
-    [1, 2, 1],
-    [2, 2, null],
-    [3, 2, 2],
-    [2, 3, 2],
-    [3, 3, null],
-  ])(
-    "recommending G%s and removing G%s leaves %s (the same hook, or none if it was that one)",
-    (recommended, removed, left) => {
-      expect(hookAfterRemoving(recommended as 1 | 2 | 3 | null, removed)).toBe(left);
-    },
-  );
+    ["none stays none", null, [10, 11], [11], null],
+    ["G1 never moves", 1, [10, 11], [11], 1],
+    ["removing G2 while G2 is recommended leaves none", 2, [10, 11], [11], null],
+    ["removing G2 while G3 is recommended moves it to G2", 3, [10, 11], [11], 2],
+    ["removing G3 while G2 is recommended changes nothing", 2, [10, 11], [10], 2],
+    ["removing G3 while G3 is recommended leaves none", 3, [10, 11], [10], null],
+    ["a hook added at the end moves nothing", 2, [10], [10, 12], 2],
+    ["a hook that was not saved (G3 recommended with one extra hook) stays as it is", 3, [10], [10], 3],
+    ["every extra hook emptied: a recommended extra hook leaves none", 3, [10, 11], [], null],
+  ] as const)("%s", (_name, recommended, before, after, left) => {
+    expect(
+      followHook(recommended, before, after),
+      "ERROR: la recomendación no siguió al mismo gancho. POR QUÉ: se guarda por número y quitar o vaciar un gancho cambia el número de los que siguen. CÓMO: followHook (recording-model.ts) busca la fila recomendada entre las de antes y devuelve su número entre las de ahora, o null si ya no está.",
+    ).toBe(left);
+  });
 });
 
 describe("file sizes", () => {

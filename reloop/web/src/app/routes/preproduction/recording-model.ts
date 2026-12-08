@@ -58,31 +58,43 @@ export interface HookChoice {
 }
 
 /**
- * The hooks as the page numbers them: G1 is the script's own hook, G2 and G3 the extra ones. A hook with no text yet is
- * not offered.
+ * The hooks as the page numbers them and as they are saved: G1 is the script's own hook, G2 and G3 the extra ones that
+ * have text. A hook with no text yet is not offered and takes no number.
  *
  * @param hookTexts the chosen hook first, then the extra ones, as plain text.
  */
 export function hookChoices(hookTexts: readonly string[]): HookChoice[] {
+  let number = 0;
   return hookTexts.flatMap((text, index) => {
     const words = text.trim().split(/\s+/).filter(Boolean);
+    // an extra hook with no text is not saved, so it takes no number; the script's own hook is always G1
+    if (index === 0 || words.length) number = index === 0 ? 1 : number + 1;
     if (!words.length) return [];
     const shown = words.slice(0, HOOK_LABEL_WORDS).join(" ");
-    return [{ number: index + 1, label: `G${index + 1} · ${shown}${words.length > HOOK_LABEL_WORDS ? "…" : ""}` }];
+    return [{ number, label: `G${number} · ${shown}${words.length > HOOK_LABEL_WORDS ? "…" : ""}` }];
   });
 }
 
 /**
- * The recommended hook after another hook was removed: it stays on the same hook (the ones after the removed one move up a
- * number), or on none when the removed hook was the recommended one. The plan keeps the hook by its number, so without
- * this a removal points the recommendation at another hook.
+ * The recommended hook after the extra hooks changed (one was removed or its text was emptied): it stays on the same
+ * hook, which may now have another number, or on none if that hook is gone. The plan keeps the hook by its number (G1 is
+ * the script's own, G2 and G3 the extra ones in order), so without this a change points it at another hook.
  *
  * @param recommended the plan's hook, or null.
- * @param removed the number of the hook that was removed (2 or 3).
+ * @param before the keys of the extra hooks (the rows of the page) in the order the numbers were given: the first is G2.
+ * @param after the keys of the extra hooks that have text now, in order.
+ * @returns the plan's hook now; the same one when it is not an extra hook the page knew.
  */
-export function hookAfterRemoving(recommended: RecordingPlan["gancho"], removed: number): RecordingPlan["gancho"] {
-  if (recommended === null || recommended < removed) return recommended;
-  return recommended === removed ? null : ((recommended - 1) as RecordingPlan["gancho"]);
+export function followHook(
+  recommended: RecordingPlan["gancho"],
+  before: readonly number[],
+  after: readonly number[],
+): RecordingPlan["gancho"] {
+  if (recommended === null || recommended < 2) return recommended;
+  const key = before[recommended - 2];
+  if (key === undefined) return recommended;
+  const position = after.indexOf(key);
+  return position < 0 ? null : ((position + 2) as RecordingPlan["gancho"]);
 }
 
 /**
