@@ -314,6 +314,24 @@ describe("the stories page", () => {
     return user;
   }
 
+  describe("a story's address", () => {
+    it("`?open=<id>` opens that story, the way a script's page links to it", async () => {
+      mountAt(`/stories?open=${IDEA_ID}`, reloop.baseUrl);
+
+      expect(
+        await screen.findByRole("region", { name: TITLE }),
+        "ERROR: /stories?open=<id> no abrió la historia. POR QUÉ: la página de un guion y Lite mandan a editarla con ese link. CÓMO: leé `open` del search en StoriesPage (stories-page.tsx) y validalo en stories-routes.tsx.",
+      ).toBeTruthy();
+      expect(screen.queryByRole("heading", { level: 1, name: "Tus historias" })).toBeNull();
+    });
+
+    it("an id that is not there leaves the list, not a blank page", async () => {
+      mountAt("/stories?open=zzzzzzzzzzzz", reloop.baseUrl);
+
+      expect(await screen.findByRole("heading", { level: 1, name: "Tus historias" })).toBeTruthy();
+    });
+  });
+
   describe("the list", () => {
     it("lists the stories by group, each with its line, and every row with its kind, status, screens and script", async () => {
       const user = newUser();

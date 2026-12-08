@@ -10,6 +10,7 @@
  */
 import { useEffect, useEffectEvent, useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearch } from "@tanstack/react-router";
 import { Lightbulb, Plus, Smartphone } from "lucide-react";
 import { Button } from "../../../ui/button.tsx";
 import { EmptyState } from "../../../ui/empty-state.tsx";
@@ -61,7 +62,8 @@ export function StoriesPage() {
   const queryClient = useQueryClient();
   const [requestedAt, setRequestedAt] = useState(0);
   const [filter, setFilter] = useState<StoryFilter>("pending");
-  const [openId, setOpenId] = useState<string | null>(null);
+  const linkedId = useSearch({ from: "/stories", select: (search) => search.open ?? null });
+  const [openId, setOpenId] = useState<string | null>(linkedId);
   const waiting = requestedAt > 0;
   const list = useQuery({
     ...storiesListQuery(api),
