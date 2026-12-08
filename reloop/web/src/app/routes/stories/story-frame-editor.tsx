@@ -34,6 +34,7 @@ export function StoryFrameEditor({
   onType,
   onTextDone,
   onSticker,
+  onStickerIncomplete,
   onPickFile,
   onRemoveFile,
   onCopyText,
@@ -49,6 +50,8 @@ export function StoryFrameEditor({
   onType: (field: FrameTextField, text: string) => void;
   onTextDone: (field: FrameTextField, text: string) => void;
   onSticker: (sticker: Sticker) => void;
+  /** Whether the screen's sticker is left half-made (see `StickerEditor`). */
+  onStickerIncomplete: (incomplete: boolean) => void;
   onPickFile: (file: File) => void;
   onRemoveFile: () => void;
   onCopyText: () => void;
@@ -106,7 +109,13 @@ export function StoryFrameEditor({
             Copiar texto
           </Button>
         </div>
-        <StickerEditor position={position} sticker={frame.sticker} online={online} onCommit={onSticker} />
+        <StickerEditor
+          position={position}
+          sticker={frame.sticker}
+          online={online}
+          onCommit={onSticker}
+          onIncomplete={onStickerIncomplete}
+        />
         <FrameMedia
           storyId={storyId}
           position={position}

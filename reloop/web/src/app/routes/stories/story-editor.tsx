@@ -56,6 +56,13 @@ const UNSAVED_QUESTION = {
   confirmLabel: "Salir sin guardar",
   cancelLabel: "Seguir editando",
 } as const;
+const UNFINISHED_QUESTION = {
+  title: "Hay algo sin completar",
+  description:
+    "Lo que dejaste a medias (un sticker o la próxima pantalla) no se guarda hasta que esté completo. Si salís ahora, se pierde.",
+  confirmLabel: "Salir sin guardar",
+  cancelLabel: "Seguir editando",
+} as const;
 const UPLOADING_QUESTION = {
   title: "Todavía se está subiendo un archivo",
   description: "Se sigue subiendo mientras uses Reloop, pero si cerrás la pestaña antes de que termine, se pierde.",
@@ -114,6 +121,9 @@ export function StoryEditor({
   /** The number of the file that was picked last on each screen that is uploading: only that one stays on the screen. */
   const latestPick = useRef<Record<string, number>>({});
   const pickCount = useRef(0);
+  /** The screens whose sticker is half-made, and the text of the next screen (a ref: the handlers that ask read it later). */
+  const halfMadeStickers = useRef(new Set<string>());
+  const nextVisualText = useRef("");
   const [deletingNow, setDeletingNow] = useState(false);
   const deleting = useRef(false);
   const leaving = useRef(false);
@@ -134,8 +144,15 @@ export function StoryEditor({
   async function canLeave(): Promise<boolean> {
     await editor.settled();
     if (editor.hasUnsavedWork()) return confirm(UNSAVED_QUESTION);
+    if (hasUnfinishedWork()) return confirm(UNFINISHED_QUESTION);
     if (isUploading()) return confirm(UPLOADING_QUESTION);
     return true;
+  }
+  /** What is written only on screen and is not complete to save: a half-made sticker, a next screen not added yet. */
+  const hasUnfinishedWork = () => halfMadeStickers.current.size > 0 || nextVisualText.current.trim() !== "";
+  function markStickerIncomplete(frameId: string, incomplete: boolean): void {
+    if (incomplete) halfMadeStickers.current.add(frameId);
+    else halfMadeStickers.current.delete(frameId);
   }
   const isUploading = () => Object.keys(latestPick.current).length > 0;
   async function goBack(): Promise<void> {
@@ -149,7 +166,7 @@ export function StoryEditor({
   useBlocker({ shouldBlockFn: async () => !(await canLeave()), enableBeforeUnload: false });
   // closing or reloading the tab: the browser asks first while something would be lost
   const warnBeforeClosing = useEffectEvent((event: BeforeUnloadEvent) => {
-    if (!editor.hasUnsavedWork() && !isUploading()) return;
+    if (!editor.hasUnsavedWork() && !hasUnfinishedWork() && !isUploading()) return;
     event.preventDefault();
     event.returnValue = "";
   });
@@ -243,6 +260,7 @@ export function StoryEditor({
     const visual = nextVisual.trim();
     if (!visual || frames.length >= MAX_STORY_FRAMES) return;
     editor.change({ frames: [...editor.draft().frames, newFrame(newFrameId(), visual)] });
+    nextVisualText.current = "";
     setNextVisual("");
   }
   function saveFeedback(next: Feedback): void {
@@ -369,6 +387,7 @@ export function StoryEditor({
             onType={(field, text) => typeFrame(frame.id, field, text)}
             onTextDone={(field, text) => leaveFrameText(frame.id, field, text)}
             onSticker={(sticker) => changeFrame(frame.id, { sticker })}
+            onStickerIncomplete={(incomplete) => markStickerIncomplete(frame.id, incomplete)}
             onPickFile={(file) => void pickFile(frame.id, file)}
             onRemoveFile={() => removeFile(frame.id)}
             onCopyText={() => void copyFrameText(frame)}
@@ -388,7 +407,10 @@ export function StoryEditor({
             maxLength={MAX_FRAME_VISUAL_LENGTH}
             value={nextVisual}
             disabled={!online}
-            onChange={(event) => setNextVisual(event.currentTarget.value)}
+            onChange={(event) => {
+              nextVisualText.current = event.currentTarget.value;
+              setNextVisual(event.currentTarget.value);
+            }}
             onKeyDown={(event) => {
               if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
               event.preventDefault();

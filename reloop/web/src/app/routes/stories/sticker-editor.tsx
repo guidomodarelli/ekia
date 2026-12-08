@@ -4,7 +4,7 @@
  * screen as it is; it only goes to the story when it is complete (`stickerGap`), because Reloop refuses a half-made
  * sticker and that would take the whole save with it. While it is not complete, a line says what is missing.
  */
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { ChoiceMenu } from "../../../ui/choice-menu.tsx";
@@ -47,7 +47,9 @@ const PROMPT_PLACEHOLDERS = {
  * The editor.
  *
  * @param props the screen's place (it names every box), the sticker as the story has it, whether Reloop is on, and what
- *   to do with a sticker that is complete (`onCommit`: it saves).
+ *   to do with a sticker that is complete (`onCommit`: it saves) and what to tell when what is written is left half-made
+ *   (`onIncomplete`, `true` while it is, `false` when it is complete, taken off or the screen goes: the page asks before
+ *   it leaves with it).
  * @returns the sticker's controls.
  */
 export function StickerEditor({
@@ -55,11 +57,13 @@ export function StickerEditor({
   sticker,
   online,
   onCommit,
+  onIncomplete,
 }: {
   position: number;
   sticker: Sticker;
   online: boolean;
   onCommit: (sticker: Sticker) => void;
+  onIncomplete: (incomplete: boolean) => void;
 }) {
   const [written, setWritten] = useState(sticker);
   const [seen, setSeen] = useState(JSON.stringify(sticker));
@@ -69,6 +73,12 @@ export function StickerEditor({
     setWritten(sticker);
   }
   const gap = stickerGap(written);
+  const reportIncomplete = useEffectEvent(onIncomplete);
+  const incomplete = gap !== null;
+  useEffect(() => {
+    reportIncomplete(incomplete);
+    return () => reportIncomplete(false);
+  }, [incomplete]);
 
   /** Shows the sticker and, when it is complete and different from the story's, sends it. */
   function update(next: Sticker, save: boolean): void {

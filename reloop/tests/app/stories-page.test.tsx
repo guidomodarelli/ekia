@@ -143,6 +143,18 @@ const TITLE = "Mi día en el taller";
 /** The text of the first screen's box, as the person sees it. */
 const writtenText = () =>
   (within(frameRows(TITLE)[0]!).getByLabelText("Texto de la pantalla 1") as HTMLTextAreaElement).value;
+/** Starts a poll on the first screen with its question and a single answer: it is not complete, so it is not sent. */
+async function startIncompletePoll(user: ReturnType<typeof newUser>) {
+  const row = frameRows(TITLE)[0]!;
+  await user.click(within(row).getByRole("button", { name: "Sticker: Sin sticker" }));
+  await user.click(await screen.findByRole("menuitemradio", { name: "Encuesta" }));
+  await user.type(within(row).getByLabelText("Pregunta de la encuesta de la pantalla 1"), "¿Té o café?");
+  await user.type(within(row).getByLabelText("Opción 1 de la pantalla 1"), "Té");
+  await user.tab();
+  await within(row).findByText(/hasta que esté completo no se guarda/);
+}
+const backButton = () => within(sectionOf(TITLE)).getByRole("button", { name: "Todas las historias" });
+
 /** Whether the tab asks the browser to warn before it is closed or reloaded. */
 function tabAsksBeforeClosing(): boolean {
   const event = new Event("beforeunload", { cancelable: true });
@@ -767,6 +779,87 @@ describe("the stories page", () => {
       expect(await screen.findByRole("heading", { level: 1, name: "Tus historias" })).toBeTruthy();
       finishUpload();
       await waitFor(() => expect(store.get(IDEA_ID)!.frames[2]!.media?.name).toBe("largo.mp4"));
+    });
+
+    it("asks before leaving with a sticker left half-made, says it is not complete, and sends nothing", async () => {
+      const user = await openIdea();
+      await startIncompletePoll(user);
+      expect(patchesOf(reloop)).toHaveLength(0);
+      expect(tabAsksBeforeClosing()).toBe(true);
+      await user.click(backButton());
+      const question = await screen.findByRole("alertdialog");
+      expect(within(question).getByText(/sin completar/)).toBeTruthy();
+      expect(within(question).queryByText(/no tomó lo que escribiste/)).toBeNull();
+      await user.click(screen.getByRole("button", { name: "Seguir editando" }));
+      expect(within(frameRows(TITLE)[0]!).getByLabelText("Opción 1 de la pantalla 1")).toBeTruthy();
+      expect(patchesOf(reloop)).toHaveLength(0);
+    });
+
+    it("asks about a half-made sticker when another page of the app takes the person away", async () => {
+      const user = await openIdea();
+      await startIncompletePoll(user);
+      await user.click(within(screen.getByRole("navigation", { name: "Reloop" })).getByRole("link", { name: /Ideas/ }));
+      expect(await screen.findByRole("alertdialog")).toBeTruthy();
+    });
+
+    it("stops counting a half-made sticker once it is completed, taken off or its screen is deleted", async () => {
+      const user = await openIdea();
+      await startIncompletePoll(user);
+      const row = frameRows(TITLE)[0]!;
+      await user.type(within(row).getByLabelText("Opción 2 de la pantalla 1"), "Café");
+      await user.tab();
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
+      expect(tabAsksBeforeClosing()).toBe(false);
+
+      await user.clear(within(row).getByLabelText("Pregunta de la encuesta de la pantalla 1"));
+      await user.tab();
+      await within(row).findByText(/Falta la pregunta/);
+      expect(tabAsksBeforeClosing()).toBe(true);
+      await user.click(within(row).getByRole("button", { name: "Sticker: Encuesta" }));
+      await user.click(await screen.findByRole("menuitemradio", { name: "Sin sticker" }));
+      await waitFor(() => expect(tabAsksBeforeClosing()).toBe(false));
+    });
+
+    it("stops counting a half-made sticker when its screen is deleted", async () => {
+      const user = await openIdea();
+      await startIncompletePoll(user);
+      expect(tabAsksBeforeClosing()).toBe(true);
+      await user.click(screen.getByRole("button", { name: /^Borrar la pantalla 1/ }));
+      await waitFor(() => expect(tabAsksBeforeClosing()).toBe(false));
+    });
+
+    it("asks before leaving with the next screen written but not added", async () => {
+      const user = await openIdea();
+      await user.type(screen.getByLabelText("Qué se ve en la próxima pantalla"), "Una cuarta pantalla");
+      expect(tabAsksBeforeClosing()).toBe(true);
+      await user.click(backButton());
+      const question = await screen.findByRole("alertdialog");
+      expect(within(question).getByText(/sin completar/)).toBeTruthy();
+      await user.click(screen.getByRole("button", { name: "Seguir editando" }));
+      expect((screen.getByLabelText("Qué se ve en la próxima pantalla") as HTMLTextAreaElement).value).toBe(
+        "Una cuarta pantalla",
+      );
+    });
+
+    it("does not ask once the next screen was added, and never asks when nothing was touched", async () => {
+      const user = await openIdea();
+      expect(tabAsksBeforeClosing()).toBe(false);
+      await user.type(screen.getByLabelText("Qué se ve en la próxima pantalla"), "Una cuarta pantalla");
+      await user.click(screen.getByRole("button", { name: "Sumar la pantalla" }));
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
+      expect(tabAsksBeforeClosing()).toBe(false);
+    });
+
+    it("saves the replies of a published story when the person leaves with the box still focused, with no question", async () => {
+      const user = newUser();
+      mountAt("/stories", reloop.baseUrl);
+      await user.click(await screen.findByRole("radio", { name: /Publicadas/ }));
+      await user.click(await screen.findByRole("button", { name: "Abrir la historia «La de ayer»" }));
+      await user.type(await screen.findByLabelText("Cuánta gente te respondió"), "42");
+      await user.click(within(sectionOf("La de ayer")).getByRole("button", { name: "Todas las historias" }));
+      expect(await screen.findByRole("heading", { level: 1, name: "Tus historias" })).toBeTruthy();
+      await waitFor(() => expect(store.get(PUBLISHED_ID)!.feedback.replies).toBe(1242));
+      expect(screen.queryByRole("alertdialog")).toBeNull();
     });
 
     it("takes a file off the screen, but not when it would leave the screen with nothing", async () => {
