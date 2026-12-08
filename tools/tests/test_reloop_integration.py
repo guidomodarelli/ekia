@@ -95,6 +95,14 @@ class ReloopServer:
         except urllib.error.HTTPError as http_error:
             return http_error.code, http_error.headers.get("content-type", ""), http_error.read().decode("utf-8", errors="replace")
 
+    def fetch_bytes(self, path):
+        """GET of a file. Returns (status, headers, body as bytes)."""
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{self.port}{path}", timeout=30) as response:
+                return response.status, response.headers, response.read()
+        except urllib.error.HTTPError as http_error:
+            return http_error.code, http_error.headers, http_error.read()
+
     def request(self, method, path, body=None):
         """Calls the API like the pages do. Returns (status, parsed JSON)."""
         data = None if body is None else json.dumps(body).encode()
@@ -693,6 +701,59 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertNotEqual(refused.returncode, 0, refused.stdout)
         self.assertIn("no existe", refused.stdout + refused.stderr)
         self.assertEqual(self.server.request("GET", "/api/preproduction/scripts/20261130-150000")[0], 404)
+
+    def test_a_script_saved_with_its_plan_and_a_file_reaches_the_page_and_the_file_downloads(self):
+        """«Para grabar» y «Recursos para compartir» (08/12/2026): `preproduction.py save` sube el archivo desde una ruta
+        y guarda el plan y los recursos; la API que lee la página los devuelve; el archivo se ve y se descarga con sus
+        encabezados; guardar de nuevo no lo duplica; una ruta que no existe frena el guardado con su mensaje."""
+        pdf_bytes = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+        with open(os.path.join(self.workspace, "guia.pdf"), "wb") as file:
+            file.write(pdf_bytes)
+        script = {"titulo": "Guion con recursos", "segundos": 30, "gancho": "Mirá esto antes de grabar.",
+                  "lineas": ["Una línea del medio.", "Otra línea para cerrar la idea."], "cierre": "¿Y vos?",
+                  "pedido": {"tipo": "comenta", "palabra": "GUIA", "que": "la guía en PDF"},
+                  "para_grabar": {"gancho": 1, "porque": "Abre con la promesa.", "preparar": ["Camisa lisa"],
+                                  "orden": ["Primero el cierre"]},
+                  "recursos": {"archivos": ["guia.pdf"], "mensaje": "Acá está la guía.", "pregunta": "¿Qué te pareció?"}}
+        script_file = os.path.join(self.workspace, "guion-con-recursos.json")
+        with open(script_file, "w", encoding="utf-8") as file:
+            json.dump(script, file, ensure_ascii=False)
+        script_id = "20261208-100000"
+        saved = self.run_preproduction("save", script_file, "--id", script_id)
+        self.assertEqual(saved.returncode, 0, saved.stdout + saved.stderr)
+
+        status, stored = self.server.request("GET", f"/api/preproduction/scripts/{script_id}")
+        self.assertEqual(status, 200, stored)
+        self.assertEqual(stored["para_grabar"], {"gancho": 1, "porque": "Abre con la promesa.", "preparar": ["Camisa lisa"],
+                                                "orden": ["Primero el cierre"]})
+        self.assertEqual((stored["recursos"]["mensaje"], stored["recursos"]["pregunta"]), ("Acá está la guía.", "¿Qué te pareció?"))
+        self.assertEqual(len(stored["recursos"]["archivos"]), 1, stored["recursos"])
+        file_entry = stored["recursos"]["archivos"][0]
+        self.assertEqual((file_entry["nombre"], file_entry["tipo"], file_entry["bytes"]), ("guia.pdf", "application/pdf", len(pdf_bytes)))
+
+        status, headers, body = self.server.fetch_bytes(f"/api/preproduction/scripts/{script_id}/files/{file_entry['id']}?download=1")
+        self.assertEqual((status, body), (200, pdf_bytes), "ERROR: el archivo no se descarga igual que se subió. POR QUÉ: la página y el celu lo bajan de esta ruta. CÓMO: revisá reloop/web/src/server/routes/preproduction.ts.")
+        self.assertEqual(headers.get("content-type"), "application/pdf")
+        self.assertEqual(headers.get("x-content-type-options"), "nosniff")
+        self.assertIn("attachment", headers.get("content-disposition", ""))
+        self.assertIn("guia.pdf", headers.get("content-disposition", ""))
+
+        again = self.run_preproduction("save", script_file, "--id", script_id)
+        self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
+        _, stored_again = self.server.request("GET", f"/api/preproduction/scripts/{script_id}")
+        self.assertEqual([one["id"] for one in stored_again["recursos"]["archivos"]], [file_entry["id"]],
+                         "ERROR: guardar dos veces duplicó el archivo. POR QUÉ: el id sale del contenido. CÓMO: fileIdOf en script-files.ts.")
+
+        script["recursos"]["archivos"] = ["no-esta.pdf"]
+        with open(script_file, "w", encoding="utf-8") as file:
+            json.dump(script, file, ensure_ascii=False)
+        refused = self.run_preproduction("save", script_file, "--id", "20261208-110000")
+        self.assertNotEqual(refused.returncode, 0, refused.stdout)
+        self.assertIn("no-esta.pdf", refused.stdout + refused.stderr)
+        self.assertEqual(self.server.request("GET", "/api/preproduction/scripts/20261208-110000")[0], 404)
+
+        status, _, _ = self.server.fetch_bytes(f"/api/preproduction/scripts/{script_id}/files/{'0' * 32}")
+        self.assertEqual(status, 404)
 
     def test_a_series_claude_saves_reaches_the_page_and_its_episodes_link_to_their_scripts(self):
         """Series (`/series`, 08/12/2026): `series.py save` puts a series in Reloop with its episodes (ids, days from
