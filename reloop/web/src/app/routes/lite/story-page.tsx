@@ -55,15 +55,28 @@ export function StoryPage({ id }: { id: string }) {
     >
       <header className={TOP_BAR}>
         <BackButton fallback="/lite/historias" />
-        <h1 className={TOP_BAR_TITLE}>{story.isSuccess ? story.data.title : ""}</h1>
+        <h1 className={TOP_BAR_TITLE}>{story.data?.title ?? ""}</h1>
       </header>
       <PullToRefresh
         onRefresh={() => queryClient.refetchQueries({ queryKey: storyQuery(api, id).queryKey })}
         enabled={() => !isLayerOpen()}
       >
-        {story.isPending ? (
+        {story.data ? (
+          <>
+            {story.isError ? (
+              <div className="px-4">
+                <ApiErrorNotice
+                  title="No se pudo actualizar la historia."
+                  error={story.error}
+                  onRetry={() => void story.refetch()}
+                />
+              </div>
+            ) : null}
+            <StoryBody story={story.data} />
+          </>
+        ) : story.isPending ? (
           <LoadingMascot text="Abriendo la historia…" />
-        ) : story.isError ? (
+        ) : (
           <div className="px-4">
             <ApiErrorNotice
               title="No se pudo abrir la historia."
@@ -71,8 +84,6 @@ export function StoryPage({ id }: { id: string }) {
               onRetry={() => void story.refetch()}
             />
           </div>
-        ) : (
-          <StoryBody story={story.data} />
         )}
       </PullToRefresh>
     </section>

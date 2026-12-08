@@ -575,6 +575,41 @@ describe("Historias in Reloop Lite", () => {
         }
       }
 
+      it("keeps the note, and the guard, when the refresh of the story fails, and shows that error next to it", async () => {
+        const user = newUser();
+        await leaveNoteUnsaved(user);
+        reloop.routes[`GET /api/stories/${IDEA_ID}`] = () => ({ status: 500, body: { error: "R2 no respondió" } });
+        // coming back to the page makes the app ask for the story again
+        const askedBefore = reloop.requests.filter(
+          (request) => request.method === "GET" && request.path === `/api/stories/${IDEA_ID}`,
+        ).length;
+        act(() => void window.dispatchEvent(new Event("visibilitychange")));
+        await waitFor(() =>
+          expect(
+            reloop.requests.filter((request) => request.method === "GET" && request.path === `/api/stories/${IDEA_ID}`),
+          ).toHaveLength(askedBefore + 1),
+        );
+
+        await waitFor(() =>
+          expect(
+            screen.queryByRole("textbox", { name: "Notas de cómo te fue" }),
+            "ERROR: fallar la actualización de la historia desmontó el cuerpo con la nota sin guardar. POR QUÉ: se pierde lo escrito y la protección al salir. CÓMO: en lite/story-page.tsx, mostrá el error solo si no hay datos (story.data) y, con datos, dejá el cuerpo montado con el aviso al lado.",
+          ).not.toBeNull(),
+        );
+        expect((screen.getByRole("textbox", { name: "Notas de cómo te fue" }) as HTMLTextAreaElement).value).toBe(
+          WRITTEN,
+        );
+        expect(await screen.findByText("No se pudo actualizar la historia.")).toBeTruthy();
+        expect(tabAsksBeforeClosing()).toBe(true);
+      });
+
+      it("without the story in memory, a failed load shows the error and its retry", async () => {
+        reloop.routes[`GET /api/stories/${IDEA_ID}`] = () => ({ status: 500, body: { error: "R2 no respondió" } });
+        mountAt(`/lite/h/${IDEA_ID}`);
+        expect(await screen.findByText("No se pudo abrir la historia.")).toBeTruthy();
+        expect(screen.queryByRole("textbox", { name: "Notas de cómo te fue" })).toBeNull();
+      });
+
       it("«Volver» asks first, and the note stays if the person keeps editing", async () => {
         const user = newUser();
         const router = await leaveNoteUnsaved(user);
