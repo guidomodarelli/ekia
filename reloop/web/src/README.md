@@ -136,6 +136,18 @@ Convenciones:
 - **Links**: `<Link to>` entre rutas de la app; un botón con forma de link es `<Button asChild><Link …/></Button>`.
 - **Claude atento**: lo pone `AppLayout`. Para leer qué hace Claude con un video, `useAttentiveResponse()` (la misma
   respuesta de `GET /api/watch` que el botón flotante) y, después de un cambio, `useAttentiveStore().refresh()`.
+- **Series** (`routes/series/`, `/series`): varios reels conectados por un tema, uno por día. Arriba, «Pedile una serie a
+  Claude» (`series-request-box.tsx`): el tema y cuántos episodios; copia el pedido (`seriesRequest`, que trae el formato del
+  serie.json y las listas de intención y formato) y Claude guarda la serie con `tools/series.py save`; la lista se vuelve
+  a pedir cada 5 s mientras espera. Cada serie es una sección (`series-section.tsx`) con sus episodios como filas
+  (`episode-row.tsx`: día, tema, «Para qué es», formato, guion con su estado, subir/bajar y borrar); todo se corrige ahí y se
+  guarda solo con `use-series-editor.ts`: una cola por serie donde cada guardado parte del `updatedAt` que dejó el anterior
+  (`baseUpdatedAt`; un 409 trae la serie vigente y descarta lo que esperaba), una respuesta tardía nunca pisa un cambio
+  nuevo (`mergeSeries`) y una versión nueva no reemplaza un campo que se está escribiendo. Reordenar cambia los temas y deja
+  los días en su lugar. El episodio no guarda su estado: se deduce de su guion (`episodio_id` en el guion, ver
+  `episodeScripts`). «Crear guion» lleva a `/preproduction?episode=<id>`: Guiones lee el episodio de la API, lo pone en el
+  compositor (`episodeAsScriptIdea`) con su intención y formato, y el pedido lleva «Sale del episodio <id>…» para que el
+  guion.json traiga `episodio_id`. Borrar una serie la manda a la papelera 7 días («Deshacer»); sus guiones no se borran.
 - **Ideas** (`routes/ideas/`): un solo cuadro (`new-idea-box.tsx`) para escribir o dictar (⌃ Control en la compu, el
   micrófono en el celu); se guarda crudo (`raw`, sin título, `organizedAt` null) y lo ordena Claude atento con
   `tools/ideas.py organize`. Mientras haya una sin ordenar, la lista se vuelve a pedir cada 3 s y la fila dice
@@ -171,7 +183,7 @@ Convenciones:
 
 ## Páginas con barra lateral
 
-La biblioteca (`/`), Guiones, Ideas, Estudio y Contenido a escala comparten la barra izquierda (`components/app-sidebar.tsx`)
+La biblioteca (`/`), Guiones, Ideas, Series, Estudio y Contenido a escala comparten la barra izquierda (`components/app-sidebar.tsx`)
 a través de `components/sidebar-layout.tsx`:
 
 ```tsx
@@ -180,7 +192,7 @@ a través de `components/sidebar-layout.tsx`:
 </SidebarLayout>
 ```
 
-- `active`: `"library" | "preproduction" | "ideas" | "studio" | "scale"`. La biblioteca pasa además `currentFolderId` y
+- `active`: `"library" | "preproduction" | "ideas" | "series" | "studio" | "scale"`. La biblioteca pasa además `currentFolderId` y
   `libraryActions` (Nueva carpeta y Papelera).
 - En menos de 768 px la barra se esconde y el primer botón de la cabecera («Abrir el menú») la abre como panel; un link,
   tocar afuera o Escape la cierran. Abierta como panel, marca `data-modal-open` y los atajos del video no corren.

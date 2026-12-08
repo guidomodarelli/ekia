@@ -12,6 +12,7 @@
     { "path": "/studio", "title": "Estudio" },
     { "path": "/v/$id", "title": "Video" },
     { "path": "/preproduction", "title": "Guiones" },
-    { "path": "/ideas", "title": "Ideas" }
+    { "path": "/ideas", "title": "Ideas" },
+    { "path": "/series", "title": "Series" }
   ]
 }

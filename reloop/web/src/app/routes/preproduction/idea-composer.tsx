@@ -16,6 +16,7 @@ import { IS_PHONE } from "../../lib/device.ts";
 import { useDictation, useDictationNotice } from "../../lib/use-dictation.ts";
 import { LengthPicker } from "./length-picker.tsx";
 import { MicrophoneIcon, SendIcon, StopIcon } from "./preproduction-icons.tsx";
+import type { ScriptOrigin } from "./script-text.ts";
 import {
   LET_CLAUDE_PROPOSE,
   intentGroups,
@@ -38,7 +39,7 @@ const DICTATION_NOTICES = {
  * The composer.
  *
  * @param props the idea and how to change it, the length (and the rate, for its words) and how to change it, what it is
- *   for and its format (and how to change them), whether Reloop is on, the notice above, the idea of the Ideas page it came from (and how to drop it), what to do and the
+ *   for and its format (and how to change them), whether Reloop is on, the notice above, the idea or episode it came from (and how to drop it), what to do and the
  *   box's ref (the page focuses it).
  * @returns the zone.
  */
@@ -72,7 +73,7 @@ export function IdeaComposer({
   online: boolean;
   notice: string;
   onNotice: (text: string) => void;
-  origin: { id: string; title: string } | null;
+  origin: ScriptOrigin | null;
   onDropOrigin: () => void;
   onSubmit: () => void;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
@@ -106,9 +107,11 @@ export function IdeaComposer({
       ) : null}
       {origin ? (
         <p className="mb-2 ml-1.5 flex items-center gap-1 text-[13px] leading-snug text-muted-foreground">
-          <span className="min-w-0 [overflow-wrap:anywhere]">Desde la idea «{origin.title}»</span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">
+            {origin.kind === "idea" ? `Desde la idea «${origin.title}»` : `Desde el episodio: ${origin.title}`}
+          </span>
           <IconButton
-            label="Ya no sale de esa idea"
+            label={origin.kind === "idea" ? "Ya no sale de esa idea" : "Ya no sale de ese episodio"}
             size="icon-xs"
             icon={<X className="size-3" />}
             onClick={onDropOrigin}

@@ -29,6 +29,7 @@ guion.json (lo escribe Claude). Desde la v2.5 es el guion simple de la página G
   "titulo": "3 a 6 palabras",
   "idea": "lo que contó la persona, tal cual",
   "idea_id": "el id de la idea de la página Ideas, si el pedido dice «Sale de la idea <id>» (opcional)",
+  "episodio_id": "el id del episodio de la página Series, si el pedido dice «Sale del episodio <id>» (opcional)",
   "segundos": 30,
   "intencion": "educar | inspirar | entretener | vender",
   "forma": "el formato (lista de abajo)",

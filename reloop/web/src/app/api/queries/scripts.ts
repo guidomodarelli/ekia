@@ -36,6 +36,8 @@ export interface ScriptSummary {
   creado?: number;
   /** The idea of the Ideas page it came from («Crear guion»), or "". */
   idea_id?: string;
+  /** The episode of a series it came from («Crear guion» on Series), or "". */
+  episodio_id?: string;
 }
 
 /** `GET /api/preproduction`: the scripts, newest first, and the person's speaking rate. */

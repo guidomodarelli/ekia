@@ -107,6 +107,16 @@ class ReloopServer:
             return http_error.code, json.loads(http_error.read() or b"null")
 
 
+def run_series(test, *arguments):
+    """Runs `tools/series.py` against the test's Reloop (`test.server`), with a kit of its own (as `run_ideas`)."""
+    kit = tempfile.mkdtemp(prefix="reloop-integration-kit-")
+    test.addCleanup(shutil.rmtree, kit, ignore_errors=True)
+    return subprocess.run([sys.executable, os.path.join(TOOLS_DIR, "series.py"), *arguments], capture_output=True,
+                          text=True, encoding="utf-8", errors="replace", timeout=120,
+                          env={**os.environ, "PYTHONIOENCODING": "utf-8", "EKIA_HOME": kit,
+                               "RELOOP_URL": f"http://127.0.0.1:{test.server.port}"})
+
+
 def run_ideas(test, *arguments):
     """Runs `tools/ideas.py` against the test's Reloop (`test.server`), with a kit of its own (as `run_preproduction`)."""
     kit = tempfile.mkdtemp(prefix="reloop-integration-kit-")
@@ -683,6 +693,51 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertNotEqual(refused.returncode, 0, refused.stdout)
         self.assertIn("no existe", refused.stdout + refused.stderr)
         self.assertEqual(self.server.request("GET", "/api/preproduction/scripts/20261130-150000")[0], 404)
+
+    def test_a_series_claude_saves_reaches_the_page_and_its_episodes_link_to_their_scripts(self):
+        """Series (`/series`, 08/12/2026): `series.py save` puts a series in Reloop with its episodes (ids, days from
+        `startDate`), the API the page reads gives it back, a script saved with `preproduction.py save` and `episodio_id`
+        shows in the scripts list linked to its episode, an episode that is not there stops the save, and `series.py
+        show` reads the script back."""
+        serie = {"title": "Objeciones de los clientes", "startDate": "2026-12-10",
+                 "episodes": [{"topic": "«Es caro»", "intent": "vender", "shape": "objecion"}, {"topic": "«No tengo tiempo»"}]}
+        series_file = os.path.join(self.workspace, "serie.json")
+        with open(series_file, "w", encoding="utf-8") as file:
+            json.dump(serie, file, ensure_ascii=False)
+        saved = run_series(self, "save", series_file)
+        self.assertEqual(saved.returncode, 0, saved.stdout + saved.stderr)
+        status, listed = self.server.request("GET", "/api/series")
+        self.assertEqual(status, 200, listed)
+        stored = next(one for one in listed["series"] if one["title"] == "Objeciones de los clientes")
+        self.assertEqual([(e["topic"], e["date"], e["intent"], e["shape"]) for e in stored["episodes"]],
+                         [("«Es caro»", "2026-12-10", "vender", "objecion"), ("«No tengo tiempo»", "2026-12-11", "", "")],
+                         "ERROR: la serie que guardó series.py no llegó a la página como la mandó. POR QUÉ: /series lee de "
+                         "GET /api/series. CÓMO: revisá reloop/web/src/server/routes/series.ts y tools/series.py.")
+        episode_id = stored["episodes"][1]["id"]
+
+        script = {"titulo": "No tengo tiempo", "segundos": 30, "episodio_id": episode_id,
+                  "gancho": "Si decís que no tenés tiempo, mirá esto.", "lineas": ["Una cuenta rápida.", "Hacela con tu agenda."], "cierre": "¿Y vos?"}
+        script_file = os.path.join(self.workspace, "guion-desde-episodio.json")
+        with open(script_file, "w", encoding="utf-8") as file:
+            json.dump(script, file, ensure_ascii=False)
+        script_saved = self.run_preproduction("save", script_file, "--id", "20261208-100000")
+        self.assertEqual(script_saved.returncode, 0, script_saved.stdout + script_saved.stderr)
+        _, scripts = self.server.request("GET", "/api/preproduction")
+        row = next(one for one in scripts["guiones"] if one["id"] == "20261208-100000")
+        self.assertEqual(row.get("episodio_id"), episode_id, "ERROR: el guion no recuerda de qué episodio salió. POR QUÉ: la "
+                         "página Series muestra su guion con eso. CÓMO: episodio_id en newScript y scriptSummary "
+                         "(reloop/web/src/server/storage/preproduction.ts).")
+        shown = run_series(self, "show", stored["id"])
+        self.assertEqual(shown.returncode, 0, shown.stdout + shown.stderr)
+        self.assertIn("No tengo tiempo", shown.stdout)
+
+        script["episodio_id"] = "000000000000"
+        with open(script_file, "w", encoding="utf-8") as file:
+            json.dump(script, file, ensure_ascii=False)
+        refused = self.run_preproduction("save", script_file, "--id", "20261208-110000")
+        self.assertNotEqual(refused.returncode, 0, refused.stdout)
+        self.assertIn("no existe", refused.stdout + refused.stderr)
+        self.assertEqual(self.server.request("GET", "/api/preproduction/scripts/20261208-110000")[0], 404)
 
     def test_what_a_script_is_for_its_format_and_its_request_go_from_the_tool_to_the_page(self):
         """Intention, format and request (07/12/2026): Claude saves the three with `preproduction.py save`, the server

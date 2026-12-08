@@ -20,6 +20,7 @@ import {
 } from "../http.ts";
 import { onlyOnTheComputer, requireOwner } from "../middleware.ts";
 import { startIdeaForScript } from "../storage/ideas.ts";
+import { episodeExists } from "../storage/series.ts";
 import {
   PRE_SCRIPTS,
   PRE_STYLES,
@@ -155,6 +156,17 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
     const key = keyOf(kind, id);
     const existing = await readDocument<Script & Style>(c.env, key);
     const saved = kind === "scripts" ? newScript(body, id, existing) : newStyle(body, id, existing);
+    // «Crear guion» on Series: the episode it says it comes from must be there (one kept from an earlier save is not
+    // checked again: its series may have been deleted since). Before the idea's effect: a script that is refused
+    // leaves everything as it was
+    const sentEpisode =
+      kind === "scripts" && isPlainObject(body) && typeof body.episodio_id === "string" ? body.episodio_id.trim() : "";
+    if (
+      sentEpisode &&
+      sentEpisode !== (existing as Script | null)?.episodio_id &&
+      !(await episodeExists(c.env, sentEpisode))
+    )
+      fail(404, `Ese episodio no existe en Series (¿borraste la serie?): ${sentEpisode.slice(0, 40)}`);
     // «Crear guion» on Ideas: the idea it says it comes from must be there, and a new one goes «doing» (one kept from
     // an earlier save is not checked again: the idea may have been deleted since)
     const sentIdea =
