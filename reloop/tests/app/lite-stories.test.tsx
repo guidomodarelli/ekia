@@ -158,6 +158,17 @@ const removeShareSheet = () => {
   Reflect.deleteProperty(navigator, "share");
 };
 
+/** Taps «Compartir» (if it is not prepared yet) and then the second tap, and reads the file the sheet got. */
+async function sharedFileText(user: ReturnType<typeof newUser>, sheet: { shared: File[][] }) {
+  const prepareButton = screen.queryByRole("button", { name: "Compartir el archivo de la pantalla 2" });
+  if (prepareButton) await user.click(prepareButton);
+  await user.click(
+    await screen.findByRole("button", { name: "Abrir las opciones para compartir el archivo de la pantalla 2" }),
+  );
+  await waitFor(() => expect(sheet.shared).toHaveLength(1));
+  return sheet.shared[0]![0]!.text();
+}
+
 describe("Historias in Reloop Lite", () => {
   beforeAll(async () => {
     reloop = await startFakeReloop({});
@@ -424,6 +435,68 @@ describe("Historias in Reloop Lite", () => {
         expect([file?.name, file?.type, await file?.text()]).toEqual(["foto.png", "image/png", "PNGBYTES"]);
         // the button is ready to share it again
         expect(await screen.findByRole("button", { name: "Compartir el archivo de la pantalla 2" })).toBeTruthy();
+      });
+
+      const NEW_PHOTO_ID = "c".repeat(32);
+      const SHARE_STALE =
+        "ERROR: «Compartir» mandó el archivo anterior de la pantalla después de que la compu lo cambió. POR QUÉ: la persona publica una foto que ya no es la de la historia. CÓMO: en lite/story-file-actions.tsx descartá lo preparado cuando cambia media.id y no uses una descarga que termina después.";
+
+      /** The photo of screen 2 is replaced from the computer, and the phone refreshes the story. */
+      async function replacePhotoFromTheComputer() {
+        reloop.routes[`GET /api/stories/${IDEA_ID}/files/${NEW_PHOTO_ID}`] = {
+          status: 200,
+          body: "NEWBYTES",
+          headers: { "content-type": "image/png" },
+        };
+        const current = store.get(IDEA_ID)!;
+        store.set(IDEA_ID, {
+          ...current,
+          frames: current.frames.map((one, index) =>
+            index === 1 ? { ...one, media: { id: NEW_PHOTO_ID, name: "nueva.png", type: "image/png", bytes: 8 } } : one,
+          ),
+          updatedAt: laterThan(current.updatedAt),
+        });
+        act(() => void window.dispatchEvent(new Event("visibilitychange")));
+        await waitFor(() =>
+          expect(
+            screen.getByRole("link", { name: "Guardar el archivo de la pantalla 2" }).getAttribute("href"),
+          ).toContain(NEW_PHOTO_ID),
+        );
+      }
+      async function expectNewFileShared(user: ReturnType<typeof newUser>, sheet: { shared: File[][] }) {
+        const text = await sharedFileText(user, sheet);
+        if (text !== "NEWBYTES") throw new Error(`${SHARE_STALE} (se compartió «${text}»)`);
+        return text;
+      }
+
+      it("drops what was prepared when the computer replaces the file, and shares the new one", async () => {
+        const sheet = installShareSheet();
+        const user = newUser();
+        mountAt(`/lite/h/${IDEA_ID}`);
+        await user.click(await screen.findByRole("button", { name: "Compartir el archivo de la pantalla 2" }));
+        await screen.findByRole("button", { name: "Abrir las opciones para compartir el archivo de la pantalla 2" });
+
+        await replacePhotoFromTheComputer();
+
+        expect(await expectNewFileShared(user, sheet)).toBe("NEWBYTES");
+      });
+
+      it("does not use a download that ends after the file was replaced", async () => {
+        const sheet = installShareSheet();
+        const user = newUser();
+        let release!: () => void;
+        const held = new Promise<void>((settle) => void (release = settle));
+        reloop.routes[`GET /api/stories/${IDEA_ID}/files/${PHOTO_ID}`] = async () => {
+          await held;
+          return { status: 200, body: "PNGBYTES", headers: { "content-type": "image/png" } };
+        };
+        mountAt(`/lite/h/${IDEA_ID}`);
+        await user.click(await screen.findByRole("button", { name: "Compartir el archivo de la pantalla 2" }));
+        await replacePhotoFromTheComputer();
+        release();
+        await new Promise((resolve) => setTimeout(resolve, 100));
+
+        expect(await expectNewFileShared(user, sheet)).toBe("NEWBYTES");
       });
 
       it("when the file does not come, says so and lets the person try again", async () => {

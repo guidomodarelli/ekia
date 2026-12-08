@@ -17,21 +17,24 @@ import { canShareStoryFile, fetchStoryFile, isShareDismissed } from "./story-fil
 /** Where the sharing is: nothing started, the file coming, or the file here and waiting for the second tap. */
 type ShareStep = "idle" | "preparing" | "ready";
 
+interface StoryFileActionsProps {
+  storyId: string;
+  position: number;
+  media: StoryMedia;
+}
+
 /**
- * The buttons.
+ * The buttons. What is prepared to share belongs to one file: when the screen's file is replaced (from the computer) the
+ * buttons start over, so a file that was already prepared or still coming is never the one that gets shared.
  *
  * @param props the story, the screen's place (it names the buttons) and its file.
  * @returns «Guardar» and, when the browser can, «Compartir».
  */
-export function StoryFileActions({
-  storyId,
-  position,
-  media,
-}: {
-  storyId: string;
-  position: number;
-  media: StoryMedia;
-}) {
+export function StoryFileActions(props: StoryFileActionsProps) {
+  return <StoryFileButtons key={props.media.id} {...props} />;
+}
+
+function StoryFileButtons({ storyId, position, media }: StoryFileActionsProps) {
   const api = useApi();
   const ui = useLiteUi();
   const [step, setStep] = useState<ShareStep>("idle");
