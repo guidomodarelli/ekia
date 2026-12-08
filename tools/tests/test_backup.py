@@ -21,5 +21,17 @@ class StoreIndexTests(unittest.TestCase):
                          "seguridad. CÓMO: revisá bucket_index_name en tools/backup.py contra el nombre que deja workerd.")
 
 
+class MediaKeysTests(unittest.TestCase):
+    def test_the_videos_of_the_stories_stay_out_of_a_backup_and_the_rest_of_them_go_in(self):
+        why = ("ERROR: la copia de seguridad {action} «{key}». POR QUÉ: los videos de las historias pesan hasta 100 MB "
+               "cada uno y se pueden volver a subir, como los de la Biblioteca; lo demás de las historias no se puede "
+               "rehacer. CÓMO: revisá MEDIA_PREFIXES en tools/backup.py.")
+        for key in ("v/abc1234567", "c/abc1234567", "a/abc1234567", "t/abc1234567", "stories/videos/aaaaaaaaaaaa/" + "b" * 32):
+            self.assertTrue(backup.is_media(key), why.format(action="incluye", key=key))
+        for key in ("m/abc1234567.json", "series/items/aaaaaaaaaaaa.json", "stories/items/aaaaaaaaaaaa.json",
+                    "stories/files/aaaaaaaaaaaa/" + "b" * 32, "stories/trash/aaaaaaaaaaaa.json"):
+            self.assertFalse(backup.is_media(key), why.format(action="deja afuera", key=key))
+
+
 if __name__ == "__main__":
     unittest.main()

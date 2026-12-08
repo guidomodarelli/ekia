@@ -270,7 +270,7 @@ export function IdeasPage() {
                 label="Qué ideas ver"
                 value={filter}
                 onValueChange={setFilter}
-                className="max-w-full flex-wrap"
+                fill
                 options={IDEA_FILTERS.map((option) => ({
                   value: option.value,
                   label: (

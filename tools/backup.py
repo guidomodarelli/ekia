@@ -1,7 +1,8 @@
 """Copias de seguridad de lo que no se puede volver a hacer en Reloop: comentarios, estados, guiones, tableros y carpetas.
 
 Los videos no entran (pesan GB y ya están en «3 Editados»): se copian los JSON del almacén de Reloop, todo menos
-los archivos de video, cámara, audio y miniaturas (claves v/, c/, a/ y t/). Pesan poco: se guardan las últimas 30.
+los archivos de video, cámara, audio y miniaturas (claves v/, c/, a/ y t/) y los videos de las historias
+(stories/videos/); las fotos de las historias sí entran. Pesan poco: se guardan las últimas 30.
 
   python backup.py create               Hace una copia ahora (reloop.py la hace sola una vez por día, al prender Reloop).
   python backup.py list                 Las copias que hay, de la más nueva a la más vieja.
@@ -26,7 +27,8 @@ import ff
 BACKUPS_FOLDER = "backups"   # inside reloop/
 BACKUPS_DIR = os.path.join(ff.RELOOP, BACKUPS_FOLDER)
 BUCKET = "videos"            # Reloop's store (r2_buckets in reloop/wrangler.toml)
-MEDIA_PREFIXES = ("v/", "c/", "a/", "t/")   # video, camera, audio and thumbnail: heavy and can be uploaded again
+# video, camera, audio and thumbnail of the library, and the videos of the stories' screens: heavy and can be uploaded again
+MEDIA_PREFIXES = ("v/", "c/", "a/", "t/", "stories/videos/")
 KEPT_BACKUPS = 30
 HOURS_BETWEEN_BACKUPS = 20
 NAME_FORMAT = "%Y-%m-%d_%H%M%S"
@@ -61,6 +63,11 @@ def _r2_index_path(data_dir):
     return path
 
 
+def is_media(key):
+    """True for a key of the store that is heavy media (what a backup leaves out)."""
+    return key.startswith(MEDIA_PREFIXES)
+
+
 def _read_index(data_dir):
     """The rows (key, blob, size, etag, type) of everything that is not media, read without locking Reloop."""
     path = _r2_index_path(data_dir)
@@ -69,7 +76,7 @@ def _read_index(data_dir):
         rows = connection.execute("SELECT key, blob_id, size, etag, http_metadata FROM _mf_objects").fetchall()
     entries = []
     for key, blob, size, etag, http in rows:
-        if key.startswith(MEDIA_PREFIXES) or not blob:
+        if is_media(key) or not blob:
             continue
         try:
             content_type = json.loads(http or "{}").get("contentType") or "application/json"

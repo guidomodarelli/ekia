@@ -24,6 +24,8 @@ export interface TestRequest {
   json?: unknown;
   body?: BodyInit;
   headers?: Record<string, string>;
+  /** `"half"` for a body that is a stream (what a page sends a big file as). */
+  duplex?: "half";
 }
 
 /** The part of the R2 binding the tests read and write directly (what Claude's scripts write straight to R2). */
@@ -88,7 +90,12 @@ export async function startTestServer(vars: Record<string, string> = { LOCAL_MOD
       if (!headers.has("content-type")) headers.set("content-type", "application/json");
     }
     const url = pathAndQuery.startsWith("http") ? pathAndQuery : LOCAL_ORIGIN + pathAndQuery;
-    const answer = await harness.fetch(url, { method, headers, ...(body === undefined ? {} : { body }) } as never);
+    const answer = await harness.fetch(url, {
+      method,
+      headers,
+      ...(body === undefined ? {} : { body }),
+      ...(init.duplex ? { duplex: init.duplex } : {}),
+    } as never);
     return answer as unknown as Response;
   }
 

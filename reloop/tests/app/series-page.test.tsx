@@ -344,7 +344,7 @@ describe("the series page", () => {
       await waitFor(() =>
         expect(
           patchesOf(reloop),
-          "ERROR: el guardado de la serie no salió. POR QUÉ: sin él no hay nada que esperar y el test no prueba el cruce. CÓMO: revisá el alta o la corrección en web/src/app/routes/series/series-section.tsx y use-series-editor.ts.",
+          "ERROR: el guardado de la serie no salió. POR QUÉ: sin él no hay nada que esperar y el test no prueba el cruce. CÓMO: revisá el alta o la corrección en web/src/app/routes/series/series-section.tsx y web/src/app/lib/use-versioned-editor.ts.",
         ).toHaveLength(1),
       );
       const added = episodeRows("Objeciones de los clientes")[3]!;
@@ -385,7 +385,7 @@ describe("the series page", () => {
       await waitFor(() =>
         expect(
           patchesOf(reloop),
-          "ERROR: el guardado de la serie no salió. POR QUÉ: sin él no hay nada que esperar y el test no prueba el cruce. CÓMO: revisá el alta o la corrección en web/src/app/routes/series/series-section.tsx y use-series-editor.ts.",
+          "ERROR: el guardado de la serie no salió. POR QUÉ: sin él no hay nada que esperar y el test no prueba el cruce. CÓMO: revisá el alta o la corrección en web/src/app/routes/series/series-section.tsx y web/src/app/lib/use-versioned-editor.ts.",
         ).toHaveLength(1),
       );
       await user.click(within(row).getByRole("link", { name: "Crear guion" }));
@@ -510,7 +510,7 @@ describe("the series page", () => {
       await waitFor(() =>
         expect(
           patchesOf(reloop),
-          "ERROR: el guardado de la serie no salió. POR QUÉ: sin él no hay nada que esperar y el test no prueba el cruce. CÓMO: revisá el alta o la corrección en web/src/app/routes/series/series-section.tsx y use-series-editor.ts.",
+          "ERROR: el guardado de la serie no salió. POR QUÉ: sin él no hay nada que esperar y el test no prueba el cruce. CÓMO: revisá el alta o la corrección en web/src/app/routes/series/series-section.tsx y web/src/app/lib/use-versioned-editor.ts.",
         ).toHaveLength(1),
       );
       await user.click(
@@ -521,7 +521,7 @@ describe("the series page", () => {
       await waitFor(() =>
         expect(
           screen.queryByText(/No se pudo guardar: .*«topic» es obligatorio/),
-          "ERROR: no se ve el motivo del guardado rechazado. POR QUÉ: la persona se queda en la página sin saber qué pasó. CÓMO: el hook web/src/app/routes/series/use-series-editor.ts avisa con notify.error en showWhatReloopHas.",
+          "ERROR: no se ve el motivo del guardado rechazado. POR QUÉ: la persona se queda en la página sin saber qué pasó. CÓMO: el hook web/src/app/lib/use-versioned-editor.ts avisa con notify.error en showWhatReloopHas.",
         ).toBeTruthy(),
       );
       await new Promise((wait) => setTimeout(wait, 150));
@@ -981,7 +981,7 @@ describe("the series page", () => {
       await waitFor(() =>
         expect(
           screen.queryByText(/No se pudo guardar: .*«topic» es obligatorio/),
-          "ERROR: no se ve el motivo del guardado rechazado. POR QUÉ: la persona no sabe por qué no se borró. CÓMO: use-series-editor.ts avisa en showWhatReloopHas.",
+          "ERROR: no se ve el motivo del guardado rechazado. POR QUÉ: la persona no sabe por qué no se borró. CÓMO: web/src/app/lib/use-versioned-editor.ts avisa en showWhatReloopHas.",
         ).toBeTruthy(),
       );
       await new Promise((wait) => setTimeout(wait, 150));
@@ -1182,13 +1182,13 @@ describe("the series page", () => {
       await waitFor(() =>
         expect(
           topicOf(episodeRows("Objeciones de los clientes")[0]!),
-          "ERROR: la pantalla no quedó con la serie de Claude. POR QUÉ: la persona seguiría editando una versión que ya no existe. CÓMO: showWhatReloopHas (web/src/app/routes/series/use-series-editor.ts) adopta la versión traída.",
+          "ERROR: la pantalla no quedó con la serie de Claude. POR QUÉ: la persona seguiría editando una versión que ya no existe. CÓMO: showWhatReloopHas (web/src/app/lib/use-versioned-editor.ts) adopta la versión traída.",
         ).toBe("«Lo de Claude»"),
       );
       await new Promise((resolve) => setTimeout(resolve, 150));
       expect(
         patchesOf(reloop),
-        "ERROR: un cambio hecho mientras se traía la versión de Claude salió con la base nueva. POR QUÉ: pisa lo que guardó Claude sin dar el conflicto. CÓMO: en web/src/app/routes/series/use-series-editor.ts, showWhatReloopHas tiene que avanzar epoch también al terminar la recuperación, para descartar lo hecho durante ella.",
+        "ERROR: un cambio hecho mientras se traía la versión de Claude salió con la base nueva. POR QUÉ: pisa lo que guardó Claude sin dar el conflicto. CÓMO: en web/src/app/lib/use-versioned-editor.ts, showWhatReloopHas tiene que avanzar epoch también al terminar la recuperación, para descartar lo hecho durante ella.",
       ).toHaveLength(1);
       expect(store.get(OBJECTIONS_ID)!.episodes).toHaveLength(3);
       expect(episodeRows("Objeciones de los clientes")).toHaveLength(3);
@@ -1224,7 +1224,7 @@ describe("the series page", () => {
       await waitFor(() =>
         expect(
           screen.queryByText(/Tu texto sin guardar se descartó/),
-          "ERROR: la persona no se entera de que su texto sin guardar se descartó. POR QUÉ: escribió y desapareció sin explicación. CÓMO: adopt en showWhatReloopHas (web/src/app/routes/series/use-series-editor.ts) avisa si había un texto escribiéndose.",
+          "ERROR: la persona no se entera de que su texto sin guardar se descartó. POR QUÉ: escribió y desapareció sin explicación. CÓMO: adopt en showWhatReloopHas (web/src/app/lib/use-versioned-editor.ts) avisa si había un texto escribiéndose.",
         ).toBeTruthy(),
       );
       fireEvent.blur(title);
@@ -1256,7 +1256,7 @@ describe("the series page", () => {
       await new Promise((resolve) => setTimeout(resolve, 150));
       expect(
         screen.queryByText(/Tu texto sin guardar se descartó/),
-        "ERROR: el aviso dice que se descartó un texto sin guardar y no había ninguno. POR QUÉ: le dice a la persona algo que no pasó. CÓMO: showWhatReloopHas (web/src/app/routes/series/use-series-editor.ts) tiene que comparar el contenido (título, descripción y episodios) de lo que se ve con lo enviado, no los objetos.",
+        "ERROR: el aviso dice que se descartó un texto sin guardar y no había ninguno. POR QUÉ: le dice a la persona algo que no pasó. CÓMO: showWhatReloopHas (web/src/app/lib/use-versioned-editor.ts) tiene que comparar el contenido (título, descripción y episodios) de lo que se ve con lo enviado, no los objetos.",
       ).toBeNull();
     });
 
@@ -1289,14 +1289,14 @@ describe("the series page", () => {
       await waitFor(() =>
         expect(
           screen.queryAllByText(/Lo que cambiaste después tampoco se guardó/).length,
-          "ERROR: no hay exactamente un aviso por rechazo cuando se descartan varios cambios. POR QUÉ: se apilan avisos iguales o la persona no se entera de que sus cambios no se guardaron. CÓMO: en web/src/app/routes/series/use-series-editor.ts avisá una vez por rechazo (una marca que se reinicia en cada rechazo) con un texto que valga para 409 y 400.",
+          "ERROR: no hay exactamente un aviso por rechazo cuando se descartan varios cambios. POR QUÉ: se apilan avisos iguales o la persona no se entera de que sus cambios no se guardaron. CÓMO: en web/src/app/lib/use-versioned-editor.ts avisá una vez por rechazo (una marca que se reinicia en cada rechazo) con un texto que valga para 409 y 400.",
         ).toBe(1),
       );
       await new Promise((resolve) => setTimeout(resolve, 150));
       expect(screen.queryAllByText(/Lo que cambiaste después tampoco se guardó/)).toHaveLength(1);
       expect(
         screen.queryByText(/cambió mientras tanto/),
-        "ERROR: el aviso dice que la serie cambió mientras tanto en un rechazo que no fue un 409. POR QUÉ: es falso. CÓMO: usá un texto que valga para cualquier rechazo (web/src/app/routes/series/use-series-editor.ts).",
+        "ERROR: el aviso dice que la serie cambió mientras tanto en un rechazo que no fue un 409. POR QUÉ: es falso. CÓMO: usá un texto que valga para cualquier rechazo (web/src/app/lib/use-versioned-editor.ts).",
       ).toBeNull();
     });
 
@@ -1318,7 +1318,7 @@ describe("the series page", () => {
       await waitFor(() =>
         expect(
           screen.queryByText(/No se pudo traer la versión de ahora: .*Falla de prueba/),
-          "ERROR: no se ve que no se pudo traer la versión de ahora. POR QUÉ: la persona cree que su cambio quedó guardado. CÓMO: showWhatReloopHas (web/src/app/routes/series/use-series-editor.ts) avisa con notify.error.",
+          "ERROR: no se ve que no se pudo traer la versión de ahora. POR QUÉ: la persona cree que su cambio quedó guardado. CÓMO: showWhatReloopHas (web/src/app/lib/use-versioned-editor.ts) avisa con notify.error.",
         ).toBeTruthy(),
       );
       await waitFor(() =>

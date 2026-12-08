@@ -13,6 +13,7 @@
     { "path": "/v/$id", "title": "Video" },
     { "path": "/preproduction", "title": "Guiones" },
     { "path": "/ideas", "title": "Ideas" },
-    { "path": "/series", "title": "Series" }
+    { "path": "/series", "title": "Series" },
+    { "path": "/stories", "title": "Historias" }
   ]
 }
