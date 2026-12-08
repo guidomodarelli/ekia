@@ -1,0 +1,64 @@
+# Instalar el kit en Linux
+
+```bash
+git clone git@github.com:guidomodarelli/ekia.git
+python3 ekia/tools/install.py
+```
+
+Cloná el repo donde quieras: el instalador deja `~/ekia` apuntando ahí. Tarda entre uno y varios minutos, según tu internet (baja unos 900 MB y ocupa unos 2,5 GB).
+
+Al terminar, prendé Reloop:
+
+```bash
+~/ekia/python/bin/python ~/ekia/tools/reloop.py open
+```
+
+Para otros sistemas, seguí los pasos a mano de [README.md](README.md#-en-una-compu-nueva).
+
+## Antes de empezar
+
+- Linux x86_64. No hace falta ser administrador.
+- `git` y `python3` 3.12 o más nuevo.
+- Tu clave SSH cargada en GitHub: `ekia` y `slate` son repos privados.
+- `bsdtar` o `cabextract`, para sacar la fuente Arial Black de su paquete. Arch ya trae `bsdtar`; en Debian y Ubuntu, `sudo apt install cabextract`.
+
+## Comandos
+
+| Comando | Qué hace |
+|---|---|
+| `python3 tools/install.py` | Instala lo que falta y prueba que ande. Lo que ya está bien no se toca |
+| `python3 tools/install.py --check` | Dice qué falta, sin cambiar nada. Sale con 1 si falta algo |
+| `python3 tools/install.py --folder "<carpeta>"` | Usa otra carpeta de trabajo |
+
+Si se corta (internet, Ctrl+C), corré el mismo comando: sigue desde el paso que faltaba.
+
+## Qué instala y dónde
+
+| Qué | Dónde |
+|---|---|
+| El enlace al kit. La carpeta de trabajo lo busca solo ahí | `~/ekia` |
+| uv, Python y sus paquetes, Node, Bun, ffmpeg y ffprobe | `uv/`, `python/`, `node/`, `bun/` y `bin/`, dentro del kit. uv guarda el Python base en `~/.local/share/uv` |
+| El modelo de transcripción | `model/`, dentro del kit |
+| Las dependencias de Reloop | `reloop/node_modules/` |
+| La carpeta de trabajo (repo `slate`), con `1 Referencias`, `2 Crudos` y `3 Editados` | `Editar con IA`, en tus documentos. Queda registrada en `.instalado`, dentro del kit |
+| El modelo que limpia la voz al cortar | `~/.slate/models/` |
+| La fuente Arial Black, que usa el estilo `kinetic` | `~/.local/share/fonts/` |
+
+Las versiones salen de `.python-version`, `reloop/package.json` y `tools/requirements.lock`. Lo que el instalador baja directo se compara con su sha256 antes de usarse. Si cambiás la versión de Node o de Bun, sumá su sha256 en `tools/install.py`: un test te lo pide.
+
+## Lo que tenés que hacer vos
+
+- **Copiar las skills del kit** (`editar-reels`, `feedback-reloop`, `ayuda` y las demás que nombra el instalador). No están en ningún repo: copiá sus carpetas desde `~/.claude/skills` de la compu donde ya usás el kit a la misma carpeta de esta. Después, desde la carpeta de trabajo, corré `~/ekia/python/bin/python skill-rules/link_skill_rules.py` para conectarlas con sus reglas.
+- **Traer tus videos y los datos de Reloop**, si los querés acá: `2 Crudos`, `3 Editados` y `reloop/data` no van a git.
+- **Prender Claude atento**, si lo usás. El instalador no lo activa, porque abre Claude solo y gasta de tu plan: `~/ekia/python/bin/python ~/ekia/tools/watcher.py install --kit --folder "<carpeta de trabajo>"`.
+
+## Si algo falla
+
+| Mensaje | Qué pasa y qué hacer |
+|---|---|
+| `~/ekia ya existe…` | Hay otra carpeta u otro enlace en ese lugar y el instalador no lo toca. Movelo si no lo usás |
+| `… ya existe y no es la carpeta de trabajo del kit` | Elegí otra con `--folder` |
+| `no pude clonar la carpeta de trabajo` | GitHub no aceptó tu clave, o la clave pide contraseña. Probá con `ssh -T git@github.com`, o cloná `slate` a mano con el comando que muestra el error |
+| `… no es el archivo esperado: su sha256…` | La descarga vino cambiada y no se instaló. Si se repite, el archivo cambió en su origen: revisalo antes de actualizar el sha256 |
+| `el que hay une clips de 60 cuadros por segundo a 25/1` | Ese ffmpeg pierde cuadros al unir clips, sin avisar (pasa con el 7.0.2 que trae `imageio-ffmpeg`). Corré el instalador: lo reemplaza por el 8.0.1 |
+| `lo instalé y sigue sin andar en esta compu` | El programa se bajó bien pero no corre en este sistema, por ejemplo en uno sin glibc (Alpine) |

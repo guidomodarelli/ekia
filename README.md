@@ -156,7 +156,23 @@ cd reloop && bun lint && bun check && bun run fmt:check && bun run test
 
 ## 💻 En una compu nueva
 
-1. 📦 Instalá la base del kit: Python, Node, Bun, ffmpeg y los modelos en `~/ekia`. Bun es el zip oficial de la [versión 1.4.5](https://github.com/oven-sh/bun/releases/tag/bun-v1.4.5) para tu sistema: su ejecutable va en `~/ekia/bun/bun.exe` (Windows) o `~/ekia/bun/bin/bun` (Mac y Linux).
+### 🐧 En Linux, con un comando
+
+```bash
+git clone git@github.com:guidomodarelli/ekia.git
+python3 ekia/tools/install.py
+```
+
+Instala lo que falta, arma la carpeta de trabajo y prueba que todo ande. Si se corta, corré lo mismo y sigue desde ahí. Con `--check` solo dice qué falta. Los requisitos, qué instala y qué hacer si algo falla están en [INSTALL.md](INSTALL.md).
+
+### 🪟 En Windows y Mac, a mano
+
+1. 📦 Instalá la base del kit en `~/ekia`:
+   - **Python**, en `python/`: la versión de `.python-version`, con los paquetes de `tools/requirements.txt` y `tools/requirements.lock` para fijar las versiones (`uv pip install -r tools/requirements.txt -c tools/requirements.lock`). El lock se generó en Windows: en Mac no uses `uv pip sync`, porque trae paquetes que ahí no existen.
+   - **Node**, en `node/`: la versión de `engines` en `reloop/package.json`.
+   - **Bun**: el zip oficial de la [versión 1.4.5](https://github.com/oven-sh/bun/releases/tag/bun-v1.4.5) para tu sistema. Su ejecutable va en `bun/bun.exe` (Windows) o `bun/bin/bun` (Mac).
+   - **ffmpeg y ffprobe**, en `bin/`: el 8.0.1 que baja `static-ffmpeg`. En Linux, el 7.0.2 de `imageio-ffmpeg` une los clips de 60 cuadros por segundo a 25, sin avisar.
+   - **El modelo de transcripción**, en `model/`: [`sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8`](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models), descomprimido.
 2. ⬇️ Traé este repo encima:
 
    ```bash
@@ -167,8 +183,9 @@ cd reloop && bun lint && bun check && bun run fmt:check && bun run test
    git reset --hard origin/main
    ```
 
-3. 🧩 Instalá las dependencias de Reloop (wrangler, Vite, Vitest y oxlint) con el Bun del kit: `cd reloop` y `../bun/bun.exe install --frozen-lockfile` (en Mac y Linux, `../bun/bin/bun install --frozen-lockfile`). Hace falta también después de traer una versión que cambie `reloop/package.json` o `reloop/bun.lock`.
-4. 🚀 Prendelo: `python tools/reloop.py open` (lo compila solo antes de prenderlo).
+3. 🧩 Instalá las dependencias de Reloop (wrangler, Vite, Vitest y oxlint) con el Bun del kit: `cd reloop` y `../bun/bun.exe install --frozen-lockfile` (en Mac, `../bun/bin/bun install --frozen-lockfile`). Hace falta también después de traer una versión que cambie `reloop/package.json` o `reloop/bun.lock`.
+4. 📁 Cloná la carpeta de trabajo (`slate`) en `Documents/Editar con IA` y anotala en `~/ekia/.instalado` con una línea `kit=<ruta completa>`.
+5. 🚀 Prendelo: `python tools/reloop.py open` (lo compila solo antes de prenderlo).
 
 > [!TIP]
 > 🎉 Listo: Reloop abre en `http://127.0.0.1:8795` y la copia de seguridad del día se hace sola.

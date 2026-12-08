@@ -94,6 +94,8 @@ KIT_SKILLS = {"reel": ("Reel", "editar-reels"), "intro-podcast": ("Intro de podc
               "ugly-ads": ("Anuncio ugly ads", "ugly-ads"), "ecommerce": ("Anuncio de e-commerce", "anuncios-ecommerce"),
               "escala": ("Contenido a escala", "contenido-a-escala"), "historias": ("Carrusel o historias", "carruseles-e-historias"),
               "otro": ("Otro", None)}
+# Every skill folder of the kit: those and the ones that are not about a kind of video.
+KIT_SKILL_FOLDERS = (*(folder for _, folder in KIT_SKILLS.values() if folder), "feedback-reloop", "ayuda", "preproduccion")
 # The skills the person created and added to Reloop: value (= their skill's folder) → name. Lives in «data», next to
 # their videos: kit updates do not touch it. Reloop gets a copy every time it starts or the list changes.
 MY_SKILLS_FILE = os.path.join(ff.RELOOP_DATA, "custom-skills.json")
@@ -398,11 +400,10 @@ def skill_md(skill_folder):
 
 def created_skills():
     """The skills on this computer that are not the kit's (candidates to add to Reloop)."""
-    kit_skill_folders = {c for _, c in KIT_SKILLS.values() if c} | {"feedback-reloop", "ayuda", "preproduccion"}
     found = []
     for root in (SKILLS_DIR, os.path.join(work_folder(), ".claude", "skills")):
         try:
-            found += [d for d in sorted(os.listdir(root)) if d not in kit_skill_folders and os.path.isfile(os.path.join(root, d, "SKILL.md"))]
+            found += [d for d in sorted(os.listdir(root)) if d not in KIT_SKILL_FOLDERS and os.path.isfile(os.path.join(root, d, "SKILL.md"))]
         except OSError:
             pass
     return list(dict.fromkeys(found))
