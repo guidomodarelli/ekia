@@ -3,8 +3,8 @@
  * checks of what Claude and the page send. Texts keep only `<em>` (and `<br>` on the slides); the rest is escaped.
  */
 import { isPlainObject } from "../http.ts";
-import { recordingPlanOf, type RecordingPlan } from "./recording-plan.ts";
-import { resourcesOf, type ShareResources } from "./script-resources.ts";
+import { recordingPlanOf, type RecordingPlan, type RecordingPlanEdit } from "./recording-plan.ts";
+import { resourcesOf, type ResourcesEdit, type ShareResources } from "./script-resources.ts";
 import { SCRIPT_INTENTS, SCRIPT_REQUEST_TYPES, SCRIPT_SHAPES } from "./script-intent.ts";
 import {
   MAX_SHOTS,
@@ -128,8 +128,8 @@ export interface ScriptEdit {
   intencion?: string;
   forma?: string;
   pedido?: Partial<ScriptRequest>;
-  para_grabar?: Partial<RecordingPlan>;
-  recursos?: Partial<ShareResources>;
+  para_grabar?: RecordingPlanEdit;
+  recursos?: ResourcesEdit;
   /** The `editado` the page had: if the script changed after it, the answer is a 409 with the current one. */
   editado_base?: number | undefined;
 }

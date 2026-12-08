@@ -26,6 +26,9 @@ export interface RecordingPlan {
   orden: string[];
 }
 
+/** What a save sends of «Para grabar» (each field optional: what is absent stays as it was). */
+export type RecordingPlanEdit = { [Field in keyof RecordingPlan]?: RecordingPlan[Field] | null };
+
 /** A script with nothing in «Para grabar» (what one saved before it has). */
 export const EMPTY_RECORDING_PLAN: RecordingPlan = { gancho: null, porque: "", preparar: [], orden: [] };
 

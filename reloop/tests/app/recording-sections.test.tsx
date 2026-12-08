@@ -1,0 +1,328 @@
+/**
+ * «Para grabar» and «Recursos para compartir» of the open script, mounted for real in jsdom against a server that answers
+ * like Reloop: a script saved before them opens without an error, the plan is corrected in place and saves with the
+ * version it had, the resources show only when the video promises something (with the warning while no file is there),
+ * files are seen, downloaded, uploaded and removed, and the message and the question are copied. No mocks.
+ */
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createMemoryHistory } from "@tanstack/react-router";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { createApiClient } from "../../web/src/app/api/api-client.ts";
+import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
+import { createAppRouter } from "../../web/src/app/router.tsx";
+import { startFakeReloop, type FakeReloop, type FakeRoutes } from "./fake-reloop.ts";
+
+const SCRIPT_ID = "20261208-100000";
+const FILE_ID = "a".repeat(32);
+const OTHER_FILE_ID = "b".repeat(32);
+
+const OLD_SCRIPT = {
+  id: SCRIPT_ID,
+  titulo: "Un guion de antes",
+  idea: "Idea",
+  ganchos: [{ dice: "Primer gancho del guion." }],
+  elegido: 0,
+  variantes: [{ dice: "Segundo gancho." }],
+  partes: [{ texto: "Una línea." }],
+  cierre: "¿Y vos?",
+  segundos: 30,
+  estado: "por grabar",
+  editado: 100,
+};
+
+const GUIDE_FILE = { id: FILE_ID, nombre: "guia.pdf", tipo: "application/pdf", bytes: 340 * 1024 };
+const PICTURE_FILE = { id: OTHER_FILE_ID, nombre: "plantilla.png", tipo: "image/png", bytes: 1200 };
+
+const PLANNED_SCRIPT = {
+  ...OLD_SCRIPT,
+  para_grabar: { gancho: 2, porque: "Es el más directo.", preparar: ["Camisa lisa"], orden: ["Primero el cierre"] },
+};
+
+const PROMISING_SCRIPT = {
+  ...OLD_SCRIPT,
+  pedido: { tipo: "comenta", palabra: "GUIA", que: "la guía en PDF" },
+};
+
+const SHARING_SCRIPT = {
+  ...PROMISING_SCRIPT,
+  recursos: { archivos: [GUIDE_FILE], mensaje: "Acá está la guía.", pregunta: "¿Qué te pareció?" },
+};
+
+let copied: string[] = [];
+let reloop: FakeReloop;
+let routes: FakeRoutes;
+let served: object;
+
+function baseRoutes(): FakeRoutes {
+  return {
+    "GET /api/videos": { status: 200, body: [] },
+    "GET /api/folders": { status: 200, body: [] },
+    "GET /api/storage": { status: 200, body: { bytes: 0, limit: 10 * 1024 ** 3 } },
+    "GET /api/watch": { status: 200, body: { enabled: false, videos: {} } },
+    "GET /api/scale": { status: 200, body: [] },
+    "GET /api/preproduction": { status: 200, body: { guiones: [], ritmo: { valor: 2 }, ritmoPorDefecto: 2.7 } },
+    [`GET /api/preproduction/scripts/${SCRIPT_ID}`]: () => ({ status: 200, body: served }),
+    [`POST /api/preproduction/scripts/${SCRIPT_ID}`]: (request) => {
+      served = { ...served, ...(request.json as object), editado: Number((served as { editado: number }).editado) + 1 };
+      return { status: 200, body: served };
+    },
+  };
+}
+
+function openScript(script: object): void {
+  served = script;
+  const router = createAppRouter({
+    history: createMemoryHistory({ initialEntries: [`/preproduction#/g/${SCRIPT_ID}`] }),
+  });
+  render(<ReloopApp router={router} api={createApiClient({ baseUrl: reloop.baseUrl })} />);
+}
+
+const savesOf = (): Record<string, unknown>[] =>
+  reloop.requests
+    .filter((request) => request.method === "POST" && request.path === `/api/preproduction/scripts/${SCRIPT_ID}`)
+    .map((request) => request.json as Record<string, unknown>);
+
+function userWithClipboard() {
+  const user = userEvent.setup();
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText: async (text: string) => void copied.push(text) },
+  });
+  return user;
+}
+
+describe("«Para grabar» y «Recursos para compartir»", () => {
+  beforeAll(async () => {
+    routes = baseRoutes();
+    reloop = await startFakeReloop(routes);
+  });
+  beforeEach(() => {
+    for (const key of Object.keys(routes)) delete routes[key];
+    Object.assign(routes, baseRoutes());
+    reloop.requests.length = 0;
+    copied = [];
+    localStorage.clear();
+    localStorage.setItem("auth_token", "local");
+  });
+  afterEach(() => cleanup());
+  afterAll(async () => {
+    await reloop.stop();
+  });
+
+  describe("a script saved before them", () => {
+    it("opens with one quiet line to complete «Para grabar» and no resources, nothing that looks like an error", async () => {
+      openScript(OLD_SCRIPT);
+      const section = (await screen.findByRole("region", { name: "Para grabar" })) as HTMLElement;
+      expect(within(section).getByText(/Todavía sin completar/)).toBeTruthy();
+      expect(within(section).queryByRole("textbox")).toBeNull();
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.queryByRole("region", { name: "Recursos para compartir" })).toBeNull();
+    });
+
+    it("«Completar» opens the fields to write it by hand and saves what is written with the version it had", async () => {
+      const user = userWithClipboard();
+      openScript(OLD_SCRIPT);
+      await user.click(await screen.findByRole("button", { name: "Completar" }));
+      await user.click(screen.getByRole("button", { name: "+ Sumar algo" }));
+      await user.type(screen.getByRole("textbox", { name: "cosa para preparar 1" }), "Hoja impresa");
+      fireEvent.blur(screen.getByRole("textbox", { name: "cosa para preparar 1" }));
+      await waitFor(() => expect(savesOf()).toHaveLength(1));
+      expect(savesOf()[0]).toEqual({
+        para_grabar: { gancho: null, porque: "", preparar: ["Hoja impresa"], orden: [] },
+        editado_base: 100,
+      });
+    });
+
+    it("«Que lo complete Claude» copies the request with the script's id and how to save it", async () => {
+      const user = userWithClipboard();
+      openScript(OLD_SCRIPT);
+      await user.click(await screen.findByRole("button", { name: "Que lo complete Claude" }));
+      await waitFor(() => expect(copied).toHaveLength(1));
+      expect(copied[0]).toContain(SCRIPT_ID);
+      expect(copied[0]).toContain(`preproduction.py recording ${SCRIPT_ID}`);
+    });
+  });
+
+  describe("«Para grabar»", () => {
+    it("shows the recommended hook with the number the page gives it, why, and the two lists", async () => {
+      openScript(PLANNED_SCRIPT);
+      const section = (await screen.findByRole("region", { name: "Para grabar" })) as HTMLElement;
+      expect(within(section).getByRole("combobox", { name: "Gancho que recomendamos" }).textContent).toContain(
+        "G2 · Segundo gancho.",
+      );
+      expect((within(section).getByRole("textbox", { name: "Por qué ese gancho" }) as HTMLTextAreaElement).value).toBe(
+        "Es el más directo.",
+      );
+      expect(
+        (within(section).getByRole("textbox", { name: "cosa para preparar 1" }) as HTMLTextAreaElement).value,
+      ).toBe("Camisa lisa");
+      expect((within(section).getByRole("textbox", { name: "paso para grabar 1" }) as HTMLTextAreaElement).value).toBe(
+        "Primero el cierre",
+      );
+    });
+
+    it("saves a removed item right away, sending the whole list", async () => {
+      const user = userWithClipboard();
+      openScript(PLANNED_SCRIPT);
+      await user.click(await screen.findByRole("button", { name: "Quitar paso para grabar 1" }));
+      await waitFor(() => expect(savesOf()).toHaveLength(1));
+      expect(savesOf()[0]).toEqual({
+        para_grabar: { gancho: 2, porque: "Es el más directo.", preparar: ["Camisa lisa"], orden: [] },
+        editado_base: 100,
+      });
+    });
+
+    it("saves the reason after a pause or on leaving the box, once", async () => {
+      openScript(PLANNED_SCRIPT);
+      const reason = await screen.findByRole("textbox", { name: "Por qué ese gancho" });
+      fireEvent.change(reason, { target: { value: "Porque abre con la promesa." } });
+      fireEvent.blur(reason);
+      await waitFor(() => expect(savesOf()).toHaveLength(1));
+      expect(savesOf()[0]).toMatchObject({ para_grabar: { porque: "Porque abre con la promesa." } });
+      fireEvent.blur(reason);
+      expect(savesOf()).toHaveLength(1);
+    });
+  });
+
+  describe("«Recursos para compartir»", () => {
+    it("a video that asks to comment a word shows its section with the word from the request and a warning while no file is there", async () => {
+      openScript(PROMISING_SCRIPT);
+      const section = (await screen.findByRole("region", { name: "Recursos para compartir" })) as HTMLElement;
+      expect(within(section).getByText("GUIA")).toBeTruthy();
+      expect(within(section).getByText("Falta hacer el recurso antes de publicar")).toBeTruthy();
+      expect(within(section).getByText("la guía en PDF")).toBeTruthy();
+    });
+
+    it("a video that promises nothing and has nothing loaded does not show the section", async () => {
+      openScript({ ...OLD_SCRIPT, pedido: { tipo: "guardar", palabra: "", que: "" } });
+      await screen.findByRole("region", { name: "Para grabar" });
+      expect(screen.queryByRole("region", { name: "Recursos para compartir" })).toBeNull();
+    });
+
+    it("something already loaded keeps the section even if the request no longer promises", async () => {
+      openScript({ ...SHARING_SCRIPT, pedido: { tipo: "guardar", palabra: "", que: "" } });
+      expect(await screen.findByRole("region", { name: "Recursos para compartir" })).toBeTruthy();
+    });
+
+    it("lists each file with its size and where to see it and to download it, with no warning", async () => {
+      openScript({ ...SHARING_SCRIPT, recursos: { ...SHARING_SCRIPT.recursos, archivos: [GUIDE_FILE, PICTURE_FILE] } });
+      const section = (await screen.findByRole("region", { name: "Recursos para compartir" })) as HTMLElement;
+      expect(within(section).queryByText("Falta hacer el recurso antes de publicar")).toBeNull();
+      const files = within(within(section).getByRole("list", { name: "Archivos para compartir" })).getAllByRole(
+        "listitem",
+      );
+      expect(files).toHaveLength(2);
+      expect(within(files[0]!).getByText("PDF · 340 KB")).toBeTruthy();
+      expect(within(files[0]!).getByRole("link", { name: "Ver" }).getAttribute("href")).toBe(
+        `/api/preproduction/scripts/${SCRIPT_ID}/files/${FILE_ID}`,
+      );
+      const download = within(files[0]!).getByRole("link", { name: "Descargar" });
+      expect(download.getAttribute("href")).toBe(`/api/preproduction/scripts/${SCRIPT_ID}/files/${FILE_ID}?download=1`);
+      expect(download.getAttribute("download")).toBe("guia.pdf");
+      expect(within(files[1]!).getByText("Imagen PNG · 1 KB")).toBeTruthy();
+    });
+
+    it("copies the message and the question as written", async () => {
+      const user = userWithClipboard();
+      openScript(SHARING_SCRIPT);
+      await user.click(await screen.findByRole("button", { name: "Copiar mensaje" }));
+      await user.click(screen.getByRole("button", { name: "Copiar pregunta" }));
+      await waitFor(() => expect(copied).toEqual(["Acá está la guía.", "¿Qué te pareció?"]));
+    });
+
+    it("has nothing to copy until something is written", async () => {
+      openScript(PROMISING_SCRIPT);
+      const copy = await screen.findByRole("button", { name: "Copiar mensaje" });
+      expect((copy as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it("saves the message with its version when the box is left", async () => {
+      openScript(SHARING_SCRIPT);
+      const message = await screen.findByRole("textbox", { name: "Mensaje para mandar con los archivos" });
+      fireEvent.change(message, { target: { value: "Acá tenés la guía." } });
+      fireEvent.blur(message);
+      await waitFor(() => expect(savesOf()).toHaveLength(1));
+      expect(savesOf()[0]).toEqual({
+        recursos: { mensaje: "Acá tenés la guía.", pregunta: "¿Qué te pareció?" },
+        editado_base: 100,
+      });
+    });
+
+    it("uploads a picked file, lists it in the script and shows it", async () => {
+      routes[`POST /api/preproduction/scripts/${SCRIPT_ID}/files`] = { status: 200, body: GUIDE_FILE };
+      const user = userWithClipboard();
+      openScript(PROMISING_SCRIPT);
+      const picker = await screen.findByLabelText(/Sumar un archivo/);
+      await user.upload(picker, new File(["%PDF-1.4 test"], "guia.pdf", { type: "application/pdf" }));
+
+      await waitFor(() => expect(savesOf()).toHaveLength(1));
+      expect(savesOf()[0]).toEqual({
+        recursos: { archivos: [{ id: FILE_ID, nombre: "guia.pdf" }] },
+        editado_base: 100,
+      });
+      const upload = reloop.requests.find((request) => request.path.includes("/files"));
+      expect(upload?.path).toBe(`/api/preproduction/scripts/${SCRIPT_ID}/files?name=guia.pdf`);
+      expect(upload?.body).toBe("%PDF-1.4 test");
+      expect(await screen.findByText("PDF · 340 KB")).toBeTruthy();
+      expect(screen.queryByText("Falta hacer el recurso antes de publicar")).toBeNull();
+    });
+
+    it("says why a file that cannot be shared was not sent, without uploading it", async () => {
+      const user = userWithClipboard();
+      openScript(PROMISING_SCRIPT);
+      const picker = await screen.findByLabelText(/Sumar un archivo/);
+      fireEvent.change(picker, {
+        target: { files: [new File(["x"], "programa.exe", { type: "application/x-msdownload" })] },
+      });
+      expect(await screen.findByText(/«programa.exe» no se puede compartir/)).toBeTruthy();
+      expect(reloop.requests.some((request) => request.path.includes("/files"))).toBe(false);
+      void user;
+    });
+
+    it("shows what Reloop said when the upload fails and lists nothing", async () => {
+      routes[`POST /api/preproduction/scripts/${SCRIPT_ID}/files`] = {
+        status: 413,
+        body: { error: "El archivo pesa demasiado: se admiten hasta 10 MB" },
+      };
+      const user = userWithClipboard();
+      openScript(PROMISING_SCRIPT);
+      await user.upload(
+        await screen.findByLabelText(/Sumar un archivo/),
+        new File(["%PDF-1.4"], "guia.pdf", { type: "application/pdf" }),
+      );
+      expect(await screen.findByText(/No se pudo subir «guia.pdf»: .*10 MB/)).toBeTruthy();
+      expect(savesOf()).toHaveLength(0);
+      expect(screen.getByText("Falta hacer el recurso antes de publicar")).toBeTruthy();
+    });
+
+    it("removes a file after asking and saves the list without it", async () => {
+      const user = userWithClipboard();
+      openScript(SHARING_SCRIPT);
+      await user.click(await screen.findByRole("button", { name: "Quitar guia.pdf" }));
+      await user.click(await screen.findByRole("button", { name: "Quitar" }));
+      await waitFor(() => expect(savesOf()).toHaveLength(1));
+      expect(savesOf()[0]).toEqual({ recursos: { archivos: [] }, editado_base: 100 });
+      expect(await screen.findByText("Falta hacer el recurso antes de publicar")).toBeTruthy();
+    });
+
+    it("keeps the file if the person does not confirm", async () => {
+      const user = userWithClipboard();
+      openScript(SHARING_SCRIPT);
+      await user.click(await screen.findByRole("button", { name: "Quitar guia.pdf" }));
+      await user.click(await screen.findByRole("button", { name: "Cancelar" }));
+      expect(savesOf()).toHaveLength(0);
+      expect(screen.getByText("PDF · 340 KB")).toBeTruthy();
+    });
+
+    it("«Que lo haga Claude» copies the request with the word and what is sent", async () => {
+      const user = userWithClipboard();
+      openScript(PROMISING_SCRIPT);
+      await user.click(await screen.findByRole("button", { name: "Que lo haga Claude" }));
+      await waitFor(() => expect(copied).toHaveLength(1));
+      expect(copied[0]).toContain("«GUIA»");
+      expect(copied[0]).toContain("la guía en PDF");
+      expect(copied[0]).toContain(`preproduction.py recording ${SCRIPT_ID} recursos.json`);
+    });
+  });
+});

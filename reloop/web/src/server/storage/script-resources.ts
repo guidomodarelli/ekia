@@ -30,6 +30,13 @@ export interface ResourceFile {
   bytes: number;
 }
 
+/** What a save sends of the resources (each field optional: what is absent stays as it was). The files are the ids of uploaded ones. */
+export interface ResourcesEdit {
+  archivos?: { id: string; nombre?: string }[] | null;
+  mensaje?: string | null;
+  pregunta?: string | null;
+}
+
 /** A script that shares nothing (what one saved before this field has). */
 export const EMPTY_RESOURCES: ShareResources = { archivos: [], mensaje: "", pregunta: "" };
 

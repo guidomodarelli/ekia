@@ -1,0 +1,117 @@
+/**
+ * «Para grabar» and «Recursos para compartir» of a script, without the page: what a script saved before them has, when a
+ * video promises something (and so shows its resources), how the hooks are named, file sizes and the requests copied for
+ * Claude's chat.
+ */
+import type { RecordingPlan, ScriptRequest, ShareResources } from "../../api/queries/scripts.ts";
+import { plainTextOf } from "./script-text.ts";
+
+/** A script with nothing in «Para grabar» (what one saved before it has). */
+export const EMPTY_PLAN: RecordingPlan = { gancho: null, porque: "", preparar: [], orden: [] };
+/** A script that shares nothing. */
+export const EMPTY_RESOURCES: ShareResources = { archivos: [], mensaje: "", pregunta: "" };
+
+/** How long a hook is shown in the menu that recommends one. */
+const HOOK_LABEL_WORDS = 9;
+const KILOBYTE = 1024;
+const MEGABYTE = KILOBYTE * 1024;
+
+/**
+ * The script's «Para grabar» (empty for one saved before it).
+ *
+ * @param script what Reloop sent.
+ */
+export const planOf = (script: { para_grabar?: RecordingPlan }): RecordingPlan => script.para_grabar ?? EMPTY_PLAN;
+
+/**
+ * The script's resources (empty for one saved before them).
+ *
+ * @param script what Reloop sent.
+ */
+export const resourcesOf = (script: { recursos?: ShareResources }): ShareResources =>
+  script.recursos ?? EMPTY_RESOURCES;
+
+/** Whether «Para grabar» has nothing the person would read (blank texts count as nothing). */
+export const isPlanEmpty = (plan: RecordingPlan): boolean =>
+  plan.gancho === null &&
+  !plan.porque.trim() &&
+  !plan.preparar.some((item) => item.trim()) &&
+  !plan.orden.some((item) => item.trim());
+
+/**
+ * Whether the page shows «Recursos para compartir»: the video asks to comment a word (it promises something), or it
+ * already has something loaded there, so changing the request never hides what was written.
+ *
+ * @param requestType the script's `pedido.tipo` ("" when none).
+ * @param resources what the script shares.
+ */
+export const promisesResources = (requestType: string, resources: ShareResources): boolean =>
+  requestType === "comenta" ||
+  resources.archivos.length > 0 ||
+  !!resources.mensaje.trim() ||
+  !!resources.pregunta.trim();
+
+/** A hook the plan can recommend: the number the page shows it with and how the menu names it. */
+export interface HookChoice {
+  number: number;
+  label: string;
+}
+
+/**
+ * The hooks as the page numbers them: G1 is the script's own hook, G2 and G3 the extra ones. A hook with no text yet is
+ * not offered.
+ *
+ * @param hookTexts the chosen hook first, then the extra ones, as plain text.
+ */
+export function hookChoices(hookTexts: readonly string[]): HookChoice[] {
+  return hookTexts.flatMap((text, index) => {
+    const words = text.trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    const shown = words.slice(0, HOOK_LABEL_WORDS).join(" ");
+    return [{ number: index + 1, label: `G${index + 1} · ${shown}${words.length > HOOK_LABEL_WORDS ? "…" : ""}` }];
+  });
+}
+
+/**
+ * A file's size as a person reads it: «340 KB», «1,2 MB».
+ *
+ * @param bytes the size.
+ */
+export function formatFileSize(bytes: number): string {
+  if (bytes >= MEGABYTE) return `${(bytes / MEGABYTE).toFixed(bytes >= 10 * MEGABYTE ? 0 : 1).replace(".", ",")} MB`;
+  return `${bytes === 0 ? 0 : Math.max(1, Math.round(bytes / KILOBYTE))} KB`;
+}
+
+/**
+ * The request «Completar con Claude» copies for «Para grabar»: it says what to write and how to save it.
+ *
+ * @param scriptId the script.
+ * @param titleHtml its title.
+ */
+export const planRequest = (scriptId: string, titleHtml: string | undefined): string =>
+  `Completá el «Para grabar» de mi guion "${plainTextOf(titleHtml)}" (id ${scriptId}): qué gancho recomendás y por qué, ` +
+  "qué tengo que preparar antes (ropa, objetos, hojas impresas, luz) y en qué orden grabar para cambiarme y mover la cámara lo menos posible. " +
+  `Guardalo con \`preproduction.py recording ${scriptId} para-grabar.json\`.`;
+
+/**
+ * The request «Que lo haga Claude» copies for the resources: the file to make, the message and the question.
+ *
+ * @param scriptId the script.
+ * @param titleHtml its title.
+ * @param request the script's `pedido`: the word and what is sent for it.
+ */
+export function resourceRequest(
+  scriptId: string,
+  titleHtml: string | undefined,
+  request: Pick<ScriptRequest, "palabra" | "que">,
+): string {
+  const promise =
+    request.palabra || request.que
+      ? `el video promete mandar ${request.que ? `«${request.que}»` : "algo"} a quien comente ${request.palabra ? `«${request.palabra}»` : "la palabra"}`
+      : "lo que promete el video";
+  return (
+    `Armá los recursos de mi guion "${plainTextOf(titleHtml)}" (id ${scriptId}): ${promise}. ` +
+    "Hacé el archivo (un PDF o imágenes), escribí el mensaje para mandarlo y la pregunta que sigue cuando contestan. " +
+    `Guardalo con \`preproduction.py recording ${scriptId} recursos.json\`.`
+  );
+}

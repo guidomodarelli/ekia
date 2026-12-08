@@ -31,6 +31,11 @@ import { AUTOSAVE_DELAY_MS, MAX_EXTRA_HOOKS } from "./preproduction-constants.ts
 import { MicrophoneIcon, SparklesIcon } from "./preproduction-icons.tsx";
 import { ReadingMode, type ReadingScript } from "./reading/reading-mode.tsx";
 import { ScriptDecisions, type ScriptDecisionEdit, type ScriptDecisionValues } from "./script-decisions.tsx";
+import { RecordingPlanSection } from "./recording-plan-section.tsx";
+import { planOf, planRequest, promisesResources, resourceRequest, resourcesOf } from "./recording-model.ts";
+import { ShareResourcesSection } from "./share-resources-section.tsx";
+import { useRecordingPlan } from "./use-recording-plan.ts";
+import { useShareResources } from "./use-share-resources.ts";
 import { closingTexts } from "./script-intent-model.ts";
 import {
   anotherVersionRequest,
@@ -287,6 +292,9 @@ export function ScriptEditor({
   const [reading, setReading] = useState<ReadingScript | null>(null);
   /** «Movimiento de cámara» open: the lines as they were on screen and the phrase and shot it opened on. */
   const [camera, setCamera] = useState<{ lines: CameraLine[]; start: string; shot: number } | null>(null);
+
+  const recordingPlan = useRecordingPlan(planOf(script), save);
+  const shareResources = useShareResources(script.id, resourcesOf(script), save);
 
   const hookHtml = script.ganchos[script.elegido ?? 0]?.dice ?? "";
   const hookShots = script.ganchos[script.elegido ?? 0]?.tomas ?? [];
@@ -604,6 +612,14 @@ export function ScriptEditor({
           )}
         />
       </div>
+      <RecordingPlanSection
+        plan={recordingPlan.plan}
+        hookTexts={[plainTextOf(hookHtml), ...variants.map((row) => plainTextOf(row.initial))]}
+        online={online}
+        onChange={recordingPlan.change}
+        onCommit={recordingPlan.flush}
+        onAskClaude={() => askClaude(planRequest(script.id, script.titulo))}
+      />
       <ol className="mt-4 list-none border-t border-border p-0" aria-label="Tu guion">
         <li className={cn(LINE_GRID, "pt-3 pb-1 sm:pt-3")}>
           <LineTime start={startOf(0)} label={variants.length ? "G1 · Trial Reel" : "Gancho"} />
@@ -746,6 +762,22 @@ export function ScriptEditor({
           </li>
         ) : null}
       </ol>
+      {promisesResources(decisions.pedido.tipo, shareResources.resources) ? (
+        <ShareResourcesSection
+          scriptId={script.id}
+          request={decisions.pedido}
+          resources={shareResources.resources}
+          online={online}
+          uploading={shareResources.uploading}
+          onMessageChange={shareResources.setMessage}
+          onQuestionChange={shareResources.setQuestion}
+          onCommitTexts={shareResources.flushTexts}
+          onCopy={(text, what) => void shareResources.copy(text, what)}
+          onPickFiles={(files) => void shareResources.addFiles(files)}
+          onRemoveFile={(fileId) => void shareResources.removeFile(fileId)}
+          onAskClaude={() => askClaude(resourceRequest(script.id, script.titulo, decisions.pedido))}
+        />
+      ) : null}
       <div className="mt-[22px] grid grid-cols-2 gap-2.5 sm:mt-[18px] sm:flex sm:flex-wrap sm:gap-2">
         <Button variant="default" size="lg" className={ACTION} onClick={() => void copyScript()}>
           Copiar guion
