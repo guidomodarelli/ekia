@@ -330,7 +330,7 @@ export function PreproductionPage() {
   });
   const onIdeaUnreadable = useEffectEvent((id: string, readError: unknown) => {
     console.error(`preproduction:onIdeaToScript no se pudo traer la lista de ideas para la idea ${id}`, readError);
-    setNotice(`No se pudo traer la idea de Ideas: ${messageForPerson(readError)}. Volvé a tocar «Crear guion».`);
+    setNotice(`No se pudo traer la idea de Ideas: ${messageForPerson(readError)} Volvé a tocar «Crear guion».`);
     void navigate({ to: "/preproduction", search: {}, hash: hash ?? "", replace: true });
   });
   useFreshListRead(
@@ -366,7 +366,7 @@ export function PreproductionPage() {
       `preproduction:onEpisodeToScript no se pudo traer la lista de series para el episodio ${id}`,
       readError,
     );
-    setNotice(`No se pudo traer el episodio de Series: ${messageForPerson(readError)}. Volvé a tocar «Crear guion».`);
+    setNotice(`No se pudo traer el episodio de Series: ${messageForPerson(readError)} Volvé a tocar «Crear guion».`);
     void navigate({ to: "/preproduction", search: {}, hash: hash ?? "", replace: true });
   });
   useFreshListRead(

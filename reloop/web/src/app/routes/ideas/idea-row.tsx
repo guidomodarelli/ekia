@@ -10,7 +10,8 @@
  *
  * Under it, its relations with other ideas (links that take the person there) and what Claude merged into it. An
  * organized idea has «Crear guion» (Guiones with the idea in its composer, `?idea=<id>`) and, once Claude saved a
- * script from it, «Guion: …» with a link that opens it.
+ * script from it, «Guion: …» with a link that opens it. Until the scripts arrive it has neither: nobody knows yet if
+ * it already has one.
  */
 import { useId, useState } from "react";
 import { Link } from "@tanstack/react-router";

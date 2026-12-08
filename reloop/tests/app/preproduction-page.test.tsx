@@ -607,8 +607,10 @@ describe("Guiones", () => {
 
       await waitFor(() =>
         expect(
-          screen.queryByText(/No se pudo traer la idea de Ideas: .*Falla de prueba/),
-          "ERROR: no se ve el motivo de que la lista de ideas no se pudo traer. POR QUÉ: la persona toca «Crear guion» y no pasa nada. CÓMO: onIdeaUnreadable en web/src/app/routes/preproduction/preproduction-page.tsx tiene que mostrar el aviso con setNotice.",
+          screen.queryByText(
+            /No se pudo traer la idea de Ideas: .*Falla de prueba \(error 500\)\. Volvé a tocar «Crear guion»\.$/,
+          ),
+          "ERROR: no se ve, bien escrito, el motivo de que la lista de ideas no se pudo traer. POR QUÉ: la persona toca «Crear guion» y no pasa nada. CÓMO: onIdeaUnreadable en web/src/app/routes/preproduction/preproduction-page.tsx tiene que mostrar el aviso con setNotice, sin sumar un punto al mensaje del error (ya trae el suyo).",
         ).toBeTruthy(),
       );
       await waitFor(() =>
@@ -714,8 +716,10 @@ describe("Guiones", () => {
 
       await waitFor(() =>
         expect(
-          screen.queryByText(/No se pudo traer el episodio de Series: .*Falla de prueba/),
-          "ERROR: no se ve el motivo de que la lista de series no se pudo traer. POR QUÉ: la persona toca «Crear guion» y no pasa nada. CÓMO: onEpisodeUnreadable en web/src/app/routes/preproduction/preproduction-page.tsx tiene que mostrar el aviso con setNotice.",
+          screen.queryByText(
+            /No se pudo traer el episodio de Series: .*Falla de prueba \(error 500\)\. Volvé a tocar «Crear guion»\.$/,
+          ),
+          "ERROR: no se ve, bien escrito, el motivo de que la lista de series no se pudo traer. POR QUÉ: la persona toca «Crear guion» y no pasa nada. CÓMO: onEpisodeUnreadable en web/src/app/routes/preproduction/preproduction-page.tsx tiene que mostrar el aviso con setNotice, sin sumar un punto al mensaje del error (ya trae el suyo).",
         ).toBeTruthy(),
       );
       await waitFor(() =>
