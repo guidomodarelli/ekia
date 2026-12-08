@@ -3,6 +3,7 @@
  * checks of what Claude and the page send. Texts keep only `<em>` (and `<br>` on the slides); the rest is escaped.
  */
 import { isPlainObject } from "../http.ts";
+import { SCRIPT_INTENTS, SCRIPT_REQUEST_TYPES, SCRIPT_SHAPES } from "./script-intent.ts";
 import {
   MAX_SHOTS,
   SHOT_TEXT_LIMITS,
@@ -19,14 +20,6 @@ export const PRE_STYLES = "preproduction/styles/";
 export const PRE_TRASH = "preproduction/trash/";
 const SCRIPT_ID = /^\d{8}-\d{6}(-\d+)?$/;
 const PART_FORMATS = ["cara", "grafcara", "placa", "grafico", "iphone"];
-const SCRIPT_FORMATS: Record<string, string> = {
-  pasos: "Lista de pasos",
-  caso: "Caso real",
-  error: "Error común",
-  mito: "Mito o verdad",
-  comentario: "Respondo un comentario",
-  historia: "Historia",
-};
 
 /** True for a script or style id (`AAAAMMDD-HHMMSS`, with an optional `-n`). */
 export const isScriptId = (id: string) => SCRIPT_ID.test(id);
@@ -57,6 +50,13 @@ export interface ScriptVariant {
   tomas?: Shot[];
 }
 
+/** What the viewer is asked at the end: the type, the keyword to comment and what is sent for it. */
+export interface ScriptRequest {
+  tipo: string;
+  palabra: string;
+  que: string;
+}
+
 /** A script (`preproduction/scripts/<id>.json`). Instants in seconds since 1970. */
 export interface Script {
   id: string;
@@ -73,9 +73,13 @@ export interface Script {
   idea: string;
   /** The idea of the Ideas page it came from («Crear guion»), or "" (the field stays in Spanish, as every Guiones one). */
   idea_id: string;
+  /** What the video does to whoever watches it (`SCRIPT_INTENTS`), or "" in a script saved before this field. */
+  intencion: string;
+  /** How it is built (`SCRIPT_SHAPES`; the page calls it «Formato»), or "". */
   forma: string;
   segundos: number;
-  pedido: { tipo: string; palabra: string; que: string };
+  /** What the viewer is asked at the end (`SCRIPT_REQUEST_TYPES`, with the keyword and what is sent for «comenta»). */
+  pedido: ScriptRequest;
   estilo: { id: string; nombre: string; segundos: number | null; cambio: number | null };
   ritmo: number | null;
   estado: "por grabar" | "grabado";
@@ -113,6 +117,9 @@ export interface ScriptEdit {
   cierres_extra?: string[];
   estado?: "por grabar" | "grabado";
   titulo?: string;
+  intencion?: string;
+  forma?: string;
+  pedido?: Partial<ScriptRequest>;
   /** The `editado` the page had: if the script changed after it, the answer is a 409 with the current one. */
   editado_base?: number | undefined;
 }
@@ -129,7 +136,11 @@ export interface ScriptSummary {
   id: string;
   titulo: string;
   estilo: string;
+  intencion: string;
+  /** The format's value (`SCRIPT_SHAPES`), or "". */
   forma: string;
+  /** The request's type (`SCRIPT_REQUEST_TYPES`), or "". */
+  pedido: string;
   segundos: number;
   estado: Script["estado"];
   creado: number;
@@ -166,6 +177,41 @@ const wordCount = (html: unknown) =>
     .filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 const cut = (text: unknown, max: number) => String(text ?? "").slice(0, max);
 const nowSeconds = () => Date.now() / 1000;
+
+/**
+ * A field that takes one value of a list: absent keeps `previous`, `null` and "" leave it empty, anything else must be
+ * one of the list's values.
+ *
+ * @param sent what came.
+ * @param field its name, for the error («intencion», «pedido.tipo»).
+ * @param allowed the list (value → label).
+ * @param previous what the script had.
+ * @throws an Error that says the field and which values go (the route answers 400 with it).
+ */
+function choiceOf(sent: unknown, field: string, allowed: Record<string, string>, previous: string): string {
+  if (sent === undefined) return previous;
+  if (sent === null || sent === "") return "";
+  if (typeof sent !== "string" || !Object.hasOwn(allowed, sent))
+    throw new Error(
+      `«${field}» dice «${String(sent).slice(0, 40)}», que no es un valor válido; usá uno de estos: ${Object.keys(allowed).join(", ")}`,
+    );
+  return sent;
+}
+
+/**
+ * The request at the end of a script: absent keeps the script's, an object replaces it whole.
+ *
+ * @throws an Error when it is not an object or its type is off the list (the route answers 400 with it).
+ */
+function requestOf(sent: unknown, previous: ScriptRequest | undefined): ScriptRequest {
+  if (sent === undefined) return previous ?? { tipo: "", palabra: "", que: "" };
+  if (!isPlainObject(sent)) throw new Error("«pedido» tiene que ser un objeto con tipo, palabra y que");
+  return {
+    tipo: choiceOf(sent.tipo, "pedido.tipo", SCRIPT_REQUEST_TYPES, ""),
+    palabra: cut(sent.palabra, 30),
+    que: cut(sent.que, 200),
+  };
+}
 
 /** «la línea 2, toma 1» → «La línea 2, toma 1», to start an error message. */
 const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -296,7 +342,6 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
       ? (chosen as number)
       : suggestedIndex;
   const style = isPlainObject(sent.estilo) ? sent.estilo : {};
-  const request = isPlainObject(sent.pedido) ? sent.pedido : {};
   return {
     id,
     titulo: preClean(sent.titulo).slice(0, 80) || "Guion nuevo",
@@ -314,9 +359,11 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
     idea: cut(sent.idea, 4000),
     // saved again without it (another round of Claude with --id), it keeps the idea it came from
     idea_id: typeof sent.idea_id === "string" ? cut(sent.idea_id, 40).trim() : existing?.idea_id || "",
-    forma: cut(sent.forma, 20),
+    // saved again without them (another round of Claude with --id), they stay as they were
+    intencion: choiceOf(sent.intencion, "intencion", SCRIPT_INTENTS, existing?.intencion ?? ""),
+    forma: choiceOf(sent.forma, "forma", SCRIPT_SHAPES, existing?.forma ?? ""),
     segundos: Math.max(5, Math.min(600, Math.round(Number(sent.segundos) || 60))),
-    pedido: { tipo: cut(request.tipo, 20), palabra: cut(request.palabra, 30), que: cut(request.que, 200) },
+    pedido: requestOf(sent.pedido, existing?.pedido),
     estilo: {
       id: cut(style.id, 40),
       nombre: preClean(style.nombre).slice(0, 40) || "Tu estilo",
@@ -348,6 +395,9 @@ export function editScript(script: Script, edit: Record<string, unknown>): Scrip
       .slice(0, 2)
       .map(cleanVariant)
       .filter((variant) => variant !== null);
+  script.intencion = choiceOf(edit.intencion, "intencion", SCRIPT_INTENTS, script.intencion ?? "");
+  script.forma = choiceOf(edit.forma, "forma", SCRIPT_SHAPES, script.forma ?? "");
+  script.pedido = requestOf(edit.pedido, script.pedido);
   if (typeof edit.cierre === "string") script.cierre = preClean(edit.cierre);
   if (Array.isArray(edit.cierres_extra)) script.cierres_extra = extraClosings(edit.cierres_extra);
   if (edit.estado === "por grabar" || edit.estado === "grabado") script.estado = edit.estado;
@@ -374,8 +424,8 @@ export function newStyle(body: unknown, id: string, existing: Style | null): Sty
     resumen: preClean(sent.resumen),
     estructura: structure,
     ritmo: preClean(sent.ritmo),
-    forma: cut(sent.forma, 20),
-    pedido: cut(sent.pedido, 20),
+    forma: choiceOf(sent.forma, "forma", SCRIPT_SHAPES, ""),
+    pedido: choiceOf(sent.pedido, "pedido", SCRIPT_REQUEST_TYPES, ""),
     gancho: preClean(sent.gancho),
     cierre: preClean(sent.cierre),
     segundos: Math.round(Number(sent.segundos) || 0) || null,
@@ -394,7 +444,9 @@ export function scriptSummary(script: Script): ScriptSummary {
     id: script.id,
     titulo: script.titulo,
     estilo: script.estilo?.nombre || "",
-    forma: SCRIPT_FORMATS[script.forma] || "",
+    intencion: script.intencion || "",
+    forma: script.forma || "",
+    pedido: script.pedido?.tipo || "",
     segundos: script.segundos,
     estado: script.estado,
     creado: script.creado,
