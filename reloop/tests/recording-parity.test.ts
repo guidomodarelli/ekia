@@ -118,7 +118,11 @@ function pythonSays(): PythonAnswer {
     execFileSync(KIT_PYTHON, ["-I", "-c", program], {
       cwd: KIT_DIR,
       encoding: "utf8",
-      input: JSON.stringify({ plans: { ...WRONG_PLANS, ...GOOD_PLANS }, resources: { ...WRONG_RESOURCES, ...GOOD_RESOURCES }, files: FILES }),
+      input: JSON.stringify({
+        plans: { ...WRONG_PLANS, ...GOOD_PLANS },
+        resources: { ...WRONG_RESOURCES, ...GOOD_RESOURCES },
+        files: FILES,
+      }),
     }),
   );
 }
