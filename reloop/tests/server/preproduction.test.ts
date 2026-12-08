@@ -195,14 +195,15 @@ describe("shots (how to record each line)", () => {
         { variantes: [{ dice: "Otro", tomas: [{ gesto: "baila" }] }] },
         "El gancho extra 2, toma 1: «gesto» dice «baila»",
       ],
-      [{ cierre_tomas: [{ transicion: "fundido" }] }, "La pregunta final, toma 1: «transicion» dice «fundido»"],
-      [{ cierre_tomas: { plano: "medio" } }, "Las tomas de la pregunta final tienen que ser una lista"],
-      [{ cierre_tomas: ["medio"] }, "La pregunta final, toma 1: cada toma es un objeto"],
+      [{ cierre_tomas: [{ transicion: "fundido" }] }, "El cierre, toma 1: «transicion» dice «fundido»"],
+      [{ cierre_tomas: { plano: "medio" } }, "Las tomas del cierre tienen que ser una lista"],
+      [{ ganchos: [{ dice: "Hola", tomas: { plano: "medio" } }] }, "Las tomas del gancho tienen que ser una lista"],
+      [{ cierre_tomas: ["medio"] }, "El cierre, toma 1: cada toma es un objeto"],
       [
         { cierre_tomas: Array.from({ length: 7 }, () => ({ plano: "medio" })) },
-        "La pregunta final tiene 7 tomas y van hasta 6",
+        "El cierre tiene 7 tomas y van hasta 6",
       ],
-      [{ cierre_tomas: [{ lugar: 3 }] }, "La pregunta final, toma 1: «lugar» tiene que ser un texto"],
+      [{ cierre_tomas: [{ lugar: 3 }] }, "El cierre, toma 1: «lugar» tiene que ser un texto"],
     ];
     for (const [change, message] of cases) {
       const [status, body] = await reloop.json<{ error: string }>("PUT", `/api/preproduction/scripts/${SHOTS_ID}`, {

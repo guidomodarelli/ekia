@@ -69,14 +69,16 @@ Tres decisiones separadas (cada una en su campo; la intención no se mezcla con 
       cierre ninguno o compartir.
     entretener → sketch, reto, comparacion, expectativa_realidad, dia_en_mi_vida; cierre ninguno.
     vender → comparacion, objecion, demo, oferta, caso, que_hago, antes_despues; pedido directo: mensaje, comenta o enlace.
-  La persona elige y Claude recomienda: lo que eligió en la página o en el chat manda y no se vuelve a preguntar. Si en
-  la página quedó «Que Claude proponga» (intención o formato), significa «ayudame a elegir»: mostrá opciones cortas,
-  marcá cuál recomendás y por qué en una línea, y esperá la elección antes de escribir. Lo mismo con el tipo de gancho,
-  que se elige en el chat. Si dice «elegí vos», o no hay nadie para contestar, usá la recomendada y decilo.
+  La persona elige y Claude recomienda, en el orden intención → formato → gancho → pedido: lo que eligió en la página o
+  en el chat manda y no se vuelve a preguntar. Lo que el pedido copiado dice «sin elegir» (la página solo pregunta la
+  intención y el formato; el gancho y el pedido van siempre al chat) se elige con ella: mostrá opciones cortas (para el
+  pedido, las de la intención), marcá cuál recomendás y por qué en una línea, y esperá la respuesta antes de escribir.
+  Juntá las preguntas en dos tandas como máximo: primero para qué es y el formato (lo que falte), después el gancho y
+  el pedido. Si dice «elegí vos», o no hay nadie para contestar, usá la recomendada y decilo.
   Un guion guardado sin estos campos (de antes) se abre igual, sin intención. Al guardar con --id sin mandarlos, quedan
   los que tenía.
 
-Cómo grabar cada línea (opcional, desde el 30/11/2026): el gancho, cada gancho extra, cada línea y la pregunta final
+Cómo grabar cada línea (opcional, desde el 30/11/2026): el gancho, cada gancho extra, cada línea y el cierre
 pueden ir como objeto con sus «tomas» (el texto de siempre sigue andando). La página las muestra en «Ver movimiento de
 cámara», con una simulación en 3D de cada toma.
   "gancho": {"dice": "…", "tomas": [ … ]}                         (el gancho suele tener de 2 a 4 tomas)
@@ -340,6 +342,11 @@ def opening_warnings(hook_texts):
     return warnings
 
 
+def of_place(where):
+    """«el cierre» -> «del cierre», «la línea 2» -> «de la línea 2», to follow «las tomas» in a message."""
+    return "del " + where[3:] if where.startswith("el ") else "de " + where
+
+
 def shot_errors(shots, where):
     """What is wrong with the shots of one line (`where`: «la línea 3», «el gancho»…): a value off its list, a field
     that does not exist, a shot that is not an object or too many of them. A missing field is fine (the viewer shows a
@@ -347,7 +354,7 @@ def shot_errors(shots, where):
     if shots is None:
         return []
     if not isinstance(shots, list):
-        return [f"las tomas de {where} tienen que ser una lista («tomas»: [{{\"plano\": \"medio\", …}}])"]
+        return [f"las tomas {of_place(where)} tienen que ser una lista («tomas»: [{{\"plano\": \"medio\", …}}])"]
     errors = []
     if len(shots) > MAX_SHOTS:
         errors.append(f"{where} tiene {len(shots)} tomas y van hasta {MAX_SHOTS}: partila en dos líneas")
@@ -379,7 +386,7 @@ def script_shot_errors(hooks, variants, parts, closing_shots):
         errors += shot_errors(variant.get("tomas"), f"el gancho extra {k}")
     for i, part in enumerate(parts, 1):
         errors += shot_errors(part.get("tomas"), f"la línea {i}")
-    return errors + shot_errors(closing_shots, "la pregunta final")
+    return errors + shot_errors(closing_shots, "el cierre")
 
 
 def shot_value_text(value):

@@ -15,11 +15,10 @@ import { createAppRouter } from "../../web/src/app/router.tsx";
 import { closedReloopUrl, startFakeReloop, type FakeReloop, type FakeRoutes } from "./fake-reloop.ts";
 import { installFakeMicrophone } from "./fake-microphone.ts";
 
+/** A script saved after the request was copied: its `creado` is this far ahead of the moment the test asks for it (the page compares it with the clock). */
+const NEWER_THAN_REQUEST_SECONDS = 5;
 const OPEN_ID = "20261128-120000";
 const RECORDED_ID = "20261127-090000";
-/** How long a test waits for what the page refreshes by itself after a pause. */
-const SLOW_REFRESH_TIMEOUT_MS = 5000;
-const NOW_SECONDS = Date.now() / 1000;
 
 const SCRIPT = {
   id: OPEN_ID,
@@ -230,11 +229,9 @@ describe("Guiones", () => {
     await waitFor(() => expect((send as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(send);
     await waitFor(() => expect(copied).toHaveLength(1));
-    expect(copied[0]).toContain(
-      "mostrame las 4 opciones (educar, inspirar, entretener o vender), marcá cuál recomendás",
-    );
-    expect(copied[0]).toContain("Todavía no elegí el formato");
-    expect(copied[0]).toContain("esperá que yo elija");
+    expect(copied[0]).toContain("Para qué es: sin elegir");
+    expect(copied[0]).toContain("Formato: sin elegir");
+    expect(copied[0]).toContain("marcá cuál recomendás y por qué en una línea, y esperá mi respuesta");
 
     // the intention, one of four: it stays in the button and in the browser
     await user.click(intentButton);
@@ -263,7 +260,8 @@ describe("Guiones", () => {
     await waitFor(() => expect(copied).toHaveLength(1));
     expect(copied[0]).toContain('"intencion": "educar"');
     expect(copied[0]).toContain('"forma": "error_propio"');
-    expect(copied[0]).not.toContain("Todavía no elegí");
+    expect(copied[0]).not.toContain("Para qué es: sin elegir");
+    expect(copied[0]).not.toContain("Formato: sin elegir");
   });
 
   it("remembers the choices after a reload, and goes back to «Que Claude proponga» from the menu", async () => {
@@ -525,7 +523,15 @@ describe("Guiones", () => {
     routes["GET /api/preproduction"] = {
       status: 200,
       body: {
-        guiones: [{ id: newId, titulo: "El guion nuevo", segundos: 45, estado: "por grabar", creado: NOW_SECONDS + 5 }],
+        guiones: [
+          {
+            id: newId,
+            titulo: "El guion nuevo",
+            segundos: 45,
+            estado: "por grabar",
+            creado: Date.now() / 1000 + NEWER_THAN_REQUEST_SECONDS,
+          },
+        ],
         ritmoPorDefecto: 2.7,
       },
     };
@@ -535,10 +541,7 @@ describe("Guiones", () => {
     };
     document.dispatchEvent(new Event("visibilitychange"));
 
-    // the page waits 400 ms after the tab becomes visible and then asks twice: with the whole suite running, 1 s is not enough
-    expect(
-      await screen.findByRole("heading", { level: 2, name: "El guion nuevo" }, { timeout: SLOW_REFRESH_TIMEOUT_MS }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "El guion nuevo" })).toBeTruthy();
     await waitFor(() => expect(router.state.location.hash).toBe(`/g/${newId}`));
   });
 

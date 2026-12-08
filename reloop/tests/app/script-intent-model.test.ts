@@ -19,52 +19,61 @@ import {
   SUGGESTED_BY_INTENT,
 } from "../../web/src/server/storage/script-intent.ts";
 
+/** How many times a text appears in the request. */
+const times = (request: string, text: string) => request.split(text).length - 1;
+
 describe("the request copied for Claude", () => {
   it("keeps the first sentence as it always was", () => {
     expect(scriptRequest(30, "Mi idea")).toMatch(/^Armame un guion de 30 segundos con esta idea: Mi idea\n/);
   });
 
-  it("says what was chosen with the exact value that goes in guion.json", () => {
+  it("says what was chosen with the exact value that goes in guion.json, as decided", () => {
     const request = scriptRequest(45, "Mi idea", null, { intent: "educar", shape: "error_propio" });
-    expect(request).toContain('"intencion": "educar"');
-    expect(request).toContain('"forma": "error_propio"');
-    expect(request).toContain("no me lo vuelvas a preguntar");
-    expect(request).not.toContain("Todavía no elegí para qué es");
-    expect(request).not.toContain("Todavía no elegí el formato");
+    expect(request).toContain('Para qué es: Educar ("intencion": "educar")');
+    expect(request).toContain('Formato: Mi error más grande ("forma": "error_propio")');
+    expect(request).not.toContain("Para qué es: sin elegir");
+    expect(request).not.toContain("Formato: sin elegir");
+    expect(request).toContain("Lo ya elegido no me lo vuelvas a preguntar");
   });
 
-  it("asks Claude to show options, recommend one and wait, when the person left «Que Claude proponga»", () => {
+  it("lists what is still open: the intention and the format when left in «Que Claude proponga»", () => {
     const request = scriptRequest(30, "Mi idea");
-    expect(request).toMatch(
-      /Todavía no elegí para qué es: antes de escribir, mostrame las 4 opciones \(educar, inspirar, entretener o vender\), marcá cuál recomendás y por qué en una línea, y esperá que yo elija.*"intencion"/,
+    expect(request).toContain(
+      'Para qué es: sin elegir (su valor va en "intencion"; son educar, inspirar, entretener o vender)',
     );
-    expect(request).toMatch(
-      /Todavía no elegí el formato: antes de escribir, mostrame los formatos.*marcá cuál recomendás y por qué en una línea, y esperá que yo elija.*"forma"/,
-    );
-    expect(request).toContain("No escribas el guion hasta que yo haya elegido lo que falta");
+    expect(request).toContain('Formato: sin elegir (su valor va en "forma")');
     expect(request).not.toContain('"intencion": "');
   });
 
-  it("always leaves the type of hook to the chat, with options and a recommendation", () => {
+  it("always leaves the hook and the request at the end to the chat", () => {
     for (const choices of [
       { intent: "", shape: "" },
       { intent: "educar", shape: "tip" },
-    ])
-      expect(scriptRequest(30, "Mi idea", null, choices)).toContain(
-        "El tipo de gancho lo elijo en el chat: antes de escribir, mostrame opciones de gancho, marcá cuál recomendás",
-      );
+    ]) {
+      const request = scriptRequest(30, "Mi idea", null, choices);
+      expect(request).toContain("Gancho: sin elegir");
+      expect(request).toContain('Pedido del final: sin elegir (su valor va en "pedido" → "tipo"; el cierre lo cumple)');
+    }
   });
 
-  it("treats the chosen one as decided and still asks for the other", () => {
-    const request = scriptRequest(30, "Mi idea", null, { intent: "vender", shape: "" });
-    expect(request).toContain('"intencion": "vender"');
-    expect(request).toContain("Todavía no elegí el formato");
-    expect(request).not.toContain("Todavía no elegí para qué es");
+  it("asks once to show options, recommend one with why, wait, and group the questions in two rounds", () => {
+    const request = scriptRequest(30, "Mi idea");
+    expect(times(request, "marcá cuál recomendás y por qué en una línea")).toBe(1);
+    expect(times(request, "esperá mi respuesta")).toBe(1);
+    expect(request).toContain(
+      "Juntá las preguntas en dos tandas como máximo: primero para qué es y el formato (lo que falte), después el gancho y el pedido.",
+    );
+    expect(request).toContain("No escribas el guion hasta que yo haya elegido");
+    expect(request).toContain("«elegí vos»");
   });
 
-  it("always leaves the request at the end to Claude, and keeps the idea id sentence", () => {
+  it("is short: the idea, the four decisions and one paragraph of instructions", () => {
+    expect(scriptRequest(30, "Mi idea").split("\n\n")).toHaveLength(3);
+    expect(scriptRequest(30, "Mi idea", "abc", { intent: "vender", shape: "oferta" }).split("\n\n")).toHaveLength(4);
+  });
+
+  it("keeps the idea id sentence", () => {
     const request = scriptRequest(30, "Mi idea", "abc123", { intent: "vender", shape: "oferta" });
-    expect(request).toContain('"pedido"');
     expect(request).toContain('Sale de la idea abc123 de la página Ideas: poné "idea_id": "abc123" en el guion.json.');
   });
 
@@ -77,7 +86,6 @@ describe("the request copied for Claude", () => {
     expect(request).toContain('"Mi guion" (30 s)');
     expect(request).toContain('"intencion": "vender"');
     expect(request).toContain('"forma": "oferta"');
-    expect(request).toContain('"pedido"');
     expect(request).toContain('"tipo": "mensaje"');
     expect(anotherVersionRequest("Viejo", 30, { intencion: "", forma: "", pedido: "" })).not.toContain("intencion");
   });

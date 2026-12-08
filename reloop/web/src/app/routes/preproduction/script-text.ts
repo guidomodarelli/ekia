@@ -183,34 +183,33 @@ export interface ScriptDecisions {
   pedido: string;
 }
 
-/** One thing left to the chat: show options, recommend one with why, wait for the answer (its value goes in `field`). */
-const toChoose = (what: string, options: string, field: string): string =>
-  `${what}: antes de escribir, mostrame ${options}, marcá cuál recomendás y por qué en una línea, y esperá que yo elija. Cuando elija, poné su valor en "${field}" del guion.json.`;
+/**
+ * What the request says once about everything still open: the person chooses with Claude's help (it shows short options,
+ * recommends one and why, and waits), the questions come in two rounds at most (first what is it for and the format,
+ * whatever is missing; then the hook and the request at the end), and what was chosen is not asked again.
+ */
+const HOW_TO_CHOOSE =
+  "Lo que dice «sin elegir» lo elijo con vos: mostrame opciones cortas, marcá cuál recomendás y por qué en una línea, y esperá mi respuesta. " +
+  "Juntá las preguntas en dos tandas como máximo: primero para qué es y el formato (lo que falte), después el gancho y el pedido. " +
+  "Lo ya elegido no me lo vuelvas a preguntar. " +
+  "No escribas el guion hasta que yo haya elegido; si te digo «elegí vos», usá lo que recomendás y decime qué elegiste.";
 
 /**
- * The lines of a request about the intention, the format and the hook: what the person chose goes as decided, with the
- * exact value that goes in guion.json (Claude does not ask it again); what was left in «Que Claude proponga» means «help
- * me choose»: Claude shows short options, marks the one it recommends and why in a line, and waits for the answer before
- * writing the script. The hook's type is always chosen in the chat (the page has no selector for it). The request at the
- * end is Claude's to pick from the intention (the closing line then fulfils it).
+ * The decisions of a script as the request lists them: what the person chose in the page goes as decided, with the exact
+ * value that goes in guion.json; what was left in «Que Claude proponga» and what the page does not ask (the hook's
+ * type and the request at the end) go as «sin elegir», for the chat.
  */
-function choiceLines({ intent, shape }: ScriptChoices): string[] {
-  const lines = [
+function decisionLines({ intent, shape }: ScriptChoices): string {
+  return [
     isIntent(intent)
-      ? `Ya elegí para qué es, no me lo vuelvas a preguntar: ${SCRIPT_INTENTS[intent].toLowerCase()}. Poné "intencion": "${intent}" en el guion.json.`
-      : toChoose("Todavía no elegí para qué es", "las 4 opciones (educar, inspirar, entretener o vender)", "intencion"),
+      ? `Para qué es: ${SCRIPT_INTENTS[intent]} ("intencion": "${intent}")`
+      : 'Para qué es: sin elegir (su valor va en "intencion"; son educar, inspirar, entretener o vender)',
     isShape(shape)
-      ? `Ya elegí el formato, no me lo vuelvas a preguntar: ${SCRIPT_SHAPES[shape]}. Poné "forma": "${shape}" en el guion.json.`
-      : toChoose(
-          "Todavía no elegí el formato",
-          "los formatos que mejor le quedan a la idea (primero los sugeridos para la intención, y cualquier otro que sirva)",
-          "forma",
-        ),
-    "El tipo de gancho lo elijo en el chat: antes de escribir, mostrame opciones de gancho, marcá cuál recomendás y por qué en una línea, y esperá que yo elija.",
-    'El pedido del final ("pedido" en el guion.json, con su "tipo") lo elegís vos según la intención, y el cierre lo cumple: decime cuál es.',
-    "No escribas el guion hasta que yo haya elegido lo que falta. Si te digo «elegí vos», usá lo que recomendás y decime qué elegiste.",
-  ];
-  return lines;
+      ? `Formato: ${SCRIPT_SHAPES[shape]} ("forma": "${shape}")`
+      : 'Formato: sin elegir (su valor va en "forma")',
+    "Gancho: sin elegir",
+    'Pedido del final: sin elegir (su valor va en "pedido" → "tipo"; el cierre lo cumple)',
+  ].join("\n");
 }
 
 /** The request copied for Claude's chat from the idea (`preproduccion` skill). */
@@ -222,7 +221,8 @@ export const scriptRequest = (
 ): string =>
   [
     `Armame un guion de ${seconds} segundos con esta idea: ${idea}`,
-    choiceLines(choices).join("\n"),
+    decisionLines(choices),
+    HOW_TO_CHOOSE,
     ...(ideaId ? [`Sale de la idea ${ideaId} de la página Ideas: poné "idea_id": "${ideaId}" en el guion.json.`] : []),
   ].join("\n\n");
 

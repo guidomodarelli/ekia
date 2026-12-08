@@ -213,6 +213,9 @@ function requestOf(sent: unknown, previous: ScriptRequest | undefined): ScriptRe
   };
 }
 
+/** «el cierre» → «del cierre», «la línea 2» → «de la línea 2», to follow «las tomas» in an error message. */
+const ofPlace = (where: string) => (where.startsWith("el ") ? `del ${where.slice(3)}` : `de ${where}`);
+
 /** «la línea 2, toma 1» → «La línea 2, toma 1», to start an error message. */
 const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -250,13 +253,13 @@ function cleanShot(sent: unknown, where: string): Shot {
  * The shots of one line (how to record it), checked one by one.
  *
  * @param sent the `tomas` that came (missing: none).
- * @param where the line, for the errors («la línea 2», «el gancho», «la pregunta final»).
+ * @param where the line, for the errors («la línea 2», «el gancho», «el cierre»).
  * @returns the shots (an empty list when none came).
  * @throws an Error when they are not a list, there are more than {@link MAX_SHOTS} or one is wrong.
  */
 function cleanShots(sent: unknown, where: string): Shot[] {
   if (sent === undefined || sent === null) return [];
-  if (!Array.isArray(sent)) throw new Error(`Las tomas de ${where} tienen que ser una lista`);
+  if (!Array.isArray(sent)) throw new Error(`Las tomas ${ofPlace(where)} tienen que ser una lista`);
   if (sent.length > MAX_SHOTS)
     throw new Error(`${capitalized(where)} tiene ${sent.length} tomas y van hasta ${MAX_SHOTS}: partila en dos líneas`);
   return sent.map((shot, index) => cleanShot(shot, `${where}, toma ${index + 1}`));
@@ -328,7 +331,7 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
       ),
     );
   if (!hooks.length || !parts.length) throw new Error("Al guion le faltan los ganchos o las partes");
-  const closingShots = cleanShots(sent.cierre_tomas, "la pregunta final");
+  const closingShots = cleanShots(sent.cierre_tomas, "el cierre");
   const suggestedIndex = Math.max(
     0,
     hooks.findIndex((hook) => hook.sugerido),
