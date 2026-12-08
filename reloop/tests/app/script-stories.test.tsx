@@ -269,6 +269,27 @@ describe("Historias para acompañarlo", () => {
     });
   });
 
+  describe("when a refresh fails with the stories already on screen", () => {
+    it("keeps the stories and shows the error above them", async () => {
+      storiesAnswer = () => ({ status: 200, body: { stories: [TALLER] } });
+      openScript();
+      const section = within(await sectionOf());
+      await section.findByText("Mi día en el taller");
+
+      storiesAnswer = () => ({ status: 500, body: { error: "R2 no respondió" } });
+      act(() => void window.dispatchEvent(new Event("visibilitychange")));
+
+      expect((await section.findByRole("alert")).textContent).toContain(
+        "No se pudieron traer las historias del guion.",
+      );
+      if (!section.queryByText("Mi día en el taller"))
+        throw new Error(
+          "ERROR: fallar la actualización escondió las historias que ya estaban en pantalla. POR QUÉ: parece que el guion no tiene ninguna. CÓMO: en script-stories-section.tsx mostrá el error junto a la lista si hay stories.data.",
+        );
+      expect(section.getByText("Mi día en el taller")).toBeTruthy();
+    });
+  });
+
   describe("creating and asking", () => {
     it("«Crear una historia para este guion» creates one already linked and opens it on Historias", async () => {
       const user = newUser();

@@ -49,28 +49,35 @@ export function StoriesPanel() {
   const api = useApi();
   const stories = useQuery({ ...storiesListQuery(api), refetchInterval: STORIES_REFRESH_MS });
   if (stories.isPending) return <LoadingMascot text="Cargando tus historias…" />;
-  if (stories.isError)
-    return (
-      <div className="px-4">
-        <ApiErrorNotice
-          title="No se pudieron cargar tus historias."
-          error={stories.error}
-          onRetry={() => void stories.refetch()}
-        />
-      </div>
-    );
+  // a refresh that fails keeps the list that was on screen, with the error above it: only without a list is it the error
+  const failure = stories.isError ? (
+    <div className="px-4 pb-3">
+      <ApiErrorNotice
+        title="No se pudieron cargar tus historias."
+        error={stories.error}
+        onRetry={() => void stories.refetch()}
+      />
+    </div>
+  ) : null;
+  if (!stories.data) return failure;
   const toPublish = storiesWithFilter(stories.data, "pending");
   if (!toPublish.length)
     return (
-      <EmptyState title="No tenés historias por publicar" icon={<Smartphone aria-hidden="true" />}>
-        Las arma Claude en la compu, o vos en Historias: aparecen acá solas, para publicarlas desde el celu.
-      </EmptyState>
+      <>
+        {failure}
+        <EmptyState title="No tenés historias por publicar" icon={<Smartphone aria-hidden="true" />}>
+          Las arma Claude en la compu, o vos en Historias: aparecen acá solas, para publicarlas desde el celu.
+        </EmptyState>
+      </>
     );
   return (
-    <div className="overflow-hidden border-y">
-      {toPublish.map((story) => (
-        <StoryRow key={story.id} story={story} />
-      ))}
-    </div>
+    <>
+      {failure}
+      <div className="overflow-hidden border-y">
+        {toPublish.map((story) => (
+          <StoryRow key={story.id} story={story} />
+        ))}
+      </div>
+    </>
   );
 }

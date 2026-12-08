@@ -24,21 +24,23 @@ const SECTION_TITLE = "px-[22px] pb-1 text-[13px] font-semibold tracking-[0.04em
 export function ScriptStories({ scriptId }: { scriptId: string }) {
   const api = useApi();
   const stories = useQuery(storiesOfScriptQuery(api, scriptId));
-  if (stories.isPending || (stories.isSuccess && !stories.data.length)) return null;
+  if (stories.isPending || (!stories.isError && !stories.data?.length)) return null;
   return (
     <section aria-labelledby="lite-script-stories" className="mb-5">
       <h3 id="lite-script-stories" className={SECTION_TITLE}>
         Historias para publicar
       </h3>
+      {/* a refresh that fails keeps the stories that were on screen, with the error above them */}
       {stories.isError ? (
-        <div className="px-4">
+        <div className="px-4 pb-3">
           <ApiErrorNotice
             title="No se pudieron traer las historias del guion."
             error={stories.error}
             onRetry={() => void stories.refetch()}
           />
         </div>
-      ) : (
+      ) : null}
+      {stories.data?.length ? (
         <div className="mx-4 border-y">
           {stories.data.map((story) => (
             <Link
@@ -64,7 +66,7 @@ export function ScriptStories({ scriptId }: { scriptId: string }) {
             </Link>
           ))}
         </div>
-      )}
+      ) : null}
     </section>
   );
 }

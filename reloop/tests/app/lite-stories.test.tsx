@@ -321,6 +321,22 @@ describe("Historias in Reloop Lite", () => {
     });
   });
 
+  describe("the list of the tab when a refresh fails", () => {
+    it("keeps the stories to publish, with the error above them", async () => {
+      mountAt("/lite/historias");
+      await screen.findByRole("link", { name: new RegExp(TITLE) });
+
+      listAnswer = () => ({ status: 500, body: { error: "R2 no respondió" } });
+      act(() => void window.dispatchEvent(new Event("visibilitychange")));
+
+      expect(await screen.findByText("No se pudieron cargar tus historias.")).toBeTruthy();
+      if (!screen.queryByRole("link", { name: new RegExp(TITLE) }))
+        throw new Error(
+          "ERROR: fallar la actualización escondió las historias por publicar que ya estaban. POR QUÉ: la lista se actualiza sola cada pocos segundos y un corte la haría desaparecer. CÓMO: en lite/stories-panel.tsx mostrá el error junto a la lista si hay stories.data.",
+        );
+    });
+  });
+
   describe("the stories of a script, on its page", () => {
     it("lists them with a link to publish each one", async () => {
       mountAt(`/lite/g/${SCRIPT_ID}`);
@@ -363,6 +379,21 @@ describe("Historias in Reloop Lite", () => {
         await screen.findByRole("region", { name: "Historias para publicar" }),
         "ERROR: actualizar el guion en Lite no trajo sus historias. POR QUÉ: la persona tira para actualizar y la historia nueva no aparece hasta salir y volver a entrar. CÓMO: en lite/script-page.tsx, el onRefresh también pide storiesKeys.ofScript(id).",
       ).toBeTruthy();
+    });
+
+    it("keeps the stories of the script, with the error above them, when a refresh fails", async () => {
+      mountAt(`/lite/g/${SCRIPT_ID}`);
+      const section = await screen.findByRole("region", { name: "Historias para publicar" });
+      await within(section).findByRole("link", { name: new RegExp(TITLE) });
+
+      listAnswer = () => ({ status: 500, body: { error: "R2 no respondió" } });
+      act(() => void window.dispatchEvent(new Event("visibilitychange")));
+
+      expect(await within(section).findByText("No se pudieron traer las historias del guion.")).toBeTruthy();
+      if (!within(section).queryByRole("link", { name: new RegExp(TITLE) }))
+        throw new Error(
+          "ERROR: fallar la actualización escondió las historias del guion que ya estaban. POR QUÉ: la persona no encuentra qué publicar. CÓMO: en lite/script-stories.tsx mostrá el error junto a la lista si hay stories.data.",
+        );
     });
 
     it("when the list does not load says so with a retry, instead of leaving the section out as if there were none", async () => {

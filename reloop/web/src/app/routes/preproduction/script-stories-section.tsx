@@ -151,22 +151,28 @@ export function ScriptStoriesSection({
         <div aria-busy="true" aria-label="Cargando las historias del guion" className="mt-3 flex flex-col gap-3">
           <Skeleton className="h-10 w-full" />
         </div>
-      ) : stories.isError ? (
-        <div className="mt-3">
-          <ApiErrorNotice
-            title="No se pudieron traer las historias del guion."
-            error={stories.error}
-            onRetry={() => void stories.refetch()}
-          />
-        </div>
-      ) : stories.data.length ? (
-        <div>
-          {stories.data.map((story) => (
-            <ScriptStory key={story.id} story={story} />
-          ))}
-        </div>
       ) : (
-        <p className="mt-2 mb-0 text-[15px] text-muted-foreground">Todavía no hay historias para este guion.</p>
+        <>
+          {/* a refresh that fails keeps the stories that were on screen, with the error above them */}
+          {stories.isError ? (
+            <div className="mt-3">
+              <ApiErrorNotice
+                title="No se pudieron traer las historias del guion."
+                error={stories.error}
+                onRetry={() => void stories.refetch()}
+              />
+            </div>
+          ) : null}
+          {stories.data?.length ? (
+            <div>
+              {stories.data.map((story) => (
+                <ScriptStory key={story.id} story={story} />
+              ))}
+            </div>
+          ) : stories.isError ? null : (
+            <p className="mt-2 mb-0 text-[15px] text-muted-foreground">Todavía no hay historias para este guion.</p>
+          )}
+        </>
       )}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" disabled={!online || create.isPending} onClick={() => void createStory()}>
