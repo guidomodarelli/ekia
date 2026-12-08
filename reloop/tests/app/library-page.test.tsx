@@ -140,6 +140,48 @@ describe("library: views", () => {
     expect(await screen.findByRole("radiogroup", { name: "Cómo ver los videos" })).toBeTruthy();
   });
 
+  it("waits for the folders before laying out the videos, so a video in a folder never shows as a loose one", async () => {
+    let releaseFolders: (() => void) | undefined;
+    const foldersHeld = new Promise<void>((resolve) => {
+      releaseFolders = () => resolve();
+    });
+    const server = await startLibraryReloop({
+      "GET /api/folders": async () => {
+        await foldersHeld;
+        return { status: 200, body: FOLDERS };
+      },
+    });
+    mountAt("/", server);
+    await waitFor(() =>
+      expect(
+        server.requests.some((request) => request.path === "/api/videos"),
+        "ERROR: la Biblioteca no pidió los videos (GET /api/videos) mientras esperaba las carpetas. POR QUÉ: las dos listas se piden a la vez; si una espera a la otra, la página tarda el doble en cargar. CÓMO: en library-page.tsx, dejá la consulta `videos` sin depender de `folders`.",
+      ).toBe(true),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 150)); // the videos answer well within this
+
+    expect(
+      screen.queryByRole("link", { name: /Reel del lunes/ }),
+      `ERROR: la Biblioteca dibuja un video de una carpeta como suelto mientras llegan las carpetas. POR QUÉ: sin la lista de carpetas no se sabe cuál es cuál, y la pantalla salta (y muestra el selector cuadrados/lista) cuando llegan. CÓMO: en library-page.tsx, no armes la vista hasta que cargaron los videos y las carpetas.`,
+    ).toBeNull();
+    expect(
+      screen.queryByRole("radiogroup", { name: "Cómo ver los videos" }),
+      "ERROR: la Biblioteca muestra el selector cuadrados/lista mientras llegan las carpetas. POR QUÉ: todavía no se sabe si hay videos sueltos para acomodar, y el selector puede desaparecer cuando llegan. CÓMO: en library-page.tsx, dejá `videoList` vacía mientras `folders.isPending`.",
+    ).toBeNull();
+
+    releaseFolders?.();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("link", { name: /Suelto fijado/ }),
+        "ERROR: la Biblioteca no muestra los videos sueltos después de que llegaron las carpetas. POR QUÉ: la persona se queda sin ver sus videos. CÓMO: en library-page.tsx, `videoList` tiene que tomar `videos.data` apenas `folders` deja de estar pendiente.",
+      ).toBeTruthy(),
+    );
+    expect(
+      screen.queryByRole("link", { name: /Reel del lunes/ }),
+      "ERROR: la Biblioteca muestra como suelto un video de una carpeta, con las carpetas ya cargadas. POR QUÉ: en el inicio ese video va solo dentro de su carpeta. CÓMO: en library-page.tsx, pasale a `libraryView` las carpetas que llegaron (`folderList`).",
+    ).toBeNull();
+  });
+
   it("shows the list view with its columns, sorts by a column and remembers the choice", async () => {
     const server = await startLibraryReloop();
     mountAt("/?carpeta=reels", server);
@@ -391,13 +433,13 @@ describe("library: folders, trash and Claude atento", () => {
 
   it("deletes a video from the trash for good after confirming", async () => {
     const user = userEvent.setup();
-    const server = await startLibraryReloop({
-      "GET /api/trash": {
-        status: 200,
-        body: {
-          days: 30,
-          videos: [{ vid: "b000000001", title: "Borrado ayer", created: ago(30), trashedAt: ago(24) }],
-        },
+    const trashed = [{ vid: "b000000001", title: "Borrado ayer", created: ago(30), trashedAt: ago(24) }];
+    // Like Reloop, the trash stops listing a video once it was purged: the page refetches the trash after the purge,
+    // and a fixed answer would bring the video back over the page's own update (when it lands is up to the machine).
+    const server: FakeReloop = await startLibraryReloop({
+      "GET /api/trash": () => {
+        const purged = bulkCalls(server).flatMap((call) => (call as { vids: string[] }).vids);
+        return { status: 200, body: { days: 30, videos: trashed.filter((video) => !purged.includes(video.vid)) } };
       },
     });
     mountAt("/", server);

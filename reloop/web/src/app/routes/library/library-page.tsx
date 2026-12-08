@@ -152,8 +152,10 @@ export function LibraryPage() {
     setOpened(openedMoreByView.get(viewKey) ?? {});
   }
 
-  // An errored query has no data: the page shows the notice instead.
-  const videoList: LibraryVideo[] = videos.isSuccess ? videos.data : [];
+  // An errored query has no data: the page shows the notice instead. Nothing is laid out until the folders have
+  // answered too (or failed): without them a video in a folder looks like a loose one and the page jumps on arrival.
+  const loading = videos.isPending || folders.isPending;
+  const videoList: LibraryVideo[] = videos.isSuccess && !folders.isPending ? videos.data : [];
   const folderList: Folder[] = folders.isSuccess ? folders.data : [];
   const ownerName = owner.isSuccess ? owner.data.name : null;
   const view = libraryView({ videos: videoList, folders: folderList, folderId, query, statusFilter });
@@ -508,9 +510,7 @@ export function LibraryPage() {
             />
           ) : null}
 
-          {videos.isPending ? (
-            <p className="mt-6 mb-0 text-[15px] text-muted-foreground">Cargando tus videos…</p>
-          ) : null}
+          {loading ? <p className="mt-6 mb-0 text-[15px] text-muted-foreground">Cargando tus videos…</p> : null}
           {view.scope ? <StatusFilters scope={view.scope} current={statusFilter} onChoose={chooseFilter} /> : null}
           {!searching && folders.isSuccess && view.folderRows ? (
             <FolderRows
@@ -551,7 +551,7 @@ export function LibraryPage() {
               </section>
             );
           })}
-          {!videos.isPending && !videos.isError && view.empty ? (
+          {!loading && !videos.isError && view.empty ? (
             <>
               <EmptyState
                 className="py-16"
