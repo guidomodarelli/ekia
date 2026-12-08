@@ -78,18 +78,16 @@ const metaOf = (script: ScriptSummary): string =>
 /**
  * The list.
  *
- * @param props the scripts, the open one, the selection, how to open one and how to delete.
+ * @param props the scripts, the selection, how to open one and how to delete.
  * @returns the section, or nothing without scripts.
  */
 export function ScriptList({
   scripts,
-  openId,
   selection,
   onOpen,
   onDelete,
 }: {
   scripts: readonly ScriptSummary[];
-  openId: string | null;
   selection: ScriptSelection;
   onOpen: (id: string) => void;
   onDelete: (ids: string[]) => void;
@@ -110,7 +108,7 @@ export function ScriptList({
   }
 
   return (
-    <section className="mt-12">
+    <section className="mt-8">
       <div className="mx-1 mb-3 flex items-baseline justify-between gap-3">
         <h2 className="text-[17px] leading-tight font-semibold">Tus guiones</h2>
         <p className="text-xs font-medium text-muted-foreground">{toRecord} por grabar</p>
@@ -125,7 +123,7 @@ export function ScriptList({
               data-id={script.id}
               className={cn(
                 "group/row flex items-center border-t border-border pr-2.5 first:border-t-0",
-                selected ? "bg-primary/10" : openId === script.id ? "bg-muted" : "hover:bg-muted/50",
+                selected ? "bg-primary/10" : "hover:bg-muted/50",
               )}
               onMouseDown={(event) => {
                 if (event.shiftKey) event.preventDefault(); // so Shift does not select text

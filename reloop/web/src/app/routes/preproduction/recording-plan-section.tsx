@@ -1,12 +1,12 @@
 /**
- * «Para grabar», above the lines of the open script: which hook Claude recommends and why, what to prepare before
+ * «Para grabar», in the side panel of the open script: which hook Claude recommends and why, what to prepare before
  * (clothes, objects, printed pages, light) and in which order to record, to change and move the camera as little as
  * possible. Claude writes it with `preproduction.py recording`; the person corrects it right here and it saves by itself.
  * A script that has none (every one saved before this) takes one line, with «Completar» to write it by hand and «Que lo
  * complete Claude» to ask for it: an empty list is not an error.
  */
 import { useState } from "react";
-import { Sparkles } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { Button } from "../../../ui/button.tsx";
 import { AutoGrowTextarea, Label, SelectField } from "../../../ui/fields.tsx";
 import { TextListField } from "../../../ui/editable-text-list.tsx";
@@ -16,6 +16,7 @@ import {
   MAX_RECORDING_REASON_LENGTH,
 } from "../../../server/storage/recording-limits.ts";
 import type { RecordingPlan } from "../../api/queries/scripts.ts";
+import { AskClaudeButton } from "./ask-claude-button.tsx";
 import { hookChoices, isPlanEmpty } from "./recording-model.ts";
 
 /** The value of the menu's «no hook recommended» option. */
@@ -57,36 +58,35 @@ export function RecordingPlanSection({
 
   if (isPlanEmpty(plan) && !opened) {
     return (
-      <section aria-labelledby="recording-plan-title" className="mt-6">
-        <h3 id="recording-plan-title" className="text-base font-semibold">
+      <section aria-labelledby="recording-plan-title">
+        <h3 id="recording-plan-title" className="sr-only">
           Para grabar
         </h3>
-        <p className="mt-1 flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground">
+        <p className="m-0 flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground">
           Todavía sin completar: qué gancho grabar, qué preparar y en qué orden.
           <Button variant="ghost" size="sm" disabled={!online} onClick={() => setOpened(true)}>
+            <Pencil aria-hidden="true" />
             Completar
           </Button>
-          <Button variant="ghost" size="sm" title="Copia el pedido para el chat de Claude" onClick={onAskClaude}>
-            <Sparkles />
+          <AskClaudeButton variant="ghost" onClick={onAskClaude}>
             Que lo complete Claude
-          </Button>
+          </AskClaudeButton>
         </p>
       </section>
     );
   }
 
   return (
-    <section aria-labelledby="recording-plan-title" className="mt-6">
-      <h3 id="recording-plan-title" className="text-base font-semibold">
+    <section aria-labelledby="recording-plan-title">
+      <h3 id="recording-plan-title" className="sr-only">
         Para grabar
       </h3>
-      <div className="mt-3 grid gap-x-8 gap-y-5 lg:grid-cols-2">
-        <div className="grid content-start gap-2 lg:col-span-2">
+      <div className="grid gap-y-6">
+        <div className="grid content-start gap-2">
           <Label htmlFor="recording-plan-hook">Gancho que recomendamos</Label>
           <SelectField
             id="recording-plan-hook"
             compact
-            className="max-w-[560px]"
             value={recommended}
             options={hookOptions}
             disabled={!online}
@@ -100,7 +100,7 @@ export function RecordingPlanSection({
           <AutoGrowTextarea
             aria-label="Por qué ese gancho"
             placeholder="Por qué ese gancho"
-            className="max-w-[560px] min-h-9 py-1.5"
+            className="min-h-9 py-1.5"
             rows={1}
             maxLength={MAX_RECORDING_REASON_LENGTH}
             disabled={!online}

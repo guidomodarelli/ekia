@@ -1,0 +1,110 @@
+/**
+ * What is done with the open script, right under its title: reading it while recording, copying it and marking it
+ * recorded are always one tap away; once it is recorded (or has its project) so is taking it to Contenido a escala, the
+ * next step. The menu keeps what is used now and then.
+ */
+import { Copy, CircleCheck, Ellipsis, RefreshCw } from "lucide-react";
+import { Button, IconButton } from "../../../ui/button.tsx";
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "../../../ui/popover.tsx";
+import { Tooltip } from "../../../ui/tooltip.tsx";
+import { ScaleIcon, TrashIcon } from "../../components/icons.tsx";
+import { MicrophoneIcon } from "./preproduction-icons.tsx";
+
+/**
+ * The row.
+ *
+ * @param props whether the script is recorded, whether it has a project in Contenido a escala, whether Reloop is on and
+ *   what each action does.
+ * @returns the buttons and the menu.
+ */
+export function ScriptActions({
+  recorded,
+  hasProject,
+  online,
+  onRead,
+  onCopy,
+  onToggleRecorded,
+  onAnotherVersion,
+  onScale,
+  onDelete,
+}: {
+  recorded: boolean;
+  hasProject: boolean;
+  online: boolean;
+  onRead: () => void;
+  onCopy: () => void;
+  onToggleRecorded: () => void;
+  onAnotherVersion: () => void;
+  onScale: () => void;
+  onDelete: () => void;
+}) {
+  const scaleLabel = hasProject ? "Abrir en Contenido a escala" : "Editar a escala";
+  const scaleIsNext = recorded || hasProject;
+  const recordedButton = (
+    <Button
+      variant={recorded ? "secondary" : "outline"}
+      disabled={!online}
+      aria-pressed={recorded}
+      onClick={onToggleRecorded}
+    >
+      <CircleCheck aria-hidden="true" />
+      {recorded ? "Ya lo grabaste" : "Ya lo grabé"}
+    </Button>
+  );
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-2">
+      <Tooltip label="La compu te dice cada frase y te avisa cuando la dijiste completa" side="bottom">
+        <Button onClick={onRead}>
+          <MicrophoneIcon />
+          Leer mientras grabo
+        </Button>
+      </Tooltip>
+      <Button variant="outline" onClick={onCopy}>
+        <Copy aria-hidden="true" />
+        Copiar guion
+      </Button>
+      {recorded ? (
+        <Tooltip label="Tocá para dejarlo otra vez como «Por grabar»" side="bottom">
+          {recordedButton}
+        </Tooltip>
+      ) : (
+        recordedButton
+      )}
+      {scaleIsNext ? (
+        <Tooltip
+          label={
+            hasProject ? "Este guion ya tiene su proyecto" : "Cargá lo que grabaste y Claude lo corta en muchos videos"
+          }
+          side="bottom"
+        >
+          <Button variant="outline" onClick={onScale}>
+            <ScaleIcon className="size-4" />
+            {scaleLabel}
+          </Button>
+        </Tooltip>
+      ) : null}
+      <Menu>
+        <MenuTrigger asChild>
+          <IconButton label="Más acciones" icon={<Ellipsis />} tooltipSide="bottom" />
+        </MenuTrigger>
+        <MenuContent align="end" className="w-auto min-w-52">
+          <MenuItem disabled={!online} onSelect={onAnotherVersion}>
+            <RefreshCw aria-hidden="true" />
+            Otra versión
+          </MenuItem>
+          {scaleIsNext ? null : (
+            <MenuItem onSelect={onScale}>
+              <ScaleIcon className="size-4" />
+              {scaleLabel}
+            </MenuItem>
+          )}
+          <MenuSeparator />
+          <MenuItem variant="destructive" disabled={!online} onSelect={onDelete}>
+            <TrashIcon />
+            Borrar guion
+          </MenuItem>
+        </MenuContent>
+      </Menu>
+    </div>
+  );
+}

@@ -1,39 +1,60 @@
 /**
- * The open script: its title and idea, how long it takes at the person's rate, and its lines ready to say: the hook (and
- * up to 2 extra hooks for Trial Reels), the body and the final question (with the other options Claude proposed). Every
- * line is edited in place and saves by itself; the saves go in a queue and each one sends the version it had, so if
+ * The open script, with nothing before its lines but what is done with it: the title, one line with how long it takes at
+ * the person's rate, the actions (`script-actions.tsx`) and a row of buttons for everything else, which opens in a side
+ * panel (`script-panels.tsx`: «Para grabar», what is shared, its stories, the idea and the request). Then the script: the
+ * hook, the body and the closing, ready to say. The other hooks (up to 2, for Trial Reels) and the other closings Claude
+ * proposed are folded under theirs. At the right of each phrase with shots, a camera opens how to record it
+ * («Movimiento de cámara»).
+ *
+ * Every line is edited in place and saves by itself; the saves go in a queue and each one sends the version it had, so if
  * Claude (or another tab) saved in between the server answers 409 and the page shows that version instead of
- * overwriting it. Under each phrase with shots, how each one is recorded (it opens «Movimiento de cámara» on that shot).
- * Below: «Copiar guion», «Otra versión», «Ya lo grabé», «Leer mientras grabo» and «Editar a escala».
+ * overwriting it.
  *
  * The lines are `contenteditable`: their HTML is set once when the line mounts (the page mounts a new editor for each
  * version that comes from the server, with a new `key`) and read back from the DOM, so the caret never jumps while the
- * person types.
+ * person types. A folded hook stays in the page for the same reason. What is unfolded lives in the page, so a new version
+ * does not close it.
  */
-import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { cn } from "cn";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Video, X } from "lucide-react";
+import { Check, Lightbulb, Plus, X } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
-import { ProgressBar } from "../../../ui/feedback.tsx";
+import { Collapsible } from "../../../ui/collapsible.tsx";
+import { StatusBadge } from "../../../ui/status.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { ApiError } from "../../api/api-client.ts";
-import type { Script, ScriptEdit, ScriptStatus, ScriptVariant, Shot } from "../../api/queries/scripts.ts";
+import { useApi } from "../../api/api-context.tsx";
+import type { Script, ScriptEdit, ScriptStatus, ScriptVariant } from "../../api/queries/scripts.ts";
+import { storiesOfScriptQuery } from "../../api/queries/stories.ts";
 import { messageForPerson } from "../../components/api-error-notice.tsx";
-import { ScaleIcon } from "../../components/icons.tsx";
 import { useProjectDialogs } from "../../components/project-dialogs.tsx";
 import { copyText } from "../../lib/share.ts";
 import type { CameraLine } from "./camera/camera-steps.ts";
 import { CameraViewer } from "./camera/camera-viewer.tsx";
-import { shotSummary } from "./camera/shot-words.ts";
 import { AUTOSAVE_DELAY_MS, MAX_EXTRA_HOOKS } from "./preproduction-constants.ts";
-import { MicrophoneIcon, SparklesIcon } from "./preproduction-icons.tsx";
+import { SparklesIcon } from "./preproduction-icons.tsx";
 import { ReadingMode, type ReadingScript } from "./reading/reading-mode.tsx";
+import { ScriptActions } from "./script-actions.tsx";
 import { ScriptDecisions, type ScriptDecisionEdit, type ScriptDecisionValues } from "./script-decisions.tsx";
 import type { RecordingPlan } from "../../api/queries/scripts.ts";
 import { RecordingPlanSection } from "./recording-plan-section.tsx";
 import { followHook, planOf, planRequest, promisesResources, resourceRequest, resourcesOf } from "./recording-model.ts";
+import {
+  EditableLine,
+  KEY_WORDS,
+  LINE_GRID,
+  LineTime,
+  PHRASE_TEXT,
+  PhraseLabel,
+  PhraseWithCamera,
+  UNDER_FIRST_COLUMN,
+} from "./script-lines.tsx";
+import { scriptPanelIds } from "./script-panel-model.ts";
+import { ScriptPanelBar, ScriptPanelSheet } from "./script-panels.tsx";
+import type { ScriptUnfolded } from "./script-view.ts";
 import { ScriptStoriesSection } from "./script-stories-section.tsx";
 import { ShareResourcesSection } from "./share-resources-section.tsx";
 import { useRecordingPlan } from "./use-recording-plan.ts";
@@ -54,7 +75,6 @@ import {
 const FALLBACK_REQUESTED_SECONDS = 60;
 /** The length «Otra versión» asks for when the script does not say it. */
 const FALLBACK_VERSION_SECONDS = 30;
-const SCROLL_DELAY_MS = 60;
 export const SCRIPT_SECTION_ID = "guion-abierto";
 const CONFLICT_TOAST_MS = 9000;
 
@@ -77,6 +97,10 @@ export interface ScriptEditorEvents {
    * of them is open: a new version would close it).
    */
   onReadingChange: (open: boolean) => void;
+  /** «Borrar guion». */
+  onDelete: () => void;
+  /** The side panel, the hooks or the closings opened or closed. */
+  onUnfold: (change: Partial<ScriptUnfolded>) => void;
 }
 
 /** An extra hook on the page, with a key so adding or removing one keeps the others' DOM. */
@@ -115,143 +139,11 @@ const decisionsOf = (script: Script): ScriptDecisionValues => ({
 const textOf = (element: HTMLElement | null | undefined): string => (element ? storedTextOf(element.innerHTML) : "");
 /** An editable line as plain text, for what is copied. */
 const plainOf = (element: HTMLElement | null | undefined): string => plainTextOf(textOf(element));
-/** Enter leaves the line (a line is one sentence block; the save happens on leaving). */
-function blurOnEnter(event: KeyboardEvent<HTMLElement>): void {
-  if (event.key === "Enter") {
-    event.preventDefault();
-    event.currentTarget.blur();
-  }
-}
-
-/** The look the key words (`<em>`) have in every text of the script. */
-const KEY_WORDS = "[&_em]:font-bold [&_em]:not-italic [&_em]:text-primary";
-/** An editable line: a hover tint, the ring's focus and its placeholder while empty. */
-const EDITABLE = cn(
-  "min-h-[1.45em] rounded-sm text-[16.5px] leading-[1.45] text-foreground [overflow-wrap:anywhere] outline-none",
-  "hover:bg-muted/50 focus:outline-2 focus:outline-offset-2 focus:outline-ring",
-  "empty:before:font-normal empty:before:text-muted-foreground empty:before:content-[attr(data-placeholder)]",
-  KEY_WORDS,
-);
-/** The two columns of a line: when it starts (and its label) and the text. */
-const LINE_GRID =
-  "grid grid-cols-[40px_minmax(0,1fr)] items-start gap-x-[18px] gap-y-1.5 sm:grid-cols-[44px_minmax(0,1fr)] lg:grid-cols-[52px_minmax(0,1fr)]";
-/** The same, with a button at the end (an extra hook, another final question). */
-const OPTION_GRID =
-  "grid grid-cols-[40px_minmax(0,1fr)_auto] gap-x-[18px] gap-y-1.5 sm:grid-cols-[44px_minmax(0,1fr)_auto] lg:grid-cols-[52px_minmax(0,1fr)_auto]";
-/** What sits under the first column (the notes of the extra hooks and the final questions). */
-const UNDER_FIRST_COLUMN = "pl-[58px] sm:pl-[62px] lg:pl-[70px]";
-
-/** The bottom buttons (ReUI's `lg`): on the phone they go two per row and a long name wraps instead of overflowing. */
-const ACTION = "max-sm:h-auto max-sm:min-h-9 max-sm:min-w-0 max-sm:py-1.5 max-sm:whitespace-normal";
-
-/** An editable line: its name, its first HTML and what to do as the person types and leaves. */
-function EditableLine({
-  label,
-  html,
-  placeholder,
-  className,
-  lineRef,
-  onInput,
-  onLeave,
-}: {
-  label: string;
-  html: string;
-  placeholder?: string;
-  className?: string;
-  lineRef: (element: HTMLParagraphElement | null) => void;
-  onInput: () => void;
-  onLeave: () => void;
-}) {
-  return (
-    <p
-      ref={lineRef}
-      className={cn(EDITABLE, className)}
-      contentEditable
-      suppressContentEditableWarning
-      spellCheck={false}
-      role="textbox"
-      aria-label={label}
-      data-placeholder={placeholder}
-      dangerouslySetInnerHTML={{ __html: scriptHtml(html) }}
-      onInput={onInput}
-      onBlur={onLeave}
-      onKeyDown={blurOnEnter}
-    />
-  );
-}
-
-/** When a line starts and, under it, its label. */
-function LineTime({ start, label }: { start: string; label?: ReactNode }) {
-  return (
-    <span className="pt-1 text-xs font-medium text-muted-foreground">
-      <span>{start}</span>
-      {label ? <small className="mt-[3px] block text-[9px] font-medium text-warning-foreground">{label}</small> : null}
-    </span>
-  );
-}
-
-/** The label of an extra hook or another final question: «G2 · Trial Reel», «P2 · Opción». */
-function OptionLabel({ name, detail, className }: { name: string; detail: string; className?: string }) {
-  return (
-    <span className={cn("pt-[5px] text-[11px] font-medium tracking-[0.04em] text-warning-foreground", className)}>
-      {name}
-      <small className="mt-[3px] block text-[9px] font-medium tracking-normal">{detail}</small>
-    </span>
-  );
-}
-
-/** «plano medio · sillón» → «Plano medio · sillón». */
-const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
-/**
- * How a phrase is recorded, right under it (Guido, 30/11/2026: «al lado de cada frase»): one button per shot, in short
- * («Plano medio · sillón»; numbered when the phrase has several), that opens «Movimiento de cámara» on that very shot.
- * Nothing for a phrase without shots. The buttons are the phrase's siblings, not inside it: a tap on the text still
- * edits it.
- *
- * @param props the phrase as said in a sentence («la línea 2»), its shots and what a tap on one does.
- * @returns the buttons, or nothing without shots.
- */
-function PhraseShots({
-  phraseName,
-  shots,
-  onOpen,
-}: {
-  phraseName: string;
-  shots: readonly Shot[];
-  onOpen: (shotIndex: number) => void;
-}) {
-  if (!shots.length) return null;
-  return (
-    <div className="mt-1 -ml-2 flex flex-wrap gap-x-1 gap-y-0.5">
-      {shots.map((shot, index) => {
-        const summary = shotSummary(shot);
-        const which = shots.length > 1 ? `, toma ${index + 1} de ${shots.length}` : "";
-        return (
-          <Button
-            key={index}
-            variant="ghost"
-            size="xs"
-            aria-label={`Ver cómo grabar ${phraseName}${which}: ${summary}`}
-            title="Ver el movimiento de cámara de esta toma"
-            className="h-auto min-h-6 max-w-full justify-start py-0.5 text-left whitespace-normal text-muted-foreground hover:text-primary"
-            onClick={() => onOpen(index)}
-          >
-            <Video aria-hidden="true" />
-            {shots.length > 1 ? `${index + 1} · ` : ""}
-            {capitalized(summary)}
-          </Button>
-        );
-      })}
-    </div>
-  );
-}
-
 /**
  * The editor of one version of one script.
  *
- * @param props the script, the person's rate, whether Reloop is on, its Contenido a escala project (if any) and the
- *   page's {@link ScriptEditorEvents}.
+ * @param props the script, the person's rate, whether Reloop is on, its Contenido a escala project (if any), what
+ *   is unfolded around its lines and the page's {@link ScriptEditorEvents}.
  * @returns the section.
  */
 export function ScriptEditor({
@@ -266,12 +158,17 @@ export function ScriptEditor({
   askClaude,
   onUseIdea,
   onReadingChange,
+  onDelete,
+  unfolded,
+  onUnfold,
 }: {
   script: Script;
   wordsPerSecond: number;
   online: boolean;
   projectId: string | null;
+  unfolded: ScriptUnfolded;
 } & ScriptEditorEvents) {
+  const api = useApi();
   const projectDialogs = useProjectDialogs();
   const navigate = useNavigate();
   // What the save queue reads right away (the version it sends); the status the page shows is state.
@@ -302,9 +199,10 @@ export function ScriptEditor({
   const hookKeys = useRef<number[]>(
     (script.variantes ?? []).flatMap((saved, index) => (saved.dice ? [-1 - index] : [])),
   );
+  const stories = useQuery(storiesOfScriptQuery(api, script.id));
   const [reading, setReading] = useState<ReadingScript | null>(null);
   /** «Movimiento de cámara» open: the lines as they were on screen and the phrase and shot it opened on. */
-  const [camera, setCamera] = useState<{ lines: CameraLine[]; start: string; shot: number } | null>(null);
+  const [camera, setCamera] = useState<{ lines: CameraLine[]; start: string } | null>(null);
 
   const recordingPlan = useRecordingPlan(planOf(script), save);
   const shareResources = useShareResources(script.id, resourcesOf(script), save);
@@ -576,9 +474,9 @@ export function ScriptEditor({
     ];
   }
 
-  function openCamera(start: string, shot: number): void {
+  function openCamera(start: string): void {
     onReadingChange(true);
-    setCamera({ lines: cameraLines(), start, shot });
+    setCamera({ lines: cameraLines(), start });
   }
 
   function closeCamera(): void {
@@ -642,128 +540,150 @@ export function ScriptEditor({
         ? "Uno más y tenés 3 para Trial Reels."
         : "Para Trial Reels: grabá 3 ganchos y publicá un video con cada uno. El que más enganche va a tu perfil.";
 
+  const extraHooksLabel =
+    variants.length > 1 ? `Otros ${variants.length} ganchos` : variants.length ? "Otro gancho" : "Sumar más ganchos";
+  const otherClosingsLabel = closings.others.length > 1 ? `Otros ${closings.others.length} cierres` : "Otro cierre";
+  const panels = scriptPanelIds(promisesResources(decisions.pedido.tipo, shareResources.resources));
+  const missingResource = panels.includes("resources") && !shareResources.resources.archivos.length;
+
   return (
-    <section className="mt-8 sm:mt-11" id={SCRIPT_SECTION_ID} aria-label="Guion abierto">
-      <h2
-        className={cn("font-serif text-[28px] leading-[1.1] [overflow-wrap:anywhere]", KEY_WORDS)}
+    <section id={SCRIPT_SECTION_ID} aria-label="Guion abierto">
+      <h1
+        className={cn("m-0 font-serif text-3xl leading-[1.1] [overflow-wrap:anywhere] sm:text-4xl", KEY_WORDS)}
         dangerouslySetInnerHTML={{ __html: scriptHtml(script.titulo) || "Tu guion" }}
       />
-      <ScriptDecisions decisions={decisions} online={online} onChange={changeDecisions} />
-      {script.idea ? (
-        <button
-          type="button"
-          className="mt-2.5 line-clamp-2 w-full cursor-pointer bg-transparent p-0 text-left text-sm leading-normal text-muted-foreground [-webkit-box-orient:vertical] hover:text-foreground"
-          title="Tocá para cambiar la idea y escribir otro guion"
-          onClick={() => onUseIdea(script.idea ?? "")}
-        >
-          Tu idea: {script.idea.replace(/\s+/g, " ")}
-        </button>
-      ) : null}
-      <div className="mt-4 flex flex-wrap items-center gap-3.5">
-        <b className="text-sm font-medium text-muted-foreground">
+      <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">
+        <StatusBadge tone={recorded ? "approved" : "review"}>{recorded ? "Grabado" : "Por grabar"}</StatusBadge>
+        <span>
           {measure.words} palabras · dura ≈ {formatMinutesSeconds(measure.seconds)} a tu ritmo · pediste{" "}
           {requestedSeconds} s
-        </b>
-        <ProgressBar
-          value={(measure.seconds / requestedSeconds) * 100}
-          label="Cuánto dura respecto de lo que pediste"
-          className={cn(
-            "min-w-[180px] flex-1",
-            measure.close
-              ? "[&>[data-slot=progress-indicator]]:bg-success"
-              : "[&>[data-slot=progress-indicator]]:bg-warning",
-          )}
-        />
+        </span>
+        {measure.close ? null : (
+          <span className="font-medium text-warning-foreground">
+            {measure.seconds > requestedSeconds ? "Se pasa" : "Quedó corto"}
+          </span>
+        )}
       </div>
-      <RecordingPlanSection
-        plan={recordingPlan.plan}
-        hookTexts={[
-          lineTexts.length ? plainTextOf(lineTexts[0]) : plainTextOf(hookHtml),
-          ...variantTexts.filter(Boolean),
-        ]}
+      <ScriptActions
+        recorded={recorded}
+        hasProject={projectId !== null}
         online={online}
-        onChange={recordingPlan.change}
-        onCommit={recordingPlan.flush}
-        onAskClaude={() => askClaude(planRequest(script.id, script.titulo))}
+        onRead={() => void openReading()}
+        onCopy={() => void copyScript()}
+        onToggleRecorded={() => void save({ estado: recorded ? "por grabar" : "grabado" })}
+        onAnotherVersion={() =>
+          onAnotherVersion(
+            anotherVersionRequest(script.titulo, script.segundos || FALLBACK_VERSION_SECONDS, {
+              intencion: decisions.intencion,
+              forma: decisions.forma,
+              pedido: decisions.pedido.tipo,
+            }),
+          )
+        }
+        onScale={openScale}
+        onDelete={onDelete}
       />
-      <ol className="mt-4 list-none border-t border-border p-0" aria-label="Tu guion">
-        <li className={cn(LINE_GRID, "pt-3 pb-1 sm:pt-3")}>
-          <LineTime start={startOf(0)} label={variants.length ? "G1 · Trial Reel" : "Gancho"} />
+      <ScriptPanelBar
+        panels={panels}
+        storyCount={stories.data?.length ?? null}
+        missingResource={missingResource}
+        onOpen={(panel) => onUnfold({ panel })}
+      />
+      <ol className="m-0 mt-4 grid list-none gap-3.5 p-0" aria-label="Tu guion">
+        <li className={LINE_GRID}>
+          <LineTime start={startOf(0)} labeled />
           <div className="min-w-0">
-            <EditableLine
-              label="Gancho"
-              html={hookHtml}
-              className="font-medium"
-              lineRef={(element) => {
-                lines.current.hook = element;
-              }}
-              onInput={onLineInput}
-              onLeave={() => void saveTexts()}
-            />
-            <PhraseShots phraseName="el gancho" shots={hookShots} onOpen={(shot) => openCamera("hook", shot)} />
+            <PhraseLabel name={variants.length ? "G1 · Trial Reel" : "Gancho"} />
+            <PhraseWithCamera
+              phraseName="el gancho"
+              shotCount={hookShots.length}
+              onOpenCamera={() => openCamera("hook")}
+            >
+              <EditableLine
+                label="Gancho"
+                html={hookHtml}
+                className="font-semibold"
+                lineRef={(element) => {
+                  lines.current.hook = element;
+                }}
+                onInput={onLineInput}
+                onLeave={() => void saveTexts()}
+              />
+            </PhraseWithCamera>
           </div>
         </li>
-        <li className="border-b border-border pb-3.5">
-          {variants.map((row, index) => {
-            // the number a hook is saved with: its place among the hooks that have text (an empty row takes none)
-            const empty = variantFilled[index] === false;
-            const number = empty ? index + 2 : variantFilled.slice(0, index).filter(Boolean).length + 2;
-            return (
-              <div key={row.key} className={cn(OPTION_GRID, "items-start pt-2.5 pb-1")}>
-                <OptionLabel name={empty ? "Nuevo" : `G${number}`} detail="Trial Reel" />
-                <div className="min-w-0">
-                  <EditableLine
-                    label={`Gancho ${number}`}
-                    html={row.initial}
-                    placeholder="Escribí otra forma de arrancar el video…"
-                    className="font-medium"
-                    lineRef={(element) => {
-                      if (element) lines.current.variants.set(row.key, element);
-                      else lines.current.variants.delete(row.key);
-                    }}
-                    onInput={onVariantInput}
-                    onLeave={() => void saveVariants()}
-                  />
-                  <PhraseShots
-                    phraseName={`el gancho ${number}`}
-                    shots={row.saved.tomas ?? []}
-                    onOpen={(shot) => openCamera(`variant-${row.key}`, shot)}
-                  />
-                </div>
-                <IconButton
-                  label={`Quitar el gancho ${number}`}
-                  icon={<X />}
-                  size="icon-sm"
-                  className="ml-auto"
-                  onClick={() => removeVariant(row.key)}
-                />
+        <li className={cn("-mt-2", UNDER_FIRST_COLUMN)}>
+          {/* kept in the page while folded: the hooks are read from the DOM to save, copy and read them */}
+          <Collapsible
+            label={extraHooksLabel}
+            open={unfolded.hooks}
+            onOpenChange={(hooks) => onUnfold({ hooks })}
+            keepMounted
+          >
+            <div className="grid gap-3 pt-1 pb-3">
+              {variants.map((row, index) => {
+                // the number a hook is saved with: its place among the hooks that have text (an empty row takes none)
+                const empty = variantFilled[index] === false;
+                const number = empty ? index + 2 : variantFilled.slice(0, index).filter(Boolean).length + 2;
+                return (
+                  <div key={row.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-1">
+                    <div className="min-w-0">
+                      <PhraseLabel name={empty ? "Nuevo" : `G${number}`} detail="Trial Reel" />
+                      <PhraseWithCamera
+                        phraseName={`el gancho ${number}`}
+                        shotCount={row.saved.tomas?.length ?? 0}
+                        onOpenCamera={() => openCamera(`variant-${row.key}`)}
+                      >
+                        <EditableLine
+                          label={`Gancho ${number}`}
+                          html={row.initial}
+                          placeholder="Escribí otra forma de arrancar el video…"
+                          className="font-medium"
+                          lineRef={(element) => {
+                            if (element) lines.current.variants.set(row.key, element);
+                            else lines.current.variants.delete(row.key);
+                          }}
+                          onInput={onVariantInput}
+                          onLeave={() => void saveVariants()}
+                        />
+                      </PhraseWithCamera>
+                    </div>
+                    <IconButton
+                      label={`Quitar el gancho ${number}`}
+                      icon={<X />}
+                      size="icon-sm"
+                      className="mt-5"
+                      onClick={() => removeVariant(row.key)}
+                    />
+                  </div>
+                );
+              })}
+              <div className="flex flex-wrap items-center gap-2">
+                {variants.length < MAX_EXTRA_HOOKS ? (
+                  <>
+                    <Button variant="outline" size="sm" onClick={addVariant}>
+                      <Plus aria-hidden="true" />
+                      Gancho extra
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => askClaude(extraHookRequest(script.titulo))}>
+                      <SparklesIcon />
+                      Pedirle otro a Claude
+                    </Button>
+                  </>
+                ) : null}
+                <span className="text-[13px] leading-snug text-muted-foreground">{variantsNote}</span>
               </div>
-            );
-          })}
-          <div className={cn("flex flex-wrap items-center gap-2.5 pt-2 sm:gap-2", UNDER_FIRST_COLUMN)}>
-            {variants.length < MAX_EXTRA_HOOKS ? (
-              <>
-                <Button variant="outline" size="sm" onClick={addVariant}>
-                  + Gancho extra
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  title="Copia el pedido para el chat de Claude"
-                  onClick={() => askClaude(extraHookRequest(script.titulo))}
-                >
-                  <SparklesIcon />
-                  Con Claude
-                </Button>
-              </>
-            ) : null}
-            <span className="text-[13px] leading-snug text-muted-foreground">{variantsNote}</span>
-          </div>
+            </div>
+          </Collapsible>
         </li>
         {partHtml.map((html, index) => (
-          <li key={index} className={cn(LINE_GRID, "border-b border-border py-3.5 sm:py-3")}>
+          <li key={index} className={LINE_GRID}>
             <LineTime start={startOf(index + 1)} />
-            <div className="min-w-0">
+            <PhraseWithCamera
+              phraseName={`la línea ${index + 1}`}
+              shotCount={script.partes[index]?.tomas?.length ?? 0}
+              onOpenCamera={() => openCamera(`line-${index}`)}
+            >
               <EditableLine
                 label={`Línea ${index + 1}`}
                 html={html}
@@ -773,162 +693,129 @@ export function ScriptEditor({
                 onInput={onLineInput}
                 onLeave={() => void saveTexts()}
               />
-              <PhraseShots
-                phraseName={`la línea ${index + 1}`}
-                shots={script.partes[index]?.tomas ?? []}
-                onOpen={(shot) => openCamera(`line-${index}`, shot)}
-              />
-            </div>
+            </PhraseWithCamera>
           </li>
         ))}
-        <li key={closings.key} className={cn(LINE_GRID, "border-b border-border py-3.5 sm:py-3")}>
-          <LineTime
-            start={startOf(partHtml.length + 1)}
-            label={closings.others.length ? `${closing.name} · elegida` : closing.name}
-          />
+        <li key={closings.key} className={LINE_GRID}>
+          <LineTime start={startOf(partHtml.length + 1)} labeled />
           <div className="min-w-0">
-            <EditableLine
-              label={closing.name}
-              html={closings.chosen}
-              placeholder={closing.placeholder}
-              className="font-medium"
-              lineRef={(element) => {
-                lines.current.closing = element;
-              }}
-              onInput={onLineInput}
-              onLeave={() => void saveTexts()}
-            />
-            <PhraseShots
+            <PhraseLabel name={closing.name} />
+            <PhraseWithCamera
               phraseName={closing.phrase}
-              shots={closingShots}
-              onOpen={(shot) => openCamera("closing", shot)}
-            />
+              shotCount={closingShots.length}
+              onOpenCamera={() => openCamera("closing")}
+            >
+              <EditableLine
+                label={closing.name}
+                html={closings.chosen}
+                placeholder={closing.placeholder}
+                className="font-semibold"
+                lineRef={(element) => {
+                  lines.current.closing = element;
+                }}
+                onInput={onLineInput}
+                onLeave={() => void saveTexts()}
+              />
+            </PhraseWithCamera>
           </div>
         </li>
         {closings.others.length ? (
-          <li className="border-b border-border pb-3">
-            {closings.others.map((other, index) => (
-              <div key={`${closings.key}-${index}`} className={cn(OPTION_GRID, "items-center pt-2 pb-0.5")}>
-                <OptionLabel name={`${closing.name.charAt(0)}${index + 2}`} detail="Opción" className="pt-0" />
-                <p
-                  className={cn(
-                    "m-0 text-base leading-[1.45] text-muted-foreground [overflow-wrap:anywhere]",
-                    KEY_WORDS,
-                  )}
-                  dangerouslySetInnerHTML={{ __html: scriptHtml(other) }}
-                />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  title={`Usar esta como ${closing.phrase}`}
-                  onClick={() => chooseClosing(index)}
-                >
-                  Elegir
-                </Button>
+          <li className={cn("-mt-2", UNDER_FIRST_COLUMN)}>
+            <Collapsible
+              label={otherClosingsLabel}
+              open={unfolded.closings}
+              onOpenChange={(open) => onUnfold({ closings: open })}
+            >
+              <div className="grid gap-3 pt-1">
+                {closings.others.map((other, index) => (
+                  <div
+                    key={`${closings.key}-${index}`}
+                    className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3"
+                  >
+                    <p
+                      className={cn("m-0 text-muted-foreground", PHRASE_TEXT, KEY_WORDS)}
+                      dangerouslySetInnerHTML={{ __html: scriptHtml(other) }}
+                    />
+                    <Button variant="outline" size="sm" onClick={() => chooseClosing(index)}>
+                      <Check aria-hidden="true" />
+                      Elegir
+                    </Button>
+                  </div>
+                ))}
+                <span className="text-[13px] leading-snug text-muted-foreground">
+                  Elegí {closing.phrase} que más te guste: la elegida es la que se copia y se lee mientras grabás.
+                </span>
               </div>
-            ))}
-            <span className={cn("mt-2 block text-[12.5px] leading-snug text-muted-foreground", UNDER_FIRST_COLUMN)}>
-              Elegí {closing.phrase} que más te guste: la elegida es la que se copia y se lee mientras grabás.
-            </span>
+            </Collapsible>
           </li>
         ) : null}
       </ol>
-      {promisesResources(decisions.pedido.tipo, shareResources.resources) ? (
-        <ShareResourcesSection
-          scriptId={script.id}
-          request={decisions.pedido}
-          resources={shareResources.resources}
-          online={online}
-          uploading={shareResources.uploading}
-          onMessageChange={shareResources.setMessage}
-          onQuestionChange={shareResources.setQuestion}
-          onCommitTexts={shareResources.flushTexts}
-          onCopy={(text, what) => void shareResources.copy(text, what)}
-          onPickFiles={(files) => void shareResources.addFiles(files)}
-          onRemoveFile={(fileId) => void shareResources.removeFile(fileId)}
-          onAskClaude={() => askClaude(resourceRequest(script.id, script.titulo, decisions.pedido))}
-        />
-      ) : null}
-      <ScriptStoriesSection
-        scriptId={script.id}
-        scriptTitle={script.titulo ?? ""}
-        online={online}
-        onAskClaude={askClaude}
-      />
-      <div className="mt-[22px] grid grid-cols-2 gap-2.5 sm:mt-[18px] sm:flex sm:flex-wrap sm:gap-2">
-        <Button variant="default" size="lg" className={ACTION} onClick={() => void copyScript()}>
-          Copiar guion
-        </Button>
-        <Button
-          variant="outline"
-          size="lg"
-          className={ACTION}
-          disabled={!online}
-          onClick={() =>
-            onAnotherVersion(
-              anotherVersionRequest(script.titulo, script.segundos || FALLBACK_VERSION_SECONDS, {
-                intencion: decisions.intencion,
-                forma: decisions.forma,
-                pedido: decisions.pedido.tipo,
-              }),
-            )
-          }
-        >
-          Otra versión
-        </Button>
-        <Button
-          variant={recorded ? "secondary" : "outline"}
-          size="lg"
-          className={cn(ACTION, recorded && "group/recorded relative inline-grid place-items-center")}
-          disabled={!online}
-          title={recorded ? "Tocá para dejarlo otra vez como «por grabar»" : undefined}
-          aria-label={recorded ? "✓ Ya lo grabaste" : "Ya lo grabé"}
-          onClick={() => void save({ estado: recorded ? "por grabar" : "grabado" })}
-        >
-          {recorded ? (
-            <>
-              <span className="[grid-area:1/1] transition-opacity [@media(hover:hover)]:group-hover/recorded:opacity-0 [@media(hover:hover)]:group-focus-visible/recorded:opacity-0">
-                ✓ Ya lo grabaste
-              </span>
-              <span
-                className="opacity-0 transition-opacity [grid-area:1/1] [@media(hover:hover)]:group-hover/recorded:opacity-100 [@media(hover:hover)]:group-focus-visible/recorded:opacity-100"
-                aria-hidden="true"
-              >
-                ¿Volver a grabar?
-              </span>
-            </>
-          ) : (
-            "Ya lo grabé"
-          )}
-        </Button>
-        <Button
-          variant="default"
-          size="lg"
-          className={ACTION}
-          title="La compu te dice cada frase y te avisa cuando la dijiste completa"
-          onClick={() => void openReading()}
-        >
-          <MicrophoneIcon />
-          Leer mientras grabo
-        </Button>
-        <Button
-          variant={recorded || projectId ? "default" : "outline"}
-          size="lg"
-          className={ACTION}
-          title={
-            projectId
-              ? "Este guion ya tiene su proyecto en Contenido a escala"
-              : "Cargá lo que grabaste y Claude lo corta en muchos videos"
-          }
-          onClick={openScale}
-        >
-          <ScaleIcon className="size-4" />
-          <span>{projectId ? "Abrir en Contenido a escala" : "Editar a escala"}</span>
-        </Button>
-      </div>
-      <p className="mt-4 text-[13px] leading-snug text-muted-foreground">
+      <p className="mt-6 mb-10 text-[13px] leading-snug text-muted-foreground">
         Tocá cualquier línea para cambiarla: se guarda sola.
       </p>
+      <ScriptPanelSheet
+        title={title}
+        panels={panels}
+        open={unfolded.panel}
+        onChange={(panel) => onUnfold({ panel })}
+        content={{
+          recording: (
+            <RecordingPlanSection
+              plan={recordingPlan.plan}
+              hookTexts={[
+                lineTexts.length ? plainTextOf(lineTexts[0]) : plainTextOf(hookHtml),
+                ...variantTexts.filter(Boolean),
+              ]}
+              online={online}
+              onChange={recordingPlan.change}
+              onCommit={recordingPlan.flush}
+              onAskClaude={() => askClaude(planRequest(script.id, script.titulo))}
+            />
+          ),
+          resources: (
+            <ShareResourcesSection
+              scriptId={script.id}
+              request={decisions.pedido}
+              resources={shareResources.resources}
+              online={online}
+              uploading={shareResources.uploading}
+              onMessageChange={shareResources.setMessage}
+              onQuestionChange={shareResources.setQuestion}
+              onCommitTexts={shareResources.flushTexts}
+              onCopy={(text, what) => void shareResources.copy(text, what)}
+              onPickFiles={(files) => void shareResources.addFiles(files)}
+              onRemoveFile={(fileId) => void shareResources.removeFile(fileId)}
+              onAskClaude={() => askClaude(resourceRequest(script.id, script.titulo, decisions.pedido))}
+            />
+          ),
+          stories: (
+            <ScriptStoriesSection
+              scriptId={script.id}
+              scriptTitle={script.titulo ?? ""}
+              stories={stories}
+              online={online}
+              onAskClaude={askClaude}
+            />
+          ),
+          settings: (
+            <>
+              <ScriptDecisions decisions={decisions} online={online} onChange={changeDecisions} />
+              {script.idea ? (
+                <div className="mt-6">
+                  <h3 className="m-0 text-sm font-medium">Tu idea</h3>
+                  <p className="mt-1.5 mb-3 text-[15px] leading-normal whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
+                    {script.idea}
+                  </p>
+                  <Button variant="outline" size="sm" onClick={() => onUseIdea(script.idea ?? "")}>
+                    <Lightbulb aria-hidden="true" />
+                    Escribir otro guion con esta idea
+                  </Button>
+                </div>
+              ) : null}
+            </>
+          ),
+        }}
+      />
       {reading ? (
         <ReadingMode
           script={reading}
@@ -943,18 +830,9 @@ export function ScriptEditor({
           lines={camera.lines}
           wordsPerSecond={script.ritmo || wordsPerSecond}
           startLine={camera.start}
-          startShot={camera.shot}
           onClose={closeCamera}
         />
       ) : null}
     </section>
-  );
-}
-
-/** Scrolls the page to the open script (after opening one from the list or when Claude saved a new one). */
-export function scrollToScript(): void {
-  setTimeout(
-    () => document.getElementById(SCRIPT_SECTION_ID)?.scrollIntoView?.({ behavior: "smooth", block: "start" }),
-    SCROLL_DELAY_MS,
   );
 }

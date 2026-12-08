@@ -1,11 +1,10 @@
 /**
  * What the camera viewer says of a shot, in Spanish: how to record it (one or a few sentences, in the voice of the
- * page: «Entrá caminando hacia la cámara desde unos 3 pasos y frená en plano medio»), its details (posture, place,
- * action) and the short summary on the button next to each phrase. Every value of the lists has its words (the `Record`s
+ * page: «Entrá caminando hacia la cámara desde unos 3 pasos y frená en plano medio»), and its details, one by one
+ * (framing, angle, movement, posture, gesture, place, action). Every value of the lists has its words (the `Record`s
  * fail to compile when a value is added to `server/storage/shots.ts` without them).
  */
 import type {
-  Shot,
   ShotAngle,
   ShotFraming,
   ShotGesture,
@@ -16,7 +15,7 @@ import type {
 import type { PhoneStand, ResolvedShot, ShotPlan } from "./shot-plan.ts";
 
 /** The framing's name, as said in a sentence («frená en plano medio»). */
-export const FRAMING_NAMES: Record<ShotFraming, string> = {
+const FRAMING_NAMES: Record<ShotFraming, string> = {
   general: "plano general",
   medio: "plano medio",
   medio_corto: "plano medio corto",
@@ -26,7 +25,7 @@ export const FRAMING_NAMES: Record<ShotFraming, string> = {
 };
 
 /** What each framing shows. */
-export const FRAMING_HINTS: Record<ShotFraming, string> = {
+const FRAMING_HINTS: Record<ShotFraming, string> = {
   general: "de cuerpo entero",
   medio: "de la cintura para arriba",
   medio_corto: "del pecho para arriba",
@@ -35,7 +34,7 @@ export const FRAMING_HINTS: Record<ShotFraming, string> = {
   pantalla: "la pantalla del celu o de la compu",
 };
 
-export const ANGLE_NAMES: Record<ShotAngle, string> = {
+const ANGLE_NAMES: Record<ShotAngle, string> = {
   frontal: "de frente",
   tres_cuartos: "de tres cuartos",
   perfil: "de perfil",
@@ -45,7 +44,7 @@ export const ANGLE_NAMES: Record<ShotAngle, string> = {
   sobre_hombro: "por encima del hombro",
 };
 
-export const MOVEMENT_NAMES: Record<ShotMovement, string> = {
+const MOVEMENT_NAMES: Record<ShotMovement, string> = {
   fija: "fija",
   acercamiento: "acercamiento",
   alejamiento: "alejamiento",
@@ -158,33 +157,31 @@ export function shotInstruction(plan: InstructionPlan): string {
   return [movementSentence(plan), coversTwice ? "" : gesture, transition].filter(Boolean).join(" ");
 }
 
-/**
- * The details under the instruction: the posture, the place and what the person does.
- *
- * @param shot the shot with its defaults.
- * @returns one short text per detail.
- */
-export function shotDetails(shot: ResolvedShot): string[] {
-  const action = shot.accion.trim();
-  return [
-    POSTURE_NAMES[shot.postura],
-    shot.lugar.trim() ? `Lugar: ${shot.lugar.trim()}` : "",
-    action ? `${action.charAt(0).toUpperCase()}${action.slice(1)}` : "",
-  ].filter(Boolean);
+/** One thing a shot says («Plano», «Plano medio: de la cintura para arriba»). */
+export interface ShotDetail {
+  name: string;
+  value: string;
 }
 
+/** «sillón» → «Sillón». */
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /**
- * A shot in a few words, as saved (only what it says): «plano medio · de frente · fija · sillón».
+ * Everything a shot says, one by one, under its instruction: the viewer is the only place where the page shows it.
  *
- * @param shot the shot as Reloop keeps it.
- * @returns the summary, or «sin indicaciones».
+ * @param shot the shot with its defaults.
+ * @returns its details (the gesture, the place and the action only when it has them).
  */
-export function shotSummary(shot: Shot): string {
-  const parts = [
-    shot.plano ? FRAMING_NAMES[shot.plano] : "",
-    shot.angulo ? ANGLE_NAMES[shot.angulo] : "",
-    shot.movimiento ? MOVEMENT_NAMES[shot.movimiento] : "",
-    shot.lugar?.trim() ?? "",
-  ].filter(Boolean);
-  return parts.join(" · ") || "sin indicaciones";
+export function shotDetails(shot: ResolvedShot): ShotDetail[] {
+  return [
+    { name: "Plano", value: `${FRAMING_NAMES[shot.plano]}: ${FRAMING_HINTS[shot.plano]}` },
+    { name: "Ángulo", value: ANGLE_NAMES[shot.angulo] },
+    { name: "Movimiento", value: MOVEMENT_NAMES[shot.movimiento] },
+    { name: "Postura", value: POSTURE_NAMES[shot.postura] },
+    { name: "Gesto", value: GESTURE_SENTENCES[shot.gesto].replace(/\.$/, "") },
+    { name: "Lugar", value: shot.lugar.trim() },
+    { name: "Acción", value: shot.accion.trim() },
+  ]
+    .filter((detail) => detail.value)
+    .map(({ name, value }) => ({ name, value: capitalized(value) }));
 }

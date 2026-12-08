@@ -35,14 +35,12 @@ describe("the steps", () => {
     expect(steps[2]!.lineText).toBe("Otra línea");
   });
 
-  it("a phrase's button opens at its shot: the first by default, the one it names when the phrase has several", () => {
+  it("a phrase's button opens at the first of its shots", () => {
     const steps = cameraSteps(LINES, 2.5);
     expect(stepOf(steps, "line-2")).toBe(2);
     expect(stepOf(steps, "hook")).toBe(0);
-    expect(stepOf(steps, "hook", 1)).toBe(1);
-    // a line without shots, or a shot it does not have: the first of all
+    // a line without shots: the first of all
     expect(stepOf(steps, "line-1")).toBe(0);
-    expect(stepOf(steps, "line-2", 4)).toBe(0);
   });
 
   it("finds the fragment said in the line, to mark it", () => {

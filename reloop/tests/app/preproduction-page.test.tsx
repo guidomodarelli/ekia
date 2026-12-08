@@ -69,16 +69,12 @@ const SCRIPT_WITH_WHIP = {
 };
 const SLOW_MOTION_NOTICE = "En cámara lenta para que veas cómo se hace: al grabar, este giro es rápido.";
 
-/** The button next to each phrase of {@link SCRIPT_WITH_SHOTS} that opens the viewer on one of its shots. */
-const SHOT_BUTTONS = {
-  hook: [
-    "Ver cómo grabar el gancho, toma 1 de 3: plano medio · caminás hacia la cámara",
-    "Ver cómo grabar el gancho, toma 2 de 3: plano medio · acercamiento",
-    "Ver cómo grabar el gancho, toma 3 de 3: pantalla",
-  ],
-  extraHook: "Ver cómo grabar el gancho 2: primer plano · en la mano",
-  line2: "Ver cómo grabar la línea 2: plano medio · sillón",
-  closing: "Ver cómo grabar la pregunta final: primer plano · de tres cuartos",
+/** The camera next to each phrase of {@link SCRIPT_WITH_SHOTS} that opens the viewer on its first shot. */
+const CAMERAS = {
+  hook: "Ver cómo grabar el gancho: 3 tomas",
+  extraHook: "Ver cómo grabar el gancho 2: 1 toma",
+  line2: "Ver cómo grabar la línea 2: 1 toma",
+  closing: "Ver cómo grabar la pregunta final: 1 toma",
 } as const;
 
 const SUMMARIES = [
@@ -209,6 +205,20 @@ function holdSaves(routes: FakeRoutes, script: object, failFirst = false) {
   };
   return { releases };
 }
+/** Opens the idea and the request of the script in the side panel. */
+async function openSettings(): Promise<void> {
+  fireEvent.click(await screen.findByRole("button", { name: "Idea y pedido" }));
+  await screen.findByRole("tab", { name: "Idea y pedido", selected: true });
+}
+/** Picks an option of «Más acciones» of the script. */
+async function pickAction(name: string): Promise<void> {
+  fireEvent.keyDown(await screen.findByRole("button", { name: "Más acciones" }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name }));
+}
+/** Shows what is folded under the hook or the closing, by its button. */
+async function unfold(name: string): Promise<void> {
+  fireEvent.click(await screen.findByRole("button", { name }));
+}
 const pedidoButton = () => screen.getByRole("button", { name: /^Pedido:/ });
 
 describe("Guiones", () => {
@@ -238,7 +248,7 @@ describe("Guiones", () => {
 
   it("asks «¿Para qué es?» and «Formato» (Claude proposes by default) and copies what was chosen with its exact value", async () => {
     const user = userWithClipboard();
-    mountAt("/preproduction", reloop.baseUrl);
+    mountAt("/preproduction#/all", reloop.baseUrl);
     const idea = await screen.findByRole("textbox", { name: "Tu idea" });
     const intentButton = screen.getByRole("button", { name: "¿Para qué es?: Que Claude proponga" });
     expect(screen.getByRole("button", { name: "Formato: Que Claude proponga" })).toBeTruthy();
@@ -288,7 +298,7 @@ describe("Guiones", () => {
     const user = userWithClipboard();
     localStorage.setItem("preproduction_intent", "inspirar");
     localStorage.setItem("preproduction_shape", "caso");
-    mountAt("/preproduction", reloop.baseUrl);
+    mountAt("/preproduction#/all", reloop.baseUrl);
     await user.click(await screen.findByRole("button", { name: "Formato: Caso real" }));
     await user.click(await screen.findByRole("menuitemradio", { name: /^Que Claude proponga/ }));
     expect(screen.getByRole("button", { name: "Formato: Que Claude proponga" })).toBeTruthy();
@@ -297,7 +307,7 @@ describe("Guiones", () => {
   });
 
   it("lists each script with what it is for and its format, and a script from before them with neither", async () => {
-    mountAt("/preproduction", reloop.baseUrl);
+    mountAt("/preproduction#/all", reloop.baseUrl);
     const list = await screen.findByRole("list", { name: "Tus guiones" });
     expect(within(list).getByText(/^Vender · Oferta · 30 s · 20 palabras/)).toBeTruthy();
     expect(within(list).getByText(/^45 s · 60 palabras/)).toBeTruthy();
@@ -323,6 +333,7 @@ describe("Guiones", () => {
     it("shows them and corrects each one on the page", async () => {
       const user = userWithClipboard();
       mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+      await openSettings();
       const decisions = await screen.findByRole("group", { name: "Para qué es, formato y pedido" });
       expect(within(decisions).getByRole("button", { name: "Para qué es: Vender" })).toBeTruthy();
       expect(within(decisions).getByRole("button", { name: "Formato: Oferta" })).toBeTruthy();
@@ -351,6 +362,7 @@ describe("Guiones", () => {
 
       async function typeInKeywordWithoutLeaving(user: ReturnType<typeof userWithClipboard>) {
         mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+        await openSettings();
         const keyword = (await screen.findByRole("textbox", { name: "Palabra clave" })) as HTMLInputElement;
         await user.click(keyword);
         await user.type(keyword, "2");
@@ -390,11 +402,11 @@ describe("Guiones", () => {
         );
       });
 
-      it("does refresh the script when the focus is in the composer below", async () => {
+      it("does refresh the script, with the panel open, when the focus is on a button and not in a field", async () => {
         const user = userWithClipboard();
         mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
-        await screen.findByRole("textbox", { name: "Palabra clave" });
-        await user.click(screen.getByRole("textbox", { name: "Tu idea" }));
+        await openSettings();
+        await user.click(screen.getByRole("tab", { name: "Idea y pedido" }));
         routes[`GET /api/preproduction/scripts/${OPEN_ID}`] = { status: 200, body: NEWER };
 
         document.dispatchEvent(new Event("visibilitychange"));
@@ -411,6 +423,8 @@ describe("Guiones", () => {
       expect(await screen.findByRole("textbox", { name: "Cierre" })).toBeTruthy();
       expect(screen.queryByRole("textbox", { name: "Pregunta final" })).toBeNull();
 
+      await openSettings();
+      // the open panel hides the page behind it from screen readers: the line is looked for with `hidden`
       await user.click(screen.getByRole("button", { name: /^Pedido:/ }));
       await user.click(await screen.findByRole("menuitemradio", { name: "Sin pedido" }));
       await waitFor(() =>
@@ -419,18 +433,19 @@ describe("Guiones", () => {
           editado_base: 100,
         }),
       );
-      const closing = await screen.findByRole("textbox", { name: "Frase final" });
+      const closing = await screen.findByRole("textbox", { name: "Frase final", hidden: true });
       expect(closing.getAttribute("data-placeholder")).toMatch(/se puede dejar vacía/);
       expect(screen.queryByRole("textbox", { name: "Palabra clave" })).toBeNull();
 
       await user.click(screen.getByRole("button", { name: /^Pedido:/ }));
       await user.click(await screen.findByRole("menuitemradio", { name: "Pregunta para comentar" }));
-      expect(await screen.findByRole("textbox", { name: "Pregunta final" })).toBeTruthy();
+      expect(await screen.findByRole("textbox", { name: "Pregunta final", hidden: true })).toBeTruthy();
     });
 
     it("saves the keyword when it loses the focus", async () => {
       const user = userWithClipboard();
       mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+      await openSettings();
       const keyword = await screen.findByRole("textbox", { name: "Palabra clave" });
       await user.clear(keyword);
       await user.type(keyword, "PLANTILLA");
@@ -447,6 +462,7 @@ describe("Guiones", () => {
         const user = userWithClipboard();
         const { releases } = holdSaves(routes, SOLD);
         mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+        await openSettings();
         await user.click(await screen.findByRole("button", { name: "Para qué es: Vender" }));
         await user.click(await screen.findByRole("menuitemradio", { name: "Educar" }));
         await waitFor(() => expect(releases).toHaveLength(1));
@@ -481,6 +497,7 @@ describe("Guiones", () => {
         const user = userWithClipboard();
         const { releases } = holdSaves(routes, SOLD, true);
         mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+        await openSettings();
         await user.click(await screen.findByRole("button", { name: "Para qué es: Vender" }));
         await user.click(await screen.findByRole("menuitemradio", { name: "Educar" }));
         await waitFor(() => expect(releases).toHaveLength(1));
@@ -498,7 +515,7 @@ describe("Guiones", () => {
 
     it("«Otra versión» keeps all three", async () => {
       mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
-      fireEvent.click(await screen.findByRole("button", { name: "Otra versión" }));
+      await pickAction("Otra versión");
       await waitFor(() => expect(copied).toHaveLength(1));
       expect(copied[0]).toContain('"intencion": "vender", "forma": "oferta", "pedido": {"tipo": "comenta"');
     });
@@ -506,17 +523,18 @@ describe("Guiones", () => {
 
   it("opens a script saved before these fields, with nothing chosen and the question as its closing", async () => {
     mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    await openSettings();
     const decisions = await screen.findByRole("group", { name: "Para qué es, formato y pedido" });
     expect(
       within(decisions)
         .getAllByRole("button")
         .map((button) => button.getAttribute("aria-label")),
     ).toEqual(["Para qué es: Sin elegir", "Formato: Sin elegir", "Pedido: Sin elegir"]);
-    expect(screen.getByRole("textbox", { name: "Pregunta final" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Pregunta final", hidden: true })).toBeTruthy();
   });
 
   it("shows the page in the shared sidebar, the list with its statuses and names the tab", async () => {
-    mountAt("/preproduction", reloop.baseUrl);
+    mountAt("/preproduction#/all", reloop.baseUrl);
 
     expect(await screen.findByRole("heading", { level: 1, name: "Tu próximo guion" })).toBeTruthy();
     const sidebar = screen.getByRole("navigation", { name: "Reloop" });
@@ -529,7 +547,8 @@ describe("Guiones", () => {
     expect(within(list).getByText("Por grabar")).toBeTruthy();
     expect(within(list).getByText("Grabado")).toBeTruthy();
     expect(within(list).getByText(/45 s · 60 palabras/)).toBeTruthy();
-    expect(screen.getByText("Contá tu idea abajo")).toBeTruthy();
+    // the big hint is for who has no scripts yet
+    expect(screen.queryByText("Contá tu idea abajo")).toBeNull();
     await waitFor(() => expect(document.title).toBe("Guiones | Reloop"));
   });
 
@@ -690,7 +709,7 @@ describe("Guiones", () => {
 
     it("does not read an origin saved without its kind (the shape from before episodes)", async () => {
       localStorage.setItem("preproduction_idea_origin", JSON.stringify({ id: "abc", title: "Una idea vieja" }));
-      mountAt("/preproduction", reloop.baseUrl);
+      mountAt("/preproduction#/all", reloop.baseUrl);
       await screen.findByRole("textbox", { name: "Tu idea" });
       expect(screen.queryByText(/Una idea vieja/)).toBeNull();
     });
@@ -739,7 +758,7 @@ describe("Guiones", () => {
       await screen.findByText(/Desde el episodio/);
       cleanup();
 
-      mountAt("/preproduction", reloop.baseUrl);
+      mountAt("/preproduction#/all", reloop.baseUrl);
       await screen.findByText(/Desde el episodio: «No tengo tiempo»/);
       fireEvent.click(screen.getByRole("button", { name: "Ya no sale de ese episodio" }));
       expect(screen.queryByText(/Desde el episodio/)).toBeNull();
@@ -748,7 +767,7 @@ describe("Guiones", () => {
 
   it("without scripts shows only the hint and the composer", async () => {
     routes["GET /api/preproduction"] = { status: 200, body: { guiones: [], ritmoPorDefecto: 2.7 } };
-    mountAt("/preproduction", reloop.baseUrl);
+    mountAt("/preproduction#/all", reloop.baseUrl);
 
     expect(await screen.findByText("Contá tu idea abajo")).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Tus guiones" })).toBeNull();
@@ -756,7 +775,7 @@ describe("Guiones", () => {
   });
 
   it("copies the request for Claude with the chosen length and opens the new script when Claude saves it", async () => {
-    const router = mountAt("/preproduction", reloop.baseUrl);
+    const router = mountAt("/preproduction#/all", reloop.baseUrl);
     const idea = await screen.findByRole("textbox", { name: "Tu idea" });
 
     fireEvent.input(idea, { target: { value: "Muy corta" } });
@@ -833,7 +852,7 @@ describe("Guiones", () => {
     };
     document.dispatchEvent(new Event("visibilitychange"));
 
-    expect(await screen.findByRole("heading", { level: 2, name: "El guion nuevo" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "El guion nuevo" })).toBeTruthy();
     await waitFor(() => expect(router.state.location.hash).toBe(`/g/${newId}`));
   });
 
@@ -849,7 +868,7 @@ describe("Guiones", () => {
     });
     // jsdom has no execCommand (the hidden-field copy): without it, that path fails too, as a browser that refuses both
     try {
-      mountAt("/preproduction", reloop.baseUrl);
+      mountAt("/preproduction#/all", reloop.baseUrl);
       const idea = await screen.findByRole("textbox", { name: "Tu idea" });
       await waitFor(() =>
         expect((screen.getByRole("button", { name: "Dictar tu idea" }) as HTMLButtonElement).disabled).toBe(false),
@@ -868,7 +887,7 @@ describe("Guiones", () => {
   it("dictates the idea: what is heard goes in the box and, at the end, asks to review it", async () => {
     const microphone = installFakeMicrophone();
     try {
-      mountAt("/preproduction", reloop.baseUrl);
+      mountAt("/preproduction#/all", reloop.baseUrl);
       await waitFor(() =>
         expect((screen.getByRole("button", { name: "Dictar tu idea" }) as HTMLButtonElement).disabled).toBe(false),
       );
@@ -890,7 +909,7 @@ describe("Guiones", () => {
 
   it("without a microphone says so and does not leave «tocá el cuadrado» behind", async () => {
     // jsdom has no navigator.mediaDevices: the same as a browser without a microphone
-    mountAt("/preproduction", reloop.baseUrl);
+    mountAt("/preproduction#/all", reloop.baseUrl);
     await waitFor(() =>
       expect((screen.getByRole("button", { name: "Dictar tu idea" }) as HTMLButtonElement).disabled).toBe(false),
     );
@@ -905,16 +924,20 @@ describe("Guiones", () => {
   it("opens a script from its address with its hooks, lines, final question and how long it takes", async () => {
     mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
 
-    expect(await screen.findByRole("heading", { level: 2, name: "Cómo edito un reel en 10 minutos" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Cómo edito un reel en 10 minutos" })).toBeTruthy();
     const script = screen.getByRole("list", { name: "Tu guion" });
     expect(within(script).getByText("G1 · Trial Reel")).toBeTruthy();
+    await unfold("Otro gancho");
     expect(within(script).getByText("G2")).toBeTruthy();
+    expect(within(script).getByRole("textbox", { name: "Gancho 2" })).toBeTruthy();
     expect(within(script).getByText("Primera línea del guion.")).toBeTruthy();
-    expect(within(script).getByText("Pregunta final · elegida")).toBeTruthy();
+    expect(within(script).getByText("Pregunta final")).toBeTruthy();
+    await unfold("Otro cierre");
     expect(within(script).getByText("¿Probaste editar así?")).toBeTruthy();
     // 3 + 4 + 5 + 4 words at 2 words per second: 8 s
     expect(screen.getByText("16 palabras · dura ≈ 0:08 a tu ritmo · pediste 30 s")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Tu idea: Contar cómo edito/ })).toBeTruthy();
+    await openSettings();
+    expect(screen.getByText(/^Contar cómo edito/)).toBeTruthy();
   });
 
   it("saves an edited line by itself, sending the version it had", async () => {
@@ -988,6 +1011,7 @@ describe("Guiones", () => {
 
   it("removes an extra hook, adds one written by hand and picks another final question", async () => {
     mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    await unfold("Otro gancho");
     fireEvent.click(await screen.findByRole("button", { name: "Quitar el gancho 2" }));
     await waitFor(() =>
       expect(bodiesOf(reloop, "POST", `/api/preproduction/scripts/${OPEN_ID}`).at(-1)).toEqual({
@@ -996,7 +1020,7 @@ describe("Guiones", () => {
       }),
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: "+ Gancho extra" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Gancho extra" }));
     const newHook = await screen.findByRole("textbox", { name: "Gancho 2" });
     editLine(newHook, "Mi gancho nuevo");
     await waitFor(() =>
@@ -1005,6 +1029,7 @@ describe("Guiones", () => {
       ]),
     );
 
+    await unfold("Otro cierre");
     fireEvent.click(screen.getByRole("button", { name: "Elegir" }));
     await waitFor(() =>
       expect(bodiesOf(reloop, "POST", `/api/preproduction/scripts/${OPEN_ID}`).at(-1)).toMatchObject({
@@ -1017,8 +1042,9 @@ describe("Guiones", () => {
 
   it("asks Claude for another version and another hook", async () => {
     mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
-    fireEvent.click(await screen.findByRole("button", { name: "Otra versión" }));
-    fireEvent.click(screen.getByRole("button", { name: /Con Claude/ }));
+    await pickAction("Otra versión");
+    await unfold("Otro gancho");
+    fireEvent.click(screen.getByRole("button", { name: "Pedirle otro a Claude" }));
 
     await waitFor(() =>
       expect(copied).toEqual([
@@ -1051,7 +1077,7 @@ describe("Guiones", () => {
     };
     const router = mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
 
-    fireEvent.click(await screen.findByRole("button", { name: /Editar a escala/ }));
+    await pickAction("Editar a escala");
     const dialog = await screen.findByRole("dialog", { name: "Llevá tu guion a Contenido a escala" });
     expect(within(dialog).getByText("Primera línea del guion.", { exact: false })).toBeTruthy();
     expect((within(dialog).getByRole("textbox", { name: "Nombre del proyecto" }) as HTMLInputElement).value).toBe(
@@ -1084,7 +1110,7 @@ describe("Guiones", () => {
   it("selects several scripts, deletes them and brings them back with «Deshacer»", async () => {
     routes["POST /api/preproduction/delete"] = { status: 200, body: { ok: true, borrados: 2, guiones: [] } };
     routes["POST /api/preproduction/restore"] = { status: 200, body: { ok: true, restaurados: 2, guiones: SUMMARIES } };
-    mountAt("/preproduction", reloop.baseUrl);
+    mountAt("/preproduction#/all", reloop.baseUrl);
     const list = await screen.findByRole("list", { name: "Tus guiones" });
 
     const checks = within(list).getAllByRole("checkbox", { name: "Elegir este guion" });
@@ -1109,21 +1135,19 @@ describe("Guiones", () => {
     expect(await screen.findByRole("list", { name: "Tus guiones" })).toBeTruthy();
   });
 
-  it("deletes one script from its trash button and closes it if it was open", async () => {
+  it("deletes one script from its trash button in the list", async () => {
     routes["POST /api/preproduction/delete"] = {
       status: 200,
       body: { ok: true, borrados: 1, guiones: [SUMMARIES[1]] },
     };
-    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
-    await screen.findByRole("heading", { level: 2, name: "Cómo edito un reel en 10 minutos" });
-    const list = screen.getByRole("list", { name: "Tus guiones" });
+    mountAt("/preproduction#/all", reloop.baseUrl);
+    const list = await screen.findByRole("list", { name: "Tus guiones" });
 
     fireEvent.click(within(list).getAllByRole("button", { name: "Borrar este guion" })[0]!);
 
     expect(await screen.findByText("Borraste el guion. Se elimina del todo en 7 días.")).toBeTruthy();
-    await waitFor(() =>
-      expect(screen.queryByRole("heading", { level: 2, name: "Cómo edito un reel en 10 minutos" })).toBeNull(),
-    );
+    expect(bodiesOf(reloop, "POST", "/api/preproduction/delete")).toEqual([{ ids: [OPEN_ID] }]);
+    await waitFor(() => expect(screen.queryByText("Cómo edito un reel en 10 minutos")).toBeNull());
   });
 
   it("says which script could not be opened", async () => {
@@ -1135,12 +1159,12 @@ describe("Guiones", () => {
 
   it("follows the address to another script, and says so if it cannot open it", async () => {
     const router = mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
-    await screen.findByRole("heading", { level: 2, name: "Cómo edito un reel en 10 minutos" });
+    await screen.findByRole("heading", { level: 1, name: "Cómo edito un reel en 10 minutos" });
 
     await router.navigate({ to: "/preproduction", hash: "/g/20261101-000000" });
 
     expect(await screen.findByText(/No se pudo abrir el guion/)).toBeTruthy();
-    expect(screen.queryByRole("heading", { level: 2, name: "Cómo edito un reel en 10 minutos" })).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1, name: "Cómo edito un reel en 10 minutos" })).toBeNull();
   });
 
   it("reads the script while recording: the steps, each sentence, and the end", async () => {
@@ -1175,29 +1199,26 @@ describe("Guiones", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Leer mientras grabo" })).toBeNull());
   });
 
-  it("each phrase with shots has, next to it, how each of its shots is recorded; without shots, nothing", async () => {
+  it("each phrase with shots has one camera next to it, however many shots it has; without shots, nothing", async () => {
     mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
-    await screen.findByRole("heading", { level: 2, name: "Cómo edito un reel en 10 minutos" });
+    await screen.findByRole("heading", { level: 1, name: "Cómo edito un reel en 10 minutos" });
     expect(screen.queryAllByRole("button", { name: /^Ver cómo grabar/ })).toEqual([]);
     expect(screen.queryByRole("button", { name: "Ver movimiento de cámara" })).toBeNull();
     cleanup();
 
     mountAt(`/preproduction#/g/${SHOTS_ID}`, reloop.baseUrl);
     const script = await screen.findByRole("list", { name: "Tu guion" });
-    await within(script).findByRole("button", { name: SHOT_BUTTONS.hook[0] });
-    const shots = within(script)
+    await unfold("Otro gancho");
+    const cameras = within(script)
       .getAllByRole("button", { name: /^Ver cómo grabar/ })
       .map((button) => button.getAttribute("aria-label"));
-    expect(shots).toEqual([...SHOT_BUTTONS.hook, SHOT_BUTTONS.extraHook, SHOT_BUTTONS.line2, SHOT_BUTTONS.closing]);
-    // each one next to its phrase, saying in short how it is recorded
-    expect(within(phraseOf("Gancho")).getByRole("button", { name: SHOT_BUTTONS.hook[1] }).textContent).toBe(
-      "2 · Plano medio · acercamiento",
-    );
-    expect(within(phraseOf("Línea 2")).getByRole("button", { name: SHOT_BUTTONS.line2 }).textContent).toBe(
-      "Plano medio · sillón",
-    );
-    expect(within(phraseOf("Gancho 2")).getByRole("button", { name: SHOT_BUTTONS.extraHook })).toBeTruthy();
-    expect(within(phraseOf("Pregunta final")).getByRole("button", { name: SHOT_BUTTONS.closing })).toBeTruthy();
+    expect(cameras).toEqual([CAMERAS.hook, CAMERAS.extraHook, CAMERAS.line2, CAMERAS.closing]);
+    // each one next to its phrase, only the camera: the detail is in the viewer
+    expect(within(phraseOf("Gancho")).getByRole("button", { name: CAMERAS.hook }).textContent).toBe("");
+    expect(within(phraseOf("Línea 2")).getByRole("button", { name: CAMERAS.line2 }).textContent).toBe("");
+    expect(within(phraseOf("Gancho 2")).getByRole("button", { name: CAMERAS.extraHook })).toBeTruthy();
+    expect(within(phraseOf("Pregunta final")).getByRole("button", { name: CAMERAS.closing })).toBeTruthy();
+    expect(within(script).queryByText(/plano medio|sillón/i)).toBeNull();
     // the line without shots has none, and the button at the end of the script is gone
     expect(within(phraseOf("Línea 1")).queryByRole("button")).toBeNull();
     expect(screen.queryByRole("button", { name: "Ver movimiento de cámara" })).toBeNull();
@@ -1214,6 +1235,7 @@ describe("Guiones", () => {
 
   it("editing a line or an extra hook keeps their shots: the extra hooks go back with theirs", async () => {
     mountAt(`/preproduction#/g/${SHOTS_ID}`, reloop.baseUrl);
+    await unfold("Otro gancho");
     editLine(await screen.findByRole("textbox", { name: "Gancho 2" }), "Nadie te cuenta <em>este</em> truco.");
     await waitFor(() =>
       expect(bodiesOf(reloop, "POST", `/api/preproduction/scripts/${SHOTS_ID}`).at(-1)?.["variantes"]).toEqual([
@@ -1232,7 +1254,7 @@ describe("Guiones", () => {
   it("the camera viewer without WebGL says so and still tells how to record each shot, with the keyboard", async () => {
     // jsdom has no WebGL: like a browser without it, the viewer shows the instructions without the 3D
     mountAt(`/preproduction#/g/${SHOTS_ID}`, reloop.baseUrl);
-    fireEvent.click(await screen.findByRole("button", { name: SHOT_BUTTONS.hook[0] }));
+    fireEvent.click(await screen.findByRole("button", { name: CAMERAS.hook }));
 
     const viewer = await screen.findByRole("dialog", { name: "Movimiento de cámara" });
     expect(within(viewer).getByText(/Este navegador no puede mostrar la simulación en 3D/)).toBeTruthy();
@@ -1260,18 +1282,18 @@ describe("Guiones", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Movimiento de cámara" })).toBeNull());
   });
 
-  it("the button next to a phrase opens the viewer on that phrase's shot, not on the first of the script", async () => {
+  it("the button next to a phrase opens the viewer on that phrase's first shot, not on the first of the script", async () => {
     const motion = window.matchMedia;
     window.matchMedia = (query: string) =>
       ({ ...motion(query), matches: query.includes("prefers-reduced-motion") }) as MediaQueryList;
     try {
       mountAt(`/preproduction#/g/${SHOTS_ID}`, reloop.baseUrl);
-      fireEvent.click(await screen.findByRole("button", { name: SHOT_BUTTONS.line2 }));
+      fireEvent.click(await screen.findByRole("button", { name: CAMERAS.line2 }));
       let viewer = await screen.findByRole("dialog", { name: "Movimiento de cámara" });
       expect(within(viewer).getByText("Línea 2")).toBeTruthy();
       expect(within(viewer).getByText("Toma 5 de 6")).toBeTruthy();
       expect(within(viewer).getByText(/Sentado/)).toBeTruthy();
-      expect(within(viewer).getByText("Lugar: sillón")).toBeTruthy();
+      expect(within(viewer).getByText("Sillón")).toBeTruthy();
       expect(within(viewer).getByRole("button", { name: "Reproducir" })).toBeTruthy();
       // from there, the other shots as always
       fireEvent.keyDown(viewer, { key: "ArrowRight" });
@@ -1279,15 +1301,17 @@ describe("Guiones", () => {
       fireEvent.keyDown(viewer, { key: "Escape" });
       await waitFor(() => expect(screen.queryByRole("dialog", { name: "Movimiento de cámara" })).toBeNull());
 
-      // a phrase with several shots: each of its buttons opens on its own shot
-      fireEvent.click(screen.getByRole("button", { name: SHOT_BUTTONS.hook[1] }));
+      // a phrase with several shots: it opens on its first one and the others are reached from there
+      fireEvent.click(screen.getByRole("button", { name: CAMERAS.hook }));
       viewer = await screen.findByRole("dialog", { name: "Movimiento de cámara" });
-      expect(within(viewer).getByText("Gancho · toma 2 de 3")).toBeTruthy();
+      expect(within(viewer).getByText("Gancho · toma 1 de 3")).toBeTruthy();
+      fireEvent.click(within(viewer).getByRole("button", { name: "Toma siguiente" }));
+      expect(await within(viewer).findByText("Gancho · toma 2 de 3")).toBeTruthy();
       expect(within(viewer).getByText("Toma 2 de 6")).toBeTruthy();
       fireEvent.keyDown(viewer, { key: "Escape" });
       await waitFor(() => expect(screen.queryByRole("dialog", { name: "Movimiento de cámara" })).toBeNull());
 
-      fireEvent.click(screen.getByRole("button", { name: SHOT_BUTTONS.closing }));
+      fireEvent.click(screen.getByRole("button", { name: CAMERAS.closing }));
       viewer = await screen.findByRole("dialog", { name: "Movimiento de cámara" });
       expect(within(viewer).getByText("Toma 6 de 6")).toBeTruthy();
     } finally {
@@ -1301,7 +1325,7 @@ describe("Guiones", () => {
       ({ ...motion(query), matches: query.includes("prefers-reduced-motion") }) as MediaQueryList;
     try {
       mountAt(`/preproduction#/g/${SHOTS_ID}`, reloop.baseUrl);
-      fireEvent.click(await screen.findByRole("button", { name: SHOT_BUTTONS.line2 }));
+      fireEvent.click(await screen.findByRole("button", { name: CAMERAS.line2 }));
       const viewer = await screen.findByRole("dialog", { name: "Movimiento de cámara" });
       const bar = within(viewer).getByRole("slider", { name: "Momento de la toma" });
       expect(bar.getAttribute("aria-valuetext")).toMatch(/^0,0 de \d+,\d s$/);
@@ -1345,7 +1369,7 @@ describe("Guiones", () => {
       ({ ...motion(query), matches: query.includes("prefers-reduced-motion") }) as MediaQueryList;
     try {
       mountAt(`/preproduction#/g/${WHIP_ID}`, reloop.baseUrl);
-      fireEvent.click(await screen.findByRole("button", { name: "Ver cómo grabar la línea 1: plano medio · barrido" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Ver cómo grabar la línea 1: 1 toma" }));
       const viewer = await screen.findByRole("dialog", { name: "Movimiento de cámara" });
       expect(within(viewer).queryByText(SLOW_MOTION_NOTICE)).toBeNull();
       const bar = within(viewer).getByRole("slider", { name: "Momento de la toma" });
@@ -1370,7 +1394,7 @@ describe("Guiones", () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
       mountAt(`/preproduction#/g/${SHOTS_ID}`, reloop.baseUrl);
-      fireEvent.click(await screen.findByRole("button", { name: SHOT_BUTTONS.hook[0] }));
+      fireEvent.click(await screen.findByRole("button", { name: CAMERAS.hook }));
 
       const viewer = await screen.findByRole("dialog", { name: "Movimiento de cámara" });
       expect(await within(viewer).findByText("No se pudo cargar el maniquí de la simulación en 3D.")).toBeTruthy();
@@ -1393,7 +1417,7 @@ describe("Guiones", () => {
 
   it("when Reloop goes off with the page open, says so and keeps the list it had", async () => {
     const goingOff = await startFakeReloop(baseRoutes());
-    mountAt("/preproduction", goingOff.baseUrl);
+    mountAt("/preproduction#/all", goingOff.baseUrl);
     await screen.findByRole("list", { name: "Tus guiones" });
     await goingOff.stop();
 
@@ -1405,7 +1429,7 @@ describe("Guiones", () => {
   });
 
   it("with Reloop off says so, disables what needs it and connects again by itself", async () => {
-    mountAt("/preproduction", await closedReloopUrl());
+    mountAt("/preproduction#/all", await closedReloopUrl());
 
     expect(await screen.findByText(/Reloop está apagado\./)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Dictar tu idea" }) as HTMLButtonElement).disabled).toBe(true);

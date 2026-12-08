@@ -1,21 +1,22 @@
 /**
- * «Historias para acompañarlo», under the resources of an open script: the Instagram story sequences that go with the
- * video (the stories whose `scriptId` is the script's: the script keeps nothing about them). Each one shows its title,
- * group, kind and status and its screens to read (what is seen, the text with «Copiar texto», the sticker and the file);
- * editing is on Historias (`/stories?open=<id>`). From here the person can create a story already linked to the script
+ * «Historias para acompañarlo», the last part of the side panel of an open script: the Instagram story sequences that go
+ * with the video (the stories whose `scriptId` is the script's: the script keeps nothing about them). Each one shows its
+ * title, group, kind and status and, folded until asked for, its screens to read (what is seen, the text with «Copiar
+ * texto», the sticker and the file); editing is on Historias (`/stories?open=<id>`). From here the person can create a story already linked to the script
  * or copy the request for Claude. With no stories the section is one line and the two buttons; while the list loads it
  * says so, and a list that did not load is an error with «Probar de nuevo», never an empty list.
  */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Plus, Sparkles } from "lucide-react";
-import { useId } from "react";
+import { Pencil, Plus } from "lucide-react";
+import { useId, useState } from "react";
 import { Button } from "../../../ui/button.tsx";
+import { Collapsible } from "../../../ui/collapsible.tsx";
 import { Skeleton } from "../../../ui/skeleton.tsx";
 import { StatusBadge } from "../../../ui/status.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { useApi } from "../../api/api-context.tsx";
-import { storiesKeys, storiesOfScriptQuery, type Story } from "../../api/queries/stories.ts";
+import { storiesKeys, type Story } from "../../api/queries/stories.ts";
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
 import { copyText } from "../../lib/share.ts";
 import {
@@ -32,6 +33,7 @@ import {
 } from "../stories/stories-model.ts";
 import { StoryFrameView } from "../stories/story-frame-view.tsx";
 import { StoryMediaLinks } from "../stories/story-media.tsx";
+import { AskClaudeButton } from "./ask-claude-button.tsx";
 import { plainTextOf } from "./script-text.ts";
 
 const COPIED_TEXT = "Texto copiado.";
@@ -52,11 +54,12 @@ async function copyFrameText(text: string): Promise<void> {
  */
 function ScriptStory({ story }: { story: Story }) {
   const headingId = useId();
+  const [open, setOpen] = useState(false);
   const meta = [storyPurposeLabel(story.purpose), storyKindLabel(story.kind)].filter(Boolean);
   return (
     <article
       aria-labelledby={headingId}
-      className="mt-6 border-t border-border pt-4 first:mt-4 first:border-t-0 first:pt-0"
+      className="mt-6 border-t border-border pt-4 first:mt-0 first:border-t-0 first:pt-0"
     >
       <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1 basis-60">
@@ -77,24 +80,37 @@ function ScriptStory({ story }: { story: Story }) {
         </div>
         <Button asChild variant="outline" size="sm">
           <Link to="/stories" search={{ open: story.id }} aria-label={`Abrir «${story.title}» en Historias`}>
+            <Pencil aria-hidden="true" />
             Abrir y editar
           </Link>
         </Button>
       </div>
-      <ol aria-label={`Pantallas de «${story.title}»`} className="m-0 mt-1 list-none p-0">
-        {story.frames.map((frame, index) => (
-          <StoryFrameView
-            key={frame.id}
-            storyId={story.id}
-            frame={frame}
-            position={index + 1}
-            onCopyText={() => void copyFrameText(frameClipboardText(frame))}
-            fileActions={
-              frame.media ? <StoryMediaLinks storyId={story.id} position={index + 1} media={frame.media} /> : null
-            }
-          />
-        ))}
-      </ol>
+      <Collapsible
+        label={
+          <span>
+            Ver {story.frames.length === 1 ? "la pantalla" : "las pantallas"}{" "}
+            <span className="sr-only">de «{story.title}»</span>
+          </span>
+        }
+        open={open}
+        onOpenChange={setOpen}
+        className="mt-1"
+      >
+        <ol aria-label={`Pantallas de «${story.title}»`} className="m-0 mt-1 list-none p-0">
+          {story.frames.map((frame, index) => (
+            <StoryFrameView
+              key={frame.id}
+              storyId={story.id}
+              frame={frame}
+              position={index + 1}
+              onCopyText={() => void copyFrameText(frameClipboardText(frame))}
+              fileActions={
+                frame.media ? <StoryMediaLinks storyId={story.id} position={index + 1} media={frame.media} /> : null
+              }
+            />
+          ))}
+        </ol>
+      </Collapsible>
     </article>
   );
 }
@@ -102,17 +118,20 @@ function ScriptStory({ story }: { story: Story }) {
 /**
  * The section.
  *
- * @param props the script's id and title, whether Reloop is on and what to do to ask Claude (it copies the request).
+ * @param props the script's id and title, its stories as the editor reads them (`storiesOfScriptQuery`), whether Reloop
+ *   is on and what to do to ask Claude (it copies the request).
  * @returns the section.
  */
 export function ScriptStoriesSection({
   scriptId,
   scriptTitle,
+  stories,
   online,
   onAskClaude,
 }: {
   scriptId: string;
   scriptTitle: string;
+  stories: UseQueryResult<Story[]>;
   online: boolean;
   onAskClaude: (request: string) => void;
 }) {
@@ -120,7 +139,6 @@ export function ScriptStoriesSection({
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const headingId = useId();
-  const stories = useQuery(storiesOfScriptQuery(api, scriptId));
   const create = useMutation({
     mutationKey: ["stories", "create-for-script"],
     mutationFn: () =>
@@ -143,8 +161,8 @@ export function ScriptStoriesSection({
   }
 
   return (
-    <section aria-labelledby={headingId} className="mt-8">
-      <h3 id={headingId} className="text-base font-semibold">
+    <section aria-labelledby={headingId}>
+      <h3 id={headingId} className="sr-only">
         Historias para acompañarlo
       </h3>
       {stories.isPending ? (
@@ -179,20 +197,16 @@ export function ScriptStoriesSection({
           <Plus aria-hidden />
           Crear una historia para este guion
         </Button>
-        <Button
-          variant="outline"
-          size="sm"
+        <AskClaudeButton
           disabled={!online}
-          title="Copia el pedido para el chat de Claude"
           onClick={() =>
             onAskClaude(
               storiesRequest({ topic: "", purpose: "", script: { id: scriptId, title: plainTextOf(scriptTitle) } }),
             )
           }
         >
-          <Sparkles aria-hidden />
           Pedirle historias a Claude
-        </Button>
+        </AskClaudeButton>
       </div>
     </section>
   );

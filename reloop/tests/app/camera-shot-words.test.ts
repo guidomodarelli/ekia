@@ -1,11 +1,11 @@
 /**
  * What the camera viewer says of each shot, in Spanish: the instruction to record it («Entrá caminando hacia la cámara
- * desde unos 3 pasos y frená en plano medio»), its details and the short summary of the camera mark of a line.
+ * desde unos 3 pasos y frená en plano medio»), and its details, one by one.
  */
 import { describe, expect, it } from "vitest";
 import type { Shot } from "../../web/src/server/storage/shots.ts";
 import { planShot, resolveShot } from "../../web/src/app/routes/preproduction/camera/shot-plan.ts";
-import { shotDetails, shotInstruction, shotSummary } from "../../web/src/app/routes/preproduction/camera/shot-words.ts";
+import { shotDetails, shotInstruction } from "../../web/src/app/routes/preproduction/camera/shot-words.ts";
 
 const instruction = (shot: Shot) => shotInstruction(planShot(shot, { text: "Una línea", wordsPerSecond: 2.5 }));
 
@@ -70,19 +70,41 @@ describe("the instruction of a shot", () => {
   });
 });
 
-describe("details and summary", () => {
-  it("lists the posture, the place and the action", () => {
+describe("the details of a shot", () => {
+  it("name everything the shot says: the viewer is the only place where it is", () => {
     expect(
-      shotDetails(resolveShot({ postura: "sentado", lugar: "sillón", accion: "tira el expediente sobre la mesa" }, "")),
-    ).toEqual(["Sentado", "Lugar: sillón", "Tira el expediente sobre la mesa"]);
-    expect(shotDetails(resolveShot({}, ""))).toEqual(["De pie"]);
+      shotDetails(
+        resolveShot(
+          {
+            plano: "medio",
+            angulo: "tres_cuartos",
+            movimiento: "paneo",
+            postura: "sentado",
+            gesto: "senala",
+            transicion: "barrido",
+            lugar: "sillón",
+            accion: "tira el expediente sobre la mesa",
+          },
+          "",
+        ),
+      ),
+    ).toEqual([
+      { name: "Plano", value: "Plano medio: de la cintura para arriba" },
+      { name: "Ángulo", value: "De tres cuartos" },
+      { name: "Movimiento", value: "Paneo" },
+      { name: "Postura", value: "Sentado" },
+      { name: "Gesto", value: "Señalá a la cámara" },
+      { name: "Lugar", value: "Sillón" },
+      { name: "Acción", value: "Tira el expediente sobre la mesa" },
+    ]);
   });
 
-  it("the summary of a shot reads as framing, angle, movement and place", () => {
-    expect(shotSummary({ plano: "medio", angulo: "frontal", movimiento: "fija", lugar: "sillón" })).toBe(
-      "plano medio · de frente · fija · sillón",
-    );
-    expect(shotSummary({ plano: "primer_plano" })).toBe("primer plano");
-    expect(shotSummary({})).toBe("sin indicaciones");
+  it("leave out the gesture, the place and the action a shot does not have", () => {
+    expect(shotDetails(resolveShot({}, "")).map((detail) => detail.name)).toEqual([
+      "Plano",
+      "Ángulo",
+      "Movimiento",
+      "Postura",
+    ]);
   });
 });
