@@ -159,11 +159,22 @@ describe("library: views", () => {
       screen.queryByRole("link", { name: /Reel del lunes/ }),
       `ERROR: la Biblioteca dibuja un video de una carpeta como suelto mientras llegan las carpetas. POR QUÉ: sin la lista de carpetas no se sabe cuál es cuál, y la pantalla salta (y muestra el selector cuadrados/lista) cuando llegan. CÓMO: en library-page.tsx, no armes la vista hasta que cargaron los videos y las carpetas.`,
     ).toBeNull();
-    expect(screen.queryByRole("radiogroup", { name: "Cómo ver los videos" })).toBeNull();
+    expect(
+      screen.queryByRole("radiogroup", { name: "Cómo ver los videos" }),
+      "ERROR: la Biblioteca muestra el selector cuadrados/lista mientras llegan las carpetas. POR QUÉ: todavía no se sabe si hay videos sueltos para acomodar, y el selector puede desaparecer cuando llegan. CÓMO: en library-page.tsx, dejá `videoList` vacía mientras `folders.isPending`.",
+    ).toBeNull();
 
     releaseFolders?.();
-    expect(await screen.findByRole("link", { name: /Suelto fijado/ })).toBeTruthy();
-    expect(screen.queryByRole("link", { name: /Reel del lunes/ })).toBeNull();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("link", { name: /Suelto fijado/ }),
+        "ERROR: la Biblioteca no muestra los videos sueltos después de que llegaron las carpetas. POR QUÉ: la persona se queda sin ver sus videos. CÓMO: en library-page.tsx, `videoList` tiene que tomar `videos.data` apenas `folders` deja de estar pendiente.",
+      ).toBeTruthy(),
+    );
+    expect(
+      screen.queryByRole("link", { name: /Reel del lunes/ }),
+      "ERROR: la Biblioteca muestra como suelto un video de una carpeta, con las carpetas ya cargadas. POR QUÉ: en el inicio ese video va solo dentro de su carpeta. CÓMO: en library-page.tsx, pasale a `libraryView` las carpetas que llegaron (`folderList`).",
+    ).toBeNull();
   });
 
   it("shows the list view with its columns, sorts by a column and remembers the choice", async () => {
