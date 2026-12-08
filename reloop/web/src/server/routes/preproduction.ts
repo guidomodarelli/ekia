@@ -47,7 +47,6 @@ import {
   isFileId,
   refuseHeavyFile,
   storeScriptFile,
-  sweepScriptFiles,
 } from "../storage/script-files.ts";
 
 const PACE_KEY = "preproduction/pace.json";
@@ -95,18 +94,6 @@ function scriptIdOf(c: Context<ReloopEnv>): string {
   const id = c.req.param("id") ?? "";
   if (!isScriptId(id)) fail(404, "No encontrado");
   return id;
-}
-
-/**
- * After a save, removes the files nobody lists that have waited long enough. A failure to clean up does not fail the
- * save (the script is already written, and the next save tries again): it is logged with the script.
- */
-async function sweepAfterSave(env: Bindings, saved: Script): Promise<void> {
-  try {
-    await sweepScriptFiles(env, saved, Date.now());
-  } catch (sweepError) {
-    console.warn(`preproduction: no se pudieron limpiar los archivos sueltos del guion ${saved.id}`, sweepError);
-  }
 }
 
 /** `{ids}` of the trash actions: valid script ids, up to 200. */
@@ -240,7 +227,6 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
       return sendJson(c, checkedStyle);
     }
     const saved = await changeScript(c.env, id, (current) => newScript(body, id, current));
-    await sweepAfterSave(c.env, saved);
     return sendJson(c, saved);
   })
   // 28/11/2026: a script goes to the trash as it does from the page (restored with /api/preproduction/restore); a style is deleted
@@ -277,7 +263,6 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
       }
       return editScript(existing, edit);
     });
-    await sweepAfterSave(c.env, saved);
     return sendJson(c, saved);
   })
   .all("/api/preproduction", notFound)

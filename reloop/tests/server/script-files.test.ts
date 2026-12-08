@@ -6,7 +6,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MAX_RESOURCE_FILES, MAX_RESOURCE_FILE_BYTES } from "../../web/src/server/storage/recording-limits.ts";
-import { sweepScriptFiles } from "../../web/src/server/storage/script-files.ts";
+import { deleteScriptFiles } from "../../web/src/server/storage/script-files.ts";
 import { startTestServer, type TestServer } from "./server-harness.ts";
 
 let reloop: TestServer;
@@ -152,15 +152,15 @@ describe("uploading a file", () => {
     expect(long.nombre.endsWith(".png")).toBe(true);
   });
 
-  it("holds up to twice the files a script can list, so a replacement can go up before the old ones leave", async () => {
+  it("keeps every file that goes up, however many: only the list of the script has a limit", async () => {
     const scriptId = "20261208-140002";
-    for (let index = 0; index < MAX_RESOURCE_FILES * 2; index++) {
-      expect((await upload(PNG(`lote ${index}`), `lote-${index}.png`, { scriptId }))[0]).toBe(200);
+    for (let index = 0; index < MAX_RESOURCE_FILES * 2 + 2; index++) {
+      expect(
+        (await upload(PNG(`lote ${index}`), `lote-${index}.png`, { scriptId }))[0],
+        "ERROR: una subida se rechazó por la cantidad de archivos guardados. POR QUÉ: sin limpieza de sueltos, un tope de guardados terminaría bloqueando las subidas de un guion que se edita seguido. CÓMO: storeScriptFile (web/src/server/storage/script-files.ts) no pone tope a lo subido; el único tope es MAX_RESOURCE_FILES listados.",
+      ).toBe(200);
     }
-    const [status, answer] = await upload(PNG("uno más"), "uno-mas.png", { scriptId });
-    expect([status, answer.error]).toEqual([409, expect.stringContaining("hasta")]);
-    // the same content as one already there is not a new file
-    expect((await upload(PNG("lote 0"), "repetido.png", { scriptId }))[0]).toBe(200);
+    expect(await storedFiles(scriptId)).toHaveLength(MAX_RESOURCE_FILES * 2 + 2);
   });
 
   it("is only on the computer, and only for a real script id", async () => {
@@ -328,24 +328,52 @@ describe("what happens to the files when the script changes", () => {
     ).toEqual([400, expect.stringContaining("no está subido")]);
   });
 
-  it("a file nobody lists is removed once it has waited long enough, never before (a save may still be on its way)", async () => {
+  it("a save that stops listing a file never deletes it: another writer can list it again and it is seen", async () => {
     const scriptId = "20261208-150100";
-    const [, kept] = await upload(PNG("queda"), "queda.png", { scriptId });
-    const [, orphan] = await upload(PNG("huérfano"), "huerfano.png", { scriptId });
-    const [, saved] = await saveScript({ recursos: { archivos: [{ id: kept.id }] } }, scriptId);
-    const savedScript = saved as unknown as Parameters<typeof sweepScriptFiles>[1];
-    const keyOf = (fileId: string) => `preproduction/files/${scriptId}/${fileId}`;
-
-    // a save a moment after the upload leaves the new orphan where it is
+    const [, entry] = await upload(PNG("cruce"), "cruce.png", { scriptId });
+    const [, listed] = await saveScript({ recursos: { archivos: [{ id: entry.id }] } }, scriptId);
+    // one writer removes it from the list; the other uploads the same content again and lists it
+    await reloop.json("POST", `/api/preproduction/scripts/${scriptId}`, {
+      json: { recursos: { archivos: [] }, editado_base: listed.editado },
+    });
     expect(
-      await sweepScriptFiles({ VIDEOS: reloop.bucket } as never, savedScript, Date.now() + 60_000),
-      "ERROR: se barrió un archivo recién subido. POR QUÉ: un guardado en camino lo va a listar y quedaría apuntando a nada. CÓMO: sweepScriptFiles espera ORPHAN_WAIT_SECONDS antes de borrar.",
-    ).toBe(0);
-    expect(await reloop.bucket.get(keyOf(orphan.id))).not.toBeNull();
-    // after the wait it goes, and what the script lists stays
-    expect(await sweepScriptFiles({ VIDEOS: reloop.bucket } as never, savedScript, Date.now() + 2 * 3600_000)).toBe(1);
-    expect(await reloop.bucket.get(keyOf(orphan.id))).toBeNull();
-    expect(await reloop.bucket.get(keyOf(kept.id))).not.toBeNull();
+      await storedFiles(scriptId),
+      "ERROR: un guardado que quitó el archivo de la lista lo borró del almacén. POR QUÉ: otro escritor que lo vuelve a subir y listar quedaría apuntando a nada. CÓMO: no hay limpieza de sueltos (se quitó sweepScriptFiles): los archivos de un guion solo se borran al vaciar la papelera (deleteScriptFiles).",
+    ).toHaveLength(1);
+    await upload(PNG("cruce"), "cruce.png", { scriptId });
+    const [status] = await saveScript({ recursos: { archivos: [{ id: entry.id }] } }, scriptId);
+    expect(status).toBe(200);
+    const seen = await reloop.request("GET", fileUrl(entry.id, scriptId));
+    expect([seen.status, new Uint8Array(await seen.arrayBuffer())]).toEqual([200, PNG("cruce")]);
+    const [editStatus] = await reloop.json("POST", `/api/preproduction/scripts/${scriptId}`, {
+      json: { estado: "grabado" },
+    });
+    expect(editStatus).toBe(200);
+  });
+
+  it("emptying the trash deletes every file of the script, across all the pages of the listing", async () => {
+    const stored = new Map<string, number>(
+      Array.from({ length: 5 }, (_, index) => [`preproduction/files/20261208-150150/${"a".repeat(31)}${index}`, 1]),
+    );
+    stored.set("preproduction/files/20261208-150151/otro", 1); // another script's: it stays
+    const pagedBucket = {
+      async list(options: { prefix?: string; cursor?: string }) {
+        const keys = [...stored.keys()].filter(
+          (key) => key.startsWith(options.prefix ?? "") && key > (options.cursor ?? ""),
+        );
+        const page = keys.slice(0, 2);
+        const truncated = keys.length > 2;
+        return { objects: page.map((key) => ({ key })), truncated, cursor: truncated ? page.at(-1) : undefined };
+      },
+      async delete(key: string) {
+        stored.delete(key);
+      },
+    };
+    await deleteScriptFiles({ VIDEOS: pagedBucket } as never, "20261208-150150");
+    expect(
+      [...stored.keys()],
+      "ERROR: vaciar la papelera dejó archivos del guion en el almacén. POR QUÉ: sin limpieza de sueltos hay más archivos que los listados, y el listado de R2 viene por páginas: solo se borraba la primera. CÓMO: deleteScriptFiles (web/src/server/storage/script-files.ts) recorre todas las páginas con truncated y cursor.",
+    ).toEqual(["preproduction/files/20261208-150151/otro"]);
   });
 
   it("deleting a script and bringing it back keeps its files; the trash emptying them takes them away", async () => {

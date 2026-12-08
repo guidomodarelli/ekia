@@ -7,27 +7,18 @@
  *   the same script twice) finds the same object instead of a copy.
  * - The type is found in the file's own first bytes ({@link sniffFileType}), never taken from what the sender says; only
  *   images and PDF go (`RESOURCE_FILE_TYPES`): nothing a browser could run at Reloop's origin (no HTML, no SVG).
- * - A file is uploaded before the script lists it, so an upload that is never listed (or that a removal left behind)
- *   stays in the bucket as an orphan. {@link sweepScriptFiles} removes it only after {@link ORPHAN_WAIT_SECONDS}, so a
- *   save that is still on its way never finds its file gone; the trash emptying removes the whole folder
- *   ({@link deleteScriptFiles}). A script in the trash keeps its files, so bringing it back finds them.
+ * - A file is uploaded before the script lists it, and a removal only takes it off the list. Nothing deletes a file
+ *   while its script exists (a cleanup of unlisted files could take one that another writer is uploading and listing
+ *   again): they go when the trash is emptied ({@link deleteScriptFiles}). A script in the trash keeps its files, so
+ *   bringing it back finds them.
  */
 import type { Bindings } from "../env.ts";
 import { fail } from "../http.ts";
 import type { Script } from "./preproduction.ts";
-import {
-  MAX_RESOURCE_FILES,
-  MAX_RESOURCE_FILE_BYTES,
-  MAX_RESOURCE_FILE_NAME_LENGTH,
-  RESOURCE_FILE_TYPES,
-} from "./recording-limits.ts";
+import { MAX_RESOURCE_FILE_BYTES, MAX_RESOURCE_FILE_NAME_LENGTH, RESOURCE_FILE_TYPES } from "./recording-limits.ts";
 import type { ResourceFile } from "./script-resources.ts";
 
 export const SCRIPT_FILES_PREFIX = "preproduction/files/";
-/** A script keeps up to this many uploaded files, listed or not: a replacement goes up before the old ones leave. */
-export const MAX_STORED_FILES = MAX_RESOURCE_FILES * 2;
-/** An unlisted file waits this long before it is removed. */
-export const ORPHAN_WAIT_SECONDS = 3600;
 const FILE_ID = /^[a-f0-9]{32}$/;
 const MEGABYTE = 1024 * 1024;
 
@@ -117,8 +108,7 @@ export function refuseHeavyFile(length: number): void {
  * @param sentName the name that came with it.
  * @param bytes the file.
  * @returns what the script lists for it.
- * @throws a 400 for an empty file or a type that cannot be shared, a 413 over the size limit and a 409 when the script
- *   already holds {@link MAX_STORED_FILES} other files.
+ * @throws a 400 for an empty file or a type that cannot be shared, and a 413 over the size limit.
  */
 export async function storeScriptFile(
   env: Bindings,
@@ -133,14 +123,6 @@ export async function storeScriptFile(
   const id = await fileIdOf(bytes);
   const key = fileKey(scriptId, id);
   const name = cleanFileName(sentName, type);
-  if (!(await env.VIDEOS.head(key))) {
-    const stored = await env.VIDEOS.list({ prefix: filesFolder(scriptId), limit: MAX_STORED_FILES });
-    if (stored.objects.length >= MAX_STORED_FILES)
-      fail(
-        409,
-        `Este guion ya tiene ${stored.objects.length} archivos subidos y van hasta ${MAX_STORED_FILES}: quitá alguno de sus recursos y probá de nuevo`,
-      );
-  }
   await env.VIDEOS.put(key, bytes, {
     httpMetadata: { contentType: type },
     customMetadata: { nombre: encodeURIComponent(name) },
@@ -174,29 +156,19 @@ export async function settleScriptFiles(env: Bindings, script: Script): Promise<
 }
 
 /**
- * Removes the files of a script that nobody lists and that have waited at least {@link ORPHAN_WAIT_SECONDS}.
+ * Removes every file of a script (its trash was emptied). The listing comes in pages, so it follows the cursor until it
+ * is not truncated.
  *
  * @param env the bindings.
- * @param script the saved script.
- * @param nowMilliseconds the current instant.
- * @returns how many files it removed.
+ * @param scriptId the script's id.
  */
-export async function sweepScriptFiles(env: Bindings, script: Script, nowMilliseconds: number): Promise<number> {
-  const listed = new Set((script.recursos?.archivos ?? []).map((file) => file.id));
-  const stored = await env.VIDEOS.list({ prefix: filesFolder(script.id) });
-  const orphans = stored.objects.filter(
-    (object) =>
-      !listed.has(object.key.slice(filesFolder(script.id).length)) &&
-      nowMilliseconds - object.uploaded.getTime() >= ORPHAN_WAIT_SECONDS * 1000,
-  );
-  for (const orphan of orphans) await env.VIDEOS.delete(orphan.key);
-  return orphans.length;
-}
-
-/** Removes every file of a script (its trash was emptied). */
 export async function deleteScriptFiles(env: Bindings, scriptId: string): Promise<void> {
-  const stored = await env.VIDEOS.list({ prefix: filesFolder(scriptId) });
-  for (const object of stored.objects) await env.VIDEOS.delete(object.key);
+  let cursor: string | undefined;
+  do {
+    const page = await env.VIDEOS.list({ prefix: filesFolder(scriptId), ...(cursor ? { cursor } : {}) });
+    for (const object of page.objects) await env.VIDEOS.delete(object.key);
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
 }
 
 /**
