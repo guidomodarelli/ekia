@@ -3,7 +3,7 @@
  * and how many already have a script, its episodes as rows in order, and the box to add the next one. Everything saves
  * by itself (`useSeriesEditor`): the texts when the person leaves the box, the days and the menus at once.
  */
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Plus, Trash2 } from "lucide-react";
 import { IconButton } from "../../../ui/button.tsx";
@@ -64,6 +64,13 @@ export function SeriesSection({
   const [nextTopic, setNextTopic] = useState("");
   const headingId = useId();
   const navigate = useNavigate();
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   /** Saves a text box that lost the focus when it changed; an empty title or topic goes back to what it was. */
   function leaveTitle(text: string): void {
@@ -109,9 +116,9 @@ export function SeriesSection({
       editor.change({ episodes: restored });
     });
   }
-  /** Guiones reads the episode from Reloop: it goes once the saves of this series are done, and not after a refused one. */
+  /** Guiones reads the episode from Reloop: it goes once the saves of this series are done, and not after a refused one or when the person already left the page. */
   async function createScript(episodeId: string): Promise<void> {
-    if (!(await editor.settled())) return;
+    if (!(await editor.settled()) || !mounted.current) return;
     await navigate({ to: "/preproduction", search: { episode: episodeId } });
   }
   function addEpisode(): void {

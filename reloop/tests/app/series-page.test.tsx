@@ -455,6 +455,42 @@ describe("the series page", () => {
     });
   });
 
+  describe("«Crear guion» and the person goes elsewhere meanwhile", () => {
+    it("does not take the person to Guiones when the save ends after they left the page", async () => {
+      const user = userEvent.setup();
+      const router = mountAt("/series", reloop.baseUrl);
+      await screen.findByRole("region", { name: "Objeciones de los clientes" });
+      const { held, release } = aGate();
+      holdPatch = () => held;
+      const next = within(sectionOf("Objeciones de los clientes")).getByRole("textbox", {
+        name: "Tema del próximo episodio",
+      });
+      fireEvent.change(next, { target: { value: "«Es complicado»" } });
+      fireEvent.keyDown(next, { key: "Enter" });
+      await waitFor(() =>
+        expect(
+          patchesOf(reloop),
+          "ERROR: el guardado de la serie no salió. POR QUÉ: sin él no hay nada que esperar y el test no prueba el cruce. CÓMO: revisá addEpisode en web/src/app/routes/series/series-section.tsx.",
+        ).toHaveLength(1),
+      );
+      await user.click(
+        within(episodeRows("Objeciones de los clientes")[3]!).getByRole("link", { name: "Crear guion" }),
+      );
+
+      // while the save is going the person goes to the Library
+      await act(async () => {
+        await router.navigate({ to: "/" });
+      });
+      release();
+      await new Promise((wait) => setTimeout(wait, 300));
+
+      expect(
+        router.state.location.pathname,
+        "ERROR: «Crear guion» llevó a Guiones a una persona que ya se había ido a otra página. POR QUÉ: la arrastra a una pantalla que no pidió cuando termina un guardado. CÓMO: createScript en web/src/app/routes/series/series-section.tsx tiene que navegar solo si la sección sigue montada.",
+      ).toBe("/");
+    });
+  });
+
   describe("«Crear guion» when the save it waits for is refused", () => {
     it("stays on the page and says why, instead of opening Guiones with an episode that is not there", async () => {
       const user = userEvent.setup();
