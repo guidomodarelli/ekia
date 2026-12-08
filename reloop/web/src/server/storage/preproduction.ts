@@ -73,6 +73,8 @@ export interface Script {
   idea: string;
   /** The idea of the Ideas page it came from («Crear guion»), or "" (the field stays in Spanish, as every Guiones one). */
   idea_id: string;
+  /** The episode of a series (Series page, «Crear guion») it came from, or "": the episode shows its script from it. */
+  episodio_id: string;
   /** What the video does to whoever watches it (`SCRIPT_INTENTS`), or "" in a script saved before this field. */
   intencion: string;
   /** How it is built (`SCRIPT_SHAPES`; the page calls it «Formato»), or "". */
@@ -148,6 +150,8 @@ export interface ScriptSummary {
   ganchos: number;
   /** The idea it came from, or "". */
   idea_id: string;
+  /** The episode of a series it came from, or "". */
+  episodio_id: string;
 }
 
 /** Cleans a text: one space, only `<em>` (and `<br>` with `lineBreaks`), the rest escaped. */
@@ -362,6 +366,8 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
     idea: cut(sent.idea, 4000),
     // saved again without it (another round of Claude with --id), it keeps the idea it came from
     idea_id: typeof sent.idea_id === "string" ? cut(sent.idea_id, 40).trim() : existing?.idea_id || "",
+    // the same for the episode of a series it came from
+    episodio_id: typeof sent.episodio_id === "string" ? cut(sent.episodio_id, 40).trim() : existing?.episodio_id || "",
     // saved again without them (another round of Claude with --id), they stay as they were
     intencion: choiceOf(sent.intencion, "intencion", SCRIPT_INTENTS, existing?.intencion ?? ""),
     forma: choiceOf(sent.forma, "forma", SCRIPT_SHAPES, existing?.forma ?? ""),
@@ -459,6 +465,7 @@ export function scriptSummary(script: Script): ScriptSummary {
       wordCount(script.cierre),
     ganchos: 1 + (script.variantes || []).length,
     idea_id: script.idea_id || "",
+    episodio_id: script.episodio_id || "",
   };
 }
 

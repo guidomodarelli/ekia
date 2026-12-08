@@ -1,0 +1,353 @@
+/**
+ * Series: several reels connected by a topic, planned one per day (an objection of the clients per episode, a question,
+ * a mistake, a step of a process). Each series is its own document of the bucket ({@link SERIES_PREFIX}); deleted ones
+ * wait {@link SERIES_TRASH_DAYS} days in {@link SERIES_TRASH_PREFIX}. Plain text (the page shows it as text), instants
+ * in ISO UTC with `Z`, an episode's date without time (`AAAA-MM-DD`).
+ *
+ * The link between an episode and its script is kept only on the script (`episodio_id`, `storage/preproduction.ts`):
+ * the episode's state is read from its script, never saved apart.
+ *
+ * Two writers meet here, the page (`PATCH`, always with the `updatedAt` it had) and Claude (`POST` and `PUT` with
+ * `tools/series.py`, optionally with it). A write that starts from an older `updatedAt` than the stored one is refused
+ * with 409 (see {@link assertCurrent}); every save moves `updatedAt` strictly forward, so two saves in the same
+ * millisecond still tell which one is older.
+ */
+import type { Bindings } from "../env.ts";
+import { fail, isPlainObject } from "../http.ts";
+import { SCRIPT_INTENTS, SCRIPT_SHAPES } from "./script-intent.ts";
+
+export const SERIES_PREFIX = "series/items/";
+export const SERIES_TRASH_PREFIX = "series/trash/";
+/** Deleted series wait this long in the trash. */
+export const SERIES_TRASH_DAYS = 7;
+export const MAX_SERIES_TITLE_LENGTH = 160;
+export const MAX_SERIES_DESCRIPTION_LENGTH = 2000;
+export const MAX_EPISODE_TOPIC_LENGTH = 300;
+export const MAX_EPISODES = 100;
+const SERIES_ID = /^[a-f0-9]{12}$/;
+const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+const MILLISECONDS_PER_DAY = 86_400_000;
+
+export const MISSING_SERIES = "Esa serie no existe (¿la borraste?)";
+const NOT_IN_TRASH = "Esa serie no está en la papelera";
+const NOT_AN_OBJECT = 'Mandá la serie como un objeto JSON: {"title": "…", "episodes": [{"topic": "…"}]}.';
+const MISSING_BASE =
+  "Falta «baseUpdatedAt»: mandá el «updatedAt» de la serie que tenías, para no pisar un cambio más nuevo";
+const CHANGED_MEANWHILE = "La serie cambió mientras la editabas (la guardó Claude u otra pestaña)";
+
+/** One episode: stable id, topic, day (or "") and the intention and format (or "") from the scripts' lists. */
+export interface Episode {
+  id: string;
+  topic: string;
+  /** `AAAA-MM-DD`, or "" while it has no day. */
+  date: string;
+  /** A key of `SCRIPT_INTENTS`, or "". */
+  intent: string;
+  /** A key of `SCRIPT_SHAPES`, or "". */
+  shape: string;
+}
+
+/** A series, as it is saved and as the API answers it. */
+export interface Series {
+  id: string;
+  title: string;
+  description: string;
+  episodes: Episode[];
+  createdAt: string;
+  updatedAt: string;
+  /** Only in the trash: when it was deleted. */
+  deletedAt?: string;
+}
+
+/** What the page sends to `PATCH /api/series/:id`: what changed (the episodes whole) and the version it had. */
+export interface SeriesChanges {
+  title?: string;
+  description?: string;
+  episodes?: Partial<Episode>[];
+  baseUpdatedAt: string;
+}
+
+/** What Claude sends to `POST /api/series` and `PUT /api/series/:id`: the whole series. */
+export interface SeriesDraft {
+  title: string;
+  description?: string;
+  episodes: Partial<Episode>[];
+  /** Episodes with no date get one per day from this one (not saved). */
+  startDate?: string;
+  /** The `updatedAt` of the series Claude read: if it changed since, the save is refused with 409. */
+  baseUpdatedAt?: string;
+}
+
+/** True for a series or episode id. */
+export const isSeriesId = (id: string) => SERIES_ID.test(id);
+/** A new series or episode id. */
+export const newSeriesId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+
+/** «Un   texto\n largo» → «Un texto largo», cut at `max`. */
+const oneLine = (text: unknown, max: number): string =>
+  String(text ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+
+/** A longer text: lines and blank lines stay, the spaces inside a line collapse. */
+const paragraphs = (text: unknown, max: number): string =>
+  String(text ?? "")
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((line) => line.replace(/[ \t]+/g, " ").trim())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .slice(0, max);
+
+const isRealDay = (text: string): boolean => {
+  const parts = DAY.exec(text);
+  if (!parts) return false;
+  const [year, month, day] = [Number(parts[1]), Number(parts[2]), Number(parts[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+};
+
+/** The day `days` after `day` (both `AAAA-MM-DD`). */
+const addDays = (day: string, days: number): string =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + days * MILLISECONDS_PER_DAY).toISOString().slice(0, 10);
+
+const wrongDay = (field: string, sent: unknown) =>
+  `${field} dice «${String(sent).slice(0, 40)}», que no es una fecha válida; usá AAAA-MM-DD`;
+
+/**
+ * A field that takes one value of a list: absent, `null` and "" leave it empty.
+ *
+ * @throws a 400 that says the episode, the field and which values go.
+ */
+function listValue(sent: unknown, where: string, field: string, allowed: Record<string, string>): string {
+  if (sent === undefined || sent === null || sent === "") return "";
+  if (typeof sent !== "string" || !Object.hasOwn(allowed, sent))
+    fail(
+      400,
+      `${where}: «${field}» dice «${String(sent).slice(0, 40)}», que no es un valor válido; usá uno de estos: ${Object.keys(allowed).join(", ")}`,
+    );
+  return sent;
+}
+
+/**
+ * The episodes that came, checked: each one keeps its id when it brought a valid one (and gets a new one otherwise),
+ * and its day, intention and format must be valid or empty.
+ *
+ * @param sent the `episodes` of the body.
+ * @param startDate the day of the first episode: the ones with no date get one per day from it, by position.
+ * @throws a 400 that says which episode and what is wrong.
+ */
+function cleanEpisodes(sent: unknown, startDate: string): Episode[] {
+  if (!Array.isArray(sent)) fail(400, "«episodes» tiene que ser una lista de episodios");
+  if (!sent.length) fail(400, "La serie necesita al menos un episodio");
+  if (sent.length > MAX_EPISODES)
+    fail(
+      400,
+      `La serie tiene ${sent.length} episodios: se admiten hasta ${MAX_EPISODES} episodios, partila en dos series`,
+    );
+  const seenAt = new Map<string, number>();
+  return sent.map((entry: unknown, index) => {
+    const position = index + 1;
+    const where = `El episodio ${position}`;
+    if (!isPlainObject(entry))
+      fail(400, `${where} tiene que ser un objeto con «topic» (y, si querés, date, intent y shape)`);
+    const topic = oneLine(entry.topic, MAX_EPISODE_TOPIC_LENGTH);
+    if (!topic) fail(400, `${where}: «topic» es obligatorio (de qué trata el episodio, en una frase)`);
+    let id = newSeriesId();
+    if (entry.id !== undefined && entry.id !== null && entry.id !== "") {
+      if (typeof entry.id !== "string" || !isSeriesId(entry.id))
+        fail(
+          400,
+          `${where}: «id» dice «${String(entry.id).slice(0, 40)}», que no es un id de episodio (usá el que devuelve «series.py show --json» o no lo mandes)`,
+        );
+      const first = seenAt.get(entry.id);
+      if (first !== undefined) fail(400, `Los episodios ${first} y ${position} tienen el mismo id`);
+      seenAt.set(entry.id, position);
+      id = entry.id;
+    }
+    let date = "";
+    if (entry.date !== undefined && entry.date !== null && entry.date !== "") {
+      if (typeof entry.date !== "string" || !isRealDay(entry.date))
+        fail(400, `${where}: ${wrongDay("«date»", entry.date)}`);
+      date = entry.date;
+    } else if (startDate) date = addDays(startDate, index);
+    return {
+      id,
+      topic,
+      date,
+      intent: listValue(entry.intent, where, "intent", SCRIPT_INTENTS),
+      shape: listValue(entry.shape, where, "shape", SCRIPT_SHAPES),
+    };
+  });
+}
+
+/** The title: required, one line. @throws a 400 when it is empty. */
+function cleanTitle(sent: unknown): string {
+  const title = oneLine(sent, MAX_SERIES_TITLE_LENGTH);
+  if (!title) fail(400, "«title» es obligatorio (el nombre de la serie, en pocas palabras)");
+  return title;
+}
+
+/** `startDate`: absent is none. @throws a 400 when it is not a real day. */
+function cleanStartDate(sent: unknown): string {
+  if (sent === undefined || sent === null || sent === "") return "";
+  if (typeof sent !== "string" || !isRealDay(sent)) fail(400, wrongDay("«startDate»", sent));
+  return sent;
+}
+
+/** The body as an object. @throws a 400 when it is not one. */
+function bodyObject(body: unknown): Record<string, unknown> {
+  if (!isPlainObject(body)) fail(400, NOT_AN_OBJECT);
+  return body;
+}
+
+/**
+ * The next `updatedAt`: now, or the millisecond after the stored one when the clock has not moved (two saves in the
+ * same millisecond must still tell which one is older).
+ */
+function nextUpdatedAt(now: string, previous: string | undefined): string {
+  if (!previous || now > previous) return now;
+  return new Date(Date.parse(previous) + 1).toISOString();
+}
+
+/**
+ * A new series from what Claude sent.
+ *
+ * @param body the parsed body.
+ * @param id its new id.
+ * @param now the current instant (ISO UTC).
+ * @throws a 400 that says what is wrong.
+ */
+export function newSeries(body: unknown, id: string, now: string): Series {
+  const sent = bodyObject(body);
+  return {
+    id,
+    title: cleanTitle(sent.title),
+    description: paragraphs(sent.description, MAX_SERIES_DESCRIPTION_LENGTH),
+    episodes: cleanEpisodes(sent.episodes, cleanStartDate(sent.startDate)),
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+/**
+ * The series Claude sent in place of the stored one (the same id and creation).
+ *
+ * @throws a 400 that says what is wrong, or the 409 of {@link assertCurrent} when it starts from an older version.
+ */
+export function replacedSeries(existing: Series, body: unknown, now: string): Series {
+  const sent = bodyObject(body);
+  assertCurrent(existing, sent.baseUpdatedAt, false);
+  const replaced = newSeries(sent, existing.id, now);
+  return { ...replaced, createdAt: existing.createdAt, updatedAt: nextUpdatedAt(now, existing.updatedAt) };
+}
+
+/**
+ * The stored series with what the page changed: only the fields it sends (the episodes, whole).
+ *
+ * @throws a 400 for a wrong value or no `baseUpdatedAt`, or the 409 of {@link assertCurrent}.
+ */
+export function editedSeries(existing: Series, body: unknown, now: string): Series {
+  const sent = bodyObject(body);
+  assertCurrent(existing, sent.baseUpdatedAt, true);
+  return {
+    ...existing,
+    ...(sent.title !== undefined ? { title: cleanTitle(sent.title) } : {}),
+    ...(sent.description !== undefined
+      ? { description: paragraphs(sent.description, MAX_SERIES_DESCRIPTION_LENGTH) }
+      : {}),
+    ...(sent.episodes !== undefined ? { episodes: cleanEpisodes(sent.episodes, "") } : {}),
+    updatedAt: nextUpdatedAt(now, existing.updatedAt),
+  };
+}
+
+/**
+ * Stops a save that starts from an older version than the stored one.
+ *
+ * @param existing the stored series.
+ * @param base the `updatedAt` the writer had.
+ * @param required whether a missing one is an error (the page always sends it).
+ * @throws a 400 for a missing or malformed base, or a 409 with `{conflict: true, series}` when the series changed.
+ */
+function assertCurrent(existing: Series, base: unknown, required: boolean): void {
+  if (base === undefined || base === null) {
+    if (required) fail(400, MISSING_BASE);
+    return;
+  }
+  if (typeof base !== "string") fail(400, "«baseUpdatedAt» tiene que ser el «updatedAt» de la serie, como texto");
+  if (base !== existing.updatedAt) fail(409, CHANGED_MEANWHILE, { conflict: true, series: existing });
+}
+
+const seriesKey = (id: string) => `${SERIES_PREFIX}${id}.json`;
+const trashKey = (id: string) => `${SERIES_TRASH_PREFIX}${id}.json`;
+const jsonHeaders = { httpMetadata: { contentType: "application/json" } };
+
+async function readDocument(env: Bindings, key: string): Promise<Series | null> {
+  const stored = await env.VIDEOS.get(key);
+  return stored ? await stored.json<Series>() : null;
+}
+
+async function listDocuments(env: Bindings, prefix: string): Promise<Series[]> {
+  const documents: Series[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await env.VIDEOS.list({ prefix, ...(cursor ? { cursor } : {}) });
+    for (const object of page.objects) {
+      const document = await readDocument(env, object.key);
+      if (document) documents.push(document);
+    }
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+  return documents;
+}
+
+/** The series in the order the page shows them: the newest first. */
+export const newestSeriesFirst = (series: Series[]): Series[] =>
+  [...series].sort((first, second) => second.createdAt.localeCompare(first.createdAt));
+
+/** Every series that is not in the trash, newest first. */
+export async function readAllSeries(env: Bindings): Promise<Series[]> {
+  return newestSeriesFirst(await listDocuments(env, SERIES_PREFIX));
+}
+
+/** The series with that id, or null. */
+export const readSeries = (env: Bindings, id: string): Promise<Series | null> => readDocument(env, seriesKey(id));
+
+/** Saves a series. */
+export const writeSeries = (env: Bindings, series: Series): Promise<unknown> =>
+  env.VIDEOS.put(seriesKey(series.id), JSON.stringify(series), jsonHeaders);
+
+/**
+ * Moves a series to the trash and empties what has been there for more than {@link SERIES_TRASH_DAYS} days.
+ *
+ */
+export async function trashSeries(env: Bindings, series: Series, now: string): Promise<void> {
+  await env.VIDEOS.put(trashKey(series.id), JSON.stringify({ ...series, deletedAt: now }), jsonHeaders);
+  await env.VIDEOS.delete(seriesKey(series.id));
+  const limit = new Date(Date.parse(now) - SERIES_TRASH_DAYS * MILLISECONDS_PER_DAY).toISOString();
+  for (const old of await listDocuments(env, SERIES_TRASH_PREFIX))
+    if ((old.deletedAt ?? "") < limit) await env.VIDEOS.delete(trashKey(old.id));
+}
+
+/**
+ * Brings a series back from the trash, as it was.
+ *
+ * @throws a 404 when it is not in the trash and a 409 when a live series already has its id.
+ */
+export async function restoreSeries(env: Bindings, id: string): Promise<Series> {
+  const trashed = await readDocument(env, trashKey(id));
+  if (!trashed) fail(404, NOT_IN_TRASH);
+  if (await env.VIDEOS.head(seriesKey(id))) fail(409, "Ya hay otra serie con ese id: no se pisa");
+  const series: Series = { ...trashed };
+  delete series.deletedAt;
+  await writeSeries(env, series);
+  await env.VIDEOS.delete(trashKey(id));
+  return series;
+}
+
+/** Whether some series has an episode with this id (a script says it comes from one). */
+export async function episodeExists(env: Bindings, episodeId: string): Promise<boolean> {
+  return (await readAllSeries(env)).some((series) => series.episodes.some((episode) => episode.id === episodeId));
+}

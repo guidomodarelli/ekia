@@ -20,6 +20,7 @@ import {
 } from "../http.ts";
 import { onlyOnTheComputer, requireOwner } from "../middleware.ts";
 import { startIdeaForScript } from "../storage/ideas.ts";
+import { episodeExists } from "../storage/series.ts";
 import {
   PRE_SCRIPTS,
   PRE_STYLES,
@@ -160,6 +161,16 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
     const sentIdea =
       kind === "scripts" && isPlainObject(body) && typeof body.idea_id === "string" ? body.idea_id.trim() : "";
     if (sentIdea) await startIdeaForScript(c.env, sentIdea, new Date().toISOString());
+    // «Crear guion» on Series: the episode it says it comes from must be there (one kept from an earlier save is not
+    // checked again: its series may have been deleted since)
+    const sentEpisode =
+      kind === "scripts" && isPlainObject(body) && typeof body.episodio_id === "string" ? body.episodio_id.trim() : "";
+    if (
+      sentEpisode &&
+      sentEpisode !== (existing as Script | null)?.episodio_id &&
+      !(await episodeExists(c.env, sentEpisode))
+    )
+      fail(404, `Ese episodio no existe en Series (¿borraste la serie?): ${sentEpisode.slice(0, 40)}`);
     await writeDocument(c.env, key, saved);
     return sendJson(c, saved);
   })
