@@ -189,6 +189,9 @@ const wordCount = (html: unknown) =>
     .filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 const cut = (text: unknown, max: number) => String(text ?? "").slice(0, max);
 const nowSeconds = () => Date.now() / 1000;
+/** A save moves `editado` forward at least this much (seconds), so two in the same millisecond still tell which one is older. */
+const MIN_EDITED_STEP = 0.01;
+const nextEdited = (previous: number | undefined) => Math.max(nowSeconds(), (previous ?? 0) + MIN_EDITED_STEP);
 
 /**
  * A field that takes one value of a list: absent keeps `previous`, `null` and "" leave it empty, anything else must be
@@ -392,7 +395,7 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
     ritmo: Number(sent.ritmo) || null,
     estado: sent.estado === "grabado" ? "grabado" : existing?.estado || "por grabar",
     creado: existing?.creado || nowSeconds(),
-    editado: nowSeconds(),
+    editado: nextEdited(existing?.editado),
   };
 }
 
@@ -423,7 +426,7 @@ export function editScript(script: Script, edit: Record<string, unknown>): Scrip
   if (Array.isArray(edit.cierres_extra)) script.cierres_extra = extraClosings(edit.cierres_extra);
   if (edit.estado === "por grabar" || edit.estado === "grabado") script.estado = edit.estado;
   if (typeof edit.titulo === "string" && edit.titulo.trim()) script.titulo = preClean(edit.titulo).slice(0, 80);
-  script.editado = nowSeconds();
+  script.editado = nextEdited(script.editado);
   return script;
 }
 

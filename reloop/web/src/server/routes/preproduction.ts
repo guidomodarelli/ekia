@@ -38,6 +38,7 @@ import {
   type ScriptSummary,
   type Style,
 } from "../storage/preproduction.ts";
+import { changeScript } from "../storage/script-documents.ts";
 
 const PACE_KEY = "preproduction/pace.json";
 /** Deleted scripts wait this long in the trash. */
@@ -155,7 +156,9 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
     const body = parsedOrThrow(c.req.valid("json"));
     const key = keyOf(kind, id);
     const existing = await readDocument<Script & Style>(c.env, key);
-    const saved = kind === "scripts" ? newScript(body, id, existing) : newStyle(body, id, existing);
+    // a style is plain; a script is written only if no other save crossed it (see `changeScript`)
+    const checkedStyle = kind === "styles" ? newStyle(body, id, existing as Style | null) : null;
+    if (kind === "scripts") newScript(body, id, existing as Script | null); // a body that is wrong answers 400 before any effect
     // «Crear guion» on Series: the episode it says it comes from must be there (one kept from an earlier save is not
     // checked again: its series may have been deleted since). Before the idea's effect: a script that is refused
     // leaves everything as it was
@@ -172,8 +175,11 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
     const sentIdea =
       kind === "scripts" && isPlainObject(body) && typeof body.idea_id === "string" ? body.idea_id.trim() : "";
     if (sentIdea) await startIdeaForScript(c.env, sentIdea, new Date().toISOString());
-    await writeDocument(c.env, key, saved);
-    return sendJson(c, saved);
+    if (checkedStyle) {
+      await writeDocument(c.env, key, checkedStyle);
+      return sendJson(c, checkedStyle);
+    }
+    return sendJson(c, await changeScript(c.env, id, (current) => newScript(body, id, current)));
   })
   // 28/11/2026: a script goes to the trash as it does from the page (restored with /api/preproduction/restore); a style is deleted
   .delete("/api/preproduction/:kind/:id", async (c) => {
@@ -191,25 +197,27 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
   .post("/api/preproduction/:kind/:id", jsonBody<ScriptEdit>(), async (c) => {
     const { kind, id } = documentPath(c);
     if (kind !== "scripts") fail(404, "No encontrado");
-    const key = keyOf(kind, id);
-    const existing = await readDocument<Script>(c.env, key);
-    if (!existing) fail(404, MISSING_SCRIPT);
     const body = parsedOrThrow(c.req.valid("json"));
     const edit = isPlainObject(body) ? body : {};
-    // 28/11/2026: the page sends the «editado» it had; if Claude (or another tab) saved in between, it is not overwritten
-    if (
-      edit.editado_base != null &&
-      existing.editado != null &&
-      Math.abs(Number(edit.editado_base) - existing.editado) > 1e-3
-    ) {
-      fail(409, "El guion cambió mientras lo editabas (lo guardó Claude u otra pestaña)", {
-        conflicto: true,
-        guion: existing,
-      });
-    }
-    const saved = editScript(existing, edit);
-    await writeDocument(c.env, key, saved);
-    return sendJson(c, saved);
+    // 28/11/2026: the page sends the «editado» it had; if Claude (or another tab) saved in between, it is not
+    // overwritten, not even by a save that lands while this one is being written (`changeScript`)
+    return sendJson(
+      c,
+      await changeScript(c.env, id, (existing) => {
+        if (!existing) fail(404, MISSING_SCRIPT);
+        if (
+          edit.editado_base != null &&
+          existing.editado != null &&
+          Math.abs(Number(edit.editado_base) - existing.editado) > 1e-3
+        ) {
+          fail(409, "El guion cambió mientras lo editabas (lo guardó Claude u otra pestaña)", {
+            conflicto: true,
+            guion: existing,
+          });
+        }
+        return editScript(existing, edit);
+      }),
+    );
   })
   .all("/api/preproduction", notFound)
   .all("/api/preproduction/*", notFound)
