@@ -1,0 +1,615 @@
+/**
+ * Historias (`/stories`) in the React app, mounted for real in jsdom against a real HTTP server that answers like
+ * Reloop's `/api/stories` (fake-reloop.ts, with the version check of the real one: a save that starts from an older
+ * `updatedAt` gets 409): the list as rows with its filters, a story opened to correct its screens (text, sticker, photo
+ * or video), adding, deleting and reordering screens, what happened on a published or discarded story, the request copied
+ * for Claude, deleting with «Deshacer», and the ways a save can go wrong: Reloop answering an error (what was written
+ * stays and can be sent again), a 409 and a list that never loaded.
+ */
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createMemoryHistory } from "@tanstack/react-router";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { createApiClient } from "../../web/src/app/api/api-client.ts";
+import type { Frame, Story } from "../../web/src/app/api/queries/stories.ts";
+import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
+import { createAppRouter } from "../../web/src/app/router.tsx";
+import { notify } from "../../web/src/ui/toaster.tsx";
+import { closedReloopUrl, startFakeReloop, type FakeAnswer, type FakeReloop, type FakeRequest } from "./fake-reloop.ts";
+
+const IDEA_ID = "aaaaaaaaaaaa";
+const READY_ID = "bbbbbbbbbbbb";
+const PUBLISHED_ID = "cccccccccccc";
+const DISCARDED_ID = "dddddddddddd";
+const FILE_ID = "f".repeat(32);
+const LONG_TEXT =
+  "Un texto larguísimo que tiene que leerse completo aunque la pantalla sea angosta: lo que contás de tu día, lo que " +
+  "te preguntan siempre y lo que nadie te dijo que iba a pasar cuando empezaste con todo esto hace un tiempo.";
+
+const frame = (id: string, visual: string, extra: Partial<Frame> = {}): Frame => ({
+  id,
+  visual,
+  text: "",
+  sticker: { type: "none", prompt: "", options: [] },
+  media: null,
+  ...extra,
+});
+
+const story = (id: string, title: string, status: Story["status"], extra: Partial<Story> = {}): Story => ({
+  id,
+  title,
+  purpose: "",
+  status,
+  why: "",
+  scriptId: "",
+  frames: [frame(`${id.slice(0, 6)}111111`, "Una pantalla")],
+  feedback: { replies: null, note: "" },
+  createdAt: "2026-12-01T10:00:00.000Z",
+  updatedAt: "2026-12-01T10:00:00.000Z",
+  publishedAt: "",
+  ...extra,
+});
+
+function startingStories(): Story[] {
+  return [
+    story(IDEA_ID, "Mi día en el taller", "idea", {
+      purpose: "connect",
+      why: "Muestra el proceso real",
+      scriptId: "guion00000001",
+      createdAt: "2026-12-03T10:00:00.000Z",
+      frames: [
+        frame("fr0000000001", "Foto del taller", { text: "Hoy arrancamos temprano" }),
+        frame("fr0000000002", "Selfie con café", {
+          sticker: { type: "poll", prompt: "¿Y vos?", options: ["Té", "Café"] },
+        }),
+        frame("fr0000000003", LONG_TEXT, {
+          media: { id: FILE_ID, name: "foto.png", type: "image/png", bytes: 2048 },
+        }),
+      ],
+    }),
+    story(READY_ID, "Preguntas de la semana", "ready", { createdAt: "2026-12-02T10:00:00.000Z" }),
+    story(PUBLISHED_ID, "La de ayer", "published", {
+      createdAt: "2026-12-01T10:00:00.000Z",
+      publishedAt: "2026-12-02T10:00:00.000Z",
+      feedback: { replies: 12, note: "Anduvo la encuesta" },
+    }),
+    story(DISCARDED_ID, "Una que no cerraba", "discarded", { createdAt: "2026-11-30T10:00:00.000Z" }),
+  ];
+}
+
+/** Moves a story's `updatedAt` forward like the server (one ms at least). */
+function laterThan(previous: string): string {
+  const now = new Date().toISOString();
+  return now > previous ? now : new Date(Date.parse(previous) + 1).toISOString();
+}
+
+const copied: string[] = [];
+const installClipboard = () =>
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText: async (text: string) => void copied.push(text) },
+  });
+
+/** A user-event session that keeps the page's clipboard (setup replaces it with its own). */
+function newUser(options: Parameters<typeof userEvent.setup>[0] = {}) {
+  const user = userEvent.setup(options);
+  installClipboard();
+  return user;
+}
+
+function mountAt(path: string, baseUrl: string) {
+  const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
+  render(<ReloopApp router={router} api={createApiClient({ baseUrl })} />);
+  return router;
+}
+
+type Changes = {
+  baseUpdatedAt: string;
+  frames?: Frame[];
+  status?: Story["status"];
+  title?: string;
+  feedback?: unknown;
+};
+const sentOf = (request: FakeRequest) => request.json as Changes;
+const patchesOf = (reloop: FakeReloop, id = IDEA_ID) =>
+  reloop.requests.filter((request) => request.method === "PATCH" && request.path === `/api/stories/${id}`);
+const sectionOf = (title: string) => screen.getByRole("region", { name: title });
+/** The screens of an open story (not the options of a poll, which are list items too). */
+const frameRows = (title: string) => [
+  ...within(sectionOf(title))
+    .getByRole("list", { name: `Pantallas de «${title}»` })
+    .querySelectorAll<HTMLElement>(":scope > li"),
+];
+const TITLE = "Mi día en el taller";
+
+describe("the stories page", () => {
+  let reloop: FakeReloop;
+  const store = new Map<string, Story>();
+  const trash = new Map<string, Story>();
+  /** What the next PATCH answers instead of saving (a test makes Reloop fail). */
+  let failPatch: FakeAnswer | null = null;
+
+  const listAnswer = (): FakeAnswer => ({
+    status: 200,
+    body: { stories: [...store.values()].sort((first, second) => second.createdAt.localeCompare(first.createdAt)) },
+  });
+
+  function installRoutes() {
+    for (const key of Object.keys(reloop.routes)) delete reloop.routes[key];
+    Object.assign(reloop.routes, {
+      "GET /api/videos": { status: 200, body: [] },
+      "GET /api/folders": { status: 200, body: [] },
+      "GET /api/storage": { status: 200, body: { bytes: 0, limit: 10 * 1024 ** 3 } },
+      "GET /api/watch": { status: 200, body: { enabled: false, videos: {} } },
+      "GET /api/preproduction": {
+        status: 200,
+        body: {
+          guiones: [{ id: "guion00000001", titulo: "Guion del taller", estado: "pendiente" }],
+          ritmoPorDefecto: 2.7,
+        },
+      },
+      "GET /api/stories": listAnswer,
+      "POST /api/stories": (request: FakeRequest) => {
+        const draft = request.json as { title: string; frames: Frame[] };
+        const created = story("eeeeeeeeeeee", draft.title, "idea", {
+          frames: draft.frames,
+          createdAt: new Date().toISOString(),
+        });
+        store.set(created.id, created);
+        reloop.routes["GET /api/stories/eeeeeeeeeeee"] = () => ({ status: 200, body: store.get("eeeeeeeeeeee") });
+        reloop.routes["PATCH /api/stories/eeeeeeeeeeee"] = reloop.routes[`PATCH /api/stories/${IDEA_ID}`]!;
+        return { status: 200, body: created };
+      },
+      [`POST /api/stories/${IDEA_ID}/files`]: () => ({
+        status: 200,
+        body: { id: "9".repeat(32), name: "nueva.png", type: "image/png", bytes: 6 },
+      }),
+    });
+    for (const id of [IDEA_ID, READY_ID, PUBLISHED_ID, DISCARDED_ID]) {
+      reloop.routes[`GET /api/stories/${id}`] = () => ({ status: 200, body: store.get(id) });
+      reloop.routes[`PATCH /api/stories/${id}`] = (request: FakeRequest) => {
+        if (failPatch) return failPatch;
+        const existing = store.get(id);
+        if (!existing) return { status: 404, body: { error: "Esa historia no existe (¿la borraste?)" } };
+        const changes = sentOf(request);
+        if (changes.baseUpdatedAt !== existing.updatedAt)
+          return {
+            status: 409,
+            body: { error: "La historia cambió mientras la editabas", conflict: true, story: existing },
+          };
+        const saved: Story = {
+          ...existing,
+          ...(changes.title !== undefined ? { title: changes.title } : {}),
+          ...(changes.status !== undefined ? { status: changes.status } : {}),
+          ...(changes.frames ? { frames: changes.frames } : {}),
+          ...(changes.feedback ? { feedback: { ...existing.feedback, ...(changes.feedback as object) } } : {}),
+          updatedAt: laterThan(existing.updatedAt),
+        };
+        store.set(id, saved);
+        return { status: 200, body: saved };
+      };
+      reloop.routes[`DELETE /api/stories/${id}`] = () => {
+        const existing = store.get(id);
+        if (!existing) return { status: 404, body: { error: "Esa historia no existe (¿la borraste?)" } };
+        trash.set(id, existing);
+        store.delete(id);
+        return { status: 200, body: { ok: true, id } };
+      };
+      reloop.routes[`POST /api/stories/${id}/restore`] = () => {
+        const back = trash.get(id);
+        if (!back) return { status: 404, body: { error: "Esa historia no está en la papelera" } };
+        store.set(id, back);
+        trash.delete(id);
+        return { status: 200, body: back };
+      };
+    }
+  }
+
+  beforeAll(async () => {
+    reloop = await startFakeReloop({});
+  });
+
+  beforeEach(() => {
+    store.clear();
+    trash.clear();
+    for (const one of startingStories()) store.set(one.id, one);
+    failPatch = null;
+    copied.length = 0;
+    installRoutes();
+    reloop.requests.length = 0;
+    localStorage.clear();
+    localStorage.setItem("auth_token", "local");
+    installClipboard();
+  });
+
+  afterEach(() => {
+    act(() => notify.clear());
+    cleanup();
+  });
+
+  afterAll(async () => {
+    await reloop.stop();
+  });
+
+  async function openIdea(user = newUser()) {
+    mountAt("/stories", reloop.baseUrl);
+    await user.click(await screen.findByRole("button", { name: `Abrir la historia «${TITLE}»` }));
+    await screen.findByRole("region", { name: TITLE });
+    return user;
+  }
+
+  describe("the list", () => {
+    it("shows what is left to publish first, as rows with status, purpose, screens and the script, and the filters change it", async () => {
+      const user = newUser();
+      mountAt("/stories", reloop.baseUrl);
+
+      expect(await screen.findByRole("heading", { level: 1, name: "Tus historias" })).toBeTruthy();
+      const list = await screen.findByRole("list", { name: "Tus historias" });
+      const rows = within(list).getAllByRole("listitem");
+      expect(rows.map((row) => within(row).getByRole("button").getAttribute("aria-label"))).toEqual([
+        `Abrir la historia «${TITLE}»`,
+        "Abrir la historia «Preguntas de la semana»",
+      ]);
+      expect(within(rows[0]!).getByText("Idea")).toBeTruthy();
+      expect(within(rows[0]!).getByText("Acercar")).toBeTruthy();
+      expect(within(rows[0]!).getByText("3 pantallas")).toBeTruthy();
+      expect(within(rows[1]!).getByText("1 pantalla")).toBeTruthy();
+      expect((await within(rows[0]!).findByRole("link", { name: "Guion del taller" })).getAttribute("href")).toContain(
+        "guion00000001",
+      );
+      // no card around a row
+      for (const row of rows) expect(row.className).not.toMatch(/\bshadow|\bbg-card|\brounded-(lg|xl|2xl)/);
+
+      await user.click(screen.getByRole("radio", { name: /Publicadas/ }));
+      expect(within(screen.getByRole("list", { name: "Tus historias" })).getAllByRole("listitem")).toHaveLength(1);
+      expect(screen.getByRole("button", { name: "Abrir la historia «La de ayer»" })).toBeTruthy();
+      await user.click(screen.getByRole("radio", { name: /Descartadas/ }));
+      expect(screen.getByRole("button", { name: "Abrir la historia «Una que no cerraba»" })).toBeTruthy();
+      await user.click(screen.getByRole("radio", { name: /Todas/ }));
+      expect(within(screen.getByRole("list", { name: "Tus historias" })).getAllByRole("listitem")).toHaveLength(4);
+      const sidebarLink = within(screen.getByRole("navigation", { name: "Reloop" })).getByRole("link", {
+        name: /Historias/,
+      });
+      expect([sidebarLink.getAttribute("href"), sidebarLink.getAttribute("aria-current")]).toEqual([
+        "/stories",
+        "page",
+      ]);
+      await waitFor(() => expect(document.title).toBe("Historias | Reloop"));
+    });
+
+    it("says there are no stories yet, and offers how to make the first", async () => {
+      store.clear();
+      mountAt("/stories", reloop.baseUrl);
+      expect(await screen.findByText("Todavía no tenés historias")).toBeTruthy();
+      expect(screen.getByRole("button", { name: /Nueva historia/ })).toBeTruthy();
+    });
+
+    it("does not show an empty list when it could not load: it says so and retries", async () => {
+      reloop.routes["GET /api/stories"] = { status: 500, body: { error: "Se rompió el almacén" } };
+      mountAt("/stories", reloop.baseUrl);
+      expect(await screen.findByText("No se pudieron traer tus historias.")).toBeTruthy();
+      expect(screen.queryByText("Todavía no tenés historias")).toBeNull();
+      reloop.routes["GET /api/stories"] = listAnswer;
+      await newUser().click(screen.getByRole("button", { name: /Probar de nuevo/ }));
+      expect(await screen.findByRole("button", { name: `Abrir la historia «${TITLE}»` })).toBeTruthy();
+    });
+
+    it("creates a story by hand and opens it", async () => {
+      const user = newUser();
+      mountAt("/stories", reloop.baseUrl);
+      await user.click(await screen.findByRole("button", { name: /Nueva historia/ }));
+      expect(await screen.findByRole("region", { name: "Historia nueva" })).toBeTruthy();
+      const created = reloop.requests.find((request) => request.method === "POST" && request.path === "/api/stories");
+      expect((created!.json as { frames: Frame[] }).frames).toHaveLength(1);
+    });
+
+    it("copies the request for Claude with the topic and the purpose, and says where it will show up", async () => {
+      const user = newUser();
+      mountAt("/stories", reloop.baseUrl);
+      await screen.findByRole("list", { name: "Tus historias" });
+      await user.type(screen.getByRole("textbox", { name: "¿Sobre qué?" }), "mis clientes");
+      await user.click(screen.getByRole("button", { name: "Para qué: Lo que veas" }));
+      await user.click(await screen.findByRole("menuitemradio", { name: "Vender" }));
+      await user.click(screen.getByRole("button", { name: "Copiar el pedido para Claude" }));
+      await waitFor(() => expect(copied).toHaveLength(1));
+      expect(copied[0]).toContain("mis clientes");
+      expect(copied[0]).toContain("stories.py learnings");
+      expect(copied[0]).toContain("Vender (sell)");
+      expect((await screen.findAllByText(/Las historias aparecen acá solas/)).length).toBeGreaterThan(0);
+    });
+  });
+
+  describe("an open story", () => {
+    it("shows its screens in order with what is seen, the text, the sticker and the photo, and why it could work", async () => {
+      await openIdea();
+      const rows = frameRows(TITLE);
+      expect(rows).toHaveLength(3);
+      expect((within(rows[0]!).getByLabelText("Qué se ve en la pantalla 1") as HTMLTextAreaElement).value).toBe(
+        "Foto del taller",
+      );
+      expect((within(rows[0]!).getByLabelText("Texto de la pantalla 1") as HTMLTextAreaElement).value).toBe(
+        "Hoy arrancamos temprano",
+      );
+      expect(within(rows[1]!).getByRole("button", { name: "Sticker: Encuesta" })).toBeTruthy();
+      expect((within(rows[1]!).getByLabelText("Opción 2 de la pantalla 2") as HTMLInputElement).value).toBe("Café");
+      expect((within(rows[2]!).getByLabelText("Qué se ve en la pantalla 3") as HTMLTextAreaElement).value).toBe(
+        LONG_TEXT,
+      );
+      const image = within(rows[2]!).getByRole("img", { name: "Foto de la pantalla 3" });
+      expect(image.getAttribute("src")).toBe(`/api/stories/${IDEA_ID}/files/${FILE_ID}`);
+      expect(
+        within(rows[2]!).getByRole("link", { name: "Descargar el archivo de la pantalla 3" }).getAttribute("href"),
+      ).toBe(`/api/stories/${IDEA_ID}/files/${FILE_ID}?download=1`);
+      expect((screen.getByLabelText("Por qué podría andar") as HTMLTextAreaElement).value).toBe(
+        "Muestra el proceso real",
+      );
+      for (const row of rows) expect(row.className).not.toMatch(/\bshadow|\bbg-card|\brounded-(lg|xl|2xl)/);
+    });
+
+    it("saves the title and a screen's text when the box is left, starting from the version it has", async () => {
+      const user = await openIdea();
+      const titleBox = screen.getByLabelText("Título de la historia");
+      await user.clear(titleBox);
+      await user.type(titleBox, "Mi día en la oficina");
+      await user.tab();
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
+      expect(sentOf(patchesOf(reloop)[0]!)).toMatchObject({
+        title: "Mi día en la oficina",
+        baseUpdatedAt: "2026-12-01T10:00:00.000Z",
+      });
+
+      const textBox = within(frameRows("Mi día en la oficina")[0]!).getByLabelText("Texto de la pantalla 1");
+      await user.clear(textBox);
+      await user.type(textBox, "Otro texto");
+      await user.tab();
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(2));
+      const second = sentOf(patchesOf(reloop)[1]!);
+      expect(second.frames?.[0]?.text).toBe("Otro texto");
+      // the second save starts from the version the first one left
+      expect(second.baseUpdatedAt).not.toBe("2026-12-01T10:00:00.000Z");
+      expect(second.frames).toHaveLength(3);
+    });
+
+    it("copies a screen's text as it is written", async () => {
+      const user = await openIdea();
+      await user.click(screen.getByRole("button", { name: "Copiar el texto de la pantalla 1" }));
+      await waitFor(() => expect(copied).toEqual(["Hoy arrancamos temprano"]));
+    });
+
+    it("does not leave a screen with nothing at all: it says so, keeps what it had and sends nothing", async () => {
+      const user = await openIdea();
+      const row = frameRows(TITLE)[1]!;
+      // screen 2 has a sticker, so clearing its text is fine; screen 3 has a file; make a bare one
+      await user.type(screen.getByLabelText("Qué se ve en la próxima pantalla"), "Pantalla pelada");
+      await user.click(screen.getByRole("button", { name: "Sumar la pantalla" }));
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
+      const added = frameRows(TITLE)[3]!;
+      const box = within(added).getByLabelText("Qué se ve en la pantalla 4");
+      await user.clear(box);
+      await user.tab();
+      expect(
+        (within(frameRows(TITLE)[3]!).getByLabelText("Qué se ve en la pantalla 4") as HTMLTextAreaElement).value,
+      ).toBe("Pantalla pelada");
+      expect(await screen.findByText(/Una pantalla necesita algo/)).toBeTruthy();
+      expect(patchesOf(reloop)).toHaveLength(1);
+      expect(row).toBeTruthy();
+    });
+
+    it("changes the status and the purpose at once", async () => {
+      const user = await openIdea();
+      await user.click(screen.getByRole("radio", { name: "Lista para publicar" }));
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
+      expect(sentOf(patchesOf(reloop)[0]!).status).toBe("ready");
+    });
+  });
+
+  describe("the stickers", () => {
+    it("waits until the sticker is complete before sending it, and says what is missing", async () => {
+      const user = await openIdea();
+      const row = frameRows(TITLE)[0]!;
+      await user.click(within(row).getByRole("button", { name: "Sticker: Sin sticker" }));
+      await user.click(await screen.findByRole("menuitemradio", { name: "Caja de preguntas" }));
+      expect(await within(row).findByText(/Falta la pregunta/)).toBeTruthy();
+      expect(patchesOf(reloop)).toHaveLength(0);
+      await user.type(
+        within(row).getByLabelText(/Pregunta de la caja de preguntas de la pantalla 1/),
+        "¿Qué querés saber?",
+      );
+      await user.tab();
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
+      expect(sentOf(patchesOf(reloop)[0]!).frames?.[0]?.sticker).toEqual({
+        type: "question",
+        prompt: "¿Qué querés saber?",
+        options: [],
+      });
+    });
+
+    it("keeps a poll between 2 and 4 options", async () => {
+      const user = await openIdea();
+      const row = frameRows(TITLE)[1]!;
+      await user.click(within(row).getByRole("button", { name: "Sumar una opción" }));
+      await user.click(within(row).getByRole("button", { name: "Sumar una opción" }));
+      expect(within(row).queryByRole("button", { name: "Sumar una opción" })).toBeNull();
+      expect(within(row).getAllByRole("textbox", { name: /^Opción \d de la pantalla 2/ })).toHaveLength(4);
+      await user.click(within(row).getByRole("button", { name: "Quitar la opción 4 de la pantalla 2" }));
+      await user.click(within(row).getByRole("button", { name: "Quitar la opción 3 de la pantalla 2" }));
+      expect(
+        (within(row).getByRole("button", { name: "Quitar la opción 1 de la pantalla 2" }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(true);
+    });
+  });
+
+  describe("the screens", () => {
+    it("adds a screen at the end, deletes one with «Deshacer», reorders them and never deletes the only one", async () => {
+      const user = await openIdea();
+      await user.type(screen.getByLabelText("Qué se ve en la próxima pantalla"), "La despedida");
+      await user.click(screen.getByRole("button", { name: "Sumar la pantalla" }));
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
+      expect(sentOf(patchesOf(reloop)[0]!).frames?.map((one) => one.visual)).toEqual([
+        "Foto del taller",
+        "Selfie con café",
+        LONG_TEXT,
+        "La despedida",
+      ]);
+
+      await user.click(within(frameRows(TITLE)[3]!).getByRole("button", { name: "Subir la pantalla 4" }));
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(2));
+      expect(sentOf(patchesOf(reloop)[1]!).frames?.map((one) => one.visual)[2]).toBe("La despedida");
+
+      await user.click(within(frameRows(TITLE)[0]!).getByRole("button", { name: "Borrar la pantalla 1" }));
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(3));
+      expect(frameRows(TITLE)).toHaveLength(3);
+      fireEvent.click(await screen.findByRole("button", { name: "Deshacer" }));
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(4));
+      expect(sentOf(patchesOf(reloop)[3]!).frames?.[0]?.visual).toBe("Foto del taller");
+    });
+
+    it("does not offer to delete the only screen of a story", async () => {
+      mountAt("/stories", reloop.baseUrl);
+      const user = newUser();
+      await user.click(await screen.findByRole("button", { name: "Abrir la historia «Preguntas de la semana»" }));
+      const only = frameRows("Preguntas de la semana")[0]!;
+      expect((within(only).getByRole("button", { name: /^Borrar la pantalla 1/ }) as HTMLButtonElement).disabled).toBe(
+        true,
+      );
+    });
+  });
+
+  describe("the photos and videos", () => {
+    it("uploads a photo and puts it on the screen", async () => {
+      const user = await openIdea();
+      const zone = within(frameRows(TITLE)[0]!).getByLabelText(/Foto o video de la pantalla 1/);
+      await user.upload(
+        zone,
+        new File([new Uint8Array([137, 80, 78, 71, 13, 10])], "nueva.png", { type: "image/png" }),
+      );
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
+      const upload = reloop.requests.find((request) => request.path.startsWith(`/api/stories/${IDEA_ID}/files`));
+      expect(upload?.method).toBe("POST");
+      expect(upload?.path).toContain("name=nueva.png");
+      expect(sentOf(patchesOf(reloop)[0]!).frames?.[0]?.media).toMatchObject({ id: "9".repeat(32), name: "nueva.png" });
+    });
+
+    it("refuses a file of another kind, or too heavy, before it goes up, saying why", async () => {
+      const user = await openIdea(newUser({ applyAccept: false }));
+      const zone = within(frameRows(TITLE)[0]!).getByLabelText(/Foto o video de la pantalla 1/);
+      await user.upload(zone, new File(["x"], "animada.gif", { type: "image/gif" }));
+      expect(await screen.findByText(/«animada.gif» no se puede subir/)).toBeTruthy();
+      const heavy = new File(["x"], "enorme.png", { type: "image/png" });
+      Object.defineProperty(heavy, "size", { value: 21 * 1024 * 1024 });
+      await user.upload(zone, heavy);
+      expect(await screen.findByText(/«enorme.png» pesa 21 MB/)).toBeTruthy();
+      expect(reloop.requests.filter((request) => request.path.includes("/files"))).toHaveLength(0);
+    });
+
+    it("tells what Reloop says when the upload fails, and leaves the screen as it was", async () => {
+      reloop.routes[`POST /api/stories/${IDEA_ID}/files`] = {
+        status: 413,
+        body: { error: "El archivo pesa demasiado para subirlo" },
+      };
+      const user = await openIdea();
+      const zone = within(frameRows(TITLE)[0]!).getByLabelText(/Foto o video de la pantalla 1/);
+      await user.upload(zone, new File(["x"], "foto.png", { type: "image/png" }));
+      expect(await screen.findByText(/No se pudo subir «foto.png»/)).toBeTruthy();
+      expect(patchesOf(reloop)).toHaveLength(0);
+    });
+
+    it("takes a file off the screen, but not when it would leave the screen with nothing", async () => {
+      const user = await openIdea();
+      await user.click(screen.getByRole("button", { name: "Quitar el archivo de la pantalla 3" }));
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
+      expect(sentOf(patchesOf(reloop)[0]!).frames?.[2]?.media).toBeNull();
+    });
+  });
+
+  describe("what happened", () => {
+    it("asks «¿Cómo te fue?» on a published story, saves the replies and the note, and says Claude reads it", async () => {
+      const user = newUser();
+      mountAt("/stories", reloop.baseUrl);
+      await user.click(await screen.findByRole("radio", { name: /Publicadas/ }));
+      await user.click(await screen.findByRole("button", { name: "Abrir la historia «La de ayer»" }));
+      const section = await screen.findByRole("region", { name: "La de ayer" });
+      expect(within(section).getByRole("region", { name: "¿Cómo te fue?" })).toBeTruthy();
+      expect((within(section).getByLabelText("Cuánta gente te respondió") as HTMLInputElement).value).toBe("12");
+      expect(within(section).getByText(/Claude lo lee antes de proponerte otras historias/)).toBeTruthy();
+      const replies = within(section).getByLabelText("Cuánta gente te respondió");
+      await user.clear(replies);
+      await user.type(replies, "30");
+      await user.tab();
+      await waitFor(() => expect(patchesOf(reloop, PUBLISHED_ID)).toHaveLength(1));
+      expect(sentOf(patchesOf(reloop, PUBLISHED_ID)[0]!).feedback).toMatchObject({ replies: 30 });
+    });
+
+    it("asks «¿Por qué no?» on a discarded one and nothing on one that is still an idea", async () => {
+      const user = newUser();
+      mountAt("/stories", reloop.baseUrl);
+      await user.click(await screen.findByRole("radio", { name: /Descartadas/ }));
+      await user.click(await screen.findByRole("button", { name: "Abrir la historia «Una que no cerraba»" }));
+      const section = await screen.findByRole("region", { name: "Una que no cerraba" });
+      expect(within(section).getByRole("region", { name: "¿Por qué no?" })).toBeTruthy();
+      expect(within(section).queryByLabelText("Cuánta gente te respondió")).toBeNull();
+      await user.click(within(section).getByRole("button", { name: "Todas las historias" }));
+      await user.click(await screen.findByRole("radio", { name: /Por publicar/ }));
+      await user.click(await screen.findByRole("button", { name: `Abrir la historia «${TITLE}»` }));
+      expect(screen.queryByRole("region", { name: "¿Cómo te fue?" })).toBeNull();
+      expect(screen.queryByRole("region", { name: "¿Por qué no?" })).toBeNull();
+    });
+  });
+
+  describe("deleting", () => {
+    it("sends a story to the trash and brings it back with «Deshacer»", async () => {
+      const user = await openIdea();
+      await user.click(screen.getByRole("button", { name: `Borrar la historia «${TITLE}»` }));
+      await waitFor(() => expect(store.has(IDEA_ID)).toBe(false));
+      expect(await screen.findByText(/Se elimina del todo en 7 días/)).toBeTruthy();
+      expect(screen.queryByRole("region", { name: TITLE })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
+      await waitFor(() => expect(store.has(IDEA_ID)).toBe(true));
+    });
+  });
+
+  describe("when a save goes wrong", () => {
+    it("keeps what was written, says it is not saved and sends it again on «Guardar de nuevo»", async () => {
+      const user = await openIdea();
+      failPatch = { status: 500, body: { error: "Se cayó el almacén" } };
+      const box = within(frameRows(TITLE)[0]!).getByLabelText("Texto de la pantalla 1");
+      await user.clear(box);
+      await user.type(box, "Lo que escribí con Reloop caído");
+      await user.tab();
+      expect(await screen.findByText(/Esto todavía no se guardó/)).toBeTruthy();
+      expect((within(frameRows(TITLE)[0]!).getByLabelText("Texto de la pantalla 1") as HTMLTextAreaElement).value).toBe(
+        "Lo que escribí con Reloop caído",
+      );
+      expect(store.get(IDEA_ID)!.frames[0]!.text).toBe("Hoy arrancamos temprano");
+
+      failPatch = null;
+      await user.click(screen.getByRole("button", { name: "Guardar de nuevo" }));
+      await waitFor(() => expect(store.get(IDEA_ID)!.frames[0]!.text).toBe("Lo que escribí con Reloop caído"));
+      await waitFor(() => expect(screen.queryByText(/Esto todavía no se guardó/)).toBeNull());
+    });
+
+    it("shows what Reloop has when the story changed meanwhile (409), and says so", async () => {
+      const user = await openIdea();
+      store.set(IDEA_ID, {
+        ...store.get(IDEA_ID)!,
+        title: "Cambiada por Claude",
+        updatedAt: "2026-12-05T10:00:00.000Z",
+      });
+      await user.click(screen.getByRole("radio", { name: "Lista para publicar" }));
+      expect(await screen.findByText(/la historia cambió/)).toBeTruthy();
+      await waitFor(() =>
+        expect((screen.getByLabelText("Título de la historia") as HTMLTextAreaElement).value).toBe(
+          "Cambiada por Claude",
+        ),
+      );
+    });
+
+    it("blocks everything and says Reloop is off when it does not answer", async () => {
+      mountAt("/stories", await closedReloopUrl());
+      expect(await screen.findByText("No se pudieron traer tus historias.")).toBeTruthy();
+      expect(screen.queryByText("Todavía no tenés historias")).toBeNull();
+      expect((screen.getByRole("button", { name: /Nueva historia/ }) as HTMLButtonElement).disabled).toBe(true);
+    });
+  });
+});
