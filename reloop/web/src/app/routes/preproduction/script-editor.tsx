@@ -34,6 +34,7 @@ import { ScriptDecisions, type ScriptDecisionEdit, type ScriptDecisionValues } f
 import type { RecordingPlan } from "../../api/queries/scripts.ts";
 import { RecordingPlanSection } from "./recording-plan-section.tsx";
 import { followHook, planOf, planRequest, promisesResources, resourceRequest, resourcesOf } from "./recording-model.ts";
+import { ScriptStoriesSection } from "./script-stories-section.tsx";
 import { ShareResourcesSection } from "./share-resources-section.tsx";
 import { useRecordingPlan } from "./use-recording-plan.ts";
 import { useShareResources } from "./use-share-resources.ts";
@@ -848,6 +849,12 @@ export function ScriptEditor({
           onAskClaude={() => askClaude(resourceRequest(script.id, script.titulo, decisions.pedido))}
         />
       ) : null}
+      <ScriptStoriesSection
+        scriptId={script.id}
+        scriptTitle={script.titulo ?? ""}
+        online={online}
+        onAskClaude={askClaude}
+      />
       <div className="mt-[22px] grid grid-cols-2 gap-2.5 sm:mt-[18px] sm:flex sm:flex-wrap sm:gap-2">
         <Button variant="default" size="lg" className={ACTION} onClick={() => void copyScript()}>
           Copiar guion

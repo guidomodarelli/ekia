@@ -5,13 +5,14 @@
  * serves the files (`storyFileUrl`), never from a path of the computer. Taking it off only takes it off the screen: the
  * story keeps the file.
  */
-import { Download, ExternalLink, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { FileDropZone } from "../../../ui/file-drop-zone.tsx";
 import { Spinner } from "../../../ui/feedback.tsx";
-import { storyFileUrl, type StoryMedia } from "../../api/queries/stories.ts";
+import type { StoryMedia } from "../../api/queries/stories.ts";
 import { formatFileSize } from "../preproduction/recording-model.ts";
 import { ACCEPTED_STORY_FILES } from "./stories-model.ts";
+import { StoryMediaLinks, StoryMediaPreview } from "./story-media.tsx";
 
 /**
  * The media.
@@ -49,53 +50,15 @@ export function FrameMedia({
         }
       />
     );
-  const url = storyFileUrl(storyId, media.id);
-  const isVideo = media.type.startsWith("video/");
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      {isVideo ? (
-        <video
-          src={url}
-          controls
-          playsInline
-          preload="metadata"
-          aria-label={`Video de la pantalla ${position}`}
-          className="max-h-60 max-w-full self-start rounded-md bg-muted"
-        />
-      ) : (
-        <img
-          src={url}
-          alt={`Foto de la pantalla ${position}`}
-          loading="lazy"
-          className="max-h-60 max-w-full self-start rounded-md bg-muted object-contain"
-        />
-      )}
+      <StoryMediaPreview storyId={storyId} position={position} media={media} />
       <p className="m-0 text-[13px] text-muted-foreground [overflow-wrap:anywhere]">
         {media.name} · {formatFileSize(media.bytes)}
         {uploading ? " · subiendo otro…" : ""}
       </p>
       <div className="flex flex-wrap items-center gap-1.5">
-        <Button asChild variant="outline" size="sm">
-          <a
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Ver el archivo de la pantalla ${position}`}
-          >
-            <ExternalLink aria-hidden />
-            Ver
-          </a>
-        </Button>
-        <Button asChild variant="outline" size="sm">
-          <a
-            href={storyFileUrl(storyId, media.id, true)}
-            download={media.name}
-            aria-label={`Descargar el archivo de la pantalla ${position}`}
-          >
-            <Download aria-hidden />
-            Descargar
-          </a>
-        </Button>
+        <StoryMediaLinks storyId={storyId} position={position} media={media} />
         <Button asChild variant="outline" size="sm" aria-disabled={!online || uploading}>
           <label className="cursor-pointer">
             Cambiar

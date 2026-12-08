@@ -368,7 +368,9 @@ describe("Guiones", () => {
         expect(keyword.isConnected).toBe(true);
         expect(keyword.value).toBe("GUIA2");
         expect(
-          reloop.requests.filter((request) => request.method === "GET" && request.path.endsWith(OPEN_ID)),
+          reloop.requests.filter(
+            (request) => request.method === "GET" && request.path === `/api/preproduction/scripts/${OPEN_ID}`,
+          ),
         ).toHaveLength(1);
       });
 

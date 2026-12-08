@@ -27,6 +27,8 @@ import { StoryEditor } from "./story-editor.tsx";
 import { StoryRequestBox, type StoriesAsk } from "./story-request-box.tsx";
 import { StoryRow } from "./story-row.tsx";
 import {
+  NEW_STORY_FIRST_SCREEN,
+  NEW_STORY_TITLE,
   STORY_FILTERS,
   WEEK_GUIDE,
   countsByFilter,
@@ -49,8 +51,6 @@ const COPIED_FOR_CLAUDE = "Copiado: pegalo en el chat de Claude. Las historias a
 const COPY_REFUSED = "No se pudo copiar el pedido: el navegador no dejó usar el portapapeles. Probá de nuevo.";
 const NOTICE_MS = 5000;
 const DELETED_NOTICE = "Borraste la historia. Se elimina del todo en 7 días.";
-const NEW_STORY_TITLE = "Historia nueva";
-const NEW_STORY_FIRST_SCREEN = "Qué se ve en la primera pantalla";
 
 /**
  * The page.

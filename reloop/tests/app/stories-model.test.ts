@@ -186,7 +186,10 @@ describe("storiesRequest for a script", () => {
   });
 
   it("says which script the stories go with, how to read it and to put its id in every story", () => {
-    expect(request, "ERROR: el pedido no nombra el guion. POR QUÉ: Claude no sabría con qué guion acompañar las historias. CÓMO: sumá `script` a storiesRequest (stories-model.ts).").toContain("Cómo edito un reel en 10 minutos");
+    expect(
+      request,
+      "ERROR: el pedido no nombra el guion. POR QUÉ: Claude no sabría con qué guion acompañar las historias. CÓMO: sumá `script` a storiesRequest (stories-model.ts).",
+    ).toContain("Cómo edito un reel en 10 minutos");
     expect(request).toContain("preproduction.py show 20261208-120000");
     expect(request).toContain('"scriptId": "20261208-120000"');
   });

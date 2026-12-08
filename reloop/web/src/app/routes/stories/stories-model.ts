@@ -166,6 +166,10 @@ export const kindsOfGroup = (purpose: string): KindOption[] =>
     };
   });
 
+/** What a story made by hand starts with (a script's page and the Historias page both create them this way). */
+export const NEW_STORY_TITLE = "Historia nueva";
+export const NEW_STORY_FIRST_SCREEN = "Qué se ve en la primera pantalla";
+
 /** A status's color (the same chip everywhere a story's status shows). */
 export const STORY_STATUS_TONES: Record<string, StatusTone> = {
   idea: "review",

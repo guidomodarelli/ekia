@@ -40,7 +40,9 @@ export function StoryRow({
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-[16px] leading-snug font-medium [overflow-wrap:anywhere]">{story.title}</span>
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
-            <StatusBadge tone={STORY_STATUS_TONES[story.status] ?? "none"}>{storyStatusLabel(story.status)}</StatusBadge>
+            <StatusBadge tone={STORY_STATUS_TONES[story.status] ?? "none"}>
+              {storyStatusLabel(story.status)}
+            </StatusBadge>
             {kind ? <span>{kind}</span> : null}
             <span>
               {story.frames.length} {story.frames.length === 1 ? "pantalla" : "pantallas"}
