@@ -9,12 +9,12 @@
  *
  * Two writers meet here, the page (`PATCH`, always with the `updatedAt` it had) and Claude (`POST` and `PUT` with
  * `tools/series.py`, optionally with it). A write that starts from an older `updatedAt` than the stored one is refused
- * with 409 (see {@link assertCurrent}); every save moves `updatedAt` strictly forward, so two saves in the same
+ * with 409 (see {@link assertCurrentVersion}); every save moves `updatedAt` strictly forward, so two saves in the same
  * millisecond still tell which one is older.
  */
 import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
-import { nextUpdatedAt, oneLine, paragraphs, shown } from "./document-text.ts";
+import { listValue, nextUpdatedAt, oneLine, paragraphs, shown } from "./document-text.ts";
 import { SCRIPT_INTENTS, SCRIPT_SHAPES } from "./script-intent.ts";
 import {
   MAX_EPISODES,
@@ -22,7 +22,7 @@ import {
   MAX_SERIES_DESCRIPTION_LENGTH,
   MAX_SERIES_TITLE_LENGTH,
 } from "./series-limits.ts";
-import { createDocumentStore } from "./versioned-documents.ts";
+import { assertCurrentVersion, createDocumentStore } from "./versioned-documents.ts";
 
 export const SERIES_PREFIX = "series/items/";
 export const SERIES_TRASH_PREFIX = "series/trash/";
@@ -35,8 +35,6 @@ const MILLISECONDS_PER_DAY = 86_400_000;
 export const MISSING_SERIES = "Esa serie no existe (¿la borraste?)";
 const NOT_IN_TRASH = "Esa serie no está en la papelera";
 const NOT_AN_OBJECT = 'Mandá la serie como un objeto JSON: {"title": "…", "episodes": [{"topic": "…"}]}.';
-const MISSING_BASE =
-  "Falta «baseUpdatedAt»: mandá el «updatedAt» de la serie que tenías, para no pisar un cambio más nuevo";
 const CHANGED_MEANWHILE = "La serie cambió mientras la editabas (la guardó Claude u otra pestaña)";
 
 /** One episode: stable id, topic, day (or "") and the intention and format (or "") from the scripts' lists. */
@@ -101,21 +99,6 @@ const addDays = (day: string, days: number): string =>
 
 const wrongDay = (field: string, sent: unknown) =>
   `${field} dice «${shown(sent)}», que no es una fecha válida; usá AAAA-MM-DD`;
-
-/**
- * A field that takes one value of a list: absent, `null` and "" leave it empty.
- *
- * @throws a 400 that says the episode, the field and which values go.
- */
-function listValue(sent: unknown, where: string, field: string, allowed: Record<string, string>): string {
-  if (sent === undefined || sent === null || sent === "") return "";
-  if (typeof sent !== "string" || !Object.hasOwn(allowed, sent))
-    fail(
-      400,
-      `${where}: «${field}» dice «${shown(sent)}», que no es un valor válido; usá uno de estos: ${Object.keys(allowed).join(", ")}`,
-    );
-  return sent;
-}
 
 /**
  * The episodes that came, checked: each one keeps its id when it brought a valid one (and gets a new one otherwise),
@@ -215,11 +198,11 @@ export function newSeries(body: unknown, id: string, now: string, keepEpisodeIds
 /**
  * The series Claude sent in place of the stored one (the same id and creation).
  *
- * @throws a 400 that says what is wrong, or the 409 of {@link assertCurrent} when it starts from an older version.
+ * @throws a 400 that says what is wrong, or the 409 of {@link assertCurrentVersion} when it starts from an older version.
  */
 export function replacedSeries(existing: Series, body: unknown, now: string): Series {
   const sent = bodyObject(body);
-  assertCurrent(existing, sent.baseUpdatedAt, false);
+  assertCurrentVersion(existing, sent.baseUpdatedAt, false, VERSION_WORDS);
   const replaced = newSeries(sent, existing.id, now, true);
   return { ...replaced, createdAt: existing.createdAt, updatedAt: nextUpdatedAt(now, existing.updatedAt) };
 }
@@ -227,11 +210,11 @@ export function replacedSeries(existing: Series, body: unknown, now: string): Se
 /**
  * The stored series with what the page changed: only the fields it sends (the episodes, whole).
  *
- * @throws a 400 for a wrong value or no `baseUpdatedAt`, or the 409 of {@link assertCurrent}.
+ * @throws a 400 for a wrong value or no `baseUpdatedAt`, or the 409 of {@link assertCurrentVersion}.
  */
 export function editedSeries(existing: Series, body: unknown, now: string): Series {
   const sent = bodyObject(body);
-  assertCurrent(existing, sent.baseUpdatedAt, true);
+  assertCurrentVersion(existing, sent.baseUpdatedAt, true, VERSION_WORDS);
   return {
     ...existing,
     ...(sent.title !== undefined ? { title: cleanTitle(sent.title) } : {}),
@@ -243,22 +226,12 @@ export function editedSeries(existing: Series, body: unknown, now: string): Seri
   };
 }
 
-/**
- * Stops a save that starts from an older version than the stored one.
- *
- * @param existing the stored series.
- * @param base the `updatedAt` the writer had.
- * @param required whether a missing one is an error (the page always sends it).
- * @throws a 400 for a missing or malformed base, or a 409 with `{conflict: true, series}` when the series changed.
- */
-function assertCurrent(existing: Series, base: unknown, required: boolean): void {
-  if (base === undefined || base === null) {
-    if (required) fail(400, MISSING_BASE);
-    return;
-  }
-  if (typeof base !== "string") fail(400, "«baseUpdatedAt» tiene que ser el «updatedAt» de la serie, como texto");
-  if (base !== existing.updatedAt) fail(409, CHANGED_MEANWHILE, { conflict: true, series: existing });
-}
+/** How a series names itself when a save starts from an older version (see {@link assertCurrentVersion}). */
+const VERSION_WORDS = {
+  ofTheDocument: "de la serie",
+  changedMeanwhile: CHANGED_MEANWHILE,
+  conflictKey: "series",
+} as const;
 
 const store = createDocumentStore<Series>({
   logName: { edit: "editSeries", trash: "trashSeries" },

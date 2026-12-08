@@ -188,3 +188,41 @@ export function createDocumentStore<Doc extends StoredDocument>(
     },
   };
 }
+
+/** What a kind of document says when a save starts from an older version than the stored one. */
+export interface VersionWords {
+  /** «de la serie»: the document, as the messages name it. */
+  ofTheDocument: string;
+  /** The 409's message. */
+  changedMeanwhile: string;
+  /** The key the current document goes under in the 409's body. */
+  conflictKey: string;
+}
+
+/**
+ * Stops a save that starts from an older version than the stored one.
+ *
+ * @param existing the stored document.
+ * @param base the `updatedAt` the writer had.
+ * @param required whether a missing one is an error (the page always sends it).
+ * @param words how this kind of document names itself in the errors.
+ * @throws a 400 for a missing or malformed base, or a 409 with `{conflict: true, <conflictKey>: existing}` when the document changed.
+ */
+export function assertCurrentVersion(
+  existing: StoredDocument,
+  base: unknown,
+  required: boolean,
+  words: VersionWords,
+): void {
+  if (base === undefined || base === null) {
+    if (required)
+      fail(
+        400,
+        `Falta «baseUpdatedAt»: mandá el «updatedAt» ${words.ofTheDocument} que tenías, para no pisar un cambio más nuevo`,
+      );
+    return;
+  }
+  if (typeof base !== "string")
+    fail(400, `«baseUpdatedAt» tiene que ser el «updatedAt» ${words.ofTheDocument}, como texto`);
+  if (base !== existing.updatedAt) fail(409, words.changedMeanwhile, { conflict: true, [words.conflictKey]: existing });
+}

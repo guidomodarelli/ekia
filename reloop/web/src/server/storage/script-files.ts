@@ -29,9 +29,9 @@ export const filesFolder = (scriptId: string) => `${SCRIPT_FILES_PREFIX}${script
 /** The key of one file. */
 export const fileKey = (scriptId: string, fileId: string) => `${filesFolder(scriptId)}${fileId}`;
 
-const startsWith = (bytes: Uint8Array, signature: readonly number[], offset = 0) =>
+export const startsWith = (bytes: Uint8Array, signature: readonly number[], offset = 0) =>
   signature.every((value, index) => bytes[offset + index] === value);
-const ascii = (text: string) => [...text].map((letter) => letter.charCodeAt(0));
+export const ascii = (text: string) => [...text].map((letter) => letter.charCodeAt(0));
 
 /**
  * The type of a file by its first bytes.
@@ -59,13 +59,15 @@ export async function fileIdOf(bytes: Uint8Array): Promise<string> {
 
 /**
  * A name a person reads and a download is called by: one line, no path, none of the characters a file name cannot have,
- * cut at {@link MAX_RESOURCE_FILE_NAME_LENGTH} keeping its extension.
+ * cut at `maxLength` keeping its extension.
  *
  * @param sent what came ("" for none).
- * @param type the file's type: when the name does not end in one of its extensions, the first one is added.
+ * @param maxLength where it is cut.
+ * @param extensions the extensions the file's type may have: when the name does not end in one, the first one is added.
+ *   Without them the name is only cleaned.
  * @returns the name («archivo.<ext>» when nothing is left of what came).
  */
-export function cleanFileName(sent: string, type?: keyof typeof RESOURCE_FILE_TYPES): string {
+export function cleanNameWithExtensions(sent: string, maxLength: number, extensions?: readonly string[]): string {
   const base =
     sent
       // eslint-disable-next-line no-control-regex
@@ -76,15 +78,23 @@ export function cleanFileName(sent: string, type?: keyof typeof RESOURCE_FILE_TY
       .replace(/\s+/g, " ")
       .trim()
       .replace(/^\.+/, "") || "archivo";
-  if (!type) return base.slice(0, MAX_RESOURCE_FILE_NAME_LENGTH);
-  const extensions: readonly string[] = RESOURCE_FILE_TYPES[type];
+  if (!extensions) return base.slice(0, maxLength);
   const current = /\.([A-Za-z0-9]+)$/.exec(base)?.[1]?.toLowerCase();
   const extension = current && extensions.includes(current) ? `.${current}` : "";
   const stem = extension ? base.slice(0, -extension.length) : base;
   const wanted = extension || `.${extensions[0]}`;
-  const named = `${stem.slice(0, MAX_RESOURCE_FILE_NAME_LENGTH - wanted.length).trim()}${wanted}`;
+  const named = `${stem.slice(0, maxLength - wanted.length).trim()}${wanted}`;
   return named === wanted ? `archivo${wanted}` : named;
 }
+
+/**
+ * The name of a resource file: see {@link cleanNameWithExtensions}.
+ *
+ * @param sent what came ("" for none).
+ * @param type the file's type: when the name does not end in one of its extensions, the first one is added.
+ */
+export const cleanFileName = (sent: string, type?: keyof typeof RESOURCE_FILE_TYPES): string =>
+  cleanNameWithExtensions(sent, MAX_RESOURCE_FILE_NAME_LENGTH, type && RESOURCE_FILE_TYPES[type]);
 
 /**
  * Stops a file over the size limit.

@@ -36,3 +36,22 @@ export function nextUpdatedAt(now: string, previous: string | undefined): string
   if (!previous || now > previous) return now;
   return new Date(Date.parse(previous) + 1).toISOString();
 }
+
+/**
+ * A field that takes one value of a list: absent, `null` and "" leave it empty.
+ *
+ * @param sent what came.
+ * @param where what the error starts with («El episodio 2»), or "" for a field of the document itself.
+ * @param field the field's name.
+ * @param allowed the values that go (the keys).
+ * @throws a 400 that says where, the field and which values go.
+ */
+export function listValue(sent: unknown, where: string, field: string, allowed: Record<string, string>): string {
+  if (sent === undefined || sent === null || sent === "") return "";
+  if (typeof sent !== "string" || !Object.hasOwn(allowed, sent))
+    fail(
+      400,
+      `${where ? `${where}: ` : ""}«${field}» dice «${shown(sent)}», que no es un valor válido; usá uno de estos: ${Object.keys(allowed).join(", ")}`,
+    );
+  return sent;
+}
