@@ -8,6 +8,10 @@ export const PREPRODUCTION_STORAGE_KEYS = {
   ideaOrigin: "preproduction_idea_origin",
   /** The last length chosen, in seconds. */
   seconds: "preproduction_seconds",
+  /** What the next script is for (a value of `SCRIPT_INTENTS`), or nothing for «Que Claude proponga». */
+  intent: "preproduction_intent",
+  /** The format of the next script (a value of `SCRIPT_SHAPES`), or nothing for «Que Claude proponga». */
+  shape: "preproduction_shape",
   /** When the last request was copied (ms): the new script opens by itself when Claude saves it. */
   requestedAt: "preproduction_requested_at",
   /** «Leer mientras grabo»: the voice on («no» when off), the sounds, the chosen voice and the steps already seen. */

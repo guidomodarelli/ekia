@@ -11,6 +11,7 @@ import { StatusBadge } from "../../../ui/status.tsx";
 import { useRaisedNotices } from "../../../ui/toaster.tsx";
 import type { ScriptSummary } from "../../api/queries/scripts.ts";
 import { SelectIcon, TrashIcon } from "../../components/icons.tsx";
+import { intentLabel, shapeLabel } from "./script-intent-model.ts";
 import { formatScriptDate, scriptHtml } from "./script-text.ts";
 
 /** The selected scripts, with the last one touched as the anchor for Shift. */
@@ -61,9 +62,11 @@ export function useScriptSelection(): ScriptSelection {
   };
 }
 
-/** A row's second line: «30 s · 60 palabras · 2 ganchos · hoy 14:05». */
+/** A row's second line: «Vender · Oferta · 30 s · 60 palabras · 2 ganchos · hoy 14:05» (a script from before the intention starts at its length). */
 const metaOf = (script: ScriptSummary): string =>
   [
+    intentLabel(script.intencion),
+    shapeLabel(script.forma),
     `${script.segundos ?? "–"} s`,
     `${script.palabras ?? 0} palabras`,
     (script.ganchos ?? 1) > 1 ? `${script.ganchos} ganchos` : "",

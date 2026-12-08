@@ -6,6 +6,7 @@
  * and Reloop off. No mocks of fetch, React or TanStack.
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
@@ -14,9 +15,10 @@ import { createAppRouter } from "../../web/src/app/router.tsx";
 import { closedReloopUrl, startFakeReloop, type FakeReloop, type FakeRoutes } from "./fake-reloop.ts";
 import { installFakeMicrophone } from "./fake-microphone.ts";
 
+/** A script saved after the request was copied: its `creado` is this far ahead of the moment the test asks for it (the page compares it with the clock). */
+const NEWER_THAN_REQUEST_SECONDS = 5;
 const OPEN_ID = "20261128-120000";
 const RECORDED_ID = "20261127-090000";
-const NOW_SECONDS = Date.now() / 1000;
 
 const SCRIPT = {
   id: OPEN_ID,
@@ -80,7 +82,18 @@ const SHOT_BUTTONS = {
 } as const;
 
 const SUMMARIES = [
-  { id: OPEN_ID, titulo: SCRIPT.titulo, segundos: 30, palabras: 20, ganchos: 2, estado: "por grabar", creado: 1 },
+  {
+    id: OPEN_ID,
+    titulo: SCRIPT.titulo,
+    segundos: 30,
+    palabras: 20,
+    ganchos: 2,
+    estado: "por grabar",
+    creado: 1,
+    intencion: "vender",
+    forma: "oferta",
+    pedido: "comenta",
+  },
   {
     id: RECORDED_ID,
     titulo: "Un guion ya grabado",
@@ -120,10 +133,28 @@ function mountAt(path: string, baseUrl: string) {
   return router;
 }
 
+function listRequestsOf(reloop: FakeReloop): number {
+  return reloop.requests.filter((request) => request.path === "/api/preproduction").length;
+}
+
 function bodiesOf(reloop: FakeReloop, method: string, path: string): Record<string, unknown>[] {
   return reloop.requests
     .filter((request) => request.method === method && request.path === path)
     .map((request) => request.json as Record<string, unknown>);
+}
+
+/** What `copyText` writes to: jsdom has no clipboard, and `userEvent.setup()` replaces any stand-in with its own. */
+const installClipboard = () =>
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText: async (text: string) => void copied.push(text) },
+  });
+
+/** A user of the page whose copies still land in `copied`. */
+function userWithClipboard() {
+  const user = userEvent.setup();
+  installClipboard();
+  return user;
 }
 
 /** The page's jsdom (Vitest's jsdom environment shares it as `jsdom`): to move the page to another origin. */
@@ -164,6 +195,22 @@ function editLine(line: HTMLElement, html: string): void {
   fireEvent.focusOut(line);
 }
 
+/** The server as the page's saves find it: a save answers with the whole script as it was left, only after the test releases it. */
+function holdSaves(routes: FakeRoutes, script: object, failFirst = false) {
+  let server = script;
+  const releases: (() => void)[] = [];
+  let count = 0;
+  routes[`POST /api/preproduction/scripts/${OPEN_ID}`] = async (request) => {
+    const number = ++count;
+    await new Promise<void>((release) => releases.push(release));
+    if (failFirst && number === 1) return { status: 500, body: { error: "R2 no respondió" } };
+    server = { ...server, ...(request.json as object), editado: 100 + number };
+    return { status: 200, body: server };
+  };
+  return { releases };
+}
+const pedidoButton = () => screen.getByRole("button", { name: /^Pedido:/ });
+
 describe("Guiones", () => {
   let reloop: FakeReloop;
   let routes: FakeRoutes;
@@ -171,10 +218,6 @@ describe("Guiones", () => {
   beforeAll(async () => {
     routes = baseRoutes();
     reloop = await startFakeReloop(routes);
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: { writeText: async (text: string) => void copied.push(text) },
-    });
   });
 
   beforeEach(() => {
@@ -182,6 +225,7 @@ describe("Guiones", () => {
     Object.assign(routes, baseRoutes());
     reloop.requests.length = 0;
     copied = [];
+    installClipboard();
     localStorage.clear();
     localStorage.setItem("auth_token", "local");
   });
@@ -190,6 +234,283 @@ describe("Guiones", () => {
 
   afterAll(async () => {
     await reloop.stop();
+  });
+
+  it("asks «¿Para qué es?» and «Formato» (Claude proposes by default) and copies what was chosen with its exact value", async () => {
+    const user = userWithClipboard();
+    mountAt("/preproduction", reloop.baseUrl);
+    const idea = await screen.findByRole("textbox", { name: "Tu idea" });
+    const intentButton = screen.getByRole("button", { name: "¿Para qué es?: Que Claude proponga" });
+    expect(screen.getByRole("button", { name: "Formato: Que Claude proponga" })).toBeTruthy();
+
+    // nothing chosen: the request asks Claude to propose and to say which it chose
+    fireEvent.input(idea, { target: { value: "Cómo grabo tres reels en una tarde con el celu" } });
+    const send = screen.getByRole("button", { name: "Copiar el pedido para Claude" });
+    await waitFor(() => expect((send as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(send);
+    await waitFor(() => expect(copied).toHaveLength(1));
+    expect(copied[0]).toContain("Para qué es: sin elegir");
+    expect(copied[0]).toContain("Formato: sin elegir");
+    expect(copied[0]).toContain("marcá cuál recomendás y por qué en una línea, y esperá mi respuesta");
+
+    // the intention, one of four: it stays in the button and in the browser
+    await user.click(intentButton);
+    await user.click(await screen.findByRole("menuitemradio", { name: "Educar" }));
+    expect(screen.getByRole("button", { name: "¿Para qué es?: Educar" })).toBeTruthy();
+    expect(localStorage.getItem("preproduction_intent")).toBe("educar");
+
+    // the formats: the ones for that intention first, then all the others (22 in all, none hidden)
+    await user.click(screen.getByRole("button", { name: "Formato: Que Claude proponga" }));
+    const suggested = await screen.findByRole("group", { name: "Sugeridos para educar" });
+    expect(within(suggested).getByRole("menuitemradio", { name: /^Paso a paso/ })).toBeTruthy();
+    expect(within(suggested).getByRole("menuitemradio", { name: /^Tip rápido/ })).toBeTruthy();
+    expect(within(suggested).queryByRole("menuitemradio", { name: /^Reto/ })).toBeNull();
+    const others = screen.getByRole("group", { name: "Los demás formatos" });
+    expect(within(others).getByRole("menuitemradio", { name: /Mi error más grande/ })).toBeTruthy();
+    expect(screen.getAllByRole("menuitemradio")).toHaveLength(1 + 22);
+    // similar ones say what tells them apart
+    expect(within(others).getByText("Un error tuyo: qué te costó y qué cambió.")).toBeTruthy();
+    expect(within(suggested).getByText("Un error que comete mucha gente.")).toBeTruthy();
+    await user.click(within(others).getByRole("menuitemradio", { name: /Mi error más grande/ }));
+    expect(localStorage.getItem("preproduction_shape")).toBe("error_propio");
+
+    copied = [];
+    fireEvent.input(idea, { target: { value: "Cómo grabo tres reels en una tarde con el celu" } });
+    fireEvent.click(screen.getByRole("button", { name: "Copiar el pedido para Claude" }));
+    await waitFor(() => expect(copied).toHaveLength(1));
+    expect(copied[0]).toContain('"intencion": "educar"');
+    expect(copied[0]).toContain('"forma": "error_propio"');
+    expect(copied[0]).not.toContain("Para qué es: sin elegir");
+    expect(copied[0]).not.toContain("Formato: sin elegir");
+  });
+
+  it("remembers the choices after a reload, and goes back to «Que Claude proponga» from the menu", async () => {
+    const user = userWithClipboard();
+    localStorage.setItem("preproduction_intent", "inspirar");
+    localStorage.setItem("preproduction_shape", "caso");
+    mountAt("/preproduction", reloop.baseUrl);
+    await user.click(await screen.findByRole("button", { name: "Formato: Caso real" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: /^Que Claude proponga/ }));
+    expect(screen.getByRole("button", { name: "Formato: Que Claude proponga" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "¿Para qué es?: Inspirar" })).toBeTruthy();
+    expect(localStorage.getItem("preproduction_shape")).toBeNull();
+  });
+
+  it("lists each script with what it is for and its format, and a script from before them with neither", async () => {
+    mountAt("/preproduction", reloop.baseUrl);
+    const list = await screen.findByRole("list", { name: "Tus guiones" });
+    expect(within(list).getByText(/^Vender · Oferta · 30 s · 20 palabras/)).toBeTruthy();
+    expect(within(list).getByText(/^45 s · 60 palabras/)).toBeTruthy();
+  });
+
+  describe("the three decisions of the open script", () => {
+    const SOLD = {
+      ...SCRIPT,
+      intencion: "vender",
+      forma: "oferta",
+      pedido: { tipo: "comenta", palabra: "GUIA", que: "la guía en PDF" },
+      cierre: "Comentá GUIA y te la mando.",
+      cierres_extra: [],
+    };
+    beforeEach(() => {
+      routes[`GET /api/preproduction/scripts/${OPEN_ID}`] = { status: 200, body: SOLD };
+      routes[`POST /api/preproduction/scripts/${OPEN_ID}`] = (request) => ({
+        status: 200,
+        body: { ...SOLD, ...(request.json as object), editado: 101 },
+      });
+    });
+
+    it("shows them and corrects each one on the page", async () => {
+      const user = userWithClipboard();
+      mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+      const decisions = await screen.findByRole("group", { name: "Para qué es, formato y pedido" });
+      expect(within(decisions).getByRole("button", { name: "Para qué es: Vender" })).toBeTruthy();
+      expect(within(decisions).getByRole("button", { name: "Formato: Oferta" })).toBeTruthy();
+      expect(within(decisions).getByRole("button", { name: "Pedido: Que comente una palabra clave" })).toBeTruthy();
+      expect((screen.getByRole("textbox", { name: "Palabra clave" }) as HTMLInputElement).value).toBe("GUIA");
+
+      await user.click(within(decisions).getByRole("button", { name: "Para qué es: Vender" }));
+      await user.click(await screen.findByRole("menuitemradio", { name: "Educar" }));
+      await waitFor(() =>
+        expect(bodiesOf(reloop, "POST", `/api/preproduction/scripts/${OPEN_ID}`).at(-1)).toEqual({
+          intencion: "educar",
+          editado_base: 100,
+        }),
+      );
+      await user.click(within(decisions).getByRole("button", { name: "Formato: Oferta" }));
+      await user.click(await screen.findByRole("menuitemradio", { name: /Lo que aprendí/ }));
+      await waitFor(() =>
+        expect(bodiesOf(reloop, "POST", `/api/preproduction/scripts/${OPEN_ID}`).at(-1)).toMatchObject({
+          forma: "aprendizajes",
+        }),
+      );
+    });
+
+    describe("when the page refreshes while a text field of the script has the focus", () => {
+      const NEWER = { ...SOLD, pedido: { tipo: "comenta", palabra: "OTRA", que: "la guía en PDF" }, editado: 200 };
+
+      async function typeInKeywordWithoutLeaving(user: ReturnType<typeof userWithClipboard>) {
+        mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+        const keyword = (await screen.findByRole("textbox", { name: "Palabra clave" })) as HTMLInputElement;
+        await user.click(keyword);
+        await user.type(keyword, "2");
+        routes[`GET /api/preproduction/scripts/${OPEN_ID}`] = { status: 200, body: NEWER };
+        const listsBefore = listRequestsOf(reloop);
+        document.dispatchEvent(new Event("visibilitychange"));
+        await waitFor(() => expect(listRequestsOf(reloop)).toBeGreaterThan(listsBefore)); // the refresh ran
+        return keyword;
+      }
+
+      it("keeps what the person is typing in «Palabra clave»", async () => {
+        const user = userWithClipboard();
+        const keyword = await typeInKeywordWithoutLeaving(user);
+
+        expect(keyword.isConnected).toBe(true);
+        expect(keyword.value).toBe("GUIA2");
+        expect(
+          reloop.requests.filter((request) => request.method === "GET" && request.path.endsWith(OPEN_ID)),
+        ).toHaveLength(1);
+      });
+
+      it("on leaving the field, a newer version from Claude wins and says so, as with a line", async () => {
+        const user = userWithClipboard();
+        routes[`POST /api/preproduction/scripts/${OPEN_ID}`] = {
+          status: 409,
+          body: { error: "El guion cambió mientras lo editabas", conflicto: true },
+        };
+        await typeInKeywordWithoutLeaving(user);
+
+        await user.tab();
+
+        expect(await screen.findByText(/Mientras editabas, el guion cambió/)).toBeTruthy();
+        await waitFor(() =>
+          expect((screen.getByRole("textbox", { name: "Palabra clave" }) as HTMLInputElement).value).toBe("OTRA"),
+        );
+      });
+
+      it("does refresh the script when the focus is in the composer below", async () => {
+        const user = userWithClipboard();
+        mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+        await screen.findByRole("textbox", { name: "Palabra clave" });
+        await user.click(screen.getByRole("textbox", { name: "Tu idea" }));
+        routes[`GET /api/preproduction/scripts/${OPEN_ID}`] = { status: 200, body: NEWER };
+
+        document.dispatchEvent(new Event("visibilitychange"));
+
+        await waitFor(() =>
+          expect((screen.getByRole("textbox", { name: "Palabra clave" }) as HTMLInputElement).value).toBe("OTRA"),
+        );
+      });
+    });
+
+    it("calls the last line by what the script asks: a closing, a closing phrase or a final question", async () => {
+      const user = userWithClipboard();
+      mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+      expect(await screen.findByRole("textbox", { name: "Cierre" })).toBeTruthy();
+      expect(screen.queryByRole("textbox", { name: "Pregunta final" })).toBeNull();
+
+      await user.click(screen.getByRole("button", { name: /^Pedido:/ }));
+      await user.click(await screen.findByRole("menuitemradio", { name: "Sin pedido" }));
+      await waitFor(() =>
+        expect(bodiesOf(reloop, "POST", `/api/preproduction/scripts/${OPEN_ID}`).at(-1)).toEqual({
+          pedido: { tipo: "ninguno", palabra: "", que: "" },
+          editado_base: 100,
+        }),
+      );
+      const closing = await screen.findByRole("textbox", { name: "Frase final" });
+      expect(closing.getAttribute("data-placeholder")).toMatch(/se puede dejar vacía/);
+      expect(screen.queryByRole("textbox", { name: "Palabra clave" })).toBeNull();
+
+      await user.click(screen.getByRole("button", { name: /^Pedido:/ }));
+      await user.click(await screen.findByRole("menuitemradio", { name: "Pregunta para comentar" }));
+      expect(await screen.findByRole("textbox", { name: "Pregunta final" })).toBeTruthy();
+    });
+
+    it("saves the keyword when it loses the focus", async () => {
+      const user = userWithClipboard();
+      mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+      const keyword = await screen.findByRole("textbox", { name: "Palabra clave" });
+      await user.clear(keyword);
+      await user.type(keyword, "PLANTILLA");
+      await user.tab();
+      await waitFor(() =>
+        expect(bodiesOf(reloop, "POST", `/api/preproduction/scripts/${OPEN_ID}`).at(-1)).toMatchObject({
+          pedido: { tipo: "comenta", palabra: "PLANTILLA", que: "la guía en PDF" },
+        }),
+      );
+    });
+
+    describe("with a save still in flight", () => {
+      it("keeps the newer choice when the answer of an older save arrives", async () => {
+        const user = userWithClipboard();
+        const { releases } = holdSaves(routes, SOLD);
+        mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+        await user.click(await screen.findByRole("button", { name: "Para qué es: Vender" }));
+        await user.click(await screen.findByRole("menuitemradio", { name: "Educar" }));
+        await waitFor(() => expect(releases).toHaveLength(1));
+        // meanwhile (the first save has not answered): the request becomes «mensaje»
+        await user.click(pedidoButton());
+        await user.click(await screen.findByRole("menuitemradio", { name: /^Que escriba por privado/ }));
+        expect(pedidoButton().getAttribute("aria-label")).toBe("Pedido: Que escriba por privado");
+
+        releases[0]!(); // the answer of the intention's save says «comenta»: it must not undo the newer choice
+        await waitFor(() => expect(releases).toHaveLength(2));
+        expect(pedidoButton().getAttribute("aria-label")).toBe("Pedido: Que escriba por privado");
+        expect(screen.getByRole("button", { name: "Para qué es: Educar" })).toBeTruthy();
+
+        releases[1]!();
+        await waitFor(() =>
+          expect(bodiesOf(reloop, "POST", `/api/preproduction/scripts/${OPEN_ID}`).at(-1)).toMatchObject({
+            pedido: { tipo: "mensaje" },
+          }),
+        );
+        // leaving the keyword field saves «mensaje», not the «comenta» an old answer brought back
+        const keyword = await screen.findByRole("textbox", { name: "Palabra clave" });
+        await user.click(keyword);
+        await user.tab();
+        await waitFor(() => expect(releases).toHaveLength(3));
+        expect(bodiesOf(reloop, "POST", `/api/preproduction/scripts/${OPEN_ID}`).at(-1)).toMatchObject({
+          pedido: { tipo: "mensaje" },
+        });
+        releases[2]!();
+      });
+
+      it("a save that fails does not undo a newer choice that is still being saved", async () => {
+        const user = userWithClipboard();
+        const { releases } = holdSaves(routes, SOLD, true);
+        mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+        await user.click(await screen.findByRole("button", { name: "Para qué es: Vender" }));
+        await user.click(await screen.findByRole("menuitemradio", { name: "Educar" }));
+        await waitFor(() => expect(releases).toHaveLength(1));
+        await user.click(pedidoButton());
+        await user.click(await screen.findByRole("menuitemradio", { name: /^Que escriba por privado/ }));
+
+        releases[0]!(); // the intention's save fails
+        expect(await screen.findByText(/No se pudo guardar/)).toBeTruthy();
+        await waitFor(() => expect(releases).toHaveLength(2));
+        expect(pedidoButton().getAttribute("aria-label")).toBe("Pedido: Que escriba por privado");
+        releases[1]!();
+        await waitFor(() => expect(pedidoButton().getAttribute("aria-label")).toBe("Pedido: Que escriba por privado"));
+      });
+    });
+
+    it("«Otra versión» keeps all three", async () => {
+      mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+      fireEvent.click(await screen.findByRole("button", { name: "Otra versión" }));
+      await waitFor(() => expect(copied).toHaveLength(1));
+      expect(copied[0]).toContain('"intencion": "vender", "forma": "oferta", "pedido": {"tipo": "comenta"');
+    });
+  });
+
+  it("opens a script saved before these fields, with nothing chosen and the question as its closing", async () => {
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    const decisions = await screen.findByRole("group", { name: "Para qué es, formato y pedido" });
+    expect(
+      within(decisions)
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["Para qué es: Sin elegir", "Formato: Sin elegir", "Pedido: Sin elegir"]);
+    expect(screen.getByRole("textbox", { name: "Pregunta final" })).toBeTruthy();
   });
 
   it("shows the page in the shared sidebar, the list with its statuses and names the tab", async () => {
@@ -320,10 +641,9 @@ describe("Guiones", () => {
     expect(localStorage.getItem("preproduction_idea")).toBe("Cómo grabo tres reels en una tarde con el celu");
     fireEvent.click(screen.getByRole("button", { name: "Copiar el pedido para Claude" }));
 
-    await waitFor(() =>
-      expect(copied).toEqual([
-        "Armame un guion de 45 segundos con esta idea: Cómo grabo tres reels en una tarde con el celu",
-      ]),
+    await waitFor(() => expect(copied).toHaveLength(1));
+    expect(copied[0]).toMatch(
+      /^Armame un guion de 45 segundos con esta idea: Cómo grabo tres reels en una tarde con el celu\n\n/,
     );
     expect(
       await screen.findByText("Pegalo en el chat de Claude. El guion aparece acá solo cuando lo guarda."),
@@ -334,7 +654,15 @@ describe("Guiones", () => {
     routes["GET /api/preproduction"] = {
       status: 200,
       body: {
-        guiones: [{ id: newId, titulo: "El guion nuevo", segundos: 45, estado: "por grabar", creado: NOW_SECONDS + 5 }],
+        guiones: [
+          {
+            id: newId,
+            titulo: "El guion nuevo",
+            segundos: 45,
+            estado: "por grabar",
+            creado: Date.now() / 1000 + NEWER_THAN_REQUEST_SECONDS,
+          },
+        ],
         ritmoPorDefecto: 2.7,
       },
     };
@@ -523,7 +851,7 @@ describe("Guiones", () => {
         cierres_extra: ["¿Y vos cuánto tardás?"],
       }),
     );
-    expect(await screen.findByText("Listo: esa es ahora la pregunta final.")).toBeTruthy();
+    expect(await screen.findByText("Listo: esa opción quedó como la pregunta final.")).toBeTruthy();
   });
 
   it("asks Claude for another version and another hook", async () => {

@@ -4,10 +4,15 @@
  * (the key word) and `<br>` left.
  */
 import { queryOptions } from "@tanstack/react-query";
-import type { Shot, Script as StoredScript, Style as StoredStyle } from "../../../server/storage/preproduction.ts";
+import type {
+  ScriptRequest,
+  Shot,
+  Script as StoredScript,
+  Style as StoredStyle,
+} from "../../../server/storage/preproduction.ts";
 import type { ApiClient } from "../api-client.ts";
 
-export type { Shot } from "../../../server/storage/preproduction.ts";
+export type { ScriptRequest, Shot } from "../../../server/storage/preproduction.ts";
 
 /** Recorded or still to record. */
 export type ScriptStatus = "por grabar" | "grabado";
@@ -18,6 +23,12 @@ export interface ScriptSummary {
   titulo?: string;
   segundos?: number;
   estado?: ScriptStatus;
+  /** What the video is for (`SCRIPT_INTENTS`), or "" in a script saved before this field. */
+  intencion?: string;
+  /** How it is built (`SCRIPT_SHAPES`), or "". */
+  forma?: string;
+  /** What the viewer is asked at the end: the type of its `pedido` (`SCRIPT_REQUEST_TYPES`), or "". */
+  pedido?: string;
   palabras?: number;
   /** The chosen hook plus the extra ones. */
   ganchos?: number;
@@ -63,6 +74,12 @@ export interface Script {
   cierres_extra?: string[];
   /** How to record the final question. */
   cierre_tomas?: Shot[];
+  /** What the video is for (`SCRIPT_INTENTS`), or "" in a script saved before this field. */
+  intencion?: string;
+  /** How it is built (`SCRIPT_SHAPES`; «Formato» on the page), or "". */
+  forma?: string;
+  /** What the viewer is asked at the end; the closing fulfils it. */
+  pedido?: ScriptRequest;
   /** The speaking pace it was written for (words per second). */
   ritmo?: number | null;
   segundos?: number;
@@ -79,6 +96,9 @@ export interface ScriptEdit {
   cierres_extra?: string[];
   variantes?: ScriptVariant[];
   estado?: ScriptStatus;
+  intencion?: string;
+  forma?: string;
+  pedido?: Partial<ScriptRequest>;
 }
 
 /** `POST /api/preproduction/delete` and `/api/preproduction/restore`. */

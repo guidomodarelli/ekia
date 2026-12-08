@@ -40,6 +40,8 @@ export interface ReadingScript {
   /** The body's lines. */
   lines: string[];
   closing: string;
+  /** What the closing is called («Pregunta final», «Cierre»…): its chip. */
+  closingName?: string;
 }
 
 /** The person's choices, as the browser kept them. */
@@ -100,7 +102,7 @@ export function ReadingMode({
 }) {
   const router = useRouter();
   const layer = useRef<HTMLDivElement>(null);
-  const [sentences] = useState<ReadingSentence[]>(() => scriptSentences(script));
+  const [sentences] = useState<ReadingSentence[]>(() => scriptSentences(script, script.closingName));
   const [hasRecognition] = useState(() => !!speechRecognition());
   const [engine] = useState(() =>
     createReadingEngine({

@@ -81,7 +81,7 @@ class ShotCheckTests(unittest.TestCase):
         cases = {
             "el gancho, toma 1": simple_script(gancho={"dice": "Esto te cambia la forma de grabar.", "tomas": [bad]}),
             "el gancho extra 2, toma 1": simple_script(ganchos_extra=[{"dice": "Nadie te cuenta esto.", "tomas": [bad]}]),
-            "la pregunta final, toma 1": simple_script(cierre={"texto": CLOSING, "tomas": [bad]}),
+            "el cierre, toma 1": simple_script(cierre={"texto": CLOSING, "tomas": [bad]}),
         }
         for where, script in cases.items():
             with self.subTest(where=where):

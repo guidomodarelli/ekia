@@ -46,7 +46,8 @@ import {
   WAITING_POLL_MS,
 } from "./preproduction-constants.ts";
 import { MicrophoneIcon } from "./preproduction-icons.tsx";
-import { ScriptEditor, scrollToScript } from "./script-editor.tsx";
+import { isIntent, isShape, type ScriptIntent, type ScriptShape } from "./script-intent-model.ts";
+import { SCRIPT_SECTION_ID, ScriptEditor, scrollToScript } from "./script-editor.tsx";
 import { ScriptBulkBar, ScriptList, useScriptSelection } from "./script-list.tsx";
 import { DEFAULT_SPEECH_RATE, countWords, scriptRequest } from "./script-text.ts";
 
@@ -80,10 +81,25 @@ function savedOrigin(): IdeaOrigin | null {
   }
 }
 
+/** What the browser kept of a choice of the composer: a value of its list, or "" («Que Claude proponga»). */
+const savedChoice = <Value extends string>(key: string, isValue: (value: unknown) => value is Value): Value | "" => {
+  const saved = readPreference(key);
+  return isValue(saved) ? saved : "";
+};
+
 const clampSeconds = (seconds: number) => Math.max(MIN_SECONDS, Math.min(MAX_SECONDS, seconds));
 
-/** Whether the person is typing in one of the script's lines (a refresh then does not replace them). */
-const isEditingLine = () => !!(document.activeElement as HTMLElement | null)?.isContentEditable;
+/**
+ * Whether the person is typing in the open script: in one of its lines or in one of its text fields («Palabra clave»,
+ * «Qué reciben»), which save on leaving. A refresh then does not replace them; the composer below is not the script.
+ */
+const isEditingOpenScript = () => {
+  const focused = document.activeElement as HTMLElement | null;
+  if (!focused) return false;
+  if (focused.isContentEditable) return true;
+  const isTextField = focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement;
+  return isTextField && !!document.getElementById(SCRIPT_SECTION_ID)?.contains(focused);
+};
 
 /**
  * Copies a request for Claude's chat and says so; when the browser does not let it, says that instead.
@@ -130,6 +146,10 @@ export function PreproductionPage() {
   const [seconds, setSeconds] = useState(() =>
     clampSeconds(Number(readPreference(PREPRODUCTION_STORAGE_KEYS.seconds)) || DEFAULT_SECONDS),
   );
+  const [intent, setIntent] = useState<ScriptIntent | "">(() =>
+    savedChoice(PREPRODUCTION_STORAGE_KEYS.intent, isIntent),
+  );
+  const [shape, setShape] = useState<ScriptShape | "">(() => savedChoice(PREPRODUCTION_STORAGE_KEYS.shape, isShape));
   const [shown, setShown] = useState<ShownScript | null>(null);
   // What the effects compare right away: the script on screen (its last saved version) and whether it is being read.
   const onScreen = useRef<{ id: string | null; editado: number | undefined; reading: boolean; version: number }>({
@@ -215,7 +235,8 @@ export function PreproductionPage() {
   const onScriptData = useEffectEvent((id: string | null, data: Script | undefined) => {
     if (!id || !data || data.id !== id) return;
     const current = onScreen.current;
-    if (data.id === current.id && (data.editado === current.editado || isEditingLine() || current.reading)) return;
+    if (data.id === current.id && (data.editado === current.editado || isEditingOpenScript() || current.reading))
+      return;
     show(data);
   });
   useEffect(() => onScriptData(openId, script.data), [openId, script.data]);
@@ -247,7 +268,7 @@ export function PreproductionPage() {
 
   function refresh(): void {
     void queryClient.invalidateQueries({ queryKey: scriptKeys.list });
-    if (openId && !isEditingLine() && !onScreen.current.reading)
+    if (openId && !isEditingOpenScript() && !onScreen.current.reading)
       void queryClient.invalidateQueries({ queryKey: scriptKeys.one(openId) });
   }
 
@@ -276,7 +297,7 @@ export function PreproductionPage() {
       return;
     }
     // the idea stays in the box if the request could not be copied
-    if (!(await askClaude(scriptRequest(seconds, text, origin?.id ?? null)))) return;
+    if (!(await askClaude(scriptRequest(seconds, text, origin?.id ?? null, { intent, shape })))) return;
     markRequested();
     changeIdea("");
     changeOrigin(null);
@@ -465,6 +486,16 @@ export function PreproductionPage() {
           onSecondsChange={(value) => {
             setSeconds(value);
             savePreference(PREPRODUCTION_STORAGE_KEYS.seconds, String(value));
+          }}
+          intent={intent}
+          onIntentChange={(value) => {
+            setIntent(value);
+            savePreference(PREPRODUCTION_STORAGE_KEYS.intent, value || null);
+          }}
+          shape={shape}
+          onShapeChange={(value) => {
+            setShape(value);
+            savePreference(PREPRODUCTION_STORAGE_KEYS.shape, value || null);
           }}
           online={online}
           notice={notice}

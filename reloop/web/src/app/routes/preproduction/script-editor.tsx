@@ -30,6 +30,8 @@ import { shotSummary } from "./camera/shot-words.ts";
 import { AUTOSAVE_DELAY_MS, MAX_EXTRA_HOOKS } from "./preproduction-constants.ts";
 import { MicrophoneIcon, SparklesIcon } from "./preproduction-icons.tsx";
 import { ReadingMode, type ReadingScript } from "./reading/reading-mode.tsx";
+import { ScriptDecisions, type ScriptDecisionEdit, type ScriptDecisionValues } from "./script-decisions.tsx";
+import { closingTexts } from "./script-intent-model.ts";
 import {
   anotherVersionRequest,
   extraHookRequest,
@@ -46,7 +48,7 @@ const FALLBACK_REQUESTED_SECONDS = 60;
 /** The length «Otra versión» asks for when the script does not say it. */
 const FALLBACK_VERSION_SECONDS = 30;
 const SCROLL_DELAY_MS = 60;
-const SCRIPT_SECTION_ID = "guion-abierto";
+export const SCRIPT_SECTION_ID = "guion-abierto";
 const CONFLICT_TOAST_MS = 9000;
 
 /** What the editor tells the page. */
@@ -84,6 +86,23 @@ interface Closings {
   others: string[];
   key: number;
 }
+
+const DECISION_KEYS = ["intencion", "forma", "pedido"] as const;
+
+/** Which of the three decisions an edit carries. */
+const decisionKeysOf = (edit: ScriptEdit): (typeof DECISION_KEYS)[number][] =>
+  DECISION_KEYS.filter((key) => key in edit);
+
+/** The intention, the format and the request a script has ("" and an empty request in one saved before them). */
+const decisionsOf = (script: Script): ScriptDecisionValues => ({
+  intencion: script.intencion ?? "",
+  forma: script.forma ?? "",
+  pedido: {
+    tipo: script.pedido?.tipo ?? "",
+    palabra: script.pedido?.palabra ?? "",
+    que: script.pedido?.que ?? "",
+  },
+});
 
 /** What an editable line saves (its key words kept), or "" for a line not on screen. */
 const textOf = (element: HTMLElement | null | undefined): string => (element ? storedTextOf(element.innerHTML) : "");
@@ -249,6 +268,8 @@ export function ScriptEditor({
   const projectDialogs = useProjectDialogs();
   const navigate = useNavigate();
   // What the save queue reads right away (the version it sends); the status the page shows is state.
+  /** How many saves of each decision were asked for and have not answered yet: a newer choice still in flight wins over any answer. */
+  const pendingDecisions = useRef({ intencion: 0, forma: 0, pedido: 0 });
   const saving = useRef({ editado: script.editado, estado: script.estado, queue: Promise.resolve() });
   const [status, setStatus] = useState<ScriptStatus>(script.estado ?? "por grabar");
   const [closings, setClosings] = useState<Closings>(() => ({
@@ -256,6 +277,7 @@ export function ScriptEditor({
     others: [...(script.cierres_extra ?? [])],
     key: 0,
   }));
+  const [decisions, setDecisions] = useState<ScriptDecisionValues>(() => decisionsOf(script));
   const nextVariantKey = useRef(0);
   const [variants, setVariants] = useState<VariantRow[]>(() =>
     (script.variantes ?? []).map((saved, index) => ({ key: -1 - index, initial: saved.dice ?? "", saved })),
@@ -271,6 +293,8 @@ export function ScriptEditor({
   const closingShots = script.cierre_tomas ?? [];
   const partHtml = script.partes.map((part) => part.texto ?? "");
   const title = plainTextOf(script.titulo) || "Tu guion";
+  /** What the last line is called and says: it follows what the script asks the viewer at the end. */
+  const closing = closingTexts(decisions.pedido.tipo);
 
   // The lines on screen (their DOM is the truth while the person types).
   const lines = useRef<{
@@ -323,6 +347,16 @@ export function ScriptEditor({
         state.editado = saved.editado;
         state.estado = saved.estado;
         setStatus(saved.estado ?? "por grabar");
+        // only what has no newer edit still pending takes the server's value; the rest is already on its way
+        const answered = decisionsOf(saved);
+        const ownKeys = decisionKeysOf(edit);
+        const hasNewerEdit = (key: (typeof DECISION_KEYS)[number]) =>
+          pendingDecisions.current[key] - (ownKeys.includes(key) ? 1 : 0) > 0;
+        setDecisions((current) => ({
+          intencion: hasNewerEdit("intencion") ? current.intencion : answered.intencion,
+          forma: hasNewerEdit("forma") ? current.forma : answered.forma,
+          pedido: hasNewerEdit("pedido") ? current.pedido : answered.pedido,
+        }));
         onSaved(saved);
       } catch (saveError) {
         if (saveError instanceof ApiError && saveError.status === 409) {
@@ -336,8 +370,16 @@ export function ScriptEditor({
           notify.error(`No se pudo guardar: ${messageForPerson(saveError)}`);
         }
       }
+      for (const key of decisionKeysOf(edit)) pendingDecisions.current[key] -= 1;
     });
     return state.queue;
+  }
+
+  /** Corrects the intention, the format or the request: shown right away, saved like any other edit. */
+  function changeDecisions(edit: ScriptDecisionEdit): void {
+    setDecisions((current) => ({ ...current, ...edit }));
+    for (const key of decisionKeysOf(edit)) pendingDecisions.current[key] += 1;
+    void save(edit);
   }
 
   function saveTexts(): Promise<void> {
@@ -406,7 +448,7 @@ export function ScriptEditor({
     refreshMeter();
     autosave.current.lastTexts = textsKey();
     void save({ cierre: picked, cierres_extra: others });
-    notify.info("Listo: esa es ahora la pregunta final.");
+    notify.info(`Listo: esa opción quedó como ${closing.phrase}.`);
   }
 
   async function copyScript(): Promise<void> {
@@ -433,6 +475,7 @@ export function ScriptEditor({
       hooks: [texts.hook, ...readVariants().map((variant) => variant.dice ?? "")].filter(Boolean),
       lines: texts.parts,
       closing: texts.closing,
+      closingName: closing.name,
     });
   }
 
@@ -458,7 +501,7 @@ export function ScriptEditor({
         text: texts.parts[index] ?? "",
         shots: part.tomas ?? [],
       })),
-      { key: "closing", label: "Pregunta final", text: texts.closing, shots: closingShots },
+      { key: "closing", label: closing.name, text: texts.closing, shots: closingShots },
     ];
   }
 
@@ -534,6 +577,7 @@ export function ScriptEditor({
         className={cn("font-serif text-[28px] leading-[1.1] [overflow-wrap:anywhere]", KEY_WORDS)}
         dangerouslySetInnerHTML={{ __html: scriptHtml(script.titulo) || "Tu guion" }}
       />
+      <ScriptDecisions decisions={decisions} online={online} onChange={changeDecisions} />
       {script.idea ? (
         <button
           type="button"
@@ -653,13 +697,13 @@ export function ScriptEditor({
         <li key={closings.key} className={cn(LINE_GRID, "border-b border-border py-3.5 sm:py-3")}>
           <LineTime
             start={startOf(partHtml.length + 1)}
-            label={closings.others.length ? "Pregunta final · elegida" : "Pregunta final"}
+            label={closings.others.length ? `${closing.name} · elegida` : closing.name}
           />
           <div className="min-w-0">
             <EditableLine
-              label="Pregunta final"
+              label={closing.name}
               html={closings.chosen}
-              placeholder="Una pregunta abierta sobre el tema, para que te comenten…"
+              placeholder={closing.placeholder}
               className="font-medium"
               lineRef={(element) => {
                 lines.current.closing = element;
@@ -668,7 +712,7 @@ export function ScriptEditor({
               onLeave={() => void saveTexts()}
             />
             <PhraseShots
-              phraseName="la pregunta final"
+              phraseName={closing.phrase}
               shots={closingShots}
               onOpen={(shot) => openCamera("closing", shot)}
             />
@@ -678,7 +722,7 @@ export function ScriptEditor({
           <li className="border-b border-border pb-3">
             {closings.others.map((other, index) => (
               <div key={`${closings.key}-${index}`} className={cn(OPTION_GRID, "items-center pt-2 pb-0.5")}>
-                <OptionLabel name={`P${index + 2}`} detail="Opción" className="pt-0" />
+                <OptionLabel name={`${closing.name.charAt(0)}${index + 2}`} detail="Opción" className="pt-0" />
                 <p
                   className={cn(
                     "m-0 text-base leading-[1.45] text-muted-foreground [overflow-wrap:anywhere]",
@@ -689,7 +733,7 @@ export function ScriptEditor({
                 <Button
                   variant="outline"
                   size="sm"
-                  title="Usar esta como pregunta final"
+                  title={`Usar esta como ${closing.phrase}`}
                   onClick={() => chooseClosing(index)}
                 >
                   Elegir
@@ -697,7 +741,7 @@ export function ScriptEditor({
               </div>
             ))}
             <span className={cn("mt-2 block text-[12.5px] leading-snug text-muted-foreground", UNDER_FIRST_COLUMN)}>
-              Elegí la pregunta final que más te guste: la elegida es la que se copia y se lee mientras grabás.
+              Elegí {closing.phrase} que más te guste: la elegida es la que se copia y se lee mientras grabás.
             </span>
           </li>
         ) : null}
@@ -712,7 +756,13 @@ export function ScriptEditor({
           className={ACTION}
           disabled={!online}
           onClick={() =>
-            onAnotherVersion(anotherVersionRequest(script.titulo, script.segundos || FALLBACK_VERSION_SECONDS))
+            onAnotherVersion(
+              anotherVersionRequest(script.titulo, script.segundos || FALLBACK_VERSION_SECONDS, {
+                intencion: decisions.intencion,
+                forma: decisions.forma,
+                pedido: decisions.pedido.tipo,
+              }),
+            )
           }
         >
           Otra versión

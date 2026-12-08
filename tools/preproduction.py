@@ -30,15 +30,55 @@ guion.json (lo escribe Claude). Desde la v2.5 es el guion simple de la página G
   "idea": "lo que contó la persona, tal cual",
   "idea_id": "el id de la idea de la página Ideas, si el pedido dice «Sale de la idea <id>» (opcional)",
   "segundos": 30,
+  "intencion": "educar | inspirar | entretener | vender",
+  "forma": "el formato (lista de abajo)",
+  "pedido": {"tipo": "pregunta | guardar | compartir | comenta | mensaje | seguime | enlace | ninguno", "palabra": "GUIA", "que": "la guía en PDF"},
   "gancho": "lo primero que dice: una afirmación fuerte y una promesa (12 a 25 palabras)",
   "lineas": ["una frase por línea, que se dice de un tirón (5 a 12 palabras)", "…"],
   "ganchos_extra": ["otra forma de arrancar el mismo video (para Trial Reels o el armador)", "…"],   (opcional, hasta 2)
-  "cierre": "la pregunta final: una pregunta abierta sobre el tema, para que comenten (6 a 25 palabras)",
-  "cierres_extra": ["otra pregunta final para elegir en la página", "…"]   (opcional, hasta 2)
+  "cierre": "lo último que se dice: cumple el pedido (ver abajo)",
+  "cierres_extra": ["otra opción del mismo pedido para elegir en la página", "…"]   (opcional, hasta 2)
 }
 Los textos llevan solo <em> para la palabra clave.
 
-Cómo grabar cada línea (opcional, desde el 30/11/2026): el gancho, cada gancho extra, cada línea y la pregunta final
+Tres decisiones separadas (cada una en su campo; la intención no se mezcla con el formato ni con el cierre):
+  intencion: qué le hace el video a quien mira. Una sola por video: educar | inspirar | entretener | vender.
+    «Alcance», «seguidores», «cercanía» o «autoridad» no son intenciones (son resultados que se buscan para la cuenta),
+    ni «contar un caso» o «paso a paso» (son formatos).
+  forma (en pantalla, «Formato»): cómo se arma. Cualquier formato va con cualquier intención:
+    pasos (Paso a paso) | lista (Lista) | demo (Demostración) | comparacion (Comparación) | mito (Mito o verdad) |
+    error (Error común) | objecion (Responder una objeción) | oferta (Oferta) | caso (Caso real) |
+    antes_despues (Antes y después) | historia (Historia) | comentario (Respondo un comentario) | sketch (Sketch) |
+    reto (Reto) | diario (Día X de…) | error_propio (Mi error más grande) | dia_en_mi_vida (Un día en mi vida) |
+    aprendizajes (Lo que aprendí) | expectativa_realidad (Expectativa vs. realidad) | haria_diferente (Qué haría
+    diferente) | tip (Tip rápido) | que_hago (Qué hago)
+    caso es un resultado real con su prueba; historia, un relato con conflicto y giro. error es el que comete mucha
+    gente; error_propio, uno de la persona. lista son cosas útiles; aprendizajes, lecciones propias con de dónde
+    salieron. comparacion compara dos opciones; expectativa_realidad, lo que se cree contra lo que pasa.
+    diario, error_propio, dia_en_mi_vida, aprendizajes, haria_diferente y que_hago piden hechos reales de la persona:
+    si no los contó, se le preguntan; nunca se inventan.
+  pedido: lo que se le pide a quien mira al final. Uno solo, y decide el cierre:
+    pregunta (Pregunta para comentar) | guardar (Que lo guarde) | compartir (Que lo mande) | comenta (Que comente una
+    palabra clave: lleva «palabra» y «que», lo real que se manda) | mensaje (Que escriba por privado; «palabra»
+    opcional) | seguime (Que siga la cuenta) | enlace (Que entre al link) | ninguno (Sin pedido)
+  El cierre cumple el pedido: con «pregunta» es una pregunta abierta con «?» (6 a 25 palabras); con «ninguno» no hace
+  falta (una frase final, si querés); con los demás es obligatorio y no necesita «?»; con «comenta» dice la palabra.
+  Sugerencias por intención (orientan, no obligan):
+    educar → pasos, lista, demo, mito, error, tip, aprendizajes, haria_diferente; cierre guardar o pregunta.
+    inspirar → caso, antes_despues, historia, diario, error_propio, aprendizajes, haria_diferente, dia_en_mi_vida;
+      cierre ninguno o compartir.
+    entretener → sketch, reto, comparacion, expectativa_realidad, dia_en_mi_vida; cierre ninguno.
+    vender → comparacion, objecion, demo, oferta, caso, que_hago, antes_despues; pedido directo: mensaje, comenta o enlace.
+  La persona elige y Claude recomienda, en el orden intención → formato → gancho → pedido: lo que eligió en la página o
+  en el chat manda y no se vuelve a preguntar. Lo que el pedido copiado dice «sin elegir» (la página solo pregunta la
+  intención y el formato; el gancho y el pedido van siempre al chat) se elige con ella: mostrá opciones cortas (para el
+  pedido, las de la intención), marcá cuál recomendás y por qué en una línea, y esperá la respuesta antes de escribir.
+  Juntá las preguntas en dos tandas como máximo: primero para qué es y el formato (lo que falte), después el gancho y
+  el pedido. Si dice «elegí vos», o no hay nadie para contestar, usá la recomendada y decilo.
+  Un guion guardado sin estos campos (de antes) se abre igual, sin intención. Al guardar con --id sin mandarlos, quedan
+  los que tenía.
+
+Cómo grabar cada línea (opcional, desde el 30/11/2026): el gancho, cada gancho extra, cada línea y el cierre
 pueden ir como objeto con sus «tomas» (el texto de siempre sigue andando). La página las muestra en «Ver movimiento de
 cámara», con una simulación en 3D de cada toma.
   "gancho": {"dice": "…", "tomas": [ … ]}                         (el gancho suele tener de 2 a 4 tomas)
@@ -64,10 +104,11 @@ Se sigue aceptando el formato anterior (v2.2 a v2.4), con 3 ganchos y partes:
 {
   "titulo": "3 a 6 palabras",
   "idea": "lo que contó la persona, tal cual",
-  "forma": "pasos | caso | error | mito | comentario | historia",
+  "intencion": "educar | inspirar | entretener | vender",
+  "forma": "pasos | caso | error | mito | comentario | historia | …",
   "segundos": 45,
   "estilo": {"id": "", "nombre": "Ritmo rápido"},
-  "pedido": {"tipo": "comenta | seguime | mensaje | ninguno", "palabra": "GUIA", "que": "la guía en PDF"},
+  "pedido": {"tipo": "comenta | seguime | mensaje | ninguno | …", "palabra": "GUIA", "que": "la guía en PDF"},
   "ganchos": [{"placa": "Línea uno<br>con <em>clave</em>", "dice": "…", "porque": "…", "sugerido": true}, … 3 en total],
   "partes": [{"texto": "Primero, grabá en <em>tanda</em>.", "formato": "cara | grafcara | placa | grafico | iphone",
               "pantalla": "qué se ve", "dato": false}],
@@ -82,8 +123,21 @@ import ff, reloop
 DATA_DIR = os.path.join(ff.KIT_DIR, "preproduction")
 STYLES_DIR = os.path.join(DATA_DIR, "styles")
 AVERAGE_PACE = 2.7   # words per second of someone talking to camera, until the person's own pace is measured
-SHAPES = {"pasos": "Lista de pasos", "caso": "Caso real", "error": "Error común", "mito": "Mito o verdad",
-          "comentario": "Respondo un comentario", "historia": "Historia"}
+# What a video is for, how it is built and what the viewer is asked at the end (07/12/2026): the same lists the server
+# accepts (reloop/web/src/server/storage/script-intent.ts; a test compares them), value -> what the person reads.
+INTENTS = {"educar": "Educar", "inspirar": "Inspirar", "entretener": "Entretener", "vender": "Vender"}
+SHAPES = {"pasos": "Paso a paso", "lista": "Lista", "demo": "Demostración", "comparacion": "Comparación",
+          "mito": "Mito o verdad", "error": "Error común", "objecion": "Responder una objeción", "oferta": "Oferta",
+          "caso": "Caso real", "antes_despues": "Antes y después", "historia": "Historia",
+          "comentario": "Respondo un comentario", "sketch": "Sketch", "reto": "Reto", "diario": "Día X de…",
+          "error_propio": "Mi error más grande", "dia_en_mi_vida": "Un día en mi vida",
+          "aprendizajes": "Lo que aprendí", "expectativa_realidad": "Expectativa vs. realidad",
+          "haria_diferente": "Qué haría diferente", "tip": "Tip rápido", "que_hago": "Qué hago"}
+REQUEST_TYPES = {"pregunta": "Pregunta para comentar", "guardar": "Que lo guarde", "compartir": "Que lo mande",
+                 "comenta": "Que comente una palabra clave", "mensaje": "Que escriba por privado",
+                 "seguime": "Que siga la cuenta", "enlace": "Que entre al link", "ninguno": "Sin pedido"}
+# What the last line of the script is called, by request: «pregunta final» only when the request is a question.
+CLOSING_NAMES = {"pregunta": "pregunta final", "ninguno": "frase final"}
 PART_FORMATS = ("cara", "grafcara", "placa", "grafico", "iphone")
 CLOSING_MIN_WORDS, CLOSING_MAX_WORDS = 6, 25   # words in the closing question (28/11/2026)
 # How to record each line («tomas», 30/11/2026): the values of each field, the same lists the server accepts
@@ -288,6 +342,11 @@ def opening_warnings(hook_texts):
     return warnings
 
 
+def of_place(where):
+    """«el cierre» -> «del cierre», «la línea 2» -> «de la línea 2», to follow «las tomas» in a message."""
+    return "del " + where[3:] if where.startswith("el ") else "de " + where
+
+
 def shot_errors(shots, where):
     """What is wrong with the shots of one line (`where`: «la línea 3», «el gancho»…): a value off its list, a field
     that does not exist, a shot that is not an object or too many of them. A missing field is fine (the viewer shows a
@@ -295,7 +354,7 @@ def shot_errors(shots, where):
     if shots is None:
         return []
     if not isinstance(shots, list):
-        return [f"las tomas de {where} tienen que ser una lista («tomas»: [{{\"plano\": \"medio\", …}}])"]
+        return [f"las tomas {of_place(where)} tienen que ser una lista («tomas»: [{{\"plano\": \"medio\", …}}])"]
     errors = []
     if len(shots) > MAX_SHOTS:
         errors.append(f"{where} tiene {len(shots)} tomas y van hasta {MAX_SHOTS}: partila en dos líneas")
@@ -327,7 +386,7 @@ def script_shot_errors(hooks, variants, parts, closing_shots):
         errors += shot_errors(variant.get("tomas"), f"el gancho extra {k}")
     for i, part in enumerate(parts, 1):
         errors += shot_errors(part.get("tomas"), f"la línea {i}")
-    return errors + shot_errors(closing_shots, "la pregunta final")
+    return errors + shot_errors(closing_shots, "el cierre")
 
 
 def shot_value_text(value):
@@ -347,6 +406,91 @@ def shot_line(shot):
     return f"[{' · '.join(framing) or 'sin indicaciones'}]" + (" " + " · ".join(rest) if rest else "")
 
 
+def is_request_type(value):
+    """Whether it is one of the request types (anything else, a number or a list included, is not)."""
+    return isinstance(value, str) and value in REQUEST_TYPES
+
+
+def closing_name(request_type):
+    """What the last line is called for that request («pregunta final» also when the script has no request yet)."""
+    if not is_request_type(request_type):
+        return CLOSING_NAMES["pregunta"]
+    return CLOSING_NAMES.get(request_type, "cierre")
+
+
+def request_of(g):
+    """The script's `pedido` as a dict (what is not one counts as empty: check_script reports it)."""
+    return g.get("pedido") if isinstance(g.get("pedido"), dict) else {}
+
+
+def intent_summary(g):
+    """«Vender · Qué hago · Que escriba por privado»: the three decisions as the person reads them."""
+    label = lambda allowed, value: allowed.get(value) if isinstance(value, str) else None
+    parts = [label(INTENTS, g.get("intencion")), label(SHAPES, g.get("forma")), label(REQUEST_TYPES, request_of(g).get("tipo"))]
+    return " · ".join(p for p in parts if p) or "sin intención, formato ni pedido"
+
+
+def choice_error(field, value, allowed):
+    """What is wrong with a field that takes one value of a list, or None (a missing one is only a warning)."""
+    if value is None or value == "" or (isinstance(value, str) and value in allowed):
+        return None
+    return f"«{field}» dice «{str(value)[:40]}», que no es un valor válido; usá uno de estos: {', '.join(allowed)}"
+
+
+def intent_checks(g):
+    """Errors (a value off its list) and warnings (a missing field) of the intention, the format and the request."""
+    errors, warnings = [], []
+    if "pedido" in g and g["pedido"] is not None and not isinstance(g["pedido"], dict):
+        errors.append("«pedido» tiene que ser un objeto con tipo, palabra y que")
+    request_type = request_of(g).get("tipo")
+    for field, value, allowed in (("intencion", g.get("intencion"), INTENTS), ("forma", g.get("forma"), SHAPES),
+                                  ("pedido.tipo", request_type, REQUEST_TYPES)):
+        error = choice_error(field, value, allowed)
+        if error:
+            errors.append(error)
+        elif not value:
+            warnings.append(f"falta «{field}»: elegí uno de {', '.join(allowed)}")
+    return errors, warnings
+
+
+def closing_warnings(g):
+    """What is worth a look in the closing, by what the script asks the viewer («pedido»): a question needs «?» and 6
+    to 25 words; no request needs nothing; any other request needs a closing, and «comenta» says its keyword in it."""
+    request = request_of(g)
+    request_type = request.get("tipo")
+    if request_type is None or request_type == "":
+        request_type = "pregunta"   # a script without a request is judged as before: a question
+    elif not is_request_type(request_type):
+        return []   # a type off the list is already an error (intent_checks): there is no request whose closing to judge
+    closing = g.get("cierre") or ""
+    if request_type == "ninguno":
+        return []
+    warnings = []
+    name = closing_name(request_type)
+    if request_type == "comenta" and not str(request.get("palabra") or "").strip():
+        warnings.append("falta «pedido.palabra»: la palabra que tienen que comentar")
+    if request_type == "comenta" and not str(request.get("que") or "").strip():
+        warnings.append("falta «pedido.que»: lo real que se manda a quien comenta")
+    if request_type == "pregunta":
+        for k, alternative in enumerate(g.get("cierres_extra") or [], 2):
+            if "?" not in alternative:
+                warnings.append(f"la {name} {k} no tiene «?»: tiene que ser una pregunta")
+    if not word_count(closing):
+        warnings.append("falta la pregunta final («cierre»): una pregunta abierta sobre el tema, para que comenten"
+                        if request_type == "pregunta" else
+                        f"falta el cierre («cierre»): lo último que se dice, para pedir «{REQUEST_TYPES[request_type]}»")
+        return warnings
+    if request_type == "pregunta":
+        if "?" not in closing:
+            warnings.append(f"la {name} («cierre») no tiene «?»: tiene que ser una pregunta")
+        elif not CLOSING_MIN_WORDS <= word_count(closing) <= CLOSING_MAX_WORDS:
+            warnings.append(f"la {name} tiene {word_count(closing)} palabras: que tenga de {CLOSING_MIN_WORDS} a {CLOSING_MAX_WORDS}")
+    keyword = str(request.get("palabra") or "").strip()
+    if request_type == "comenta" and keyword and keyword.lower() not in re.sub(r"<[^>]+>", "", closing).lower():
+        warnings.append(f"el cierre no dice la palabra «{keyword}»: que quien mira sepa qué comentar")
+    return warnings
+
+
 def check_script(g):
     """What must be fixed before saving (errors, they stop the save) and what is worth a look (warnings)."""
     errors, warnings = [], []
@@ -361,6 +505,9 @@ def check_script(g):
         errors.append("faltan las partes del guion")
     variants = [x for x in g.get("variantes") or [] if isinstance(x, dict)]
     errors.extend(script_shot_errors(hooks, variants, parts, g.get("cierre_tomas")))
+    intent_errors, intent_warnings = intent_checks(g)
+    errors.extend(intent_errors)
+    warnings.extend(intent_warnings)
     if not str(g.get("titulo") or "").strip():
         warnings.append("no tiene «titulo»")
     for i, x in enumerate(hooks, 1):
@@ -377,16 +524,7 @@ def check_script(g):
             warnings.append(f"la parte {i} tiene {word_count(x.get('texto'))} palabras: partila (hasta 12, 15 como mucho)")
         if not simple and x.get("formato") not in PART_FORMATS:
             warnings.append(f"la parte {i} no tiene un formato válido ({', '.join(PART_FORMATS)}): queda «cara»")
-    closing = g.get("cierre") or ""
-    if not word_count(closing):
-        warnings.append("falta la pregunta final («cierre»): una pregunta abierta sobre el tema, para que comenten")
-    elif "?" not in closing:
-        warnings.append("la pregunta final («cierre») no tiene «?»: tiene que ser una pregunta")
-    elif not CLOSING_MIN_WORDS <= word_count(closing) <= CLOSING_MAX_WORDS:
-        warnings.append(f"la pregunta final tiene {word_count(closing)} palabras: que tenga de {CLOSING_MIN_WORDS} a {CLOSING_MAX_WORDS}")
-    for k, alternative in enumerate(g.get("cierres_extra") or [], 2):
-        if "?" not in alternative:
-            warnings.append(f"la pregunta final {k} no tiene «?»: tiene que ser una pregunta")
+    warnings.extend(closing_warnings(g))
     em = sum(1 for x in parts if "<em>" in str(x.get("texto")))
     if parts and em > len(parts) / 2 + 0.5:
         warnings.append(f"hay palabra resaltada en {em} de {len(parts)} partes: dejala en la mitad o menos")
@@ -439,6 +577,7 @@ def list_all():
     for g in d["guiones"]:
         print(f"  {g['id']}  {g['estado']:10s} {g['segundos']} s · {g['palabras']} palabras · {g['ganchos']} gancho(s) · "
               f"{re.sub('<[^>]+>', '', g['titulo'])}  →  {link(g['id'])}")
+        print(f"      {intent_summary({'intencion': g.get('intencion'), 'forma': g.get('forma'), 'pedido': {'tipo': g.get('pedido')}})}")
     print(f"\nEstilos ({len(d['estilos'])}):")
     for e in d["estilos"]:
         print(f"  {e['id']}  {e['nombre']} · {e.get('segundos') or '?'} s · cambia cada {e.get('cambio') or '?'} s")
@@ -449,7 +588,8 @@ def show(gid):
     g = reloop.request("GET", f"/api/preproduction/scripts/{gid}")
     strip_tags = lambda t: re.sub(r"<[^>]+>", "", (t or "").replace("<br>", " / "))
     chosen_hook = g["ganchos"][g.get("elegido", 0)]
-    print(f"# {strip_tags(g['titulo'])}  ({g['estado']}, {g['segundos']} s, estilo {g['estilo'].get('nombre')}, forma {SHAPES.get(g.get('forma'), g.get('forma'))})")
+    print(f"# {strip_tags(g['titulo'])}  ({g['estado']}, {g['segundos']} s, estilo {g['estilo'].get('nombre')}, forma {SHAPES.get(g.get('forma'), g.get('forma') or 'sin formato')})")
+    print(f"Intención, formato y pedido: {intent_summary(g)}")
     print(f"Idea: {g.get('idea') or '(sin idea guardada)'}\n")
     def print_shots(shots):
         for shot in shots or []:
@@ -465,7 +605,10 @@ def show(gid):
     for i, p in enumerate(g["partes"], 1):
         print(f"{i:2d}. [{p['formato']}] {strip_tags(p['texto'])}  ({strip_tags(p.get('pantalla'))})")
         print_shots(p.get("tomas"))
-    print(f"\nPregunta final: {strip_tags(g.get('cierre')) or '(falta)'}")
+    closing_label = closing_name(request_of(g).get("tipo")).capitalize()
+    print(f"\n{closing_label}: {strip_tags(g.get('cierre')) or ('(sin cierre)' if request_of(g).get('tipo') == 'ninguno' else '(falta)')}")
+    if request_of(g).get("palabra") or request_of(g).get("que"):
+        print(f"  Comentan «{request_of(g).get('palabra') or '–'}» y reciben: {request_of(g).get('que') or '–'}")
     print_shots(g.get("cierre_tomas"))
     for k, alternative in enumerate(g.get("cierres_extra") or [], 2):
         print(f"  Opción {k}: {strip_tags(alternative)}")
@@ -521,7 +664,7 @@ def measure_style(video):
         print(f"  [{mmss(x['de'])}] {x['texto']}")
     print(f"\nID {eid}")
     print("Ahora escribí estilo.json con: nombre (2 a 4 palabras), resumen (una línea), estructura "
-          "[{parte, de, a, que_hace}], ritmo, forma (pasos|caso|error|mito|comentario|historia), pedido (comenta|seguime|mensaje|ninguno), "
+          f"[{{parte, de, a, que_hace}}], ritmo, forma ({'|'.join(SHAPES)}), pedido ({'|'.join(REQUEST_TYPES)}), "
           f"gancho y cierre (una línea cada uno). Guardalo con: preproduction.py save-style {eid} estilo.json")
 
 
@@ -536,6 +679,9 @@ def save_style(eid, path):
             e[k] = measured_style[k]
     if not e.get("nombre") or not e.get("estructura"):
         sys.exit("Al estilo le falta «nombre» o «estructura».")
+    style_errors = [x for x in (choice_error("forma", e.get("forma"), SHAPES), choice_error("pedido", e.get("pedido"), REQUEST_TYPES)) if x]
+    if style_errors:
+        sys.exit("✗ No lo guardé: " + "; ".join(style_errors) + ".")
     reloop.ensure_running()
     d = reloop.request("PUT", f"/api/preproduction/styles/{eid}", e)
     print(f"✔ Estilo «{d['nombre']}» guardado ({d.get('segundos')} s, cambia cada {decimal_comma(d.get('cambio') or 0)} s). Ya se puede usar en un guion → {link()}")

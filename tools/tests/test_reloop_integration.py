@@ -684,6 +684,72 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertIn("no existe", refused.stdout + refused.stderr)
         self.assertEqual(self.server.request("GET", "/api/preproduction/scripts/20261130-150000")[0], 404)
 
+    def test_what_a_script_is_for_its_format_and_its_request_go_from_the_tool_to_the_page(self):
+        """Intention, format and request (07/12/2026): Claude saves the three with `preproduction.py save`, the server
+        keeps them (the scripts list too, which is what the page reads), saving again with --id without them keeps them,
+        the page corrects one, and a value off the list stops the save in the tool and in the server with what goes."""
+        script_id = "20261207-090000"
+        script = {"titulo": "Un tip para grabar", "segundos": 30, "intencion": "educar", "forma": "tip",
+                  "pedido": {"tipo": "guardar"}, "gancho": "Grabá siempre una toma más de la que creés que necesitás.",
+                  "lineas": ["Mirá este truco que uso yo.", "Una toma extra te salva el corte."],
+                  "cierre": "Guardalo para cuando grabes."}
+        script_file = os.path.join(self.workspace, "guion-con-intencion.json")
+        with open(script_file, "w", encoding="utf-8") as file:
+            json.dump(script, file, ensure_ascii=False)
+
+        saved = self.run_preproduction("save", script_file, "--id", script_id)
+        self.assertEqual(saved.returncode, 0, saved.stdout + saved.stderr)
+        self.assertNotIn("pregunta final", saved.stdout, "ERROR: el tool pide una pregunta final a un guion cuyo pedido es guardar. "
+                         "POR QUÉ: el cierre cumple el pedido y solo «pregunta» necesita «?». CÓMO: closing_warnings en tools/preproduction.py.")
+        _, stored = self.server.request("GET", f"/api/preproduction/scripts/{script_id}")
+        lost = "ERROR: el servidor no guardó la intención, el formato o el pedido como los mandó preproduction.py. POR QUÉ: la " \
+               "página los lee de ahí. CÓMO: revisá newScript en reloop/web/src/server/storage/preproduction.ts."
+        self.assertEqual((stored["intencion"], stored["forma"], stored["pedido"]["tipo"]), ("educar", "tip", "guardar"), lost)
+        _, listed = self.server.request("GET", "/api/preproduction")
+        row = next(one for one in listed["guiones"] if one["id"] == script_id)
+        self.assertEqual((row["intencion"], row["forma"], row["pedido"]), ("educar", "tip", "guardar"), lost)
+        shown = self.run_preproduction("show", script_id)
+        self.assertIn("Educar · Tip rápido · Que lo guarde", shown.stdout, shown.stdout[:600] + shown.stderr)
+        self.assertIn("Cierre: Guardalo para cuando grabes.", shown.stdout)
+        _, _, bundle = self.server.fetch_text("/reloop-app/reloop-app.js")
+        for text in ("¿Para qué es?", "Que Claude proponga", "Sugeridos para"):
+            self.assertIn(text, bundle, f"ERROR: la app compilada no trae «{text}». CÓMO: revisá el compositor de web/src/app/routes/preproduction.")
+
+        # saved again with --id by another round of Claude that does not send them: they stay
+        without = {key: value for key, value in script.items() if key not in ("intencion", "forma", "pedido")}
+        with open(script_file, "w", encoding="utf-8") as file:
+            json.dump(without, file, ensure_ascii=False)
+        again = self.run_preproduction("save", script_file, "--id", script_id)
+        self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
+        _, kept = self.server.request("GET", f"/api/preproduction/scripts/{script_id}")
+        self.assertEqual((kept["intencion"], kept["forma"], kept["pedido"]["tipo"]), ("educar", "tip", "guardar"),
+                         "ERROR: guardar de nuevo con --id sin intención, formato ni pedido los borró. POR QUÉ: Claude no siempre los "
+                         "manda en otra versión. CÓMO: newScript tiene que conservar los del guion existente.")
+
+        # what the page sends when the person corrects one
+        status, edited = self.server.request("POST", f"/api/preproduction/scripts/{script_id}", {
+            "intencion": "vender", "pedido": {"tipo": "comenta", "palabra": "TIP", "que": "la lista de tips"},
+            "editado_base": kept["editado"]})
+        self.assertEqual(status, 200, edited)
+        self.assertEqual((edited["intencion"], edited["forma"], edited["pedido"]),
+                         ("vender", "tip", {"tipo": "comenta", "palabra": "TIP", "que": "la lista de tips"}))
+
+        # a value off the list: the tool stops before saving and says what goes; the server refuses it too
+        wrong = {**script, "forma": "storytelling"}
+        with open(script_file, "w", encoding="utf-8") as file:
+            json.dump(wrong, file, ensure_ascii=False)
+        refused = self.run_preproduction("save", script_file, "--id", script_id)
+        self.assertNotEqual(refused.returncode, 0, refused.stdout)
+        self.assertIn("«forma» dice «storytelling»", refused.stderr)
+        self.assertIn("pasos, lista, demo", refused.stderr)
+        status, server_refusal = self.server.request("PUT", f"/api/preproduction/scripts/{script_id}", {
+            "ganchos": [{"dice": "Hola"}], "partes": [{"texto": "Una"}], "intencion": "alcance"})
+        self.assertEqual(status, 400, server_refusal)
+        self.assertIn("«intencion» dice «alcance»", server_refusal["error"])
+        self.assertIn("educar, inspirar, entretener, vender", server_refusal["error"])
+        _, unchanged = self.server.request("GET", f"/api/preproduction/scripts/{script_id}")
+        self.assertEqual(unchanged["intencion"], "vender")
+
     def test_camera_shots_go_from_the_tool_to_the_page_and_survive_its_edits(self):
         """Guiones' camera shots («tomas», 30/11/2026): `preproduction.py save` sends them in the simple script, the server
         gives them back as they were, `show` lists them, and an edit like the page's (the texts, and the extra hooks with

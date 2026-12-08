@@ -195,14 +195,15 @@ describe("shots (how to record each line)", () => {
         { variantes: [{ dice: "Otro", tomas: [{ gesto: "baila" }] }] },
         "El gancho extra 2, toma 1: «gesto» dice «baila»",
       ],
-      [{ cierre_tomas: [{ transicion: "fundido" }] }, "La pregunta final, toma 1: «transicion» dice «fundido»"],
-      [{ cierre_tomas: { plano: "medio" } }, "Las tomas de la pregunta final tienen que ser una lista"],
-      [{ cierre_tomas: ["medio"] }, "La pregunta final, toma 1: cada toma es un objeto"],
+      [{ cierre_tomas: [{ transicion: "fundido" }] }, "El cierre, toma 1: «transicion» dice «fundido»"],
+      [{ cierre_tomas: { plano: "medio" } }, "Las tomas del cierre tienen que ser una lista"],
+      [{ ganchos: [{ dice: "Hola", tomas: { plano: "medio" } }] }, "Las tomas del gancho tienen que ser una lista"],
+      [{ cierre_tomas: ["medio"] }, "El cierre, toma 1: cada toma es un objeto"],
       [
         { cierre_tomas: Array.from({ length: 7 }, () => ({ plano: "medio" })) },
-        "La pregunta final tiene 7 tomas y van hasta 6",
+        "El cierre tiene 7 tomas y van hasta 6",
       ],
-      [{ cierre_tomas: [{ lugar: 3 }] }, "La pregunta final, toma 1: «lugar» tiene que ser un texto"],
+      [{ cierre_tomas: [{ lugar: 3 }] }, "El cierre, toma 1: «lugar» tiene que ser un texto"],
     ];
     for (const [change, message] of cases) {
       const [status, body] = await reloop.json<{ error: string }>("PUT", `/api/preproduction/scripts/${SHOTS_ID}`, {
@@ -235,6 +236,140 @@ describe("pace", () => {
     });
     expect(status).toBe(400);
     expect(body.error.length).toBeGreaterThan(0);
+  });
+});
+
+const rowOf = async (id: string) =>
+  (
+    await reloop.json<{ guiones: { id: string; intencion: string; forma: string; pedido: string }[] }>(
+      "GET",
+      "/api/preproduction",
+    )
+  )[1].guiones.find((row) => row.id === id);
+
+describe("intention, format and request of a script", () => {
+  const INTENT_ID = "20261207-100000";
+  const withIntent = {
+    ...script,
+    intencion: "vender",
+    forma: "objecion",
+    pedido: { tipo: "comenta", palabra: "GUIA", que: "la guía en PDF" },
+    cierre: "Comentá GUIA y te la mando.",
+  };
+  type Intent = {
+    editado: number;
+    intencion: string;
+    forma: string;
+    pedido: { tipo: string; palabra: string; que: string };
+  };
+  it("saves the three decisions, reads them back and lists them with their exact values", async () => {
+    const [status, saved] = await reloop.json<Intent>("PUT", `/api/preproduction/scripts/${INTENT_ID}`, {
+      json: withIntent,
+    });
+    expect(status).toBe(200);
+    expect([saved.intencion, saved.forma, saved.pedido]).toEqual([
+      "vender",
+      "objecion",
+      { tipo: "comenta", palabra: "GUIA", que: "la guía en PDF" },
+    ]);
+    const [, read] = await reloop.json<Intent>("GET", `/api/preproduction/scripts/${INTENT_ID}`);
+    expect(read).toEqual(saved);
+    expect(await rowOf(INTENT_ID)).toMatchObject({ intencion: "vender", forma: "objecion", pedido: "comenta" });
+  });
+
+  it("keeps them when Claude saves again with --id without sending them, and replaces the ones it sends", async () => {
+    const [, again] = await reloop.json<Intent>("PUT", `/api/preproduction/scripts/${INTENT_ID}`, { json: script });
+    expect([again.intencion, again.forma, again.pedido.tipo, again.pedido.palabra]).toEqual([
+      "vender",
+      "objecion",
+      "comenta",
+      "GUIA",
+    ]);
+    const [, changed] = await reloop.json<Intent>("PUT", `/api/preproduction/scripts/${INTENT_ID}`, {
+      json: { ...script, intencion: "educar", pedido: { tipo: "ninguno" } },
+    });
+    expect([changed.intencion, changed.forma, changed.pedido]).toEqual([
+      "educar",
+      "objecion",
+      { tipo: "ninguno", palabra: "", que: "" },
+    ]);
+  });
+
+  it("a script saved before these fields opens and lists without intention", async () => {
+    const [, plain] = await reloop.json<Intent>("PUT", "/api/preproduction/scripts/20261207-110000", { json: script });
+    expect([plain.intencion, plain.forma, plain.pedido.tipo]).toEqual(["", "", ""]);
+    expect(await rowOf("20261207-110000")).toMatchObject({ intencion: "", forma: "", pedido: "" });
+  });
+
+  it("refuses a value off the list with the field and the values that go (400), saving nothing", async () => {
+    const cases: [Record<string, unknown>, string][] = [
+      [
+        { intencion: "alcance" },
+        "«intencion» dice «alcance», que no es un valor válido; usá uno de estos: educar, inspirar, entretener, vender",
+      ],
+      [
+        { forma: "storytelling" },
+        "«forma» dice «storytelling», que no es un valor válido; usá uno de estos: pasos, lista",
+      ],
+      [
+        { pedido: { tipo: "comentar" } },
+        "«pedido.tipo» dice «comentar», que no es un valor válido; usá uno de estos: pregunta, guardar",
+      ],
+      [{ intencion: 3 }, "«intencion» dice «3»"],
+      [{ pedido: "guardar" }, "«pedido» tiene que ser un objeto con tipo, palabra y que"],
+    ];
+    for (const [change, message] of cases) {
+      const [status, body] = await reloop.json<{ error: string }>("PUT", `/api/preproduction/scripts/${INTENT_ID}`, {
+        json: { ...script, ...change },
+      });
+      expect([status, body.error.slice(0, message.length)]).toEqual([400, message]);
+    }
+    const [, stillThere] = await reloop.json<Intent>("GET", `/api/preproduction/scripts/${INTENT_ID}`);
+    expect(stillThere.intencion).toBe("educar");
+  });
+
+  it("the page corrects them (POST), keeps the rest and refuses a wrong value", async () => {
+    const [, current] = await reloop.json<Intent>("GET", `/api/preproduction/scripts/${INTENT_ID}`);
+    const [status, edited] = await reloop.json<Intent>("POST", `/api/preproduction/scripts/${INTENT_ID}`, {
+      json: {
+        intencion: "inspirar",
+        forma: "historia",
+        pedido: { tipo: "guardar", palabra: "", que: "" },
+        editado_base: current.editado,
+      },
+    });
+    expect([status, edited.intencion, edited.forma, edited.pedido.tipo]).toEqual([
+      200,
+      "inspirar",
+      "historia",
+      "guardar",
+    ]);
+    const [onlyText, kept] = await reloop.json<Intent>("POST", `/api/preproduction/scripts/${INTENT_ID}`, {
+      json: { cierre: "Guardalo.", editado_base: edited.editado },
+    });
+    expect([onlyText, kept.intencion, kept.forma, kept.pedido.tipo]).toEqual([200, "inspirar", "historia", "guardar"]);
+    const [wrong, body] = await reloop.json<{ error: string }>("POST", `/api/preproduction/scripts/${INTENT_ID}`, {
+      json: { intencion: "alcance", editado_base: kept.editado },
+    });
+    expect([wrong, body.error.slice(0, 30)]).toEqual([400, "«intencion» dice «alcance», qu"]);
+  });
+
+  it("a style copied from a video checks its format and request too", async () => {
+    const style = { nombre: "Ritmo", estructura: [{ parte: "Gancho", de: 0, a: 3, que_hace: "abre" }] };
+    const [saved, body] = await reloop.json<{ forma: string; pedido: string }>(
+      "PUT",
+      "/api/preproduction/styles/20261207-120000",
+      { json: { ...style, forma: "error", pedido: "seguime" } },
+    );
+    expect([saved, body.forma, body.pedido]).toEqual([200, "error", "seguime"]);
+    const [wrong, wrongBody] = await reloop.json<{ error: string }>(
+      "PUT",
+      "/api/preproduction/styles/20261207-120000",
+      {
+        json: { ...style, forma: "storytelling" },
+      },
+    );
+    expect([wrong, wrongBody.error.slice(0, 30)]).toEqual([400, "«forma» dice «storytelling», q"]);
   });
 });
 
