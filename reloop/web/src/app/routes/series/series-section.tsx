@@ -106,7 +106,8 @@ export function SeriesSection({
       className="border-t border-border py-8 first:border-t-0 first:pt-2"
     >
       <div className="flex items-start gap-2">
-        <TextInput
+        <AutoGrowTextarea
+          rows={1}
           aria-label="Título de la serie"
           value={title}
           disabled={!online}
@@ -114,9 +115,12 @@ export function SeriesSection({
           onChange={(event) => editor.type({ title: event.currentTarget.value })}
           onBlur={(event) => leaveTitle(event.currentTarget.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.nativeEvent.isComposing) event.currentTarget.blur();
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              event.currentTarget.blur();
+            }
           }}
-          className="h-auto min-w-0 flex-1 border-transparent bg-transparent px-2 py-1 font-serif text-[26px] leading-tight shadow-none hover:border-input focus-visible:border-ring sm:text-3xl"
+          className="min-h-0 min-w-0 flex-1 resize-none border-transparent bg-transparent px-2 py-1 font-serif text-[26px] leading-tight shadow-none hover:border-input focus-visible:border-ring sm:text-3xl"
         />
         <IconButton
           label={`Borrar la serie «${title}»`}
