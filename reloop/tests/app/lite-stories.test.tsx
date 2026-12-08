@@ -128,6 +128,13 @@ function tabAsksBeforeClosing(): boolean {
   return event.defaultPrevented;
 }
 
+/** The pull of the page on a computer: the mouse goes down on the page, moves down and lets go past the line. */
+function pullDownToRefresh(): void {
+  fireEvent.mouseDown(document.body, { button: 0, clientX: 100, clientY: 100 });
+  fireEvent.mouseMove(window, { buttons: 1, clientX: 100, clientY: 400 });
+  fireEvent.mouseUp(window);
+}
+
 function newUser() {
   const user = userEvent.setup();
   Object.defineProperty(navigator, "clipboard", {
@@ -337,6 +344,25 @@ describe("Historias in Reloop Lite", () => {
         expect(reloop.requests.some((request) => request.path.startsWith("/api/stories"))).toBe(true),
       );
       expect(screen.queryByRole("region", { name: "Historias para publicar" })).toBeNull();
+    });
+
+    it("pulling the script to refresh brings its stories too, even when it had none before", async () => {
+      store.get(IDEA_ID)!.scriptId = "";
+      mountAt(`/lite/g/${SCRIPT_ID}`);
+      await screen.findByRole("button", { name: "Leer mientras grabo" });
+      await waitFor(() =>
+        expect(reloop.requests.some((request) => request.path === `/api/stories?scriptId=${SCRIPT_ID}`)).toBe(true),
+      );
+      expect(screen.queryByRole("region", { name: "Historias para publicar" })).toBeNull();
+
+      // Claude (or the computer) links a story to the script while the phone has the page open
+      store.get(IDEA_ID)!.scriptId = SCRIPT_ID;
+      pullDownToRefresh();
+
+      expect(
+        await screen.findByRole("region", { name: "Historias para publicar" }),
+        "ERROR: actualizar el guion en Lite no trajo sus historias. POR QUÉ: la persona tira para actualizar y la historia nueva no aparece hasta salir y volver a entrar. CÓMO: en lite/script-page.tsx, el onRefresh también pide storiesKeys.ofScript(id).",
+      ).toBeTruthy();
     });
 
     it("when the list does not load says so with a retry, instead of leaving the section out as if there were none", async () => {
