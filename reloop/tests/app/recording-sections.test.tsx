@@ -101,6 +101,28 @@ function failNextSaves(failures: number): void {
     failed++ < failures ? { status: 500, body: { error: "R2 no respondió" } } : answerOk(request);
 }
 
+/**
+ * Holds every save of the script until the test settles it (`settle(index, "ok" | "fail")`): what the page does while a
+ * save is on its way and another change is waiting behind it. `answered` counts the saves that came in.
+ */
+function holdSaves(): { answered: () => number; settle: (index: number, outcome: "ok" | "fail") => void } {
+  const waiting: ((outcome: "ok" | "fail") => void)[] = [];
+  const answerOk = routes[`POST /api/preproduction/scripts/${SCRIPT_ID}`] as (request: FakeRequest) => FakeAnswer;
+  routes[`POST /api/preproduction/scripts/${SCRIPT_ID}`] = (request) =>
+    new Promise((resolve) => {
+      waiting.push((outcome) =>
+        resolve(outcome === "ok" ? answerOk(request) : { status: 500, body: { error: "R2 no respondió" } }),
+      );
+    });
+  return { answered: () => waiting.length, settle: (index, outcome) => waiting[index]!(outcome) };
+}
+
+/** Removes a file of the list asking for it as the person does (the button and the dialog's confirmation). */
+async function removeFileOf(user: ReturnType<typeof userEvent.setup>, name: string): Promise<void> {
+  await user.click(await screen.findByRole("button", { name: `Quitar ${name}` }));
+  await user.click(await screen.findByRole("button", { name: "Quitar" }));
+}
+
 describe("«Para grabar» y «Recursos para compartir»", () => {
   beforeAll(async () => {
     routes = baseRoutes();
@@ -238,6 +260,110 @@ describe("«Para grabar» y «Recursos para compartir»", () => {
       await user.click(await screen.findByRole("button", { name: "Quitar" }));
       expect(await screen.findByText(/No se pudo guardar/)).toBeTruthy();
       await waitFor(() => expect(screen.getByText("PDF · 340 KB")).toBeTruthy());
+    });
+
+    describe("two changes to the list of files, one behind the other", () => {
+      const TWO_FILES = {
+        ...SHARING_SCRIPT,
+        recursos: { ...SHARING_SCRIPT.recursos, archivos: [GUIDE_FILE, PICTURE_FILE] },
+      };
+
+      it("the first removal fails and the second is saved: neither file comes back", async () => {
+        const user = userWithClipboard();
+        openScript(TWO_FILES);
+        const saves = holdSaves();
+        await removeFileOf(user, "guia.pdf");
+        await removeFileOf(user, "plantilla.png");
+        await waitFor(() => expect(saves.answered()).toBe(1));
+        saves.settle(0, "fail");
+        expect(await screen.findByText(/No se pudo guardar/)).toBeTruthy();
+        expect(
+          screen.queryByText("guia.pdf"),
+          "ERROR: la lista de archivos en pantalla no coincide con lo que el servidor guardó. POR QUÉ: un archivo que ya no está sigue visible (o uno que sigue está oculto) y «Ver» da 404 o el recurso se pierde. CÓMO: use-share-resources.ts solo deshace la pantalla si no hay un cambio más nuevo en curso, y al terminar el último muestra la lista del último guardado que el servidor aceptó.",
+        ).toBeNull();
+        await waitFor(() => expect(saves.answered()).toBe(2));
+        saves.settle(1, "ok");
+        await waitFor(() => expect(screen.getByText("Falta hacer el recurso antes de publicar")).toBeTruthy());
+        expect(
+          screen.queryByText("guia.pdf"),
+          "ERROR: la lista de archivos en pantalla no coincide con lo que el servidor guardó. POR QUÉ: un archivo que ya no está sigue visible (o uno que sigue está oculto) y «Ver» da 404 o el recurso se pierde. CÓMO: use-share-resources.ts solo deshace la pantalla si no hay un cambio más nuevo en curso, y al terminar el último muestra la lista del último guardado que el servidor aceptó.",
+        ).toBeNull();
+        expect(
+          screen.queryByText("plantilla.png"),
+          "ERROR: la lista de archivos en pantalla no coincide con lo que el servidor guardó. POR QUÉ: un archivo que ya no está sigue visible (o uno que sigue está oculto) y «Ver» da 404 o el recurso se pierde. CÓMO: use-share-resources.ts solo deshace la pantalla si no hay un cambio más nuevo en curso, y al terminar el último muestra la lista del último guardado que el servidor aceptó.",
+        ).toBeNull();
+      });
+
+      it("both removals fail: when the last one ends, both files are back", async () => {
+        const user = userWithClipboard();
+        openScript(TWO_FILES);
+        const saves = holdSaves();
+        await removeFileOf(user, "guia.pdf");
+        await removeFileOf(user, "plantilla.png");
+        await waitFor(() => expect(saves.answered()).toBe(1));
+        saves.settle(0, "fail");
+        await waitFor(() => expect(saves.answered()).toBe(2));
+        saves.settle(1, "fail");
+        await waitFor(() =>
+          expect(
+            screen.getByText("guia.pdf"),
+            "ERROR: la lista de archivos en pantalla no coincide con lo que el servidor guardó. POR QUÉ: un archivo que ya no está sigue visible (o uno que sigue está oculto) y «Ver» da 404 o el recurso se pierde. CÓMO: use-share-resources.ts solo deshace la pantalla si no hay un cambio más nuevo en curso, y al terminar el último muestra la lista del último guardado que el servidor aceptó.",
+          ).toBeTruthy(),
+        );
+        expect(
+          screen.getByText("plantilla.png"),
+          "ERROR: la lista de archivos en pantalla no coincide con lo que el servidor guardó. POR QUÉ: un archivo que ya no está sigue visible (o uno que sigue está oculto) y «Ver» da 404 o el recurso se pierde. CÓMO: use-share-resources.ts solo deshace la pantalla si no hay un cambio más nuevo en curso, y al terminar el último muestra la lista del último guardado que el servidor aceptó.",
+        ).toBeTruthy();
+      });
+
+      it("the first removal is saved and the second fails: only the second file comes back", async () => {
+        const user = userWithClipboard();
+        openScript(TWO_FILES);
+        const saves = holdSaves();
+        await removeFileOf(user, "guia.pdf");
+        await removeFileOf(user, "plantilla.png");
+        await waitFor(() => expect(saves.answered()).toBe(1));
+        saves.settle(0, "ok");
+        await waitFor(() => expect(saves.answered()).toBe(2));
+        saves.settle(1, "fail");
+        await waitFor(() =>
+          expect(
+            screen.getByText("plantilla.png"),
+            "ERROR: la lista de archivos en pantalla no coincide con lo que el servidor guardó. POR QUÉ: un archivo que ya no está sigue visible (o uno que sigue está oculto) y «Ver» da 404 o el recurso se pierde. CÓMO: use-share-resources.ts solo deshace la pantalla si no hay un cambio más nuevo en curso, y al terminar el último muestra la lista del último guardado que el servidor aceptó.",
+          ).toBeTruthy(),
+        );
+        expect(
+          screen.queryByText("guia.pdf"),
+          "ERROR: la lista de archivos en pantalla no coincide con lo que el servidor guardó. POR QUÉ: un archivo que ya no está sigue visible (o uno que sigue está oculto) y «Ver» da 404 o el recurso se pierde. CÓMO: use-share-resources.ts solo deshace la pantalla si no hay un cambio más nuevo en curso, y al terminar el último muestra la lista del último guardado que el servidor aceptó.",
+        ).toBeNull();
+      });
+
+      it("an upload crossed with a removal: the upload fails, the removal is saved, the list is what was saved", async () => {
+        routes[`POST /api/preproduction/scripts/${SCRIPT_ID}/files`] = { status: 200, body: PICTURE_FILE };
+        const user = userWithClipboard();
+        openScript(SHARING_SCRIPT);
+        const saves = holdSaves();
+        await user.upload(
+          await screen.findByLabelText(/Sumar un archivo/),
+          new File(["png"], "plantilla.png", { type: "image/png" }),
+        );
+        await waitFor(() => expect(saves.answered()).toBe(1));
+        await removeFileOf(user, "guia.pdf");
+        saves.settle(0, "fail");
+        await waitFor(() => expect(saves.answered()).toBe(2));
+        saves.settle(1, "ok");
+        // the removal's list was [plantilla.png]: that is what the server holds, and what the page shows
+        await waitFor(() =>
+          expect(
+            screen.queryByText("guia.pdf"),
+            "ERROR: la lista de archivos en pantalla no coincide con lo que el servidor guardó. POR QUÉ: un archivo que ya no está sigue visible (o uno que sigue está oculto) y «Ver» da 404 o el recurso se pierde. CÓMO: use-share-resources.ts solo deshace la pantalla si no hay un cambio más nuevo en curso, y al terminar el último muestra la lista del último guardado que el servidor aceptó.",
+          ).toBeNull(),
+        );
+        expect(
+          screen.getByText("plantilla.png"),
+          "ERROR: la lista de archivos en pantalla no coincide con lo que el servidor guardó. POR QUÉ: un archivo que ya no está sigue visible (o uno que sigue está oculto) y «Ver» da 404 o el recurso se pierde. CÓMO: use-share-resources.ts solo deshace la pantalla si no hay un cambio más nuevo en curso, y al terminar el último muestra la lista del último guardado que el servidor aceptó.",
+        ).toBeTruthy();
+      });
     });
 
     it("a removed hook moves the recommendation back if its save failed", async () => {

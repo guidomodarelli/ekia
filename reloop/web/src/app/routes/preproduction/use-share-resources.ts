@@ -86,6 +86,8 @@ export function useShareResources(
     savedTexts: JSON.stringify([initial.mensaje, initial.pregunta]),
     /** The files the script has saved: what the list goes back to when a save of it fails. */
     savedFiles: initial.archivos as readonly ResourceFile[],
+    /** Saves of the list that are on their way (or queued): a failed one only undoes the screen when it is the last. */
+    filesInFlight: 0,
     timer: undefined as ReturnType<typeof setTimeout> | undefined,
   });
 
@@ -114,16 +116,22 @@ export function useShareResources(
   }
 
   /**
-   * Lists these files in the script (what is already listed goes by its id). If the save fails the list goes back to
-   * what the script has saved: a file on screen that the script does not have would answer 404 on «Ver».
+   * Lists these files in the script (what is already listed goes by its id). Each save reports whether the server took
+   * it; the list on screen only goes back to what the script has saved when the last save in flight ends, so a failure
+   * never undoes a change that came after it, and the screen ends equal to what the server holds (a file that the
+   * script does not have would answer 404 on «Ver»).
    */
   async function saveFiles(archivos: readonly ResourceFile[]): Promise<void> {
-    let accepted = false;
+    latest.current.filesInFlight += 1;
     await save({ recursos: { archivos: archivos.map((file) => ({ id: file.id, nombre: file.nombre })) } }, (saved) => {
-      accepted = saved;
+      if (saved) latest.current.savedFiles = archivos;
+      latest.current.filesInFlight -= 1;
+      if (latest.current.filesInFlight > 0) return;
+      const shown = latest.current.resources.archivos;
+      const held = latest.current.savedFiles;
+      if (shown.length !== held.length || shown.some((file, index) => file.id !== held[index]?.id))
+        show({ ...latest.current.resources, archivos: [...held] });
     });
-    if (accepted) latest.current.savedFiles = archivos;
-    else show({ ...latest.current.resources, archivos: [...latest.current.savedFiles] });
   }
 
   async function addFiles(files: File[]): Promise<void> {
