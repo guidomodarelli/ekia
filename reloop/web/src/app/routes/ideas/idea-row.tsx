@@ -10,7 +10,8 @@
  *
  * Under it, its relations with other ideas (links that take the person there) and what Claude merged into it. An
  * organized idea has «Crear guion» (Guiones with the idea in its composer, `?idea=<id>`) and, once Claude saved a
- * script from it, «Guion: …» with a link that opens it.
+ * script from it, «Guion: …» with a link that opens it. Until the scripts arrive it has neither: nobody knows yet if
+ * it already has one.
  */
 import { useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -62,8 +63,8 @@ export function IdeaRow({
 }: {
   idea: Idea;
   relations: IdeaRelations;
-  /** The scripts Claude saved from this idea. */
-  scripts: ScriptSummary[];
+  /** The scripts Claude saved from this idea, or null while the scripts have not arrived (nothing is said then). */
+  scripts: ScriptSummary[] | null;
   rawMark: string;
   editing: boolean;
   highlighted: boolean;
@@ -135,7 +136,7 @@ export function IdeaRow({
           ) : null}
           <IdeaMergeNotes merges={idea.merges} />
           <IdeaRelationLines relations={relations} onGoTo={onGoTo} onUnlink={onUnlink} />
-          {scripts.map((script) => (
+          {scripts?.map((script) => (
             <p key={script.id} className="mt-1 flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
               <FileText aria-hidden className="size-3.5 shrink-0" />
               <span>Guion:</span>
@@ -160,7 +161,7 @@ export function IdeaRow({
             <time dateTime={idea.createdAt} className={idea.tags.length ? "ml-1" : undefined}>
               {formatIdeaDate(idea.createdAt)}
             </time>
-            {raw ? null : (
+            {raw || !scripts ? null : (
               <Button asChild variant="outline" size="xs" className="ml-auto">
                 <Link to="/preproduction" search={{ idea: idea.id }}>
                   <FileText aria-hidden />

@@ -178,7 +178,8 @@ Convenciones:
   para quitarlas, y la nota de lo que Claude sumó con las palabras de la persona plegadas. «Crear guion» lleva a
   `/preproduction?idea=<id>`: Guiones lee la idea de la API, la pone en el compositor como texto para un guion
   (`ideaAsScriptIdea`: título y detalle sin Markdown y sin «Preguntas para vos»), saca el id de la dirección y el pedido
-  lleva el id para que el guion lo guarde (`idea_id`); la fila muestra «Guion: …» con el link.
+  lleva el id para que el guion lo guarde (`idea_id`); la fila muestra «Guion: …» con el link. Una idea puede
+  tener varios guiones; hasta que llega la lista de guiones, la fila no muestra ni el guion ni «Crear guion».
 - **Pausas** (`components/pause-review.tsx`, con su lógica en `lib/pause-review.ts` y la API en `api/queries/pauses.ts`):
   las pausas entre palabras que midió `cut.py` y las marcas de la persona y de Claude (`pauses/<vid>.json`, servidor en
   `server/routes/pauses.ts` y `server/storage/pauses.ts`, con la forma de los archivos de slate). La misma lista va en la
