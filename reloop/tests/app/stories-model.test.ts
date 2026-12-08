@@ -16,6 +16,7 @@ import {
   moveFrame,
   newFrame,
   refusalOfStoryFile,
+  stickerSummary,
   stickerWithType,
   stickerGap,
   storiesInGroups,
@@ -174,6 +175,46 @@ describe("storiesRequest", () => {
     expect(open).not.toContain("Para qué son");
     expect(open).toMatch(/lo que veas que falta/);
     expect(open).toContain("stories.py save");
+  });
+});
+
+describe("storiesRequest for a script", () => {
+  const request = storiesRequest({
+    topic: "",
+    purpose: "",
+    script: { id: "20261208-120000", title: "Cómo edito un reel en 10 minutos" },
+  });
+
+  it("says which script the stories go with, how to read it and to put its id in every story", () => {
+    expect(request, "ERROR: el pedido no nombra el guion. POR QUÉ: Claude no sabría con qué guion acompañar las historias. CÓMO: sumá `script` a storiesRequest (stories-model.ts).").toContain("Cómo edito un reel en 10 minutos");
+    expect(request).toContain("preproduction.py show 20261208-120000");
+    expect(request).toContain('"scriptId": "20261208-120000"');
+  });
+
+  it("keeps everything the plain request asks (what to read first, the format, the limits)", () => {
+    for (const piece of ["stories.py learnings", "stories.py save", "No inventes experiencias", '"frames"'])
+      expect(request).toContain(piece);
+  });
+
+  it("without a script it does not mention one", () => {
+    expect(storiesRequest({ topic: "", purpose: "" })).not.toContain("preproduction.py show");
+  });
+});
+
+describe("stickerSummary", () => {
+  it("says nothing for a screen without sticker", () => {
+    expect(stickerSummary({ type: "none", prompt: "", options: [] })).toBe("");
+  });
+
+  it("says the kind and what it carries: the question, the word, the button's text and the poll's answers", () => {
+    expect(stickerSummary({ type: "poll", prompt: "¿Cuál?", options: ["Este", "Aquel"] })).toBe(
+      "Encuesta: ¿Cuál? (Este / Aquel)",
+    );
+    expect(stickerSummary({ type: "question", prompt: "¿Qué querés ver?", options: [] })).toBe(
+      "Caja de preguntas: ¿Qué querés ver?",
+    );
+    expect(stickerSummary({ type: "reply", prompt: "GUIA", options: [] })).toBe("Que respondan la historia: GUIA");
+    expect(stickerSummary({ type: "link", prompt: "Reservá", options: [] })).toBe("Enlace: Reservá");
   });
 });
 
