@@ -152,7 +152,12 @@ describe("library: views", () => {
       },
     });
     mountAt("/", server);
-    await waitFor(() => expect(server.requests.some((request) => request.path === "/api/videos")).toBe(true));
+    await waitFor(() =>
+      expect(
+        server.requests.some((request) => request.path === "/api/videos"),
+        "ERROR: la Biblioteca no pidió los videos (GET /api/videos) mientras esperaba las carpetas. POR QUÉ: las dos listas se piden a la vez; si una espera a la otra, la página tarda el doble en cargar. CÓMO: en library-page.tsx, dejá la consulta `videos` sin depender de `folders`.",
+      ).toBe(true),
+    );
     await new Promise((resolve) => setTimeout(resolve, 150)); // the videos answer well within this
 
     expect(
