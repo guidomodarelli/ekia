@@ -140,6 +140,15 @@ const frameRows = (title: string) => [
     .querySelectorAll<HTMLElement>(":scope > li"),
 ];
 const TITLE = "Mi día en el taller";
+/** The text of the first screen's box, as the person sees it. */
+const writtenText = () =>
+  (within(frameRows(TITLE)[0]!).getByLabelText("Texto de la pantalla 1") as HTMLTextAreaElement).value;
+/** Whether the tab asks the browser to warn before it is closed or reloaded. */
+function tabAsksBeforeClosing(): boolean {
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
 
 describe("the stories page", () => {
   let reloop: FakeReloop;
@@ -147,6 +156,8 @@ describe("the stories page", () => {
   const trash = new Map<string, Story>();
   /** What the next PATCH answers instead of saving (a test makes Reloop fail). */
   let failPatch: FakeAnswer | null = null;
+  /** When set, the next PATCH waits for it before answering (a save that is still going). */
+  let holdPatch: { promise: Promise<void>; resolve: () => void } | null = null;
 
   const listAnswer = (): FakeAnswer => ({
     status: 200,
@@ -186,7 +197,8 @@ describe("the stories page", () => {
     });
     for (const id of [IDEA_ID, READY_ID, PUBLISHED_ID, DISCARDED_ID]) {
       reloop.routes[`GET /api/stories/${id}`] = () => ({ status: 200, body: store.get(id) });
-      reloop.routes[`PATCH /api/stories/${id}`] = (request: FakeRequest) => {
+      reloop.routes[`PATCH /api/stories/${id}`] = async (request: FakeRequest) => {
+        if (holdPatch) await holdPatch.promise;
         if (failPatch) return failPatch;
         const existing = store.get(id);
         if (!existing) return { status: 404, body: { error: "Esa historia no existe (¿la borraste?)" } };
@@ -235,6 +247,7 @@ describe("the stories page", () => {
     trash.clear();
     for (const one of startingStories()) store.set(one.id, one);
     failPatch = null;
+    holdPatch = null;
     copied.length = 0;
     installRoutes();
     reloop.requests.length = 0;
@@ -252,6 +265,15 @@ describe("the stories page", () => {
     await reloop.stop();
   });
 
+  /** Leaves a text unsaved: Reloop answers an error to the edit of the first screen. */
+  async function leaveTextUnsaved(user: ReturnType<typeof newUser>) {
+    failPatch = { status: 500, body: { error: "Se cayó el almacén" } };
+    const box = within(frameRows(TITLE)[0]!).getByLabelText("Texto de la pantalla 1");
+    await user.clear(box);
+    await user.type(box, "Lo que escribí con Reloop caído");
+    await user.tab();
+    await screen.findByText(/Esto todavía no se guardó/);
+  }
   async function openIdea(user = newUser()) {
     mountAt("/stories", reloop.baseUrl);
     await user.click(await screen.findByRole("button", { name: `Abrir la historia «${TITLE}»` }));
@@ -762,6 +784,65 @@ describe("the stories page", () => {
       await user.click(screen.getByRole("button", { name: "Guardar de nuevo" }));
       await waitFor(() => expect(store.get(IDEA_ID)!.frames[0]!.text).toBe("Lo que escribí con Reloop caído"));
       await waitFor(() => expect(screen.queryByText(/Esto todavía no se guardó/)).toBeNull());
+    });
+
+    it("asks before going back to the list with something unsaved, and keeps the text if the person stays", async () => {
+      const user = await openIdea();
+      await leaveTextUnsaved(user);
+      await user.click(within(sectionOf(TITLE)).getByRole("button", { name: "Todas las historias" }));
+      expect(await screen.findByRole("alertdialog")).toBeTruthy();
+      await user.click(screen.getByRole("button", { name: "Seguir editando" }));
+      expect(screen.getByRole("region", { name: TITLE })).toBeTruthy();
+      expect(writtenText()).toBe("Lo que escribí con Reloop caído");
+      expect(screen.getByText(/Esto todavía no se guardó/)).toBeTruthy();
+    });
+
+    it("goes back to the list when the person chooses to leave without saving", async () => {
+      const user = await openIdea();
+      await leaveTextUnsaved(user);
+      await user.click(within(sectionOf(TITLE)).getByRole("button", { name: "Todas las historias" }));
+      await user.click(await screen.findByRole("button", { name: "Salir sin guardar" }));
+      expect(await screen.findByRole("heading", { level: 1, name: "Tus historias" })).toBeTruthy();
+    });
+
+    it("waits for a save that is still going before leaving, and stays when that save fails", async () => {
+      const user = await openIdea();
+      holdPatch = closedGate();
+      failPatch = { status: 500, body: { error: "Se cayó el almacén" } };
+      const box = within(frameRows(TITLE)[0]!).getByLabelText("Texto de la pantalla 1");
+      await user.clear(box);
+      await user.type(box, "Se está guardando");
+      await user.tab();
+      await waitFor(() => expect(holdPatch).not.toBeNull());
+      await user.click(within(sectionOf(TITLE)).getByRole("button", { name: "Todas las historias" }));
+      expect(screen.getByRole("region", { name: TITLE })).toBeTruthy();
+      holdPatch.resolve();
+      expect(await screen.findByRole("alertdialog")).toBeTruthy();
+      await user.click(screen.getByRole("button", { name: "Seguir editando" }));
+      expect(writtenText()).toBe("Se está guardando");
+    });
+
+    it("goes back at once, with no question, when everything is saved", async () => {
+      const user = await openIdea();
+      await user.click(within(sectionOf(TITLE)).getByRole("button", { name: "Todas las historias" }));
+      expect(await screen.findByRole("heading", { level: 1, name: "Tus historias" })).toBeTruthy();
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+
+    it("asks before another page of the app takes the person away from an unsaved text", async () => {
+      const user = await openIdea();
+      await leaveTextUnsaved(user);
+      await user.click(within(screen.getByRole("navigation", { name: "Reloop" })).getByRole("link", { name: /Ideas/ }));
+      expect(await screen.findByRole("alertdialog")).toBeTruthy();
+      await user.click(screen.getByRole("button", { name: "Seguir editando" }));
+      expect(writtenText()).toBe("Lo que escribí con Reloop caído");
+    });
+
+    it("asks the browser to warn before closing or reloading the tab while something is unsaved, and only then", async () => {
+      const user = await openIdea();
+      expect(tabAsksBeforeClosing()).toBe(false);
+      await leaveTextUnsaved(user);
+      expect(tabAsksBeforeClosing()).toBe(true);
     });
 
     it("shows what Reloop has when the story changed meanwhile (409), and says so", async () => {

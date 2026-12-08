@@ -231,6 +231,14 @@ export function useVersionedEditor<Doc extends VersionedDocument, Draft extends 
       } while (queue !== state.current.queue);
       return state.current.epoch === epochBefore && !state.current.unsaved;
     },
+    /**
+     * Whether leaving now would lose something: a save is going or waiting, Reloop did not take one, or a text on screen
+     * was not sent yet. A page asks it before it closes the document.
+     */
+    hasUnsavedWork: (): boolean => {
+      const own = state.current;
+      return own.pending > 0 || own.unsaved || !sameContent(own.draft, own.committed);
+    },
     /** What is on screen right now (not as of the render a handler was made in): for a handler that runs later. */
     draft: () => state.current.draft,
     /** The last text of each field that was sent (a field left as it is does not save again). */

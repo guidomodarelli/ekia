@@ -5,9 +5,10 @@
  * (`useStoryEditor`): the texts when the person leaves the box, the menus and files at once. When Reloop does not take
  * a save, what was written stays and a line offers «Guardar de nuevo».
  */
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
+import { useConfirm } from "../../../ui/confirm-dialog.tsx";
 import { ChoiceMenu } from "../../../ui/choice-menu.tsx";
 import { AutoGrowTextarea } from "../../../ui/fields.tsx";
 import { Notice } from "../../../ui/notice.tsx";
@@ -33,7 +34,7 @@ import type { ScriptSummary } from "../../api/queries/scripts.ts";
 import { reasonForPerson } from "../../components/api-error-notice.tsx";
 import { copyText } from "../../lib/share.ts";
 import { plainTextOf } from "../preproduction/script-text.ts";
-import { Link } from "@tanstack/react-router";
+import { Link, useBlocker } from "@tanstack/react-router";
 import { StoryFeedback } from "./story-feedback.tsx";
 import { StoryFrameEditor, type FrameTextField } from "./story-frame-editor.tsx";
 import {
@@ -49,6 +50,12 @@ import {
 import { useStoryEditor } from "./use-story-editor.ts";
 
 const UNDO_FRAME_NOTICE = "Borraste la pantalla.";
+const UNSAVED_QUESTION = {
+  title: "Esto todavía no se guardó",
+  description: "Reloop no tomó lo que escribiste. Si salís ahora, se pierde.",
+  confirmLabel: "Salir sin guardar",
+  cancelLabel: "Seguir editando",
+} as const;
 const NOT_CHOSEN = { value: "", label: "Sin elegir" } as const;
 const PURPOSE_GROUPS = [
   { heading: "Grupo", options: Object.entries(STORY_PURPOSES).map(([value, label]) => ({ value, label })) },
@@ -93,6 +100,7 @@ export function StoryEditor({
   const api = useApi();
   const sectionRef = useRef<HTMLElement | null>(null);
   const editor = useStoryEditor({ story, send, fetchCurrent, onStory, sectionRef });
+  const confirm = useConfirm();
   const { title, why, status, purpose, kind, frames, feedback } = editor.shown;
   const kindOptions = kindsOfGroup(purpose);
   const [nextVisual, setNextVisual] = useState("");
@@ -102,6 +110,7 @@ export function StoryEditor({
   const pickCount = useRef(0);
   const [deletingNow, setDeletingNow] = useState(false);
   const deleting = useRef(false);
+  const leaving = useRef(false);
   const headingId = useId();
   const mounted = useRef(true);
   useEffect(() => {
@@ -109,6 +118,36 @@ export function StoryEditor({
     return () => {
       mounted.current = false;
     };
+  }, []);
+
+  /**
+   * Waits for the saves that are going and says whether the person can leave: with nothing unsaved, yes; otherwise they
+   * are asked, and what they wrote stays on screen unless they choose to leave without saving.
+   */
+  async function canLeave(): Promise<boolean> {
+    await editor.settled();
+    if (!editor.hasUnsavedWork()) return true;
+    return confirm(UNSAVED_QUESTION);
+  }
+  async function goBack(): Promise<void> {
+    if (leaving.current) return;
+    leaving.current = true;
+    const allowed = await canLeave();
+    leaving.current = false;
+    if (allowed && mounted.current) onBack();
+  }
+  // another page of the app (the sidebar, the browser's back) asks the same way
+  useBlocker({ shouldBlockFn: async () => !(await canLeave()), enableBeforeUnload: false });
+  // closing or reloading the tab: the browser asks first while something would be lost
+  const warnBeforeClosing = useEffectEvent((event: BeforeUnloadEvent) => {
+    if (!editor.hasUnsavedWork()) return;
+    event.preventDefault();
+    event.returnValue = "";
+  });
+  useEffect(() => {
+    const listener = (event: BeforeUnloadEvent) => warnBeforeClosing(event);
+    window.addEventListener("beforeunload", listener);
+    return () => window.removeEventListener("beforeunload", listener);
   }, []);
 
   function leaveTitle(text: string): void {
@@ -214,7 +253,7 @@ export function StoryEditor({
   const showFeedback = status === "published" || status === "discarded";
   return (
     <section ref={sectionRef} aria-label={title} aria-describedby={headingId} className="py-2">
-      <Button variant="ghost" size="sm" onClick={onBack} className="-ml-2">
+      <Button variant="ghost" size="sm" onClick={() => void goBack()} className="-ml-2">
         <ArrowLeft aria-hidden />
         Todas las historias
       </Button>
