@@ -4,6 +4,7 @@
  * with its comment, verdict, status (locked while Claude has the video), skill and comments drawer; the scripts with
  * «Leer mientras grabo»; and the sign-in when there is no session.
  */
+import { isLayerOpen } from "../../web/src/app/routes/lite/lite-ui.tsx";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -528,11 +529,18 @@ describe("Reloop Lite", () => {
     };
     mountAt(`/lite/g/${SCRIPT_ID}`, reloop.baseUrl);
 
-    const plan = await screen.findByRole("region", { name: "Para grabar" });
+    // the script comes first: the rest opens from its buttons, in a sheet
+    fireEvent.click(await screen.findByRole("button", { name: "Para grabar" }));
+    const plan = await screen.findByRole("dialog", { name: "Para grabar" });
     expect(within(plan).getByText(/Abre con la promesa/)).toBeTruthy();
     expect(within(plan).getByText("Camisa lisa")).toBeTruthy();
     expect(within(plan).getByText("Primero el cierre")).toBeTruthy();
-    const resources = screen.getByRole("region", { name: "Recursos para compartir" });
+    expect(isLayerOpen(), "ERROR: con la hoja abierta, tirar para abajo actualizaría el guion de atrás.").toBe(true);
+    fireEvent.keyDown(plan, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryByText("Camisa lisa")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Para compartir" }));
+    const resources = await screen.findByRole("dialog", { name: "Para compartir" });
     expect(within(resources).getByText("GUIA")).toBeTruthy();
     expect(within(resources).getByRole("link", { name: "Descargar" }).getAttribute("href")).toBe(
       `/api/preproduction/scripts/${SCRIPT_ID}/files/${fileId}?download=1`,
@@ -543,11 +551,22 @@ describe("Reloop Lite", () => {
     await waitFor(() => expect(copiedTexts).toContain("Acá está la guía."));
   });
 
-  it("opens a script saved before «Para grabar» without those sections", async () => {
+  it("says on the button that the promised resource is missing, and why inside", async () => {
+    routes[`GET /api/preproduction/scripts/${SCRIPT_ID}`] = {
+      status: 200,
+      body: { ...SCRIPT, pedido: { tipo: "comenta", palabra: "GUIA", que: "la guía en PDF" } },
+    };
+    mountAt(`/lite/g/${SCRIPT_ID}`, reloop.baseUrl);
+    fireEvent.click(await screen.findByRole("button", { name: /^Para compartir\s*Falta$/ }));
+    const resources = await screen.findByRole("dialog", { name: "Para compartir" });
+    expect(within(resources).getByText(/Falta hacer el recurso antes de publicar/)).toBeTruthy();
+  });
+
+  it("opens a script saved before «Para grabar» without those buttons", async () => {
     mountAt(`/lite/g/${SCRIPT_ID}`, reloop.baseUrl);
     await screen.findByRole("button", { name: "Leer mientras grabo" });
-    expect(screen.queryByRole("region", { name: "Para grabar" })).toBeNull();
-    expect(screen.queryByRole("region", { name: "Recursos para compartir" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Para grabar/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Para compartir/ })).toBeNull();
   });
 
   it("reads the script while recording, in big type, and closes with Listo", async () => {

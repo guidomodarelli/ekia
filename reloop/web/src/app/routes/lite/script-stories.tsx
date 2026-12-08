@@ -1,47 +1,37 @@
 /**
- * «Historias para publicar» on a script's phone page: the stories that go with it (the stories whose `scriptId` is the
- * script's), each a link to publish it. Without stories the part does not show, as «Para grabar» does not: a script that
- * has none opens as it always did. While the list loads there is nothing to say; a list that did not load says so with a
- * retry, because leaving it out would look like having none.
+ * The stories that go with a script on the phone (the ones whose `scriptId` is the script's), inside their sheet
+ * (`script-extras.tsx`): each a link to publish it. A list that did not load says so here with a retry, never on the
+ * script: the stories are a complement.
  */
-import { useQuery } from "@tanstack/react-query";
+import type { UseQueryResult } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
+import { Skeleton } from "../../../ui/skeleton.tsx";
 import { StatusBadge } from "../../../ui/status.tsx";
-import { useApi } from "../../api/api-context.tsx";
-import { storiesOfScriptQuery } from "../../api/queries/stories.ts";
+import type { Story } from "../../api/queries/stories.ts";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
 import { STORY_STATUS_TONES, storyStatusLabel } from "../stories/stories-model.ts";
 
-const SECTION_TITLE = "px-[22px] pb-1 text-[13px] font-semibold tracking-[0.04em] text-muted-foreground uppercase";
-
 /**
- * The part.
+ * The list.
  *
- * @param props the script's id.
- * @returns the stories, the error or nothing.
+ * @param props the script's stories as `script-extras.tsx` reads them (`storiesOfScriptQuery`).
+ * @returns the stories, the error or what is loading.
  */
-export function ScriptStories({ scriptId }: { scriptId: string }) {
-  const api = useApi();
-  const stories = useQuery(storiesOfScriptQuery(api, scriptId));
-  if (stories.isPending || (!stories.isError && !stories.data?.length)) return null;
+export function ScriptStories({ stories }: { stories: UseQueryResult<Story[]> }) {
+  if (stories.isPending) return <Skeleton className="h-14 w-full" />;
   return (
-    <section aria-labelledby="lite-script-stories" className="mb-5">
-      <h3 id="lite-script-stories" className={SECTION_TITLE}>
-        Historias para publicar
-      </h3>
+    <div className="grid gap-3">
       {/* a refresh that fails keeps the stories that were on screen, with the error above them */}
       {stories.isError ? (
-        <div className="px-4 pb-3">
-          <ApiErrorNotice
-            title="No se pudieron traer las historias del guion."
-            error={stories.error}
-            onRetry={() => void stories.refetch()}
-          />
-        </div>
+        <ApiErrorNotice
+          title="No se pudieron traer las historias del guion."
+          error={stories.error}
+          onRetry={() => void stories.refetch()}
+        />
       ) : null}
       {stories.data?.length ? (
-        <div className="mx-4 border-y">
+        <div className="border-y">
           {stories.data.map((story) => (
             <Link
               key={story.id}
@@ -67,6 +57,6 @@ export function ScriptStories({ scriptId }: { scriptId: string }) {
           ))}
         </div>
       ) : null}
-    </section>
+    </div>
   );
 }
