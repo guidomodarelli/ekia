@@ -1593,6 +1593,100 @@ class ReloopPhoneDoorTests(unittest.TestCase):
         status, _, page = self.through_door("GET", f"/lite/g/{script_id}", cookie=cookie)
         self.assertEqual(status, 200, page[:300])
 
+    def test_a_story_claude_saves_for_a_script_is_published_from_the_phone_and_claude_reads_how_it_went(self):
+        """Historias en Lite (08/12/2026): `stories.py save` puts a story with a `scriptId`, the phone reads it through the
+        door (its page, the stories of the script, the photo by bytes and by range), marks it as published with how many
+        answered and what worked, and `stories.py learnings` shows Claude what the phone wrote. The door refuses without the
+        session, and a save from the phone that starts from an old version is refused (409) without overwriting."""
+        import http.client
+        script_id = "20261208-130000"
+        status, created = self.server.request("PUT", f"/api/preproduction/scripts/{script_id}", {
+            "titulo": "Guion con historias", "ganchos": [{"dice": "Mirá esto"}], "partes": [{"texto": "Una línea"}]})
+        self.assertEqual(status, 200, created)
+        story = {"title": "Detrás del guion", "purpose": "brand", "kind": "behind_scenes", "scriptId": script_id,
+                 "frames": [{"visual": "el escritorio", "text": "Arrancamos"},
+                            {"text": "¿Cuál te gusta?", "sticker": {"type": "poll", "prompt": "Elegí", "options": ["Este", "Aquel"]}}]}
+        story_file = os.path.join(self.workspace, "historia-celu.json")
+        with open(story_file, "w", encoding="utf-8") as file:
+            json.dump(story, file, ensure_ascii=False)
+        saved = run_stories(self, "save", story_file)
+        self.assertEqual(saved.returncode, 0, saved.stdout + saved.stderr)
+        _, listed = self.server.request("GET", f"/api/stories?scriptId={script_id}")
+        stored = listed["stories"][0]
+        png = b"\x89PNG\r\n\x1a\n" + bytes(range(64))
+        upload = urllib.request.Request(f"http://127.0.0.1:{self.server.port}/api/stories/{stored['id']}/files?name=foto.png",
+                                        data=png, method="POST", headers={"content-type": "application/octet-stream"})
+        with urllib.request.urlopen(upload, timeout=30) as response:
+            media = json.loads(response.read())
+        status, attached = self.server.request("PATCH", f"/api/stories/{stored['id']}", {
+            "frames": [dict(stored["frames"][0], media=media), stored["frames"][1]], "baseUpdatedAt": stored["updatedAt"]})
+        self.assertEqual(status, 200, attached)
+
+        _, headers, _ = self.through_door("POST", "/phone", {"code": self.gate.conf["code"]})
+        cookie = headers["set-cookie"].split(";", 1)[0]
+
+        def raw_through_door(method, path, body=None, extra_headers=None, with_cookie=True):
+            connection = http.client.HTTPConnection("127.0.0.1", self.gate_port, timeout=30)
+            request_headers = dict(extra_headers or {})
+            if with_cookie:
+                request_headers["cookie"] = cookie
+            if body is not None:
+                request_headers["content-type"] = "application/json"
+            connection.request(method, path, body=None if body is None else json.dumps(body), headers=request_headers)
+            response = connection.getresponse()
+            answer = (response.status, {k.lower(): v for k, v in response.getheaders()}, response.read())
+            connection.close()
+            return answer
+
+        for page in ("/lite/historias", f"/lite/h/{stored['id']}", f"/lite/g/{script_id}"):
+            status, _, body = raw_through_door("GET", page)
+            self.assertEqual(status, 200, f"ERROR: la puerta del celu no sirve {page}. POR QUÉ: Lite publica las historias desde "
+                            "ahí. CÓMO: agregá la ruta a reloop/web/public/app-routes.json y a web/src/app/routes/lite/lite-routes.tsx.")
+            self.assertIn(b'src="/reloop-app/reloop-app.js"', body)
+
+        status, _, body = raw_through_door("GET", f"/api/stories?scriptId={script_id}")
+        phone_list = json.loads(body)["stories"]
+        self.assertEqual([one["id"] for one in phone_list], [stored["id"]],
+                         "ERROR: el celu no lee las historias del guion por la puerta. CÓMO: GET /api/stories?scriptId= en "
+                         "reloop/web/src/server/routes/stories.ts.")
+        file_path = f"/api/stories/{stored['id']}/files/{media['id']}"
+        status, seen, body = raw_through_door("GET", file_path)
+        self.assertEqual((status, body, seen.get("content-type")), (200, png, "image/png"),
+                         "ERROR: el celu no puede bajar la foto de la historia con solo su cookie. POR QUÉ: «Compartir» y "
+                         "«Guardar» la leen de ahí. CÓMO: forward() en tools/phone.py y story-files.ts.")
+        status, seen, body = raw_through_door("GET", file_path, extra_headers={"range": "bytes=0-7"})
+        self.assertEqual((status, body), (206, png[:8]), "ERROR: la puerta no deja pasar el Range de un archivo de historia. "
+                         "POR QUÉ: un video se ve y se mueve por rangos. CÓMO: forward() en tools/phone.py.")
+        status, seen, body = raw_through_door("GET", file_path + "?download=1")
+        self.assertIn("attachment", seen.get("content-disposition", ""))
+        self.assertEqual(status, 200)
+
+        status, _, _ = raw_through_door("GET", file_path, with_cookie=False)
+        self.assertEqual(status, 401, "ERROR: la puerta del celu dejó bajar un archivo de historia sin la cookie. POR QUÉ: "
+                                      "cualquiera en la wifi lo vería. CÓMO: handle_request en tools/phone.py.")
+        status, _, _ = raw_through_door("PATCH", f"/api/stories/{stored['id']}", {"status": "published", "baseUpdatedAt": "x"}, with_cookie=False)
+        self.assertEqual(status, 401, "ERROR: la puerta del celu dejó guardar una historia sin la cookie.")
+
+        status, _, body = raw_through_door("PATCH", f"/api/stories/{stored['id']}", {"status": "published", "baseUpdatedAt": "2020-01-01T00:00:00.000Z"})
+        self.assertEqual(status, 409, "ERROR: el celu pudo guardar sobre una versión vieja de la historia. POR QUÉ: pisaría lo que "
+                                      "Claude o la compu cambiaron. CÓMO: el chequeo de baseUpdatedAt en storage/stories.ts.")
+        _, untouched = self.server.request("GET", f"/api/stories/{stored['id']}")
+        self.assertEqual(untouched["status"], "idea")
+
+        status, _, body = raw_through_door("PATCH", f"/api/stories/{stored['id']}", {"status": "published", "baseUpdatedAt": attached["updatedAt"]})
+        self.assertEqual(status, 200, body)
+        published = json.loads(body)
+        self.assertTrue(published["publishedAt"])
+        status, _, body = raw_through_door("PATCH", f"/api/stories/{stored['id']}", {
+            "feedback": {"replies": 9, "note": "La encuesta anduvo, el link no"}, "baseUpdatedAt": published["updatedAt"]})
+        self.assertEqual(status, 200, body)
+
+        learned = run_stories(self, "learnings")
+        self.assertEqual(learned.returncode, 0, learned.stdout + learned.stderr)
+        for expected in ("Detrás del guion", "Publicada", "Respuestas: 9", "La encuesta anduvo, el link no"):
+            self.assertIn(expected, learned.stdout, "ERROR: learnings no muestra lo que se anotó desde el celu. POR QUÉ: Claude lo lee "
+                          "antes de proponer otras historias. CÓMO: learning_lines en tools/stories.py.")
+
     def test_a_session_cookie_with_another_token_goes_back_to_the_code(self):
         status, headers, _ = self.through_door("GET", "/lite", cookie=f"{self.phone.COOKIE_NAME}=otra-cosa")
         self.assertEqual((status, headers.get("location")), (302, "/phone"), "ERROR: la puerta del celu dejó pasar una cookie "

@@ -5,21 +5,26 @@
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { FileText, SquarePlay } from "lucide-react";
+import { FileText, Smartphone, SquarePlay } from "lucide-react";
 import { useState } from "react";
 import { cn } from "cn";
 import { Button } from "../../../ui/button.tsx";
 import { useApi } from "../../api/api-context.tsx";
+import { storiesKeys } from "../../api/queries/stories.ts";
 import { BOTTOM_SAFE_AREA } from "./lite-classes.ts";
 import { fileSizeText } from "../../lib/file-size.ts";
 import { liteKeys, videosQuery } from "./lite-queries.ts";
 import { isLayerOpen, useLiteUi } from "./lite-ui.tsx";
 import { PullToRefresh } from "./pull-to-refresh.tsx";
 import { ScriptPanel } from "./script-panel.tsx";
+import { StoriesPanel } from "./stories-panel.tsx";
 import { VideoPanel } from "./video-panel.tsx";
 
 /** Which tab is open. */
-export type HomeTab = "review" | "scripts";
+export type HomeTab = "review" | "scripts" | "stories";
+
+/** The big title of each tab. */
+const TAB_TITLES: Record<HomeTab, string> = { review: "Revisar", scripts: "Guiones", stories: "Historias" };
 
 /** The bars fixed at the bottom (the tabs, or the selection), translucent like the iPhone's. */
 const BOTTOM_BAR =
@@ -57,8 +62,8 @@ export function HomePage({ tab }: { tab: HomeTab }) {
   const selectedVideos = videos.isSuccess ? videos.data.filter((video) => selected.includes(video.vid)) : [];
   const selectedBytes = selectedVideos.reduce((sum, video) => sum + (video.size || 0), 0);
 
-  const refresh = (): Promise<unknown> =>
-    queryClient.refetchQueries({ queryKey: tab === "review" ? liteKeys.videos : liteKeys.scripts });
+  const refreshedKey = { review: liteKeys.videos, scripts: liteKeys.scripts, stories: storiesKeys.list }[tab];
+  const refresh = (): Promise<unknown> => queryClient.refetchQueries({ queryKey: refreshedKey });
 
   return (
     <section
@@ -69,7 +74,7 @@ export function HomePage({ tab }: { tab: HomeTab }) {
         <header className="flex items-end gap-2.5 px-4 pt-2.5 pb-3">
           <img src="/icon.svg" alt="" className="mb-1.5 size-8 rounded-[9px]" />
           <h1 className="min-w-0 flex-1 font-serif text-[40px] leading-none [overflow-wrap:anywhere]">
-            {tab === "review" ? "Revisar" : "Guiones"}
+            {TAB_TITLES[tab]}
           </h1>
           {tab === "review" ? (
             <Button
@@ -88,8 +93,10 @@ export function HomePage({ tab }: { tab: HomeTab }) {
             onToggle={toggleSelected}
             onStartSelecting={startSelecting}
           />
-        ) : (
+        ) : tab === "scripts" ? (
           <ScriptPanel />
+        ) : (
+          <StoriesPanel />
         )}
       </PullToRefresh>
       {selecting ? (
@@ -127,6 +134,10 @@ export function HomePage({ tab }: { tab: HomeTab }) {
           <Link to="/lite/guiones" className={TAB}>
             <FileText strokeWidth={1.8} aria-hidden="true" />
             Guiones
+          </Link>
+          <Link to="/lite/historias" className={TAB}>
+            <Smartphone strokeWidth={1.8} aria-hidden="true" />
+            Historias
           </Link>
         </nav>
       )}

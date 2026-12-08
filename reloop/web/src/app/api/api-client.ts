@@ -66,6 +66,8 @@ type AnswerOf<Call> = Call extends Promise<ClientResponse<infer Data, number, "j
 
 /** The app's client: the typed routes, and `call` to get each answer (or an {@link ApiError}). */
 export interface ApiClient {
+  /** Where Reloop is (empty: the page's own origin). For what is not an API call, like reading a file with `fetch`. */
+  baseUrl: string;
   rpc: ReloopRpc;
   /** The answer of a call made with `rpc`, parsed; any failure is an {@link ApiError}. */
   call<Call extends SentCall>(request: Call): Promise<AnswerOf<Call>>;
@@ -183,6 +185,7 @@ export function createApiClient({ baseUrl = "" }: ApiClientOptions = {}): ApiCli
     headers: () => ({ authorization: `Bearer ${readToken()}` }),
   });
   return {
+    baseUrl,
     rpc,
     call: async (request) => (await (await request).json()) as never,
   };

@@ -10,6 +10,7 @@
  */
 import { useEffect, useEffectEvent, useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Lightbulb, Plus, Smartphone } from "lucide-react";
 import { Button } from "../../../ui/button.tsx";
 import { EmptyState } from "../../../ui/empty-state.tsx";
@@ -22,14 +23,16 @@ import { storiesKeys, storiesListQuery, storyQuery, type Story, type StoryChange
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
 import { copyText } from "../../lib/share.ts";
+import { putStoryInCaches } from "./story-cache.ts";
 import { StoryEditor } from "./story-editor.tsx";
 import { StoryRequestBox, type StoriesAsk } from "./story-request-box.tsx";
 import { StoryRow } from "./story-row.tsx";
 import {
+  NEW_STORY_FIRST_SCREEN,
+  NEW_STORY_TITLE,
   STORY_FILTERS,
   WEEK_GUIDE,
   countsByFilter,
-  mergeStories,
   newFrame,
   newFrameId,
   storiesInGroups,
@@ -48,8 +51,6 @@ const COPIED_FOR_CLAUDE = "Copiado: pegalo en el chat de Claude. Las historias a
 const COPY_REFUSED = "No se pudo copiar el pedido: el navegador no dejó usar el portapapeles. Probá de nuevo.";
 const NOTICE_MS = 5000;
 const DELETED_NOTICE = "Borraste la historia. Se elimina del todo en 7 días.";
-const NEW_STORY_TITLE = "Historia nueva";
-const NEW_STORY_FIRST_SCREEN = "Qué se ve en la primera pantalla";
 
 /**
  * The page.
@@ -61,7 +62,13 @@ export function StoriesPage() {
   const queryClient = useQueryClient();
   const [requestedAt, setRequestedAt] = useState(0);
   const [filter, setFilter] = useState<StoryFilter>("pending");
-  const [openId, setOpenId] = useState<string | null>(null);
+  const navigate = useNavigate();
+  // the address says which story is open: opening one puts it there, going back takes it out, and the browser's back,
+  // a link and a reload all see the same thing
+  const openId = useSearch({ from: "/stories", select: (search) => search.open ?? null });
+  const openStory = (id: string) => void navigate({ to: "/stories", search: { open: id } });
+  const closeStory = (options: { replace?: boolean; ignoreBlocker?: boolean } = {}) =>
+    void navigate({ to: "/stories", search: {}, ...options });
   const waiting = requestedAt > 0;
   const list = useQuery({
     ...storiesListQuery(api),
@@ -119,7 +126,7 @@ export function StoriesPage() {
 
   /** A story came from Reloop: the list takes it unless it already has a newer one. */
   function takeStory(saved: Story): void {
-    queryClient.setQueryData<Story[]>(storiesKeys.list, (current) => mergeStories(current ?? [], saved));
+    putStoryInCaches(queryClient, saved);
   }
 
   async function ask(input: StoriesAsk): Promise<boolean> {
@@ -137,7 +144,7 @@ export function StoriesPage() {
       const created = await create.mutateAsync();
       queryClient.setQueryData<Story[]>(storiesKeys.list, (current) => [created, ...(current ?? [])]);
       setFilter("pending");
-      setOpenId(created.id);
+      openStory(created.id);
     } catch (createError) {
       console.error("StoriesPage:createStory no se pudo crear la historia", createError);
       notify.error(`No se pudo crear la historia: ${reasonForPerson(createError)}`);
@@ -149,7 +156,8 @@ export function StoriesPage() {
     try {
       await remove.mutateAsync(target.id);
       deleted = true;
-      setOpenId(null);
+      // the story is gone: there is nothing left to lose, so leaving does not ask about what was half written
+      closeStory({ replace: true, ignoreBlocker: true });
     } catch (deleteError) {
       notify.error(`No se pudo borrar la historia: ${reasonForPerson(deleteError)}`);
     }
@@ -200,7 +208,7 @@ export function StoriesPage() {
               send={(id, changes) => save.mutateAsync({ id, changes })}
               fetchCurrent={(id) => queryClient.fetchQuery({ ...storyQuery(api, id), staleTime: 0 })}
               onStory={takeStory}
-              onBack={() => setOpenId(null)}
+              onBack={() => closeStory()}
               onDelete={() => deleteStory(open)}
             />
           </>
@@ -281,7 +289,7 @@ export function StoriesPage() {
                       online={online}
                       scriptOf={scriptOf}
                       scriptMissing={scriptMissing}
-                      onOpen={setOpenId}
+                      onOpen={openStory}
                       onAskIdeas={(purpose) => void ask({ topic: "", purpose })}
                     />
                   ))}

@@ -8,6 +8,7 @@ import { Play } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "../../../ui/button.tsx";
 import { useApi } from "../../api/api-context.tsx";
+import { storiesKeys } from "../../api/queries/stories.ts";
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
 import { closingTexts, intentLabel, requestLabel, shapeLabel } from "../preproduction/script-intent-model.ts";
 import { BackButton } from "./back-button.tsx";
@@ -17,6 +18,7 @@ import { liteKeys, scriptQuery, scriptsQuery, type Script, type ScriptsAnswer } 
 import { isLayerOpen, useLiteUi } from "./lite-ui.tsx";
 import { LoadingMascot } from "./loading-mascot.tsx";
 import { RecordingNotes } from "./recording-notes.tsx";
+import { ScriptStories } from "./script-stories.tsx";
 import { PullToRefresh } from "./pull-to-refresh.tsx";
 import { markScriptSeen, speakingRateOf } from "./script-panel.tsx";
 import { Teleprompter, type TeleprompterText } from "./teleprompter.tsx";
@@ -124,7 +126,12 @@ export function ScriptPage({ id }: { id: string }) {
         <h1 className={TOP_BAR_TITLE}>{script.isSuccess ? scriptPlainText(script.data.titulo) : ""}</h1>
       </header>
       <PullToRefresh
-        onRefresh={() => queryClient.refetchQueries({ queryKey: liteKeys.script(id) })}
+        onRefresh={() =>
+          Promise.all([
+            queryClient.refetchQueries({ queryKey: liteKeys.script(id) }),
+            queryClient.refetchQueries({ queryKey: storiesKeys.ofScript(id) }),
+          ])
+        }
         enabled={() => !isLayerOpen()}
       >
         {script.isPending ? (
@@ -200,6 +207,7 @@ function ScriptBody({ script, rate }: { script: Script; rate: number }) {
         </div>
       ) : null}
       {closing ? <Hook label={closingTexts(script.pedido?.tipo).name} text={closing} /> : null}
+      <ScriptStories scriptId={script.id} />
     </div>
   );
 }

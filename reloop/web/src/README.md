@@ -180,8 +180,21 @@ Convenciones:
   `lib/use-versioned-editor.ts` (el mismo de Series: cola por documento, `baseUpdatedAt`, 409) en modo `keep`: si Reloop no
   toma un guardado, lo escrito se queda en pantalla, un aviso dice que no se guardó y «Guardar de nuevo» lo reenvía. Un
   sticker incompleto no se manda hasta que lo esté (`stickerGap`); los archivos se revisan antes de subir
-  (`refusalOfStoryFile`: foto hasta 20 MB, video hasta 100 MB). La consulta `storiesOfScriptQuery` (`?scriptId=`) y
-  `StoryFrameEditor` quedan para mostrar las historias de un guion. Borrar manda la historia a la papelera 7 días
+  (`refusalOfStoryFile`: foto hasta 20 MB, video hasta 100 MB). `/stories?open=<id>` abre esa historia (de ahí sale el
+  link «Abrir y editar» de un guion y de Lite). **En un guion** (`preproduction/script-stories-section.tsx`, «Historias
+  para acompañarlo», debajo de «Recursos para compartir»): `storiesOfScriptQuery` (`?scriptId=`) trae las historias con
+  ese `scriptId` (el guion no guarda nada), cada una con grupo, tipo, estado y sus pantallas de lectura
+  (`stories/story-frame-view.tsx`: qué se ve, texto con «Copiar texto», sticker y archivo; `story-media.tsx` es la vista
+  del archivo que comparten el editor y las otras pantallas), «Crear una historia para este guion» (POST ya vinculada) y
+  «Pedirle historias a Claude» (`storiesRequest` con `script`). Cargando, error con «Probar de nuevo» y vacío son tres
+  cosas distintas. `story-cache.ts` deja una historia guardada en la lista, la de su guion y la suya. **En Lite**
+  (`routes/lite/`): pestaña «Historias» (`stories-panel.tsx`, las que están por publicar, `/lite/historias`), las del
+  guion en `/lite/g/<id>` (`script-stories.tsx`, solo si hay o si la lista falló) y cada historia en `/lite/h/<id>`
+  (`story-page.tsx`: pantallas con foto o video, «Copiar texto», `story-file-actions.tsx` con «Guardar» y «Compartir»,
+  este último solo si el navegador tiene hoja de compartir con archivos (`canShareStoryFile`) y en dos toques: el
+  primero trae el archivo, el segundo abre la hoja; «Marcar como publicada» y, ya publicada, cuántos respondieron y qué
+  anduvo, con el mismo editor versionado que la página: un guardado que falla deja lo escrito y ofrece «Guardar de nuevo»).
+  Las pantallas no se editan en el celu. Borrar manda la historia a la papelera 7 días
   («Deshacer»); sus archivos se borran al vaciarla.
 - **Ideas** (`routes/ideas/`): un solo cuadro (`new-idea-box.tsx`) para escribir o dictar (⌃ Control en la compu, el
   micrófono en el celu); se guarda crudo (`raw`, sin título, `organizedAt` null) y lo ordena Claude atento con
@@ -210,7 +223,7 @@ Convenciones:
   marcas llegan al archivo de la compu con `tools/reloop.py pauses sync`.
 - **Confirmar**: `const confirm = useConfirm(); if (!(await confirm({ title, confirmLabel }))) return;`.
 - **Avisos**: `notify.info("Fijado arriba")`, `notify.undoable("Video en la papelera", deshacer)`, `notify.error(…)`.
-- **Varias URLs, un marco**: una página con subrutas (Lite: `/lite`, `/lite/guiones`, `/lite/v/$id`, `/lite/g/$id`) las
+- **Varias URLs, un marco**: una página con subrutas (Lite: `/lite`, `/lite/guiones`, `/lite/historias`, `/lite/v/$id`, `/lite/g/$id`, `/lite/h/$id`) las
   cuelga de una ruta sin `path` (`createRoute({ id: "lite", component: LiteShell })`). Cada URL va en
   `app-routes.json`; la ruta sin `path` no.
 - **Tests**: `reloop/tests/app/*.test.tsx` con React Testing Library en jsdom, contra `startFakeReloop` (un servidor HTTP
