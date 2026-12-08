@@ -337,18 +337,34 @@ describe("the series page", () => {
       });
       fireEvent.change(next, { target: { value: "«Es complicado»" } });
       fireEvent.keyDown(next, { key: "Enter" });
-      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
+      await waitFor(() =>
+        expect(
+          patchesOf(reloop),
+          "ERROR: el guardado de la serie no salió. POR QUÉ: sin él no hay nada que esperar y el test no prueba el cruce. CÓMO: revisá el alta o la corrección en web/src/app/routes/series/series-section.tsx y use-series-editor.ts.",
+        ).toHaveLength(1),
+      );
       const added = episodeRows("Objeciones de los clientes")[3]!;
       await user.click(within(added).getByRole("link", { name: "Crear guion" }));
 
       // nothing moves while the save is going
       await new Promise((wait) => setTimeout(wait, 150));
-      expect(screen.queryByRole("textbox", { name: "Tu idea" })).toBeNull();
+      expect(
+        screen.queryByRole("textbox", { name: "Tu idea" }),
+        "ERROR: «Crear guion» abrió Guiones antes de que terminara el guardado de la serie. POR QUÉ: Guiones lee la lista de Reloop y todavía no tiene el cambio. CÓMO: createScript (web/src/app/routes/series/series-section.tsx) tiene que esperar editor.settled() antes de navegar.",
+      ).toBeNull();
       release();
 
       const idea = (await screen.findByRole("textbox", { name: "Tu idea" })) as HTMLTextAreaElement;
-      await waitFor(() => expect(idea.value).toContain("«Es complicado»"));
-      expect(screen.queryByText(/Ese episodio ya no está en Series/)).toBeNull();
+      await waitFor(() =>
+        expect(
+          idea.value,
+          "ERROR: Guiones importó el episodio de una lista vieja (no está, o trae el tema anterior). POR QUÉ: la persona escribe el guion de un tema que ya no es el suyo. CÓMO: el efecto de ?episode en web/src/app/routes/preproduction/preproduction-page.tsx tiene que pedir la lista con fetchQuery y staleTime 0, no usar la del caché.",
+        ).toContain("«Es complicado»"),
+      );
+      expect(
+        screen.queryByText(/Ese episodio ya no está en Series/),
+        "ERROR: Guiones importó el episodio de una lista vieja (no está, o trae el tema anterior). POR QUÉ: la persona escribe el guion de un tema que ya no es el suyo. CÓMO: el efecto de ?episode en web/src/app/routes/preproduction/preproduction-page.tsx tiene que pedir la lista con fetchQuery y staleTime 0, no usar la del caché.",
+      ).toBeNull();
     });
 
     it("imports the topic as it was corrected, not the one the list had", async () => {
@@ -362,13 +378,26 @@ describe("the series page", () => {
       const topic = within(row).getByRole("textbox", { name: /^Tema del episodio/ });
       fireEvent.change(topic, { target: { value: "«Es carísimo»" } });
       fireEvent.blur(topic);
-      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
+      await waitFor(() =>
+        expect(
+          patchesOf(reloop),
+          "ERROR: el guardado de la serie no salió. POR QUÉ: sin él no hay nada que esperar y el test no prueba el cruce. CÓMO: revisá el alta o la corrección en web/src/app/routes/series/series-section.tsx y use-series-editor.ts.",
+        ).toHaveLength(1),
+      );
       await user.click(within(row).getByRole("link", { name: "Crear guion" }));
       release();
 
       const idea = (await screen.findByRole("textbox", { name: "Tu idea" })) as HTMLTextAreaElement;
-      await waitFor(() => expect(idea.value).toContain("«Es carísimo»"));
-      expect(idea.value).not.toContain("«Es caro»");
+      await waitFor(() =>
+        expect(
+          idea.value,
+          "ERROR: Guiones importó el episodio de una lista vieja (no está, o trae el tema anterior). POR QUÉ: la persona escribe el guion de un tema que ya no es el suyo. CÓMO: el efecto de ?episode en web/src/app/routes/preproduction/preproduction-page.tsx tiene que pedir la lista con fetchQuery y staleTime 0, no usar la del caché.",
+        ).toContain("«Es carísimo»"),
+      );
+      expect(
+        idea.value,
+        "ERROR: Guiones importó el episodio de una lista vieja (no está, o trae el tema anterior). POR QUÉ: la persona escribe el guion de un tema que ya no es el suyo. CÓMO: el efecto de ?episode en web/src/app/routes/preproduction/preproduction-page.tsx tiene que pedir la lista con fetchQuery y staleTime 0, no usar la del caché.",
+      ).not.toContain("«Es caro»");
     });
   });
 
@@ -384,15 +413,28 @@ describe("the series page", () => {
       });
       fireEvent.change(next, { target: { value: "VALOR PROHIBIDO" } });
       fireEvent.keyDown(next, { key: "Enter" });
-      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
+      await waitFor(() =>
+        expect(
+          patchesOf(reloop),
+          "ERROR: el guardado de la serie no salió. POR QUÉ: sin él no hay nada que esperar y el test no prueba el cruce. CÓMO: revisá el alta o la corrección en web/src/app/routes/series/series-section.tsx y use-series-editor.ts.",
+        ).toHaveLength(1),
+      );
       await user.click(
         within(episodeRows("Objeciones de los clientes")[3]!).getByRole("link", { name: "Crear guion" }),
       );
       release();
 
-      expect(await screen.findByText(/No se pudo guardar: .*«topic» es obligatorio/)).toBeTruthy();
+      await waitFor(() =>
+        expect(
+          screen.queryByText(/No se pudo guardar: .*«topic» es obligatorio/),
+          "ERROR: no se ve el motivo del guardado rechazado. POR QUÉ: la persona se queda en la página sin saber qué pasó. CÓMO: el hook web/src/app/routes/series/use-series-editor.ts avisa con notify.error en showWhatReloopHas.",
+        ).toBeTruthy(),
+      );
       await new Promise((wait) => setTimeout(wait, 150));
-      expect(screen.queryByRole("textbox", { name: "Tu idea" })).toBeNull();
+      expect(
+        screen.queryByRole("textbox", { name: "Tu idea" }),
+        "ERROR: «Crear guion» abrió Guiones aunque el guardado que esperaba se rechazó. POR QUÉ: el episodio no está en Reloop y la persona no ve el motivo en el lugar donde estaba. CÓMO: createScript (web/src/app/routes/series/series-section.tsx) no navega si editor.settled() da false.",
+      ).toBeNull();
       expect(screen.getByRole("heading", { level: 1, name: "Tus series" })).toBeTruthy();
     });
   });
@@ -403,10 +445,24 @@ describe("the series page", () => {
       mountAt("/series", reloop.baseUrl);
       await screen.findByRole("region", { name: "Objeciones de los clientes" });
 
-      expect(await screen.findByText("No se pudieron traer tus guiones.")).toBeTruthy();
-      expect(screen.queryByText("Sin guion")).toBeNull();
-      expect(screen.queryByRole("link", { name: "Crear guion" })).toBeNull();
-      expect(screen.queryByText(/con guion/)).toBeNull();
+      await waitFor(() =>
+        expect(
+          screen.queryByText("No se pudieron traer tus guiones."),
+          "ERROR: la página no avisa que no pudo traer los guiones. POR QUÉ: sin aviso la persona cree que no hay guiones. CÓMO: mostrá el ApiErrorNotice de scriptList en web/src/app/routes/series/series-page.tsx.",
+        ).toBeTruthy(),
+      );
+      expect(
+        screen.queryByText("Sin guion"),
+        "ERROR: la página dice «Sin guion», ofrece «Crear guion» o cuenta guiones sin tener la lista. POR QUÉ: afirma algo falso de un episodio que sí tiene guion. CÓMO: pasá scripts=null hasta que llegue la lista (web/src/app/routes/series/series-page.tsx, series-section.tsx y episode-row.tsx).",
+      ).toBeNull();
+      expect(
+        screen.queryByRole("link", { name: "Crear guion" }),
+        "ERROR: la página dice «Sin guion», ofrece «Crear guion» o cuenta guiones sin tener la lista. POR QUÉ: afirma algo falso de un episodio que sí tiene guion. CÓMO: pasá scripts=null hasta que llegue la lista (web/src/app/routes/series/series-page.tsx, series-section.tsx y episode-row.tsx).",
+      ).toBeNull();
+      expect(
+        screen.queryByText(/con guion/),
+        "ERROR: la página dice «Sin guion», ofrece «Crear guion» o cuenta guiones sin tener la lista. POR QUÉ: afirma algo falso de un episodio que sí tiene guion. CÓMO: pasá scripts=null hasta que llegue la lista (web/src/app/routes/series/series-page.tsx, series-section.tsx y episode-row.tsx).",
+      ).toBeNull();
       // the series themselves are still there to correct
       expect(screen.getAllByRole("textbox", { name: "Título de la serie" }).length).toBeGreaterThan(0);
 
@@ -416,8 +472,16 @@ describe("the series page", () => {
         body: { guiones: scripts, ritmoPorDefecto: 2.7 },
       });
       fireEvent.click(screen.getByRole("button", { name: "Probar de nuevo" }));
-      expect(await screen.findByRole("link", { name: "Es caro" })).toBeTruthy();
-      expect(screen.queryByText("No se pudieron traer tus guiones.")).toBeNull();
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("link", { name: "Es caro" }),
+          "ERROR: «Probar de nuevo» o la carga no trajo los guiones a la fila. POR QUÉ: la persona no puede recuperarse de la falla. CÓMO: onRetry de scriptList en web/src/app/routes/series/series-page.tsx.",
+        ).toBeTruthy(),
+      );
+      expect(
+        screen.queryByText("No se pudieron traer tus guiones."),
+        "ERROR: «Probar de nuevo» o la carga no trajo los guiones a la fila. POR QUÉ: la persona no puede recuperarse de la falla. CÓMO: onRetry de scriptList en web/src/app/routes/series/series-page.tsx.",
+      ).toBeNull();
     });
 
     it("does not say «Sin guion» while the scripts are still loading", async () => {
@@ -428,10 +492,21 @@ describe("the series page", () => {
       };
       mountAt("/series", reloop.baseUrl);
       await screen.findByRole("region", { name: "Objeciones de los clientes" });
-      expect(screen.queryByText("Sin guion")).toBeNull();
-      expect(screen.queryByRole("link", { name: "Crear guion" })).toBeNull();
+      expect(
+        screen.queryByText("Sin guion"),
+        "ERROR: la página dice «Sin guion», ofrece «Crear guion» o cuenta guiones sin tener la lista. POR QUÉ: afirma algo falso de un episodio que sí tiene guion. CÓMO: pasá scripts=null hasta que llegue la lista (web/src/app/routes/series/series-page.tsx, series-section.tsx y episode-row.tsx).",
+      ).toBeNull();
+      expect(
+        screen.queryByRole("link", { name: "Crear guion" }),
+        "ERROR: la página dice «Sin guion», ofrece «Crear guion» o cuenta guiones sin tener la lista. POR QUÉ: afirma algo falso de un episodio que sí tiene guion. CÓMO: pasá scripts=null hasta que llegue la lista (web/src/app/routes/series/series-page.tsx, series-section.tsx y episode-row.tsx).",
+      ).toBeNull();
       release();
-      expect((await screen.findAllByRole("link", { name: "Crear guion" })).length).toBeGreaterThan(0);
+      await waitFor(() =>
+        expect(
+          screen.queryAllByRole("link", { name: "Crear guion" }).length,
+          "ERROR: «Probar de nuevo» o la carga no trajo los guiones a la fila. POR QUÉ: la persona no puede recuperarse de la falla. CÓMO: onRetry de scriptList en web/src/app/routes/series/series-page.tsx.",
+        ).toBeGreaterThan(0),
+      );
     });
 
     it("keeps showing the scripts it had when a refresh fails, with the notice", async () => {
@@ -443,8 +518,16 @@ describe("the series page", () => {
       await act(async () => {
         window.dispatchEvent(new Event("visibilitychange"));
       });
-      expect(await screen.findByText("No se pudieron traer tus guiones.")).toBeTruthy();
-      expect(screen.getByRole("link", { name: "Es caro" })).toBeTruthy();
+      await waitFor(() =>
+        expect(
+          screen.queryByText("No se pudieron traer tus guiones."),
+          "ERROR: la página no avisa que no pudo traer los guiones. POR QUÉ: sin aviso la persona cree que no hay guiones. CÓMO: mostrá el ApiErrorNotice de scriptList en web/src/app/routes/series/series-page.tsx.",
+        ).toBeTruthy(),
+      );
+      expect(
+        screen.queryByRole("link", { name: "Es caro" }),
+        "ERROR: un refresco fallido hizo desaparecer los guiones que ya se mostraban. POR QUÉ: la fila vuelve a ofrecer «Crear guion» para un episodio que ya tiene. CÓMO: usá scriptList.data (TanStack lo conserva) en web/src/app/routes/series/series-page.tsx.",
+      ).toBeTruthy();
     });
   });
 

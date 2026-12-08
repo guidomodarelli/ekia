@@ -664,15 +664,30 @@ describe("Guiones", () => {
       await router.navigate({ to: "/preproduction", search: { episode: EPISODE_ID } });
 
       const idea = (await screen.findByRole("textbox", { name: "Tu idea" })) as HTMLTextAreaElement;
-      await waitFor(() => expect(idea.value).toContain("«No tengo tiempo»"));
+      await waitFor(() =>
+        expect(
+          idea.value,
+          "ERROR: Guiones importó el episodio de la lista cacheada (que no lo tenía). POR QUÉ: un episodio recién sumado o corregido en Series no se importa nunca. CÓMO: el efecto de ?episode en web/src/app/routes/preproduction/preproduction-page.tsx tiene que pedir la lista con fetchQuery y staleTime 0.",
+        ).toContain("«No tengo tiempo»"),
+      );
     });
 
     it("says why when the list of series cannot be read, and takes the episode out of the address", async () => {
       routes["GET /api/series"] = { status: 500, body: { error: "Falla de prueba" } };
       const router = mountAt(`/preproduction?episode=${EPISODE_ID}`, reloop.baseUrl);
 
-      expect(await screen.findByText(/No se pudo traer el episodio de Series: .*Falla de prueba/)).toBeTruthy();
-      await waitFor(() => expect(router.state.location.search).toEqual({}));
+      await waitFor(() =>
+        expect(
+          screen.queryByText(/No se pudo traer el episodio de Series: .*Falla de prueba/),
+          "ERROR: no se ve el motivo de que la lista de series no se pudo traer. POR QUÉ: la persona toca «Crear guion» y no pasa nada. CÓMO: onEpisodeUnreadable en web/src/app/routes/preproduction/preproduction-page.tsx tiene que mostrar el aviso con setNotice.",
+        ).toBeTruthy(),
+      );
+      await waitFor(() =>
+        expect(
+          router.state.location.search,
+          "ERROR: ?episode quedó en la dirección después de la falla. POR QUÉ: recargar la página repetiría el pedido sin que la persona lo haya vuelto a tocar. CÓMO: onEpisodeUnreadable (web/src/app/routes/preproduction/preproduction-page.tsx) tiene que navegar con search vacío.",
+        ).toEqual({}),
+      );
       expect(((await screen.findByRole("textbox", { name: "Tu idea" })) as HTMLTextAreaElement).value).toBe("");
     });
 
