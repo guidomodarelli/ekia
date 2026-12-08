@@ -12,6 +12,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
+import { EASY_TO_RECORD } from "../../web/src/app/routes/preproduction/script-text.ts";
 import { closedReloopUrl, startFakeReloop, type FakeReloop, type FakeRoutes } from "./fake-reloop.ts";
 import { installFakeMicrophone } from "./fake-microphone.ts";
 
@@ -1048,8 +1049,9 @@ describe("Guiones", () => {
 
     await waitFor(() =>
       expect(copied).toEqual([
-        'Escribí otra versión de mi guion "Cómo edito un reel en 10 minutos" (30 s): otro gancho, otro orden y otros ejemplos, con la misma idea.',
-        'Escribí otro gancho para mi guion "Cómo edito un reel en 10 minutos"',
+        'Escribí otra versión de mi guion "Cómo edito un reel en 10 minutos" (30 s): otro gancho, otro orden y otros ejemplos, con la misma idea. ' +
+          EASY_TO_RECORD,
+        `Escribí otro gancho para mi guion "Cómo edito un reel en 10 minutos". ${EASY_TO_RECORD}`,
       ]),
     );
   });
