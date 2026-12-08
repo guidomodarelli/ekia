@@ -454,6 +454,36 @@ describe("the stories page", () => {
       expect((kindMenu as HTMLButtonElement).disabled).toBe(true);
     });
 
+    it("labels each field of a screen with a short visible name tied to it, also when it is filled in", async () => {
+      await openIdea();
+      const row = frameRows(TITLE)[0]!;
+      for (const [name, full] of [
+        ["Qué se ve", "Qué se ve en la pantalla 1"],
+        ["Texto", "Texto de la pantalla 1"],
+      ] as const) {
+        const label = within(row).getByText(name, { selector: "label" });
+        const field = within(row).getByLabelText(full);
+        expect(label.getAttribute("for")).toBe(field.id);
+        expect(label.className).not.toContain("sr-only");
+      }
+    });
+
+    it("lets the sticker question, its options and the next screen grow with their text instead of cutting it", async () => {
+      const user = await openIdea();
+      const row = frameRows(TITLE)[1]!;
+      for (const field of [
+        within(row).getByLabelText("Pregunta de la encuesta de la pantalla 2"),
+        within(row).getByLabelText("Opción 1 de la pantalla 2"),
+        screen.getByLabelText("Qué se ve en la próxima pantalla"),
+      ])
+        expect(field.tagName).toBe("TEXTAREA");
+      // Enter ends the question like it ends a title: it does not add a line
+      const question = within(row).getByLabelText("Pregunta de la encuesta de la pantalla 2");
+      await user.click(question);
+      await user.keyboard("{Enter}");
+      expect((question as HTMLTextAreaElement).value).toBe("¿Y vos?");
+    });
+
     it("copies a screen's text as it is written", async () => {
       const user = await openIdea();
       await user.click(screen.getByRole("button", { name: "Copiar el texto de la pantalla 1" }));

@@ -9,7 +9,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { ChoiceMenu } from "../../../ui/choice-menu.tsx";
-import { AutoGrowTextarea, TextInput } from "../../../ui/fields.tsx";
+import { AutoGrowTextarea } from "../../../ui/fields.tsx";
 import { Notice } from "../../../ui/notice.tsx";
 import { SegmentedControl } from "../../../ui/tabs.tsx";
 import { notify } from "../../../ui/toaster.tsx";
@@ -322,7 +322,8 @@ export function StoryEditor({
       </ol>
       {frames.length < MAX_STORY_FRAMES ? (
         <div className="mt-3 flex items-center gap-2 pl-9">
-          <TextInput
+          <AutoGrowTextarea
+            rows={1}
             aria-label="Qué se ve en la próxima pantalla"
             placeholder="Qué se ve en la próxima pantalla…"
             maxLength={MAX_FRAME_VISUAL_LENGTH}
@@ -334,7 +335,7 @@ export function StoryEditor({
               event.preventDefault();
               addFrame();
             }}
-            className="min-w-0 flex-1"
+            className="min-h-9 max-h-[40svh] py-1.5 text-[15.5px] leading-snug min-w-0 flex-1"
           />
           <IconButton
             label="Sumar la pantalla"

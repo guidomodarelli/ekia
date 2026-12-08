@@ -8,7 +8,7 @@ import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { ChoiceMenu } from "../../../ui/choice-menu.tsx";
-import { TextInput } from "../../../ui/fields.tsx";
+import { AutoGrowTextarea } from "../../../ui/fields.tsx";
 import {
   MAX_POLL_OPTIONS,
   MAX_STICKER_OPTION_LENGTH,
@@ -94,7 +94,8 @@ export function StickerEditor({
       />
       {written.type === "none" ? null : (
         <div className="flex min-w-0 flex-col gap-2 pl-3">
-          <TextInput
+          <AutoGrowTextarea
+            rows={1}
             aria-label={`${PROMPT_LABELS[written.type]} de la pantalla ${position}`}
             placeholder={PROMPT_PLACEHOLDERS[written.type]}
             maxLength={MAX_STICKER_PROMPT_LENGTH}
@@ -103,8 +104,12 @@ export function StickerEditor({
             onChange={(event) => setWritten({ ...written, prompt: event.currentTarget.value })}
             onBlur={() => update(written, true)}
             onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.nativeEvent.isComposing) event.currentTarget.blur();
+              if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                event.currentTarget.blur();
+              }
             }}
+            className="min-h-9 max-h-[40svh] py-1.5 text-[15.5px] leading-snug w-full"
           />
           {written.type === "poll" ? (
             <ul
@@ -114,7 +119,8 @@ export function StickerEditor({
               {written.options.map((option, index) => (
                 // the options have no id: a place is what names each one
                 <li key={index} className="flex min-w-0 items-center gap-2">
-                  <TextInput
+                  <AutoGrowTextarea
+                    rows={1}
                     aria-label={`Opción ${index + 1} de la pantalla ${position}`}
                     placeholder={`Opción ${index + 1}`}
                     maxLength={MAX_STICKER_OPTION_LENGTH}
@@ -122,7 +128,7 @@ export function StickerEditor({
                     disabled={!online}
                     onChange={(event) => setOption(index, event.currentTarget.value)}
                     onBlur={() => update(written, true)}
-                    className="min-w-0 flex-1"
+                    className="min-h-9 max-h-[40svh] py-1.5 text-[15.5px] leading-snug min-w-0 flex-1"
                   />
                   <IconButton
                     label={`Quitar la opción ${index + 1} de la pantalla ${position}`}

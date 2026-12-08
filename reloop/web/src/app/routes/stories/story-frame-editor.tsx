@@ -6,7 +6,8 @@
  */
 import { ArrowDown, ArrowUp, Copy, Trash2 } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
-import { AutoGrowTextarea } from "../../../ui/fields.tsx";
+import { useId } from "react";
+import { AutoGrowTextarea, Label } from "../../../ui/fields.tsx";
 import { MAX_FRAME_TEXT_LENGTH, MAX_FRAME_VISUAL_LENGTH } from "../../../server/storage/stories-limits.ts";
 import type { Frame, Sticker } from "../../api/queries/stories.ts";
 import { FrameMedia } from "./frame-media.tsx";
@@ -55,26 +56,36 @@ export function StoryFrameEditor({
   onDelete: () => void;
 }) {
   const onlyOne = total === 1;
+  const visualId = useId();
+  const textId = useId();
   return (
     <li className="flex gap-3 border-b border-border py-4 last:border-b-0">
       <span aria-hidden="true" className="w-6 shrink-0 pt-2 text-right text-sm text-muted-foreground tabular-nums">
         {position}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <AutoGrowTextarea
-          rows={1}
-          aria-label={`Qué se ve en la pantalla ${position}`}
-          placeholder="Qué se ve: una foto, un video, la pantalla…"
-          value={frame.visual}
-          disabled={!online}
-          maxLength={MAX_FRAME_VISUAL_LENGTH}
-          onChange={(event) => onType("visual", event.currentTarget.value)}
-          onBlur={(event) => onTextDone("visual", event.currentTarget.value)}
-          className="min-h-9 max-h-[40svh] w-full py-1.5 text-[15.5px] leading-snug"
-        />
-        <div className="flex min-w-0 flex-col items-start gap-2">
+        <div className="flex min-w-0 flex-col gap-1">
+          <Label htmlFor={visualId} className="text-[13px] text-muted-foreground">
+            Qué se ve<span className="sr-only"> en la pantalla {position}</span>
+          </Label>
           <AutoGrowTextarea
-            aria-label={`Texto de la pantalla ${position}`}
+            id={visualId}
+            rows={1}
+            placeholder="Qué se ve: una foto, un video, la pantalla…"
+            value={frame.visual}
+            disabled={!online}
+            maxLength={MAX_FRAME_VISUAL_LENGTH}
+            onChange={(event) => onType("visual", event.currentTarget.value)}
+            onBlur={(event) => onTextDone("visual", event.currentTarget.value)}
+            className="min-h-9 max-h-[40svh] w-full py-1.5 text-[15.5px] leading-snug"
+          />
+        </div>
+        <div className="flex min-w-0 flex-col items-start gap-1">
+          <Label htmlFor={textId} className="text-[13px] text-muted-foreground">
+            Texto<span className="sr-only"> de la pantalla {position}</span>
+          </Label>
+          <AutoGrowTextarea
+            id={textId}
             placeholder="El texto que se escribe en la pantalla"
             value={frame.text}
             disabled={!online}
