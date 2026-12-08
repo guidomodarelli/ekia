@@ -136,7 +136,10 @@ describe("uploading a file", () => {
       ),
       "enorme.png",
     );
-    expect([status, answer.error]).toEqual([413, expect.stringContaining("hasta 10 MB")]);
+    expect(
+      [status, answer.error],
+      "ERROR: se aceptó un archivo por encima del tope. POR QUÉ: el worker lo lee entero en memoria y puede caerse. CÓMO: refuseHeavyFile y storeScriptFile (web/src/server/storage/script-files.ts) usan MAX_RESOURCE_FILE_BYTES.",
+    ).toEqual([413, expect.stringContaining("hasta 10 MB")]);
   });
 
   it("cleans the name: no paths, no characters a download name cannot have, the right extension", async () => {
@@ -257,9 +260,18 @@ describe("the files of a script", () => {
 
   it("does not serve what the script does not list, nor a file of a script that is not there", async () => {
     const [, orphan] = await upload(PNG("sin guion"), "suelto.png");
-    expect((await reloop.request("GET", fileUrl(orphan.id))).status).toBe(404);
-    expect((await reloop.request("GET", fileUrl(pdfId, "20261208-149999"))).status).toBe(404);
-    expect((await reloop.request("GET", fileUrl("../../x"))).status).toBe(404);
+    expect(
+      (await reloop.request("GET", fileUrl(orphan.id))).status,
+      "ERROR: se sirvió un archivo que ningún guion lista. POR QUÉ: cualquiera con el id vería archivos que nadie compartió. CÓMO: la ruta GET de archivos (web/src/server/routes/preproduction.ts) solo sirve lo que el guion lista.",
+    ).toBe(404);
+    expect(
+      (await reloop.request("GET", fileUrl(pdfId, "20261208-149999"))).status,
+      "ERROR: se sirvió un archivo de un guion que no existe. CÓMO: la ruta GET de archivos lee el guion antes de servir.",
+    ).toBe(404);
+    expect(
+      (await reloop.request("GET", fileUrl("../../x"))).status,
+      "ERROR: un id de archivo con rutas llegó al almacén. POR QUÉ: podría leer otras claves. CÓMO: isFileId (web/src/server/storage/script-files.ts) acepta solo 32 hex.",
+    ).toBe(404);
   });
 
   it("is open to the phone's door with its key and closed to anyone else on the network, like the script itself", async () => {
@@ -310,7 +322,10 @@ describe("what happens to the files when the script changes", () => {
         json: { recursos: { archivos: [{ id: "b".repeat(32) }] }, editado_base: current.editado },
       },
     );
-    expect([status, answer.error]).toEqual([400, expect.stringContaining("no está subido")]);
+    expect(
+      [status, answer.error],
+      "ERROR: se guardó un guion que lista un archivo que no existe. POR QUÉ: «Ver» daría 404 para siempre. CÓMO: settleScriptFiles (web/src/server/storage/script-files.ts) comprueba cada archivo antes del put.",
+    ).toEqual([400, expect.stringContaining("no está subido")]);
   });
 
   it("a file nobody lists is removed once it has waited long enough, never before (a save may still be on its way)", async () => {
@@ -322,7 +337,10 @@ describe("what happens to the files when the script changes", () => {
     const keyOf = (fileId: string) => `preproduction/files/${scriptId}/${fileId}`;
 
     // a save a moment after the upload leaves the new orphan where it is
-    expect(await sweepScriptFiles({ VIDEOS: reloop.bucket } as never, savedScript, Date.now() + 60_000)).toBe(0);
+    expect(
+      await sweepScriptFiles({ VIDEOS: reloop.bucket } as never, savedScript, Date.now() + 60_000),
+      "ERROR: se barrió un archivo recién subido. POR QUÉ: un guardado en camino lo va a listar y quedaría apuntando a nada. CÓMO: sweepScriptFiles espera ORPHAN_WAIT_SECONDS antes de borrar.",
+    ).toBe(0);
     expect(await reloop.bucket.get(keyOf(orphan.id))).not.toBeNull();
     // after the wait it goes, and what the script lists stays
     expect(await sweepScriptFiles({ VIDEOS: reloop.bucket } as never, savedScript, Date.now() + 2 * 3600_000)).toBe(1);

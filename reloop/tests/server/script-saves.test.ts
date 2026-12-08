@@ -102,7 +102,10 @@ describe("saving a script that another save crosses", () => {
     );
 
     const [, stored] = await reloop.json<Script>("GET", `/api/preproduction/scripts/${id}`);
-    expect([stored.titulo, stored.estado, stored.editado]).toEqual(["Reescrito", "grabado", saved.editado]);
+    expect(
+      [stored.titulo, stored.estado, stored.editado],
+      "ERROR: un guardado de Claude cruzado por la página perdió el cambio de la página. POR QUÉ: «Ya lo grabé» se desharía solo. CÓMO: changeScript (web/src/server/storage/script-documents.ts) vuelve a leer y evalúa el cambio sobre lo que hay.",
+    ).toEqual(["Reescrito", "grabado", saved.editado]);
     expect(stored.para_grabar?.porque).toBe("Primera razón");
   });
 
@@ -110,7 +113,10 @@ describe("saving a script that another save crosses", () => {
     const id = "20261208-100200";
     const marks: number[] = [(await saveAsClaude(id)).editado];
     for (let attempt = 0; attempt < 6; attempt++) marks.push((await saveAsClaude(id)).editado);
-    expect(marks.slice(1).every((mark, index) => mark - marks[index]! >= 0.005)).toBe(true);
+    expect(
+      marks.slice(1).every((mark, index) => mark - marks[index]! >= 0.005),
+      "ERROR: dos guardados seguidos dejaron el mismo «editado». POR QUÉ: la página no distingue una versión de otra y el 409 no salta. CÓMO: nextEdited (web/src/server/storage/preproduction.ts) suma al menos 0,01 s.",
+    ).toBe(true);
   });
 
   it("does not create again a script that was deleted after the edit read it", async () => {
