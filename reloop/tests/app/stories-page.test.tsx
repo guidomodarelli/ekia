@@ -162,6 +162,14 @@ function tabAsksBeforeClosing(): boolean {
   return event.defaultPrevented;
 }
 
+const DELETE_ASKED =
+  "ERROR: borrar la historia preguntó si salir con algo sin completar o subiendo. POR QUÉ: la historia ya no existe, no hay nada que perder y la persona queda frenada después de borrar. CÓMO: en stories-page.tsx, deleteStory cierra la historia con navigate({ ignoreBlocker: true }).";
+const deleteButton = () => screen.getByRole("button", { name: `Borrar la historia «${TITLE}»` });
+/** The question must not come out after deleting: when it does, the test fails with what to fix. */
+function expectNoQuestionAfterDeleting(): void {
+  if (screen.queryByRole("alertdialog")) throw new Error(DELETE_ASKED);
+}
+
 describe("the stories page", () => {
   let reloop: FakeReloop;
   const store = new Map<string, Story>();
@@ -988,6 +996,53 @@ describe("the stories page", () => {
       expect(screen.queryByRole("region", { name: TITLE })).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
       await waitFor(() => expect(store.has(IDEA_ID)).toBe(true));
+    });
+
+    it.each([
+      [
+        "the next screen written and not added",
+        async (user: ReturnType<typeof newUser>) => {
+          await user.type(screen.getByLabelText("Qué se ve en la próxima pantalla"), "Una cuarta pantalla");
+        },
+      ],
+      ["a sticker half-made", startIncompletePoll],
+    ])("deletes and goes back to the list without asking, with %s", async (_label, leaveUnfinished) => {
+      const user = await openIdea();
+      await leaveUnfinished(user);
+      await user.click(deleteButton());
+
+      expect(await screen.findByRole("heading", { level: 1, name: "Tus historias" })).toBeTruthy();
+      expectNoQuestionAfterDeleting();
+      expect(store.has(IDEA_ID)).toBe(false);
+      expect(await screen.findByText(/Se elimina del todo en 7 días/)).toBeTruthy();
+    });
+
+    it("deletes without asking while a file is still uploading, and the file ending later does not bring it back (the save it sends then is refused, as on main)", async () => {
+      const { user, finishUpload } = await startHeldUpload();
+      await user.click(deleteButton());
+
+      expect(await screen.findByRole("heading", { level: 1, name: "Tus historias" })).toBeTruthy();
+      expectNoQuestionAfterDeleting();
+      finishUpload();
+      await waitFor(() => expect(patchesOf(reloop).length).toBeGreaterThan(0));
+      expect(store.has(IDEA_ID)).toBe(false);
+      expect(screen.getByRole("heading", { level: 1, name: "Tus historias" })).toBeTruthy();
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+
+    it("keeps the story open with what was written, and still guarded, when the delete fails", async () => {
+      const user = await openIdea();
+      await user.type(screen.getByLabelText("Qué se ve en la próxima pantalla"), "Una cuarta pantalla");
+      reloop.routes[`DELETE /api/stories/${IDEA_ID}`] = () => ({ status: 500, body: { error: "Se cayó el almacén" } });
+      await user.click(deleteButton());
+
+      expect(await screen.findByText(/No se pudo borrar la historia/)).toBeTruthy();
+      expect(screen.getByRole("region", { name: TITLE })).toBeTruthy();
+      expect((screen.getByLabelText("Qué se ve en la próxima pantalla") as HTMLTextAreaElement).value).toBe(
+        "Una cuarta pantalla",
+      );
+      await user.click(within(sectionOf(TITLE)).getByRole("button", { name: "Todas las historias" }));
+      expect(await screen.findByRole("alertdialog")).toBeTruthy();
     });
   });
 

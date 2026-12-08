@@ -67,7 +67,8 @@ export function StoriesPage() {
   // a link and a reload all see the same thing
   const openId = useSearch({ from: "/stories", select: (search) => search.open ?? null });
   const openStory = (id: string) => void navigate({ to: "/stories", search: { open: id } });
-  const closeStory = (replace = false) => void navigate({ to: "/stories", search: {}, replace });
+  const closeStory = (options: { replace?: boolean; ignoreBlocker?: boolean } = {}) =>
+    void navigate({ to: "/stories", search: {}, ...options });
   const waiting = requestedAt > 0;
   const list = useQuery({
     ...storiesListQuery(api),
@@ -155,7 +156,8 @@ export function StoriesPage() {
     try {
       await remove.mutateAsync(target.id);
       deleted = true;
-      closeStory(true);
+      // the story is gone: there is nothing left to lose, so leaving does not ask about what was half written
+      closeStory({ replace: true, ignoreBlocker: true });
     } catch (deleteError) {
       notify.error(`No se pudo borrar la historia: ${reasonForPerson(deleteError)}`);
     }
