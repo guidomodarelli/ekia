@@ -14,6 +14,7 @@
  */
 import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
+import { nextUpdatedAt, oneLine, paragraphs, shown } from "./document-text.ts";
 import { SCRIPT_INTENTS, SCRIPT_SHAPES } from "./script-intent.ts";
 import {
   MAX_EPISODES,
@@ -21,6 +22,7 @@ import {
   MAX_SERIES_DESCRIPTION_LENGTH,
   MAX_SERIES_TITLE_LENGTH,
 } from "./series-limits.ts";
+import { createDocumentStore } from "./versioned-documents.ts";
 
 export const SERIES_PREFIX = "series/items/";
 export const SERIES_TRASH_PREFIX = "series/trash/";
@@ -85,25 +87,6 @@ export const isSeriesId = (id: string) => SERIES_ID.test(id);
 /** A new series or episode id. */
 export const newSeriesId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 
-/** «Un   texto\n largo» → «Un texto largo», cut at `max` ("" for anything that is not text). */
-const oneLine = (text: unknown, max: number): string =>
-  (typeof text === "string" ? text : "").replace(/\s+/g, " ").trim().slice(0, max);
-
-/**
- * A longer text: lines and blank lines stay, the spaces inside a line collapse.
- *
- * @throws a 400 when it is not text (absent and `null` are an empty one).
- */
-const paragraphs = (text: unknown, max: number): string =>
-  (typeof text === "string" ? text : text == null ? "" : fail(400, "«description» tiene que ser un texto"))
-    .replace(/\r\n?/g, "\n")
-    .split("\n")
-    .map((line) => line.replace(/[ \t]+/g, " ").trim())
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim()
-    .slice(0, max);
-
 const isRealDay = (text: string): boolean => {
   const parts = DAY.exec(text);
   if (!parts) return false;
@@ -115,10 +98,6 @@ const isRealDay = (text: string): boolean => {
 /** The day `days` after `day` (both `AAAA-MM-DD`). */
 const addDays = (day: string, days: number): string =>
   new Date(Date.parse(`${day}T00:00:00Z`) + days * MILLISECONDS_PER_DAY).toISOString().slice(0, 10);
-
-/** A wrong value as the error shows it: text as is, anything else as JSON (`series.py` says it the same way), cut at 40. */
-const shown = (sent: unknown): string =>
-  (typeof sent === "string" ? sent : (JSON.stringify(sent) ?? String(sent))).slice(0, 40);
 
 const wrongDay = (field: string, sent: unknown) =>
   `${field} dice «${shown(sent)}», que no es una fecha válida; usá AAAA-MM-DD`;
@@ -213,15 +192,6 @@ function bodyObject(body: unknown): Record<string, unknown> {
 }
 
 /**
- * The next `updatedAt`: now, or the millisecond after the stored one when the clock has not moved (two saves in the
- * same millisecond must still tell which one is older).
- */
-function nextUpdatedAt(now: string, previous: string | undefined): string {
-  if (!previous || now > previous) return now;
-  return new Date(Date.parse(previous) + 1).toISOString();
-}
-
-/**
  * A new series from what Claude sent.
  *
  * @param body the parsed body.
@@ -235,7 +205,7 @@ export function newSeries(body: unknown, id: string, now: string, keepEpisodeIds
   return {
     id,
     title: cleanTitle(sent.title),
-    description: paragraphs(sent.description, MAX_SERIES_DESCRIPTION_LENGTH),
+    description: paragraphs(sent.description, MAX_SERIES_DESCRIPTION_LENGTH, "description"),
     episodes: cleanEpisodes(sent.episodes, cleanStartDate(sent.startDate), keepEpisodeIds),
     createdAt: now,
     updatedAt: now,
@@ -266,7 +236,7 @@ export function editedSeries(existing: Series, body: unknown, now: string): Seri
     ...existing,
     ...(sent.title !== undefined ? { title: cleanTitle(sent.title) } : {}),
     ...(sent.description !== undefined
-      ? { description: paragraphs(sent.description, MAX_SERIES_DESCRIPTION_LENGTH) }
+      ? { description: paragraphs(sent.description, MAX_SERIES_DESCRIPTION_LENGTH, "description") }
       : {}),
     ...(sent.episodes !== undefined ? { episodes: cleanEpisodes(sent.episodes, "", true) } : {}),
     updatedAt: nextUpdatedAt(now, existing.updatedAt),
@@ -290,31 +260,15 @@ function assertCurrent(existing: Series, base: unknown, required: boolean): void
   if (base !== existing.updatedAt) fail(409, CHANGED_MEANWHILE, { conflict: true, series: existing });
 }
 
-const seriesKey = (id: string) => `${SERIES_PREFIX}${id}.json`;
-const trashKey = (id: string) => `${SERIES_TRASH_PREFIX}${id}.json`;
-const jsonHeaders = { httpMetadata: { contentType: "application/json" } };
-
-/** A document of the bucket, or null. A live series marked as deleted (`deletedAt`, see {@link trashSeries}) is not there. */
-async function readDocument(env: Bindings, key: string): Promise<Series | null> {
-  const stored = await env.VIDEOS.get(key);
-  if (!stored) return null;
-  const document = await stored.json<Series>();
-  return key.startsWith(SERIES_PREFIX) && document.deletedAt ? null : document;
-}
-
-async function listDocuments(env: Bindings, prefix: string): Promise<Series[]> {
-  const documents: Series[] = [];
-  let cursor: string | undefined;
-  do {
-    const page = await env.VIDEOS.list({ prefix, ...(cursor ? { cursor } : {}) });
-    for (const object of page.objects) {
-      const document = await readDocument(env, object.key);
-      if (document) documents.push(document);
-    }
-    cursor = page.truncated ? page.cursor : undefined;
-  } while (cursor);
-  return documents;
-}
+const store = createDocumentStore<Series>({
+  logName: { edit: "editSeries", trash: "trashSeries" },
+  prefix: SERIES_PREFIX,
+  trashPrefix: SERIES_TRASH_PREFIX,
+  trashDays: SERIES_TRASH_DAYS,
+  missingMessage: MISSING_SERIES,
+  notInTrashMessage: NOT_IN_TRASH,
+  idInUseMessage: "Ya hay otra serie con ese id: no se pisa",
+});
 
 /** The series in the order the page shows them: the newest first. */
 export const newestSeriesFirst = (series: Series[]): Series[] =>
@@ -322,109 +276,29 @@ export const newestSeriesFirst = (series: Series[]): Series[] =>
 
 /** Every series that is not in the trash, newest first. */
 export async function readAllSeries(env: Bindings): Promise<Series[]> {
-  return newestSeriesFirst(await listDocuments(env, SERIES_PREFIX));
+  return newestSeriesFirst(await store.readAll(env));
 }
 
-/** The series with that id, or null. */
-export const readSeries = (env: Bindings, id: string): Promise<Series | null> => readDocument(env, seriesKey(id));
-
-/** The live series of this id when it is marked as deleted (a delete that stopped before finishing), or null. */
-async function readMarkedSeries(env: Bindings, id: string): Promise<Series | null> {
-  const stored = await env.VIDEOS.get(seriesKey(id));
-  const series = stored ? await stored.json<Series>() : null;
-  return series?.deletedAt ? series : null;
-}
+/** The series with that id, or null. A live series marked as deleted is not there. */
+export const readSeries = store.read;
 
 /** Saves a series. */
-export const writeSeries = (env: Bindings, series: Series): Promise<unknown> =>
-  env.VIDEOS.put(seriesKey(series.id), JSON.stringify(series), jsonHeaders);
-
-/** How many times a save that another one crossed reads the series again before giving up. */
-const EDIT_ATTEMPTS = 12;
+export const writeSeries = store.write;
 
 /**
- * Changes a stored series without ever overwriting a save that came in after the read: the put only goes through if the
- * series is still the version that was read (`etagMatches`). If it crossed with another save or a delete, it reads again
- * and evaluates the change on what is there now: an older base answers the 409 with the current series, a series that
- * is gone the 404 (it is never created again).
+ * Changes a stored series without ever overwriting a save that came in after the read (see `DocumentStore.edit`): an
+ * older base answers the 409 with the current series, a series that is gone the 404 (it is never created again).
  *
- * `change` may run more than once: it must not read the request body nor have effects outside the series.
- *
- * @param change the stored series → the changed one (it throws the 400 or 409 of a wrong change).
+ * @param change the stored series → the changed one (it throws the 400 or 409 of a wrong change); it may run more than once.
  * @returns the saved series.
- * @throws the 404 of a missing series, what `change` threw, or an Error after {@link EDIT_ATTEMPTS} crossed attempts.
  */
-export async function editSeries(env: Bindings, id: string, change: (existing: Series) => Series): Promise<Series> {
-  const key = seriesKey(id);
-  for (let attempt = 0; attempt < EDIT_ATTEMPTS; attempt++) {
-    const stored = await env.VIDEOS.get(key);
-    const existing = stored ? await stored.json<Series>() : null;
-    if (!stored || !existing || existing.deletedAt) fail(404, MISSING_SERIES);
-    const changed = change(existing);
-    const written = await env.VIDEOS.put(key, JSON.stringify(changed), {
-      ...jsonHeaders,
-      onlyIf: { etagMatches: stored.etag },
-    });
-    if (written) return changed;
-    await new Promise((wake) => setTimeout(wake, 5 + Math.random() * 20 * (attempt + 1)));
-  }
-  throw new Error(
-    `editSeries: no se pudo guardar ${key} después de ${EDIT_ATTEMPTS} intentos (demasiados cambios a la vez)`,
-  );
-}
+export const editSeries = store.edit;
 
-/**
- * Moves a series to the trash with every edit that was answered before, and empties what has been there for more than
- * {@link SERIES_TRASH_DAYS} days. In this order:
- *
- * 1. The live series is marked with `deletedAt` by a put that only goes through if it is still the version that was
- *    read (`etagMatches`). It is the commit: from here no edit goes through, every reader sees it as gone, and only the
- *    delete that made the mark goes on. If an edit crossed, it reads again; if another delete won, it answers 404.
- * 2. The marked version is copied to the trash. If the process stops before, the only copy is the marked series and
- *    {@link restoreSeries} takes it from there.
- * 3. The marked series is removed.
- *
- * @throws the 404 of a missing (or already deleted) series, or an Error after {@link EDIT_ATTEMPTS} crossed attempts.
- */
-export async function trashSeries(env: Bindings, id: string, now: string): Promise<void> {
-  const key = seriesKey(id);
-  for (let attempt = 0; attempt < EDIT_ATTEMPTS; attempt++) {
-    const stored = await env.VIDEOS.get(key);
-    const series = stored ? await stored.json<Series>() : null;
-    if (!stored || !series || series.deletedAt) fail(404, MISSING_SERIES);
-    const deleted = JSON.stringify({ ...series, deletedAt: now });
-    const marked = await env.VIDEOS.put(key, deleted, { ...jsonHeaders, onlyIf: { etagMatches: stored.etag } });
-    if (marked) {
-      await env.VIDEOS.put(trashKey(id), deleted, jsonHeaders);
-      await env.VIDEOS.delete(key);
-      const limit = new Date(Date.parse(now) - SERIES_TRASH_DAYS * MILLISECONDS_PER_DAY).toISOString();
-      for (const old of await listDocuments(env, SERIES_TRASH_PREFIX))
-        if ((old.deletedAt ?? "") < limit) await env.VIDEOS.delete(trashKey(old.id));
-      return;
-    }
-    await new Promise((wake) => setTimeout(wake, 5 + Math.random() * 20 * (attempt + 1)));
-  }
-  throw new Error(
-    `trashSeries: no se pudo borrar ${key} después de ${EDIT_ATTEMPTS} intentos (demasiados cambios a la vez)`,
-  );
-}
+/** Moves a series to the trash (7 days) and empties what has been there longer (see `DocumentStore.trash`). */
+export const trashSeries = store.trash;
 
-/**
- * Brings a series back from the trash, as it was.
- *
- * @throws a 404 when it is not in the trash and a 409 when a live series already has its id.
- */
-export async function restoreSeries(env: Bindings, id: string): Promise<Series> {
-  // the copy of the trash, or the marked series if the delete stopped before copying it (the same version)
-  const trashed = (await readDocument(env, trashKey(id))) ?? (await readMarkedSeries(env, id));
-  if (!trashed) fail(404, NOT_IN_TRASH);
-  if (await readSeries(env, id)) fail(409, "Ya hay otra serie con ese id: no se pisa");
-  const series: Series = { ...trashed };
-  delete series.deletedAt;
-  await writeSeries(env, series);
-  await env.VIDEOS.delete(trashKey(id));
-  return series;
-}
+/** Brings a series back from the trash, as it was (a 404 when it is not there, a 409 over a live one with its id). */
+export const restoreSeries = store.restore;
 
 /** Whether some series has an episode with this id (a script says it comes from one). */
 export async function episodeExists(env: Bindings, episodeId: string): Promise<boolean> {
