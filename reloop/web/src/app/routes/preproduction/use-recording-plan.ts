@@ -15,6 +15,10 @@ export interface RecordingPlanState {
   change: (next: RecordingPlan, save: "now" | "later") => void;
   /** Saves the plan on screen if it changed since the last save (a field was left). */
   flush: () => void;
+  /** The plan as it is now (what the editor reads when it saves something else together with it). */
+  current: () => RecordingPlan;
+  /** Shows `next` as already saved: another save carries it (removing a hook moves the recommendation in the same change). */
+  adopt: (next: RecordingPlan) => void;
 }
 
 /**
@@ -48,10 +52,17 @@ export function useRecordingPlan(
     else latest.current.timer = setTimeout(flush, AUTOSAVE_DELAY_MS);
   }
 
+  function adopt(next: RecordingPlan): void {
+    clearTimeout(latest.current.timer);
+    latest.current.plan = next;
+    latest.current.saved = JSON.stringify(next);
+    setPlan(next);
+  }
+
   useEffect(() => {
     const current = latest.current;
     return () => clearTimeout(current.timer);
   }, []);
 
-  return { plan, change, flush };
+  return { plan, change, flush, current: () => latest.current.plan, adopt };
 }

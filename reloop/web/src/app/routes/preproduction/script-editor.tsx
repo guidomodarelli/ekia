@@ -32,7 +32,14 @@ import { MicrophoneIcon, SparklesIcon } from "./preproduction-icons.tsx";
 import { ReadingMode, type ReadingScript } from "./reading/reading-mode.tsx";
 import { ScriptDecisions, type ScriptDecisionEdit, type ScriptDecisionValues } from "./script-decisions.tsx";
 import { RecordingPlanSection } from "./recording-plan-section.tsx";
-import { planOf, planRequest, promisesResources, resourceRequest, resourcesOf } from "./recording-model.ts";
+import {
+  hookAfterRemoving,
+  planOf,
+  planRequest,
+  promisesResources,
+  resourceRequest,
+  resourcesOf,
+} from "./recording-model.ts";
 import { ShareResourcesSection } from "./share-resources-section.tsx";
 import { useRecordingPlan } from "./use-recording-plan.ts";
 import { useShareResources } from "./use-share-resources.ts";
@@ -399,13 +406,14 @@ export function ScriptEditor({
     return save({ gancho: texts.hook, partes: texts.parts, cierre: texts.closing });
   }
 
-  function saveVariants(rows: readonly VariantRow[] = variants): Promise<void> {
+  function saveVariants(rows: readonly VariantRow[] = variants, together: ScriptEdit = {}): Promise<void> {
     clearTimeout(autosave.current.variantsTimer);
     const key = variantsKey(rows);
     if (key === autosave.current.lastVariants) return saving.current.queue;
     autosave.current.lastVariants = key;
     const filled = readVariants(rows).filter((variant) => variant.dice);
     return save({
+      ...together,
       // what Claude saved with each one goes back as it was: its card, its angle and how to record it
       variantes: filled.map((variant) => ({
         dice: variant.dice ?? "",
@@ -438,11 +446,20 @@ export function ScriptEditor({
   }
 
   function removeVariant(key: number): void {
+    // the hook's number among the saved ones (an empty row is not saved, so it does not count)
+    const position = variants.findIndex((row) => row.key === key);
+    const wasSaved = !!textOf(lines.current.variants.get(key));
+    const removedNumber =
+      variants.slice(0, position).filter((row) => textOf(lines.current.variants.get(row.key))).length + 2;
+    const plan = recordingPlan.current();
+    const moved = wasSaved ? hookAfterRemoving(plan.gancho, removedNumber) : plan.gancho;
+    const planChange: ScriptEdit = moved === plan.gancho ? {} : { para_grabar: { ...plan, gancho: moved } };
+    if (moved !== plan.gancho) recordingPlan.adopt({ ...plan, gancho: moved });
     const remaining = readVariants(variants.filter((row) => row.key !== key));
     const rows = remaining.map(variantRow);
     flushSync(() => setVariants(rows));
     refreshMeter(rows);
-    void saveVariants(rows);
+    void saveVariants(rows, planChange);
   }
 
   function chooseClosing(index: number): void {

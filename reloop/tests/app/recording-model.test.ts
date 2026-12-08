@@ -5,6 +5,7 @@ import {
   EMPTY_PLAN,
   EMPTY_RESOURCES,
   formatFileSize,
+  hookAfterRemoving,
   hookChoices,
   isPlanEmpty,
   planRequest,
@@ -57,6 +58,22 @@ describe("the hooks as the page numbers them", () => {
       { number: 3, label: "G3 · Otro gancho" },
     ]);
   });
+});
+
+describe("the recommended hook when a hook is removed", () => {
+  it.each([
+    [null, 2, null],
+    [1, 2, 1],
+    [2, 2, null],
+    [3, 2, 2],
+    [2, 3, 2],
+    [3, 3, null],
+  ])(
+    "recommending G%s and removing G%s leaves %s (the same hook, or none if it was that one)",
+    (recommended, removed, left) => {
+      expect(hookAfterRemoving(recommended as 1 | 2 | 3 | null, removed)).toBe(left);
+    },
+  );
 });
 
 describe("file sizes", () => {

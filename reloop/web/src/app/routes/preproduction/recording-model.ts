@@ -73,6 +73,19 @@ export function hookChoices(hookTexts: readonly string[]): HookChoice[] {
 }
 
 /**
+ * The recommended hook after another hook was removed: it stays on the same hook (the ones after the removed one move up a
+ * number), or on none when the removed hook was the recommended one. The plan keeps the hook by its number, so without
+ * this a removal points the recommendation at another hook.
+ *
+ * @param recommended the plan's hook, or null.
+ * @param removed the number of the hook that was removed (2 or 3).
+ */
+export function hookAfterRemoving(recommended: RecordingPlan["gancho"], removed: number): RecordingPlan["gancho"] {
+  if (recommended === null || recommended < removed) return recommended;
+  return recommended === removed ? null : ((recommended - 1) as RecordingPlan["gancho"]);
+}
+
+/**
  * A file's size as a person reads it: «340 KB», «1,2 MB».
  *
  * @param bytes the size.

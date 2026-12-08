@@ -193,6 +193,47 @@ describe("«Para grabar» y «Recursos para compartir»", () => {
       });
     });
 
+    it("removing a hook keeps the recommendation on the same hook and saves it in the same change as the hooks", async () => {
+      const user = userWithClipboard();
+      openScript({
+        ...PLANNED_SCRIPT,
+        variantes: [{ dice: "Segundo gancho." }, { dice: "Tercer gancho." }],
+        para_grabar: { ...PLANNED_SCRIPT.para_grabar, gancho: 3 },
+      });
+      await user.click(await screen.findByRole("button", { name: "Quitar el gancho 2" }));
+      await waitFor(() => expect(savesOf()).toHaveLength(1));
+      expect(savesOf()[0]).toMatchObject({
+        variantes: [{ dice: "Tercer gancho." }],
+        para_grabar: { gancho: 2 },
+        editado_base: 100,
+      });
+      expect(
+        screen.getByRole("combobox", { name: "Gancho que recomendamos" }).textContent,
+        "ERROR: al quitar el gancho 2 la recomendación quedó en un gancho que no era. POR QUÉ: se guarda por número y G3 pasa a ser G2. CÓMO: removeVariant (script-editor.tsx) mueve la recomendación con hookAfterRemoving.",
+      ).toContain("G2 · Tercer gancho.");
+    });
+
+    it("removing the recommended hook leaves «Sin recomendar»", async () => {
+      const user = userWithClipboard();
+      openScript({ ...PLANNED_SCRIPT, variantes: [{ dice: "Segundo gancho." }, { dice: "Tercer gancho." }] });
+      await user.click(await screen.findByRole("button", { name: "Quitar el gancho 2" }));
+      await waitFor(() => expect(savesOf()).toHaveLength(1));
+      expect(savesOf()[0]).toMatchObject({ para_grabar: { gancho: null }, variantes: [{ dice: "Tercer gancho." }] });
+      expect(screen.getByRole("combobox", { name: "Gancho que recomendamos" }).textContent).toContain("Sin recomendar");
+    });
+
+    it("removing a hook that is not the recommended one or before it changes nothing in the plan", async () => {
+      const user = userWithClipboard();
+      openScript({
+        ...PLANNED_SCRIPT,
+        variantes: [{ dice: "Segundo gancho." }, { dice: "Tercer gancho." }],
+        para_grabar: { ...PLANNED_SCRIPT.para_grabar, gancho: 1 },
+      });
+      await user.click(await screen.findByRole("button", { name: "Quitar el gancho 3" }));
+      await waitFor(() => expect(savesOf()).toHaveLength(1));
+      expect(savesOf()[0]).not.toHaveProperty("para_grabar");
+    });
+
     it("saves the reason after a pause or on leaving the box, once", async () => {
       openScript(PLANNED_SCRIPT);
       const reason = await screen.findByRole("textbox", { name: "Por qué ese gancho" });
