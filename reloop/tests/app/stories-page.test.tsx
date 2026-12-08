@@ -325,6 +325,63 @@ describe("the stories page", () => {
       expect(screen.queryByRole("heading", { level: 1, name: "Tus historias" })).toBeNull();
     });
 
+    it("opening a story puts it in the address and «Todas las historias» takes it out", async () => {
+      const user = newUser();
+      const router = mountAt("/stories", reloop.baseUrl);
+      await user.click(await screen.findByRole("button", { name: `Abrir la historia «${TITLE}»` }));
+      await screen.findByRole("region", { name: TITLE });
+
+      expect(
+        router.state.location.search,
+        "ERROR: abrir una historia no la puso en la dirección. POR QUÉ: recargar dejaría otra cosa de la que se veía y el link no serviría. CÓMO: abrí y cerrá la historia con navigate({ search: { open } }) en stories-page.tsx.",
+      ).toEqual({ open: IDEA_ID });
+      await user.click(within(sectionOf(TITLE)).getByRole("button", { name: "Todas las historias" }));
+      expect(await screen.findByRole("heading", { level: 1, name: "Tus historias" })).toBeTruthy();
+      expect(
+        router.state.location.search,
+        "ERROR: volver a la lista dejó ?open= en la dirección. POR QUÉ: recargar reabre la historia. CÓMO: «Todas las historias» navega a /stories sin search.",
+      ).toEqual({});
+    });
+
+    it("the browser's back from an open story goes to the list, and forward opens it again", async () => {
+      const user = newUser();
+      const router = mountAt("/stories", reloop.baseUrl);
+      await user.click(await screen.findByRole("button", { name: `Abrir la historia «${TITLE}»` }));
+      await screen.findByRole("region", { name: TITLE });
+
+      act(() => router.history.back());
+      expect(await screen.findByRole("heading", { level: 1, name: "Tus historias" })).toBeTruthy();
+      act(() => router.history.forward());
+      expect(await screen.findByRole("region", { name: TITLE })).toBeTruthy();
+    });
+
+    it("follows a change of the address with the page already open", async () => {
+      const router = mountAt(`/stories?open=${IDEA_ID}`, reloop.baseUrl);
+      await screen.findByRole("region", { name: TITLE });
+
+      await act(() => router.navigate({ to: "/stories", search: { open: READY_ID } }));
+      expect(
+        await screen.findByRole("region", { name: "Preguntas de la semana" }),
+        "ERROR: cambiar ?open= con la página abierta no cambió la historia. POR QUÉ: la dirección dice qué se ve. CÓMO: derivá la historia abierta de la búsqueda, sin copiarla a un estado.",
+      ).toBeTruthy();
+      await act(() => router.navigate({ to: "/stories", search: {} }));
+      expect(await screen.findByRole("heading", { level: 1, name: "Tus historias" })).toBeTruthy();
+    });
+
+    it("asks only once when going back to the list with something unsaved", async () => {
+      const user = newUser();
+      const router = mountAt(`/stories?open=${IDEA_ID}`, reloop.baseUrl);
+      await screen.findByRole("region", { name: TITLE });
+      await leaveTextUnsaved(user);
+      await user.click(within(sectionOf(TITLE)).getByRole("button", { name: "Todas las historias" }));
+      expect(await screen.findByRole("alertdialog")).toBeTruthy();
+      await user.click(screen.getByRole("button", { name: "Salir sin guardar" }));
+
+      expect(await screen.findByRole("heading", { level: 1, name: "Tus historias" })).toBeTruthy();
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(router.state.location.search).toEqual({});
+    });
+
     it("an id that is not there leaves the list, not a blank page", async () => {
       mountAt("/stories?open=zzzzzzzzzzzz", reloop.baseUrl);
 

@@ -9,7 +9,7 @@
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createMemoryHistory } from "@tanstack/react-router";
+import { createBrowserHistory, createMemoryHistory } from "@tanstack/react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import type { Frame, Story } from "../../web/src/app/api/queries/stories.ts";
@@ -119,6 +119,13 @@ function mountAt(path: string) {
   const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
   render(<ReloopApp router={router} api={createApiClient({ baseUrl: reloop.baseUrl })} />);
   return router;
+}
+
+/** Whether the tab asks the browser to warn before it is closed or reloaded. */
+function tabAsksBeforeClosing(): boolean {
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
 }
 
 function newUser() {
@@ -540,6 +547,125 @@ describe("Historias in Reloop Lite", () => {
         expect((screen.getByRole("textbox", { name: "Notas de cómo te fue" }) as HTMLTextAreaElement).value).toBe(
           "Anduvo la encuesta",
         );
+      });
+    });
+
+    describe("leaving with something that was not saved", () => {
+      const WRITTEN = "Anduvo la encuesta";
+
+      /** The story is published and the note could not be saved: the person has something Reloop did not take. */
+      async function leaveNoteUnsaved(user: ReturnType<typeof newUser>) {
+        store.set(IDEA_ID, { ...store.get(IDEA_ID)!, status: "published" });
+        patchAnswer = () => ({ status: 500, body: { error: "R2 no respondió" } });
+        const router = mountAt(`/lite/h/${IDEA_ID}`);
+        await user.type(await screen.findByRole("textbox", { name: "Notas de cómo te fue" }), WRITTEN);
+        await user.tab();
+        await screen.findByText("Esto todavía no se guardó. Lo que escribiste sigue acá.");
+        return router;
+      }
+      const WARNING =
+        "ERROR: Lite dejó salir de la historia con una nota sin guardar. POR QUÉ: se pierde lo que la persona escribió y Claude no la lee. CÓMO: usá el hook compartido de salida (useLeaveGuard) en story-page.tsx.";
+
+      /** The question the page asks before leaving; if it never comes, the test fails with what to fix. */
+      async function askedBeforeLeaving() {
+        try {
+          return await screen.findByRole("alertdialog");
+        } catch (missing) {
+          throw new Error(WARNING, { cause: missing });
+        }
+      }
+
+      it("«Volver» asks first, and the note stays if the person keeps editing", async () => {
+        const user = newUser();
+        const router = await leaveNoteUnsaved(user);
+        await user.click(screen.getByRole("button", { name: "Volver" }));
+
+        expect(await askedBeforeLeaving()).toBeTruthy();
+        await user.click(screen.getByRole("button", { name: "Seguir editando" }));
+        expect(router.state.location.pathname).toBe(`/lite/h/${IDEA_ID}`);
+        expect((screen.getByRole("textbox", { name: "Notas de cómo te fue" }) as HTMLTextAreaElement).value).toBe(
+          WRITTEN,
+        );
+      });
+
+      it("leaves when the person chooses to leave without saving, asking only once", async () => {
+        const user = newUser();
+        const router = await leaveNoteUnsaved(user);
+        await user.click(screen.getByRole("button", { name: "Volver" }));
+        await user.click(await screen.findByRole("button", { name: "Salir sin guardar" }));
+
+        await waitFor(() => expect(router.state.location.pathname).toBe("/lite/historias"));
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+      });
+
+      it("a link of the page asks too", async () => {
+        const user = newUser();
+        const router = await leaveNoteUnsaved(user);
+        await user.click(screen.getByRole("link", { name: "Ver el guion" }));
+        expect(await askedBeforeLeaving()).toBeTruthy();
+        await user.click(screen.getByRole("button", { name: "Seguir editando" }));
+        expect(router.state.location.pathname).toBe(`/lite/h/${IDEA_ID}`);
+      });
+
+      it("the browser's back (the swipe on the phone) asks too", async () => {
+        const user = newUser();
+        store.set(IDEA_ID, { ...store.get(IDEA_ID)!, status: "published" });
+        patchAnswer = () => ({ status: 500, body: { error: "R2 no respondió" } });
+        // the swipe is a real `popstate`, which only the browser's history reports (the memory one never asks the blockers)
+        window.history.replaceState(null, "", "/lite/historias");
+        const router = createAppRouter({ history: createBrowserHistory() });
+        render(<ReloopApp router={router} api={createApiClient({ baseUrl: reloop.baseUrl })} />);
+        await act(() => router.navigate({ to: "/lite/h/$id", params: { id: IDEA_ID } }));
+        await user.type(await screen.findByRole("textbox", { name: "Notas de cómo te fue" }), WRITTEN);
+        await user.tab();
+        await screen.findByText("Esto todavía no se guardó. Lo que escribiste sigue acá.");
+
+        act(() => window.history.back());
+        expect(await askedBeforeLeaving()).toBeTruthy();
+        await user.click(screen.getByRole("button", { name: "Seguir editando" }));
+        await waitFor(() => expect(router.state.location.pathname).toBe(`/lite/h/${IDEA_ID}`));
+        expect(window.location.pathname).toBe(`/lite/h/${IDEA_ID}`);
+      });
+
+      it("waits for a save that is still going and asks when it fails", async () => {
+        const user = newUser();
+        store.set(IDEA_ID, { ...store.get(IDEA_ID)!, status: "published" });
+        let release!: () => void;
+        const held = new Promise<void>((settle) => void (release = settle));
+        reloop.routes[`PATCH /api/stories/${IDEA_ID}`] = async () => {
+          await held;
+          return { status: 500, body: { error: "R2 no respondió" } };
+        };
+        mountAt(`/lite/h/${IDEA_ID}`);
+        await user.type(await screen.findByRole("textbox", { name: "Notas de cómo te fue" }), WRITTEN);
+        await user.tab();
+        await user.click(screen.getByRole("button", { name: "Volver" }));
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        release();
+
+        expect(await askedBeforeLeaving()).toBeTruthy();
+      });
+
+      it("with everything saved it leaves at once, without a question", async () => {
+        const user = newUser();
+        const router = mountAt(`/lite/h/${IDEA_ID}`);
+        await user.click(await screen.findByRole("button", { name: "Volver" }));
+
+        await waitFor(() => expect(router.state.location.pathname).toBe("/lite/historias"));
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+      });
+
+      it("asks the browser to warn before closing or reloading the tab, and only while something is unsaved", async () => {
+        const user = newUser();
+        store.set(IDEA_ID, { ...store.get(IDEA_ID)!, status: "published" });
+        patchAnswer = () => ({ status: 500, body: { error: "R2 no respondió" } });
+        mountAt(`/lite/h/${IDEA_ID}`);
+        const note = await screen.findByRole("textbox", { name: "Notas de cómo te fue" });
+        expect(tabAsksBeforeClosing()).toBe(false);
+        await user.type(note, WRITTEN);
+        await user.tab();
+        await screen.findByText("Esto todavía no se guardó. Lo que escribiste sigue acá.");
+        if (!tabAsksBeforeClosing()) throw new Error(WARNING);
       });
     });
 

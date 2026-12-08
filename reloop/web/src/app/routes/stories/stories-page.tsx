@@ -10,7 +10,7 @@
  */
 import { useEffect, useEffectEvent, useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSearch } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Lightbulb, Plus, Smartphone } from "lucide-react";
 import { Button } from "../../../ui/button.tsx";
 import { EmptyState } from "../../../ui/empty-state.tsx";
@@ -62,8 +62,12 @@ export function StoriesPage() {
   const queryClient = useQueryClient();
   const [requestedAt, setRequestedAt] = useState(0);
   const [filter, setFilter] = useState<StoryFilter>("pending");
-  const linkedId = useSearch({ from: "/stories", select: (search) => search.open ?? null });
-  const [openId, setOpenId] = useState<string | null>(linkedId);
+  const navigate = useNavigate();
+  // the address says which story is open: opening one puts it there, going back takes it out, and the browser's back,
+  // a link and a reload all see the same thing
+  const openId = useSearch({ from: "/stories", select: (search) => search.open ?? null });
+  const openStory = (id: string) => void navigate({ to: "/stories", search: { open: id } });
+  const closeStory = (replace = false) => void navigate({ to: "/stories", search: {}, replace });
   const waiting = requestedAt > 0;
   const list = useQuery({
     ...storiesListQuery(api),
@@ -139,7 +143,7 @@ export function StoriesPage() {
       const created = await create.mutateAsync();
       queryClient.setQueryData<Story[]>(storiesKeys.list, (current) => [created, ...(current ?? [])]);
       setFilter("pending");
-      setOpenId(created.id);
+      openStory(created.id);
     } catch (createError) {
       console.error("StoriesPage:createStory no se pudo crear la historia", createError);
       notify.error(`No se pudo crear la historia: ${reasonForPerson(createError)}`);
@@ -151,7 +155,7 @@ export function StoriesPage() {
     try {
       await remove.mutateAsync(target.id);
       deleted = true;
-      setOpenId(null);
+      closeStory(true);
     } catch (deleteError) {
       notify.error(`No se pudo borrar la historia: ${reasonForPerson(deleteError)}`);
     }
@@ -202,7 +206,7 @@ export function StoriesPage() {
               send={(id, changes) => save.mutateAsync({ id, changes })}
               fetchCurrent={(id) => queryClient.fetchQuery({ ...storyQuery(api, id), staleTime: 0 })}
               onStory={takeStory}
-              onBack={() => setOpenId(null)}
+              onBack={() => closeStory()}
               onDelete={() => deleteStory(open)}
             />
           </>
@@ -283,7 +287,7 @@ export function StoriesPage() {
                       online={online}
                       scriptOf={scriptOf}
                       scriptMissing={scriptMissing}
-                      onOpen={setOpenId}
+                      onOpen={openStory}
                       onAskIdeas={(purpose) => void ask({ topic: "", purpose })}
                     />
                   ))}

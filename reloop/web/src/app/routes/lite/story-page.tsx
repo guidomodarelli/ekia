@@ -3,7 +3,8 @@
  * text with «Copiar texto» and «Guardar» / «Compartir» for the file, and at the bottom «Marcar como publicada». Once it is
  * published (or discarded) the person writes how many answered and what worked: Claude reads it before proposing others.
  * The screens are not edited here (that is on the computer, in Historias). A save Reloop does not take keeps what was
- * written, says so and sends it again on «Guardar de nuevo» (`useStoryEditor`).
+ * written, says so and sends it again on «Guardar de nuevo» (`useStoryEditor`), and leaving with something not saved asks
+ * first (`useLeaveGuard`).
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -14,6 +15,7 @@ import { StatusBadge } from "../../../ui/status.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { storyQuery, type Feedback, type Story, type StoryChanges } from "../../api/queries/stories.ts";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
+import { useLeaveGuard } from "../../lib/use-leave-guard.ts";
 import {
   STORY_STATUS_TONES,
   frameClipboardText,
@@ -95,6 +97,8 @@ function StoryBody({ story }: { story: Story }) {
     onStory: (saved) => putStoryInCaches(queryClient, saved),
     sectionRef,
   });
+  // «Volver», a link, the swipe back and closing the tab ask before losing a note that was not saved
+  useLeaveGuard({ settled: editor.settled, hasUnsavedWork: editor.hasUnsavedWork });
   const { status, feedback } = editor.shown;
   const published = status === "published";
   const meta = [storyPurposeLabel(story.purpose), storyKindLabel(story.kind)].filter(Boolean);
