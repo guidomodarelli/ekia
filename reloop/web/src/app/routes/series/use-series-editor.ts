@@ -28,6 +28,10 @@ export type SeriesEdit = Partial<SeriesDraft>;
 const CONFLICT_NOTICE =
   "Mientras editabas, la serie cambió (la guardó Claude u otra pestaña). Te muestro la de ahora: volvé a hacer tu cambio.";
 const CONFLICT_NOTICE_MS = 6000;
+const DISCARDED_TEXT_NOTICE =
+  "Tu texto sin guardar se descartó porque la serie cambió: mirá la de ahora y volvé a escribirlo.";
+const DROPPED_CHANGE_NOTICE =
+  "Ese cambio no se guardó porque la serie cambió mientras tanto: mirá la de ahora y volvé a hacerlo.";
 
 const draftOf = (series: Series): SeriesDraft => ({
   title: series.title,
@@ -113,7 +117,9 @@ export function useSeriesEditor({ series, send, fetchCurrent, onSeries, sectionR
     own.pending++;
     const epoch = own.epoch;
     own.queue = own.queue.then(async () => {
-      // after a refusal, what was waiting is not sent over what Reloop has
+      // after a refusal, what was waiting (and what was done while Reloop's version was fetched) is not sent over what
+      // Reloop has
+      if (epoch !== own.epoch) notify.info(DROPPED_CHANGE_NOTICE, CONFLICT_NOTICE_MS);
       if (epoch === own.epoch) {
         try {
           const saved = await send(series.id, { ...changes, baseUpdatedAt: own.base });
@@ -132,18 +138,27 @@ export function useSeriesEditor({ series, send, fetchCurrent, onSeries, sectionR
     });
   }
 
-  /** After a refused save: Reloop's own words, and the series as Reloop has it. */
+  /**
+   * After a refused save: Reloop's own words, and the series as Reloop has it. On screen is always what is saved, never
+   * what the person did meanwhile, and `epoch` moves again at the end: a change made while the current version was being
+   * fetched is dropped, not sent over it with the new base.
+   */
   async function showWhatReloopHas(saveError: unknown): Promise<void> {
     if (saveError instanceof ApiError && saveError.status === 409) {
       notify.info(CONFLICT_NOTICE, CONFLICT_NOTICE_MS);
       try {
         const current = await fetchCurrent(series.id);
+        // a text that was being typed goes with the rest: the person is told
+        if (isTypingIn(sectionRef.current) && state.current.draft !== state.current.committed)
+          notify.info(DISCARDED_TEXT_NOTICE, CONFLICT_NOTICE_MS);
         adopt(current);
         onSeries(current);
       } catch (fetchError) {
         console.error(`series:showWhatReloopHas no se pudo traer la serie ${series.id} después del 409`, fetchError);
         notify.error(`No se pudo traer la versión de ahora: ${reasonForPerson(fetchError)}`);
+        adopt(state.current.saved);
       }
+      state.current.epoch++;
       return;
     }
     console.error(`series:save no se pudo guardar la serie ${series.id}`, saveError);

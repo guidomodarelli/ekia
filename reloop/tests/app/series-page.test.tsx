@@ -1088,6 +1088,134 @@ describe("the series page", () => {
       ]);
     });
 
+    it("a change made while the current version is being fetched after a 409 is never sent over Claude's version", async () => {
+      mountAt("/series", reloop.baseUrl);
+      await screen.findByRole("region", { name: "Objeciones de los clientes" });
+      const { held, release } = aGate();
+      reloop.routes[`GET /api/series/${OBJECTIONS_ID}`] = async () => {
+        await held;
+        return { status: 200, body: store.get(OBJECTIONS_ID) };
+      };
+      store.set(OBJECTIONS_ID, {
+        ...store.get(OBJECTIONS_ID)!,
+        episodes: store
+          .get(OBJECTIONS_ID)!
+          .episodes.map((one, index) => (index ? one : { ...one, topic: "«Lo de Claude»" })),
+        updatedAt: "2026-12-08T11:00:00.000Z",
+      });
+
+      // a save that is refused with 409; the fetch of the current version is held
+      const description = within(sectionOf("Objeciones de los clientes")).getByRole("textbox", {
+        name: "Descripción de la serie",
+      });
+      fireEvent.change(description, { target: { value: "Mi descripción" } });
+      fireEvent.blur(description);
+      await waitFor(() =>
+        expect(
+          patchesOf(reloop),
+          "ERROR: el guardado que iba a dar 409 no salió. POR QUÉ: sin él no hay recuperación que cruzar. CÓMO: revisá leaveDescription en web/src/app/routes/series/series-section.tsx.",
+        ).toHaveLength(1),
+      );
+      await screen.findByText(/Mientras editabas, la serie cambió/);
+
+      // the person adds an episode meanwhile
+      const next = within(sectionOf("Objeciones de los clientes")).getByRole("textbox", {
+        name: "Tema del próximo episodio",
+      });
+      fireEvent.change(next, { target: { value: "«Es complicado»" } });
+      fireEvent.keyDown(next, { key: "Enter" });
+      release();
+
+      await waitFor(() =>
+        expect(
+          topicOf(episodeRows("Objeciones de los clientes")[0]!),
+          "ERROR: la pantalla no quedó con la serie de Claude. POR QUÉ: la persona seguiría editando una versión que ya no existe. CÓMO: showWhatReloopHas (web/src/app/routes/series/use-series-editor.ts) adopta la versión traída.",
+        ).toBe("«Lo de Claude»"),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(
+        patchesOf(reloop),
+        "ERROR: un cambio hecho mientras se traía la versión de Claude salió con la base nueva. POR QUÉ: pisa lo que guardó Claude sin dar el conflicto. CÓMO: en web/src/app/routes/series/use-series-editor.ts, showWhatReloopHas tiene que avanzar epoch también al terminar la recuperación, para descartar lo hecho durante ella.",
+      ).toHaveLength(1);
+      expect(store.get(OBJECTIONS_ID)!.episodes).toHaveLength(3);
+      expect(episodeRows("Objeciones de los clientes")).toHaveLength(3);
+    });
+
+    it("a text being typed when the current version arrives is not sent over it, and the person is told", async () => {
+      mountAt("/series", reloop.baseUrl);
+      await screen.findByRole("region", { name: "Objeciones de los clientes" });
+      const { held, release } = aGate();
+      reloop.routes[`GET /api/series/${OBJECTIONS_ID}`] = async () => {
+        await held;
+        return { status: 200, body: store.get(OBJECTIONS_ID) };
+      };
+      store.set(OBJECTIONS_ID, {
+        ...store.get(OBJECTIONS_ID)!,
+        title: "La reescribió Claude",
+        updatedAt: "2026-12-08T11:00:00.000Z",
+      });
+      const description = within(sectionOf("Objeciones de los clientes")).getByRole("textbox", {
+        name: "Descripción de la serie",
+      });
+      fireEvent.change(description, { target: { value: "Mi descripción" } });
+      fireEvent.blur(description);
+      await screen.findByText(/Mientras editabas, la serie cambió/);
+
+      // the person types in the title while the fetch is going, and the version arrives with the box focused
+      const title = within(sectionOf("Objeciones de los clientes")).getByRole("textbox", {
+        name: "Título de la serie",
+      });
+      title.focus();
+      fireEvent.change(title, { target: { value: "Lo que escribía" } });
+      release();
+      await waitFor(() =>
+        expect(
+          screen.queryByText(/Tu texto sin guardar se descartó/),
+          "ERROR: la persona no se entera de que su texto sin guardar se descartó. POR QUÉ: escribió y desapareció sin explicación. CÓMO: adopt en showWhatReloopHas (web/src/app/routes/series/use-series-editor.ts) avisa si había un texto escribiéndose.",
+        ).toBeTruthy(),
+      );
+      fireEvent.blur(title);
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(
+        patchesOf(reloop),
+        "ERROR: el texto que se escribía salió como un guardado sobre la versión de Claude. POR QUÉ: pisa lo de Claude sin conflicto. CÓMO: al salir del campo, leaveTitle (web/src/app/routes/series/series-section.tsx) compara con lo guardado, que ahora es la versión traída.",
+      ).toHaveLength(1);
+      expect((title as HTMLTextAreaElement).value).toBe("La reescribió Claude");
+    });
+
+    it("when the current version cannot be fetched after a 409, the screen goes back to what is saved and says why", async () => {
+      mountAt("/series", reloop.baseUrl);
+      await screen.findByRole("region", { name: "Objeciones de los clientes" });
+      reloop.routes[`GET /api/series/${OBJECTIONS_ID}`] = { status: 500, body: { error: "Falla de prueba" } };
+      store.set(OBJECTIONS_ID, {
+        ...store.get(OBJECTIONS_ID)!,
+        title: "La reescribió Claude",
+        updatedAt: "2026-12-08T11:00:00.000Z",
+      });
+      const description = within(sectionOf("Objeciones de los clientes")).getByRole("textbox", {
+        name: "Descripción de la serie",
+      });
+      fireEvent.change(description, { target: { value: "Mi descripción" } });
+      fireEvent.blur(description);
+
+      await waitFor(() =>
+        expect(
+          screen.queryByText(/No se pudo traer la versión de ahora: .*Falla de prueba/),
+          "ERROR: no se ve que no se pudo traer la versión de ahora. POR QUÉ: la persona cree que su cambio quedó guardado. CÓMO: showWhatReloopHas (web/src/app/routes/series/use-series-editor.ts) avisa con notify.error.",
+        ).toBeTruthy(),
+      );
+      await waitFor(() =>
+        expect(
+          (
+            within(sectionOf("Objeciones de los clientes")).getByRole("textbox", {
+              name: "Descripción de la serie",
+            }) as HTMLTextAreaElement
+          ).value,
+          "ERROR: la pantalla se quedó con un cambio que no se guardó. POR QUÉ: parece guardado y se pierde al recargar. CÓMO: si falla la recuperación, showWhatReloopHas vuelve a mostrar lo último guardado (adopt(state.current.saved)).",
+        ).toBe("Una objeción por día"),
+      );
+    });
+
     it("a value Reloop refuses shows its reason and leaves what was saved as it was", async () => {
       mountAt("/series", reloop.baseUrl);
       await screen.findByRole("region", { name: "Objeciones de los clientes" });
