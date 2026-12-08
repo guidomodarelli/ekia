@@ -6,7 +6,7 @@
  * changed meanwhile), the trash, and the link of a script to its episode (`episodio_id`).
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { editedSeries, editSeries, replacedSeries } from "../../web/src/server/storage/series.ts";
+import { editedSeries, editSeries, replacedSeries, trashSeries } from "../../web/src/server/storage/series.ts";
 import { startTestServer, type BucketAccess, type TestServer } from "./server-harness.ts";
 
 let reloop: TestServer;
@@ -559,5 +559,80 @@ describe("saving a series that another save crosses", () => {
     expect(outcome).toMatchObject({ status: 404 });
     expect((await reloop.json("GET", `/api/series/${created.id}`))[0]).toBe(404);
     expect(await reloop.bucket.get(key)).toBeNull();
+  });
+});
+
+describe("deleting a series that an edit crosses", () => {
+  it("keeps in the trash the version that was deleted, with every edit that was answered 200", async () => {
+    const created = await createSeries(reloop);
+    const key = `series/items/${created.id}.json`;
+    const env = bucketWithWriteAfterRead(key, async () => {
+      // the page's save enters between the delete's read and its removal
+      await reloop.json("PATCH", `/api/series/${created.id}`, {
+        json: { description: "Editada justo antes de borrar", baseUpdatedAt: created.updatedAt },
+      });
+    });
+
+    await trashSeries(env as never, created.id, new Date().toISOString());
+
+    expect(
+      await reloop.bucket.get(key),
+      "ERROR: la serie borrada quedó en su lugar. POR QUÉ: seguiría ocupando el id. CÓMO: trashSeries (web/src/server/storage/series.ts) borra la clave después de marcarla.",
+    ).toBeNull();
+    const [status, restored] = await reloop.json<Series>("POST", `/api/series/${created.id}/restore`);
+    expect(status).toBe(200);
+    expect(
+      restored.description,
+      "ERROR: la papelera guardó la versión vieja de la serie aunque una edición ya había respondido 200. POR QUÉ: «Deshacer» pierde un cambio confirmado. CÓMO: trashSeries (web/src/server/storage/series.ts) tiene que borrar la versión que queda en la papelera: marcar la serie como borrada con un put condicional (etagMatches) y repetir si cruzó.",
+    ).toBe("Editada justo antes de borrar");
+  });
+
+  it("answers 404 to an edit that arrives after the delete decided, and keeps that edit out of the trash", async () => {
+    const created = await createSeries(reloop);
+    const key = `series/items/${created.id}.json`;
+    const env = bucketWithWriteAfterRead(key, async () => {
+      await reloop.json("PATCH", `/api/series/${created.id}`, {
+        json: { title: "Una", baseUpdatedAt: created.updatedAt },
+      });
+    });
+    await trashSeries(env as never, created.id, new Date().toISOString());
+    const [status] = await reloop.json("PATCH", `/api/series/${created.id}`, {
+      json: { title: "Tarde", baseUpdatedAt: created.updatedAt },
+    });
+    expect(
+      status,
+      "ERROR: una edición después del borrado no dio 404. POR QUÉ: podría recrear la serie borrada. CÓMO: editSeries y readSeries (web/src/server/storage/series.ts) tratan la marca de borrada como «no existe».",
+    ).toBe(404);
+  });
+
+  it("treats a series marked as deleted as not there, even if the process stopped before removing it, and restores it", async () => {
+    const created = await createSeries(reloop);
+    const key = `series/items/${created.id}.json`;
+    // what is left when the delete stopped after marking the series and copying it to the trash, before removing it
+    const marked = { ...created, deletedAt: new Date().toISOString() };
+    await reloop.bucket.put(key, JSON.stringify(marked));
+    await reloop.bucket.put(`series/trash/${created.id}.json`, JSON.stringify(marked));
+
+    expect(
+      (await reloop.json("GET", `/api/series/${created.id}`))[0],
+      "ERROR: una serie marcada como borrada se sigue viendo. POR QUÉ: un corte antes del borrado final la dejaría viva a medias. CÓMO: readDocument/listDocuments de web/src/server/storage/series.ts ignoran las vivas con deletedAt.",
+    ).toBe(404);
+    const [, listed] = await reloop.json<{ series: Series[] }>("GET", "/api/series");
+    expect(
+      listed.series.map((one) => one.id),
+      "ERROR: una serie marcada como borrada se sigue viendo. POR QUÉ: un corte antes del borrado final la dejaría viva a medias. CÓMO: readDocument/listDocuments de web/src/server/storage/series.ts ignoran las vivas con deletedAt.",
+    ).not.toContain(created.id);
+    expect(
+      (
+        await reloop.json("PATCH", `/api/series/${created.id}`, {
+          json: { title: "x", baseUpdatedAt: created.updatedAt },
+        })
+      )[0],
+      "ERROR: una serie marcada como borrada se sigue viendo. POR QUÉ: un corte antes del borrado final la dejaría viva a medias. CÓMO: readDocument/listDocuments de web/src/server/storage/series.ts ignoran las vivas con deletedAt.",
+    ).toBe(404);
+
+    const [status, restored] = await reloop.json<Series>("POST", `/api/series/${created.id}/restore`);
+    expect([status, restored.id, "deletedAt" in restored]).toEqual([200, created.id, false]);
+    expect((await reloop.json<Series>("GET", `/api/series/${created.id}`))[1].title).toBe(created.title);
   });
 });

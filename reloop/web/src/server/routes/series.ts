@@ -78,9 +78,7 @@ export const seriesRoutes = new Hono<ReloopEnv>()
   )
   .delete("/api/series/:id", async (c) => {
     const id = seriesIdParam(c);
-    const existing = await readSeries(c.env, id);
-    if (!existing) fail(404, MISSING_SERIES);
-    await trashSeries(c.env, existing, now());
+    await trashSeries(c.env, id, now());
     return sendJson(c, { ok: true as const, id });
   })
   .post("/api/series/:id/restore", async (c) => {

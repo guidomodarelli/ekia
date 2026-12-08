@@ -294,9 +294,12 @@ const seriesKey = (id: string) => `${SERIES_PREFIX}${id}.json`;
 const trashKey = (id: string) => `${SERIES_TRASH_PREFIX}${id}.json`;
 const jsonHeaders = { httpMetadata: { contentType: "application/json" } };
 
+/** A document of the bucket, or null. A live series marked as deleted (`deletedAt`, see {@link trashSeries}) is not there. */
 async function readDocument(env: Bindings, key: string): Promise<Series | null> {
   const stored = await env.VIDEOS.get(key);
-  return stored ? await stored.json<Series>() : null;
+  if (!stored) return null;
+  const document = await stored.json<Series>();
+  return key.startsWith(SERIES_PREFIX) && document.deletedAt ? null : document;
 }
 
 async function listDocuments(env: Bindings, prefix: string): Promise<Series[]> {
@@ -348,8 +351,9 @@ export async function editSeries(env: Bindings, id: string, change: (existing: S
   const key = seriesKey(id);
   for (let attempt = 0; attempt < EDIT_ATTEMPTS; attempt++) {
     const stored = await env.VIDEOS.get(key);
-    if (!stored) fail(404, MISSING_SERIES);
-    const changed = change(await stored.json<Series>());
+    const existing = stored ? await stored.json<Series>() : null;
+    if (!stored || !existing || existing.deletedAt) fail(404, MISSING_SERIES);
+    const changed = change(existing);
     const written = await env.VIDEOS.put(key, JSON.stringify(changed), {
       ...jsonHeaders,
       onlyIf: { etagMatches: stored.etag },
@@ -363,15 +367,42 @@ export async function editSeries(env: Bindings, id: string, change: (existing: S
 }
 
 /**
- * Moves a series to the trash and empties what has been there for more than {@link SERIES_TRASH_DAYS} days.
+ * Moves a series to the trash with every edit that was answered before, and empties what has been there for more than
+ * {@link SERIES_TRASH_DAYS} days. The live series is marked with `deletedAt` by a put that only goes through if it is
+ * still the version that was copied (`etagMatches`), so an edit that crosses is copied too; a marked series is a deleted
+ * one (nothing reads it nor edits it), also if the process stops before it is removed.
  *
+ * @throws the 404 of a missing series, or an Error after {@link EDIT_ATTEMPTS} crossed attempts.
  */
-export async function trashSeries(env: Bindings, series: Series, now: string): Promise<void> {
-  await env.VIDEOS.put(trashKey(series.id), JSON.stringify({ ...series, deletedAt: now }), jsonHeaders);
-  await env.VIDEOS.delete(seriesKey(series.id));
-  const limit = new Date(Date.parse(now) - SERIES_TRASH_DAYS * MILLISECONDS_PER_DAY).toISOString();
-  for (const old of await listDocuments(env, SERIES_TRASH_PREFIX))
-    if ((old.deletedAt ?? "") < limit) await env.VIDEOS.delete(trashKey(old.id));
+export async function trashSeries(env: Bindings, id: string, now: string): Promise<void> {
+  const key = seriesKey(id);
+  for (let attempt = 0; attempt < EDIT_ATTEMPTS; attempt++) {
+    const stored = await env.VIDEOS.get(key);
+    const series = stored ? await stored.json<Series>() : null;
+    if (!stored || !series || series.deletedAt) fail(404, MISSING_SERIES);
+    const deleted: Series = { ...series, deletedAt: now };
+    // 1. the copy of the trash: the version that was read
+    await env.VIDEOS.put(trashKey(id), JSON.stringify(deleted), jsonHeaders);
+    // 2. the commit: the live series is marked as deleted only if it is still the version that was copied; from here no
+    //    edit goes through (they check the same etag) and every reader sees it as gone. If an edit crossed, copy again.
+    const marked = await env.VIDEOS.put(key, JSON.stringify(deleted), {
+      ...jsonHeaders,
+      onlyIf: { etagMatches: stored.etag },
+    });
+    if (marked) {
+      // 3. only now the marked series is removed; if the process stops before, it is already gone for everyone and the
+      //    trash has the same version, so nothing is lost
+      await env.VIDEOS.delete(key);
+      const limit = new Date(Date.parse(now) - SERIES_TRASH_DAYS * MILLISECONDS_PER_DAY).toISOString();
+      for (const old of await listDocuments(env, SERIES_TRASH_PREFIX))
+        if ((old.deletedAt ?? "") < limit) await env.VIDEOS.delete(trashKey(old.id));
+      return;
+    }
+    await new Promise((wake) => setTimeout(wake, 5 + Math.random() * 20 * (attempt + 1)));
+  }
+  throw new Error(
+    `trashSeries: no se pudo borrar ${key} después de ${EDIT_ATTEMPTS} intentos (demasiados cambios a la vez)`,
+  );
 }
 
 /**
@@ -382,7 +413,7 @@ export async function trashSeries(env: Bindings, series: Series, now: string): P
 export async function restoreSeries(env: Bindings, id: string): Promise<Series> {
   const trashed = await readDocument(env, trashKey(id));
   if (!trashed) fail(404, NOT_IN_TRASH);
-  if (await env.VIDEOS.head(seriesKey(id))) fail(409, "Ya hay otra serie con ese id: no se pisa");
+  if (await readSeries(env, id)) fail(409, "Ya hay otra serie con ese id: no se pisa");
   const series: Series = { ...trashed };
   delete series.deletedAt;
   await writeSeries(env, series);

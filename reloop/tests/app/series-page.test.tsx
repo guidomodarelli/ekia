@@ -872,6 +872,73 @@ describe("the series page", () => {
       ]);
     });
 
+    it("waits for the edit that leaving a field started before deleting, so «Deshacer» brings it back", async () => {
+      mountAt("/series", reloop.baseUrl);
+      await screen.findByRole("region", { name: "Objeciones de los clientes" });
+      const { held, release } = aGate();
+      holdPatch = () => held;
+
+      // the person corrects a topic and, without leaving it by hand, touches «Borrar la serie»
+      const topic = within(episodeRows("Objeciones de los clientes")[0]!).getByRole("textbox", {
+        name: /^Tema del episodio/,
+      });
+      fireEvent.change(topic, { target: { value: "«Es carísimo»" } });
+      fireEvent.blur(topic);
+      await waitFor(() =>
+        expect(
+          patchesOf(reloop),
+          "ERROR: el guardado del tema no salió. POR QUÉ: sin él el test no prueba el cruce con el borrado. CÓMO: revisá leaveTopic en web/src/app/routes/series/series-section.tsx.",
+        ).toHaveLength(1),
+      );
+      fireEvent.click(
+        within(sectionOf("Objeciones de los clientes")).getByRole("button", {
+          name: "Borrar la serie «Objeciones de los clientes»",
+        }),
+      );
+      await new Promise((wait) => setTimeout(wait, 150));
+      expect(
+        reloop.requests.some((request) => request.method === "DELETE"),
+        "ERROR: el borrado salió con el guardado todavía en curso. POR QUÉ: la papelera guarda la versión sin la edición y «Deshacer» la pierde. CÓMO: onDelete de web/src/app/routes/series/series-section.tsx tiene que esperar editor.settled() antes de pedir el borrado.",
+      ).toBe(false);
+      release();
+
+      await waitFor(() => expect(screen.queryByRole("region", { name: "Objeciones de los clientes" })).toBeNull());
+      fireEvent.click(await screen.findByRole("button", { name: "Deshacer" }));
+      await screen.findByRole("region", { name: "Objeciones de los clientes" });
+      expect(
+        topicOf(episodeRows("Objeciones de los clientes")[0]!),
+        "ERROR: «Deshacer» trajo la serie sin la edición confirmada. POR QUÉ: se pierde un cambio que la persona hizo antes de borrar. CÓMO: onDelete de web/src/app/routes/series/series-section.tsx espera editor.settled().",
+      ).toBe("«Es carísimo»");
+    });
+
+    it("does not delete when a save it waits for is refused, and shows why", async () => {
+      mountAt("/series", reloop.baseUrl);
+      await screen.findByRole("region", { name: "Objeciones de los clientes" });
+      const topic = within(episodeRows("Objeciones de los clientes")[0]!).getByRole("textbox", {
+        name: /^Tema del episodio/,
+      });
+      fireEvent.change(topic, { target: { value: "VALOR PROHIBIDO" } });
+      fireEvent.blur(topic);
+      fireEvent.click(
+        within(sectionOf("Objeciones de los clientes")).getByRole("button", {
+          name: "Borrar la serie «Objeciones de los clientes»",
+        }),
+      );
+
+      await waitFor(() =>
+        expect(
+          screen.queryByText(/No se pudo guardar: .*«topic» es obligatorio/),
+          "ERROR: no se ve el motivo del guardado rechazado. POR QUÉ: la persona no sabe por qué no se borró. CÓMO: use-series-editor.ts avisa en showWhatReloopHas.",
+        ).toBeTruthy(),
+      );
+      await new Promise((wait) => setTimeout(wait, 150));
+      expect(
+        reloop.requests.some((request) => request.method === "DELETE"),
+        "ERROR: se borró la serie aunque un guardado se rechazó. POR QUÉ: la persona ya ve el aviso y la serie de ahora; borrarla es otra decisión. CÓMO: onDelete de web/src/app/routes/series/series-section.tsx no pide el borrado si editor.settled() da false.",
+      ).toBe(false);
+      expect(screen.queryByRole("region", { name: "Objeciones de los clientes" })).toBeTruthy();
+    });
+
     it("deletes a series to the trash and brings it back with «Deshacer»", async () => {
       mountAt("/series", reloop.baseUrl);
       await screen.findByRole("region", { name: "Preguntas frecuentes" });

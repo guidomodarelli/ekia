@@ -121,6 +121,11 @@ export function SeriesSection({
     if (!(await editor.settled()) || !mounted.current) return;
     await navigate({ to: "/preproduction", search: { episode: episodeId } });
   }
+  /** Deleting waits for this series' saves (leaving a field started one), and does not go on if one was refused. */
+  async function deleteAfterSaves(): Promise<void> {
+    if (!(await editor.settled())) return;
+    onDelete();
+  }
   function addEpisode(): void {
     const topic = nextTopic.trim();
     if (!topic) return;
@@ -157,7 +162,7 @@ export function SeriesSection({
           label={`Borrar la serie «${title}»`}
           icon={<Trash2 className="size-4" />}
           disabled={!online}
-          onClick={onDelete}
+          onClick={() => void deleteAfterSaves()}
         />
       </div>
       <AutoGrowTextarea
