@@ -96,7 +96,10 @@ export function StoryEditor({
   const { title, why, status, purpose, kind, frames, feedback } = editor.shown;
   const kindOptions = kindsOfGroup(purpose);
   const [nextVisual, setNextVisual] = useState("");
-  const [uploadingId, setUploadingId] = useState<string | null>(null);
+  const [uploadingIds, setUploadingIds] = useState<string[]>([]);
+  /** The number of the file that was picked last on each screen that is uploading: only that one stays on the screen. */
+  const latestPick = useRef<Record<string, number>>({});
+  const pickCount = useRef(0);
   const [deletingNow, setDeletingNow] = useState(false);
   const deleting = useRef(false);
   const headingId = useId();
@@ -146,15 +149,22 @@ export function StoryEditor({
       notify.error(refusal);
       return;
     }
-    setUploadingId(frameId);
+    pickCount.current += 1;
+    const pick = pickCount.current;
+    latestPick.current[frameId] = pick;
+    setUploadingIds((current) => (current.includes(frameId) ? current : [...current, frameId]));
+    let uploaded: Awaited<ReturnType<typeof uploadStoryFile>> | null = null;
     try {
-      const media = await uploadStoryFile(api, story.id, file);
-      if (mounted.current) changeFrame(frameId, { media });
+      uploaded = await uploadStoryFile(api, story.id, file);
     } catch (uploadError) {
       console.error(`StoryEditor:pickFile no se pudo subir «${file.name}» a la historia ${story.id}`, uploadError);
       notify.error(`No se pudo subir «${file.name}»: ${reasonForPerson(uploadError)}`);
     }
-    if (mounted.current) setUploadingId(null);
+    // a file picked on this screen after this one is the one that stays: this one is left out when it finishes
+    if (!mounted.current || latestPick.current[frameId] !== pick) return;
+    delete latestPick.current[frameId];
+    setUploadingIds((current) => current.filter((id) => id !== frameId));
+    if (uploaded) changeFrame(frameId, { media: uploaded });
   }
   function removeFile(frameId: string): void {
     const frame = editor.draft().frames.find((one) => one.id === frameId);
@@ -306,7 +316,7 @@ export function StoryEditor({
             position={index + 1}
             total={frames.length}
             online={online}
-            uploading={uploadingId === frame.id}
+            uploading={uploadingIds.includes(frame.id)}
             onType={(field, text) => typeFrame(frame.id, field, text)}
             onTextDone={(field, text) => leaveFrameText(frame.id, field, text)}
             onSticker={(sticker) => changeFrame(frame.id, { sticker })}

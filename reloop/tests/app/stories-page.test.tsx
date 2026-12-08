@@ -98,6 +98,15 @@ const installClipboard = () =>
     value: { writeText: async (text: string) => void copied.push(text) },
   });
 
+/** A promise a test settles by hand: a request that waits for `resolve()` before it answers. */
+function closedGate(): { promise: Promise<void>; resolve: () => void } {
+  const gate = { promise: Promise.resolve(), resolve: () => {} };
+  gate.promise = new Promise<void>((settle) => {
+    gate.resolve = () => settle();
+  });
+  return gate;
+}
+
 /** A user-event session that keeps the page's clipboard (setup replaces it with its own). */
 function newUser(options: Parameters<typeof userEvent.setup>[0] = {}) {
   const user = userEvent.setup(options);
@@ -627,6 +636,58 @@ describe("the stories page", () => {
       await user.upload(zone, new File(["x"], "foto.png", { type: "image/png" }));
       expect(await screen.findByText(/No se pudo subir «foto.png»/)).toBeTruthy();
       expect(patchesOf(reloop)).toHaveLength(0);
+    });
+
+    it("keeps the last file picked on a screen when an older upload finishes after it", async () => {
+      const { promise: firstUploadGate, resolve: finishFirstUpload } = closedGate();
+      reloop.routes[`POST /api/stories/${IDEA_ID}/files`] = async (request: FakeRequest) => {
+        if (request.path.includes("name=grande.mp4")) {
+          await firstUploadGate;
+          return { status: 200, body: { id: "7".repeat(32), name: "grande.mp4", type: "video/mp4", bytes: 9 } };
+        }
+        return { status: 200, body: { id: "8".repeat(32), name: "chica.png", type: "image/png", bytes: 5 } };
+      };
+      store.set(IDEA_ID, {
+        ...store.get(IDEA_ID)!,
+        frames: store.get(IDEA_ID)!.frames.map((one, index) => (index === 2 ? { ...one, media: null } : one)),
+      });
+      const user = await openIdea();
+      const zone = within(frameRows(TITLE)[2]!).getByLabelText(/Foto o video de la pantalla 3/);
+      await user.upload(zone, new File(["x"], "grande.mp4", { type: "video/mp4" }));
+      await user.upload(zone, new File(["x"], "chica.png", { type: "image/png" }));
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
+      finishFirstUpload();
+      await waitFor(() => expect(reloop.requests.filter((request) => request.path.includes("/files"))).toHaveLength(2));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      });
+      expect(store.get(IDEA_ID)!.frames[2]!.media?.name).toBe("chica.png");
+      expect(patchesOf(reloop)).toHaveLength(1);
+    });
+
+    it("shows the upload of each screen while two screens upload at once", async () => {
+      const { promise: firstUploadGate, resolve: finishFirstUpload } = closedGate();
+      reloop.routes[`POST /api/stories/${IDEA_ID}/files`] = async (request: FakeRequest) => {
+        if (request.path.includes("name=primera.png")) await firstUploadGate;
+        return { status: 200, body: { id: "9".repeat(32), name: "x.png", type: "image/png", bytes: 5 } };
+      };
+      store.set(IDEA_ID, {
+        ...store.get(IDEA_ID)!,
+        frames: store.get(IDEA_ID)!.frames.map((one) => ({ ...one, media: null })),
+      });
+      const user = await openIdea();
+      await user.upload(
+        within(frameRows(TITLE)[0]!).getByLabelText(/Foto o video de la pantalla 1/),
+        new File(["x"], "primera.png", { type: "image/png" }),
+      );
+      await user.upload(
+        within(frameRows(TITLE)[1]!).getByLabelText(/Foto o video de la pantalla 2/),
+        new File(["x"], "segunda.png", { type: "image/png" }),
+      );
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
+      expect(within(frameRows(TITLE)[0]!).getByText("Subiendo…")).toBeTruthy();
+      finishFirstUpload();
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(2));
     });
 
     it("takes a file off the screen, but not when it would leave the screen with nothing", async () => {
