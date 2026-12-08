@@ -449,6 +449,22 @@ describe("the script of an episode", () => {
     expect(answer.error).toContain("000000000000");
     expect((await reloop.json("GET", "/api/preproduction/scripts/20261208-120000"))[0]).toBe(404);
   });
+
+  it("leaves the idea as it was when the script it came with names an episode that is not there", async () => {
+    const [, idea] = await reloop.json<{ id: string }>("POST", "/api/ideas", { json: { title: "Una idea" } });
+    const statusOfIdea = async () =>
+      (await reloop.json<{ ideas: { id: string; status: string }[] }>("GET", "/api/ideas"))[1].ideas.find(
+        (one) => one.id === idea.id,
+      )?.status;
+    expect(await statusOfIdea()).toBe("new");
+
+    const [status] = await reloop.json("PUT", "/api/preproduction/scripts/20261208-130000", {
+      json: { ...script, idea_id: idea.id, episodio_id: "000000000000" },
+    });
+
+    expect(status).toBe(404);
+    expect(await statusOfIdea()).toBe("new");
+  });
 });
 
 /**

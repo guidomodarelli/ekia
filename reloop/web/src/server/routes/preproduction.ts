@@ -156,13 +156,9 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
     const key = keyOf(kind, id);
     const existing = await readDocument<Script & Style>(c.env, key);
     const saved = kind === "scripts" ? newScript(body, id, existing) : newStyle(body, id, existing);
-    // «Crear guion» on Ideas: the idea it says it comes from must be there, and a new one goes «doing» (one kept from
-    // an earlier save is not checked again: the idea may have been deleted since)
-    const sentIdea =
-      kind === "scripts" && isPlainObject(body) && typeof body.idea_id === "string" ? body.idea_id.trim() : "";
-    if (sentIdea) await startIdeaForScript(c.env, sentIdea, new Date().toISOString());
     // «Crear guion» on Series: the episode it says it comes from must be there (one kept from an earlier save is not
-    // checked again: its series may have been deleted since)
+    // checked again: its series may have been deleted since). Before the idea's effect: a script that is refused
+    // leaves everything as it was
     const sentEpisode =
       kind === "scripts" && isPlainObject(body) && typeof body.episodio_id === "string" ? body.episodio_id.trim() : "";
     if (
@@ -171,6 +167,11 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
       !(await episodeExists(c.env, sentEpisode))
     )
       fail(404, `Ese episodio no existe en Series (¿borraste la serie?): ${sentEpisode.slice(0, 40)}`);
+    // «Crear guion» on Ideas: the idea it says it comes from must be there, and a new one goes «doing» (one kept from
+    // an earlier save is not checked again: the idea may have been deleted since)
+    const sentIdea =
+      kind === "scripts" && isPlainObject(body) && typeof body.idea_id === "string" ? body.idea_id.trim() : "";
+    if (sentIdea) await startIdeaForScript(c.env, sentIdea, new Date().toISOString());
     await writeDocument(c.env, key, saved);
     return sendJson(c, saved);
   })
