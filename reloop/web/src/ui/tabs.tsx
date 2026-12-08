@@ -43,11 +43,12 @@ export interface SegmentOption<Value extends string> {
 }
 
 /**
- * What `fill` adds: the options share the width equally and a long label wraps, and every option stretches to the
+ * What `fill` adds: the options share the width equally, a long label wraps (its count goes below when it does not fit
+ * beside it), and every option stretches to the
  * tallest one (ReUI's group centers its items, so a label in two lines left the others shorter, 29/11/2026).
  */
 const FILL_GROUP = "w-full items-stretch";
-const FILL_ITEM = "h-auto min-h-8 min-w-0 flex-1 px-2 py-1 leading-tight whitespace-normal";
+const FILL_ITEM = "h-auto min-h-8 min-w-0 flex-1 flex-wrap gap-y-0 px-2 py-1 leading-tight whitespace-normal";
 
 /**
  * One choice among a few, always one chosen.
