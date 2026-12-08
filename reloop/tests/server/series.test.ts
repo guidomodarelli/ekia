@@ -128,6 +128,9 @@ describe("series", () => {
   describe("what Claude sends is checked, and a wrong value says which goes", () => {
     it.each([
       [{ title: "", episodes: [{ topic: "a" }] }, "«title» es obligatorio"],
+      [{ title: 5, episodes: [{ topic: "a" }] }, "«title» es obligatorio"],
+      [{ title: "Mal", description: ["x"], episodes: [{ topic: "a" }] }, "«description» tiene que ser un texto"],
+      [{ title: "Mal", episodes: [{ topic: 5 }] }, "El episodio 1: «topic» es obligatorio"],
       [{ title: "Sin lista" }, "«episodes» tiene que ser una lista"],
       [{ title: "Vacía", episodes: [] }, "La serie necesita al menos un episodio"],
       [{ title: "Mal", episodes: [{ topic: "a" }, "b"] }, "El episodio 2 tiene que ser un objeto"],

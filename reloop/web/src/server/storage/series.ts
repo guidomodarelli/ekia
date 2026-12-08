@@ -83,16 +83,17 @@ export const isSeriesId = (id: string) => SERIES_ID.test(id);
 /** A new series or episode id. */
 export const newSeriesId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 
-/** «Un   texto\n largo» → «Un texto largo», cut at `max`. */
+/** «Un   texto\n largo» → «Un texto largo», cut at `max` ("" for anything that is not text). */
 const oneLine = (text: unknown, max: number): string =>
-  String(text ?? "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, max);
+  (typeof text === "string" ? text : "").replace(/\s+/g, " ").trim().slice(0, max);
 
-/** A longer text: lines and blank lines stay, the spaces inside a line collapse. */
+/**
+ * A longer text: lines and blank lines stay, the spaces inside a line collapse.
+ *
+ * @throws a 400 when it is not text (absent and `null` are an empty one).
+ */
 const paragraphs = (text: unknown, max: number): string =>
-  String(text ?? "")
+  (typeof text === "string" ? text : text == null ? "" : fail(400, "«description» tiene que ser un texto"))
     .replace(/\r\n?/g, "\n")
     .split("\n")
     .map((line) => line.replace(/[ \t]+/g, " ").trim())
@@ -113,8 +114,12 @@ const isRealDay = (text: string): boolean => {
 const addDays = (day: string, days: number): string =>
   new Date(Date.parse(`${day}T00:00:00Z`) + days * MILLISECONDS_PER_DAY).toISOString().slice(0, 10);
 
+/** A wrong value as the error shows it: text as is, anything else as JSON (`series.py` says it the same way), cut at 40. */
+const shown = (sent: unknown): string =>
+  (typeof sent === "string" ? sent : (JSON.stringify(sent) ?? String(sent))).slice(0, 40);
+
 const wrongDay = (field: string, sent: unknown) =>
-  `${field} dice «${String(sent).slice(0, 40)}», que no es una fecha válida; usá AAAA-MM-DD`;
+  `${field} dice «${shown(sent)}», que no es una fecha válida; usá AAAA-MM-DD`;
 
 /**
  * A field that takes one value of a list: absent, `null` and "" leave it empty.
@@ -126,7 +131,7 @@ function listValue(sent: unknown, where: string, field: string, allowed: Record<
   if (typeof sent !== "string" || !Object.hasOwn(allowed, sent))
     fail(
       400,
-      `${where}: «${field}» dice «${String(sent).slice(0, 40)}», que no es un valor válido; usá uno de estos: ${Object.keys(allowed).join(", ")}`,
+      `${where}: «${field}» dice «${shown(sent)}», que no es un valor válido; usá uno de estos: ${Object.keys(allowed).join(", ")}`,
     );
   return sent;
 }
@@ -160,7 +165,7 @@ function cleanEpisodes(sent: unknown, startDate: string): Episode[] {
       if (typeof entry.id !== "string" || !isSeriesId(entry.id))
         fail(
           400,
-          `${where}: «id» dice «${String(entry.id).slice(0, 40)}», que no es un id de episodio (usá el que devuelve «series.py show --json» o no lo mandes)`,
+          `${where}: «id» dice «${shown(entry.id)}», que no es un id de episodio (usá el que devuelve «series.py show --json» o no lo mandes)`,
         );
       const first = seenAt.get(entry.id);
       if (first !== undefined) fail(400, `Los episodios ${first} y ${position} tienen el mismo id`);
