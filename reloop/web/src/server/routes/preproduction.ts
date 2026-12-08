@@ -43,6 +43,7 @@ import { changeScript } from "../storage/script-documents.ts";
 import {
   contentDispositionOf,
   deleteScriptFiles,
+  settleScriptFiles,
   fileKey,
   isFileId,
   refuseHeavyFile,
@@ -205,7 +206,8 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
     const existing = await readDocument<Script & Style>(c.env, key);
     // a style is plain; a script is written only if no other save crossed it (see `changeScript`)
     const checkedStyle = kind === "styles" ? newStyle(body, id, existing as Style | null) : null;
-    if (kind === "scripts") newScript(body, id, existing as Script | null); // a body that is wrong answers 400 before any effect
+    // a body that is wrong, or that lists a file that is not uploaded, answers 400 before any effect (the idea's)
+    if (kind === "scripts") await settleScriptFiles(c.env, newScript(body, id, existing as Script | null));
     // «Crear guion» on Series: the episode it says it comes from must be there (one kept from an earlier save is not
     // checked again: its series may have been deleted since). Before the idea's effect: a script that is refused
     // leaves everything as it was

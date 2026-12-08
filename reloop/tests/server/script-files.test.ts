@@ -351,6 +351,26 @@ describe("what happens to the files when the script changes", () => {
     expect(editStatus).toBe(200);
   });
 
+  it("a script refused for listing a file that was not uploaded leaves its idea as it was", async () => {
+    const [, idea] = await reloop.json<{ id: string }>("POST", "/api/ideas", { json: { title: "Una idea" } });
+    const statusOfIdea = async () =>
+      (await reloop.json<{ ideas: { id: string; status: string }[] }>("GET", "/api/ideas"))[1].ideas.find(
+        (one) => one.id === idea.id,
+      )?.status;
+
+    const [status] = await saveScript(
+      { idea_id: idea.id, recursos: { archivos: [{ id: "c".repeat(32) }] } },
+      "20261208-150160",
+    );
+
+    expect(status).toBe(400);
+    expect(
+      await statusOfIdea(),
+      "ERROR: un guion rechazado (400) dejó su idea en «doing». POR QUÉ: la idea queda como en curso sin guion y la persona no la vuelve a ver como nueva. CÓMO: en el PUT de web/src/server/routes/preproduction.ts, comprobá todo lo que puede rechazar el guion (settleScriptFiles incluido) antes de startIdeaForScript.",
+    ).toBe("new");
+    expect((await reloop.json("GET", "/api/preproduction/scripts/20261208-150160"))[0]).toBe(404);
+  });
+
   it("emptying the trash deletes every file of the script, across all the pages of the listing", async () => {
     const stored = new Map<string, number>(
       Array.from({ length: 5 }, (_, index) => [`preproduction/files/20261208-150150/${"a".repeat(31)}${index}`, 1]),
