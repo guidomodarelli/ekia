@@ -87,6 +87,12 @@ interface Closings {
   key: number;
 }
 
+const DECISION_KEYS = ["intencion", "forma", "pedido"] as const;
+
+/** Which of the three decisions an edit carries. */
+const decisionKeysOf = (edit: ScriptEdit): (typeof DECISION_KEYS)[number][] =>
+  DECISION_KEYS.filter((key) => key in edit);
+
 /** The intention, the format and the request a script has ("" and an empty request in one saved before them). */
 const decisionsOf = (script: Script): ScriptDecisionValues => ({
   intencion: script.intencion ?? "",
@@ -262,6 +268,8 @@ export function ScriptEditor({
   const projectDialogs = useProjectDialogs();
   const navigate = useNavigate();
   // What the save queue reads right away (the version it sends); the status the page shows is state.
+  /** How many saves of each decision were asked for and have not answered yet: a newer choice still in flight wins over any answer. */
+  const pendingDecisions = useRef({ intencion: 0, forma: 0, pedido: 0 });
   const saving = useRef({ editado: script.editado, estado: script.estado, queue: Promise.resolve() });
   const [status, setStatus] = useState<ScriptStatus>(script.estado ?? "por grabar");
   const [closings, setClosings] = useState<Closings>(() => ({
@@ -339,7 +347,16 @@ export function ScriptEditor({
         state.editado = saved.editado;
         state.estado = saved.estado;
         setStatus(saved.estado ?? "por grabar");
-        setDecisions(decisionsOf(saved));
+        // only what has no newer edit still pending takes the server's value; the rest is already on its way
+        const answered = decisionsOf(saved);
+        const ownKeys = decisionKeysOf(edit);
+        const hasNewerEdit = (key: (typeof DECISION_KEYS)[number]) =>
+          pendingDecisions.current[key] - (ownKeys.includes(key) ? 1 : 0) > 0;
+        setDecisions((current) => ({
+          intencion: hasNewerEdit("intencion") ? current.intencion : answered.intencion,
+          forma: hasNewerEdit("forma") ? current.forma : answered.forma,
+          pedido: hasNewerEdit("pedido") ? current.pedido : answered.pedido,
+        }));
         onSaved(saved);
       } catch (saveError) {
         if (saveError instanceof ApiError && saveError.status === 409) {
@@ -353,6 +370,7 @@ export function ScriptEditor({
           notify.error(`No se pudo guardar: ${messageForPerson(saveError)}`);
         }
       }
+      for (const key of decisionKeysOf(edit)) pendingDecisions.current[key] -= 1;
     });
     return state.queue;
   }
@@ -360,6 +378,7 @@ export function ScriptEditor({
   /** Corrects the intention, the format or the request: shown right away, saved like any other edit. */
   function changeDecisions(edit: ScriptDecisionEdit): void {
     setDecisions((current) => ({ ...current, ...edit }));
+    for (const key of decisionKeysOf(edit)) pendingDecisions.current[key] += 1;
     void save(edit);
   }
 

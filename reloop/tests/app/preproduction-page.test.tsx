@@ -191,6 +191,22 @@ function editLine(line: HTMLElement, html: string): void {
   fireEvent.focusOut(line);
 }
 
+/** The server as the page's saves find it: a save answers with the whole script as it was left, only after the test releases it. */
+function holdSaves(routes: FakeRoutes, script: object, failFirst = false) {
+  let server = script;
+  const releases: (() => void)[] = [];
+  let count = 0;
+  routes[`POST /api/preproduction/scripts/${OPEN_ID}`] = async (request) => {
+    const number = ++count;
+    await new Promise<void>((release) => releases.push(release));
+    if (failFirst && number === 1) return { status: 500, body: { error: "R2 no respondió" } };
+    server = { ...server, ...(request.json as object), editado: 100 + number };
+    return { status: 200, body: server };
+  };
+  return { releases };
+}
+const pedidoButton = () => screen.getByRole("button", { name: /^Pedido:/ });
+
 describe("Guiones", () => {
   let reloop: FakeReloop;
   let routes: FakeRoutes;
@@ -361,6 +377,60 @@ describe("Guiones", () => {
           pedido: { tipo: "comenta", palabra: "PLANTILLA", que: "la guía en PDF" },
         }),
       );
+    });
+
+    describe("with a save still in flight", () => {
+      it("keeps the newer choice when the answer of an older save arrives", async () => {
+        const user = userWithClipboard();
+        const { releases } = holdSaves(routes, SOLD);
+        mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+        await user.click(await screen.findByRole("button", { name: "Para qué es: Vender" }));
+        await user.click(await screen.findByRole("menuitemradio", { name: "Educar" }));
+        await waitFor(() => expect(releases).toHaveLength(1));
+        // meanwhile (the first save has not answered): the request becomes «mensaje»
+        await user.click(pedidoButton());
+        await user.click(await screen.findByRole("menuitemradio", { name: /^Que escriba por privado/ }));
+        expect(pedidoButton().getAttribute("aria-label")).toBe("Pedido: Que escriba por privado");
+
+        releases[0]!(); // the answer of the intention's save says «comenta»: it must not undo the newer choice
+        await waitFor(() => expect(releases).toHaveLength(2));
+        expect(pedidoButton().getAttribute("aria-label")).toBe("Pedido: Que escriba por privado");
+        expect(screen.getByRole("button", { name: "Para qué es: Educar" })).toBeTruthy();
+
+        releases[1]!();
+        await waitFor(() =>
+          expect(bodiesOf(reloop, "POST", `/api/preproduction/scripts/${OPEN_ID}`).at(-1)).toMatchObject({
+            pedido: { tipo: "mensaje" },
+          }),
+        );
+        // leaving the keyword field saves «mensaje», not the «comenta» an old answer brought back
+        const keyword = await screen.findByRole("textbox", { name: "Palabra clave" });
+        await user.click(keyword);
+        await user.tab();
+        await waitFor(() => expect(releases).toHaveLength(3));
+        expect(bodiesOf(reloop, "POST", `/api/preproduction/scripts/${OPEN_ID}`).at(-1)).toMatchObject({
+          pedido: { tipo: "mensaje" },
+        });
+        releases[2]!();
+      });
+
+      it("a save that fails does not undo a newer choice that is still being saved", async () => {
+        const user = userWithClipboard();
+        const { releases } = holdSaves(routes, SOLD, true);
+        mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+        await user.click(await screen.findByRole("button", { name: "Para qué es: Vender" }));
+        await user.click(await screen.findByRole("menuitemradio", { name: "Educar" }));
+        await waitFor(() => expect(releases).toHaveLength(1));
+        await user.click(pedidoButton());
+        await user.click(await screen.findByRole("menuitemradio", { name: /^Que escriba por privado/ }));
+
+        releases[0]!(); // the intention's save fails
+        expect(await screen.findByText(/No se pudo guardar/)).toBeTruthy();
+        await waitFor(() => expect(releases).toHaveLength(2));
+        expect(pedidoButton().getAttribute("aria-label")).toBe("Pedido: Que escriba por privado");
+        releases[1]!();
+        await waitFor(() => expect(pedidoButton().getAttribute("aria-label")).toBe("Pedido: Que escriba por privado"));
+      });
     });
 
     it("«Otra versión» keeps all three", async () => {
