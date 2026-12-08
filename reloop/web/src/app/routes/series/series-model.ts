@@ -45,15 +45,16 @@ export function moveEpisode(episodes: readonly Episode[], from: number, to: numb
 }
 
 /**
- * The day a new episode gets: the one after the last day the series has.
+ * The day a new episode gets: the one after the latest day the series has (a day changed by hand may not be the last
+ * episode's).
  *
  * @param episodes the episodes in order.
  * @returns `AAAA-MM-DD`, or "" when no episode has a day.
  */
 export function nextEpisodeDate(episodes: readonly Episode[]): string {
   const days = episodes.map((episode) => utcOfDay(episode.date)).filter((instant) => instant !== null);
-  const lastDay = days.at(-1);
-  return lastDay === undefined ? "" : new Date(lastDay + MILLISECONDS_PER_DAY).toISOString().slice(0, 10);
+  if (!days.length) return "";
+  return new Date(Math.max(...days) + MILLISECONDS_PER_DAY).toISOString().slice(0, 10);
 }
 
 /** The short weekday of a day («jue»), or "" when it is not a day. */

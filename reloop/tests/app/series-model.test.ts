@@ -67,6 +67,17 @@ describe("nextEpisodeDate", () => {
     expect(nextEpisodeDate([episode("a", "Uno", "2028-02-28")])).toBe("2028-02-29");
   });
 
+  it("is the day after the latest day, not after the day of the last episode of the list", () => {
+    expect(
+      nextEpisodeDate([
+        episode("a", "Uno", "2026-12-10"),
+        episode("b", "Dos", "2026-12-20"),
+        episode("c", "Tres", "2026-12-12"),
+      ]),
+    ).toBe("2026-12-21");
+    expect(nextEpisodeDate([episode("a", "Uno", "2026-12-20"), episode("b", "Dos")])).toBe("2026-12-21");
+  });
+
   it("looks for the last episode that has a day and is empty when none has", () => {
     expect(nextEpisodeDate([episode("a", "Uno", "2026-12-10"), episode("b", "Dos")])).toBe("2026-12-11");
     expect(nextEpisodeDate([episode("a", "Uno")])).toBe("");
