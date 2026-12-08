@@ -144,9 +144,11 @@ function listValue(sent: unknown, where: string, field: string, allowed: Record<
  *
  * @param sent the `episodes` of the body.
  * @param startDate the day of the first episode: the ones with no date get one per day from it, by position.
+ * @param keepIds whether an episode keeps the id it brings. A new series never does: its episodes get ids of their own,
+ *   so no two series share an episode (and a script links to exactly one).
  * @throws a 400 that says which episode and what is wrong.
  */
-function cleanEpisodes(sent: unknown, startDate: string): Episode[] {
+function cleanEpisodes(sent: unknown, startDate: string, keepIds: boolean): Episode[] {
   if (!Array.isArray(sent)) fail(400, "«episodes» tiene que ser una lista de episodios");
   if (!sent.length) fail(400, "La serie necesita al menos un episodio");
   if (sent.length > MAX_EPISODES)
@@ -163,7 +165,7 @@ function cleanEpisodes(sent: unknown, startDate: string): Episode[] {
     const topic = oneLine(entry.topic, MAX_EPISODE_TOPIC_LENGTH);
     if (!topic) fail(400, `${where}: «topic» es obligatorio (de qué trata el episodio, en una frase)`);
     let id = newSeriesId();
-    if (entry.id !== undefined && entry.id !== null && entry.id !== "") {
+    if (keepIds && entry.id !== undefined && entry.id !== null && entry.id !== "") {
       if (typeof entry.id !== "string" || !isSeriesId(entry.id))
         fail(
           400,
@@ -224,16 +226,17 @@ function nextUpdatedAt(now: string, previous: string | undefined): string {
  *
  * @param body the parsed body.
  * @param id its new id.
+ * @param keepEpisodeIds whether the episodes keep the ids they bring (only when replacing a series; a new one gives its own).
  * @param now the current instant (ISO UTC).
  * @throws a 400 that says what is wrong.
  */
-export function newSeries(body: unknown, id: string, now: string): Series {
+export function newSeries(body: unknown, id: string, now: string, keepEpisodeIds = false): Series {
   const sent = bodyObject(body);
   return {
     id,
     title: cleanTitle(sent.title),
     description: paragraphs(sent.description, MAX_SERIES_DESCRIPTION_LENGTH),
-    episodes: cleanEpisodes(sent.episodes, cleanStartDate(sent.startDate)),
+    episodes: cleanEpisodes(sent.episodes, cleanStartDate(sent.startDate), keepEpisodeIds),
     createdAt: now,
     updatedAt: now,
   };
@@ -247,7 +250,7 @@ export function newSeries(body: unknown, id: string, now: string): Series {
 export function replacedSeries(existing: Series, body: unknown, now: string): Series {
   const sent = bodyObject(body);
   assertCurrent(existing, sent.baseUpdatedAt, false);
-  const replaced = newSeries(sent, existing.id, now);
+  const replaced = newSeries(sent, existing.id, now, true);
   return { ...replaced, createdAt: existing.createdAt, updatedAt: nextUpdatedAt(now, existing.updatedAt) };
 }
 
@@ -265,7 +268,7 @@ export function editedSeries(existing: Series, body: unknown, now: string): Seri
     ...(sent.description !== undefined
       ? { description: paragraphs(sent.description, MAX_SERIES_DESCRIPTION_LENGTH) }
       : {}),
-    ...(sent.episodes !== undefined ? { episodes: cleanEpisodes(sent.episodes, "") } : {}),
+    ...(sent.episodes !== undefined ? { episodes: cleanEpisodes(sent.episodes, "", true) } : {}),
     updatedAt: nextUpdatedAt(now, existing.updatedAt),
   };
 }

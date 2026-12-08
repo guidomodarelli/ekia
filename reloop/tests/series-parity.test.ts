@@ -82,7 +82,8 @@ function pythonSays(bodies: Record<string, unknown>): {
 /** The message of the first problem the server finds, or null when it takes the body. */
 function serverSays(body: unknown): string | null {
   try {
-    newSeries(body, "bbbbbbbbbbbb", "2026-12-08T10:00:00.000Z");
+    // replacing a series is the path that checks and keeps the ids a body brings
+    newSeries(body, "bbbbbbbbbbbb", "2026-12-08T10:00:00.000Z", true);
     return null;
   } catch (caught) {
     if (caught instanceof ApiFailure) return String(caught.body.error);

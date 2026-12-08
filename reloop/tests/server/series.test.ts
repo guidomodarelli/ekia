@@ -58,6 +58,28 @@ describe("series", () => {
     expect(await reloop.json("GET", "/api/series")).toEqual([200, { series: [] }]);
   });
 
+  it("gives the episodes of a new series ids of its own, even when the body brings some", async () => {
+    const original = await createSeries(reloop);
+    // a «show --json» saved without --id: the same episodes with their ids, as a new series
+    const copy = await createSeries(reloop, { title: "Una copia", episodes: original.episodes });
+    expect(copy.episodes.map((episode) => episode.topic)).toEqual(original.episodes.map((episode) => episode.topic));
+    const originalIds = new Set(original.episodes.map((episode) => episode.id));
+    for (const episode of copy.episodes) {
+      expect(episode.id).toMatch(HEX_ID);
+      expect(originalIds.has(episode.id)).toBe(false);
+    }
+    expect(new Set(copy.episodes.map((episode) => episode.id)).size).toBe(copy.episodes.length);
+
+    // replacing a series does keep the ids it brings (a script remembers its episode by them)
+    const [status, replaced] = await reloop.json<Series>("PUT", `/api/series/${original.id}`, {
+      json: { title: original.title, episodes: original.episodes },
+    });
+    expect([status, replaced.episodes.map((episode) => episode.id)]).toEqual([
+      200,
+      original.episodes.map((episode) => episode.id),
+    ]);
+  });
+
   it("creates a series with its defaults and gives every episode a stable id", async () => {
     const created = await createSeries(reloop);
     expect(created).toMatchObject({ title: "Objeciones de los clientes", description: "" });
@@ -156,20 +178,6 @@ describe("series", () => {
         { title: "Mal", startDate: "2026-13-01", episodes: [{ topic: "a" }] },
         "«startDate» dice «2026-13-01», que no es una fecha válida; usá AAAA-MM-DD",
       ],
-      [
-        { title: "Mal", episodes: [{ id: "no-es-un-id", topic: "a" }] },
-        "El episodio 1: «id» dice «no-es-un-id», que no es un id de episodio",
-      ],
-      [
-        {
-          title: "Mal",
-          episodes: [
-            { id: "aaaaaaaaaaaa", topic: "a" },
-            { id: "aaaaaaaaaaaa", topic: "b" },
-          ],
-        },
-        "Los episodios 1 y 2 tienen el mismo id",
-      ],
     ])("%j → %s", async (body, message) => {
       expect(await refusal("POST", "/api/series", body)).toContain(message);
       expect(
@@ -212,6 +220,17 @@ describe("series", () => {
       expect(replaced.episodes[2]!.id).toMatch(HEX_ID);
       expect(replaced.episodes[0]!.intent).toBe("educar");
       expect(replaced.description).toBe("Una por día");
+    });
+
+    it("refuses an episode id that is not one, or that comes twice, and changes nothing", async () => {
+      const created = await createSeries(reloop);
+      const same = { id: "aaaaaaaaaaaa", topic: "a" };
+      for (const [episodes, message] of [
+        [[{ id: "no-es-un-id", topic: "a" }], "El episodio 1: «id» dice «no-es-un-id», que no es un id de episodio"],
+        [[same, { ...same, topic: "b" }], "Los episodios 1 y 2 tienen el mismo id"],
+      ] as const)
+        expect(await refusal("PUT", `/api/series/${created.id}`, { title: "Mal", episodes })).toContain(message);
+      expect((await reloop.json<Series>("GET", `/api/series/${created.id}`))[1]).toEqual(created);
     });
 
     it("does not create: a series that is not there answers 404, a wrong body 400 and nothing changes", async () => {

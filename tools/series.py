@@ -3,8 +3,9 @@ error, un paso de un proceso). Cada episodio se entiende solo. Claude las guarda
 corrige en la página Series (/series) y de ahí pasa a escribir el guion de cada episodio.
 
   python series.py save serie.json [--id <id>] [--open]
-      Revisa la serie, la guarda en Reloop y dice cuántos episodios tiene. Sin --id crea una; con --id reemplaza esa
-      (la serie entera: los episodios que no mandes se borran).
+      Revisa la serie, la guarda en Reloop y dice cuántos episodios tiene. Sin --id crea una serie nueva (sus
+      episodios reciben ids propios, aunque el JSON traiga los de otra); con --id reemplaza esa (la serie entera: los
+      episodios que no mandes se borran, y los que mandan su «id» lo conservan).
   python series.py list
       Tus series, con cuántos episodios ya tienen guion.
   python series.py show <id> [--json]
