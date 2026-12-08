@@ -771,6 +771,20 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual(len(completed_script["recursos"]["archivos"]), 2)
         self.assertEqual((completed_script["partes"], completed_script["cierre"]), (stored["partes"], stored["cierre"]),
                          "ERROR: «recording» cambió las líneas del guion. POR QUÉ: solo completa el plan y los recursos. CÓMO: save_recording en tools/preproduction.py.")
+        # too much to prepare: it saves and says so, with «recording» and with «save»
+        with open(script_file, encoding="utf-8") as file:
+            crowded_script = json.load(file)
+        crowded_script["para_grabar"] = {"porque": "Abre con la promesa.", "preparar": [f"cosa {n}" for n in range(6)]}
+        crowded_file = os.path.join(self.workspace, "crowded.json")
+        for command, content in ((("recording", script_id, crowded_file), {"para_grabar": crowded_script["para_grabar"]}),
+                                 (("save", crowded_file, "--id", script_id), crowded_script)):
+            with open(crowded_file, "w", encoding="utf-8") as file:
+                json.dump(content, file, ensure_ascii=False)
+            crowded = self.run_preproduction(*command)
+            self.assertEqual(crowded.returncode, 0, crowded.stdout + crowded.stderr)
+            self.assertIn("«para_grabar.preparar» tiene 6 cosas", crowded.stdout,
+                          f"ERROR: «{command[0]}» no avisó que hay mucho para preparar. POR QUÉ: grabar tiene que ser simple y nadie "
+                          "mira la lista después. CÓMO: recording_warnings en tools/preproduction.py.")
         missing = self.run_preproduction("recording", "20261208-999999", recording_file)
         self.assertNotEqual(missing.returncode, 0, missing.stdout)
         self.assertIn("20261208-999999", missing.stdout + missing.stderr)

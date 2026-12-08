@@ -1,11 +1,11 @@
 /**
- * «Historias para acompañarlo» on an open script (`/preproduction#/g/<id>`), mounted for real in jsdom against a server
+ * «Historias para acompañarlo» in the side panel of a script (`/preproduction#/g/<id>`), mounted for real in jsdom against a server
  * that answers like Reloop's `/api/stories`: the stories whose `scriptId` is the script (the script keeps nothing), each
  * with its group, kind, status and screens (what is seen, the text with «Copiar texto», the sticker, the file), the link to
  * edit it on Historias, creating one already linked, asking Claude for them, and the three states of the list: loading,
  * the error with its retry (never shown as empty) and empty. No mocks.
  */
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -109,7 +109,16 @@ function heldAnswer(): { promise: Promise<FakeAnswer>; resolve: (answer: FakeAns
   return { promise, resolve };
 }
 
-const sectionOf = () => screen.findByRole("region", { name: SECTION });
+const storiesButton = () => screen.findByRole("button", { name: /^Historias/ });
+/** The stories in the side panel, opened from its button. */
+async function sectionOf(): Promise<HTMLElement> {
+  fireEvent.click(await storiesButton());
+  return await screen.findByRole("region", { name: SECTION });
+}
+/** Shows the screens of the story. */
+async function unfoldScreens(): Promise<void> {
+  fireEvent.click(await screen.findByRole("button", { name: "Ver las pantallas de «Mi día en el taller»" }));
+}
 const storiesRequestsOf = () =>
   reloop.requests.filter((request) => request.method === "GET" && request.path.startsWith("/api/stories"));
 
@@ -154,6 +163,44 @@ describe("Historias para acompañarlo", () => {
     ).toEqual([`/api/stories?scriptId=${SCRIPT_ID}`]);
   });
 
+  describe("on the script they are only a quiet button", () => {
+    it("the last one, with how many there are, and nothing of them until it is opened", async () => {
+      openScript();
+      expect((await screen.findByRole("button", { name: /^Historias\s*1$/ })).textContent).toBe("Historias1");
+      const buttons = within(screen.getByRole("group", { name: "Más del guion" })).getAllByRole("button");
+      expect(buttons.at(-1)).toBe(await storiesButton());
+      expect(screen.queryByText("Mi día en el taller")).toBeNull();
+      await within(await sectionOf()).findByText("Mi día en el taller");
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(
+        storiesRequestsOf(),
+        "ERROR: abrir el panel volvió a pedir las historias que el guion ya había traído. POR QUÉ: hay dos lecturas de lo mismo y pueden mostrar cosas distintas. CÓMO: script-editor.tsx las lee y se las pasa a ScriptStoriesSection.",
+      ).toHaveLength(1);
+    });
+
+    it("a list that takes long or fails neither delays the script nor shows its error on it", async () => {
+      const held = heldAnswer();
+      storiesAnswer = () => held.promise;
+      openScript();
+      expect(await screen.findByRole("textbox", { name: "Gancho" })).toBeTruthy();
+      await waitFor(() => expect(storiesRequestsOf()).toHaveLength(1));
+      held.resolve({ status: 500, body: { error: "R2 no respondió" } });
+      storiesAnswer = () => ({ status: 500, body: { error: "R2 no respondió" } });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(await within(await sectionOf()).findByRole("alert")).toBeTruthy();
+    });
+
+    it("inside, a story starts folded, also when it is the only one", async () => {
+      openScript();
+      const section = within(await sectionOf());
+      await section.findByText("Mi día en el taller");
+      expect(section.queryByRole("list")).toBeNull();
+      await unfoldScreens();
+      expect(section.getByRole("list", { name: "Pantallas de «Mi día en el taller»" })).toBeTruthy();
+    });
+  });
+
   describe("with stories", () => {
     it("shows each one with its title, group, kind and status", async () => {
       openScript();
@@ -168,6 +215,7 @@ describe("Historias para acompañarlo", () => {
     it("shows every screen in order: what is seen, the text as written, the sticker and the file", async () => {
       openScript();
       const section = within(await sectionOf());
+      await unfoldScreens();
       const screens = within(
         await section.findByRole("list", { name: "Pantallas de «Mi día en el taller»" }),
       ).getAllByRole("listitem");
@@ -191,13 +239,14 @@ describe("Historias para acompañarlo", () => {
       expect(video.getAttribute("src")).toBe(`/api/stories/${STORY_ID}/files/${VIDEO_ID}`);
       expect(within(screens[2]!).getByText("video.mp4 · 4,0 MB")).toBeTruthy();
       // it is a reading view: nothing to type in
-      expect(within(await sectionOf()).queryAllByRole("textbox")).toHaveLength(0);
+      expect(section.queryAllByRole("textbox")).toHaveLength(0);
     });
 
     it("«Copiar texto» copies the text of that screen as it is written", async () => {
       const user = newUser();
       openScript();
       const section = within(await sectionOf());
+      await unfoldScreens();
       await user.click(await section.findByRole("button", { name: "Copiar el texto de la pantalla 1" }));
 
       await waitFor(() => expect(copied).toEqual(["Hoy arrancamos temprano\nCon café"]));

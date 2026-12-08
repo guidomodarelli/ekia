@@ -1,5 +1,5 @@
 /**
- * The three decisions of the open script, under its title: what it is for, its format and what it asks at the end
+ * The three decisions of the open script, in «Idea y pedido» of its side panel: what it is for, its format and what it asks at the end
  * (and, for «comenta» and «mensaje», the keyword and what is sent for it). Each one is a menu with the options the
  * intention suggests first (any format and any request goes with any intention) and is corrected right there: the page
  * saves the change like any other edit. A script saved before these fields shows «Sin elegir».
@@ -68,7 +68,7 @@ export function ScriptDecisions({
     });
 
   return (
-    <div className="mt-3">
+    <div>
       <div role="group" aria-label="Para qué es, formato y pedido" className="flex flex-wrap gap-2">
         <ChoiceMenu
           question="Para qué es"
@@ -99,7 +99,7 @@ export function ScriptDecisions({
         />
       </div>
       {asksKeyword ? (
-        <div className="mt-2 grid max-w-[560px] gap-2 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]">
+        <div className="mt-3 grid gap-2">
           <TextInput
             aria-label="Palabra clave"
             placeholder="Palabra clave"

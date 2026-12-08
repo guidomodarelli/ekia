@@ -1,9 +1,12 @@
 /**
- * Guiones (`/preproduction`): the person tells the idea (written or dictated) and the page copies the request for
- * Claude's chat, where the `preproduccion` skill writes the script (`tools/preproduction.py`). The new script opens by
- * itself as soon as Claude saves it (the page asks again every 5 s while it waits, and when the person comes back to
- * the tab). Below, «Tus guiones»; the open script is in the address (`#/g/<id>`, the same as the old page, which
- * `preproduction.py open` uses).
+ * Guiones (`/preproduction`), in two views by its address (`script-view.ts`):
+ *
+ * - **A script** (`#/g/<id>`, the same `preproduction.py open` uses): only the script (`script-editor.tsx`). Entering
+ *   Guiones opens one by itself: the last one seen, or the first still to record.
+ * - **All of them** (`#/all`): «Tus guiones» and the composer, where the person tells the idea (written or dictated) and
+ *   the page copies the request for Claude's chat; the `preproduccion` skill writes the script
+ *   (`tools/preproduction.py`). The new script opens by itself as soon as Claude saves it (the page asks again every 5 s
+ *   while it waits, and when the person comes back to the tab).
  *
  * «Crear guion» on Ideas comes with `?idea=<id>`: the page reads that idea from the API, puts it in the composer as
  * text for a script (`ideaAsScriptIdea`) and drops the id from the address; the request then carries the id, so the
@@ -13,9 +16,20 @@
  */
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate, useSearch } from "@tanstack/react-router";
+import { Plus } from "lucide-react";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "../../../ui/breadcrumb.tsx";
+import { Button } from "../../../ui/button.tsx";
 import { EmptyState } from "../../../ui/empty-state.tsx";
 import { Notice } from "../../../ui/notice.tsx";
+import { Skeleton } from "../../../ui/skeleton.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { ApiError } from "../../api/api-client.ts";
 import { useApi } from "../../api/api-context.tsx";
@@ -52,12 +66,20 @@ import {
 } from "./preproduction-constants.ts";
 import { MicrophoneIcon } from "./preproduction-icons.tsx";
 import { isIntent, isShape, type ScriptIntent, type ScriptShape } from "./script-intent-model.ts";
-import { SCRIPT_SECTION_ID, ScriptEditor, scrollToScript } from "./script-editor.tsx";
+import { SCRIPT_SECTION_ID, ScriptEditor } from "./script-editor.tsx";
 import { ScriptBulkBar, ScriptList, useScriptSelection } from "./script-list.tsx";
-import { DEFAULT_SPEECH_RATE, countWords, scriptRequest, type ScriptOrigin } from "./script-text.ts";
+import { SCRIPT_PANEL_ID } from "./script-panels.tsx";
+import { DEFAULT_SPEECH_RATE, countWords, plainTextOf, scriptRequest, type ScriptOrigin } from "./script-text.ts";
+import {
+  ALL_SCRIPTS_HASH,
+  ONLY_THE_SCRIPT,
+  scriptHash,
+  scriptIdOf,
+  scriptToOpen,
+  type ScriptUnfolded,
+} from "./script-view.ts";
 
 const PAGE_TITLE = "Guiones | Reloop";
-const OPEN_SCRIPT_HASH = /^\/g\/([\d-]+)$/;
 const WAITING_NOTICE = "Pegalo en el chat de Claude. El guion aparece acá solo cuando lo guarda.";
 const COPIED_FOR_CLAUDE = "Copiado: pegalo en el chat de Claude. Lo que escriba aparece acá solo.";
 const COPIED_TOAST_MS = 5000;
@@ -98,15 +120,15 @@ const savedChoice = <Value extends string>(key: string, isValue: (value: unknown
 const clampSeconds = (seconds: number) => Math.max(MIN_SECONDS, Math.min(MAX_SECONDS, seconds));
 
 /**
- * Whether the person is typing in the open script: in one of its lines or in one of its text fields («Palabra clave»,
- * «Qué reciben»), which save on leaving. A refresh then does not replace them; the composer below is not the script.
+ * Whether the person is typing in the open script: in one of its lines or in one of the text fields of its side panel
+ * («Palabra clave», «Qué reciben»), which save on leaving. A refresh then does not replace them.
  */
 const isEditingOpenScript = () => {
   const focused = document.activeElement as HTMLElement | null;
   if (!focused) return false;
   if (focused.isContentEditable) return true;
   const isTextField = focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement;
-  return isTextField && !!document.getElementById(SCRIPT_SECTION_ID)?.contains(focused);
+  return isTextField && !!focused.closest(`#${SCRIPT_SECTION_ID}, #${SCRIPT_PANEL_ID}`);
 };
 
 /**
@@ -141,9 +163,19 @@ export function PreproductionPage() {
   const navigate = useNavigate();
   const selection = useScriptSelection();
   const hash = useLocation({ select: (location) => location.hash });
-  const openId = OPEN_SCRIPT_HASH.exec(hash ?? "")?.[1] ?? null;
+  /**
+   * The address is Guiones with nothing chosen. The router changes the address before it takes this page away (or before
+   * `useSearch` has the new idea): without looking at all of it, the page would pull back whoever is leaving.
+   */
+  const isPlainAddress = useLocation({
+    select: ({ pathname, search, hash: target }) =>
+      pathname === "/preproduction" && !target && !("idea" in search) && !("episode" in search),
+  });
   const fromIdea = useSearch({ from: "/preproduction", select: (search) => search.idea ?? null });
   const fromEpisode = useSearch({ from: "/preproduction", select: (search) => search.episode ?? null });
+  // an idea or an episode that just arrived goes to the composer, whatever script the address had
+  const openId = fromIdea || fromEpisode ? null : scriptIdOf(hash);
+  const showsList = !!fromIdea || !!fromEpisode || hash === ALL_SCRIPTS_HASH;
   const [origin, setOrigin] = useState<ScriptOrigin | null>(savedOrigin);
 
   const [requestedAt, setRequestedAt] = useState(
@@ -160,6 +192,7 @@ export function PreproductionPage() {
   );
   const [shape, setShape] = useState<ScriptShape | "">(() => savedChoice(PREPRODUCTION_STORAGE_KEYS.shape, isShape));
   const [shown, setShown] = useState<ShownScript | null>(null);
+  const [unfolded, setUnfolded] = useState<ScriptUnfolded>(ONLY_THE_SCRIPT);
   // What the effects compare right away: the script on screen (its last saved version) and whether it is being read.
   const onScreen = useRef<{ id: string | null; editado: number | undefined; reading: boolean; version: number }>({
     id: null,
@@ -168,6 +201,8 @@ export function PreproductionPage() {
     version: 0,
   });
   const ideaField = useRef<HTMLTextAreaElement | null>(null);
+  /** The composer has to take the focus as soon as its view is on screen. */
+  const focusComposer = useRef(false);
 
   const list = useQuery({
     ...scriptListQuery(api),
@@ -210,7 +245,10 @@ export function PreproductionPage() {
     current.editado = data.editado;
     current.version++;
     setShown({ script: data, version: current.version });
-    if (isNewScript && data.segundos) setSeconds(data.segundos);
+    if (!isNewScript) return;
+    setUnfolded(ONLY_THE_SCRIPT);
+    savePreference(PREPRODUCTION_STORAGE_KEYS.lastScript, data.id);
+    if (data.segundos) setSeconds(data.segundos);
   }
 
   function hide(): void {
@@ -220,13 +258,18 @@ export function PreproductionPage() {
 
   function openScript(id: string): void {
     void queryClient.invalidateQueries({ queryKey: scriptKeys.one(id) });
-    void navigate({ to: "/preproduction", hash: `/g/${id}`, replace: true });
-    scrollToScript();
+    void navigate({ to: "/preproduction", hash: scriptHash(id) });
   }
 
   function closeScript(): void {
     hide();
-    void navigate({ to: "/preproduction", hash: "", replace: true });
+    void navigate({ to: "/preproduction", hash: ALL_SCRIPTS_HASH, replace: true });
+  }
+
+  /** Goes to the composer, ready to type. */
+  function openComposer(): void {
+    focusComposer.current = true;
+    void navigate({ to: "/preproduction", hash: ALL_SCRIPTS_HASH });
   }
 
   function setListScripts(guiones: TrashAnswer["guiones"]): void {
@@ -238,6 +281,24 @@ export function PreproductionPage() {
     if (onScreen.current.id && id !== onScreen.current.id) hide();
   });
   useEffect(() => onAddressChange(openId), [openId]);
+
+  // Entering Guiones: a script right away, or the place to create one when there is none (or Reloop is off).
+  const entering = isPlainAddress && !showsList && !list.isPending;
+  const onEnter = useEffectEvent(() => {
+    const id = scriptToOpen(scripts, readPreference(PREPRODUCTION_STORAGE_KEYS.lastScript));
+    void navigate({ to: "/preproduction", hash: id ? scriptHash(id) : ALL_SCRIPTS_HASH, replace: true });
+  });
+  useEffect(() => {
+    if (entering) onEnter();
+  }, [entering]);
+
+  // Each view starts at its top, and the composer takes the focus when the person asked for it.
+  useEffect(() => {
+    document.documentElement.scrollTop = 0;
+    if (!showsList || !focusComposer.current) return;
+    focusComposer.current = false;
+    ideaField.current?.focus();
+  }, [openId, showsList]);
 
   // The script in the address, each new version from the server (unless the person is typing or reading it).
   const onScriptData = useEffectEvent((id: string | null, data: Script | undefined) => {
@@ -313,7 +374,7 @@ export function PreproductionPage() {
 
   function bringIdeaBack(text: string): void {
     changeIdea(text);
-    ideaField.current?.focus();
+    openComposer();
   }
 
   // «Crear guion» on Ideas: the idea goes into the composer, and its id leaves the address
@@ -326,12 +387,12 @@ export function PreproductionPage() {
     } else {
       setNotice(MISSING_IDEA);
     }
-    void navigate({ to: "/preproduction", search: {}, hash: hash ?? "", replace: true });
+    void navigate({ to: "/preproduction", search: {}, hash: ALL_SCRIPTS_HASH, replace: true });
   });
   const onIdeaUnreadable = useEffectEvent((id: string, readError: unknown) => {
     console.error(`preproduction:onIdeaToScript no se pudo traer la lista de ideas para la idea ${id}`, readError);
     setNotice(`No se pudo traer la idea de Ideas: ${messageForPerson(readError)} Volvé a tocar «Crear guion».`);
-    void navigate({ to: "/preproduction", search: {}, hash: hash ?? "", replace: true });
+    void navigate({ to: "/preproduction", search: {}, hash: ALL_SCRIPTS_HASH, replace: true });
   });
   useFreshListRead(
     fromIdea,
@@ -359,7 +420,7 @@ export function PreproductionPage() {
     } else {
       setNotice(MISSING_EPISODE);
     }
-    void navigate({ to: "/preproduction", search: {}, hash: hash ?? "", replace: true });
+    void navigate({ to: "/preproduction", search: {}, hash: ALL_SCRIPTS_HASH, replace: true });
   });
   const onEpisodeUnreadable = useEffectEvent((id: string, readError: unknown) => {
     console.error(
@@ -367,7 +428,7 @@ export function PreproductionPage() {
       readError,
     );
     setNotice(`No se pudo traer el episodio de Series: ${messageForPerson(readError)} Volvé a tocar «Crear guion».`);
-    void navigate({ to: "/preproduction", search: {}, hash: hash ?? "", replace: true });
+    void navigate({ to: "/preproduction", search: {}, hash: ALL_SCRIPTS_HASH, replace: true });
   });
   useFreshListRead(
     fromEpisode,
@@ -414,7 +475,7 @@ export function PreproductionPage() {
 
   // with a selection: Escape clears it, Delete (or Backspace) deletes it
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (!selection.ids.length || onScreen.current.reading) return;
+    if (!selection.ids.length || !showsList) return;
     const target = event.target as HTMLElement | null;
     if (event.key === "Escape") {
       event.preventDefault();
@@ -447,118 +508,167 @@ export function PreproductionPage() {
     };
   }, []);
 
-  const selecting = selection.ids.length > 0;
+  const selecting = showsList && selection.ids.length > 0;
   const opened = shown?.script;
+
+  const offNotice = list.isError ? (
+    <Notice tone="warning" title="Reloop está apagado." className="mb-6">
+      Abrilo con doble clic en "Abrir Reloop", en tu carpeta Editar con IA, o pedíselo a Claude. Esta página se conecta
+      sola.
+    </Notice>
+  ) : null;
 
   return (
     <SidebarLayout
       sidebar={{ active: "preproduction" }}
       header={
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <span className="text-xs font-medium text-muted-foreground">Guiones</span>
-        </div>
+        showsList ? (
+          <span className="text-sm font-medium">Guiones</span>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+            <Breadcrumb aria-label="Ruta del guion" className="min-w-0">
+              <BreadcrumbList className="flex-nowrap">
+                <BreadcrumbItem className="shrink-0">
+                  <BreadcrumbLink asChild>
+                    <Link to="/preproduction" hash={ALL_SCRIPTS_HASH}>
+                      Tus guiones{scripts.length ? ` (${scripts.length})` : ""}
+                    </Link>
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                {opened ? (
+                  <>
+                    <BreadcrumbSeparator className="max-sm:hidden" />
+                    <BreadcrumbItem className="min-w-0 max-sm:hidden">
+                      <BreadcrumbPage className="truncate">{plainTextOf(opened.titulo) || "Tu guion"}</BreadcrumbPage>
+                    </BreadcrumbItem>
+                  </>
+                ) : null}
+              </BreadcrumbList>
+            </Breadcrumb>
+            <Button variant="outline" size="sm" className="shrink-0" onClick={openComposer}>
+              <Plus aria-hidden="true" />
+              Nuevo guion
+            </Button>
+          </div>
+        )
       }
     >
-      <main
-        className="group/page mx-auto flex min-h-[calc(100svh-61px)] max-w-[760px] flex-col px-4 pt-[30px] sm:px-6 sm:pt-11"
-        data-selecting={selecting ? "" : undefined}
-      >
-        <h1 className="mt-1 font-serif text-[40px] leading-none tracking-[-0.01em] sm:text-5xl">Tu próximo guion</h1>
-        <p className="mt-2.5 text-[15px] leading-[1.55] text-muted-foreground">
-          Contá tu idea abajo y tocá la flecha: se copia el pedido para el chat de Claude, que te arma el guion en
-          líneas cortas, listas para decir. Aparece acá solo.
-        </p>
-        {list.isError ? (
-          <Notice tone="warning" title="Reloop está apagado." className="mt-6">
-            Abrilo con doble clic en "Abrir Reloop", en tu carpeta Editar con IA, o pedíselo a Claude. Esta página se
-            conecta sola.
-          </Notice>
-        ) : null}
-        {!opened && !openId && !list.isError ? (
-          <EmptyState
-            title="Contá tu idea abajo"
-            icon={<MicrophoneIcon />}
-            className="mx-auto mt-10 mb-6 max-w-[340px] py-6"
-          >
-            Escribila o dictala con el micrófono: el tema, a quién le hablás y algún dato real. Después tocá la flecha y
-            pegá el pedido en el chat de Claude.
-          </EmptyState>
-        ) : null}
-        {opened && shown ? (
-          <ScriptEditor
-            key={shown.version}
-            script={opened}
-            wordsPerSecond={wordsPerSecond}
-            online={online}
-            projectId={projectIdOf(opened.id)}
-            send={(id, edit) => saveScript.mutateAsync({ id, edit })}
-            onSaved={(saved) => {
-              onScreen.current.editado = saved.editado;
-              queryClient.setQueryData(scriptKeys.one(saved.id), saved);
-              void queryClient.invalidateQueries({ queryKey: scriptKeys.list });
-            }}
-            onConflict={async () => {
-              try {
-                show(await queryClient.fetchQuery({ ...scriptQuery(api, opened.id), staleTime: 0 }));
-              } catch (fetchError) {
-                notify.error(`No se pudo traer la versión de ahora: ${messageForPerson(fetchError)}`);
-              }
-            }}
-            onAnotherVersion={(request) =>
-              void askClaude(request).then((copied) => {
-                if (copied) markRequested();
-              })
-            }
-            askClaude={(request) => void askClaude(request)}
-            onUseIdea={bringIdeaBack}
-            onReadingChange={(open) => {
-              onScreen.current.reading = open;
-            }}
+      {showsList ? (
+        <main
+          className="group/page mx-auto flex min-h-[calc(100svh-61px)] max-w-[760px] flex-col px-4 pt-[30px] sm:px-6 sm:pt-11"
+          data-selecting={selecting ? "" : undefined}
+        >
+          {offNotice}
+          <h1 className="mt-1 font-serif text-[40px] leading-none tracking-[-0.01em] sm:text-5xl">Tu próximo guion</h1>
+          <p className="mt-2.5 text-[15px] leading-[1.55] text-muted-foreground">
+            Contá tu idea abajo y tocá la flecha: se copia el pedido para el chat de Claude, que te arma el guion en
+            líneas cortas, listas para decir. Aparece acá solo.
+          </p>
+          {list.isSuccess && !scripts.length ? (
+            <EmptyState
+              title="Contá tu idea abajo"
+              icon={<MicrophoneIcon />}
+              className="mx-auto mt-10 mb-6 max-w-[340px] py-6"
+            >
+              Escribila o dictala con el micrófono: el tema, a quién le hablás y algún dato real. Después tocá la flecha
+              y pegá el pedido en el chat de Claude.
+            </EmptyState>
+          ) : null}
+          <ScriptList
+            scripts={scripts}
+            selection={selection}
+            onOpen={openScript}
+            onDelete={(ids) => void deleteScripts(ids)}
           />
-        ) : openId && script.isError ? (
-          <div className="mt-8 sm:mt-11">
+          <IdeaComposer
+            idea={idea}
+            onIdeaChange={changeIdea}
+            seconds={seconds}
+            wordsPerSecond={wordsPerSecond}
+            onSecondsChange={(value) => {
+              setSeconds(value);
+              savePreference(PREPRODUCTION_STORAGE_KEYS.seconds, String(value));
+            }}
+            intent={intent}
+            onIntentChange={(value) => {
+              setIntent(value);
+              savePreference(PREPRODUCTION_STORAGE_KEYS.intent, value || null);
+            }}
+            shape={shape}
+            onShapeChange={(value) => {
+              setShape(value);
+              savePreference(PREPRODUCTION_STORAGE_KEYS.shape, value || null);
+            }}
+            online={online}
+            notice={notice}
+            onNotice={setNotice}
+            origin={origin}
+            onDropOrigin={() => changeOrigin(null)}
+            onSubmit={() => void submitIdea()}
+            textareaRef={ideaField}
+          />
+        </main>
+      ) : (
+        <main className="mx-auto max-w-[760px] px-4 pt-6 sm:px-6 sm:pt-8">
+          {offNotice}
+          {waiting && notice ? (
+            <p
+              role="status"
+              aria-label="Pedido a Claude"
+              className="mt-0 mb-4 text-[13.5px] leading-snug text-muted-foreground"
+            >
+              {notice}
+            </p>
+          ) : null}
+          {opened && shown ? (
+            <ScriptEditor
+              key={shown.version}
+              script={opened}
+              wordsPerSecond={wordsPerSecond}
+              online={online}
+              projectId={projectIdOf(opened.id)}
+              send={(id, edit) => saveScript.mutateAsync({ id, edit })}
+              onSaved={(saved) => {
+                onScreen.current.editado = saved.editado;
+                queryClient.setQueryData(scriptKeys.one(saved.id), saved);
+                void queryClient.invalidateQueries({ queryKey: scriptKeys.list });
+              }}
+              onConflict={async () => {
+                try {
+                  show(await queryClient.fetchQuery({ ...scriptQuery(api, opened.id), staleTime: 0 }));
+                } catch (fetchError) {
+                  notify.error(`No se pudo traer la versión de ahora: ${messageForPerson(fetchError)}`);
+                }
+              }}
+              onAnotherVersion={(request) =>
+                void askClaude(request).then((copied) => {
+                  if (copied) markRequested();
+                })
+              }
+              askClaude={(request) => void askClaude(request)}
+              onUseIdea={bringIdeaBack}
+              onReadingChange={(open) => {
+                onScreen.current.reading = open;
+              }}
+              onDelete={() => void deleteScripts([opened.id])}
+              unfolded={unfolded}
+              onUnfold={(change) => setUnfolded((current) => ({ ...current, ...change }))}
+            />
+          ) : openId && script.isError ? (
             <ApiErrorNotice
               title="No se pudo abrir el guion."
               error={script.error}
               onRetry={() => void script.refetch()}
             />
-          </div>
-        ) : null}
-        <ScriptList
-          scripts={scripts}
-          openId={openId}
-          selection={selection}
-          onOpen={openScript}
-          onDelete={(ids) => void deleteScripts(ids)}
-        />
-        <IdeaComposer
-          idea={idea}
-          onIdeaChange={changeIdea}
-          seconds={seconds}
-          wordsPerSecond={wordsPerSecond}
-          onSecondsChange={(value) => {
-            setSeconds(value);
-            savePreference(PREPRODUCTION_STORAGE_KEYS.seconds, String(value));
-          }}
-          intent={intent}
-          onIntentChange={(value) => {
-            setIntent(value);
-            savePreference(PREPRODUCTION_STORAGE_KEYS.intent, value || null);
-          }}
-          shape={shape}
-          onShapeChange={(value) => {
-            setShape(value);
-            savePreference(PREPRODUCTION_STORAGE_KEYS.shape, value || null);
-          }}
-          online={online}
-          notice={notice}
-          onNotice={setNotice}
-          origin={origin}
-          onDropOrigin={() => changeOrigin(null)}
-          onSubmit={() => void submitIdea()}
-          textareaRef={ideaField}
-        />
-      </main>
+          ) : (
+            <div aria-busy="true" aria-label="Abriendo el guion" className="grid gap-4">
+              <Skeleton className="h-9 w-2/3" />
+              <Skeleton className="h-8 w-full" />
+              <Skeleton className="h-40 w-full" />
+            </div>
+          )}
+        </main>
+      )}
       {selecting ? (
         <ScriptBulkBar
           selection={selection}

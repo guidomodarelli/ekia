@@ -4,7 +4,7 @@
  * Claude's chat.
  */
 import type { RecordingPlan, ScriptRequest, ShareResources } from "../../api/queries/scripts.ts";
-import { plainTextOf } from "./script-text.ts";
+import { EASY_TO_RECORD, plainTextOf } from "./script-text.ts";
 
 /** A script with nothing in «Para grabar» (what one saved before it has). */
 export const EMPTY_PLAN: RecordingPlan = { gancho: null, porque: "", preparar: [], orden: [] };
@@ -116,6 +116,7 @@ export function formatFileSize(bytes: number): string {
 export const planRequest = (scriptId: string, titleHtml: string | undefined): string =>
   `Completá el «Para grabar» de mi guion "${plainTextOf(titleHtml)}" (id ${scriptId}): qué gancho recomendás y por qué, ` +
   "qué tengo que preparar antes (ropa, objetos, hojas impresas, luz) y en qué orden grabar para cambiarme y mover la cámara lo menos posible. " +
+  `${EASY_TO_RECORD} Si una toma pide más que eso, proponeme en el chat una versión más simple de esa toma y esperá mi respuesta. ` +
   `Escribí un para-grabar.json con {"para_grabar": {"gancho": 1, "porque": "…", "preparar": ["…"], "orden": ["…"]}} ` +
   '("gancho" es el número con que la página muestra los ganchos: 1, 2 o 3; hasta 12 cosas por lista) y guardalo con ' +
   `\`preproduction.py recording ${scriptId} para-grabar.json\`: solo cambia eso, no toca las líneas. Si dudás, mirá \`preproduction.py --help\`.`;

@@ -57,6 +57,21 @@ class RecordingPlanTests(unittest.TestCase):
             errors, _ = checked(script(para_grabar=plan))
             self.assertEqual(errors, [message], name)
 
+    def test_more_than_five_things_to_prepare_is_a_warning_that_says_how_to_simplify(self):
+        def warnings_with(things):
+            return checked(script(para_grabar={"porque": "Arranca con el problema", "preparar": things, "orden": ["Todo en la mesa"]}))
+
+        self.assertEqual(warnings_with([f"cosa {n}" for n in range(5)] + ["", " "]), ([], []), "five things and blank rows are fine")
+        errors, warnings = warnings_with([f"cosa {n}" for n in range(6)])
+        self.assertEqual(errors, [], "it is a warning: the script is saved")
+        self.assertEqual(len(warnings), 1, warnings)
+        for part in ("«para_grabar.preparar» tiene 6 cosas", "a mano", "toma"):
+            self.assertIn(part, warnings[0])
+
+    def test_a_long_list_that_was_already_saved_is_not_warned_again_when_only_the_resources_change(self):
+        stored = {"para_grabar": {"gancho": 1, "porque": "Ya lo tenía", "preparar": [f"cosa {n}" for n in range(7)], "orden": []}}
+        self.assertEqual(preproduction.recording_warnings({"recursos": {"mensaje": "Acá va"}}, stored), [])
+
     def test_a_hook_the_script_does_not_have_is_a_warning(self):
         _, warnings = checked(script(para_grabar={"gancho": 3, "porque": "x"}))
         self.assertTrue(any("gancho 3" in warning and "2 ganchos" not in warning and "1 gancho" in warning for warning in warnings), warnings)

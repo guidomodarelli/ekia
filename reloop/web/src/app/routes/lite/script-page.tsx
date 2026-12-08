@@ -1,10 +1,11 @@
 /**
  * One script (`/lite/g/<id>`): its hooks (with the extra ones for Trial Reels), its lines and the closing question,
- * how long it takes at the person's rate, «Leer mientras grabo» and «Ya lo grabé» (or back to «Por grabar»). Before
+ * how long it takes at the person's rate, «Leer mientras grabo» and «Ya lo grabé» (or back to «Por grabar»). What
+ * goes with it (what to prepare, what is shared, its stories) opens from a row of buttons (`script-extras.tsx`). Before
  * reading it asks for the script again, so the person never records an old version.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Play } from "lucide-react";
+import { CircleCheck, Play, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "../../../ui/button.tsx";
 import { useApi } from "../../api/api-context.tsx";
@@ -17,8 +18,7 @@ import { scriptDuration, scriptPlainText, scriptRichText, scriptWordCount } from
 import { liteKeys, scriptQuery, scriptsQuery, type Script, type ScriptsAnswer } from "./lite-queries.ts";
 import { isLayerOpen, useLiteUi } from "./lite-ui.tsx";
 import { LoadingMascot } from "./loading-mascot.tsx";
-import { RecordingNotes } from "./recording-notes.tsx";
-import { ScriptStories } from "./script-stories.tsx";
+import { ScriptExtras } from "./script-extras.tsx";
 import { PullToRefresh } from "./pull-to-refresh.tsx";
 import { markScriptSeen, speakingRateOf } from "./script-panel.tsx";
 import { Teleprompter, type TeleprompterText } from "./teleprompter.tsx";
@@ -164,6 +164,7 @@ export function ScriptPage({ id }: { id: string }) {
             disabled={setState.isPending}
             onClick={() => void toggleRecorded(script.data)}
           >
+            {script.data.estado === "grabado" ? <Undo2 aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}
             {script.data.estado === "grabado" ? 'Volver a "Por grabar"' : "Ya lo grabé"}
           </Button>
         </div>
@@ -187,7 +188,7 @@ function ScriptBody({ script, rate }: { script: Script; rate: number }) {
         ≈ {scriptDuration(words, rate)} a tu ritmo · {script.estado === "grabado" ? "Grabado" : "Por grabar"}
       </p>
       {decisions ? <p className="px-[22px] pb-3 text-[13px] leading-snug text-muted-foreground">{decisions}</p> : null}
-      <RecordingNotes script={script} />
+      <ScriptExtras script={script} />
       {hooks.map((hook, index) => (
         <Hook
           key={`hook-${index}`}
@@ -207,7 +208,6 @@ function ScriptBody({ script, rate }: { script: Script; rate: number }) {
         </div>
       ) : null}
       {closing ? <Hook label={closingTexts(script.pedido?.tipo).name} text={closing} /> : null}
-      <ScriptStories scriptId={script.id} />
     </div>
   );
 }

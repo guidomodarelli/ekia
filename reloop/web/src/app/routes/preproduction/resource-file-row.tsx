@@ -4,7 +4,7 @@
  * the phone) and remove it from the script. The files are served by Reloop (`scriptFileUrl`), never from a path of the
  * computer.
  */
-import { FileText, Trash2 } from "lucide-react";
+import { Download, Eye, FileText, Trash2 } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { scriptFileUrl, type ResourceFile } from "../../api/queries/scripts.ts";
 import { formatFileSize } from "./recording-model.ts";
@@ -61,11 +61,13 @@ export function ResourceFileRow({
       <div className="flex shrink-0 flex-wrap items-center gap-1.5">
         <Button asChild variant="outline" size="sm">
           <a href={scriptFileUrl(scriptId, file.id)} target="_blank" rel="noopener noreferrer">
+            <Eye aria-hidden="true" />
             Ver
           </a>
         </Button>
         <Button asChild variant="outline" size="sm">
           <a href={scriptFileUrl(scriptId, file.id, true)} download={file.nombre}>
+            <Download aria-hidden="true" />
             Descargar
           </a>
         </Button>

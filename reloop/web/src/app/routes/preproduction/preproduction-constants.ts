@@ -14,6 +14,8 @@ export const PREPRODUCTION_STORAGE_KEYS = {
   shape: "preproduction_shape",
   /** When the last request was copied (ms): the new script opens by itself when Claude saves it. */
   requestedAt: "preproduction_requested_at",
+  /** The last script the person had open: entering Guiones opens it. */
+  lastScript: "preproduction_last_script",
   /** «Leer mientras grabo»: the voice on («no» when off), the sounds, the chosen voice and the steps already seen. */
   readingVoice: "reading_voice",
   readingSounds: "reading_sounds",

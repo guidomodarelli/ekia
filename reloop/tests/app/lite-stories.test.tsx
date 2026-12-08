@@ -176,6 +176,18 @@ async function sharedFileText(user: ReturnType<typeof newUser>, sheet: { shared:
   return sheet.shared[0]![0]!.text();
 }
 
+/** Opens the sheet with the stories from their button, the last of the row. */
+async function openStories(): Promise<HTMLElement> {
+  const button = await screen.findByRole("button", { name: /^Historias/ });
+  expect(
+    within(screen.getByRole("group", { name: "Más del guion" }))
+      .getAllByRole("button")
+      .at(-1),
+  ).toBe(button);
+  fireEvent.click(button);
+  return await screen.findByRole("dialog", { name: "Historias" });
+}
+
 describe("Historias in Reloop Lite", () => {
   beforeAll(async () => {
     reloop = await startFakeReloop({});
@@ -341,7 +353,10 @@ describe("Historias in Reloop Lite", () => {
     it("lists them with a link to publish each one", async () => {
       mountAt(`/lite/g/${SCRIPT_ID}`);
 
-      const section = within(await screen.findByRole("region", { name: "Historias para publicar" }));
+      const button = await screen.findByRole("button", { name: /^Historias\s*1$/ });
+      expect(button).toBeTruthy();
+      expect(screen.queryByText(TITLE)).toBeNull();
+      const section = within(await openStories());
       const row = await section.findByRole("link", { name: new RegExp(TITLE) });
       expect(row.getAttribute("href")).toBe(`/lite/h/${IDEA_ID}`);
       expect(section.queryByText(/Preguntas de la semana/)).toBeNull();
@@ -359,7 +374,7 @@ describe("Historias in Reloop Lite", () => {
       await waitFor(() =>
         expect(reloop.requests.some((request) => request.path.startsWith("/api/stories"))).toBe(true),
       );
-      expect(screen.queryByRole("region", { name: "Historias para publicar" })).toBeNull();
+      expect(screen.queryByRole("button", { name: /^Historias/ })).toBeNull();
     });
 
     it("pulling the script to refresh brings its stories too, even when it had none before", async () => {
@@ -369,21 +384,21 @@ describe("Historias in Reloop Lite", () => {
       await waitFor(() =>
         expect(reloop.requests.some((request) => request.path === `/api/stories?scriptId=${SCRIPT_ID}`)).toBe(true),
       );
-      expect(screen.queryByRole("region", { name: "Historias para publicar" })).toBeNull();
+      expect(screen.queryByRole("button", { name: /^Historias/ })).toBeNull();
 
       // Claude (or the computer) links a story to the script while the phone has the page open
       store.get(IDEA_ID)!.scriptId = SCRIPT_ID;
       pullDownToRefresh();
 
       expect(
-        await screen.findByRole("region", { name: "Historias para publicar" }),
+        await screen.findByRole("button", { name: /^Historias/ }),
         "ERROR: actualizar el guion en Lite no trajo sus historias. POR QUÉ: la persona tira para actualizar y la historia nueva no aparece hasta salir y volver a entrar. CÓMO: en lite/script-page.tsx, el onRefresh también pide storiesKeys.ofScript(id).",
       ).toBeTruthy();
     });
 
     it("keeps the stories of the script, with the error above them, when a refresh fails", async () => {
       mountAt(`/lite/g/${SCRIPT_ID}`);
-      const section = await screen.findByRole("region", { name: "Historias para publicar" });
+      const section = await openStories();
       await within(section).findByRole("link", { name: new RegExp(TITLE) });
 
       listAnswer = () => ({ status: 500, body: { error: "R2 no respondió" } });
@@ -396,17 +411,20 @@ describe("Historias in Reloop Lite", () => {
         );
     });
 
-    it("when the list does not load says so with a retry, instead of leaving the section out as if there were none", async () => {
+    it("when the list does not load says so with a retry, inside its sheet and never on the script", async () => {
       listAnswer = () => ({ status: 500, body: { error: "R2 no respondió" } });
       mountAt(`/lite/g/${SCRIPT_ID}`);
 
-      const section = within(await screen.findByRole("region", { name: "Historias para publicar" }));
+      await screen.findByRole("button", { name: /^Historias/ });
+      expect(screen.queryByRole("alert")).toBeNull();
+      const section = within(await openStories());
       expect((await section.findByRole("alert")).textContent).toContain(
         "No se pudieron traer las historias del guion.",
       );
       listAnswer = () => ({ status: 200, body: { stories: [store.get(IDEA_ID)!] } });
       fireEvent.click(section.getByRole("button", { name: "Probar de nuevo" }));
-      // while it asks again the part is gone and comes back with the list
+      // the sheet stays open while it asks again
+      expect(screen.getByRole("dialog", { name: "Historias" })).toBeTruthy();
       expect(await screen.findByRole("link", { name: new RegExp(TITLE) })).toBeTruthy();
       expect(screen.queryByRole("alert")).toBeNull();
     });

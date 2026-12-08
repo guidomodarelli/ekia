@@ -195,6 +195,13 @@ const HOW_TO_CHOOSE =
   "No escribas el guion hasta que yo haya elegido; si te digo «elegí vos», usá lo que recomendás y decime qué elegiste.";
 
 /**
+ * What every request that writes shots or what to prepare says: recording has to be easy for one person with little
+ * time. The props are born in the shots, so the requests for a script, another version and another hook carry it too.
+ */
+export const EASY_TO_RECORD =
+  "Que sea simple de grabar: pocas cosas y que ya tenga a mano (el celu, la compu, papel y lapicera), sin conseguir, comprar ni armar nada.";
+
+/**
  * The decisions of a script as the request lists them: what the person chose in the page goes as decided, with the exact
  * value that goes in guion.json; what was left in «Que Claude proponga» and what the page does not ask (the hook's
  * type and the request at the end) go as «sin elegir», for the chat.
@@ -233,7 +240,7 @@ export const scriptRequest = (
   [
     `Armame un guion de ${seconds} segundos con esta idea: ${idea}`,
     decisionLines(choices),
-    HOW_TO_CHOOSE,
+    `${HOW_TO_CHOOSE} ${EASY_TO_RECORD}`,
     ...(origin ? [originLine(origin)] : []),
   ].join("\n\n");
 
@@ -252,13 +259,14 @@ export const anotherVersionRequest = (
     : [];
   return (
     `Escribí otra versión de mi guion "${plainTextOf(titleHtml)}" (${seconds} s): otro gancho, otro orden y otros ejemplos, con la misma idea.` +
-    (decisions.length ? ` Mantené lo que ya tiene: ${decisions.join(", ")}.` : "")
+    (decisions.length ? ` Mantené lo que ya tiene: ${decisions.join(", ")}.` : "") +
+    ` ${EASY_TO_RECORD}`
   );
 };
 
 /** «Con Claude», under the hooks: an extra hook for Trial Reels (`preproduction.py hook`). */
 export const extraHookRequest = (titleHtml: string | undefined): string =>
-  `Escribí otro gancho para mi guion "${plainTextOf(titleHtml)}"`;
+  `Escribí otro gancho para mi guion "${plainTextOf(titleHtml)}". ${EASY_TO_RECORD}`;
 
 /** Midnight of that day, in the computer's time zone. */
 const startOfDay = (day: Date): number => new Date(day.toDateString()).getTime();

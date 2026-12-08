@@ -1,11 +1,11 @@
 /**
- * «Recursos para compartir», under the lines of a script that promises to send something (it asks to comment a word, or
+ * «Recursos para compartir», in the side panel of a script that promises to send something (it asks to comment a word, or
  * it already has something loaded here): the word they comment and what they receive (both are the script's request,
- * `pedido`, edited in its menus above: shown from there, never repeated), the files to see and download (also from the
+ * `pedido`, edited in «Idea y pedido»: shown from there, never repeated), the files to see and download (also from the
  * phone), the message to send with them and the question that follows when they answer, each with its «Copiar». While a
  * video promises something and has no file yet, a warning says the resource has to be made before publishing.
  */
-import { Copy, Sparkles } from "lucide-react";
+import { Copy } from "lucide-react";
 import { Button } from "../../../ui/button.tsx";
 import { AutoGrowTextarea, Label } from "../../../ui/fields.tsx";
 import { FileDropZone } from "../../../ui/file-drop-zone.tsx";
@@ -17,6 +17,7 @@ import {
   MAX_SHARE_MESSAGE_LENGTH,
 } from "../../../server/storage/recording-limits.ts";
 import type { ScriptRequest, ShareResources } from "../../api/queries/scripts.ts";
+import { AskClaudeButton } from "./ask-claude-button.tsx";
 import { ResourceFileRow } from "./resource-file-row.tsx";
 
 /** What the file picker offers: the images and PDFs the server keeps. */
@@ -61,32 +62,27 @@ export function ShareResourcesSection({
     ? `«${request.palabra}»${request.que ? ` y manda ${request.que}` : ""}`
     : request.que || "algo";
   return (
-    <section aria-labelledby="share-resources-title" className="mt-8">
-      <h3 id="share-resources-title" className="text-base font-semibold">
+    <section aria-labelledby="share-resources-title">
+      <h3 id="share-resources-title" className="sr-only">
         Recursos para compartir
       </h3>
       {!hasFiles ? (
         <Notice
           tone="warning"
           title="Falta hacer el recurso antes de publicar"
-          className="my-3"
-          action={
-            <Button variant="outline" size="sm" title="Copia el pedido para el chat de Claude" onClick={onAskClaude}>
-              <Sparkles />
-              Que lo haga Claude
-            </Button>
-          }
+          className="mb-4"
+          action={<AskClaudeButton onClick={onAskClaude}>Que lo haga Claude</AskClaudeButton>}
         >
           {request.tipo === "comenta"
             ? `El video promete mandar ${promised} a quien comente, y todavía no hay archivos para mandar.`
             : "Ya cargaste el mensaje, pero todavía no hay archivos para mandar."}
         </Notice>
       ) : null}
-      <dl className="mt-3 grid gap-x-6 gap-y-1 text-[15px] sm:grid-cols-[auto_minmax(0,1fr)]">
+      <dl className="m-0 grid gap-x-6 gap-y-1 text-[15px] sm:grid-cols-[auto_minmax(0,1fr)]">
         <dt className="text-muted-foreground">Palabra que comentan</dt>
         <dd className="m-0 font-medium [overflow-wrap:anywhere]">
           {request.palabra || (
-            <span className="font-normal text-muted-foreground">Sin elegir: se escribe arriba, en «Pedido»</span>
+            <span className="font-normal text-muted-foreground">Sin elegir: se escribe en «Idea y pedido»</span>
           )}
         </dd>
         {request.que ? (
@@ -126,7 +122,7 @@ export function ShareResourcesSection({
           </p>
         )}
       </div>
-      <div className="mt-5 grid gap-x-8 gap-y-5 lg:grid-cols-2">
+      <div className="mt-6 grid gap-y-6">
         <CopyableText
           label="Mensaje para mandar con los archivos"
           copyLabel="Copiar mensaje"
@@ -188,14 +184,7 @@ function CopyableText({
         onChange={(event) => onChange(event.currentTarget.value)}
         onBlur={onCommit}
       />
-      <Button
-        variant="outline"
-        size="sm"
-        className="w-fit"
-        disabled={!value.trim()}
-        title={value.trim() ? undefined : "Todavía no hay nada para copiar"}
-        onClick={onCopy}
-      >
+      <Button variant="outline" size="sm" className="w-fit" disabled={!value.trim()} onClick={onCopy}>
         <Copy />
         {copyLabel}
       </Button>

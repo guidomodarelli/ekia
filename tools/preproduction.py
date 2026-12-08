@@ -105,13 +105,17 @@ Cada toma (hasta 6 por línea; los campos que faltan los completa el visor, no s
   pase); en_mano: el celu en la mano, con un poco de movimiento; orbita: el celu gira alrededor de la persona;
   pantalla: se ve la pantalla de un celu o una compu; detalle: las manos o un objeto; sobre_hombro: el celu detrás de la
   persona, mirando lo que ella mira. Un valor que no está en la lista frena el guardado y dice cuál va.
-Para grabar y recursos para compartir (opcional, desde el 08/12/2026): la página los muestra arriba de las líneas y la
-persona los corrige ahí. Lo que no mandás queda como estaba, y un guion de antes se abre igual.
+  Tomas simples: lo que aparece en «accion» es algo que la persona ya tiene a mano (el celu, la compu, papel y
+  lapicera, un par de hojas). Nada que haya que conseguir, comprar, armar o juntar en cantidad: si una idea pide un
+  objeto así, contala con uno más simple, con un gesto o en la edición.
+Para grabar y recursos para compartir (opcional, desde el 08/12/2026): la página los muestra en un panel que se
+abre desde el guion, y la persona los corrige ahí. Lo que no mandás queda como estaba, y un guion de antes se abre igual.
   "para_grabar": {
     "gancho": 1,             el gancho que recomendás, con el número con que la página los muestra: 1 es el gancho
                              del guion (G1) y 2 y 3 son los «ganchos_extra» en orden (G2, G3); null si ninguno
     "porque": "por qué ese gancho, en una o dos frases",
-    "preparar": ["ropa, objetos, hojas impresas, luz… una cosa por ítem (hasta 12)"],
+    "preparar": ["ropa, objetos, hojas impresas, luz… una cosa por ítem"],    pocas y simples, que ya tenga a mano:
+                             con más de 5 el guardado avisa (entran hasta 12). Si hacen falta más, simplificá las tomas
     "orden": ["en qué orden grabar para cambiarte y mover la cámara lo menos posible (hasta 12)"]
   }
   "recursos": {              solo si el video promete mandar algo (pedido.tipo «comenta»)
@@ -187,6 +191,7 @@ SHOT_FIELDS = ("dice", *SHOT_VALUES, "lugar", "accion")
 # same numbers and types the server keeps (reloop/web/src/server/storage/recording-limits.ts; a test compares them).
 MAX_HOOK_NUMBER = 3
 MAX_RECORDING_LIST_ITEMS = 12
+EASY_PREPARATION_ITEMS = 5   # more things than this to prepare still save, with a warning: recording should be easy
 MAX_RECORDING_ITEM_LENGTH = 200
 MAX_RECORDING_REASON_LENGTH = 400
 MAX_SHARE_MESSAGE_LENGTH = 1000
@@ -670,6 +675,12 @@ def recording_warnings(g, stored):
     if not (plan.get("porque") or plan.get("preparar") or plan.get("orden")):
         warnings.append("falta «para_grabar»: qué gancho recomendás y por qué, qué preparar antes (ropa, objetos, hojas, luz) y en "
                         "qué orden grabar para cambiarte y mover la cámara lo menos posible")
+    things = plan.get("preparar") if "para_grabar" in g else None   # what was already saved is not warned about again
+    count = len([item for item in things or [] if item.strip()])
+    if count > EASY_PREPARATION_ITEMS:
+        warnings.append(f"«para_grabar.preparar» tiene {count} cosas y es mucho para preparar (mejor hasta {EASY_PREPARATION_ITEMS}): sacá lo que haya que "
+                        "conseguir, comprar, armar o juntar en cantidad, dejá lo que la persona ya tiene a mano y, si una toma lo necesita, "
+                        "proponele una toma más simple")
     hooks = 1 + len([x for x in g.get("variantes") or [] if isinstance(x, dict)]) if "variantes" in g or "ganchos" in g else None
     recommended = plan.get("gancho")
     if hooks is not None and isinstance(recommended, int) and not isinstance(recommended, bool) and recommended > hooks:
