@@ -30,7 +30,7 @@ import {
   type TrashAnswer,
 } from "../../api/queries/scripts.ts";
 import { ideaListQuery, type Idea } from "../../api/queries/ideas.ts";
-import { seriesListQuery, type Series } from "../../api/queries/series.ts";
+import { seriesKeys, seriesListQuery, type Series } from "../../api/queries/series.ts";
 import { ApiErrorNotice, messageForPerson } from "../../components/api-error-notice.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
 import { copyText } from "../../lib/share.ts";
@@ -364,14 +364,19 @@ export function PreproductionPage() {
   useEffect(() => {
     if (!fromEpisode) return;
     let stale = false;
-    queryClient.fetchQuery({ ...seriesListQuery(api), staleTime: 0 }).then(
-      (all) => {
-        if (!stale) onEpisodeToScript(fromEpisode, all);
-      },
-      (readError: unknown) => {
-        if (!stale) onEpisodeUnreadable(fromEpisode, readError);
-      },
-    );
+    // a read of the list that is already going (the Series page asks for it) may have left before the episode existed:
+    // fetchQuery would hand its answer back, so it is cancelled first and its answer never reaches the cache
+    queryClient
+      .cancelQueries({ queryKey: seriesKeys.list })
+      .then(() => queryClient.fetchQuery({ ...seriesListQuery(api), staleTime: 0 }))
+      .then(
+        (all) => {
+          if (!stale) onEpisodeToScript(fromEpisode, all);
+        },
+        (readError: unknown) => {
+          if (!stale) onEpisodeUnreadable(fromEpisode, readError);
+        },
+      );
     return () => {
       stale = true;
     };

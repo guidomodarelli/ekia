@@ -401,6 +401,60 @@ describe("the series page", () => {
     });
   });
 
+  describe("«Crear guion» with a list of series still on its way", () => {
+    it("reads the list again instead of using the answer of a request that left before the episode existed", async () => {
+      const { held, release } = aGate();
+      let reads = 0;
+      reloop.routes["GET /api/series"] = async () => {
+        reads++;
+        const snapshot = listAnswer();
+        // the first read (the page's) leaves before the episode is added and arrives late
+        if (reads === 1) await held;
+        return snapshot;
+      };
+      const router = mountAt("/series", reloop.baseUrl);
+      await waitFor(() =>
+        expect(
+          reads,
+          "ERROR: la página no pidió la lista de series. POR QUÉ: sin ese pedido en vuelo el test no prueba nada. CÓMO: revisá seriesListQuery en web/src/app/api/queries/series.ts.",
+        ).toBe(1),
+      );
+
+      // the episode is added (Reloop has it), and «Crear guion» arrives at Guiones while that old read is still going
+      store.set(OBJECTIONS_ID, {
+        ...store.get(OBJECTIONS_ID)!,
+        episodes: [
+          ...store.get(OBJECTIONS_ID)!.episodes,
+          { id: "e9e9e9e9e9e9", topic: "«Es complicado»", date: "", intent: "", shape: "" },
+        ],
+      });
+      await act(async () => {
+        await router.navigate({ to: "/preproduction", search: { episode: "e9e9e9e9e9e9" } });
+      });
+
+      const idea = (await screen.findByRole("textbox", { name: "Tu idea" })) as HTMLTextAreaElement;
+      await waitFor(() =>
+        expect(
+          idea.value,
+          "ERROR: Guiones importó el episodio de la respuesta de un pedido que salió antes de que existiera (o dijo que no está). POR QUÉ: fetchQuery devuelve la promesa del pedido en vuelo de la misma clave, aunque sea vieja. CÓMO: en web/src/app/routes/preproduction/preproduction-page.tsx, cancelQueries de seriesKeys.list antes del fetchQuery de ?episode.",
+        ).toContain("«Es complicado»"),
+      );
+
+      // the old answer arrives afterwards and must not take the episode out of what the app knows
+      release();
+      await new Promise((wait) => setTimeout(wait, 200));
+      await act(async () => {
+        await router.navigate({ to: "/series" });
+      });
+      await waitFor(() =>
+        expect(
+          episodeRows("Objeciones de los clientes").map(topicOf),
+          "ERROR: la respuesta vieja pisó la lista con una sin el episodio. POR QUÉ: /series muestra una serie a la que le falta el episodio que la persona acaba de sumar. CÓMO: cancelQueries de seriesKeys.list descarta esa respuesta (web/src/app/routes/preproduction/preproduction-page.tsx).",
+        ).toContain("«Es complicado»"),
+      );
+    });
+  });
+
   describe("«Crear guion» when the save it waits for is refused", () => {
     it("stays on the page and says why, instead of opening Guiones with an episode that is not there", async () => {
       const user = userEvent.setup();
