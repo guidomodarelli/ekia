@@ -587,6 +587,48 @@ describe("deleting a series that an edit crosses", () => {
     ).toBe("Editada justo antes de borrar");
   });
 
+  it("lets only the delete that wins write the trash: a slower one never puts an older version over it", async () => {
+    const created = await createSeries(reloop);
+    const key = `series/items/${created.id}.json`;
+    // delete A reads V1; then an edit saves V2 and delete B (the second click) copies and removes V2; only then A goes on
+    const env = bucketWithWriteAfterRead(key, async () => {
+      await reloop.json("PATCH", `/api/series/${created.id}`, {
+        json: { description: "V2 editada", baseUpdatedAt: created.updatedAt },
+      });
+      expect((await reloop.json("DELETE", `/api/series/${created.id}`))[0]).toBe(200);
+    });
+
+    const outcome = await trashSeries(env as never, created.id, new Date().toISOString()).catch(
+      (error: unknown) => error,
+    );
+
+    expect(
+      outcome,
+      "ERROR: el borrado que perdió no respondió 404. POR QUÉ: la serie ya la borró otro pedido. CÓMO: trashSeries (web/src/server/storage/series.ts) relee y, si la serie está marcada o no está, da 404.",
+    ).toMatchObject({ status: 404 });
+    const [status, restored] = await reloop.json<Series>("POST", `/api/series/${created.id}/restore`);
+    expect(status).toBe(200);
+    expect(
+      restored.description,
+      "ERROR: «Deshacer» restauró una versión vieja porque un borrado que perdió escribió la papelera. POR QUÉ: se pierde una edición confirmada. CÓMO: en trashSeries (web/src/server/storage/series.ts) la marca condicional sobre la serie viva va primero; solo el borrado que la logra copia a la papelera.",
+    ).toBe("V2 editada");
+  });
+
+  it("restores a series that was marked as deleted when the process stopped before the copy to the trash", async () => {
+    const created = await createSeries(reloop);
+    const key = `series/items/${created.id}.json`;
+    await reloop.bucket.put(key, JSON.stringify({ ...created, deletedAt: new Date().toISOString() }));
+    expect((await reloop.json("GET", `/api/series/${created.id}`))[0]).toBe(404);
+
+    const [status, restored] = await reloop.json<Series>("POST", `/api/series/${created.id}/restore`);
+    expect(
+      [status, restored.id],
+      "ERROR: no se pudo restaurar una serie marcada como borrada que no llegó a la papelera. POR QUÉ: un corte entre la marca y la copia la perdería. CÓMO: restoreSeries (web/src/server/storage/series.ts) toma la versión de la marca si la papelera no la tiene.",
+    ).toEqual([200, created.id]);
+    expect("deletedAt" in restored).toBe(false);
+    expect((await reloop.json<Series>("GET", `/api/series/${created.id}`))[1].title).toBe(created.title);
+  });
+
   it("answers 404 to an edit that arrives after the delete decided, and keeps that edit out of the trash", async () => {
     const created = await createSeries(reloop);
     const key = `series/items/${created.id}.json`;

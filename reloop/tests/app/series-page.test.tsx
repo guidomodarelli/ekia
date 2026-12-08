@@ -90,10 +90,14 @@ function aGate(): { held: Promise<void>; release: () => void } {
 }
 
 const limit = (box: HTMLElement) => (box as HTMLTextAreaElement).maxLength;
+const questionsDeleteButton = () =>
+  within(sectionOf("Preguntas frecuentes")).getByRole("button", { name: "Borrar la serie «Preguntas frecuentes»" });
 const secondDayBox = () => within(secondRow()).getByLabelText(/^Día del episodio/);
 const secondRow = () => episodeRows("Objeciones de los clientes")[1]!;
 const patchesOf = (reloop: FakeReloop, id = OBJECTIONS_ID) =>
   reloop.requests.filter((request) => request.method === "PATCH" && request.path === `/api/series/${id}`);
+const deletesOf = (reloop: FakeReloop, id = QUESTIONS_ID) =>
+  reloop.requests.filter((request) => request.method === "DELETE" && request.path === `/api/series/${id}`);
 const sentOf = (request: FakeRequest) => request.json as Record<string, unknown> & { episodes?: Episode[] };
 const sectionOf = (title: string) => screen.getByRole("region", { name: title });
 const episodeRows = (title: string) =>
@@ -909,6 +913,55 @@ describe("the series page", () => {
         topicOf(episodeRows("Objeciones de los clientes")[0]!),
         "ERROR: «Deshacer» trajo la serie sin la edición confirmada. POR QUÉ: se pierde un cambio que la persona hizo antes de borrar. CÓMO: onDelete de web/src/app/routes/series/series-section.tsx espera editor.settled().",
       ).toBe("«Es carísimo»");
+    });
+
+    it("sends one delete however many times the button is touched while it goes", async () => {
+      mountAt("/series", reloop.baseUrl);
+      await screen.findByRole("region", { name: "Preguntas frecuentes" });
+      const { held, release } = aGate();
+      const deleteRoute = reloop.routes[`DELETE /api/series/${QUESTIONS_ID}`] as () => FakeAnswer;
+      reloop.routes[`DELETE /api/series/${QUESTIONS_ID}`] = async () => {
+        await held;
+        return deleteRoute();
+      };
+      const button = within(sectionOf("Preguntas frecuentes")).getByRole("button", {
+        name: "Borrar la serie «Preguntas frecuentes»",
+      });
+
+      fireEvent.click(button);
+      fireEvent.click(button);
+      await waitFor(() => expect(deletesOf(reloop).length).toBeGreaterThan(0));
+      fireEvent.click(button);
+      await new Promise((wait) => setTimeout(wait, 150));
+      release();
+
+      await waitFor(() => expect(screen.queryByRole("region", { name: "Preguntas frecuentes" })).toBeNull());
+      expect(
+        deletesOf(reloop),
+        "ERROR: un segundo toque mandó otro DELETE mientras el primero iba. POR QUÉ: el que pierde pisa la papelera o da un error al borrar algo que ya se borró. CÓMO: deleteAfterSaves de web/src/app/routes/series/series-section.tsx ignora toques mientras se espera o se borra, y el botón queda deshabilitado.",
+      ).toHaveLength(1);
+    });
+
+    it("lets the person try again after a delete that failed", async () => {
+      mountAt("/series", reloop.baseUrl);
+      await screen.findByRole("region", { name: "Preguntas frecuentes" });
+      const deleteRoute = reloop.routes[`DELETE /api/series/${QUESTIONS_ID}`] as () => FakeAnswer;
+      let failing = true;
+      reloop.routes[`DELETE /api/series/${QUESTIONS_ID}`] = () =>
+        failing ? { status: 500, body: { error: "Falla de prueba" } } : deleteRoute();
+
+      fireEvent.click(questionsDeleteButton());
+      await screen.findByText(/No se pudo borrar la serie: .*Falla de prueba/);
+      await waitFor(() =>
+        expect(
+          questionsDeleteButton().hasAttribute("disabled"),
+          "ERROR: el botón de borrar quedó deshabilitado después de un borrado que falló. POR QUÉ: la persona no puede volver a intentarlo. CÓMO: deleteAfterSaves de web/src/app/routes/series/series-section.tsx vuelve a habilitarlo al terminar, también si falló.",
+        ).toBe(false),
+      );
+      failing = false;
+      fireEvent.click(questionsDeleteButton());
+      await waitFor(() => expect(screen.queryByRole("region", { name: "Preguntas frecuentes" })).toBeNull());
+      expect(deletesOf(reloop)).toHaveLength(2);
     });
 
     it("does not delete when a save it waits for is refused, and shows why", async () => {

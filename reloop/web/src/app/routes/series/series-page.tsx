@@ -178,7 +178,7 @@ export function SeriesPage() {
                 send={(id, changes) => save.mutateAsync({ id, changes })}
                 fetchCurrent={(id) => queryClient.fetchQuery({ ...seriesQuery(api, id), staleTime: 0 })}
                 onSeries={takeSeries}
-                onDelete={() => void deleteSeries(one)}
+                onDelete={() => deleteSeries(one)}
               />
             ))
           )}

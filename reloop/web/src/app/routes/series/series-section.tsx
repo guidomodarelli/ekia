@@ -56,7 +56,8 @@ export function SeriesSection({
   send: (id: string, changes: SeriesChanges) => Promise<Series>;
   fetchCurrent: (id: string) => Promise<Series>;
   onSeries: (series: Series) => void;
-  onDelete: () => void;
+  /** Deletes the series; it settles when Reloop answered (it reports its own failure). */
+  onDelete: () => Promise<void>;
 }) {
   const sectionRef = useRef<HTMLElement | null>(null);
   const editor = useSeriesEditor({ series, send, fetchCurrent, onSeries, sectionRef });
@@ -65,6 +66,8 @@ export function SeriesSection({
   const headingId = useId();
   const navigate = useNavigate();
   const mounted = useRef(true);
+  const deleting = useRef(false);
+  const [deletingNow, setDeletingNow] = useState(false);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -123,8 +126,13 @@ export function SeriesSection({
   }
   /** Deleting waits for this series' saves (leaving a field started one), and does not go on if one was refused. */
   async function deleteAfterSaves(): Promise<void> {
-    if (!(await editor.settled())) return;
-    onDelete();
+    // one delete at a time: a second touch while this one waits or goes does nothing
+    if (deleting.current) return;
+    deleting.current = true;
+    setDeletingNow(true);
+    if (await editor.settled()) await onDelete();
+    deleting.current = false;
+    setDeletingNow(false);
   }
   function addEpisode(): void {
     const topic = nextTopic.trim();
@@ -161,7 +169,7 @@ export function SeriesSection({
         <IconButton
           label={`Borrar la serie «${title}»`}
           icon={<Trash2 className="size-4" />}
-          disabled={!online}
+          disabled={!online || deletingNow}
           onClick={() => void deleteAfterSaves()}
         />
       </div>

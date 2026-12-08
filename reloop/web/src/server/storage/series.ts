@@ -328,6 +328,13 @@ export async function readAllSeries(env: Bindings): Promise<Series[]> {
 /** The series with that id, or null. */
 export const readSeries = (env: Bindings, id: string): Promise<Series | null> => readDocument(env, seriesKey(id));
 
+/** The live series of this id when it is marked as deleted (a delete that stopped before finishing), or null. */
+async function readMarkedSeries(env: Bindings, id: string): Promise<Series | null> {
+  const stored = await env.VIDEOS.get(seriesKey(id));
+  const series = stored ? await stored.json<Series>() : null;
+  return series?.deletedAt ? series : null;
+}
+
 /** Saves a series. */
 export const writeSeries = (env: Bindings, series: Series): Promise<unknown> =>
   env.VIDEOS.put(seriesKey(series.id), JSON.stringify(series), jsonHeaders);
@@ -368,11 +375,16 @@ export async function editSeries(env: Bindings, id: string, change: (existing: S
 
 /**
  * Moves a series to the trash with every edit that was answered before, and empties what has been there for more than
- * {@link SERIES_TRASH_DAYS} days. The live series is marked with `deletedAt` by a put that only goes through if it is
- * still the version that was copied (`etagMatches`), so an edit that crosses is copied too; a marked series is a deleted
- * one (nothing reads it nor edits it), also if the process stops before it is removed.
+ * {@link SERIES_TRASH_DAYS} days. In this order:
  *
- * @throws the 404 of a missing series, or an Error after {@link EDIT_ATTEMPTS} crossed attempts.
+ * 1. The live series is marked with `deletedAt` by a put that only goes through if it is still the version that was
+ *    read (`etagMatches`). It is the commit: from here no edit goes through, every reader sees it as gone, and only the
+ *    delete that made the mark goes on. If an edit crossed, it reads again; if another delete won, it answers 404.
+ * 2. The marked version is copied to the trash. If the process stops before, the only copy is the marked series and
+ *    {@link restoreSeries} takes it from there.
+ * 3. The marked series is removed.
+ *
+ * @throws the 404 of a missing (or already deleted) series, or an Error after {@link EDIT_ATTEMPTS} crossed attempts.
  */
 export async function trashSeries(env: Bindings, id: string, now: string): Promise<void> {
   const key = seriesKey(id);
@@ -380,18 +392,10 @@ export async function trashSeries(env: Bindings, id: string, now: string): Promi
     const stored = await env.VIDEOS.get(key);
     const series = stored ? await stored.json<Series>() : null;
     if (!stored || !series || series.deletedAt) fail(404, MISSING_SERIES);
-    const deleted: Series = { ...series, deletedAt: now };
-    // 1. the copy of the trash: the version that was read
-    await env.VIDEOS.put(trashKey(id), JSON.stringify(deleted), jsonHeaders);
-    // 2. the commit: the live series is marked as deleted only if it is still the version that was copied; from here no
-    //    edit goes through (they check the same etag) and every reader sees it as gone. If an edit crossed, copy again.
-    const marked = await env.VIDEOS.put(key, JSON.stringify(deleted), {
-      ...jsonHeaders,
-      onlyIf: { etagMatches: stored.etag },
-    });
+    const deleted = JSON.stringify({ ...series, deletedAt: now });
+    const marked = await env.VIDEOS.put(key, deleted, { ...jsonHeaders, onlyIf: { etagMatches: stored.etag } });
     if (marked) {
-      // 3. only now the marked series is removed; if the process stops before, it is already gone for everyone and the
-      //    trash has the same version, so nothing is lost
+      await env.VIDEOS.put(trashKey(id), deleted, jsonHeaders);
       await env.VIDEOS.delete(key);
       const limit = new Date(Date.parse(now) - SERIES_TRASH_DAYS * MILLISECONDS_PER_DAY).toISOString();
       for (const old of await listDocuments(env, SERIES_TRASH_PREFIX))
@@ -411,7 +415,8 @@ export async function trashSeries(env: Bindings, id: string, now: string): Promi
  * @throws a 404 when it is not in the trash and a 409 when a live series already has its id.
  */
 export async function restoreSeries(env: Bindings, id: string): Promise<Series> {
-  const trashed = await readDocument(env, trashKey(id));
+  // the copy of the trash, or the marked series if the delete stopped before copying it (the same version)
+  const trashed = (await readDocument(env, trashKey(id))) ?? (await readMarkedSeries(env, id));
   if (!trashed) fail(404, NOT_IN_TRASH);
   if (await readSeries(env, id)) fail(409, "Ya hay otra serie con ese id: no se pisa");
   const series: Series = { ...trashed };
