@@ -23,7 +23,7 @@ Vive en `~/ekia` y se usa desde la carpeta de trabajo (`Documents/Editar con IA`
 | **reloop** · Revisión en loop | Revisión y retroalimentación: cada versión se comenta, se corrige y vuelve. *Cada iteración, mejor que la anterior.* |
 
 > [!IMPORTANT]
-> 🔒 Este repo es **privado** y se queda así: no se publica.
+> 🌐 Este repo es **público**: cualquiera puede ver el código y su historial. Nunca subas datos personales, videos ni claves.
 
 ---
 
