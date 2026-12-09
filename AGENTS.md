@@ -40,6 +40,17 @@ Cada pantalla existe para una tarea: diseñala para que esa tarea salga rápido,
 - **Pedile poco a la persona.** Lo que la app sugiere hacer fuera de la pantalla (preparar algo, completar datos) es lo mínimo, con lo que ya tiene a mano.
 - **Medilo.** Antes y después de cambiar un flujo, contá los clics y el scroll de la tarea más frecuente, en escritorio y en celular: tienen que bajar, o al menos no subir.
 
+### Chequeos automáticos de la regla
+
+Los corre `bun run test` en Chromium real (Playwright, `reloop/tests/layout/main-screens.test.ts`: levanta el servidor de desarrollo con un almacén temporario y responde la API con datos de prueba desde el navegador; jsdom no mide layout). Sin Chromium, el test falla y dice cómo instalarlo (`cd reloop && bunx playwright-core install chromium`). Cada error sale como `ERROR / POR QUÉ / CÓMO`.
+
+- **Registro de pantallas principales:** `reloop/tests/layout/main-screens.ts` (`MAIN_SCREENS`): por pantalla, su ruta, su protagonista (rol y nombre accesible), su tarea más frecuente con el máximo de clics, los datos de prueba (`screen-fixtures.ts`) y, donde hay un plegable con campos, la prueba de que lo escrito no se pierde. `main-screens-registry.test.ts` compara el registro con `web/public/app-routes.json`: una ruta nueva sin entrada (o sin un motivo en `EXEMPT_ROUTES`) hace fallar el test.
+- **Lo principal a la vista:** el protagonista está a la vista sin scroll a 1440x900 y a 390x844.
+- **Clics de la tarea frecuente:** el test hace la tarea contando los clics reales y falla si pasa el máximo. El máximo es lo que cuesta hoy: solo baja.
+- **Botones de solo ícono:** en escritorio, todo botón o link sin texto visible tiene nombre accesible y muestra un tooltip al apuntarlo o enfocarlo. Los que todavía no lo tienen están en `reloop/tests/layout/icon-button-gaps.ts`: un control nuevo sin tooltip falla y, cuando uno se arregla, el test pide sacarlo de la lista.
+- **Esconder no es perder:** donde un plegable o un panel tiene campos, el test escribe, pliega, abre y comprueba que lo escrito sigue.
+- **Sumar una pantalla:** agregá su entrada a `MAIN_SCREENS` (con sus datos de prueba en `screen-fixtures.ts`) y corré `bun run test`; si no es una pantalla de uso, va a `EXEMPT_ROUTES` con el motivo.
+
 ## Librería de componentes
 
 Adaptado de Trama (`guidomodarelli/trama`, `AGENTS.md`, «Componentes compartidos»). Decisión de Guido del 29/11/2026.

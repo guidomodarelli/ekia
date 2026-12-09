@@ -1,0 +1,152 @@
+// @vitest-environment node
+/**
+ * «Lo principal primero» (`AGENTS.md`), measured in Chromium on the screens of the registry (`main-screens.ts`):
+ * the protagonist in view without scrolling, the clicks of the most frequent task, the buttons with only an icon and
+ * what is written inside a fold. jsdom has no layout, so none of this can be checked in the page tests.
+ */
+import type { Browser } from "playwright-core";
+import { afterAll, assert, beforeAll, describe, it, vi } from "vitest";
+import { CHROME_WITHOUT_TOOLTIP, gapNameOf, ICON_BUTTONS_WITHOUT_TOOLTIP } from "./icon-button-gaps.ts";
+import { findIconOnlyControls, inViewWithoutScrolling, tooltipOf } from "./in-page-checks.ts";
+import { MAIN_SCREENS, type MainScreen } from "./main-screens.ts";
+import {
+  clicksOn,
+  launchChromium,
+  openScreen,
+  startDevApp,
+  VIEWPORTS,
+  type DevApp,
+  type ViewportSize,
+} from "./real-browser.ts";
+import { screenRoutes } from "./screen-fixtures.ts";
+
+// a page load, its task and the tooltips of its buttons take longer than Vitest's 5 s
+vi.setConfig({ testTimeout: 180_000 });
+
+const REGISTRY_FILE = "reloop/tests/layout/main-screens.ts";
+const DESKTOP = VIEWPORTS[0]!;
+
+let app: DevApp;
+let browser: Browser;
+
+beforeAll(async () => {
+  app = await startDevApp();
+  browser = await launchChromium();
+  // the first page makes Vite prepare its dependencies: later ones do not wait for that
+  const warmUp = await openScreen(browser, DESKTOP, screenRoutes("library"), app.url);
+  await warmUp.page.goto(`${app.url}/prueba-app`);
+  await warmUp.page.waitForLoadState("networkidle");
+  await warmUp.context.close();
+}, 180_000);
+
+afterAll(async () => {
+  await browser?.close();
+  await app?.stop();
+});
+
+/** Opens `screen` at `viewport` and waits until the page has drawn. */
+async function visit(screen: MainScreen, viewport: ViewportSize) {
+  const opened = await openScreen(browser, viewport, screenRoutes(screen.fixture), app.url);
+  await opened.page.goto(`${app.url}${screen.url}`);
+  await opened.page.waitForLoadState("networkidle");
+  return opened;
+}
+
+describe.each(MAIN_SCREENS)("pantalla $routePath", (screen) => {
+  it.each(VIEWPORTS)("muestra lo principal sin scroll en $name", async (viewport) => {
+    const { page, context } = await visit(screen, viewport);
+    try {
+      const result = await inViewWithoutScrolling(screen.protagonist(page));
+      assert.isTrue(
+        result.inView,
+        `ERROR: en ${screen.routePath} (${screen.url}) ${screen.protagonistIs} no está a la vista sin scroll en ${viewport.name} ` +
+          `(empieza en y=${result.top}, la ventana mide ${result.viewportHeight}` +
+          `${result.coveredBy ? `, lo tapa ${result.coveredBy}` : ""}). ` +
+          "POR QUÉ: la regla «Lo principal primero» pide que lo que la persona viene a ver o hacer aparezca apenas entra, " +
+          "sin buscar ni bajar. CÓMO: subí al protagonista (pasá lo secundario a un panel, una hoja, un plegable o un menú «⋯» " +
+          `en el componente de la pantalla) o, si el protagonista de la pantalla es otro, corregilo en ${REGISTRY_FILE}.`,
+      );
+    } finally {
+      await context.close();
+    }
+  });
+
+  it.each(VIEWPORTS)("la tarea más frecuente no pasa de su máximo de clics en $name", async (viewport) => {
+    const { page, context, asked } = await visit(screen, viewport);
+    try {
+      await inViewWithoutScrolling(screen.protagonist(page)); // the page is drawn
+      const before = await clicksOn(page);
+      await screen.frequentTask.run(page, asked);
+      const clicks = (await clicksOn(page)) - before;
+      assert.isAtMost(
+        clicks,
+        screen.frequentTask.maxClicks,
+        `ERROR: en ${screen.routePath}, «${screen.frequentTask.description}» llevó ${clicks} clics en ${viewport.name} y el máximo es ${screen.frequentTask.maxClicks}. ` +
+          "POR QUÉ: la regla «Lo principal primero» pide que la tarea que se repite en cada visita salga con pocos clics, y un cambio no puede encarecerla. " +
+          `CÓMO: dejá la tarea a un clic de la pantalla (lo frecuente visible, lo ocasional en un menú «⋯»); si el flujo cambió a propósito y baja los clics, actualizá maxClicks en ${REGISTRY_FILE}.`,
+      );
+    } finally {
+      await context.close();
+    }
+  });
+
+  it("todo botón o link de solo ícono tiene nombre accesible y tooltip", async () => {
+    const { page, context } = await visit(screen, DESKTOP);
+    try {
+      await inViewWithoutScrolling(screen.protagonist(page));
+      const known = new Set([...CHROME_WITHOUT_TOOLTIP, ...(ICON_BUTTONS_WITHOUT_TOOLTIP[screen.routePath] ?? [])]);
+      const seenWithoutTooltip = new Set<string>();
+      const problems: string[] = [];
+      for (const control of await findIconOnlyControls(page)) {
+        if (!control.accessibleName) {
+          problems.push(`${control.description}: no tiene nombre accesible`);
+          continue;
+        }
+        if (control.disabled) continue; // a disabled control gets no pointer nor focus: its name is enough
+        const gapName = gapNameOf(control.accessibleName);
+        if (await tooltipOf(page, control)) continue;
+        seenWithoutTooltip.add(gapName);
+        if (!known.has(gapName))
+          problems.push(`«${control.accessibleName}» no muestra tooltip al apuntarlo ni al enfocarlo`);
+      }
+      assert.deepEqual(
+        problems,
+        [],
+        `ERROR: en ${screen.routePath} hay botones o links de solo ícono sin nombre o sin tooltip: ${problems.join("; ")}. ` +
+          "POR QUÉ: sin texto, el ícono es lo único que dice qué hace el botón: lo necesita quien no lo reconoce y quien usa un lector de pantalla. " +
+          "CÓMO: usá IconButton (reloop/web/src/ui/button.tsx), que pide el nombre y pone el tooltip, o envolvé el control en Tooltip (reloop/web/src/ui/tooltip.tsx).",
+      );
+      const fixed = (ICON_BUTTONS_WITHOUT_TOOLTIP[screen.routePath] ?? []).filter(
+        (name) => !seenWithoutTooltip.has(name),
+      );
+      assert.deepEqual(
+        fixed,
+        [],
+        `ERROR: en ${screen.routePath}, ${fixed.map((name) => `«${name}»`).join(", ")} ya tiene tooltip (o ya no está) y sigue en la lista de pendientes. ` +
+          "POR QUÉ: la lista solo puede achicarse; una entrada vieja deja pasar el mismo error si vuelve. " +
+          "CÓMO: sacá esa línea de ICON_BUTTONS_WITHOUT_TOOLTIP en reloop/tests/layout/icon-button-gaps.ts.",
+      );
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+describe.each(MAIN_SCREENS.filter((screen) => screen.foldedFields))("pantalla $routePath con plegables", (screen) => {
+  it("lo que se escribe en un plegable no se pierde al esconderlo", async () => {
+    const { page, context, asked } = await visit(screen, DESKTOP);
+    try {
+      await inViewWithoutScrolling(screen.protagonist(page));
+      const { written, found } = await screen.foldedFields!.run(page, asked);
+      assert.equal(
+        found,
+        written,
+        `ERROR: en ${screen.routePath}, ${screen.foldedFields!.description}: se escribió «${written}» y al plegar y abrir el campo quedó con «${found}». ` +
+          "POR QUÉ: lo que la persona escribió y después escondió se perdió: esconder no es perder. " +
+          "CÓMO: guardá el campo al perder el foco o al plegar (y dejalo montado si la página lo lee del DOM); mirá reloop/web/src/ui/collapsible.tsx.",
+      );
+    } finally {
+      await context.close();
+    }
+  });
+});
