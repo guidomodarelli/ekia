@@ -225,7 +225,7 @@ def kill_tree(pid):
 
 def launch_wrangler(sandbox_dir, port, log_path):
     """`wrangler dev` serving the compiled `dist/`, with its working folder inside the sandbox (its own `.wrangler/`)."""
-    command = reloop_build.server_command(port, SANDBOX_DATA_FOLDER)
+    command = reloop_build.server_command(port, SANDBOX_DATA_FOLDER, inspector_port=pick_free_port())
     with open(log_path, "ab") as log:   # the child keeps its own handle: this one closes once it started
         options = dict(cwd=sandbox_dir, env=ff.environment(), stdin=subprocess.DEVNULL, stdout=log, stderr=log)
         if os.name == "nt":

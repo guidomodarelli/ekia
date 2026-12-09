@@ -37,6 +37,13 @@ def read(folder, relative_path):
         return handle.read()
 
 
+class ServerCommandTests(unittest.TestCase):
+    def test_every_wrangler_can_have_its_own_inspector_port(self):
+        command = reloop_build.server_command(8801, "data", inspector_port=8802)
+        self.assertEqual(command[command.index("--inspector-port") + 1], "8802")
+        self.assertNotIn("--inspector-port", reloop_build.server_command(8801, "data"))
+
+
 class SyncOutputTests(unittest.TestCase):
     def setUp(self):
         self.staging = tempfile.mkdtemp(prefix="reloop-build-test-staging-")
