@@ -24,6 +24,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer, type ViteDevServer } from "vite";
+import { closeViteDevServer } from "./vite-dev-server-close.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DEFAULT_DEV_PORT, PROTECTED_PORTS } from "../vite-plugins/dev-port.ts";
 
@@ -100,9 +101,8 @@ describe("dev server", () => {
   }, 90_000);
 
   afterAll(async () => {
-    await dev?.vite.close();
-    // Vite may still be writing its dependency cache (inside this folder) when it closes: ENOTEMPTY until it stops
-    rmSync(copy.folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    if (dev) await closeViteDevServer(dev.vite);
+    rmSync(copy.folder, { recursive: true, force: true });
   });
 
   it("serves the app on a listed route, with that route's title, the local script and Vite's live reload", async () => {
@@ -187,7 +187,7 @@ describe("dev server ports", () => {
     const busy = await occupy(DEFAULT_DEV_PORT);
     try {
       const dev = await startDevServer(copy);
-      await dev.vite.close();
+      await closeViteDevServer(dev.vite);
 
       expect(dev.port).not.toBe(DEFAULT_DEV_PORT);
       expect(PROTECTED_PORTS.has(dev.port)).toBe(false);

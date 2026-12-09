@@ -30,8 +30,6 @@ import preproduction  # noqa: E402
 import pauses  # noqa: E402
 
 READY_TIMEOUT_SECONDS = 120
-PORT_ATTEMPTS = 3
-PORT_TAKEN_MESSAGE = "Address already in use"
 SIMULTANEOUS_COMMENTS = 20
 SCRIPT_ID = "20261128-120000"
 
@@ -62,30 +60,15 @@ class ReloopServer:
         reloop_sandbox.build_copy(self.folder)
 
     def start(self):
-        """Starts wrangler on a free port and waits until it answers.
-
-        `pick_free_port` only says the port was free when it was asked: wrangler takes seconds to boot, and in that gap
-        another Reloop of a parallel test (`-n auto`) can take the same port from the kernel. wrangler then dies with
-        «Address already in use»: only that case starts again, on another port; any other failure is raised.
-        """
-        for attempt in range(1, PORT_ATTEMPTS + 1):
-            self.port = reloop_sandbox.pick_free_port()
-            open(self.log_path, "wb").close()
-            self.process = reloop_sandbox.launch_wrangler(self.folder, self.port, self.log_path)
-            deadline = time.monotonic() + READY_TIMEOUT_SECONDS
-            while time.monotonic() < deadline:
-                if self.process.poll() is not None:
-                    break
-                if reloop_sandbox.answers(self.port, timeout=2):
-                    return
-                time.sleep(0.5)
-            port_taken = self.process.poll() is not None and PORT_TAKEN_MESSAGE in self.log_text()
-            if port_taken and attempt < PORT_ATTEMPTS:
-                print(f"ReloopServer.start: el puerto {self.port} se ocupó antes de que wrangler lo tomara; "
-                      f"intento {attempt + 1} de {PORT_ATTEMPTS} en otro puerto", file=sys.stderr)
-                self.stop()
-                continue
-            break
+        self.port = reloop_sandbox.pick_free_port()
+        self.process = reloop_sandbox.launch_wrangler(self.folder, self.port, self.log_path)
+        deadline = time.monotonic() + READY_TIMEOUT_SECONDS
+        while time.monotonic() < deadline:
+            if self.process.poll() is not None:
+                break
+            if reloop_sandbox.answers(self.port, timeout=2):
+                return
+            time.sleep(0.5)
         self.stop()
         raise RuntimeError(f"ReloopServer.start: no respondió en el puerto {self.port} en {READY_TIMEOUT_SECONDS} s. "
                            f"Últimas líneas del log:\n{self.log_text()[-1500:]}")

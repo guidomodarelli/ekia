@@ -13,6 +13,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
 import { createServer, type ViteDevServer } from "vite";
+import { closeViteDevServer } from "../vite-dev-server-close.ts";
 import type { FakeAnswer, FakeRequest, FakeRoutes } from "../app/fake-reloop.ts";
 
 const RELOOP_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -61,9 +62,8 @@ export async function startDevApp(): Promise<DevApp> {
   return {
     url: `http://127.0.0.1:${address.port}`,
     stop: async () => {
-      await vite.close();
-      // Vite may still be writing its dependency cache (inside this folder) when it closes: ENOTEMPTY until it stops
-      rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      await closeViteDevServer(vite);
+      rmSync(dataDir, { recursive: true, force: true });
     },
   };
 }

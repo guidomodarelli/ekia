@@ -23,9 +23,5 @@ export default defineConfig({
     // the server's contract tests (tests/server) start workerd in their beforeAll: with the machine busy (the Python
     // integration tests compile and start Reloops of their own) it takes more than Vitest's default 10 s
     hookTimeout: 60_000,
-    // a test of the jsdom suite takes well under a second, but on a CI runner with 4 cores the layout checks (Chromium and
-    // a Vite dev server preparing its dependencies) starve the other workers: a test of scale-page.test.tsx took more than
-    // Vitest's default 5 s while its 750 ms timers waited for the CPU
-    testTimeout: 20_000,
   },
 });

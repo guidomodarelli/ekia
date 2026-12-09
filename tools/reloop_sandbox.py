@@ -20,6 +20,7 @@ import json
 import os
 import shutil
 import signal
+import random
 import socket
 import subprocess
 import sys
@@ -76,15 +77,52 @@ def target_port():
 
 
 # ---------------------------------------------------------------- pure helpers (unit-tested)
+XDIST_WORKER_ENV = "PYTEST_XDIST_WORKER"   # «gw0», «gw1»…: set by pytest-xdist in each of its workers
+WORKER_PORTS_START = 20000                  # below every kernel ephemeral range (Linux 32768+, Mac and Windows 49152+)
+WORKER_PORTS_EACH = 500
+_handed_out_ports = set()                   # what this process already handed out: a port is bound seconds after it is picked
+
+
+def _worker_port_range():
+    """The ports a pytest-xdist worker may use, or None outside one (any free port then).
+
+    wrangler takes seconds to bind the port it was given. Meanwhile the kernel gives its ephemeral ports to any process that
+    binds port 0 (the other workers' wrangler and workerd included), and a parallel worker could pick the same one. So each
+    worker gets a range of its own, below the ephemeral ones: no other worker nor the kernel can take a port from it.
+    """
+    worker = os.environ.get(XDIST_WORKER_ENV, "")
+    if not worker.startswith("gw") or not worker[2:].isdigit():
+        return None
+    first = WORKER_PORTS_START + int(worker[2:]) * WORKER_PORTS_EACH
+    return range(first, first + WORKER_PORTS_EACH)
+
+
 def pick_free_port(protected=PROTECTED_PORTS):
-    """A free localhost port that is never the real Reloop's nor the phone door's."""
-    for _ in range(20):
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-            probe.bind(("127.0.0.1", 0))
-            port = probe.getsockname()[1]
-        if port not in protected:
+    """A free localhost port that is never the real Reloop's nor the phone door's, nor one this process already handed out."""
+    worker_range = _worker_port_range()
+    for _ in range(20 if worker_range is None else len(worker_range)):
+        if worker_range is None:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+                probe.bind(("127.0.0.1", 0))
+                port = probe.getsockname()[1]
+        else:
+            # from a random start: a tool this worker launches (reloop.py dev) is another process and picks on its own
+            start = random.randrange(len(worker_range))
+            rotated = [worker_range[(start + offset) % len(worker_range)] for offset in range(len(worker_range))]
+            port = next((candidate for candidate in rotated if candidate not in _handed_out_ports), None)
+            if port is None:
+                _handed_out_ports.clear()   # every one was used once and their servers are long gone
+                port = rotated[0]
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+                try:
+                    probe.bind(("127.0.0.1", port))
+                except OSError:
+                    _handed_out_ports.add(port)   # busy now: not for this pick
+                    continue
+        if port not in protected and port not in _handed_out_ports:
+            _handed_out_ports.add(port)
             return port
-    raise SandboxError("pick_free_port: no encontré un puerto libre después de 20 intentos")
+    raise SandboxError("pick_free_port: no encontré un puerto libre después de varios intentos")
 
 
 file_hashes = reloop_build.file_hashes
