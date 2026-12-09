@@ -92,6 +92,7 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
       run: async (page) => {
         await page.getByRole("link", { name: /Reel del lunes/ }).click();
         await waitForUrl(page, `/v/${VIDEO_ID}`);
+        await page.getByRole("heading", { level: 1, name: "Reel del lunes" }).waitFor({ state: "visible" });
       },
     },
     openedSurfaces: [
@@ -175,6 +176,8 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
       run: async (page) => {
         await page.getByRole("link", { name: "Crear guion" }).first().click();
         await waitForUrl(page, "episode=e1e1e1e1e1e1");
+        // the composer arrives knowing the episode it comes from
+        await page.getByText("Desde el episodio: «Es caro»").waitFor({ state: "visible" });
       },
     },
   },
@@ -208,6 +211,8 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
           .first()
           .click();
         await waitForUrl(page, "e2222222222");
+        // the piece's own content, not the «no existe» state a missing piece shows
+        await page.getByRole("heading", { name: "Detrás de escena" }).waitFor({ state: "visible" });
       },
     },
   },
@@ -265,6 +270,7 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
       run: async (page) => {
         await page.getByRole("button", { name: /Reel del lunes/ }).click();
         await waitForUrl(page, `/lite/v/${VIDEO_ID}`);
+        await page.getByRole("heading", { level: 1, name: "Reel del lunes" }).waitFor({ state: "visible" });
       },
     },
   },
@@ -280,6 +286,7 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
       run: async (page) => {
         await page.getByRole("button", { name: /Cómo edito un reel/ }).click();
         await waitForUrl(page, `/lite/g/${SCRIPT_ID}`);
+        await page.getByRole("heading", { level: 1, name: /Cómo edito un reel/ }).waitFor({ state: "visible" });
       },
     },
   },
@@ -295,6 +302,7 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
       run: async (page) => {
         await page.getByRole("link", { name: /Mi día en el taller/ }).click();
         await waitForUrl(page, `/lite/h/${STORY_ID}`);
+        await page.getByRole("heading", { level: 1, name: "Mi día en el taller" }).waitFor({ state: "visible" });
       },
     },
   },

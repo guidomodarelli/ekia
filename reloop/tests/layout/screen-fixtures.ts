@@ -124,6 +124,22 @@ const carousel = {
   comentarios: [],
 };
 
+const STORIES_PIECE_ID = "e2222222222";
+
+/** The piece of «Historias» the Estudio's task opens: its detail, as `GET /api/studio/piece/<id>` answers it. */
+const storiesPiece = {
+  ...carousel,
+  id: STORIES_PIECE_ID,
+  tipo: "historias",
+  titulo: "Detrás de escena",
+  copy: "",
+  placas: [
+    { archivo: "b1b1b1b1b1", mime: "image/jpeg", n: 1 },
+    { archivo: "b2b2b2b2b2", mime: "image/jpeg", n: 2 },
+  ],
+  versiones: [{ version: 1, placas: [{ archivo: "b1b1b1b1b1", mime: "image/jpeg" }] }],
+};
+
 const scaleProjects = [
   {
     id: "mate",
@@ -249,7 +265,10 @@ export function screenRoutes(fixture: ScreenFixture): FakeRoutes {
   let currentScript: Record<string, unknown> = { ...script };
   const comments: unknown[] = [];
   const byFixture: Record<ScreenFixture, FakeRoutes> = {
-    library: { ...shared },
+    library: {
+      ...shared,
+      [`GET /api/meta/${VIDEO_ID}`]: json(videoMeta()),
+    },
     scripts: {
       ...shared,
       [`GET /api/preproduction/scripts/${SCRIPT_ID}`]: () => json(currentScript),
@@ -315,6 +334,7 @@ export function screenRoutes(fixture: ScreenFixture): FakeRoutes {
         ],
       }),
       [`GET /api/studio/piece/${CAROUSEL_ID}`]: json({ pieza: carousel }),
+      [`GET /api/studio/piece/${STORIES_PIECE_ID}`]: json({ pieza: storiesPiece }),
     },
     scale: {
       ...shared,
