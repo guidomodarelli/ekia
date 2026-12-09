@@ -14,6 +14,13 @@ import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
 import { startFakeReloop, type FakeReloop, type FakeRoutes } from "./fake-reloop.ts";
 
+/**
+ * How long to wait for what shows once a render is sent or refused. The page keeps «Enviando» for at least 750 ms (a
+ * single render) or 950 ms (a batch) before it shows the result (`MIN_SENDING_MS`, `MIN_BATCH_SENDING_MS` in
+ * `scale-controller.tsx`), so the 1 s default of `findBy*` leaves no margin for the request itself on a busy machine.
+ */
+const AFTER_MIN_SENDING = { timeout: 5_000 };
+
 const BOARD: Board = {
   id: "mate",
   nombre: "Mate en 30 segundos",
@@ -499,7 +506,11 @@ describe("scale: the builder", () => {
       ]),
     );
     const videos = screen.getByRole("list", { name: "Videos de Mate en 30 segundos" });
-    const row = await within(videos).findByRole("listitem", { name: /^Variante · C1 \+ CTA1 \+ H2/ });
+    const row = await within(videos).findByRole(
+      "listitem",
+      { name: /^Variante · C1 \+ CTA1 \+ H2/ },
+      AFTER_MIN_SENDING,
+    );
     expect(within(row).getByText("Espera a Claude")).toBeTruthy();
     expect(within(lane).queryAllByRole("listitem")).toHaveLength(0);
     expect(within(builder).getByText(/Mandado a Claude/)).toBeTruthy();
@@ -524,9 +535,9 @@ describe("scale: the builder", () => {
       ]),
     );
     // the confirmation is a modal: the page is reachable again once it closes after sending
-    const videos = await screen.findByRole("list", { name: "Videos de Mate en 30 segundos" });
+    const videos = await screen.findByRole("list", { name: "Videos de Mate en 30 segundos" }, AFTER_MIN_SENDING);
     const row = within(videos).getByRole("listitem", { name: /^Versión B lista para hacer/ });
-    expect(await within(row).findByText("Espera a Claude")).toBeTruthy();
+    expect(await within(row).findByText("Espera a Claude", {}, AFTER_MIN_SENDING)).toBeTruthy();
   });
 
   it("shows a refused render in the builder's check", async () => {
@@ -540,7 +551,7 @@ describe("scale: the builder", () => {
     const builder = screen.getByRole("region", { name: "Armá una variante" });
     fireEvent.click(await within(builder).findByRole("button", { name: /Renderizar con Claude/ }));
 
-    expect(await within(builder).findByText(/Ya hay 40 videos esperando a Claude/)).toBeTruthy();
+    expect(await within(builder).findByText(/Ya hay 40 videos esperando a Claude/, {}, AFTER_MIN_SENDING)).toBeTruthy();
   });
 });
 
