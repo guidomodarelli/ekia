@@ -77,9 +77,12 @@ def target_port():
 
 
 # ---------------------------------------------------------------- pure helpers (unit-tested)
-XDIST_WORKER_ENV = "PYTEST_XDIST_WORKER"   # «gw0», «gw1»…: set by pytest-xdist in each of its workers
-WORKER_PORTS_START = 20000                  # below every kernel ephemeral range (Linux 32768+, Mac and Windows 49152+)
-WORKER_PORTS_EACH = 500
+XDIST_WORKER_ENV = "PYTEST_XDIST_WORKER"              # «gw0», «gw1»…: set by pytest-xdist in each of its workers
+XDIST_WORKER_COUNT_ENV = "PYTEST_XDIST_WORKER_COUNT"  # how many workers there are
+WORKER_PORTS_START = 20000                  # above the services of a computer, below every kernel ephemeral range
+WORKER_PORTS_END = 32768                    # (Linux 32768+, Mac and Windows 49152+)
+WORKER_PORTS_MAX_EACH = 500
+WORKER_PORTS_MIN_EACH = 8                   # a server takes two (its own and its inspector's); the range is reused when it runs out
 _handed_out_ports = set()                   # what this process already handed out: a port is bound seconds after it is picked
 
 
@@ -87,14 +90,27 @@ def _worker_port_range():
     """The ports a pytest-xdist worker may use, or None outside one (any free port then).
 
     wrangler takes seconds to bind the port it was given. Meanwhile the kernel gives its ephemeral ports to any process that
-    binds port 0 (the other workers' wrangler and workerd included), and a parallel worker could pick the same one. So each
-    worker gets a range of its own, below the ephemeral ones: no other worker nor the kernel can take a port from it.
+    binds port 0 (the other workers' wrangler and workerd included), and a parallel worker could pick the same one. So the
+    space below the ephemeral ports is split between the workers that exist (`PYTEST_XDIST_WORKER_COUNT`), each with a range
+    of its own: no other worker nor the kernel can take a port from it.
+
+    @raises SandboxError when there are so many workers that the ranges would be too small to be valid.
     """
     worker = os.environ.get(XDIST_WORKER_ENV, "")
     if not worker.startswith("gw") or not worker[2:].isdigit():
         return None
-    first = WORKER_PORTS_START + int(worker[2:]) * WORKER_PORTS_EACH
-    return range(first, first + WORKER_PORTS_EACH)
+    index = int(worker[2:])
+    count_text = os.environ.get(XDIST_WORKER_COUNT_ENV, "")
+    count = max(int(count_text) if count_text.isdigit() else 0, index + 1)
+    each = min(WORKER_PORTS_MAX_EACH, (WORKER_PORTS_END - WORKER_PORTS_START) // count)
+    if each < WORKER_PORTS_MIN_EACH:
+        raise SandboxError(
+            f"ERROR: pick_free_port: no hay puertos para {count} workers de pytest-xdist (cada uno tendría {each}). "
+            f"POR QUÉ: cada worker necesita un rango propio entre {WORKER_PORTS_START} y {WORKER_PORTS_END - 1}, debajo de los "
+            f"puertos efímeros del kernel, y con tantos el rango no entra. "
+            f"CÓMO: corré pytest con menos workers (-n {(WORKER_PORTS_END - WORKER_PORTS_START) // WORKER_PORTS_MIN_EACH} o menos).")
+    first = WORKER_PORTS_START + index * each
+    return range(first, first + each)
 
 
 def pick_free_port(protected=PROTECTED_PORTS):
