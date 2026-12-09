@@ -24,6 +24,9 @@ export const DOCK_SIZE_CLASSES = { light: "fa-light-only", hidden: "fa-hidden" }
 /** How long the message after saving the switch stays (an error stays until the next try). */
 export const DOCK_MESSAGE_MS = 6000;
 
+/** How long the mouse rests on a control of the bar before its tooltip shows (the shared tooltip's `TOOLTIP_DELAY_MS`). */
+export const DOCK_TOOLTIP_DELAY_MS = 400;
+
 /** The classes of what floats (the bar, the message, the panel): ReUI popover's shadow and hairline ring. */
 export const DOCK_FLOATING_CLASSES = "shadow-md ring-1 ring-foreground/10";
 
@@ -46,7 +49,10 @@ export const DOCK_CSS = `
 #${DOCK_ROOT_ID}[data-finished=done]{--fa-marca:var(--success)}
 #${DOCK_ROOT_ID}[data-finished=failed]{--fa-marca:var(--destructive)}
 #${DOCK_ROOT_ID}[data-finished] .fa-barra .fa-luz::after{display:block}
-#${DOCK_ROOT_ID} .fa-barra{display:-webkit-inline-box;display:inline-flex;align-items:center;gap:2px;height:36px;padding:0 2px;border-radius:var(--radius);background:var(--popover)}
+#${DOCK_ROOT_ID} .fa-tip{position:absolute;right:0;bottom:calc(100% + 8px);z-index:1;box-sizing:border-box;width:-webkit-max-content;width:max-content;max-width:min(280px,calc(100vw - 32px));margin:0;padding:6px 12px;
+  border-radius:6px;background:var(--foreground);color:var(--background);font-size:12px;line-height:1.4;overflow-wrap:anywhere;pointer-events:none}
+#${DOCK_ROOT_ID} .fa-tip[hidden]{display:none}
+#${DOCK_ROOT_ID} .fa-barra{position:relative;display:-webkit-inline-box;display:inline-flex;align-items:center;gap:2px;height:36px;padding:0 2px;border-radius:var(--radius);background:var(--popover)}
 #${DOCK_ROOT_ID} .fa-btn{display:flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;margin:0;padding:0;border:0;border-radius:calc(var(--radius) - 2px);
   background:transparent;color:inherit;font:inherit;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent;transition:background-color .15s}
 #${DOCK_ROOT_ID} .fa-btn:hover{background:var(--muted)}

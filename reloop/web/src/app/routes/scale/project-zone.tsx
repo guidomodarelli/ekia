@@ -37,7 +37,6 @@ function ProjectMenu({ project }: { project: ProjectSummary }) {
       <MenuTrigger asChild>
         <IconButton
           size="icon-sm"
-          noTooltip
           label={`Opciones de ${project.nombre}`}
           icon={<MoreHorizontal />}
           className="flex-none"

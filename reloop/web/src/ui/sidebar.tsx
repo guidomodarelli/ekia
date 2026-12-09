@@ -18,7 +18,7 @@ import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { Menu as MenuIcon } from "lucide-react";
 import { cn } from "cn";
 import { Sidebar, SidebarContent, SidebarMenuButton, SidebarProvider, useSidebar } from "./reui/sidebar.tsx";
-import { Button } from "./button.tsx";
+import { IconButton } from "./button.tsx";
 
 /**
  * Holds the sidebar's state (column or panel, open or closed) for the column and its ☰ button.
@@ -74,16 +74,14 @@ export function SidebarToggle({ className }: { className?: string }) {
   const { isMobile, openMobile, setOpenMobile } = useSidebar();
   if (!isMobile) return null;
   return (
-    <Button
-      variant="ghost"
-      size="icon"
+    <IconButton
       className={cn("-ml-2", className)}
-      aria-label={openMobile ? "Cerrar el menú" : "Abrir el menú"}
+      label={openMobile ? "Cerrar el menú" : "Abrir el menú"}
+      tooltipSide="bottom"
       aria-expanded={openMobile}
+      icon={<MenuIcon className="size-5" />}
       onClick={() => setOpenMobile(!openMobile)}
-    >
-      <MenuIcon aria-hidden="true" className="size-5" />
-    </Button>
+    />
   );
 }
 

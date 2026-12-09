@@ -9,6 +9,7 @@ import { cn } from "cn";
 import { Button } from "../../../../ui/button.tsx";
 import { AutoGrowTextarea, TextInput } from "../../../../ui/fields.tsx";
 import { Toggle } from "../../../../ui/toggle.tsx";
+import { Tooltip } from "../../../../ui/tooltip.tsx";
 import { useDictation } from "../../../lib/use-dictation.ts";
 import type { DictationTarget } from "../../../lib/dictation.ts";
 import { useCoach } from "../help/coach.tsx";
@@ -194,25 +195,26 @@ export function Composer() {
             dictationTip();
           }}
         />
-        <Button
-          // recording, ReUI's destructive button (the red of recording) with its glow
-          variant={dictation.recording ? "destructive" : "outline"}
-          ref={micRef}
-          size="icon-sm"
-          aria-label="Dictar"
-          aria-pressed={dictation.recording}
-          title="Dictar (tocá ⌃ Control, o mantenela apretada mientras hablás)"
-          className={cn(
-            "absolute right-2 bottom-2",
-            dictation.recording && "animate-recording-glow motion-reduce:animate-none",
-          )}
-          onClick={() => {
-            // the first time, the tip explains how to dictate instead of starting
-            if (!dictationTip()) void dictation.toggle(false);
-          }}
-        >
-          <Mic aria-hidden="true" />
-        </Button>
+        <Tooltip label="Dictar (tocá ⌃ Control, o mantenela apretada mientras hablás)">
+          <Button
+            // recording, ReUI's destructive button (the red of recording) with its glow
+            variant={dictation.recording ? "destructive" : "outline"}
+            ref={micRef}
+            size="icon-sm"
+            aria-label="Dictar"
+            aria-pressed={dictation.recording}
+            className={cn(
+              "absolute right-2 bottom-2",
+              dictation.recording && "animate-recording-glow motion-reduce:animate-none",
+            )}
+            onClick={() => {
+              // the first time, the tip explains how to dictate instead of starting
+              if (!dictationTip()) void dictation.toggle(false);
+            }}
+          >
+            <Mic aria-hidden="true" />
+          </Button>
+        </Tooltip>
       </div>
       {dictation.hint ? (
         <p role="status" className="m-0 text-xs text-destructive">

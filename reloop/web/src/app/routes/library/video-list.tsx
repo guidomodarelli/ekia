@@ -7,7 +7,7 @@
 import { useState, type MouseEvent } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { cn } from "cn";
-import { Button } from "../../../ui/button.tsx";
+import { Button, IconButton } from "../../../ui/button.tsx";
 import { StatusDot } from "../../../ui/status.tsx";
 import type { LibraryVideo } from "../../api/queries/library.ts";
 import { MoreIcon, PinIcon } from "../../components/icons.tsx";
@@ -159,16 +159,13 @@ function ListRow({
           open={menuOpen}
           onOpenChange={setMenuOpen}
           trigger={
-            <Button
-              variant="ghost"
+            <IconButton
               size="icon-sm"
               {...{ [ROW_MORE_ATTRIBUTE]: "" }}
               className="opacity-0 group-hover/row:opacity-100 group-aria-selected/row:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
-              title="Más opciones"
-              aria-label={`Más opciones de «${title}»`}
-            >
-              <MoreIcon className="size-4" />
-            </Button>
+              label={`Más opciones de «${title}»`}
+              icon={<MoreIcon className="size-4" />}
+            />
           }
         />
       </div>

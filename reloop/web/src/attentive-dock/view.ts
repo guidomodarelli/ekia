@@ -2,7 +2,7 @@
  * The floating «Claude atento» button on the page. Closed it is a small bar: the light (its color is the state, it
  * beats while Claude works and carries a mark when something just finished) and a switch to turn Claude atento on or
  * off right there. What the light means (the state, which video, the last step, done or failed) goes in its
- * accessible name and `title`, in a live region, and in the panel that opens when the light is tapped (every video,
+ * accessible name and in its tooltip, in a live region, and in the panel that opens when the light is tapped (every video,
  * its steps, the link). It paints what `describeDock` says each time the store hears Reloop. Every text from outside
  * (titles, steps, reasons) goes in as plain text.
  */
@@ -15,6 +15,7 @@ import {
   DOCK_MESSAGE_MS,
   DOCK_ROOT_ID,
   DOCK_SIZE_CLASSES,
+  DOCK_TOOLTIP_DELAY_MS,
   type DockSize,
 } from "./styles";
 
@@ -56,6 +57,7 @@ const SKELETON = `
 <div class="fa-barra ${DOCK_FLOATING_CLASSES}" data-atento-barra>
   <button type="button" class="fa-btn" data-atento-abrir aria-expanded="false" aria-controls="${PANEL_ID}"><span class="fa-luz" aria-hidden="true"></span></button>
   ${SWITCH}
+  <p class="fa-tip" id="${DOCK_ROOT_ID}-tip" role="tooltip" data-slot="tooltip-content" hidden></p>
 </div>
 <span class="fa-vivo" aria-live="polite"></span>`;
 
@@ -93,6 +95,10 @@ function itemElement(doc: Document, item: DockItem): HTMLLIElement {
   return li;
 }
 
+/** The control of the bar a pointer or focus event came from, if it has a tooltip (`data-tip`). */
+const tipTargetOf = (event: Event): HTMLElement | null =>
+  event.target instanceof Element ? event.target.closest<HTMLElement>("[data-tip]") : null;
+
 /**
  * Puts the button on the page (once) and keeps it painted with what the store hears.
  *
@@ -119,13 +125,49 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
     toggle = $<HTMLButtonElement>("[data-atento-abrir]"),
     switches = [...root.querySelectorAll<HTMLButtonElement>("[data-atento-switch]")],
     live = $<HTMLElement>(".fa-vivo"),
+    tooltip = $<HTMLElement>(".fa-tip"),
     message = $<HTMLElement>(".fa-msg");
   let lastAnnouncement = "",
     lastListSignature = "",
     saving = false,
     /** The finished result the person already saw (opening the panel): its mark does not show again. */
     seenFinished = "",
-    messageTimer: ReturnType<typeof setTimeout> | null = null;
+    messageTimer: ReturnType<typeof setTimeout> | null = null,
+    tooltipTimer: ReturnType<typeof setTimeout> | null = null,
+    tooltipTarget: HTMLElement | null = null;
+
+  /** Takes the bar's tooltip away (the pointer left, the focus moved, something was pressed or the panel opened). */
+  function hideTooltip(): void {
+    if (tooltipTimer) clearTimeout(tooltipTimer);
+    tooltipTimer = null;
+    tooltip.hidden = true;
+    tooltipTarget?.removeAttribute("aria-describedby");
+    tooltipTarget = null;
+  }
+  /** Shows what the control says in its `data-tip`, after `delayMs` (the keyboard focus shows it at once). */
+  function showTooltip(target: HTMLElement, delayMs: number): void {
+    hideTooltip();
+    if (isOpen()) return; // the panel says it all, and the tip would cover it
+    tooltipTarget = target;
+    tooltipTimer = setTimeout(() => {
+      if (!target.dataset.tip) return;
+      tooltip.textContent = target.dataset.tip;
+      tooltip.hidden = false;
+      target.setAttribute("aria-describedby", tooltip.id);
+    }, delayMs);
+  }
+  // like the shared tooltip: it opens with the mouse after a rest and with the keyboard focus, never with a touch
+  bar.addEventListener("pointerover", (event) => {
+    const target = tipTargetOf(event);
+    if (target && event.pointerType === "mouse") showTooltip(target, DOCK_TOOLTIP_DELAY_MS);
+  });
+  bar.addEventListener("pointerout", hideTooltip);
+  bar.addEventListener("pointerdown", hideTooltip);
+  bar.addEventListener("focusin", (event) => {
+    const target = tipTargetOf(event);
+    if (target?.matches(":focus-visible")) showTooltip(target, 0);
+  });
+  bar.addEventListener("focusout", hideTooltip);
 
   function showMessage(text: string, staysUntilNextTry: boolean): void {
     if (messageTimer) clearTimeout(messageTimer);
@@ -146,13 +188,15 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
     if (dock.finished && dock.finished.key !== seenFinished) root.dataset.finished = dock.finished.state;
     else delete root.dataset.finished;
     $(".fa-cab .fa-ind").textContent = dock.indicador;
-    toggle.title = dock.destacado
+    const toggleName = dock.destacado
       ? `${dock.destacado.titulo}. ${dock.destacado.detalle}`
       : `${DOCK_TEXTS.nombre}: ${dock.indicador}`;
-    toggle.setAttribute("aria-label", toggle.title);
+    toggle.dataset.tip = toggleName;
+    toggle.setAttribute("aria-label", toggleName);
+    if (tooltipTarget === toggle && !tooltip.hidden) tooltip.textContent = toggleName;
     for (const switchButton of switches) {
       switchButton.setAttribute("aria-checked", String(dock.enabled));
-      switchButton.title = dock.enabled ? DOCK_TEXTS.apagar : DOCK_TEXTS.prender;
+      switchButton.dataset.tip = dock.enabled ? DOCK_TEXTS.apagar : DOCK_TEXTS.prender;
       switchButton.disabled = saving;
     }
     $(".fa-det").textContent = dock.detalle;
@@ -173,6 +217,7 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
 
   const isOpen = (): boolean => !panel.hidden;
   function open(): void {
+    hideTooltip();
     panel.hidden = false;
     toggle.setAttribute("aria-expanded", "true");
     if (current) paint(current); // what just finished is seen now: its mark goes
@@ -185,6 +230,7 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
   }
   toggle.addEventListener("click", () => (isOpen() ? close() : open()));
   doc.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") hideTooltip();
     if (event.key === "Escape" && isOpen()) close(true);
   });
   doc.addEventListener("pointerdown", (event) => {

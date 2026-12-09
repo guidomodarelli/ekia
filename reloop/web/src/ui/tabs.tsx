@@ -11,6 +11,7 @@ import { cn } from "cn";
 import { Tabs, TabsContent, TabsList as ReuiTabsList, TabsTrigger as ReuiTabsTrigger } from "./reui/tabs.tsx";
 import { ToggleGroup, ToggleGroupItem } from "./reui/toggle-group.tsx";
 import { PRESSED_STATE } from "./toggle.tsx";
+import { Tooltip } from "./tooltip.tsx";
 
 /**
  * The row of tabs: ReUI's `line` variant, laid out across the width from the start.
@@ -85,16 +86,26 @@ export function SegmentedControl<Value extends string>({
       }}
       className={cn(fill && FILL_GROUP, className)}
     >
-      {options.map((option) => (
-        <ToggleGroupItem
-          key={option.value}
-          value={option.value}
-          aria-label={option.ariaLabel}
-          className={cn(PRESSED_STATE, fill && FILL_ITEM)}
-        >
-          {option.label}
-        </ToggleGroupItem>
-      ))}
+      {options.map((option) => {
+        const item = (
+          <ToggleGroupItem
+            key={option.value}
+            value={option.value}
+            aria-label={option.ariaLabel}
+            className={cn(PRESSED_STATE, fill && FILL_ITEM)}
+          >
+            {option.label}
+          </ToggleGroupItem>
+        );
+        // an option with only an icon says its name in a tooltip
+        return option.ariaLabel ? (
+          <Tooltip key={option.value} label={option.ariaLabel}>
+            {item}
+          </Tooltip>
+        ) : (
+          item
+        );
+      })}
     </ToggleGroup>
   );
 }

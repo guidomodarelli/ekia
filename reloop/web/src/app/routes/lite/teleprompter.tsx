@@ -223,7 +223,6 @@ export function Teleprompter({
       <div className="flex flex-none items-center gap-2.5 px-3.5 pt-2" style={{ paddingBottom: BOTTOM_SAFE_AREA }}>
         <IconButton
           label="Más lento"
-          noTooltip
           variant="secondary"
           size="icon-lg"
           icon={<Minus />}
@@ -233,7 +232,6 @@ export function Teleprompter({
         <p className="flex-1 text-center text-[13.5px] text-muted-foreground">{caption}</p>
         <IconButton
           label="Más rápido"
-          noTooltip
           variant="secondary"
           size="icon-lg"
           icon={<Plus />}

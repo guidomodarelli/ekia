@@ -178,7 +178,7 @@ export function findIconOnlyControls(page: Page): Promise<IconOnlyControl[]> {
 }
 
 /**
- * Whether pointing at the control, or else focusing it, opens its own tooltip with text (the trigger says it is open:
+ * Whether pointing at the control, or else focusing it, opens its own tooltip with text (the trigger points at it with `aria-describedby` while it is open:
  * a tooltip left from the previous control does not count).
  *
  * @param page the page.
@@ -199,7 +199,11 @@ export async function tooltipOf(page: Page, control: IconOnlyControl): Promise<s
   const openTooltipText = async (): Promise<string | null> => {
     try {
       await page.waitForFunction(
-        (markedSelector) => /open/.test(document.querySelector(markedSelector)?.getAttribute("data-state") ?? ""),
+        // Radix points the trigger at its tooltip only while it is open (its `data-state` can belong to a menu on the same button)
+        (markedSelector) => {
+          const describedBy = document.querySelector(markedSelector)?.getAttribute("aria-describedby");
+          return !!describedBy && !!document.getElementById(describedBy)?.closest('[data-slot="tooltip-content"]');
+        },
         selector,
         { timeout: 1_500 },
       );

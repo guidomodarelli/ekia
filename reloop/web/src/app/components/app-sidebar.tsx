@@ -10,6 +10,7 @@ import { CalendarRange, Lightbulb, Smartphone } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 import { SidebarColumn, SidebarHeading, SidebarItem, useCloseSidebarPanel } from "../../ui/sidebar.tsx";
 import { ProgressBar } from "../../ui/feedback.tsx";
+import { Tooltip } from "../../ui/tooltip.tsx";
 import { SidebarMenuSub } from "../../ui/sidebar-menu.tsx";
 import { useApi } from "../api/api-context.tsx";
 import { foldersQuery, storageQuery, videosQuery, type Folder, type StorageUsage } from "../api/queries/library.ts";
@@ -129,9 +130,11 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
 
   return (
     <SidebarColumn label="Reloop">
-      <a href="/" className="mb-10 block self-start" onClick={goToLibrary}>
-        <img src="/logo.svg" alt="Reloop, ir a la biblioteca" className="block h-7" />
-      </a>
+      <Tooltip label="Ir a la biblioteca" side="right">
+        <a href="/" className="mb-10 block self-start" onClick={goToLibrary}>
+          <img src="/logo.svg" alt="Reloop, ir a la biblioteca" className="block h-7" />
+        </a>
+      </Tooltip>
       <SidebarHeading>Espacio</SidebarHeading>
       <SidebarItem asChild current={libraryIsCurrent}>
         <a href="/" {...{ [DROP_FOLDER_ATTRIBUTE]: "" }} onClick={goToLibrary}>

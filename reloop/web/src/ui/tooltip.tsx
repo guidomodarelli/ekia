@@ -2,7 +2,7 @@
  * The tooltip: ReUI's (Radix), with its look as it is. It floats on `--layer-tooltip`, above dialogs and menus, and moves to stay on screen.
  * `TooltipProvider` goes once around the app (`app-layout.tsx`).
  */
-import type { ReactElement, ReactNode } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
 import {
   Tooltip as ReuiTooltip,
   TooltipContent,
@@ -23,6 +23,13 @@ export function TooltipProvider({ children }: { children: ReactNode }) {
   return <ReuiTooltipProvider delayDuration={TOOLTIP_DELAY_MS}>{children}</ReuiTooltipProvider>;
 }
 
+/** The element showing in full screen (the player's), where a tooltip has to be drawn to be seen; `null` outside it. */
+function fullscreenElement(): HTMLElement | null {
+  const standard = document.fullscreenElement;
+  const webkit = (document as Document & { webkitFullscreenElement?: Element | null }).webkitFullscreenElement;
+  return (standard ?? webkit ?? null) as HTMLElement | null;
+}
+
 /**
  * Shows `label` next to `children` on hover and on keyboard focus. The child must take a ref (a button, a link).
  *
@@ -41,10 +48,12 @@ export function Tooltip({
   className?: string;
   children: ReactElement;
 }) {
+  // a tooltip drawn in the body is hidden by the browser while an element is in full screen: it goes inside that element
+  const [container, setContainer] = useState<HTMLElement | null>(null);
   return (
-    <ReuiTooltip>
+    <ReuiTooltip onOpenChange={(open) => (open ? setContainer(fullscreenElement()) : undefined)}>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side={side} className={className}>
+      <TooltipContent side={side} className={className} container={container}>
         {label}
       </TooltipContent>
     </ReuiTooltip>
