@@ -4,7 +4,7 @@
  * the protagonist in view without scrolling, the clicks of the most frequent task, the buttons with only an icon and
  * what is written inside a fold. jsdom has no layout, so none of this can be checked in the page tests.
  */
-import type { Browser } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
 import { afterAll, assert, beforeAll, describe, it, vi } from "vitest";
 import { CHROME_WITHOUT_TOOLTIP, gapNameOf, ICON_BUTTONS_WITHOUT_TOOLTIP } from "./icon-button-gaps.ts";
 import { findIconOnlyControls, inViewWithoutScrolling, tooltipOf } from "./in-page-checks.ts";
@@ -52,6 +52,39 @@ async function visit(screen: MainScreen, viewport: ViewportSize) {
   return opened;
 }
 
+/** What is wrong with the buttons and links of only an icon in `page`: no name, no tooltip, or a stale debt entry. */
+async function iconButtonProblems(page: Page, screen: MainScreen): Promise<string[]> {
+  const known = new Set([...CHROME_WITHOUT_TOOLTIP, ...(ICON_BUTTONS_WITHOUT_TOOLTIP[screen.routePath] ?? [])]);
+  const problems: string[] = [];
+  for (const control of await findIconOnlyControls(page)) {
+    if (!control.accessibleName) {
+      problems.push(`${control.description}: no tiene nombre accesible`);
+      continue;
+    }
+    if (control.disabled) continue; // a disabled control gets no pointer nor focus: its name is enough
+    if (await tooltipOf(page, control)) {
+      if (
+        known.has(gapNameOf(control.accessibleName)) &&
+        !CHROME_WITHOUT_TOOLTIP.includes(gapNameOf(control.accessibleName))
+      ) {
+        problems.push(
+          `«${control.accessibleName}» ya tiene tooltip y sigue en la lista de pendientes (icon-button-gaps.ts): sacala de ahí`,
+        );
+      }
+      continue;
+    }
+    if (!known.has(gapNameOf(control.accessibleName)))
+      problems.push(`«${control.accessibleName}» no muestra tooltip al apuntarlo ni al enfocarlo`);
+  }
+  return problems;
+}
+
+/** The failure message for {@link iconButtonProblems}. */
+const iconButtonMessage = (screen: MainScreen, situation: string, problems: string[]): string =>
+  `ERROR: en ${screen.routePath} ${situation} hay botones o links de solo ícono sin nombre o sin tooltip: ${problems.join("; ")}. ` +
+  "POR QUÉ: sin texto, el ícono es lo único que dice qué hace el botón: lo necesita quien no lo reconoce y quien usa un lector de pantalla. " +
+  "CÓMO: usá IconButton (reloop/web/src/ui/button.tsx), que pide el nombre y pone el tooltip, o envolvé el control en Tooltip (reloop/web/src/ui/tooltip.tsx); en un Dialog o un Sheet, el ✕ sale de reloop/web/src/ui/dialog.tsx.";
+
 describe.each(MAIN_SCREENS)("pantalla $routePath", (screen) => {
   it.each(VIEWPORTS)("muestra lo principal sin scroll en $name", async (viewport) => {
     const { page, context } = await visit(screen, viewport);
@@ -94,42 +127,27 @@ describe.each(MAIN_SCREENS)("pantalla $routePath", (screen) => {
     const { page, context } = await visit(screen, DESKTOP);
     try {
       await inViewWithoutScrolling(screen.protagonist(page));
-      const known = new Set([...CHROME_WITHOUT_TOOLTIP, ...(ICON_BUTTONS_WITHOUT_TOOLTIP[screen.routePath] ?? [])]);
-      const seenWithoutTooltip = new Set<string>();
-      const problems: string[] = [];
-      for (const control of await findIconOnlyControls(page)) {
-        if (!control.accessibleName) {
-          problems.push(`${control.description}: no tiene nombre accesible`);
-          continue;
-        }
-        if (control.disabled) continue; // a disabled control gets no pointer nor focus: its name is enough
-        const gapName = gapNameOf(control.accessibleName);
-        if (await tooltipOf(page, control)) continue;
-        seenWithoutTooltip.add(gapName);
-        if (!known.has(gapName))
-          problems.push(`«${control.accessibleName}» no muestra tooltip al apuntarlo ni al enfocarlo`);
-      }
-      assert.deepEqual(
-        problems,
-        [],
-        `ERROR: en ${screen.routePath} hay botones o links de solo ícono sin nombre o sin tooltip: ${problems.join("; ")}. ` +
-          "POR QUÉ: sin texto, el ícono es lo único que dice qué hace el botón: lo necesita quien no lo reconoce y quien usa un lector de pantalla. " +
-          "CÓMO: usá IconButton (reloop/web/src/ui/button.tsx), que pide el nombre y pone el tooltip, o envolvé el control en Tooltip (reloop/web/src/ui/tooltip.tsx).",
-      );
-      const fixed = (ICON_BUTTONS_WITHOUT_TOOLTIP[screen.routePath] ?? []).filter(
-        (name) => !seenWithoutTooltip.has(name),
-      );
-      assert.deepEqual(
-        fixed,
-        [],
-        `ERROR: en ${screen.routePath}, ${fixed.map((name) => `«${name}»`).join(", ")} ya tiene tooltip (o ya no está) y sigue en la lista de pendientes. ` +
-          "POR QUÉ: la lista solo puede achicarse; una entrada vieja deja pasar el mismo error si vuelve. " +
-          "CÓMO: sacá esa línea de ICON_BUTTONS_WITHOUT_TOOLTIP en reloop/tests/layout/icon-button-gaps.ts.",
-      );
+      const problems = await iconButtonProblems(page, screen);
+      assert.deepEqual(problems, [], iconButtonMessage(screen, "con la pantalla sola", problems));
     } finally {
       await context.close();
     }
   });
+
+  it.each(screen.openedSurfaces ?? [])(
+    "los botones de solo ícono de $description tienen nombre accesible y tooltip",
+    async (surface) => {
+      const { page, context } = await visit(screen, DESKTOP);
+      try {
+        await inViewWithoutScrolling(screen.protagonist(page));
+        await surface.open(page);
+        const problems = await iconButtonProblems(page, screen);
+        assert.deepEqual(problems, [], iconButtonMessage(screen, `con ${surface.description} abierto`, problems));
+      } finally {
+        await context.close();
+      }
+    },
+  );
 });
 
 describe.each(MAIN_SCREENS.filter((screen) => screen.foldedFields))("pantalla $routePath con plegables", (screen) => {

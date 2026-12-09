@@ -15,15 +15,30 @@
  */
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import { cn } from "cn";
+import { X } from "lucide-react";
+import { IconButton } from "./button.tsx";
+import { TooltipProvider } from "./tooltip.tsx";
 import {
   Dialog as ReuiDialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "./reui/dialog.tsx";
-import { Sheet as ReuiSheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "./reui/sheet.tsx";
+import {
+  Sheet as ReuiSheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "./reui/sheet.tsx";
+
+/** What the ✕ of a dialog and of a sheet is called: its accessible name and its tooltip (ReUI's own ✕ has no tooltip). */
+const CLOSE_LABEL = "Cerrar";
+// the ✕ brings its own TooltipProvider: a dialog can open where the app's (app-layout.tsx) is not above it
 
 /** What {@link Dialog} and {@link Sheet} share. */
 interface FloatingPanelProps {
@@ -90,7 +105,7 @@ export function Dialog({
     <ReuiDialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         data-modal-open=""
-        showCloseButton={!hideCloseButton}
+        showCloseButton={false}
         onOpenAutoFocus={onOpenAutoFocus}
         onEscapeKeyDown={onEscapeKeyDown}
         onKeyDown={onKeyDown}
@@ -104,6 +119,13 @@ export function Dialog({
         </DialogHeader>
         {children}
         {footer ? <DialogFooter>{footer}</DialogFooter> : null}
+        {hideCloseButton ? null : (
+          <TooltipProvider>
+            <DialogClose asChild>
+              <IconButton label={CLOSE_LABEL} icon={<X />} size="icon-sm" className="absolute top-2 right-2" />
+            </DialogClose>
+          </TooltipProvider>
+        )}
       </DialogContent>
     </ReuiDialog>
   );
@@ -133,7 +155,7 @@ export function Sheet({
       <SheetContent
         side={side}
         data-modal-open=""
-        showCloseButton={!hideCloseButton}
+        showCloseButton={false}
         onOpenAutoFocus={onOpenAutoFocus}
         {...(description ? {} : { "aria-describedby": undefined })}
         className={cn(
@@ -148,6 +170,13 @@ export function Sheet({
         </SheetHeader>
         {children}
         {footer ? <div className="flex flex-wrap justify-end gap-2">{footer}</div> : null}
+        {hideCloseButton ? null : (
+          <TooltipProvider>
+            <SheetClose asChild>
+              <IconButton label={CLOSE_LABEL} icon={<X />} size="icon-sm" className="absolute top-3 right-3" />
+            </SheetClose>
+          </TooltipProvider>
+        )}
       </SheetContent>
     </ReuiSheet>
   );

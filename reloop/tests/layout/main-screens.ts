@@ -36,6 +36,8 @@ export interface MainScreen {
     run: (page: Page, asked: readonly string[]) => Promise<void>;
   };
   /** Something written inside a fold or a panel: writes it, hides it, shows it again and says what the field holds. */
+  /** Floating surfaces (a dialog, a sheet) the screen opens: the icon-button check runs again with each one open. */
+  openedSurfaces?: { description: string; open: (page: Page) => Promise<void> }[];
   foldedFields?: {
     description: string;
     run: (page: Page, asked: readonly string[]) => Promise<{ written: string; found: string }>;
@@ -92,6 +94,15 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
         await waitForUrl(page, `/v/${VIDEO_ID}`);
       },
     },
+    openedSurfaces: [
+      {
+        description: "el diálogo «Nueva carpeta» (un Dialog)",
+        open: async (page) => {
+          await page.getByRole("button", { name: "Nueva carpeta" }).first().click();
+          await page.getByRole("dialog").waitFor({ state: "visible" });
+        },
+      },
+    ],
   },
   {
     routePath: "/preproduction",
@@ -104,9 +115,19 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
       maxClicks: 1,
       run: async (page) => {
         await page.getByRole("button", { name: "Leer mientras grabo" }).click();
-        await page.getByText("Primera línea del guion.").first().waitFor({ state: "visible" });
+        // the reader is a dialog that was not in the page before the click
+        await page.getByRole("dialog", { name: "Leer mientras grabo" }).waitFor({ state: "visible" });
       },
     },
+    openedSurfaces: [
+      {
+        description: "el panel lateral «Para grabar» (un Sheet)",
+        open: async (page) => {
+          await page.getByRole("button", { name: "Para grabar" }).click();
+          await page.getByRole("dialog").waitFor({ state: "visible" });
+        },
+      },
+    ],
     foldedFields: {
       description: "el otro gancho, plegado",
       run: async (page) => {
@@ -197,10 +218,20 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
     protagonistIs: "el proyecto abierto",
     protagonist: (page) => page.getByRole("heading", { level: 1, name: "Mate en 30 segundos" }),
     frequentTask: {
-      description: "ver cuánto falta para distribuir",
-      maxClicks: 0,
+      description: "filtrar los videos del proyecto por tipo",
+      maxClicks: 1,
       run: async (page) => {
-        await page.getByText("0 de 1 videos aprobados en Reloop").waitFor({ state: "visible" });
+        const filter = page.getByRole("button", { name: "Tu crudo cortado 1" });
+        await filter.click();
+        // the filter was not pressed before the click («Todo» was)
+        await page.waitForFunction(
+          () =>
+            [...document.querySelectorAll("button[aria-pressed='true']")].some((pressed) =>
+              pressed.textContent?.includes("Tu crudo cortado"),
+            ),
+          undefined,
+          { timeout: TASK_TIMEOUT_MS },
+        );
       },
     },
   },
@@ -295,7 +326,8 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
       maxClicks: 1,
       run: async (page) => {
         await page.getByRole("button", { name: "Leer mientras grabo" }).click();
-        await page.getByText("Primera línea del guion.").first().waitFor({ state: "visible" });
+        // the reader is a dialog that was not in the page before the click
+        await page.getByRole("dialog", { name: "Leer mientras grabo" }).waitFor({ state: "visible" });
       },
     },
   },

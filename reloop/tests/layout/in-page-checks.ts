@@ -41,19 +41,22 @@ export async function inViewWithoutScrolling(target: Locator): Promise<InViewRes
       Math.max(box.top, Math.min(y, box.bottom - 1)),
     );
     let coveredBy: string | null = null;
+    // `opacity: 0` (on it or on an ancestor) and `visibility: hidden` keep the box and the hit test but paint nothing
     let inView = false;
+    const painted = element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
     for (const x of xs) {
       for (const y of ys) {
         if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) continue;
         const hit = document.elementFromPoint(x, y);
-        if (hit && (element.contains(hit) || hit.contains(element))) inView = true;
+        // only a hit on the element itself (or inside it) proves it is painted there: a hit on an ancestor does not
+        if (hit && element.contains(hit)) inView = true;
         else if (hit && !coveredBy) {
           coveredBy = `${hit.tagName.toLowerCase()}${hit.className ? `.${String(hit.className).split(" ")[0]}` : ""}`;
         }
       }
     }
     return {
-      inView,
+      inView: inView && painted,
       top: Math.round(box.top),
       bottom: Math.round(box.bottom),
       viewportHeight: window.innerHeight,
@@ -86,9 +89,37 @@ export function findIconOnlyControls(page: Page): Promise<IconOnlyControl[]> {
   return page.evaluate((markerAttribute): IconOnlyControl[] => {
     // oxlint-disable-next-line unicorn/consistent-function-scoping -- it runs in the page: it cannot live outside this function
     const hasVisibleText = (control: Element): boolean => {
+      // a text is read only when it is drawn: not `display: none`, `visibility: hidden` or transparent, and not cut
+      // down to nothing (the `sr-only` recipe: 1px, `clip`, `clip-path`, `overflow: hidden` on a tiny box)
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- it runs in the page: it cannot live outside this function
+      const isCutDown = (element: Element): boolean => {
+        const style = getComputedStyle(element);
+        const box = element.getBoundingClientRect();
+        const clipsContent =
+          style.overflow !== "visible" || style.overflowX !== "visible" || style.overflowY !== "visible";
+        return (
+          (style.clip !== "auto" &&
+            /rect\(\s*0(px)?[ ,]+0(px)?[ ,]+0(px)?[ ,]+0(px)?\s*\)|rect\(\s*1px[ ,]+1px[ ,]+1px[ ,]+1px\s*\)/.test(
+              style.clip,
+            )) ||
+          (style.clipPath !== "none" && /inset\(\s*(50|100)%/.test(style.clipPath)) ||
+          (clipsContent && (box.width <= 1 || box.height <= 1))
+        );
+      };
       const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         if (!node.textContent?.trim()) continue;
+        const holder = node.parentElement;
+        if (!holder || !holder.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+        let cut = false;
+        for (
+          let element: Element | null = holder;
+          element;
+          element = element === control ? null : element.parentElement
+        ) {
+          if (isCutDown(element)) cut = true;
+        }
+        if (cut) continue;
         const range = document.createRange();
         range.selectNodeContents(node);
         const box = range.getBoundingClientRect();
@@ -121,7 +152,8 @@ export function findIconOnlyControls(page: Page): Promise<IconOnlyControl[]> {
       const box = control.getBoundingClientRect();
       if (box.width < 2 || box.height < 2) return false;
       if (control.closest("[hidden], [aria-hidden='true'], [inert]")) return false;
-      return getComputedStyle(control).visibility !== "hidden";
+      // transparent (it appears on hover) or `visibility: hidden`, on it or on an ancestor: nobody can see it
+      return control.checkVisibility({ opacityProperty: true, visibilityProperty: true });
     };
     const found: IconOnlyControl[] = [];
     // switches, checkboxes, radios and tabs are form controls: their label is the text next to them, not an icon
