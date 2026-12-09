@@ -60,6 +60,8 @@ async function startDevServer(
     const vite = await createServer({
       configFile: path.join(RELOOP_DIR, "vite.config.ts"),
       logLevel: "silent",
+      // its own dependency cache: servers of other tests running at the same time (the layout checks) would rewrite the shared one
+      cacheDir: path.join(copy.folder, "vite-cache"),
       server: { ...(port === undefined ? {} : { port }), open: false },
     });
     await vite.listen();

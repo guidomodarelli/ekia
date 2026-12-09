@@ -46,6 +46,10 @@ export async function startDevApp(): Promise<DevApp> {
     vite = await createServer({
       configFile: path.join(RELOOP_DIR, "vite.config.ts"),
       logLevel: "silent",
+      // its own dependency cache, not `node_modules/.vite`: another dev server of the suite (reloop-dev-server.test.ts)
+      // runs at the same time, and two servers preparing the same cache clobber each other's dependency versions, so the
+      // page asks for scripts the server answers with «504 Outdated Optimize Dep» and never draws
+      cacheDir: path.join(dataDir, "vite-cache"),
       server: { port: await freePort(), open: false },
     });
     await vite.listen();
