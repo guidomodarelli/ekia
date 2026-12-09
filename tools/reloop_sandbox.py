@@ -20,6 +20,7 @@ import json
 import os
 import shutil
 import signal
+import random
 import socket
 import subprocess
 import sys
@@ -76,15 +77,68 @@ def target_port():
 
 
 # ---------------------------------------------------------------- pure helpers (unit-tested)
+XDIST_WORKER_ENV = "PYTEST_XDIST_WORKER"              # «gw0», «gw1»…: set by pytest-xdist in each of its workers
+XDIST_WORKER_COUNT_ENV = "PYTEST_XDIST_WORKER_COUNT"  # how many workers there are
+WORKER_PORTS_START = 20000                  # above the services of a computer, below every kernel ephemeral range
+WORKER_PORTS_END = 32768                    # (Linux 32768+, Mac and Windows 49152+)
+WORKER_PORTS_MAX_EACH = 500
+WORKER_PORTS_MIN_EACH = 8                   # a server takes two (its own and its inspector's); the range is reused when it runs out
+_handed_out_ports = set()                   # what this process already handed out: a port is bound seconds after it is picked
+
+
+def _worker_port_range():
+    """The ports a pytest-xdist worker may use, or None outside one (any free port then).
+
+    wrangler takes seconds to bind the port it was given. Meanwhile the kernel gives its ephemeral ports to any process that
+    binds port 0 (the other workers' wrangler and workerd included), and a parallel worker could pick the same one. So the
+    space below the ephemeral ports is split between the workers that exist (`PYTEST_XDIST_WORKER_COUNT`), each with a range
+    of its own: no other worker nor the kernel can take a port from it.
+
+    @raises SandboxError when there are so many workers that the ranges would be too small to be valid.
+    """
+    worker = os.environ.get(XDIST_WORKER_ENV, "")
+    if not worker.startswith("gw") or not worker[2:].isdigit():
+        return None
+    index = int(worker[2:])
+    count_text = os.environ.get(XDIST_WORKER_COUNT_ENV, "")
+    count = max(int(count_text) if count_text.isdigit() else 0, index + 1)
+    each = min(WORKER_PORTS_MAX_EACH, (WORKER_PORTS_END - WORKER_PORTS_START) // count)
+    if each < WORKER_PORTS_MIN_EACH:
+        raise SandboxError(
+            f"ERROR: pick_free_port: no hay puertos para {count} workers de pytest-xdist (cada uno tendría {each}). "
+            f"POR QUÉ: cada worker necesita un rango propio entre {WORKER_PORTS_START} y {WORKER_PORTS_END - 1}, debajo de los "
+            f"puertos efímeros del kernel, y con tantos el rango no entra. "
+            f"CÓMO: corré pytest con menos workers (-n {(WORKER_PORTS_END - WORKER_PORTS_START) // WORKER_PORTS_MIN_EACH} o menos).")
+    first = WORKER_PORTS_START + index * each
+    return range(first, first + each)
+
+
 def pick_free_port(protected=PROTECTED_PORTS):
-    """A free localhost port that is never the real Reloop's nor the phone door's."""
-    for _ in range(20):
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-            probe.bind(("127.0.0.1", 0))
-            port = probe.getsockname()[1]
-        if port not in protected:
+    """A free localhost port that is never the real Reloop's nor the phone door's, nor one this process already handed out."""
+    worker_range = _worker_port_range()
+    for _ in range(20 if worker_range is None else len(worker_range)):
+        if worker_range is None:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+                probe.bind(("127.0.0.1", 0))
+                port = probe.getsockname()[1]
+        else:
+            # from a random start: a tool this worker launches (reloop.py dev) is another process and picks on its own
+            start = random.randrange(len(worker_range))
+            rotated = [worker_range[(start + offset) % len(worker_range)] for offset in range(len(worker_range))]
+            port = next((candidate for candidate in rotated if candidate not in _handed_out_ports), None)
+            if port is None:
+                _handed_out_ports.clear()   # every one was used once and their servers are long gone
+                port = rotated[0]
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+                try:
+                    probe.bind(("127.0.0.1", port))
+                except OSError:
+                    _handed_out_ports.add(port)   # busy now: not for this pick
+                    continue
+        if port not in protected and port not in _handed_out_ports:
+            _handed_out_ports.add(port)
             return port
-    raise SandboxError("pick_free_port: no encontré un puerto libre después de 20 intentos")
+    raise SandboxError("pick_free_port: no encontré un puerto libre después de varios intentos")
 
 
 file_hashes = reloop_build.file_hashes
@@ -187,7 +241,7 @@ def kill_tree(pid):
 
 def launch_wrangler(sandbox_dir, port, log_path):
     """`wrangler dev` serving the compiled `dist/`, with its working folder inside the sandbox (its own `.wrangler/`)."""
-    command = reloop_build.server_command(port, SANDBOX_DATA_FOLDER)
+    command = reloop_build.server_command(port, SANDBOX_DATA_FOLDER, inspector_port=pick_free_port())
     with open(log_path, "ab") as log:   # the child keeps its own handle: this one closes once it started
         options = dict(cwd=sandbox_dir, env=ff.environment(), stdin=subprocess.DEVNULL, stdout=log, stderr=log)
         if os.name == "nt":

@@ -175,7 +175,9 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
       maxClicks: 1,
       run: async (page) => {
         await page.getByRole("link", { name: "Crear guion" }).first().click();
-        await waitForUrl(page, "episode=e1e1e1e1e1e1");
+        // the composer takes `?episode=` out of the address as soon as it reads it: the URL with it lasts a few
+        // milliseconds and a slow machine misses it, so the page is told apart by its path and the episode by the composer
+        await waitForUrl(page, "/preproduction");
         // the composer arrives knowing the episode it comes from
         await page.getByText("Desde el episodio: «Es caro»").waitFor({ state: "visible" });
       },

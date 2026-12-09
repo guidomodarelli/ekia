@@ -533,9 +533,11 @@ describe("scale: the builder", () => {
     const server = await startScaleReloop({
       "POST /api/scale/mate/render": { status: 429, body: { error: "Ya hay 40 videos esperando a Claude" } },
     });
+    // C1 + CTA1 was never made nor queued: H2 + CTA1 is the queued «Variante esperando», and once the jobs load, sending it
+    // only says «Ya está en la cola» instead of reaching the server, so the test would depend on how fast they load
     mountAt("/scale?p=mate", server);
     const sheet = await screen.findByRole("list", { name: "Piezas de Mate · crudo cortado" });
-    fireEvent.click(within(sheet).getByRole("button", { name: /^H2 / }));
+    fireEvent.click(within(sheet).getByRole("button", { name: /^C1 / }));
     fireEvent.click(within(sheet).getByRole("button", { name: /^CTA1 / }));
     const builder = screen.getByRole("region", { name: "Armá una variante" });
     fireEvent.click(await within(builder).findByRole("button", { name: /Renderizar con Claude/ }));

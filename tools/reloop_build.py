@@ -88,12 +88,17 @@ def served_config_path():
     return f"{OUT_FOLDER}/{SERVER_CONFIG_PATH}"
 
 
-def server_command(port, data_folder):
+def server_command(port, data_folder, inspector_port=None):
     """`wrangler dev` serving the compiled Reloop (`dist/reloop` and `dist/client`) on `port`, only on 127.0.0.1, with its
     local R2 in `data_folder` (relative to the folder it runs in: reloop/ or a copy). It reloads Reloop when
-    `reloop/index.js` or a file of `client/` changes, and keeps answering with the old server meanwhile."""
+    `reloop/index.js` or a file of `client/` changes, and keeps answering with the old server meanwhile.
+
+    `inspector_port`: wrangler's debugger port. Without it every wrangler asks for 9229 and, finding it taken, tries the
+    next ones one by one: several started at the same time (the test Reloops, or two sandboxes) pick the same one and all
+    but one die with «Address already in use». Whoever starts more than one at a time gives each its own."""
+    inspector = [] if inspector_port is None else ["--inspector-port", str(inspector_port)]
     return ff.wrangler("dev", "-c", served_config_path(), "--ip", "127.0.0.1", "--port", str(port),
-                       "--persist-to", data_folder)
+                       "--persist-to", data_folder, *inspector)
 
 
 def vite_missing_reason(reloop_dir=None):

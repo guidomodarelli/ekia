@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 
 TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, TOOLS_DIR)
@@ -111,6 +112,66 @@ class PortTests(unittest.TestCase):
         self.assertNotIn(port, reloop_sandbox.PROTECTED_PORTS)
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
             probe.bind(("127.0.0.1", port))
+
+
+    def test_ports_picked_and_not_yet_bound_are_never_repeated(self):
+        # a port is bound only seconds after it is picked (wrangler takes that long to start): the next pick cannot be the same
+        with unittest.mock.patch.dict(os.environ):
+            os.environ.pop("PYTEST_XDIST_WORKER", None)   # outside a worker, any free port
+            picked = [reloop_sandbox.pick_free_port() for _ in range(2000)]
+        self.assertEqual(len(set(picked)), len(picked))
+
+    def test_each_xdist_worker_picks_from_its_own_range_below_the_kernel_ephemeral_ports(self):
+        # the kernel hands out 32768+ (Linux) or 49152+ (Mac, Windows) to any process binding port 0, wrangler's inner ones included
+        ranges = {}
+        for worker in ("gw0", "gw1", "gw15"):
+            with unittest.mock.patch.dict(os.environ, {"PYTEST_XDIST_WORKER": worker}):
+                reloop_sandbox._handed_out_ports.clear()
+                ranges[worker] = {reloop_sandbox.pick_free_port() for _ in range(100)}
+        reloop_sandbox._handed_out_ports.clear()
+        everything = [port for ports in ranges.values() for port in ports]
+        self.assertEqual(len(set(everything)), len(everything), "dos workers recibieron el mismo puerto")
+        self.assertLess(max(everything), 32768)
+        self.assertGreaterEqual(min(everything), 1024)
+
+    def test_a_port_another_process_is_listening_on_is_never_picked(self):
+        with unittest.mock.patch.dict(os.environ, {"PYTEST_XDIST_WORKER": "gw3"}):
+            reloop_sandbox._handed_out_ports.clear()
+            busy = reloop_sandbox.pick_free_port()
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+                listener.bind(("127.0.0.1", busy))
+                listener.listen(1)
+                reloop_sandbox._handed_out_ports.clear()   # as if it had been handed out by another process
+                picked = [reloop_sandbox.pick_free_port() for _ in range(reloop_sandbox.WORKER_PORTS_MAX_EACH - 1)]
+            reloop_sandbox._handed_out_ports.clear()
+        self.assertNotIn(busy, picked)
+
+    def test_with_many_workers_every_range_is_valid_below_the_ephemeral_ports_and_they_do_not_overlap(self):
+        workers = 93
+        seen = set()
+        for index in (0, 1, 45, workers - 1):
+            with unittest.mock.patch.dict(os.environ, {"PYTEST_XDIST_WORKER": f"gw{index}", "PYTEST_XDIST_WORKER_COUNT": str(workers)}):
+                reloop_sandbox._handed_out_ports.clear()
+                ports = {reloop_sandbox.pick_free_port() for _ in range(5)}   # the last worker's range is the one that overflowed
+            self.assertTrue(all(1024 <= port < 32768 for port in ports), ports)
+            self.assertFalse(seen & ports, "dos workers recibieron el mismo puerto")
+            seen |= ports
+        reloop_sandbox._handed_out_ports.clear()
+        ranges = []
+        for index in range(workers):
+            with unittest.mock.patch.dict(os.environ, {"PYTEST_XDIST_WORKER": f"gw{index}", "PYTEST_XDIST_WORKER_COUNT": str(workers)}):
+                ranges.append(reloop_sandbox._worker_port_range())
+        for before, after in zip(ranges, ranges[1:]):
+            self.assertLessEqual(before.stop, after.start)
+        self.assertLessEqual(ranges[-1].stop, 32768)
+
+    def test_too_many_workers_for_the_ports_fail_with_what_to_do_and_never_with_an_invalid_port(self):
+        with unittest.mock.patch.dict(os.environ, {"PYTEST_XDIST_WORKER": "gw0", "PYTEST_XDIST_WORKER_COUNT": "5000"}):
+            with self.assertRaises(reloop_sandbox.SandboxError) as raised:
+                reloop_sandbox.pick_free_port()
+        message = str(raised.exception)
+        for part in ("ERROR:", "POR QUÉ:", "CÓMO:"):
+            self.assertIn(part, message)
 
 
 class CliWithoutTerminalTests(unittest.TestCase):

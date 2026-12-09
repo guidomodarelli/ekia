@@ -13,6 +13,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
 import { createServer, type ViteDevServer } from "vite";
+import { closeViteDevServer } from "../vite-dev-server-close.ts";
 import type { FakeAnswer, FakeRequest, FakeRoutes } from "../app/fake-reloop.ts";
 
 const RELOOP_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -46,6 +47,10 @@ export async function startDevApp(): Promise<DevApp> {
     vite = await createServer({
       configFile: path.join(RELOOP_DIR, "vite.config.ts"),
       logLevel: "silent",
+      // its own dependency cache, not `node_modules/.vite`: another dev server of the suite (reloop-dev-server.test.ts)
+      // runs at the same time, and two servers preparing the same cache clobber each other's dependency versions, so the
+      // page asks for scripts the server answers with «504 Outdated Optimize Dep» and never draws
+      cacheDir: path.join(dataDir, "vite-cache"),
       server: { port: await freePort(), open: false },
     });
     await vite.listen();
@@ -57,7 +62,7 @@ export async function startDevApp(): Promise<DevApp> {
   return {
     url: `http://127.0.0.1:${address.port}`,
     stop: async () => {
-      await vite.close();
+      await closeViteDevServer(vite);
       rmSync(dataDir, { recursive: true, force: true });
     },
   };

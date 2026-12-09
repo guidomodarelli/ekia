@@ -1,0 +1,136 @@
+# CI del kit: corre en cada PR y en cada push a main el gate de Reloop y los tests de tools, cada uno en su job
+# para que fallen por separado. Las versiones salen de los mismos archivos que usa el kit (reloop/package.json y
+# .python-version), así que un cambio de versión se hace en un solo lugar.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Los tests (y tools/ff.py) buscan el Node, el Bun y el Python del kit en node/, bun/ y python/ de la raíz del repo,
+  # que no están en git. Cada job los arma ahí con los pasos «Armar el Node/Bun/Python del kit».
+  BUN_VERSION: 1.4.5
+  NODE_VERSION: 22.23.4
+
+jobs:
+  reloop:
+    name: Reloop (build, lint, tipos, formato y tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: reloop
+    steps:
+      - name: Bajar el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar Node ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Instalar Bun ${{ env.BUN_VERSION }}
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Instalar Python del .python-version
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+
+      - name: Armar el Node, el Bun y el Python del kit
+        working-directory: .
+        run: |
+          mkdir -p node/bin bun/bin
+          ln -s "$(command -v node)" node/bin/node
+          ln -s "$(command -v bun)" bun/bin/bun
+          python -m venv python
+          python/bin/python -m pip install --quiet -r tools/requirements.txt
+
+      - name: Instalar dependencias (bun install --frozen-lockfile)
+        run: bun install --frozen-lockfile
+
+      - name: Compilar (bun run build)
+        run: bun run build
+
+      - name: Lint (bun lint)
+        run: bun lint
+
+      - name: Tipos (bun check)
+        run: bun check
+
+      - name: Formato (bun run fmt:check)
+        run: bun run fmt:check
+
+      - name: Leer la versión de playwright-core
+        id: playwright
+        run: echo "version=$(bun pm ls 2>/dev/null | sed -n 's/.*playwright-core@//p' | head -1)" >> "$GITHUB_OUTPUT"
+
+      - name: Cachear Chromium de Playwright
+        id: chromium-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ runner.os }}-playwright-${{ steps.playwright.outputs.version }}
+
+      - name: Instalar Chromium (con sus dependencias del sistema)
+        run: bunx playwright-core install --with-deps chromium
+
+      - name: Tests (bun run test)
+        run: bun run test --reporter=verbose
+
+  tools:
+    name: Tools (pytest, con los de integración)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Bajar el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar Node ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Instalar Bun ${{ env.BUN_VERSION }}
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Instalar Python del .python-version
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+
+      - name: Instalar ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Armar el Node, el Bun y el Python del kit
+        run: |
+          mkdir -p node/bin bun/bin
+          ln -s "$(command -v node)" node/bin/node
+          ln -s "$(command -v bun)" bun/bin/bun
+          python -m venv python
+          python/bin/python -m pip install --quiet -r tools/requirements.txt -r tools/tests/requirements.txt
+
+      - name: Instalar las dependencias de Reloop (los tests de integración lo compilan)
+        working-directory: reloop
+        run: bun install --frozen-lockfile
+
+      - name: Tests de tools (pytest)
+        working-directory: tools
+        run: ../python/bin/python -m pytest -rs

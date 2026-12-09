@@ -24,6 +24,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer, type ViteDevServer } from "vite";
+import { closeViteDevServer } from "./vite-dev-server-close.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DEFAULT_DEV_PORT, PROTECTED_PORTS } from "../vite-plugins/dev-port.ts";
 
@@ -60,6 +61,8 @@ async function startDevServer(
     const vite = await createServer({
       configFile: path.join(RELOOP_DIR, "vite.config.ts"),
       logLevel: "silent",
+      // its own dependency cache: servers of other tests running at the same time (the layout checks) would rewrite the shared one
+      cacheDir: path.join(copy.folder, "vite-cache"),
       server: { ...(port === undefined ? {} : { port }), open: false },
     });
     await vite.listen();
@@ -98,7 +101,7 @@ describe("dev server", () => {
   }, 90_000);
 
   afterAll(async () => {
-    await dev?.vite.close();
+    if (dev) await closeViteDevServer(dev.vite);
     rmSync(copy.folder, { recursive: true, force: true });
   });
 
@@ -184,7 +187,7 @@ describe("dev server ports", () => {
     const busy = await occupy(DEFAULT_DEV_PORT);
     try {
       const dev = await startDevServer(copy);
-      await dev.vite.close();
+      await closeViteDevServer(dev.vite);
 
       expect(dev.port).not.toBe(DEFAULT_DEV_PORT);
       expect(PROTECTED_PORTS.has(dev.port)).toBe(false);
