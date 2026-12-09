@@ -101,7 +101,8 @@ describe("dev server", () => {
 
   afterAll(async () => {
     await dev?.vite.close();
-    rmSync(copy.folder, { recursive: true, force: true });
+    // Vite may still be writing its dependency cache (inside this folder) when it closes: ENOTEMPTY until it stops
+    rmSync(copy.folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   });
 
   it("serves the app on a listed route, with that route's title, the local script and Vite's live reload", async () => {

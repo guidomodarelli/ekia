@@ -62,7 +62,8 @@ export async function startDevApp(): Promise<DevApp> {
     url: `http://127.0.0.1:${address.port}`,
     stop: async () => {
       await vite.close();
-      rmSync(dataDir, { recursive: true, force: true });
+      // Vite may still be writing its dependency cache (inside this folder) when it closes: ENOTEMPTY until it stops
+      rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     },
   };
 }
