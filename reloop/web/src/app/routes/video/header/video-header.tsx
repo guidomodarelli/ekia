@@ -16,6 +16,7 @@ import { copyText, videoLink } from "../../../lib/share.ts";
 import { Button, IconButton } from "../../../../ui/button.tsx";
 import { useConfirm } from "../../../../ui/confirm-dialog.tsx";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "../../../../ui/popover.tsx";
+import { Tooltip } from "../../../../ui/tooltip.tsx";
 import { useReview, useVideoMeta } from "../state/review-context.tsx";
 
 /** How long «Mostrar en Finder» waits for Claude atento to open the folder, asking once a second. */
@@ -132,21 +133,21 @@ export function VideoHeader() {
     <header className="sticky top-0 z-(--layer-bar) border-b bg-background/90 backdrop-blur-sm">
       <div className="flex items-center gap-1.5 px-4 py-3 min-[381px]:gap-2 sm:px-8">
         {review.isOwner ? <SidebarToggle /> : null}
-        <Link to="/" className="mr-auto flex items-center" aria-label="Biblioteca">
-          <img src="/logo.svg" alt="reloop" className="h-5 w-auto min-[381px]:h-6" />
-        </Link>
+        <Tooltip label="Biblioteca">
+          <Link to="/" className="mr-auto flex items-center" aria-label="Biblioteca">
+            <img src="/logo.svg" alt="reloop" className="h-5 w-auto min-[381px]:h-6" />
+          </Link>
+        </Tooltip>
         {downloadHidden ? null : (
-          <Button variant="outline" asChild>
-            <a
-              href={`/raw/${review.vid}?download=1`}
-              title={review.isOwner && !settings.dl ? "Descargar (oculto para los demás)" : undefined}
-              className="no-underline"
-            >
-              <Download aria-hidden="true" />
-              <span className="hidden sm:inline">Descargar</span>
-              <span className="sr-only sm:hidden">Descargar el video</span>
-            </a>
-          </Button>
+          <Tooltip label={review.isOwner && !settings.dl ? "Descargar (oculto para los demás)" : "Descargar el video"}>
+            <Button variant="outline" asChild>
+              <a href={`/raw/${review.vid}?download=1`} className="no-underline">
+                <Download aria-hidden="true" />
+                <span className="hidden sm:inline">Descargar</span>
+                <span className="sr-only sm:hidden">Descargar el video</span>
+              </a>
+            </Button>
+          </Tooltip>
         )}
         <Button variant="default" onClick={copyLink}>
           <LinkIcon aria-hidden="true" />
@@ -155,7 +156,7 @@ export function VideoHeader() {
         {review.isOwner ? (
           <Menu onOpenChange={(open) => (open ? revealSoon() : undefined)}>
             <MenuTrigger asChild>
-              <IconButton variant="outline" label="Más opciones" noTooltip icon={<Ellipsis />} />
+              <IconButton variant="outline" label="Más opciones" icon={<Ellipsis />} />
             </MenuTrigger>
             <MenuContent align="end" className="min-w-60">
               <MenuItem onSelect={() => void showInFolder()}>

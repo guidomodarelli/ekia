@@ -11,7 +11,7 @@ import { describeDock, DOCK_RECENT_MS } from "../web/src/attentive-dock/model.ts
 import { createAttentiveStore, type AttentiveRequest, ATTENTIVE_POLL_MS } from "../web/src/attentive-dock/store.ts";
 import { mountAttentiveDock } from "../web/src/attentive-dock/view.ts";
 import { mountDockOnPage, sizeThatFits } from "../web/src/attentive-dock/install.ts";
-import { DOCK_ROOT_ID, DOCK_SIZE_CLASSES } from "../web/src/attentive-dock/styles.ts";
+import { DOCK_ROOT_ID, DOCK_SIZE_CLASSES, DOCK_TOOLTIP_DELAY_MS } from "../web/src/attentive-dock/styles.ts";
 import {
   type AttentiveResponse,
   DOCK_TEXTS,
@@ -23,6 +23,12 @@ import {
 const NOW = Date.parse("2026-11-29T15:00:00Z");
 const minutesAgo = (minutes: number): string => new Date(NOW - minutes * 60e3).toISOString();
 const listening: AttentiveResponse = { enabled: true, listening: true, claude: "ready" };
+
+/** The bar's tooltip, and the mouse resting over a control. */
+const tip = (): HTMLElement => document.querySelector<HTMLElement>('[role="tooltip"]')!;
+const mouseOver = (target: Element): void => {
+  target.dispatchEvent(Object.assign(new Event("pointerover", { bubbles: true }), { pointerType: "mouse" }));
+};
 
 describe("statusLockedText y busyVideoIds", () => {
   it("un video: «Claude está corrigiendo este video» y cuándo se puede cambiar", () => {
@@ -300,10 +306,10 @@ describe("mountAttentiveDock", () => {
     expect(panel().textContent).toContain("Atento");
   });
 
-  it("la bolita dice qué pasa en su nombre accesible y su title, con cualquier tamaño", () => {
+  it("la bolita dice qué pasa en su nombre accesible y en su tooltip, con cualquier tamaño", () => {
     const dock = document.getElementById("reloop-atento")!;
     expect(toggle().getAttribute("aria-label")).toBe("Claude atento: Atento");
-    expect(toggle().title).toBe("Claude atento: Atento");
+    expect(toggle().dataset.tip).toBe("Claude atento: Atento");
     for (const [size, className] of [
       ["light", "fa-light-only"],
       ["hidden", "fa-hidden"],
@@ -346,8 +352,57 @@ describe("mountAttentiveDock", () => {
       `Claude está corrigiendo Reel <b>largo</b>. ${VIDEO_ATTENTIVE_TEXTS.working.detalle}`,
     );
     expect([...document.querySelectorAll("b")].map((bold) => bold.textContent)).not.toContain("largo");
-    expect(toggle().title).toBe(`Claude está corrigiendo Reel <b>largo</b>. ${VIDEO_ATTENTIVE_TEXTS.working.detalle}`);
-    expect(toggle().getAttribute("aria-label")).toBe(toggle().title);
+    expect(toggle().dataset.tip).toBe(
+      `Claude está corrigiendo Reel <b>largo</b>. ${VIDEO_ATTENTIVE_TEXTS.working.detalle}`,
+    );
+    expect(toggle().getAttribute("aria-label")).toBe(toggle().dataset.tip);
+  });
+
+  describe("tooltip de la barra", () => {
+    it("sale cuando el mouse se queda sobre la bolita, dice qué pasa y la describe", () => {
+      vi.useFakeTimers();
+      mouseOver(toggle());
+      expect(tip().hidden).toBe(true);
+      vi.advanceTimersByTime(DOCK_TOOLTIP_DELAY_MS);
+      expect(tip().hidden).toBe(false);
+      expect(tip().textContent).toBe("Claude atento: Atento");
+      expect(toggle().getAttribute("aria-describedby")).toBe(tip().id);
+      vi.useRealTimers();
+    });
+
+    it("el switch dice qué hace al tocarlo", () => {
+      vi.useFakeTimers();
+      const barSwitchButton = document.querySelector<HTMLElement>("[data-atento-barra] [data-atento-switch]")!;
+      mouseOver(barSwitchButton);
+      vi.advanceTimersByTime(DOCK_TOOLTIP_DELAY_MS);
+      expect(tip().textContent).toBe(DOCK_TEXTS.apagar);
+      vi.useRealTimers();
+    });
+
+    it("se va cuando el mouse sale, con Escape y al abrir el panel; con un toque no sale", () => {
+      vi.useFakeTimers();
+      mouseOver(toggle());
+      vi.advanceTimersByTime(DOCK_TOOLTIP_DELAY_MS);
+      toggle().dispatchEvent(new Event("pointerout", { bubbles: true }));
+      expect(tip().hidden).toBe(true);
+      expect(toggle().hasAttribute("aria-describedby")).toBe(false);
+
+      mouseOver(toggle());
+      vi.advanceTimersByTime(DOCK_TOOLTIP_DELAY_MS);
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      expect(tip().hidden).toBe(true);
+
+      mouseOver(toggle());
+      vi.advanceTimersByTime(DOCK_TOOLTIP_DELAY_MS);
+      toggle().click();
+      expect(tip().hidden).toBe(true);
+
+      toggle().click();
+      toggle().dispatchEvent(Object.assign(new Event("pointerover", { bubbles: true }), { pointerType: "touch" }));
+      vi.advanceTimersByTime(DOCK_TOOLTIP_DELAY_MS);
+      expect(tip().hidden).toBe(true);
+      vi.useRealTimers();
+    });
   });
 
   it("mientras Claude trabaja la bolita late, y quieto no", async () => {

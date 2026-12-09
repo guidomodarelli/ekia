@@ -22,6 +22,7 @@ import { cn } from "cn";
 import { Badge } from "../../../../ui/badge.tsx";
 import { Button } from "../../../../ui/button.tsx";
 import { Slider } from "../../../../ui/fields.tsx";
+import { Tooltip } from "../../../../ui/tooltip.tsx";
 import { HOVER_QUERY, mediaMatches } from "../model/media-query.ts";
 import { clockTime, durationText } from "../model/time.ts";
 import { colorForName, type VideoComment } from "../model/video-meta.ts";
@@ -51,12 +52,9 @@ const canHover = (): boolean => mediaMatches(HOVER_QUERY);
 const foregroundAt = (opacity: number): string =>
   `color-mix(in oklab, var(--foreground) ${Math.round(opacity * 100)}%, transparent)`;
 
-/** The label on hover, like YouTube (from `data-tip`), above the control, with the look of ReUI's tooltip. */
+/** The speed button's label on hover (from `data-tip`; it hides while its menu opens), above the control, with the look of ReUI's tooltip. */
 const HOVER_TIP =
   "after:pointer-events-none after:absolute after:bottom-[calc(100%+8px)] after:left-1/2 after:z-10 after:-translate-x-1/2 after:rounded-md after:bg-foreground after:px-3 after:py-1.5 after:text-xs after:font-normal after:whitespace-nowrap after:text-background after:opacity-0 after:transition-opacity after:delay-250 after:duration-100 after:content-[attr(data-tip)] hover:after:opacity-100 motion-reduce:after:transition-none";
-/** The first and the last control keep their label inside the player. */
-const TIP_FROM_LEFT = "after:left-0 after:translate-x-0";
-const TIP_FROM_RIGHT = "after:right-0 after:left-auto after:translate-x-0";
 /** The surface of what floats over the video (the speed menu, the time under the pointer): ReUI's popover. */
 const FLOATING_SURFACE = "rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10";
 /** The pieces of the timeline: thin, and thicker under the mouse or while dragging. */
@@ -534,7 +532,6 @@ function TimeReadout() {
 function ControlButton({
   label,
   tip,
-  tipAlign = "center",
   pressed,
   className,
   onClick,
@@ -542,30 +539,24 @@ function ControlButton({
 }: {
   label: string;
   tip: string;
-  tipAlign?: "center" | "left" | "right";
   pressed?: boolean;
   className?: string;
   onClick: () => void;
   children: ReactNode;
 }) {
   return (
-    <Button
-      variant="ghost"
-      size="icon-lg"
-      aria-label={label}
-      aria-pressed={pressed}
-      data-tip={tip}
-      className={cn(
-        "relative",
-        HOVER_TIP,
-        tipAlign === "left" && TIP_FROM_LEFT,
-        tipAlign === "right" && TIP_FROM_RIGHT,
-        className,
-      )}
-      onClick={onClick}
-    >
-      {children}
-    </Button>
+    <Tooltip label={tip}>
+      <Button
+        variant="ghost"
+        size="icon-lg"
+        aria-label={label}
+        aria-pressed={pressed}
+        className={cn("relative", className)}
+        onClick={onClick}
+      >
+        {children}
+      </Button>
+    </Tooltip>
   );
 }
 
@@ -630,7 +621,6 @@ function VolumeControl() {
       <ControlButton
         label={silent ? "Activar sonido" : "Silenciar"}
         tip={silent ? "Activar sonido (m)" : "Silenciar (m)"}
-        className="group-data-open/volume:after:opacity-0!"
         onClick={() => review.playback.toggleMute()}
       >
         <PlayerIcon name={silent ? "muted" : "volume"} className="size-5" />
@@ -686,7 +676,6 @@ export function PlayerControls({
         <ControlButton
           label={paused ? "Reproducir" : "Pausar"}
           tip={paused ? "Reproducir (k)" : "Pausar (k)"}
-          tipAlign="left"
           onClick={() => review.playback.togglePlay()}
         >
           <PlayerIcon name={paused ? "play" : "pause"} className="size-5" />
@@ -698,7 +687,6 @@ export function PlayerControls({
         <ControlButton
           label={buttons.window.label}
           tip={buttons.window.label}
-          tipAlign="right"
           pressed={buttons.window.pressed}
           // a narrow player (a reel on a small phone) does not fit both fullscreen buttons: the browser's stays
           className="@max-[290px]:hidden"
@@ -709,7 +697,6 @@ export function PlayerControls({
         <ControlButton
           label={buttons.browser.label}
           tip={buttons.browser.label}
-          tipAlign="right"
           pressed={buttons.browser.pressed}
           onClick={() => void fullscreen?.toggleBrowser()}
         >

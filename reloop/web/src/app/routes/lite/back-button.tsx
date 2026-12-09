@@ -19,7 +19,6 @@ export function BackButton({ fallback }: { fallback: "/lite" | "/lite/guiones" |
   return (
     <IconButton
       label="Volver"
-      noTooltip
       size="icon-lg"
       icon={<ChevronLeft className="size-6" strokeWidth={2.3} />}
       className="flex-none"

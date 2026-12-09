@@ -5,9 +5,10 @@
 import { useState, type MouseEvent, type SyntheticEvent } from "react";
 import { cn } from "cn";
 import { Badge } from "../../../ui/badge.tsx";
-import { Button } from "../../../ui/button.tsx";
+import { Button, IconButton } from "../../../ui/button.tsx";
 import { Checkbox } from "../../../ui/fields.tsx";
 import { StatusBadge } from "../../../ui/status.tsx";
+import { Tooltip } from "../../../ui/tooltip.tsx";
 import type { LibraryVideo } from "../../api/queries/library.ts";
 import { FolderIcon, LinkIcon, MoreIcon, PinIcon } from "../../components/icons.tsx";
 import { AttentiveLine } from "./attentive-line.tsx";
@@ -152,44 +153,43 @@ function VideoTile({
         }}
       />
       <div className="absolute top-2 right-2 z-3 flex gap-1.5">
-        <Button
-          variant={video.pinnedAt ? "default" : "secondary"}
-          size="icon"
-          className={TOOL}
-          title={video.pinnedAt ? "Desfijar" : "Fijar arriba"}
-          aria-label={video.pinnedAt ? `Desfijar «${title}»` : `Fijar arriba «${title}»`}
-          onClick={(event) => {
-            stop(event);
-            void library.actions.setPinned([video.vid], !video.pinnedAt);
-          }}
-        >
-          <PinIcon className="size-4" />
-        </Button>
-        <Button
-          variant="secondary"
-          size="icon"
-          className={TOOL}
-          title="Copiar link"
-          aria-label={`Copiar el link de «${title}»`}
-          onClick={(event) => {
-            stop(event);
-            void library.actions.copyLink(video.vid);
-          }}
-        >
-          <LinkIcon className="size-4" />
-        </Button>
+        <Tooltip label={video.pinnedAt ? "Desfijar" : "Fijar arriba"}>
+          <Button
+            variant={video.pinnedAt ? "default" : "secondary"}
+            size="icon"
+            className={TOOL}
+            aria-label={video.pinnedAt ? `Desfijar «${title}»` : `Fijar arriba «${title}»`}
+            onClick={(event) => {
+              stop(event);
+              void library.actions.setPinned([video.vid], !video.pinnedAt);
+            }}
+          >
+            <PinIcon className="size-4" />
+          </Button>
+        </Tooltip>
+        <Tooltip label="Copiar link">
+          <Button
+            variant="secondary"
+            size="icon"
+            className={TOOL}
+            aria-label={`Copiar el link de «${title}»`}
+            onClick={(event) => {
+              stop(event);
+              void library.actions.copyLink(video.vid);
+            }}
+          >
+            <LinkIcon className="size-4" />
+          </Button>
+        </Tooltip>
         <VideoMenu
           video={video}
           trigger={
-            <Button
+            <IconButton
               variant="secondary"
-              size="icon"
               className={cn(TOOL, "aria-expanded:opacity-100 [@media(hover:none)]:opacity-100")}
-              title="Más opciones"
-              aria-label={`Más opciones de «${title}»`}
-            >
-              <MoreIcon className="size-4" />
-            </Button>
+              label={`Más opciones de «${title}»`}
+              icon={<MoreIcon className="size-4" />}
+            />
           }
         />
       </div>

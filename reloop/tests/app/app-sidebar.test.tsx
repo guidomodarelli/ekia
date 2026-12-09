@@ -17,6 +17,7 @@ import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { ApiProvider } from "../../web/src/app/api/api-context.tsx";
 import { createAppQueryClient } from "../../web/src/app/api/query-client.ts";
 import { SidebarLayout } from "../../web/src/app/components/sidebar-layout.tsx";
+import { TooltipProvider } from "../../web/src/ui/tooltip.tsx";
 import { startFakeReloop, type FakeReloop } from "./fake-reloop.ts";
 
 /** Sets the window's width (the sidebar is a column from 768 px, a panel under it) and tells the page. */
@@ -47,7 +48,9 @@ function mountScalePage(baseUrl: string) {
   render(
     <QueryClientProvider client={createAppQueryClient()}>
       <ApiProvider client={createApiClient({ baseUrl })}>
-        <RouterProvider router={router} />
+        <TooltipProvider>
+          <RouterProvider router={router} />
+        </TooltipProvider>
       </ApiProvider>
     </QueryClientProvider>,
   );
@@ -73,7 +76,9 @@ function mountLibraryFolder(baseUrl: string, folderId: string | null) {
   render(
     <QueryClientProvider client={createAppQueryClient()}>
       <ApiProvider client={createApiClient({ baseUrl })}>
-        <RouterProvider router={router} />
+        <TooltipProvider>
+          <RouterProvider router={router} />
+        </TooltipProvider>
       </ApiProvider>
     </QueryClientProvider>,
   );

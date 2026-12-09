@@ -14,6 +14,7 @@ import { Badge } from "../../../ui/badge.tsx";
 import { Button, IconButton, buttonVariants } from "../../../ui/button.tsx";
 import { AutoGrowTextarea, SelectField } from "../../../ui/fields.tsx";
 import { StatusDot } from "../../../ui/status.tsx";
+import { Tooltip } from "../../../ui/tooltip.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
 import { useAttentiveResponse } from "../../components/claude-attentive-dock.tsx";
@@ -446,7 +447,6 @@ export function ReelPage({ id }: { id: string }) {
           {waitingPauses != null ? (
             <IconButton
               label={waitingPauses ? `Pausas (${waitingPauses} para decidir)` : "Pausas"}
-              noTooltip
               size="icon-lg"
               className="relative flex-none"
               icon={
@@ -464,7 +464,6 @@ export function ReelPage({ id }: { id: string }) {
           ) : null}
           <IconButton
             label={comments.length ? `Comentarios (${comments.length})` : "Comentarios"}
-            noTooltip
             size="icon-lg"
             className="relative flex-none"
             icon={
@@ -562,7 +561,6 @@ export function ReelPage({ id }: { id: string }) {
           {!started ? (
             <IconButton
               label="Reproducir"
-              noTooltip
               variant="secondary"
               size="icon-lg"
               icon={<Play fill="currentColor" strokeWidth={0} />}
@@ -579,7 +577,6 @@ export function ReelPage({ id }: { id: string }) {
         <div className="dark flex h-12 flex-none items-center gap-2.5 bg-background pr-3 pl-1 text-foreground">
           <IconButton
             label="Reproducir o pausar"
-            noTooltip
             size="icon-lg"
             icon={paused ? <Play fill="currentColor" strokeWidth={0} /> : <Pause fill="currentColor" strokeWidth={0} />}
             className="flex-none"
@@ -647,7 +644,6 @@ export function ReelPage({ id }: { id: string }) {
           {/* the two shapes as icons (named for screen readers), so the row fits a 360 px phone with «Atrás» */}
           <IconButton
             label="Rectángulo"
-            noTooltip
             variant={tool === "rect" ? "default" : "outline"}
             size="icon-lg"
             icon={<RectangleHorizontal />}
@@ -657,7 +653,6 @@ export function ReelPage({ id }: { id: string }) {
           />
           <IconButton
             label="Círculo"
-            noTooltip
             variant={tool === "ellipse" ? "default" : "outline"}
             size="icon-lg"
             icon={<Circle />}
@@ -667,23 +662,24 @@ export function ReelPage({ id }: { id: string }) {
           />
           <div className="flex flex-none gap-2 px-1">
             {DRAW_COLORS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                // a swatch of the drawing's color (data: it is saved with the comment), ringed like ReUI's focus
-                className={cn(
-                  "size-7 flex-none rounded-full ring-1 ring-border ring-offset-2 ring-offset-background outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-95",
-                  color === option.value && "ring-2 ring-foreground",
-                )}
-                style={{ background: option.value }}
-                aria-label={option.name}
-                aria-pressed={color === option.value}
-                onClick={() => {
-                  setColor(option.value);
-                  savePreference(STORAGE_KEYS.drawColor, option.value);
-                  if (!tool) chooseTool("rect");
-                }}
-              />
+              <Tooltip key={option.value} label={option.name}>
+                <button
+                  type="button"
+                  // a swatch of the drawing's color (data: it is saved with the comment), ringed like ReUI's focus
+                  className={cn(
+                    "size-7 flex-none rounded-full ring-1 ring-border ring-offset-2 ring-offset-background outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-95",
+                    color === option.value && "ring-2 ring-foreground",
+                  )}
+                  style={{ background: option.value }}
+                  aria-label={option.name}
+                  aria-pressed={color === option.value}
+                  onClick={() => {
+                    setColor(option.value);
+                    savePreference(STORAGE_KEYS.drawColor, option.value);
+                    if (!tool) chooseTool("rect");
+                  }}
+                />
+              </Tooltip>
             ))}
           </div>
           <Button variant="outline" size="lg" className="min-w-0 flex-1" onClick={undo}>
@@ -751,7 +747,6 @@ export function ReelPage({ id }: { id: string }) {
             />
             <IconButton
               label="Dictar"
-              noTooltip
               aria-pressed={dictation.recording}
               variant={dictation.recording ? "destructive" : "secondary"}
               icon={<Mic />}
