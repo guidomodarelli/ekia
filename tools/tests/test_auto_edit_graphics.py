@@ -30,6 +30,8 @@ class Story:
             return {"plano_0": "clock" if "clock" in self.options else "camera"}
         if "clase" in fields:
             return {"clase": "literal"}
+        if "match" in fields:
+            return {"match": "yes" if "reloj" in prompt.casefold() else "no"}
         return {"summary": "Un reloj", "hook": "0" if "enum" in fields["hook"] else "Reloj", "emotion": "neutral"}
 
 

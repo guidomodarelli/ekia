@@ -1170,3 +1170,64 @@ def test_a_generated_title_uses_the_spoken_language_before_the_spanish_summary()
                     catalog=[], preferences={}, orientation="horizontal")
     check((result["hook"], result["summary"]) == (["Our river"], summary),
           "El idioma del informe técnico pasó a la apertura que ve el público.")
+
+
+def test_a_template_reference_expires_at_a_pause_before_an_unrelated_caption():
+    words = transcript("Subí al tren. En invierno. En verano.")
+    for word in words[3:]:
+        word["start"] += .8
+        word["end"] += .8
+    proposed = ["arrival", "halt", "arrival"]
+    catalog = [asset("arrival", "Tren en el andén.", "train", "template"),
+               asset("halt", "Tren detenido en el campo.", "train", "template")]
+    plan = direct(SequencePeer(proposed, proposed), words, words[-1]["end"], observations={}, catalog=catalog,
+                  preferences={}, orientation="vertical")
+    check([item["id"] for item in plan["inserts"]] == ["arrival"],
+          "Una mención anterior autorizó cambios de estado ajenos a una frase posterior a la pausa.")
+
+
+def test_a_template_does_not_restart_without_a_change_of_state():
+    words = transcript("Mostré el mapa. El mapa. El mapa.")
+    for index, word in enumerate(words):
+        offset = (index >= 3) * .5 + (index >= 5) * .5
+        word.update(start=word["start"] + offset, end=word["end"] + offset)
+    proposed = ["map"] * 3
+    plan = direct(SequencePeer(proposed, proposed), words, words[-1]["end"], observations={},
+                  catalog=[asset("map", "Mapa de rutas.", "map", "template")], preferences={}, orientation="vertical")
+    check([(item["id"], item["start"], item["end"]) for item in plan["inserts"]] == [("map", 0, 1.5)],
+          "Se reinició una animación entre pausas sin que cambiara su estado.")
+
+
+@pytest.mark.parametrize(("sentence", "source", "expected"), [
+    ("The radio is playing.", "Radio encendida visible en el tablero.", []),
+    ("The radio is playing.", "Una persona habla a cámara.", ["playing"]),
+    ("Apagué la radio.", "Una persona habla a cámara.", []),
+])
+def test_an_isolated_template_must_add_to_the_recorded_scene(sentence, source, expected):
+    words = transcript(sentence)
+    catalog = [asset("playing", "Radio encendida.", "radio", "template"),
+               asset("muted", "Volumen silenciado.", "radio", "template")]
+
+    class ScenePeer(SequencePeer):
+        def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+            if "clase" in schema["properties"] and source in prompt:
+                return {"clase": "visible" if "tablero" in source else "literal"}
+            if "match" in schema["properties"]:
+                return {"match": "yes" if "playing" in prompt and catalog[0]["description"] in prompt else "no"}
+            return super().ask(system, prompt, schema, images=images, max_tokens=max_tokens)
+
+    plan = direct(ScenePeer(["playing"], ["muted"]), words, words[-1]["end"], observations={"visual": {"summary": source}},
+                  catalog=catalog, preferences={}, orientation="horizontal")
+    check([item["id"] for item in plan["inserts"]] == expected,
+          "El control de una plantilla aislada perdió la escena original o cambió la acción.")
+
+
+def test_a_distant_reference_can_reuse_an_unchanged_template():
+    words = transcript("Mostré el mapa. Miramos alrededor. Recordé el mapa.")
+    for word in words[5:]:
+        word.update(start=word["start"] + 12, end=word["end"] + 12)
+    proposed = ["map", "camera", "map"]
+    plan = direct(SequencePeer(proposed, proposed), words, words[-1]["end"], observations={},
+                  catalog=[asset("map", "Mapa de rutas.", "map", "template")], preferences={}, orientation="vertical")
+    check([item["start"] for item in plan["inserts"]] == [0, words[5]["start"]],
+          "Las repeticiones cercanas impidieron retomar una ilustración en otra parte del relato.")

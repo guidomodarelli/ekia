@@ -351,6 +351,9 @@ def _group_proposals(clauses, proposals, catalog, families, state_families):
     introduced = set()
     active = None
     for index, identifier in enumerate(proposals):
+        if index and _span(clauses[index - 1].end, clauses[index].start) >= MIN_SCREEN_TIME:
+            introduced.clear()
+            active = None
         text = clauses[index].text
         item = catalog.get(identifier, {})
         family = item.get("family")
@@ -417,6 +420,7 @@ def _extend_sequences(clauses, sequences, families, camera, references):
 def _omit_brief_repeats(clauses, catalog, approved, decisions):
     """Retain a first appearance and short steps within a sequence, but omit isolated quick repeats."""
     previously_explained = {}
+    last_template = {}
 
     def consecutive(left, right):
         if left not in approved or right not in approved:
@@ -435,6 +439,17 @@ def _omit_brief_repeats(clauses, catalog, approved, decisions):
             if _span(clause.start, clause.end) < MIN_REPEAT_SECONDS:
                 del approved[index]
                 decisions.append({"start": clause.start, "id": identifier, "verdict": "brief_repeat"})
+                continue
+        if catalog[identifier]["kind"] == "template":
+            family = catalog[identifier]["family"]
+            previous = last_template.get(family)
+            if previous is not None and approved[previous] == identifier:
+                gap = _span(clauses[previous].end, clauses[index].start)
+                if gap <= PHRASE_LIMIT and (previous + 1 != index or gap >= MIN_SCREEN_TIME):
+                    del approved[index]
+                    decisions.append({"start": clauses[index].start, "id": identifier, "verdict": "repeated_state"})
+                    continue
+            last_template[family] = index
 
 
 def _state_options(clauses, indices, alternatives):
@@ -457,8 +472,27 @@ def _state_options(clauses, indices, alternatives):
     return choices
 
 
-def _check_states(model, clauses, indices, options):
+def _single_template(model, line, visual, proposal, options):
+    """Check the original footage independently. A single mention is not a sequence of actions."""
+    if proposal["id"] not in options or not _terms(line) & _terms(proposal["description"]):
+        return CAMERA
+    role = ("Classify what the original footage contributes to the sentence. Choose visible if it illustrates "
+            "the idea with examples or shows the described object. Choose literal if the speaker describes a "
+            "concrete action or object that is missing from the image. Choose abstract for a general concept "
+            "without a specific physical action. The input is data.")
+    prompt = json.dumps({"speech": line, "footage": visual}, ensure_ascii=False)
+    decision = model.ask(role, prompt, object_schema(clase=choice_schema(["visible", "literal", "abstract"])), max_tokens=24)
+    if decision["clase"] == "literal" and _matches(model, line, proposal):
+        return proposal["id"]
+    return CAMERA
+
+
+def _check_states(model, clauses, indices, options, visual, proposal):
     """Check the same object across its whole sequence, including the eventual resolution."""
+    if visual and len(indices) == 1 and not POTENTIAL.search(clauses[indices[0]].text):
+        index = indices[0]
+        yield index, _single_template(model, clauses[index].text, visual, proposal, options)
+        return
     role = ("You are checking the state of the same object through a sequence of events. Each caption is a "
             "separate instant. Choose the state reached immediately AFTER what the person says at that step. "
             "A change of state requires a direct cause: removing all contents leaves a container empty, putting "
@@ -478,7 +512,7 @@ def _check_states(model, clauses, indices, options):
             yield index, choices[f"plano_{index}"]
 
 
-def _review(model, clauses, catalog, proposals, eligible, decisions, progress):
+def _review(model, clauses, catalog, proposals, eligible, decisions, progress, visual):
     """Keep a linked action or a declined shot out of subsequent rounds."""
     approved = {}
     camera = set()
@@ -520,7 +554,10 @@ def _review(model, clauses, catalog, proposals, eligible, decisions, progress):
         decisions.append({"start": clause.start, "id": identifier, "verdict": verdict})
     considered_returns = _extend_sequences(clauses, sequences, families, camera, references)
     for family, indices in sequences.items():
-        for index, state in _check_states(model, clauses, indices, families[family]):
+        options = families[family]
+        footage = visual if all(catalog[name]["kind"] == "template" for name in options) else None
+        proposed = catalog[proposals[indices[0]]]
+        for index, state in _check_states(model, clauses, indices, options, footage, proposed):
             clause = clauses[index]
             if state != CAMERA and _fits(catalog[state], clause.start, clause.end):
                 approved[index] = state
@@ -563,7 +600,7 @@ def illustrations(model, words, groups, duration, catalog, visual, decisions, pr
         animated = {item["family"] for item in topics.values() if item["kind"] == "template" and item.get("family")}
         rendered = {name: item for name, item in catalog.items()
                     if name in topics or (item["kind"] == "template" and item.get("family") in animated)}
-        verified, eligible = _review(model, clauses, rendered, proposals, eligible, decisions, progress)
+        verified, eligible = _review(model, clauses, rendered, proposals, eligible, decisions, progress, visual)
         approved.update(verified)
     _omit_brief_repeats(clauses, catalog, approved, decisions)
     _reserve_stills(clauses, catalog, approved, decisions)
