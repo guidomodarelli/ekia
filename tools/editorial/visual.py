@@ -1,4 +1,5 @@
 """Compone sólo los eventos activos. Las imágenes de texto viven lo mismo que su frase."""
+from decimal import Decimal
 from functools import lru_cache
 import math
 
@@ -6,7 +7,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 import ff
 from .camera import CENTER, corner_pivot, frame_windows
-from .geometry import safe_bounds
+from .geometry import MIN_INK_SECONDS, MIN_MOTION_FRAMES, frame_range, safe_bounds
 from .plan import render_preferences
 
 BLACK, WHITE = (0, 0, 0), (255, 255, 255)
@@ -212,10 +213,15 @@ def _focus_box(event, anchor, start, end):
 
 def _underline(frame, box, event, seconds, color):
     """Dibujar de izquierda a derecha y retirar por el mismo eje al salir la palabra."""
-    elapsed = seconds - event["start"]
-    remaining = event["end"] - seconds
-    enter = _ease(elapsed / ENTER_SECONDS)
-    leave = _ease(remaining / EXIT_SECONDS)
+    if event.get("static"):
+        enter = leave = 1
+    else:
+        elapsed = seconds - event["start"]
+        remaining = event["end"] - seconds
+        # An automatic mark can be shorter than its two animation ramps.
+        ramp = (event["end"] - event["start"]) / 3 if event.get("automatic") else math.inf
+        enter = _ease(elapsed / min(ENTER_SECONDS, ramp))
+        leave = _ease(remaining / min(EXIT_SECONDS, ramp))
     left = box["x"] + round(box["width"] * (1 - leave))
     right = box["x"] + round(box["width"] * enter)
     if right > left:
@@ -226,19 +232,44 @@ def _underline(frame, box, event, seconds, color):
         )
 
 
+def _hold_short_captions(captions, duration):
+    """Borrow silence for reading without flashing an even shorter blank before the next word."""
+    # Keep decimal frame boundaries exact, e.g. 0.4 + 0.2 must not draw an extra frame at 0.6.
+    next_start = Decimal(str(duration))
+    reading_time = Decimal(str(MIN_INK_SECONDS))
+    for caption in reversed(captions.values()):
+        start = Decimal(str(caption["start"]))
+        target = start + reading_time
+        if caption["end"] < float(target):
+            caption["end"] = float(next_start if next_start - target < reading_time else target)
+        next_start = start
+
+
 def visual_events(report, words, cfg):
     """Eventos visibles en orden de reproducción para reservar el espacio y dibujar las capas."""
-    # Apply the camera preference only to the visual projection of the plan.
-    # The source events remain available unchanged to audio and other styles.
+    # Only project visual timing and zoom. Audio and other styles use the original events.
     zoom = render_preferences(cfg).get("zoom", 1)
-    events = [{**event, "strength": event["strength"] * zoom} if event["layer"] == "camera" else event
-              for event in report["events"] if event["layer"] != "sfx"]
+    events = [event.copy() for event in report["events"] if event["layer"] != "sfx"]
+    captions = {event["word_index"]: event for event in events if event["layer"] == "text" and event["kind"] != "hook"}
+    _hold_short_captions(captions, report["duration"])
+    for event in events:
+        if event["layer"] == "camera":
+            event["strength"] *= zoom
+        elif event["kind"] == "underline" and event.get("automatic"):
+            caption = captions[event["word_index"]]
+            event["start"] = caption["start"]
+            event["end"] = min(event["end"], caption["end"])
+            first, stop = frame_range(event["start"], event["end"], report["duration"], report["fps"])
+            event["static"] = stop - first < MIN_MOTION_FRAMES
+        elif event["kind"] == "hook":
+            event["layer"] = "hook"
     if cfg.get("hook") and words:
         sentence_end = next((word["end"] for word in words if word["word"].endswith((".", "?", "!", "…"))),
                             words[-1]["end"])
         end = min(report["duration"], sentence_end, MAX_TITLE_SECONDS)
         events.insert(0, {"layer": "hook", "start": 0, "end": end, "strength": 0.45})
-    return [{**event, "layer": "hook"} if event.get("kind") == "hook" else event for event in events]
+    # A mark anticipated by the plan near the end can now start after another caption.
+    return sorted(events, key=lambda event: event["start"])
 
 
 def compose(frames, report, words, cfg):
@@ -284,7 +315,7 @@ def compose(frames, report, words, cfg):
             if sprite is not None:
                 _paint(frame, event, sprite, box, seconds)
         if focus and seconds < focus["end"]:
-            # Un único trazo sigue al texto. En una pausa breve conserva la última posición.
+            # A manual mark can follow multiple words. An automatic mark ends with its caption.
             target = "text" if words else "hook"
             current = next((box for event, _, box in active if event["layer"] == target), None)
             if not mark or current and current is not anchor:

@@ -294,3 +294,67 @@ def test_invisible_zoom_has_no_camera_motion():
         "ERROR: acento imperceptible. POR QUÉ: falta un desplazamiento real de cámara. "
         "CÓMO: medí el tamaño del recorte en tools/editorial/visual.py."
     )
+
+
+def test_short_subtitles_borrow_only_available_silence():
+    from editorial.visual import compose
+
+    words = [{"word": "At", "start": 0, "end": 0.14},
+             {"word": "work,", "start": 0.32, "end": 0.45},
+             {"word": "como", "start": 1.0, "end": 1.08},
+             {"word": "esto.", "start": 1.12, "end": 1.20}]
+    config = {**reel.DEFAULTS, "sub_y": 220}
+    report = {"events": reel.build_plan(words, 1.44, config), "fps": 25, "duration": 1.44, "boxes": []}
+    original = json.dumps([words, report["events"]])
+    frames = (Image.new("RGB", (640, 360)) for _ in range(36))
+    visible = [index for index, frame in enumerate(compose(frames, report, words, config))
+               if frame.crop((0, 190, 640, 250)).getbbox()]
+    assert set(range(13)) <= set(visible) and set(range(25, 33)) <= set(visible), (
+        f"ERROR: faltan cuadros de lectura en palabras breves, solo se ven {visible}. "
+        "POR QUÉ: el texto parpadea aunque queda espacio antes de la siguiente palabra o del final. "
+        "CÓMO: reservá tiempo de lectura en tools/editorial/visual.py y repetí test_short_subtitles_borrow_only_available_silence."
+    )
+    captions = [box for box in report["boxes"] if box["layer"] == "text"]
+    assert ([box["start"] for box in captions] == [word["start"] for word in words]
+            and all(first["end"] <= second["start"] for first, second in zip(captions, captions[1:]))
+            and captions[-1]["end"] <= report["duration"] and 20 not in visible), (
+        "ERROR: un subtítulo se adelantó, se superpuso o cubrió una pausa larga. POR QUÉ: distrae durante la pausa. "
+        "CÓMO: limitá la permanencia al espacio disponible en tools/editorial/visual.py."
+    )
+    assert json.dumps([words, report["events"]]) == original, (
+        "ERROR: el tiempo de lectura cambió el plan o la voz. POR QUÉ: otros motores y la mezcla dependen de esos tiempos. "
+        "CÓMO: mantené los ajustes visuales dentro de tools/editorial/visual.py."
+    )
+
+
+@pytest.mark.parametrize("duration, words", [
+    (1.12, [("The", 0.17, 0.31), ("web", 0.32, 0.58), ("is", 0.68, 0.87), ("for", 0.88, 1.03)]),
+    (1.20, [("Hacé", 0.7, 1.12), ("clic", 1.12, 1.20)]),
+    (1.20, [("Hacé", 0.7, 1.14), ("clic", 1.14, 1.20)]),
+    (1.20, [("Hacé", 0.7, 1.16), ("clic", 1.16, 1.20)]),
+])
+def test_automatic_focus_only_marks_the_chosen_word(duration, words):
+    from editorial.visual import compose
+
+    words = [{"word": word, "start": start, "end": end} for word, start, end in words]
+    config = {**reel.DEFAULTS, "sub_y": 220,
+              "editorial": {"cues": [{"word_index": 1, "intent": "focus", "automatic": True}]}}
+    report = {"events": reel.build_plan(words, duration, config), "fps": 25, "duration": duration, "boxes": []}
+    frames = (Image.new("RGB", (640, 360)) for _ in range(round(duration * 25)))
+    marked = []
+    for index, frame in enumerate(compose(frames, report, words, config)):
+        red, green, _ = frame.split()
+        if np.any(np.asarray(green) > np.asarray(red)):
+            marked.append(index)
+    target = words[1]
+    assert marked and all(target["start"] <= index / 25 < target["end"] for index in marked), (
+        f"ERROR: el acento automático de «{target['word']}» se ve en los cuadros {marked}. "
+        "POR QUÉ: una línea fuera del término elegido destaca palabras ajenas o queda flotando. "
+        "CÓMO: limitá el dibujo a la palabra en tools/editorial/visual.py y repetí test_automatic_focus_only_marks_the_chosen_word."
+    )
+    visible = [index for index in range(round(duration * 25)) if target["start"] <= index / 25 < target["end"]]
+    if len(visible) < 3:
+        assert marked == visible, (
+            f"ERROR: el trazo aparece en {marked} y el término en {visible}. POR QUÉ: la animación no cabe en dos cuadros. "
+            "CÓMO: dibujá el subrayado breve completo en tools/editorial/visual.py."
+        )

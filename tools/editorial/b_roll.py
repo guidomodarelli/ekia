@@ -1,5 +1,4 @@
 """Planos de apoyo en los tiempos del corte. La mezcla siempre conserva la toma principal."""
-from decimal import Decimal
 from itertools import repeat
 import json
 from math import ceil, floor, isfinite
@@ -9,7 +8,7 @@ import subprocess
 from PIL import Image, ImageOps
 
 import ff
-from .geometry import safe_bounds
+from .geometry import frame_range, safe_bounds
 from .visual import GRAPHIC_SIZE, MAX_ZOOM, graphic_center_y, visual_events
 
 STILL_IMAGES = {".jpg", ".jpeg", ".png", ".webp"}
@@ -26,13 +25,6 @@ def video_length(path):
     if not tracks:
         raise ValueError("falta una pista de video")
     return float(tracks[0].get("duration", "0"))
-
-
-def frame_range(start, end, duration, fps):
-    """Conservar la fracción decimal del JSON. En binario 0.28 × 25 da 7.000000000000001."""
-    first = ceil(Decimal(str(start)) * fps)
-    stop = min(ceil(Decimal(str(end)) * fps), round(duration * fps))
-    return first, stop
 
 
 def validate(entries, duration, fps):

@@ -150,6 +150,8 @@ def build_plan(words, duration, cfg):
         previous_graphic = graphic
         for layer, kind, length in (("graphic", graphic, GRAPHIC_SECONDS * length_factor),
                                     ("sfx", sound, SOUND_SECONDS[sound])):
-            events.append(_event(layer, kind, index, graphic_start, min(graphic_start + length, duration),
-                                 strength, reason))
+            event = _event(layer, kind, index, graphic_start, min(graphic_start + length, duration), strength, reason)
+            if kind == "underline" and cue.get("automatic"):
+                event["automatic"] = True
+            events.append(event)
     return sorted(events, key=lambda event: event["start"])
