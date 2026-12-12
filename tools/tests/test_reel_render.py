@@ -206,3 +206,25 @@ def test_error_in_export_is_reported_and_returns_nonzero(tmp_path):
     report = json.loads(output.with_suffix(".editorial.json").read_text(encoding="utf-8"))
     issue = next(item for item in report["issues"] if item["code"] == "overlap")
     assert issue["message"] in result.stderr
+
+
+def test_report_requires_observed_camera_motion(rendered):
+    _, output = rendered
+    report = json.loads(output.with_suffix(".editorial.json").read_text(encoding="utf-8"))
+    assert report.get("camera_motion") is True, (
+        "ERROR: falta evidencia de zoom. POR QUÉ: un evento previsto puede no verse. "
+        "CÓMO: registrá el desplazamiento efectivo en editorial/visual.py."
+    )
+
+
+def test_invisible_zoom_has_no_camera_motion():
+    from editorial.visual import compose
+    report = {"events": [{"layer": "camera", "kind": "push", "strength": 0.00001,
+                           "start": 0, "end": 0.3}], "fps": 25, "duration": 0.3, "boxes": []}
+    frames = (Image.new("RGB", (1080, 1920)) for _ in range(7))
+    for _ in compose(frames, report, [], reel.DEFAULTS):
+        pass
+    assert report.get("camera_motion") is False, (
+        "ERROR: acento imperceptible. POR QUÉ: falta un desplazamiento real de cámara. "
+        "CÓMO: medí el tamaño del recorte en editorial/visual.py."
+    )

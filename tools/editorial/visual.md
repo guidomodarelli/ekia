@@ -32,3 +32,25 @@ Para una transformación 2D mantené el punto de anclaje y la identidad del obje
 [La gestión de color](https://helpx.adobe.com/premiere/desktop/correct-color/set-up-color-management/how-color-management-works.html) distingue convertir los valores de imagen de etiquetar el archivo. En las entradas marcadas HLG o PQ el kit usa [zscale](https://ffmpeg.org/ffmpeg-filters.html#zscale) para trabajar en luz lineal y [tonemap](https://ffmpeg.org/ffmpeg-filters.html#tonemap) con Mobius para comprimir luces antes de componer en SDR. El parámetro de luminancia nominal es 600 para HLG y 100 para PQ. Son elecciones del kit. En una toma HLG, 100 aplanaba luces de piel y pared. Se compararon 203, 400, 600, 800 y 1000 sobre el mismo cuadro. Con 600 se distinguieron mejor piel y pared manteniendo detalle en las sombras. Para PQ queda pendiente la evaluación con una toma real. Si falta la etiqueta HDR comprobá la fuente antes de procesar.
 
 La salida es H.264 SDR Rec.709, 25 fps, YUV 4:2:0 y AAC estéreo. El compositor pasa cuadros de uno en uno, mantiene las imágenes de los eventos en curso y reutiliza hasta 16 fuentes y cuatro dibujos. Para validar con FFmpeg y Pillow desde `tools/`, ejecutá `python -m pytest -n 0 tests/test_reel_render.py`. Las pruebas miden desplazamiento sobre una marca fija, trazos visibles, tiempo del título, separación de dos luces HLG, salida sin pista original y rechazo de superposiciones. Mirá también cada exportación con y sin audio, a pantalla completa y al tamaño de un teléfono. Confirmá que el texto sigue legible al moverse el fondo, el gesto señala lo correcto y el rostro queda libre durante todo el acercamiento.
+
+## Material de apoyo con la voz continua
+
+Si una frase necesita una demostración, anotá el instante en la transcripción del corte y elegí una captura o un video propio con el detalle que la explica. Como orienta [Adobe para la selección de planos de apoyo](https://www.adobe.com/creativecloud/video/discover/b-roll.html), conviene decidir al preparar el guion qué se verá en esos instantes. En una entrevista podés mostrar el objeto que la persona menciona y volver a su cara cuando cuente qué le pasó.
+
+En el JSON de `reel.py`, agregá `b_roll` junto a `input` y `output`. Para mostrar primero un ajuste y después cómo se usa en una pieza de más de seis segundos, la parte nueva sería
+
+```json
+{
+  "b_roll": [
+    {"start": 1.2, "end": 3.0, "path": "captura.png"},
+    {"start": 3.0, "end": 5.8, "path": "demostracion.mp4"}
+  ]
+}
+```
+
+- Las rutas son locales y relativas al directorio de ejecución o absolutas. El kit acepta imágenes fijas PNG, JPEG y WebP, y clips que FFmpeg pueda decodificar y cuya pista de video tenga duración medible. Cada clip arranca en su primer cuadro, debe alcanzar para todo el intervalo y se usa sin su audio. Las entradas y los archivos de salida se validan por ruta y archivo para proteger los originales.
+- Los intervalos se indican en segundos de la pieza editada, en orden y sin superponerse. Se muestra el apoyo en los cuadros con `start ≤ tiempo < end`. En la toma principal avanza el mismo tiempo, incluida su voz. Al llegar a `end` se recupera el cuadro que corresponde al audio.
+- El recurso se ajusta al lienzo con su proporción original y márgenes oscuros. Se reserva espacio para el gancho, subtítulos, señales y recorrido de cámara. Primero se cambia el plano, luego se aplica el zoom y por último se dibujan las capas tipográficas. El informe marca `camera_motion` cuando el recorte de algún cuadro desplaza el encuadre al menos un píxel por lado. Una imagen lisa puede seguir pareciendo estática. Comprobá el movimiento en la escena real.
+- En el teléfono, verificá que se lea también **lo que aparece dentro del recurso**. Un panel completo o una captura con letra chica pueden entrar enteros y seguir siendo ilegibles. Prepará un acercamiento al detalle útil antes de componer. Si el contenido se pierde, cambiá el recurso.
+
+Desde `tools/`, `python -m pytest -n 0 tests/test_b_roll.py` comprueba imagen, clip, audio, proporciones, retorno a la toma, tiempos, archivos inválidos y protección de entradas. La prueba usa dos tonos diferentes para detectar si se cuela el sonido del video de apoyo.

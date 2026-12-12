@@ -30,6 +30,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff
 from console_ui import Console
+from editorial import b_roll
 from editorial.audio import has_audio, mix_audio
 from editorial.geometry import FRAME_SIZES
 from editorial.plan import TRANSCRIPT_TOLERANCE, build_plan
@@ -65,7 +66,7 @@ def load_words(cfg, duration):
             return json.load(transcript)
 
 
-def _decode_filter(source, size):
+def _decode_filter(source, size, fit=False):
     """Reducir las luces HDR antes de dibujar el blanco de los textos en SDR."""
     metadata = subprocess.check_output([
         ff.ffprobe(), "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=color_transfer",
@@ -79,8 +80,12 @@ def _decode_filter(source, size):
     if transfer in NOMINAL_PEAK_NITS:
         filters.append(SDR_CONVERSION.format(peak=NOMINAL_PEAK_NITS[transfer]))
     width, height = size
-    filters.extend([f"scale={width}:{height}:force_original_aspect_ratio=increase", f"crop={width}:{height}",
-                    "setsar=1", "format=rgb24"])
+    if fit:
+        filters.extend([f"scale={width}:{height}:force_original_aspect_ratio=decrease",
+                        f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=0x101010"])
+    else:
+        filters.extend([f"scale={width}:{height}:force_original_aspect_ratio=increase", f"crop={width}:{height}"])
+    filters.extend(["setsar=1", "format=rgb24"])
     return ",".join(filters)
 
 
@@ -92,10 +97,20 @@ def _frames(pipe, size):
         yield Image.frombytes("RGB", size, pixels)
 
 
+def _decode(source, size, count=None):
+    """Leer en secuencia la toma o los cuadros necesarios de un video de apoyo."""
+    decoder = [ff.ffmpeg(), "-v", "error", "-nostdin", "-xerror", "-i", source, "-map", "0:v:0",
+               "-vf", _decode_filter(source, size, fit=count is not None)]
+    if count is not None:
+        decoder.extend(["-frames:v", str(count)])
+    with subprocess.Popen([*decoder, "-f", "rawvideo", "-"], stdout=subprocess.PIPE) as reader:
+        yield from _frames(reader.stdout, size)
+    if reader.returncode:
+        raise ValueError(f"FFmpeg no pudo decodificar {source} (código {reader.returncode}).")
+
+
 def _render(cfg, report, words, audio_path):
     size = report["width"], report["height"]
-    decoder = [ff.ffmpeg(), "-v", "error", "-xerror", "-i", cfg["input"], "-an",
-               "-vf", _decode_filter(cfg["input"], size), "-f", "rawvideo", "-"]
     encoder = [
         ff.ffmpeg(), "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
         "-s", f"{size[0]}x{size[1]}", "-r", str(FPS), "-i", "-", "-i", audio_path,
@@ -103,14 +118,24 @@ def _render(cfg, report, words, audio_path):
         "-c:v", "libx264", "-crf", str(cfg["crf"]), "-preset", "medium",
         "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", cfg["output"],
     ]
-    with subprocess.Popen(decoder, stdout=subprocess.PIPE) as reader:
-        with subprocess.Popen(encoder, stdin=subprocess.PIPE) as writer:
-            for frame in compose(_frames(reader.stdout, size), report, words, cfg):
-                writer.stdin.write(frame.tobytes())
-    if reader.returncode:
-        raise ValueError(f"FFmpeg no pudo decodificar {cfg['input']} (código {reader.returncode}).")
+    frames = _decode(cfg["input"], size)
+    if cfg.get("b_roll"):
+        frames = b_roll.replace_planes(frames, cfg, report, words, _decode)
+    with subprocess.Popen(encoder, stdin=subprocess.PIPE) as writer:
+        for frame in compose(frames, report, words, cfg):
+            writer.stdin.write(frame.tobytes())
     if writer.returncode:
         raise ValueError(f"FFmpeg no pudo exportar {cfg['output']} (código {writer.returncode}).")
+
+
+def _protect_sources(cfg_path, cfg, outputs):
+    sources = [cfg_path, cfg["input"], cfg.get("words"), cfg.get("music")]
+    sources.extend(entry["path"] for entry in cfg.get("b_roll", []))
+    for source in filter(None, sources):
+        original = Path(source)
+        for output in outputs:
+            if output.resolve() == original.resolve() or (output.exists() and original.exists() and output.samefile(original)):
+                raise ValueError(f"La salida {output} reemplazaría un original. Elegí otro nombre para output.")
 
 
 def main(cfg_path):
@@ -124,11 +149,13 @@ def main(cfg_path):
     width, height = FRAME_SIZES[orientation]
     cfg = {**DEFAULTS, **(LANDSCAPE_LAYOUT if orientation == "horizontal" else {}), **config}
     output = Path(cfg["output"])
-    if output.resolve() == Path(cfg["input"]).resolve():
-        raise ValueError("El archivo de salida no puede ser el original: usá un nombre nuevo (ej. reel_v1.mp4).")
+    words_path = output.with_suffix(".words.json")
+    report_path = output.with_suffix(".editorial.json")
     duration = ff.duration(cfg["input"])
     if duration <= 0:
         raise ValueError(f"No se pudo leer la duración de {cfg['input']}. Revisá input.")
+    b_roll.validate(cfg.get("b_roll", []), duration, FPS)
+    _protect_sources(cfg_path, cfg, (output, words_path, report_path))
     with console.spinner("Leyendo los tiempos y eligiendo los acentos"):
         words = load_words(cfg, duration)
         events = build_plan(words, duration, cfg)
@@ -146,9 +173,7 @@ def main(cfg_path):
             _render(cfg, report, words, audio_path)
         console.status("ok", "Video exportado")
     console.step(4, 4, "Informe de edición")
-    words_path = output.with_suffix(".words.json")
     words_path.write_text(json.dumps(words, ensure_ascii=False, indent=1), encoding="utf-8")
-    report_path = output.with_suffix(".editorial.json")
     with console.spinner("Verificando imagen, sonido y sincronización"):
         report["issues"] = review(cfg["output"], report, words)
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")

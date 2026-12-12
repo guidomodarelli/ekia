@@ -150,13 +150,19 @@ def _zoom(image, event, seconds):
     return image.resize(image.size, Image.Resampling.BICUBIC, box=box), min(width, height) * inset
 
 
+def graphic_center_y(size, cfg):
+    """Los símbolos se montan arriba del subtítulo sin pisar el espacio del apoyo."""
+    width, height = size
+    return cfg["sub_y"] - round(height * (0.16 if width > height else 0.10))
+
+
 def _overlay(event, words, cfg, size):
     width, height = size
     layer = event["layer"]
     is_hook = layer == "hook"
     center_y = cfg["hook_y"] if is_hook else cfg["sub_y"]
     if layer == "graphic":
-        center_y -= round(height * 0.16 if width > height else height * 0.10)
+        center_y = graphic_center_y(size, cfg)
     left, top, right, bottom = safe_bounds(width, height, center_y + cfg["hook_size"] * len(cfg.get("hook") or []))
     max_width = int(right - left)
     bottom -= UNDERLINE_GAP + UNDERLINE_HEIGHT
@@ -216,7 +222,8 @@ def _underline(frame, box, event, seconds, color):
         )
 
 
-def _visual_events(report, words, cfg):
+def visual_events(report, words, cfg):
+    """Eventos visibles en orden de reproducción para reservar el espacio y dibujar las capas."""
     events = [event for event in report["events"] if event["layer"] != "sfx"]
     if cfg.get("hook") and words:
         sentence_end = next((word["end"] for word in words if word["word"].endswith((".", "?", "!", "…"))),
@@ -229,7 +236,7 @@ def _visual_events(report, words, cfg):
 def compose(frames, report, words, cfg):
     """Combinar eventos ordenados sobre los cuadros RGB y registrar su extensión en píxeles."""
     report["camera_motion"] = False
-    pending = iter(_visual_events(report, words, cfg))
+    pending = iter(visual_events(report, words, cfg))
     upcoming = next(pending, None)
     active = []
     focus = anchor = mark = None
