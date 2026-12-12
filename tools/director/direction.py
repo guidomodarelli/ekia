@@ -99,7 +99,7 @@ def _story(model, lines, ends, observations, preferences, orientation):
     return {"hook": _title_lines(title), "summary": story["summary"], "emotion": preferences.get("emotion", story["emotion"])}
 
 
-def direct(model, words, duration, *, observations, catalog, preferences, orientation, progress=None):
+def direct(model, words, duration, *, observations, catalog, preferences, orientation, progress=None, profile_topics=None):
     """Return a grounded opening, narrative tone, render cues and independently checked inserts."""
     validate_words(words, duration)
     validate_options(preferences)
@@ -123,5 +123,5 @@ def direct(model, words, duration, *, observations, catalog, preferences, orient
         if progress:
             progress("Seleccionando y verificando los planos de apoyo")
         inserts = illustrations(model, words, groups, duration, authorized, observations.get("visual", {}),
-                                 decisions, progress, orientation, preferences.get("purpose"))
+                                 decisions, progress, orientation, preferences.get("purpose"), profile_topics)
     return {**story, "cues": cues, "inserts": inserts, "decisions": decisions}
