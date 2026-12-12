@@ -75,7 +75,7 @@ def edit(options, console):
             for warning in draft.context["warnings"]:
                 if warning not in context["warnings"]:
                     console.status("warn", warning)
-            console.status("ok", f"{len(draft.words)} palabras y {len(draft.direction['inserts'])} apoyos")
+            console.status("ok", f"Palabras ({len(draft.words)}) · Planos de apoyo ({len(draft.direction['inserts'])})")
         if stop_before_render:
             console.summary("ok", "Borrador listo", [str(project.draft),
                             f'Para terminar, usá auto_edit.py finish "{project.draft}" --workspace "{options.workspace}"'])
