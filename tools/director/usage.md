@@ -56,6 +56,8 @@ Abrí `draft.json` y modificá solamente lo que te interese.
 - `cues` usa `word_index` contando desde cero. Cada marca puede ser `focus`, `warning`, `action`, `result` o `rest`. La [guía de edición](../editorial/plan.md) detalla intensidad y separación.
 - `inserts` admite solo un `id` permitido por `catalog.json`, sus tiempos de inicio y fin en segundos (`start`, `end`) y el motivo opcional en `reason`. Se exige orden y se rechazan solapes y rutas ajenas al catálogo.
 
+Para seguir el mismo objeto a través de varios planos, el motor recibe la familia de cada recurso desde el catálogo autorizado. Si un recurso no tiene familia, se usa su propio identificador. Las correcciones de continuidad conservan esa asociación. El borrador rechaza el campo `family` en `inserts`.
+
 Conservá la carpeta entera junto a la salida. `finish` mantiene el corte, el gancho y el pedido de esta pieza. Por ejemplo, `--brief "solo voz"` sigue evitando una base musical nueva. Si elegiste una pista con `--music`, se conserva una copia local. Para cambiar esa decisión al terminar, usá `finish` con `--music` o `--no-music`. Si preparaste el borrador con `--workspace`, pasá la misma opción al terminar.
 
 La versión guarda en `assets/` sus propios apoyos y el índice visual. Podés mover los originales después de preparar el borrador. Al terminar se comprueban el perfil, el índice y las copias de los recursos sin pedir nuevas descripciones. Para elegir otra carpeta de apoyos, creá una nueva versión. El video vuelve a pasar por todos los controles antes de la entrega.

@@ -190,3 +190,50 @@ def test_resume_checks_the_copied_music_before_it_can_be_announced(tmp_path, sou
     resumed.music.write_bytes(b"")
     with pytest.raises(ValueError, match="pista"):
         read_draft(tmp_path, project.draft)
+
+
+def test_only_the_approved_catalog_supplies_families_to_the_renderer(tmp_path, source):
+    from copy import deepcopy
+    from director.delivery import invoke, prepare_job
+    project, clip, assets = source
+    plan_draft(ModelPeer(), project, clip, context_for(tmp_path, orientation="horizontal"), "horizontal", assets=assets)
+    draft = read_draft(tmp_path, project.draft)
+    original = json.loads(project.draft.read_text(encoding="utf-8"))
+    catalog = deepcopy(draft.context["catalog"])
+    job = prepare_job(draft, project.work, {"path": None})
+    assert job["inserts"] == [{**original["inserts"][0], "family": "project_hoja"}], (
+        "ERROR: el motor perdió la familia de la ilustración. POR QUÉ: las imágenes del mismo objeto se animarían sueltas. "
+        "CÓMO: resolvé cada familia por id desde el catálogo en tools/director/delivery.py.")
+    assert draft.direction["inserts"] == original["inserts"] and draft.context["catalog"] == catalog, (
+        "ERROR: preparar el render modificó datos ya validados. POR QUÉ: cambiaría el borrador en futuras revisiones. "
+        "CÓMO: agregá family solo en la copia de los apoyos enviada al motor en tools/director/delivery.py.")
+    candidate = project.work / "candidate.mp4"
+    issues = invoke({**job, "output": str(candidate)}, "ekia", tmp_path)
+    assert candidate.is_file() and not any(issue["severity"] == "error" for issue in issues), (
+        f"ERROR: se rechazó el apoyo en el motor público ({issues}). POR QUÉ: debe funcionar con ambos motores. "
+        "CÓMO: mantené el contrato de b_roll de tools/reel.py al completar los inserts en tools/director/delivery.py.")
+    original["inserts"][0]["family"] = "otra"
+    project.draft.write_text(json.dumps(original))
+    with pytest.raises(ValueError, match="inserts"):
+        read_draft(tmp_path, project.draft)
+
+
+def test_families_follow_identifiers_even_in_a_different_shot_order(tmp_path, source):
+    from director.delivery import prepare_job
+    project, clip, assets = source
+    draft = plan_draft(ModelPeer(), project, clip, context_for(tmp_path, orientation="horizontal"), "horizontal")
+    draft.context["catalog"] = [{"id": "single", "kind": "image", "description": "Logo"},
+                                {"id": "open", "family": "door", "kind": "image", "description": "Puerta abierta"},
+                                {"id": "closed", "family": "door", "kind": "image", "description": "Puerta cerrada"}]
+    draft.context["files"] = {entry["id"]: str(assets / "ejemplo.png") for entry in draft.context["catalog"]}
+    draft.direction["inserts"] = [{"id": "closed", "start": 0.0, "end": 0.5},
+                                   {"id": "open", "start": 0.5, "end": 1.0},
+                                   {"id": "single", "start": 1.0, "end": 1.5}]
+    job = prepare_job(draft, project.work, {"path": None})
+    assert [item.get("family") for item in job["inserts"]] == ["door", "door", "single"], (
+        "ERROR: las familias cambiaron de orden o falta la del recurso independiente. POR QUÉ: se agruparían planos ajenos. "
+        "CÓMO: usá el id como familia si el recurso no tiene una en tools/director/delivery.py.")
+    assert [(item["start"], item["end"]) for item in job["inserts"]] == [
+        (shot["start"], shot["end"]) for shot in job["b_roll"]], (
+        "ERROR: los planos y sus recursos no coinciden. POR QUÉ: el adaptador necesita los mismos tiempos en ambas listas. "
+        "CÓMO: respetá el orden del borrador al construir el trabajo en tools/director/delivery.py.")
