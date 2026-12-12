@@ -1,0 +1,20 @@
+# Revisión y corrección de una edición autónoma
+
+El director revisa el MP4 de cada intento antes de entregar una versión. Primero usa los controles del [motor de video](../editorial/quality.md) o de la carpeta de trabajo. Después `inspection.inspect_render` vuelve a observar los cuadros y compara la mezcla con la voz original. El informe distingue errores que impiden la entrega y avisos para una revisión opcional.
+
+## Qué se comprueba
+
+- **Imagen.** El [modelo local](runtime.md) recibe una [hoja de doce cuadros](perception.md) del archivo final. Mira contraste, elementos superpuestos y continuidad sin recibir el guion, las rutas del proyecto ni las propuestas de montaje. Cuando señala superposición en un cuadro, se contrastan las cajas del mismo instante. Esto evita confundir una palabra del título y un subtítulo dibujados en zonas distintas. Una impresión del modelo solo genera un aviso. El muestreo puede perder gestos breves entre cuadros.
+- **Subtítulos kinéticos.** En las versiones del motor automático se compara cada palabra de la transcripción de presentación con la tinta del `.layout.json` que coincide con el tiempo de voz. Cada dibujo sirve para una sola aparición. Se excluye el primer bloque reservado al título y se toleran las diferencias de mayúsculas y puntuación del estilo. Una omisión bloquea la entrega. Menos de 0,2 s de tinta desde el cuadro de inicio produce un aviso. La tinta registrada puede incluir cuadros en movimiento.
+- **Material de apoyo.** Si entre dos apoyos se ve la cámara por menos de ocho cuadros a 25 fps, se marca la unión. Un regreso deliberado a cámara puede durar más para que se entienda el gesto.
+- **Voz.** `voice_match.compare_speech` lee la primera pista del corte y la del MP4 en mono a 16 kHz, sincronizadas por sus marcas de tiempo. Compara la forma de onda de cada palabra tras quitar el valor medio, por lo que una ganancia constante no cambia la coincidencia. Si un tramo audible del origen (desde −65 dBFS) queda por debajo de −75 dBFS, se informa qué palabra se perdió mediante su instante de inicio. Se reporta también si la correlación normalizada absoluta cae por debajo de 0,707 durante al menos 0,4 s y el 30 % del tiempo de palabras audibles. En esa zona de correlación la señal alineada explica menos de la mitad de la energía medida. El origen puede estar en la mezcla o en la sincronía. Este control no separa instrumentos ni mide la comprensión del diálogo. Si el montaje carece de palabras, se siguen haciendo los controles de exportación, música y efectos aplicables.
+
+Los umbrales son decisiones de revisión del kit. Las pruebas de voz incluyen la misma pista con un segundo sonido débil y uno dominante, un silencio que borra una palabra breve y una pista ausente. En las pruebas de lectura se verifica que detectar parte del texto antes de su voz no alcance para aprobarlo.
+
+## Cómo se corrige
+
+`repair_job` trabaja sobre una copia y deja intactas las fuentes, los tiempos del diálogo y los ajustes aprendidos. Un error de contraste del motor público puede pedir una caja de respaldo, uno de tamaño recupera un tamaño legible y un conflicto de posición retira las posiciones superpuestas para usar las del formato. Si la mezcla pierde la voz o el nivel musical supera el límite, la música añadida baja 6 dB sin pasar el mínimo del perfil. Un retorno fugaz a cámara se puede cerrar sosteniendo una imagen fija hasta el plano siguiente. Se actualizan juntos los tiempos del plan y los del compositor. Los videos de apoyo conservan su duración.
+
+Cada cambio requiere un nuevo render y otra revisión del MP4. Si no hay un cambio aplicable se devuelve `None`. El coordinador limita los intentos y conserva los hallazgos. Un error persistente impide publicar la versión. Nunca se elimina una palabra de la transcripción para ocultar un problema de cobertura.
+
+Desde `tools/` ejecutá `../python/bin/python -m pytest -n 0 tests/test_director_inspection.py` con el Python del kit. Los medios se crean en carpetas temporales y las respuestas de prueba pasan la misma validación estructurada que las respuestas del modelo.
