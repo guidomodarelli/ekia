@@ -171,6 +171,7 @@ def deliver(model, draft, workspace, console, total):
     warnings.extend(item["reason"] for item in draft.cuts if item.get("warning"))
     path = str(project.output.with_suffix(REPORT_SUFFIX))
     warnings = list(dict.fromkeys(warnings))
-    note = [f"{len(warnings)} avisos en el informe."] if warnings else []
+    label = "aviso" if len(warnings) == 1 else "avisos"
+    note = [f"{len(warnings)} {label} en el informe."] if warnings else []
     console.summary("warn" if warnings else "ok", "Edición lista", [str(project.output), path, *note])
     return {"video": str(project.output), "report": path, "warnings": warnings}

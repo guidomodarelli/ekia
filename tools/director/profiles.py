@@ -5,7 +5,7 @@ import re
 from editorial.plan import ACCENT_GAPS
 from editorial.visual import DEFAULTS, MIN_FONT_SIZE
 
-from .profile_data import (DEFAULT_STYLE, GRAPHICS, KINETIC, identifier, learned_path, learned_state,
+from .profile_data import (AUTO_GRAPHICS, DEFAULT_STYLE, GRAPHICS, KINETIC, identifier, learned_path, learned_state,
                            local_path, read_record, validate_preferences)
 from .profile_catalog import load_catalog
 
@@ -52,11 +52,11 @@ def load_profile(workspace, profile=None, style=None, *, orientation="vertical",
         engine = DEFAULT_STYLE
     history = read_record(learned_path(root, profile, style)).get("history", []) if profile else []
     learned, _ = learned_state(history)
-    preferred = learned.pop("graphics", person.get("graphics", defaults.get("graphics", "2d")))
+    preferred = learned.pop("graphics", person.get("graphics", defaults.get("graphics", AUTO_GRAPHICS)))
     if graphics is None:
         graphics = preferred
     if graphics not in GRAPHICS:
-        raise ValueError("Elegí 2d o 3d en graphics.")
+        raise ValueError("Elegí auto, 2d o 3d en graphics.")
     settings = {}
     for record in (defaults, person):
         update = record.get("preferences", {})

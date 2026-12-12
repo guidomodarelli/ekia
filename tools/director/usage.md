@@ -26,7 +26,7 @@ La salida habitual es `3 Editados/<nombre de la primera toma>/reel_v1.mp4`. Si e
 |---|---|
 | `--profile ana` | Elegir la ficha y su catálogo. |
 | `--style ekia` o `--style kinetic` | Pedir un estilo concreto. El kinético requiere un vertical con voz y rostro visible. Si era una preferencia implícita y el plano resulta incompatible, se informa y se usa el motor base. Un estilo exigido expresamente se respeta o se explica por qué no se puede aplicar. |
-| `--graphics 2d` o `--graphics 3d` | Determinar qué ilustraciones están habilitadas. En 3D se priorizan las [plantillas disponibles](scenes.md) al coincidir con imágenes del catálogo. La selección depende del relato. |
+| `--graphics auto`, `2d` o `3d` | Elegir cómo se ofrecen las [plantillas 3D](scenes.md) para esta edición. Sin una preferencia se usa `auto`. |
 | `--assets "fotos y clips"` | Sumar [apoyos visuales de esta edición](library.md). EKIA describe los archivos localmente y elige cuándo usarlos. |
 | `--format vertical` o `--format horizontal` | Cambiar el formato inferido de la primera toma. |
 | `--brief "Explicar el primer paso"` | Dar contexto para esta edición sin modificar las preferencias. |
@@ -38,7 +38,11 @@ La salida habitual es `3 Editados/<nombre de la primera toma>/reel_v1.mp4`. Si e
 
 Con `--assets` indicá una carpeta con 1 a 64 fotos o videos que tengas autorización para usar. Basta con los archivos del primer nivel. Las subcarpetas se omiten y los enlaces se rechazan. El programa reserva espacio en la versión privada para las copias completas con sus metadatos. Esos recursos quedan disponibles solo en esa edición.
 
-El catálogo admite hasta 64 recursos en total. Primero entran los del proyecto, después las plantillas 3D habilitadas y al final los del perfil. Ese mismo orden resuelve identificadores repetidos. Si se alcanza el límite y quedan recursos afuera, el programa lo avisa. El director puede conservar el plano original cuando los apoyos disponibles no ayudan a entender la frase.
+El catálogo admite hasta 64 recursos. Los archivos de este proyecto tienen prioridad. Si una ilustración no aclara la frase, el director puede dejar la toma original.
+
+- En `auto`, primero entran los recursos del proyecto y del perfil. Si hay diálogo y lugar para plantillas, se renderiza un cuadro de prueba local, sin descargar componentes. Cuando la prueba funciona, el director puede elegir también animaciones 3D según la frase. Si falla, avisa y sigue con los recursos autorizados.
+- En `2d`, se usan únicamente los archivos del proyecto y del perfil. No se abre el navegador para probar el motor 3D.
+- En `3d`, las plantillas tienen prioridad sobre el perfil, incluso si una imagen personal comparte identificador. Un fallo al generar una animación elegida se informa y detiene la entrega en cualquier modo.
 
 ## Participar antes del render
 
@@ -60,7 +64,7 @@ Para seguir el mismo objeto a través de varios planos, el motor recibe la famil
 
 Conservá la carpeta entera junto a la salida. `finish` mantiene el corte, el gancho y el pedido de esta pieza. Por ejemplo, `--brief "solo voz"` sigue evitando una base musical nueva. Si elegiste una pista con `--music`, se conserva una copia local. Para cambiar esa decisión al terminar, usá `finish` con `--music` o `--no-music`. Si preparaste el borrador con `--workspace`, pasá la misma opción al terminar.
 
-La versión guarda en `assets/` sus propios apoyos y el índice visual. Podés mover los originales después de preparar el borrador. Al terminar se comprueban el perfil, el índice y las copias de los recursos sin pedir nuevas descripciones. Para elegir otra carpeta de apoyos, creá una nueva versión. El video vuelve a pasar por todos los controles antes de la entrega.
+La versión guarda en `assets/` sus propios apoyos y el índice visual. Podés mover los originales después de preparar el borrador. Al terminar se comprueban el perfil, el índice y las copias de los recursos sin pedir nuevas descripciones. La sesión recuerda los identificadores y tipos habilitados al preparar el borrador. Si se retira una imagen elegida, la edición se detiene aunque exista una plantilla con el mismo nombre. Se renderizan solo las plantillas elegidas, sin repetir la prueba de disponibilidad. Para elegir otra carpeta de apoyos, creá una nueva versión. El video vuelve a pasar por todos los controles antes de la entrega.
 
 ## Aprender de una corrección
 

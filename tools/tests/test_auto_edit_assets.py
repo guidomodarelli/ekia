@@ -50,7 +50,7 @@ class ModelPeer:
         if "beat_0" in fields:
             return {"beat_0": "focus@0"}
         if "plano_0" in fields:
-            return {"plano_0": "1"}
+            return {"plano_0": "1" if "1" in fields["plano_0"]["enum"] else "camera"}
         if "match" in fields:
             return {"match": "yes"}
         if "compatible" in fields:
@@ -62,6 +62,10 @@ class ModelPeer:
 
 @pytest.fixture
 def source(tmp_path):
+    # Test private assets independently of the optional browser on this machine.
+    style = tmp_path / "styles" / "ekia"
+    style.mkdir(parents=True)
+    (style / "director.json").write_text('{"graphics":"2d"}')
     project = reserve(tmp_path, tmp_path / "entrada.mp4")
     video = project.work / "picture.mp4"
     subprocess.run([ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "color=s=128x72:r=25:d=2",
@@ -156,7 +160,7 @@ def test_project_assets_take_priority_and_reserve_their_ids_when_profile_is_full
     (folder / "director.json").write_text(json.dumps({
         "owner": "ana", "catalog": [{"kind": "image", "path": "icono.png", "id": name, "description": name}
                                      for name in ids]}))
-    context = context_for(tmp_path, "ana", orientation="horizontal")
+    context = context_for(tmp_path, "ana", orientation="horizontal", graphics="auto")
     draft = plan_draft(ModelPeer(), project, clip, context, "horizontal", assets=assets)
     resumed = read_draft(tmp_path, project.draft)
     for version in (draft, resumed):

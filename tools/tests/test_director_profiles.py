@@ -13,7 +13,7 @@ def save(path, data):
 def test_guest_ignores_other_people_and_uses_neutral_direction(tmp_path):
     save(tmp_path / "profiles" / "lara.director.json", {"style": "kinetic", "graphics": "3d"})
     context = load_profile(tmp_path)
-    assert (context.get("style"), context.get("engine"), context.get("graphics")) == ("ekia", "ekia", "2d"), (
+    assert (context.get("style"), context.get("engine"), context.get("graphics")) == ("ekia", "ekia", "auto"), (
         "ERROR: la edición sin persona carece de un estilo neutro. POR QUÉ: puede heredar la estética de un cliente. "
         "CÓMO: revisá la selección predeterminada en tools/director/profiles.py.")
     assert not any(context[key] for key in ("profile", "catalog", "files", "music", "captions", "preferences")), (
@@ -53,7 +53,7 @@ def test_horizontal_uses_supported_engine_and_explains_the_change(tmp_path):
 
 def test_new_person_starts_without_other_peoples_data(tmp_path):
     profile = load_profile(tmp_path, "new")
-    assert profile["profile"] == "new" and profile["warnings"] and not profile["catalog"], (
+    assert profile["profile"] == "new" and profile["graphics"] == "auto" and profile["warnings"] and not profile["catalog"], (
         "ERROR: una persona nueva no recibe su identidad y aviso. POR QUÉ: se podría aprender para otra persona. "
         "CÓMO: revisá el perfil sin ficha en tools/director/profiles.py.")
 

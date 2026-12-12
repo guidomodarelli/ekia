@@ -94,3 +94,10 @@ def test_malformed_metric_does_not_leak_input_or_change_preferences(tmp_path):
     assert not (tmp_path / "profiles").exists() and "private draft" not in result.stderr and not result.stdout, (
         "ERROR: se registró una comparación inválida. POR QUÉ: puede cambiar futuras ediciones. "
         "CÓMO: validá los datos antes de aprender en tools/auto_edit.py.")
+
+
+def test_project_can_request_automatic_graphics_before_opening_a_model(tmp_path):
+    result = execute(tmp_path / "missing.mp4", "--workspace", tmp_path, "--graphics", "auto")
+    assert result.returncode == 1 and "missing.mp4" in result.stderr, (
+        "ERROR: no se aceptó --graphics auto. POR QUÉ: la pieza puede requerir otra selección que la del perfil. "
+        "CÓMO: habilitá el modo automático en tools/auto_edit.py.")
