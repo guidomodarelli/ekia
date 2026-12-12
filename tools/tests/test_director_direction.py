@@ -559,6 +559,8 @@ def test_an_opaque_return_is_decided_using_the_descriptions_of_all_states():
                 return {"match": "yes"}
             if "compatible" in fields:
                 return {"compatible": "sí"}
+            if "option" in fields:
+                return {"option": "1" if "Vagón vacío." in prompt else "2"}
             if "return_to" in fields:
                 known = all(item["description"] in prompt for item in catalog)
                 return {"return_to": "2" if known else "camera"}
@@ -1016,3 +1018,87 @@ def test_a_later_opportunity_does_not_release_its_target_or_free_space_at_the_st
                   preferences={}, orientation="vertical")
     check([entry["id"] for entry in plan["inserts"]] == ["start", "ready"],
           "Se anticipó un beneficio posterior o se mostró un objeto que solo podría llegar.")
+
+
+def test_project_choices_do_not_compete_with_style_assets_or_take_unrelated_shots():
+    words = transcript("Pedí un taxi. Compré una pera. Sentí alivio.")
+    uploaded = "project_2_aabbccddeeff"
+    catalog = [asset(uploaded, "Coche de alquiler.", "project_car", "video", duration=2),
+               asset("fruit", "Pera madura.", "fruit"), asset("car", "Auto de juguete.", "transport")]
+
+    class DistinctPools:
+        def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+            fields = schema["properties"]
+            if "summary" in fields:
+                return story()
+            if "beat_0" in fields:
+                return beats((2, "focus"), (5, "action"), (7, "rest"))
+            if "compatible" in fields:
+                return {"compatible": "sí"}
+            if "clase" in fields:
+                return {"clase": "literal"}
+            if "plano_1" in fields:
+                options = fields["plano_1"]["enum"]
+                if "1" in options and len(options) == 2:
+                    return shots("1", "camera", "camera")
+                if "fruit" in options and len(options) == 3:
+                    return {name: {"plano_0": "car", "plano_1": "fruit", "plano_2": "camera"}[name]
+                            for name in fields}
+            return {name: "camera" for name in fields}
+
+    result = direct(DistinctPools(), words, 4, observations={}, catalog=catalog, orientation="vertical", preferences={})
+    check([(item["id"], item["start"]) for item in result["inserts"]] == [(uploaded, 0), ("fruit", 1.5)],
+          "La biblioteca del estilo desplazó una toma propia o quedó bloqueada donde sí correspondía.")
+
+
+def test_a_closer_visual_can_win_among_uploads_with_a_common_subject():
+    words = transcript("Pinté tres flores.")
+    identifiers = ["project_1_1a2b3c4d5e6f", "project_2_7e8f9a0b1c2d"]
+    catalog = [asset(identifiers[0], "Flores en una taza de porcelana.", "project_flower"),
+               asset(identifiers[1], "Cuadro con flores pintadas.", "project_flower")]
+
+    class SameSubject:
+        def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+            fields = schema["properties"]
+            if "summary" in fields:
+                return story()
+            if "beat_0" in fields:
+                return beats((2, "focus"))
+            if "plano_0" in fields:
+                return shots("1")
+            if "option" in fields:
+                alternatives = (item["description"] for item in catalog)
+                return {"option": "2" if all(text in prompt for text in alternatives) else "camera"}
+            return {"match": "yes"}
+
+    result = direct(SameSubject(), words, 1.5, observations={}, catalog=catalog, orientation="vertical", preferences={})
+    check([item["id"] for item in result["inserts"]] == [identifiers[1]],
+          "Una palabra compartida dejó en pantalla un objeto ajeno al mensaje.")
+
+
+def test_style_selection_keeps_the_story_when_a_project_resource_won_an_earlier_line():
+    words = transcript("Viajé en ferry. Lo vi partir.")
+    catalog = [asset("project_1_12ba98673456", "Ferry en el muelle.", "project_ferry"),
+               asset("departure", "Embarcación que parte.", "ship")]
+
+    class ReferencePeer:
+        def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+            fields = schema["properties"]
+            if "summary" in fields:
+                return story()
+            if "beat_0" in fields:
+                return beats((2, "focus"), (5, "rest"))
+            if "match" in fields:
+                return {"match": "yes"}
+            if "compatible" in fields:
+                return {"compatible": "sí"}
+            if "plano_0" in fields:
+                return shots("1", "camera")
+            if "plano_1" in fields:
+                return {"plano_1": "departure" if "Viajé en ferry." in prompt else "camera"}
+            return {"clase": "acción"}
+
+    result = direct(ReferencePeer(), words, 3, observations={}, catalog=catalog,
+                    orientation="horizontal", preferences={})
+    check([item["id"] for item in result["inserts"]] == ["project_1_12ba98673456", "departure"],
+          "Un pronombre quedó sin referente al elegir entre los recursos del estilo.")
