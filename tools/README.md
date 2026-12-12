@@ -22,7 +22,7 @@ Los comandos, subcomandos y flags están en inglés; cada uno tiene su ayuda en 
 | Para qué | Comando |
 |---|---|
 | Transcribir (Parakeet, tiempos por palabra, sin internet) | `$PY $H/transcribe.py "<video>" --output "<carpeta>"` → `.txt` y `.words.json` |
-| Reel con gancho y subtítulos palabra por palabra | `$PY $H/reel.py config.json` (el formato del config está arriba de `reel.py`). Si cortaste el crudo, no le pases la transcripción del crudo: transcribe el corte solo. Deja `<reel>.words.json` para Reloop |
+| [Editar video vertical u horizontal](editorial/README.md) con texto, cámara, gráficos, audio y planos de apoyo | `$PY $H/reel.py config.json`. Usá la transcripción del corte u omití `words` para transcribir. Revisá el MP4 y su `.editorial.json`. Conservá el `.words.json` para Reloop. |
 | Abrir Reloop en el navegador (lo compila antes: si falla, no lo prende y muestra el error) | `$PY $H/reloop.py open` (`start` lo prende sin abrir el navegador) |
 | Compilar Reloop después de editar `reloop/web` sin apagarlo (solo lo que cambió, el servidor al final) | `$PY $H/reloop.py build` |
 | Trabajar en la app de React de Reloop con recarga en vivo (Vite con HMR y el servidor de Reloop en el mismo proceso, en un puerto propio y con sus propios datos de prueba en `reloop/dev-data`; abre el navegador). Si Claude atento está instalado para el Reloop del kit, mientras el dev está prendido también lo escucha (el switch de la página del dev, guardado en `reloop/dev-data`) y lo prende si no estaba corriendo | `$PY $H/reloop.py dev` (corre `bun run dev --port <5173 o uno libre>` de `reloop/`; `--no-browser` para no abrirlo; Ctrl+C lo apaga y Claude atento deja de escucharlo) |
