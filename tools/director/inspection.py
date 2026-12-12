@@ -1,14 +1,16 @@
 """Inspect a finished edit before releasing any files."""
 from copy import deepcopy
-from itertools import combinations
+from itertools import combinations, groupby
 from pathlib import Path
 import json
 import math
 
 import ff
+from editorial.anchors import PHRASE_LIMIT
 from editorial.b_roll import STILL_IMAGES, frame_range
 from editorial.geometry import FPS
 from editorial.plan import MIN_GRAPHIC_SECONDS
+from editorial.quality import REPEATED_ACCENTS
 from editorial.visual import DEFAULTS
 from .learning import MUSIC_REFERENCE_DB
 from .voice_match import compare_speech
@@ -91,8 +93,18 @@ def _collision(video, layout, seconds):
 
 
 def _continuity(inserts, duration):
-    """Find brief returns to camera between two visual cutaways, measured on the video frame grid."""
+    """Check resource runs and the visible returns to camera between cutaways."""
     issues = []
+    # Compare the selected ids, not generated paths. Distinct states of one object have different ids.
+    for identifier, group in groupby(inserts, key=lambda shot: shot["id"]):
+        run = list(group)
+        for first, last in zip(run, run[REPEATED_ACCENTS - 1:]):
+            if last["start"] <= first["start"] + PHRASE_LIMIT:
+                issues.append(_finding("insert_repetition",
+                                       f"El apoyo «{identifier}» se repite desde los {first['start']:.2f} s",
+                                       f"aparece {REPEATED_ACCENTS} veces en {PHRASE_LIMIT:g} s o menos",
+                                       "revisá si conviene alternar los recursos en inserts de draft.json", "warning"))
+                break
     for index, (current, following) in enumerate(zip(inserts, inserts[1:])):
         start, end = frame_range(current["end"], following["start"], duration, FPS)
         if 0 < end - start < MIN_GRAPHIC_SECONDS * FPS:
