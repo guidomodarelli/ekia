@@ -6,6 +6,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 import ff
 from .geometry import safe_bounds
+from .plan import render_preferences
 
 BLACK, WHITE = (0, 0, 0), (255, 255, 255)
 MAX_ZOOM = 0.13
@@ -224,7 +225,11 @@ def _underline(frame, box, event, seconds, color):
 
 def visual_events(report, words, cfg):
     """Eventos visibles en orden de reproducción para reservar el espacio y dibujar las capas."""
-    events = [event for event in report["events"] if event["layer"] != "sfx"]
+    # Apply the camera preference only to the visual projection of the plan.
+    # The source events remain available unchanged to audio and other styles.
+    zoom = render_preferences(cfg).get("zoom", 1)
+    events = [{**event, "strength": event["strength"] * zoom} if event["layer"] == "camera" else event
+              for event in report["events"] if event["layer"] != "sfx"]
     if cfg.get("hook") and words:
         sentence_end = next((word["end"] for word in words if word["word"].endswith((".", "?", "!", "…"))),
                             words[-1]["end"])
