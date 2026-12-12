@@ -380,7 +380,7 @@ def test_progress_covers_each_expensive_stage_of_semantic_inference():
     check(len(set(progress)) >= 4, "La selección de apoyos y su revisión dejan minutos sin progreso visible.")
 
 
-@pytest.mark.parametrize("phrase", ["Y.", "Pero.", "Cuando.", "Comentá HORAS.", "Seguime para más."])
+@pytest.mark.parametrize("phrase", ["Y.", "Pero.", "Cuando.", "Comentá INFO.", "Seguime para más."])
 def test_a_generated_hook_cannot_be_a_connector_or_a_request_for_interaction(phrase):
     with pytest.raises(RuntimeError, match="título"):
         plan_for([], story(phrase), observations={"visual": {"summary": "Una puerta"}})
@@ -789,3 +789,52 @@ def test_an_explicit_question_never_reverses_a_rejected_proposal():
                       {"clase": "contradicción"}, {"compatible": "sí"},
                       catalog=[asset("car", "Auto vendido", "car")])
     check(not result["inserts"], "Se recuperó una imagen contradictoria por una palabra de la pregunta.")
+
+
+def choose_opening(sentence):
+    words = transcript(sentence, 0.42)
+
+    class LateOpening:
+        """Choose the last offered quote, simulating bias towards the ending."""
+
+        def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+            fields = schema["properties"]
+            if "summary" in fields:
+                options = fields["hook"].get("enum")
+                return story(options[-1] if options else "Una decisión difícil")
+            return {key: next(choice for choice in options["enum"] if choice.startswith("focus@"))
+                    for key, options in fields.items()}
+
+    plan = direct(LateOpening(), words, words[-1]["end"], observations={}, catalog=[], preferences={},
+                  orientation="vertical")
+    return " ".join(plan["hook"])
+
+
+@pytest.mark.parametrize(("opening", "expected"), [
+    ("En mis clases muchos se sorprenden cuando digo que no hace falta gastar.", "No hace falta gastar."),
+    ("Después de examinar todas las piezas del rompecabezas descubrí que faltaba una esquina.",
+     "Faltaba una esquina."),
+    ("After reviewing the contents of the box I realized that the seal was missing.",
+     "The seal was missing."),
+])
+def test_the_opening_can_quote_an_intact_statement_instead_of_a_later_object(opening, expected):
+    title = choose_opening(opening + " Dos minutos después encontré la solución.")
+    check(title == expected, "El título ignoró lo dicho al empezar o recortó una negación.")
+
+
+def test_a_short_opening_remains_a_candidate_before_the_later_explanation():
+    title = choose_opening("La llave no gira. Después de dar varias vueltas por la plaza volvimos a casa. Llegó el vecino.")
+    check(title == "La llave no gira.", "La apertura anticipó un personaje que todavía no había aparecido.")
+
+
+@pytest.mark.parametrize("incomplete", [
+    "Todavía están ahí y todos esperan cuando digo que no.",
+    "Hace demasiado tiempo que repito que no dije que la obra estaba terminada.",
+    "Sería un error creer que prometo resultados inmediatos.",
+    "Sigo esperando cada día mientras digo que por.",
+    "Después de escuchar el pedido digo que comentá INFO.",
+])
+def test_a_connector_promise_denied_statement_or_request_cannot_be_framed_as_a_fact(incomplete):
+    title = choose_opening(incomplete + " Cambió el escenario.")
+    check(title == "Una decisión difícil",
+          "Se ofreció un fragmento vacío, una afirmación sin respaldo o una frase ajena a la apertura.")
