@@ -29,7 +29,10 @@ def read_mix(destination):
         "CÓMO: revisá mix_audio en tools/editorial/audio.py."
     )
     with wave.open(str(destination), "rb") as audio:
-        assert (audio.getnchannels(), audio.getsampwidth(), audio.getframerate()) == (2, 2, RATE)
+        assert (audio.getnchannels(), audio.getsampwidth(), audio.getframerate()) == (2, 2, RATE), (
+            "ERROR: formato de mezcla incorrecto. POR QUÉ: la salida requiere PCM16 estéreo a 48 kHz. "
+            "CÓMO: revisá los parámetros WAV de mix_audio en tools/editorial/audio.py."
+        )
         return np.frombuffer(audio.readframes(audio.getnframes()), dtype="<i2").reshape(-1, 2) / 32768
 
 
@@ -52,13 +55,31 @@ def test_silent_video_synthesizes_only_inside_the_requested_intervals(tmp_path):
     events.append({**effect("push"), "layer": "camera"})
     report = mix_audio(str(source), events, 2, {}, str(destination))
     samples = read_mix(destination)
-    assert len(samples) == RATE * 2
+    assert len(samples) == RATE * 2, (
+        "ERROR: la mezcla no dura dos segundos. POR QUÉ: se perdería la sincronía con el video. "
+        "CÓMO: revisá el conteo de muestras de mix_audio en tools/editorial/audio.py."
+    )
     clips = samples[:, 0].reshape(4, -1)
-    assert all(rms(clip[:RATE // 5]) > 0.001 for clip in clips)
-    assert not clips[:, RATE // 5:].any()
-    assert len({clip.tobytes() for clip in clips}) == 4
-    assert not report["has_source_audio"] and report["sfx_count"] == 4
-    assert report["sfx_over_voice_db"] is None
+    assert all(rms(clip[:RATE // 5]) > 0.001 for clip in clips), (
+        "ERROR: falta sonido en una ventana de efecto. POR QUÉ: el acento visual quedaría sin señal audible. "
+        "CÓMO: revisá la síntesis y los tiempos de _effects en tools/editorial/audio.py."
+    )
+    assert not clips[:, RATE // 5:].any(), (
+        "ERROR: hay sonido fuera de los intervalos pedidos. POR QUÉ: el plan reservó silencio entre efectos. "
+        "CÓMO: revisá los límites de cada evento de _effects en tools/editorial/audio.py."
+    )
+    assert len({clip.tobytes() for clip in clips}) == 4, (
+        "ERROR: dos efectos generan la misma señal. POR QUÉ: se pierde la diferencia entre gestos. "
+        "CÓMO: revisá las formas de onda de _synthesize en tools/editorial/audio.py."
+    )
+    assert not report["has_source_audio"] and report["sfx_count"] == 4, (
+        "ERROR: pistas o cantidad de efectos incorrectas. POR QUÉ: la cámara no es una pista audible y el video original es mudo. "
+        "CÓMO: revisá la detección de pistas y el filtro de eventos de mix_audio en tools/editorial/audio.py."
+    )
+    assert report["sfx_over_voice_db"] is None, (
+        "ERROR: se informa un nivel relativo sin voz. POR QUÉ: la pista de referencia no existe. "
+        "CÓMO: revisá las ventanas activas de _write_mix en tools/editorial/audio.py."
+    )
     json.dumps(report, allow_nan=False)
 
 
@@ -67,8 +88,14 @@ def test_effect_strength_and_partial_last_window(tmp_path):
     destination = tmp_path / "mix.wav"
     mix_audio(source, [effect("pop", 0, 0.3), effect("pop", 0.5)], 0.735, {}, str(destination))
     samples = read_mix(destination)
-    assert len(samples) == round(0.735 * RATE)
-    assert 0 < rms(samples[:9600]) < rms(samples[24000:33600]) / 2
+    assert len(samples) == round(0.735 * RATE), (
+        "ERROR: el tramo final altera la duración de la mezcla. POR QUÉ: la última ventana parcial debe conservar las muestras restantes. "
+        "CÓMO: revisá la longitud final de _effects en tools/editorial/audio.py."
+    )
+    assert 0 < rms(samples[:9600]) < rms(samples[24000:33600]) / 2, (
+        "ERROR: el efecto suave se pierde o queda demasiado alto. POR QUÉ: la intensidad del plan debe cambiar el volumen. "
+        "CÓMO: revisá el uso de strength en _synthesize en tools/editorial/audio.py."
+    )
 
 
 def test_voice_keeps_dynamics_and_peak_headroom_with_stacked_effects(tmp_path):
@@ -80,11 +107,26 @@ def test_voice_keeps_dynamics_and_peak_headroom_with_stacked_effects(tmp_path):
         "ERROR: se perdió la voz o su dinámica. POR QUÉ: la locución debe quedar presente. "
         "CÓMO: revisá el compresor en tools/editorial/audio.py."
     )
-    assert report["has_source_audio"] and not report["has_music"]
-    assert -100 < report["sfx_over_voice_db"] <= -6
-    assert report["window_ms"] == 100
-    assert report["peak_dbfs"] <= -1
-    assert np.max(np.abs(samples)) < 0.9
+    assert report["has_source_audio"] and not report["has_music"], (
+        "ERROR: las pistas declaradas no corresponden a la toma. POR QUÉ: se mezcló voz sin música. "
+        "CÓMO: revisá la selección de entradas de mix_audio en tools/editorial/audio.py."
+    )
+    assert -100 < report["sfx_over_voice_db"] <= -6, (
+        "ERROR: los efectos acumulados se pierden o compiten con la voz. POR QUÉ: se necesita margen sobre la suma. "
+        "CÓMO: revisá la ganancia de efectos en _levels en tools/editorial/audio.py."
+    )
+    assert report["window_ms"] == 100, (
+        "ERROR: la ventana de medición difiere de 100 ms. POR QUÉ: cambia la referencia de las comparaciones de nivel. "
+        "CÓMO: revisá WINDOW_MS en tools/editorial/audio.py."
+    )
+    assert report["peak_dbfs"] <= -1, (
+        "ERROR: el pico informado supera −1 dBFS. POR QUÉ: la conversión a AAC necesita margen. "
+        "CÓMO: revisá el cálculo de peak_dbfs de _write_mix en tools/editorial/audio.py."
+    )
+    assert np.max(np.abs(samples)) < 0.9, (
+        "ERROR: las muestras alcanzan el 90 % de la escala o más. POR QUÉ: la mezcla tiene poco margen al codificar. "
+        "CÓMO: revisá el techo de pico aplicado en _levels en tools/editorial/audio.py."
+    )
     json.dumps(report, allow_nan=False)
 
 
@@ -100,9 +142,18 @@ def test_music_ducks_only_during_voice_and_releases(tmp_path):
         "ERROR: la música no acompaña la entrada y salida de la voz. POR QUÉ: puede taparla. "
         "CÓMO: revisá el ducking en tools/editorial/audio.py."
     )
-    assert report["has_music"]
-    assert -100 < report["music_over_voice_db"] <= -12
-    assert report["sfx_over_voice_db"] is None
+    assert report["has_music"], (
+        "ERROR: falta la música en el informe. POR QUÉ: quedaría sin control la pista de fondo. "
+        "CÓMO: revisá el registro de pistas de mix_audio en tools/editorial/audio.py."
+    )
+    assert -100 < report["music_over_voice_db"] <= -12, (
+        "ERROR: la música se pierde o compite con la voz. POR QUÉ: tiene que acompañar el diálogo sin taparlo. "
+        "CÓMO: revisá la atenuación de música en _levels en tools/editorial/audio.py."
+    )
+    assert report["sfx_over_voice_db"] is None, (
+        "ERROR: se informa un nivel de efectos sin haberlos pedido. POR QUÉ: la música quedaría registrada como efecto. "
+        "CÓMO: revisá la medición por pista de _write_mix en tools/editorial/audio.py."
+    )
 
 
 def test_missing_music_is_actionable(tmp_path):

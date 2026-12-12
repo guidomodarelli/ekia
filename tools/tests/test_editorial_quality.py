@@ -38,9 +38,12 @@ def edit():
 
 def expect(issues, code, severity="error"):
     findings = [item for item in issues if item["code"] == code and item["severity"] == severity]
-    assert findings, f"ERROR: falta {code}. POR QUÉ: el defecto pasa inadvertido. CÓMO: revisá editorial/quality.py."
+    assert findings, f"ERROR: falta {code}. POR QUÉ: el defecto pasa inadvertido. CÓMO: revisá review en tools/editorial/quality.py."
     for finding in findings:
-        assert all(label in finding["message"] for label in ("ERROR:", "POR QUÉ:", "CÓMO:"))
+        assert all(label in finding["message"] for label in ("ERROR:", "POR QUÉ:", "CÓMO:")), (
+            f"ERROR: diagnóstico incompleto para {code}. POR QUÉ: falta el motivo o la forma de corregirlo. "
+            "CÓMO: revisá el formato de add en tools/editorial/quality.py."
+        )
 
 
 @pytest.mark.parametrize("layer", ["text", "graphic", "camera", "sfx"])
@@ -117,8 +120,14 @@ def test_decoded_video_is_frozen_and_muted(edit, tmp_path):
     ], check=True)
     findings = review(output, report, words)
     expect(findings, "silent")
-    assert not any(issue["code"] == "loudness" for issue in findings)
-    assert report.get("export") == {"lufs": None, "true_peak_dbtp": None}
+    assert not any(issue["code"] == "loudness" for issue in findings), (
+        "ERROR: aviso de sonoridad ante silencio digital. POR QUÉ: no hay una medición integrada válida. "
+        "CÓMO: revisá la puerta de _measure_audio en tools/editorial/quality_export.py."
+    )
+    assert report.get("export") == {"lufs": None, "true_peak_dbtp": None}, (
+        "ERROR: se asignaron niveles al silencio digital. POR QUÉ: el informe debe distinguir silencio de un valor medido. "
+        "CÓMO: revisá el tratamiento de valores sin señal en tools/editorial/quality_export.py."
+    )
     expect(findings, "freeze", "warning")
 
 
@@ -130,7 +139,10 @@ def test_missing_word_does_not_leave_a_clean_report(video, edit):
 
 def test_no_false_alarms_with_normal_motion_and_sync(video, edit):
     report, words = edit
-    assert not review(video, report, words)
+    assert not review(video, report, words), (
+        "ERROR: se marca una edición válida. POR QUÉ: la sincronía y el movimiento cumplen el plan. "
+        "CÓMO: revisá los hallazgos de review en tools/editorial/quality.py."
+    )
 
 
 def test_graphic_can_follow_text_across_several_boxes(video, edit):
@@ -138,7 +150,10 @@ def test_graphic_can_follow_text_across_several_boxes(video, edit):
     graphic = report["boxes"][1]
     graphic.update(start=0.44, end=0.7)
     report["boxes"].append({**graphic, "start": 0.7, "end": 1.05})
-    assert not review(video, report, words)
+    assert not review(video, report, words), (
+        "ERROR: se rechaza un gráfico que sigue al texto. POR QUÉ: puede recorrer varias cajas en el mismo intervalo. "
+        "CÓMO: revisá los intervalos de _timeline en tools/editorial/quality.py."
+    )
 
 
 @pytest.mark.parametrize("value", [False, None])
@@ -154,9 +169,15 @@ def test_rejects_planned_zoom_without_render_evidence(video, edit, value):
 def test_export_records_loudness_and_peak_of_the_final_track(video, edit):
     report, words = edit
     review(video, report, words)
-    assert "export" in report, "ERROR: falta la medición final. POR QUÉ: AAC cambia la mezcla. CÓMO: medí el MP4."
-    assert -16.5 <= report["export"]["lufs"] <= -11.5
-    assert -18 < report["export"]["true_peak_dbtp"] < -10
+    assert "export" in report, "ERROR: falta la medición final. POR QUÉ: AAC cambia la mezcla. CÓMO: revisá _measure_audio en tools/editorial/quality_export.py."
+    assert -16.5 <= report["export"]["lufs"] <= -11.5, (
+        "ERROR: sonoridad fuera del margen de −14 ± 2,5 LUFS. POR QUÉ: el informe debe medir el AAC final. "
+        "CÓMO: revisá la lectura de sonoridad integrada en tools/editorial/quality_export.py."
+    )
+    assert -18 < report["export"]["true_peak_dbtp"] < -10, (
+        "ERROR: pico verdadero inesperado en la pista de prueba. POR QUÉ: una medida errónea ocultaría distorsión. "
+        "CÓMO: revisá la lectura del pico de ebur128 en tools/editorial/quality_export.py."
+    )
 
 
 @pytest.mark.parametrize("gain", ["-20dB", "6dB"])
@@ -167,7 +188,10 @@ def test_loudness_warning_applies_only_to_sources_with_audio(video, edit, tmp_pa
                     "-af", f"volume={gain}", "-c:a", "aac", output], check=True)
     expect(review(output, report, words), "loudness", "warning")
     report["audio"]["has_source_audio"] = False
-    assert not any(issue["code"] == "loudness" for issue in review(output, report, words))
+    assert not any(issue["code"] == "loudness" for issue in review(output, report, words)), (
+        "ERROR: se avisa por sonoridad sin audio de origen. POR QUÉ: el nivel de los efectos solos no representa la voz. "
+        "CÓMO: revisá el uso de has_source_audio en tools/editorial/quality_export.py."
+    )
 
 
 @pytest.mark.parametrize("track,limit", [("music", -15), ("sfx", -9)])
@@ -177,7 +201,7 @@ def test_mix_limit_accepts_float_noise_but_not_a_thousandth_of_a_db(video, edit,
     report["audio"][key] = math.nextafter(limit, math.inf)
     assert not review(video, report, words), (
         "ERROR: se rechaza el margen exacto. POR QUÉ: la medida RMS puede diferir un paso de coma flotante. "
-        "CÓMO: revisá la comparación de niveles en editorial/quality.py."
+        "CÓMO: revisá la comparación de niveles en tools/editorial/quality.py."
     )
     report["audio"][key] = limit + 0.001
     expect(review(video, report, words), track + "_level")

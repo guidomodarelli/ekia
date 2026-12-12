@@ -42,7 +42,10 @@ def _run(config, folder):
 def test_image_then_clip_then_original_with_same_voice(materials, tmp_path):
     output = tmp_path / "result.mp4"
     result = _run({**materials, "output": str(output)}, tmp_path)
-    assert result.returncode == 0, result.stderr
+    assert result.returncode == 0, (
+        "ERROR: falló la exportación con imagen y clip. POR QUÉ: no se puede verificar el montaje. "
+        f"CÓMO: revisá la decodificación en tools/reel.py. {result.stderr}"
+    )
     pixels = subprocess.check_output([
         ff.ffmpeg(), "-v", "error", "-i", str(output), "-vf", "scale=270:480",
         "-pix_fmt", "rgb24", "-f", "rawvideo", "-",
@@ -51,14 +54,26 @@ def test_image_then_clip_then_original_with_same_voice(materials, tmp_path):
     for index, color in [(4, 2), (5, 0), (19, 0), (20, 1), (31, 1), (32, 2)]:
         assert frames[index, 200, 130, color] > 200, (
             f"ERROR: plano incorrecto en cuadro {index}. POR QUÉ: se perdió el apoyo. "
-            "CÓMO: revisá los intervalos de b_roll en reel.py."
+            "CÓMO: revisá los intervalos de b_roll en tools/editorial/b_roll.py."
         )
     red = (frames[:, :, :, 0] > 180) & (frames[:, :, :, 1] < 70)
     y, x = np.where(red[10])
-    assert np.ptp(x) / np.ptp(y) == pytest.approx(2, abs=0.05)
-    assert x.min() >= 32 and x.max() <= 237
-    assert red[10].sum() > red[19].sum()
-    assert (frames[10, 330:360, :].min(axis=2) > 200).any()
+    assert np.ptp(x) / np.ptp(y) == pytest.approx(2, abs=0.05), (
+        "ERROR: la imagen perdió su proporción 2 a 1. POR QUÉ: el apoyo se deforma. "
+        "CÓMO: revisá el ajuste al lienzo en tools/editorial/b_roll.py."
+    )
+    assert x.min() >= 32 and x.max() <= 237, (
+        "ERROR: la imagen sale del margen lateral. POR QUÉ: la interfaz puede taparla. "
+        "CÓMO: reservá espacio para el zoom en tools/editorial/b_roll.py."
+    )
+    assert red[10].sum() > red[19].sum(), (
+        "ERROR: el apoyo quedó sin cambio de escala. POR QUÉ: se perdió el movimiento del plano. "
+        "CÓMO: aplicá la cámara al montaje en tools/editorial/visual.py."
+    )
+    assert (frames[10, 330:360, :].min(axis=2) > 200).any(), (
+        "ERROR: no se ve el subtítulo sobre el apoyo. POR QUÉ: se pierde lo dicho al mirar sin sonido. "
+        "CÓMO: componé el texto sobre la imagen en tools/editorial/visual.py."
+    )
     audio = subprocess.check_output([
         ff.ffmpeg(), "-v", "error", "-i", str(output), "-ac", "1", "-ar", "48000", "-f", "f32le", "-",
     ])
@@ -66,7 +81,10 @@ def test_image_then_clip_then_original_with_same_voice(materials, tmp_path):
     for start in [0.3, 0.9, 1.35]:
         position = round(start * 48000)
         dominant_hz = np.abs(np.fft.rfft(samples[position:position + 9600])).argmax() * 5
-        assert dominant_hz == 440
+        assert dominant_hz == 440, (
+            f"ERROR: la frecuencia dominante a los {start} s es {dominant_hz} Hz. POR QUÉ: se perdió el tono original de 440 Hz. "
+            "CÓMO: revisá la pista elegida en tools/reel.py."
+        )
 
 
 @pytest.mark.parametrize("problem", ["missing", "broken", "short", "overlap", "outside", "subframe"])
@@ -90,7 +108,7 @@ def test_invalid_b_roll_fails_before_writing(materials, tmp_path, problem):
     result = _run({**materials, "b_roll": [first, second], "output": str(output)}, tmp_path)
     assert result.returncode != 0 and "b_roll" in result.stderr and not output.exists(), (
         f"ERROR: se aceptó un apoyo inválido ({problem}). POR QUÉ: la ilustración se pierde. "
-        "CÓMO: revisá la validación de b_roll antes de la exportación."
+        "CÓMO: revisá validate en tools/editorial/b_roll.py."
     )
 
 
@@ -112,7 +130,7 @@ def test_no_input_can_be_overwritten(materials, tmp_path, resource):
     before = target.read_bytes()
     result = _run(config, tmp_path)
     assert result.returncode != 0 and "salida" in result.stderr and target.read_bytes() == before, (
-        "ERROR: se pisó un recurso. POR QUÉ: se perdió un original. CÓMO: separá salidas y entradas en reel.py."
+        "ERROR: se pisó un recurso. POR QUÉ: se perdió un original. CÓMO: separá salidas y entradas en tools/reel.py."
     )
 
 
@@ -125,5 +143,5 @@ def test_frame_boundary_is_not_delayed_by_float_roundoff(materials):
     colors = [image.getpixel((500, 800)) for image in replace_planes(frames, cfg, report, [], reel._decode)]
     assert colors == [(0, 0, 255)] * 7 + [(255, 0, 0)] * 7 + [(0, 0, 255)], (
         "ERROR: el apoyo corre un cuadro. POR QUÉ: la voz y el gesto pierden sincronía. "
-        "CÓMO: resolvé los límites de cuadro sin redondear 0.28 × 25 al cuadro 8."
+        "CÓMO: revisá el cálculo de cuadros en tools/editorial/b_roll.py para 0,28 s."
     )
