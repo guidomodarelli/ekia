@@ -50,7 +50,9 @@ class ModelPeer:
         if "beat_0" in fields:
             return {"beat_0": "focus@0"}
         if "plano_0" in fields:
-            return {"plano_0": next(name for name in fields["plano_0"]["enum"] if name.startswith("project_"))}
+            return {"plano_0": "1"}
+        if "compatible" in fields:
+            return {"compatible": "sí"}
         if "clase" in fields:
             return {"clase": "literal"}
         return {"summary": "Presentación", "hook": "0", "emotion": "neutral"}

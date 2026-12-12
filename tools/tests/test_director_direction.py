@@ -530,7 +530,7 @@ def test_final_invitation_cannot_replace_the_promised_material_with_unrelated_ar
     catalog = [asset("recipe", "Receta de cocina.", "recipe"),
                asset("receipt", "Factura de compra.", "receipt")]
     result = plan_for(words, story(), beats((2, "action"), (5, "focus")), shots("recipe", "receipt"),
-                      {"clase": "literal"}, {"clase": "literal"}, catalog=catalog)
+                      {"clase": "literal"}, {"compatible": "no"}, catalog=catalog)
     check([item["id"] for item in result["inserts"]] == ["recipe"],
           "Un recurso distinto del anunciado reemplazó el material del cierre sin evidencia.")
 
@@ -555,9 +555,9 @@ def test_an_opaque_return_is_decided_using_the_descriptions_of_all_states():
             if "beat_0" in fields:
                 return beats((1, "focus"), (3, "action"), (6, "rest"))
             if "plano_0" in fields:
-                return shots("project_7_c2", "project_5_a3", "camera")
-            if "clase" in fields:
-                return {"clase": "literal"}
+                return shots("1", "2", "camera")
+            if "compatible" in fields:
+                return {"compatible": "sí"}
             if "return_to" in fields:
                 known = all(item["description"] in prompt for item in catalog)
                 return {"return_to": "2" if known else "camera"}
@@ -695,3 +695,97 @@ def test_repeated_static_art_is_reserved_for_the_more_specific_mention(sentence,
                       catalog=[asset("timetable", "Horario de trenes")])
     check([item["start"] for item in result["inserts"]] == [expected_start],
           "Una imagen estática se repitió cuando una de las menciones era menos específica.")
+
+
+@pytest.mark.parametrize("punctuation", [".", ","])
+def test_a_new_synonym_in_an_enumeration_is_not_blocked_by_the_previous_noun(punctuation):
+    words = transcript(f"Preparé café{punctuation} agarré el colectivo{punctuation} guardé mis gafas.")
+    cues = beats((1, "action"), (4, "action"), (7, "focus")) if punctuation == "." else beats((1, "action"))
+    catalog = [asset("a", "Café recién hecho", "drink"), asset("b", "Autobús rojo", "vehicle"),
+               asset("c", "Anteojos sobre un escritorio", "glasses")]
+    result = plan_for(words, story(), cues, shots("a", "b", "c"),
+                      {"clase": "literal"}, {"compatible": "sí"}, {"clase": "literal"}, catalog=catalog)
+    check([entry["id"] for entry in result["inserts"]] == ["a", "b", "c"],
+          "Al cambiar el sustantivo se descartó su sinónimo antes de evaluarlo en contexto.")
+
+
+class PrivateMediaPeer:
+    """Offer semantic choices independently of opaque file ids, including one initially misplaced image."""
+
+    def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+        fields = schema["properties"]
+        if "summary" in fields:
+            return story()
+        if "beat_0" in fields:
+            return beats((1, "focus"), (4, "action"), (7, "action"))
+        if "plano_0" in fields:
+            numerical = all(value == "camera" or value.isdecimal() for value in fields["plano_0"]["enum"])
+            if not numerical:
+                return shots("camera", "camera", "camera")
+            return shots("2", "2", "1")
+        if "compatible" in fields:
+            match = ("café" in prompt and "Café" in prompt) or ("colectivo" in prompt and "Autobús" in prompt)
+            return {"compatible": "sí" if match else "no"}
+        return {"clase": "contradicción"}
+
+
+def test_uploaded_images_and_clips_are_compared_by_description_at_the_correct_time():
+    words = transcript("Preparé té. Después tomé café. Llegó el colectivo.")
+    catalog = [asset("project_1_ddeeff001122", "Autobús estacionado", "project_vehiculo", "video", duration=2.5),
+               asset("project_2_abcdef012345", "Café con leche", "project_taza")]
+    result = direct(PrivateMediaPeer(), words, 4.0, observations={}, catalog=catalog, preferences={},
+                    orientation="horizontal")
+    check([(item["id"], item["start"]) for item in result["inserts"]] ==
+          [("project_2_abcdef012345", 1.0), ("project_1_ddeeff001122", 2.5)],
+          "Una imagen se adelantó, un id perdió su recurso o se ignoró la correspondencia entre sinónimos.")
+
+
+def test_rejection_of_an_explicitly_supported_object_gets_a_standalone_semantic_check():
+    words = transcript("Compré una bicicleta.")
+    result = plan_for(words, story(), beats((2, "focus")), shots("bicycle"),
+                      {"clase": "contradicción"}, {"compatible": "sí"},
+                      catalog=[asset("bicycle", "Bicicleta roja", "bicycle")])
+    check([item["id"] for item in result["inserts"]] == ["bicycle"],
+          "Una lectura del contexto descartó un objeto explícito sin comprobar la frase aislada.")
+
+
+def test_uploaded_choices_keep_the_frame_and_story_across_blocks():
+    supplied = asset("project_1_122334455667", "Reloj de pared", "project_reloj")
+    words = transcript("Comienza. " + "Pausa. " * 18 + "Abro la ventana. Miro el reloj.")
+    visual = {"summary": "La persona ya muestra un reloj."}
+
+    class SubjectAlreadyVisible:
+        def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+            fields = schema["properties"]
+            if "summary" in fields:
+                return story()
+            if any(key.startswith("beat_") for key in fields):
+                return {key: next(choice for choice in options["enum"] if choice.startswith("focus@"))
+                        for key, options in fields.items()}
+            if "plano_20" in fields:
+                supplied_context = (visual["summary"], "explicar el montaje", "Abro la ventana.")
+                return {"plano_20": "camera" if all(value in prompt for value in supplied_context) else "1"}
+            if "compatible" in fields:
+                return {"compatible": "sí"}
+            return {key: "camera" for key in fields}
+
+    result = direct(SubjectAlreadyVisible(), words, words[-1]["end"], observations={"visual": visual},
+                    catalog=[supplied], preferences={"purpose": "explicar el montaje"}, orientation="vertical")
+    check(not result["inserts"], "Se tapó el objeto real al perder el contexto en el segundo lote.")
+
+
+@pytest.mark.parametrize("sentence", ["No tengo una foto.", "¿Tengo una foto?", "Si tuviera una foto."])
+def test_a_private_resource_cannot_illustrate_a_question_negation_or_unfulfilled_condition(sentence):
+    words = transcript(sentence)
+    catalog = [asset("project_1_aabbccddeeff", "Foto del concierto", "project_foto")]
+    result = plan_for(words, story(), beats((len(words) - 1, "focus")), shots("1"),
+                      {"compatible": "sí"}, catalog=catalog)
+    check(not result["inserts"], "Una coincidencia temática presentó una hipótesis como un hecho.")
+
+
+def test_an_explicit_question_never_reverses_a_rejected_proposal():
+    words = transcript("¿Vendió el auto?")
+    result = plan_for(words, story(), beats((2, "focus")), shots("car"),
+                      {"clase": "contradicción"}, {"compatible": "sí"},
+                      catalog=[asset("car", "Auto vendido", "car")])
+    check(not result["inserts"], "Se recuperó una imagen contradictoria por una palabra de la pregunta.")
