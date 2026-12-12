@@ -182,6 +182,7 @@ def test_three_frame_camera_flash_is_repaired_and_explained(tmp_path):
                        "horizontal", no_music=True)
     graphic = tmp_path / "shape.png"
     Image.new("RGB", (70, 70), "#f99a70").save(graphic)
+    draft.context["catalog"] = [{"id": "shape", "family": "geometry", "kind": "image", "description": "Cuadrado"}]
     draft.context["files"] = {"shape": str(graphic)}
     draft.direction["inserts"] = [{"id": "shape", "start": 0.0, "end": 0.6},
                                    {"id": "shape", "start": 0.72, "end": 1.28}]
@@ -193,3 +194,6 @@ def test_three_frame_camera_flash_is_repaired_and_explained(tmp_path):
     assert report["direction"]["inserts"][0]["end"] == 0.72, (
         "ERROR: el corte corregido no se refleja en el informe. POR QUÉ: el registro debe reproducir lo entregado. "
         "CÓMO: usá los tiempos del último intento en tools/director/pipeline.py.")
+    assert [item.get("family") for item in report["direction"]["inserts"]] == ["geometry", "geometry"], (
+        "ERROR: se perdieron las familias al corregir un regreso fugaz a cámara. POR QUÉ: cambiaría la animación. "
+        "CÓMO: conservá los inserts del último intento en tools/director/pipeline.py.")

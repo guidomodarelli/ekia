@@ -76,7 +76,8 @@ def prepare_job(draft, folder, music, progress=None):
     """Build a renderer request from validated data, with no model-generated file paths."""
     captions = folder / "captions.json"
     save_json(captions, draft.words)
-    inserts = draft.direction["inserts"]
+    families = {entry["id"]: entry.get("family") or entry["id"] for entry in draft.context["catalog"]}
+    inserts = [{**item, "family": families[item["id"]]} for item in draft.direction["inserts"]]
     shots = materialize(inserts, draft.context["files"], folder, progress=progress)
     job = {
         **draft.context["render"],
