@@ -131,3 +131,76 @@ def test_closing_the_case_never_discards_the_new_client(sequence):
     upper_quarter = sequence[-2][:, :36]
     assert _green(upper_quarter).max() < 20, (
         f"ERROR: la carpeta nueva sale al cerrar. POR QUÉ: la acción inversa contradice el relato. {REPAIR}")
+
+
+def test_installed_3d_runtime_can_render_offline():
+    from director.scenes import available
+
+    assert available() is True, (
+        f"ERROR: el equipo con WebGL no queda habilitado. POR QUÉ: no se pueden ofrecer escenas. {REPAIR}")
+
+
+@pytest.fixture(scope="module")
+def everyday(tmp_path_factory):
+    names = ["clock", "clock_ringing", "tasks_pending", "tasks_done",
+             "computer", "computer_web", "computer_lesson"]
+    entries = [{"id": name, "start": index * 9 / 25, "end": (index + 1) * 9 / 25}
+               for index, name in enumerate(names)]
+    output = materialize(entries, {}, tmp_path_factory.mktemp("everyday"))
+    validate(output, 3, 25)
+    result = {}
+    for name, clip in zip(names, output, strict=True):
+        streams = json.loads(subprocess.check_output([
+            ff.ffprobe(), "-v", "error", "-show_streams", "-of", "json", clip["path"],
+        ]))["streams"]
+        frames = _frames(clip["path"])
+        assert len(streams) == 1 and streams[0]["codec_name"] == "h264" and len(frames) == 9, (
+            f"ERROR: {name} tiene duración o pistas incorrectas. POR QUÉ: se altera la voz o el ritmo. {REPAIR}")
+        assert np.max(np.abs(frames[:, 0, 0, :] - 16)) < 8, (
+            f"ERROR: se ve el recuadro de {name}. POR QUÉ: se perdió la continuidad del fondo. {REPAIR}")
+        result[name] = frames
+    return result
+
+
+def _changes(frames):
+    return float(np.max(np.mean(np.abs(frames - frames[0]), axis=(1, 2, 3))))
+
+
+def test_alarm_moves_the_bells_without_an_unrelated_insert(everyday):
+    clock = everyday["clock"]
+    alarm = everyday["clock_ringing"]
+    assert _yellow(clock)[0] > 450 and _changes(clock) > .3, (
+        f"ERROR: el reloj no tiene campanas o está quieto. POR QUÉ: se pierde la referencia de tiempo. {REPAIR}")
+    assert _changes(alarm[:, :55]) > 1.6 * _changes(clock[:, :55]), (
+        f"ERROR: el despertador no se activa. POR QUÉ: la imagen no distingue la alarma del reloj. {REPAIR}")
+
+
+def test_task_list_cannot_claim_completion_early(everyday):
+    pending = _green(everyday["tasks_pending"])
+    done = _green(everyday["tasks_done"])
+    assert pending.max() < 15 and done[0] < 15 and done[-1] > 95, (
+        f"ERROR: las tildes no se corresponden con el estado. POR QUÉ: se anticipa o se oculta la finalización. {REPAIR}")
+    assert _changes(everyday["tasks_pending"]) > .3 and _changes(everyday["tasks_done"]) > 1, (
+        f"ERROR: se detuvo la lista de tareas. POR QUÉ: una pausa se confunde con un cuadro congelado. {REPAIR}")
+
+
+def test_computer_can_display_a_web_page_then_a_video(everyday):
+    computer = everyday["computer"]
+    web = everyday["computer_web"]
+    lesson = everyday["computer_lesson"]
+    assert all(_changes(frames) > .3 for frames in (computer, web, lesson)), (
+        f"ERROR: no hay movimiento en la computadora. POR QUÉ: se pierde el cambio de actividad. {REPAIR}")
+    assert np.mean(np.abs(web[-1] - computer[-1])) > 15 and np.mean(np.abs(lesson[-1] - web[-1])) > 8, (
+        f"ERROR: no cambió la pantalla. POR QUÉ: navegar y reproducir un video tienen que distinguirse. {REPAIR}")
+    assert _yellow(lesson)[-1] > 90, (
+        f"ERROR: falta el avance del video. POR QUÉ: el reproductor no se reconoce en el celular. {REPAIR}")
+
+
+def test_open_lesson_directly_without_inserting_a_website(tmp_path):
+    clips = materialize([{"id": "computer", "start": 0, "end": .04},
+                         {"id": "computer_lesson", "start": .04, "end": .48}], {}, tmp_path)
+    frames = _frames(clips[1]["path"])
+    # Bright paper content may not flash into the dark player as its window opens.
+    white = (frames[:, 43:97, 60:140].min(axis=3) > 200).sum(axis=(1, 2))
+    assert white.max() < 270, (
+        f"ERROR: aparece una pantalla ajena a la clase. POR QUÉ: el plano cambia sin que lo pida el relato. {REPAIR}")

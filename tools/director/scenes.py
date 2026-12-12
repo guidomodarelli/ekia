@@ -1,5 +1,6 @@
 """Resolve approved illustrations into the clips used by the video compositor."""
 import json
+import logging
 from math import ceil, isfinite
 import os
 from pathlib import Path
@@ -15,7 +16,17 @@ SOURCE = Path(__file__).resolve().parent / "scenes"
 PROJECT = SOURCE.parents[2] / "reloop"
 SUITCASE = "suitcase"
 FOLDER = "folder"
+CLOCK = "clock"
+TASKS = "tasks"
+COMPUTER = "computer"
 TEMPLATES = {
+    "clock": (CLOCK, "Reloj analógico en marcha para mostrar el paso del tiempo.", {"clock": True}),
+    "clock_ringing": (CLOCK, "Despertador con campanas en movimiento cuando suena la alarma.", {"clock": True, "ringing": True}),
+    "tasks_pending": (TASKS, "Lista de tareas pendientes con casilleros vacíos.", {"tasks": True}),
+    "tasks_done": (TASKS, "Lista con las tareas completadas marcadas con tildes verdes.", {"tasks": True, "done": True}),
+    "computer": (COMPUTER, "Computadora portátil encendida para trabajar o estudiar.", {"computer": True}),
+    "computer_web": (COMPUTER, "Página web abierta en el navegador de la computadora.", {"computer": True, "web": True}),
+    "computer_lesson": (COMPUTER, "Video educativo en la computadora, con reproducción y avance.", {"computer": True, "lesson": True}),
     "folder_fat": (FOLDER, "Carpeta gruesa de documentos y trabajo acumulado.", {"width": 1.7}),
     "folder_thin": (FOLDER, "La misma carpeta de documentos ocupa menos.", {"width": .45}),
     "folder_client": (FOLDER, "Carpeta verde de un cliente nuevo.", {"width": 1, "client": True}),
@@ -36,6 +47,9 @@ def template_catalog():
 
 def _render(shots):
     """Compile only the kit's own scene, then stream the shots through one private browser."""
+    for name, executable in (("Bun", ff.bun_path()), ("Node", ff.node())):
+        if not Path(executable).is_file():
+            raise RuntimeError(f"Falta {name} del kit para el render 3D. Revisá la instalación en {executable}.")
     modules = PROJECT / "node_modules"
     for dependency in ("three", "playwright-core"):
         if not (modules / dependency / "package.json").is_file():
@@ -106,3 +120,14 @@ def materialize(inserts, files, folder, *, progress=None):
     if result:
         validate(result, ceil(previous_end), FPS)
     return result
+
+
+def available():
+    """Probe the complete local graphics path once before an implicit 3D choice."""
+    try:
+        with tempfile.TemporaryDirectory() as folder:
+            materialize([{"id": "suitcase_empty", "start": 0, "end": 1 / FPS}], {}, folder)
+    except (OSError, RuntimeError, ValueError) as error:
+        logging.getLogger(__name__).warning("No se habilitó la selección automática de 3D. %s", error)
+        return False
+    return True

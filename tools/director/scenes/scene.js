@@ -1,9 +1,21 @@
 /**
- * @file Draws the document and capacity templates without loading external assets.
+ * @file Draws local 3D templates without loading external assets.
  * Geometry uses a shared scale so a binder can stand alone or fit inside the case.
  */
 import * as THREE from "three";
-import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import {
+  piece,
+  paint,
+  block,
+  blue,
+  cyan,
+  silver,
+  white,
+  ink,
+  navy,
+  lining,
+} from "./shapes.js";
+import { createClock, createTasks, createComputer } from "./objects.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 // The 4:3 insert fits inside the protected caption and title margins in either orientation.
@@ -62,81 +74,6 @@ cool.position.set(3, 4, -6);
 scene.add(cool);
 const base = new THREE.Group();
 scene.add(base);
-const materials = new Map();
-
-/**
- * Shares equivalent finishes across the document meshes.
- * @param {number} color - sRGB color in hex notation.
- * @param {number} [metal] - Metallic fraction.
- * @param {number} [roughness] - Surface roughness.
- * @returns {THREE.MeshStandardMaterial} Shaded material.
- */
-function paint(color, metal = 0, roughness = 0.48) {
-  const key = [color, metal, roughness].join("/");
-  if (!materials.has(key))
-    materials.set(
-      key,
-      new THREE.MeshStandardMaterial({ color, metalness: metal, roughness }),
-    );
-  return materials.get(key);
-}
-
-/**
- * Adds a solid object affected by both ambient lighting and directional shadows.
- * @param {THREE.Object3D} parent - Local coordinate system.
- * @param {THREE.BufferGeometry} geometry - Solid shape.
- * @param {THREE.Material} material - Surface finish.
- * @param {number} x - Horizontal coordinate.
- * @param {number} y - Height above the local origin.
- * @param {number} z - Depth toward the viewer.
- * @returns {THREE.Mesh} Attached mesh, ready for local rotation.
- */
-function piece(parent, geometry, material, x, y, z) {
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.position.set(x, y, z);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  parent.add(mesh);
-  return mesh;
-}
-
-/**
- * Rounds the edges without allowing the bevels of thin parts to overlap.
- * @param {THREE.Object3D} parent - Local coordinate system.
- * @param {THREE.Material} material - Surface finish.
- * @param {number} x - Center along the horizontal axis.
- * @param {number} y - Center along the vertical axis.
- * @param {number} z - Center along the depth axis.
- * @param {number} width - Width in scene units.
- * @param {number} height - Height in scene units.
- * @param {number} depth - Depth in scene units.
- * @param {number} [radius] - Requested bevel radius.
- * @returns {THREE.Mesh} Attached rounded box.
- */
-function block(parent, material, x, y, z, width, height, depth, radius = 0.05) {
-  return piece(
-    parent,
-    new RoundedBoxGeometry(
-      width,
-      height,
-      depth,
-      2,
-      Math.min(width / 2, height / 2, depth / 2, radius),
-    ),
-    material,
-    x,
-    y,
-    z,
-  );
-}
-
-const blue = paint(0x1646c2, 0.1, 0.32),
-  cyan = paint(0x4585ff, 0.08, 0.3),
-  navy = paint(0x122a60),
-  silver = paint(0xe2e9ff, 0.76, 0.2),
-  lining = paint(0x28467e),
-  white = paint(0xfffbed),
-  ink = paint(0x203358);
 const surface = new THREE.Mesh(
   new THREE.PlaneGeometry(60, 60),
   new THREE.ShadowMaterial({ opacity: 0.52 }),
@@ -257,6 +194,29 @@ const ease = (value) => {
 };
 const mix = THREE.MathUtils.lerp;
 
+// Cache GPU objects only for the families present in this particular video.
+const models = new Map();
+
+/**
+ * Creates a family once, hiding the previous object's geometry across a cut.
+ * @param {Function} create - Constructor selected by the trusted template state.
+ * @param {object} sample - Previous and destination states with the frame clock.
+ * @returns {void}
+ */
+function showObject(create, sample) {
+  base.visible = false;
+  for (const file of files) file.visible = false;
+  if (!models.has(create)) {
+    const group = new THREE.Group();
+    scene.add(group);
+    models.set(create, { group, animate: create(group) });
+  }
+  const model = models.get(create);
+  model.group.visible = true;
+  model.animate(sample);
+  groundShadow.scale.set(...model.group.userData.shadow, 1);
+}
+
 /**
  * Positions one binder to make its spine width legible even on a phone.
  * @param {number} width - Thickness relative to the base document.
@@ -339,21 +299,42 @@ window.renderAt = ({ state, previous, offset, index, frames, fps }) => {
   const phase =
     frames === 1 ? 1 : Math.min(1, index / Math.min(fps, frames - 1));
   const progress = ease(phase);
-  const single = state.width !== undefined;
-  let extraHeight = 0;
-  if (single)
-    showDocument(mix(previous.width, state.width, progress), state.client);
-  else extraHeight = showSuitcase(state, previous, phase, progress);
-  const orbit = Math.sin((offset + index) / fps);
-  const angle = single ? 0.37 + 0.06 * orbit : 0.42 + 0.105 * orbit;
-  camera.position.set(
-    11 * Math.sin(angle),
-    8.1 + extraHeight,
-    11 * Math.cos(angle),
-  );
-  camera.zoom = single ? 0.885 : 0.855;
+  const time = (offset + index) / fps;
+  const orbit = Math.sin(time);
+  for (const { group } of models.values()) group.visible = false;
+  const create = state.clock
+    ? createClock
+    : state.tasks
+      ? createTasks
+      : state.computer
+        ? createComputer
+        : null;
+  if (create) {
+    showObject(create, { state, previous, phase, progress, time });
+    const angle = 0.24 + 0.14 * orbit;
+    camera.position.set(
+      11 * Math.sin(angle),
+      state.computer ? 5.5 : 4.05,
+      11 * Math.cos(angle),
+    );
+    camera.zoom = 1.05;
+    camera.lookAt(0, state.computer ? 1.83 : 2.17, state.computer ? -0.38 : 0);
+  } else {
+    const single = state.width !== undefined;
+    let extraHeight = 0;
+    if (single)
+      showDocument(mix(previous.width, state.width, progress), state.client);
+    else extraHeight = showSuitcase(state, previous, phase, progress);
+    const angle = single ? 0.37 + 0.06 * orbit : 0.42 + 0.105 * orbit;
+    camera.position.set(
+      11 * Math.sin(angle),
+      8.1 + extraHeight,
+      11 * Math.cos(angle),
+    );
+    camera.zoom = single ? 0.885 : 0.855;
+    camera.lookAt(0, single ? 1.96 : 1.85, single ? 0 : -0.23);
+  }
   camera.updateProjectionMatrix();
-  camera.lookAt(0, single ? 1.96 : 1.85, single ? 0 : -0.23);
   renderer.render(scene, camera);
   return renderer.domElement.toDataURL("image/jpeg", 0.94).split(",")[1];
 };

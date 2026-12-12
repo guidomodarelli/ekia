@@ -4,8 +4,13 @@ El director elige recursos del catálogo del perfil. Con gráficos 2D, cada iden
 
 | Familia | Estados | Qué comprobás |
 | --- | --- | --- |
+| Reloj | `clock`, `clock_ringing` | Las agujas avanzan. Si suena el despertador, las campanas vibran. |
+| Tareas | `tasks_pending`, `tasks_done` | La lista empieza con casilleros vacíos. Solo aparecen tildes cuando la acción se completa. |
+| Computadora | `computer`, `computer_web`, `computer_lesson` | El escritorio, un sitio web y la reproducción de un video se distinguen a tamaño de celular. Son esquemas, sin sitios, personas ni datos de uso reales. |
 | Valija | `suitcase_empty`, `suitcase_full`, `suitcase_squeezed`, `suitcase_room`, `suitcase_new_client`, `suitcase_closed` | Al intentar cerrarla llena, la tapa rebota. Al aparecer espacio libre todavía se ven las cinco carpetas. La sexta, verde, aparece si se indicó el ingreso de un cliente. |
 | Documentos | `folder_fat`, `folder_thin`, `folder_client` | El grosor del lomo muestra la diferencia de volumen. La carpeta de un cliente nuevo se distingue en verde. |
+
+Para un video sobre estudiar en línea, se puede ir de `computer` a `computer_lesson`. Si nunca se menciona la navegación web, conservá solo esos dos estados. Para representar una alarma basta `clock_ringing` aunque la pieza no incluya antes un reloj. El tiempo de las agujas y del reproductor es ilustrativo.
 
 La geometría, los materiales, las luces, las sombras y el movimiento están definidos en [la escena de Three.js](scenes/scene.js). El modelo puede seleccionar los estados, su orden y cuándo ocurren. No ejecuta código ni genera rutas. Para crear otra familia hace falta construir su geometría y animaciones.
 
@@ -14,6 +19,10 @@ La geometría, los materiales, las luces, las sombras y el movimiento están def
 La primera edición en 3D necesita las dependencias de Reloop y un navegador local. En `reloop/`, con el Node y el Bun del kit primeros en el PATH, ejecutá `bun install --frozen-lockfile` si faltan los paquetes. Para preparar Chromium ejecutá `bunx playwright-core install chromium`. Sin el Chromium de Playwright se intenta usar Chrome en Linux y macOS o Edge en Windows.
 
 [Bun](https://bun.sh/docs/bundler) empaqueta la escena para ese trabajo. Node abre una única instancia aislada de [Chromium con Playwright](https://playwright.dev/docs/browsers), con la página sin red y WebGL por software. La sesión personal del navegador y el servidor de Reloop quedan fuera de la edición. Los apoyos de archivo funcionan también sin esas dependencias.
+
+## Disponibilidad
+
+`available()` comprueba que la instalación local pueda producir un cuadro 3D real. Comparte el empaquetado, el navegador aislado, la codificación y la verificación de los clips finales. No inicia el servidor de Reloop ni descarga dependencias. Se consulta una vez antes de ofrecer gráficos automáticamente. Si el equipo no está preparado devuelve `False` y deja el motivo en el registro. Si se pidió expresamente una plantilla 3D, `materialize` informa el error del motor para que se pueda corregir.
 
 ## Integración
 
