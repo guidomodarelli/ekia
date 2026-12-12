@@ -5,6 +5,7 @@ import math
 from PIL import Image, ImageDraw, ImageFont
 
 import ff
+from .camera import CENTER, corner_pivot, frame_windows
 from .geometry import safe_bounds
 from .plan import render_preferences
 
@@ -139,7 +140,7 @@ def _ease(progress):
     return bounded * bounded * (3 - 2 * bounded)
 
 
-def _zoom(image, event, seconds):
+def _zoom(image, event, seconds, pivot):
     """Curva asimétrica con reposo en los extremos. El recorte subpíxel evita saltos de 2 px."""
     phase = (seconds - event["start"]) / (event["end"] - event["start"])
     peak = 0.35 if event["kind"] == "push" else 0.65
@@ -147,7 +148,9 @@ def _zoom(image, event, seconds):
     scale = 1 + MAX_ZOOM * event["strength"] * envelope
     inset = (1 - 1 / scale) * 0.5
     width, height = image.size
-    box = (width * inset, height * inset, width * (1 - inset), height * (1 - inset))
+    x, y = pivot
+    box = (width * 2 * inset * x, height * 2 * inset * y,
+           width * (1 - 2 * inset * (1 - x)), height * (1 - 2 * inset * (1 - y)))
     return image.resize(image.size, Image.Resampling.BICUBIC, box=box), min(width, height) * inset
 
 
@@ -246,12 +249,17 @@ def compose(frames, report, words, cfg):
     active = []
     focus = anchor = mark = None
     color = RED if cfg["hook_color"] == "red" else GREEN
-    for index, frame in enumerate(frames):
+    inserts = iter(cfg.get("b_roll", []))
+    insert = next(inserts, None)
+    pivot = None
+    for index, window in enumerate(frame_windows(frames)):
+        frame = window[0]
         seconds = index / report["fps"]
         active = [entry for entry in active if entry[0]["end"] > seconds]
         while upcoming and upcoming["start"] <= seconds:
             if upcoming["end"] > seconds:
                 if upcoming["layer"] == "camera":
+                    pivot = None
                     active.append((upcoming, None, None))
                 elif upcoming.get("kind") == "underline":
                     focus, anchor, mark = upcoming, None, None
@@ -262,7 +270,14 @@ def compose(frames, report, words, cfg):
             upcoming = next(pending, None)
         for event, _, _ in active:
             if event["layer"] == "camera":
-                frame, inset_pixels = _zoom(frame, event, seconds)
+                while insert and insert["end"] <= seconds:
+                    insert = next(inserts, None)
+                if insert and insert["start"] <= seconds:
+                    # Inserts already reserve margins for the centered transform.
+                    pivot = None
+                elif pivot is None:
+                    pivot = corner_pivot(window)
+                frame, inset_pixels = _zoom(frame, event, seconds, pivot or CENTER)
                 if inset_pixels >= 1:
                     report["camera_motion"] = True
         for event, sprite, box in active:
