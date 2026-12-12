@@ -28,7 +28,8 @@ def _resource(folder, entry, extensions):
     return path
 
 
-def _visual(folder, entry):
+def validate_visual(folder, entry):
+    """Return a validated path-free catalog item and its separate, authorized file path."""
     if not isinstance(entry, dict) or entry.get("kind") not in ("image", "video"):
         raise ValueError("Cada apoyo debe ser un objeto con kind image o video.")
     name = identifier(entry.get("id"), "id")
@@ -37,7 +38,16 @@ def _visual(folder, entry):
     if not isinstance(description, str) or not description.strip() or len(description) > MAX_DESCRIPTION:
         raise ValueError(f"Revisá description en {name}. Usá entre 1 y {MAX_DESCRIPTION} caracteres.")
     item = {"id": name, "family": family, "description": description.strip(), "kind": entry["kind"]}
-    image = item["kind"] == "image"
+    path, duration = validate_visual_file(folder, entry)
+    if duration is not None:
+        item["duration"] = duration
+    return item, str(path)
+
+
+def validate_visual_file(folder, entry):
+    """Inspect the original media before any model-generated labels are available."""
+    image = entry["kind"] == "image"
+    duration = None
     path = _resource(folder, entry, STILL_IMAGES if image else VIDEO_TYPES)
     try:
         if image:
@@ -49,10 +59,9 @@ def _visual(folder, entry):
             duration = video_length(path)
             if not math.isfinite(duration) or duration <= 0:
                 raise ValueError("Falta duración de video.")
-            item["duration"] = duration
     except (OSError, subprocess.CalledProcessError, ValueError, SyntaxError) as error:
-        raise ValueError(f"No se pudo validar el recurso {name} en {path}. Revisá el archivo.") from error
-    return item, str(path)
+        raise ValueError(f"No se pudo validar el recurso {entry['id']} en {path}. Revisá el archivo.") from error
+    return path, duration
 
 
 def _track(folder, entry):
@@ -81,7 +90,7 @@ def load_catalog(root, profile, library):
         raise ValueError(f"Usá listas en music y catalog, con hasta {MAX_CATALOG_SIZE} apoyos en {path}.")
     catalog, files = [], {}
     for entry in entries:
-        item, file = _visual(folder, entry)
+        item, file = validate_visual(folder, entry)
         name = item["id"]
         if name == "camera" or name in files:
             raise ValueError(f"El id {name} está repetido o reservado. Revisá {path}.")
