@@ -44,8 +44,11 @@ window.setBackdrop = (matte) => {
   background.width = background.height = 512;
   const paint = background.getContext("2d");
   const wash = paint.createRadialGradient(256, 256, 0, 256, 256, 253);
+  const edgeColor = "rgb(" + matte.join(",") + ")";
   wash.addColorStop(0, "#324866");
-  wash.addColorStop(1, "rgb(" + matte.join(",") + ")");
+  wash.addColorStop(1, edgeColor);
+  // Let the cast shadow darken the studio light without dipping below the surrounding matte.
+  surface.material.color.setStyle(edgeColor);
   paint.fillStyle = wash;
   paint.fillRect(0, 0, 512, 512);
   scene.background = new THREE.CanvasTexture(background);
@@ -76,7 +79,7 @@ const base = new THREE.Group();
 scene.add(base);
 const surface = new THREE.Mesh(
   new THREE.PlaneGeometry(60, 60),
-  new THREE.ShadowMaterial({ opacity: 0.52 }),
+  new THREE.ShadowMaterial({ opacity: 0.52, toneMapped: false }),
 );
 surface.rotation.x = -Math.PI / 2;
 surface.receiveShadow = true;
