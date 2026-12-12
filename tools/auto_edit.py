@@ -73,6 +73,7 @@ def parse(arguments):
         parser.add_argument("--brief", metavar="TEXTO", help="intención de esta pieza")
         parser.add_argument("--format", choices=FRAME_SIZES, help="orientación de salida. Se usa la primera toma por defecto")
         parser.add_argument("--graphics", choices=GRAPHICS, help="tratamiento de los gráficos")
+        parser.add_argument("--assets", type=Path, metavar="CARPETA", help="fotos y videos locales autorizados para esta edición")
         parser.epilog += " Para guardar preferencias, usá auto_edit.py learn --help."
     if command != LEARN:
         mode = parser.add_mutually_exclusive_group()
