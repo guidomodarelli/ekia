@@ -1,0 +1,195 @@
+"""Exercise the installed private engine when available. The public checkout has no Slate code."""
+from pathlib import Path
+import subprocess
+
+import pytest
+
+import ff
+from reloop import work_folder
+from director.assembly import assemble, bind_workspace
+from director.delivery import check_attempt, invoke, prepare_job
+from director.drafts import context_for, plan_draft
+from director.project import reserve
+
+WORKSPACE = Path(work_folder()).resolve() if work_folder() else None
+pytestmark = pytest.mark.skipif(not WORKSPACE or not (WORKSPACE / "cutting" / "auto_cut.py").is_file(),
+                                reason="El recorrido con Slate requiere la carpeta privada del kit.")
+
+
+class Description:
+    """Controlled replies across the model boundary; actual cuts, sampling, encoding and Slate checks."""
+    def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+        if "problem" in schema["properties"]:
+            return {"problem": "clear", "frame": "clear"}
+        if images:
+            return {"summary": "Placa a color", "performance": "Sin personas", "framing": "Plano completo"}
+        return {"summary": "Láminas", "emotion": "calm", "hook": "Formas"}
+
+
+@pytest.mark.parametrize("count", [1, 2])
+def test_voice_free_edit_verifies_each_new_media_file(tmp_path, count):
+    bind_workspace(WORKSPACE)
+    source = tmp_path / "clip.mp4"
+    subprocess.run([ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=192x320:r=25:d=1.4",
+                    "-an", str(source)], check=True)
+    model = Description()
+    project = reserve(tmp_path, source)
+    clip = assemble(model, [source] * count, project.work)
+    draft = plan_draft(model, project, clip, context_for(WORKSPACE, orientation="vertical"), "vertical")
+    assert abs(ff.duration(draft.video) - 1.4 * count) < 0.05, (
+        "ERROR: la línea de tiempo recortó un plano mudo. POR QUÉ: su imagen cuenta la historia. "
+        "CÓMO: revisá las duraciones en tools/director/assembly.py.")
+    candidate = project.work / "result.mp4"
+    job = prepare_job(draft, project.work, {"path": None})
+    job["output"] = str(candidate)
+    issues = invoke(job, "ekia", WORKSPACE)
+    checks, cuts = check_attempt(draft, candidate, issues)
+    assert checks and cuts and candidate.with_suffix(".cuts.json").is_file(), (
+        "ERROR: falta la revisión del archivo final. POR QUÉ: se podrían perder capas o cortes. "
+        "CÓMO: conectá verify_reel desde tools/director/delivery.py.")
+    assert not any(item["severity"] == "error" for item in issues), (
+        f"ERROR: se rechazó un clip sin voz ({issues}). POR QUÉ: la imagen es válida aunque falte voz. "
+        "CÓMO: revisá las pistas de salida en tools/director/delivery.py.")
+
+
+def test_finish_commits_only_after_review_without_running_the_original_direction(tmp_path):
+    import io
+    import json
+    from console_ui import Console
+    from director.drafts import read_draft
+    from director.pipeline import deliver
+    bind_workspace(WORKSPACE)
+    source = tmp_path / "test.mp4"
+    subprocess.run([ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x192:r=25:d=1.5",
+                    "-an", str(source)], check=True)
+    project = reserve(tmp_path, source)
+    model = Description()
+    cut = assemble(model, [source], project.work)
+    plan_draft(model, project, cut, context_for(WORKSPACE, orientation="horizontal"), "horizontal", no_music=True)
+    plan = json.loads(project.draft.read_text(encoding="utf-8"))
+    plan["hook"] = ["Un título elegido"]
+    project.draft.write_text(json.dumps(plan))
+    draft = read_draft(WORKSPACE, project.draft)
+    result = deliver(model, draft, WORKSPACE, Console(io.StringIO()), 4)
+    assert result.get("video") and project.output.is_file() and result.get("report"), (
+        "ERROR: no se entregó el video o su informe. POR QUÉ: faltaría la edición revisada. "
+        "CÓMO: comprobá la promoción en tools/director/pipeline.py.")
+    report = json.loads(Path(result["report"]).read_text(encoding="utf-8"))
+    assert report.get("output") == str(project.output) and report.get("counts") == {
+        "words": 0, "inserts": 0, "reviews": 1}, (
+        "ERROR: faltan las cantidades y el destino final. POR QUÉ: se necesita auditar la edición. "
+        "CÓMO: registrá el resultado en tools/director/pipeline.py.")
+    assert report.get("export", {}).get("true_peak_dbtp") is not None and "preferences" in report, (
+        "ERROR: faltan las medidas y las opciones utilizadas. POR QUÉ: no se pueden comparar dos ediciones. "
+        "CÓMO: persistí las medidas de la salida en tools/director/pipeline.py.")
+    assert report["direction"]["hook"] == ["Un título elegido"] and not report["music"]["path"], (
+        "ERROR: se reemplazó la decisión de la persona. POR QUÉ: el modo participativo debe conservarla. "
+        "CÓMO: revisá el uso del draft en tools/director/pipeline.py.")
+    assert report["attempts"] and all(issue["severity"] != "error" for issue in report["attempts"][-1]["issues"]), (
+        "ERROR: la entrega tiene defectos pendientes. POR QUÉ: no pasó el control técnico. "
+        "CÓMO: exigí una revisión sin errores en tools/director/delivery.py.")
+
+
+def test_an_untrimmed_horizontal_word_is_also_checked_at_the_end(tmp_path):
+    import json
+    from director.drafts import Draft
+    bind_workspace(WORKSPACE)
+    video = tmp_path / "horizontal.mp4"
+    subprocess.run([ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x192:r=25:d=1.5",
+                    "-f", "lavfi", "-i", "sine=frequency=400:duration=1.5",
+                    "-c:v", "libx264", "-c:a", "aac", str(video)], check=True)
+    project = reserve(tmp_path, video)
+    captions = [{"word": "final", "start": 1.2, "end": 1.49}]
+    video.with_suffix(".words.json").write_text(json.dumps(captions))
+    video.with_suffix(".cuts.json").write_text(json.dumps({"sin_cortes_verificables": "Tramo de prueba"}))
+    draft = Draft(project, video, captions, {}, "horizontal", {}, {}, [], False, None, True)
+    issues = []
+    check_attempt(draft, video, issues)
+    assert ("ending", "error") in [(item["code"], item["severity"]) for item in issues], (
+        "ERROR: se omitió el final del horizontal. POR QUÉ: también puede terminar en mitad de una palabra. "
+        "CÓMO: verificá la pista final en tools/director/delivery.py.")
+
+
+def test_mixed_orientations_keep_the_whole_shot(tmp_path):
+    from PIL import Image
+    import io
+    bind_workspace(WORKSPACE)
+    sources = []
+    for size in ("160x90", "90x160"):
+        clip = tmp_path / (size + ".mp4")
+        subprocess.run([ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", f"color=red:s={size}:r=25:d=0.8",
+                        "-an", str(clip)], check=True)
+        sources.append(clip)
+    project = reserve(tmp_path, sources[0])
+    assembled = assemble(None, sources, project.work, orientation="vertical")
+    png = subprocess.check_output([ff.ffmpeg(), "-v", "error", "-i", assembled["video"], "-frames:v", "1",
+                                   "-f", "image2pipe", "-vcodec", "png", "-"])
+    with Image.open(io.BytesIO(png)) as image:
+        assert image.height > image.width and image.getpixel((0, 0))[0] < 30, (
+            "ERROR: la unión estiró el plano para llenar el vertical. POR QUÉ: se pierde la geometría de la toma. "
+            "CÓMO: pasá el tamaño de salida a join_clips en tools/director/assembly.py.")
+
+
+def test_production_review_repairs_an_overlap_and_retains_attempts(tmp_path):
+    import io
+    import json
+    from console_ui import Console
+    from director.drafts import Draft
+    from director.pipeline import deliver
+    bind_workspace(WORKSPACE)
+    source = tmp_path / "first.mp4"
+    subprocess.run([ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "color=c=blue:s=320x192:d=1.5",
+                    "-f", "lavfi", "-i", "sine=frequency=470:duration=1,apad=pad_dur=0.5",
+                    "-c:v", "libx264", "-c:a", "aac", str(source)], check=True)
+    project = reserve(tmp_path, source)
+    words = [{"word": "Título", "start": 0, "end": 0.9}]
+    source.with_suffix(".cuts.json").write_text(json.dumps({"sin_cortes_verificables": "Fuente entera de prueba"}))
+    context = context_for(WORKSPACE, orientation="horizontal")
+    context["render"].update(hook_y=250, sub_y=250)
+    draft = Draft(project, source, words, context, "horizontal",
+                  {"hook": ["Título"], "emotion": "neutral", "inserts": [], "cues": []}, {}, [], False, None, True)
+    result = deliver(Description(), draft, WORKSPACE, Console(io.StringIO()), 4)
+    report = json.loads(Path(result["report"]).read_text(encoding="utf-8"))
+    attempts = report["attempts"]
+    assert len(attempts) == 2 and any(issue["code"] == "overlap" for issue in attempts[0]["issues"]), (
+        "ERROR: no se conservó la causa de la segunda exportación. POR QUÉ: el título se superpone con la voz escrita. "
+        "CÓMO: registrá cada fallo en tools/director/pipeline.py antes de corregirlo.")
+    for attempt in attempts:
+        assert Path(attempt["job"]).with_name("review.json").is_file(), (
+            "ERROR: falta la revisión de una versión. POR QUÉ: se debe poder auditar cada corrección. "
+            "CÓMO: guardá review.json en tools/director/pipeline.py.")
+    assert report.get("corrections") and "hook_y" in report["corrections"][0]["fields"], (
+        "ERROR: se perdió qué se ajustó. POR QUÉ: importa saber por qué cambió el render. "
+        "CÓMO: indicá los campos corregidos en tools/director/pipeline.py.")
+    assert project.output.is_file() and not any(item["severity"] == "error" for item in attempts[1]["issues"]), (
+        "ERROR: no se publicó la versión corregida. POR QUÉ: hay que entregar solo la última aprobada. "
+        "CÓMO: revisá la condición de salida en tools/director/delivery.py.")
+
+
+def test_three_frame_camera_flash_is_repaired_and_explained(tmp_path):
+    import io
+    import json
+    from PIL import Image
+    from console_ui import Console
+    from director.pipeline import deliver
+    bind_workspace(WORKSPACE)
+    source = tmp_path / "color.mp4"
+    subprocess.run([ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "color=c=blue:s=320x192:d=1.5",
+                    "-an", str(source)], check=True)
+    project = reserve(tmp_path, source)
+    model = Description()
+    draft = plan_draft(model, project, assemble(model, [source], project.work), context_for(WORKSPACE, orientation="horizontal"),
+                       "horizontal", no_music=True)
+    graphic = tmp_path / "shape.png"
+    Image.new("RGB", (70, 70), "#f99a70").save(graphic)
+    draft.context["files"] = {"shape": str(graphic)}
+    draft.direction["inserts"] = [{"id": "shape", "start": 0.0, "end": 0.6},
+                                   {"id": "shape", "start": 0.72, "end": 1.28}]
+    result = deliver(model, draft, WORKSPACE, Console(io.StringIO()), 4)
+    report = json.loads(Path(result["report"]).read_text(encoding="utf-8"))
+    assert report["corrections"][0]["causes"] == ["camera_flash"], (
+        "ERROR: se corrigió un regreso fugaz sin informar el motivo. POR QUÉ: el cambio afecta el relato. "
+        "CÓMO: incluí camera_flash al corregir el plano en tools/director/pipeline.py.")
+    assert report["direction"]["inserts"][0]["end"] == 0.72, (
+        "ERROR: el corte corregido no se refleja en el informe. POR QUÉ: el registro debe reproducir lo entregado. "
+        "CÓMO: usá los tiempos del último intento en tools/director/pipeline.py.")

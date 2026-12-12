@@ -1,0 +1,167 @@
+"""Coordinate a single local model across assembly, direction and review."""
+from contextlib import ExitStack
+from pathlib import Path
+import tempfile
+
+import ff
+from .assembly import assemble, bind_workspace, check_music
+from .drafts import context_for, plan_draft, read_draft, save_json
+from .delivery import UnsuitableShot, check_attempt, invoke, measurements, prepare_job, publish
+from .profile_data import DEFAULT_STYLE
+from .project import REPORT_SUFFIX, orientation, project_settings, reserve, validate_output
+from .runtime import local_model
+
+
+def _prepare(options, console):
+    validate_output(options.output)
+    options.sources = [path.expanduser().resolve() for path in options.sources]
+    formats = [orientation(path) for path in options.sources]
+    selected = options.format or formats[0]
+    bind_workspace(options.workspace)
+    project = reserve(options.workspace, options.sources[0], options.output)
+    profile, style = project_settings(project, options.profile, options.style)
+    context = context_for(options.workspace, profile, style, orientation=selected,
+                          graphics=options.graphics, explicit_style=options.style is not None)
+    if options.brief:
+        context["preferences"]["brief"] = options.brief
+    for warning in context["warnings"]:
+        console.status("warn", warning)
+    metadata = f"para: {profile or ''}\nestilo: {context['style']}\n"
+    (project.work / "project.txt").write_text(metadata, encoding="utf-8")
+    if not options.output and not any((project.output.parent / name).exists() for name in ("project.txt", "proyecto.txt")):
+        with (project.output.parent / "project.txt").open("x", encoding="utf-8") as record:
+            record.write(metadata)
+    return project, context, selected
+
+
+def edit(options, console):
+    """Plan once, or resume only the deliberate choices in an existing draft."""
+    resume = options.command == "finish"
+    stop_before_render = not resume and options.draft
+    total = (2 if resume else 4) + (0 if stop_before_render else 2)
+    console.step(1, total, "Comprobar la edición")
+    if options.music:
+        options.music = options.music.expanduser().resolve()
+    check_music(options.music)
+    if resume:
+        draft = read_draft(options.workspace, options.draft_file.expanduser())
+        bind_workspace(options.workspace)
+        project = draft.project
+    else:
+        project, context, selected = _prepare(options, console)
+    console.status("ok", f"Carpeta privada · {project.work}")
+    console.step(2, total, "Preparar el modelo local")
+    with ExitStack() as session:
+        with console.spinner("Preparando la inferencia local") as spinner:
+            model = session.enter_context(local_model(progress=spinner.update))
+        console.status("ok", "Modelo disponible")
+        if not resume:
+            console.step(3, total, "Montar las tomas")
+            with console.spinner("Preparando el corte") as spinner:
+                clip = assemble(model, options.sources, project.work, context["profile"], spinner.update, orientation=selected)
+            console.status("ok", "Montaje de una toma" if len(options.sources) == 1 else
+                           f"Montaje de {len(options.sources)} tomas")
+            console.step(4, total, "Dirigir la edición")
+            with console.spinner("Preparando el plan") as spinner:
+                draft = plan_draft(model, project, clip, context, selected, progress=spinner.update,
+                                   explicit_style=options.style is not None, music=options.music,
+                                   no_music=options.no_music)
+            console.status("ok", f"{len(draft.words)} palabras y {len(draft.direction['inserts'])} apoyos")
+        if stop_before_render:
+            console.summary("ok", "Borrador listo", [str(project.draft),
+                            f'Para terminar, usá auto_edit.py finish "{project.draft}" --workspace "{options.workspace}"'])
+            return {"draft": str(project.draft), "summary": draft.direction["summary"], "hook": draft.direction["hook"]}
+        if options.music or options.no_music:
+            draft.music, draft.no_music = options.music, options.no_music
+        try:
+            return deliver(model, draft, options.workspace, console, total)
+        except (ValueError, OSError, RuntimeError) as error:
+            raise RuntimeError(f'{error} Para retomar el plan usá auto_edit.py finish "{project.draft}" '
+                               f'--workspace "{options.workspace}".') from error
+
+
+MAX_ATTEMPTS = 3
+
+
+def _music(draft, folder, progress):
+    if draft.no_music:
+        return {"path": None, "reason": "La persona eligió una edición sin acompañamiento."}
+    if draft.music is not None:
+        return {"path": str(draft.music), "reason": "Pista local elegida para esta pieza."}
+    from .soundtrack import choose_music
+    audio = {**draft.observations, "source": str(draft.video), "duration": ff.duration(draft.video), "words": draft.words}
+    return choose_music(draft.direction, audio, draft.context, folder, progress=progress)
+
+
+def _render_and_review(model, draft, job, workspace, folder, report, progress):
+    from .inspection import inspect_render, repair_job
+    engine = draft.context["engine"]
+    for number in range(1, MAX_ATTEMPTS + 1):
+        stage = folder / f"attempt-{number}"
+        stage.mkdir(mode=0o700)
+        candidate = stage / draft.project.output.name
+        job = {**job, "output": str(candidate)}
+        progress(f"Render {number} de {MAX_ATTEMPTS} · {engine}")
+        attempt = {"engine": engine, "job": str(stage / "job.json")}
+        report["attempts"].append(attempt)
+        try:
+            issues = invoke(job, engine, workspace)
+        except UnsuitableShot as error:
+            if draft.explicit_style or number == MAX_ATTEMPTS:
+                raise
+            warning = f"{error} Se cambia al motor {DEFAULT_STYLE} para esta toma."
+            progress(warning)
+            report["warnings"].append(warning)
+            attempt["issues"] = [{"code": "unsuitable", "severity": "warning", "message": warning}]
+            save_json(stage / "review.json", attempt)
+            engine = DEFAULT_STYLE
+            continue
+        checks, cuts = check_attempt(draft, candidate, issues, progress)
+        current = {**draft.direction, "hook": job["hook"], "cues": job["editorial"]["cues"], "inserts": job["inserts"]}
+        issues.extend(inspect_render(model, candidate, draft.words, current,
+                                     {**draft.observations, "source": str(draft.video)}, progress=progress))
+        export = measurements(draft, candidate, issues)
+        attempt.update(checks=checks, issues=issues, export=export)
+        save_json(stage / "review.json", attempt)
+        corrected = repair_job(job, issues) if issues and number < MAX_ATTEMPTS else None
+        if not corrected or corrected == job:
+            counts = {"words": len(draft.words), "inserts": len(current["inserts"]), "reviews": number}
+            settings = {key: value for key, value in job["editorial"].items() if key != "cues"}
+            if job.get("music"):
+                settings["music_level_db"] = job["music_level_db"]
+            report.update(direction=current, engine=engine, export=export, counts=counts, preferences=settings,
+                          output=str(draft.project.output))
+            publish(draft.project, candidate, report, cuts)
+            return
+        fields = sorted(key for key in corrected.keys() | job.keys() if corrected.get(key) != job.get(key))
+        causes = {issue["code"] for issue in issues if issue["severity"] == "error"
+                  or issue["code"] == "camera_flash" and "b_roll" in fields}
+        report["corrections"].append({"attempt": number, "fields": fields, "causes": sorted(causes)})
+        progress("Corrigiendo el intento anterior según su revisión")
+        job = corrected
+
+
+def deliver(model, draft, workspace, console, total):
+    """Review each attempt in isolation and only expose a final file after a clean review."""
+    project = draft.project
+    folder = Path(tempfile.mkdtemp(dir=project.work, prefix="render-"))
+    console.step(total - 1, total, "Preparar los apoyos y el sonido")
+    with console.spinner("Resolviendo recursos autorizados") as spinner:
+        music = _music(draft, folder, spinner.update)
+        job = prepare_job(draft, folder, music, spinner.update)
+    console.status("ok", music["reason"])
+    console.step(total, total, "Exportar y revisar")
+    report = {"profile": draft.context["profile"], "style": draft.context["style"], "format": draft.orientation,
+              "graphics": draft.context["graphics"], "music": music, "cuts": draft.cuts,
+              "observations": draft.observations, "warnings": list(draft.context["warnings"]), "attempts": [],
+              "corrections": []}
+    with console.spinner("Componiendo el video") as spinner:
+        _render_and_review(model, draft, job, workspace, folder, report, spinner.update)
+    warnings = [issue["message"].removeprefix("ERROR: ") for issue in report["attempts"][-1]["issues"]]
+    warnings.extend(report["warnings"])
+    warnings.extend(item["reason"] for item in draft.cuts if item.get("warning"))
+    path = str(project.output.with_suffix(REPORT_SUFFIX))
+    warnings = list(dict.fromkeys(warnings))
+    note = [f"{len(warnings)} avisos en el informe."] if warnings else []
+    console.summary("warn" if warnings else "ok", "Edición lista", [str(project.output), path, *note])
+    return {"video": str(project.output), "report": path, "warnings": warnings}
