@@ -54,13 +54,16 @@ def validate_options(options):
         raise ValueError("Cada sección de editorial debe ser un objeto.")
     if "strength" in options and not (_number(options["strength"]) and 0 < options["strength"] <= 1):
         raise ValueError("editorial requiere 0 < strength <= 1.")
+    if "zoom" in options and not (_number(options["zoom"]) and 0 < options["zoom"] <= 1):
+        raise ValueError("Usá un multiplicador mayor que 0 y hasta 1 en editorial.zoom.")
     if "gap" in options and not (_number(options["gap"]) and options["gap"] >= MIN_GAP):
         raise ValueError(f"El gap entre acentos debe ser de al menos {MIN_GAP} s.")
     if "emotion" in options and options["emotion"] not in tuple(EMOTIONS):
         raise ValueError(f"Usá uno de estos valores de emotion: {', '.join(EMOTIONS)}.")
 
 
-def _direction(words, cfg):
+def render_preferences(cfg):
+    """Combine style, profile and per-video choices in increasing priority."""
     editorial = cfg.get("editorial", {})
     validate_options(editorial)
     preferences = {}
@@ -69,11 +72,16 @@ def _direction(words, cfg):
         validate_options(options)
         preferences.update(options)
     preferences.update(editorial)
+    return preferences
+
+
+def _direction(words, cfg):
+    preferences = render_preferences(cfg)
     orientation = cfg.get("format", "vertical")
     if orientation not in tuple(ACCENT_GAPS):
         raise ValueError("format debe ser vertical u horizontal.")
     gap = preferences.get("gap", ACCENT_GAPS[orientation])
-    cues = editorial.get("cues", [])
+    cues = cfg.get("editorial", {}).get("cues", [])
     if not isinstance(cues, list):
         raise ValueError("editorial.cues debe ser una lista de indicaciones.")
     seen = set()

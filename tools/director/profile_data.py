@@ -49,15 +49,11 @@ def validate_preferences(settings):
     for key in ("brief", "purpose"):
         if key in settings and (not isinstance(settings[key], str) or not settings[key].strip()):
             raise ValueError(f"Revisá el texto de preferences.{key}.")
-    for key in ("zoom", "music_level_db"):
-        if key not in settings:
-            continue
-        value = settings[key]
+    if "music_level_db" in settings:
+        value = settings["music_level_db"]
         if type(value) not in (int, float) or not math.isfinite(value):
-            raise ValueError(f"Indicá un número finito en preferences.{key}.")
-        if key == "zoom" and not 0 < value <= 1:
-            raise ValueError("Usá un multiplicador mayor que 0 y hasta 1 en preferences.zoom.")
-        if key == "music_level_db" and not MUSIC_MIN_DB <= value <= MUSIC_MAX_DB:
+            raise ValueError("Indicá un número finito en preferences.music_level_db.")
+        if not MUSIC_MIN_DB <= value <= MUSIC_MAX_DB:
             raise ValueError(f"Elegí entre {MUSIC_MIN_DB} y {MUSIC_MAX_DB} dB en preferences.music_level_db.")
 
 
