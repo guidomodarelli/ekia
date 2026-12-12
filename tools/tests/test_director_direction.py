@@ -449,3 +449,249 @@ def test_family_must_be_a_stable_identifier():
     with pytest.raises(ValueError, match="family"):
         plan_for(transcript("Una flor."), story(), beats((1, "focus")), shots("camera"),
                  catalog=[asset("flower", "Flor", family=[])])
+
+
+class QuietNarrator:
+    """Prefer a quiet reading unless the measured take calls for a specific accent."""
+
+    def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+        fields = schema["properties"]
+        if "summary" in fields:
+            return story()
+        reply = {}
+        for name, field in fields.items():
+            choices = field["enum"]
+            ordered = [entry for intent in ("rest@", "focus@") for entry in choices if entry.startswith(intent)]
+            reply[name] = ordered[0]
+        return parse_answer(json.dumps(reply), schema)
+
+
+def spoken_cues(words, levels, gap=2.5):
+    measurements = [-36.0] * len(words)
+    for index, value in levels.items():
+        measurements[index] = value
+    voice = {"emphasis": list(levels), "levels_dbfs": measurements}
+    return direct(QuietNarrator(), words, words[-1]["end"], observations={"voice": voice}, catalog=[],
+                  preferences={"gap": gap}, orientation="vertical")
+
+
+def test_a_quiet_proposal_keeps_the_spoken_opening_turn_and_resolution():
+    words = transcript("Llovía demasiado. Una pausa. Se hizo de noche. Dejé de esperar. Volvió el sol.", 1.0)
+    direction = spoken_cues(words, {0: -21, 7: -19, 12: -20, 13: -18})
+    actual = [event["word_index"] for event in rendered(words, direction) if event["layer"] == "camera"]
+    check(actual == [0, 7, 13], f"El plan perdió el arco de énfasis sonoros o acentuó un artículo ({actual}).")
+    check([cue["intent"] for cue in direction["cues"]] == ["focus", "rest", "focus", "rest", "focus"],
+          "Se perdió una pausa sin énfasis de la voz.")
+
+
+def test_nearby_candidates_prioritize_the_stronger_performance_and_keep_profile_distance():
+    words = transcript("Respiré hondo. Apagué la luz. Todo cambió.", 0.8)
+    result = spoken_cues(words, {1: -30, 2: -20, 4: -17, 6: -16}, gap=2.5)
+    actual = [cue["word_index"] for cue in result["cues"] if cue["intent"] != "rest"]
+    check(actual == [2, 6], f"No se ofreció una alternativa con margen para los dos énfasis de voz ({actual}).")
+    check(len([event for event in rendered(words, result) if event["layer"] == "camera"]) == 2,
+          "El render perdió uno de los dos énfasis compatibles.")
+
+
+def test_a_sustained_pause_has_no_forced_accent_even_with_measured_fillers():
+    words = transcript("Costaba dormir. En la cocina. Al final, descansé.", 1.0)
+    result = spoken_cues(words, {0: -25, 2: -22, 3: -20, 7: -23})
+    actual = [cue["word_index"] for cue in result["cues"] if cue["intent"] != "rest"]
+    check(actual == [0, 7], f"Una preposición o artículo desplazó el énfasis real ({actual}).")
+
+
+def test_illustrating_room_for_more_never_announces_a_future_delivery_as_complete():
+    words = transcript("Queda espacio para otro envío.")
+    catalog = [asset("packed", "Se guardó el envío nuevo.", "shelf", "template"),
+               asset("available", "Estante con espacio para un envío más.", "shelf", "template")]
+    result = plan_for(words, story(), beats((1, "focus")), shots("packed"), shots("available"), catalog=catalog)
+    check([item["id"] for item in result["inserts"]] == ["available"],
+          "Se mostró un resultado futuro, en vez de verificar el estado frente a la alternativa.")
+    check(result["inserts"][0]["reason"].endswith("Estante con espacio para un envío más."),
+          "La explicación conservó el estado descartado.")
+
+
+def test_the_current_object_can_have_a_different_state_or_stay_off_camera():
+    words = transcript("Tengo una heladera. Saqué todo, la llené.")
+    catalog = [asset("first", "Heladera con la puerta abierta.", "fridge", "template"),
+               asset("empty", "Heladera vacía.", "fridge", "template"),
+               asset("full", "Heladera llena.", "fridge", "template"),
+               asset("vegetable", "Cajón de verdura.", "drawer", "template"),
+               asset("drawer", "Un cajón vacío.", "drawer", "template")]
+    result = plan_for(words, story(), beats((2, "focus"), (6, "action")),
+                      shots("first", "vegetable", "drawer"), shots("camera", "empty", "full"),
+                      catalog=catalog)
+    check([item["id"] for item in result["inserts"]] == ["empty", "full"],
+          "Se cambió de objeto al leer un verbo sin el sustantivo que introdujo la frase anterior.")
+
+
+def test_final_invitation_cannot_replace_the_promised_material_with_unrelated_art():
+    words = transcript("Descargá tu receta. Fijate cuánto tardás.")
+    catalog = [asset("recipe", "Receta de cocina.", "recipe"),
+               asset("receipt", "Factura de compra.", "receipt")]
+    result = plan_for(words, story(), beats((2, "action"), (5, "focus")), shots("recipe", "receipt"),
+                      {"clase": "literal"}, {"clase": "literal"}, catalog=catalog)
+    check([item["id"] for item in result["inserts"]] == ["recipe"],
+          "Un recurso distinto del anunciado reemplazó el material del cierre sin evidencia.")
+
+
+def test_state_verification_can_keep_the_person_when_no_choice_fits():
+    words = transcript("El espacio era insuficiente.")
+    catalog = [asset("empty", "Cajón vacío.", "drawer", "template"),
+               asset("new", "Cajón nuevo.", "drawer", "template")]
+    result = plan_for(words, story(), beats((1, "warning")), shots("empty"), shots("camera"), catalog=catalog)
+    check(not result["inserts"], "Si ninguna alternativa es adecuada se debe conservar la cámara.")
+
+
+def test_an_opaque_return_is_decided_using_the_descriptions_of_all_states():
+    catalog = [asset("project_7_c2", "Un vagón sin pasajeros.", "train"),
+               asset("project_5_a3", "Tren con las puertas abiertas.", "train", kind="video", duration=2),
+               asset("project_6_d2", "El vagón vuelve a llenarse.", "train")]
+    class CatalogAware:
+        def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+            fields = schema["properties"]
+            if "summary" in fields:
+                return story()
+            if "beat_0" in fields:
+                return beats((1, "focus"), (3, "action"), (6, "rest"))
+            if "plano_0" in fields:
+                return shots("project_7_c2", "project_5_a3", "camera")
+            if "clase" in fields:
+                return {"clase": "literal"}
+            if "return_to" in fields:
+                known = all(item["description"] in prompt for item in catalog)
+                return {"return_to": "2" if known else "camera"}
+            return {"state": "project_6_d2"}
+
+    result = direct(CatalogAware(), transcript("Vagón vacío. Puertas abiertas. Todos volvieron adentro."), 4,
+                    observations={}, catalog=catalog, preferences={}, orientation="horizontal")
+    check(result["inserts"][-1]["id"] == "project_6_d2",
+          "Los identificadores privados no permiten deducir el retorno sin las descripciones.")
+
+
+def test_coverage_of_a_future_possibility_excludes_a_completed_event_from_the_choices():
+    catalog = [asset("A", "Se entregó el documento.", "stack", "template"),
+               asset("B", "Queda capacidad disponible.", "stack", "template")]
+    class ResultFirst:
+        def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+            fields = schema["properties"]
+            if "summary" in fields:
+                return story()
+            if "beat_0" in fields:
+                return beats((1, "focus"))
+            if "clase" in fields:
+                return {"clase": "literal"}
+            return {key: next((name for name in ("A", "B", "camera") if name in options["enum"]))
+                    for key, options in fields.items()}
+
+    result = direct(ResultFirst(), transcript("Hay capacidad para otro documento."), 3,
+                    observations={}, catalog=catalog, preferences={}, orientation="vertical")
+    check(result["inserts"] and result["inserts"][0]["id"] == "B",
+          "El modelo todavía puede convertir capacidad en un envío concreto.")
+
+
+def test_a_shared_adjective_does_not_switch_a_linked_sequence_to_another_object():
+    words = transcript("Traje un equipo. Lo desarmo, lo armo de nuevo, lo enciendo.")
+    catalog = [asset("off", "Equipo apagado.", "computer", "template"),
+               asset("on", "Equipo de nuevo encendido.", "computer", "template"),
+               asset("part", "Teclado nuevo.", "keyboard", "template"),
+               asset("box", "Teclado embalado.", "keyboard", "template")]
+
+    class LinkedShots:
+        def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+            fields = schema["properties"]
+            if "summary" in fields:
+                return story()
+            if "beat_0" in fields:
+                return beats((2, "focus"), (9, "action"))
+            if "plano_0" in fields and len(fields["plano_0"]["enum"]) == len(catalog) + 1:
+                return shots("off", "part", "part", "on")
+            return {name: next(value for value in options["enum"] if value != "camera")
+                    for name, options in fields.items()}
+
+    result = direct(LinkedShots(), words, 6, observations={}, catalog=catalog, preferences={}, orientation="vertical")
+    check(all(item["id"] in ("off", "on") for item in result["inserts"]),
+          "El adjetivo nuevo cambió a otro objeto durante una acción encadenada.")
+
+
+def test_templates_do_not_predict_a_subject_before_it_is_introduced():
+    words = transcript("Me quedé pensando. El barco llegó.")
+    class EarlyShot:
+        def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+            fields = schema["properties"]
+            if "summary" in fields:
+                return story()
+            if "beat_0" in fields:
+                return beats((2, "focus"), (4, "action"))
+            return {name: "boat" for name in fields}
+
+    result = direct(EarlyShot(), words, 3, observations={}, catalog=[
+        asset("boat", "Barco en el puerto", "ship", "template"),
+        asset("sailing", "Barco en el mar", "ship", "template")], preferences={}, orientation="vertical")
+    check([(item["id"], item["start"]) for item in result["inserts"]] == [("boat", 1.5)],
+          "El recurso ilustra la solución durante una pausa reflexiva previa a la introducción del objeto.")
+
+
+def test_an_ambiguous_descriptor_is_not_an_introduction_for_an_unrelated_object():
+    words = transcript("La clase estaba lista. Al fin. Esto me sorprendió. Llegó el tren.")
+    catalog = [asset("class", "Clase lista.", "classroom"),
+               asset("train", "Estación lista para recibir un tren.", "station", "template"),
+               asset("busy", "Estación con muchos trenes.", "station", "template")]
+    class AmbiguousWord:
+        def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+            fields = schema["properties"]
+            if "summary" in fields:
+                return story()
+            if "beat_0" in fields:
+                return beats((1, "focus"), (5, "rest"), (8, "rest"), (11, "focus"))
+            if "plano_0" in fields:
+                return shots("class", "camera", "train", "train")
+            if "clase" in fields:
+                return {"clase": "literal"}
+            return {name: "train" for name in fields}
+    result = direct(AmbiguousWord(), words, 6, observations={}, catalog=catalog, preferences={}, orientation="vertical")
+    check([item["start"] for item in result["inserts"] if item["id"] == "train"] == [4.5],
+          "Una palabra compartida por varias familias introdujo prematuramente el objeto.")
+
+
+def test_a_single_asset_cannot_represent_a_completed_outcome_before_it_happens():
+    words = transcript("Hay espacio para otra entrega.")
+    result = plan_for(words, story(), beats((1, "focus")), shots("new"), {"clase": "literal"},
+                      catalog=[asset("new", "Llegó una nueva entrega.")])
+    check(not result["inserts"], "Un recurso sin familia cambió una posibilidad por un hecho consumado.")
+
+
+def test_a_negated_template_is_logged_and_cannot_reappear_during_review():
+    words = transcript("No llegó el paquete.")
+    result = plan_for(words, story(), beats((3, "focus")), shots("pack"),
+                      catalog=[asset("pack", "Paquete recién entregado.", "parcel", "template")])
+    check(not result["inserts"] and any(item.get("verdict") == "negated" for item in result["decisions"]),
+          "Falta en el informe el motivo por el que se descartó la acción negada.")
+
+
+def test_a_literal_new_delivery_after_an_offer_is_still_eligible():
+    words = transcript("Hay lugar para otra entrega. Llegó el paquete.")
+    catalog = [asset("yes", "El paquete llegó.")]
+    result = plan_for(words, story(), beats((1, "focus"), (7, "result")), shots("yes", "yes"),
+                      {"clase": "literal"}, {"clase": "literal"}, catalog=catalog)
+    check([(item["id"], item["start"]) for item in result["inserts"]] == [("yes", 2.5)],
+          "Una petición de capacidad impidió mostrar el resultado confirmado en otra frase.")
+
+
+def test_the_only_accent_cannot_land_on_a_filler_over_a_meaningful_word():
+    words = transcript("La oportunidad llegó.")
+    result = spoken_cues(words, {0: -18})
+    check(result["cues"][0]["word_index"] == 1, "El único énfasis disponible terminó sobre un artículo.")
+
+
+@pytest.mark.parametrize("sentence, expected_start", [
+    ("Revisá el horario. Esperá tranquilo. El horario de trenes cambió.", 2.5),
+    ("El horario de trenes cambió. Esperá tranquilo. Revisá el horario.", 0.0),
+])
+def test_repeated_static_art_is_reserved_for_the_more_specific_mention(sentence, expected_start):
+    words = transcript(sentence)
+    result = plan_for(words, story(), beats((2 if expected_start else 1, "action"), (3 if expected_start else 5, "rest"), (9, "focus")),
+                      shots("timetable", "camera", "timetable"), {"clase": "literal"}, {"clase": "literal"},
+                      catalog=[asset("timetable", "Horario de trenes")])
+    check([item["start"] for item in result["inserts"]] == [expected_start],
+          "Una imagen estática se repitió cuando una de las menciones era menos específica.")
