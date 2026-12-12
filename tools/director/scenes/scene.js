@@ -239,7 +239,7 @@ function showDocument(width, client) {
 }
 
 /**
- * Moves binders in a staggered fall and folds the contents before closing the lid.
+ * Guides binders along reversible arcs and folds the contents before closing the lid.
  * @param {object} state - Physical properties of the requested state.
  * @param {object} previous - Starting pose, reset to state at every cutaway.
  * @param {number} phase - Linear progress in the current gesture.
@@ -276,18 +276,19 @@ function showSuitcase(state, previous, phase, progress) {
     const to = client ? !!target.client : !target.empty;
     const travel = to ? phase : 1 - phase;
     const delay = client ? 0.22 : (0.4 * position) / (files.length - 2);
-    const falling =
-      from === to
-        ? Number(to)
-        : THREE.MathUtils.clamp((travel - delay) / 0.5, 0, 1);
-    file.visible = falling > 0;
-    file.scale.set(1 - compression * 0.5, height, 1);
+    const lift = from === to ? Number(!to) : 1 - ease((travel - delay) / 0.5);
+    // Lift at full size first. Taper the binder itself before it reaches the matte.
+    const size = 1 - ease((lift - 0.2) / 0.8);
+    file.visible = size > 0;
+    if (!file.visible) return;
+    const arc = Math.sin(Math.PI * lift);
+    file.scale.set(1 - compression * 0.5, height, 1).multiplyScalar(size);
     file.position.set(
       -2.27 + (position + 0.5) * step,
-      0.497 + 0.965 * height + 5.5 * (1 - falling * falling),
-      0.102,
+      0.497 + 0.965 * height + 3.1 * lift,
+      0.102 - 0.4 * arc,
     );
-    file.rotation.z = (position % 2 ? -0.08 : 0.08) * (1 - falling);
+    file.rotation.z = (position % 2 ? -0.08 : 0.08) * arc * lift;
   });
   return compression * 1.2;
 }

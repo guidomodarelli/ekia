@@ -96,6 +96,31 @@ def test_contents_follow_action_from_empty_to_full(sequence):
         f"ERROR: faltó el llenado. POR QUÉ: cambió la historia del objeto entre dos frases contiguas. {REPAIR}")
 
 
+def test_binders_leave_and_return_without_crossing_the_edges(tmp_path):
+    states = [("full", 0, .04), ("empty", .04, 1.08), ("full", 1.08, 2.12), ("squeezed", 2.12, 2.52)]
+    inserts = [{"id": f"suitcase_{name}", "start": start, "end": end} for name, start, end in states]
+    clips = materialize(inserts, {}, tmp_path)
+    initial, leaving, returning, bouncing = [_frames(clip["path"]) for clip in clips]
+    assert _yellow(initial)[0] > 300 and _yellow(leaving)[-1] < 40 and _yellow(returning)[0] < 40, (
+        f"ERROR: no se vació la valija. POR QUÉ: la segunda acción necesita partir del interior vacío. {REPAIR}")
+    assert _yellow(returning)[-1] > 300 and _yellow(bouncing).min() > 300, (
+        f"ERROR: se perdieron carpetas. POR QUÉ: la valija debe volver a llenarse antes del rebote. {REPAIR}")
+    for action in (leaving, returning):
+        assert np.count_nonzero(_yellow(action[:, :36]) > 20) >= 3, (
+            f"ERROR: faltó el recorrido de las carpetas. POR QUÉ: deben elevarse por encima del contenido. {REPAIR}")
+    frames = np.concatenate((leaving, returning, bouncing))
+    blue = (frames[..., 2] > 145) & (frames[..., 0] < 100)
+    assert blue.sum(axis=(1, 2)).min() > 900, (
+        f"ERROR: desapareció la valija. POR QUÉ: el cuerpo debe seguir visible durante todo el gesto. {REPAIR}")
+    # A four-pixel band here corresponds to a 16-pixel margin in the encoded insert.
+    for side, band in (("superior", frames[:, :4]), ("inferior", frames[:, -4:]),
+                       ("izquierdo", frames[:, :, :4]), ("derecho", frames[:, :, -4:])):
+        clipped = np.flatnonzero(band.max(axis=(1, 2, 3)) > 100)
+        assert not clipped.size, (
+            f"ERROR: borde {side} invadido en los cuadros {clipped.tolist()}. "
+            f"POR QUÉ: se corta el objeto antes de salir del plano. {REPAIR}")
+
+
 def test_lid_press_changes_then_returns_without_hiding_contents(sequence):
     squeezed = sequence[2]
     top = squeezed[:, :44, :, :]
