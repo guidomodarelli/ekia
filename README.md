@@ -27,6 +27,18 @@ Vive en `~/ekia` y se usa desde la carpeta de trabajo (`Documents/Editar con IA`
 
 ---
 
+## Editar desde el crudo
+
+Con el [kit instalado](INSTALL.md), podés pedir en el chat de la carpeta de trabajo «Editá esta grabación en automático». EKIA elige las tomas y el gancho, sincroniza textos, cámara, gráficos y sonido, y revisa la exportación. Si querés elegir el gancho o ver el borrador antes de exportar, decilo en el pedido.
+
+También podés ejecutar la edición local desde la carpeta de trabajo. En Linux y macOS, por ejemplo, usá el archivo que guardaste en `2 Crudos`.
+
+```bash
+~/ekia/python/bin/python ~/ekia/tools/auto_edit.py "2 Crudos/toma.mp4"
+```
+
+El MP4 y su informe quedan en `3 Editados/toma/` en una versión nueva. La primera ejecución descarga el [modelo local](tools/director/runtime.md). El comando funciona sin elegir un perfil y mantiene separados los recursos de cada persona. La [guía de edición autónoma](tools/director/usage.md) explica el uso en Windows, cómo sumar clips y fotos propios y cómo retomar un borrador. Llevar la versión a Reloop para revisión es un paso aparte.
+
 ## 🗂️ Qué hay adentro
 
 | Carpeta | Qué es |
@@ -36,7 +48,7 @@ Vive en `~/ekia` y se usa desde la carpeta de trabajo (`Documents/Editar con IA`
 | 👀 `reloop/web/src/app/routes/video/` | La página de un video (`/v/<id>`, en la app de React): comentarios con tiempo, dibujos, transcripción y estados. |
 | 📝 `reloop/web/src/app/routes/preproduction/` | Guiones: ganchos, líneas y pregunta final. «Copiar guion» trae los 3 ganchos y una frase por párrafo, para respirar entre frases. |
 | 📱 `reloop/web/src/app/routes/lite/` | Reloop Lite (`/lite`), el del celu, con «Leer mientras grabo». |
-| 🛠️ `tools/` | Los comandos: `reloop.py` (open, upload, feedback, trash, backup), `backup.py`, `preproduction.py`, `scale.py`, `phone.py`, `reel.py` y los demás. Comandos y flags en inglés; la ayuda (`--help`), en castellano. |
+| 🛠️ `tools/` | Los comandos: `reloop.py` (open, upload, feedback, trash, backup), `backup.py`, `preproduction.py`, `scale.py`, `phone.py`, `auto_edit.py`, `reel.py` y los demás. Comandos y flags en inglés; la ayuda (`--help`), en castellano. |
 | 🔤 `fonts/` · 🧭 `guia/` | Tipografías y la guía de sesión nueva. |
 | 🎨 `brand/` | Los logos de ekia y de Reloop (claro y oscuro). El violeta es siempre `#8574ED`: las letras «ia» en ekia y «loop» en reloop. |
 
