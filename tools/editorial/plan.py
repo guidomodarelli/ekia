@@ -31,7 +31,7 @@ def _number(value):
     return isinstance(value, (float, int)) and not isinstance(value, bool) and math.isfinite(value)
 
 
-def _validate_words(words, duration):
+def validate_words(words, duration):
     if not _number(duration) or duration <= 0:
         raise ValueError("La duración de la pieza debe ser positiva y finita.")
     if not isinstance(words, list):
@@ -49,7 +49,7 @@ def _validate_words(words, duration):
         previous_end = end
 
 
-def _validate_options(options):
+def validate_options(options):
     if not isinstance(options, dict):
         raise ValueError("Cada sección de editorial debe ser un objeto.")
     if "strength" in options and not (_number(options["strength"]) and 0 < options["strength"] <= 1):
@@ -62,11 +62,11 @@ def _validate_options(options):
 
 def _direction(words, cfg):
     editorial = cfg.get("editorial", {})
-    _validate_options(editorial)
+    validate_options(editorial)
     preferences = {}
     for name in ("style", "profile"):
         options = editorial.get(name, {})
-        _validate_options(options)
+        validate_options(options)
         preferences.update(options)
     preferences.update(editorial)
     orientation = cfg.get("format", "vertical")
@@ -78,7 +78,7 @@ def _direction(words, cfg):
         raise ValueError("editorial.cues debe ser una lista de indicaciones.")
     seen = set()
     for cue in cues:
-        _validate_options(cue)
+        validate_options(cue)
         index = cue.get("word_index")
         if type(index) is not int or not 0 <= index < len(words) or index in seen:
             raise ValueError("Cada word_index de editorial.cues debe señalar una palabra única, desde cero.")
@@ -99,7 +99,7 @@ def _direction(words, cfg):
 
 def build_plan(words, duration, cfg):
     """Devuelve eventos por tiempo, con índices sobre words. El índice -1 señala el título sin voz."""
-    _validate_words(words, duration)
+    validate_words(words, duration)
     if not isinstance(cfg, dict):
         raise ValueError("La configuración del video debe ser un objeto.")
     hook = cfg.get("hook", [])

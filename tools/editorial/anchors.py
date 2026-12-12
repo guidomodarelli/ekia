@@ -33,7 +33,7 @@ def _signal(token, ambiguous):
     return 0, "focus"
 
 
-def _phrases(words):
+def phrases(words):
     start = 0
     for index in range(1, len(words)):
         previous = words[index - 1]
@@ -51,7 +51,7 @@ def suggest_anchors(words, cues, gap):
     selected = {cue["word_index"]: cue for cue in cues}
     directed = [words[index]["start"] for index, cue in selected.items() if cue["intent"] != "rest"]
     next_start = 0
-    for phrase in _phrases(words):
+    for phrase in phrases(words):
         marks = [selected[index] for index in phrase if index in selected]
         if marks:
             yield from (cue for cue in marks if cue["intent"] != "rest")
