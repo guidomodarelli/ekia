@@ -1,4 +1,5 @@
 """Control del archivo final y de la evidencia del compositor y la mezcla."""
+import math
 import subprocess
 
 import pytest
@@ -167,3 +168,16 @@ def test_loudness_warning_applies_only_to_sources_with_audio(video, edit, tmp_pa
     expect(review(output, report, words), "loudness", "warning")
     report["audio"]["has_source_audio"] = False
     assert not any(issue["code"] == "loudness" for issue in review(output, report, words))
+
+
+@pytest.mark.parametrize("track,limit", [("music", -15), ("sfx", -9)])
+def test_mix_limit_accepts_float_noise_but_not_a_thousandth_of_a_db(video, edit, track, limit):
+    report, words = edit
+    key = track + "_over_voice_db"
+    report["audio"][key] = math.nextafter(limit, math.inf)
+    assert not review(video, report, words), (
+        "ERROR: se rechaza el margen exacto. POR QUÉ: la medida RMS puede diferir un paso de coma flotante. "
+        "CÓMO: revisá la comparación de niveles en editorial/quality.py."
+    )
+    report["audio"][key] = limit + 0.001
+    expect(review(video, report, words), track + "_level")

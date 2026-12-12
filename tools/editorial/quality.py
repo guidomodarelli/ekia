@@ -14,6 +14,7 @@ MIN_CONTRAST = 4.5
 MIN_MOTION_FRAMES = 3
 REPEATED_ACCENTS = 3
 DENSITY_WINDOW = 1.0
+MIX_ROUNDING_DB = 1e-12  # Margen numérico para la conversión RMS a dB.
 
 
 def _luminance(color):
@@ -122,7 +123,7 @@ def _audio(audio, count, add):
             "revisá los eventos de audio y repetí la mezcla")
     for key, label, limit in (("music", "Música", MUSIC_MARGIN_DB), ("sfx", "Efectos", SFX_MARGIN_DB)):
         level = audio.get(key + "_over_voice_db")
-        if level is not None and level > -limit:
+        if level is not None and level > -limit + MIX_ROUNDING_DB:
             add(key + "_level", f"{label} a {level:+.1f} dB de la voz", "puede tapar el diálogo",
                 f"bajá la pista hasta dejar al menos {limit} dB de margen")
     if audio.get("peak_dbfs", 0) >= 0:
