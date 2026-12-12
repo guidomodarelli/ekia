@@ -1,0 +1,451 @@
+"""Exercise the semantic direction with the real engine planner."""
+import json
+
+import pytest
+
+from director.direction import direct
+from director.schema import parse_answer
+from editorial.plan import build_plan
+
+
+def check(condition, detail):
+    assert condition, (f"ERROR: {detail} POR QUÉ: la dirección automática llega al video sin aprobación previa. "
+                       "CÓMO: revisá tools/director/direction.py y repetí pytest tests/test_director_direction.py.")
+
+
+class RecordedReplies:
+    """Fixed inference replies, parsed against the same schema as the local model."""
+
+    def __init__(self, *replies):
+        self.replies = iter(replies)
+
+    def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+        return parse_answer(json.dumps(next(self.replies)), schema)
+
+
+def transcript(sentence, step=0.5):
+    return [{"word": token, "start": i * step, "end": (i + 1) * step}
+            for i, token in enumerate(sentence.split())]
+
+
+def plan_for(words, *replies, catalog=(), preferences=None, observations=None, orientation="vertical", progress=None):
+    return direct(RecordedReplies(*replies), words, words[-1]["end"] if words else 4.0,
+                  observations=observations or {}, catalog=list(catalog), preferences=preferences or {},
+                  orientation=orientation, progress=progress)
+
+
+def story(hook="0", emotion="calm"):
+    return {"summary": "Cómo ordenar los apuntes", "hook": hook, "emotion": emotion}
+
+
+def test_story_opens_with_a_complete_quote_and_respects_the_voice_and_profile():
+    words = transcript("Tenía dudas. Ahora entiendo.")
+    result = plan_for(words, story("1"), beats((1, "focus"), (3, "result")))
+    check(" ".join(result["hook"]) == "Ahora entiendo.", "El gancho inventó o cortó una frase.")
+    check(result["summary"] == "Cómo ordenar los apuntes", "Falta el propósito de la edición.")
+    check(result["emotion"] == "calm", "No se conservó el clima narrativo sugerido.")
+
+
+def test_muted_input_can_open_with_a_title_from_the_scene():
+    result = plan_for([], story("Así se mueve la luz"), observations={"visual": {"summary": "Una lámpara encendida"}})
+    check(" ".join(result["hook"]) == "Así se mueve la luz", "Falta el título del video sin diálogo.")
+    check(result["cues"] == [] and result["inserts"] == [], "Se inventaron marcas de voz en un video mudo.")
+    check({event["layer"] for event in build_plan([], 4, result)} == {"text", "camera", "graphic", "sfx"},
+          "La escena muda no se puede entregar con las cuatro capas.")
+
+
+def test_opening_breaks_into_two_readable_lines_without_rewriting_the_words():
+    words = transcript("Lo resolví en tres pasos sencillos.")
+    result = plan_for(words, story(), beats((1, "focus")))
+    check(len(result["hook"]) == 2 and " ".join(result["hook"]) == "Lo resolví en tres pasos sencillos.",
+          "Una frase de 34 letras se dejaría ilegible en una sola línea.")
+    check(max(map(len, result["hook"])) <= 22, "El corte del título no aprovechó las dos líneas.")
+
+
+def test_unfinished_clause_cannot_be_the_title_when_a_complete_alternative_exists():
+    words = transcript("El problema es... Esto lo resolví.")
+    result = plan_for(words, story("0"), beats((1, "focus"), (5, "result")))
+    check(" ".join(result["hook"]) == "Esto lo resolví.", "La apertura usa una frase que queda en suspenso.")
+
+
+def test_invalid_shape_fails_before_consulting_the_model():
+    with pytest.raises(ValueError, match="orientation"):
+        plan_for(transcript("Había dudas."), story(), orientation="unknown")
+
+
+def beats(*choices):
+    return {f"beat_{index}": f"{intent}@{word_index}"
+            for index, (word_index, intent) in enumerate(choices)}
+
+
+def rendered(words, direction, preferences=None, orientation="vertical"):
+    config = {"hook": direction["hook"], "format": orientation, "editorial": {
+        **(preferences or {}), "cues": direction["cues"], "emotion": direction["emotion"]}}
+    return build_plan(words, words[-1]["end"], config)
+
+
+def test_directed_emphasis_and_expressive_pause_reach_the_renderer():
+    words = transcript("Preparo los papeles. Sigo de largo. Y ahora sí.", 0.95)
+    result = plan_for(words, story(), beats((0, "action"), (3, "rest"), (8, "result")))
+    effects = [(event["kind"], event["word_index"]) for event in rendered(words, result) if event["layer"] == "sfx"]
+    check(effects == [("whoosh", 0), ("pop", 8)], "El significado de la frase o el descanso no llegaron a la mezcla.")
+    check(all(cue["reason"] and "strength" in cue for cue in result["cues"]), "Falta explicar una indicación.")
+    check(bool(result["decisions"]), "El informe no explica las decisiones automáticas.")
+
+
+def test_voice_wins_over_nearby_gesture_and_profile_defines_the_tone():
+    words = transcript("Buscaba algo. Por fin apareció. Festejamos.", 0.5)
+    profile = {"gap": 3, "strength": 0.3, "emotion": "neutral"}
+    result = plan_for(words, story(), beats((0, "focus"), (4, "result"), (5, "action")),
+                      observations={"voice": {"emphasis": [4]}}, preferences=profile)
+    cues = [cue for cue in result["cues"] if cue["intent"] != "rest"]
+    check(len(cues) == 1 and cues[0]["word_index"] == 4, "La cámara perdió la palabra que enfatizó la persona.")
+    check(cues[0]["strength"] == 0.3 and result["emotion"] == "neutral", "El modelo ignoró los límites elegidos.")
+    check([event["kind"] for event in rendered(words, result, profile) if event["layer"] == "graphic"] == ["check"],
+          "El plan del render volvió a agregar gestos donde se decidió descansar.")
+
+
+def test_whole_piece_cannot_lose_all_four_layers_if_the_model_votes_to_rest():
+    words = transcript("Un día cualquiera. Nada que agregar.")
+    result = plan_for(words, story(), beats((2, "rest"), (5, "rest")), observations={"voice": {"emphasis": [1]}})
+    check([(cue["word_index"], cue["intent"]) for cue in result["cues"] if cue["intent"] != "rest"] == [(1, "focus")],
+          "Sin sugerencias tiene que haber un acento neutro en el énfasis de la voz.")
+    check({event["layer"] for event in rendered(words, result)} == {"text", "camera", "graphic", "sfx"},
+          "Al descansar todas las frases se perdió una capa.")
+
+
+@pytest.mark.parametrize("sentence", ["No quedó listo.", "¿Ya funciona?", "Si funciona avisame.", "Todo salió bien..."])
+def test_ambiguous_claims_are_highlighted_without_issuing_a_verdict(sentence):
+    words = transcript(sentence)
+    result = plan_for(words, story(), beats((1, "result")))
+    check(len(result["cues"]) == 1 and result["cues"][0]["intent"] == "focus",
+          "Un gesto de aprobación afirma algo incierto o incompleto.")
+
+
+def asset(identifier, description, family="", kind="image", **extra):
+    return {"id": identifier, "description": description, "family": family, "kind": kind, **extra}
+
+
+def shots(*choices):
+    return {f"plano_{index}": selected for index, selected in enumerate(choices)}
+
+
+def test_selected_assets_are_timed_to_the_words_and_yes_means_illustrate():
+    words = transcript("Guardé mis notas. Me sentí feliz. Hice la lista.")
+    catalog = [asset("notes", "Una libreta"), asset("list", "Una lista de tareas")]
+    progress = []
+    result = plan_for(words, story(), beats((2, "focus"), (4, "rest"), (8, "result")),
+                      shots("notes", "camera", "list"), {"clase": "literal"}, {"clase": "literal"},
+                      catalog=catalog, progress=progress.append)
+    check([(entry["id"], entry["start"], entry["end"]) for entry in result["inserts"]] ==
+          [("notes", 0, 1.5), ("list", 3.0, 4.5)], "Los apoyos perdieron su intervalo o taparon la expresión.")
+    check(all(entry["reason"] for entry in result["inserts"]) and progress, "Falta explicar la selección automática.")
+
+
+def test_commas_preserve_actions_in_a_sequence_and_fill_short_camera_flashes():
+    words = transcript("Abro la caja, saco todo, la cierro.")
+    for word in words[3:]:
+        word["start"] += 0.19
+        word["end"] += 0.19
+    catalog = [asset("open", "Abierta", "box"), asset("empty", "Vacía", "box"), asset("closed", "Cerrada", "box")]
+    result = plan_for(words, story(), beats((2, "action")), shots("open", "empty", "closed"),
+                      {"clase": "literal"}, {"clase": "acción"}, {"clase": "acción"}, catalog=catalog)
+    inserts = result["inserts"]
+    check([entry["id"] for entry in inserts] == ["open", "empty", "closed"], "Las acciones quedaron agrupadas.")
+    check(inserts[0]["end"] == inserts[1]["start"] == words[3]["start"],
+          "Reaparece la cámara durante menos de cinco cuadros.")
+    check(inserts[1]["end"] == inserts[2]["start"], "Los apoyos se solapan o cortan antes de que llegue la frase.")
+
+
+@pytest.mark.parametrize("label,verdict", [
+    ("contradicción", "contradiction"), ("sin_relación", "unrelated"), ("ambiguo", "uncertain")
+])
+def test_unconfirmed_art_is_removed_without_removing_spoken_words(label, verdict):
+    words = transcript("Guardé mis notas.")
+    result = plan_for(words, story(), beats((2, "focus")), shots("notes"), {"clase": label},
+                      catalog=[asset("notes", "Notas")])
+    check(result["inserts"] == [] and any(item.get("verdict") == verdict for item in result["decisions"]),
+          "El informe no distingue la imagen descartada de la ausencia de propuestas.")
+    check(len([event for event in rendered(words, result) if event["layer"] == "text"]) == len(words),
+          "Se perdieron palabras al descartar una imagen.")
+
+
+def test_negative_speech_cannot_turn_into_an_affirmation_even_if_the_first_review_fails():
+    words = transcript("No compré el libro.")
+    result = plan_for(words, story(), beats((3, "result")), shots("book"), {"clase": "literal"},
+                      catalog=[asset("book", "Libro recién comprado")])
+    check(not result["inserts"] and any(item.get("verdict") == "negated" for item in result["decisions"]),
+          "Un objeto explícitamente negado aparece como compra realizada.")
+
+
+def test_video_insert_requires_enough_frames_and_cannot_cross_a_long_pause():
+    words = transcript("Veo las nubes. Sale el sol.")
+    for word in words[3:]:
+        word["start"] += 1
+        word["end"] += 1
+    catalog = [asset("sky", "Nubes", kind="video", duration=1.5), asset("sun", "Sol", kind="video", duration=0.5)]
+    result = plan_for(words, story(), beats((2, "focus"), (5, "focus")), shots("sky", "sun"),
+                      {"clase": "literal"}, {"clase": "literal"}, catalog=catalog)
+    check([(entry["id"], entry["end"]) for entry in result["inserts"]] == [("sky", 1.5)],
+          "Se extendió un clip más allá de su duración.")
+    check(any(item.get("verdict") == "too_short" for item in result["decisions"]),
+          "El rechazo de un clip corto no aparece en el informe.")
+
+
+def test_no_external_file_can_enter_the_plan_if_the_model_suggests_a_path():
+    words = transcript("Una imagen.")
+    with pytest.raises(RuntimeError, match="esquema"):
+        plan_for(words, story(), beats((1, "focus")), shots("../private.jpg"), catalog=[asset("safe", "Documento")])
+
+
+@pytest.mark.parametrize("assets", [
+    [asset("valid", "Uno"), asset("valid", "Dos")],
+    [asset("camera", "Impostor")],
+    [asset("", "Sin identidad")],
+    [asset("bad", "Sin tipo", kind="other")],
+    [asset("short", "Sin duración", kind="video")],
+])
+def test_catalog_requires_unique_known_resource_ids(assets):
+    with pytest.raises(ValueError, match="catalog"):
+        plan_for(transcript("Un proceso."), story(), beats((1, "focus")), catalog=assets)
+
+
+def test_repeated_art_on_adjacent_phrases_becomes_one_continuous_insert():
+    words = transcript("Vi el mapa. Lo seguí.")
+    result = plan_for(words, story(), beats((2, "focus"), (4, "rest")), shots("map", "map"),
+                      {"clase": "literal"}, {"clase": "acción"}, catalog=[asset("map", "Mapa")])
+    check([(item["id"], item["start"], item["end"]) for item in result["inserts"]] == [("map", 0, 2.5)],
+          "El mismo mapa se reinicia al cambiar de frase.")
+
+
+@pytest.mark.parametrize("chosen", ["room", "camera"])
+def test_a_returning_metaphor_matches_the_described_state_or_stays_on_camera(chosen):
+    words = transcript("El cajón estaba lleno. Lo vacié. Repensé el método. Ahora hay lugar.")
+    catalog = [asset("full", "Cajón lleno", "drawer"), asset("empty", "Cajón vacío", "drawer"),
+               asset("room", "Cajón con lugar libre", "drawer"), asset("added", "Cajón con un objeto nuevo", "drawer")]
+    result = plan_for(words, story(), beats((3, "warning"), (5, "focus"), (8, "rest"), (11, "result")),
+                      shots("full", "empty", "camera", "camera"), {"clase": "literal"}, {"clase": "acción"},
+                      {"return_to": "3"}, {"state": chosen}, catalog=catalog)
+    expected = ["full", "empty", "room"] if chosen == "room" else ["full", "empty"]
+    check([entry["id"] for entry in result["inserts"]] == expected,
+          "El cierre no respeta el estado verificado de la metáfora.")
+    check(any(item.get("return_to") == 3 and item.get("state") == chosen for item in result["decisions"]),
+          "No se registró la comprobación de continuidad.")
+
+
+def test_a_video_insert_never_overruns_when_merging_a_repeated_shot():
+    words = transcript("Se encendió. Siguió prendido.")
+    result = plan_for(words, story(), beats((1, "focus"), (3, "rest")), shots("light", "light"),
+                      {"clase": "literal"}, {"clase": "acción"},
+                      catalog=[asset("light", "Bombilla", kind="video", duration=1.1)])
+    check([(entry["id"], entry["end"]) for entry in result["inserts"]] == [("light", 1)],
+          "Un clip demasiado corto se reinicia o se estira.")
+
+
+def test_a_pause_and_a_call_to_action_do_not_replace_a_complete_opening():
+    words = transcript("El problema es la demora. Comentá YA.")
+    for item in words[3:]:
+        item["start"] += 1
+        item["end"] += 1
+    result = plan_for(words, story(), beats((1, "warning"), (4, "focus"), (5, "action")))
+    check(" ".join(result["hook"]) == "El problema es la demora.",
+          "El título se cortó en la pausa o en el verbo de enlace.")
+
+
+def test_proposed_articles_are_never_choices_for_an_accent():
+    words = transcript("Ya encontré la respuesta.")
+    with pytest.raises(RuntimeError, match="esquema"):
+        plan_for(words, story(), beats((2, "action")))
+
+
+def test_a_call_to_action_cannot_be_selected_as_the_hook():
+    words = transcript("Esto me dio resultado. Comentá YA.")
+    with pytest.raises(RuntimeError, match="esquema"):
+        plan_for(words, story("1"), beats((1, "focus"), (4, "action")))
+
+
+@pytest.mark.parametrize("sentence", ["Yo no firmé nunca.", "El contrato no está firmado.", "Receta inconclusa..."])
+def test_neither_negated_nor_incomplete_shots_are_illustrated_by_a_positive_object(sentence):
+    words = transcript(sentence)
+    result = plan_for(words, story(), beats((1, "focus")), shots("paper"), {"clase": "literal"},
+                      catalog=[asset("paper", "Documento firmado")])
+    check(not result["inserts"], "La imagen presenta una acción negada o inconclusa como un hecho.")
+
+
+def test_one_illustration_cannot_return_when_the_new_state_does_not_fit_the_words():
+    words = transcript("Abro la puerta. La cierro. No se rompió.")
+    catalog = [asset("open", "Abierta", "door"), asset("closed", "Cerrada", "door"),
+               asset("broken", "Puerta rota", "door")]
+    result = plan_for(words, story(), beats((2, "action"), (4, "rest"), (7, "focus")),
+                      shots("open", "closed", "camera"), {"clase": "literal"}, {"clase": "acción"},
+                      {"return_to": "2"}, {"state": "broken"}, catalog=catalog)
+    check([item["id"] for item in result["inserts"]] == ["open", "closed"],
+          "Una metáfora se contradice cuando vuelve en una frase negada.")
+
+
+def test_missing_asset_description_has_an_actionable_failure():
+    with pytest.raises(ValueError, match="catalog"):
+        plan_for(transcript("Una planta."), story(), beats((1, "focus")), shots("camera"),
+                 catalog=[{"id": "plant", "kind": "image"}])
+
+
+def test_a_batch_of_many_clauses_preserves_its_first_and_last_words():
+    words = transcript(" ".join("Un paso." for _ in range(80)), step=1.5)
+
+    class LongSource:
+        def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+            choices = schema["properties"]
+            if "summary" in choices:
+                return story()
+            check(len(choices) <= 24, "El lote exige demasiadas respuestas para el límite de contexto.")
+            return {name: next(value for value in field["enum"] if value == "camera" or value.startswith("focus@"))
+                    for name, field in choices.items()}
+
+    result = direct(LongSource(), words, words[-1]["end"], observations={}, preferences={}, orientation="vertical",
+                    catalog=[asset("list", "Lista de tareas")])
+    check([cue["word_index"] for cue in result["cues"]] == list(range(1, 160, 2)),
+          "Al cambiar de lote, la dirección apuntó a otra palabra.")
+    check(len([event for event in rendered(words, result) if event["layer"] == "text"]) == len(words),
+          "La dirección eliminó texto al cambiar de lote.")
+
+
+def test_voice_details_and_full_signal_arrays_do_not_overflow_the_story_context():
+    words = transcript("Una taza rota.")
+
+    class ContextProbe:
+        def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+            check(len(prompt) < 1800, "La señal por palabra ocupa el contexto de la historia.")
+            if "summary" in schema["properties"]:
+                return story()
+            return beats((1, "focus"))
+
+    direct(ContextProbe(), words, 1.5,
+           observations={"voice": {"pitch_hz": [250] * 1200, "levels_dbfs": [-30] * 1200, "emphasis": [1]}},
+           catalog=[], preferences={}, orientation="vertical")
+
+
+def test_a_negated_consequence_does_not_erase_the_action_that_was_filmed():
+    words = transcript("Empujás y no se mueve.")
+    result = plan_for(words, story(), beats((0, "focus")), shots("push"), {"clase": "acción"},
+                      catalog=[asset("push", "Empujar un mueble")])
+    check([entry["id"] for entry in result["inserts"]] == ["push"],
+          "Negar el movimiento final eliminó también el gesto de empujar.")
+
+
+def test_an_affirmative_resolution_is_distinct_from_its_negative_qualifier():
+    words = transcript("Había un embudo. Lo despejé. Ahora fluye sin demoras.")
+    catalog = [asset("full", "Tubería llena", "pipe"), asset("empty", "Tubería vacía", "pipe"),
+               asset("flow", "Flujo libre", "pipe")]
+    result = plan_for(words, story(), beats((2, "warning"), (4, "rest"), (6, "result")),
+                      shots("full", "empty", "camera"), {"clase": "literal"}, {"clase": "acción"},
+                      {"return_to": "2"}, {"state": "flow"}, catalog=catalog)
+    check([item["id"] for item in result["inserts"]] == ["full", "empty", "flow"],
+          "Un complemento con sin anuló la resolución afirmativa.")
+
+
+def test_a_reused_object_never_hides_a_long_pause():
+    words = transcript("Miro el mapa. Miro el mapa.")
+    for item in words[3:]:
+        item["start"] += 2
+        item["end"] += 2
+    result = plan_for(words, story(), beats((2, "focus"), (5, "focus")), shots("map", "map"),
+                      {"clase": "literal"}, {"clase": "literal"}, catalog=[asset("map", "Mapa")])
+    check([(item["start"], item["end"]) for item in result["inserts"]] == [(0, 1.5), (3.5, 5)],
+          "El mismo recurso quedó congelado sobre una pausa de la toma.")
+
+
+def test_no_brief_flash_of_original_footage_when_a_video_reaches_its_last_frame():
+    words = transcript("Llega el tren. Miro el mapa.")
+    for item in words[3:]:
+        item["start"] += 0.2
+        item["end"] += 0.2
+    result = plan_for(words, story(), beats((2, "focus"), (5, "focus")), shots("train", "map"),
+                      {"clase": "literal"}, {"clase": "literal"},
+                      catalog=[asset("train", "Tren", kind="video", duration=1.5), asset("map", "Mapa")])
+    check([(entry["start"], entry["end"]) for entry in result["inserts"]] == [(0, 1.5), (1.5, 3.2)],
+          "No se anticipó la imagen siguiente para cubrir el hueco entre un clip y otro plano.")
+
+
+def test_opening_and_summary_cannot_be_blank_for_a_silent_video():
+    with pytest.raises(RuntimeError, match="título"):
+        plan_for([], story("  "), observations={"visual": {"summary": "Una puerta"}})
+
+
+def test_progress_covers_each_expensive_stage_of_semantic_inference():
+    words = transcript("Abrí la caja. Después la cerré.")
+    progress = []
+    plan_for(words, story(), beats((2, "focus"), (5, "action")), shots("first", "second"),
+             {"clase": "literal"}, {"clase": "acción"},
+             catalog=[asset("first", "Caja abierta"), asset("second", "Caja cerrada")], progress=progress.append)
+    check(len(set(progress)) >= 4, "La selección de apoyos y su revisión dejan minutos sin progreso visible.")
+
+
+@pytest.mark.parametrize("phrase", ["Y.", "Pero.", "Cuando.", "Comentá HORAS.", "Seguime para más."])
+def test_a_generated_hook_cannot_be_a_connector_or_a_request_for_interaction(phrase):
+    with pytest.raises(RuntimeError, match="título"):
+        plan_for([], story(phrase), observations={"visual": {"summary": "Una puerta"}})
+
+
+def test_a_single_subframe_fragment_never_becomes_an_unrenderable_insert():
+    words = [{"word": "Taza.", "start": 0.002, "end": 0.015}, {"word": "La", "start": 0.1, "end": 0.5},
+             {"word": "limpié.", "start": 0.5, "end": 1.25}]
+    result = plan_for(words, story(), beats((0, "focus"), (2, "result")), shots("cup", "camera"),
+                      {"clase": "literal"}, catalog=[asset("cup", "Taza de café")])
+    check(not result["inserts"], "Se intentó dibujar un apoyo más corto que un cuadro.")
+
+
+def test_camera_rest_at_the_exact_bridge_limit_is_preserved():
+    words = transcript("Elegí la primera opción. Listo.")
+    words[-1].update(start=2.32, end=3.0)
+    result = plan_for(words, story(), beats((2, "focus"), (4, "result")), shots("note", "tick"),
+                      {"clase": "literal"}, {"clase": "literal"},
+                      catalog=[asset("note", "Listado de pasos"), asset("tick", "Tilde")])
+    check(result["inserts"][0]["end"] == 2, "Se tapó una pausa de ocho cuadros por redondeo del tiempo.")
+
+
+def test_an_unrelated_object_cannot_cover_the_story_through_repeated_model_choices():
+    words = transcript("Una idea. Otra idea. Más ideas. Cambio de tema.", 0.75)
+    result = plan_for(words, story(), beats((1, "focus"), (3, "rest"), (5, "rest"), (8, "rest")),
+                      shots("object", "object", "object", "object"), *[{"clase": "literal"}] * 4,
+                      catalog=[asset("object", "Objeto abstracto")])
+    check(sum(item["end"] - item["start"] for item in result["inserts"]) <= 5,
+          "El mismo dibujo elegido en piloto automático ocupa la pieza entera.")
+
+
+def test_a_rejected_insert_must_not_be_reinstated_by_the_same_family():
+    words = transcript("La puerta se abrió. La cerré. Cambié de tema.")
+    catalog = [asset("open", "Puerta abierta", "door"), asset("closed", "Puerta cerrada", "door"),
+               asset("broken", "Puerta rota", "door")]
+    result = plan_for(words, story(), beats((3, "action"), (5, "rest"), (8, "focus")),
+                      shots("open", "closed", "broken"), {"clase": "literal"}, {"clase": "acción"},
+                      {"clase": "sin_relación"}, {"return_to": "2"}, {"state": "broken"}, catalog=catalog)
+    check([item["id"] for item in result["inserts"]] == ["open", "closed"],
+          "La continuidad volvió a colocar un apoyo que la revisión había descartado.")
+
+
+def test_an_opaque_file_id_can_be_chosen_and_reviewed_by_description_without_exposing_its_path():
+    resource = asset("v402", "Lámpara de escritorio", kind="video", duration=2, path="unlisted/device.mp4")
+
+    class DescriptionOnly:
+        def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+            check(resource["path"] not in prompt, "El modelo recibió una ruta ajena al catálogo visible.")
+            fields = schema["properties"]
+            if "summary" in fields:
+                return story()
+            if "beat_0" in fields:
+                return beats((2, "action"))
+            explains = resource["description"] in prompt
+            if "plano_0" in fields:
+                return shots("v402" if explains else "camera")
+            return {"clase": "literal" if explains else "ambiguo"}
+
+    result = direct(DescriptionOnly(), transcript("Prendo la lámpara."), 2, observations={}, catalog=[resource],
+                    preferences={"purpose": "demostración"}, orientation="horizontal")
+    check([item["id"] for item in result["inserts"]] == ["v402"],
+          "El archivo no se pudo elegir por su descripción.")
+
+
+def test_family_must_be_a_stable_identifier():
+    with pytest.raises(ValueError, match="family"):
+        plan_for(transcript("Una flor."), story(), beats((1, "focus")), shots("camera"),
+                 catalog=[asset("flower", "Flor", family=[])])
