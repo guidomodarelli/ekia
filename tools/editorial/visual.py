@@ -1,0 +1,282 @@
+"""Compone sólo los eventos activos. Las imágenes de texto viven lo mismo que su frase."""
+from functools import lru_cache
+import math
+
+from PIL import Image, ImageDraw, ImageFont
+
+import ff
+from .geometry import safe_bounds
+
+BLACK, WHITE = (0, 0, 0), (255, 255, 255)
+MAX_ZOOM = 0.13
+GRAPHIC_SIZE = 116
+ENTER_SECONDS = 0.12
+EXIT_SECONDS = 0.10
+MIN_FONT_SIZE = 38
+UNDERLINE_GAP = 6
+UNDERLINE_HEIGHT = 16
+MAX_TITLE_SECONDS = 4
+
+RED, GREEN = (229, 57, 53), (67, 190, 90)
+DEFAULTS = {"hook_y": 330, "hook_size": 64, "hook_tracking": -50, "hook_color": "green", "boxed": False,
+            "sub_y": 1398, "sub_size": 78, "sub_tracking": -50, "sub_boxed": False, "crf": 17}
+
+
+@lru_cache(maxsize=16)
+def font(name, size):
+    return ImageFont.truetype(ff.font("Poppins-" + name), size)
+
+
+def draw_tracked(draw, x, y, text, face, tracking, fill, stroke=0):
+    """Aplicar el contorno por debajo de toda la línea para que no se coma la letra vecina."""
+    extra = tracking / 1000 * face.size
+    offsets = [draw.textlength(text[:i], font=face) + i * extra for i in range(len(text))]
+    if stroke:
+        for offset, character in zip(offsets, text):
+            draw.text((x + offset, y), character, font=face, fill=BLACK, stroke_width=stroke, stroke_fill=BLACK)
+    for offset, character in zip(offsets, text):
+        draw.text((x + offset, y), character, font=face, fill=fill)
+
+
+def draw_hook(image, cfg):
+    """Gancho compartido por historias y videos, con la barra detrás de la palabra en negrita."""
+    width = image.width
+    draw = ImageDraw.Draw(image)
+    size, boxed, tracking = cfg["hook_size"], cfg["boxed"], cfg["hook_tracking"]
+    regular, bold = font("Medium", size), font("Bold", size)
+    def line_width(text, face):
+        return draw.textlength(text, font=face) + len(text) * tracking / 1000 * face.size
+
+    dark = cfg.get("hook_box") == "black"
+    color = WHITE if dark or not boxed else BLACK
+    line_height = int(size * 1.25)
+    layouts = []
+    for line in cfg["hook"]:
+        parts, x, words = [], 0, line.split(" ")
+        for i, word in enumerate(words):
+            key = word.startswith("*")
+            word = word.replace("*", "")   # también con puntuación pegada, como *querés*?
+            face = bold if key else regular
+            text = word + (" " if i < len(words) - 1 else "")
+            parts.append((text, word, face, x, key))
+            x += line_width(text, face)
+        layouts.append((parts, x))
+    max_width = max(line_size for _, line_size in layouts)
+    top = cfg["hook_y"] - line_height * len(layouts) // 2
+    if boxed:
+        pad = int(size * 0.45)
+        draw.rounded_rectangle([(width - max_width) / 2 - pad, top - pad * 0.7, (width + max_width) / 2 + pad, top + line_height * len(layouts) + pad * 0.5],
+                            radius=int(size * 0.4), fill=BLACK if dark else WHITE)
+    for line_index, (parts, measured_width) in enumerate(layouts):
+        y, x0 = top + line_index * line_height, (width - measured_width) / 2
+        for text, word, face, x, key in parts:   # primero el color de fondo y después las letras
+            if key:
+                base = y + face.getbbox("n")[3]
+                bar_top = base - 0.27 * size
+                draw.rectangle([x0 + x - 6, bar_top, x0 + x + line_width(word, face) - tracking / 1000 * size + 6, bar_top + 0.42 * size],
+                            fill=RED if cfg["hook_color"] == "red" else GREEN)
+        for text, word, face, x, key in parts:
+            draw_tracked(draw, x0 + x, y, text, face, tracking, color, cfg.get('stroke', 0))
+
+
+def _title(cfg, max_width):
+    """Probar el ancho antes de recortar el lienzo para conservar también las palabras largas."""
+    for size in range(cfg["hook_size"], MIN_FONT_SIZE - 1, -1):
+        height = round(size * (len(cfg["hook"]) * 1.25 + 2))
+        image = Image.new("RGBA", (max_width + 4 * size, height))
+        stroke = 0 if cfg["boxed"] else round(size / 14)
+        draw_hook(image, {**cfg, "hook_size": size, "hook_y": height // 2, "stroke": stroke})
+        bounds = image.getbbox()
+        if bounds and bounds[2] - bounds[0] <= max_width:
+            return image.crop(bounds)
+    raise ValueError("El gancho no entra en la zona segura. Acortá las líneas de hook o dividilas.")
+
+
+def _subtitle(word, cfg, max_width):
+    """Conservar siempre un contorno contra el plano o la caja del estilo."""
+    text = word.replace("*", "").strip(".,;:")
+    if not text:
+        raise ValueError("Hay un subtítulo vacío. Revisá las palabras de la transcripción.")
+    boxed = cfg["sub_boxed"]
+    tracking = 0 if boxed else cfg["sub_tracking"]
+    for size in range(cfg["sub_size"], MIN_FONT_SIZE - 1, -1):
+        face = font("Bold" if boxed else "Medium", size)
+        width = math.ceil(face.getlength(text) + (len(text) - 1) * tracking / 1000 * size)
+        pad = round(size * (0.35 if boxed else 0.1))
+        if width + 2 * pad <= max_width:
+            image = Image.new("RGBA", (width + 2 * pad, size * 2))
+            draw = ImageDraw.Draw(image)
+            if boxed:
+                draw.rounded_rectangle((0, pad, image.width - 1, image.height - pad), radius=pad, fill=WHITE)
+            draw_tracked(draw, pad, size // 3, text, face, tracking, BLACK if boxed else WHITE,
+                         0 if boxed else round(size / 14))
+            return image.crop(image.getbbox())
+    raise ValueError("Una palabra no entra en la zona segura. Revisá su extensión y sub_size.")
+
+
+@lru_cache(maxsize=4)
+def _graphic(kind):
+    """Trazos de punta redonda compuestos a doble resolución para suavizar las diagonales."""
+    image = Image.new("RGBA", (2 * GRAPHIC_SIZE, 2 * GRAPHIC_SIZE))
+    draw = ImageDraw.Draw(image)
+    paths = {
+        "check": [[(38, 121), (91, 173), (193, 58)]],
+        "cross": [[(52, 52), (180, 180)], [(180, 52), (52, 180)]],
+        "arrow": [[(174, 59), (55, 178)], [(55, 78), (55, 178), (155, 178)]],
+    }
+    accent = {"check": GREEN, "cross": RED, "arrow": WHITE}[kind]
+    for color, thickness in ((BLACK, 40), (accent, 27)):
+        for points in paths[kind]:
+            draw.line(points, fill=color, width=thickness)
+            for point in points:
+                draw.circle(point, thickness // 2, fill=color)
+    return image.resize((GRAPHIC_SIZE, GRAPHIC_SIZE), Image.Resampling.LANCZOS)
+
+
+def _ease(progress):
+    bounded = min(1, max(0, progress))
+    return bounded * bounded * (3 - 2 * bounded)
+
+
+def _zoom(image, event, seconds):
+    """Curva asimétrica con reposo en los extremos. El recorte subpíxel evita saltos de 2 px."""
+    phase = (seconds - event["start"]) / (event["end"] - event["start"])
+    peak = 0.35 if event["kind"] == "push" else 0.65
+    envelope = _ease(min(phase / peak, (1 - phase) / (1 - peak)))
+    scale = 1 + MAX_ZOOM * event["strength"] * envelope
+    inset = (1 - 1 / scale) * 0.5
+    width, height = image.size
+    box = (width * inset, height * inset, width * (1 - inset), height * (1 - inset))
+    return image.resize(image.size, Image.Resampling.BICUBIC, box=box), min(width, height) * inset
+
+
+def graphic_center_y(size, cfg):
+    """Los símbolos se montan arriba del subtítulo sin pisar el espacio del apoyo."""
+    width, height = size
+    return cfg["sub_y"] - round(height * (0.16 if width > height else 0.10))
+
+
+def _overlay(event, words, cfg, size):
+    width, height = size
+    layer = event["layer"]
+    is_hook = layer == "hook"
+    center_y = cfg["hook_y"] if is_hook else cfg["sub_y"]
+    if layer == "graphic":
+        center_y = graphic_center_y(size, cfg)
+    left, top, right, bottom = safe_bounds(width, height, center_y + cfg["hook_size"] * len(cfg.get("hook") or []))
+    max_width = int(right - left)
+    bottom -= UNDERLINE_GAP + UNDERLINE_HEIGHT
+    if is_hook:
+        image = _title(cfg, max_width)
+    elif layer == "text":
+        image = _subtitle(words[event["word_index"]]["word"], cfg, max_width)
+    else:
+        image = _graphic(event["kind"])
+    # Dejar la cara libre y apuntar desde el margen hacia los subtítulos.
+    center_x = right - image.width / 2 if layer == "graphic" else width / 2
+    x = round(min(right - image.width, max(left, center_x - image.width / 2)))
+    y = round(min(bottom - image.height, max(top, center_y - image.height / 2)))
+    box = {"layer": layer, "start": event["start"], "end": event["end"],
+           "x": x, "y": y, "width": image.width, "height": image.height}
+    if layer != "graphic":
+        dark_text = cfg["boxed"] and cfg.get("hook_box") != "black" if is_hook else cfg["sub_boxed"]
+        box.update(foreground=BLACK if dark_text else WHITE, background=WHITE if dark_text else BLACK)
+    return image, box
+
+
+def _paint(frame, event, sprite, box, seconds):
+    duration = event["end"] - event["start"]
+    enter = _ease((seconds - event["start"]) / min(ENTER_SECONDS, duration / 3))
+    leave = _ease((event["end"] - seconds) / min(EXIT_SECONDS, duration / 3))
+    amount = min(enter, leave)
+    graphic = event["layer"] == "graphic"
+    scale = 1 - (1 - amount) * (0.65 if graphic else 0.22) * event["strength"]
+    if scale != 1:
+        sprite = sprite.resize((round(sprite.width * scale), round(sprite.height * scale)), Image.Resampling.LANCZOS)
+        if graphic or event["layer"] == "hook":
+            sprite.putalpha(sprite.getchannel("A").point(lambda alpha: round(alpha * amount)))
+    x = box["x"] + (box["width"] - sprite.width) // 2
+    y = box["y"] + (box["height"] - sprite.height) // 2
+    frame.paste(sprite, (x, y), sprite)
+
+
+def _focus_box(event, anchor, start, end):
+    return {"layer": "graphic", "start": start, "end": end, "x": anchor["x"],
+            "y": anchor["y"] + anchor["height"] + UNDERLINE_GAP, "width": anchor["width"],
+            "height": UNDERLINE_HEIGHT}
+
+
+def _underline(frame, box, event, seconds, color):
+    """Dibujar de izquierda a derecha y retirar por el mismo eje al salir la palabra."""
+    elapsed = seconds - event["start"]
+    remaining = event["end"] - seconds
+    enter = _ease(elapsed / ENTER_SECONDS)
+    leave = _ease(remaining / EXIT_SECONDS)
+    left = box["x"] + round(box["width"] * (1 - leave))
+    right = box["x"] + round(box["width"] * enter)
+    if right > left:
+        top = box["y"]
+        ImageDraw.Draw(frame).rounded_rectangle(
+            (left, top, right - 1, top + UNDERLINE_HEIGHT - 1), UNDERLINE_HEIGHT // 2,
+            fill=color, outline=BLACK, width=4,
+        )
+
+
+def visual_events(report, words, cfg):
+    """Eventos visibles en orden de reproducción para reservar el espacio y dibujar las capas."""
+    events = [event for event in report["events"] if event["layer"] != "sfx"]
+    if cfg.get("hook") and words:
+        sentence_end = next((word["end"] for word in words if word["word"].endswith((".", "?", "!", "…"))),
+                            words[-1]["end"])
+        end = min(report["duration"], sentence_end, MAX_TITLE_SECONDS)
+        events.insert(0, {"layer": "hook", "start": 0, "end": end, "strength": 0.45})
+    return [{**event, "layer": "hook"} if event.get("kind") == "hook" else event for event in events]
+
+
+def compose(frames, report, words, cfg):
+    """Combinar eventos ordenados sobre los cuadros RGB y registrar su extensión en píxeles."""
+    report["camera_motion"] = False
+    pending = iter(visual_events(report, words, cfg))
+    upcoming = next(pending, None)
+    active = []
+    focus = anchor = mark = None
+    color = RED if cfg["hook_color"] == "red" else GREEN
+    for index, frame in enumerate(frames):
+        seconds = index / report["fps"]
+        active = [entry for entry in active if entry[0]["end"] > seconds]
+        while upcoming and upcoming["start"] <= seconds:
+            if upcoming["end"] > seconds:
+                if upcoming["layer"] == "camera":
+                    active.append((upcoming, None, None))
+                elif upcoming.get("kind") == "underline":
+                    focus, anchor, mark = upcoming, None, None
+                else:
+                    sprite, box = _overlay(upcoming, words, cfg, frame.size)
+                    report["boxes"].append(box)
+                    active.append((upcoming, sprite, box))
+            upcoming = next(pending, None)
+        for event, _, _ in active:
+            if event["layer"] == "camera":
+                frame, inset_pixels = _zoom(frame, event, seconds)
+                if inset_pixels >= 1:
+                    report["camera_motion"] = True
+        for event, sprite, box in active:
+            if sprite is not None:
+                _paint(frame, event, sprite, box, seconds)
+        if focus and seconds < focus["end"]:
+            # Un único trazo sigue al texto. En una pausa breve conserva la última posición.
+            target = "text" if words else "hook"
+            current = next((box for event, _, box in active if event["layer"] == target), None)
+            if not mark or current and current is not anchor:
+                if current is None:
+                    # El acento puede empezar antes de la última palabra para completar la salida.
+                    _, current = _overlay({**focus, "layer": target}, words, cfg, frame.size)
+                start = focus["start"]
+                if mark:
+                    start = current["start"]
+                    mark["end"] = start
+                mark = _focus_box(focus, current, start, focus["end"])
+                report["boxes"].append(mark)
+                anchor = current
+            _underline(frame, mark, focus, seconds, color)
+        yield frame

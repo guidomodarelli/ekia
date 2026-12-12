@@ -116,6 +116,9 @@ jobs:
         with:
           python-version-file: .python-version
 
+      - name: Verificar mensajes de los assert de tools
+        run: python .github/check_assertions.py
+
       - name: Instalar ffmpeg
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
 
