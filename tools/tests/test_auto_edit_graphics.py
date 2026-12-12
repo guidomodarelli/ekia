@@ -9,6 +9,7 @@ import pytest
 import ff
 from director.drafts import context_for, plan_draft, read_draft
 from director.project import reserve
+from director.scenes import template_catalog
 
 
 class Story:
@@ -203,3 +204,72 @@ def test_explicit_3d_uses_the_template_even_when_automatic_probing_is_disabled(t
         assert [item["id"] for item in step.direction["inserts"]] == ["clock"] and "clock" not in step.context["files"], (
             "ERROR: se reemplazó el 3D solicitado. POR QUÉ: la persona pidió explícitamente esa animación. "
             "CÓMO: mantené la prioridad de la plantilla en tools/director/drafts.py.")
+
+
+@pytest.mark.parametrize("graphics", ["auto", "3d"])
+def test_templates_keep_profile_topics_and_fill_only_unexplained_lines(tmp_path, recording, graphics):
+    project, clip = recording
+    library = own_clock(tmp_path)
+    descriptions = {"tasks_done": "Lista con los recados resueltos.", "tasks_pending": "Lista de recados pendientes."}
+    rendered = {entry["id"]: entry["description"] for entry in template_catalog() if entry["id"] in descriptions}
+    entries = [{"id": name, "description": text, "family": "tasks", "kind": "image", "path": "watch.png"}
+               for name, text in descriptions.items()]
+    (library / "director.json").write_text(json.dumps({"owner": "ana", "catalog": entries}))
+    words = "Lista pendiente. Tildo todo. Reloj.".split()
+    Path(clip["words"]).write_text(json.dumps([
+        {"word": word, "start": i * .4, "end": (i + 1) * .4} for i, word in enumerate(words)]))
+
+    class ProfileStory(Story):
+        """Recognize personal vocabulary, then verify each state against the actual rendering choices."""
+
+        def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+            fields = schema["properties"]
+            if "beat_0" in fields:
+                return {key: field["enum"][0] for key, field in fields.items()}
+            if not any(key.startswith("plano_") for key in fields):
+                return super().ask(system, prompt, schema, images=images, max_tokens=max_tokens)
+            options = next(iter(fields.values()))["enum"]
+            if "clock" in options:
+                # A competing catalog loses track of the initial subject.
+                return {key: "clock" if key == "plano_2" and len(fields) == 1 else "camera" for key in fields}
+            if len(fields) == 3:
+                if options == ["camera", *descriptions] and all(text in prompt for text in descriptions.values()):
+                    return {"plano_0": "tasks_pending", "plano_1": "tasks_done", "plano_2": "camera"}
+            elif all(text in prompt for text in (descriptions if graphics == "auto" else rendered).values()):
+                return {"plano_0": "tasks_pending", "plano_1": "tasks_done"}
+            return {key: "camera" for key in fields}
+
+    context = context_for(tmp_path, "ana", orientation="horizontal", graphics=graphics)
+    draft = plan_draft(ProfileStory(), project, clip, context, "horizontal", probe_3d=lambda: True)
+    for version in (draft, read_draft(tmp_path, project.draft)):
+        inserts = version.direction["inserts"]
+        assert [item["id"] for item in inserts] == ["tasks_pending", "tasks_done", "clock"], (
+            "ERROR: se perdió la secuencia propia o el objeto posterior. POR QUÉ: ampliar el catálogo no debe "
+            "cambiar el tema de una explicación. CÓMO: separá la elección de temas del control de estados "
+            "en tools/director/illustrations.py.")
+        assert ("tasks_done" in version.context["files"]) == (graphics == "auto"), (
+            "ERROR: cambió la fuente del apoyo. POR QUÉ: cada modo tiene un único recurso por identificador. "
+            "CÓMO: usá el catálogo autorizado al revisar los estados en tools/director/drafts.py.")
+
+
+def test_3d_review_can_use_a_real_state_absent_from_the_profile(tmp_path, recording):
+    project, clip = recording
+    own_clock(tmp_path)
+    Path(clip["words"]).write_text(json.dumps([
+        {"word": "Reloj.", "start": 0, "end": .8}, {"word": "Suena.", "start": .8, "end": 1.8}]))
+
+    class Alarm(Story):
+        def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+            fields = schema["properties"]
+            if "beat_0" in fields:
+                return {"beat_0": "focus@0", "beat_1": "focus@1"}
+            if "plano_0" in fields:
+                ringing = "clock_ringing" in fields["plano_1"]["enum"]
+                return {"plano_0": "clock", "plano_1": "clock_ringing" if ringing else "clock"}
+            return super().ask(system, prompt, schema, images=images, max_tokens=max_tokens)
+
+    context = context_for(tmp_path, "ana", orientation="horizontal", graphics="3d")
+    plan = plan_draft(Alarm(), project, clip, context, "horizontal", probe_3d=forbidden_probe)
+    assert [item["id"] for item in plan.direction["inserts"]] == ["clock", "clock_ringing"], (
+        "ERROR: se perdió un cambio de estado. POR QUÉ: el perfil puede tener una sola imagen de un objeto animado. "
+        "CÓMO: verificá la familia completa de la plantilla seleccionada en tools/director/illustrations.py.")

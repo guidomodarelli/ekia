@@ -105,7 +105,7 @@ def _select_by_description(model, lines, catalog, context):
             for key, value in choices.items() if value != CAMERA}
 
 
-def _select(model, clauses, catalog, visual, window, orientation, purpose):
+def _select(model, clauses, catalog, visual, window, orientation, purpose, eligible):
     # Keep the text of the shot to be illustrated next to its key and the approved catalog separate.
     role = (
         f"Edit a {orientation} video in the language of the transcript. "
@@ -131,7 +131,8 @@ def _select(model, clauses, catalog, visual, window, orientation, purpose):
         choices = _select_by_description(model, lines, uploaded, prompt + "\nFormat: " + orientation)
     # Preserve project choices. Only look for style assets where the project offered no candidate.
     library = {name: entry for name, entry in catalog.items() if name not in uploaded}
-    remaining = {key: line for key, line in lines.items() if key not in choices}
+    open_shots = {f"plano_{index}" for index in window if index in eligible}
+    remaining = {key: line for key, line in lines.items() if key in open_shots and key not in choices}
     if remaining and library:
         prompt += "\nAllowed insert names: " + ", ".join(
             f"{name} ({entry['description']})" for name, entry in library.items())
@@ -477,12 +478,10 @@ def _check_states(model, clauses, indices, options):
             yield index, choices[f"plano_{index}"]
 
 
-def illustrations(model, words, groups, duration, catalog, visual, decisions, progress, orientation, purpose):
-    clauses = list(_clauses(words, duration, groups))
+def _review(model, clauses, catalog, proposals, eligible, decisions, progress):
+    """Keep a linked action or a declined shot out of subsequent rounds."""
     approved = {}
     camera = set()
-    proposals = [item for window in windows(clauses)
-                 for item in _select(model, clauses, catalog, visual, window, orientation, purpose)]
     sequences = defaultdict(list)
     families = defaultdict(dict)
     for name, item in catalog.items():
@@ -493,6 +492,8 @@ def illustrations(model, words, groups, duration, catalog, visual, decisions, pr
     references = {}
     for index, identifier, family, isolated, explicit in grouped:
         references[index] = explicit
+        if index not in eligible:
+            continue
         if identifier == CAMERA:
             if proposals[index] == CAMERA:
                 camera.add(index)
@@ -525,6 +526,45 @@ def illustrations(model, words, groups, duration, catalog, visual, decisions, pr
                 approved[index] = state
             decisions.append({"start": clause.start, "state": state})
     _revisit(model, clauses, catalog, approved, decisions, camera, considered_returns)
+    return approved, camera.difference(approved)
+
+
+def _topic_pools(catalog, profile_topics):
+    """Name the subjects as the profile does. Only the authorized catalog can supply states."""
+    if not profile_topics or not any(item["kind"] == "template" for item in catalog.values()):
+        yield catalog
+        return
+    personal = {name: item for name, item in catalog.items() if _uploaded(item)}
+    for name, description in profile_topics.items():
+        if name in catalog and name not in personal:
+            personal[name] = {**catalog[name], "description": description}
+    yield personal
+    additional = {name: item for name, item in catalog.items() if name not in personal}
+    if additional:
+        yield additional
+
+
+def illustrations(model, words, groups, duration, catalog, visual, decisions, progress, orientation, purpose,
+                  profile_topics=None):
+    clauses = list(_clauses(words, duration, groups))
+    eligible = set(range(len(clauses)))
+    approved = {}
+    for round_index, topics in enumerate(_topic_pools(catalog, profile_topics)):
+        if round_index:
+            # Ground a family in an available line. Later actions can use pronouns.
+            vocabulary = _terms(" ".join(clauses[index].text for index in eligible)) - NEGATIONS
+            mentioned = {item.get("family") for item in topics.values() if _terms(item["description"]) & vocabulary}
+            topics = {name: item for name, item in topics.items() if item.get("family") in mentioned}
+        if not eligible or not topics:
+            break
+        proposals = [item for window in windows(clauses)
+                     for item in _select(model, clauses, topics, visual, window, orientation, purpose, eligible)]
+        # An animation can express more states than the profile's drawings of that object.
+        animated = {item["family"] for item in topics.values() if item["kind"] == "template" and item.get("family")}
+        rendered = {name: item for name, item in catalog.items()
+                    if name in topics or (item["kind"] == "template" and item.get("family") in animated)}
+        verified, eligible = _review(model, clauses, rendered, proposals, eligible, decisions, progress)
+        approved.update(verified)
     _omit_brief_repeats(clauses, catalog, approved, decisions)
     _reserve_stills(clauses, catalog, approved, decisions)
     return _timeline(clauses, catalog, approved)

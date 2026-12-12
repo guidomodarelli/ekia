@@ -69,6 +69,8 @@ def context_for(workspace, profile=None, style=None, *, orientation, graphics=No
     context = load_profile(workspace, profile, style, orientation=orientation, graphics=graphics)
     if explicit_style and style == KINETIC and context["engine"] != KINETIC:
         raise ValueError("El estilo kinético necesita formato vertical. Elegí --format vertical o --style ekia.")
+    # These labels preserve the profile's vocabulary and ordering through a change of renderer.
+    context["profile_topics"] = {item["id"]: item["description"] for item in context["catalog"]}
     if context["graphics"] == "3d":
         return _prioritize(context, template_catalog(), {})
     return context
@@ -171,7 +173,8 @@ def plan_draft(model, project, clip, context, orientation, *, progress=None, exp
     duration = ff.duration(video)
     observations = observe(model, video, words, duration, progress=progress)
     plan = direct(model, words, duration, observations=observations, catalog=context["catalog"],
-                  preferences=context["preferences"], orientation=orientation, progress=progress)
+                  preferences=context["preferences"], orientation=orientation, progress=progress,
+                  profile_topics=context["profile_topics"])
     if music:
         music = Path(shutil.copyfile(music, work / ("music" + music.suffix)))
     draft = Draft(project, video, words, context, orientation, plan, observations, clip["decisions"], explicit_style,

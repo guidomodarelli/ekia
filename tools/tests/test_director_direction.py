@@ -1102,3 +1102,26 @@ def test_style_selection_keeps_the_story_when_a_project_resource_won_an_earlier_
                     orientation="horizontal", preferences={})
     check([item["id"] for item in result["inserts"]] == ["project_1_12ba98673456", "departure"],
           "Un pronombre quedó sin referente al elegir entre los recursos del estilo.")
+
+
+def test_a_new_template_can_follow_an_implicit_action_after_its_subject():
+    words = transcript("Abro el cuaderno. Lo cierro.")
+    catalog = [asset("pen", "Lápiz.", "pen"),
+               asset("open", "Cuaderno abierto.", "book", "template"),
+               asset("closed", "Cuaderno cerrado.", "book", "template")]
+
+    class Notebook:
+        def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+            fields = schema["properties"]
+            if "summary" in fields:
+                return story()
+            if "beat_0" in fields:
+                return beats((2, "focus"), (4, "rest"))
+            states = {"plano_0": "open", "plano_1": "closed"}
+            return {key: states[key] if states[key] in options["enum"] else "camera"
+                    for key, options in fields.items()}
+
+    result = direct(Notebook(), words, words[-1]["end"], observations={}, catalog=catalog,
+                    preferences={}, orientation="vertical", profile_topics={"pen": "Lápiz."})
+    check([item["id"] for item in result["inserts"]] == ["open", "closed"],
+          "La segunda acción de una plantilla nueva perdió el objeto que acababa de presentarse.")
