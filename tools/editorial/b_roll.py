@@ -17,7 +17,7 @@ MATTE = (16, 16, 16)
 GUTTER = 12
 
 
-def _video_length(path):
+def video_length(path):
     metadata = subprocess.check_output([
         ff.ffprobe(), "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration",
         "-of", "json", path,
@@ -28,7 +28,7 @@ def _video_length(path):
     return float(tracks[0].get("duration", "0"))
 
 
-def _frame_range(start, end, duration, fps):
+def frame_range(start, end, duration, fps):
     """Conservar la fracción decimal del JSON. En binario 0.28 × 25 da 7.000000000000001."""
     first = ceil(Decimal(str(start)) * fps)
     stop = min(ceil(Decimal(str(end)) * fps), round(duration * fps))
@@ -48,7 +48,7 @@ def validate(entries, duration, fps):
         if not (all(type(value) in (float, int) and isfinite(value) for value in (start, end))
                 and previous_end <= start < end <= duration):
             raise ValueError(f"{label} necesita tiempos en orden, sin solapes y dentro del corte.")
-        first, stop = _frame_range(start, end, duration, fps)
+        first, stop = frame_range(start, end, duration, fps)
         if first >= stop:
             raise ValueError(f"{label} no contiene cuadros. Ampliá el intervalo a {fps} fps.")
         path = Path(entry["path"])
@@ -60,7 +60,7 @@ def validate(entries, duration, fps):
                     if getattr(image, "is_animated", False):
                         raise ValueError("convertí la animación a un video")
                     image.load()
-            elif round(_video_length(path) * fps) < stop - first:
+            elif round(video_length(path) * fps) < stop - first:
                 raise ValueError("el video es más corto que el intervalo. Acortá end")
         except (subprocess.CalledProcessError, OSError, ValueError) as error:
             raise ValueError(f"Revisá {label} en {path} · {error}") from error
@@ -109,7 +109,7 @@ def replace_planes(frames, cfg, report, words, decode):
     duration = report["duration"]
     for index, entry in enumerate(cfg.get("b_roll", [])):
         start, end = entry["start"], entry["end"]
-        first, stop = _frame_range(start, end, duration, fps)
+        first, stop = frame_range(start, end, duration, fps)
         segment = [event for event in events if event["start"] < end and start < event["end"]]
         x, y, viewport = _viewport(size, segment, cfg)
         while position < first:
