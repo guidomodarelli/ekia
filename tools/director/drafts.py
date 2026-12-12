@@ -7,10 +7,13 @@ import shutil
 
 import ff
 from editorial.plan import build_plan
+from update import sha256_of
+from .assembly import check_music
 from .direction import direct
+from .library import ASSETS, INDEX, index_assets, load_assets
 from .perception import observe
 from .profile_catalog import MAX_CATALOG_SIZE
-from .profile_data import KINETIC, local_path, read_record
+from .profile_data import KINETIC, local_path, read_record, validate_preferences
 from .profiles import apply_captions, load_profile
 from .project import Project, VIDEO_SUFFIX, WORK_SUFFIX, validate_output
 from .scenes import template_catalog
@@ -28,21 +31,48 @@ def save_json(path, data):
         output.write("\n")
 
 
+def _prioritize(context, additions, paths):
+    """Merge project > templates > profile, keeping only the paths the model can actually select."""
+    reserved = {item["id"] for item in additions}
+    combined = additions + [item for item in context["catalog"] if item["id"] not in reserved]
+    selected = combined[:MAX_CATALOG_SIZE]
+    warnings = list(context["warnings"])
+    if len(combined) > MAX_CATALOG_SIZE:
+        notice = (f"Se incluyeron {MAX_CATALOG_SIZE} recursos. Tienen prioridad los del proyecto, "
+                  "luego las plantillas habilitadas y después los del perfil.")
+        if notice not in warnings:
+            warnings.append(notice)
+    files = {**context["files"], **paths}
+    allowed = {item["id"]: files[item["id"]] for item in selected if item["kind"] != "template"}
+    return {**context, "catalog": selected, "files": allowed, "warnings": warnings}
+
+
 def context_for(workspace, profile=None, style=None, *, orientation, graphics=None, explicit_style=True):
     """The graphics mode selects a single owner for each identifier, before inference."""
     context = load_profile(workspace, profile, style, orientation=orientation, graphics=graphics)
     if explicit_style and style == KINETIC and context["engine"] != KINETIC:
         raise ValueError("El estilo kinético necesita formato vertical. Elegí --format vertical o --style ekia.")
     if context["graphics"] == "3d":
-        templates = template_catalog()
-        ids = {item["id"] for item in templates}
-        files = [item for item in context["catalog"] if item["id"] not in ids]
-        context["catalog"] = templates + files[:MAX_CATALOG_SIZE - len(templates)]
-        if len(templates) + len(files) > MAX_CATALOG_SIZE:
-            context["warnings"].append(f"Se incluyeron los primeros {MAX_CATALOG_SIZE} recursos con prioridad al 3D.")
-        allowed = {item["id"] for item in context["catalog"] if item["kind"] != "template"}
-        context["files"] = {key: path for key, path in context["files"].items() if key in allowed}
+        return _prioritize(context, template_catalog(), {})
     return context
+
+
+def _restore_context(workspace, work, session):
+    """Restore project resources only for the same owner and an unchanged index."""
+    context = context_for(workspace, session["profile"], session["style"], orientation=session["orientation"],
+                          graphics=session["graphics"], explicit_style=session["explicit_style"])
+    if "brief" in session:
+        validate_preferences({"brief": session["brief"]})
+        context["preferences"]["brief"] = session["brief"]
+    if ASSETS not in session and not local_path(work, ASSETS).exists():
+        return context
+    marker = session.get(ASSETS)
+    if not isinstance(marker, dict) or "profile" not in marker or marker["profile"] != context["profile"]:
+        raise ValueError("Los recursos del borrador no corresponden a este perfil. Recuperá la versión original.")
+    catalog, paths = load_assets(work)
+    if marker.get("sha256") != sha256_of(local_path(work, ASSETS, INDEX)):
+        raise ValueError("Cambió el índice de recursos del borrador. Recuperá la versión original.")
+    return _prioritize(context, catalog, paths)
 
 
 @dataclass
@@ -74,6 +104,7 @@ def _private_file(folder, name):
 
 def _validate_draft(draft):
     """An edited draft can select approved media and timings, never paths or programs."""
+    check_music(draft.music)
     direction = draft.direction
     title = direction["hook"]
     if (not isinstance(title, list) or not 1 <= len(title) <= 2
@@ -102,9 +133,12 @@ def _validate_draft(draft):
 
 
 def plan_draft(model, project, clip, context, orientation, *, progress=None, explicit_style=False,
-               music=None, no_music=False):
+               music=None, no_music=False, assets=None):
     """Use the cut's own words and keep the original transcript separate from display preferences."""
     work = project.work
+    if assets is not None:
+        additions, paths = index_assets(model, assets, work, progress=progress)
+        context = _prioritize(context, additions, paths)
     video = Path(clip["video"])
     words = apply_captions(json.loads(Path(clip["words"]).read_text(encoding="utf-8")), context)
     duration = ff.duration(video)
@@ -121,6 +155,10 @@ def plan_draft(model, project, clip, context, orientation, *, progress=None, exp
                "music": music.name if music else None, "no_music": no_music, "words": words,
                "observations": observations, "cuts": clip["decisions"], "summary": plan["summary"],
                "decisions": plan["decisions"]}
+    if assets is not None:
+        session[ASSETS] = {"profile": context["profile"], "sha256": sha256_of(local_path(work, ASSETS, INDEX))}
+    if "brief" in context["preferences"]:
+        session["brief"] = context["preferences"]["brief"]
     save_json(work / SESSION, session)
     save_json(work / "catalog.json", context["catalog"])
     save_json(project.draft, {**{key: plan[key] for key in sorted(DIRECTION_FIELDS)},
@@ -142,8 +180,7 @@ def read_draft(workspace, path):
     if set(edited) != DIRECTION_FIELDS | {"captions"}:
         raise ValueError("El borrador solo admite hook, emotion, captions, cues e inserts.")
     try:
-        context = context_for(workspace, session["profile"], session["style"], orientation=session["orientation"],
-                              graphics=session["graphics"], explicit_style=session["explicit_style"])
+        context = _restore_context(workspace, work, session)
         words = session["words"]
         captions = edited.pop("captions")
         if (not isinstance(captions, list) or len(captions) != len(words)

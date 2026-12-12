@@ -7,13 +7,19 @@ import ff
 from .assembly import assemble, bind_workspace, check_music
 from .drafts import context_for, plan_draft, read_draft, save_json
 from .delivery import UnsuitableShot, check_attempt, invoke, measurements, prepare_job, publish
-from .profile_data import DEFAULT_STYLE
+from .library import validate_folder
+from .profile_data import DEFAULT_STYLE, validate_preferences
 from .project import REPORT_SUFFIX, orientation, project_settings, reserve, validate_output
 from .runtime import local_model
 
 
 def _prepare(options, console):
     validate_output(options.output)
+    if options.brief is not None:
+        validate_preferences({"brief": options.brief})
+    if options.assets is not None:
+        options.assets = options.assets.expanduser()
+        validate_folder(options.assets)
     options.sources = [path.expanduser().resolve() for path in options.sources]
     formats = [orientation(path) for path in options.sources]
     selected = options.format or formats[0]
@@ -65,13 +71,16 @@ def edit(options, console):
             with console.spinner("Preparando el plan") as spinner:
                 draft = plan_draft(model, project, clip, context, selected, progress=spinner.update,
                                    explicit_style=options.style is not None, music=options.music,
-                                   no_music=options.no_music)
+                                   no_music=options.no_music, assets=options.assets)
+            for warning in draft.context["warnings"]:
+                if warning not in context["warnings"]:
+                    console.status("warn", warning)
             console.status("ok", f"{len(draft.words)} palabras y {len(draft.direction['inserts'])} apoyos")
         if stop_before_render:
             console.summary("ok", "Borrador listo", [str(project.draft),
                             f'Para terminar, usá auto_edit.py finish "{project.draft}" --workspace "{options.workspace}"'])
             return {"draft": str(project.draft), "summary": draft.direction["summary"], "hook": draft.direction["hook"]}
-        if options.music or options.no_music:
+        if resume and (options.music or options.no_music):
             draft.music, draft.no_music = options.music, options.no_music
         try:
             return deliver(model, draft, options.workspace, console, total)

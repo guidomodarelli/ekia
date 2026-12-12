@@ -26,8 +26,14 @@ def bind_workspace(workspace):
 
 
 def check_music(path):
-    if path is not None and (not path.is_file() or not has_audio(path)):
-        raise ValueError("No encuentro una pista de audio válida en --music. Elegí un archivo de música local.")
+    if path is None:
+        return
+    message = "No encuentro una pista de audio válida en --music. Elegí un archivo de música local."
+    try:
+        if not path.is_file() or not has_audio(path):
+            raise ValueError(message)
+    except subprocess.CalledProcessError as error:
+        raise ValueError(message) from error
 
 
 def _keep_clip(source, folder, join, audio):

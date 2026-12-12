@@ -9,6 +9,7 @@ Desde la carpeta del kit en Linux o macOS, pasá una o varias grabaciones en el 
 ```bash
 python/bin/python tools/auto_edit.py "crudo.mp4"
 python/bin/python tools/auto_edit.py "inicio.mov" "cuerpo.mp4" --profile ana --brief "Mostrar cómo se hace una reserva"
+python/bin/python tools/auto_edit.py "demo.mp4" --assets "fotos y clips"
 ```
 
 En PowerShell, desde esa misma carpeta, usá el Python de Windows.
@@ -26,11 +27,18 @@ La salida habitual es `3 Editados/<nombre de la primera toma>/reel_v1.mp4`. Si e
 | `--profile ana` | Elegir la ficha y su catálogo. |
 | `--style ekia` o `--style kinetic` | Pedir un estilo concreto. El kinético requiere un vertical con voz y rostro visible. Si era una preferencia implícita y el plano resulta incompatible, se informa y se usa el motor base. Un estilo exigido expresamente se respeta o se explica por qué no se puede aplicar. |
 | `--graphics 2d` o `--graphics 3d` | Determinar qué ilustraciones están habilitadas. En 3D se priorizan las [plantillas disponibles](scenes.md) al coincidir con imágenes del catálogo. La selección depende del relato. |
+| `--assets "fotos y clips"` | Sumar [apoyos visuales de esta edición](library.md). EKIA describe los archivos localmente y elige cuándo usarlos. |
 | `--format vertical` o `--format horizontal` | Cambiar el formato inferido de la primera toma. |
 | `--brief "Explicar el primer paso"` | Dar contexto para esta edición sin modificar las preferencias. |
 | `--music "tema.wav"` o `--no-music` | Seleccionar una pista autorizada o dejar la edición sin acompañamiento nuevo. Se conserva el sonido de origen. |
 | `--output "salida.mp4"` | Elegir una ruta libre. El comando se detiene si ya existe la versión o uno de sus archivos. |
 | `--workspace "carpeta"` | Indicar una instalación de confianza de Slate que contiene los motores. Esa carpeta provee código que se ejecutará en la edición. |
+
+## Sumar material propio
+
+Con `--assets` indicá una carpeta con 1 a 64 fotos o videos que tengas autorización para usar. Basta con los archivos del primer nivel. Las subcarpetas se omiten y los enlaces se rechazan. El programa reserva espacio en la versión privada para las copias completas con sus metadatos. Esos recursos quedan disponibles solo en esa edición.
+
+El catálogo admite hasta 64 recursos en total. Primero entran los del proyecto, después las plantillas 3D habilitadas y al final los del perfil. Ese mismo orden resuelve identificadores repetidos. Si se alcanza el límite y quedan recursos afuera, el programa lo avisa. El director puede conservar el plano original cuando los apoyos disponibles no ayudan a entender la frase.
 
 ## Participar antes del render
 
@@ -48,7 +56,9 @@ Abrí `draft.json` y modificá solamente lo que te interese.
 - `cues` usa `word_index` contando desde cero. Cada marca puede ser `focus`, `warning`, `action`, `result` o `rest`. La [guía de edición](../editorial/plan.md) detalla intensidad y separación.
 - `inserts` admite solo un `id` permitido por `catalog.json`, sus tiempos de inicio y fin en segundos (`start`, `end`) y el motivo opcional en `reason`. Se exige orden y se rechazan solapes y rutas ajenas al catálogo.
 
-Conservá la carpeta entera junto a la salida. `finish` no vuelve a elegir el corte ni el gancho. Acepta `--music` y `--no-music` y vuelve a revisar el resultado. Si preparaste el borrador con `--workspace`, pasá la misma opción al terminar.
+Conservá la carpeta entera junto a la salida. `finish` mantiene el corte, el gancho y el pedido de esta pieza. Por ejemplo, `--brief "solo voz"` sigue evitando una base musical nueva. Si elegiste una pista con `--music`, se conserva una copia local. Para cambiar esa decisión al terminar, usá `finish` con `--music` o `--no-music`. Si preparaste el borrador con `--workspace`, pasá la misma opción al terminar.
+
+La versión guarda en `assets/` sus propios apoyos y el índice visual. Podés mover los originales después de preparar el borrador. Al terminar se comprueban el perfil, el índice y las copias de los recursos sin pedir nuevas descripciones. Para elegir otra carpeta de apoyos, creá una nueva versión. El video vuelve a pasar por todos los controles antes de la entrega.
 
 ## Aprender de una corrección
 
