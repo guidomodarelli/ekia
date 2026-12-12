@@ -1,6 +1,11 @@
 """Áreas de trabajo en píxeles con borde derecho e inferior exclusivos."""
 
+from decimal import Decimal
+from math import ceil
+
 FPS = 25
+MIN_MOTION_FRAMES = 3
+MIN_INK_SECONDS = 0.2  # Caption reading time shared by the renderer and the kinetic review.
 VERTICAL = (1080, 1920)
 HORIZONTAL = (1920, 1080)
 FRAME_SIZES = {"vertical": VERTICAL, "horizontal": HORIZONTAL}
@@ -10,6 +15,13 @@ BUTTONS_TOP = 900
 BUTTONS_LEFT = 845
 CAPTION_TOP = 1460
 LANDSCAPE_INSET = 0.05
+
+
+def frame_range(start, end, duration, fps):
+    """Conservar la fracción decimal del JSON. En binario 0.28 × 25 da 7.000000000000001."""
+    first = ceil(Decimal(str(start)) * fps)
+    stop = min(ceil(Decimal(str(end)) * fps), round(duration * fps))
+    return first, stop
 
 
 def safe_bounds(width, height, y_bottom):

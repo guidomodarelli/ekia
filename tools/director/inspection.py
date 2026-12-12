@@ -8,7 +8,7 @@ import math
 import ff
 from editorial.anchors import PHRASE_LIMIT
 from editorial.b_roll import STILL_IMAGES, frame_range
-from editorial.geometry import FPS
+from editorial.geometry import FPS, MIN_INK_SECONDS
 from editorial.plan import MIN_GRAPHIC_SECONDS
 from editorial.quality import REPEATED_ACCENTS
 from editorial.visual import DEFAULTS
@@ -29,7 +29,6 @@ VISUAL_PROBLEMS = {
 
 # The kinetic renderer reserves its first text block for the opening.
 TITLE_PREFIX = "text-0001-"
-MIN_INK_SECONDS = 0.2
 BED_REDUCTION_DB = 6
 TRIM = ".,;:!¡"
 

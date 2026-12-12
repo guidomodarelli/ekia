@@ -4,14 +4,13 @@ from collections import defaultdict
 from itertools import groupby
 
 from .audio import MUSIC_MARGIN_DB, SFX_MARGIN_DB
-from .geometry import safe_bounds
+from .geometry import MIN_MOTION_FRAMES, safe_bounds
 from .plan import CAMERA_LEAD, MIN_GRAPHIC_SECONDS
 from .quality_export import inspect_export
 
 REQUIRED = {"text": "texto", "graphic": "gráfico", "camera": "cámara", "sfx": "efecto de sonido"}
 MIN_TEXT_HEIGHT = 0.02  # sobre el lado corto del cuadro
 MIN_CONTRAST = 4.5
-MIN_MOTION_FRAMES = 3
 REPEATED_ACCENTS = 3
 DENSITY_WINDOW = 1.0
 MIX_ROUNDING_DB = 1e-12  # Margen numérico para la conversión RMS a dB.
