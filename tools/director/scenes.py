@@ -109,7 +109,7 @@ def materialize(inserts, files, folder, *, progress=None):
         result.append(item)
     if shots:
         if progress:
-            progress(f"Animando {len(shots)} planos de apoyo en 3D")
+            progress("Animando un plano de apoyo en 3D" if len(shots) == 1 else f"Animando {len(shots)} planos de apoyo en 3D")
         folder = Path(folder).resolve()
         folder.mkdir(parents=True, exist_ok=True)
         output = Path(tempfile.mkdtemp(prefix="scenes-", dir=folder))
