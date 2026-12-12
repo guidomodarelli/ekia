@@ -1,0 +1,150 @@
+"""Render into isolated attempts. Publish the checked media and its companions, video last."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+import ff
+from .drafts import save_json
+from .learning import MUSIC_REFERENCE_DB
+from .scenes import materialize
+from .profile_data import KINETIC
+from .project import CUTS_SUFFIX, EDITORIAL_SUFFIX, RENDER_SIDECARS, REPORT_SUFFIX, WORDS_SUFFIX
+
+PUBLIC_RENDERER = Path(__file__).resolve().parents[1] / "reel.py"
+KINETIC_RENDERER = Path("styles") / KINETIC / "automatic.py"
+UNSUITABLE = 3
+
+
+class UnsuitableShot(RuntimeError):
+    """A talking-head edit was requested but there is no speech or no trackable face."""
+
+
+def invoke(job, engine, workspace):
+    """Execute only a known renderer. Technical issues remain structured for the next pass."""
+    candidate = Path(job["output"])
+    config = candidate.parent / "job.json"
+    save_json(config, job)
+    program = workspace / KINETIC_RENDERER if engine == KINETIC else PUBLIC_RENDERER
+    if not program.is_file():
+        raise RuntimeError(f"Falta el motor {program.name}. Actualizá el kit y la carpeta de trabajo.")
+    result = subprocess.run([sys.executable, str(program), str(config)], stdin=subprocess.DEVNULL, capture_output=True,
+                            text=True, encoding="utf-8", errors="replace")
+    issues = []
+    if engine != KINETIC and candidate.with_suffix(EDITORIAL_SUFFIX).is_file():
+        measurement = json.loads(candidate.with_suffix(EDITORIAL_SUFFIX).read_text(encoding="utf-8"))
+        issues = measurement["issues"]
+    if result.returncode and not any(item["severity"] == "error" for item in issues):
+        detail = " ".join((result.stderr or result.stdout).split())[-450:]
+        message = f"{program.name} terminó con código {result.returncode}. {detail}"
+        if engine == KINETIC and result.returncode == UNSUITABLE:
+            raise UnsuitableShot(message)
+        raise RuntimeError(message)
+    if not candidate.is_file():
+        raise RuntimeError(f"{program.name} no entregó el MP4. Revisá {config}.")
+    return issues
+
+
+def publish(project, render, report, cuts):
+    """Hard-link the exact bytes already checked on this same volume. Never replace an existing name."""
+    for issue in report["attempts"][-1]["issues"]:
+        if issue["severity"] == "error":
+            raise RuntimeError(issue["message"])
+    if project.occupied():
+        raise ValueError("Se creó un archivo de esta versión durante la revisión. Elegí otra versión de salida.")
+    published = []
+    try:
+        for suffix in RENDER_SIDECARS:
+            source = render.with_suffix(suffix)
+            if suffix != CUTS_SUFFIX and source.is_file():
+                target = project.output.with_suffix(suffix)
+                os.link(source, target)
+                published.append(target)
+        for suffix, data in ((CUTS_SUFFIX, cuts), (REPORT_SUFFIX, report)):
+            target = project.output.with_suffix(suffix)
+            save_json(target, data)
+            published.append(target)
+        os.link(render, project.output)
+    except BaseException:
+        for path in published:
+            path.unlink(missing_ok=True)
+        raise
+
+
+def prepare_job(draft, folder, music, progress=None):
+    """Build a renderer request from validated data, with no model-generated file paths."""
+    captions = folder / "captions.json"
+    save_json(captions, draft.words)
+    inserts = draft.direction["inserts"]
+    shots = materialize(inserts, draft.context["files"], folder, progress=progress)
+    job = {
+        **draft.context["render"],
+        "input": str(draft.video), "words": str(captions), "format": draft.orientation,
+        "hook": draft.direction["hook"], "editorial": draft.editorial(), "b_roll": shots, "inserts": inserts,
+    }
+    if music["path"]:
+        job["music"] = str(music["path"])
+        job["music_level_db"] = draft.context["preferences"].get("music_level_db", MUSIC_REFERENCE_DB)
+    return job
+
+
+SLATE_CODES = {
+    "Música": "music_level", "Efectos de interfaz": "sfx_level", "Booms": "sfx_level",
+    "Encimados": "overlap", "Bordes": "safe_area", "Instagram": "safe_area",
+    "Volumen": "loudness", "Peso": "file_size", "Formato": "format", "Cara": "face",
+    "Final": "ending", "Legible": "contrast", "Capas": "missing_layer",
+}
+
+
+def check_attempt(draft, candidate, issues, progress=None):
+    """Keep the actual cut manifest and verify it on the candidate before rebasing paths for publication."""
+    from checks import ERROR, WARNING, check_cuts_and_room, check_ending, load_cuts_manifest, verify_reel
+    from cut_manifest import attach_to_reel
+    from reel_contracts import MANIFEST_UNVERIFIABLE_KEY, rebase_cuts_manifest
+
+    manifest = candidate.with_suffix(CUTS_SUFFIX)
+    if not manifest.exists():
+        if draft.words or draft.video.with_suffix(CUTS_SUFFIX).exists():
+            attach_to_reel(str(candidate), str(draft.video))
+        else:
+            save_json(manifest, {MANIFEST_UNVERIFIABLE_KEY: "Toma completa sin palabras reconocidas ni cortes."})
+    if draft.orientation == "vertical":
+        results, _ = verify_reel(str(candidate), on_step=progress)
+    else:
+        # reel.py already decoded the MP4 and checked its layers. Slate's format and safe area are reel-only.
+        results = check_cuts_and_room(str(manifest))
+        if draft.words:
+            results.append(check_ending(str(candidate), ff.duration(candidate), str(candidate.with_suffix(WORDS_SUFFIX))))
+    checks = []
+    for item in results:
+        checks.append({"name": item.name, "status": item.status, "message": item.detail})
+        if item.status not in (ERROR, WARNING) or any(item.detail == issue["message"] for issue in issues):
+            continue
+        issues.append({"code": SLATE_CODES.get(item.name, "slate"), "check": item.name,
+                       "severity": "error" if item.status == ERROR else "warning",
+                       "message": f"{item.name} · {item.detail}"})
+    cuts = rebase_cuts_manifest(load_cuts_manifest(str(manifest)), str(candidate.parent),
+                                str(draft.project.output.parent))
+    return checks, cuts
+
+
+def measurements(draft, candidate, issues):
+    """Reuse the public renderer's audio measurements, or inspect the kinetic MP4 using the same targets."""
+    from editorial.geometry import FRAME_SIZES, FPS
+    from editorial.quality_export import inspect_export
+
+    path = candidate.with_suffix(EDITORIAL_SUFFIX)
+    if path.exists():
+        evidence = json.loads(path.read_text(encoding="utf-8"))
+    else:
+        width, height = FRAME_SIZES[draft.orientation]
+        evidence = {"width": width, "height": height, "fps": FPS, "duration": ff.duration(draft.video),
+                    "audio": {"has_source_audio": bool(draft.words)}}
+
+        def add(code, problem, reason, fix, severity="error"):
+            issues.append({"code": code, "severity": severity,
+                           "message": f"ERROR: {problem}. POR QUÉ: {reason}. CÓMO: {fix}."})
+
+        inspect_export(candidate, evidence, add)
+    return {**evidence["export"], "duration": ff.duration(candidate), "size_bytes": candidate.stat().st_size}

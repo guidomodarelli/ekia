@@ -1,0 +1,161 @@
+"""Persist an editable plan separately from the measured timings and the approved catalog."""
+from dataclasses import dataclass
+import json
+import math
+from pathlib import Path
+import shutil
+
+import ff
+from editorial.plan import build_plan
+from .direction import direct
+from .perception import observe
+from .profile_catalog import MAX_CATALOG_SIZE
+from .profile_data import KINETIC, local_path, read_record
+from .profiles import apply_captions, load_profile
+from .project import Project, VIDEO_SUFFIX, WORK_SUFFIX, validate_output
+from .scenes import template_catalog
+
+SESSION = "session.json"
+DIRECTION_FIELDS = {"hook", "emotion", "cues", "inserts"}
+CUE_FIELDS = {"word_index", "intent", "reason", "strength", "emotion", "automatic"}
+INSERT_FIELDS = {"id", "start", "end", "reason"}
+
+
+def save_json(path, data):
+    """New files only, including drafts made before an interrupted render."""
+    with path.open("x", encoding="utf-8") as output:
+        json.dump(data, output, ensure_ascii=False, indent=2, allow_nan=False)
+        output.write("\n")
+
+
+def context_for(workspace, profile=None, style=None, *, orientation, graphics=None, explicit_style=True):
+    """The graphics mode selects a single owner for each identifier, before inference."""
+    context = load_profile(workspace, profile, style, orientation=orientation, graphics=graphics)
+    if explicit_style and style == KINETIC and context["engine"] != KINETIC:
+        raise ValueError("El estilo kinético necesita formato vertical. Elegí --format vertical o --style ekia.")
+    if context["graphics"] == "3d":
+        templates = template_catalog()
+        ids = {item["id"] for item in templates}
+        files = [item for item in context["catalog"] if item["id"] not in ids]
+        context["catalog"] = templates + files[:MAX_CATALOG_SIZE - len(templates)]
+        if len(templates) + len(files) > MAX_CATALOG_SIZE:
+            context["warnings"].append(f"Se incluyeron los primeros {MAX_CATALOG_SIZE} recursos con prioridad al 3D.")
+        allowed = {item["id"] for item in context["catalog"] if item["kind"] != "template"}
+        context["files"] = {key: path for key, path in context["files"].items() if key in allowed}
+    return context
+
+
+@dataclass
+class Draft:
+    project: Project
+    video: Path
+    words: list
+    context: dict
+    orientation: str
+    direction: dict
+    observations: dict
+    cuts: list
+    explicit_style: bool
+    music: Path | None
+    no_music: bool
+
+    def editorial(self):
+        preferences = self.context["preferences"]
+        return {"cues": self.direction["cues"], "emotion": self.direction["emotion"],
+                **{key: preferences[key] for key in ("gap", "strength", "zoom") if key in preferences}}
+
+
+def _private_file(folder, name):
+    path = local_path(folder, name)
+    if not path.is_relative_to(folder) or not path.is_file():
+        raise ValueError(f"El material del borrador debe estar en «{folder}». Revisá {SESSION}.")
+    return path
+
+
+def _validate_draft(draft):
+    """An edited draft can select approved media and timings, never paths or programs."""
+    direction = draft.direction
+    title = direction["hook"]
+    if (not isinstance(title, list) or not 1 <= len(title) <= 2
+            or any(not isinstance(line, str) or not line.strip() for line in title)):
+        raise ValueError("El gancho del borrador necesita una o dos líneas con texto en hook.")
+    cues = direction["cues"]
+    if not isinstance(cues, list) or any(not isinstance(cue, dict) or set(cue) - CUE_FIELDS
+                                         or type(cue.get("automatic", False)) is not bool for cue in cues):
+        raise ValueError("Revisá los campos de cues en el borrador.")
+    duration = ff.duration(draft.video)
+    build_plan(draft.words, duration, {"hook": title, "format": draft.orientation, "editorial": draft.editorial()})
+    catalog = {item["id"]: item for item in draft.context["catalog"]}
+    if not isinstance(direction["inserts"], list):
+        raise ValueError("inserts debe ser una lista de planos.")
+    previous = 0
+    for index, item in enumerate(direction["inserts"]):
+        if (not isinstance(item, dict) or set(item) - INSERT_FIELDS or not isinstance(item.get("id"), str)
+                or item["id"] not in catalog or not isinstance(item.get("reason", ""), str)):
+            raise ValueError(f"El apoyo inserts[{index}] necesita un id aprobado en el catálogo del borrador.")
+        start, end = item.get("start"), item.get("end")
+        if (not all(type(value) in (float, int) and math.isfinite(value) for value in (start, end))
+                or not previous <= start < end <= duration
+                or end - start > catalog[item["id"]].get("duration", duration)):
+            raise ValueError(f"Revisá los tiempos de inserts[{index}] en el borrador.")
+        previous = end
+
+
+def plan_draft(model, project, clip, context, orientation, *, progress=None, explicit_style=False,
+               music=None, no_music=False):
+    """Use the cut's own words and keep the original transcript separate from display preferences."""
+    work = project.work
+    video = Path(clip["video"])
+    words = apply_captions(json.loads(Path(clip["words"]).read_text(encoding="utf-8")), context)
+    duration = ff.duration(video)
+    observations = observe(model, video, words, duration, progress=progress)
+    plan = direct(model, words, duration, observations=observations, catalog=context["catalog"],
+                  preferences=context["preferences"], orientation=orientation, progress=progress)
+    if music:
+        music = Path(shutil.copyfile(music, work / ("music" + music.suffix)))
+    draft = Draft(project, video, words, context, orientation, plan, observations, clip["decisions"], explicit_style,
+                  music, no_music)
+    _validate_draft(draft)
+    session = {"profile": context["profile"], "style": context["style"], "graphics": context["graphics"],
+               "orientation": orientation, "explicit_style": explicit_style, "video": str(video.relative_to(work)),
+               "music": music.name if music else None, "no_music": no_music, "words": words,
+               "observations": observations, "cuts": clip["decisions"], "summary": plan["summary"],
+               "decisions": plan["decisions"]}
+    save_json(work / SESSION, session)
+    save_json(work / "catalog.json", context["catalog"])
+    save_json(project.draft, {**{key: plan[key] for key in sorted(DIRECTION_FIELDS)},
+                              "captions": [word["word"] for word in words]})
+    return draft
+
+
+def read_draft(workspace, path):
+    """Finish an existing version under its original stem. Never replay an executable job from a JSON file."""
+    work = path.parent.resolve()
+    project = Project(work.with_suffix(VIDEO_SUFFIX))
+    if path.name != project.draft.name or work.suffix != WORK_SUFFIX:
+        raise ValueError("Indicá el draft.json de una versión creada con --draft.")
+    validate_output(project.output)
+    if project.occupied():
+        raise ValueError("Esa versión ya tiene archivos de salida. Elegí otra versión con --output al preparar un borrador.")
+    session = read_record(_private_file(work, SESSION))
+    edited = read_record(_private_file(work, project.draft.name))
+    if set(edited) != DIRECTION_FIELDS | {"captions"}:
+        raise ValueError("El borrador solo admite hook, emotion, captions, cues e inserts.")
+    try:
+        context = context_for(workspace, session["profile"], session["style"], orientation=session["orientation"],
+                              graphics=session["graphics"], explicit_style=session["explicit_style"])
+        words = session["words"]
+        captions = edited.pop("captions")
+        if (not isinstance(captions, list) or len(captions) != len(words)
+                or any(not isinstance(caption, str) or len(caption.split()) != 1 for caption in captions)):
+            raise ValueError("Conservá una palabra en captions por cada tiempo del corte.")
+        for word, caption in zip(words, captions):
+            word["word"] = caption.strip()
+        direction = {**edited, "summary": session["summary"], "decisions": session["decisions"]}
+        draft = Draft(project, _private_file(work, session["video"]), words, context, session["orientation"],
+                      direction, session["observations"], session["cuts"], session["explicit_style"],
+                      _private_file(work, session["music"]) if session["music"] else None, session["no_music"])
+    except (KeyError, TypeError) as error:
+        raise ValueError(f"Los datos de {SESSION} están incompletos. Recuperá la carpeta de trabajo.") from error
+    _validate_draft(draft)
+    return draft
