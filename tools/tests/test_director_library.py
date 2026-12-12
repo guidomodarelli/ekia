@@ -232,17 +232,53 @@ def test_invisible_rgb_and_private_exif_are_not_sent_to_the_model(tmp_path, sour
             "aplicá la orientación y el canal alfa al crear la vista previa")
 
 
-def test_unidentifiable_objects_do_not_become_the_same_family(tmp_path, source):
-    class NoObject:
-        def ask(self, system, prompt, schema, *, images, max_tokens):
-            labels = {key: {"description": "Silueta borrosa", "family": ""} for key in schema["required"]}
-            return parse_answer(json.dumps(labels), schema)
+class SubjectModel:
+    """Send controlled subject labels through the same schema used by local inference."""
 
+    def __init__(self, family, description="Silueta de fondo gris"):
+        self.label = {"family": family, "description": description}
+
+    def ask(self, system, prompt, schema, *, images, max_tokens):
+        labels = {key: self.label for key in schema["required"]}
+        return parse_answer(json.dumps(labels), schema)
+
+
+@pytest.mark.parametrize("family", ["desconocido", "Desconocida", "Vídeo", "imagen", "clip", "fotografía",
+                                    "Ilustración", "ícono", "objeto", "sin identificar"])
+def test_unidentifiable_objects_do_not_become_the_same_family(tmp_path, source, family):
     for name in ["first", "second"]:
         Image.new("RGB", (24, 24), "gray").save(source / f"{name}.png")
-    catalog, _ = index_assets(NoObject(), source, tmp_path / "draft")
+    catalog, _ = index_assets(SubjectModel(family), source, tmp_path / "draft")
     assert all(entry["family"] == entry["id"] for entry in catalog), diagnostic(
         "se agruparon objetos sin identificar", "se puede sugerir una falsa continuidad", "asigná familias individuales")
+
+
+@pytest.mark.parametrize(("family", "description", "field"), [
+    ("", "Silueta de fondo gris", "family"),
+    ("x" * 21, "Silueta de fondo gris", "family"),
+    ("papel", "x" * 129, "description"),
+])
+def test_inference_requires_a_subject_and_a_short_caption(tmp_path, source, family, description, field):
+    Image.new("RGB", (24, 24), "gray").save(source / "photo.png")
+    with pytest.raises(RuntimeError, match=rf"centro\.{field}"):
+        index_assets(SubjectModel(family, description), source, tmp_path / "draft")
+    assert not (tmp_path / "draft" / "assets").exists(), diagnostic(
+        "se publicó una respuesta incompleta", "impide corregir el índice", "validá la respuesta antes de guardar")
+
+
+@pytest.mark.parametrize("count", [1, 2, 3, 4])
+def test_each_region_is_classified_before_its_visual_details(tmp_path, source, count):
+    for index in range(count):
+        Image.new("RGB", (24, 24), "red").save(source / f"{index}.png")
+    model = Vision()
+    catalog, _ = index_assets(model, source, tmp_path / "draft")
+    _, _, schema, images = model.requests[0]
+    regions = schema["properties"]
+    assert len(images) == 1 and len(catalog) == len(regions) == count and all(
+        list(region["properties"]) == region["required"] == ["family", "description"]
+        for region in regions.values()
+    ), diagnostic("el modelo genera los detalles antes de identificar cada sujeto",
+                  "se pierden las familias al describir el mosaico", "solicitá primero la familia de cada región")
 
 
 def test_preflight_allows_real_parent_relative_paths_without_opening_media(tmp_path, source):
@@ -253,3 +289,34 @@ def test_preflight_allows_real_parent_relative_paths_without_opening_media(tmp_p
     assert validate_folder(str(selected)) == [clip], diagnostic(
         "se confundió una ruta relativa con un enlace", "impide elegir una carpeta hermana desde la consola",
         "normalizá la ruta indicada antes de comprobar los enlaces")
+
+
+def test_mixed_sheet_preserves_icon_details_and_separates_media_types(tmp_path, source):
+    labels = {
+        "arriba_izquierda": {"family": "reloj", "description": "Reloj con campanas amarillas"},
+        "arriba_derecha": {"family": "receta", "description": "Hoja con ícono de olla"},
+        "abajo_izquierda": {"family": "video", "description": "Una persona usa una tableta"},
+        "abajo_derecha": {"family": "lista", "description": "Lista con marcas verdes"},
+    }
+
+    class MixedSheet:
+        def ask(self, system, prompt, schema, *, images, max_tokens):
+            return parse_answer(json.dumps(labels), schema)
+
+    for name in ["01", "02", "04"]:
+        Image.new("RGB", (24, 24), "white").save(source / f"{name}.png")
+    subprocess.run([ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "color=blue:s=48x32:d=1",
+                    "-c:v", "libx264", str(source / "03.mp4")], check=True)
+    work = tmp_path / "draft"
+    catalog, files = index_assets(MixedSheet(), source, work)
+    assert [entry["family"] for entry in catalog] == [
+        "project_reloj", "project_receta", catalog[2]["id"], "project_lista",
+    ], diagnostic("se mezclaron familias de imágenes y video", "el formato no identifica un sujeto",
+                  "separá familias genéricas sin cambiar las concretas")
+    assert catalog[2]["kind"] == "video" and catalog[2]["duration"] == 1 and [
+        entry["description"] for entry in catalog
+    ] == [label["description"] for label in labels.values()], diagnostic(
+        "se perdieron los símbolos o se cruzaron las descripciones", "se puede ilustrar otra frase",
+        "vinculá cada etiqueta con su propia región")
+    assert load_assets(work) == (catalog, files), diagnostic(
+        "la continuidad cambió al reabrir", "altera el borrador", "conservá las familias privadas al reanudar")
