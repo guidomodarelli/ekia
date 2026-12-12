@@ -1,0 +1,169 @@
+"""Control del archivo final y de la evidencia del compositor y la mezcla."""
+import subprocess
+
+import pytest
+
+import ff
+from editorial.plan import build_plan
+from editorial.quality import review
+
+
+@pytest.fixture(scope="module")
+def video(tmp_path_factory):
+    output = tmp_path_factory.mktemp("review") / "clip.mp4"
+    subprocess.run([
+        ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=25:d=1.6",
+        "-f", "lavfi", "-i", "sine=frequency=500:duration=1.6:sample_rate=48000",
+        "-c:v", "libx264", "-c:a", "aac", "-af", "volume=2", "-ac", "2", output,
+    ], check=True)
+    return output
+
+
+@pytest.fixture
+def edit():
+    words = [{"word": "Listo", "start": 0.4, "end": 1.2}]
+    report = {
+        "width": 640, "height": 360, "fps": 25, "duration": 1.6, "camera_motion": True,
+        "events": build_plan(words, 1.6, {}),
+        "boxes": [
+            {"layer": "text", "start": 0.4, "end": 1.2, "x": 290, "y": 270, "width": 60, "height": 22,
+             "foreground": [255] * 3, "background": [0] * 3},
+            {"layer": "graphic", "start": 0.4, "end": 1.05, "x": 490, "y": 200, "width": 35, "height": 35},
+        ],
+        "audio": {"has_source_audio": True, "sfx_count": 1, "peak_dbfs": -3, "sfx_over_voice_db": -20, "music_over_voice_db": None},
+    }
+    return report, words
+
+
+def expect(issues, code, severity="error"):
+    findings = [item for item in issues if item["code"] == code and item["severity"] == severity]
+    assert findings, f"ERROR: falta {code}. POR QUÉ: el defecto pasa inadvertido. CÓMO: revisá editorial/quality.py."
+    for finding in findings:
+        assert all(label in finding["message"] for label in ("ERROR:", "POR QUÉ:", "CÓMO:"))
+
+
+@pytest.mark.parametrize("layer", ["text", "graphic", "camera", "sfx"])
+def test_missing_layer(video, edit, layer):
+    report, words = edit
+    report["events"] = [item for item in report["events"] if item["layer"] != layer]
+    expect(review(video, report, words), "missing_layer")
+
+
+@pytest.mark.parametrize("change,code", [
+    ({"x": 15}, "safe_area"),
+    ({"x": 500, "y": 215}, "overlap"),
+    ({"height": 3}, "text_size"),
+    ({"foreground": [30] * 3}, "contrast"),
+])
+def test_unreadable_text(video, edit, change, code):
+    report, words = edit
+    report["boxes"][0].update(change)
+    expect(review(video, report, words), code)
+
+
+@pytest.mark.parametrize("change,code", [
+    ({"sfx_count": 0}, "missing_sound"),
+    ({"music_over_voice_db": -2}, "music_level"),
+    ({"sfx_over_voice_db": -1}, "sfx_level"),
+    ({"peak_dbfs": 0}, "peak"),
+])
+def test_bad_mix(video, edit, change, code):
+    report, words = edit
+    report["audio"].update(change)
+    expect(review(video, report, words), code)
+
+
+@pytest.mark.parametrize("layer,change,code", [
+    ("text", {"start": 0.7}, "sync"),
+    ("sfx", {"start": 0.5, "end": 0.6}, "sync"),
+    ("camera", {"end": 0.12}, "motion"),
+    ("graphic", {"end": 1.7}, "incomplete"),
+])
+def test_timing(video, edit, layer, change, code):
+    report, words = edit
+    next(event for event in report["events"] if event["layer"] == layer).update(change)
+    expect(review(video, report, words), code)
+
+
+def test_congestion_and_missing_graphic(video, edit):
+    report, words = edit
+    report["boxes"].pop()
+    graphic = next(event for event in report["events"] if event["layer"] == "graphic")
+    report["events"].extend([dict(graphic), dict(graphic)])
+    findings = review(video, report, words)
+    expect(findings, "missing_art")
+    expect(findings, "density", "warning")
+    expect(findings, "repetition", "warning")
+
+
+def test_invalid_export(video, edit, tmp_path):
+    report, words = edit
+    report["duration"] = 2.2
+    expect(review(video, report, words), "duration")
+    report["width"] = 1080
+    expect(review(video, report, words), "format")
+    damaged = tmp_path / "incomplete.mp4"
+    damaged.write_bytes(video.read_bytes()[:100])
+    expect(review(damaged, report, words), "decode")
+
+
+def test_decoded_video_is_frozen_and_muted(edit, tmp_path):
+    report, words = edit
+    output = tmp_path / "silent.mp4"
+    subprocess.run([
+        ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "color=black:s=640x360:r=25:d=1.6",
+        "-f", "lavfi", "-i", "anullsrc=d=1.6:r=48000", "-c:v", "libx264", "-c:a", "aac", output,
+    ], check=True)
+    findings = review(output, report, words)
+    expect(findings, "silent")
+    assert not any(issue["code"] == "loudness" for issue in findings)
+    assert report.get("export") == {"lufs": None, "true_peak_dbtp": None}
+    expect(findings, "freeze", "warning")
+
+
+def test_missing_word_does_not_leave_a_clean_report(video, edit):
+    report, words = edit
+    words.append({"word": "ahora", "start": 1.3, "end": 1.58})
+    expect(review(video, report, words), "word_coverage")
+
+
+def test_no_false_alarms_with_normal_motion_and_sync(video, edit):
+    report, words = edit
+    assert not review(video, report, words)
+
+
+def test_graphic_can_follow_text_across_several_boxes(video, edit):
+    report, words = edit
+    graphic = report["boxes"][1]
+    graphic.update(start=0.44, end=0.7)
+    report["boxes"].append({**graphic, "start": 0.7, "end": 1.05})
+    assert not review(video, report, words)
+
+
+@pytest.mark.parametrize("value", [False, None])
+def test_rejects_planned_zoom_without_render_evidence(video, edit, value):
+    report, words = edit
+    if value is None:
+        report.pop("camera_motion")
+    else:
+        report["camera_motion"] = value
+    expect(review(video, report, words), "missing_motion")
+
+
+def test_export_records_loudness_and_peak_of_the_final_track(video, edit):
+    report, words = edit
+    review(video, report, words)
+    assert "export" in report, "ERROR: falta la medición final. POR QUÉ: AAC cambia la mezcla. CÓMO: medí el MP4."
+    assert -16.5 <= report["export"]["lufs"] <= -11.5
+    assert -18 < report["export"]["true_peak_dbtp"] < -10
+
+
+@pytest.mark.parametrize("gain", ["-20dB", "6dB"])
+def test_loudness_warning_applies_only_to_sources_with_audio(video, edit, tmp_path, gain):
+    report, words = edit
+    output = tmp_path / "remix.mp4"
+    subprocess.run([ff.ffmpeg(), "-v", "error", "-i", video, "-c:v", "copy",
+                    "-af", f"volume={gain}", "-c:a", "aac", output], check=True)
+    expect(review(output, report, words), "loudness", "warning")
+    report["audio"]["has_source_audio"] = False
+    assert not any(issue["code"] == "loudness" for issue in review(output, report, words))
