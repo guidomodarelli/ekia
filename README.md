@@ -29,7 +29,7 @@ Vive en `~/ekia` y se usa desde la carpeta de trabajo (`Documents/Editar con IA`
 
 ## Editar desde el crudo
 
-Con el [kit instalado](INSTALL.md), podés pedir en el chat de la carpeta de trabajo «Editá esta grabación en automático». EKIA elige las tomas y el gancho, sincroniza textos, cámara, gráficos y sonido, y revisa la exportación. Si querés elegir el gancho o ver el borrador antes de exportar, decilo en el pedido.
+Con el [kit instalado](INSTALL.md), indicá la grabación en el chat de la carpeta de trabajo y pedí **«Editá este video»**. EKIA usa el perfil y el estilo del proyecto si están definidos. Elige las tomas y el gancho, sincroniza textos, cámara, gráficos y sonido, y revisa la exportación. Si querés participar, podés agregar «quiero elegir el gancho» o «mostrame el borrador primero».
 
 También podés ejecutar la edición local desde la carpeta de trabajo. En Linux y macOS, por ejemplo, usá el archivo que guardaste en `2 Crudos`.
 
