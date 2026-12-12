@@ -1,0 +1,73 @@
+"""Exercise the catalog and the assets delivered to both editing engines."""
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from director.scenes import materialize, template_catalog
+
+REPAIR = "CÓMO: revisá las plantillas y su selección en tools/director/scenes.py."
+
+
+def insert(identifier, start=0.0, end=1.0):
+    return {"id": identifier, "start": start, "end": end, "reason": "Mostrar el cambio."}
+
+
+def test_every_state_is_a_described_template_without_a_path():
+    items = template_catalog()
+    names = {item["id"] for item in items}
+    cases = {"suitcase_empty", "suitcase_full", "suitcase_squeezed", "suitcase_room",
+             "suitcase_new_client", "suitcase_closed"}
+    assert names >= cases and len(names) == len(items), (
+        f"ERROR: faltan o se repiten estados. POR QUÉ: el director necesita distinguir etapas. {REPAIR}")
+    assert all(set(item) == {"id", "family", "description", "kind"} and item["kind"] == "template"
+               and item["family"] and 0 < len(item["description"]) <= 140 for item in items), (
+        f"ERROR: el catálogo de plantillas es inválido. POR QUÉ: el modelo solo debe recibir descripciones e ids. {REPAIR}")
+
+
+def test_authorized_2d_file_wins_without_creating_render_folder(tmp_path):
+    source = tmp_path / "recurso con ñ.png"
+    Image.new("RGBA", (20, 40), "navy").save(source)
+    folder = tmp_path / "trabajo"
+    files = {"suitcase_full": str(source), "original": str(source)}
+    inserts = [insert("suitcase_full", 0.28, 0.56), insert("original", 1.2, 2.0)]
+    result = materialize(inserts, files, folder)
+    assert result == [{"start": 0.28, "end": 0.56, "path": str(source)},
+                      {"start": 1.2, "end": 2.0, "path": str(source)}], (
+        f"ERROR: se alteró la secuencia 2D. POR QUÉ: cambiaría el diseño autorizado por la persona. {REPAIR}")
+    assert not folder.exists(), (
+        f"ERROR: una ilustración existente activó el render. POR QUÉ: los archivos 2D deben ser independientes de Chromium. {REPAIR}")
+
+
+@pytest.mark.parametrize("identifier", ["camera", "../../file", "constructor", "missing"])
+def test_unapproved_asset_never_becomes_a_path(tmp_path, identifier):
+    with pytest.raises(ValueError, match="id"):
+        materialize([insert(identifier)], {}, tmp_path)
+
+
+@pytest.mark.parametrize("bad", [
+    [insert("suitcase_empty", -1, 0.5)],
+    [insert("suitcase_full", 0.001, 0.038)],
+    [insert("suitcase_full", 0.16, 0.28), insert("suitcase_empty", 0.20, 0.6)],
+    [insert("suitcase_room", 1, float("nan"))],
+])
+def test_invalid_timeline_prevents_render(tmp_path, bad):
+    folder = tmp_path / "apoyos"
+    source = tmp_path / "resource.png"
+    Image.new("RGB", (24, 16), "white").save(source)
+    with pytest.raises(ValueError, match="tiempo|cuadro"):
+        materialize(bad, {item["id"]: str(source) for item in bad}, folder)
+    assert not folder.exists(), (
+        f"ERROR: se inició un render inválido. POR QUÉ: el plano quedaría fuera de tiempo. {REPAIR}")
+
+
+def test_missing_file_does_not_turn_into_a_template(tmp_path):
+    with pytest.raises(ValueError, match="archivo"):
+        materialize([insert("suitcase_full")], {"suitcase_full": str(tmp_path / "missing.png")}, tmp_path)
+
+
+def test_related_documents_do_not_require_the_suitcase():
+    items = {item["id"]: item["family"] for item in template_catalog()}
+    names = ["folder_fat", "folder_thin", "folder_client"]
+    assert [items.get(name) for name in names] == ["folder"] * 3, (
+        f"ERROR: faltan estados de carpeta. POR QUÉ: la comparación debe servir sin la valija. {REPAIR}")

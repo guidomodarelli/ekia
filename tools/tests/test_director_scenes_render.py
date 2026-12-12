@@ -1,0 +1,133 @@
+"""Measure real WebGL renders when the kit's browser is installed."""
+import json
+from pathlib import Path
+import subprocess
+
+import numpy as np
+import pytest
+
+import ff
+from director.scenes import materialize
+from editorial.b_roll import validate
+
+REPAIR = "CÓMO: revisá la escena en tools/director/scenes.py y repetí pytest tests/test_director_scenes_render.py."
+
+
+@pytest.fixture(scope="module", autouse=True)
+def browser():
+    package = Path(__file__).resolve().parents[2] / "reloop"
+    command = [ff.node(), "-p", "require('playwright-core').chromium.executablePath()"]
+    installed = Path(subprocess.check_output(command, cwd=package, text=True).strip())
+    if not installed.exists():
+        pytest.skip("La prueba completa requiere Chromium. Desde reloop, corré bunx playwright-core install chromium.")
+
+
+def _frames(path):
+    pixels = subprocess.check_output([
+        ff.ffmpeg(), "-nostdin", "-v", "error", "-i", path, "-vf", "scale=192:144",
+        "-pix_fmt", "rgb24", "-f", "rawvideo", "-",
+    ])
+    return np.frombuffer(pixels, dtype=np.uint8).reshape(-1, 144, 192, 3).astype(float)
+
+
+def test_independent_3d_shot_fits_exactly_without_an_audio_track(tmp_path):
+    entries = [{"id": "suitcase_full", "start": 0.28, "end": 0.64}]
+    progress = []
+    result = materialize(entries, {}, tmp_path / "versión nueva", progress=progress.append)
+    assert len(result) == 1 and progress, (
+        f"ERROR: no se generó el apoyo. POR QUÉ: una escena puede pedirse sin las demás. {REPAIR}")
+    validate(result, 2, 25)
+    path = result[0]["path"]
+    info = json.loads(subprocess.check_output([
+        ff.ffprobe(), "-v", "error", "-show_streams", "-of", "json", path,
+    ]))["streams"]
+    assert len(info) == 1 and info[0]["codec_name"] == "h264" and info[0]["avg_frame_rate"] == "25/1", (
+        f"ERROR: pistas inesperadas en el apoyo. POR QUÉ: el audio y el ritmo pertenecen al corte. {REPAIR}")
+    frames = _frames(path)
+    corners = frames[:, [0, 0, -1, -1], [0, -1, 0, -1]]
+    assert np.max(np.abs(corners - 16)) < 8, (
+        f"ERROR: borde de alto contraste. POR QUÉ: se ve una caja sobre el fondo de los apoyos. {REPAIR}")
+    assert len(frames) == 9, (
+        f"ERROR: el apoyo dura {len(frames)} cuadros. POR QUÉ: 0,28 a 0,64 s son nueve cuadros. {REPAIR}")
+    assert np.mean(np.abs(frames[0] - frames[-1])) > 0.5, (
+        f"ERROR: la valija quedó quieta. POR QUÉ: el plano necesita movimiento visible. {REPAIR}")
+    assert ((frames[0, :, :, 0] > 180) & (frames[0, :, :, 2] < 110)).sum() > 300, (
+        f"ERROR: el primer cuadro no muestra las carpetas. POR QUÉ: el pedido fue valija llena. {REPAIR}")
+
+
+def _yellow(frames):
+    return np.count_nonzero((frames[..., 0] > 180) & (frames[..., 1] > 70) & (frames[..., 2] < 110), axis=(-2, -1))
+
+
+def _green(frames):
+    return np.count_nonzero((frames[..., 1] > 120) & (frames[..., 0] < 100) & (frames[..., 2] < 145), axis=(-2, -1))
+
+
+@pytest.fixture(scope="module")
+def sequence(tmp_path_factory):
+    states = [
+        ("empty", .10, .30), ("full", .30, .74), ("squeezed", .74, 1.22),
+        ("room", 1.52, 1.91), ("new_client", 1.91, 2.27), ("closed", 2.27, 2.71),
+        ("full", 3.0, 3.04),
+    ]
+    requested = [{"id": f"suitcase_{state}", "start": start, "end": end} for state, start, end in states]
+    output = materialize(requested, {}, tmp_path_factory.mktemp("timeline"))
+    validate(output, 4, 25)
+    assert [(clip["start"], clip["end"]) for clip in output] == [(start, end) for _, start, end in states], (
+        f"ERROR: se desplazó la secuencia. POR QUÉ: una aparición se desligó de la frase que ilustra. {REPAIR}")
+    return [_frames(clip["path"]) for clip in output]
+
+
+def test_contents_follow_action_from_empty_to_full(sequence):
+    empty, full = sequence[:2]
+    assert _yellow(empty).max() < 40 and _yellow(full)[0] < 40 and _yellow(full)[-1] > 300, (
+        f"ERROR: faltó el llenado. POR QUÉ: cambió la historia del objeto entre dos frases contiguas. {REPAIR}")
+
+
+def test_lid_press_changes_then_returns_without_hiding_contents(sequence):
+    squeezed = sequence[2]
+    top = squeezed[:, :44, :, :]
+    distances = np.mean(np.abs(top - top[0]), axis=(1, 2, 3))
+    assert distances.max() > 2 * distances[-1] and _yellow(squeezed).min() > 300, (
+        f"ERROR: la tapa no rebotó. POR QUÉ: la valija debe seguir llena luego del intento de cerrar. {REPAIR}")
+
+
+def test_room_is_visible_from_first_frame_after_a_cutaway(sequence):
+    full = _yellow(sequence[1])[-1]
+    room = _yellow(sequence[3])
+    assert 100 < room[0] < full * .84 and room[-1] > 100, (
+        f"ERROR: no queda lugar libre. POR QUÉ: al volver de cámara la valija ya debe tener espacio. {REPAIR}")
+
+
+def test_new_client_is_visually_distinct(sequence):
+    green = _green(sequence[4])
+    assert green[0] < 20 and green[-1] > 70, (
+        f"ERROR: falta la carpeta verde. POR QUÉ: se pierde la diferencia entre espacio libre y un ingreso. {REPAIR}")
+
+
+def test_closed_case_covers_the_files_and_return_restores_them(sequence):
+    closed, last = sequence[-2:]
+    assert _yellow(closed)[0] > 100 and _yellow(closed)[-1] < 40, (
+        f"ERROR: siguen viéndose documentos con la tapa cerrada. POR QUÉ: las formas se atraviesan. {REPAIR}")
+    assert len(last) == 1 and _yellow(last)[0] > 300, (
+        f"ERROR: al volver no se mostró la valija llena. POR QUÉ: la entrada dura un solo cuadro. {REPAIR}")
+
+
+def test_document_thickness_and_new_client_without_a_suitcase(tmp_path):
+    result = materialize([{"id": "folder_fat", "start": 0, "end": .32},
+                          {"id": "folder_thin", "start": .32, "end": .72},
+                          {"id": "folder_client", "start": .72, "end": 1.16}], {}, tmp_path)
+    thick, thin, client = [_frames(shot["path"]) for shot in result]
+    assert _yellow(thick)[-1] > 1.5 * _yellow(thin)[-1] > 300, (
+        f"ERROR: no se distingue el grosor de las carpetas. POR QUÉ: se pierde la comparación. {REPAIR}")
+    assert _green(client)[-1] > 900 and _yellow(client)[-1] < 100, (
+        f"ERROR: falta la carpeta verde en solitario. POR QUÉ: el nuevo ingreso pasa desapercibido. {REPAIR}")
+    blue = (thick[:, :, :, 2] > 150) & (thick[:, :, :, 0] < 100)
+    assert blue.sum() < 100, (
+        f"ERROR: la valija sigue en un plano de documentos. POR QUÉ: la nueva escena arrastra objetos ajenos. {REPAIR}")
+
+
+def test_closing_the_case_never_discards_the_new_client(sequence):
+    upper_quarter = sequence[-2][:, :36]
+    assert _green(upper_quarter).max() < 20, (
+        f"ERROR: la carpeta nueva sale al cerrar. POR QUÉ: la acción inversa contradice el relato. {REPAIR}")
