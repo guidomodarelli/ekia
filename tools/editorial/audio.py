@@ -8,6 +8,7 @@ import wave
 import numpy as np
 
 import ff
+from director.profile_data import validate_preferences
 
 RATE = 48_000
 WINDOW_MS = 100
@@ -85,7 +86,7 @@ def has_audio(source):
     return bool(result.stdout.strip())
 
 
-def _dialogue_gain(path, filters):
+def _integrated_lufs(path, filters):
     """Mide primero. El silencio y los tramos menores a un bloque EBU no tienen LUFS útiles."""
     result = subprocess.run([ff.ffmpeg(), "-nostdin", "-hide_banner", "-nostats", "-xerror",
                              "-i", str(path), "-map", "0:a:0", "-af",
@@ -94,23 +95,35 @@ def _dialogue_gain(path, filters):
     levels = re.findall(r"I:\s+(-?[0-9.]+) LUFS", result.stderr)
     if not levels:
         raise ValueError(f"FFmpeg no informó la sonoridad integrada de {path}. Revisá el audio con ebur128.")
-    integrated = float(levels[-1])
-    return TARGET_LUFS - integrated if integrated > EBU_GATE_LUFS else 0
+    return float(levels[-1])
 
 
 @contextmanager
-def _decode(path, length, *, music=False):
+def _decode(path, length, *, music=False, level=None):
     """Entrega PCM acotado a la línea de tiempo, respetando pausas y desfases iniciales."""
     if not path:
-        yield None
+        yield None, False
         return
     filters = [f"aresample={RATE}:async=1:first_pts=0"]
+    if level is not None:
+        # Pin the channel layout before compression in both EBU analysis and PCM output.
+        filters.append("aformat=channel_layouts=stereo")
+    audible = False
     if music:
+        if level is not None:
+            # Match the loudness of the music stem, including quiet local tracks.
+            filters.append(f"atrim=end_sample={length}")
+            integrated = _integrated_lufs(path, filters)
+            if integrated <= EBU_GATE_LUFS:
+                raise ValueError(f"No se pudo medir música audible en {path}. Elegí una pista con sonido.")
+            filters.append(f"volume={TARGET_LUFS-integrated}dB")
         fade = min(int(RATE * 0.25), length // 2)
         filters.extend([f"afade=t=in:ns={fade}", f"afade=t=out:ss={length-fade}:ns={fade}"])
     else:
         filters.extend([f"atrim=end_sample={length}", VOICE_COMPRESSOR])
-        gain = _dialogue_gain(path, filters)
+        integrated = _integrated_lufs(path, filters)
+        audible = integrated > EBU_GATE_LUFS
+        gain = TARGET_LUFS - integrated if audible else 0
         filters.extend([f"volume={gain}dB", f"alimiter=limit={PEAK_CEILING}:level=false:latency=true"])
     filters.extend([f"apad=whole_len={length}", f"atrim=end_sample={length}"])
     command = [ff.ffmpeg(), "-nostdin", "-v", "error", "-xerror"]
@@ -119,7 +132,7 @@ def _decode(path, length, *, music=False):
     command.extend(["-i", str(path), "-map", "0:a:0", "-af", ",".join(filters),
                     "-ac", "2", "-f", "f32le", "pipe:1"])
     with subprocess.Popen(command, stdout=subprocess.PIPE) as process:
-        yield process.stdout
+        yield process.stdout, audible
         process.stdout.close()
         if process.wait():
             raise ValueError(f"FFmpeg no pudo decodificar {'la música' if music else 'la voz'} de {path}.")
@@ -147,16 +160,15 @@ def _gain(samples, ceiling):
     return min(1, ceiling / peak) if peak else 1
 
 
-def _levels(voice, effects, music):
+def _levels(voice, effects, music, music_gain, music_limit):
     """Los límites se calculan sobre la suma de efectos, incluso si dos coinciden."""
     voice_level = _rms(voice)
     active = _db(voice_level) >= VOICE_FLOOR_DBFS
     effects_gain = _gain(effects, 10 ** (SFX_PEAK_DBFS / 20))
-    music_gain = MUSIC_GAIN
     if active:
         music_gain *= MUSIC_DUCK
         voice_to_music = voice_level / max(_rms(music), 1e-12)
-        music_gain = min(music_gain, voice_to_music * 10 ** (-MUSIC_MARGIN_DB / 20))
+        music_gain = min(music_gain, voice_to_music * music_limit)
         effects_gain = min(effects_gain, _gain(effects, voice_level * 10 ** (-SFX_MARGIN_DB / 20)))
     # La suma de picos absolutos protege también las muestras entre dos ventanas.
     ceiling = _peak(voice) + effects_gain * _peak(effects) + music_gain * _peak(music)
@@ -164,11 +176,18 @@ def _levels(voice, effects, music):
     return np.array([1, effects_gain, music_gain]) * master, active
 
 
-def _windows(voice_stream, music_stream, effects, length):
+def _windows(voice_stream, music_stream, effects, length, level, has_dialogue):
+    # Preserve legacy gain when the request has no music preference.
+    music_gain = MUSIC_GAIN
+    music_limit = 10 ** (-MUSIC_MARGIN_DB / 20)
+    if level is not None:
+        music_limit = 10 ** (level / 20)
+        # With no dialogue, level names the loudness of the bed itself in LUFS.
+        music_gain = music_limit / MUSIC_DUCK if has_dialogue else 10 ** ((level - TARGET_LUFS) / 20)
     for sounds in _effects(effects, length):
         voice = _read(voice_stream, len(sounds))
         music = _read(music_stream, len(sounds))
-        gain, active = _levels(voice, sounds, music)
+        gain, active = _levels(voice, sounds, music, music_gain, music_limit)
         yield gain, active, voice, sounds, music
 
 
@@ -205,6 +224,9 @@ def mix_audio(source, events, duration, cfg, destination):
                and event["strength"] > 0 and event["start"] < duration
                and round(event["end"] * RATE) - round(event["start"] * RATE) > 2]
     music = cfg.get("music")
+    if "music_level_db" in cfg:
+        validate_preferences({"music_level_db": cfg["music_level_db"]})
+    level = cfg.get("music_level_db")
     try:
         if music and not has_audio(music):
             raise ValueError("El archivo de música no contiene una pista de audio.")
@@ -214,9 +236,9 @@ def mix_audio(source, events, duration, cfg, destination):
     report = {"has_source_audio": source_has_audio, "sfx_count": len(effects), "has_music": bool(music),
               "sfx_over_voice_db": None, "music_over_voice_db": None, "window_ms": WINDOW_MS}
     with ExitStack() as stack:
-        voice_stream = stack.enter_context(_decode(source if source_has_audio else None, length))
-        music_stream = stack.enter_context(_decode(music, length, music=True))
+        voice_stream, audible = stack.enter_context(_decode(source if source_has_audio else None, length, level=level))
+        music_stream, _ = stack.enter_context(_decode(music, length, music=True, level=level))
         output = stack.enter_context(wave.open(str(destination), "wb"))
         output.setparams((2, 2, RATE, 0, "NONE", ""))
-        _write_mix(output, _windows(voice_stream, music_stream, effects, length), report)
+        _write_mix(output, _windows(voice_stream, music_stream, effects, length, level, audible), report)
     return report
