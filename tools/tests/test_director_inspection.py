@@ -234,3 +234,41 @@ def test_short_spoken_word_cannot_disappear_while_other_words_remain(video, tmp_
     issues = inspect_render(Viewer(), mixed, words, {}, {"source": video})
     check(any(issue["code"] == "voice_missing" and "0.45" in issue["message"] for issue in issues),
           "La mezcla perdió un término de 80 milisegundos sin advertirlo.")
+
+
+@pytest.fixture(scope="module")
+def longer_cut(tmp_path_factory):
+    path = tmp_path_factory.mktemp("sequence") / "lecture.mp4"
+    subprocess.run([ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=25:d=9.16",
+                    "-c:v", "libx264", str(path)], check=True)
+    return path
+
+
+@pytest.mark.parametrize("engine", ["public", "kinetic"])
+def test_repeated_insert_uses_a_sliding_window_and_preserves_the_draft(longer_cut, tmp_path, engine):
+    from copy import deepcopy
+    trial = make_layout(longer_cut, tmp_path, []) if engine == "kinetic" else longer_cut
+    inserts = [{"id": "diagram", "start": start, "end": end}
+               for start, end in [(0.17, 3.68), (4.0, 4.45), (5.74, 6.28), (7.58, 8.33)]]
+    job = {"inserts": inserts, "b_roll": [{"path": f"clip-{i}.mp4", "start": item["start"], "end": item["end"]}
+                                          for i, item in enumerate(inserts)]}
+    original = deepcopy(job)
+    issues = inspect_render(Viewer(), trial, [], job, {})
+    warnings = [issue for issue in issues if issue["code"] == "insert_repetition"]
+    check(len(warnings) == 1 and warnings[0]["severity"] == "warning",
+          "Se pasó por alto la triple repetición del mismo apoyo en el tramo final.")
+    check("diagram" in warnings[0]["message"] and "4.00" in warnings[0]["message"],
+          "El aviso no identifica el recurso y el arranque del tramo repetido.")
+    check(repair_job(job, issues) is None and job == original,
+          "La revisión reescribió una secuencia decidida por la persona.")
+
+
+@pytest.mark.parametrize("states, starts", [
+    (["loaded", "loaded", "empty", "loaded"], [0.2, 1.2, 2.2, 3.2]),
+    (["loaded", "loaded", "loaded"], [0.2, 1.2, 5.21]),
+])
+def test_a_changed_state_or_a_distant_callback_is_not_a_repeated_insert(longer_cut, states, starts):
+    inserts = [{"family": "shelf", "id": state, "start": start, "end": start + 0.5}
+               for state, start in zip(states, starts)]
+    issues = inspect_render(Viewer(), longer_cut, [], {"inserts": inserts}, {})
+    check(not issues, "Se confundió un cambio de estado o una reaparición distante con una repetición.")
