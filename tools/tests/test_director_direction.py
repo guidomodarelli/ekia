@@ -149,7 +149,7 @@ def test_commas_preserve_actions_in_a_sequence_and_fill_short_camera_flashes():
         word["end"] += 0.19
     catalog = [asset("open", "Abierta", "box"), asset("empty", "Vacía", "box"), asset("closed", "Cerrada", "box")]
     result = plan_for(words, story(), beats((2, "action")), shots("open", "empty", "closed"),
-                      {"clase": "literal"}, {"clase": "acción"}, {"clase": "acción"}, catalog=catalog)
+                      shots("open", "empty", "closed"), catalog=catalog)
     inserts = result["inserts"]
     check([entry["id"] for entry in inserts] == ["open", "empty", "closed"], "Las acciones quedaron agrupadas.")
     check(inserts[0]["end"] == inserts[1]["start"] == words[3]["start"],
@@ -224,7 +224,7 @@ def test_a_returning_metaphor_matches_the_described_state_or_stays_on_camera(cho
     catalog = [asset("full", "Cajón lleno", "drawer"), asset("empty", "Cajón vacío", "drawer"),
                asset("room", "Cajón con lugar libre", "drawer"), asset("added", "Cajón con un objeto nuevo", "drawer")]
     result = plan_for(words, story(), beats((3, "warning"), (5, "focus"), (8, "rest"), (11, "result")),
-                      shots("full", "empty", "camera", "camera"), {"clase": "literal"}, {"clase": "acción"},
+                      shots("full", "empty", "camera", "camera"), shots("full", "empty"),
                       {"return_to": "3"}, {"state": chosen}, catalog=catalog)
     expected = ["full", "empty", "room"] if chosen == "room" else ["full", "empty"]
     check([entry["id"] for entry in result["inserts"]] == expected,
@@ -277,7 +277,7 @@ def test_one_illustration_cannot_return_when_the_new_state_does_not_fit_the_word
     catalog = [asset("open", "Abierta", "door"), asset("closed", "Cerrada", "door"),
                asset("broken", "Puerta rota", "door")]
     result = plan_for(words, story(), beats((2, "action"), (4, "rest"), (7, "focus")),
-                      shots("open", "closed", "camera"), {"clase": "literal"}, {"clase": "acción"},
+                      shots("open", "closed", "camera"), shots("open", "closed"),
                       {"return_to": "2"}, {"state": "broken"}, catalog=catalog)
     check([item["id"] for item in result["inserts"]] == ["open", "closed"],
           "Una metáfora se contradice cuando vuelve en una frase negada.")
@@ -337,7 +337,7 @@ def test_an_affirmative_resolution_is_distinct_from_its_negative_qualifier():
     catalog = [asset("full", "Tubería llena", "pipe"), asset("empty", "Tubería vacía", "pipe"),
                asset("flow", "Flujo libre", "pipe")]
     result = plan_for(words, story(), beats((2, "warning"), (4, "rest"), (6, "result")),
-                      shots("full", "empty", "camera"), {"clase": "literal"}, {"clase": "acción"},
+                      shots("full", "empty", "camera"), shots("full", "empty"),
                       {"return_to": "2"}, {"state": "flow"}, catalog=catalog)
     check([item["id"] for item in result["inserts"]] == ["full", "empty", "flow"],
           "Un complemento con sin anuló la resolución afirmativa.")
@@ -417,8 +417,7 @@ def test_a_rejected_insert_must_not_be_reinstated_by_the_same_family():
     catalog = [asset("open", "Puerta abierta", "door"), asset("closed", "Puerta cerrada", "door"),
                asset("broken", "Puerta rota", "door")]
     result = plan_for(words, story(), beats((3, "action"), (5, "rest"), (8, "focus")),
-                      shots("open", "closed", "broken"), {"clase": "literal"}, {"clase": "acción"},
-                      {"clase": "sin_relación"}, {"return_to": "2"}, {"state": "broken"}, catalog=catalog)
+                      shots("open", "closed", "broken"), shots("open", "closed", "camera"), {"return_to": "2"}, {"state": "broken"}, catalog=catalog)
     check([item["id"] for item in result["inserts"]] == ["open", "closed"],
           "La continuidad volvió a colocar un apoyo que la revisión había descartado.")
 
@@ -873,3 +872,147 @@ def test_a_connector_promise_denied_statement_or_request_cannot_be_framed_as_a_f
     title = choose_opening(incomplete + " Cambió el escenario.")
     check(title == "Una decisión difícil",
           "Se ofreció un fragmento vacío, una afirmación sin respaldo o una frase ajena a la apertura.")
+
+
+class SequencePeer:
+    """A first selector omits actions. Only the joint review can reconstruct their states."""
+
+    def __init__(self, proposed, states):
+        self.proposed = proposed
+        self.states = states
+        self.seen = False
+
+    def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+        fields = schema["properties"]
+        if "summary" in fields:
+            return story()
+        if any(key.startswith("beat_") for key in fields):
+            return {name: next(choice for choice in options["enum"] if choice.startswith("focus@"))
+                    for name, options in fields.items()}
+        if "clase" in fields:
+            return {"clase": "contradicción"}
+        if "return_to" in fields:
+            return {"return_to": "camera"}
+        if not self.seen:
+            self.seen = True
+            return shots(*self.proposed)
+        answers = {}
+        for key, options in fields.items():
+            desired = self.states[int(key.split("_")[-1])]
+            answers[key] = desired if desired in options["enum"] else "camera"
+        return answers
+
+
+def shelves(kind):
+    return [
+        asset("full", "Estante lleno de libros.", "shelf", kind),
+        asset("empty", "Estante vacío.", "shelf", kind),
+        asset("press", "Los libros están apretados.", "shelf", kind),
+        asset("free", "El estante conserva espacio disponible.", "shelf", kind),
+        asset("added", "Se colocó un libro nuevo.", "shelf", kind),
+    ]
+
+
+@pytest.mark.parametrize("kind", ["image", "template"])
+def test_a_family_can_explain_omitted_steps_then_reappear_only_with_available_space(kind):
+    words = transcript("El estante está lleno. Lo vacío, repongo los libros, aprieto y no entra. "
+                       "Respiro. Hay espacio para otro libro.", 0.33)
+    peer = SequencePeer(["full", "camera", "camera", "press", "camera", "camera"],
+                        ["full", "empty", "full", "press", "camera", "free"])
+    plan = direct(peer, words, words[-1]["end"], observations={}, catalog=shelves(kind),
+                  preferences={}, orientation="vertical")
+    sequence = [(item["id"], item["start"]) for item in plan["inserts"]]
+    check(sequence == [(asset_id, words[index]["start"])
+                       for asset_id, index in (("full", 0), ("empty", 4), ("full", 6), ("press", 9), ("free", 14))],
+          f"Se perdió el orden de las acciones o se anticipó el resultado en {kind} ({sequence}).")
+    check([(event["start"], event["end"]) for event in rendered(words, plan) if event["layer"] == "text"] ==
+          [(word["start"], word["end"]) for word in words], "El cambio de dibujo movió tiempos de la transcripción.")
+
+
+@pytest.mark.parametrize("kind", ["image", "template"])
+def test_do_not_repeat_a_fleeting_standalone_state_after_a_complete_sequence(kind):
+    words = transcript("El estante está lleno. Lo vacío. Lo lleno otra vez. Respiro. Lleno.", 0.4)
+    peer = SequencePeer(["full", "empty", "full", "camera", "full"], ["full", "empty", "full", "camera", "full"])
+    plan = direct(peer, words, words[-1]["end"], observations={}, catalog=shelves(kind),
+                  preferences={}, orientation="vertical")
+    check([entry["id"] for entry in plan["inserts"]] == ["full", "empty", "full"],
+          "Tras la secuencia reaparece un estado demasiado breve para leerlo.")
+    check(any(entry.get("verdict") == "brief_repeat" for entry in plan["decisions"]),
+          "Se omitió el motivo para conservar cámara en una mención fugaz.")
+
+
+@pytest.mark.parametrize(("sentence", "reason"), [
+    ("Me senté a pensar. Lo vacío, repongo los libros, aprieto todo.", "aún no se presentó el objeto"),
+    ("El estante está lleno. Tomo la bici, vuelvo a casa, cambio el estante.", "la enumeración cambia de objeto"),
+])
+def test_skipped_clauses_require_a_spoken_reference_and_no_competing_object(sentence, reason):
+    words = transcript(sentence, 0.4)
+    catalog = shelves("image") + [asset("bike", "Paseo en bici", "transport")]
+    peer = SequencePeer(["full", "camera", "camera", "press"], ["full", "empty", "full", "press"])
+    plan = direct(peer, words, words[-1]["end"], observations={}, catalog=catalog,
+                  preferences={}, orientation="vertical")
+    check([entry["id"] for entry in plan["inserts"]] == ["full", "press"],
+          f"Se añadió un plano sin evidencia porque {reason}.")
+
+
+def test_a_confirmed_return_does_not_start_another_story_on_the_goodbye():
+    words = transcript("Se llenó el estante. Quedó vacío. Hay espacio para otro libro. Hasta mañana.")
+    result = plan_for(words, story(), beats((3, "focus"), (5, "rest"), (10, "focus"), (12, "rest")),
+                      shots("full", "empty", "camera", "camera"), shots("full", "empty", "free"),
+                      {"return_to": "3"}, {"state": "added"}, catalog=shelves("image"))
+    check([item["id"] for item in result["inserts"]] == ["full", "empty", "free"],
+          "La despedida muestra una incorporación posterior a la capacidad disponible ya explicada.")
+
+
+def test_a_camera_step_rejected_by_the_state_review_stays_on_camera():
+    words = transcript("Tengo un estante. Me río, lo ordeno.")
+    peer = SequencePeer(["full", "camera", "press"], ["full", "camera", "press"])
+    result = direct(peer, words, 3.5, observations={}, catalog=shelves("image"),
+                    orientation="vertical", preferences={})
+    check([(item["id"], item["start"], item["end"]) for item in result["inserts"]]
+          == [("full", 0, 1.5), ("press", 2.5, 3.5)], "La reacción de la persona quedó tapada por otro dibujo.")
+
+
+def test_a_negative_clause_and_a_pause_end_the_linked_sequence():
+    for paused in (False, True):
+        words = transcript("El estante se llenó. No llegó, lo ordené." if not paused else
+                           "El estante se llenó. Lo miro, lo ordené.")
+        if paused:
+            for word in words[4:]:
+                word["start"] += 1
+                word["end"] += 1
+        peer = SequencePeer(["full", "camera", "press"], ["full", "added", "press"])
+        result = direct(peer, words, words[-1]["end"], observations={}, catalog=shelves("image"),
+                        orientation="vertical", preferences={})
+        check([item["id"] for item in result["inserts"]] == ["full", "press"],
+              "Se presentó un resultado sobre un tramo negado o separado por una pausa.")
+
+
+def test_a_later_opportunity_does_not_release_its_target_or_free_space_at_the_start():
+    words = transcript("El estante está lleno. Lo ordeno, acomodo todo. Hay lugar para otra revista.")
+    catalog = [asset("arrived", "Estante con revista recién recibida.", "shelf"),
+               asset("ready", "Queda lugar libre en el estante.", "shelf"),
+               asset("start", "Estante con libros.", "shelf")]
+
+    class EarliestResult:
+        def __init__(self):
+            self.selected = False
+
+        def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+            fields = schema["properties"]
+            if "summary" in fields:
+                return story()
+            if "beat_0" in fields:
+                return beats((3, "focus"), (6, "action"), (9, "focus"))
+            if not self.selected:
+                self.selected = True
+                return shots("start", "camera", "start", "camera")
+            if "return_to" in fields:
+                return {"return_to": "camera"}
+            return {key: next((name for name in ("arrived", "ready", "start", "camera")
+                              if name in options["enum"])) for key, options in fields.items()}
+
+    plan = direct(EarliestResult(), words, words[-1]["end"], observations={}, catalog=catalog,
+                  preferences={}, orientation="vertical")
+    check([entry["id"] for entry in plan["inserts"]] == ["start", "ready"],
+          "Se anticipó un beneficio posterior o se mostró un objeto que solo podría llegar.")
