@@ -9,15 +9,24 @@ from editorial.plan import build_plan
 from editorial.quality import review
 
 
-@pytest.fixture(scope="module")
-def video(tmp_path_factory):
-    output = tmp_path_factory.mktemp("review") / "clip.mp4"
+SDR_TAGS = {"color_space": "bt709", "color_primaries": "bt709", "color_transfer": "bt709", "color_range": "tv"}
+
+
+def _clip(output, tags):
+    names = {"color_space": "colorspace", "color_primaries": "color_primaries",
+             "color_transfer": "color_trc", "color_range": "range"}
+    labels = ":".join(f"{names[key]}={value}" for key, value in tags.items() if value)
     subprocess.run([
         ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=25:d=1.6",
         "-f", "lavfi", "-i", "sine=frequency=500:duration=1.6:sample_rate=48000",
-        "-c:v", "libx264", "-c:a", "aac", "-af", "volume=2", "-ac", "2", output,
+        "-vf", f"setparams={labels}", "-c:v", "libx264", "-c:a", "aac", "-af", "volume=2", "-ac", "2", output,
     ], check=True)
     return output
+
+
+@pytest.fixture(scope="module")
+def video(tmp_path_factory):
+    return _clip(tmp_path_factory.mktemp("review") / "clip.mp4", SDR_TAGS)
 
 
 @pytest.fixture
@@ -111,6 +120,35 @@ def test_invalid_export(video, edit, tmp_path):
     expect(review(damaged, report, words), "decode")
 
 
+@pytest.mark.parametrize("field,value", [
+    ("color_space", "smpte170m"), ("color_primaries", "bt2020"),
+    ("color_transfer", "arib-std-b67"), ("color_range", "pc"),
+])
+def test_incompatible_color_blocks_the_sdr_export(edit, tmp_path, field, value):
+    report, words = edit
+    video = _clip(tmp_path / "different.mp4", {**SDR_TAGS, field: value})
+    expect(review(video, report, words), "color_mismatch")
+    assert report["export"].get(field) == value, (
+        f"ERROR: falta la etiqueta medida de {field}. POR QUÉ: se perdería el motivo del cambio de color. "
+        "CÓMO: conservá el dato de ffprobe en tools/editorial/quality_export.py."
+    )
+
+
+def test_missing_tag_warns_without_rejecting_the_clip(edit, tmp_path):
+    report, words = edit
+    video = _clip(tmp_path / "unspecified.mp4", {**SDR_TAGS, "color_transfer": None})
+    findings = review(video, report, words)
+    expect(findings, "color_unverified", "warning")
+    assert all(issue["severity"] != "error" for issue in findings), (
+        "ERROR: se rechazó el video sin una desviación medida. POR QUÉ: puede ser una exportación anterior. "
+        "CÓMO: separá las etiquetas ausentes de las incompatibles en tools/editorial/quality_export.py."
+    )
+    assert report["export"]["color_transfer"] is None and report["export"]["color_space"] == "bt709", (
+        "ERROR: el informe completa u omite datos de color. POR QUÉ: confundiría un supuesto con una medición. "
+        "CÓMO: guardá null solo en el campo ausente en tools/editorial/quality_export.py."
+    )
+
+
 def test_decoded_video_is_frozen_and_muted(edit, tmp_path):
     report, words = edit
     output = tmp_path / "silent.mp4"
@@ -124,7 +162,8 @@ def test_decoded_video_is_frozen_and_muted(edit, tmp_path):
         "ERROR: aviso de sonoridad ante silencio digital. POR QUÉ: no hay una medición integrada válida. "
         "CÓMO: revisá la puerta de _measure_audio en tools/editorial/quality_export.py."
     )
-    assert report.get("export") == {"lufs": None, "true_peak_dbtp": None}, (
+    expect(findings, "color_unverified", "warning")
+    assert report.get("export") == {"lufs": None, "true_peak_dbtp": None, **dict.fromkeys(SDR_TAGS)}, (
         "ERROR: se asignaron niveles al silencio digital. POR QUÉ: el informe debe distinguir silencio de un valor medido. "
         "CÓMO: revisá el tratamiento de valores sin señal en tools/editorial/quality_export.py."
     )
@@ -177,6 +216,10 @@ def test_export_records_loudness_and_peak_of_the_final_track(video, edit):
     assert -18 < report["export"]["true_peak_dbtp"] < -10, (
         "ERROR: pico verdadero inesperado en la pista de prueba. POR QUÉ: una medida errónea ocultaría distorsión. "
         "CÓMO: revisá la lectura del pico de ebur128 en tools/editorial/quality_export.py."
+    )
+    assert report["export"].items() >= SDR_TAGS.items(), (
+        "ERROR: faltan datos de color de la imagen. POR QUÉ: la medición de audio puede pisar los datos del video. "
+        "CÓMO: reuní las cuatro etiquetas de ffprobe y los dos niveles en tools/editorial/quality_export.py."
     )
 
 

@@ -12,6 +12,29 @@ FREEZE_SECONDS = 1.5
 FREEZE_THRESHOLD_DB = -55
 PREVIEW_WIDTH = 160
 LOUDNESS_TOLERANCE_LU = 2.5
+SDR_TAGS = {"color_space": "bt709", "color_primaries": "bt709", "color_transfer": "bt709", "color_range": "tv"}
+
+
+def _measure_color(video, export, add):
+    """Keep ffprobe's actual tags. Missing metadata cannot establish a conversion error."""
+    missing = []
+    mismatches = []
+    for field, expected in SDR_TAGS.items():
+        value = video.get(field)
+        if value in (None, "unknown", "unspecified"):
+            missing.append(field)
+            value = None
+        elif value != expected:
+            mismatches.append(f"{field}={value}")
+        export[field] = value
+    if mismatches:
+        add("color_mismatch", f"Color incompatible con SDR BT.709 limitado ({', '.join(mismatches)})",
+            "el reproductor puede cambiar el brillo o los colores",
+            "revisá la conversión RGB a YUV y las etiquetas del codificador con ffprobe -show_streams")
+    elif missing:
+        add("color_unverified", f"Faltan datos de color ({', '.join(missing)})",
+            "el reproductor tendría que deducir cómo interpretar la imagen",
+            "compará el MP4 con la composición original y revisá las etiquetas con ffprobe -show_streams", "warning")
 
 
 def _measure_audio(log, report, add):
@@ -25,7 +48,7 @@ def _measure_audio(log, report, add):
     peak_db = None if peak[1] == "-inf" else float(peak[1])
     loudness = float(integrated[1])
     valid = loudness > EBU_GATE_LUFS
-    report["export"] = {"lufs": loudness if valid else None, "true_peak_dbtp": peak_db}
+    report["export"].update(lufs=loudness if valid else None, true_peak_dbtp=peak_db)
     if peak_db is None:
         add("silent", "Pista final en silencio", "no se oyen los efectos previstos",
             "revisá la mezcla y la selección de pistas")
@@ -47,6 +70,8 @@ def inspect_export(output, report, add):
         streams = json.loads(metadata)["streams"]
         video = next((stream for stream in streams if stream["codec_type"] == "video"), None)
         audio = next((stream for stream in streams if stream["codec_type"] == "audio"), None)
+        if video:
+            _measure_color(video, report["export"], add)
         if not (video and audio and video["codec_name"] == "h264" and audio["codec_name"] == "aac" and
                 video["width"] == report["width"] and video["height"] == report["height"] and
                 video["pix_fmt"] == "yuv420p" and Fraction(video["avg_frame_rate"]) == report["fps"]):
