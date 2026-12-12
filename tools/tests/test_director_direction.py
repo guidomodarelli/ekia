@@ -17,10 +17,12 @@ class RecordedReplies:
     """Fixed inference replies, parsed against the same schema as the local model."""
 
     def __init__(self, *replies):
-        self.replies = iter(replies)
+        self.replies = [reply.copy() for reply in replies]
 
     def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
-        return parse_answer(json.dumps(next(self.replies)), schema)
+        # The spoken title and report can be requested separately for the same story fixture.
+        reply = {"hook": self.replies[0].pop("hook")} if schema["properties"].keys() == {"hook"} else self.replies.pop(0)
+        return parse_answer(json.dumps(reply), schema)
 
 
 def transcript(sentence, step=0.5):
@@ -835,9 +837,10 @@ def choose_opening(sentence):
 
         def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
             fields = schema["properties"]
-            if "summary" in fields:
-                options = fields["hook"].get("enum")
-                return story(options[-1] if options else "Una decisión difícil")
+            if "hook" in fields or "summary" in fields:
+                options = fields.get("hook", {}).get("enum")
+                reply = story(options[-1] if options else "Una decisión difícil")
+                return {name: reply[name] for name in fields}
             return {key: next(choice for choice in options["enum"] if choice.startswith("focus@"))
                     for key, options in fields.items()}
 
@@ -1125,3 +1128,45 @@ def test_a_new_template_can_follow_an_implicit_action_after_its_subject():
                     preferences={}, orientation="vertical", profile_topics={"pen": "Lápiz."})
     check([item["id"] for item in result["inserts"]] == ["open", "closed"],
           "La segunda acción de una plantilla nueva perdió el objeto que acababa de presentarse.")
+
+
+@pytest.mark.parametrize("statement", ["No esperaba descubrir esto.", "Entendí eso."])
+def test_a_complete_statement_preserves_its_final_demonstrative(statement):
+    check(choose_opening(statement) == statement, "La cita perdió su complemento final o cambió la negación.")
+
+
+@pytest.mark.parametrize("fragment", ["Esto.", "Eso.", "Ayer salí y esto.", "Quiero saber eso…", "Quiero saber esto"])
+def test_a_demonstrative_needs_a_complete_opening(fragment):
+    check(choose_opening(fragment) == "Una decisión difícil", "Un demostrativo aislado o cortado se ofreció como título.")
+
+
+def test_a_generated_title_uses_the_spoken_language_before_the_spanish_summary():
+    words = transcript("The river crosses our town and flows into the ocean. At sunrise.")
+    summary = "El río desemboca en el océano."
+
+    class Bilingual:
+        """This peer copies the language of the footage report or its preceding output."""
+
+        def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+            fields = schema["properties"]
+            if "beat_0" in fields:
+                return {name: options["enum"][0] for name, options in fields.items()}
+            data = json.loads(prompt)
+            source = data.get("visual", {}).get("summary") or data["transcript"][-1]
+            answer = {}
+            for name in fields:
+                if name == "summary":
+                    source = answer[name] = summary
+                elif name == "hook":
+                    if source.startswith("At"):
+                        answer[name] = "Our river at"
+                    else:
+                        answer[name] = "Our river" if "river" in source else "Nuestro río"
+                else:
+                    answer[name] = "neutral"
+            return parse_answer(json.dumps(answer), schema)
+
+    result = direct(Bilingual(), words, words[-1]["end"], observations={"visual": {"summary": "Un río junto al pueblo."}},
+                    catalog=[], preferences={}, orientation="horizontal")
+    check((result["hook"], result["summary"]) == (["Our river"], summary),
+          "El idioma del informe técnico pasó a la apertura que ve el público.")
