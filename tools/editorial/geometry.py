@@ -1,5 +1,6 @@
 """Áreas de trabajo en píxeles con borde derecho e inferior exclusivos."""
 
+FPS = 25
 VERTICAL = (1080, 1920)
 HORIZONTAL = (1920, 1080)
 FRAME_SIZES = {"vertical": VERTICAL, "horizontal": HORIZONTAL}

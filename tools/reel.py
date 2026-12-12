@@ -32,12 +32,11 @@ import ff
 from console_ui import Console
 from editorial import b_roll
 from editorial.audio import has_audio, mix_audio
-from editorial.geometry import FRAME_SIZES
+from editorial.geometry import FPS, FRAME_SIZES
 from editorial.plan import TRANSCRIPT_TOLERANCE, build_plan
 from editorial.quality import review
 from editorial.visual import DEFAULTS, compose, draw_hook  # slides.py reutiliza DEFAULTS y draw_hook.
 
-FPS = 25
 LANDSCAPE_LAYOUT = {"hook_y": 172, "sub_y": 900}
 NOMINAL_PEAK_NITS = {"arib-std-b67": 600, "smpte2084": 100}
 SDR_CONVERSION = ("zscale=t=linear:npl={peak},format=gbrpf32le,zscale=p=bt709,"
