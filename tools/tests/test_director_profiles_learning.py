@@ -204,3 +204,16 @@ def test_retention_changes_only_the_measured_orientation(tmp_path):
     assert horizontal["preferences"]["gap"] == 5 and load_profile(tmp_path, "ana")["preferences"]["gap"] == 3.5, (
         "ERROR: falta el ritmo aprendido para uno de los formatos. POR QUÉ: se perdió una medición. "
         "CÓMO: preservá el intervalo sin cambios al actualizar el otro en tools/director/learning.py.")
+
+
+def test_automatic_graphics_can_be_learned_without_overwriting_the_style(tmp_path):
+    style = tmp_path / "styles" / "news"
+    style.mkdir(parents=True)
+    (style / "director.json").write_text('{"graphics": "2d"}')
+    result = learn(Advice(graphics="auto"), tmp_path, "ana", "news", feedback="Elegí los gráficos según el contenido")
+    assert result["changes"] == {"graphics": "auto"} and load_profile(tmp_path, "ana", "news")["graphics"] == "auto", (
+        "ERROR: se perdió la indicación de elegir gráficos automáticamente. POR QUÉ: se respetaría una decisión anterior. "
+        "CÓMO: admití auto en el aprendizaje de tools/director/learning.py.")
+    assert load_profile(tmp_path, "sol", "news")["graphics"] == "2d", (
+        "ERROR: se trasladó una preferencia a otra persona. POR QUÉ: el estilo original eligió 2D para todos. "
+        "CÓMO: aislá la decisión por perfil en tools/director/profiles.py.")

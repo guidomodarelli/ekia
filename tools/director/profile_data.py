@@ -8,7 +8,8 @@ from editorial.plan import ACCENT_GAPS, validate_options
 SLUG = re.compile(r"[a-z0-9][a-z0-9_-]*")
 DEFAULT_STYLE = "ekia"
 KINETIC = "kinetic"
-GRAPHICS = ("2d", "3d")
+AUTO_GRAPHICS = "auto"
+GRAPHICS = (AUTO_GRAPHICS, "2d", "3d")
 PREFERENCES = {"strength", "gap", "emotion", "purpose", "brief", "music", "music_level_db", "zoom"}
 MUSIC_MIN_DB = -40
 MUSIC_MAX_DB = -18

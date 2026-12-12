@@ -148,7 +148,11 @@ def test_production_review_repairs_an_overlap_and_retains_attempts(tmp_path):
     context["render"].update(hook_y=250, sub_y=250)
     draft = Draft(project, source, words, context, "horizontal",
                   {"hook": ["Título"], "emotion": "neutral", "inserts": [], "cues": []}, {}, [], False, None, True)
-    result = deliver(Description(), draft, WORKSPACE, Console(io.StringIO()), 4)
+    output = io.StringIO()
+    result = deliver(Description(), draft, WORKSPACE, Console(output), 4)
+    assert len(result["warnings"]) == 1 and "1 aviso en el informe." in output.getvalue(), (
+        f"ERROR: el resumen no usa singular ({output.getvalue()}). POR QUÉ: se informa una sola advertencia. "
+        "CÓMO: revisá el conteo de avisos de tools/director/pipeline.py.")
     report = json.loads(Path(result["report"]).read_text(encoding="utf-8"))
     attempts = report["attempts"]
     assert len(attempts) == 2 and any(issue["code"] == "overlap" for issue in attempts[0]["issues"]), (

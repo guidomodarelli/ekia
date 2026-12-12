@@ -25,7 +25,7 @@ Cada campo es opcional. El nombre de la persona, el estilo y la biblioteca se es
 
 El estilo define la base. En `styles/<estilo>/director.json` se pueden indicar `graphics` y `preferences`. La ficha personal tiene prioridad y luego se aplican las correcciones aprendidas para esa combinación de persona y estilo. El pedido concreto de la pieza puede elegir otro estilo o gráficos. El estilo `kinetic` usa el motor kinético en vertical. Para un plano horizontal se informa el cambio al motor de EKIA. Otros estilos con carpeta propia reutilizan el motor de EKIA. Se leen las opciones visuales de `styles/<estilo>/reel_config.json` para el gancho y los subtítulos, sin rutas, instrucciones ni parámetros de salida.
 
-- `graphics` admite `2d` o `3d`. Las plantillas 3D se resuelven después de cargar el perfil.
+- `graphics` admite `auto`, `2d` o `3d`. El valor predeterminado `auto` respeta las imágenes y los clips personales. Puede sumar plantillas pertinentes cuando el motor 3D local está disponible. El modo `2d` excluye las plantillas y el modo `3d` las prioriza sobre la biblioteca del perfil. Los [archivos del proyecto](usage.md#sumar-material-propio) tienen prioridad en los tres modos. Cargar el perfil o registrar una corrección no necesita Chromium.
 - En `preferences`, `brief` orienta la dirección y `purpose` indica el objetivo. El [plan editorial](../editorial/plan.md) usa `strength`, `gap` y `emotion`. El intervalo `gap` separa los acentos visuales. Las pausas de voz pertenecen al montaje.
 - `zoom` multiplica la intensidad de cámara, por encima de cero y hasta 1. `music` puede ser `auto` u `off`. `music_level_db` ajusta el fondo entre −40 y −18 dB.
 - `captions` reemplaza palabras o frases sobre una copia de los subtítulos. Cada entrada conserva la cantidad de palabras. Se prioriza la frase más larga, se mantienen los signos y se conservan los tiempos originales. Limitá estas variantes a correcciones confirmadas para esa persona.
@@ -53,7 +53,7 @@ El módulo `director.learning` acepta un pedido explícito mediante `learn(model
 
 - «Menos zoom» reduce en 0,2 el multiplicador de cámara. «Menos intensidad» cambia en 0,1 la intensidad general. Los ajustes relativos de estos dos parámetros tienen pisos de 0,25 y 0,1 respectivamente.
 - «Más pausas» suma medio segundo entre acentos, respetando la separación inicial de cada formato. «Menos música» baja 3 dB el fondo. «Sin música» lo desactiva. El sistema avisa si alcanza un límite.
-- «Sin 3D» pide gráficos planos. «Volvé al zoom original» quita solo el ajuste aprendido de cámara.
+- «Sin 3D» pide gráficos planos. «Elegí los gráficos según el contenido» activa el modo automático para esta persona y estilo. «Volvé al zoom original» quita solo el ajuste aprendido de cámara.
 
 El historial local de cada combinación se guarda en `profiles/.learned/<persona>/<estilo>.json`, ignorado por Git en la carpeta de trabajo de Slate. Se registran los ajustes, su origen y el instante UTC. El texto libre de la corrección no se guarda allí.
 

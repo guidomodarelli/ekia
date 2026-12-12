@@ -61,7 +61,8 @@ def _feedback(model, feedback, settings, history):
             "zoom cambia solo el movimiento de cámara. pauses controla el espacio entre acentos. "
             "strength cambia la intensidad general de los efectos. "
             "music: less baja volumen, more sube volumen, off la quita, auto permite música. "
-            "graphics: 2d para gráficos planos o sin 3D, 3d para escenas tridimensionales. "
+            "graphics: 2d para gráficos planos o sin 3D, 3d para escenas tridimensionales, "
+            "auto si pide delegar la selección de gráficos según el contenido. "
             "emotion cambia el tono expresivo de la edición.")
     actions = model.ask(role, feedback.strip(), REQUEST_SCHEMA, max_tokens=128)
     if (not isinstance(actions, dict) or actions.keys() != ACTIONS.keys()
