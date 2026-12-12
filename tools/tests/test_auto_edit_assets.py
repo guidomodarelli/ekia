@@ -51,6 +51,8 @@ class ModelPeer:
             return {"beat_0": "focus@0"}
         if "plano_0" in fields:
             return {"plano_0": "1"}
+        if "match" in fields:
+            return {"match": "yes"}
         if "compatible" in fields:
             return {"compatible": "sí"}
         if "clase" in fields:

@@ -139,6 +139,14 @@ def _excluded(line):
 
 def _matches(model, line, item):
     """Check the concrete object in isolation, without borrowing evidence from a neighboring sentence."""
+    if _terms(line) & _terms(item["description"]):
+        role = ("Does the visual describe the same object actually mentioned by the speaker? Match ordinary "
+                "synonyms; ignore extra color and shape details. A different meaning of the same word, a negation "
+                "or a contrary state is NOT a match. Examples: 'Compré pan.' and 'Pan recién horneado' -> yes. "
+                "'Se agotó el pan' and 'Hay pan' -> no.")
+        prompt = f"Sentence: {line}\nVisual: {item['description']}"
+        reply = model.ask(role, prompt, object_schema(match=choice_schema(["yes", "no"])), max_tokens=18)
+        return reply["match"] == "yes"
     role = ("Comprobá si el recurso corresponde al objeto mencionado. Incluí sinónimos. Una coincidencia "
             "temática o de color no alcanza. Respondé sí solo con evidencia suficiente. Si se niega el objeto respondé no.")
     prompt = f"Frase: {line}\nRecurso: {item['description']}"

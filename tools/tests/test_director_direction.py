@@ -556,6 +556,8 @@ def test_an_opaque_return_is_decided_using_the_descriptions_of_all_states():
                 return beats((1, "focus"), (3, "action"), (6, "rest"))
             if "plano_0" in fields:
                 return shots("1", "2", "camera")
+            if "match" in fields:
+                return {"match": "yes"}
             if "compatible" in fields:
                 return {"compatible": "sí"}
             if "return_to" in fields:
@@ -723,6 +725,8 @@ class PrivateMediaPeer:
             if not numerical:
                 return shots("camera", "camera", "camera")
             return shots("2", "2", "1")
+        if "match" in fields:
+            return {"match": "yes" if "café" in prompt and "Café" in prompt else "no"}
         if "compatible" in fields:
             match = ("café" in prompt and "Café" in prompt) or ("colectivo" in prompt and "Autobús" in prompt)
             return {"compatible": "sí" if match else "no"}
@@ -743,7 +747,7 @@ def test_uploaded_images_and_clips_are_compared_by_description_at_the_correct_ti
 def test_rejection_of_an_explicitly_supported_object_gets_a_standalone_semantic_check():
     words = transcript("Compré una bicicleta.")
     result = plan_for(words, story(), beats((2, "focus")), shots("bicycle"),
-                      {"clase": "contradicción"}, {"compatible": "sí"},
+                      {"clase": "contradicción"}, {"match": "yes"},
                       catalog=[asset("bicycle", "Bicicleta roja", "bicycle")])
     check([item["id"] for item in result["inserts"]] == ["bicycle"],
           "Una lectura del contexto descartó un objeto explícito sin comprobar la frase aislada.")
@@ -765,6 +769,8 @@ def test_uploaded_choices_keep_the_frame_and_story_across_blocks():
             if "plano_20" in fields:
                 supplied_context = (visual["summary"], "explicar el montaje", "Abro la ventana.")
                 return {"plano_20": "camera" if all(value in prompt for value in supplied_context) else "1"}
+            if "match" in fields:
+                return {"match": "yes"}
             if "compatible" in fields:
                 return {"compatible": "sí"}
             return {key: "camera" for key in fields}
@@ -789,6 +795,35 @@ def test_an_explicit_question_never_reverses_a_rejected_proposal():
                       {"clase": "contradicción"}, {"compatible": "sí"},
                       catalog=[asset("car", "Auto vendido", "car")])
     check(not result["inserts"], "Se recuperó una imagen contradictoria por una palabra de la pregunta.")
+
+
+@pytest.mark.parametrize(("sentence", "meaning", "expected"), [
+    ("Me regaló un libro.", "yes", True),
+    ("Lo anoté en el libro mayor.", "no", False),
+    ("No recibí el libro.", "yes", False),
+    ("¿Me dará un libro?", "yes", False),
+])
+def test_matching_nouns_are_confirmed_by_their_meaning_and_state(sentence, meaning, expected):
+    words = transcript(sentence)
+    resource = asset("project_4_123abcd456ef", "Libro infantil ilustrado", "project_libro")
+
+    class MeaningPeer:
+        def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+            fields = schema["properties"]
+            if "summary" in fields:
+                return story()
+            if "beat_0" in fields:
+                return {"beat_0": next(option for option in fields["beat_0"]["enum"] if option.startswith("focus@"))}
+            if "plano_0" in fields:
+                return shots("1")
+            if "match" in fields:
+                return {"match": meaning}
+            return {"compatible": "no"}
+
+    result = direct(MeaningPeer(), words, words[-1]["end"], observations={}, catalog=[resource], preferences={},
+                    orientation="horizontal")
+    check(bool(result["inserts"]) == expected,
+          "Se descartó un objeto inequívoco o se aceptó solo porque coincide una palabra.")
 
 
 def choose_opening(sentence):
