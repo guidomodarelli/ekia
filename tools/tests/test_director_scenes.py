@@ -71,3 +71,45 @@ def test_related_documents_do_not_require_the_suitcase():
     names = ["folder_fat", "folder_thin", "folder_client"]
     assert [items.get(name) for name in names] == ["folder"] * 3, (
         f"ERROR: faltan estados de carpeta. POR QUÉ: la comparación debe servir sin la valija. {REPAIR}")
+
+
+def test_missing_runtime_is_optional_for_auto_and_explained_for_explicit_3d(tmp_path):
+    import os
+    import subprocess
+    import sys
+
+    command = [sys.executable, "-c", """
+from director.scenes import available, materialize
+import sys
+print(available())
+try:
+    materialize([{"id":"suitcase_full","start":0,"end":1}], {}, sys.argv[1])
+except RuntimeError as error:
+    print(error)
+""", str(tmp_path)]
+    result = subprocess.run(command, cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True,
+                            env={**os.environ, "EKIA_HOME": str(tmp_path)})
+    assert result.stdout.startswith("False\n"), (
+        f"ERROR: se ofreció 3D sin motor local. POR QUÉ: el modo automático quedaría bloqueado. {REPAIR}")
+    assert result.returncode == 0 and ("Bun" in result.stdout or "Node" in result.stdout), (
+        f"ERROR: falta el diagnóstico de la dependencia. POR QUÉ: el render explícito necesita el motor 3D. {REPAIR}")
+
+
+@pytest.mark.parametrize("family,states", [
+    ("clock", {"clock": "reloj", "clock_ringing": "despertador"}),
+    ("tasks", {"tasks_pending": "pendiente", "tasks_done": "completada"}),
+    ("computer", {"computer": "computadora", "computer_web": "web", "computer_lesson": "video"}),
+])
+def test_everyday_states_have_distinguishable_meanings_for_selection(family, states):
+    choices = {item["id"]: item["description"] for item in template_catalog() if item["family"] == family}
+    for name, meaning in states.items():
+        assert meaning in choices.get(name, "").casefold(), (
+            f"ERROR: el catálogo no explica {name}. POR QUÉ: el director debe distinguir {meaning}. {REPAIR}")
+
+
+def test_project_illustration_takes_priority_over_a_clock_template(tmp_path):
+    image = tmp_path / "mi-reloj.png"
+    Image.new("RGB", (32, 32), "yellow").save(image)
+    entries = materialize([insert("clock")], {"clock": str(image)}, tmp_path / "prueba")
+    assert entries[0]["path"] == str(image) and not (tmp_path / "prueba").exists(), (
+        f"ERROR: el 3D sustituyó el reloj del proyecto. POR QUÉ: la persona eligió su imagen. {REPAIR}")
