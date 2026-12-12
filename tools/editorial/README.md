@@ -1,10 +1,27 @@
 # Dirección y control de una edición
 
-Antes de renderizar, elegí qué tiene que entender, sentir o hacer la audiencia al final. Mirá el material, escuchá la toma y corregí la transcripción **del corte**. Marcá lo que necesita una demostración, lo que depende de una expresión de la persona y lo que necesita silencio. Para una cifra, por ejemplo, se puede acercar el plano al anticiparla, destacar el número cuando se oye y acompañar su aparición con un clic. Si la cifra ya aparece en una captura, preservá la captura en vez de taparla.
+Para pasar de las grabaciones al MP4 revisado, empezá por la [edición autónoma](../director/usage.md). Podés darle una intención para el video. Si ya tenés un corte y un plan, aplicá la [configuración del render](#renderizar-un-corte-con-un-plan).
+
+## Dirección desde el crudo
+
+Desde la carpeta de trabajo, con el [Python del kit](../README.md), una edición de dos tomas con material de apoyo propio se puede pedir así.
+
+```bash
+~/ekia/python/bin/python ~/ekia/tools/auto_edit.py "2 Crudos/inicio.mov" "2 Crudos/demo.mp4" --assets "apoyos" --brief "Mostrar cómo se reserva un turno"
+```
+
+1. El director transcribe cada toma con voz, elige entre repeticiones y conserva el orden de los archivos. [Observa la imagen y mide la voz](../director/perception.md) del corte. Los gestos y las pausas ayudan a decidir cuándo mantener el plano.
+2. A partir del relato, [elige la apertura, las palabras importantes y los apoyos](../director/direction.md). Contrasta cada frase con los [archivos autorizados](../director/library.md). Si el contenido y el [estilo o perfil](../director/profiles.md) lo permiten, también puede animar los estados de una [plantilla 3D](../director/scenes.md).
+3. La [mezcla](../director/soundtrack.md) conserva la voz. Si detecta música en la grabación, evita agregar otro acompañamiento. La [inspección del MP4](../director/inspection.md) combina mediciones con una muestra visual y puede corregir y volver a exportar. El `.director.json` registra las decisiones y los controles de cada intento.
+4. Para participar antes de exportar, agregá `--draft` y retomá con `finish` y la ruta devuelta. En ambos recorridos revisá la pieza completa sin sonido a tamaño celular y con sonido a pantalla completa. Prestá atención a gestos breves que pueden quedar entre los cuadros muestreados.
+
+## Criterio para las cuatro capas
+
+Definí qué tiene que entender, sentir o hacer la audiencia al final. Mirá el material, escuchá la toma y corregí la transcripción **del corte**. Marcá lo que necesita una demostración, lo que depende de una expresión de la persona y lo que necesita silencio. Para una cifra, por ejemplo, se puede acercar el plano al anticiparla, destacar el número cuando se oye y acompañar su aparición con un clic. Si la cifra ya aparece en una captura, preservá la captura en vez de taparla.
 
 El mínimo de cada edición son texto animado, movimiento de cámara, gráfico animado y efecto sonoro. Las cuatro capas se distribuyen a lo largo de la pieza. La [referencia de Instagram](https://www.instagram.com/p/Dgno27LhR5h/) repite la misma frase para demostrar el proceso. A los 0 s aparece el crudo, a los 3 s el texto con énfasis, a los 6 s el nuevo encuadre, a los 8 s los íconos y hacia los 10 s se oyen los acentos de sonido. La repetición, el fondo de papel y los logos pertenecen a la demostración.
 
-## Del material al archivo
+## Renderizar un corte con un plan
 
 1. Trabajá sobre una copia. Seleccioná las tomas y el orden, hacé los cortes y transcribí el resultado. En una entrevista conservá las respuestas y pausas que cambian el sentido. Si hay varios micrófonos, comprobá sincronía al principio y al final. En un proyecto de Premiere, [podcast](../podcast/README.md) permite examinar y corregir el desfase en otra copia.
 2. Elegí encuadre y estilo. Revisá en particular los cambios de orientación. Si el recorte centrado pierde una cara, un dato o una demostración, prepará el reencuadre de ese plano antes de usarlo. Poné la estética en el estilo, las preferencias individuales en el perfil y los acentos de esta pieza en las indicaciones del plan. Un estilo nuevo que usa `reel.py` hereda el flujo completo. Un motor propio debe aportar las cuatro capas en su lenguaje visual y comprobarlas antes de entregar.

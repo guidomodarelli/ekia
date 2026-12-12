@@ -19,10 +19,15 @@ $H = "$HOME\ekia\tools"
 
 Los comandos, subcomandos y flags están en inglés; cada uno tiene su ayuda en castellano con `--help` (por ejemplo `$PY $H/scale.py make --help`).
 
+Para editar directamente desde el crudo usá `auto_edit.py`. La primera ejecución prepara el [modelo local](director/runtime.md). Conservá el MP4 junto con su `.director.json`, las palabras, los cortes y la carpeta `.work`. La [revisión](director/inspection.md) de cada intento deja avisos y bloquea la entrega si hay errores. El comando devuelve en JSON las rutas locales. Al subir una versión a Reloop usá su propia transcripción y reservá `--skill reel` para reels verticales.
+
 | Para qué | Comando |
 |---|---|
+| [Editar desde uno o varios crudos](director/usage.md) sin pedir decisiones editoriales | `$PY $H/auto_edit.py "2 Crudos/toma.mp4"`. Sumá las demás tomas en orden. `--brief "Mostrar cómo reservar"` orienta esta pieza y `--assets "apoyos"` autoriza la carpeta de fotos y clips de este proyecto. |
+| [Elegir antes de exportar](director/usage.md#participar-antes-del-render) | Agregá `--draft` a la edición. Al aprobar el borrador, corré `$PY $H/auto_edit.py finish "3 Editados/toma/reel_v1.work/draft.json"` con la ruta que devolvió el comando. |
+| [Guardar una preferencia para futuras ediciones](director/profiles.md#aprender-sin-mezclar-preferencias) a pedido de la persona | `$PY $H/auto_edit.py learn --profile ana --style ekia --feedback "Menos zoom"`. Para comparar dos variantes, usá `--metrics "comparacion.json"` en lugar de `--feedback`. |
 | Transcribir (Parakeet, tiempos por palabra, sin internet) | `$PY $H/transcribe.py "<video>" --output "<carpeta>"` → `.txt` y `.words.json` |
-| [Editar video vertical u horizontal](editorial/README.md) con texto, cámara, gráficos, audio y planos de apoyo | `$PY $H/reel.py config.json`. Usá la transcripción del corte u omití `words` para transcribir. Revisá el MP4 y su `.editorial.json`. Conservá el `.words.json` para Reloop. |
+| [Renderizar un corte con una configuración](editorial/README.md) con texto, cámara, gráficos, audio y planos de apoyo | `$PY $H/reel.py config.json`. Usá la transcripción del corte u omití `words` para transcribir. Revisá el MP4 y su `.editorial.json`. Conservá el `.words.json` para Reloop. |
 | Abrir Reloop en el navegador (lo compila antes: si falla, no lo prende y muestra el error) | `$PY $H/reloop.py open` (`start` lo prende sin abrir el navegador) |
 | Compilar Reloop después de editar `reloop/web` sin apagarlo (solo lo que cambió, el servidor al final) | `$PY $H/reloop.py build` |
 | Trabajar en la app de React de Reloop con recarga en vivo (Vite con HMR y el servidor de Reloop en el mismo proceso, en un puerto propio y con sus propios datos de prueba en `reloop/dev-data`; abre el navegador). Si Claude atento está instalado para el Reloop del kit, mientras el dev está prendido también lo escucha (el switch de la página del dev, guardado en `reloop/dev-data`) y lo prende si no estaba corriendo | `$PY $H/reloop.py dev` (corre `bun run dev --port <5173 o uno libre>` de `reloop/`; `--no-browser` para no abrirlo; Ctrl+C lo apaga y Claude atento deja de escucharlo) |

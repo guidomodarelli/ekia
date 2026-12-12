@@ -15,6 +15,10 @@ Al terminar, prendé Reloop:
 
 Para otros sistemas, seguí los pasos a mano de [README.md](README.md#-en-una-compu-nueva).
 
+## Primera edición autónoma
+
+El [director audiovisual](tools/director/usage.md) usa el Python del kit y la carpeta de trabajo de Slate. En la primera ejecución descarga el [motor local y los modelos](tools/director/runtime.md). Reservá unos 4 GB adicionales para esa instalación, más el espacio de cada video y sus archivos de trabajo. La selección automática de [escenas 3D](tools/director/scenes.md) comprueba si hay un navegador compatible. Si no lo encuentra, avisa y conserva los recursos locales de la edición.
+
 ## Antes de empezar
 
 - Linux x86_64. No hace falta ser administrador.
