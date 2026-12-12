@@ -8,7 +8,7 @@ import pytest
 
 import ff
 from director.scenes import materialize
-from editorial.b_roll import validate
+from editorial.b_roll import MATTE, validate
 
 REPAIR = "CÓMO: revisá la escena en tools/director/scenes.py y repetí pytest tests/test_director_scenes_render.py."
 
@@ -30,6 +30,17 @@ def _frames(path):
     return np.frombuffer(pixels, dtype=np.uint8).reshape(-1, 144, 192, 3).astype(float)
 
 
+def _assert_matte(frames, name):
+    """Check every side after resizing, including the far edge of the cast shadow."""
+    sides = (frames[:, 0], frames[:, -1], frames[:, :, 0], frames[:, :, -1])
+    for side, pixels in zip(("arriba", "abajo", "izquierda", "derecha"), sides, strict=True):
+        delta = np.abs(pixels - MATTE)
+        assert np.median(delta, axis=1).max() <= 1, (
+            f"ERROR: el fondo de {name} se aparta de {MATTE} ({side}). POR QUÉ: se ve un rectángulo. {REPAIR}")
+        assert delta.max() <= 4, (
+            f"ERROR: salto de {delta.max()} en {name} ({side}). POR QUÉ: se corta una sombra en el margen. {REPAIR}")
+
+
 def test_independent_3d_shot_fits_exactly_without_an_audio_track(tmp_path):
     entries = [{"id": "suitcase_full", "start": 0.28, "end": 0.64}]
     progress = []
@@ -43,10 +54,11 @@ def test_independent_3d_shot_fits_exactly_without_an_audio_track(tmp_path):
     ]))["streams"]
     assert len(info) == 1 and info[0]["codec_name"] == "h264" and info[0]["avg_frame_rate"] == "25/1", (
         f"ERROR: pistas inesperadas en el apoyo. POR QUÉ: el audio y el ritmo pertenecen al corte. {REPAIR}")
+    tags = [info[0].get(key) for key in ("pix_fmt", "color_range", "color_space", "color_primaries", "color_transfer")]
+    assert tags == ["yuv420p", "tv", "bt709", "bt709", "bt709"], (
+        f"ERROR: color del apoyo incompleto {tags}. POR QUÉ: los motores pueden interpretar distinto la señal. {REPAIR}")
     frames = _frames(path)
-    corners = frames[:, [0, 0, -1, -1], [0, -1, 0, -1]]
-    assert np.max(np.abs(corners - 16)) < 8, (
-        f"ERROR: borde de alto contraste. POR QUÉ: se ve una caja sobre el fondo de los apoyos. {REPAIR}")
+    _assert_matte(frames, "suitcase_full")
     assert len(frames) == 9, (
         f"ERROR: el apoyo dura {len(frames)} cuadros. POR QUÉ: 0,28 a 0,64 s son nueve cuadros. {REPAIR}")
     assert np.mean(np.abs(frames[0] - frames[-1])) > 0.5, (
@@ -156,8 +168,7 @@ def everyday(tmp_path_factory):
         frames = _frames(clip["path"])
         assert len(streams) == 1 and streams[0]["codec_name"] == "h264" and len(frames) == 9, (
             f"ERROR: {name} tiene duración o pistas incorrectas. POR QUÉ: se altera la voz o el ritmo. {REPAIR}")
-        assert np.max(np.abs(frames[:, 0, 0, :] - 16)) < 8, (
-            f"ERROR: se ve el recuadro de {name}. POR QUÉ: se perdió la continuidad del fondo. {REPAIR}")
+        _assert_matte(frames, name)
         result[name] = frames
     return result
 

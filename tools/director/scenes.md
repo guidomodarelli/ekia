@@ -32,6 +32,12 @@ El inicio incluye el primer cuadro desde `start` y el final excluye el primero d
 
 La cámara del video usa el multiplicador `editorial.zoom`, mayor que cero y hasta uno. Por ejemplo, `0.5` reduce a la mitad su amplitud manteniendo el énfasis del texto y los efectos de sonido. Se comprueba el desplazamiento renderizado en píxeles. Un valor muy pequeño puede dejar el movimiento por debajo del mínimo visible.
 
+## Color y continuidad del fondo
+
+Los dos motores comparten el color de fondo `MATTE` de [b_roll.py](../editorial/b_roll.py). En las plantillas 3D el degradado y el material que recibe la [sombra proyectada](https://threejs.org/docs/pages/ShadowMaterial.html) terminan en ese mismo tono. Así la sombra conserva su forma bajo el objeto y se funde con el fondo sin delatar el borde del clip.
+
+En [la codificación](scenes/render.cjs), el [escalador de FFmpeg](https://ffmpeg.org/ffmpeg-scaler.html) convierte los cuadros JPEG a YUV 4:2:0 con matriz Rec.709 y rango limitado. Se usa redondeo preciso e interpolación completa de croma porque en las pruebas con el kit un tono neutro se desviaba al comprimir y volver a escalar. [`setparams`](https://ffmpeg.org/ffmpeg-filters.html#setparams) declara la matriz, las primarias y la transferencia del video SDR para que los lectores puedan identificarlo.
+
 ## Verificación
 
-Desde `tools/` ejecutá `../python/bin/python -m pytest -n 0 tests/test_director_scenes*.py`. El contrato de archivos y la cámara se prueban siempre. Para correr también los casos de render instalá el Chromium de Playwright. Se decodifican los MP4 para comprobar duración, códec, imágenes, transiciones y ausencia de audio.
+Desde `tools/` ejecutá `../python/bin/python -m pytest -n 0 tests/test_director_scenes*.py`. El contrato de archivos y la cámara se prueban siempre. Para correr también los casos de render instalá el Chromium de Playwright. Se decodifican los MP4 para comprobar duración, códec, etiquetas de color, imágenes, transiciones y ausencia de audio. En las pruebas de fondo se compara cada lado con `MATTE` en todos los cuadros a 192×144. Se admite un nivel de diferencia mediana por canal y hasta cuatro en un píxel por compresión y reescalado. Son tolerancias del kit, medidas sobre los clips de prueba.

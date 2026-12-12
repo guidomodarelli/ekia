@@ -61,13 +61,9 @@ async function encode(page, shot, fps, ffmpeg) {
       "-pix_fmt",
       "yuv420p",
       "-vf",
-      "scale=out_color_matrix=bt709:out_range=tv",
-      "-colorspace",
-      "bt709",
-      "-color_primaries",
-      "bt709",
-      "-color_trc",
-      "bt709",
+      // Accurate rounding preserves the neutral compositor matte when converting full-range JPEG.
+      "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int," +
+        "setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709",
       shot.path,
     ],
     { stdio: ["pipe", "ignore", "inherit"], windowsHide: true },
