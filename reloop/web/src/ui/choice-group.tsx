@@ -3,7 +3,7 @@
  * on ReUI's radio group (Radix): a `radiogroup` of `radio`s, the arrows move between them. Not a box per option (AGENTS.md,
  * «Sin cards»): the options are columns with a line on top from 640 px, rows with a line on the left below; the chosen
  * one's line is the foreground. They read like tabs (they often switch what shows under them): the names go in the body
- * font, like a tab's, and Shrikhand stays for titles (Guido, 29/11/2026). For a short choice without explanation,
+ * font, like a tab's, and the heavier display weight stays for titles (Guido, 29/11/2026). For a short choice without explanation,
  * {@link SegmentedControl} (`tabs.tsx`).
  */
 import { useId, type ReactNode } from "react";

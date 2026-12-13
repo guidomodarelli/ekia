@@ -156,6 +156,12 @@ describe("notify", () => {
     expect(await screen.findByText("Video en la papelera")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
     expect(undo).toHaveBeenCalledOnce();
+    await waitFor(() =>
+      expect(
+        screen.queryByText("Video en la papelera"),
+        "ERROR: el aviso sigue visible tras deshacer. POR QUÉ: Sonner termina la salida de forma asíncrona. CÓMO: verificá el cierre del aviso antes de desmontar Toaster en tests/ui/shared-components.test.tsx.",
+      ).toBeNull(),
+    );
   });
 
   it("keeps an error on screen until it is closed", async () => {

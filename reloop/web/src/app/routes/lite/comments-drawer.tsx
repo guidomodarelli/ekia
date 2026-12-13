@@ -40,6 +40,7 @@ export function CommentsDrawer({
       }}
       side="right"
       title="Comentarios"
+      titleClassName="display-title text-2xl"
       hideCloseButton
       onOpenAutoFocus={(event) => {
         // the picked comment in view (and the focus on it), not on «Listo»
@@ -52,7 +53,6 @@ export function CommentsDrawer({
       className={cn(
         "w-[min(88vw,400px)] gap-0 p-0 pt-[env(safe-area-inset-top,0px)] data-[side=right]:sm:max-w-[400px]",
         "[&_[data-slot=sheet-header]]:border-b [&_[data-slot=sheet-header]]:p-4 [&_[data-slot=sheet-header]]:pr-20",
-        "[&_[data-slot=sheet-title]]:font-serif [&_[data-slot=sheet-title]]:text-2xl",
       )}
     >
       <Button

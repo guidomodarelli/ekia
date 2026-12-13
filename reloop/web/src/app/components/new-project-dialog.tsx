@@ -288,7 +288,7 @@ export function NewProjectDialog({
       }}
       eyebrow="Contenido a escala"
       title={title}
-      titleClassName="font-serif text-[clamp(28px,7vw,34px)] leading-[1.05] font-normal tracking-[-0.01em]"
+      titleClassName="display-title text-[clamp(28px,7vw,34px)] leading-[1.05]"
       description={text}
       className="sm:max-w-[35rem]"
       hideCloseButton

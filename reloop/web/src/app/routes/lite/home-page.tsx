@@ -73,7 +73,7 @@ export function HomePage({ tab }: { tab: HomeTab }) {
       <PullToRefresh onRefresh={refresh} enabled={() => !isLayerOpen()}>
         <header className="flex items-end gap-2.5 px-4 pt-2.5 pb-3">
           <img src="/icon.svg" alt="" className="mb-1.5 size-8 rounded-[9px]" />
-          <h1 className="min-w-0 flex-1 font-serif text-[40px] leading-none [overflow-wrap:anywhere]">
+          <h1 className="min-w-0 flex-1 display-title text-[40px] leading-none [overflow-wrap:anywhere]">
             {TAB_TITLES[tab]}
           </h1>
           {tab === "review" ? (

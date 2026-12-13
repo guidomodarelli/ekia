@@ -20,7 +20,7 @@ import { ScaleContext, useScale, useScaleController } from "./scale-controller.t
 
 const scaleRouteApi = getRouteApi("/scale");
 
-const TITLE = "m-0 mt-1 font-serif text-4xl leading-[1.02] tracking-[-0.01em] [overflow-wrap:anywhere] md:text-5xl";
+const TITLE = "m-0 mt-1 display-title text-4xl leading-[1.02] [overflow-wrap:anywhere] md:text-5xl";
 const SUMMARY = "m-0 mt-3 max-w-[760px] text-[15px] leading-[1.55] [overflow-wrap:anywhere] text-muted-foreground";
 
 /** «Actualizado 10:42»: when Reloop's videos were read last. */

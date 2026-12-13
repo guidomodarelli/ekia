@@ -124,7 +124,7 @@ function StoryBody({ story }: { story: Story }) {
   return (
     <div ref={sectionRef}>
       <div className="px-[22px] pb-3">
-        <h2 className="m-0 font-serif text-[26px] leading-tight [overflow-wrap:anywhere]">{story.title}</h2>
+        <h2 className="m-0 display-title text-[26px] leading-tight [overflow-wrap:anywhere]">{story.title}</h2>
         <p className="m-0 mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
           <StatusBadge tone={STORY_STATUS_TONES[status] ?? "none"}>{storyStatusLabel(status)}</StatusBadge>
           {meta.map((part) => (

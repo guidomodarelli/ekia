@@ -50,7 +50,7 @@ El MP4 y su informe quedan en `3 Editados/toma/` en una versión nueva. La prime
 | 📱 `reloop/web/src/app/routes/lite/` | Reloop Lite (`/lite`), el del celu, con «Leer mientras grabo». |
 | 🛠️ `tools/` | Los comandos: `reloop.py` (open, upload, feedback, trash, backup), `backup.py`, `preproduction.py`, `scale.py`, `phone.py`, `auto_edit.py`, `reel.py` y los demás. Comandos y flags en inglés; la ayuda (`--help`), en castellano. |
 | 🔤 `fonts/` · 🧭 `guia/` | Tipografías y la guía de sesión nueva. |
-| 🎨 `brand/` | Los logos de ekia y de Reloop (claro y oscuro). El violeta es siempre `#8574ED`: las letras «ia» en ekia y «loop» en reloop. |
+| 🎨 `brand/` | Los logos claros y oscuros de ekia y Reloop, y el generador de la marca de Reloop. |
 
 ---
 
@@ -65,9 +65,9 @@ El MP4 y su informe quedan en `3 Editados/toma/` en una versión nueva. La prime
 
 ## 🔁 Reloop
 
-**Re** + **loop**: cada versión vuelve a pasar por la revisión hasta que queda. El símbolo es un ∞: la mitad oscura es la persona, la violeta es la IA, que pasa por arriba en el cruce y sigue la flecha. En la palabra, «re» va en tinta y «loop» en violeta. La carpeta es `reloop/` y el comando, `reloop.py`.
+**Re** + **loop**. Cada versión vuelve a pasar por la revisión hasta que queda. La R naranja tiene forma de cinta de película con un botón de reproducción en el centro. El logo horizontal la combina con letras inclinadas y el ícono de la app usa una versión compacta de la R sobre negro.
 
-Las letras: **Shrikhand** en títulos y logo, **Bricolage Grotesque** en todo lo demás. Están en `fonts/` (licencia OFL) y Reloop las sirve desde la compu, sin Google Fonts. La marca sale toda de un solo script, con la palabra pasada a curvas para que se vea igual en cualquier lado:
+Reloop usa **Bricolage Grotesque** en toda la interfaz, con peso 800 y espaciado compacto en los títulos. La fuente está en `fonts/` (licencia OFL) y se sirve desde la compu, sin Google Fonts. El logo está dibujado en curvas y se regenera con el Python del kit y las dependencias de `brand/requirements.txt`.
 
 ```bash
 python/Scripts/python.exe brand/generate_logos.py  # logos claro y oscuro, símbolo, ícono de la app y PNG del celu

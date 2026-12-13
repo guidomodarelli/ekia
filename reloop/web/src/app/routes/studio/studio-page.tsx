@@ -23,7 +23,7 @@ const TABS: readonly { mode: StudioMode; label: string }[] = [
 const isStudioMode = (value: string): value is StudioMode => TABS.some((tab) => tab.mode === value);
 
 /**
- * The top bar's name, as in Guiones: the body's letter, small and muted (Shrikhand is for the page's titles). It goes
+ * The top bar's name, as in Guiones: the body's letter, small and muted. It goes
  * back to the home of the chosen tab.
  *
  * @returns the name.

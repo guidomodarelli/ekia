@@ -214,7 +214,7 @@ export function StoriesPage() {
           </>
         ) : (
           <>
-            <h1 className="mt-1 font-serif text-[40px] leading-none tracking-[-0.01em] sm:text-5xl">Tus historias</h1>
+            <h1 className="mt-1 display-title text-[40px] leading-none sm:text-5xl">Tus historias</h1>
             <p className="mt-2.5 text-[15px] leading-[1.55] text-muted-foreground">
               Secuencias cortas de pantallas para las historias de Instagram. Armalas a mano o pedile ideas a Claude,
               subí las fotos y los videos de cada pantalla y, cuando las publiques, anotá cómo te fue.

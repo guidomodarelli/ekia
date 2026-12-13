@@ -59,7 +59,7 @@ interface FloatingPanelProps {
   /** The dialog's own keys (a player's space and arrows), for any key pressed inside it. */
   onKeyDown?: (event: ReactKeyboardEvent<HTMLDivElement>) => void;
   className?: string;
-  /** Extra classes for the title (a page's big title in Shrikhand: `font-serif text-3xl`). */
+  /** Extra classes for the title (for example, `display-title text-3xl`). */
   titleClassName?: string;
   children?: ReactNode;
 }
@@ -148,6 +148,7 @@ export function Sheet({
   hideCloseButton = false,
   onOpenAutoFocus,
   className,
+  titleClassName,
   children,
 }: FloatingPanelProps & { side?: "bottom" | "left" | "right" | "top" }) {
   return (
@@ -165,7 +166,7 @@ export function Sheet({
         )}
       >
         <SheetHeader className={cn("p-0 pr-8", hideTitle && "sr-only")}>
-          <SheetTitle>{title}</SheetTitle>
+          <SheetTitle className={titleClassName}>{title}</SheetTitle>
           {description ? <SheetDescription>{description}</SheetDescription> : null}
         </SheetHeader>
         {children}

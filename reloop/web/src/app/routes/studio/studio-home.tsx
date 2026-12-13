@@ -87,8 +87,8 @@ function initialPendingRequest(): PendingRequest | null {
   return isRequestWaiting(saved, Date.now()) ? saved : null;
 }
 
-/** The home's title: Shrikhand, the same size as Guiones'. */
-const HOME_TITLE = "font-serif text-[40px] leading-none font-normal tracking-[-0.01em] sm:text-5xl";
+/** The home's title: the same size as Guiones'. */
+const HOME_TITLE = "display-title text-[40px] leading-none sm:text-5xl";
 
 /**
  * The home of one tab. The page mounts one per tab (`key`), so `mode` does not change while it lives.
@@ -328,7 +328,7 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
       </p>
 
       <section className="mt-10 mb-7">
-        <h2 className="mb-3.5 font-serif text-[30px] leading-none font-normal">
+        <h2 className="mb-3.5 display-title text-[30px] leading-none">
           {isCarousel ? "Tus carruseles" : "Tus historias"}
         </h2>
         {pieceList ? (

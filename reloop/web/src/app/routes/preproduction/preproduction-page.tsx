@@ -559,7 +559,7 @@ export function PreproductionPage() {
           data-selecting={selecting ? "" : undefined}
         >
           {offNotice}
-          <h1 className="mt-1 font-serif text-[40px] leading-none tracking-[-0.01em] sm:text-5xl">Tu próximo guion</h1>
+          <h1 className="mt-1 display-title text-[40px] leading-none sm:text-5xl">Tu próximo guion</h1>
           <p className="mt-2.5 text-[15px] leading-[1.55] text-muted-foreground">
             Contá tu idea abajo y tocá la flecha: se copia el pedido para el chat de Claude, que te arma el guion en
             líneas cortas, listas para decir. Aparece acá solo.

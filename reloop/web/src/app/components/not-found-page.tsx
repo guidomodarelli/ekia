@@ -14,7 +14,7 @@ export function NotFoundPage() {
   return (
     <main className="flex min-h-svh flex-col items-center justify-center gap-3.5 px-4 py-8 text-center">
       <img src="/icon.svg" alt="" className="size-14 rounded-[14px]" />
-      <h1 className="font-serif text-[clamp(30px,8vw,44px)] leading-[1.05] [overflow-wrap:anywhere]">
+      <h1 className="display-title text-[clamp(30px,8vw,44px)] leading-[1.05] [overflow-wrap:anywhere]">
         Esta página no existe
       </h1>
       <p className="max-w-[420px] text-[15px] leading-normal text-muted-foreground">

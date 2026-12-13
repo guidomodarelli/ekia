@@ -122,7 +122,7 @@ export function ChooseModeDialog({
       }}
       eyebrow="Contenido a escala"
       title={options.title ?? "¿Cómo lo trabaja Claude?"}
-      titleClassName="font-serif text-[clamp(28px,7vw,34px)] leading-[1.05] font-normal tracking-[-0.01em]"
+      titleClassName="display-title text-[clamp(28px,7vw,34px)] leading-[1.05]"
       description={
         options.text ??
         "Podés empezar con los cortes y, cuando te guste, pedir el mismo video editado con el estilo que quieras."

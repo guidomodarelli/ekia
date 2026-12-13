@@ -228,7 +228,7 @@ export function SourceBlock({ source }: { source: SheetSource }) {
     <section ref={blockRef} className="@container mt-[30px]" aria-labelledby={`fuente-${source.id}`}>
       <h2
         id={`fuente-${source.id}`}
-        className="m-0 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 font-serif text-[32px] leading-[1.1] [overflow-wrap:anywhere]"
+        className="m-0 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 display-title text-[32px] leading-[1.1] [overflow-wrap:anywhere]"
       >
         {source.nombre || source.perfume || source.archivo}{" "}
         <small className="font-sans text-[11px] font-medium text-muted-foreground">

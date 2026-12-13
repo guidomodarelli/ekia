@@ -1,8 +1,7 @@
 /*
  * Reloop's theme for the React app: Tailwind v4 and ReUI's tokens as ReUI ships them (shadcn's `neutral` base plus
  * ReUI's `--success`, `--warning`, `--info`, `--invert` and their `-foreground`, reui.io/docs/styling), light in `:root`
- * and dark under `.dark`. Reloop keeps only two things of its own: its fonts (`/fuentes.css`, served from the computer:
- * Bricolage Grotesque for everything, Shrikhand for titles with `font-serif`) and its violet, `#6c58e6`, as `--primary`.
+ * and dark under `.dark`. Reloop uses Bricolage Grotesque (served locally from `/fuentes.css`) and violet as `--primary`.
  * What has a meaning of its own uses ReUI's tokens: asking Claude is `warning`; the review statuses are review →
  * `warning`, redo → `info`, rejected → `destructive`, approved → `success`, none → `muted-foreground`; the dark stage
  * behind a video is a container with the `dark` class (ReUI's dark tokens).
@@ -95,7 +94,6 @@
 
 @theme inline {
   --font-sans: "Bricolage Grotesque", system-ui, sans-serif;
-  --font-serif: "Shrikhand", Georgia, serif;
 
   /* shadcn's semantic tokens */
   --color-background: var(--background);
@@ -401,10 +399,12 @@
   body.con-ventana-completa {
     overflow: hidden;
   }
+}
 
-  .font-serif {
-    font-weight: 400;
-    letter-spacing: 0;
+/* Shared by page, editable and dialog titles, after ReUI's default font weight. */
+@layer utilities {
+  .display-title {
+    @apply font-sans font-extrabold tracking-[-0.035em];
   }
 }
 

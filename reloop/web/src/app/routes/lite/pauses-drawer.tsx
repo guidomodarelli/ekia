@@ -31,11 +31,11 @@ export function PausesDrawer({
       }}
       side="right"
       title="Pausas"
+      titleClassName="display-title text-2xl"
       hideCloseButton
       className={cn(
         "w-[min(92vw,420px)] gap-0 p-0 pt-[env(safe-area-inset-top,0px)] data-[side=right]:sm:max-w-[420px]",
         "[&_[data-slot=sheet-header]]:border-b [&_[data-slot=sheet-header]]:p-4 [&_[data-slot=sheet-header]]:pr-20",
-        "[&_[data-slot=sheet-title]]:font-serif [&_[data-slot=sheet-title]]:text-2xl",
       )}
     >
       <Button

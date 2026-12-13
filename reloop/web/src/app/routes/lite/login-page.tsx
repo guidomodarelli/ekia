@@ -52,7 +52,7 @@ export function LoginPage({ notice, onSignedIn }: { notice: string; onSignedIn: 
   return (
     <section className="mx-auto flex min-h-svh max-w-[420px] flex-col justify-center gap-3.5 px-6 pt-[calc(24px+env(safe-area-inset-top,0px))] pb-[calc(24px+max(env(safe-area-inset-bottom,0px),22px))]">
       <img src="/icon.svg" alt="" className="size-[66px] rounded-2xl" />
-      <h1 className="mt-3 mb-1 font-serif text-[46px] leading-none">Reloop Lite</h1>
+      <h1 className="mt-3 mb-1 display-title text-[46px] leading-none">Reloop Lite</h1>
       <p className="mb-1.5 text-[15px] text-muted-foreground">
         Revisá videos y leé tus guiones desde el celu. Entrá con tu cuenta de Reloop una sola vez.
       </p>

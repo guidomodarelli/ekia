@@ -99,7 +99,7 @@ export function TrashDialog({ open, onClose }: { open: boolean; onClose: () => v
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
-      title={<span className="font-serif text-[30px] font-normal">Papelera</span>}
+      title={<span className="display-title text-[30px]">Papelera</span>}
       size="wide"
       hideCloseButton
       footer={
