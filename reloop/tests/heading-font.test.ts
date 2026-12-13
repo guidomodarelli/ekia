@@ -1,6 +1,6 @@
 /**
  * Check of Reloop's typography rule: Shrikhand (the display font) only goes on titles and headings (h1–h6 and their
- * class-based equivalents: page, section, card and dialog titles, and the logo). Everything else, including words
+ * class-based equivalents: page, section, card and dialog titles). Everything else, including words
  * highlighted inside a text, numbers, buttons and labels, uses Bricolage Grotesque.
  *
  * - A CSS rule that applies Shrikhand (directly or through `var(--est-serif)`) must not target a text-level element
