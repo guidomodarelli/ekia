@@ -339,7 +339,7 @@ function PreviewBody({
         <div className="flex items-center pr-8">
           <p className={EYEBROW}>Vista previa · sin renderizar</p>
         </div>
-        <h3 className="m-0 mt-1 flex flex-wrap items-center gap-1.5 font-serif text-[28px] leading-[1.1]">
+        <h3 className="m-0 mt-1 flex flex-wrap items-center gap-1.5 display-title text-[28px] leading-[1.1]">
           {items.length} pieza{items.length > 1 ? "s" : ""} · ≈ {Math.round(draftDuration(data, source, items))} s{" "}
           <span className="font-sans">
             <CloseBadge label={closeLabelOf(pieces)} />

@@ -195,7 +195,7 @@ function CoachBubble({ tip, onClose }: { tip: CoachTip; onClose: () => void }) {
         className="dark fixed z-(--layer-modal) w-[min(300px,calc(100vw-32px))] animate-in rounded-xl bg-popover p-5 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-200 fade-in-0 slide-in-from-bottom-1.5 motion-reduce:animate-none"
       >
         <i ref={arrowRef} className="absolute size-3.5 rotate-45 rounded-[3px] bg-popover" />
-        <h2 id="video-coach-title" className="m-0 font-serif text-[29px] leading-[1.15]">
+        <h2 id="video-coach-title" className="m-0 display-title text-[29px] leading-[1.15]">
           {tip.title}
         </h2>
         {tip.text ? <p className="mt-3 mb-0 text-[15px] leading-normal text-muted-foreground">{tip.text}</p> : null}

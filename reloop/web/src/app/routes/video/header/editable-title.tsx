@@ -1,5 +1,5 @@
 /**
- * The video's title, in Shrikhand like every Reloop title. The owner edits it in place: Enter saves, Esc cancels, it
+ * The video's title. The owner edits it in place: Enter saves, Esc cancels, it
  * is saved on leaving only if it changed and never empty; a pasted text goes in plain, on one line.
  */
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
@@ -58,7 +58,7 @@ export function EditableTitle() {
       className={cn(
         // a long one wraps to two lines and ends in «…», whole while editing; the vertical room is a border (overflow
         // clips at the padding, so a padding would show the top of the third line)
-        "relative -ml-2.5 max-w-[calc(100%+10px)] min-w-0 flex-[0_1_auto] overflow-hidden rounded-lg border-y-4 border-x-0 border-solid border-transparent px-2.5 font-serif text-[28px] leading-[1.15] [overflow-wrap:anywhere] text-foreground lg:text-[34px]",
+        "relative -ml-2.5 max-w-[calc(100%+10px)] min-w-0 flex-[0_1_auto] overflow-hidden rounded-lg border-y-4 border-x-0 border-solid border-transparent px-2.5 display-title text-[28px] leading-[1.15] [overflow-wrap:anywhere] text-foreground lg:text-[34px]",
         "[display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] [line-clamp:2]",
         review.isOwner &&
           "cursor-text pr-[38px] caret-primary outline-none transition-[background-color,box-shadow] duration-150 motion-reduce:transition-none",

@@ -341,7 +341,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
     const working = shown.trabajando;
     return (
       <>
-        <h1 className="mt-0.5 mb-2 font-serif text-[32px] leading-[1.02] font-normal [overflow-wrap:anywhere] sm:text-[38px]">
+        <h1 className="mt-0.5 mb-2 display-title text-[32px] leading-[1.02] [overflow-wrap:anywhere] sm:text-[38px]">
           {shown.titulo || "Sin título"}
         </h1>
         <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">

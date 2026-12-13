@@ -549,7 +549,7 @@ export function ScriptEditor({
   return (
     <section id={SCRIPT_SECTION_ID} aria-label="Guion abierto">
       <h1
-        className={cn("m-0 font-serif text-3xl leading-[1.1] [overflow-wrap:anywhere] sm:text-4xl", KEY_WORDS)}
+        className={cn("m-0 display-title text-3xl leading-[1.1] [overflow-wrap:anywhere] sm:text-4xl", KEY_WORDS)}
         dangerouslySetInnerHTML={{ __html: scriptHtml(script.titulo) || "Tu guion" }}
       />
       <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">

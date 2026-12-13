@@ -51,7 +51,7 @@ export function ShortcutsDialog({
         if (!next) onClose();
       }}
       title="Más rápido con el teclado"
-      titleClassName="font-serif text-[30px] leading-[1.15]"
+      titleClassName="display-title text-[30px] leading-[1.15]"
       description="Atajos de teclado"
       hideCloseButton
       footer={

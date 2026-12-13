@@ -202,7 +202,7 @@ export function PauseReview({ vid, onListen }: { vid: string; onListen?: (from: 
       </p>
       {toDecide.length ? (
         <section aria-label="Para decidir" className="mt-3">
-          <h3 className="m-0 font-serif text-lg">Para decidir</h3>
+          <h3 className="m-0 display-title text-lg">Para decidir</h3>
           <ul className="m-0 list-none p-0">
             {toDecide.map((row) => (
               <PauseItem key={row.pause.id} row={row} {...actions} />

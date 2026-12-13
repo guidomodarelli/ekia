@@ -218,7 +218,7 @@ export function IdeasPage() {
       header={<span className="text-xs font-medium text-muted-foreground">Ideas</span>}
     >
       <main className="mx-auto flex min-h-[calc(100svh-61px)] max-w-[760px] flex-col px-4 pt-[30px] pb-16 sm:px-6 sm:pt-11">
-        <h1 className="mt-1 font-serif text-[40px] leading-none tracking-[-0.01em] sm:text-5xl">Tus ideas</h1>
+        <h1 className="mt-1 display-title text-[40px] leading-none sm:text-5xl">Tus ideas</h1>
         <p className="mt-2.5 text-[15px] leading-[1.55] text-muted-foreground">
           Escribí o dictá lo que se te ocurre para tu contenido, tus videos o tu público, tal como te sale. Claude
           atento la ordena: le pone un título, la cuenta con más detalle y le suma etiquetas.

@@ -63,7 +63,7 @@ function DialogHeading({ kicker, title }: { kicker: string; title: string }) {
   return (
     <>
       <Kicker>{kicker}</Kicker>
-      <span className="font-serif text-[30px] leading-[1.1] font-normal">{title}</span>
+      <span className="display-title text-[30px] leading-[1.1]">{title}</span>
     </>
   );
 }

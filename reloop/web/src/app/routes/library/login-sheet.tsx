@@ -49,7 +49,7 @@ export function LoginSheet() {
       title={
         <>
           <img src="/logo.svg" alt="" aria-hidden="true" className="mb-6 block h-7" />
-          <span className="font-serif text-[30px] font-normal">Iniciá sesión</span>
+          <span className="display-title text-[30px]">Iniciá sesión</span>
         </>
       }
       description="Con tu mail."

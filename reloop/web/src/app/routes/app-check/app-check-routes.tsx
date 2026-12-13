@@ -16,7 +16,7 @@ import { OwnerLine } from "./owner-line.tsx";
 const MISSING_VIDEO_ID = "0000000000";
 
 const MAIN = "mx-auto max-w-[640px] px-4 py-10";
-const HEADING = "mb-3 font-serif text-[clamp(30px,7vw,40px)] leading-[1.05] [overflow-wrap:anywhere]";
+const HEADING = "mb-3 display-title text-[clamp(30px,7vw,40px)] leading-[1.05] [overflow-wrap:anywhere]";
 
 function AppCheckPage() {
   const [count, setCount] = useState(0);

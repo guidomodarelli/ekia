@@ -233,3 +233,19 @@ export async function tooltipOf(page: Page, control: IconOnlyControl): Promise<s
   }
   return openTooltipText();
 }
+
+/** Measure tracking in em so the same rule applies to the page and the smaller dialog heading. */
+export async function typography(locator: Locator) {
+  return locator.evaluate(async (element) => {
+    await document.fonts.ready;
+    const style = getComputedStyle(element);
+    return {
+      family: style.fontFamily.split(",")[0]?.replaceAll('"', ""),
+      weight: style.fontWeight,
+      tracking:
+        style.letterSpacing === "normal"
+          ? 0
+          : Number.parseFloat(style.letterSpacing) / Number.parseFloat(style.fontSize),
+    };
+  });
+}

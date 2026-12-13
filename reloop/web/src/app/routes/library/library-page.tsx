@@ -457,7 +457,7 @@ export function LibraryPage() {
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
             <div className="min-w-0">
               <p className="m-0 text-[12.5px] font-medium text-muted-foreground">{view.kicker}</p>
-              <h1 className="mt-1 mb-0 font-serif text-[clamp(36px,8vw,48px)] leading-none tracking-[-0.01em] [overflow-wrap:anywhere]">
+              <h1 className="mt-1 mb-0 display-title text-[clamp(36px,8vw,48px)] leading-none [overflow-wrap:anywhere]">
                 {view.heading}
               </h1>
             </div>
@@ -555,7 +555,7 @@ export function LibraryPage() {
             <>
               <EmptyState
                 className="py-16"
-                title={<h2 className="m-0 font-serif text-4xl leading-[1.1] font-normal">{view.empty.heading}</h2>}
+                title={<h2 className="m-0 display-title text-4xl leading-[1.1]">{view.empty.heading}</h2>}
               >
                 {view.empty.text}
               </EmptyState>

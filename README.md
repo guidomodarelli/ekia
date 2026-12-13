@@ -67,7 +67,7 @@ El MP4 y su informe quedan en `3 Editados/toma/` en una versión nueva. La prime
 
 **Re** + **loop**. Cada versión vuelve a pasar por la revisión hasta que queda. La R naranja tiene forma de cinta de película con un botón de reproducción en el centro. El logo horizontal la combina con letras inclinadas y el ícono de la app usa una versión compacta de la R sobre negro.
 
-Reloop usa **Shrikhand** en los títulos y **Bricolage Grotesque** en el resto de la interfaz. Las dos fuentes están en `fonts/` (licencia OFL) y se sirven desde la compu, sin Google Fonts. El logo está dibujado en curvas y se regenera con el Python del kit y las dependencias de `brand/requirements.txt`.
+Reloop usa **Bricolage Grotesque** en toda la interfaz, con peso 800 y espaciado compacto en los títulos. La fuente está en `fonts/` (licencia OFL) y se sirve desde la compu, sin Google Fonts. El logo está dibujado en curvas y se regenera con el Python del kit y las dependencias de `brand/requirements.txt`.
 
 ```bash
 python/Scripts/python.exe brand/generate_logos.py  # logos claro y oscuro, símbolo, ícono de la app y PNG del celu
