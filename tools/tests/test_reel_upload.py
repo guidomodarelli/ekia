@@ -62,8 +62,10 @@ print('Revisión completa')
     with pytest.raises(ServerContact):
         upload(video.name, transcript=transcript.name)
     captured = capsys.readouterr()
-    assert captured.out == ""
-    assert "Revisión completa" in captured.err
+    assert captured.out == "", ("ERROR: diagnóstico en stdout. POR QUÉ: rompe el JSON de subida. "
+                                "CÓMO: dirigí los informes de reel_upload.py a stderr.")
+    assert "Revisión completa" in captured.err, (
+        "ERROR: no se ve la revisión. POR QUÉ: se pierden los avisos. CÓMO: reenviá el informe de reel_upload.py a stderr.")
 
 
 def test_missing_verifier_blocks_reel_only(editing_folder):
