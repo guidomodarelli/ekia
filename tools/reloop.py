@@ -537,6 +537,11 @@ def transcript_for(video, transcript, dur):
 def upload(video, title, folder_name, status, fps, skill, transcript, code="", pauses_paths=()):
     if not os.path.exists(video):
         sys.exit(f"No encuentro el video «{video}»")
+    from reel_upload import verify_upload
+    try:
+        verify_upload(work_folder(), video, skill, transcript)
+    except (OSError, ValueError) as error:
+        sys.exit(f"✗ No subí nada: {error}")
     ensure_running()
     if skill and skill not in all_skills():
         sys.exit(f"La skill «{skill}» no está en Reloop. Usá una de estas: {', '.join(all_skills())}. "
