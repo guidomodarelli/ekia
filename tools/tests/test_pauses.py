@@ -31,22 +31,22 @@ def write_json(path, document):
 
 
 class ProjectFolder(unittest.TestCase):
-    """A folder like the work folder: «2 Crudos/skill/IMG_5064.MOV» and «3 Editados/skill» with the cut, its pauses and
+    """A folder like the work folder: «2 Raw/skill/IMG_5064.MOV» and «3 Edited/skill» with the cut, its pauses and
     a reel with its cuts list."""
 
     def setUp(self):
         self.root = tempfile.mkdtemp(prefix="pauses-test-")
         self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
-        self.raw = os.path.join(self.root, "2 Crudos", "skill", "IMG_5064.MOV")
+        self.raw = os.path.join(self.root, "2 Raw", "skill", "IMG_5064.MOV")
         os.makedirs(os.path.dirname(self.raw))
         open(self.raw, "wb").close()
-        self.project = os.path.join(self.root, "3 Editados", "skill")
+        self.project = os.path.join(self.root, "3 Edited", "skill")
         os.makedirs(self.project)
         self.reel = os.path.join(self.project, "reel_v1.mp4")
         open(self.reel, "wb").close()
         self.pauses_file = os.path.join(self.project, "IMG_5064_cut.pauses.json")
-        write_json(self.pauses_file, {"schema": "slate.cut_pauses/1", "source": "../../2 Crudos/skill/IMG_5064.MOV",
-                                      "transcript": "IMG_5064.words.json", "motion_source": "../../2 Crudos/skill/IMG_5064.MOV",
+        write_json(self.pauses_file, {"schema": "slate.cut_pauses/1", "source": "../../2 Raw/skill/IMG_5064.MOV",
+                                      "transcript": "IMG_5064.words.json", "motion_source": "../../2 Raw/skill/IMG_5064.MOV",
                                       "pauses": [pause("p8e9e40e389", 4.17, 4.5), pause("p1454050aa1", 9.0, 10.2, 1.2),
                                                  pause("p0000000001", 30.0, 30.5)]})
         self.marks_file = os.path.join(self.project, "IMG_5064.pause_marks.json")
@@ -57,13 +57,13 @@ class ProjectFolder(unittest.TestCase):
 
 class BuildUploadTests(ProjectFolder):
     def test_each_pause_gets_its_moment_in_the_reel_from_the_cuts_list(self):
-        self.cuts({"fuente": "../../2 Crudos/skill/IMG_5064.MOV", "transcripcion_fuente": "IMG_5064.words.json",
+        self.cuts({"fuente": "../../2 Raw/skill/IMG_5064.MOV", "transcripcion_fuente": "IMG_5064.words.json",
                    "segmentos": [[1.0, 4.3], [4.4, 12.0]]})
         upload = pauses.build_upload(self.reel, [self.project])
         source = upload["sources"][0]
         self.assertEqual(source["raw"], "IMG_5064.MOV")
         self.assertEqual(os.path.normcase(source["marksFile"]), os.path.normcase(self.marks_file))
-        self.assertEqual(source["marksSource"], "../../2 Crudos/skill/IMG_5064.MOV")
+        self.assertEqual(source["marksSource"], "../../2 Raw/skill/IMG_5064.MOV")
         by_id = {item["id"]: item for item in source["pauses"]}
         self.assertAlmostEqual(by_id["p8e9e40e389"]["reelAt"], 3.17)          # 4.17 - 1.0
         self.assertAlmostEqual(by_id["p1454050aa1"]["reelAt"], 3.3 + 4.6)     # first segment 3.3 s, then 9.0 - 4.4
@@ -71,8 +71,8 @@ class BuildUploadTests(ProjectFolder):
         self.assertIn("no quedó en este reel", by_id["p0000000001"]["reelNote"])
 
     def test_a_reel_joined_from_pieces_places_each_pause_after_the_pieces_before(self):
-        self.cuts({"piezas": [{"fuente": "../../2 Crudos/skill/OTRO.MOV", "segmentos": [[0, 2]], "duracion": 2.5},
-                              {"fuente": "../../2 Crudos/skill/IMG_5064.MOV", "segmentos": [[4.0, 5.0], [9.0, 11.0]],
+        self.cuts({"piezas": [{"fuente": "../../2 Raw/skill/OTRO.MOV", "segmentos": [[0, 2]], "duracion": 2.5},
+                              {"fuente": "../../2 Raw/skill/IMG_5064.MOV", "segmentos": [[4.0, 5.0], [9.0, 11.0]],
                                "duracion": 3.0}]})
         source = pauses.build_upload(self.reel, [self.pauses_file])["sources"][0]
         by_id = {item["id"]: item for item in source["pauses"]}
@@ -96,10 +96,26 @@ class BuildUploadTests(ProjectFolder):
 
     def test_a_folder_takes_only_the_pauses_of_the_raw_files_in_the_reel(self):
         write_json(os.path.join(self.project, "OTRO_cut.pauses.json"),
-                   {"schema": "slate.cut_pauses/1", "source": "../../2 Crudos/skill/OTRO.MOV", "pauses": [pause("pz", 1, 2)]})
-        self.cuts({"fuente": "../../2 Crudos/skill/IMG_5064.MOV", "segmentos": [[0, 40]]})
+                   {"schema": "slate.cut_pauses/1", "source": "../../2 Raw/skill/OTRO.MOV", "pauses": [pause("pz", 1, 2)]})
+        self.cuts({"fuente": "../../2 Raw/skill/IMG_5064.MOV", "segmentos": [[0, 40]]})
         upload = pauses.build_upload(self.reel, [self.project])
         self.assertEqual([source["raw"] for source in upload["sources"]], ["IMG_5064.MOV"])
+
+    def test_a_project_with_a_cuts_folder_finds_its_pauses_and_its_person(self):
+        """One folder per version (15/12/2026): the cut, its pauses and the marks live in <project>/cuts."""
+        cuts_folder = os.path.join(self.project, "cuts")
+        os.makedirs(cuts_folder)
+        os.replace(self.pauses_file, os.path.join(cuts_folder, "IMG_5064_cut.pauses.json"))
+        with open(os.path.join(self.project, "project.txt"), "w", encoding="utf-8") as handle:
+            handle.write("para: guido\n")
+        write_json(os.path.join(cuts_folder, "IMG_5064_cut.pauses.json"),
+                   {"schema": "slate.cut_pauses/1", "source": "../../../2 Raw/skill/IMG_5064.MOV",
+                    "pauses": [pause("p8e9e40e389", 4.17, 4.5)]})
+        self.cuts({"fuente": "../../2 Raw/skill/IMG_5064.MOV", "segmentos": [[0, 40]]})
+        upload = pauses.build_upload(self.reel, [self.project])
+        self.assertEqual(upload["person"], "guido")
+        self.assertEqual([source["raw"] for source in upload["sources"]], ["IMG_5064.MOV"])
+        self.assertEqual(os.path.dirname(upload["sources"][0]["marksFile"]), cuts_folder)
 
     def test_it_fails_saying_what_to_do_when_there_are_no_pauses_or_they_are_broken(self):
         empty = tempfile.mkdtemp(prefix="pauses-empty-")
@@ -115,10 +131,10 @@ class MarksFileTests(ProjectFolder):
     def test_marks_are_written_in_slates_shape_and_read_back(self):
         marks = [{"id": "p8e9e40e389", "decision": "shorten", "author": "guido", "at": "2026-12-03T13:00:00.000Z",
                   "needs_review": False}]
-        pauses.write_marks(self.marks_file, "../../2 Crudos/skill/IMG_5064.MOV", marks)
+        pauses.write_marks(self.marks_file, "../../2 Raw/skill/IMG_5064.MOV", marks)
         with open(self.marks_file, encoding="utf-8") as handle:
             document = json.load(handle)
-        self.assertEqual(document, {"schema": "slate.pause_marks/1", "source": "../../2 Crudos/skill/IMG_5064.MOV",
+        self.assertEqual(document, {"schema": "slate.pause_marks/1", "source": "../../2 Raw/skill/IMG_5064.MOV",
                                     "marks": marks})
         self.assertEqual(pauses.read_marks(self.marks_file), marks)
         self.assertEqual(pauses.read_marks(os.path.join(self.project, "no-existe.pause_marks.json")), [])

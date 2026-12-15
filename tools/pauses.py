@@ -23,6 +23,7 @@ MARKS_SUFFIX = ".pause_marks.json"
 MARKS_SCHEMA = "slate.pause_marks/1"
 CUTS_SUFFIXES = (".cuts.json", ".cortes.json")   # in order of preference, as slate's reel_contracts.py
 PROJECT_FILES = ("project.txt", "proyecto.txt")
+CUTS_FOLDER = "cuts"   # where a project keeps its crude transcripts, cuts and marks (slate's reel_contracts.py)
 DECISIONS = ("ok", "keep", "shorten")
 CLAUDE_AUTHOR = "claude"
 LOW_CONFIDENCE = "low"
@@ -108,15 +109,20 @@ def _raw_of(pauses_file, document):
 
 
 def person_of(folder):
-    """The person the project is for (`para: <name>` of project.txt or proyecto.txt), or None."""
-    for name in PROJECT_FILES:
-        path = os.path.join(folder, name)
-        if os.path.exists(path):
-            with open(path, encoding="utf-8") as handle:
-                for line in handle:
-                    match = re.match(r"\s*para\s*:\s*(\S.*)$", line, re.IGNORECASE)
-                    if match:
-                        return match.group(1).strip().lower()
+    """The person the project is for (`para: <name>` of project.txt or proyecto.txt), or None. The cuts folder
+    (`<project>/cuts`) looks in its project too."""
+    folders = [folder]
+    if os.path.basename(os.path.abspath(folder)) == CUTS_FOLDER:
+        folders.append(os.path.dirname(os.path.abspath(folder)))
+    for candidate in folders:
+        for name in PROJECT_FILES:
+            path = os.path.join(candidate, name)
+            if os.path.exists(path):
+                with open(path, encoding="utf-8") as handle:
+                    for line in handle:
+                        match = re.match(r"\s*para\s*:\s*(\S.*)$", line, re.IGNORECASE)
+                        if match:
+                            return match.group(1).strip().lower()
     return None
 
 
@@ -165,12 +171,14 @@ def pauses_files(paths, pieces):
     found = []
     for path in paths:
         if os.path.isdir(path):
-            for name in sorted(os.listdir(path)):
-                if name.endswith(PAUSES_SUFFIX):
-                    candidate = os.path.join(path, name)
-                    raw = _raw_of(candidate, _pauses_document(candidate))
-                    if not pieces or any(_same_file(raw, piece_raw) for piece_raw, _, _ in pieces):
-                        found.append(candidate)
+            cuts_folder = os.path.join(path, CUTS_FOLDER)
+            for folder in (path, cuts_folder) if os.path.isdir(cuts_folder) else (path,):
+                for name in sorted(os.listdir(folder)):
+                    if name.endswith(PAUSES_SUFFIX):
+                        candidate = os.path.join(folder, name)
+                        raw = _raw_of(candidate, _pauses_document(candidate))
+                        if not pieces or any(_same_file(raw, piece_raw) for piece_raw, _, _ in pieces):
+                            found.append(candidate)
         elif os.path.isfile(path):
             found.append(path)
         else:

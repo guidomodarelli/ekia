@@ -1,15 +1,15 @@
 """Keep source files, previous renders and private work folders distinct."""
 from dataclasses import dataclass
-from itertools import count
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 
 import ff
 from .profile_data import local_path
 
-EDITED_FOLDER = "3 Editados"
+EDITED_FOLDER = "3 Edited"
 WORK_SUFFIX = ".work"
 VIDEO_SUFFIX = ".mp4"
 REPORT_SUFFIX = ".director.json"
@@ -18,6 +18,12 @@ CUTS_SUFFIX = ".cuts.json"
 EDITORIAL_SUFFIX = ".editorial.json"
 RENDER_SIDECARS = (WORDS_SUFFIX, CUTS_SUFFIX, EDITORIAL_SUFFIX, ".layout.json", ".sound.json", ".eyes.json")
 ALL_OUTPUTS = (VIDEO_SUFFIX, REPORT_SUFFIX, *RENDER_SIDECARS)
+PROJECT_FILES = ("project.txt", "proyecto.txt")
+PROJECT_SEARCH_LEVELS = 3
+# One folder per version: 3 Edited/<project>/v<N>/reel_v<N>.mp4 with every companion file inside. The same names are
+# the contract of Slate's verification/reel_contracts.py (VERSION_FOLDER_PATTERN): this
+# module cannot import it because the engine is only bound after the version is reserved.
+VERSION_FOLDER_PATTERN = re.compile(r"v(\d+)[a-z]*")
 
 
 def orientation(source):
@@ -54,6 +60,12 @@ class Project:
         return self.output.with_suffix(WORK_SUFFIX)
 
     @property
+    def root(self):
+        """The project folder, where project.txt lives: one level above a version folder (v3/reel_v3.mp4)."""
+        folder = self.output.parent
+        return folder.parent if VERSION_FOLDER_PATTERN.fullmatch(folder.name) else folder
+
+    @property
     def draft(self):
         return self.work / "draft.json"
 
@@ -61,40 +73,72 @@ class Project:
         return any(os.path.lexists(self.output.with_suffix(suffix)) for suffix in ALL_OUTPUTS)
 
 
+def next_version_number(folder):
+    """The next free version of a project folder: one more than the highest version folder (v12, v10b)."""
+    taken = [0]
+    if folder.is_dir():
+        for entry in folder.iterdir():
+            match = VERSION_FOLDER_PATTERN.fullmatch(entry.name) if entry.is_dir() else None
+            if match:
+                taken.append(int(match.group(1)))
+    return max(taken) + 1
+
+
 def reserve(workspace, source, output=None):
     """Reserve the version by creating its private work directory exclusively."""
     validate_output(output)
-    if output is None:
-        if source.stem in (".", ".."):
-            raise ValueError("El nombre de la grabación no sirve como carpeta. Usá --output.")
-        folder = local_path(workspace, EDITED_FOLDER, source.stem)
-    else:
-        folder = output.parent.resolve()
-    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-    for version in count(1):
-        project = Project(folder / (output.name if output is not None else f"reel_v{version}.mp4"))
-        if not project.occupied():
-            try:
-                project.work.mkdir(mode=0o700)
-                return project
-            except FileExistsError:
-                if output is not None:
-                    raise ValueError(f"Ya existe «{project.work}». Elegí otra versión en --output.")
-        if output is not None:
+    if output is not None:
+        project = Project(output.parent.resolve() / output.name)
+        project.output.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if project.occupied():
             raise ValueError(f"Ya hay archivos de «{output.name}». Elegí otra versión en --output.")
+        try:
+            project.work.mkdir(mode=0o700)
+        except FileExistsError:
+            raise ValueError(f"Ya existe «{project.work}». Elegí otra versión en --output.")
+        return project
+    if source.stem in (".", ".."):
+        raise ValueError("El nombre de la grabación no sirve como carpeta. Usá --output.")
+    folder = local_path(workspace, EDITED_FOLDER, source.stem)
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    version = next_version_number(folder)
+    while True:
+        version_folder = folder / f"v{version}"
+        try:
+            version_folder.mkdir(mode=0o700)
+        except FileExistsError:   # another run took this number first
+            version += 1
+            continue
+        project = Project(version_folder / f"reel_v{version}.mp4")
+        project.work.mkdir(mode=0o700)
+        return project
+
+
+def _project_file(folder):
+    """The project.txt (or proyecto.txt) in the version folder or in the ones above it, never above «3 Edited». A video
+    saved straight in «3 Edited» still reads the file next to it."""
+    for level in range(PROJECT_SEARCH_LEVELS):
+        if level and folder.name == EDITED_FOLDER:
+            break
+        for name in PROJECT_FILES:
+            path = local_path(folder, name)
+            if path.is_file():
+                return path
+        if folder.parent == folder:
+            break
+        folder = folder.parent
+    return None
 
 
 def project_settings(project, profile, style):
     """Honor the identity declared at the destination, never infer a person from the images."""
-    for name in ("project.txt", "proyecto.txt"):
-        path = local_path(project.output.parent, name)
-        if path.is_file():
-            saved = {}
-            for line in path.read_text(encoding="utf-8").splitlines():
-                key, _, value = line.partition(":")
-                if value.strip():
-                    saved[key.strip().lower()] = value.strip().lower()
-            if profile and saved.get("para") != profile:
-                break
+    path = _project_file(project.output.parent)
+    if path is not None:
+        saved = {}
+        for line in path.read_text(encoding="utf-8").splitlines():
+            key, _, value = line.partition(":")
+            if value.strip():
+                saved[key.strip().lower()] = value.strip().lower()
+        if not profile or saved.get("para") == profile:
             return profile or saved.get("para"), style or saved.get("estilo")
     return profile, style

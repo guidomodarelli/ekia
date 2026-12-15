@@ -89,8 +89,8 @@ class CommandNamesTests(unittest.TestCase):
         sys.path.insert(0, TOOLS_DIR)
         import reloop
         parser = reloop.build_parser()
-        options = parser.parse_args(["upload", "reel.mp4", "--title", "Reel", "--pauses", "3 Editados/skill", "x.pauses.json"])
-        self.assertEqual(options.pauses, ["3 Editados/skill", "x.pauses.json"])
+        options = parser.parse_args(["upload", "reel.mp4", "--title", "Reel", "--pauses", "3 Edited/skill", "x.pauses.json"])
+        self.assertEqual(options.pauses, ["3 Edited/skill", "x.pauses.json"])
         marked = parser.parse_args(["pauses", "mark", "abc1234567", "p8e9", "shorten", "--author", "claude", "--needs-review",
                                     "--note", "¿piensa?"])
         self.assertEqual((marked.action, marked.video, marked.pause_id, marked.decision, marked.author, marked.needs_review,

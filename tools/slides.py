@@ -9,8 +9,8 @@
 config.json (las rutas pueden ser relativas a la carpeta de trabajo o a la del config):
 {
   "formato": "carrusel",                     # carrusel (1080x1350) o historias (1080x1920)
-  "video": "3 Editados/mi-video.mp4",        # opcional: de acá salen los fondos
-  "salida": "3 Editados/carrusel/mi-tema",   # carpeta NUEVA para esta versión
+  "video": "3 Edited/mi-video.mp4",        # opcional: de acá salen los fondos
+  "salida": "3 Edited/carrusel/mi-tema",   # carpeta NUEVA para esta versión
   "copy": "texto para la publicación",       # opcional, va a guia.md
   "estilo": {"fondo": "#181646", "acento": "#FFD64A", "tinte": 0.55, "fuente_titulos": "PlusJakartaSans", "cuenta": "@tucuenta"},
   "placas": [ … ]

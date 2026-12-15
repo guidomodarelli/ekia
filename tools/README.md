@@ -25,8 +25,8 @@ En la carpeta de trabajo registrada, `reloop.py upload` ejecuta `verification/ve
 
 | Para qué | Comando |
 |---|---|
-| [Editar desde uno o varios crudos](director/usage.md) sin pedir decisiones editoriales | `$PY $H/auto_edit.py "2 Crudos/toma.mp4"`. Sumá las demás tomas en orden. `--brief "Mostrar cómo reservar"` orienta esta pieza y `--assets "apoyos"` autoriza la carpeta de fotos y clips de este proyecto. |
-| [Elegir antes de exportar](director/usage.md#participar-antes-del-render) | Agregá `--draft` a la edición. Al aprobar el borrador, corré `$PY $H/auto_edit.py finish "3 Editados/toma/reel_v1.work/draft.json"` con la ruta que devolvió el comando. |
+| [Editar desde uno o varios crudos](director/usage.md) sin pedir decisiones editoriales | `$PY $H/auto_edit.py "2 Raw/toma.mp4"`. Sumá las demás tomas en orden. `--brief "Mostrar cómo reservar"` orienta esta pieza y `--assets "apoyos"` autoriza la carpeta de fotos y clips de este proyecto. |
+| [Elegir antes de exportar](director/usage.md#participar-antes-del-render) | Agregá `--draft` a la edición. Al aprobar el borrador, corré `$PY $H/auto_edit.py finish "3 Edited/toma/v1/reel_v1.work/draft.json"` con la ruta que devolvió el comando. |
 | [Guardar una preferencia para futuras ediciones](director/profiles.md#aprender-sin-mezclar-preferencias) a pedido de la persona | `$PY $H/auto_edit.py learn --profile ana --style ekia --feedback "Menos zoom"`. Para comparar dos variantes, usá `--metrics "comparacion.json"` en lugar de `--feedback`. |
 | Transcribir (Parakeet, tiempos por palabra, sin internet) | `$PY $H/transcribe.py "<video>" --output "<carpeta>"` → `.txt` y `.words.json` |
 | [Renderizar un corte con una configuración](editorial/README.md) con texto, cámara, gráficos, audio y planos de apoyo | `$PY $H/reel.py config.json`. Usá la transcripción del corte u omití `words` para transcribir. Revisá el MP4 y su `.editorial.json`. Conservá el `.words.json` para Reloop. |

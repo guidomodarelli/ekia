@@ -498,8 +498,8 @@ class PauseMarksSyncTests(ClaudeAtentoCase):
     def project_with_pauses(self, name, pause_ids):
         """A project in the work folder with a cut's pauses and a reel, uploaded to the test Reloop with its pauses
         (what `reloop.py upload --pauses` does). Returns (vid, marks file)."""
-        raw = os.path.join(self.work_folder, "2 Crudos", f"{name}.MOV")
-        project = os.path.join(self.work_folder, "3 Editados", name)
+        raw = os.path.join(self.work_folder, "2 Raw", f"{name}.MOV")
+        project = os.path.join(self.work_folder, "3 Edited", name)
         os.makedirs(os.path.dirname(raw), exist_ok=True)
         os.makedirs(project)
         open(raw, "wb").close()
@@ -508,10 +508,10 @@ class PauseMarksSyncTests(ClaudeAtentoCase):
         with open(os.path.join(project, "project.txt"), "w", encoding="utf-8") as handle:
             handle.write("para: guido\n")
         with open(os.path.join(project, f"{name}_cut.pauses.json"), "w", encoding="utf-8") as handle:
-            json.dump({"schema": "slate.cut_pauses/1", "source": f"../../2 Crudos/{name}.MOV",
+            json.dump({"schema": "slate.cut_pauses/1", "source": f"../../2 Raw/{name}.MOV",
                        "pauses": [pause_item(pause_id, 2.0 + 3 * index) for index, pause_id in enumerate(pause_ids)]}, handle)
         with open(os.path.join(project, "reel_v1.cuts.json"), "w", encoding="utf-8") as handle:
-            json.dump({"fuente": f"../../2 Crudos/{name}.MOV", "segmentos": [[0.0, 20.0]]}, handle)
+            json.dump({"fuente": f"../../2 Raw/{name}.MOV", "segmentos": [[0.0, 20.0]]}, handle)
         status, body = self.server.request("POST", "/api/upload/start", {"title": name, "type": "video/mp4", "duration": 20})
         self.assertEqual(status, 200, body)
         import pauses

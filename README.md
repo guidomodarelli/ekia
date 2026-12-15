@@ -31,13 +31,13 @@ Vive en `~/ekia` y se usa desde la carpeta de trabajo (`Documents/Editar con IA`
 
 Con el [kit instalado](INSTALL.md), indicá la grabación en el chat de la carpeta de trabajo y pedí **«Editá este video»**. EKIA usa el perfil y el estilo del proyecto si están definidos. Elige las tomas y el gancho, sincroniza textos, cámara, gráficos y sonido, y revisa la exportación. Si querés participar, podés agregar «quiero elegir el gancho» o «mostrame el borrador primero».
 
-También podés ejecutar la edición local desde la carpeta de trabajo. En Linux y macOS, por ejemplo, usá el archivo que guardaste en `2 Crudos`.
+También podés ejecutar la edición local desde la carpeta de trabajo. En Linux y macOS, por ejemplo, usá el archivo que guardaste en `2 Raw`.
 
 ```bash
-~/ekia/python/bin/python ~/ekia/tools/auto_edit.py "2 Crudos/toma.mp4"
+~/ekia/python/bin/python ~/ekia/tools/auto_edit.py "2 Raw/toma.mp4"
 ```
 
-El MP4 y su informe quedan en `3 Editados/toma/` en una versión nueva. La primera ejecución descarga el [modelo local](tools/director/runtime.md). El comando funciona sin elegir un perfil y mantiene separados los recursos de cada persona. La [guía de edición autónoma](tools/director/usage.md) explica el uso en Windows, cómo sumar clips y fotos propios y cómo retomar un borrador. Llevar la versión a Reloop para revisión es un paso aparte.
+El MP4 y todo lo que lo acompaña quedan en `3 Edited/toma/vN/`, una carpeta por versión. La primera ejecución descarga el [modelo local](tools/director/runtime.md). El comando funciona sin elegir un perfil y mantiene separados los recursos de cada persona. La [guía de edición autónoma](tools/director/usage.md) explica el uso en Windows, cómo sumar clips y fotos propios y cómo retomar un borrador. Llevar la versión a Reloop para revisión es un paso aparte.
 
 ## 🗂️ Qué hay adentro
 
@@ -111,7 +111,7 @@ cd reloop && bun run test                # Vitest (jsdom); `bun test` sería el 
 - 💾 **Copia de seguridad diaria:** cada día, al prender Reloop, se copian comentarios, estados, guiones, tableros y carpetas en `reloop/backups`. Quedan las últimas 30.
 
 > [!NOTE]
-> 🎞️ Los videos no entran en la copia: ya están en «3 Editados», y así cada copia pesa unos pocos KB.
+> 🎞️ Los videos no entran en la copia: ya están en «3 Edited», y así cada copia pesa unos pocos KB.
 
 ```bash
 python tools/reloop.py backup list
