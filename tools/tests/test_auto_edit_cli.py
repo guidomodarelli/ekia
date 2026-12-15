@@ -72,7 +72,7 @@ def test_preflight_before_loading_model_or_touching_the_destination(tmp_path, ar
     assert result.returncode == 1 and detail in result.stderr and not result.stdout, (
         f"ERROR: falta el diagnóstico de {detail}. POR QUÉ: la edición no puede arrancar. "
         "CÓMO: validá la entrada antes de la inferencia en tools/auto_edit.py.")
-    assert "Cargando el modelo" not in result.stderr and not (tmp_path / "3 Editados").exists(), (
+    assert "Cargando el modelo" not in result.stderr and not (tmp_path / "3 Edited").exists(), (
         "ERROR: se preparó un proyecto con un archivo roto. POR QUÉ: deja versiones vacías. "
         "CÓMO: validá el video antes de reservar la carpeta en tools/auto_edit.py.")
 

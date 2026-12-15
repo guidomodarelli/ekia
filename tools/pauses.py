@@ -23,7 +23,7 @@ MARKS_SUFFIX = ".pause_marks.json"
 MARKS_SCHEMA = "slate.pause_marks/1"
 CUTS_SUFFIXES = (".cuts.json", ".cortes.json")   # in order of preference, as slate's reel_contracts.py
 PROJECT_FILES = ("project.txt", "proyecto.txt")
-CUTS_FOLDER = "cortes"   # where a project keeps its crude transcripts, cuts and marks (slate's reel_contracts.py)
+CUTS_FOLDER = "cuts"   # where a project keeps its crude transcripts, cuts and marks (slate's reel_contracts.py)
 DECISIONS = ("ok", "keep", "shorten")
 CLAUDE_AUTHOR = "claude"
 LOW_CONFIDENCE = "low"
@@ -110,7 +110,7 @@ def _raw_of(pauses_file, document):
 
 def person_of(folder):
     """The person the project is for (`para: <name>` of project.txt or proyecto.txt), or None. The cuts folder
-    (`<project>/cortes`) looks in its project too."""
+    (`<project>/cuts`) looks in its project too."""
     folders = [folder]
     if os.path.basename(os.path.abspath(folder)) == CUTS_FOLDER:
         folders.append(os.path.dirname(os.path.abspath(folder)))

@@ -538,7 +538,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
           ) : shown.estado === "aprobado" ? (
             <>
               <FooterText>
-                Aprobada. Descargá las placas y publicalas desde Instagram. También están en tu carpeta 3 Editados ›
+                Aprobada. Descargá las placas y publicalas desde Instagram. También están en tu carpeta 3 Edited ›
                 Estudio.
               </FooterText>
               <Button

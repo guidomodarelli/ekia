@@ -15,7 +15,7 @@
   python studio.py download <id> [archivo]
       Baja de Reloop un archivo (por ejemplo una captura de referencia que subió la persona desde el Estudio).
   python studio.py backgrounds [carpeta]
-      Las fotos de la carpeta "Fondos" (Editar con IA > 1 Referencias > Fondos) en una hoja, para elegirlas mirándolas.
+      Las fotos de la carpeta "Fondos" (Editar con IA > 1 References > Fondos) en una hoja, para elegirlas mirándolas.
 """
 import argparse, copy, datetime, json, math, os, re, shutil, subprocess, sys, unicodedata, urllib.parse, uuid
 
@@ -55,7 +55,7 @@ def _summary(card):
 
 def _output_dir(title, version):
     work_folder = reloop.work_folder()
-    base = os.path.join(work_folder, "3 Editados", "Estudio") if work_folder and os.path.isdir(work_folder) else os.path.join(DATA_DIR, "slides")
+    base = os.path.join(work_folder, "3 Edited", "Estudio") if work_folder and os.path.isdir(work_folder) else os.path.join(DATA_DIR, "slides")
     return os.path.join(base, f"{_slug(title)} v{version}")
 
 
@@ -323,7 +323,7 @@ def download(a):
 def backgrounds(a):
     from PIL import Image, ImageDraw
     work_folder = reloop.work_folder()
-    folder = a.folder or os.path.join(work_folder, "1 Referencias", "Fondos")
+    folder = a.folder or os.path.join(work_folder, "1 References", "Fondos")
     os.makedirs(folder, exist_ok=True)
     photos = sorted(f for f in os.listdir(folder) if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".heic")))
     if not photos:

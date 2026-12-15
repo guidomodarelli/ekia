@@ -88,8 +88,8 @@ const videoPauses = (marks: Record<string, unknown>[] = []) => {
     sources: [
       {
         raw: "IMG_5064.MOV",
-        marksFile: "C:/3 Editados/skill/IMG_5064.pause_marks.json",
-        marksSource: "../../2 Crudos/IMG_5064.MOV",
+        marksFile: "C:/3 Edited/skill/IMG_5064.pause_marks.json",
+        marksSource: "../../2 Raw/IMG_5064.MOV",
         pausesFiles: [],
         pauses: [
           fixturePause("psure000001", "segura", "pausa"),

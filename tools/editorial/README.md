@@ -7,7 +7,7 @@ Para pasar de las grabaciones al MP4 revisado, empezá por la [edición autónom
 Desde la carpeta de trabajo, con el [Python del kit](../README.md), una edición de dos tomas con material de apoyo propio se puede pedir así.
 
 ```bash
-~/ekia/python/bin/python ~/ekia/tools/auto_edit.py "2 Crudos/inicio.mov" "2 Crudos/demo.mp4" --assets "apoyos" --brief "Mostrar cómo se reserva un turno"
+~/ekia/python/bin/python ~/ekia/tools/auto_edit.py "2 Raw/inicio.mov" "2 Raw/demo.mp4" --assets "apoyos" --brief "Mostrar cómo se reserva un turno"
 ```
 
 1. El director transcribe cada toma con voz, elige entre repeticiones y conserva el orden de los archivos. [Observa la imagen y mide la voz](../director/perception.md) del corte. Los gestos y las pausas ayudan a decidir cuándo mantener el plano.

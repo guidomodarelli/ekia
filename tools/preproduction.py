@@ -2,7 +2,7 @@
 
   python preproduction.py pace [VIDEO o .words.json …]
       Mide tu ritmo de habla (palabras por segundo) y lo guarda en Reloop. Sin archivos, usa tus últimos videos
-      editados (los .words.json de «3 Editados»). Con un video, lo transcribe en tu compu y mide ese.
+      editados (los .words.json de «3 Edited»). Con un video, lo transcribe en tu compu y mide ese.
   python preproduction.py save guion.json [--id <id>] [--open]
       Revisa el guion, lo guarda en Reloop y dice cuánto dura a tu ritmo. Con --id reemplaza ese guion.
   python preproduction.py recording <id> archivo.json
@@ -286,8 +286,8 @@ def work_folder():
 
 def measure_pace(files):
     measured = []
-    if not files:   # the latest edited videos: the .words.json files reel.py left in «3 Editados»
-        edited_dir = os.path.join(work_folder(), "3 Editados")
+    if not files:   # the latest edited videos: the .words.json files reel.py left in «3 Edited»
+        edited_dir = os.path.join(work_folder(), "3 Edited")
         candidates = []
         for root, _, fs in os.walk(edited_dir):
             for f in fs:

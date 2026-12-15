@@ -1,6 +1,6 @@
 """Copias de seguridad de lo que no se puede volver a hacer en Reloop: comentarios, estados, guiones, tableros y carpetas.
 
-Los videos no entran (pesan GB y ya están en «3 Editados»): se copian los JSON del almacén de Reloop, todo menos
+Los videos no entran (pesan GB y ya están en «3 Edited»): se copian los JSON del almacén de Reloop, todo menos
 los archivos de video, cámara, audio y miniaturas (claves v/, c/, a/ y t/) y los videos de las historias
 (stories/videos/); las fotos de las historias sí entran. Pesan poco: se guardan las últimas 30.
 

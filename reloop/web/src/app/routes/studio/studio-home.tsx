@@ -323,7 +323,7 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
         ) : null}
       </div>
       <p className="mx-0.5 mt-3.5 text-[13px] leading-normal text-muted-foreground">
-        Fondos: Claude usa cuadros de tu video o las fotos que pongas en tu carpeta Editar con IA › 1 Referencias ›
+        Fondos: Claude usa cuadros de tu video o las fotos que pongas en tu carpeta Editar con IA › 1 References ›
         Fondos.
       </p>
 

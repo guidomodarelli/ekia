@@ -57,7 +57,7 @@
   python reloop.py backup create
   python reloop.py backup restore <copia> [--key m/abc1234567.json ...]
       Copias de seguridad de comentarios, estados, guiones, tableros y carpetas (no de los videos: esos están en
-      «3 Editados»). Se hace una sola cada día, al prender Reloop, y se guardan las últimas 30 en reloop/backups.
+      «3 Edited»). Se hace una sola cada día, al prender Reloop, y se guardan las últimas 30 en reloop/backups.
       «restore» repone una copia entera o solo esas claves: antes copia lo de ahora y apaga Reloop un momento.
   python reloop.py sandbox start [--with-my-data] | build | deploy [--dry-run] [--yes] | stop | status
       Copia de prueba de Reloop en otra carpeta y otro puerto, para probar cambios sin colgar Reloop real.

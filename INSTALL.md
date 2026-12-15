@@ -44,7 +44,7 @@ Si se corta (internet, Ctrl+C), corré el mismo comando: sigue desde el paso que
 | uv, Python y sus paquetes, Node, Bun, ffmpeg y ffprobe | `uv/`, `python/`, `node/`, `bun/` y `bin/`, dentro del kit. uv guarda el Python base en `~/.local/share/uv` |
 | El modelo de transcripción | `model/`, dentro del kit |
 | Las dependencias de Reloop | `reloop/node_modules/` |
-| La carpeta de trabajo (repo `slate`), con `1 Referencias`, `2 Crudos` y `3 Editados` | `Editar con IA`, en tus documentos. Queda registrada en `.instalado`, dentro del kit |
+| La carpeta de trabajo (repo `slate`), con `1 References`, `2 Raw` y `3 Edited` | `Editar con IA`, en tus documentos. Queda registrada en `.instalado`, dentro del kit |
 | El modelo que limpia la voz al cortar | `~/.slate/models/` |
 | La fuente Arial Black, que usa el estilo `kinetic` | `~/.local/share/fonts/` |
 
@@ -53,7 +53,7 @@ Las versiones salen de `.python-version`, `reloop/package.json` y `tools/require
 ## Lo que tenés que hacer vos
 
 - **Copiar las skills del kit** (`editar-reels`, `feedback-reloop`, `ayuda` y las demás que nombra el instalador). No están en ningún repo: copiá sus carpetas desde `~/.claude/skills` de la compu donde ya usás el kit a la misma carpeta de esta. Después, desde la carpeta de trabajo, corré `~/ekia/python/bin/python skill-rules/link_skill_rules.py` para conectarlas con sus reglas.
-- **Traer tus videos y los datos de Reloop**, si los querés acá: `2 Crudos`, `3 Editados` y `reloop/data` no van a git.
+- **Traer tus videos y los datos de Reloop**, si los querés acá: `2 Raw`, `3 Edited` y `reloop/data` no van a git.
 - **Prender Claude atento**, si lo usás. El instalador no lo activa, porque abre Claude solo y gasta de tu plan: `~/ekia/python/bin/python ~/ekia/tools/watcher.py install --kit --folder "<carpeta de trabajo>"`.
 
 ## Si algo falla

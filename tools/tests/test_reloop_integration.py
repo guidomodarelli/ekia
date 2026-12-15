@@ -1130,8 +1130,8 @@ class ReloopPromisesTests(unittest.TestCase):
         ones wait for the person. A video without pauses says how to add them."""
         root = tempfile.mkdtemp(prefix="reloop-integration-pauses-")
         self.addCleanup(shutil.rmtree, root, ignore_errors=True)
-        raw = os.path.join(root, "2 Crudos", "IMG_5064.MOV")
-        project = os.path.join(root, "3 Editados", "skill")
+        raw = os.path.join(root, "2 Raw", "IMG_5064.MOV")
+        project = os.path.join(root, "3 Edited", "skill")
         os.makedirs(os.path.dirname(raw))
         os.makedirs(project)
         open(raw, "wb").close()
@@ -1146,10 +1146,10 @@ class ReloopPromisesTests(unittest.TestCase):
                     "signals": {}, "confidence": confidence, "confidence_reasons": [], "decided_by": "classifier",
                     "result_duration": 0.13, "shortened": True, "mark": None}
         with open(os.path.join(project, "IMG_5064_cut.pauses.json"), "w", encoding="utf-8") as handle:
-            json.dump({"schema": "slate.cut_pauses/1", "source": "../../2 Crudos/IMG_5064.MOV", "transcript": "IMG_5064.words.json",
+            json.dump({"schema": "slate.cut_pauses/1", "source": "../../2 Raw/IMG_5064.MOV", "transcript": "IMG_5064.words.json",
                        "pauses": [pause("pa11111111", 2.0), pause("pb22222222", 5.0, "low")]}, handle)
         with open(os.path.join(project, "reel_v1.cuts.json"), "w", encoding="utf-8") as handle:
-            json.dump({"fuente": "../../2 Crudos/IMG_5064.MOV", "segmentos": [[1.0, 8.0]]}, handle)
+            json.dump({"fuente": "../../2 Raw/IMG_5064.MOV", "segmentos": [[1.0, 8.0]]}, handle)
 
         vid = self.new_video_with_file("Reel con pausas")
         status, saved = self.server.request("PUT", f"/api/pauses/{vid}", pauses.build_upload(reel, [project]))
@@ -1170,7 +1170,7 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual(synced.returncode, 0, synced.stdout + synced.stderr)
         with open(os.path.join(project, "IMG_5064.pause_marks.json"), encoding="utf-8") as handle:
             marks_file = json.load(handle)
-        self.assertEqual((marks_file["schema"], marks_file["source"]), ("slate.pause_marks/1", "../../2 Crudos/IMG_5064.MOV"))
+        self.assertEqual((marks_file["schema"], marks_file["source"]), ("slate.pause_marks/1", "../../2 Raw/IMG_5064.MOV"))
         self.assertEqual(sorted((mark["id"], mark["author"], mark["decision"], mark["needs_review"]) for mark in marks_file["marks"]),
                          [("pa11111111", "guido", "keep", False), ("pb22222222", "claude", "shorten", True)],
                          "ERROR: el archivo de marcas no tiene lo que se marcó en Reloop. POR QUÉ: cut.py lee ese archivo "

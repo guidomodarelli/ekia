@@ -2,7 +2,7 @@
 
   python scale.py upload plan.json
       Revisa el plan y lo sube al tablero (con una miniatura de cada crudo). Se puede subir de nuevo cuando cambie.
-  python scale.py assemble plan.json <codigo> --output "3 Editados/<proyecto>"
+  python scale.py assemble plan.json <codigo> --output "3 Edited/<proyecto>"
       Corta las piezas de ese video en el orden de su receta y deja <codigo>_base.mp4, sin textos: el crudo no se toca.
       Con --winner H2 reemplaza la pieza GANADOR de la receta por ese hook.
   python scale.py delete <id>
@@ -65,7 +65,7 @@ plan.json:
   "resumen": "De 2 crudos salen 12 videos.",
   "carpeta": "Mi tienda",                  # carpeta de Reloop donde van los videos (se crea si no existe)
   "grupos": [{"id": "frio", "nombre": "Público nuevo", "largo": "Videos para público nuevo", "como": "cómo se arman", "donde": "dónde se usan"}],
-  "fuentes": [{"id": "a", "nombre": "Producto A", "archivo": "2 Crudos/producto_a.mp4",
+  "fuentes": [{"id": "a", "nombre": "Producto A", "archivo": "2 Raw/producto_a.mp4",
                "partes": [{"id": "H1", "tipo": "hook", "t": [0.0, 3.8], "texto": "lo que dice", "nota": "opcional"},
                           {"id": "C1", "tipo": "cuerpo", "t": [3.8, 12.0], "texto": "…"},
                           {"id": "O1", "tipo": "oferta", "t": [12.0, 16.5], "texto": "…"},
@@ -622,10 +622,10 @@ def _work_folder():
 
 
 def _output_folder(E, tid):
-    """Where the helper's videos go: in your folder, in 3 Editados/<board name>."""
+    """Where the helper's videos go: in your folder, in 3 Edited/<board name>."""
     if os.environ.get("EIA_ESCALA_SALIDA"):   # the kit's full test uses its own folder
         return os.environ["EIA_ESCALA_SALIDA"]
-    return os.path.join(_work_folder(), "3 Editados", E.get("nombre") or tid)
+    return os.path.join(_work_folder(), "3 Edited", E.get("nombre") or tid)
 
 
 def _file_stem(t):

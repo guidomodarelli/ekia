@@ -58,7 +58,7 @@ MODEL_SAMPLE_WORD = "país"
 MODEL_FILES = ("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt", MODEL_SAMPLE)
 REQUIREMENT_FILES = ("tools/requirements.txt", "tools/tests/requirements.txt", "brand/requirements.txt")
 WORK_FOLDER_NAME = "Editar con IA"
-WORK_SUBFOLDERS = ("1 Referencias", "2 Crudos", "3 Editados")
+WORK_SUBFOLDERS = ("1 References", "2 Raw", "3 Edited")
 HOOKS_FOLDER = "githooks"
 STAGING_FOLDER = ".install"   # inside the kit, so moving what is ready into place is a rename; removed when it all went well
 

@@ -36,13 +36,14 @@ def verifier(folder, source):
 
 @pytest.mark.parametrize("signal", ["reel", "project.txt", "proyecto.txt", "layout"])
 def test_failed_check_blocks_before_server_contact(editing_folder, signal):
-    video = editing_folder / "3 Editados/reel.mp4"
-    video.parent.mkdir()
+    project = editing_folder / "3 Edited/Proyecto"
+    video = project / "v1/reel_v1.mp4"
+    video.parent.mkdir(parents=True)
     video.touch()
     if signal == "layout":
         video.with_suffix(".layout.json").touch()
     elif signal != "reel":
-        (video.parent / signal).write_text("estilo: kinetic\n", encoding="utf-8")
+        (project / signal).write_text("estilo: kinetic\n", encoding="utf-8")
     verifier(editing_folder, "import sys\nsys.exit('Falta el gráfico')\n")
     with pytest.raises(SystemExit, match="Falta el gráfico"):
         upload(video, skill="reel" if signal == "reel" else "")

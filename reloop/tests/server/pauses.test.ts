@@ -51,7 +51,7 @@ const pause = (id: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-const MARKS_FILE = "C:/Editar con IA/3 Editados/skill/IMG_5064.pause_marks.json";
+const MARKS_FILE = "C:/Editar con IA/3 Edited/skill/IMG_5064.pause_marks.json";
 
 const upload = (marks: Mark[] = []) => ({
   person: "guido",
@@ -59,8 +59,8 @@ const upload = (marks: Mark[] = []) => ({
     {
       raw: "IMG_5064.MOV",
       marksFile: MARKS_FILE,
-      marksSource: "../../2 Crudos/skill/IMG_5064.MOV",
-      pausesFiles: ["C:/Editar con IA/3 Editados/skill/IMG_5064_cut.pauses.json"],
+      marksSource: "../../2 Raw/skill/IMG_5064.MOV",
+      pausesFiles: ["C:/Editar con IA/3 Edited/skill/IMG_5064_cut.pauses.json"],
       pauses: [pause("p8e9e40e389"), pause("p1454050aa1", { confidence: "low", kind: "action" })],
       marks,
     },

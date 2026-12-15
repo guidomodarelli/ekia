@@ -9,7 +9,7 @@ import subprocess
 import ff
 from .profile_data import local_path
 
-EDITED_FOLDER = "3 Editados"
+EDITED_FOLDER = "3 Edited"
 WORK_SUFFIX = ".work"
 VIDEO_SUFFIX = ".mp4"
 REPORT_SUFFIX = ".director.json"
@@ -20,11 +20,10 @@ RENDER_SIDECARS = (WORDS_SUFFIX, CUTS_SUFFIX, EDITORIAL_SUFFIX, ".layout.json", 
 ALL_OUTPUTS = (VIDEO_SUFFIX, REPORT_SUFFIX, *RENDER_SIDECARS)
 PROJECT_FILES = ("project.txt", "proyecto.txt")
 PROJECT_SEARCH_LEVELS = 3
-# One folder per version: 3 Editados/<project>/v<N>/reel_v<N>.mp4 with every companion file inside. The same names are
-# the contract of Slate's verification/reel_contracts.py (VERSION_FOLDER_PATTERN, LEGACY_VERSION_FILE_PATTERN): this
+# One folder per version: 3 Edited/<project>/v<N>/reel_v<N>.mp4 with every companion file inside. The same names are
+# the contract of Slate's verification/reel_contracts.py (VERSION_FOLDER_PATTERN): this
 # module cannot import it because the engine is only bound after the version is reserved.
 VERSION_FOLDER_PATTERN = re.compile(r"v(\d+)[a-z]*")
-LEGACY_VERSION_FILE_PATTERN = re.compile(r"reel_v(\d+)[a-z]*\.")
 
 
 def orientation(source):
@@ -75,13 +74,11 @@ class Project:
 
 
 def next_version_number(folder):
-    """The next free version of a project folder: one more than the highest taken by a version folder (v12, v10b) or by
-    a legacy flat file (reel_v12.mp4, reel_v12.work), so the numbering continues across both layouts."""
+    """The next free version of a project folder: one more than the highest version folder (v12, v10b)."""
     taken = [0]
     if folder.is_dir():
         for entry in folder.iterdir():
             match = VERSION_FOLDER_PATTERN.fullmatch(entry.name) if entry.is_dir() else None
-            match = match or LEGACY_VERSION_FILE_PATTERN.match(entry.name)
             if match:
                 taken.append(int(match.group(1)))
     return max(taken) + 1
@@ -118,7 +115,7 @@ def reserve(workspace, source, output=None):
 
 
 def _project_file(folder):
-    """The project.txt (or proyecto.txt) in the version folder or in the ones above it, never above «3 Editados»."""
+    """The project.txt (or proyecto.txt) in the version folder or in the ones above it, never above «3 Edited»."""
     for _ in range(PROJECT_SEARCH_LEVELS):
         if folder.name == EDITED_FOLDER:
             break
