@@ -115,9 +115,10 @@ def reserve(workspace, source, output=None):
 
 
 def _project_file(folder):
-    """The project.txt (or proyecto.txt) in the version folder or in the ones above it, never above «3 Edited»."""
-    for _ in range(PROJECT_SEARCH_LEVELS):
-        if folder.name == EDITED_FOLDER:
+    """The project.txt (or proyecto.txt) in the version folder or in the ones above it, never above «3 Edited». A video
+    saved straight in «3 Edited» still reads the file next to it."""
+    for level in range(PROJECT_SEARCH_LEVELS):
+        if level and folder.name == EDITED_FOLDER:
             break
         for name in PROJECT_FILES:
             path = local_path(folder, name)

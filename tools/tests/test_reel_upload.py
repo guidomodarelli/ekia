@@ -49,6 +49,18 @@ def test_failed_check_blocks_before_server_contact(editing_folder, signal):
         upload(video, skill="reel" if signal == "reel" else "")
 
 
+@pytest.mark.parametrize("name", ["project.txt", "proyecto.txt"])
+def test_a_video_straight_in_the_edited_folder_reads_the_project_file_next_to_it(editing_folder, name):
+    edited = editing_folder / "3 Edited"
+    edited.mkdir()
+    video = edited / "reel_v1.mp4"
+    video.touch()
+    (edited / name).write_text("estilo: kinetic\n", encoding="utf-8")
+    verifier(editing_folder, "import sys\nsys.exit('Falta el gráfico')\n")
+    with pytest.raises(SystemExit, match="Falta el gráfico"):
+        upload(video, skill="")
+
+
 def test_passes_custom_transcript_and_keeps_stdout_for_json(editing_folder, capsys, monkeypatch):
     video = editing_folder / "reel.mp4"
     video.touch()
