@@ -37,7 +37,7 @@ También podés ejecutar la edición local desde la carpeta de trabajo. En Linux
 ~/ekia/python/bin/python ~/ekia/tools/auto_edit.py "2 Crudos/toma.mp4"
 ```
 
-El MP4 y su informe quedan en `3 Editados/toma/` en una versión nueva. La primera ejecución descarga el [modelo local](tools/director/runtime.md). El comando funciona sin elegir un perfil y mantiene separados los recursos de cada persona. La [guía de edición autónoma](tools/director/usage.md) explica el uso en Windows, cómo sumar clips y fotos propios y cómo retomar un borrador. Llevar la versión a Reloop para revisión es un paso aparte.
+El MP4 y todo lo que lo acompaña quedan en `3 Editados/toma/vN/`, una carpeta por versión. La primera ejecución descarga el [modelo local](tools/director/runtime.md). El comando funciona sin elegir un perfil y mantiene separados los recursos de cada persona. La [guía de edición autónoma](tools/director/usage.md) explica el uso en Windows, cómo sumar clips y fotos propios y cómo retomar un borrador. Llevar la versión a Reloop para revisión es un paso aparte.
 
 ## 🗂️ Qué hay adentro
 

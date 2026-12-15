@@ -20,7 +20,7 @@ python/Scripts/python.exe tools/auto_edit.py "crudo.mp4"
 
 El comando comprueba la imagen, detecta la orientación, elige tomas, transcribe y ajusta los cortes. Después [observa el material](perception.md), elige [el gancho y los apoyos](direction.md), prepara el sonido y ejecuta el motor. Conserva la imagen si en un clip falta la voz. El perfil se toma del proyecto de destino o del pedido. Sin una identidad conocida se usa el estilo base sin recursos de otra persona.
 
-La salida habitual es `3 Editados/<nombre de la primera toma>/reel_v1.mp4`. Si el nombre está ocupado, reserva la siguiente versión libre. Cada trabajo conserva una carpeta privada como `reel_v1.work/`. Políticas y recursos disponibles dependen del [perfil y el estilo](profiles.md).
+La salida habitual es `3 Editados/<nombre de la primera toma>/v1/reel_v1.mp4`: cada versión tiene su carpeta (`v1/`, `v2/`…) con el video, sus informes, la revisión y la carpeta privada `reel_v1.work/`. La siguiente versión libre continúa la numeración, también si el proyecto tiene archivos sueltos de antes (`reel_v7.mp4`). Los cortes y las transcripciones de los crudos van aparte, en `cortes/`. Políticas y recursos disponibles dependen del [perfil y el estilo](profiles.md).
 
 | Opción | Cuándo usarla |
 |---|---|

@@ -34,8 +34,8 @@ def _prepare(options, console):
         console.status("warn", warning)
     metadata = f"para: {profile or ''}\nestilo: {context['style']}\n"
     (project.work / "project.txt").write_text(metadata, encoding="utf-8")
-    if not options.output and not any((project.output.parent / name).exists() for name in ("project.txt", "proyecto.txt")):
-        with (project.output.parent / "project.txt").open("x", encoding="utf-8") as record:
+    if not options.output and not any((project.root / name).exists() for name in ("project.txt", "proyecto.txt")):
+        with (project.root / "project.txt").open("x", encoding="utf-8") as record:
             record.write(metadata)
     return project, context, selected
 

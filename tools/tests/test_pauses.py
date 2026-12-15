@@ -101,6 +101,22 @@ class BuildUploadTests(ProjectFolder):
         upload = pauses.build_upload(self.reel, [self.project])
         self.assertEqual([source["raw"] for source in upload["sources"]], ["IMG_5064.MOV"])
 
+    def test_a_project_with_a_cuts_folder_finds_its_pauses_and_its_person(self):
+        """One folder per version (15/12/2026): the cut, its pauses and the marks live in <project>/cortes."""
+        cuts_folder = os.path.join(self.project, "cortes")
+        os.makedirs(cuts_folder)
+        os.replace(self.pauses_file, os.path.join(cuts_folder, "IMG_5064_cut.pauses.json"))
+        with open(os.path.join(self.project, "project.txt"), "w", encoding="utf-8") as handle:
+            handle.write("para: guido\n")
+        write_json(os.path.join(cuts_folder, "IMG_5064_cut.pauses.json"),
+                   {"schema": "slate.cut_pauses/1", "source": "../../../2 Crudos/skill/IMG_5064.MOV",
+                    "pauses": [pause("p8e9e40e389", 4.17, 4.5)]})
+        self.cuts({"fuente": "../../2 Crudos/skill/IMG_5064.MOV", "segmentos": [[0, 40]]})
+        upload = pauses.build_upload(self.reel, [self.project])
+        self.assertEqual(upload["person"], "guido")
+        self.assertEqual([source["raw"] for source in upload["sources"]], ["IMG_5064.MOV"])
+        self.assertEqual(os.path.dirname(upload["sources"][0]["marksFile"]), cuts_folder)
+
     def test_it_fails_saying_what_to_do_when_there_are_no_pauses_or_they_are_broken(self):
         empty = tempfile.mkdtemp(prefix="pauses-empty-")
         self.addCleanup(shutil.rmtree, empty, ignore_errors=True)
