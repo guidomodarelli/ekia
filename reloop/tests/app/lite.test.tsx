@@ -208,6 +208,115 @@ describe("Reloop Lite", () => {
     await reloop.stop();
   });
 
+  it("saves, reopens and edits an outcome without losing tiny metrics or retention points", async () => {
+    const path = `/api/outcomes/${REEL}`;
+    const history: { revision: number; savedAt: string; values: unknown }[] = [];
+    routes["GET " + path] = () => ({ status: 200, body: { history, comparable: [] } });
+    routes["PUT " + path] = (request) => {
+      const sent = request.json as { revision: number; values: unknown };
+      const entry = { revision: sent.revision + 1, savedAt: "2026-12-10T12:00:00Z", values: sent.values };
+      history.unshift(entry);
+      return { status: 200, body: entry };
+    };
+    mountAt(`/lite/v/${REEL}`, reloop.baseUrl);
+    const trigger = await screen.findByRole("button", { name: /Resultados/ });
+    const open = async () => {
+      fireEvent.click(trigger);
+      return within(await screen.findByRole("dialog", { name: "Resultados" }));
+    };
+    const dialog = await open();
+    await dialog.findByLabelText("Campaña");
+    const metric = "CTR (%)";
+    const curve = "Retención por segundo (%)";
+    for (const [name, value] of Object.entries({
+      Campaña: "A",
+      Audiencia: "Nuevos",
+      Desde: "2026-12-01",
+      Hasta: "2026-12-02",
+      [metric]: "0.0000001",
+      [curve]: "0,0000001; -; 0",
+    })) {
+      fireEvent.input(dialog.getByLabelText(name), { target: { value } });
+    }
+    const submit = { name: "Guardar resultados" };
+    for (const invalid of ["NaN", "Infinity", "1.000,5", "1e-7"]) {
+      fireEvent.input(dialog.getByLabelText(metric), { target: { value: invalid } });
+      fireEvent.click(dialog.getByRole("button", submit));
+      expect(dialog.getByRole("alert").textContent).toContain("Revisá CTR");
+    }
+    fireEvent.input(dialog.getByLabelText(metric), { target: { value: "0.0000001" } });
+    fireEvent.click(dialog.getByRole("button", submit));
+    await dialog.findByText("Resultados guardados.");
+    expect(dialog.getAllByText("0,0000001")).toHaveLength(2);
+    fireEvent.click(dialog.getByRole("button", { name: "Cerrar" }));
+    const reopened = await open();
+    fireEvent.click(await reopened.findByRole("button", { name: "Editar última medición" }));
+    fireEvent.input(reopened.getByLabelText("Compartidos"), { target: { value: "4" } });
+    fireEvent.click(reopened.getByRole("button", submit));
+    const repair =
+      "ERROR: se perdió precisión al editar. POR QUÉ: una cifra exponencial puede impedir el segundo guardado. CÓMO: revisá el formato de los valores en outcome-form.tsx.";
+    await waitFor(() => expect(history).toHaveLength(2));
+    expect.soft(history[0], repair).toMatchObject({
+      revision: 2,
+      values: { ctr: 1e-7, retentionBySecond: [1e-7, null, 0], shares: 4 },
+    });
+  });
+
+  it("keeps the outcome draft after a failed save, including zero and missing seconds", async () => {
+    const path = `/api/outcomes/${REEL}`;
+    routes["GET " + path] = { status: 200, body: { history: [], comparable: [] } };
+    routes["PUT " + path] = { status: 409, body: { error: "Hay otra revisión" } };
+    mountAt(`/lite/v/${REEL}`, reloop.baseUrl);
+    fireEvent.click(await screen.findByRole("button", { name: /Resultados/ }));
+    const panel = await screen.findByRole("dialog", { name: "Resultados" });
+    expect
+      .soft(
+        panel.getAttribute("data-side"),
+        "ERROR: panel incorrecto. POR QUÉ: Lite debe abrir una hoja inferior. CÓMO: revisá outcome-dialog.tsx.",
+      )
+      .toBe("bottom");
+    const dialog = within(panel);
+    await dialog.findByLabelText("Campaña");
+    for (const [name, value] of Object.entries({
+      Campaña: "A",
+      Audiencia: "Nuevos",
+      Desde: "2026-12-01",
+      Hasta: "2026-12-02",
+      Compartidos: "0",
+      "Retención por segundo (%)": "89,5; -; 0",
+    })) {
+      fireEvent.input(dialog.getByLabelText(name), { target: { value } });
+    }
+    for (const name of ["Cancelar", "Guardar resultados"]) {
+      expect
+        .soft(
+          dialog.getByRole("button", { name }).querySelector('svg[aria-hidden="true"]'),
+          "ERROR: falta un ícono. POR QUÉ: la acción debe distinguirse sin leer. CÓMO: revisá outcome-form.tsx.",
+        )
+        .toBeTruthy();
+    }
+    const latest = {
+      revision: 1,
+      savedAt: "2026-12-10T12:00:00Z",
+      values: { campaign: "B", audience: "Nuevos", from: "2026-12-01", to: "2026-12-02", shares: 3 },
+    };
+    routes["GET " + path] = { status: 200, body: { history: [latest], comparable: [] } };
+    fireEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
+    expect(await dialog.findByText(/Hay otra revisión/)).toBeTruthy();
+    const resolve = await dialog.findByRole("button", { name: "Usar mi versión" });
+    expect(
+      resolve.querySelector('svg[aria-hidden="true"]'),
+      "ERROR: falta un ícono. POR QUÉ: debe distinguirse la resolución del conflicto. CÓMO: revisá outcome-dialog.tsx.",
+    ).toBeTruthy();
+    expect(dialog.getByRole("button", { name: "Guardar resultados" }).hasAttribute("disabled")).toBe(true);
+    fireEvent.click(resolve);
+    expect((dialog.getByLabelText("Campaña") as HTMLInputElement).value).toBe("A");
+    expect(lastBodyOf(reloop, "PUT", path)).toMatchObject({
+      revision: 0,
+      values: { shares: 0, retentionBySecond: [89.5, null, 0] },
+    });
+  });
+
   it("lists the videos to review with each filter's count, and the two tabs", async () => {
     mountAt("/lite", reloop.baseUrl);
 

@@ -4,6 +4,7 @@
 import type { R2Bucket } from "@cloudflare/workers-types/index.ts";
 import type { Bindings } from "../env.ts";
 import { ApiFailure } from "../http.ts";
+import { outcomesKey } from "./outcomes.ts";
 import { pausesKey } from "./pauses.ts";
 
 /** A drawing on the video frame; coordinates relative (0-1) to the frame. */
@@ -338,7 +339,15 @@ export const TRASH_DAYS = 30;
 
 /** Deletes a video for good: its files, its meta, its thumbnail and its pauses. */
 export async function deleteForever(env: Bindings, vid: string): Promise<void> {
-  await env.VIDEOS.delete([`v/${vid}`, `c/${vid}`, `a/${vid}`, metaKey(vid), `t/${vid}`, pausesKey(vid)]);
+  await env.VIDEOS.delete([
+    `v/${vid}`,
+    `c/${vid}`,
+    `a/${vid}`,
+    metaKey(vid),
+    `t/${vid}`,
+    pausesKey(vid),
+    outcomesKey(vid),
+  ]);
 }
 
 /** To the trash (or back, with `restore`). Returns the meta, or null if the video does not exist. */

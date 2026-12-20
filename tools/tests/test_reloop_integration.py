@@ -1203,6 +1203,42 @@ class ReloopPromisesTests(unittest.TestCase):
                 self.assertNotIn(leftover, text, f"ERROR: {where} todavía tiene {leftover}. POR QUÉ: las reacciones se "
                                                  "sacaron de Reloop. CÓMO: borralo de reloop/web/src/app/routes/video/.")
 
+    def test_zz_outcomes_compare_after_restoring_current_and_legacy_backups(self):
+        primary, peer = self.new_video("Primera"), self.new_video("Segunda")
+        values = {"campaign": "Ensayo", "audience": "Público nuevo", "from": "2026-11-01", "to": "2026-11-07",
+                  "shares": 0, "retentionBySecond": [88, None, 0]}
+        repair = ("ERROR: se perdió una comparación. POR QUÉ: al restaurar debe volver el índice de campaña. "
+                  "CÓMO: revisá tools/backup.py y reloop/web/src/server/storage/outcomes.ts.")
+        for vid in (primary, peer):
+            status, _ = self.server.request("PUT", f"/api/outcomes/{vid}", {"revision": 0, "values": values})
+            self.assertEqual(status, 200, repair)
+        folder, manifest = backup.create(self.server.data_folder, os.path.join(self.workspace, "backups"))
+        key = f"outcomes/{peer}.json"
+        entry = next(row for row in manifest["objects"] if row["key"] == key)
+        for legacy in (False, True):
+            if legacy:
+                entry.pop("customMetadata", None)
+                with open(os.path.join(folder, backup.MANIFEST_FILE), "w", encoding="utf8") as target:
+                    json.dump(manifest, target)
+            status, _ = self.server.request("PUT", f"/api/outcomes/{peer}",
+                                            {"revision": 1, "values": {**values, "campaign": "Otra"}})
+            self.assertEqual(status, 200, repair)
+            self.server.stop()
+            try:
+                restored = backup.restore(folder, [key], reloop_dir=self.server.folder, data_dir=self.server.data_folder)
+                self.assertEqual(restored, [key], repair)
+                if not legacy:
+                    _, after = backup.create(self.server.data_folder, os.path.join(self.workspace, "backups"))
+                    item = next(row for row in after["objects"] if row["key"] == key)
+                    self.assertTrue(item.get("customMetadata", {}).get("cohort"), repair)
+                    self.assertEqual(item["customMetadata"], entry["customMetadata"], repair)
+            finally:
+                self.server.start()
+            status, report = self.server.request("GET", f"/api/outcomes/{primary}")
+            self.assertEqual(status, 200, repair)
+            self.assertEqual([row["vid"] for row in report["comparable"]], [peer], repair)
+            self.assertEqual(report["comparable"][0]["values"], values, repair)
+
     def test_zz_a_backup_brings_back_a_deleted_comment(self):
         """README: «Copia de seguridad diaria» and restoring. Runs last: it stops and starts the test Reloop."""
         vid = self.new_video("Para el respaldo")
@@ -1529,6 +1565,27 @@ class ReloopPhoneDoorTests(unittest.TestCase):
         answer = (response.status, {k.lower(): v for k, v in response.getheaders()}, response.read().decode("utf-8", "replace"))
         connection.close()
         return answer
+
+    def test_outcomes_survive_phone_and_computer_edits(self):
+        _, headers, _ = self.through_door("POST", "/phone", {"code": self.gate.conf["code"]})
+        cookie = headers["set-cookie"].split(";", 1)[0]
+        _, video = self.server.request("POST", "/api/upload/start", {"title": "Ensayo", "type": "video/mp4"})
+        path = f"/api/outcomes/{video['vid']}"
+        values = {"campaign": "Ensayo", "audience": "Público nuevo", "from": "2026-11-01", "to": "2026-11-07",
+                  "shares": 0, "retentionBySecond": [88, None, 0]}
+        repair = ("ERROR: resultados inconsistentes. POR QUÉ: una revisión puede perderse entre compu y celu. "
+                  "CÓMO: revisá reloop/web/src/server/routes/outcomes.ts y la puerta en tools/phone.py.")
+        status, _, response = self.through_door("PUT", path, {"revision": 0, "values": values}, cookie=cookie)
+        self.assertEqual((status, json.loads(response).get("revision")), (200, 1), repair)
+        status, report = self.server.request("GET", path)
+        self.assertEqual((status, report["history"][0]["values"]), (200, values), repair)
+        changed = {**values, "shares": 11}
+        status, _ = self.server.request("PUT", path, {"revision": 1, "values": changed})
+        self.assertEqual(status, 200, repair)
+        status, _, _ = self.through_door("PUT", path, {"revision": 1, "values": values}, cookie=cookie)
+        self.assertEqual(status, 409, repair)
+        _, _, response = self.through_door("GET", path, cookie=cookie)
+        self.assertEqual([row["values"] for row in json.loads(response)["history"]], [changed, values], repair)
 
     def test_the_phone_enters_with_the_code_and_lands_on_lite_in_the_app(self):
         status, headers, _ = self.through_door("GET", "/lite")
