@@ -1,11 +1,11 @@
+import { outcomeDecimal } from "./outcome-number.ts";
 import { RetentionCurve } from "./retention-curve.tsx";
 import { useState } from "react";
 import { SelectField } from "../../../ui/fields.tsx";
 import { metrics, metricNames, type Outcome, type Results, type Revision } from "../../../comun/outcomes.ts";
 
 const dateLabel = (day: string) => day.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1");
-const format = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 6 });
-const show = (value: number | null | undefined) => (value == null ? "—" : format.format(value));
+const show = (value: number | null | undefined) => (value == null ? "—" : outcomeDecimal(value, "display"));
 
 function measurement(values: Outcome, key: keyof typeof metrics) {
   const text = show(values[key]);

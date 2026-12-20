@@ -1,5 +1,5 @@
 type Series = (number | null)[];
-const percentage = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 6 });
+const percentage = new Intl.NumberFormat("es-AR", { maximumSignificantDigits: 6 });
 
 /** Every missing second starts a fresh path. Never rank drops across gaps. */
 function trace(points: Series, length: number) {

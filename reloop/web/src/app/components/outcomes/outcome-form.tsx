@@ -1,3 +1,4 @@
+import { outcomeDecimal } from "./outcome-number.ts";
 import { Save, X } from "lucide-react";
 import { useState } from "react";
 import { AutoGrowTextarea, TextInput } from "../../../ui/fields.tsx";
@@ -106,7 +107,7 @@ export function OutcomeForm({
               <TextInput
                 name={key}
                 inputMode={key === "shares" ? "numeric" : "decimal"}
-                defaultValue={initial?.[key]}
+                defaultValue={initial?.[key] === undefined ? undefined : outcomeDecimal(initial[key])}
               />
             </label>
           ))}
@@ -123,7 +124,9 @@ export function OutcomeForm({
               aria-describedby="curve-hint"
               className="min-h-16"
               placeholder="93; 84,5; -; 63"
-              defaultValue={initial?.retentionBySecond?.map((point) => point ?? "-").join("; ")}
+              defaultValue={initial?.retentionBySecond
+                ?.map((point) => (point === null ? "-" : outcomeDecimal(point)))
+                .join("; ")}
             />
           </label>
           <p id="curve-hint" className="mt-1 text-xs text-muted-foreground">
