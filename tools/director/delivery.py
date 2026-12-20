@@ -84,6 +84,9 @@ def prepare_job(draft, folder, music, progress=None):
         "input": str(draft.video), "words": str(captions), "format": draft.orientation,
         "hook": draft.direction["hook"], "editorial": draft.editorial(), "b_roll": shots, "inserts": inserts,
     }
+    brief = draft.context["preferences"].get("brief") or ""
+    if draft.context["engine"] == KINETIC and brief.lstrip().casefold().startswith("[cristal]"):
+        job["premium"] = True
     if music["path"]:
         job["music"] = str(music["path"])
         job["music_level_db"] = draft.context["preferences"].get("music_level_db", MUSIC_REFERENCE_DB)

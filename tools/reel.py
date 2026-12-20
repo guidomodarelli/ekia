@@ -193,6 +193,6 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     try:
         main(sys.argv[1])
-    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+    except (ValueError, OSError, RuntimeError, subprocess.CalledProcessError) as error:
         Console().summary("error", f"No se completó la edición de {sys.argv[1]} · {error}")
         sys.exit(1)

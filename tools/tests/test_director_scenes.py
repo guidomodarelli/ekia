@@ -113,3 +113,13 @@ def test_project_illustration_takes_priority_over_a_clock_template(tmp_path):
     entries = materialize([insert("clock")], {"clock": str(image)}, tmp_path / "prueba")
     assert entries[0]["path"] == str(image) and not (tmp_path / "prueba").exists(), (
         f"ERROR: el 3D sustituyó el reloj del proyecto. POR QUÉ: la persona eligió su imagen. {REPAIR}")
+
+
+def test_disabled_hyperframes_excludes_3d_and_explains_explicit_request(tmp_path, monkeypatch):
+    from director.scenes import available
+
+    monkeypatch.setenv("EKIA_HYPERFRAMES", "off")
+    assert not available(), (
+        f"ERROR: el sondeo ofreció 3D sin HyperFrames. POR QUÉ: se abriría un navegador al editar. {REPAIR}")
+    with pytest.raises(RuntimeError, match="HyperFrames"):
+        materialize([insert("clock", end=.04)], {}, tmp_path)

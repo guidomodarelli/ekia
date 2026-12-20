@@ -2,6 +2,12 @@
 
 El recorrido de [reel.py](../reel.py) recibe una toma o montaje terminado y la transcripción de ese mismo corte. Convierte el [plan por frase](plan.md) en gestos de cámara, texto y dibujo sobre el video. [El informe](README.md) conserva tiempos, cajas y problemas de cada entrega. Las decisiones que siguen describen el estilo del render incluido en el kit. Los demás estilos pueden resolver el mismo propósito con otros recursos.
 
+## Capas animadas
+
+Con [HyperFrames](../hyperframes/README.md) disponible, GSAP anima gancho, subtítulos y gráficos en una misma línea de tiempo. Los subtítulos sin caja usan SVG con la fuente local y la línea de base que midió Pillow. El gancho, los textos con caja y los íconos conservan su dibujo original. Python sigue a cargo del encuadre, las zonas seguras, el subrayado ligado a la palabra y la mezcla de píxeles. El informe guarda el motor en `overlay_engine`.
+
+Para editar sin navegador usá `EKIA_HYPERFRAMES=off` y `--graphics 2d` con el director. El render base vuelve a Pillow. Un fallo durante la animación detiene la entrega para evitar cambios inadvertidos de estilo.
+
 ## Qué se ve y por qué
 
 - **Abrir y ceder el plano.** El gancho entra por escala y opacidad, y se retira al primer cierre de oración o a los cuatro segundos, lo que ocurra primero. Sin voz ni transcripción se mantiene como título durante la pieza. Para una entrada sin pista de audio alcanza con indicar `hook`. Si la pista contiene música sin palabras, pasá un archivo `words` con `[]`.

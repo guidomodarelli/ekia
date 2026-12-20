@@ -16,9 +16,9 @@ La geometría, los materiales, las luces, las sombras y el movimiento están def
 
 ## Preparación
 
-La primera edición en 3D necesita las dependencias de Reloop y un navegador local. En `reloop/`, con el Node y el Bun del kit primeros en el PATH, ejecutá `bun install --frozen-lockfile` si faltan los paquetes. Para preparar Chromium ejecutá `bunx playwright-core install chromium`. Sin el Chromium de Playwright se intenta usar Chrome en Linux y macOS o Edge en Windows.
+La edición en 3D usa [HyperFrames y Chromium](../hyperframes/README.md), además de Three.js en las dependencias de Reloop. [Bun](https://bun.sh/docs/bundler) empaqueta la escena local y [GSAP](scenes/render.cjs) controla cada cuadro de la animación. El recorrido conserva la posición de la cámara entre estados consecutivos. FFmpeg codifica cada tramo en su propio MP4.
 
-[Bun](https://bun.sh/docs/bundler) empaqueta la escena para ese trabajo. Node abre una única instancia aislada de [Chromium con Playwright](https://playwright.dev/docs/browsers), con la página sin red y WebGL por software. La sesión personal del navegador y el servidor de Reloop quedan fuera de la edición. Los apoyos de archivo funcionan también sin esas dependencias.
+Con `EKIA_HYPERFRAMES=off` o si faltan dependencias en modo automático, el director deja de ofrecer plantillas 3D. Podés seguir editando con Pillow y los archivos autorizados en 2D sin navegador. Si pedís una plantilla 3D explícita, el render explica qué falta para activarla.
 
 ## Disponibilidad
 
@@ -36,7 +36,7 @@ La cámara del video usa el multiplicador `editorial.zoom`, mayor que cero y has
 
 Los dos motores comparten el color de fondo `MATTE` de [b_roll.py](../editorial/b_roll.py). En las plantillas 3D el degradado y el material que recibe la [sombra proyectada](https://threejs.org/docs/pages/ShadowMaterial.html) terminan en ese mismo tono. Así la sombra conserva su forma bajo el objeto y se funde con el fondo sin delatar el borde del clip.
 
-En [la codificación](scenes/render.cjs), el [escalador de FFmpeg](https://ffmpeg.org/ffmpeg-scaler.html) convierte los cuadros JPEG a YUV 4:2:0 con matriz Rec.709 y rango limitado. Se usa redondeo preciso e interpolación completa de croma porque en las pruebas con el kit un tono neutro se desviaba al comprimir y volver a escalar. [`setparams`](https://ffmpeg.org/ffmpeg-filters.html#setparams) declara la matriz, las primarias y la transferencia del video SDR para que los lectores puedan identificarlo.
+En [la codificación](scenes.py), el [escalador de FFmpeg](https://ffmpeg.org/ffmpeg-scaler.html) convierte los cuadros PNG a YUV 4:2:0 con matriz Rec.709 y rango limitado. Se usa redondeo preciso e interpolación completa de croma porque en las pruebas con el kit un tono neutro se desviaba al comprimir y volver a escalar. [`setparams`](https://ffmpeg.org/ffmpeg-filters.html#setparams) declara la matriz, las primarias y la transferencia del video SDR para que los lectores puedan identificarlo.
 
 ## Verificación
 

@@ -1,12 +1,12 @@
 """Measure real WebGL renders when the kit's browser is installed."""
 import json
-from pathlib import Path
 import subprocess
 
 import numpy as np
 import pytest
 
 import ff
+import hyperframes
 from director.scenes import materialize
 from editorial.b_roll import MATTE, validate
 
@@ -15,11 +15,8 @@ REPAIR = "CÓMO: revisá la escena en tools/director/scenes.py y repetí pytest 
 
 @pytest.fixture(scope="module", autouse=True)
 def browser():
-    package = Path(__file__).resolve().parents[2] / "reloop"
-    command = [ff.node(), "-p", "require('playwright-core').chromium.executablePath()"]
-    installed = Path(subprocess.check_output(command, cwd=package, text=True).strip())
-    if not installed.exists():
-        pytest.skip("La prueba completa requiere Chromium. Desde reloop, corré bunx playwright-core install chromium.")
+    if not hyperframes.available():
+        pytest.skip("Las pruebas 3D requieren HyperFrames. Revisá tools/hyperframes/README.md.")
 
 
 def _frames(path):

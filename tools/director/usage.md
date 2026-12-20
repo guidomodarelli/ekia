@@ -80,3 +80,7 @@ La corrección se guarda para la persona y el estilo elegidos. La [guía de perf
 El archivo `.director.json` conserva las decisiones, los intentos, sus controles y los ajustes. Las palabras quedan en `.words.json` y las rutas de los cortes en `.cuts.json`. Los intentos y sus diagnósticos se guardan en la carpeta de trabajo. Cada corrección se vuelve a renderizar y revisar, hasta tres intentos en total. Si persiste un error se detiene la entrega. Los avisos quedan identificados para consulta.
 
 Los avances y diagnósticos van a stderr. El resultado de una ejecución correcta es JSON en stdout. El código de salida es 0 al completar, 1 si no se pudo procesar, 2 por uso incorrecto y 130 por cancelación con Ctrl+C. No hay preguntas interactivas.
+
+### Estilo kinético con acabado de cristal
+
+Para aplicar cristal, metal y brillo naranja a las palabras clave de una pieza, empezá el argumento `--brief` con `[cristal]` y elegí `--style kinetic`. Por ejemplo, `--style kinetic --brief "[cristal] Mostrá cómo cambia el tiempo de espera en cada paso"`. El marcador se aplica a la composición kinética con HyperFrames. La palabra «cristal» dentro de una frase no cambia el estilo. Para exigir el motor local, usá `EKIA_HYPERFRAMES=on`.

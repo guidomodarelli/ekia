@@ -24,7 +24,6 @@ const renderer = new THREE.WebGLRenderer({
   preserveDrawingBuffer: true,
 });
 renderer.setSize(768, 576);
-document.body.append(renderer.domElement);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -37,7 +36,7 @@ scene.environmentIntensity = 0.78;
 /**
  * Blends the studio light into the surrounding video rather than exposing the rectangular insert.
  * @param {number[]} matte - Compositor background in eight-bit RGB.
- * @returns {void}
+ * @returns {HTMLCanvasElement} Canvas mounted by the composition.
  */
 window.setBackdrop = (matte) => {
   const background = document.createElement("canvas");
@@ -53,6 +52,7 @@ window.setBackdrop = (matte) => {
   paint.fillRect(0, 0, 512, 512);
   scene.background = new THREE.CanvasTexture(background);
   scene.background.colorSpace = THREE.SRGBColorSpace;
+  return renderer.domElement;
 };
 
 const camera = new THREE.OrthographicCamera(-4.0, 4.0, 3, -3, 0.1, 50);
@@ -297,7 +297,7 @@ function showSuitcase(state, previous, phase, progress) {
  * Times a transition on the requested frame grid. A single frame shows the target.
  * The orbit continues across adjacent states even when the clip files are separate.
  * @param {object} sample - Two approved poses, frame index, shot length, run offset and frame rate.
- * @returns {string} A base64 JPEG for the local encoder.
+ * @returns {void}
  */
 window.renderAt = ({ state, previous, offset, index, frames, fps }) => {
   const phase =
@@ -340,5 +340,4 @@ window.renderAt = ({ state, previous, offset, index, frames, fps }) => {
   }
   camera.updateProjectionMatrix();
   renderer.render(scene, camera);
-  return renderer.domElement.toDataURL("image/jpeg", 0.94).split(",")[1];
 };
