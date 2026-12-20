@@ -110,7 +110,7 @@ def _select(model, clauses, catalog, visual, window, orientation, purpose, eligi
     role = (
         f"Edit a {orientation} video in the language of the transcript. "
         "Explain comparisons, steps and figures visually only when supported by the narration and catalog. "
-        "Never add numbers or imply an unspoken result. Select one shot for each numbered line. You must keep the "
+        "Prefer genuine, matching project footage for demonstrations and keep evidence visible. Never add numbers or imply an unspoken result. Select one shot for each numbered line. You must keep the "
         "speaker (camera) for personal, emotional or abstract lines. Use camera if unsure or if nothing in the "
         "approved library explains the precise meaning. Choose an insert when an object or physical process is "
         "described but absent from the recording. Track the SAME object across a multi-step metaphor, updating "

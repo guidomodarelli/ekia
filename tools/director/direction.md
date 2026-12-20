@@ -25,3 +25,29 @@ El [modelo local](runtime.md) recibe lotes de hasta 20 frases con su contexto an
 `direction.direct` devuelve `summary`, `hook`, `emotion`, `cues`, `inserts` y `decisions`. Cada apoyo indica `id`, `start`, `end` en segundos y `reason`. En las decisiones queda la relación entre la palabra y el acento, los veredictos de los apoyos y la revisión de los retornos. El motor puede comprobar con esos tiempos qué llegó a pantalla.
 
 Desde `tools/`, con el Python del kit, ejecutá `python -m pytest -n 0 tests/test_director_direction.py tests/test_editorial_plan.py tests/test_auto_edit_graphics.py tests/test_auto_edit_assets.py`. Las pruebas pasan respuestas fijas por la validación real del modelo, construyen el plan de render y comprueban que el borrador retome la secuencia elegida. Para cubrir un nuevo tipo de relato, revisá también un corte real con cuadros, voz y la biblioteca de esa persona. Comprobá gancho, orden de las acciones, momentos a cámara y cierre.
+
+## Revisión antes de grabar y antes de exportar
+
+El mismo análisis de redacción se aplica al guardar guiones y al corte. Se puede consultar en Python sin guardar ni abrir el editor, desde la carpeta de trabajo con `tools` en la ruta de importación.
+
+```python
+import preproduction
+
+document = {
+    "titulo": "Turnos",
+    "intencion": "vender",
+    "forma": "demo",
+    "pedido": {"tipo": "enlace"},
+    "audience": {"viewer": "Consultorios", "jargon": {"CRM": "agenda de clientes"}},
+    "gancho": "¿Perdés turnos por olvidos?",
+    "lineas": ["Mirá esta reserva.", "Ahorrás tiempo sin repetir los datos."],
+    "cierre": "Tocá el enlace para ver la demostración."
+}
+errors, warnings = preproduction.check_script(preproduction.simple_to_full(document))
+```
+
+También se puede indicar `profile` en lugar de `audience` para leer la ficha privada. La audiencia explícita del guion gana. Ninguno de estos dos campos locales se envía a Reloop. El guardado conserva el flujo habitual. El control evalúa cada gancho con el mismo cuerpo y estima los segundos con el ritmo de referencia. Para vender revisa si se habla a quien mira en los primeros tres segundos, el beneficio, la prueba, las cifras, las garantías y la acción. Una repetición o un término técnico pueden ser deliberados. Las señales son aproximaciones para revisar, no bloqueos ni medidas de interés.
+
+Al editar con audiencia y voz, el modelo local clasifica el papel de las frases en una muestra de hasta 40. Solo puede seleccionar funciones. Las citas y tiempos se extraen del material. Una cita identificada como ejemplo indica qué mirar, sin certificar la afirmación. El resto del corte sigue pasando por los controles de texto. Los avisos `story.*` indican el segundo real. Se conserva el análisis original en `narrative.json` dentro de la carpeta de trabajo y el final en `direction.narrative` del informe. Al cambiar el texto o el público en un borrador, se recalculan los avisos y se descartan las clasificaciones obsoletas. La revisión automática no reescribe el audio.
+
+Para comparar una variante, cambiá una sola decisión. Registrá qué se espera que cambie y medí retención, acción o ventas según el objetivo. No deduzcas un efecto causal de una diferencia observada.

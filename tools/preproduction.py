@@ -153,9 +153,13 @@ import argparse, hashlib, json, os, re, statistics, subprocess, sys, tempfile, t
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff, reloop
+from pathlib import Path
+from director.profile_data import identifier, local_path, read_record
+from editorial.narrative import review_script
 
 DATA_DIR = os.path.join(ff.KIT_DIR, "preproduction")
 STYLES_DIR = os.path.join(DATA_DIR, "styles")
+# Local script-only fields: profile selects preferences.audience, audience replaces it. See director/direction.md.
 AVERAGE_PACE = 2.7   # words per second of someone talking to camera, until the person's own pace is measured
 # What a video is for, how it is built and what the viewer is asked at the end (07/12/2026): the same lists the server
 # accepts (reloop/web/src/server/storage/script-intent.ts; a test compares them), value -> what the person reads.
@@ -348,8 +352,10 @@ def simple_to_full(g):
     Each line, hook and the final question may come as an object with its `tomas` (how to record it)."""
     if isinstance(g.get("gancho"), (str, dict)) and isinstance(g.get("lineas"), list):
         g = dict(g)
-        hook, hook_shots = text_and_shots(g.pop("gancho"), "dice")
-        g["ganchos"] = [with_shots({"placa": "", "dice": hook, "porque": "", "sugerido": True}, hook_shots)]
+        opening = g.pop("gancho")
+        hook, hook_shots = text_and_shots(opening, "dice")
+        card = str(opening.get("placa") or "") if isinstance(opening, dict) else ""
+        g["ganchos"] = [with_shots({"placa": card, "dice": hook, "porque": "", "sugerido": True}, hook_shots)]
         g["partes"] = []
         for line in g.pop("lineas"):
             text, shots = text_and_shots(line, "texto")
@@ -706,6 +712,21 @@ def recording_warnings(g, stored):
     return warnings
 
 
+def script_audience(document):
+    """Only use an explicitly named local audience. Never infer it from a title or send it to the server."""
+    if "audience" in document or "profile" not in document:
+        return document.get("audience", {})
+    profile = identifier(document["profile"], "profile")
+    root = Path.cwd() if Path("profiles").is_dir() else Path(work_folder() or ".").resolve()
+    path = local_path(root, "profiles", profile + ".director.json")
+    if not path.is_file():
+        raise ValueError(f"No encuentro la ficha local {path.name}. Revisá profile o indicá audience.")
+    settings = read_record(path).get("preferences", {})
+    if not isinstance(settings, dict):
+        raise ValueError(f"Revisá preferences en {path.name}.")
+    return settings.get("audience", {})
+
+
 def check_script(g):
     """What must be fixed before saving (errors, they stop the save) and what is worth a look (warnings)."""
     errors, warnings = [], []
@@ -736,6 +757,10 @@ def check_script(g):
             warnings.append(f"la placa del gancho {i} lleva «¿» o «¡»: en pantalla van sin")
     hook_texts = [x.get("dice") for x in hooks] + [x.get("dice") for x in g.get("variantes") or [] if isinstance(x, dict)]
     warnings.extend(opening_warnings(hook_texts))
+    try:
+        warnings.extend(review_script({**g, "audience": script_audience(g)}, hooks + variants, parts, AVERAGE_PACE))
+    except ValueError as error:
+        errors.append(str(error))
     for i, x in enumerate(parts, 1):
         if word_count(x.get("texto")) > 15:
             warnings.append(f"la parte {i} tiene {word_count(x.get('texto'))} palabras: partila (hasta 12, 15 como mucho)")
@@ -789,6 +814,8 @@ def upload_resource_files(gid, g, files):
 def save(path, gid=None, open_browser=False):
     g = simple_to_full(read_json(path))
     errors, warnings = check_script(g)
+    g.pop("profile", None)
+    g.pop("audience", None)
     files, file_errors = local_resource_files(g, os.path.dirname(os.path.abspath(path)))
     errors.extend(file_errors)
     if errors:

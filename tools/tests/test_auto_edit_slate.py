@@ -155,6 +155,9 @@ def test_production_review_repairs_an_overlap_and_retains_attempts(tmp_path):
         "CÓMO: revisá el conteo de avisos de tools/director/pipeline.py.")
     report = json.loads(Path(result["report"]).read_text(encoding="utf-8"))
     attempts = report["attempts"]
+    assert report["direction"]["narrative"]["beats"][0]["start"] == 0, (
+        "ERROR: falta la revisión del guion. POR QUÉ: un borrador manual también se revisa después de repararlo. "
+        "CÓMO: usá el gancho y las indicaciones finales en tools/director/pipeline.py.")
     assert len(attempts) == 2 and any(issue["code"] == "overlap" for issue in attempts[0]["issues"]), (
         "ERROR: no se conservó la causa de la segunda exportación. POR QUÉ: el título se superpone con la voz escrita. "
         "CÓMO: registrá cada fallo en tools/director/pipeline.py antes de corregirlo.")
