@@ -245,3 +245,15 @@ def test_families_follow_identifiers_even_in_a_different_shot_order(tmp_path, so
         (shot["start"], shot["end"]) for shot in job["b_roll"]], (
         "ERROR: los planos y sus recursos no coinciden. POR QUÉ: el adaptador necesita los mismos tiempos en ambas listas. "
         "CÓMO: respetá el orden del borrador al construir el trabajo en tools/director/delivery.py.")
+
+
+def test_animation_terms_never_remove_the_projects_own_photo(tmp_path, source):
+    project, clip, assets = source
+    style = tmp_path / "styles" / "kinetic"
+    style.mkdir()
+    (style / "director.json").write_text('{"preferences":{"identity":"pixel"},"animation_terms":{"pixel":["hoja"]}}')
+    context = context_for(tmp_path, style="kinetic", orientation="vertical", graphics="2d")
+    draft = plan_draft(ModelPeer(), project, clip, context, "vertical", assets=assets)
+    assert draft.direction["inserts"] and draft.direction["inserts"] == read_draft(tmp_path, project.draft).direction["inserts"], (
+        "ERROR: se perdió la foto del proyecto. POR QUÉ: --assets conserva prioridad sobre las animaciones del estilo. "
+        "CÓMO: excluí las fotos de la pieza en tools/director/drafts.py.")

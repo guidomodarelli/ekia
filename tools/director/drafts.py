@@ -9,6 +9,7 @@ import ff
 from editorial.audience import validate_audience
 from editorial.plan import build_plan
 from update import sha256_of
+from .animations import reserve_animations
 from .assembly import check_music
 from .direction import direct
 from .library import ASSETS, INDEX, index_assets, load_assets
@@ -177,8 +178,10 @@ def plan_draft(model, project, clip, context, orientation, *, progress=None, exp
     """Use the cut's own words and keep the original transcript separate from display preferences."""
     work = project.work
     context = project_audience(context, project)
+    personal_stills = {item["id"] for item in context["catalog"] if item["kind"] == "image"}
     if assets is not None:
         additions, paths = index_assets(model, assets, work, progress=progress)
+        personal_stills.difference_update(paths)
         context = _prioritize(context, additions, paths)
     video = Path(clip["video"])
     words = apply_captions(json.loads(Path(clip["words"]).read_text(encoding="utf-8")), context)
@@ -193,6 +196,8 @@ def plan_draft(model, project, clip, context, orientation, *, progress=None, exp
         music = Path(shutil.copyfile(music, work / ("music" + music.suffix)))
     draft = Draft(project, video, words, context, orientation, plan, observations, clip["decisions"], explicit_style,
                   music, no_music)
+    terms = context["animation_terms"].get(draft.editorial().get("identity"))
+    reserve_animations(plan, words, terms, personal_stills)
     _validate_draft(draft)
     session = {"profile": context["profile"], "style": context["style"], "graphics": context["graphics"],
                "orientation": orientation, "explicit_style": explicit_style, "video": str(video.relative_to(work)),

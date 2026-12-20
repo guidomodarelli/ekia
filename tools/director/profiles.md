@@ -95,3 +95,19 @@ Usá `preferences.audience` para indicar a quién se dirige la pieza. Es opciona
 Todos los campos son opcionales. Los textos admiten hasta 400 caracteres. `intent` acepta `vender`, `educar`, `inspirar` o `entretener`. Usá hasta 40 entradas en `jargon`, con la palabra o expresión y su explicación en lenguaje cotidiano. El control señala la primera mención si no encuentra antes esa explicación literal. No modifica la transcripción. Los supuestos del perfil orientan al modelo y nunca prueban una afirmación del guion.
 
 La identidad visual y sonora es independiente. En `preferences.identity` se puede indicar `pixel` para los motores kinéticos compatibles. Se transmite en `editorial.identity` para trabajos verticales sin prioridad explícita del 3D. Con `classic` o sin identidad se conserva el comportamiento anterior. El público no viaja en el trabajo del motor gráfico.
+
+### Reservar frases para animaciones del estilo
+
+Si el estilo ya anima ciertas expresiones, declará esas expresiones literales en la raíz de `styles/kinetic/director.json`. Por ejemplo, con la identidad `pixel` seleccionada en el perfil o en el estilo se puede usar esta configuración.
+
+```json
+{
+  "animation_terms": {
+    "pixel": ["ia", "inteligencia artificial", "verificado", "sin sumar horas"]
+  }
+}
+```
+
+El mapa es opcional. Cada clave debe ser una identidad válida (`pixel` o `classic`) y su valor, una lista de expresiones con palabras. Solo se aplica la lista de la identidad activa en kinético vertical con gráficos `auto` o `2d`. Las palabras deben estar completas, seguidas y en la misma frase de la transcripción con las correcciones del perfil. Se ignoran mayúsculas, tildes y puntuación. Por ejemplo, «I.A.» coincide con «ia» y «día» queda fuera.
+
+El director reserva la frase entera y 0,8 segundos a cada lado. Si una imagen fija de la biblioteca personal invade ese intervalo, la omite de la propuesta automática y deja el veredicto `reserved_animation` en `decisions`. Conserva los videos, las plantillas y el material de `--assets`. La reserva deja espacio para las animaciones que implemente el estilo. El catálogo sigue disponible para elegir cualquier apoyo autorizado en `draft.json` antes de ejecutar `finish`.
