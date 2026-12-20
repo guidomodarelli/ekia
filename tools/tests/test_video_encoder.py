@@ -88,7 +88,7 @@ def test_real_ffmpeg_automatic_selection_and_cpu_override(tmp_path, monkeypatch)
                            check=True)
 
         codec = encoder.export(ffmpeg=ff.ffmpeg(), source=source, size=(640, 360), fps=25, frame_count=225,
-                               crf=crf, video_filter="format=yuv420p", output=target, render=render)
+                               crf=crf, decode_filter="fps=25", video_filter="format=yuv420p", output=target, render=render)
         if mode == "cpu" or crf == 0:
             assert codec == "libx264", (
                 "ERROR: se ignoró la CPU. POR QUÉ: un pedido sin pérdida necesita x264. "
@@ -110,7 +110,23 @@ def test_short_probe_cannot_block_the_real_export(tmp_path, monkeypatch):
                        check=True)
 
     codec = encoder.export(ffmpeg=ff.ffmpeg(), source=source, size=(128, 128), fps=25, frame_count=225, crf=20,
-                           video_filter="format=yuv420p", output=tmp_path / "out.mp4", render=render)
+                           decode_filter="fps=25", video_filter="format=yuv420p", output=tmp_path / "out.mp4", render=render)
     assert codec == "libx264", (
         "ERROR: se aceptó una muestra truncada. POR QUÉ: no permite comparar los tiempos. "
         "CÓMO: revisá la validación de cuadros en tools/video_encoder.py.")
+
+
+def test_trial_uses_the_same_center_crop_as_the_reel(tmp_path):
+    import reel
+    source = tmp_path / "wide.mp4"
+    sample = tmp_path / "sample.yuv"
+    subprocess.run([ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i",
+                    "color=red:s=320x180:d=9,drawbox=x=80:y=0:w=160:h=180:color=white:t=fill",
+                    "-c:v", "libx264", source], check=True)
+    size = (90, 160)
+    encoder.prepare_sample(ff.ffmpeg(), source, 3, reel._decode_filter(source, size),
+                           "format=yuv420p", sample)
+    luminance = sample.read_bytes()[:size[0]*size[1]]
+    assert min(luminance) > 225, (
+        "ERROR: quedan bandas laterales. POR QUÉ: se midió una imagen estirada en vez del recorte vertical. "
+        "CÓMO: revisá prepare_sample en tools/video_encoder.py.")

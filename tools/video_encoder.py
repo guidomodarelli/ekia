@@ -102,7 +102,14 @@ def _measure(ffmpeg, raw, folder, device, crf, bitrate):
 PROBE_ERRORS = (OSError, EncodingError, subprocess.SubprocessError)
 
 
-def _select(ffmpeg, source, size, fps, frame_count, crf, video_filter):
+def prepare_sample(ffmpeg, source, start, decode_filter, video_filter, sample):
+    """Match the caller's color conversion and crop before measuring compression."""
+    filters = f"{decode_filter},format=rgb24,{video_filter},format=yuv420p"
+    _run(ffmpeg, ["-ss", str(start), "-i", source, "-map", "0:v:0", "-an",
+                  "-vf", filters, "-frames:v", str(SAMPLE_FRAMES), "-f", "rawvideo", sample])
+
+
+def _select(ffmpeg, source, size, fps, frame_count, crf, video_filter, decode_filter):
     mode = os.environ.get(MODE, "auto").lower()
     if mode not in {"auto", "cpu"}:
         raise ValueError(f"{MODE} admite auto o cpu.")
@@ -121,9 +128,7 @@ def _select(ffmpeg, source, size, fps, frame_count, crf, video_filter):
         folder = Path(directory)
         sample = folder / "sample.yuv"
         # Decode the same short interval once. Neither audio nor paths enter the trial outputs.
-        filters = f"fps={fps},scale={width}:{height},format=rgb24,{video_filter},format=yuv420p"
-        _run(ffmpeg, ["-ss", str(frame_count / fps / 3), "-i", source, "-map", "0:v:0", "-an",
-                      "-vf", filters, "-frames:v", str(SAMPLE_FRAMES), "-f", "rawvideo", sample])
+        prepare_sample(ffmpeg, source, frame_count / fps / 3, decode_filter, video_filter, sample)
         raw = ["-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", f"{width}x{height}", "-r", str(fps), "-i", sample]
         cpu = _measure(ffmpeg, raw, folder, CPU, crf, 0)
         bitrate = round(max(cpu.size * 8 * fps / SAMPLE_FRAMES, width * height * fps * MIN_BITS_PER_PIXEL))
@@ -160,10 +165,10 @@ def publish(device, bitrate, crf, video_filter, output, render):
             return current.codec
 
 
-def export(*, ffmpeg, source, size, fps, frame_count, crf, video_filter, output, render):
+def export(*, ffmpeg, source, size, fps, frame_count, crf, video_filter, decode_filter, output, render):
     """Select a tested local encoder. Only writer failures may replay the render callback."""
     try:
-        device, bitrate = _select(ffmpeg, source, size, fps, frame_count, crf, video_filter)
+        device, bitrate = _select(ffmpeg, source, size, fps, frame_count, crf, video_filter, decode_filter)
     except PROBE_ERRORS as error:
         LOGGER.warning("No se pudo medir H.264 con FFmpeg (%s). Se usará CPU.", type(error).__name__)
         device, bitrate = CPU, 0

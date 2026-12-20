@@ -148,7 +148,8 @@ def _render(cfg, report, words, audio_path):
     report["video_encoder"] = video_encoder.export(
         ffmpeg=ff.ffmpeg(), source=cfg["input"], size=size, fps=FPS,
         frame_count=round(report["duration"] * FPS), crf=cfg["crf"],
-        video_filter=video_filter, output=cfg["output"], render=reel_renderer(cfg, report, words, audio_path),
+        decode_filter=_decode_filter(cfg["input"], size), video_filter=video_filter,
+        output=cfg["output"], render=reel_renderer(cfg, report, words, audio_path),
     )
 
 
