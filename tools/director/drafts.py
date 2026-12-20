@@ -6,12 +6,14 @@ from pathlib import Path
 import shutil
 
 import ff
+from editorial.audience import validate_audience
 from editorial.plan import build_plan
 from update import sha256_of
 from .assembly import check_music
 from .direction import direct
 from .library import ASSETS, INDEX, index_assets, load_assets
 from .perception import observe
+from .perspective import ROLES, review_direction
 from .profile_catalog import MAX_CATALOG_SIZE
 from .profile_data import AUTO_GRAPHICS, KINETIC, local_path, read_record, validate_preferences
 from .profiles import apply_captions, load_profile
@@ -102,6 +104,16 @@ def _restore_context(workspace, work, session):
     return _catalog_context(context, catalog, context["files"])
 
 
+def project_audience(context, project):
+    """A different target for this piece replaces the whole audience, including its glossary."""
+    path = local_path(project.root, "audience.json")
+    if path.exists():
+        audience = read_record(path)
+        validate_audience(audience)
+        return {**context, "preferences": {**context["preferences"], "audience": audience}}
+    return context
+
+
 @dataclass
 class Draft:
     project: Project
@@ -118,7 +130,8 @@ class Draft:
 
     def editorial(self):
         preferences = self.context["preferences"]
-        return {"cues": self.direction["cues"], "emotion": self.direction["emotion"],
+        identity = preferences.get("identity") if self.context["engine"] == KINETIC and self.context["graphics"] != "3d" else None
+        return {**({"identity": identity} if identity else {}), "cues": self.direction["cues"], "emotion": self.direction["emotion"],
                 **{key: preferences[key] for key in ("gap", "strength", "zoom") if key in preferences}}
 
 
@@ -163,6 +176,7 @@ def plan_draft(model, project, clip, context, orientation, *, progress=None, exp
                music=None, no_music=False, assets=None, probe_3d=available):
     """Use the cut's own words and keep the original transcript separate from display preferences."""
     work = project.work
+    context = project_audience(context, project)
     if assets is not None:
         additions, paths = index_assets(model, assets, work, progress=progress)
         context = _prioritize(context, additions, paths)
@@ -191,6 +205,9 @@ def plan_draft(model, project, clip, context, orientation, *, progress=None, exp
         session[ASSETS] = sha256_of(local_path(work, ASSETS, INDEX))
     if "brief" in context["preferences"]:
         session["brief"] = context["preferences"]["brief"]
+    session["roles"] = [beat["role"] for beat in plan["narrative"]["beats"]]
+    session["audience"] = context["preferences"].get("audience", {})
+    save_json(work / "narrative.json", plan["narrative"])
     save_json(work / SESSION, session)
     save_json(work / "catalog.json", context["catalog"])
     save_json(project.draft, {**{key: plan[key] for key in sorted(DIRECTION_FIELDS)},
@@ -212,9 +229,10 @@ def read_draft(workspace, path):
     if set(edited) != DIRECTION_FIELDS | {"captions"}:
         raise ValueError("El borrador solo admite hook, emotion, captions, cues e inserts.")
     try:
-        context = _restore_context(workspace, work, session)
+        context = project_audience(_restore_context(workspace, work, session), project)
         words = session["words"]
         captions = edited.pop("captions")
+        original = [word["word"] for word in words]
         if (not isinstance(captions, list) or len(captions) != len(words)
                 or any(not isinstance(caption, str) or len(caption.split()) != 1 for caption in captions)):
             raise ValueError("Conservá una palabra en captions por cada tiempo del corte.")
@@ -227,4 +245,12 @@ def read_draft(workspace, path):
     except (KeyError, TypeError) as error:
         raise ValueError(f"Los datos de {SESSION} están incompletos. Recuperá la carpeta de trabajo.") from error
     _validate_draft(draft)
+    audience = context["preferences"].get("audience", {})
+    roles = {}
+    if original == captions and audience == session.get("audience"):
+        stored = session.get("roles", [])
+        if not isinstance(stored, list) or any(role is not None and role not in ROLES for role in stored):
+            raise ValueError("Revisá las funciones del relato en session.json.")
+        roles = dict(enumerate(stored))
+    draft.direction["narrative"] = review_direction(words, direction["hook"], direction["cues"], audience, roles)
     return draft
