@@ -2,6 +2,11 @@
 from decimal import Decimal
 from functools import lru_cache
 import math
+from pathlib import Path
+import tempfile
+
+import hyperframes
+from . import web_layers
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -113,7 +118,11 @@ def _subtitle(word, cfg, max_width):
                 draw.rounded_rectangle((0, pad, image.width - 1, image.height - pad), radius=pad, fill=WHITE)
             draw_tracked(draw, pad, size // 3, text, face, tracking, BLACK if boxed else WHITE,
                          0 if boxed else round(size / 14))
-            return image.crop(image.getbbox())
+            # Share font metrics with SVG to preserve accents and descenders.
+            bounds = image.getbbox()
+            image.info["text_baseline"] = size // 3 + face.getmetrics()[0] - bounds[1]
+            image.info["font_size"] = size
+            return image.crop(bounds)
     raise ValueError("Una palabra no entra en la zona segura. Revisá su extensión y sub_size.")
 
 
@@ -275,7 +284,31 @@ def visual_events(report, words, cfg):
 def compose(frames, report, words, cfg):
     """Combinar eventos ordenados sobre los cuadros RGB y registrar su extensión en píxeles."""
     report["camera_motion"] = False
-    pending = iter(visual_events(report, words, cfg))
+    events = visual_events(report, words, cfg)
+    report["overlay_engine"] = "pillow"
+    if "width" in report and "height" in report and hyperframes.available():
+        size = report["width"], report["height"]
+        overlays = [event for event in events if event["layer"] != "camera" and event.get("kind") != "underline"]
+        if overlays:
+            boxes = {}
+
+            def layers():
+                # Keep only measured boxes in memory as the HTML is assembled.
+                for event in overlays:
+                    sprite, box = _overlay(event, words, cfg, size)
+                    boxes[id(event)] = box
+                    yield event, sprite, box
+
+            with tempfile.TemporaryDirectory() as folder:
+                paths = web_layers.render(Path(folder), report, words, cfg, layers(), ENTER_SECONDS, EXIT_SECONDS)
+                report["overlay_engine"] = "hyperframes"
+                yield from _composite(frames, report, words, cfg, events, paths, boxes)
+                return
+    yield from _composite(frames, report, words, cfg, events)
+
+
+def _composite(frames, report, words, cfg, events, paths=None, boxes=None):
+    pending = iter(events)
     upcoming = next(pending, None)
     active = []
     focus = anchor = mark = None
@@ -295,7 +328,10 @@ def compose(frames, report, words, cfg):
                 elif upcoming.get("kind") == "underline":
                     focus, anchor, mark = upcoming, None, None
                 else:
-                    sprite, box = _overlay(upcoming, words, cfg, frame.size)
+                    if paths is None:
+                        sprite, box = _overlay(upcoming, words, cfg, frame.size)
+                    else:
+                        sprite, box = None, boxes[id(upcoming)]
                     report["boxes"].append(box)
                     active.append((upcoming, sprite, box))
             upcoming = next(pending, None)
@@ -314,6 +350,9 @@ def compose(frames, report, words, cfg):
         for event, sprite, box in active:
             if sprite is not None:
                 _paint(frame, event, sprite, box, seconds)
+        if paths is not None and index < len(paths):
+            with Image.open(paths[index]) as layer:
+                frame.paste(layer, (0, 0), layer)
         if focus and seconds < focus["end"]:
             # A manual mark can follow multiple words. An automatic mark ends with its caption.
             target = "text" if words else "hook"

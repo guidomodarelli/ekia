@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 
 import ff
+import hyperframes
 from editorial.b_roll import MATTE, frame_range, validate
 from editorial.geometry import FPS
 
@@ -45,6 +46,47 @@ def template_catalog():
             for name, (family, description, _) in TEMPLATES.items()]
 
 
+def _animate(bundle, shots, folder):
+    """Drive the existing WebGL models from one frame-indexed GSAP timeline."""
+    samples = [{key: shot[key] for key in ("state", "previous", "offset", "frames")} for shot in shots]
+    total = sum(shot["frames"] for shot in shots)
+    script = bundle.read_text(encoding="utf-8") + "\n;" + f"""
+    const shots = {json.dumps(samples)};
+    const fps = {FPS};
+    window.setBackdrop({json.dumps(MATTE)});
+    root.append(document.body.querySelector(':scope > canvas'));
+    const sample = {{frame: 0}};
+    function drawShot() {{
+        let index = Math.round(sample.frame);
+        for (const shot of shots) {{
+            if (index < shot.frames) {{
+                window.renderAt({{...shot, index, fps, capture: false}});
+                return;
+            }}
+            index -= shot.frames;
+        }}
+    }}
+    drawShot();
+    timeline.to(sample, {{frame:{total}, duration:{total}/fps, ease:'none', onUpdate:drawShot}}, 0);
+    """
+    paths = hyperframes.render_frames(folder, width=768, height=576, fps=FPS, frames=total,
+                                     markup="", css="canvas{display:block}", script=script)
+    start = 0
+    for shot in shots:
+        stop = start + shot["frames"]
+        command = [ff.ffmpeg(), "-nostdin", "-v", "error", "-n", "-f", "image2pipe",
+                   "-framerate", str(FPS), "-c:v", "png", "-i", "pipe:0", "-an", "-c:v", "libx264",
+                   "-crf", "16", "-pix_fmt", "yuv420p", "-vf",
+                   "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,"
+                   "setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709", shot["path"]]
+        with subprocess.Popen(command, stdin=subprocess.PIPE) as encoder:
+            for path in paths[start:stop]:
+                encoder.stdin.write(path.read_bytes())
+        if encoder.returncode:
+            raise RuntimeError(f"FFmpeg no pudo generar el apoyo 3D {shot['index']} (código {encoder.returncode}).")
+        start = stop
+
+
 def _render(shots):
     """Compile only the kit's own scene, then stream the shots through one private browser."""
     for name, executable in (("Bun", ff.bun_path()), ("Node", ff.node())):
@@ -61,6 +103,9 @@ def _render(shots):
         try:
             subprocess.run([ff.bun(), "build", str(SOURCE / "scene.js"), "--target=browser", "--minify",
                             f"--outfile={bundle}"], cwd=PROJECT, env=environment, check=True, capture_output=True)
+            if hyperframes.available():
+                _animate(bundle, shots, Path(staging))
+                return
             request = {"bundle": str(bundle), "ffmpeg": ff.ffmpeg(), "fps": FPS, "matte": MATTE, "shots": shots}
             subprocess.run([ff.node(), str(SOURCE / "render.cjs")], input=json.dumps(request).encode(),
                            cwd=PROJECT, env=environment, check=True, capture_output=True)

@@ -297,9 +297,9 @@ function showSuitcase(state, previous, phase, progress) {
  * Times a transition on the requested frame grid. A single frame shows the target.
  * The orbit continues across adjacent states even when the clip files are separate.
  * @param {object} sample - Two approved poses, frame index, shot length, run offset and frame rate.
- * @returns {string} A base64 JPEG for the local encoder.
+ * @returns {string|undefined} A base64 JPEG only when the local encoder needs it.
  */
-window.renderAt = ({ state, previous, offset, index, frames, fps }) => {
+window.renderAt = ({ state, previous, offset, index, frames, fps, capture = true }) => {
   const phase =
     frames === 1 ? 1 : Math.min(1, index / Math.min(fps, frames - 1));
   const progress = ease(phase);
@@ -340,5 +340,6 @@ window.renderAt = ({ state, previous, offset, index, frames, fps }) => {
   }
   camera.updateProjectionMatrix();
   renderer.render(scene, camera);
+  if (!capture) return;
   return renderer.domElement.toDataURL("image/jpeg", 0.94).split(",")[1];
 };

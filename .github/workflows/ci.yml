@@ -137,3 +137,16 @@ jobs:
       - name: Tests de tools (pytest)
         working-directory: tools
         run: ../python/bin/python -m pytest -rs
+
+      - name: Preparar el motor gráfico local
+        working-directory: tools/hyperframes
+        run: |
+          bun install --frozen-lockfile
+          cd ../../reloop
+          bunx playwright-core install --with-deps chromium
+
+      - name: Verificar transparencia, animación, 3D y salida MP4
+        working-directory: tools
+        env:
+          EKIA_HYPERFRAMES: "on"
+        run: ../python/bin/python -m pytest -n 0 tests/test_hyperframes.py tests/test_hybrid_reel.py tests/test_director_scenes_render.py tests/test_reel_render.py

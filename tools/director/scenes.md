@@ -18,7 +18,7 @@ La geometría, los materiales, las luces, las sombras y el movimiento están def
 
 La primera edición en 3D necesita las dependencias de Reloop y un navegador local. En `reloop/`, con el Node y el Bun del kit primeros en el PATH, ejecutá `bun install --frozen-lockfile` si faltan los paquetes. Para preparar Chromium ejecutá `bunx playwright-core install chromium`. Sin el Chromium de Playwright se intenta usar Chrome en Linux y macOS o Edge en Windows.
 
-[Bun](https://bun.sh/docs/bundler) empaqueta la escena para ese trabajo. Node abre una única instancia aislada de [Chromium con Playwright](https://playwright.dev/docs/browsers), con la página sin red y WebGL por software. La sesión personal del navegador y el servidor de Reloop quedan fuera de la edición. Los apoyos de archivo funcionan también sin esas dependencias.
+[Bun](https://bun.sh/docs/bundler) empaqueta la escena para ese trabajo. Con [HyperFrames](../hyperframes/README.md), GSAP controla el tiempo de la escena Three.js y FFmpeg codifica cada tramo en su propio MP4. El recorrido conserva la posición de la cámara entre estados consecutivos. Con HyperFrames desactivado o sin sus dependencias en modo automático, Node abre una única instancia aislada de [Chromium con Playwright](https://playwright.dev/docs/browsers), con la página sin red y WebGL por software. La sesión personal del navegador y el servidor de Reloop quedan fuera de la edición. Los apoyos de archivo funcionan también sin esas dependencias.
 
 ## Disponibilidad
 
