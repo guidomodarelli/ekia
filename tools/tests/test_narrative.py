@@ -212,3 +212,31 @@ def test_cta_only_in_a_conditional_opening_is_not_a_customer_story():
     document = script("Si tenés un negocio, tocá el enlace.",
                       ["Mirá este pedido.", "Te ayuda a cobrar."])
     assert "story.cta-first" in warnings(document), diagnostic("El pedido inicial queda sin revisar.")
+
+
+@pytest.mark.parametrize("question", [
+    "¿Pagarías por un turno que nunca pediste?",
+    "¿Aceptarías perder una mañana en una fila?",
+    "¿Querés ordenar los pedidos de tu local?",
+    "¿Te gustaría terminar antes?",
+])
+def test_a_direct_question_can_identify_the_viewer_without_an_explicit_pronoun(question):
+    advice = warnings(script(question, ["Mirá este ejemplo.", "Ahorrás tiempo."]))
+    assert "story.audience" not in advice, diagnostic("La pregunta directa se confundió con una introducción impersonal.")
+
+
+@pytest.mark.parametrize("source, headline", [
+    ("En 2026 abrí mi taller y aprendí a organizar los turnos.", "Mi taller en 2026"),
+    ("Primero había 3 y después tuve que reorganizar todo el trabajo.", "Al principio eran 3"),
+    ("Necesitaba 30 minutos antes de preparar cada pedido.", "30 minutos por pedido"),
+    ("La primera consulta del mes salió $ 250 y la pagué en efectivo.", "Una consulta de $250"),
+])
+def test_generated_headline_preserves_quantities_without_anchoring_an_unrelated_next_word(source, headline):
+    from director.direction import _story
+
+    class Rephrasing:
+        def ask(self, system, prompt, schema, **options):
+            return {"hook": headline, "summary": "El taller", "emotion": "neutral"}
+
+    story = _story(Rephrasing(), [source], [6], {}, {}, "vertical", {})
+    assert " ".join(story["hook"]) == headline, diagnostic("Una palabra vecina se confundió con la unidad de la cifra.")

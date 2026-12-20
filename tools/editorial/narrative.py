@@ -7,8 +7,9 @@ from .audience import normalized, unexplained, validate_audience
 
 OPENING_SECONDS = 3
 SIGNALS = {
-    "viewer": r"te (?:cuesta|llego|pasa|quedan?|preocupa|falta|cobran|parece|animas)|se te|si (?:sos|tenes|trabajas)|"
-              r"tenes|perdes|perdiste|pagas|seguis|cansad[oa]|no (?:sabes|podes|llegas)|tu (?:negocio|tiempo|plata|trabajo)",
+    "viewer": r"te (?:cuesta|llego|pasa|quedan?|preocupa|falta|cobran|parece|animas|gustaria)|se te|si (?:sos|tenes|trabajas)|"
+              r"(?:pagar|comprar|aceptar|perder|gastar|trabajar|invertir|har|podr|querr)ias|queres|quieres|"
+              r"tenes|tienes|perdes|perdiste|pagas|seguis|cansad[oa]|no (?:sabes|podes|llegas)|tu (?:negocio|tiempo|plata|trabajo)",
     "benefit": r"ahorra[rs]?|evita[rs]?|ganas|recuperas|podes|te ayuda|sin (?:tener|perder|hacer|pagar|empezar|copiar)|"
                r"mas (?:rapido|clientes)|menos (?:tiempo|plata|trabajo)|list[oa] para|ya no",
     "proof": r"mira (?:esta|este|como|lo que|la pantalla)|te muestro|en pantalla|por ejemplo|de ejemplo|compara|"
@@ -20,8 +21,19 @@ SIGNALS = {
     "guarantee": r"(?:te )?garantiz(?:o|amos)|garantizad[ao]s?|si o si|sin ningun riesgo|100 por ciento seguro",
 }
 PATTERNS = {key: re.compile(rf"\b(?:{value})\b") for key, value in SIGNALS.items()}
-NUMBER = re.compile(r"\d+(?:[.,]\d+)?\s*(?:%|d[ií]as?|horas?|minutos?|clientes?|ventas?|pesos|d[oó]lares)|\$\s*\d", re.I)
+VALUE = r"\d+(?:[.,]\d+)*"
+UNIT = (r"(?:%|(?:por ciento|d[ií]as?|horas?|minutos?|segundos?|semanas?|mes(?:es)?|años?|"
+        r"clientes?|ventas?|reservas?|turnos?|pedidos?|pesos?|d[oó]lar(?:es)?|euros?|ars|usd|"
+        r"mil|mill[oó]n(?:es)?|km(?:/h)?|kg|cm|metros?)\b)")
+CURRENCY = r"(?:US\$|[$€£])"
+NUMBER = re.compile(rf"{VALUE}\s*{UNIT}|{CURRENCY}\s*{VALUE}", re.I)
+QUANTITY = re.compile(rf"(?:{CURRENCY}\s*)?{VALUE}(?:\s*{UNIT})?", re.I)
 TAG = re.compile(r"<[^>]+>")
+
+
+def quantities(text):
+    """Retain explicit units and currency, never an arbitrary word adjacent to a bare number."""
+    return {re.sub(r"\s+", "", value.casefold()) for value in QUANTITY.findall(text)}
 
 
 def signals_in(text):

@@ -4,7 +4,7 @@ import re
 
 from editorial.anchors import NEGATIONS, phrases
 from editorial.audience import unexplained, validate_audience
-from editorial.narrative import audience_question, signals_in
+from editorial.narrative import audience_question, quantities, signals_in
 from editorial.plan import ACCENT_GAPS, EMOTIONS, validate_options, validate_words
 from editorial.visual import MAX_TITLE_SECONDS
 from .beats import CONNECTORS, accents
@@ -27,7 +27,6 @@ CLOSING_REQUESTS = frozenset("""
 comentá comenta comenten escribime escríbeme mandame seguime sígueme compartí comparte guardalo
 suscribite suscríbete dale seguí síganme comentame frená subscribe follow comment
 """.split())
-QUANTITY = re.compile(r"(?:[$€£]\s*)?\d+(?:[.,]\d+)*(?:\s*(?:%|[a-záéíóúüñ]+))?", re.I)
 
 
 def _title_lines(title):
@@ -104,10 +103,6 @@ def _spoken_hook(model, lines, brief, schema, audience):
     return model.ask(role, prompt, object_schema(hook=schema), max_tokens=64)["hook"].strip()
 
 
-def _quantities(text):
-    return {re.sub(r"\s+", "", value.casefold()) for value in QUANTITY.findall(text)}
-
-
 def _opening_options(lines, ends, audience):
     complete = [quote for quote in _quotes(lines, ends) if not any(unexplained(quote, audience))]
     if audience.get("intent") != "vender":
@@ -153,7 +148,7 @@ def _story(model, lines, ends, observations, preferences, orientation, sources):
         title = titles[story["hook"]] if titles else story["hook"].strip()
     if not titles:
         reference = " ".join(lines) if lines else str(observations.get("visual", {}).get("summary", ""))
-        if _quantities(title) - _quantities(reference) or "guarantee" in signals_in(title):
+        if quantities(title) - quantities(reference) or "guarantee" in signals_in(title):
             raise RuntimeError("El gancho agrega una cifra o garantía. Revisá la apertura con la voz original.")
     if not _can_open(title) or not story["summary"].strip():
         raise RuntimeError("El modelo no produjo un título o resumen completo. Revisá el material y el propósito del video.")
