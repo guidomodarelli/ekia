@@ -154,3 +154,26 @@ def test_glass_finish_requires_an_explicit_kinetic_brief(tmp_path, planned, engi
     assert job.get("premium", False) is expected, (
         "ERROR: acabado incorrecto. POR QUÉ: se pierde la elección visual del encargo. "
         "CÓMO: revisá la transmisión del brief en director/delivery.py.")
+
+
+def test_audience_override_and_identity_reach_a_resumed_plan_without_exposing_the_brief(tmp_path, planned):
+    project, _ = planned
+    session = project.work / "session.json"
+    metadata = json.loads(session.read_text(encoding="utf-8"))
+    metadata.update(style="kinetic", profile="demo", graphics="2d")
+    metadata["catalog"]["owner"] = "demo"
+    session.write_text(json.dumps(metadata))
+    (tmp_path / "profiles").mkdir()
+    (tmp_path / "profiles/demo.director.json").write_text(json.dumps({
+        "preferences": {"identity": "pixel", "audience": {"viewer": "Especialistas"}}}))
+    (project.root / "audience.json").write_text(json.dumps({"viewer": "Familias"}))
+    resumed = read_draft(tmp_path, project.draft)
+    assert resumed.context["preferences"]["audience"] == {"viewer": "Familias"}, (
+        "ERROR: se perdió el público de la pieza. POR QUÉ: cada borrador debe conservar el alcance de sus opciones. "
+        "CÓMO: revisá project_audience y Draft.editorial en tools/director/drafts.py.")
+    assert resumed.editorial()["identity"] == "pixel", (
+        "ERROR: se perdió la identidad del perfil. POR QUÉ: cada borrador debe conservar el alcance de sus opciones. "
+        "CÓMO: revisá project_audience y Draft.editorial en tools/director/drafts.py.")
+    assert "audience" not in resumed.editorial(), (
+        "ERROR: el motor recibió datos privados. POR QUÉ: cada borrador debe conservar el alcance de sus opciones. "
+        "CÓMO: revisá project_audience y Draft.editorial en tools/director/drafts.py.")

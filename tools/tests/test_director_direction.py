@@ -119,7 +119,7 @@ def test_whole_piece_cannot_lose_all_four_layers_if_the_model_votes_to_rest():
 @pytest.mark.parametrize("sentence", ["No quedó listo.", "¿Ya funciona?", "Si funciona avisame.", "Todo salió bien..."])
 def test_ambiguous_claims_are_highlighted_without_issuing_a_verdict(sentence):
     words = transcript(sentence)
-    result = plan_for(words, story(), beats((1, "result")))
+    result = plan_for(words, story("¿Qué pasó?" if sentence.endswith("...") else "0"), beats((1, "result")))
     check(len(result["cues"]) == 1 and result["cues"][0]["intent"] == "focus",
           "Un gesto de aprobación afirma algo incierto o incompleto.")
 
@@ -269,7 +269,7 @@ def test_a_call_to_action_cannot_be_selected_as_the_hook():
 @pytest.mark.parametrize("sentence", ["Yo no firmé nunca.", "El contrato no está firmado.", "Receta inconclusa..."])
 def test_neither_negated_nor_incomplete_shots_are_illustrated_by_a_positive_object(sentence):
     words = transcript(sentence)
-    result = plan_for(words, story(), beats((1, "focus")), shots("paper"), {"clase": "literal"},
+    result = plan_for(words, story("¿Qué pasó?" if sentence.endswith(("nunca.", "...")) else "0"), beats((1, "focus")), shots("paper"), {"clase": "literal"},
                       catalog=[asset("paper", "Documento firmado")])
     check(not result["inserts"], "La imagen presenta una acción negada o inconclusa como un hecho.")
 
@@ -708,7 +708,7 @@ def test_a_new_synonym_in_an_enumeration_is_not_blocked_by_the_previous_noun(pun
     cues = beats((1, "action"), (4, "action"), (7, "focus")) if punctuation == "." else beats((1, "action"))
     catalog = [asset("a", "Café recién hecho", "drink"), asset("b", "Autobús rojo", "vehicle"),
                asset("c", "Anteojos sobre un escritorio", "glasses")]
-    result = plan_for(words, story(), cues, shots("a", "b", "c"),
+    result = plan_for(words, story("Preparé café" if punctuation == "," else "0"), cues, shots("a", "b", "c"),
                       {"clase": "literal"}, {"compatible": "sí"}, {"clase": "literal"}, catalog=catalog)
     check([entry["id"] for entry in result["inserts"]] == ["a", "b", "c"],
           "Al cambiar el sustantivo se descartó su sinónimo antes de evaluarlo en contexto.")

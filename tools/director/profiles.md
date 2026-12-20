@@ -71,3 +71,27 @@ Para comparar retención, usá `learn(None, workspace, profile, style, metrics=d
 Compará el mismo contenido, público, intervalo y definición de retención, con un único parámetro diferente. Importá la retención como fracción entre 0 y 1. El ritmo se compara por formato (`vertical` por defecto). La intensidad general (`strength`) se aplica a todo el estilo de la persona. Se conserva la base si ya no coincide con la configuración, si hay una corrección explícita vigente o si la variante no mejoró. Si la retención observada es mayor, la siguiente edición prueba la variante y queda registrada la comparación. Estos datos no prueban causalidad ni se consultan automáticamente en redes.
 
 Desde `tools/`, ejecutá `../python/bin/python -m pytest -n 0 tests/test_director_profiles*.py tests/test_b_roll.py` para verificar perfiles, subtítulos, recursos, límites y aprendizaje.
+
+## Público de una pieza
+
+Usá `preferences.audience` para indicar a quién se dirige la pieza. Es opcional para cualquier estilo. En la raíz del proyecto, junto a `project.txt`, un `audience.json` reemplaza el objeto completo si se habla a otro público. Un objeto vacío quita los criterios del perfil. Para volver a los valores del perfil retiralo del proyecto.
+
+```json
+{
+  "intent": "vender",
+  "viewer": "Personas que gestionan un consultorio",
+  "problem": "Quedan turnos vacíos cuando un paciente se olvida.",
+  "stakes": "Se pierde una hora de atención.",
+  "fear": "Molestar con mensajes repetidos.",
+  "attempts": "Recordar los turnos por teléfono.",
+  "objection": "¿Voy a tener que cargar todo de nuevo?",
+  "benefit": "Revisar las confirmaciones en la agenda.",
+  "proof": "Mostrar una reserva de prueba y su confirmación.",
+  "action": "Pedir una demostración.",
+  "jargon": {"CRM": "agenda de clientes"}
+}
+```
+
+Todos los campos son opcionales. Los textos admiten hasta 400 caracteres. `intent` acepta `vender`, `educar`, `inspirar` o `entretener`. Usá hasta 40 entradas en `jargon`, con la palabra o expresión y su explicación en lenguaje cotidiano. El control señala la primera mención si no encuentra antes esa explicación literal. No modifica la transcripción. Los supuestos del perfil orientan al modelo y nunca prueban una afirmación del guion.
+
+La identidad visual y sonora es independiente. En `preferences.identity` se puede indicar `pixel` para los motores kinéticos compatibles. Se transmite en `editorial.identity` para trabajos verticales sin prioridad explícita del 3D. Con `classic` o sin identidad se conserva el comportamiento anterior. El público no viaja en el trabajo del motor gráfico.

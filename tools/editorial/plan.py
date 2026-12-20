@@ -52,6 +52,8 @@ def validate_words(words, duration):
 def validate_options(options):
     if not isinstance(options, dict):
         raise ValueError("Cada sección de editorial debe ser un objeto.")
+    if "identity" in options and options["identity"] not in ("pixel", "classic"):
+        raise ValueError("Elegí pixel o classic en editorial.identity.")
     if "strength" in options and not (_number(options["strength"]) and 0 < options["strength"] <= 1):
         raise ValueError("editorial requiere 0 < strength <= 1.")
     if "zoom" in options and not (_number(options["zoom"]) and 0 < options["zoom"] <= 1):

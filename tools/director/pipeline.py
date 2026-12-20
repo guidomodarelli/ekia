@@ -9,6 +9,7 @@ from .drafts import context_for, plan_draft, read_draft, save_json
 from .delivery import UnsuitableShot, check_attempt, invoke, measurements, prepare_job, publish
 from .library import validate_folder
 from .profile_data import DEFAULT_STYLE, validate_preferences
+from .perspective import notices, review_direction
 from .project import REPORT_SUFFIX, orientation, project_settings, reserve, validate_output
 from .runtime import local_model
 
@@ -76,10 +77,14 @@ def edit(options, console):
                 if warning not in context["warnings"]:
                     console.status("warn", warning)
             console.status("ok", f"Palabras ({len(draft.words)}) · Planos de apoyo ({len(draft.direction['inserts'])})")
+        guidance = notices(draft.direction["narrative"])
+        for notice in guidance:
+            console.status("warn", notice)
         if stop_before_render:
             console.summary("ok", "Borrador listo", [str(project.draft),
                             f'Para terminar, usá auto_edit.py finish "{project.draft}" --workspace "{options.workspace}"'])
-            return {"draft": str(project.draft), "summary": draft.direction["summary"], "hook": draft.direction["hook"]}
+            return {"draft": str(project.draft), "summary": draft.direction["summary"], "hook": draft.direction["hook"],
+                    "warnings": guidance}
         if resume and (options.music or options.no_music):
             draft.music, draft.no_music = options.music, options.no_music
         try:
@@ -134,6 +139,12 @@ def _render_and_review(model, draft, job, workspace, folder, report, progress):
         save_json(stage / "review.json", attempt)
         corrected = repair_job(job, issues) if issues and number < MAX_ATTEMPTS else None
         if not corrected or corrected == job:
+            # A caller can supply a hand-edited Draft, without any previous semantic classification.
+            beats = draft.direction.get("narrative", {}).get("beats", [])
+            roles = {index: beat["role"] for index, beat in enumerate(beats)}
+            current["narrative"] = review_direction(draft.words, current["hook"], current["cues"],
+                                                     draft.context["preferences"].get("audience", {}), roles)
+            report["warnings"].extend(notices(current["narrative"]))
             counts = {"words": len(draft.words), "inserts": len(current["inserts"]), "reviews": number}
             settings = {key: value for key, value in job["editorial"].items() if key != "cues"}
             if job.get("music"):

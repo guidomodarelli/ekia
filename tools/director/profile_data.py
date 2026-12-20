@@ -3,6 +3,7 @@ import json
 import math
 import re
 
+from editorial.audience import validate_audience
 from editorial.plan import ACCENT_GAPS, validate_options
 
 SLUG = re.compile(r"[a-z0-9][a-z0-9_-]*")
@@ -10,7 +11,7 @@ DEFAULT_STYLE = "ekia"
 KINETIC = "kinetic"
 AUTO_GRAPHICS = "auto"
 GRAPHICS = (AUTO_GRAPHICS, "2d", "3d")
-PREFERENCES = {"strength", "gap", "emotion", "purpose", "brief", "music", "music_level_db", "zoom"}
+PREFERENCES = {"audience", "identity", "strength", "gap", "emotion", "purpose", "brief", "music", "music_level_db", "zoom"}
 MUSIC_MIN_DB = -40
 MUSIC_MAX_DB = -18
 
@@ -43,6 +44,7 @@ def read_record(path):
 
 def validate_preferences(settings):
     validate_options(settings)
+    validate_audience(settings.get("audience", {}))
     if set(settings) - PREFERENCES:
         raise ValueError("Revisá los campos de preferences en tools/director/profiles.md.")
     if settings.get("music", "auto") not in ("auto", "off"):
