@@ -1,5 +1,6 @@
 """Medir el video que se entrega, incluidos los cuadros codificados y las zonas donde cambian."""
 import json
+import os
 import subprocess
 import sys
 
@@ -50,7 +51,9 @@ def rendered(request, tmp_path_factory):
         "input": str(source), "output": str(output), "format": request.param,
         "words": str(words_path), "hook": ["La *clave*", "es ritmo"],
     }))
-    result = subprocess.run([sys.executable, reel.__file__, str(config_path)], capture_output=True, text=True)
+    mode = "cpu" if request.param == "vertical" else "auto"
+    result = subprocess.run([sys.executable, reel.__file__, str(config_path)], capture_output=True, text=True,
+                            env={**os.environ, "EKIA_VIDEO_ENCODER": mode})
     assert result.returncode == 0, (
         f"ERROR: falló la edición {request.param}. POR QUÉ: no se puede comprobar el archivo final. "
         f"CÓMO: revisá la exportación en tools/reel.py. {result.stderr}"
@@ -103,12 +106,26 @@ def test_camera_moves_and_settles(rendered):
 
 
 def test_render_manifest(rendered):
-    _, output = rendered
+    orientation, output = rendered
     manifest = output.with_suffix(".editorial.json")
     assert manifest.exists(), (
         "ERROR: falta informe. POR QUÉ: no se pueden verificar las capas. CÓMO: revisá la salida de tools/reel.py."
     )
     report = json.loads(manifest.read_text(encoding="utf-8"))
+    codec = report.get("video_encoder")
+    assert codec and (codec == "libx264" if orientation == "vertical" else codec.startswith(("libx264", "h264_"))), (
+        f"ERROR: codificador inesperado {codec}. POR QUÉ: se perdió el modo de exportación de {orientation}. "
+        "CÓMO: revisá EKIA_VIDEO_ENCODER y el informe de tools/reel.py.")
+    streams = json.loads(subprocess.check_output([
+        ff.ffprobe(), "-v", "error", "-show_streams", "-of", "json", str(output),
+    ]))["streams"]
+    assert [stream["codec_name"] for stream in streams] == ["h264", "aac"], (
+        "ERROR: faltan H.264 y AAC. POR QUÉ: el MP4 debe conservar imagen y mezcla. "
+        "CÓMO: revisá la selección de pistas en tools/reel.py.")
+    assert [streams[0].get(key) for key in ("pix_fmt", "color_space", "color_transfer", "color_primaries")] == [
+        "yuv420p", "bt709", "bt709", "bt709"], (
+        "ERROR: formato SDR incorrecto. POR QUÉ: cambia el color al publicar. "
+        "CÓMO: revisá el filtro de salida en tools/reel.py.")
     assert {event["layer"] for event in report["events"]} == {"camera", "text", "sfx", "graphic"}, (
         "ERROR: las capas del plan difieren de las cuatro esperadas. POR QUÉ: no se puede comprobar la edición. "
         "CÓMO: revisá los eventos de tools/editorial/plan.py."
@@ -358,3 +375,33 @@ def test_automatic_focus_only_marks_the_chosen_word(duration, words):
             f"ERROR: el trazo aparece en {marked} y el término en {visible}. POR QUÉ: la animación no cabe en dos cuadros. "
             "CÓMO: dibujá el subrayado breve completo en tools/editorial/visual.py."
         )
+
+
+def test_encoder_retry_rebuilds_the_whole_reel_once(tmp_path, monkeypatch):
+    import video_encoder
+
+    monkeypatch.setenv("EKIA_HYPERFRAMES", "off")
+    source = tmp_path / "source.mp4"
+    output = tmp_path / "final.mp4"
+    subprocess.run([
+        ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "color=s=640x360:r=25:d=0.8",
+        "-f", "lavfi", "-i", "sine=duration=0.8", "-c:v", "libx264", source,
+    ], check=True)
+    words = [{"word": "Hola", "start": 0, "end": .8}]
+    cfg = {**reel.DEFAULTS, "input": str(source), "output": str(output), "sub_y": 240}
+    report = {"duration": .8, "fps": 25, "width": 640, "height": 360, "boxes": [],
+              "events": [{"layer": "text", "kind": "caption", "word_index": 0,
+                          "start": 0, "end": .8, "strength": .8}]}
+    render = reel.reel_renderer(cfg, report, words, source)
+    codec = video_encoder.publish(video_encoder.Device("h264_unavailable"), 1_000_000,
+                                  cfg["crf"], "format=yuv420p", output, render)
+    assert codec == "libx264" and len(report["boxes"]) == 1, (
+        "ERROR: reintento incompleto o capas duplicadas. POR QUÉ: quedaron datos del primer render. "
+        "CÓMO: revisá el estado por intento en tools/reel.py.")
+    pixels = subprocess.check_output([
+        ff.ffmpeg(), "-v", "error", "-i", output, "-vf", "scale=160:90", "-pix_fmt", "gray", "-f", "rawvideo", "-",
+    ])
+    frames = np.frombuffer(pixels, dtype=np.uint8).reshape(-1, 90, 160)
+    assert len(frames) == 20 and frames.max(axis=(1, 2)).min() > 180, (
+        "ERROR: se perdieron cuadros o subtítulos. POR QUÉ: la CPU debe recomponer desde el inicio. "
+        "CÓMO: revisá el reinicio del decodificador de tools/reel.py.")

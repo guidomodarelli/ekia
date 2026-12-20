@@ -18,6 +18,7 @@ Otros valores (opcionales): hook_y 330, hook_size 64, hook_tracking -50, hook_bo
 sub_y 1398, sub_size 78, sub_tracking -50, crf 17.
 Al lado del reel deja <reel>.words.json, con los tiempos del reel: es el que va en reloop.py upload --transcript.
 """
+from contextlib import closing
 import json
 import os
 from pathlib import Path
@@ -29,6 +30,7 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff
+import video_encoder
 from console_ui import Console
 from editorial import b_roll
 from editorial.audio import has_audio, mix_audio
@@ -108,23 +110,46 @@ def _decode(source, size, count=None):
         raise ValueError(f"FFmpeg no pudo decodificar {source} (código {reader.returncode}).")
 
 
+def reel_renderer(cfg, report, words, audio_path):
+    """Restart decoding and isolate measurements when a hardware export needs a CPU retry."""
+    size = report["width"], report["height"]
+
+    def render(device_args: list[str], video_args: list[str], destination: str):
+        attempt = {**report, "boxes": []}
+        encoder = [
+            ff.ffmpeg(), "-v", "error", "-y", *device_args, "-f", "rawvideo", "-pix_fmt", "rgb24",
+            "-s", f"{size[0]}x{size[1]}", "-r", str(FPS), "-i", "-", "-i", audio_path,
+            "-map", "0:v", "-map", "1:a", *video_args,
+            "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", destination,
+        ]
+        with closing(_decode(cfg["input"], size)) as source:
+            frames = b_roll.replace_planes(source, cfg, attempt, words, _decode) if cfg.get("b_roll") else source
+            with (closing(frames), closing(compose(frames, attempt, words, cfg)) as layers,
+                  subprocess.Popen(encoder, stdin=subprocess.PIPE) as writer):
+                for frame in layers:
+                    try:
+                        writer.stdin.write(frame.tobytes())
+                    except BrokenPipeError as error:
+                        raise video_encoder.EncodingError(
+                            f"FFmpeg cerró la entrada al exportar {cfg['output']}.") from error
+        if writer.returncode:
+            raise video_encoder.EncodingError(
+                f"FFmpeg no pudo exportar {cfg['output']} (código {writer.returncode}).")
+        report.update(attempt)
+
+    return render
+
+
 def _render(cfg, report, words, audio_path):
     size = report["width"], report["height"]
-    encoder = [
-        ff.ffmpeg(), "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
-        "-s", f"{size[0]}x{size[1]}", "-r", str(FPS), "-i", "-", "-i", audio_path,
-        "-map", "0:v", "-map", "1:a", "-vf", "scale=out_color_matrix=bt709:out_range=tv,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709",
-        "-c:v", "libx264", "-crf", str(cfg["crf"]), "-preset", "medium",
-        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", cfg["output"],
-    ]
-    frames = _decode(cfg["input"], size)
-    if cfg.get("b_roll"):
-        frames = b_roll.replace_planes(frames, cfg, report, words, _decode)
-    with subprocess.Popen(encoder, stdin=subprocess.PIPE) as writer:
-        for frame in compose(frames, report, words, cfg):
-            writer.stdin.write(frame.tobytes())
-    if writer.returncode:
-        raise ValueError(f"FFmpeg no pudo exportar {cfg['output']} (código {writer.returncode}).")
+    video_filter = ("scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,"
+                    "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709")
+
+    report["video_encoder"] = video_encoder.export(
+        ffmpeg=ff.ffmpeg(), source=cfg["input"], size=size, fps=FPS,
+        frame_count=round(report["duration"] * FPS), crf=cfg["crf"],
+        video_filter=video_filter, output=cfg["output"], render=reel_renderer(cfg, report, words, audio_path),
+    )
 
 
 def _protect_sources(cfg_path, cfg, outputs):

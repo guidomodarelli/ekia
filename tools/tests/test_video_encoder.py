@@ -1,0 +1,116 @@
+"""Exercise H.264 selection, real encoding and safe publication."""
+from pathlib import Path
+import subprocess
+
+import pytest
+
+import ff
+import video_encoder as encoder
+
+
+@pytest.mark.parametrize("system,expected", [
+    ("Darwin", {"h264_videotoolbox"}),
+    ("Windows", {"h264_nvenc", "h264_amf", "h264_qsv"}),
+    ("Linux", {"h264_nvenc", "h264_vaapi"}),
+    ("Other", set()),
+])
+def test_platform_candidates(system, expected):
+    devices = encoder.candidates(system, ["/dev/dri/renderD128"])
+    assert {item.codec for item in devices} == expected, (
+        "ERROR: candidatos incorrectos. POR QUÉ: se probaría un motor incompatible. "
+        "CÓMO: revisá candidates en tools/video_encoder.py.")
+
+
+def test_measured_choice_needs_quality_speed_and_enough_remaining_work():
+    cpu = encoder.Trial(encoder.CPU, .7, 1000, .99)
+    device = encoder.Device("h264_nvenc")
+    fast = encoder.Trial(device, .25, 1030, .989)
+    for trial in [encoder.Trial(device, .72, 1000, .99), encoder.Trial(device, .25, 1000, .94),
+                  encoder.Trial(device, .25, 1500, .99)]:
+        assert encoder.choose(cpu, [trial], 30, 1) == encoder.CPU, (
+            "ERROR: aceleración injustificada. POR QUÉ: empeora tiempo, peso o fidelidad. "
+            "CÓMO: revisá choose en tools/video_encoder.py.")
+    assert encoder.choose(cpu, [fast], 2, 1) == encoder.CPU, (
+        "ERROR: se ignoró el costo de medir. POR QUÉ: el video tardaría más. "
+        "CÓMO: revisá choose en tools/video_encoder.py.")
+    assert encoder.choose(cpu, [fast], 30, 1) == device, (
+        "ERROR: se perdió una mejora medida. POR QUÉ: se desperdicia la GPU. "
+        "CÓMO: revisá choose en tools/video_encoder.py.")
+
+
+def test_failed_hardware_discards_the_partial_file_before_cpu(tmp_path):
+    target = tmp_path / "salida.mp4"
+    attempts = []
+
+    def render(device_args, video_args, destination):
+        attempts.append(video_args[video_args.index("-c:v")+1])
+        if len(attempts) == 1:
+            Path(destination).write_bytes(b"partial")
+            raise encoder.EncodingError("GPU interrumpida")
+        assert not target.exists() and not Path(destination).exists(), (
+            "ERROR: quedó un MP4 parcial. POR QUÉ: se puede publicar un video roto. "
+            "CÓMO: revisá publish en tools/video_encoder.py.")
+        Path(destination).write_bytes(b"complete")
+
+    codec = encoder.publish(encoder.Device("h264_nvenc"), 4000000, 20, "format=yuv420p", target, render)
+    assert attempts == ["h264_nvenc", "libx264"] and codec == "libx264" and target.read_bytes() == b"complete", (
+        "ERROR: salida incorrecta tras un fallo. POR QUÉ: debe quedar solo el segundo resultado. "
+        "CÓMO: revisá publish en tools/video_encoder.py.")
+
+
+def test_non_encoder_error_is_not_retried(tmp_path):
+    target = tmp_path / "out.mp4"
+    target.write_bytes(b"original")
+    calls = []
+
+    def render(*args):
+        calls.append(args)
+        raise ValueError("Composición inválida")
+
+    with pytest.raises(ValueError, match="Composición"):
+        encoder.publish(encoder.Device("h264_vaapi", "/dev/dri/renderD128"), 4000000, 20,
+                        "format=yuv420p", target, render)
+    assert len(calls) == 1 and target.read_bytes() == b"original", (
+        "ERROR: se reintentó una composición inválida. POR QUÉ: se podría reemplazar la entrega. "
+        "CÓMO: revisá publish en tools/video_encoder.py.")
+
+
+def test_real_ffmpeg_automatic_selection_and_cpu_override(tmp_path, monkeypatch):
+    source = tmp_path / "source.mp4"
+    subprocess.run([ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=25:d=9",
+                    "-c:v", "libx264", "-preset", "ultrafast", source], check=True)
+    for mode, crf in (("auto", 20), ("cpu", 20), ("auto", 0)):
+        target = tmp_path / f"{mode}-{crf}.mp4"
+        monkeypatch.setenv("EKIA_VIDEO_ENCODER", mode)
+
+        def render(device_args, video_args, destination):
+            subprocess.run([ff.ffmpeg(), "-v", "error", *device_args, "-i", source, *video_args, destination],
+                           check=True)
+
+        codec = encoder.export(ffmpeg=ff.ffmpeg(), source=source, size=(640, 360), fps=25, frame_count=225,
+                               crf=crf, video_filter="format=yuv420p", output=target, render=render)
+        if mode == "cpu" or crf == 0:
+            assert codec == "libx264", (
+                "ERROR: se ignoró la CPU. POR QUÉ: un pedido sin pérdida necesita x264. "
+                "CÓMO: revisá export en tools/video_encoder.py.")
+        assert ff.duration(target) == 9, (
+            "ERROR: cambió la duración. POR QUÉ: se perdieron cuadros de prueba. "
+            "CÓMO: revisá el render en tools/video_encoder.py.")
+
+
+def test_short_probe_cannot_block_the_real_export(tmp_path, monkeypatch):
+    """A still or a short stream can have a long container duration."""
+    monkeypatch.setenv("EKIA_VIDEO_ENCODER", "auto")
+    source = tmp_path / "short.mp4"
+    subprocess.run([ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "color=s=128x128:r=25:d=3.2",
+                    "-c:v", "libx264", source], check=True)
+
+    def render(device_args, video_args, destination):
+        subprocess.run([ff.ffmpeg(), "-v", "error", *device_args, "-i", source, *video_args, destination],
+                       check=True)
+
+    codec = encoder.export(ffmpeg=ff.ffmpeg(), source=source, size=(128, 128), fps=25, frame_count=225, crf=20,
+                           video_filter="format=yuv420p", output=tmp_path / "out.mp4", render=render)
+    assert codec == "libx264", (
+        "ERROR: se aceptó una muestra truncada. POR QUÉ: no permite comparar los tiempos. "
+        "CÓMO: revisá la validación de cuadros en tools/video_encoder.py.")
