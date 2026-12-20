@@ -15,9 +15,9 @@ En Windows, usá `bun/bun.exe` en lugar de `bun/bin/bun`. Si Chromium ya está i
 
 ## Elección del motor
 
-- `EKIA_HYPERFRAMES=auto` es el valor predeterminado. Si faltan dependencias locales se conserva la composición anterior.
+- `EKIA_HYPERFRAMES=auto` es el valor predeterminado. Si faltan dependencias locales, las capas 2D usan Pillow y el director omite las plantillas 3D en modo automático.
 - `EKIA_HYPERFRAMES=on` exige el motor al generar capas. Si falta una dependencia, la exportación se detiene. Un error durante una animación detiene la entrega también en modo automático.
-- `EKIA_HYPERFRAMES=off` conserva el motor anterior. Para editar sin navegador, combiná esta opción con `--graphics 2d` en `auto_edit.py`. Los modelos 3D necesitan Chromium también en el recorrido anterior.
+- `EKIA_HYPERFRAMES=off` permite editar sin navegador con Pillow. Las plantillas 3D requieren HyperFrames y Chromium. Una solicitud explícita de esas plantillas sin el motor informa el requisito.
 - `HYPERFRAMES_BROWSER_PATH` permite indicar la ruta absoluta a un Chromium local compatible.
 
 Los lotes se generan en directorios temporarios. Reservá espacio para una imagen PNG por cuadro de las capas del estilo base. El estilo kinético agrupa las entradas y reutiliza la imagen estable de cada palabra.
