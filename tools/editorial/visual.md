@@ -8,6 +8,16 @@ Con [HyperFrames](../hyperframes/README.md) disponible, GSAP anima gancho, subt�
 
 Para editar sin navegador usá `EKIA_HYPERFRAMES=off` y `--graphics 2d` con el director. El render base vuelve a Pillow. Un fallo durante la animación detiene la entrega para evitar cambios inadvertidos de estilo.
 
+## Exportación del MP4
+
+La codificación del video es independiente del dibujo de las capas. Con `EKIA_VIDEO_ENCODER=auto`, el kit busca un codificador H.264 compatible. Si falla la codificación por hardware, reinicia la composición desde el primer cuadro con la CPU y conserva la mezcla de audio. El informe `.editorial.json` guarda en `video_encoder` el codificador usado y en `boxes` solo las mediciones del intento final.
+
+El modo automático es el predeterminado. En piezas de 8 segundos o más prueba 40 cuadros del video a partir del primer tercio. Compara libx264 con los motores que puede iniciar FFmpeg en ese equipo. En Linux busca VAAPI por dispositivo y NVENC, en macOS usa VideoToolbox y en Windows prueba NVENC, AMF y Quick Sync. Una prueba fallida o incompleta deja disponible la CPU.
+
+Para elegir hardware, la muestra debe codificarse al menos un 15 % más rápido, recuperar el tiempo de la prueba en la proyección del video completo, perder como máximo 0,005 de similitud estructural (SSIM) frente a libx264 y pesar como máximo un 15 % más. La muestra estima el resultado sobre el material de entrada. Las capas animadas y el audio se componen aparte y el tiempo total puede variar. Para clips más cortos o CRF 0 se usa libx264 directamente.
+
+Usá `EKIA_VIDEO_ENCODER=cpu` para elegir `libx264` directamente. Ambos modos entregan video SDR Rec. 709 en YUV 4:2:0 y audio AAC. La configuración de HyperFrames sigue controlando únicamente la composición visual.
+
 ## Qué se ve y por qué
 
 - **Abrir y ceder el plano.** El gancho entra por escala y opacidad, y se retira al primer cierre de oración o a los cuatro segundos, lo que ocurra primero. Sin voz ni transcripción se mantiene como título durante la pieza. Para una entrada sin pista de audio alcanza con indicar `hook`. Si la pista contiene música sin palabras, pasá un archivo `words` con `[]`.
