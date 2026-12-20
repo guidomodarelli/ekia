@@ -214,8 +214,15 @@ describe("Reloop Lite", () => {
     routes["PUT " + path] = { status: 409, body: { error: "Hay otra revisión" } };
     mountAt(`/lite/v/${REEL}`, reloop.baseUrl);
     fireEvent.click(await screen.findByRole("button", { name: /Resultados/ }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Resultados" }));
-    const campaign = await dialog.findByLabelText("Campaña");
+    const panel = await screen.findByRole("dialog", { name: "Resultados" });
+    expect
+      .soft(
+        panel.getAttribute("data-side"),
+        "ERROR: panel incorrecto. POR QUÉ: Lite debe abrir una hoja inferior. CÓMO: revisá outcome-dialog.tsx.",
+      )
+      .toBe("bottom");
+    const dialog = within(panel);
+    await dialog.findByLabelText("Campaña");
     for (const [name, value] of Object.entries({
       Campaña: "A",
       Audiencia: "Nuevos",
@@ -226,9 +233,30 @@ describe("Reloop Lite", () => {
     })) {
       fireEvent.input(dialog.getByLabelText(name), { target: { value } });
     }
+    for (const name of ["Cancelar", "Guardar resultados"]) {
+      expect
+        .soft(
+          dialog.getByRole("button", { name }).querySelector('svg[aria-hidden="true"]'),
+          "ERROR: falta un ícono. POR QUÉ: la acción debe distinguirse sin leer. CÓMO: revisá outcome-form.tsx.",
+        )
+        .toBeTruthy();
+    }
+    const latest = {
+      revision: 1,
+      savedAt: "2026-12-10T12:00:00Z",
+      values: { campaign: "B", audience: "Nuevos", from: "2026-12-01", to: "2026-12-02", shares: 3 },
+    };
+    routes["GET " + path] = { status: 200, body: { history: [latest], comparable: [] } };
     fireEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
     expect(await dialog.findByText(/Hay otra revisión/)).toBeTruthy();
-    expect((campaign as HTMLInputElement).value).toBe("A");
+    const resolve = await dialog.findByRole("button", { name: "Usar mi versión" });
+    expect(
+      resolve.querySelector('svg[aria-hidden="true"]'),
+      "ERROR: falta un ícono. POR QUÉ: debe distinguirse la resolución del conflicto. CÓMO: revisá outcome-dialog.tsx.",
+    ).toBeTruthy();
+    expect(dialog.getByRole("button", { name: "Guardar resultados" }).hasAttribute("disabled")).toBe(true);
+    fireEvent.click(resolve);
+    expect((dialog.getByLabelText("Campaña") as HTMLInputElement).value).toBe("A");
     expect(lastBodyOf(reloop, "PUT", path)).toMatchObject({
       revision: 0,
       values: { shares: 0, retentionBySecond: [89.5, null, 0] },

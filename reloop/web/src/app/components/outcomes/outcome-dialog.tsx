@@ -1,8 +1,9 @@
+import { CheckCheck, Pencil } from "lucide-react";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Outcome, Results, Revision } from "../../../comun/outcomes.ts";
 import { Button } from "../../../ui/button.tsx";
-import { Dialog } from "../../../ui/dialog.tsx";
+import { Dialog, Sheet } from "../../../ui/dialog.tsx";
 import { useConfirm } from "../../../ui/confirm-dialog.tsx";
 import { useLeaveGuard } from "../../lib/use-leave-guard.ts";
 import { ApiError } from "../../api/api-client.ts";
@@ -12,7 +13,7 @@ import { OutcomeForm } from "./outcome-form.tsx";
 import { OutcomeView } from "./outcome-view.tsx";
 
 /** Mount on demand. Editing pins a revision so a refresh cannot silently overwrite another save. */
-export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }) {
+export function OutcomeDialog({ vid, close, lite = false }: { vid: string; close: () => void; lite?: boolean }) {
   const api = useApi();
   const cache = useQueryClient();
   const confirm = useConfirm();
@@ -68,16 +69,16 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
   }
   const editing = edit !== null || !current;
   const conflict = editing && current && current.revision !== edit?.base?.revision;
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) void leave();
-      }}
-      title="Resultados"
-      size="wide"
-      description="Datos que cargás a mano para esta versión del video."
-    >
+  const panel = {
+    open: true,
+    title: "Resultados",
+    description: "Datos que cargás a mano para esta versión del video.",
+    onOpenChange: (open: boolean) => {
+      if (!open) void leave();
+    },
+  };
+  const content = (
+    <>
       {query.isPending ? <p role="status">Leyendo resultados…</p> : null}
       {query.isError ? (
         <ApiErrorNotice
@@ -118,7 +119,7 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
                     setIssue("");
                   }}
                 >
-                  Revisé los cambios y quiero guardar mi versión
+                  <CheckCheck aria-hidden="true" /> Usar mi versión
                 </Button>
               </div>
             ) : null}
@@ -131,10 +132,21 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
                 Resultados guardados.
               </p>
             ) : null}
-            <Button onClick={() => setEdit({ base: current })}>Editar última medición</Button>
+            <Button onClick={() => setEdit({ base: current })}>
+              <Pencil aria-hidden="true" /> Editar última medición
+            </Button>
           </>
         )
       ) : null}
+    </>
+  );
+  return lite ? (
+    <Sheet {...panel} side="bottom">
+      {content}
+    </Sheet>
+  ) : (
+    <Dialog {...panel} size="wide">
+      {content}
     </Dialog>
   );
 }

@@ -5,7 +5,21 @@
  * Scrolling down: the skill that learns from the comments, copy the link and download to Photos.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AudioLines, Circle, Menu, Mic, Pause, Play, RectangleHorizontal, Undo2, ChevronDown } from "lucide-react";
+import {
+  AudioLines,
+  ChartNoAxesCombined,
+  Link,
+  Download,
+  type LucideIcon,
+  Circle,
+  Menu,
+  Mic,
+  Pause,
+  Play,
+  RectangleHorizontal,
+  Undo2,
+  ChevronDown,
+} from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { cn } from "cn";
 import type { CommentSent } from "../../../server/routes/review.ts";
@@ -807,6 +821,7 @@ export function ReelPage({ id }: { id: string }) {
         <p className="mx-4 mt-[22px] mb-[7px] text-[11.5px] font-medium text-muted-foreground">Este video</p>
         <div className="flex flex-col gap-0.5 px-2">
           <ActionRow
+            icon={ChartNoAxesCombined}
             title="Resultados"
             detail="Cargar métricas y comparar versiones"
             onClick={() => {
@@ -815,11 +830,13 @@ export function ReelPage({ id }: { id: string }) {
             }}
           />
           <ActionRow
+            icon={Link}
             title="Copiar link"
             detail="Para mandarlo por WhatsApp o mail"
             onClick={() => void copyAndSay(videoLink(id), ui, "Link copiado")}
           />
           <ActionRow
+            icon={Download}
             title="Descargar video"
             detail="Va a Fotos, en la misma calidad que en la compu"
             onClick={() => ui.download([{ vid: id, title: loadedMeta?.title ?? "Video" }])}
@@ -827,7 +844,7 @@ export function ReelPage({ id }: { id: string }) {
         </div>
         <p className="mx-4 mt-2 text-[13px] leading-[1.4] text-muted-foreground">{info}</p>
       </div>
-      {resultsOpen ? <OutcomeDialog key={id} vid={id} close={() => setResultsOpen(false)} /> : null}
+      {resultsOpen ? <OutcomeDialog lite key={id} vid={id} close={() => setResultsOpen(false)} /> : null}
       {drawerOpen ? (
         <CommentsDrawer
           comments={comments}
@@ -861,14 +878,27 @@ export function ReelPage({ id }: { id: string }) {
 
 /** One action of «Este video»: a row (ReUI's ghost button, tall enough for two lines) with its name in violet and what
  * it does under it. */
-function ActionRow({ title, detail, onClick }: { title: string; detail: string; onClick: () => void }) {
+function ActionRow({
+  icon: Icon,
+  title,
+  detail,
+  onClick,
+}: {
+  icon: LucideIcon;
+  title: string;
+  detail: string;
+  onClick: () => void;
+}) {
   return (
     <Button
       variant="ghost"
       className="h-auto w-full flex-col items-start gap-0.5 py-2.5 text-left font-normal whitespace-normal"
       onClick={onClick}
     >
-      <b className="text-[15.5px] font-semibold text-primary">{title}</b>
+      <b className="flex items-center gap-2 text-[15.5px] font-semibold text-primary">
+        <Icon aria-hidden="true" />
+        {title}
+      </b>
       <small className="text-[12.5px] text-muted-foreground">{detail}</small>
     </Button>
   );

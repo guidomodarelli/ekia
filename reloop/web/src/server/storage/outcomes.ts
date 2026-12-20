@@ -50,7 +50,10 @@ export async function* matchingVideos(env: Bindings, vid: string, group: string)
   do {
     const page = await env.VIDEOS.list({ prefix, include: ["customMetadata"], ...(cursor ? { cursor } : {}) });
     for (const item of page.objects) {
-      if (item.key !== outcomesKey(vid) && item.customMetadata?.cohort === index)
+      // Backups created before the comparison index was preserved have no metadata.
+      // The route rechecks each candidate against its current saved values.
+      const savedGroup = item.customMetadata?.cohort;
+      if (item.key !== outcomesKey(vid) && (!savedGroup || savedGroup === index))
         yield item.key.slice(prefix.length, -".json".length);
     }
     cursor = page.truncated ? page.cursor : undefined;

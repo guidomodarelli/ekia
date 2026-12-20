@@ -1,3 +1,4 @@
+import { Save, X } from "lucide-react";
 import { useState } from "react";
 import { AutoGrowTextarea, TextInput } from "../../../ui/fields.tsx";
 import { Button } from "../../../ui/button.tsx";
@@ -137,10 +138,10 @@ export function OutcomeForm({
         {children}
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="ghost" onClick={onCancel}>
-            Cancelar
+            <X aria-hidden="true" /> Cancelar
           </Button>
           <Button type="submit" disabled={conflict}>
-            {pending ? "Guardando…" : "Guardar resultados"}
+            <Save aria-hidden="true" /> {pending ? "Guardando…" : "Guardar resultados"}
           </Button>
         </div>
       </fieldset>

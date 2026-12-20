@@ -838,11 +838,20 @@ it("opens saved outcomes on demand and compares matching variants", async () => 
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: "Más opciones" }));
   await user.click(await screen.findByRole("menuitem", { name: "Resultados" }));
-  const dialog = within(await screen.findByRole("dialog", { name: "Resultados" }));
+  const panel = await screen.findByRole("dialog", { name: "Resultados" });
+  expect(
+    panel.getAttribute("data-slot"),
+    "ERROR: se perdió el diálogo. POR QUÉ: la compu usa un panel centrado. CÓMO: revisá outcome-dialog.tsx.",
+  ).toBe("dialog-content");
+  const dialog = within(panel);
   expect(await dialog.findByRole("img", { name: /Retención por segundo/ })).toBeTruthy();
   expect(dialog.getByText(/Del segundo 3 al 4 bajó 7,5 puntos porcentuales/)).toBeTruthy();
   expect(dialog.getByText(/Del segundo 1 al 2 bajó 20 puntos porcentuales/)).toBeTruthy();
   expect(dialog.getByText("01/12/2026 al 10/12/2026")).toBeTruthy();
+  expect(
+    dialog.getByRole("button", { name: "Editar última medición" }).querySelector('svg[aria-hidden="true"]'),
+    "ERROR: acción sin ícono. POR QUÉ: editar debe reconocerse de un vistazo. CÓMO: revisá outcome-dialog.tsx.",
+  ).toBeTruthy();
   expect(dialog.getByText("14")).toBeTruthy();
   expect(dialog.getByText("0")).toBeTruthy();
 });
