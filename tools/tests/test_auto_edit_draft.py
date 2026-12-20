@@ -137,3 +137,20 @@ def test_automatic_mix_has_a_level_only_when_requested(path, tmp_path, planned):
         assert job.get("input") and "music" not in job and "music_level_db" not in job, (
             "ERROR: se agregó una pista que la persona quitó. POR QUÉ: se debe conservar el silencio. "
             "CÓMO: revisá la preparación de la música en tools/director/delivery.py.")
+
+
+@pytest.mark.parametrize("engine,brief,expected", [
+    ("kinetic", "[cristal] Explicá los pasos", True),
+    ("kinetic", "Hablamos de cristal", False),
+    ("ekia", "[cristal]", False),
+])
+def test_glass_finish_requires_an_explicit_kinetic_brief(tmp_path, planned, engine, brief, expected):
+    from director.delivery import prepare_job
+    project, _ = planned
+    draft = read_draft(tmp_path, project.draft)
+    draft.context["engine"] = engine
+    draft.context["preferences"]["brief"] = brief
+    job = prepare_job(draft, project.work, {"path": None})
+    assert job.get("premium", False) is expected, (
+        "ERROR: acabado incorrecto. POR QUÉ: se pierde la elección visual del encargo. "
+        "CÓMO: revisá la transmisión del brief en director/delivery.py.")
