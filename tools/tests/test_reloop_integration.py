@@ -1530,6 +1530,27 @@ class ReloopPhoneDoorTests(unittest.TestCase):
         connection.close()
         return answer
 
+    def test_outcomes_survive_phone_and_computer_edits(self):
+        _, headers, _ = self.through_door("POST", "/phone", {"code": self.gate.conf["code"]})
+        cookie = headers["set-cookie"].split(";", 1)[0]
+        _, video = self.server.request("POST", "/api/upload/start", {"title": "Ensayo", "type": "video/mp4"})
+        path = f"/api/outcomes/{video['vid']}"
+        values = {"campaign": "Ensayo", "audience": "Público nuevo", "from": "2026-11-01", "to": "2026-11-07",
+                  "shares": 0, "retentionBySecond": [88, None, 0]}
+        repair = ("ERROR: resultados inconsistentes. POR QUÉ: una revisión puede perderse entre compu y celu. "
+                  "CÓMO: revisá reloop/web/src/server/routes/outcomes.ts y la puerta en tools/phone.py.")
+        status, _, response = self.through_door("PUT", path, {"revision": 0, "values": values}, cookie=cookie)
+        self.assertEqual((status, json.loads(response).get("revision")), (200, 1), repair)
+        status, report = self.server.request("GET", path)
+        self.assertEqual((status, report["history"][0]["values"]), (200, values), repair)
+        changed = {**values, "shares": 11}
+        status, _ = self.server.request("PUT", path, {"revision": 1, "values": changed})
+        self.assertEqual(status, 200, repair)
+        status, _, _ = self.through_door("PUT", path, {"revision": 1, "values": values}, cookie=cookie)
+        self.assertEqual(status, 409, repair)
+        _, _, response = self.through_door("GET", path, cookie=cookie)
+        self.assertEqual([row["values"] for row in json.loads(response)["history"]], [changed, values], repair)
+
     def test_the_phone_enters_with_the_code_and_lands_on_lite_in_the_app(self):
         status, headers, _ = self.through_door("GET", "/lite")
         self.assertEqual((status, headers.get("location")), (302, "/phone"), "ERROR: sin la cookie del celu, /lite no "

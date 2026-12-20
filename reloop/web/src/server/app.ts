@@ -16,6 +16,7 @@ import { onlyFromThisComputer, unknownRouteMessage, withSession } from "./middle
 import { fileRoutes } from "./routes/files.ts";
 import { ideasRoutes } from "./routes/ideas.ts";
 import { libraryRoutes } from "./routes/library.ts";
+import { outcomeRoutes } from "./routes/outcomes.ts";
 import { pageRoutes } from "./routes/pages.ts";
 import { pausesRoutes } from "./routes/pauses.ts";
 import { preproductionRoutes } from "./routes/preproduction.ts";
@@ -42,6 +43,7 @@ const api = new Hono<ReloopEnv>()
   .route("/", watchRoutes)
   .route("/", uploadRoutes)
   .route("/", libraryRoutes)
+  .route("/", outcomeRoutes)
   .route("/", reviewRoutes)
   .route("/", pausesRoutes);
 

@@ -259,3 +259,40 @@ a través de `components/sidebar-layout.tsx`:
 - El video (`/v/$id`) necesita todo el ancho: usa `SidebarPanelLayout` (la barra siempre como panel) y pone
   `<SidebarToggle />` (☰, solo el dueño) en su cabecera.
 - Las carpetas llevan `data-drop-folder`: la biblioteca escucha ahí cuando arrastrás videos para moverlos.
+
+## Resultados manuales por video
+
+En la revisión de escritorio elegí **Más opciones → Resultados**. En el celular buscá **Este video → Resultados**, debajo de los comentarios. Usá un video de la biblioteca por variante. Cada guardado conserva las revisiones anteriores. La aplicación no consulta ni publica en redes.
+
+La API requiere la sesión del propietario. Consultá la revisión actual y las variantes comparables con el identificador del video.
+
+```sh
+curl "http://127.0.0.1:8795/api/outcomes/$VID"
+```
+
+La respuesta trae `history` de más reciente a más antigua y `comparable` con la última medición de hasta 20 videos vigentes con igual campaña, audiencia y fechas. Si hay más, llega `truncated: true`. El orden no implica un ranking. Contrastá las definiciones de conversión, las monedas y el volumen de cada variante antes de interpretar una diferencia.
+
+Para registrar una medición, enviá `PUT` a la misma URL con la revisión leída de `history[0].revision`, o 0 para el primer registro. El siguiente ejemplo usa datos ficticios.
+
+```json
+{
+  "revision": 0,
+  "values": {
+    "campaign": "Ejemplo",
+    "audience": "Público nuevo",
+    "from": "2026-11-01",
+    "to": "2026-11-07",
+    "initialRetention": 42,
+    "retentionBySecond": [94, null, 42],
+    "averageSeconds": 2.7,
+    "completion": 15,
+    "shares": 0,
+    "ctr": 1.8,
+    "conversion": 2.2,
+    "costPerCustomer": 14.5,
+    "currency": "USD"
+  }
+}
+```
+
+Cada envío representa una medición completa. Omití las métricas que no conocés. Un cero significa un dato medido. La retención inicial se toma a los tres segundos. La serie arranca en el segundo 1 y admite hasta 3600 posiciones, con `null` para un segundo sin dato. Los porcentajes van de 0 a 100. El costo por cliente requiere la moneda de tres letras. Ante un 409, consultá de nuevo y revisá los cambios antes de guardar una nueva versión.

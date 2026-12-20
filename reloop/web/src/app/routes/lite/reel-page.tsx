@@ -21,6 +21,7 @@ import { useAttentiveResponse } from "../../components/claude-attentive-dock.tsx
 import { videoLink } from "../../lib/share.ts";
 import { useDictation } from "../../lib/use-dictation.ts";
 import { BackButton } from "./back-button.tsx";
+import { OutcomeDialog } from "../../components/outcomes/outcome-dialog.tsx";
 import { CommentsDrawer } from "./comments-drawer.tsx";
 import { PausesDrawer } from "./pauses-drawer.tsx";
 import { useWaitingPauses } from "../../components/pause-review.tsx";
@@ -129,6 +130,7 @@ export function ReelPage({ id }: { id: string }) {
   const [text, setText] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [resultsOpen, setResultsOpen] = useState(false);
   const [pausesOpen, setPausesOpen] = useState(false);
   const waitingPauses = useWaitingPauses(id, !!loadedMeta?.hasPauses);
   const [pendingStatus, setPendingStatus] = useState<VideoStatus | null>(null);
@@ -805,6 +807,14 @@ export function ReelPage({ id }: { id: string }) {
         <p className="mx-4 mt-[22px] mb-[7px] text-[11.5px] font-medium text-muted-foreground">Este video</p>
         <div className="flex flex-col gap-0.5 px-2">
           <ActionRow
+            title="Resultados"
+            detail="Cargar métricas y comparar versiones"
+            onClick={() => {
+              pause();
+              setResultsOpen(true);
+            }}
+          />
+          <ActionRow
             title="Copiar link"
             detail="Para mandarlo por WhatsApp o mail"
             onClick={() => void copyAndSay(videoLink(id), ui, "Link copiado")}
@@ -817,6 +827,7 @@ export function ReelPage({ id }: { id: string }) {
         </div>
         <p className="mx-4 mt-2 text-[13px] leading-[1.4] text-muted-foreground">{info}</p>
       </div>
+      {resultsOpen ? <OutcomeDialog key={id} vid={id} close={() => setResultsOpen(false)} /> : null}
       {drawerOpen ? (
         <CommentsDrawer
           comments={comments}

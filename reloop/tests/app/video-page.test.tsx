@@ -803,3 +803,46 @@ describe("las pausas (solo el dueño, si el video se subió con sus pausas)", ()
     );
   });
 });
+
+it("opens saved outcomes on demand and compares matching variants", async () => {
+  localStorage.setItem("auth_token", "local");
+  const values = {
+    campaign: "Prueba",
+    audience: "Nuevos",
+    from: "2026-12-01",
+    to: "2026-12-10",
+    shares: 0,
+    retentionBySecond: [100, null, 20, 12.5],
+  };
+  const saved = { values, revision: 1, savedAt: "2026-12-11T08:00:00Z" };
+  reloop = await startVideoReloop(
+    {},
+    {
+      [`GET /api/outcomes/${VID}`]: {
+        status: 200,
+        body: {
+          history: [saved],
+          comparable: [
+            {
+              ...saved,
+              vid: "abcdef0124",
+              title: "Segunda versión",
+              values: { ...values, shares: 14, retentionBySecond: [80, 60, 61] },
+            },
+          ],
+        },
+      },
+    },
+  );
+  mountVideo(reloop);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Más opciones" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Resultados" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Resultados" }));
+  expect(await dialog.findByRole("img", { name: /Retención por segundo/ })).toBeTruthy();
+  expect(dialog.getByText(/Del segundo 3 al 4 bajó 7,5 puntos porcentuales/)).toBeTruthy();
+  expect(dialog.getByText(/Del segundo 1 al 2 bajó 20 puntos porcentuales/)).toBeTruthy();
+  expect(dialog.getByText("01/12/2026 al 10/12/2026")).toBeTruthy();
+  expect(dialog.getByText("14")).toBeTruthy();
+  expect(dialog.getByText("0")).toBeTruthy();
+});

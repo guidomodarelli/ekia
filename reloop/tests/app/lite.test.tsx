@@ -208,6 +208,33 @@ describe("Reloop Lite", () => {
     await reloop.stop();
   });
 
+  it("keeps the outcome draft after a failed save, including zero and missing seconds", async () => {
+    const path = `/api/outcomes/${REEL}`;
+    routes["GET " + path] = { status: 200, body: { history: [], comparable: [] } };
+    routes["PUT " + path] = { status: 409, body: { error: "Hay otra revisión" } };
+    mountAt(`/lite/v/${REEL}`, reloop.baseUrl);
+    fireEvent.click(await screen.findByRole("button", { name: /Resultados/ }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Resultados" }));
+    const campaign = await dialog.findByLabelText("Campaña");
+    for (const [name, value] of Object.entries({
+      Campaña: "A",
+      Audiencia: "Nuevos",
+      Desde: "2026-12-01",
+      Hasta: "2026-12-02",
+      Compartidos: "0",
+      "Retención por segundo (%)": "89,5; -; 0",
+    })) {
+      fireEvent.input(dialog.getByLabelText(name), { target: { value } });
+    }
+    fireEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
+    expect(await dialog.findByText(/Hay otra revisión/)).toBeTruthy();
+    expect((campaign as HTMLInputElement).value).toBe("A");
+    expect(lastBodyOf(reloop, "PUT", path)).toMatchObject({
+      revision: 0,
+      values: { shares: 0, retentionBySecond: [89.5, null, 0] },
+    });
+  });
+
   it("lists the videos to review with each filter's count, and the two tabs", async () => {
     mountAt("/lite", reloop.baseUrl);
 
