@@ -640,9 +640,17 @@ describe("language evidence", () => {
         { texto: "Llega el lunes por correo." },
         { texto: "Vas a pagar diez pesos." },
         { texto: "Le toca a Julia llamar." },
+        { texto: "Juan tiene que llamar hoy." },
+        { texto: "¿José recibe la carta?" },
       ],
     });
-    const spoken = ["Llega el martes por correo.", "Vas a pagar cien pesos.", "Le toca a Juan llamar."];
+    const spoken = [
+      "Llega el martes por correo.",
+      "Vas a pagar cien pesos.",
+      "Le toca a Juan llamar.",
+      "Pedro tiene que llamar hoy.",
+      "¿Noé recibe la carta?",
+    ];
     await attach(id, {
       tx: {
         status: "done",
@@ -658,6 +666,10 @@ describe("language evidence", () => {
       evidence.blocks.slice(1).every((block) => block.status === "different"),
       `${suggestionError}`,
     ).toBe(true);
+    expect(
+      evidence.blocks[4]?.takes,
+      "ERROR: Faltan los nombres en las tomas. POR QUÉ: Se revisan como diferencias de contenido. CÓMO: Comprobá differenceOf en recording-takes.ts.",
+    ).toMatchObject(Array.from({ length: 2 }, () => ({ difference: { scripted: "Juan", spoken: "Pedro" } })));
     expect(evidence.suggestions, `${suggestionError}`).toStrictEqual([]);
   });
 

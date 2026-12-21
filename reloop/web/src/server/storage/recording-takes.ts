@@ -230,6 +230,13 @@ const FACTUAL_WORDS = new Set([
 ]);
 const MIN_OBSERVATIONS = 2;
 
+// Sentence case cannot distinguish a name from a verb. Only accept familiar action words in that position.
+const OPENING_ACTIONS = new Set([
+  ..."abrí agregá apretá armá buscá cambiá compartí completá comprá copiá creá".split(" "),
+  ..."decí dejá elegí escribí fijate grabá guardá hacé ingresá leé mirá mostrá".split(" "),
+  ..."pensá poné probá revisá seleccioná tocá usá volvé".split(" "),
+]);
+
 /** Show changes to values, dates, negations and capitalized names in context only. */
 function mayBeFactual(change: Difference, line: string): boolean {
   const text = `${change.scripted} ${change.spoken}`;
@@ -239,7 +246,8 @@ function mayBeFactual(change: Difference, line: string): boolean {
   )
     return true;
   const atStart = line.replace(/^[¡¿«“"']+/, "").startsWith(change.scripted);
-  return !atStart && /\p{Lu}/u.test(text);
+  if (!/\p{Lu}/u.test(text)) return false;
+  return !atStart || ![change.scripted, change.spoken].every((word) => OPENING_ACTIONS.has(word.toLowerCase()));
 }
 
 function languageSuggestions(blocks: { id: string; scripted: string; takes: RecordedTake[] }[]): LanguageSuggestion[] {
