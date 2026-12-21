@@ -3,22 +3,28 @@
  *
  * @module script-durations
  */
-import { CLOSE_ENOUGH_SHARE, formatMinutesSeconds, type ScriptMeasure } from "./script-text.ts";
+import { durationRange, formatMinutesSeconds, type DurationRange, type ScriptMeasure } from "./script-text.ts";
 
 /** A short opening can take less than a second. */
 const seconds = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 });
 
-/** Only the complete video's time can fall outside the requested margin. */
-function timeDifference(version: ScriptMeasure, requestedSeconds: number) {
-  if (requestedSeconds <= 0 || version.close) return null;
-  const difference = version.seconds - requestedSeconds;
-  return (
-    <span className="whitespace-nowrap text-warning-foreground">
-      {difference > 0 ? "+" : "−"}
-      {seconds.format(Math.abs(difference))} s
-      <span className="sr-only"> {difference > 0 ? "por encima" : "por debajo"} del objetivo</span>
-    </span>
-  );
+/** Show the distance from the nearest limit, even if rounding would make the total look in range. */
+function timingOf(version: ScriptMeasure, range: DurationRange | null, approximation = "") {
+  const total = formatMinutesSeconds(version.seconds);
+  if (!range || version.close) return { total: approximation + total, difference: null };
+  const above = version.seconds > range.maximum;
+  const limit = above ? range.maximum : range.minimum;
+  const distance = seconds.format(Math.abs(version.seconds - limit));
+  const prefix = above ? ">" : "<";
+  return {
+    total: (Math.round(version.seconds) === limit ? prefix : approximation) + total,
+    difference: (
+      <span className="whitespace-nowrap text-warning-foreground">
+        {distance === "0" ? `${above ? "↑" : "↓"} <0,1 s` : `${above ? "+" : "−"}${distance} s`}
+        <span className="sr-only"> {above ? "por encima" : "por debajo"} del rango</span>
+      </span>
+    ),
+  };
 }
 
 /**
@@ -34,25 +40,23 @@ export function ScriptDurations({
   versions: readonly [ScriptMeasure, ...ScriptMeasure[]];
   requestedSeconds: number;
 }) {
+  const range = durationRange(requestedSeconds);
   if (versions.length === 1) {
     const [version] = versions;
+    const { total, difference } = timingOf(version, range, "≈ ");
     return (
       <>
         <span>
-          {version.words} palabras · dura ≈ {formatMinutesSeconds(version.seconds)} a tu ritmo
-          {requestedSeconds > 0 ? ` · pediste ${requestedSeconds} s` : null}
+          {version.words} palabras · dura {total} a tu ritmo
         </span>
-        {timeDifference(version, requestedSeconds)}
+        {range ? <span className="whitespace-nowrap">Rango {range.label}</span> : null}
+        {difference}
       </>
     );
   }
   return (
     <>
-      {requestedSeconds > 0 ? (
-        <span>
-          Total orientativo {requestedSeconds} s (±{CLOSE_ENOUGH_SHARE * 100} %)
-        </span>
-      ) : null}
+      {range ? <span>Rango del video {range.label}</span> : null}
       <table
         aria-label="Duración por versión"
         className="w-full max-w-xs text-right text-sm leading-snug tabular-nums sm:ml-auto"
@@ -70,17 +74,20 @@ export function ScriptDurations({
           </tr>
         </thead>
         <tbody>
-          {versions.map((version, index) => (
-            <tr key={index}>
-              <th scope="row" className="text-left font-medium text-foreground">
-                G{index + 1}
-              </th>
-              <td>{seconds.format(version.starts[1] ?? version.seconds)} s</td>
-              <td>{version.words}</td>
-              <td className="pl-5 text-left font-medium text-foreground">{formatMinutesSeconds(version.seconds)}</td>
-              <td className="pl-2 text-left text-xs">{timeDifference(version, requestedSeconds)}</td>
-            </tr>
-          ))}
+          {versions.map((version, index) => {
+            const { total, difference } = timingOf(version, range);
+            return (
+              <tr key={index}>
+                <th scope="row" className="text-left font-medium text-foreground">
+                  G{index + 1}
+                </th>
+                <td>{seconds.format(version.starts[1] ?? version.seconds)} s</td>
+                <td>{version.words}</td>
+                <td className="pl-5 text-left font-medium text-foreground">{total}</td>
+                <td className="pl-2 text-left text-xs">{difference}</td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </>

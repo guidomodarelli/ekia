@@ -12,7 +12,7 @@ import { useRaisedNotices } from "../../../ui/toaster.tsx";
 import type { ScriptSummary } from "../../api/queries/scripts.ts";
 import { SelectIcon, TrashIcon } from "../../components/icons.tsx";
 import { intentLabel, shapeLabel } from "./script-intent-model.ts";
-import { formatScriptDate, scriptHtml } from "./script-text.ts";
+import { durationRange, formatScriptDate, scriptHtml } from "./script-text.ts";
 
 /** The selected scripts, with the last one touched as the anchor for Shift. */
 export interface ScriptSelection {
@@ -63,17 +63,25 @@ export function useScriptSelection(): ScriptSelection {
 }
 
 /** The API's word count includes G1 and the shared lines, even when the script has multiple openings. */
-const metaOf = (script: ScriptSummary): string =>
-  [
-    intentLabel(script.intencion),
-    shapeLabel(script.forma),
-    script.segundos ? `${script.segundos} s` : "Duración libre",
-    `${script.palabras ?? 0} palabras${(script.ganchos ?? 1) > 1 ? " con G1" : ""}`,
-    (script.ganchos ?? 1) > 1 ? `${script.ganchos} ganchos` : "",
+function metaOf(script: ScriptSummary) {
+  const purpose = [intentLabel(script.intencion), shapeLabel(script.forma)].filter(Boolean).join(" · ");
+  const hooks = script.ganchos ?? 1;
+  const details = [
+    `${script.palabras ?? 0} palabras${hooks > 1 ? " con G1" : ""}`,
+    hooks > 1 ? `${hooks} ganchos` : "",
     script.creado ? formatScriptDate(script.creado) : "",
   ]
     .filter(Boolean)
     .join(" · ");
+  return (
+    <>
+      {purpose && `${purpose} · `}
+      <span className="whitespace-nowrap">{durationRange(script.segundos)?.label ?? "Duración libre"}</span>
+      {" · "}
+      {details}
+    </>
+  );
+}
 
 /**
  * The list.

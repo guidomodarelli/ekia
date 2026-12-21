@@ -83,20 +83,30 @@ describe("script-text", () => {
   });
 
   it.each([
-    [54, 2, 30, true],
-    [66, 2, 30, true],
-    [99, 2.25, 40, true],
-    [45, 2.5, 20, true],
-    [66, 2.4, 25, true],
-    [53, 2, 30, false],
-    [67, 2, 30, false],
-  ] as const)("checks %i words at %f words/s against %i s before rounding", (words, rate, goal, close) => {
-    const lines = ["Mirá.", "dato ".repeat(words - 2), "Guardalo."];
+    [15, 2, [23, 24, 30, 36, 37]],
+    [30, 2, [49, 50, 60, 70, 71]],
+    [30, 2.2, [54, 55, 66, 77, 78]],
+    [45, 2, [73, 74, 90, 106, 107]],
+    [45, 2.3, [85, 86, 104, 121, 122]],
+    [60, 1, [49, 50, 60, 70, 71]],
+    [90, 2, [159, 160, 180, 200, 201]],
+    [150, 2, [279, 280, 300, 320, 321]],
+  ] as const)("checks both ends of the %i s range at %f words/s before rounding", (goal, rate, counts) => {
+    const included = counts.map(
+      (words) => measureScript(["Mirá.", "dato ".repeat(words - 2), "Guardalo."], rate, goal).close,
+    );
 
     expect(
-      measureScript(lines, rate, goal).close,
-      "ERROR: margen de duración incorrecto. POR QUÉ: los extremos del ±10 % también cuentan. CÓMO: compará el total sin redondear en script-text.ts.",
-    ).toBe(close);
+      included,
+      "ERROR: límites incorrectos. POR QUÉ: ambos extremos cuentan y el margen máximo es de 10 s por lado. CÓMO: compará el total sin redondear en measureScript de script-text.ts.",
+    ).toStrictEqual([false, true, true, true, false]);
+  });
+
+  it("accepts any length when the duration is free", () => {
+    expect(
+      measureScript(["Un ejemplo."], 2, 0).close,
+      "ERROR: se aplicó un margen a un guion libre. POR QUÉ: no tiene duración objetivo. CÓMO: revisá el caso libre en measureScript de script-text.ts.",
+    ).toBe(true);
   });
 
   it("keeps only the key-word marks when saving an edited line", () => {

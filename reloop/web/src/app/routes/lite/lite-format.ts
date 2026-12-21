@@ -1,4 +1,5 @@
 /** The texts Reloop Lite builds from the data: timecodes, durations, dates, sizes, file names and the scripts' HTML. */
+import { spokenSeconds } from "../preproduction/script-text.ts";
 
 /** Reloop's frame rate when the video does not say it (the same rule as the review on the computer). */
 export const DEFAULT_FPS = 30;
@@ -121,6 +122,6 @@ export function scriptWordCount(texts: readonly string[]): number {
  * @returns the text.
  */
 export function scriptDuration(wordCount: number, wordsPerSecond: number): string {
-  const seconds = Math.max(1, Math.round((wordCount || 0) / wordsPerSecond));
+  const seconds = Math.max(1, Math.round(spokenSeconds(wordCount || 0, wordsPerSecond)));
   return seconds < 60 ? `${seconds} s` : minutesSeconds(seconds);
 }

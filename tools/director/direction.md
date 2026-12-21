@@ -56,7 +56,21 @@ Cada apertura va completa en `gancho` (G1) o en un elemento de `ganchos_extra` (
 
 `preproduction.py save` y `preproduction.py hook` muestran cuánto dura cada apertura y cuánto dura su versión completa. Al calcular cada total se cuentan una vez el desarrollo y el cierre elegido. Los tiempos y avisos `story.*` usan el ritmo de habla guardado en Reloop. En la revisión local con `check_script` podés pasar `ritmo` en el guion, en palabras por segundo. A falta de una medición se usa el promedio de 2,7.
 
-El campo `segundos` es opcional. Si lo omitís, un guion nuevo queda con duración libre y `save --id` conserva el objetivo del guion que reemplazás. Usá `"segundos": 0` para quitar el objetivo. Con `"segundos": 30`, por ejemplo, el aviso te indica qué versiones se alejan más del 10 % de los 30 segundos para que las pruebes en voz alta. Con duración libre solo se estiman los tiempos.
+El campo `segundos` es opcional. Si lo omitís, un guion nuevo queda con duración libre y `save --id` conserva la referencia del guion que reemplazás. Usá `"segundos": 0` para quitarla. Con duración libre se estiman los tiempos sin avisos de desvío.
+
+Para el video completo, `save`, `hook`, `list` y `show` muestran un rango orientativo. El margen por lado es un sexto de la referencia, redondeado al segundo más cercano (medio segundo se redondea hacia arriba), con un máximo de 10 s. Ambos extremos están incluidos.
+
+| Referencia | Rango orientativo |
+| --- | --- |
+| 15 s | 12–18 s |
+| 30 s | 25–35 s |
+| 45 s | 37–53 s |
+| 60 s | 50–70 s |
+| 90 s | 80–100 s |
+
+Al medir el ritmo, `preproduction.py pace` traduce los rangos de 30 y 60 s a palabras enteras. Con un ritmo guardado de 2,57 palabras por segundo, por ejemplo, entran entre 65 y 89 palabras en 25–35 s y entre 129 y 179 en 50–70 s.
+
+Si una versión queda afuera, el aviso indica la diferencia con el extremo más cercano antes de redondear la duración. Para una referencia de 60 s, una versión de 49 s queda 1 s por debajo y una de 71 s queda 1 s por encima. Probá la lectura en voz alta y conservá el ritmo natural. Si la persona pidió un máximo, un mínimo o una duración exacta, respetá ese pedido.
 
 El control avisa si detecta un hueco de plantilla como `[resultado]` en una apertura. Para vender revisa si se habla a quien mira en los primeros tres segundos, el beneficio, la prueba, las cifras, las garantías y la acción. Una repetición o un término técnico pueden ser deliberados. Estos avisos orientan la revisión y permiten guardar el guion.
 
