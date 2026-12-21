@@ -7,13 +7,15 @@
  */
 import { createRoute } from "@tanstack/react-router";
 import { rootRoute } from "../root.tsx";
+import { isRecordingSearch } from "../recording/recording-links.ts";
 import { PreproductionPage } from "./preproduction-page.tsx";
 
 export const preproductionRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/preproduction",
   component: PreproductionPage,
-  validateSearch: (search: Record<string, unknown>): { idea?: string; episode?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { idea?: string; episode?: string; record?: 1 } => ({
+    ...(isRecordingSearch(search) ? { record: 1 } : {}),
     ...(typeof search.idea === "string" && search.idea ? { idea: search.idea } : {}),
     ...(typeof search.episode === "string" && search.episode ? { episode: search.episode } : {}),
   }),

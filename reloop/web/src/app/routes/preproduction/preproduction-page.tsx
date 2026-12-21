@@ -32,6 +32,8 @@ import { Notice } from "../../../ui/notice.tsx";
 import { Skeleton } from "../../../ui/skeleton.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { ApiError } from "../../api/api-client.ts";
+import { RecordingPage } from "../recording/recording-entry.tsx";
+import { isRecordingSearch } from "../recording/recording-links.ts";
 import { useApi } from "../../api/api-context.tsx";
 import {
   scaleProjectsQuery,
@@ -164,6 +166,13 @@ interface ShownScript {
  * @returns Guiones with the shared sidebar.
  */
 export function PreproductionPage() {
+  const recordingId = useLocation({
+    select: ({ search, hash }) => (isRecordingSearch(search) ? scriptIdOf(hash) : null),
+  });
+  return recordingId ? <RecordingPage key={recordingId} id={recordingId} lite={false} /> : <ScriptWorkspace />;
+}
+
+function ScriptWorkspace() {
   const api = useApi();
   const queryClient = useQueryClient();
   const navigate = useNavigate();

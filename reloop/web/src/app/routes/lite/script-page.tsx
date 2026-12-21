@@ -5,14 +5,18 @@
  * reading it asks for the script again, so the person never records an old version.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, Play, Undo2 } from "lucide-react";
+import { useLocation, useNavigate } from "@tanstack/react-router";
+import { CircleCheck, Clapperboard, Play, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "../../../ui/button.tsx";
+import { ROOM_HOST_ATTRIBUTE } from "../../../attentive-dock/install.ts";
 import { useApi } from "../../api/api-context.tsx";
 import { storiesKeys } from "../../api/queries/stories.ts";
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
 import { FREE_DURATION } from "../preproduction/preproduction-constants.ts";
 import { ScriptDurations } from "../preproduction/script-durations.tsx";
+import { isRecordingSearch, recordingHref } from "../recording/recording-links.ts";
+import { RecordingPage } from "../recording/recording-entry.tsx";
 import { closingTexts, intentLabel, requestLabel, shapeLabel } from "../preproduction/script-intent-model.ts";
 import { measureVersions } from "../preproduction/script-text.ts";
 import { BackButton } from "./back-button.tsx";
@@ -60,6 +64,18 @@ function Hook({ label, text }: { label: string; text: string }) {
  * @returns the screen.
  */
 export function ScriptPage({ id }: { id: string }) {
+  const recording = useLocation({ select: ({ search }) => isRecordingSearch(search) });
+  if (recording) return <RecordingPage id={id} lite />;
+  // Keep any room for the floating dock within this page when switching to the full-window reader.
+  return (
+    <div {...{ [ROOM_HOST_ATTRIBUTE]: "" }}>
+      <ScriptDetail id={id} />
+    </div>
+  );
+}
+
+function ScriptDetail({ id }: { id: string }) {
+  const navigate = useNavigate();
   const api = useApi();
   const queryClient = useQueryClient();
   const ui = useLiteUi();
@@ -122,7 +138,7 @@ export function ScriptPage({ id }: { id: string }) {
   return (
     <section
       className="min-h-svh pt-[env(safe-area-inset-top,0px)] select-text [&_em]:font-semibold [&_em]:not-italic"
-      style={{ paddingBottom: `calc(150px + ${BOTTOM_SAFE_AREA})` }}
+      style={{ paddingBottom: `calc(12rem + ${BOTTOM_SAFE_AREA})` }}
     >
       <header className={TOP_BAR}>
         <BackButton fallback="/lite/guiones" />
@@ -156,7 +172,16 @@ export function ScriptPage({ id }: { id: string }) {
           className="fixed inset-x-0 bottom-0 z-(--layer-page-floating) flex flex-col gap-[9px] bg-linear-to-b from-background/0 to-background to-[26%] px-4 pt-[18px]"
           style={{ paddingBottom: BOTTOM_SAFE_AREA }}
         >
-          <Button size="lg" className="w-full" onClick={() => void startReading(script.data)}>
+          <Button
+            size="lg"
+            className="w-full"
+            disabled={setState.isPending}
+            onClick={() => void navigate({ href: recordingHref(id, true) })}
+          >
+            <Clapperboard aria-hidden="true" />
+            Grabar por bloques
+          </Button>
+          <Button size="lg" variant="outline" className="w-full" onClick={() => void startReading(script.data)}>
             <Play fill="currentColor" strokeWidth={0} aria-hidden="true" />
             Leer mientras grabo
           </Button>
