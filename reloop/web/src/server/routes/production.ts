@@ -4,6 +4,8 @@
  */
 import { Hono } from "hono";
 import type { JobRequest, JobCommand, JobReport, JobAgent } from "../../comun/production/jobs.ts";
+import { catalogOf } from "../production/catalog.ts";
+import { savePublication } from "../production/publications.ts";
 import { jobList, readJob, publicJob } from "../production/job-store.ts";
 import { createJob, claimJob, reportJob, changeJob } from "../production/jobs.ts";
 import type { Brief, PreferenceDraft } from "../../comun/production/workspace.ts";
@@ -37,6 +39,13 @@ export const productionRoutes = new Hono<ReloopEnv>()
     sendJson(
       context,
       await togglePreference(context.env, context.req.param("id"), objectOrEmpty(context.req.valid("json"))),
+    ),
+  )
+  .get("/api/production/catalog", async (context) => sendJson(context, await catalogOf(context.env)))
+  .put("/api/production/publications/:id", jsonBody<{ revision: number; published: boolean }>(), async (context) =>
+    sendJson(
+      context,
+      await savePublication(context.env, context.req.param("id"), objectOrEmpty(context.req.valid("json"))),
     ),
   )
   .get("/api/production/jobs", async (context) => sendJson(context, { jobs: await jobList(context.env) }))

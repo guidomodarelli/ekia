@@ -4,6 +4,7 @@ export const metrics = {
   averageSeconds: "Tiempo medio (s)",
   completion: "Finalización (%)",
   shares: "Compartidos",
+  inquiries: "Consultas",
   ctr: "CTR (%)",
   conversion: "Conversión (%)",
   costPerCustomer: "Costo por cliente",
@@ -48,7 +49,7 @@ export function validateOutcome(value: unknown): string | null {
       typeof number !== "number" ||
       !Number.isFinite(number) ||
       number < 0 ||
-      (key === "shares"
+      (key === "shares" || key === "inquiries"
         ? !Number.isSafeInteger(number)
         : key !== "averageSeconds" && key !== "costPerCustomer" && !percent(number))
     )

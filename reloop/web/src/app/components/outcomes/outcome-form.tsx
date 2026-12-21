@@ -106,7 +106,7 @@ export function OutcomeForm({
               {metrics[key]}
               <TextInput
                 name={key}
-                inputMode={key === "shares" ? "numeric" : "decimal"}
+                inputMode={key === "shares" || key === "inquiries" ? "numeric" : "decimal"}
                 defaultValue={initial?.[key] === undefined ? undefined : outcomeDecimal(initial[key])}
               />
             </label>
