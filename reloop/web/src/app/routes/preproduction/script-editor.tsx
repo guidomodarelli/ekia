@@ -172,7 +172,7 @@ export function ScriptEditor({
   /** How many saves of each decision were asked for and have not answered yet: a newer choice still in flight wins over any answer. */
   const pendingDecisions = useRef({ intencion: 0, forma: 0, pedido: 0 });
   const saving = useRef({ editado: script.editado, estado: script.estado, queue: Promise.resolve(), failures: 0 });
-  const [openingRecording, setOpeningRecording] = useState(false);
+  const [failuresBeforeRecording, setFailuresBeforeRecording] = useState<number | null>(null);
   const [status, setStatus] = useState<ScriptStatus>(script.estado ?? "por grabar");
   const [closings, setClosings] = useState<Closings>(() => ({
     chosen: script.cierre ?? "",
@@ -451,18 +451,43 @@ export function ScriptEditor({
     });
   }
 
-  async function openRecording(): Promise<void> {
-    setOpeningRecording(true);
-    const failures = saving.current.failures;
+  // Read the latest rows, including variants added during another save, before leaving the editor.
+  const flushForRecording = useEffectEvent(() => {
     void saveTexts();
     void saveVariants();
     recordingPlan.flush();
     shareResources.flushTexts();
-    await saving.current.queue;
-    setOpeningRecording(false);
-    if (saving.current.failures !== failures || !lines.current.hook?.isConnected) return;
-    void navigate({ to: "/preproduction", search: { record: 1 }, hash: scriptHash(script.id) });
-  }
+    return saving.current.queue;
+  });
+
+  useEffect(() => {
+    if (failuresBeforeRecording === null) return;
+    let cancelled = false;
+
+    async function openWhenSaved() {
+      let pending = flushForRecording();
+      while (true) {
+        await pending;
+        if (cancelled || !lines.current.hook?.isConnected) return;
+        if (saving.current.failures !== failuresBeforeRecording) {
+          setFailuresBeforeRecording(null);
+          return;
+        }
+        const latest = flushForRecording();
+        if (latest === pending) {
+          setFailuresBeforeRecording(null);
+          void navigate({ to: "/preproduction", search: { record: 1 }, hash: scriptHash(script.id) });
+          return;
+        }
+        pending = latest;
+      }
+    }
+
+    void openWhenSaved();
+    return () => {
+      cancelled = true;
+    };
+  }, [failuresBeforeRecording, navigate, script.id]);
 
   function closeReading(): void {
     setReading(null);
@@ -583,8 +608,8 @@ export function ScriptEditor({
         hasProject={projectId !== null}
         online={online}
         onRead={() => void openReading()}
-        onRecord={() => void openRecording()}
-        preparingRecording={openingRecording || shareResources.uploading}
+        onRecord={() => setFailuresBeforeRecording(saving.current.failures)}
+        preparingRecording={failuresBeforeRecording !== null || shareResources.uploading}
         onCopy={() => void copyScript()}
         onToggleRecorded={() => void save({ estado: recorded ? "por grabar" : "grabado" })}
         onAnotherVersion={() =>

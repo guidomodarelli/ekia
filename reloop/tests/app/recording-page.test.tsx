@@ -196,9 +196,9 @@ describe("recording from a script", () => {
     expect(script.estado, `${readerError}`).toBe("grabado");
     const edit = screen.getByRole("link", { name: "Preparar edición" });
     const destination = new URL(edit.getAttribute("href")!, "http://localhost");
-    expect(destination.pathname).toBe("/lite/crear");
-    expect(destination.searchParams.get("resource")).toBe("script:" + FIRST);
-    expect(destination.searchParams.get("kind")).toBe("edit");
+    expect(destination.pathname, `${routeError}`).toBe("/lite/crear");
+    expect(destination.searchParams.get("resource"), `${routeError}`).toBe("script:" + FIRST);
+    expect(destination.searchParams.get("kind"), `${routeError}`).toBe("edit");
     await user.click(await screen.findByRole("button", { name: /Seguir con Armá la carpeta/ }));
     await heading("Apertura 1");
     expect(second.router.state.location.href, `${readerError}`).toBe(`/lite/g/${SECOND}?record=1`);
@@ -226,6 +226,38 @@ describe("recording from a script", () => {
 });
 
 describe("preparing a recording", () => {
+  it("waits for the last words typed while opening the recorder", async () => {
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const path = `POST /api/preproduction/scripts/${FIRST}`;
+    reloop.routes[path] = async (request) => {
+      await pending;
+      script = editScript(script, request.json as Record<string, unknown>);
+      return ok(script);
+    };
+    const { router } = openPage(`/preproduction#/g/${FIRST}`);
+    const hook = await screen.findByRole("textbox", { name: "Gancho" });
+    const latest = "¿Dónde guardaste las fotos de ayer?";
+    const edits = () => reloop.requests.filter((request) => request.method === "POST").map((request) => request.json);
+    hook.textContent = "¿Dónde guardaste las fotos?";
+    fireEvent.input(hook);
+    fireEvent.click(button("Grabar por bloques"));
+    try {
+      await waitFor(() => expect(edits(), `${saveError}`).toHaveLength(1));
+      hook.textContent = latest;
+      fireEvent.input(hook);
+    } finally {
+      release();
+    }
+
+    await heading("Apertura 1");
+    expect(router.state.location.href, `${routeError}`).toBe(desktop);
+    expect(edits(), `${saveError}`).toMatchObject([{ gancho: "¿Dónde guardaste las fotos?" }, { gancho: latest }]);
+    expect(screen.getByText(latest), `${saveError}`).toBeInstanceOf(HTMLElement);
+  });
+
   it("keeps an unsaved edit on screen after a failed save and uses it as soon as the owner retries", async () => {
     const user = userEvent.setup();
     const path = `POST /api/preproduction/scripts/${FIRST}`;
