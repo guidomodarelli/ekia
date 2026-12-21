@@ -55,6 +55,30 @@ async function showReview(url: string, endpoints: FakeRoutes = {}) {
 const dialog = () => screen.findByRole("dialog", { name: "Comparar ediciones" });
 
 describe.each(["/v/", "/lite/v/"])("choosing an edit from %s", (route) => {
+  it.each(["12345e6789", "1234e00006", "1234567890", "%221234e00006%22"])(
+    "loads the exact video from a numeric-looking link %s",
+    async (encoded) => {
+      const alternativeId = encoded.replaceAll("%22", "");
+      const endpoint = `/api/compare/${first}/${alternativeId}`;
+      const router = await showReview(`${route}${first}?compare=${encoded}`, {
+        [`GET ${endpoint}`]: {
+          status: 200,
+          body: { ...edits, alternative: { ...edits.alternative, id: alternativeId } },
+        },
+      });
+      const panel = within(await dialog());
+      expect(
+        router.state.location.href,
+        "ERROR: El enlace cambió de video. POR QUÉ: un código hexadecimal puede parecer un exponente. CÓMO: preservá el identificador literal al leer y escribir la URL en router.tsx.",
+      ).toBe(`${route}${first}?compare=${alternativeId}`);
+      await panel.findByLabelText("Video B");
+      expect(
+        server.requests.filter((request) => request.path.startsWith("/api/compare/")).map((request) => request.path),
+        "ERROR: Se consultó otra edición. POR QUÉ: cada par tiene sus propias decisiones. CÓMO: enviá el código original al consultar la comparación.",
+      ).toStrictEqual([endpoint]);
+    },
+  );
+
   it("searches only other library edits, recovers from no matches and links to the chosen pair", async () => {
     const router = await showReview(route + first);
     const launch = await screen.findByRole("button", { name: "Comparar ediciones" });
@@ -109,14 +133,17 @@ it("keeps a way out when the selected pair is unavailable", async () => {
   ).toBeTruthy();
 });
 
-it("returns malformed comparison links to the picker without coercing arbitrary search objects", async () => {
-  await showReview(`/v/${first}?compare=%7B%22toString%22%3Atrue%7D`);
-  const panel = within(await dialog());
-  expect(
-    await panel.findByRole("searchbox"),
-    "ERROR: El enlace inválido rompió el diálogo. POR QUÉ: la búsqueda puede traer JSON. CÓMO: validá el tipo de compare en compare-button.tsx.",
-  ).toBeTruthy();
-});
+it.each(["%7B%22toString%22%3Atrue%7D", "1.234e9"])(
+  "returns malformed comparison link %s to the picker",
+  async (invalid) => {
+    await showReview(`/v/${first}?compare=${invalid}`);
+    const panel = within(await dialog());
+    expect(
+      await panel.findByRole("searchbox"),
+      "ERROR: El enlace inválido rompió el diálogo. POR QUÉ: la búsqueda puede traer JSON. CÓMO: validá el tipo de compare en compare-button.tsx.",
+    ).toBeTruthy();
+  },
+);
 
 it("stops a save if the reviewed video stops loading and names the failed edition", async () => {
   await showReview(`/v/${first}?compare=${second}`);
