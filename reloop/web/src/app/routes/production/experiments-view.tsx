@@ -2,6 +2,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { ChartColumn, FlaskConical } from "lucide-react";
 import { useState } from "react";
+import { newDraft } from "./draft.ts";
 import { metrics, metricNames } from "../../../comun/outcomes.ts";
 import type { Asset } from "../../../comun/production/catalog.ts";
 import type { Metric } from "../../../comun/production/workspace.ts";
@@ -46,7 +47,7 @@ export function ExperimentView({
     if (!first || !second) return;
     void navigate({
       href: address("create", lite, { project: project?.id, kind: "experiment", attach: first.key + "," + second.key }),
-      state: (previous) => ({ ...previous, productionText: experimentRequest(first, second, metric) }),
+      state: { productionDraft: newDraft(experimentRequest(first, second, metric)) },
     });
   }
   return (
