@@ -550,6 +550,15 @@ describe("el botón en una página que se desplaza (el celu)", () => {
     return dock;
   }
 
+  it("does not hide part of the text of a multi-line choice", () => {
+    document.body.innerHTML = '<main><button id="herramienta" aria-pressed="true">Usar lo guardado</button></main>';
+    const dock = mountOverControl(1557, { controlBox: ROW_BOX });
+    expect(
+      sizeThatFits(document, dock),
+      "ERROR: El interruptor tapa la opción. POR QUÉ: el texto de la decisión queda oculto. CÓMO: reservá los botones de selección en install.ts.",
+    ).toBe("hidden");
+  });
+
   it.each(["select", "input", "textarea"])(
     "keeps the editing surface of a wide %s clear even when only its corner is under the dock",
     (tag) => {

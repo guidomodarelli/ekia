@@ -152,8 +152,10 @@ function coversControlsAt(doc: Document, dock: AttentiveDock, size: DockSize): b
     // on a page that scrolls, a control in its flow counts only if the button covers a good part of it: a drawing tool
     // or «✓ Bien» under it when the page opens (29/11/2026), not the corner of a list's row, which still takes the tap
     // and fills the phone's screen (counting those, the button was always hidden, 29/11/2026).
-    // Even a small overlap hides the native menu arrow or the insertion point on a wide editing field.
-    const editing = control.matches('input,select,textarea,[role="combobox"],[contenteditable="true"]');
+    // Even a small overlap hides the native menu arrow or the selected option or the insertion point on a wide editing field.
+    const editing = control.matches(
+      'input,select,textarea,button[aria-pressed],[role="combobox"],[contenteditable="true"]',
+    );
     if (!editing && scrolls && !staysWhenScrolling(doc, control)) {
       const coveredShare = ((right - left) * (bottom - top)) / (box.width * box.height);
       if (coveredShare < COVERED_SHARE) continue;
