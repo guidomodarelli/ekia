@@ -145,8 +145,8 @@ function nextFor(id: string, assets: Asset[], jobs: JobSummary[]) {
     if (
       seen.has(key) ||
       taken.has(asset.key) ||
-      requested.has(asset.key) ||
-      (parents.has(asset.key) && asset.stage !== "record")
+      // Using a script to prepare a companion story does not record it.
+      ((requested.has(asset.key) || parents.has(asset.key)) && asset.stage !== "record")
     )
       continue;
     if (asset.title.match(versionSuffix)) seen.add(key);

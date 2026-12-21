@@ -201,3 +201,17 @@ it("recommends the highest version even when an old copy was changed more recent
   const [project] = projectsOf([first, middle, last], [{ ...plan, resources: [first.key, middle.key, last.key] }], []);
   expect(project?.next?.asset?.key).not.toBe(first.key);
 });
+
+it.each(["approved", "published"] as const)("keeps recording actionable after a companion story is %s", (stage) => {
+  const related: Asset = { ...idea, key: "story:2", kind: "story", stage, parents: [script.key] };
+  const companion: JobSummary = {
+    ...job,
+    projectId: idea.key,
+    state: "completed",
+    kind: "stories",
+    resources: [script.key],
+    outputs: [related.key],
+  };
+  const [project] = projectsOf([idea, script, related], [], [companion]);
+  expect(project?.next?.asset?.key).toBe(script.key);
+});
