@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Check, NotebookPen, Plus, RotateCcw, Undo2, X } from "lucide-react";
 import { useState } from "react";
+import { newDraft } from "./draft.ts";
 import type { Preference, PreferenceDraft, Scope } from "../../../comun/production/workspace.ts";
 import { briefLimits } from "../../../comun/production/constants/brief.ts";
 import { Button } from "../../../ui/button.tsx";
@@ -59,11 +60,9 @@ export function PreferenceForm({
           resource: suggestion.resource,
           kind: suggestion.resource?.startsWith("video:") ? "edit" : "script",
         }),
-        state: (previous) => ({
-          ...previous,
-          productionText: text,
-          correction: { resource: suggestion.resource, location: suggestion.location },
-        }),
+        state: {
+          productionDraft: newDraft(text, { resource: suggestion.resource, location: suggestion.location }),
+        },
       });
       return;
     }

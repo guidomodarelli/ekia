@@ -66,10 +66,6 @@ function Editor({
 }: ScreenProps & { comparison: ComparisonManifest | undefined; locked: string[] }) {
   const navigate = useNavigate();
   const draft = useLocation({ select: (location) => location.state.productionDraft });
-  const history = useLocation({
-    select: (location) =>
-      location.state as { productionText?: string; correction?: { resource: string; location: string } },
-  });
   const attentive = useAttentiveResponse();
 
   const [newProject] = useState(() => "project:" + newId());
@@ -80,7 +76,7 @@ function Editor({
   const project = data.projects.find((item) => item.id === projectId);
   const { text, setText, clear, unsaved } = useRequestDraft(
     draft ? "#" + draft.id : params.toString(),
-    draft?.text ?? history.productionText ?? "",
+    draft?.text ?? "",
     comparison
       ? "Armá una versión nueva con los tramos elegidos. Conservá el resto de A."
       : resource.startsWith("script:") && params.get("kind") === "edit"
@@ -96,7 +92,7 @@ function Editor({
   const refs = [...new Set([...locked, ...attached, ...(resource ? [resource] : []), ...takeIds])];
   const [selected, setSelected] = useState(refs);
   // Keep the range outside the editable body, and drop it if its source is removed.
-  const correction = history.correction;
+  const correction = draft?.correction;
   const location = correction?.resource === resource && selected.includes(resource) ? correction.location : "";
   const request = [location, text.trim()].filter(Boolean).join("\n");
   const [chosen, setChosen] = useState(params.get("action") === "idea" ? "idea" : (params.get("kind") ?? ""));

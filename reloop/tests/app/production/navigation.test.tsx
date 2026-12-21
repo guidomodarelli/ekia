@@ -1,6 +1,6 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, it, expect } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createApiClient } from "../../../web/src/app/api/api-client.ts";
 import { ReloopApp } from "../../../web/src/app/reloop-app.tsx";
 import { createAppRouter } from "../../../web/src/app/router.tsx";
@@ -192,6 +192,12 @@ it("shows every eligible script when the person asks for the recording list", as
     "ERROR: Se omitió un guion de la lista. POR QUÉ: Cada guion pendiente tiene que quedar disponible para grabar. CÓMO: Revisá el filtro de tiempo en today.tsx.",
   ).toBeTruthy();
 });
+async function prepareCorrection() {
+  fireEvent.click(await screen.findByRole("button", { name: "Elegir cómo aplicarlo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Preparar corrección" }));
+  return screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Tu pedido" });
+}
+
 it("prepares a one-off correction from a video comment without saving preferences", async () => {
   const router = await openPage("/aprendizajes?video=abcdeabcde&comment=c1", {
     "GET /api/meta/abcdeabcde": ok({
@@ -289,9 +295,7 @@ it("keeps the comment's exact range in the request even if the person rewrites t
       comments: [{ id: "marked", t: 7.125, out: 15.5, text: "Dejá aire." }],
     }),
   });
-  fireEvent.click(await screen.findByRole("button", { name: "Elegir cómo aplicarlo" }));
-  fireEvent.click(screen.getByRole("button", { name: "Preparar corrección" }));
-  const field = await screen.findByRole("textbox", { name: "Tu pedido" });
+  const field = await prepareCorrection();
   fireEvent.change(field, { target: { value: "Dale un poco más de aire." } });
   expect(screen.getByText(/7,125 s a 15,5 s/), `${rangeError}`).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Preparar pedido" }));
@@ -475,3 +479,32 @@ it.each(["/crear", "/lite/crear"])(
     ).toBe(true);
   },
 );
+
+it("keeps separate correction drafts for different comments on the same video", async () => {
+  const videoPage = "/aprendizajes?video=abcdeabcde&comment=";
+  const router = await openPage(videoPage + "first", {
+    "GET /api/meta/abcdeabcde": ok({
+      vid: "abcdeabcde",
+      title: video.title,
+      comments: [
+        { id: "first", t: 1, out: 3, text: "Acortá la apertura." },
+        { id: "last", t: 7, out: 8, text: "Ajustá el final." },
+      ],
+    }),
+  });
+  const first = await prepareCorrection();
+  const revision = "Dejá la primera palabra.";
+  fireEvent.change(first, { target: { value: revision } });
+  await act(() => router.navigate({ href: videoPage + "last" }));
+  const second = await prepareCorrection();
+
+  const guide =
+    "POR QUÉ: Un video puede tener varias correcciones en distintos segundos. CÓMO: revisá la identidad del borrador y la ubicación en preferences.tsx y create.tsx.";
+  expect(second.value, `ERROR: Se mezclaron los comentarios. ${guide}`).toBe("Ajustá el final.");
+  expect(screen.getByText(/7 s a 8 s/), `ERROR: Se perdió el tramo final. ${guide}`).toBeTruthy();
+  router.history.back();
+  await screen.findByRole("button", { name: "Elegir cómo aplicarlo" });
+  router.history.back();
+  await waitFor(() => expect(currentRequest().value, `ERROR: Se perdió la primera edición. ${guide}`).toBe(revision));
+  expect(screen.getByText(/1 s a 3 s/), `ERROR: Se perdió el tramo inicial. ${guide}`).toBeTruthy();
+});
