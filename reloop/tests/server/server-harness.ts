@@ -32,7 +32,7 @@ export interface TestRequest {
 export interface BucketAccess {
   delete(key: string): Promise<unknown>;
   put(key: string, value: string, options?: object): Promise<unknown>;
-  get(key: string): Promise<{ text(): Promise<string>; json<T>(): Promise<T> } | null>;
+  get(key: string): Promise<{ etag: string; text(): Promise<string>; json<T>(): Promise<T> } | null>;
   list(options?: object): Promise<{ objects: { key: string }[] }>;
 }
 

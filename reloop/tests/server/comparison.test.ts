@@ -2,6 +2,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addVideo, startTestServer, type TestServer } from "./server-harness.ts";
 
+const revisionError =
+  "ERROR: El pedido no respetó la revisión elegida. POR QUÉ: Editar más tarde no debe cambiar lo que va a recibir el asistente. CÓMO: Revisá comparisonRevision en production/jobs.ts y production/resources.ts.";
+
 let server: TestServer;
 beforeAll(async () => {
   server = await startTestServer({ LOCAL_MODE: "1", OWNER_NAME: "Ari" });
@@ -330,12 +333,16 @@ it("binds the queued job to the reviewed revision even after another decision", 
     request: "Cuidá el final",
     comparisonRevision: 1,
   };
-  expect((await server.json("PUT", path, { json: { ...job, comparisonRevision: 2 } }))[0]).toBe(404);
-  expect((await server.json("PUT", path, { json: job }))[0]).toBe(200);
-  expect((await save({ revision: 1, choices: { mix: "base" } }))[0]).toBe(200);
-  expect((await server.json("PUT", path, { json: { ...job, comparisonRevision: 2 } }))[0]).toBe(409);
+  expect((await server.json("PUT", path, { json: { ...job, comparisonRevision: 2 } }))[0], `${revisionError}`).toBe(
+    404,
+  );
+  expect((await server.json("PUT", path, { json: job }))[0], `${revisionError}`).toBe(200);
+  expect((await save({ revision: 1, choices: { mix: "base" } }))[0], `${revisionError}`).toBe(200);
+  expect((await server.json("PUT", path, { json: { ...job, comparisonRevision: 2 } }))[0], `${revisionError}`).toBe(
+    409,
+  );
   const [, claimed] = await server.json("POST", path + "/claim", { json: { agent: "codex" } });
-  expect(claimed).toMatchObject({
+  expect(claimed, `${revisionError}`).toMatchObject({
     job: {
       comparisonRevision: 1,
       request: "Cuidá el final",
