@@ -13,6 +13,7 @@ import { Hono } from "hono";
 import type { ReloopEnv } from "./env.ts";
 import { ApiFailure, sendJsonStatus } from "./http.ts";
 import { onlyFromThisComputer, unknownRouteMessage, withSession } from "./middleware.ts";
+import { comparisonRoutes } from "./routes/compare.ts";
 import { fileRoutes } from "./routes/files.ts";
 import { ideasRoutes } from "./routes/ideas.ts";
 import { libraryRoutes } from "./routes/library.ts";
@@ -48,6 +49,7 @@ const api = new Hono<ReloopEnv>()
   .route("/", uploadRoutes)
   .route("/", libraryRoutes)
   .route("/", outcomeRoutes)
+  .route("/", comparisonRoutes)
   .route("/", reviewRoutes)
   .route("/", pausesRoutes);
 

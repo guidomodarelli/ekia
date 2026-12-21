@@ -4,6 +4,7 @@
 import type { R2Bucket } from "@cloudflare/workers-types/index.ts";
 import type { Bindings } from "../env.ts";
 import { ApiFailure } from "../http.ts";
+import { deleteComparisons } from "./comparisons.ts";
 import { outcomesKey } from "./outcomes.ts";
 import { pausesKey } from "./pauses.ts";
 
@@ -151,9 +152,7 @@ export interface LibraryRow {
   trashedAt: string | null;
 }
 
-const VIDEO_ID = /^[a-f0-9]{10}$/;
-/** True for a video id (10 hex). */
-export const isVideoId = (id: unknown): id is string => typeof id === "string" && VIDEO_ID.test(id);
+export { isVideoId } from "../../comun/video-id.ts";
 /** A new id: 10 hex. */
 export const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 10);
 
@@ -337,8 +336,9 @@ export async function eachMeta(env: Bindings, visit: (meta: VideoMeta) => Promis
 /** How many days a deleted video waits in the trash. */
 export const TRASH_DAYS = 30;
 
-/** Deletes a video for good: its files, its meta, its thumbnail and its pauses. */
+/** Removes the video, its review data and histories that would reference the deleted media. */
 export async function deleteForever(env: Bindings, vid: string): Promise<void> {
+  await deleteComparisons(env, vid);
   await env.VIDEOS.delete([
     `v/${vid}`,
     `c/${vid}`,
