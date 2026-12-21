@@ -11,16 +11,21 @@ export const MEDIA_CHANGED = "Cambió uno de los archivos. Volvé a elegir las e
 /**
  * Removes decisions only on permanent deletion, whether this was the base or the alternative edit.
  * @param env - Storage bindings.
- * @param id - Video removed from the trash.
+ * @param ids - All videos in a single manual or automatic purge.
  * @returns When the final matching object has been deleted.
  */
-export async function deleteComparisons(env: Bindings, id: string) {
+export async function deleteComparisons(env: Bindings, ids: readonly string[]) {
+  if (!ids.length) return;
+  const removed = new Set(ids);
   let cursor: string | undefined;
   do {
     const page = await env.VIDEOS.list({ prefix, ...(cursor ? { cursor } : {}) });
     const keys = page.objects
       .map(({ key }) => key)
-      .filter((key) => key.startsWith(`${prefix}${id}/`) || key.endsWith(`/${id}.json`));
+      .filter((key) => {
+        const [base, alternative] = key.slice(prefix.length).split("/");
+        return !!base && !!alternative && (removed.has(base) || removed.has(alternative.replace(/\.json$/, "")));
+      });
     if (keys.length) await env.VIDEOS.delete(keys);
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);

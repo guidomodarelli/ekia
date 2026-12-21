@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { purgeOldTrash } from "../../web/src/server/storage/video-meta.ts";
 import { addVideo, startTestServer, type TestServer } from "./server-harness.ts";
 
 const revisionError =
@@ -292,6 +293,40 @@ describe("comparison of library edits", () => {
       [invalid.status, unknown.status, stale.status],
       "ERROR: Se puede exportar con un medio diferente al elegido. POR QUÉ: invalida la revisión. CÓMO: validá fuente, revisión y archivo antes de leer R2.",
     ).toStrictEqual([404, 404, 409]);
+  });
+
+  it("scans the comparison history once when several videos expire together", async () => {
+    const expired = { trashedAt: "2021-03-01T12:00:00Z" };
+    const left = await addVideo(server, expired);
+    const right = await addVideo(server, expired);
+    const active = await addVideo(server);
+    const affected = [`comparisons/${left}/${active}.json`, `comparisons/${active}/${right}.json`];
+    for (const key of affected) await server.bucket.put(key, "{}");
+    let scans = 0;
+    // Count real R2 reads without replacing the storage or simulating a page of results.
+    const bucket = new Proxy(server.bindings.VIDEOS, {
+      get(target, key) {
+        if (key !== "list") return Reflect.get(target, key);
+        return (options: Parameters<typeof target.list>[0]) => {
+          if (options?.prefix === "comparisons/" && !options.cursor) scans++;
+          return target.list(options);
+        };
+      },
+    });
+
+    const removed = await purgeOldTrash({ ...server.bindings, VIDEOS: bucket }, "Ari");
+
+    expect(removed, "ERROR: No vencieron los dos videos. POR QUÉ: pasaron 30 días. CÓMO: revisá purgeOldTrash.").toBe(
+      2,
+    );
+    expect(
+      await Promise.all(affected.map((key) => server.bucket.get(key))),
+      "ERROR: Quedaron referencias vencidas. POR QUÉ: un video puede estar a cualquier lado. CÓMO: revisá deleteComparisons.",
+    ).toEqual([null, null]);
+    expect(
+      scans,
+      "ERROR: Se recorrió el historial varias veces. POR QUÉ: el costo crece con cada video. CÓMO: agrupá los identificadores antes de listar.",
+    ).toBe(1);
   });
 
   it("restores decisions from trash and removes only the matching histories after permanent deletion", async () => {
