@@ -1,7 +1,7 @@
 /** Project the minimum useful details from each native document. Private file paths, dialogue and threads stay there. */
 import { pauseRows } from "../../comun/pause-review.ts";
 import { metricNames, type Outcome } from "../../comun/outcomes.ts";
-import type { Asset, Publication, RecordingInfo, Stage } from "../../comun/production/catalog.ts";
+import type { Asset, Publication, Stage } from "../../comun/production/catalog.ts";
 import type { Bindings } from "../env.ts";
 import { readIdeas } from "../storage/ideas.ts";
 import { readResults } from "../storage/outcomes.ts";
@@ -87,7 +87,7 @@ export async function readAsset(
     case "script": {
       const script = await (await env.VIDEOS.get(path))?.json<Script>();
       if (!script) return null;
-      const summary: ReturnType<typeof scriptSummary> & { recording?: RecordingInfo } = scriptSummary(script);
+      const summary = scriptSummary(script);
       const { titulo, idea_id, episodio_id, estado, recording, segundos } = summary;
       return {
         ...base,
@@ -96,7 +96,13 @@ export async function readAsset(
         episodeId: episodio_id,
         stage: estado === "grabado" ? "edit" : "record",
         seconds: segundos,
-        ...(recording ? { recording, takes: recording.videoIds.map((vid) => "video:" + vid) } : {}),
+        ...(recording
+          ? {
+              recording,
+              takes: recording.videoIds.map((vid) => "video:" + vid),
+              supports: (recording.supportVideoIds ?? []).map((vid) => "video:" + vid),
+            }
+          : {}),
       };
     }
     case "series": {

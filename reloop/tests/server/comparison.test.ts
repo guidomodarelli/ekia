@@ -317,3 +317,37 @@ describe("comparison of library edits", () => {
     ).toStrictEqual([`comparisons/${unrelated.baseId}/${unrelated.alternativeId}.json`]);
   });
 });
+
+it("binds the queued job to the reviewed revision even after another decision", async () => {
+  const { save, baseId, alternativeId } = await decision();
+  await save();
+  const path = "/api/production/jobs/a123abcd1234ef01";
+  const job = {
+    projectId: "video:" + baseId,
+    kind: "compare",
+    mode: "manual",
+    resources: ["video:" + baseId, "video:" + alternativeId],
+    request: "Cuidá el final",
+    comparisonRevision: 1,
+  };
+  expect((await server.json("PUT", path, { json: { ...job, comparisonRevision: 2 } }))[0]).toBe(404);
+  expect((await server.json("PUT", path, { json: job }))[0]).toBe(200);
+  expect((await save({ revision: 1, choices: { mix: "base" } }))[0]).toBe(200);
+  expect((await server.json("PUT", path, { json: { ...job, comparisonRevision: 2 } }))[0]).toBe(409);
+  const [, claimed] = await server.json("POST", path + "/claim", { json: { agent: "codex" } });
+  expect(claimed).toMatchObject({
+    job: {
+      comparisonRevision: 1,
+      request: "Cuidá el final",
+      context: {
+        comparison: {
+          baseId,
+          alternativeId,
+          revision: 1,
+          mode: "layers",
+          segments: [{ start: 1.25, end: 5, mix: "alternative" }],
+        },
+      },
+    },
+  });
+});

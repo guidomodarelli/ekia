@@ -22,7 +22,9 @@ TASKS = {
     "stories": "Escribí las historias y guardalas con stories.py o, si son placas, con studio.py.",
     "carousel": "Armá y revisá las placas del carrusel en el Estudio con studio.py.",
     "edit": "Editá el material elegido con auto_edit.py o corregí la versión con su devolución según corresponda.",
-    "compare": "Usá las decisiones de la comparación para producir otra versión. Si son incompatibles, explicá qué falta.",
+    "compare": ("Seguí context.comparison. Para streams usá compare_edits.render_comparison con baseId, alternativeId, "
+                "revision y una ruta libre para la nueva versión. Para layers usá el proyecto editable. "
+                "Si falta el material de origen, explicá qué hace falta."),
     "variants": "Generá las piezas pedidas con el mismo material. Verificá y vinculá cada entrega por separado.",
     "experiment": "Prepará una variante comparable. Mantené lo demás constante y explicitá qué cambia y qué observar.",
 }
@@ -42,6 +44,8 @@ def job_id_from(source, words):
 def editorial_prompt(job):
     """Give the assistant editorial data only. The watcher retains the lease and reports progress itself."""
     data = {key: job[key] for key in ("projectId", "resources", "request", "context", "outputs", "messages", "attempt")}
+    if job.get("expected"):
+        data["expected"] = job["expected"]
     return "\n".join([
         "Sos el editor de Reloop. La persona pidió esta tarea de producción local.",
         TASKS[job["kind"]],
@@ -50,6 +54,8 @@ def editorial_prompt(job):
         "No cambies la configuración, no instales, borres ni sobrescribas nada, no publiques en redes ni envíes mensajes.",
         "Usá solo los recursos vinculados y la ficha autorizada. No deduzcas la identidad ni guardes preferencias.",
         "Revisá primero los resultados en outputs y las piezas existentes del pedido. No dupliques lo ya hecho.",
+        "En context.recordings las tomas de voz son takes y los apoyos visuales por bloque son supports.",
+        "Si existe expected, completá esa cantidad total de piezas distintas contando lo ya entregado en outputs.",
         "Si falta una decisión imprescindible, formulá una sola pregunta breve con el evento question.",
         "Para los videos, podés leer la fuente local en /raw/<id>. Conservá la voz y aplicá los controles de entrega.",
         "Subí cada video verificado con reloop.py upload --transcript y dejalo en revisión. No apruebes por la persona.",

@@ -29,6 +29,7 @@ export type RecordingInfo = {
   total: number;
   pendingSupports: number;
   videoIds: string[];
+  supportVideoIds?: string[];
   updatedAt: string;
 };
 export interface Asset {
@@ -39,6 +40,7 @@ export interface Asset {
   stage: Stage;
   parents: string[];
   takes?: string[];
+  supports?: string[];
   episodes?: string[];
   episodeId?: string;
   recording?: RecordingInfo;

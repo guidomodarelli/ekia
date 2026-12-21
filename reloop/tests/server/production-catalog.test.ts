@@ -122,3 +122,54 @@ it("keeps older videos without metadata in the catalog and refreshes the title a
   await server.bucket.delete(file);
   expect(await asset(key)).toBeUndefined();
 });
+
+it("keeps supporting shots separate from speech in the catalog and the request", async () => {
+  const scriptId = "20261221-102030";
+  const path = "/api/preproduction/scripts/" + scriptId;
+  const support = await addVideo(server);
+  const take = await addVideo(server);
+  const script = {
+    titulo: "La muestra",
+    ganchos: [{ dice: "La apertura" }],
+    partes: [
+      {
+        texto: "Mirá acá",
+        pantalla: "Búsqueda por fecha",
+        formato: "iphone",
+        tomas: [{ plano: "pantalla", accion: "Tocá la lupa" }],
+      },
+    ],
+    cierre: "Listo",
+  };
+  expect((await server.json("PUT", path, { json: script }))[0]).toBe(200);
+  const recording = "/api/recording/" + scriptId;
+  const [, initial] = await server.json("GET", recording);
+  const [status, withSupport] = await server.json("POST", recording, {
+    json: { version: initial.version, action: "support-video", supportId: "body-1", videoId: support },
+  });
+  expect(status).toBe(200);
+  expect(
+    (
+      await server.json("POST", recording, {
+        json: { version: withSupport.version, action: "video", videoId: take, linked: true },
+      })
+    )[0],
+  ).toBe(200);
+  const key = "script:" + scriptId;
+  expect(await asset(key)).toMatchObject({ takes: ["video:" + take], supports: ["video:" + support] });
+  const url = "/api/production/jobs/abcdf12412345aac";
+  const job = {
+    projectId: key,
+    resources: [key, "video:" + take, "video:" + support],
+    request: "Editá el video",
+    kind: "edit",
+    mode: "manual",
+  };
+  expect((await server.json("PUT", url, { json: job }))[0]).toBe(200);
+  const [, claimed] = await server.json("POST", url + "/claim", { json: { agent: "codex" } });
+  expect(claimed).toMatchObject({
+    job: {
+      context: { recordings: [{ script: key, takes: ["video:" + take], supports: { "body-1": "video:" + support } }] },
+    },
+  });
+});

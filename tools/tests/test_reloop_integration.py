@@ -204,6 +204,34 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual(status, 200, body)
         return body["comments"]
 
+    def test_an_edit_keeps_the_exact_selected_ranges_from_lite_to_the_local_assistant(self):
+        base = self.new_video_with_file("Primera edición")
+        other = self.new_video_with_file("Otra edición")
+        pair = f"/api/compare/{base}/{other}"
+        status, opened = self.server.request("GET", pair)
+        self.assertEqual(status, 200, opened)
+        update = {"revision": 0, "baseEtag": opened["base"]["etag"], "alternativeEtag": opened["alternative"]["etag"],
+                  "start": 2.5, "end": 3.25, "reason": "Se entiende la voz.", "choices": {"mix": "alternative"}}
+        self.assertEqual(self.server.request("PUT", pair, update)[0], 200)
+        job = "/api/production/jobs/11abcde123456789"
+        payload = {"request": "Mantené el cierre", "projectId": "video:" + base, "resources": ["video:" + base, "video:" + other],
+                   "kind": "compare", "mode": "manual", "comparisonRevision": 1}
+        self.assertEqual(self.server.request("PUT", job, payload)[0], 200)
+        status, claimed = self.server.request("POST", job + "/claim", {"agent": "codex"})
+        self.assertEqual(status, 200, claimed)
+        plan = claimed["job"]["context"]["comparison"]
+        self.assertEqual((plan["revision"], plan["baseId"], plan["alternativeId"]), (1, base, other))
+        self.assertEqual(plan["segments"], [{"start": 2.5, "end": 3.25, "choices": {"mix": "alternative"},
+                                             "picture": "base", "mix": "alternative"}])
+        output = self.new_video_with_file("Versión integrada")
+        status, result = self.server.request("POST", job + "/report", {
+            "lease": claimed["lease"], "event": "complete", "message": "Lista para revisar", "outputs": ["video:" + output]})
+        self.assertEqual(status, 200, result)
+        self.assertEqual(result["state"], "completed")
+        self.assertNotIn("lease", result)
+        self.assertEqual(result["outputs"], ["video:" + output])
+        self.assertEqual(self.server.fetch_bytes("/raw/" + base)[2], b"not really a video")
+
     def test_compiled_pages_load_comun_first(self):
         """The Vite build: each old page loads the compiled `/comun.js` as a classic script before any other."""
         status, content_type, common_script = self.server.fetch_text("/comun.js")

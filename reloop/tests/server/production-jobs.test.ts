@@ -171,3 +171,33 @@ it("refuses a retained delivery that went to the trash before the job resumed", 
     outputs: [replacement],
   });
 });
+
+it("keeps an incomplete batch for retry and never treats source clips as new deliveries", async () => {
+  const url = jobs + "/ff01234567891111";
+  const source = "video:" + (await addVideo(server));
+  const one = "video:" + (await addVideo(server)),
+    two = "video:" + (await addVideo(server)),
+    three = "video:" + (await addVideo(server));
+  const sent = {
+    ...request,
+    request: "Sacame tres videos de este material",
+    kind: "variants",
+    mode: "manual",
+    resources: [source],
+  };
+  expect((await server.json("PUT", url, { json: sent }))[0]).toBe(200);
+  const [, taken] = await claim(url, "codex");
+  expect((await report(taken.lease, "complete", "Listo", [source, one, two], url))[0]).toBe(422);
+  expect((await report(taken.lease, "complete", "Listo", [one, two], url))[1]).toMatchObject({
+    state: "failed",
+    outputs: [one, two],
+    expected: 3,
+  });
+  const [, partial] = await server.json("GET", url);
+  await command(Number(partial.revision), "resume", url);
+  const [, again] = await claim(url, "codex");
+  expect((await report(again.lease, "complete", "Listo", [three], url))[1]).toMatchObject({
+    state: "completed",
+    outputs: [one, two, three],
+  });
+});

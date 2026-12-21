@@ -1,14 +1,17 @@
 /** Claim, checkpoint and resume local editorial work without replaying confirmed results. */
 import { jobLimits, taskNames } from "../../comun/production/constants/jobs.ts";
-import { emptyBrief } from "../../comun/production/constants/brief.ts";
+import { requestedPieces } from "../../comun/production/quantities.ts";
+import { emptyBrief, briefLimits } from "../../comun/production/constants/brief.ts";
 import { canResume, type Job, type JobKind, type JobRequest } from "../../comun/production/jobs.ts";
 import { appliesTo, type Brief } from "../../comun/production/workspace.ts";
 import type { Bindings } from "../env.ts";
 import { fail } from "../http.ts";
 import { nextUpdatedAt } from "../storage/document-text.ts";
+import { readRevision } from "../storage/comparison-data.ts";
+import { comparisonBrief } from "../storage/comparison-brief.ts";
 import { readWatchState } from "../storage/watch-state.ts";
 import { JOB_CONFLICT, publicJob, readJob, writeJob, type JobRecord } from "./job-store.ts";
-import { availableResources, checkResources } from "./resources.ts";
+import { availableResources, checkResources, recordingSources } from "./resources.ts";
 import { checkedText, projectKey, resourcesOf, revisionOf, workspaceOf } from "./workspace.ts";
 
 const DELIVERIES: Record<JobKind, string[]> = {
@@ -25,20 +28,49 @@ const DELIVERIES: Record<JobKind, string[]> = {
 const AUTO_LEASE_MS = 120_000;
 const MANUAL_LEASE_MS = 30 * 60_000;
 
-async function contextOf(env: Bindings, projectId: string): Promise<Job["context"]> {
+async function pinnedComparison(env: Bindings, resources: string[], revision: number) {
+  const [base, alternative] = resources;
+  if (!base?.startsWith("video:") || !alternative?.startsWith("video:"))
+    fail(400, "La comparación necesita sus dos videos.");
+  const { review, target } = await readRevision(env, {
+    baseId: base.slice(6),
+    alternativeId: alternative.slice(6),
+    revision: String(revision),
+  });
+  return comparisonBrief(review, target, review.history).manifest;
+}
+
+async function contextOf(
+  env: Bindings,
+  { projectId, resources, comparisonRevision }: JobRequest,
+): Promise<Job["context"]> {
   const { projects, preferences } = await workspaceOf(env);
   const plan = projects.find((project) => project.id === projectId);
   const brief: Brief = { ...emptyBrief };
   if (plan)
     Object.assign(brief, Object.fromEntries(Object.keys(emptyBrief).map((key) => [key, plan[key as keyof Brief]])));
   const identity = plan ?? { id: projectId, profile: "", style: "" };
-  return { brief, preferences: preferences.filter((rule) => appliesTo(rule, identity)).map((rule) => rule.text) };
+  const recordings = await recordingSources(env, resources);
+  return {
+    brief,
+    ...(comparisonRevision ? { comparison: await pinnedComparison(env, resources, comparisonRevision) } : {}),
+    ...(recordings.length ? { recordings } : {}),
+    preferences: preferences.filter((rule) => appliesTo(rule, identity)).map((rule) => rule.text),
+  };
 }
 
 function requestOf(sent: Record<string, unknown>): JobRequest {
   if (typeof sent.kind !== "string" || !Object.hasOwn(taskNames, sent.kind)) fail(400, "Elegí el tipo de pieza.");
   if (sent.mode !== "auto" && sent.mode !== "manual") fail(400, "Elegí cómo seguir con el pedido.");
+  const revision = sent.comparisonRevision;
+  if (
+    sent.kind === "compare"
+      ? typeof revision !== "number" || !Number.isSafeInteger(revision) || revision <= 0
+      : revision !== undefined
+  )
+    fail(400, "Revisá el número de revisión de la comparación.");
   return {
+    ...(typeof revision === "number" ? { comparisonRevision: revision } : {}),
     projectId: projectKey(sent.projectId),
     request: checkedText(sent.request, jobLimits.request, true),
     kind: sent.kind as JobKind,
@@ -49,9 +81,13 @@ function requestOf(sent: Record<string, unknown>): JobRequest {
 
 export async function createJob(env: Bindings, id: string, sent: Record<string, unknown>) {
   const request = requestOf(sent);
+  const expected = request.kind === "variants" ? requestedPieces(request.request) : undefined;
+  if (expected && expected > briefLimits.resources)
+    fail(400, "Dividí el pedido en grupos de hasta " + briefLimits.resources + " piezas.");
   const now = new Date().toISOString();
   const job: JobRecord = {
     ...request,
+    ...(expected ? { expected } : {}),
     id,
     originalMode: request.mode,
     revision: 1,
@@ -63,7 +99,7 @@ export async function createJob(env: Bindings, id: string, sent: Record<string, 
     message: "",
     outputs: [],
     messages: [],
-    context: await contextOf(env, request.projectId),
+    context: await contextOf(env, request),
     lease: null,
     leaseUntil: null,
   };
@@ -73,6 +109,7 @@ export async function createJob(env: Bindings, id: string, sent: Record<string, 
   if (
     current.projectId !== job.projectId ||
     current.kind !== job.kind ||
+    current.comparisonRevision !== job.comparisonRevision ||
     current.request !== job.request ||
     current.originalMode !== job.mode ||
     JSON.stringify(current.resources) !== JSON.stringify(job.resources)
@@ -102,7 +139,7 @@ export async function claimJob(env: Bindings, id: string, sent: Record<string, u
     if (sent.agent !== "claude" || !(await readWatchState(env)).state.enabled)
       fail(409, "Activá Claude atento para tomar este pedido.");
   } else if (sent.agent !== "codex" && sent.agent !== "other") fail(409, "El pedido espera al asistente que elegiste.");
-  job.context = await contextOf(env, job.projectId);
+  job.context = await contextOf(env, job);
   job.state = "running";
   job.attempt++;
   job.message = "";
@@ -151,6 +188,8 @@ export async function reportJob(env: Bindings, id: string, sent: Record<string, 
   if (job.state === "cancelling" && sent.event !== "cancelled") return publicJob(job);
   const outputs = resourcesOf(sent.outputs).filter((ref) => !job.outputs.includes(ref));
   const message = checkedText(sent.message, jobLimits.message, true);
+  if (outputs.some((ref) => job.resources.includes(ref) && ref.startsWith("video:")))
+    fail(422, "Una toma original no cuenta como una entrega nueva.");
   await checkResources(env, outputs);
   const retained = sent.event === "complete" ? await availableResources(env, job.outputs) : job.outputs;
   job.outputs = resourcesOf([...retained, ...outputs]);
@@ -170,14 +209,22 @@ export async function reportJob(env: Bindings, id: string, sent: Record<string, 
       if (job.state !== "cancelling") fail(409, JOB_CONFLICT);
       job.state = "cancelled";
       break;
-    case "complete":
-      if (
-        DELIVERIES[job.kind].length &&
-        !job.outputs.some((ref) => DELIVERIES[job.kind].some((kind) => ref.startsWith(kind + ":")))
-      )
+    case "complete": {
+      const kinds = DELIVERIES[job.kind];
+      const delivered = job.outputs.filter((ref) => kinds.some((kind) => ref.startsWith(kind + ":")));
+      if (kinds.length && !delivered.length)
         fail(422, "Vinculá la pieza solicitada antes de dar el pedido por terminado.");
-      job.state = "completed";
+      if (job.expected && delivered.length < job.expected) {
+        job.state = "failed";
+        job.message =
+          "Quedaron " +
+          delivered.length +
+          " de " +
+          job.expected +
+          " piezas. Retomá el pedido para completar las que faltan.";
+      } else job.state = "completed";
       break;
+    }
     default:
       fail(400, "Revisá el estado enviado por el asistente.");
   }

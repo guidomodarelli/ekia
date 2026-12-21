@@ -43,6 +43,8 @@ function summaryOf(job: JobRecord): JobSummary {
     resources,
     outputs,
     attempt,
+    ...(job.comparisonRevision ? { comparisonRevision: job.comparisonRevision } : {}),
+    ...(job.expected ? { expected: job.expected } : {}),
     state: visibleState(job.state, job.leaseUntil),
   };
 }
