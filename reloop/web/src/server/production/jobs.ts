@@ -8,7 +8,7 @@ import { fail } from "../http.ts";
 import { nextUpdatedAt } from "../storage/document-text.ts";
 import { readWatchState } from "../storage/watch-state.ts";
 import { JOB_CONFLICT, publicJob, readJob, writeJob, type JobRecord } from "./job-store.ts";
-import { checkResources } from "./resources.ts";
+import { availableResources, checkResources } from "./resources.ts";
 import { checkedText, projectKey, resourcesOf, revisionOf, workspaceOf } from "./workspace.ts";
 
 const DELIVERIES: Record<JobKind, string[]> = {
@@ -152,7 +152,8 @@ export async function reportJob(env: Bindings, id: string, sent: Record<string, 
   const outputs = resourcesOf(sent.outputs).filter((ref) => !job.outputs.includes(ref));
   const message = checkedText(sent.message, jobLimits.message, true);
   await checkResources(env, outputs);
-  job.outputs = resourcesOf([...job.outputs, ...outputs]);
+  const retained = sent.event === "complete" ? await availableResources(env, job.outputs) : job.outputs;
+  job.outputs = resourcesOf([...retained, ...outputs]);
   job.message = message;
   switch (sent.event) {
     case "progress":

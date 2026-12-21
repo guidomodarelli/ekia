@@ -73,7 +73,9 @@ class QueueError(Exception):
 class ProductionRun:
     """Own one attempt. Every worker write is conditional on the current lease."""
 
-    def __init__(self, url, http):
+    def __init__(self, url, http, activity):
+        self.activity = activity
+        self.state = None
         self.url = url
         self.http = http
         self.outputs = []
@@ -113,7 +115,10 @@ class ProductionRun:
         pending = [ref for ref in dict.fromkeys([*self.outputs, *outputs]) if ref not in self.confirmed]
         result = self.exchange("report", {"lease": self.lease, "event": event, "message": message, "outputs": pending})
         self.confirmed.update(result["outputs"])
-        self.cancelled = result["state"] == "cancelling"
+        self.state = result["state"]
+        self.cancelled = self.state == "cancelling"
+        if self.state == "running":
+            self.activity()
         self.last_report = time.monotonic()
         self.last_step = message
 
@@ -150,12 +155,21 @@ class ProductionRun:
             self.report("cancelled", CANCELLED)
 
 
-def run_job(source, job_id, http, run_assistant, log):
+def run_job(source, job_id, http, run_assistant, log, report_progress):
     """Run serially with the listener. A stale worker must neither retry nor finish another worker's request."""
-    run = ProductionRun(source["url"].rstrip("/") + "/api/production/jobs/" + job_id, http)
+    progress = {"que": "Pedido de producción", "pasos": []}
+
+    def activity():
+        # This status is shared with the listener. Keep prompts, leases and assistant output on the job itself.
+        if not report_progress(source, progress):
+            log(f"production_jobs.run_job no pude informar la actividad de {job_id} en /api/watch/progress")
+
+    run = ProductionRun(source["url"].rstrip("/") + "/api/production/jobs/" + job_id, http, activity)
     try:
         claim = run.exchange("claim", {"agent": "claude"})
         job, run.lease = claim["job"], claim["lease"]
+        progress["empezo"] = int(time.time() * 1000)
+        activity()
         run.confirmed.update(job["outputs"])
         result = run_assistant(source, editorial_prompt(job), "Producción · " + job_id, {"pasos": [], "production": run})
         run.finish(*result)
@@ -174,3 +188,9 @@ def run_job(source, job_id, http, run_assistant, log):
                 run.report("fail", MISSING_RESULT if status in (400, 422) else LOST_CONTACT)
         except (QueueError, KeyError) as report_error:
             log(f"production_jobs.run_job no pude confirmar el cierre de {job_id} · {type(report_error).__name__}")
+    finally:
+        if "empezo" in progress:
+            progress["fin"] = int(time.time() * 1000)
+            if run.state in ("completed", "failed"):
+                progress["ok"] = run.state == "completed"
+            activity()

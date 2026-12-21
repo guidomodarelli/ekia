@@ -282,9 +282,17 @@ class ProductionQueueTests(ClaudeAtentoCase):
         checkpoint = "idea:" + entry["id"]
         path = self.produce("cc1234567890abcd", "Tarde", checkpoint, 90)
         job = self.wait_for_job(path, "running", [checkpoint])
+        active = self.attentive()
+        self.assertTrue(active["working"], "ERROR: Claude aparece inactivo durante la edición. POR QUÉ: el pedido "
+                        "frena el sondeo. CÓMO: actualizá la actividad al tomarlo y al informar avances.")
+        self.assertIsNone(active["progress"]["finishedAt"])
         run, = self.runs()
         self.server.request("PATCH", path, {"revision": job["revision"], "action": "cancel"})
         self.wait_for_job(path, "cancelled", [checkpoint])
+        wait_for(lambda: not self.attentive()["working"], JOB_WITHIN_SECONDS,
+                 "ERROR: la actividad sigue después de cancelar. POR QUÉ: confunde al retomar. "
+                 "CÓMO: avisá el fin a Reloop cuando termine el asistente.")
+        self.assertTrue(self.attentive()["progress"]["finishedAt"])
         self.assertFalse(process_alive(run["pid"]))
 
 

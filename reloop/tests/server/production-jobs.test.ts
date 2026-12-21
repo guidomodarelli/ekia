@@ -150,3 +150,24 @@ describe("durable jobs", () => {
     expect((await server.json("PUT", jobUrl, { json: { ...request, ...invalid } }))[0]).toBe(400);
   });
 });
+
+it("refuses a retained delivery that went to the trash before the job resumed", async () => {
+  const url = jobs + "/cc88223344556672";
+  const video = await addVideo(server);
+  const output = "video:" + video;
+  await server.json("PUT", url, { json: { ...request, mode: "manual" } });
+  const [, first] = await claim(url, "codex");
+  await report(first.lease, "progress", "Primera versión", [output], url);
+  const [, failed] = await report(first.lease, "fail", "Falta revisar", [], url);
+  expect((await server.json("DELETE", "/api/videos/" + video))[0]).toBe(200);
+  expect((await command(failed.revision as number, "resume", url))[0]).toBe(200);
+  const [, next] = await claim(url, "codex");
+  expect((await report(next.lease, "complete", "Listo", [], url))[0]).toBe(422);
+  expect((await report(next.lease, "complete", "Listo", [output], url))[0]).toBe(422);
+  expect((await server.json("GET", url))[1]).toMatchObject({ state: "running", outputs: [output] });
+  const replacement = "video:" + (await addVideo(server));
+  expect((await report(next.lease, "complete", "Reemplazo", [replacement], url))[1]).toMatchObject({
+    state: "completed",
+    outputs: [replacement],
+  });
+});

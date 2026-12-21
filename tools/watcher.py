@@ -1245,7 +1245,7 @@ def run_loop(with_reloop=False):
                 close_batches(f)   # nothing left requested: the batch ended, a single notification
                 job_id = production_jobs.job_id_from(f, words) if command == speaks["wait"] else None
                 if job_id:
-                    production_jobs.run_job(f, job_id, http, run_claude, log)
+                    production_jobs.run_job(f, job_id, http, run_claude, log, report_progress)
                     last_answer = time.time()
                 next_poll[k] = time.time() + max(2, min(300, int(words[1]) if len(words) > 1 and words[1].isdigit() else 15))
             elif speaks["find"] and command == speaks["find"] and len(words) >= 4:   # only an online Reloop asks for raw footage

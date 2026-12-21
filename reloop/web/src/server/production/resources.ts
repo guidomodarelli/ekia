@@ -10,7 +10,8 @@ import { readPiece, pieceKey } from "../storage/studio.ts";
 import { getMeta } from "../storage/video-meta.ts";
 
 const PARALLEL_READS = 5;
-export async function checkResources(env: Bindings, refs: string[]) {
+/** Return only live references in their original order. A retained result can disappear between attempts. */
+export async function availableResources(env: Bindings, refs: string[]) {
   const ideas = refs.some((ref) => ref.startsWith("idea:")) ? await readIdeas(env) : [];
   async function exists(ref: string) {
     const [kind, id] = ref.split(":") as [string, string];
@@ -35,8 +36,16 @@ export async function checkResources(env: Bindings, refs: string[]) {
         return false;
     }
   }
+  const available: string[] = [];
   for (let index = 0; index < refs.length; index += PARALLEL_READS) {
-    const found = await Promise.all(refs.slice(index, index + PARALLEL_READS).map(exists));
-    if (found.includes(false)) fail(422, "No encontré una de las piezas. Revisá si sigue en Reloop.");
+    const batch = refs.slice(index, index + PARALLEL_READS);
+    const found = await Promise.all(batch.map(exists));
+    available.push(...batch.filter((_, offset) => found[offset]));
   }
+  return available;
+}
+
+export async function checkResources(env: Bindings, refs: string[]) {
+  if ((await availableResources(env, refs)).length !== refs.length)
+    fail(422, "No encontré una de las piezas. Revisá si sigue en Reloop.");
 }
