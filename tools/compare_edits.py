@@ -85,9 +85,10 @@ def _compatible(first, second, segments):
             raise ValueError(f"El tramo supera la duración real de {source} ({media.duration} s). Revisá el fin.")
     if _intervals(segments, "picture") and first.size != second.size:
         raise ValueError("A y B no tienen el mismo tamaño. Combiná los encuadres en el proyecto editable.")
-    if _intervals(segments, "mix") and not second.audio_codec:
+    replace_mix = _intervals(segments, "mix")
+    if replace_mix and not second.audio_codec:
         raise ValueError("Falta la pista de audio de B. Revisá la mezcla en el proyecto editable.")
-    if not first.audio_codec and any("mix" in segment["choices"] for segment in segments):
+    if replace_mix and not first.audio_codec:
         raise ValueError("Falta la pista de audio de A. Revisá la mezcla en el proyecto editable.")
 
 

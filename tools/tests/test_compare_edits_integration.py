@@ -237,6 +237,18 @@ class CompareEditsTests(unittest.TestCase):
             self.render(1)
         self.assert_unpublished()
 
+    def test_explicitly_keeps_a_silent_base_while_taking_the_other_picture(self):
+        silent = self.directory / "silent-base.mp4"
+        subprocess.run([ff.ffmpeg(), "-v", "error", "-i", self.directory / "red.mp4", "-an", "-c:v", "copy", silent],
+                       check=True, timeout=30)
+        self.send_bytes(self.first, silent.read_bytes())
+        self.save(0.25, 1.75, {**PICTURE, "mix": "base"})
+        output = self.render(1)
+        streams = subprocess.check_output([ff.ffprobe(), "-v", "error", "-show_entries", "stream=codec_type",
+                                           "-of", "csv=p=0", output], timeout=30)
+        self.assertEqual(streams.strip(), b"video", "ERROR: no se conservó el silencio de A. POR QUÉ: se eligió su "
+                                                   "mezcla sin pista. CÓMO: revisá _compatible en compare_edits.py.")
+
     def test_combines_silent_pictures_without_inventing_an_audio_track(self):
         for video_id, color in ((self.first, "red"), (self.second, "blue")):
             silent = self.directory / f"silent-{color}.mp4"
