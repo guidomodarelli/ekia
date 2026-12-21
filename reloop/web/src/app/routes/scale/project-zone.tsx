@@ -54,7 +54,9 @@ function ProjectMenu({ project }: { project: ProjectSummary }) {
         ))}
         <MenuSeparator />
         {project.carpeta ? (
-          <MenuItem onSelect={() => void navigate({ to: "/", search: { carpeta: project.carpeta ?? undefined } })}>
+          <MenuItem
+            onSelect={() => void navigate({ to: "/biblioteca", search: { carpeta: project.carpeta ?? undefined } })}
+          >
             Abrir la carpeta en la biblioteca
           </MenuItem>
         ) : null}

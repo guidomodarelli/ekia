@@ -21,7 +21,7 @@ export function NotFoundPage() {
         La dirección no es de ninguna página de Reloop. Puede que la hayan sacado o que el link esté mal escrito.
       </p>
       <Button asChild variant="default" size="lg" className="mt-1.5">
-        <Link to="/">Ir a la biblioteca</Link>
+        <Link to="/biblioteca">Ir a la biblioteca</Link>
       </Button>
     </main>
   );

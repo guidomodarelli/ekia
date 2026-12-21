@@ -492,6 +492,15 @@ describe("Reloop Lite", () => {
     const items = within(drawer).getAllByRole("button", { name: /Guido|Ana/ });
     expect(items.map((item) => item.textContent?.includes("Ana"))).toEqual([true, false]);
     expect(within(drawer).getByText("Arranca bien")).toBeTruthy();
+    expect(
+      within(drawer)
+        .getAllByRole("link", { name: "Cómo aplicar este comentario" })
+        .map((link) => link.getAttribute("href")),
+      "ERROR: Lite perdió el destino del comentario. POR QUÉ: El enlace necesita mantener el video y la corrección seleccionados. CÓMO: Revisá la acción de comentarios en reel-page.tsx.",
+    ).toStrictEqual([
+      "/lite/aprendizajes?video=" + REEL + "&comment=c2",
+      "/lite/aprendizajes?video=" + REEL + "&comment=c1",
+    ]);
 
     fireEvent.click(items[1]!);
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Comentarios" })).toBeNull());

@@ -5,6 +5,7 @@
  */
 import { Outlet, createRoute } from "@tanstack/react-router";
 import { rootRoute } from "../root.tsx";
+import { ProductionPage } from "../production/production-page.tsx";
 import { HomePage } from "./home-page.tsx";
 import { LiteShell } from "./lite-shell.tsx";
 import { ReelPage } from "./reel-page.tsx";
@@ -76,6 +77,26 @@ export const liteStoryRoute = createRoute({
 });
 
 export const liteRouteTree = liteLayoutRoute.addChildren([
+  createRoute({
+    getParentRoute: () => liteLayoutRoute,
+    path: "/lite/hoy",
+    component: () => <ProductionPage section="today" lite />,
+  }),
+  createRoute({
+    getParentRoute: () => liteLayoutRoute,
+    path: "/lite/crear",
+    component: () => <ProductionPage section="create" lite />,
+  }),
+  createRoute({
+    getParentRoute: () => liteLayoutRoute,
+    path: "/lite/proyectos",
+    component: () => <ProductionPage section="projects" lite />,
+  }),
+  createRoute({
+    getParentRoute: () => liteLayoutRoute,
+    path: "/lite/aprendizajes",
+    component: () => <ProductionPage section="lessons" lite />,
+  }),
   liteReviewRoute,
   liteScriptsRoute,
   liteStoriesRoute,

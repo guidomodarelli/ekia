@@ -5,13 +5,14 @@
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { FileText, Smartphone, SquarePlay } from "lucide-react";
+import { FileText, Smartphone, SquarePlay, Sun, Plus } from "lucide-react";
 import { useState } from "react";
 import { cn } from "cn";
 import { Button } from "../../../ui/button.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { storiesKeys } from "../../api/queries/stories.ts";
 import { BOTTOM_SAFE_AREA } from "./lite-classes.ts";
+import { hasLocalWorkspace } from "../../lib/device.ts";
 import { fileSizeText } from "../../lib/file-size.ts";
 import { liteKeys, videosQuery } from "./lite-queries.ts";
 import { isLayerOpen, useLiteUi } from "./lite-ui.tsx";
@@ -126,21 +127,40 @@ export function HomePage({ tab }: { tab: HomeTab }) {
           </Button>
         </div>
       ) : (
-        <nav className={cn(BOTTOM_BAR, "pt-1.5")} style={{ paddingBottom: BOTTOM_SAFE_AREA }} aria-label="Secciones">
-          <Link to="/lite" className={TAB} activeOptions={{ exact: true }}>
-            <SquarePlay strokeWidth={1.8} aria-hidden="true" />
-            Revisar
-          </Link>
-          <Link to="/lite/guiones" className={TAB}>
-            <FileText strokeWidth={1.8} aria-hidden="true" />
-            Guiones
-          </Link>
-          <Link to="/lite/historias" className={TAB}>
-            <Smartphone strokeWidth={1.8} aria-hidden="true" />
-            Historias
-          </Link>
-        </nav>
+        <LiteNavigation />
       )}
     </section>
+  );
+}
+
+/** The same five actions stay reachable from all production screens. */
+export function LiteNavigation() {
+  return (
+    <nav className={cn(BOTTOM_BAR, "pt-1.5")} style={{ paddingBottom: BOTTOM_SAFE_AREA }} aria-label="Secciones">
+      {hasLocalWorkspace() ? (
+        <>
+          <Link to="/lite/hoy" className={TAB}>
+            <Sun aria-hidden="true" />
+            Hoy
+          </Link>
+          <Link to="/lite/crear" className={TAB}>
+            <Plus aria-hidden="true" />
+            Crear
+          </Link>
+        </>
+      ) : null}
+      <Link to="/lite" className={TAB} activeOptions={{ exact: true }}>
+        <SquarePlay strokeWidth={1.8} aria-hidden="true" />
+        Revisar
+      </Link>
+      <Link to="/lite/guiones" className={TAB}>
+        <FileText strokeWidth={1.8} aria-hidden="true" />
+        Guiones
+      </Link>
+      <Link to="/lite/historias" className={TAB}>
+        <Smartphone strokeWidth={1.8} aria-hidden="true" />
+        Historias
+      </Link>
+    </nav>
   );
 }

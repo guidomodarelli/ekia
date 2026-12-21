@@ -12,6 +12,7 @@
  * The status and deleting change the list at once and go back if Reloop refuses; a new idea, an edit and a message wait
  * for Reloop (it cleans the texts), with the button saying so.
  */
+import { useLocation } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lightbulb } from "lucide-react";
@@ -86,6 +87,14 @@ export function IdeasPage() {
   useEffect(() => {
     document.title = PAGE_TITLE;
   }, []);
+
+  const selectedId = useLocation({ select: (location) => location.hash.replace(/^#?idea-/, "") });
+  const requested = list.data?.find((idea) => idea.id === selectedId)?.id;
+  useEffect(() => {
+    if (!requested) return;
+    setFilter("all");
+    setHighlightId(requested);
+  }, [requested]);
 
   // a relation took the person to an idea: it comes into view, highlighted for a moment
   useEffect(() => {

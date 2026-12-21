@@ -234,7 +234,7 @@ Convenciones:
   marcas llegan al archivo de la compu con `tools/reloop.py pauses sync`.
 - **Confirmar**: `const confirm = useConfirm(); if (!(await confirm({ title, confirmLabel }))) return;`.
 - **Avisos**: `notify.info("Fijado arriba")`, `notify.undoable("Video en la papelera", deshacer)`, `notify.error(…)`.
-- **Varias URLs, un marco**: una página con subrutas (Lite: `/lite`, `/lite/guiones`, `/lite/historias`, `/lite/v/$id`, `/lite/g/$id`, `/lite/h/$id`) las
+- **Varias URLs, un marco**: una página con subrutas (Lite: `/lite`, `/lite/hoy`, `/lite/crear`, `/lite/proyectos`, `/lite/aprendizajes`, `/lite/guiones`, `/lite/historias`, `/lite/v/$id`, `/lite/g/$id`, `/lite/h/$id`) las
   cuelga de una ruta sin `path` (`createRoute({ id: "lite", component: LiteShell })`). Cada URL va en
   `app-routes.json`; la ruta sin `path` no.
 - **Tests**: `reloop/tests/app/*.test.tsx` con React Testing Library en jsdom, contra `startFakeReloop` (un servidor HTTP
@@ -243,8 +243,13 @@ Convenciones:
 
 ## Páginas con barra lateral
 
-La biblioteca (`/`), Guiones, Ideas, Series, Historias, Estudio y Contenido a escala comparten la barra izquierda (`components/app-sidebar.tsx`)
-a través de `components/sidebar-layout.tsx`:
+En la instalación local, **Hoy** abre en `/`. Los enlaces anteriores con `?carpeta=` o `?estado=` siguen abriendo
+`/biblioteca`. Los accesos sin espacio de trabajo local entran a la biblioteca. Las vistas de producción se sirven desde
+`app/routes/production/`. En Lite, el inicio de producción está en `/lite/hoy` y `/lite` conserva los videos.
+El [recorrido de producción](../../../tools/production.md) explica cómo se vinculan las piezas y los pedidos.
+
+Hoy, Crear, Proyectos, Biblioteca, Aprendizajes y los editores comparten la barra izquierda
+(`components/app-sidebar.tsx`) a través de `components/sidebar-layout.tsx`.
 
 ```tsx
 <SidebarLayout sidebar={{ active: "scale" }} header={<MisControles />}>
@@ -252,7 +257,7 @@ a través de `components/sidebar-layout.tsx`:
 </SidebarLayout>
 ```
 
-- `active`: `"library" | "preproduction" | "ideas" | "series" | "stories" | "studio" | "scale"`. La biblioteca pasa además `currentFolderId` y
+- `active`: `"today" | "create" | "projects" | "lessons" | "library" | "preproduction" | "ideas" | "series" | "stories" | "studio" | "scale"`. La biblioteca pasa además `currentFolderId` y
   `libraryActions` (Nueva carpeta y Papelera).
 - En menos de 768 px la barra se esconde y el primer botón de la cabecera («Abrir el menú») la abre como panel; un link,
   tocar afuera o Escape la cierran. Abierta como panel, marca `data-modal-open` y los atajos del video no corren.

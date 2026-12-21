@@ -252,7 +252,7 @@ const videoMeta = (comments: unknown[] = []) => ({
 
 /** The names of the fixtures each main screen uses (`main-screens.ts`). */
 export type ScreenFixture =
-  "library" | "scripts" | "ideas" | "series" | "stories" | "studio" | "scale" | "video" | "lite";
+  "production" | "library" | "scripts" | "ideas" | "series" | "stories" | "studio" | "scale" | "video" | "lite";
 
 /**
  * The test data of a main screen, fresh for each page (what a screen saves stays in these routes: the next page starts
@@ -265,6 +265,35 @@ export function screenRoutes(fixture: ScreenFixture): FakeRoutes {
   let currentScript: Record<string, unknown> = { ...script };
   const comments: unknown[] = [];
   const byFixture: Record<ScreenFixture, FakeRoutes> = {
+    production: {
+      ...shared,
+      "GET /api/production": json({ projects: [], preferences: [] }),
+      "GET /api/production/jobs": json({ jobs: [] }),
+      "GET /api/production/catalog": json({
+        assets: [
+          {
+            kind: "script",
+            key: "script:" + SCRIPT_ID,
+            title: script.titulo,
+            stage: "record",
+            seconds: 30,
+            updatedAt: "2026-12-01T11:11:00Z",
+            parents: [],
+          },
+          {
+            kind: "video",
+            key: "video:" + VIDEO_ID,
+            title: "Reel del lunes",
+            stage: "approved",
+            updatedAt: "2026-12-01T11:11:00Z",
+            parents: [],
+          },
+        ],
+        unavailable: [],
+      }),
+      [`GET /api/outcomes/${VIDEO_ID}`]: json({ history: [], comparable: [] }),
+      [`GET /api/preproduction/scripts/${SCRIPT_ID}`]: json(script),
+    },
     library: {
       ...shared,
       [`GET /api/meta/${VIDEO_ID}`]: json(videoMeta()),

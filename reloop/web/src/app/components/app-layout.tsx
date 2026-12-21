@@ -9,6 +9,8 @@ import { ConfirmProvider } from "../../ui/confirm-dialog.tsx";
 import { Toaster } from "../../ui/toaster.tsx";
 import { TooltipProvider } from "../../ui/tooltip.tsx";
 import { ClaudeAttentiveProvider } from "./claude-attentive-dock.tsx";
+import { hasLocalWorkspace } from "../lib/device.ts";
+import { QuickRequest } from "../routes/production/quick-request.tsx";
 import { ProjectDialogsProvider } from "./project-dialogs.tsx";
 
 /**
@@ -23,7 +25,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <TooltipProvider>
         <ConfirmProvider>
           <ClaudeAttentiveProvider>
-            <ProjectDialogsProvider>{children}</ProjectDialogsProvider>
+            <ProjectDialogsProvider>
+              {children}
+              {hasLocalWorkspace() ? <QuickRequest /> : null}
+            </ProjectDialogsProvider>
           </ClaudeAttentiveProvider>
         </ConfirmProvider>
       </TooltipProvider>

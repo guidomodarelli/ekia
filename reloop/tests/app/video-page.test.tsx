@@ -16,6 +16,9 @@ import { VIDEO_ATTENTIVE_TEXTS, statusLockedText } from "../../web/src/comun/att
 import { startFakeReloop, type FakeReloop, type FakeRequest } from "./fake-reloop.ts";
 import { installFakeMicrophone } from "./fake-microphone.ts";
 
+const commentError =
+  "ERROR: El enlace cambió el comentario o guardó una regla. POR QUÉ: La decisión sobre la corrección sigue siendo de la persona. CÓMO: Revisá el destino de Aprendizajes y el caso de video-page.test.tsx.";
+
 const VID = "abcdef0123";
 const SEEN_TIPS = ["tip_tools_seen", "tip_claude_seen", "tip_dictation_seen"];
 
@@ -192,6 +195,19 @@ afterEach(async () => {
 });
 
 describe("lo que muestra", () => {
+  it("opens a specific comment for a one-off correction without saving a rule", async () => {
+    localStorage.setItem("auth_token", "local");
+    reloop = await startVideoReloop({
+      comments: [comment({ id: "c1", name: "Ana", t: 2, text: "Más aire al cerrar" })],
+    });
+    mountVideo(reloop);
+    const row = await firstCommentRow();
+    expect(
+      within(row).getByRole("link", { name: "Cómo aplicar este comentario" }).getAttribute("href"),
+      `${commentError}`,
+    ).toBe("/aprendizajes?video=" + VID + "&comment=c1");
+    expect(lastRequest(reloop, "PUT", "/api/production/"), `${commentError}`).toBeUndefined();
+  });
   it("el título, el video y los comentarios como filas de una lista, por tiempo", async () => {
     reloop = await startVideoReloop({
       comments: [
@@ -685,7 +701,10 @@ describe("la barra lateral (solo el dueño)", () => {
       await within(screen.getByRole("navigation", { name: "Reloop" })).findByRole("link", { name: /Reels/ }),
     );
     await vi.waitFor(() => expect(router.state.location.search).toEqual({ carpeta: "reels" }));
-    expect(router.state.location.pathname).toBe("/");
+    expect(
+      router.state.location.pathname,
+      "ERROR: Al salir del video no se abrió la biblioteca. POR QUÉ: La persona debe poder seguir revisando otras piezas. CÓMO: Revisá el destino de salida en video-page.tsx.",
+    ).toBe("/biblioteca");
     expect(await screen.findByRole("heading", { level: 1, name: "Reels" })).toBeTruthy();
   });
 

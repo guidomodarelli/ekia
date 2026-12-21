@@ -76,9 +76,11 @@ export const pageRoutes = new Hono<ReloopEnv>()
     return serveApp(c, videoHead(meta, new URL(c.req.url).origin));
   })
   .all("*", async (c) => {
-    const pathname = new URL(c.req.url).pathname;
+    const { pathname, searchParams } = new URL(c.req.url);
+    const legacyFolder =
+      pathname === "/" && (c.env.LOCAL_MODE !== "1" || searchParams.has("carpeta") || searchParams.has("estado"));
     // /v/<id> goes above: the app only for a video that exists
-    const route = pathname.split("/")[1] === "v" ? null : appRouteFor(pathname);
+    const route = pathname.split("/")[1] === "v" ? null : appRouteFor(legacyFolder ? "/biblioteca" : pathname);
     if (route) return serveApp(c, titleHead(route.title));
     return c.env.ASSETS.fetch(c.req.raw as never) as unknown as Response;
   });
