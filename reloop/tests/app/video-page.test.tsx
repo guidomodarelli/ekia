@@ -672,7 +672,7 @@ describe("la barra lateral (solo el dueño)", () => {
       within(nav)
         .getByRole("link", { name: /Guiones/ })
         .getAttribute("href"),
-    ).toBe("/preproduction");
+    ).toBe("/preproduction#/all");
 
     // while it is open the page's keys do nothing («?» would open the keyboard help)
     fireEvent.keyDown(document, { key: "?" });

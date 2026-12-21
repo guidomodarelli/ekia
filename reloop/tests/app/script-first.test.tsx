@@ -160,6 +160,22 @@ describe("Guiones: el guion primero", () => {
   });
 
   describe("from the script to the others", () => {
+    it("opens the full list from the sidebar and returns to the same script with Back", async () => {
+      const user = newUser();
+      const router = mountAt(`/preproduction#/g/${SECOND_ID}`);
+      await titleOf("El segundo");
+
+      const navigation = screen.getByRole("navigation", { name: "Reloop" });
+      await user.click(within(navigation).getByRole("link", { name: "Guiones" }));
+
+      const list = await screen.findByRole("list", { name: "Tus guiones" });
+      expect(within(list).getAllByRole("listitem")).toHaveLength(SUMMARIES.length);
+      expect(router.state.location.hash).toBe("/all");
+      act(() => router.history.back());
+      expect(await titleOf("El segundo")).toBeTruthy();
+      expect(router.state.location.hash).toBe(`/g/${SECOND_ID}`);
+    });
+
     it("the header goes to all the scripts, and picking one can be undone with «Atrás»", async () => {
       const user = newUser();
       const router = mountAt(`/preproduction#/g/${FIRST_ID}`);
