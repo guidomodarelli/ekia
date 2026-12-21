@@ -66,7 +66,7 @@ export function useSubmission(lite: boolean, clearDraft: () => void, hasUnsaved:
       cache.setQueryData(keys.job(saved.id), saved);
       return { project: saved.projectId, job: saved.id };
     },
-    onSuccess: async (result) => {
+    onSuccess: async () => {
       await Promise.all([
         cache.invalidateQueries({ queryKey: keys.jobs }),
         cache.invalidateQueries({ queryKey: keys.catalog }),
@@ -74,7 +74,6 @@ export function useSubmission(lite: boolean, clearDraft: () => void, hasUnsaved:
       submitted.current = true;
       clearDraft();
       uploads.current.clear();
-      void navigate({ href: address("projects", lite, { project: result.project, job: result.job }) });
     },
     onError: () => {
       setProgress(null);
@@ -86,5 +85,13 @@ export function useSubmission(lite: boolean, clearDraft: () => void, hasUnsaved:
     hasUnsavedWork: () => !submitted.current && hasUnsaved && !progress,
     isUploading: () => mutation.isPending && !!progress,
   });
-  return { pending: mutation.isPending, error: mutation.error, send: mutation.mutate, reset: mutation.reset, progress };
+  // Only the mounted observer may change pages. Cache invalidation still runs after leaving.
+  function send(submission: Submission) {
+    mutation.mutate(submission, {
+      onSuccess: (result) => {
+        void navigate({ href: address("projects", lite, { project: result.project, job: result.job }) });
+      },
+    });
+  }
+  return { pending: mutation.isPending, error: mutation.error, send, reset: mutation.reset, progress };
 }

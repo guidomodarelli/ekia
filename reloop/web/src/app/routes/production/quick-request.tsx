@@ -5,6 +5,7 @@ import { Camera, NotebookPen, Send } from "lucide-react";
 import { Button } from "../../../ui/button.tsx";
 import { Dialog, Sheet } from "../../../ui/dialog.tsx";
 import { intentOf, type Intent } from "./intent.ts";
+import { newDraft } from "./draft.ts";
 import { address, currentResource } from "./links.tsx";
 import { intentLabel, RequestBox } from "./request-box.tsx";
 
@@ -36,9 +37,17 @@ export function QuickRequest() {
   const lite = pathname.startsWith("/lite");
   const resource = currentResource(pathname, searchStr, hash);
   const project = new URLSearchParams(searchStr).get("project") ?? "";
-  const [draft, setDraft] = useState({ source: "", text: "" });
+  const [drafts, setDrafts] = useState(() => new Map<string, string>());
   const source = project + "|" + resource;
-  const text = draft.source === source ? draft.text : "";
+  const text = drafts.get(source) ?? "";
+  function updateDraft(value: string) {
+    setDrafts((previous) => {
+      const next = new Map(previous);
+      if (value) next.set(source, value);
+      else next.delete(source);
+      return next;
+    });
+  }
   const intent = intentOf(text, resource.startsWith("video:"));
   const Panel = lite ? Sheet : Dialog;
   useEffect(() => {
@@ -63,7 +72,7 @@ export function QuickRequest() {
     else
       void navigate({
         href: address("create", lite, { resource, project, action: target.action === "idea" ? "idea" : undefined }),
-        state: (previous) => ({ ...previous, productionText: text }),
+        state: { productionDraft: newDraft(text) },
       });
   }
   if (!open) return null;
@@ -81,7 +90,7 @@ export function QuickRequest() {
       <RequestBox
         value={text}
         autoFocus
-        onChange={(value) => setDraft({ source, text: value })}
+        onChange={updateDraft}
         submit={() => go(intent)}
         pending={false}
         send={intent.action === "idea" ? "Revisar idea" : intentLabel(intent)}

@@ -65,6 +65,7 @@ function Editor({
   locked,
 }: ScreenProps & { comparison: ComparisonManifest | undefined; locked: string[] }) {
   const navigate = useNavigate();
+  const draft = useLocation({ select: (location) => location.state.productionDraft });
   const history = useLocation({
     select: (location) =>
       location.state as { productionText?: string; correction?: { resource: string; location: string } },
@@ -78,8 +79,8 @@ function Editor({
   const [projectId, setProjectId] = useState(initial);
   const project = data.projects.find((item) => item.id === projectId);
   const { text, setText, clear, unsaved } = useRequestDraft(
-    params.toString(),
-    history.productionText || "",
+    draft ? "#" + draft.id : params.toString(),
+    draft?.text ?? history.productionText ?? "",
     comparison
       ? "Armá una versión nueva con los tramos elegidos. Conservá el resto de A."
       : resource.startsWith("script:") && params.get("kind") === "edit"
