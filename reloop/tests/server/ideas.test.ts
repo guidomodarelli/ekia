@@ -6,6 +6,15 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startTestServer, type TestServer } from "./server-harness.ts";
 
+const captureError =
+  "ERROR: La captura cambió de identidad al reintentar. POR QUÉ: Si se corta la conexión, hay que recuperar la idea original incluso después de ordenarla. CÓMO: Revisá la búsqueda por captureId en routes/ideas.ts.";
+const separateIdeasError =
+  "ERROR: Se perdió una captura distinta. POR QUÉ: Dos ideas independientes pueden escribirse en la misma pestaña. CÓMO: Revisá el alta por captureId en routes/ideas.ts.";
+const captureConflict =
+  "ERROR: La captura aceptó un identificador inválido o reutilizado con otro texto. POR QUÉ: Mezclaría dos pedidos al reintentar. CÓMO: Revisá la validación del POST en routes/ideas.ts.";
+const mergeError =
+  "ERROR: La fusión perdió el vínculo con una de las capturas. POR QUÉ: Un reintento debe recuperar la idea final sin duplicar el texto ni volver a avisar. CÓMO: Revisá los identificadores heredados en storage/idea-links.ts y storage/ideas.ts.";
+
 let reloop: TestServer;
 let online: TestServer;
 
@@ -616,4 +625,66 @@ describe("ideas and Claude atento", () => {
     await watched.json("POST", `/api/ideas/${second.id}/reply`, { json: { message: "Pasé a 7" } });
     await switchTo(false);
   });
+});
+
+it("accepts one raw idea from a retried capture, even after organization, without swallowing another device's idea", async () => {
+  const capture = { raw: "Cómo encontrar tus apuntes", captureId: "ab1234567890" };
+  const another = { raw: "Prepará la clase", captureId: "ab1234567891" };
+  const first = await reloop.json<Idea>("POST", "/api/ideas", { json: capture });
+  expect(first[0], `${captureError}`).toBe(200);
+  expect(await reloop.json("POST", "/api/ideas", { json: capture }), `${captureError}`).toEqual(first);
+  const [organized, saved] = await Promise.all([
+    reloop.json<Idea>("POST", "/api/ideas/" + first[1].id + "/organize", { json: { title: "Tus apuntes" } }),
+    reloop.json<Idea>("POST", "/api/ideas", { json: another }),
+  ]);
+  expect(organized[0], `${captureError}`).toBe(200);
+  expect(saved[0], `${separateIdeasError}`).toBe(200);
+  expect(await reloop.json("POST", "/api/ideas", { json: capture }), `${captureError}`).toEqual(organized);
+  expect(
+    (await reloop.json("POST", "/api/ideas", { json: { ...capture, raw: "Otra" } }))[0],
+    `${captureConflict}`,
+  ).toBe(409);
+  expect(
+    (await reloop.json("POST", "/api/ideas", { json: { ...capture, captureId: "invalid" } }))[0],
+    `${captureConflict}`,
+  ).toBe(400);
+  const [, list] = await reloop.json<{ ideas: Idea[] }>("GET", "/api/ideas");
+  expect(
+    list.ideas.filter((idea) => idea.raw === capture.raw),
+    `${captureError}`,
+  ).toEqual([organized[1]]);
+  expect(
+    list.ideas.filter((idea) => idea.raw === another.raw),
+    `${separateIdeasError}`,
+  ).toEqual([saved[1]]);
+});
+
+it("acknowledges a lost capture response after successive merges without creating another idea", async () => {
+  const capture = { raw: "Una manera de empezar", captureId: "cc1234567890" };
+  const middle = { raw: "Las aperturas", captureId: "cc1234567891" };
+  const [, target] = await reloop.json<Idea>("POST", "/api/ideas", { json: { title: "Abrir el video" } });
+  await reloop.json("POST", "/api/ideas", { json: capture });
+  await reloop.json("POST", "/api/ideas", { json: middle });
+  const merge = (id: string, from: string) =>
+    reloop.json<Idea>("POST", "/api/ideas/" + id + "/merge", { json: { from, note: "Otra apertura" } });
+  const combined = await merge(middle.captureId, capture.captureId);
+  expect(combined[0], `${mergeError}`).toBe(200);
+  expect(await reloop.json("POST", "/api/ideas", { json: capture }), `${mergeError}`).toEqual(combined);
+  const organized = await merge(target.id, middle.captureId);
+  expect(organized[0], `${mergeError}`).toBe(200);
+  for (const json of [capture, middle])
+    expect(await reloop.json("POST", "/api/ideas", { json }), `${mergeError}`).toEqual(organized);
+  expect(
+    (await reloop.json("POST", "/api/ideas", { json: { ...capture, raw: "Otra" } }))[0],
+    `${captureConflict}`,
+  ).toBe(409);
+  const [, list] = await reloop.json<{ ideas: Idea[] }>("GET", "/api/ideas");
+  expect(
+    list.ideas.some((idea) => [capture.captureId, middle.captureId].includes(idea.id)),
+    `${mergeError}`,
+  ).toBe(false);
+  expect(
+    organized[1].merges.map((entry) => entry.said),
+    `${mergeError}`,
+  ).toEqual([capture.raw, middle.raw]);
 });

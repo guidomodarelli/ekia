@@ -7,6 +7,7 @@
  * wrote or dictated on the page, in `raw`, with no title yet and `organizedAt` null). Claude atento organizes the raw
  * ones (`ideas.py organize`: title, detail and tags); `raw` stays as the person said it.
  */
+import { isIdeaId, newIdeaId } from "../../comun/idea-id.ts";
 import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
 import {
@@ -31,7 +32,6 @@ export const MAX_TAGS = 12;
 export const MAX_TAG_LENGTH = 40;
 /** What the person says of an idea before Claude organizes it, at most (the same as the text). */
 export const MAX_RAW_LENGTH = MAX_BODY_LENGTH;
-const IDEA_ID = /^[a-f0-9]{12}$/;
 
 /** An idea, as it is saved and as the API answers it. */
 export interface Idea {
@@ -94,6 +94,8 @@ export interface IdeaDraft {
 
 /** A raw idea for `POST /api/ideas` (the page): what the person said, for Claude atento to organize. */
 export interface RawIdeaDraft {
+  /** Optional native id reserved by a capture form until it gets confirmation. */
+  captureId?: string;
   raw: string;
 }
 
@@ -122,11 +124,7 @@ const STILL_RAW =
 export const ALREADY_ANSWERED =
   "Esa conversación ya está respondida: no hay mensajes de la persona esperando a Claude.";
 
-/** True for an idea id (12 hex). */
-export const isIdeaId = (id: string) => IDEA_ID.test(id);
-
-/** A new idea id: 12 random hex characters. */
-export const newIdeaId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+export { isIdeaId, newIdeaId };
 
 function cleanTitle(sent: unknown): string {
   const title = typeof sent === "string" ? sent.replace(/\s+/g, " ").trim() : "";
@@ -200,7 +198,18 @@ export function newIdea(body: unknown, now: string, existingIds: ReadonlySet<str
   };
   if (Object.hasOwn(sent, "raw")) {
     if (Object.hasOwn(sent, "title")) fail(400, RAW_OR_TITLE);
-    return { ...base, title: "", body: "", tags: [], raw: cleanRaw(sent.raw), organizedAt: null, links: [] };
+    if (sent.captureId !== undefined && (typeof sent.captureId !== "string" || !isIdeaId(sent.captureId)))
+      fail(400, "Revisá el identificador del borrador de la idea.");
+    return {
+      ...base,
+      id: sent.captureId ?? id,
+      title: "",
+      body: "",
+      tags: [],
+      raw: cleanRaw(sent.raw),
+      organizedAt: null,
+      links: [],
+    };
   }
   return {
     ...base,
@@ -253,7 +262,11 @@ export function mergedIdea(target: Idea, body: unknown, now: string, source: Ide
     ...(Object.hasOwn(sent, "title") ? { title: cleanTitle(sent.title) } : {}),
     ...(Object.hasOwn(sent, "body") ? { body: cleanBody(sent.body) } : {}),
     ...(Object.hasOwn(sent, "tags") ? { tags: cleanTags(sent.tags) } : {}),
-    merges: [...target.merges, { said, note, at: now }],
+    merges: [
+      ...target.merges,
+      ...(source?.merges ?? []),
+      { said, note, at: now, ...(source ? { captureId: source.id } : {}) },
+    ],
     updatedAt: now,
   };
 }
@@ -363,14 +376,15 @@ export const missingScriptIdea = (id: string) =>
  * @throws an ApiFailure 404 when the idea is not there (the script is not saved).
  */
 export async function startIdeaForScript(env: Bindings, ideaId: string, now: string): Promise<void> {
-  const ideas = await readIdeas(env);
-  const idea = ideas.find((one) => one.id === ideaId);
-  if (!idea) fail(404, missingScriptIdea(ideaId));
-  if (idea.status !== "new") return;
-  await writeIdeas(
-    env,
-    ideas.map((one) => (one.id === ideaId ? { ...one, status: "doing" as const, updatedAt: now } : one)),
-  );
+  await changeIdeas(env, (ideas) => {
+    const source = ideas.find((idea) => idea.id === ideaId);
+    if (!source) fail(404, missingScriptIdea(ideaId));
+    if (source.status !== "new") return { ideas, result: undefined };
+    return {
+      ideas: ideas.map((idea) => (idea.id === ideaId ? { ...idea, status: "doing" as const, updatedAt: now } : idea)),
+      result: undefined,
+    };
+  });
 }
 
 /** Newest first (ISO UTC strings sort as the instants). */
@@ -383,22 +397,46 @@ export const newestFirst = (ideas: Idea[]) =>
  * @throws an Error when the document is there but is not a list of ideas (it is never replaced by an empty one).
  */
 export async function readIdeas(env: Bindings): Promise<Idea[]> {
+  return (await snapshot(env)).ideas;
+}
+
+async function snapshot(env: Bindings) {
   const stored = await env.VIDEOS.get(IDEAS_KEY);
-  if (!stored) return [];
+  if (!stored) return { ideas: [] as Idea[], etag: undefined };
   const document = await stored.json<unknown>();
   if (!isPlainObject(document) || !Array.isArray(document.ideas))
     throw new Error(`ideas:readIdeas ${IDEAS_KEY} no tiene la forma {"ideas": [...]}: revisalo antes de guardar otra`);
   // the ideas saved before «Editar con Claude» have no conversation yet: an absent one is an empty one
   // the ideas saved before the conversation and the relations do not have those lists yet: an absent one is empty
-  return (document.ideas as Idea[]).map((idea) => ({
+  const ideas = (document.ideas as Idea[]).map((idea) => ({
     ...idea,
     messages: Array.isArray(idea.messages) ? idea.messages : [],
     links: Array.isArray(idea.links) ? idea.links : [],
     merges: Array.isArray(idea.merges) ? idea.merges : [],
   }));
+  return { ideas, etag: stored.etag };
 }
 
-/** Saves every idea in {@link IDEAS_KEY}. */
-export async function writeIdeas(env: Bindings, ideas: Idea[]): Promise<void> {
-  await env.VIDEOS.put(IDEAS_KEY, JSON.stringify({ ideas }), { httpMetadata: { contentType: "application/json" } });
+const WRITE_ATTEMPTS = 5;
+/**
+ * Reapply each operation to the latest document when the other device saved in parallel.
+ * @param env - Local store bindings.
+ * @param change - A pure transformation. Return the original array to acknowledge a replay without writing it again.
+ * @returns The result of the change that won the conditional write.
+ */
+export async function changeIdeas<Result>(
+  env: Bindings,
+  change: (ideas: Idea[]) => { ideas: Idea[]; result: Result },
+): Promise<Result> {
+  for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt++) {
+    const { ideas, etag } = await snapshot(env);
+    const next = change(ideas);
+    if (ideas === next.ideas) return next.result;
+    const written = await env.VIDEOS.put(IDEAS_KEY, JSON.stringify({ ideas: next.ideas }), {
+      httpMetadata: { contentType: "application/json" },
+      onlyIf: etag ? { etagMatches: etag } : { etagDoesNotMatch: "*" },
+    });
+    if (written) return next.result;
+  }
+  fail(409, "Hay cambios de ideas en otro dispositivo. Actualizá la lista y volvé a intentar.");
 }

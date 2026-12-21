@@ -21,6 +21,8 @@ export interface IdeaLink {
 
 /** What Claude merged into an idea: what the person said (from the page or the chat), what was added, and when. */
 export interface IdeaMerge {
+  /** Keep the capture receipt if a client retries after its raw idea has already been merged. */
+  captureId?: string;
   said: string;
   note: string;
   at: string;
