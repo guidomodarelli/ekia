@@ -680,6 +680,26 @@ class ReloopPromisesTests(unittest.TestCase):
                               env={**os.environ, "PYTHONIOENCODING": "utf-8", "EKIA_HOME": kit,
                                    "RELOOP_URL": f"http://127.0.0.1:{self.server.port}"})
 
+    def test_pace_examples_keep_whole_words_inside_the_range_at_the_saved_rate(self):
+        # 25 words in 9.71 s give 2.57466... words/s. Using the unrounded measurement adds one word at both maxima.
+        words = [{"word": f"dato{index}", "start": round(index * 0.39, 2), "end": round(index * 0.39 + 0.3, 2)}
+                 for index in range(25)]
+        path = os.path.join(self.workspace, "spoken.words.json")
+        with open(path, "w", encoding="utf-8") as file:
+            json.dump(words, file)
+        self.addCleanup(self.server.request, "DELETE", "/api/preproduction/pace")
+
+        measured = self.run_preproduction("pace", path)
+
+        self.assertEqual(measured.returncode, 0, measured.stderr)
+        _, saved = self.server.request("GET", "/api/preproduction")
+        self.assertEqual(saved["ritmo"]["valor"], 2.57, saved["ritmo"])
+        self.assertEqual([line.strip() for line in measured.stdout.splitlines() if line.strip().startswith("Para ")], [
+            "Para 30 s · rango orientativo 25–35 s · 65–89 palabras",
+            "Para 60 s · rango orientativo 50–70 s · 129–179 palabras",
+        ], "ERROR: los ejemplos de ritmo no coinciden con el rango. POR QUÉ: una palabra más excede el máximo. "
+           "CÓMO: usá el ritmo guardado y redondeá hacia adentro en tools/preproduction.py.\n" + measured.stdout)
+
     def test_save_keeps_a_single_explanation_and_a_short_closing(self):
         script_id = "20261220-100000"
         explanation = ("Si querés saber por qué cambió el resultado, compará el primer pedido con el segundo "
@@ -718,17 +738,21 @@ class ReloopPromisesTests(unittest.TestCase):
                 with self.subTest(step=step, command=command):
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertIn("apertura ≈", result.stdout)
-                    self.assertIn("pediste 30 s" if expected else "duración libre", result.stdout,
+                    self.assertIn("rango orientativo 25–35 s" if expected else "duración libre", result.stdout,
                                   "ERROR: el objetivo difiere del guardado. POR QUÉ: omitirlo conserva el anterior "
                                   "y cero lo quita. CÓMO: usá la respuesta de Reloop en tools/preproduction.py.")
-                    self.assertEqual("son una referencia" in result.stdout, bool(expected), result.stdout)
+                    self.assertEqual("por debajo del rango" in result.stdout, bool(expected), result.stdout)
+            _, stored = self.server.request("GET", f"/api/preproduction/scripts/{script_id}")
+            self.assertEqual(stored["segundos"], expected,
+                             "ERROR: cambió la referencia del guion. POR QUÉ: el rango solo orienta la lectura. "
+                             "CÓMO: conservá segundos al guardar y sumar ganchos en tools/preproduction.py.")
             listed = self.run_preproduction("list")
             shown = self.run_preproduction("show", script_id)
             self.assertEqual((listed.returncode, shown.returncode), (0, 0), listed.stderr + shown.stderr)
             row = next(line for line in listed.stdout.splitlines() if script_id in line)
             for command, label in (("list", row), ("show", shown.stdout.splitlines()[0])):
                 with self.subTest(step=step, command=command):
-                    self.assertIn("30 s" if expected else "duración libre", label,
+                    self.assertIn("rango orientativo 25–35 s" if expected else "duración libre", label,
                                   "ERROR: la duración se muestra mal en el guion. POR QUÉ: sin objetivo, la "
                                   "duración es libre. CÓMO: revisá list y show en tools/preproduction.py.")
 
@@ -784,7 +808,9 @@ class ReloopPromisesTests(unittest.TestCase):
             "G3 · apertura ≈ 1,5 s · total 10 palabras ≈ 0:05",
         ], "ERROR: la duración con hook no respeta la elección guardada. POR QUÉ: los otros candidatos del formato "
            "anterior no se graban. CÓMO: revisá add_hook en tools/preproduction.py.\n" + added.stdout)
-        self.assertIn("G1 dura ≈ 0:04", added.stdout)
+        self.assertIn("rango orientativo 4–6 s", added.stdout)
+        self.assertNotIn("del rango", added.stdout, "ERROR: se marcó una versión de 4 s para una referencia de 5 s. "
+                         "POR QUÉ: el mínimo está incluido. CÓMO: revisá los límites en tools/preproduction.py.")
         self.assertNotIn("todavía no lo medimos", added.stdout)
         self.assertIn("[story.cta-first] gancho 3 ≈ 0.5 s", added.stdout,
                       "ERROR: falta el aviso del gancho que se agregó. POR QUÉ: la revisión tiene que señalar la "

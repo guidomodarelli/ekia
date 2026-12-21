@@ -8,10 +8,59 @@ import { isIntent, isShape, SCRIPT_INTENTS, SCRIPT_SHAPES } from "./script-inten
 
 /** The words per second Reloop assumes until Claude measures the person's (`preproduction.py pace`). */
 export const DEFAULT_SPEECH_RATE = 2.7;
-/** Inclusive margin on the complete video's target length, never on the hook alone. */
-export const CLOSE_ENOUGH_SHARE = 0.1;
 /** The pace API stores hundredths of a word per second. */
 const WORD_SCALE = 100;
+const MARGIN_DIVISOR = 6;
+const MAX_MARGIN_SECONDS = 10;
+
+const scaledRate = (wordsPerSecond: number) => Math.round(wordsPerSecond * WORD_SCALE);
+
+/**
+ * Divides two integers so half seconds stay exact (28 words at 2.24 words/s take 12.5 seconds).
+ *
+ * @param words - Spoken words up to the current position.
+ * @param wordsPerSecond - Speaking rate measured to two decimal places.
+ * @returns Elapsed seconds, without rounding the clock or the start of any line.
+ */
+export function spokenSeconds(words: number, wordsPerSecond: number): number {
+  return (words * WORD_SCALE) / scaledRate(wordsPerSecond);
+}
+
+/** The inclusive duration of a complete video, in seconds. */
+export interface DurationRange {
+  minimum: number;
+  maximum: number;
+  label: string;
+}
+
+/**
+ * Applies the same rounded sixth and ten-second cap as the script command.
+ *
+ * @param reference - Saved seconds, not a required running time.
+ * @returns The limits shown in the picker, requests and scripts, or null for free duration.
+ */
+export function durationRange(reference = FREE_DURATION): DurationRange | null {
+  if (reference === FREE_DURATION) return null;
+  const margin = Math.min(MAX_MARGIN_SECONDS, Math.round(reference / MARGIN_DIVISOR));
+  const minimum = reference - margin;
+  const maximum = reference + margin;
+  return { minimum, maximum, label: `${minimum}–${maximum} s` };
+}
+
+/**
+ * Counts whole words that fit between the time limits without rounding the duration.
+ *
+ * @param range - Inclusive duration in seconds.
+ * @param wordsPerSecond - Current speaking pace, stored to two decimal places.
+ * @returns The first and last word counts the meter accepts.
+ */
+export function wordRange(range: DurationRange, wordsPerSecond: number) {
+  const rate = scaledRate(wordsPerSecond);
+  return {
+    minimum: Math.ceil((range.minimum * rate) / WORD_SCALE),
+    maximum: Math.floor((range.maximum * rate) / WORD_SCALE),
+  };
+}
 
 /**
  * How many words a text has: tags and entities (`&amp;`) are not words.
@@ -92,7 +141,7 @@ export interface ScriptMeasure {
   starts: number[];
   words: number;
   seconds: number;
-  /** Within 10% of what the person asked for. */
+  /** Inside the inclusive range, or free duration. */
   close: boolean;
 }
 
@@ -111,17 +160,17 @@ export function measureScript(
 ): ScriptMeasure {
   let words = 0;
   const starts = lines.map((line) => {
-    const start = words / wordsPerSecond;
+    const start = spokenSeconds(words, wordsPerSecond);
     words += countWords(line);
     return start;
   });
-  // Compare in hundredths of a word so fractional line lengths cannot shift an exact boundary.
-  const target = requestedSeconds * Math.round(wordsPerSecond * WORD_SCALE);
+  const range = durationRange(requestedSeconds);
+  const seconds = spokenSeconds(words, wordsPerSecond);
   return {
     starts,
     words,
-    seconds: words / wordsPerSecond,
-    close: Math.abs(words * WORD_SCALE - target) <= target * CLOSE_ENOUGH_SHARE,
+    seconds,
+    close: !range || (seconds >= range.minimum && seconds <= range.maximum),
   };
 }
 
@@ -224,11 +273,14 @@ export const EASY_TO_RECORD =
   "Que sea simple de grabar: pocas cosas y que ya tenga a mano (el celu, la compu, papel y lapicera), sin conseguir, comprar ni armar nada.";
 
 /** Shared direction for a new script, a rewrite and a new opening for the same body. */
-const scriptGuidance = (seconds?: number) =>
+const scriptGuidance = (seconds: number) =>
   "Partí del contenido, de un ejemplo concreto y del público. Adaptá las referencias sin copiarlas ni prometer más de lo que muestra el cuerpo. " +
   "Guardá cada gancho completo bajo su número (G1, G2 o G3). Pueden durar distinto y tener varias frases. Las variantes comparten cuerpo y cierre. " +
-  (seconds === FREE_DURATION ? "Dejá que el contenido marque la duración" : "Respetá la duración total") +
-  " sin fijar palabras ni segundos por frase. Si hay pedido, cerrá con una sola acción. " +
+  (seconds === FREE_DURATION
+    ? "Dejá que el contenido marque la duración sin fijar palabras ni segundos por frase. "
+    : `Guardá ${seconds} en "segundos" como referencia. No rellenes ni recortes para llegar a ese número. ` +
+      "Si te indico otro límite, respetalo aunque quede fuera del rango. No fijes palabras ni segundos por frase. ") +
+  "Si hay pedido, cerrá con una sola acción. " +
   EASY_TO_RECORD;
 
 /**
@@ -268,7 +320,7 @@ export const scriptRequest = (
   choices: ScriptChoices = { intent: "", shape: "" },
 ): string =>
   [
-    `Armame un guion de ${seconds === FREE_DURATION ? "duración libre" : `${seconds} segundos`} con esta idea: ${idea}`,
+    `Armame un guion de ${durationRange(seconds)?.label ?? "duración libre"} con esta idea: ${idea}`,
     decisionLines(choices),
     `${HOW_TO_CHOOSE} ${scriptGuidance(seconds)}`,
     ...(origin ? [originLine(origin)] : []),
@@ -287,7 +339,7 @@ export const anotherVersionRequest = (
         kept.pedido ? `"pedido": {"tipo": "${kept.pedido}", …}` : "",
       ].filter(Boolean)
     : [];
-  const duration = seconds === FREE_DURATION ? "duración libre" : `${seconds} s`;
+  const duration = durationRange(seconds)?.label ?? "duración libre";
   return (
     `Escribí otra versión de mi guion "${plainTextOf(titleHtml)}" (${duration}): otro gancho, otro orden y otros ejemplos, con la misma idea.` +
     (decisions.length ? ` Mantené lo que ya tiene: ${decisions.join(", ")}.` : "") +
@@ -296,8 +348,14 @@ export const anotherVersionRequest = (
 };
 
 /** «Con Claude», under the hooks: an extra hook for Trial Reels (`preproduction.py hook`). */
-export const extraHookRequest = (titleHtml: string | undefined, seconds?: number): string =>
-  `Escribí otro gancho para mi guion "${plainTextOf(titleHtml)}". ${scriptGuidance(seconds)}`;
+export const extraHookRequest = (titleHtml: string | undefined, seconds = FREE_DURATION): string => {
+  const range = durationRange(seconds);
+  return (
+    `Escribí otro gancho para mi guion "${plainTextOf(titleHtml)}". ` +
+    (range ? `El rango de ${range.label} es para el video completo. ` : "") +
+    scriptGuidance(seconds)
+  );
+};
 
 /** Midnight of that day, in the computer's time zone. */
 const startOfDay = (day: Date): number => new Date(day.toDateString()).getTime();

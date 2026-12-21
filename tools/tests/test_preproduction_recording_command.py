@@ -130,6 +130,44 @@ class FakeReloop:
         self.server.server_close()
 
 
+class ScriptDurationTests(unittest.TestCase):
+    def timing_output(self, seconds, pace, totals):
+        """Each recording has a known word count, including the same one-word body."""
+        hooks = [{"dice": "dato " * (count - 1)} for count in totals]
+        script = {"segundos": seconds, "ganchos": hooks[:1], "variantes": hooks[1:], "partes": [{"texto": "Probalo."}]}
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            preproduction.print_script_times(script, pace, "prueba", "Guion guardado")
+        return output.getvalue()
+
+    def test_both_ends_are_inclusive_and_the_margin_rounds_half_up_with_a_cap(self):
+        cases = ((15, 12, 18), (30, 25, 35), (45, 37, 53), (60, 50, 70), (90, 80, 100))
+        for seconds, minimum, maximum in cases:
+            with self.subTest(seconds=seconds):
+                output = self.timing_output(seconds, 2, [2 * minimum, 2 * seconds, 2 * maximum])
+                self.assertNotIn("⚠", output, "ERROR: se marcó una versión dentro del rango. POR QUÉ: ambos "
+                                 "extremos se incluyen. CÓMO: revisá la comparación en tools/preproduction.py.")
+                self.assertIn(f"rango orientativo {minimum}–{maximum} s", output,
+                              "ERROR: se mostró otro intervalo. POR QUÉ: el margen es un sexto redondeado, hasta "
+                              "10 s por lado. CÓMO: revisá la referencia en tools/preproduction.py.")
+
+    def test_notices_measure_from_the_nearest_end_not_from_the_reference(self):
+        output = self.timing_output(60, 2, [98, 120, 142])
+        self.assertEqual([line.strip() for line in output.splitlines() if "⚠" in line], [
+            "⚠️  G1 queda 1 s por debajo del rango. Probalo en voz alta.",
+            "⚠️  G3 queda 1 s por encima del rango. Probalo en voz alta.",
+        ], "ERROR: el desvío se midió desde 60 s. POR QUÉ: 49 y 71 quedan a 1 s del rango. "
+           "CÓMO: compará cada versión con el extremo más cercano en tools/preproduction.py.")
+
+    def test_fractional_differences_are_compared_before_rounding_the_display(self):
+        output = self.timing_output(60, 2.67, [133, 160, 187])
+        self.assertIn("133 palabras <0:50", output, "ERROR: 49,81 s se ven como 50 s. POR QUÉ: el tiempo "
+                      "contradice el aviso. CÓMO: distinguí valores fuera del rango en tools/preproduction.py.")
+        self.assertIn("187 palabras >1:10", output)
+        self.assertIn("G1 queda 0,2 s por debajo del rango", output)
+        self.assertIn("G3 queda <0,1 s por encima del rango", output)
+        self.assertEqual(output.count("⚠"), 2, output)
+
+
 class SaveRecordingTests(unittest.TestCase):
     SCRIPT = {"id": "20261208-100000", "titulo": "Guion", "editado": 100.5, "partes": [{"texto": "Una línea"}]}
 
@@ -215,10 +253,25 @@ class SaveRecordingTests(unittest.TestCase):
             preproduction.save(path, gid="20260101-000000")
         self.assertEqual(self.written(fake), [("PUT", "/api/preproduction/scripts/20260101-000000")])
 
-    def test_only_versions_outside_the_inclusive_ten_percent_margin_get_advice(self):
+    def test_opening_and_total_round_exact_halves_up_at_the_saved_pace(self):
+        server = self.reloop_with(pace={"valor": 2.24, "fuente": "prueba"})
+        path = self.json_file({"titulo": "Mensajes", "segundos": 15,
+                               "gancho": "Llegó un mensaje y se borró. Encontré una copia antes de perder el pedido.",
+                               "lineas": ["Busqué en la papelera y restauré la conversación para poder confirmar la hora exacta."],
+                               "intencion": "educar", "forma": "demo", "pedido": {"tipo": "ninguno"},
+                               "para_grabar": {"porque": "Muestra el problema."}})
+        saved = self.run_command(server, "save", path)
+
+        self.assertEqual(saved.returncode, 0, saved.stderr)
+        self.assertIn("28 palabras ≈ 0:13", saved.stdout)
+        self.assertIn("G1 · apertura ≈ 6,3 s", saved.stdout,
+                      "ERROR: se redondeó mal la apertura. POR QUÉ: 14 palabras a 2,24 por segundo dan 6,25 s. "
+                      "CÓMO: usá el ritmo en centésimas en print_script_times de tools/preproduction.py.")
+
+    def test_only_versions_outside_the_inclusive_range_get_advice(self):
         server = self.reloop_with(pace={"valor": 2, "fuente": "prueba"})
-        path = self.json_file({"titulo": "Prueba", "segundos": 10, "gancho": "¿Dónde quedó el pedido original?",
-                               "ganchos_extra": ["Se perdió el pedido. ¿Alguien sabe dónde quedó anotado?", "Cuidado."],
+        path = self.json_file({"titulo": "Prueba", "segundos": 10, "gancho": "¿Dónde quedó anotado?",
+                               "ganchos_extra": ["Se perdió el pedido. ¿Alguien sabe dónde lo habían anotado ayer?", "Cuidado."],
                                "lineas": ["Mirá cómo cambia el pedido original.", "Fijate si hay algo que quieras cambiar."],
                                "intencion": "educar", "forma": "demo", "pedido": {"tipo": "ninguno"},
                                "para_grabar": {"porque": "Abre con una pregunta."}})
@@ -226,9 +279,9 @@ class SaveRecordingTests(unittest.TestCase):
 
         self.assertEqual(saved.returncode, 0, saved.stderr)
         notices = [line.strip() for line in saved.stdout.splitlines() if "⚠" in line]
-        self.assertEqual(notices, ["⚠️  G3 dura ≈ 0:07. Los 10 s son una referencia. Probalo en voz alta."],
-                         "ERROR: el aviso de duración no señala solo G3. POR QUÉ: G1 y G2 duran 9 y 11 s, dentro "
-                         "del margen del 10 %. CÓMO: revisá el cálculo por versión en tools/preproduction.py.")
+        self.assertEqual(notices, ["⚠️  G3 queda 1 s por debajo del rango. Probalo en voz alta."],
+                         "ERROR: el aviso de duración no señala solo G3. POR QUÉ: G1 y G2 duran 8 y 12 s, justo "
+                         "en los extremos. CÓMO: revisá el cálculo por versión en tools/preproduction.py.")
 
     def test_save_reviews_each_version_at_the_measured_pace_and_keeps_audience_local(self):
         server = self.reloop_with(pace={"valor": 2})

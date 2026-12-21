@@ -21,6 +21,7 @@ import {
 } from "./lite-constants.ts";
 import { scriptDuration, scriptRichText } from "./lite-format.ts";
 import { intentLabel, shapeLabel } from "../preproduction/script-intent-model.ts";
+import { durationRange } from "../preproduction/script-text.ts";
 import { scriptsQuery, type ScriptSummary, type ScriptsAnswer } from "./lite-queries.ts";
 import { readPreference, savePreference } from "./lite-storage.ts";
 import { LoadingMascot } from "./loading-mascot.tsx";
@@ -65,6 +66,31 @@ export function markScriptSeen(id: string): void {
 }
 
 const stateOf = (script: ScriptSummary) => script.estado || "por grabar";
+
+/** The list only knows the word count with the first opening. The range applies to all versions. */
+function summaryOf(script: ScriptSummary, rate: number) {
+  const range = durationRange(script.segundos);
+  const hooks = script.ganchos ?? 1;
+  const summary = [
+    intentLabel(script.intencion),
+    shapeLabel(script.forma),
+    `≈ ${scriptDuration(script.palabras ?? 0, rate)} a tu ritmo${hooks > 1 ? " con G1" : ""}`,
+    hooks > 1 ? `${hooks} ganchos` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <>
+      {summary}
+      {range && (
+        <>
+          {" · "}
+          <span className="whitespace-nowrap">Rango {range.label}</span>
+        </>
+      )}
+    </>
+  );
+}
 
 function savedFilter(): ScriptFilter {
   const saved = readPreference(STORAGE_KEYS.scriptFilter);
@@ -160,10 +186,7 @@ export function ScriptPanel() {
                   <span dangerouslySetInnerHTML={{ __html: scriptRichText(script.titulo) }} />
                 </b>
                 <small className="mt-1 block text-[12.5px] text-muted-foreground">
-                  {[intentLabel(script.intencion), shapeLabel(script.forma)].filter(Boolean).join(" · ")}
-                  {script.intencion || script.forma ? " · " : ""}≈{" "}
-                  {scriptDuration(script.palabras || 0, speakingRateOf(scripts.data))} a tu ritmo
-                  {(script.ganchos || 1) > 1 ? ` con G1 · ${script.ganchos} ganchos` : ""}
+                  {summaryOf(script, speakingRateOf(scripts.data))}
                 </small>
               </div>
               <ChevronRight className="size-4 flex-none text-muted-foreground" strokeWidth={2.4} aria-hidden="true" />

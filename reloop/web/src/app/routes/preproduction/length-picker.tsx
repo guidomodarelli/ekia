@@ -1,6 +1,6 @@
 /**
- * «Cuánto dura»: the composer's «45 s» button and, right at it, a popover (Guido, 30/11/2026: «un pop-up que esté más
- * cerca del botón») with a bar from 15 s to 90 s and how many words that is at the person's rate. An older, longer
+ * «Cuánto dura»: the composer's duration range and, right at it, a popover (Guido, 30/11/2026: «un pop-up que esté más
+ * cerca del botón») with a bar from 15 s to 90 s and the word range at the person's rate. An older, longer
  * script stretches the bar. Free duration keeps every preset one tap away and suspends the word estimate. It opens above the
  * button (the button sits at the bottom of the page) without dimming the page, the bar gets the focus, and tapping
  * outside or Escape closes it (the focus goes back to the button): a popover needs no «Listo».
@@ -16,6 +16,7 @@ import {
   MIN_SECONDS,
   RULER_TICK_SECONDS,
 } from "./preproduction-constants.ts";
+import { durationRange, wordRange } from "./script-text.ts";
 
 /** The thumb's width (ReUI's `size-3`): the ticks line up with its center, as Radix places it. */
 const THUMB_PX = 12;
@@ -38,7 +39,12 @@ export function LengthPicker({
   onChange: (seconds: number) => void;
 }) {
   const [previousTarget, setPreviousTarget] = useState(DEFAULT_SECONDS);
-  const free = seconds === FREE_DURATION;
+  const range = durationRange(seconds);
+  const words = range && wordRange(range, wordsPerSecond);
+  const free = !range;
+  const description = range
+    ? `${seconds} segundos de referencia, de ${range.minimum} a ${range.maximum} segundos`
+    : "Duración libre";
   const target = free ? previousTarget : seconds;
   const min = Math.min(MIN_SECONDS, target);
   const max = Math.max(MAX_SECONDS, target);
@@ -57,9 +63,9 @@ export function LengthPicker({
           className="shrink-0"
           title={LABEL}
           aria-label={LABEL}
-          aria-description={free ? "Duración libre" : `${seconds} segundos`}
+          aria-description={description}
         >
-          {free ? "Libre" : `${seconds} s`}
+          {range?.label ?? "Libre"}
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -69,14 +75,15 @@ export function LengthPicker({
         aria-label={LABEL}
         className="w-[min(420px,calc(100vw-24px))] gap-0 px-5 pt-4 pb-3"
       >
-        <p className="m-0 text-xs font-medium text-muted-foreground">Cuánto dura</p>
+        <p className="m-0 text-xs font-medium text-muted-foreground">
+          {free ? "Cuánto dura" : `${seconds} s de referencia`}
+        </p>
         <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
           <p className="m-0 text-[28px] leading-none font-semibold tracking-tight tabular-nums">
-            {free ? "Libre" : seconds}
-            {free ? null : <small className="ml-[3px] text-[16px] font-medium text-muted-foreground">s</small>}
+            {range?.label ?? "Libre"}
           </p>
           <span className="text-sm text-muted-foreground">
-            {free ? "Lo que pida la idea" : `≈ ${Math.round(seconds * wordsPerSecond)} palabras a tu ritmo`}
+            {words ? `≈ ${words.minimum}–${words.maximum} palabras a tu ritmo` : "Lo que pida la idea"}
           </span>
         </div>
         <div className="relative mt-2">
@@ -86,6 +93,7 @@ export function LengthPicker({
             max={max}
             step={1}
             value={target}
+            valueText={description}
             disabled={free}
             className="h-8"
             onValueChange={onChange}

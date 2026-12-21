@@ -105,6 +105,47 @@ it("reserva Bricolage Grotesque 800 y el espaciado compacto para los títulos de
   expect.soft(await typography(dialog.getByRole("heading", { name: "Nuevo proyecto" })), message).toEqual(titleStyle);
 });
 
+it.for([
+  { path: "/preproduction#/all", width: 390 },
+  { path: "/lite/guiones", width: 330 },
+])("mantiene juntos los dos extremos y la unidad en la lista de $path", async ({ path, width }, { onTestFinished }) => {
+  const summary = {
+    id: "20261221-100000",
+    titulo: "Dos retratos junto a la ventana",
+    intencion: "educar",
+    forma: "comparacion",
+    segundos: 60,
+    palabras: 100,
+    ganchos: 3,
+  };
+  const routes = {
+    ...screenRoutes("scripts"),
+    "GET /api/preproduction": { status: 200, body: { guiones: [summary], ritmo: { valor: 2 } } },
+  };
+  const { page, context } = await openScreen(browser, { name: "celular", width, height: 844 }, routes, app.url);
+  onTestFinished(() => context.close());
+  await page.goto(`${app.url}${path}`);
+  const row = page.getByRole("button", { name: /Dos retratos junto a la ventana/ });
+  await row.waitFor();
+  const lines = await row.evaluate(async (button) => {
+    await document.fonts.ready;
+    const texts = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+    for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+      const match = /50–70 s/.exec(node.textContent ?? "");
+      if (!match) continue;
+      const selection = document.createRange();
+      selection.setStart(node, match.index);
+      selection.setEnd(node, match.index + match[0].length);
+      return new Set(Array.from(selection.getClientRects(), (rect) => rect.top)).size;
+    }
+    return 0;
+  });
+  expect(
+    lines,
+    `ERROR: el rango de ${path} ocupa ${lines} líneas a ${width} px. POR QUÉ: los dos extremos y la unidad se leen juntos. CÓMO: agrupá el rango sin impedir que el resto del resumen se acomode al ancho.`,
+  ).toBe(1);
+});
+
 describe.each(MAIN_SCREENS)("pantalla $routePath", (screen) => {
   it.each(VIEWPORTS)("muestra lo principal sin scroll en $name", async (viewport) => {
     const { page, context } = await visit(screen, viewport);

@@ -236,12 +236,15 @@ function durationRows() {
 const TIMING_GUIDE =
   "POR QUÉ: cada video lleva un solo gancho y comparte cuerpo y cierre. CÓMO: medí lo que está en pantalla en script-editor.tsx, incluso con los ganchos plegados.";
 
-const SCRIPT_GUIDE =
+const scriptGuide = (reference: number) =>
   "Partí del contenido, de un ejemplo concreto y del público. Adaptá las referencias sin copiarlas ni prometer más de lo que muestra el cuerpo. " +
   "Guardá cada gancho completo bajo su número (G1, G2 o G3). Pueden durar distinto y tener varias frases. Las variantes comparten cuerpo y cierre. " +
-  "Respetá la duración total sin fijar palabras ni segundos por frase. Si hay pedido, cerrá con una sola acción.";
+  `Guardá ${reference} en "segundos" como referencia. No rellenes ni recortes para llegar a ese número. ` +
+  "Si te indico otro límite, respetalo aunque quede fuera del rango. No fijes palabras ni segundos por frase. Si hay pedido, cerrá con una sola acción.";
 const REQUEST_GUIDE =
   "POR QUÉ: cada apertura puede tener varias frases y su propia duración. CÓMO: revisá los tres pedidos de script-text.ts.";
+const RANGE_GUIDE =
+  "POR QUÉ: cada referencia define dos límites. CÓMO: revisá durationRange y wordRange en script-text.ts.";
 const LENGTH_GUIDE =
   "POR QUÉ: la duración libre no fija un objetivo. CÓMO: distinguí el cero de una preferencia ausente en preproduction-page.tsx y length-picker.tsx.";
 
@@ -334,10 +337,13 @@ describe("Guiones", () => {
     mountAt("/preproduction#/all", reloop.baseUrl);
     const list = await screen.findByRole("list", { name: "Tus guiones" });
     expect(
-      within(list).queryByText(/^Vender · Oferta · 30 s · 20 palabras con G1 · 2 ganchos/),
+      within(list).queryByRole("button", { name: /Vender · Oferta · 25–35 s · 20 palabras con G1 · 2 ganchos/ }),
       "ERROR: falta identificar el recuento de G1. POR QUÉ: la lista solo trae sus palabras. CÓMO: aclará a qué versión corresponden en script-list.tsx.",
     ).toBeTruthy();
-    expect(within(list).getByText(/^45 s · 60 palabras/)).toBeTruthy();
+    expect(
+      within(list).queryByRole("button", { name: /Un guion ya grabado\s*37–53 s · 60 palabras/ }),
+      `ERROR: falta el rango sin formato. ${RANGE_GUIDE}`,
+    ).toBeTruthy();
   });
 
   it("identifies a free duration in the list instead of displaying zero seconds", async () => {
@@ -349,7 +355,7 @@ describe("Guiones", () => {
     const list = await screen.findByRole("list", { name: "Tus guiones" });
 
     expect(
-      within(list).queryByText(/^Vender · Oferta · Duración libre · 20 palabras con G1 · 2 ganchos/),
+      within(list).queryByRole("button", { name: /Vender · Oferta · Duración libre · 20 palabras con G1 · 2 ganchos/ }),
       "ERROR: la lista mostró una duración ficticia. POR QUÉ: cero significa libre. CÓMO: revisá metaOf en script-list.tsx.",
     ).toBeTruthy();
   });
@@ -587,7 +593,10 @@ describe("Guiones", () => {
     expect(screen.getByText("1 por grabar")).toBeTruthy();
     expect(within(list).getByText("Por grabar")).toBeTruthy();
     expect(within(list).getByText("Grabado")).toBeTruthy();
-    expect(within(list).getByText(/45 s · 60 palabras/)).toBeTruthy();
+    expect(
+      within(list).queryByRole("button", { name: /37–53 s · 60 palabras\s*Grabado/ }),
+      `ERROR: falta el rango en la lista. ${RANGE_GUIDE}`,
+    ).toBeTruthy();
     // the big hint is for who has no scripts yet
     expect(screen.queryByText("Contá tu idea abajo")).toBeNull();
     await waitFor(() => expect(document.title).toBe("Guiones | Reloop"));
@@ -631,7 +640,9 @@ describe("Guiones", () => {
       fireEvent.click(screen.getByRole("button", { name: "Copiar el pedido para Claude" }));
 
       await waitFor(() => expect(copied).toHaveLength(1));
-      expect(copied[0]).toMatch(/^Armame un guion de \d+ segundos con esta idea: Pedido vago vs\. pedido claro\n/);
+      expect(copied[0], `ERROR: se perdió el rango de la idea. ${REQUEST_GUIDE}`).toMatch(
+        /^Armame un guion de 25–35 s con esta idea: Pedido vago vs\. pedido claro\n/,
+      );
       expect(copied[0]).toContain(
         `Sale de la idea ${IDEA_ID} de la página Ideas: poné "idea_id": "${IDEA_ID}" en el guion.json.`,
       );
@@ -815,6 +826,38 @@ describe("Guiones", () => {
     expect(screen.getByRole("textbox", { name: "Tu idea" })).toBeTruthy();
   });
 
+  it("shows the default duration range and the whole words that fit each choice at the current pace", async () => {
+    routes["GET /api/preproduction"] = { status: 200, body: { guiones: SUMMARIES, ritmo: { valor: 2.3 } } };
+    mountAt("/preproduction#/all", reloop.baseUrl);
+    await screen.findByRole("list", { name: "Tus guiones" });
+    const trigger = screen.getByRole("button", { name: "Cuánto dura el video" });
+    expect(
+      trigger.textContent,
+      "ERROR: falta el rango inicial. POR QUÉ: 30 s es la referencia. CÓMO: mostrá los dos extremos en length-picker.tsx.",
+    ).toBe("25–35 s");
+    fireEvent.click(trigger);
+    const picker = within(await screen.findByRole("dialog", { name: "Cuánto dura el video" }));
+    const slider = picker.getByRole("slider");
+    for (const [seconds, range, words] of [
+      [30, "25–35 s", "58–80"],
+      [15, "12–18 s", "28–41"],
+      [45, "37–53 s", "86–121"],
+      [60, "50–70 s", "115–161"],
+      [90, "80–100 s", "184–230"],
+    ] as const) {
+      fireEvent.click(picker.getByRole("button", { name: `${seconds} segundos` }));
+      expect(
+        [
+          trigger.textContent,
+          picker.queryByText(range)?.textContent,
+          slider.getAttribute("aria-valuenow"),
+          picker.queryByText(`≈ ${words} palabras a tu ritmo`)?.textContent,
+        ],
+        `ERROR: el rango para ${seconds} s no coincide. POR QUÉ: las palabras estimadas deben entrar en el intervalo. CÓMO: verificá wordRange en length-picker.tsx.`,
+      ).toStrictEqual([range, range, String(seconds), `≈ ${words} palabras a tu ritmo`]);
+    }
+  });
+
   it("switches a manual duration to free and back, including after reloading", async () => {
     localStorage.setItem("preproduction_seconds", "47");
     mountAt("/preproduction#/all", reloop.baseUrl);
@@ -833,7 +876,7 @@ describe("Guiones", () => {
       `ERROR: se sugirieron palabras sin objetivo. ${LENGTH_GUIDE}`,
     ).toBeNull();
     fireEvent.click(free!);
-    expect(trigger.textContent, `ERROR: se perdió la duración manual. ${LENGTH_GUIDE}`).toBe("47 s");
+    expect(trigger.textContent, `ERROR: se perdió la duración manual. ${LENGTH_GUIDE}`).toBe("39–55 s");
     fireEvent.click(free!);
     cleanup();
 
@@ -845,12 +888,12 @@ describe("Guiones", () => {
     expect(
       [reopened.textContent, localStorage.getItem("preproduction_seconds")],
       `ERROR: no se pudo volver a un tiempo fijo. ${LENGTH_GUIDE}`,
-    ).toStrictEqual(["45 s", "45"]);
+    ).toStrictEqual(["37–53 s", "45"]);
   });
 
   it.each([
     ["0", "Libre"],
-    ["47", "47 s"],
+    ["47", "39–55 s"],
   ])("keeps the explicit composer choice %s after opening a script", async (saved, display) => {
     localStorage.setItem("preproduction_seconds", saved);
     mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
@@ -903,18 +946,28 @@ describe("Guiones", () => {
     const slider = within(picker).getByRole("slider", { name: "Cuántos segundos dura el video" });
     await waitFor(() => expect(document.activeElement).toBe(slider));
     for (let step = 0; step < 15; step++) fireEvent.keyDown(slider, { key: "ArrowRight" });
-    expect(await within(picker).findByText("≈ 90 palabras a tu ritmo")).toBeTruthy();
-    expect(lengthButton.textContent).toBe("45 s");
+    expect(
+      await within(picker).findByText("≈ 74–106 palabras a tu ritmo"),
+      `ERROR: faltan las palabras para 45 s. ${RANGE_GUIDE}`,
+    ).toBeTruthy();
+    expect(lengthButton.textContent, `ERROR: falta el rango de 45 s. ${RANGE_GUIDE}`).toBe("37–53 s");
     // each mark under the bar sets its value with one tap, and the current one says so
     expect(within(picker).getByRole("button", { name: "45 segundos" }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(within(picker).getByRole("button", { name: "60 segundos" }));
-    await waitFor(() => expect(lengthButton.textContent).toBe("60 s"));
+    await waitFor(() =>
+      expect(lengthButton.textContent, `ERROR: falta el rango de 60 s. ${RANGE_GUIDE}`).toBe("50–70 s"),
+    );
     expect(slider.getAttribute("aria-valuenow")).toBe("60");
-    expect(within(picker).getByText("≈ 120 palabras a tu ritmo")).toBeTruthy();
+    expect(
+      within(picker).queryByText("≈ 100–140 palabras a tu ritmo"),
+      `ERROR: faltan las palabras para 60 s. ${RANGE_GUIDE}`,
+    ).toBeTruthy();
     expect(within(picker).getByRole("button", { name: "60 segundos" }).getAttribute("aria-pressed")).toBe("true");
     expect(within(picker).getByRole("button", { name: "45 segundos" }).getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(within(picker).getByRole("button", { name: "45 segundos" }));
-    await waitFor(() => expect(lengthButton.textContent).toBe("45 s"));
+    await waitFor(() =>
+      expect(lengthButton.textContent, `ERROR: falta el rango de 45 s. ${RANGE_GUIDE}`).toBe("37–53 s"),
+    );
     // Escape closes it and gives the focus back to its button
     fireEvent.keyDown(slider, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Cuánto dura el video" })).toBeNull());
@@ -926,10 +979,10 @@ describe("Guiones", () => {
     fireEvent.click(screen.getByRole("button", { name: "Copiar el pedido para Claude" }));
 
     await waitFor(() => expect(copied).toHaveLength(1));
-    expect(copied[0]).toMatch(
-      /^Armame un guion de 45 segundos con esta idea: Cómo grabo tres reels en una tarde con el celu\n\n/,
+    expect(copied[0], `ERROR: falta el rango elegido. ${REQUEST_GUIDE}`).toMatch(
+      /^Armame un guion de 37–53 s con esta idea: Cómo grabo tres reels en una tarde con el celu\n\n/,
     );
-    expect(copied[0], `ERROR: falta el criterio del guion nuevo. ${REQUEST_GUIDE}`).toContain(SCRIPT_GUIDE);
+    expect(copied[0], `ERROR: falta el criterio del guion nuevo. ${REQUEST_GUIDE}`).toContain(scriptGuide(45));
     expect(
       await screen.findByText("Pegalo en el chat de Claude. El guion aparece acá solo cuando lo guarda."),
     ).toBeTruthy();
@@ -1041,11 +1094,11 @@ describe("Guiones", () => {
     expect(within(script).getByText("¿Probaste editar así?")).toBeTruthy();
     expect(durationRows(), `ERROR: los tiempos de los dos ganchos no coinciden. ${TIMING_GUIDE}`).toStrictEqual([
       ["A tu ritmo", "Gancho", "Palabras", "Total"],
-      ["G1", "1,5 s", "16", "0:08", "−22 s por debajo del objetivo"],
-      ["G2", "2,5 s", "18", "0:09", "−21 s por debajo del objetivo"],
+      ["G1", "1,5 s", "16", "0:08", "−17 s por debajo del rango"],
+      ["G2", "2,5 s", "18", "0:09", "−16 s por debajo del rango"],
     ]);
     expect(
-      screen.getByText("Total orientativo 30 s (±10 %)"),
+      screen.getByText("Rango del video 25–35 s"),
       `ERROR: falta la referencia del total. ${TIMING_GUIDE}`,
     ).toBeTruthy();
     await openSettings();
@@ -1065,7 +1118,7 @@ describe("Guiones", () => {
       `ERROR: el resumen inventó una duración pedida. ${TIMING_GUIDE}`,
     ).toBeTruthy();
     expect(script.textContent, `ERROR: se mostró un desvío sin objetivo. ${TIMING_GUIDE}`).not.toMatch(
-      /pediste|del objetivo/,
+      /pediste|del rango|rango \d/,
     );
   });
 
@@ -1079,7 +1132,7 @@ describe("Guiones", () => {
       ["G2", "2,5 s", "18", "0:09", ""],
     ]);
     expect(script.textContent, `ERROR: apareció un objetivo ficticio. ${TIMING_GUIDE}`).not.toMatch(
-      /pediste|Total orientativo/,
+      /pediste|Rango del video/,
     );
   });
 
@@ -1108,10 +1161,11 @@ describe("Guiones", () => {
     fireEvent.click(screen.getByRole("button", { name: "Gancho extra" }));
 
     expect(
-      screen.getByText("16 palabras · dura ≈ 0:08 a tu ritmo · pediste 30 s"),
+      screen.queryByText("16 palabras · dura ≈ 0:08 a tu ritmo"),
       `ERROR: cambió el resumen de un guion con un gancho. ${TIMING_GUIDE}`,
     ).toBeTruthy();
-    expect(screen.queryByText("−22 s"), `ERROR: falta la diferencia con el objetivo. ${TIMING_GUIDE}`).toBeTruthy();
+    expect(screen.queryByText("Rango 25–35 s"), `ERROR: falta el rango de un solo gancho. ${RANGE_GUIDE}`).toBeTruthy();
+    expect(screen.queryByText("−17 s"), `ERROR: falta la diferencia con el rango. ${TIMING_GUIDE}`).toBeTruthy();
     expect(durationRows(), `ERROR: se comparó un gancho vacío. ${TIMING_GUIDE}`).toBeNull();
   });
 
@@ -1133,22 +1187,23 @@ describe("Guiones", () => {
 
     expect(durationRows(), `ERROR: el tiempo de alguna versión es incorrecto. ${TIMING_GUIDE}`).toStrictEqual([
       ["A tu ritmo", "Gancho", "Palabras", "Total"],
-      ["G1", "2,5 s", "26", "0:13", "−2 s por debajo del objetivo"],
-      ["G2", "0,5 s", "22", "0:11", "−4 s por debajo del objetivo"],
+      ["G1", "2,5 s", "26", "0:13", ""],
+      ["G2", "0,5 s", "22", "0:11", "−1 s por debajo del rango"],
       ["G3", "5 s", "31", "0:16", ""],
     ]);
     expect(screen.queryByText("Quedó corto"), `ERROR: una versión afecta el aviso general. ${TIMING_GUIDE}`).toBeNull();
     fireEvent.click(fold);
     const second = screen.getByRole("textbox", { name: "Gancho 2" });
-    second.innerHTML = "¿Qué cambió? Ahora podés comparar cada importe y <em>revisar</em> el detalle en casa.";
+    second.innerHTML =
+      "¿Qué cambió? Ahora podés comparar cada importe y <em>revisar</em> el detalle en casa paso a paso.";
     fireEvent.input(second);
 
     expect(durationRows()?.[2], `ERROR: G2 no se actualizó al escribir. ${TIMING_GUIDE}`).toStrictEqual([
       "G2",
-      "6,5 s",
-      "34",
-      "0:17",
-      "+2 s por encima del objetivo",
+      "8 s",
+      "37",
+      "0:19",
+      "+0,5 s por encima del rango",
     ]);
     expect(
       bodiesOf(reloop, "POST", `/api/preproduction/scripts/${OPEN_ID}`),
@@ -1165,9 +1220,34 @@ describe("Guiones", () => {
       durationRows()?.slice(1),
       `ERROR: no se actualizó el cuerpo o el cierre de todas las versiones. ${TIMING_GUIDE}`,
     ).toStrictEqual([
-      ["G1", "2,5 s", "10", "0:05", "−10 s por debajo del objetivo"],
-      ["G2", "6,5 s", "18", "0:09", "−6 s por debajo del objetivo"],
-      ["G3", "5 s", "15", "0:08", "−7,5 s por debajo del objetivo"],
+      ["G1", "2,5 s", "10", "0:05", "−7 s por debajo del rango"],
+      ["G2", "8 s", "21", "0:11", "−1,5 s por debajo del rango"],
+      ["G3", "5 s", "15", "0:08", "−4,5 s por debajo del rango"],
+    ]);
+  });
+
+  it("keeps both directions visible when differences would round to zero", async () => {
+    routes["GET /api/preproduction"] = { status: 200, body: { guiones: SUMMARIES, ritmo: { valor: 2.3 } } };
+    routes[`GET /api/preproduction/scripts/${OPEN_ID}`] = {
+      status: 200,
+      body: {
+        ...SCRIPT,
+        ganchos: [{ dice: "Mirá." }],
+        variantes: [{ dice: "Detalle. ".repeat(38) }],
+        partes: [{ texto: "dato ".repeat(83) }],
+        cierre: "Guardalo.",
+        segundos: 45,
+      },
+    };
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    await screen.findByRole("region", { name: "Guion abierto" });
+
+    expect(
+      durationRows()?.slice(1),
+      "ERROR: se perdió un desvío de menos de una décima. POR QUÉ: redondearía a cero. CÓMO: indicá el lado y el límite más cercano en script-durations.tsx.",
+    ).toStrictEqual([
+      ["G1", "0,4 s", "85", "<0:37", "↓ <0,1 s por debajo del rango"],
+      ["G2", "16,5 s", "122", ">0:53", "↑ <0,1 s por encima del rango"],
     ]);
   });
 
@@ -1270,12 +1350,13 @@ describe("Guiones", () => {
     );
     expect(await screen.findByText("Listo: esa opción quedó como la pregunta final.")).toBeTruthy();
     expect(durationRows()?.slice(1), `ERROR: no se contó el cierre elegido. ${TIMING_GUIDE}`).toStrictEqual([
-      ["G1", "1,5 s", "15", "0:08", "−22,5 s por debajo del objetivo"],
-      ["G2", "1,5 s", "15", "0:08", "−22,5 s por debajo del objetivo"],
+      ["G1", "1,5 s", "15", "0:08", "−17,5 s por debajo del rango"],
+      ["G2", "1,5 s", "15", "0:08", "−17,5 s por debajo del rango"],
     ]);
   });
 
   it("asks Claude for another version and another hook", async () => {
+    localStorage.setItem("preproduction_seconds", "90");
     mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
     await pickAction("Otra versión");
     await unfold("Otro gancho");
@@ -1283,8 +1364,8 @@ describe("Guiones", () => {
 
     await waitFor(() => expect(copied).toHaveLength(2));
     expect(copied, `ERROR: falta el criterio para otra versión o gancho. ${REQUEST_GUIDE}`).toStrictEqual([
-      `Escribí otra versión de mi guion "Cómo edito un reel en 10 minutos" (30 s): otro gancho, otro orden y otros ejemplos, con la misma idea. ${SCRIPT_GUIDE} ${EASY_TO_RECORD}`,
-      `Escribí otro gancho para mi guion "Cómo edito un reel en 10 minutos". ${SCRIPT_GUIDE} ${EASY_TO_RECORD}`,
+      `Escribí otra versión de mi guion "Cómo edito un reel en 10 minutos" (25–35 s): otro gancho, otro orden y otros ejemplos, con la misma idea. ${scriptGuide(30)} ${EASY_TO_RECORD}`,
+      `Escribí otro gancho para mi guion "Cómo edito un reel en 10 minutos". El rango de 25–35 s es para el video completo. ${scriptGuide(30)} ${EASY_TO_RECORD}`,
     ]);
   });
 

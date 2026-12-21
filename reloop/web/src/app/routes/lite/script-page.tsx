@@ -11,6 +11,7 @@ import { Button } from "../../../ui/button.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { storiesKeys } from "../../api/queries/stories.ts";
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
+import { FREE_DURATION } from "../preproduction/preproduction-constants.ts";
 import { ScriptDurations } from "../preproduction/script-durations.tsx";
 import { closingTexts, intentLabel, requestLabel, shapeLabel } from "../preproduction/script-intent-model.ts";
 import { measureVersions } from "../preproduction/script-text.ts";
@@ -180,7 +181,7 @@ function ScriptBody({ script, rate }: { script: Script; rate: number }) {
   const hooks = hooksOf(script);
   const lines = linesOf(script);
   const closing = closingOf(script);
-  const requestedSeconds = script.segundos ?? 0;
+  const requestedSeconds = script.segundos ?? FREE_DURATION;
   const versions = measureVersions(hooks, [...lines, closing], rate, requestedSeconds);
   const status = script.estado === "grabado" ? "Grabado" : "Por grabar";
   const decisions = [intentLabel(script.intencion), shapeLabel(script.forma), requestLabel(script.pedido?.tipo)]
@@ -189,7 +190,7 @@ function ScriptBody({ script, rate }: { script: Script; rate: number }) {
   return (
     <div>
       <div className="flex max-w-2xl flex-wrap items-center gap-x-2.5 gap-y-1 px-5 pt-0.5 pb-3 text-xs text-muted-foreground">
-        {versions.length > 1 ? (
+        {versions.length > 1 || requestedSeconds !== FREE_DURATION ? (
           <>
             <span className="font-medium">{status}</span>
             <ScriptDurations versions={versions} requestedSeconds={requestedSeconds} />

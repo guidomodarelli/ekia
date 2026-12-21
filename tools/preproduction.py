@@ -3,6 +3,7 @@
   python preproduction.py pace [VIDEO o .words.json …]
       Mide tu ritmo de habla (palabras por segundo) y lo guarda en Reloop. Sin archivos, usa tus últimos videos
       editados (los .words.json de «3 Edited»). Con un video, lo transcribe en tu compu y mide ese.
+      Muestra cuántas palabras entran en los rangos orientativos para guiones de 30 y 60 segundos.
   python preproduction.py save guion.json [--id <id>] [--open]
       Revisa el guion, lo guarda en Reloop y estima cuánto duran la apertura y el video completo con cada gancho.
       Con --id reemplaza ese guion.
@@ -35,7 +36,7 @@ guion.json (lo escribe Claude). Desde la v2.5 es el guion simple de la página G
   "idea": "lo que contó la persona, tal cual",
   "idea_id": "el id de la idea de la página Ideas, si el pedido dice «Sale de la idea <id>» (opcional)",
   "episodio_id": "el id del episodio de la página Series, si el pedido dice «Sale del episodio <id>» (opcional)",
-  "segundos": 30,   (opcional, objetivo para el video completo)
+  "segundos": 30,   (opcional, referencia para el video completo)
   "intencion": "educar | inspirar | entretener | vender",
   "forma": "el formato (lista de abajo)",
   "pedido": {"tipo": "pregunta | guardar | compartir | comenta | mensaje | seguime | enlace | ninguno", "palabra": "GUIA", "que": "la guía en PDF"},
@@ -49,8 +50,9 @@ Los textos llevan solo <em> para la palabra clave.
 Escribí cada apertura completa en un solo «gancho» o elemento de «ganchos_extra». Las tres pueden tener
 distinta duración. Cada versión suma una apertura, el mismo desarrollo y el cierre elegido.
 Si omitís «segundos», un guion nuevo queda con duración libre y al reemplazarlo con --id se conserva
-el objetivo anterior. Usá «"segundos": 0» para quitarlo. Con un objetivo, si la diferencia supera
-el 10 %, probá esa versión en voz alta.
+la referencia anterior. Usá «"segundos": 0» para quitarla. El rango orientativo incluye los dos extremos.
+Para 30 s va de 25 a 35 s, para 60 s de 50 a 70 s y para 90 s de 80 a 100 s. Si una versión queda
+afuera, probala en voz alta. Si la persona pidió un límite explícito, respetalo.
 
 Tres decisiones separadas (cada una en su campo; la intención no se mezcla con el formato ni con el cierre):
   intencion: qué le hace el video a quien mira. Una sola por video: educar | inspirar | entretener | vender.
@@ -170,7 +172,9 @@ STYLES_DIR = os.path.join(DATA_DIR, "styles")
 # Local script-only fields: profile selects preferences.audience, audience replaces it. See director/direction.md.
 AVERAGE_PACE = 2.7   # words per second of someone talking to camera, until the person's own pace is measured
 PACE_SCALE = 100   # Reloop stores the pace to two decimal places
-DURATION_MARGIN_PERCENT = 10
+PACE_EXAMPLE_SECONDS = (30, 60)
+DURATION_MARGIN_DIVISOR = 6
+MAX_DURATION_MARGIN_SECONDS = 10
 # What a video is for, how it is built and what the viewer is asked at the end (07/12/2026): the same lists the server
 # accepts (reloop/web/src/server/storage/script-intent.ts; a test compares them), value -> what the person reads.
 INTENTS = {"educar": "Educar", "inspirar": "Inspirar", "entretener": "Entretener", "vender": "Vender"}
@@ -335,8 +339,16 @@ def measure_pace(files):
         sys.exit(f"Me dio {decimal_comma(v, 2)} palabras por segundo, que no parece alguien hablando. ¿Es un video con voz?")
     source = f"medido en {len(measured)} video{'s' if len(measured) > 1 else ''} tuyo{'s' if len(measured) > 1 else ''}"
     reloop.ensure_running()
-    reloop.request("PUT", "/api/preproduction/pace", {"valor": round(v, 2), "fuente": source})
-    print(f"✔ Tu ritmo: {decimal_comma(v, 2)} palabras por segundo ({source}). Un guion de 30 s tiene unas {round(30 * v)} palabras; uno de 60 s, unas {round(60 * v)}.")
+    pace = round(v, 2)
+    reloop.request("PUT", "/api/preproduction/pace", {"valor": pace, "fuente": source})
+    print(f"✔ Tu ritmo: {decimal_comma(pace, 2)} palabras por segundo ({source}).")
+    scaled_pace = round(pace * PACE_SCALE)
+    for seconds in PACE_EXAMPLE_SECONDS:
+        minimum, maximum = duration_bounds(seconds)
+        # Round inward so either word count still fits at the saved pace.
+        minimum_words = (minimum * scaled_pace + PACE_SCALE - 1) // PACE_SCALE
+        maximum_words = maximum * scaled_pace // PACE_SCALE
+        print(f"  Para {seconds} s · {duration_label(seconds)} · {minimum_words}–{maximum_words} palabras")
 
 
 def saved_pace():
@@ -873,37 +885,70 @@ def upload_resource_files(gid, g, files):
     g["recursos"] = {**g["recursos"], "archivos": listed}
 
 
-def duration_label(seconds, prefix=""):
-    """A zero target leaves the recording duration open."""
-    return f"{prefix}{seconds} s" if seconds else "duración libre"
+def round_ratio(numerator, denominator):
+    """Round a nonnegative ratio half up, as in the script editor."""
+    return (numerator + denominator // 2) // denominator
+
+
+def duration_bounds(seconds):
+    """Inclusive limits for the whole recording, with up to ten seconds on each side."""
+    margin = min(MAX_DURATION_MARGIN_SECONDS, round_ratio(seconds, DURATION_MARGIN_DIVISOR))
+    return seconds - margin, seconds + margin
+
+
+def duration_label(seconds):
+    if not seconds:
+        return "duración libre"
+    minimum, maximum = duration_bounds(seconds)
+    return f"rango orientativo {minimum}–{maximum} s"
+
+
+def total_estimate(words, scaled_pace, seconds):
+    """Compare hundredths of a word before rounding. A nearby limit must not hide a small overrun."""
+    scaled_words = words * PACE_SCALE
+    rounded = round_ratio(scaled_words, scaled_pace)
+    estimate = f"≈ {mmss(rounded)}"
+    if not seconds:
+        return estimate, ""
+    minimum, maximum = duration_bounds(seconds)
+    if scaled_words < minimum * scaled_pace:
+        edge, sign, direction = minimum, "<", "debajo"
+    elif scaled_words > maximum * scaled_pace:
+        edge, sign, direction = maximum, ">", "encima"
+    else:
+        return estimate, ""
+    if rounded == edge:
+        estimate = f"{sign}{mmss(edge)}"
+    tenths = round_ratio(10 * abs(scaled_words - edge * scaled_pace), scaled_pace)
+    difference = decimal_comma(tenths / 10).removesuffix(",0") if tenths else "<0,1"
+    return estimate, f"{difference} s por {direction} del rango"
 
 
 def print_script_times(script, pace, source, summary):
     """Use the saved target, including the one a replacement kept when the input omitted segundos."""
     openings = recording_hooks(script)
     shared_words = sum(word_count(part.get("texto")) for part in script["partes"]) + word_count(script.get("cierre"))
-    # Compare hundredths of a word before rounding seconds, so exactly ±10% stays inside the margin.
     requested_seconds = script.get("segundos") or 0
-    target = requested_seconds * round(pace * PACE_SCALE)
+    scaled_pace = round(pace * PACE_SCALE)
     timing = f"{decimal_comma(pace, 2)} palabras por segundo, {source or 'el promedio: todavía no lo medimos'}"
-    goal = duration_label(requested_seconds, "pediste ")
+    goal = duration_label(requested_seconds)
     console = Console(sys.stdout)
     if len(openings) > 1:
         print(f"{summary} · {timing} · {goal}")
     for number, hook in enumerate(openings, 1):
         opening_words = word_count(hook.get("dice"))
         total_words = opening_words + shared_words
-        opening_seconds = decimal_comma(int(10 * opening_words / pace + 0.5) / 10)
-        duration = mmss(int(total_words / pace + 0.5))
-        total = f"{total_words} palabras ≈ {duration}"
+        opening_seconds = decimal_comma(round_ratio(10 * opening_words * PACE_SCALE, scaled_pace) / 10)
+        duration, deviation = total_estimate(total_words, scaled_pace, requested_seconds)
+        total = f"{total_words} palabras {duration}"
         label = console.paint(f"G{number}", ACCENT, BOLD)
         if len(openings) == 1:
             print(f"{summary} · {total} a tu ritmo ({timing}) · {goal}")
             print(f"  {label} · apertura ≈ {opening_seconds} s")
         else:
             print(f"  {label} · apertura ≈ {opening_seconds} s · total {total}")
-        if target and abs(total_words * PACE_SCALE - target) * 100 > target * DURATION_MARGIN_PERCENT:
-            print(f"  ⚠️  G{number} dura ≈ {duration}. Los {requested_seconds} s son una referencia. Probalo en voz alta.")
+        if deviation:
+            print(f"  ⚠️  G{number} queda {deviation}. Probalo en voz alta.")
 
 
 def save(path, gid=None, open_browser=False):

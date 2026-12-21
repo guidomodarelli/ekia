@@ -77,6 +77,8 @@ export interface ScriptSummary {
   estado?: "por grabar" | "grabado";
   palabras?: number;
   ganchos?: number;
+  /** The reference for the complete video's duration range, or zero for free duration. */
+  segundos?: number;
   /** What the video is for and its format (the values of `SCRIPT_INTENTS` and `SCRIPT_SHAPES`), or "". */
   intencion?: string;
   forma?: string;
@@ -96,7 +98,7 @@ export interface Script {
   id: string;
   titulo?: string;
   estado?: "por grabar" | "grabado";
-  /** Target length of each complete video. */
+  /** The reference for the complete video's duration range, or zero for free duration. */
   segundos?: number;
   ganchos?: { dice?: string }[];
   elegido?: number;

@@ -23,8 +23,18 @@ import {
 const times = (request: string, text: string) => request.split(text).length - 1;
 
 describe("the request copied for Claude", () => {
-  it("keeps the first sentence as it always was", () => {
-    expect(scriptRequest(30, "Mi idea")).toMatch(/^Armame un guion de 30 segundos con esta idea: Mi idea\n/);
+  it("opens with the range and preserves the reference even when the person sets a different limit", () => {
+    const request = scriptRequest(60, "Mostrá cómo se hace en 40 segundos como máximo");
+    expect(
+      request,
+      "ERROR: el pedido perdió el rango o el límite explícito. POR QUÉ: la persona puede poner un máximo. CÓMO: conservá su idea en scriptRequest de script-text.ts.",
+    ).toMatch(/^Armame un guion de 50–70 s con esta idea: Mostrá cómo se hace en 40 segundos como máximo\n/);
+    expect(
+      request,
+      "ERROR: el centro quedó como meta. POR QUÉ: el rango evita ajustes artificiales. CÓMO: revisá scriptGuidance en script-text.ts.",
+    ).toContain(
+      'Guardá 60 en "segundos" como referencia. No rellenes ni recortes para llegar a ese número. Si te indico otro límite, respetalo aunque quede fuera del rango.',
+    );
   });
 
   it("says what was chosen with the exact value that goes in guion.json, as decided", () => {
@@ -95,7 +105,10 @@ describe("the request copied for Claude", () => {
       forma: "oferta",
       pedido: "mensaje",
     });
-    expect(request).toContain('"Mi guion" (30 s)');
+    expect(
+      request,
+      "ERROR: falta el rango del guion original. POR QUÉ: cambia la versión. CÓMO: usá durationRange en anotherVersionRequest de script-text.ts.",
+    ).toContain('"Mi guion" (25–35 s)');
     expect(request).toContain('"intencion": "vender"');
     expect(request).toContain('"forma": "oferta"');
     expect(request).toContain('"tipo": "mensaje"');
