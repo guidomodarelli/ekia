@@ -25,7 +25,7 @@ Adaptado de Trama (`AGENTS.md`, «Orquestación con subagentes»).
 
 ## Lo principal primero
 
-Decisión de Guido del 09/12/2026, a partir del rediseño de Guiones: entrar abre el guion, «Para grabar», «Para compartir», «Idea y pedido» e «Historias» se abren en un panel aparte, y al lado de cada frase va solo la camarita. Vale para cualquier pantalla de Reloop.
+En Guiones, la barra lateral abre la lista. Al elegir uno, la pestaña «Guion» muestra las frases con la camarita al lado. «Para grabar», «Para compartir» cuando corresponde, «Idea y pedido» e «Historias» cambian el contenido en el mismo lugar. Lite muestra las pestañas de consulta disponibles (Guido, 21/12/2026).
 
 Cada pantalla existe para una tarea: diseñala para que esa tarea salga rápido, con pocos clics y sin buscar.
 
@@ -36,7 +36,7 @@ Cada pantalla existe para una tarea: diseñala para que esa tarea salga rápido,
 - **Íconos y tooltips.** Los botones llevan ícono. Si es solo ícono, lleva tooltip y nombre accesible. El tooltip dice qué hace o qué hay adentro.
 - **Componentes con motivo.** El panel, las pestañas, el plegable, el menú o las migas de pan de la librería se usan cuando resuelven un punto de esta lista, no por tenerlos.
 - **Esconder no es perder.** Lo plegado o abierto en un panel conserva lo que la persona escribió: se guarda al cerrar, sigue montado si la página lo lee del DOM, y lo que está abierto sobrevive a un refresco de datos.
-- **En el celular, lo mismo.** Lo principal va primero y lo demás se abre en hojas desde abajo.
+- **En el celular, lo mismo.** Lo principal va primero. Conservá las pestañas de Guiones y usá hojas desde abajo para los demás paneles.
 - **Pedile poco a la persona.** Lo que la app sugiere hacer fuera de la pantalla (preparar algo, completar datos) es lo mínimo, con lo que ya tiene a mano.
 - **Medilo.** Antes y después de cambiar un flujo, contá los clics y el scroll de la tarea más frecuente, en escritorio y en celular: tienen que bajar, o al menos no subir.
 

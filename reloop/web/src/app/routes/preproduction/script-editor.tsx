@@ -1,7 +1,7 @@
 /**
  * The open script, with nothing before its lines but what is done with it: the title, how long each version takes at
- * the person's rate, the actions (`script-actions.tsx`) and a row of buttons for everything else, which opens in a side
- * panel (`script-panels.tsx`: «Para grabar», what is shared, its stories, the idea and the request). Then the script: the
+ * the person's rate, the actions (`script-actions.tsx`) and tabs for the lines and their related sections
+ * (`script-panels.tsx`: «Para grabar», what is shared, its stories, the idea and the request). Then the script: the
  * hook, the body and the closing, ready to say. The other hooks (up to 2, for Trial Reels) and the other closings Claude
  * proposed are folded under theirs. At the right of each phrase with shots, a camera opens how to record it
  * («Movimiento de cámara»).
@@ -54,7 +54,7 @@ import {
   UNDER_FIRST_COLUMN,
 } from "./script-lines.tsx";
 import { scriptPanelIds } from "./script-panel-model.ts";
-import { ScriptPanelBar, ScriptPanelSheet } from "./script-panels.tsx";
+import { ScriptTabs } from "./script-panels.tsx";
 import { scriptHash, type ScriptUnfolded } from "./script-view.ts";
 import { ScriptStoriesSection } from "./script-stories-section.tsx";
 import { ShareResourcesSection } from "./share-resources-section.tsx";
@@ -96,7 +96,7 @@ export interface ScriptEditorEvents {
   onReadingChange: (open: boolean) => void;
   /** «Borrar guion». */
   onDelete: () => void;
-  /** The side panel, the hooks or the closings opened or closed. */
+  /** The selected tab or the visibility of the extra hooks or closings changed. */
   onUnfold: (change: Partial<ScriptUnfolded>) => void;
 }
 
@@ -624,187 +624,10 @@ export function ScriptEditor({
         onScale={openScale}
         onDelete={onDelete}
       />
-      <ScriptPanelBar
+      <ScriptTabs
         panels={panels}
         storyCount={stories.data?.length ?? null}
         missingResource={missingResource}
-        onOpen={(panel) => onUnfold({ panel })}
-      />
-      <ol className="m-0 mt-4 grid list-none gap-3.5 p-0" aria-label="Tu guion">
-        <li className={LINE_GRID}>
-          <LineTime start={startOf(0)} labeled />
-          <div className="min-w-0">
-            {versions.length > 1 ? (
-              <PhraseLabel name="G1 · Trial Reel" detail="Tiempos de esta versión" />
-            ) : (
-              <PhraseLabel name="Gancho" />
-            )}
-            <PhraseWithCamera
-              phraseName="el gancho"
-              shotCount={hookShots.length}
-              onOpenCamera={() => openCamera("hook")}
-            >
-              <EditableLine
-                label="Gancho"
-                html={hookHtml}
-                className="font-semibold"
-                lineRef={(element) => {
-                  lines.current.hook = element;
-                }}
-                onInput={onLineInput}
-                onLeave={() => void saveTexts()}
-              />
-            </PhraseWithCamera>
-          </div>
-        </li>
-        <li className={cn("-mt-2", UNDER_FIRST_COLUMN)}>
-          {/* kept in the page while folded: the hooks are read from the DOM to save, copy and read them */}
-          <Collapsible
-            label={extraHooksLabel}
-            open={unfolded.hooks}
-            onOpenChange={(hooks) => onUnfold({ hooks })}
-            keepMounted
-          >
-            <div className="grid gap-3 pt-1 pb-3">
-              {variants.map((row, index) => {
-                // the number a hook is saved with: its place among the hooks that have text (an empty row takes none)
-                const empty = variantFilled[index] === false;
-                const number = empty ? index + 2 : variantFilled.slice(0, index).filter(Boolean).length + 2;
-                return (
-                  <div key={row.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-1">
-                    <div className="min-w-0">
-                      <PhraseLabel name={empty ? "Nuevo" : `G${number}`} detail="Trial Reel" />
-                      <PhraseWithCamera
-                        phraseName={`el gancho ${number}`}
-                        shotCount={row.saved.tomas?.length ?? 0}
-                        onOpenCamera={() => openCamera(`variant-${row.key}`)}
-                      >
-                        <EditableLine
-                          label={`Gancho ${number}`}
-                          html={row.initial}
-                          placeholder="Escribí otra forma de arrancar el video…"
-                          className="font-medium"
-                          lineRef={(element) => {
-                            if (element) lines.current.variants.set(row.key, element);
-                            else lines.current.variants.delete(row.key);
-                          }}
-                          onInput={onVariantInput}
-                          onLeave={() => void saveVariants()}
-                        />
-                      </PhraseWithCamera>
-                    </div>
-                    <IconButton
-                      label={`Quitar el gancho ${number}`}
-                      icon={<X />}
-                      size="icon-sm"
-                      className="mt-5"
-                      onClick={() => removeVariant(row.key)}
-                    />
-                  </div>
-                );
-              })}
-              <div className="flex flex-wrap items-center gap-2">
-                {variants.length < MAX_EXTRA_HOOKS ? (
-                  <>
-                    <Button variant="outline" size="sm" onClick={addVariant}>
-                      <Plus aria-hidden="true" />
-                      Gancho extra
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => askClaude(extraHookRequest(script.titulo, requestedSeconds))}
-                    >
-                      <SparklesIcon />
-                      Pedirle otro a Claude
-                    </Button>
-                  </>
-                ) : null}
-                <span className="text-[13px] leading-snug text-muted-foreground">{variantsNote}</span>
-              </div>
-            </div>
-          </Collapsible>
-        </li>
-        {partHtml.map((html, index) => (
-          <li key={index} className={LINE_GRID}>
-            <LineTime start={startOf(index + 1)} />
-            <PhraseWithCamera
-              phraseName={`la línea ${index + 1}`}
-              shotCount={script.partes[index]?.tomas?.length ?? 0}
-              onOpenCamera={() => openCamera(`line-${index}`)}
-            >
-              <EditableLine
-                label={`Línea ${index + 1}`}
-                html={html}
-                lineRef={(element) => {
-                  lines.current.parts[index] = element;
-                }}
-                onInput={onLineInput}
-                onLeave={() => void saveTexts()}
-              />
-            </PhraseWithCamera>
-          </li>
-        ))}
-        <li key={closings.key} className={LINE_GRID}>
-          <LineTime start={startOf(partHtml.length + 1)} labeled />
-          <div className="min-w-0">
-            <PhraseLabel name={closing.name} />
-            <PhraseWithCamera
-              phraseName={closing.phrase}
-              shotCount={closingShots.length}
-              onOpenCamera={() => openCamera("closing")}
-            >
-              <EditableLine
-                label={closing.name}
-                html={closings.chosen}
-                placeholder={closing.placeholder}
-                className="font-semibold"
-                lineRef={(element) => {
-                  lines.current.closing = element;
-                }}
-                onInput={onLineInput}
-                onLeave={() => void saveTexts()}
-              />
-            </PhraseWithCamera>
-          </div>
-        </li>
-        {closings.others.length ? (
-          <li className={cn("-mt-2", UNDER_FIRST_COLUMN)}>
-            <Collapsible
-              label={otherClosingsLabel}
-              open={unfolded.closings}
-              onOpenChange={(open) => onUnfold({ closings: open })}
-            >
-              <div className="grid gap-3 pt-1">
-                {closings.others.map((other, index) => (
-                  <div
-                    key={`${closings.key}-${index}`}
-                    className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3"
-                  >
-                    <p
-                      className={cn("m-0 text-muted-foreground", PHRASE_TEXT, KEY_WORDS)}
-                      dangerouslySetInnerHTML={{ __html: scriptHtml(other) }}
-                    />
-                    <Button variant="outline" size="sm" onClick={() => chooseClosing(index)}>
-                      <Check aria-hidden="true" />
-                      Elegir
-                    </Button>
-                  </div>
-                ))}
-                <span className="text-[13px] leading-snug text-muted-foreground">
-                  Elegí {closing.phrase} que más te guste: la elegida es la que se copia y se lee mientras grabás.
-                </span>
-              </div>
-            </Collapsible>
-          </li>
-        ) : null}
-      </ol>
-      <p className="mt-6 mb-10 text-[13px] leading-snug text-muted-foreground">
-        Tocá cualquier línea para cambiarla: se guarda sola.
-      </p>
-      <ScriptPanelSheet
-        title={title}
-        panels={panels}
         open={unfolded.panel}
         onChange={(panel) => onUnfold({ panel })}
         content={{
@@ -861,7 +684,180 @@ export function ScriptEditor({
             </>
           ),
         }}
-      />
+      >
+        <ol className="m-0 mt-4 grid list-none gap-3.5 p-0" aria-label="Tu guion">
+          <li className={LINE_GRID}>
+            <LineTime start={startOf(0)} labeled />
+            <div className="min-w-0">
+              {versions.length > 1 ? (
+                <PhraseLabel name="G1 · Trial Reel" detail="Tiempos de esta versión" />
+              ) : (
+                <PhraseLabel name="Gancho" />
+              )}
+              <PhraseWithCamera
+                phraseName="el gancho"
+                shotCount={hookShots.length}
+                onOpenCamera={() => openCamera("hook")}
+              >
+                <EditableLine
+                  label="Gancho"
+                  html={hookHtml}
+                  className="font-semibold"
+                  lineRef={(element) => {
+                    lines.current.hook = element;
+                  }}
+                  onInput={onLineInput}
+                  onLeave={() => void saveTexts()}
+                />
+              </PhraseWithCamera>
+            </div>
+          </li>
+          <li className={cn("-mt-2", UNDER_FIRST_COLUMN)}>
+            {/* kept in the page while folded: the hooks are read from the DOM to save, copy and read them */}
+            <Collapsible
+              label={extraHooksLabel}
+              open={unfolded.hooks}
+              onOpenChange={(hooks) => onUnfold({ hooks })}
+              keepMounted
+            >
+              <div className="grid gap-3 pt-1 pb-3">
+                {variants.map((row, index) => {
+                  // the number a hook is saved with: its place among the hooks that have text (an empty row takes none)
+                  const empty = variantFilled[index] === false;
+                  const number = empty ? index + 2 : variantFilled.slice(0, index).filter(Boolean).length + 2;
+                  return (
+                    <div key={row.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-1">
+                      <div className="min-w-0">
+                        <PhraseLabel name={empty ? "Nuevo" : `G${number}`} detail="Trial Reel" />
+                        <PhraseWithCamera
+                          phraseName={`el gancho ${number}`}
+                          shotCount={row.saved.tomas?.length ?? 0}
+                          onOpenCamera={() => openCamera(`variant-${row.key}`)}
+                        >
+                          <EditableLine
+                            label={`Gancho ${number}`}
+                            html={row.initial}
+                            placeholder="Escribí otra forma de arrancar el video…"
+                            className="font-medium"
+                            lineRef={(element) => {
+                              if (element) lines.current.variants.set(row.key, element);
+                              else lines.current.variants.delete(row.key);
+                            }}
+                            onInput={onVariantInput}
+                            onLeave={() => void saveVariants()}
+                          />
+                        </PhraseWithCamera>
+                      </div>
+                      <IconButton
+                        label={`Quitar el gancho ${number}`}
+                        icon={<X />}
+                        size="icon-sm"
+                        className="mt-5"
+                        onClick={() => removeVariant(row.key)}
+                      />
+                    </div>
+                  );
+                })}
+                <div className="flex flex-wrap items-center gap-2">
+                  {variants.length < MAX_EXTRA_HOOKS ? (
+                    <>
+                      <Button variant="outline" size="sm" onClick={addVariant}>
+                        <Plus aria-hidden="true" />
+                        Gancho extra
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => askClaude(extraHookRequest(script.titulo, requestedSeconds))}
+                      >
+                        <SparklesIcon />
+                        Pedirle otro a Claude
+                      </Button>
+                    </>
+                  ) : null}
+                  <span className="text-[13px] leading-snug text-muted-foreground">{variantsNote}</span>
+                </div>
+              </div>
+            </Collapsible>
+          </li>
+          {partHtml.map((html, index) => (
+            <li key={index} className={LINE_GRID}>
+              <LineTime start={startOf(index + 1)} />
+              <PhraseWithCamera
+                phraseName={`la línea ${index + 1}`}
+                shotCount={script.partes[index]?.tomas?.length ?? 0}
+                onOpenCamera={() => openCamera(`line-${index}`)}
+              >
+                <EditableLine
+                  label={`Línea ${index + 1}`}
+                  html={html}
+                  lineRef={(element) => {
+                    lines.current.parts[index] = element;
+                  }}
+                  onInput={onLineInput}
+                  onLeave={() => void saveTexts()}
+                />
+              </PhraseWithCamera>
+            </li>
+          ))}
+          <li key={closings.key} className={LINE_GRID}>
+            <LineTime start={startOf(partHtml.length + 1)} labeled />
+            <div className="min-w-0">
+              <PhraseLabel name={closing.name} />
+              <PhraseWithCamera
+                phraseName={closing.phrase}
+                shotCount={closingShots.length}
+                onOpenCamera={() => openCamera("closing")}
+              >
+                <EditableLine
+                  label={closing.name}
+                  html={closings.chosen}
+                  placeholder={closing.placeholder}
+                  className="font-semibold"
+                  lineRef={(element) => {
+                    lines.current.closing = element;
+                  }}
+                  onInput={onLineInput}
+                  onLeave={() => void saveTexts()}
+                />
+              </PhraseWithCamera>
+            </div>
+          </li>
+          {closings.others.length ? (
+            <li className={cn("-mt-2", UNDER_FIRST_COLUMN)}>
+              <Collapsible
+                label={otherClosingsLabel}
+                open={unfolded.closings}
+                onOpenChange={(open) => onUnfold({ closings: open })}
+              >
+                <div className="grid gap-3 pt-1">
+                  {closings.others.map((other, index) => (
+                    <div
+                      key={`${closings.key}-${index}`}
+                      className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3"
+                    >
+                      <p
+                        className={cn("m-0 text-muted-foreground", PHRASE_TEXT, KEY_WORDS)}
+                        dangerouslySetInnerHTML={{ __html: scriptHtml(other) }}
+                      />
+                      <Button variant="outline" size="sm" onClick={() => chooseClosing(index)}>
+                        <Check aria-hidden="true" />
+                        Elegir
+                      </Button>
+                    </div>
+                  ))}
+                  <span className="text-[13px] leading-snug text-muted-foreground">
+                    Elegí {closing.phrase} que más te guste: la elegida es la que se copia y se lee mientras grabás.
+                  </span>
+                </div>
+              </Collapsible>
+            </li>
+          ) : null}
+        </ol>
+        <p className="mt-6 mb-10 text-[13px] leading-snug text-muted-foreground">
+          Tocá cualquier línea para cambiarla: se guarda sola.
+        </p>
+      </ScriptTabs>
       {reading ? (
         <ReadingMode
           script={reading}

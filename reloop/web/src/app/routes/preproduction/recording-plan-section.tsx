@@ -1,5 +1,5 @@
 /**
- * «Para grabar», in the side panel of the open script: which hook Claude recommends and why, what to prepare before
+ * «Para grabar», the recording tab of the open script: which hook Claude recommends and why, what to prepare before
  * (clothes, objects, printed pages, light) and in which order to record, to change and move the camera as little as
  * possible. Claude writes it with `preproduction.py recording`; the person corrects it right here and it saves by itself.
  * A script that has none (every one saved before this) takes one line, with «Completar» to write it by hand and «Que lo

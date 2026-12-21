@@ -1,5 +1,5 @@
 /**
- * «Historias para acompañarlo», the last part of the side panel of an open script: the Instagram story sequences that go
+ * «Historias para acompañarlo», the last tab of an open script: the Instagram story sequences that go
  * with the video (the stories whose `scriptId` is the script's: the script keeps nothing about them). Each one shows its
  * title, group, kind and status and, folded until asked for, its screens to read (what is seen, the text with «Copiar
  * texto», the sticker and the file); editing is on Historias (`/stories?open=<id>`). From here the person can create a story already linked to the script

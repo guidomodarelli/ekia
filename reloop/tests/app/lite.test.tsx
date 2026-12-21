@@ -790,18 +790,39 @@ describe("Reloop Lite", () => {
     };
     mountAt(`/lite/g/${SCRIPT_ID}`, reloop.baseUrl);
 
-    // the script comes first: the rest opens from its buttons, in a sheet
-    fireEvent.click(await screen.findByRole("button", { name: "Para grabar" }));
-    const plan = await screen.findByRole("dialog", { name: "Para grabar" });
-    expect(within(plan).getByText(/Abre con la promesa/)).toBeTruthy();
-    expect(within(plan).getByText("Camisa lisa")).toBeTruthy();
-    expect(within(plan).getByText("Primero el cierre")).toBeTruthy();
-    expect(isLayerOpen(), "ERROR: con la hoja abierta, tirar para abajo actualizaría el guion de atrás.").toBe(true);
-    fireEvent.keyDown(plan, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.queryByText("Camisa lisa")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Para compartir" }));
-    const resources = await screen.findByRole("dialog", { name: "Para compartir" });
+    await screen.findByRole("button", { name: "Leer mientras grabo" });
+    expect(
+      screen.queryByRole("tab", { name: "Guion", selected: true }),
+      "ERROR: Lite abrió las notas primero. POR QUÉ: el texto es la vista inicial. CÓMO: seleccioná Guion.",
+    ).toBeTruthy();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Para grabar" }), { button: 0 });
+    const plan = await screen.findByRole("tabpanel", { name: "Para grabar" });
+    expect(
+      within(plan).getByText(/Abre con la promesa/),
+      "ERROR: Falta el motivo. POR QUÉ: orienta la elección del gancho. CÓMO: revisá el plan en Para grabar.",
+    ).toBeTruthy();
+    expect(
+      within(plan).getByText("Camisa lisa"),
+      "ERROR: Falta la preparación. POR QUÉ: hace falta antes de grabar. CÓMO: mostrá los elementos del plan.",
+    ).toBeTruthy();
+    expect(
+      within(plan).getByText("Primero el cierre"),
+      "ERROR: Falta el orden de grabación. POR QUÉ: las tomas se consultan desde el celu. CÓMO: mostrá la lista en Para grabar.",
+    ).toBeTruthy();
+    expect(
+      isLayerOpen(),
+      "ERROR: Quedó una capa abierta. POR QUÉ: la pestaña permite actualizar el guion. CÓMO: mantené las notas en la página.",
+    ).toBe(false);
+    expect(
+      screen.queryByRole("dialog"),
+      "ERROR: Se abrió un diálogo. POR QUÉ: tapa las acciones del guion. CÓMO: usá las pestañas compartidas.",
+    ).toBeNull();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Para compartir" }), { button: 0 });
+    const resources = await screen.findByRole("tabpanel", { name: "Para compartir" });
+    expect(
+      screen.queryByText("Camisa lisa"),
+      "ERROR: Sigue visible el plan. POR QUÉ: debe quedar una sección por vez. CÓMO: ocultalo al elegir Para compartir.",
+    ).toBeNull();
     expect(within(resources).getByText("GUIA")).toBeTruthy();
     expect(within(resources).getByRole("link", { name: "Descargar" }).getAttribute("href")).toBe(
       `/api/preproduction/scripts/${SCRIPT_ID}/files/${fileId}?download=1`,
@@ -812,22 +833,28 @@ describe("Reloop Lite", () => {
     await waitFor(() => expect(copiedTexts).toContain("Acá está la guía."));
   });
 
-  it("says on the button that the promised resource is missing, and why inside", async () => {
+  it("says on the tab that the promised resource is missing, and why inside", async () => {
     routes[`GET /api/preproduction/scripts/${SCRIPT_ID}`] = {
       status: 200,
       body: { ...SCRIPT, pedido: { tipo: "comenta", palabra: "GUIA", que: "la guía en PDF" } },
     };
     mountAt(`/lite/g/${SCRIPT_ID}`, reloop.baseUrl);
-    fireEvent.click(await screen.findByRole("button", { name: /^Para compartir\s*Falta$/ }));
-    const resources = await screen.findByRole("dialog", { name: "Para compartir" });
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: /^Para compartir\s*Falta$/ }), { button: 0 });
+    const resources = await screen.findByRole("tabpanel", { name: /^Para compartir/ });
     expect(within(resources).getByText(/Falta hacer el recurso antes de publicar/)).toBeTruthy();
   });
 
-  it("opens a script saved before «Para grabar» without those buttons", async () => {
+  it("opens a script saved before «Para grabar» without empty tabs", async () => {
     mountAt(`/lite/g/${SCRIPT_ID}`, reloop.baseUrl);
     await screen.findByRole("button", { name: "Leer mientras grabo" });
-    expect(screen.queryByRole("button", { name: /^Para grabar/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Para compartir/ })).toBeNull();
+    expect(
+      screen.queryByRole("tab", { name: /^Para grabar/ }),
+      "ERROR: Se abrió una pestaña sin plan. POR QUÉ: los guiones anteriores pueden no tener notas. CÓMO: mostrá Para grabar solo con preparativos.",
+    ).toBeNull();
+    expect(
+      screen.queryByRole("tab", { name: /^Para compartir/ }),
+      "ERROR: Sobra la pestaña Para compartir. POR QUÉ: el guion no ofrece ni adjunta un recurso. CÓMO: revisá promisesResources antes de mostrarla.",
+    ).toBeNull();
   });
 
   it("reads the script while recording, in big type, and closes with Listo", async () => {

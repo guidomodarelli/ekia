@@ -142,12 +142,12 @@ Convenciones:
   (`script-view.ts`): un guion (`#/g/<id>`) o todos, con el compositor (`#/all`). Sin ninguna de las dos abre sola el
   último guion que se miró en ese navegador o, si ya no está, el primero por grabar. La vista del guion
   (`script-editor.tsx`) muestra el título, una línea de datos, las acciones (`script-actions.tsx`) y las líneas
-  (`script-lines.tsx`); los otros ganchos y cierres van plegados. Todo lo demás es un complemento y se abre en un solo
-  panel lateral con pestañas (`script-panels.tsx`): «Para grabar», «Para compartir» (solo si el video promete algo, con
-  «Falta» si no hay archivo), «Idea y pedido» e «Historias». Los nombres y los íconos están en `script-panel-model.ts` y
-  los usa también Lite (`routes/lite/script-extras.tsx`, una hoja de abajo por botón). Qué está abierto lo guarda la página y
-  no el editor, que se vuelve a montar con cada versión que llega. Los campos del panel guardan al perder el foco: al
-  cerrarlo o cambiar de pestaña, el panel saca el foco antes de desmontarlos.
+  (`script-lines.tsx`). La barra lateral lleva a la lista. Al abrir un guion queda seleccionada la pestaña «Guion»,
+  con los demás ganchos y cierres plegados. Al lado aparecen «Para grabar», «Para compartir» (si hay un recurso
+  o el video promete algo, con «Falta» si no hay archivo), «Idea y pedido» e «Historias». La página conserva la
+  selección cuando recibe otra versión. Al cambiar de pestaña los campos guardan al perder el foco y las líneas
+  siguen montadas para que copiar, leer y grabar usen el texto actual. Lite (`routes/lite/script-extras.tsx`) usa
+  las mismas pestañas (`script-panels.tsx`) solo para las secciones de consulta que tiene el guion.
 - **«Para grabar» y «Recursos para compartir»** (`routes/preproduction/recording-*.ts(x)`, `share-resources-section.tsx`,
   `resource-file-row.tsx`, `use-recording-plan.ts`, `use-share-resources.ts`; el celu los muestra en `routes/lite/recording-notes.tsx`):
   dos partes de cada guion que Claude escribe con `tools/preproduction.py save` o, en un guion ya guardado y sin tocar sus líneas, con `preproduction.py recording <id> archivo.json` (`para_grabar`, `recursos`; los pedidos que copia la página nombran ese comando y `tests/copied-commands.test.ts` comprueba que la herramienta lo conoce) y la persona
@@ -193,14 +193,14 @@ Convenciones:
   sticker incompleto no se manda hasta que lo esté (`stickerGap`); los archivos se revisan antes de subir
   (`refusalOfStoryFile`: foto hasta 20 MB, video hasta 100 MB). `/stories?open=<id>` abre esa historia (de ahí sale el
   link «Abrir y editar» de un guion y de Lite). **En un guion** (`preproduction/script-stories-section.tsx`, «Historias
-  para acompañarlo», la última pestaña del panel): `storiesOfScriptQuery` (`?scriptId=`) trae las historias con
+  para acompañarlo», la última pestaña del guion): `storiesOfScriptQuery` (`?scriptId=`) trae las historias con
   ese `scriptId` (el guion no guarda nada), cada una con grupo, tipo, estado y, plegadas, sus pantallas de lectura
   (`stories/story-frame-view.tsx`: qué se ve, texto con «Copiar texto», sticker y archivo; `story-media.tsx` es la vista
   del archivo que comparten el editor y las otras pantallas), «Crear una historia para este guion» (POST ya vinculada) y
   «Pedirle historias a Claude» (`storiesRequest` con `script`). Cargando, error con «Probar de nuevo» y vacío son tres
   cosas distintas. `story-cache.ts` deja una historia guardada en la lista, la de su guion y la suya. **En Lite**
   (`routes/lite/`): pestaña «Historias» (`stories-panel.tsx`, las que están por publicar, `/lite/historias`), las del
-  guion en `/lite/g/<id>` (`script-stories.tsx`, en su hoja; el botón está solo si hay o si la lista falló) y cada historia en `/lite/h/<id>`
+  guion en `/lite/g/<id>` (`script-stories.tsx`, en su pestaña, visible si hay historias o si la lista falló) y cada historia en `/lite/h/<id>`
   (`story-page.tsx`: pantallas con foto o video, «Copiar texto», `story-file-actions.tsx` con «Guardar» y «Compartir»,
   este último solo si el navegador tiene hoja de compartir con archivos (`canShareStoryFile`) y en dos toques: el
   primero trae el archivo, el segundo abre la hoja; «Marcar como publicada» y, ya publicada, cuántos respondieron y qué

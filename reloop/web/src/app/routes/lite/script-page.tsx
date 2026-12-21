@@ -1,7 +1,7 @@
 /**
  * One script (`/lite/g/<id>`): its hooks (with the extra ones for Trial Reels), its lines and the closing question,
  * how long it takes at the person's rate, «Leer mientras grabo» and «Ya lo grabé» (or back to «Por grabar»). What
- * goes with it (what to prepare, what is shared, its stories) opens from a row of buttons (`script-extras.tsx`). Before
+ * goes with it (what to prepare, what is shared, its stories) opens in tabs (`script-extras.tsx`). Before
  * reading it asks for the script again, so the person never records an old version.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -227,26 +227,27 @@ function ScriptBody({ script, rate }: { script: Script; rate: number }) {
         )}
       </div>
       {decisions ? <p className="px-[22px] pb-3 text-[13px] leading-snug text-muted-foreground">{decisions}</p> : null}
-      <ScriptExtras script={script} />
-      {hooks.map((hook, index) => (
-        <Hook
-          key={`hook-${index}`}
-          label={hooks.length > 1 ? `Gancho ${index + 1} de ${hooks.length} · Trial Reel` : "Gancho"}
-          text={hook}
-        />
-      ))}
-      {lines.length ? (
-        <div className="mx-4 mb-4 border-y">
-          {lines.map((line, index) => (
-            <RichText
-              key={`line-${index}`}
-              text={line}
-              className="py-[11px] text-base leading-[1.42] [overflow-wrap:anywhere] not-first:border-t"
-            />
-          ))}
-        </div>
-      ) : null}
-      {closing ? <Hook label={closingTexts(script.pedido?.tipo).name} text={closing} /> : null}
+      <ScriptExtras key={script.id} script={script}>
+        {hooks.map((hook, index) => (
+          <Hook
+            key={`hook-${index}`}
+            label={hooks.length > 1 ? `Gancho ${index + 1} de ${hooks.length} · Trial Reel` : "Gancho"}
+            text={hook}
+          />
+        ))}
+        {lines.length ? (
+          <div className="mx-4 mb-4 border-y">
+            {lines.map((line, index) => (
+              <RichText
+                key={`line-${index}`}
+                text={line}
+                className="py-[11px] text-base leading-[1.42] [overflow-wrap:anywhere] not-first:border-t"
+              />
+            ))}
+          </div>
+        ) : null}
+        {closing ? <Hook label={closingTexts(script.pedido?.tipo).name} text={closing} /> : null}
+      </ScriptExtras>
     </div>
   );
 }

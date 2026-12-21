@@ -41,7 +41,7 @@ export function scriptToOpen(scripts: readonly ScriptSummary[], lastSeenId: stri
   return chosen?.id ?? null;
 }
 
-/** What is open around the lines of the script: the side panel and the folded hooks and closings. */
+/** What is open around the lines of the script: the selected tab and the folded hooks and closings. */
 export interface ScriptUnfolded {
   panel: ScriptPanelId | null;
   hooks: boolean;

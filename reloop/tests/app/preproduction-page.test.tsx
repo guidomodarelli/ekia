@@ -206,9 +206,9 @@ function holdSaves(routes: FakeRoutes, script: object, failFirst = false) {
   };
   return { releases };
 }
-/** Opens the idea and the request of the script in the side panel. */
+/** Selects the idea and request tab. */
 async function openSettings(): Promise<void> {
-  fireEvent.click(await screen.findByRole("button", { name: "Idea y pedido" }));
+  fireEvent.mouseDown(await screen.findByRole("tab", { name: "Idea y pedido" }), { button: 0 });
   await screen.findByRole("tab", { name: "Idea y pedido", selected: true });
 }
 /** Picks an option of «Más acciones» of the script. */
@@ -449,7 +449,7 @@ describe("Guiones", () => {
         );
       });
 
-      it("does refresh the script, with the panel open, when the focus is on a button and not in a field", async () => {
+      it("does refresh the script, with the settings tab selected, when the focus is on a button and not in a field", async () => {
         const user = userWithClipboard();
         mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
         await openSettings();
@@ -471,7 +471,7 @@ describe("Guiones", () => {
       expect(screen.queryByRole("textbox", { name: "Pregunta final" })).toBeNull();
 
       await openSettings();
-      // the open panel hides the page behind it from screen readers: the line is looked for with `hidden`
+      // the script stays mounted behind the current tab
       await user.click(screen.getByRole("button", { name: /^Pedido:/ }));
       await user.click(await screen.findByRole("menuitemradio", { name: "Sin pedido" }));
       await waitFor(() =>
