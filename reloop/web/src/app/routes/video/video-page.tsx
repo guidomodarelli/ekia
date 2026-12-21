@@ -17,6 +17,7 @@ import { Badge } from "../../../ui/badge.tsx";
 import { Button } from "../../../ui/button.tsx";
 import { Notice } from "../../../ui/notice.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../ui/tabs.tsx";
+import { CompareButton } from "../compare/compare-button.tsx";
 import { ClaudePanel } from "./claude/claude-panel.tsx";
 import { CommentList } from "./comments/comment-list.tsx";
 import { Composer } from "./comments/composer.tsx";
@@ -385,8 +386,9 @@ function PageBody() {
     <div className="flex min-h-svh flex-col lg:h-svh lg:min-h-0">
       <VideoHeader />
       <div className="flex flex-col px-4 pt-4 lg:mx-auto lg:box-border lg:grid lg:min-h-0 lg:w-full lg:max-w-[1900px] lg:flex-1 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-[22px] lg:gap-y-3.5 lg:py-3.5 lg:pr-[22px] lg:pl-[18px]">
-        <div className="mb-2.5 flex min-w-0 items-center lg:col-1 lg:row-1 lg:mb-0">
+        <div className="mb-2.5 flex min-w-0 items-center justify-between gap-3 lg:col-1 lg:row-1 lg:mb-0">
           <EditableTitle />
+          {review.isOwner ? <CompareButton baseId={review.vid} player={review.playback.element} /> : null}
         </div>
         {/* the stage: the video and the drawing rail, beside it while the stage is 28rem wide (both fit without
             shrinking a vertical video), in a row under it on a narrow phone. The rail reads the same container. */}
