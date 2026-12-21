@@ -92,6 +92,33 @@ it("presents one next step, keeps the five destinations and links straight to th
   for (const section of ["Hoy", "Crear", "Proyectos", "Biblioteca", "Aprendizajes"])
     expect(screen.getAllByRole("link", { name: section })[0], `${todayError}`).toBeTruthy();
 });
+it("opens the saved comparison revision with both literal video identifiers", async () => {
+  const endpoint = "/api/compare/1234e00006/12345e6789/revisions/2";
+  const router = await openPage("/crear?comparison=1234e00006&revision=2&alternative=12345e6789", {
+    [`GET ${endpoint}`]: { status: 404, body: { error: "No se encontró esa revisión." } },
+  });
+  await waitFor(() =>
+    expect(
+      server.requests.find((request) => request.path.startsWith("/api/compare/"))?.path,
+      "ERROR: Crear consultó otro par de ediciones. POR QUÉ: el pedido pertenece a dos videos precisos. CÓMO: conservá comparison y alternative como texto en router.tsx.",
+    ).toBe(endpoint),
+  );
+  expect(
+    router.state.location.search,
+    "ERROR: Cambiaron los tipos de la URL. POR QUÉ: la revisión es numérica y los códigos son texto. CÓMO: aplicá la excepción solo a los identificadores de video.",
+  ).toMatchObject({ comparison: "1234e00006", revision: 2, alternative: "12345e6789" });
+});
+
+it("keeps the source video in a lesson bookmark", async () => {
+  const url = "/aprendizajes?video=1234e00006&comment=c1";
+  const router = await openPage(url);
+  await screen.findByRole("heading", { name: "Aprendizajes" });
+  expect(
+    router.state.location.href,
+    "ERROR: Aprendizajes perdió el video. POR QUÉ: la corrección pertenece al comentario original. CÓMO: respetá el código hexadecimal del enlace.",
+  ).toBe(url);
+});
+
 it("preserves old folder bookmarks and makes the active library reachable", async () => {
   const router = await openPage("/?carpeta=reels&estado=approved");
   await waitFor(() => expect(router.state.location.pathname, `${bookmarkError}`).toBe("/biblioteca"));

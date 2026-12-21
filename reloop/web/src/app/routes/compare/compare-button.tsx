@@ -32,7 +32,7 @@ export function CompareButton({
   const body = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
-  const alternativeId = typeof selection === "number" || typeof selection === "string" ? String(selection) : choose;
+  const alternativeId = typeof selection === "string" ? selection : choose;
   useEffect(() => {
     if (selection == null && wasOpen.current) trigger.current?.focus({ preventScroll: true });
     wasOpen.current = selection != null;
