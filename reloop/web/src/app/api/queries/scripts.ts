@@ -11,6 +11,7 @@ import type {
   Style as StoredStyle,
 } from "../../../server/storage/preproduction.ts";
 import type { RecordingPlan, RecordingPlanEdit } from "../../../server/storage/recording-plan.ts";
+import type { RecordingProgress, RecordingSummary } from "../../../server/storage/recording-session.ts";
 import type { ResourceFile, ResourcesEdit, ShareResources } from "../../../server/storage/script-resources.ts";
 import type { ApiClient } from "../api-client.ts";
 
@@ -23,6 +24,7 @@ export type ScriptStatus = "por grabar" | "grabado";
 /** A row of `GET /api/preproduction` → `guiones`. */
 export interface ScriptSummary {
   id: string;
+  recording?: RecordingSummary;
   titulo?: string;
   segundos?: number;
   estado?: ScriptStatus;
@@ -64,6 +66,7 @@ export interface ScriptVariant {
 /** `GET /api/preproduction/scripts/<id>`. */
 export interface Script {
   id: string;
+  recording?: RecordingProgress;
   titulo?: string;
   idea?: string;
   /** Each hook, with how to record it when Claude said so. */
