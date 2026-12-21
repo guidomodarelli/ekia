@@ -262,7 +262,11 @@ export function mergedIdea(target: Idea, body: unknown, now: string, source: Ide
     ...(Object.hasOwn(sent, "title") ? { title: cleanTitle(sent.title) } : {}),
     ...(Object.hasOwn(sent, "body") ? { body: cleanBody(sent.body) } : {}),
     ...(Object.hasOwn(sent, "tags") ? { tags: cleanTags(sent.tags) } : {}),
-    merges: [...target.merges, { said, note, at: now }],
+    merges: [
+      ...target.merges,
+      ...(source?.merges ?? []),
+      { said, note, at: now, ...(source ? { captureId: source.id } : {}) },
+    ],
     updatedAt: now,
   };
 }

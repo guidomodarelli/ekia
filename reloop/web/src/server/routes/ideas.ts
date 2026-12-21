@@ -102,9 +102,13 @@ export const ideasRoutes = new Hono<ReloopEnv>()
     const sent = receivedBody(c.req.valid("json"));
     const { idea, created } = await changeIdeas<{ idea: Idea; created: boolean }>(c.env, (ideas) => {
       const candidate = newIdea(sent, now(), idsOf(ideas));
-      const existing = ideas.find((stored) => stored.id === candidate.id);
-      if (existing) {
-        if (!candidate.raw || existing.raw !== candidate.raw)
+      for (const existing of ideas) {
+        const captured =
+          existing.id === candidate.id
+            ? existing.raw
+            : existing.merges.find((merge) => merge.captureId === candidate.id)?.said;
+        if (captured === undefined) continue;
+        if (!candidate.raw || captured !== candidate.raw)
           fail(409, "Ya se guardó una idea diferente con este identificador. Volvé a abrir el borrador.");
         return { ideas, result: { idea: existing, created: false } };
       }

@@ -637,3 +637,23 @@ it("accepts one raw idea from a retried capture, even after organization, withou
   expect(list.ideas.filter((idea) => idea.raw === capture.raw)).toEqual([organized[1]]);
   expect(list.ideas.filter((idea) => idea.raw === another.raw)).toEqual([saved[1]]);
 });
+
+it("acknowledges a lost capture response after successive merges without creating another idea", async () => {
+  const capture = { raw: "Una manera de empezar", captureId: "cc1234567890" };
+  const middle = { raw: "Las aperturas", captureId: "cc1234567891" };
+  const [, target] = await reloop.json<Idea>("POST", "/api/ideas", { json: { title: "Abrir el video" } });
+  await reloop.json("POST", "/api/ideas", { json: capture });
+  await reloop.json("POST", "/api/ideas", { json: middle });
+  const merge = (id: string, from: string) =>
+    reloop.json<Idea>("POST", "/api/ideas/" + id + "/merge", { json: { from, note: "Otra apertura" } });
+  const combined = await merge(middle.captureId, capture.captureId);
+  expect(combined[0]).toBe(200);
+  expect(await reloop.json("POST", "/api/ideas", { json: capture })).toEqual(combined);
+  const organized = await merge(target.id, middle.captureId);
+  expect(organized[0]).toBe(200);
+  for (const json of [capture, middle]) expect(await reloop.json("POST", "/api/ideas", { json })).toEqual(organized);
+  expect((await reloop.json("POST", "/api/ideas", { json: { ...capture, raw: "Otra" } }))[0]).toBe(409);
+  const [, list] = await reloop.json<{ ideas: Idea[] }>("GET", "/api/ideas");
+  expect(list.ideas.some((idea) => [capture.captureId, middle.captureId].includes(idea.id))).toBe(false);
+  expect(organized[1].merges.map((entry) => entry.said)).toEqual([capture.raw, middle.raw]);
+});
