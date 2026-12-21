@@ -30,6 +30,7 @@ export interface TestRequest {
 
 /** The part of the R2 binding the tests read and write directly (what Claude's scripts write straight to R2). */
 export interface BucketAccess {
+  delete(key: string): Promise<unknown>;
   put(key: string, value: string, options?: object): Promise<unknown>;
   get(key: string): Promise<{ text(): Promise<string>; json<T>(): Promise<T> } | null>;
   list(options?: object): Promise<{ objects: { key: string }[] }>;
