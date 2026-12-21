@@ -847,6 +847,7 @@ export function ReelPage({ id }: { id: string }) {
       {resultsOpen ? <OutcomeDialog lite key={id} vid={id} close={() => setResultsOpen(false)} /> : null}
       {drawerOpen ? (
         <CommentsDrawer
+          vid={id}
           comments={comments}
           selectedId={selectedId}
           fps={fps}

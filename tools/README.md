@@ -19,6 +19,8 @@ $H = "$HOME\ekia\tools"
 
 Los comandos, subcomandos y flags están en inglés; cada uno tiene su ayuda en castellano con `--help` (por ejemplo `$PY $H/scale.py make --help`).
 
+En Reloop, [de una idea a una pieza](production.md) explica cómo retomar un proyecto desde **Hoy**, preparar un pedido para un asistente y comparar los resultados que cargaste.
+
 Para editar directamente desde el crudo usá `auto_edit.py`. La primera ejecución prepara el [modelo local](director/runtime.md). Conservá el MP4 junto con su `.director.json`, las palabras, los cortes y la carpeta `.work`. La [revisión](director/inspection.md) de cada intento deja avisos y bloquea la entrega si hay errores. El comando devuelve en JSON las rutas locales. Al subir una versión a Reloop usá su propia transcripción y reservá `--skill reel` para reels verticales.
 
 En la carpeta de trabajo registrada, `reloop.py upload` ejecuta `verification/verify_reel.py` de Slate antes de iniciar Reloop si la versión se identifica con `--skill reel`, tiene `.layout.json` o declara el estilo `kinetic` en `project.txt` o `proyecto.txt`. Si falta el verificador o informa errores, la subida se cancela. Los avisos aparecen por stderr y el JSON de la subida queda por stdout. Las subidas externas no ejecutan scripts de la carpeta del video.

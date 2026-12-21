@@ -526,16 +526,16 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual((status, body.get("error")), (404, "Esa pieza no existe"), body)
 
     def test_the_library_is_the_react_app_and_its_actions_reach_reloop(self):
-        """The library (`/`, with its `?carpeta=` and `?estado=`) is served by the React app, the old page and its
+        """The library (`/biblioteca`, with its `?carpeta=` and `?estado=`) is served by the React app, the old page and its
         scripts are gone, the classic scripts it still loads on demand are there, and the calls it makes reach the real
         server: create a folder, move to it, send to the trash and back, and the 409 while Claude has the video."""
-        for route in ("/", "/?carpeta=abc12345&estado=revisar"):
+        for route in ("/biblioteca", "/biblioteca?carpeta=abc12345&estado=review", "/?carpeta=abc12345&estado=review"):
             with self.subTest(route=route):
                 status, content_type, page = self.server.fetch_text(route)
                 self.assertEqual((status, content_type.split(";")[0]), (200, "text/html"), page[:300])
                 self.assertIn('src="/reloop-app/reloop-app.js"', page, "ERROR: / no sirve la app de React. POR QUÉ: la "
                               "biblioteca se migró a la app. CÓMO: sumá / a reloop/web/public/app-routes.json.")
-                self.assertIn("<title>Videos | Reloop</title>", page)
+                self.assertIn("<title>Biblioteca | Reloop</title>", page)
                 self.assertTrue(page.startswith('<!doctype html><html lang="es"><head><script>window.RELOOP_LOCAL=1;'))
                 self.assertNotIn("/claude-atento.js", page)   # the app's layout puts the floating button
         for removed in ("/app.js", "/rec.js", "/index.html"):

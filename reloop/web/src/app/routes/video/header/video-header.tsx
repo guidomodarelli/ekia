@@ -110,7 +110,7 @@ export function VideoHeader() {
       queryClient.setQueryData<LibraryVideo[]>(LIBRARY_KEYS.videos, (rows) =>
         rows?.filter((row) => row.vid !== review.vid),
       );
-      await navigate({ to: "/" });
+      await navigate({ to: "/biblioteca" });
     } catch (deleteError) {
       console.error(`video-page:deleteVideo DELETE /api/videos/${review.vid} falló`, deleteError);
       review.toast(`No se pudo borrar el video. ${reasonForPerson(deleteError)}`, REVEAL_RESULT_MS);
@@ -136,7 +136,7 @@ export function VideoHeader() {
       <div className="flex items-center gap-1.5 px-4 py-3 min-[381px]:gap-2 sm:px-8">
         {review.isOwner ? <SidebarToggle /> : null}
         <Tooltip label="Biblioteca">
-          <Link to="/" className="mr-auto flex items-center" aria-label="Biblioteca">
+          <Link to="/biblioteca" className="mr-auto flex items-center" aria-label="Biblioteca">
             <img src="/logo.svg" alt="reloop" className="h-5 w-auto min-[381px]:h-6" />
           </Link>
         </Tooltip>

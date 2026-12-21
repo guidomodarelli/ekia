@@ -89,6 +89,7 @@ describe("production workspace", () => {
   it("keeps the workspace local", async () => {
     const remote = await startTestServer({ LOCAL_MODE: "0", SESSION_SECRET: "test-secret" });
     try {
+      expect(await (await remote.request("GET", "/")).text()).toContain("<title>Biblioteca | Reloop</title>");
       expect((await remote.json("GET", "/api/production"))[0]).toBe(404);
     } finally {
       await remote.stop();

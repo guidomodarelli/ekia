@@ -192,6 +192,18 @@ afterEach(async () => {
 });
 
 describe("lo que muestra", () => {
+  it("opens a specific comment for a one-off correction without saving a rule", async () => {
+    localStorage.setItem("auth_token", "local");
+    reloop = await startVideoReloop({
+      comments: [comment({ id: "c1", name: "Ana", t: 2, text: "Más aire al cerrar" })],
+    });
+    mountVideo(reloop);
+    const row = await firstCommentRow();
+    expect(within(row).getByRole("link", { name: "Cómo aplicar este comentario" }).getAttribute("href")).toBe(
+      "/aprendizajes?video=" + VID + "&comment=c1",
+    );
+    expect(lastRequest(reloop, "PUT", "/api/production/")).toBeUndefined();
+  });
   it("el título, el video y los comentarios como filas de una lista, por tiempo", async () => {
     reloop = await startVideoReloop({
       comments: [
@@ -685,7 +697,7 @@ describe("la barra lateral (solo el dueño)", () => {
       await within(screen.getByRole("navigation", { name: "Reloop" })).findByRole("link", { name: /Reels/ }),
     );
     await vi.waitFor(() => expect(router.state.location.search).toEqual({ carpeta: "reels" }));
-    expect(router.state.location.pathname).toBe("/");
+    expect(router.state.location.pathname).toBe("/biblioteca");
     expect(await screen.findByRole("heading", { level: 1, name: "Reels" })).toBeTruthy();
   });
 

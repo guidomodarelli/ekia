@@ -66,21 +66,21 @@ afterEach(async () => {
 describe("navigation inside the app", () => {
   it("the library opens a video and the video's logo goes back, both with the router", async () => {
     const server = await startNavigationReloop();
-    const router = mountAt("/", server);
+    const router = mountAt("/biblioteca", server);
 
     fireEvent.click(await screen.findByRole("link", { name: /Reel del lunes/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/v/${VID}`));
     expect(await screen.findByRole("heading", { level: 1, name: "Reel del lunes" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("link", { name: "Biblioteca" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/biblioteca"));
     expect(await screen.findByRole("heading", { level: 1, name: "Tus videos" })).toBeTruthy();
   });
 
   it("a row of the list view opens the video with the router", async () => {
     localStorage.setItem("library_view", "lista");
     const server = await startNavigationReloop();
-    const router = mountAt("/", server);
+    const router = mountAt("/biblioteca", server);
 
     const table = await screen.findByRole("grid");
     fireEvent.dblClick(within(table).getAllByRole("row")[1]!);

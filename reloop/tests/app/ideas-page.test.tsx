@@ -180,6 +180,11 @@ describe("the ideas page", () => {
     await reloop.stop();
   });
 
+  it("opens a completed idea from its project, even when it is outside the active filter", async () => {
+    mountAt("/ideas#idea-cccccccccccc", reloop.baseUrl);
+    const title = await screen.findByText("Carrusel de precios");
+    expect(title.closest("[data-highlighted=true]")?.id).toBe("idea-cccccccccccc");
+  });
   it("lists the ideas to do as rows, with their whole text, tags and status, and the sidebar marks Ideas", async () => {
     mountAt("/ideas", reloop.baseUrl);
 

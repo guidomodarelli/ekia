@@ -27,7 +27,7 @@ function VideoLoader({ vid }: { vid: string }) {
       <main className="mx-auto flex max-w-[640px] flex-col items-start gap-3 px-4 py-10">
         <ApiErrorNotice title="No se pudo cargar el video." error={meta.error} onRetry={() => void meta.refetch()} />
         <Button variant="outline" asChild>
-          <Link to="/">Ir a la biblioteca</Link>
+          <Link to="/biblioteca">Ir a la biblioteca</Link>
         </Button>
       </main>
     );

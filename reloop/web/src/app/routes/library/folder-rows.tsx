@@ -49,7 +49,7 @@ export function FolderRows({
             return (
               <li key={folder.id} className="border-b border-border">
                 <Link
-                  to="/"
+                  to="/biblioteca"
                   search={{ carpeta: folder.id }}
                   {...{ [DROP_FOLDER_ATTRIBUTE]: folder.id }}
                   className="flex min-h-15 items-center gap-3.5 px-2 py-2.5 text-inherit no-underline transition-colors hover:bg-muted data-[drop-active]:bg-primary/10 data-[drop-active]:text-primary motion-reduce:transition-none"

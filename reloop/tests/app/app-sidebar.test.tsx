@@ -40,7 +40,11 @@ function mountScalePage(baseUrl: string) {
       </SidebarLayout>
     ),
   });
-  const libraryRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: () => <p>Biblioteca</p> });
+  const libraryRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/biblioteca",
+    component: () => <p>Biblioteca</p>,
+  });
   const router = createRouter({
     routeTree: rootRoute.addChildren([scaleRoute, libraryRoute]),
     history: createMemoryHistory({ initialEntries: ["/scale"] }),
@@ -62,7 +66,7 @@ function mountLibraryFolder(baseUrl: string, folderId: string | null) {
   const rootRoute = createRootRoute();
   const libraryRoute = createRoute({
     getParentRoute: () => rootRoute,
-    path: "/",
+    path: "/biblioteca",
     component: () => (
       <SidebarLayout sidebar={{ active: "library", currentFolderId: folderId ?? null }} header={<span>Cabecera</span>}>
         <h1>Carpeta</h1>
@@ -71,7 +75,7 @@ function mountLibraryFolder(baseUrl: string, folderId: string | null) {
   });
   const router = createRouter({
     routeTree: rootRoute.addChildren([libraryRoute]),
-    history: createMemoryHistory({ initialEntries: [folderId ? `/?carpeta=${folderId}` : "/"] }),
+    history: createMemoryHistory({ initialEntries: [folderId ? `/biblioteca?carpeta=${folderId}` : "/biblioteca"] }),
   });
   render(
     <QueryClientProvider client={createAppQueryClient()}>
@@ -125,9 +129,9 @@ describe("SidebarLayout", () => {
     const nav = await screen.findByRole("navigation", { name: "Reloop" });
 
     const library = await within(nav).findByRole("link", { name: /^Biblioteca\s*3$/ }); // once the videos arrive
-    expect(library.getAttribute("href")).toBe("/");
+    expect(library.getAttribute("href")).toBe("/biblioteca");
     const reels = await within(nav).findByRole("link", { name: /Reels/ });
-    expect(reels.getAttribute("href")).toBe("/?carpeta=reels");
+    expect(reels.getAttribute("href")).toBe("/biblioteca?carpeta=reels");
     expect(reels.textContent).toContain("1");
     expect((await within(nav).findByRole("link", { name: /Clientes/ })).textContent).toContain("1"); // with Acme's
     expect(within(nav).queryByRole("link", { name: /Acme/ })).toBeNull(); // only the open folder's branch unfolds
@@ -201,8 +205,8 @@ describe("SidebarLayout", () => {
       [folder.textContent?.trim()],
       "ERROR: con una carpeta abierta la barra lateral marca más de un ítem como página actual. POR QUÉ: la persona " +
         "no sabe dónde está y un lector de pantalla anuncia dos páginas actuales. CÓMO: el <Link> de TanStack pone su " +
-        'propio aria-current cuando su ruta coincide; en app-sidebar.tsx el de «Biblioteca» (to="/") coincide con ' +
-        "cualquier /?carpeta=…: que solo cuente como activo sin carpeta.",
+        'propio aria-current cuando su ruta coincide; en app-sidebar.tsx el de «Biblioteca» (to="/biblioteca") coincide con ' +
+        "cualquier /biblioteca?carpeta=…: que solo cuente como activo sin carpeta.",
     );
   });
 

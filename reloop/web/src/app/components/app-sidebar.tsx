@@ -6,12 +6,14 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { CalendarRange, Lightbulb, Smartphone } from "lucide-react";
+import { CalendarRange, Lightbulb, Smartphone, Sun, Search, Plus, Layers3, NotebookPen } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 import { SidebarColumn, SidebarHeading, SidebarItem, useCloseSidebarPanel } from "../../ui/sidebar.tsx";
 import { ProgressBar } from "../../ui/feedback.tsx";
 import { Tooltip } from "../../ui/tooltip.tsx";
 import { SidebarMenuSub } from "../../ui/sidebar-menu.tsx";
+import { hasLocalWorkspace } from "../lib/device.ts";
+import { openQuickRequest } from "../routes/production/quick-request.tsx";
 import { useApi } from "../api/api-context.tsx";
 import { foldersQuery, storageQuery, videosQuery, type Folder, type StorageUsage } from "../api/queries/library.ts";
 import { childFolders, folderChain, videosInside } from "../routes/library/library-model.ts";
@@ -20,7 +22,18 @@ import { ALL_SCRIPTS_HASH } from "../routes/preproduction/script-view.ts";
 import { FolderIcon, LibraryIcon, ScaleIcon, ScriptsIcon, StudioIcon } from "./icons.tsx";
 
 /** The sections of the sidebar; the page says which one it is. */
-export type SidebarSection = "library" | "preproduction" | "ideas" | "series" | "stories" | "studio" | "scale";
+export type SidebarSection =
+  | "today"
+  | "create"
+  | "projects"
+  | "lessons"
+  | "library"
+  | "preproduction"
+  | "ideas"
+  | "series"
+  | "stories"
+  | "studio"
+  | "scale";
 
 /** What a page tells the sidebar. */
 export interface AppSidebarProps {
@@ -110,8 +123,8 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
     videos.isSuccess ? videosInside(folderId, videos.data, folderList).length : 0;
   const libraryIsCurrent = active === "library" && !currentFolderId;
   /**
-   * The logo and «Biblioteca» go to the library's start as plain links the router follows. Not `<Link>`: TanStack
-   * forces `aria-current="page"` on an active `<Link>` and "/" matches every /?carpeta=…, so «Biblioteca» stayed marked
+   * «Biblioteca» goes to the library's start as a plain link the router follows. Not `<Link>`: TanStack
+   * forces `aria-current="page"` on an active `<Link>` and "/biblioteca" matches every /biblioteca?carpeta=…, so «Biblioteca» stayed marked
    * above the open folder and the logo was always marked. Here the page's own rule decides (`libraryIsCurrent`).
    */
   const goToLibrary = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -126,24 +139,68 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
       return;
     event.preventDefault();
     closePanel();
-    void navigate({ to: "/", search: {} });
+    void navigate({ to: "/biblioteca", search: {} });
   };
 
   return (
     <SidebarColumn label="Reloop">
       <Tooltip label="Ir a la biblioteca" side="right">
-        <a href="/" className="mb-10 block self-start" onClick={goToLibrary}>
+        <a href="/biblioteca" className="mb-6 block self-start" onClick={goToLibrary}>
           <img src="/logo.svg" alt="Reloop, ir a la biblioteca" className="block h-7" />
         </a>
       </Tooltip>
-      <SidebarHeading>Espacio</SidebarHeading>
+      {hasLocalWorkspace() ? (
+        <>
+          <SidebarHeading>Espacio</SidebarHeading>
+          {!["today", "projects", "create", "lessons"].includes(active) ? (
+            <SidebarItem
+              onClick={() => {
+                closePanel();
+                openQuickRequest();
+              }}
+            >
+              <Search aria-hidden="true" /> Pedir o buscar{" "}
+              <span className="ml-auto text-xs text-muted-foreground" aria-hidden="true">
+                Ctrl K
+              </span>
+            </SidebarItem>
+          ) : null}
+          <SidebarItem asChild current={active === "today"}>
+            <Link to="/" activeOptions={{ exact: true }} onClick={closePanel}>
+              <Sun aria-hidden="true" />
+              Hoy
+            </Link>
+          </SidebarItem>
+          <SidebarItem asChild current={active === "create"}>
+            <Link to="/crear" onClick={closePanel}>
+              <Plus aria-hidden="true" />
+              Crear
+            </Link>
+          </SidebarItem>
+          <SidebarItem asChild current={active === "projects"}>
+            <Link to="/proyectos" onClick={closePanel}>
+              <Layers3 aria-hidden="true" />
+              Proyectos
+            </Link>
+          </SidebarItem>
+        </>
+      ) : null}
       <SidebarItem asChild current={libraryIsCurrent}>
-        <a href="/" {...{ [DROP_FOLDER_ATTRIBUTE]: "" }} onClick={goToLibrary}>
+        <a href="/biblioteca" {...{ [DROP_FOLDER_ATTRIBUTE]: "" }} onClick={goToLibrary}>
           <LibraryIcon />
           Biblioteca
           <Count value={videoCount} />
         </a>
       </SidebarItem>
+      {hasLocalWorkspace() ? (
+        <SidebarItem asChild current={active === "lessons"}>
+          <Link to="/aprendizajes" onClick={closePanel}>
+            <NotebookPen aria-hidden="true" />
+            Aprendizajes
+          </Link>
+        </SidebarItem>
+      ) : null}
+      {rows.length || libraryActions ? <SidebarHeading>Carpetas</SidebarHeading> : null}
       {rows.length ? (
         <SidebarMenuSub>
           {rows.map(({ folder, depth }) => (
@@ -155,7 +212,7 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
                 current={active === "library" && currentFolderId === folder.id}
               >
                 <Link
-                  to="/"
+                  to="/biblioteca"
                   search={{ carpeta: folder.id }}
                   {...{ [DROP_FOLDER_ATTRIBUTE]: folder.id }}
                   onClick={closePanel}
@@ -170,7 +227,8 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
         </SidebarMenuSub>
       ) : null}
       {libraryActions}
-      <SidebarItem asChild current={active === "preproduction"} className="mt-3">
+      <SidebarHeading>Herramientas</SidebarHeading>
+      <SidebarItem asChild current={active === "preproduction"}>
         <Link to="/preproduction" hash={ALL_SCRIPTS_HASH} onClick={closePanel}>
           <ScriptsIcon />
           Guiones

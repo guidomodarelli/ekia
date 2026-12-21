@@ -8,6 +8,7 @@ import { Button } from "../../../ui/button.tsx";
 import { Sheet } from "../../../ui/dialog.tsx";
 import { EmptyState } from "../../../ui/empty-state.tsx";
 import { StatusBadge } from "../../../ui/status.tsx";
+import { CommentAction } from "../production/comment-action.tsx";
 import { timecode } from "./lite-format.ts";
 import type { VideoComment } from "./lite-queries.ts";
 
@@ -18,12 +19,14 @@ import type { VideoComment } from "./lite-queries.ts";
  * @returns the drawer.
  */
 export function CommentsDrawer({
+  vid,
   comments,
   selectedId,
   fps,
   onPick,
   onClose,
 }: {
+  vid: string;
   comments: VideoComment[];
   selectedId: string | null;
   fps: number;
@@ -71,48 +74,50 @@ export function CommentsDrawer({
             const replies = (comment.replies ?? []).length;
             const isSelected = selectedId === comment.id;
             return (
-              <Button
-                key={comment.id}
-                variant="ghost"
-                data-selected={isSelected ? "" : undefined}
-                className={cn(
-                  // a row with several lines: ReUI's ghost button, tall enough for its text
-                  "h-auto w-full flex-col items-stretch gap-1 py-2.5 text-left font-normal whitespace-normal",
-                  isSelected && "bg-muted",
-                )}
-                onClick={() => onPick(comment)}
-              >
-                <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                  <i
-                    className="inline-block size-2 flex-none rounded-full"
-                    // the comment's own color (data saved with it); without one, the text's color
-                    style={{ background: comment.color || "var(--foreground)" }}
-                    aria-hidden="true"
-                  />
-                  <b className="font-semibold text-foreground">{comment.name}</b>
-                  <span>
-                    {timecode(comment.t, fps)}
-                    {comment.out != null ? ` → ${timecode(comment.out, fps)}` : ""}
+              <div key={comment.id} className="border-b pb-1">
+                <Button
+                  variant="ghost"
+                  data-selected={isSelected ? "" : undefined}
+                  className={cn(
+                    // a row with several lines: ReUI's ghost button, tall enough for its text
+                    "h-auto w-full flex-col items-stretch gap-1 py-2.5 text-left font-normal whitespace-normal",
+                    isSelected && "bg-muted",
+                  )}
+                  onClick={() => onPick(comment)}
+                >
+                  <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                    <i
+                      className="inline-block size-2 flex-none rounded-full"
+                      // the comment's own color (data saved with it); without one, the text's color
+                      style={{ background: comment.color || "var(--foreground)" }}
+                      aria-hidden="true"
+                    />
+                    <b className="font-semibold text-foreground">{comment.name}</b>
+                    <span>
+                      {timecode(comment.t, fps)}
+                      {comment.out != null ? ` → ${timecode(comment.out, fps)}` : ""}
+                    </span>
+                    {comment.verdict ? (
+                      <StatusBadge tone={comment.verdict === "good" ? "approved" : "rejected"}>
+                        {comment.verdict === "good" ? "✓ Bien" : "✗ Mal"}
+                      </StatusBadge>
+                    ) : null}
+                    {(comment.draw ?? []).length || comment.pin ? " ✏️" : ""}
+                    {comment.resolved ? <StatusBadge tone="none">Resuelto</StatusBadge> : null}
                   </span>
-                  {comment.verdict ? (
-                    <StatusBadge tone={comment.verdict === "good" ? "approved" : "rejected"}>
-                      {comment.verdict === "good" ? "✓ Bien" : "✗ Mal"}
-                    </StatusBadge>
+                  {comment.text ? (
+                    <span className="block text-[15px] leading-[1.4] [overflow-wrap:anywhere] whitespace-pre-wrap text-foreground select-text">
+                      {comment.text}
+                    </span>
                   ) : null}
-                  {(comment.draw ?? []).length || comment.pin ? " ✏️" : ""}
-                  {comment.resolved ? <StatusBadge tone="none">Resuelto</StatusBadge> : null}
-                </span>
-                {comment.text ? (
-                  <span className="block text-[15px] leading-[1.4] [overflow-wrap:anywhere] whitespace-pre-wrap text-foreground select-text">
-                    {comment.text}
-                  </span>
-                ) : null}
-                {replies ? (
-                  <span className="text-xs text-muted-foreground">
-                    {replies} respuesta{replies > 1 ? "s" : ""}
-                  </span>
-                ) : null}
-              </Button>
+                  {replies ? (
+                    <span className="text-xs text-muted-foreground">
+                      {replies} respuesta{replies > 1 ? "s" : ""}
+                    </span>
+                  ) : null}
+                </Button>
+                {comment.text?.trim() ? <CommentAction video={vid} id={comment.id} lite /> : null}
+              </div>
             );
           })
         ) : (

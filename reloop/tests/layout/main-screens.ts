@@ -78,11 +78,101 @@ const waitForRequest = async (asked: readonly string[], request: string) => {
   }
 };
 
+const scriptLink = (page: Page) => page.getByRole("link", { name: /Cómo edito un reel en 10 minutos/ });
+
+/** Production shares the same tasks on both devices; navigation remains inside Lite on the phone. */
+function productionScreens(lite: boolean): MainScreen[] {
+  const prefix = lite ? "/lite" : "";
+  const today = lite ? "/lite/hoy" : "/";
+  const listing = prefix + "/proyectos";
+  const create = prefix + "/crear";
+  const lessons = prefix + "/aprendizajes";
+  return [
+    {
+      routePath: today,
+      url: today,
+      fixture: "production",
+      protagonistIs: "el guion sugerido para grabar",
+      protagonist: (page) => page.getByRole("heading", { level: 1, name: "Cómo edito un reel en 10 minutos" }),
+      frequentTask: {
+        description: "empezar a grabar el guion",
+        maxClicks: 1,
+        run: async (page) => {
+          await page.getByRole("link", { name: "Grabar ahora" }).click();
+          await waitForUrl(page, "record=1");
+        },
+      },
+    },
+    {
+      routePath: create,
+      url: create,
+      fixture: "production",
+      protagonistIs: "el campo para escribir o dictar el pedido",
+      protagonist: (page) => page.getByRole("textbox", { name: "Tu pedido" }),
+      frequentTask: {
+        description: "pedir los guiones que entran en diez minutos",
+        maxClicks: 1,
+        run: async (page) => {
+          await page.getByRole("textbox", { name: "Tu pedido" }).fill("Tengo diez minutos para grabar");
+          await page.getByRole("button", { name: "Ver guiones" }).click();
+          await page.getByRole("link", { name: "Grabar ahora" }).waitFor();
+        },
+      },
+    },
+    {
+      routePath: listing,
+      url: listing,
+      fixture: "production",
+      protagonistIs: "el proyecto que reúne las piezas",
+      protagonist: scriptLink,
+      frequentTask: {
+        description: "abrir el proyecto",
+        maxClicks: 1,
+        run: async (page) => {
+          await scriptLink(page).click();
+          await page.getByRole("heading", { level: 1, name: "Cómo edito un reel en 10 minutos" }).waitFor();
+        },
+      },
+      foldedFields: {
+        description: "la preocupación del público",
+        run: async (page) => {
+          await scriptLink(page).click();
+          const toggle = page.getByRole("button", { name: /Público y objetivo/ });
+          await toggle.click();
+          const input = page.getByLabel("¿Qué le preocupa?");
+          const written = "Que no alcance el tiempo para grabar";
+          await input.fill(written);
+          await toggle.click();
+          await toggle.click();
+          return { written, found: await input.inputValue() };
+        },
+      },
+    },
+    {
+      routePath: lessons,
+      url: lessons,
+      fixture: "production",
+      protagonistIs: "el resultado de la pieza",
+      protagonist: (page) => page.getByRole("button", { name: "Cargar resultados" }),
+      frequentTask: {
+        description: "abrir la medición del video",
+        maxClicks: 1,
+        run: async (page) => {
+          await page.getByRole("button", { name: "Cargar resultados" }).click();
+          await page.getByRole("dialog", { name: "Resultados" }).waitFor();
+        },
+      },
+    },
+  ];
+}
+
 /** Every main screen. */
 export const MAIN_SCREENS: readonly MainScreen[] = [
+  ...productionScreens(false),
+  ...productionScreens(true),
   {
-    routePath: "/",
-    url: "/",
+    routePath: "/biblioteca",
+    url: "/biblioteca",
     fixture: "library",
     protagonistIs: "el primer video de la biblioteca",
     protagonist: (page) => page.getByRole("link", { name: /Reel del lunes/ }),

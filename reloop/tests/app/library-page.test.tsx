@@ -1,5 +1,5 @@
 /**
- * The library (`/`) in the React app, mounted for real in jsdom against a server that answers like Reloop: the views
+ * The library (`/biblioteca`) in the React app, mounted for real in jsdom against a server that answers like Reloop: the views
  * (home, folder, search, status filter), squares and list, the selection with its bulk actions (and the status lock
  * while Claude has a video), pin, move, delete with «Deshacer», the trash, folders, Claude atento per video and the
  * errors the person sees. No mocks of fetch, React or TanStack. The menus are Radix's: they open on the pointer, so
@@ -67,7 +67,7 @@ afterEach(async () => {
 describe("library: views", () => {
   it("shows the home with its count, filters, folders and sections, and names the tab", async () => {
     const server = await startLibraryReloop();
-    mountAt("/", server);
+    mountAt("/biblioteca", server);
 
     expect(await screen.findByRole("heading", { level: 1, name: "Tus videos" })).toBeTruthy();
     expect(await screen.findByText("4 VIDEOS")).toBeTruthy();
@@ -79,12 +79,12 @@ describe("library: views", () => {
     expect(screen.getByRole("heading", { name: /Fijados/ })).toBeTruthy();
     expect(screen.getByRole("heading", { name: /Sin carpeta/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Suelto fijado/ }).getAttribute("href")).toBe("/v/a000000003");
-    await waitFor(() => expect(document.title).toBe("Videos | Reloop"));
+    await waitFor(() => expect(document.title).toBe("Biblioteca | Reloop"));
   });
 
   it("names each video's status in words on its square", async () => {
     const server = await startLibraryReloop();
-    mountAt("/", server);
+    mountAt("/biblioteca", server);
 
     const pinned = await screen.findByRole("link", { name: /Suelto fijado/ });
     expect(pinned.textContent).toContain("Aprobado");
@@ -93,11 +93,11 @@ describe("library: views", () => {
 
   it("opens a folder from the URL, with breadcrumbs, its actions and the folder marked in the sidebar", async () => {
     const server = await startLibraryReloop();
-    mountAt("/?carpeta=reels", server);
+    mountAt("/biblioteca?carpeta=reels", server);
 
     expect(await screen.findByRole("heading", { level: 1, name: "Reels" })).toBeTruthy();
     const crumbs = screen.getByRole("navigation", { name: "Ruta de la carpeta" });
-    expect(within(crumbs).getByRole("link", { name: "Biblioteca" }).getAttribute("href")).toBe("/");
+    expect(within(crumbs).getByRole("link", { name: "Biblioteca" }).getAttribute("href")).toBe("/biblioteca");
     expect(screen.getByRole("button", { name: "Renombrar" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Borrar carpeta" })).toBeTruthy();
     const sidebar = screen.getByRole("navigation", { name: "Reloop" });
@@ -109,7 +109,7 @@ describe("library: views", () => {
 
   it("filters by status into the URL and searches in every folder", async () => {
     const server = await startLibraryReloop();
-    const router = mountAt("/", server);
+    const router = mountAt("/biblioteca", server);
     await screen.findByText("4 VIDEOS");
 
     fireEvent.click(screen.getByRole("button", { name: /Revisar\s*1/ }));
@@ -129,7 +129,7 @@ describe("library: views", () => {
   it("offers the grid/list switch only where there are videos to lay out (not on a page of folders only)", async () => {
     const inFolders = VIDEOS.filter((video) => video.folder);
     const server = await startLibraryReloop({ "GET /api/videos": { status: 200, body: inFolders } });
-    mountAt("/", server);
+    mountAt("/biblioteca", server);
     await screen.findByText(`${inFolders.length} VIDEOS`);
     expect(
       screen.queryByRole("radiogroup", { name: "Cómo ver los videos" }),
@@ -151,7 +151,7 @@ describe("library: views", () => {
         return { status: 200, body: FOLDERS };
       },
     });
-    mountAt("/", server);
+    mountAt("/biblioteca", server);
     await waitFor(() =>
       expect(
         server.requests.some((request) => request.path === "/api/videos"),
@@ -184,7 +184,7 @@ describe("library: views", () => {
 
   it("shows the list view with its columns, sorts by a column and remembers the choice", async () => {
     const server = await startLibraryReloop();
-    mountAt("/?carpeta=reels", server);
+    mountAt("/biblioteca?carpeta=reels", server);
     await screen.findByRole("heading", { level: 1, name: "Reels" });
 
     const viewSwitch = screen.getByRole("radiogroup", { name: "Cómo ver los videos" });
@@ -210,7 +210,7 @@ describe("library: views", () => {
       "GET /api/videos": { status: 200, body: [] },
       "GET /api/folders": { status: 200, body: [] },
     });
-    mountAt("/", server);
+    mountAt("/biblioteca", server);
 
     expect(await screen.findByRole("heading", { name: "Grabá tu primer video" })).toBeTruthy();
   });
@@ -219,7 +219,7 @@ describe("library: views", () => {
     const server = await startLibraryReloop({
       "GET /api/videos": { status: 500, body: { error: "R2 no respondió" } },
     });
-    mountAt("/", server);
+    mountAt("/biblioteca", server);
 
     const notice = await screen.findByRole("alert");
     expect(notice.textContent).toContain("No se pudo cargar la biblioteca.");
@@ -231,7 +231,7 @@ describe("library: selection and bulk actions", () => {
   it("moves the selected videos to a folder from the bulk bar", async () => {
     const user = userEvent.setup();
     const server = await startLibraryReloop();
-    mountAt("/", server);
+    mountAt("/biblioteca", server);
     await screen.findByText("4 VIDEOS");
     await screen.findByRole("list", { name: "Carpetas" }); // the folders arrived
 
@@ -253,7 +253,7 @@ describe("library: selection and bulk actions", () => {
   it("closes a menu of the bulk bar with Escape and keeps the selection; a second Escape clears it", async () => {
     const user = userEvent.setup();
     const server = await startLibraryReloop();
-    mountAt("/", server);
+    mountAt("/biblioteca", server);
     await screen.findByText("4 VIDEOS");
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Seleccionar «Suelto sin estado»" }));
@@ -276,7 +276,7 @@ describe("library: selection and bulk actions", () => {
         body: { enabled: true, listening: true, videos: { a000000004: { state: "working" } } },
       },
     });
-    mountAt("/", server);
+    mountAt("/biblioteca", server);
     expect(await screen.findByText("Claude trabajando")).toBeTruthy(); // the video's line
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Seleccionar «Suelto fijado»" }));
@@ -300,7 +300,7 @@ describe("library: selection and bulk actions", () => {
         body: { error: "Claude está corrigiendo este video: cuando termine, podés cambiarle el estado." },
       },
     });
-    mountAt("/", server);
+    mountAt("/biblioteca", server);
     await screen.findByText("4 VIDEOS");
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Seleccionar «Suelto sin estado»" }));
@@ -316,7 +316,7 @@ describe("library: selection and bulk actions", () => {
   it("pins a video from its menu", async () => {
     const user = userEvent.setup();
     const server = await startLibraryReloop();
-    mountAt("/", server);
+    mountAt("/biblioteca", server);
     await screen.findByText("4 VIDEOS");
 
     await user.click(screen.getByRole("button", { name: "Más opciones de «Suelto sin estado»" }));
@@ -329,7 +329,7 @@ describe("library: selection and bulk actions", () => {
   it("moves a video to a folder from its menu", async () => {
     const user = userEvent.setup();
     const server = await startLibraryReloop();
-    mountAt("/", server);
+    mountAt("/biblioteca", server);
     await screen.findByRole("list", { name: "Carpetas" });
 
     await user.click(screen.getByRole("button", { name: "Más opciones de «Suelto sin estado»" }));
@@ -345,7 +345,7 @@ describe("library: selection and bulk actions", () => {
   it("sends a deleted video to the trash and brings it back with «Deshacer»", async () => {
     const user = userEvent.setup();
     const server = await startLibraryReloop();
-    mountAt("/", server);
+    mountAt("/biblioteca", server);
     await screen.findByText("4 VIDEOS");
 
     await user.click(screen.getByRole("button", { name: "Más opciones de «Suelto sin estado»" }));
@@ -377,7 +377,7 @@ describe("library: folders, trash and Claude atento", () => {
         return { status: 200, body: made };
       },
     });
-    mountAt("/", server);
+    mountAt("/biblioteca", server);
     await screen.findByText("4 VIDEOS");
 
     const sidebar = screen.getByRole("navigation", { name: "Reloop" });
@@ -395,7 +395,7 @@ describe("library: folders, trash and Claude atento", () => {
     const server = await startLibraryReloop({
       "POST /api/folders": { status: 409, body: { error: 'Ya tenés una carpeta "Reels" acá' } },
     });
-    mountAt("/", server);
+    mountAt("/biblioteca", server);
     await screen.findByText("4 VIDEOS");
 
     fireEvent.click(
@@ -418,7 +418,7 @@ describe("library: folders, trash and Claude atento", () => {
         },
       },
     });
-    mountAt("/", server);
+    mountAt("/biblioteca", server);
     await screen.findByText("4 VIDEOS");
 
     fireEvent.click(screen.getByRole("button", { name: "Papelera" }));
@@ -442,7 +442,7 @@ describe("library: folders, trash and Claude atento", () => {
         return { status: 200, body: { days: 30, videos: trashed.filter((video) => !purged.includes(video.vid)) } };
       },
     });
-    mountAt("/", server);
+    mountAt("/biblioteca", server);
     await screen.findByText("4 VIDEOS");
 
     await user.click(screen.getByRole("button", { name: "Papelera" }));
@@ -467,7 +467,7 @@ describe("library: folders, trash and Claude atento", () => {
         },
       },
     });
-    mountAt("/", server);
+    mountAt("/biblioteca", server);
 
     expect(await screen.findByText("Listo de Claude")).toBeTruthy();
     expect(screen.getByText("Claude no pudo")).toBeTruthy();
@@ -480,7 +480,7 @@ describe("library: folders, trash and Claude atento", () => {
   it("shows the new version by itself when Claude finishes a video, without reloading", async () => {
     const working = { enabled: true, listening: true, videos: { a000000003: { state: "working" } } };
     const server = await startLibraryReloop({ "GET /api/watch": { status: 200, body: working } });
-    mountAt("/", server);
+    mountAt("/biblioteca", server);
     await screen.findByText("4 VIDEOS");
 
     const newVersion = { vid: "c000000009", title: "Suelto fijado v2", created: ago(0), status: "review" };
@@ -499,7 +499,7 @@ describe("library: folders, trash and Claude atento", () => {
   it("deletes the open folder after confirming, and goes up to where its videos went", async () => {
     const user = userEvent.setup();
     const server = await startLibraryReloop({ "DELETE /api/folders/reels": { status: 200, body: { ok: true } } });
-    const router = mountAt("/?carpeta=reels", server);
+    const router = mountAt("/biblioteca?carpeta=reels", server);
     await screen.findByRole("heading", { level: 1, name: "Reels" });
 
     await user.click(screen.getByRole("button", { name: "Borrar carpeta" }));
@@ -516,7 +516,7 @@ describe("library: folders, trash and Claude atento", () => {
 describe("library: new video", () => {
   it("asks what to record and saves it in the open folder by default", async () => {
     const server = await startLibraryReloop();
-    mountAt("/?carpeta=reels", server);
+    mountAt("/biblioteca?carpeta=reels", server);
     await screen.findByRole("heading", { level: 1, name: "Reels" });
 
     fireEvent.click(screen.getByRole("button", { name: "Nuevo video" }));
@@ -538,7 +538,7 @@ describe("library: Contenido a escala", () => {
 
   it("«Nuevo proyecto» creates an empty project and goes to it in Contenido a escala", async () => {
     const server = await startLibraryReloop({ "POST /api/scale": created });
-    const router = mountAt("/", server);
+    const router = mountAt("/biblioteca", server);
     const user = userEvent.setup();
     await screen.findByRole("heading", { level: 1, name: "Tus videos" });
 
@@ -562,7 +562,7 @@ describe("library: Contenido a escala", () => {
 
   it("«Llevar a Contenido a escala» turns the open folder into a project, with its name", async () => {
     const server = await startLibraryReloop({ "POST /api/scale": created });
-    const router = mountAt("/?carpeta=reels", server);
+    const router = mountAt("/biblioteca?carpeta=reels", server);
     const user = userEvent.setup();
     await screen.findByRole("heading", { level: 1, name: "Reels" });
 

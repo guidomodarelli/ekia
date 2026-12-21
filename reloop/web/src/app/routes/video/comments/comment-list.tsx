@@ -13,6 +13,7 @@ import { isCommentActive } from "../drawing/drawing-layer.tsx";
 import { initials, timecode } from "../model/time.ts";
 import { NO_PERSON_COLOR, type VideoComment } from "../model/video-meta.ts";
 import { usePlayback, useReview, useReviewValue, useVideoMeta } from "../state/review-context.tsx";
+import { CommentAction } from "../../production/comment-action.tsx";
 import { editComment } from "./draft-actions.ts";
 
 const isClaude = (name: string): boolean => /^claude$/i.test(name.trim());
@@ -176,6 +177,7 @@ function CommentRow({ comment, lit }: { comment: VideoComment; lit: boolean }) {
             </Button>
           </>
         ) : null}
+        {review.isOwner && comment.text?.trim() ? <CommentAction video={review.vid} id={comment.id} /> : null}
         {review.isOwner ? (
           <Button variant="ghost" size="xs" onClick={() => void remove()}>
             Borrar

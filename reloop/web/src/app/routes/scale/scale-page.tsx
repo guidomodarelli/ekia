@@ -127,7 +127,8 @@ export function ScalePage() {
   const { askName, nameDialog } = useNamePrompt();
   const controller = useScaleController({
     search,
-    setAddress: (projectId) => void navigate({ search: projectId ? { p: projectId } : {}, replace: true }),
+    setAddress: (projectId) =>
+      void navigate({ to: "/scale", search: projectId ? { p: projectId } : {}, replace: true }),
     confirm,
     askName,
   });

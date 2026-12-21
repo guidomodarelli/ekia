@@ -1,5 +1,5 @@
 /**
- * The library (`/`): the videos and folders, with the status filter, the search, squares or list, the selection and
+ * The library (`/biblioteca`): the videos and folders, with the status filter, the search, squares or list, the selection and
  * its bulk actions, the trash, Claude atento per video and «Nuevo video». The rules of what each view shows live in
  * `library-model.ts`; what changes Reloop, in `use-library-actions.ts`.
  */
@@ -120,7 +120,7 @@ function shownItems(
 export function LibraryPage() {
   const api = useApi();
   const queryClient = useQueryClient();
-  const search = useSearch({ from: "/" });
+  const search = useSearch({ from: "/biblioteca" });
   const navigate = useNavigate();
   const confirm = useConfirm();
   const projectDialogs = useProjectDialogs();
@@ -173,7 +173,7 @@ export function LibraryPage() {
     else void navigate({ href: address });
   };
   const goToFolder = (id: string | null) => {
-    void navigate({ to: "/", search: id ? { carpeta: id } : {} });
+    void navigate({ to: "/biblioteca", search: id ? { carpeta: id } : {} });
     scrollTo(0, 0);
   };
   const actions = useLibraryActions({
@@ -222,7 +222,7 @@ export function LibraryPage() {
   const chooseFilter = (filter: StatusFilter) => {
     setOpened({});
     void navigate({
-      to: "/",
+      to: "/biblioteca",
       search: { ...(folderId ? { carpeta: folderId } : {}), ...(filter ? { estado: filter } : {}) },
       replace: true,
     });
@@ -239,14 +239,15 @@ export function LibraryPage() {
     openedMoreByView.set(viewKey, opened);
   }, [viewKey, opened]);
   // The tab's title says where you are (the recorder writes its own while recording).
-  const tabTitle = `${view.folder?.name ?? "Videos"} | Reloop`;
+  const tabTitle = `${view.folder?.name ?? "Biblioteca"} | Reloop`;
   useEffect(() => {
     if (!recorder.isRecording) document.title = tabTitle;
   }, [tabTitle, recorder.isRecording]);
   // An address with a folder that no longer exists goes to the library.
   const unknownFolder = folders.isSuccess && !!folderId && !view.folder;
   useEffect(() => {
-    if (unknownFolder) void navigate({ to: "/", search: statusFilter ? { estado: statusFilter } : {}, replace: true });
+    if (unknownFolder)
+      void navigate({ to: "/biblioteca", search: statusFilter ? { estado: statusFilter } : {}, replace: true });
   }, [unknownFolder, statusFilter, navigate]);
   // The copy of this visit: the next one draws it at once; the video page reads it.
   const copyJson =
@@ -425,7 +426,12 @@ export function LibraryPage() {
               <BreadcrumbList>
                 <BreadcrumbItem>
                   <BreadcrumbLink asChild className={CRUMB_DROP}>
-                    <Link to="/" search={{}} activeOptions={{ exact: true }} {...{ [DROP_FOLDER_ATTRIBUTE]: "" }}>
+                    <Link
+                      to="/biblioteca"
+                      search={{}}
+                      activeOptions={{ exact: true }}
+                      {...{ [DROP_FOLDER_ATTRIBUTE]: "" }}
+                    >
                       Biblioteca
                     </Link>
                   </BreadcrumbLink>
@@ -437,7 +443,7 @@ export function LibraryPage() {
                       {index < view.breadcrumbs.length - 1 ? (
                         <BreadcrumbLink asChild className={CRUMB_DROP}>
                           <Link
-                            to="/"
+                            to="/biblioteca"
                             search={{ carpeta: folder.id }}
                             activeOptions={{ exact: true }}
                             {...{ [DROP_FOLDER_ATTRIBUTE]: folder.id }}
