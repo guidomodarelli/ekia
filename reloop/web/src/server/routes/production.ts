@@ -3,6 +3,9 @@
  * @module server/routes/production
  */
 import { Hono } from "hono";
+import type { JobRequest, JobCommand, JobReport, JobAgent } from "../../comun/production/jobs.ts";
+import { jobList, readJob, publicJob } from "../production/job-store.ts";
+import { createJob, claimJob, reportJob, changeJob } from "../production/jobs.ts";
 import type { Brief, PreferenceDraft } from "../../comun/production/workspace.ts";
 import type { ReloopEnv } from "../env.ts";
 import { ApiFailure, jsonBody, objectOrEmpty, sendJson, sendJsonStatus } from "../http.ts";
@@ -35,6 +38,22 @@ export const productionRoutes = new Hono<ReloopEnv>()
       context,
       await togglePreference(context.env, context.req.param("id"), objectOrEmpty(context.req.valid("json"))),
     ),
+  )
+  .get("/api/production/jobs", async (context) => sendJson(context, { jobs: await jobList(context.env) }))
+  .get("/api/production/jobs/:id", async (context) =>
+    sendJson(context, publicJob((await readJob(context.env, context.req.param("id"))).job)),
+  )
+  .put("/api/production/jobs/:id", jsonBody<JobRequest>(), async (context) =>
+    sendJson(context, await createJob(context.env, context.req.param("id"), objectOrEmpty(context.req.valid("json")))),
+  )
+  .post("/api/production/jobs/:id/claim", jsonBody<{ agent: JobAgent }>(), async (context) =>
+    sendJson(context, await claimJob(context.env, context.req.param("id"), objectOrEmpty(context.req.valid("json")))),
+  )
+  .post("/api/production/jobs/:id/report", jsonBody<JobReport>(), async (context) =>
+    sendJson(context, await reportJob(context.env, context.req.param("id"), objectOrEmpty(context.req.valid("json")))),
+  )
+  .patch("/api/production/jobs/:id", jsonBody<JobCommand>(), async (context) =>
+    sendJson(context, await changeJob(context.env, context.req.param("id"), objectOrEmpty(context.req.valid("json")))),
   )
   .onError((error, context) => {
     if (error instanceof ApiFailure) return sendJsonStatus(context, error.body, error.status);

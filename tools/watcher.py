@@ -57,6 +57,8 @@ import threading
 import time
 import uuid
 
+import production_jobs
+
 VERSION = "1.7 (2026-12-03)"
 # On Windows the console (or a pipe) is not always UTF-8: without this, a ✓ or an accent crashes the program (like in ff.py,
 # which this file cannot import: launchd runs a copy of it outside the kit)
@@ -740,6 +742,7 @@ def job_environment(f):
 def run_claude(f, prompt, task, prog=None):
     """prog: dict shared with handle_job() ({"pasos": [...]}) to send Reloop what it is doing."""
     prog = prog if prog is not None else {"pasos": []}
+    production = prog.get("production")
     b = claude_bin()
     if not b:
         return False, "No encuentro Claude Code en esta compu (¿se desinstaló la app de Claude?).", False
@@ -788,6 +791,8 @@ def run_claude(f, prompt, task, prog=None):
                 continue
             if isinstance(ev, dict) and ev.get("type") == "result":
                 res.update(ev)
+            if production:
+                production.read_event(ev)
             for step in steps_of(ev):
                 if not prog["pasos"] or prog["pasos"][-1] != step:
                     prog["pasos"].append(step)
@@ -799,7 +804,24 @@ def run_claude(f, prompt, task, prog=None):
     except OSError:
         pass
     try:
-        p.wait(timeout=time_limit)
+        if production:
+            deadline = time.monotonic() + time_limit
+            while p.poll() is None:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired(cmd, time_limit)
+                try:
+                    p.wait(timeout=min(remaining, production_jobs.CHECK_SECONDS))
+                except subprocess.TimeoutExpired:
+                    if not production.keep_working(prog["pasos"]):
+                        kill_claude_tree(p)
+                        p.wait(timeout=30)
+        else:
+            p.wait(timeout=time_limit)
+    except (production_jobs.QueueError, KeyError):
+        kill_claude_tree(p)
+        p.wait()
+        raise
     except subprocess.TimeoutExpired:
         kill_claude_tree(p)
         p.wait()
@@ -823,7 +845,10 @@ def run_claude(f, prompt, task, prog=None):
     m = re.search(r"LISTOS:\s*(\d+)", final)
     if m:
         prog["listos"] = int(m.group(1))
-    log(f"  terminó en {seconds} s (salida {p.returncode}): {final[:300]}")
+    if production:
+        log(f"  producción terminó en {seconds} s (salida {p.returncode})")
+    else:
+        log(f"  terminó en {seconds} s (salida {p.returncode}): {final[:300]}")
     for label in ("ARCHIVO", "VIDEO"):   # where it ended up: Reloop shows it on the card
         m = re.search(label + r":\s*(.+)$", final, re.M)
         if m and m.group(1).strip().lower() not in ("-", "ninguno", "no", "nada"):
@@ -1218,6 +1243,10 @@ def run_loop(with_reloop=False):
                 if speaks["reveal"] in words[2:]:   # 23-11: someone pressed «Mostrar en Finder»
                     reveal_pending(f)
                 close_batches(f)   # nothing left requested: the batch ended, a single notification
+                job_id = production_jobs.job_id_from(f, words) if command == speaks["wait"] else None
+                if job_id:
+                    production_jobs.run_job(f, job_id, http, run_claude, log)
+                    last_answer = time.time()
                 next_poll[k] = time.time() + max(2, min(300, int(words[1]) if len(words) > 1 and words[1].isdigit() else 15))
             elif speaks["find"] and command == speaks["find"] and len(words) >= 4:   # only an online Reloop asks for raw footage
                 name = (txt.split("\n") + ["", ""])[1].strip()
@@ -1466,6 +1495,7 @@ def install(a):
         script = os.path.join(DIR, "watcher.py")
         if os.path.realpath(__file__) != os.path.realpath(script):
             shutil.copyfile(__file__, script)
+            shutil.copyfile(production_jobs.__file__, os.path.join(DIR, "production_jobs.py"))
         os.chmod(script, 0o700)
         if not a.no_background and install_background_service(script):
             print("✓ Queda de fondo: arranca solo cada vez que prendés la compu (no hace falta tener Claude abierto).")

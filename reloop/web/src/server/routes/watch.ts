@@ -7,6 +7,7 @@ import { Hono } from "hono";
 import type { ReloopEnv } from "../env.ts";
 import { fail, jsonBody, objectOrEmpty, queryOf, sendJson, sendText } from "../http.ts";
 import { requireOwner } from "../middleware.ts";
+import { nextProductionJob } from "../production/job-store.ts";
 import { readIdeas } from "../storage/ideas.ts";
 import { editMeta, getMeta } from "../storage/video-meta.ts";
 import {
@@ -221,11 +222,14 @@ async function listen(c: Context<ReloopEnv>) {
   // 23-11: there is a «Mostrar en Finder» waiting
   const revealSuffix = revealWaiting(state, nowMs) ? " reveal" : "";
   const last = newChanges[newChanges.length - 1];
-  if (!last)
+  if (!last) {
+    const production = claudeState === "ready" ? await nextProductionJob(c.env) : undefined;
+    const productionSuffix = production ? " production:" + production : "";
     return sendText(
       c,
-      `wait ${state.fastPollAt && nowMs - state.fastPollAt < FAST_POLL_MS ? FAST_WAIT_SECONDS : WAIT_SECONDS}${revealSuffix}${pausesSuffix}\n`,
+      `wait ${state.fastPollAt && nowMs - state.fastPollAt < FAST_POLL_MS ? FAST_WAIT_SECONDS : WAIT_SECONDS}${revealSuffix}${pausesSuffix}${productionSuffix}\n`,
     );
+  }
   return sendText(
     c,
     `${[`changes ${last.ms}${pausesSuffix}`, ...newChanges.map(changeLine), ...WHAT_TO_DO].join("\n")}\n`,
