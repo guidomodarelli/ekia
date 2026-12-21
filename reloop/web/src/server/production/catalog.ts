@@ -18,9 +18,9 @@ const sources = {
   story: STORIES_PREFIX,
   piece: "studio/pieces/",
   scale: SCALE_BOARDS,
-  video: "m/",
+  video: "v/",
 };
-const extraPrefixes = ["pauses/", "outcomes/", PUBLICATIONS, "v/"];
+const extraPrefixes = ["pauses/", "outcomes/", PUBLICATIONS, "m/"];
 type Index = Record<string, { stamp: string; asset: Asset | null }>;
 type Listed = Awaited<ReturnType<typeof listObjects>>[number];
 
@@ -69,16 +69,27 @@ export async function catalogOf(env: Bindings): Promise<Catalog> {
   const next: Index = {};
   const changed: { key: string; source: Listed; stamp: string }[] = [];
   for (const { kind, prefix, entries } of groups) {
-    for (const source of entries) {
-      if (!source.key.endsWith(".json")) continue;
-      const id = source.key.slice(prefix.length, -5);
+    for (const entry of entries) {
+      const video = kind === "video";
+      if (video) {
+        if (
+          !entry.size ||
+          entry.customMetadata?.hidden === "1" ||
+          /^image\//i.test(entry.httpMetadata?.contentType ?? "")
+        )
+          continue;
+      } else if (!entry.key.endsWith(".json")) continue;
+      const id = entry.key.slice(prefix.length, video ? undefined : -5);
       const key = kind + ":" + id;
       if (!isResource(key)) continue;
-      const media = extraObjects.get("v/" + id);
-      if (kind === "video" && (!media?.size || media.customMetadata?.hidden === "1")) continue;
+      // The library predates metadata documents. Use the media as a fallback until its first metadata edit.
+      const metadata = video ? extraObjects.get("m/" + id + ".json") : undefined;
+      const source = metadata ?? entry;
       const dependencies = [publicationKey(key)];
-      if (kind === "video") dependencies.push("pauses/" + id + ".json", "outcomes/" + id + ".json");
-      const stamp = [source.etag, ...dependencies.map((path) => extraObjects.get(path)?.etag ?? "")].join("|");
+      if (video) dependencies.push("pauses/" + id + ".json", "outcomes/" + id + ".json");
+      // Re-uploading the same bytes with another title does not change the content ETag.
+      const version = video && !metadata ? source.version : source.etag;
+      const stamp = [version, ...dependencies.map((path) => extraObjects.get(path)?.etag ?? "")].join("|");
       const saved = cached[key];
       if (saved?.stamp === stamp) next[key] = saved;
       else changed.push({ key, source, stamp });

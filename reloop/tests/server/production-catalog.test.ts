@@ -104,3 +104,21 @@ it("reports only unresolved feedback, reviewable pauses and the latest observati
   );
   expect(await asset(key)).toMatchObject({ pauses: 0, result: { revision: 2, values: { inquiries: 5 } } });
 });
+
+it("keeps older videos without metadata in the catalog and refreshes the title as metadata arrives", async () => {
+  const id = "aecc123412";
+  const key = "video:" + id;
+  const file = "v/" + id;
+  await server.bucket.put(file, "clip", { customMetadata: { title: "Primera toma" } });
+  await server.bucket.put("v/aecc123413", "image", { httpMetadata: { contentType: "image/png" } });
+  await server.bucket.put("v/aecc123414", "slide", { customMetadata: { hidden: "1" } });
+  const [, first] = await catalog();
+  expect(first.assets.find((item) => item.key === key)).toMatchObject({ title: "Primera toma", stage: "edit" });
+  expect(first.assets.some((item) => ["video:aecc123413", "video:aecc123414"].includes(item.key))).toBe(false);
+  await server.bucket.put(file, "clip", { customMetadata: { title: "Segunda toma" } });
+  expect(await asset(key)).toMatchObject({ title: "Segunda toma" });
+  await server.bucket.put("m/" + id + ".json", JSON.stringify({ vid: id, title: "Edición", status: "approved" }));
+  expect(await asset(key)).toMatchObject({ title: "Edición", stage: "approved" });
+  await server.bucket.delete(file);
+  expect(await asset(key)).toBeUndefined();
+});
