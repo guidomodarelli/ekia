@@ -1,8 +1,9 @@
 /** Resolve live references before recording a result. A syntactically valid id alone is not a delivery. */
+import type { RecordingSources } from "../../comun/production/jobs.ts";
 import type { Bindings } from "../env.ts";
 import { fail } from "../http.ts";
 import { readIdeas } from "../storage/ideas.ts";
-import { PRE_SCRIPTS } from "../storage/preproduction.ts";
+import { PRE_SCRIPTS, type Script } from "../storage/preproduction.ts";
 import { SCALE_BOARDS } from "../storage/render-queue.ts";
 import { readSeries } from "../storage/series.ts";
 import { readStory } from "../storage/stories.ts";
@@ -30,7 +31,9 @@ export async function availableResources(env: Bindings, refs: string[]) {
         return !!(await env.VIDEOS.head(SCALE_BOARDS + id + ".json"));
       case "video": {
         const video = await getMeta(env, id);
-        return !!video && !video.trashedAt && !!(await env.VIDEOS.head("v/" + id))?.size;
+        if (!video || video.trashedAt) return false;
+        const media = await env.VIDEOS.head("v/" + id);
+        return !!media?.size && media.customMetadata?.hidden !== "1";
       }
       default:
         return false;
@@ -48,4 +51,24 @@ export async function availableResources(env: Bindings, refs: string[]) {
 export async function checkResources(env: Bindings, refs: string[]) {
   if ((await availableResources(env, refs)).length !== refs.length)
     fail(422, "No encontré una de las piezas. Revisá si sigue en Reloop.");
+}
+
+/** Only pass the selected recordings. Removing an attachment also removes it from the editorial directions. */
+export async function recordingSources(env: Bindings, refs: string[]) {
+  const selected = new Set(refs);
+  const sources: RecordingSources[] = [];
+  for (const script of selected) {
+    if (!script.startsWith("script:")) continue;
+    const source = await (await env.VIDEOS.get(PRE_SCRIPTS + script.slice(7) + ".json"))?.json<Script>();
+    const progress = source?.recording;
+    if (!progress) continue;
+    const takes = progress.videoIds.map((id) => "video:" + id).filter((key) => selected.has(key));
+    const supports: Record<string, string> = {};
+    for (const [block, id] of Object.entries(progress.supportVideos ?? {})) {
+      const key = "video:" + id;
+      if (selected.has(key)) supports[block] = key;
+    }
+    if (takes.length || Object.keys(supports).length) sources.push({ script, takes, supports });
+  }
+  return sources;
 }

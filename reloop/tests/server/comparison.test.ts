@@ -2,6 +2,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addVideo, startTestServer, type TestServer } from "./server-harness.ts";
 
+const revisionError =
+  "ERROR: El pedido no respetó la revisión elegida. POR QUÉ: Editar más tarde no debe cambiar lo que va a recibir el asistente. CÓMO: Revisá comparisonRevision en production/jobs.ts y production/resources.ts.";
+
 let server: TestServer;
 beforeAll(async () => {
   server = await startTestServer({ LOCAL_MODE: "1", OWNER_NAME: "Ari" });
@@ -315,5 +318,43 @@ describe("comparison of library edits", () => {
         .filter((key) => key.includes(saved.alternativeId) || key.includes(unrelated.baseId)),
       "ERROR: Quedaron decisiones huérfanas. POR QUÉ: se eliminó su fuente. CÓMO: borrá el historial de ambos lados al vaciar la papelera.",
     ).toStrictEqual([`comparisons/${unrelated.baseId}/${unrelated.alternativeId}.json`]);
+  });
+});
+
+it("binds the queued job to the reviewed revision even after another decision", async () => {
+  const { save, baseId, alternativeId } = await decision();
+  await save();
+  const path = "/api/production/jobs/a123abcd1234ef01";
+  const job = {
+    projectId: "video:" + baseId,
+    kind: "compare",
+    mode: "manual",
+    resources: ["video:" + baseId, "video:" + alternativeId],
+    request: "Cuidá el final",
+    comparisonRevision: 1,
+  };
+  expect((await server.json("PUT", path, { json: { ...job, comparisonRevision: 2 } }))[0], `${revisionError}`).toBe(
+    404,
+  );
+  expect((await server.json("PUT", path, { json: job }))[0], `${revisionError}`).toBe(200);
+  expect((await save({ revision: 1, choices: { mix: "base" } }))[0], `${revisionError}`).toBe(200);
+  expect((await server.json("PUT", path, { json: { ...job, comparisonRevision: 2 } }))[0], `${revisionError}`).toBe(
+    409,
+  );
+  const [, claimed] = await server.json("POST", path + "/claim", { json: { agent: "codex" } });
+  expect(claimed, `${revisionError}`).toMatchObject({
+    job: {
+      comparisonRevision: 1,
+      request: "Cuidá el final",
+      context: {
+        comparison: {
+          baseId,
+          alternativeId,
+          revision: 1,
+          mode: "layers",
+          segments: [{ start: 1.25, end: 5, mix: "alternative" }],
+        },
+      },
+    },
   });
 });

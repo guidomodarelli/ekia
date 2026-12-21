@@ -12,6 +12,8 @@ import { isResource } from "./workspace.ts";
 
 const INDEX = "index/production-v1.json";
 const BATCH_SIZE = 5;
+// Linked support shots were absent from the original script summaries, even when the source ETag was current.
+const SCRIPT_PROJECTION = "script-v2";
 const sources = {
   script: PRE_SCRIPTS,
   series: SERIES_PREFIX,
@@ -89,7 +91,11 @@ export async function catalogOf(env: Bindings): Promise<Catalog> {
       if (video) dependencies.push("pauses/" + id + ".json", "outcomes/" + id + ".json");
       // Re-uploading the same bytes with another title does not change the content ETag.
       const version = video && !metadata ? source.version : source.etag;
-      const stamp = [version, ...dependencies.map((path) => extraObjects.get(path)?.etag ?? "")].join("|");
+      const stamp = [
+        ...(kind === "script" ? [SCRIPT_PROJECTION] : []),
+        version,
+        ...dependencies.map((path) => extraObjects.get(path)?.etag ?? ""),
+      ].join("|");
       const saved = cached[key];
       if (saved?.stamp === stamp) next[key] = saved;
       else changed.push({ key, source, stamp });

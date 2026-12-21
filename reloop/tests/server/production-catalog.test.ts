@@ -2,6 +2,20 @@
 /** Contract for the summaries used by Today, Projects and Learnings. */
 import { beforeAll, afterAll, it, expect } from "vitest";
 import { addVideo, startTestServer, type TestServer } from "./server-harness.ts";
+
+const scriptError =
+  "ERROR: El resumen del guion no coincide con su idea o su última edición. POR QUÉ: La lista debe mostrar el título vigente sin exponer el diálogo. CÓMO: Revisá la lectura de guiones en production/asset-readers.ts y la caché de catalog.ts.";
+const publicationError =
+  "ERROR: La publicación no respetó el estado o la revisión de la pieza. POR QUÉ: Aprobar, publicar y deshacer son decisiones distintas. CÓMO: Revisá las revisiones de production/publications.ts.";
+const visibilityError =
+  "ERROR: Se listó un video oculto o descartado. POR QUÉ: La biblioteca solo debe ofrecer material disponible. CÓMO: Revisá los filtros en production/catalog.ts y asset-readers.ts.";
+const outcomeError =
+  "ERROR: El catálogo mezcló mediciones y pendientes o perdió un cero. POR QUÉ: La comparación depende de resultados vigentes y de la privacidad de las notas. CÓMO: Revisá las observaciones y pausas en production/asset-readers.ts.";
+const legacyError =
+  "ERROR: El catálogo antiguo no siguió los cambios de la biblioteca. POR QUÉ: También los videos sin ficha deben mostrar el título y estado actuales. CÓMO: Revisá la versión y los metadatos de v/ en production/catalog.ts.";
+const supportError =
+  "ERROR: Las tomas y los apoyos no se entregaron por separado. POR QUÉ: Un plano de apoyo no debe sustituir la voz de la grabación. CÓMO: Revisá el vínculo con la sesión en production/resources.ts.";
+
 let server: TestServer;
 beforeAll(async () => {
   server = await startTestServer();
@@ -25,10 +39,10 @@ it("links a script to the actual idea and refreshes a title without sending the 
     idea_id: idea.id,
   };
   const path = "/api/preproduction/scripts/" + scriptId;
-  expect((await server.json("PUT", path, { json: script }))[0]).toBe(200);
+  expect((await server.json("PUT", path, { json: script }))[0], `${scriptError}`).toBe(200);
   const [status, first] = await catalog();
-  expect(status).toBe(200);
-  expect(first.assets).toContainEqual(
+  expect(status, `${scriptError}`).toBe(200);
+  expect(first.assets, `${scriptError}`).toContainEqual(
     expect.objectContaining({
       key: "script:" + scriptId,
       title: "Un tema",
@@ -36,29 +50,43 @@ it("links a script to the actual idea and refreshes a title without sending the 
       stage: "record",
     }),
   );
-  expect(JSON.stringify(first)).not.toContain("El diálogo de la pieza");
-  expect((await server.json("PUT", path, { json: { ...script, titulo: "Un cambio" } }))[0]).toBe(200);
-  expect(await asset("script:" + scriptId)).toMatchObject({ title: "Un cambio" });
+  expect(JSON.stringify(first), `${scriptError}`).not.toContain("El diálogo de la pieza");
+  expect((await server.json("PUT", path, { json: { ...script, titulo: "Un cambio" } }))[0], `${scriptError}`).toBe(200);
+  expect(await asset("script:" + scriptId), `${scriptError}`).toMatchObject({ title: "Un cambio" });
 });
 it("keeps approval separate from a reversible manual publication and ignores discarded and hidden assets", async () => {
   const vid = await addVideo(server, { status: "approved" });
   const key = "video:" + vid;
   const url = "/api/production/publications/" + key;
-  expect(await asset(key)).toMatchObject({ stage: "approved" });
+  expect(await asset(key), `${publicationError}`).toMatchObject({ stage: "approved" });
   const published = { published: true, revision: 0 };
-  expect((await server.json("PUT", url, { json: published }))[1]).toMatchObject({ published: true, revision: 1 });
-  expect(await asset(key)).toMatchObject({ stage: "published", publication: { revision: 1, published: true } });
-  expect((await server.json("PUT", url, { json: { published: false, revision: 0 } }))[0]).toBe(409);
-  expect((await server.json("PUT", url, { json: { published: false, revision: 1 } }))[0]).toBe(200);
-  expect(await asset(key)).toMatchObject({ stage: "approved", publication: { revision: 2, published: false } });
+  expect((await server.json("PUT", url, { json: published }))[1], `${publicationError}`).toMatchObject({
+    published: true,
+    revision: 1,
+  });
+  expect(await asset(key), `${publicationError}`).toMatchObject({
+    stage: "published",
+    publication: { revision: 1, published: true },
+  });
+  expect((await server.json("PUT", url, { json: { published: false, revision: 0 } }))[0], `${publicationError}`).toBe(
+    409,
+  );
+  expect((await server.json("PUT", url, { json: { published: false, revision: 1 } }))[0], `${publicationError}`).toBe(
+    200,
+  );
+  expect(await asset(key), `${publicationError}`).toMatchObject({
+    stage: "approved",
+    publication: { revision: 2, published: false },
+  });
   const hidden = await addVideo(server);
   await server.bucket.put("v/" + hidden, "hidden", { customMetadata: { hidden: "1" } });
   const deleted = await addVideo(server, { trashedAt: "2026-12-20T01:01:01Z" });
-  expect(await asset("video:" + hidden)).toBeUndefined();
-  expect(await asset("video:" + deleted)).toBeUndefined();
-  expect((await server.json("PUT", "/api/production/publications/idea:0123456789ab", { json: published }))[0]).toBe(
-    400,
-  );
+  expect(await asset("video:" + hidden), `${visibilityError}`).toBeUndefined();
+  expect(await asset("video:" + deleted), `${visibilityError}`).toBeUndefined();
+  expect(
+    (await server.json("PUT", "/api/production/publications/idea:0123456789ab", { json: published }))[0],
+    `${publicationError}`,
+  ).toBe(400);
 });
 it("reports only unresolved feedback, reviewable pauses and the latest observations, keeping zero inquiries", async () => {
   const vid = await addVideo(server, {
@@ -79,8 +107,11 @@ it("reports only unresolved feedback, reviewable pauses and the latest observati
   const url = "/api/outcomes/" + vid;
   expect(
     (await server.json("PUT", url, { json: { revision: 0, values: { ...measurement, inquiries: 0.5 } } }))[0],
+    `${outcomeError}`,
   ).toBe(400);
-  expect((await server.json("PUT", url, { json: { revision: 0, values: measurement } }))[0]).toBe(200);
+  expect((await server.json("PUT", url, { json: { revision: 0, values: measurement } }))[0], `${outcomeError}`).toBe(
+    200,
+  );
   const raw = "original.mov";
   const source = {
     raw,
@@ -93,16 +124,24 @@ it("reports only unresolved feedback, reviewable pauses and the latest observati
   };
   await server.bucket.put("pauses/" + vid + ".json", JSON.stringify({ person: "ana", sources: [source] }));
   const item = await asset(key);
-  expect(item).toMatchObject({ comments: 1, pauses: 1, result: { revision: 1, values: { inquiries: 0 } } });
-  expect(JSON.stringify(item)).not.toMatch(/confidencial|retentionBySecond|Ya está/);
+  expect(item, `${outcomeError}`).toMatchObject({
+    comments: 1,
+    pauses: 1,
+    result: { revision: 1, values: { inquiries: 0 } },
+  });
+  expect(JSON.stringify(item), `${outcomeError}`).not.toMatch(/confidencial|retentionBySecond|Ya está/);
   await server.bucket.put(
     "pauses/" + vid + ".json",
     JSON.stringify({ person: "ana", sources: [{ ...source, marks: [{ id: "p1", author: "ana", decision: "ok" }] }] }),
   );
-  expect((await server.json("PUT", url, { json: { revision: 1, values: { ...measurement, inquiries: 5 } } }))[0]).toBe(
-    200,
-  );
-  expect(await asset(key)).toMatchObject({ pauses: 0, result: { revision: 2, values: { inquiries: 5 } } });
+  expect(
+    (await server.json("PUT", url, { json: { revision: 1, values: { ...measurement, inquiries: 5 } } }))[0],
+    `${outcomeError}`,
+  ).toBe(200);
+  expect(await asset(key), `${outcomeError}`).toMatchObject({
+    pauses: 0,
+    result: { revision: 2, values: { inquiries: 5 } },
+  });
 });
 
 it("keeps older videos without metadata in the catalog and refreshes the title as metadata arrives", async () => {
@@ -113,12 +152,90 @@ it("keeps older videos without metadata in the catalog and refreshes the title a
   await server.bucket.put("v/aecc123413", "image", { httpMetadata: { contentType: "image/png" } });
   await server.bucket.put("v/aecc123414", "slide", { customMetadata: { hidden: "1" } });
   const [, first] = await catalog();
-  expect(first.assets.find((item) => item.key === key)).toMatchObject({ title: "Primera toma", stage: "edit" });
-  expect(first.assets.some((item) => ["video:aecc123413", "video:aecc123414"].includes(item.key))).toBe(false);
+  expect(
+    first.assets.find((item) => item.key === key),
+    `${legacyError}`,
+  ).toMatchObject({ title: "Primera toma", stage: "edit" });
+  expect(
+    first.assets.some((item) => ["video:aecc123413", "video:aecc123414"].includes(item.key)),
+    `${legacyError}`,
+  ).toBe(false);
   await server.bucket.put(file, "clip", { customMetadata: { title: "Segunda toma" } });
-  expect(await asset(key)).toMatchObject({ title: "Segunda toma" });
+  expect(await asset(key), `${legacyError}`).toMatchObject({ title: "Segunda toma" });
   await server.bucket.put("m/" + id + ".json", JSON.stringify({ vid: id, title: "Edición", status: "approved" }));
-  expect(await asset(key)).toMatchObject({ title: "Edición", stage: "approved" });
+  expect(await asset(key), `${legacyError}`).toMatchObject({ title: "Edición", stage: "approved" });
   await server.bucket.delete(file);
-  expect(await asset(key)).toBeUndefined();
+  expect(await asset(key), `${legacyError}`).toBeUndefined();
+});
+
+it("keeps supporting shots separate from speech in the catalog and the request", async () => {
+  const scriptId = "20261221-102030";
+  const path = "/api/preproduction/scripts/" + scriptId;
+  const support = await addVideo(server);
+  const take = await addVideo(server);
+  const script = {
+    titulo: "La muestra",
+    ganchos: [{ dice: "La apertura" }],
+    partes: [
+      {
+        texto: "Mirá acá",
+        pantalla: "Búsqueda por fecha",
+        formato: "iphone",
+        tomas: [{ plano: "pantalla", accion: "Tocá la lupa" }],
+      },
+    ],
+    cierre: "Listo",
+  };
+  expect((await server.json("PUT", path, { json: script }))[0], `${supportError}`).toBe(200);
+  const recording = "/api/recording/" + scriptId;
+  const [, initial] = await server.json("GET", recording);
+  const [status, withSupport] = await server.json("POST", recording, {
+    json: { version: initial.version, action: "support-video", supportId: "body-1", videoId: support },
+  });
+  expect(status, `${supportError}`).toBe(200);
+  expect(
+    (
+      await server.json("POST", recording, {
+        json: { version: withSupport.version, action: "video", videoId: take, linked: true },
+      })
+    )[0],
+    `${supportError}`,
+  ).toBe(200);
+  const key = "script:" + scriptId;
+  // A pre-upgrade index has the current ETag, but lacks the linked supporting shots.
+  const stored = await server.bucket.get("preproduction/scripts/" + scriptId + ".json");
+  const legacy = {
+    [key]: {
+      stamp: stored!.etag + "|",
+      asset: {
+        key,
+        kind: "script",
+        title: script.titulo,
+        parents: [],
+        stage: "record",
+        updatedAt: "2026-12-10T00:00:00.000Z",
+        takes: ["video:" + take],
+      },
+    },
+  };
+  await server.bucket.put("index/production-v1.json", JSON.stringify(legacy));
+  expect(
+    await asset(key),
+    "ERROR: Falta el plano de apoyo. POR QUÉ: Un índice anterior no debe ocultarlo. CÓMO: revisá la versión del resumen en catalog.ts.",
+  ).toMatchObject({ takes: ["video:" + take], supports: ["video:" + support] });
+  const url = "/api/production/jobs/abcdf12412345aac";
+  const job = {
+    projectId: key,
+    resources: [key, "video:" + take, "video:" + support],
+    request: "Editá el video",
+    kind: "edit",
+    mode: "manual",
+  };
+  expect((await server.json("PUT", url, { json: job }))[0], `${supportError}`).toBe(200);
+  const [, claimed] = await server.json("POST", url + "/claim", { json: { agent: "codex" } });
+  expect(claimed, `${supportError}`).toMatchObject({
+    job: {
+      context: { recordings: [{ script: key, takes: ["video:" + take], supports: { "body-1": "video:" + support } }] },
+    },
+  });
 });

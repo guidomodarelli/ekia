@@ -1,5 +1,6 @@
 /** Public progress and handoff contracts. The lease belongs only to the claiming worker. */
 import type { taskNames, jobStateNames } from "./constants/jobs.ts";
+import type { ComparisonManifest } from "../comparison.ts";
 import type { Brief } from "./workspace.ts";
 
 export type JobKind = keyof typeof taskNames;
@@ -17,6 +18,7 @@ export interface JobRequest {
   request: string;
   kind: JobKind;
   resources: string[];
+  comparisonRevision?: number;
   mode: "auto" | "manual";
 }
 export interface JobSummary extends Omit<JobRequest, "request"> {
@@ -28,12 +30,14 @@ export interface JobSummary extends Omit<JobRequest, "request"> {
   title: string;
   outputs: string[];
   attempt: number;
+  expected?: number;
 }
+export type RecordingSources = { script: string; takes: string[]; supports: Record<string, string> };
 export interface Job extends JobSummary {
   request: string;
   message: string;
   messages: { author: "assistant" | "person"; text: string; at: string }[];
-  context: { brief: Brief; preferences: string[] };
+  context: { brief: Brief; preferences: string[]; recordings?: RecordingSources[]; comparison?: ComparisonManifest };
 }
 export function canResume(state: JobState) {
   return state === "failed" || state === "cancelled" || state === "interrupted";
