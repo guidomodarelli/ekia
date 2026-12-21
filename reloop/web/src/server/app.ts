@@ -21,6 +21,7 @@ import { pageRoutes } from "./routes/pages.ts";
 import { pausesRoutes } from "./routes/pauses.ts";
 import { preproductionRoutes } from "./routes/preproduction.ts";
 import { productionRoutes } from "./routes/production.ts";
+import { recordingRoutes } from "./routes/recording.ts";
 import { reviewRoutes } from "./routes/review.ts";
 import { scaleRoutes } from "./routes/scale.ts";
 import { seriesRoutes } from "./routes/series.ts";
@@ -37,6 +38,7 @@ const api = new Hono<ReloopEnv>()
   .route("/", skillsRoutes)
   .route("/", preproductionRoutes)
   .route("/", productionRoutes)
+  .route("/", recordingRoutes)
   .route("/", ideasRoutes)
   .route("/", seriesRoutes)
   .route("/", storiesRoutes)

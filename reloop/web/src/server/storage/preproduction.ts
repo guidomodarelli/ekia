@@ -5,6 +5,14 @@
 import { isPlainObject } from "../http.ts";
 import { MAX_HOOK_NUMBER } from "./recording-limits.ts";
 import { recordingPlanOf, type RecordingPlan, type RecordingPlanEdit } from "./recording-plan.ts";
+import {
+  carryRecording,
+  recordingBlocks,
+  recordingSummary,
+  type RecordingProgress,
+  type RecordingSummary,
+} from "./recording-session.ts";
+import { reviewTermsOf, type ReviewTerm } from "./recording-review.ts";
 import { resourcesOf, type ResourcesEdit, type ShareResources } from "./script-resources.ts";
 import { SCRIPT_INTENTS, SCRIPT_REQUEST_TYPES, SCRIPT_SHAPES } from "./script-intent.ts";
 import {
@@ -68,6 +76,9 @@ export interface ScriptRequest {
 /** A script (`preproduction/scripts/<id>.json`). Instants in seconds since 1970. */
 export interface Script {
   id: string;
+  recording?: RecordingProgress;
+  /** Locations of words the kit flagged for this audience, without the dictionary or profile. */
+  reviewTerms?: ReviewTerm[];
   titulo: string;
   ganchos: Hook[];
   elegido: number;
@@ -150,6 +161,7 @@ export interface PaceRecord {
 /** A row of the scripts list. */
 export interface ScriptSummary {
   id: string;
+  recording?: RecordingSummary;
   titulo: string;
   estilo: string;
   intencion: string;
@@ -197,7 +209,7 @@ const cut = (text: unknown, max: number) => String(text ?? "").slice(0, max);
 const nowSeconds = () => Date.now() / 1000;
 /** A save moves `editado` forward at least this much (seconds), so two in the same millisecond still tell which one is older. */
 const MIN_EDITED_STEP = 0.01;
-const nextEdited = (previous: number | undefined) => Math.max(nowSeconds(), (previous ?? 0) + MIN_EDITED_STEP);
+export const nextEdited = (previous: number | undefined) => Math.max(nowSeconds(), (previous ?? 0) + MIN_EDITED_STEP);
 
 /**
  * A field that takes one value of a list: absent keeps `previous`, `null` and "" leave it empty, anything else must be
@@ -398,8 +410,10 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
   });
   const chosenHookIndex = sentHooks.findIndex((hook) => hook === chosen);
   const style = isPlainObject(sent.estilo) ? sent.estilo : {};
-  return {
+  const reviewTerms = reviewTermsOf(sent.reviewTerms);
+  return carryRecording(existing, {
     id,
+    ...(reviewTerms.length ? { reviewTerms } : {}),
     titulo: preClean(sent.titulo).slice(0, 80) || "Guion nuevo",
     ganchos: hooks,
     elegido: chosenHookIndex < 0 ? suggestedIndex : chosenHookIndex,
@@ -431,11 +445,13 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
     estado: sent.estado === "grabado" ? "grabado" : existing?.estado || "por grabar",
     creado: existing?.creado || nowSeconds(),
     editado: nextEdited(existing?.editado),
-  };
+  });
 }
 
 /** What the page changes: the chosen hook, the texts, the extra hooks and the status. */
-export function editScript(script: Script, edit: Record<string, unknown>): Script {
+export function editScript(previous: Script, edit: Record<string, unknown>): Script {
+  // Keep the words and status before this edit so session marks can follow them.
+  const script = previous.recording || previous.reviewTerms ? structuredClone(previous) : previous;
   const chosen = edit.elegido;
   if (Number.isInteger(chosen) && (chosen as number) >= 0 && (chosen as number) < script.ganchos.length)
     script.elegido = chosen as number;
@@ -459,7 +475,17 @@ export function editScript(script: Script, edit: Record<string, unknown>): Scrip
   if (edit.estado === "por grabar" || edit.estado === "grabado") script.estado = edit.estado;
   if (typeof edit.titulo === "string" && edit.titulo.trim()) script.titulo = preClean(edit.titulo).slice(0, 80);
   script.editado = nextEdited(script.editado);
-  return script;
+  // Positions from the kit are valid only for the original spoken sequence.
+  if (previous.reviewTerms) {
+    const before = recordingBlocks(previous);
+    const after = recordingBlocks(script);
+    if (
+      before.length !== after.length ||
+      before.some((block, index) => block.id !== after[index]?.id || block.text !== after[index]?.text)
+    )
+      delete script.reviewTerms;
+  }
+  return carryRecording(previous, script);
 }
 
 /** A style copied from a video, checked. */
@@ -496,8 +522,10 @@ export function newStyle(body: unknown, id: string, existing: Style | null): Sty
 /** A row of the scripts list: the chosen hook, the lines and the closing count as words. */
 export function scriptSummary(script: Script): ScriptSummary {
   const chosenHook = script.ganchos?.[script.elegido || 0];
+  const recording = recordingSummary(script);
   return {
     id: script.id,
+    ...(recording ? { recording } : {}),
     titulo: script.titulo,
     estilo: script.estilo?.nombre || "",
     intencion: script.intencion || "",

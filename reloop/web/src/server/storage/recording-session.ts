@@ -1,0 +1,266 @@
+/**
+ * Derives the spoken blocks and supporting material from the same script on both devices.
+ * @module recording-session
+ */
+import type { Script, Shot } from "./preproduction.ts";
+import { EMPTY_RECORDING_PLAN } from "./recording-plan.ts";
+import { fail } from "../http.ts";
+import { isVideoId } from "./video-meta.ts";
+import { reviewForViewer } from "./recording-review.ts";
+
+export interface RecordingBlock {
+  id: string;
+  label: string;
+  text: string;
+  shots: Shot[];
+}
+
+export interface RecordingSupport {
+  id: string;
+  text: string;
+}
+
+/** Owner actions only. The server chooses the next block and computes totals. */
+export type RecordingCommand =
+  | { action: "complete" | "repeat" | "select"; blockId: string }
+  | { action: "video"; videoId: string; linked: boolean }
+  | { action: "support-video"; supportId: string; videoId: string | null }
+  | { action: "support"; supportId: string; ready: boolean };
+
+export interface RecordingProgress {
+  currentBlock: string | null;
+  completedBlocks: string[];
+  retakes: Record<string, number>;
+  readySupports: string[];
+  supportVideos?: Record<string, string>;
+  videoIds: string[];
+  updatedAt: string;
+}
+
+export interface RecordingSummary {
+  currentBlock: string | null;
+  completed: number;
+  total: number;
+  pendingSupports: number;
+  supportVideoIds?: string[];
+  videoIds: string[];
+  updatedAt: string;
+}
+
+/**
+ * Builds one recording sequence. Legacy alternatives are candidates for G1, never extra takes.
+ * @param script - The active script with its selected hook and closing.
+ * @returns Each opening in full, followed by the shared lines and the selected closing once.
+ */
+export function recordingBlocks(script: Script): RecordingBlock[] {
+  const chosen = script.ganchos[script.elegido] ?? script.ganchos[0]!;
+  const openings = [chosen, ...(script.variantes ?? [])];
+  const blocks = openings.map((hook, index) => ({
+    id: `hook-${index + 1}`,
+    label: `Apertura ${index + 1}`,
+    text: hook.dice,
+    shots: hook.tomas ?? [],
+  }));
+  script.partes.forEach((part, index) => {
+    blocks.push({ id: `body-${index + 1}`, label: `Cuerpo · ${index + 1}`, text: part.texto, shots: part.tomas ?? [] });
+  });
+  if (script.cierre)
+    blocks.push({ id: "closing", label: "Cierre", text: script.cierre, shots: script.cierre_tomas ?? [] });
+  return blocks;
+}
+
+/** Keeps preparations distinct from what is shown with a specific line. */
+function recordingSupports(script: Script): RecordingSupport[] {
+  const supports = (script.para_grabar?.preparar ?? []).map((text, index) => ({ id: `prepare-${index + 1}`, text }));
+  script.partes.forEach((part, index) => {
+    if (part.pantalla) supports.push({ id: `body-${index + 1}`, text: part.pantalla });
+  });
+  return supports;
+}
+
+/** Older scripts have only a manual recorded flag. Honor it before their first session action. */
+function progressOf(script: Script) {
+  const blocks = recordingBlocks(script);
+  const finished = script.estado === "grabado";
+  return {
+    blocks,
+    currentBlock: script.recording ? script.recording.currentBlock : finished ? null : blocks[0]!.id,
+    completedBlocks: script.recording?.completedBlocks ?? (finished ? blocks.map((block) => block.id) : []),
+    retakes: script.recording?.retakes ?? {},
+    readySupports: script.recording?.readySupports ?? [],
+    supportVideos: script.recording?.supportVideos ?? {},
+    videoIds: script.recording?.videoIds ?? [],
+    updatedAt: script.recording?.updatedAt ?? null,
+    supports: recordingSupports(script),
+  };
+}
+
+/**
+ * Opens the last confirmed block, or the first spoken block before the first save.
+ * @param script - The stored script.
+ * @returns The data needed to direct one block and browse the sequence.
+ */
+export function recordingView(script: Script) {
+  const progress = progressOf(script);
+  return {
+    ...progress,
+    id: script.id,
+    title: script.titulo,
+    version: script.editado,
+    state: script.estado,
+    wordsPerSecond: script.ritmo,
+    review: reviewForViewer(script, progress.blocks),
+    plan: script.para_grabar ?? EMPTY_RECORDING_PLAN,
+    files: script.recursos?.archivos ?? [],
+    missingInformation: script.falta ?? "",
+    promisedResource: script.pedido?.tipo === "comenta" ? script.pedido.que : "",
+  };
+}
+
+/** Summarizes a recording for the project and the queue without reading any media. */
+export function recordingSummary(script: Script): RecordingSummary | undefined {
+  const progress = script.recording;
+  if (!progress) return undefined;
+  const supportVideoIds = [...new Set(Object.values(progress.supportVideos ?? {}))];
+  return {
+    currentBlock: progress.currentBlock,
+    completed: progress.completedBlocks.length,
+    total: recordingBlocks(script).length,
+    pendingSupports: recordingSupports(script).length - progress.readySupports.length,
+    ...(supportVideoIds.length ? { supportVideoIds } : {}),
+    videoIds: progress.videoIds,
+    updatedAt: progress.updatedAt,
+  };
+}
+
+/**
+ * Applies one versioned command in the same conditional write as the script status.
+ * @param script - The latest document read by changeScript.
+ * @param sent - The untrusted action and the version displayed by the client.
+ * @returns The changed script, still to be committed.
+ * @throws 409 when another writer got there first, 400 for an invalid block or action.
+ */
+export function applyRecordingCommand(script: Script, sent: Record<string, unknown>): Script {
+  if (typeof sent.version !== "number") fail(400, "Falta la versión del guion. Volvé a abrirlo.");
+  if (sent.version !== script.editado)
+    fail(409, "El guion o la grabación cambió en otro dispositivo. Actualizá para continuar.");
+  const view = progressOf(script);
+  const progress: RecordingProgress = {
+    currentBlock: view.currentBlock,
+    completedBlocks: view.completedBlocks,
+    retakes: view.retakes,
+    readySupports: view.readySupports,
+    supportVideos: view.supportVideos,
+    videoIds: view.videoIds,
+    updatedAt: new Date().toISOString(),
+  };
+  const { action, blockId, supportId } = sent;
+  if (action === "video") {
+    if (!isVideoId(sent.videoId) || typeof sent.linked !== "boolean")
+      fail(400, "Elegí un video de la biblioteca para vincular o quitar.");
+    const videos = new Set(progress.videoIds);
+    if (sent.linked) videos.add(sent.videoId);
+    else videos.delete(sent.videoId);
+    progress.videoIds = [...videos];
+  } else if (action === "support" || action === "support-video") {
+    if (typeof supportId !== "string" || !view.supports.some((item) => item.id === supportId))
+      fail(400, "Elegí un apoyo de este guion.");
+    const isReady = action === "support" ? sent.ready : sent.videoId !== null;
+    if (typeof isReady !== "boolean") fail(400, "Elegí un apoyo de este guion y marcá si está listo.");
+    if (action === "support-video") {
+      const links = { ...view.supportVideos };
+      if (sent.videoId === null) delete links[supportId];
+      else if (isVideoId(sent.videoId)) links[supportId] = sent.videoId;
+      else fail(400, "Elegí un video de la biblioteca para ese apoyo.");
+      progress.supportVideos = links;
+    }
+    const ready = new Set(progress.readySupports);
+    if (isReady) ready.add(supportId);
+    else ready.delete(supportId);
+    progress.readySupports = [...ready];
+  } else {
+    const index = view.blocks.findIndex((block) => block.id === blockId);
+    if (typeof blockId !== "string" || index < 0) fail(400, "Elegí un bloque de este guion.");
+    if (action === "select" && !progress.completedBlocks.includes(blockId)) {
+      progress.currentBlock = blockId;
+    } else if (action === "repeat") {
+      progress.retakes = { ...progress.retakes, [blockId]: (progress.retakes[blockId] ?? 0) + 1 };
+      progress.completedBlocks = progress.completedBlocks.filter((id) => id !== blockId);
+      progress.currentBlock = blockId;
+      script.estado = "por grabar";
+    } else if (action === "complete" && progress.currentBlock === blockId) {
+      const completed = new Set([...progress.completedBlocks, blockId]);
+      progress.completedBlocks = [...completed];
+      const remaining = [...view.blocks.slice(index + 1), ...view.blocks.slice(0, index)];
+      progress.currentBlock = remaining.find((block) => !completed.has(block.id))?.id ?? null;
+      script.estado = progress.currentBlock ? "por grabar" : "grabado";
+    } else {
+      fail(400, "Esa acción no corresponde al bloque que estás grabando.");
+    }
+  }
+  script.recording = progress;
+  return script;
+}
+
+/** Match identical occurrences in order, including repeated lines in one script. */
+function followItems(previous: RecordingSupport[], current: RecordingSupport[]): Map<string, string> {
+  const keyOf = (item: RecordingSupport) => `${item.id.split("-")[0]}:${item.text.replace(/<\/?em>/g, "")}`;
+  const waiting = new Map<string, string[]>();
+  for (let i = current.length - 1; i >= 0; i--) {
+    const item = current[i]!;
+    const key = keyOf(item);
+    const ids = waiting.get(key) ?? [];
+    ids.push(item.id);
+    waiting.set(key, ids);
+  }
+  const matched = new Map<string, string>();
+  for (const item of previous) {
+    const replacement = waiting.get(keyOf(item))?.pop();
+    if (replacement) matched.set(item.id, replacement);
+  }
+  return matched;
+}
+
+/**
+ * Keeps the owner's progress across a save by the editor or the kit. Changed words become pending.
+ * @param previous - The version before editing.
+ * @param current - The clean new document, never the caller's own recording data.
+ * @returns The new document with only still-applicable marks, or without a session if none existed.
+ */
+export function carryRecording(previous: Script | null, current: Script): Script {
+  const saved = previous?.recording;
+  if (!previous || !saved) return current;
+  const blocks = recordingBlocks(current);
+  const blockMap = followItems(recordingBlocks(previous), blocks);
+  const supportMap = followItems(recordingSupports(previous), recordingSupports(current));
+  const completed = new Set(saved.completedBlocks.flatMap((id) => blockMap.get(id) ?? []));
+  const active = saved.currentBlock && blockMap.get(saved.currentBlock);
+  const next = blocks.find((block) => !completed.has(block.id))?.id ?? null;
+  const progress: RecordingProgress = {
+    ...saved,
+    currentBlock: active ?? next,
+    completedBlocks: [...completed],
+    readySupports: saved.readySupports.flatMap((id) => supportMap.get(id) ?? []),
+    supportVideos: Object.fromEntries(
+      Object.entries(saved.supportVideos ?? {}).flatMap(([id, videoId]) => {
+        const moved = supportMap.get(id);
+        return moved ? [[moved, videoId]] : [];
+      }),
+    ),
+    retakes: Object.fromEntries(
+      Object.entries(saved.retakes).flatMap(([id, count]) => {
+        const moved = blockMap.get(id);
+        return moved ? [[moved, count]] : [];
+      }),
+    ),
+  };
+  if (current.estado !== previous.estado) {
+    const finished = current.estado === "grabado";
+    progress.completedBlocks = finished ? blocks.map((block) => block.id) : [];
+    progress.currentBlock = finished ? null : blocks[0]!.id;
+    progress.updatedAt = new Date().toISOString();
+  } else {
+    current.estado = next ? "por grabar" : "grabado";
+  }
+  return { ...current, recording: progress };
+}
