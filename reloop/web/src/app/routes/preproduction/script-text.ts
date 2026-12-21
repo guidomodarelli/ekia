@@ -3,12 +3,15 @@
  * line saves, what «Copiar guion» copies, the requests copied for Claude and the short dates of the list.
  */
 
+import { FREE_DURATION } from "./preproduction-constants.ts";
 import { isIntent, isShape, SCRIPT_INTENTS, SCRIPT_SHAPES } from "./script-intent-model.ts";
 
 /** The words per second Reloop assumes until Claude measures the person's (`preproduction.py pace`). */
 export const DEFAULT_SPEECH_RATE = 2.7;
-/** Within this share of the requested length, the meter turns green. */
-const CLOSE_ENOUGH_SHARE = 0.1;
+/** Inclusive margin on the complete video's target length, never on the hook alone. */
+export const CLOSE_ENOUGH_SHARE = 0.1;
+/** The pace API stores hundredths of a word per second. */
+const WORD_SCALE = 100;
 
 /**
  * How many words a text has: tags and entities (`&amp;`) are not words.
@@ -106,21 +109,40 @@ export function measureScript(
   wordsPerSecond: number,
   requestedSeconds: number,
 ): ScriptMeasure {
-  let seconds = 0;
   let words = 0;
   const starts = lines.map((line) => {
-    const start = seconds;
-    const count = countWords(line);
-    words += count;
-    seconds += count / wordsPerSecond;
+    const start = words / wordsPerSecond;
+    words += countWords(line);
     return start;
   });
+  // Compare in hundredths of a word so fractional line lengths cannot shift an exact boundary.
+  const target = requestedSeconds * Math.round(wordsPerSecond * WORD_SCALE);
   return {
     starts,
     words,
-    seconds,
-    close: Math.abs(seconds - requestedSeconds) / requestedSeconds < CLOSE_ENOUGH_SHARE,
+    seconds: words / wordsPerSecond,
+    close: Math.abs(words * WORD_SCALE - target) <= target * CLOSE_ENOUGH_SHARE,
   };
+}
+
+/**
+ * Measures one video per opening. The first video also sets the editor's line times.
+ *
+ * @param hooks - Chosen hook followed by the alternative rows, including any empty drafts.
+ * @param sharedLines - Body and current closing, in spoken order.
+ * @param wordsPerSecond - Current speaking rate.
+ * @param requestedSeconds - Target length of the whole video.
+ * @returns G1 followed by each filled alternative in the same order as the reader.
+ */
+export function measureVersions(
+  hooks: readonly string[],
+  sharedLines: readonly string[],
+  wordsPerSecond: number,
+  requestedSeconds: number,
+): [ScriptMeasure, ...ScriptMeasure[]] {
+  const [chosen = "", ...alternatives] = hooks;
+  const measure = (hook: string) => measureScript([hook, ...sharedLines], wordsPerSecond, requestedSeconds);
+  return [measure(chosen), ...alternatives.filter(Boolean).map(measure)];
 }
 
 /** The script as the page shows it, in plain text (the person's unsaved edits included). */
@@ -184,15 +206,15 @@ export interface ScriptDecisions {
 }
 
 /**
- * What the request says once about everything still open: the person chooses with Claude's help (it shows short options,
+ * What the request says once about everything still open: the person chooses with Claude's help (it shows the options,
  * recommends one and why, and waits), the questions come in two rounds at most (first what is it for and the format,
  * whatever is missing; then the hook and the request at the end), and what was chosen is not asked again.
  */
 const HOW_TO_CHOOSE =
-  "Lo que dice «sin elegir» lo elijo con vos: mostrame opciones cortas, marcá cuál recomendás y por qué en una línea, y esperá mi respuesta. " +
+  "Lo que dice «sin elegir» lo elijo con vos. Mostrame las opciones completas, marcá cuál recomendás y por qué en una línea, y esperá mi respuesta. " +
   "Juntá las preguntas en dos tandas como máximo: primero para qué es y el formato (lo que falte), después el gancho y el pedido. " +
   "Lo ya elegido no me lo vuelvas a preguntar. " +
-  "No escribas el guion hasta que yo haya elegido; si te digo «elegí vos», usá lo que recomendás y decime qué elegiste.";
+  "No escribas el guion hasta que yo haya elegido. Si te digo «elegí vos», usá lo que recomendás y decime qué elegiste.";
 
 /**
  * What every request that writes shots or what to prepare says: recording has to be easy for one person with little
@@ -200,6 +222,14 @@ const HOW_TO_CHOOSE =
  */
 export const EASY_TO_RECORD =
   "Que sea simple de grabar: pocas cosas y que ya tenga a mano (el celu, la compu, papel y lapicera), sin conseguir, comprar ni armar nada.";
+
+/** Shared direction for a new script, a rewrite and a new opening for the same body. */
+const scriptGuidance = (seconds?: number) =>
+  "Partí del contenido, de un ejemplo concreto y del público. Adaptá las referencias sin copiarlas ni prometer más de lo que muestra el cuerpo. " +
+  "Guardá cada gancho completo bajo su número (G1, G2 o G3). Pueden durar distinto y tener varias frases. Las variantes comparten cuerpo y cierre. " +
+  (seconds === FREE_DURATION ? "Dejá que el contenido marque la duración" : "Respetá la duración total") +
+  " sin fijar palabras ni segundos por frase. Si hay pedido, cerrá con una sola acción. " +
+  EASY_TO_RECORD;
 
 /**
  * The decisions of a script as the request lists them: what the person chose in the page goes as decided, with the exact
@@ -238,9 +268,9 @@ export const scriptRequest = (
   choices: ScriptChoices = { intent: "", shape: "" },
 ): string =>
   [
-    `Armame un guion de ${seconds} segundos con esta idea: ${idea}`,
+    `Armame un guion de ${seconds === FREE_DURATION ? "duración libre" : `${seconds} segundos`} con esta idea: ${idea}`,
     decisionLines(choices),
-    `${HOW_TO_CHOOSE} ${EASY_TO_RECORD}`,
+    `${HOW_TO_CHOOSE} ${scriptGuidance(seconds)}`,
     ...(origin ? [originLine(origin)] : []),
   ].join("\n\n");
 
@@ -257,16 +287,17 @@ export const anotherVersionRequest = (
         kept.pedido ? `"pedido": {"tipo": "${kept.pedido}", …}` : "",
       ].filter(Boolean)
     : [];
+  const duration = seconds === FREE_DURATION ? "duración libre" : `${seconds} s`;
   return (
-    `Escribí otra versión de mi guion "${plainTextOf(titleHtml)}" (${seconds} s): otro gancho, otro orden y otros ejemplos, con la misma idea.` +
+    `Escribí otra versión de mi guion "${plainTextOf(titleHtml)}" (${duration}): otro gancho, otro orden y otros ejemplos, con la misma idea.` +
     (decisions.length ? ` Mantené lo que ya tiene: ${decisions.join(", ")}.` : "") +
-    ` ${EASY_TO_RECORD}`
+    ` ${scriptGuidance(seconds)}`
   );
 };
 
 /** «Con Claude», under the hooks: an extra hook for Trial Reels (`preproduction.py hook`). */
-export const extraHookRequest = (titleHtml: string | undefined): string =>
-  `Escribí otro gancho para mi guion "${plainTextOf(titleHtml)}". ${EASY_TO_RECORD}`;
+export const extraHookRequest = (titleHtml: string | undefined, seconds?: number): string =>
+  `Escribí otro gancho para mi guion "${plainTextOf(titleHtml)}". ${scriptGuidance(seconds)}`;
 
 /** Midnight of that day, in the computer's time zone. */
 const startOfDay = (day: Date): number => new Date(day.toDateString()).getTime();

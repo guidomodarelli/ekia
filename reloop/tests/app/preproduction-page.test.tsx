@@ -222,6 +222,29 @@ async function unfold(name: string): Promise<void> {
 }
 const pedidoButton = () => screen.getByRole("button", { name: /^Pedido:/ });
 
+/** Reads the visible comparison without unfolding or committing a hook. */
+function durationRows() {
+  const table = screen.queryByRole("table", { name: "Duración por versión" });
+  return (
+    table &&
+    within(table)
+      .getAllByRole<HTMLTableRowElement>("row")
+      .map((row) => Array.from(row.cells, (cell) => cell.textContent))
+  );
+}
+
+const TIMING_GUIDE =
+  "POR QUÉ: cada video lleva un solo gancho y comparte cuerpo y cierre. CÓMO: medí lo que está en pantalla en script-editor.tsx, incluso con los ganchos plegados.";
+
+const SCRIPT_GUIDE =
+  "Partí del contenido, de un ejemplo concreto y del público. Adaptá las referencias sin copiarlas ni prometer más de lo que muestra el cuerpo. " +
+  "Guardá cada gancho completo bajo su número (G1, G2 o G3). Pueden durar distinto y tener varias frases. Las variantes comparten cuerpo y cierre. " +
+  "Respetá la duración total sin fijar palabras ni segundos por frase. Si hay pedido, cerrá con una sola acción.";
+const REQUEST_GUIDE =
+  "POR QUÉ: cada apertura puede tener varias frases y su propia duración. CÓMO: revisá los tres pedidos de script-text.ts.";
+const LENGTH_GUIDE =
+  "POR QUÉ: la duración libre no fija un objetivo. CÓMO: distinguí el cero de una preferencia ausente en preproduction-page.tsx y length-picker.tsx.";
+
 describe("Guiones", () => {
   let reloop: FakeReloop;
   let routes: FakeRoutes;
@@ -310,8 +333,25 @@ describe("Guiones", () => {
   it("lists each script with what it is for and its format, and a script from before them with neither", async () => {
     mountAt("/preproduction#/all", reloop.baseUrl);
     const list = await screen.findByRole("list", { name: "Tus guiones" });
-    expect(within(list).getByText(/^Vender · Oferta · 30 s · 20 palabras/)).toBeTruthy();
+    expect(
+      within(list).queryByText(/^Vender · Oferta · 30 s · 20 palabras con G1 · 2 ganchos/),
+      "ERROR: falta identificar el recuento de G1. POR QUÉ: la lista solo trae sus palabras. CÓMO: aclará a qué versión corresponden en script-list.tsx.",
+    ).toBeTruthy();
     expect(within(list).getByText(/^45 s · 60 palabras/)).toBeTruthy();
+  });
+
+  it("identifies a free duration in the list instead of displaying zero seconds", async () => {
+    routes["GET /api/preproduction"] = {
+      status: 200,
+      body: { guiones: [{ ...SUMMARIES[0], segundos: 0 }] },
+    };
+    mountAt("/preproduction#/all", reloop.baseUrl);
+    const list = await screen.findByRole("list", { name: "Tus guiones" });
+
+    expect(
+      within(list).queryByText(/^Vender · Oferta · Duración libre · 20 palabras con G1 · 2 ganchos/),
+      "ERROR: la lista mostró una duración ficticia. POR QUÉ: cero significa libre. CÓMO: revisá metaOf en script-list.tsx.",
+    ).toBeTruthy();
   });
 
   describe("the three decisions of the open script", () => {
@@ -775,6 +815,69 @@ describe("Guiones", () => {
     expect(screen.getByRole("textbox", { name: "Tu idea" })).toBeTruthy();
   });
 
+  it("switches a manual duration to free and back, including after reloading", async () => {
+    localStorage.setItem("preproduction_seconds", "47");
+    mountAt("/preproduction#/all", reloop.baseUrl);
+    const trigger = await screen.findByRole("button", { name: "Cuánto dura el video" });
+    fireEvent.click(trigger);
+    const picker = await screen.findByRole("dialog", { name: "Cuánto dura el video" });
+    const free = within(picker).queryByRole("switch", { name: "Duración libre" });
+    expect(free, `ERROR: falta la opción libre. ${LENGTH_GUIDE}`).toBeTruthy();
+    fireEvent.click(free!);
+    expect(
+      [trigger.textContent, free!.getAttribute("aria-checked"), localStorage.getItem("preproduction_seconds")],
+      `ERROR: no quedó elegida la duración libre. ${LENGTH_GUIDE}`,
+    ).toStrictEqual(["Libre", "true", "0"]);
+    expect(
+      within(picker).queryByText(/palabras a tu ritmo/),
+      `ERROR: se sugirieron palabras sin objetivo. ${LENGTH_GUIDE}`,
+    ).toBeNull();
+    fireEvent.click(free!);
+    expect(trigger.textContent, `ERROR: se perdió la duración manual. ${LENGTH_GUIDE}`).toBe("47 s");
+    fireEvent.click(free!);
+    cleanup();
+
+    mountAt("/preproduction#/all", reloop.baseUrl);
+    const reopened = await screen.findByRole("button", { name: "Cuánto dura el video" });
+    expect(reopened.textContent, `ERROR: se perdió la duración libre al reabrir. ${LENGTH_GUIDE}`).toBe("Libre");
+    fireEvent.click(reopened);
+    fireEvent.click(await screen.findByRole("button", { name: "45 segundos" }));
+    expect(
+      [reopened.textContent, localStorage.getItem("preproduction_seconds")],
+      `ERROR: no se pudo volver a un tiempo fijo. ${LENGTH_GUIDE}`,
+    ).toStrictEqual(["45 s", "45"]);
+  });
+
+  it.each([
+    ["0", "Libre"],
+    ["47", "47 s"],
+  ])("keeps the explicit composer choice %s after opening a script", async (saved, display) => {
+    localStorage.setItem("preproduction_seconds", saved);
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    await screen.findByRole("region", { name: "Guion abierto" });
+    fireEvent.click(screen.getByRole("button", { name: "Nuevo guion" }));
+    const trigger = await screen.findByRole("button", { name: "Cuánto dura el video" });
+
+    expect(trigger.textContent, `ERROR: abrir un guion cambió la selección. ${LENGTH_GUIDE}`).toBe(display);
+  });
+
+  it("copies a request for a new script without imposing a time when the duration is free", async () => {
+    localStorage.setItem("preproduction_seconds", "0");
+    mountAt("/preproduction#/all", reloop.baseUrl);
+    await screen.findByRole("list", { name: "Tus guiones" });
+    const idea = await screen.findByRole("textbox", { name: "Tu idea" });
+    fireEvent.input(idea, { target: { value: "Cómo revisar una factura antes de pagarla" } });
+    fireEvent.click(screen.getByRole("button", { name: "Copiar el pedido para Claude" }));
+
+    await waitFor(() => expect(copied).toHaveLength(1));
+    expect(copied[0], `ERROR: el pedido nuevo fijó un tiempo. ${REQUEST_GUIDE}`).toMatch(
+      /^Armame un guion de duración libre con esta idea: Cómo revisar una factura antes de pagarla\n/,
+    );
+    expect(copied[0], `ERROR: falta aclarar cómo medir un guion libre. ${REQUEST_GUIDE}`).toContain(
+      "Dejá que el contenido marque la duración sin fijar palabras ni segundos por frase.",
+    );
+  });
+
   it("copies the request for Claude with the chosen length and opens the new script when Claude saves it", async () => {
     const router = mountAt("/preproduction#/all", reloop.baseUrl);
     const idea = await screen.findByRole("textbox", { name: "Tu idea" });
@@ -826,6 +929,7 @@ describe("Guiones", () => {
     expect(copied[0]).toMatch(
       /^Armame un guion de 45 segundos con esta idea: Cómo grabo tres reels en una tarde con el celu\n\n/,
     );
+    expect(copied[0], `ERROR: falta el criterio del guion nuevo. ${REQUEST_GUIDE}`).toContain(SCRIPT_GUIDE);
     expect(
       await screen.findByText("Pegalo en el chat de Claude. El guion aparece acá solo cuando lo guarda."),
     ).toBeTruthy();
@@ -935,10 +1039,136 @@ describe("Guiones", () => {
     expect(within(script).getByText("Pregunta final")).toBeTruthy();
     await unfold("Otro cierre");
     expect(within(script).getByText("¿Probaste editar así?")).toBeTruthy();
-    // 3 + 4 + 5 + 4 words at 2 words per second: 8 s
-    expect(screen.getByText("16 palabras · dura ≈ 0:08 a tu ritmo · pediste 30 s")).toBeTruthy();
+    expect(durationRows(), `ERROR: los tiempos de los dos ganchos no coinciden. ${TIMING_GUIDE}`).toStrictEqual([
+      ["A tu ritmo", "Gancho", "Palabras", "Total"],
+      ["G1", "1,5 s", "16", "0:08", "−22 s por debajo del objetivo"],
+      ["G2", "2,5 s", "18", "0:09", "−21 s por debajo del objetivo"],
+    ]);
+    expect(
+      screen.getByText("Total orientativo 30 s (±10 %)"),
+      `ERROR: falta la referencia del total. ${TIMING_GUIDE}`,
+    ).toBeTruthy();
     await openSettings();
     expect(screen.getByText(/^Contar cómo edito/)).toBeTruthy();
+  });
+
+  it("estimates the single opening without inventing a target for a free script", async () => {
+    routes[`GET /api/preproduction/scripts/${OPEN_ID}`] = {
+      status: 200,
+      body: { ...SCRIPT, segundos: 0, variantes: [] },
+    };
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    const script = await screen.findByRole("region", { name: "Guion abierto" });
+
+    expect(
+      within(script).queryByText("16 palabras · dura ≈ 0:08 a tu ritmo"),
+      `ERROR: el resumen inventó una duración pedida. ${TIMING_GUIDE}`,
+    ).toBeTruthy();
+    expect(script.textContent, `ERROR: se mostró un desvío sin objetivo. ${TIMING_GUIDE}`).not.toMatch(
+      /pediste|del objetivo/,
+    );
+  });
+
+  it("estimates the alternatives without a target or deviations for a free script", async () => {
+    routes[`GET /api/preproduction/scripts/${OPEN_ID}`] = { status: 200, body: { ...SCRIPT, segundos: 0 } };
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    const script = await screen.findByRole("region", { name: "Guion abierto" });
+
+    expect(durationRows()?.slice(1), `ERROR: el guion libre tiene desvíos. ${TIMING_GUIDE}`).toStrictEqual([
+      ["G1", "1,5 s", "16", "0:08", ""],
+      ["G2", "2,5 s", "18", "0:09", ""],
+    ]);
+    expect(script.textContent, `ERROR: apareció un objetivo ficticio. ${TIMING_GUIDE}`).not.toMatch(
+      /pediste|Total orientativo/,
+    );
+  });
+
+  it("keeps the free duration in requests for another version or another hook", async () => {
+    routes[`GET /api/preproduction/scripts/${OPEN_ID}`] = { status: 200, body: { ...SCRIPT, segundos: 0 } };
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    await pickAction("Otra versión");
+    await unfold("Otro gancho");
+    fireEvent.click(screen.getByRole("button", { name: "Pedirle otro a Claude" }));
+    await waitFor(() => expect(copied).toHaveLength(2));
+
+    expect(copied[0], `ERROR: se fijó una duración para la nueva versión. ${REQUEST_GUIDE}`).toMatch(
+      /^Escribí otra versión de mi guion "Cómo edito un reel en 10 minutos" \(duración libre\):/,
+    );
+    for (const request of copied) {
+      expect(request, `ERROR: se perdió el criterio de duración libre. ${REQUEST_GUIDE}`).toContain(
+        "Dejá que el contenido marque la duración sin fijar palabras ni segundos por frase.",
+      );
+    }
+  });
+
+  it("shows only the simple length for a single hook and an empty extra row", async () => {
+    routes[`GET /api/preproduction/scripts/${OPEN_ID}`] = { status: 200, body: { ...SCRIPT, variantes: [] } };
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    await unfold("Sumar más ganchos");
+    fireEvent.click(screen.getByRole("button", { name: "Gancho extra" }));
+
+    expect(
+      screen.getByText("16 palabras · dura ≈ 0:08 a tu ritmo · pediste 30 s"),
+      `ERROR: cambió el resumen de un guion con un gancho. ${TIMING_GUIDE}`,
+    ).toBeTruthy();
+    expect(screen.queryByText("−22 s"), `ERROR: falta la diferencia con el objetivo. ${TIMING_GUIDE}`).toBeTruthy();
+    expect(durationRows(), `ERROR: se comparó un gancho vacío. ${TIMING_GUIDE}`).toBeNull();
+  });
+
+  it("compares the chosen hook and two alternatives without combining them, even before an edit saves", async () => {
+    const script = {
+      ...SCRIPT,
+      ganchos: [{ dice: "Se descartó." }, { dice: "¿Qué pasó? Mirá el detalle." }],
+      elegido: 1,
+      variantes: [{ dice: "Mirá." }, { dice: "¿Te pasó también? Mirá cómo lo resolví paso a paso." }],
+      partes: [
+        { texto: "Revisá cada línea de la factura y compará el número de la primera página con el del mes pasado." },
+      ],
+      cierre: "¿Te sirvió?",
+      segundos: 15,
+    };
+    routes[`GET /api/preproduction/scripts/${OPEN_ID}`] = { status: 200, body: script };
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    const fold = await screen.findByRole("button", { name: "Otros 2 ganchos" });
+
+    expect(durationRows(), `ERROR: el tiempo de alguna versión es incorrecto. ${TIMING_GUIDE}`).toStrictEqual([
+      ["A tu ritmo", "Gancho", "Palabras", "Total"],
+      ["G1", "2,5 s", "26", "0:13", "−2 s por debajo del objetivo"],
+      ["G2", "0,5 s", "22", "0:11", "−4 s por debajo del objetivo"],
+      ["G3", "5 s", "31", "0:16", ""],
+    ]);
+    expect(screen.queryByText("Quedó corto"), `ERROR: una versión afecta el aviso general. ${TIMING_GUIDE}`).toBeNull();
+    fireEvent.click(fold);
+    const second = screen.getByRole("textbox", { name: "Gancho 2" });
+    second.innerHTML = "¿Qué cambió? Ahora podés comparar cada importe y <em>revisar</em> el detalle en casa.";
+    fireEvent.input(second);
+
+    expect(durationRows()?.[2], `ERROR: G2 no se actualizó al escribir. ${TIMING_GUIDE}`).toStrictEqual([
+      "G2",
+      "6,5 s",
+      "34",
+      "0:17",
+      "+2 s por encima del objetivo",
+    ]);
+    expect(
+      bodiesOf(reloop, "POST", `/api/preproduction/scripts/${OPEN_ID}`),
+      `ERROR: el cálculo disparó un guardado. ${TIMING_GUIDE}`,
+    ).toStrictEqual([]);
+    const body = screen.getByRole("textbox", { name: "Línea 1" });
+    body.textContent = "Un ejemplo.";
+    fireEvent.input(body);
+    const closing = screen.getByRole("textbox", { name: "Pregunta final" });
+    closing.textContent = "¿Lo probaste hoy?";
+    fireEvent.input(closing);
+
+    expect(
+      durationRows()?.slice(1),
+      `ERROR: no se actualizó el cuerpo o el cierre de todas las versiones. ${TIMING_GUIDE}`,
+    ).toStrictEqual([
+      ["G1", "2,5 s", "10", "0:05", "−10 s por debajo del objetivo"],
+      ["G2", "6,5 s", "18", "0:09", "−6 s por debajo del objetivo"],
+      ["G3", "5 s", "15", "0:08", "−7,5 s por debajo del objetivo"],
+    ]);
   });
 
   it("saves an edited line by itself, sending the version it had", async () => {
@@ -1039,6 +1269,10 @@ describe("Guiones", () => {
       }),
     );
     expect(await screen.findByText("Listo: esa opción quedó como la pregunta final.")).toBeTruthy();
+    expect(durationRows()?.slice(1), `ERROR: no se contó el cierre elegido. ${TIMING_GUIDE}`).toStrictEqual([
+      ["G1", "1,5 s", "15", "0:08", "−22,5 s por debajo del objetivo"],
+      ["G2", "1,5 s", "15", "0:08", "−22,5 s por debajo del objetivo"],
+    ]);
   });
 
   it("asks Claude for another version and another hook", async () => {
@@ -1047,13 +1281,11 @@ describe("Guiones", () => {
     await unfold("Otro gancho");
     fireEvent.click(screen.getByRole("button", { name: "Pedirle otro a Claude" }));
 
-    await waitFor(() =>
-      expect(copied).toEqual([
-        'Escribí otra versión de mi guion "Cómo edito un reel en 10 minutos" (30 s): otro gancho, otro orden y otros ejemplos, con la misma idea. ' +
-          EASY_TO_RECORD,
-        `Escribí otro gancho para mi guion "Cómo edito un reel en 10 minutos". ${EASY_TO_RECORD}`,
-      ]),
-    );
+    await waitFor(() => expect(copied).toHaveLength(2));
+    expect(copied, `ERROR: falta el criterio para otra versión o gancho. ${REQUEST_GUIDE}`).toStrictEqual([
+      `Escribí otra versión de mi guion "Cómo edito un reel en 10 minutos" (30 s): otro gancho, otro orden y otros ejemplos, con la misma idea. ${SCRIPT_GUIDE} ${EASY_TO_RECORD}`,
+      `Escribí otro gancho para mi guion "Cómo edito un reel en 10 minutos". ${SCRIPT_GUIDE} ${EASY_TO_RECORD}`,
+    ]);
   });
 
   it("offers to open the script's project in Contenido a escala when it has one", async () => {

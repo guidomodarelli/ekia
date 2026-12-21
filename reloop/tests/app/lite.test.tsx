@@ -597,6 +597,10 @@ describe("Reloop Lite", () => {
     expect(await screen.findByRole("heading", { name: "Guiones" })).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Por grabar 1" })).toBeTruthy();
     expect(screen.queryByText("Un guion ya grabado")).toBeNull();
+    expect(
+      screen.queryByText("≈ 10 s a tu ritmo con G1 · 2 ganchos"),
+      "ERROR: el resumen de Lite no identifica a G1. POR QUÉ: la lista solo trae su duración. CÓMO: aclará qué versión se midió en script-panel.tsx.",
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Cómo edito un reel en 10 minutos/ }));
 
     expect(await screen.findByText("Primera línea del guion")).toBeTruthy();
@@ -609,6 +613,47 @@ describe("Reloop Lite", () => {
     expect(await screen.findByText('Listo: quedó en "Grabados"')).toBeTruthy();
     expect(lastBodyOf(reloop, "POST", `/api/preproduction/scripts/${SCRIPT_ID}`)).toEqual({ estado: "grabado" });
     expect(await screen.findByRole("button", { name: 'Volver a "Por grabar"' })).toBeTruthy();
+  });
+
+  it("compares each opening with the same body and closing at the current pace", async () => {
+    routes[`GET /api/preproduction/scripts/${SCRIPT_ID}`] = {
+      status: 200,
+      body: { ...SCRIPT, segundos: 5, ritmo: 4, variantes: [...SCRIPT.variantes, { dice: "¿Dudas? Mirá." }] },
+    };
+    mountAt(`/lite/g/${SCRIPT_ID}`, reloop.baseUrl);
+    await screen.findByText("Gancho 3 de 3 · Trial Reel");
+    const table = screen.getByRole("table", { name: "Duración por versión" });
+    await waitFor(() =>
+      expect(
+        within(table)
+          .getAllByRole("row")
+          .slice(1)
+          .map((row) =>
+            within(row)
+              .getAllByRole("cell")
+              .map((cell) => cell.textContent),
+          ),
+        "ERROR: tiempos incorrectos en Lite. POR QUÉ: cada video usa una apertura y el mismo cuerpo y cierre. CÓMO: compartí el cálculo de Guiones en script-page.tsx.",
+      ).toStrictEqual([
+        ["1,2 s", "13", "0:05", ""],
+        ["2 s", "15", "0:06", "+1 s por encima del objetivo"],
+        ["0,8 s", "12", "0:05", ""],
+      ]),
+    );
+    expect(
+      screen.queryByText("Total orientativo 5 s (±10 %)"),
+      "ERROR: falta el objetivo en Lite. POR QUÉ: el margen es del total. CÓMO: pasá segundos a ScriptDurations en script-page.tsx.",
+    ).toBeTruthy();
+  });
+
+  it("keeps the short duration line for a script without alternatives", async () => {
+    routes[`GET /api/preproduction/scripts/${SCRIPT_ID}`] = {
+      status: 200,
+      body: { ...SCRIPT, variantes: [] },
+    };
+    mountAt(`/lite/g/${SCRIPT_ID}`, reloop.baseUrl);
+    expect(await screen.findByText("≈ 5 s a tu ritmo · Por grabar")).toBeTruthy();
+    expect(screen.queryByRole("table", { name: "Duración por versión" })).toBeNull();
   });
 
   it("shows «Para grabar» and the resources of a script that promises something, to see and download from the phone", async () => {

@@ -4,7 +4,8 @@
       Mide tu ritmo de habla (palabras por segundo) y lo guarda en Reloop. Sin archivos, usa tus últimos videos
       editados (los .words.json de «3 Edited»). Con un video, lo transcribe en tu compu y mide ese.
   python preproduction.py save guion.json [--id <id>] [--open]
-      Revisa el guion, lo guarda en Reloop y dice cuánto dura a tu ritmo. Con --id reemplaza ese guion.
+      Revisa el guion, lo guarda en Reloop y estima cuánto duran la apertura y el video completo con cada gancho.
+      Con --id reemplaza ese guion.
   python preproduction.py recording <id> archivo.json
       Completa «para_grabar» y/o «recursos» de un guion que ya está guardado, sin tocar sus líneas: el archivo trae solo
       esas claves (la sintaxis está abajo; «null» vacía una) y sube los archivos de las rutas. Parte de la versión que
@@ -12,9 +13,9 @@
   python preproduction.py list
       Tus guiones, tus estilos y tu ritmo.
   python preproduction.py show <id>
-      El guion completo (para escribir otra versión o un gancho extra).
+      El guion completo para escribir otra versión o sumar un gancho.
   python preproduction.py hook <id> --says "…" --card "Línea uno<br>con <em>clave</em>" [--angle "desde el dolor"]
-      Suma un gancho extra (hasta 2, para Trial Reels). El resto del video no cambia.
+      Suma un gancho para probar (hasta 3 en total) y vuelve a estimar los tiempos con el mismo cuerpo y cierre.
   python preproduction.py style VIDEO
       Mide el video (cuánto dura y cada cuánto cambia de plano) y lo transcribe en tu compu, para que Claude saque
       cómo está armado. Deja estilos/<id>.json y te dice cómo guardarlo.
@@ -34,17 +35,22 @@ guion.json (lo escribe Claude). Desde la v2.5 es el guion simple de la página G
   "idea": "lo que contó la persona, tal cual",
   "idea_id": "el id de la idea de la página Ideas, si el pedido dice «Sale de la idea <id>» (opcional)",
   "episodio_id": "el id del episodio de la página Series, si el pedido dice «Sale del episodio <id>» (opcional)",
-  "segundos": 30,
+  "segundos": 30,   (opcional, objetivo para el video completo)
   "intencion": "educar | inspirar | entretener | vender",
   "forma": "el formato (lista de abajo)",
   "pedido": {"tipo": "pregunta | guardar | compartir | comenta | mensaje | seguime | enlace | ninguno", "palabra": "GUIA", "que": "la guía en PDF"},
-  "gancho": "lo primero que dice: una afirmación fuerte y una promesa (12 a 25 palabras)",
-  "lineas": ["una frase por línea, que se dice de un tirón (5 a 12 palabras)", "…"],
+  "gancho": "una apertura completa, de una o varias frases",
+  "lineas": ["el desarrollo en una o más líneas, con pausas donde sea natural respirar", "…"],
   "ganchos_extra": ["otra forma de arrancar el mismo video (para Trial Reels o el armador)", "…"],   (opcional, hasta 2)
   "cierre": "lo último que se dice: cumple el pedido (ver abajo)",
   "cierres_extra": ["otra opción del mismo pedido para elegir en la página", "…"]   (opcional, hasta 2)
 }
 Los textos llevan solo <em> para la palabra clave.
+Escribí cada apertura completa en un solo «gancho» o elemento de «ganchos_extra». Las tres pueden tener
+distinta duración. Cada versión suma una apertura, el mismo desarrollo y el cierre elegido.
+Si omitís «segundos», un guion nuevo queda con duración libre y al reemplazarlo con --id se conserva
+el objetivo anterior. Usá «"segundos": 0» para quitarlo. Con un objetivo, si la diferencia supera
+el 10 %, probá esa versión en voz alta.
 
 Tres decisiones separadas (cada una en su campo; la intención no se mezcla con el formato ni con el cierre):
   intencion: qué le hace el video a quien mira. Una sola por video: educar | inspirar | entretener | vender.
@@ -66,8 +72,8 @@ Tres decisiones separadas (cada una en su campo; la intención no se mezcla con 
     pregunta (Pregunta para comentar) | guardar (Que lo guarde) | compartir (Que lo mande) | comenta (Que comente una
     palabra clave: lleva «palabra» y «que», lo real que se manda) | mensaje (Que escriba por privado; «palabra»
     opcional) | seguime (Que siga la cuenta) | enlace (Que entre al link) | ninguno (Sin pedido)
-  El cierre cumple el pedido: con «pregunta» es una pregunta abierta con «?» (6 a 25 palabras); con «ninguno» no hace
-  falta (una frase final, si querés); con los demás es obligatorio y no necesita «?»; con «comenta» dice la palabra.
+  Con «pregunta», cerrá con una pregunta abierta que lleve «?». Con «ninguno», el cierre es opcional.
+  Los demás pedidos requieren un cierre y admiten una afirmación. Con «comenta», incluí la palabra clave.
   Sugerencias por intención (orientan, no obligan):
     educar → pasos, lista, demo, mito, error, tip, aprendizajes, haria_diferente; cierre guardar o pregunta.
     inspirar → caso, antes_despues, historia, diario, error_propio, aprendizajes, haria_diferente, dia_en_mi_vida;
@@ -76,14 +82,14 @@ Tres decisiones separadas (cada una en su campo; la intención no se mezcla con 
     vender → comparacion, objecion, demo, oferta, caso, que_hago, antes_despues; pedido directo: mensaje, comenta o enlace.
   La persona elige y Claude recomienda, en el orden intención → formato → gancho → pedido: lo que eligió en la página o
   en el chat manda y no se vuelve a preguntar. Lo que el pedido copiado dice «sin elegir» (la página solo pregunta la
-  intención y el formato; el gancho y el pedido van siempre al chat) se elige con ella: mostrá opciones cortas (para el
+  intención y el formato; el gancho y el pedido van siempre al chat) se elige con ella: mostrá opciones completas (para el
   pedido, las de la intención), marcá cuál recomendás y por qué en una línea, y esperá la respuesta antes de escribir.
   Juntá las preguntas en dos tandas como máximo: primero para qué es y el formato (lo que falte), después el gancho y
   el pedido. Si dice «elegí vos», o no hay nadie para contestar, usá la recomendada y decilo.
   Un guion guardado sin estos campos (de antes) se abre igual, sin intención. Al guardar con --id sin mandarlos, quedan
   los que tenía.
 
-Cómo grabar cada línea (opcional, desde el 30/11/2026): el gancho, cada gancho extra, cada línea y el cierre
+Cómo grabar cada línea (opcional, desde el 30/11/2026): cada gancho, cada línea y el cierre
 pueden ir como objeto con sus «tomas» (el texto de siempre sigue andando). La página las muestra en «Ver movimiento de
 cámara», con una simulación en 3D de cada toma.
   "gancho": {"dice": "…", "tomas": [ … ]}                         (el gancho suele tener de 2 a 4 tomas)
@@ -154,13 +160,17 @@ import argparse, hashlib, json, os, re, statistics, subprocess, sys, tempfile, t
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff, reloop
 from pathlib import Path
+from console_ui import ACCENT, BOLD, Console
 from director.profile_data import identifier, local_path, read_record
+from editorial.audience import validate_audience
 from editorial.narrative import review_script
 
 DATA_DIR = os.path.join(ff.KIT_DIR, "preproduction")
 STYLES_DIR = os.path.join(DATA_DIR, "styles")
 # Local script-only fields: profile selects preferences.audience, audience replaces it. See director/direction.md.
 AVERAGE_PACE = 2.7   # words per second of someone talking to camera, until the person's own pace is measured
+PACE_SCALE = 100   # Reloop stores the pace to two decimal places
+DURATION_MARGIN_PERCENT = 10
 # What a video is for, how it is built and what the viewer is asked at the end (07/12/2026): the same lists the server
 # accepts (reloop/web/src/server/storage/script-intent.ts; a test compares them), value -> what the person reads.
 INTENTS = {"educar": "Educar", "inspirar": "Inspirar", "entretener": "Entretener", "vender": "Vender"}
@@ -177,7 +187,6 @@ REQUEST_TYPES = {"pregunta": "Pregunta para comentar", "guardar": "Que lo guarde
 # What the last line of the script is called, by request: «pregunta final» only when the request is a question.
 CLOSING_NAMES = {"pregunta": "pregunta final", "ninguno": "frase final"}
 PART_FORMATS = ("cara", "grafcara", "placa", "grafico", "iphone")
-CLOSING_MIN_WORDS, CLOSING_MAX_WORDS = 6, 25   # words in the closing question (28/11/2026)
 # How to record each line («tomas», 30/11/2026): the values of each field, the same lists the server accepts
 # (reloop/web/src/server/storage/shots.ts) and the camera viewer of the page knows how to show.
 SHOT_VALUES = {
@@ -194,6 +203,7 @@ SHOT_FIELDS = ("dice", *SHOT_VALUES, "lugar", "accion")
 # «Para grabar» and «Recursos para compartir» (08/12/2026): how much each field holds and which files can be shared, the
 # same numbers and types the server keeps (reloop/web/src/server/storage/recording-limits.ts; a test compares them).
 MAX_HOOK_NUMBER = 3
+MAX_EXTRA_CLOSINGS = 2   # Reloop keeps the chosen closing and up to two alternatives
 MAX_RECORDING_LIST_ITEMS = 12
 EASY_PREPARATION_ITEMS = 5   # more things than this to prepare still save, with a warning: recording should be easy
 MAX_RECORDING_ITEM_LENGTH = 200
@@ -214,6 +224,12 @@ MAX_SHOTS = 6   # shots of one line (a hook usually has 2 to 4)
 OPENING_FUNCTION_WORDS = {"a", "al", "con", "de", "del", "el", "en", "es", "la", "las", "le", "lo", "los", "me", "mi",
                           "mis", "no", "para", "por", "que", "se", "si", "te", "tu", "tus", "un", "una", "unos", "unas", "y"}
 ID_PATTERN = re.compile(r"\d{8}-\d{6}(-\d+)?")
+# Look for explicit template slots only. Ordinary asides, citations and bracketed references are valid dialogue.
+HOOK_QUOTATION = re.compile(r'«[^»]*»|“[^”]*”|"[^"]*"')
+HOOK_TEMPLATE_SLOT = re.compile(
+    r"\(\s*insert[aá]\s+(?:(?:tu|un|una)\s+)?"
+    r"(?:tema|resultado|acci[oó]n|habilidad|nicho|edad|logro|cantidad\s+de\s+tiempo)\s*\)|"
+    r"\[\s*resultado\s*\]|\[\s*n\s*\](?=\s+(?:pasos|formas|errores|consejos)\b)", re.IGNORECASE)
 
 
 def word_count(t):
@@ -326,7 +342,7 @@ def measure_pace(files):
 def saved_pace():
     try:
         r = reloop.request("GET", "/api/preproduction").get("ritmo")
-        return (r["valor"], r.get("fuente") or "") if r and r.get("valor") else (AVERAGE_PACE, "")
+        return (r["valor"], r.get("fuente") or "ritmo guardado") if r and r.get("valor") else (AVERAGE_PACE, "")
     except SystemExit:
         return AVERAGE_PACE, ""
 
@@ -337,7 +353,7 @@ def text_and_shots(item, text_field):
     question, `dice` for the hooks) and its `tomas`. Returns (text, shots or None)."""
     if isinstance(item, dict):
         return str(item.get(text_field) or ""), item.get("tomas")
-    return str(item), None
+    return ("" if item is None else str(item)), None
 
 
 def with_shots(entry, shots):
@@ -350,8 +366,8 @@ def with_shots(entry, shots):
 def simple_to_full(g):
     """Turns the simple script (hook + lines) into the shape Reloop stores (one chosen hook + parts), as the page does.
     Each line, hook and the final question may come as an object with its `tomas` (how to record it)."""
+    g = dict(g)
     if isinstance(g.get("gancho"), (str, dict)) and isinstance(g.get("lineas"), list):
-        g = dict(g)
         opening = g.pop("gancho")
         hook, hook_shots = text_and_shots(opening, "dice")
         card = str(opening.get("placa") or "") if isinstance(opening, dict) else ""
@@ -368,13 +384,29 @@ def simple_to_full(g):
             if text.strip():
                 g["variantes"].append(with_shots({"dice": text, "placa": str(fields.get("placa") or ""),
                                                   "angulo": str(fields.get("angulo") or "")}, shots))
-        g["variantes"] = g["variantes"][:2]
         g["simple"] = True
+    else:
+        # Legacy elegido indexes the original array. If its slot was empty, defer to the suggested hook.
+        chosen = g.pop("elegido", None)
+        candidates = []
+        for index, hook in enumerate(g.get("ganchos") or []):
+            if not isinstance(hook, dict) or not str(hook.get("dice") or "").strip():
+                continue
+            if type(chosen) is int and chosen == index:
+                g["elegido"] = len(candidates)
+            candidates.append(hook)
+        g["ganchos"] = candidates
+        g["partes"] = [part for part in g.get("partes") or []
+                       if isinstance(part, dict) and str(part.get("texto") or "").strip()]
+        g["variantes"] = [variant if isinstance(variant, dict) else {"dice": variant}
+                          for variant in g.get("variantes") or []
+                          if isinstance(variant, (str, dict)) and text_and_shots(variant, "dice")[0].strip()]
     closing, closing_shots = text_and_shots(g.get("cierre") or "", "texto")
     g["cierre"] = closing.strip()
     if closing_shots is not None and closing_shots != []:
         g["cierre_tomas"] = closing_shots
-    g["cierres_extra"] = [str(x).strip() for x in g.get("cierres_extra") or [] if str(x).strip()][:2]
+    g["cierres_extra"] = [str(ending).strip() for ending in g.get("cierres_extra") or []
+                          if ending is not None and str(ending).strip()]
     return g
 
 
@@ -389,9 +421,12 @@ def hook_opening(text):
 
 
 def opening_warnings(hook_texts):
-    """Hooks of this script that start like another one of the same script."""
+    """Flag repeated openings and explicit template slots without blocking a recording."""
     warnings, openings = [], [hook_opening(t) for t in hook_texts]
     for i, opening in enumerate(openings):
+        spoken = HOOK_QUOTATION.sub(" ", hook_texts[i] or "")
+        for marker in HOOK_TEMPLATE_SLOT.findall(spoken):
+            warnings.append(f"G{i + 1} conserva «{marker}» de la plantilla. Completalo con el dato de tu caso antes de grabar.")
         twin = next((j for j in range(i) if opening and openings[j] == opening), None)
         if twin is not None:
             warnings.append(f"los ganchos {twin + 1} y {i + 1} arrancan igual («{opening}»): que cada uno empiece de otra forma")
@@ -413,7 +448,7 @@ def shot_errors(shots, where):
         return [f"las tomas {of_place(where)} tienen que ser una lista («tomas»: [{{\"plano\": \"medio\", …}}])"]
     errors = []
     if len(shots) > MAX_SHOTS:
-        errors.append(f"{where} tiene {len(shots)} tomas y van hasta {MAX_SHOTS}: partila en dos líneas")
+        errors.append(f"{where} tiene {len(shots)} tomas. Agrupá las acciones en hasta {MAX_SHOTS} tomas y conservá el texto completo")
     for number, shot in enumerate(shots, 1):
         at = f"{where}, toma {number}"
         if not isinstance(shot, dict):
@@ -510,8 +545,7 @@ def intent_checks(g):
 
 
 def closing_warnings(g):
-    """What is worth a look in the closing, by what the script asks the viewer («pedido»): a question needs «?» and 6
-    to 25 words; no request needs nothing; any other request needs a closing, and «comenta» says its keyword in it."""
+    """Check what the closing asks of the viewer, independently of its length."""
     request = request_of(g)
     request_type = request.get("tipo")
     if request_type is None or request_type == "":
@@ -536,11 +570,8 @@ def closing_warnings(g):
                         if request_type == "pregunta" else
                         f"falta el cierre («cierre»): lo último que se dice, para pedir «{REQUEST_TYPES[request_type]}»")
         return warnings
-    if request_type == "pregunta":
-        if "?" not in closing:
-            warnings.append(f"la {name} («cierre») no tiene «?»: tiene que ser una pregunta")
-        elif not CLOSING_MIN_WORDS <= word_count(closing) <= CLOSING_MAX_WORDS:
-            warnings.append(f"la {name} tiene {word_count(closing)} palabras: que tenga de {CLOSING_MIN_WORDS} a {CLOSING_MAX_WORDS}")
+    if request_type == "pregunta" and "?" not in closing:
+        warnings.append(f"la {name} («cierre») no tiene «?»: tiene que ser una pregunta")
     keyword = str(request.get("palabra") or "").strip()
     if request_type == "comenta" and keyword and keyword.lower() not in re.sub(r"<[^>]+>", "", closing).lower():
         warnings.append(f"el cierre no dice la palabra «{keyword}»: que quien mira sepa qué comentar")
@@ -727,17 +758,22 @@ def script_audience(document):
     return settings.get("audience", {})
 
 
-def check_script(g):
-    """What must be fixed before saving (errors, they stop the save) and what is worth a look (warnings)."""
+def local_script_checks(g):
+    """Validate the script and private audience before contacting Reloop for the speaker's pace."""
     errors, warnings = [], []
     simple = bool(g.get("simple"))
     hooks = [x for x in g.get("ganchos") or [] if isinstance(x, dict) and word_count(x.get("dice"))]
     parts = [x for x in g.get("partes") or [] if isinstance(x, dict) and word_count(x.get("texto"))]
     if not hooks:
         errors.append("falta el gancho")
-    elif not simple and len(hooks) != 3:
-        warnings.append(f"hay {len(hooks)} gancho(s): lo normal son 3 para elegir")
-    if len(parts) < 2:
+    elif len(g["ganchos"]) > MAX_HOOK_NUMBER:
+        errors.append(f"«ganchos» supera el límite de Reloop. Elegí hasta {MAX_HOOK_NUMBER} candidatos")
+    if len(g.get("variantes") or []) >= MAX_HOOK_NUMBER:
+        field = "ganchos_extra" if simple else "variantes"
+        errors.append(f"«{field}» supera el límite de Reloop. Elegí hasta {MAX_HOOK_NUMBER} ganchos en total")
+    if len(g.get("cierres_extra") or []) > MAX_EXTRA_CLOSINGS:
+        errors.append(f"«cierres_extra» supera el límite de Reloop. Elegí hasta {MAX_EXTRA_CLOSINGS} alternativas al cierre")
+    if not parts:
         errors.append("faltan las partes del guion")
     variants = [x for x in g.get("variantes") or [] if isinstance(x, dict)]
     errors.extend(script_shot_errors(hooks, variants, parts, g.get("cierre_tomas")))
@@ -755,15 +791,13 @@ def check_script(g):
             warnings.append(f"la placa del gancho {i} es larga: 2 líneas de hasta unas 22 letras")
         if "¿" in card or "¡" in card:
             warnings.append(f"la placa del gancho {i} lleva «¿» o «¡»: en pantalla van sin")
-    hook_texts = [x.get("dice") for x in hooks] + [x.get("dice") for x in g.get("variantes") or [] if isinstance(x, dict)]
-    warnings.extend(opening_warnings(hook_texts))
+    audience = {}
     try:
-        warnings.extend(review_script({**g, "audience": script_audience(g)}, hooks + variants, parts, AVERAGE_PACE))
+        audience = script_audience(g)
+        validate_audience(audience)
     except ValueError as error:
         errors.append(str(error))
     for i, x in enumerate(parts, 1):
-        if word_count(x.get("texto")) > 15:
-            warnings.append(f"la parte {i} tiene {word_count(x.get('texto'))} palabras: partila (hasta 12, 15 como mucho)")
         if not simple and x.get("formato") not in PART_FORMATS:
             warnings.append(f"la parte {i} no tiene un formato válido ({', '.join(PART_FORMATS)}): queda «cara»")
     warnings.extend(closing_warnings(g))
@@ -776,6 +810,34 @@ def check_script(g):
         if streak == 3 and not simple:
             warnings.append(f"el formato «{b.get('formato')}» se repite 3 partes seguidas")
             break
+    return errors, warnings, audience
+
+
+def recording_hooks(script):
+    """Only the chosen legacy candidate is recorded as G1. Its variants are G2 and G3."""
+    candidates = script["ganchos"]
+    chosen = script.get("elegido")
+    if type(chosen) is int and 0 <= chosen < len(candidates):
+        first = candidates[chosen]
+    else:
+        first = next((hook for hook in candidates if hook.get("sugerido")), candidates[0])
+    return [first, *(script.get("variantes") or [])]
+
+
+def story_warnings(script, pace, audience):
+    """Review the same openings that will be timed. Audience data stays in this process."""
+    hooks = recording_hooks(script)
+    warnings = opening_warnings([hook.get("dice") for hook in hooks])
+    warnings.extend(review_script({**script, "audience": audience}, hooks, script["partes"], pace))
+    return warnings
+
+
+def check_script(g):
+    """Offline review for callers with a script and, optionally, its words per second."""
+    g = simple_to_full(g)
+    errors, warnings, audience = local_script_checks(g)
+    if not errors:
+        warnings.extend(story_warnings(g, g.get("ritmo") or AVERAGE_PACE, audience))
     return errors, warnings
 
 
@@ -811,9 +873,42 @@ def upload_resource_files(gid, g, files):
     g["recursos"] = {**g["recursos"], "archivos": listed}
 
 
+def duration_label(seconds, prefix=""):
+    """A zero target leaves the recording duration open."""
+    return f"{prefix}{seconds} s" if seconds else "duración libre"
+
+
+def print_script_times(script, pace, source, summary):
+    """Use the saved target, including the one a replacement kept when the input omitted segundos."""
+    openings = recording_hooks(script)
+    shared_words = sum(word_count(part.get("texto")) for part in script["partes"]) + word_count(script.get("cierre"))
+    # Compare hundredths of a word before rounding seconds, so exactly ±10% stays inside the margin.
+    requested_seconds = script.get("segundos") or 0
+    target = requested_seconds * round(pace * PACE_SCALE)
+    timing = f"{decimal_comma(pace, 2)} palabras por segundo, {source or 'el promedio: todavía no lo medimos'}"
+    goal = duration_label(requested_seconds, "pediste ")
+    console = Console(sys.stdout)
+    if len(openings) > 1:
+        print(f"{summary} · {timing} · {goal}")
+    for number, hook in enumerate(openings, 1):
+        opening_words = word_count(hook.get("dice"))
+        total_words = opening_words + shared_words
+        opening_seconds = decimal_comma(int(10 * opening_words / pace + 0.5) / 10)
+        duration = mmss(int(total_words / pace + 0.5))
+        total = f"{total_words} palabras ≈ {duration}"
+        label = console.paint(f"G{number}", ACCENT, BOLD)
+        if len(openings) == 1:
+            print(f"{summary} · {total} a tu ritmo ({timing}) · {goal}")
+            print(f"  {label} · apertura ≈ {opening_seconds} s")
+        else:
+            print(f"  {label} · apertura ≈ {opening_seconds} s · total {total}")
+        if target and abs(total_words * PACE_SCALE - target) * 100 > target * DURATION_MARGIN_PERCENT:
+            print(f"  ⚠️  G{number} dura ≈ {duration}. Los {requested_seconds} s son una referencia. Probalo en voz alta.")
+
+
 def save(path, gid=None, open_browser=False):
     g = simple_to_full(read_json(path))
-    errors, warnings = check_script(g)
+    errors, warnings, audience = local_script_checks(g)
     g.pop("profile", None)
     g.pop("audience", None)
     files, file_errors = local_resource_files(g, os.path.dirname(os.path.abspath(path)))
@@ -824,22 +919,15 @@ def save(path, gid=None, open_browser=False):
         sys.exit("El id tiene que ser como 20261108-153000")
     reloop.ensure_running()
     warnings.extend(recording_warnings(g, stored_script(gid)))
-    v, source = saved_pace()
-    suggested = next((x for x in g["ganchos"] if x.get("sugerido")), g["ganchos"][0])
-    total = word_count(suggested.get("dice")) + sum(word_count(p.get("texto")) for p in g["partes"]) + word_count(g.get("cierre"))
-    duration, requested_seconds = total / v, float(g.get("segundos") or 0)
-    g["ritmo"] = round(v, 2)
+    pace, source = saved_pace()
+    warnings.extend(story_warnings(g, pace, audience))
+    g["ritmo"] = round(pace, 2)
     gid = gid or free_id()
     if isinstance(g.get("recursos"), dict) and isinstance(g["recursos"].get("archivos"), list):
         upload_resource_files(gid, g, files)
-    d = reloop.request("PUT", f"/api/preproduction/scripts/{gid}", g)
-    print(f"✔ Guion guardado: «{re.sub('<[^>]+>', '', d['titulo'])}» · {total} palabras ≈ {mmss(duration)} a tu ritmo "
-          f"({decimal_comma(v, 2)} palabras por segundo{', ' + source if source else ', el promedio: todavía no lo medimos'})"
-          + (f" · pediste {round(requested_seconds)} s" if requested_seconds else ""))
-    if requested_seconds and abs(duration - requested_seconds) / requested_seconds > 0.1:
-        extra_words = round(total - requested_seconds * v)
-        warnings.insert(0, f"dura {mmss(duration)} y pediste {round(requested_seconds)} s: {'sacá' if extra_words > 0 else 'sumá'} unas {abs(extra_words)} palabras "
-                         f"y guardalo de nuevo con --id {gid}")
+    saved = reloop.request("PUT", f"/api/preproduction/scripts/{gid}", g)
+    summary = f"✔ Guion guardado: «{re.sub('<[^>]+>', '', saved['titulo'])}»"
+    print_script_times(saved, pace, source, summary)
     for a in warnings:
         print(f"  ⚠️  {a}")
     print(f"ID {gid}")
@@ -870,6 +958,17 @@ def recording_edit(path):
     return edit, files, errors + file_errors
 
 
+def post_script_edit(gid, stored, edit, command):
+    """Reject a stale edit if someone changed the script while files or timing data were being read."""
+    try:
+        return reloop.request("POST", f"/api/preproduction/scripts/{gid}", {**edit, "editado_base": stored["editado"]})
+    except SystemExit as refused:
+        if refused_with(refused, 409):
+            sys.exit(f"✗ El guion {gid} cambió y no guardé la modificación. "
+                     f"Revisalo con «show {gid}» antes de volver a usar «{command}».")
+        raise
+
+
 def save_recording(gid, path):
     """Changes only «para_grabar» and «recursos» of the script `gid`, uploading the files the JSON names by path.
 
@@ -885,16 +984,9 @@ def save_recording(gid, path):
     stored = stored_script(gid)
     if stored is None:
         sys.exit(f"✗ No hay un guion con el id {gid}: «recording» solo completa uno que ya está guardado (mirá los ids con «list», o creá el guion con «save»).")
-    base = stored.get("editado")
     if isinstance(edit.get("recursos"), dict) and isinstance(edit["recursos"].get("archivos"), list):
         upload_resource_files(gid, edit, files)
-    try:
-        d = reloop.request("POST", f"/api/preproduction/scripts/{gid}", {**edit, "editado_base": base})
-    except SystemExit as refused:
-        if refused_with(refused, 409):
-            sys.exit(f"✗ No lo guardé: el guion {gid} cambió mientras lo completabas (la persona lo corrigió en la página, o se guardó otra versión). "
-                     f"Miralo con «show {gid}», ajustá el archivo y volvé a correr «recording».")
-        raise
+    d = post_script_edit(gid, stored, edit, "recording")
     print(f"✔ «Para grabar» y recursos guardados en «{re.sub('<[^>]+>', '', d['titulo'])}» (las líneas quedaron como estaban)")
     for a in recording_warnings(edit, stored):
         print(f"  ⚠️  {a}")
@@ -910,7 +1002,7 @@ def list_all():
           f"Tu ritmo: sin medir (se usa {decimal_comma(AVERAGE_PACE)}, el promedio)")
     print(f"\nGuiones ({len(d['guiones'])}):")
     for g in d["guiones"]:
-        print(f"  {g['id']}  {g['estado']:10s} {g['segundos']} s · {g['palabras']} palabras · {g['ganchos']} gancho(s) · "
+        print(f"  {g['id']}  {g['estado']:10s} {duration_label(g.get('segundos'))} · {g['palabras']} palabras · {g['ganchos']} gancho(s) · "
               f"{re.sub('<[^>]+>', '', g['titulo'])}  →  {link(g['id'])}")
         print(f"      {intent_summary({'intencion': g.get('intencion'), 'forma': g.get('forma'), 'pedido': {'tipo': g.get('pedido')}})}")
     print(f"\nEstilos ({len(d['estilos'])}):")
@@ -944,7 +1036,8 @@ def show(gid):
     g = reloop.request("GET", f"/api/preproduction/scripts/{gid}")
     strip_tags = lambda t: re.sub(r"<[^>]+>", "", (t or "").replace("<br>", " / "))
     chosen_hook = g["ganchos"][g.get("elegido", 0)]
-    print(f"# {strip_tags(g['titulo'])}  ({g['estado']}, {g['segundos']} s, estilo {g['estilo'].get('nombre')}, forma {SHAPES.get(g.get('forma'), g.get('forma') or 'sin formato')})")
+    print(f"# {strip_tags(g['titulo'])}  ({g['estado']}, {duration_label(g.get('segundos'))}, "
+          f"estilo {g['estilo'].get('nombre')}, forma {SHAPES.get(g.get('forma'), g.get('forma') or 'sin formato')})")
     print(f"Intención, formato y pedido: {intent_summary(g)}")
     print(f"Idea: {g.get('idea') or '(sin idea guardada)'}\n")
     def print_shots(shots):
@@ -974,14 +1067,21 @@ def show(gid):
 
 
 def add_hook(gid, says, card, angle):
+    if not word_count(says):
+        sys.exit("Falta el texto del gancho. Escribí lo que vas a decir en --says.")
     reloop.ensure_running()
-    g = reloop.request("GET", f"/api/preproduction/scripts/{gid}")
-    vs = [v for v in g.get("variantes") or [] if v.get("dice")]
-    if len(vs) >= 2:
-        sys.exit("Ya tiene 3 ganchos: con eso alcanza para Trial Reels (van los 3 y el que más enganche pasa al perfil).")
-    vs.append({"dice": says, "placa": card, "angulo": angle})
-    reloop.request("POST", f"/api/preproduction/scripts/{gid}", {"variantes": vs})
-    print(f"✔ Gancho extra {len(vs) + 1} guardado en «{re.sub('<[^>]+>', '', g['titulo'])}» → {link(gid)}")
+    script = reloop.request("GET", f"/api/preproduction/scripts/{gid}")
+    variants = [variant for variant in script.get("variantes") or [] if variant.get("dice")]
+    if len(variants) + 1 >= MAX_HOOK_NUMBER:
+        sys.exit(f"El guion ya tiene {MAX_HOOK_NUMBER} ganchos. Elegí cuáles querés conservar antes de sumar otro.")
+    variants.append({"dice": says, "placa": card, "angulo": angle})
+    pace, source = saved_pace()
+    saved = post_script_edit(gid, script, {"variantes": variants}, "hook")
+    title = re.sub("<[^>]+>", "", saved["titulo"])
+    print_script_times(saved, pace, source, f"✔ G{len(variants) + 1} guardado en «{title}»")
+    for warning in story_warnings(saved, pace, {}):
+        print(f"  ⚠️  {warning}")
+    print(f"LINK {link(gid)}")
 
 
 # ---------------------------------------------------------------- copying a video's style
@@ -1059,7 +1159,7 @@ if __name__ == "__main__":
     s.add_argument("id"); s.add_argument("file", help="un JSON con «para_grabar» y/o «recursos» (sintaxis en la ayuda de este archivo)")
     commands.add_parser("list", help="tus guiones, estilos y ritmo")
     s = commands.add_parser("show", help="un guion completo"); s.add_argument("id")
-    s = commands.add_parser("hook", help="suma un gancho extra")
+    s = commands.add_parser("hook", help="suma un gancho y estima cada versión por separado")
     s.add_argument("id"); s.add_argument("--says", required=True); s.add_argument("--card", default=""); s.add_argument("--angle", default="")
     s = commands.add_parser("style", help="mide un video para copiar su estilo"); s.add_argument("video")
     s = commands.add_parser("save-style", help="guarda el estilo que escribió Claude"); s.add_argument("id"); s.add_argument("file")

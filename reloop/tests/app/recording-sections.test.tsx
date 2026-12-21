@@ -222,10 +222,14 @@ describe("«Para grabar» y «Recursos para compartir»", () => {
 
     it("no cambia cuánto dura el guion: las palabras cuentan solo las líneas", async () => {
       openScript(OLD_SCRIPT);
-      const before = (await screen.findByText(/palabras · dura/)).textContent;
+      const comparison = { name: "Duración por versión" };
+      const before = (await screen.findByRole("table", comparison)).textContent;
       cleanup();
       openScript({ ...PLANNED_SCRIPT, ...SHARING_SCRIPT, para_grabar: PLANNED_SCRIPT.para_grabar });
-      expect((await screen.findByText(/palabras · dura/)).textContent).toBe(before);
+      expect(
+        (await screen.findByRole("table", comparison)).textContent,
+        "ERROR: cambió la duración al sumar recursos. POR QUÉ: solo se cuenta lo que se dice. CÓMO: revisá las líneas de measureVersions en script-editor.tsx.",
+      ).toBe(before);
     });
   });
 

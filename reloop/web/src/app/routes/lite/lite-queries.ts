@@ -96,6 +96,8 @@ export interface Script {
   id: string;
   titulo?: string;
   estado?: "por grabar" | "grabado";
+  /** Target length of each complete video. */
+  segundos?: number;
   ganchos?: { dice?: string }[];
   elegido?: number;
   variantes?: { dice?: string }[];

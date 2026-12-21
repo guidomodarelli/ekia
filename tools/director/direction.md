@@ -40,13 +40,25 @@ document = {
     "pedido": {"tipo": "enlace"},
     "audience": {"viewer": "Consultorios", "jargon": {"CRM": "agenda de clientes"}},
     "gancho": "¿Perdés turnos por olvidos?",
+    "ganchos_extra": [
+        "¿Otra vez quedó un hueco en la agenda? Mirá cómo confirmar la reserva.",
+        "Una persona reserva hoy para la semana que viene. ¿Cómo le recordás la cita a tiempo?"
+    ],
     "lineas": ["Mirá esta reserva.", "Ahorrás tiempo sin repetir los datos."],
     "cierre": "Tocá el enlace para ver la demostración."
 }
 errors, warnings = preproduction.check_script(preproduction.simple_to_full(document))
 ```
 
-También se puede indicar `profile` en lugar de `audience` para leer la ficha privada. La audiencia explícita del guion gana. Ninguno de estos dos campos locales se envía a Reloop. El guardado conserva el flujo habitual. El control evalúa cada gancho con el mismo cuerpo y estima los segundos con el ritmo de referencia. Para vender revisa si se habla a quien mira en los primeros tres segundos, el beneficio, la prueba, las cifras, las garantías y la acción. Una repetición o un término técnico pueden ser deliberados. Las señales son aproximaciones para revisar, no bloqueos ni medidas de interés.
+También se puede indicar `profile` en lugar de `audience` para leer la ficha privada. La audiencia explícita del guion gana. Ambos campos se usan solo en la compu.
+
+Cada apertura va completa en `gancho` (G1) o en un elemento de `ganchos_extra` (G2 y G3). Pueden durar distinto y tener varias frases. El desarrollo puede ocupar una sola línea o varias. Separá las ideas donde sea natural respirar y cerrá según el pedido. Si preparaste más opciones, elegí hasta tres ganchos y hasta dos alternativas al cierre antes de guardar. En el formato anterior, G1 es el candidato elegido de `ganchos` y G2 y G3 salen de `variantes`.
+
+`preproduction.py save` y `preproduction.py hook` muestran cuánto dura cada apertura y cuánto dura su versión completa. Al calcular cada total se cuentan una vez el desarrollo y el cierre elegido. Los tiempos y avisos `story.*` usan el ritmo de habla guardado en Reloop. En la revisión local con `check_script` podés pasar `ritmo` en el guion, en palabras por segundo. A falta de una medición se usa el promedio de 2,7.
+
+El campo `segundos` es opcional. Si lo omitís, un guion nuevo queda con duración libre y `save --id` conserva el objetivo del guion que reemplazás. Usá `"segundos": 0` para quitar el objetivo. Con `"segundos": 30`, por ejemplo, el aviso te indica qué versiones se alejan más del 10 % de los 30 segundos para que las pruebes en voz alta. Con duración libre solo se estiman los tiempos.
+
+El control avisa si detecta un hueco de plantilla como `[resultado]` en una apertura. Para vender revisa si se habla a quien mira en los primeros tres segundos, el beneficio, la prueba, las cifras, las garantías y la acción. Una repetición o un término técnico pueden ser deliberados. Estos avisos orientan la revisión y permiten guardar el guion.
 
 Al editar con audiencia y voz, el modelo local clasifica el papel de las frases en una muestra de hasta 40. Solo puede seleccionar funciones. Las citas y tiempos se extraen del material. Una cita identificada como ejemplo indica qué mirar, sin certificar la afirmación. El resto del corte sigue pasando por los controles de texto. Los avisos `story.*` indican el segundo real. Se conserva el análisis original en `narrative.json` dentro de la carpeta de trabajo y el final en `direction.narrative` del informe. Al cambiar el texto o el público en un borrador, se recalculan los avisos y se descartan las clasificaciones obsoletas. La revisión automática no reescribe el audio.
 

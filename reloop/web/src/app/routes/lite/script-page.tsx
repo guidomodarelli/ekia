@@ -11,10 +11,12 @@ import { Button } from "../../../ui/button.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { storiesKeys } from "../../api/queries/stories.ts";
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
+import { ScriptDurations } from "../preproduction/script-durations.tsx";
 import { closingTexts, intentLabel, requestLabel, shapeLabel } from "../preproduction/script-intent-model.ts";
+import { measureVersions } from "../preproduction/script-text.ts";
 import { BackButton } from "./back-button.tsx";
 import { BOTTOM_SAFE_AREA, TOP_BAR, TOP_BAR_TITLE } from "./lite-classes.ts";
-import { scriptDuration, scriptPlainText, scriptRichText, scriptWordCount } from "./lite-format.ts";
+import { scriptDuration, scriptPlainText, scriptRichText } from "./lite-format.ts";
 import { liteKeys, scriptQuery, scriptsQuery, type Script, type ScriptsAnswer } from "./lite-queries.ts";
 import { isLayerOpen, useLiteUi } from "./lite-ui.tsx";
 import { LoadingMascot } from "./loading-mascot.tsx";
@@ -178,15 +180,26 @@ function ScriptBody({ script, rate }: { script: Script; rate: number }) {
   const hooks = hooksOf(script);
   const lines = linesOf(script);
   const closing = closingOf(script);
-  const words = scriptWordCount([...hooks.slice(0, 1), ...lines, closing]);
+  const requestedSeconds = script.segundos ?? 0;
+  const versions = measureVersions(hooks, [...lines, closing], rate, requestedSeconds);
+  const status = script.estado === "grabado" ? "Grabado" : "Por grabar";
   const decisions = [intentLabel(script.intencion), shapeLabel(script.forma), requestLabel(script.pedido?.tipo)]
     .filter(Boolean)
     .join(" · ");
   return (
     <div>
-      <p className="px-[22px] pt-0.5 pb-3 text-xs font-medium tracking-[0.04em] text-muted-foreground">
-        ≈ {scriptDuration(words, rate)} a tu ritmo · {script.estado === "grabado" ? "Grabado" : "Por grabar"}
-      </p>
+      <div className="flex max-w-2xl flex-wrap items-center gap-x-2.5 gap-y-1 px-5 pt-0.5 pb-3 text-xs text-muted-foreground">
+        {versions.length > 1 ? (
+          <>
+            <span className="font-medium">{status}</span>
+            <ScriptDurations versions={versions} requestedSeconds={requestedSeconds} />
+          </>
+        ) : (
+          <span>
+            ≈ {scriptDuration(versions[0].words, rate)} a tu ritmo · {status}
+          </span>
+        )}
+      </div>
       {decisions ? <p className="px-[22px] pb-3 text-[13px] leading-snug text-muted-foreground">{decisions}</p> : null}
       <ScriptExtras script={script} />
       {hooks.map((hook, index) => (

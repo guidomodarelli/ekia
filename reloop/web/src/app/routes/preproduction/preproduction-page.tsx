@@ -55,6 +55,7 @@ import { episodeAsScriptIdea } from "../series/series-model.ts";
 import { IdeaComposer } from "./idea-composer.tsx";
 import {
   DEFAULT_SECONDS,
+  FREE_DURATION,
   MAX_SECONDS,
   MIN_IDEA_WORDS,
   MIN_SECONDS,
@@ -117,7 +118,12 @@ const savedChoice = <Value extends string>(key: string, isValue: (value: unknown
   return isValue(saved) ? saved : "";
 };
 
-const clampSeconds = (seconds: number) => Math.max(MIN_SECONDS, Math.min(MAX_SECONDS, seconds));
+/** The missing preference starts at 30 seconds. A stored zero is a deliberate choice. */
+function savedSeconds(): number {
+  const saved = readPreference(PREPRODUCTION_STORAGE_KEYS.seconds);
+  if (saved === String(FREE_DURATION)) return FREE_DURATION;
+  return Math.max(MIN_SECONDS, Math.min(MAX_SECONDS, Number(saved) || DEFAULT_SECONDS));
+}
 
 /**
  * Whether the person is typing in the open script: in one of its lines or in one of the text fields of its side panel
@@ -184,9 +190,7 @@ export function PreproductionPage() {
   const waiting = requestedAt > 0;
   const [idea, setIdea] = useState(() => readPreference(PREPRODUCTION_STORAGE_KEYS.idea) ?? "");
   const [notice, setNotice] = useState("");
-  const [seconds, setSeconds] = useState(() =>
-    clampSeconds(Number(readPreference(PREPRODUCTION_STORAGE_KEYS.seconds)) || DEFAULT_SECONDS),
-  );
+  const [seconds, setSeconds] = useState(savedSeconds);
   const [intent, setIntent] = useState<ScriptIntent | "">(() =>
     savedChoice(PREPRODUCTION_STORAGE_KEYS.intent, isIntent),
   );
@@ -248,7 +252,8 @@ export function PreproductionPage() {
     if (!isNewScript) return;
     setUnfolded(ONLY_THE_SCRIPT);
     savePreference(PREPRODUCTION_STORAGE_KEYS.lastScript, data.id);
-    if (data.segundos) setSeconds(data.segundos);
+    if (data.segundos !== undefined && readPreference(PREPRODUCTION_STORAGE_KEYS.seconds) === null)
+      setSeconds(data.segundos);
   }
 
   function hide(): void {
@@ -561,8 +566,8 @@ export function PreproductionPage() {
           {offNotice}
           <h1 className="mt-1 display-title text-[40px] leading-none sm:text-5xl">Tu próximo guion</h1>
           <p className="mt-2.5 text-[15px] leading-[1.55] text-muted-foreground">
-            Contá tu idea abajo y tocá la flecha: se copia el pedido para el chat de Claude, que te arma el guion en
-            líneas cortas, listas para decir. Aparece acá solo.
+            Contá tu idea abajo y tocá la flecha para copiar el pedido. Pegalo en el chat de Claude y tu guion va a
+            aparecer acá, listo para grabar a tu ritmo.
           </p>
           {list.isSuccess && !scripts.length ? (
             <EmptyState

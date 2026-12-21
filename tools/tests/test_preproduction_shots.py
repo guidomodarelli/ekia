@@ -67,6 +67,17 @@ class ShotsInTheSimpleScriptTests(unittest.TestCase):
 
 
 class ShotCheckTests(unittest.TestCase):
+    def test_too_many_shots_call_for_grouping_actions_in_the_same_opening_or_closing(self):
+        shots = [{"plano": "medio"}] * 7
+        errors = errors_of(simple_script(gancho={"dice": "¿Hay lugar?", "tomas": shots},
+                                         ganchos_extra=[{"dice": "Mirá la fecha.", "tomas": shots}],
+                                         cierre={"texto": CLOSING, "tomas": shots}))
+        self.assertEqual(errors, [
+            f"{place} tiene 7 tomas. Agrupá las acciones en hasta 6 tomas y conservá el texto completo"
+            for place in ("el gancho", "el gancho extra 2", "el cierre")
+        ], "ERROR: el límite de tomas modifica el guion. POR QUÉ: las acciones se pueden agrupar en la misma "
+           "apertura o cierre. CÓMO: revisá shot_errors en tools/preproduction.py.")
+
     def test_a_value_off_the_list_stops_the_save_and_says_what_to_write(self):
         errors = errors_of(simple_script(lineas=[LINES[0], {"texto": LINES[1], "tomas": [
             {"plano": "medio"}, {"plano": "medio", "movimiento": "zoom"}]}]))

@@ -159,11 +159,11 @@ export function ScriptPanel() {
                   {isNew(script) ? <NewBadge>NUEVO</NewBadge> : null}
                   <span dangerouslySetInnerHTML={{ __html: scriptRichText(script.titulo) }} />
                 </b>
-                <small className="mt-1 block truncate text-[12.5px] text-muted-foreground">
+                <small className="mt-1 block text-[12.5px] text-muted-foreground">
                   {[intentLabel(script.intencion), shapeLabel(script.forma)].filter(Boolean).join(" · ")}
                   {script.intencion || script.forma ? " · " : ""}≈{" "}
                   {scriptDuration(script.palabras || 0, speakingRateOf(scripts.data))} a tu ritmo
-                  {(script.ganchos || 1) > 1 ? ` · ${script.ganchos} ganchos` : ""}
+                  {(script.ganchos || 1) > 1 ? ` con G1 · ${script.ganchos} ganchos` : ""}
                 </small>
               </div>
               <ChevronRight className="size-4 flex-none text-muted-foreground" strokeWidth={2.4} aria-hidden="true" />
