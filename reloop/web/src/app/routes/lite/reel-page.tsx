@@ -35,6 +35,7 @@ import { useAttentiveResponse } from "../../components/claude-attentive-dock.tsx
 import { videoLink } from "../../lib/share.ts";
 import { useDictation } from "../../lib/use-dictation.ts";
 import { BackButton } from "./back-button.tsx";
+import { CompareButton } from "../compare/compare-button.tsx";
 import { OutcomeDialog } from "../../components/outcomes/outcome-dialog.tsx";
 import { CommentsDrawer } from "./comments-drawer.tsx";
 import { PausesDrawer } from "./pauses-drawer.tsx";
@@ -212,9 +213,13 @@ export function ReelPage({ id }: { id: string }) {
     return () => {
       observer.disconnect();
       clearInterval(camSync);
-      player.pause();
-      player.removeAttribute("src");
-      player.load?.();
+      // Strict Mode restarts effects on the same mounted element. Releasing its source
+      // there would leave the review (and the position copied into Compare) empty.
+      if (!player.isConnected) {
+        if (!player.paused) player.pause();
+        player.removeAttribute("src");
+        player.load?.();
+      }
     };
   }, []);
 
@@ -460,6 +465,7 @@ export function ReelPage({ id }: { id: string }) {
               )}
             />
           </label>
+          <CompareButton baseId={id} player={() => video.current} lite />
           {waitingPauses != null ? (
             <IconButton
               label={waitingPauses ? `Pausas (${waitingPauses} para decidir)` : "Pausas"}

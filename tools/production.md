@@ -39,3 +39,9 @@ En **Aprendizajes** elegí dos piezas y una medida en común. Para comparar cost
 ## Grabá por partes
 
 En un guion, elegí **Grabar por bloques**. Grabá con la cámara que usás siempre. El lector te muestra las frases y conserva las que dejaste pendientes. En **Tomas** vinculá las grabaciones de la biblioteca. Para las imágenes que ilustran cada frase usá **Apoyos**. Cuando termines, elegí **Preparar edición** y revisá el pedido. El [detalle del lector](../reloop/web/src/app/routes/recording/README.md) explica qué se mide al previsualizar una toma.
+
+## Combiná dos ediciones
+
+Abrí un video, tocá **Comparar** y elegí otra versión. Repetí el tramo que te interesa, alterná entre A y B y elegí qué conservar de cada una. Escribí el motivo y tocá **Guardar decisión**. Podés volver al tramo desde el historial.
+
+**Pedir versión integrada** prepara una edición nueva con las decisiones de esa revisión. El kit puede combinar por tramo la imagen completa de un video con el audio completo del otro. Si necesitás separar un subtítulo ya impreso en la imagen o una voz que está mezclada con música, el editor necesita el proyecto editable. Los originales quedan intactos.
