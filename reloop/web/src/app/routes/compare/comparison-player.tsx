@@ -13,6 +13,8 @@ import type { DraftRange } from "./use-decision.ts";
 
 /** A point comment has no duration. Give it context on both sides until the reviewer adjusts the fields. */
 const POINT_CONTEXT_SECONDS = 1.5;
+/** Like the desktop and Lite players, seek past the end of a browser recording that has no duration header. */
+const WEBM_END_PROBE_SECONDS = 1e7;
 
 interface PlayerProps {
   pair: Comparison;
@@ -25,7 +27,7 @@ interface PlayerProps {
   report: (source: EditSource, failed: boolean) => void;
   choose: () => void;
   update: (range: DraftRange) => void;
-  measure: (duration: number) => void;
+  measure: (source: EditSource, duration: number) => void;
 }
 
 function transfer(
@@ -127,6 +129,31 @@ export function ComparisonPlayer({
   const start = Number(range.start);
   const end = Number(range.end);
   const invalid = showError && !valid;
+
+  function readDuration(source: EditSource, video: HTMLVideoElement) {
+    if (Number.isFinite(video.duration) && video.duration > 0) measure(source, video.duration);
+  }
+
+  function loadMetadata(source: EditSource, video: HTMLVideoElement) {
+    report(source, false);
+    const resume = source === "base" && !video.currentTime ? initial : null;
+    if (video.duration === Infinity) {
+      const position = video.currentTime;
+      video.addEventListener(
+        "timeupdate",
+        () => {
+          readDuration(source, video);
+          if (resume) transfer(resume, video, Math.min(duration, video.duration));
+          else video.currentTime = position;
+        },
+        { once: true },
+      );
+      video.currentTime = WEBM_END_PROBE_SECONDS;
+      return;
+    }
+    readDuration(source, video);
+    if (resume) transfer(resume, video, duration);
+  }
 
   function play(video: HTMLVideoElement) {
     setPlayError(false);
@@ -259,12 +286,8 @@ export function ComparisonPlayer({
             preload="metadata"
             src={`/raw/${pair[source].id}`}
             onPlay={() => setPlayError(false)}
-            onLoadedMetadata={(event) => {
-              const video = event.currentTarget;
-              report(source, false);
-              if (Number.isFinite(video.duration) && video.duration > 0) measure(video.duration);
-              if (source === "base" && initial && !video.currentTime) transfer(initial, video, duration);
-            }}
+            onLoadedMetadata={(event) => loadMetadata(source, event.currentTarget)}
+            onDurationChange={(event) => readDuration(source, event.currentTarget)}
             onError={() => report(source, true)}
           />
         ))}
@@ -321,7 +344,11 @@ export function ComparisonPlayer({
           {loop ? "Detener repetición" : "Repetir tramo"}
         </Button>
       </div>
-      {invalid ? (
+      {!failed && !Number.isFinite(duration) ? (
+        <p role="status" className="m-0 text-sm text-muted-foreground">
+          Midiendo la duración de las dos ediciones…
+        </p>
+      ) : invalid ? (
         <p id="comparison-range-error" role="alert" className="m-0 text-destructive">
           El inicio tiene que ser anterior al fin y ambos deben quedar dentro de las dos ediciones.
         </p>

@@ -474,3 +474,38 @@ it("allows one in-flight save and keeps the submitted selection intact until the
     "ERROR: Se enviaron pedidos de más. POR QUÉ: hubo doble clic. CÓMO: protegé el submit mientras se guarda.",
   ).toHaveLength(1);
 });
+
+it.each([12, null])(
+  "requires both durations and tracks WebM metadata changes when A initially has %s seconds",
+  async (duration) => {
+    await showReview(`/v/${first}?compare=${second}`, {
+      [`GET ${path}`]: {
+        status: 200,
+        body: { ...edits, base: { ...edits.base, duration }, alternative: { ...edits.alternative, duration: null } },
+      },
+    });
+    const panel = await chooseMix();
+    const base = panel.getByLabelText<HTMLVideoElement>("Video A");
+    const alternative = panel.getByLabelText<HTMLVideoElement>("Video B");
+    const end = panel.getByRole<HTMLInputElement>("spinbutton", { name: "Fin en segundos" });
+    const save = panel.getByRole<HTMLButtonElement>("button", { name: "Guardar decisión" });
+    const guide =
+      "POR QUÉ: El tramo debe existir en ambas ediciones. CÓMO: revisá los eventos de duración en comparison-player.tsx y el límite de compare-content.tsx.";
+    Object.defineProperty(base, "duration", { configurable: true, value: 12 });
+    fireEvent.loadedMetadata(base);
+    Object.defineProperty(alternative, "duration", { configurable: true, value: Infinity });
+    fireEvent.loadedMetadata(alternative);
+
+    expect(end.value, `ERROR: Usó la duración de una sola edición. ${guide}`).toBe("");
+    expect(save.disabled, `ERROR: Se puede guardar antes de conocer el final. ${guide}`).toBe(true);
+    expect(alternative.currentTime, `ERROR: No se buscó el final del WebM. ${guide}`).toBeGreaterThan(12);
+    Object.defineProperty(alternative, "duration", { configurable: true, value: 4.5 });
+    fireEvent.durationChange(alternative);
+    fireEvent.timeUpdate(alternative);
+    expect(end.value, `ERROR: No se ajustó el límite al video corto. ${guide}`).toBe("4.5");
+    expect(alternative.currentTime, `ERROR: La búsqueda dejó el video al final. ${guide}`).toBe(0);
+    expect(save.disabled, `ERROR: No se habilitó el tramo comprobado. ${guide}`).toBe(false);
+    fireEvent.change(end, { target: { value: "5" } });
+    expect(save.disabled, `ERROR: Se habilitó un tramo demasiado largo. ${guide}`).toBe(true);
+  },
+);

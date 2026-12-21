@@ -14,13 +14,15 @@ let app: DevApp;
 let browser: Browser;
 let baseId: string;
 let alternativeId: string;
+let streamingId: string;
 const title = "Cambios en el sonido del final y en la apertura de la entrevista con un título largo para celular";
 const kit = resolve(import.meta.dirname, "../../..");
 const python = [join(kit, "python/Scripts/python.exe"), join(kit, "python/bin/python")].find(existsSync) ?? "python3";
 
 /** Generate small seekable fixtures with distinct pictures and audio, including on CI without system ffmpeg. */
-function sample(ffmpeg: string, directory: string, color: string, tone: number) {
+function sample(ffmpeg: string, directory: string, color: string, tone: number, live = false) {
   const filename = join(directory, color + ".webm");
+  const seconds = live ? 2 : 4;
   execFileSync(ffmpeg, [
     "-v",
     "error",
@@ -28,17 +30,18 @@ function sample(ffmpeg: string, directory: string, color: string, tone: number) 
     "-f",
     "lavfi",
     "-i",
-    `color=c=${color}:s=180x320:d=4:r=25`,
+    `color=c=${color}:s=180x320:d=${seconds}:r=25`,
     "-f",
     "lavfi",
     "-i",
-    `sine=frequency=${tone}:duration=4`,
+    `sine=frequency=${tone}:duration=${seconds}`,
     "-threads",
     "1",
     "-c:v",
     "libvpx",
     "-c:a",
     "libopus",
+    ...(live ? ["-live", "1"] : []),
     filename,
   ]);
   return readFileSync(filename);
@@ -78,6 +81,7 @@ beforeAll(async () => {
     }).trim();
     baseId = await upload("Entrevista inicial", sample(ffmpeg, directory, "indigo", 440));
     alternativeId = await upload(title, sample(ffmpeg, directory, "green", 880));
+    streamingId = await upload("Grabación del navegador", sample(ffmpeg, directory, "blue", 550, true));
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -257,20 +261,29 @@ it("saves once on desktop, shows that revision in Lite and fits the narrow playe
     ).toBe(`/lite/crear?comparison=${baseId}&revision=1&alternative=${alternativeId}`);
     await page.getByRole("link", { name: "Pedir versión integrada" }).click();
     const input = page.getByLabel("Tu pedido");
-    expect(await input.inputValue()).not.toContain("/api/");
+    expect(
+      await input.inputValue(),
+      "ERROR: El pedido expone una dirección interna. POR QUÉ: El texto se va a compartir con el asistente. CÓMO: Revisá la propuesta de texto en create.tsx.",
+    ).not.toContain("/api/");
     await page.getByText(/1.25–2.75 s · Mezcla de audio de B/).waitFor();
     await input.fill("Mantené la apertura de la primera versión.");
     await page.getByRole("button", { name: "Preparar pedido" }).click();
     await page.getByRole("button", { name: "Copiar pedido" }).waitFor();
     const jobId = new URL(page.url()).searchParams.get("job");
     const saved = await (await fetch(app.url + "/api/production/jobs/" + jobId)).json();
-    expect(saved).toMatchObject({
+    expect(
+      saved,
+      "ERROR: Cambió el montaje al crear el pedido. POR QUÉ: Los tramos y la revisión deben coincidir con las decisiones guardadas. CÓMO: Revisá el contexto de comparación en production/resources.ts.",
+    ).toMatchObject({
       kind: "compare",
       comparisonRevision: 1,
       context: { comparison: { segments: [{ start: 1.25, end: 2.75, mix: "alternative" }] } },
       resources: ["video:" + baseId, "video:" + alternativeId],
     });
-    expect(await page.evaluate(() => document.body.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(
+      await page.evaluate(() => document.body.scrollWidth <= window.innerWidth),
+      "ERROR: El pedido desborda el celular. POR QUÉ: Las dos versiones tienen que poder revisarse en Lite. CÓMO: Revisá los anchos de create.tsx.",
+    ).toBe(true);
   } finally {
     await page.close();
   }
@@ -411,6 +424,42 @@ it("keeps a long comment's whole interval visible before scrolling on a narrow p
       [await page.getByLabel("Inicio en segundos").inputValue(), await page.getByLabel("Fin en segundos").inputValue()],
       "ERROR: El tramo no coincide con la marca. POR QUÉ: el comentario fijó 1,2 a 2,8 segundos. CÓMO: usá los tiempos de /api/compare en comparison-player.tsx.",
     ).toStrictEqual(["1.2", "2.8"]);
+  } finally {
+    await page.close();
+  }
+});
+
+it("discovers the end of a short WebM without a duration header in the inactive player", async () => {
+  const page = await browser.newPage();
+  try {
+    await page.goto(`${app.url}/v/${baseId}?compare=${streamingId}`);
+    const end = page.getByLabel("Fin en segundos");
+    await end.waitFor();
+    const measured = await page.waitForFunction(
+      () => {
+        const alternative = document.querySelector<HTMLVideoElement>('[role="dialog"] video[aria-label="Video B"]');
+        const input = document.querySelector<HTMLInputElement>('[aria-label="Fin en segundos"]');
+        return (
+          alternative &&
+          input &&
+          Number.isFinite(alternative.duration) &&
+          alternative.currentTime < 0.1 &&
+          Number(input.value) === alternative.duration &&
+          alternative.duration
+        );
+      },
+      undefined,
+      { timeout: 6000 },
+    );
+    expect(
+      await measured.jsonValue(),
+      "ERROR: Se usó el video más largo. POR QUÉ: El WebM sin duración termina primero. CÓMO: revisá la medición en comparison-player.tsx.",
+    ).toBeCloseTo(2, 1);
+    await end.fill("3");
+    expect(
+      await page.getByRole("button", { name: "Repetir tramo" }).isDisabled(),
+      "ERROR: Se habilitó un tramo inexistente. POR QUÉ: La toma B dura dos segundos. CÓMO: revisá el máximo en compare-content.tsx.",
+    ).toBe(true);
   } finally {
     await page.close();
   }

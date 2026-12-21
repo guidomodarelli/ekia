@@ -124,14 +124,21 @@ function LibraryPicker({ baseId, select }: Pick<CompareProps, "baseId" | "select
 }
 
 function Workspace({ pair, initial, choose, lite, drafts, setDrafts }: CompareProps & { pair: Comparison }) {
-  const [measured, setMeasured] = useState(Infinity);
+  const [measured, setMeasured] = useState<Partial<Record<EditSource, number>>>({});
   const [missing, setMissing] = useState<Partial<Record<EditSource, boolean>>>({});
   const failed = EDITS.find((source) => missing[source]);
-  const duration = Math.min(sharedDuration(pair), measured);
+  // A known length is an upper bound, not proof that the other edition reaches that point.
+  const bothKnown = EDITS.every((source) => pair[source].duration != null || measured[source] !== undefined);
+  const duration = bothKnown
+    ? Math.min(sharedDuration(pair), measured.base ?? Infinity, measured.alternative ?? Infinity)
+    : Infinity;
   const decision = useDecision(pair, { drafts, setDrafts });
   const displayed = decision.draft.range ?? { start: "0", end: Number.isFinite(duration) ? String(duration) : "" };
   const valid =
-    !!displayed.start && !!displayed.end && validInterval(Number(displayed.start), Number(displayed.end), duration);
+    bothKnown &&
+    !!displayed.start &&
+    !!displayed.end &&
+    validInterval(Number(displayed.start), Number(displayed.end), duration);
   return (
     <div className="grid gap-5 lg:h-full lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[minmax(0,1fr)]">
       <ComparisonPlayer
@@ -145,7 +152,9 @@ function Workspace({ pair, initial, choose, lite, drafts, setDrafts }: ComparePr
         locked={decision.locked}
         choose={choose}
         update={(range) => decision.edit({ range })}
-        measure={(seconds) => setMeasured((previous) => Math.min(previous, seconds))}
+        measure={(source, seconds) =>
+          setMeasured((previous) => (previous[source] === seconds ? previous : { ...previous, [source]: seconds }))
+        }
       />
       <DecisionEditor pair={pair} range={displayed} valid={valid && !failed} lite={lite} decision={decision} />
     </div>
