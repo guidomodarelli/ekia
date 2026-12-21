@@ -275,3 +275,77 @@ def test_3d_review_can_use_a_real_state_absent_from_the_profile(tmp_path, record
     assert [item["id"] for item in plan.direction["inserts"]] == ["clock", "clock_ringing"], (
         "ERROR: se perdió un cambio de estado. POR QUÉ: el perfil puede tener una sola imagen de un objeto animado. "
         "CÓMO: verificá la familia completa de la plantilla seleccionada en tools/director/illustrations.py.")
+
+
+def animation_style(workspace, terms, identity="pixel"):
+    folder = workspace / "styles" / "kinetic"
+    folder.mkdir(parents=True)
+    (folder / "director.json").write_text(json.dumps({"preferences": {"identity": identity},
+                                                      "animation_terms": terms}))
+
+
+@pytest.mark.parametrize("expression", ["reloj", "¡RELÓJ!"])
+def test_animation_reserves_only_the_automatic_image_and_keeps_the_manual_choice(tmp_path, recording, expression):
+    project, clip = recording
+    own_clock(tmp_path)
+    animation_style(tmp_path, {"pixel": [expression]})
+    context = context_for(tmp_path, "ana", "kinetic", orientation="vertical", graphics="2d")
+    plan_draft(Story(), project, clip, context, "vertical")
+    saved = json.loads(project.draft.read_text())
+    assert saved["inserts"] == [], (
+        "ERROR: la ilustración tapa la animación. POR QUÉ: la identidad activa reserva la frase del reloj. "
+        "CÓMO: filtrá la propuesta automática en tools/director/drafts.py.")
+    saved["inserts"] = [{"id": "clock", "start": 0.2, "end": 1.2}]
+    project.draft.write_text(json.dumps(saved))
+    resumed = read_draft(tmp_path, project.draft)
+    assert resumed.direction["inserts"] == saved["inserts"], (
+        "ERROR: se perdió el cambio manual. POR QUÉ: el reloj sigue autorizado. "
+        "CÓMO: aplicá la reserva solo en plan_draft en tools/director/drafts.py.")
+    assert any(item.get("verdict") == "reserved_animation" and item["id"] == "clock"
+               for item in resumed.direction["decisions"]), (
+        "ERROR: falta el motivo de la omisión. POR QUÉ: el borrador debe explicar la propuesta original. "
+        "CÓMO: guardá la decisión en tools/director/drafts.py.")
+
+
+@pytest.mark.parametrize("terms", [None, [], {"other": ["reloj"]}, {"pixel": "reloj"}, {"pixel": ["..."]},
+                                   {"pixel": [True]}])
+def test_invalid_animation_terms_fail_before_inference(tmp_path, terms):
+    animation_style(tmp_path, terms)
+    with pytest.raises(ValueError, match="animation_terms"):
+        context_for(tmp_path, "ana", "kinetic", orientation="vertical")
+
+
+def test_large_catalog_stays_available_when_the_style_has_precedence(tmp_path, recording):
+    project, clip = recording
+    library = own_clock(tmp_path)
+    entries = [{"id": name, "kind": "image", "description": "Reloj", "path": "watch.png"}
+               for name in ["clock", *(f"item_{index}" for index in range(49))]]
+    (library / "director.json").write_text(json.dumps({"owner": "ana", "catalog": entries}))
+    animation_style(tmp_path, {"pixel": ["reloj"]})
+    context = context_for(tmp_path, "ana", "kinetic", orientation="vertical")
+    draft = plan_draft(Story(), project, clip, context, "vertical", probe_3d=lambda: True)
+    assert not draft.direction["inserts"] and len(draft.context["files"]) == 50, (
+        "ERROR: cambió el catálogo o se tapó la animación. POR QUÉ: el tamaño de la biblioteca no modifica la reserva. "
+        "CÓMO: revisá la prioridad de las imágenes en tools/director/drafts.py.")
+
+
+@pytest.mark.parametrize("source", ["horizontal", "3d", "classic", "video", "template"])
+def test_animation_reservation_respects_engine_identity_and_moving_footage(tmp_path, recording, source):
+    from shutil import copyfile
+
+    project, clip = recording
+    if source != "template":
+        library = own_clock(tmp_path)
+        if source == "video":
+            copyfile(clip["video"], library / "watch.mp4")
+            video = {"id": "clock", "kind": "video", "description": "Reloj", "path": "watch.mp4"}
+            (library / "director.json").write_text(json.dumps({"owner": "ana", "catalog": [video]}))
+    animation_style(tmp_path, {"pixel": ["reloj"]}, "classic" if source == "classic" else "pixel")
+    orientation = "horizontal" if source == "horizontal" else "vertical"
+    graphics = {"3d": "3d", "template": "auto"}.get(source, "2d")
+    context = context_for(tmp_path, "ana", orientation=orientation, style="kinetic", graphics=graphics,
+                          explicit_style=False)
+    draft = plan_draft(Story(), project, clip, context, orientation, probe_3d=lambda: True)
+    assert [item["id"] for item in draft.direction["inserts"]] == ["clock"], (
+        f"ERROR: se perdió el reloj en {source}. POR QUÉ: solo se reservan imágenes personales con identidad activa. "
+        "CÓMO: comprobá el origen del recurso y el motor en tools/director/drafts.py.")

@@ -5,6 +5,7 @@ import re
 from editorial.plan import ACCENT_GAPS
 from editorial.visual import DEFAULTS, MIN_FONT_SIZE
 
+from .animations import animation_terms
 from .profile_data import (AUTO_GRAPHICS, DEFAULT_STYLE, GRAPHICS, KINETIC, identifier, learned_path, learned_state,
                            local_path, read_record, validate_preferences)
 from .profile_catalog import load_catalog
@@ -77,7 +78,7 @@ def load_profile(workspace, profile=None, style=None, *, orientation="vertical",
         raise ValueError("Cada regla de captions debe conservar la cantidad de palabras.")
     return {"profile": profile, "style": style, "engine": engine, "graphics": graphics,
             "preferences": settings, "render": render, "catalog": catalog, "files": files, "music": music,
-            "captions": captions, "warnings": warnings}
+            "captions": captions, "warnings": warnings, "animation_terms": animation_terms(defaults.get("animation_terms", {}))}
 
 
 def apply_captions(words, context):
