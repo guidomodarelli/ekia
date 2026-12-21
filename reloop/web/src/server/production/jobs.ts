@@ -1,0 +1,185 @@
+/** Claim, checkpoint and resume local editorial work without replaying confirmed results. */
+import { jobLimits, taskNames } from "../../comun/production/constants/jobs.ts";
+import { emptyBrief } from "../../comun/production/constants/brief.ts";
+import { canResume, type Job, type JobKind, type JobRequest } from "../../comun/production/jobs.ts";
+import { appliesTo, type Brief } from "../../comun/production/workspace.ts";
+import type { Bindings } from "../env.ts";
+import { fail } from "../http.ts";
+import { nextUpdatedAt } from "../storage/document-text.ts";
+import { readWatchState } from "../storage/watch-state.ts";
+import { JOB_CONFLICT, publicJob, readJob, writeJob, type JobRecord } from "./job-store.ts";
+import { availableResources, checkResources } from "./resources.ts";
+import { checkedText, projectKey, resourcesOf, revisionOf, workspaceOf } from "./workspace.ts";
+
+const DELIVERIES: Record<JobKind, string[]> = {
+  suggest: [],
+  script: ["script"],
+  series: ["series"],
+  edit: ["video"],
+  compare: ["video"],
+  variants: ["video", "piece"],
+  stories: ["story", "piece"],
+  carousel: ["piece"],
+  experiment: ["video", "script", "piece", "story"],
+};
+const AUTO_LEASE_MS = 120_000;
+const MANUAL_LEASE_MS = 30 * 60_000;
+
+async function contextOf(env: Bindings, projectId: string): Promise<Job["context"]> {
+  const { projects, preferences } = await workspaceOf(env);
+  const plan = projects.find((project) => project.id === projectId);
+  const brief: Brief = { ...emptyBrief };
+  if (plan)
+    Object.assign(brief, Object.fromEntries(Object.keys(emptyBrief).map((key) => [key, plan[key as keyof Brief]])));
+  const identity = plan ?? { id: projectId, profile: "", style: "" };
+  return { brief, preferences: preferences.filter((rule) => appliesTo(rule, identity)).map((rule) => rule.text) };
+}
+
+function requestOf(sent: Record<string, unknown>): JobRequest {
+  if (typeof sent.kind !== "string" || !Object.hasOwn(taskNames, sent.kind)) fail(400, "Elegí el tipo de pieza.");
+  if (sent.mode !== "auto" && sent.mode !== "manual") fail(400, "Elegí cómo seguir con el pedido.");
+  return {
+    projectId: projectKey(sent.projectId),
+    request: checkedText(sent.request, jobLimits.request, true),
+    kind: sent.kind as JobKind,
+    mode: sent.mode,
+    resources: resourcesOf(sent.resources),
+  };
+}
+
+export async function createJob(env: Bindings, id: string, sent: Record<string, unknown>) {
+  const request = requestOf(sent);
+  const now = new Date().toISOString();
+  const job: JobRecord = {
+    ...request,
+    id,
+    originalMode: request.mode,
+    revision: 1,
+    state: "queued",
+    attempt: 0,
+    createdAt: now,
+    updatedAt: now,
+    title: Array.from(request.request.replace(/\s+/g, " ")).slice(0, jobLimits.preview).join(""),
+    message: "",
+    outputs: [],
+    messages: [],
+    context: await contextOf(env, request.projectId),
+    lease: null,
+    leaseUntil: null,
+  };
+  await checkResources(env, request.resources);
+  if (await writeJob(env, job)) return publicJob(job);
+  const { job: current } = await readJob(env, id);
+  if (
+    current.projectId !== job.projectId ||
+    current.kind !== job.kind ||
+    current.request !== job.request ||
+    current.originalMode !== job.mode ||
+    JSON.stringify(current.resources) !== JSON.stringify(job.resources)
+  )
+    fail(409, JOB_CONFLICT);
+  return publicJob(current);
+}
+
+function renew(job: JobRecord) {
+  job.leaseUntil = new Date(Date.now() + (job.mode === "auto" ? AUTO_LEASE_MS : MANUAL_LEASE_MS)).toISOString();
+}
+async function save(env: Bindings, job: JobRecord, etag: string, transition = true) {
+  if (transition) job.revision++;
+  job.updatedAt = nextUpdatedAt(new Date().toISOString(), job.updatedAt);
+  if (job.state !== "running" && job.state !== "cancelling") {
+    job.lease = null;
+    job.leaseUntil = null;
+  }
+  if (!(await writeJob(env, job, etag))) fail(409, JOB_CONFLICT);
+  return publicJob(job);
+}
+
+export async function claimJob(env: Bindings, id: string, sent: Record<string, unknown>) {
+  const { job, etag } = await readJob(env, id);
+  if (job.state !== "queued") fail(409, JOB_CONFLICT);
+  if (job.mode === "auto") {
+    if (sent.agent !== "claude" || !(await readWatchState(env)).state.enabled)
+      fail(409, "Activá Claude atento para tomar este pedido.");
+  } else if (sent.agent !== "codex" && sent.agent !== "other") fail(409, "El pedido espera al asistente que elegiste.");
+  job.context = await contextOf(env, job.projectId);
+  job.state = "running";
+  job.attempt++;
+  job.message = "";
+  job.lease = crypto.randomUUID();
+  renew(job);
+  return { job: await save(env, job, etag), lease: job.lease };
+}
+
+export async function changeJob(env: Bindings, id: string, sent: Record<string, unknown>) {
+  const { job, etag } = await readJob(env, id);
+  if (revisionOf(sent.revision) !== job.revision) fail(409, JOB_CONFLICT);
+  switch (sent.action) {
+    case "reply":
+      if (job.state !== "waiting") fail(409, JOB_CONFLICT);
+      job.messages.push({
+        author: "person",
+        text: checkedText(sent.text, jobLimits.message, true),
+        at: new Date().toISOString(),
+      });
+      job.state = "queued";
+      break;
+    case "cancel":
+      if (job.state === "running") job.state = "cancelling";
+      else if (job.state === "queued" || job.state === "waiting" || job.state === "interrupted")
+        job.state = "cancelled";
+      else fail(409, JOB_CONFLICT);
+      break;
+    case "manual":
+      if (job.state !== "queued" || job.mode !== "auto") fail(409, JOB_CONFLICT);
+      job.mode = "manual";
+      break;
+    case "resume":
+      if (!canResume(job.state)) fail(409, JOB_CONFLICT);
+      job.state = "queued";
+      break;
+    default:
+      fail(400, "Elegí cómo seguir con este pedido.");
+  }
+  return save(env, job, etag);
+}
+
+export async function reportJob(env: Bindings, id: string, sent: Record<string, unknown>) {
+  const { job, etag } = await readJob(env, id);
+  if (!job.lease || job.lease !== sent.lease || (job.state !== "running" && job.state !== "cancelling"))
+    fail(409, JOB_CONFLICT);
+  if (job.state === "cancelling" && sent.event !== "cancelled") return publicJob(job);
+  const outputs = resourcesOf(sent.outputs).filter((ref) => !job.outputs.includes(ref));
+  const message = checkedText(sent.message, jobLimits.message, true);
+  await checkResources(env, outputs);
+  const retained = sent.event === "complete" ? await availableResources(env, job.outputs) : job.outputs;
+  job.outputs = resourcesOf([...retained, ...outputs]);
+  job.message = message;
+  switch (sent.event) {
+    case "progress":
+      renew(job);
+      break;
+    case "question":
+      job.messages.push({ author: "assistant", text: message, at: new Date().toISOString() });
+      job.state = "waiting";
+      break;
+    case "fail":
+      job.state = "failed";
+      break;
+    case "cancelled":
+      if (job.state !== "cancelling") fail(409, JOB_CONFLICT);
+      job.state = "cancelled";
+      break;
+    case "complete":
+      if (
+        DELIVERIES[job.kind].length &&
+        !job.outputs.some((ref) => DELIVERIES[job.kind].some((kind) => ref.startsWith(kind + ":")))
+      )
+        fail(422, "Vinculá la pieza solicitada antes de dar el pedido por terminado.");
+      job.state = "completed";
+      break;
+    default:
+      fail(400, "Revisá el estado enviado por el asistente.");
+  }
+  return save(env, job, etag, sent.event !== "progress");
+}

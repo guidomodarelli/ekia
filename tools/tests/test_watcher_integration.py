@@ -70,9 +70,18 @@ with open(path, "w", encoding="utf-8") as f:
     json.dump(record, f)
 step = {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"description": "Leyendo el feedback del video"}}]}}
 print(json.dumps(step), flush=True)
+production_file = os.path.join(record_dir, "production.json")
+if os.path.exists(production_file):
+    with open(production_file, encoding="utf-8") as reply:
+        production = json.load(reply)
+    if production.get("checkpoint"):
+        item = {"type": "text", "text": "RELOOP_LISTO " + production["checkpoint"]}
+        print(json.dumps({"type": "assistant", "message": {"content": [item]}}), flush=True)
 seconds_file = os.path.join(record_dir, "segundos")
 time.sleep(float(open(seconds_file).read()) if os.path.exists(seconds_file) else 0)
 final = "Corregí el video.\nARCHIVO: -\nVIDEO: -\nLISTOS: 1\nRESULTADO: listo"
+if os.path.exists(production_file):
+    final = production["result"]
 print(json.dumps({"type": "result", "is_error": False, "result": final}), flush=True)
 record["end"] = time.time()
 with open(path, "w", encoding="utf-8") as f:
@@ -228,6 +237,63 @@ class CardTests(ClaudeAtentoCase):
         for removed in ("pedido", "chat", "ayudante"):
             self.assertNotIn(removed, body, f"ERROR: /api/watch todavía trae «{removed}». POR QUÉ: el modo chat se borró; "
                                             "Claude atento lo lanza el kit. CÓMO: sacalo de status() en watchRoute (reloop/web/src/server).")
+
+
+class ProductionQueueTests(ClaudeAtentoCase):
+    def produce(self, job_id, result, checkpoint=None, seconds=0):
+        with open(os.path.join(self.fake_dir, "production.json"), "w", encoding="utf-8") as reply:
+            json.dump({"result": result, "checkpoint": checkpoint}, reply)
+        with open(os.path.join(self.fake_dir, "segundos"), "w", encoding="utf-8") as duration:
+            duration.write(str(seconds))
+        self.switch(True)
+        self.start_with_reloop()
+        path = "/api/production/jobs/" + job_id
+        status, body = self.server.request("PUT", path, {"kind": "suggest", "mode": "auto", "request": "Proponé un tema sencillo",
+                                                        "projectId": "project:" + job_id, "resources": []})
+        self.assertEqual(status, 200, body)
+        return path
+
+    def wait_for_job(self, path, state, outputs=None):
+        def reached():
+            status, job = self.server.request("GET", path)
+            self.assertEqual(status, 200, job)
+            return job if job["state"] == state and (outputs is None or outputs == job["outputs"]) else None
+        return wait_for(reached, JOB_WITHIN_SECONDS, f"ERROR: faltó {state}. POR QUÉ: no se puede seguir el pedido. "
+                        f"CÓMO: revisá {path}, watcher.run_loop y el registro del asistente en {self.state_dir}.")
+
+    def test_a_local_request_gets_a_verified_answer_without_sharing_the_lease(self):
+        path = self.produce("aa1234567890abcd", json.dumps({"event": "complete", "message": "Mostrá el primer paso", "outputs": []}))
+        job = self.wait_for_job(path, "completed")
+        self.assertEqual(job["message"], "Mostrá el primer paso")
+        run, = self.runs()
+        self.assertIn("Proponé un tema sencillo", run["prompt"])
+        self.assertNotIn('"lease":', run["prompt"])
+        self.assertEqual(run["reloop_url"].rstrip("/"), f"http://127.0.0.1:{self.server.port}")
+
+    def test_a_bad_answer_reports_the_failure_without_showing_private_output(self):
+        path = self.produce("bb1234567890abcd", "Error privado del ejecutable")
+        job = self.wait_for_job(path, "failed")
+        self.assertNotIn("privado", job["message"])
+        self.assertIn("respuesta", job["message"])
+
+    def test_a_verified_checkpoint_survives_cancelling_the_worker(self):
+        status, entry = self.server.request("POST", "/api/ideas", {"title": "Un ejemplo de idea", "body": "El paso inicial"})
+        self.assertEqual(status, 200, entry)
+        checkpoint = "idea:" + entry["id"]
+        path = self.produce("cc1234567890abcd", "Tarde", checkpoint, 90)
+        job = self.wait_for_job(path, "running", [checkpoint])
+        active = self.attentive()
+        self.assertTrue(active["working"], "ERROR: Claude aparece inactivo durante la edición. POR QUÉ: el pedido "
+                        "frena el sondeo. CÓMO: actualizá la actividad al tomarlo y al informar avances.")
+        self.assertIsNone(active["progress"]["finishedAt"])
+        run, = self.runs()
+        self.server.request("PATCH", path, {"revision": job["revision"], "action": "cancel"})
+        self.wait_for_job(path, "cancelled", [checkpoint])
+        wait_for(lambda: not self.attentive()["working"], JOB_WITHIN_SECONDS,
+                 "ERROR: la actividad sigue después de cancelar. POR QUÉ: confunde al retomar. "
+                 "CÓMO: avisá el fin a Reloop cuando termine el asistente.")
+        self.assertTrue(self.attentive()["progress"]["finishedAt"])
+        self.assertFalse(process_alive(run["pid"]))
 
 
 class RedoTests(ClaudeAtentoCase):
