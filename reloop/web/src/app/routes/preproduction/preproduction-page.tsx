@@ -71,7 +71,6 @@ import { MicrophoneIcon } from "./preproduction-icons.tsx";
 import { isIntent, isShape, type ScriptIntent, type ScriptShape } from "./script-intent-model.ts";
 import { SCRIPT_SECTION_ID, ScriptEditor } from "./script-editor.tsx";
 import { ScriptBulkBar, ScriptList, useScriptSelection } from "./script-list.tsx";
-import { SCRIPT_PANEL_ID } from "./script-panels.tsx";
 import { DEFAULT_SPEECH_RATE, countWords, plainTextOf, scriptRequest, type ScriptOrigin } from "./script-text.ts";
 import {
   ALL_SCRIPTS_HASH,
@@ -128,7 +127,7 @@ function savedSeconds(): number {
 }
 
 /**
- * Whether the person is typing in the open script: in one of its lines or in one of the text fields of its side panel
+ * Whether the person is typing in the open script: in one of its lines or in one of the fields on another tab
  * («Palabra clave», «Qué reciben»), which save on leaving. A refresh then does not replace them.
  */
 const isEditingOpenScript = () => {
@@ -136,7 +135,7 @@ const isEditingOpenScript = () => {
   if (!focused) return false;
   if (focused.isContentEditable) return true;
   const isTextField = focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement;
-  return isTextField && !!focused.closest(`#${SCRIPT_SECTION_ID}, #${SCRIPT_PANEL_ID}`);
+  return isTextField && !!focused.closest(`#${SCRIPT_SECTION_ID}`);
 };
 
 /**

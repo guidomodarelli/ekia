@@ -1,6 +1,6 @@
 /**
- * The parts of a script that are not its lines, each with the name and the icon it has everywhere (its button, its tab
- * and the phone's button): what is needed to record, what is sent to who comments, what the script was asked
+ * The parts of a script that are not its lines, each with the same name and icon on both
+ * the desktop and the phone: what is needed to record, what is sent to who comments, what the script was asked
  * to do and, last, the Instagram stories that go with it. They all complement the script: none competes with it.
  */
 import { Clapperboard, Gift, SlidersHorizontal, Smartphone, type LucideIcon } from "lucide-react";

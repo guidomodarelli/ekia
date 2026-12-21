@@ -1,7 +1,7 @@
 /**
  * Guiones shows the script first (Guido, 08/12/2026: «lo principal tiene que ser el guion»), mounted for real in jsdom
  * against a server that answers like Reloop: entering opens a script, the list and the composer have their own view
- * (`#/all`), and everything that is not the script opens on demand in one side panel. No mocks.
+ * (`#/all`), and everything that is not the script opens in a tab beside its lines. No mocks.
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -72,8 +72,8 @@ const savesOf = (id: string) =>
   reloop.requests
     .filter((request) => request.method === "POST" && request.path === `/api/preproduction/scripts/${id}`)
     .map((request) => request.json as Record<string, unknown>);
-const panelButton = (name: RegExp) =>
-  within(screen.getByRole("group", { name: "Más del guion" })).getByRole("button", { name });
+const scriptTab = (name: RegExp) =>
+  within(screen.getByRole("tablist", { name: "Partes del guion" })).getByRole("tab", { name });
 
 describe("Guiones: el guion primero", () => {
   beforeAll(async () => {
@@ -240,35 +240,120 @@ describe("Guiones: el guion primero", () => {
     });
   });
 
-  describe("the side panel", () => {
-    it("nothing but the script is on the page until it is asked for, and the tabs switch without closing", async () => {
+  describe("inline script tabs", () => {
+    it("starts on the script and switches sections in place without opening a dialog", async () => {
       const user = newUser();
       mountAt(`/preproduction#/g/${FIRST_ID}`);
       await titleOf("El primero");
       for (const part of ["Para grabar", "Recursos para compartir", "Historias para acompañarlo"])
         expect(screen.queryByRole("region", { name: part })).toBeNull();
 
-      await user.click(panelButton(/^Para grabar/));
-      const panel = within(await screen.findByRole("dialog", { name: "El primero" }));
-      expect(panel.getByRole("region", { name: "Para grabar" })).toBeTruthy();
-      await user.click(panel.getByRole("tab", { name: "Historias" }));
-      expect(await panel.findByRole("region", { name: "Historias para acompañarlo" })).toBeTruthy();
-      await user.click(panel.getByRole("tab", { name: "Idea y pedido" }));
-      expect(panel.getByRole("group", { name: "Para qué es, formato y pedido" })).toBeTruthy();
-      expect(panel.getByRole("button", { name: "Escribir otro guion con esta idea" })).toBeTruthy();
+      expect(
+        screen.queryByRole("tab", { name: "Guion", selected: true }),
+        "ERROR: El guion no quedó seleccionado. POR QUÉ: al entrar se necesita el texto. CÓMO: iniciá en Guion.",
+      ).toBeTruthy();
+      const script = within(screen.getByRole("tabpanel", { name: "Guion" }));
+      expect(
+        script.getByRole("list", { name: "Tu guion" }),
+        "ERROR: Faltan las líneas. POR QUÉ: son el contenido principal. CÓMO: montá la lista en Guion.",
+      ).toBeTruthy();
+      await user.click(scriptTab(/^Para grabar/));
+      expect(
+        screen.queryByRole("dialog"),
+        "ERROR: Se abrió un diálogo. POR QUÉ: impide acceder a las demás pestañas. CÓMO: mostrá el contenido en la página.",
+      ).toBeNull();
+      expect(
+        screen.queryByRole("list", { name: "Tu guion" }),
+        "ERROR: Quedaron dos secciones a la vista. POR QUÉ: las notas reemplazan las líneas. CÓMO: ocultá el guion sin desmontarlo.",
+      ).toBeNull();
+      const plan = within(screen.getByRole("tabpanel", { name: "Para grabar" }));
+      expect(
+        plan.getByRole("region", { name: "Para grabar" }),
+        "ERROR: Falta el plan. POR QUÉ: la pestaña debe mostrar las notas. CÓMO: vinculá Para grabar con su contenido.",
+      ).toBeTruthy();
+      await user.click(scriptTab(/^Historias/));
+      expect(
+        await screen.findByRole("region", { name: "Historias para acompañarlo" }),
+        "ERROR: No aparecen las historias. POR QUÉ: pertenecen a este guion. CÓMO: revisá el contenido de Historias.",
+      ).toBeTruthy();
+      await user.keyboard("{ArrowLeft}");
+      expect(
+        screen.queryByRole("tab", { name: "Idea y pedido", selected: true }),
+        "ERROR: La flecha no seleccionó la pestaña anterior. POR QUÉ: debe poder recorrerse la fila con el teclado. CÓMO: conservá el foco en la pestaña elegida.",
+      ).toBeTruthy();
+      const settings = within(screen.getByRole("tabpanel", { name: "Idea y pedido" }));
+      expect(
+        settings.getByRole("group", { name: "Para qué es, formato y pedido" }),
+        "ERROR: Faltan las decisiones. POR QUÉ: el pedido define el cierre. CÓMO: mostrá las opciones en Idea y pedido.",
+      ).toBeTruthy();
+      expect(
+        settings.getByRole("button", { name: "Escribir otro guion con esta idea" }),
+        "ERROR: No se puede reutilizar la idea. POR QUÉ: es una acción del pedido. CÓMO: conservá la opción de escribir otro guion.",
+      ).toBeTruthy();
+      await user.keyboard("{Home}");
+      expect(
+        screen.getByRole("list", { name: "Tu guion" }),
+        "ERROR: Inicio no volvió al guion. POR QUÉ: es la primera pestaña. CÓMO: revisá el orden del teclado.",
+      ).toBeTruthy();
+      expect(
+        scriptTab(/^Guion$/),
+        "ERROR: Se perdió el foco. POR QUÉ: el teclado debe seguir en la fila. CÓMO: dejá que las pestañas manejen el foco.",
+      ).toBe(document.activeElement);
     });
 
-    it("the button says when the promised resource is missing", async () => {
+    it("keeps an edit and all three hooks available to copy from another tab", async () => {
+      const user = newUser();
+      mountAt(`/preproduction#/g/${FIRST_ID}`);
+      const line = await screen.findByRole("textbox", { name: "Línea 1" });
+      line.focus();
+      line.innerHTML = "Una línea recién editada.";
+      fireEvent.input(line);
+      await user.click(scriptTab(/^Idea y pedido/));
+      await user.click(screen.getByRole("button", { name: "Copiar guion" }));
+      await waitFor(() =>
+        expect(
+          copied,
+          "ERROR: No se copió el guion. POR QUÉ: sus acciones se comparten entre pestañas. CÓMO: revisá el botón Copiar guion.",
+        ).toHaveLength(1),
+      );
+      for (const expected of [
+        "Primer gancho.",
+        "Segundo gancho.",
+        "Tercer gancho.",
+        "Una línea recién editada.",
+        "Comentá GUIA.",
+      ])
+        expect(
+          copied[0],
+          "ERROR: Falta una parte al copiar. POR QUÉ: la copia incluye las líneas y ganchos plegados. CÓMO: mantené montada la pestaña Guion.",
+        ).toContain(expected);
+      await user.click(scriptTab(/^Guion$/));
+      expect(
+        screen.getByRole("textbox", { name: "Línea 1" }).textContent,
+        "ERROR: Desapareció la edición. POR QUÉ: volver debe mostrar el texto actual. CÓMO: evitá reconstruir las líneas al cambiar de pestaña.",
+      ).toBe("Una línea recién editada.");
+      await waitFor(() =>
+        expect(
+          savesOf(FIRST_ID),
+          "ERROR: La edición no se guardó una sola vez. POR QUÉ: cambiar de pestaña saca el foco. CÓMO: revisá el guardado al salir de una línea.",
+        ).toHaveLength(1),
+      );
+    });
+
+    it("the tab says when the promised resource is missing", async () => {
       mountAt(`/preproduction#/g/${FIRST_ID}`);
       await titleOf("El primero");
-      expect(panelButton(/^Para compartir/).textContent).toContain("Falta");
+      expect(
+        scriptTab(/^Para compartir/).textContent,
+        "ERROR: La pestaña no indica que falta el recurso. POR QUÉ: el guion promete una entrega. CÓMO: mostrá Falta junto a Para compartir si no hay archivos.",
+      ).toContain("Falta");
     });
 
-    it("a script that promises nothing has no «Para compartir», and the panel falls back when it goes away", async () => {
+    it("a script that promises nothing has no «Para compartir», and its removal brings back the script", async () => {
       const user = newUser();
       mountAt(`/preproduction#/g/${FIRST_ID}`);
       await titleOf("El primero");
-      await user.click(panelButton(/^Para compartir/));
+      await user.click(scriptTab(/^Para compartir/));
       await screen.findByRole("region", { name: "Recursos para compartir" });
       scripts[FIRST_ID] = {
         ...scripts[FIRST_ID]!,
@@ -277,15 +362,30 @@ describe("Guiones: el guion primero", () => {
       };
       (document.activeElement as HTMLElement).blur();
       document.dispatchEvent(new Event("visibilitychange"));
-      expect(await screen.findByRole("region", { name: "Para grabar" })).toBeTruthy();
+      expect(
+        await screen.findByRole("tab", { name: "Guion", selected: true }),
+        "ERROR: el guion quedó oculto. POR QUÉ: la pestaña activa dejó de existir. CÓMO: volvé a Guion si se retira el recurso.",
+      ).toBeTruthy();
       expect(screen.queryByRole("tab", { name: "Para compartir" })).toBeNull();
+
+      scripts[FIRST_ID] = {
+        ...scripts[FIRST_ID]!,
+        pedido: { tipo: "comenta", palabra: "NUEVA", que: "la nueva guía" },
+        editado: 300,
+      };
+      document.dispatchEvent(new Event("visibilitychange"));
+      await screen.findByRole("tab", { name: /^Para compartir/ });
+      expect(
+        screen.queryByRole("tab", { name: "Guion", selected: true }),
+        "ERROR: reapareció una pestaña y se abrió sola. POR QUÉ: la sección había dejado de estar disponible y ya se veía el guion. CÓMO: en script-panels.tsx descartá la selección que dejó de existir.",
+      ).toBeTruthy();
     });
 
-    it("a newer version of the script does not close the panel", async () => {
+    it("a newer version of the script keeps the selected tab", async () => {
       const user = newUser();
       mountAt(`/preproduction#/g/${FIRST_ID}`);
       await titleOf("El primero");
-      await user.click(panelButton(/^Idea y pedido/));
+      await user.click(scriptTab(/^Idea y pedido/));
       await screen.findByRole("textbox", { name: "Palabra clave" });
       scripts[FIRST_ID] = {
         ...scripts[FIRST_ID]!,
@@ -299,7 +399,7 @@ describe("Guiones: el guion primero", () => {
     });
 
     it.each([
-      ["closing with Escape", async (user: ReturnType<typeof newUser>) => user.keyboard("{Escape}")],
+      ["returning to the script", async (user: ReturnType<typeof newUser>) => user.click(scriptTab(/^Guion$/))],
       [
         "switching tabs",
         async (user: ReturnType<typeof newUser>) => user.click(screen.getByRole("tab", { name: "Para grabar" })),
@@ -308,7 +408,7 @@ describe("Guiones: el guion primero", () => {
       const user = newUser();
       mountAt(`/preproduction#/g/${FIRST_ID}`);
       await titleOf("El primero");
-      await user.click(panelButton(/^Idea y pedido/));
+      await user.click(scriptTab(/^Idea y pedido/));
       const keyword = await screen.findByRole("textbox", { name: "Palabra clave" });
       await user.clear(keyword);
       await user.type(keyword, "TABLA");
@@ -316,7 +416,7 @@ describe("Guiones: el guion primero", () => {
       await waitFor(() =>
         expect(
           savesOf(FIRST_ID).at(-1),
-          "ERROR: lo escrito en el panel se perdió al salir. POR QUÉ: los campos guardan al perder el foco y el panel se desmonta antes. CÓMO: script-panels.tsx saca el foco del campo antes de cerrar o cambiar de pestaña.",
+          "ERROR: lo escrito en el panel se perdió al salir. POR QUÉ: los campos guardan al perder el foco y el campo puede desmontarse antes. CÓMO: script-panels.tsx saca el foco del campo antes de cambiar de pestaña.",
         ).toMatchObject({ pedido: { tipo: "comenta", palabra: "TABLA" } }),
       );
     });

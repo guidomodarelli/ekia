@@ -1,5 +1,5 @@
 /**
- * «Historias para acompañarlo» in the side panel of a script (`/preproduction#/g/<id>`), mounted for real in jsdom against a server
+ * «Historias para acompañarlo» in the tabs of a script (`/preproduction#/g/<id>`), mounted for real in jsdom against a server
  * that answers like Reloop's `/api/stories`: the stories whose `scriptId` is the script (the script keeps nothing), each
  * with its group, kind, status and screens (what is seen, the text with «Copiar texto», the sticker, the file), the link to
  * edit it on Historias, creating one already linked, asking Claude for them, and the three states of the list: loading,
@@ -109,10 +109,10 @@ function heldAnswer(): { promise: Promise<FakeAnswer>; resolve: (answer: FakeAns
   return { promise, resolve };
 }
 
-const storiesButton = () => screen.findByRole("button", { name: /^Historias/ });
-/** The stories in the side panel, opened from its button. */
+const storiesTab = () => screen.findByRole("tab", { name: /^Historias/ });
+/** The stories after selecting their tab. */
 async function sectionOf(): Promise<HTMLElement> {
-  fireEvent.click(await storiesButton());
+  fireEvent.mouseDown(await storiesTab(), { button: 0 });
   return await screen.findByRole("region", { name: SECTION });
 }
 /** Shows the screens of the story. */
@@ -163,12 +163,18 @@ describe("Historias para acompañarlo", () => {
     ).toEqual([`/api/stories?scriptId=${SCRIPT_ID}`]);
   });
 
-  describe("on the script they are only a quiet button", () => {
+  describe("on the script they are the last tab", () => {
     it("the last one, with how many there are, and nothing of them until it is opened", async () => {
       openScript();
-      expect((await screen.findByRole("button", { name: /^Historias\s*1$/ })).textContent).toBe("Historias1");
-      const buttons = within(screen.getByRole("group", { name: "Más del guion" })).getAllByRole("button");
-      expect(buttons.at(-1)).toBe(await storiesButton());
+      expect(
+        (await screen.findByRole("tab", { name: /^Historias\s*1$/ })).textContent,
+        "ERROR: Falta la cantidad de historias. POR QUÉ: se consulta antes de entrar a la pestaña. CÓMO: mostrá el recuento de la lista del guion.",
+      ).toBe("Historias1");
+      const tabs = within(screen.getByRole("tablist", { name: "Partes del guion" })).getAllByRole("tab");
+      expect(
+        tabs.at(-1),
+        "ERROR: Cambió el orden de las historias. POR QUÉ: complementan el guion. CÓMO: dejá Historias como última pestaña.",
+      ).toBe(await storiesTab());
       expect(screen.queryByText("Mi día en el taller")).toBeNull();
       await within(await sectionOf()).findByText("Mi día en el taller");
       await new Promise((resolve) => setTimeout(resolve, 100));

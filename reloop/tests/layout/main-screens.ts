@@ -212,10 +212,10 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
     },
     openedSurfaces: [
       {
-        description: "el panel lateral «Para grabar» (un Sheet)",
+        description: "la pestaña «Para grabar»",
         open: async (page) => {
-          await page.getByRole("button", { name: "Para grabar" }).click();
-          await page.getByRole("dialog").waitFor({ state: "visible" });
+          await page.getByRole("tab", { name: "Para grabar" }).click();
+          await page.getByRole("tabpanel", { name: "Para grabar" }).waitFor({ state: "visible" });
         },
       },
     ],
@@ -229,6 +229,8 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
         await box.fill(written);
         await box.blur();
         await fold.click(); // folds it
+        await page.getByRole("tab", { name: "Idea y pedido" }).click();
+        await page.getByRole("tab", { name: "Guion", exact: true }).click();
         await fold.click(); // unfolds it
         const reopened = await page
           .getByRole("textbox", { name: "Gancho 2" })

@@ -1,5 +1,5 @@
 /**
- * The stories that go with a script on the phone (the ones whose `scriptId` is the script's), inside their sheet
+ * The stories that go with a script on the phone (the ones whose `scriptId` is the script's), inside their tab
  * (`script-extras.tsx`): each a link to publish it. A list that did not load says so here with a retry, never on the
  * script: the stories are a complement.
  */

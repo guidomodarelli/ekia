@@ -1,5 +1,5 @@
 /**
- * «Para grabar» and «Para compartir» of a script on the phone, inside their sheet (`script-extras.tsx`), to read and use (nothing is edited here: that is
+ * «Para grabar» and «Para compartir» of a script on the phone, inside their tabs (`script-extras.tsx`), to read and use (nothing is edited here: that is
  * done on the computer): which hook to record and why, what to prepare and the order to record in, and, when the video
  * promises something, the word they comment, the files to see and download, and the message and the question with their
  * «Copiar».

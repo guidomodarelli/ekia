@@ -1,5 +1,5 @@
 /**
- * «Para grabar» and «Recursos para compartir» of the open script, in its side panel, mounted for real in jsdom against a server that answers
+ * «Para grabar» and «Recursos para compartir» of the open script, in its tabs, mounted for real in jsdom against a server that answers
  * like Reloop: a script saved before them opens without an error, the plan is corrected in place and saves with the
  * version it had, the resources show only when the video promises something (with the warning while no file is there),
  * files are seen, downloaded, uploaded and removed, and the message and the question are copied. No mocks.
@@ -79,11 +79,11 @@ function openScript(script: object): void {
   render(<ReloopApp router={router} api={createApiClient({ baseUrl: reloop.baseUrl })} />);
 }
 
-/** Opens a part of the script in the side panel, from its button. */
+/** Selects the tab with the recording plan or the resources. */
 async function openPanel(name: "Para grabar" | "Para compartir"): Promise<void> {
-  const buttons = await screen.findByRole("group", { name: "Más del guion" });
-  fireEvent.click(within(buttons).getByRole("button", { name: new RegExp(`^${name}`) }));
-  await screen.findByRole("tab", { name, selected: true });
+  const label = new RegExp(`^${name}`);
+  fireEvent.mouseDown(await screen.findByRole("tab", { name: label }), { button: 0 });
+  await screen.findByRole("tab", { name: label, selected: true });
 }
 
 /** Shows the extra hooks, folded under the first. */
@@ -527,7 +527,7 @@ describe("«Para grabar» y «Recursos para compartir»", () => {
           await hookOptions(user),
           "ERROR: el menú numera un gancho vacío del medio. POR QUÉ: «G3» en el menú sería «G2» en lo guardado y la recomendación apuntaría a otro gancho. CÓMO: hookChoices numera solo los ganchos con texto, igual que lo que se guarda.",
         ).toEqual(["Sin recomendar", "G1 · Primer gancho del guion.", "G2 · Tercer gancho."]);
-        // the panel hides the page behind it from screen readers
+        // the script stays mounted behind the current tab
         const script = within(screen.getByRole("list", { name: "Tu guion", hidden: true }));
         expect(
           [script.queryByText("G2") !== null, script.queryByText("G3") !== null, script.queryByText("Nuevo") !== null],

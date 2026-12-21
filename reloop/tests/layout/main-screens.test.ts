@@ -106,6 +106,82 @@ it("reserva Bricolage Grotesque 800 y el espaciado compacto para los títulos de
 });
 
 it.for([
+  { lite: false, width: 1440 },
+  { lite: false, width: 320 },
+  { lite: true, width: 390 },
+])("muestra el principio de cada pestaña del guion a $width px", async ({ lite, width }, { onTestFinished }) => {
+  const id = "20261128-120000";
+  const script = {
+    id,
+    titulo: "Preparar una clase",
+    ganchos: [{ dice: "Así preparo mis clases." }],
+    partes: Array.from({ length: 30 }, (_, index) => ({ texto: `Parte ${index + 1} de la clase de hoy.` })),
+    cierre: "¿Y vos?",
+    pedido: { tipo: "comenta", palabra: "CLASE", que: "el material" },
+    para_grabar: {
+      gancho: 1,
+      porque: "Presenta la actividad",
+      preparar: Array.from(
+        { length: 20 },
+        (_, index) => `Paso ${index + 1}. Preparar los materiales de la actividad y ordenar las mesas.`,
+      ),
+      orden: ["Filmar el salón de clase"],
+    },
+    editado: 1,
+  };
+  const routes = {
+    ...screenRoutes(lite ? "lite" : "scripts"),
+    [`GET /api/preproduction/scripts/${id}`]: { status: 200, body: script },
+  };
+  const { page, context } = await openScreen(browser, { name: "Guiones", width, height: 720 }, routes, app.url);
+  onTestFinished(() => context.close());
+  await page.goto(app.url + (lite ? `/lite/g/${id}` : `/preproduction#/g/${id}`));
+  const tabs = page.getByRole("tablist", { name: "Partes del guion" });
+  await tabs.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const fits = await tabs
+    .getByRole("tab")
+    .evaluateAll((items) =>
+      items.every(
+        (item) =>
+          item.getBoundingClientRect().top === items[0]!.getBoundingClientRect().top &&
+          item.scrollWidth <= item.clientWidth + 1,
+      ),
+    );
+  expect(
+    fits,
+    "ERROR: se cortó una pestaña o pasó a otra fila. POR QUÉ: las secciones deben entrar sin desplazar la fila. CÓMO: ajustá los nombres y el espacio entre pestañas al ancho disponible.",
+  ).toBe(true);
+  const scriptTab = tabs.getByRole("tab", { name: "Guion", exact: true });
+  await scriptTab.focus();
+  await page.keyboard.press("ArrowRight");
+  await tabs.getByRole("tab", { name: "Para grabar", selected: true }).waitFor();
+  expect(
+    await page.getByRole("tooltip").isVisible(),
+    "ERROR: la ayuda tapa el plan al abrirlo con la flecha. POR QUÉ: la primera indicación debe quedar visible al cambiar de pestaña. CÓMO: reservá la ayuda flotante para las pestañas inactivas.",
+  ).toBe(false);
+  await page.keyboard.press("ArrowRight");
+  await tabs.getByRole("tab", { name: /Para compartir/, selected: true }).waitFor();
+  expect(
+    await page.getByRole("tooltip").isVisible(),
+    "ERROR: reapareció la ayuda de una pestaña anterior. POR QUÉ: distrae al recorrer el guion con flechas. CÓMO: mantené oculta la ayuda también mientras se cierra.",
+  ).toBe(false);
+  await page.keyboard.press("Home");
+  await tabs.getByRole("tab", { name: "Guion", selected: true }).waitFor();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const tab = tabs.getByRole("tab", { name: "Para grabar" });
+  await tab.click();
+  const panel = page.getByRole("tabpanel", { name: "Para grabar" });
+  await panel.waitFor();
+  const top = await panel.evaluate((element) => element.getBoundingClientRect().top);
+  const bottom = await tabs.evaluate((element) => element.getBoundingClientRect().bottom);
+  expect(
+    top,
+    "ERROR: al pasar a Para grabar quedó oculto el comienzo del plan. POR QUÉ: el guion estaba desplazado y las pestañas siguen fijas. CÓMO: al cambiar de sección alineá su inicio debajo de las pestañas.",
+  ).toBeGreaterThanOrEqual(bottom - 1);
+});
+
+it.for([
   { path: "/preproduction#/all", width: 390 },
   { path: "/lite/guiones", width: 330 },
 ])("mantiene juntos los dos extremos y la unidad en la lista de $path", async ({ path, width }, { onTestFinished }) => {
