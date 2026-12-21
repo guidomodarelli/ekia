@@ -496,6 +496,7 @@ describe("Reloop Lite", () => {
       within(drawer)
         .getAllByRole("link", { name: "Cómo aplicar este comentario" })
         .map((link) => link.getAttribute("href")),
+      "ERROR: Lite perdió el destino del comentario. POR QUÉ: El enlace necesita mantener el video y la corrección seleccionados. CÓMO: Revisá la acción de comentarios en reel-page.tsx.",
     ).toStrictEqual([
       "/lite/aprendizajes?video=" + REEL + "&comment=c2",
       "/lite/aprendizajes?video=" + REEL + "&comment=c1",

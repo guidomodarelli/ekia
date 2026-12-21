@@ -20,6 +20,9 @@ import { SidebarLayout } from "../../web/src/app/components/sidebar-layout.tsx";
 import { TooltipProvider } from "../../web/src/ui/tooltip.tsx";
 import { startFakeReloop, type FakeReloop } from "./fake-reloop.ts";
 
+const libraryPathError =
+  "ERROR: El menú no enlaza a la biblioteca o a la carpeta elegida. POR QUÉ: Los accesos laterales deben abrir la colección correcta sin pasar por Hoy. CÓMO: Revisá los destinos de app-sidebar.tsx.";
+
 /** Sets the window's width (the sidebar is a column from 768 px, a panel under it) and tells the page. */
 function setViewportWidth(width: number) {
   act(() => {
@@ -129,9 +132,9 @@ describe("SidebarLayout", () => {
     const nav = await screen.findByRole("navigation", { name: "Reloop" });
 
     const library = await within(nav).findByRole("link", { name: /^Biblioteca\s*3$/ }); // once the videos arrive
-    expect(library.getAttribute("href")).toBe("/biblioteca");
+    expect(library.getAttribute("href"), `${libraryPathError}`).toBe("/biblioteca");
     const reels = await within(nav).findByRole("link", { name: /Reels/ });
-    expect(reels.getAttribute("href")).toBe("/biblioteca?carpeta=reels");
+    expect(reels.getAttribute("href"), `${libraryPathError}`).toBe("/biblioteca?carpeta=reels");
     expect(reels.textContent).toContain("1");
     expect((await within(nav).findByRole("link", { name: /Clientes/ })).textContent).toContain("1"); // with Acme's
     expect(within(nav).queryByRole("link", { name: /Acme/ })).toBeNull(); // only the open folder's branch unfolds

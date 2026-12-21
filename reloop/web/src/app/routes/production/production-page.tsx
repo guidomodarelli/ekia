@@ -86,7 +86,7 @@ function Workspace({ section, lite }: { section: Section; lite: boolean }) {
         ) : section === "projects" ? (
           <Projects key={params.get("project") || location.searchStr} {...props} />
         ) : section === "create" ? (
-          <Create key={location.searchStr} {...props} />
+          <Create key={location.state.productionDraft?.id ?? location.searchStr} {...props} />
         ) : (
           <Lessons key={location.searchStr} {...props} />
         )}

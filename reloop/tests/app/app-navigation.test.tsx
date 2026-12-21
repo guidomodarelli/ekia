@@ -73,7 +73,12 @@ describe("navigation inside the app", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Reel del lunes" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("link", { name: "Biblioteca" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/biblioteca"));
+    await waitFor(() =>
+      expect(
+        router.state.location.pathname,
+        "ERROR: La navegación general perdió el destino Biblioteca. POR QUÉ: El inicio ahora muestra Hoy. CÓMO: Revisá la ruta de la biblioteca en router.tsx.",
+      ).toBe("/biblioteca"),
+    );
     expect(await screen.findByRole("heading", { level: 1, name: "Tus videos" })).toBeTruthy();
   });
 

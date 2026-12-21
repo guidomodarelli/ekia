@@ -95,6 +95,9 @@ describe("ReloopApp", () => {
     mountAt("/prueba-app/no-hay-nada", reloop.baseUrl);
 
     expect(await screen.findByRole("heading", { name: "Esta página no existe" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Ir a la biblioteca" }).getAttribute("href")).toBe("/biblioteca");
+    expect(
+      screen.getByRole("link", { name: "Ir a la biblioteca" }).getAttribute("href"),
+      "ERROR: La página inexistente perdió el acceso a la biblioteca. POR QUÉ: Un enlace viejo debe ofrecer una salida útil. CÓMO: Revisá la ruta de recuperación en router.tsx.",
+    ).toBe("/biblioteca");
   });
 });

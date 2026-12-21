@@ -16,6 +16,9 @@ import { createAppRouter } from "../../web/src/app/router.tsx";
 import { notify } from "../../web/src/ui/toaster.tsx";
 import { startFakeReloop, type FakeReloop, type FakeRequest, type FakeRoutes } from "./fake-reloop.ts";
 
+const libraryError =
+  "ERROR: La biblioteca perdió su título o enlace de regreso. POR QUÉ: La persona debe reconocer la colección y volver al listado completo. CÓMO: Revisá el título y las migas de navegación en library-page.tsx.";
+
 const NOW = Date.now();
 const ago = (hours: number) => new Date(NOW - hours * 3600_000).toISOString();
 
@@ -79,7 +82,7 @@ describe("library: views", () => {
     expect(screen.getByRole("heading", { name: /Fijados/ })).toBeTruthy();
     expect(screen.getByRole("heading", { name: /Sin carpeta/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Suelto fijado/ }).getAttribute("href")).toBe("/v/a000000003");
-    await waitFor(() => expect(document.title).toBe("Biblioteca | Reloop"));
+    await waitFor(() => expect(document.title, `${libraryError}`).toBe("Biblioteca | Reloop"));
   });
 
   it("names each video's status in words on its square", async () => {
@@ -97,7 +100,9 @@ describe("library: views", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "Reels" })).toBeTruthy();
     const crumbs = screen.getByRole("navigation", { name: "Ruta de la carpeta" });
-    expect(within(crumbs).getByRole("link", { name: "Biblioteca" }).getAttribute("href")).toBe("/biblioteca");
+    expect(within(crumbs).getByRole("link", { name: "Biblioteca" }).getAttribute("href"), `${libraryError}`).toBe(
+      "/biblioteca",
+    );
     expect(screen.getByRole("button", { name: "Renombrar" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Borrar carpeta" })).toBeTruthy();
     const sidebar = screen.getByRole("navigation", { name: "Reloop" });

@@ -24,7 +24,10 @@ it("lets a touch reach the right edge of the project selector when the floating 
     const idea = await page.request.post(app.url + "/api/ideas", {
       data: { title: "Una entrevista extensa para un proyecto abierto desde el celular" },
     });
-    expect(idea.ok()).toBe(true);
+    expect(
+      idea.ok(),
+      "ERROR: No se creó la idea de prueba. POR QUÉ: Hace falta un proyecto real para medir el área táctil del selector. CÓMO: Revisá el POST a /api/ideas de tests/layout/production.test.ts.",
+    ).toBe(true);
     await page.goto(app.url + "/lite/crear?kind=script");
     const select = page.getByRole("combobox", { name: "Proyecto", exact: true });
     await select.waitFor();
