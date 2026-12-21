@@ -99,6 +99,8 @@ export const DOCK_CSS = `
 #${DOCK_ROOT_ID} .fa-item a:hover{text-decoration:underline}
 #${DOCK_ROOT_ID} .fa-vivo{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);-webkit-clip-path:inset(50%);clip-path:inset(50%);white-space:nowrap;border:0}
 #${DOCK_ROOT_ID}.fa-light-only .fa-barra .fa-sw{display:none}
+#${DOCK_ROOT_ID}.fa-hidden{pointer-events:none}
+#${DOCK_ROOT_ID}.fa-hidden .fa-panel{pointer-events:auto}
 #${DOCK_ROOT_ID}.fa-hidden .fa-barra{visibility:hidden}
 @media (max-width:640px){
   #${DOCK_ROOT_ID}{right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 24px)}

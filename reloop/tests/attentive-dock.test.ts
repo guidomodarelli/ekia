@@ -550,6 +550,18 @@ describe("el botón en una página que se desplaza (el celu)", () => {
     return dock;
   }
 
+  it.each(["select", "input", "textarea"])(
+    "keeps the editing surface of a wide %s clear even when only its corner is under the dock",
+    (tag) => {
+      document.body.innerHTML = "<main><" + tag + ' id="herramienta"></' + tag + "></main>";
+      const dock = mountOverControl(1557, { controlBox: [0, 785, 320, 40] });
+      expect(
+        sizeThatFits(document, dock),
+        "ERROR: el interruptor tapa un campo. POR QUÉ: aunque cubra una esquina, puede tapar el selector nativo de Lite. CÓMO: reservá el campo completo en install.ts.",
+      ).toBe("hidden");
+    },
+  );
+
   it("no se esconde por una fila de una lista que pasa debajo al desplazar: solo le tapa una esquina", () => {
     const dock = mountOverControl(1557, { controlBox: ROW_BOX });
     const fits = sizeThatFits(document, dock);
