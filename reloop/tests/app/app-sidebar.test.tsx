@@ -138,7 +138,7 @@ describe("SidebarLayout", () => {
       within(nav)
         .getByRole("link", { name: /Guiones/ })
         .getAttribute("href"),
-    ).toBe("/preproduction");
+    ).toBe("/preproduction#/all");
     expect(
       within(nav)
         .getByRole("link", { name: /Estudio/ })

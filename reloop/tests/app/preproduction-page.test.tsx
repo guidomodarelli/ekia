@@ -586,7 +586,7 @@ describe("Guiones", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Tu próximo guion" })).toBeTruthy();
     const sidebar = screen.getByRole("navigation", { name: "Reloop" });
     const scriptsLink = within(sidebar).getByRole("link", { name: /Guiones/ });
-    expect(scriptsLink.getAttribute("href")).toBe("/preproduction");
+    expect(scriptsLink.getAttribute("href")).toBe("/preproduction#/all");
     expect(scriptsLink.getAttribute("aria-current")).toBe("page");
     const list = await screen.findByRole("list", { name: "Tus guiones" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);

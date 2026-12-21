@@ -16,6 +16,7 @@ import { useApi } from "../api/api-context.tsx";
 import { foldersQuery, storageQuery, videosQuery, type Folder, type StorageUsage } from "../api/queries/library.ts";
 import { childFolders, folderChain, videosInside } from "../routes/library/library-model.ts";
 import { formatBytes } from "../routes/library/library-format.ts";
+import { ALL_SCRIPTS_HASH } from "../routes/preproduction/script-view.ts";
 import { FolderIcon, LibraryIcon, ScaleIcon, ScriptsIcon, StudioIcon } from "./icons.tsx";
 
 /** The sections of the sidebar; the page says which one it is. */
@@ -170,7 +171,7 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
       ) : null}
       {libraryActions}
       <SidebarItem asChild current={active === "preproduction"} className="mt-3">
-        <Link to="/preproduction" onClick={closePanel}>
+        <Link to="/preproduction" hash={ALL_SCRIPTS_HASH} onClick={closePanel}>
           <ScriptsIcon />
           Guiones
         </Link>
