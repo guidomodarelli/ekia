@@ -299,6 +299,15 @@ class SaveRecordingTests(unittest.TestCase):
         self.assertFalse({"audience", "profile"}.intersection(sent),
                          "ERROR: llegó información privada a Reloop. POR QUÉ: solo se usa en el control local. "
                          "CÓMO: quitá profile y audience antes del PUT de tools/preproduction.py.")
+        self.assertEqual(sent.get("reviewTerms"), [
+            {"blockId": "body-1", "offset": 1, "length": 1, "opening": 1},
+            {"blockId": "body-1", "offset": 1, "length": 1, "opening": 2},
+        ], "ERROR: faltan las posiciones del término. POR QUÉ: el aviso depende de cada apertura. "
+           "CÓMO: revisá recording_term_positions en tools/preproduction.py.")
+        privacy = ("ERROR: el envío contiene datos privados. POR QUÉ: el vocabulario pertenece al perfil local. "
+                   "CÓMO: revisá qué campos se mandan en tools/preproduction.py save.")
+        self.assertNotIn("agenda de clientes", json.dumps(sent), privacy)
+        self.assertNotIn("demo", json.dumps(sent), privacy)
 
     def test_invalid_audience_stops_before_requesting_the_pace(self):
         server = self.reloop_with()

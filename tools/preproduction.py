@@ -164,7 +164,7 @@ import ff, reloop
 from pathlib import Path
 from console_ui import ACCENT, BOLD, Console
 from director.profile_data import identifier, local_path, read_record
-from editorial.audience import validate_audience
+from editorial.audience import normalized, unexplained, validate_audience
 from editorial.narrative import review_script
 
 DATA_DIR = os.path.join(ff.KIT_DIR, "preproduction")
@@ -844,6 +844,29 @@ def story_warnings(script, pace, audience):
     return warnings
 
 
+def recording_term_positions(script, audience):
+    """Share word positions, never the local dictionary or its explanations, with the recording view."""
+    if not audience.get("jargon"):
+        return []
+    shared = [(f"body-{index}", part.get("texto")) for index, part in enumerate(script["partes"], 1)]
+    shared.append(("closing", script.get("cierre")))
+    positions = []
+    for number, hook in enumerate(recording_hooks(script), 1):
+        blocks = [(f"hook-{number}", hook.get("dice")), *shared]
+        words = []
+        locations = []
+        for block_id, text in blocks:
+            tokens = normalized(re.sub(r"<[^>]+>", "", str(text or ""))).split()
+            words.extend(tokens)
+            locations.extend((block_id, offset) for offset in range(len(tokens)))
+        for term, _, index in unexplained(" ".join(words), audience):
+            block_id, offset = locations[index]
+            length = len(normalized(term).split())
+            if locations[index + length - 1][0] == block_id:
+                positions.append({"blockId": block_id, "offset": offset, "length": length, "opening": number})
+    return positions
+
+
 def check_script(g):
     """Offline review for callers with a script and, optionally, its words per second."""
     g = simple_to_full(g)
@@ -966,6 +989,11 @@ def save(path, gid=None, open_browser=False):
     warnings.extend(recording_warnings(g, stored_script(gid)))
     pace, source = saved_pace()
     warnings.extend(story_warnings(g, pace, audience))
+    # Only trusted, local checks can contribute positions. Never forward caller-provided review data.
+    g.pop("reviewTerms", None)
+    positions = recording_term_positions(g, audience)
+    if positions:
+        g["reviewTerms"] = positions
     g["ritmo"] = round(pace, 2)
     gid = gid or free_id()
     if isinstance(g.get("recursos"), dict) and isinstance(g["recursos"].get("archivos"), list):
