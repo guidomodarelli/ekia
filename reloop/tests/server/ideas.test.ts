@@ -617,3 +617,23 @@ describe("ideas and Claude atento", () => {
     await switchTo(false);
   });
 });
+
+it("accepts one raw idea from a retried capture, even after organization, without swallowing another device's idea", async () => {
+  const capture = { raw: "Cómo encontrar tus apuntes", captureId: "ab1234567890" };
+  const another = { raw: "Prepará la clase", captureId: "ab1234567891" };
+  const first = await reloop.json<Idea>("POST", "/api/ideas", { json: capture });
+  expect(first[0]).toBe(200);
+  expect(await reloop.json("POST", "/api/ideas", { json: capture })).toEqual(first);
+  const [organized, saved] = await Promise.all([
+    reloop.json<Idea>("POST", "/api/ideas/" + first[1].id + "/organize", { json: { title: "Tus apuntes" } }),
+    reloop.json<Idea>("POST", "/api/ideas", { json: another }),
+  ]);
+  expect(organized[0]).toBe(200);
+  expect(saved[0]).toBe(200);
+  expect(await reloop.json("POST", "/api/ideas", { json: capture })).toEqual(organized);
+  expect((await reloop.json("POST", "/api/ideas", { json: { ...capture, raw: "Otra" } }))[0]).toBe(409);
+  expect((await reloop.json("POST", "/api/ideas", { json: { ...capture, captureId: "invalid" } }))[0]).toBe(400);
+  const [, list] = await reloop.json<{ ideas: Idea[] }>("GET", "/api/ideas");
+  expect(list.ideas.filter((idea) => idea.raw === capture.raw)).toEqual([organized[1]]);
+  expect(list.ideas.filter((idea) => idea.raw === another.raw)).toEqual([saved[1]]);
+});

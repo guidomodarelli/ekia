@@ -33,7 +33,7 @@ import {
   newestFirst,
   organizedIdea,
   readIdeas,
-  writeIdeas,
+  changeIdeas,
   type Idea,
   type ClaudeReply,
   type IdeaChanges,
@@ -84,14 +84,14 @@ async function replaceIdea(
   change: (idea: Idea, existingIds: ReadonlySet<string>) => Idea,
 ): Promise<Idea> {
   const id = ideaIdParam(c);
-  const ideas = await readIdeas(c.env);
-  const index = indexOfIdea(ideas, id);
-  const changed = change(ideas[index]!, idsOf(ideas));
-  await writeIdeas(
-    c.env,
-    ideas.map((idea, position) => (position === index ? changed : idea)),
-  );
-  return changed;
+  return changeIdeas(c.env, (ideas) => {
+    const index = indexOfIdea(ideas, id);
+    const changed = change(ideas[index]!, idsOf(ideas));
+    return {
+      ideas: ideas.map((idea, position) => (position === index ? changed : idea)),
+      result: changed,
+    };
+  });
 }
 
 export const ideasRoutes = new Hono<ReloopEnv>()
@@ -99,11 +99,19 @@ export const ideasRoutes = new Hono<ReloopEnv>()
   .use("/api/ideas/*", onlyOnTheComputer, requireOwner)
   .get("/api/ideas", async (c) => sendJson(c, { ideas: newestFirst(await readIdeas(c.env)) }))
   .post("/api/ideas", jsonBody<IdeaDraft | RawIdeaDraft>(), async (c) => {
-    const ideas = await readIdeas(c.env);
-    const idea = newIdea(receivedBody(c.req.valid("json")), now(), idsOf(ideas));
-    await writeIdeas(c.env, [...ideas, idea]);
+    const sent = receivedBody(c.req.valid("json"));
+    const { idea, created } = await changeIdeas<{ idea: Idea; created: boolean }>(c.env, (ideas) => {
+      const candidate = newIdea(sent, now(), idsOf(ideas));
+      const existing = ideas.find((stored) => stored.id === candidate.id);
+      if (existing) {
+        if (!candidate.raw || existing.raw !== candidate.raw)
+          fail(409, "Ya se guardó una idea diferente con este identificador. Volvé a abrir el borrador.");
+        return { ideas, result: { idea: existing, created: false } };
+      }
+      return { ideas: [...ideas, candidate], result: { idea: candidate, created: true } };
+    });
     // with the switch off nothing is recorded: turning it on hands the ones still raw
-    if (isRawIdea(idea)) await notifyWatch(c.env, null, { kind: "idea", n: 1, title: idea.raw });
+    if (created && isRawIdea(idea)) await notifyWatch(c.env, null, { kind: "idea", n: 1, title: idea.raw });
     return sendJson(c, idea);
   })
   .patch("/api/ideas/:id", jsonBody<IdeaChanges>(), async (c) =>
@@ -130,45 +138,51 @@ export const ideasRoutes = new Hono<ReloopEnv>()
   )
   .post("/api/ideas/:id/merge", jsonBody<IdeaMergeDraft>(), async (c) => {
     const id = ideaIdParam(c);
-    const ideas = await readIdeas(c.env);
-    const target = ideas[indexOfIdea(ideas, id)]!;
     const sent = receivedBody(c.req.valid("json"));
-    const source = mergeSource(sent, target, ideas);
-    const merged = mergedIdea(target, sent, now(), source);
-    // the raw idea lives on in the target (its words in `merges`): it is not pending any more
-    await writeIdeas(
-      c.env,
-      ideas
-        .filter((idea) => idea.id !== source?.id)
-        .map((idea) => (idea.id === id ? merged : { ...idea, links: withoutLinksTo(idea.links, source?.id ?? "") })),
-    );
+    const merged = await changeIdeas(c.env, (ideas) => {
+      const target = ideas[indexOfIdea(ideas, id)]!;
+      const source = mergeSource(sent, target, ideas);
+      const combined = mergedIdea(target, sent, now(), source);
+      // The source's words remain in the target's merge history.
+      return {
+        ideas: ideas
+          .filter((idea) => idea.id !== source?.id)
+          .map((idea) =>
+            idea.id === id ? combined : { ...idea, links: withoutLinksTo(idea.links, source?.id ?? "") },
+          ),
+        result: combined,
+      };
+    });
     return sendJson(c, merged);
   })
   .delete("/api/ideas/:id/links/:other", async (c) => {
     const id = ideaIdParam(c);
     const other = c.req.param("other") ?? "";
-    const ideas = await readIdeas(c.env);
-    indexOfIdea(ideas, id);
-    if (!ideas.some((idea) => (idea.id === id && linksTo(idea, other)) || (idea.id === other && linksTo(idea, id))))
-      fail(404, NOT_LINKED);
-    const unlinked = ideas.map((idea) =>
-      idea.id === id
-        ? { ...idea, links: withoutLinksTo(idea.links, other) }
-        : idea.id === other
-          ? { ...idea, links: withoutLinksTo(idea.links, id) }
-          : idea,
-    );
-    await writeIdeas(c.env, unlinked);
+    const unlinked = await changeIdeas(c.env, (ideas) => {
+      indexOfIdea(ideas, id);
+      if (!ideas.some((idea) => (idea.id === id && linksTo(idea, other)) || (idea.id === other && linksTo(idea, id))))
+        fail(404, NOT_LINKED);
+      const updated = ideas.map((idea) =>
+        idea.id === id
+          ? { ...idea, links: withoutLinksTo(idea.links, other) }
+          : idea.id === other
+            ? { ...idea, links: withoutLinksTo(idea.links, id) }
+            : idea,
+      );
+      return { ideas: updated, result: updated };
+    });
     return sendJson(c, { ideas: newestFirst(unlinked) });
   })
   .delete("/api/ideas/:id", async (c) => {
     const id = ideaIdParam(c);
-    const ideas = await readIdeas(c.env);
-    indexOfIdea(ideas, id);
-    // the relations that pointed to it go with it
-    await writeIdeas(
-      c.env,
-      ideas.filter((idea) => idea.id !== id).map((idea) => ({ ...idea, links: withoutLinksTo(idea.links, id) })),
-    );
+    await changeIdeas(c.env, (ideas) => {
+      indexOfIdea(ideas, id);
+      return {
+        ideas: ideas
+          .filter((idea) => idea.id !== id)
+          .map((idea) => ({ ...idea, links: withoutLinksTo(idea.links, id) })),
+        result: undefined,
+      };
+    });
     return sendJson(c, { ok: true as const, id });
   });
