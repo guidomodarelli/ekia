@@ -162,13 +162,12 @@ function matchSpeech(videoId: string, speech: TimedWord[], blocks: Word[][], tak
   const chosen: Candidate[] = [];
   for (const match of matches) {
     if (occupied.subarray(match.first, match.last + 1).includes(1)) continue;
-    // An exact suffix such as “tenés que…” must not hide the “no” in the same spoken phrase.
+    // Transcript chunks can split a phrase. matchVideo has already separated pauses in the speech.
     const previous = speech[match.first - 1];
     if (
       previous &&
       !occupied[match.first - 1] &&
       NEGATIONS.has(previous.normalized) &&
-      previous.start === speech[match.first]!.start &&
       !NEGATIONS.has(speech[match.first]!.normalized)
     ) {
       match.first -= 1;

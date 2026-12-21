@@ -473,6 +473,28 @@ describe("matching uploaded takes against the active script", () => {
     ).toStrictEqual([[], [0], [2], [4]]);
   });
 
+  it("keeps a preceding negation across transcript chunks only within continuous speech", async () => {
+    const id = "20261221-100098";
+    const line = "Tenés que guardar el archivo.";
+    await save(id, { variantes: [], partes: [{ texto: line }], cierre: "" });
+    await attach(id, {
+      tx: {
+        status: "done",
+        segments: [
+          { s: 1, e: 3, t: "Quiero que prestes mucha atención porque en este caso en particular no" },
+          { s: 3.1, e: 5, t: line },
+          { s: 6, e: 7, t: "No" },
+          { s: 8, e: 10, t: line },
+        ],
+      },
+    });
+    const covered = await takesOf(id);
+    expect(covered.blocks[1]?.takes, `${matchError}`).toMatchObject([
+      { start: 1, end: 5, difference: { scripted: "", spoken: "no" } },
+      { start: 8, end: 10, difference: null },
+    ]);
+  });
+
   it("distinguishes a negation before a matching sentence and does not turn a decimal into an integer", async () => {
     const id = "20261221-100028";
     await save(id, {
