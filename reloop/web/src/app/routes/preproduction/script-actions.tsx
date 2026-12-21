@@ -3,7 +3,7 @@
  * recorded are always one tap away; once it is recorded (or has its project) so is taking it to Contenido a escala, the
  * next step. The menu keeps what is used now and then.
  */
-import { Copy, CircleCheck, Ellipsis, RefreshCw } from "lucide-react";
+import { Clapperboard, Copy, CircleCheck, Ellipsis, RefreshCw } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "../../../ui/popover.tsx";
 import { Tooltip } from "../../../ui/tooltip.tsx";
@@ -22,6 +22,8 @@ export function ScriptActions({
   hasProject,
   online,
   onRead,
+  onRecord,
+  preparingRecording,
   onCopy,
   onToggleRecorded,
   onAnotherVersion,
@@ -32,6 +34,8 @@ export function ScriptActions({
   hasProject: boolean;
   online: boolean;
   onRead: () => void;
+  onRecord: () => void;
+  preparingRecording: boolean;
   onCopy: () => void;
   onToggleRecorded: () => void;
   onAnotherVersion: () => void;
@@ -53,8 +57,12 @@ export function ScriptActions({
   );
   return (
     <div className="mt-4 flex flex-wrap items-center gap-2">
+      <Button disabled={!online || preparingRecording} onClick={onRecord}>
+        <Clapperboard aria-hidden="true" />
+        {preparingRecording ? "Guardando guion…" : "Grabar por bloques"}
+      </Button>
       <Tooltip label="La compu te dice cada frase y te avisa cuando la dijiste completa" side="bottom">
-        <Button onClick={onRead}>
+        <Button variant="outline" onClick={onRead}>
           <MicrophoneIcon />
           Leer mientras grabo
         </Button>

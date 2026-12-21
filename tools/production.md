@@ -35,3 +35,7 @@ Una devolución puede servir para corregir esta pieza. Si querés repetir el cam
 **Marcar como publicado** registra que ya publicaste una pieza por tu cuenta. Podés deshacer la marca. En **Resultados** anotá el período, el público, la campaña y lo que mediste. Cero consultas es un dato válido. Un campo vacío quiere decir que no lo mediste.
 
 En **Aprendizajes** elegí dos piezas y una medida en común. Para comparar costos usá la misma moneda. La diferencia describe lo observado en esas condiciones. **Probar otro inicio** prepara una variante para observar qué pasa si mantenés el cuerpo y el cierre.
+
+## Grabá por partes
+
+En un guion, elegí **Grabar por bloques**. Grabá con la cámara que usás siempre. El lector te muestra las frases y conserva las que dejaste pendientes. En **Tomas** vinculá las grabaciones de la biblioteca. Para las imágenes que ilustran cada frase usá **Apoyos**. Cuando termines, elegí **Preparar edición** y revisá el pedido. El [detalle del lector](../reloop/web/src/app/routes/recording/README.md) explica qué se mide al previsualizar una toma.
