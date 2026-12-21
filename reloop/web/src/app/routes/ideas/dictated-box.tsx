@@ -49,6 +49,7 @@ export function DictatedBox({
   controlKey,
   boxId,
   autoFocus = false,
+  blocked = false,
   className,
   boxClassName,
 }: {
@@ -60,6 +61,7 @@ export function DictatedBox({
   controlKey: boolean;
   boxId?: string;
   autoFocus?: boolean;
+  blocked?: boolean;
   className?: string;
   boxClassName?: string;
 }) {
@@ -82,7 +84,7 @@ export function DictatedBox({
   );
   useDictationNotice(dictation.hint, texts.notices, () => !!box.current?.value.trim(), setNotice);
 
-  const canSend = !!value.trim() && !sending && !dictation.recording;
+  const canSend = !!value.trim() && !sending && !blocked && !dictation.recording && dictation.hint !== "transcribing";
 
   return (
     <form
