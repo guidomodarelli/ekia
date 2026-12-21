@@ -336,18 +336,27 @@ export async function eachMeta(env: Bindings, visit: (meta: VideoMeta) => Promis
 /** How many days a deleted video waits in the trash. */
 export const TRASH_DAYS = 30;
 
-/** Removes the video, its review data and histories that would reference the deleted media. */
-export async function deleteForever(env: Bindings, vid: string): Promise<void> {
-  await deleteComparisons(env, vid);
-  await env.VIDEOS.delete([
-    `v/${vid}`,
-    `c/${vid}`,
-    `a/${vid}`,
-    metaKey(vid),
-    `t/${vid}`,
-    pausesKey(vid),
-    outcomesKey(vid),
-  ]);
+/**
+ * Permanently remove a batch of trashed videos. Scan the shared decision history once before removing the media.
+ * @param env - Storage bindings.
+ * @param vids - Videos already checked for expiration or manual purge.
+ * @returns When each video and its associated records are gone.
+ */
+export async function deleteForever(env: Bindings, vids: readonly string[]): Promise<void> {
+  await deleteComparisons(env, vids);
+  await Promise.all(
+    vids.map((vid) =>
+      env.VIDEOS.delete([
+        `v/${vid}`,
+        `c/${vid}`,
+        `a/${vid}`,
+        metaKey(vid),
+        `t/${vid}`,
+        pausesKey(vid),
+        outcomesKey(vid),
+      ]),
+    ),
+  );
 }
 
 /** To the trash (or back, with `restore`). Returns the meta, or null if the video does not exist. */
@@ -365,6 +374,6 @@ export async function purgeOldTrash(env: Bindings, ownerName: string): Promise<n
   const expiredVids = Object.entries(await librarySummary(env, ownerName))
     .filter(([, entry]) => entry.row.trashedAt && entry.row.trashedAt < cutoff)
     .map(([vid]) => vid);
-  await Promise.all(expiredVids.map((vid) => deleteForever(env, vid)));
+  await deleteForever(env, expiredVids);
   return expiredVids.length;
 }

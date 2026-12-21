@@ -177,7 +177,7 @@ export const libraryRoutes = new Hono<ReloopEnv>()
       const trashed = (
         await Promise.all(vids.map(async (vid) => ((await getMeta(c.env, vid))?.trashedAt ? vid : null)))
       ).filter((vid): vid is string => !!vid);
-      await Promise.all(trashed.map((vid) => deleteForever(c.env, vid)));
+      await deleteForever(c.env, trashed);
       return sendJson(c, { ok: true as const, n: trashed.length });
     }
     const bulkAction = BULK_ACTIONS.find((each) => each === action);

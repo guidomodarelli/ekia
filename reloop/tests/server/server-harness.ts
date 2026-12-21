@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createTestHarness } from "wrangler";
+import type { Bindings } from "../../web/src/server/env.ts";
 
 const RELOOP_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 /** The server's entry, the same `main` as `reloop/wrangler.toml`. */
@@ -42,6 +43,8 @@ export interface TestServer {
   /** `request` and its body as JSON (`null` when it has none). */
   json<T = Record<string, unknown>>(method: string, pathAndQuery: string, init?: TestRequest): Promise<[number, T]>;
   bucket: BucketAccess;
+  /** The real runtime bindings for integration tests of storage operations. */
+  bindings: Bindings;
   stop(): Promise<void>;
 }
 
@@ -81,7 +84,7 @@ export async function startTestServer(vars: Record<string, string> = { LOCAL_MOD
   );
   const harness = createTestHarness({ workers: [{ configPath }] });
   await harness.listen();
-  const env = await harness.getWorker<{ VIDEOS: BucketAccess }>().getEnv();
+  const env = await harness.getWorker<Bindings & { VIDEOS: BucketAccess }>().getEnv();
 
   async function request(method: string, pathAndQuery: string, init: TestRequest = {}): Promise<Response> {
     const headers = new Headers(init.headers);
@@ -117,6 +120,7 @@ export async function startTestServer(vars: Record<string, string> = { LOCAL_MOD
       }
     },
     bucket: env.VIDEOS,
+    bindings: env,
     async stop() {
       await harness.close();
       rmSync(folder, { recursive: true, force: true });
