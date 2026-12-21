@@ -3,6 +3,7 @@
  * checks of what Claude and the page send. Texts keep only `<em>` (and `<br>` on the slides); the rest is escaped.
  */
 import { isPlainObject } from "../http.ts";
+import { MAX_HOOK_NUMBER } from "./recording-limits.ts";
 import { recordingPlanOf, type RecordingPlan, type RecordingPlanEdit } from "./recording-plan.ts";
 import { resourcesOf, type ResourcesEdit, type ShareResources } from "./script-resources.ts";
 import { SCRIPT_INTENTS, SCRIPT_REQUEST_TYPES, SCRIPT_SHAPES } from "./script-intent.ts";
@@ -22,6 +23,11 @@ export const PRE_STYLES = "preproduction/styles/";
 export const PRE_TRASH = "preproduction/trash/";
 const SCRIPT_ID = /^\d{8}-\d{6}(-\d+)?$/;
 const PART_FORMATS = ["cara", "grafcara", "placa", "grafico", "iphone"];
+/** The selected closing is stored separately in `cierre`. */
+const MAX_EXTRA_CLOSINGS = 2;
+/** Existing scripts may have a target outside the composer's preset range. */
+const MIN_TARGET_SECONDS = 5;
+const MAX_TARGET_SECONDS = 600;
 
 /** True for a script or style id (`AAAAMMDD-HHMMSS`, with an optional `-n`). */
 export const isScriptId = (id: string) => SCRIPT_ID.test(id);
@@ -235,7 +241,7 @@ const ofPlace = (where: string) => (where.startsWith("el ") ? `del ${where.slice
 const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
- * One shot, checked: the fields with a list take one of its values, the free texts are cleaned and cut, `null` and ""
+ * One shot, checked: list fields take one of their values, only location and action are shortened, `null` and ""
  * count as missing, and a field that is not a shot's is dropped (as any other unknown field Claude sends).
  *
  * @param sent what came.
@@ -276,7 +282,9 @@ function cleanShots(sent: unknown, where: string): Shot[] {
   if (sent === undefined || sent === null) return [];
   if (!Array.isArray(sent)) throw new Error(`Las tomas ${ofPlace(where)} tienen que ser una lista`);
   if (sent.length > MAX_SHOTS)
-    throw new Error(`${capitalized(where)} tiene ${sent.length} tomas y van hasta ${MAX_SHOTS}: partila en dos líneas`);
+    throw new Error(
+      `${capitalized(where)} tiene ${sent.length} tomas y van hasta ${MAX_SHOTS}. Agrupá los planos sin dividir el texto.`,
+    );
   return sent.map((shot, index) => cleanShot(shot, `${where}, toma ${index + 1}`));
 }
 
@@ -297,25 +305,60 @@ function cleanVariant(variant: unknown, index: number): ScriptVariant | null {
   );
 }
 
-/** The other final questions to choose from (28/11/2026): the chosen one goes in «cierre» and up to 2 more here. */
+/**
+ * Checks a list of filled options without silently dropping any of the author's text.
+ *
+ * @param field - Script field the author can correct.
+ * @param options - Cleaned options in their original order.
+ * @param limit - Number of choices this field can hold.
+ * @returns All valid options.
+ * @throws When the request contains more choices than the editor supports.
+ */
+function checkedOptions<Option>(field: string, options: Option[], limit: number): Option[] {
+  if (options.length > limit)
+    throw new Error(`«${field}» tiene ${options.length} opciones. Elegí hasta ${limit} y volvé a guardar.`);
+  return options;
+}
+
 const extraClosings = (closings: unknown) =>
-  (Array.isArray(closings) ? closings : [])
-    .slice(0, 2)
-    .map((closing) => preClean(closing))
-    .filter(Boolean);
+  checkedOptions(
+    "cierres_extra",
+    (Array.isArray(closings) ? closings : []).map((closing) => preClean(closing)).filter(Boolean),
+    MAX_EXTRA_CLOSINGS,
+  );
+
+const extraHooks = (variants: unknown) =>
+  checkedOptions(
+    "variantes",
+    (Array.isArray(variants) ? variants : []).map(cleanVariant).filter((variant) => variant !== null),
+    MAX_HOOK_NUMBER - 1,
+  );
 
 const objects = (list: unknown) => (Array.isArray(list) ? list : []).filter(isPlainObject);
+
+/** A new script has no target unless requested. Zero clears a target, omission preserves it. */
+function targetSeconds(value: unknown, previous = 0): number {
+  if (value == null || value === "") return previous;
+  const seconds = Number(value);
+  if (!Number.isFinite(seconds)) return previous;
+  return seconds === 0 ? 0 : Math.max(MIN_TARGET_SECONDS, Math.min(MAX_TARGET_SECONDS, Math.round(seconds)));
+}
 
 /**
  * What Claude sends, checked: only the known fields and the cleaned texts.
  *
- * @throws an Error when the script has no hooks or no lines (the route answers 400 with it).
+ * @throws When the script has no hooks, no lines or too many options (the route answers 400).
  */
 export function newScript(body: unknown, id: string, existing: Script | null): Script {
   const sent = isPlainObject(body) ? body : {};
-  const sentHooks = objects(sent.ganchos)
-    .slice(0, 3)
-    .filter((hook) => preClean(hook.dice));
+  // The selected index refers to the original array, before empty or invalid options are removed.
+  const chosen: unknown =
+    Array.isArray(sent.ganchos) && typeof sent.elegido === "number" ? sent.ganchos[sent.elegido] : undefined;
+  const sentHooks = checkedOptions(
+    "ganchos",
+    objects(sent.ganchos).filter((hook) => preClean(hook.dice)),
+    MAX_HOOK_NUMBER,
+  );
   const hooks: Hook[] = sentHooks.map((hook, index) =>
     withShots(
       {
@@ -332,7 +375,6 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
     ),
   );
   const parts: ScriptPart[] = objects(sent.partes)
-    .slice(0, 80)
     .filter((part) => preClean(part.texto))
     .map((part, index) =>
       withShots(
@@ -354,26 +396,19 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
   hooks.forEach((hook, index) => {
     hook.sugerido = index === suggestedIndex;
   });
-  const chosen = sent.elegido;
-  const chosenHookIndex =
-    Number.isInteger(chosen) && (chosen as number) >= 0 && (chosen as number) < hooks.length
-      ? (chosen as number)
-      : suggestedIndex;
+  const chosenHookIndex = sentHooks.findIndex((hook) => hook === chosen);
   const style = isPlainObject(sent.estilo) ? sent.estilo : {};
   return {
     id,
     titulo: preClean(sent.titulo).slice(0, 80) || "Guion nuevo",
     ganchos: hooks,
-    elegido: chosenHookIndex,
+    elegido: chosenHookIndex < 0 ? suggestedIndex : chosenHookIndex,
     partes: parts,
     falta: preClean(sent.falta),
     cierre: preClean(sent.cierre), // the final question for the comments (28/11/2026)
     cierres_extra: extraClosings(sent.cierres_extra),
     ...(closingShots.length ? { cierre_tomas: closingShots } : {}),
-    variantes: (Array.isArray(sent.variantes) ? sent.variantes : [])
-      .slice(0, 2)
-      .map(cleanVariant)
-      .filter((variant) => variant !== null),
+    variantes: extraHooks(sent.variantes),
     idea: cut(sent.idea, 4000),
     // saved again without it (another round of Claude with --id), it keeps the idea it came from
     idea_id: typeof sent.idea_id === "string" ? cut(sent.idea_id, 40).trim() : existing?.idea_id || "",
@@ -382,7 +417,7 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
     // saved again without them (another round of Claude with --id), they stay as they were
     intencion: choiceOf(sent.intencion, "intencion", SCRIPT_INTENTS, existing?.intencion ?? ""),
     forma: choiceOf(sent.forma, "forma", SCRIPT_SHAPES, existing?.forma ?? ""),
-    segundos: Math.max(5, Math.min(600, Math.round(Number(sent.segundos) || 60))),
+    segundos: targetSeconds(sent.segundos, existing?.segundos),
     pedido: requestOf(sent.pedido, existing?.pedido),
     para_grabar: recordingPlanOf(sent.para_grabar, existing?.para_grabar),
     recursos: resourcesOf(sent.recursos, existing?.recursos),
@@ -412,11 +447,8 @@ export function editScript(script: Script, edit: Record<string, unknown>): Scrip
       if (typeof text === "string" && text.trim() && part) part.texto = preClean(text);
     });
   }
-  if (Array.isArray(edit.variantes))
-    script.variantes = edit.variantes
-      .slice(0, 2)
-      .map(cleanVariant)
-      .filter((variant) => variant !== null);
+  if (Array.isArray(edit.variantes)) script.variantes = extraHooks(edit.variantes);
+  if (edit.segundos !== undefined) script.segundos = targetSeconds(edit.segundos, script.segundos);
   script.intencion = choiceOf(edit.intencion, "intencion", SCRIPT_INTENTS, script.intencion ?? "");
   script.forma = choiceOf(edit.forma, "forma", SCRIPT_SHAPES, script.forma ?? "");
   script.pedido = requestOf(edit.pedido, script.pedido);

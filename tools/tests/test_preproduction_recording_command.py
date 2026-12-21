@@ -8,6 +8,7 @@ import json
 import os
 import shutil
 import socket
+import subprocess
 import sys
 import tempfile
 import threading
@@ -70,7 +71,7 @@ class RecordingEditTests(unittest.TestCase):
 class FakeReloop:
     """A real HTTP server (the tool talks to it as to Reloop) that holds one script and answers like the real one."""
 
-    def __init__(self, script, conflict_on_save=False, read_failure=None):
+    def __init__(self, script, conflict_on_save=False, read_failure=None, pace=None):
         # `read_failure`: what the read of the script does instead of answering it: a status (500) or "cut" (the
         # connection closes with no answer)
         self.script, self.conflict_on_save, self.read_failure, self.requests = script, conflict_on_save, read_failure, []
@@ -92,6 +93,8 @@ class FakeReloop:
                 owner.requests.append(("GET", self.path, None))
                 if self.path == "/api/me":
                     return self.answer(200, {"name": "Prueba"})
+                if self.path == "/api/preproduction":
+                    return self.answer(200, {"ritmo": pace, "guiones": []})
                 if self.path == f"/api/preproduction/scripts/{owner.script['id']}":
                     if owner.read_failure == "cut":
                         self.connection.shutdown(socket.SHUT_RDWR)
@@ -147,6 +150,12 @@ class SaveRecordingTests(unittest.TestCase):
         with open(path, "w", encoding="utf-8") as file:
             json.dump(content, file)
         return path
+
+    def run_command(self, server, *arguments):
+        """Exercise the CLI with isolated settings, backups and storage, including on failed saves."""
+        return subprocess.run([sys.executable, preproduction.__file__, *arguments], capture_output=True,
+                              text=True, encoding="utf-8", timeout=30,
+                              env={**os.environ, "EKIA_HOME": self.folder, "RELOOP_URL": server.url})
 
     def test_it_sends_only_what_it_changes_with_the_version_it_read_first(self):
         fake = self.reloop_with()
@@ -205,6 +214,90 @@ class SaveRecordingTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             preproduction.save(path, gid="20260101-000000")
         self.assertEqual(self.written(fake), [("PUT", "/api/preproduction/scripts/20260101-000000")])
+
+    def test_only_versions_outside_the_inclusive_ten_percent_margin_get_advice(self):
+        server = self.reloop_with(pace={"valor": 2, "fuente": "prueba"})
+        path = self.json_file({"titulo": "Prueba", "segundos": 10, "gancho": "¿Dónde quedó el pedido original?",
+                               "ganchos_extra": ["Se perdió el pedido. ¿Alguien sabe dónde quedó anotado?", "Cuidado."],
+                               "lineas": ["Mirá cómo cambia el pedido original.", "Fijate si hay algo que quieras cambiar."],
+                               "intencion": "educar", "forma": "demo", "pedido": {"tipo": "ninguno"},
+                               "para_grabar": {"porque": "Abre con una pregunta."}})
+        saved = self.run_command(server, "save", path)
+
+        self.assertEqual(saved.returncode, 0, saved.stderr)
+        notices = [line.strip() for line in saved.stdout.splitlines() if "⚠" in line]
+        self.assertEqual(notices, ["⚠️  G3 dura ≈ 0:07. Los 10 s son una referencia. Probalo en voz alta."],
+                         "ERROR: el aviso de duración no señala solo G3. POR QUÉ: G1 y G2 duran 9 y 11 s, dentro "
+                         "del margen del 10 %. CÓMO: revisá el cálculo por versión en tools/preproduction.py.")
+
+    def test_save_reviews_each_version_at_the_measured_pace_and_keeps_audience_local(self):
+        server = self.reloop_with(pace={"valor": 2})
+        path = self.json_file({"titulo": "Agenda", "gancho": "¡Mirá esto!", "ganchos_extra": ["Otro inicio. Cambio claro."],
+                               "lineas": ["Un <em>CRM</em> organiza las consultas.", "Mirá cómo funciona."],
+                               "audience": {"jargon": {"CRM": "agenda de clientes"}}, "profile": "demo"})
+        saved = self.run_command(server, "save", path)
+
+        self.assertEqual(saved.returncode, 0, saved.stderr)
+        self.assertIn("[story.jargon] gancho 1 ≈ 1.5 s, gancho 2 ≈ 2.5 s", saved.stdout,
+                      "ERROR: la primera sigla aparece en un segundo equivocado. POR QUÉ: cada apertura cambia cuándo "
+                      "se pronuncia. CÓMO: usá el ritmo medido también en la revisión de tools/preproduction.py.")
+        sent = next(body for method, _, body in server.requests if method == "PUT")
+        self.assertEqual(sent["ritmo"], 2, sent)
+        self.assertFalse({"audience", "profile"}.intersection(sent),
+                         "ERROR: llegó información privada a Reloop. POR QUÉ: solo se usa en el control local. "
+                         "CÓMO: quitá profile y audience antes del PUT de tools/preproduction.py.")
+
+    def test_invalid_audience_stops_before_requesting_the_pace(self):
+        server = self.reloop_with()
+        path = self.json_file({"titulo": "Agenda", "gancho": "Mirá.", "lineas": ["Esto.", "Y esto."],
+                               "audience": {"jargon": {"CRM": 42}}})
+        refused = self.run_command(server, "save", path)
+        self.assertNotEqual(refused.returncode, 0, refused.stdout)
+        self.assertIn("audience.jargon", refused.stderr)
+        self.assertEqual(server.requests, [], "ERROR: se consultó Reloop con un guion inválido. POR QUÉ: la revisión "
+                         "local debe frenar antes de leer el ritmo. CÓMO: revisá save en tools/preproduction.py.")
+
+    def test_hook_requires_spoken_text_before_contacting_reloop(self):
+        server = self.reloop_with()
+        server.script["ganchos"] = [{"dice": "Primero."}]
+        refused = self.run_command(server, "hook", self.SCRIPT["id"], "--says", "<em> </em>", "--card", "Solo una placa")
+        self.assertNotEqual(refused.returncode, 0, refused.stdout)
+        self.assertIn("--says", refused.stderr)
+        self.assertEqual(server.requests, [], "ERROR: se quiso guardar un gancho vacío. POR QUÉ: la placa no se "
+                         "pronuncia. CÓMO: validá --says en tools/preproduction.py antes de consultar Reloop.")
+
+    def test_hook_does_not_overwrite_a_version_changed_while_reading_the_pace(self):
+        server = self.reloop_with(conflict_on_save=True)
+        server.script["ganchos"] = [{"dice": "Primero."}]
+        refused = self.run_command(server, "hook", self.SCRIPT["id"], "--says", "Otra forma de empezar.")
+
+        edit = next(body for method, _, body in server.requests if method == "POST")
+        self.assertEqual(edit.get("editado_base"), self.SCRIPT["editado"],
+                         "ERROR: se agregó el gancho sin la versión de origen. POR QUÉ: se perderían las variantes "
+                         "editadas en la página. CÓMO: enviá editado_base en add_hook de tools/preproduction.py.")
+        self.assertNotEqual(refused.returncode, 0, refused.stdout)
+        self.assertIn("cambió", refused.stderr)
+        self.assertIn("show", refused.stderr)
+        self.assertNotIn("conflicto", refused.stderr)
+
+    def test_save_stops_before_any_request_if_a_selected_option_would_be_discarded(self):
+        server = self.reloop_with()
+        simple = {"titulo": "Turnos", "gancho": "¿Cuándo hay lugar?", "lineas": ["Mirá esta agenda."],
+                  "cierre": "¿Qué harías vos?"}
+        legacy = {"titulo": "Turnos", "ganchos": [{"dice": "¿Cuándo hay lugar?"}], "partes": [{"texto": "Mirá."}]}
+        choices = [{"dice": "Uno."}, {"dice": "Dos."}, {"dice": "Tres."}]
+        for field, document in (
+            ("ganchos_extra", {**simple, "ganchos_extra": choices}),
+            ("cierres_extra", {**simple, "cierres_extra": ["¿Y vos?", "¿Qué pensás?", "¿Cómo lo resolvés?"]}),
+            ("ganchos", {**legacy, "ganchos": [*choices, {"dice": "Cuatro."}], "elegido": 3}),
+            ("variantes", {**legacy, "variantes": choices}),
+        ):
+            with self.subTest(field=field):
+                refused = self.run_command(server, "save", self.json_file(document))
+                self.assertNotEqual(refused.returncode, 0, refused.stdout)
+                self.assertRegex(refused.stderr, f"{field}.*[Ee]legí")
+        self.assertEqual(server.requests, [], "ERROR: se envió un guion con opciones de más. POR QUÉ: Reloop las "
+                         "rechaza al guardar. CÓMO: validá la cantidad antes de consultar el ritmo en tools/preproduction.py.")
 
     def test_a_409_says_the_script_changed_and_what_to_do(self):
         self.reloop_with(conflict_on_save=True)

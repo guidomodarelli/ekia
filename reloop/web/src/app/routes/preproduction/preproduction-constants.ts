@@ -1,4 +1,5 @@
 /** Guiones' fixed values: the browser keys the old page used (kept, so nothing the person chose is lost) and timings. */
+import { MAX_HOOK_NUMBER } from "../../../server/storage/recording-limits.ts";
 
 /** localStorage keys, the same as the old `preproduction.html`. */
 export const PREPRODUCTION_STORAGE_KEYS = {
@@ -6,7 +7,7 @@ export const PREPRODUCTION_STORAGE_KEYS = {
   idea: "preproduction_idea",
   /** The idea of the Ideas page the composer's idea came from («Crear guion»): `{"id", "title"}`, or nothing. */
   ideaOrigin: "preproduction_idea_origin",
-  /** The last length chosen, in seconds. */
+  /** The last length chosen, in seconds, or "0" for free duration. */
   seconds: "preproduction_seconds",
   /** What the next script is for (a value of `SCRIPT_INTENTS`), or nothing for «Que Claude proponga». */
   intent: "preproduction_intent",
@@ -28,11 +29,13 @@ export const MIN_SECONDS = 15;
 export const MAX_SECONDS = 90;
 export const DEFAULT_SECONDS = 30;
 export const RULER_TICK_SECONDS = 15;
+/** Explicitly opt out of a target duration in both the script and the composer. */
+export const FREE_DURATION = 0;
 
 /** A request needs at least this many words of idea. */
 export const MIN_IDEA_WORDS = 4;
 /** Up to 3 hooks in all: the chosen one and 2 extra. */
-export const MAX_EXTRA_HOOKS = 2;
+export const MAX_EXTRA_HOOKS = MAX_HOOK_NUMBER - 1;
 
 /** An edit saves by itself after this pause in typing (or when the line loses focus). */
 export const AUTOSAVE_DELAY_MS = 1200;

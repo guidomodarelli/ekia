@@ -62,13 +62,13 @@ export function useScriptSelection(): ScriptSelection {
   };
 }
 
-/** A row's second line: «Vender · Oferta · 30 s · 60 palabras · 2 ganchos · hoy 14:05» (a script from before the intention starts at its length). */
+/** The API's word count includes G1 and the shared lines, even when the script has multiple openings. */
 const metaOf = (script: ScriptSummary): string =>
   [
     intentLabel(script.intencion),
     shapeLabel(script.forma),
-    `${script.segundos ?? "–"} s`,
-    `${script.palabras ?? 0} palabras`,
+    script.segundos ? `${script.segundos} s` : "Duración libre",
+    `${script.palabras ?? 0} palabras${(script.ganchos ?? 1) > 1 ? " con G1" : ""}`,
     (script.ganchos ?? 1) > 1 ? `${script.ganchos} ganchos` : "",
     script.creado ? formatScriptDate(script.creado) : "",
   ]

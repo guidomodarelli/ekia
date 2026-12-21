@@ -27,6 +27,49 @@ def opening_warnings(g):
 
 
 class HookOpeningTests(unittest.TestCase):
+    def test_legacy_text_variants_follow_the_suggested_candidate_when_none_is_chosen(self):
+        document = {"titulo": "Turnos", "ganchos": [{"dice": "Descartado."},
+                                                    {"dice": "Opción elegida.", "sugerido": True}],
+                    "partes": [None, {"texto": "Una reserva.", "formato": "cara"}],
+                    "variantes": ["Opción distinta."]}
+        self.assertEqual(opening_warnings(document), [
+            "los ganchos 1 y 2 arrancan igual («opción»): que cada uno empiece de otra forma"
+        ], "ERROR: no se revisaron las variantes de texto en el orden de grabación. POR QUÉ: Reloop también las "
+           "acepta sin objeto. CÓMO: revisá recording_hooks en tools/preproduction.py.")
+
+    def test_unfilled_template_slots_identify_the_recording_without_blocking_it(self):
+        errors, warnings = preproduction.check_script(script(
+            "Hoy te cuento (inserta tu tema).",
+            "No esperaba este cambio. Mirá el [resultado].",
+            "Probá estos [N] pasos."
+        ))
+        self.assertEqual(errors, [], errors)
+        self.assertEqual([warning.split(".")[0] for warning in warnings if "plantilla" in warning],
+                         ["G1 conserva «(inserta tu tema)» de la plantilla",
+                          "G2 conserva «[resultado]» de la plantilla",
+                          "G3 conserva «[N]» de la plantilla"],
+                         "ERROR: se omitió un hueco de plantilla o se señaló otro gancho. POR QUÉ: el texto se lee "
+                         "al grabar. CÓMO: revisá opening_warnings en tools/preproduction.py.")
+
+    def test_parentheses_highlights_quotes_and_normal_brackets_are_not_templates(self):
+        errors, warnings = preproduction.check_script(script(
+            "Atiende (incluso de noche). Mirá el <em>resultado</em>. El sistema (inserta la tarjeta) sigue activo.",
+            "Esta cita [2] dice «[resultado]». Copiá la frase “(inserta acción)”.",
+            "Probá con la columna [N] de la planilla."
+        ))
+        self.assertEqual(errors, [], errors)
+        self.assertEqual([warning for warning in warnings if "plantilla" in warning], [], warnings)
+
+    def test_explicit_insert_instructions_mark_the_unfinished_version(self):
+        for marker in ("(inserta acción)", "(inserta habilidad)", "(inserta tu nicho)",
+                       "(inserta edad)", "(inserta logro)", "(insertá una cantidad de tiempo)"):
+            with self.subTest(marker=marker):
+                errors, warnings = preproduction.check_script(script("Mirá esto.", f"Probá {marker}."))
+                self.assertEqual(errors, [], errors)
+                self.assertIn(f"G2 conserva «{marker}» de la plantilla", " ".join(warnings),
+                              "ERROR: pasó una indicación de completar. POR QUÉ: no es parte del diálogo. "
+                              "CÓMO: revisá HOOK_TEMPLATE_SLOT en tools/preproduction.py.")
+
     def test_two_hooks_of_the_script_starting_the_same_way_are_flagged(self):
         g = script("Antes le pedía todo a la IA sin contexto, y capaz que vos también.",
                    "Antes trataba a la IA como si supiera todo de mi trabajo.",

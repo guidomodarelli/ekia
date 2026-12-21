@@ -1,5 +1,5 @@
 /**
- * The open script, with nothing before its lines but what is done with it: the title, one line with how long it takes at
+ * The open script, with nothing before its lines but what is done with it: the title, how long each version takes at
  * the person's rate, the actions (`script-actions.tsx`) and a row of buttons for everything else, which opens in a side
  * panel (`script-panels.tsx`: «Para grabar», what is shared, its stories, the idea and the request). Then the script: the
  * hook, the body and the closing, ready to say. The other hooks (up to 2, for Trial Reels) and the other closings Claude
@@ -34,10 +34,11 @@ import { useProjectDialogs } from "../../components/project-dialogs.tsx";
 import { copyText } from "../../lib/share.ts";
 import type { CameraLine } from "./camera/camera-steps.ts";
 import { CameraViewer } from "./camera/camera-viewer.tsx";
-import { AUTOSAVE_DELAY_MS, MAX_EXTRA_HOOKS } from "./preproduction-constants.ts";
+import { AUTOSAVE_DELAY_MS, FREE_DURATION, MAX_EXTRA_HOOKS } from "./preproduction-constants.ts";
 import { SparklesIcon } from "./preproduction-icons.tsx";
 import { ReadingMode, type ReadingScript } from "./reading/reading-mode.tsx";
 import { ScriptActions } from "./script-actions.tsx";
+import { ScriptDurations } from "./script-durations.tsx";
 import { ScriptDecisions, type ScriptDecisionEdit, type ScriptDecisionValues } from "./script-decisions.tsx";
 import type { RecordingPlan } from "../../api/queries/scripts.ts";
 import { RecordingPlanSection } from "./recording-plan-section.tsx";
@@ -64,17 +65,13 @@ import {
   anotherVersionRequest,
   extraHookRequest,
   formatMinutesSeconds,
-  measureScript,
+  measureVersions,
   plainTextOf,
   scriptHtml,
   scriptTextToCopy,
   storedTextOf,
 } from "./script-text.ts";
 
-/** The length the meter compares with when the script does not say it. */
-const FALLBACK_REQUESTED_SECONDS = 60;
-/** The length «Otra versión» asks for when the script does not say it. */
-const FALLBACK_VERSION_SECONDS = 30;
 export const SCRIPT_SECTION_ID = "guion-abierto";
 const CONFLICT_TOAST_MS = 9000;
 
@@ -186,7 +183,6 @@ export function ScriptEditor({
   const [variants, setVariants] = useState<VariantRow[]>(() =>
     (script.variantes ?? []).map((saved, index) => ({ key: -1 - index, initial: saved.dice ?? "", saved })),
   );
-  const [lineTexts, setLineTexts] = useState<string[]>([]);
   /** The plain text of each extra hook row and of the first hook, as they are on screen (what «Gancho que recomendamos» offers). */
   const [variantTexts, setVariantTexts] = useState<string[]>(() =>
     (script.variantes ?? []).map((saved) => plainTextOf(saved.dice)),
@@ -211,6 +207,7 @@ export function ScriptEditor({
   const hookShots = script.ganchos[script.elegido ?? 0]?.tomas ?? [];
   const closingShots = script.cierre_tomas ?? [];
   const partHtml = script.partes.map((part) => part.texto ?? "");
+  const [lineTexts, setLineTexts] = useState(() => ({ hook: hookHtml, parts: partHtml, closing: closings.chosen }));
   const title = plainTextOf(script.titulo) || "Tu guion";
   /** What the last line is called and says: it follows what the script asks the viewer at the end. */
   const closing = closingTexts(decisions.pedido.tipo);
@@ -252,8 +249,7 @@ export function ScriptEditor({
     );
 
   function refreshMeter(rows: readonly VariantRow[] = variants): void {
-    const texts = currentTexts();
-    setLineTexts([texts.hook, ...texts.parts, texts.closing]);
+    setLineTexts(currentTexts());
     setVariantTexts(rows.map((row) => plainOf(lines.current.variants.get(row.key))));
   }
 
@@ -526,8 +522,14 @@ export function ScriptEditor({
     };
   }, []);
 
-  const requestedSeconds = script.segundos || FALLBACK_REQUESTED_SECONDS;
-  const measure = measureScript(lineTexts, wordsPerSecond, requestedSeconds);
+  const requestedSeconds = script.segundos ?? FREE_DURATION;
+  const versions = measureVersions(
+    [lineTexts.hook, ...variantTexts],
+    [...lineTexts.parts, lineTexts.closing],
+    wordsPerSecond,
+    requestedSeconds,
+  );
+  const [measure] = versions;
   const startOf = (line: number) => formatMinutesSeconds(measure.starts[line] ?? 0);
   const recorded = status === "grabado";
   const allVariantsFilled = variantFilled.every(Boolean);
@@ -554,15 +556,7 @@ export function ScriptEditor({
       />
       <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">
         <StatusBadge tone={recorded ? "approved" : "review"}>{recorded ? "Grabado" : "Por grabar"}</StatusBadge>
-        <span>
-          {measure.words} palabras · dura ≈ {formatMinutesSeconds(measure.seconds)} a tu ritmo · pediste{" "}
-          {requestedSeconds} s
-        </span>
-        {measure.close ? null : (
-          <span className="font-medium text-warning-foreground">
-            {measure.seconds > requestedSeconds ? "Se pasa" : "Quedó corto"}
-          </span>
-        )}
+        <ScriptDurations versions={versions} requestedSeconds={requestedSeconds} />
       </div>
       <ScriptActions
         recorded={recorded}
@@ -573,7 +567,7 @@ export function ScriptEditor({
         onToggleRecorded={() => void save({ estado: recorded ? "por grabar" : "grabado" })}
         onAnotherVersion={() =>
           onAnotherVersion(
-            anotherVersionRequest(script.titulo, script.segundos || FALLBACK_VERSION_SECONDS, {
+            anotherVersionRequest(script.titulo, requestedSeconds, {
               intencion: decisions.intencion,
               forma: decisions.forma,
               pedido: decisions.pedido.tipo,
@@ -593,7 +587,11 @@ export function ScriptEditor({
         <li className={LINE_GRID}>
           <LineTime start={startOf(0)} labeled />
           <div className="min-w-0">
-            <PhraseLabel name={variants.length ? "G1 · Trial Reel" : "Gancho"} />
+            {versions.length > 1 ? (
+              <PhraseLabel name="G1 · Trial Reel" detail="Tiempos de esta versión" />
+            ) : (
+              <PhraseLabel name="Gancho" />
+            )}
             <PhraseWithCamera
               phraseName="el gancho"
               shotCount={hookShots.length}
@@ -665,7 +663,11 @@ export function ScriptEditor({
                       <Plus aria-hidden="true" />
                       Gancho extra
                     </Button>
-                    <Button variant="outline" size="sm" onClick={() => askClaude(extraHookRequest(script.titulo))}>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => askClaude(extraHookRequest(script.titulo, requestedSeconds))}
+                    >
                       <SparklesIcon />
                       Pedirle otro a Claude
                     </Button>
@@ -762,10 +764,7 @@ export function ScriptEditor({
           recording: (
             <RecordingPlanSection
               plan={recordingPlan.plan}
-              hookTexts={[
-                lineTexts.length ? plainTextOf(lineTexts[0]) : plainTextOf(hookHtml),
-                ...variantTexts.filter(Boolean),
-              ]}
+              hookTexts={[plainTextOf(lineTexts.hook), ...variantTexts.filter(Boolean)]}
               online={online}
               onChange={recordingPlan.change}
               onCommit={recordingPlan.flush}

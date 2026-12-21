@@ -31,6 +31,20 @@ class ListsTests(unittest.TestCase):
     def test_a_complete_script_has_nothing_to_fix(self):
         self.assertEqual(checked(script()), ([], []))
 
+    def test_a_single_body_line_is_enough_but_an_empty_body_is_not(self):
+        self.assertEqual(checked(script(lineas=["Dale contexto antes de pedirle la respuesta."])), ([], []),
+                         "ERROR: no admite una sola línea. POR QUÉ: un paso puede resolver el tema. "
+                         "CÓMO: revisá la validación de partes en tools/preproduction.py.")
+        errors, _ = checked(script(lineas=[" ", {"texto": "<em></em>"}]))
+        self.assertTrue(any("partes" in error for error in errors), errors)
+
+    def test_a_long_spoken_line_is_not_automatically_split(self):
+        explanation = ("Si querés saber por qué cambió el resultado, compará el primer pedido con el segundo "
+                       "y fijate qué información nueva aparece.")
+        self.assertEqual(checked(script(lineas=[explanation, "Eso hizo la diferencia."])), ([], []),
+                         "ERROR: se exige acortar una explicación. POR QUÉ: una idea puede requerir una frase larga. "
+                         "CÓMO: revisá los avisos del cuerpo en tools/preproduction.py.")
+
     def test_every_value_of_every_list_is_accepted(self):
         for field, values in (("intencion", preproduction.INTENTS), ("forma", preproduction.SHAPES)):
             for value in values:
@@ -92,11 +106,18 @@ class AnInvalidRequestTypeIsReportedNotCrashedTests(unittest.TestCase):
 
 
 class ClosingFollowsTheRequestTests(unittest.TestCase):
-    def test_a_question_needs_its_question_mark_and_its_length(self):
+    def test_a_question_needs_its_question_mark(self):
         _, warnings = checked(script(cierre="Contame en los comentarios qué te pasó a vos con esto."))
         self.assertTrue(any("«?»" in w for w in warnings), warnings)
-        _, warnings = checked(script(cierre="¿Y vos?"))
-        self.assertTrue(any("palabras" in w for w in warnings), warnings)
+
+    def test_a_question_can_be_short_or_span_several_sentences(self):
+        for closing in ("¿Y vos?", "¿Qué harías vos?",
+                        "Imaginate que mañana te llega un pedido parecido y tenés que resolverlo antes del mediodía. "
+                        "¿Qué cambiarías en la forma de trabajar que usás hasta hoy?"):
+            with self.subTest(closing=closing):
+                self.assertEqual(checked(script(cierre=closing)), ([], []),
+                                 "ERROR: una pregunta válida se marcó por su extensión. POR QUÉ: el cierre depende "
+                                 "del pedido. CÓMO: revisá closing_warnings en tools/preproduction.py.")
 
     def test_no_request_asks_for_nothing_at_the_end(self):
         for closing in ("", "Eso es todo."):

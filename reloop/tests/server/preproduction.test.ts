@@ -103,6 +103,137 @@ describe("scripts", () => {
   });
 });
 
+describe("script duration", () => {
+  it("keeps the requested duration unless it is explicitly changed, including free length", async () => {
+    const path = "/api/preproduction/scripts/20261221-080000";
+    const save = async (method: "PUT" | "POST", seconds?: number) => {
+      const body = method === "PUT" ? { ...script, segundos: seconds } : { segundos: seconds };
+      const [status, saved] = await reloop.json<{ segundos: number }>(method, path, { json: body });
+      return [status, saved.segundos];
+    };
+
+    expect(
+      [
+        await save("PUT"),
+        await save("PUT", 26),
+        await save("PUT"),
+        await save("PUT", 0),
+        await save("PUT"),
+        await save("POST", 26),
+        await save("POST", 0),
+      ],
+      "ERROR: se inventó o cambió la duración del guion. POR QUÉ: cero indica duración libre y omitir el campo conserva la elección. CÓMO: revisá newScript y editScript en storage/preproduction.ts.",
+    ).toStrictEqual([
+      [200, 0],
+      [200, 26],
+      [200, 26],
+      [200, 0],
+      [200, 0],
+      [200, 26],
+      [200, 0],
+    ]);
+  });
+});
+
+describe("complete scripts", () => {
+  const path = "/api/preproduction/scripts/20261220-160000";
+  const storageGuide =
+    "POR QUÉ: una apertura, el cuerpo y el cierre pueden llevar varias frases. CÓMO: conservá todas las líneas válidas al guardar en storage/preproduction.ts.";
+
+  it("retains every body line on creation, replacement, editing and reopening", async () => {
+    const parts = Array.from({ length: 81 }, (_, index) => ({ texto: `Línea ${index + 1}.` }));
+    const input = {
+      ...script,
+      ganchos: [{ dice: "Primero, mirá. ¿Lo ves?" }],
+      variantes: ["Otra prueba. Mirá.", "Fijate acá."],
+      partes: parts,
+      cierre: "Ya tenés el ejemplo. Guardalo para después.",
+      cierres_extra: ["Otra opción.", "Una más."],
+    };
+    type Result = { partes: typeof parts; cierre: string; variantes: { dice: string }[]; cierres_extra: string[] };
+    const [, created] = await reloop.json<Result>("PUT", path, { json: input });
+    expect(
+      created.partes.map((part) => part.texto),
+      `ERROR: se recortó el cuerpo al crear el guion. ${storageGuide}`,
+    ).toStrictEqual(parts.map((part) => part.texto));
+
+    const longer = [...parts, { texto: "El último paso." }];
+    const [, saved] = await reloop.json<Result>("PUT", path, { json: { ...input, partes: longer } });
+    expect(saved.partes.at(-1)?.texto, `ERROR: se recortó el reemplazo. ${storageGuide}`).toBe("El último paso.");
+    const edited = [...parts.map((part) => part.texto), "El último paso corregido."];
+    await reloop.json("POST", path, { json: { partes: edited } });
+    const [, reopened] = await reloop.json<Result>("GET", path);
+    expect(
+      reopened.partes.map((part) => part.texto),
+      `ERROR: la edición perdió parte del guion. ${storageGuide}`,
+    ).toStrictEqual(edited);
+    expect(
+      reopened.variantes.map((hook) => hook.dice),
+      `ERROR: se perdieron ganchos. ${storageGuide}`,
+    ).toStrictEqual(input.variantes);
+    expect([reopened.cierre, reopened.cierres_extra], `ERROR: se perdieron cierres. ${storageGuide}`).toStrictEqual([
+      input.cierre,
+      input.cierres_extra,
+    ]);
+  });
+
+  it.each([
+    ["PUT", "ganchos", ["Uno.", "Dos.", "Tres.", "Cuatro."].map((dice) => ({ dice })), 3],
+    ["PUT", "variantes", ["Dos.", "Tres.", "Cuatro."], 2],
+    ["POST", "variantes", ["Dos.", "Tres.", "Cuatro."], 2],
+    ["PUT", "cierres_extra", ["Dos.", "Tres.", "Cuatro."], 2],
+    ["POST", "cierres_extra", ["Dos.", "Tres.", "Cuatro."], 2],
+  ] as const)(
+    "rejects %s with too many %s without touching the saved script",
+    async (method, field, options, limit) => {
+      const url = "/api/preproduction/scripts/20261220-160001";
+      const [, original] = await reloop.json("PUT", url, { json: script });
+      const optionsGuide =
+        "POR QUÉ: el usuario pierde texto. CÓMO: rechazá el guardado con el campo y el máximo en storage/preproduction.ts.";
+
+      const answer = await reloop.json(method, url, { json: { ...script, cierre: "Cambio.", [field]: options } });
+
+      expect(answer, `ERROR: se aceptaron opciones de más. ${optionsGuide}`).toStrictEqual([
+        400,
+        { error: `«${field}» tiene ${options.length} opciones. Elegí hasta ${limit} y volvé a guardar.` },
+      ]);
+      expect(await reloop.json("GET", url), `ERROR: el rechazo modificó el guion. ${optionsGuide}`).toStrictEqual([
+        200,
+        original,
+      ]);
+    },
+  );
+
+  it("counts only filled options before checking the limit", async () => {
+    const url = "/api/preproduction/scripts/20261220-160002";
+    const [, result] = await reloop.json<{ variantes: { dice: string }[]; cierres_extra: string[] }>("PUT", url, {
+      json: { ...script, variantes: ["Dos.", "", "Tres."], cierres_extra: ["  ", "Otro.", "Último."] },
+    });
+    expect(
+      [result.variantes.map((hook) => hook.dice), result.cierres_extra],
+      `ERROR: una opción vacía desplazó otra válida. ${storageGuide}`,
+    ).toStrictEqual([
+      ["Dos.", "Tres."],
+      ["Otro.", "Último."],
+    ]);
+  });
+
+  it.each([
+    [1, 0, "A."],
+    [0, 1, "B."],
+  ] as const)("preserves the original choice %i when removing empty hooks", async (choice, index, text) => {
+    const ganchos = [{ dice: " " }, { dice: "A." }, { dice: "B.", sugerido: true }];
+    const [, saved] = await reloop.json<{ elegido: number; ganchos: { dice: string }[] }>("PUT", path, {
+      json: { ...script, ganchos, elegido: choice },
+    });
+
+    expect(
+      [saved.elegido, saved.ganchos[saved.elegido]?.dice],
+      "ERROR: se cambió el gancho elegido. POR QUÉ: el índice original incluye filas vacías. CÓMO: ubicá la misma opción después de limpiar los ganchos en newScript.",
+    ).toStrictEqual([index, text]);
+  });
+});
+
 describe("shots (how to record each line)", () => {
   const SHOTS_ID = "20261130-090000";
   const walkIn = { dice: "Esto <b>cambia</b>", plano: "medio", movimiento: "camina_hacia_camara" };
@@ -130,6 +261,50 @@ describe("shots (how to record each line)", () => {
     variantes: { dice: string; tomas?: Shot[] }[];
     cierre_tomas?: Shot[];
   };
+
+  it("keeps the full spoken text of long shots while limiting their location and action", async () => {
+    const path = "/api/preproduction/scripts/20261221-080001";
+    const spoken = "Mirá cómo encontrar el importe en la factura. ".repeat(8) + "Este es el último paso.";
+    const shot = { dice: spoken, lugar: "a".repeat(61), accion: "b".repeat(201) };
+    const hook = { dice: spoken, tomas: [shot] };
+    const expected = { dice: spoken, lugar: "a".repeat(60), accion: "b".repeat(200) };
+    await reloop.json("PUT", path, {
+      json: {
+        ganchos: [hook],
+        variantes: [hook],
+        partes: [{ texto: spoken, tomas: [shot] }],
+        cierre: spoken,
+        cierre_tomas: [shot],
+      },
+    });
+    const [, saved] = await reloop.json<ScriptWithShots>("GET", path);
+
+    expect(
+      [saved.ganchos[0]?.tomas, saved.variantes[0]?.tomas, saved.partes[0]?.tomas, saved.cierre_tomas],
+      "ERROR: se recortó la voz de una toma. POR QUÉ: el visor usa el texto completo para medir el plano. CÓMO: limitá solo lugar y acción en SHOT_TEXT_LIMITS.",
+    ).toStrictEqual([[expected], [expected], [expected], [expected]]);
+  });
+
+  it("suggests grouping shots without splitting the spoken text", async () => {
+    const tomas = Array.from({ length: 7 }, () => ({ plano: "medio" }));
+    for (const [label, fields] of [
+      ["El gancho", { ganchos: [{ dice: "Mirá.", tomas }] }],
+      ["El cierre", { cierre_tomas: tomas }],
+    ] as const) {
+      const response = await reloop.json("PUT", `/api/preproduction/scripts/${SHOTS_ID}`, {
+        json: { ...withShots, ...fields },
+      });
+
+      expect(
+        response,
+        "ERROR: se pidió dividir el texto. POR QUÉ: el límite de seis es de tomas. CÓMO: sugerí agrupar los planos en cleanShots.",
+      ).toStrictEqual([
+        400,
+        { error: `${label} tiene 7 tomas y van hasta 6. Agrupá los planos sin dividir el texto.` },
+      ]);
+    }
+  });
+
   /** What Reloop keeps: the texts cleaned, `null` and "" left out, unknown fields dropped, nothing added. */
   const savedShots = {
     hook: [

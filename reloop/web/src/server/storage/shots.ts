@@ -46,8 +46,8 @@ export type ShotTransition = (typeof SHOT_VALUES.transicion)[number];
 
 /** The free-text fields of a shot and how long each one can be. */
 export const SHOT_TEXT_LIMITS = {
-  /** The fragment of the line said in this shot (without it, the whole line). */
-  dice: 300,
+  /** The viewer times the entire spoken fragment, so it has no character limit. */
+  dice: undefined,
   /** Where (sillón, escritorio, otra pared). */
   lugar: 60,
   /** What the person does (tira el expediente sobre la mesa). */
