@@ -160,6 +160,21 @@ it.for([
     await page.getByRole("tooltip").isVisible(),
     "ERROR: la ayuda tapa el plan al abrirlo con la flecha. POR QUÉ: la primera indicación debe quedar visible al cambiar de pestaña. CÓMO: reservá la ayuda flotante para las pestañas inactivas.",
   ).toBe(false);
+  const underlinedTabs = () =>
+    tabs.getByRole("tab").evaluateAll((items) =>
+      items
+        .filter((item) => {
+          const line = getComputedStyle(item, "::after");
+          return line.opacity === "1" && Number.parseFloat(line.height) > 0;
+        })
+        .map((item) => item.textContent?.trim()),
+    );
+  await expect
+    .poll(underlinedTabs, {
+      message:
+        "ERROR: el subrayado no sigue a Para grabar. POR QUÉ: la ayuda comparte el botón con la pestaña. CÓMO: conservá la marca de selección aunque cambie el estado de la ayuda.",
+    })
+    .toEqual(["Para grabar"]);
   await page.keyboard.press("ArrowRight");
   await tabs.getByRole("tab", { name: /Para compartir/, selected: true }).waitFor();
   expect(

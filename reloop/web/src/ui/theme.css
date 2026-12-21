@@ -71,8 +71,9 @@
   }
 }
 
+/* A tooltip on a tab owns data-state. Radix still reports the tab's selection in aria-selected. */
 @custom-variant data-active {
-  &:where([data-state="active"]),
+  &:where([data-state="active"], [role="tab"][aria-selected="true"]),
   &:where([data-active]:not([data-active="false"])) {
     @slot;
   }
