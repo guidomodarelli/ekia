@@ -62,7 +62,9 @@ async function serveApp(c: Context<ReloopEnv>, head: string): Promise<Response> 
   }
   const withHead = page.replace(APP_HEAD_REGION, () => head); // a function: a title with $& or $1 stays as is
   const html =
-    c.env.LOCAL_MODE === "1" ? withHead.replace("<head>", () => `<head>${localScript(c.get("ownerName"))}`) : withHead;
+    c.env.LOCAL_MODE === "1"
+      ? withHead.replace("<head>", () => `<head>${localScript(c.get("ownerName"))}`)
+      : withHead.replace("<head>", "<head><script>window.RELOOP_LOCAL=0</script>");
   return c.body(html, 200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
 }
 

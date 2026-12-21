@@ -95,3 +95,13 @@ describe("production workspace", () => {
     }
   });
 });
+
+it("marks cloud pages explicitly so the browser can skip local production calls", async () => {
+  const remote = await startTestServer({ LOCAL_MODE: "0", SESSION_SECRET: "test-secret" });
+  try {
+    const html = await (await remote.request("GET", "/")).text();
+    expect(html).toContain("<head><script>window.RELOOP_LOCAL=0</script>");
+  } finally {
+    await remote.stop();
+  }
+});

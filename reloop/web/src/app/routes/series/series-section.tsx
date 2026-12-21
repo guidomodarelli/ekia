@@ -4,7 +4,7 @@
  * by itself (`useSeriesEditor`): the texts when the person leaves the box, the days and the menus at once.
  */
 import { useEffect, useId, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Plus, Trash2 } from "lucide-react";
 import { IconButton } from "../../../ui/button.tsx";
 import { AutoGrowTextarea, TextInput } from "../../../ui/fields.tsx";
@@ -60,6 +60,14 @@ export function SeriesSection({
   onDelete: () => Promise<void>;
 }) {
   const sectionRef = useRef<HTMLElement | null>(null);
+  const sectionId = "series-" + series.id;
+  const linked = useLocation({ select: (location) => location.hash.replace(/^#/, "") === sectionId });
+  useEffect(() => {
+    if (linked) {
+      sectionRef.current?.focus({ preventScroll: true });
+      sectionRef.current?.scrollIntoView?.({ block: "start" });
+    }
+  }, [linked]);
   const editor = useSeriesEditor({ series, send, fetchCurrent, onSeries, sectionRef });
   const { title, description, episodes } = editor.shown;
   const [nextTopic, setNextTopic] = useState("");
@@ -145,6 +153,8 @@ export function SeriesSection({
   return (
     <section
       ref={sectionRef}
+      id={sectionId}
+      tabIndex={-1}
       aria-label={title}
       aria-describedby={headingId}
       className="border-t border-border py-8 first:border-t-0 first:pt-2"

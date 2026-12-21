@@ -211,6 +211,11 @@ describe("the series page", () => {
   });
 
   describe("the list", () => {
+    it("moves focus to the series picked from a project", async () => {
+      mountAt("/series#series-" + QUESTIONS_ID, reloop.baseUrl);
+      const section = await screen.findByRole("region", { name: "Preguntas frecuentes" });
+      await waitFor(() => expect(document.activeElement).toBe(section));
+    });
     it("shows each series as a section and its episodes as rows in order, with day, topic, intention and format", async () => {
       mountAt("/series", reloop.baseUrl);
 
