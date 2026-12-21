@@ -5,12 +5,12 @@ import { emptyBrief, briefLimits } from "../../comun/production/constants/brief.
 import { canResume, type Job, type JobKind, type JobRequest } from "../../comun/production/jobs.ts";
 import { appliesTo, type Brief } from "../../comun/production/workspace.ts";
 import type { Bindings } from "../env.ts";
-import { fail } from "../http.ts";
+import { ApiFailure, fail } from "../http.ts";
 import { nextUpdatedAt } from "../storage/document-text.ts";
 import { readRevision } from "../storage/comparison-data.ts";
 import { comparisonBrief } from "../storage/comparison-brief.ts";
 import { readWatchState } from "../storage/watch-state.ts";
-import { JOB_CONFLICT, publicJob, readJob, writeJob, type JobRecord } from "./job-store.ts";
+import { JOB_CONFLICT, findJob, publicJob, readJob, writeJob, type JobRecord } from "./job-store.ts";
 import { availableResources, checkResources, recordingSources } from "./resources.ts";
 import { checkedText, projectKey, resourcesOf, revisionOf, workspaceOf } from "./workspace.ts";
 
@@ -79,8 +79,24 @@ function requestOf(sent: Record<string, unknown>): JobRequest {
   };
 }
 
+/** A retry acknowledges what was accepted, even if a later move to the trash now prevents execution. */
+function replay(current: JobRecord, job: JobRequest) {
+  if (
+    current.projectId !== job.projectId ||
+    current.kind !== job.kind ||
+    current.comparisonRevision !== job.comparisonRevision ||
+    current.request !== job.request ||
+    current.originalMode !== job.mode ||
+    JSON.stringify(current.resources) !== JSON.stringify(job.resources)
+  )
+    fail(409, JOB_CONFLICT);
+  return publicJob(current);
+}
+
 export async function createJob(env: Bindings, id: string, sent: Record<string, unknown>) {
   const request = requestOf(sent);
+  const existing = await findJob(env, id);
+  if (existing) return replay(existing.job, request);
   const expected = request.kind === "variants" ? requestedPieces(request.request) : undefined;
   if (expected && expected > briefLimits.resources)
     fail(400, "Dividí el pedido en grupos de hasta " + briefLimits.resources + " piezas.");
@@ -106,16 +122,7 @@ export async function createJob(env: Bindings, id: string, sent: Record<string, 
   await checkResources(env, request.resources);
   if (await writeJob(env, job)) return publicJob(job);
   const { job: current } = await readJob(env, id);
-  if (
-    current.projectId !== job.projectId ||
-    current.kind !== job.kind ||
-    current.comparisonRevision !== job.comparisonRevision ||
-    current.request !== job.request ||
-    current.originalMode !== job.mode ||
-    JSON.stringify(current.resources) !== JSON.stringify(job.resources)
-  )
-    fail(409, JOB_CONFLICT);
-  return publicJob(current);
+  return replay(current, request);
 }
 
 function renew(job: JobRecord) {
@@ -139,7 +146,19 @@ export async function claimJob(env: Bindings, id: string, sent: Record<string, u
     if (sent.agent !== "claude" || !(await readWatchState(env)).state.enabled)
       fail(409, "Activá Claude atento para tomar este pedido.");
   } else if (sent.agent !== "codex" && sent.agent !== "other") fail(409, "El pedido espera al asistente que elegiste.");
-  job.context = await contextOf(env, job);
+  // A missing file or a superseded comparison must not leave the oldest automatic job at the head of the queue.
+  try {
+    await checkResources(env, job.resources);
+    job.context = await contextOf(env, job);
+  } catch (error) {
+    if (!(error instanceof ApiFailure) || ![400, 404, 409, 422].includes(error.status)) throw error;
+    job.state = "failed";
+    job.message = job.comparisonRevision
+      ? "Revisá si las dos versiones siguen disponibles y si conservan los tramos elegidos. Restaurá el material o prepará una comparación nueva."
+      : "Falta material del pedido. Restaurá la pieza desde la papelera o volvé a vincularla en un pedido nuevo.";
+    await save(env, job, etag);
+    throw error;
+  }
   job.state = "running";
   job.attempt++;
   job.message = "";

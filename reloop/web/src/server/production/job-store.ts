@@ -54,12 +54,18 @@ export function publicJob(job: JobRecord): Job {
   return { ...summaryOf(job), request, message, messages, context };
 }
 
-export async function readJob(env: Bindings, id: string) {
+export async function findJob(env: Bindings, id: string) {
   const object = await env.VIDEOS.get(keyOf(id));
-  if (!object) fail(404, "No encontré ese pedido.");
+  if (!object) return null;
   const job = await object.json<JobRecord>();
   job.state = visibleState(job.state, job.leaseUntil);
   return { job, etag: object.etag };
+}
+
+export async function readJob(env: Bindings, id: string) {
+  const result = await findJob(env, id);
+  if (!result) fail(404, "No encontré ese pedido.");
+  return result;
 }
 
 export async function writeJob(env: Bindings, job: JobRecord, etag?: string) {

@@ -97,7 +97,9 @@ describe("durable jobs", () => {
     await server.bucket.put(key, JSON.stringify({ ...stored, leaseUntil: "2000-01-01T00:00:00.000Z" }));
     expect((await server.json("GET", url))[1].state).toBe("interrupted");
     expect((await report(taken.lease, "complete", "Tarde", [], url))[0]).toBe(409);
-    expect((await command(taken.job.revision, "resume", url))[1].state).toBe("queued");
+    const [, resumed] = await command(taken.job.revision, "resume", url);
+    expect(resumed.state).toBe("queued");
+    await command(Number(resumed.revision), "cancel", url);
   });
   it("leaves unfinished uploads out of the results and refuses to complete without a delivery", async () => {
     const url = jobs + "/cc88223344556677";
@@ -200,4 +202,30 @@ it("keeps an incomplete batch for retry and never treats source clips as new del
     state: "completed",
     outputs: [one, two, three],
   });
+});
+
+it("blocks a missing source once without starving the next automatic request and resumes after restore", async () => {
+  const source = await addVideo(server);
+  const path = jobs + "/da11ab1e00000001";
+  const next = jobs + "/da11ab1e00000002";
+  const bulk = (action: string) => server.json("POST", "/api/videos/bulk", { json: { vids: [source], action } });
+  await server.json("PUT", "/api/watch", { json: { enabled: true } });
+  const payload = { ...request, resources: ["video:" + source] };
+  expect((await server.json("PUT", path, { json: payload }))[0]).toBe(200);
+  expect((await server.json("PUT", next, { json: request }))[0]).toBe(200);
+  await bulk("delete");
+  expect((await claim(path))[0]).toBe(422);
+  const [, paused] = await server.json("GET", path);
+  expect(paused).toMatchObject({ state: "failed", attempt: 0, message: expect.stringMatching(/material|pieza/i) });
+  expect(paused.lease).toBeUndefined();
+  expect((await server.json("PUT", path, { json: payload }))[1]).toEqual(paused);
+  expect(await (await server.request("GET", "/api/watch/listen?since=1&claude=ready")).text()).toMatch(
+    /production:da11ab1e00000002/,
+  );
+  await bulk("restore");
+  expect((await command(Number(paused.revision), "resume", path))[1].state).toBe("queued");
+  const [, taken] = await claim(path);
+  expect(taken.job).toMatchObject({ attempt: 1, state: "running", resources: ["video:" + source] });
+  await report(taken.lease, "fail", "Terminó la prueba", [], path);
+  await command(1, "cancel", next);
 });
