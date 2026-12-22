@@ -94,6 +94,27 @@ class CheckTests(unittest.TestCase):
                 self.assertEqual(len(errors), 1, errors)
                 self.assertIn(message, errors[0])
 
+    def test_a_text_over_its_limit_says_where_how_long_it_is_and_how_much_goes(self):
+        cases = [
+            (story(title="x" * 161), "El título tiene 161 caracteres y se admiten hasta 160"),
+            (story(why="y" * 700), "El porqué tiene 700 caracteres y se admiten hasta 600"),
+            (frame_with(visual="v" * 301), "La pantalla 2: lo que se ve tiene 301 caracteres y se admiten hasta 300"),
+            (frame_with(text="t" * 412), "La pantalla 2: el texto tiene 412 caracteres y se admiten hasta 400"),
+            (sticker_with(type="link", prompt="p" * 121), "La pantalla 2: el texto del sticker tiene 121 caracteres y se admiten hasta 120"),
+            (sticker_with(type="poll", prompt="¿?", options=["a", "o" * 41]),
+             "La pantalla 2: la opción 2 del sticker tiene 41 caracteres y se admiten hasta 40"),
+        ]
+        for data, message in cases:
+            with self.subTest(message=message):
+                errors = stories.check_story(data)
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn(message, errors[0])
+
+    def test_the_clean_text_is_measured_and_an_emoji_counts_as_two(self):
+        self.assertEqual(stories.check_story(story(title="  " + "x   " * 80, why="y" * 600 + " \n\n ")), [])
+        self.assertEqual(stories.check_story(story(title="😀" * 80)), [])
+        self.assertIn("tiene 162 caracteres", stories.check_story(story(title="😀" * 81))[0])
+
     def test_anything_that_is_not_the_right_type_is_an_error_and_never_a_crash(self):
         for value in (5, ["x"], {"a": 1}, True, 2.5):
             for field in ("visual", "text", "sticker", "id", "media"):
@@ -131,6 +152,27 @@ class WarningTests(unittest.TestCase):
             self.assertIn(f"tiene {count} pantallas", warning)
             self.assertIn("3 a 5", warning)
         self.assertEqual(stories.check_story(story(frames=[{"visual": f"P{n}"} for n in range(10)])), [])
+
+    def test_the_questions_and_answers_go_best_with_five_to_seven(self):
+        for count in (5, 6, 7):
+            self.assertIsNone(stories.frames_warning({"kind": "strategic_qa", "frames": [{}] * count}))
+        for count in (3, 4, 8):
+            warning = stories.frames_warning({"kind": "strategic_qa", "frames": [{}] * count})
+            self.assertIn(f"tiene {count} pantallas", warning)
+            self.assertIn("5 a 7", warning)
+            self.assertIn("Preguntas y respuestas", warning)
+        self.assertIn("3 a 5", stories.frames_warning({"kind": "method", "frames": [{}] * 6}))
+
+
+class HelpTests(unittest.TestCase):
+    def test_the_help_says_every_limit_that_a_long_text_is_refused_and_how_many_screens_go_best(self):
+        text = " ".join(stories.build_parser().format_help().split())
+        for limit in (f"hasta {stories.MAX_TITLE_LENGTH} caracteres", f"hasta {stories.MAX_WHY_LENGTH} caracteres",
+                      f"hasta {stories.MAX_VISUAL_LENGTH}", f"hasta {stories.MAX_TEXT_LENGTH}",
+                      f"hasta {stories.MAX_PROMPT_LENGTH}", f"hasta {stories.MAX_OPTION_LENGTH}"):
+            self.assertIn(limit, text)
+        self.assertIn("no se guarda nada", text)
+        self.assertIn("3 a 5 pantallas, y 5 a 7 si es strategic_qa (Preguntas y respuestas)", text)
 
 
 class StatusNoteTests(unittest.TestCase):
@@ -195,6 +237,11 @@ class FileTests(unittest.TestCase):
         self.assertIn("«purpose» dice «vender»", message)
         self.assertIn("«sticker.type» dice «emoji»", message)
         self.assertIn("La pantalla 2 está vacía", message)
+
+    def test_a_long_text_stops_the_save_before_asking_reloop(self):
+        message = self.failure_of(self.write(json.dumps(frame_with(text="t" * 401))))
+        self.assertIn("✗ No la guardé", message)
+        self.assertIn("La pantalla 2: el texto tiene 401 caracteres y se admiten hasta 400", message)
 
     def test_an_id_that_is_not_one_stops_the_save(self):
         self.assertIn("id de la historia", self.failure_of(self.write(json.dumps(story())), story_id="no-es-un-id"))

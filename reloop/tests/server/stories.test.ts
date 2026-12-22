@@ -164,25 +164,100 @@ describe("historias", () => {
     expect(ofNone.stories).toEqual([]);
   });
 
-  it("cleans the texts: one line for the title and what is seen, lines kept for the screen text, all cut at their limits", async () => {
+  it("cleans the texts: one line for the title and what is seen, lines kept for the screen text", async () => {
     const created = await createStory(reloop, {
-      title: `  Con   espacios\n y saltos ${"x".repeat(300)}`,
-      why: `Porque   sí\n\n\n\nsegundo párrafo ${"y".repeat(700)}`,
+      title: `  Con   espacios\n y saltos ${"x".repeat(130)}`,
+      why: `Porque   sí\n\n\n\nsegundo párrafo ${"y".repeat(500)}`,
       frames: [
         {
-          visual: ` Una \n cosa ${"v".repeat(400)}`,
-          text: `Línea uno  \n\n\n\nLínea   dos ${"t".repeat(500)}`,
+          visual: ` Una \n cosa ${"v".repeat(280)}`,
+          text: `Línea uno  \n\n\n\nLínea   dos ${"t".repeat(370)}`,
         },
       ],
     });
-    expect(created.title.length).toBe(160);
-    expect(created.title.startsWith("Con espacios y saltos")).toBe(true);
-    expect(created.why.startsWith("Porque sí\n\nsegundo párrafo")).toBe(true);
-    expect(created.why.length).toBe(600);
-    expect(created.frames[0]!.visual.startsWith("Una cosa v")).toBe(true);
-    expect(created.frames[0]!.visual.length).toBe(300);
-    expect(created.frames[0]!.text.startsWith("Línea uno\n\nLínea dos t")).toBe(true);
-    expect(created.frames[0]!.text.length).toBe(400);
+    expect(created.title).toBe(`Con espacios y saltos ${"x".repeat(130)}`);
+    expect(created.why).toBe(`Porque sí\n\nsegundo párrafo ${"y".repeat(500)}`);
+    expect(created.frames[0]!.visual).toBe(`Una cosa ${"v".repeat(280)}`);
+    expect(created.frames[0]!.text).toBe(`Línea uno\n\nLínea dos ${"t".repeat(370)}`);
+  });
+
+  describe("a text over its limit is refused, never cut", () => {
+    const second = (fields: Record<string, unknown>) => ({ title: "Mal", frames: [frame(), frame(fields)] });
+    const TOO_LONG: [string, Record<string, unknown>, string][] = [
+      ["title", { title: "x".repeat(161), frames: [frame()] }, "El título tiene 161 caracteres y se admiten hasta 160"],
+      ["why", { ...second({}), why: "y".repeat(700) }, "El porqué tiene 700 caracteres y se admiten hasta 600"],
+      [
+        "visual",
+        second({ visual: "v".repeat(301) }),
+        "La pantalla 2: lo que se ve tiene 301 caracteres y se admiten hasta 300",
+      ],
+      [
+        "text",
+        second({ text: "t".repeat(412) }),
+        "La pantalla 2: el texto tiene 412 caracteres y se admiten hasta 400",
+      ],
+      [
+        "sticker.prompt",
+        second({ sticker: { type: "question", prompt: "p".repeat(121) } }),
+        "La pantalla 2: el texto del sticker tiene 121 caracteres y se admiten hasta 120",
+      ],
+      [
+        "an option of the poll",
+        second({ sticker: { type: "poll", prompt: "¿Cuál?", options: ["Sí", "o".repeat(41)] } }),
+        "La pantalla 2: la opción 2 del sticker tiene 41 caracteres y se admiten hasta 40",
+      ],
+    ];
+
+    it.each(TOO_LONG)(
+      "%s: says where, how long it is and how much goes, and saves nothing",
+      async (_, body, message) => {
+        const before = await reloop.json<{ stories: Story[] }>("GET", "/api/stories");
+        expect(
+          await refusal("POST", "/api/stories", body),
+          "ERROR: el servidor no rechazó un texto largo de una historia. POR QUÉ: cortarlo en silencio le hace perder texto a la persona. CÓMO: withinLimit en web/src/server/storage/stories.ts.",
+        ).toContain(message);
+        expect(await reloop.json("GET", "/api/stories")).toEqual(before);
+
+        const created = await createStory(reloop);
+        expect(await refusal("PUT", `/api/stories/${created.id}`, body)).toContain(message);
+        expect(
+          await refusal("PATCH", `/api/stories/${created.id}`, { ...body, baseUpdatedAt: created.updatedAt }),
+        ).toContain(message);
+        expect(await reloop.json("GET", `/api/stories/${created.id}`)).toEqual([200, created]);
+      },
+    );
+
+    it("the person's note too, and what she had written stays", async () => {
+      const created = await createStory(reloop);
+      const [, noted] = await reloop.json<Story>("PATCH", `/api/stories/${created.id}`, {
+        json: { feedback: { note: "n".repeat(1000) }, baseUpdatedAt: created.updatedAt },
+      });
+      expect(noted.feedback.note).toBe("n".repeat(1000));
+      expect(
+        await refusal("PATCH", `/api/stories/${created.id}`, {
+          feedback: { note: "n".repeat(1001) },
+          baseUpdatedAt: noted.updatedAt,
+        }),
+      ).toContain("La nota tiene 1001 caracteres y se admiten hasta 1000");
+      expect(await reloop.json("GET", `/api/stories/${created.id}`)).toEqual([200, noted]);
+    });
+
+    it("measures the clean text: the spaces that go away do not count", async () => {
+      const created = await createStory(reloop, {
+        title: `  ${"x ".repeat(80)}   `,
+        frames: [frame({ text: `\n\n${"t".repeat(200)}${" ".repeat(300)}${"t".repeat(199)}\n\n` })],
+      });
+      expect(created.title.length).toBe(159);
+      expect(created.frames[0]!.text.length).toBe(400);
+    });
+
+    it("counts an emoji as two, like tools/stories.py", async () => {
+      const created = await createStory(reloop, { title: "😀".repeat(80), frames: [frame()] });
+      expect(created.title).toBe("😀".repeat(80));
+      expect(await refusal("POST", "/api/stories", { title: "😀".repeat(81), frames: [frame()] })).toContain(
+        "El título tiene 162 caracteres y se admiten hasta 160",
+      );
+    });
   });
 
   describe("what Claude sends is checked, and a wrong value says which goes", () => {
@@ -553,13 +628,12 @@ describe("historias", () => {
       expect(withReplies.feedback).toEqual({ replies: 7, note: "" });
       const [, withNote] = await reloop.json<Story>("PATCH", `/api/stories/${created.id}`, {
         json: {
-          feedback: { note: `  La encuesta anduvo, el link no ${"n".repeat(1100)}` },
+          feedback: { note: `  La encuesta anduvo, el link no ${"n".repeat(900)}  ` },
           baseUpdatedAt: withReplies.updatedAt,
         },
       });
       expect(withNote.feedback.replies).toBe(7);
-      expect(withNote.feedback.note.startsWith("La encuesta anduvo, el link no")).toBe(true);
-      expect(withNote.feedback.note.length).toBe(1000);
+      expect(withNote.feedback.note).toBe(`La encuesta anduvo, el link no ${"n".repeat(900)}`);
       const [, cleared] = await reloop.json<Story>("PATCH", `/api/stories/${created.id}`, {
         json: { feedback: { replies: null }, baseUpdatedAt: withNote.updatedAt },
       });

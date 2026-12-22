@@ -1,14 +1,19 @@
 /**
  * What a story (Historias) may hold, and the lists its fields take. Only data here, no server code: the page imports it
- * (the fields' `maxLength`, what the file picker asks for, the menus) without pulling the server, as `series-limits.ts`
+ * (what the request for Claude says, what the file picker asks for, the menus) without pulling the server, as `series-limits.ts`
  * and `recording-limits.ts` do. `tools/stories.py` keeps the same numbers and lists (a test compares them).
  */
 export const MAX_STORY_TITLE_LENGTH = 160;
 /** Why it may work. */
 export const MAX_STORY_WHY_LENGTH = 600;
-/** Screens of a story: the server takes up to {@link MAX_STORY_FRAMES}; {@link RECOMMENDED_FRAMES} is only a tip (the tool warns, the server does not refuse). */
+/** Screens of a story: the most the server takes. */
 export const MAX_STORY_FRAMES = 10;
+/**
+ * How many screens work best: {@link RECOMMENDED_FRAMES}, or the kind's own when {@link RECOMMENDED_FRAMES_BY_KIND} has
+ * one. Only a tip (the tool warns, the server does not refuse).
+ */
 export const RECOMMENDED_FRAMES = { min: 3, max: 5 } as const;
+export const RECOMMENDED_FRAMES_BY_KIND = { strategic_qa: { min: 5, max: 7 } } as const;
 /** What is seen on a screen (a photo, a video, a screen) and the text written on it. */
 export const MAX_FRAME_VISUAL_LENGTH = 300;
 export const MAX_FRAME_TEXT_LENGTH = 400;
@@ -90,7 +95,7 @@ export const STORY_KINDS = {
   strategic_qa: {
     purpose: "sell",
     label: "Preguntas y respuestas",
-    hint: "responde dudas y objeciones (conviene de 5 a 7)",
+    hint: `responde dudas y objeciones (conviene de ${RECOMMENDED_FRAMES_BY_KIND.strategic_qa.min} a ${RECOMMENDED_FRAMES_BY_KIND.strategic_qa.max})`,
   },
   launch: { purpose: "sell", label: "Lanzamiento", hint: "genera expectativa" },
 } as const satisfies Record<string, { purpose: StoryPurpose; label: string; hint: string; onlyIfItHappened?: true }>;

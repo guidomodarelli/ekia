@@ -8,7 +8,6 @@ import { ArrowDown, ArrowUp, Copy, Trash2 } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { useId } from "react";
 import { AutoGrowTextarea, Label } from "../../../ui/fields.tsx";
-import { MAX_FRAME_TEXT_LENGTH, MAX_FRAME_VISUAL_LENGTH } from "../../../server/storage/stories-limits.ts";
 import type { Frame, Sticker } from "../../api/queries/stories.ts";
 import { FrameMedia } from "./frame-media.tsx";
 import { StickerEditor } from "./sticker-editor.tsx";
@@ -77,7 +76,6 @@ export function StoryFrameEditor({
             placeholder="Qué se ve: una foto, un video, la pantalla…"
             value={frame.visual}
             disabled={!online}
-            maxLength={MAX_FRAME_VISUAL_LENGTH}
             onChange={(event) => onType("visual", event.currentTarget.value)}
             onBlur={(event) => onTextDone("visual", event.currentTarget.value)}
             className="min-h-9 max-h-[40svh] w-full py-1.5 text-[15.5px] leading-snug"
@@ -92,7 +90,6 @@ export function StoryFrameEditor({
             placeholder="El texto que se escribe en la pantalla"
             value={frame.text}
             disabled={!online}
-            maxLength={MAX_FRAME_TEXT_LENGTH}
             onChange={(event) => onType("text", event.currentTarget.value)}
             onBlur={(event) => onTextDone("text", event.currentTarget.value)}
             className="min-h-16 w-full text-[15.5px] leading-snug"

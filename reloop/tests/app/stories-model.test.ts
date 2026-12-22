@@ -167,7 +167,13 @@ describe("storiesRequest", () => {
     expect(request).toContain(String(MAX_STORY_FRAMES));
     expect(request).toContain(String(MAX_STORY_TITLE_LENGTH));
     expect(request).toContain(String(MAX_STICKER_OPTION_LENGTH));
-    expect(request).toMatch(/3 a 5 pantallas/);
+  });
+
+  it("says how many screens work best: 3 to 5, and 5 to 7 for the questions and answers", () => {
+    expect(
+      request,
+      "ERROR: el pedido no dice cuántas pantallas convienen según el tipo. POR QUÉ: Claude armaría las preguntas y respuestas con las de una historia común. CÓMO: framesTip en web/src/app/routes/stories/stories-model.ts, con RECOMMENDED_FRAMES y RECOMMENDED_FRAMES_BY_KIND.",
+    ).toContain("lo que mejor anda son 3 a 5 pantallas, y 5 a 7 si es strategic_qa (Preguntas y respuestas); hasta 10");
   });
 
   it("has no purpose line when the person did not choose one, and no topic when there is none", () => {

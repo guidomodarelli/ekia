@@ -37,15 +37,17 @@ historia.json (lo escribe Claude):
   kind: el tipo, dentro de su grupo (opcional; sin «purpose» no hay tipo, y uno de otro grupo se rechaza): mirá la lista al final de la ayuda.
   status: idea (por defecto) | ready (lista para publicar) | published | discarded. Al reemplazar con --id solo podés pasar una historia entre idea y ready: si la persona la publicó o la descartó se queda así (y su fecha de publicación), y un «status» published o discarded no se aplica. Publicar o descartar es cosa de la persona, desde la página; si tu «status» no se aplicó, el guardado te lo avisa.
   why: opcional, hasta 600 caracteres. scriptId: el guion de Reloop que acompaña a la historia (opcional; tiene que existir).
-  frames: de 1 a 10 pantallas, en orden; lo que mejor anda son 3 a 5 (si mandás otra cantidad, te aviso, no se frena).
+  frames: de 1 a 10 pantallas, en orden; cuántas convienen depende del tipo: mirá el final de la ayuda (si mandás otra cantidad, te aviso, no se frena).
     visual: qué se ve (una foto, un video, la pantalla), hasta 300. text: el texto de la pantalla, hasta 400, con varias
     líneas si hace falta. Cada pantalla necesita al menos un «visual», un «text», un sticker o un archivo.
     sticker (opcional): {"type": "poll" | "question" | "reply" | "link", "prompt": "...", "options": [...]}.
       poll (Encuesta): «prompt» es la pregunta y «options» son de 2 a 4 respuestas. question (Caja de preguntas): «prompt»
       es la pregunta. reply (Que respondan la historia): «prompt» es la palabra o la pregunta. link (Enlace): «prompt» es
-      el texto del botón. Solo la encuesta lleva «options».
+      el texto del botón. Solo la encuesta lleva «options». «prompt» va hasta 120 y cada opción, hasta 40.
     Las fotos y los videos los sube la persona en la página: no mandes «media» al crear (al reemplazar, la pantalla que
     mantiene su «id» conserva el suyo).
+  Un texto que pasa su límite se rechaza y no se guarda nada: el error dice la pantalla, el campo, cuántos caracteres tiene
+  y cuántos se admiten. Se cuenta sin los espacios que sobran, y un emoji cuenta como 2 o más.
   No inventes experiencias, resultados ni testimonios de la persona: si una pantalla los necesita, dejá el lugar marcado y
   preguntale.
   Para cambiar una historia que ya existe: «show <id> --json», editá el JSON y «save historia.json --id <id>». Si el JSON
@@ -62,8 +64,14 @@ STORIES_PATH = "/api/stories"
 # The limits and lists the server applies (reloop/web/src/server/storage/stories-limits.ts; a test compares them)
 MAX_TITLE_LENGTH = 160
 MAX_WHY_LENGTH = 600
+MAX_VISUAL_LENGTH = 300
+MAX_TEXT_LENGTH = 400
+MAX_PROMPT_LENGTH = 120
+MAX_OPTION_LENGTH = 40
 MAX_FRAMES = 10
+# How many screens work best (a tip, never an error): the kind's own when it has one
 RECOMMENDED_FRAMES = (3, 5)
+RECOMMENDED_FRAMES_BY_KIND = {"strategic_qa": (5, 7)}
 MIN_POLL_OPTIONS = 2
 MAX_POLL_OPTIONS = 4
 PURPOSES = {"brand": "De marca", "show": "Vender sin vender", "sell": "De venta"}
@@ -88,12 +96,15 @@ KINDS = {
     "tutorial": ("sell", "Tutorial corto", "algo útil en el momento", False),
     "free_resource": ("sell", "Recurso gratis", "algo para llevarse", False),
     "direct_offer": ("sell", "Oferta directa", "si querés esto, hacé esto", False),
-    "strategic_qa": ("sell", "Preguntas y respuestas", "responde dudas y objeciones (conviene de 5 a 7)", False),
+    "strategic_qa": ("sell", "Preguntas y respuestas", "responde dudas y objeciones (conviene de {} a {})".format(*RECOMMENDED_FRAMES_BY_KIND["strategic_qa"]), False),
     "launch": ("sell", "Lanzamiento", "genera expectativa", False),
 }
 STATUSES = {"idea": "Idea", "ready": "Lista para publicar", "published": "Publicada", "discarded": "Descartada"}
 STICKERS = {"none": "Sin sticker", "poll": "Encuesta", "question": "Caja de preguntas",
             "reply": "Que respondan la historia", "link": "Enlace"}
+# What JavaScript takes for a space (`\s`, `trim`), which is what Reloop cleans; Python's own list is another
+SPACE_CHARACTERS = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+SPACES = re.compile(f"[{SPACE_CHARACTERS}]+")
 SCRIPT_ID_PATTERN = re.compile(r"\d{8}-\d{6}(-\d+)?")
 FILE_ID_PATTERN = re.compile(r"[a-f0-9]{32}")
 NOT_AN_OBJECT = 'Mandá la historia como un objeto JSON: {"title": "…", "frames": [{"visual": "…", "text": "…"}]}.'
@@ -114,9 +125,16 @@ def kinds_of(purpose):
     return [key for key, values in KINDS.items() if values[0] == purpose]
 
 
+def frames_tip():
+    """«3 a 5 pantallas, y 5 a 7 si es …»: how many screens go best, and the kinds that go with another count."""
+    tips = ["{} a {} pantallas".format(*RECOMMENDED_FRAMES)]
+    tips += [f"y {low} a {high} si es {kind} ({KINDS[kind][1]})" for kind, (low, high) in RECOMMENDED_FRAMES_BY_KIND.items()]
+    return ", ".join(tips)
+
+
 def kinds_help():
-    """The groups and their kinds, for the end of the help (one source: KINDS)."""
-    lines = ["\nGrupos y tipos (purpose / kind):"]
+    """How many screens go best, and the groups and their kinds, for the end of the help (one source: the lists above)."""
+    lines = [f"\nLo que mejor anda: {frames_tip()}.", "\nGrupos y tipos (purpose / kind):"]
     for purpose, name in PURPOSES.items():
         lines.append(f"  {purpose} ({name}): {PURPOSE_HINTS[purpose]}")
         for key in kinds_of(purpose):
@@ -131,8 +149,33 @@ def is_one_of(value, allowed):
     return isinstance(value, str) and value in allowed
 
 
+def one_line(text):
+    """The text as Reloop keeps it on one line: every run of spaces is one, none at the ends."""
+    return SPACES.sub(" ", text).strip(SPACE_CHARACTERS)
+
+
+def paragraphs(text):
+    """The text as Reloop keeps it with its lines: spaces collapse inside each one and there is one blank line at most."""
+    lines = re.sub(r"\r\n?", "\n", text).split("\n")
+    clean = "\n".join(re.sub(r"[ \t]+", " ", line).strip(SPACE_CHARACTERS) for line in lines)
+    return re.sub(r"\n{3,}", "\n\n", clean).strip(SPACE_CHARACTERS)
+
+
+def length_of(text):
+    """How long Reloop says a text is: UTF-16 units, so an emoji is two or more."""
+    return len(text.encode("utf-16-le", "surrogatepass")) // 2
+
+
+def too_long(clean, limit, field):
+    """The error of a clean text over its limit (the same words as the server's), or None. `field` names it, with its screen."""
+    length = length_of(clean)
+    if length <= limit:
+        return None
+    return f"{field} tiene {length} caracteres y se admiten hasta {limit}: acortá el texto"
+
+
 def has_text(value):
-    return isinstance(value, str) and bool(value.strip())
+    return isinstance(value, str) and bool(one_line(value))
 
 
 def check_sticker(sticker, where):
@@ -148,12 +191,20 @@ def check_sticker(sticker, where):
     prompt = sticker.get("prompt")
     if prompt is not None and not isinstance(prompt, str):
         return f"{where}: «sticker.prompt» tiene que ser un texto"
+    prompt_error = too_long(one_line(prompt or ""), MAX_PROMPT_LENGTH, f"{where}: el texto del sticker")
+    if prompt_error:
+        return prompt_error
     options = sticker.get("options")
     if options is None:
         options = []
     if not isinstance(options, list) or any(not isinstance(option, str) for option in options):
         return f"{where}: «sticker.options» tiene que ser una lista de textos"
-    options = [" ".join(option.split()) for option in options if option.strip()]
+    options = [one_line(option) for option in options]
+    for place, option in enumerate(options, 1):
+        option_error = too_long(option, MAX_OPTION_LENGTH, f"{where}: la opción {place} del sticker")
+        if option_error:
+            return option_error
+    options = [option for option in options if option]
     has_prompt = has_text(prompt)
     if kind == "none":
         if has_prompt:
@@ -195,10 +246,15 @@ def check_frame(position, frame, seen_ids):
             errors.append(f"Las pantallas {seen_ids[frame_id]} y {position} tienen el mismo id")
         else:
             seen_ids[frame_id] = position
-    for field in ("visual", "text"):
+    for field, name, clean, limit in (("visual", "lo que se ve", one_line, MAX_VISUAL_LENGTH),
+                                      ("text", "el texto", paragraphs, MAX_TEXT_LENGTH)):
         value = frame.get(field)
         if value is not None and not isinstance(value, str):
             errors.append(f"{where}: «{field}» tiene que ser un texto")
+        elif value:
+            length_error = too_long(clean(value), limit, f"{where}: {name}")
+            if length_error:
+                errors.append(length_error)
     sticker_error = check_sticker(frame.get("sticker"), where)
     if sticker_error:
         errors.append(sticker_error)
@@ -223,6 +279,10 @@ def check_story(data):
         errors.append(wrong_choice("", "status", status, STATUSES))
     if not has_text(data.get("title")):
         errors.append("«title» es obligatorio (el nombre de la historia, en pocas palabras)")
+    else:
+        title_error = too_long(one_line(data["title"]), MAX_TITLE_LENGTH, "El título")
+        if title_error:
+            errors.append(title_error)
     purpose = data.get("purpose")
     if not is_missing(purpose) and not is_one_of(purpose, PURPOSES):
         errors.append(wrong_choice("", "purpose", purpose, PURPOSES))
@@ -234,8 +294,13 @@ def check_story(data):
                           f"({', '.join(PURPOSES)})")
         elif group and not is_one_of(kind, kinds_of(group)):
             errors.append(wrong_choice("", "kind", kind, kinds_of(group)))
-    if data.get("why") is not None and not isinstance(data.get("why"), str):
+    why = data.get("why")
+    if why is not None and not isinstance(why, str):
         errors.append("«why» tiene que ser un texto")
+    elif why:
+        why_error = too_long(paragraphs(why), MAX_WHY_LENGTH, "El porqué")
+        if why_error:
+            errors.append(why_error)
     script_id = data.get("scriptId")
     if not is_missing(script_id) and not (isinstance(script_id, str) and SCRIPT_ID_PATTERN.fullmatch(script_id)):
         errors.append(f"«scriptId» dice «{shown(script_id)}», que no es un id de guion (usá el de un guion de Reloop, "
@@ -255,12 +320,14 @@ def check_story(data):
 
 
 def frames_warning(data):
-    """A tip (not an error) when the story has fewer or more screens than what works best, or None."""
+    """A tip (not an error) when the story has fewer or more screens than what works best for its kind, or None."""
     count = len(data["frames"])
-    low, high = RECOMMENDED_FRAMES
+    kind = data.get("kind")
+    low, high = RECOMMENDED_FRAMES_BY_KIND.get(kind, RECOMMENDED_FRAMES)
     if low <= count <= high:
         return None
-    return f"Aviso: la historia tiene {count} pantallas y lo que mejor anda son {low} a {high}. Se guardó igual."
+    of_the_kind = f" para «{KINDS[kind][1]}»" if kind in RECOMMENDED_FRAMES_BY_KIND else ""
+    return f"Aviso: la historia tiene {count} pantallas y lo que mejor anda son {low} a {high}{of_the_kind}. Se guardó igual."
 
 
 def status_note(sent, saved):

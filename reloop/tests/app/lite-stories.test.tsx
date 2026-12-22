@@ -15,8 +15,10 @@ import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import type { Frame, Story } from "../../web/src/app/api/queries/stories.ts";
 import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
+import { MAX_FEEDBACK_NOTE_LENGTH } from "../../web/src/server/storage/stories-limits.ts";
 import { notify } from "../../web/src/ui/toaster.tsx";
 import { startFakeReloop, type FakeAnswer, type FakeReloop, type FakeRequest } from "./fake-reloop.ts";
+import { patchStory } from "./story-server.ts";
 
 const SCRIPT_ID = "20261208-100000";
 const IDEA_ID = "aaaaaaaaaaaa";
@@ -234,14 +236,9 @@ describe("Historias in Reloop Lite", () => {
         const changes = request.json as Changes;
         if (changes.baseUpdatedAt !== existing.updatedAt)
           return { status: 409, body: { error: "La historia cambió", conflict: true, story: existing } };
-        const saved: Story = {
-          ...existing,
-          ...(changes.status ? { status: changes.status } : {}),
-          ...(changes.feedback ? { feedback: { ...existing.feedback, ...changes.feedback } as Story["feedback"] } : {}),
-          updatedAt: laterThan(existing.updatedAt),
-        };
-        store.set(id, saved);
-        return { status: 200, body: saved };
+        const { answer, saved } = patchStory(existing, changes as Partial<Story>);
+        if (saved) store.set(id, saved);
+        return answer;
       };
     }
     reloop.requests.length = 0;
@@ -704,6 +701,32 @@ describe("Historias in Reloop Lite", () => {
         expect((screen.getByRole("textbox", { name: "Notas de cómo te fue" }) as HTMLTextAreaElement).value).toBe(
           "Anduvo la encuesta",
         );
+      });
+
+      it("a pasted note over its limit stays whole and says why; shortened, it saves and the notices go", async () => {
+        const user = newUser();
+        mountAt(`/lite/h/${PUBLISHED_ID}`);
+        const note = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Notas de cómo te fue" });
+        const long = "n".repeat(MAX_FEEDBACK_NOTE_LENGTH + 25);
+        await user.clear(note);
+        await user.click(note);
+        await user.paste(long);
+        await user.tab();
+        expect(
+          note.value,
+          "ERROR: la caja cortó lo pegado. POR QUÉ: la persona pierde texto sin enterarse. CÓMO: story-feedback.tsx no lleva maxLength.",
+        ).toBe(long);
+        expect(await screen.findByText(/No se pudo guardar: La nota tiene 1025 caracteres/)).toBeTruthy();
+        expect(await screen.findByText(/Esto todavía no se guardó/)).toBeTruthy();
+        expect(note.value).toBe(long);
+
+        await user.clear(note);
+        await user.click(note);
+        await user.paste("Más  corta");
+        await user.tab();
+        await waitFor(() => expect(store.get(PUBLISHED_ID)!.feedback.note).toBe("Más corta"));
+        await waitFor(() => expect(screen.queryByText(/Esto todavía no se guardó/)).toBeNull());
+        await waitFor(() => expect(screen.queryByText(/No se pudo guardar/)).toBeNull());
       });
     });
 
