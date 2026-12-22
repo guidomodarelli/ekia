@@ -40,7 +40,10 @@ export function createFakeJobs(): FakeJobs {
   return {
     sent,
     install(routes) {
-      routes["GET /api/production/jobs"] = () => ({ status: 200, body: { jobs: sent.map(bodyOf).reverse() } });
+      routes["GET /api/production/jobs"] = () => ({
+        status: 200,
+        body: { jobs: sent.map((_job, index) => bodyOf(sent.at(-1 - index)!)) },
+      });
       // the id is the page's, so the routes take any
       for (const method of ["PUT", "GET", "PATCH"] as const)
         routes[`${method} /api/production/jobs/*`] = (request: FakeRequest) => answer(method, request);
