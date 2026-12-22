@@ -43,9 +43,11 @@ export function OutcomeDialog({ vid, close, lite = false }: { vid: string; close
   const job = settled ? undefined : reading.job;
   // What Claude read opens as a form to confirm. The numbers the screenshot does not show stay as they were.
   const proposal: Draft | null =
-    job?.state === "completed" && job.metrics
+    query.data && !edit && job?.state === "completed" && job.metrics
       ? { base: current, initial: { ...current?.values, ...job.metrics }, job: job.id }
       : null;
+  // Pin it on sight: accepting the numbers untouched must also notice a measurement saved meanwhile.
+  if (proposal) setEdit(proposal);
   const draft = edit ?? proposal;
   const startEditing = () => setEdit({ base: current, initial: current?.values });
   const save = useMutation({
@@ -61,6 +63,7 @@ export function OutcomeDialog({ vid, close, lite = false }: { vid: string; close
         history: [entry, ...(previous?.history ?? [])],
         comparable: [],
       }));
+      if (draft?.job) setDismissed(draft.job);
       setDirty(false);
       setEdit(null);
       setIssue("");
@@ -119,7 +122,6 @@ export function OutcomeDialog({ vid, close, lite = false }: { vid: string; close
             pending={save.isPending}
             conflict={Boolean(conflict)}
             onEdit={() => {
-              if (!edit) setEdit(draft);
               setDirty(true);
               setIssue("");
             }}
@@ -128,7 +130,7 @@ export function OutcomeDialog({ vid, close, lite = false }: { vid: string; close
               if (!conflict) save.mutate(values);
             }}
           >
-            {job?.captures && draft.job ? (
+            {job?.captures && draft.job === job.id ? (
               <>
                 <p className="text-sm">Esto leyó Claude. Comparalo con la captura antes de guardar.</p>
                 <CapturePreview vid={vid} captures={job.captures} />
