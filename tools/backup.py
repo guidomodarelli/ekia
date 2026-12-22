@@ -73,21 +73,16 @@ def _read_index(data_dir):
     path = _r2_index_path(data_dir)
     uri = "file:" + path.replace("\\", "/") + "?mode=ro"
     with contextlib.closing(sqlite3.connect(uri, uri=True, timeout=10)) as connection:
-        rows = connection.execute("SELECT key, blob_id, size, etag, http_metadata, custom_metadata FROM _mf_objects").fetchall()
+        rows = connection.execute("SELECT key, blob_id, size, etag, http_metadata FROM _mf_objects").fetchall()
     entries = []
-    for key, blob, size, etag, http, custom in rows:
+    for key, blob, size, etag, http in rows:
         if is_media(key) or not blob:
             continue
         try:
             content_type = json.loads(http or "{}").get("contentType") or "application/json"
         except ValueError:
             content_type = "application/json"
-        entry = {"key": key, "blob": blob, "size": size, "etag": etag, "type": content_type}
-        if key.startswith("outcomes/"):
-            metadata = json.loads(custom or "{}")
-            if metadata.get("cohort"):
-                entry["customMetadata"] = {"cohort": metadata["cohort"]}
-        entries.append(entry)
+        entries.append({"key": key, "blob": blob, "size": size, "etag": etag, "type": content_type})
     return entries
 
 
@@ -162,26 +157,6 @@ def create_if_due(data_dir=DATA_DIR, destination=BACKUPS_DIR, hours=HOURS_BETWEE
         return None
 
 
-def _restore_cohort(data_dir, entry):
-    """Wrangler cannot put custom metadata. Restore only this index on the offline object just written."""
-    key = entry["key"]
-    if not key.startswith("outcomes/") or "customMetadata" not in entry:
-        return
-    metadata = entry["customMetadata"]
-    if not isinstance(metadata, dict) or not isinstance(metadata.get("cohort"), str):
-        raise BackupError(f"backup.restore: el índice de comparación de {key} no es válido.")
-    try:
-        with contextlib.closing(sqlite3.connect(_r2_index_path(data_dir), timeout=10)) as connection, connection:
-            updated = connection.execute(
-                "UPDATE _mf_objects SET custom_metadata = ? WHERE key = ? AND etag = ?",
-                (json.dumps({"cohort": metadata["cohort"]}), key, entry["etag"]),
-            )
-            if updated.rowcount != 1:
-                raise BackupError(f"backup.restore: el contenido de {key} no coincide con la copia. Revisá el respaldo.")
-    except sqlite3.Error as error:
-        raise BackupError(f"backup.restore: no pude reponer el índice de comparación de {key}: {error}") from error
-
-
 def restore(backup_dir, keys=None, reloop_dir=ff.RELOOP, data_dir=DATA_DIR):
     """Writes a backup's objects (all of them or only `keys`) into the store with wrangler, from `reloop_dir` (the one with wrangler.toml).
 
@@ -204,7 +179,6 @@ def restore(backup_dir, keys=None, reloop_dir=ff.RELOOP, data_dir=DATA_DIR):
         if result.returncode != 0:
             raise BackupError(f"backup.restore: wrangler no pudo escribir {entry['key']} "
                           f"(salida {result.returncode}): {(result.stderr or result.stdout).strip()[-400:]}")
-        _restore_cohort(data_dir, entry)
         restored.append(entry["key"])
     return restored
 

@@ -97,11 +97,8 @@ it("reports only unresolved feedback, reviewable pauses and the latest observati
   });
   const key = "video:" + vid;
   const measurement = {
-    campaign: "Invierno",
-    audience: "Nuevos",
-    from: "2026-11-01",
-    to: "2026-11-07",
     inquiries: 0,
+    campaign: "Invierno",
     retentionBySecond: [100, 72],
   };
   const url = "/api/outcomes/" + vid;

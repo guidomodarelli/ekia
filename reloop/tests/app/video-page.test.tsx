@@ -822,14 +822,7 @@ describe("las pausas (solo el dueño, si el video se subió con sus pausas)", ()
 
 it("opens saved outcomes on demand and compares matching variants", async () => {
   localStorage.setItem("auth_token", "local");
-  const values = {
-    campaign: "Prueba",
-    audience: "Nuevos",
-    from: "2026-12-01",
-    to: "2026-12-10",
-    shares: 0,
-    retentionBySecond: [100, null, 20, 12.5],
-  };
+  const values = { shares: 0, averageSeconds: 7.5, retentionBySecond: [100, null, 20, 12.5] };
   const saved = { values, revision: 1, savedAt: "2026-12-11T08:00:00Z" };
   reloop = await startVideoReloop(
     {},
@@ -843,7 +836,7 @@ it("opens saved outcomes on demand and compares matching variants", async () => 
               ...saved,
               vid: "abcdef0124",
               title: "Segunda versión",
-              values: { ...values, shares: 14, retentionBySecond: [80, 60, 61] },
+              values: { views: 320, shares: 14, campaign: "Verano", retentionBySecond: [80, 60, 61] },
             },
           ],
         },
@@ -864,10 +857,16 @@ it("opens saved outcomes on demand and compares matching variants", async () => 
     "ERROR: se perdió el diálogo. POR QUÉ: la compu usa un panel centrado. CÓMO: revisá outcome-dialog.tsx.",
   ).toBe("dialog-content");
   const dialog = within(panel);
-  expect(await dialog.findByRole("img", { name: /Retención por segundo/ })).toBeTruthy();
+  await dialog.findByText("14");
+  expect(
+    within(dialog.getAllByRole("table")[0]!)
+      .getAllByRole("rowheader")
+      .map((cell) => cell.textContent),
+    "ERROR: la tabla muestra números que nadie midió. POR QUÉ: las filas vacías tapan los que sí hay. CÓMO: revisá Measurements en outcome-view.tsx.",
+  ).toEqual(["Reproducciones", "Compartidos", "Tiempo medio (s)"]);
+  expect(dialog.getByRole("img", { name: /Retención por segundo/ })).toBeTruthy();
   expect(dialog.getByText(/Del segundo 3 al 4 bajó 7,5 puntos porcentuales/)).toBeTruthy();
   expect(dialog.getByText(/Del segundo 1 al 2 bajó 20 puntos porcentuales/)).toBeTruthy();
-  expect(dialog.getByText("01/12/2026 al 10/12/2026")).toBeTruthy();
   expect(
     dialog.getByRole("button", { name: "Editar última medición" }).querySelector('svg[aria-hidden="true"]'),
     "ERROR: acción sin ícono. POR QUÉ: editar debe reconocerse de un vistazo. CÓMO: revisá outcome-dialog.tsx.",
