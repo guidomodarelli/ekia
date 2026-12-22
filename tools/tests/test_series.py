@@ -56,6 +56,17 @@ class CheckTests(unittest.TestCase):
                 self.assertEqual(len(errors), 1, errors)
                 self.assertIn(message, errors[0])
 
+    def test_a_text_over_its_limit_says_which_how_long_it_is_and_how_much_goes(self):
+        cases = [
+            (serie(title="x" * 180), "El título tiene 180 caracteres y se admiten hasta 160: acortá el texto"),
+            (serie(description="d" * 2001), "La descripción tiene 2001 caracteres y se admiten hasta 2000: acortá el texto"),
+            (episode_with(topic="😀" * 151), "El episodio 2: el tema tiene 302 caracteres y se admiten hasta 300: acortá el texto"),
+        ]
+        for data, message in cases:
+            with self.subTest(message=message):
+                self.assertEqual(series.check_series(data), [message])
+        self.assertEqual(series.check_series(serie(title="  " + "x   " * 80, description="d" * 2000 + "\n\n")), [])
+
     def test_anything_that_is_not_the_right_type_is_an_error_and_never_a_crash(self):
         for value in (5, ["educar"], {"a": 1}, True, 2.5):
             for field in ("intent", "shape", "date", "id", "topic"):

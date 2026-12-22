@@ -402,6 +402,39 @@ describe("the Studio", () => {
     expect(screen.queryByText(LONG_COMMENT)).toBeNull();
   });
 
+  it("a text over the image that is too long stays in its field with why, and goes once it is shorter", async () => {
+    mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
+    const tools = await screen.findByRole("toolbar", { name: "Herramientas para marcar" });
+    await user.click(within(tools).getByRole("button", { name: "Texto" }));
+    fireEvent.pointerDown(document.querySelector("[data-marks-layer]")!, { clientX: 0, clientY: 0, button: 0 });
+    const field = (await screen.findByPlaceholderText("Escribí y Enter")) as HTMLInputElement;
+    await user.click(field);
+    await user.paste("m".repeat(230));
+    expect(field.value.length, "ERROR: el campo cortó lo pegado").toBe(230);
+    await user.keyboard("{Enter}");
+    expect(
+      await toastSaying(
+        "El texto escrito sobre la imagen tiene 230 caracteres y se admiten hasta 200: acortá el texto.",
+      ),
+    ).toBeTruthy();
+    expect(field.isConnected && field.value.length).toBe(230);
+
+    // the comment waits for it: it would go without the text
+    await user.click(screen.getByRole("button", { name: "Guardar comentario" }));
+    expect(requestsTo(reloop, "POST", `/api/studio/piece/${CAROUSEL}/comment`)).toHaveLength(0);
+    expect(field.isConnected && field.value.length).toBe(230);
+
+    await user.clear(field);
+    await user.type(field, "corto{Enter}");
+    expect(screen.queryByPlaceholderText("Escribí y Enter")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Guardar comentario" }));
+    await waitFor(() =>
+      expect(requestsTo(reloop, "POST", `/api/studio/piece/${CAROUSEL}/comment`).at(-1)?.json).toMatchObject({
+        draw: [{ tool: "text", text: "corto" }],
+      }),
+    );
+  });
+
   it("saves a comment with a text mark, and does not let you leave the slide with one unsaved", async () => {
     mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
     await screen.findByRole("heading", { level: 1, name: "Cinco errores al editar" });

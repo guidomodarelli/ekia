@@ -119,6 +119,52 @@ describe("comments", () => {
   });
 });
 
+const refusal = (field: string, length: number, max: number) => [
+  400,
+  { error: `${field} tiene ${length} caracteres y se admiten hasta ${max}: acortá el texto` },
+];
+
+const label = (length: number) => [{ tool: "text", x1: 0, y1: 0, x2: 1, y2: 1, text: "m".repeat(length) }];
+
+describe("a text over its limit", () => {
+  it("is refused with its name and nothing of the change is saved", async () => {
+    const video = await addVideo(reloop);
+    const saved = async () => (await reloop.json<Meta>("GET", `/api/meta/${video}`))[1];
+    const [, withComment] = await reloop.json<Meta>("POST", `/api/comment/${video}`, {
+      json: { name: "Guido", text: "Más corto", t: 1 },
+    });
+    const cid = withComment.comments[0]!.id;
+    const before = await saved();
+    const longName = "N".repeat(61);
+    const cases: [string, string, object, unknown[]][] = [
+      ["PATCH", "meta", { status: "review", title: "T".repeat(201) }, refusal("El título", 201, 200)],
+      ["POST", "comment", { name: "Guido", text: "c".repeat(4001) }, refusal("El comentario", 4001, 4000)],
+      ["POST", "comment", { name: longName, text: "Hola" }, refusal("El nombre", 61, 60)],
+      [
+        "POST",
+        "comment",
+        { name: "Guido", text: "Hola", draw: label(201) },
+        refusal("El texto escrito sobre la imagen", 201, 200),
+      ],
+      ["PATCH", "comment", { cid, name: "Guido", text: "c".repeat(4001) }, refusal("El comentario", 4001, 4000)],
+      ["POST", "reply", { cid, name: "Guido", text: "r".repeat(2001) }, refusal("La respuesta", 2001, 2000)],
+      ["POST", "reply", { cid, name: longName, text: "Hola" }, refusal("El nombre", 61, 60)],
+      ["POST", "resolve", { cid, name: longName, resolved: true }, refusal("El nombre", 61, 60)],
+    ];
+    for (const [method, route, json, expected] of cases)
+      expect(await reloop.json(method, `/api/${route}/${video}`, { json })).toEqual(expected);
+    expect(await saved(), "ERROR: un cambio rechazado dejó algo guardado").toEqual(before);
+  });
+
+  it("goes in whole when it just fits", async () => {
+    const video = await addVideo(reloop);
+    const [status, meta] = await reloop.json<Meta>("POST", `/api/comment/${video}`, {
+      json: { name: "N".repeat(60), text: "c".repeat(4000), t: 1 },
+    });
+    expect([status, meta.comments[0]!.name.length, meta.comments[0]!.text.length]).toEqual([200, 60, 4000]);
+  });
+});
+
 describe("feedback for Claude", () => {
   it("lists the comments by time with timecodes and the skill's name", async () => {
     const other = await addVideo(reloop, { skill: "reel", fps: 25 });

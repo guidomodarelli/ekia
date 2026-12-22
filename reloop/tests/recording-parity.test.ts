@@ -42,6 +42,9 @@ const WRONG_PLANS: Record<string, unknown> = {
   "un motivo que no es texto": { porque: ["x"] },
   "preparar que es texto": { preparar: "camisa" },
   "preparar con un número": { preparar: ["a", 3] },
+  "un motivo larguísimo": { porque: "p".repeat(MAX_RECORDING_REASON_LENGTH + 20) },
+  "algo para preparar larguísimo": { preparar: ["a", "  ", "😀".repeat(MAX_RECORDING_ITEM_LENGTH / 2 + 1)] },
+  "un paso larguísimo": { orden: ["o".repeat(MAX_RECORDING_ITEM_LENGTH + 1)] },
   "orden con demasiadas cosas": { orden: Array.from({ length: MAX_RECORDING_LIST_ITEMS + 1 }, (_, n) => `paso ${n}`) },
 };
 const GOOD_PLANS: Record<string, unknown> = {
@@ -50,14 +53,16 @@ const GOOD_PLANS: Record<string, unknown> = {
   "con vacíos que significan «ninguno»": { gancho: null, porque: null, preparar: [], orden: ["", "  "] },
   "justo en los límites": {
     gancho: MAX_HOOK_NUMBER,
-    porque: "p".repeat(MAX_RECORDING_REASON_LENGTH * 2),
-    preparar: Array.from({ length: MAX_RECORDING_LIST_ITEMS }, () => "i".repeat(MAX_RECORDING_ITEM_LENGTH * 2)),
+    porque: ` ${"p".repeat(MAX_RECORDING_REASON_LENGTH)}  `,
+    preparar: Array.from({ length: MAX_RECORDING_LIST_ITEMS }, () => "i".repeat(MAX_RECORDING_ITEM_LENGTH)),
   },
 };
 const WRONG_RESOURCES: Record<string, unknown> = {
   "un texto en vez de un objeto": "x",
   "un mensaje que no es texto": { mensaje: 4 },
   "una pregunta que es una lista": { pregunta: ["x"] },
+  "un mensaje larguísimo": { mensaje: "m".repeat(MAX_SHARE_MESSAGE_LENGTH + 1) },
+  "una pregunta larguísima": { pregunta: "q".repeat(MAX_FOLLOW_UP_QUESTION_LENGTH + 1) },
   "archivos que no es una lista": { archivos: "guia.pdf" },
   "demasiados archivos": {
     archivos: Array.from({ length: MAX_RESOURCE_FILES + 1 }, (_, n) => ({ id: String(n).padStart(32, "a") })),
@@ -66,6 +71,10 @@ const WRONG_RESOURCES: Record<string, unknown> = {
 
 const GOOD_RESOURCES: Record<string, unknown> = {
   "null entero, que lo vacía": null,
+  "justo en los límites": {
+    mensaje: `${"m".repeat(MAX_SHARE_MESSAGE_LENGTH)}\n\n`,
+    pregunta: "q".repeat(MAX_FOLLOW_UP_QUESTION_LENGTH),
+  },
   "con vacíos que significan «ninguno»": { archivos: null, mensaje: null, pregunta: "" },
 };
 

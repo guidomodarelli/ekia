@@ -1,6 +1,6 @@
 /**
  * The video's title. The owner edits it in place: Enter saves, Esc cancels, it
- * is saved on leaving only if it changed and never empty; a pasted text goes in plain, on one line.
+ * is saved on leaving only if it changed and never empty; when Reloop refuses it, what was typed stays; a pasted text goes in plain, on one line.
  */
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { cn } from "cn";
@@ -45,7 +45,7 @@ export function EditableTitle() {
     heading.textContent = typed;
     const changed = await review.save(() => review.calls.changeMeta({ title: typed }), "No se pudo guardar el título.");
     if (changed) review.toast("Título guardado");
-    else heading.textContent = saved;
+    // refused (too long, Reloop off): what was typed stays to correct it, and leaving the title sends it again
   };
 
   return (

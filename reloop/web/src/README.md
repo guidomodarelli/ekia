@@ -7,6 +7,11 @@
 - `attentive-dock/`: el botón flotante de «Claude atento» (DOM plano; la app lo monta desde `AppLayout` con
   `ClaudeAttentiveProvider`).
 
+**Los textos largos** no se cortan nunca. El servidor rechaza con 400 el que pasa su límite (`withinLimit`, en
+`server/storage/document-text.ts`) y dice cuál, cuánto tiene y cuánto se admite. Las cajas no llevan `maxLength`: la página
+conserva lo escrito y muestra ese motivo. La que tiene que avisar antes de mandar usa el mismo mensaje (`tooLong`, en
+`comun/length-limits.ts`) y las herramientas del kit lo repiten (`tools/text_limits.py`; los `*-parity.test.ts` los comparan).
+
 ## Los componentes (`ui/`)
 
 `ui/reui/` es el código de ReUI y shadcn, instalado con el CLI (`bunx shadcn@4.23.1 add @reui/<nombre> --path
@@ -45,7 +50,7 @@ falla si uno vuelve a la paleta vieja.
 | `choice-menu.tsx`        | `ChoiceMenu`: una opción entre muchas (más de las que entran en un `SegmentedControl`), como un botón que dice la pregunta y la respuesta y abre un menú de ReUI con las opciones en grupos (las sugeridas primero), una pista corta bajo cada nombre y una primera opción «sin respuesta». Queda dentro de la pantalla y su cuerpo hace scroll si no entra: «¿Para qué es?» y «Formato» de Guiones.                                                                                                                                                                                  |
 | `file-drop-zone.tsx`     | `FileDropZone`: soltar o elegir archivos (los crudos de un proyecto, las capturas del Estudio).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `collapsible.tsx`        | `Collapsible`, el de shadcn (`radix-nova`, en `ui/reui/collapsible.tsx`; ReUI no tiene uno propio): algo que no siempre hace falta, plegado detrás de un botón que dice qué hay adentro. Con `keepMounted` el contenido queda en la página (`hidden`) al cerrarlo: los ganchos de un guion, que se leen del DOM.                                                                                                                                                                                                                                                                      |
-| `editable-text-list.tsx` | `TextListField`: una lista de textos cortos, uno por fila (qué preparar, en qué orden grabar): Enter abre la fila siguiente, Backspace en una vacía la quita, tope de filas y de letras; avisa cuándo vale guardar (`onCommit`).                                                                                                                                                                                                                                                                                                                                                      |
+| `editable-text-list.tsx` | `TextListField`: una lista de textos cortos, uno por fila (qué preparar, en qué orden grabar): Enter abre la fila siguiente, Backspace en una vacía la quita, tope de filas (no corta las largas); avisa cuándo vale guardar (`onCommit`).                                                                                                                                                                                                                                                                                                                                            |
 | `markdown.tsx`           | `Markdown`: un texto que Claude escribe en Markdown (el detalle de una idea), sobre `react-markdown` con `remark-gfm` (ReUI no trae uno). Títulos (el de más arriba pasa a `<h3>`, chicos y en la letra del texto), listas anidadas, negrita, itálica, código, citas con una línea, separadores, tablas GFM con scroll horizontal propio y links. Seguro: el HTML se ve como texto, un link es link solo con `http`, `https` o `mailto` (en otra pestaña, `noopener noreferrer`) y una imagen muestra su texto alternativo. Lo que dictó una persona va como texto plano, no por acá. |
 
 Un arreglo de cómo se ve algo va en su componente de `ui/` y llega a todas las páginas. En la página queda solo lo
@@ -183,14 +188,13 @@ Convenciones:
   Por publicar / Publicadas / Descartadas / Todas (`storiesWithFilter`) se combinan con los grupos, y plegada va la guía
   «Cómo repartirlas en la semana» (`WEEK_GUIDE`, sin fechas). Los grupos y tipos, y cuáles van «solo si pasó de verdad»,
   están en `server/storage/stories-limits.ts` con los límites de cada texto y cuántas pantallas convienen según el tipo
-  (los repite `tools/stories.py`; un test los compara). Un texto que pasa su límite se rechaza con 400, nunca se corta: las cajas no llevan
-  `maxLength`, muestran ese motivo y conservan lo escrito.
+  (los repite `tools/stories.py`; un test los compara).
   Una fila abre la historia (`story-editor.tsx`): título, estado, grupo y tipo (el tipo es de su grupo: cambiar de grupo
   lo vacía si no corresponde, `kindAfterGroupChange`), «por qué podría andar» en voz baja, sus pantallas
   (`story-frame-editor.tsx`, reutilizable: lo visto, el texto con «Copiar texto», el sticker en `sticker-editor.tsx` y la
   foto o el video en `frame-media.tsx`) y, al publicar o descartar, `story-feedback.tsx` («¿Cómo te fue?» / «¿Por qué
   no?»), que Claude lee antes de proponer otras. Se guarda solo con `use-story-editor.ts`, que es el editor compartido
-  `lib/use-versioned-editor.ts` (el mismo de Series: cola por documento, `baseUpdatedAt`, 409) en modo `keep`: si Reloop no
+  `lib/use-versioned-editor.ts` (el mismo de Series: cola por documento, `baseUpdatedAt`, 409): si Reloop no
   toma un guardado, lo escrito se queda en pantalla, un aviso dice que no se guardó y «Guardar de nuevo» lo reenvía. Un
   sticker incompleto no se manda hasta que lo esté (`stickerGap`); los archivos se revisan antes de subir
   (`refusalOfStoryFile`: foto hasta 20 MB, video hasta 100 MB). `/stories?open=<id>` abre esa historia (de ahí sale el

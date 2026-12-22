@@ -7,7 +7,17 @@ import { Hono } from "hono";
 import type { Bindings, ReloopEnv, WhisperAnswer } from "../env.ts";
 import { fail, isPlainObject, jsonBody, objectOrEmpty, objectOrNull, queryOf, sendJson } from "../http.ts";
 import { requireOwner, videoIdParam } from "../middleware.ts";
-import { cleanCheck, cleanDraw, cleanPin, cleanVerdict, colorFor } from "../review-input.ts";
+import {
+  cleanCheck,
+  cleanDraw,
+  cleanPin,
+  cleanVerdict,
+  colorFor,
+  commentText,
+  personName,
+  replyText,
+} from "../review-input.ts";
+import { withinLimit } from "../storage/document-text.ts";
 import { getFolders } from "../storage/folders.ts";
 import { skillDisplayName } from "../storage/skills.ts";
 import {
@@ -26,6 +36,7 @@ import { STATUS_CHANGES, notifyWatch, refuseWhileClaudeHas } from "../storage/wa
 import { STATUSES } from "./library.ts";
 
 const VID = ":vid";
+const MAX_VIDEO_TITLE_LENGTH = 200;
 const WHISPER_MODEL = "@cf/openai/whisper-large-v3-turbo";
 const MAX_TRANSCRIBE_BYTES = 20 * 1024 ** 2;
 const MAX_DICTATION_BYTES = 4 * 1024 * 1024;
@@ -279,7 +290,7 @@ export const reviewRoutes = new Hono<ReloopEnv>()
     let previousStatus: VideoStatus | null | undefined;
     const meta = await editMeta(c.env, vid, (current) => {
       previousStatus = current.status;
-      if (sent.title) current.title = String(sent.title).slice(0, 200);
+      if (sent.title) current.title = withinLimit(String(sent.title), MAX_VIDEO_TITLE_LENGTH, "El título");
       if ("skill" in sent) current.skill = skillIsValid ? String(sent.skill) : null;
       if ("status" in sent) current.status = (sent.status as VideoStatus | null) || null;
       if ("folder" in sent) current.folder = folderIsValid ? String(sent.folder) : null;
@@ -351,8 +362,8 @@ export const reviewRoutes = new Hono<ReloopEnv>()
       if (!sent.text || !sent.name) fail(400, "faltan datos");
       colorFor(current, sent.name, ownerName);
       (comment.replies ||= []).push({
-        name: String(sent.name).slice(0, 60),
-        text: String(sent.text).slice(0, 2000),
+        name: personName(sent.name),
+        text: replyText(sent.text),
         at: new Date().toISOString(),
       });
     });
@@ -363,7 +374,7 @@ export const reviewRoutes = new Hono<ReloopEnv>()
     const meta = await editExistingMeta(c.env, videoIdParam(c), (current) => {
       const comment = commentOf(current, sent.cid);
       comment.resolved = !!sent.resolved;
-      comment.resolvedBy = String(sent.name || "").slice(0, 60);
+      comment.resolvedBy = personName(sent.name);
     });
     return metaAnswer(c, meta);
   })
@@ -380,7 +391,7 @@ export const reviewRoutes = new Hono<ReloopEnv>()
           .toLowerCase() !== comment.name.trim().toLowerCase()
       )
         fail(403, "solo quien lo escribió puede editarlo");
-      if (sent.text != null) comment.text = String(sent.text).slice(0, 4000);
+      if (sent.text != null) comment.text = commentText(sent.text);
       if (sent.t != null) {
         comment.t = Math.max(0, Number(sent.t) || 0);
         comment.out = sent.out != null && Number(sent.out) > comment.t ? Number(sent.out) : null;
@@ -418,9 +429,9 @@ export const reviewRoutes = new Hono<ReloopEnv>()
       const out = sent.out != null && Number(sent.out) > at ? Number(sent.out) : null;
       (current.comments ||= []).push({
         id: crypto.randomUUID().slice(0, 8),
-        name: String(sent.name).slice(0, 60),
+        name: personName(sent.name),
         color: colorFor(current, sent.name, ownerName),
-        text: String(sent.text || "").slice(0, 4000),
+        text: commentText(sent.text),
         t: at,
         out,
         draw,

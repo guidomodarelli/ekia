@@ -205,11 +205,18 @@ function ScriptWorkspace() {
   const [shape, setShape] = useState<ScriptShape | "">(() => savedChoice(PREPRODUCTION_STORAGE_KEYS.shape, isShape));
   const [shown, setShown] = useState<ShownScript | null>(null);
   const [unfolded, setUnfolded] = useState<ScriptUnfolded>(ONLY_THE_SCRIPT);
-  // What the effects compare right away: the script on screen (its last saved version) and whether it is being read.
-  const onScreen = useRef<{ id: string | null; editado: number | undefined; reading: boolean; version: number }>({
+  // What the effects compare right away: the script on screen (its last saved version), whether it is being read and whether it has something Reloop did not take.
+  const onScreen = useRef<{
+    id: string | null;
+    editado: number | undefined;
+    reading: boolean;
+    unsaved: boolean;
+    version: number;
+  }>({
     id: null,
     editado: undefined,
     reading: false,
+    unsaved: false,
     version: 0,
   });
   const ideaField = useRef<HTMLTextAreaElement | null>(null);
@@ -255,6 +262,7 @@ function ScriptWorkspace() {
     const isNewScript = data.id !== current.id;
     current.id = data.id;
     current.editado = data.editado;
+    current.unsaved = false;
     current.version++;
     setShown({ script: data, version: current.version });
     if (!isNewScript) return;
@@ -317,7 +325,10 @@ function ScriptWorkspace() {
   const onScriptData = useEffectEvent((id: string | null, data: Script | undefined) => {
     if (!id || !data || data.id !== id) return;
     const current = onScreen.current;
-    if (data.id === current.id && (data.editado === current.editado || isEditingOpenScript() || current.reading))
+    if (
+      data.id === current.id &&
+      (data.editado === current.editado || isEditingOpenScript() || current.reading || current.unsaved)
+    )
       return;
     show(data);
   });
@@ -662,6 +673,9 @@ function ScriptWorkspace() {
               onUseIdea={bringIdeaBack}
               onReadingChange={(open) => {
                 onScreen.current.reading = open;
+              }}
+              onUnsavedChange={(unsaved) => {
+                onScreen.current.unsaved = unsaved;
               }}
               onDelete={() => void deleteScripts([opened.id])}
               unfolded={unfolded}

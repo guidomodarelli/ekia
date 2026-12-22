@@ -1,0 +1,117 @@
+// @vitest-environment node
+/**
+ * How long the texts of a script may be is checked twice: by the server (`server/storage/preproduction.ts`) and by
+ * `tools/preproduction.py`, which stops the save before asking Reloop. Here both read the same scripts: the same limits
+ * and, for each text that is too long, the same message.
+ */
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { ApiFailure } from "../web/src/server/http.ts";
+import {
+  MAX_HOOK_ANGLE_LENGTH,
+  MAX_IDEA_LENGTH,
+  MAX_KEYWORD_LENGTH,
+  MAX_SCRIPT_TITLE_LENGTH,
+  MAX_STYLE_NAME_LENGTH,
+  MAX_WHAT_IS_SENT_LENGTH,
+  newScript,
+} from "../web/src/server/storage/preproduction.ts";
+import { SHOT_TEXT_LIMITS } from "../web/src/server/storage/shots.ts";
+
+const KIT_DIR = resolve(import.meta.dirname, "../..");
+const KIT_PYTHON =
+  [`${KIT_DIR}/python/Scripts/python.exe`, `${KIT_DIR}/python/bin/python`].find(existsSync) ?? "python3";
+
+const script = (fields: object = {}) => ({
+  titulo: "Un guion",
+  ganchos: [{ dice: "Mirá esto antes de pagar." }],
+  partes: [{ texto: "Una línea.", formato: "cara" }],
+  cierre: "¿Te pasó?",
+  ...fields,
+});
+const shots = (tomas: object[]) => script({ partes: [{ texto: "Uno." }, { texto: "Dos.", tomas }] });
+
+const TOO_LONG: Record<string, object> = {
+  título: script({ titulo: `<em>${"t".repeat(MAX_SCRIPT_TITLE_LENGTH)}</em> &` }),
+  idea: script({ idea: "😀".repeat(MAX_IDEA_LENGTH / 2 + 1) }),
+  "palabra clave": script({ pedido: { tipo: "comenta", palabra: "P".repeat(MAX_KEYWORD_LENGTH + 1) } }),
+  "lo que reciben": script({
+    pedido: { tipo: "comenta", palabra: "GUIA", que: "q".repeat(MAX_WHAT_IS_SENT_LENGTH + 1) },
+  }),
+  "nombre del estilo": script({ estilo: { nombre: "e".repeat(MAX_STYLE_NAME_LENGTH + 1) } }),
+  ángulo: script({ variantes: [{ dice: "Otra apertura.", angulo: "a".repeat(MAX_HOOK_ANGLE_LENGTH + 1) }] }),
+  "lugar de una toma": shots([{ lugar: "sillón" }, { lugar: "l".repeat(SHOT_TEXT_LIMITS.lugar + 1) }]),
+  "acción de una toma": shots([{ accion: "a".repeat(SHOT_TEXT_LIMITS.accion + 1) }]),
+};
+const FITS: Record<string, object> = {
+  "justo en los límites": script({
+    titulo: ` <em>${"&".repeat(MAX_SCRIPT_TITLE_LENGTH)}</em> `,
+    idea: "i".repeat(MAX_IDEA_LENGTH),
+    pedido: {
+      tipo: "comenta",
+      palabra: "P".repeat(MAX_KEYWORD_LENGTH),
+      que: "q".repeat(MAX_WHAT_IS_SENT_LENGTH),
+    },
+    estilo: { nombre: "e".repeat(MAX_STYLE_NAME_LENGTH) },
+    variantes: [{ dice: "Otra apertura.", angulo: "&amp;".repeat(MAX_HOOK_ANGLE_LENGTH) }],
+  }),
+  "tomas justo en los límites": shots([
+    { lugar: "l".repeat(SHOT_TEXT_LIMITS.lugar), accion: "a".repeat(SHOT_TEXT_LIMITS.accion), dice: "d".repeat(900) },
+  ]),
+};
+
+function serverSays(body: object): string | null {
+  try {
+    newScript(body, "20261221-100000", null);
+    return null;
+  } catch (caught) {
+    if (caught instanceof ApiFailure) return String(caught.body.error);
+    throw caught;
+  }
+}
+
+function pythonSays(bodies: Record<string, object>): { errors: Record<string, string[]>; limits: number[] } {
+  const program =
+    "import json, sys; sys.path.insert(0, 'tools'); import preproduction as p; bodies = json.load(sys.stdin); " +
+    "print(json.dumps({'errors': {name: p.local_script_checks(p.simple_to_full(body))[0] for name, body in bodies.items()}, " +
+    "'limits': [p.MAX_TITLE_LENGTH, p.MAX_IDEA_LENGTH, p.MAX_KEYWORD_LENGTH, p.MAX_WHAT_IS_SENT_LENGTH, p.MAX_ANGLE_LENGTH, " +
+    "p.MAX_STYLE_NAME_LENGTH, p.SHOT_TEXT_LIMITS['lugar'], p.SHOT_TEXT_LIMITS['accion']]}))";
+  return JSON.parse(
+    execFileSync(KIT_PYTHON, ["-I", "-c", program], { cwd: KIT_DIR, encoding: "utf8", input: JSON.stringify(bodies) }),
+  );
+}
+
+describe("how long the texts of a script may be, for tools/preproduction.py and for the server", () => {
+  const python = pythonSays({ ...TOO_LONG, ...FITS });
+
+  it("share the limits", () => {
+    expect(python.limits).toEqual([
+      MAX_SCRIPT_TITLE_LENGTH,
+      MAX_IDEA_LENGTH,
+      MAX_KEYWORD_LENGTH,
+      MAX_WHAT_IS_SENT_LENGTH,
+      MAX_HOOK_ANGLE_LENGTH,
+      MAX_STYLE_NAME_LENGTH,
+      SHOT_TEXT_LIMITS.lugar,
+      SHOT_TEXT_LIMITS.accion,
+    ]);
+  });
+
+  it.each(Object.keys(FITS))("both take a script with its texts %s", (name) => {
+    expect([python.errors[name], serverSays(FITS[name]!)]).toEqual([[], null]);
+  });
+
+  it.each(Object.keys(TOO_LONG))("both refuse one with its %s too long, with the same words", (name) => {
+    const server = serverSays(TOO_LONG[name]!);
+    expect(
+      server,
+      `ERROR: el servidor no rechazó «${name}» larguísimo. POR QUÉ: cortarlo en silencio pierde texto. CÓMO: withinLimit en web/src/server/storage/preproduction.ts.`,
+    ).toMatch(/caracteres y se admiten hasta/);
+    expect(
+      python.errors[name],
+      `ERROR: preproduction.py no dice lo mismo que el servidor con «${name}» larguísimo. CÓMO: igualá script_text_errors y shot_errors (tools/preproduction.py) con storage/preproduction.ts.`,
+    ).toEqual([server]);
+  });
+});

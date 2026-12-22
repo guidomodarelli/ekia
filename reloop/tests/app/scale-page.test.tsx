@@ -546,6 +546,123 @@ describe("scale: the builder", () => {
   });
 });
 
+const refusal = (field: string, length: number, max: number) =>
+  `${field} tiene ${length} caracteres y se admiten hasta ${max}: acortá el texto`;
+
+const draft = () => JSON.parse(localStorage.getItem("scale_draft_mate_f1") ?? "[]") as { nota?: string }[];
+
+const covering = () => within(screen.getByRole("dialog", { name: "Vista previa de la variante" }));
+
+describe("scale: a text over its limit", () => {
+  it("keeps a new project's name in the dialog with why, and creates it once it is shorter", async () => {
+    const server = await startScaleReloop({
+      "POST /api/scale": (request) => {
+        const { nombre } = request.json as { nombre: string };
+        return nombre.length > 80
+          ? { status: 400, body: { error: refusal("El nombre del proyecto", nombre.length, 80) } }
+          : { status: 200, body: { id: "espera", carpeta: "fold0002", crudosCarpeta: "crudos01" } };
+      },
+      "PATCH /api/scale/espera": PATCHED_WAITING,
+    });
+    mountAt("/scale?p=mate", server);
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { level: 1, name: "Mate en 30 segundos" });
+    await user.click(screen.getByRole("button", { name: "+ Nuevo proyecto" }));
+    const dialog = await screen.findByRole("dialog", { name: "Nuevo proyecto" });
+    const field = within(dialog).getByRole("textbox", { name: "Nombre del proyecto" }) as HTMLInputElement;
+    await user.click(field);
+    await user.paste("n".repeat(95));
+    expect(field.value.length, "ERROR: el diálogo cortó el nombre pegado").toBe(95);
+    await user.click(within(dialog).getByRole("button", { name: "Crear sin crudo por ahora" }));
+    expect(await within(dialog).findByText(refusal("El nombre del proyecto", 95, 80))).toBeTruthy();
+    expect(field.value).toHaveLength(95);
+
+    await user.clear(field);
+    await user.paste("Mate del viernes");
+    await user.click(within(dialog).getByRole("button", { name: "Crear sin crudo por ahora" }));
+    await waitFor(() =>
+      expect(sent(server, "POST", "/api/scale").at(-1)).toMatchObject({ nombre: "Mate del viernes" }),
+    );
+  });
+
+  it("refuses where the raw video is before uploading anything", async () => {
+    const server = await startScaleReloop({
+      "PATCH /api/scale/espera": PATCHED_WAITING,
+      ...uploadRoutes("e000000001"),
+    });
+    mountAt("/scale?p=espera", server);
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { level: 1, name: "Proyecto que espera a Claude" });
+    await user.click(screen.getByRole("button", { name: "Cargar el crudo" }));
+    const dialog = await screen.findByRole("dialog", { name: "Cargá el crudo" });
+    await user.upload(within(dialog).getByLabelText(/Arrastrá acá el video que grabaste/), videoFile("crudo.mov"));
+    await user.click(within(dialog).getByRole("button", { name: "¿Pesa mucho? Pegá dónde está en tu compu" }));
+    const path = within(dialog).getByRole("textbox", { name: "Dónde está el crudo en tu compu" }) as HTMLInputElement;
+    await user.click(path);
+    await user.paste("/r".repeat(160));
+    await user.click(within(dialog).getByRole("button", { name: /seguir/i }));
+    expect(await within(dialog).findByText(refusal("La ubicación del crudo", 320, 300))).toBeTruthy();
+    expect(path.value).toHaveLength(320);
+    expect(server.requests.some((request) => request.path.startsWith("/api/upload/"))).toBe(false);
+    expect(sent(server, "PATCH", "/api/scale/espera")).toEqual([]);
+  });
+
+  it("keeps the rename dialog open with why", async () => {
+    await startScaleReloop({
+      "PATCH /api/scale/mate": { status: 400, body: { error: refusal("El nombre del proyecto", 95, 80) } },
+    });
+    mountAt("/scale?p=mate", reloop!);
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { level: 1, name: "Mate en 30 segundos" });
+    await user.click(screen.getByRole("button", { name: "Opciones de Mate en 30 segundos" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Cambiar el nombre" }));
+    const field = (await screen.findByRole("textbox", { name: "Nombre del proyecto" })) as HTMLInputElement;
+    await user.clear(field);
+    await user.paste("n".repeat(95));
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(refusal("El nombre del proyecto", 95, 80));
+    expect(field.value).toHaveLength(95);
+  });
+
+  it("keeps a part's note whole and says in the preview why the variant did not go", async () => {
+    const why = refusal("La parte 1: la nota", 450, 400);
+    const server = await startScaleReloop({
+      "POST /api/scale/mate/render": { status: 400, body: { error: why } },
+    });
+    localStorage.setItem("scale_draft_mate_f1", JSON.stringify([{ id: "C1" }, { id: "CTA1" }]));
+    mountAt("/scale?p=mate", server);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /Ver cómo queda/ }));
+    const preview = await screen.findByRole("dialog", { name: "Vista previa de la variante" });
+    await user.click(within(preview).getAllByRole("button", { name: "Nota para Claude" })[0]!);
+    const note = (await within(preview).findByRole("textbox", { name: /Nota para Claude/ })) as HTMLTextAreaElement;
+    await user.click(note);
+    await user.paste("n".repeat(450));
+    expect(note.value.length, "ERROR: la caja cortó la nota pegada").toBe(450);
+    await user.click(within(preview).getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(draft()[0]?.nota).toHaveLength(450));
+
+    await user.click(within(preview).getByRole("button", { name: /Renderizar con Claude/ }));
+    await user.click(await screen.findByRole("button", { name: /Mandar|Sí/ }));
+    await waitFor(() =>
+      expect(
+        covering().queryByText(new RegExp(why)),
+        "ERROR: la vista previa no dice por qué no salió. POR QUÉ: tapa el aviso del armador. CÓMO: mostrá builderErrors en preview-dialog.tsx.",
+      ).toBeTruthy(),
+    );
+    expect(draft()[0]?.nota).toHaveLength(450);
+
+    // shorter: the notice goes away and it can be sent again
+    await user.click(covering().getAllByRole("button", { name: "Nota para Claude" })[0]!);
+    const again = await covering().findByRole("textbox", { name: /Nota para Claude/ });
+    await user.clear(again);
+    await user.paste("más corto");
+    await user.click(covering().getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(covering().queryByText(new RegExp(why))).toBeNull());
+    expect(draft()[0]?.nota).toBe("más corto");
+  });
+});
+
 describe("scale: a new project", () => {
   it("shows what is missing and the script while it waits for Claude", async () => {
     const server = await startScaleReloop();

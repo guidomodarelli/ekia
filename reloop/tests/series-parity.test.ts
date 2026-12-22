@@ -11,7 +11,12 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ApiFailure } from "../web/src/server/http.ts";
 import { SCRIPT_INTENTS, SCRIPT_SHAPES } from "../web/src/server/storage/script-intent.ts";
-import { MAX_EPISODES, MAX_SERIES_TITLE_LENGTH } from "../web/src/server/storage/series-limits.ts";
+import {
+  MAX_EPISODES,
+  MAX_EPISODE_TOPIC_LENGTH,
+  MAX_SERIES_DESCRIPTION_LENGTH,
+  MAX_SERIES_TITLE_LENGTH,
+} from "../web/src/server/storage/series-limits.ts";
 import { newSeries } from "../web/src/server/storage/series.ts";
 
 const KIT_DIR = resolve(import.meta.dirname, "../..");
@@ -42,6 +47,15 @@ const WRONG_BODIES: Record<string, unknown> = {
   "formato que no es texto": withEpisodes([episode({ shape: ["pasos"] })]),
   "fecha de inicio inválida": { ...withEpisodes([episode()]), startDate: "2026-13-01" },
   "id con otra forma": withEpisodes([episode({ id: "no-es-un-id" })]),
+  "título larguísimo": { ...withEpisodes([episode()]), title: "x".repeat(MAX_SERIES_TITLE_LENGTH + 20) },
+  "descripción larguísima": {
+    ...withEpisodes([episode()]),
+    description: "d".repeat(MAX_SERIES_DESCRIPTION_LENGTH + 1),
+  },
+  "tema larguísimo, con emojis": withEpisodes([
+    episode(),
+    episode({ topic: "😀".repeat(MAX_EPISODE_TOPIC_LENGTH / 2 + 1) }),
+  ]),
   "id repetido": withEpisodes([duplicate, { ...duplicate, topic: "Dos" }]),
 };
 
@@ -56,8 +70,9 @@ const GOOD_BODIES: Record<string, unknown> = {
   },
   "con vacíos que significan «sin elegir»": withEpisodes([episode({ date: "", intent: null, shape: "", id: "" })]),
   "justo en los límites": {
-    title: "x".repeat(MAX_SERIES_TITLE_LENGTH),
-    episodes: Array.from({ length: MAX_EPISODES }, () => episode()),
+    title: ` ${"x".repeat(MAX_SERIES_TITLE_LENGTH)}\u00a0 `,
+    description: `${"d".repeat(MAX_SERIES_DESCRIPTION_LENGTH)}\n\n`,
+    episodes: Array.from({ length: MAX_EPISODES }, () => episode({ topic: "😀".repeat(MAX_EPISODE_TOPIC_LENGTH / 2) })),
   },
 };
 
@@ -66,14 +81,15 @@ function pythonSays(bodies: Record<string, unknown>): {
   errors: Record<string, string[]>;
   intents: [string, string][];
   shapes: [string, string][];
-  limits: { episodes: number; title: number };
+  limits: Record<string, number>;
 } {
   const program =
     "import json, sys; sys.path.insert(0, 'tools'); import series as s; " +
     "bodies = json.load(sys.stdin); " +
     "print(json.dumps({'errors': {name: s.check_series(body) for name, body in bodies.items()}, " +
     "'intents': list(s.INTENTS.items()), 'shapes': list(s.SHAPES.items()), " +
-    "'limits': {'episodes': s.MAX_EPISODES, 'title': s.MAX_TITLE_LENGTH}}))";
+    "'limits': {'episodes': s.MAX_EPISODES, 'title': s.MAX_TITLE_LENGTH, " +
+    "'description': s.MAX_DESCRIPTION_LENGTH, 'topic': s.MAX_TOPIC_LENGTH}}))";
   return JSON.parse(
     execFileSync(KIT_PYTHON, ["-I", "-c", program], { cwd: KIT_DIR, encoding: "utf8", input: JSON.stringify(bodies) }),
   );
@@ -97,7 +113,12 @@ describe("what tools/series.py and the server accept of a series", () => {
   it("share the lists of intentions and formats, and the limits", () => {
     expect(python.intents).toEqual(Object.entries(SCRIPT_INTENTS));
     expect(python.shapes).toEqual(Object.entries(SCRIPT_SHAPES));
-    expect(python.limits).toEqual({ episodes: MAX_EPISODES, title: MAX_SERIES_TITLE_LENGTH });
+    expect(python.limits).toEqual({
+      episodes: MAX_EPISODES,
+      title: MAX_SERIES_TITLE_LENGTH,
+      description: MAX_SERIES_DESCRIPTION_LENGTH,
+      topic: MAX_EPISODE_TOPIC_LENGTH,
+    });
   });
 
   it.each(Object.keys(GOOD_BODIES))("both take a body that is %s", (name) => {

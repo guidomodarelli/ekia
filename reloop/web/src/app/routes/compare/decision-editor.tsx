@@ -8,7 +8,6 @@ import {
   EDITS,
   LETTERS,
   PICTURE_DIMENSIONS,
-  REASON_LIMIT,
   type Comparison,
   type EditDimension,
   type EditSource,
@@ -141,7 +140,6 @@ export function DecisionEditor({ pair, range, valid, lite, decision }: EditorPro
           className="min-h-16 font-normal"
           value={reason}
           placeholder="¿Por qué preferís esta combinación?"
-          maxLength={REASON_LIMIT}
           aria-invalid={submitted && !hasReason}
           aria-describedby={submitted && !hasReason ? "comparison-reason-error" : undefined}
           onChange={(event) => decision.edit({ reason: event.currentTarget.value })}

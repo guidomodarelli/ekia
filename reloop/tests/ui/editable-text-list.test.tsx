@@ -32,7 +32,6 @@ function Harness({
         itemLabel={(index) => `cosa ${index + 1}`}
         addLabel="Sumar una cosa"
         maxItems={maxItems}
-        maxLength={50}
         numbered
       />
     </TooltipProvider>

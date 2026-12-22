@@ -1,5 +1,6 @@
 /** The library folders: `f/folders.json` = `[{id, name, created, parent?, old?}]`; each video keeps its folder in its meta. */
 import type { Bindings } from "../env.ts";
+import { withinLimit } from "./document-text.ts";
 
 /** A library folder. `old`: «Anteriores», where the versions already redone go. */
 export interface Folder {
@@ -51,9 +52,25 @@ export function sameName(
   );
 }
 
-/** A folder name as it is saved: one space between words, up to 60 characters. */
-export const folderName = (name: unknown) =>
-  String(name || "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 60);
+const MAX_FOLDER_NAME_LENGTH = 60;
+
+/** A folder name as it is saved: one space between words. A 400 when it is over its limit. */
+export const folderName = (name: unknown): string =>
+  withinLimit(
+    String(name || "")
+      .replace(/\s+/g, " ")
+      .trim(),
+    MAX_FOLDER_NAME_LENGTH,
+    "El nombre de la carpeta",
+  );
+
+/**
+ * The name of the folder Reloop makes for a project, from the project's own (which admits more): cut to a folder's
+ * length, and with a number when that name is taken («Nombre 2»).
+ */
+export function projectFolderName(folders: Folder[], projectName: string): string {
+  let name = projectName.slice(0, MAX_FOLDER_NAME_LENGTH);
+  for (let number = 2; sameName(folders, name, null); number++)
+    name = `${projectName.slice(0, MAX_FOLDER_NAME_LENGTH - ` ${number}`.length)} ${number}`;
+  return name;
+}

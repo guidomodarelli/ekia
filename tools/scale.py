@@ -81,6 +81,7 @@ import argparse, base64, io, json, os, re, subprocess, sys, tempfile, urllib.par
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff, reloop
+from text_limits import checked, one_line, trim
 from PIL import Image
 
 PIECE_TYPES = {"hook", "cuerpo", "oferta", "cta", "ext", "rmk", "pausa"}
@@ -487,8 +488,14 @@ def show_board(tid):
         print(f"  {c['donde']:13s} {','.join(c['piezas'])}  · {c['nombre']}")
 
 
+def combination_name(name):
+    """A combination's name as Reloop keeps it; one over its limit stops the command."""
+    return checked(one_line(name), 120, "El nombre de la variante")
+
+
 def request_combination(tid, pieces, name="", allow_duplicate=False):
     """Sends a combination to the queue, like the «Renderizar con Claude» button. Stops if it already exists as is."""
+    name = combination_name(name)
     reloop.ensure_running()
     E = reloop.request("GET", f"/api/scale/{tid}")
     existing = combinations(E, tid)
@@ -636,8 +643,10 @@ def _file_stem(t):
 
 
 def _chat(link="", name=""):
-    """The Claude chat doing the job (Reloop shows it as «Ir al chat»): {link, nombre} or None."""
-    link, name = (link or "").strip(), " ".join((name or "").split())[:80]
+    """The Claude chat doing the job (Reloop shows it as «Ir al chat»): {link, nombre} or None. A text over
+    its limit stops the command."""
+    link = checked(trim(link or ""), 300, "El link del chat")
+    name = checked(one_line(name or ""), 80, "El nombre del chat")
     return {**({"link": link} if link else {}), **({"nombre": name} if name else {})} or None
 
 

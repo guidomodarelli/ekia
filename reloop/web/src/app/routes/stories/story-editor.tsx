@@ -10,9 +10,9 @@ import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { ChoiceMenu } from "../../../ui/choice-menu.tsx";
 import { AutoGrowTextarea } from "../../../ui/fields.tsx";
-import { Notice } from "../../../ui/notice.tsx";
 import { SegmentedControl } from "../../../ui/tabs.tsx";
 import { notify } from "../../../ui/toaster.tsx";
+import { UnsavedNotice } from "../../components/unsaved-notice.tsx";
 import { MAX_STORY_FRAMES, STORY_PURPOSES, STORY_STATUSES } from "../../../server/storage/stories-limits.ts";
 import { useApi } from "../../api/api-context.tsx";
 import {
@@ -271,18 +271,7 @@ export function StoryEditor({
         {frames.length} {frames.length === 1 ? "pantalla" : "pantallas"}
       </p>
 
-      {editor.unsaved ? (
-        <Notice
-          tone="warning"
-          title="Esto todavía no se guardó. Lo que escribiste sigue acá."
-          className="mt-3"
-          action={
-            <Button variant="outline" size="xs" onClick={() => editor.retry()}>
-              Guardar de nuevo
-            </Button>
-          }
-        />
-      ) : null}
+      {editor.unsaved ? <UnsavedNotice className="mt-3" onRetry={() => editor.retry()} /> : null}
 
       <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
         <SegmentedControl

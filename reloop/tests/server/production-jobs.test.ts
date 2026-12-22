@@ -128,6 +128,11 @@ describe("durable jobs", () => {
     const [, taken] = await claim(url, "codex");
     const [, pending] = await report(taken.lease, "question", "¿Qué te dijo?", [], url);
     expect(pending.state, `${replyError}`).toBe("waiting");
+    const [longStatus, longAnswer] = await command(Number(pending.revision), "reply", url, "r".repeat(2001));
+    expect(
+      [longStatus, longAnswer["error"]],
+      "ERROR: El rechazo de una respuesta larga no dice cuánto sobra. POR QUÉ: La persona tiene que saber qué acortar. CÓMO: Revisá checkedText en production/workspace.ts.",
+    ).toEqual([400, "El texto tiene 2001 caracteres y se admiten hasta 2000: acortá el texto"]);
     expect(
       (await command(Number(pending.revision), "reply", url, "Que no entendía."))[1],
       `${replyError}`,

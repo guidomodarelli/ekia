@@ -1088,7 +1088,12 @@ describe("the stories page", () => {
       expect(store.get(IDEA_ID)!.frames[0]!.text).toBe("Hoy arrancamos temprano");
 
       failPatch = null;
-      await user.click(screen.getByRole("button", { name: "Guardar de nuevo" }));
+      const retry = screen.getByRole("button", { name: "Guardar de nuevo" });
+      expect(
+        retry.querySelector("svg"),
+        "ERROR: «Guardar de nuevo» no lleva ícono. POR QUÉ: los botones de Reloop se reconocen por su ícono y su texto. CÓMO: revisá unsaved-notice.tsx.",
+      ).not.toBeNull();
+      await user.click(retry);
       await waitFor(() => expect(store.get(IDEA_ID)!.frames[0]!.text).toBe("Lo que escribí con Reloop caído"));
       await waitFor(() => expect(screen.queryByText(/Esto todavía no se guardó/)).toBeNull());
     });

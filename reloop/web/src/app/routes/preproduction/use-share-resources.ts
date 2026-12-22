@@ -84,6 +84,8 @@ export function useShareResources(
   const latest = useRef({
     resources: initial,
     savedTexts: JSON.stringify([initial.mensaje, initial.pregunta]),
+    /** The last save of the texts failed: going back to what is saved is sent too, so its notice goes. */
+    textsFailed: false,
     /** The files the script has saved: what the list goes back to when a save of it fails. */
     savedFiles: initial.archivos as readonly ResourceFile[],
     /** Saves of the list that are on their way (or queued): a failed one only undoes the screen when it is the last. */
@@ -100,11 +102,12 @@ export function useShareResources(
     clearTimeout(latest.current.timer);
     const { mensaje, pregunta } = latest.current.resources;
     const key = JSON.stringify([mensaje, pregunta]);
-    if (key === latest.current.savedTexts) return;
+    if (key === latest.current.savedTexts && !latest.current.textsFailed) return;
     const before = latest.current.savedTexts;
     latest.current.savedTexts = key;
     // a save that fails leaves the texts unsaved: leaving the box again (or the next change) sends them again
     void save({ recursos: { mensaje, pregunta } }, (saved) => {
+      latest.current.textsFailed = !saved;
       if (!saved && latest.current.savedTexts === key) latest.current.savedTexts = before;
     });
   }

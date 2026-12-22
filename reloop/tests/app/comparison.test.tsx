@@ -1,5 +1,6 @@
 /** Desktop and Lite use their real route, dialog, query cache and API client against a local HTTP fixture. */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
@@ -405,6 +406,30 @@ it("restores the range, choices and reason when the comparison is closed and reo
     ],
     "ERROR: Se perdió lo escrito. POR QUÉ: se cerró el panel antes de guardar. CÓMO: mantené un borrador por par en CompareButton.",
   ).toStrictEqual([saved.reason, "2.75", "true"]);
+});
+
+it("keeps a reason that is too long, says why and lets the person shorten it", async () => {
+  const refusal = "El motivo tiene 620 caracteres y se admiten hasta 500: acortá el texto";
+  await showReview(`/v/${first}?compare=${second}`, { [`PUT ${path}`]: { status: 400, body: { error: refusal } } });
+  const panel = await chooseMix();
+  const reason = panel.getByRole<HTMLTextAreaElement>("textbox", { name: "Motivo" });
+  const user = userEvent.setup();
+  await user.clear(reason);
+  await user.paste("r".repeat(620));
+  expect(
+    reason.value.length,
+    "ERROR: Se cortó el motivo pegado. POR QUÉ: se pierde sin avisar. CÓMO: sacá el maxLength de decision-editor.tsx.",
+  ).toBe(620);
+  fireEvent.click(panel.getByRole("button", { name: "Guardar decisión" }));
+  expect((await panel.findByRole("alert")).textContent).toContain(refusal);
+  expect([reason.value.length, reason.disabled]).toStrictEqual([620, false]);
+  await user.clear(reason);
+  await user.paste(saved.reason);
+  expect(panel.queryByRole("alert")).toBeNull();
+  server.routes[`PUT ${path}`] = { status: 200, body: reviewed };
+  fireEvent.click(panel.getByRole("button", { name: "Guardar decisión" }));
+  await panel.findByRole("link", { name: "Pedir versión integrada" });
+  expect(saves()[1]?.json).toMatchObject({ reason: saved.reason });
 });
 
 it("rechecks a concurrent review and asks the reviewer to save their draft on top of it", async () => {

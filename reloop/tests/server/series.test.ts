@@ -135,17 +135,49 @@ describe("series", () => {
     ]);
   });
 
-  it("cleans the texts: one line, trimmed, and cut at their limits", async () => {
+  it("cleans the texts: one line, trimmed, and the description keeps its lines", async () => {
     const created = await createSeries(reloop, {
-      title: `  Con   espacios\n y saltos ${"x".repeat(300)}`,
+      title: `  Con   espacios\n y saltos ${"x".repeat(130)}`,
       description: "  Para  el equipo\n\nde ventas  ",
-      episodes: [{ topic: `  Un tema\n largo ${"y".repeat(500)}  ` }],
+      episodes: [{ topic: `  Un tema\n largo ${"y".repeat(280)}  ` }],
     });
-    expect(created.title).toMatch(/^Con espacios y saltos x+$/);
-    expect(created.title.length).toBe(160);
+    expect(created.title).toBe(`Con espacios y saltos ${"x".repeat(130)}`);
     expect(created.description).toBe("Para el equipo\n\nde ventas");
-    expect(created.episodes[0]!.topic).toMatch(/^Un tema largo y+$/);
-    expect(created.episodes[0]!.topic.length).toBe(300);
+    expect(created.episodes[0]!.topic).toBe(`Un tema largo ${"y".repeat(280)}`);
+  });
+
+  describe("a text over its limit is refused, never cut", () => {
+    it.each<[string, Record<string, unknown>, string]>([
+      [
+        "title",
+        { title: "x".repeat(180), episodes: [{ topic: "a" }] },
+        "El título tiene 180 caracteres y se admiten hasta 160: acortá el texto",
+      ],
+      [
+        "description",
+        { title: "Mal", description: "d".repeat(2001), episodes: [{ topic: "a" }] },
+        "La descripción tiene 2001 caracteres y se admiten hasta 2000: acortá el texto",
+      ],
+      [
+        "topic",
+        { title: "Mal", episodes: [{ topic: "a" }, { topic: "t".repeat(301) }] },
+        "El episodio 2: el tema tiene 301 caracteres y se admiten hasta 300: acortá el texto",
+      ],
+    ])("%s: says which, how long it is and how much goes, and saves nothing", async (_, body, message) => {
+      const before = await reloop.json("GET", "/api/series");
+      expect(
+        await refusal("POST", "/api/series", body),
+        "ERROR: el servidor no rechazó un texto largo de una serie. POR QUÉ: cortarlo en silencio le hace perder texto a la persona. CÓMO: withinLimit (storage/document-text.ts) en storage/series.ts.",
+      ).toBe(message);
+      expect(await reloop.json("GET", "/api/series")).toEqual(before);
+
+      const created = await createSeries(reloop);
+      expect(await refusal("PUT", `/api/series/${created.id}`, body)).toBe(message);
+      expect(await refusal("PATCH", `/api/series/${created.id}`, { ...body, baseUpdatedAt: created.updatedAt })).toBe(
+        message,
+      );
+      expect(await reloop.json("GET", `/api/series/${created.id}`)).toEqual([200, created]);
+    });
   });
 
   describe("what Claude sends is checked, and a wrong value says which goes", () => {

@@ -156,8 +156,6 @@ export interface DraftItem {
   nota?: string;
 }
 
-/** The longest note or new scene request the server keeps. */
-export const NOTE_LIMIT = 400;
 /** The longest a new scene lasts. */
 export const NEW_SCENE_MAX_SECONDS = 10;
 
@@ -188,13 +186,13 @@ export function normalizeItem(raw: unknown, boardId: string): DraftItem | null {
   if (typeof raw === "string") return raw ? { id: raw } : null;
   if (!raw || typeof raw !== "object") return null;
   const value = raw as Record<string, unknown>;
-  const note = value["nota"] ? { nota: String(value["nota"]).slice(0, NOTE_LIMIT) } : {};
+  const note = value["nota"] ? { nota: String(value["nota"]) } : {};
   if (value["nuevo"]) {
     const seconds = Math.round((Number(value["d"]) || 0) * 10) / 10;
     return {
       nuevo: true,
       d: Math.max(0, Math.min(NEW_SCENE_MAX_SECONDS, seconds)),
-      texto: String(value["texto"] ?? "").slice(0, NOTE_LIMIT),
+      texto: String(value["texto"] ?? ""),
       musica: !!value["musica"],
       sfx: !!value["sfx"],
       ...note,

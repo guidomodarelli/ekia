@@ -27,7 +27,7 @@ import {
   type RenderJob,
   type VideoStyle,
 } from "../../api/queries/scale.ts";
-import { messageForPerson } from "../../components/api-error-notice.tsx";
+import { messageForPerson, reasonForPerson } from "../../components/api-error-notice.tsx";
 import { useAttentiveResponse } from "../../components/claude-attentive-dock.tsx";
 import { useProjectDialogs } from "../../components/project-dialogs.tsx";
 import { useConfirm } from "../../../ui/confirm-dialog.tsx";
@@ -83,6 +83,8 @@ const MIN_SENDING_MS = 750;
 const MIN_BATCH_SENDING_MS = 950;
 /** How long «Mandado a Claude» stays under the builder. */
 const NOTICE_MS = 60e3;
+/** The name a request takes from its video is cut to what the queue admits: the whole one stays on the board. */
+const JOB_NAME_LENGTH = 120;
 /** A board id as the address and the API accept it. */
 const BOARD_ID_PATTERN = /^[a-z0-9-]{2,40}$/;
 
@@ -227,12 +229,15 @@ export function useScaleController(deps: ScaleControllerDeps) {
   const draftOf = (sourceId: string): DraftItem[] => drafts[draftKey(sourceId)] ?? [];
   /** The draft as it is right now (in a handler, after an earlier change of the same tap). */
   const currentDraftOf = (sourceId: string): DraftItem[] => latestDrafts.current[draftKey(sourceId)] ?? [];
+  const [builderErrors, setBuilderErrors] = useState<Record<string, string>>({});
   const setDraft = (sourceId: string, items: DraftItem[]) => {
     if (!projectId) return;
     const key = `${projectId}/${sourceId}`;
     latestDrafts.current = { ...latestDrafts.current, [key]: items };
     setDrafts((all) => ({ ...all, [key]: items }));
     writeDraft(projectId, sourceId, items);
+    // what Reloop refused was the variant as it was
+    setBuilderErrors((all) => (all[sourceId] ? { ...all, [sourceId]: "" } : all));
     wantBoards(items.map((item) => item.de));
   };
   const [draftStyles, setDraftStyles] = useState<Record<string, string>>({});
@@ -270,7 +275,6 @@ export function useScaleController(deps: ScaleControllerDeps) {
     writeStored(which === "sheet" ? STORAGE_KEYS.pinSheet : STORAGE_KEYS.pinBuilder, next[which] ? "1" : "0");
   };
   const [sending, setSending] = useState<string | null>(null);
-  const [builderErrors, setBuilderErrors] = useState<Record<string, string>>({});
   const [notices, setNotices] = useState<Record<string, BuilderNotice>>({});
   const [hiddenJob, setHiddenJob] = useState<string | null>(null);
   const [highlighted, setHighlighted] = useState<string | null>(null);
@@ -300,40 +304,46 @@ export function useScaleController(deps: ScaleControllerDeps) {
     deps.setAddress(id);
   }
 
-  async function updateProject(id: string, changes: ProjectChangeSent, okText?: string) {
-    try {
-      const answer: ProjectUpdateAnswer = await api.call(
-        api.rpc.api.scale[":board"].$patch({ param: { board: id }, json: changes }),
-      );
-      const saved = answer.tablero;
-      queryClient.setQueryData<ProjectSummary[]>(SCALE_KEYS.projects, (list) =>
-        (list ?? []).map((project) =>
-          project.id === id
-            ? {
-                ...project,
-                nombre: saved.nombre,
-                grupo: saved.grupo ?? null,
-                oculto: !!saved.oculto,
-                modo: saved.modo ?? null,
-                estilo: saved.estilo ?? null,
-                pedido: saved.pedido ? (saved.pedido.estado ?? null) : (project.pedido ?? null),
-              }
-            : project,
-        ),
-      );
-      queryClient.setQueryData<Board>(SCALE_KEYS.board(id), (current) =>
-        current
+  /** Saves a project's changes and puts the answer in the caches. It throws what Reloop said. */
+  async function saveProject(id: string, changes: ProjectChangeSent): Promise<ProjectUpdateAnswer> {
+    const answer: ProjectUpdateAnswer = await api.call(
+      api.rpc.api.scale[":board"].$patch({ param: { board: id }, json: changes }),
+    );
+    const saved = answer.tablero;
+    queryClient.setQueryData<ProjectSummary[]>(SCALE_KEYS.projects, (list) =>
+      (list ?? []).map((project) =>
+        project.id === id
           ? {
-              ...current,
+              ...project,
               nombre: saved.nombre,
               grupo: saved.grupo ?? null,
               oculto: !!saved.oculto,
               modo: saved.modo ?? null,
               estilo: saved.estilo ?? null,
-              ...(saved.pedido ? { pedido: saved.pedido } : {}),
+              pedido: saved.pedido ? (saved.pedido.estado ?? null) : (project.pedido ?? null),
             }
-          : current,
-      );
+          : project,
+      ),
+    );
+    queryClient.setQueryData<Board>(SCALE_KEYS.board(id), (current) =>
+      current
+        ? {
+            ...current,
+            nombre: saved.nombre,
+            grupo: saved.grupo ?? null,
+            oculto: !!saved.oculto,
+            modo: saved.modo ?? null,
+            estilo: saved.estilo ?? null,
+            ...(saved.pedido ? { pedido: saved.pedido } : {}),
+          }
+        : current,
+    );
+    return answer;
+  }
+
+  async function updateProject(id: string, changes: ProjectChangeSent, okText?: string) {
+    try {
+      const answer = await saveProject(id, changes);
       if (okText) notify.info(okText);
       return answer;
     } catch (updateError) {
@@ -349,14 +359,24 @@ export function useScaleController(deps: ScaleControllerDeps) {
   }
 
   async function renameProject(project: ProjectSummary) {
-    const name = await deps.askName({
+    await deps.askName({
       title: "Nombre del proyecto",
       confirmLabel: "Guardar",
       value: project.nombre,
-      check: (candidate) => (candidate ? null : "Poné un nombre para el proyecto"),
+      // the dialog stays open with the name if Reloop refuses it
+      check: async (candidate) => {
+        if (!candidate) return "Poné un nombre para el proyecto";
+        if (candidate === project.nombre) return null;
+        try {
+          await saveProject(project.id, { nombre: candidate });
+        } catch (renameError) {
+          console.error(`scale:renameProject no se pudo cambiar el nombre del proyecto ${project.id}`, renameError);
+          return reasonForPerson(renameError);
+        }
+        notify.info("Listo, le cambiaste el nombre");
+        return null;
+      },
     });
-    if (name && name !== project.nombre)
-      await updateProject(project.id, { nombre: name }, "Listo, le cambiaste el nombre");
   }
 
   async function deleteProject(project: ProjectSummary) {
@@ -556,7 +576,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
         lote: plan.ready.map((video) => ({
           codigo: video.code,
           piezas: pieceIdsOf(current.board, video),
-          nombre: video.nombre || video.code,
+          nombre: (video.nombre || video.code).slice(0, JOB_NAME_LENGTH),
         })),
       });
     } catch (renderError) {
@@ -636,7 +656,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
         fuente: source.id,
         piezas: items.map((item) => itemKey(item, current.board.id)),
         ...(needsManualWork(items, current.board.id) ? { pasos: items } : {}),
-        nombre: name.slice(0, 120),
+        nombre: name.slice(0, JOB_NAME_LENGTH),
         estilo: style,
       });
       putJobs([answer.trabajo]);
@@ -678,7 +698,9 @@ export function useScaleController(deps: ScaleControllerDeps) {
       const answer = await renderBatch(api, current.board.id, {
         fuente: sourceId,
         estilo: style,
-        lote: batch.slice(0, 30).map((entry) => ({ ...entry, nombre: `${entry.nombre} · ${suffix}`.slice(0, 120) })),
+        lote: batch
+          .slice(0, 30)
+          .map((entry) => ({ ...entry, nombre: `${entry.nombre} · ${suffix}`.slice(0, JOB_NAME_LENGTH) })),
       });
       putJobs(answer.trabajos ?? []);
       const skipped = answer.omitidos ?? [];

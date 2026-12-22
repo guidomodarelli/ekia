@@ -29,9 +29,10 @@ import { ApiError } from "../../api/api-client.ts";
 import { useApi } from "../../api/api-context.tsx";
 import type { Script, ScriptEdit, ScriptStatus, ScriptVariant } from "../../api/queries/scripts.ts";
 import { storiesOfScriptQuery } from "../../api/queries/stories.ts";
-import { messageForPerson } from "../../components/api-error-notice.tsx";
+import { reasonForPerson } from "../../components/api-error-notice.tsx";
 import { useProjectDialogs } from "../../components/project-dialogs.tsx";
 import { copyText } from "../../lib/share.ts";
+import { useLeaveGuard } from "../../lib/use-leave-guard.ts";
 import type { CameraLine } from "./camera/camera-steps.ts";
 import { CameraViewer } from "./camera/camera-viewer.tsx";
 import { AUTOSAVE_DELAY_MS, FREE_DURATION, MAX_EXTRA_HOOKS } from "./preproduction-constants.ts";
@@ -96,6 +97,8 @@ export interface ScriptEditorEvents {
    * of them is open: a new version would close it).
    */
   onReadingChange: (open: boolean) => void;
+  /** Whether something on screen was not taken by Reloop (the page does not refresh the script over it). */
+  onUnsavedChange: (unsaved: boolean) => void;
   /** «Borrar guion». */
   onDelete: () => void;
   /** The selected tab or the visibility of the extra hooks or closings changed. */
@@ -116,6 +119,15 @@ interface Closings {
   others: string[];
   key: number;
 }
+
+/** The fields an edit saves; the texts and the files of «Recursos para compartir» save on their own. */
+const savedFieldsOf = (edit: ScriptEdit): string[] => [
+  ...Object.keys(edit).filter((field) => field !== "recursos"),
+  ...Object.keys(edit.recursos ?? {}).map((field) => `recursos.${field}`),
+];
+
+/** What goes back by itself to what is saved when its save fails: nothing of it stays on screen without saving. */
+const ROLLED_BACK_FIELDS: readonly string[] = ["estado", "recursos.archivos"];
 
 const DECISION_KEYS = ["intencion", "forma", "pedido"] as const;
 
@@ -157,6 +169,7 @@ export function ScriptEditor({
   askClaude,
   onUseIdea,
   onReadingChange,
+  onUnsavedChange,
   onDelete,
   unfolded,
   onUnfold,
@@ -174,6 +187,22 @@ export function ScriptEditor({
   /** How many saves of each decision were asked for and have not answered yet: a newer choice still in flight wins over any answer. */
   const pendingDecisions = useRef({ intencion: 0, forma: 0, pedido: 0 });
   const saving = useRef({ editado: script.editado, estado: script.estado, queue: Promise.resolve(), failures: 0 });
+  /** The fields whose last save Reloop did not take, with the notice that says why: what is on screen is all there is. */
+  const refusedFields = useRef(new Map<string, string | number>());
+  /** Takes off the notice of these fields (unless it is also about another one that is still not saved). */
+  function settleFields(fields: readonly string[]): void {
+    const refused = refusedFields.current;
+    for (const field of fields) {
+      const noticeId = refused.get(field);
+      refused.delete(field);
+      if (noticeId !== undefined && ![...refused.values()].includes(noticeId)) notify.dismiss(noticeId);
+    }
+    onUnsavedChange(refused.size > 0);
+  }
+  useLeaveGuard({
+    settled: () => saving.current.queue,
+    hasUnsavedWork: () => refusedFields.current.size > 0,
+  });
   const [relatedOpen, setRelatedOpen] = useState(false);
   const [failuresBeforeRecording, setFailuresBeforeRecording] = useState<number | null>(null);
   const [status, setStatus] = useState<ScriptStatus>(script.estado ?? "por grabar");
@@ -272,8 +301,9 @@ export function ScriptEditor({
         // only what has no newer edit still pending takes the server's value; the rest is already on its way
         const answered = decisionsOf(saved);
         const ownKeys = decisionKeysOf(edit);
+        settleFields(savedFieldsOf(edit));
         const hasNewerEdit = (key: (typeof DECISION_KEYS)[number]) =>
-          pendingDecisions.current[key] - (ownKeys.includes(key) ? 1 : 0) > 0;
+          refusedFields.current.has(key) || pendingDecisions.current[key] - (ownKeys.includes(key) ? 1 : 0) > 0;
         setDecisions((current) => ({
           intencion: hasNewerEdit("intencion") ? current.intencion : answered.intencion,
           forma: hasNewerEdit("forma") ? current.forma : answered.forma,
@@ -284,7 +314,11 @@ export function ScriptEditor({
       } catch (saveError) {
         state.failures += 1;
         report?.(false);
+        const fields = savedFieldsOf(edit);
+        settleFields(fields);
         if (saveError instanceof ApiError && saveError.status === 409) {
+          // the version of now replaces everything on screen
+          settleFields([...refusedFields.current.keys()]);
           notify.info(
             "Mientras editabas, el guion cambió (lo guardó Claude u otra pestaña). Te muestro la versión de ahora: volvé a hacer tu cambio.",
             CONFLICT_TOAST_MS,
@@ -292,7 +326,11 @@ export function ScriptEditor({
           await onConflict();
         } else {
           console.error(`preproduction:save no se pudo guardar el guion ${script.id}`, saveError);
-          notify.error(`No se pudo guardar: ${messageForPerson(saveError)}`);
+          const keptFields = fields.filter((field) => !ROLLED_BACK_FIELDS.includes(field));
+          const kept = keptFields.length ? " Lo que escribiste sigue acá sin guardar." : "";
+          const noticeId = notify.error(`No se pudo guardar: ${reasonForPerson(saveError)}.${kept}`);
+          for (const field of keptFields) refusedFields.current.set(field, noticeId);
+          onUnsavedChange(refusedFields.current.size > 0);
         }
       }
       for (const key of decisionKeysOf(edit)) pendingDecisions.current[key] -= 1;

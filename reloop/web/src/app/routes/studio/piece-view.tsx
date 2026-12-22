@@ -262,6 +262,11 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
   async function saveComment(): Promise<void> {
     const text = commentText.trim();
     const draw = marks.shapes;
+    if (marks.textField) {
+      // a text over its limit is still in its field: the comment would go without it
+      notify.info("Terminá el texto que estás escribiendo sobre la placa: Enter lo deja y Escape lo borra.");
+      return;
+    }
     if (!text && !draw.length) {
       commentBoxRef.current?.focus();
       notify.info("Escribí qué cambiarías o marcá la placa.");

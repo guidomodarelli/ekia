@@ -10,8 +10,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useRef } from "react";
 import { Button } from "../../../ui/button.tsx";
-import { Notice } from "../../../ui/notice.tsx";
 import { StatusBadge } from "../../../ui/status.tsx";
+import { UnsavedNotice } from "../../components/unsaved-notice.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { storyQuery, type Feedback, type Story, type StoryChanges } from "../../api/queries/stories.ts";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
@@ -149,15 +149,7 @@ function StoryBody({ story }: { story: Story }) {
       </div>
       {editor.unsaved ? (
         <div className="px-4 pb-3">
-          <Notice
-            tone="warning"
-            title="Esto todavía no se guardó. Lo que escribiste sigue acá."
-            action={
-              <Button variant="outline" size="sm" onClick={() => editor.retry()}>
-                Guardar de nuevo
-              </Button>
-            }
-          />
+          <UnsavedNotice onRetry={() => editor.retry()} />
         </div>
       ) : null}
       <ol aria-label={`Pantallas de «${story.title}»`} className="m-0 mx-4 list-none border-t border-border p-0">

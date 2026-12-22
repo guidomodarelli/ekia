@@ -11,6 +11,16 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
+import { ApiFailure } from "../../web/src/server/http.ts";
+import { recordingPlanOf } from "../../web/src/server/storage/recording-plan.ts";
+import { resourcesOf } from "../../web/src/server/storage/script-resources.ts";
+import { MAX_KEYWORD_LENGTH, MAX_WHAT_IS_SENT_LENGTH, requestOf } from "../../web/src/server/storage/preproduction.ts";
+import {
+  MAX_FOLLOW_UP_QUESTION_LENGTH,
+  MAX_RECORDING_ITEM_LENGTH,
+  MAX_RECORDING_REASON_LENGTH,
+  MAX_SHARE_MESSAGE_LENGTH,
+} from "../../web/src/server/storage/recording-limits.ts";
 import { notify } from "../../web/src/ui/toaster.tsx";
 import { startFakeReloop, type FakeAnswer, type FakeReloop, type FakeRequest, type FakeRoutes } from "./fake-reloop.ts";
 
@@ -65,18 +75,29 @@ function baseRoutes(): FakeRoutes {
     "GET /api/preproduction": { status: 200, body: { guiones: [], ritmo: { valor: 2 }, ritmoPorDefecto: 2.7 } },
     [`GET /api/preproduction/scripts/${SCRIPT_ID}`]: () => ({ status: 200, body: served }),
     [`POST /api/preproduction/scripts/${SCRIPT_ID}`]: (request) => {
-      served = { ...served, ...(request.json as object), editado: Number((served as { editado: number }).editado) + 1 };
+      const change = request.json as Record<string, unknown>;
+      try {
+        // Reloop's own check of the texts
+        recordingPlanOf(change.para_grabar, undefined);
+        resourcesOf(change.recursos, undefined);
+        requestOf(change.pedido, undefined);
+      } catch (caught) {
+        if (!(caught instanceof ApiFailure)) throw caught;
+        return { status: caught.status, body: caught.body };
+      }
+      served = { ...served, ...change, editado: Number((served as { editado: number }).editado) + 1 };
       return { status: 200, body: served };
     },
   };
 }
 
-function openScript(script: object): void {
+function openScript(script: object) {
   served = script;
   const router = createAppRouter({
     history: createMemoryHistory({ initialEntries: [`/preproduction#/g/${SCRIPT_ID}`] }),
   });
   render(<ReloopApp router={router} api={createApiClient({ baseUrl: reloop.baseUrl })} />);
+  return router;
 }
 
 /** Selects the tab with the recording plan or the resources. */
@@ -150,6 +171,21 @@ async function removeFileOf(user: ReturnType<typeof userEvent.setup>, name: stri
   await user.click(await screen.findByRole("button", { name: `Quitar ${name}` }));
   await user.click(await screen.findByRole("button", { name: "Quitar" }));
 }
+
+const boxNamed = (name: string) => screen.getByRole<HTMLTextAreaElement>("textbox", { name });
+async function openTab(name: string): Promise<void> {
+  const label = new RegExp(`^${name}`);
+  fireEvent.mouseDown(await screen.findByRole("tab", { name: label }), { button: 0 });
+  await screen.findByRole("tab", { name: label, selected: true });
+}
+async function pasteInto(user: ReturnType<typeof userEvent.setup>, name: string, text: string): Promise<void> {
+  await user.clear(boxNamed(name));
+  await user.click(boxNamed(name));
+  await user.paste(text);
+  await user.tab();
+}
+const refusalOnScreen = (reason: string) =>
+  screen.findByText((shown) => shown.startsWith(`No se pudo guardar: ${reason}`));
 
 describe("«Para grabar» y «Recursos para compartir»", () => {
   beforeAll(async () => {
@@ -288,6 +324,38 @@ describe("«Para grabar» y «Recursos para compartir»", () => {
         ).toBeNull(),
       );
       expect(screen.getByText("Falta hacer el recurso antes de publicar")).toBeTruthy();
+    });
+
+    it.each([
+      [
+        "a file that could not be removed",
+        async (user: ReturnType<typeof userWithClipboard>) => {
+          await openPanel("Para compartir");
+          failNextSaves(1);
+          await removeFileOf(user, "guia.pdf");
+        },
+      ],
+      [
+        "«Ya lo grabé»",
+        async (user: ReturnType<typeof userWithClipboard>) => {
+          const recorded = await screen.findByRole("button", { name: /Ya lo grabé/ });
+          failNextSaves(1);
+          await user.click(recorded);
+        },
+      ],
+    ])("%s that fails leaves nothing unsaved: leaving does not ask", async (_name, change) => {
+      const user = userWithClipboard();
+      const router = openScript(SHARING_SCRIPT);
+      await change(user);
+      const notice = await screen.findByText(/No se pudo guardar/);
+      expect(notice.textContent).not.toContain("sigue acá sin guardar");
+      void router.navigate({ to: "/ideas" });
+      await waitFor(() =>
+        expect(
+          router.state.location.pathname,
+          "ERROR: la página pregunta por un cambio que ya deshizo. POR QUÉ: no hay nada sin guardar, y mientras tanto tampoco muestra lo nuevo de Reloop. CÓMO: script-editor.tsx no anota en refusedFields los campos que vuelven solos a lo guardado.",
+        ).toBe("/ideas"),
+      );
     });
 
     it("a file that could not be removed comes back to the list", async () => {
@@ -429,6 +497,112 @@ describe("«Para grabar» y «Recursos para compartir»", () => {
           "ERROR: un guardado que falló quedó marcado como guardado. POR QUÉ: la persona ve el aviso pero al salir del campo de nuevo no se reintenta y lo escrito se pierde. CÓMO: use-recording-plan.ts y use-share-resources.ts desmarcan lo que falló (report de save en script-editor.tsx).",
         ).toMatchObject({ para_grabar: { gancho: 2 } }),
       );
+    });
+  });
+
+  describe("a pasted text over its limit", () => {
+    const FULL_SCRIPT = { ...SHARING_SCRIPT, para_grabar: PLANNED_SCRIPT.para_grabar };
+    type Saved = {
+      para_grabar: Record<string, unknown>;
+      recursos: Record<string, unknown>;
+      pedido: Record<string, string>;
+    };
+
+    it.each<[string, string, number, string, (saved: Saved) => unknown]>([
+      [
+        "Para grabar",
+        "Por qué ese gancho",
+        MAX_RECORDING_REASON_LENGTH,
+        "Para grabar, el porqué del gancho",
+        (saved) => saved.para_grabar.porque,
+      ],
+      [
+        "Para grabar",
+        "cosa para preparar 1",
+        MAX_RECORDING_ITEM_LENGTH,
+        "Para grabar, la cosa para preparar 1",
+        (saved) => (saved.para_grabar.preparar as string[])[0],
+      ],
+      [
+        "Para compartir",
+        "Mensaje para mandar con los archivos",
+        MAX_SHARE_MESSAGE_LENGTH,
+        "El mensaje para mandar con los archivos",
+        (saved) => saved.recursos.mensaje,
+      ],
+      [
+        "Para compartir",
+        "Pregunta que sigue cuando contestan",
+        MAX_FOLLOW_UP_QUESTION_LENGTH,
+        "La pregunta que sigue",
+        (saved) => saved.recursos.pregunta,
+      ],
+      ["Idea y pedido", "Palabra clave", MAX_KEYWORD_LENGTH, "La palabra clave", (saved) => saved.pedido.palabra],
+      ["Idea y pedido", "Qué reciben", MAX_WHAT_IS_SENT_LENGTH, "Lo que reciben", (saved) => saved.pedido.que],
+    ])(
+      "%s, «%s»: stays whole and says why; shortened, it saves and the notice goes",
+      async (tab, name, max, where, stored) => {
+        const user = userEvent.setup();
+        openScript(FULL_SCRIPT);
+        await openTab(tab);
+        const before = stored(served as Saved);
+        const long = "x".repeat(max + 5);
+        await pasteInto(user, name, long);
+
+        expect(
+          boxNamed(name).value,
+          `ERROR: «${name}» cortó lo pegado. POR QUÉ: la persona pierde texto sin enterarse. CÓMO: ninguna caja de web/src/app/routes/preproduction lleva maxLength; el servidor lo rechaza y dice por qué.`,
+        ).toBe(long);
+        expect(await refusalOnScreen(`${where} tiene ${max + 5} caracteres y se admiten hasta ${max}`)).toBeTruthy();
+        expect(boxNamed(name).value).toBe(long);
+        expect(stored(served as Saved)).toBe(before);
+
+        // it is kept when the person looks at another tab and comes back
+        await openTab("Guion");
+        await openTab(tab);
+        expect(boxNamed(name).value).toBe(long);
+
+        await pasteInto(user, name, "Más corto");
+        await waitFor(() => expect(stored(served as Saved)).toBe("Más corto"));
+        await waitFor(() => expect(screen.queryByText(/No se pudo guardar/)).toBeNull());
+      },
+    );
+
+    it("going back to what was saved takes the notice away", async () => {
+      const user = userEvent.setup();
+      openScript(FULL_SCRIPT);
+      await openTab("Para grabar");
+      await pasteInto(user, "Por qué ese gancho", "x".repeat(MAX_RECORDING_REASON_LENGTH + 1));
+      await refusalOnScreen("Para grabar, el porqué");
+      await pasteInto(user, "Por qué ese gancho", "Es el más directo.");
+      await waitFor(() => expect(screen.queryByText(/No se pudo guardar/)).toBeNull());
+    });
+
+    it("another field that saves neither takes the notice nor the text away, and leaving asks first", async () => {
+      const user = userEvent.setup();
+      const router = openScript(FULL_SCRIPT);
+      await openTab("Idea y pedido");
+      const long = "P".repeat(MAX_KEYWORD_LENGTH + 5);
+      await pasteInto(user, "Palabra clave", long);
+      await refusalOnScreen("La palabra clave tiene 35 caracteres");
+
+      await openTab("Para grabar");
+      await pasteInto(user, "Por qué ese gancho", "Otro motivo");
+      await waitFor(() => expect((served as Saved).para_grabar.porque).toBe("Otro motivo"));
+      await waitFor(() => expect(screen.getAllByText(/La palabra clave tiene 35 caracteres/)).toHaveLength(1));
+      await openTab("Idea y pedido");
+      expect(boxNamed("Palabra clave").value).toBe(long);
+
+      // Claude saved another version meanwhile: it does not take away what is not saved
+      served = { ...served, titulo: "La reescribió Claude", editado: 900 };
+      act(() => void window.dispatchEvent(new Event("focus")));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(boxNamed("Palabra clave").value).toBe(long);
+
+      act(() => void router.navigate({ to: "/" }));
+      await user.click(await screen.findByRole("button", { name: "Seguir editando" }));
+      expect(router.state.location.pathname).toBe("/preproduction");
+      expect(boxNamed("Palabra clave").value).toBe(long);
     });
   });
 

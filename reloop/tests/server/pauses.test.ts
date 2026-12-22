@@ -154,6 +154,36 @@ describe("pauses", () => {
     expect(body.error).toContain("keep");
   });
 
+  it("refuses a note or an author over its limit, from the page, a file or an upload, and keeps what it had", async () => {
+    const vid = await addVideo(reloop);
+    const [, saved] = await reloop.json<VideoPauses>("PUT", `/api/pauses/${vid}`, { json: upload() });
+    const id = "p8e9e40e389";
+    const long: Mark = { id, decision: "keep", author: "guido", at: "2026-12-01T10:00:00.000Z", needs_review: false };
+    const noteRefusal = [
+      400,
+      { error: `La nota de la pausa ${id} tiene 1001 caracteres y se admiten hasta 1000: acortá el texto` },
+    ];
+    const note = "n".repeat(1001);
+    const mark = (json: object) =>
+      reloop.json("POST", `/api/pauses/${vid}/mark`, { json: { id, decision: "keep", ...json } });
+    expect(await mark({ note })).toEqual(noteRefusal);
+    expect(await mark({ author: "a".repeat(61) })).toEqual([
+      400,
+      { error: `El nombre de quien marca la pausa ${id} tiene 61 caracteres y se admiten hasta 60: acortá el texto` },
+    ]);
+    expect(
+      await reloop.json("POST", `/api/pauses/${vid}/sync`, {
+        json: { marksFile: MARKS_FILE, marks: [{ ...long, note }] },
+      }),
+    ).toEqual(noteRefusal);
+    expect(await reloop.json("PUT", `/api/pauses/${vid}`, { json: upload([{ ...long, note }]) })).toEqual(noteRefusal);
+    expect(await reloop.json("PUT", `/api/pauses/${vid}`, { json: { ...upload(), person: "p".repeat(61) } })).toEqual([
+      400,
+      { error: "El nombre de la persona tiene 61 caracteres y se admiten hasta 60: acortá el texto" },
+    ]);
+    expect(await reloop.json("GET", `/api/pauses/${vid}`)).toEqual([200, saved]);
+  });
+
   it("merges the marks of the file on sync: the newest of each author kind wins, in both places", async () => {
     const vid = await addVideo(reloop);
     await reloop.json("PUT", `/api/pauses/${vid}`, {

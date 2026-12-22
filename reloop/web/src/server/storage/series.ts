@@ -14,7 +14,7 @@
  */
 import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
-import { listValue, nextUpdatedAt, oneLine, paragraphs, shown } from "./document-text.ts";
+import { listValue, nextUpdatedAt, oneLine, paragraphs, shown, withinLimit } from "./document-text.ts";
 import { SCRIPT_INTENTS, SCRIPT_SHAPES } from "./script-intent.ts";
 import {
   MAX_EPISODES,
@@ -124,7 +124,7 @@ function cleanEpisodes(sent: unknown, startDate: string, keepIds: boolean): Epis
     const where = `El episodio ${position}`;
     if (!isPlainObject(entry))
       fail(400, `${where} tiene que ser un objeto con «topic» (y, si querés, date, intent y shape)`);
-    const topic = oneLine(entry.topic, MAX_EPISODE_TOPIC_LENGTH);
+    const topic = withinLimit(oneLine(entry.topic), MAX_EPISODE_TOPIC_LENGTH, `${where}: el tema`);
     if (!topic) fail(400, `${where}: «topic» es obligatorio (de qué trata el episodio, en una frase)`);
     let id = newSeriesId();
     if (keepIds && entry.id !== undefined && entry.id !== null && entry.id !== "") {
@@ -154,12 +154,16 @@ function cleanEpisodes(sent: unknown, startDate: string, keepIds: boolean): Epis
   });
 }
 
-/** The title: required, one line. @throws a 400 when it is empty. */
+/** The title: required, one line. @throws a 400 when it is empty or too long. */
 function cleanTitle(sent: unknown): string {
-  const title = oneLine(sent, MAX_SERIES_TITLE_LENGTH);
+  const title = withinLimit(oneLine(sent), MAX_SERIES_TITLE_LENGTH, "El título");
   if (!title) fail(400, "«title» es obligatorio (el nombre de la serie, en pocas palabras)");
   return title;
 }
+
+/** The description: optional, with its lines. @throws a 400 when it is not text or is too long. */
+const cleanDescription = (sent: unknown): string =>
+  withinLimit(paragraphs(sent, "description"), MAX_SERIES_DESCRIPTION_LENGTH, "La descripción");
 
 /** `startDate`: absent is none. @throws a 400 when it is not a real day. */
 function cleanStartDate(sent: unknown): string {
@@ -188,7 +192,7 @@ export function newSeries(body: unknown, id: string, now: string, keepEpisodeIds
   return {
     id,
     title: cleanTitle(sent.title),
-    description: paragraphs(sent.description, MAX_SERIES_DESCRIPTION_LENGTH, "description"),
+    description: cleanDescription(sent.description),
     episodes: cleanEpisodes(sent.episodes, cleanStartDate(sent.startDate), keepEpisodeIds),
     createdAt: now,
     updatedAt: now,
@@ -218,9 +222,7 @@ export function editedSeries(existing: Series, body: unknown, now: string): Seri
   return {
     ...existing,
     ...(sent.title !== undefined ? { title: cleanTitle(sent.title) } : {}),
-    ...(sent.description !== undefined
-      ? { description: paragraphs(sent.description, MAX_SERIES_DESCRIPTION_LENGTH, "description") }
-      : {}),
+    ...(sent.description !== undefined ? { description: cleanDescription(sent.description) } : {}),
     ...(sent.episodes !== undefined ? { episodes: cleanEpisodes(sent.episodes, "", true) } : {}),
     updatedAt: nextUpdatedAt(now, existing.updatedAt),
   };

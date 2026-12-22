@@ -85,7 +85,6 @@ export function IdeaFields({
         aria-label="Título de la idea"
         placeholder="La idea, en pocas palabras"
         value={value.title}
-        maxLength={160}
         disabled={disabled}
         autoFocus={autoFocus}
         onChange={(event) => onChange({ ...value, title: event.currentTarget.value })}

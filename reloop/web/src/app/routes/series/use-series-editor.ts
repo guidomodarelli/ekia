@@ -1,7 +1,7 @@
 /**
  * The state of one series on the page while the person corrects it, with Reloop and Claude saving the same series: the
  * shared editor of a versioned document (`../../lib/use-versioned-editor.ts`) with the series' own words. A save that
- * Reloop refuses shows the saved series again (a value it does not take cannot stay on screen).
+ * Reloop refuses keeps what the person wrote on screen, says why and sends it again when it is corrected.
  */
 import type { RefObject } from "react";
 import type { Episode, Series, SeriesChanges } from "../../api/queries/series.ts";
@@ -60,6 +60,5 @@ export function useSeriesEditor({ series, send, fetchCurrent, onSeries, sectionR
     onDocument: onSeries,
     sectionRef,
     words: SERIES_WORDS,
-    onFailure: "revert",
   });
 }

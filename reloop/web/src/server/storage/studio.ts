@@ -4,9 +4,11 @@
  * are hidden `v/<id>` (they do not show in the Library). Everything is saved with a conditional put by etag (Claude and
  * two tabs at once do not overwrite each other). Each full version is saved apart in `studio/versions/<eid>/<n>.json`.
  */
+import { tooLong } from "../../comun/length-limits.ts";
 import type { Bindings } from "../env.ts";
-import { ApiFailure, isPlainObject } from "../http.ts";
-import { cleanDraw } from "../review-input.ts";
+import { ApiFailure, fail, isPlainObject } from "../http.ts";
+import { cleanDraw, personName } from "../review-input.ts";
+import { withinLimit } from "./document-text.ts";
 import type { DrawShape, Pin } from "./video-meta.ts";
 import { isVideoId } from "./video-meta.ts";
 
@@ -39,10 +41,28 @@ export const isStudioDate = (date: unknown): date is string =>
   new Date(`${date}T12:00:00Z`).toISOString().slice(0, 10) === date;
 /** "2026-11-09" → "lun". */
 export const studioWeekday = (date: string) => WEEKDAYS[(new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7]!;
-export const studioText = (value: unknown, max: number) =>
+/** A short label the engine takes from the slide's own data (`datos` has it whole): cut to its room. */
+const derivedLabel = (value: unknown, max: number) =>
   String(value ?? "")
     .trim()
     .slice(0, max);
+/**
+ * A text a person or Claude wrote, without spaces around it.
+ *
+ * @throws a 400 that names it when it is over its limit.
+ */
+const writtenText = (value: unknown, max: number, field: string): string =>
+  withinLimit(String(value ?? "").trim(), max, field);
+/** A piece's title. */
+export const pieceTitle = (value: unknown): string => writtenText(value, 200, "El título");
+/** What changed in a version. */
+export const versionChange = (value: unknown): string => writtenText(value, 200, "El cambio");
+/** The post's text. Instagram counts an emoji as one character: so does its limit. */
+export function postText(value: unknown): string {
+  const text = String(value ?? "").trim();
+  const refusal = tooLong(text, 2200, "El texto del post", [...text].length);
+  return refusal ? fail(400, refusal) : text;
+}
 const studioIso = (value: unknown) => {
   const time = Date.parse(String(value));
   return Number.isNaN(time) ? null : new Date(time).toISOString();
@@ -270,14 +290,14 @@ function cleanSlide(sent: unknown, index: number): Slide {
     throw studioFailure(`La duración de la placa ${index + 1} no es válida`);
   return {
     n: index + 1,
-    rol: studioText(sent.rol, 40),
-    resumen: studioText(sent.resumen, 300),
+    rol: derivedLabel(sent.rol, 40),
+    resumen: derivedLabel(sent.resumen, 300),
     datos: data as Record<string, unknown> | null,
     archivo: file,
     mime: sent.mime === "image/jpeg" || sent.mime === "video/mp4" ? sent.mime : file ? "image/jpeg" : null,
     dur: duration == null ? null : Math.round(duration * 100) / 100,
-    a_mano: sent.a_mano ? studioText(sent.a_mano, 60) : null,
-    fondo: sent.fondo ? studioText(sent.fondo, 300) : null,
+    a_mano: sent.a_mano ? writtenText(sent.a_mano, 60, `La placa ${index + 1}: lo que va a mano`) : null,
+    fondo: sent.fondo ? derivedLabel(sent.fondo, 300) : null,
   };
 }
 
@@ -308,10 +328,10 @@ function cleanPurpose(value: unknown): StudioPiece["proposito"] {
   const purpose = studioObject(value, "proposito");
   if (!purpose) return null;
   return {
-    nombre: studioText(purpose.nombre, 80),
-    cta: studioText(purpose.cta, 200),
+    nombre: writtenText(purpose.nombre, 80, "El nombre del propósito"),
+    cta: writtenText(purpose.cta, 200, "El llamado a la acción"),
     cta_tipo: purpose.cta_tipo === "palabra" || purpose.cta_tipo === "caja" ? purpose.cta_tipo : null,
-    palabra: purpose.palabra ? studioText(purpose.palabra, 30) : null,
+    palabra: purpose.palabra ? writtenText(purpose.palabra, 30, "La palabra clave") : null,
   };
 }
 
@@ -319,7 +339,7 @@ function cleanPurpose(value: unknown): StudioPiece["proposito"] {
 export function cleanWorking(value: unknown): StudioPiece["trabajando"] {
   const working = studioObject(value, "trabajando");
   if (!working) return null;
-  const operation = studioText(working.que, 120);
+  const operation = writtenText(working.que, 120, "Lo que se está haciendo");
   if (!operation) throw studioFailure("«trabajando» necesita «que»");
   return { que: operation, desde: studioIso(working.desde) || new Date().toISOString() };
 }
@@ -357,8 +377,8 @@ export function newPiece(sent: Record<string, unknown>, id: string): StudioPiece
     id,
     tipo: type,
     subtipo: subtype,
-    titulo: studioText(sent.titulo, 200) || purpose?.nombre || (type === "historias" ? "Historias" : "Carrusel"),
-    tema: studioText(sent.tema, 500),
+    titulo: pieceTitle(sent.titulo) || purpose?.nombre || (type === "historias" ? "Historias" : "Carrusel"),
+    tema: writtenText(sent.tema, 500, "El tema"),
     fecha: sent.fecha,
     hora: time,
     dia: studioWeekday(sent.fecha),
@@ -367,11 +387,11 @@ export function newPiece(sent: Record<string, unknown>, id: string): StudioPiece
     version: 1,
     formato: { ...size, ...carouselStyle },
     placas: slides,
-    copy: studioText(sent.copy, 2200),
+    copy: postText(sent.copy),
     referencia: reference
       ? {
-          link: studioText(reference.link, 500),
-          usuario: studioText(reference.usuario, 40).replace(/^@+/, ""),
+          link: writtenText(reference.link, 500, "El link de la referencia"),
+          usuario: writtenText(reference.usuario, 40, "El usuario de la referencia").replace(/^@+/, ""),
           laminas: (Array.isArray(reference.laminas) ? reference.laminas : [])
             .map(String)
             .filter(isVideoId)
@@ -381,7 +401,7 @@ export function newPiece(sent: Record<string, unknown>, id: string): StudioPiece
     inspiracion: inspiration
       ? {
           eid: isPieceId(inspiration.eid) ? inspiration.eid : null,
-          texto: studioText(inspiration.texto, 200),
+          texto: writtenText(inspiration.texto, 200, "El texto de la inspiración"),
           respuestas:
             inspiration.respuestas == null || !Number.isFinite(Number(inspiration.respuestas))
               ? null
@@ -393,7 +413,7 @@ export function newPiece(sent: Record<string, unknown>, id: string): StudioPiece
       {
         version: 1,
         at: now,
-        cambio: studioText(sent.cambio, 200) || "Primer borrador",
+        cambio: versionChange(sent.cambio) || "Primer borrador",
         placas: slides.map(slideSnapshot),
       },
     ],
@@ -401,7 +421,7 @@ export function newPiece(sent: Record<string, unknown>, id: string): StudioPiece
     ig: null,
     creado: now,
     cambiado: now,
-    autor: studioText(sent.autor, 60) || "Claude",
+    autor: personName(sent.autor) || "Claude",
   };
 }
 

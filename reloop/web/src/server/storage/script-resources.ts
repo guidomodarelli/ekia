@@ -5,8 +5,9 @@
  * is absent.
  */
 import { fail, isPlainObject } from "../http.ts";
+import { paragraphText, shown, withinLimit } from "./document-text.ts";
 import { MAX_FOLLOW_UP_QUESTION_LENGTH, MAX_RESOURCE_FILES, MAX_SHARE_MESSAGE_LENGTH } from "./recording-limits.ts";
-import { paragraphText, textField } from "./recording-plan.ts";
+import { textField } from "./recording-plan.ts";
 import { cleanFileName, isFileId } from "./script-files.ts";
 
 /** What the script shares (`recursos`). */
@@ -39,10 +40,6 @@ export interface ResourcesEdit {
 
 /** A script that shares nothing (what one saved before this field has). */
 export const EMPTY_RESOURCES: ShareResources = { archivos: [], mensaje: "", pregunta: "" };
-
-/** A value as an error shows it: text as is, anything else as JSON, cut at 40. */
-const shown = (sent: unknown): string =>
-  (typeof sent === "string" ? sent : (JSON.stringify(sent) ?? String(sent))).slice(0, 40);
 
 /**
  * The files the script lists: absent keeps `previous`, `null` empties it, a list replaces it. Each one names a file
@@ -98,10 +95,10 @@ export function resourcesOf(sent: unknown, previous: ShareResources | undefined)
   return {
     archivos: filesOf(sent.archivos, kept.archivos),
     mensaje: textField(sent.mensaje, "recursos.mensaje", kept.mensaje, (text) =>
-      paragraphText(text, MAX_SHARE_MESSAGE_LENGTH),
+      withinLimit(paragraphText(text), MAX_SHARE_MESSAGE_LENGTH, "El mensaje para mandar con los archivos"),
     ),
     pregunta: textField(sent.pregunta, "recursos.pregunta", kept.pregunta, (text) =>
-      paragraphText(text, MAX_FOLLOW_UP_QUESTION_LENGTH),
+      withinLimit(paragraphText(text), MAX_FOLLOW_UP_QUESTION_LENGTH, "La pregunta que sigue"),
     ),
   };
 }

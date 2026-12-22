@@ -21,6 +21,7 @@ import { Toggle } from "../../../ui/toggle.tsx";
 import { Separator } from "../../../ui/feedback.tsx";
 import { TextInput } from "../../../ui/fields.tsx";
 import { Tooltip } from "../../../ui/tooltip.tsx";
+import { DRAWN_TEXT_FIELD, MAX_DRAWN_TEXT_LENGTH, tooLong } from "../../../comun/length-limits.ts";
 import { DrawnShape, drawingCursor } from "../../components/drawn-shape.tsx";
 import type { DrawShape } from "../video/model/video-meta.ts";
 
@@ -44,7 +45,6 @@ const DEFAULT_SAVED_COLOR = "#22C55E";
 /** The limits the server also keeps. */
 const MAX_MARKS = 200;
 const MAX_POINTS = 1500;
-const MAX_TEXT_LENGTH = 200;
 /** A drag shorter than this (0 to 1) leaves nothing, like a tap on the video page. */
 const MIN_DRAG = 0.01;
 const TOO_MANY_MARKS = "Llegaste al máximo de marcas: deshacé alguna.";
@@ -101,8 +101,13 @@ export interface SlideMarks {
   undo(): void;
   clear(): void;
   openText(x: number, y: number): void;
-  /** Closes the Text tool's field, keeping what was written in it (`null`: drops it). */
-  closeText(text: string | null): void;
+  /**
+   * Closes the Text tool's field, keeping what was written in it (`null`: drops it). A text that is too long keeps the
+   * field open, with all of it, and says why.
+   *
+   * @returns whether there is no field left open.
+   */
+  closeText(text: string | null): boolean;
 }
 
 /**
@@ -119,17 +124,23 @@ export function useSlideMarks(notify: (text: string) => void): SlideMarks {
   // The field that is open right now, read at once: Enter and the blur that follows both close it, only once.
   const openFieldRef = useRef<TextField | null>(null);
 
-  const closeText = (text: string | null): void => {
+  const closeText = (text: string | null): boolean => {
     const field = openFieldRef.current;
-    if (!field) return;
+    if (!field) return true;
+    const written = (text ?? "").trim();
+    const problem = tooLong(written, MAX_DRAWN_TEXT_LENGTH, DRAWN_TEXT_FIELD);
+    if (problem) {
+      notify(`${problem}.`);
+      return false;
+    }
     openFieldRef.current = null;
     setTextField(null);
-    const written = (text ?? "").trim().slice(0, MAX_TEXT_LENGTH);
     if (written)
       setShapes((list) => [
         ...list,
         { tool: "text", color: field.color, x1: field.x, y1: field.y, x2: field.x, y2: field.y, text: written },
       ]);
+    return true;
   };
   const dropTextField = (): void => {
     openFieldRef.current = null;
@@ -337,7 +348,7 @@ export function MarksLayer({ marks, others }: { marks: SlideMarks; others: Other
     const tool = marks.tool;
     if (!tool || event.button > 0) return;
     event.preventDefault();
-    marks.closeText(textInputRef.current?.value ?? null); // a text being written stays, like pressing Enter
+    if (!marks.closeText(textInputRef.current?.value ?? null)) return; // a text being written stays, like pressing Enter
     const [x, y] = pointAt(event);
     const color = marks.color;
     if (tool === "text") {
@@ -417,7 +428,6 @@ export function MarksLayer({ marks, others }: { marks: SlideMarks; others: Other
           key={`${field.x},${field.y}`}
           ref={textInputRef}
           className="absolute z-(--layer-page-floating) h-auto max-w-[80%] min-w-[120px] -translate-y-full rounded-md border-2 border-current bg-background/95 px-2 py-1 text-sm font-bold shadow-lg focus-visible:border-current focus-visible:ring-0"
-          maxLength={MAX_TEXT_LENGTH}
           placeholder="Escribí y Enter"
           autoComplete="off"
           data-lpignore="true"

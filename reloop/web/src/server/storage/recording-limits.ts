@@ -1,6 +1,6 @@
 /**
  * How much «Para grabar» and «Recursos para compartir» of a script may hold, and which files the resources accept. Only
- * data here, no server code: the page imports it (the fields' `maxLength`, what the file picker asks for) without pulling
+ * data here, no server code: the page imports it (how many things a list takes, what the file picker asks for) without pulling
  * the server, as `series-limits.ts` and `script-intent.ts` do. `tools/preproduction.py` keeps the same numbers and
  * types (`tests/recording-parity.test.ts` compares them).
  */

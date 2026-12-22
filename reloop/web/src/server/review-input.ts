@@ -1,5 +1,7 @@
-/** What the review pages send, cleaned before saving: drawings, pins, verdicts, «Claude revisa primero» and colors. */
+/** What the review pages send, checked and cleaned before saving: drawings, pins, verdicts, «Claude revisa primero» and colors. */
+import { DRAWN_TEXT_FIELD, MAX_DRAWN_TEXT_LENGTH } from "../comun/length-limits.ts";
 import { isPlainObject } from "./http.ts";
+import { withinLimit } from "./storage/document-text.ts";
 import type { ClaudeCheck, ClaudeCheckItem, DrawShape, Pin, Zone } from "./storage/video-meta.ts";
 
 const TOOLS: DrawShape["tool"][] = ["pen", "rect", "ellipse", "arrow", "text"];
@@ -7,7 +9,22 @@ const TOOLS: DrawShape["tool"][] = ["pen", "rect", "ellipse", "arrow", "text"];
 /** A drawing coordinate, within -0.5…1.5 of the frame. */
 const coordinate = (value: unknown) => Math.min(1.5, Math.max(-0.5, Number(value) || 0));
 
-/** Drawings: up to 200 shapes, coordinates within -0.5…1.5 of the frame, a #RRGGBB color (green by default). */
+const MAX_COMMENT_LENGTH = 4000;
+const MAX_REPLY_LENGTH = 2000;
+const MAX_PERSON_NAME_LENGTH = 60;
+
+/** A comment's text (a video's or a Studio piece's), as it was written. A 400 when it is over its limit. */
+export const commentText = (text: unknown): string =>
+  withinLimit(String(text || ""), MAX_COMMENT_LENGTH, "El comentario");
+
+/** The text of a reply in a comment's thread. A 400 when it is over its limit. */
+export const replyText = (text: unknown): string => withinLimit(String(text || ""), MAX_REPLY_LENGTH, "La respuesta");
+
+/** The name of who comments, replies or resolves. A 400 when it is over its limit. */
+export const personName = (name: unknown): string =>
+  withinLimit(String(name || ""), MAX_PERSON_NAME_LENGTH, "El nombre");
+
+/** Drawings: up to 200 shapes, coordinates within -0.5…1.5 of the frame, a #RRGGBB color (green by default). A 400 for a text over its limit. */
 export function cleanDraw(drawing: unknown): DrawShape[] {
   if (!Array.isArray(drawing)) return [];
   const shapes: DrawShape[] = [];
@@ -31,7 +48,14 @@ export function cleanDraw(drawing: unknown): DrawShape[] {
       y2: coordinate(shape.y2),
     };
     shapes.push(
-      tool === "text" ? { tool, color, ...box, text: String(shape.text || "").slice(0, 200) } : { tool, color, ...box },
+      tool === "text"
+        ? {
+            tool,
+            color,
+            ...box,
+            text: withinLimit(String(shape.text || ""), MAX_DRAWN_TEXT_LENGTH, DRAWN_TEXT_FIELD),
+          }
+        : { tool, color, ...box },
     );
   }
   return shapes;

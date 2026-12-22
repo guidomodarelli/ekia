@@ -262,10 +262,88 @@ describe("shots (how to record each line)", () => {
     cierre_tomas?: Shot[];
   };
 
-  it("keeps the full spoken text of long shots while limiting their location and action", async () => {
+  describe("a text of the script over its limit is refused, never cut", () => {
+    const LIMITED_ID = "20261221-090001";
+    const base = {
+      titulo: "R&D <em>claro</em>",
+      ganchos: [{ dice: "Mirá esto." }],
+      partes: [{ texto: "Una línea." }],
+      variantes: [{ dice: "Otra apertura.", angulo: "dolor & costo" }],
+    };
+    const put = (fields: object) =>
+      reloop.json<{ error: string }>("PUT", `/api/preproduction/scripts/${LIMITED_ID}`, {
+        json: { ...base, ...fields },
+      });
+
+    it.each<[object, string]>([
+      [{ titulo: `<em>${"t".repeat(80)}</em>&` }, "El título tiene 81 caracteres y se admiten hasta 80"],
+      [{ idea: "i".repeat(4001) }, "La idea tiene 4001 caracteres y se admiten hasta 4000"],
+      [
+        { pedido: { tipo: "comenta", palabra: "P".repeat(31) } },
+        "La palabra clave tiene 31 caracteres y se admiten hasta 30",
+      ],
+      [
+        { pedido: { tipo: "comenta", que: "q".repeat(201) } },
+        "Lo que reciben tiene 201 caracteres y se admiten hasta 200",
+      ],
+      [{ estilo: { nombre: "e".repeat(41) } }, "El nombre del estilo tiene 41 caracteres y se admiten hasta 40"],
+      [
+        { variantes: [{ dice: "Otra.", angulo: "a".repeat(41) }] },
+        "El gancho extra 2: el ángulo tiene 41 caracteres y se admiten hasta 40",
+      ],
+      [
+        { partes: [{ texto: "Uno." }, { texto: "Dos.", tomas: [{ lugar: "l".repeat(61) }] }] },
+        "La línea 2, toma 1: el lugar tiene 61 caracteres y se admiten hasta 60",
+      ],
+      [
+        { cierre_tomas: [{ accion: "a".repeat(201) }] },
+        "El cierre, toma 1: la acción tiene 201 caracteres y se admiten hasta 200",
+      ],
+    ])("%#: says which, how long it is and how much goes", async (fields, message) => {
+      expect(await put(fields)).toEqual([400, expect.objectContaining({ error: `${message}: acortá el texto` })]);
+    });
+
+    it("measures what the person reads: marks do not count and «&» is one character", async () => {
+      const [status, saved] = await reloop.json<{ titulo: string }>("PUT", `/api/preproduction/scripts/${LIMITED_ID}`, {
+        json: { ...base, titulo: `<em>${"&".repeat(40)}</em>${"t".repeat(40)}` },
+      });
+      expect([status, saved.titulo]).toEqual([200, `<em>${"&amp;".repeat(40)}</em>${"t".repeat(40)}`]);
+    });
+
+    it("what it gave back can be sent again as it is: nothing grows until it is refused", async () => {
+      const [, saved] = await reloop.json<{ titulo: string; variantes: { angulo: string }[]; editado: number }>(
+        "PUT",
+        `/api/preproduction/scripts/${LIMITED_ID}`,
+        { json: base },
+      );
+      expect(saved.variantes[0]!.angulo).toBe("dolor &amp; costo");
+      const [status, again] = await reloop.json<typeof saved>("POST", `/api/preproduction/scripts/${LIMITED_ID}`, {
+        json: { titulo: saved.titulo, variantes: saved.variantes, editado_base: saved.editado },
+      });
+      expect(
+        [status, again.titulo, again.variantes[0]!.angulo],
+        "ERROR: un texto que la página devuelve tal como lo recibió se escapa dos veces. POR QUÉ: crece en cada guardado hasta que se rechaza por largo. CÓMO: preClean en web/src/server/storage/preproduction.ts.",
+      ).toEqual([200, saved.titulo, "dolor &amp; costo"]);
+    });
+
+    it("a style's name too", async () => {
+      expect(
+        await reloop.json("PUT", "/api/preproduction/styles/20261221-090002", {
+          json: { nombre: "n".repeat(41), estructura: [] },
+        }),
+      ).toEqual([
+        400,
+        expect.objectContaining({
+          error: "El nombre del estilo tiene 41 caracteres y se admiten hasta 40: acortá el texto",
+        }),
+      ]);
+    });
+  });
+
+  it("keeps the full spoken text of long shots, which has no limit", async () => {
     const path = "/api/preproduction/scripts/20261221-080001";
     const spoken = "Mirá cómo encontrar el importe en la factura. ".repeat(8) + "Este es el último paso.";
-    const shot = { dice: spoken, lugar: "a".repeat(61), accion: "b".repeat(201) };
+    const shot = { dice: spoken, lugar: "a".repeat(60), accion: "b".repeat(200) };
     const hook = { dice: spoken, tomas: [shot] };
     const expected = { dice: spoken, lugar: "a".repeat(60), accion: "b".repeat(200) };
     await reloop.json("PUT", path, {

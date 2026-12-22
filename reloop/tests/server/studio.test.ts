@@ -33,6 +33,11 @@ const piece = {
   placas: [{ rol: "portada" }, { rol: "cierre", archivo: "abcdefabcd" }],
 };
 
+const refusal = (field: string, length: number, max: number) => [
+  400,
+  { error: `${field} tiene ${length} caracteres y se admiten hasta ${max}: acortá el texto` },
+];
+
 describe("pieces", () => {
   it("creates one, lists it and reads it", async () => {
     const [created, body] = await reloop.json<{ pieza: Piece }>("POST", "/api/studio/pieces", {
@@ -118,6 +123,50 @@ describe("pieces", () => {
       { error: "Las fechas van como AAAA-MM-DD" },
     ]);
     expect(await reloop.json("GET", "/api/studio/otra")).toEqual([404, { error: "no existe" }]);
+  });
+
+  it("refuses a text over its limit with its name and leaves the piece as it was", async () => {
+    const pieces = async () => (await reloop.json<{ piezas: unknown[] }>("GET", "/api/studio/pieces"))[1].piezas.length;
+    const before = await pieces();
+    const created: [object, unknown[]][] = [
+      [{ titulo: "t".repeat(201) }, refusal("El título", 201, 200)],
+      [{ tema: "t".repeat(501) }, refusal("El tema", 501, 500)],
+      [{ copy: "😀".repeat(2201) }, refusal("El texto del post", 2201, 2200)],
+      [{ cambio: "c".repeat(201) }, refusal("El cambio", 201, 200)],
+      [{ autor: "a".repeat(61) }, refusal("El nombre", 61, 60)],
+      [{ proposito: { nombre: "p".repeat(81) } }, refusal("El nombre del propósito", 81, 80)],
+      [{ proposito: { nombre: "Vender", cta: "c".repeat(201) } }, refusal("El llamado a la acción", 201, 200)],
+      [{ proposito: { nombre: "Vender", palabra: "P".repeat(31) } }, refusal("La palabra clave", 31, 30)],
+      [{ referencia: { link: "l".repeat(501) } }, refusal("El link de la referencia", 501, 500)],
+      [{ referencia: { usuario: "u".repeat(41) } }, refusal("El usuario de la referencia", 41, 40)],
+      [{ inspiracion: { texto: "i".repeat(201) } }, refusal("El texto de la inspiración", 201, 200)],
+      [{ placas: [{}, { a_mano: "m".repeat(61) }] }, refusal("La placa 2: lo que va a mano", 61, 60)],
+    ];
+    for (const [fields, expected] of created)
+      expect(await reloop.json("POST", "/api/studio/pieces", { json: { pieza: { ...piece, ...fields } } })).toEqual(
+        expected,
+      );
+    expect(await pieces(), "ERROR: una pieza rechazada quedó guardada").toBe(before);
+
+    const [, { pieza }] = await reloop.json<{ pieza: Piece }>("POST", "/api/studio/pieces", { json: { pieza: piece } });
+    const at = `/api/studio/piece/${pieza.id}`;
+    const [, commented] = await reloop.json<{ cid: string }>("POST", `${at}/comment`, { json: { text: "Corto" } });
+    const saved = async () => (await reloop.json("GET", at))[1];
+    const pieceBefore = await saved();
+    const changes: [string, string, object, unknown[]][] = [
+      ["PATCH", at, { estado: "aprobado", titulo: "t".repeat(201) }, refusal("El título", 201, 200)],
+      ["PATCH", at, { copy: "c".repeat(2201) }, refusal("El texto del post", 2201, 2200)],
+      ["PATCH", at, { trabajando: { que: "q".repeat(121) } }, refusal("Lo que se está haciendo", 121, 120)],
+      ["POST", `${at}/version`, { placas: [{}], cambio: "c".repeat(201) }, refusal("El cambio", 201, 200)],
+      ["POST", `${at}/version`, { placas: [{}], titulo: "t".repeat(201) }, refusal("El título", 201, 200)],
+      ["POST", `${at}/version`, { placas: [{}], copy: "c".repeat(2201) }, refusal("El texto del post", 2201, 2200)],
+      ["POST", `${at}/comment`, { text: "c".repeat(4001) }, refusal("El comentario", 4001, 4000)],
+      ["POST", `${at}/comment`, { text: "Hola", name: "n".repeat(61) }, refusal("El nombre", 61, 60)],
+      ["PATCH", `${at}/comment`, { cid: commented.cid, text: "c".repeat(4001) }, refusal("El comentario", 4001, 4000)],
+    ];
+    for (const [method, path, json, expected] of changes)
+      expect(await reloop.json(method, path, { json })).toEqual(expected);
+    expect(await saved(), "ERROR: un cambio rechazado dejó algo guardado").toEqual(pieceBefore);
   });
 
   it("needs the owner", async () => {

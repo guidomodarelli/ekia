@@ -174,6 +174,14 @@ describe("comparison of library edits", () => {
     ).toBe(400);
   });
 
+  it("says how long a reason that does not go is", async () => {
+    const { save } = await decision();
+    expect(await save({ reason: ` ${"r".repeat(501)} ` })).toEqual([
+      400,
+      { error: "El motivo tiene 501 caracteres y se admiten hasta 500: acortá el texto" },
+    ]);
+  });
+
   it("keeps an exact revision usable after changes and resolves overlapping layers by recency", async () => {
     const { path, baseId, alternativeId, changes, save } = await decision();
     await save();

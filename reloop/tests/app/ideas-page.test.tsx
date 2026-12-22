@@ -5,6 +5,7 @@
  * Reloop refuses), editing, deleting after asking, the empty list and Reloop off.
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
@@ -395,6 +396,30 @@ describe("the ideas page", () => {
       body: "",
       tags: ["podcast"],
     });
+  });
+
+  it("a title that is too long stays in the box with why, and saves once it is shorter", async () => {
+    const refusal = "El título tiene 200 caracteres y van hasta 160: lo demás ponelo en el texto.";
+    const edit = reloop.routes["PATCH /api/ideas/bbbbbbbbbbbb"];
+    reloop.routes["PATCH /api/ideas/bbbbbbbbbbbb"] = { status: 400, body: { error: refusal } };
+    mountAt("/ideas", reloop.baseUrl);
+    const user = userEvent.setup();
+    const row = await screen.findByRole("listitem", { name: "Podcast con un cliente" });
+    await user.click(within(row).getByRole("button", { name: "Editar «Podcast con un cliente»" }));
+    const editor = await screen.findByRole("form", { name: "Editar «Podcast con un cliente»" });
+    const title = within(editor).getByRole("textbox", { name: "Título de la idea" }) as HTMLInputElement;
+    await user.clear(title);
+    await user.paste("t".repeat(200));
+    expect(title.value.length, "ERROR: la caja cortó el título pegado").toBe(200);
+    await user.click(within(editor).getByRole("button", { name: "Guardar" }));
+    expect((await screen.findAllByText(/El título tiene 200 caracteres/)).length).toBeGreaterThan(0);
+    expect(title.value).toHaveLength(200);
+
+    if (edit) reloop.routes["PATCH /api/ideas/bbbbbbbbbbbb"] = edit;
+    await user.clear(title);
+    await user.paste("Podcast corto");
+    await user.click(within(editor).getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByRole("listitem", { name: "Podcast corto" })).toBeTruthy();
   });
 
   it("deletes an idea only after asking", async () => {

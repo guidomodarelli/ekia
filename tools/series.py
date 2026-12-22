@@ -22,13 +22,14 @@ serie.json (lo escribe Claude):
     …
   ]
 }
-  title: obligatorio, hasta 160 caracteres. description: opcional.
+  title: obligatorio, hasta 160 caracteres. description: opcional, hasta 2000.
   episodes: de 1 a 100, en el orden en que se publican. Cada episodio se entiende solo, aunque sea parte de la serie.
     topic: obligatorio (hasta 300 caracteres). date: AAAA-MM-DD, opcional.
     intent: para qué es (educar | inspirar | entretener | vender), opcional. shape: el formato, opcional (los mismos
     valores que «forma» de un guion; mirá la lista en preproduction.py). Cualquier formato va con cualquier intención.
   startDate (opcional, no se guarda): los episodios sin «date» reciben uno por día desde esa fecha, según su lugar. Después
     cada fecha se cambia suelta en la página.
+  Un texto que pasa su límite no se corta: no se guarda nada y dice cuál es, cuánto tiene y cuánto se admite.
   Un valor fuera de lista frena el guardado y dice cuál va. No inventes datos de la persona: los formatos que piden hechos
   reales (diario, error_propio, dia_en_mi_vida, aprendizajes, haria_diferente, que_hago) se dejan para cuando los cuente.
   Para cambiar una serie que ya existe: «show <id> --json», editá el JSON y «save serie.json --id <id>». Mantené el
@@ -40,11 +41,14 @@ import argparse, datetime, json, os, re, sys, webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import reloop
+from text_limits import has_text, one_line, paragraphs, too_long
 from preproduction import INTENTS, SHAPES   # the lists a script takes: an episode takes the same ones
 
 SERIES_PATH = "/api/series"
 # The limits the server applies (reloop/web/src/server/storage/series.ts; a test compares them)
 MAX_TITLE_LENGTH = 160
+MAX_DESCRIPTION_LENGTH = 2000
+MAX_TOPIC_LENGTH = 300
 MAX_EPISODES = 100
 ID_PATTERN = re.compile(r"[a-f0-9]{12}")
 DAY_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -91,8 +95,12 @@ def check_episode(position, episode, seen_ids):
         return [f"{where} tiene que ser un objeto con «topic» (y, si querés, date, intent y shape)"]
     errors = []
     topic = episode.get("topic")
-    if not isinstance(topic, str) or not topic.strip():
+    if not has_text(topic):
         errors.append(f"{where}: «topic» es obligatorio (de qué trata el episodio, en una frase)")
+    else:
+        topic_error = too_long(one_line(topic), MAX_TOPIC_LENGTH, f"{where}: el tema")
+        if topic_error:
+            errors.append(topic_error)
     episode_id = episode.get("id")
     if not is_missing(episode_id):
         if not isinstance(episode_id, str) or not ID_PATTERN.fullmatch(episode_id):
@@ -116,10 +124,19 @@ def check_series(data):
     if not isinstance(data, dict):
         return ['Mandá la serie como un objeto JSON: {"title": "…", "episodes": [{"topic": "…"}]}.']
     errors = []
-    if not isinstance(data.get("title"), str) or not data["title"].strip():
+    description = data.get("description")
+    if not has_text(data.get("title")):
         errors.append("«title» es obligatorio (el nombre de la serie, en pocas palabras)")
-    if not is_missing(data.get("description")) and not isinstance(data.get("description"), str):
+    else:
+        title_error = too_long(one_line(data["title"]), MAX_TITLE_LENGTH, "El título")
+        if title_error:
+            errors.append(title_error)
+    if not is_missing(description) and not isinstance(description, str):
         errors.append("«description» tiene que ser un texto")
+    elif description:
+        description_error = too_long(paragraphs(description), MAX_DESCRIPTION_LENGTH, "La descripción")
+        if description_error:
+            errors.append(description_error)
     if not is_missing(data.get("startDate")) and not is_day(data.get("startDate")):
         errors.append(wrong_day("«startDate»", data.get("startDate")))
     episodes = data.get("episodes")

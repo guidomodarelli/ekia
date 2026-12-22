@@ -45,6 +45,14 @@ class RecordingEditTests(unittest.TestCase):
         edit, _, errors = preproduction.recording_edit(self.write_json({"para_grabar": {"porque": "Solo esto"}}))
         self.assertEqual((errors, set(edit)), ([], {"para_grabar"}))
 
+    def test_a_text_over_its_limit_is_an_error_that_says_which_and_how_long_it_is(self):
+        _, _, errors = preproduction.recording_edit(self.write_json(
+            {"para_grabar": {"porque": "p" * 420, "orden": ["Uno", "o" * 201]}, "recursos": {"mensaje": "m" * 1001}}))
+        self.assertEqual(errors, [
+            "Para grabar, el porqué del gancho tiene 420 caracteres y se admiten hasta 400: acortá el texto",
+            "Para grabar, el paso 2 tiene 201 caracteres y se admiten hasta 200: acortá el texto",
+            "El mensaje para mandar con los archivos tiene 1001 caracteres y se admiten hasta 1000: acortá el texto"])
+
     def test_a_json_with_neither_says_what_goes_in_it(self):
         _, _, errors = preproduction.recording_edit(self.write_json({"titulo": "Otro"}))
         self.assertTrue(any("para_grabar" in error and "recursos" in error for error in errors), errors)

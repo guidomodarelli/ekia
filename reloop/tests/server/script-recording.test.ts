@@ -140,12 +140,35 @@ describe("para_grabar", () => {
     ]);
   });
 
-  it("cuts long texts at their limits", async () => {
-    const [, long] = await save("20261208-090500", {
-      para_grabar: { porque: "p".repeat(900), preparar: ["i".repeat(500)] },
-    });
-    expect(long.para_grabar.porque).toHaveLength(400);
-    expect(long.para_grabar.preparar[0]).toHaveLength(200);
+  it.each([
+    [
+      { para_grabar: { porque: "p".repeat(420) } },
+      "Para grabar, el porqué del gancho tiene 420 caracteres y se admiten hasta 400: acortá el texto",
+    ],
+    [
+      { para_grabar: { preparar: ["Camisa", "i".repeat(201)] } },
+      "Para grabar, la cosa para preparar 2 tiene 201 caracteres y se admiten hasta 200: acortá el texto",
+    ],
+    [
+      { para_grabar: { orden: ["o".repeat(230)] } },
+      "Para grabar, el paso 1 tiene 230 caracteres y se admiten hasta 200: acortá el texto",
+    ],
+    [
+      { recursos: { mensaje: "m".repeat(1001) } },
+      "El mensaje para mandar con los archivos tiene 1001 caracteres y se admiten hasta 1000: acortá el texto",
+    ],
+    [
+      { recursos: { pregunta: "q".repeat(301) } },
+      "La pregunta que sigue tiene 301 caracteres y se admiten hasta 300: acortá el texto",
+    ],
+  ])("refuses a text over its limit instead of cutting it: %#", async (change, message) => {
+    const id = "20261208-090500";
+    const [, kept] = await save(id, { para_grabar: { porque: "Va primero" }, recursos: { mensaje: "Hola" } });
+    const [saveStatus, saveAnswer] = await save(id, change);
+    expect([saveStatus, (saveAnswer as unknown as { error: string }).error]).toEqual([400, message]);
+    const [editStatus, editAnswer] = await edit(id, change, kept.editado);
+    expect([editStatus, (editAnswer as unknown as { error: string }).error]).toEqual([400, message]);
+    expect((await reloop.json("GET", `/api/preproduction/scripts/${id}`))[1]).toEqual(kept);
   });
 });
 

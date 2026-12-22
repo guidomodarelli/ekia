@@ -5,6 +5,7 @@
  */
 import { useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { cn } from "cn";
+import { DRAWN_TEXT_FIELD, MAX_DRAWN_TEXT_LENGTH, tooLong } from "../../../../comun/length-limits.ts";
 import { DrawnShape, drawingCursor } from "../../../components/drawn-shape.tsx";
 import { DRAWING_FONT, type FrameRect } from "../model/drawing.ts";
 import { initials } from "../model/time.ts";
@@ -56,6 +57,17 @@ function PinMark({ pin, frame, color, label }: { pin: Pin; frame: FrameRect; col
       </text>
     </g>
   );
+}
+
+/** Asks for the Text tool's text; one that is too long comes back in the box, with why, until it fits or is cancelled. */
+function askForText(): string | null {
+  let text = prompt("Texto:");
+  let problem = text && tooLong(text, MAX_DRAWN_TEXT_LENGTH, DRAWN_TEXT_FIELD);
+  while (text && problem) {
+    text = prompt(`${problem}.`, text);
+    problem = text && tooLong(text, MAX_DRAWN_TEXT_LENGTH, DRAWN_TEXT_FIELD);
+  }
+  return text;
 }
 
 /** A point at 4 decimals, as the comments save it. */
@@ -113,7 +125,7 @@ export function DrawingLayer({ frame }: { frame: FrameRect }) {
       return;
     }
     if (currentTool === "text") {
-      const text = prompt("Texto:");
+      const text = askForText();
       if (text)
         review.updateDraft((draftNow) => ({
           draw: [...draftNow.draw, { tool: "text", color, x1: x, y1: y, x2: x, y2: y, text }],
