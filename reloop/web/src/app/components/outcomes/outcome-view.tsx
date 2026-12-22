@@ -2,27 +2,38 @@ import { outcomeDecimal } from "./outcome-number.ts";
 import { RetentionCurve } from "./retention-curve.tsx";
 import { useState } from "react";
 import { SelectField } from "../../../ui/fields.tsx";
-import { metrics, metricNames, type Outcome, type Results, type Revision } from "../../../comun/outcomes.ts";
+import {
+  metrics,
+  metricNames,
+  type Metric,
+  type Outcome,
+  type Results,
+  type Revision,
+} from "../../../comun/outcomes.ts";
 
-const dateLabel = (day: string) => day.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1");
 const show = (value: number | null | undefined) => (value == null ? "—" : outcomeDecimal(value, "display"));
 
-function measurement(values: Outcome, key: keyof typeof metrics) {
+const dateLabel = (day: string) => day.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1");
+
+function measurement(values: Outcome, key: Metric) {
   const text = show(values[key]);
   return key === "costPerCustomer" && values.currency ? text + " " + values.currency : text;
 }
 
-/** The two columns share a second index; missing data is never interpolated. */
+/** The campaign, the audience and the dates, only the ones that were filled in. */
+function contextOf({ campaign, audience, from, to }: Outcome) {
+  const dates = [from && "desde el " + dateLabel(from), to && "hasta el " + dateLabel(to)].filter(Boolean).join(" ");
+  return [campaign, audience, dates].filter(Boolean).join(" · ");
+}
+
+/** Only the numbers somebody measured, in this video or in the one next to it. */
 function Measurements({ values, peer }: { values: Outcome; peer: Results["comparable"][number] | undefined }) {
+  const measured = metricNames.filter((key) => values[key] !== undefined || peer?.values[key] !== undefined);
   const length = Math.max(values.retentionBySecond?.length ?? 0, peer?.values.retentionBySecond?.length ?? 0);
+  const context = contextOf(values);
   return (
     <>
-      <p className="text-sm wrap-anywhere">
-        {values.campaign} · {values.audience}
-      </p>
-      <p className="text-xs text-muted-foreground">
-        {dateLabel(values.from)} al {dateLabel(values.to)}
-      </p>
+      {context ? <p className="text-sm text-muted-foreground wrap-anywhere">{context}</p> : null}
       <table className="mt-4 w-full table-fixed text-right text-sm tabular-nums">
         <thead>
           <tr className="text-muted-foreground">
@@ -38,7 +49,7 @@ function Measurements({ values, peer }: { values: Outcome; peer: Results["compar
           </tr>
         </thead>
         <tbody>
-          {metricNames.map((key) => (
+          {measured.map((key) => (
             <tr key={key} className="border-b">
               <th scope="row" className="py-2 text-left font-normal">
                 {metrics[key]}
@@ -89,9 +100,6 @@ function Measurements({ values, peer }: { values: Outcome; peer: Results["compar
           </table>
         </details>
       ) : null}
-      <p className="mt-3 text-xs text-muted-foreground">
-        — Sin dato. Las diferencias observadas no prueban qué las causó.
-      </p>
     </>
   );
 }
@@ -122,13 +130,16 @@ export function OutcomeView({ results, current }: { results: Results; current: R
           <SelectField
             value={peer.vid}
             onValueChange={setSelected}
-            options={results.comparable.map((item) => ({ value: item.vid, label: item.title + " · " + item.vid }))}
+            options={results.comparable.map((item) => ({
+              value: item.vid,
+              label: [item.title, contextOf(item.values)].filter(Boolean).join(" · "),
+            }))}
           />
         </label>
       ) : (
         <p className="text-sm text-muted-foreground">
           {latest
-            ? "Todavía no hay otro video con la misma campaña, audiencia y fechas."
+            ? "Cuando cargues los números de otro video, los vas a poder comparar."
             : "Esta revisión es anterior. Solo se compara la última."}
         </p>
       )}

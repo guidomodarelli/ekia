@@ -72,7 +72,7 @@ export function OutcomeDialog({ vid, close, lite = false }: { vid: string; close
   const panel = {
     open: true,
     title: "Resultados",
-    description: "Datos que cargás a mano para esta versión del video.",
+    description: "Los números que te muestra la red donde lo publicaste.",
     onOpenChange: (open: boolean) => {
       if (!open) void leave();
     },

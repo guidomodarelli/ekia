@@ -1,19 +1,31 @@
-/** Manual observations for one publishing window, with no implied attribution. */
+/** What the person knows about a published video. Every field is optional, with at least one measurement. */
 export const metrics = {
-  initialRetention: "Retención a los 3 s (%)",
-  averageSeconds: "Tiempo medio (s)",
-  completion: "Finalización (%)",
+  views: "Reproducciones",
+  likes: "Me gusta",
+  comments: "Comentarios",
+  saves: "Guardados",
   shares: "Compartidos",
+  reach: "Cuentas alcanzadas",
+  follows: "Seguidores nuevos",
+  averageSeconds: "Tiempo medio (s)",
+  initialRetention: "Retención a los 3 s (%)",
+  completion: "Finalización (%)",
   inquiries: "Consultas",
   ctr: "CTR (%)",
   conversion: "Conversión (%)",
   costPerCustomer: "Costo por cliente",
 } as const;
 export const contextFields = { campaign: "Campaña", audience: "Audiencia", from: "Desde", to: "Hasta" } as const;
-export const metricNames = Object.keys(metrics) as (keyof typeof metrics)[];
-export const contextNames = Object.keys(contextFields) as (keyof typeof contextFields)[];
-export type Outcome = Record<keyof typeof contextFields, string> &
-  Partial<Record<keyof typeof metrics, number>> & {
+export type ContextField = keyof typeof contextFields;
+export const contextNames = Object.keys(contextFields) as ContextField[];
+export type Metric = keyof typeof metrics;
+export const metricNames = Object.keys(metrics) as Metric[];
+/** The ones every network shows first: an empty form asks for these, the rest stay folded. */
+export const mainMetrics: readonly Metric[] = ["views", "likes", "comments", "saves", "shares"];
+const decimals: readonly Metric[] = ["averageSeconds", "costPerCustomer"];
+const percentages: readonly Metric[] = ["initialRetention", "completion", "ctr", "conversion"];
+export type Outcome = Partial<Record<ContextField, string>> &
+  Partial<Record<Metric, number>> & {
     currency?: string;
     retentionBySecond?: (number | null)[];
   };
@@ -37,10 +49,12 @@ export function validateOutcome(value: unknown): string | null {
   const allowed = new Set<string>([...contextNames, ...metricNames, "currency", "retentionBySecond"]);
   if (Object.keys(data).some((key) => !allowed.has(key))) return "Hay campos de medición desconocidos.";
   for (const key of contextNames) {
-    if (typeof data[key] !== "string" || !data[key].trim() || data[key].length > 100)
-      return "Completá " + contextFields[key] + " (hasta 100 caracteres).";
+    const text = data[key];
+    if (text !== undefined && (typeof text !== "string" || !text.trim() || text.length > 100))
+      return "Revisá " + contextFields[key] + " (hasta 100 caracteres).";
   }
-  if (!validDay(data.from) || !validDay(data.to) || data.to < data.from)
+  const { from, to } = data;
+  if ((from && !validDay(from)) || (to && !validDay(to)) || (from && to && to < from))
     return "Revisá el inicio y el fin del período.";
   for (const key of metricNames) {
     const number = data[key];
@@ -49,9 +63,7 @@ export function validateOutcome(value: unknown): string | null {
       typeof number !== "number" ||
       !Number.isFinite(number) ||
       number < 0 ||
-      (key === "shares" || key === "inquiries"
-        ? !Number.isSafeInteger(number)
-        : key !== "averageSeconds" && key !== "costPerCustomer" && !percent(number))
+      (percentages.includes(key) ? number > 100 : !decimals.includes(key) && !Number.isSafeInteger(number))
     )
       return "Revisá " + metrics[key] + ". Usá porcentajes entre 0 y 100, cantidades enteras y valores no negativos.";
   }
@@ -68,6 +80,6 @@ export function validateOutcome(value: unknown): string | null {
       curve.some((point) => point !== null && !percent(point)))
   )
     return "Revisá la retención. Usá hasta 3600 porcentajes entre 0 y 100 o un guion para un segundo sin dato.";
-  if (!curve && !metricNames.some((key) => data[key] !== undefined)) return "Ingresá al menos una medición.";
+  if (!curve && !metricNames.some((key) => data[key] !== undefined)) return "Ingresá al menos un número.";
   return null;
 }

@@ -3,7 +3,7 @@ import { validateOutcome, type Outcome, type Results } from "../../comun/outcome
 import type { ReloopEnv } from "../env.ts";
 import { fail, jsonBody, objectOrNull, sendJson } from "../http.ts";
 import { requireOwner, videoIdParam } from "../middleware.ts";
-import { appendResult, cohort, matchingVideos, readResults } from "../storage/outcomes.ts";
+import { appendResult, measuredVideos, readResults } from "../storage/outcomes.ts";
 import { getMeta } from "../storage/video-meta.ts";
 
 const comparisonLimit = 20;
@@ -19,10 +19,9 @@ export const outcomeRoutes = new Hono<ReloopEnv>()
     const history = await readResults(c.env, vid);
     const comparable: Results["comparable"] = [];
     if (history[0]) {
-      const group = cohort(history[0].values);
-      for await (const peer of matchingVideos(c.env, vid, group)) {
+      for (const peer of await measuredVideos(c.env, vid)) {
         const [video, [latest]] = await Promise.all([getMeta(c.env, peer), readResults(c.env, peer)]);
-        if (video && !video.trashedAt && latest && cohort(latest.values) === group) {
+        if (video && !video.trashedAt && latest) {
           if (comparable.length === comparisonLimit)
             return sendJson<Results>(c, { history, comparable, truncated: true });
           comparable.push({ ...latest, vid: peer, title: video.title });

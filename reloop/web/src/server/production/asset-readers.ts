@@ -1,7 +1,7 @@
 /** Project the minimum useful details from each native document. Private file paths, dialogue and threads stay there. */
 import { pauseRows } from "../../comun/pause-review.ts";
-import { metricNames, type Outcome } from "../../comun/outcomes.ts";
 import type { Asset, Publication, Stage } from "../../comun/production/catalog.ts";
+import type { Outcome } from "../../comun/outcomes.ts";
 import type { Bindings } from "../env.ts";
 import { readIdeas } from "../storage/ideas.ts";
 import { readResults } from "../storage/outcomes.ts";
@@ -25,12 +25,9 @@ const videoStages = { review: "review", redo: "redo", approved: "approved", reje
   Stage
 >;
 
-function observations(values: Outcome): Outcome {
-  const { campaign, audience, from, to, currency } = values;
-  const metrics: Outcome = { campaign, audience, from, to };
-  if (currency) metrics.currency = currency;
-  for (const key of metricNames) if (values[key] !== undefined) metrics[key] = values[key];
-  return metrics;
+/** The catalog lists every video: the points of the curve stay in the video's own results. */
+function withoutCurve({ retentionBySecond: _points, ...values }: Outcome): Outcome {
+  return values;
 }
 
 export async function ideasOf(env: Bindings): Promise<Asset[]> {
@@ -80,7 +77,7 @@ export async function readAsset(
         stage: mark?.published ? "published" : stage,
         comments: (video.comments ?? []).filter((item) => !item.resolved).length,
         pauses: pauses ? pauseRows(pauses).waiting.length : 0,
-        ...(result ? { result: { ...result, values: observations(result.values) } } : {}),
+        ...(result ? { result: { ...result, values: withoutCurve(result.values) } } : {}),
         ...(video.duration ? { seconds: video.duration } : {}),
       };
     }
