@@ -1,0 +1,99 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "simplificar/pedidos-directos",
+    "commit": "a4ab0593d6c17e9366ab715b2af31225733f70e9",
+    "fingerprint": "sha256:8bc6899706df16499b004ce817e18c9f35fc5f7a550541d5e5aebaf505dacb43",
+    "uncommittedFiles": [],
+    "fileCount": 139,
+    "inputCount": 149
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bunx vitest run tests/app/script-stories.test.tsx",
+      "durationMs": 9244,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "c002ca73948365b2cea30cc0fe5ab0f40b810399a87b85aa273fac9bc01529cf",
+      "recordedAt": "2026-12-22T23:21:52.565Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-22T23:21:52.670Z",
+      "source": "attested",
+      "summary": "Estados del pedido: en espera, en marcha, pregunta, falló (visible al volver, con Retomar y Cancelar), cancelado y listo; la respuesta a medio escribir se conserva."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-22T23:21:52.823Z",
+      "source": "attested",
+      "summary": "Recorrido en 1440 y 390: pedido fallido al reabrir la página, con Retomar y Cancelar, y pregunta con la respuesta a medio escribir que sigue al ir a otra pestaña y volver.",
+      "tool": "Playwright (Chromium headless)"
+    }
+  ],
+  "limitations": [],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-22T23:21:53.048Z",
+  "result": "verified",
+  "runId": "20261222T232143Z-359d75",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "previous run was partial and there is no verified coverage: only a full analysis can accredit the unit"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/production/draft.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/production/job-panel.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/production/use-claude-request.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/production/use-send-job.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/production/jobs.ts#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "whole unit scripts.stories-request: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Estados del pedido: en espera, en marcha, pregunta, falló (visible al volver, con Retomar y Cancelar), cancelado y listo; la respuesta a medio escribir se conserva.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-22T23:21:43.225Z",
+  "unitId": "scripts.stories-request"
+}

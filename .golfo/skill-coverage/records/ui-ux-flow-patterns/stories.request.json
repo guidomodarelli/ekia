@@ -7,10 +7,10 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "simplificar/pedidos-directos",
-      "commit": "3eecc7181fc1e99e110178fd8f8dac428c73eef4",
+      "commit": "a4ab0593d6c17e9366ab715b2af31225733f70e9",
       "files": {
         "reloop/web/src/app/routes/stories/story-request-box.tsx": "b8b335477b734fff",
-        "reloop/web/src/app/routes/production/use-claude-request.tsx": "4c0ebf7b8dd8d3b3",
+        "reloop/web/src/app/routes/production/use-claude-request.tsx": "2ab6df7d14185f93",
         "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
         "reloop/web/src/ui/choice-menu.tsx": "9355358c3a89521d",
         "reloop/web/src/ui/fields.tsx": "b2e676b51edc2ac8",
@@ -20,8 +20,8 @@
         "reloop/web/src/app/api/api-context.tsx": "79e69e3aca9040b3",
         "reloop/web/src/app/components/api-error-notice.tsx": "1e2aacccae6de381",
         "reloop/web/src/app/routes/production/data.ts": "68dadbd00808eabd",
-        "reloop/web/src/app/routes/production/job-panel.tsx": "5a16383ad7212d21",
-        "reloop/web/src/app/routes/production/use-send-job.ts": "ef33ec949153736b",
+        "reloop/web/src/app/routes/production/job-panel.tsx": "10fef5acef88718b",
+        "reloop/web/src/app/routes/production/use-send-job.ts": "e2611790093288a1",
         "reloop/web/src/ui/reui/button.tsx": "40fb68c8bacbc80b",
         "reloop/web/src/ui/tooltip.tsx": "18f8031f1daae8b7",
         "reloop/web/src/ui/popover.tsx": "a47a8677bc1cdb19",
@@ -46,6 +46,7 @@
         "reloop/web/src/ui/collapsible.tsx": "68a80b90b4e4d56f",
         "reloop/web/src/comun/attentive-status.ts": "71d943b136ebf75c",
         "reloop/web/src/app/components/claude-attentive-dock.tsx": "9d11e542c095742f",
+        "reloop/web/src/app/routes/production/draft.ts": "630c7f210d914535",
         "reloop/web/src/app/lib/share.ts": "7125818717c2a826",
         "reloop/web/src/ui/reui/tooltip.tsx": "7a416adccffab621",
         "reloop/web/src/ui/reui/dropdown-menu.tsx": "831a9614d114aa86",
@@ -107,7 +108,7 @@
         "reloop/web/src/server/production/catalog.ts": "2950eeccab3c409d",
         "reloop/web/src/server/production/publications.ts": "cd6f14beda5c52ca",
         "reloop/web/src/server/production/job-store.ts": "16f9e377e751f6bc",
-        "reloop/web/src/server/production/jobs.ts": "d1393c4663a63c8b",
+        "reloop/web/src/server/production/jobs.ts": "73cbf15fa8cb8024",
         "reloop/web/src/server/storage/recording-session.ts": "520366aeff1f13d3",
         "reloop/web/src/server/storage/recording-takes.ts": "d112baf9288ea75a",
         "reloop/web/src/server/review-input.ts": "82b64b9f56e78fce",
@@ -135,12 +136,12 @@
         "reloop/web/src/server/production/resources.ts": "d1d81aa847410e84",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:0eac3663f7e88ce93a50caecee320f90890f1b1bcd31e9443acf00e3af479163",
+      "fingerprint": "sha256:c692633eea3063eb9e101a78da629b832d3d37b995d4d4e84aea3e8b0cb3d2e0",
       "inputs": {
         "reloop/web/src/app/routes/stories/story-request-box.tsx#*": "b8b335477b734fff",
         "pkg:react": "8564c18c9e62c01d",
         "pkg:lucide-react": "c9f8c585b62b74c0",
-        "reloop/web/src/app/routes/production/use-claude-request.tsx#*": "4c0ebf7b8dd8d3b3",
+        "reloop/web/src/app/routes/production/use-claude-request.tsx#*": "2ab6df7d14185f93",
         "pkg:@tanstack/react-query": "a5c417054f869e77",
         "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
         "reloop/web/src/ui/choice-menu.tsx#*": "9355358c3a89521d",
@@ -153,8 +154,8 @@
         "reloop/web/src/app/api/api-context.tsx#*": "79e69e3aca9040b3",
         "reloop/web/src/app/components/api-error-notice.tsx#*": "1e2aacccae6de381",
         "reloop/web/src/app/routes/production/data.ts#*": "68dadbd00808eabd",
-        "reloop/web/src/app/routes/production/job-panel.tsx#*": "5a16383ad7212d21",
-        "reloop/web/src/app/routes/production/use-send-job.ts#*": "ef33ec949153736b",
+        "reloop/web/src/app/routes/production/job-panel.tsx#*": "10fef5acef88718b",
+        "reloop/web/src/app/routes/production/use-send-job.ts#*": "e2611790093288a1",
         "reloop/web/src/ui/reui/button.tsx#*": "40fb68c8bacbc80b",
         "pkg:class-variance-authority": "b91b4fa8abf17a6e",
         "pkg:radix-ui": "899de3bc74ad445f",
@@ -182,6 +183,7 @@
         "reloop/web/src/ui/collapsible.tsx#*": "68a80b90b4e4d56f",
         "reloop/web/src/comun/attentive-status.ts#*": "71d943b136ebf75c",
         "reloop/web/src/app/components/claude-attentive-dock.tsx#*": "9d11e542c095742f",
+        "reloop/web/src/app/routes/production/draft.ts#*": "630c7f210d914535",
         "reloop/web/src/app/lib/share.ts#*": "7125818717c2a826",
         "reloop/web/src/ui/reui/tooltip.tsx#*": "7a416adccffab621",
         "reloop/web/src/ui/reui/dropdown-menu.tsx#*": "831a9614d114aa86",
@@ -244,7 +246,7 @@
         "reloop/web/src/server/production/catalog.ts#*": "2950eeccab3c409d",
         "reloop/web/src/server/production/publications.ts#*": "cd6f14beda5c52ca",
         "reloop/web/src/server/production/job-store.ts#*": "16f9e377e751f6bc",
-        "reloop/web/src/server/production/jobs.ts#*": "d1393c4663a63c8b",
+        "reloop/web/src/server/production/jobs.ts#*": "73cbf15fa8cb8024",
         "reloop/web/src/server/storage/recording-session.ts#*": "520366aeff1f13d3",
         "reloop/web/src/server/storage/recording-takes.ts#*": "d112baf9288ea75a",
         "reloop/web/src/server/review-input.ts#*": "82b64b9f56e78fce",
@@ -272,57 +274,80 @@
         "reloop/web/src/server/production/resources.ts#*": "d1d81aa847410e84",
         "reloop/web/src/comun/pause-review.ts#*": "08830477c28301de"
       },
-      "uncommittedFiles": [
-        "reloop/web/src/app/routes/production/job-panel.tsx",
-        "reloop/web/src/app/routes/production/use-claude-request.tsx",
-        "reloop/web/src/app/routes/production/use-send-job.ts",
-        "reloop/web/src/app/routes/stories/story-request-box.tsx"
-      ]
+      "uncommittedFiles": []
     },
     "evidence": [
       {
-        "command": "cd reloop && bunx vitest run tests/app/stories-page.test.tsx tests/app/production/job-panel.test.tsx",
-        "durationMs": 21572,
+        "command": "cd reloop && bunx vitest run tests/app/stories-page.test.tsx",
+        "durationMs": 23329,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "fc0d492ed8511d8c930e13eb6034293c32948cd8fe85fb96f1ecca62c5b28e4c",
-        "recordedAt": "2026-12-22T23:09:50.447Z",
+        "outputSha256": "3d86188015611128e29a000c0a6829b4871d9993b70941031f134b357791b622",
+        "recordedAt": "2026-12-22T23:21:13.370Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-22T23:09:50.511Z",
+        "recordedAt": "2026-12-22T23:21:13.434Z",
         "source": "attested",
-        "summary": "Estados revisados: listo, enviando, en espera, Claude atento apagado (con botón para prenderlo), en marcha, pregunta con respuesta en el lugar, terminado con aviso, cancelado, falla con reintento y error al mandar que conserva lo escrito"
+        "summary": "Estados del pedido: en espera, en marcha, pregunta, falló (visible al volver, con Retomar y Cancelar), cancelado y listo; la respuesta a medio escribir se conserva."
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-22T23:09:50.589Z",
+        "recordedAt": "2026-12-22T23:21:13.503Z",
         "source": "attested",
-        "summary": "Historias a 1440 y 390: pedir, pregunta larga, responder, cancelar",
-        "tool": "Playwright Chromium headless"
+        "summary": "Recorrido en 1440 y 390: pedido fallido al reabrir la página, con Retomar y Cancelar, y pregunta con la respuesta a medio escribir que sigue al ir a otra pestaña y volver.",
+        "tool": "Playwright (Chromium headless)"
       }
     ],
-    "limitations": [
-      "WebKit sin probar"
-    ],
-    "mode": "full",
+    "limitations": [],
+    "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-22T23:09:50.741Z",
+    "recordedAt": "2026-12-22T23:21:13.621Z",
     "result": "verified",
-    "runId": "20261222T230904Z-83ea51",
+    "runId": "20261222T232049Z-9a5398",
     "scope": {
-      "decision": "full",
+      "decision": "incremental",
       "reasons": [
-        "no previous coverage: the whole unit is analyzed"
+        "5 relevant change(s) since the verified run"
       ],
-      "relevantChangesAtBegin": [],
+      "relevantChangesAtBegin": [
+        {
+          "change": "added",
+          "key": "reloop/web/src/app/routes/production/draft.ts#*",
+          "reason": "new visible or interactive code"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/routes/production/job-panel.tsx#*",
+          "reason": "visible or interactive code changed"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/routes/production/use-claude-request.tsx#*",
+          "reason": "visible or interactive code changed"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/routes/production/use-send-job.ts#*",
+          "reason": "visible or interactive code changed"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/server/production/jobs.ts#*",
+          "reason": "visible or interactive code changed"
+        }
+      ],
       "suggestedScope": [
-        "whole unit stories.request: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+        "reloop/web/src/app/routes/production/draft.ts (whole file) — behavior of this code in every state of the unit that uses it",
+        "reloop/web/src/app/routes/production/job-panel.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+        "reloop/web/src/app/routes/production/use-claude-request.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+        "reloop/web/src/app/routes/production/use-send-job.ts (whole file) — behavior of this code in every state of the unit that uses it",
+        "reloop/web/src/server/production/jobs.ts (whole file) — behavior of this code in every state of the unit that uses it"
       ]
     },
     "skill": {
@@ -339,6 +364,7 @@
       "name": "ui-ux-flow-patterns",
       "version": "1.7.1"
     },
-    "report": "runs/20261222T230904Z-83ea51.json"
+    "summary": "Estados del pedido: en espera, en marcha, pregunta, falló (visible al volver, con Retomar y Cancelar), cancelado y listo; la respuesta a medio escribir se conserva.",
+    "report": "runs/20261222T232049Z-9a5398.json"
   }
 }

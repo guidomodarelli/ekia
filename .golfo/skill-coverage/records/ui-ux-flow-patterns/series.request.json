@@ -7,7 +7,7 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "simplificar/pedidos-directos",
-      "commit": "3eecc7181fc1e99e110178fd8f8dac428c73eef4",
+      "commit": "a4ab0593d6c17e9366ab715b2af31225733f70e9",
       "files": {
         "reloop/web/src/app/routes/series/series-request-box.tsx": "afcf60d5e686f6e7",
         "reloop/web/src/ui/auto-grow.ts": "0fbeb630e27f4d95",
@@ -79,7 +79,7 @@
         "reloop/web/src/server/production/catalog.ts": "2950eeccab3c409d",
         "reloop/web/src/server/production/publications.ts": "cd6f14beda5c52ca",
         "reloop/web/src/server/production/job-store.ts": "16f9e377e751f6bc",
-        "reloop/web/src/server/production/jobs.ts": "d1393c4663a63c8b",
+        "reloop/web/src/server/production/jobs.ts": "73cbf15fa8cb8024",
         "reloop/web/src/comun/production/workspace.ts": "ddbb177da8287f3a",
         "reloop/web/src/server/storage/recording-session.ts": "520366aeff1f13d3",
         "reloop/web/src/server/storage/recording-takes.ts": "d112baf9288ea75a",
@@ -108,7 +108,7 @@
         "reloop/web/src/server/storage/stories-limits.ts": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:a080c9b63264d25da225a604823ed1e7dae87d34e00cf5aba856904d1efee3e9",
+      "fingerprint": "sha256:9fd91e531e68eb03859b64bdb5cce746aa8802a94be5ee72a464fab4c3ab2f67",
       "inputs": {
         "reloop/web/src/app/routes/series/series-request-box.tsx#*": "afcf60d5e686f6e7",
         "pkg:react": "8564c18c9e62c01d",
@@ -188,7 +188,7 @@
         "reloop/web/src/server/production/catalog.ts#*": "2950eeccab3c409d",
         "reloop/web/src/server/production/publications.ts#*": "cd6f14beda5c52ca",
         "reloop/web/src/server/production/job-store.ts#*": "16f9e377e751f6bc",
-        "reloop/web/src/server/production/jobs.ts#*": "d1393c4663a63c8b",
+        "reloop/web/src/server/production/jobs.ts#*": "73cbf15fa8cb8024",
         "reloop/web/src/comun/production/workspace.ts#*": "ddbb177da8287f3a",
         "reloop/web/src/server/storage/recording-session.ts#*": "520366aeff1f13d3",
         "reloop/web/src/server/storage/recording-takes.ts#*": "d112baf9288ea75a",
@@ -217,70 +217,56 @@
         "reloop/web/src/server/storage/stories-limits.ts#*": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts#*": "08830477c28301de"
       },
-      "uncommittedFiles": [
-        "reloop/web/src/app/routes/series/series-model.ts",
-        "reloop/web/src/app/routes/series/series-request-box.tsx"
-      ]
+      "uncommittedFiles": []
     },
     "evidence": [
       {
-        "command": "cd reloop && bunx vitest run tests/app/series-page.test.tsx tests/app/production/job-panel.test.tsx",
-        "durationMs": 18188,
+        "command": "cd reloop && bunx vitest run tests/app/series-page.test.tsx",
+        "durationMs": 20723,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "da1655005d3f1014f5fcb2e53c8206e33c696147d9d7965131e149b83b814cc3",
-        "recordedAt": "2026-12-22T23:10:09.732Z",
+        "outputSha256": "634f9701fbc17c3a893035117095dfa341d91ccaf8f8c40f27b446d6af257cec",
+        "recordedAt": "2026-12-22T23:20:27.038Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-22T23:10:09.792Z",
+        "recordedAt": "2026-12-22T23:20:27.134Z",
         "source": "attested",
-        "summary": "Estados revisados: listo, enviando, en espera, Claude atento apagado (con botón para prenderlo), en marcha, pregunta con respuesta en el lugar, terminado con aviso, cancelado, falla con reintento y error al mandar que conserva lo escrito"
+        "summary": "Estados del pedido: en espera, en marcha, pregunta, falló (visible al volver, con Retomar y Cancelar), cancelado y listo; la respuesta a medio escribir se conserva."
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-22T23:10:09.861Z",
+        "recordedAt": "2026-12-22T23:20:27.224Z",
         "source": "attested",
-        "summary": "Series a 1440 y 390: tema largo, Claude atento apagado, prender, en marcha, terminada",
-        "tool": "Playwright Chromium headless"
+        "summary": "Recorrido en 1440 y 390: pedido fallido al reabrir la página, con Retomar y Cancelar, y pregunta con la respuesta a medio escribir que sigue al ir a otra pestaña y volver.",
+        "tool": "Playwright (Chromium headless)"
       }
     ],
-    "limitations": [
-      "WebKit sin probar"
-    ],
+    "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-22T23:10:09.964Z",
+    "recordedAt": "2026-12-22T23:20:27.367Z",
     "result": "verified",
-    "runId": "20261222T230951Z-bda1b5",
+    "runId": "20261222T232006Z-8ef1bf",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "skill definition changed (1.7.0 → 1.7.1): SKILL.md",
-        "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
-        "2 relevant change(s) since the verified run"
+        "1 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
         {
           "change": "modified",
-          "key": "reloop/web/src/app/routes/series/series-model.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/series/series-request-box.tsx#*",
+          "key": "reloop/web/src/server/production/jobs.ts#*",
           "reason": "visible or interactive code changed"
         }
       ],
       "suggestedScope": [
-        "re-check the unit against the rules changed in ui-ux-flow-patterns/SKILL.md",
-        "reloop/web/src/app/routes/series/series-model.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/series/series-request-box.tsx (whole file) — behavior of this code in every state of the unit that uses it"
+        "reloop/web/src/server/production/jobs.ts (whole file) — behavior of this code in every state of the unit that uses it"
       ]
     },
     "skill": {
@@ -297,6 +283,7 @@
       "name": "ui-ux-flow-patterns",
       "version": "1.7.1"
     },
-    "report": "runs/20261222T230951Z-bda1b5.json"
+    "summary": "Estados del pedido: en espera, en marcha, pregunta, falló (visible al volver, con Retomar y Cancelar), cancelado y listo; la respuesta a medio escribir se conserva.",
+    "report": "runs/20261222T232006Z-8ef1bf.json"
   }
 }

@@ -7,7 +7,7 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "simplificar/pedidos-directos",
-      "commit": "3eecc7181fc1e99e110178fd8f8dac428c73eef4",
+      "commit": "a4ab0593d6c17e9366ab715b2af31225733f70e9",
       "files": {
         "reloop/web/src/app/routes/series/series-request-box.tsx": "afcf60d5e686f6e7",
         "reloop/web/src/ui/auto-grow.ts": "0fbeb630e27f4d95",
@@ -79,7 +79,7 @@
         "reloop/web/src/server/production/catalog.ts": "2950eeccab3c409d",
         "reloop/web/src/server/production/publications.ts": "cd6f14beda5c52ca",
         "reloop/web/src/server/production/job-store.ts": "16f9e377e751f6bc",
-        "reloop/web/src/server/production/jobs.ts": "d1393c4663a63c8b",
+        "reloop/web/src/server/production/jobs.ts": "73cbf15fa8cb8024",
         "reloop/web/src/comun/production/workspace.ts": "ddbb177da8287f3a",
         "reloop/web/src/server/storage/recording-session.ts": "520366aeff1f13d3",
         "reloop/web/src/server/storage/recording-takes.ts": "d112baf9288ea75a",
@@ -108,7 +108,7 @@
         "reloop/web/src/server/storage/stories-limits.ts": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:a080c9b63264d25da225a604823ed1e7dae87d34e00cf5aba856904d1efee3e9",
+      "fingerprint": "sha256:9fd91e531e68eb03859b64bdb5cce746aa8802a94be5ee72a464fab4c3ab2f67",
       "inputs": {
         "reloop/web/src/app/routes/series/series-request-box.tsx#*": "afcf60d5e686f6e7",
         "pkg:react": "8564c18c9e62c01d",
@@ -188,7 +188,7 @@
         "reloop/web/src/server/production/catalog.ts#*": "2950eeccab3c409d",
         "reloop/web/src/server/production/publications.ts#*": "cd6f14beda5c52ca",
         "reloop/web/src/server/production/job-store.ts#*": "16f9e377e751f6bc",
-        "reloop/web/src/server/production/jobs.ts#*": "d1393c4663a63c8b",
+        "reloop/web/src/server/production/jobs.ts#*": "73cbf15fa8cb8024",
         "reloop/web/src/comun/production/workspace.ts#*": "ddbb177da8287f3a",
         "reloop/web/src/server/storage/recording-session.ts#*": "520366aeff1f13d3",
         "reloop/web/src/server/storage/recording-takes.ts#*": "d112baf9288ea75a",
@@ -218,47 +218,48 @@
         "reloop/web/src/comun/pause-review.ts#*": "08830477c28301de"
       },
       "signals": {},
-      "uncommittedFiles": [
-        "reloop/web/src/app/routes/series/series-model.ts",
-        "reloop/web/src/app/routes/series/series-request-box.tsx"
-      ]
+      "uncommittedFiles": []
     },
     "evidence": [
       {
-        "command": "cd reloop && bunx vitest run tests/app/series-page.test.tsx tests/app/production/job-panel.test.tsx",
-        "durationMs": 17635,
+        "command": "cd reloop && bunx vitest run tests/app/series-page.test.tsx",
+        "durationMs": 21820,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "4d6297737c8ae384ba19910284ac6051f9bdf9abe11f9b72c0a8ff2009b9d5c4",
-        "recordedAt": "2026-12-22T23:10:55.467Z",
+        "outputSha256": "85be849428cd28222699ba16afaceea0e445cdd3b5c6f6b8dbd923896f25afca",
+        "recordedAt": "2026-12-22T23:20:49.430Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-22T23:10:55.528Z",
+        "recordedAt": "2026-12-22T23:20:49.499Z",
         "source": "attested",
-        "summary": "Mandar el pedido: pending-first, botón deshabilitado mientras viaja, clave idempotente que se conserva al reintentar; responder y cancelar: confirmados por el servidor; prender Claude atento: optimista con vuelta atrás y el botón visible hasta la respuesta; seguimiento por consulta cada 5 s y se retoma al volver a la página"
+        "summary": "Mandar, responder, retomar y cancelar esperan al servidor. El reintento conserva id y projectId; tomado el pedido, volver a pedir hace uno nuevo; un pedido fallido se puede cancelar."
       }
     ],
-    "limitations": [
-      "WebKit sin probar"
-    ],
-    "mode": "full",
+    "limitations": [],
+    "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-22T23:10:55.636Z",
+    "recordedAt": "2026-12-22T23:20:49.718Z",
     "result": "verified",
-    "runId": "20261222T231037Z-550d00",
+    "runId": "20261222T232027Z-8799b8",
     "scope": {
-      "decision": "full",
+      "decision": "incremental",
       "reasons": [
-        "no previous coverage: the whole unit is analyzed"
+        "1 relevant change(s) since the verified run"
       ],
-      "relevantChangesAtBegin": [],
+      "relevantChangesAtBegin": [
+        {
+          "change": "modified",
+          "key": "reloop/web/src/server/production/jobs.ts#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        }
+      ],
       "suggestedScope": [
-        "whole unit series.request: inventory every read, mutation and long-running operation, classify each mutation (optimistic, pending-first or server-confirmed) and review its transitions, concurrency, rollback and reconciliation"
+        "reloop/web/src/server/production/jobs.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections"
       ]
     },
     "skill": {
@@ -274,6 +275,7 @@
       "name": "optimistic-action-mutations",
       "version": "1.3.0"
     },
-    "report": "runs/20261222T231037Z-550d00.json"
+    "summary": "Mandar, responder, retomar y cancelar esperan al servidor. El reintento conserva id y projectId; tomado el pedido, volver a pedir hace uno nuevo; un pedido fallido se puede cancelar.",
+    "report": "runs/20261222T232027Z-8799b8.json"
   }
 }
