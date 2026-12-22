@@ -290,6 +290,59 @@ class ReloopPromisesTests(unittest.TestCase):
             self.assertIn(label, bundle, f"ERROR: la app no trae el botón «{label}». POR QUÉ: el reproductor ofrece las "
                                          "dos pantallas completas. CÓMO: revisá web/src/app/routes/video/player/.")
 
+    def test_a_capture_is_read_by_claude_and_saved_only_when_the_person_confirms(self):
+        """The whole path of a reading: the page uploads, the real bridge hands it to a fake assistant, the person confirms."""
+        import production_jobs
+        import watcher
+        repair = ("ERROR: la lectura de una captura no llega de punta a punta. POR QUÉ: la página, Reloop y Claude atento "
+                  "tienen que entender lo mismo. CÓMO: revisá routes/outcomes.ts, production/jobs.ts y tools/production_jobs.py.")
+        base = f"http://127.0.0.1:{self.server.port}"
+        status, attentive = self.server.request("PUT", "/api/watch", {"enabled": True})
+        self.assertEqual(status, 200, attentive)
+        self.addCleanup(self.server.request, "PUT", "/api/watch", {"enabled": False})
+        vid = self.new_video_with_file("Con captura")
+        path = f"/api/outcomes/{vid}"
+        png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+        upload = urllib.request.Request(f"{base}{path}/captures", data=png, method="POST",
+                                        headers={"content-type": "application/octet-stream"})
+        with urllib.request.urlopen(upload, timeout=30) as response:
+            capture = json.loads(response.read())["id"]
+        request = {"projectId": f"video:{vid}", "request": "Leé los números de la captura", "kind": "results",
+                   "resources": [f"video:{vid}"], "captures": [capture], "mode": "auto"}
+
+        def read_with(job_id, answer):
+            """Sends the request like the page and runs it like the listener. Returns (what Claude saw, the listener's log, the job)."""
+            seen, logged = [], []
+
+            def assistant(_source, prompt, *_rest):
+                location, = re.findall(r"/api/outcomes/\w+/captures/\w+", prompt)
+                seen.append(self.server.fetch_bytes(location)[2])
+                return True, json.dumps(answer), False
+
+            status, created = self.server.request("PUT", f"/api/production/jobs/{job_id}", request)
+            self.assertEqual(status, 200, f"{repair} {created}")
+            production_jobs.run_job({"tipo": "kit", "url": base}, job_id, watcher.http, assistant, logged.append, lambda *_: True)
+            _, job = self.server.request("GET", f"/api/production/jobs/{job_id}")
+            return seen, logged, job
+
+        metrics = {"views": 1200, "likes": 84, "averageSeconds": 7.5}
+        seen, logged, job = read_with("a" * 24, {"event": "complete", "message": "Leí la captura.", "outputs": [], "metrics": metrics})
+        self.assertEqual((seen, logged), ([png], []), repair)
+        self.assertEqual((job["state"], job.get("metrics")), ("completed", metrics), repair)
+        _, report = self.server.request("GET", path)
+        self.assertEqual(report["history"], [], "ERROR: se guardaron números sin confirmar. " + repair)
+
+        confirmed = {**metrics, "likes": 90}
+        status, saved = self.server.request("PUT", path, {"revision": 0, "values": confirmed, "job": job["id"]})
+        self.assertEqual(status, 200, f"{repair} {saved}")
+        _, report = self.server.request("GET", path)
+        self.assertEqual([(row["values"], row["job"]) for row in report["history"]], [(confirmed, job["id"])], repair)
+
+        # A number Reloop does not know must reach the person as a readable failure, not as an empty form.
+        _, _, job = read_with("b" * 24, {"event": "complete", "message": "Listo", "outputs": [], "metrics": {"magia": 3}})
+        self.assertEqual((job["state"], job.get("metrics")), ("failed", None), repair)
+        self.assertTrue(job["message"], repair)
+
     def test_the_video_page_calls_work_against_the_server(self):
         """The calls the video page makes (web/src/app/api/queries/video.ts), with the same paths and bodies: comment,
         reply, resolve, edit, delete and the owner's settings, each answering the whole meta the page shows."""
