@@ -7,7 +7,7 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "simplificar/pedidos-directos",
-      "commit": "a4ab0593d6c17e9366ab715b2af31225733f70e9",
+      "commit": "a8220cb68f2ddfb8bf1d19f08fcfdb13ee0521a8",
       "files": {
         "reloop/web/src/app/routes/series/series-request-box.tsx": "afcf60d5e686f6e7",
         "reloop/web/src/ui/auto-grow.ts": "0fbeb630e27f4d95",
@@ -222,45 +222,37 @@
     },
     "evidence": [
       {
-        "command": "cd reloop && bunx vitest run tests/app/series-page.test.tsx",
-        "durationMs": 21820,
+        "command": "cd reloop && bunx vitest run --maxWorkers 2 tests/app/series-page.test.tsx",
+        "durationMs": 17630,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "85be849428cd28222699ba16afaceea0e445cdd3b5c6f6b8dbd923896f25afca",
-        "recordedAt": "2026-12-22T23:20:49.430Z",
+        "outputSha256": "c538ad8cc16b093fe25d5f45c2abb438de80222920dbeb2067507abcab2dbb88",
+        "recordedAt": "2026-12-22T23:32:53.256Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-22T23:20:49.499Z",
+        "recordedAt": "2026-12-22T23:32:53.343Z",
         "source": "attested",
-        "summary": "Mandar, responder, retomar y cancelar esperan al servidor. El reintento conserva id y projectId; tomado el pedido, volver a pedir hace uno nuevo; un pedido fallido se puede cancelar."
+        "summary": "El seguimiento del pedido vive en el editor, que no se desmonta al cambiar de pestaña: al completarse relee las historias. Sin cambios en el envío."
       }
     ],
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-22T23:20:49.718Z",
+    "recordedAt": "2026-12-22T23:32:53.475Z",
     "result": "verified",
-    "runId": "20261222T232027Z-8799b8",
+    "runId": "20261222T233235Z-cb39ca",
     "scope": {
-      "decision": "incremental",
+      "decision": "skip",
       "reasons": [
-        "1 relevant change(s) since the verified run"
+        "verified coverage is current"
       ],
-      "relevantChangesAtBegin": [
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/production/jobs.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        }
-      ],
-      "suggestedScope": [
-        "reloop/web/src/server/production/jobs.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections"
-      ]
+      "relevantChangesAtBegin": [],
+      "suggestedScope": []
     },
     "skill": {
       "definitionFiles": {
@@ -275,7 +267,7 @@
       "name": "optimistic-action-mutations",
       "version": "1.3.0"
     },
-    "summary": "Mandar, responder, retomar y cancelar esperan al servidor. El reintento conserva id y projectId; tomado el pedido, volver a pedir hace uno nuevo; un pedido fallido se puede cancelar.",
-    "report": "runs/20261222T232027Z-8799b8.json"
+    "summary": "El seguimiento del pedido vive en el editor, que no se desmonta al cambiar de pestaña: al completarse relee las historias. Sin cambios en el envío.",
+    "report": "runs/20261222T233235Z-cb39ca.json"
   }
 }

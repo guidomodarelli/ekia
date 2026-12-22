@@ -1,0 +1,85 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "simplificar/pedidos-directos",
+    "commit": "a8220cb68f2ddfb8bf1d19f08fcfdb13ee0521a8",
+    "fingerprint": "sha256:ecf353d88a87f68812c2e30e40bf91a76d781cb905b0d4b12e63d59532f61294",
+    "uncommittedFiles": [],
+    "fileCount": 139,
+    "inputCount": 149
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bunx vitest run --maxWorkers 2 tests/app/script-stories.test.tsx",
+      "durationMs": 9741,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "a5fc6ca9dac15961c962d59ba115755e45cde7e433b214f3645fb6fc84c93e2d",
+      "recordedAt": "2026-12-22T23:33:39.886Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-22T23:33:39.957Z",
+      "source": "attested",
+      "summary": "Se suma el estado «no se pudo leer si hay un pedido», con reintento; las historias que Claude terminó en otra pestaña aparecen al volver."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-22T23:33:40.027Z",
+      "source": "attested",
+      "summary": "Recorrido en 1440 y 390 en Series y en la pestaña Historias de un guion: la lista de pedidos que no se pudo leer muestra el error con Probar de nuevo y se recupera.",
+      "tool": "Playwright (Chromium headless)"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-22T23:33:40.153Z",
+  "result": "verified",
+  "runId": "20261222T233330Z-63901e",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "2 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-stories-section.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/production/use-claude-request.tsx#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/routes/preproduction/script-stories-section.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/production/use-claude-request.tsx (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Se suma el estado «no se pudo leer si hay un pedido», con reintento; las historias que Claude terminó en otra pestaña aparecen al volver.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-22T23:33:30.053Z",
+  "unitId": "scripts.stories-request"
+}

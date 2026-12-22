@@ -7,10 +7,10 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "simplificar/pedidos-directos",
-      "commit": "a4ab0593d6c17e9366ab715b2af31225733f70e9",
+      "commit": "a8220cb68f2ddfb8bf1d19f08fcfdb13ee0521a8",
       "files": {
         "reloop/web/src/app/routes/stories/story-request-box.tsx": "b8b335477b734fff",
-        "reloop/web/src/app/routes/production/use-claude-request.tsx": "2ab6df7d14185f93",
+        "reloop/web/src/app/routes/production/use-claude-request.tsx": "1b509ed9f6911cd6",
         "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
         "reloop/web/src/ui/choice-menu.tsx": "9355358c3a89521d",
         "reloop/web/src/ui/fields.tsx": "b2e676b51edc2ac8",
@@ -136,12 +136,12 @@
         "reloop/web/src/server/production/resources.ts": "d1d81aa847410e84",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:c692633eea3063eb9e101a78da629b832d3d37b995d4d4e84aea3e8b0cb3d2e0",
+      "fingerprint": "sha256:c8d5f89554ff4b20eeceaa2b3329762db19506a1d2425dc092d5e1a79ee411eb",
       "inputs": {
         "reloop/web/src/app/routes/stories/story-request-box.tsx#*": "b8b335477b734fff",
         "pkg:react": "8564c18c9e62c01d",
         "pkg:lucide-react": "c9f8c585b62b74c0",
-        "reloop/web/src/app/routes/production/use-claude-request.tsx#*": "2ab6df7d14185f93",
+        "reloop/web/src/app/routes/production/use-claude-request.tsx#*": "1b509ed9f6911cd6",
         "pkg:@tanstack/react-query": "a5c417054f869e77",
         "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
         "reloop/web/src/ui/choice-menu.tsx#*": "9355358c3a89521d",
@@ -278,76 +278,52 @@
     },
     "evidence": [
       {
-        "command": "cd reloop && bunx vitest run tests/app/stories-page.test.tsx",
-        "durationMs": 23329,
+        "command": "cd reloop && bunx vitest run --maxWorkers 2 tests/app/stories-page.test.tsx",
+        "durationMs": 17411,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "3d86188015611128e29a000c0a6829b4871d9993b70941031f134b357791b622",
-        "recordedAt": "2026-12-22T23:21:13.370Z",
+        "outputSha256": "e56e4f91212dd1e017f8be53835e20432a50f2de5bcc2a8047745746ed8aa819",
+        "recordedAt": "2026-12-22T23:33:11.100Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-22T23:21:13.434Z",
+        "recordedAt": "2026-12-22T23:33:11.160Z",
         "source": "attested",
-        "summary": "Estados del pedido: en espera, en marcha, pregunta, falló (visible al volver, con Retomar y Cancelar), cancelado y listo; la respuesta a medio escribir se conserva."
+        "summary": "Se suma el estado «no se pudo leer si hay un pedido», con reintento; las historias que Claude terminó en otra pestaña aparecen al volver."
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-22T23:21:13.503Z",
+        "recordedAt": "2026-12-22T23:33:11.222Z",
         "source": "attested",
-        "summary": "Recorrido en 1440 y 390: pedido fallido al reabrir la página, con Retomar y Cancelar, y pregunta con la respuesta a medio escribir que sigue al ir a otra pestaña y volver.",
+        "summary": "Recorrido en 1440 y 390 en Series y en la pestaña Historias de un guion: la lista de pedidos que no se pudo leer muestra el error con Probar de nuevo y se recupera.",
         "tool": "Playwright (Chromium headless)"
       }
     ],
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-22T23:21:13.621Z",
+    "recordedAt": "2026-12-22T23:33:11.327Z",
     "result": "verified",
-    "runId": "20261222T232049Z-9a5398",
+    "runId": "20261222T233253Z-9da237",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "5 relevant change(s) since the verified run"
+        "1 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/routes/production/draft.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/production/job-panel.tsx#*",
-          "reason": "visible or interactive code changed"
-        },
         {
           "change": "modified",
           "key": "reloop/web/src/app/routes/production/use-claude-request.tsx#*",
           "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/production/use-send-job.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/production/jobs.ts#*",
-          "reason": "visible or interactive code changed"
         }
       ],
       "suggestedScope": [
-        "reloop/web/src/app/routes/production/draft.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/production/job-panel.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/production/use-claude-request.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/production/use-send-job.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/production/jobs.ts (whole file) — behavior of this code in every state of the unit that uses it"
+        "reloop/web/src/app/routes/production/use-claude-request.tsx (whole file) — behavior of this code in every state of the unit that uses it"
       ]
     },
     "skill": {
@@ -364,7 +340,7 @@
       "name": "ui-ux-flow-patterns",
       "version": "1.7.1"
     },
-    "summary": "Estados del pedido: en espera, en marcha, pregunta, falló (visible al volver, con Retomar y Cancelar), cancelado y listo; la respuesta a medio escribir se conserva.",
-    "report": "runs/20261222T232049Z-9a5398.json"
+    "summary": "Se suma el estado «no se pudo leer si hay un pedido», con reintento; las historias que Claude terminó en otra pestaña aparecen al volver.",
+    "report": "runs/20261222T233253Z-9da237.json"
   }
 }
