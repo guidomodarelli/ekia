@@ -27,18 +27,18 @@ export interface ClaudeRequest {
 /**
  * The request of one kind that a page sends and follows.
  *
- * @param options its kind, the piece it is about (then only the requests about that piece count) and what the page does
- *   when Claude finishes.
+ * @param options its kind, the piece it is about (then only the requests about that piece count) and how the page
+ *   reads again what Claude saved: with each delivery and when the request stops, however it ended.
  * @returns how to send it and its state.
  */
 export function useClaudeRequest({
   kind,
   resource = "",
-  onDone,
+  onSaved,
 }: {
   kind: JobKind;
   resource?: string;
-  onDone: (job: Job) => void;
+  onSaved: () => void;
 }): ClaudeRequest {
   const api = useApi();
   const cache = useQueryClient();
@@ -58,13 +58,19 @@ export function useClaudeRequest({
   const onClosed = useEffectEvent((closedJob: Job) => {
     setClosed((ids) => [...ids, closedJob.id]);
     setFollowed("");
-    if (closedJob.state !== "completed") return;
-    notify.info(closedJob.message, DONE_NOTICE_MS);
-    onDone(closedJob);
+    if (closedJob.state === "completed") notify.info(closedJob.message, DONE_NOTICE_MS);
   });
   useEffect(() => {
     if (job && (job.state === "completed" || job.state === "cancelled")) onClosed(job);
   }, [job]);
+
+  // what Claude saved is read again with each delivery and when it stops, however it ended
+  const stopped = !!job && !inProgress(job.state) && job.state !== "waiting";
+  const delivered = job?.outputs.length ?? 0;
+  const onAdvanced = useEffectEvent(onSaved);
+  useEffect(() => {
+    if (stopped || delivered) onAdvanced();
+  }, [followed, stopped, delivered]);
 
   // kept until Reloop takes the request, so trying again after a lost answer is the same request
   const newProject = useRef("");

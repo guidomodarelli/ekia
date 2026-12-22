@@ -198,6 +198,9 @@ function expectNoQuestionAfterDeleting(): void {
   if (screen.queryByRole("alertdialog")) throw new Error(DELETE_ASKED);
 }
 
+/** A story Claude saves while its request is going. */
+const SAVED_ID = "dddddddddddd";
+
 describe("the stories page", () => {
   let reloop: FakeReloop;
   const store = new Map<string, Story>();
@@ -553,6 +556,31 @@ describe("the stories page", () => {
       await user.click(status.getByRole("button", { name: "Responder y seguir" }));
       await waitFor(() => expect(jobs.sent[0]!.state).toBe("queued"));
     }, 15_000);
+  });
+
+  describe("what Claude saved before the request stopped", () => {
+    it.each(["failed", "cancelled"] as const)(
+      "shows up though it %s",
+      async (state) => {
+        const user = newUser();
+        mountAt("/stories", reloop.baseUrl);
+        await user.click(await screen.findByRole("button", { name: "Pedírselas a Claude" }));
+        await screen.findByRole("region", { name: "Estado del pedido" });
+        const [first] = startingStories();
+        store.set(SAVED_ID, { ...first!, id: SAVED_ID, title: "La que alcanzó a guardar" });
+        jobs.advance({ state, message: "Me quedé sin conexión", outputs: ["story:" + SAVED_ID] });
+        expect(
+          await screen.findByRole(
+            "button",
+            { name: "Abrir la historia «La que alcanzó a guardar»" },
+            { timeout: 9000 },
+          ),
+          "ERROR: lo que Claude guardó antes de frenar no aparece. POR QUÉ: la persona cree que no quedó nada y lo pide otra vez. CÓMO: revisá onSaved en use-claude-request.tsx.",
+        ).toBeTruthy();
+        expect(screen.queryByText("Me quedé sin conexión", { selector: "[data-sonner-toast] *" })).toBeNull();
+      },
+      15_000,
+    );
   });
 
   describe("an open story", () => {

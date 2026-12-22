@@ -237,7 +237,7 @@ export function ScriptEditor({
   const askedStories = useClaudeRequest({
     kind: "stories",
     resource: `script:${script.id}`,
-    onDone: () => void stories.refetch(),
+    onSaved: () => void stories.refetch(),
   });
   const [reading, setReading] = useState<ReadingScript | null>(null);
   /** «Movimiento de cámara» open: the lines as they were on screen and the phrase and shot it opened on. */

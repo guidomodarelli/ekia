@@ -39,7 +39,7 @@ export function SeriesPage() {
   const list = useQuery(seriesListQuery(api));
   const claude = useClaudeRequest({
     kind: "series",
-    onDone: () => void queryClient.invalidateQueries({ queryKey: seriesKeys.list }),
+    onSaved: () => void queryClient.invalidateQueries({ queryKey: seriesKeys.list }),
   });
   // the scripts made from each episode: until they arrive nothing says «Sin guion» (null), and the series show anyway
   const scriptList = useQuery(scriptListQuery(api));

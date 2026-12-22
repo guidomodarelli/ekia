@@ -63,7 +63,7 @@ export function StoriesPage() {
   const list = useQuery(storiesListQuery(api));
   const claude = useClaudeRequest({
     kind: "stories",
-    onDone: () => void queryClient.invalidateQueries({ queryKey: storiesKeys.list }),
+    onSaved: () => void queryClient.invalidateQueries({ queryKey: storiesKeys.list }),
   });
   // the scripts that go with the stories: until they arrive nothing is said about them (null)
   const scriptList = useQuery(scriptListQuery(api));
