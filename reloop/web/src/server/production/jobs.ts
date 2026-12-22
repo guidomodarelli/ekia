@@ -209,8 +209,7 @@ export async function changeJob(env: Bindings, id: string, sent: Record<string, 
       break;
     case "cancel":
       if (job.state === "running") job.state = "cancelling";
-      else if (job.state === "queued" || job.state === "waiting" || job.state === "interrupted")
-        job.state = "cancelled";
+      else if (["queued", "waiting", "interrupted", "failed"].includes(job.state)) job.state = "cancelled";
       else fail(409, JOB_CONFLICT);
       break;
     case "manual":

@@ -145,6 +145,13 @@ describe("durable jobs", () => {
     expect((await report(next.lease, "progress", "Listo", [], url))[1].state, `${cancelError}`).toBe("cancelling");
     expect((await report(next.lease, "cancelled", "Cancelado", [], url))[1].state, `${cancelError}`).toBe("cancelled");
   });
+  it("lets the person leave a request that failed instead of taking it up again", async () => {
+    const url = jobs + "/bc11223344556677";
+    await server.json("PUT", url, { json: { ...request, mode: "manual" } });
+    const [, taken] = await claim(url, "codex");
+    const [, failed] = await report(taken.lease, "fail", "Falta una toma", [], url);
+    expect((await command(Number(failed.revision), "cancel", url))[1].state, `${cancelError}`).toBe("cancelled");
+  });
   it("makes a lost worker recoverable and rejects an expired completion", async () => {
     const url = jobs + "/cc11223344556677";
     await server.json("PUT", "/api/watch", { json: { enabled: true } });

@@ -1,11 +1,11 @@
 /**
  * Asking Claude for something from the page where the result shows up (Series, Historias): the request goes to the queue
- * and its state, its question and its result stay on that same page. A request that was already going when the page opens
- * is picked up too.
+ * and its state, its question and its result stay on that same page. A request that was already going when the page
+ * opens is picked up too, and so is the last one if it failed: its reason and «Retomar» stay until the person decides.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
-import { inProgress, type Job, type JobKind } from "../../../comun/production/jobs.ts";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { canResume, inProgress, type Job, type JobKind } from "../../../comun/production/jobs.ts";
 import { notify } from "../../../ui/toaster.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { reasonForPerson } from "../../components/api-error-notice.tsx";
@@ -46,14 +46,12 @@ export function useClaudeRequest({
   const jobs = useQuery(jobsQuery(api));
   const [followed, setFollowed] = useState("");
   const [closed, setClosed] = useState("");
-  const going = jobs.data?.find(
-    (job) =>
-      job.kind === kind &&
-      job.id !== closed &&
-      (!resource || job.resources.includes(resource)) &&
-      (inProgress(job.state) || job.state === "waiting"),
-  );
-  if (!followed && going) setFollowed(going.id);
+  // the newest first, as the server sends them
+  const own = jobs.data?.filter((job) => job.kind === kind && (!resource || job.resources.includes(resource))) ?? [];
+  const open =
+    own.find((job) => job.id !== closed && (inProgress(job.state) || job.state === "waiting")) ??
+    own.slice(0, 1).find((job) => job.id !== closed && job.state !== "cancelled" && canResume(job.state));
+  if (!followed && open) setFollowed(open.id);
   const job = useQuery(jobQuery(api, followed)).data;
 
   const onClosed = useEffectEvent((closedJob: Job) => {
@@ -67,17 +65,22 @@ export function useClaudeRequest({
     if (job && (job.state === "completed" || job.state === "cancelled")) onClosed(job);
   }, [job]);
 
+  // kept until Reloop takes the request, so trying again after a lost answer is the same request
+  const newProject = useRef("");
   const submission = useMutation({
     mutationKey: ["production", "send", kind],
-    mutationFn: (request: string) =>
-      sendJob({
-        projectId: resource || "project:" + newId(),
+    mutationFn: (request: string) => {
+      if (!newProject.current) newProject.current = "project:" + newId();
+      return sendJob({
+        projectId: resource || newProject.current,
         request,
         kind,
         resources: resource ? [resource] : [],
         mode: "auto",
-      }),
+      });
+    },
     onSuccess: (saved) => {
+      newProject.current = "";
       setFollowed(saved.id);
       void cache.invalidateQueries({ queryKey: keys.jobs });
     },

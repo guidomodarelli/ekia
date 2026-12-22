@@ -19,6 +19,8 @@ export function useSendJob(): (request: JobRequest) => Promise<Job> {
     if (attempt.current.signature !== signature) attempt.current = { signature, id: newId() };
     const { id } = attempt.current;
     const saved = await api.call(api.rpc.api.production.jobs[":id"].$put({ param: { id }, json: request }));
+    // taken: asking for the same thing again is another request
+    attempt.current = { signature: "", id: "" };
     cache.setQueryData(keys.job(saved.id), saved);
     return saved;
   };

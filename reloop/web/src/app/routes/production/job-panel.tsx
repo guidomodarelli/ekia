@@ -13,6 +13,7 @@ import { notify } from "../../../ui/toaster.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
 import { useAttentiveResponse, useAttentiveStore } from "../../components/claude-attentive-dock.tsx";
+import { useRequestDraft } from "./draft.ts";
 import { copyText } from "../../lib/share.ts";
 import { keys, jobQuery } from "./data.ts";
 
@@ -112,7 +113,7 @@ export function JobPanel({ id }: { id: string }) {
   const cache = useQueryClient();
   const query = useQuery(jobQuery(api, id));
   const job = query.data;
-  const [answer, setAnswer] = useState("");
+  const { text: answer, setText: setAnswer } = useRequestDraft("answer." + id, "");
   const [details, setDetails] = useState(false);
   const change = useMutation({
     mutationFn: (command: JobCommand) =>
@@ -183,7 +184,7 @@ export function JobPanel({ id }: { id: string }) {
             Pasar a otro asistente
           </Button>
         ) : null}
-        {["running", "queued", "waiting"].includes(job.state) ? (
+        {["running", "queued", "waiting", "failed", "interrupted"].includes(job.state) ? (
           <Button variant="outline" disabled={pending} onClick={() => command("cancel")}>
             <Square />
             Cancelar pedido

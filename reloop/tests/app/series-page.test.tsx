@@ -1521,6 +1521,51 @@ describe("the series page", () => {
       expect(topic.value).toBe("Un tema");
     });
 
+    it("trying again after a lost answer sends the same request, so Claude does not do it twice", async () => {
+      const taken: { id: string; projectId: string }[] = [];
+      reloop.routes["PUT /api/production/jobs/*"] = (request) => {
+        taken.push({
+          id: request.path.split("/").at(-1)!,
+          projectId: (request.json as { projectId: string }).projectId,
+        });
+        return { status: 500, body: { error: "Se cortó la conexión" } };
+      };
+      mountAt("/series", reloop.baseUrl);
+      await writeTopic("Un tema");
+      fireEvent.click(send());
+      await waitFor(() => expect(taken).toHaveLength(1));
+      await waitFor(() => expect(send().hasAttribute("disabled")).toBe(false));
+      fireEvent.click(send());
+      await waitFor(() => expect(taken).toHaveLength(2));
+      expect(
+        taken[1],
+        "ERROR: el reintento salió como otro pedido. POR QUÉ: si el primero llegó, Claude hace dos series. CÓMO: conservá el projectId en use-claude-request.tsx hasta que Reloop lo tome.",
+      ).toEqual(taken[0]);
+    });
+
+    it("shows a request that failed while the page was closed, to take it up again or leave it", async () => {
+      jobs.sent.push({
+        id: "ab12ab12ab12ab12ab12ab12",
+        projectId: "project:ab12ab12ab12",
+        request: "Armame una serie",
+        kind: "series",
+        mode: "auto",
+        resources: [],
+        state: "failed",
+        revision: 2,
+        message: "No pude abrir las ideas",
+        outputs: [],
+      });
+      mountAt("/series", reloop.baseUrl);
+      expect(
+        await screen.findByText("No pude abrir las ideas"),
+        "ERROR: el pedido que falló no se ve al volver. POR QUÉ: la persona no se entera ni lo puede retomar. CÓMO: revisá qué pedidos toma use-claude-request.tsx.",
+      ).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Retomar pedido" })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Cancelar pedido" }));
+      await waitFor(() => expect(screen.queryByRole("region", { name: "Estado del pedido" })).toBeNull());
+    });
+
     it("turns Claude atento on right there when it is off, and says so when it cannot", async () => {
       let refused = true;
       const off = { status: 200, body: { enabled: false, videos: {} } };
