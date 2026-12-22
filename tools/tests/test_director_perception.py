@@ -9,6 +9,7 @@ from PIL import Image
 import pytest
 
 import ff
+from director import prosody
 from director.perception import contact_sheet, observe
 
 
@@ -120,6 +121,16 @@ def speech(tmp_path, levels, frequencies):
 
 def script(count):
     return [{"word": "a", "start": i / 2 + 0.03, "end": (i + 1) / 2 - 0.03} for i in range(count)]
+
+
+@pytest.mark.parametrize("name,levels,emphasis", [
+    ("inaudiblemente más baja", [-27.43, -27.44, -27.45, -27.44], [2]),
+    ("claramente más baja", [-27, -27, -31, -27], []),
+])
+def test_a_higher_word_counts_unless_it_is_audibly_quieter(name, levels, emphasis):
+    result = prosody._emphasis(levels, [120.3, 120.3, 190.5, 120.3])
+    check(result == emphasis, f"una palabra aguda {name} dio énfasis {result} en vez de {emphasis}",
+          "convertir el audio mueve el nivel unas centésimas según la versión de FFmpeg", "prosody.py")
 
 
 @pytest.mark.parametrize("levels,pitch,emphasis", [
