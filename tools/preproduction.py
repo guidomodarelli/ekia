@@ -13,6 +13,9 @@
       leyó: si la persona corrigió el guion mientras tanto, no pisa nada y lo dice (volvé a mirarlo con «show»).
   python preproduction.py list
       Tus guiones, tus estilos y tu ritmo.
+  python preproduction.py learnings
+      Los reels publicados con sus números: intención, formato, ganchos y pedido de cada uno y cuántas veces superó la
+      mediana de la cuenta. Leelo antes de proponer otro guion.
   python preproduction.py show <id>
       El guion completo para escribir otra versión o sumar un gancho.
   python preproduction.py hook <id> --says "…" --card "Línea uno<br>con <em>clave</em>" [--angle "desde el dolor"]
@@ -1287,6 +1290,7 @@ if __name__ == "__main__":
     s = commands.add_parser("recording", help="completa «para_grabar» y «recursos» de un guion ya guardado, sin tocar las líneas")
     s.add_argument("id"); s.add_argument("file", help="un JSON con «para_grabar» y/o «recursos» (sintaxis en la ayuda de este archivo)")
     commands.add_parser("list", help="tus guiones, estilos y ritmo")
+    commands.add_parser("learnings", help="qué enseñan los reels publicados, con sus números")
     s = commands.add_parser("show", help="un guion completo"); s.add_argument("id")
     s = commands.add_parser("hook", help="suma un gancho y estima cada versión por separado")
     s.add_argument("id"); s.add_argument("--says", required=True); s.add_argument("--card", default=""); s.add_argument("--angle", default="")
@@ -1306,6 +1310,9 @@ if __name__ == "__main__":
         save_recording(a.id, a.file)
     elif a.command == "list":
         list_all()
+    elif a.command == "learnings":
+        import reel_learnings   # it reads this module: only when the command asks for it
+        reel_learnings.show_learnings()
     elif a.command == "show":
         show(a.id)
     elif a.command == "hook":
