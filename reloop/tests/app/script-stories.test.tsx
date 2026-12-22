@@ -444,5 +444,22 @@ describe("Historias para acompañarlo", () => {
       await user.click(screen.getByRole("button", { name: "Responder y seguir" }));
       await waitFor(() => expect(jobs.sent[0]!.state).toBe("queued"));
     });
+
+    it("brings the stories Claude finished while another tab of the script was open", async () => {
+      const user = newUser();
+      openScript();
+      await user.click(await within(await sectionOf()).findByRole("button", { name: "Pedirle historias a Claude" }));
+      await waitFor(() => expect(jobs.sent).toHaveLength(1));
+      fireEvent.mouseDown(screen.getByRole("tab", { name: "Guion" }), { button: 0 });
+      await waitFor(() => expect(screen.queryByRole("region", { name: SECTION })).toBeNull());
+
+      storiesAnswer = () => ({ status: 200, body: { stories: [TALLER] } });
+      jobs.advance({ state: "completed", message: "Quedó la historia", outputs: [`story:${STORY_ID}`] });
+      expect(await screen.findByText("Quedó la historia", {}, { timeout: 9000 })).toBeTruthy();
+      expect(
+        await within(await sectionOf()).findByText("Mi día en el taller"),
+        "ERROR: la historia terminada no aparece. POR QUÉ: la persona cree que Claude no la hizo. CÓMO: seguí el pedido desde script-editor.tsx, que no se desmonta al cambiar de pestaña.",
+      ).toBeTruthy();
+    }, 15_000);
   });
 });

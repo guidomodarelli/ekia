@@ -1543,6 +1543,32 @@ describe("the series page", () => {
       ).toEqual(taken[0]);
     });
 
+    it("says it when the requests in course could not be read, and tries again", async () => {
+      const working = reloop.routes["GET /api/production/jobs"]!;
+      jobs.sent.push({
+        id: "ab12ab12ab12ab12ab12ab12",
+        projectId: "project:ab12ab12ab12",
+        request: "Armame una serie",
+        kind: "series",
+        mode: "auto",
+        resources: [],
+        state: "waiting",
+        revision: 2,
+        message: "¿A quién le hablás?",
+        outputs: [],
+      });
+      reloop.routes["GET /api/production/jobs"] = { status: 500, body: { error: "R2 no respondió" } };
+      mountAt("/series", reloop.baseUrl);
+      const notice = await screen.findByRole("alert");
+      expect(
+        notice.textContent,
+        "ERROR: no se avisó que falta leer los pedidos. POR QUÉ: parece que no hay ninguno y la persona pide otra vez. CÓMO: revisá jobs.isError en use-claude-request.tsx.",
+      ).toContain("No se pudo ver si Claude ya está con un pedido.");
+      reloop.routes["GET /api/production/jobs"] = working;
+      fireEvent.click(within(notice).getByRole("button", { name: "Probar de nuevo" }));
+      expect(await screen.findByText("¿A quién le hablás?")).toBeTruthy();
+    });
+
     it("shows a request that failed while the page was closed, to take it up again or leave it", async () => {
       jobs.sent.push({
         id: "ab12ab12ab12ab12ab12ab12",

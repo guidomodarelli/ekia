@@ -40,6 +40,7 @@ import { AUTOSAVE_DELAY_MS, FREE_DURATION, MAX_EXTRA_HOOKS } from "./preproducti
 import { SparklesIcon } from "./preproduction-icons.tsx";
 import { ReadingMode, type ReadingScript } from "./reading/reading-mode.tsx";
 import { hasLocalWorkspace } from "../../lib/device.ts";
+import { useClaudeRequest } from "../production/use-claude-request.tsx";
 import { RelatedPieces } from "../production/related-pieces.tsx";
 import { ScriptActions } from "./script-actions.tsx";
 import { isShortText } from "../../../server/storage/short-text.ts";
@@ -233,6 +234,11 @@ export function ScriptEditor({
     (script.variantes ?? []).flatMap((saved, index) => (saved.dice ? [-1 - index] : [])),
   );
   const stories = useQuery(storiesOfScriptQuery(api, script.id));
+  const askedStories = useClaudeRequest({
+    kind: "stories",
+    resource: `script:${script.id}`,
+    onDone: () => void stories.refetch(),
+  });
   const [reading, setReading] = useState<ReadingScript | null>(null);
   /** «Movimiento de cámara» open: the lines as they were on screen and the phrase and shot it opened on. */
   const [camera, setCamera] = useState<{ lines: CameraLine[]; start: string } | null>(null);
@@ -731,6 +737,7 @@ export function ScriptEditor({
           ),
           stories: (
             <ScriptStoriesSection
+              claude={askedStories}
               scriptId={script.id}
               scriptTitle={script.titulo ?? ""}
               stories={stories}

@@ -19,7 +19,7 @@ import { useApi } from "../../api/api-context.tsx";
 import { storiesKeys, type Story } from "../../api/queries/stories.ts";
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
 import { copyText } from "../../lib/share.ts";
-import { useClaudeRequest } from "../production/use-claude-request.tsx";
+import type { ClaudeRequest } from "../production/use-claude-request.tsx";
 import {
   NEW_STORY_FIRST_SCREEN,
   NEW_STORY_TITLE,
@@ -118,30 +118,27 @@ function ScriptStory({ story }: { story: Story }) {
 /**
  * The section.
  *
- * @param props the script's id and title, its stories as the editor reads them (`storiesOfScriptQuery`) and whether
- *   Reloop is on.
+ * @param props the script's id and title, its stories and what was asked from Claude as the editor follows them (this
+ *   tab goes away when another one is open) and whether Reloop is on.
  * @returns the section.
  */
 export function ScriptStoriesSection({
   scriptId,
   scriptTitle,
   stories,
+  claude,
   online,
 }: {
   scriptId: string;
   scriptTitle: string;
   stories: UseQueryResult<Story[]>;
+  claude: ClaudeRequest;
   online: boolean;
 }) {
   const api = useApi();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const headingId = useId();
-  const claude = useClaudeRequest({
-    kind: "stories",
-    resource: `script:${scriptId}`,
-    onDone: () => void queryClient.invalidateQueries({ queryKey: storiesKeys.all }),
-  });
   const create = useMutation({
     mutationKey: ["stories", "create-for-script"],
     mutationFn: () =>

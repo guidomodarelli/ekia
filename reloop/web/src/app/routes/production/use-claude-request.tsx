@@ -8,7 +8,7 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "rea
 import { canResume, inProgress, type Job, type JobKind } from "../../../comun/production/jobs.ts";
 import { notify } from "../../../ui/toaster.tsx";
 import { useApi } from "../../api/api-context.tsx";
-import { reasonForPerson } from "../../components/api-error-notice.tsx";
+import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
 import { jobQuery, jobsQuery, keys, newId } from "./data.ts";
 import { JobPanel } from "./job-panel.tsx";
 import { useSendJob } from "./use-send-job.ts";
@@ -20,7 +20,7 @@ export interface ClaudeRequest {
   /** Sends what the person wrote; answers whether Reloop took it (when not, the page keeps the text). */
   send: (request: string) => Promise<boolean>;
   sending: boolean;
-  /** Where the request stands, or `null` when there is none in course. */
+  /** Where the request stands, why it could not be read, or `null` when there is none in course. */
   status: ReactNode;
 }
 
@@ -94,5 +94,15 @@ export function useClaudeRequest({
       return false;
     }
   }
-  return { send, sending: submission.isPending, status: followed ? <JobPanel key={followed} id={followed} /> : null };
+  let status: ReactNode = null;
+  if (followed) status = <JobPanel key={followed} id={followed} />;
+  else if (jobs.isError && !jobs.data)
+    status = (
+      <ApiErrorNotice
+        title="No se pudo ver si Claude ya está con un pedido."
+        error={jobs.error}
+        onRetry={() => void jobs.refetch()}
+      />
+    );
+  return { send, sending: submission.isPending, status };
 }
