@@ -134,6 +134,13 @@ it("prioritizes a recording in progress that fits the available time", () => {
 it.each([
   ["Tengo diez minutos para grabar", { action: "record", minutes: 10 }],
   ["tengo 5 min para filmar", { action: "record", minutes: 5 }],
+  ["¿Qué puedo grabar hoy?", { action: "record" }],
+  ["qué guiones tengo para grabar", { action: "record" }],
+  ["¿Qué grabo en 10 minutos?", { action: "record", minutes: 10 }],
+  ["Quiero grabar", { action: "record" }],
+  ["Escribime un guion para grabar mañana", { action: "create", kind: "freeform" }],
+  ["Hacé una historia sobre cómo filmar", { action: "create", kind: "freeform" }],
+  ["Tengo 10 minutos para grabar, escribime algo corto", { action: "create", kind: "freeform" }],
   ["mostrame lo que todavía no publiqué", { action: "unpublished" }],
   ["¿Qué recordás?", { action: "memory" }],
   ["Sacame cinco videos de esto", { action: "create", kind: "freeform" }],
