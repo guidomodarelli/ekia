@@ -254,6 +254,29 @@ class SaveRecordingTests(unittest.TestCase):
                 self.assertIn(said, str(stopped.exception), "ERROR: «save --id» siguió con un guion que no pudo leer. POR QUÉ: lo trata como nuevo y puede pisar el existente. CÓMO: stored_script deja salir todo error que no sea un 404.")
                 self.assertEqual(self.written(fake), [], "ERROR: «save --id» subió o guardó tras una lectura fallida. POR QUÉ: pisaría un guion que existe. CÓMO: parar en stored_script antes de subir.")
 
+    def test_saving_again_without_the_shape_is_checked_with_the_one_already_saved(self):
+        why = ("ERROR: «save --id» no revisó el guion con la forma guardada. POR QUÉ: el servidor conserva la «forma» que no se manda, "
+               "y el comando tiene que aceptar y rechazar lo mismo. CÓMO: en save (tools/preproduction.py) completá la forma con la de "
+               "stored_script antes de local_script_checks.")
+        one_phrase = {"titulo": "Una frase", "gancho": "Tu precio no es caro.", "lineas": [], "descripcion": "El desarrollo."}
+        cases = ((one_phrase, "texto_corto", None), ({**one_phrase, "lineas": ["Dos.", "Tres."]}, "texto_corto", "3 frases en pantalla"),
+                 (one_phrase, "tip", "faltan las partes"), ({**one_phrase, "forma": ""}, "texto_corto", "faltan las partes"))
+        for script, saved_shape, refused in cases:
+            with self.subTest(saved_shape=saved_shape, refused=refused, sent=script.get("forma")):
+                fake = self.reloop_with()
+                fake.script["forma"] = saved_shape
+                message = ""
+                with contextlib.redirect_stdout(io.StringIO()):
+                    try:
+                        preproduction.save(self.json_file(script), gid=self.SCRIPT["id"])
+                    except SystemExit as stopped:
+                        message = str(stopped)
+                if refused:
+                    self.assertIn(refused, message, why)
+                    self.assertEqual(self.written(fake), [], why)
+                else:
+                    self.assertEqual((message, self.written(fake)), ("", [("PUT", f"/api/preproduction/scripts/{self.SCRIPT['id']}")]), why)
+
     def test_a_404_on_save_with_an_id_is_a_new_script_and_it_is_saved(self):
         fake = self.reloop_with()
         path = self.json_file({"titulo": "Guion", "gancho": "Un gancho", "lineas": ["Una línea", "Otra línea"], "cierre": "¿Y vos?", "segundos": 30})

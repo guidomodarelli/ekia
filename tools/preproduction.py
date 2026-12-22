@@ -1086,7 +1086,15 @@ def print_script_times(script, pace, source, summary):
 
 
 def save(path, gid=None, open_browser=False):
+    if gid and not ID_PATTERN.fullmatch(gid):
+        sys.exit("El id tiene que ser como 20261108-153000")
     g = simple_to_full(read_json(path))
+    if gid:
+        reloop.ensure_running()
+    stored = stored_script(gid)
+    # The server keeps the saved shape when this one does not send it, and the shape decides what is valid.
+    if stored and "forma" not in g:
+        g["forma"] = stored.get("forma") or ""
     errors, warnings, audience = local_script_checks(g)
     g.pop("profile", None)
     g.pop("audience", None)
@@ -1094,10 +1102,8 @@ def save(path, gid=None, open_browser=False):
     errors.extend(file_errors)
     if errors:
         sys.exit("✗ No lo guardé: " + "; ".join(errors) + ".")
-    if gid and not ID_PATTERN.fullmatch(gid):
-        sys.exit("El id tiene que ser como 20261108-153000")
     reloop.ensure_running()
-    warnings.extend(recording_warnings(g, stored_script(gid)))
+    warnings.extend(recording_warnings(g, stored))
     pace, source = saved_pace()
     warnings.extend(story_warnings(g, pace, audience))
     # Only trusted, local checks can contribute positions. Never forward caller-provided review data.
