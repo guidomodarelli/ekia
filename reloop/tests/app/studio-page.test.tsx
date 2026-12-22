@@ -13,6 +13,7 @@ import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
 import { notify } from "../../web/src/ui/toaster.tsx";
+import { installFakeMicrophone } from "./fake-microphone.ts";
 import { startFakeReloop, type FakeReloop, type FakeRequest, type FakeRoutes } from "./fake-reloop.ts";
 
 const CAROUSEL = "e1111111111";
@@ -168,6 +169,21 @@ async function toastSaying(text: string): Promise<HTMLElement> {
  * although it is inside `main`).
  */
 const topBar = (): HTMLElement => screen.getAllByRole("banner")[0]!;
+
+/** Claude's next version, with these slides; the page asks again when the person comes back to its window. */
+async function newVersionArrives(pieces: Map<string, Piece>, slides: string[]): Promise<void> {
+  const piece = pieces.get(CAROUSEL)!;
+  const placas = slides.map((file, index) => slide(file, { n: index + 1 }));
+  Object.assign(piece, {
+    version: 3,
+    placas,
+    versiones: [...(piece["versiones"] as unknown[]), { version: 3, placas }],
+  });
+  act(() => void window.dispatchEvent(new Event("visibilitychange")));
+  await screen.findByRole("option", { name: "Versión 3 (la última)" });
+}
+const commentBox = (number: number) =>
+  screen.getByRole("textbox", { name: `Tu comentario sobre la placa ${number}` }) as HTMLTextAreaElement;
 
 describe("the Studio", () => {
   let reloop: FakeReloop;
@@ -476,6 +492,86 @@ describe("the Studio", () => {
 
     await user.click(screen.getByRole("tab", { name: "Placa 2" }));
     expect(await screen.findByText("Placa 2 de 3")).toBeTruthy();
+  });
+
+  describe("a new version from Claude while a comment is being written", () => {
+    it("keeps the text, the marks and the slide, says so, and the comment goes to that slide", async () => {
+      mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
+      await user.click(await screen.findByRole("tab", { name: "Placa 2" }));
+      const tools = await screen.findByRole("toolbar", { name: "Herramientas para marcar" });
+      await user.click(within(tools).getByRole("button", { name: "Texto" }));
+      fireEvent.pointerDown(document.querySelector("[data-marks-layer]")!, { clientX: 0, clientY: 0, button: 0 });
+      await user.type(await screen.findByPlaceholderText("Escribí y Enter"), "acá{Enter}");
+      await user.type(commentBox(2), "Achicá la letra");
+
+      await newVersionArrives(pieces, ["d1d1d1d1d1", "d2d2d2d2d2", "d3d3d3d3d3"]);
+      expect(
+        (screen.getByRole("textbox", { name: /^Tu comentario sobre la placa/ }) as HTMLTextAreaElement).value,
+        "ERROR: llegó una versión nueva y se perdió el comentario que se estaba escribiendo. POR QUÉ: es texto de la persona y no está en ningún otro lado. CÓMO: onNewVersion en piece-view.tsx no limpia el borrador ni cambia de placa si hay algo sin guardar.",
+      ).toBe("Achicá la letra");
+
+      expect(
+        await toastSaying("Llegó la versión 3. Tu comentario sigue acá sin guardar: fijate si todavía va y guardalo."),
+      ).toBeTruthy();
+      expect(screen.getByText("Placa 2 de 3")).toBeTruthy();
+      expect(commentBox(2).value).toBe("Achicá la letra");
+      await user.click(screen.getByRole("button", { name: "Guardar comentario" }));
+      await toastSaying("Comentario guardado.");
+      expect(requestsTo(reloop, "POST", `/api/studio/piece/${CAROUSEL}/comment`).at(-1)?.json).toMatchObject({
+        placa: 2,
+        text: "Achicá la letra",
+        draw: [{ tool: "text", text: "acá" }],
+      });
+    });
+
+    it("when its slide is gone, keeps the comment on the first one and says it", async () => {
+      mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
+      await user.click(await screen.findByRole("tab", { name: "Placa 3" }));
+      await user.type(commentBox(3), "Sacá esto");
+
+      await newVersionArrives(pieces, ["d1d1d1d1d1"]);
+
+      expect(
+        await toastSaying(
+          "Llegó la versión 3 y ya no tiene la placa 3. Tu comentario quedó en la placa 1 sin guardar: fijate si todavía va.",
+        ),
+      ).toBeTruthy();
+      expect(commentBox(1).value).toBe("Sacá esto");
+    });
+
+    it("while dictating, before the first words, it stays on its slide", async () => {
+      const microphone = installFakeMicrophone();
+      try {
+        mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
+        await user.click(await screen.findByRole("tab", { name: "Placa 2" }));
+        await user.click(screen.getByRole("button", { name: "Dictar" }));
+        await screen.findByRole("button", { name: "Terminar" });
+        await newVersionArrives(pieces, ["d1d1d1d1d1", "d2d2d2d2d2"]);
+        expect(screen.getByText("Placa 2 de 2")).toBeTruthy();
+      } finally {
+        cleanup();
+        microphone.uninstall();
+      }
+    });
+
+    it("with nothing written, goes to the first slide of the new one", async () => {
+      mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
+      await user.click(await screen.findByRole("tab", { name: "Placa 2" }));
+      await newVersionArrives(pieces, ["d1d1d1d1d1", "d2d2d2d2d2"]);
+      expect(await toastSaying("Llegó la versión 3: revisala.")).toBeTruthy();
+      expect(screen.getByText("Placa 1 de 2")).toBeTruthy();
+    });
+  });
+
+  it("does not let you look at another version with a comment unsaved: it would end up on another slide", async () => {
+    mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
+    await user.click(await screen.findByRole("tab", { name: "Placa 2" }));
+    const box = screen.getByRole("textbox", { name: "Tu comentario sobre la placa 2" }) as HTMLTextAreaElement;
+    await user.type(box, "Achicá la letra");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Versión" }), "1");
+    expect(await toastSaying("Guardá el comentario de esta placa antes de pasar a otra (o borralo).")).toBeTruthy();
+    expect(screen.getByText("Placa 2 de 3")).toBeTruthy();
+    expect(box.isConnected && box.value).toBe("Achicá la letra");
   });
 
   it("deletes a comment", async () => {
