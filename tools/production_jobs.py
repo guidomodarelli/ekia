@@ -15,6 +15,12 @@ BAD_REPLY = "No pude confirmar la respuesta del asistente. Revisá las piezas qu
 MISSING_RESULT = "No encontré la pieza pedida en Reloop. Revisá las entregas antes de retomar."
 LOST_CONTACT = "Perdí la conexión con Reloop. Revisá las piezas guardadas y retomá el pedido."
 CANCELLED = "Se frenó el pedido. Las piezas guardadas siguen disponibles."
+# The Estudio makes carousels and stories the same way: only what the slides are changes.
+STUDIO_TASK = ("Armá {piece} en el Estudio con studio.py new y mirá cada placa antes de entregar. Si hay un video en resources, sale de "
+               "ahí: leé su transcripción y usá sus cuadros de fondo. Si no, mirá las fotos de studio.py backgrounds. Si el pedido trae "
+               "capturas de referencia de otro creador, bajalas con studio.py download y tomá la estructura y el ritmo, nunca sus textos. "
+               "Si en resources hay una pieza, rehacé esa, no una nueva: avisá con studio.py start, leé los comentarios y las marcas con "
+               "studio.py show, subila con studio.py version y entregala. No inventes experiencias, datos ni resultados suyos.")
 TASKS = {
     "freeform": ("Decidí qué hace falta según el pedido y el material: un guion, una serie, historias, un carrusel, una edición "
                  "o solo una respuesta. Usá la herramienta del kit que corresponda y vinculá cada pieza que crees."),
@@ -43,7 +49,8 @@ TASKS = {
                 "Guardá con stories.py save solo las que la persona elija en messages, y ninguna antes. El formato, los grupos, los tipos "
                 "y los límites están en stories.py --help. No inventes experiencias, resultados ni testimonios: dejá el lugar marcado y "
                 "preguntá. Si pide placas ya diseñadas, armalas con studio.py."),
-    "carousel": "Armá y revisá las placas del carrusel en el Estudio con studio.py.",
+    "carousel": STUDIO_TASK.format(piece="el carrusel"),
+    "storySlides": STUDIO_TASK.format(piece="la secuencia de historias"),
     "edit": "Editá el material elegido con auto_edit.py o corregí la versión con su devolución según corresponda.",
     "compare": ("Seguí context.comparison. Para streams usá compare_edits.render_comparison con baseId, alternativeId, "
                 "revision y una ruta libre para la nueva versión. Para layers usá el proyecto editable. "

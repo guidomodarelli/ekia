@@ -2,7 +2,7 @@
  * One piece, slide by slide (`/studio#/pieza/<id>`): the strip of slides, the slide with the marks over it, its
  * comments and the box to write one (or dictate it), the post's text, the older versions (and going back to one), and
  * the bar at the bottom with what the status allows: «Hacer de nuevo» (Claude redoes it with the comments),
- * «Aprobar», «Volver a Revisar», «Copiar el pedido» and «Descargar todo». A new version from Claude shows by itself.
+ * «Aprobar», «Volver a Revisar» and «Descargar todo». A new version from Claude shows by itself.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -20,10 +20,13 @@ import { useApi } from "../../api/api-context.tsx";
 import { STUDIO_KEYS, studioChanges, studioPieceQuery, type StudioCommentDraft } from "../../api/queries/studio.ts";
 import { ApiErrorNotice, messageForPerson } from "../../components/api-error-notice.tsx";
 import { copyText } from "../../lib/share.ts";
+import { useClaudeRequest } from "../production/use-claude-request.tsx";
 import { useDictation } from "../../lib/use-dictation.ts";
 import { MarksLayer, MarksToolbar, useSlideMarks } from "./slide-marks.tsx";
 import {
   HOME_HASH,
+  PIECE_RESOURCE,
+  STUDIO_JOB,
   aspectRatioOf,
   commentsOfSlide,
   downloadBaseName,
@@ -257,6 +260,19 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
     mutationFn: (versionNumber: number) => studioChanges.goBackTo(api, id, versionNumber),
   });
 
+  const claude = useClaudeRequest({
+    kind: STUDIO_JOB[piece?.tipo ?? "carrusel"],
+    resource: PIECE_RESOURCE + id,
+    onSaved: () => {
+      void queryClient.invalidateQueries({ queryKey: STUDIO_KEYS.piece(id) });
+      void queryClient.invalidateQueries({ queryKey: STUDIO_KEYS.pieces });
+    },
+    // nobody is redoing it any more
+    onCancelled: () => {
+      if (piece?.estado === "hacer_de_nuevo") void setStatus("revisar");
+    },
+  });
+
   async function setStatus(status: PieceStatus): Promise<boolean> {
     try {
       keep((await statusChange.mutateAsync(status)).pieza);
@@ -327,12 +343,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
       notify.info("Dejá al menos un comentario, así Claude sabe qué cambiar.", UNSAVED_NOTICE_MS);
       return;
     }
-    if (!(await setStatus("hacer_de_nuevo"))) return;
-    await copyAndSay(
-      redoRequest(piece),
-      "Listo. Si Claude está mirando Reloop, arranca solo. Si no, pegale el pedido (ya está copiado).",
-      LONG_NOTICE_MS,
-    );
+    if (await claude.send(redoRequest(piece))) await setStatus("hacer_de_nuevo");
   }
   async function approve(): Promise<void> {
     if (hasUnsavedComment()) return;
@@ -392,7 +403,8 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
           )}
           <span>· {plural(slides.length, "placa")}</span>
         </div>
-        {working ? (
+        {claude.status}
+        {working && !claude.status ? (
           <Notice
             tone="warning"
             className="mt-3.5 mb-2.5"
@@ -537,29 +549,28 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
         </div>
         <div className="sticky bottom-0 z-(--layer-page-floating) -mx-1 mt-7 flex flex-wrap items-center justify-end gap-2.5 bg-[linear-gradient(transparent,var(--background)_18px)] px-1 pt-3.5 pb-[calc(14px+env(safe-area-inset-bottom))] max-sm:justify-stretch">
           {shown.estado === "hacer_de_nuevo" ? (
-            <>
-              <FooterText>
-                Le pediste a Claude que la haga de nuevo. Si está mirando Reloop, arranca solo. Si no, pegale el pedido
-                en el chat.
-              </FooterText>
-              <Button
-                variant="outline"
-                size="lg"
-                className={FOOTER_BUTTON}
-                disabled={statusChange.isPending}
-                onClick={() => void setStatus("revisar")}
-              >
-                Volver a Revisar
-              </Button>
-              <Button
-                variant="default"
-                size="lg"
-                className={FOOTER_BUTTON}
-                onClick={() => void copyAndSay(redoRequest(shown), "Copiado: pegalo en el chat de Claude.")}
-              >
-                Copiar el pedido
-              </Button>
-            </>
+            claude.status ? null : (
+              <>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  className={FOOTER_BUTTON}
+                  disabled={statusChange.isPending}
+                  onClick={() => void setStatus("revisar")}
+                >
+                  Volver a Revisar
+                </Button>
+                <Button
+                  variant="default"
+                  size="lg"
+                  className={FOOTER_BUTTON}
+                  disabled={claude.sending}
+                  onClick={() => void claude.send(redoRequest(shown))}
+                >
+                  Pedírselo a Claude
+                </Button>
+              </>
+            )
           ) : shown.estado === "aprobado" ? (
             <>
               <FooterText>
@@ -590,7 +601,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
                 variant="outline"
                 size="lg"
                 className={FOOTER_BUTTON}
-                disabled={statusChange.isPending}
+                disabled={statusChange.isPending || claude.sending}
                 onClick={() => void redo()}
               >
                 Hacer de nuevo

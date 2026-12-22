@@ -5,18 +5,15 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  PENDING_REQUEST_LIFETIME_MS,
   buildRequest,
   commentsOfSlide,
   downloadBaseName,
-  newPieceForRequest,
   parseStudioHash,
   pendingCommentCount,
   pieceHash,
   redoRequest,
   slidesOf,
   versionNumbers,
-  type PendingRequest,
   type StudioPiece,
 } from "../../web/src/app/routes/studio/studio-model.ts";
 
@@ -48,7 +45,8 @@ describe("the request for Claude", () => {
   it("from one of your videos names it, and adds what you want when you wrote it", () => {
     expect(buildRequest({ mode: "carrusel", source: "video", idea: "", video, captureIds: [], author: "" })).toEqual({
       ok: true,
-      text: 'Armame un carrusel en el Estudio de Reloop con mi video "Mi podcast" (Reloop a1a1a1a1a1).',
+      text: 'Armame un carrusel con mi video "Mi podcast".',
+      resources: ["video:a1a1a1a1a1"],
     });
     expect(
       buildRequest({
@@ -61,7 +59,8 @@ describe("the request for Claude", () => {
       }),
     ).toEqual({
       ok: true,
-      text: 'Armame una secuencia de historias en el Estudio de Reloop con mi video "Mi podcast" (Reloop a1a1a1a1a1). Lo que quiero: la parte del final',
+      text: 'Armame una secuencia de historias con mi video "Mi podcast". Lo que quiero: la parte del final',
+      resources: ["video:a1a1a1a1a1"],
     });
   });
 
@@ -90,7 +89,8 @@ describe("the request for Claude", () => {
       }),
     ).toEqual({
       ok: true,
-      text: "Armame un carrusel educativo en el Estudio de Reloop sobre esto: cómo editar rápido",
+      text: "Armame un carrusel educativo sobre esto: cómo editar rápido",
+      resources: [],
     });
     expect(
       buildRequest({
@@ -103,7 +103,8 @@ describe("the request for Claude", () => {
       }),
     ).toEqual({
       ok: true,
-      text: "Armame una secuencia de historias en el Estudio de Reloop sobre esto: mi semana grabando",
+      text: "Armame una secuencia de historias sobre esto: mi semana grabando",
+      resources: [],
     });
   });
 
@@ -122,15 +123,14 @@ describe("the request for Claude", () => {
       }),
     ).toEqual({
       ok: true,
-      text: "Armame un carrusel en el Estudio de Reloop inspirado en otro creador (@otra). Mirá las capturas que subí a Reloop (a1a1a1a1a1, b2b2b2b2b2): tomá la estructura y el ritmo, no sus textos. Mi tema: mi rutina",
+      text: "Armame un carrusel inspirado en otro creador (@otra). Capturas de referencia: a1a1a1a1a1, b2b2b2b2b2. Mi tema: mi rutina",
+      resources: [],
     });
   });
 
   it("to redo a piece names it with its title", () => {
-    expect(redoRequest(PIECE)).toBe(
-      'Hacé de nuevo la pieza e0123456789 del Estudio ("Cinco errores") con mis comentarios.',
-    );
-    expect(redoRequest({ ...PIECE, titulo: "" })).toContain('("sin título")');
+    expect(redoRequest(PIECE)).toBe('Hacé de nuevo "Cinco errores" con mis comentarios.');
+    expect(redoRequest({ ...PIECE, titulo: "" })).toContain('"sin título"');
   });
 });
 
@@ -174,36 +174,5 @@ describe("the Studio's address", () => {
     expect(parseStudioHash("/pieza/e0123456789")).toEqual({ view: "piece", id: "e0123456789" });
     expect(parseStudioHash("/pieza/no-es-un-id")).toEqual({ view: "home" });
     expect(pieceHash("e0123456789")).toBe("/pieza/e0123456789");
-  });
-});
-
-describe("the request that waits for its piece", () => {
-  const now = Date.UTC(2026, 10, 29, 12);
-  const pending = (known: string[] | null, ageMs = 0): PendingRequest => ({
-    t: now - ageMs,
-    modo: "carrusel",
-    p: "Armame…",
-    conocidos: known,
-  });
-  const pieces = [{ id: "e0000000001" }, { id: "e0000000002" }, { id: "e0000000003" }];
-
-  it("opens the last piece that was not there when it was copied", () => {
-    expect(newPieceForRequest(pending(["e0000000001"]), pieces, now)).toEqual({
-      kind: "arrived",
-      piece: { id: "e0000000003" },
-    });
-  });
-
-  it("learns the pieces there were when the list had not arrived yet", () => {
-    expect(newPieceForRequest(pending(null), pieces, now)).toEqual({
-      kind: "learned",
-      request: pending(["e0000000001", "e0000000002", "e0000000003"]),
-    });
-  });
-
-  it("keeps waiting while nothing new arrives, and forgets it after three hours", () => {
-    expect(newPieceForRequest(pending(pieces.map((each) => each.id)), pieces, now)).toEqual({ kind: "waiting" });
-    expect(newPieceForRequest(pending([], PENDING_REQUEST_LIFETIME_MS + 1), pieces, now)).toEqual({ kind: "none" });
-    expect(newPieceForRequest(null, pieces, now)).toEqual({ kind: "none" });
   });
 });

@@ -25,6 +25,7 @@ const DELIVERIES: Record<JobKind, string[]> = {
   variants: ["video", "piece"],
   stories: ["story", "piece"],
   carousel: ["piece"],
+  storySlides: ["piece"],
   results: [],
 };
 const AUTO_LEASE_MS = 120_000;

@@ -1,10 +1,10 @@
 /**
  * What the Studio remembers in the browser, with the old page's keys so nothing is lost on the move: the tab, the
- * source and the draft of each tab, the chosen video, the other creator's name, the request waiting for its piece
+ * source and the draft of each tab, the chosen video, the other creator's name
  * (`localStorage`) and the captures of this visit (`sessionStorage`). A browser that blocks storage keeps working
  * without remembering.
  */
-import type { PendingRequest, StudioMode, StudioSource } from "./studio-model.ts";
+import type { StudioMode, StudioSource } from "./studio-model.ts";
 
 export const STUDIO_STORAGE_KEYS = {
   mode: "studio_mode",
@@ -12,7 +12,6 @@ export const STUDIO_STORAGE_KEYS = {
   draft: (mode: StudioMode) => `studio_draft_${mode}`,
   video: "studio_video",
   author: "studio_author",
-  pendingRequest: "studio_pending_request",
   captures: (mode: StudioMode) => `studio_captures_${mode}`,
   /** The person's name for the comments (the same one every Reloop page uses). */
   ownerName: "reviewer_name",
@@ -66,20 +65,6 @@ export const writeAuthor = (author: string): void => write(local, STUDIO_STORAGE
 /** The name the comments go with: the person's, or «Vos». */
 export const readOwnerName = (): string =>
   read(local, STUDIO_STORAGE_KEYS.ownerName) || (window as { RELOOP_OWNER?: string }).RELOOP_OWNER || "Vos";
-
-export function readPendingRequest(): PendingRequest | null {
-  const saved = read(local, STUDIO_STORAGE_KEYS.pendingRequest);
-  if (!saved) return null;
-  try {
-    const parsed = JSON.parse(saved) as PendingRequest | null;
-    return parsed && typeof parsed.t === "number" && typeof parsed.p === "string" ? parsed : null;
-  } catch (parseError) {
-    console.warn("studio-storage:readPendingRequest est_pedido no es JSON; lo ignoro", parseError);
-    return null;
-  }
-}
-export const writePendingRequest = (request: PendingRequest | null): void =>
-  write(local, STUDIO_STORAGE_KEYS.pendingRequest, request ? JSON.stringify(request) : null);
 
 export function readCaptures(mode: StudioMode): string[] {
   const saved = read(session, STUDIO_STORAGE_KEYS.captures(mode));

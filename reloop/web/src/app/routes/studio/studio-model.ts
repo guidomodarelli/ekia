@@ -1,8 +1,9 @@
 /**
  * The Studio's rules, without the page: what a piece is (as `/api/studio/*` answers it), the request for Claude from each
- * source, which slides and comments a version shows, the downloads' names, the address of the old page
- * (`/studio#/pieza/<id>`) and the request that waits for the piece Claude makes.
+ * source, which slides and comments a version shows, the downloads' names and the address of the old page
+ * (`/studio#/pieza/<id>`).
  */
+import type { JobKind } from "../../../comun/production/jobs.ts";
 import type { DrawShape } from "../video/model/video-meta.ts";
 
 /** The Studio's two tabs, as Reloop saves a piece's `tipo`. */
@@ -125,6 +126,14 @@ const MIN_TOPIC_WORDS = 3;
  */
 export const wordCount = (text: string): number => (text.trim().match(/\S+/g) ?? []).length;
 
+/** How a piece is named in a request's material and in what Claude delivers. */
+export const PIECE_RESOURCE = "piece:";
+/** What is asked from each tab, so each one follows its own. */
+export const STUDIO_JOB = { carrusel: "carousel", historias: "storySlides" } as const satisfies Record<
+  StudioMode,
+  JobKind
+>;
+
 /** What the person filled in to ask for a piece. */
 export interface RequestInput {
   mode: StudioMode;
@@ -136,10 +145,11 @@ export interface RequestInput {
 }
 
 /** The request for Claude, or what is missing (and whether the idea's field should take the focus). */
-export type RequestResult = { ok: true; text: string } | { ok: false; problem: string; focusIdea: boolean };
+export type RequestResult =
+  { ok: true; text: string; resources: string[] } | { ok: false; problem: string; focusIdea: boolean };
 
 /**
- * The request the person pastes in Claude's chat, the same words as the old page.
+ * The request for Claude: only what the person chose. How a piece is made is in `TASKS` (`tools/production_jobs.py`).
  *
  * @param input the tab, the source and what was filled in.
  * @returns the request or what is missing.
@@ -153,9 +163,8 @@ export function buildRequest(input: RequestInput): RequestResult {
     const name = input.video.title || input.video.vid;
     return {
       ok: true,
-      text:
-        `Armame ${pieceDescription} en el Estudio de Reloop con mi video "${name}" (Reloop ${input.video.vid}).` +
-        (idea ? ` Lo que quiero: ${idea}` : ""),
+      text: `Armame ${pieceDescription} con mi video "${name}".` + (idea ? ` Lo que quiero: ${idea}` : ""),
+      resources: [`video:${input.video.vid}`],
     };
   }
   if (input.source === "tema") {
@@ -164,8 +173,9 @@ export function buildRequest(input: RequestInput): RequestResult {
     return {
       ok: true,
       text: isCarousel
-        ? `Armame un carrusel educativo en el Estudio de Reloop sobre esto: ${idea}`
-        : `Armame una secuencia de historias en el Estudio de Reloop sobre esto: ${idea}`,
+        ? `Armame un carrusel educativo sobre esto: ${idea}`
+        : `Armame una secuencia de historias sobre esto: ${idea}`,
+      resources: [],
     };
   }
   if (!input.captureIds.length)
@@ -174,20 +184,21 @@ export function buildRequest(input: RequestInput): RequestResult {
   return {
     ok: true,
     text:
-      `Armame ${pieceDescription} en el Estudio de Reloop inspirado en otro creador${author ? ` (${author})` : ""}. ` +
-      `Mirá las capturas que subí a Reloop (${input.captureIds.join(", ")}): tomá la estructura y el ritmo, no sus textos.` +
+      `Armame ${pieceDescription} ${isCarousel ? "inspirado" : "inspirada"} en otro creador${author ? ` (${author})` : ""}. ` +
+      `Capturas de referencia: ${input.captureIds.join(", ")}.` +
       (idea ? ` Mi tema: ${idea}` : ""),
+    resources: [],
   };
 }
 
 /**
- * The request to redo a piece with the comments («Hacer de nuevo», «Copiar el pedido»).
+ * The request to redo a piece with the comments («Hacer de nuevo»): the piece itself goes as its resource.
  *
  * @param piece the piece.
  * @returns the request.
  */
-export const redoRequest = (piece: Pick<StudioPiece, "id" | "titulo">): string =>
-  `Hacé de nuevo la pieza ${piece.id} del Estudio ("${piece.titulo || "sin título"}") con mis comentarios.`;
+export const redoRequest = (piece: Pick<StudioPiece, "titulo">): string =>
+  `Hacé de nuevo "${piece.titulo || "sin título"}" con mis comentarios.`;
 
 /**
  * The slides of the version being viewed: an older one while it is still kept, otherwise the last one.
@@ -289,55 +300,3 @@ export const pieceHash = (id: string): string => `/pieza/${id}`;
 
 /** The home's hash. */
 export const HOME_HASH = "/";
-
-/** A copied request waits this long for its piece; after that it is forgotten. */
-export const PENDING_REQUEST_LIFETIME_MS = 3 * 3600 * 1000;
-
-/** The request copied for Claude, waiting for its piece (`studio_pending_request`). */
-export interface PendingRequest {
-  /** When it was copied (ms). */
-  t: number;
-  modo: StudioMode;
-  /** The request, to copy it again. */
-  p: string;
-  /** The pieces there were when it was copied; `null` when the list had not arrived yet. */
-  conocidos: string[] | null;
-}
-
-/** What the list of pieces means for the waiting request. */
-export type RequestProgress<Piece> =
-  | { kind: "none" }
-  | { kind: "waiting" }
-  | { kind: "learned"; request: PendingRequest }
-  | { kind: "arrived"; piece: Piece };
-
-/**
- * Whether the request is still waiting.
- *
- * @param request the saved request.
- * @param now the time (ms).
- * @returns whether it waits.
- */
-export const isRequestWaiting = (request: PendingRequest | null, now: number): request is PendingRequest =>
-  !!request && now - request.t <= PENDING_REQUEST_LIFETIME_MS;
-
-/**
- * Compares the list of pieces with the waiting request: the last new piece is Claude's answer.
- *
- * @param request the saved request.
- * @param pieces the pieces Reloop lists now, in its order.
- * @param now the time (ms).
- * @returns what to do.
- */
-export function newPieceForRequest<Piece extends { id: string }>(
-  request: PendingRequest | null,
-  pieces: readonly Piece[],
-  now: number,
-): RequestProgress<Piece> {
-  if (!isRequestWaiting(request, now)) return { kind: "none" };
-  if (!Array.isArray(request.conocidos))
-    return { kind: "learned", request: { ...request, conocidos: pieces.map((piece) => piece.id) } };
-  const known = request.conocidos;
-  const arrived = pieces.filter((piece) => !known.includes(piece.id)).at(-1);
-  return arrived ? { kind: "arrived", piece: arrived } : { kind: "waiting" };
-}
