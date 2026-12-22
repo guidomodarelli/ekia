@@ -577,7 +577,7 @@ describe("el botón en una página que se desplaza (el celu)", () => {
     expect(
       fits,
       `ERROR: el botón quedó «${fits}» sobre una fila de una lista. POR QUÉ: en el celu las filas llenan la pantalla y Claude atento desaparecía (29/11/2026). CÓMO: en install.ts, un control que se va al desplazar cuenta solo si el botón le tapa una buena parte (COVERED_SHARE).`,
-    ).toBe("normal");
+    ).toBe("light");
   });
 
   it("en una página que se desplaza no tapa un control chico que está debajo al abrirla", () => {
@@ -586,7 +586,7 @@ describe("el botón en una página que se desplaza (el celu)", () => {
     expect(
       fits,
       `ERROR: el botón quedó «${fits}» encima de un control chico (una herramienta de dibujo, «✓ Bien»). POR QUÉ: al abrir el video o el reel en el celu lo tapaba hasta desplazar la página (29/11/2026). CÓMO: en install.ts, contar los controles que se van al desplazar cuando el botón les tapa al menos COVERED_SHARE.`,
-    ).not.toBe("normal");
+    ).toBe("hidden");
   });
 
   it("tampoco tapa la esquina de un botón («✓ Bien» bajo la luz sola, un 21 %)", () => {
@@ -595,7 +595,7 @@ describe("el botón en una página que se desplaza (el celu)", () => {
     expect(
       fits,
       `ERROR: el botón quedó «${fits}» sobre la esquina de un botón. POR QUÉ: en el reel de Lite la luz sola tapaba la esquina de «✓ Bien» (29/11/2026). CÓMO: en install.ts, bajar COVERED_SHARE por debajo de lo que tapa (21 %) y por encima de una fila (menos del 10 %).`,
-    ).not.toBe("normal");
+    ).toBe("hidden");
   });
 
   it("no cuenta un control escondido detrás de otra cosa (el «Eliminar» detrás de una fila de Lite)", () => {
@@ -611,17 +611,28 @@ describe("el botón en una página que se desplaza (el celu)", () => {
     expect(
       fits,
       `ERROR: el botón quedó «${fits}» por un control que no se ve. POR QUÉ: en la lista de Lite cada fila esconde su «Eliminar» y Claude atento desaparecía. CÓMO: en install.ts, contar un control solo si es lo primero que se ve en ese punto (sin contar el botón).`,
-    ).toBe("normal");
+    ).toBe("light");
+  });
+
+  it("en el celu muestra solo la luz: el interruptor queda en el panel y no tapa texto", () => {
+    const page = layOutPage({ pageHeight: 1557, viewportWidth: 390, viewportHeight: 844 });
+    const dock = mountAttentiveDock(document, store, { currentVid: null, now: () => NOW });
+    page.place(bar(), [292, 792, 82, 36]);
+    page.place(document.getElementById("herramienta")!, [16, 20, 70, 40]); // nothing under the button
+    expect(
+      sizeThatFits(document, dock),
+      "ERROR: en el celu el botón flotante ocupa la luz y el interruptor. POR QUÉ: tapa el doble de texto en la pantalla más chica (22/12/2026). CÓMO: en install.ts, por debajo de PHONE_MAX_WIDTH_PX el tamaño más grande es «light».",
+    ).toBe("light");
   });
 
   it("en una página que no se desplaza sigue achicándose para no tapar un control", () => {
     const dock = mountOverControl(700);
-    expect(sizeThatFits(document, dock)).not.toBe("normal");
+    expect(sizeThatFits(document, dock)).toBe("hidden");
   });
 
   it("un control fijo (que no se va al desplazar) sigue contando", () => {
     const dock = mountOverControl(1557, { controlIsFixed: true });
-    expect(sizeThatFits(document, dock)).not.toBe("normal");
+    expect(sizeThatFits(document, dock)).toBe("hidden");
   });
 
   it("deja lugar abajo de la página para que el último control quede por encima del botón", () => {
