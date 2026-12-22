@@ -11,12 +11,17 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ApiFailure } from "../web/src/server/http.ts";
 import {
+  MAX_FRAME_TEXT_LENGTH,
+  MAX_FRAME_VISUAL_LENGTH,
   MAX_POLL_OPTIONS,
+  MAX_STICKER_OPTION_LENGTH,
+  MAX_STICKER_PROMPT_LENGTH,
   MAX_STORY_FRAMES,
   MAX_STORY_TITLE_LENGTH,
   MAX_STORY_WHY_LENGTH,
   MIN_POLL_OPTIONS,
   RECOMMENDED_FRAMES,
+  RECOMMENDED_FRAMES_BY_KIND,
   STICKER_TYPES,
   STORY_KINDS,
   STORY_PURPOSE_HINTS,
@@ -74,6 +79,28 @@ const WRONG_BODIES: Record<string, unknown> = {
   "archivo que no es un objeto": withFrames([frame({ media: "foto.png" })]),
   "archivo con un id que no es uno": withFrames([frame({ media: { id: "corto" } })]),
   "archivo sin id": withFrames([frame({ media: {} })]),
+  "título largo": { ...withFrames([frame()]), title: "x".repeat(MAX_STORY_TITLE_LENGTH + 1) },
+  "por qué largo": { ...withFrames([frame()]), why: "y".repeat(MAX_STORY_WHY_LENGTH + 1) },
+  "lo que se ve largo": withFrames([frame(), frame({ visual: "v".repeat(MAX_FRAME_VISUAL_LENGTH + 1) })]),
+  "texto de pantalla largo": withFrames([frame({ text: "línea\n".repeat(MAX_FRAME_TEXT_LENGTH) })]),
+  "pregunta larga": withSticker({ type: "question", prompt: "p".repeat(MAX_STICKER_PROMPT_LENGTH + 1) }),
+  "pregunta larga en una pantalla sin sticker": withSticker({ prompt: "p".repeat(MAX_STICKER_PROMPT_LENGTH + 1) }),
+  "opción larga, contada desde la primera aunque haya una en blanco": withSticker({
+    type: "poll",
+    prompt: "¿?",
+    options: ["a", " ", "o".repeat(MAX_STICKER_OPTION_LENGTH + 1)],
+  }),
+  "título largo por sus emojis (cada uno cuenta como 2 o más)": {
+    ...withFrames([frame()]),
+    title: "👨‍👩‍👧".repeat(MAX_STORY_TITLE_LENGTH / 8 + 1),
+  },
+  "título largo con medio emoji": { ...withFrames([frame()]), title: "\ud83d".repeat(MAX_STORY_TITLE_LENGTH + 1) },
+  "título que es solo espacios raros": { ...withFrames([frame()]), title: "\ufeff\u00a0\u3000" },
+  // JavaScript does not take these for spaces and Python does: they count
+  "título largo por caracteres que no son espacios": {
+    ...withFrames([frame()]),
+    title: "x\u0085\u001c".repeat(MAX_STORY_TITLE_LENGTH / 2),
+  },
 };
 
 /** Bodies both must accept. */
@@ -108,7 +135,23 @@ const GOOD_BODIES: Record<string, unknown> = {
   "justo en los límites": {
     title: "x".repeat(MAX_STORY_TITLE_LENGTH),
     why: "y".repeat(MAX_STORY_WHY_LENGTH),
-    frames: Array.from({ length: MAX_STORY_FRAMES }, () => frame()),
+    frames: Array.from({ length: MAX_STORY_FRAMES }, () =>
+      frame({
+        visual: "v".repeat(MAX_FRAME_VISUAL_LENGTH),
+        text: "t".repeat(MAX_FRAME_TEXT_LENGTH),
+        sticker: {
+          type: "poll",
+          prompt: "p".repeat(MAX_STICKER_PROMPT_LENGTH),
+          options: ["a", "b"].map((letter) => letter.repeat(MAX_STICKER_OPTION_LENGTH)),
+        },
+      }),
+    ),
+  },
+  "justo en el límite con emojis": { ...withFrames([frame()]), title: "😀".repeat(MAX_STORY_TITLE_LENGTH / 2) },
+  "en el límite una vez sacados los espacios que sobran": {
+    title: `\ufeff${"x \u3000 ".repeat(MAX_STORY_TITLE_LENGTH / 2)}`,
+    why: `${"y".repeat(MAX_STORY_WHY_LENGTH - 3)}  \r\n\r\n\r\n\r\n y  \n`,
+    frames: [frame({ text: `a \t ${"t".repeat(MAX_FRAME_TEXT_LENGTH - 2)}\u00a0` })],
   },
 };
 
@@ -120,7 +163,9 @@ function pythonSays(bodies: Record<string, unknown>): {
   hints: Record<string, string>;
   statuses: [string, string][];
   stickers: [string, string][];
-  limits: { frames: number; title: number; why: number; minOptions: number; maxOptions: number; recommended: number[] };
+  limits: Record<string, number>;
+  recommended: number[];
+  recommendedByKind: Record<string, number[]>;
 } {
   const program =
     "import json, sys; sys.path.insert(0, 'tools'); import stories as s; " +
@@ -128,7 +173,9 @@ function pythonSays(bodies: Record<string, unknown>): {
     "print(json.dumps({'errors': {name: s.check_story(body) for name, body in bodies.items()}, " +
     "'purposes': list(s.PURPOSES.items()), 'kinds': [[key, *values] for key, values in s.KINDS.items()], 'hints': s.PURPOSE_HINTS, 'statuses': list(s.STATUSES.items()), 'stickers': list(s.STICKERS.items()), " +
     "'limits': {'frames': s.MAX_FRAMES, 'title': s.MAX_TITLE_LENGTH, 'why': s.MAX_WHY_LENGTH, " +
-    "'minOptions': s.MIN_POLL_OPTIONS, 'maxOptions': s.MAX_POLL_OPTIONS, 'recommended': list(s.RECOMMENDED_FRAMES)}}))";
+    "'visual': s.MAX_VISUAL_LENGTH, 'text': s.MAX_TEXT_LENGTH, 'prompt': s.MAX_PROMPT_LENGTH, 'option': s.MAX_OPTION_LENGTH, " +
+    "'minOptions': s.MIN_POLL_OPTIONS, 'maxOptions': s.MAX_POLL_OPTIONS}, " +
+    "'recommended': s.RECOMMENDED_FRAMES, 'recommendedByKind': s.RECOMMENDED_FRAMES_BY_KIND}))";
   return JSON.parse(
     execFileSync(KIT_PYTHON, ["-I", "-c", program], { cwd: KIT_DIR, encoding: "utf8", input: JSON.stringify(bodies) }),
   );
@@ -175,6 +222,8 @@ describe("what tools/stories.py and the server accept of a story", () => {
         statuses: python.statuses,
         stickers: python.stickers,
         limits: python.limits,
+        recommended: python.recommended,
+        recommendedByKind: python.recommendedByKind,
       },
       "ERROR: una lista o un límite de tools/stories.py no es el del servidor. POR QUÉ: Claude armaría historias que Reloop después rechaza. CÓMO: igualá tools/stories.py con web/src/server/storage/stories-limits.ts.",
     ).toEqual({
@@ -193,10 +242,17 @@ describe("what tools/stories.py and the server accept of a story", () => {
         frames: MAX_STORY_FRAMES,
         title: MAX_STORY_TITLE_LENGTH,
         why: MAX_STORY_WHY_LENGTH,
+        visual: MAX_FRAME_VISUAL_LENGTH,
+        text: MAX_FRAME_TEXT_LENGTH,
+        prompt: MAX_STICKER_PROMPT_LENGTH,
+        option: MAX_STICKER_OPTION_LENGTH,
         minOptions: MIN_POLL_OPTIONS,
         maxOptions: MAX_POLL_OPTIONS,
-        recommended: [RECOMMENDED_FRAMES.min, RECOMMENDED_FRAMES.max],
       },
+      recommended: [RECOMMENDED_FRAMES.min, RECOMMENDED_FRAMES.max],
+      recommendedByKind: Object.fromEntries(
+        Object.entries(RECOMMENDED_FRAMES_BY_KIND).map(([kind, { min, max }]) => [kind, [min, max]]),
+      ),
     });
   });
 

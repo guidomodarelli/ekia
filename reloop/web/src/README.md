@@ -182,9 +182,11 @@ Convenciones:
   cada uno y filas (`story-row.tsx`, con su tipo); un grupo vacío es corto y trae «Pedir ideas» de ese grupo. Los filtros
   Por publicar / Publicadas / Descartadas / Todas (`storiesWithFilter`) se combinan con los grupos, y plegada va la guía
   «Cómo repartirlas en la semana» (`WEEK_GUIDE`, sin fechas). Los grupos y tipos, y cuáles van «solo si pasó de verdad»,
-  están en `server/storage/stories-limits.ts` (los repite `tools/stories.py`; un test los compara); una fila abre la
-  historia (`story-editor.tsx`): título, estado, grupo y tipo (el tipo es de su grupo: cambiar de grupo lo vacía si no
-  corresponde, `kindAfterGroupChange`), «por qué podría andar» en voz baja, sus pantallas
+  están en `server/storage/stories-limits.ts` con los límites de cada texto y cuántas pantallas convienen según el tipo
+  (los repite `tools/stories.py`; un test los compara). Un texto que pasa su límite se rechaza con 400, nunca se corta: las cajas no llevan
+  `maxLength`, muestran ese motivo y conservan lo escrito.
+  Una fila abre la historia (`story-editor.tsx`): título, estado, grupo y tipo (el tipo es de su grupo: cambiar de grupo
+  lo vacía si no corresponde, `kindAfterGroupChange`), «por qué podría andar» en voz baja, sus pantallas
   (`story-frame-editor.tsx`, reutilizable: lo visto, el texto con «Copiar texto», el sticker en `sticker-editor.tsx` y la
   foto o el video en `frame-media.tsx`) y, al publicar o descartar, `story-feedback.tsx` («¿Cómo te fue?» / «¿Por qué
   no?»), que Claude lee antes de proponer otras. Se guarda solo con `use-story-editor.ts`, que es el editor compartido

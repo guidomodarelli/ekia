@@ -103,11 +103,29 @@ export function useVersionedEditor<Doc extends VersionedDocument, Draft extends 
     /** Whether the notice of dropped changes was already shown for the last refusal. */
     droppedNoticed: false,
     unsaved: false,
+    /** Whether the notice of a save that failed is still up (it stays until closed): it goes when the change is sent again. */
+    failureNoticed: false,
+    /** The last change sent for each field: a refusal only takes back what no later change replaced. */
+    lastSent: {} as Partial<Record<keyof Draft, Partial<Draft>>>,
   });
 
   function markUnsaved(value: boolean): void {
     state.current.unsaved = value;
     setUnsaved(value);
+  }
+
+  /** Takes off the notice of the last failed save, once it no longer says what is happening. */
+  function clearFailureNotice(): void {
+    if (!state.current.failureNoticed) return;
+    state.current.failureNoticed = false;
+    notify.clear();
+  }
+
+  /** Nothing on screen waits to be saved any more when all of it is what was last sent and taken. */
+  function settleIfAllSaved(): void {
+    if (!state.current.unsaved || !sameContent(state.current.draft, state.current.committed)) return;
+    clearFailureNotice();
+    markUnsaved(false);
   }
 
   /** Puts what Reloop has on screen and as the point everything starts from. */
@@ -139,8 +157,10 @@ export function useVersionedEditor<Doc extends VersionedDocument, Draft extends 
    */
   function change(changes: Partial<Draft>): void {
     const own = state.current;
+    clearFailureNotice();
     own.draft = { ...own.draft, ...changes };
     own.committed = { ...own.committed, ...changes };
+    for (const field of Object.keys(changes) as (keyof Draft)[]) own.lastSent[field] = changes;
     setShown(own.draft);
     own.pending++;
     const epoch = own.epoch;
@@ -157,7 +177,7 @@ export function useVersionedEditor<Doc extends VersionedDocument, Draft extends 
           own.base = saved.updatedAt;
           own.saved = saved;
           onDocument(saved);
-          if (own.unsaved && own.pending === 1 && sameContent(own.draft, draftOf(saved))) markUnsaved(false);
+          if (own.pending === 1) settleIfAllSaved();
         } catch (saveError) {
           if (epoch === own.epoch) await handleRefusal(saveError, changes);
         }
@@ -180,8 +200,10 @@ export function useVersionedEditor<Doc extends VersionedDocument, Draft extends 
     // Reloop did not answer or refused the value: what the person wrote stays, and so does the way to send it again
     console.error(`${words.logName}:save no se pudo guardar ${stored.id}`, saveError);
     notify.error(`No se pudo guardar: ${reasonForPerson(saveError)}. Lo que escribiste sigue acá sin guardar.`);
+    own.failureNoticed = true;
     const savedDraft = draftOf(own.saved);
-    for (const field of Object.keys(changes) as (keyof Draft)[]) own.committed[field] = savedDraft[field];
+    for (const field of Object.keys(changes) as (keyof Draft)[])
+      if (own.lastSent[field] === changes) own.committed[field] = savedDraft[field];
     markUnsaved(true);
   }
 
@@ -256,7 +278,13 @@ export function useVersionedEditor<Doc extends VersionedDocument, Draft extends 
       if (Object.keys(differing).length) change(differing);
       else markUnsaved(false);
     },
-    /** Tells the editor a text box lost the focus: a version that waited can come now. */
-    leftField: () => setSettledSaves((count) => count + 1),
+    /**
+     * Tells the editor a text box lost the focus: a version that waited can come now, and a text that went back to what
+     * is saved leaves nothing pending.
+     */
+    leftField: (): void => {
+      if (state.current.pending === 0) settleIfAllSaved();
+      setSettledSaves((count) => count + 1);
+    },
   };
 }

@@ -163,6 +163,24 @@ export function mediaIdsIn(body: unknown): string[] {
   );
 }
 
+/** For the shared cleaners, which cut at a limit: a story's text is never cut, {@link withinLimit} refuses it. */
+const UNCUT = Number.POSITIVE_INFINITY;
+
+/**
+ * A clean text that fits. Its length is JavaScript's own (UTF-16 units, an emoji is two or more), the same that
+ * `tools/stories.py` counts. The page's boxes have no limit of their own: they show this refusal and keep the text.
+ *
+ * @param clean the text, already cleaned.
+ * @param max how much goes.
+ * @param field how the error names it, with its screen («La pantalla 2: el texto»).
+ * @throws a 400 that says the field, how long it is and how much goes.
+ */
+function withinLimit(clean: string, max: number, field: string): string {
+  if (clean.length > max)
+    fail(400, `${field} tiene ${clean.length} caracteres y se admiten hasta ${max}: acortá el texto`);
+  return clean;
+}
+
 /** What a text field of a screen is: text, or nothing (absent and `null`). @throws a 400 for anything else. */
 function frameText(sent: unknown, where: string, field: string, clean: (text: string) => string): string {
   if (sent === undefined || sent === null) return "";
@@ -175,12 +193,16 @@ function cleanSticker(sent: unknown, where: string): Sticker {
   if (sent === undefined || sent === null) return { type: "none", prompt: "", options: [] };
   if (!isPlainObject(sent)) fail(400, `${where}: «sticker» tiene que ser un objeto con «type»`);
   const type = (listValue(sent.type, where, "sticker.type", STICKER_TYPES) || "none") as Sticker["type"];
-  const prompt = frameText(sent.prompt, where, "sticker.prompt", (text) => oneLine(text, MAX_STICKER_PROMPT_LENGTH));
+  const prompt = frameText(sent.prompt, where, "sticker.prompt", (text) =>
+    withinLimit(oneLine(text, UNCUT), MAX_STICKER_PROMPT_LENGTH, `${where}: el texto del sticker`),
+  );
   const sentOptions = sent.options ?? [];
   if (!Array.isArray(sentOptions) || sentOptions.some((option) => typeof option !== "string"))
     fail(400, `${where}: «sticker.options» tiene que ser una lista de textos`);
   const options = (sentOptions as string[])
-    .map((option) => oneLine(option, MAX_STICKER_OPTION_LENGTH))
+    .map((option, index) =>
+      withinLimit(oneLine(option, UNCUT), MAX_STICKER_OPTION_LENGTH, `${where}: la opción ${index + 1} del sticker`),
+    )
     .filter((option) => option);
   if (type === "none") {
     if (prompt) fail(400, `${where}: el sticker «none» no lleva «prompt»`);
@@ -277,8 +299,12 @@ function cleanFrames(sent: unknown, context: FrameContext): Frame[] {
       seenAt.set(entry.id, position);
       id = entry.id;
     }
-    const visual = frameText(entry.visual, where, "visual", (text) => oneLine(text, MAX_FRAME_VISUAL_LENGTH));
-    const text = frameText(entry.text, where, "text", (typed) => paragraphs(typed, MAX_FRAME_TEXT_LENGTH, "text"));
+    const visual = frameText(entry.visual, where, "visual", (typed) =>
+      withinLimit(oneLine(typed, UNCUT), MAX_FRAME_VISUAL_LENGTH, `${where}: lo que se ve`),
+    );
+    const text = frameText(entry.text, where, "text", (typed) =>
+      withinLimit(paragraphs(typed, UNCUT, "text"), MAX_FRAME_TEXT_LENGTH, `${where}: el texto`),
+    );
     const sticker = cleanSticker(entry.sticker, where);
     const media = cleanMedia(
       entry.media,
@@ -293,12 +319,16 @@ function cleanFrames(sent: unknown, context: FrameContext): Frame[] {
   });
 }
 
-/** The title: required, one line. @throws a 400 when it is empty. */
+/** The title: required, one line. @throws a 400 when it is empty or too long. */
 function cleanTitle(sent: unknown): string {
-  const title = oneLine(sent, MAX_STORY_TITLE_LENGTH);
+  const title = withinLimit(oneLine(sent, UNCUT), MAX_STORY_TITLE_LENGTH, "El título");
   if (!title) fail(400, "«title» es obligatorio (el nombre de la historia, en pocas palabras)");
   return title;
 }
+
+/** Why it may work: optional, with its lines. @throws a 400 when it is not text or is too long. */
+const cleanWhy = (sent: unknown): string =>
+  withinLimit(paragraphs(sent, UNCUT, "why"), MAX_STORY_WHY_LENGTH, "El porqué");
 
 /** The group: absent is none. @throws a 400 for a value that is not on the list. */
 const cleanPurpose = (sent: unknown): string => listValue(sent, "", "purpose", STORY_PURPOSES);
@@ -339,7 +369,7 @@ function cleanScriptId(sent: unknown): string {
 /**
  * The feedback with what the page changed in it: each part on its own (absent keeps it).
  *
- * @throws a 400 for a number that is not a count of people, or a note that is not text.
+ * @throws a 400 for a number that is not a count of people, or a note that is not text or is too long.
  */
 function editedFeedback(sent: unknown, kept: Feedback): Feedback {
   if (!isPlainObject(sent)) fail(400, "«feedback» tiene que ser un objeto con «replies» y «note»");
@@ -354,7 +384,10 @@ function editedFeedback(sent: unknown, kept: Feedback): Feedback {
       fail(400, "«feedback.replies» tiene que ser un número entero de 0 en adelante, o null");
     replies = sent.replies as number | null;
   }
-  const note = sent.note === undefined ? kept.note : paragraphs(sent.note, MAX_FEEDBACK_NOTE_LENGTH, "feedback.note");
+  const note =
+    sent.note === undefined
+      ? kept.note
+      : withinLimit(paragraphs(sent.note, UNCUT, "feedback.note"), MAX_FEEDBACK_NOTE_LENGTH, "La nota");
   return { replies, note };
 }
 
@@ -390,7 +423,7 @@ export function newStory(body: unknown, id: string, now: string, uploaded: Uploa
     purpose,
     kind: cleanKind(sent.kind, purpose),
     status,
-    why: paragraphs(sent.why, MAX_STORY_WHY_LENGTH, "why"),
+    why: cleanWhy(sent.why),
     scriptId: cleanScriptId(sent.scriptId),
     frames: cleanFrames(sent.frames, { storyId: id, keepIds: false, previous: new Map(), uploaded }),
     feedback: NO_FEEDBACK(),
@@ -427,7 +460,7 @@ export function replacedStory(existing: Story, body: unknown, now: string, uploa
     purpose,
     kind: cleanKind(sent.kind, purpose),
     status,
-    why: paragraphs(sent.why, MAX_STORY_WHY_LENGTH, "why"),
+    why: cleanWhy(sent.why),
     scriptId: cleanScriptId(sent.scriptId),
     frames: cleanFrames(sent.frames, {
       storyId: existing.id,
@@ -460,7 +493,7 @@ export function editedStory(existing: Story, body: unknown, now: string, uploade
     purpose,
     kind: sent.kind !== undefined ? cleanKind(sent.kind, purpose) : keptKind,
     status,
-    ...(sent.why !== undefined ? { why: paragraphs(sent.why, MAX_STORY_WHY_LENGTH, "why") } : {}),
+    ...(sent.why !== undefined ? { why: cleanWhy(sent.why) } : {}),
     ...(sent.scriptId !== undefined ? { scriptId: cleanScriptId(sent.scriptId) } : {}),
     ...(sent.frames !== undefined
       ? {

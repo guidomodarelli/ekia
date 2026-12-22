@@ -9,13 +9,7 @@ import { Plus, X } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { ChoiceMenu } from "../../../ui/choice-menu.tsx";
 import { AutoGrowTextarea } from "../../../ui/fields.tsx";
-import {
-  MAX_POLL_OPTIONS,
-  MAX_STICKER_OPTION_LENGTH,
-  MAX_STICKER_PROMPT_LENGTH,
-  MIN_POLL_OPTIONS,
-  STICKER_TYPES,
-} from "../../../server/storage/stories-limits.ts";
+import { MAX_POLL_OPTIONS, MIN_POLL_OPTIONS, STICKER_TYPES } from "../../../server/storage/stories-limits.ts";
 import type { Sticker } from "../../api/queries/stories.ts";
 import { stickerGap, stickerWithType } from "./stories-model.ts";
 
@@ -108,7 +102,6 @@ export function StickerEditor({
             rows={1}
             aria-label={`${PROMPT_LABELS[written.type]} de la pantalla ${position}`}
             placeholder={PROMPT_PLACEHOLDERS[written.type]}
-            maxLength={MAX_STICKER_PROMPT_LENGTH}
             value={written.prompt}
             disabled={!online}
             onChange={(event) => setWritten({ ...written, prompt: event.currentTarget.value })}
@@ -133,7 +126,6 @@ export function StickerEditor({
                     rows={1}
                     aria-label={`Opción ${index + 1} de la pantalla ${position}`}
                     placeholder={`Opción ${index + 1}`}
-                    maxLength={MAX_STICKER_OPTION_LENGTH}
                     value={option}
                     disabled={!online}
                     onChange={(event) => setOption(index, event.currentTarget.value)}

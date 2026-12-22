@@ -13,14 +13,7 @@ import { AutoGrowTextarea } from "../../../ui/fields.tsx";
 import { Notice } from "../../../ui/notice.tsx";
 import { SegmentedControl } from "../../../ui/tabs.tsx";
 import { notify } from "../../../ui/toaster.tsx";
-import {
-  MAX_FRAME_VISUAL_LENGTH,
-  MAX_STORY_FRAMES,
-  MAX_STORY_TITLE_LENGTH,
-  MAX_STORY_WHY_LENGTH,
-  STORY_PURPOSES,
-  STORY_STATUSES,
-} from "../../../server/storage/stories-limits.ts";
+import { MAX_STORY_FRAMES, STORY_PURPOSES, STORY_STATUSES } from "../../../server/storage/stories-limits.ts";
 import { useApi } from "../../api/api-context.tsx";
 import {
   uploadStoryFile,
@@ -149,18 +142,20 @@ export function StoryEditor({
   function typeFrame(id: string, field: FrameTextField, text: string): void {
     editor.type({ frames: editor.draft().frames.map((one) => (one.id === id ? { ...one, [field]: text } : one)) });
   }
-  /** A screen's text box was left: it saves when it changed, and a screen left with nothing at all goes back. */
+  /**
+   * A screen's text box was left: it saves when it changed, and a screen left with nothing at all goes back. A new screen
+   * that Reloop refused has nothing saved to compare with or to go back to.
+   */
   function leaveFrameText(id: string, field: FrameTextField, text: string): void {
     const kept = editor.committed().frames.find((one) => one.id === id);
     const current = editor.draft().frames.find((one) => one.id === id);
-    if (!kept || !current) return;
+    if (!current) return;
     const clean = text.trim();
-    if (clean === kept[field]) typeFrame(id, field, kept[field]);
-    else if (isFrameEmpty({ ...current, [field]: clean })) {
-      typeFrame(id, field, kept[field]);
-      notify.error("Una pantalla necesita algo: qué se ve, un texto, un sticker o un archivo.");
-    } else changeFrame(id, { [field]: clean });
+    const leftEmpty = isFrameEmpty({ ...current, [field]: clean });
+    if (kept && (leftEmpty || clean === kept[field])) typeFrame(id, field, kept[field]);
+    else if (!leftEmpty) changeFrame(id, { [field]: clean });
     editor.leftField();
+    if (leftEmpty) notify.error("Una pantalla necesita algo: qué se ve, un texto, un sticker o un archivo.");
   }
   async function pickFile(frameId: string, file: File): Promise<void> {
     const refusal = refusalOfStoryFile(file);
@@ -245,7 +240,6 @@ export function StoryEditor({
           aria-label="Título de la historia"
           value={title}
           disabled={!online}
-          maxLength={MAX_STORY_TITLE_LENGTH}
           onChange={(event) => editor.type({ title: event.currentTarget.value })}
           onBlur={(event) => leaveTitle(event.currentTarget.value)}
           onKeyDown={(event) => {
@@ -267,7 +261,6 @@ export function StoryEditor({
         rows={1}
         aria-label="Por qué podría andar"
         placeholder="Por qué podría andar (opcional)"
-        maxLength={MAX_STORY_WHY_LENGTH}
         value={why}
         disabled={!online}
         onChange={(event) => editor.type({ why: event.currentTarget.value })}
@@ -358,7 +351,6 @@ export function StoryEditor({
             rows={1}
             aria-label="Qué se ve en la próxima pantalla"
             placeholder="Qué se ve en la próxima pantalla…"
-            maxLength={MAX_FRAME_VISUAL_LENGTH}
             value={nextVisual}
             disabled={!online}
             onChange={(event) => {

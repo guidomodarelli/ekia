@@ -14,8 +14,18 @@ import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import type { Frame, Story } from "../../web/src/app/api/queries/stories.ts";
 import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
+import {
+  MAX_FEEDBACK_NOTE_LENGTH,
+  MAX_FRAME_TEXT_LENGTH,
+  MAX_FRAME_VISUAL_LENGTH,
+  MAX_STICKER_OPTION_LENGTH,
+  MAX_STICKER_PROMPT_LENGTH,
+  MAX_STORY_TITLE_LENGTH,
+  MAX_STORY_WHY_LENGTH,
+} from "../../web/src/server/storage/stories-limits.ts";
 import { notify } from "../../web/src/ui/toaster.tsx";
 import { closedReloopUrl, startFakeReloop, type FakeAnswer, type FakeReloop, type FakeRequest } from "./fake-reloop.ts";
+import { patchStory } from "./story-server.ts";
 
 const IDEA_ID = "aaaaaaaaaaaa";
 const READY_ID = "bbbbbbbbbbbb";
@@ -85,12 +95,6 @@ function startingStories(): Story[] {
   ];
 }
 
-/** Moves a story's `updatedAt` forward like the server (one ms at least). */
-function laterThan(previous: string): string {
-  const now = new Date().toISOString();
-  return now > previous ? now : new Date(Date.parse(previous) + 1).toISOString();
-}
-
 const copied: string[] = [];
 const installClipboard = () =>
   Object.defineProperty(navigator, "clipboard", {
@@ -152,6 +156,28 @@ async function startIncompletePoll(user: ReturnType<typeof newUser>) {
   await user.type(within(row).getByLabelText("Opción 1 de la pantalla 1"), "Té");
   await user.tab();
   await within(row).findByText(/hasta que esté completo no se guarda/);
+}
+const boxNamed = (name: string) => screen.getByLabelText<HTMLTextAreaElement>(name);
+/** Puts `text` in a box as a paste does, in place of what it had, and leaves the box. */
+async function pasteInto(user: ReturnType<typeof newUser>, name: string, text: string) {
+  await user.clear(boxNamed(name));
+  await user.click(boxNamed(name));
+  await user.paste(text);
+  await user.tab();
+}
+function expectNotCut(name: string, pasted: string): void {
+  expect(
+    boxNamed(name).value,
+    `ERROR: «${name}» cortó lo pegado. POR QUÉ: la persona pierde texto sin enterarse. CÓMO: ninguna caja de web/src/app/routes/stories lleva maxLength; el servidor lo rechaza y dice por qué.`,
+  ).toBe(pasted);
+}
+/** The notice of a save that Reloop refused, with the server's reason. */
+const refusalOnScreen = (reason: string) =>
+  screen.findByText((shown) => shown.startsWith(`No se pudo guardar: ${reason}`));
+async function expectNothingPending() {
+  await waitFor(() => expect(screen.queryByText(/Esto todavía no se guardó/)).toBeNull());
+  await waitFor(() => expect(screen.queryByText(/No se pudo guardar/)).toBeNull());
+  expect(tabAsksBeforeClosing()).toBe(false);
 }
 const backButton = () => within(sectionOf(TITLE)).getByRole("button", { name: "Todas las historias" });
 
@@ -228,18 +254,9 @@ describe("the stories page", () => {
             status: 409,
             body: { error: "La historia cambió mientras la editabas", conflict: true, story: existing },
           };
-        const saved: Story = {
-          ...existing,
-          ...(changes.title !== undefined ? { title: changes.title } : {}),
-          ...(changes.status !== undefined ? { status: changes.status } : {}),
-          ...(changes.purpose !== undefined ? { purpose: changes.purpose } : {}),
-          ...(changes.kind !== undefined ? { kind: changes.kind } : {}),
-          ...(changes.frames ? { frames: changes.frames } : {}),
-          ...(changes.feedback ? { feedback: { ...existing.feedback, ...(changes.feedback as object) } } : {}),
-          updatedAt: laterThan(existing.updatedAt),
-        };
-        store.set(id, saved);
-        return { status: 200, body: saved };
+        const { answer, saved } = patchStory(existing, changes as Partial<Story>);
+        if (saved) store.set(id, saved);
+        return answer;
       };
       reloop.routes[`DELETE /api/stories/${id}`] = () => {
         const existing = store.get(id);
@@ -321,6 +338,16 @@ describe("the stories page", () => {
     await screen.findByRole("region", { name: TITLE });
     return user;
   }
+
+  /** The story opened when it is published: it has every box, the note too. */
+  async function openPublished() {
+    store.set(IDEA_ID, { ...saved(), status: "published" });
+    const user = newUser();
+    mountAt(`/stories?open=${IDEA_ID}`, reloop.baseUrl);
+    await screen.findByRole("region", { name: TITLE });
+    return user;
+  }
+  const saved = () => store.get(IDEA_ID)!;
 
   describe("a story's address", () => {
     it("`?open=<id>` opens that story, the way a script's page links to it", async () => {
@@ -1064,6 +1091,110 @@ describe("the stories page", () => {
       await user.click(screen.getByRole("button", { name: "Guardar de nuevo" }));
       await waitFor(() => expect(store.get(IDEA_ID)!.frames[0]!.text).toBe("Lo que escribí con Reloop caído"));
       await waitFor(() => expect(screen.queryByText(/Esto todavía no se guardó/)).toBeNull());
+    });
+
+    describe("a pasted text over its limit", () => {
+      it.each<[string, number, string, () => string]>([
+        ["Título de la historia", MAX_STORY_TITLE_LENGTH, "El título", () => saved().title],
+        ["Por qué podría andar", MAX_STORY_WHY_LENGTH, "El porqué", () => saved().why],
+        [
+          "Qué se ve en la pantalla 2",
+          MAX_FRAME_VISUAL_LENGTH,
+          "La pantalla 2: lo que se ve",
+          () => saved().frames[1]!.visual,
+        ],
+        ["Texto de la pantalla 2", MAX_FRAME_TEXT_LENGTH, "La pantalla 2: el texto", () => saved().frames[1]!.text],
+        [
+          "Pregunta de la encuesta de la pantalla 2",
+          MAX_STICKER_PROMPT_LENGTH,
+          "La pantalla 2: el texto del sticker",
+          () => saved().frames[1]!.sticker.prompt,
+        ],
+        [
+          "Opción 1 de la pantalla 2",
+          MAX_STICKER_OPTION_LENGTH,
+          "La pantalla 2: la opción 1 del sticker",
+          () => saved().frames[1]!.sticker.options[0]!,
+        ],
+        ["Notas de cómo te fue", MAX_FEEDBACK_NOTE_LENGTH, "La nota", () => saved().feedback.note],
+      ])(
+        "«%s» keeps it whole and says why; shortened, it saves and the notices go",
+        async (name, limit, where, stored) => {
+          const user = await openPublished();
+          const before = stored();
+          const long = "x".repeat(limit + 25);
+          await pasteInto(user, name, long);
+
+          expectNotCut(name, long);
+          expect(
+            await refusalOnScreen(`${where} tiene ${limit + 25} caracteres y se admiten hasta ${limit}`),
+          ).toBeTruthy();
+          expect(await screen.findByText(/Esto todavía no se guardó/)).toBeTruthy();
+          expect(boxNamed(name).value).toBe(long);
+          expect(stored()).toBe(before);
+
+          // Reloop collapses the double space: what is on screen is saved even if it is not written the same
+          await pasteInto(user, name, "Más  corto");
+          await waitFor(() => expect(stored()).toBe("Más corto"));
+          await expectNothingPending();
+        },
+      );
+
+      it("the next screen's goes to its row whole, and shortened there it saves", async () => {
+        const user = await openPublished();
+        const long = "v".repeat(MAX_FRAME_VISUAL_LENGTH + 25);
+        await user.click(boxNamed("Qué se ve en la próxima pantalla"));
+        await user.paste(long);
+        expectNotCut("Qué se ve en la próxima pantalla", long);
+        await user.click(screen.getByRole("button", { name: "Sumar la pantalla" }));
+
+        expect(await refusalOnScreen("La pantalla 4: lo que se ve tiene 325 caracteres")).toBeTruthy();
+        expect(boxNamed("Qué se ve en la pantalla 4").value).toBe(long);
+        expect(saved().frames).toHaveLength(3);
+
+        await pasteInto(user, "Qué se ve en la pantalla 4", "Más corto");
+        await waitFor(() =>
+          expect(
+            saved().frames[3]?.visual,
+            "ERROR: la pantalla nueva que Reloop rechazó no se guarda al acortarla. POR QUÉ: la persona cree que quedó. CÓMO: leaveFrameText en story-editor.tsx no puede depender de que la pantalla ya esté guardada.",
+          ).toBe("Más corto"),
+        );
+        await expectNothingPending();
+      });
+
+      it("deleting the new screen that was refused saves the rest and leaves «Deshacer»", async () => {
+        const user = await openPublished();
+        await user.click(boxNamed("Qué se ve en la próxima pantalla"));
+        await user.paste("v".repeat(MAX_FRAME_VISUAL_LENGTH + 1));
+        await user.click(screen.getByRole("button", { name: "Sumar la pantalla" }));
+        await refusalOnScreen("La pantalla 4: lo que se ve");
+        await user.click(screen.getByRole("button", { name: "Borrar la pantalla 4" }));
+        await expectNothingPending();
+        expect(screen.getByRole("button", { name: "Deshacer" })).toBeTruthy();
+      });
+
+      it("shortened and followed by another change while the refusal was on its way, all of it ends up saved", async () => {
+        const user = await openPublished();
+        holdPatch = closedGate();
+        await pasteInto(user, "Título de la historia", "x".repeat(MAX_STORY_TITLE_LENGTH + 1));
+        await pasteInto(user, "Título de la historia", "Un título corto");
+        await pasteInto(user, "Por qué podría andar", "Otro porqué");
+        holdPatch.resolve();
+        await waitFor(() => expect(saved().why).toBe("Otro porqué"));
+        expect(saved().title).toBe("Un título corto");
+        await expectNothingPending();
+      });
+
+      it("going back to the text that was saved leaves nothing pending, and sends nothing", async () => {
+        const user = await openPublished();
+        const before = saved().frames[0]!.text;
+        await pasteInto(user, "Texto de la pantalla 1", before + "x".repeat(MAX_FRAME_TEXT_LENGTH));
+        await refusalOnScreen("La pantalla 1: el texto");
+        const sent = patchesOf(reloop).length;
+        await pasteInto(user, "Texto de la pantalla 1", before);
+        await expectNothingPending();
+        expect(patchesOf(reloop)).toHaveLength(sent);
+      });
     });
 
     it("asks before going back to the list with something unsaved, and keeps the text if the person stays", async () => {

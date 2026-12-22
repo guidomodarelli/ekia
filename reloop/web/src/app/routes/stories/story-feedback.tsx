@@ -5,7 +5,7 @@
  */
 import { useState } from "react";
 import { AutoGrowTextarea, Label, TextInput } from "../../../ui/fields.tsx";
-import { MAX_FEEDBACK_NOTE_LENGTH, MAX_FEEDBACK_REPLIES } from "../../../server/storage/stories-limits.ts";
+import { MAX_FEEDBACK_REPLIES } from "../../../server/storage/stories-limits.ts";
 import type { Feedback } from "../../api/queries/stories.ts";
 
 /** The replies as the box holds them: only digits, never above what Reloop takes. */
@@ -72,7 +72,6 @@ export function StoryFeedback({
         }
         value={feedback.note}
         disabled={!online}
-        maxLength={MAX_FEEDBACK_NOTE_LENGTH}
         onChange={(event) => onType({ ...feedback, note: event.currentTarget.value })}
         onBlur={(event) => onSave({ ...feedback, note: event.currentTarget.value.trim() })}
         className="mt-3 min-h-16 w-full"

@@ -1172,6 +1172,45 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertNotEqual(refused.returncode, 0, refused.stdout)
         self.assertIn("no existe", refused.stdout + refused.stderr)
 
+    def test_a_story_text_over_its_limit_is_refused_with_the_same_words_by_the_tool_and_by_reloop(self):
+        """Claude used to save a story, read a success and lose the end of a text. Now the tool and the server stop it with
+        the same words (an emoji counts the same on both sides), nothing is saved, and a text that is just at the limit
+        comes back whole. The tip about how many screens go best follows the kind and never stops a save."""
+        def write(name, story):
+            path = os.path.join(self.workspace, name)
+            with open(path, "w", encoding="utf-8") as file:
+                json.dump(story, file, ensure_ascii=False)
+            return path
+
+        at_the_limit = "😀" * 200
+        story = {"title": "Dudas de siempre", "purpose": "sell", "kind": "strategic_qa",
+                 "frames": [{"visual": f"Duda {number}", "text": at_the_limit} for number in range(1, 6)]}
+        too_long = {**story, "title": "Con un texto largo", "frames": [{"visual": "Uno"}, {"text": at_the_limit + "!"}]}
+        expected = "La pantalla 2: el texto tiene 401 caracteres y se admiten hasta 400"
+
+        refused = run_stories(self, "save", write("larga.json", too_long))
+        self.assertNotEqual(refused.returncode, 0, "ERROR: stories.py guardó un texto que pasa el límite. POR QUÉ: Claude cree "
+                            "que se guardó entero. CÓMO: check_story en tools/stories.py.\n" + refused.stdout)
+        self.assertIn(expected, refused.stdout + refused.stderr)
+        status, answer = self.server.request("POST", "/api/stories", too_long)
+        self.assertEqual(status, 400, "ERROR: Reloop no rechazó un texto que pasa el límite. POR QUÉ: lo corta en silencio. CÓMO: "
+                         f"withinLimit en reloop/web/src/server/storage/stories.ts. Respondió: {answer}")
+        self.assertIn(expected, answer["error"])
+        _, listed = self.server.request("GET", "/api/stories")
+        self.assertNotIn("Con un texto largo", [one["title"] for one in listed["stories"]])
+
+        saved = run_stories(self, "save", write("justa.json", story))
+        self.assertEqual(saved.returncode, 0, saved.stdout + saved.stderr)
+        self.assertNotIn("lo que mejor anda", saved.stdout, "ERROR: el aviso contradice al tipo strategic_qa, que va de 5 a 7 "
+                         "pantallas. CÓMO: frames_warning en tools/stories.py.")
+        _, listed = self.server.request("GET", "/api/stories")
+        stored = next(one for one in listed["stories"] if one["title"] == "Dudas de siempre")
+        self.assertEqual([frame["text"] for frame in stored["frames"]], [at_the_limit] * 5)
+
+        short = run_stories(self, "save", write("corta.json", {**story, "frames": story["frames"][:3]}))
+        self.assertEqual(short.returncode, 0, short.stdout + short.stderr)
+        self.assertIn("5 a 7", short.stdout)
+
     def test_what_a_script_is_for_its_format_and_its_request_go_from_the_tool_to_the_page(self):
         """Intention, format and request (07/12/2026): Claude saves the three with `preproduction.py save`, the server
         keeps them (the scripts list too, which is what the page reads), saving again with --id without them keeps them,
