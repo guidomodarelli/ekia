@@ -105,6 +105,8 @@ export function useVersionedEditor<Doc extends VersionedDocument, Draft extends 
     unsaved: false,
     /** Whether the notice of a save that failed is still up (it stays until closed): it goes when the change is sent again. */
     failureNoticed: false,
+    /** The last change sent for each field: a refusal only takes back what no later change replaced. */
+    lastSent: {} as Partial<Record<keyof Draft, Partial<Draft>>>,
   });
 
   function markUnsaved(value: boolean): void {
@@ -158,6 +160,7 @@ export function useVersionedEditor<Doc extends VersionedDocument, Draft extends 
     clearFailureNotice();
     own.draft = { ...own.draft, ...changes };
     own.committed = { ...own.committed, ...changes };
+    for (const field of Object.keys(changes) as (keyof Draft)[]) own.lastSent[field] = changes;
     setShown(own.draft);
     own.pending++;
     const epoch = own.epoch;
@@ -174,11 +177,7 @@ export function useVersionedEditor<Doc extends VersionedDocument, Draft extends 
           own.base = saved.updatedAt;
           own.saved = saved;
           onDocument(saved);
-          if (own.pending === 1) {
-            // an earlier save of the same field may have failed after this one was asked for
-            own.committed = { ...own.committed, ...changes };
-            settleIfAllSaved();
-          }
+          if (own.pending === 1) settleIfAllSaved();
         } catch (saveError) {
           if (epoch === own.epoch) await handleRefusal(saveError, changes);
         }
@@ -203,7 +202,8 @@ export function useVersionedEditor<Doc extends VersionedDocument, Draft extends 
     notify.error(`No se pudo guardar: ${reasonForPerson(saveError)}. Lo que escribiste sigue acá sin guardar.`);
     own.failureNoticed = true;
     const savedDraft = draftOf(own.saved);
-    for (const field of Object.keys(changes) as (keyof Draft)[]) own.committed[field] = savedDraft[field];
+    for (const field of Object.keys(changes) as (keyof Draft)[])
+      if (own.lastSent[field] === changes) own.committed[field] = savedDraft[field];
     markUnsaved(true);
   }
 

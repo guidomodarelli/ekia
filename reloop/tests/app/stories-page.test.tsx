@@ -1173,6 +1173,18 @@ describe("the stories page", () => {
         expect(screen.getByRole("button", { name: "Deshacer" })).toBeTruthy();
       });
 
+      it("shortened and followed by another change while the refusal was on its way, all of it ends up saved", async () => {
+        const user = await openPublished();
+        holdPatch = closedGate();
+        await pasteInto(user, "Título de la historia", "x".repeat(MAX_STORY_TITLE_LENGTH + 1));
+        await pasteInto(user, "Título de la historia", "Un título corto");
+        await pasteInto(user, "Por qué podría andar", "Otro porqué");
+        holdPatch.resolve();
+        await waitFor(() => expect(saved().why).toBe("Otro porqué"));
+        expect(saved().title).toBe("Un título corto");
+        await expectNothingPending();
+      });
+
       it("going back to the text that was saved leaves nothing pending, and sends nothing", async () => {
         const user = await openPublished();
         const before = saved().frames[0]!.text;
