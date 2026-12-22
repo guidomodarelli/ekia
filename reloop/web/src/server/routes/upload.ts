@@ -8,7 +8,7 @@ import type { ReloopEnv } from "../env.ts";
 import { fail, isPlainObject, jsonBody, parsedOrThrow, queryOf, sendJson } from "../http.ts";
 import { requireOwner } from "../middleware.ts";
 import { getFolders } from "../storage/folders.ts";
-import { isVideoId, newId, putMeta } from "../storage/video-meta.ts";
+import { isVideoId, newId, putMeta, videoTitle } from "../storage/video-meta.ts";
 
 type FileKind = "v" | "c" | "a";
 const kindOf = (kind: unknown): FileKind => (kind === "c" || kind === "a" ? kind : "v");
@@ -62,7 +62,7 @@ export const uploadRoutes = new Hono<ReloopEnv>()
     const fps = Number(sent.fps);
     await putMeta(c.env, {
       vid,
-      title: String(sent.title || "") || "Video",
+      title: videoTitle(String(sent.title || "")) || "Video",
       created: new Date().toISOString(),
       duration: Number(sent.duration) || 0,
       ...(sent.type === undefined ? {} : { type: sent.type as string }),

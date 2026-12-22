@@ -13,7 +13,7 @@ import { XIcon } from "lucide-react";
 import { cn } from "cn";
 import { useApi } from "../api/api-context.tsx";
 import type { NewProjectSent, ProjectChangeSent } from "../../server/routes/scale.ts";
-import { createUploadJob, uploadRecording } from "../lib/video-upload.ts";
+import { createUploadJob, titleOfFile, uploadRecording } from "../lib/video-upload.ts";
 import { fileSizeText } from "../lib/file-size.ts";
 import { RAW_VIDEO_ACCEPT, isVideoFile, probeVideo, videoTypeOf } from "../lib/raw-videos.ts";
 import { PROJECT_GROUPS, type ProjectGroupId } from "../routes/scale/scale-model.ts";
@@ -191,7 +191,7 @@ export function NewProjectDialog({
     const probe = await probeVideo(raw.file);
     const type = videoTypeOf(raw.file);
     const job = createUploadJob({
-      title: raw.file.name.replace(/\.[^.]+$/, ""),
+      title: titleOfFile(raw.file.name.replace(/\.[^.]+$/, "")),
       folder: rawFolderId,
       ...probe,
       withCamera: false,

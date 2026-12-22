@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
-import { createUploadJob, uploadRecording } from "../../web/src/app/lib/video-upload.ts";
+import { createUploadJob, titleOfFile, uploadRecording } from "../../web/src/app/lib/video-upload.ts";
 import { startFakeReloop, type FakeReloop, type FakeRoutes } from "./fake-reloop.ts";
 
 /** A file of `bytes` zeros with its type. */
@@ -35,6 +35,17 @@ async function startUploadReloop(extra: FakeRoutes = {}): Promise<FakeReloop> {
 afterEach(async () => {
   await reloop?.stop();
   reloop = null;
+});
+
+describe("titleOfFile", () => {
+  it("shortens a file's long name to what a title takes, without splitting an emoji", () => {
+    expect(titleOfFile("crudo.mp4")).toBe("crudo.mp4");
+    expect(
+      titleOfFile("c".repeat(240)),
+      "ERROR: el nombre del archivo pasa el tope del título. POR QUÉ: Reloop rechazaría la subida por un nombre que nadie escribió. CÓMO: titleOfFile en video-upload.ts.",
+    ).toBe("c".repeat(200));
+    expect(titleOfFile(`${"c".repeat(199)}😀 final`)).toBe("c".repeat(199));
+  });
 });
 
 describe("uploadRecording", () => {

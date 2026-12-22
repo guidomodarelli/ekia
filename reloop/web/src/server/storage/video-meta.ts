@@ -2,9 +2,11 @@
  * Each video's meta (`m/<vid>.json`, with English names) and the library summary built from them.
  */
 import type { R2Bucket } from "@cloudflare/workers-types/index.ts";
+import { MAX_VIDEO_TITLE_LENGTH, VIDEO_TITLE_FIELD } from "../../comun/length-limits.ts";
 import type { Bindings } from "../env.ts";
 import { ApiFailure } from "../http.ts";
 import { deleteComparisons } from "./comparisons.ts";
+import { withinLimit } from "./document-text.ts";
 import { deleteCaptures } from "./outcome-captures.ts";
 import { outcomesKey } from "./outcomes.ts";
 import { pausesKey } from "./pauses.ts";
@@ -177,6 +179,9 @@ export async function getMeta(env: Bindings, vid: string): Promise<VideoMeta | n
     comments: [],
   };
 }
+
+/** A video's title that fits, the same when it is uploaded and when it is renamed. */
+export const videoTitle = (title: string): string => withinLimit(title, MAX_VIDEO_TITLE_LENGTH, VIDEO_TITLE_FIELD);
 
 /** Saves a meta as it is (a new video). */
 export async function putMeta(env: Bindings, meta: VideoMeta): Promise<void> {

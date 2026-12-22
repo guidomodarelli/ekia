@@ -536,6 +536,27 @@ describe("library: new video", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
+
+  it("a title that is too long is said before recording, and goes away once it is shorter", async () => {
+    const server = await startLibraryReloop();
+    mountAt("/biblioteca", server);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Nuevo video" }));
+    const dialog = await screen.findByRole("dialog", { name: "¿Qué grabamos?" });
+    const title = within(dialog).getByRole("textbox", { name: "Título" }) as HTMLInputElement;
+    await user.click(title);
+    await user.paste("t".repeat(201));
+    await user.keyboard("{Enter}");
+    expect(
+      screen.queryByRole("alert")?.textContent,
+      "ERROR: «Nuevo video» dejó grabar con un título que Reloop no va a aceptar. POR QUÉ: el rechazo llegaría con el video ya grabado. CÓMO: SetupDialog en recorder.tsx lo mide antes de chooseSource.",
+    ).toBe("El título tiene 201 caracteres y se admiten hasta 200: acortá el texto");
+    expect(title.isConnected && title.value.length).toBe(201);
+    expect(title.getAttribute("aria-invalid")).toBe("true");
+    await user.clear(title);
+    await user.paste("Más corto");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 });
 
 describe("library: Contenido a escala", () => {

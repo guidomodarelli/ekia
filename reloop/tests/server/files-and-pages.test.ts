@@ -64,6 +64,21 @@ describe("upload and files", () => {
     expect(download.headers.get("content-disposition")).toBe(`attachment; filename="reloop-${vid}.mp4"`);
   });
 
+  it("refuses a title over its limit without creating the video, and takes one just at it", async () => {
+    const count = async () => (await reloop.json<unknown[]>("GET", "/api/videos"))[1].length;
+    const before = await count();
+    expect(await reloop.json("POST", "/api/upload/start", { json: { title: "T".repeat(201) } })).toEqual([
+      400,
+      { error: "El título tiene 201 caracteres y se admiten hasta 200: acortá el texto" },
+    ]);
+    expect(await count()).toBe(before);
+    const [status, started] = await reloop.json<{ vid: string }>("POST", "/api/upload/start", {
+      json: { title: "T".repeat(200) },
+    });
+    expect(status).toBe(200);
+    expect((await reloop.json<{ title: string }>("GET", `/api/meta/${started.vid}`))[1].title).toHaveLength(200);
+  });
+
   it("refuses a file type the browser could run, and answers 404 for a missing file", async () => {
     const vid = await addVideo(reloop);
     expect(await reloop.json("POST", `/api/upload/open?vid=${vid}&type=text/html`)).toEqual([

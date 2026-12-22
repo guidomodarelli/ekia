@@ -1,9 +1,14 @@
 /**
  * How long a text may be and how its refusal says it, in one place for the server (`withinLimit` in
- * `server/storage/document-text.ts`) and for the few boxes that must answer before sending anything: the text written
- * on a video's frame or on a slide, which goes with a comment that is still being written. `tools/text_limits.py` says
+ * `server/storage/document-text.ts`) and for the few boxes that must answer before sending anything: a new video's
+ * title, and the text written on a video's frame or on a slide, which goes with a comment that is still being written. `tools/text_limits.py` says
  * the same words for the tools.
  */
+
+/** A video's title. «Nuevo video» checks it before recording, not once the video is made. */
+export const MAX_VIDEO_TITLE_LENGTH = 200;
+/** How its refusal names it. */
+export const VIDEO_TITLE_FIELD = "El título";
 
 /** The text written on a frame or on a slide, with a comment's drawing. */
 export const MAX_DRAWN_TEXT_LENGTH = 200;

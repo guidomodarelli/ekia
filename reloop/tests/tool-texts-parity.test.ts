@@ -14,6 +14,7 @@ import { folderName } from "../web/src/server/storage/folders.ts";
 import { cleanMark } from "../web/src/server/storage/pauses.ts";
 import { cleanChatLink, combinationName } from "../web/src/server/storage/scale-boards.ts";
 import { cleanWorking, newPiece, versionChange } from "../web/src/server/storage/studio.ts";
+import { videoTitle } from "../web/src/server/storage/video-meta.ts";
 
 const KIT_DIR = resolve(import.meta.dirname, "../..");
 const KIT_PYTHON =
@@ -57,6 +58,7 @@ const SENT_TEXTS: Record<string, SentText> = {
     server: (titulo) => piece({ titulo }),
     python: "studio.piece_texts(text, '', {})",
   },
+  "el título de un video": { limit: 200, server: videoTitle, python: "reloop.video_title(text)", asIs: true },
   "el tema de una pieza": {
     limit: 500,
     server: (tema) => piece({ tema }),

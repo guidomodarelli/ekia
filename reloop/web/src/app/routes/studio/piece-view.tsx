@@ -170,6 +170,25 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
   const slideHasPending = (number: number): boolean =>
     olderVersion === null && !!piece && commentsOfSlide(piece, number).some((comment) => !comment.resuelto);
 
+  const dictation = useDictation({
+    target: () => ({
+      read: () => commentText,
+      write: setCommentText,
+      focus: () => commentBoxRef.current?.focus(),
+    }),
+    onStart: () => undefined,
+    transcribe: async (audio) =>
+      (await api.call(api.rpc.api.dictate.$post(undefined, { init: { body: audio } }))).text ?? "",
+    notify: (text) => notify.info(text, NOTICE_MS),
+  });
+
+  /** Whether there is a comment not saved yet: its text, its marks or what is being dictated. */
+  const hasDraft =
+    marks.shapes.length > 0 ||
+    !!marks.textField ||
+    !!commentText.trim() ||
+    dictation.recording ||
+    dictation.hint === "transcribing";
   const resetDraft = (): void => {
     setCommentText("");
     marks.clear();
@@ -182,17 +201,29 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
     if (kind) onPieceMode(kind);
   }, [kind, onPieceMode]);
 
-  // A new version from Claude: back to the first slide of the new one.
+  // A new version from Claude: back to the first slide of the new one, unless a comment is being written. That one is
+  // only here: it stays, on its slide, until the person saves it.
   const shownVersionRef = useRef<number | undefined>(undefined);
   /** A version this page made (going back to an older one) is not news. */
   const ownVersionRef = useRef<number | null>(null);
   const version = piece?.version;
   const onNewVersion = useEffectEvent((newVersion: number) => {
-    setSelectedSlide(1);
+    const slideIsGone = selectedSlide > slides.length;
     setViewedVersion(null);
-    resetDraft();
+    if (!hasDraft || slideIsGone) setSelectedSlide(1);
+    if (!hasDraft) resetDraft();
     if (newVersion === ownVersionRef.current) ownVersionRef.current = null;
-    else notify.info(`Llegó la versión ${newVersion}: revisala.`, NOTICE_MS);
+    else if (!hasDraft) notify.info(`Llegó la versión ${newVersion}: revisala.`, NOTICE_MS);
+    else if (slideIsGone)
+      notify.info(
+        `Llegó la versión ${newVersion} y ya no tiene la placa ${selectedSlide}. Tu comentario quedó en la placa 1 sin guardar: fijate si todavía va.`,
+        LONG_NOTICE_MS,
+      );
+    else
+      notify.info(
+        `Llegó la versión ${newVersion}. Tu comentario sigue acá sin guardar: fijate si todavía va y guardalo.`,
+        LONG_NOTICE_MS,
+      );
   });
   useEffect(() => {
     const previous = shownVersionRef.current;
@@ -238,7 +269,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
 
   /** Whether there is a comment or a mark not saved yet; if so, says so. */
   function hasUnsavedComment(): boolean {
-    if (!marks.shapes.length && !marks.textField && !commentText.trim()) return false;
+    if (!hasDraft) return false;
     notify.info("Guardá el comentario de esta placa antes de pasar a otra (o borralo).", UNSAVED_NOTICE_MS);
     return true;
   }
@@ -246,18 +277,6 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
     if (number === slideNumber || hasUnsavedComment()) return;
     setSelectedSlide(number);
   };
-
-  const dictation = useDictation({
-    target: () => ({
-      read: () => commentText,
-      write: setCommentText,
-      focus: () => commentBoxRef.current?.focus(),
-    }),
-    onStart: () => undefined,
-    transcribe: async (audio) =>
-      (await api.call(api.rpc.api.dictate.$post(undefined, { init: { body: audio } }))).text ?? "",
-    notify: (text) => notify.info(text, NOTICE_MS),
-  });
 
   async function saveComment(): Promise<void> {
     const text = commentText.trim();
@@ -362,6 +381,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
                 label: `Versión ${each}${each === shown.version ? " (la última)" : ""}`,
               }))}
               onValueChange={(next) => {
+                if (hasUnsavedComment()) return;
                 const chosen = Number(next);
                 setViewedVersion(chosen === shown.version ? null : chosen);
                 setSelectedSlide(1);

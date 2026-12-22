@@ -17,7 +17,6 @@ import {
   personName,
   replyText,
 } from "../review-input.ts";
-import { withinLimit } from "../storage/document-text.ts";
 import { getFolders } from "../storage/folders.ts";
 import { skillDisplayName } from "../storage/skills.ts";
 import {
@@ -27,6 +26,7 @@ import {
   type DrawShape,
   type Pin,
   type ShareSettings,
+  videoTitle,
   type Transcription,
   type VideoComment,
   type VideoMeta,
@@ -36,7 +36,6 @@ import { STATUS_CHANGES, notifyWatch, refuseWhileClaudeHas } from "../storage/wa
 import { STATUSES } from "./library.ts";
 
 const VID = ":vid";
-const MAX_VIDEO_TITLE_LENGTH = 200;
 const WHISPER_MODEL = "@cf/openai/whisper-large-v3-turbo";
 const MAX_TRANSCRIBE_BYTES = 20 * 1024 ** 2;
 const MAX_DICTATION_BYTES = 4 * 1024 * 1024;
@@ -290,7 +289,7 @@ export const reviewRoutes = new Hono<ReloopEnv>()
     let previousStatus: VideoStatus | null | undefined;
     const meta = await editMeta(c.env, vid, (current) => {
       previousStatus = current.status;
-      if (sent.title) current.title = withinLimit(String(sent.title), MAX_VIDEO_TITLE_LENGTH, "El título");
+      if (sent.title) current.title = videoTitle(String(sent.title));
       if ("skill" in sent) current.skill = skillIsValid ? String(sent.skill) : null;
       if ("status" in sent) current.status = (sent.status as VideoStatus | null) || null;
       if ("folder" in sent) current.folder = folderIsValid ? String(sent.folder) : null;
