@@ -155,6 +155,12 @@ class DisplayTests(unittest.TestCase):
         self.assertIn("sin intención ni formato", line)
         self.assertIn("sin guion", line)
 
+    def test_the_goal_is_shown_with_its_deadline(self):
+        self.assertEqual(series.goal_line({"goal": "Conseguir 10 clientes", "deadline": "2027-01-31"}),
+                         "Meta: Conseguir 10 clientes (hasta el 2027-01-31)")
+        self.assertEqual(series.goal_line({"goal": "Conseguir 10 clientes", "deadline": ""}), "Meta: Conseguir 10 clientes")
+        self.assertEqual(series.goal_line({}), "")
+
     def test_the_summary_counts_the_episodes_with_a_script(self):
         listed = {"id": "aaaaaaaaaaaa", "title": "Objeciones", "episodes": [self.EPISODE, {**self.EPISODE, "id": "dddddddddddd"}]}
         line = series.series_line(listed, [{"episodio_id": "bbbbbbbbbbbb"}])

@@ -58,6 +58,26 @@ describe("series", () => {
     expect(await reloop.json("GET", "/api/series")).toEqual([200, { series: [] }]);
   });
 
+  it("keeps the goal and its deadline, which the page can correct or empty", async () => {
+    type WithGoal = Series & { goal?: string; deadline?: string };
+    const created = (await createSeries(reloop, {
+      ...OBJECTIONS,
+      goal: "  Conseguir 10   clientes ",
+      deadline: "2027-01-31",
+    })) as WithGoal;
+    expect([created.goal, created.deadline]).toEqual(["Conseguir 10 clientes", "2027-01-31"]);
+    const [status, edited] = await reloop.json<WithGoal>("PATCH", `/api/series/${created.id}`, {
+      json: { goal: "Conseguir 5 clientes", deadline: "", baseUpdatedAt: created.updatedAt },
+    });
+    expect([status, edited.goal, edited.deadline, edited.title]).toEqual([
+      200,
+      "Conseguir 5 clientes",
+      "",
+      OBJECTIONS.title,
+    ]);
+    await reloop.json("DELETE", `/api/series/${created.id}`);
+  });
+
   it("gives the episodes of a new series ids of its own, even when the body brings some", async () => {
     const original = await createSeries(reloop);
     // a «show --json» saved without --id: the same episodes with their ids, as a new series

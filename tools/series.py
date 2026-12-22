@@ -16,6 +16,8 @@ serie.json (lo escribe Claude):
 {
   "title": "Objeciones de mis clientes",
   "description": "una frase de qué es la serie (opcional)",
+  "goal": "qué se busca con la serie: Conseguir 10 clientes (opcional)",
+  "deadline": "2027-01-31",
   "startDate": "2026-12-10",
   "episodes": [
     {"topic": "de qué trata el episodio, en una frase", "date": "2026-12-10", "intent": "vender", "shape": "objecion"},
@@ -23,6 +25,8 @@ serie.json (lo escribe Claude):
   ]
 }
   title: obligatorio, hasta 160 caracteres. description: opcional, hasta 2000.
+  goal (opcional, hasta 200) y deadline (opcional, AAAA-MM-DD): la meta real de la persona y hasta cuándo. Se cuenta tal
+    cual: si no la dijo, preguntale. El número de cada episodio («Día 8 de 22») sale de su lugar en la lista.
   episodes: de 1 a 100, en el orden en que se publican. Cada episodio se entiende solo, aunque sea parte de la serie.
     topic: obligatorio (hasta 300 caracteres). date: AAAA-MM-DD, opcional.
     intent: para qué es (educar | inspirar | entretener | vender), opcional. shape: el formato, opcional (los mismos
@@ -48,6 +52,7 @@ SERIES_PATH = "/api/series"
 # The limits the server applies (reloop/web/src/server/storage/series.ts; a test compares them)
 MAX_TITLE_LENGTH = 160
 MAX_DESCRIPTION_LENGTH = 2000
+MAX_GOAL_LENGTH = 200
 MAX_TOPIC_LENGTH = 300
 MAX_EPISODES = 100
 ID_PATTERN = re.compile(r"[a-f0-9]{12}")
@@ -137,6 +142,15 @@ def check_series(data):
         description_error = too_long(paragraphs(description), MAX_DESCRIPTION_LENGTH, "La descripción")
         if description_error:
             errors.append(description_error)
+    goal = data.get("goal")
+    if goal is not None and not isinstance(goal, str):
+        errors.append("«goal» tiene que ser un texto")
+    elif goal:
+        goal_error = too_long(one_line(goal), MAX_GOAL_LENGTH, "La meta")
+        if goal_error:
+            errors.append(goal_error)
+    if not is_missing(data.get("deadline")) and not is_day(data.get("deadline")):
+        errors.append(wrong_day("«deadline»", data.get("deadline")))
     if not is_missing(data.get("startDate")) and not is_day(data.get("startDate")):
         errors.append(wrong_day("«startDate»", data.get("startDate")))
     episodes = data.get("episodes")
@@ -186,6 +200,13 @@ def episode_line(position, episode, scripts):
     """One episode on one line: its place, day, decisions, topic and script."""
     return (f"{position:2d}. {episode.get('date') or 'sin fecha'}  [{intent_and_shape(episode)}]  {episode['topic']}  "
             f"({script_note(scripts)})  id {episode['id']}")
+
+
+def goal_line(series):
+    """The goal of the series and until when, or "" when it has none."""
+    if not series.get("goal"):
+        return ""
+    return f"Meta: {series['goal']}" + (f" (hasta el {series['deadline']})" if series.get("deadline") else "")
 
 
 def scripts_by_episode(scripts):
@@ -254,6 +275,8 @@ def show(series_id, only_json=False):
     print(f"# {series['title']}  ({len(series['episodes'])} episodios)")
     if series["description"]:
         print(series["description"])
+    if goal_line(series):
+        print(goal_line(series))
     print()
     for position, episode in enumerate(series["episodes"], 1):
         print(episode_line(position, episode, by_episode.get(episode["id"], [])))

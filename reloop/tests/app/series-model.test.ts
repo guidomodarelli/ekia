@@ -211,3 +211,14 @@ describe("mergeSeries", () => {
     expect(mergeSeries(list, at("s9", "Ajena", "2026-12-08T10:00:00.000Z"))).toEqual(list);
   });
 });
+
+describe("the goal of a series in the script's idea", () => {
+  it("tells Claude the goal, its deadline and which day the episode is", () => {
+    const series = { ...at("s1", "Mi reto", "2026-12-08T10:00:00.000Z"), goal: "Conseguir 10 clientes" };
+    const second = THREE[1]!;
+    expect(episodeAsScriptIdea({ ...series, deadline: "2027-01-31" }, second)).toContain(
+      "Es el episodio 2 de 3 de la serie «Mi reto», y se entiende solo, aunque sea parte de la serie. La meta de la serie es: Conseguir 10 clientes (hasta el 2027-01-31).",
+    );
+    expect(episodeAsScriptIdea({ ...series, goal: "" }, second)).not.toContain("meta");
+  });
+});

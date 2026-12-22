@@ -11,6 +11,8 @@ import { useVersionedEditor, type EditorWords } from "../../lib/use-versioned-ed
 export interface SeriesDraft {
   title: string;
   description: string;
+  goal: string;
+  deadline: string;
   episodes: Episode[];
 }
 
@@ -28,6 +30,8 @@ const SERIES_WORDS: EditorWords = {
 const draftOf = (series: Series): SeriesDraft => ({
   title: series.title,
   description: series.description,
+  goal: series.goal ?? "",
+  deadline: series.deadline ?? "",
   episodes: series.episodes,
 });
 
