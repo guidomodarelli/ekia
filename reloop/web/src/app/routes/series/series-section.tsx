@@ -6,10 +6,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Plus, Trash2 } from "lucide-react";
-import { Button, IconButton } from "../../../ui/button.tsx";
+import { IconButton } from "../../../ui/button.tsx";
 import { AutoGrowTextarea, TextInput } from "../../../ui/fields.tsx";
-import { Notice } from "../../../ui/notice.tsx";
 import { notify } from "../../../ui/toaster.tsx";
+import { UnsavedNotice } from "../../components/unsaved-notice.tsx";
 import type { Episode, Series, SeriesChanges } from "../../api/queries/series.ts";
 import type { ScriptSummary } from "../../api/queries/scripts.ts";
 import { useLeaveGuard } from "../../lib/use-leave-guard.ts";
@@ -201,18 +201,7 @@ export function SeriesSection({
         onBlur={(event) => leaveDescription(event.currentTarget.value)}
         className="mt-1 min-h-9 w-full border-transparent bg-transparent px-2 py-1.5 text-[15px] leading-[1.55] text-muted-foreground shadow-none hover:border-input focus-visible:border-ring"
       />
-      {editor.unsaved ? (
-        <Notice
-          tone="warning"
-          title="Esto todavía no se guardó. Lo que escribiste sigue acá."
-          className="mt-3"
-          action={
-            <Button variant="outline" size="xs" onClick={() => editor.retry()}>
-              Guardar de nuevo
-            </Button>
-          }
-        />
-      ) : null}
+      {editor.unsaved ? <UnsavedNotice className="mt-3" onRetry={() => editor.retry()} /> : null}
       <p id={headingId} className="mt-1 px-2 text-xs text-muted-foreground">
         {countText(episodes, scripts)}
       </p>

@@ -871,6 +871,10 @@ describe("the series page", () => {
           ).toBe(long);
           expect(await refusalOnScreen(`${where} tiene ${max + 25} caracteres y se admiten hasta ${max}`)).toBeTruthy();
           expect(await screen.findByText(/Esto todavía no se guardó/)).toBeTruthy();
+          expect(
+            screen.getByRole("button", { name: "Guardar de nuevo" }).querySelector("svg"),
+            "ERROR: «Guardar de nuevo» no lleva ícono. POR QUÉ: los botones de Reloop se reconocen por su ícono y su texto. CÓMO: revisá unsaved-notice.tsx.",
+          ).not.toBeNull();
           expect(boxNamed(name).value).toBe(long);
           expect(stored()).toBe(before);
 
