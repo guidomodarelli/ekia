@@ -870,6 +870,7 @@ export function ReelPage({ id }: { id: string }) {
       {drawerOpen ? (
         <CommentsDrawer
           vid={id}
+          title={loadedMeta?.title ?? ""}
           comments={comments}
           selectedId={selectedId}
           fps={fps}

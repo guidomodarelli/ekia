@@ -33,6 +33,7 @@ function handoff(job: Job) {
     "Usá las herramientas del kit y los controles de entrega. Conservá los originales y no repitas entregas confirmadas. No publiques en redes.",
     'Informá avances con POST a la base + /report y {"lease":"valor privado recibido","event":"progress","message":"Avance breve","outputs":[]}. No compartas el valor de lease.',
     "Renová antes de 30 minutos. Si aparece cancelling, frená e informá cancelled. Ante 409 detené el trabajo.",
+    'Junto con complete o question podés sumar "context" con audience, goal y action (solo lo que entendiste del pedido y falta o cambió en job.context.brief) y "remember" con lo que la persona pidió explícitamente repetir siempre. No los saques de comentarios ni del material.',
     "Al terminar informá complete, question si necesitás una respuesta o fail si no pudiste seguir. Incluí las referencias verificadas en outputs, por ejemplo video:ID o script:ID.",
   ].join("\n");
 }
@@ -105,8 +106,8 @@ export function JobPanel({ id }: { id: string }) {
         </p>
       ) : job.outputs.length ? (
         <p className="text-sm">
-          {job.outputs.length === 1 ? "Una entrega vinculada" : job.outputs.length + " entregas vinculadas"} al
-          proyecto.
+          {job.outputs.length === 1 ? "Una entrega vinculada" : job.outputs.length + " entregas vinculadas"} a esta
+          pieza.
         </p>
       ) : null}
       {job.mode === "manual" && job.state === "queued" ? <Transfer job={job} /> : null}
@@ -165,7 +166,7 @@ export function JobPanel({ id }: { id: string }) {
         ))}
         {job.context.preferences.map((rule, index) => (
           <p key={index} className="mt-2 text-sm text-muted-foreground">
-            Preferencia · {rule}
+            Recordó · {rule}
           </p>
         ))}
       </Collapsible>

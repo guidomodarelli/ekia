@@ -3,7 +3,6 @@ import { jobLimits, taskNames } from "../../comun/production/constants/jobs.ts";
 import { requestedPieces } from "../../comun/production/quantities.ts";
 import { emptyBrief, briefLimits } from "../../comun/production/constants/brief.ts";
 import { canResume, type Job, type JobKind, type JobRequest } from "../../comun/production/jobs.ts";
-import { appliesTo, type Brief } from "../../comun/production/workspace.ts";
 import type { Bindings } from "../env.ts";
 import { ApiFailure, fail } from "../http.ts";
 import { nextUpdatedAt } from "../storage/document-text.ts";
@@ -12,7 +11,7 @@ import { comparisonBrief } from "../storage/comparison-brief.ts";
 import { readWatchState } from "../storage/watch-state.ts";
 import { JOB_CONFLICT, findJob, publicJob, readJob, writeJob, type JobRecord } from "./job-store.ts";
 import { availableResources, checkResources, recordingSources } from "./resources.ts";
-import { checkedText, projectKey, resourcesOf, revisionOf, workspaceOf } from "./workspace.ts";
+import { checkedText, keepLearned, learnedOf, projectKey, resourcesOf, revisionOf, workspaceOf } from "./workspace.ts";
 
 const DELIVERIES: Record<JobKind, string[]> = {
   freeform: [],
@@ -24,7 +23,6 @@ const DELIVERIES: Record<JobKind, string[]> = {
   variants: ["video", "piece"],
   stories: ["story", "piece"],
   carousel: ["piece"],
-  experiment: ["video", "script", "piece", "story"],
 };
 const AUTO_LEASE_MS = 120_000;
 const MANUAL_LEASE_MS = 30 * 60_000;
@@ -47,16 +45,13 @@ async function contextOf(
 ): Promise<Job["context"]> {
   const { projects, preferences } = await workspaceOf(env);
   const plan = projects.find((project) => project.id === projectId);
-  const brief: Brief = { ...emptyBrief };
-  if (plan)
-    Object.assign(brief, Object.fromEntries(Object.keys(emptyBrief).map((key) => [key, plan[key as keyof Brief]])));
-  const identity = plan ?? { id: projectId, profile: "", style: "" };
+  const { audience, goal, action } = { ...emptyBrief, ...plan };
   const recordings = await recordingSources(env, resources);
   return {
-    brief,
+    brief: { audience, goal, action },
     ...(comparisonRevision ? { comparison: await pinnedComparison(env, resources, comparisonRevision) } : {}),
     ...(recordings.length ? { recordings } : {}),
-    preferences: preferences.filter((rule) => appliesTo(rule, identity)).map((rule) => rule.text),
+    preferences: preferences.map((rule) => rule.text),
   };
 }
 
@@ -206,6 +201,7 @@ export async function reportJob(env: Bindings, id: string, sent: Record<string, 
   if (!job.lease || job.lease !== sent.lease || (job.state !== "running" && job.state !== "cancelling"))
     fail(409, JOB_CONFLICT);
   if (job.state === "cancelling" && sent.event !== "cancelled") return publicJob(job);
+  const learned = learnedOf(sent);
   const outputs = resourcesOf(sent.outputs).filter((ref) => !job.outputs.includes(ref));
   const message = checkedText(sent.message, jobLimits.message, true);
   if (outputs.some((ref) => job.resources.includes(ref) && ref.startsWith("video:")))
@@ -248,5 +244,6 @@ export async function reportJob(env: Bindings, id: string, sent: Record<string, 
     default:
       fail(400, "Revisá el estado enviado por el asistente.");
   }
+  await keepLearned(env, job.projectId, learned, "Lo pediste en «" + job.title + "»");
   return save(env, job, etag, sent.event !== "progress");
 }

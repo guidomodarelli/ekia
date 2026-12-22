@@ -37,7 +37,7 @@ export const productionRoutes = [
   }),
   createRoute({
     getParentRoute: () => rootRoute,
-    path: "/aprendizajes",
-    component: () => <ProductionPage section="lessons" />,
+    path: "/memoria",
+    component: () => <ProductionPage section="memory" />,
   }),
 ] as const;

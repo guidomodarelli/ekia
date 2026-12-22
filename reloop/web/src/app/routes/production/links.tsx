@@ -6,9 +6,9 @@ import { recordingHref } from "../recording/recording-links.ts";
 import { scriptHash } from "../preproduction/script-view.ts";
 import type { Focus } from "./project-model.ts";
 
-export const sections = { today: "Hoy", create: "Crear", projects: "Tus piezas", lessons: "Aprendizajes" };
+export const sections = { today: "Hoy", create: "Crear", projects: "Tus piezas", memory: "Lo que Claude recuerda" };
 export type Section = keyof typeof sections;
-const paths = { today: "/", create: "/crear", projects: "/proyectos", lessons: "/aprendizajes" };
+const paths = { today: "/", create: "/crear", projects: "/proyectos", memory: "/memoria" };
 
 export function address(section: Section, lite: boolean, values: Record<string, string | undefined> = {}) {
   const params = new URLSearchParams();

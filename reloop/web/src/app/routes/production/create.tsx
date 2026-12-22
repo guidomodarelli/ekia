@@ -234,6 +234,9 @@ function Editor({
           {listening
             ? "Claude lo hace en esta compu y te deja el resultado acá."
             : "Claude atento está apagado. El pedido queda guardado y empieza cuando lo enciendas."}
+          <LocalLink className="mt-1 block w-fit font-medium text-primary" href={address("memory", lite)}>
+            Lo que Claude recuerda
+          </LocalLink>
         </p>
       )}
       {issue && !destination ? (

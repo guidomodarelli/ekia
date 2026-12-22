@@ -17,7 +17,7 @@ const Create = lazy(() => import("./create.tsx"));
 
 const Projects = lazy(() => import("./projects.tsx"));
 
-const Lessons = lazy(() => import("./lessons.tsx"));
+const Memory = lazy(() => import("./memory.tsx"));
 
 export function ProductionPage({ section, lite = false }: { section: Section; lite?: boolean }) {
   if (!hasLocalWorkspace())
@@ -73,7 +73,7 @@ function Workspace({ section, lite }: { section: Section; lite: boolean }) {
         ) : section === "create" ? (
           <Create key={location.state.productionDraft?.id ?? location.searchStr} {...props} />
         ) : (
-          <Lessons key={location.searchStr} {...props} />
+          <Memory {...props} />
         )}
       </Suspense>
     </main>

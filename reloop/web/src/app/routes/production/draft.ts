@@ -12,7 +12,7 @@ declare module "@tanstack/react-router" {
 
 /**
  * Keep separate edits at the same address without exposing text in the URL.
- * @param text - Initial words supplied by a shortcut, an experiment or a correction.
+ * @param text - Initial words supplied by a shortcut or a correction.
  * @param correction - Original source and range, kept separate from the editable text.
  * @returns A new history entry's draft, with its own key in this tab.
  */

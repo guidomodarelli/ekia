@@ -5,20 +5,17 @@ import type { Plan } from "../../../web/src/comun/production/workspace.ts";
 import { emptyBrief } from "../../../web/src/comun/production/constants/brief.ts";
 import { projectsOf, priorities, findProjects } from "../../../web/src/app/routes/production/project-model.ts";
 import { intentOf } from "../../../web/src/app/routes/production/intent.ts";
-import { contrast, experimentRequest } from "../../../web/src/app/routes/production/experiments.ts";
 
 const membershipError =
   "ERROR: Se mezclaron proyectos que comparten una pieza. POR QUÉ: Usar el mismo archivo no permite heredar el resto de otro proyecto. CÓMO: Revisá los vínculos de projectsOf en project-model.ts.";
 const versionError =
   "ERROR: La búsqueda o la próxima acción confundió versiones. POR QUÉ: Se pueden buscar todas, pero se recomienda la de mayor versión dentro de su carpeta. CÓMO: Revisá el agrupamiento y orden de project-model.ts.";
 const missingError =
-  "ERROR: Se ocultó una referencia faltante o se asignó un perfil por carpeta. POR QUÉ: El contexto debe conservarse sin inventar la identidad de una persona. CÓMO: Revisá los proyectos incompletos de projectsOf en project-model.ts.";
+  "ERROR: Se ocultó una referencia faltante. POR QUÉ: La persona tiene que saber qué material falta. CÓMO: Revisá los proyectos incompletos de projectsOf en project-model.ts.";
 const recordingError =
   "ERROR: La prioridad omitió una grabación o confundió un apoyo con una entrega. POR QUÉ: Una historia lista no equivale a haber grabado el guion. CÓMO: Revisá las prioridades, el tiempo disponible y los apoyos en project-model.ts.";
 const intentError =
   "ERROR: La propuesta no respetó lo que se pidió o el material disponible. POR QUÉ: Claude decide el formato y la app solo fija lo que puede verificar. CÓMO: Revisá intentOf en intent.ts.";
-const experimentError =
-  "ERROR: Se perdió el cero, se invirtió el resultado o se compararon piezas incompatibles. POR QUÉ: El resultado solo se interpreta con la misma audiencia, período, campaña y moneda. CÓMO: Revisá contrast y experimentRequest en experiments.ts.";
 
 const time = "2026-12-21T08:00:00Z";
 const idea: Asset = {
@@ -50,11 +47,7 @@ const reel: Asset = {
 const plan: Plan = {
   ...emptyBrief,
   id: "project:1234",
-  title: "Una prueba",
-  resources: [reel.key],
   updatedAt: time,
-  history: [],
-  revision: 1,
 };
 const job: JobSummary = {
   id: "abcd",
@@ -70,6 +63,15 @@ const job: JobSummary = {
   createdAt: time,
   updatedAt: time,
 };
+/** A finished answer links its material without asking for anything else. */
+const linking = (projectId: string, resources: string[]): JobSummary => ({
+  ...job,
+  id: "link-" + projectId,
+  projectId,
+  resources,
+  kind: "suggest",
+  state: "completed",
+});
 
 it("uses declared relationships without merging independent projects that share a source", () => {
   const story: Asset = { ...idea, kind: "story", key: "story:1", stage: "draft", parents: [script.key] };
@@ -78,7 +80,7 @@ it("uses declared relationships without merging independent projects that share 
   const projects = projectsOf(
     [idea, series, { ...script, episodeId: "episode", takes: [take.key] }, story, take, reel],
     [plan, { ...plan, id: "project:4321" }],
-    [{ ...job, outputs: [reel.key] }],
+    [{ ...job, outputs: [reel.key] }, linking("project:4321", [reel.key])],
   );
   expect(projects.map((project) => project.id).sort(), `${membershipError}`).toStrictEqual([
     "idea:abc",
@@ -112,9 +114,9 @@ it("groups numbered versions inside their folder and recommends only the newest 
   ).toBe(false);
 });
 
-it("keeps missing links visible and does not identify a person from a folder", () => {
-  const projects = projectsOf([reel], [{ ...plan, resources: [reel.key, "video:gone"] }], []);
-  expect(projects[0], `${missingError}`).toMatchObject({ missing: ["video:gone"], plan: { profile: "" } });
+it("keeps missing links visible", () => {
+  const projects = projectsOf([reel], [], [linking(plan.id, [reel.key, "video:gone"])]);
+  expect(projects[0], `${missingError}`).toMatchObject({ missing: ["video:gone"] });
   expect(projectsOf([script], [], [])[0]?.next?.asset?.key, `${missingError}`).toBe(script.key);
 });
 it("prioritizes a recording in progress that fits the available time", () => {
@@ -133,7 +135,7 @@ it.each([
   ["Tengo diez minutos para grabar", { action: "record", minutes: 10 }],
   ["tengo 5 min para filmar", { action: "record", minutes: 5 }],
   ["mostrame lo que todavía no publiqué", { action: "unpublished" }],
-  ["¿Qué aprendimos?", { action: "learn" }],
+  ["¿Qué recordás?", { action: "memory" }],
   ["Sacame cinco videos de esto", { action: "create", kind: "freeform" }],
   ["Hacé una historia sobre una multa", { action: "create", kind: "freeform" }],
   ["Quiero un guion, tengo 10 minutos", { action: "create", kind: "freeform" }],
@@ -146,44 +148,6 @@ it("leaves the format to Claude and only fixes a count of pieces to take out of 
   expect(intentOf("mostrá lo que pasó", true), `${intentError}`).toMatchObject({ kind: "freeform" });
   expect(intentOf("hacé un carrusel", true), `${intentError}`).toMatchObject({ kind: "freeform" });
   expect(intentOf("Sacame cinco videos de esto", true), `${intentError}`).toMatchObject({ kind: "variants" });
-});
-it("compares the selected outcome with exact audience, campaign, dates and currency, keeping zeros", () => {
-  const values = {
-    campaign: "Otoño",
-    audience: "Vecinos",
-    from: "2026-05-01",
-    to: "2026-05-07",
-    costPerCustomer: 24,
-    currency: "ARS",
-    inquiries: 0,
-  };
-  const first = { ...reel, result: { values, savedAt: time, revision: 1 } };
-  const second = {
-    ...reel,
-    key: "video:two",
-    result: { ...first.result, values: { ...values, inquiries: 6, costPerCustomer: 18 } },
-  };
-  expect(experimentRequest(first, second, "inquiries"), `${experimentError}`).toContain(
-    "Usá «" + first.title + "» como base",
-  );
-  expect(contrast(first, second, "inquiries"), `${experimentError}`).toMatchObject({
-    from: 0,
-    to: 6,
-    delta: 6,
-    improved: true,
-  });
-  expect(contrast(first, second, "costPerCustomer"), `${experimentError}`).toMatchObject({ improved: true });
-  for (const changes of [{ currency: "USD" }, { campaign: "Otra" }, { audience: "Otros" }, { to: "2026-05-08" }])
-    expect(
-      contrast(
-        first,
-        { ...second, result: { ...second.result, values: { ...second.result.values, ...changes } } },
-        "costPerCustomer",
-      ),
-      `${experimentError}`,
-    ).toBeNull();
-  expect(contrast(first, first, "inquiries"), `${experimentError}`).toBeNull();
-  expect(contrast(first, second, "shares"), `${experimentError}`).toBeNull();
 });
 it("keeps a pending recording actionable even if its story already exists", () => {
   const related: Asset = { ...idea, key: "story:2", kind: "story", stage: "draft", parents: [script.key] };
@@ -207,9 +171,13 @@ it("keeps linked support footage separate and does not turn it into a review tas
 });
 
 it("does not inherit a different project's attachments through a borrowed piece", () => {
-  const owner = { ...plan, id: script.key, profile: "Ana" };
-  const borrower = { ...plan, resources: [script.key], profile: "Carlos" };
-  const projects = projectsOf([script, reel], [owner, borrower], []);
+  const owner = { ...plan, id: script.key };
+  const borrower = plan;
+  const projects = projectsOf(
+    [script, reel],
+    [owner, borrower],
+    [linking(owner.id, [reel.key]), linking(borrower.id, [script.key])],
+  );
   expect(projects.find((item) => item.id === borrower.id)?.assets, `${membershipError}`).toStrictEqual([script]);
   expect(projects.find((item) => item.id === owner.id)?.assets, `${membershipError}`).toContain(reel);
 });
@@ -232,7 +200,7 @@ it("recommends the highest version even when an old copy was changed more recent
     comments: 0,
   };
   const last = { ...reel, comments: 0 };
-  const [project] = projectsOf([first, middle, last], [{ ...plan, resources: [first.key, middle.key, last.key] }], []);
+  const [project] = projectsOf([first, middle, last], [], [linking(plan.id, [first.key, middle.key, last.key])]);
   expect(project?.next?.asset?.key, `${versionError}`).not.toBe(first.key);
 });
 

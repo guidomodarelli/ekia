@@ -3,7 +3,7 @@ import { quantity, requestedPieces } from "../../../comun/production/quantities.
 import type { JobKind } from "../../../comun/production/jobs.ts";
 
 export type Intent =
-  | { action: "learn" | "unpublished" | "review" | "idea" }
+  | { action: "memory" | "unpublished" | "review" | "idea" }
   | { action: "find"; query: string }
   | { action: "record"; minutes?: number }
   | { action: "create"; kind: JobKind };
@@ -23,8 +23,7 @@ export const searchable = (value: string) =>
  */
 export function intentOf(text: string, hasVideo: boolean): Intent {
   const words = searchable(text);
-  if (/^(?:que aprendimos|que funciono|mostrame (?:los )?aprendizajes|ver resultados)\b/.test(words))
-    return { action: "learn" };
+  if (/^(?:que (?:recordas|aprendiste)|mostrame lo que recordas)$/.test(words)) return { action: "memory" };
   if (/\b(sin publicar|no publique|pendiente de publicar|falta publicar|no esta publicado)\b/.test(words))
     return { action: "unpublished" };
   if (/^(?:que (?:me )?falta revisar|mostrame .*revisar|revisar pendientes)$/.test(words)) return { action: "review" };

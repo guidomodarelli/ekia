@@ -21,7 +21,7 @@ export function recordingSessionQuery(api: ApiClient, id: string) {
 }
 
 /**
- * Retrieves the comparisons used by both Tomas and Aprendizajes. Empty IDs never trigger a request.
+ * Retrieves the comparison shown in Tomas. Empty IDs never trigger a request.
  * @param api - The app's authenticated client.
  * @param id - A saved script selected by the owner.
  * @returns The query options including the evidence behind each suggested change.

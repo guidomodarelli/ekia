@@ -1,10 +1,9 @@
 /**
- * Stores only manual links, context and explicitly confirmed preferences. Existing content stays in its native store.
+ * Stores the context Claude understood and what the person asked to repeat. Content stays in its native store.
  * @module server/production/workspace
  */
-import { metrics } from "../../comun/outcomes.ts";
 import { briefFields, briefLimits, emptyBrief } from "../../comun/production/constants/brief.ts";
-import type { Brief, Plan, Preference, Workspace } from "../../comun/production/workspace.ts";
+import type { Brief, Plan, Preference, PreferenceDraft, Workspace } from "../../comun/production/workspace.ts";
 import type { Bindings } from "../env.ts";
 import { fail } from "../http.ts";
 import { nextUpdatedAt } from "../storage/document-text.ts";
@@ -74,13 +73,6 @@ export function revisionOf(value: unknown) {
   return value;
 }
 
-function identity(value: unknown) {
-  const name = checkedText(value, briefLimits.identity);
-  if (name && !/^[\p{L}\p{N}][\p{L}\p{M}\p{N} _-]*$/u.test(name))
-    fail(400, "Usá letras, números, espacios o guiones para la persona y el estilo.");
-  return name.toLowerCase();
-}
-
 async function readWorkspace(env: Bindings) {
   const object = await env.VIDEOS.get(KEY);
   const data: Workspace = object ? await object.json<Workspace>() : { projects: [], preferences: [] };
@@ -105,93 +97,64 @@ async function changeWorkspace<Entry>(env: Bindings, change: (workspace: Workspa
   fail(409, CONFLICT);
 }
 
-export async function savePlan(env: Bindings, id: string, sent: Record<string, unknown>, author: string) {
-  const revision = revisionOf(sent.revision);
-  const fields: Brief = { ...emptyBrief, resources: resourcesOf(sent.resources) };
-  for (const key of Object.keys(briefFields) as (keyof typeof briefFields)[]) {
-    fields[key] =
-      key === "profile" || key === "style"
-        ? identity(sent[key])
-        : checkedText(sent[key], key === "title" ? briefLimits.title : briefLimits.paragraph, key === "title");
+type Learned = { context: Partial<Brief>; remember: string[] };
+
+/** Check what an assistant reports before anything changes. Both parts are optional. */
+export function learnedOf(sent: Record<string, unknown>): Learned {
+  const context: Partial<Brief> = {};
+  if (sent.context !== undefined) {
+    const fields = sent.context;
+    if (!fields || typeof fields !== "object" || Array.isArray(fields)) fail(400, "Revisá el contexto informado.");
+    for (const [key, value] of Object.entries(fields)) {
+      if (!Object.hasOwn(briefFields, key)) fail(400, "Revisá los campos del contexto informado.");
+      context[key as keyof Brief] = checkedText(value, briefLimits.paragraph, true);
+    }
   }
-  if (sent.metric !== "" && (typeof sent.metric !== "string" || !Object.hasOwn(metrics, sent.metric)))
-    fail(400, "Elegí una medición de la lista.");
-  fields.metric = sent.metric as Brief["metric"];
-  return changeWorkspace(env, (workspace) => {
-    const current = workspace.projects.find((plan) => plan.id === id);
-    const changed = (Object.keys(fields) as (keyof Brief)[]).filter(
-      (key) => JSON.stringify(fields[key]) !== JSON.stringify((current ?? emptyBrief)[key]),
-    );
-    if (current && !changed.length) return current;
-    if ((current?.revision ?? 0) !== revision) fail(409, CONFLICT);
-    const at = nextUpdatedAt(new Date().toISOString(), current?.updatedAt);
-    const next: Plan = {
-      ...fields,
-      id,
-      revision: revision + 1,
-      updatedAt: at,
-      history: [...(current?.history ?? []), { revision: revision + 1, at, author, fields: changed }],
-    };
-    workspace.projects = [next, ...workspace.projects.filter((plan) => plan.id !== id)];
-    return next;
+  const remember = sent.remember ?? [];
+  if (!Array.isArray(remember) || remember.length > briefLimits.remember)
+    fail(400, "Revisá la lista de lo que hay que recordar.");
+  return { context, remember: remember.map((text) => checkedText(text, briefLimits.paragraph, true)) };
+}
+
+const sameWords = (first: string, second: string) =>
+  first.trim().toLocaleLowerCase("es") === second.trim().toLocaleLowerCase("es");
+
+/** Add something once. The words identify it, so repeating a request never duplicates it. */
+function rememberIn(workspace: Workspace, id: string, draft: PreferenceDraft) {
+  const known = workspace.preferences.find((rule) => sameWords(rule.text, draft.text));
+  if (known) return known;
+  if (workspace.preferences.some((rule) => rule.id === id)) fail(409, CONFLICT);
+  const entry: Preference = { ...draft, id, createdAt: new Date().toISOString() };
+  workspace.preferences.unshift(entry);
+  return entry;
+}
+
+/** Keep what the assistant understood. Fields it leaves out stay as they were. */
+export async function keepLearned(env: Bindings, projectId: string, { context, remember }: Learned, source: string) {
+  if (!remember.length && !Object.keys(context).length) return;
+  await changeWorkspace(env, (workspace) => {
+    if (Object.keys(context).length) {
+      const current = workspace.projects.find((plan) => plan.id === projectId);
+      const updatedAt = nextUpdatedAt(new Date().toISOString(), current?.updatedAt);
+      const next: Plan = { ...emptyBrief, ...current, ...context, id: projectId, updatedAt };
+      workspace.projects = [next, ...workspace.projects.filter((plan) => plan.id !== projectId)];
+    }
+    for (const text of remember) rememberIn(workspace, crypto.randomUUID().replaceAll("-", ""), { text, source });
   });
 }
 
 export async function savePreference(env: Bindings, id: string, sent: Record<string, unknown>) {
-  if (!isProductionId(id)) fail(400, "Revisá el identificador de la preferencia.");
-  const projectId = projectKey(sent.projectId);
-  const scope = sent.scope;
-  if (scope !== "project" && scope !== "profile" && scope !== "style") fail(400, "Elegí dónde se aplica.");
-  const profile = identity(sent.profile);
-  const style = identity(sent.style);
-  if ((scope !== "project" && !profile) || (scope === "style" && !style))
-    fail(400, "Indicá la persona y, si corresponde, el estilo.");
+  if (!isProductionId(id)) fail(400, "Revisá el identificador de lo que querés recordar.");
   const text = checkedText(sent.text, briefLimits.paragraph, true);
   const source = checkedText(sent.source, briefLimits.source, true);
-  const now = new Date().toISOString();
-  const entry: Preference = {
-    id,
-    projectId,
-    profile,
-    style,
-    scope,
-    text,
-    source,
-    createdAt: now,
-    updatedAt: now,
-    active: true,
-    revision: 1,
-  };
-  return changeWorkspace(env, (workspace) => {
-    const saved = workspace.preferences.find((rule) => rule.id === id);
-    if (saved) {
-      if (
-        saved.projectId === projectId &&
-        saved.style === style &&
-        saved.profile === profile &&
-        saved.scope === scope &&
-        saved.text === text &&
-        saved.source === source
-      )
-        return saved;
-      fail(409, CONFLICT);
-    }
-    workspace.preferences.unshift(entry);
-    return entry;
-  });
+  return changeWorkspace(env, (workspace) => rememberIn(workspace, id, { text, source }));
 }
 
-export async function togglePreference(env: Bindings, id: string, sent: Record<string, unknown>) {
-  const revision = revisionOf(sent.revision);
-  const active = sent.active;
-  if (typeof active !== "boolean" || !isProductionId(id)) fail(400, "Revisá la preferencia y su estado.");
+/** Forgetting twice is the same as forgetting once. */
+export async function forgetPreference(env: Bindings, id: string) {
+  if (!isProductionId(id)) fail(400, "Revisá el identificador de lo que querés olvidar.");
   return changeWorkspace(env, (workspace) => {
-    const rule = workspace.preferences.find((item) => item.id === id);
-    if (!rule) fail(404, "No encontré esa preferencia.");
-    if (rule.revision !== revision) fail(409, CONFLICT);
-    rule.active = active;
-    rule.revision++;
-    rule.updatedAt = nextUpdatedAt(new Date().toISOString(), rule.updatedAt);
-    return rule;
+    workspace.preferences = workspace.preferences.filter((rule) => rule.id !== id);
+    return { id };
   });
 }

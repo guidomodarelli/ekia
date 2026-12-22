@@ -22,7 +22,7 @@ El guion conserva sus marcas en `recording`. Una edición conserva las frases y 
 
 - `GET /api/preproduction` incluye el resumen opcional `recording` de cada guion con avance, bloque actual, apoyos pendientes, videos con voz y videos de apoyo.
 - `GET /api/recording/:id` devuelve el recorrido y su versión. `POST` recibe esa versión y una acción de `RecordingCommand`. El estado «grabado» queda confirmado al completar todos los bloques hablados.
-- `GET /api/recording/:id/takes` consulta únicamente los videos con voz vinculados. El resultado se comparte con Aprendizajes mediante `recordingTakesQuery`. La consulta no modifica el avance ni las preferencias.
+- `GET /api/recording/:id/takes` consulta únicamente los videos con voz vinculados. La consulta no modifica el avance ni las preferencias.
 
 Al guardar desde el kit, `tools/preproduction.py` usa la revisión de vocabulario local y envía solo las posiciones de los términos por explicar. El perfil y su diccionario se quedan en la computadora. Si editás las palabras en Reloop, las posiciones antiguas se descartan para evitar marcar otro término.
 
@@ -30,7 +30,7 @@ Al guardar desde el kit, `tools/preproduction.py` usa la revisión de vocabulari
 
 La comparación usa las transcripciones cargadas. Admite hasta un cambio por cada tres palabras del guion y separa frases con pausas de más de 0,6 segundos. Los tiempos corresponden a los segmentos de transcripción. Una paráfrasis amplia o una transcripción incorrecta pueden ocultar una coincidencia. Cuando falta una transcripción, el lector deja sin evaluar las frases que todavía no pudo ubicar.
 
-Si una sustitución se repite en al menos dos momentos distintos, puede aparecer en **Tu forma de decirlo**. Los cambios que parecen cifras, fechas, negaciones o nombres se muestran para revisar en contexto. La detección es aproximada. Escuchá el material antes de aceptar una propuesta en **Aprendizajes**. Abrir el enlace no guarda una preferencia.
+Si una sustitución se repite en al menos dos momentos distintos, puede aparecer en **Tu forma de decirlo**. Los cambios que parecen cifras, fechas, negaciones o nombres se muestran para revisar en contexto. La detección es aproximada. Escuchá el material antes de tocar **Decirlo siempre así**: recién ahí Claude lo recuerda, y se puede olvidar en **Lo que Claude recuerda**.
 
 ## Pruebas
 

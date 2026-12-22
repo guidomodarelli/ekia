@@ -482,7 +482,7 @@ describe("recorded words and evidence", () => {
   it.each([
     [desktop, ""],
     [phone, "/lite"],
-  ])("reviews gaps, repetitions and a possible change in wording at %s without saving it", async (path, prefix) => {
+  ])("reviews gaps, repetitions and a possible change in wording at %s without saving it", async (path) => {
     const user = userEvent.setup();
     openPage(path);
     await heading("Apertura 1");
@@ -496,9 +496,6 @@ describe("recorded words and evidence", () => {
       screen.getByText(/Dijiste «Olvidaste» en lugar de «Perdiste» en 2 tomas/),
       `${evidenceError}`,
     ).toBeInstanceOf(HTMLElement);
-    expect(screen.getByRole("link", { name: "Revisar en Aprendizajes" }).getAttribute("href"), `${evidenceError}`).toBe(
-      `${prefix}/aprendizajes?script=${FIRST}&block=hook-1`,
-    );
     expect(saves(), `${evidenceError}`).toHaveLength(0);
     expect(screen.queryByLabelText(/Vista previa de/), `${evidenceError}`).toBeNull();
     await user.click(button(/Ver toma 2 de Apertura 1/));
@@ -506,6 +503,28 @@ describe("recorded words and evidence", () => {
     expect(video.getAttribute("src"), `${evidenceError}`).toBe(`/raw/${VIDEO}#t=5,6`);
     expect(video.hasAttribute("controls"), `${evidenceError}`).toBe(true);
     expect(video.hasAttribute("playsinline"), `${evidenceError}`).toBe(true);
+  });
+
+  it("remembers the person's own words only when asked, and says when it failed", async () => {
+    const user = userEvent.setup();
+    const kept = () => reloop.requests.filter((call) => call.path.startsWith("/api/production/preferences/"));
+    const guide =
+      "ERROR: No se guardó tu forma de decirlo o se guardó sin pedirlo. POR QUÉ: Claude la va a aplicar en los próximos guiones. CÓMO: Revisá RememberWording en recording-takes.tsx.";
+    openPage(phone);
+    await heading("Apertura 1");
+    await user.click(button(/Tomas/));
+    const remember = await screen.findByRole("button", { name: "Decirlo siempre así" });
+    expect(kept(), `${guide}`).toHaveLength(0);
+    await user.click(remember);
+    expect(await screen.findByRole("alert"), `${guide}`).toBeInstanceOf(HTMLElement);
+    const path = kept()[0]!.path;
+    reloop.routes["PUT " + path] = ok({ id: path.split("/").at(-1) });
+    await user.click(button("Decirlo siempre así"));
+    expect(await screen.findByText("Claude lo va a recordar."), `${guide}`).toBeInstanceOf(HTMLElement);
+    expect(kept().at(-1)?.json, `${guide}`).toStrictEqual({
+      text: "Usar «Olvidaste» en lugar de «Perdiste».",
+      source: "Lo dijiste así en 2 tomas",
+    });
   });
 
   it("allows checking sound and framing without replacing or downloading the original", async () => {

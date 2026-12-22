@@ -16,14 +16,6 @@ export type Project = {
   next: Focus | undefined;
 };
 const versionSuffix = /\s*(?:[·_–-]\s*|\s+)v(\d+)([a-z]?)\s*$/i;
-/** Lead with the version so truncating a long option never makes sibling edits look identical. */
-export function choiceTitle(title: string) {
-  const suffix = title.match(versionSuffix);
-  if (!suffix || !suffix.index) return title;
-  const name = title.slice(0, suffix.index).trim();
-  return "v" + suffix[1] + suffix[2] + " · " + name;
-}
-
 export function familyOf(asset: Asset) {
   if (asset.kind !== "video") return asset.key;
   return JSON.stringify([asset.folder ?? "", asset.title.replace(versionSuffix, "").trim().toLowerCase()]);
@@ -160,7 +152,7 @@ function nextFor(id: string, assets: Asset[], jobs: JobSummary[]) {
 /**
  * Link descendants of each native or explicitly edited root independently. Multiple roots may reuse a piece.
  * @param assets - Current catalog, including the original version ids.
- * @param plans - User-supplied context and manual links.
+ * @param plans - Context that Claude understood in earlier requests.
  * @param jobs - Submitted requests including verified partial deliveries.
  * @returns One production per root, ordered by latest activity.
  */
@@ -206,7 +198,6 @@ export function projectsOf(assets: Asset[], plans: Plan[], jobs: JobSummary[]): 
     manual.get(id)!.add(key);
     linked.add(key);
   }
-  for (const plan of plans) for (const key of plan.resources) attach(plan.id, key);
   for (const job of jobs) {
     const group = groupedJobs.get(job.projectId) ?? [];
     group.push(job);
@@ -231,8 +222,7 @@ export function projectsOf(assets: Asset[], plans: Plan[], jobs: JobSummary[]): 
     for (const key of refs) for (const child of children.get(key) ?? []) refs.add(child);
     const items = orderedAssets(Array.from(refs).flatMap((key) => (byId.has(key) ? [byId.get(key)!] : [])));
     const missing = Array.from(refs).filter((key) => !key.startsWith("project:") && !byId.has(key));
-    const title =
-      plan?.title || groupTitles.get(id) || byId.get(id)?.title || history[0]?.title || "Proyecto sin título";
+    const title = groupTitles.get(id) || byId.get(id)?.title || history[0]?.title || "Proyecto sin título";
     const updatedAt = [
       plan?.updatedAt ?? "",
       history[0]?.updatedAt ?? "",
@@ -258,10 +248,8 @@ export function findProjects(projects: Project[], query: string) {
     const text = searchable(
       [
         project.title,
-        project.plan?.profile,
         project.plan?.goal,
         project.plan?.audience,
-        project.plan?.style,
         ...project.assets.flatMap((item) => [item.title, item.description, item.code]),
       ].join(" "),
     );
