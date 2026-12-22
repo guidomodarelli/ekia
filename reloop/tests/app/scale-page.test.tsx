@@ -731,8 +731,11 @@ describe("scale: the project dialogs", () => {
     await user.click(within(dialog).getByRole("radio", { name: "Clientes" }));
     expect(within(dialog).getByRole("button", { name: "Crear sin crudo por ahora" })).toBeTruthy();
 
-    await user.upload(within(dialog).getByLabelText(/Arrastrá acá el video que grabaste/), videoFile("crudo.mp4"));
-    expect(within(dialog).getByText("crudo.mp4")).toBeTruthy();
+    await user.upload(
+      within(dialog).getByLabelText(/Arrastrá acá el video que grabaste/),
+      videoFile(`${"c".repeat(230)}.mp4`),
+    );
+    expect(within(dialog).getByText(`${"c".repeat(230)}.mp4`)).toBeTruthy();
     expect(within(dialog).getByText("1 video · 3 MB")).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Subir y seguir" }));
 
@@ -743,7 +746,7 @@ describe("scale: the project dialogs", () => {
       { nombre: "Mate del viernes", grupo: "clientes", desde: "escala", subiendo: true },
     ]);
     expect(server.requests.find((request) => request.path === "/api/upload/start")?.json).toMatchObject({
-      title: "crudo",
+      title: "c".repeat(200), // a file's name never stops the upload
       type: "video/mp4",
       folder: "crudos01",
     });

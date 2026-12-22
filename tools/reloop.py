@@ -495,6 +495,10 @@ def folder_name(name):
     return checked(one_line(name), 60, "El nombre de la carpeta")
 
 
+def video_title(title):
+    return checked(title, 200, "El título")
+
+
 def reply_text(text):
     return checked(text, 2000, "La respuesta")
 
@@ -554,6 +558,7 @@ def transcript_for(video, transcript, dur):
 
 
 def upload(video, title, folder_name, status, fps, skill, transcript, code="", pauses_paths=()):
+    title = video_title(title)
     if not os.path.exists(video):
         sys.exit(f"No encuentro el video «{video}»")
     from reel_upload import verify_upload

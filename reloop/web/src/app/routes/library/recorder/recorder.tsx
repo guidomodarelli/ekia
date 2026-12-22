@@ -4,8 +4,9 @@
  * floating window, which does not show in the video when you record a window or a tab) and, when finished, the upload
  * with its progress. What records lives in `recorder-controller.ts`; this file only draws its state.
  */
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import { cn } from "cn";
+import { MAX_VIDEO_TITLE_LENGTH, VIDEO_TITLE_FIELD, tooLong } from "../../../../comun/length-limits.ts";
 import { Badge } from "../../../../ui/badge.tsx";
 import { Button } from "../../../../ui/button.tsx";
 import { useConfirm } from "../../../../ui/confirm-dialog.tsx";
@@ -78,6 +79,8 @@ function SetupDialog({
   folders: readonly Folder[];
 }) {
   const [title, setTitle] = useState("");
+  const [titleProblem, setTitleProblem] = useState("");
+  const titleProblemId = useId();
   const [withMic, setWithMic] = useState(true);
   const [withSystemAudio, setWithSystemAudio] = useState(true);
   const [destination, setDestination] = useState(state.setupFolder);
@@ -106,6 +109,10 @@ function SetupDialog({
         className="grid min-w-0 gap-4"
         onSubmit={(event) => {
           event.preventDefault();
+          // said here: Reloop gets the title once the video is recorded
+          const problem = tooLong(title.trim(), MAX_VIDEO_TITLE_LENGTH, VIDEO_TITLE_FIELD);
+          setTitleProblem(problem ?? "");
+          if (problem) return;
           recorder.chooseSource(title.trim(), destination || null, withMic, withSystemAudio);
         }}
       >
@@ -116,8 +123,18 @@ function SetupDialog({
           data-lpignore="true"
           data-1p-ignore=""
           value={title}
-          onChange={(event) => setTitle(event.currentTarget.value)}
+          aria-invalid={titleProblem ? true : undefined}
+          aria-describedby={titleProblem ? titleProblemId : undefined}
+          onChange={(event) => {
+            setTitle(event.currentTarget.value);
+            setTitleProblem("");
+          }}
         />
+        {titleProblem ? (
+          <p id={titleProblemId} role="alert" className="m-0 text-sm text-destructive">
+            {titleProblem}
+          </p>
+        ) : null}
         {canRecordScreen() ? (
           <SegmentedControl
             label="Qué grabar"

@@ -8,7 +8,7 @@ import { useApi } from "../../api/api-context.tsx";
 import { ideaKeys } from "../../api/queries/ideas.ts";
 import { LIBRARY_KEYS } from "../../api/queries/library.ts";
 import { probeVideo, videoTypeOf } from "../../lib/raw-videos.ts";
-import { createUploadJob, uploadRecording, type UploadJob } from "../../lib/video-upload.ts";
+import { createUploadJob, titleOfFile, uploadRecording, type UploadJob } from "../../lib/video-upload.ts";
 import { useLeaveGuard } from "../../lib/use-leave-guard.ts";
 import { keys, newId } from "./data.ts";
 import { address } from "./links.tsx";
@@ -16,7 +16,7 @@ import { address } from "./links.tsx";
 type Submission = { type: "idea"; request: string } | { type: "job"; request: JobRequest; files: File[] };
 async function prepare(file: File) {
   return createUploadJob({
-    title: file.name,
+    title: titleOfFile(file.name),
     folder: null,
     video: file.type ? file : new Blob([file], { type: videoTypeOf(file) }),
     audio: null,

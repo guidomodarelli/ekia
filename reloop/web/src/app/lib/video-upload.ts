@@ -5,6 +5,7 @@
  * is tried again three times. The job remembers what already went up, so «Reintentar» continues the same video.
  * Outside the computer, a light audio track also goes up and Reloop transcribes it.
  */
+import { MAX_VIDEO_TITLE_LENGTH } from "../../comun/length-limits.ts";
 import type { ApiClient } from "../api/api-client.ts";
 
 /** What gets uploaded, and what already went up (filled in as it goes). */
@@ -35,6 +36,14 @@ export interface UploadOptions {
 const PART_BYTES = 10 * 1024 * 1024;
 const PART_RETRIES = 3;
 const RETRY_DELAY_MS = 1500;
+
+/**
+ * The title a video takes from its file's name. Nobody wrote it as a title, so one that is too long is shortened: a
+ * file's name never stops its upload.
+ */
+export const titleOfFile = (name: string): string =>
+  // a cut in the middle of an emoji would leave half of it
+  name.slice(0, MAX_VIDEO_TITLE_LENGTH).replace(/[\uD800-\uDBFF]$/, "");
 
 /**
  * A new upload job. An empty title becomes «Video del <día>».

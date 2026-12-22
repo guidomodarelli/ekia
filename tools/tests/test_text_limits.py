@@ -52,6 +52,12 @@ class TooLongTextsTests(unittest.TestCase):
         self.refused(lambda: scale.request_combination("tablero", ["H1"], "v" * 121),
                      "El nombre de la variante tiene 121 caracteres y se admiten hasta 120")
 
+    def test_a_video_title_stops_before_checking_or_uploading_the_video(self):
+        with tempfile.NamedTemporaryFile(suffix=".mp4") as video, mock.patch("reel_upload.verify_upload") as verify:
+            self.refused(lambda: reloop.upload(video.name, "t" * 201, None, None, 30, None, None),
+                         "El título tiene 201 caracteres y se admiten hasta 200")
+        verify.assert_not_called()
+
     def test_a_skill_name_stops_before_touching_the_list(self):
         with mock.patch.object(reloop, "save_my_skills") as save:
             self.refused(lambda: reloop.skills_cmd(["add", "mi-skill", "n" * 61]),
