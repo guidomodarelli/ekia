@@ -326,6 +326,38 @@ describe("«Para grabar» y «Recursos para compartir»", () => {
       expect(screen.getByText("Falta hacer el recurso antes de publicar")).toBeTruthy();
     });
 
+    it.each([
+      [
+        "a file that could not be removed",
+        async (user: ReturnType<typeof userWithClipboard>) => {
+          await openPanel("Para compartir");
+          failNextSaves(1);
+          await removeFileOf(user, "guia.pdf");
+        },
+      ],
+      [
+        "«Ya lo grabé»",
+        async (user: ReturnType<typeof userWithClipboard>) => {
+          const recorded = await screen.findByRole("button", { name: /Ya lo grabé/ });
+          failNextSaves(1);
+          await user.click(recorded);
+        },
+      ],
+    ])("%s that fails leaves nothing unsaved: leaving does not ask", async (_name, change) => {
+      const user = userWithClipboard();
+      const router = openScript(SHARING_SCRIPT);
+      await change(user);
+      const notice = await screen.findByText(/No se pudo guardar/);
+      expect(notice.textContent).not.toContain("sigue acá sin guardar");
+      void router.navigate({ to: "/ideas" });
+      await waitFor(() =>
+        expect(
+          router.state.location.pathname,
+          "ERROR: la página pregunta por un cambio que ya deshizo. POR QUÉ: no hay nada sin guardar, y mientras tanto tampoco muestra lo nuevo de Reloop. CÓMO: script-editor.tsx no anota en refusedFields los campos que vuelven solos a lo guardado.",
+        ).toBe("/ideas"),
+      );
+    });
+
     it("a file that could not be removed comes back to the list", async () => {
       const user = userWithClipboard();
       openScript(SHARING_SCRIPT);

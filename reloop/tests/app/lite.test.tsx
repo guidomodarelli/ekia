@@ -5,7 +5,7 @@
  * «Leer mientras grabo»; and the sign-in when there is no session.
  */
 import { isLayerOpen } from "../../web/src/app/routes/lite/lite-ui.tsx";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -15,6 +15,7 @@ import { createAppRouter } from "../../web/src/app/router.tsx";
 import { VIDEO_ATTENTIVE_TEXTS } from "../../web/src/comun/attentive-status.ts";
 import { startFakeReloop, type FakeReloop, type FakeRequest, type FakeRoutes } from "./fake-reloop.ts";
 import { installFakeMicrophone } from "./fake-microphone.ts";
+import { notify } from "../../web/src/ui/toaster.tsx";
 
 const REEL = "a1a1a1a1a1";
 const PODCAST = "b2b2b2b2b2";
@@ -570,6 +571,36 @@ describe("Reloop Lite", () => {
     await user.click(within(sheet).getByRole("button", { name: "Guardar" }));
     expect(await screen.findByText("Nombre cambiado")).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Cambiar el nombre" })).toBeNull());
+  });
+
+  it("a rename that answers after its sheet was cancelled does not answer the next one", async () => {
+    const held = new EventTarget();
+    routes[`PATCH /api/meta/${REEL}`] = async () => {
+      await new Promise((resolve) => held.addEventListener("answer", resolve, { once: true }));
+      return { status: 200, body: reelMeta({ title: "Reel nuevo" }) };
+    };
+    mountAt("/lite", reloop.baseUrl);
+    const user = userEvent.setup();
+    fireEvent.click(within(await rowOf("Reel corto")).getByRole("button", { name: "Renombrar" }));
+    const renameSheet = await screen.findByRole("dialog", { name: "Cambiar el nombre" });
+    fireEvent.input(within(renameSheet).getByRole("textbox"), { target: { value: "Reel nuevo" } });
+    await user.click(within(renameSheet).getByRole("button", { name: "Guardar" }));
+    await user.click(within(renameSheet).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Cambiar el nombre" })).toBeNull());
+    fireEvent.click(within(await rowOf("Reel corto")).getByRole("button", { name: "Eliminar" }));
+    await screen.findByRole("dialog", { name: "¿Eliminar «Reel corto»?" });
+    const before = reloop.requests.length;
+
+    held.dispatchEvent(new Event("answer"));
+    expect(await screen.findByText("Nombre cambiado")).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(
+      reloop.requests.slice(before).filter((request) => request.method === "DELETE"),
+      "ERROR: se borró un video sin confirmarlo. POR QUÉ: la respuesta tardía de una hoja cerrada contestó la hoja nueva. CÓMO: lite-ui.tsx ata cada respuesta a su hoja (finishSheet).",
+    ).toEqual([]);
+    expect(screen.getByRole("dialog", { name: "¿Eliminar «Reel corto»?" })).toBeTruthy();
+    act(() => notify.clear());
+    await waitFor(() => expect(screen.queryByText("Nombre cambiado")).toBeNull());
   });
 
   it("a comment that is too long stays in the box with why", async () => {

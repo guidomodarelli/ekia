@@ -126,6 +126,9 @@ const savedFieldsOf = (edit: ScriptEdit): string[] => [
   ...Object.keys(edit.recursos ?? {}).map((field) => `recursos.${field}`),
 ];
 
+/** What goes back by itself to what is saved when its save fails: nothing of it stays on screen without saving. */
+const ROLLED_BACK_FIELDS: readonly string[] = ["estado", "recursos.archivos"];
+
 const DECISION_KEYS = ["intencion", "forma", "pedido"] as const;
 
 /** Which of the three decisions an edit carries. */
@@ -323,11 +326,11 @@ export function ScriptEditor({
           await onConflict();
         } else {
           console.error(`preproduction:save no se pudo guardar el guion ${script.id}`, saveError);
-          const noticeId = notify.error(
-            `No se pudo guardar: ${reasonForPerson(saveError)}. Lo que escribiste sigue acá sin guardar.`,
-          );
-          for (const field of fields) refusedFields.current.set(field, noticeId);
-          onUnsavedChange(true);
+          const keptFields = fields.filter((field) => !ROLLED_BACK_FIELDS.includes(field));
+          const kept = keptFields.length ? " Lo que escribiste sigue acá sin guardar." : "";
+          const noticeId = notify.error(`No se pudo guardar: ${reasonForPerson(saveError)}.${kept}`);
+          for (const field of keptFields) refusedFields.current.set(field, noticeId);
+          onUnsavedChange(refusedFields.current.size > 0);
         }
       }
       for (const key of decisionKeysOf(edit)) pendingDecisions.current[key] -= 1;

@@ -46,15 +46,17 @@ interface OpenDownload {
 export function LiteUiProvider({ children }: { children: ReactNode }) {
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
   const [downloadState, setDownloadState] = useState<OpenDownload | null>(null);
-  // who waits for the open sheet's answer (a new sheet answers the previous one with null)
-  const pendingAnswer = useRef<((answer: SheetAnswer | null) => void) | null>(null);
+  // the open sheet and who waits for its answer (a new sheet answers the previous one with null)
+  const pendingAnswer = useRef<{ id: number; resolve: (answer: SheetAnswer | null) => void } | null>(null);
   const nextId = useRef(1);
 
-  const finishSheet = (answer: SheetAnswer | null): void => {
-    const resolve = pendingAnswer.current;
+  /** Answers for the sheet `id`, only while it is the open one: its check may finish after it was cancelled. */
+  const finishSheet = (id: number, answer: SheetAnswer | null): void => {
+    const pending = pendingAnswer.current;
+    if (pending?.id !== id) return;
     pendingAnswer.current = null;
     setSheet(null);
-    resolve?.(answer);
+    pending.resolve(answer);
   };
 
   const ui: LiteUi = {
@@ -63,9 +65,10 @@ export function LiteUiProvider({ children }: { children: ReactNode }) {
     fail: (text) => notify.error(text),
     ask: (request) =>
       new Promise((resolve) => {
-        pendingAnswer.current?.(null);
-        pendingAnswer.current = resolve;
-        setSheet({ id: nextId.current++, request });
+        const id = nextId.current++;
+        pendingAnswer.current?.resolve(null);
+        pendingAnswer.current = { id, resolve };
+        setSheet({ id, request });
       }),
     download: (items, onSaved) => {
       if (items.length === 0) return;
@@ -76,7 +79,9 @@ export function LiteUiProvider({ children }: { children: ReactNode }) {
   return (
     <LiteUiContext value={ui}>
       {children}
-      {sheet ? <ActionSheet key={sheet.id} request={sheet.request} onFinish={finishSheet} /> : null}
+      {sheet ? (
+        <ActionSheet key={sheet.id} request={sheet.request} onFinish={(answer) => finishSheet(sheet.id, answer)} />
+      ) : null}
       {downloadState ? (
         <DownloadSheet
           key={downloadState.id}
