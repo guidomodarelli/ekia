@@ -7,7 +7,7 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "simplificar/pedidos-directos",
-      "commit": "da02a5a27fba773e753610ba05dbedb2c9a4bfbb",
+      "commit": "c4642b0151f84a9b967490bdce88ed981dd6ae74",
       "files": {
         "reloop/web/src/app/routes/series/series-request-box.tsx": "afcf60d5e686f6e7",
         "reloop/web/src/ui/auto-grow.ts": "0fbeb630e27f4d95",
@@ -223,29 +223,29 @@
     "evidence": [
       {
         "command": "cd reloop && bunx vitest run --maxWorkers 2 tests/app/series-page.test.tsx",
-        "durationMs": 28488,
+        "durationMs": 21284,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "5091e3036032afa0f87bb0afc4913708065824b95bd1129f2b545dc6995204b6",
-        "recordedAt": "2026-12-22T23:39:53.605Z",
+        "outputSha256": "4afd13c18345bafc2985bcaec03bc691b509a1dada33ca25b1974755a528e9b7",
+        "recordedAt": "2026-12-22T23:56:39.235Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-22T23:39:53.667Z",
+        "recordedAt": "2026-12-22T23:56:39.299Z",
         "source": "attested",
-        "summary": "Se recuerdan todos los pedidos cerrados: una lista vieja no los reabre, y el fin de cada uno se procesa una vez."
+        "summary": "Reconciliación con el servidor en cada entrega y al frenar (completo, fallido, interrumpido o cancelado), sin anunciar éxito cuando no lo hubo."
       }
     ],
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-22T23:39:53.778Z",
+    "recordedAt": "2026-12-22T23:56:39.408Z",
     "result": "verified",
-    "runId": "20261222T233924Z-cdbab3",
+    "runId": "20261222T235617Z-c97fdd",
     "scope": {
       "decision": "skip",
       "reasons": [
@@ -267,7 +267,7 @@
       "name": "optimistic-action-mutations",
       "version": "1.3.0"
     },
-    "summary": "Se recuerdan todos los pedidos cerrados: una lista vieja no los reabre, y el fin de cada uno se procesa una vez.",
-    "report": "runs/20261222T233924Z-cdbab3.json"
+    "summary": "Reconciliación con el servidor en cada entrega y al frenar (completo, fallido, interrumpido o cancelado), sin anunciar éxito cuando no lo hubo.",
+    "report": "runs/20261222T235617Z-c97fdd.json"
   }
 }

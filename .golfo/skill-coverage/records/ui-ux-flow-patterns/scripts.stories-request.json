@@ -3,7 +3,7 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "simplificar/pedidos-directos",
-      "commit": "da02a5a27fba773e753610ba05dbedb2c9a4bfbb",
+      "commit": "c4642b0151f84a9b967490bdce88ed981dd6ae74",
       "files": {
         "reloop/web/src/app/routes/preproduction/script-stories-section.tsx": "42ee9908de32a8bf",
         "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
@@ -15,7 +15,7 @@
         "reloop/web/src/app/api/queries/stories.ts": "165740925a16a931",
         "reloop/web/src/app/components/api-error-notice.tsx": "1e2aacccae6de381",
         "reloop/web/src/app/lib/share.ts": "7125818717c2a826",
-        "reloop/web/src/app/routes/production/use-claude-request.tsx": "2b5efda899401e86",
+        "reloop/web/src/app/routes/production/use-claude-request.tsx": "eabaaedcda08f192",
         "reloop/web/src/app/routes/stories/stories-model.ts": "afd7cf0589366192",
         "reloop/web/src/app/routes/stories/story-frame-view.tsx": "a612ceac1d7be634",
         "reloop/web/src/app/routes/stories/story-media.tsx": "bb71289a8dfd00b7",
@@ -145,7 +145,7 @@
         "reloop/web/src/attentive-dock/model.ts": "6196309819e63d42",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:1ec0aeee30bc92a52ef73b622506260932cf624986c1d24d7fc2b69756995cf8",
+      "fingerprint": "sha256:433ca328d6222a642b216e13913e10c9e9caa977a77e3c426b32df6ae590a282",
       "inputs": {
         "reloop/web/src/app/routes/preproduction/script-stories-section.tsx#*": "42ee9908de32a8bf",
         "pkg:@tanstack/react-query": "a5c417054f869e77",
@@ -163,7 +163,7 @@
         "reloop/web/src/app/api/queries/stories.ts#*": "165740925a16a931",
         "reloop/web/src/app/components/api-error-notice.tsx#*": "1e2aacccae6de381",
         "reloop/web/src/app/lib/share.ts#*": "7125818717c2a826",
-        "reloop/web/src/app/routes/production/use-claude-request.tsx#*": "2b5efda899401e86",
+        "reloop/web/src/app/routes/production/use-claude-request.tsx#*": "eabaaedcda08f192",
         "reloop/web/src/app/routes/stories/stories-model.ts#*": "afd7cf0589366192",
         "reloop/web/src/app/routes/stories/story-frame-view.tsx#*": "a612ceac1d7be634",
         "reloop/web/src/app/routes/stories/story-media.tsx#*": "bb71289a8dfd00b7",
@@ -302,28 +302,28 @@
     "evidence": [
       {
         "command": "cd reloop && bunx vitest run --maxWorkers 2 tests/app/script-stories.test.tsx",
-        "durationMs": 14722,
+        "durationMs": 27999,
         "exitCode": 1,
         "kind": "test",
         "outcome": "fail",
-        "outputSha256": "92b7e50a8a4b63052eceb2278440c987fcead43ecf2a62c583c59079271f9699",
-        "recordedAt": "2026-12-22T23:41:25.783Z",
+        "outputSha256": "bcf0de84d4b41fe266a0cb752db8eab28c4b9602cb3e98063e7736cae7f60cb6",
+        "recordedAt": "2026-12-22T23:58:28.563Z",
         "source": "witnessed",
         "summary": "exit code 1"
       },
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-22T23:41:25.867Z",
+        "recordedAt": "2026-12-22T23:58:28.843Z",
         "source": "attested",
-        "summary": "Los avisos de fin no se repiten ni caen en un ciclo cuando dos pedidos terminan juntos; estados y textos sin cambios."
+        "summary": "Lo que Claude guardó aparece con cada entrega y al frenar, termine como termine; el aviso de éxito sale solo si completó. Resto de estados sin cambios."
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-22T23:41:25.944Z",
+        "recordedAt": "2026-12-22T23:58:29.208Z",
         "source": "attested",
-        "summary": "Sin cambios visibles en los estados; el recorrido previo en 1440 y 390 sigue valiendo.",
+        "summary": "Sin controles ni estados visuales nuevos: vale el recorrido en 1440 y 390 de la revisión anterior.",
         "tool": "Playwright (Chromium headless)"
       }
     ],
@@ -333,13 +333,13 @@
       "test evidence failed: exit code 1",
       "missing passing evidence of kind test"
     ],
-    "recordedAt": "2026-12-22T23:41:26.127Z",
+    "recordedAt": "2026-12-22T23:58:29.683Z",
     "result": "partial",
-    "runId": "20261222T234110Z-ac5325",
+    "runId": "20261222T235800Z-8cb401",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "1 relevant change(s) since the verified run"
+        "previous run was partial"
       ],
       "relevantChangesAtBegin": [
         {
@@ -349,6 +349,8 @@
         }
       ],
       "suggestedScope": [
+        "pending from the previous run: test evidence failed: exit code 1",
+        "pending from the previous run: missing passing evidence of kind test",
         "reloop/web/src/app/routes/production/use-claude-request.tsx (whole file) — behavior of this code in every state of the unit that uses it"
       ]
     },
@@ -366,8 +368,8 @@
       "name": "ui-ux-flow-patterns",
       "version": "1.7.1"
     },
-    "summary": "Los avisos de fin no se repiten ni caen en un ciclo cuando dos pedidos terminan juntos; estados y textos sin cambios.",
-    "report": "runs/20261222T234110Z-ac5325.json"
+    "summary": "Lo que Claude guardó aparece con cada entrega y al frenar, termine como termine; el aviso de éxito sale solo si completó. Resto de estados sin cambios.",
+    "report": "runs/20261222T235800Z-8cb401.json"
   },
   "schemaVersion": 1,
   "skill": "ui-ux-flow-patterns",

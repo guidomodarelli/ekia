@@ -7,10 +7,10 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "simplificar/pedidos-directos",
-      "commit": "da02a5a27fba773e753610ba05dbedb2c9a4bfbb",
+      "commit": "c4642b0151f84a9b967490bdce88ed981dd6ae74",
       "files": {
         "reloop/web/src/app/routes/stories/story-request-box.tsx": "b8b335477b734fff",
-        "reloop/web/src/app/routes/production/use-claude-request.tsx": "2b5efda899401e86",
+        "reloop/web/src/app/routes/production/use-claude-request.tsx": "eabaaedcda08f192",
         "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
         "reloop/web/src/ui/choice-menu.tsx": "9355358c3a89521d",
         "reloop/web/src/ui/fields.tsx": "b2e676b51edc2ac8",
@@ -136,12 +136,12 @@
         "reloop/web/src/server/production/resources.ts": "d1d81aa847410e84",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:670fa08ead54f53a5db208ff8813636b2e6ce6ecd9ce6d843e19166baae5ef9c",
+      "fingerprint": "sha256:798d4e49b351673d4fecf265d56efa4af676ad29f28fae8a13548e6ea10ffd10",
       "inputs": {
         "reloop/web/src/app/routes/stories/story-request-box.tsx#*": "b8b335477b734fff",
         "pkg:react": "8564c18c9e62c01d",
         "pkg:lucide-react": "c9f8c585b62b74c0",
-        "reloop/web/src/app/routes/production/use-claude-request.tsx#*": "2b5efda899401e86",
+        "reloop/web/src/app/routes/production/use-claude-request.tsx#*": "eabaaedcda08f192",
         "pkg:@tanstack/react-query": "a5c417054f869e77",
         "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
         "reloop/web/src/ui/choice-menu.tsx#*": "9355358c3a89521d",
@@ -280,29 +280,29 @@
     "evidence": [
       {
         "command": "cd reloop && bunx vitest run --maxWorkers 2 tests/app/stories-page.test.tsx",
-        "durationMs": 37045,
+        "durationMs": 23380,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "d09a2aac7c68f988a8af12d63242e08f710f38b373e891a207d0ab470c39be40",
-        "recordedAt": "2026-12-22T23:41:10.588Z",
+        "outputSha256": "9f8d5acceec49d11528c8f76079ae5170e7047664f891f49a77236a814eb5fe4",
+        "recordedAt": "2026-12-22T23:58:00.133Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-22T23:41:10.684Z",
+        "recordedAt": "2026-12-22T23:58:00.206Z",
         "source": "attested",
-        "summary": "Se recuerdan todos los pedidos cerrados: una lista vieja no los reabre, y el fin de cada uno se procesa una vez."
+        "summary": "Reconciliación con el servidor en cada entrega y al frenar (completo, fallido, interrumpido o cancelado), sin anunciar éxito cuando no lo hubo."
       }
     ],
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-22T23:41:10.819Z",
+    "recordedAt": "2026-12-22T23:58:00.335Z",
     "result": "verified",
-    "runId": "20261222T234033Z-f33626",
+    "runId": "20261222T235736Z-b96e44",
     "scope": {
       "decision": "incremental",
       "reasons": [
@@ -332,7 +332,7 @@
       "name": "optimistic-action-mutations",
       "version": "1.3.0"
     },
-    "summary": "Se recuerdan todos los pedidos cerrados: una lista vieja no los reabre, y el fin de cada uno se procesa una vez.",
-    "report": "runs/20261222T234033Z-f33626.json"
+    "summary": "Reconciliación con el servidor en cada entrega y al frenar (completo, fallido, interrumpido o cancelado), sin anunciar éxito cuando no lo hubo.",
+    "report": "runs/20261222T235736Z-b96e44.json"
   }
 }
