@@ -11,6 +11,7 @@ import { Notice } from "../../../ui/notice.tsx";
 import { Skeleton } from "../../../ui/skeleton.tsx";
 import { ApiError } from "../../api/api-client.ts";
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
+import { DeliveryToggle, useDeliveryNotes } from "../../components/delivery-notes.tsx";
 import { plainTextOf } from "../preproduction/script-text.ts";
 import { ALL_SCRIPTS_HASH, scriptHash } from "../preproduction/script-view.ts";
 import { WINDOW_FILL_BODY_CLASS } from "../video/player/fullscreen/dom-ports.ts";
@@ -32,6 +33,7 @@ export default function RecordingPage({ id, lite }: { id: string; lite: boolean 
     return () => document.body.classList.remove(WINDOW_FILL_BODY_CLASS);
   }, []);
   const { session, send, refresh, error, saving, disabled } = useRecording(id);
+  const [deliveryShown, setDeliveryShown] = useDeliveryNotes();
   const data = session.data;
   const missing = session.error instanceof ApiError && session.error.status === 404;
   const block = data?.blocks.find((item) => item.id === data.currentBlock);
@@ -68,6 +70,9 @@ export default function RecordingPage({ id, lite }: { id: string; lite: boolean 
           disabled={saving}
         />
         <p className="min-w-0 flex-1 truncate text-base font-medium">{plainTextOf(data?.title) || "Grabación"}</p>
+        {data?.blocks.some((item) => item.delivery) ? (
+          <DeliveryToggle iconOnly shown={deliveryShown} onChange={setDeliveryShown} />
+        ) : null}
         {!error ? (
           <IconButton
             label="Actualizar avance"
@@ -103,7 +108,7 @@ export default function RecordingPage({ id, lite }: { id: string; lite: boolean 
             className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain"
           >
             {block ? (
-              <RecordingReader session={data} block={block} />
+              <RecordingReader session={data} block={block} deliveryShown={deliveryShown} />
             ) : (
               <section className="my-auto grid gap-6 py-6">
                 <h1 className="display-title text-4xl sm:text-6xl">Guion grabado</h1>

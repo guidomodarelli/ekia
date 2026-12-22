@@ -59,8 +59,9 @@ export interface ScriptVariant {
   dice?: string;
   placa?: string;
   angulo?: string;
-  /** How to record it (the page sends them back with the hook, so editing its text keeps them). */
+  /** How to record it and how to say it (the page sends them back with the hook, so editing its text keeps them). */
   tomas?: Shot[];
+  como_decirlo?: string;
 }
 
 /** `GET /api/preproduction/scripts/<id>`. */
@@ -69,19 +70,21 @@ export interface Script {
   recording?: RecordingProgress;
   titulo?: string;
   idea?: string;
-  /** Each hook, with how to record it when Claude said so. */
-  ganchos: { dice?: string; tomas?: Shot[] }[];
+  /** Each hook, with how to record it and how to say it when Claude said so. */
+  ganchos: { dice?: string; tomas?: Shot[]; como_decirlo?: string }[];
   /** The chosen hook (old scripts had several to pick from). */
   elegido?: number;
   variantes?: ScriptVariant[];
-  /** Each line, with how to record it when Claude said so. */
-  partes: { texto?: string; tomas?: Shot[] }[];
+  /** Each line, with how to record it and how to say it when Claude said so. */
+  partes: { texto?: string; tomas?: Shot[]; como_decirlo?: string }[];
   /** The final question, so people comment. */
   cierre?: string;
   /** The other final questions Claude proposed. */
   cierres_extra?: string[];
   /** How to record the final question. */
   cierre_tomas?: Shot[];
+  /** How to say the closing. */
+  cierre_como_decirlo?: string;
   /** What the video is for (`SCRIPT_INTENTS`), or "" in a script saved before this field. */
   intencion?: string;
   /** How it is built (`SCRIPT_SHAPES`; «Formato» on the page), or "". */
@@ -92,6 +95,8 @@ export interface Script {
   para_grabar?: RecordingPlan;
   /** What the video promises to send (the word the viewers comment is `pedido.palabra`); missing in a script saved before it. */
   recursos?: ShareResources;
+  /** The text of the post («Descripción de la publicación»), plain with its paragraphs. */
+  descripcion?: string;
   /** The speaking pace it was written for (words per second). */
   ritmo?: number | null;
   segundos?: number;
@@ -115,6 +120,7 @@ export interface ScriptEdit {
   para_grabar?: RecordingPlanEdit;
   /** «Recursos para compartir»: the fields that change; the files are the ids of the ones already uploaded. */
   recursos?: ResourcesEdit;
+  descripcion?: string;
 }
 
 /** `POST /api/preproduction/delete` and `/api/preproduction/restore`. */

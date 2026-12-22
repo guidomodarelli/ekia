@@ -20,6 +20,7 @@ import {
   MAX_EPISODES,
   MAX_EPISODE_TOPIC_LENGTH,
   MAX_SERIES_DESCRIPTION_LENGTH,
+  MAX_SERIES_GOAL_LENGTH,
   MAX_SERIES_TITLE_LENGTH,
 } from "./series-limits.ts";
 import { assertCurrentVersion, createDocumentStore } from "./versioned-documents.ts";
@@ -54,6 +55,10 @@ export interface Series {
   id: string;
   title: string;
   description: string;
+  /** What the series is after («Conseguir 10 clientes»), or "". Missing in a series saved before it. */
+  goal?: string;
+  /** The day the goal ends (`AAAA-MM-DD`), or "". Missing in a series saved before it. */
+  deadline?: string;
   episodes: Episode[];
   createdAt: string;
   updatedAt: string;
@@ -65,6 +70,8 @@ export interface Series {
 export interface SeriesChanges {
   title?: string;
   description?: string;
+  goal?: string;
+  deadline?: string;
   episodes?: Partial<Episode>[];
   baseUpdatedAt: string;
 }
@@ -73,6 +80,8 @@ export interface SeriesChanges {
 export interface SeriesDraft {
   title: string;
   description?: string;
+  goal?: string;
+  deadline?: string;
   episodes: Partial<Episode>[];
   /** Episodes with no date get one per day from this one (not saved). */
   startDate?: string;
@@ -165,10 +174,17 @@ function cleanTitle(sent: unknown): string {
 const cleanDescription = (sent: unknown): string =>
   withinLimit(paragraphs(sent, "description"), MAX_SERIES_DESCRIPTION_LENGTH, "La descripción");
 
-/** `startDate`: absent is none. @throws a 400 when it is not a real day. */
-function cleanStartDate(sent: unknown): string {
+/** The goal: optional, one line. @throws a 400 when it is not text or is too long. */
+function cleanGoal(sent: unknown): string {
+  if (sent === undefined || sent === null) return "";
+  if (typeof sent !== "string") fail(400, "«goal» tiene que ser un texto");
+  return withinLimit(oneLine(sent), MAX_SERIES_GOAL_LENGTH, "La meta");
+}
+
+/** A day of the series (`startDate`, `deadline`): absent is none. @throws a 400 when it is not a real day. */
+function cleanDay(sent: unknown, field: string): string {
   if (sent === undefined || sent === null || sent === "") return "";
-  if (typeof sent !== "string" || !isRealDay(sent)) fail(400, wrongDay("«startDate»", sent));
+  if (typeof sent !== "string" || !isRealDay(sent)) fail(400, wrongDay(field, sent));
   return sent;
 }
 
@@ -193,7 +209,9 @@ export function newSeries(body: unknown, id: string, now: string, keepEpisodeIds
     id,
     title: cleanTitle(sent.title),
     description: cleanDescription(sent.description),
-    episodes: cleanEpisodes(sent.episodes, cleanStartDate(sent.startDate), keepEpisodeIds),
+    goal: cleanGoal(sent.goal),
+    deadline: cleanDay(sent.deadline, "«deadline»"),
+    episodes: cleanEpisodes(sent.episodes, cleanDay(sent.startDate, "«startDate»"), keepEpisodeIds),
     createdAt: now,
     updatedAt: now,
   };
@@ -223,6 +241,8 @@ export function editedSeries(existing: Series, body: unknown, now: string): Seri
     ...existing,
     ...(sent.title !== undefined ? { title: cleanTitle(sent.title) } : {}),
     ...(sent.description !== undefined ? { description: cleanDescription(sent.description) } : {}),
+    ...(sent.goal !== undefined ? { goal: cleanGoal(sent.goal) } : {}),
+    ...(sent.deadline !== undefined ? { deadline: cleanDay(sent.deadline, "«deadline»") } : {}),
     ...(sent.episodes !== undefined ? { episodes: cleanEpisodes(sent.episodes, "", true) } : {}),
     updatedAt: nextUpdatedAt(now, existing.updatedAt),
   };

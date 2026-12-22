@@ -13,6 +13,7 @@ import { UnsavedNotice } from "../../components/unsaved-notice.tsx";
 import type { Episode, Series, SeriesChanges } from "../../api/queries/series.ts";
 import type { ScriptSummary } from "../../api/queries/scripts.ts";
 import { useLeaveGuard } from "../../lib/use-leave-guard.ts";
+import { DayInput } from "./day-input.tsx";
 import { EpisodeRow, type EpisodePatch } from "./episode-row.tsx";
 import { episodeScripts, moveEpisode, nextEpisodeDate } from "./series-model.ts";
 import { useSeriesEditor } from "./use-series-editor.ts";
@@ -66,7 +67,7 @@ export function SeriesSection({
     }
   }, [linked]);
   const editor = useSeriesEditor({ series, send, fetchCurrent, onSeries, sectionRef });
-  const { title, description, episodes } = editor.shown;
+  const { title, description, goal, deadline, episodes } = editor.shown;
   const [nextTopic, setNextTopic] = useState("");
   const headingId = useId();
   const navigate = useNavigate();
@@ -102,6 +103,12 @@ export function SeriesSection({
     const clean = text.trim();
     if (clean === editor.committed().description) editor.type({ description: clean });
     else editor.change({ description: clean });
+    editor.leftField();
+  }
+  function leaveGoal(text: string): void {
+    const clean = text.trim();
+    if (clean === editor.committed().goal) editor.type({ goal: clean });
+    else editor.change({ goal: clean });
     editor.leftField();
   }
   function changeEpisode(id: string, patch: Partial<Episode>): void {
@@ -201,6 +208,29 @@ export function SeriesSection({
         onBlur={(event) => leaveDescription(event.currentTarget.value)}
         className="mt-1 min-h-9 w-full border-transparent bg-transparent px-2 py-1.5 text-[15px] leading-[1.55] text-muted-foreground shadow-none hover:border-input focus-visible:border-ring"
       />
+      <div className="flex flex-wrap items-start gap-x-2">
+        <AutoGrowTextarea
+          rows={1}
+          aria-label="Meta de la serie"
+          placeholder="Qué buscás con la serie (opcional)"
+          value={goal}
+          disabled={!online}
+          onChange={(event) => editor.type({ goal: event.currentTarget.value })}
+          onBlur={(event) => leaveGoal(event.currentTarget.value)}
+          className="min-h-8 min-w-48 flex-1 border-transparent bg-transparent px-2 py-1.5 text-sm leading-snug text-muted-foreground shadow-none hover:border-input focus-visible:border-ring"
+        />
+        {goal || deadline ? (
+          <span className="flex items-center gap-1.5 pl-2 text-xs text-muted-foreground">
+            Hasta
+            <DayInput
+              label="Plazo de la meta"
+              day={deadline}
+              online={online}
+              onChange={(day) => editor.change({ deadline: day })}
+            />
+          </span>
+        ) : null}
+      </div>
       {editor.unsaved ? <UnsavedNotice className="mt-3" onRetry={() => editor.retry()} /> : null}
       <p id={headingId} className="mt-1 px-2 text-xs text-muted-foreground">
         {countText(episodes, scripts)}

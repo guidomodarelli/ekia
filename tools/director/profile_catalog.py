@@ -12,6 +12,9 @@ from .profile_data import identifier, local_path, read_record
 
 MAX_CATALOG_SIZE = 64
 MAX_DESCRIPTION = 140
+TAKE_LABELS = ("place", "action")   # where an own take was recorded and what it shows
+MAX_TAKE_LABEL = 60
+CLEAR_ZONES = ("top", "center", "bottom")   # where a text fits, with the words of styles/kinetic/short_text.py
 VIDEO_TYPES = {".mp4", ".mov", ".m4v", ".webm", ".mkv"}
 AUDIO_TYPES = {".wav", ".mp3", ".m4a", ".aac", ".flac", ".ogg"}
 
@@ -28,6 +31,23 @@ def _resource(folder, entry, extensions):
     return path
 
 
+def _take_labels(name, entry):
+    """The optional labels of an own take, to choose it by place, action and room for the text."""
+    labels = {}
+    for field in TAKE_LABELS:
+        if field not in entry:
+            continue
+        value = entry[field]
+        if not isinstance(value, str) or not value.strip() or len(value) > MAX_TAKE_LABEL:
+            raise ValueError(f"Revisá {field} en {name}. Usá entre 1 y {MAX_TAKE_LABEL} caracteres.")
+        labels[field] = value.strip()
+    if "clear_zone" in entry:
+        if entry["clear_zone"] not in CLEAR_ZONES:
+            raise ValueError(f"Revisá clear_zone en {name}. Usá {', '.join(CLEAR_ZONES)}.")
+        labels["clear_zone"] = entry["clear_zone"]
+    return labels
+
+
 def validate_visual(folder, entry):
     """Return a validated path-free catalog item and its separate, authorized file path."""
     if not isinstance(entry, dict) or entry.get("kind") not in ("image", "video"):
@@ -37,7 +57,8 @@ def validate_visual(folder, entry):
     description = entry.get("description")
     if not isinstance(description, str) or not description.strip() or len(description) > MAX_DESCRIPTION:
         raise ValueError(f"Revisá description en {name}. Usá entre 1 y {MAX_DESCRIPTION} caracteres.")
-    item = {"id": name, "family": family, "description": description.strip(), "kind": entry["kind"]}
+    item = {"id": name, "family": family, "description": description.strip(), "kind": entry["kind"],
+            **_take_labels(name, entry)}
     path, duration = validate_visual_file(folder, entry)
     if duration is not None:
         item["duration"] = duration

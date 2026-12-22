@@ -1049,12 +1049,40 @@ class ReloopPromisesTests(unittest.TestCase):
         status, _, _ = self.server.fetch_bytes(f"/api/preproduction/scripts/{script_id}/files/{'0' * 32}")
         self.assertEqual(status, 404)
 
+    def test_the_numbers_of_a_reel_reach_claude_next_to_the_script_it_came_from(self):
+        """`preproduction.py learnings` (22/12/2026): the results the person saves for a video reach Claude with the
+        intention, the format and the hooks of the script that video is linked to."""
+        script_id = "20261222-160000"
+        script = {"titulo": "La multa", "intencion": "vender", "forma": "caso", "pedido": {"tipo": "ninguno"},
+                  "gancho": {"dice": "Te llegó una multa.", "como_decirlo": "Serio, sin sonreír"}, "lineas": ["Mirá la fecha."]}
+        script_file = os.path.join(self.workspace, "guion-con-numeros.json")
+        with open(script_file, "w", encoding="utf-8") as file:
+            json.dump(script, file, ensure_ascii=False)
+        saved = self.run_preproduction("save", script_file, "--id", script_id)
+        self.assertEqual(saved.returncode, 0, saved.stdout + saved.stderr)
+        vid = self.new_video_with_file("Reel de la multa")
+        _, session = self.server.request("GET", f"/api/recording/{script_id}")
+        status, linked = self.server.request("POST", f"/api/recording/{script_id}",
+                                             {"action": "video", "videoId": vid, "linked": True, "version": session["version"]})
+        self.assertEqual(status, 200, linked)
+        status, measured = self.server.request("PUT", f"/api/outcomes/{vid}", {"revision": 0, "values": {"views": 1234, "saves": 9}})
+        self.assertEqual(status, 200, measured)
+        learned = self.run_preproduction("learnings")
+        self.assertEqual(learned.returncode, 0, learned.stdout + learned.stderr)
+        for expected in ("Reel de la multa", "Vender · Caso real · Sin pedido", "G1: Te llegó una multa.",
+                         "Reproducciones: 1.234", "Guardados: 9", "la comparación todavía no dice nada"):
+            self.assertIn(expected, learned.stdout, "ERROR: learnings no le cuenta a Claude cómo le fue a un reel. POR QUÉ: lo lee "
+                          "antes de proponer otro guion. CÓMO: revisá tools/reel_learnings.py y readAsset en "
+                          "reloop/web/src/server/production/asset-readers.ts.")
+        self.assertIn("🎭 Serio, sin sonreír", self.run_preproduction("show", script_id).stdout)
+
     def test_a_series_claude_saves_reaches_the_page_and_its_episodes_link_to_their_scripts(self):
         """Series (`/series`, 08/12/2026): `series.py save` puts a series in Reloop with its episodes (ids, days from
         `startDate`), the API the page reads gives it back, a script saved with `preproduction.py save` and `episodio_id`
         shows in the scripts list linked to its episode, an episode that is not there stops the save, and `series.py
         show` reads the script back."""
         serie = {"title": "Objeciones de los clientes", "startDate": "2026-12-10",
+                 "goal": "Conseguir 10 clientes", "deadline": "2027-01-31",
                  "episodes": [{"topic": "«Es caro»", "intent": "vender", "shape": "objecion"}, {"topic": "«No tengo tiempo»"}]}
         series_file = os.path.join(self.workspace, "serie.json")
         with open(series_file, "w", encoding="utf-8") as file:
@@ -1085,6 +1113,7 @@ class ReloopPromisesTests(unittest.TestCase):
         shown = run_series(self, "show", stored["id"])
         self.assertEqual(shown.returncode, 0, shown.stdout + shown.stderr)
         self.assertIn("No tengo tiempo", shown.stdout)
+        self.assertIn("Meta: Conseguir 10 clientes (hasta el 2027-01-31)", shown.stdout)
 
         script["episodio_id"] = "000000000000"
         with open(script_file, "w", encoding="utf-8") as file:

@@ -15,6 +15,7 @@ import {
   MAX_EPISODES,
   MAX_EPISODE_TOPIC_LENGTH,
   MAX_SERIES_DESCRIPTION_LENGTH,
+  MAX_SERIES_GOAL_LENGTH,
   MAX_SERIES_TITLE_LENGTH,
 } from "../web/src/server/storage/series-limits.ts";
 import { newSeries } from "../web/src/server/storage/series.ts";
@@ -56,6 +57,9 @@ const WRONG_BODIES: Record<string, unknown> = {
     episode(),
     episode({ topic: "😀".repeat(MAX_EPISODE_TOPIC_LENGTH / 2 + 1) }),
   ]),
+  "meta que no es texto": { ...withEpisodes([episode()]), goal: 10 },
+  "meta larguísima": { ...withEpisodes([episode()]), goal: "m".repeat(MAX_SERIES_GOAL_LENGTH + 1) },
+  "plazo que no existe": { ...withEpisodes([episode()]), goal: "10 clientes", deadline: "2027-02-30" },
   "id repetido": withEpisodes([duplicate, { ...duplicate, topic: "Dos" }]),
 };
 
@@ -65,6 +69,8 @@ const GOOD_BODIES: Record<string, unknown> = {
   completa: {
     title: "Una serie",
     description: "De qué va",
+    goal: "Conseguir 10 clientes",
+    deadline: "2027-01-31",
     startDate: "2026-12-10",
     episodes: [episode({ id: "aaaaaaaaaaaa", date: "2026-12-10", intent: "vender", shape: "objecion" }), episode()],
   },
@@ -89,7 +95,7 @@ function pythonSays(bodies: Record<string, unknown>): {
     "print(json.dumps({'errors': {name: s.check_series(body) for name, body in bodies.items()}, " +
     "'intents': list(s.INTENTS.items()), 'shapes': list(s.SHAPES.items()), " +
     "'limits': {'episodes': s.MAX_EPISODES, 'title': s.MAX_TITLE_LENGTH, " +
-    "'description': s.MAX_DESCRIPTION_LENGTH, 'topic': s.MAX_TOPIC_LENGTH}}))";
+    "'description': s.MAX_DESCRIPTION_LENGTH, 'goal': s.MAX_GOAL_LENGTH, 'topic': s.MAX_TOPIC_LENGTH}}))";
   return JSON.parse(
     execFileSync(KIT_PYTHON, ["-I", "-c", program], { cwd: KIT_DIR, encoding: "utf8", input: JSON.stringify(bodies) }),
   );
@@ -117,6 +123,7 @@ describe("what tools/series.py and the server accept of a series", () => {
       episodes: MAX_EPISODES,
       title: MAX_SERIES_TITLE_LENGTH,
       description: MAX_SERIES_DESCRIPTION_LENGTH,
+      goal: MAX_SERIES_GOAL_LENGTH,
       topic: MAX_EPISODE_TOPIC_LENGTH,
     });
   });

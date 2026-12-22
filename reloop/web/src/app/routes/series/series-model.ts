@@ -98,8 +98,15 @@ export function seriesRequest({ topic, count, startDate }: SeriesRequestInput): 
     "Guardala con tools/series.py: escribí un serie.json y corré «python series.py save serie.json». Lleva:\n" +
       `{"title": "nombre corto de la serie", "description": "de qué va, en una frase", ${startDate ? `"startDate": "${startDate}", ` : ""}"episodes": [{"topic": "de qué trata el episodio, en una frase", "intent": "…", "shape": "…"}]}`,
     `Proponé una intención y un formato para cada episodio (la persona los corrige en la página Series): "intent" es ${intents}; "shape" es ${shapes}. Cualquier formato va con cualquier intención.`,
+    'Si la persona tiene una meta para la serie («Conseguir 10 clientes»), sumá "goal" con sus palabras y, si dijo hasta cuándo, "deadline": "AAAA-MM-DD". Si no la contó, no la inventes.',
     "No inventes datos, casos ni resultados de la persona: si un formato los necesita, dejá el tema general y preguntale. Cuando la guardes, decime en una línea qué serie quedó y con qué idea de intención y formato.",
   ].join("\n\n");
+}
+
+/** The goal of the series for Claude, or "" when it has none. */
+function goalSentence({ goal, deadline }: Series): string {
+  if (!goal) return "";
+  return ` La meta de la serie es: ${goal}${deadline ? ` (hasta el ${deadline})` : ""}.`;
 }
 
 /**
@@ -112,7 +119,7 @@ export function seriesRequest({ topic, count, startDate }: SeriesRequestInput): 
 export function episodeAsScriptIdea(series: Series, episode: Episode): string {
   const place = series.episodes.findIndex((one) => one.id === episode.id);
   if (place < 0) return episode.topic;
-  return `${episode.topic}\n\nEs el episodio ${place + 1} de ${series.episodes.length} de la serie «${series.title}», y se entiende solo, aunque sea parte de la serie.`;
+  return `${episode.topic}\n\nEs el episodio ${place + 1} de ${series.episodes.length} de la serie «${series.title}», y se entiende solo, aunque sea parte de la serie.${goalSentence(series)}`;
 }
 
 /**

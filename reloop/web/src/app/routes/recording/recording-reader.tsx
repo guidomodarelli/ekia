@@ -3,6 +3,7 @@
  * @module recording-reader
  */
 import { Camera, CheckCheck, Star } from "lucide-react";
+import { DeliveryNote } from "../../components/delivery-notes.tsx";
 import { planShot } from "../preproduction/camera/shot-plan.ts";
 import { shotInstruction } from "../preproduction/camera/shot-words.ts";
 import { DEFAULT_SPEECH_RATE, plainTextOf, scriptHtml } from "../preproduction/script-text.ts";
@@ -10,8 +11,16 @@ import type { RecordingSession } from "./recording-queries.ts";
 
 type SpokenBlock = RecordingSession["blocks"][number];
 
-/** The active phrase and its original shot directions, including multi-shot lines. */
-export function RecordingReader({ session, block }: { session: RecordingSession; block: SpokenBlock }) {
+/** The active phrase, how to say it when the person asked for it, and its original shot directions, including multi-shot lines. */
+export function RecordingReader({
+  session,
+  block,
+  deliveryShown,
+}: {
+  session: RecordingSession;
+  block: SpokenBlock;
+  deliveryShown: boolean;
+}) {
   const attempt = (session.retakes[block.id] ?? 0) + 1;
   const recommended = block.id === `hook-${session.plan.gancho}`;
   const support = session.supports.find((item) => item.id === block.id);
@@ -27,10 +36,13 @@ export function RecordingReader({ session, block }: { session: RecordingSession;
           </span>
         ) : null}
       </div>
-      <p
-        className="text-[clamp(1.8rem,5.4vw,4.25rem)] leading-[1.16] font-semibold tracking-tight text-pretty [overflow-wrap:anywhere] [&_em]:text-primary [&_em]:not-italic"
-        dangerouslySetInnerHTML={{ __html: scriptHtml(block.text) }}
-      />
+      <div>
+        <p
+          className="text-[clamp(1.8rem,5.4vw,4.25rem)] leading-[1.16] font-semibold tracking-tight text-pretty [overflow-wrap:anywhere] [&_em]:text-primary [&_em]:not-italic"
+          dangerouslySetInnerHTML={{ __html: scriptHtml(block.text) }}
+        />
+        <DeliveryNote note={block.delivery} shown={deliveryShown} className="mt-3 text-base sm:text-lg" />
+      </div>
       {block.shots.length || support ? (
         <div className="grid max-w-xl gap-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
           {block.shots.map((shot, index) => {

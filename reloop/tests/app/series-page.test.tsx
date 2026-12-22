@@ -155,6 +155,8 @@ describe("the series page", () => {
           baseUpdatedAt: string;
           title?: string;
           description?: string;
+          goal?: string;
+          deadline?: string;
           episodes?: Episode[];
         };
         if (changes.baseUpdatedAt !== existing.updatedAt)
@@ -187,6 +189,8 @@ describe("the series page", () => {
           ...existing,
           ...(changes.title !== undefined ? { title: changes.title } : {}),
           ...(changes.description !== undefined ? { description: changes.description } : {}),
+          ...(changes.goal !== undefined ? { goal: changes.goal } : {}),
+          ...(changes.deadline !== undefined ? { deadline: changes.deadline } : {}),
           ...(changes.episodes ? { episodes: changes.episodes } : {}),
           updatedAt: laterThan(existing.updatedAt),
         };
@@ -1530,5 +1534,20 @@ describe("the series page", () => {
       expect(await screen.findByRole("region", { name: "La serie que armó Claude" })).toBeTruthy();
       expect(await screen.findByText(/Claude guardó «La serie que armó Claude»/)).toBeTruthy();
     });
+  });
+
+  it("takes the goal of a series and offers its deadline only once there is a goal", async () => {
+    const user = userEvent.setup();
+    mountAt("/series", reloop.baseUrl);
+    const section = await screen.findByRole("region", { name: TITLE });
+    expect(within(section).queryByLabelText("Plazo de la meta")).toBeNull();
+
+    await user.type(within(section).getByRole("textbox", { name: "Meta de la serie" }), "Conseguir 10 clientes");
+    await user.tab();
+    await waitFor(() => expect(savedSeries().goal).toBe("Conseguir 10 clientes"));
+
+    fireEvent.change(within(section).getByLabelText("Plazo de la meta"), { target: { value: "2027-01-31" } });
+    await waitFor(() => expect(savedSeries().deadline).toBe("2027-01-31"));
+    expect(savedSeries().episodes).toHaveLength(3);
   });
 });

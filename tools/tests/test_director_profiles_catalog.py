@@ -90,3 +90,20 @@ def test_music_must_have_an_audio_track(tmp_path, library):
     save(library / "director.json", {"owner": "lara", "music": [{"path": "page.png", "emotion": "calm"}]})
     with pytest.raises(ValueError):
         load_profile(tmp_path, "lara")
+
+
+def test_an_own_take_keeps_where_it_is_what_it_shows_and_where_the_text_fits(tmp_path, library):
+    take = {**entry(), "place": "escritorio", "action": "escribe a mano", "clear_zone": "top"}
+    save(library / "director.json", {"owner": "lara", "catalog": [take]})
+    item = load_profile(tmp_path, "lara")["catalog"][0]
+    assert {field: item.get(field) for field in ("place", "action", "clear_zone")} == {
+        "place": "escritorio", "action": "escribe a mano", "clear_zone": "top"}, (
+        "ERROR: se perdieron las etiquetas de la toma. POR QUÉ: sirven para elegirla por lugar, acción y espacio para el texto. "
+        "CÓMO: revisá validate_visual en tools/director/profile_catalog.py.")
+
+
+@pytest.mark.parametrize("wrong", [{"place": 5}, {"action": " "}, {"place": "x" * 61}, {"clear_zone": "arriba"}])
+def test_a_wrong_label_of_a_take_says_which_one(tmp_path, library, wrong):
+    save(library / "director.json", {"owner": "lara", "catalog": [{**entry(), **wrong}]})
+    with pytest.raises(ValueError, match=next(iter(wrong))):
+        load_profile(tmp_path, "lara")

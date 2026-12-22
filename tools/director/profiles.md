@@ -47,6 +47,17 @@ Si se declara `library`, creá `assets/ilustraciones-ana/director.json`. Poné j
 
 El propietario debe coincidir con el perfil. Usá solo nombres de archivos de esa carpeta. Se rechazan enlaces simbólicos, rutas externas, clips sin duración de imagen útil y temas sin pista de audio. Hay hasta 64 apoyos por catálogo. Elegí identificadores únicos distintos de `camera` y descripciones concretas de hasta 140 caracteres. Usá la misma familia para estados de un mismo objeto. Las rutas se mantienen separadas de las descripciones que recibe el modelo local.
 
+### Guardar tomas propias para reutilizar
+
+Un clip del catálogo puede llevar tres etiquetas opcionales para elegirlo después. `place` dice dónde se grabó y `action` qué se hace, con hasta 60 caracteres cada una. `clear_zone` marca dónde queda lugar para un texto (`top`, `center` o `bottom`), con los mismos valores que `text_zone` en el reel de texto corto.
+
+```json
+{"id": "desk_writing", "description": "Manos escribiendo en un cuaderno", "kind": "video", "path": "desk_writing.mp4",
+ "place": "escritorio", "action": "escribe a mano", "clear_zone": "top"}
+```
+
+Grabá cada toma de 20 segundos o más, con el celular quieto y sin hablar, para poder usar tramos distintos.
+
 ## Aprender sin mezclar preferencias
 
 El módulo `director.learning` acepta un pedido explícito mediante `learn(model, workspace, profile, style, feedback="Menos zoom y más pausas")`. El modelo clasifica la intención. Los cambios que puede aplicar el programa son acotados y las rutas nunca las decide el modelo. Una instrucción ambigua puede dar lugar a una interpretación equivocada. Revisá `changes` y `reason` al guardarla.

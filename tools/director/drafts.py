@@ -91,6 +91,7 @@ def _restore_context(workspace, work, session):
     if "brief" in session:
         validate_preferences({"brief": session["brief"]})
         context["preferences"]["brief"] = session["brief"]
+    context["on_screen"] = session.get("on_screen", {})
     if ASSETS in session or local_path(work, ASSETS).exists():
         catalog, paths = load_assets(work)
         if session.get(ASSETS) != sha256_of(local_path(work, ASSETS, INDEX)):
@@ -210,6 +211,8 @@ def plan_draft(model, project, clip, context, orientation, *, progress=None, exp
         session[ASSETS] = sha256_of(local_path(work, ASSETS, INDEX))
     if "brief" in context["preferences"]:
         session["brief"] = context["preferences"]["brief"]
+    if context.get("on_screen"):
+        session["on_screen"] = context["on_screen"]
     session["roles"] = [beat["role"] for beat in plan["narrative"]["beats"]]
     session["audience"] = context["preferences"].get("audience", {})
     save_json(work / "narrative.json", plan["narrative"])

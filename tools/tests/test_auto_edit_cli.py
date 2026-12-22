@@ -34,6 +34,10 @@ def test_help_describes_the_command_without_initializing_models(args):
     (["finish"], "BORRADOR"),
     (["clip.mp4", "--music", "tema.wav", "--no-music"], "--music"),
     (["clip.mp4", "--format", "cuadrado"], "--format"),
+    (["clip.mp4", "--series-day", "9/8"], "--series-day"),
+    (["clip.mp4", "--series-day", "ocho"], "--series-day"),
+    (["clip.mp4", "--comment", "  "], "--comment"),
+    (["clip.mp4", "--comment", "Hola", "--style", "ekia"], "--style kinetic"),
 ])
 def test_usage_errors_do_not_prompt_or_load_weights(args, field):
     result = execute(*args)

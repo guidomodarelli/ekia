@@ -5,5 +5,6 @@
  */
 export const MAX_SERIES_TITLE_LENGTH = 160;
 export const MAX_SERIES_DESCRIPTION_LENGTH = 2000;
+export const MAX_SERIES_GOAL_LENGTH = 200;
 export const MAX_EPISODE_TOPIC_LENGTH = 300;
 export const MAX_EPISODES = 100;

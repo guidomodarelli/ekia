@@ -3,8 +3,11 @@
  * line saves, what «Copiar guion» copies, the requests copied for Claude and the short dates of the list.
  */
 
+import { countWords, isShortText, MAX_SHORT_TEXT_SECONDS } from "../../../server/storage/short-text.ts";
 import { FREE_DURATION } from "./preproduction-constants.ts";
 import { isIntent, isShape, SCRIPT_INTENTS, SCRIPT_SHAPES } from "./script-intent-model.ts";
+
+export { countWords };
 
 /** The words per second Reloop assumes until Claude measures the person's (`preproduction.py pace`). */
 export const DEFAULT_SPEECH_RATE = 2.7;
@@ -60,20 +63,6 @@ export function wordRange(range: DurationRange, wordsPerSecond: number) {
     minimum: Math.ceil((range.minimum * rate) / WORD_SCALE),
     maximum: Math.floor((range.maximum * rate) / WORD_SCALE),
   };
-}
-
-/**
- * How many words a text has: tags and entities (`&amp;`) are not words.
- *
- * @param html a script's text, with `<em>` and `<br>`.
- * @returns the count.
- */
-export function countWords(html: string | null | undefined): number {
-  return String(html ?? "")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&[a-z#0-9]+;/gi, " ")
-    .split(/\s+/)
-    .filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 }
 
 /**
@@ -272,16 +261,25 @@ const HOW_TO_CHOOSE =
 export const EASY_TO_RECORD =
   "Que sea simple de grabar: pocas cosas y que ya tenga a mano (el celu, la compu, papel y lapicera), sin conseguir, comprar ni armar nada.";
 
-/** Shared direction for a new script, a rewrite and a new opening for the same body. */
-const scriptGuidance = (seconds: number) =>
-  "Partí del contenido, de un ejemplo concreto y del público. Adaptá las referencias sin copiarlas ni prometer más de lo que muestra el cuerpo. " +
-  "Guardá cada gancho completo bajo su número (G1, G2 o G3). Pueden durar distinto y tener varias frases. Las variantes comparten cuerpo y cierre. " +
-  (seconds === FREE_DURATION
-    ? "Dejá que el contenido marque la duración sin fijar palabras ni segundos por frase. "
-    : `Guardá ${seconds} en "segundos" como referencia. No rellenes ni recortes para llegar a ese número. ` +
-      "Si te indico otro límite, respetalo aunque quede fuera del rango. No fijes palabras ni segundos por frase. ") +
-  "Si hay pedido, cerrá con una sola acción. " +
+/** What a short text reel is made of: nothing about speaking or its length in the voice applies. */
+const SHORT_TEXT_GUIDANCE =
+  `Es un reel sin voz: una o dos frases en pantalla sobre una toma mía, que se lean enteras en menos de ${MAX_SHORT_TEXT_SECONDS} segundos. ` +
+  'El gancho es la primera frase y en "lineas" va la segunda, si hace falta. El desarrollo completo va en "descripcion", el texto de la publicación, y ahí también va el pedido. ' +
+  "No inventes experiencias, datos ni resultados míos. " +
   EASY_TO_RECORD;
+
+/** Shared direction for a new script, a rewrite and a new opening for the same body. */
+const scriptGuidance = (seconds: number, shape = "") =>
+  isShortText(shape)
+    ? SHORT_TEXT_GUIDANCE
+    : "Partí del contenido, de un ejemplo concreto y del público. Adaptá las referencias sin copiarlas ni prometer más de lo que muestra el cuerpo. " +
+      "Guardá cada gancho completo bajo su número (G1, G2 o G3). Pueden durar distinto y tener varias frases. Las variantes comparten cuerpo y cierre. " +
+      (seconds === FREE_DURATION
+        ? "Dejá que el contenido marque la duración sin fijar palabras ni segundos por frase. "
+        : `Guardá ${seconds} en "segundos" como referencia. No rellenes ni recortes para llegar a ese número. ` +
+          "Si te indico otro límite, respetalo aunque quede fuera del rango. No fijes palabras ni segundos por frase. ") +
+      "Si hay pedido, cerrá con una sola acción. " +
+      EASY_TO_RECORD;
 
 /**
  * The decisions of a script as the request lists them: what the person chose in the page goes as decided, with the exact
@@ -320,9 +318,11 @@ export const scriptRequest = (
   choices: ScriptChoices = { intent: "", shape: "" },
 ): string =>
   [
-    `Armame un guion de ${durationRange(seconds)?.label ?? "duración libre"} con esta idea: ${idea}`,
+    isShortText(choices.shape)
+      ? `Armame un reel de texto corto, sin voz, con esta idea: ${idea}`
+      : `Armame un guion de ${durationRange(seconds)?.label ?? "duración libre"} con esta idea: ${idea}`,
     decisionLines(choices),
-    `${HOW_TO_CHOOSE} ${scriptGuidance(seconds)}`,
+    `${HOW_TO_CHOOSE} ${scriptGuidance(seconds, choices.shape)}`,
     ...(origin ? [originLine(origin)] : []),
   ].join("\n\n");
 
@@ -339,21 +339,23 @@ export const anotherVersionRequest = (
         kept.pedido ? `"pedido": {"tipo": "${kept.pedido}", …}` : "",
       ].filter(Boolean)
     : [];
-  const duration = durationRange(seconds)?.label ?? "duración libre";
+  const duration = isShortText(kept?.forma)
+    ? "texto corto, sin voz"
+    : (durationRange(seconds)?.label ?? "duración libre");
   return (
     `Escribí otra versión de mi guion "${plainTextOf(titleHtml)}" (${duration}): otro gancho, otro orden y otros ejemplos, con la misma idea.` +
     (decisions.length ? ` Mantené lo que ya tiene: ${decisions.join(", ")}.` : "") +
-    ` ${scriptGuidance(seconds)}`
+    ` ${scriptGuidance(seconds, kept?.forma)}`
   );
 };
 
 /** «Con Claude», under the hooks: an extra hook for Trial Reels (`preproduction.py hook`). */
-export const extraHookRequest = (titleHtml: string | undefined, seconds = FREE_DURATION): string => {
+export const extraHookRequest = (titleHtml: string | undefined, seconds = FREE_DURATION, shape = ""): string => {
   const range = durationRange(seconds);
   return (
     `Escribí otro gancho para mi guion "${plainTextOf(titleHtml)}". ` +
-    (range ? `El rango de ${range.label} es para el video completo. ` : "") +
-    scriptGuidance(seconds)
+    (range && !isShortText(shape) ? `El rango de ${range.label} es para el video completo. ` : "") +
+    scriptGuidance(seconds, shape)
   );
 };
 

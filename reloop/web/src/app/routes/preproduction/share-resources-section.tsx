@@ -5,15 +5,14 @@
  * phone), the message to send with them and the question that follows when they answer, each with its «Copiar». While a
  * video promises something and has no file yet, a warning says the resource has to be made before publishing.
  */
-import { Copy } from "lucide-react";
-import { Button } from "../../../ui/button.tsx";
-import { AutoGrowTextarea, Label } from "../../../ui/fields.tsx";
+import { Label } from "../../../ui/fields.tsx";
 import { FileDropZone } from "../../../ui/file-drop-zone.tsx";
 import { Notice } from "../../../ui/notice.tsx";
 import { Spinner } from "../../../ui/feedback.tsx";
 import { MAX_RESOURCE_FILES } from "../../../server/storage/recording-limits.ts";
 import type { ScriptRequest, ShareResources } from "../../api/queries/scripts.ts";
 import { AskClaudeButton } from "./ask-claude-button.tsx";
+import { CopyableText } from "./copyable-text.tsx";
 import { ResourceFileRow } from "./resource-file-row.tsx";
 
 /** What the file picker offers: the images and PDFs the server keeps. */
@@ -141,44 +140,5 @@ export function ShareResourcesSection({
         />
       </div>
     </section>
-  );
-}
-
-/** A text the person writes and copies to paste where they answer: its name, the box and «Copiar». */
-function CopyableText({
-  label,
-  copyLabel,
-  placeholder,
-  value,
-  online,
-  onChange,
-  onCommit,
-  onCopy,
-}: {
-  label: string;
-  copyLabel: string;
-  placeholder: string;
-  value: string;
-  online: boolean;
-  onChange: (text: string) => void;
-  onCommit: () => void;
-  onCopy: () => void;
-}) {
-  return (
-    <div className="grid content-start gap-2">
-      <Label>{label}</Label>
-      <AutoGrowTextarea
-        aria-label={label}
-        placeholder={placeholder}
-        disabled={!online}
-        value={value}
-        onChange={(event) => onChange(event.currentTarget.value)}
-        onBlur={onCommit}
-      />
-      <Button variant="outline" size="sm" className="w-fit" disabled={!value.trim()} onClick={onCopy}>
-        <Copy />
-        {copyLabel}
-      </Button>
-    </div>
   );
 }

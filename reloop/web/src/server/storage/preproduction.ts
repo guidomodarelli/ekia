@@ -2,8 +2,8 @@
  * Guiones: the documents (`preproduction/scripts/<id>.json`, `preproduction/styles/<id>.json`, the trash) and the
  * checks of what Claude and the page send. Texts keep only `<em>` (and `<br>` on the slides); the rest is escaped.
  */
-import { isPlainObject } from "../http.ts";
-import { visibleText, withinLimit } from "./document-text.ts";
+import { fail, isPlainObject } from "../http.ts";
+import { paragraphs, visibleText, withinLimit } from "./document-text.ts";
 import { MAX_HOOK_NUMBER } from "./recording-limits.ts";
 import { recordingPlanOf, type RecordingPlan, type RecordingPlanEdit } from "./recording-plan.ts";
 import {
@@ -24,6 +24,7 @@ import {
   type ShotChoiceField,
   type ShotTextField,
 } from "./shots.ts";
+import { countWords, isShortText, shortTextProblem } from "./short-text.ts";
 
 export type { Shot } from "./shots.ts";
 
@@ -48,6 +49,10 @@ export const MAX_KEYWORD_LENGTH = 30;
 export const MAX_WHAT_IS_SENT_LENGTH = 200;
 export const MAX_HOOK_ANGLE_LENGTH = 40;
 export const MAX_STYLE_NAME_LENGTH = 40;
+/** How to say a phrase («como_decirlo»): one short note, read at a glance while recording. */
+export const MAX_DELIVERY_NOTE_LENGTH = 160;
+/** What Instagram takes in the description of a post. */
+export const MAX_POST_DESCRIPTION_LENGTH = 2200;
 
 /** True for a script or style id (`AAAAMMDD-HHMMSS`, with an optional `-n`). */
 export const isScriptId = (id: string) => SCRIPT_ID.test(id);
@@ -59,6 +64,8 @@ export interface Hook {
   porque: string;
   sugerido: boolean;
   tomas?: Shot[];
+  /** How to say it (tone, volume, face), when Claude said so. */
+  como_decirlo?: string;
 }
 
 /** A line of the script (and how to record it, when Claude said so). */
@@ -68,6 +75,8 @@ export interface ScriptPart {
   pantalla: string;
   dato: boolean;
   tomas?: Shot[];
+  /** How to say it (tone, volume, face), when Claude said so. */
+  como_decirlo?: string;
 }
 
 /** An extra hook to record another version. */
@@ -76,6 +85,8 @@ export interface ScriptVariant {
   placa: string;
   angulo: string;
   tomas?: Shot[];
+  /** How to say it (tone, volume, face), when Claude said so. */
+  como_decirlo?: string;
 }
 
 /** What the viewer is asked at the end: the type, the keyword to comment and what is sent for it. */
@@ -100,6 +111,8 @@ export interface Script {
   cierres_extra: string[];
   /** How to record the final question (whichever of the options is chosen). */
   cierre_tomas?: Shot[];
+  /** How to say the closing (whichever of the options is chosen). */
+  cierre_como_decirlo?: string;
   variantes: ScriptVariant[];
   idea: string;
   /** The idea of the Ideas page it came from («Crear guion»), or "" (the field stays in Spanish, as every Guiones one). */
@@ -117,6 +130,8 @@ export interface Script {
   para_grabar?: RecordingPlan;
   /** What the video promises to send (files, message and question; the keyword is `pedido.palabra`): missing in a script saved before it. */
   recursos?: ShareResources;
+  /** The text of the post, plain with its paragraphs: missing in a script saved before it. */
+  descripcion?: string;
   estilo: { id: string; nombre: string; segundos: number | null; cambio: number | null };
   ritmo: number | null;
   estado: "por grabar" | "grabado";
@@ -159,6 +174,7 @@ export interface ScriptEdit {
   pedido?: Partial<ScriptRequest>;
   para_grabar?: RecordingPlanEdit;
   recursos?: ResourcesEdit;
+  descripcion?: string;
   /** The `editado` the page had: if the script changed after it, the answer is a 409 with the current one. */
   editado_base?: number | undefined;
 }
@@ -224,12 +240,6 @@ function readableWithin(text: unknown, max: number, field: string): string {
   return preClean(text);
 }
 
-const wordCount = (html: unknown) =>
-  String(html || "")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&[a-z#0-9]+;/gi, " ")
-    .split(/\s+/)
-    .filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 /** For what a machine writes (ids, file names, transcripts): cut at `max`. */
 const cut = (text: unknown, max: number) => String(text ?? "").slice(0, max);
 const nowSeconds = () => Date.now() / 1000;
@@ -334,20 +344,41 @@ function cleanShots(sent: unknown, where: string): Shot[] {
   return sent.map((shot, index) => cleanShot(shot, `${where}, toma ${index + 1}`));
 }
 
-/** `entry` with its shots when it has any: a line without them is saved as before. */
-const withShots = <Entry extends object>(entry: Entry, shots: Shot[]): Entry & { tomas?: Shot[] } =>
-  shots.length ? { ...entry, tomas: shots } : entry;
+/**
+ * How to say one phrase, checked.
+ *
+ * @param sent the note that came (missing, `null` or "": none).
+ * @param where the phrase, for the errors («la línea 2», «el gancho», «el cierre»).
+ * @throws an Error when it is not a text or is too long (the route answers 400 with it).
+ */
+function cleanDeliveryNote(sent: unknown, where: string): string {
+  if (sent === undefined || sent === null) return "";
+  if (typeof sent !== "string") throw new Error(`${capitalized(where)}: «como_decirlo» tiene que ser un texto`);
+  return readableWithin(sent, MAX_DELIVERY_NOTE_LENGTH, `${capitalized(where)}: cómo decirlo`);
+}
+
+/** `entry` with how to record it (its shots) and how to say it, when it has them: a line without them is saved as before. */
+function withDirection<Entry extends object>(
+  entry: Entry,
+  sent: Record<string, unknown>,
+  where: string,
+): Entry & { tomas?: Shot[]; como_decirlo?: string } {
+  const shots = cleanShots(sent.tomas, where);
+  const note = cleanDeliveryNote(sent.como_decirlo, where);
+  return { ...entry, ...(shots.length ? { tomas: shots } : {}), ...(note ? { como_decirlo: note } : {}) };
+}
 
 function cleanVariant(variant: unknown, index: number): ScriptVariant | null {
   const value = typeof variant === "string" ? { dice: variant } : variant;
   if (!isPlainObject(value) || !preClean(value.dice)) return null;
-  return withShots(
+  return withDirection(
     {
       dice: preClean(value.dice),
       placa: preClean(value.placa, true),
       angulo: readableWithin(value.angulo, MAX_HOOK_ANGLE_LENGTH, `El gancho extra ${index + 2}: el ángulo`),
     },
-    cleanShots(value.tomas, `el gancho extra ${index + 2}`),
+    value,
+    `el gancho extra ${index + 2}`,
   );
 }
 
@@ -382,6 +413,20 @@ const extraHooks = (variants: unknown) =>
 
 const objects = (list: unknown) => (Array.isArray(list) ? list : []).filter(isPlainObject);
 
+/** The post's description: absent keeps the script's. @throws a 400 when it is not text or is too long. */
+const descriptionOf = (sent: unknown, previous: string | undefined): string =>
+  sent === undefined
+    ? (previous ?? "")
+    : withinLimit(paragraphs(sent, "descripcion"), MAX_POST_DESCRIPTION_LENGTH, "La descripción");
+
+/** Refuses a short text reel that does not fit on screen. @throws a 400 that says what does not fit. */
+function checkShortText(script: Script): Script {
+  if (!isShortText(script.forma)) return script;
+  const hooks = [script.ganchos[script.elegido]?.dice, ...script.variantes.map((variant) => variant.dice)];
+  const problem = shortTextProblem(hooks, [...script.partes.map((part) => part.texto), script.cierre]);
+  return problem ? fail(400, problem) : script;
+}
+
 /** A new script has no target unless requested. Zero clears a target, omission preserves it. */
 function targetSeconds(value: unknown, previous = 0): number {
   if (value == null || value === "") return previous;
@@ -406,7 +451,7 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
     MAX_HOOK_NUMBER,
   );
   const hooks: Hook[] = sentHooks.map((hook, index) =>
-    withShots(
+    withDirection(
       {
         placa:
           preClean(hook.placa, true) ||
@@ -417,24 +462,30 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
         porque: preClean(hook.porque),
         sugerido: !!hook.sugerido,
       },
-      cleanShots(hook.tomas, sentHooks.length === 1 ? "el gancho" : `el gancho ${index + 1}`),
+      hook,
+      sentHooks.length === 1 ? "el gancho" : `el gancho ${index + 1}`,
     ),
   );
   const parts: ScriptPart[] = objects(sent.partes)
     .filter((part) => preClean(part.texto))
     .map((part, index) =>
-      withShots(
+      withDirection(
         {
           texto: preClean(part.texto),
           formato: PART_FORMATS.includes(String(part.formato)) ? String(part.formato) : "cara",
           pantalla: preClean(part.pantalla),
           dato: !!part.dato,
         },
-        cleanShots(part.tomas, `la línea ${index + 1}`),
+        part,
+        `la línea ${index + 1}`,
       ),
     );
-  if (!hooks.length || !parts.length) throw new Error("Al guion le faltan los ganchos o las partes");
+  const shape = choiceOf(sent.forma, "forma", SCRIPT_SHAPES, existing?.forma ?? "");
+  // one phrase on screen is a whole short text reel
+  if (!hooks.length || (!parts.length && !isShortText(shape)))
+    throw new Error("Al guion le faltan los ganchos o las partes");
   const closingShots = cleanShots(sent.cierre_tomas, "el cierre");
+  const closingNote = cleanDeliveryNote(sent.cierre_como_decirlo, "el cierre");
   const suggestedIndex = Math.max(
     0,
     hooks.findIndex((hook) => hook.sugerido),
@@ -445,7 +496,7 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
   const chosenHookIndex = sentHooks.findIndex((hook) => hook === chosen);
   const style = isPlainObject(sent.estilo) ? sent.estilo : {};
   const reviewTerms = reviewTermsOf(sent.reviewTerms);
-  return carryRecording(existing, {
+  const script: Script = {
     id,
     ...(reviewTerms.length ? { reviewTerms } : {}),
     titulo: readableWithin(sent.titulo, MAX_SCRIPT_TITLE_LENGTH, "El título") || "Guion nuevo",
@@ -456,6 +507,7 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
     cierre: preClean(sent.cierre), // the final question for the comments (28/11/2026)
     cierres_extra: extraClosings(sent.cierres_extra),
     ...(closingShots.length ? { cierre_tomas: closingShots } : {}),
+    ...(closingNote ? { cierre_como_decirlo: closingNote } : {}),
     variantes: extraHooks(sent.variantes),
     idea: withinLimit(String(sent.idea ?? ""), MAX_IDEA_LENGTH, "La idea"),
     // saved again without it (another round of Claude with --id), it keeps the idea it came from
@@ -464,11 +516,12 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
     episodio_id: typeof sent.episodio_id === "string" ? cut(sent.episodio_id, 40).trim() : existing?.episodio_id || "",
     // saved again without them (another round of Claude with --id), they stay as they were
     intencion: choiceOf(sent.intencion, "intencion", SCRIPT_INTENTS, existing?.intencion ?? ""),
-    forma: choiceOf(sent.forma, "forma", SCRIPT_SHAPES, existing?.forma ?? ""),
+    forma: shape,
     segundos: targetSeconds(sent.segundos, existing?.segundos),
     pedido: requestOf(sent.pedido, existing?.pedido),
     para_grabar: recordingPlanOf(sent.para_grabar, existing?.para_grabar),
     recursos: resourcesOf(sent.recursos, existing?.recursos),
+    descripcion: descriptionOf(sent.descripcion, existing?.descripcion),
     estilo: {
       id: cut(style.id, 40),
       nombre: readableWithin(style.nombre, MAX_STYLE_NAME_LENGTH, "El nombre del estilo") || "Tu estilo",
@@ -479,7 +532,8 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
     estado: sent.estado === "grabado" ? "grabado" : existing?.estado || "por grabar",
     creado: existing?.creado || nowSeconds(),
     editado: nextEdited(existing?.editado),
-  });
+  };
+  return carryRecording(existing, checkShortText(script));
 }
 
 /** What the page changes: the chosen hook, the texts, the extra hooks and the status. */
@@ -504,11 +558,13 @@ export function editScript(previous: Script, edit: Record<string, unknown>): Scr
   script.pedido = requestOf(edit.pedido, script.pedido);
   script.para_grabar = recordingPlanOf(edit.para_grabar, script.para_grabar);
   script.recursos = resourcesOf(edit.recursos, script.recursos);
+  script.descripcion = descriptionOf(edit.descripcion, script.descripcion);
   if (typeof edit.cierre === "string") script.cierre = preClean(edit.cierre);
   if (Array.isArray(edit.cierres_extra)) script.cierres_extra = extraClosings(edit.cierres_extra);
   if (edit.estado === "por grabar" || edit.estado === "grabado") script.estado = edit.estado;
   if (typeof edit.titulo === "string" && edit.titulo.trim())
     script.titulo = readableWithin(edit.titulo, MAX_SCRIPT_TITLE_LENGTH, "El título");
+  checkShortText(script);
   script.editado = nextEdited(script.editado);
   // Positions from the kit are valid only for the original spoken sequence.
   if (previous.reviewTerms) {
@@ -570,9 +626,9 @@ export function scriptSummary(script: Script): ScriptSummary {
     estado: script.estado,
     creado: script.creado,
     palabras:
-      wordCount(chosenHook?.dice) +
-      (script.partes || []).reduce((total, part) => total + wordCount(part.texto), 0) +
-      wordCount(script.cierre),
+      countWords(chosenHook?.dice) +
+      (script.partes || []).reduce((total, part) => total + countWords(part.texto), 0) +
+      countWords(script.cierre),
     ganchos: 1 + (script.variantes || []).length,
     idea_id: script.idea_id || "",
     episodio_id: script.episodio_id || "",
