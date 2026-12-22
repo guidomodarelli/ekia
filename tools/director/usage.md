@@ -30,6 +30,8 @@ La salida habitual es `3 Edited/<nombre de la primera toma>/v1/reel_v1.mp4`: cad
 | `--assets "fotos y clips"` | Sumar [apoyos visuales de esta edición](library.md). EKIA describe los archivos localmente y elige cuándo usarlos. |
 | `--format vertical` o `--format horizontal` | Cambiar el formato inferido de la primera toma. |
 | `--brief "Explicar el primer paso"` | Dar contexto para esta edición sin modificar las preferencias. |
+| `--comment "¿Y si no tengo tiempo?"` | Mostrar al empezar el comentario que responde el video, sin el nombre de quien lo escribió. Necesita el estilo kinético. |
+| `--series-day 8/22` | Dejar fijo en pantalla «Día 8 de 22». El total es opcional. En Reloop, el día es el lugar del episodio en su serie. Necesita el estilo kinético. |
 | `--music "tema.wav"` o `--no-music` | Seleccionar una pista autorizada o dejar la edición sin acompañamiento nuevo. Se conserva el sonido de origen. |
 | `--output "salida.mp4"` | Elegir una ruta libre. El comando se detiene si ya existe la versión o uno de sus archivos. |
 | `--workspace "carpeta"` | Indicar una instalación de confianza de Slate que contiene los motores. Esa carpeta provee código que se ejecutará en la edición. |

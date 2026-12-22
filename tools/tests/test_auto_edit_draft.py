@@ -177,3 +177,32 @@ def test_audience_override_and_identity_reach_a_resumed_plan_without_exposing_th
     assert "audience" not in resumed.editorial(), (
         "ERROR: el motor recibió datos privados. POR QUÉ: cada borrador debe conservar el alcance de sus opciones. "
         "CÓMO: revisá project_audience y Draft.editorial en tools/director/drafts.py.")
+
+
+ON_SCREEN = {"comment": {"text": "¿Y si no tengo tiempo?"}, "series_counter": {"day": 8, "total": 22}}
+
+
+def test_the_comment_and_the_day_of_the_series_survive_the_draft_and_reach_the_kinetic_engine(tmp_path):
+    from director.delivery import prepare_job
+    project = reserve(tmp_path, tmp_path / "clip.mp4")
+    video = project.work / "picture.mp4"
+    subprocess.run([ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=144x256:rate=25:duration=1",
+                    "-an", "-c:v", "libx264", str(video)], check=True)
+    words = project.work / "picture.words.json"
+    words.write_text("[]")
+    context = {**context_for(tmp_path, style="kinetic", orientation="vertical"), "on_screen": ON_SCREEN}
+    plan_draft(Responses(), project, {"video": str(video), "words": str(words), "decisions": []}, context, "vertical",
+               explicit_style=True)
+    resumed = read_draft(tmp_path, project.draft)
+    job = prepare_job(resumed, project.work, {"path": None})
+    assert {field: job.get(field) for field in ON_SCREEN} == ON_SCREEN, (
+        "ERROR: se perdió el comentario o el día de la serie. POR QUÉ: finish exportaría otro video que el pedido. "
+        "CÓMO: guardá on_screen en session.json (director/drafts.py) y sumalo en prepare_job (director/delivery.py).")
+
+
+def test_a_draft_without_them_sends_neither(tmp_path, planned):
+    from director.delivery import prepare_job
+    project, _ = planned
+    job = prepare_job(read_draft(tmp_path, project.draft), project.work, {"path": None})
+    assert not set(ON_SCREEN) & set(job), (
+        "ERROR: se agregó un comentario o un día que nadie pidió. CÓMO: revisá prepare_job en director/delivery.py.")

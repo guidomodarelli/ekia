@@ -8,10 +8,23 @@ from .assembly import assemble, bind_workspace, check_music
 from .drafts import context_for, plan_draft, read_draft, save_json
 from .delivery import UnsuitableShot, check_attempt, invoke, measurements, prepare_job, publish
 from .library import validate_folder
-from .profile_data import DEFAULT_STYLE, validate_preferences
+from .profile_data import DEFAULT_STYLE, KINETIC, validate_preferences
 from .perspective import notices, review_direction
 from .project import REPORT_SUFFIX, orientation, project_settings, reserve, validate_output
 from .runtime import local_model
+
+
+def on_screen(options):
+    """What this piece shows besides its captions, as the kinetic engine takes it."""
+    counter = dict(zip(("day", "total"), options.series_day or ()))
+    return {**({"comment": {"text": options.comment}} if options.comment else {}),
+            **({"series_counter": counter} if counter else {})}
+
+
+def check_on_screen(fixed, engine):
+    """The base engine would leave them out without saying it."""
+    if fixed and engine != KINETIC:
+        raise ValueError("--comment y --series-day necesitan un video vertical con --style kinetic, que es el que los dibuja.")
 
 
 def _prepare(options, console):
@@ -29,6 +42,8 @@ def _prepare(options, console):
     profile, style = project_settings(project, options.profile, options.style)
     context = context_for(options.workspace, profile, style, orientation=selected,
                           graphics=options.graphics, explicit_style=options.style is not None)
+    context["on_screen"] = on_screen(options)
+    check_on_screen(context["on_screen"], context["engine"])
     if options.brief:
         context["preferences"]["brief"] = options.brief
     for warning in context["warnings"]:
@@ -121,7 +136,7 @@ def _render_and_review(model, draft, job, workspace, folder, report, progress):
         try:
             issues = invoke(job, engine, workspace)
         except UnsuitableShot as error:
-            if draft.explicit_style or number == MAX_ATTEMPTS:
+            if draft.explicit_style or draft.context.get("on_screen") or number == MAX_ATTEMPTS:
                 raise
             warning = f"{error} Se cambia al motor {DEFAULT_STYLE} para esta toma."
             progress(warning)

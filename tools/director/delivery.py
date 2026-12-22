@@ -87,6 +87,8 @@ def prepare_job(draft, folder, music, progress=None):
     brief = draft.context["preferences"].get("brief") or ""
     if draft.context["engine"] == KINETIC and brief.lstrip().casefold().startswith("[cristal]"):
         job["premium"] = True
+    # the comment it answers and the day of the series: only the kinetic engine draws them (pipeline.check_on_screen)
+    job.update(draft.context.get("on_screen", {}))
     if music["path"]:
         job["music"] = str(music["path"])
         job["music_level_db"] = draft.context["preferences"].get("music_level_db", MUSIC_REFERENCE_DB)

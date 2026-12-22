@@ -10,7 +10,7 @@ import sys
 from console_ui import Console
 from director.pipeline import edit
 from director.learning import learn
-from director.profile_data import GRAPHICS
+from director.profile_data import GRAPHICS, KINETIC
 from director.runtime import local_model
 from editorial.geometry import FRAME_SIZES
 from reloop import work_folder
@@ -41,6 +41,24 @@ class SpanishParser(argparse.ArgumentParser):
     def format_help(self):
         return super().format_help().replace("usage:", "Uso:").replace("positional arguments:", "Entradas:").replace(
             "options:", "Opciones:")
+
+
+def screen_comment(text):
+    """The comment of a follower, in the words it was written."""
+    if not text.strip():
+        raise argparse.ArgumentTypeError("escribí el comentario que se responde")
+    return text.strip()
+
+
+def series_day(text):
+    """«8/22» or «8»: the day of the series and, when it is known, how many there are."""
+    parts = text.split("/")
+    if len(parts) > 2 or not all(part.isascii() and part.isdigit() and int(part) >= 1 for part in parts):
+        raise argparse.ArgumentTypeError("usá DÍA o DÍA/TOTAL, por ejemplo 8/22")
+    numbers = tuple(int(part) for part in parts)
+    if len(numbers) == 2 and numbers[0] > numbers[1]:
+        raise argparse.ArgumentTypeError(f"el día {numbers[0]} pasa el total de {numbers[1]}")
+    return numbers
 
 
 def parse(arguments):
@@ -74,6 +92,8 @@ def parse(arguments):
         parser.add_argument("--format", choices=FRAME_SIZES, help="orientación de salida. Se usa la primera toma por defecto")
         parser.add_argument("--graphics", choices=GRAPHICS, help="cómo elegir gráficos si querés cambiar la preferencia de esta edición")
         parser.add_argument("--assets", type=Path, metavar="CARPETA", help="fotos y videos locales autorizados para esta edición")
+        parser.add_argument("--comment", type=screen_comment, metavar="TEXTO", help="comentario que responde el video, en pantalla al empezar (kinetic)")
+        parser.add_argument("--series-day", type=series_day, metavar="DÍA/TOTAL", help="día de la serie, fijo en pantalla, por ejemplo 8/22 (kinetic)")
         parser.epilog += " Para guardar preferencias, usá auto_edit.py learn --help."
     if command != LEARN:
         mode = parser.add_mutually_exclusive_group()
@@ -81,6 +101,8 @@ def parse(arguments):
         mode.add_argument("--no-music", action="store_true", help="conservá la voz y los efectos sin agregar música")
     options = parser.parse_args(arguments)
     options.command = command
+    if command == EDIT and (options.comment or options.series_day) and options.style not in (None, KINETIC):
+        parser.error("--comment y --series-day necesitan --style kinetic")
     root = options.workspace or work_folder()
     if not root or not Path(root).expanduser().is_dir():
         parser.error("falta la carpeta de trabajo. Indicá --workspace CARPETA")
