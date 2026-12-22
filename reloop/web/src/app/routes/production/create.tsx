@@ -24,7 +24,8 @@ import { footage } from "./project-model.ts";
 import { useRequestDraft } from "./draft.ts";
 import { useSubmission } from "./use-submission.ts";
 
-const allowedKind = (kind: string | null): kind is JobKind => !!kind && Object.hasOwn(taskNames, kind);
+const allowedKind = (kind: string | null): kind is JobKind =>
+  !!kind && kind !== "results" && Object.hasOwn(taskNames, kind);
 
 export default function Create(props: ScreenProps) {
   const { params } = props;

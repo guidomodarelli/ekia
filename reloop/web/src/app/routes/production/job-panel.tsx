@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Clipboard, Hand, RefreshCw, Reply, Square } from "lucide-react";
 import { useState } from "react";
 import { canResume, type Job, type JobCommand } from "../../../comun/production/jobs.ts";
+import { metricNames } from "../../../comun/outcomes.ts";
 import { jobLimits, jobStateNames, taskNames } from "../../../comun/production/constants/jobs.ts";
 import { Button } from "../../../ui/button.tsx";
 import { AutoGrowTextarea } from "../../../ui/fields.tsx";
@@ -28,6 +29,17 @@ function handoff(job: Job) {
     ...(job.comparisonRevision
       ? [
           "Para esta comparación usá job.context.comparison. Con streams usá compare_edits.render_comparison(baseId, alternativeId, revision, salida_nueva). Con layers necesitás el proyecto editable.",
+        ]
+      : []),
+    ...(job.captures
+      ? [
+          "Las capturas están en " +
+            job.captures
+              .map((id) => "/api/outcomes/" + job.resources[0]!.replace("video:", "") + "/captures/" + id)
+              .join(" y ") +
+            ' del mismo Reloop. Informá complete con metrics y solo los números que se leen, por ejemplo {"views":1200,"likes":84}. Las claves son ' +
+            metricNames.join(", ") +
+            ". No guardes el resultado: lo confirma la persona.",
         ]
       : []),
     "Usá las herramientas del kit y los controles de entrega. Conservá los originales y no repitas entregas confirmadas. No publiques en redes.",

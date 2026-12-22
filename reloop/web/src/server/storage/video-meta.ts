@@ -5,6 +5,7 @@ import type { R2Bucket } from "@cloudflare/workers-types/index.ts";
 import type { Bindings } from "../env.ts";
 import { ApiFailure } from "../http.ts";
 import { deleteComparisons } from "./comparisons.ts";
+import { deleteCaptures } from "./outcome-captures.ts";
 import { outcomesKey } from "./outcomes.ts";
 import { pausesKey } from "./pauses.ts";
 
@@ -344,6 +345,7 @@ export const TRASH_DAYS = 30;
  */
 export async function deleteForever(env: Bindings, vids: readonly string[]): Promise<void> {
   await deleteComparisons(env, vids);
+  await Promise.all(vids.map((vid) => deleteCaptures(env, vid)));
   await Promise.all(
     vids.map((vid) =>
       env.VIDEOS.delete([

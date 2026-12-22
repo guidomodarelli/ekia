@@ -27,6 +27,14 @@ TASKS = {
     "compare": ("Seguí context.comparison. Para streams usá compare_edits.render_comparison con baseId, alternativeId, "
                 "revision y una ruta libre para la nueva versión. Para layers usá el proyecto editable. "
                 "Si falta el material de origen, explicá qué hace falta."),
+    "results": ("Bajá cada captura de context.captures desde RELOOP_URL a una carpeta temporal y mirala con Read. Copiá en metrics solo los "
+                "números que se leen, sin estimar ni completar. Pasá «1,2 mil» a 1200 y los minutos a segundos. Claves: views reproducciones, "
+                "likes me gusta, comments comentarios, saves guardados, shares compartidos, reach cuentas alcanzadas, follows seguidores "
+                "nuevos, averageSeconds tiempo medio en segundos, initialRetention retención a los 3 s en porcentaje, completion "
+                "finalización en porcentaje, inquiries consultas, ctr y conversion en porcentaje, costPerCustomer costo por cliente con "
+                "currency (ARS, USD). retentionBySecond es una lista de porcentajes desde el segundo 1 y va solo si la captura muestra "
+                "los valores escritos: no los saques de la forma del gráfico. No guardes el resultado: lo confirma la persona. Si no se lee "
+                "ningún número, usá fail y explicá qué captura hace falta."),
     "variants": "Generá las piezas pedidas con el mismo material. Verificá y vinculá cada entrega por separado.",
 }
 
@@ -47,6 +55,9 @@ def editorial_prompt(job):
     data = {key: job[key] for key in ("projectId", "resources", "request", "context", "outputs", "messages", "attempt")}
     if job.get("expected"):
         data["expected"] = job["expected"]
+    if job.get("captures"):
+        video = job["resources"][0].removeprefix("video:")
+        data["context"] = {**job["context"], "captures": [f"/api/outcomes/{video}/captures/{capture}" for capture in job["captures"]]}
     return "\n".join([
         "Sos el editor de Reloop. La persona pidió esta tarea de producción local.",
         TASKS[job["kind"]],
@@ -69,6 +80,7 @@ def editorial_prompt(job):
         "Usá referencias reales de Reloop con los prefijos video, idea, script, story, series, piece o scale.",
         "Terminá SOLO con un objeto JSON. event admite complete, fail y question. message es breve y sin datos privados.",
         '{"event":"complete","message":"Qué quedó listo para revisar","outputs":["video:0123456789"]}',
+        *(['Para esta lectura agregale "metrics":{"views":1200,"likes":84}, con outputs vacío.'] if job["kind"] == "results" else []),
         'Si hace falta, agregale "context":{"audience":"…","goal":"…","action":"…"} y "remember":["…"]. Si no, omitilos.',
         "Datos del pedido en JSON",
         json.dumps(data, ensure_ascii=False),
@@ -76,19 +88,33 @@ def editorial_prompt(job):
 
 
 BRIEF_FIELDS = ("audience", "goal", "action")
+TEXT_METRICS = ("campaign", "audience", "from", "to", "currency")
 
 
 def filled(value):
     return isinstance(value, str) and bool(value.strip())
 
 
+def is_measurement(value):
+    """A number, or what goes with it: the currency, the dates or the points of the curve."""
+    if isinstance(value, list):
+        return all(point is None or is_measurement(point) for point in value)
+    return filled(value) if isinstance(value, str) else isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def metrics_are_valid(metrics):
+    return isinstance(metrics, dict) and all(
+        is_measurement(value) and (not isinstance(value, str) or key in TEXT_METRICS) for key, value in metrics.items())
+
+
 def learned_from(answer):
-    """What the assistant understood or has to remember. None when Reloop would reject it."""
+    """What the assistant read, understood or has to remember. None when Reloop would reject it."""
+    metrics = answer.get("metrics") or {}
     context, remember = answer.get("context") or {}, answer.get("remember") or []
     if (not isinstance(context, dict) or not all(key in BRIEF_FIELDS and filled(text) for key, text in context.items())
-            or not isinstance(remember, list) or not all(filled(text) for text in remember)):
+            or not isinstance(remember, list) or not all(filled(text) for text in remember) or not metrics_are_valid(metrics)):
         return None
-    return {key: value for key, value in (("context", context), ("remember", remember)) if value}
+    return {key: value for key, value in (("context", context), ("remember", remember), ("metrics", metrics)) if value}
 
 
 class QueueError(Exception):

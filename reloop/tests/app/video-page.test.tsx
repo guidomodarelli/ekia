@@ -827,6 +827,7 @@ it("opens saved outcomes on demand and compares matching variants", async () => 
   reloop = await startVideoReloop(
     {},
     {
+      "GET /api/production/jobs": { status: 200, body: { jobs: [] } },
       [`GET /api/outcomes/${VID}`]: {
         status: 200,
         body: {

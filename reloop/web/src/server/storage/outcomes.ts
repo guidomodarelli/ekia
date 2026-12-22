@@ -13,12 +13,12 @@ export async function readResults(env: Bindings, vid: string) {
 }
 
 /** Append only if the caller's revision and the object seen by this request still agree. */
-export async function appendResult(env: Bindings, vid: string, revision: number, values: Outcome) {
+export async function appendResult(env: Bindings, vid: string, revision: number, values: Outcome, job?: string) {
   const key = outcomesKey(vid);
   const object = await env.VIDEOS.get(key);
   const history = object ? await object.json<Revision[]>() : [];
   if ((history[0]?.revision ?? 0) !== revision) fail(409, conflict);
-  const entry = { revision: revision + 1, savedAt: new Date().toISOString(), values };
+  const entry = { revision: revision + 1, savedAt: new Date().toISOString(), values, ...(job ? { job } : {}) };
   const written = await env.VIDEOS.put(key, JSON.stringify([entry, ...history]), {
     onlyIf: object ? { etagMatches: object.etag } : { etagDoesNotMatch: "*" },
     httpMetadata: { contentType: "application/json" },

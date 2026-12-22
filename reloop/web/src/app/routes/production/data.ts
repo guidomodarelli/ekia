@@ -28,6 +28,14 @@ export function jobQuery(api: ApiClient, id: string) {
     refetchInterval: (query) => (query.state.data && inProgress(query.state.data.state) ? ACTIVE_POLL_MS : false),
   });
 }
+export function jobsQuery(api: ApiClient) {
+  return queryOptions({
+    queryKey: keys.jobs,
+    queryFn: async ({ signal }): Promise<JobSummary[]> =>
+      (await api.call(api.rpc.api.production.jobs.$get(undefined, { init: { signal } }))).jobs,
+    refetchInterval: (query) => (query.state.data?.some((job) => inProgress(job.state)) ? ACTIVE_POLL_MS : false),
+  });
+}
 export function useProduction() {
   const api = useApi();
   const cache = useQueryClient();
@@ -40,12 +48,7 @@ export function useProduction() {
     queryKey: keys.catalog,
     queryFn: ({ signal }): Promise<Catalog> => api.call(service.catalog.$get(undefined, { init: { signal } })),
   });
-  const queue = useQuery({
-    queryKey: keys.jobs,
-    queryFn: async ({ signal }): Promise<JobSummary[]> =>
-      (await api.call(service.jobs.$get(undefined, { init: { signal } }))).jobs,
-    refetchInterval: (query) => (query.state.data?.some((job) => inProgress(job.state)) ? ACTIVE_POLL_MS : false),
-  });
+  const queue = useQuery(jobsQuery(api));
   const signature = queue.data?.map((job) => job.id + "/" + job.revision + "/" + job.outputs.length).join("|");
   const previous = useRef<string | undefined>(undefined);
   useEffect(() => {

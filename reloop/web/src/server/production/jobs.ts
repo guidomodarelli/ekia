@@ -3,9 +3,11 @@ import { jobLimits, taskNames } from "../../comun/production/constants/jobs.ts";
 import { requestedPieces } from "../../comun/production/quantities.ts";
 import { emptyBrief, briefLimits } from "../../comun/production/constants/brief.ts";
 import { canResume, type Job, type JobKind, type JobRequest } from "../../comun/production/jobs.ts";
+import { validateOutcome, type Outcome } from "../../comun/outcomes.ts";
 import type { Bindings } from "../env.ts";
 import { ApiFailure, fail } from "../http.ts";
 import { nextUpdatedAt } from "../storage/document-text.ts";
+import { checkCaptures, isCaptureId } from "../storage/outcome-captures.ts";
 import { readRevision } from "../storage/comparison-data.ts";
 import { comparisonBrief } from "../storage/comparison-brief.ts";
 import { readWatchState } from "../storage/watch-state.ts";
@@ -23,6 +25,7 @@ const DELIVERIES: Record<JobKind, string[]> = {
   variants: ["video", "piece"],
   stories: ["story", "piece"],
   carousel: ["piece"],
+  results: [],
 };
 const AUTO_LEASE_MS = 120_000;
 const MANUAL_LEASE_MS = 30 * 60_000;
@@ -55,6 +58,30 @@ async function contextOf(
   };
 }
 
+/** The screenshots belong to the only video of the request. Any other kind goes without them. */
+function capturesOf(sent: Record<string, unknown>, resources: string[]) {
+  const { captures } = sent;
+  if (sent.kind !== "results") {
+    if (captures !== undefined) fail(400, "Solo la lectura de estadísticas lleva capturas.");
+    return undefined;
+  }
+  if (resources.length !== 1 || !resources[0]?.startsWith("video:")) fail(400, "Elegí el video de la captura.");
+  if (
+    !Array.isArray(captures) ||
+    !captures.length ||
+    captures.length > jobLimits.captures ||
+    !captures.every(isCaptureId) ||
+    new Set(captures).size !== captures.length
+  )
+    fail(400, "Subí entre una y " + jobLimits.captures + " capturas distintas.");
+  return captures as string[];
+}
+
+async function checkMaterial(env: Bindings, { resources, captures }: JobRequest) {
+  await checkResources(env, resources);
+  if (captures) await checkCaptures(env, resources[0]!.slice("video:".length), captures);
+}
+
 function requestOf(sent: Record<string, unknown>): JobRequest {
   if (typeof sent.kind !== "string" || !Object.hasOwn(taskNames, sent.kind)) fail(400, "Elegí el tipo de pieza.");
   if (sent.mode !== "auto" && sent.mode !== "manual") fail(400, "Elegí cómo seguir con el pedido.");
@@ -65,13 +92,16 @@ function requestOf(sent: Record<string, unknown>): JobRequest {
       : revision !== undefined
   )
     fail(400, "Revisá el número de revisión de la comparación.");
+  const resources = resourcesOf(sent.resources);
+  const captures = capturesOf(sent, resources);
   return {
+    ...(captures ? { captures } : {}),
     ...(typeof revision === "number" ? { comparisonRevision: revision } : {}),
     projectId: projectKey(sent.projectId),
     request: checkedText(sent.request, jobLimits.request, true),
     kind: sent.kind as JobKind,
     mode: sent.mode,
-    resources: resourcesOf(sent.resources),
+    resources,
   };
 }
 
@@ -83,7 +113,8 @@ function replay(current: JobRecord, job: JobRequest) {
     current.comparisonRevision !== job.comparisonRevision ||
     current.request !== job.request ||
     current.originalMode !== job.mode ||
-    JSON.stringify(current.resources) !== JSON.stringify(job.resources)
+    JSON.stringify(current.resources) !== JSON.stringify(job.resources) ||
+    JSON.stringify(current.captures) !== JSON.stringify(job.captures)
   )
     fail(409, JOB_CONFLICT);
   return publicJob(current);
@@ -115,7 +146,7 @@ export async function createJob(env: Bindings, id: string, sent: Record<string, 
     lease: null,
     leaseUntil: null,
   };
-  await checkResources(env, request.resources);
+  await checkMaterial(env, request);
   if (await writeJob(env, job)) return publicJob(job);
   const { job: current } = await readJob(env, id);
   return replay(current, request);
@@ -144,7 +175,7 @@ export async function claimJob(env: Bindings, id: string, sent: Record<string, u
   } else if (sent.agent !== "codex" && sent.agent !== "other") fail(409, "El pedido espera al asistente que elegiste.");
   // A missing file or a superseded comparison must not leave the oldest automatic job at the head of the queue.
   try {
-    await checkResources(env, job.resources);
+    await checkMaterial(env, job);
     job.context = await contextOf(env, job);
   } catch (error) {
     if (!(error instanceof ApiFailure) || ![400, 404, 409, 422].includes(error.status)) throw error;
@@ -202,6 +233,11 @@ export async function reportJob(env: Bindings, id: string, sent: Record<string, 
     fail(409, JOB_CONFLICT);
   if (job.state === "cancelling" && sent.event !== "cancelled") return publicJob(job);
   const learned = learnedOf(sent);
+  if (job.kind === "results" && sent.event === "complete") {
+    const issue = validateOutcome(sent.metrics);
+    if (issue) fail(422, "Informá en metrics los números que leíste. " + issue);
+    job.metrics = sent.metrics as Outcome;
+  } else if (sent.metrics !== undefined) fail(400, "Este pedido no lleva números.");
   const outputs = resourcesOf(sent.outputs).filter((ref) => !job.outputs.includes(ref));
   const message = checkedText(sent.message, jobLimits.message, true);
   if (outputs.some((ref) => job.resources.includes(ref) && ref.startsWith("video:")))

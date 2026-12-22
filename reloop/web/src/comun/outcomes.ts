@@ -29,7 +29,8 @@ export type Outcome = Partial<Record<ContextField, string>> &
     currency?: string;
     retentionBySecond?: (number | null)[];
   };
-export type Revision = { revision: number; savedAt: string; values: Outcome };
+/** `job` is the request whose reading of a screenshot the person confirmed. */
+export type Revision = { revision: number; savedAt: string; values: Outcome; job?: string };
 export type Results = {
   truncated?: boolean;
   history: Revision[];

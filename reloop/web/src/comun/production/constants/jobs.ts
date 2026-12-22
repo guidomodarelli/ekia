@@ -9,6 +9,7 @@ export const taskNames = {
   variants: "Sacar varias piezas",
   stories: "Armar historias",
   carousel: "Armar un carrusel",
+  results: "Leer las estadísticas",
 } as const;
 export const jobStateNames = {
   queued: "En espera",
@@ -20,4 +21,4 @@ export const jobStateNames = {
   cancelled: "Cancelado",
   completed: "Terminado",
 } as const;
-export const jobLimits = { request: 6000, message: 2000, preview: 96 };
+export const jobLimits = { request: 6000, message: 2000, preview: 96, captures: 5 };

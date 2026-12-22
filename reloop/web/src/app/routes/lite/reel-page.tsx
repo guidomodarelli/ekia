@@ -844,7 +844,7 @@ export function ReelPage({ id }: { id: string }) {
           <ActionRow
             icon={ChartNoAxesCombined}
             title="Resultados"
-            detail="Cargar métricas y comparar versiones"
+            detail="Subí una captura y compará con otros videos"
             onClick={() => {
               pause();
               setResultsOpen(true);
