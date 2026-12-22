@@ -22,7 +22,6 @@ import { NoteIcon, SparkIcon } from "./scale-icons.tsx";
 import { useScale } from "./scale-controller.tsx";
 import {
   NEW_SCENE_MAX_SECONDS,
-  NOTE_LIMIT,
   clipsOf,
   closeLabelOf,
   cutsOf,
@@ -50,9 +49,6 @@ const CUT_SIDE_S = 2.2;
 const NEW_SCENE_SECONDS = 3;
 /** The pause button's labels. */
 type PlayLabel = "❚❚ Pausa" | "▶ Seguir" | "▶ Ver de nuevo";
-
-/** A note as it is kept: without the spaces around it, up to {@link NOTE_LIMIT}. */
-const tidyNote = (text: string) => text.trim().slice(0, NOTE_LIMIT);
 
 /**
  * The slate for what cannot be seen, on the dark stage (its container has the `dark` class). A new scene is a light
@@ -180,7 +176,9 @@ function PreviewBody({
       start,
     );
   const cuts = cutsOf(data, source, items);
-  const checks = verify(data, source, items);
+  // why Reloop refused it: the builder says it too, but the preview covers it
+  const refusal = scale.builderErrors[source.id];
+  const checks = [...(refusal ? [{ kind: "ojo" as const, text: refusal }] : []), ...verify(data, source, items)];
   const whyNot = whyNotRenderable(data, source, items);
   const sending = scale.sending === source.id;
   const closePreview = () => scale.setPreviewSource(null);
@@ -552,7 +550,6 @@ function NoteEditor({
       <p className={EYEBROW}>Nota para Claude · {pieceId}</p>
       <AutoGrowTextarea
         autoFocus
-        maxLength={NOTE_LIMIT}
         aria-label={`Nota para Claude sobre ${pieceId ?? "esta parte"}`}
         placeholder="Qué querés que Claude haga en esta parte. Ej.: poné un mate blanco con las letras animadas, porque acá aparezco con otra ropa"
         className="mt-1.5 min-h-[84px] w-full"
@@ -565,7 +562,7 @@ function NoteEditor({
         onKeyDown={(event) => {
           if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
             event.preventDefault();
-            onSave(tidyNote(note));
+            onSave(note.trim());
           }
         }}
       />
@@ -573,7 +570,7 @@ function NoteEditor({
         <Button variant={saved ? "destructive" : "ghost"} size="sm" onClick={() => (saved ? onSave("") : onCancel())}>
           {saved ? "Borrar nota" : "Cancelar"}
         </Button>
-        <Button size="sm" onClick={() => onSave(tidyNote(note))}>
+        <Button size="sm" onClick={() => onSave(note.trim())}>
           Guardar
         </Button>
       </div>
@@ -650,12 +647,11 @@ function NewScene({
       <AutoGrowTextarea
         data-scene-text={index}
         rows={2}
-        maxLength={NOTE_LIMIT}
         aria-label="Qué querés que pase en la escena nueva"
         placeholder="Qué querés que pase acá. Ej.: pantalla de 3 s con texto animado: comentá la palabra Claude"
         className="mt-2 min-h-[58px] w-full"
         value={item.texto ?? ""}
-        onChange={(event) => onChange({ texto: event.currentTarget.value.slice(0, NOTE_LIMIT) })}
+        onChange={(event) => onChange({ texto: event.currentTarget.value })}
       />
       <div className="mt-2.5 flex flex-wrap gap-x-[22px] gap-y-2">
         <Switch

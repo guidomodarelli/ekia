@@ -11,11 +11,7 @@ import { AutoGrowTextarea, Label } from "../../../ui/fields.tsx";
 import { FileDropZone } from "../../../ui/file-drop-zone.tsx";
 import { Notice } from "../../../ui/notice.tsx";
 import { Spinner } from "../../../ui/feedback.tsx";
-import {
-  MAX_FOLLOW_UP_QUESTION_LENGTH,
-  MAX_RESOURCE_FILES,
-  MAX_SHARE_MESSAGE_LENGTH,
-} from "../../../server/storage/recording-limits.ts";
+import { MAX_RESOURCE_FILES } from "../../../server/storage/recording-limits.ts";
 import type { ScriptRequest, ShareResources } from "../../api/queries/scripts.ts";
 import { AskClaudeButton } from "./ask-claude-button.tsx";
 import { ResourceFileRow } from "./resource-file-row.tsx";
@@ -128,7 +124,6 @@ export function ShareResourcesSection({
           copyLabel="Copiar mensaje"
           placeholder="Lo que le escribís a quien comentó, con el recurso."
           value={resources.mensaje}
-          maxLength={MAX_SHARE_MESSAGE_LENGTH}
           online={online}
           onChange={onMessageChange}
           onCommit={onCommitTexts}
@@ -139,7 +134,6 @@ export function ShareResourcesSection({
           copyLabel="Copiar pregunta"
           placeholder="Lo que le preguntás cuando te responde."
           value={resources.pregunta}
-          maxLength={MAX_FOLLOW_UP_QUESTION_LENGTH}
           online={online}
           onChange={onQuestionChange}
           onCommit={onCommitTexts}
@@ -156,7 +150,6 @@ function CopyableText({
   copyLabel,
   placeholder,
   value,
-  maxLength,
   online,
   onChange,
   onCommit,
@@ -166,7 +159,6 @@ function CopyableText({
   copyLabel: string;
   placeholder: string;
   value: string;
-  maxLength: number;
   online: boolean;
   onChange: (text: string) => void;
   onCommit: () => void;
@@ -178,7 +170,6 @@ function CopyableText({
       <AutoGrowTextarea
         aria-label={label}
         placeholder={placeholder}
-        maxLength={maxLength}
         disabled={!online}
         value={value}
         onChange={(event) => onChange(event.currentTarget.value)}

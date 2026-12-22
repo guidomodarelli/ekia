@@ -3,6 +3,7 @@
  * checks of what Claude and the page send. Texts keep only `<em>` (and `<br>` on the slides); the rest is escaped.
  */
 import { isPlainObject } from "../http.ts";
+import { visibleText, withinLimit } from "./document-text.ts";
 import { MAX_HOOK_NUMBER } from "./recording-limits.ts";
 import { recordingPlanOf, type RecordingPlan, type RecordingPlanEdit } from "./recording-plan.ts";
 import {
@@ -36,6 +37,17 @@ const MAX_EXTRA_CLOSINGS = 2;
 /** Existing scripts may have a target outside the composer's preset range. */
 const MIN_TARGET_SECONDS = 5;
 const MAX_TARGET_SECONDS = 600;
+
+/**
+ * How long the texts of a script or a style may be, as the person reads them (see {@link readableWithin}).
+ * `tools/preproduction.py` keeps the same ones (`tests/script-texts-parity.test.ts` compares them).
+ */
+export const MAX_SCRIPT_TITLE_LENGTH = 80;
+export const MAX_IDEA_LENGTH = 4000;
+export const MAX_KEYWORD_LENGTH = 30;
+export const MAX_WHAT_IS_SENT_LENGTH = 200;
+export const MAX_HOOK_ANGLE_LENGTH = 40;
+export const MAX_STYLE_NAME_LENGTH = 40;
 
 /** True for a script or style id (`AAAAMMDD-HHMMSS`, with an optional `-n`). */
 export const isScriptId = (id: string) => SCRIPT_ID.test(id);
@@ -180,7 +192,10 @@ export interface ScriptSummary {
   episodio_id: string;
 }
 
-/** Cleans a text: one space, only `<em>` (and `<br>` with `lineBreaks`), the rest escaped. */
+/**
+ * Cleans a text: one space, only `<em>` (and `<br>` with `lineBreaks`), the rest escaped. What is already escaped stays
+ * as it is: the page and `preproduction.py hook` send back the texts they were given.
+ */
 export function preClean(text: unknown, lineBreaks = false): string {
   let cleaned = String(text ?? "")
     .replace(/\s+/g, " ")
@@ -189,7 +204,7 @@ export function preClean(text: unknown, lineBreaks = false): string {
   if (lineBreaks) cleaned = cleaned.replace(/\s*<\s*br\s*\/?\s*>\s*/gi, "\uE000br\uE001");
   cleaned = cleaned
     .replace(/<[^>]*>/g, "")
-    .replace(/&/g, "&amp;")
+    .replace(/&(?!(?:amp|lt|gt);)/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
   return cleaned
@@ -199,12 +214,23 @@ export function preClean(text: unknown, lineBreaks = false): string {
     .trim();
 }
 
+/**
+ * {@link preClean} of a text with a limit, counted on what the person reads: the marks and the escapes do not count.
+ *
+ * @throws a 400 that says which text it is, how long it is and how much goes.
+ */
+function readableWithin(text: unknown, max: number, field: string): string {
+  withinLimit(visibleText(text), max, field);
+  return preClean(text);
+}
+
 const wordCount = (html: unknown) =>
   String(html || "")
     .replace(/<[^>]+>/g, " ")
     .replace(/&[a-z#0-9]+;/gi, " ")
     .split(/\s+/)
     .filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+/** For what a machine writes (ids, file names, transcripts): cut at `max`. */
 const cut = (text: unknown, max: number) => String(text ?? "").slice(0, max);
 const nowSeconds = () => Date.now() / 1000;
 /** A save moves `editado` forward at least this much (seconds), so two in the same millisecond still tell which one is older. */
@@ -234,15 +260,15 @@ function choiceOf(sent: unknown, field: string, allowed: Record<string, string>,
 /**
  * The request at the end of a script: absent keeps the script's, an object replaces it whole.
  *
- * @throws an Error when it is not an object or its type is off the list (the route answers 400 with it).
+ * @throws an Error when it is not an object or its type is off the list, or a text is too long (the route answers 400 with it).
  */
-function requestOf(sent: unknown, previous: ScriptRequest | undefined): ScriptRequest {
+export function requestOf(sent: unknown, previous: ScriptRequest | undefined): ScriptRequest {
   if (sent === undefined) return previous ?? { tipo: "", palabra: "", que: "" };
   if (!isPlainObject(sent)) throw new Error("«pedido» tiene que ser un objeto con tipo, palabra y que");
   return {
     tipo: choiceOf(sent.tipo, "pedido.tipo", SCRIPT_REQUEST_TYPES, ""),
-    palabra: cut(sent.palabra, 30),
-    que: cut(sent.que, 200),
+    palabra: withinLimit(String(sent.palabra ?? ""), MAX_KEYWORD_LENGTH, "La palabra clave"),
+    que: withinLimit(String(sent.que ?? ""), MAX_WHAT_IS_SENT_LENGTH, "Lo que reciben"),
   };
 }
 
@@ -253,7 +279,7 @@ const ofPlace = (where: string) => (where.startsWith("el ") ? `del ${where.slice
 const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
- * One shot, checked: list fields take one of their values, only location and action are shortened, `null` and ""
+ * One shot, checked: list fields take one of their values, location and action have a limit, `null` and ""
  * count as missing, and a field that is not a shot's is dropped (as any other unknown field Claude sends).
  *
  * @param sent what came.
@@ -275,7 +301,15 @@ function cleanShot(sent: unknown, where: string): Shot {
       shot[field] = value;
     } else if (Object.hasOwn(SHOT_TEXT_LIMITS, field)) {
       if (typeof value !== "string") throw new Error(`${capitalized(where)}: «${field}» tiene que ser un texto`);
-      const cleaned = preClean(value.slice(0, SHOT_TEXT_LIMITS[field as ShotTextField]));
+      const textField = field as ShotTextField;
+      const cleaned =
+        textField === "dice"
+          ? preClean(value)
+          : readableWithin(
+              value,
+              SHOT_TEXT_LIMITS[textField],
+              `${capitalized(where)}: ${textField === "lugar" ? "el lugar" : "la acción"}`,
+            );
       if (cleaned) shot[field] = cleaned;
     }
   }
@@ -311,7 +345,7 @@ function cleanVariant(variant: unknown, index: number): ScriptVariant | null {
     {
       dice: preClean(value.dice),
       placa: preClean(value.placa, true),
-      angulo: preClean(value.angulo).slice(0, 40),
+      angulo: readableWithin(value.angulo, MAX_HOOK_ANGLE_LENGTH, `El gancho extra ${index + 2}: el ángulo`),
     },
     cleanShots(value.tomas, `el gancho extra ${index + 2}`),
   );
@@ -414,7 +448,7 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
   return carryRecording(existing, {
     id,
     ...(reviewTerms.length ? { reviewTerms } : {}),
-    titulo: preClean(sent.titulo).slice(0, 80) || "Guion nuevo",
+    titulo: readableWithin(sent.titulo, MAX_SCRIPT_TITLE_LENGTH, "El título") || "Guion nuevo",
     ganchos: hooks,
     elegido: chosenHookIndex < 0 ? suggestedIndex : chosenHookIndex,
     partes: parts,
@@ -423,7 +457,7 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
     cierres_extra: extraClosings(sent.cierres_extra),
     ...(closingShots.length ? { cierre_tomas: closingShots } : {}),
     variantes: extraHooks(sent.variantes),
-    idea: cut(sent.idea, 4000),
+    idea: withinLimit(String(sent.idea ?? ""), MAX_IDEA_LENGTH, "La idea"),
     // saved again without it (another round of Claude with --id), it keeps the idea it came from
     idea_id: typeof sent.idea_id === "string" ? cut(sent.idea_id, 40).trim() : existing?.idea_id || "",
     // the same for the episode of a series it came from
@@ -437,7 +471,7 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
     recursos: resourcesOf(sent.recursos, existing?.recursos),
     estilo: {
       id: cut(style.id, 40),
-      nombre: preClean(style.nombre).slice(0, 40) || "Tu estilo",
+      nombre: readableWithin(style.nombre, MAX_STYLE_NAME_LENGTH, "El nombre del estilo") || "Tu estilo",
       segundos: Number(style.segundos) || null,
       cambio: Number(style.cambio) || null,
     },
@@ -473,7 +507,8 @@ export function editScript(previous: Script, edit: Record<string, unknown>): Scr
   if (typeof edit.cierre === "string") script.cierre = preClean(edit.cierre);
   if (Array.isArray(edit.cierres_extra)) script.cierres_extra = extraClosings(edit.cierres_extra);
   if (edit.estado === "por grabar" || edit.estado === "grabado") script.estado = edit.estado;
-  if (typeof edit.titulo === "string" && edit.titulo.trim()) script.titulo = preClean(edit.titulo).slice(0, 80);
+  if (typeof edit.titulo === "string" && edit.titulo.trim())
+    script.titulo = readableWithin(edit.titulo, MAX_SCRIPT_TITLE_LENGTH, "El título");
   script.editado = nextEdited(script.editado);
   // Positions from the kit are valid only for the original spoken sequence.
   if (previous.reviewTerms) {
@@ -502,7 +537,7 @@ export function newStyle(body: unknown, id: string, existing: Style | null): Sty
     }));
   return {
     id,
-    nombre: preClean(sent.nombre).slice(0, 40) || "Estilo nuevo",
+    nombre: readableWithin(sent.nombre, MAX_STYLE_NAME_LENGTH, "El nombre del estilo") || "Estilo nuevo",
     resumen: preClean(sent.resumen),
     estructura: structure,
     ritmo: preClean(sent.ritmo),

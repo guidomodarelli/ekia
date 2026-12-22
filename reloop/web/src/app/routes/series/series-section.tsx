@@ -6,16 +6,13 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Plus, Trash2 } from "lucide-react";
-import { IconButton } from "../../../ui/button.tsx";
+import { Button, IconButton } from "../../../ui/button.tsx";
 import { AutoGrowTextarea, TextInput } from "../../../ui/fields.tsx";
+import { Notice } from "../../../ui/notice.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import type { Episode, Series, SeriesChanges } from "../../api/queries/series.ts";
 import type { ScriptSummary } from "../../api/queries/scripts.ts";
-import {
-  MAX_EPISODE_TOPIC_LENGTH,
-  MAX_SERIES_DESCRIPTION_LENGTH,
-  MAX_SERIES_TITLE_LENGTH,
-} from "../../../server/storage/series-limits.ts";
+import { useLeaveGuard } from "../../lib/use-leave-guard.ts";
 import { EpisodeRow, type EpisodePatch } from "./episode-row.tsx";
 import { episodeScripts, moveEpisode, nextEpisodeDate } from "./series-model.ts";
 import { useSeriesEditor } from "./use-series-editor.ts";
@@ -83,6 +80,16 @@ export function SeriesSection({
     };
   }, []);
 
+  /** Whether the person asked to go to another page while this series' saves were still going. */
+  const leaving = useRef(false);
+  async function settledBeforeLeaving(): Promise<void> {
+    leaving.current = true;
+    await editor.settled();
+    leaving.current = false;
+  }
+  // every way out waits for the saves, and asks when Reloop did not take something
+  useLeaveGuard({ settled: settledBeforeLeaving, hasUnsavedWork: editor.hasUnsavedWork });
+
   /** Saves a text box that lost the focus when it changed; an empty title or topic goes back to what it was. */
   function leaveTitle(text: string): void {
     const kept = editor.committed().title;
@@ -104,10 +111,12 @@ export function SeriesSection({
     editor.type({ episodes: editor.shown.episodes.map((one) => (one.id === id ? { ...one, topic } : one)) });
   }
   function leaveTopic(id: string, text: string): void {
-    const kept = editor.committed().episodes.find((one) => one.id === id)?.topic ?? "";
+    const kept = editor.committed().episodes.find((one) => one.id === id)?.topic;
     const clean = text.trim();
-    if (!clean || clean === kept) typeTopic(id, kept);
-    else changeEpisode(id, { topic: clean });
+    if (kept !== undefined && (!clean || clean === kept)) typeTopic(id, kept);
+    else if (clean) changeEpisode(id, { topic: clean });
+    // a new episode that Reloop refused has nothing saved to go back to
+    else notify.error("Un episodio necesita un tema: escribilo o borrá el episodio.");
     editor.leftField();
   }
   function move(from: number, direction: -1 | 1): void {
@@ -129,7 +138,7 @@ export function SeriesSection({
   }
   /** Guiones reads the episode from Reloop: it goes once the saves of this series are done, and not after a refused one or when the person already left the page. */
   async function createScript(episodeId: string): Promise<void> {
-    if (!(await editor.settled()) || !mounted.current) return;
+    if (!(await editor.settled()) || leaving.current || !mounted.current) return;
     await navigate({ to: "/preproduction", search: { episode: episodeId } });
   }
   /** Deleting waits for this series' saves (leaving a field started one), and does not go on if one was refused. */
@@ -165,7 +174,6 @@ export function SeriesSection({
           aria-label="Título de la serie"
           value={title}
           disabled={!online}
-          maxLength={MAX_SERIES_TITLE_LENGTH}
           onChange={(event) => editor.type({ title: event.currentTarget.value })}
           onBlur={(event) => leaveTitle(event.currentTarget.value)}
           onKeyDown={(event) => {
@@ -187,13 +195,24 @@ export function SeriesSection({
         rows={1}
         aria-label="Descripción de la serie"
         placeholder="De qué va la serie (opcional)"
-        maxLength={MAX_SERIES_DESCRIPTION_LENGTH}
         value={description}
         disabled={!online}
         onChange={(event) => editor.type({ description: event.currentTarget.value })}
         onBlur={(event) => leaveDescription(event.currentTarget.value)}
         className="mt-1 min-h-9 w-full border-transparent bg-transparent px-2 py-1.5 text-[15px] leading-[1.55] text-muted-foreground shadow-none hover:border-input focus-visible:border-ring"
       />
+      {editor.unsaved ? (
+        <Notice
+          tone="warning"
+          title="Esto todavía no se guardó. Lo que escribiste sigue acá."
+          className="mt-3"
+          action={
+            <Button variant="outline" size="xs" onClick={() => editor.retry()}>
+              Guardar de nuevo
+            </Button>
+          }
+        />
+      ) : null}
       <p id={headingId} className="mt-1 px-2 text-xs text-muted-foreground">
         {countText(episodes, scripts)}
       </p>
@@ -219,7 +238,6 @@ export function SeriesSection({
         <TextInput
           aria-label="Tema del próximo episodio"
           placeholder="Tema del próximo episodio…"
-          maxLength={MAX_EPISODE_TOPIC_LENGTH}
           value={nextTopic}
           disabled={!online}
           onChange={(event) => setNextTopic(event.currentTarget.value)}

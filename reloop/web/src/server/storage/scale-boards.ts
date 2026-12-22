@@ -7,6 +7,7 @@
  */
 import type { Bindings } from "../env.ts";
 import { isPlainObject } from "../http.ts";
+import { oneLine, withinLimit } from "./document-text.ts";
 import { isVideoId } from "./video-meta.ts";
 
 /** A piece of a sheet: a take of a hook, a body line, an offer or a closing. */
@@ -95,26 +96,24 @@ export const projectSlug = (title: unknown) =>
     .replace(/-+$/, "") || "proyecto";
 
 /** A text without tags, on one line. */
-const plainText = (value: unknown, max: number) =>
-  String(value ?? "")
-    .replace(/<[^>]+>/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, max);
+const plainText = (value: unknown): string => oneLine(String(value ?? "").replace(/<[^>]+>/g, ""));
 
-/** The script coming from Guiones, cleaned, or null when it has nothing. */
+/** The script coming from Guiones, cleaned, or null when it has nothing. A 400 for a text over its limit. */
 export function cleanScaleScript(script: unknown): ScaleScript | null {
   if (!isPlainObject(script)) return null;
-  const lines = (Array.isArray(script.lineas) ? script.lineas : [])
-    .map((line) => plainText(line, 400))
-    .filter(Boolean)
-    .slice(0, 60);
-  const hooks = (Array.isArray(script.ganchos) ? script.ganchos : [])
-    .map((hook) => plainText(hook, 400))
-    .filter(Boolean)
-    .slice(0, 6);
+  const texts = (list: unknown, name: string) =>
+    (Array.isArray(list) ? list : []).map((text, index) =>
+      withinLimit(plainText(text), 400, `${name} ${index + 1} del guion`),
+    );
+  const lines = texts(script.lineas, "La línea").filter(Boolean).slice(0, 60);
+  const hooks = texts(script.ganchos, "El gancho").filter(Boolean).slice(0, 6);
   return lines.length || hooks.length
-    ? { id: plainText(script.id, 60), titulo: plainText(script.titulo, 120), lineas: lines, ganchos: hooks }
+    ? {
+        id: plainText(script.id).slice(0, 60),
+        titulo: withinLimit(plainText(script.titulo), 120, "El título del guion"),
+        lineas: lines,
+        ganchos: hooks,
+      }
     : null;
 }
 
@@ -126,16 +125,15 @@ export async function existingRawVideos(env: Bindings, candidates: unknown): Pro
   );
 }
 
-/** The Claude chat doing a job («Ir al chat»): a `claude://` or claude.ai link and its name. */
+/** The name given to a combination. A 400 when it is over its limit. */
+export const combinationName = (name: unknown): string =>
+  withinLimit(oneLine(String(name ?? "")), 120, "El nombre de la variante");
+
+/** The Claude chat doing a job («Ir al chat»): a `claude://` or claude.ai link and its name. A 400 for one over its limit. */
 export function cleanChatLink(chat: unknown): { link?: string; nombre?: string } | null {
   if (!isPlainObject(chat)) return null;
-  const link = String(chat.link || "")
-    .trim()
-    .slice(0, 300);
-  const name = String(chat.nombre || "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 80);
+  const link = withinLimit(String(chat.link || "").trim(), 300, "El link del chat");
+  const name = withinLimit(oneLine(String(chat.nombre || "")), 80, "El nombre del chat");
   if (/^(claude:\/\/|https:\/\/claude\.ai\/)[\w\-./:?=&%#]+$/.test(link))
     return { link, ...(name ? { nombre: name } : {}) };
   return name ? { nombre: name } : null;

@@ -19,9 +19,12 @@ import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import type { Episode, Series } from "../../web/src/app/api/queries/series.ts";
 import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
+import { editedSeries } from "../../web/src/server/storage/series.ts";
+import { ApiFailure } from "../../web/src/server/http.ts";
 import { notify } from "../../web/src/ui/toaster.tsx";
 import { closedReloopUrl, startFakeReloop, type FakeAnswer, type FakeReloop, type FakeRequest } from "./fake-reloop.ts";
 
+const TITLE = "Objeciones de los clientes";
 const OBJECTIONS_ID = "aaaaaaaaaaaa";
 const QUESTIONS_ID = "bbbbbbbbbbbb";
 const LONG_TOPIC =
@@ -89,7 +92,6 @@ function aGate(): { held: Promise<void>; release: () => void } {
   return { held, release: () => resolvers.forEach((resolve) => resolve()) };
 }
 
-const limit = (box: HTMLElement) => (box as HTMLTextAreaElement).maxLength;
 const questionsDeleteButton = () =>
   within(sectionOf("Preguntas frecuentes")).getByRole("button", { name: "Borrar la serie «Preguntas frecuentes»" });
 const secondDayBox = () => within(secondRow()).getByLabelText(/^Día del episodio/);
@@ -106,9 +108,23 @@ const topicOf = (row: HTMLElement) =>
   (within(row).getByRole("textbox", { name: /^Tema del episodio/ }) as HTMLTextAreaElement).value;
 const dateOf = (row: HTMLElement) => (within(row).getByLabelText(/^Día del episodio/) as HTMLInputElement).value;
 
+const boxNamed = (name: string) => within(sectionOf(TITLE)).getByRole<HTMLTextAreaElement>("textbox", { name });
+async function pasteInto(user: ReturnType<typeof userEvent.setup>, name: string, text: string): Promise<void> {
+  await user.clear(boxNamed(name));
+  await user.click(boxNamed(name));
+  await user.paste(text);
+}
+const refusalOnScreen = (reason: string) =>
+  screen.findByText((shown) => shown.startsWith(`No se pudo guardar: ${reason}`));
+async function expectNothingPending(): Promise<void> {
+  await waitFor(() => expect(screen.queryByText(/Esto todavía no se guardó/)).toBeNull());
+  await waitFor(() => expect(screen.queryByText(/No se pudo guardar/)).toBeNull());
+}
+
 describe("the series page", () => {
   let reloop: FakeReloop;
   const store = new Map<string, Series>();
+  const savedSeries = () => store.get(OBJECTIONS_ID)!;
   const trash = new Map<string, Series>();
   /** What the next PATCH waits for (a test holds a save open to answer it late). */
   let holdPatch: ((request: FakeRequest) => Promise<void> | undefined) | null = null;
@@ -156,6 +172,17 @@ describe("the series page", () => {
             status: 400,
             body: { error: "El episodio 1: «topic» es obligatorio (de qué trata el episodio, en una frase)" },
           };
+        try {
+          // Reloop's own check of the texts (the ids of these tests are not real ones: they are left out of it)
+          editedSeries(
+            existing,
+            { ...changes, episodes: changes.episodes?.map((one) => ({ ...one, id: undefined })) },
+            new Date().toISOString(),
+          );
+        } catch (caught) {
+          if (!(caught instanceof ApiFailure)) throw caught;
+          return { status: caught.status, body: caught.body };
+        }
         const saved: Series = {
           ...existing,
           ...(changes.title !== undefined ? { title: changes.title } : {}),
@@ -493,14 +520,17 @@ describe("the series page", () => {
 
       // while the save is going the person goes to the Library
       await act(async () => {
-        await router.navigate({ to: "/" });
+        void router.navigate({ to: "/" });
       });
+      // the page waits for the save before it goes: a refused one would still have its text on screen
+      expect(router.state.location.pathname).toBe("/series");
       release();
+      await waitFor(() => expect(router.state.location.pathname).not.toBe("/series"));
       await new Promise((wait) => setTimeout(wait, 300));
 
       expect(
         router.state.location.pathname,
-        "ERROR: «Crear guion» llevó a Guiones a una persona que ya se había ido a otra página. POR QUÉ: la arrastra a una pantalla que no pidió cuando termina un guardado. CÓMO: createScript en web/src/app/routes/series/series-section.tsx tiene que navegar solo si la sección sigue montada.",
+        "ERROR: «Crear guion» llevó a Guiones a una persona que ya se había ido a otra página. POR QUÉ: la arrastra a una pantalla que no pidió cuando termina un guardado. CÓMO: createScript en web/src/app/routes/series/series-section.tsx no navega si la persona ya pidió salir (leaving).",
       ).toBe("/");
     });
   });
@@ -815,19 +845,89 @@ describe("the series page", () => {
       expect((secondDayBox() as HTMLInputElement).value).toBe("2026-12-30");
     });
 
-    it("stops the typing at what Reloop keeps, so no text is cut without a warning", async () => {
-      mountAt("/series", reloop.baseUrl);
-      const section = await screen.findByRole("region", { name: "Objeciones de los clientes" });
-      expect(limit(within(section).getByRole("textbox", { name: "Título de la serie" }))).toBe(MAX_SERIES_TITLE_LENGTH);
-      expect(limit(within(section).getByRole("textbox", { name: "Descripción de la serie" }))).toBe(
-        MAX_SERIES_DESCRIPTION_LENGTH,
+    describe("a pasted text over its limit", () => {
+      it.each<[string, number, string, () => string]>([
+        ["Descripción de la serie", MAX_SERIES_DESCRIPTION_LENGTH, "La descripción", () => savedSeries().description],
+        [
+          "Tema del episodio 2",
+          MAX_EPISODE_TOPIC_LENGTH,
+          "El episodio 2: el tema",
+          () => savedSeries().episodes[1]!.topic,
+        ],
+      ])(
+        "«%s» keeps it whole and says why; shortened, it saves and the notices go",
+        async (name, max, where, stored) => {
+          const user = userEvent.setup();
+          mountAt("/series", reloop.baseUrl);
+          await screen.findByRole("region", { name: TITLE });
+          const before = stored();
+          const long = "x".repeat(max + 25);
+          await pasteInto(user, name, long);
+          await user.tab();
+
+          expect(
+            boxNamed(name).value,
+            `ERROR: «${name}» cortó lo pegado. POR QUÉ: la persona pierde texto sin enterarse. CÓMO: ninguna caja de web/src/app/routes/series lleva maxLength; el servidor lo rechaza y dice por qué.`,
+          ).toBe(long);
+          expect(await refusalOnScreen(`${where} tiene ${max + 25} caracteres y se admiten hasta ${max}`)).toBeTruthy();
+          expect(await screen.findByText(/Esto todavía no se guardó/)).toBeTruthy();
+          expect(boxNamed(name).value).toBe(long);
+          expect(stored()).toBe(before);
+
+          await pasteInto(user, name, "Más corto");
+          await user.tab();
+          await waitFor(() => expect(stored()).toBe("Más corto"));
+          await expectNothingPending();
+        },
       );
-      expect(limit(within(secondRow()).getByRole("textbox", { name: /^Tema del episodio/ }))).toBe(
-        MAX_EPISODE_TOPIC_LENGTH,
-      );
-      expect(limit(within(section).getByRole("textbox", { name: "Tema del próximo episodio" }))).toBe(
-        MAX_EPISODE_TOPIC_LENGTH,
-      );
+
+      it("the title too, and leaving the page asks first", async () => {
+        const user = userEvent.setup();
+        const router = mountAt("/series", reloop.baseUrl);
+        const box = within(await screen.findByRole("region", { name: TITLE })).getByRole<HTMLTextAreaElement>(
+          "textbox",
+          {
+            name: "Título de la serie",
+          },
+        );
+        const long = "x".repeat(MAX_SERIES_TITLE_LENGTH + 20);
+        await user.clear(box);
+        await user.click(box);
+        await user.paste(long);
+        // the click on a link leaves the box and the page at once: the save is still going
+        await act(async () => {
+          fireEvent.blur(box);
+          void router.navigate({ to: "/" });
+        });
+        expect(await refusalOnScreen("El título tiene 180 caracteres y se admiten hasta 160")).toBeTruthy();
+        await user.click(await screen.findByRole("button", { name: "Seguir editando" }));
+        expect(router.state.location.pathname).toBe("/series");
+        expect(box.value).toBe(long);
+      });
+
+      it("the next episode's goes to its row whole, and shortened there it saves", async () => {
+        const user = userEvent.setup();
+        mountAt("/series", reloop.baseUrl);
+        await screen.findByRole("region", { name: TITLE });
+        const long = "t".repeat(MAX_EPISODE_TOPIC_LENGTH + 25);
+        await pasteInto(user, "Tema del próximo episodio", long);
+        expect(boxNamed("Tema del próximo episodio").value).toBe(long);
+        await user.click(within(sectionOf(TITLE)).getByRole("button", { name: "Sumar el episodio" }));
+
+        expect(await refusalOnScreen("El episodio 4: el tema tiene 325 caracteres")).toBeTruthy();
+        expect(boxNamed("Tema del episodio 4").value).toBe(long);
+        expect(savedSeries().episodes).toHaveLength(3);
+
+        // nothing saved to go back to: emptied, it says what is missing and stays
+        await user.clear(boxNamed("Tema del episodio 4"));
+        await user.tab();
+        expect(await screen.findByText(/Un episodio necesita un tema/)).toBeTruthy();
+
+        await pasteInto(user, "Tema del episodio 4", "Más corto");
+        await user.tab();
+        await waitFor(() => expect(savedSeries().episodes[3]?.topic).toBe("Más corto"));
+        await waitFor(() => expect(screen.queryByText(/Esto todavía no se guardó/)).toBeNull());
+      });
     });
 
     it("deletes an episode with «Deshacer», and never the only one of a series", async () => {
@@ -1270,7 +1370,7 @@ describe("the series page", () => {
       ).toBeNull();
     });
 
-    it("gives one notice when a refused save drops several changes, and does not say the series changed if it did not", async () => {
+    it("keeps what was changed after a save that Reloop refused, and never says the series changed", async () => {
       mountAt("/series", reloop.baseUrl);
       await screen.findByRole("region", { name: "Objeciones de los clientes" });
       const { held, release } = aGate();
@@ -1285,7 +1385,7 @@ describe("the series page", () => {
       await waitFor(() =>
         expect(
           patchesOf(reloop),
-          "ERROR: el guardado que iba a rechazarse no salió. POR QUÉ: sin él no hay cambios en cola que descartar. CÓMO: revisá leaveTopic en web/src/app/routes/series/series-section.tsx.",
+          "ERROR: el guardado que iba a rechazarse no salió. POR QUÉ: sin él no hay cambios esperando. CÓMO: revisá leaveTopic en web/src/app/routes/series/series-section.tsx.",
         ).toHaveLength(1),
       );
       fireEvent.click(
@@ -1296,18 +1396,14 @@ describe("the series page", () => {
       );
       release();
 
-      await waitFor(() =>
-        expect(
-          screen.queryAllByText(/Lo que cambiaste después tampoco se guardó/).length,
-          "ERROR: no hay exactamente un aviso por rechazo cuando se descartan varios cambios. POR QUÉ: se apilan avisos iguales o la persona no se entera de que sus cambios no se guardaron. CÓMO: en web/src/app/lib/use-versioned-editor.ts avisá una vez por rechazo (una marca que se reinicia en cada rechazo) con un texto que valga para 409 y 400.",
-        ).toBe(1),
-      );
-      await new Promise((resolve) => setTimeout(resolve, 150));
-      expect(screen.queryAllByText(/Lo que cambiaste después tampoco se guardó/)).toHaveLength(1);
-      expect(
-        screen.queryByText(/cambió mientras tanto/),
-        "ERROR: el aviso dice que la serie cambió mientras tanto en un rechazo que no fue un 409. POR QUÉ: es falso. CÓMO: usá un texto que valga para cualquier rechazo (web/src/app/lib/use-versioned-editor.ts).",
-      ).toBeNull();
+      await screen.findByText(/No se pudo guardar: .*«topic» es obligatorio/);
+      await screen.findByText(/Esto todavía no se guardó/);
+      expect(episodeRows("Objeciones de los clientes").map(topicOf)).toEqual([
+        LONG_TOPIC,
+        "VALOR PROHIBIDO",
+        "«No tengo tiempo»",
+      ]);
+      expect(screen.queryByText(/la serie cambió/)).toBeNull();
     });
 
     it("when the current version cannot be fetched after a 409, the screen goes back to what is saved and says why", async () => {
@@ -1354,6 +1450,7 @@ describe("the series page", () => {
 
       expect(await screen.findByText(/No se pudo guardar: El episodio 1: «topic» es obligatorio/)).toBeTruthy();
       expect(store.get(OBJECTIONS_ID)!.episodes[0]!.topic).toBe("«Es caro»");
+      expect(topicOf(episodeRows("Objeciones de los clientes")[0]!)).toBe("VALOR PROHIBIDO");
       // the page itself is still there
       expect(screen.getByRole("region", { name: "Objeciones de los clientes" })).toBeTruthy();
     });

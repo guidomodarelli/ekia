@@ -4,6 +4,7 @@
  * page shows it as text; no marks), each field keeps what the script had when it is absent.
  */
 import { fail, isPlainObject } from "../http.ts";
+import { oneLine, shown, withinLimit } from "./document-text.ts";
 import {
   MAX_HOOK_NUMBER,
   MAX_RECORDING_ITEM_LENGTH,
@@ -32,36 +33,13 @@ export type RecordingPlanEdit = { [Field in keyof RecordingPlan]?: RecordingPlan
 /** A script with nothing in «Para grabar» (what one saved before it has). */
 export const EMPTY_RECORDING_PLAN: RecordingPlan = { gancho: null, porque: "", preparar: [], orden: [] };
 
-/** «Un   texto\n largo» → «Un texto largo», cut at `max`. */
-export const oneLineText = (text: string, max: number): string => text.replace(/\s+/g, " ").trim().slice(0, max);
-
-/**
- * A longer plain text: lines and blank lines stay, the spaces inside a line collapse.
- *
- * @param text what came.
- * @param max where it is cut.
- */
-export const paragraphText = (text: string, max: number): string =>
-  text
-    .replace(/\r\n?/g, "\n")
-    .split("\n")
-    .map((line) => line.replace(/[ \t]+/g, " ").trim())
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim()
-    .slice(0, max);
-
-/** A value as an error shows it: text as is, anything else as JSON, cut at 40. */
-const shown = (sent: unknown): string =>
-  (typeof sent === "string" ? sent : (JSON.stringify(sent) ?? String(sent))).slice(0, 40);
-
 /**
  * A text field: absent keeps `previous`, `null` empties it.
  *
  * @param sent what came.
  * @param field its name, for the error («para_grabar.porque»).
  * @param previous what the script had.
- * @param clean how the text is cleaned and cut.
+ * @param clean how the text is cleaned (it refuses one that is too long).
  * @throws a 400 when it is neither text nor `null`.
  */
 export function textField(sent: unknown, field: string, previous: string, clean: (text: string) => string): string {
@@ -71,13 +49,22 @@ export function textField(sent: unknown, field: string, previous: string, clean:
   return clean(sent);
 }
 
-/** The list of a field: absent keeps `previous`, `null` empties it. @throws a 400 for what is not a list of texts or has too many. */
-function listField(sent: unknown, field: string, previous: string[]): string[] {
+/**
+ * The list of a field: absent keeps `previous`, `null` empties it.
+ *
+ * @param itemName what one is called, for the error of a text that is too long («la cosa para preparar»).
+ * @throws a 400 for what is not a list of texts, has too many or has one that is too long.
+ */
+function listField(sent: unknown, field: string, itemName: string, previous: string[]): string[] {
   if (sent === undefined) return previous;
   if (sent === null) return [];
   if (!Array.isArray(sent) || sent.some((item) => typeof item !== "string"))
     fail(400, `«${field}» tiene que ser una lista de textos`);
-  const items = sent.map((item) => oneLineText(item, MAX_RECORDING_ITEM_LENGTH)).filter(Boolean);
+  const items = sent
+    .map((item, index) =>
+      withinLimit(oneLine(item), MAX_RECORDING_ITEM_LENGTH, `Para grabar, ${itemName} ${index + 1}`),
+    )
+    .filter(Boolean);
   if (items.length > MAX_RECORDING_LIST_ITEMS)
     fail(400, `«${field}» tiene ${items.length} cosas y van hasta ${MAX_RECORDING_LIST_ITEMS}: dejá las que importan`);
   return items;
@@ -110,9 +97,9 @@ export function recordingPlanOf(sent: unknown, previous: RecordingPlan | undefin
   return {
     gancho: hookField(sent.gancho, kept.gancho),
     porque: textField(sent.porque, "para_grabar.porque", kept.porque, (text) =>
-      oneLineText(text, MAX_RECORDING_REASON_LENGTH),
+      withinLimit(oneLine(text), MAX_RECORDING_REASON_LENGTH, "Para grabar, el porqué del gancho"),
     ),
-    preparar: listField(sent.preparar, "para_grabar.preparar", kept.preparar),
-    orden: listField(sent.orden, "para_grabar.orden", kept.orden),
+    preparar: listField(sent.preparar, "para_grabar.preparar", "la cosa para preparar", kept.preparar),
+    orden: listField(sent.orden, "para_grabar.orden", "el paso", kept.orden),
   };
 }

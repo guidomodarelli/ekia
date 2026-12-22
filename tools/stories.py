@@ -59,6 +59,7 @@ import argparse, json, os, re, sys, webbrowser
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import reloop
 from series import ID_PATTERN, is_missing, read_json, shown
+from text_limits import has_text, one_line, paragraphs, too_long
 
 STORIES_PATH = "/api/stories"
 # The limits and lists the server applies (reloop/web/src/server/storage/stories-limits.ts; a test compares them)
@@ -102,9 +103,6 @@ KINDS = {
 STATUSES = {"idea": "Idea", "ready": "Lista para publicar", "published": "Publicada", "discarded": "Descartada"}
 STICKERS = {"none": "Sin sticker", "poll": "Encuesta", "question": "Caja de preguntas",
             "reply": "Que respondan la historia", "link": "Enlace"}
-# What JavaScript takes for a space (`\s`, `trim`), which is what Reloop cleans; Python's own list is another
-SPACE_CHARACTERS = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
-SPACES = re.compile(f"[{SPACE_CHARACTERS}]+")
 SCRIPT_ID_PATTERN = re.compile(r"\d{8}-\d{6}(-\d+)?")
 FILE_ID_PATTERN = re.compile(r"[a-f0-9]{32}")
 NOT_AN_OBJECT = 'Mandá la historia como un objeto JSON: {"title": "…", "frames": [{"visual": "…", "text": "…"}]}.'
@@ -147,35 +145,6 @@ def kinds_help():
 
 def is_one_of(value, allowed):
     return isinstance(value, str) and value in allowed
-
-
-def one_line(text):
-    """The text as Reloop keeps it on one line: every run of spaces is one, none at the ends."""
-    return SPACES.sub(" ", text).strip(SPACE_CHARACTERS)
-
-
-def paragraphs(text):
-    """The text as Reloop keeps it with its lines: spaces collapse inside each one and there is one blank line at most."""
-    lines = re.sub(r"\r\n?", "\n", text).split("\n")
-    clean = "\n".join(re.sub(r"[ \t]+", " ", line).strip(SPACE_CHARACTERS) for line in lines)
-    return re.sub(r"\n{3,}", "\n\n", clean).strip(SPACE_CHARACTERS)
-
-
-def length_of(text):
-    """How long Reloop says a text is: UTF-16 units, so an emoji is two or more."""
-    return len(text.encode("utf-16-le", "surrogatepass")) // 2
-
-
-def too_long(clean, limit, field):
-    """The error of a clean text over its limit (the same words as the server's), or None. `field` names it, with its screen."""
-    length = length_of(clean)
-    if length <= limit:
-        return None
-    return f"{field} tiene {length} caracteres y se admiten hasta {limit}: acortá el texto"
-
-
-def has_text(value):
-    return isinstance(value, str) and bool(one_line(value))
 
 
 def check_sticker(sticker, where):

@@ -7,10 +7,9 @@
  *   never cross each other and the server's check (409) only fires for a change that is not the page's.
  * - A save that is refused because the document changed (409) drops the changes still waiting and shows what Reloop
  *   has, never what the page assumed.
- * - A save that fails for another reason depends on `onFailure`: `"revert"` shows what is saved (a value Reloop does not
- *   take cannot stay on screen); `"keep"` leaves what the person wrote where it is (Reloop did not answer, or answered an
- *   error: the text must not be lost), says it is not saved, and sends it again on `retry()` or when the person leaves the
- *   field again.
+ * - A save that fails for another reason (Reloop did not answer, or refused a text that is too long) leaves what the
+ *   person wrote where it is, so it is not lost, says it is not saved, and sends it again on `retry()` or when the person
+ *   leaves the field again.
  * - A newer version that arrives by itself (the list asked again) replaces what is on screen only when nothing of this
  *   document is being saved, no text of it is being typed and nothing waits to be saved; otherwise it waits.
  */
@@ -52,8 +51,6 @@ export interface VersionedEditorOptions<Doc extends VersionedDocument, Draft ext
   /** The document's section: a refresh waits while a text box in it is being typed in. */
   sectionRef: RefObject<HTMLElement | null>;
   words: EditorWords;
-  /** What happens to what is on screen when a save fails without being a 409 (see the file's comment). */
-  onFailure: "revert" | "keep";
 }
 
 /** Whether two drafts say the same, not whether they are the same object. */
@@ -85,11 +82,10 @@ export function useVersionedEditor<Doc extends VersionedDocument, Draft extends 
   onDocument,
   sectionRef,
   words,
-  onFailure,
 }: VersionedEditorOptions<Doc, Draft>) {
   const [shown, setShown] = useState<Draft>(() => draftOf(stored));
   const [settledSaves, setSettledSaves] = useState(0);
-  /** Whether what is on screen has a change that Reloop did not take (only with `onFailure: "keep"`). */
+  /** Whether what is on screen has a change that Reloop did not take. */
   const [unsaved, setUnsaved] = useState(false);
   /** Read right away by the handlers: what is on screen, what was last sent, and the save queue. */
   const state = useRef({
@@ -190,11 +186,10 @@ export function useVersionedEditor<Doc extends VersionedDocument, Draft extends 
   /** What follows a refused save. */
   async function handleRefusal(saveError: unknown, changes: Partial<Draft>): Promise<void> {
     const own = state.current;
-    const isConflict = saveError instanceof ApiError && saveError.status === 409;
-    if (isConflict || onFailure === "revert") {
+    if (saveError instanceof ApiError && saveError.status === 409) {
       own.epoch++;
       own.droppedNoticed = false;
-      await showWhatReloopHas(saveError);
+      await showWhatReloopHas();
       return;
     }
     // Reloop did not answer or refused the value: what the person wrote stays, and so does the way to send it again
@@ -208,37 +203,31 @@ export function useVersionedEditor<Doc extends VersionedDocument, Draft extends 
   }
 
   /**
-   * After a refused save: Reloop's own words, and the document as Reloop has it. On screen is always what is saved, never
+   * After a 409: the notice that the document changed, and the document as Reloop has it. On screen is always what is saved, never
    * what the person did meanwhile, and `epoch` moves again at the end: a change made while the current version was being
    * fetched is dropped, not sent over it with the new base.
    */
-  async function showWhatReloopHas(saveError: unknown): Promise<void> {
-    if (saveError instanceof ApiError && saveError.status === 409) {
-      notify.info(words.conflict, CONFLICT_NOTICE_MS);
-      try {
-        const current = await fetchCurrent(stored.id);
-        // a text that was being typed goes with the rest: the person is told
-        if (isTypingIn(sectionRef.current) && !sameContent(state.current.draft, state.current.committed))
-          notify.info(words.discardedText, CONFLICT_NOTICE_MS);
-        adopt(current);
-        onDocument(current);
-      } catch (fetchError) {
-        console.error(`${words.logName}:showWhatReloopHas no se pudo traer ${stored.id} después del 409`, fetchError);
-        notify.error(`No se pudo traer la versión de ahora: ${reasonForPerson(fetchError)}`);
-        adopt(state.current.saved);
-      }
-      state.current.epoch++;
-      return;
+  async function showWhatReloopHas(): Promise<void> {
+    notify.info(words.conflict, CONFLICT_NOTICE_MS);
+    try {
+      const current = await fetchCurrent(stored.id);
+      // a text that was being typed goes with the rest: the person is told
+      if (isTypingIn(sectionRef.current) && !sameContent(state.current.draft, state.current.committed))
+        notify.info(words.discardedText, CONFLICT_NOTICE_MS);
+      adopt(current);
+      onDocument(current);
+    } catch (fetchError) {
+      console.error(`${words.logName}:showWhatReloopHas no se pudo traer ${stored.id} después del 409`, fetchError);
+      notify.error(`No se pudo traer la versión de ahora: ${reasonForPerson(fetchError)}`);
+      adopt(state.current.saved);
     }
-    console.error(`${words.logName}:save no se pudo guardar ${stored.id}`, saveError);
-    notify.error(`No se pudo guardar: ${reasonForPerson(saveError)}`);
-    adopt(state.current.saved);
+    state.current.epoch++;
   }
 
   return {
     /** What is on screen. */
     shown,
-    /** Whether something on screen was not taken by Reloop (only with `onFailure: "keep"`): see `retry`. */
+    /** Whether something on screen was not taken by Reloop: see `retry`. */
     unsaved,
     /**
      * Waits for every save of this document that is going or waiting, and says whether all of them went through (a

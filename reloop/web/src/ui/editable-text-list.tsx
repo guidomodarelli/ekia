@@ -15,7 +15,7 @@ import { AutoGrowTextarea } from "./fields.tsx";
  * The list.
  *
  * @param props the rows (`items`), what each one is called for the screen reader (`itemLabel`), the text of the button
- *   that adds one, how many rows and letters fit, and what to do on a change and when it is worth saving.
+ *   that adds one, how many rows fit, and what to do on a change and when it is worth saving.
  * @returns the list.
  */
 export function TextListField({
@@ -26,7 +26,6 @@ export function TextListField({
   addLabel,
   placeholder,
   maxItems,
-  maxLength,
   numbered = false,
   disabled = false,
   className,
@@ -39,7 +38,6 @@ export function TextListField({
   addLabel: string;
   placeholder?: string;
   maxItems: number;
-  maxLength: number;
   numbered?: boolean;
   disabled?: boolean;
   className?: string;
@@ -75,7 +73,6 @@ export function TextListField({
               aria-label={itemLabel(index)}
               placeholder={placeholder}
               rows={1}
-              maxLength={maxLength}
               disabled={disabled}
               value={item}
               className={cn("min-h-9 py-1.5 leading-snug")}

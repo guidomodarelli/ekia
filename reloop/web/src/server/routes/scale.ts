@@ -4,6 +4,7 @@
  */
 import type { Context, TypedResponse } from "hono";
 import { Hono } from "hono";
+import { MAX_RAW_VIDEO_PATH_LENGTH, RAW_VIDEO_PATH_FIELD } from "../../comun/length-limits.ts";
 import type { Bindings, ReloopEnv } from "../env.ts";
 import {
   ApiFailure,
@@ -16,7 +17,8 @@ import {
   sendJsonStatus,
 } from "../http.ts";
 import { requireOwner } from "../middleware.ts";
-import { folderName, getFolders, putFolders, sameName } from "../storage/folders.ts";
+import { getFolders, projectFolderName, putFolders } from "../storage/folders.ts";
+import { oneLine, withinLimit } from "../storage/document-text.ts";
 import {
   SCALE_BOARDS,
   SCALE_QUEUES,
@@ -30,6 +32,7 @@ import {
 import {
   SCALE_GROUPS,
   cleanChatLink,
+  combinationName,
   cleanScaleScript,
   existingRawVideos,
   isBoardId,
@@ -87,14 +90,23 @@ export interface ProjectChangeSent {
   subido?: boolean;
 }
 
+/** A project's name as it is saved. A 400 when it is empty or over its limit. */
+function projectName(sent: unknown): string {
+  const name = withinLimit(oneLine(String(sent || "")), 80, "El nombre del proyecto");
+  return name || fail(400, "Poné un nombre para el proyecto");
+}
+
+/** Where the raw video is on the computer (`""`: not said). A 400 when it is over its limit: cut, it leads nowhere. */
+const rawVideoPath = (sent: unknown): string =>
+  withinLimit(String(sent || "").trim(), MAX_RAW_VIDEO_PATH_LENGTH, RAW_VIDEO_PATH_FIELD);
+
 async function createProject(c: Context<ReloopEnv>, sent: Record<string, unknown>) {
   const env = c.env;
   const user = c.get("user")!;
-  const name = String(sent.nombre || "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 80);
-  if (!name) fail(400, "Poné un nombre para el proyecto");
+  // its texts are checked before anything is created
+  const name = projectName(sent.nombre);
+  const filePath = rawVideoPath(sent.ruta);
+  const script = cleanScaleScript(sent.guion);
   const group = SCALE_GROUPS.includes(String(sent.grupo)) ? String(sent.grupo) : "tus";
   const folders = await getFolders(env);
   const now = new Date().toISOString();
@@ -109,9 +121,7 @@ async function createProject(c: Context<ReloopEnv>, sent: Record<string, unknown
     }
   } else {
     // a new folder with the project name (if there is already one with that name, «Nombre 2»)
-    let candidate = folderName(name);
-    for (let suffix = 2; sameName(folders, candidate, null); suffix++) candidate = folderName(`${name} ${suffix}`);
-    const folder = { id: newId().slice(0, 8), name: candidate, created: now };
+    const folder = { id: newId().slice(0, 8), name: projectFolderName(folders, name), created: now };
     folders.push(folder);
     await putFolders(env, folders);
     folderId = folder.id;
@@ -126,9 +136,6 @@ async function createProject(c: Context<ReloopEnv>, sent: Record<string, unknown
   }
   const id = `${projectSlug(name)}-${newId().slice(0, 4)}`;
   const rawVideos = await existingRawVideos(env, sent.crudos);
-  const filePath = String(sent.ruta || "")
-    .trim()
-    .slice(0, 300);
   const from = isProjectOrigin(sent.desde) ? sent.desde : sent.carpeta ? "carpeta" : "escala";
   const board: Board = {
     id,
@@ -162,7 +169,7 @@ async function createProject(c: Context<ReloopEnv>, sent: Record<string, unknown
       creado: now,
       crudos: rawVideos,
       ...(filePath ? { ruta: filePath } : {}),
-      guion: cleanScaleScript(sent.guion),
+      guion: script,
       desde: from,
     },
   };
@@ -180,14 +187,7 @@ async function updateProject(c: Context<ReloopEnv>, id: string, sent: Record<str
     const board = await stored.json<Board>().catch(() => null);
     if (!board) fail(500, "tablero");
     let notice: WatchNotice | null = null;
-    if ("nombre" in sent) {
-      const name = String(sent.nombre || "")
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, 80);
-      if (!name) fail(400, "Poné un nombre para el proyecto");
-      board.nombre = name;
-    }
+    if ("nombre" in sent) board.nombre = projectName(sent.nombre);
     if ("grupo" in sent) {
       if (!SCALE_GROUPS.includes(String(sent.grupo))) fail(400, "grupo");
       board.grupo = String(sent.grupo);
@@ -211,9 +211,7 @@ async function updateProject(c: Context<ReloopEnv>, id: string, sent: Record<str
     const request = board.pedido;
     if (request && rawVideos) request.crudos = [...new Set([...(request.crudos || []), ...rawVideos])].slice(0, 12);
     if (request && "ruta" in sent) {
-      const filePath = String(sent.ruta || "")
-        .trim()
-        .slice(0, 300);
+      const filePath = rawVideoPath(sent.ruta);
       if (filePath) request.ruta = filePath;
       else delete request.ruta;
     }
@@ -298,7 +296,14 @@ const styleInstructions = (style: VideoStyle | null) =>
 /** The result of checking a «a mano» variant. */
 type ManualCheck = { error: string } | { pasos: ManualStep[]; piezas: string[]; aMano: string[] };
 
-/** Checks each step of a «a mano» variant and stores what is imported with its text (the page shows it without reading the other board). */
+const MAX_STEP_TEXT_LENGTH = 400;
+
+/**
+ * Checks each step of a «a mano» variant and stores what is imported with its text (the page shows it without reading
+ * the other board).
+ *
+ * @throws a 400 when a note or a new scene's text is over its limit.
+ */
 async function validateManualSteps(
   env: Bindings,
   board: string,
@@ -310,13 +315,15 @@ async function validateManualSteps(
   const pieces: string[] = [];
   const reasons = new Set<string>();
   if (!sentSteps.length || sentSteps.length > 40) return { error: "Armá la variante con entre 1 y 40 piezas" };
-  for (const step of sentSteps) {
+  for (const [index, step] of sentSteps.entries()) {
     if (!isPlainObject(step)) return { error: "Hay una pieza que no se entiende" };
-    const note = squeeze(step.nota, 400);
+    const written = (text: unknown, what: string) =>
+      withinLimit(oneLine(String(text ?? "")), MAX_STEP_TEXT_LENGTH, `La parte ${index + 1}: ${what}`);
+    const note = written(step.nota, "la nota");
     if (note) reasons.add("notas");
     if (step.nuevo) {
       const duration = Math.round(Math.max(0, Math.min(10, Number(step.d) || 0)) * 10) / 10;
-      const text = squeeze(step.texto, 400);
+      const text = written(step.texto, "lo que pasa en la escena nueva");
       if (!text) return { error: "Hay una escena nueva sin pedido: escribí qué querés que pase" };
       steps.push({
         nuevo: true,
@@ -450,7 +457,7 @@ async function queueRender(c: Context<ReloopEnv>, board: string, sent: Record<st
   for (const item of items) {
     let pieces = Array.isArray(item.piezas) ? item.piezas.map((piece) => String(piece)).slice(0, 41) : [];
     const videoCode = item.codigo != null ? squeeze(item.codigo, 80) : "";
-    const givenName = squeeze(item.nombre, 120);
+    const givenName = combinationName(item.nombre);
     const skipItem = (reason: string) =>
       skipped.push({ codigo: videoCode || null, nombre: givenName || pieces.join(" + "), motivo: reason });
     if (videoCode && !(boardDocument.videos || []).some((video) => video.code === videoCode)) {

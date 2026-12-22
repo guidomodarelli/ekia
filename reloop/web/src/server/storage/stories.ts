@@ -14,7 +14,7 @@
  */
 import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
-import { listValue, nextUpdatedAt, oneLine, paragraphs, shown } from "./document-text.ts";
+import { listValue, nextUpdatedAt, oneLine, paragraphs, shown, withinLimit } from "./document-text.ts";
 import { PRE_SCRIPTS, isScriptId } from "./preproduction.ts";
 import {
   MAX_FEEDBACK_NOTE_LENGTH,
@@ -163,24 +163,6 @@ export function mediaIdsIn(body: unknown): string[] {
   );
 }
 
-/** For the shared cleaners, which cut at a limit: a story's text is never cut, {@link withinLimit} refuses it. */
-const UNCUT = Number.POSITIVE_INFINITY;
-
-/**
- * A clean text that fits. Its length is JavaScript's own (UTF-16 units, an emoji is two or more), the same that
- * `tools/stories.py` counts. The page's boxes have no limit of their own: they show this refusal and keep the text.
- *
- * @param clean the text, already cleaned.
- * @param max how much goes.
- * @param field how the error names it, with its screen («La pantalla 2: el texto»).
- * @throws a 400 that says the field, how long it is and how much goes.
- */
-function withinLimit(clean: string, max: number, field: string): string {
-  if (clean.length > max)
-    fail(400, `${field} tiene ${clean.length} caracteres y se admiten hasta ${max}: acortá el texto`);
-  return clean;
-}
-
 /** What a text field of a screen is: text, or nothing (absent and `null`). @throws a 400 for anything else. */
 function frameText(sent: unknown, where: string, field: string, clean: (text: string) => string): string {
   if (sent === undefined || sent === null) return "";
@@ -194,14 +176,14 @@ function cleanSticker(sent: unknown, where: string): Sticker {
   if (!isPlainObject(sent)) fail(400, `${where}: «sticker» tiene que ser un objeto con «type»`);
   const type = (listValue(sent.type, where, "sticker.type", STICKER_TYPES) || "none") as Sticker["type"];
   const prompt = frameText(sent.prompt, where, "sticker.prompt", (text) =>
-    withinLimit(oneLine(text, UNCUT), MAX_STICKER_PROMPT_LENGTH, `${where}: el texto del sticker`),
+    withinLimit(oneLine(text), MAX_STICKER_PROMPT_LENGTH, `${where}: el texto del sticker`),
   );
   const sentOptions = sent.options ?? [];
   if (!Array.isArray(sentOptions) || sentOptions.some((option) => typeof option !== "string"))
     fail(400, `${where}: «sticker.options» tiene que ser una lista de textos`);
   const options = (sentOptions as string[])
     .map((option, index) =>
-      withinLimit(oneLine(option, UNCUT), MAX_STICKER_OPTION_LENGTH, `${where}: la opción ${index + 1} del sticker`),
+      withinLimit(oneLine(option), MAX_STICKER_OPTION_LENGTH, `${where}: la opción ${index + 1} del sticker`),
     )
     .filter((option) => option);
   if (type === "none") {
@@ -300,10 +282,10 @@ function cleanFrames(sent: unknown, context: FrameContext): Frame[] {
       id = entry.id;
     }
     const visual = frameText(entry.visual, where, "visual", (typed) =>
-      withinLimit(oneLine(typed, UNCUT), MAX_FRAME_VISUAL_LENGTH, `${where}: lo que se ve`),
+      withinLimit(oneLine(typed), MAX_FRAME_VISUAL_LENGTH, `${where}: lo que se ve`),
     );
     const text = frameText(entry.text, where, "text", (typed) =>
-      withinLimit(paragraphs(typed, UNCUT, "text"), MAX_FRAME_TEXT_LENGTH, `${where}: el texto`),
+      withinLimit(paragraphs(typed, "text"), MAX_FRAME_TEXT_LENGTH, `${where}: el texto`),
     );
     const sticker = cleanSticker(entry.sticker, where);
     const media = cleanMedia(
@@ -321,14 +303,13 @@ function cleanFrames(sent: unknown, context: FrameContext): Frame[] {
 
 /** The title: required, one line. @throws a 400 when it is empty or too long. */
 function cleanTitle(sent: unknown): string {
-  const title = withinLimit(oneLine(sent, UNCUT), MAX_STORY_TITLE_LENGTH, "El título");
+  const title = withinLimit(oneLine(sent), MAX_STORY_TITLE_LENGTH, "El título");
   if (!title) fail(400, "«title» es obligatorio (el nombre de la historia, en pocas palabras)");
   return title;
 }
 
 /** Why it may work: optional, with its lines. @throws a 400 when it is not text or is too long. */
-const cleanWhy = (sent: unknown): string =>
-  withinLimit(paragraphs(sent, UNCUT, "why"), MAX_STORY_WHY_LENGTH, "El porqué");
+const cleanWhy = (sent: unknown): string => withinLimit(paragraphs(sent, "why"), MAX_STORY_WHY_LENGTH, "El porqué");
 
 /** The group: absent is none. @throws a 400 for a value that is not on the list. */
 const cleanPurpose = (sent: unknown): string => listValue(sent, "", "purpose", STORY_PURPOSES);
@@ -387,7 +368,7 @@ function editedFeedback(sent: unknown, kept: Feedback): Feedback {
   const note =
     sent.note === undefined
       ? kept.note
-      : withinLimit(paragraphs(sent.note, UNCUT, "feedback.note"), MAX_FEEDBACK_NOTE_LENGTH, "La nota");
+      : withinLimit(paragraphs(sent.note, "feedback.note"), MAX_FEEDBACK_NOTE_LENGTH, "La nota");
   return { replies, note };
 }
 

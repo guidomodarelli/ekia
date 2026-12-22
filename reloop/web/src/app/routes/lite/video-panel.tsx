@@ -114,21 +114,26 @@ export function VideoPanel({
     const video = all.find((one) => one.vid === vid);
     if (!video) return;
     if (action === "rename") {
-      const answer = await ui.ask({
+      await ui.ask({
         title: "Cambiar el nombre",
         fieldValue: video.title || "",
         options: [{ label: "Guardar" }],
+        // the sheet stays open with the name if Reloop refuses it
+        check: async (written) => {
+          const title = written.trim();
+          if (!title || title === video.title) return null;
+          try {
+            await rename.mutateAsync({ vid, title });
+          } catch (renameError) {
+            console.error(`lite:rename no se pudo cambiar el nombre del video ${vid}`, renameError);
+            return reasonForPerson(renameError);
+          }
+          setVideos((current) => current.map((one) => (one.vid === vid ? { ...one, title } : one)));
+          void queryClient.invalidateQueries({ queryKey: liteKeys.meta(vid) });
+          ui.toast("Nombre cambiado");
+          return null;
+        },
       });
-      const title = answer?.value?.trim();
-      if (!title || title === video.title) return;
-      try {
-        await rename.mutateAsync({ vid, title });
-        setVideos((current) => current.map((one) => (one.vid === vid ? { ...one, title } : one)));
-        void queryClient.invalidateQueries({ queryKey: liteKeys.meta(vid) });
-        ui.toast("Nombre cambiado");
-      } catch (renameError) {
-        ui.fail(reasonForPerson(renameError));
-      }
     } else if (action === "delete") {
       const answer = await ui.ask({
         title: `¿Eliminar «${video.title || "este video"}»?`,

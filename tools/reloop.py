@@ -76,6 +76,7 @@ import json, math, os, re, shutil, signal, subprocess, sys, tempfile, time, unic
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff, phone, reloop_build, backup
+from text_limits import checked, one_line, trim
 
 PORT = os.environ.get("RELOOP_PORT", "8795")
 BASE = os.environ.get("RELOOP_URL", "http://127.0.0.1:" + PORT)
@@ -432,7 +433,8 @@ def skills_cmd(rest):
         if len(rest) < 2:
             sys.exit('Uso: reloop.py skills add <carpeta-de-la-skill> "Nombre en Reloop"')
         requested = rest[1]
-        name = " ".join(rest[2:]).strip().strip("«»\"'")[:60]
+        name = " ".join(rest[2:]).strip().strip("«»\"'")
+        checked(name, 60, "El nombre de la skill")
         value = next((v for v in (requested, requested.lower(), _slug(requested)) if skill_md(v)), None)
         if not value:   # by name: «Estilo Kallaway» → estilo-kallaway, case-insensitive
             value = next((d for d in created_skills() if _slug(d) == _slug(requested)), None)
@@ -488,13 +490,30 @@ def _norm(t):
     return " ".join("".join(c for c in t if c.isalnum() or c == " ").split())
 
 
+def folder_name(name):
+    """A new folder's name as Reloop keeps it; one over its limit stops the command."""
+    return checked(one_line(name), 60, "El nombre de la carpeta")
+
+
+def reply_text(text):
+    return checked(text, 2000, "La respuesta")
+
+
+def pause_note(pause_id, note):
+    return checked(note, 1000, f"La nota de la pausa {pause_id}")
+
+
+def pause_author(pause_id, author):
+    return checked(trim(author), 60, f"El nombre de quien marca la pausa {pause_id}")
+
+
 def folder_id(name):
     """The id of the folder with that name (ignoring case and accents); creates it if it does not exist."""
     fs = request("GET", "/api/folders")
     for f in fs:
         if _norm(f["name"]) == _norm(name):
             return f["id"]
-    return request("POST", "/api/folders", {"name": name})["id"]
+    return request("POST", "/api/folders", {"name": folder_name(name)})["id"]
 
 
 def segments(words):
@@ -796,10 +815,11 @@ def pauses_cmd(options):
             if len(matches) != 1:
                 sys.exit(f"✗ El id «{options.pause_id}» {'no es de ninguna pausa' if not matches else 'es de varias pausas'} "
                          f"de este video. Las ves con: reloop.py pauses list {vid}")
-            sent = {"id": matches[0]["id"], "decision": options.decision, "author": options.author,
+            pause_id = matches[0]["id"]
+            sent = {"id": pause_id, "decision": options.decision, "author": pause_author(pause_id, options.author),
                     "needsReview": options.needs_review}
             if options.note:
-                sent["note"] = options.note
+                sent["note"] = pause_note(pause_id, options.note)
             try:
                 pauses.api(BASE, "POST", f"/api/pauses/{vid}/mark", sent)
             except pauses.ReloopAnswer as answer:
@@ -871,6 +891,8 @@ def restore_backup(copy_name, keys):
 
 def answer_comment(link, comment_id, text=None):
     """Replies in a comment's thread as «Claude» (with `text`) or marks it resolved (without it)."""
+    if text is not None:
+        reply_text(text)
     ensure_running()
     vid = re.search(r"([a-f0-9]{10})", link).group(1)
     if text is not None:

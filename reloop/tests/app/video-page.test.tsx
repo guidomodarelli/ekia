@@ -359,6 +359,9 @@ describe("comentar", () => {
   });
 });
 
+const refusal = (field: string, length: number, max: number) =>
+  `${field} tiene ${length} caracteres y se admiten hasta ${max}: acortá el texto`;
+
 describe("el panel «Para Claude» (solo el dueño)", () => {
   beforeEach(() => {
     localStorage.setItem("auth_token", "local");
@@ -513,6 +516,82 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
 
     expect((await waitForRequest(reloop, "PATCH", `/api/meta/${VID}`)).json).toEqual({ title: "Reel final" });
     expect(await screen.findByText("Título guardado")).toBeTruthy();
+  });
+
+  describe("un texto que se pasa del límite", () => {
+    it("el título queda como se escribió, con el motivo, y al acortarlo se guarda", async () => {
+      let title = "Reel de prueba";
+      reloop = await startVideoReloop(
+        {},
+        {
+          [`PATCH /api/meta/${VID}`]: (request: FakeRequest) => {
+            const sent = (request.json as { title: string }).title;
+            if (sent.length > 200) return { status: 400, body: { error: refusal("El título", sent.length, 200) } };
+            title = sent;
+            return { status: 200, body: { vid: VID, title, type: "video/mp4", fps: 25, comments: [] } };
+          },
+        },
+      );
+      mountVideo(reloop);
+      const heading = await screen.findByRole("heading", { level: 1, name: "Reel de prueba" });
+
+      heading.textContent = "t".repeat(230);
+      fireEvent.blur(heading);
+      expect(await screen.findByText(/El título tiene 230 caracteres/)).toBeTruthy();
+      expect(
+        heading.textContent,
+        "ERROR: el título rechazado se perdió. POR QUÉ: hay que escribirlo de nuevo. CÓMO: EditableTitle deja lo escrito.",
+      ).toHaveLength(230);
+
+      heading.textContent = "t".repeat(190);
+      fireEvent.blur(heading);
+      await vi.waitFor(() => expect(title).toHaveLength(190));
+    });
+
+    it("el comentario y la respuesta quedan en su caja, con el motivo", async () => {
+      reloop = await startVideoReloop(
+        { comments: [comment({ id: "c1", name: "Ana", t: 1, text: "Cortalo" })] },
+        {
+          [`POST /api/comment/${VID}`]: { status: 400, body: { error: refusal("El comentario", 4100, 4000) } },
+          [`POST /api/reply/${VID}`]: { status: 400, body: { error: refusal("La respuesta", 2100, 2000) } },
+        },
+      );
+      localStorage.setItem("reviewer_name", "Guido");
+      mountVideo(reloop);
+      const row = await firstCommentRow();
+      const box = screen.getByRole("textbox", { name: "Comentario" }) as HTMLTextAreaElement;
+      const name = screen.queryByPlaceholderText("Tu nombre");
+      if (name) typeInto(name, "Guido");
+      typeInto(box, "c".repeat(4100));
+      fireEvent.click(screen.getByRole("button", { name: /Comentar en/ }));
+      expect(await screen.findByText(/El comentario tiene 4100 caracteres/)).toBeTruthy();
+      expect(box.value).toHaveLength(4100);
+
+      fireEvent.click(within(row).getByRole("button", { name: "Responder" }));
+      const reply = (await within(row).findByPlaceholderText("Tu respuesta…")) as HTMLInputElement;
+      typeInto(reply, "r".repeat(2100));
+      fireEvent.click(within(row).getByRole("button", { name: "Enviar" }));
+      expect(await screen.findByText(/La respuesta tiene 2100 caracteres/)).toBeTruthy();
+      expect(reply.value).toHaveLength(2100);
+    });
+
+    it("el texto sobre el video se vuelve a pedir, entero, hasta que entra", async () => {
+      const asked: unknown[][] = [];
+      const answers = ["m".repeat(230), "Corto"];
+      vi.stubGlobal("prompt", (...question: unknown[]) => {
+        asked.push(question);
+        return answers.shift() ?? null;
+      });
+      reloop = await startVideoReloop();
+      mountVideo(reloop);
+      fireEvent.click(await screen.findByRole("button", { name: /Texto/ }));
+      fireEvent.pointerDown(document.querySelector("svg.touch-none")!, { clientX: 5, clientY: 5 });
+      expect(asked).toEqual([
+        ["Texto:"],
+        [`${refusal("El texto escrito sobre la imagen", 230, 200)}.`, "m".repeat(230)],
+      ]);
+      vi.unstubAllGlobals();
+    });
   });
 
   it("Anterior y Siguiente recorren la lista que se abrió desde la biblioteca", async () => {

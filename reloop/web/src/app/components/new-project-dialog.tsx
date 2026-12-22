@@ -17,6 +17,7 @@ import { createUploadJob, uploadRecording } from "../lib/video-upload.ts";
 import { fileSizeText } from "../lib/file-size.ts";
 import { RAW_VIDEO_ACCEPT, isVideoFile, probeVideo, videoTypeOf } from "../lib/raw-videos.ts";
 import { PROJECT_GROUPS, type ProjectGroupId } from "../routes/scale/scale-model.ts";
+import { MAX_RAW_VIDEO_PATH_LENGTH, RAW_VIDEO_PATH_FIELD, tooLong } from "../../comun/length-limits.ts";
 import { reasonForPerson } from "./api-error-notice.tsx";
 import { Button, IconButton } from "../../ui/button.tsx";
 import { Dialog } from "../../ui/dialog.tsx";
@@ -57,10 +58,6 @@ export interface ProjectLoaded {
   vids: string[];
 }
 
-/** The longest name the server keeps. */
-const NAME_MAX_LENGTH = 80;
-/** The longest path the server keeps. */
-const PATH_MAX_LENGTH = 300;
 /** How many lines of the script the dialog shows. */
 const SCRIPT_PREVIEW_LINES = 3;
 
@@ -220,8 +217,11 @@ export function NewProjectDialog({
 
   const submit = async () => {
     if (!ready || busy) return;
-    setProblem("");
-    const sentPath = trimmedPath.slice(0, PATH_MAX_LENGTH);
+    const sentPath = trimmedPath;
+    // said here: Reloop gets the path after the videos went up
+    const pathProblem = tooLong(sentPath, MAX_RAW_VIDEO_PATH_LENGTH, RAW_VIDEO_PATH_FIELD);
+    setProblem(pathProblem ?? "");
+    if (pathProblem) return;
     const pending = files;
     let projectId = options.projectId ?? "";
     try {
@@ -341,7 +341,6 @@ export function NewProjectDialog({
               <TextInput
                 ref={nameRef}
                 value={name}
-                maxLength={NAME_MAX_LENGTH}
                 placeholder="Ej: Anuncios del viernes"
                 autoComplete="off"
                 data-lpignore="true"

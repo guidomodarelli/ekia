@@ -31,9 +31,6 @@ export interface ScriptDecisionValues {
 export type ScriptDecisionEdit = Partial<ScriptDecisionValues>;
 
 const NOT_CHOSEN = { value: "", label: "Sin elegir" } as const;
-/** The keyword and what is sent are saved as they are typed up to these lengths (the server cuts at the same ones). */
-const KEYWORD_MAX_LENGTH = 30;
-const WHAT_IS_SENT_MAX_LENGTH = 200;
 
 /** Whether that request type carries a keyword and what is sent for it. */
 const carriesKeyword = (type: string): boolean => REQUESTS_WITH_KEYWORD.some((one) => one === type);
@@ -103,7 +100,6 @@ export function ScriptDecisions({
           <TextInput
             aria-label="Palabra clave"
             placeholder="Palabra clave"
-            maxLength={KEYWORD_MAX_LENGTH}
             value={keyword}
             disabled={!online}
             onChange={(event) => setKeyword(event.currentTarget.value)}
@@ -112,7 +108,6 @@ export function ScriptDecisions({
           <TextInput
             aria-label="Qué reciben"
             placeholder="Qué reciben (lo real que mandás)"
-            maxLength={WHAT_IS_SENT_MAX_LENGTH}
             value={whatIsSent}
             disabled={!online}
             onChange={(event) => setWhatIsSent(event.currentTarget.value)}

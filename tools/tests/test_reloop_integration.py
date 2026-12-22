@@ -1211,6 +1211,31 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual(short.returncode, 0, short.stdout + short.stderr)
         self.assertIn("5 a 7", short.stdout)
 
+    def test_a_long_text_is_refused_with_the_same_words_by_each_tool_and_by_reloop(self):
+        """A series saved with `series.py` and a reply sent with `reloop.py`: what is over its limit stops in the tool, the
+        server says the same, and nothing is saved."""
+        series = {"title": "Serie con un tema largo", "episodes": [{"topic": "Uno"}, {"topic": "t" * 301}]}
+        path = os.path.join(self.workspace, "serie-larga.json")
+        with open(path, "w", encoding="utf-8") as file:
+            json.dump(series, file, ensure_ascii=False)
+        vid = self.new_video("Con una respuesta larga")
+        _, meta = self.server.request("POST", f"/api/comment/{vid}", {"name": "Ana", "text": "Subí la música", "t": 1})
+        cid = meta["comments"][0]["id"]
+        reply = {"cid": cid, "name": "Claude", "text": "r" * 2001}
+        for field, refused, (status, answer) in (
+                ("El episodio 2: el tema tiene 301 caracteres y se admiten hasta 300", run_series(self, "save", path),
+                 self.server.request("POST", "/api/series", series)),
+                ("La respuesta tiene 2001 caracteres y se admiten hasta 2000",
+                 run_reloop(self, "reply", vid, cid, reply["text"]),
+                 self.server.request("POST", f"/api/reply/{vid}", reply))):
+            with self.subTest(field=field):
+                self.assertNotEqual(refused.returncode, 0, refused.stdout)
+                self.assertIn(field, refused.stdout + refused.stderr)
+                self.assertEqual(status, 400, f"ERROR: Reloop no rechazó el texto largo. CÓMO: withinLimit en web/src/server/. {answer}")
+                self.assertIn(field, answer["error"])
+        _, listed = self.server.request("GET", "/api/series")
+        self.assertNotIn(series["title"], [one["title"] for one in listed["series"]])
+
     def test_what_a_script_is_for_its_format_and_its_request_go_from_the_tool_to_the_page(self):
         """Intention, format and request (07/12/2026): Claude saves the three with `preproduction.py save`, the server
         keeps them (the scripts list too, which is what the page reads), saving again with --id without them keeps them,

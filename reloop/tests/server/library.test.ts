@@ -66,6 +66,15 @@ describe("folders", () => {
     expect(meta.folder).toBeNull();
   });
 
+  it("refuses a name over its limit instead of cutting it, when creating and when renaming", async () => {
+    const refusal = [
+      400,
+      { error: "El nombre de la carpeta tiene 61 caracteres y se admiten hasta 60: acortá el texto" },
+    ];
+    expect(await reloop.json("POST", "/api/folders", { json: { name: `  ${"c".repeat(61)} ` } })).toEqual(refusal);
+    expect(await reloop.json("PATCH", "/api/folders/reels", { json: { name: "c".repeat(61) } })).toEqual(refusal);
+  });
+
   it("starts with the seed folders", async () => {
     const [status, folders] = await reloop.json<{ id: string }[]>("GET", "/api/folders");
     expect(status).toBe(200);

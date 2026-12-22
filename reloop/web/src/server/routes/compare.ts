@@ -14,6 +14,7 @@ import { fail, isPlainObject, jsonBody, objectOrEmpty, sendJson } from "../http.
 import { requireOwner } from "../middleware.ts";
 import { comparisonBrief } from "../storage/comparison-brief.ts";
 import { checkMedia, MEDIA_CHANGED, readComparison, saveSelection } from "../storage/comparisons.ts";
+import { withinLimit } from "../storage/document-text.ts";
 import { readRevision, readPair, missingEdit } from "../storage/comparison-data.ts";
 
 const pairPath = "/api/compare/:baseId/:alternativeId";
@@ -33,9 +34,9 @@ function readSelection(input: Record<string, unknown>, duration: number) {
     )
   )
     fail(400, "Indicá qué querés conservar de cada edición.");
-  if (typeof reason !== "string" || !reason.trim() || reason.trim().length > REASON_LIMIT)
-    fail(400, `Contá el motivo en hasta ${REASON_LIMIT} caracteres.`);
-  return { revision, selection: { start, end, choices, reason: reason.trim() } };
+  if (typeof reason !== "string" || !reason.trim()) fail(400, "Contá el motivo de la decisión.");
+  const saidReason = withinLimit(reason.trim(), REASON_LIMIT, "El motivo");
+  return { revision, selection: { start, end, choices, reason: saidReason } };
 }
 
 export const comparisonRoutes = new Hono<ReloopEnv>()

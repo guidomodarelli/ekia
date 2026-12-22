@@ -35,17 +35,20 @@ export function useRecordingPlan(
   const latest = useRef({
     plan: initial,
     saved: JSON.stringify(initial),
+    /** The last save failed: going back to what is saved is sent too, so its notice goes. */
+    failed: false,
     timer: undefined as ReturnType<typeof setTimeout> | undefined,
   });
 
   function flush(): void {
     clearTimeout(latest.current.timer);
     const key = JSON.stringify(latest.current.plan);
-    if (key === latest.current.saved) return;
+    if (key === latest.current.saved && !latest.current.failed) return;
     const before = latest.current.saved;
     latest.current.saved = key;
     // a save that fails leaves the plan unsaved: leaving the field again (or the next change) sends it again
     void save({ para_grabar: latest.current.plan }, (saved) => {
+      latest.current.failed = !saved;
       if (!saved && latest.current.saved === key) latest.current.saved = before;
     });
   }

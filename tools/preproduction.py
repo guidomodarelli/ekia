@@ -47,6 +47,8 @@ guion.json (lo escribe Claude). Desde la v2.5 es el guion simple de la página G
   "cierres_extra": ["otra opción del mismo pedido para elegir en la página", "…"]   (opcional, hasta 2)
 }
 Los textos llevan solo <em> para la palabra clave.
+Ningún texto se corta: uno que pasa su límite frena el guardado y dice cuál es, cuánto tiene y cuánto se admite (hasta 80
+caracteres el título, 4000 la idea, 30 «palabra» y 200 «que»; el ángulo de un gancho extra, hasta 40).
 Escribí cada apertura completa en un solo «gancho» o elemento de «ganchos_extra». Las tres pueden tener
 distinta duración. Cada versión suma una apertura, el mismo desarrollo y el cierre elegido.
 Si omitís «segundos», un guion nuevo queda con duración libre y al reemplazarlo con --id se conserva
@@ -106,8 +108,8 @@ Cada toma (hasta 6 por línea; los campos que faltan los completa el visor, no s
    "postura": "de_pie | sentado | caminando",
    "gesto": "ninguno | levanta_mano | senala | mano_al_lente | muestra_objeto | escribe | cuenta_con_dedos",
    "transicion": "corte | mano_al_lente | barrido | ninguna",
-   "lugar": "texto corto (sillón, escritorio, otra pared)",
-   "accion": "texto corto de lo que hace (tira el expediente sobre la mesa)"}
+   "lugar": "hasta 60 caracteres (sillón, escritorio, otra pared)",
+   "accion": "hasta 200 caracteres: lo que hace (tira el expediente sobre la mesa)"}
   acercamiento y alejamiento son zoom en la edición (el celu no se mueve); camina_hacia_camara: la persona entra
   caminando y el celu queda quieto; sigue: el celu acompaña a la persona; barrido: un giro brusco del celu (sirve de
   pase); en_mano: el celu en la mano, con un poco de movimiento; orbita: el celu gira alrededor de la persona;
@@ -121,10 +123,10 @@ abre desde el guion, y la persona los corrige ahí. Lo que no mandás queda como
   "para_grabar": {
     "gancho": 1,             el gancho que recomendás, con el número con que la página los muestra: 1 es el gancho
                              del guion (G1) y 2 y 3 son los «ganchos_extra» en orden (G2, G3); null si ninguno
-    "porque": "por qué ese gancho, en una o dos frases",
+    "porque": "por qué ese gancho, en una o dos frases (hasta 400 caracteres)",
     "preparar": ["ropa, objetos, hojas impresas, luz… una cosa por ítem"],    pocas y simples, que ya tenga a mano:
                              con más de 5 el guardado avisa (entran hasta 12). Si hacen falta más, simplificá las tomas
-    "orden": ["en qué orden grabar para cambiarte y mover la cámara lo menos posible (hasta 12)"]
+    "orden": ["en qué orden grabar para cambiarte y mover la cámara lo menos posible (hasta 12)"]     cada cosa y cada paso, hasta 200 caracteres
   }
   "recursos": {              solo si el video promete mandar algo (pedido.tipo «comenta»)
     "archivos": [            hasta 6, imágenes (PNG, JPG, WEBP, GIF) o PDF, de hasta 10 MB cada uno
@@ -161,6 +163,7 @@ import argparse, hashlib, json, os, re, statistics, subprocess, sys, tempfile, t
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff, reloop
+from text_limits import has_text, one_line, paragraphs, too_long, visible_text
 from pathlib import Path
 from console_ui import ACCENT, BOLD, Console
 from director.profile_data import identifier, local_path, read_record
@@ -221,6 +224,15 @@ RESOURCE_FILE_TYPES = {"image/png": ("png",), "image/jpeg": ("jpg", "jpeg"), "im
                        "application/pdf": ("pdf",)}
 NOT_SHAREABLE = "tiene que ser una imagen (PNG, JPG, WEBP o GIF) o un PDF"
 FILE_ID_PATTERN = re.compile(r"[a-f0-9]{32}")
+# How long the texts of a script may be, as the person reads them (preproduction.ts and shots.ts; a test compares them)
+MAX_TITLE_LENGTH = 80
+MAX_IDEA_LENGTH = 4000
+MAX_KEYWORD_LENGTH = 30
+MAX_WHAT_IS_SENT_LENGTH = 200
+MAX_ANGLE_LENGTH = 40
+MAX_STYLE_NAME_LENGTH = 40
+SHOT_TEXT_LIMITS = {"lugar": 60, "accion": 200}
+SHOT_TEXT_NAMES = {"lugar": "el lugar", "accion": "la acción"}
 MAX_SHOTS = 6   # shots of one line (a hook usually has 2 to 4)
 # The 3 hooks of a script go to Trial Reels to learn which opening hooks more, so each one starts differently (30/11/2026).
 # Earlier scripts are not compared: an opening that worked may be used again. These words do not open a hook on their
@@ -450,6 +462,12 @@ def of_place(where):
     return "del " + where[3:] if where.startswith("el ") else "de " + where
 
 
+def length_errors(clean, limit, field):
+    """The error of a text over its limit as a list, empty when it fits."""
+    error = too_long(clean, limit, field)
+    return [error] if error else []
+
+
 def shot_errors(shots, where):
     """What is wrong with the shots of one line (`where`: «la línea 3», «el gancho»…): a value off its list, a field
     that does not exist, a shot that is not an object or too many of them. A missing field is fine (the viewer shows a
@@ -477,6 +495,9 @@ def shot_errors(shots, where):
                               f"{', '.join(SHOT_VALUES[field])}")
             elif field in SHOT_TEXTS and not isinstance(value, str):
                 errors.append(f"{at}: «{field}» tiene que ser un texto")
+            elif field in SHOT_TEXT_LIMITS:
+                errors += length_errors(visible_text(value), SHOT_TEXT_LIMITS[field],
+                                        f"{at[0].upper()}{at[1:]}: {SHOT_TEXT_NAMES[field]}")
     return errors
 
 
@@ -597,7 +618,7 @@ def shown_value(value):
 
 def recording_plan_errors(g):
     """What the server would refuse in «para_grabar» (the same words): not an object, a hook that is not 1, 2 or 3, a text
-    that is not text, a list that is not a list of texts or has too many things."""
+    that is not text or is too long, a list that is not a list of texts or has too many things."""
     if "para_grabar" not in g or g["para_grabar"] is None:
         return []
     plan = g["para_grabar"]
@@ -611,14 +632,18 @@ def recording_plan_errors(g):
                       "página muestra los ganchos: G1, G2, G3)")
     if plan.get("porque") is not None and not isinstance(plan["porque"], str):
         errors.append("«para_grabar.porque» tiene que ser un texto")
-    for field in ("preparar", "orden"):
+    elif plan.get("porque"):
+        errors += length_errors(one_line(plan["porque"]), MAX_RECORDING_REASON_LENGTH, "Para grabar, el porqué del gancho")
+    for field, name in (("preparar", "la cosa para preparar"), ("orden", "el paso")):
         items = plan.get(field)
         if items is None:
             continue
         if not isinstance(items, list) or any(not isinstance(item, str) for item in items):
             errors.append(f"«para_grabar.{field}» tiene que ser una lista de textos")
             continue
-        count = len([item for item in items if item.strip()])
+        for number, item in enumerate(items, 1):
+            errors += length_errors(one_line(item), MAX_RECORDING_ITEM_LENGTH, f"Para grabar, {name} {number}")
+        count = len([item for item in items if has_text(item)])
         if count > MAX_RECORDING_LIST_ITEMS:
             errors.append(f"«para_grabar.{field}» tiene {count} cosas y van hasta {MAX_RECORDING_LIST_ITEMS}: dejá las que importan")
     return errors
@@ -632,9 +657,12 @@ def resources_errors(g):
     if not isinstance(resources, dict):
         return ["«recursos» tiene que ser un objeto con archivos, mensaje y pregunta"]
     errors = []
-    for field in ("mensaje", "pregunta"):
+    for field, limit, name in (("mensaje", MAX_SHARE_MESSAGE_LENGTH, "El mensaje para mandar con los archivos"),
+                               ("pregunta", MAX_FOLLOW_UP_QUESTION_LENGTH, "La pregunta que sigue")):
         if resources.get(field) is not None and not isinstance(resources[field], str):
             errors.append(f"«recursos.{field}» tiene que ser un texto")
+        elif resources.get(field):
+            errors += length_errors(paragraphs(resources[field]), limit, name)
     if resources.get("archivos") is not None and not isinstance(resources["archivos"], list):
         errors.append("«recursos.archivos» tiene que ser una lista de archivos")
     return errors
@@ -770,6 +798,21 @@ def script_audience(document):
     return settings.get("audience", {})
 
 
+def script_text_errors(g):
+    """The texts of the script that are over their limit (the server refuses them with the same words)."""
+    request = g.get("pedido") if isinstance(g.get("pedido"), dict) else {}
+    style = g.get("estilo") if isinstance(g.get("estilo"), dict) else {}
+    texts = [(visible_text, g.get("titulo"), MAX_TITLE_LENGTH, "El título")]
+    texts += [(visible_text, variant.get("angulo"), MAX_ANGLE_LENGTH, f"El gancho extra {number}: el ángulo")
+              for number, variant in enumerate(g.get("variantes") or [], 2) if isinstance(variant, dict)]
+    texts += [(str, g.get("idea"), MAX_IDEA_LENGTH, "La idea"),
+              (str, request.get("palabra"), MAX_KEYWORD_LENGTH, "La palabra clave"),
+              (str, request.get("que"), MAX_WHAT_IS_SENT_LENGTH, "Lo que reciben"),
+              (visible_text, style.get("nombre"), MAX_STYLE_NAME_LENGTH, "El nombre del estilo")]
+    return [error for clean, text, limit, field in texts if isinstance(text, str)
+            for error in length_errors(clean(text), limit, field)]
+
+
 def local_script_checks(g):
     """Validate the script and private audience before contacting Reloop for the speaker's pace."""
     errors, warnings = [], []
@@ -789,6 +832,7 @@ def local_script_checks(g):
         errors.append("faltan las partes del guion")
     variants = [x for x in g.get("variantes") or [] if isinstance(x, dict)]
     errors.extend(script_shot_errors(hooks, variants, parts, g.get("cierre_tomas")))
+    errors.extend(script_text_errors(g))
     errors.extend(recording_plan_errors(g))
     errors.extend(resources_errors(g))
     intent_errors, intent_warnings = intent_checks(g)
@@ -1148,6 +1192,9 @@ def add_hook(gid, says, card, angle):
     if len(variants) + 1 >= MAX_HOOK_NUMBER:
         sys.exit(f"El guion ya tiene {MAX_HOOK_NUMBER} ganchos. Elegí cuáles querés conservar antes de sumar otro.")
     variants.append({"dice": says, "placa": card, "angulo": angle})
+    angle_error = too_long(visible_text(angle), MAX_ANGLE_LENGTH, f"El gancho extra {len(variants) + 1}: el ángulo")
+    if angle_error:
+        sys.exit(f"✗ No lo guardé: {angle_error}.")
     pace, source = saved_pace()
     saved = post_script_edit(gid, script, {"variantes": variants}, "hook")
     title = re.sub("<[^>]+>", "", saved["titulo"])
@@ -1209,7 +1256,8 @@ def save_style(eid, path):
             e[k] = measured_style[k]
     if not e.get("nombre") or not e.get("estructura"):
         sys.exit("Al estilo le falta «nombre» o «estructura».")
-    style_errors = [x for x in (choice_error("forma", e.get("forma"), SHAPES), choice_error("pedido", e.get("pedido"), REQUEST_TYPES)) if x]
+    style_errors = [x for x in (choice_error("forma", e.get("forma"), SHAPES), choice_error("pedido", e.get("pedido"), REQUEST_TYPES),
+                                 too_long(visible_text(str(e["nombre"])), MAX_STYLE_NAME_LENGTH, "El nombre del estilo")) if x]
     if style_errors:
         sys.exit("✗ No lo guardé: " + "; ".join(style_errors) + ".")
     reloop.ensure_running()

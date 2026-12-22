@@ -61,6 +61,5 @@ export function useStoryEditor({ story, send, fetchCurrent, onStory, sectionRef 
     onDocument: onStory,
     sectionRef,
     words: STORY_WORDS,
-    onFailure: "keep",
   });
 }

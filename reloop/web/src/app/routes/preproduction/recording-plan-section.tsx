@@ -10,11 +10,7 @@ import { Pencil } from "lucide-react";
 import { Button } from "../../../ui/button.tsx";
 import { AutoGrowTextarea, Label, SelectField } from "../../../ui/fields.tsx";
 import { TextListField } from "../../../ui/editable-text-list.tsx";
-import {
-  MAX_RECORDING_ITEM_LENGTH,
-  MAX_RECORDING_LIST_ITEMS,
-  MAX_RECORDING_REASON_LENGTH,
-} from "../../../server/storage/recording-limits.ts";
+import { MAX_RECORDING_LIST_ITEMS } from "../../../server/storage/recording-limits.ts";
 import type { RecordingPlan } from "../../api/queries/scripts.ts";
 import { AskClaudeButton } from "./ask-claude-button.tsx";
 import { hookChoices, isPlanEmpty } from "./recording-model.ts";
@@ -102,7 +98,6 @@ export function RecordingPlanSection({
             placeholder="Por qué ese gancho"
             className="min-h-9 py-1.5"
             rows={1}
-            maxLength={MAX_RECORDING_REASON_LENGTH}
             disabled={!online}
             value={plan.porque}
             onChange={(event) => onChange({ ...plan, porque: event.currentTarget.value }, "later")}
@@ -117,7 +112,6 @@ export function RecordingPlanSection({
             addLabel="Sumar algo"
             placeholder="Ropa, objetos, hojas impresas, luz…"
             maxItems={MAX_RECORDING_LIST_ITEMS}
-            maxLength={MAX_RECORDING_ITEM_LENGTH}
             disabled={!online}
             onChange={(preparar) => onChange({ ...plan, preparar }, "later")}
             onCommit={(preparar) => onChange({ ...plan, preparar }, "now")}
@@ -132,7 +126,6 @@ export function RecordingPlanSection({
             addLabel="Sumar un paso"
             placeholder="Para cambiarte y mover la cámara lo menos posible"
             maxItems={MAX_RECORDING_LIST_ITEMS}
-            maxLength={MAX_RECORDING_ITEM_LENGTH}
             disabled={!online}
             onChange={(orden) => onChange({ ...plan, orden }, "later")}
             onCommit={(orden) => onChange({ ...plan, orden }, "now")}

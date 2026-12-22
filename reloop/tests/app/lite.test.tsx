@@ -6,13 +6,14 @@
  */
 import { isLayerOpen } from "../../web/src/app/routes/lite/lite-ui.tsx";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
 import { VIDEO_ATTENTIVE_TEXTS } from "../../web/src/comun/attentive-status.ts";
-import { startFakeReloop, type FakeReloop, type FakeRoutes } from "./fake-reloop.ts";
+import { startFakeReloop, type FakeReloop, type FakeRequest, type FakeRoutes } from "./fake-reloop.ts";
 import { installFakeMicrophone } from "./fake-microphone.ts";
 
 const REEL = "a1a1a1a1a1";
@@ -530,6 +531,47 @@ describe("Reloop Lite", () => {
 
     expect(await screen.findByText("Skill: Mi skill")).toBeTruthy();
     expect(lastBodyOf(reloop, "PATCH", `/api/meta/${REEL}`)).toEqual({ skill: "mia" });
+  });
+
+  it("a name that is too long stays in the sheet with why, and goes once it is shorter", async () => {
+    const refusal = "El título tiene 230 caracteres y se admiten hasta 200: acortá el texto";
+    routes[`PATCH /api/meta/${REEL}`] = (request: FakeRequest) => {
+      const { title } = request.json as { title: string };
+      return title.length > 200
+        ? { status: 400, body: { error: refusal } }
+        : { status: 200, body: reelMeta({ title }) };
+    };
+    mountAt("/lite", reloop.baseUrl);
+    fireEvent.click(within(await rowOf("Reel corto")).getByRole("button", { name: "Renombrar" }));
+    const sheet = await screen.findByRole("dialog", { name: "Cambiar el nombre" });
+    const field = within(sheet).getByRole("textbox") as HTMLInputElement;
+    const user = userEvent.setup();
+    await user.clear(field);
+    await user.paste("n".repeat(230));
+    expect(field.value.length, "ERROR: la hoja cortó lo pegado").toBe(230);
+    await user.click(within(sheet).getByRole("button", { name: "Guardar" }));
+
+    expect((await within(sheet).findByRole("alert")).textContent).toBe(refusal);
+    expect(field.value).toHaveLength(230);
+
+    await user.clear(field);
+    await user.paste("Reel nuevo");
+    expect(within(sheet).queryByRole("alert")).toBeNull();
+    await user.click(within(sheet).getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByText("Nombre cambiado")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Cambiar el nombre" })).toBeNull());
+  });
+
+  it("a comment that is too long stays in the box with why", async () => {
+    const refusal = "El comentario tiene 4100 caracteres y se admiten hasta 4000: acortá el texto";
+    routes[`POST /api/comment/${REEL}`] = { status: 400, body: { error: refusal } };
+    mountAt(`/lite/v/${REEL}`, reloop.baseUrl);
+    await screen.findByRole("heading", { name: "Reel corto" });
+    const box = (await screen.findByRole("textbox", { name: /comentario/i })) as HTMLTextAreaElement;
+    fireEvent.input(box, { target: { value: "c".repeat(4100) } });
+    fireEvent.click(screen.getByRole("button", { name: /^Comentar en/ }));
+    expect(await screen.findByText(refusal)).toBeTruthy();
+    expect(box.value).toHaveLength(4100);
   });
 
   it("renames and deletes a video from its row's actions, and the delete can be undone", async () => {

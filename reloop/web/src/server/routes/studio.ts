@@ -7,7 +7,7 @@ import { Hono } from "hono";
 import type { ReloopEnv } from "../env.ts";
 import { ApiFailure, isPlainObject, jsonBody, queryOf, sendJson, sendJsonStatus, type ReceivedJson } from "../http.ts";
 import { onlyOnTheComputer, requireOwner } from "../middleware.ts";
-import { cleanPin, colorFor } from "../review-input.ts";
+import { cleanPin, colorFor, commentText, personName } from "../review-input.ts";
 import {
   cleanSlides,
   cleanWorking,
@@ -18,6 +18,8 @@ import {
   isStudioTime,
   newPiece,
   pieceKey,
+  pieceTitle,
+  postText,
   readPiece,
   readVersion,
   saveVersion,
@@ -28,9 +30,9 @@ import {
   studioObject,
   studioRow,
   studioStrokes,
-  studioText,
   studioWeekday,
   updatePiece,
+  versionChange,
   withoutInternalFields,
   type Slide,
   type StudioPiece,
@@ -40,7 +42,6 @@ import type { DrawShape, Pin } from "../storage/video-meta.ts";
 
 const now = () => new Date().toISOString();
 const MAX_COMMENTS = 200;
-const MAX_COPY = 2200;
 
 /** A row's date and time, to sort the list. */
 const when = (row: { fecha: string | null; hora: string | null }) => `${row.fecha} ${row.hora}`;
@@ -142,7 +143,7 @@ export const studioRoutes = new Hono<ReloopEnv>()
       const sent = bodyObject(c.req.valid("json"));
       const changes: Partial<StudioPiece> = {};
       if ("titulo" in sent) {
-        changes.titulo = studioText(sent.titulo, 200);
+        changes.titulo = pieceTitle(sent.titulo);
         if (!changes.titulo) throw studioFailure("Poné un título");
       }
       if ("fecha" in sent) {
@@ -162,9 +163,7 @@ export const studioRoutes = new Hono<ReloopEnv>()
       }
       if ("trabajando" in sent) changes.trabajando = cleanWorking(sent.trabajando);
       if ("copy" in sent) {
-        if ([...String(sent.copy ?? "")].length > MAX_COPY)
-          throw studioFailure("El texto del post pasa los 2200 caracteres");
-        changes.copy = String(sent.copy ?? "").trim();
+        changes.copy = postText(sent.copy);
       }
       if (!Object.keys(changes).length) throw studioFailure("No hay nada para cambiar");
       return pieceAnswer(c, await updatePiece(c.env, eid, (piece) => void Object.assign(piece, changes)));
@@ -178,10 +177,10 @@ export const studioRoutes = new Hono<ReloopEnv>()
       const eid = pieceIdOf(c);
       const sent = bodyObject(c.req.valid("json"));
       const slides = cleanSlides(sent.placas);
-      const change = studioText(sent.cambio, 200) || "Cambios";
+      const change = versionChange(sent.cambio) || "Cambios";
       const resolved = new Set((Array.isArray(sent.resolver) ? sent.resolver : []).slice(0, 300).map(String));
-      if (sent.copy != null && [...String(sent.copy)].length > MAX_COPY)
-        throw studioFailure("El texto del post pasa los 2200 caracteres");
+      const title = pieceTitle(sent.titulo);
+      const copy = sent.copy == null ? null : postText(sent.copy);
       const piece = await updatePiece(c.env, eid, (current) => {
         const at = now();
         current.versiones = Array.isArray(current.versiones) ? current.versiones : [];
@@ -197,8 +196,8 @@ export const studioRoutes = new Hono<ReloopEnv>()
         current.version = (current.version || 1) + 1;
         current.placas = slides;
         current.estado = "revisar";
-        if (sent.copy != null) current.copy = String(sent.copy).trim();
-        if (sent.titulo) current.titulo = studioText(sent.titulo, 200) || current.titulo;
+        if (copy !== null) current.copy = copy;
+        if (title) current.titulo = title;
         current.versiones.push({ version: current.version, at, cambio: change, placas: slides.map(slideSnapshot) });
         current.versiones = current.versiones.slice(-10);
         for (const comment of current.comentarios || []) {
@@ -258,8 +257,8 @@ export const studioRoutes = new Hono<ReloopEnv>()
     const sent = bodyObject(c.req.valid("json"));
     const draw = studioStrokes(sent.draw);
     const pin = cleanPin(sent.pin);
-    const text = studioText(sent.text, 4000);
-    const name = studioText(sent.name, 60) || c.get("user")!.name;
+    const text = commentText(sent.text).trim();
+    const name = personName(sent.name).trim() || c.get("user")!.name;
     if (!text && !draw.length && !pin) throw studioFailure("Escribí algo o marcá la placa");
     const slideNumber = sent.placa == null || sent.placa === "" ? null : Math.round(Number(sent.placa));
     if (slideNumber != null && !(slideNumber >= 1 && slideNumber <= 10)) throw studioFailure("Esa placa no existe");
@@ -298,7 +297,7 @@ export const studioRoutes = new Hono<ReloopEnv>()
       const piece = await updatePiece(c.env, eid, (current) => {
         const comment = (current.comentarios || []).find((each) => each.id === commentId);
         if (!comment) throw studioFailure("Ese comentario ya no está", 404);
-        if ("text" in sent) comment.text = studioText(sent.text, 4000);
+        if ("text" in sent) comment.text = commentText(sent.text).trim();
         if ("resuelto" in sent) comment.resuelto = sent.resuelto === true;
         if (!comment.text && !(comment.draw || []).length && !comment.pin)
           throw studioFailure("El comentario no puede quedar vacío");

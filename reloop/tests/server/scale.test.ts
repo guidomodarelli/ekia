@@ -113,6 +113,79 @@ describe("projects", () => {
   });
 });
 
+const refusal = (field: string, length: number, max: number) => [
+  400,
+  { error: `${field} tiene ${length} caracteres y se admiten hasta ${max}: acortá el texto` },
+];
+
+const foldersNow = async () => (await reloop.json("GET", "/api/folders"))[1];
+
+describe("a text over its limit", () => {
+  it("refuses a project before creating its folder", async () => {
+    const before = await foldersNow();
+    const cases: [object, unknown[]][] = [
+      [{ nombre: "n".repeat(81) }, refusal("El nombre del proyecto", 81, 80)],
+      [{ nombre: "Largo", ruta: `/${"r".repeat(300)}` }, refusal("La ubicación del crudo", 301, 300)],
+      [
+        { nombre: "Largo", guion: { titulo: "Mate", lineas: ["Corta", "l".repeat(401)] } },
+        refusal("La línea 2 del guion", 401, 400),
+      ],
+      [
+        { nombre: "Largo", guion: { titulo: "Mate", lineas: [], ganchos: ["g".repeat(401)] } },
+        refusal("El gancho 1 del guion", 401, 400),
+      ],
+    ];
+    for (const [json, expected] of cases) expect(await reloop.json("POST", "/api/scale", { json })).toEqual(expected);
+    expect(await foldersNow(), "ERROR: un proyecto rechazado dejó carpetas creadas").toEqual(before);
+  });
+
+  it("refuses a project's change and leaves it as it was", async () => {
+    await reloop.json("PUT", "/api/scale/tienda-8", { json: board("tienda-8") });
+    expect(await reloop.json("PATCH", "/api/scale/tienda-8", { json: { nombre: "n".repeat(81) } })).toEqual(
+      refusal("El nombre del proyecto", 81, 80),
+    );
+    expect(await reloop.json("GET", "/api/scale/tienda-8")).toMatchObject([200, { nombre: "Tienda" }]);
+  });
+
+  it("refuses a variant's name, note and new scene, and a chat's name, and queues or claims nothing", async () => {
+    await reloop.json("PUT", "/api/scale/tienda-9", { json: board("tienda-9") });
+    const render = (json: object) =>
+      reloop.json("POST", "/api/scale/tienda-9/render", { json: { fuente: "f1", ...json } });
+    expect(await render({ piezas: ["G1"], nombre: "v".repeat(121) })).toEqual(
+      refusal("El nombre de la variante", 121, 120),
+    );
+    expect(await render({ piezas: ["G1", "C1"], pasos: [{ id: "G1" }, { id: "C1", nota: "n".repeat(401) }] })).toEqual(
+      refusal("La parte 2: la nota", 401, 400),
+    );
+    expect(await render({ piezas: ["NUEVA"], pasos: [{ nuevo: true, d: 3, texto: "t".repeat(401) }] })).toEqual(
+      refusal("La parte 1: lo que pasa en la escena nueva", 401, 400),
+    );
+    expect(await reloop.json("GET", "/api/scale/tienda-9/render")).toMatchObject([200, { trabajos: [] }]);
+
+    const [, queued] = (await render({ piezas: ["G1", "C1"] })) as [number, { trabajo: Job }];
+    const claim = (chat: object) =>
+      reloop.json("POST", `/api/scale/tienda-9/render/${queued.trabajo.id}/claim`, { json: { motor: "Claude", chat } });
+    expect(await claim({ nombre: "c".repeat(81) })).toEqual(refusal("El nombre del chat", 81, 80));
+    expect(await claim({ link: `https://claude.ai/${"c".repeat(300)}` })).toEqual(
+      refusal("El link del chat", 318, 300),
+    );
+    expect(await reloop.json("GET", "/api/scale/tienda-9/render")).toMatchObject([
+      200,
+      { trabajos: [{ estado: "pendiente" }] },
+    ]);
+  });
+
+  it("cuts only the name of the folder it makes for a project, with its number when it is taken", async () => {
+    const nombre = "p".repeat(70);
+    const folderOf = async () => {
+      const [, project] = await reloop.json<{ carpeta: string }>("POST", "/api/scale", { json: { nombre } });
+      const [, folders] = await reloop.json<{ id: string; name: string }[]>("GET", "/api/folders");
+      return folders.find((folder) => folder.id === project.carpeta)?.name;
+    };
+    expect([await folderOf(), await folderOf()]).toEqual(["p".repeat(60), `${"p".repeat(58)} 2`]);
+  });
+});
+
 describe("render queue", () => {
   it("queues a variant, does not repeat it, and Claude takes it, finishes it and deletes it", async () => {
     await reloop.json("PUT", "/api/scale/tienda-3", { json: board("tienda-3") });

@@ -11,6 +11,7 @@
  */
 import type { Bindings } from "../env.ts";
 import { ApiFailure, fail, isPlainObject } from "../http.ts";
+import { withinLimit } from "./document-text.ts";
 
 /** What the person decides about a pause: respect it, shorten it to a micropause, or the classification is fine. */
 export type PauseDecision = "keep" | "shorten" | "ok";
@@ -82,9 +83,11 @@ const EDIT_ATTEMPTS = 12;
 const MAX_SOURCES = 50;
 const MAX_PAUSES = 5000;
 const MAX_TEXT = 400;
+const MAX_NOTE_LENGTH = 1000;
 const NO_PAUSES = "Este video no tiene pausas: subilo con «reloop.py upload … --pauses <carpeta del proyecto>»";
 
 const text = (value: unknown, max = MAX_TEXT) => String(value ?? "").slice(0, max);
+const personName = (value: unknown, field: string) => withinLimit(String(value ?? "").trim(), 60, field);
 const seconds = (value: unknown): number => {
   const number = Number(value);
   return Number.isFinite(number) ? Number(number.toFixed(3)) : 0;
@@ -98,10 +101,12 @@ const timeOf = (mark: PauseMark) => Date.parse(mark.at) || 0;
 /**
  * A mark as it arrived (from the page, the tool or a file), cleaned; null when it is not a mark (no id, no known
  * decision or no author).
+ *
+ * @throws a 400 when its note or its author is over its limit.
  */
 export function cleanMark(value: unknown): PauseMark | null {
   if (!isPlainObject(value) || typeof value.id !== "string" || !isDecision(value.decision)) return null;
-  const author = text(value.author, 60).trim();
+  const author = personName(value.author, `El nombre de quien marca la pausa ${text(value.id, 40)}`);
   if (!author) return null;
   const mark: PauseMark = {
     id: text(value.id, 40),
@@ -110,7 +115,8 @@ export function cleanMark(value: unknown): PauseMark | null {
     at: text(value.at, 40),
     needs_review: value.needs_review === true,
   };
-  if (typeof value.note === "string" && value.note.trim()) mark.note = text(value.note, 1000);
+  if (typeof value.note === "string" && value.note.trim())
+    mark.note = withinLimit(value.note, MAX_NOTE_LENGTH, `La nota de la pausa ${mark.id}`);
   return mark;
 }
 
@@ -165,7 +171,7 @@ export function cleanUpload(value: unknown, fallbackPerson: string): Omit<VideoP
       marks: Array.isArray(source.marks) ? source.marks.map(cleanMark).filter((mark): mark is PauseMark => !!mark) : [],
     };
   });
-  return { person: text(value.person, 60).trim() || fallbackPerson, sources };
+  return { person: personName(value.person, "El nombre de la persona") || fallbackPerson, sources };
 }
 
 /**

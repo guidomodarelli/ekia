@@ -3,6 +3,8 @@
   python studio.py new config.json --title "Historias del martes" [--topic "de qué trata"] [--subtype educativo|podcast|inspirado]
       Dibuja las placas con slides.py (el mismo config), las sube a Reloop y crea la pieza en el Estudio (página /studio).
       La página la abre sola. Dice el id de la pieza (e + 10 letras) y el link.
+      Ningún texto se corta: antes de dibujar, si uno pasa su límite, no hace nada y dice cuál, cuánto tiene y cuánto se
+      admite (título 200, tema 500, «copy» 2200, «sticker» de una placa 60; --change 200 y lo de «start» 120).
   python studio.py version <eid> config.json --change "Placa 2 más corta" [--resolve all|none|cid,cid]
       Versión nueva de una pieza (por ejemplo después de "Hacer de nuevo"): la dibuja, la sube y la deja en "Revisar".
       Por defecto marca como resueltos todos los comentarios que estaban sin resolver.
@@ -21,6 +23,7 @@ import argparse, copy, datetime, json, math, os, re, shutil, subprocess, sys, un
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff, reloop
+from text_limits import checked, trim
 
 DATA_DIR = os.path.join(ff.KIT_DIR, "studio")          # one config per version: ~/ekia/studio/<eid>/v<N>.json
 PIECE_TYPES = {"carrusel": "carrusel", "historias": "historias"}
@@ -51,6 +54,29 @@ def _summary(card):
         if card.get(k):
             return _strip_marks(card[k])[:300]
     return ""
+
+
+def config_texts(config):
+    """Stops the command when a text the config sends to Reloop as is (the post's, what goes by hand on a slide) is over its limit."""
+    copy_text = trim(str(config.get("copy") or ""))
+    checked(copy_text, 2200, "El texto del post", len(copy_text))   # Instagram counts an emoji as one character
+    for number, card in enumerate(config.get("placas") or [], 1):
+        checked(trim(str(card.get("sticker") or "")), 60, f"La placa {number}: lo que va a mano")
+
+
+def piece_texts(title, topic, config):
+    """Stops the command when a text of a new piece is over its limit."""
+    checked(trim(title), 200, "El título")
+    checked(trim(topic or ""), 500, "El tema")
+    config_texts(config)
+
+
+def version_change(change):
+    return checked(trim(change), 200, "El cambio")
+
+
+def working_text(what):
+    return checked(trim(what), 120, "Lo que se está haciendo")
 
 
 def _output_dir(title, version):
@@ -150,9 +176,11 @@ def link(eid):
 
 
 def new_piece(a):
-    reloop.ensure_running()
     with open(a.config, encoding="utf-8") as f:
-        format_name = json.load(f).get("formato")
+        config = json.load(f)
+    piece_texts(a.title, a.topic, config)
+    reloop.ensure_running()
+    format_name = config.get("formato")
     piece_type = PIECE_TYPES.get(format_name) or sys.exit("«formato» tiene que ser carrusel o historias")
     eid = "e" + uuid.uuid4().hex[:10]
     C, paths = _draw(a.config, a.title, 1)
@@ -167,11 +195,14 @@ def new_piece(a):
 
 
 def version(a):
+    version_change(a.change)
+    with open(a.config, encoding="utf-8") as f:
+        config = json.load(f)
+    config_texts(config)
     reloop.ensure_running()
     eid = _eid(a.eid)
     P = reloop.request("GET", f"/api/studio/piece/{eid}")["pieza"]
-    with open(a.config, encoding="utf-8") as f:
-        format_name = json.load(f).get("formato")
+    format_name = config.get("formato")
     if PIECE_TYPES.get(format_name) != P["tipo"]:
         sys.exit(f"Esa pieza es {P['tipo']}: el config tiene que tener \"formato\": \"{P['tipo']}\"")
     next_version = int(P.get("version") or 1) + 1
@@ -295,9 +326,10 @@ def show(a):
 
 
 def start_work(a):
+    what = working_text(a.what or "Claude está rehaciendo esta pieza")
     reloop.ensure_running()
     eid = _eid(a.eid)
-    reloop.request("PATCH", f"/api/studio/piece/{eid}", {"trabajando": {"que": a.what or "Claude está rehaciendo esta pieza"}})
+    reloop.request("PATCH", f"/api/studio/piece/{eid}", {"trabajando": {"que": what}})
     print(f"✔ la página muestra que estás trabajando en {eid}")
 
 

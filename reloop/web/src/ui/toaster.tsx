@@ -31,9 +31,10 @@ export const notify = {
    * Something that failed: it stays until closed.
    *
    * @param text what failed and why.
+   * @returns the notice's id, to take it off with {@link notify.dismiss} once it is solved.
    */
-  error(text: ReactNode): void {
-    toast.error(text, { duration: Number.POSITIVE_INFINITY, closeButton: true });
+  error(text: ReactNode): string | number {
+    return toast.error(text, { duration: Number.POSITIVE_INFINITY, closeButton: true });
   },
   /**
    * Something that can be undone, with a «Deshacer» button. It replaces the other notices.
@@ -47,6 +48,10 @@ export const notify = {
       duration: NOTICE_DURATION_MS.undo,
       action: { label: "Deshacer", onClick: () => void undo() },
     });
+  },
+  /** Takes one notice off the screen (what it said is solved). */
+  dismiss(id: string | number): void {
+    toast.dismiss(id);
   },
   /** Takes every notice off the screen. */
   clear(): void {

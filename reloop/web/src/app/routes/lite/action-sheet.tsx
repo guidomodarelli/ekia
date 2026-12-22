@@ -2,7 +2,7 @@
  * The bottom sheet like the iPhone's (on the shared `Sheet`, ReUI's look): a title, an optional text, an optional field
  * (to rename) and the options as full-width buttons (a dangerous one `destructive`), with «Cancelar» at the end. Tapping outside, Escape or «Cancelar» answer `null`.
  */
-import { useRef, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../../ui/button.tsx";
 import { Sheet } from "../../../ui/dialog.tsx";
 import { TextInput } from "../../../ui/fields.tsx";
@@ -18,6 +18,11 @@ export interface SheetRequest {
   title?: string;
   text?: string;
   fieldValue?: string;
+  /**
+   * Runs with the field's text before closing: a problem's text keeps the sheet open, with what was written, and shows
+   * it; `null` accepts it.
+   */
+  check?: (value: string) => Promise<string | null>;
   options: SheetOption[];
 }
 
@@ -26,9 +31,6 @@ export interface SheetAnswer {
   index: number;
   value: string | null;
 }
-
-/** The longest text the field takes (a video's title). */
-const FIELD_MAX_LENGTH = 200;
 
 /**
  * Where a phone sheet puts things over the shared one (the look is ReUI's sheet as it is): the centered header without
@@ -63,7 +65,24 @@ export function ActionSheet({
   // the field's text is read when choosing, as the person (or the phone's keyboard) left it
   const field = useRef<HTMLInputElement | null>(null);
   const hasField = request.fieldValue !== undefined;
-  const choose = (index: number) => onFinish({ index, value: hasField ? (field.current?.value ?? "") : null });
+  const problemId = useId();
+  const [problem, setProblem] = useState("");
+  const [busy, setBusy] = useState(false);
+  const choose = async (index: number): Promise<void> => {
+    if (busy) return;
+    const value = hasField ? (field.current?.value ?? "") : null;
+    if (request.check && value !== null) {
+      setBusy(true);
+      const found = await request.check(value);
+      setBusy(false);
+      if (found) {
+        setProblem(found);
+        field.current?.focus();
+        return;
+      }
+    }
+    onFinish({ index, value });
+  };
   const title = request.title ?? request.text ?? "";
   const description = request.title ? request.text : undefined;
   return (
@@ -88,17 +107,24 @@ export function ActionSheet({
         <TextInput
           ref={field}
           defaultValue={request.fieldValue}
-          maxLength={FIELD_MAX_LENGTH}
+          aria-invalid={problem ? true : undefined}
+          aria-describedby={problem ? problemId : undefined}
           enterKeyHint="done"
           aria-label={request.title ?? "Texto"}
           className="select-text"
+          onChange={() => setProblem("")}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
               event.preventDefault();
-              choose(0);
+              void choose(0);
             }
           }}
         />
+      ) : null}
+      {problem ? (
+        <p id={problemId} role="alert" className="text-sm text-destructive">
+          {problem}
+        </p>
       ) : null}
       <SheetOptions>
         {request.options.map((option, index) => (
@@ -106,7 +132,8 @@ export function ActionSheet({
             key={option.label}
             size="lg"
             variant={option.danger ? "destructive" : hasField && index === 0 ? "default" : "ghost"}
-            onClick={() => choose(index)}
+            disabled={busy}
+            onClick={() => void choose(index)}
           >
             {option.label}
           </Button>
