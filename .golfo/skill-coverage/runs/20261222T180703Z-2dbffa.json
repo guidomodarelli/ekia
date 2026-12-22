@@ -1,0 +1,74 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "fix/dock-celu-y-textos",
+    "commit": "8e7375d9f955730fa3371b1251747092d4ada5f2",
+    "fingerprint": "sha256:c6c68ba37b3df4d5ec3b2537d0deab2e173b4580b6e4fa7c482391a623f06468",
+    "uncommittedFiles": [],
+    "fileCount": 98,
+    "inputCount": 106
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-22T18:07:54.660Z",
+      "source": "attested",
+      "summary": "Formulario vacío deshabilitado, copiado, copia rechazada con lo escrito conservado, espera de la respuesta y Reloop apagado"
+    },
+    {
+      "command": "cd reloop && bunx vitest run tests/app/series-page.test.tsx tests/ui/auto-grow.test.ts",
+      "durationMs": 18491,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "9849fe7ee04b6ed611a3d9f9fe145210501371b64ce25d92fbbe9ea80a02afde",
+      "recordedAt": "2026-12-22T18:08:13.235Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-22T18:08:13.339Z",
+      "source": "attested",
+      "summary": "390 y 1440 px: botón deshabilitado sin tema, aviso si no se copia y texto conservado, envío con teclado y aviso de espera; texto de ayuda completo también en WebKitGTK a 390 px",
+      "tool": "Playwright Chromium (servidor de desarrollo, datos de prueba)"
+    }
+  ],
+  "limitations": [
+    "Sin recorrido con lector de pantalla ni en un iPhone real"
+  ],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-22T18:08:13.495Z",
+  "result": "verified",
+  "runId": "20261222T180703Z-2dbffa",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "whole unit series.request: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "3293ab8cea9b9bd3",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:6fe49b85f7111c1a6023a66d306bb94bdbb83b963e87b3f43ae4d53353517443",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.0"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-22T18:07:03.184Z",
+  "unitId": "series.request"
+}

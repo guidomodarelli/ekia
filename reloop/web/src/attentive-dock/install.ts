@@ -170,14 +170,20 @@ function coversControlsAt(doc: Document, dock: AttentiveDock, size: DockSize): b
   return false;
 }
 
+/** Below this width (Tailwind's `sm`) the screen is a phone's: every pixel the closed bar takes covers text. */
+const PHONE_MAX_WIDTH_PX = 640;
+
 /**
  * The biggest size of the closed bar that does not cover a control of the page where it is now (the review's tools
- * and reactions, a sidebar's links): the light and the switch, only the light (the switch goes into the panel) or hidden.
+ * and reactions, a sidebar's links): the light and the switch, only the light (the switch goes into the panel) or
+ * hidden. On the phone it starts at the light alone.
  */
 export function sizeThatFits(doc: Document, dock: AttentiveDock): DockSize {
   if (dock.root.hidden) return dock.size();
   const current = dock.size();
-  const fits = (["normal", "light"] as const).find((size) => !coversControlsAt(doc, dock, size)) || "hidden";
+  const isPhone = (doc.scrollingElement ?? doc.documentElement).clientWidth < PHONE_MAX_WIDTH_PX;
+  const sizes: readonly DockSize[] = isPhone ? ["light"] : ["normal", "light"];
+  const fits = sizes.find((size) => !coversControlsAt(doc, dock, size)) ?? "hidden";
   dock.setSize(current); // measuring left it at another size
   return fits;
 }

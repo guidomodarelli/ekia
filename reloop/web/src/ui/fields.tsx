@@ -21,7 +21,7 @@ import { NativeSelect, NativeSelectOption } from "./reui/native-select.tsx";
 import { Slider as ReuiSlider } from "./reui/slider.tsx";
 import { Switch as ReuiSwitch } from "./reui/switch.tsx";
 import { Textarea } from "./reui/textarea.tsx";
-import { growWithText } from "./auto-grow.ts";
+import { followWidth, growWithText } from "./auto-grow.ts";
 
 /**
  * A one-line text box.
@@ -46,6 +46,7 @@ export function AutoGrowTextarea({ className, value, onInput, ref, ...props }: C
   useLayoutEffect(() => {
     if (ownRef.current) growWithText(ownRef.current);
   }, [value]);
+  useLayoutEffect(() => (ownRef.current ? followWidth(ownRef.current) : undefined), []);
   return (
     <Textarea
       {...props}

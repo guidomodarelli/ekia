@@ -1,0 +1,92 @@
+{
+  "latest": null,
+  "schemaVersion": 1,
+  "skill": "ui-ux-flow-patterns",
+  "unitId": "claude-attentive.dock",
+  "verified": {
+    "baseline": {
+      "analyzer": "file-level/1",
+      "branch": "fix/dock-celu-y-textos",
+      "commit": "8e7375d9f955730fa3371b1251747092d4ada5f2",
+      "files": {
+        "reloop/web/src/attentive-dock/install.ts": "45b5a7c57f224fbb",
+        "reloop/web/src/attentive-dock/view.ts": "c9b47f16757c1f59",
+        "reloop/web/src/attentive-dock/styles.ts": "25bd4636b550587c",
+        "reloop/web/src/attentive-dock/store.ts": "36881d193eafe216",
+        "reloop/web/src/comun/attentive-status.ts": "71d943b136ebf75c",
+        "reloop/web/src/attentive-dock/model.ts": "6196309819e63d42"
+      },
+      "fingerprint": "sha256:4880cbb7caba69d3b432c4991a01fd28007a1876fccf42d0e6b3900f1b66a7f1",
+      "inputs": {
+        "reloop/web/src/attentive-dock/install.ts#*": "45b5a7c57f224fbb",
+        "reloop/web/src/attentive-dock/view.ts#*": "c9b47f16757c1f59",
+        "reloop/web/src/attentive-dock/styles.ts#*": "25bd4636b550587c",
+        "reloop/web/src/attentive-dock/store.ts#*": "36881d193eafe216",
+        "reloop/web/src/comun/attentive-status.ts#*": "71d943b136ebf75c",
+        "reloop/web/src/attentive-dock/model.ts#*": "6196309819e63d42"
+      },
+      "uncommittedFiles": []
+    },
+    "evidence": [
+      {
+        "kind": "review",
+        "outcome": "pass",
+        "recordedAt": "2026-12-22T18:07:54.663Z",
+        "source": "attested",
+        "summary": "Estados de la luz, tamaños de la barra, panel, guardado del interruptor y su error, foco y cierre"
+      },
+      {
+        "command": "cd reloop && bunx vitest run tests/attentive-dock.test.ts",
+        "durationMs": 2096,
+        "exitCode": 0,
+        "kind": "test",
+        "outcome": "pass",
+        "outputSha256": "8b569817788ce8d3343cdb43807a84d65024d4bb84b5b1e8550dfbcf89449d49",
+        "recordedAt": "2026-12-22T18:07:56.844Z",
+        "source": "witnessed",
+        "summary": "exit code 0"
+      },
+      {
+        "kind": "browser",
+        "outcome": "pass",
+        "recordedAt": "2026-12-22T18:07:56.947Z",
+        "source": "attested",
+        "summary": "390 y 1440 px: solo la luz en el celu, interruptor único en el panel, error 409 a la vista con el interruptor de vuelta, Escape cierra y devuelve el foco",
+        "tool": "Playwright Chromium (servidor de desarrollo, datos de prueba)"
+      }
+    ],
+    "limitations": [
+      "Sin recorrido con lector de pantalla ni en un iPhone real"
+    ],
+    "mode": "full",
+    "pendingChecks": [],
+    "recordedAt": "2026-12-22T18:07:57.116Z",
+    "result": "verified",
+    "runId": "20261222T180703Z-3956c9",
+    "scope": {
+      "decision": "full",
+      "reasons": [
+        "no previous coverage: the whole unit is analyzed"
+      ],
+      "relevantChangesAtBegin": [],
+      "suggestedScope": [
+        "whole unit claude-attentive.dock: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+      ]
+    },
+    "skill": {
+      "definitionFiles": {
+        "SKILL.md": "3293ab8cea9b9bd3",
+        "references/feedback-channels.md": "aa0394882f505308",
+        "references/flow-catalog.md": "404b43c7dafd5dbf",
+        "references/sources.md": "1508d07e1a7625da",
+        "references/state-matrix.md": "6fc7a7e6c359c710",
+        "references/system-status.md": "00e82fb3ffea38c2",
+        "references/validation-feedback.md": "3e4fb5d227cacfbd"
+      },
+      "definitionHash": "sha256:6fe49b85f7111c1a6023a66d306bb94bdbb83b963e87b3f43ae4d53353517443",
+      "name": "ui-ux-flow-patterns",
+      "version": "1.7.0"
+    },
+    "report": "runs/20261222T180703Z-3956c9.json"
+  }
+}

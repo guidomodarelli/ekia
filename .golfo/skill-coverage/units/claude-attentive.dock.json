@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "claude-attentive.dock",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Claude atento",
+    "page": null,
+    "section": null,
+    "subflow": "Botón flotante, panel e interruptor"
+  },
+  "entries": [
+    {
+      "path": "reloop/web/src/attentive-dock/install.ts",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/attentive-dock/view.ts",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/attentive-dock/styles.ts",
+      "symbol": "*"
+    }
+  ],
+  "origin": "manual"
+}
