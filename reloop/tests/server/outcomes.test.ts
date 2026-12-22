@@ -91,3 +91,11 @@ it("shows at most twenty videos to compare and says there are more", async () =>
   expect(response.comparable).toHaveLength(20);
   expect(response.truncated).toBe(true);
 });
+
+it("says which context field is too long, how long it is and how much goes", async () => {
+  const [status, answer] = await save(await addVideo(server), 0, { views: 1, campaign: "c".repeat(101) });
+  expect([status, answer["error"]], `ERROR: el rechazo no dice cuánto sobra. ${guide}`).toEqual([
+    400,
+    "Campaña tiene 101 caracteres y se admiten hasta 100: acortá el texto",
+  ]);
+});

@@ -123,7 +123,7 @@ describe("ideas", () => {
     ]);
     expect(await reloop.json("POST", "/api/ideas", { json: { title: "x".repeat(161) } })).toEqual([
       400,
-      { error: "El título tiene 161 caracteres y van hasta 160: lo demás ponelo en el texto (body)." },
+      { error: "El título tiene 161 caracteres y van hasta 160: lo demás ponelo en el texto." },
     ]);
     expect(await reloop.json("POST", "/api/ideas", { json: { title: "Idea", status: "lista" } })).toEqual([
       400,

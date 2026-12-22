@@ -59,7 +59,7 @@ function ExtraFields({ initial }: { initial: Outcome | undefined }) {
       <div className="grid grid-cols-2 items-end gap-3">
         <label className="grid min-w-0 gap-1.5">
           Moneda del costo
-          <TextInput name="currency" maxLength={3} placeholder="ARS" defaultValue={initial?.currency} />
+          <TextInput name="currency" placeholder="ARS" defaultValue={initial?.currency} />
         </label>
         {contextNames.map((key) => (
           <label key={key} className="grid min-w-0 gap-1.5">
@@ -67,7 +67,6 @@ function ExtraFields({ initial }: { initial: Outcome | undefined }) {
             <TextInput
               name={key}
               type={key === "from" || key === "to" ? "date" : "text"}
-              maxLength={100}
               defaultValue={initial?.[key]}
               className="min-w-0 w-full"
             />

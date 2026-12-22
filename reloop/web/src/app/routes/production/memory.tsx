@@ -22,7 +22,7 @@ function Remembered({ rule }: { rule: Preference }) {
       notify.undoable("Claude ya no lo va a aplicar.", () =>
         remember
           .mutateAsync({ id: rule.id, text: rule.text, source: rule.source })
-          .then(undefined, (error: unknown) => notify.error("No pude recuperarlo. " + reasonForPerson(error))),
+          .then(undefined, (error: unknown) => void notify.error("No pude recuperarlo. " + reasonForPerson(error))),
       );
       await cache.invalidateQueries({ queryKey: keys.workspace });
     },

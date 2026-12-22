@@ -247,7 +247,17 @@ describe("Reloop Lite", () => {
     }
     fireEvent.input(dialog.getByLabelText(metric), { target: { value: "0.0000001" } });
     fireEvent.input(dialog.getByLabelText("Retención por segundo (%)"), { target: { value: "89,5; -; 0" } });
-    fireEvent.input(dialog.getByLabelText("Campaña"), { target: { value: "Verano" } });
+    const user = userEvent.setup();
+    const campaign = dialog.getByLabelText<HTMLInputElement>("Campaña");
+    await user.click(campaign);
+    await user.paste("c".repeat(120));
+    fireEvent.click(dialog.getByRole("button", submit));
+    expect(
+      dialog.getByRole("alert").textContent,
+      "ERROR: la caja cortó la campaña pegada. POR QUÉ: la persona pierde texto sin enterarse. CÓMO: outcome-form.tsx no lleva maxLength.",
+    ).toBe("Campaña tiene 120 caracteres y se admiten hasta 100: acortá el texto");
+    expect(campaign.value).toHaveLength(120);
+    fireEvent.input(campaign, { target: { value: "Verano" } });
     fireEvent.click(dialog.getByRole("button", submit));
     await dialog.findByText("Resultados guardados.");
     expect(dialog.getByText("0,0000001")).toBeTruthy();

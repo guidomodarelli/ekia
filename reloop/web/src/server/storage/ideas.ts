@@ -132,7 +132,7 @@ function cleanTitle(sent: unknown): string {
   if (title.length > MAX_TITLE_LENGTH)
     fail(
       400,
-      `El título tiene ${title.length} caracteres y van hasta ${MAX_TITLE_LENGTH}: lo demás ponelo en el texto (body).`,
+      `El título tiene ${title.length} caracteres y van hasta ${MAX_TITLE_LENGTH}: lo demás ponelo en el texto.`,
     );
   return title;
 }

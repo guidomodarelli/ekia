@@ -1,4 +1,5 @@
 /** What the person knows about a published video. Every field is optional, with at least one measurement. */
+import { tooLong } from "./length-limits.ts";
 export const metrics = {
   views: "Reproducciones",
   likes: "Me gusta",
@@ -51,8 +52,10 @@ export function validateOutcome(value: unknown): string | null {
   if (Object.keys(data).some((key) => !allowed.has(key))) return "Hay campos de medición desconocidos.";
   for (const key of contextNames) {
     const text = data[key];
-    if (text !== undefined && (typeof text !== "string" || !text.trim() || text.length > 100))
-      return "Revisá " + contextFields[key] + " (hasta 100 caracteres).";
+    if (text === undefined) continue;
+    if (typeof text !== "string" || !text.trim()) return "Revisá " + contextFields[key] + ".";
+    const problem = tooLong(text, 100, contextFields[key]);
+    if (problem) return problem;
   }
   const { from, to } = data;
   if ((from && !validDay(from)) || (to && !validDay(to)) || (from && to && to < from))

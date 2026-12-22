@@ -399,7 +399,7 @@ describe("the ideas page", () => {
   });
 
   it("a title that is too long stays in the box with why, and saves once it is shorter", async () => {
-    const refusal = "El título tiene 200 caracteres y van hasta 160: lo demás ponelo en el texto (body).";
+    const refusal = "El título tiene 200 caracteres y van hasta 160: lo demás ponelo en el texto.";
     const edit = reloop.routes["PATCH /api/ideas/bbbbbbbbbbbb"];
     reloop.routes["PATCH /api/ideas/bbbbbbbbbbbb"] = { status: 400, body: { error: refusal } };
     mountAt("/ideas", reloop.baseUrl);

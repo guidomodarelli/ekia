@@ -6,7 +6,7 @@ import { briefFields, briefLimits, emptyBrief } from "../../comun/production/con
 import type { Brief, Plan, Preference, PreferenceDraft, Workspace } from "../../comun/production/workspace.ts";
 import type { Bindings } from "../env.ts";
 import { fail } from "../http.ts";
-import { nextUpdatedAt } from "../storage/document-text.ts";
+import { nextUpdatedAt, withinLimit } from "../storage/document-text.ts";
 import { isIdeaId } from "../storage/ideas.ts";
 import { isScriptId } from "../storage/preproduction.ts";
 import { isBoardId } from "../storage/scale-boards.ts";
@@ -63,9 +63,8 @@ export function resourcesOf(value: unknown): string[] {
 }
 
 export function checkedText(value: unknown, limit: number, required = false) {
-  if (typeof value !== "string" || value.length > limit || (required && !value.trim()))
-    fail(400, "Revisá los campos obligatorios y la extensión del texto.");
-  return value.trim();
+  if (typeof value !== "string" || (required && !value.trim())) fail(400, "Revisá los campos obligatorios.");
+  return withinLimit(value.trim(), limit, "El texto");
 }
 
 export function revisionOf(value: unknown) {

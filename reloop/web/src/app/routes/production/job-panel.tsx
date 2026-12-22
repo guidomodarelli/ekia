@@ -4,7 +4,7 @@ import { Check, Clipboard, Hand, RefreshCw, Reply, Square } from "lucide-react";
 import { useState } from "react";
 import { canResume, type Job, type JobCommand } from "../../../comun/production/jobs.ts";
 import { metricNames } from "../../../comun/outcomes.ts";
-import { jobLimits, jobStateNames, taskNames } from "../../../comun/production/constants/jobs.ts";
+import { jobStateNames, taskNames } from "../../../comun/production/constants/jobs.ts";
 import { Button } from "../../../ui/button.tsx";
 import { AutoGrowTextarea } from "../../../ui/fields.tsx";
 import { Collapsible } from "../../../ui/collapsible.tsx";
@@ -129,7 +129,6 @@ export function JobPanel({ id }: { id: string }) {
       {job.state === "waiting" ? (
         <AutoGrowTextarea
           aria-label="Tu respuesta"
-          maxLength={jobLimits.message}
           placeholder="Escribí tu respuesta"
           value={answer}
           disabled={pending}
