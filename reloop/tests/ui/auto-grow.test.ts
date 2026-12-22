@@ -35,4 +35,23 @@ describe("growWithText", () => {
     growWithText(textarea);
     expect(textarea.style.height).toBe("");
   });
+
+  it("con field-sizing, el texto de ayuda se lee completo si el navegador deja la caja más corta", () => {
+    vi.stubGlobal("CSS", { supports: () => true });
+    const textarea = textareaWithText(104);
+    Object.defineProperty(textarea, "clientHeight", { configurable: true, value: 94 });
+    textarea.style.paddingBottom = "8px"; // WebKit leaves it out of the placeholder's scrollHeight
+    textarea.placeholder = "De qué va: una objeción por episodio, un error común o un paso de un proceso…";
+    growWithText(textarea);
+    expect(
+      textarea.style.height,
+      "ERROR: el texto de ayuda queda cortado. POR QUÉ: WebKit calcula de menos la caja vacía con field-sizing (22/12/2026, «Pedile una serie» en el celu). CÓMO: en auto-grow.ts, con la caja vacía y el scrollHeight más alto que la caja, poné el alto del texto de ayuda y su margen de abajo.",
+    ).toBe("112px");
+    textarea.value = "Una serie";
+    growWithText(textarea);
+    expect(
+      textarea.style.height,
+      "ERROR: el alto del texto de ayuda quedó fijo. CÓMO: con texto, lo mide el CSS.",
+    ).toBe("");
+  });
 });
