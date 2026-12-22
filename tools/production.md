@@ -26,6 +26,10 @@ Si empezás con «Buscá…» o «Guardá una idea…», Reloop lo resuelve solo
 
 En **Público y objetivo**, adentro de cada pieza, podés contar para quién es y qué querés que haga al final. Si alguien editó el mismo campo desde otro dispositivo, elegí qué versión usar y volvé a guardar.
 
+## Encontrá lo que va junto
+
+En un video o un guion abrí **Lo relacionado** (en el menú ⋯ de la compu, o en la misma pantalla en el celu). Ahí están el guion, las tomas, las otras versiones y las historias de esa pieza. Con **Pedir algo con esto** Claude ya sabe de qué hablás.
+
 ## Seguí el pedido
 
 Para usar otro asistente, tocá **Pasar a otro asistente** en el pedido, después **Copiar pedido**, y pegalo en el asistente de la misma compu.

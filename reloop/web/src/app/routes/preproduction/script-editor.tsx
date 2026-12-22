@@ -37,6 +37,8 @@ import { CameraViewer } from "./camera/camera-viewer.tsx";
 import { AUTOSAVE_DELAY_MS, FREE_DURATION, MAX_EXTRA_HOOKS } from "./preproduction-constants.ts";
 import { SparklesIcon } from "./preproduction-icons.tsx";
 import { ReadingMode, type ReadingScript } from "./reading/reading-mode.tsx";
+import { hasLocalWorkspace } from "../../lib/device.ts";
+import { RelatedPieces } from "../production/related-pieces.tsx";
 import { ScriptActions } from "./script-actions.tsx";
 import { ScriptDurations } from "./script-durations.tsx";
 import { ScriptDecisions, type ScriptDecisionEdit, type ScriptDecisionValues } from "./script-decisions.tsx";
@@ -172,6 +174,7 @@ export function ScriptEditor({
   /** How many saves of each decision were asked for and have not answered yet: a newer choice still in flight wins over any answer. */
   const pendingDecisions = useRef({ intencion: 0, forma: 0, pedido: 0 });
   const saving = useRef({ editado: script.editado, estado: script.estado, queue: Promise.resolve(), failures: 0 });
+  const [relatedOpen, setRelatedOpen] = useState(false);
   const [failuresBeforeRecording, setFailuresBeforeRecording] = useState<number | null>(null);
   const [status, setStatus] = useState<ScriptStatus>(script.estado ?? "por grabar");
   const [closings, setClosings] = useState<Closings>(() => ({
@@ -623,7 +626,11 @@ export function ScriptEditor({
         }
         onScale={openScale}
         onDelete={onDelete}
+        onRelated={hasLocalWorkspace() ? () => setRelatedOpen(true) : undefined}
       />
+      {relatedOpen ? (
+        <RelatedPieces resource={"script:" + script.id} lite={false} close={() => setRelatedOpen(false)} />
+      ) : null}
       <ScriptTabs
         panels={panels}
         storyCount={stories.data?.length ?? null}

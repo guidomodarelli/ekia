@@ -6,9 +6,9 @@
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { CircleCheck, Clapperboard, Play, Undo2 } from "lucide-react";
+import { CircleCheck, Clapperboard, Layers3, Play, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Button } from "../../../ui/button.tsx";
+import { Button, IconButton } from "../../../ui/button.tsx";
 import { ROOM_HOST_ATTRIBUTE } from "../../../attentive-dock/install.ts";
 import { useApi } from "../../api/api-context.tsx";
 import { storiesKeys } from "../../api/queries/stories.ts";
@@ -19,6 +19,8 @@ import { isRecordingSearch, recordingHref } from "../recording/recording-links.t
 import { RecordingPage } from "../recording/recording-entry.tsx";
 import { closingTexts, intentLabel, requestLabel, shapeLabel } from "../preproduction/script-intent-model.ts";
 import { measureVersions } from "../preproduction/script-text.ts";
+import { hasLocalWorkspace } from "../../lib/device.ts";
+import { RelatedPieces } from "../production/related-pieces.tsx";
 import { BackButton } from "./back-button.tsx";
 import { BOTTOM_SAFE_AREA, TOP_BAR, TOP_BAR_TITLE } from "./lite-classes.ts";
 import { scriptDuration, scriptPlainText, scriptRichText } from "./lite-format.ts";
@@ -81,6 +83,7 @@ function ScriptDetail({ id }: { id: string }) {
   const ui = useLiteUi();
   const script = useQuery(scriptQuery(api, id));
   const scripts = useQuery(scriptsQuery(api));
+  const [relatedOpen, setRelatedOpen] = useState(false);
   const [reading, setReading] = useState<TeleprompterText | null>(null);
 
   const opened = script.isSuccess;
@@ -143,6 +146,9 @@ function ScriptDetail({ id }: { id: string }) {
       <header className={TOP_BAR}>
         <BackButton fallback="/lite/guiones" />
         <h1 className={TOP_BAR_TITLE}>{script.isSuccess ? scriptPlainText(script.data.titulo) : ""}</h1>
+        {hasLocalWorkspace() ? (
+          <IconButton label="Lo relacionado" icon={<Layers3 />} onClick={() => setRelatedOpen(true)} />
+        ) : null}
       </header>
       <PullToRefresh
         onRefresh={() =>
@@ -197,6 +203,7 @@ function ScriptDetail({ id }: { id: string }) {
           </Button>
         </div>
       ) : null}
+      {relatedOpen ? <RelatedPieces resource={"script:" + id} lite close={() => setRelatedOpen(false)} /> : null}
       {reading ? <Teleprompter text={reading} onToast={ui.toast} onClose={() => setReading(null)} /> : null}
     </section>
   );

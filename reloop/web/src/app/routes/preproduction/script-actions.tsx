@@ -3,7 +3,7 @@
  * recorded are always one tap away; once it is recorded (or has its project) so is taking it to Contenido a escala, the
  * next step. The menu keeps what is used now and then.
  */
-import { Clapperboard, Copy, CircleCheck, Ellipsis, RefreshCw } from "lucide-react";
+import { Clapperboard, Copy, CircleCheck, Ellipsis, Layers3, RefreshCw } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "../../../ui/popover.tsx";
 import { Tooltip } from "../../../ui/tooltip.tsx";
@@ -29,6 +29,7 @@ export function ScriptActions({
   onAnotherVersion,
   onScale,
   onDelete,
+  onRelated,
 }: {
   recorded: boolean;
   hasProject: boolean;
@@ -41,6 +42,8 @@ export function ScriptActions({
   onAnotherVersion: () => void;
   onScale: () => void;
   onDelete: () => void;
+  /** Opens what goes with the script. Absent where there is no local workspace. */
+  onRelated: (() => void) | undefined;
 }) {
   const scaleLabel = hasProject ? "Abrir en Contenido a escala" : "Editar a escala";
   const scaleIsNext = recorded || hasProject;
@@ -96,6 +99,12 @@ export function ScriptActions({
           <IconButton label="Más acciones" icon={<Ellipsis />} tooltipSide="bottom" />
         </MenuTrigger>
         <MenuContent align="end" className="w-auto min-w-52">
+          {onRelated ? (
+            <MenuItem onSelect={onRelated}>
+              <Layers3 aria-hidden="true" />
+              Lo relacionado
+            </MenuItem>
+          ) : null}
           <MenuItem disabled={!online} onSelect={onAnotherVersion}>
             <RefreshCw aria-hidden="true" />
             Otra versión

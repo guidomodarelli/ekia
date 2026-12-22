@@ -856,6 +856,10 @@ it("opens saved outcomes on demand and compares matching variants", async () => 
   mountVideo(reloop);
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: "Más opciones" }));
+  expect(
+    await screen.findByRole("menuitem", { name: "Lo relacionado" }),
+    "ERROR: El video no ofrece lo relacionado. POR QUÉ: Proyectos ya no está en el menú. CÓMO: Revisá el menú de video-header.tsx.",
+  ).toBeTruthy();
   await user.click(await screen.findByRole("menuitem", { name: "Resultados" }));
   const panel = await screen.findByRole("dialog", { name: "Resultados" });
   expect(
