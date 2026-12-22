@@ -9,24 +9,28 @@ En la compu, abrí Reloop y entrá a **Hoy**. En el celu, elegí **Hoy** en Lite
 | Si escribís | Qué se abre |
 | --- | --- |
 | Tengo diez minutos para grabar | Guiones que entrarían en ese tiempo, contando la preparación y dos lecturas |
-| Buscá turnos | Proyectos que coinciden con «turnos» |
+| Buscá turnos | Piezas que coinciden con «turnos» |
 | Mostrame lo que todavía no publiqué | Piezas aprobadas que aún no marcaste como publicadas |
-| Sacame cinco videos | Un pedido de variantes para revisar antes de enviarlo |
+| Sacame cinco videos | Un pedido en **Crear** para revisar antes de enviarlo |
 | Qué aprendimos | Resultados, devoluciones y preferencias |
 
 También podés seguir usando **Biblioteca**, **Guiones**, **Ideas**, **Series**, **Historias**, **Estudio** y **Contenido a escala**. Los enlaces anteriores a carpetas y filtros siguen abriendo la biblioteca.
 
-## Prepará el proyecto
+## Pedí lo que necesitás
 
-1. En **Crear**, escribí o dictá una idea, elegí material existente o soltá los archivos de esta pieza. Si solo querés anotarla, elegí **Guardar idea**.
-2. En **Proyectos**, abrí **Público y objetivo**. Contá para quién es, qué conoce, qué hay que explicar, qué le preocupa y qué querés que haga al final. Agregá la persona y el estilo cuando corresponda.
-3. Con **Vincular material existente** reuní las piezas que van juntas. Desvincular un archivo conserva el original. Si alguien editó el mismo campo desde otro dispositivo, elegí qué versión usar y volvé a guardar.
+1. En **Crear**, escribí o dictá qué querés. Si tenés grabaciones, soltalas ahí mismo. No hace falta elegir el formato: Claude lo decide por lo que pediste.
+2. Para usar algo que ya está en Reloop, abrí **Usar algo que ya tenés en Reloop**.
+3. Tocá **Enviar pedido**. Con **Claude atento** encendido empieza en esa compu. Si está apagado, el pedido queda guardado y empieza cuando lo enciendas.
+
+Si empezás con «Buscá…» o «Guardá una idea…», Reloop lo resuelve solo. Cuando no era eso lo que querías, tocá **Pedírselo a Claude**.
+
+En **Público y objetivo**, adentro de cada pieza, podés contar para quién es y qué querés que haga al final. Si alguien editó el mismo campo desde otro dispositivo, elegí qué versión usar y volvé a guardar.
 
 ## Seguí el pedido
 
-Antes de confirmar, revisá el tipo de trabajo, el texto y el material. Con **Claude atento** encendido y disponible, **Enviar pedido** lo deja en la cola de esa compu. Para usar otro asistente, elegí **Preparar pedido**, después **Copiar pedido** y pegalo en el asistente de la misma compu. Prepararlo deja el pedido pendiente hasta que lo tome un asistente.
+Para usar otro asistente, tocá **Pasar a otro asistente** en el pedido, después **Copiar pedido**, y pegalo en el asistente de la misma compu.
 
-El proyecto muestra la pregunta, el progreso y las entregas que ya se confirmaron. Respondé ahí si hace falta un dato. Si se interrumpe, usá **Retomar pedido**. Al cancelar, esperá la confirmación antes de iniciar otra edición. Las entregas vinculadas siguen en el proyecto.
+El pedido muestra la pregunta, el progreso y las entregas que ya se confirmaron. Respondé ahí si hace falta un dato. Si se interrumpe, usá **Retomar pedido**. Al cancelar, esperá la confirmación antes de iniciar otra edición. Las entregas vinculadas siguen con la pieza.
 
 ## Revisá lo que funcionó
 

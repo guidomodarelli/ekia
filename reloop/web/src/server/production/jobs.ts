@@ -15,6 +15,7 @@ import { availableResources, checkResources, recordingSources } from "./resource
 import { checkedText, projectKey, resourcesOf, revisionOf, workspaceOf } from "./workspace.ts";
 
 const DELIVERIES: Record<JobKind, string[]> = {
+  freeform: [],
   suggest: [],
   script: ["script"],
   series: ["series"],

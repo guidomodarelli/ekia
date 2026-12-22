@@ -267,7 +267,8 @@ it("saves once on desktop, shows that revision in Lite and fits the narrow playe
     ).not.toContain("/api/");
     await page.getByText(/1.25–2.75 s · Mezcla de audio de B/).waitFor();
     await input.fill("Mantené la apertura de la primera versión.");
-    await page.getByRole("button", { name: "Preparar pedido" }).click();
+    await page.getByRole("button", { name: "Enviar pedido" }).click();
+    await page.getByRole("button", { name: "Pasar a otro asistente" }).click();
     await page.getByRole("button", { name: "Copiar pedido" }).waitFor();
     const jobId = new URL(page.url()).searchParams.get("job");
     const saved = await (await fetch(app.url + "/api/production/jobs/" + jobId)).json();

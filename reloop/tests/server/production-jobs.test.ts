@@ -67,6 +67,19 @@ describe("durable jobs", () => {
     );
     await command(1, "cancel");
   });
+  it("completes a free request with whatever piece Claude chose, or with an answer alone", async () => {
+    const guide =
+      "ERROR: Un pedido libre no se pudo terminar. POR QUÉ: Claude decide el formato y a veces la respuesta alcanza. CÓMO: Revisá freeform en DELIVERIES de production/jobs.ts.";
+    await server.json("PUT", "/api/watch", { json: { enabled: true } });
+    const url = jobs + "/f111223344556677";
+    const sent = { ...request, kind: "freeform", request: "Quiero contar cómo sacar un turno" };
+    expect((await server.json("PUT", url, { json: sent }))[0], `${guide}`).toBe(200);
+    const { lease } = (await claim(url))[1];
+    expect((await report(lease, "complete", "Te dejé tres ángulos.", [], url))[1], `${guide}`).toMatchObject({
+      state: "completed",
+      kind: "freeform",
+    });
+  });
   it("never dispatches automatic work while the listener is off", async () => {
     const url = jobs + "/a111223344556677";
     await server.json("PUT", "/api/watch", { json: { enabled: false } });

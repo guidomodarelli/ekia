@@ -16,6 +16,8 @@ MISSING_RESULT = "No encontré la pieza pedida en Reloop. Revisá las entregas a
 LOST_CONTACT = "Perdí la conexión con Reloop. Revisá las piezas guardadas y retomá el pedido."
 CANCELLED = "Se frenó el pedido. Las piezas guardadas siguen disponibles."
 TASKS = {
+    "freeform": ("Decidí qué hace falta según el pedido y el material: un guion, una serie, historias, un carrusel, una edición "
+                 "o solo una respuesta. Usá la herramienta del kit que corresponda y vinculá cada pieza que crees."),
     "suggest": "Proponé una idea concreta en el mensaje final.",
     "script": "Escribí un guion grabable y guardalo con preproduction.py save. Conservá el vínculo con la idea o el episodio.",
     "series": "Armá la serie con sus episodios y guardala con series.py save.",

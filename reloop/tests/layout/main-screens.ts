@@ -123,10 +123,10 @@ function productionScreens(lite: boolean): MainScreen[] {
       routePath: listing,
       url: listing,
       fixture: "production",
-      protagonistIs: "el proyecto que reúne las piezas",
+      protagonistIs: "la pieza con todo lo relacionado",
       protagonist: scriptLink,
       frequentTask: {
-        description: "abrir el proyecto",
+        description: "abrir la pieza",
         maxClicks: 1,
         run: async (page) => {
           await scriptLink(page).click();

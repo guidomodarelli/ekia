@@ -1,18 +1,5 @@
 /** One action first. The rest of the queue is available without choosing a tool or browsing folders. */
-import {
-  ArrowRight,
-  Camera,
-  Check,
-  ChevronRight,
-  Clock3,
-  Film,
-  Layers3,
-  Mic,
-  NotebookPen,
-  Plus,
-  Reply,
-  Video,
-} from "lucide-react";
+import { ArrowRight, Camera, Check, ChevronRight, Clock3, Film, Layers3, Mic, Plus, Reply, Video } from "lucide-react";
 import { Button } from "../../../ui/button.tsx";
 import { assetLabels } from "../../../comun/production/catalog.ts";
 import { jobStateNames } from "../../../comun/production/constants/jobs.ts";
@@ -48,7 +35,7 @@ function MainTask({ task, lite }: { task: Focus; lite: boolean }) {
           <Button variant="ghost" asChild>
             <LocalLink href={address("projects", lite, { project: task.projectId })}>
               <Layers3 />
-              Ver proyecto
+              Ver lo relacionado
             </LocalLink>
           </Button>
         )}
@@ -128,12 +115,6 @@ export function Today({ data, lite, params }: ScreenProps) {
             </LocalLink>
           </Button>
         ) : null}
-        <Button variant="ghost" asChild>
-          <LocalLink href={address("lessons", lite)}>
-            <NotebookPen />
-            Qué aprendimos
-          </LocalLink>
-        </Button>
       </div>
       {rest.length ? (
         <section aria-label="Lo que sigue" className="mt-9">
@@ -141,7 +122,7 @@ export function Today({ data, lite, params }: ScreenProps) {
             <h2 className="display-title text-2xl">Lo que sigue</h2>
             <Button variant="link" asChild>
               <LocalLink href={address("projects", lite)}>
-                Ver proyectos
+                Ver todo
                 <ArrowRight />
               </LocalLink>
             </Button>

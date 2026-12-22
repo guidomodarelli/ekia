@@ -1,5 +1,6 @@
 /** Editorial tasks understood by the kit and portable to other assistants. */
 export const taskNames = {
+  freeform: "Pedido",
   suggest: "Proponer una idea",
   script: "Escribir un guion",
   series: "Preparar una serie",

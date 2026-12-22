@@ -55,7 +55,7 @@ export function RequestBox({
         sending: "Guardando…",
         placeholder: {
           phone: "Dictá una idea o pedí una edición…",
-          computer: "Escribí una idea, pedí un video o buscá un proyecto…",
+          computer: "Escribí una idea, pedí un video o buscá algo que ya tenés…",
         },
         dictate: "Dictar pedido",
         notices: {
