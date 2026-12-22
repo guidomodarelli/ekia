@@ -42,7 +42,10 @@ import { ReadingMode, type ReadingScript } from "./reading/reading-mode.tsx";
 import { hasLocalWorkspace } from "../../lib/device.ts";
 import { RelatedPieces } from "../production/related-pieces.tsx";
 import { ScriptActions } from "./script-actions.tsx";
-import { ScriptDurations } from "./script-durations.tsx";
+import { isShortText } from "../../../server/storage/short-text.ts";
+import { CopyableText } from "./copyable-text.tsx";
+import { usePostDescription } from "./use-post-description.ts";
+import { ReadingTime, ScriptDurations } from "./script-durations.tsx";
 import { ScriptDecisions, type ScriptDecisionEdit, type ScriptDecisionValues } from "./script-decisions.tsx";
 import type { RecordingPlan } from "../../api/queries/scripts.ts";
 import { RecordingPlanSection } from "./recording-plan-section.tsx";
@@ -236,6 +239,10 @@ export function ScriptEditor({
 
   const recordingPlan = useRecordingPlan(planOf(script), save);
   const shareResources = useShareResources(script.id, resourcesOf(script), save);
+
+  const postDescription = usePostDescription(script.descripcion ?? "", save);
+  // it stays in the page once the script has one, also while the person empties it to write another
+  const [hadDescription] = useState(!!script.descripcion);
 
   const [deliveryShown, setDeliveryShown] = useDeliveryNotes();
   const chosenHook = script.ganchos[script.elegido ?? 0];
@@ -486,6 +493,11 @@ export function ScriptEditor({
     notify.info(hooks > 1 ? `Copiado: ${hooks} ganchos + guion` : "Copiado: pegalo donde quieras.");
   }
 
+  async function copyDescription(): Promise<void> {
+    if (await copyText(postDescription.text)) notify.info("Copiado: pegalo en la descripción al publicar.");
+    else notify.error("No se pudo copiar la descripción: el navegador no dejó usar el portapapeles. Probá de nuevo.");
+  }
+
   async function openReading(): Promise<void> {
     await Promise.all([saveTexts(), saveVariants()]);
     const texts = currentTexts();
@@ -505,6 +517,7 @@ export function ScriptEditor({
     void saveVariants();
     recordingPlan.flush();
     shareResources.flushTexts();
+    postDescription.flush();
     return saving.current.queue;
   });
 
@@ -623,6 +636,8 @@ export function ScriptEditor({
     requestedSeconds,
   );
   const [measure] = versions;
+  const shortText = isShortText(decisions.forma);
+  const showsDescription = shortText || hadDescription || !!postDescription.text;
   const startOf = (line: number) => formatMinutesSeconds(measure.starts[line] ?? 0);
   const recorded = status === "grabado";
   const allVariantsFilled = variantFilled.every(Boolean);
@@ -649,9 +664,14 @@ export function ScriptEditor({
       />
       <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">
         <StatusBadge tone={recorded ? "approved" : "review"}>{recorded ? "Grabado" : "Por grabar"}</StatusBadge>
-        <ScriptDurations versions={versions} requestedSeconds={requestedSeconds} />
+        {shortText ? (
+          <ReadingTime phrases={[lineTexts.hook, ...lineTexts.parts, lineTexts.closing]} />
+        ) : (
+          <ScriptDurations versions={versions} requestedSeconds={requestedSeconds} />
+        )}
       </div>
       <ScriptActions
+        spoken={!shortText}
         recorded={recorded}
         hasProject={projectId !== null}
         online={online}
@@ -827,7 +847,7 @@ export function ScriptEditor({
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => askClaude(extraHookRequest(script.titulo, requestedSeconds))}
+                        onClick={() => askClaude(extraHookRequest(script.titulo, requestedSeconds, decisions.forma))}
                       >
                         <SparklesIcon />
                         Pedirle otro a Claude
@@ -862,30 +882,32 @@ export function ScriptEditor({
               </div>
             </li>
           ))}
-          <li key={closings.key} className={LINE_GRID}>
-            <LineTime start={startOf(partHtml.length + 1)} labeled />
-            <div className="min-w-0">
-              <PhraseLabel name={closing.name} />
-              <PhraseWithCamera
-                phraseName={closing.phrase}
-                shotCount={closingShots.length}
-                onOpenCamera={() => openCamera("closing")}
-              >
-                <EditableLine
-                  label={closing.name}
-                  html={closings.chosen}
-                  placeholder={closing.placeholder}
-                  className="font-semibold"
-                  lineRef={(element) => {
-                    lines.current.closing = element;
-                  }}
-                  onInput={onLineInput}
-                  onLeave={() => void saveTexts()}
-                />
-              </PhraseWithCamera>
-              <DeliveryNote note={script.cierre_como_decirlo} shown={deliveryShown} />
-            </div>
-          </li>
+          {shortText && !closings.chosen && !lineTexts.closing ? null : (
+            <li key={closings.key} className={LINE_GRID}>
+              <LineTime start={startOf(partHtml.length + 1)} labeled />
+              <div className="min-w-0">
+                <PhraseLabel name={closing.name} />
+                <PhraseWithCamera
+                  phraseName={closing.phrase}
+                  shotCount={closingShots.length}
+                  onOpenCamera={() => openCamera("closing")}
+                >
+                  <EditableLine
+                    label={closing.name}
+                    html={closings.chosen}
+                    placeholder={closing.placeholder}
+                    className="font-semibold"
+                    lineRef={(element) => {
+                      lines.current.closing = element;
+                    }}
+                    onInput={onLineInput}
+                    onLeave={() => void saveTexts()}
+                  />
+                </PhraseWithCamera>
+                <DeliveryNote note={script.cierre_como_decirlo} shown={deliveryShown} />
+              </div>
+            </li>
+          )}
           {closings.others.length ? (
             <li className={cn("-mt-2", UNDER_FIRST_COLUMN)}>
               <Collapsible
@@ -917,6 +939,20 @@ export function ScriptEditor({
             </li>
           ) : null}
         </ol>
+        {showsDescription ? (
+          <div className={cn("mt-7", UNDER_FIRST_COLUMN)}>
+            <CopyableText
+              label="Descripción de la publicación"
+              copyLabel="Copiar descripción"
+              placeholder="Lo que va escrito debajo del video. La primera línea es la que se ve sin abrirla."
+              value={postDescription.text}
+              online={online}
+              onChange={postDescription.change}
+              onCommit={postDescription.flush}
+              onCopy={() => void copyDescription()}
+            />
+          </div>
+        ) : null}
         <p className="mt-6 mb-10 text-[13px] leading-snug text-muted-foreground">
           Tocá cualquier línea para cambiarla: se guarda sola.
         </p>

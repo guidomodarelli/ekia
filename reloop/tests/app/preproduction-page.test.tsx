@@ -304,7 +304,7 @@ describe("Guiones", () => {
     expect(within(suggested).queryByRole("menuitemradio", { name: /^Reto/ })).toBeNull();
     const others = screen.getByRole("group", { name: "Los demás formatos" });
     expect(within(others).getByRole("menuitemradio", { name: /Mi error más grande/ })).toBeTruthy();
-    expect(screen.getAllByRole("menuitemradio")).toHaveLength(1 + 22);
+    expect(screen.getAllByRole("menuitemradio")).toHaveLength(1 + 23);
     // similar ones say what tells them apart
     expect(within(others).getByText("Un error tuyo: qué te costó y qué cambió.")).toBeTruthy();
     expect(within(suggested).getByText("Un error que comete mucha gente.")).toBeTruthy();

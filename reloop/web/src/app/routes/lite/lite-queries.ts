@@ -114,6 +114,8 @@ export interface Script {
   /** «Para grabar» and the resources to share ("missing" in a script saved before them). */
   para_grabar?: RecordingPlan;
   recursos?: ShareResources;
+  /** The text of the post, plain with its paragraphs. */
+  descripcion?: string;
   editado?: number;
 }
 

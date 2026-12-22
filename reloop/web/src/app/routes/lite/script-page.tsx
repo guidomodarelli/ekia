@@ -15,7 +15,8 @@ import { storiesKeys } from "../../api/queries/stories.ts";
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
 import { DeliveryNote, DeliveryToggle, useDeliveryNotes } from "../../components/delivery-notes.tsx";
 import { FREE_DURATION } from "../preproduction/preproduction-constants.ts";
-import { ScriptDurations } from "../preproduction/script-durations.tsx";
+import { isShortText } from "../../../server/storage/short-text.ts";
+import { ReadingTime, ScriptDurations } from "../preproduction/script-durations.tsx";
 import { isRecordingSearch, recordingHref } from "../recording/recording-links.ts";
 import { RecordingPage } from "../recording/recording-entry.tsx";
 import { closingTexts, intentLabel, requestLabel, shapeLabel } from "../preproduction/script-intent-model.ts";
@@ -28,6 +29,7 @@ import { scriptDuration, scriptPlainText, scriptRichText } from "./lite-format.t
 import { liteKeys, scriptQuery, scriptsQuery, type Script, type ScriptsAnswer } from "./lite-queries.ts";
 import { isLayerOpen, useLiteUi } from "./lite-ui.tsx";
 import { LoadingMascot } from "./loading-mascot.tsx";
+import { CopyableBlock } from "./recording-notes.tsx";
 import { ScriptExtras } from "./script-extras.tsx";
 import { PullToRefresh } from "./pull-to-refresh.tsx";
 import { markScriptSeen, speakingRateOf } from "./script-panel.tsx";
@@ -197,19 +199,23 @@ function ScriptDetail({ id }: { id: string }) {
           className="fixed inset-x-0 bottom-0 z-(--layer-page-floating) flex flex-col gap-[9px] bg-linear-to-b from-background/0 to-background to-[26%] px-4 pt-[18px]"
           style={{ paddingBottom: BOTTOM_SAFE_AREA }}
         >
-          <Button
-            size="lg"
-            className="w-full"
-            disabled={setState.isPending}
-            onClick={() => void navigate({ href: recordingHref(id, true) })}
-          >
-            <Clapperboard aria-hidden="true" />
-            Grabar por bloques
-          </Button>
-          <Button size="lg" variant="outline" className="w-full" onClick={() => void startReading(script.data)}>
-            <Play fill="currentColor" strokeWidth={0} aria-hidden="true" />
-            Leer mientras grabo
-          </Button>
+          {isShortText(script.data.forma) ? null : (
+            <>
+              <Button
+                size="lg"
+                className="w-full"
+                disabled={setState.isPending}
+                onClick={() => void navigate({ href: recordingHref(id, true) })}
+              >
+                <Clapperboard aria-hidden="true" />
+                Grabar por bloques
+              </Button>
+              <Button size="lg" variant="outline" className="w-full" onClick={() => void startReading(script.data)}>
+                <Play fill="currentColor" strokeWidth={0} aria-hidden="true" />
+                Leer mientras grabo
+              </Button>
+            </>
+          )}
           <Button
             variant="outline"
             size="lg"
@@ -243,7 +249,12 @@ function ScriptBody({ script, rate }: { script: Script; rate: number }) {
   return (
     <div>
       <div className="flex max-w-2xl flex-wrap items-center gap-x-2.5 gap-y-1 px-5 pt-0.5 pb-3 text-xs text-muted-foreground">
-        {versions.length > 1 || requestedSeconds !== FREE_DURATION ? (
+        {isShortText(script.forma) ? (
+          <>
+            <span className="font-medium">{status}</span>
+            <ReadingTime phrases={[...hooks.slice(0, 1).map(textOf), ...lines.map(textOf), closing]} />
+          </>
+        ) : versions.length > 1 || requestedSeconds !== FREE_DURATION ? (
           <>
             <span className="font-medium">{status}</span>
             <ScriptDurations versions={versions} requestedSeconds={requestedSeconds} />
@@ -287,6 +298,16 @@ function ScriptBody({ script, rate }: { script: Script; rate: number }) {
             delivery={script.cierre_como_decirlo}
             deliveryShown={deliveryShown}
           />
+        ) : null}
+        {script.descripcion ? (
+          <div className="mx-4 mb-4">
+            <CopyableBlock
+              title="Descripción de la publicación"
+              copyLabel="Copiar descripción"
+              text={script.descripcion}
+              copied="Copiado: pegalo en la descripción al publicar"
+            />
+          </div>
         ) : null}
       </ScriptExtras>
     </div>

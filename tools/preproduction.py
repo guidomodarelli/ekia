@@ -47,7 +47,8 @@ guion.json (lo escribe Claude). Desde la v2.5 es el guion simple de la página G
   "lineas": ["el desarrollo en una o más líneas, con pausas donde sea natural respirar", "…"],
   "ganchos_extra": ["otra forma de arrancar el mismo video (para Trial Reels o el armador)", "…"],   (opcional, hasta 2)
   "cierre": "lo último que se dice: cumple el pedido (ver abajo)",
-  "cierres_extra": ["otra opción del mismo pedido para elegir en la página", "…"]   (opcional, hasta 2)
+  "cierres_extra": ["otra opción del mismo pedido para elegir en la página", "…"],   (opcional, hasta 2)
+  "descripcion": "el texto de la publicación, con sus párrafos (opcional, hasta 2200 caracteres)"
 }
 Los textos llevan solo <em> para la palabra clave.
 Ningún texto se corta: uno que pasa su límite frena el guardado y dice cuál es, cuánto tiene y cuánto se admite (hasta 80
@@ -69,7 +70,10 @@ Tres decisiones separadas (cada una en su campo; la intención no se mezcla con 
     antes_despues (Antes y después) | historia (Historia) | comentario (Respondo un comentario) | sketch (Sketch) |
     reto (Reto) | diario (Día X de…) | error_propio (Mi error más grande) | dia_en_mi_vida (Un día en mi vida) |
     aprendizajes (Lo que aprendí) | expectativa_realidad (Expectativa vs. realidad) | haria_diferente (Qué haría
-    diferente) | tip (Tip rápido) | que_hago (Qué hago)
+    diferente) | tip (Tip rápido) | que_hago (Qué hago) | texto_corto (Texto corto sin voz)
+    texto_corto no lleva voz: una o dos frases en pantalla (el gancho y, si hace falta, una línea) sobre una toma propia,
+    que se lean en hasta 15 segundos. «lineas» puede ir vacía, no lleva cierre, y el desarrollo y el pedido van en
+    «descripcion». Si no entra, no se guarda y dice por qué. El video lo arma styles/kinetic/short_text.py.
     caso es un resultado real con su prueba; historia, un relato con conflicto y giro. error es el que comete mucha
     gente; error_propio, uno de la persona. lista son cosas útiles; aprendizajes, lecciones propias con de dónde
     salieron. comparacion compara dos opciones; expectativa_realidad, lo que se cree contra lo que pasa.
@@ -82,8 +86,9 @@ Tres decisiones separadas (cada una en su campo; la intención no se mezcla con 
   Con «pregunta», cerrá con una pregunta abierta que lleve «?». Con «ninguno», el cierre es opcional.
   Los demás pedidos requieren un cierre y admiten una afirmación. Con «comenta», incluí la palabra clave.
   Sugerencias por intención (orientan, no obligan):
-    educar → pasos, lista, demo, mito, error, tip, aprendizajes, haria_diferente; cierre guardar o pregunta.
-    inspirar → caso, antes_despues, historia, diario, error_propio, aprendizajes, haria_diferente, dia_en_mi_vida;
+    educar → pasos, lista, demo, mito, error, tip, aprendizajes, haria_diferente, texto_corto; cierre guardar o pregunta.
+    inspirar → caso, antes_despues, historia, diario, error_propio, aprendizajes, haria_diferente, dia_en_mi_vida,
+      texto_corto;
       cierre ninguno o compartir.
     entretener → sketch, reto, comparacion, expectativa_realidad, dia_en_mi_vida; cierre ninguno.
     vender → comparacion, objecion, demo, oferta, caso, que_hago, antes_despues; pedido directo: mensaje, comenta o enlace.
@@ -193,7 +198,7 @@ SHAPES = {"pasos": "Paso a paso", "lista": "Lista", "demo": "Demostración", "co
           "comentario": "Respondo un comentario", "sketch": "Sketch", "reto": "Reto", "diario": "Día X de…",
           "error_propio": "Mi error más grande", "dia_en_mi_vida": "Un día en mi vida",
           "aprendizajes": "Lo que aprendí", "expectativa_realidad": "Expectativa vs. realidad",
-          "haria_diferente": "Qué haría diferente", "tip": "Tip rápido", "que_hago": "Qué hago"}
+          "haria_diferente": "Qué haría diferente", "tip": "Tip rápido", "que_hago": "Qué hago", "texto_corto": "Texto corto sin voz"}
 REQUEST_TYPES = {"pregunta": "Pregunta para comentar", "guardar": "Que lo guarde", "compartir": "Que lo mande",
                  "comenta": "Que comente una palabra clave", "mensaje": "Que escriba por privado",
                  "seguime": "Que siga la cuenta", "enlace": "Que entre al link", "ninguno": "Sin pedido"}
@@ -237,6 +242,12 @@ MAX_KEYWORD_LENGTH = 30
 MAX_WHAT_IS_SENT_LENGTH = 200
 MAX_ANGLE_LENGTH = 40
 MAX_STYLE_NAME_LENGTH = 40
+MAX_POST_DESCRIPTION_LENGTH = 2200   # what Instagram takes in the description of a post
+SHORT_TEXT_SHAPE = "texto_corto"   # one or two phrases on screen, no voice: the same rules as storage/short-text.ts
+MAX_SHORT_TEXT_PHRASES = 2
+MAX_SHORT_TEXT_SECONDS = 15
+READING_TENTHS_PER_WORD = 4   # 2.5 words a second, and one more second for each phrase
+READING_TENTHS_PER_PHRASE = 10
 MAX_DELIVERY_NOTE_LENGTH = 160   # how to say a phrase: one short note, read at a glance while recording
 SHOT_TEXT_LIMITS = {"lugar": 60, "accion": 200}
 SHOT_TEXT_NAMES = {"lugar": "el lugar", "accion": "la acción"}
@@ -586,6 +597,41 @@ def intent_checks(g):
     return errors, warnings
 
 
+def is_short_text(g):
+    return g.get("forma") == SHORT_TEXT_SHAPE
+
+
+def reading_seconds(phrases):
+    """How long the phrases take to read, in whole seconds rounded up (as the server counts it)."""
+    counts = [count for count in map(word_count, phrases) if count]
+    tenths = sum(count * READING_TENTHS_PER_WORD + READING_TENTHS_PER_PHRASE for count in counts)
+    return -(-tenths // 10)
+
+
+def short_text_errors(g):
+    """What the server would refuse in a short text reel (the same words): too many phrases, or too much to read."""
+    if not is_short_text(g) or not g.get("ganchos"):
+        return []
+    shared = [part.get("texto") for part in g["partes"]] + [g.get("cierre")]
+    for number, hook in enumerate(recording_hooks(g), 1):
+        phrases = [text for text in [hook.get("dice"), *shared] if word_count(text)]
+        if len(phrases) > MAX_SHORT_TEXT_PHRASES:
+            return [f"El texto corto tiene {len(phrases)} frases en pantalla y van hasta {MAX_SHORT_TEXT_PHRASES}: dejá el gancho y una "
+                    "más, y pasá el resto a la descripción"]
+        seconds = reading_seconds(phrases)
+        if seconds > MAX_SHORT_TEXT_SECONDS:
+            return [f"El texto corto tarda {seconds} s en leerse con el gancho {number} y entran hasta {MAX_SHORT_TEXT_SECONDS}: "
+                    "acortalo y pasá el resto a la descripción"]
+    return []
+
+
+def description_errors(g):
+    description = g.get("descripcion")
+    if description is not None and not isinstance(description, str):
+        return ["«descripcion» tiene que ser un texto"]
+    return length_errors(paragraphs(description), MAX_POST_DESCRIPTION_LENGTH, "La descripción") if description else []
+
+
 def closing_warnings(g):
     """Check what the closing asks of the viewer, independently of its length."""
     request = request_of(g)
@@ -594,6 +640,8 @@ def closing_warnings(g):
         request_type = "pregunta"   # a script without a request is judged as before: a question
     elif not is_request_type(request_type):
         return []   # a type off the list is already an error (intent_checks): there is no request whose closing to judge
+    if is_short_text(g):
+        return []   # nobody speaks: what it asks goes in the description
     closing = g.get("cierre") or ""
     if request_type == "ninguno":
         return []
@@ -837,16 +885,20 @@ def local_script_checks(g):
         errors.append(f"«{field}» supera el límite de Reloop. Elegí hasta {MAX_HOOK_NUMBER} ganchos en total")
     if len(g.get("cierres_extra") or []) > MAX_EXTRA_CLOSINGS:
         errors.append(f"«cierres_extra» supera el límite de Reloop. Elegí hasta {MAX_EXTRA_CLOSINGS} alternativas al cierre")
-    if not parts:
+    if not parts and not is_short_text(g):
         errors.append("faltan las partes del guion")
     variants = [x for x in g.get("variantes") or [] if isinstance(x, dict)]
     errors.extend(direction_errors(hooks, variants, parts, {field: g.get(f"cierre_{field}") for field in DIRECTION_FIELDS}))
     errors.extend(script_text_errors(g))
+    errors.extend(description_errors(g))
+    errors.extend(short_text_errors(g))
     errors.extend(recording_plan_errors(g))
     errors.extend(resources_errors(g))
     intent_errors, intent_warnings = intent_checks(g)
     errors.extend(intent_errors)
     warnings.extend(intent_warnings)
+    if is_short_text(g) and "descripcion" in g and not has_text(g["descripcion"]):
+        warnings.append("falta «descripcion»: en un texto corto el desarrollo y el pedido van en el texto de la publicación")
     if not str(g.get("titulo") or "").strip():
         warnings.append("no tiene «titulo»")
     for i, x in enumerate(hooks, 1):
@@ -1003,6 +1055,12 @@ def total_estimate(words, scaled_pace, seconds):
 def print_script_times(script, pace, source, summary):
     """Use the saved target, including the one a replacement kept when the input omitted segundos."""
     openings = recording_hooks(script)
+    if is_short_text(script):
+        shared = [*(part.get("texto") for part in script["partes"]), script.get("cierre")]
+        times = " · ".join(f"con G{number} se lee en {reading_seconds([hook.get('dice'), *shared])} s"
+                           for number, hook in enumerate(openings, 1))
+        print(f"{summary} · sin voz · {times.removeprefix('con G1 ') if len(openings) == 1 else times}")
+        return
     shared_words = sum(word_count(part.get("texto")) for part in script["partes"]) + word_count(script.get("cierre"))
     requested_seconds = script.get("segundos") or 0
     scaled_pace = round(pace * PACE_SCALE)
@@ -1189,6 +1247,8 @@ def show(gid):
     print_direction(g.get("cierre_tomas"), g.get("cierre_como_decirlo"))
     for k, alternative in enumerate(g.get("cierres_extra") or [], 2):
         print(f"  Opción {k}: {strip_tags(alternative)}")
+    if g.get("descripcion"):
+        print(f"\nDescripción de la publicación:\n{g['descripcion']}")
     print_recording(g)
     print("\n" + json.dumps(g, ensure_ascii=False, indent=1))
     return chosen_hook

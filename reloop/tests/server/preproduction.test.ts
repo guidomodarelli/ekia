@@ -749,3 +749,52 @@ describe("how to say each phrase", () => {
     ).toEqual([400, { error: "La línea 1: «como_decirlo» tiene que ser un texto" }]);
   });
 });
+
+describe("a short text reel and the post description", () => {
+  const SHORT_ID = "20261222-170000";
+  const PATH = `/api/preproduction/scripts/${SHORT_ID}`;
+  const short = {
+    titulo: "Dos frases",
+    forma: "texto_corto",
+    ganchos: [{ dice: "Tu presupuesto no es caro." }],
+    partes: [{ texto: "Le falta un ejemplo." }],
+    descripcion: "  Primera   línea.\n\n\n\nEl desarrollo.  ",
+  };
+  type Saved = { descripcion?: string; partes: unknown[]; forma: string };
+
+  it("saves one or two phrases with the development in the description, and keeps what is not sent again", async () => {
+    const [status, saved] = await reloop.json<Saved>("PUT", PATH, { json: short });
+    expect([status, saved.descripcion]).toEqual([200, "Primera línea.\n\nEl desarrollo."]);
+    const [, onePhrase] = await reloop.json<Saved>("PUT", PATH, {
+      json: { titulo: "Una", ganchos: short.ganchos, partes: [] },
+    });
+    expect([onePhrase.partes, onePhrase.forma, onePhrase.descripcion]).toEqual([
+      [],
+      "texto_corto",
+      "Primera línea.\n\nEl desarrollo.",
+    ]);
+    const [, edited] = await reloop.json<Saved>("POST", PATH, { json: { descripcion: "Otra." } });
+    expect(edited.descripcion).toBe("Otra.");
+  });
+
+  it("refuses more phrases, or more text than what is read in 15 seconds, also when the page edits it", async () => {
+    await reloop.json("PUT", PATH, { json: short });
+    const [tooMany, manyAnswer] = await reloop.json<{ error: string }>("PUT", PATH, {
+      json: { ...short, cierre: "¿Te pasó?" },
+    });
+    expect([tooMany, manyAnswer.error]).toEqual([400, expect.stringContaining("3 frases en pantalla")]);
+    const [tooLong, longAnswer] = await reloop.json<{ error: string }>("POST", PATH, {
+      json: { gancho: "palabra ".repeat(40) },
+    });
+    expect([tooLong, longAnswer.error]).toEqual([400, expect.stringContaining("en leerse")]);
+    const [, kept] = await reloop.json<{ ganchos: { dice: string }[] }>("GET", PATH);
+    expect(kept.ganchos[0]?.dice).toBe("Tu presupuesto no es caro.");
+  });
+
+  it("still asks for the lines of a spoken script", async () => {
+    const [status, answer] = await reloop.json<{ error: string }>("PUT", "/api/preproduction/scripts/20261222-170001", {
+      json: { ...short, forma: "tip", partes: [] },
+    });
+    expect([status, answer.error]).toEqual([400, "Al guion le faltan los ganchos o las partes"]);
+  });
+});

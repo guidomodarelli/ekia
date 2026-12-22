@@ -48,7 +48,8 @@ class ListsTests(unittest.TestCase):
     def test_every_value_of_every_list_is_accepted(self):
         for field, values in (("intencion", preproduction.INTENTS), ("forma", preproduction.SHAPES)):
             for value in values:
-                self.assertEqual(checked(script(**{field: value}))[0], [], f"{field}={value}")
+                fits = {"lineas": [], "cierre": ""} if value == preproduction.SHORT_TEXT_SHAPE else {}   # only what is read on screen
+                self.assertEqual(checked(script(**{field: value, **fits}))[0], [], f"{field}={value}")
         for value in preproduction.REQUEST_TYPES:
             closing = "Comentá GUIA y te la mando." if value != "pregunta" else QUESTION
             errors, _ = checked(script(pedido={"tipo": value, "palabra": "GUIA", "que": "la guía"}, cierre=closing))

@@ -20,6 +20,7 @@ import { MicrophoneIcon } from "./preproduction-icons.tsx";
 export function ScriptActions({
   recorded,
   hasProject,
+  spoken,
   online,
   onRead,
   onRecord,
@@ -33,6 +34,8 @@ export function ScriptActions({
 }: {
   recorded: boolean;
   hasProject: boolean;
+  /** Whether someone says it: a reel of only text has nothing to read while recording. */
+  spoken: boolean;
   online: boolean;
   onRead: () => void;
   onRecord: () => void;
@@ -60,16 +63,20 @@ export function ScriptActions({
   );
   return (
     <div className="mt-4 flex flex-wrap items-center gap-2">
-      <Button disabled={!online || preparingRecording} onClick={onRecord}>
-        <Clapperboard aria-hidden="true" />
-        {preparingRecording ? "Guardando guion…" : "Grabar por bloques"}
-      </Button>
-      <Tooltip label="La compu te dice cada frase y te avisa cuando la dijiste completa" side="bottom">
-        <Button variant="outline" onClick={onRead}>
-          <MicrophoneIcon />
-          Leer mientras grabo
-        </Button>
-      </Tooltip>
+      {spoken ? (
+        <>
+          <Button disabled={!online || preparingRecording} onClick={onRecord}>
+            <Clapperboard aria-hidden="true" />
+            {preparingRecording ? "Guardando guion…" : "Grabar por bloques"}
+          </Button>
+          <Tooltip label="La compu te dice cada frase y te avisa cuando la dijiste completa" side="bottom">
+            <Button variant="outline" onClick={onRead}>
+              <MicrophoneIcon />
+              Leer mientras grabo
+            </Button>
+          </Tooltip>
+        </>
+      ) : null}
       <Button variant="outline" onClick={onCopy}>
         <Copy aria-hidden="true" />
         Copiar guion

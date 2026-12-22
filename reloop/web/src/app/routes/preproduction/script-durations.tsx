@@ -3,10 +3,24 @@
  *
  * @module script-durations
  */
+import { MAX_SHORT_TEXT_SECONDS, readingSeconds } from "../../../server/storage/short-text.ts";
 import { durationRange, formatMinutesSeconds, type DurationRange, type ScriptMeasure } from "./script-text.ts";
 
 /** A short opening can take less than a second. */
 const seconds = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 });
+
+/** A short text reel is read, not said: how long that takes with the chosen hook, and how much fits. */
+export function ReadingTime({ phrases }: { phrases: readonly string[] }) {
+  const needed = readingSeconds(phrases);
+  return (
+    <span>
+      Se lee en {needed} s
+      {needed > MAX_SHORT_TEXT_SECONDS ? (
+        <span className="text-warning-foreground"> · entran hasta {MAX_SHORT_TEXT_SECONDS} s</span>
+      ) : null}
+    </span>
+  );
+}
 
 /** Show the distance from the nearest limit, even if rounding would make the total look in range. */
 function timingOf(version: ScriptMeasure, range: DurationRange | null, approximation = "") {

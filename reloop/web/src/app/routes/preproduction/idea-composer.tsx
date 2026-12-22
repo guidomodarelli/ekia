@@ -11,6 +11,7 @@ import { Button, IconButton } from "../../../ui/button.tsx";
 import { ChoiceMenu } from "../../../ui/choice-menu.tsx";
 import { AutoGrowTextarea } from "../../../ui/fields.tsx";
 import { notify } from "../../../ui/toaster.tsx";
+import { isShortText } from "../../../server/storage/short-text.ts";
 import { useApi } from "../../api/api-context.tsx";
 import { IS_PHONE } from "../../lib/device.ts";
 import { useDictation, useDictationNotice } from "../../lib/use-dictation.ts";
@@ -135,7 +136,9 @@ export function IdeaComposer({
         />
       </div>
       <div className="flex items-end gap-2">
-        <LengthPicker seconds={seconds} wordsPerSecond={wordsPerSecond} onChange={onSecondsChange} />
+        {isShortText(shape) ? null : (
+          <LengthPicker seconds={seconds} wordsPerSecond={wordsPerSecond} onChange={onSecondsChange} />
+        )}
         <AutoGrowTextarea
           ref={textareaRef}
           rows={1}

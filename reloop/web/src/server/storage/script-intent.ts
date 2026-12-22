@@ -45,6 +45,7 @@ export const SCRIPT_SHAPES = {
   haria_diferente: "Qué haría diferente",
   tip: "Tip rápido",
   que_hago: "Qué hago",
+  texto_corto: "Texto corto sin voz",
 } as const;
 
 /** What the viewer is asked at the end (value → what the person reads). */
@@ -69,7 +70,7 @@ export const SUGGESTED_BY_INTENT: Record<
   { shapes: readonly ScriptShape[]; requests: readonly ScriptRequestType[] }
 > = {
   educar: {
-    shapes: ["pasos", "lista", "demo", "mito", "error", "tip", "aprendizajes", "haria_diferente"],
+    shapes: ["pasos", "lista", "demo", "mito", "error", "tip", "aprendizajes", "haria_diferente", "texto_corto"],
     requests: ["guardar", "pregunta"],
   },
   inspirar: {
@@ -82,6 +83,7 @@ export const SUGGESTED_BY_INTENT: Record<
       "aprendizajes",
       "haria_diferente",
       "dia_en_mi_vida",
+      "texto_corto",
     ],
     requests: ["ninguno", "compartir"],
   },

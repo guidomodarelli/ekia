@@ -95,6 +95,8 @@ export interface Script {
   para_grabar?: RecordingPlan;
   /** What the video promises to send (the word the viewers comment is `pedido.palabra`); missing in a script saved before it. */
   recursos?: ShareResources;
+  /** The text of the post («Descripción de la publicación»), plain with its paragraphs. */
+  descripcion?: string;
   /** The speaking pace it was written for (words per second). */
   ritmo?: number | null;
   segundos?: number;
@@ -118,6 +120,7 @@ export interface ScriptEdit {
   para_grabar?: RecordingPlanEdit;
   /** «Recursos para compartir»: the fields that change; the files are the ids of the ones already uploaded. */
   recursos?: ResourcesEdit;
+  descripcion?: string;
 }
 
 /** `POST /api/preproduction/delete` and `/api/preproduction/restore`. */

@@ -32,19 +32,25 @@ function PlanList({ title, items, numbered }: { title: string; items: readonly s
 }
 
 /** A text to paste where the person answers, with its «Copiar». */
-function CopyableBlock({ title, copyLabel, text }: { title: string; copyLabel: string; text: string }) {
+export function CopyableBlock({
+  title,
+  copyLabel,
+  text,
+  copied = "Copiado: pegalo donde le contestás",
+}: {
+  title: string;
+  copyLabel: string;
+  text: string;
+  /** What the notice says after copying. */
+  copied?: string;
+}) {
   const ui = useLiteUi();
   if (!text.trim()) return null;
   return (
     <div>
       <h4 className="m-0 text-[14px] font-medium">{title}</h4>
       <p className="m-0 mt-1 text-[15px] leading-snug whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</p>
-      <Button
-        variant="outline"
-        size="sm"
-        className="mt-2"
-        onClick={() => void copyAndSay(text, ui, "Copiado: pegalo donde le contestás")}
-      >
+      <Button variant="outline" size="sm" className="mt-2" onClick={() => void copyAndSay(text, ui, copied)}>
         <Copy />
         {copyLabel}
       </Button>

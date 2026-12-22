@@ -48,6 +48,7 @@ const SHAPE_HINTS: Partial<Record<ScriptShape, string>> = {
   caso: "Un resultado real con su prueba.",
   historia: "Un relato con conflicto y giro.",
   pasos: "Qué hacer, en orden.",
+  texto_corto: "Una o dos frases en pantalla. El desarrollo va en la descripción.",
   tip: "Un solo consejo que se aplica ya, sin pasos.",
 };
 
