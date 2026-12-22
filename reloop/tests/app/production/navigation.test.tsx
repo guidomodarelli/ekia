@@ -206,6 +206,36 @@ it("opens what goes with a script from its own page", async () => {
     "ERROR: El guion no abre lo que va con él. POR QUÉ: Proyectos ya no está en el menú. CÓMO: Revisá el botón «Lo relacionado» de lite/script-page.tsx.",
   ).toBe("/lite/v/abcdeabcde");
 });
+it("keeps the list of pieces one click away when nothing is pending", async () => {
+  await openPage("/", {
+    "GET /api/production/catalog": ok({
+      assets: [{ ...video, stage: "published", result: { views: 100 } }],
+      unavailable: [],
+    }),
+  });
+  await screen.findByRole("heading", { name: "Ya revisaste lo pendiente" });
+  expect(
+    screen.getByRole("link", { name: "Tus piezas" }).getAttribute("href"),
+    "ERROR: Sin pendientes no hay forma de llegar a las piezas. POR QUÉ: Proyectos ya no está en el menú y Hoy es la entrada al listado. CÓMO: Mostrá «Tus piezas» en today.tsx siempre que haya proyectos.",
+  ).toBe("/proyectos");
+});
+it("sends the linked material when an idea about it is written", async () => {
+  await openPage("/crear?resource=" + script.key);
+  const text = "Guardá esta idea: una continuación del guion adjunto";
+  fireEvent.change(await screen.findByRole("textbox", { name: "Tu pedido" }), { target: { value: text } });
+  expect(screen.getByRole("button", { name: "Desvincular " + script.title }), `${oneBoxError}`).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /Guardar idea|Enviar pedido/ }));
+  await waitFor(() =>
+    expect(
+      server.requests.some((call) => call.method !== "GET"),
+      `${oneBoxError}`,
+    ).toBe(true),
+  );
+  expect(
+    server.requests.find((call) => call.method !== "GET")?.json,
+    "ERROR: Se perdió el material vinculado a la idea. POR QUÉ: La página lo muestra adjunto, y Ideas solo guarda texto. CÓMO: Revisá `idea` en create.tsx.",
+  ).toMatchObject({ request: text, resources: [script.key] });
+});
 it("shows every eligible script when the person asks for the recording list", async () => {
   const scripts = Array.from({ length: 8 }, (_, index) => ({
     ...script,

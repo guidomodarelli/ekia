@@ -108,7 +108,8 @@ function Editor({
   const direct = forClaude || !!locked.length || !!linkedKind;
   const captured = params.get("action") === "idea" && !files.length && !selected.length;
   const destination = direct || captured ? "" : shortcut(intent, lite);
-  const idea = !direct && (captured || (intent.action === "idea" && !hasVideo));
+  // Ideas only keeps text: with anything attached, the request goes to Claude so the material is not lost.
+  const idea = !direct && (captured || (intent.action === "idea" && !files.length && !selected.length));
   const kind = locked.length ? "compare" : (linkedKind ?? (intent.action === "create" ? intent.kind : "freeform"));
   const missing = !idea && !destination && (kind === "edit" || kind === "variants") && !hasVideo;
   const unavailable = selected.some((key) => !data.assets.some((asset) => asset.key === key));
