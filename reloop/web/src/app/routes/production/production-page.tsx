@@ -1,8 +1,8 @@
 /** Shared hierarchy and recovery states on the computer and in Lite. */
-import { Navigate, useLocation, useNavigate } from "@tanstack/react-router";
+import { Navigate, useLocation } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect } from "react";
-import { Layers3, NotebookPen, Plus, RefreshCw, Search } from "lucide-react";
-import { Button, IconButton } from "../../../ui/button.tsx";
+import { Plus, RefreshCw, Search } from "lucide-react";
+import { Button } from "../../../ui/button.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
 import { LiteNavigation } from "../lite/home-page.tsx";
@@ -26,7 +26,6 @@ export function ProductionPage({ section, lite = false }: { section: Section; li
 }
 function Workspace({ section, lite }: { section: Section; lite: boolean }) {
   const location = useLocation();
-  const navigate = useNavigate();
   const params = new URLSearchParams(location.searchStr);
   const data = useProduction();
   const props = { lite, data, params };
@@ -37,20 +36,6 @@ function Workspace({ section, lite }: { section: Section; lite: boolean }) {
   const header = (
     <>
       <span className="mr-auto font-semibold tracking-tight">{title}</span>
-      {lite && section !== "projects" ? (
-        <IconButton
-          label="Proyectos"
-          icon={<Layers3 />}
-          onClick={() => void navigate({ href: address("projects", lite) })}
-        />
-      ) : null}
-      {lite && section !== "lessons" ? (
-        <IconButton
-          label="Aprendizajes"
-          icon={<NotebookPen />}
-          onClick={() => void navigate({ href: address("lessons", lite) })}
-        />
-      ) : null}
       <Button variant="ghost" size="sm" onClick={openQuickRequest}>
         <Search /> Pedir o buscar <span className="hidden text-xs text-muted-foreground lg:inline">Ctrl K</span>
       </Button>
@@ -104,7 +89,7 @@ function Workspace({ section, lite }: { section: Section; lite: boolean }) {
       </section>
     );
   return (
-    <SidebarLayout sidebar={{ active: section }} header={header}>
+    <SidebarLayout sidebar={{ active: section === "create" ? "create" : "today" }} header={header}>
       {body}
     </SidebarLayout>
   );

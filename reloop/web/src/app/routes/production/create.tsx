@@ -1,13 +1,12 @@
-/** Capture a request, suggest a format and carry the current resources into the production queue. */
+/** One box and the videos. Claude decides the format; the person only corrects a wrong shortcut. */
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { Check, Paperclip, Upload, X } from "lucide-react";
+import { Paperclip, Send, Upload, X } from "lucide-react";
 import { useState } from "react";
 import { describeChoices, type ComparisonManifest } from "../../../comun/comparison.ts";
 import { taskNames, jobLimits } from "../../../comun/production/constants/jobs.ts";
 import type { JobKind } from "../../../comun/production/jobs.ts";
-import { IconButton } from "../../../ui/button.tsx";
-import { SelectField } from "../../../ui/fields.tsx";
+import { Button, IconButton } from "../../../ui/button.tsx";
 import { FileDropZone } from "../../../ui/file-drop-zone.tsx";
 import { ProgressBar } from "../../../ui/feedback.tsx";
 import { useApi } from "../../api/api-context.tsx";
@@ -21,11 +20,10 @@ import { intentOf } from "./intent.ts";
 import { address, LocalLink } from "./links.tsx";
 import { shortcut } from "./quick-request.tsx";
 import { RequestBox, intentLabel } from "./request-box.tsx";
-import { choiceTitle, footage } from "./project-model.ts";
+import { footage } from "./project-model.ts";
 import { useRequestDraft } from "./draft.ts";
 import { useSubmission } from "./use-submission.ts";
 
-const formats = Object.entries(taskNames).map(([value, label]) => ({ value, label }));
 const allowedKind = (kind: string | null): kind is JobKind => !!kind && Object.hasOwn(taskNames, kind);
 
 export default function Create(props: ScreenProps) {
@@ -71,8 +69,7 @@ function Editor({
   const [newProject] = useState(() => "project:" + newId());
   const resource = params.get("resource") ?? "";
   const candidates = data.projects.filter((item) => item.assets.some((asset) => asset.key === (resource || locked[0])));
-  const initial = params.get("project") ?? (candidates.length === 1 ? candidates[0]!.id : "");
-  const [projectId, setProjectId] = useState(initial);
+  const projectId = params.get("project") ?? (candidates.length === 1 ? candidates[0]!.id : "");
   const project = data.projects.find((item) => item.id === projectId);
   const { text, setText, clear, unsaved } = useRequestDraft(
     draft ? "#" + draft.id : params.toString(),
@@ -95,28 +92,23 @@ function Editor({
   const correction = draft?.correction;
   const location = correction?.resource === resource && selected.includes(resource) ? correction.location : "";
   const request = [location, text.trim()].filter(Boolean).join("\n");
-  const [chosen, setChosen] = useState(params.get("action") === "idea" ? "idea" : (params.get("kind") ?? ""));
-  const [preferredMode, setMode] = useState<"auto" | "manual" | null>(null);
-  const automatic =
+  const requestedKind = params.get("kind");
+  const linkedKind = allowedKind(requestedKind) ? requestedKind : undefined;
+  // The shortcuts guess from the words. The person can overrule them and hand the text to Claude.
+  const [forClaude, setForClaude] = useState(false);
+  const listening =
     !!attentive?.enabled && attentive.claude === "ready" && !!(attentive.listening || attentive.working);
-  const mode = preferredMode ?? (automatic ? "auto" : "manual");
   const hasVideo =
     !!files.length ||
     selected.some(
       (key) => key.startsWith("video:") && (!source?.supports?.includes(key) || source.takes?.includes(key)),
     );
   const intent = intentOf(text, hasVideo);
-  const destination = chosen || locked.length ? "" : shortcut(intent, lite);
-  const idea = chosen === "idea" || (!chosen && intent.action === "idea" && !hasVideo);
-  const kind = locked.length
-    ? "compare"
-    : allowedKind(chosen)
-      ? chosen
-      : intent.action === "create"
-        ? intent.kind
-        : hasVideo
-          ? "edit"
-          : "script";
+  const direct = forClaude || !!locked.length || !!linkedKind;
+  const captured = params.get("action") === "idea" && !files.length && !selected.length;
+  const destination = direct || captured ? "" : shortcut(intent, lite);
+  const idea = !direct && (captured || (intent.action === "idea" && !hasVideo));
+  const kind = locked.length ? "compare" : (linkedKind ?? (intent.action === "create" ? intent.kind : "freeform"));
   const missing = !idea && !destination && (kind === "edit" || kind === "variants") && !hasVideo;
   const unavailable = selected.some((key) => !data.assets.some((asset) => asset.key === key));
   const issue = missing
@@ -132,9 +124,7 @@ function Editor({
       ? "Guardar idea"
       : submission.error
         ? "Reintentar"
-        : mode === "auto"
-          ? "Enviar pedido"
-          : "Preparar pedido";
+        : "Enviar pedido";
   function submit() {
     if (submission.pending || !text.trim()) return;
     if (destination) {
@@ -152,7 +142,7 @@ function Editor({
       request: {
         request,
         kind,
-        mode,
+        mode: "auto",
         projectId: project?.id ?? newProject,
         resources: selected,
         ...(comparison ? { comparisonRevision: comparison.revision } : {}),
@@ -175,7 +165,6 @@ function Editor({
         ),
       ]);
       if (!text.trim()) setText(valid.length === 1 ? "Editá este video." : "Armá una edición con estas tomas.");
-      if (chosen === "idea") setChosen("edit");
       submission.reset();
     }
   }
@@ -224,112 +213,75 @@ function Editor({
           submit={submit}
         />
       </div>
-      {destination ? (
-        <p className="mt-3 text-sm text-muted-foreground">Voy a buscarlo en Reloop.</p>
+      {destination || idea ? (
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+          <p>{destination ? "Voy a buscarlo en Reloop." : "Queda en Ideas para desarrollarla después."}</p>
+          <Button
+            variant="link"
+            size="sm"
+            disabled={submission.pending}
+            onClick={() => {
+              setForClaude(true);
+              submission.reset();
+            }}
+          >
+            <Send />
+            Pedírselo a Claude
+          </Button>
+        </div>
       ) : (
-        <>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <label className="grid gap-2 text-sm font-medium">
-              {chosen ? "Qué vamos a hacer" : "Sugerencia"}
-              <SelectField
-                aria-label="Tipo de pedido"
-                value={idea ? "idea" : kind}
-                options={[
-                  { value: "idea", label: "Guardar una idea", disabled: !!files.length || !!selected.length },
-                  ...formats.filter((option) => option.value !== "compare" || !!locked.length),
-                ]}
-                disabled={!!locked.length || submission.pending}
-                onValueChange={(value) => {
-                  setChosen(value);
-                  submission.reset();
-                }}
-              />
-            </label>
-            {!idea ? (
-              <label className="grid gap-2 text-sm font-medium">
-                Proyecto
-                <SelectField
-                  aria-label="Proyecto"
-                  value={project?.id ?? ""}
-                  disabled={submission.pending}
-                  options={[
-                    { value: "", label: "Uno nuevo" },
-                    ...data.projects.map((item) => ({ value: item.id, label: choiceTitle(item.title) })),
-                  ]}
-                  onValueChange={(value) => {
-                    setProjectId(value);
-                    submission.reset();
-                  }}
-                />
-              </label>
-            ) : null}
-          </div>
-          {issue ? (
-            <p role="status" className="mt-2 text-sm text-muted-foreground">
-              {issue}
-            </p>
+        <p className="mt-3 text-sm text-muted-foreground">
+          {listening
+            ? "Claude lo hace en esta compu y te deja el resultado acá."
+            : "Claude atento está apagado. El pedido queda guardado y empieza cuando lo enciendas."}
+        </p>
+      )}
+      {issue && !destination ? (
+        <p role="status" className="mt-2 text-sm">
+          {issue}
+        </p>
+      ) : null}
+      {destination ? null : (
+        <div className="mt-6 space-y-4">
+          {!locked.length ? (
+            <FileDropZone
+              accept={RAW_VIDEO_ACCEPT}
+              multiple
+              onFiles={addFiles}
+              className="min-h-22"
+              title={
+                <span className="flex items-center gap-2 font-semibold text-foreground">
+                  <Upload className="size-4" aria-hidden="true" />
+                  Elegí o arrastrá tus videos
+                </span>
+              }
+              hint="Se guardan en la biblioteca local al enviar."
+            />
           ) : null}
-          {!idea ? (
-            <div className="mt-6 space-y-4">
-              {!locked.length ? (
-                <FileDropZone
-                  accept={RAW_VIDEO_ACCEPT}
-                  multiple
-                  onFiles={addFiles}
-                  className="min-h-22"
-                  title={
-                    <span className="flex items-center gap-2 font-semibold text-foreground">
-                      <Upload className="size-4" aria-hidden="true" />
-                      Elegí o arrastrá tus videos
-                    </span>
-                  }
-                  hint="Se guardan en la biblioteca local al enviar."
-                />
-              ) : null}
-              {fileIssue ? <p role="alert">{fileIssue}</p> : null}
-              {files.map((file, index) => (
-                <div key={file.name + index} className="flex items-center gap-2 text-sm">
-                  <Paperclip className="size-4" aria-hidden="true" />
-                  <span className="min-w-0 flex-1">{file.name}</span>
-                  <IconButton
-                    label={"Quitar " + file.name}
-                    icon={<X />}
-                    disabled={submission.pending}
-                    onClick={() => setFiles(files.filter((item) => item !== file))}
-                  />
-                </div>
-              ))}
-              <AssetPicker
-                assets={data.assets}
-                selected={selected}
-                locked={locked}
+          {fileIssue ? <p role="alert">{fileIssue}</p> : null}
+          {files.map((file, index) => (
+            <div key={file.name + index} className="flex items-center gap-2 text-sm">
+              <Paperclip className="size-4" aria-hidden="true" />
+              <span className="min-w-0 flex-1">{file.name}</span>
+              <IconButton
+                label={"Quitar " + file.name}
+                icon={<X />}
                 disabled={submission.pending}
-                onChange={(items) => {
-                  setSelected(items);
-                  submission.reset();
-                }}
+                onClick={() => setFiles(files.filter((item) => item !== file))}
               />
-              <label className="grid gap-2 text-sm font-medium">
-                Cómo seguir
-                <SelectField
-                  value={mode}
-                  options={[
-                    { value: "manual", label: "Pasarlo a Codex u otro asistente" },
-                    { value: "auto", label: "Claude atento en esta compu", disabled: !automatic },
-                  ]}
-                  disabled={submission.pending}
-                  onValueChange={(value) => setMode(value === "auto" ? "auto" : "manual")}
-                />
-              </label>
-              <p className="flex items-start gap-2 text-sm text-muted-foreground">
-                <Check className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                {mode === "manual"
-                  ? "Queda guardado para que lo copies y lo continúes con tu asistente."
-                  : "El trabajo empieza en esta compu y vuelve a Reloop para tu revisión."}
-              </p>
             </div>
-          ) : null}
-        </>
+          ))}
+          <AssetPicker
+            assets={data.assets}
+            selected={selected}
+            locked={locked}
+            disabled={submission.pending}
+            onChange={(items) => {
+              setSelected(items);
+              submission.reset();
+            }}
+          />
+        </div>
       )}
       {submission.progress ? (
         <div className="mt-3" role="status">

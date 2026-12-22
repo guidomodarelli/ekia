@@ -21,6 +21,8 @@ const consentError =
   "ERROR: La corrección no quedó como propuesta puntual. POR QUÉ: Recordar una preferencia necesita una decisión explícita. CÓMO: Revisá el paso a Crear y la confirmación en preferences.tsx.";
 const requestError =
   "ERROR: Se inició o bloqueó la edición sin tener material. POR QUÉ: Antes de crear variantes tiene que poder corregirse el pedido y elegir un video. CÓMO: Revisá la validación previa al envío en create.tsx.";
+const oneBoxError =
+  "ERROR: Crear volvió a pedir decisiones o mandó otra cosa. POR QUÉ: La persona escribe qué quiere y Claude decide el formato y dónde va. CÓMO: Revisá el armado del pedido en create.tsx.";
 const cloudError =
   "ERROR: El modo remoto intentó abrir la producción local. POR QUÉ: La biblioteca compartida debe funcionar sin consultar datos de esta computadora. CÓMO: Revisá hasLocalWorkspace en device.ts y production-routes.tsx.";
 const ideaError =
@@ -83,14 +85,19 @@ afterEach(async () => {
   localStorage.clear();
   await server?.stop();
 });
-it("presents one next step, keeps the five destinations and links straight to the script", async () => {
+it("presents one next step, keeps the everyday destinations and links straight to the script", async () => {
   await openPage("/");
   expect(await screen.findByRole("heading", { name: "El primer paso", level: 1 }), `${todayError}`).toBeTruthy();
   expect(screen.getByRole("link", { name: "Grabar ahora" }).getAttribute("href"), `${todayError}`).toBe(
     "/preproduction?record=1#/g/20261219-123456",
   );
-  for (const section of ["Hoy", "Crear", "Proyectos", "Biblioteca", "Aprendizajes"])
+  for (const section of ["Hoy", "Crear", "Biblioteca"])
     expect(screen.getAllByRole("link", { name: section })[0], `${todayError}`).toBeTruthy();
+  for (const section of ["Proyectos", "Aprendizajes"])
+    expect(
+      screen.queryByRole("link", { name: section }),
+      "ERROR: Volvió al menú una sección que se quitó. POR QUÉ: Lo relacionado se abre desde cada pieza y Claude guarda lo que hay que recordar. CÓMO: Sacala de app-sidebar.tsx y de today.tsx.",
+    ).toBeNull();
 });
 it("opens the saved comparison revision with both literal video identifiers", async () => {
   const endpoint = "/api/compare/1234e00006/12345e6789/revisions/2";
@@ -159,7 +166,7 @@ it("keeps Lite one tap from capture and recording without losing the old links",
 });
 it("finds projects by topic, expands the brief and keeps changes while folded", async () => {
   await openPage("/proyectos");
-  const search = await screen.findByRole("searchbox", { name: "Buscar proyectos" });
+  const search = await screen.findByRole("searchbox", { name: "Buscar piezas" });
   fireEvent.change(search, { target: { value: "primer" } });
   expect(screen.queryByText(video.title), `${briefError}`).toBeNull();
   fireEvent.click(screen.getByRole("link", { name: /El primer paso/ }));
@@ -191,14 +198,10 @@ it("does not turn an observation into a preference until the person confirms it"
     `${consentError}`,
   ).toBe(false);
 });
-it("only proposes a video edit after an explicit request or material", async () => {
-  await openPage("/crear");
+it("asks for a video before an edit that was opened without one", async () => {
+  await openPage("/crear?kind=edit");
   const request = await screen.findByRole("textbox", { name: "Tu pedido" });
-  fireEvent.change(request, { target: { value: "Sacame cinco videos" } });
-  expect(
-    await screen.findByText("Sacar varias piezas", { selector: "option:checked" }),
-    `${requestError}`,
-  ).toBeTruthy();
+  fireEvent.change(request, { target: { value: "Dejá solo la mejor toma" } });
   expect(screen.getByText(/Elegí o subí un video/), `${requestError}`).toBeTruthy();
   expect(request.hasAttribute("disabled"), `${requestError}`).toBe(false);
   expect(screen.queryByText("Guardando…"), `${requestError}`).toBeNull();
@@ -206,6 +209,39 @@ it("only proposes a video edit after an explicit request or material", async () 
     server.requests.some((call) => call.method !== "GET"),
     `${requestError}`,
   ).toBe(false);
+});
+it("sends what the person wrote without asking for a format, a project or an assistant", async () => {
+  await openPage("/crear");
+  const request = await screen.findByRole("textbox", { name: "Tu pedido" });
+  fireEvent.change(request, { target: { value: "Quiero contar cómo sacar un turno" } });
+  expect(within(screen.getByRole("main")).queryAllByRole("combobox"), `${oneBoxError}`).toHaveLength(0);
+  expect(screen.getByText(/Claude atento está apagado/), `${oneBoxError}`).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Enviar pedido" }));
+  await waitFor(() =>
+    expect(server.requests.find((call) => call.method === "PUT")?.json, `${oneBoxError}`).toMatchObject({
+      request: "Quiero contar cómo sacar un turno",
+      kind: "freeform",
+      mode: "auto",
+      resources: [],
+      projectId: expect.stringMatching(/^project:[a-f0-9]{24}$/),
+    }),
+  );
+});
+it.each([
+  ["Buscá tres temas y armá un guion", "Buscar"],
+  ["Guardá una idea y escribila como guion", "Guardar idea"],
+])("lets the person send «%s» to Claude when the shortcut guessed wrong", async (text, guessed) => {
+  await openPage("/crear");
+  fireEvent.change(await screen.findByRole("textbox", { name: "Tu pedido" }), { target: { value: text } });
+  expect(screen.getByRole("button", { name: guessed }), `${oneBoxError}`).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Pedírselo a Claude" }));
+  fireEvent.click(screen.getByRole("button", { name: "Enviar pedido" }));
+  await waitFor(() =>
+    expect(server.requests.find((call) => call.method === "PUT")?.json, `${oneBoxError}`).toMatchObject({
+      request: text,
+      kind: "freeform",
+    }),
+  );
 });
 it("shows every eligible script when the person asks for the recording list", async () => {
   const scripts = Array.from({ length: 8 }, (_, index) => ({
@@ -301,19 +337,6 @@ it("asks which project owns the correction when a source belongs to two projects
   expect(await screen.findByText("Dejá la pausa final."), `${ownerError}`).toBeTruthy();
 });
 
-it("keeps a new project's name while the form is folded and removes the field from keyboard navigation", async () => {
-  await openPage("/proyectos");
-  const toggle = await screen.findByRole("button", { name: "Nuevo proyecto" });
-  fireEvent.click(toggle);
-  const name = "Nombre del proyecto";
-  const field = () => screen.queryByRole<HTMLInputElement>("textbox", { name });
-  fireEvent.change(field()!, { target: { value: "Una idea a medio escribir" } });
-  fireEvent.click(toggle);
-  expect(field(), `${briefError}`).toBeNull();
-  fireEvent.click(toggle);
-  expect(field()?.value, `${briefError}`).toBe("Una idea a medio escribir");
-});
-
 it("keeps the comment's exact range in the request even if the person rewrites the correction", async () => {
   await openPage("/aprendizajes?video=abcdeabcde&comment=marked", {
     "GET /api/meta/abcdeabcde": ok({
@@ -325,7 +348,7 @@ it("keeps the comment's exact range in the request even if the person rewrites t
   const field = await prepareCorrection();
   fireEvent.change(field, { target: { value: "Dale un poco más de aire." } });
   expect(screen.getByText(/7,125 s a 15,5 s/), `${rangeError}`).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Preparar pedido" }));
+  fireEvent.click(screen.getByRole("button", { name: "Enviar pedido" }));
   await waitFor(() =>
     expect(server.requests.find((request) => request.method === "PUT")?.json, `${rangeError}`).toMatchObject({
       request: "De 7,125 s a 15,5 s · Un cierre nuevo\nDale un poco más de aire.",

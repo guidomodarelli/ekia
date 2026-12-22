@@ -16,7 +16,7 @@ const missingError =
 const recordingError =
   "ERROR: La prioridad omitió una grabación o confundió un apoyo con una entrega. POR QUÉ: Una historia lista no equivale a haber grabado el guion. CÓMO: Revisá las prioridades, el tiempo disponible y los apoyos en project-model.ts.";
 const intentError =
-  "ERROR: La propuesta no respetó lo que se pidió o el material disponible. POR QUÉ: Un formato explícito tiene prioridad sobre la sugerencia automática. CÓMO: Revisá intentOf en intent.ts.";
+  "ERROR: La propuesta no respetó lo que se pidió o el material disponible. POR QUÉ: Claude decide el formato y la app solo fija lo que puede verificar. CÓMO: Revisá intentOf en intent.ts.";
 const experimentError =
   "ERROR: Se perdió el cero, se invirtió el resultado o se compararon piezas incompatibles. POR QUÉ: El resultado solo se interpreta con la misma audiencia, período, campaña y moneda. CÓMO: Revisá contrast y experimentRequest en experiments.ts.";
 
@@ -134,17 +134,18 @@ it.each([
   ["tengo 5 min para filmar", { action: "record", minutes: 5 }],
   ["mostrame lo que todavía no publiqué", { action: "unpublished" }],
   ["¿Qué aprendimos?", { action: "learn" }],
-  ["Sacame cinco videos de esto", { action: "create", kind: "variants" }],
-  ["Hacé una historia sobre una multa", { action: "create", kind: "stories" }],
-  ["Quiero un guion, tengo 10 minutos", { action: "create", kind: "script" }],
+  ["Sacame cinco videos de esto", { action: "create", kind: "freeform" }],
+  ["Hacé una historia sobre una multa", { action: "create", kind: "freeform" }],
+  ["Quiero un guion, tengo 10 minutos", { action: "create", kind: "freeform" }],
   ["Guardá esta idea para más tarde", { action: "idea" }],
   ["Buscá presentación", { action: "find", query: "presentación" }],
 ])("understands %s", (text, expected) =>
   expect(intentOf(String(text), false), `${intentError}`).toMatchObject(expected),
 );
-it("preserves the chosen medium and defaults to editing only with material", () => {
-  expect(intentOf("mostrá lo que pasó", true), `${intentError}`).toMatchObject({ kind: "edit" });
-  expect(intentOf("hacé un carrusel", true), `${intentError}`).toMatchObject({ kind: "carousel" });
+it("leaves the format to Claude and only fixes a count of pieces to take out of a video", () => {
+  expect(intentOf("mostrá lo que pasó", true), `${intentError}`).toMatchObject({ kind: "freeform" });
+  expect(intentOf("hacé un carrusel", true), `${intentError}`).toMatchObject({ kind: "freeform" });
+  expect(intentOf("Sacame cinco videos de esto", true), `${intentError}`).toMatchObject({ kind: "variants" });
 });
 it("compares the selected outcome with exact audience, campaign, dates and currency, keeping zeros", () => {
   const values = {

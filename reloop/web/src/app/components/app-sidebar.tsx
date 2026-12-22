@@ -6,7 +6,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { CalendarRange, Lightbulb, Smartphone, Sun, Search, Plus, Layers3, NotebookPen } from "lucide-react";
+import { CalendarRange, Lightbulb, Smartphone, Sun, Search, Plus } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 import { SidebarColumn, SidebarHeading, SidebarItem, useCloseSidebarPanel } from "../../ui/sidebar.tsx";
 import { ProgressBar } from "../../ui/feedback.tsx";
@@ -23,17 +23,7 @@ import { FolderIcon, LibraryIcon, ScaleIcon, ScriptsIcon, StudioIcon } from "./i
 
 /** The sections of the sidebar; the page says which one it is. */
 export type SidebarSection =
-  | "today"
-  | "create"
-  | "projects"
-  | "lessons"
-  | "library"
-  | "preproduction"
-  | "ideas"
-  | "series"
-  | "stories"
-  | "studio"
-  | "scale";
+  "today" | "create" | "library" | "preproduction" | "ideas" | "series" | "stories" | "studio" | "scale";
 
 /** What a page tells the sidebar. */
 export interface AppSidebarProps {
@@ -152,7 +142,7 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
       {hasLocalWorkspace() ? (
         <>
           <SidebarHeading>Espacio</SidebarHeading>
-          {!["today", "projects", "create", "lessons"].includes(active) ? (
+          {!["today", "create"].includes(active) ? (
             <SidebarItem
               onClick={() => {
                 closePanel();
@@ -177,12 +167,6 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
               Crear
             </Link>
           </SidebarItem>
-          <SidebarItem asChild current={active === "projects"}>
-            <Link to="/proyectos" onClick={closePanel}>
-              <Layers3 aria-hidden="true" />
-              Proyectos
-            </Link>
-          </SidebarItem>
         </>
       ) : null}
       <SidebarItem asChild current={libraryIsCurrent}>
@@ -192,14 +176,6 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
           <Count value={videoCount} />
         </a>
       </SidebarItem>
-      {hasLocalWorkspace() ? (
-        <SidebarItem asChild current={active === "lessons"}>
-          <Link to="/aprendizajes" onClick={closePanel}>
-            <NotebookPen aria-hidden="true" />
-            Aprendizajes
-          </Link>
-        </SidebarItem>
-      ) : null}
       {rows.length || libraryActions ? <SidebarHeading>Carpetas</SidebarHeading> : null}
       {rows.length ? (
         <SidebarMenuSub>

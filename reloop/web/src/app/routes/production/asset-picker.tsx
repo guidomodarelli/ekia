@@ -48,7 +48,7 @@ export function AssetPicker({
           ))}
         </ul>
       ) : null}
-      <Collapsible open={open} onOpenChange={setOpen} label="Vincular material existente" keepMounted>
+      <Collapsible open={open} onOpenChange={setOpen} label="Usar algo que ya tenés en Reloop" keepMounted>
         <TextInput
           type="search"
           aria-label="Buscar material"

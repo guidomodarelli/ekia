@@ -246,9 +246,10 @@ Convenciones:
 En la instalación local, **Hoy** abre en `/`. Los enlaces anteriores con `?carpeta=` o `?estado=` siguen abriendo
 `/biblioteca`. Los accesos sin espacio de trabajo local entran a la biblioteca. Las vistas de producción se sirven desde
 `app/routes/production/`. En Lite, el inicio de producción está en `/lite/hoy` y `/lite` conserva los videos.
+`/proyectos` (Tus piezas) y `/aprendizajes` no están en el menú: se llega desde Hoy, un pedido o una pieza.
 El [recorrido de producción](../../../tools/production.md) explica cómo se vinculan las piezas y los pedidos.
 
-Hoy, Crear, Proyectos, Biblioteca, Aprendizajes y los editores comparten la barra izquierda
+Hoy, Crear, Biblioteca y los editores comparten la barra izquierda
 (`components/app-sidebar.tsx`) a través de `components/sidebar-layout.tsx`.
 
 ```tsx
@@ -257,7 +258,7 @@ Hoy, Crear, Proyectos, Biblioteca, Aprendizajes y los editores comparten la barr
 </SidebarLayout>
 ```
 
-- `active`: `"today" | "create" | "projects" | "lessons" | "library" | "preproduction" | "ideas" | "series" | "stories" | "studio" | "scale"`. La biblioteca pasa además `currentFolderId` y
+- `active`: `"today" | "create" | "library" | "preproduction" | "ideas" | "series" | "stories" | "studio" | "scale"`. La biblioteca pasa además `currentFolderId` y
   `libraryActions` (Nueva carpeta y Papelera).
 - En menos de 768 px la barra se esconde y el primer botón de la cabecera («Abrir el menú») la abre como panel; un link,
   tocar afuera o Escape la cierran. Abierta como panel, marca `data-modal-open` y los atajos del video no corren.

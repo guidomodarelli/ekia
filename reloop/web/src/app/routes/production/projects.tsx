@@ -1,20 +1,16 @@
 /** A search across projects and a timeline of existing pieces, requests, decisions and deliveries. */
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, ChevronRight, Layers3, NotebookPen, Plus, Save } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, ArrowRight, ChevronRight, Layers3, NotebookPen, Plus } from "lucide-react";
 import { useState } from "react";
-import { emptyBrief, briefLimits } from "../../../comun/production/constants/brief.ts";
 import { jobStateNames, taskNames } from "../../../comun/production/constants/jobs.ts";
 import { stages } from "../../../comun/production/catalog.ts";
 import { Button } from "../../../ui/button.tsx";
 import { SelectField, TextInput } from "../../../ui/fields.tsx";
 import { Collapsible } from "../../../ui/collapsible.tsx";
 import { EmptyState } from "../../../ui/empty-state.tsx";
-import { useApi } from "../../api/api-context.tsx";
-import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
 import { OutcomeDialog } from "../../components/outcomes/outcome-dialog.tsx";
 import { address, focusHref, LocalLink } from "./links.tsx";
-import { keys, newId, type ScreenProps } from "./data.ts";
+import { keys, type ScreenProps } from "./data.ts";
 import { familyOf, findProjects, footage, type Project } from "./project-model.ts";
 import { AssetRow } from "./asset-row.tsx";
 import { fieldLabels } from "./brief-changes.tsx";
@@ -22,73 +18,22 @@ import { BriefEditor } from "./brief-editor.tsx";
 import { JobPanel } from "./job-panel.tsx";
 
 const filters = [
-  { value: "", label: "Todos" },
+  { value: "", label: "Todas" },
   { value: "record", label: "Para grabar" },
   { value: "review", label: "Para revisar" },
   { value: "unpublished", label: "Sin publicar" },
-  { value: "published", label: "Publicados" },
+  { value: "published", label: "Publicadas" },
   { value: "active", label: "Con pedidos pendientes" },
 ];
 const dateLabel = (value: string) =>
   new Date(value).toLocaleDateString("es-AR", { day: "numeric", month: "short", year: "numeric" });
 
-function NewProject({ lite }: { lite: boolean }) {
-  const api = useApi();
-  const navigate = useNavigate();
-  const cache = useQueryClient();
-  const [id] = useState(() => "project:" + newId());
-  const [title, setTitle] = useState("");
-  const save = useMutation({
-    mutationFn: () =>
-      api.call(
-        api.rpc.api.production.projects[":id"].$put({
-          param: { id },
-          json: { ...emptyBrief, title: title.trim(), revision: 0 },
-        }),
-      ),
-    onSuccess: async () => {
-      await cache.invalidateQueries({ queryKey: keys.workspace });
-      void navigate({ href: address("projects", lite, { project: id }) });
-    },
-  });
-  return (
-    <form
-      className="my-5 space-y-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (title.trim() && !save.isPending) save.mutate();
-      }}
-    >
-      <label className="grid gap-1 text-sm font-medium">
-        Nombre del proyecto
-        <TextInput
-          value={title}
-          disabled={save.isPending}
-          maxLength={briefLimits.title}
-          placeholder="Por ejemplo, cómo reservar un turno"
-          onChange={(event) => {
-            setTitle(event.currentTarget.value);
-            save.reset();
-          }}
-        />
-      </label>
-      <Button type="submit" disabled={!title.trim() || save.isPending}>
-        <Save />
-        {save.isPending ? "Guardando…" : "Crear proyecto"}
-      </Button>
-      {save.error ? (
-        <ApiErrorNotice error={save.error} title="No pude confirmar el proyecto. Tu texto sigue acá." />
-      ) : null}
-    </form>
-  );
-}
 export default function Projects(props: ScreenProps) {
   const { params, data, lite } = props;
   const selected = params.get("project");
   const project = data.projects.find((item) => item.id === selected);
   const [query, setQuery] = useState(params.get("find") ?? "");
   const [filter, setFilter] = useState(params.get("filter") ?? "");
-  const [creating, setCreating] = useState(false);
   const [more, setMore] = useState(30);
   if (project) return <ProjectDetail {...props} project={project} />;
   const projects = findProjects(data.projects, query).filter((item) => {
@@ -99,29 +44,16 @@ export default function Projects(props: ScreenProps) {
   });
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="display-title text-4xl sm:text-5xl">Proyectos</h1>
-        <Button
-          aria-expanded={creating}
-          variant={creating ? "secondary" : "default"}
-          onClick={() => setCreating(!creating)}
-        >
-          <Plus />
-          Nuevo proyecto
-        </Button>
-      </div>
-      <div hidden={!creating}>
-        <NewProject lite={lite} />
-      </div>
+      <h1 className="display-title text-4xl sm:text-5xl">Tus piezas</h1>
       {selected ? (
         <p role="alert" className="my-4">
-          No encontré ese proyecto. Podés buscarlo por nombre.
+          No encontré esa pieza. Podés buscarla por nombre.
         </p>
       ) : null}
       <div className="mt-6 mb-4 grid gap-2 sm:grid-cols-[1fr_auto]">
         <TextInput
           type="search"
-          aria-label="Buscar proyectos"
+          aria-label="Buscar piezas"
           placeholder="Buscá una idea, persona o pieza…"
           value={query}
           onChange={(event) => {
@@ -130,7 +62,7 @@ export default function Projects(props: ScreenProps) {
           }}
         />
         <SelectField
-          aria-label="Filtrar proyectos"
+          aria-label="Filtrar piezas"
           options={filters}
           value={filter}
           onValueChange={(value) => {
@@ -168,7 +100,7 @@ export default function Projects(props: ScreenProps) {
             )
           }
         >
-          Cada proyecto reúne el guion, las tomas, las entregas y sus resultados.
+          Acá se juntan el guion, las tomas, las versiones y los resultados de cada pieza.
         </EmptyState>
       ) : null}
       <ul className="divide-y border-y">
@@ -239,7 +171,7 @@ function ProjectDetail({ project, data, lite, params }: ScreenProps & { project:
       <Button variant="ghost" size="sm" className="mb-4 -ml-2" asChild>
         <LocalLink href={address("projects", lite)}>
           <ArrowLeft />
-          Proyectos
+          Tus piezas
         </LocalLink>
       </Button>
       <h1 className="display-title text-4xl leading-tight text-balance sm:text-5xl">{project.title}</h1>
@@ -301,7 +233,7 @@ function ProjectDetail({ project, data, lite, params }: ScreenProps & { project:
         </p>
       ) : null}
       {historyRows.length || project.jobs.length ? (
-        <Collapsible className="mt-5" open={history} onOpenChange={setHistory} label="Historial del proyecto">
+        <Collapsible className="mt-5" open={history} onOpenChange={setHistory} label="Historial">
           <ol className="divide-y text-sm">
             {project.jobs.map((job) => (
               <li key={job.id} className="py-3">
