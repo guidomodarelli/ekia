@@ -7,10 +7,10 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "simplificar/pedidos-directos",
-      "commit": "a8220cb68f2ddfb8bf1d19f08fcfdb13ee0521a8",
+      "commit": "da02a5a27fba773e753610ba05dbedb2c9a4bfbb",
       "files": {
         "reloop/web/src/app/routes/stories/story-request-box.tsx": "b8b335477b734fff",
-        "reloop/web/src/app/routes/production/use-claude-request.tsx": "1b509ed9f6911cd6",
+        "reloop/web/src/app/routes/production/use-claude-request.tsx": "2b5efda899401e86",
         "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
         "reloop/web/src/ui/choice-menu.tsx": "9355358c3a89521d",
         "reloop/web/src/ui/fields.tsx": "b2e676b51edc2ac8",
@@ -136,12 +136,12 @@
         "reloop/web/src/server/production/resources.ts": "d1d81aa847410e84",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:c8d5f89554ff4b20eeceaa2b3329762db19506a1d2425dc092d5e1a79ee411eb",
+      "fingerprint": "sha256:670fa08ead54f53a5db208ff8813636b2e6ce6ecd9ce6d843e19166baae5ef9c",
       "inputs": {
         "reloop/web/src/app/routes/stories/story-request-box.tsx#*": "b8b335477b734fff",
         "pkg:react": "8564c18c9e62c01d",
         "pkg:lucide-react": "c9f8c585b62b74c0",
-        "reloop/web/src/app/routes/production/use-claude-request.tsx#*": "1b509ed9f6911cd6",
+        "reloop/web/src/app/routes/production/use-claude-request.tsx#*": "2b5efda899401e86",
         "pkg:@tanstack/react-query": "a5c417054f869e77",
         "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
         "reloop/web/src/ui/choice-menu.tsx#*": "9355358c3a89521d",
@@ -279,37 +279,37 @@
     "evidence": [
       {
         "command": "cd reloop && bunx vitest run --maxWorkers 2 tests/app/stories-page.test.tsx",
-        "durationMs": 17411,
+        "durationMs": 39128,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "e56e4f91212dd1e017f8be53835e20432a50f2de5bcc2a8047745746ed8aa819",
-        "recordedAt": "2026-12-22T23:33:11.100Z",
+        "outputSha256": "105934c1a94d11882fc732efa1d54a51f08018d18d7ea511f441f959d89c8a80",
+        "recordedAt": "2026-12-22T23:40:33.102Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-22T23:33:11.160Z",
+        "recordedAt": "2026-12-22T23:40:33.160Z",
         "source": "attested",
-        "summary": "Se suma el estado «no se pudo leer si hay un pedido», con reintento; las historias que Claude terminó en otra pestaña aparecen al volver."
+        "summary": "Los avisos de fin no se repiten ni caen en un ciclo cuando dos pedidos terminan juntos; estados y textos sin cambios."
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-22T23:33:11.222Z",
+        "recordedAt": "2026-12-22T23:40:33.223Z",
         "source": "attested",
-        "summary": "Recorrido en 1440 y 390 en Series y en la pestaña Historias de un guion: la lista de pedidos que no se pudo leer muestra el error con Probar de nuevo y se recupera.",
+        "summary": "Sin cambios visibles en los estados; el recorrido previo en 1440 y 390 sigue valiendo.",
         "tool": "Playwright (Chromium headless)"
       }
     ],
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-22T23:33:11.327Z",
+    "recordedAt": "2026-12-22T23:40:33.335Z",
     "result": "verified",
-    "runId": "20261222T233253Z-9da237",
+    "runId": "20261222T233953Z-f8381d",
     "scope": {
       "decision": "incremental",
       "reasons": [
@@ -340,7 +340,7 @@
       "name": "ui-ux-flow-patterns",
       "version": "1.7.1"
     },
-    "summary": "Se suma el estado «no se pudo leer si hay un pedido», con reintento; las historias que Claude terminó en otra pestaña aparecen al volver.",
-    "report": "runs/20261222T233253Z-9da237.json"
+    "summary": "Los avisos de fin no se repiten ni caen en un ciclo cuando dos pedidos terminan juntos; estados y textos sin cambios.",
+    "report": "runs/20261222T233953Z-f8381d.json"
   }
 }

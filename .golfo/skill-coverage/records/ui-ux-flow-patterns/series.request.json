@@ -7,7 +7,7 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "simplificar/pedidos-directos",
-      "commit": "a8220cb68f2ddfb8bf1d19f08fcfdb13ee0521a8",
+      "commit": "da02a5a27fba773e753610ba05dbedb2c9a4bfbb",
       "files": {
         "reloop/web/src/app/routes/series/series-request-box.tsx": "afcf60d5e686f6e7",
         "reloop/web/src/ui/auto-grow.ts": "0fbeb630e27f4d95",
@@ -222,37 +222,37 @@
     "evidence": [
       {
         "command": "cd reloop && bunx vitest run --maxWorkers 2 tests/app/series-page.test.tsx",
-        "durationMs": 23260,
+        "durationMs": 30628,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "a3cf035c9bec43e8e94f9c1911b96874f0864ebb46b36de7937b862a41154549",
-        "recordedAt": "2026-12-22T23:32:35.224Z",
+        "outputSha256": "dfd61644946fdaa169cd7e6747cfadc0a6b455d57999ce13f5d1709ae5a75597",
+        "recordedAt": "2026-12-22T23:39:24.551Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-22T23:32:35.284Z",
+        "recordedAt": "2026-12-22T23:39:24.642Z",
         "source": "attested",
-        "summary": "Se suma el estado «no se pudo leer si hay un pedido», con reintento; las historias que Claude terminó en otra pestaña aparecen al volver."
+        "summary": "Los avisos de fin no se repiten ni caen en un ciclo cuando dos pedidos terminan juntos; estados y textos sin cambios."
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-22T23:32:35.346Z",
+        "recordedAt": "2026-12-22T23:39:24.720Z",
         "source": "attested",
-        "summary": "Recorrido en 1440 y 390 en Series y en la pestaña Historias de un guion: la lista de pedidos que no se pudo leer muestra el error con Probar de nuevo y se recupera.",
+        "summary": "Sin cambios visibles en los estados; el recorrido previo en 1440 y 390 sigue valiendo.",
         "tool": "Playwright (Chromium headless)"
       }
     ],
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-22T23:32:35.451Z",
+    "recordedAt": "2026-12-22T23:39:24.865Z",
     "result": "verified",
-    "runId": "20261222T233211Z-3c0e46",
+    "runId": "20261222T233853Z-642fa0",
     "scope": {
       "decision": "skip",
       "reasons": [
@@ -275,7 +275,7 @@
       "name": "ui-ux-flow-patterns",
       "version": "1.7.1"
     },
-    "summary": "Se suma el estado «no se pudo leer si hay un pedido», con reintento; las historias que Claude terminó en otra pestaña aparecen al volver.",
-    "report": "runs/20261222T233211Z-3c0e46.json"
+    "summary": "Los avisos de fin no se repiten ni caen en un ciclo cuando dos pedidos terminan juntos; estados y textos sin cambios.",
+    "report": "runs/20261222T233853Z-642fa0.json"
   }
 }
