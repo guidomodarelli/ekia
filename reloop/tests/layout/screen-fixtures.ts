@@ -237,6 +237,7 @@ const shared: FakeRoutes = {
   "GET /api/watch": json({ enabled: false, videos: {} }),
   "GET /api/skills": json({ skills: [{ v: "reel", n: "Reel" }] }),
   "GET /api/scale": json([]),
+  "GET /api/production/jobs": json({ jobs: [] }),
   "GET /api/preproduction": json({ guiones: [scriptSummary], ritmo: { valor: 2 }, ritmoPorDefecto: 2.7 }),
 };
 
@@ -282,7 +283,6 @@ export function screenRoutes(fixture: ScreenFixture): FakeRoutes {
         preferences = [];
         return json({ id: MEMORY_ID });
       },
-      "GET /api/production/jobs": json({ jobs: [] }),
       "GET /api/production/catalog": json({
         assets: [
           {
