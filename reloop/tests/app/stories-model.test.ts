@@ -24,14 +24,7 @@ import {
   storiesWithFilter,
   type StoryFilter,
 } from "../../web/src/app/routes/stories/stories-model.ts";
-import {
-  STORY_KINDS,
-  MAX_STICKER_OPTION_LENGTH,
-  MAX_STORY_FRAMES,
-  MAX_STORY_TITLE_LENGTH,
-  STICKER_TYPES,
-  STORY_PURPOSES,
-} from "../../web/src/server/storage/stories-limits.ts";
+import { STORY_KINDS } from "../../web/src/server/storage/stories-limits.ts";
 
 const frame = (id: string, visual = "", extra: Partial<Frame> = {}): Frame => ({
   id,
@@ -142,71 +135,24 @@ describe("storiesRequest", () => {
     expect(request).toContain("Para qué son: De marca (brand)");
   });
 
-  it("asks to read first what was learned, the stories, the ideas and the scripts that are there", () => {
-    for (const command of ["stories.py learnings", "stories.py list", "ideas.py list", "preproduction.py list"])
-      expect(
-        request,
-        `ERROR: el pedido no manda a leer «${command}». POR QUÉ: Claude propondría sin saber qué anduvo ni qué hay ya. CÓMO: sumalo en storiesRequest (web/src/app/routes/stories/stories-model.ts).`,
-      ).toContain(command);
-  });
-
-  it("asks for three different sequences, to wait for the person's okay and to save them with stories.py save", () => {
+  it("asks for three different sequences", () => {
     expect(request).toMatch(/3 secuencias distintas/);
-    expect(request).toMatch(/visto bueno/);
-    expect(request).toContain("stories.py save");
-  });
-
-  it("forbids inventing experiences, results and testimonials", () => {
-    expect(request).toMatch(/No inventes experiencias, resultados ni testimonios/);
-  });
-
-  it("carries the format of the JSON with the limits and the values of every list", () => {
-    expect(request).toContain('"frames"');
-    for (const kind of Object.keys(STICKER_TYPES).filter((key) => key !== "none")) expect(request).toContain(kind);
-    for (const purpose of Object.keys(STORY_PURPOSES)) expect(request).toContain(purpose);
-    expect(request).toContain(String(MAX_STORY_FRAMES));
-    expect(request).toContain(String(MAX_STORY_TITLE_LENGTH));
-    expect(request).toContain(String(MAX_STICKER_OPTION_LENGTH));
-  });
-
-  it("says how many screens work best: 3 to 5, and 5 to 7 for the questions and answers", () => {
-    expect(
-      request,
-      "ERROR: el pedido no dice cuántas pantallas convienen según el tipo. POR QUÉ: Claude armaría las preguntas y respuestas con las de una historia común. CÓMO: framesTip en web/src/app/routes/stories/stories-model.ts, con RECOMMENDED_FRAMES y RECOMMENDED_FRAMES_BY_KIND.",
-    ).toContain("lo que mejor anda son 3 a 5 pantallas, y 5 a 7 si es strategic_qa (Preguntas y respuestas); hasta 10");
   });
 
   it("has no purpose line when the person did not choose one, and no topic when there is none", () => {
     const open = storiesRequest({ topic: "", purpose: "" });
     expect(open).not.toContain("Para qué son");
     expect(open).toMatch(/lo que veas que falta/);
-    expect(open).toContain("stories.py save");
-  });
-});
-
-describe("storiesRequest for a script", () => {
-  const request = storiesRequest({
-    topic: "",
-    purpose: "",
-    script: { id: "20261208-120000", title: "Cómo edito un reel en 10 minutos" },
+    expect(open).not.toContain("guion");
   });
 
-  it("says which script the stories go with, how to read it and to put its id in every story", () => {
-    expect(
-      request,
-      "ERROR: el pedido no nombra el guion. POR QUÉ: Claude no sabría con qué guion acompañar las historias. CÓMO: sumá `script` a storiesRequest (stories-model.ts).",
-    ).toContain("Cómo edito un reel en 10 minutos");
-    expect(request).toContain("preproduction.py show 20261208-120000");
-    expect(request).toContain('"scriptId": "20261208-120000"');
-  });
-
-  it("keeps everything the plain request asks (what to read first, the format, the limits)", () => {
-    for (const piece of ["stories.py learnings", "stories.py save", "No inventes experiencias", '"frames"'])
-      expect(request).toContain(piece);
-  });
-
-  it("without a script it does not mention one", () => {
-    expect(storiesRequest({ topic: "", purpose: "" })).not.toContain("preproduction.py show");
+  it("says which script the stories go with, by title and id", () => {
+    const forScript = storiesRequest({
+      topic: "",
+      purpose: "",
+      script: { id: "20261208-120000", title: "Cómo edito un reel en 10 minutos" },
+    });
+    expect(forScript).toContain("«Cómo edito un reel en 10 minutos» (id 20261208-120000)");
   });
 });
 
@@ -372,21 +318,5 @@ describe("WEEK_GUIDE", () => {
       { day: "Sábado", plan: "Descanso" },
       { day: "Domingo", plan: "Libre" },
     ]);
-  });
-});
-
-describe("the request for Claude, with groups and kinds", () => {
-  it("lists each kind of the group chosen with what it is, and which go only if they happened", () => {
-    const request = storiesRequest({ topic: "", purpose: "sell" });
-    expect(request).toContain("strategic_qa (Preguntas y respuestas): responde dudas y objeciones");
-    expect(request).toMatch(/testimonial \(Testimonio\)[^\n]*solo si pasó de verdad/);
-    expect(request).not.toContain("behind_scenes (");
-  });
-
-  it("lists all the groups and kinds when none is chosen, and explains that a question sticker does not decide the group", () => {
-    const request = storiesRequest({ topic: "", purpose: "" });
-    for (const key of Object.keys(STORY_KINDS)) expect(request).toContain(`${key} (`);
-    expect(request).toContain('"kind"');
-    expect(request).toMatch(/caja de preguntas[^.]*no define el grupo/i);
   });
 });

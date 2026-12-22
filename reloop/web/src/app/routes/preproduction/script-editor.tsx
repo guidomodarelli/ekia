@@ -735,7 +735,6 @@ export function ScriptEditor({
               scriptTitle={script.titulo ?? ""}
               stories={stories}
               online={online}
-              onAskClaude={askClaude}
             />
           ),
           settings: (

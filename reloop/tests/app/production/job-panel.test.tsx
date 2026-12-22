@@ -5,6 +5,7 @@ import { afterEach, expect, it } from "vitest";
 import { createApiClient } from "../../../web/src/app/api/api-client.ts";
 import { ApiProvider } from "../../../web/src/app/api/api-context.tsx";
 import { createAppQueryClient } from "../../../web/src/app/api/query-client.ts";
+import { ClaudeAttentiveProvider } from "../../../web/src/app/components/claude-attentive-dock.tsx";
 import { JobPanel } from "../../../web/src/app/routes/production/job-panel.tsx";
 import { startFakeReloop, type FakeReloop } from "../fake-reloop.ts";
 
@@ -38,7 +39,9 @@ it("keeps a pasted answer whole and says why Reloop did not take it", async () =
   render(
     <QueryClientProvider client={createAppQueryClient()}>
       <ApiProvider client={createApiClient({ baseUrl: server.baseUrl })}>
-        <JobPanel id={JOB_ID} />
+        <ClaudeAttentiveProvider>
+          <JobPanel id={JOB_ID} />
+        </ClaudeAttentiveProvider>
       </ApiProvider>
     </QueryClientProvider>,
   );

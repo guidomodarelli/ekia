@@ -2,7 +2,7 @@
  * Series (`/series`) in the React app, mounted for real in jsdom against a real HTTP server that answers like Reloop's
  * `/api/series` (fake-reloop.ts, with the version check of the real one: a save that starts from an older `updatedAt`
  * gets 409): the series as sections and their episodes as rows (day, topic, intention, format, script), correcting each
- * field, adding, deleting and reordering episodes, the request copied for Claude, deleting a series with «Deshacer»,
+ * field, adding, deleting and reordering episodes, the request for Claude, deleting a series with «Deshacer»,
  * and the three ways a save can go wrong with two writers: a late answer over a newer change, a refresh over a field being
  * typed, and a 409 or a refused value.
  */
@@ -23,6 +23,7 @@ import { editedSeries } from "../../web/src/server/storage/series.ts";
 import { ApiFailure } from "../../web/src/server/http.ts";
 import { notify } from "../../web/src/ui/toaster.tsx";
 import { closedReloopUrl, startFakeReloop, type FakeAnswer, type FakeReloop, type FakeRequest } from "./fake-reloop.ts";
+import { createFakeJobs, type FakeJobs } from "./production/fake-jobs.ts";
 
 const TITLE = "Objeciones de los clientes";
 const OBJECTIONS_ID = "aaaaaaaaaaaa";
@@ -73,6 +74,9 @@ function laterThan(previous: string): string {
 }
 
 const copied: string[] = [];
+/** The page asks for a request in course every 5 s. */
+const POLL_WAIT = { timeout: 9000 };
+let jobs: FakeJobs;
 const installClipboard = () =>
   Object.defineProperty(navigator, "clipboard", {
     configurable: true,
@@ -119,6 +123,13 @@ const refusalOnScreen = (reason: string) =>
 async function expectNothingPending(): Promise<void> {
   await waitFor(() => expect(screen.queryByText(/Esto todavía no se guardó/)).toBeNull());
   await waitFor(() => expect(screen.queryByText(/No se pudo guardar/)).toBeNull());
+}
+
+const send = () => screen.getByRole("button", { name: "Pedírsela a Claude" });
+async function writeTopic(text: string) {
+  const topic = await screen.findByRole("textbox", { name: "De qué va la serie" });
+  fireEvent.change(topic, { target: { value: text } });
+  return topic as HTMLTextAreaElement;
 }
 
 describe("the series page", () => {
@@ -226,6 +237,8 @@ describe("the series page", () => {
     holdPatch = null;
     copied.length = 0;
     installRoutes();
+    jobs = createFakeJobs();
+    jobs.install(reloop.routes);
     reloop.requests.length = 0;
     localStorage.clear();
     localStorage.setItem("auth_token", "local");
@@ -1465,75 +1478,113 @@ describe("the series page", () => {
   });
 
   describe("asking Claude for a series", () => {
-    it("copies the request with the topic and the number of episodes, and asks for no day when none is chosen", async () => {
+    it("sends the request with the topic and the number of episodes, and asks for no day when none is chosen", async () => {
       mountAt("/series", reloop.baseUrl);
-      const topic = await screen.findByRole("textbox", { name: "De qué va la serie" });
-      const button = screen.getByRole("button", { name: "Copiar el pedido para Claude" });
-      expect(button.hasAttribute("disabled")).toBe(true);
+      await screen.findByRole("textbox", { name: "De qué va la serie" });
+      expect(send().hasAttribute("disabled")).toBe(true);
 
-      fireEvent.change(topic, { target: { value: "Las dudas que más me hacen mis clientes" } });
+      const topic = await writeTopic("Las dudas que más me hacen mis clientes");
       fireEvent.change(screen.getByRole("spinbutton", { name: "Cuántos episodios" }), { target: { value: "5" } });
-      fireEvent.click(button);
+      fireEvent.click(send());
 
-      await waitFor(() => expect(copied).toHaveLength(1));
-      expect(copied[0]).toContain("Armame una serie de 5 episodios sobre: Las dudas que más me hacen mis clientes");
-      expect(copied[0]).toContain("series.py save");
-      expect(copied[0]).not.toContain("startDate");
-      expect(await screen.findByText(/Pegalo en el chat de Claude/)).toBeTruthy();
+      const status = await screen.findByRole("region", { name: "Estado del pedido" });
+      expect(within(status).getByText("En espera")).toBeTruthy();
+      expect(jobs.sent).toHaveLength(1);
+      expect(jobs.sent[0]).toMatchObject({ kind: "series", mode: "auto", resources: [] });
+      expect(jobs.sent[0]!.request).toContain(
+        "Armame una serie de 5 episodios sobre: Las dudas que más me hacen mis clientes",
+      );
+      expect(topic.value).toBe("");
+      // nothing to paste anywhere
+      expect(copied).toEqual([]);
     });
 
     it("with a first day the request asks for one episode per day from it", async () => {
       mountAt("/series", reloop.baseUrl);
-      const topic = await screen.findByRole("textbox", { name: "De qué va la serie" });
-      fireEvent.change(topic, { target: { value: "Errores al grabar" } });
+      await writeTopic("Errores al grabar");
       fireEvent.change(screen.getByLabelText("Primer día (opcional)"), { target: { value: "2026-12-14" } });
-      fireEvent.click(screen.getByRole("button", { name: "Copiar el pedido para Claude" }));
+      fireEvent.click(send());
 
-      await waitFor(() => expect(copied).toHaveLength(1));
-      expect(copied[0]).toContain('"startDate": "2026-12-14"');
+      await waitFor(() => expect(jobs.sent).toHaveLength(1));
+      expect(jobs.sent[0]!.request).toContain("Un episodio por día desde el 2026-12-14.");
     });
 
-    it("keeps the count between 1 and 100 and the topic when the copy is refused", async () => {
-      Object.defineProperty(navigator, "clipboard", {
-        configurable: true,
-        value: {
-          writeText: async () => {
-            throw new Error("sin permiso");
-          },
-        },
-      });
+    it("keeps the count between 1 and 100, and the topic when Reloop does not take the request", async () => {
+      reloop.routes["PUT /api/production/jobs/*"] = { status: 500, body: { error: "Se rompió el almacén" } };
       mountAt("/series", reloop.baseUrl);
-      const topic = await screen.findByRole("textbox", { name: "De qué va la serie" });
-      fireEvent.change(topic, { target: { value: "Un tema" } });
+      const topic = await writeTopic("Un tema");
       fireEvent.change(screen.getByRole("spinbutton", { name: "Cuántos episodios" }), { target: { value: "500" } });
       expect((screen.getByRole("spinbutton", { name: "Cuántos episodios" }) as HTMLInputElement).value).toBe("100");
-      fireEvent.click(screen.getByRole("button", { name: "Copiar el pedido para Claude" }));
+      fireEvent.click(send());
 
-      expect(await screen.findByText(/No se pudo copiar el pedido/)).toBeTruthy();
-      expect((topic as HTMLTextAreaElement).value).toBe("Un tema");
+      expect(await screen.findByText(/No se pudo mandar el pedido/)).toBeTruthy();
+      expect(topic.value).toBe("Un tema");
     });
 
-    it("shows the series Claude saves after the request, by itself, and says so", async () => {
+    it("turns Claude atento on right there when it is off, and says so when it cannot", async () => {
+      let refused = true;
+      const off = { status: 200, body: { enabled: false, videos: {} } };
+      reloop.routes["GET /api/watch"] = off;
+      reloop.routes["PUT /api/watch"] = () =>
+        refused
+          ? { status: 500, body: { error: "Se rompió el almacén" } }
+          : { status: 200, body: { enabled: true, listening: true, claude: "ready", videos: {} } };
       mountAt("/series", reloop.baseUrl);
-      await screen.findByRole("region", { name: "Objeciones de los clientes" });
-      const topic = await screen.findByRole("textbox", { name: "De qué va la serie" });
-      fireEvent.change(topic, { target: { value: "Un tema nuevo" } });
-      fireEvent.click(screen.getByRole("button", { name: "Copiar el pedido para Claude" }));
-      await waitFor(() => expect(copied).toHaveLength(1));
+      await writeTopic("Un tema");
+      fireEvent.click(send());
+      const status = within(await screen.findByRole("region", { name: "Estado del pedido" }));
+      const turnOn = await status.findByRole("button", { name: "Prender Claude atento" });
+      fireEvent.click(turnOn);
+      expect(await screen.findByText(/No se pudo prender Claude atento/)).toBeTruthy();
+      refused = false;
+      fireEvent.click(turnOn);
+      expect(await status.findByText("Claude atento lo va a tomar cuando esté disponible.")).toBeTruthy();
+      expect(status.queryByRole("button", { name: "Prender Claude atento" })).toBeNull();
+    });
+
+    it("answers Claude's question right there", async () => {
+      mountAt("/series", reloop.baseUrl);
+      await writeTopic("Un tema nuevo");
+      fireEvent.click(send());
+      await screen.findByRole("region", { name: "Estado del pedido" });
+      jobs.advance({ state: "waiting", message: "¿A quién le hablás?" });
+
+      expect(await screen.findByText("¿A quién le hablás?", {}, POLL_WAIT)).toBeTruthy();
+      fireEvent.change(screen.getByRole("textbox", { name: "Tu respuesta" }), { target: { value: "A dentistas" } });
+      fireEvent.click(screen.getByRole("button", { name: "Responder y seguir" }));
+      await waitFor(() => expect(jobs.sent[0]!.state).toBe("queued"));
+    }, 15_000);
+
+    it("picks up a request that was going when the page opens, shows its series when it is done, and says so", async () => {
+      jobs.sent.push({
+        id: "ab12ab12ab12ab12ab12ab12",
+        projectId: "project:ab12ab12ab12",
+        request: "Armame una serie",
+        kind: "series",
+        mode: "auto",
+        resources: [],
+        state: "running",
+        revision: 2,
+        message: "Escribiendo los episodios",
+        outputs: [],
+      });
+      mountAt("/series", reloop.baseUrl);
+      expect(await screen.findByText("Escribiendo los episodios")).toBeTruthy();
 
       store.set("cccccccccccc", {
         id: "cccccccccccc",
         title: "La serie que armó Claude",
         description: "",
         episodes: [episode("c1c1c1c1c1c1", "Primer episodio", "")],
-        createdAt: new Date(Date.now() + 1000).toISOString(),
-        updatedAt: new Date(Date.now() + 1000).toISOString(),
+        createdAt: "2026-12-22T10:00:00.000Z",
+        updatedAt: "2026-12-22T10:00:00.000Z",
       });
-      act(() => window.dispatchEvent(new Event("visibilitychange")));
+      jobs.advance({ state: "completed", message: "Quedó la serie", outputs: ["series:cccccccccccc"] });
 
-      expect(await screen.findByRole("region", { name: "La serie que armó Claude" })).toBeTruthy();
-      expect(await screen.findByText(/Claude guardó «La serie que armó Claude»/)).toBeTruthy();
-    });
+      expect(await screen.findByRole("region", { name: "La serie que armó Claude" }, POLL_WAIT)).toBeTruthy();
+      expect(await screen.findByText("Quedó la serie")).toBeTruthy();
+      expect(screen.queryByRole("region", { name: "Estado del pedido" })).toBeNull();
+    }, 15_000);
   });
 
   it("takes the goal of a series and offers its deadline only once there is a goal", async () => {

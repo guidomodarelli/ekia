@@ -10,8 +10,9 @@ import { LIBRARY_KEYS } from "../../api/queries/library.ts";
 import { probeVideo, videoTypeOf } from "../../lib/raw-videos.ts";
 import { createUploadJob, titleOfFile, uploadRecording, type UploadJob } from "../../lib/video-upload.ts";
 import { useLeaveGuard } from "../../lib/use-leave-guard.ts";
-import { keys, newId } from "./data.ts";
+import { keys } from "./data.ts";
 import { address } from "./links.tsx";
+import { useSendJob } from "./use-send-job.ts";
 
 type Submission = { type: "idea"; request: string } | { type: "job"; request: JobRequest; files: File[] };
 async function prepare(file: File) {
@@ -32,7 +33,7 @@ export function useSubmission(lite: boolean, clearDraft: () => void, hasUnsaved:
   const navigate = useNavigate();
   const uploads = useRef(new Map<File, UploadJob>());
   const capture = useRef({ raw: "", id: "" });
-  const attempt = useRef({ signature: "", id: "" });
+  const sendJob = useSendJob();
   const [progress, setProgress] = useState<{ value: number; message: string } | null>(null);
   const mutation = useMutation({
     mutationFn: async (submission: Submission) => {
@@ -57,13 +58,8 @@ export function useSubmission(lite: boolean, clearDraft: () => void, hasUnsaved:
         resources.add("video:" + id);
       }
       if (files.length) void cache.invalidateQueries({ queryKey: LIBRARY_KEYS.videos });
-      const payload = { ...request, resources: [...resources] };
-      const signature = JSON.stringify(payload);
-      if (attempt.current.signature !== signature) attempt.current = { signature, id: newId() };
-      const id = attempt.current.id;
       setProgress(null);
-      const saved = await api.call(api.rpc.api.production.jobs[":id"].$put({ param: { id }, json: payload }));
-      cache.setQueryData(keys.job(saved.id), saved);
+      const saved = await sendJob({ ...request, resources: [...resources] });
       return { project: saved.projectId, job: saved.id };
     },
     onSuccess: async () => {

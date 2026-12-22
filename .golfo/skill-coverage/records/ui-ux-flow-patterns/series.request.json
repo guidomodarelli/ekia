@@ -6,14 +6,14 @@
   "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "fix/dock-celu-y-textos",
-      "commit": "c55eb5d8b209550d89abb0c9b0512a85ae71c5e0",
+      "branch": "simplificar/pedidos-directos",
+      "commit": "3eecc7181fc1e99e110178fd8f8dac428c73eef4",
       "files": {
-        "reloop/web/src/app/routes/series/series-request-box.tsx": "e1e6e6d7e101c7ea",
+        "reloop/web/src/app/routes/series/series-request-box.tsx": "afcf60d5e686f6e7",
         "reloop/web/src/ui/auto-grow.ts": "0fbeb630e27f4d95",
         "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
         "reloop/web/src/ui/fields.tsx": "b2e676b51edc2ac8",
-        "reloop/web/src/app/routes/series/series-model.ts": "d08045e50ebee487",
+        "reloop/web/src/app/routes/series/series-model.ts": "c2f0767f683d230d",
         "reloop/web/src/ui/reui/button.tsx": "40fb68c8bacbc80b",
         "reloop/web/src/ui/tooltip.tsx": "18f8031f1daae8b7",
         "reloop/web/src/ui/reui/checkbox.tsx": "24f997c58af2f46d",
@@ -24,7 +24,6 @@
         "reloop/web/src/ui/reui/switch.tsx": "74c45777b09862a0",
         "reloop/web/src/ui/reui/textarea.tsx": "95fc84ff241886ef",
         "reloop/web/src/server/storage/series-limits.ts": "b78acc8e295386fc",
-        "reloop/web/src/server/storage/script-intent.ts": "53b7ab90e1d4e135",
         "reloop/web/src/app/api/queries/series.ts": "101b84a71ae89155",
         "reloop/web/src/ui/reui/tooltip.tsx": "7a416adccffab621",
         "reloop/web/src/app/api/api-client.ts": "cc89b284b23aa382",
@@ -34,6 +33,7 @@
         "reloop/web/src/server/env.ts": "ed7cfd6fdb0955a6",
         "reloop/web/src/server/http.ts": "0b2e3c58c7e2d53d",
         "reloop/web/src/server/storage/document-text.ts": "e84c886f416b9df8",
+        "reloop/web/src/server/storage/script-intent.ts": "53b7ab90e1d4e135",
         "reloop/web/src/server/storage/versioned-documents.ts": "56fbf5afcfc75de6",
         "reloop/web/src/server/middleware.ts": "bf9659c877aadf8f",
         "reloop/web/src/server/routes/compare.ts": "325b3a16b7370586",
@@ -108,21 +108,21 @@
         "reloop/web/src/server/storage/stories-limits.ts": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:ddbba03b81b5d49320d56d61153f08fe4b537fa75c76f9960f287595a63341d9",
+      "fingerprint": "sha256:a080c9b63264d25da225a604823ed1e7dae87d34e00cf5aba856904d1efee3e9",
       "inputs": {
-        "reloop/web/src/app/routes/series/series-request-box.tsx#*": "e1e6e6d7e101c7ea",
+        "reloop/web/src/app/routes/series/series-request-box.tsx#*": "afcf60d5e686f6e7",
         "pkg:react": "8564c18c9e62c01d",
+        "pkg:lucide-react": "c9f8c585b62b74c0",
         "reloop/web/src/ui/auto-grow.ts#*": "0fbeb630e27f4d95",
         "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
         "reloop/web/src/ui/fields.tsx#*": "b2e676b51edc2ac8",
         "pkg:cn": "e575d68641da9c15",
-        "reloop/web/src/app/routes/series/series-model.ts#*": "d08045e50ebee487",
+        "reloop/web/src/app/routes/series/series-model.ts#*": "c2f0767f683d230d",
         "reloop/web/src/ui/reui/button.tsx#*": "40fb68c8bacbc80b",
         "pkg:class-variance-authority": "b91b4fa8abf17a6e",
         "pkg:radix-ui": "899de3bc74ad445f",
         "reloop/web/src/ui/tooltip.tsx#*": "18f8031f1daae8b7",
         "reloop/web/src/ui/reui/checkbox.tsx#*": "24f997c58af2f46d",
-        "pkg:lucide-react": "c9f8c585b62b74c0",
         "reloop/web/src/ui/reui/input.tsx#*": "676ac5e67d567755",
         "reloop/web/src/ui/reui/label.tsx#*": "cd53b85d9823f84a",
         "reloop/web/src/ui/reui/native-select.tsx#*": "99fc65fab9cc50da",
@@ -130,7 +130,6 @@
         "reloop/web/src/ui/reui/switch.tsx#*": "74c45777b09862a0",
         "reloop/web/src/ui/reui/textarea.tsx#*": "95fc84ff241886ef",
         "reloop/web/src/server/storage/series-limits.ts#*": "b78acc8e295386fc",
-        "reloop/web/src/server/storage/script-intent.ts#*": "53b7ab90e1d4e135",
         "reloop/web/src/app/api/queries/series.ts#*": "101b84a71ae89155",
         "pkg:@tanstack/react-query": "a5c417054f869e77",
         "reloop/web/src/ui/reui/tooltip.tsx#*": "7a416adccffab621",
@@ -143,6 +142,7 @@
         "pkg:@cloudflare/workers-types": "6b2caf59958d9ad1",
         "reloop/web/src/server/http.ts#*": "0b2e3c58c7e2d53d",
         "reloop/web/src/server/storage/document-text.ts#*": "e84c886f416b9df8",
+        "reloop/web/src/server/storage/script-intent.ts#*": "53b7ab90e1d4e135",
         "reloop/web/src/server/storage/versioned-documents.ts#*": "56fbf5afcfc75de6",
         "reloop/web/src/server/middleware.ts#*": "bf9659c877aadf8f",
         "reloop/web/src/server/routes/compare.ts#*": "325b3a16b7370586",
@@ -217,69 +217,75 @@
         "reloop/web/src/server/storage/stories-limits.ts#*": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts#*": "08830477c28301de"
       },
-      "uncommittedFiles": []
+      "uncommittedFiles": [
+        "reloop/web/src/app/routes/series/series-model.ts",
+        "reloop/web/src/app/routes/series/series-request-box.tsx"
+      ]
     },
     "evidence": [
       {
-        "kind": "review",
-        "outcome": "pass",
-        "recordedAt": "2026-12-22T18:13:11.867Z",
-        "source": "attested",
-        "summary": "Caja vacía al cambiar el ancho: el texto de ayuda se vuelve a medir; con texto lo mide el CSS"
-      },
-      {
-        "command": "cd reloop && bunx vitest run tests/ui/auto-grow.test.ts tests/app/series-page.test.tsx",
-        "durationMs": 10995,
+        "command": "cd reloop && bunx vitest run tests/app/series-page.test.tsx tests/app/production/job-panel.test.tsx",
+        "durationMs": 18188,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "14590b33920afcea0d21d2bfdb0972e723705d186355a09020740d43495ac398",
-        "recordedAt": "2026-12-22T18:13:22.929Z",
+        "outputSha256": "da1655005d3f1014f5fcb2e53c8206e33c696147d9d7965131e149b83b814cc3",
+        "recordedAt": "2026-12-22T23:10:09.732Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
+        "kind": "review",
+        "outcome": "pass",
+        "recordedAt": "2026-12-22T23:10:09.792Z",
+        "source": "attested",
+        "summary": "Estados revisados: listo, enviando, en espera, Claude atento apagado (con botón para prenderlo), en marcha, pregunta con respuesta en el lugar, terminado con aviso, cancelado, falla con reintento y error al mandar que conserva lo escrito"
+      },
+      {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-22T18:13:22.986Z",
+        "recordedAt": "2026-12-22T23:10:09.861Z",
         "source": "attested",
-        "summary": "De 844 a 340 px y de vuelta: el texto de ayuda se lee completo en los tres pasos",
-        "tool": "WebKitGTK sin ventana (servidor de desarrollo)"
+        "summary": "Series a 1440 y 390: tema largo, Claude atento apagado, prender, en marcha, terminada",
+        "tool": "Playwright Chromium headless"
       }
     ],
     "limitations": [
-      "Sin recorrido con lector de pantalla ni en un iPhone real"
+      "WebKit sin probar"
     ],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-22T18:13:23.085Z",
+    "recordedAt": "2026-12-22T23:10:09.964Z",
     "result": "verified",
-    "runId": "20261222T181311Z-67309e",
+    "runId": "20261222T230951Z-bda1b5",
     "scope": {
       "decision": "incremental",
       "reasons": [
+        "skill definition changed (1.7.0 → 1.7.1): SKILL.md",
+        "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
         "2 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
         {
           "change": "modified",
-          "key": "reloop/web/src/ui/auto-grow.ts#*",
+          "key": "reloop/web/src/app/routes/series/series-model.ts#*",
           "reason": "visible or interactive code changed"
         },
         {
           "change": "modified",
-          "key": "reloop/web/src/ui/fields.tsx#*",
+          "key": "reloop/web/src/app/routes/series/series-request-box.tsx#*",
           "reason": "visible or interactive code changed"
         }
       ],
       "suggestedScope": [
-        "reloop/web/src/ui/auto-grow.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/fields.tsx (whole file) — behavior of this code in every state of the unit that uses it"
+        "re-check the unit against the rules changed in ui-ux-flow-patterns/SKILL.md",
+        "reloop/web/src/app/routes/series/series-model.ts (whole file) — behavior of this code in every state of the unit that uses it",
+        "reloop/web/src/app/routes/series/series-request-box.tsx (whole file) — behavior of this code in every state of the unit that uses it"
       ]
     },
     "skill": {
       "definitionFiles": {
-        "SKILL.md": "3293ab8cea9b9bd3",
+        "SKILL.md": "07b2bb2d11c753b5",
         "references/feedback-channels.md": "aa0394882f505308",
         "references/flow-catalog.md": "404b43c7dafd5dbf",
         "references/sources.md": "1508d07e1a7625da",
@@ -287,10 +293,10 @@
         "references/system-status.md": "00e82fb3ffea38c2",
         "references/validation-feedback.md": "3e4fb5d227cacfbd"
       },
-      "definitionHash": "sha256:6fe49b85f7111c1a6023a66d306bb94bdbb83b963e87b3f43ae4d53353517443",
+      "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
       "name": "ui-ux-flow-patterns",
-      "version": "1.7.0"
+      "version": "1.7.1"
     },
-    "report": "runs/20261222T181311Z-67309e.json"
+    "report": "runs/20261222T230951Z-bda1b5.json"
   }
 }

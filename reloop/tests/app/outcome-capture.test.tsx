@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiProvider } from "../../web/src/app/api/api-context.tsx";
+import { ClaudeAttentiveProvider } from "../../web/src/app/components/claude-attentive-dock.tsx";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { OutcomeDialog } from "../../web/src/app/components/outcomes/outcome-dialog.tsx";
 import { ConfirmProvider } from "../../web/src/ui/confirm-dialog.tsx";
@@ -66,9 +67,11 @@ async function openResults() {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ApiProvider client={client}>
-        <ConfirmProvider>
-          <RouterProvider router={router as never} />
-        </ConfirmProvider>
+        <ClaudeAttentiveProvider>
+          <ConfirmProvider>
+            <RouterProvider router={router as never} />
+          </ConfirmProvider>
+        </ClaudeAttentiveProvider>
       </ApiProvider>
     </QueryClientProvider>,
   );

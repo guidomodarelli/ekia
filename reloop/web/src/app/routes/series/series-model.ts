@@ -1,11 +1,10 @@
 /**
  * What the Series page works out before it shows or sends anything: how the episodes reorder (the days stay in their
- * places), the day a new episode gets, the scripts an episode has, the request copied for Claude's chat and the idea an
+ * places), the day a new episode gets, the scripts an episode has, the request for Claude and the idea an
  * episode brings to Guiones' composer. The values of an episode's intention and format are the scripts' own
  * (`../preproduction/script-intent-model.ts`).
  */
 import { MAX_EPISODES } from "../../../server/storage/series-limits.ts";
-import { SCRIPT_INTENTS, SCRIPT_SHAPES } from "../../../server/storage/script-intent.ts";
 import type { Episode, Series } from "../../api/queries/series.ts";
 
 /** How many episodes the request can ask for (the server takes up to {@link MAX_EPISODES}) and the one it starts with. */
@@ -80,27 +79,17 @@ export interface SeriesRequestInput {
 }
 
 /**
- * The request copied for Claude's chat. It is all Claude has (no skill here): what the series is, where and how to save
- * it with `tools/series.py`, the values that go in each field, and that the person corrects what Claude proposes.
+ * The request for Claude: only what the person asked. How a series is saved and which values it takes, Claude already has
+ * (`TASKS["series"]` in `tools/production_jobs.py` and `series.py --help`).
  *
  * @param input what the person wrote.
  * @returns the text.
  */
 export function seriesRequest({ topic, count, startDate }: SeriesRequestInput): string {
-  const intents = Object.keys(SCRIPT_INTENTS).join(" | ");
-  const shapes = Object.keys(SCRIPT_SHAPES).join(" | ");
-  return [
-    `Armame una serie de ${count} episodios sobre: ${topic.trim()}`,
-    "Es para publicar un reel por día, uno por episodio: cada episodio se entiende solo, aunque sea parte de la serie." +
-      (startDate
-        ? ` Un episodio por día desde el ${startDate} (poné "startDate": "${startDate}" en el serie.json y Reloop reparte los días).`
-        : ""),
-    "Guardala con tools/series.py: escribí un serie.json y corré «python series.py save serie.json». Lleva:\n" +
-      `{"title": "nombre corto de la serie", "description": "de qué va, en una frase", ${startDate ? `"startDate": "${startDate}", ` : ""}"episodes": [{"topic": "de qué trata el episodio, en una frase", "intent": "…", "shape": "…"}]}`,
-    `Proponé una intención y un formato para cada episodio (la persona los corrige en la página Series): "intent" es ${intents}; "shape" es ${shapes}. Cualquier formato va con cualquier intención.`,
-    'Si la persona tiene una meta para la serie («Conseguir 10 clientes»), sumá "goal" con sus palabras y, si dijo hasta cuándo, "deadline": "AAAA-MM-DD". Si no la contó, no la inventes.',
-    "No inventes datos, casos ni resultados de la persona: si un formato los necesita, dejá el tema general y preguntale. Cuando la guardes, decime en una línea qué serie quedó y con qué idea de intención y formato.",
-  ].join("\n\n");
+  return (
+    `Armame una serie de ${count} episodios sobre: ${topic.trim()}` +
+    (startDate ? `\n\nUn episodio por día desde el ${startDate}.` : "")
+  );
 }
 
 /** The goal of the series for Claude, or "" when it has none. */

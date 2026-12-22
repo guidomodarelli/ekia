@@ -25,6 +25,7 @@ import {
 } from "../../web/src/server/storage/stories-limits.ts";
 import { notify } from "../../web/src/ui/toaster.tsx";
 import { closedReloopUrl, startFakeReloop, type FakeAnswer, type FakeReloop, type FakeRequest } from "./fake-reloop.ts";
+import { createFakeJobs, type FakeJobs } from "./production/fake-jobs.ts";
 import { patchStory } from "./story-server.ts";
 
 const IDEA_ID = "aaaaaaaaaaaa";
@@ -96,6 +97,7 @@ function startingStories(): Story[] {
 }
 
 const copied: string[] = [];
+let jobs: FakeJobs;
 const installClipboard = () =>
   Object.defineProperty(navigator, "clipboard", {
     configurable: true,
@@ -287,6 +289,8 @@ describe("the stories page", () => {
     holdPatch = null;
     copied.length = 0;
     installRoutes();
+    jobs = createFakeJobs();
+    jobs.install(reloop.routes);
     reloop.requests.length = 0;
     localStorage.clear();
     localStorage.setItem("auth_token", "local");
@@ -480,16 +484,15 @@ describe("the stories page", () => {
       await waitFor(() => expect(document.title).toBe("Historias | Reloop"));
     });
 
-    it("shows an empty group short, with «Pedir ideas» for that group, which copies the request of that group", async () => {
+    it("shows an empty group short, with «Pedir ideas» for that group, which asks Claude for that group", async () => {
       const user = newUser();
       mountAt("/stories", reloop.baseUrl);
       const show = within(await screen.findByRole("region", { name: "Vender sin vender" }));
       expect(show.getByText(/Todavía no hay historias acá/)).toBeTruthy();
       await user.click(show.getByRole("button", { name: "Pedir ideas de Vender sin vender" }));
-      await waitFor(() => expect(copied).toHaveLength(1));
-      expect(copied[0]).toContain("Para qué son: Vender sin vender (show)");
-      expect(copied[0]).toContain("life_result (El resultado en tu día)");
-      expect(copied[0]).not.toContain("behind_scenes (");
+      expect(await screen.findByRole("region", { name: "Estado del pedido" })).toBeTruthy();
+      expect(jobs.sent).toHaveLength(1);
+      expect(jobs.sent[0]!.request).toContain("Para qué son: Vender sin vender (show)");
     });
 
     it("has the week's guide folded, with the days and that it is a guide, not a rule", async () => {
@@ -530,20 +533,26 @@ describe("the stories page", () => {
       expect((created!.json as { frames: Frame[] }).frames).toHaveLength(1);
     });
 
-    it("copies the request for Claude with the topic and the purpose, and says where it will show up", async () => {
+    it("sends the request with the topic and the purpose, and takes the choice when Claude proposes", async () => {
       const user = newUser();
       mountAt("/stories", reloop.baseUrl);
       await screen.findByRole("region", { name: "De marca" });
       await user.type(screen.getByRole("textbox", { name: "¿Sobre qué?" }), "mis clientes");
       await user.click(screen.getByRole("button", { name: "Grupo: Lo que veas" }));
       await user.click(await screen.findByRole("menuitemradio", { name: "De venta" }));
-      await user.click(screen.getByRole("button", { name: "Copiar el pedido para Claude" }));
-      await waitFor(() => expect(copied).toHaveLength(1));
-      expect(copied[0]).toContain("mis clientes");
-      expect(copied[0]).toContain("stories.py learnings");
-      expect(copied[0]).toContain("De venta (sell)");
-      expect((await screen.findAllByText(/Las historias aparecen acá solas/)).length).toBeGreaterThan(0);
-    });
+      await user.click(screen.getByRole("button", { name: "Pedírselas a Claude" }));
+      const status = within(await screen.findByRole("region", { name: "Estado del pedido" }));
+      expect(jobs.sent[0]).toMatchObject({ kind: "stories", mode: "auto", resources: [] });
+      expect(jobs.sent[0]!.request).toContain("mis clientes");
+      expect(jobs.sent[0]!.request).toContain("De venta (sell)");
+      expect(copied).toEqual([]);
+
+      jobs.advance({ state: "waiting", message: "1. El taller. 2. La duda. 3. El pedido. ¿Cuáles guardo?" });
+      expect(await status.findByText(/¿Cuáles guardo\?/, {}, { timeout: 9000 })).toBeTruthy();
+      await user.type(status.getByRole("textbox", { name: "Tu respuesta" }), "La 2");
+      await user.click(status.getByRole("button", { name: "Responder y seguir" }));
+      await waitFor(() => expect(jobs.sent[0]!.state).toBe("queued"));
+    }, 15_000);
   });
 
   describe("an open story", () => {

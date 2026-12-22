@@ -15,6 +15,7 @@ import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
 import { notify } from "../../web/src/ui/toaster.tsx";
 import { startFakeReloop, type FakeAnswer, type FakeReloop, type FakeRequest } from "./fake-reloop.ts";
+import { createFakeJobs, type FakeJobs } from "./production/fake-jobs.ts";
 
 const SCRIPT_ID = "20261208-100000";
 const OTHER_STORY_ID = "bbbbbbbbbbbb";
@@ -83,6 +84,7 @@ const TALLER = story(STORY_ID, "Mi día en el taller", {
 
 let reloop: FakeReloop;
 let copied: string[] = [];
+let jobs: FakeJobs;
 let storiesAnswer: (request: FakeRequest) => FakeAnswer | Promise<FakeAnswer>;
 
 function openScript(): ReturnType<typeof createAppRouter> {
@@ -139,6 +141,8 @@ describe("Historias para acompañarlo", () => {
       [`GET /api/preproduction/scripts/${SCRIPT_ID}`]: { status: 200, body: SCRIPT },
       "GET /api/stories": (request: FakeRequest) => storiesAnswer(request),
     });
+    jobs = createFakeJobs();
+    jobs.install(reloop.routes);
     reloop.requests.length = 0;
     copied = [];
     localStorage.clear();
@@ -380,17 +384,19 @@ describe("Historias para acompañarlo", () => {
       expect(router.state.location.pathname).toBe("/preproduction");
     });
 
-    it("«Pedirle historias a Claude» copies the request with this script's id, title and how to read it", async () => {
+    it("«Pedirle historias a Claude» asks for the stories of this script and shows where the request stands", async () => {
       const user = newUser();
       openScript();
       const section = within(await sectionOf());
       await user.click(await section.findByRole("button", { name: "Pedirle historias a Claude" }));
 
-      await waitFor(() => expect(copied).toHaveLength(1));
-      expect(copied[0]).toContain("Cómo edito un reel");
-      expect(copied[0]).toContain(`preproduction.py show ${SCRIPT_ID}`);
-      expect(copied[0]).toContain(`"scriptId": "${SCRIPT_ID}"`);
-      expect(copied[0]).toContain("stories.py save");
+      expect(await section.findByRole("region", { name: "Estado del pedido" })).toBeTruthy();
+      expect(jobs.sent[0]).toMatchObject({
+        kind: "stories",
+        resources: [`script:${SCRIPT_ID}`],
+        projectId: `script:${SCRIPT_ID}`,
+      });
+      expect(jobs.sent[0]!.request).toContain("Cómo edito un reel");
     });
   });
 });

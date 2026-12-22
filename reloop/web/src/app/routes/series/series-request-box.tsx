@@ -1,9 +1,10 @@
 /**
  * «Pedile una serie a Claude»: the person writes what the series is about, how many episodes it has and, if they want a
- * calendar, the day of the first one. The button copies the request for Claude's chat (`seriesRequest`); Claude saves
- * the series with `tools/series.py` and it shows up on the page by itself. As a plain form, no card.
+ * calendar, the day of the first one. The button sends the request to Claude (`seriesRequest`); the page shows where it
+ * stands and the series when it is saved. As a plain form, no card.
  */
 import { useId, useState } from "react";
+import { Send } from "lucide-react";
 import { Button } from "../../../ui/button.tsx";
 import { AutoGrowTextarea, Label, TextInput } from "../../../ui/fields.tsx";
 import { EPISODE_COUNTS } from "./series-model.ts";
@@ -24,17 +25,17 @@ function cleanCount(text: string): string {
 /**
  * The form.
  *
- * @param props whether Reloop is on, what happens when the person asks (it answers whether the request was copied: the
- *   topic stays when it was not), and the notice under the form while Claude is expected to answer.
+ * @param props whether Reloop is on, whether a request is on its way and what happens when the person asks (it answers
+ *   whether Reloop took the request: the topic stays when it did not).
  * @returns the form.
  */
 export function SeriesRequestBox({
   online,
-  notice,
+  sending,
   onAsk,
 }: {
   online: boolean;
-  notice: string;
+  sending: boolean;
   onAsk: (ask: SeriesAsk) => Promise<boolean>;
 }) {
   const [topic, setTopic] = useState("");
@@ -45,9 +46,10 @@ export function SeriesRequestBox({
   const ready = !!topic.trim() && !!Number(count);
 
   async function ask(): Promise<void> {
-    if (!ready) return;
-    const copied = await onAsk({ topic: topic.trim(), count: Number(count), startDate });
-    if (copied) setTopic("");
+    if (!ready || sending) return;
+    const sent = topic;
+    if (await onAsk({ topic: topic.trim(), count: Number(count), startDate }))
+      setTopic((current) => (current === sent ? "" : current)); // what was written meanwhile is another request
   }
 
   return (
@@ -100,15 +102,11 @@ export function SeriesRequestBox({
             className="w-[10.5rem]"
           />
         </div>
-        <Button type="submit" disabled={!online || !ready}>
-          Copiar el pedido para Claude
+        <Button type="submit" disabled={!online || !ready || sending}>
+          <Send aria-hidden="true" />
+          Pedírsela a Claude
         </Button>
       </div>
-      {notice ? (
-        <p role="status" className="mt-3 text-[13.5px] leading-snug text-muted-foreground">
-          {notice}
-        </p>
-      ) : null}
     </form>
   );
 }
