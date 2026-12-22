@@ -128,8 +128,12 @@ function nextFor(id: string, assets: Asset[], jobs: JobSummary[]) {
   const tasks = jobs.map(jobFocus).filter((task): task is Focus => !!task);
   const taken = new Set(assets.flatMap(footage));
   const parents = new Set(assets.flatMap((asset) => asset.parents));
+  // Neither an idea nor a finished reading moves the piece forward: the numbers count once the person saves them.
   const requested = new Set(
-    jobs.filter((job) => job.state !== "cancelled" && job.kind !== "suggest").flatMap((job) => job.resources),
+    jobs
+      .filter((job) => job.state !== "cancelled" && job.kind !== "suggest")
+      .filter((job) => job.kind !== "results" || job.state !== "completed")
+      .flatMap((job) => job.resources),
   );
   const seen = new Set<string>();
   for (const asset of assets) {

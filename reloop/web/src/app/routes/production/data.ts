@@ -54,6 +54,8 @@ export function useProduction() {
   useEffect(() => {
     if (signature === undefined) return;
     if (previous.current !== undefined && previous.current !== signature) {
+      // A request that finishes can also leave what Claude understood and has to remember.
+      void cache.invalidateQueries({ queryKey: keys.workspace });
       void cache.invalidateQueries({ queryKey: keys.catalog });
       void cache.invalidateQueries({ queryKey: LIBRARY_KEYS.videos });
     }

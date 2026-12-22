@@ -82,3 +82,17 @@ it("explains a failed reading and recovers with a retry", async () => {
   fireEvent.click(within(alert).getByRole("button", { name: /Probar de nuevo|Reintentar/ }));
   expect(await sheet.findByRole("link", { name: /El primer paso/ }), `${guide}`).toBeTruthy();
 });
+it("says when part of the catalog could not be read instead of claiming nothing goes with the piece", async () => {
+  const partialGuide =
+    "ERROR: Lo relacionado presenta un catálogo incompleto como definitivo. POR QUÉ: Una pieza que no se pudo leer parece no existir. CÓMO: Mostrá PartialCatalogNotice cuando useProduction devuelve partial.";
+  const sheet = await openSheet(take.key, false, {
+    "GET /api/production/catalog": ok({ assets: [take], unavailable: [script.key] }),
+  });
+  const alert = await sheet.findByRole("alert");
+  expect(alert.textContent, `${partialGuide}`).toContain("Faltan algunas piezas por leer");
+  expect(sheet.queryByText(/Todavía no hay nada relacionado/), `${partialGuide}`).toBeNull();
+  server.routes["GET /api/production/catalog"] = ok({ assets: [script, take], unavailable: [] });
+  fireEvent.click(within(alert).getByRole("button", { name: "Reintentar" }));
+  expect(await sheet.findByRole("link", { name: /El primer paso/ }), `${partialGuide}`).toBeTruthy();
+  expect(sheet.queryByRole("alert"), `${partialGuide}`).toBeNull();
+});

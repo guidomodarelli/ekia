@@ -18,11 +18,11 @@ function Remembered({ rule }: { rule: Preference }) {
   const forget = useMutation({
     mutationFn: () => api.call(api.rpc.api.production.preferences[":id"].$delete({ param: { id: rule.id } })),
     onSuccess: async () => {
+      // This row is gone by the time someone undoes, and callbacks given to `mutate` do not outlive it.
       notify.undoable("Claude ya no lo va a aplicar.", () =>
-        remember.mutate(
-          { id: rule.id, text: rule.text, source: rule.source },
-          { onError: (error) => notify.error("No pude recuperarlo. " + reasonForPerson(error)) },
-        ),
+        remember
+          .mutateAsync({ id: rule.id, text: rule.text, source: rule.source })
+          .then(undefined, (error: unknown) => notify.error("No pude recuperarlo. " + reasonForPerson(error))),
       );
       await cache.invalidateQueries({ queryKey: keys.workspace });
     },

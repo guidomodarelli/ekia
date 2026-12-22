@@ -156,6 +156,22 @@ it("keeps the numbers of the last measurement that the capture does not show", a
   );
 });
 
+it("shows the other measurement when someone saved while Claude's numbers were waiting untouched", async () => {
+  reading("completed", { metrics: { views: 1200 } });
+  const other = { revision: 1, savedAt: "2026-12-21T11:00:00.000Z", values: { views: 900 } };
+  routes["PUT " + path] = () => {
+    routes["GET " + path] = ok({ history: [other], comparable: [] });
+    return { status: 409, body: { error: "Otra persona guardó antes." } };
+  };
+  const dialog = await openResults();
+  await dialog.findByLabelText("Reproducciones");
+  await userEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
+  expect(
+    await dialog.findByRole("button", { name: "Usar mi versión" }),
+    `ERROR: la lectura de Claude puede pisar otra medición sin avisar. ${guide}`,
+  ).toBeTruthy();
+});
+
 it("offers another capture when the reading failed or was cancelled", async () => {
   reading("failed", { message: "La captura no se lee." });
   const dialog = await openResults();

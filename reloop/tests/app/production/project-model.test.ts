@@ -134,6 +134,13 @@ it("prioritizes a recording in progress that fits the available time", () => {
 it.each([
   ["Tengo diez minutos para grabar", { action: "record", minutes: 10 }],
   ["tengo 5 min para filmar", { action: "record", minutes: 5 }],
+  ["¿Qué puedo grabar hoy?", { action: "record" }],
+  ["qué guiones tengo para grabar", { action: "record" }],
+  ["¿Qué grabo en 10 minutos?", { action: "record", minutes: 10 }],
+  ["Quiero grabar", { action: "record" }],
+  ["Escribime un guion para grabar mañana", { action: "create", kind: "freeform" }],
+  ["Hacé una historia sobre cómo filmar", { action: "create", kind: "freeform" }],
+  ["Tengo 10 minutos para grabar, escribime algo corto", { action: "create", kind: "freeform" }],
   ["mostrame lo que todavía no publiqué", { action: "unpublished" }],
   ["¿Qué recordás?", { action: "memory" }],
   ["Sacame cinco videos de esto", { action: "create", kind: "freeform" }],
@@ -180,6 +187,24 @@ it("does not inherit a different project's attachments through a borrowed piece"
   );
   expect(projects.find((item) => item.id === borrower.id)?.assets, `${membershipError}`).toStrictEqual([script]);
   expect(projects.find((item) => item.id === owner.id)?.assets, `${membershipError}`).toContain(reel);
+});
+
+it("keeps asking for the results until the numbers Claude read are confirmed", () => {
+  const published: Asset = { ...reel, stage: "published" };
+  const read: JobSummary = {
+    ...job,
+    projectId: published.key,
+    kind: "results",
+    mode: "auto",
+    state: "completed",
+    resources: [published.key],
+  };
+  const guide =
+    "ERROR: Hoy da por hechos resultados sin confirmar, o los pide de más. POR QUÉ: Leer la captura no guarda nada hasta que la persona confirma. CÓMO: Revisá qué pedidos descartan una pieza en nextFor (project-model.ts).";
+  const pending = (asset: Asset) => priorities(projectsOf([asset], [], [read])).map((focus) => focus.asset?.key);
+  expect(pending(published), `${guide}`).toStrictEqual([published.key]);
+  const result = { revision: 1, savedAt: time, values: { views: 1200 } };
+  expect(pending({ ...published, result }), `${guide}`).toStrictEqual([]);
 });
 
 it("keeps all questions visible even when two jobs refer to the same project", () => {

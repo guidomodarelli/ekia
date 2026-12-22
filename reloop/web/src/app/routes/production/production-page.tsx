@@ -1,7 +1,7 @@
 /** Shared hierarchy and recovery states on the computer and in Lite. */
 import { Navigate, useLocation } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect } from "react";
-import { Plus, RefreshCw, Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { Button } from "../../../ui/button.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
@@ -10,6 +10,7 @@ import { BOTTOM_SAFE_AREA } from "../lite/lite-classes.ts";
 import { address, LocalLink, sections, type Section } from "./links.tsx";
 import { hasLocalWorkspace } from "../../lib/device.ts";
 import { useProduction } from "./data.ts";
+import { PartialCatalogNotice } from "./partial-catalog-notice.tsx";
 import { Today } from "./today.tsx";
 import { openQuickRequest } from "./quick-request.tsx";
 
@@ -54,15 +55,7 @@ function Workspace({ section, lite }: { section: Section; lite: boolean }) {
       {data.error ? (
         <ApiErrorNotice error={data.error} title="No pude actualizar tu producción." onRetry={data.retry} />
       ) : null}
-      {data.partial ? (
-        <div role="alert" className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-          Faltan algunas piezas por leer.{" "}
-          <Button variant="outline" size="sm" onClick={data.retry}>
-            <RefreshCw />
-            Reintentar
-          </Button>
-        </div>
-      ) : null}
+      {data.partial ? <PartialCatalogNotice onRetry={data.retry} /> : null}
       <Suspense fallback={<p role="status">Abriendo {title}…</p>}>
         {data.loading || (section === "create" && data.refreshingSources) ? (
           <p role="status">Buscando tus piezas…</p>

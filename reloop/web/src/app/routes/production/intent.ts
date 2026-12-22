@@ -15,6 +15,19 @@ export const searchable = (value: string) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
+// Only asking what to record opens the list. A request that mentions recording («un guion para grabar») goes to Claude.
+const RECORDING = "(?:grabar|filmar|grabo|filmo)(?: (?:hoy|ahora|ya|manana|algo))*";
+const ASKS_TO_RECORD = new RegExp(
+  "^(?:" +
+    [
+      "(?:(?:quiero|voy a|para) )?" + RECORDING,
+      "(?:que|cuales?|mostrame|ver)(?: (?:hay|tengo|puedo|falta|me|quedan?|lo|los|que|guion|guiones|videos?|pendientes?|listos?|para|por))* " +
+        RECORDING,
+      "tengo (?:tiempo|\\w+ (?:minutos?|min))(?: libres?)? para " + RECORDING,
+    ].join("|") +
+    ")(?: en \\w+ (?:minutos?|min))?$",
+);
+
 /**
  * Recognize what Reloop can open by itself. Claude interprets the rest, except a count of pieces, which can be verified.
  * @param text - Typed or dictated request.
@@ -30,7 +43,7 @@ export function intentOf(text: string, hasVideo: boolean): Intent {
   if (/^(?:anota|guarda|guardar|guardame|anotame)\b/.test(words) && /\bidea\b/.test(words)) return { action: "idea" };
   if (/^(?:busca|buscar|encontra|buscame) /.test(words))
     return { action: "find", query: text.trim().replace(/^\S+\s+/, "") };
-  if (/\b(grabar|filmar|grabo|filmo)\b/.test(words)) {
+  if (ASKS_TO_RECORD.test(words)) {
     const amount = words.match(/\b(\w+) (?:minutos?|min)\b/)?.[1];
     const minutes = quantity(amount);
     return minutes && minutes > 0 ? { action: "record", minutes } : { action: "record" };

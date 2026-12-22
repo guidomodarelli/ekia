@@ -206,6 +206,36 @@ it("opens what goes with a script from its own page", async () => {
     "ERROR: El guion no abre lo que va con él. POR QUÉ: Proyectos ya no está en el menú. CÓMO: Revisá el botón «Lo relacionado» de lite/script-page.tsx.",
   ).toBe("/lite/v/abcdeabcde");
 });
+it("keeps the list of pieces one click away when nothing is pending", async () => {
+  await openPage("/", {
+    "GET /api/production/catalog": ok({
+      assets: [{ ...video, stage: "published", result: { views: 100 } }],
+      unavailable: [],
+    }),
+  });
+  await screen.findByRole("heading", { name: "Ya revisaste lo pendiente" });
+  expect(
+    screen.getByRole("link", { name: "Tus piezas" }).getAttribute("href"),
+    "ERROR: Sin pendientes no hay forma de llegar a las piezas. POR QUÉ: Proyectos ya no está en el menú y Hoy es la entrada al listado. CÓMO: Mostrá «Tus piezas» en today.tsx siempre que haya proyectos.",
+  ).toBe("/proyectos");
+});
+it("sends the linked material when an idea about it is written", async () => {
+  await openPage("/crear?resource=" + script.key);
+  const text = "Guardá esta idea: una continuación del guion adjunto";
+  fireEvent.change(await screen.findByRole("textbox", { name: "Tu pedido" }), { target: { value: text } });
+  expect(screen.getByRole("button", { name: "Desvincular " + script.title }), `${oneBoxError}`).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /Guardar idea|Enviar pedido/ }));
+  await waitFor(() =>
+    expect(
+      server.requests.some((call) => call.method !== "GET"),
+      `${oneBoxError}`,
+    ).toBe(true),
+  );
+  expect(
+    server.requests.find((call) => call.method !== "GET")?.json,
+    "ERROR: Se perdió el material vinculado a la idea. POR QUÉ: La página lo muestra adjunto, y Ideas solo guarda texto. CÓMO: Revisá `idea` en create.tsx.",
+  ).toMatchObject({ request: text, resources: [script.key] });
+});
 it("shows every eligible script when the person asks for the recording list", async () => {
   const scripts = Array.from({ length: 8 }, (_, index) => ({
     ...script,
@@ -367,6 +397,22 @@ it("shows what Claude remembers, forgets it in one click and can undo it", async
     source: remembered.source,
   });
 });
+it("says when undoing could not bring it back, even though its row is gone", async () => {
+  let preferences = [remembered];
+  const url = "/api/production/preferences/" + remembered.id;
+  await openPage("/memoria", {
+    "GET /api/production": () => ok({ projects: [], preferences }),
+    ["DELETE " + url]: () => {
+      preferences = [];
+      return ok({ id: remembered.id });
+    },
+    ["PUT " + url]: { status: 500, body: { error: "No se guardó" } },
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Olvidar «No usar zooms»" }));
+  await screen.findByText(/Todavía no hay nada para recordar/);
+  fireEvent.click(await screen.findByRole("button", { name: "Deshacer" }));
+  expect(await screen.findByText(/No pude recuperarlo/), `${memoryError}`).toBeTruthy();
+});
 it("keeps something in the list when forgetting it fails", async () => {
   await openPage("/memoria", {
     "GET /api/production": ok({ projects: [], preferences: [remembered] }),
@@ -387,6 +433,35 @@ it("shows what Claude understood of a piece without a form to complete", async (
   expect(screen.getByText("Pedir el ejemplo"), `${guide}`).toBeTruthy();
   expect(within(screen.getByRole("main")).queryAllByRole("textbox"), `${guide}`).toHaveLength(0);
 });
+it("shows what Claude understood as soon as the request finishes, without leaving the page", async () => {
+  const job = {
+    id: "abcd1234abcd1234",
+    projectId: script.key,
+    kind: "freeform",
+    mode: "auto",
+    title: "Un pedido",
+    state: "running",
+    revision: 1,
+    createdAt: updatedAt,
+    updatedAt,
+    resources: [script.key],
+    outputs: [],
+    attempt: 1,
+  };
+  let finished = false;
+  const plan = { id: script.key, audience: "Docentes", goal: "", action: "", updatedAt };
+  await openPage("/proyectos?project=" + script.key, {
+    "GET /api/production": () => ok({ projects: finished ? [plan] : [], preferences: [] }),
+    "GET /api/production/jobs": () => ok({ jobs: [finished ? { ...job, state: "completed", revision: 2 } : job] }),
+  });
+  await screen.findByRole("heading", { name: script.title });
+  expect(screen.queryByText("Docentes")).toBeNull();
+  finished = true;
+  expect(
+    await screen.findByText("Docentes", {}, { timeout: 9000 }),
+    "ERROR: La página sigue mostrando el contexto viejo. POR QUÉ: Lo que entendió Claude se guarda al terminar el pedido. CÓMO: Invalidá keys.workspace cuando cambia un pedido, en useProduction (data.ts).",
+  ).toBeTruthy();
+}, 15000);
 it("turns a comment into a request with its exact range, without saving anything until it is sent", async () => {
   const comments = [
     { id: "marked", name: "Ana", t: 7.125, out: 15.5, text: "Dejá aire." },

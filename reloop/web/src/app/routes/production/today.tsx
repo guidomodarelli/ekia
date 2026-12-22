@@ -115,18 +115,18 @@ export function Today({ data, lite, params }: ScreenProps) {
             </LocalLink>
           </Button>
         ) : null}
+        {data.projects.length ? (
+          <Button variant="ghost" asChild>
+            <LocalLink href={address("projects", lite)}>
+              <Layers3 />
+              Tus piezas
+            </LocalLink>
+          </Button>
+        ) : null}
       </div>
       {rest.length ? (
         <section aria-label="Lo que sigue" className="mt-9">
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <h2 className="display-title text-2xl">Lo que sigue</h2>
-            <Button variant="link" asChild>
-              <LocalLink href={address("projects", lite)}>
-                Ver todo
-                <ArrowRight />
-              </LocalLink>
-            </Button>
-          </div>
+          <h2 className="mb-2 display-title text-2xl">Lo que sigue</h2>
           <ul className="border-y divide-y">
             {rest.map((task) => (
               <li key={task.asset?.key ?? task.job?.id}>
