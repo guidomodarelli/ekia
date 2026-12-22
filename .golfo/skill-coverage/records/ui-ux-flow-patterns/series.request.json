@@ -7,12 +7,12 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "fix/dock-celu-y-textos",
-      "commit": "8e7375d9f955730fa3371b1251747092d4ada5f2",
+      "commit": "c55eb5d8b209550d89abb0c9b0512a85ae71c5e0",
       "files": {
         "reloop/web/src/app/routes/series/series-request-box.tsx": "e1e6e6d7e101c7ea",
-        "reloop/web/src/ui/auto-grow.ts": "deaf582d63335970",
+        "reloop/web/src/ui/auto-grow.ts": "0fbeb630e27f4d95",
         "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
-        "reloop/web/src/ui/fields.tsx": "0bd6b87d78d28d02",
+        "reloop/web/src/ui/fields.tsx": "b2e676b51edc2ac8",
         "reloop/web/src/app/routes/series/series-model.ts": "d08045e50ebee487",
         "reloop/web/src/ui/reui/button.tsx": "40fb68c8bacbc80b",
         "reloop/web/src/ui/tooltip.tsx": "18f8031f1daae8b7",
@@ -108,13 +108,13 @@
         "reloop/web/src/server/storage/stories-limits.ts": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:c6c68ba37b3df4d5ec3b2537d0deab2e173b4580b6e4fa7c482391a623f06468",
+      "fingerprint": "sha256:ddbba03b81b5d49320d56d61153f08fe4b537fa75c76f9960f287595a63341d9",
       "inputs": {
         "reloop/web/src/app/routes/series/series-request-box.tsx#*": "e1e6e6d7e101c7ea",
         "pkg:react": "8564c18c9e62c01d",
-        "reloop/web/src/ui/auto-grow.ts#*": "deaf582d63335970",
+        "reloop/web/src/ui/auto-grow.ts#*": "0fbeb630e27f4d95",
         "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
-        "reloop/web/src/ui/fields.tsx#*": "0bd6b87d78d28d02",
+        "reloop/web/src/ui/fields.tsx#*": "b2e676b51edc2ac8",
         "pkg:cn": "e575d68641da9c15",
         "reloop/web/src/app/routes/series/series-model.ts#*": "d08045e50ebee487",
         "reloop/web/src/ui/reui/button.tsx#*": "40fb68c8bacbc80b",
@@ -223,46 +223,58 @@
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-22T18:07:54.660Z",
+        "recordedAt": "2026-12-22T18:13:11.867Z",
         "source": "attested",
-        "summary": "Formulario vacío deshabilitado, copiado, copia rechazada con lo escrito conservado, espera de la respuesta y Reloop apagado"
+        "summary": "Caja vacía al cambiar el ancho: el texto de ayuda se vuelve a medir; con texto lo mide el CSS"
       },
       {
-        "command": "cd reloop && bunx vitest run tests/app/series-page.test.tsx tests/ui/auto-grow.test.ts",
-        "durationMs": 18491,
+        "command": "cd reloop && bunx vitest run tests/ui/auto-grow.test.ts tests/app/series-page.test.tsx",
+        "durationMs": 10995,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "9849fe7ee04b6ed611a3d9f9fe145210501371b64ce25d92fbbe9ea80a02afde",
-        "recordedAt": "2026-12-22T18:08:13.235Z",
+        "outputSha256": "14590b33920afcea0d21d2bfdb0972e723705d186355a09020740d43495ac398",
+        "recordedAt": "2026-12-22T18:13:22.929Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-22T18:08:13.339Z",
+        "recordedAt": "2026-12-22T18:13:22.986Z",
         "source": "attested",
-        "summary": "390 y 1440 px: botón deshabilitado sin tema, aviso si no se copia y texto conservado, envío con teclado y aviso de espera; texto de ayuda completo también en WebKitGTK a 390 px",
-        "tool": "Playwright Chromium (servidor de desarrollo, datos de prueba)"
+        "summary": "De 844 a 340 px y de vuelta: el texto de ayuda se lee completo en los tres pasos",
+        "tool": "WebKitGTK sin ventana (servidor de desarrollo)"
       }
     ],
     "limitations": [
       "Sin recorrido con lector de pantalla ni en un iPhone real"
     ],
-    "mode": "full",
+    "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-22T18:08:13.495Z",
+    "recordedAt": "2026-12-22T18:13:23.085Z",
     "result": "verified",
-    "runId": "20261222T180703Z-2dbffa",
+    "runId": "20261222T181311Z-67309e",
     "scope": {
-      "decision": "full",
+      "decision": "incremental",
       "reasons": [
-        "no previous coverage: the whole unit is analyzed"
+        "2 relevant change(s) since the verified run"
       ],
-      "relevantChangesAtBegin": [],
+      "relevantChangesAtBegin": [
+        {
+          "change": "modified",
+          "key": "reloop/web/src/ui/auto-grow.ts#*",
+          "reason": "visible or interactive code changed"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/ui/fields.tsx#*",
+          "reason": "visible or interactive code changed"
+        }
+      ],
       "suggestedScope": [
-        "whole unit series.request: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+        "reloop/web/src/ui/auto-grow.ts (whole file) — behavior of this code in every state of the unit that uses it",
+        "reloop/web/src/ui/fields.tsx (whole file) — behavior of this code in every state of the unit that uses it"
       ]
     },
     "skill": {
@@ -279,6 +291,6 @@
       "name": "ui-ux-flow-patterns",
       "version": "1.7.0"
     },
-    "report": "runs/20261222T180703Z-2dbffa.json"
+    "report": "runs/20261222T181311Z-67309e.json"
   }
 }

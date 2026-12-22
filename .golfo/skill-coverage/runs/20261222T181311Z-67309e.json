@@ -1,0 +1,86 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "fix/dock-celu-y-textos",
+    "commit": "c55eb5d8b209550d89abb0c9b0512a85ae71c5e0",
+    "fingerprint": "sha256:ddbba03b81b5d49320d56d61153f08fe4b537fa75c76f9960f287595a63341d9",
+    "uncommittedFiles": [],
+    "fileCount": 98,
+    "inputCount": 106
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-22T18:13:11.867Z",
+      "source": "attested",
+      "summary": "Caja vacía al cambiar el ancho: el texto de ayuda se vuelve a medir; con texto lo mide el CSS"
+    },
+    {
+      "command": "cd reloop && bunx vitest run tests/ui/auto-grow.test.ts tests/app/series-page.test.tsx",
+      "durationMs": 10995,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "14590b33920afcea0d21d2bfdb0972e723705d186355a09020740d43495ac398",
+      "recordedAt": "2026-12-22T18:13:22.929Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-22T18:13:22.986Z",
+      "source": "attested",
+      "summary": "De 844 a 340 px y de vuelta: el texto de ayuda se lee completo en los tres pasos",
+      "tool": "WebKitGTK sin ventana (servidor de desarrollo)"
+    }
+  ],
+  "limitations": [
+    "Sin recorrido con lector de pantalla ni en un iPhone real"
+  ],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-22T18:13:23.085Z",
+  "result": "verified",
+  "runId": "20261222T181311Z-67309e",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "2 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/ui/auto-grow.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/ui/fields.tsx#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/ui/auto-grow.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/ui/fields.tsx (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "3293ab8cea9b9bd3",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:6fe49b85f7111c1a6023a66d306bb94bdbb83b963e87b3f43ae4d53353517443",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.0"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-22T18:13:11.803Z",
+  "unitId": "series.request"
+}
