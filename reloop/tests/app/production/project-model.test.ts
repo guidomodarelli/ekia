@@ -189,6 +189,24 @@ it("does not inherit a different project's attachments through a borrowed piece"
   expect(projects.find((item) => item.id === owner.id)?.assets, `${membershipError}`).toContain(reel);
 });
 
+it("keeps asking for the results until the numbers Claude read are confirmed", () => {
+  const published: Asset = { ...reel, stage: "published" };
+  const read: JobSummary = {
+    ...job,
+    projectId: published.key,
+    kind: "results",
+    mode: "auto",
+    state: "completed",
+    resources: [published.key],
+  };
+  const guide =
+    "ERROR: Hoy da por hechos resultados sin confirmar, o los pide de más. POR QUÉ: Leer la captura no guarda nada hasta que la persona confirma. CÓMO: Revisá qué pedidos descartan una pieza en nextFor (project-model.ts).";
+  const pending = (asset: Asset) => priorities(projectsOf([asset], [], [read])).map((focus) => focus.asset?.key);
+  expect(pending(published), `${guide}`).toStrictEqual([published.key]);
+  const result = { revision: 1, savedAt: time, values: { views: 1200 } };
+  expect(pending({ ...published, result }), `${guide}`).toStrictEqual([]);
+});
+
 it("keeps all questions visible even when two jobs refer to the same project", () => {
   const action = priorities(projectsOf([], [plan], [job, { ...job, id: "other" }]));
   expect(
