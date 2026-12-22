@@ -5,7 +5,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ChartNoAxesCombined, Download, Ellipsis, FolderOpen, Link as LinkIcon, Trash2 } from "lucide-react";
+import { ChartNoAxesCombined, Download, Ellipsis, FolderOpen, Layers3, Link as LinkIcon, Trash2 } from "lucide-react";
 import { LIBRARY_KEYS, type LibraryVideo } from "../../../api/queries/library.ts";
 import type { RevealStatus } from "../../../api/queries/video.ts";
 import { VIDEO_ATTENTIVE_TEXTS } from "../../../../comun/attentive-status.ts";
@@ -18,6 +18,8 @@ import { useConfirm } from "../../../../ui/confirm-dialog.tsx";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "../../../../ui/popover.tsx";
 import { Tooltip } from "../../../../ui/tooltip.tsx";
 import { OutcomeDialog } from "../../../components/outcomes/outcome-dialog.tsx";
+import { hasLocalWorkspace } from "../../../lib/device.ts";
+import { RelatedPieces } from "../../production/related-pieces.tsx";
 import { useReview, useVideoMeta } from "../state/review-context.tsx";
 
 /** How long «Mostrar en Finder» waits for Claude atento to open the folder, asking once a second. */
@@ -39,6 +41,7 @@ const isWindows = (): boolean => /Win/.test(navigator.platform || navigator.user
 export function VideoHeader() {
   const review = useReview();
   const [resultsOpen, setResultsOpen] = useState(false);
+  const [relatedOpen, setRelatedOpen] = useState(false);
   const { settings } = useVideoMeta();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -161,6 +164,17 @@ export function VideoHeader() {
               <IconButton variant="outline" label="Más opciones" icon={<Ellipsis />} />
             </MenuTrigger>
             <MenuContent align="end" className="min-w-60">
+              {hasLocalWorkspace() ? (
+                <MenuItem
+                  onSelect={() => {
+                    review.playback.pause();
+                    setRelatedOpen(true);
+                  }}
+                >
+                  <Layers3 aria-hidden="true" />
+                  Lo relacionado
+                </MenuItem>
+              ) : null}
               <MenuItem
                 onSelect={() => {
                   review.playback.pause();
@@ -191,6 +205,9 @@ export function VideoHeader() {
         >
           {revealNotice}
         </div>
+      ) : null}
+      {relatedOpen && review.isOwner ? (
+        <RelatedPieces resource={"video:" + review.vid} lite={false} close={() => setRelatedOpen(false)} />
       ) : null}
       {resultsOpen && review.isOwner ? (
         <OutcomeDialog key={review.vid} vid={review.vid} close={() => setResultsOpen(false)} />

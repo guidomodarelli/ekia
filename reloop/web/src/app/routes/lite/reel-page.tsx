@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AudioLines,
   ChartNoAxesCombined,
+  Layers3,
   Link,
   Download,
   type LucideIcon,
@@ -36,6 +37,8 @@ import { videoLink } from "../../lib/share.ts";
 import { useDictation } from "../../lib/use-dictation.ts";
 import { BackButton } from "./back-button.tsx";
 import { CompareButton } from "../compare/compare-button.tsx";
+import { hasLocalWorkspace } from "../../lib/device.ts";
+import { RelatedPieces } from "../production/related-pieces.tsx";
 import { OutcomeDialog } from "../../components/outcomes/outcome-dialog.tsx";
 import { CommentsDrawer } from "./comments-drawer.tsx";
 import { PausesDrawer } from "./pauses-drawer.tsx";
@@ -146,6 +149,7 @@ export function ReelPage({ id }: { id: string }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [resultsOpen, setResultsOpen] = useState(false);
+  const [relatedOpen, setRelatedOpen] = useState(false);
   const [pausesOpen, setPausesOpen] = useState(false);
   const waitingPauses = useWaitingPauses(id, !!loadedMeta?.hasPauses);
   const [pendingStatus, setPendingStatus] = useState<VideoStatus | null>(null);
@@ -826,6 +830,17 @@ export function ReelPage({ id }: { id: string }) {
         </p>
         <p className="mx-4 mt-[22px] mb-[7px] text-[11.5px] font-medium text-muted-foreground">Este video</p>
         <div className="flex flex-col gap-0.5 px-2">
+          {hasLocalWorkspace() ? (
+            <ActionRow
+              icon={Layers3}
+              title="Lo relacionado"
+              detail="El guion, las tomas y las otras versiones"
+              onClick={() => {
+                pause();
+                setRelatedOpen(true);
+              }}
+            />
+          ) : null}
           <ActionRow
             icon={ChartNoAxesCombined}
             title="Resultados"
@@ -850,6 +865,7 @@ export function ReelPage({ id }: { id: string }) {
         </div>
         <p className="mx-4 mt-2 text-[13px] leading-[1.4] text-muted-foreground">{info}</p>
       </div>
+      {relatedOpen ? <RelatedPieces resource={"video:" + id} lite close={() => setRelatedOpen(false)} /> : null}
       {resultsOpen ? <OutcomeDialog lite key={id} vid={id} close={() => setResultsOpen(false)} /> : null}
       {drawerOpen ? (
         <CommentsDrawer

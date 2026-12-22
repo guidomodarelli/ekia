@@ -243,6 +243,26 @@ it.each([
     }),
   );
 });
+it("opens what goes with a script from its own page", async () => {
+  localStorage.setItem("auth_token", "local");
+  await openPage("/lite/g/20261219-123456", {
+    "GET /api/preproduction": ok({ guiones: [], ritmo: { valor: 2.6 }, estilos: [] }),
+    "GET /api/preproduction/scripts/20261219-123456": ok({
+      id: "20261219-123456",
+      titulo: script.title,
+      ganchos: [],
+      partes: [],
+      estado: "por grabar",
+    }),
+    "GET /api/production/catalog": ok({ assets: [{ ...script, takes: [video.key] }, video], unavailable: [] }),
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Lo relacionado" }));
+  const sheet = within(await screen.findByRole("dialog", { name: "Lo relacionado" }));
+  expect(
+    (await sheet.findByRole("link", { name: /Un cierre nuevo/ })).getAttribute("href"),
+    "ERROR: El guion no abre lo que va con él. POR QUÉ: Proyectos ya no está en el menú. CÓMO: Revisá el botón «Lo relacionado» de lite/script-page.tsx.",
+  ).toBe("/lite/v/abcdeabcde");
+});
 it("shows every eligible script when the person asks for the recording list", async () => {
   const scripts = Array.from({ length: 8 }, (_, index) => ({
     ...script,

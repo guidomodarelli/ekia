@@ -221,6 +221,10 @@ describe("Guiones: el guion primero", () => {
       const router = mountAt(`/preproduction#/g/${FIRST_ID}`);
       await titleOf("El primero");
       await user.click(screen.getByRole("button", { name: "Más acciones" }));
+      expect(
+        await screen.findByRole("menuitem", { name: "Lo relacionado" }),
+        "ERROR: El guion no ofrece lo relacionado. POR QUÉ: Proyectos ya no está en el menú. CÓMO: Revisá script-actions.tsx.",
+      ).toBeTruthy();
       await user.click(await screen.findByRole("menuitem", { name: "Borrar guion" }));
       expect(await screen.findByRole("list", { name: "Tus guiones" })).toBeTruthy();
       expect(router.state.location.hash).toBe("/all");
