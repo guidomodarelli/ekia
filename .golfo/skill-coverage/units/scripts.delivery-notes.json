@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "scripts.delivery-notes",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Guiones",
+    "page": "Guion",
+    "section": null,
+    "subflow": "Mostrar u ocultar cómo decir cada frase"
+  },
+  "routes": [
+    "/preproduction"
+  ],
+  "entries": [
+    {
+      "path": "reloop/web/src/app/components/delivery-notes.tsx",
+      "symbol": "*"
+    }
+  ],
+  "origin": "manual"
+}

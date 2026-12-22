@@ -29,6 +29,8 @@
 !/reloop/
 !/fonts/
 !/guia/
+# qué flujos ya pasaron por la revisión de UX (lo escribe skill-coverage; lo local queda afuera con su propio .gitignore)
+!/.golfo/
 
 # 3. Lo que Python genera solo (y la memoria de pytest entre corridas, para --lf)
 __pycache__/

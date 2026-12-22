@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "series.request",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Series",
+    "page": "Series",
+    "section": null,
+    "subflow": "Pedirle una serie a Claude"
+  },
+  "routes": [
+    "/series"
+  ],
+  "entries": [
+    {
+      "path": "reloop/web/src/app/routes/series/series-request-box.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/ui/auto-grow.ts",
+      "symbol": "*"
+    }
+  ],
+  "origin": "manual"
+}

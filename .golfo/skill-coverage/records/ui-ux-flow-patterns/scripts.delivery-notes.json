@@ -1,0 +1,121 @@
+{
+  "latest": null,
+  "schemaVersion": 1,
+  "skill": "ui-ux-flow-patterns",
+  "unitId": "scripts.delivery-notes",
+  "verified": {
+    "baseline": {
+      "analyzer": "file-level/1",
+      "branch": "fix/dock-celu-y-textos",
+      "commit": "8e7375d9f955730fa3371b1251747092d4ada5f2",
+      "files": {
+        "reloop/web/src/app/components/delivery-notes.tsx": "c51f979f3bb4565d",
+        "reloop/web/src/ui/toggle.tsx": "7325f95c4c3f3a05",
+        "reloop/web/src/app/routes/lite/lite-storage.ts": "e0126627be08b0f5",
+        "reloop/web/src/app/routes/preproduction/script-text.ts": "bef8590894ca31e9",
+        "reloop/web/src/ui/reui/toggle.tsx": "4eb12534720ac24d",
+        "reloop/web/src/ui/tooltip.tsx": "18f8031f1daae8b7",
+        "reloop/web/src/server/storage/short-text.ts": "f518824457a4361c",
+        "reloop/web/src/app/routes/preproduction/preproduction-constants.ts": "a08951303526b815",
+        "reloop/web/src/app/routes/preproduction/script-intent-model.ts": "480b6f89f15eda69",
+        "reloop/web/src/ui/reui/tooltip.tsx": "7a416adccffab621",
+        "reloop/web/src/server/storage/recording-limits.ts": "b39496a96fdb89e3",
+        "reloop/web/src/server/storage/script-intent.ts": "53b7ab90e1d4e135",
+        "reloop/web/src/ui/choice-menu.tsx": "9355358c3a89521d",
+        "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
+        "reloop/web/src/ui/popover.tsx": "a47a8677bc1cdb19",
+        "reloop/web/src/ui/reui/button.tsx": "40fb68c8bacbc80b",
+        "reloop/web/src/ui/reui/dropdown-menu.tsx": "831a9614d114aa86",
+        "reloop/web/src/ui/reui/popover.tsx": "205c41ae87e25cc8"
+      },
+      "fingerprint": "sha256:97bbd669c28dc17c412414ed6825f387a3481ec3a0a2b02a982d8370fa79ece6",
+      "inputs": {
+        "reloop/web/src/app/components/delivery-notes.tsx#*": "c51f979f3bb4565d",
+        "pkg:react": "8564c18c9e62c01d",
+        "pkg:cn": "e575d68641da9c15",
+        "pkg:lucide-react": "c9f8c585b62b74c0",
+        "reloop/web/src/ui/toggle.tsx#*": "7325f95c4c3f3a05",
+        "reloop/web/src/app/routes/lite/lite-storage.ts#*": "e0126627be08b0f5",
+        "reloop/web/src/app/routes/preproduction/script-text.ts#*": "bef8590894ca31e9",
+        "reloop/web/src/ui/reui/toggle.tsx#*": "4eb12534720ac24d",
+        "pkg:class-variance-authority": "b91b4fa8abf17a6e",
+        "pkg:radix-ui": "899de3bc74ad445f",
+        "reloop/web/src/ui/tooltip.tsx#*": "18f8031f1daae8b7",
+        "reloop/web/src/server/storage/short-text.ts#*": "f518824457a4361c",
+        "reloop/web/src/app/routes/preproduction/preproduction-constants.ts#*": "a08951303526b815",
+        "reloop/web/src/app/routes/preproduction/script-intent-model.ts#*": "480b6f89f15eda69",
+        "reloop/web/src/ui/reui/tooltip.tsx#*": "7a416adccffab621",
+        "reloop/web/src/server/storage/recording-limits.ts#*": "b39496a96fdb89e3",
+        "reloop/web/src/server/storage/script-intent.ts#*": "53b7ab90e1d4e135",
+        "reloop/web/src/ui/choice-menu.tsx#*": "9355358c3a89521d",
+        "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
+        "reloop/web/src/ui/popover.tsx#*": "a47a8677bc1cdb19",
+        "reloop/web/src/ui/reui/button.tsx#*": "40fb68c8bacbc80b",
+        "reloop/web/src/ui/reui/dropdown-menu.tsx#*": "831a9614d114aa86",
+        "reloop/web/src/ui/reui/popover.tsx#*": "205c41ae87e25cc8"
+      },
+      "uncommittedFiles": []
+    },
+    "evidence": [
+      {
+        "kind": "review",
+        "outcome": "pass",
+        "recordedAt": "2026-12-22T18:07:54.659Z",
+        "source": "attested",
+        "summary": "Notas ocultas al abrir, botón solo si hay notas, preferencia guardada en el navegador"
+      },
+      {
+        "command": "cd reloop && bunx vitest run tests/app/delivery-notes.test.tsx",
+        "durationMs": 6091,
+        "exitCode": 0,
+        "kind": "test",
+        "outcome": "pass",
+        "outputSha256": "537a326dd35edacb5507b5693f1f76d1d4e0561fffbc69639bf0eb166d79197b",
+        "recordedAt": "2026-12-22T18:08:00.838Z",
+        "source": "witnessed",
+        "summary": "exit code 0"
+      },
+      {
+        "kind": "browser",
+        "outcome": "pass",
+        "recordedAt": "2026-12-22T18:08:00.935Z",
+        "source": "attested",
+        "summary": "390 y 1440 px: ocultas por defecto, se muestran con el teclado y siguen a la vista al recargar",
+        "tool": "Playwright Chromium (servidor de desarrollo, datos de prueba)"
+      }
+    ],
+    "limitations": [
+      "Sin recorrido con lector de pantalla ni en un iPhone real"
+    ],
+    "mode": "full",
+    "pendingChecks": [],
+    "recordedAt": "2026-12-22T18:08:01.088Z",
+    "result": "verified",
+    "runId": "20261222T180703Z-4d66f8",
+    "scope": {
+      "decision": "full",
+      "reasons": [
+        "no previous coverage: the whole unit is analyzed"
+      ],
+      "relevantChangesAtBegin": [],
+      "suggestedScope": [
+        "whole unit scripts.delivery-notes: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+      ]
+    },
+    "skill": {
+      "definitionFiles": {
+        "SKILL.md": "3293ab8cea9b9bd3",
+        "references/feedback-channels.md": "aa0394882f505308",
+        "references/flow-catalog.md": "404b43c7dafd5dbf",
+        "references/sources.md": "1508d07e1a7625da",
+        "references/state-matrix.md": "6fc7a7e6c359c710",
+        "references/system-status.md": "00e82fb3ffea38c2",
+        "references/validation-feedback.md": "3e4fb5d227cacfbd"
+      },
+      "definitionHash": "sha256:6fe49b85f7111c1a6023a66d306bb94bdbb83b963e87b3f43ae4d53353517443",
+      "name": "ui-ux-flow-patterns",
+      "version": "1.7.0"
+    },
+    "report": "runs/20261222T180703Z-4d66f8.json"
+  }
+}
