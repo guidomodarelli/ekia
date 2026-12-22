@@ -11,6 +11,7 @@ sys.path.insert(0, TOOLS_DIR)
 import production_jobs  # noqa: E402
 
 KINDS_FILE = os.path.join(TOOLS_DIR, "..", "reloop", "web", "src", "comun", "production", "constants", "jobs.ts")
+OUTCOMES_FILE = os.path.join(TOOLS_DIR, "..", "reloop", "web", "src", "comun", "outcomes.ts")
 
 
 class ProductionTasksTest(unittest.TestCase):
@@ -56,6 +57,33 @@ class LearnedTest(unittest.TestCase):
                 report = self.finish({"event": "complete", "message": "Listo", "outputs": [], **learned})
                 self.assertEqual((report["event"], report["message"]), ("fail", production_jobs.BAD_REPLY),
                                  f"ERROR: se mandó un dato que Reloop rechaza. {self.GUIDE}")
+
+
+class ReadCaptureTest(unittest.TestCase):
+    GUIDE = ("POR QUÉ: la persona sube la captura para no copiar los números a mano. "
+             "CÓMO: revisá editorial_prompt, learned_from y TASKS en tools/production_jobs.py.")
+    finish = LearnedTest.finish
+
+    def test_the_numbers_reach_reloop(self):
+        report = self.finish({"event": "complete", "message": "Listo", "outputs": [], "metrics": {"views": 1200, "averageSeconds": 7.5}})
+        self.assertEqual(report.get("metrics"), {"views": 1200, "averageSeconds": 7.5}, f"ERROR: se perdieron los números. {self.GUIDE}")
+
+    def test_numbers_that_are_not_numbers_fail_with_a_readable_reason(self):
+        for metrics in ([1200], {"views": "1.200"}, {"views": True}):
+            with self.subTest(metrics=metrics):
+                report = self.finish({"event": "complete", "message": "Listo", "outputs": [], "metrics": metrics})
+                self.assertEqual((report["event"], report["message"]), ("fail", production_jobs.BAD_REPLY),
+                                 f"ERROR: se mandó un dato que Reloop rechaza. {self.GUIDE}")
+
+    def test_the_request_says_where_each_capture_is_and_which_numbers_exist(self):
+        job = {"projectId": "video:0123456789", "resources": ["video:0123456789"], "request": "Leé", "context": {}, "outputs": [],
+               "messages": [], "attempt": 1, "kind": "results", "captures": ["a" * 32]}
+        prompt = production_jobs.editorial_prompt(job)
+        self.assertIn("/api/outcomes/0123456789/captures/" + "a" * 32, prompt, f"ERROR: Claude no recibe la captura. {self.GUIDE}")
+        with open(OUTCOMES_FILE, encoding="utf-8") as source:
+            names = re.search(r"metrics = \{(.*?)\n\}", source.read(), re.S).group(1)
+        for name in re.findall(r"^\s*(\w+):", names, re.M):
+            self.assertIn(name, prompt, f"ERROR: Claude no sabe que puede informar {name}. {self.GUIDE}")
 
 
 if __name__ == "__main__":

@@ -138,6 +138,7 @@ function baseRoutes(): FakeRoutes {
     },
     [`DELETE /api/videos/${REEL}`]: { status: 200, body: { ok: true, trashed: true, days: 30 } },
     "POST /api/videos/bulk": { status: 200, body: { n: 1 } },
+    "GET /api/production/jobs": { status: 200, body: { jobs: [] } },
     "GET /api/preproduction": {
       status: 200,
       body: {
@@ -234,7 +235,8 @@ describe("Reloop Lite", () => {
     };
     const dialog = await open();
     const submit = { name: "Guardar resultados" };
-    fireEvent.input(await dialog.findByLabelText("Me gusta"), { target: { value: "0" } });
+    fireEvent.click(await dialog.findByRole("button", { name: "Cargar a mano" }));
+    fireEvent.input(dialog.getByLabelText("Me gusta"), { target: { value: "0" } });
     fireEvent.click(dialog.getByRole("button", { name: "Más campos" }));
     const metric = "Finalización (%)";
     for (const invalid of ["NaN", "Infinity", "1.000,5", "1e-7"]) {
@@ -278,7 +280,8 @@ describe("Reloop Lite", () => {
       )
       .toBe("bottom");
     const dialog = within(panel);
-    fireEvent.input(await dialog.findByLabelText("Reproducciones"), { target: { value: "150" } });
+    fireEvent.click(await dialog.findByRole("button", { name: "Cargar a mano" }));
+    fireEvent.input(dialog.getByLabelText("Reproducciones"), { target: { value: "150" } });
     fireEvent.input(dialog.getByLabelText("Compartidos"), { target: { value: "0" } });
     for (const name of ["Cancelar", "Guardar resultados"]) {
       expect

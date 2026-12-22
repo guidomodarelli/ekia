@@ -270,7 +270,7 @@ Hoy, Crear, Biblioteca y los editores comparten la barra izquierda
 
 ## Resultados por video
 
-En la revisión de escritorio elegí **Más opciones → Resultados**. En el celular buscá **Este video → Resultados**, debajo de los comentarios. Anotá los números que te muestra la red donde lo publicaste, solo los que tengas. En **Más campos** están los de anuncios, la campaña, la audiencia, las fechas y la retención por segundo. Cada guardado conserva las revisiones anteriores y se puede comparar con cualquier otro video medido. La aplicación no consulta ni publica en redes.
+En la revisión de escritorio elegí **Más opciones → Resultados**. En el celular buscá **Este video → Resultados**, debajo de los comentarios. Subí hasta cinco capturas de las estadísticas: sale un pedido `results`, Claude lee los números y los ves junto a la captura para corregirlos y guardarlos. Nada queda guardado hasta que confirmás. También podés cargarlos a mano, solo los que tengas. En **Más campos** están los de anuncios, la campaña, la audiencia, las fechas y la retención por segundo. Cada guardado conserva las revisiones anteriores y se puede comparar con cualquier otro video medido. La aplicación no consulta ni publica en redes.
 
 La API requiere la sesión del propietario.
 
@@ -285,5 +285,7 @@ Para registrar una medición, enviá `PUT` a la misma URL con la revisión leíd
 ```json
 { "revision": 0, "values": { "views": 1200, "likes": 84, "shares": 0, "averageSeconds": 7.5 } }
 ```
+
+Las capturas se suben con `POST /api/outcomes/:vid/captures` (PNG, JPG o WEBP de hasta 20 MB), que devuelve su `id`, y se leen en `/api/outcomes/:vid/captures/:id`. El pedido las lista en `captures`, el asistente informa los números en `metrics` y el `PUT` que los confirma lleva el id del pedido en `job`. Se borran con el video al vaciar la papelera.
 
 Si la revisión cambió, llega 409 y hay que volver a leer antes de guardar.

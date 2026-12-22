@@ -50,8 +50,16 @@ function summaryOf(job: JobRecord): JobSummary {
 }
 
 export function publicJob(job: JobRecord): Job {
-  const { request, message, messages, context } = job;
-  return { ...summaryOf(job), request, message, messages, context };
+  const { request, message, messages, context, captures, metrics } = job;
+  return {
+    ...summaryOf(job),
+    request,
+    message,
+    messages,
+    context,
+    ...(captures ? { captures } : {}),
+    ...(metrics ? { metrics } : {}),
+  };
 }
 
 export async function findJob(env: Bindings, id: string) {

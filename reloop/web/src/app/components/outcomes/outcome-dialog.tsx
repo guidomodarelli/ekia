@@ -9,8 +9,15 @@ import { useLeaveGuard } from "../../lib/use-leave-guard.ts";
 import { ApiError } from "../../api/api-client.ts";
 import { useApi } from "../../api/api-context.tsx";
 import { ApiErrorNotice, reasonForPerson } from "../api-error-notice.tsx";
+import { canResume } from "../../../comun/production/jobs.ts";
+import { hasLocalWorkspace } from "../../lib/device.ts";
+import { JobPanel } from "../../routes/production/job-panel.tsx";
+import { CaptureDrop, CapturePreview, useCaptureReading } from "./outcome-capture.tsx";
 import { OutcomeForm } from "./outcome-form.tsx";
 import { OutcomeView } from "./outcome-view.tsx";
+
+/** What is being edited. `base` is the revision it starts from; `job`, the reading the person is confirming. */
+type Draft = { base: Revision | undefined; initial: Outcome | undefined; job?: string };
 
 /** Mount on demand. Editing pins a revision so a refresh cannot silently overwrite another save. */
 export function OutcomeDialog({ vid, close, lite = false }: { vid: string; close: () => void; lite?: boolean }) {
@@ -26,13 +33,29 @@ export function OutcomeDialog({ vid, close, lite = false }: { vid: string; close
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
-  const [edit, setEdit] = useState<{ base: Revision | undefined } | null>(null);
+  const [edit, setEdit] = useState<Draft | null>(null);
   const [dirty, setDirty] = useState(false);
   const [issue, setIssue] = useState("");
+  const [dismissed, setDismissed] = useState("");
   const current = query.data?.history[0];
+  const reading = useCaptureReading(vid);
+  const settled = query.data?.history.some((entry) => entry.job === reading.job?.id) || dismissed === reading.job?.id;
+  const job = settled ? undefined : reading.job;
+  // What Claude read opens as a form to confirm. The numbers the screenshot does not show stay as they were.
+  const proposal: Draft | null =
+    job?.state === "completed" && job.metrics
+      ? { base: current, initial: { ...current?.values, ...job.metrics }, job: job.id }
+      : null;
+  const draft = edit ?? proposal;
+  const startEditing = () => setEdit({ base: current, initial: current?.values });
   const save = useMutation({
     mutationFn: (values: Outcome) =>
-      api.call(endpoint.$put({ param: { vid }, json: { revision: edit?.base?.revision ?? 0, values } })),
+      api.call(
+        endpoint.$put({
+          param: { vid },
+          json: { revision: draft?.base?.revision ?? 0, values, ...(draft?.job ? { job: draft.job } : {}) },
+        }),
+      ),
     onSuccess: (entry) => {
       cache.setQueryData<Results>(queryKey, (previous) => ({
         history: [entry, ...(previous?.history ?? [])],
@@ -61,14 +84,15 @@ export function OutcomeDialog({ vid, close, lite = false }: { vid: string; close
       }))
     )
       return;
-    if (cancel && current) {
+    if (cancel) {
+      if (draft?.job) setDismissed(draft.job);
       setDirty(false);
       setEdit(null);
       setIssue("");
     } else close();
   }
-  const editing = edit !== null || !current;
-  const conflict = editing && current && current.revision !== edit?.base?.revision;
+  const conflict = draft !== null && current && current.revision !== draft.base?.revision;
+  const following = job && job.state !== "completed" && job.state !== "cancelled";
   const panel = {
     open: true,
     title: "Resultados",
@@ -87,14 +111,15 @@ export function OutcomeDialog({ vid, close, lite = false }: { vid: string; close
           onRetry={() => void query.refetch()}
         />
       ) : null}
-      {query.data ? (
-        editing ? (
+      {query.data && !reading.loading ? (
+        draft ? (
           <OutcomeForm
-            initial={edit?.base?.values}
+            key={draft.job ?? "manual"}
+            initial={draft.initial}
             pending={save.isPending}
             conflict={Boolean(conflict)}
             onEdit={() => {
-              if (!edit) setEdit({ base: current });
+              if (!edit) setEdit(draft);
               setDirty(true);
               setIssue("");
             }}
@@ -103,6 +128,12 @@ export function OutcomeDialog({ vid, close, lite = false }: { vid: string; close
               if (!conflict) save.mutate(values);
             }}
           >
+            {job?.captures && draft.job ? (
+              <>
+                <p className="text-sm">Esto leyó Claude. Comparalo con la captura antes de guardar.</p>
+                <CapturePreview vid={vid} captures={job.captures} />
+              </>
+            ) : null}
             {issue ? (
               <p role="alert" className="text-destructive">
                 {issue}
@@ -115,7 +146,7 @@ export function OutcomeDialog({ vid, close, lite = false }: { vid: string; close
                 <Button
                   variant="outline"
                   onClick={() => {
-                    setEdit({ base: current });
+                    setEdit({ ...draft, base: current });
                     setIssue("");
                   }}
                 >
@@ -126,14 +157,23 @@ export function OutcomeDialog({ vid, close, lite = false }: { vid: string; close
           </OutcomeForm>
         ) : (
           <>
-            <OutcomeView results={query.data} current={current} />
+            {current ? <OutcomeView results={query.data} current={current} /> : null}
             {save.isSuccess ? (
               <p role="status" className="text-sm">
                 Resultados guardados.
               </p>
             ) : null}
-            <Button onClick={() => setEdit({ base: current })}>
-              <Pencil aria-hidden="true" /> Editar última medición
+            {reading.error ? (
+              <ApiErrorNotice
+                title="No pude ver si Claude está leyendo una captura."
+                error={reading.error}
+                onRetry={reading.retry}
+              />
+            ) : null}
+            {following ? <JobPanel id={job.id} /> : null}
+            {hasLocalWorkspace() && (!following || canResume(job.state)) ? <CaptureDrop vid={vid} /> : null}
+            <Button variant="outline" onClick={startEditing}>
+              <Pencil aria-hidden="true" /> {current ? "Editar última medición" : "Cargar a mano"}
             </Button>
           </>
         )

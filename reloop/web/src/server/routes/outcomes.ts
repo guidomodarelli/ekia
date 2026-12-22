@@ -1,18 +1,36 @@
 import { Hono } from "hono";
+import { createMiddleware } from "hono/factory";
 import { validateOutcome, type Outcome, type Results } from "../../comun/outcomes.ts";
 import type { ReloopEnv } from "../env.ts";
 import { fail, jsonBody, objectOrNull, sendJson } from "../http.ts";
 import { requireOwner, videoIdParam } from "../middleware.ts";
+import { isProductionId } from "../production/workspace.ts";
 import { appendResult, measuredVideos, readResults } from "../storage/outcomes.ts";
+import { readCapture, storeCapture } from "../storage/outcome-captures.ts";
 import { getMeta } from "../storage/video-meta.ts";
 
 const comparisonLimit = 20;
 const path = "/api/outcomes/:vid";
+const captures = "/api/outcomes/:vid/captures";
+const ofLibraryVideo = createMiddleware<ReloopEnv>(async (c, next) => {
+  const video = await getMeta(c.env, videoIdParam(c));
+  if (!video || video.trashedAt) fail(404, "El video no está disponible en la biblioteca.");
+  await next();
+});
 export const outcomeRoutes = new Hono<ReloopEnv>()
-  .use(path, requireOwner, async (c, next) => {
-    const video = await getMeta(c.env, videoIdParam(c));
-    if (!video || video.trashedAt) fail(404, "El video no está disponible en la biblioteca.");
-    await next();
+  .use(path, requireOwner, ofLibraryVideo)
+  .use("/api/outcomes/:vid/*", requireOwner, ofLibraryVideo)
+  .post(captures, async (c) =>
+    sendJson(c, await storeCapture(c.env, videoIdParam(c), new Uint8Array(await c.req.arrayBuffer()))),
+  )
+  .get("/api/outcomes/:vid/captures/:captureId", async (c) => {
+    const capture = await readCapture(c.env, videoIdParam(c), c.req.param("captureId") ?? "");
+    return c.body(capture.body as never, 200, {
+      "content-type": capture.httpMetadata?.contentType ?? "image/png",
+      "content-security-policy": "default-src 'none'; sandbox",
+      "x-content-type-options": "nosniff",
+      "cache-control": "private, max-age=300",
+    });
   })
   .get(path, async (c) => {
     const vid = videoIdParam(c);
@@ -30,11 +48,12 @@ export const outcomeRoutes = new Hono<ReloopEnv>()
     }
     return sendJson<Results>(c, { history, comparable });
   })
-  .put(path, jsonBody<{ revision: number; values: Outcome }>(), async (c) => {
+  .put(path, jsonBody<{ revision: number; values: Outcome; job?: string }>(), async (c) => {
     const sent = objectOrNull(c.req.valid("json"));
     if (!sent || typeof sent.revision !== "number" || !Number.isSafeInteger(sent.revision) || sent.revision < 0)
       fail(400, "Falta el número de revisión.");
     const message = validateOutcome(sent.values);
     if (message) fail(400, message);
-    return sendJson(c, await appendResult(c.env, videoIdParam(c), sent.revision, sent.values as Outcome));
+    if (sent.job !== undefined && !isProductionId(sent.job)) fail(400, "Revisá el identificador del pedido.");
+    return sendJson(c, await appendResult(c.env, videoIdParam(c), sent.revision, sent.values as Outcome, sent.job));
   });

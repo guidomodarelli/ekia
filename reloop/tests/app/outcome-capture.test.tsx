@@ -1,0 +1,164 @@
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { ApiProvider } from "../../web/src/app/api/api-context.tsx";
+import { createApiClient } from "../../web/src/app/api/api-client.ts";
+import { OutcomeDialog } from "../../web/src/app/components/outcomes/outcome-dialog.tsx";
+import { ConfirmProvider } from "../../web/src/ui/confirm-dialog.tsx";
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { startFakeReloop, type FakeReloop, type FakeRoutes } from "./fake-reloop.ts";
+
+const guide =
+  "POR QUÉ: subir la captura y confirmar tiene que alcanzar para cargar los resultados. CÓMO: revisá outcome-dialog.tsx y outcome-capture.tsx en app/components/outcomes.";
+const VID = "a1a1a1a1a1";
+const CAPTURE = "c".repeat(32);
+const JOB = "abcd1234abcd1234";
+const path = "/api/outcomes/" + VID;
+const ok = (body: unknown) => ({ status: 200, body });
+const summary = {
+  id: JOB,
+  projectId: "video:" + VID,
+  kind: "results",
+  mode: "auto",
+  title: "Leé los números",
+  revision: 1,
+  createdAt: "2026-12-21T10:00:00.000Z",
+  updatedAt: "2026-12-21T10:00:00.000Z",
+  resources: ["video:" + VID],
+  outputs: [],
+  attempt: 1,
+};
+const job = (state: string, extra: object = {}) => ({
+  ...summary,
+  state,
+  request: "Leé los números",
+  message: "",
+  messages: [],
+  captures: [CAPTURE],
+  context: { brief: { audience: "", goal: "", action: "" }, preferences: [] },
+  ...extra,
+});
+
+let server: FakeReloop;
+let routes: FakeRoutes;
+beforeEach(async () => {
+  routes = {
+    ["GET " + path]: ok({ history: [], comparable: [] }),
+    "GET /api/production/jobs": ok({ jobs: [] }),
+  };
+  server = await startFakeReloop(routes);
+});
+afterEach(async () => {
+  cleanup();
+  await server.stop();
+});
+
+/** Answer as Reloop does when a reading is in this state. */
+function reading(state: string, extra: object = {}) {
+  routes["GET /api/production/jobs"] = ok({ jobs: [{ ...summary, state }] });
+  routes["GET /api/production/jobs/" + JOB] = ok(job(state, extra));
+}
+async function openResults() {
+  const client = createApiClient({ baseUrl: server.baseUrl });
+  const rootRoute = createRootRoute({ component: () => <OutcomeDialog vid={VID} close={() => {}} /> });
+  const router = createRouter({ routeTree: rootRoute, history: createMemoryHistory() });
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <ApiProvider client={client}>
+        <ConfirmProvider>
+          <RouterProvider router={router as never} />
+        </ConfirmProvider>
+      </ApiProvider>
+    </QueryClientProvider>,
+  );
+  return within(await screen.findByRole("dialog", { name: "Resultados" }));
+}
+const png = (name: string) => new File([new Uint8Array([1, 2, 3])], name, { type: "image/png" });
+const sentJobs = () =>
+  server.requests.filter((sent) => sent.method === "PUT" && sent.path.includes("/production/jobs/"));
+
+it("asks for the capture first and sends every image in one request to Claude", async () => {
+  let uploads = 0;
+  routes[`POST ${path}/captures`] = () => ok({ id: String(uploads++).repeat(32) });
+  const dialog = await openResults();
+  const zone = await dialog.findByLabelText(/Subí una captura de las estadísticas/);
+  expect(
+    dialog.queryByLabelText("Reproducciones"),
+    `ERROR: el formulario apareció antes que la captura. ${guide}`,
+  ).toBeNull();
+  await userEvent.upload(zone, [png("uno.png"), png("dos.png")]);
+  await waitFor(() => expect(sentJobs(), `ERROR: no salió el pedido. ${guide}`).toHaveLength(1));
+  expect(sentJobs()[0]!.json).toMatchObject({
+    projectId: "video:" + VID,
+    kind: "results",
+    mode: "auto",
+    resources: ["video:" + VID],
+    captures: ["0".repeat(32), "1".repeat(32)],
+  });
+});
+
+it("retries with the same request and without uploading the captures again", async () => {
+  let uploads = 0;
+  routes[`POST ${path}/captures`] = () => ok({ id: String(uploads++).repeat(32) });
+  const dialog = await openResults();
+  await userEvent.upload(await dialog.findByLabelText(/Subí una captura/), png("uno.png"));
+  await userEvent.click(await dialog.findByRole("button", { name: "Probar de nuevo" }));
+  await waitFor(() => expect(sentJobs()).toHaveLength(2));
+  expect(sentJobs()[1]!.path, `ERROR: el reintento puede duplicar el pedido. ${guide}`).toBe(sentJobs()[0]!.path);
+  expect(uploads, `ERROR: el reintento volvió a subir la captura. ${guide}`).toBe(1);
+});
+
+it("shows how the reading goes and still lets the person type the numbers", async () => {
+  reading("queued");
+  const dialog = await openResults();
+  expect(await dialog.findByText("En espera")).toBeTruthy();
+  await userEvent.click(dialog.getByRole("button", { name: "Cargar a mano" }));
+  expect(dialog.getByLabelText("Reproducciones"), `ERROR: quedó trabado esperando a Claude. ${guide}`).toBeTruthy();
+});
+
+it("shows only what Claude read, next to the capture, and saves what the person confirms", async () => {
+  reading("completed", { metrics: { views: 1200, likes: 84 } });
+  let history: unknown[] = [];
+  routes["GET " + path] = () => ok({ history, comparable: [] });
+  routes["PUT " + path] = (request) => {
+    const entry = { ...(request.json as object), revision: 1, savedAt: "2026-12-21T11:00:00.000Z" };
+    history = [entry];
+    return ok(entry);
+  };
+  const dialog = await openResults();
+  const views = (await dialog.findByLabelText("Reproducciones")) as HTMLInputElement;
+  expect(views.value, `ERROR: no aparece lo que leyó Claude. ${guide}`).toBe("1200");
+  expect(dialog.getByRole("img", { name: /Captura/ }).getAttribute("src")).toContain(`${path}/captures/${CAPTURE}`);
+  const likes = dialog.getByLabelText("Me gusta");
+  await userEvent.clear(likes);
+  await userEvent.type(likes, "90");
+  await userEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
+  expect(await dialog.findByText("Resultados guardados.")).toBeTruthy();
+  expect(server.requests.find((sent) => sent.method === "PUT")!.json, `ERROR: se guardó otra cosa. ${guide}`).toEqual({
+    revision: 0,
+    values: { views: 1200, likes: 90 },
+    job: JOB,
+  });
+  expect(dialog.queryByLabelText("Reproducciones"), `ERROR: volvió a pedir la confirmación. ${guide}`).toBeNull();
+});
+
+it("keeps the numbers of the last measurement that the capture does not show", async () => {
+  reading("completed", { metrics: { views: 1500 } });
+  routes["GET " + path] = ok({
+    history: [{ revision: 1, savedAt: "2026-12-20T11:00:00.000Z", values: { views: 1200, inquiries: 3 } }],
+    comparable: [],
+  });
+  const dialog = await openResults();
+  expect(((await dialog.findByLabelText("Reproducciones")) as HTMLInputElement).value).toBe("1500");
+  expect((dialog.getByLabelText("Consultas") as HTMLInputElement).value, `ERROR: se perdió un número. ${guide}`).toBe(
+    "3",
+  );
+});
+
+it("offers another capture when the reading failed or was cancelled", async () => {
+  reading("failed", { message: "La captura no se lee." });
+  const dialog = await openResults();
+  expect(await dialog.findByText("La captura no se lee.")).toBeTruthy();
+  expect(dialog.getByLabelText(/Subí una captura/), `ERROR: no hay cómo seguir. ${guide}`).toBeTruthy();
+});

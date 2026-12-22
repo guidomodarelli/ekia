@@ -1,6 +1,7 @@
 /** Public progress and handoff contracts. The lease belongs only to the claiming worker. */
 import type { taskNames, jobStateNames } from "./constants/jobs.ts";
 import type { ComparisonManifest } from "../comparison.ts";
+import type { Outcome } from "../outcomes.ts";
 import type { Brief } from "./workspace.ts";
 
 export type JobKind = keyof typeof taskNames;
@@ -16,6 +17,8 @@ export type JobReport = {
   context?: Partial<Brief>;
   /** What the person explicitly asked to repeat in every request. */
   remember?: string[];
+  /** What it read in the screenshots. Only when it completes a `results` request. */
+  metrics?: Outcome;
 };
 export interface JobRequest {
   projectId: string;
@@ -23,9 +26,11 @@ export interface JobRequest {
   kind: JobKind;
   resources: string[];
   comparisonRevision?: number;
+  /** Screenshots of the statistics of its only video. Only in a `results` request. */
+  captures?: string[];
   mode: "auto" | "manual";
 }
-export interface JobSummary extends Omit<JobRequest, "request"> {
+export interface JobSummary extends Omit<JobRequest, "request" | "captures"> {
   id: string;
   state: JobState;
   revision: number;
@@ -39,6 +44,9 @@ export interface JobSummary extends Omit<JobRequest, "request"> {
 export type RecordingSources = { script: string; takes: string[]; supports: Record<string, string> };
 export interface Job extends JobSummary {
   request: string;
+  captures?: string[];
+  /** Read and still to be confirmed by the person: it is not a saved result. */
+  metrics?: Outcome;
   message: string;
   messages: { author: "assistant" | "person"; text: string; at: string }[];
   context: { brief: Brief; preferences: string[]; recordings?: RecordingSources[]; comparison?: ComparisonManifest };
