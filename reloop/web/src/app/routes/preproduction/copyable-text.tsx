@@ -27,6 +27,8 @@ export function CopyableText({
     <div className="grid content-start gap-2">
       <Label>{label}</Label>
       <AutoGrowTextarea
+        // it sits in the flow of the page: it is read whole, without a scroll of its own
+        className="max-h-none"
         aria-label={label}
         placeholder={placeholder}
         disabled={!online}
