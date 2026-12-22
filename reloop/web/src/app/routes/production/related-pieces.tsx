@@ -6,6 +6,7 @@ import { Sheet } from "../../../ui/dialog.tsx";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
 import { useProduction } from "./data.ts";
 import { address, assetHref, LocalLink } from "./links.tsx";
+import { PartialCatalogNotice } from "./partial-catalog-notice.tsx";
 import { footage } from "./project-model.ts";
 
 /**
@@ -41,6 +42,7 @@ export function RelatedPieces({ resource, lite, close }: { resource: string; lit
         </Button>
       }
     >
+      {data.partial && !data.error ? <PartialCatalogNotice onRetry={data.retry} /> : null}
       {data.error ? (
         <ApiErrorNotice error={data.error} title="No pude leer lo relacionado." onRetry={data.retry} />
       ) : data.loading ? (
@@ -65,7 +67,7 @@ export function RelatedPieces({ resource, lite, close }: { resource: string; lit
             </li>
           ))}
         </ul>
-      ) : (
+      ) : data.partial ? null : (
         <p className="flex items-start gap-2 text-sm text-muted-foreground">
           <Layers3 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           Todavía no hay nada relacionado con esta pieza.
