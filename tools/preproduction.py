@@ -93,7 +93,7 @@ Tres decisiones separadas (cada una en su campo; la intención no se mezcla con 
     entretener → sketch, reto, comparacion, expectativa_realidad, dia_en_mi_vida; cierre ninguno.
     vender → comparacion, objecion, demo, oferta, caso, que_hago, antes_despues; pedido directo: mensaje, comenta o enlace.
   La persona elige y Claude recomienda, en el orden intención → formato → gancho → pedido: lo que eligió en la página o
-  en el chat manda y no se vuelve a preguntar. Lo que el pedido copiado dice «sin elegir» (la página solo pregunta la
+  en el chat manda y no se vuelve a preguntar. Lo que el pedido dice «sin elegir» (la página solo pregunta la
   intención y el formato; el gancho y el pedido van siempre al chat) se elige con ella: mostrá opciones completas (para el
   pedido, las de la intención), marcá cuál recomendás y por qué en una línea, y esperá la respuesta antes de escribir.
   Juntá las preguntas en dos tandas como máximo: primero para qué es y el formato (lo que falte), después el gancho y

@@ -1,5 +1,5 @@
 /**
- * What a script is for, how it is built and what it asks at the end: the request copied for Claude says what the person
+ * What a script is for, how it is built and what it asks at the end: the request for Claude says what the person
  * chose with the exact value of guion.json (or asks Claude to propose it and say which), the menus put the suggested
  * options first without hiding the rest, and the last line is named by the request.
  */
@@ -12,107 +12,39 @@ import {
   shapeGroups,
   shapeLabel,
 } from "../../web/src/app/routes/preproduction/script-intent-model.ts";
-import { anotherVersionRequest, scriptRequest } from "../../web/src/app/routes/preproduction/script-text.ts";
+import { scriptRequest } from "../../web/src/app/routes/preproduction/script-text.ts";
 import {
   SCRIPT_REQUEST_TYPES,
   SCRIPT_SHAPES,
   SUGGESTED_BY_INTENT,
 } from "../../web/src/server/storage/script-intent.ts";
 
-/** How many times a text appears in the request. */
-const times = (request: string, text: string) => request.split(text).length - 1;
-
-describe("the request copied for Claude", () => {
-  it("opens with the range and preserves the reference even when the person sets a different limit", () => {
-    const request = scriptRequest(60, "Mostrá cómo se hace en 40 segundos como máximo");
+describe("the request for Claude", () => {
+  it("opens with the range and its reference, and keeps the limit the person writes", () => {
     expect(
-      request,
+      scriptRequest(60, "Mostrá cómo se hace en 40 segundos como máximo"),
       "ERROR: el pedido perdió el rango o el límite explícito. POR QUÉ: la persona puede poner un máximo. CÓMO: conservá su idea en scriptRequest de script-text.ts.",
-    ).toMatch(/^Armame un guion de 50–70 s con esta idea: Mostrá cómo se hace en 40 segundos como máximo\n/);
-    expect(
-      request,
-      "ERROR: el centro quedó como meta. POR QUÉ: el rango evita ajustes artificiales. CÓMO: revisá scriptGuidance en script-text.ts.",
-    ).toContain(
-      'Guardá 60 en "segundos" como referencia. No rellenes ni recortes para llegar a ese número. Si te indico otro límite, respetalo aunque quede fuera del rango.',
+    ).toMatch(
+      /^Armame un guion de 50–70 s \(60 de referencia\) con esta idea: Mostrá cómo se hace en 40 segundos como máximo\n/,
     );
   });
 
-  it("says what was chosen with the exact value that goes in guion.json, as decided", () => {
+  it("says what was chosen with its exact value", () => {
     const request = scriptRequest(45, "Mi idea", null, { intent: "educar", shape: "error_propio" });
-    expect(request).toContain('Para qué es: Educar ("intencion": "educar")');
-    expect(request).toContain('Formato: Mi error más grande ("forma": "error_propio")');
-    expect(request).not.toContain("Para qué es: sin elegir");
-    expect(request).not.toContain("Formato: sin elegir");
-    expect(request).toContain("Lo ya elegido no me lo vuelvas a preguntar");
+    expect(request).toContain("Para qué es: Educar (intencion educar)");
+    expect(request).toContain("Formato: Mi error más grande (forma error_propio)");
+    expect(request).not.toContain("sin elegir");
   });
 
-  it("lists what is still open: the intention and the format when left in «Que Claude proponga»", () => {
-    const request = scriptRequest(30, "Mi idea");
-    expect(request).toContain(
-      'Para qué es: sin elegir (su valor va en "intencion"; son educar, inspirar, entretener o vender)',
+  it("says what is still open, for Claude to choose it with the person", () => {
+    expect(scriptRequest(30, "Mi idea")).toContain("Para qué es: sin elegir\nFormato: sin elegir");
+  });
+
+  it("carries the idea's id and nothing the person did not ask", () => {
+    const origin = { kind: "idea", id: "abc123", title: "Mi idea" } as const;
+    expect(scriptRequest(0, "Mi idea", origin, { intent: "vender", shape: "oferta" })).toBe(
+      "Armame un guion de duración libre con esta idea: Mi idea\n\nPara qué es: Vender (intencion vender)\nFormato: Oferta (forma oferta)\n\nSale de la idea abc123 de la página Ideas.",
     );
-    expect(request).toContain('Formato: sin elegir (su valor va en "forma")');
-    expect(request).not.toContain('"intencion": "');
-  });
-
-  it("always leaves the hook and the request at the end to the chat", () => {
-    for (const choices of [
-      { intent: "", shape: "" },
-      { intent: "educar", shape: "tip" },
-    ]) {
-      const request = scriptRequest(30, "Mi idea", null, choices);
-      expect(request).toContain("Gancho: sin elegir");
-      expect(request).toContain('Pedido del final: sin elegir (su valor va en "pedido" → "tipo"; el cierre lo cumple)');
-    }
-  });
-
-  it("asks once to show options, recommend one with why, wait, and group the questions in two rounds", () => {
-    const request = scriptRequest(30, "Mi idea");
-    expect(times(request, "marcá cuál recomendás y por qué en una línea")).toBe(1);
-    expect(times(request, "esperá mi respuesta")).toBe(1);
-    expect(request).toContain(
-      "Juntá las preguntas en dos tandas como máximo: primero para qué es y el formato (lo que falte), después el gancho y el pedido.",
-    );
-    expect(request).toContain("No escribas el guion hasta que yo haya elegido");
-    expect(request).toContain("«elegí vos»");
-  });
-
-  it("is short: the idea, the four decisions and one paragraph of instructions", () => {
-    expect(scriptRequest(30, "Mi idea").split("\n\n")).toHaveLength(3);
-    expect(
-      scriptRequest(
-        30,
-        "Mi idea",
-        { kind: "idea", id: "abc", title: "Mi idea" },
-        { intent: "vender", shape: "oferta" },
-      ).split("\n\n"),
-    ).toHaveLength(4);
-  });
-
-  it("keeps the idea id sentence", () => {
-    const request = scriptRequest(
-      30,
-      "Mi idea",
-      { kind: "idea", id: "abc123", title: "Mi idea" },
-      { intent: "vender", shape: "oferta" },
-    );
-    expect(request).toContain('Sale de la idea abc123 de la página Ideas: poné "idea_id": "abc123" en el guion.json.');
-  });
-
-  it("«Otra versión» keeps the intention, the format and the request of the script", () => {
-    const request = anotherVersionRequest("Mi <em>guion</em>", 30, {
-      intencion: "vender",
-      forma: "oferta",
-      pedido: "mensaje",
-    });
-    expect(
-      request,
-      "ERROR: falta el rango del guion original. POR QUÉ: cambia la versión. CÓMO: usá durationRange en anotherVersionRequest de script-text.ts.",
-    ).toContain('"Mi guion" (25–35 s)');
-    expect(request).toContain('"intencion": "vender"');
-    expect(request).toContain('"forma": "oferta"');
-    expect(request).toContain('"tipo": "mensaje"');
-    expect(anotherVersionRequest("Viejo", 30, { intencion: "", forma: "", pedido: "" })).not.toContain("intencion");
   });
 });
 

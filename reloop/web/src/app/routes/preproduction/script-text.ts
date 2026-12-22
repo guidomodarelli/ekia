@@ -1,9 +1,9 @@
 /**
  * Guiones' text rules, without the page: counting words, how long the script takes at the person's rate, what an edited
- * line saves, what «Copiar guion» copies, the requests copied for Claude and the short dates of the list.
+ * line saves, what «Copiar guion» copies, the requests for Claude and the short dates of the list.
  */
 
-import { countWords, isShortText, MAX_SHORT_TEXT_SECONDS } from "../../../server/storage/short-text.ts";
+import { countWords, isShortText } from "../../../server/storage/short-text.ts";
 import { FREE_DURATION } from "./preproduction-constants.ts";
 import { isIntent, isShape, SCRIPT_INTENTS, SCRIPT_SHAPES } from "./script-intent-model.ts";
 
@@ -236,128 +236,61 @@ export interface ScriptChoices {
   shape: string;
 }
 
-/** The intention, the format and the request type a script has (what «Otra versión» keeps). */
-export interface ScriptDecisions {
-  intencion: string;
-  forma: string;
-  pedido: string;
-}
-
 /**
- * What the request says once about everything still open: the person chooses with Claude's help (it shows the options,
- * recommends one and why, and waits), the questions come in two rounds at most (first what is it for and the format,
- * whatever is missing; then the hook and the request at the end), and what was chosen is not asked again.
+ * The decisions of a script as the request lists them: what the person chose in the page with its exact value, and what
+ * was left in «Que Claude proponga» as «sin elegir». How they are chosen with the person, together with the hook and the
+ * request at the end, is in `preproduction.py --help`.
  */
-const HOW_TO_CHOOSE =
-  "Lo que dice «sin elegir» lo elijo con vos. Mostrame las opciones completas, marcá cuál recomendás y por qué en una línea, y esperá mi respuesta. " +
-  "Juntá las preguntas en dos tandas como máximo: primero para qué es y el formato (lo que falte), después el gancho y el pedido. " +
-  "Lo ya elegido no me lo vuelvas a preguntar. " +
-  "No escribas el guion hasta que yo haya elegido. Si te digo «elegí vos», usá lo que recomendás y decime qué elegiste.";
-
-/**
- * What every request that writes shots or what to prepare says: recording has to be easy for one person with little
- * time. The props are born in the shots, so the requests for a script, another version and another hook carry it too.
- */
-export const EASY_TO_RECORD =
-  "Que sea simple de grabar: pocas cosas y que ya tenga a mano (el celu, la compu, papel y lapicera), sin conseguir, comprar ni armar nada.";
-
-/** What a short text reel is made of: nothing about speaking or its length in the voice applies. */
-const SHORT_TEXT_GUIDANCE =
-  `Es un reel sin voz: una o dos frases en pantalla sobre una toma mía, que se lean enteras en menos de ${MAX_SHORT_TEXT_SECONDS} segundos. ` +
-  'El gancho es la primera frase y en "lineas" va la segunda, si hace falta. El desarrollo completo va en "descripcion", el texto de la publicación, y ahí también va el pedido. ' +
-  "No inventes experiencias, datos ni resultados míos. " +
-  EASY_TO_RECORD;
-
-/** Shared direction for a new script, a rewrite and a new opening for the same body. */
-const scriptGuidance = (seconds: number, shape = "") =>
-  isShortText(shape)
-    ? SHORT_TEXT_GUIDANCE
-    : "Partí del contenido, de un ejemplo concreto y del público. Adaptá las referencias sin copiarlas ni prometer más de lo que muestra el cuerpo. " +
-      "Guardá cada gancho completo bajo su número (G1, G2 o G3). Pueden durar distinto y tener varias frases. Las variantes comparten cuerpo y cierre. " +
-      (seconds === FREE_DURATION
-        ? "Dejá que el contenido marque la duración sin fijar palabras ni segundos por frase. "
-        : `Guardá ${seconds} en "segundos" como referencia. No rellenes ni recortes para llegar a ese número. ` +
-          "Si te indico otro límite, respetalo aunque quede fuera del rango. No fijes palabras ni segundos por frase. ") +
-      "Si hay pedido, cerrá con una sola acción. " +
-      EASY_TO_RECORD;
-
-/**
- * The decisions of a script as the request lists them: what the person chose in the page goes as decided, with the exact
- * value that goes in guion.json; what was left in «Que Claude proponga» and what the page does not ask (the hook's
- * type and the request at the end) go as «sin elegir», for the chat.
- */
-function decisionLines({ intent, shape }: ScriptChoices): string {
-  return [
-    isIntent(intent)
-      ? `Para qué es: ${SCRIPT_INTENTS[intent]} ("intencion": "${intent}")`
-      : 'Para qué es: sin elegir (su valor va en "intencion"; son educar, inspirar, entretener o vender)',
-    isShape(shape)
-      ? `Formato: ${SCRIPT_SHAPES[shape]} ("forma": "${shape}")`
-      : 'Formato: sin elegir (su valor va en "forma")',
-    "Gancho: sin elegir",
-    'Pedido del final: sin elegir (su valor va en "pedido" → "tipo"; el cierre lo cumple)',
+const decisionLines = ({ intent, shape }: ScriptChoices): string =>
+  [
+    `Para qué es: ${isIntent(intent) ? `${SCRIPT_INTENTS[intent]} (intencion ${intent})` : "sin elegir"}`,
+    `Formato: ${isShape(shape) ? `${SCRIPT_SHAPES[shape]} (forma ${shape})` : "sin elegir"}`,
   ].join("\n");
-}
 
 /** What a script is made from when it does not come from the composer's own idea: an idea of the Ideas page or an episode of a series. */
 export type ScriptOrigin =
   { kind: "idea"; id: string; title: string } | { kind: "episode"; id: string; title: string; seriesTitle: string };
 
-/** The line of the request that makes Claude save the script with the id of what it comes from. */
-function originLine(origin: ScriptOrigin): string {
-  return origin.kind === "idea"
-    ? `Sale de la idea ${origin.id} de la página Ideas: poné "idea_id": "${origin.id}" en el guion.json.`
-    : `Sale del episodio ${origin.id} de la serie «${origin.seriesTitle}» de la página Series: poné "episodio_id": "${origin.id}" en el guion.json.`;
-}
+/** The line of the request with the id of what the script comes from, so the script keeps it. */
+const originLine = (origin: ScriptOrigin): string =>
+  origin.kind === "idea"
+    ? `Sale de la idea ${origin.id} de la página Ideas.`
+    : `Sale del episodio ${origin.id} de la serie «${origin.seriesTitle}» de la página Series.`;
 
-/** The request copied for Claude's chat from the idea (`preproduccion` skill). */
-export const scriptRequest = (
+/**
+ * The request for a new script: only what the person asked. How it is written and saved, Claude already has
+ * (`TASKS["script"]` in `tools/production_jobs.py` and `preproduction.py --help`).
+ *
+ * @param seconds the length chosen ({@link FREE_DURATION} for none).
+ * @param idea what the person wrote.
+ * @param origin the idea or the episode it comes from.
+ * @param choices what it is for and its format.
+ * @returns the text.
+ */
+export function scriptRequest(
   seconds: number,
   idea: string,
   origin: ScriptOrigin | null = null,
   choices: ScriptChoices = { intent: "", shape: "" },
-): string =>
-  [
+): string {
+  const range = durationRange(seconds);
+  const length = range ? `de ${range.label} (${seconds} de referencia)` : "de duración libre";
+  return [
     isShortText(choices.shape)
       ? `Armame un reel de texto corto, sin voz, con esta idea: ${idea}`
-      : `Armame un guion de ${durationRange(seconds)?.label ?? "duración libre"} con esta idea: ${idea}`,
+      : `Armame un guion ${length} con esta idea: ${idea}`,
     decisionLines(choices),
-    `${HOW_TO_CHOOSE} ${scriptGuidance(seconds, choices.shape)}`,
     ...(origin ? [originLine(origin)] : []),
   ].join("\n\n");
+}
 
-/** «Otra versión»: the same idea, another hook, order and examples, with the same intention, format and request. */
-export const anotherVersionRequest = (
-  titleHtml: string | undefined,
-  seconds: number,
-  kept?: ScriptDecisions,
-): string => {
-  const decisions = kept
-    ? [
-        kept.intencion ? `"intencion": "${kept.intencion}"` : "",
-        kept.forma ? `"forma": "${kept.forma}"` : "",
-        kept.pedido ? `"pedido": {"tipo": "${kept.pedido}", …}` : "",
-      ].filter(Boolean)
-    : [];
-  const duration = isShortText(kept?.forma)
-    ? "texto corto, sin voz"
-    : (durationRange(seconds)?.label ?? "duración libre");
-  return (
-    `Escribí otra versión de mi guion "${plainTextOf(titleHtml)}" (${duration}): otro gancho, otro orden y otros ejemplos, con la misma idea.` +
-    (decisions.length ? ` Mantené lo que ya tiene: ${decisions.join(", ")}.` : "") +
-    ` ${scriptGuidance(seconds, kept?.forma)}`
-  );
-};
+/** «Otra versión»: the same idea, another hook, order and examples (the script goes with the request). */
+export const anotherVersionRequest = (titleHtml: string | undefined): string =>
+  `Escribí otra versión de mi guion «${plainTextOf(titleHtml)}»: otro gancho, otro orden y otros ejemplos, con la misma idea.`;
 
-/** «Con Claude», under the hooks: an extra hook for Trial Reels (`preproduction.py hook`). */
-export const extraHookRequest = (titleHtml: string | undefined, seconds = FREE_DURATION, shape = ""): string => {
-  const range = durationRange(seconds);
-  return (
-    `Escribí otro gancho para mi guion "${plainTextOf(titleHtml)}". ` +
-    (range && !isShortText(shape) ? `El rango de ${range.label} es para el video completo. ` : "") +
-    scriptGuidance(seconds, shape)
-  );
-};
+/** «Pedirle otro a Claude», under the hooks: an extra hook for Trial Reels. */
+export const extraHookRequest = (titleHtml: string | undefined): string =>
+  `Escribí otro gancho para mi guion «${plainTextOf(titleHtml)}».`;
 
 /** Midnight of that day, in the computer's time zone. */
 const startOfDay = (day: Date): number => new Date(day.toDateString()).getTime();

@@ -704,7 +704,7 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertNotEqual(status, 200, "ERROR: /preproduction.html se sigue sirviendo. POR QUÉ: la página vieja se "
                             "borró al migrarla a la app. CÓMO: borrá reloop/web/preproduction.html.")
         _, _, bundle = self.server.fetch_text("/reloop-app/reloop-app.js")
-        for text in ("Tu próximo guion", "Leer mientras grabo", "Armame un guion de"):
+        for text in ("Tu próximo guion", "Leer mientras grabo", "Pedírselo a Claude"):
             self.assertIn(text, bundle, f"ERROR: la app compilada no trae «{text}». CÓMO: revisá web/src/app/routes/preproduction.")
 
         script = {"titulo": "Guion de la app", "ganchos": [{"dice": "Arranco fuerte"}], "partes": [{"texto": "Una línea"}],

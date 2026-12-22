@@ -8,7 +8,7 @@
  */
 import { useMutation, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Pencil, Plus, Sparkles } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "../../../ui/button.tsx";
 import { Collapsible } from "../../../ui/collapsible.tsx";
@@ -20,6 +20,7 @@ import { storiesKeys, type Story } from "../../api/queries/stories.ts";
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
 import { copyText } from "../../lib/share.ts";
 import type { ClaudeRequest } from "../production/use-claude-request.tsx";
+import { AskClaudeButton } from "./ask-claude-button.tsx";
 import {
   NEW_STORY_FIRST_SCREEN,
   NEW_STORY_TITLE,
@@ -197,9 +198,7 @@ export function ScriptStoriesSection({
           <Plus aria-hidden />
           Crear una historia para este guion
         </Button>
-        <Button
-          variant="outline"
-          size="sm"
+        <AskClaudeButton
           disabled={!online || claude.sending}
           onClick={() =>
             void claude.send(
@@ -207,9 +206,8 @@ export function ScriptStoriesSection({
             )
           }
         >
-          <Sparkles aria-hidden="true" />
           Pedirle historias a Claude
-        </Button>
+        </AskClaudeButton>
       </div>
       {claude.status}
     </section>

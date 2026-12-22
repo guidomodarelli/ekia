@@ -4,7 +4,7 @@
  * Claude's chat.
  */
 import type { RecordingPlan, ScriptRequest, ShareResources } from "../../api/queries/scripts.ts";
-import { EASY_TO_RECORD, plainTextOf } from "./script-text.ts";
+import { plainTextOf } from "./script-text.ts";
 
 /** A script with nothing in «Para grabar» (what one saved before it has). */
 export const EMPTY_PLAN: RecordingPlan = { gancho: null, porque: "", preparar: [], orden: [] };
@@ -108,28 +108,24 @@ export function formatFileSize(bytes: number): string {
 }
 
 /**
- * The request «Completar con Claude» copies for «Para grabar»: it says what to write and how to save it.
+ * «Que lo complete Claude», in «Para grabar» (the script goes with the request; how it is saved is in
+ * `preproduction.py --help`).
  *
- * @param scriptId the script.
- * @param titleHtml its title.
+ * @param titleHtml the script's title.
+ * @returns the text.
  */
-export const planRequest = (scriptId: string, titleHtml: string | undefined): string =>
-  `Completá el «Para grabar» de mi guion "${plainTextOf(titleHtml)}" (id ${scriptId}): qué gancho recomendás y por qué, ` +
-  "qué tengo que preparar antes (ropa, objetos, hojas impresas, luz) y en qué orden grabar para cambiarme y mover la cámara lo menos posible. " +
-  `${EASY_TO_RECORD} Si una toma pide más que eso, proponeme en el chat una versión más simple de esa toma y esperá mi respuesta. ` +
-  `Escribí un para-grabar.json con {"para_grabar": {"gancho": 1, "porque": "…", "preparar": ["…"], "orden": ["…"]}} ` +
-  '("gancho" es el número con que la página muestra los ganchos: 1, 2 o 3; hasta 12 cosas por lista) y guardalo con ' +
-  `\`preproduction.py recording ${scriptId} para-grabar.json\`: solo cambia eso, no toca las líneas. Si dudás, mirá \`preproduction.py --help\`.`;
+export const planRequest = (titleHtml: string | undefined): string =>
+  `Completá el «Para grabar» de mi guion «${plainTextOf(titleHtml)}»: qué gancho recomendás y por qué, qué tengo que preparar antes ` +
+  "y en qué orden grabar para cambiarme y mover la cámara lo menos posible.";
 
 /**
- * The request «Que lo haga Claude» copies for the resources: the file to make, the message and the question.
+ * «Que lo haga Claude», for the resources: the file to make, the message and the question.
  *
- * @param scriptId the script.
- * @param titleHtml its title.
+ * @param titleHtml the script's title.
  * @param request the script's `pedido`: the word and what is sent for it.
+ * @returns the text.
  */
 export function resourceRequest(
-  scriptId: string,
   titleHtml: string | undefined,
   request: Pick<ScriptRequest, "palabra" | "que">,
 ): string {
@@ -138,10 +134,7 @@ export function resourceRequest(
       ? `el video promete mandar ${request.que ? `«${request.que}»` : "algo"} a quien comente ${request.palabra ? `«${request.palabra}»` : "la palabra"}`
       : "lo que promete el video";
   return (
-    `Armá los recursos de mi guion "${plainTextOf(titleHtml)}" (id ${scriptId}): ${promise}. ` +
-    "Hacé el archivo (un PDF o imágenes), escribí el mensaje para mandarlo y la pregunta que sigue cuando contestan. " +
-    `Escribí un recursos.json con {"recursos": {"archivos": ["ruta/del/archivo.pdf"], "mensaje": "…", "pregunta": "…"}} ` +
-    "(hasta 6 archivos, imagen o PDF de hasta 10 MB; las rutas son relativas al json) y guardalo con " +
-    `\`preproduction.py recording ${scriptId} recursos.json\`: sube los archivos y no toca las líneas. Si dudás, mirá \`preproduction.py --help\`.`
+    `Armá los recursos de mi guion «${plainTextOf(titleHtml)}»: ${promise}. ` +
+    "Hacé el archivo (un PDF o imágenes), el mensaje para mandarlo y la pregunta que sigue cuando contestan."
   );
 }

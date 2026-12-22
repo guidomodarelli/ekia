@@ -27,18 +27,21 @@ export interface ClaudeRequest {
 /**
  * The request of one kind that a page sends and follows.
  *
- * @param options its kind, the piece it is about (then only the requests about that piece count) and how the page
- *   reads again what Claude saved: with each delivery and when the request stops, however it ended.
+ * @param options its kind, the piece it is about (only the requests about that piece count; without one, only those about
+ *   no piece), how the page reads again what Claude saved (with each delivery and when the request stops, however it
+ *   ended) and what else it does when Claude finishes. Another piece starts over with its own request.
  * @returns how to send it and its state.
  */
 export function useClaudeRequest({
   kind,
   resource = "",
   onSaved,
+  onDone,
 }: {
   kind: JobKind;
   resource?: string;
   onSaved: () => void;
+  onDone?: (job: Job) => void;
 }): ClaudeRequest {
   const api = useApi();
   const cache = useQueryClient();
@@ -47,26 +50,37 @@ export function useClaudeRequest({
   const [followed, setFollowed] = useState("");
   /** The ones that ended: the list may still show them in course until its next read. */
   const [closed, setClosed] = useState<readonly string[]>([]);
+  const [sent, setSent] = useState("");
+  const [followedResource, setFollowedResource] = useState(resource);
+  if (followedResource !== resource) {
+    setFollowedResource(resource);
+    setFollowed("");
+  }
+  const isOwn = (job: Pick<Job, "kind" | "resources">) =>
+    job.kind === kind && (resource ? job.resources.includes(resource) : !job.resources.length);
   // the newest first, as the server sends them
-  const own = jobs.data?.filter((job) => job.kind === kind && (!resource || job.resources.includes(resource))) ?? [];
+  const own = jobs.data?.filter(isOwn) ?? [];
   const open =
     own.find((job) => !closed.includes(job.id) && (inProgress(job.state) || job.state === "waiting")) ??
     own.slice(0, 1).find((job) => !closed.includes(job.id) && job.state !== "cancelled" && canResume(job.state));
-  if (!followed && open) setFollowed(open.id);
+  if (followedResource === resource && !followed && open) setFollowed(open.id);
   const job = useQuery(jobQuery(api, followed)).data;
+  const outcome = job?.id === followed ? job : undefined;
 
   const onClosed = useEffectEvent((closedJob: Job) => {
     setClosed((ids) => [...ids, closedJob.id]);
     setFollowed("");
-    if (closedJob.state === "completed") notify.info(closedJob.message, DONE_NOTICE_MS);
+    if (closedJob.state !== "completed") return;
+    notify.info(closedJob.message, DONE_NOTICE_MS);
+    onDone?.(closedJob);
   });
   useEffect(() => {
-    if (job && (job.state === "completed" || job.state === "cancelled")) onClosed(job);
-  }, [job]);
+    if (outcome && (outcome.state === "completed" || outcome.state === "cancelled")) onClosed(outcome);
+  }, [outcome]);
 
   // what Claude saved is read again with each delivery and when it stops, however it ended
-  const stopped = !!job && !inProgress(job.state) && job.state !== "waiting";
-  const delivered = job?.outputs.length ?? 0;
+  const stopped = !!outcome && !inProgress(outcome.state) && outcome.state !== "waiting";
+  const delivered = outcome?.outputs.length ?? 0;
   const onAdvanced = useEffectEvent(onSaved);
   useEffect(() => {
     if (stopped || delivered) onAdvanced();
@@ -88,7 +102,11 @@ export function useClaudeRequest({
     },
     onSuccess: (saved) => {
       newProject.current = "";
-      setFollowed(saved.id);
+      // the person may have moved on to another piece while it was being sent
+      if (isOwn(saved)) {
+        setFollowed(saved.id);
+        setSent(saved.id);
+      }
       void cache.invalidateQueries({ queryKey: keys.jobs });
     },
   });
@@ -102,7 +120,7 @@ export function useClaudeRequest({
     }
   }
   let status: ReactNode = null;
-  if (followed) status = <JobPanel key={followed} id={followed} />;
+  if (followed) status = <JobPanel key={followed} id={followed} reveal={followed === sent} />;
   else if (jobs.isError && !jobs.data)
     status = (
       <ApiErrorNotice

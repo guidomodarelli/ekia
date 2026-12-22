@@ -12,6 +12,7 @@ import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
 import { notify } from "../../web/src/ui/toaster.tsx";
 import { closedReloopUrl, startFakeReloop, type FakeReloop, type FakeRequest } from "./fake-reloop.ts";
+import { createFakeJobs } from "./production/fake-jobs.ts";
 
 const RECORDED_ID = "20261208-120000";
 const FIRST_ID = "20261208-110000";
@@ -51,6 +52,8 @@ const SUMMARIES = [
 
 let reloop: FakeReloop;
 let copied: string[] = [];
+/** Claude's queue: what the page asked for. */
+let jobs = createFakeJobs();
 
 function mountAt(path: string, baseUrl = reloop.baseUrl) {
   const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
@@ -95,6 +98,8 @@ describe("Guiones: el guion primero", () => {
       "GET /api/stories": { status: 200, body: { stories: [] } },
       "GET /api/preproduction": { status: 200, body: { guiones: SUMMARIES, ritmoPorDefecto: 2.7 } },
     });
+    jobs = createFakeJobs();
+    jobs.install(reloop.routes);
     for (const id of Object.keys(scripts)) {
       reloop.routes[`GET /api/preproduction/scripts/${id}`] = () => ({ status: 200, body: scripts[id] });
       reloop.routes[`POST /api/preproduction/scripts/${id}`] = (request: FakeRequest) => {
@@ -201,15 +206,14 @@ describe("Guiones: el guion primero", () => {
       await waitFor(() => expect(document.activeElement).toBe(idea));
     });
 
-    it("«Otra versión» says on the script that Claude's answer shows up by itself", async () => {
+    it("«Otra versión» asks Claude and says on the script how it goes", async () => {
       const user = newUser();
       mountAt(`/preproduction#/g/${FIRST_ID}`);
       await titleOf("El primero");
       await user.click(screen.getByRole("button", { name: "Más acciones" }));
       await user.click(await screen.findByRole("menuitem", { name: "Otra versión" }));
-      expect((await screen.findByRole("status", { name: "Pedido a Claude" })).textContent).toContain(
-        "El guion aparece acá solo cuando lo guarda.",
-      );
+      expect(await screen.findByText("En espera")).toBeTruthy();
+      expect(jobs.sent).toMatchObject([{ kind: "script", resources: [`script:${FIRST_ID}`] }]);
     });
 
     it("deleting the open script from its menu goes to the list, with «Deshacer»", async () => {
