@@ -234,7 +234,7 @@ Convenciones:
   marcas llegan al archivo de la compu con `tools/reloop.py pauses sync`.
 - **Confirmar**: `const confirm = useConfirm(); if (!(await confirm({ title, confirmLabel }))) return;`.
 - **Avisos**: `notify.info("Fijado arriba")`, `notify.undoable("Video en la papelera", deshacer)`, `notify.error(…)`.
-- **Varias URLs, un marco**: una página con subrutas (Lite: `/lite`, `/lite/hoy`, `/lite/crear`, `/lite/proyectos`, `/lite/aprendizajes`, `/lite/guiones`, `/lite/historias`, `/lite/v/$id`, `/lite/g/$id`, `/lite/h/$id`) las
+- **Varias URLs, un marco**: una página con subrutas (Lite: `/lite`, `/lite/hoy`, `/lite/crear`, `/lite/proyectos`, `/lite/memoria`, `/lite/guiones`, `/lite/historias`, `/lite/v/$id`, `/lite/g/$id`, `/lite/h/$id`) las
   cuelga de una ruta sin `path` (`createRoute({ id: "lite", component: LiteShell })`). Cada URL va en
   `app-routes.json`; la ruta sin `path` no.
 - **Tests**: `reloop/tests/app/*.test.tsx` con React Testing Library en jsdom, contra `startFakeReloop` (un servidor HTTP
@@ -246,7 +246,9 @@ Convenciones:
 En la instalación local, **Hoy** abre en `/`. Los enlaces anteriores con `?carpeta=` o `?estado=` siguen abriendo
 `/biblioteca`. Los accesos sin espacio de trabajo local entran a la biblioteca. Las vistas de producción se sirven desde
 `app/routes/production/`. En Lite, el inicio de producción está en `/lite/hoy` y `/lite` conserva los videos.
-`/proyectos` (Tus piezas) y `/aprendizajes` no están en el menú: se llega desde Hoy, un pedido o una pieza.
+`/proyectos` (Tus piezas) y `/memoria` (Lo que Claude recuerda) no están en el menú: se llega desde Hoy, un pedido o una
+pieza. El público y el objetivo de cada pieza, y lo que hay que repetir siempre, los informa el asistente al terminar un
+pedido (`context` y `remember` en `JobReport`); ninguna pantalla los pide.
 El [recorrido de producción](../../../tools/production.md) explica cómo se vinculan las piezas y los pedidos.
 
 Hoy, Crear, Biblioteca y los editores comparten la barra izquierda

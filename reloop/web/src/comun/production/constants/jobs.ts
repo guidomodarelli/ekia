@@ -9,7 +9,6 @@ export const taskNames = {
   variants: "Sacar varias piezas",
   stories: "Armar historias",
   carousel: "Armar un carrusel",
-  experiment: "Probar una variante",
 } as const;
 export const jobStateNames = {
   queued: "En espera",

@@ -177,7 +177,7 @@ function CommentRow({ comment, lit }: { comment: VideoComment; lit: boolean }) {
             </Button>
           </>
         ) : null}
-        {review.isOwner && comment.text?.trim() ? <CommentAction video={review.vid} id={comment.id} /> : null}
+        {review.isOwner ? <CommentAction video={review.vid} title={meta.title ?? ""} comment={comment} /> : null}
         {review.isOwner ? (
           <Button variant="ghost" size="xs" onClick={() => void remove()}>
             Borrar

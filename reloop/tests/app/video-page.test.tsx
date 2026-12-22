@@ -202,10 +202,7 @@ describe("lo que muestra", () => {
     });
     mountVideo(reloop);
     const row = await firstCommentRow();
-    expect(
-      within(row).getByRole("link", { name: "Cómo aplicar este comentario" }).getAttribute("href"),
-      `${commentError}`,
-    ).toBe("/aprendizajes?video=" + VID + "&comment=c1");
+    expect(within(row).getByRole("button", { name: "Pedirle este cambio a Claude" }), `${commentError}`).toBeTruthy();
     expect(lastRequest(reloop, "PUT", "/api/production/"), `${commentError}`).toBeUndefined();
   });
   it("el título, el video y los comentarios como filas de una lista, por tiempo", async () => {

@@ -254,6 +254,8 @@ const videoMeta = (comments: unknown[] = []) => ({
 export type ScreenFixture =
   "production" | "library" | "scripts" | "ideas" | "series" | "stories" | "studio" | "scale" | "video" | "lite";
 
+const MEMORY_ID = "45ab7890ab123456";
+
 /**
  * The test data of a main screen, fresh for each page (what a screen saves stays in these routes: the next page starts
  * over).
@@ -264,10 +266,22 @@ export type ScreenFixture =
 export function screenRoutes(fixture: ScreenFixture): FakeRoutes {
   let currentScript: Record<string, unknown> = { ...script };
   const comments: unknown[] = [];
+  let preferences: unknown[] = [
+    {
+      id: MEMORY_ID,
+      text: "No usar zooms",
+      source: "Lo pediste en «Sacá los zooms»",
+      createdAt: "2026-12-01T11:11:00Z",
+    },
+  ];
   const byFixture: Record<ScreenFixture, FakeRoutes> = {
     production: {
       ...shared,
-      "GET /api/production": json({ projects: [], preferences: [] }),
+      "GET /api/production": () => json({ projects: [], preferences }),
+      [`DELETE /api/production/preferences/${MEMORY_ID}`]: () => {
+        preferences = [];
+        return json({ id: MEMORY_ID });
+      },
       "GET /api/production/jobs": json({ jobs: [] }),
       "GET /api/production/catalog": json({
         assets: [

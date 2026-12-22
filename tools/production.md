@@ -12,7 +12,7 @@ En la compu, abrí Reloop y entrá a **Hoy**. En el celu, elegí **Hoy** en Lite
 | Buscá turnos | Piezas que coinciden con «turnos» |
 | Mostrame lo que todavía no publiqué | Piezas aprobadas que aún no marcaste como publicadas |
 | Sacame cinco videos | Un pedido en **Crear** para revisar antes de enviarlo |
-| Qué aprendimos | Resultados, devoluciones y preferencias |
+| Qué recordás | Lo que Claude aplica en todos los pedidos |
 
 También podés seguir usando **Biblioteca**, **Guiones**, **Ideas**, **Series**, **Historias**, **Estudio** y **Contenido a escala**. Los enlaces anteriores a carpetas y filtros siguen abriendo la biblioteca.
 
@@ -24,7 +24,7 @@ También podés seguir usando **Biblioteca**, **Guiones**, **Ideas**, **Series**
 
 Si empezás con «Buscá…» o «Guardá una idea…», Reloop lo resuelve solo. Cuando no era eso lo que querías, tocá **Pedírselo a Claude**.
 
-En **Público y objetivo**, adentro de cada pieza, podés contar para quién es y qué querés que haga al final. Si alguien editó el mismo campo desde otro dispositivo, elegí qué versión usar y volvé a guardar.
+No hace falta que cuentes para quién es ni qué querés lograr: Claude lo deduce del pedido y del guion y, si le falta algo importante, te lo pregunta. Lo que entendió queda escrito en cada pieza. Si algo no es así, decíselo en un pedido.
 
 ## Encontrá lo que va junto
 
@@ -36,13 +36,17 @@ Para usar otro asistente, tocá **Pasar a otro asistente** en el pedido, despué
 
 El pedido muestra la pregunta, el progreso y las entregas que ya se confirmaron. Respondé ahí si hace falta un dato. Si se interrumpe, usá **Retomar pedido**. Al cancelar, esperá la confirmación antes de iniciar otra edición. Las entregas vinculadas siguen con la pieza.
 
-## Revisá lo que funcionó
+## Pedí que algo se repita
 
-Una devolución puede servir para corregir esta pieza. Si querés repetir el cambio, elegí el alcance y confirmá **Guardar preferencia**. Podés desactivarla en **Aprendizajes**. Las indicaciones de una persona y un estilo se aplican a los próximos pedidos que coincidan.
+Escribí en cualquier pedido «esto hacelo siempre» y Claude lo guarda para los próximos. En **Lo que Claude recuerda** (el enlace está en **Crear**) ves la lista y borrás lo que no va más.
+
+Si un video tiene comentarios, tocá **Pedir el cambio** en el que quieras: se abre un pedido con ese texto y ese momento del video.
+
+## Revisá lo que funcionó
 
 **Marcar como publicado** registra que ya publicaste una pieza por tu cuenta. Podés deshacer la marca. En **Resultados** anotá el período, el público, la campaña y lo que mediste. Cero consultas es un dato válido. Un campo vacío quiere decir que no lo mediste.
 
-En **Aprendizajes** elegí dos piezas y una medida en común. Para comparar costos usá la misma moneda. La diferencia describe lo observado en esas condiciones. **Probar otro inicio** prepara una variante para observar qué pasa si mantenés el cuerpo y el cierre.
+Para comparar dos videos, abrí **Resultados** en uno y elegí el otro. La diferencia describe lo observado en esas condiciones.
 
 ## Grabá por partes
 

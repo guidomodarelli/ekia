@@ -86,7 +86,7 @@ function productionScreens(lite: boolean): MainScreen[] {
   const today = lite ? "/lite/hoy" : "/";
   const listing = prefix + "/proyectos";
   const create = prefix + "/crear";
-  const lessons = prefix + "/aprendizajes";
+  const memory = prefix + "/memoria";
   return [
     {
       routePath: today,
@@ -133,33 +133,19 @@ function productionScreens(lite: boolean): MainScreen[] {
           await page.getByRole("heading", { level: 1, name: "Cómo edito un reel en 10 minutos" }).waitFor();
         },
       },
-      foldedFields: {
-        description: "la preocupación del público",
-        run: async (page) => {
-          await scriptLink(page).click();
-          const toggle = page.getByRole("button", { name: /Público y objetivo/ });
-          await toggle.click();
-          const input = page.getByLabel("¿Qué le preocupa?");
-          const written = "Que no alcance el tiempo para grabar";
-          await input.fill(written);
-          await toggle.click();
-          await toggle.click();
-          return { written, found: await input.inputValue() };
-        },
-      },
     },
     {
-      routePath: lessons,
-      url: lessons,
+      routePath: memory,
+      url: memory,
       fixture: "production",
-      protagonistIs: "el resultado de la pieza",
-      protagonist: (page) => page.getByRole("button", { name: "Cargar resultados" }),
+      protagonistIs: "lo que Claude recuerda",
+      protagonist: (page) => page.getByText("No usar zooms", { exact: true }),
       frequentTask: {
-        description: "abrir la medición del video",
+        description: "olvidar algo",
         maxClicks: 1,
         run: async (page) => {
-          await page.getByRole("button", { name: "Cargar resultados" }).click();
-          await page.getByRole("dialog", { name: "Resultados" }).waitFor();
+          await page.getByRole("button", { name: "Olvidar «No usar zooms»" }).click();
+          await page.getByText(/Todavía no hay nada para recordar/).waitFor();
         },
       },
     },

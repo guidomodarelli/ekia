@@ -20,6 +20,7 @@ import type { VideoComment } from "./lite-queries.ts";
  */
 export function CommentsDrawer({
   vid,
+  title,
   comments,
   selectedId,
   fps,
@@ -27,6 +28,7 @@ export function CommentsDrawer({
   onClose,
 }: {
   vid: string;
+  title: string;
   comments: VideoComment[];
   selectedId: string | null;
   fps: number;
@@ -116,7 +118,7 @@ export function CommentsDrawer({
                     </span>
                   ) : null}
                 </Button>
-                {comment.text?.trim() ? <CommentAction video={vid} id={comment.id} lite /> : null}
+                <CommentAction video={vid} title={title} comment={comment} lite />
               </div>
             );
           })

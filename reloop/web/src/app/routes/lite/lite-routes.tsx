@@ -94,8 +94,8 @@ export const liteRouteTree = liteLayoutRoute.addChildren([
   }),
   createRoute({
     getParentRoute: () => liteLayoutRoute,
-    path: "/lite/aprendizajes",
-    component: () => <ProductionPage section="lessons" lite />,
+    path: "/lite/memoria",
+    component: () => <ProductionPage section="memory" lite />,
   }),
   liteReviewRoute,
   liteScriptsRoute,

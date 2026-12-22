@@ -12,6 +12,10 @@ export type JobReport = {
   event: "progress" | "fail" | "complete" | "question" | "cancelled";
   message: string;
   outputs: string[];
+  /** What the assistant understood of the piece. Only the fields that are new or that the person corrected. */
+  context?: Partial<Brief>;
+  /** What the person explicitly asked to repeat in every request. */
+  remember?: string[];
 };
 export interface JobRequest {
   projectId: string;

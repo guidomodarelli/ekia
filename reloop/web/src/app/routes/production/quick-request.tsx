@@ -20,8 +20,8 @@ export function shortcut(intent: Intent, lite: boolean) {
       return address("projects", lite, { filter: "review" });
     case "unpublished":
       return address("projects", lite, { filter: "unpublished" });
-    case "learn":
-      return address("lessons", lite);
+    case "memory":
+      return address("memory", lite);
     case "find":
       return address("projects", lite, { find: intent.query });
     default:
@@ -104,9 +104,9 @@ export function QuickRequest() {
           <Send />
           Sin publicar
         </Button>
-        <Button variant="ghost" size="sm" onClick={() => go({ action: "learn" })}>
+        <Button variant="ghost" size="sm" onClick={() => go({ action: "memory" })}>
           <NotebookPen />
-          Qué aprendimos
+          Lo que Claude recuerda
         </Button>
       </div>
     </Panel>

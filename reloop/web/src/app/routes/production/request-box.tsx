@@ -10,8 +10,8 @@ export function intentLabel(intent: Intent) {
       return "Ver pendientes";
     case "unpublished":
       return "Ver sin publicar";
-    case "learn":
-      return "Ver aprendizajes";
+    case "memory":
+      return "Ver lo que recuerda";
     case "idea":
       return "Guardar idea";
     case "find":

@@ -85,8 +85,7 @@ describe("Reloop links with numeric-looking identifiers", () => {
     ["/biblioteca", "carpeta", "1234", "1234e00006"],
     ["/scale", "p", "1234", "1234e00006"],
     ["/proyectos", "project", "1234567890", "1234e00006"],
-    ["/aprendizajes", "comment", "12345678", "1234e006"],
-    ["/lite/aprendizajes", "comment", "12345678", "1234e006"],
+    ["/lite/proyectos", "project", "12345678", "1234e006"],
   ] as const)("resolves %s bookmarks and generates unquoted %s links", async (pathname, key, numeric, exponent) => {
     for (const id of [numeric, exponent]) {
       const href = `${pathname}?${key}=${id}`;

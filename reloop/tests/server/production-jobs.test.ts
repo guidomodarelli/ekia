@@ -1,6 +1,5 @@
 // @vitest-environment node
 /** Runs the durable production queue in the same Worker as the phone and the desktop. */
-import { emptyBrief } from "../../web/src/comun/production/constants/brief.ts";
 import { beforeAll, afterAll, it, describe, expect } from "vitest";
 import { startTestServer, addVideo, type TestServer } from "./server-harness.ts";
 
@@ -20,8 +19,6 @@ const expiryError =
   "ERROR: El intento vencido sigue activo o no se puede retomar. POR QUÉ: La persona tiene que recuperar el pedido sin aceptar entregas atrasadas. CÓMO: Revisá leaseUntil en production/jobs.ts y production/job-store.ts.";
 const deliveryError =
   "ERROR: Se aceptó una entrega incompleta o de otro tipo. POR QUÉ: Solo los resultados utilizables pueden completar el pedido. CÓMO: Revisá la validación de salidas de reportJob en production/jobs.ts.";
-const contextError =
-  "ERROR: El pedido manual perdió el contexto del proyecto. POR QUÉ: Cambiar de asistente debe conservar a quién se dirige la pieza. CÓMO: Revisá la captura de contexto en production/jobs.ts.";
 const replacementError =
   "ERROR: La reanudación no distinguió la entrega descartada del reemplazo. POR QUÉ: Una pieza en la papelera no sirve como resultado. CÓMO: Revisá las referencias vigentes de reportJob en production/jobs.ts.";
 const batchError =
@@ -177,35 +174,6 @@ describe("durable jobs", () => {
     );
     expect((await server.json("GET", url))[1], `${deliveryError}`).toMatchObject({ state: "running", outputs: [] });
   });
-  it("refreshes consent before starting work and excludes other people and styles", async () => {
-    const url = jobs + "/4321abcd12345678";
-    const projectId = "project:1234567812345678";
-    await server.json("PUT", "/api/production/projects/" + projectId, {
-      json: { ...emptyBrief, revision: 0, profile: "ana", style: "claro", title: "Preparación", audience: "Docentes" },
-    });
-    const preference = "/api/production/preferences/";
-    for (const [index, fields] of [
-      { profile: "ana", style: "claro", text: "Más pausa" },
-      { profile: "juan", style: "claro", text: "Voz rápida" },
-      { profile: "ana", style: "otro", text: "Distinto" },
-      { profile: "ana", style: "claro", text: "En revisión" },
-    ].entries()) {
-      await server.json("PUT", preference + "223344556677889" + index, {
-        json: { projectId, scope: "style", source: "Comentario", ...fields },
-      });
-    }
-    expect(
-      (await server.json("PUT", url, { json: { ...request, projectId } }))[1].context,
-      `${contextError}`,
-    ).toMatchObject({
-      preferences: ["En revisión", "Más pausa"],
-    });
-    await server.json("PATCH", preference + "2233445566778893", { json: { active: false, revision: 1 } });
-    expect((await command(1, "manual", url))[1], `${contextError}`).toMatchObject({ mode: "manual" });
-    expect((await claim(url, "codex"))[1].job, `${contextError}`).toMatchObject({
-      context: { brief: { audience: "Docentes" }, preferences: ["Más pausa"] },
-    });
-  });
   it.each([
     { request: " " },
     { projectId: "../" },
@@ -217,6 +185,96 @@ describe("durable jobs", () => {
       (await server.json("PUT", jobUrl, { json: { ...request, ...invalid } }))[0],
       "ERROR: Se guardó un pedido inválido. POR QUÉ: Los datos incompatibles harían fallar al asistente. CÓMO: Revisá la validación de entrada en production/jobs.ts.",
     ).toBe(400);
+  });
+});
+
+const learn = async (url: string, sent: Record<string, unknown>, extra: Record<string, unknown>) => {
+  await server.json("PUT", url, { json: { ...request, kind: "freeform", mode: "manual", ...sent } });
+  const { lease } = (await claim(url, "codex"))[1];
+  return server.json("POST", url + "/report", {
+    json: { lease, event: "complete", message: "Listo", outputs: [], ...extra },
+  });
+};
+type Saved = { projects: { id: string }[]; preferences: { id: string }[] };
+const workspace = async () => (await server.json<Saved>("GET", "/api/production"))[1];
+
+const planOf = async (key: string) => (await workspace()).projects.find((plan) => plan.id === key);
+
+type Sent = { context: { brief: Record<string, string>; preferences: string[] } };
+
+describe("what Claude learns from a request", () => {
+  const guide =
+    "ERROR: Lo que Claude entendió o tenía que recordar no quedó guardado o no llegó al pedido siguiente. POR QUÉ: La persona ya no completa fichas ni preferencias. CÓMO: Revisá learnedOf y keepLearned en production/workspace.ts y contextOf en production/jobs.ts.";
+
+  it("keeps what it understood and changes only what the next request corrects", async () => {
+    const projectId = "project:aa11223344556677";
+    const [status] = await learn(
+      jobs + "/aa11223344556677",
+      { projectId },
+      { context: { audience: "Todo el mundo", goal: "Que saquen turno solos" } },
+    );
+    expect(status, `${guide}`).toBe(200);
+    expect(await planOf(projectId), `${guide}`).toMatchObject({
+      audience: "Todo el mundo",
+      goal: "Que saquen turno solos",
+      action: "",
+    });
+    await learn(jobs + "/aa11223344556688", { projectId }, { context: { audience: "Jubilados" } });
+    expect(await planOf(projectId), `${guide}`).toMatchObject({
+      audience: "Jubilados",
+      goal: "Que saquen turno solos",
+    });
+    const [, next] = await server.json<Sent>("PUT", jobs + "/aa11223344556699", {
+      json: { ...request, mode: "manual", projectId },
+    });
+    expect(next.context.brief, `${guide}`).toStrictEqual({
+      audience: "Jubilados",
+      goal: "Que saquen turno solos",
+      action: "",
+    });
+  });
+  it("remembers what the person asked to repeat and applies it until it is forgotten", async () => {
+    const waiting = jobs + "/aa112233445566aa";
+    await server.json("PUT", waiting, { json: { ...request, mode: "manual" } });
+    await learn(
+      jobs + "/aa112233445566bb",
+      { request: "Sacá los zooms, siempre" },
+      { remember: ["No usar zooms", "no usar zooms "] },
+    );
+    const { preferences } = await workspace();
+    expect(preferences, `${guide}`).toStrictEqual([
+      expect.objectContaining({ text: "No usar zooms", source: "Lo pediste en «Sacá los zooms, siempre»" }),
+    ]);
+    expect((await claim(waiting, "codex"))[1].job, `${guide}`).toMatchObject({
+      context: { preferences: ["No usar zooms"] },
+    });
+    await server.json("DELETE", "/api/production/preferences/" + preferences[0]!.id);
+    const [, later] = await server.json<Sent>("PUT", jobs + "/aa112233445566dd", {
+      json: { ...request, mode: "manual" },
+    });
+    expect(later.context.preferences, `${guide}`).toStrictEqual([]);
+  });
+  it.each([
+    { context: { profile: "ana" } },
+    { context: { audience: "" } },
+    { context: "Vecinos" },
+    { remember: [""] },
+    { remember: "siempre" },
+  ])("rejects %j without finishing the request", async (extra) => {
+    const url = jobs + "/aa112233445566cc";
+    const lease = await (async () => {
+      await server.json("PUT", url, { json: { ...request, kind: "freeform", mode: "manual" } });
+      return (await claim(url, "codex"))[1].lease;
+    })();
+    const [status] = await server.json("POST", url + "/report", {
+      json: { lease, event: "complete", message: "Listo", outputs: [], ...extra },
+    });
+    expect(status, `${guide}`).toBe(400);
+    const [, { state, revision }] = await server.json<{ state: string; revision: number }>("GET", url);
+    expect(state, `${guide}`).toBe("running");
+    await command(revision, "cancel", url);
+    await report(lease, "cancelled", "Frenado", [], url);
+    await command(revision + 2, "resume", url);
   });
 });
 

@@ -1,4 +1,5 @@
 """Every kind of request the app can send has its instructions for Claude."""
+import json
 import os
 import re
 import sys
@@ -20,6 +21,41 @@ class ProductionTasksTest(unittest.TestCase):
         self.assertEqual(kinds, set(production_jobs.TASKS),
                          "ERROR: la app y Claude atento no conocen los mismos pedidos. POR QUÉ: un tipo sin instrucciones "
                          "corta el pedido al tomarlo. CÓMO: igualá taskNames (constants/jobs.ts) y TASKS (production_jobs.py).")
+
+
+class LearnedTest(unittest.TestCase):
+    GUIDE = ("POR QUÉ: la persona ya no completa el público ni las preferencias, lo informa Claude al terminar. "
+             "CÓMO: revisá learned_from y ProductionRun.finish en tools/production_jobs.py.")
+
+    def finish(self, answer):
+        sent = []
+
+        def http(_method, _url, body=None, **_options):
+            sent.append(json.loads(body))
+            return 200, json.dumps({"outputs": [], "state": "completed"})
+
+        run = production_jobs.ProductionRun("http://127.0.0.1/api/production/jobs/a", http, lambda: None)
+        run.lease = "x"
+        run.finish(True, json.dumps(answer), False)
+        report, = sent
+        return report
+
+    def test_what_claude_understood_reaches_reloop(self):
+        learned = {"context": {"audience": "Docentes"}, "remember": ["No usar zooms"]}
+        report = self.finish({"event": "complete", "message": "Listo", "outputs": [], **learned})
+        self.assertEqual({key: report.get(key) for key in learned}, learned, f"ERROR: se perdió lo aprendido. {self.GUIDE}")
+
+    def test_an_answer_with_nothing_new_sends_nothing(self):
+        report = self.finish({"event": "complete", "message": "Listo", "outputs": []})
+        self.assertNotIn("context", report, f"ERROR: se informó un contexto vacío. {self.GUIDE}")
+        self.assertNotIn("remember", report, f"ERROR: se informó algo para recordar sin que lo pidieran. {self.GUIDE}")
+
+    def test_a_malformed_lesson_fails_with_a_readable_reason(self):
+        for learned in ({"context": "Docentes"}, {"context": {"persona": "Ana"}}, {"remember": "siempre"}, {"remember": [""]}):
+            with self.subTest(learned=learned):
+                report = self.finish({"event": "complete", "message": "Listo", "outputs": [], **learned})
+                self.assertEqual((report["event"], report["message"]), ("fail", production_jobs.BAD_REPLY),
+                                 f"ERROR: se mandó un dato que Reloop rechaza. {self.GUIDE}")
 
 
 if __name__ == "__main__":

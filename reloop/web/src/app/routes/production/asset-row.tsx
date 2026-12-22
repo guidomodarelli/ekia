@@ -6,7 +6,7 @@ import { Button } from "../../../ui/button.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
 import { recordingHref } from "../recording/recording-links.ts";
-import { address, assetHref, LocalLink } from "./links.tsx";
+import { assetHref, LocalLink } from "./links.tsx";
 import { keys } from "./data.ts";
 
 function PublicationMark({ asset }: { asset: Asset }) {
@@ -38,7 +38,6 @@ function PublicationMark({ asset }: { asset: Asset }) {
 export function AssetRow({
   asset,
   lite,
-  project,
   alternate,
   measure,
   take = false,
@@ -46,7 +45,6 @@ export function AssetRow({
 }: {
   asset: Asset;
   lite: boolean;
-  project: string;
   alternate?: string | undefined;
   measure: (id: string) => void;
   take?: boolean;
@@ -95,7 +93,7 @@ export function AssetRow({
         ) : null}
         {video && !!asset.comments ? (
           <Button variant="ghost" size="sm" asChild>
-            <LocalLink href={address("lessons", lite, { project, video: id })}>
+            <LocalLink href={link}>
               <MessageSquare />
               Devoluciones
             </LocalLink>

@@ -1,8 +1,10 @@
 /** A search across projects and a timeline of existing pieces, requests, decisions and deliveries. */
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, ChevronRight, Layers3, NotebookPen, Plus } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, Layers3, Plus } from "lucide-react";
 import { useState } from "react";
 import { jobStateNames, taskNames } from "../../../comun/production/constants/jobs.ts";
+import { briefFields } from "../../../comun/production/constants/brief.ts";
+import type { Brief } from "../../../comun/production/workspace.ts";
 import { stages } from "../../../comun/production/catalog.ts";
 import { Button } from "../../../ui/button.tsx";
 import { SelectField, TextInput } from "../../../ui/fields.tsx";
@@ -13,8 +15,6 @@ import { address, focusHref, LocalLink } from "./links.tsx";
 import { keys, type ScreenProps } from "./data.ts";
 import { familyOf, findProjects, footage, type Project } from "./project-model.ts";
 import { AssetRow } from "./asset-row.tsx";
-import { fieldLabels } from "./brief-changes.tsx";
-import { BriefEditor } from "./brief-editor.tsx";
 import { JobPanel } from "./job-panel.tsx";
 
 const filters = [
@@ -114,7 +114,6 @@ export default function Projects(props: ScreenProps) {
                 <span className="block font-semibold">{item.title}</span>
                 <span className="mt-0.5 block text-sm text-muted-foreground">
                   {[
-                    item.plan?.profile,
                     item.next?.reason ?? (item.assets[0] ? stages[item.assets[0].stage] : "Sin material"),
                     item.assets.length === 1 ? "Una pieza" : item.assets.length + " piezas",
                   ]
@@ -140,7 +139,7 @@ export default function Projects(props: ScreenProps) {
   );
 }
 
-function ProjectDetail({ project, data, lite, params }: ScreenProps & { project: Project }) {
+function ProjectDetail({ project, lite, params }: ScreenProps & { project: Project }) {
   const [history, setHistory] = useState(false);
   const [measurement, setMeasurement] = useState(params.get("measure")?.replace(/^video:/, "") ?? "");
   const cache = useQueryClient();
@@ -164,8 +163,7 @@ function ProjectDetail({ project, data, lite, params }: ScreenProps & { project:
     project: project.id,
     resource: project.assets.find((item) => !taken.has(item.key))?.key,
   });
-  const historyRows = project.plan?.history.slice() ?? [];
-  historyRows.reverse();
+  const understood = (Object.keys(briefFields) as (keyof Brief)[]).filter((field) => project.plan?.[field]);
   return (
     <>
       <Button variant="ghost" size="sm" className="mb-4 -ml-2" asChild>
@@ -175,7 +173,6 @@ function ProjectDetail({ project, data, lite, params }: ScreenProps & { project:
         </LocalLink>
       </Button>
       <h1 className="display-title text-4xl leading-tight text-balance sm:text-5xl">{project.title}</h1>
-      {project.plan?.goal ? <p className="mt-2 text-lg text-muted-foreground">{project.plan.goal}</p> : null}
       <div className="mt-5 flex flex-wrap items-center gap-2">
         {next && explicit ? (
           <Button asChild>
@@ -191,15 +188,24 @@ function ProjectDetail({ project, data, lite, params }: ScreenProps & { project:
             Crear acá
           </LocalLink>
         </Button>
-        <Button variant="ghost" asChild>
-          <LocalLink href={address("lessons", lite, { project: project.id })}>
-            <NotebookPen />
-            Aprendizajes del proyecto
-          </LocalLink>
-        </Button>
       </div>
       {current ? <JobPanel key={current.id} id={current.id} /> : null}
-      <BriefEditor project={project} data={data} startOpen={!project.assets.length && !project.jobs.length} />
+      {understood.length ? (
+        <section className="my-6 max-w-2xl" aria-labelledby="understood">
+          <h2 id="understood" className="font-semibold">
+            Lo que entendió Claude
+          </h2>
+          <dl className="mt-2 space-y-1 text-sm">
+            {understood.map((field) => (
+              <div key={field}>
+                <dt className="inline text-muted-foreground">{briefFields[field]}: </dt>
+                <dd className="inline">{project.plan?.[field]}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-2 text-sm text-muted-foreground">Si algo no es así, decíselo en un pedido.</p>
+        </section>
+      ) : null}
       {project.missing.length ? (
         <p role="status" className="my-3 text-sm">
           Hay {project.missing.length} referencias sin material disponible. Se conservan sus vínculos.
@@ -215,7 +221,6 @@ function ProjectDetail({ project, data, lite, params }: ScreenProps & { project:
                 <AssetRow
                   key={asset.key}
                   asset={asset}
-                  project={project.id}
                   lite={lite}
                   take={taken.has(asset.key)}
                   support={supports.has(asset.key)}
@@ -232,7 +237,7 @@ function ProjectDetail({ project, data, lite, params }: ScreenProps & { project:
           La marca de publicación es un registro tuyo. Reloop no envía nada a redes.
         </p>
       ) : null}
-      {historyRows.length || project.jobs.length ? (
+      {project.jobs.length ? (
         <Collapsible className="mt-5" open={history} onOpenChange={setHistory} label="Historial">
           <ol className="divide-y text-sm">
             {project.jobs.map((job) => (
@@ -246,12 +251,6 @@ function ProjectDetail({ project, data, lite, params }: ScreenProps & { project:
                 <p>
                   {job.title} · {dateLabel(job.updatedAt)}
                 </p>
-              </li>
-            ))}
-            {historyRows.map((row) => (
-              <li className="py-3" key={row.revision}>
-                {row.author} · {dateLabel(row.at)} ·{" "}
-                {row.fields.map((field) => fieldLabels[field as keyof typeof fieldLabels]).join(" · ")}
               </li>
             ))}
           </ol>

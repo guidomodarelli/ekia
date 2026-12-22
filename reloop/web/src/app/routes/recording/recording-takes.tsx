@@ -4,13 +4,15 @@
  * @module recording-takes
  */
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Play, RefreshCw } from "lucide-react";
+import { Bookmark, Check, Play, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { Collapsible } from "../../../ui/collapsible.tsx";
 import { ApiError } from "../../api/api-client.ts";
 import { useApi } from "../../api/api-context.tsx";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
+import { newId } from "../production/data.ts";
+import { useRemember } from "../production/use-remember.ts";
 import { clockTime } from "../video/model/time.ts";
 import { recordingTakesQuery, type RecordingEvidence, type RecordingSession } from "./recording-queries.ts";
 import { RecordingVideoPicker, UnlinkVideo, useRecordingLibrary } from "./recording-videos.tsx";
@@ -77,7 +79,38 @@ function LineEvidence({ block, onPlay }: { block: SpokenBlock; onPlay: (take: Ta
   );
 }
 
-function TakeComparison({ session, lite, disabled, send }: TakeProps) {
+/** Keep the person's own words for the next scripts, only when they ask for it. */
+function RememberWording({ suggestion }: { suggestion: RecordingEvidence["suggestions"][number] }) {
+  const [id] = useState(newId);
+  const remember = useRemember();
+  if (remember.isSuccess)
+    return (
+      <p role="status" className="flex items-center gap-1.5 text-sm">
+        <Check className="size-4" aria-hidden="true" /> Claude lo va a recordar.
+      </p>
+    );
+  return (
+    <>
+      <Button
+        variant="link"
+        className="px-0"
+        disabled={remember.isPending}
+        onClick={() =>
+          remember.mutate({
+            id,
+            text: `Usar «${suggestion.spoken}» en lugar de «${suggestion.scripted}».`,
+            source: `Lo dijiste así en ${suggestion.count} tomas`,
+          })
+        }
+      >
+        <Bookmark aria-hidden="true" /> Decirlo siempre así
+      </Button>
+      {remember.error ? <ApiErrorNotice title="No pude guardarlo." error={remember.error} /> : null}
+    </>
+  );
+}
+
+function TakeComparison({ session, disabled, send }: TakeProps) {
   const comparison = useQuery(recordingTakesQuery(useApi(), session.id));
   const [source, setSource] = useState<PreviewSource | null>(null);
   const retry = comparison.isError ? (
@@ -156,23 +189,16 @@ function TakeComparison({ session, lite, disabled, send }: TakeProps) {
         <section className="grid gap-3">
           <h3 className="font-semibold">Tu forma de decirlo</h3>
           <p className="text-muted-foreground">
-            Escuchá las tomas antes de decidir. Solo se guarda lo que confirmes en Aprendizajes.
+            Escuchá las tomas antes de decidir. Si lo preferís así, Claude lo usa en los próximos guiones.
           </p>
-          {suggestions.map((suggestion) => {
-            const search = new URLSearchParams({ script: session.id, block: suggestion.blockId });
-            return (
-              <div key={`${suggestion.blockId}/${suggestion.start}/${suggestion.videoId}`}>
-                <p>
-                  Dijiste «{suggestion.spoken}» en lugar de «{suggestion.scripted}» en {suggestion.count} tomas.
-                </p>
-                <Button asChild variant="link" className="px-0">
-                  <a href={`${lite ? "/lite" : ""}/aprendizajes?${search}`}>
-                    <ArrowRight aria-hidden="true" /> Revisar en Aprendizajes
-                  </a>
-                </Button>
-              </div>
-            );
-          })}
+          {suggestions.map((suggestion) => (
+            <div key={`${suggestion.blockId}/${suggestion.start}/${suggestion.videoId}`}>
+              <p>
+                Dijiste «{suggestion.spoken}» en lugar de «{suggestion.scripted}» en {suggestion.count} tomas.
+              </p>
+              <RememberWording suggestion={suggestion} />
+            </div>
+          ))}
         </section>
       ) : null}
       <section>
