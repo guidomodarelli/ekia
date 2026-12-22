@@ -30,3 +30,21 @@ export function growWithText(textarea: HTMLTextAreaElement): void {
   textarea.style.height = "auto"; // so it can also shrink when text is deleted
   textarea.style.height = `${textarea.scrollHeight + spaceBelow + borders}px`;
 }
+
+/**
+ * Fits the box again each time its width changes (the phone turned, a panel opened): the height set here does not follow
+ * the lines the text takes at the new width.
+ *
+ * @param textarea the box {@link growWithText} sizes.
+ * @returns what stops it, to call when the box goes away.
+ */
+export function followWidth(textarea: HTMLTextAreaElement): () => void {
+  let width = textarea.offsetWidth;
+  const observer = new ResizeObserver(() => {
+    if (textarea.offsetWidth === width) return; // only its height changed, which is what this sets
+    width = textarea.offsetWidth;
+    growWithText(textarea);
+  });
+  observer.observe(textarea);
+  return () => observer.disconnect();
+}
