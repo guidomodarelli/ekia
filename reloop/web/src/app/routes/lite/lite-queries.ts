@@ -100,11 +100,13 @@ export interface Script {
   estado?: "por grabar" | "grabado";
   /** The reference for the complete video's duration range, or zero for free duration. */
   segundos?: number;
-  ganchos?: { dice?: string }[];
+  ganchos?: { dice?: string; como_decirlo?: string }[];
   elegido?: number;
-  variantes?: { dice?: string }[];
-  partes?: { texto?: string }[];
+  variantes?: { dice?: string; como_decirlo?: string }[];
+  partes?: { texto?: string; como_decirlo?: string }[];
   cierre?: string;
+  /** How to say the closing, when Claude said so. */
+  cierre_como_decirlo?: string;
   /** What the video is for, how it is built and what it asks at the end ("" in a script saved before them). */
   intencion?: string;
   forma?: string;

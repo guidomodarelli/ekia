@@ -10,6 +10,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ApiFailure } from "../web/src/server/http.ts";
 import {
+  MAX_DELIVERY_NOTE_LENGTH,
   MAX_HOOK_ANGLE_LENGTH,
   MAX_IDEA_LENGTH,
   MAX_KEYWORD_LENGTH,
@@ -43,6 +44,16 @@ const TOO_LONG: Record<string, object> = {
   "nombre del estilo": script({ estilo: { nombre: "e".repeat(MAX_STYLE_NAME_LENGTH + 1) } }),
   ángulo: script({ variantes: [{ dice: "Otra apertura.", angulo: "a".repeat(MAX_HOOK_ANGLE_LENGTH + 1) }] }),
   "lugar de una toma": shots([{ lugar: "sillón" }, { lugar: "l".repeat(SHOT_TEXT_LIMITS.lugar + 1) }]),
+  "nota de cómo decir el gancho": script({
+    ganchos: [{ dice: "Mirá esto.", como_decirlo: "n".repeat(MAX_DELIVERY_NOTE_LENGTH + 1) }],
+  }),
+  "nota de cómo decir otra apertura": script({
+    variantes: [{ dice: "Otra apertura.", como_decirlo: "n".repeat(MAX_DELIVERY_NOTE_LENGTH + 1) }],
+  }),
+  "nota de cómo decir una línea": script({
+    partes: [{ texto: "Uno." }, { texto: "Dos.", como_decirlo: "n".repeat(MAX_DELIVERY_NOTE_LENGTH + 1) }],
+  }),
+  "nota de cómo decir el cierre": script({ cierre_como_decirlo: "n".repeat(MAX_DELIVERY_NOTE_LENGTH + 1) }),
   "acción de una toma": shots([{ accion: "a".repeat(SHOT_TEXT_LIMITS.accion + 1) }]),
 };
 const FITS: Record<string, object> = {
@@ -77,7 +88,7 @@ function pythonSays(bodies: Record<string, object>): { errors: Record<string, st
     "import json, sys; sys.path.insert(0, 'tools'); import preproduction as p; bodies = json.load(sys.stdin); " +
     "print(json.dumps({'errors': {name: p.local_script_checks(p.simple_to_full(body))[0] for name, body in bodies.items()}, " +
     "'limits': [p.MAX_TITLE_LENGTH, p.MAX_IDEA_LENGTH, p.MAX_KEYWORD_LENGTH, p.MAX_WHAT_IS_SENT_LENGTH, p.MAX_ANGLE_LENGTH, " +
-    "p.MAX_STYLE_NAME_LENGTH, p.SHOT_TEXT_LIMITS['lugar'], p.SHOT_TEXT_LIMITS['accion']]}))";
+    "p.MAX_STYLE_NAME_LENGTH, p.SHOT_TEXT_LIMITS['lugar'], p.SHOT_TEXT_LIMITS['accion'], p.MAX_DELIVERY_NOTE_LENGTH]}))";
   return JSON.parse(
     execFileSync(KIT_PYTHON, ["-I", "-c", program], { cwd: KIT_DIR, encoding: "utf8", input: JSON.stringify(bodies) }),
   );
@@ -96,6 +107,7 @@ describe("how long the texts of a script may be, for tools/preproduction.py and 
       MAX_STYLE_NAME_LENGTH,
       SHOT_TEXT_LIMITS.lugar,
       SHOT_TEXT_LIMITS.accion,
+      MAX_DELIVERY_NOTE_LENGTH,
     ]);
   });
 

@@ -686,3 +686,66 @@ describe("a script made from an idea («Crear guion» on Ideas)", () => {
     expect((await linked.request("GET", "/api/preproduction/scripts/20261130-130000")).status).toBe(404);
   });
 });
+
+describe("how to say each phrase", () => {
+  const NOTES_ID = "20261222-120000";
+  const withNotes = {
+    titulo: "Con notas",
+    ganchos: [{ dice: "Mirá esto.", sugerido: true, como_decirlo: "  Serio,   sin sonreír " }],
+    partes: [{ texto: "Una línea.", como_decirlo: "Bajá la voz <b>acá</b>" }, { texto: "Otra línea." }],
+    variantes: [{ dice: "Otra apertura.", como_decirlo: "Sorprendido" }],
+    cierre: "¿Y vos?",
+    cierre_como_decirlo: "Relajado, mirando a cámara",
+  };
+  type WithNotes = {
+    ganchos: { como_decirlo?: string }[];
+    partes: { como_decirlo?: string }[];
+    variantes: { como_decirlo?: string }[];
+    cierre_como_decirlo?: string;
+  };
+  const notesOf = (saved: WithNotes) => [
+    saved.ganchos[0]?.como_decirlo,
+    saved.partes.map((part) => part.como_decirlo),
+    saved.variantes[0]?.como_decirlo,
+    saved.cierre_como_decirlo,
+  ];
+  const expected = [
+    "Serio, sin sonreír",
+    ["Bajá la voz <em>acá</em>", undefined],
+    "Sorprendido",
+    "Relajado, mirando a cámara",
+  ];
+
+  it("keeps the note of each phrase, also after the page edits the text, and shows it when recording", async () => {
+    const [status, saved] = await reloop.json<WithNotes>("PUT", `/api/preproduction/scripts/${NOTES_ID}`, {
+      json: withNotes,
+    });
+    expect([status, notesOf(saved)]).toEqual([200, expected]);
+    const [, edited] = await reloop.json<WithNotes>("POST", `/api/preproduction/scripts/${NOTES_ID}`, {
+      json: { gancho: "Mirá esto ahora.", partes: ["Una línea corregida.", "Otra línea."], cierre: "¿A vos también?" },
+    });
+    expect(
+      notesOf(edited),
+      "ERROR: corregir el texto borró la nota de cómo decirlo. POR QUÉ: la página solo manda los textos. CÓMO: editScript no tiene que tocar como_decirlo.",
+    ).toEqual(expected);
+    const [, session] = await reloop.json<{ blocks: { id: string; delivery?: string }[] }>(
+      "GET",
+      `/api/recording/${NOTES_ID}`,
+    );
+    expect(session.blocks.map((block) => [block.id, block.delivery])).toEqual([
+      ["hook-1", "Serio, sin sonreír"],
+      ["hook-2", "Sorprendido"],
+      ["body-1", "Bajá la voz <em>acá</em>"],
+      ["body-2", undefined],
+      ["closing", "Relajado, mirando a cámara"],
+    ]);
+  });
+
+  it("refuses a note that is not a text and says where it is", async () => {
+    expect(
+      await reloop.json("PUT", "/api/preproduction/scripts/20261222-130000", {
+        json: { ...withNotes, partes: [{ texto: "Una línea.", como_decirlo: ["serio"] }] },
+      }),
+    ).toEqual([400, { error: "La línea 1: «como_decirlo» tiene que ser un texto" }]);
+  });
+});

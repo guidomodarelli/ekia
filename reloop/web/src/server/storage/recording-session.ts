@@ -13,6 +13,8 @@ export interface RecordingBlock {
   label: string;
   text: string;
   shots: Shot[];
+  /** How to say it (the script's `como_decirlo`), when it has a note. */
+  delivery?: string;
 }
 
 export interface RecordingSupport {
@@ -47,6 +49,8 @@ export interface RecordingSummary {
   updatedAt: string;
 }
 
+const deliveryOf = (note: string | undefined) => (note ? { delivery: note } : {});
+
 /**
  * Builds one recording sequence. Legacy alternatives are candidates for G1, never extra takes.
  * @param script - The active script with its selected hook and closing.
@@ -55,17 +59,30 @@ export interface RecordingSummary {
 export function recordingBlocks(script: Script): RecordingBlock[] {
   const chosen = script.ganchos[script.elegido] ?? script.ganchos[0]!;
   const openings = [chosen, ...(script.variantes ?? [])];
-  const blocks = openings.map((hook, index) => ({
+  const blocks: RecordingBlock[] = openings.map((hook, index) => ({
     id: `hook-${index + 1}`,
     label: `Apertura ${index + 1}`,
     text: hook.dice,
     shots: hook.tomas ?? [],
+    ...deliveryOf(hook.como_decirlo),
   }));
   script.partes.forEach((part, index) => {
-    blocks.push({ id: `body-${index + 1}`, label: `Cuerpo · ${index + 1}`, text: part.texto, shots: part.tomas ?? [] });
+    blocks.push({
+      id: `body-${index + 1}`,
+      label: `Cuerpo · ${index + 1}`,
+      text: part.texto,
+      shots: part.tomas ?? [],
+      ...deliveryOf(part.como_decirlo),
+    });
   });
   if (script.cierre)
-    blocks.push({ id: "closing", label: "Cierre", text: script.cierre, shots: script.cierre_tomas ?? [] });
+    blocks.push({
+      id: "closing",
+      label: "Cierre",
+      text: script.cierre,
+      shots: script.cierre_tomas ?? [],
+      ...deliveryOf(script.cierre_como_decirlo),
+    });
   return blocks;
 }
 

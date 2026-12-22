@@ -13,6 +13,7 @@ import { ROOM_HOST_ATTRIBUTE } from "../../../attentive-dock/install.ts";
 import { useApi } from "../../api/api-context.tsx";
 import { storiesKeys } from "../../api/queries/stories.ts";
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
+import { DeliveryNote, DeliveryToggle, useDeliveryNotes } from "../../components/delivery-notes.tsx";
 import { FREE_DURATION } from "../preproduction/preproduction-constants.ts";
 import { ScriptDurations } from "../preproduction/script-durations.tsx";
 import { isRecordingSearch, recordingHref } from "../recording/recording-links.ts";
@@ -35,13 +36,20 @@ import { Teleprompter, type TeleprompterText } from "./teleprompter.tsx";
 /** How long the «could not bring the latest version» notice stays. */
 const STALE_SCRIPT_TOAST_MS = 3500;
 
+/** What is said and how to say it, when it has a note. */
+interface Phrase {
+  text: string;
+  delivery: string | undefined;
+}
+
 /** The hooks to say: the chosen one first, then the extra versions. */
-const hooksOf = (script: Script): string[] =>
-  [script.ganchos?.[script.elegido ?? 0]?.dice, ...(script.variantes ?? []).map((variant) => variant.dice)].filter(
-    (text): text is string => !!text,
+const hooksOf = (script: Script): Phrase[] =>
+  [script.ganchos?.[script.elegido ?? 0], ...(script.variantes ?? [])].flatMap((hook) =>
+    hook?.dice ? [{ text: hook.dice, delivery: hook.como_decirlo }] : [],
   );
-const linesOf = (script: Script): string[] =>
-  (script.partes ?? []).map((part) => part.texto).filter((text): text is string => !!text);
+const linesOf = (script: Script): Phrase[] =>
+  (script.partes ?? []).flatMap((part) => (part.texto ? [{ text: part.texto, delivery: part.como_decirlo }] : []));
+const textOf = (phrase: Phrase): string => phrase.text;
 const closingOf = (script: Script): string => String(script.cierre || "").trim();
 
 /** A script's text as the server sent it (escaped, with only `<em>` and `<br>`). */
@@ -49,12 +57,23 @@ function RichText({ text, className }: { text: string; className?: string }) {
   return <p className={className} dangerouslySetInnerHTML={{ __html: scriptRichText(text) }} />;
 }
 
-/** A hook or the final question: an amber line on the left, its label and the text. */
-function Hook({ label, text }: { label: string; text: string }) {
+/** A hook or the final question: an amber line on the left, its label, the text and how to say it (when shown). */
+function Hook({
+  label,
+  text,
+  delivery,
+  deliveryShown,
+}: {
+  label: string;
+  text: string;
+  delivery: string | undefined;
+  deliveryShown: boolean;
+}) {
   return (
     <div className="mx-4 mb-4 border-l-3 border-warning py-0.5 pl-[13px]">
       <small className="mb-[3px] block text-[10.5px] font-medium text-warning-foreground">{label}</small>
       <RichText text={text} className="text-[16.5px] leading-[1.42] font-medium [overflow-wrap:anywhere]" />
+      <DeliveryNote note={delivery} shown={deliveryShown} />
     </div>
   );
 }
@@ -132,8 +151,8 @@ function ScriptDetail({ id }: { id: string }) {
     }
     setReading({
       title: latest.titulo ?? "",
-      hooks: hooksOf(latest),
-      lines: [...linesOf(latest), closingOf(latest)].filter(Boolean),
+      hooks: hooksOf(latest).map(textOf),
+      lines: [...linesOf(latest).map(textOf), closingOf(latest)].filter(Boolean),
       wordsPerSecond: rate,
     });
   }
@@ -214,7 +233,9 @@ function ScriptBody({ script, rate }: { script: Script; rate: number }) {
   const lines = linesOf(script);
   const closing = closingOf(script);
   const requestedSeconds = script.segundos ?? FREE_DURATION;
-  const versions = measureVersions(hooks, [...lines, closing], rate, requestedSeconds);
+  const [deliveryShown, setDeliveryShown] = useDeliveryNotes();
+  const hasDeliveryNotes = !!script.cierre_como_decirlo || [...hooks, ...lines].some((phrase) => phrase.delivery);
+  const versions = measureVersions(hooks.map(textOf), [...lines.map(textOf), closing], rate, requestedSeconds);
   const status = script.estado === "grabado" ? "Grabado" : "Por grabar";
   const decisions = [intentLabel(script.intencion), shapeLabel(script.forma), requestLabel(script.pedido?.tipo)]
     .filter(Boolean)
@@ -235,25 +256,38 @@ function ScriptBody({ script, rate }: { script: Script; rate: number }) {
       </div>
       {decisions ? <p className="px-[22px] pb-3 text-[13px] leading-snug text-muted-foreground">{decisions}</p> : null}
       <ScriptExtras key={script.id} script={script}>
+        {hasDeliveryNotes ? (
+          <div className="flex justify-end px-4 pb-1">
+            <DeliveryToggle shown={deliveryShown} onChange={setDeliveryShown} />
+          </div>
+        ) : null}
         {hooks.map((hook, index) => (
           <Hook
             key={`hook-${index}`}
             label={hooks.length > 1 ? `Gancho ${index + 1} de ${hooks.length} · Trial Reel` : "Gancho"}
-            text={hook}
+            text={hook.text}
+            delivery={hook.delivery}
+            deliveryShown={deliveryShown}
           />
         ))}
         {lines.length ? (
           <div className="mx-4 mb-4 border-y">
             {lines.map((line, index) => (
-              <RichText
-                key={`line-${index}`}
-                text={line}
-                className="py-[11px] text-base leading-[1.42] [overflow-wrap:anywhere] not-first:border-t"
-              />
+              <div key={`line-${index}`} className="py-[11px] not-first:border-t">
+                <RichText text={line.text} className="text-base leading-[1.42] [overflow-wrap:anywhere]" />
+                <DeliveryNote note={line.delivery} shown={deliveryShown} />
+              </div>
             ))}
           </div>
         ) : null}
-        {closing ? <Hook label={closingTexts(script.pedido?.tipo).name} text={closing} /> : null}
+        {closing ? (
+          <Hook
+            label={closingTexts(script.pedido?.tipo).name}
+            text={closing}
+            delivery={script.cierre_como_decirlo}
+            deliveryShown={deliveryShown}
+          />
+        ) : null}
       </ScriptExtras>
     </div>
   );

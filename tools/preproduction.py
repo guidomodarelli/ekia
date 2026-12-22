@@ -118,6 +118,9 @@ Cada toma (hasta 6 por línea; los campos que faltan los completa el visor, no s
   Tomas simples: lo que aparece en «accion» es algo que la persona ya tiene a mano (el celu, la compu, papel y
   lapicera, un par de hojas). Nada que haya que conseguir, comprar, armar o juntar en cantidad: si una idea pide un
   objeto así, contala con uno más simple, con un gesto o en la edición.
+Cómo decir cada frase (opcional, desde el 22/12/2026): en el mismo objeto de un gancho, una línea o el cierre va
+"como_decirlo": "tono, volumen y gesto de la cara, hasta 160 caracteres" («Bajá la voz y quedate serio hasta el final»).
+Ponelo solo donde cambia cómo se entiende la frase. Reloop lo guarda oculto: la persona lo muestra con «Cómo decirlo».
 Para grabar y recursos para compartir (opcional, desde el 08/12/2026): la página los muestra en un panel que se
 abre desde el guion, y la persona los corrige ahí. Lo que no mandás queda como estaba, y un guion de antes se abre igual.
   "para_grabar": {
@@ -231,8 +234,10 @@ MAX_KEYWORD_LENGTH = 30
 MAX_WHAT_IS_SENT_LENGTH = 200
 MAX_ANGLE_LENGTH = 40
 MAX_STYLE_NAME_LENGTH = 40
+MAX_DELIVERY_NOTE_LENGTH = 160   # how to say a phrase: one short note, read at a glance while recording
 SHOT_TEXT_LIMITS = {"lugar": 60, "accion": 200}
 SHOT_TEXT_NAMES = {"lugar": "el lugar", "accion": "la acción"}
+DIRECTION_FIELDS = ("tomas", "como_decirlo")   # how to record a phrase and how to say it, next to its text
 MAX_SHOTS = 6   # shots of one line (a hook usually has 2 to 4)
 # The 3 hooks of a script go to Trial Reels to learn which opening hooks more, so each one starts differently (30/11/2026).
 # Earlier scripts are not compared: an opening that worked may be used again. These words do not open a hook on their
@@ -372,19 +377,14 @@ def saved_pace():
 
 
 # ---------------------------------------------------------------- scripts
-def text_and_shots(item, text_field):
+def text_and_direction(item, text_field):
     """A line of the simple script: a plain text, or an object with its text (`texto` for the lines and the final
-    question, `dice` for the hooks) and its `tomas`. Returns (text, shots or None)."""
-    if isinstance(item, dict):
-        return str(item.get(text_field) or ""), item.get("tomas")
-    return ("" if item is None else str(item)), None
-
-
-def with_shots(entry, shots):
-    """`entry` with its `tomas` when it has any (an empty list is no shots; anything else goes on, for check_script)."""
-    if shots is not None and shots != []:
-        entry["tomas"] = shots
-    return entry
+    question, `dice` for the hooks) and its direction: how to record it (`tomas`) and how to say it (`como_decirlo`).
+    Returns (text, direction): only what it has (anything else goes on, for check_script)."""
+    if not isinstance(item, dict):
+        return ("" if item is None else str(item)), {}
+    return str(item.get(text_field) or ""), {field: item[field] for field in DIRECTION_FIELDS
+                                             if item.get(field) not in (None, [], "")}
 
 
 def simple_to_full(g):
@@ -393,21 +393,21 @@ def simple_to_full(g):
     g = dict(g)
     if isinstance(g.get("gancho"), (str, dict)) and isinstance(g.get("lineas"), list):
         opening = g.pop("gancho")
-        hook, hook_shots = text_and_shots(opening, "dice")
+        hook, direction = text_and_direction(opening, "dice")
         card = str(opening.get("placa") or "") if isinstance(opening, dict) else ""
-        g["ganchos"] = [with_shots({"placa": card, "dice": hook, "porque": "", "sugerido": True}, hook_shots)]
+        g["ganchos"] = [{"placa": card, "dice": hook, "porque": "", "sugerido": True, **direction}]
         g["partes"] = []
         for line in g.pop("lineas"):
-            text, shots = text_and_shots(line, "texto")
+            text, direction = text_and_direction(line, "texto")
             if text.strip():
-                g["partes"].append(with_shots({"texto": text, "formato": "cara", "pantalla": "", "dato": False}, shots))
+                g["partes"].append({"texto": text, "formato": "cara", "pantalla": "", "dato": False, **direction})
         g["variantes"] = []
         for extra in g.pop("ganchos_extra", None) or []:
-            text, shots = text_and_shots(extra, "dice")
+            text, direction = text_and_direction(extra, "dice")
             fields = extra if isinstance(extra, dict) else {}
             if text.strip():
-                g["variantes"].append(with_shots({"dice": text, "placa": str(fields.get("placa") or ""),
-                                                  "angulo": str(fields.get("angulo") or "")}, shots))
+                g["variantes"].append({"dice": text, "placa": str(fields.get("placa") or ""),
+                                       "angulo": str(fields.get("angulo") or ""), **direction})
         g["simple"] = True
     else:
         # Legacy elegido indexes the original array. If its slot was empty, defer to the suggested hook.
@@ -424,11 +424,10 @@ def simple_to_full(g):
                        if isinstance(part, dict) and str(part.get("texto") or "").strip()]
         g["variantes"] = [variant if isinstance(variant, dict) else {"dice": variant}
                           for variant in g.get("variantes") or []
-                          if isinstance(variant, (str, dict)) and text_and_shots(variant, "dice")[0].strip()]
-    closing, closing_shots = text_and_shots(g.get("cierre") or "", "texto")
+                          if isinstance(variant, (str, dict)) and text_and_direction(variant, "dice")[0].strip()]
+    closing, direction = text_and_direction(g.get("cierre") or "", "texto")
     g["cierre"] = closing.strip()
-    if closing_shots is not None and closing_shots != []:
-        g["cierre_tomas"] = closing_shots
+    g.update({f"cierre_{field}": value for field, value in direction.items()})
     g["cierres_extra"] = [str(ending).strip() for ending in g.get("cierres_extra") or []
                           if ending is not None and str(ending).strip()]
     return g
@@ -501,16 +500,23 @@ def shot_errors(shots, where):
     return errors
 
 
-def script_shot_errors(hooks, variants, parts, closing_shots):
-    """The shot errors of the whole script, each one saying where it is."""
-    errors = []
-    for i, hook in enumerate(hooks, 1):
-        errors += shot_errors(hook.get("tomas"), "el gancho" if len(hooks) == 1 else f"el gancho {i}")
-    for k, variant in enumerate(variants, 2):
-        errors += shot_errors(variant.get("tomas"), f"el gancho extra {k}")
-    for i, part in enumerate(parts, 1):
-        errors += shot_errors(part.get("tomas"), f"la línea {i}")
-    return errors + shot_errors(closing_shots, "el cierre")
+def delivery_errors(note, where):
+    """What is wrong with how to say one phrase (`where`: «la línea 3», «el gancho»…), as a list."""
+    if note is None:
+        return []
+    if not isinstance(note, str):
+        return [f"{where}: «como_decirlo» tiene que ser un texto"]
+    return length_errors(visible_text(note), MAX_DELIVERY_NOTE_LENGTH, f"{where[0].upper()}{where[1:]}: cómo decirlo")
+
+
+def direction_errors(hooks, variants, parts, closing):
+    """What is wrong with how to record and how to say each phrase of the script, each error saying where it is."""
+    phrases = [("el gancho" if len(hooks) == 1 else f"el gancho {number}", hook) for number, hook in enumerate(hooks, 1)]
+    phrases += [(f"el gancho extra {number}", variant) for number, variant in enumerate(variants, 2)]
+    phrases += [(f"la línea {number}", part) for number, part in enumerate(parts, 1)]
+    phrases.append(("el cierre", closing))
+    return [error for where, phrase in phrases
+            for error in (*shot_errors(phrase.get("tomas"), where), *delivery_errors(phrase.get("como_decirlo"), where))]
 
 
 def shot_value_text(value):
@@ -831,7 +837,7 @@ def local_script_checks(g):
     if not parts:
         errors.append("faltan las partes del guion")
     variants = [x for x in g.get("variantes") or [] if isinstance(x, dict)]
-    errors.extend(script_shot_errors(hooks, variants, parts, g.get("cierre_tomas")))
+    errors.extend(direction_errors(hooks, variants, parts, {field: g.get(f"cierre_{field}") for field in DIRECTION_FIELDS}))
     errors.extend(script_text_errors(g))
     errors.extend(recording_plan_errors(g))
     errors.extend(resources_errors(g))
@@ -1157,25 +1163,27 @@ def show(gid):
           f"estilo {g['estilo'].get('nombre')}, forma {SHAPES.get(g.get('forma'), g.get('forma') or 'sin formato')})")
     print(f"Intención, formato y pedido: {intent_summary(g)}")
     print(f"Idea: {g.get('idea') or '(sin idea guardada)'}\n")
-    def print_shots(shots):
+    def print_direction(shots, note):
         for shot in shots or []:
             print(f"      🎥 {shot_line(shot)}")
+        if note:
+            print(f"      🎭 {strip_tags(note)}")
 
     for i, x in enumerate(g["ganchos"]):
         print(f"{'→' if i == g.get('elegido', 0) else ' '} Gancho {i + 1}: {strip_tags(x['dice'])}  [placa: {strip_tags(x['placa'])}]")
-        print_shots(x.get("tomas"))
+        print_direction(x.get("tomas"), x.get("como_decirlo"))
     for k, v in enumerate(g.get("variantes") or [], 2):
         print(f"  Gancho extra {k}: {strip_tags(v['dice'])}  [placa: {strip_tags(v.get('placa'))}]")
-        print_shots(v.get("tomas"))
+        print_direction(v.get("tomas"), v.get("como_decirlo"))
     print()
     for i, p in enumerate(g["partes"], 1):
         print(f"{i:2d}. [{p['formato']}] {strip_tags(p['texto'])}  ({strip_tags(p.get('pantalla'))})")
-        print_shots(p.get("tomas"))
+        print_direction(p.get("tomas"), p.get("como_decirlo"))
     closing_label = closing_name(request_of(g).get("tipo")).capitalize()
     print(f"\n{closing_label}: {strip_tags(g.get('cierre')) or ('(sin cierre)' if request_of(g).get('tipo') == 'ninguno' else '(falta)')}")
     if request_of(g).get("palabra") or request_of(g).get("que"):
         print(f"  Comentan «{request_of(g).get('palabra') or '–'}» y reciben: {request_of(g).get('que') or '–'}")
-    print_shots(g.get("cierre_tomas"))
+    print_direction(g.get("cierre_tomas"), g.get("cierre_como_decirlo"))
     for k, alternative in enumerate(g.get("cierres_extra") or [], 2):
         print(f"  Opción {k}: {strip_tags(alternative)}")
     print_recording(g)

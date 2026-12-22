@@ -30,6 +30,7 @@ import { useApi } from "../../api/api-context.tsx";
 import type { Script, ScriptEdit, ScriptStatus, ScriptVariant } from "../../api/queries/scripts.ts";
 import { storiesOfScriptQuery } from "../../api/queries/stories.ts";
 import { reasonForPerson } from "../../components/api-error-notice.tsx";
+import { DeliveryNote, DeliveryToggle, useDeliveryNotes } from "../../components/delivery-notes.tsx";
 import { useProjectDialogs } from "../../components/project-dialogs.tsx";
 import { copyText } from "../../lib/share.ts";
 import { useLeaveGuard } from "../../lib/use-leave-guard.ts";
@@ -236,8 +237,13 @@ export function ScriptEditor({
   const recordingPlan = useRecordingPlan(planOf(script), save);
   const shareResources = useShareResources(script.id, resourcesOf(script), save);
 
-  const hookHtml = script.ganchos[script.elegido ?? 0]?.dice ?? "";
-  const hookShots = script.ganchos[script.elegido ?? 0]?.tomas ?? [];
+  const [deliveryShown, setDeliveryShown] = useDeliveryNotes();
+  const chosenHook = script.ganchos[script.elegido ?? 0];
+  const hasDeliveryNotes =
+    !!script.cierre_como_decirlo ||
+    [chosenHook, ...script.partes, ...variants.map((row) => row.saved)].some((phrase) => phrase?.como_decirlo);
+  const hookHtml = chosenHook?.dice ?? "";
+  const hookShots = chosenHook?.tomas ?? [];
   const closingShots = script.cierre_tomas ?? [];
   const partHtml = script.partes.map((part) => part.texto ?? "");
   const [lineTexts, setLineTexts] = useState(() => ({ hook: hookHtml, parts: partHtml, closing: closings.chosen }));
@@ -369,12 +375,13 @@ export function ScriptEditor({
     return save(
       {
         ...together,
-        // what Claude saved with each one goes back as it was: its card, its angle and how to record it
+        // what Claude saved with each one goes back as it was: its card, its angle, how to record it and how to say it
         variantes: filled.map((variant) => ({
           dice: variant.dice ?? "",
           ...(variant.placa ? { placa: variant.placa } : {}),
           ...(variant.angulo ? { angulo: variant.angulo } : {}),
           ...(variant.tomas?.length ? { tomas: variant.tomas } : {}),
+          ...(variant.como_decirlo ? { como_decirlo: variant.como_decirlo } : {}),
         })),
       },
       (saved) => {
@@ -730,6 +737,11 @@ export function ScriptEditor({
           ),
         }}
       >
+        {hasDeliveryNotes ? (
+          <div className="mt-3 -mb-3 flex justify-end">
+            <DeliveryToggle shown={deliveryShown} onChange={setDeliveryShown} />
+          </div>
+        ) : null}
         <ol className="m-0 mt-4 grid list-none gap-3.5 p-0" aria-label="Tu guion">
           <li className={LINE_GRID}>
             <LineTime start={startOf(0)} labeled />
@@ -755,6 +767,7 @@ export function ScriptEditor({
                   onLeave={() => void saveTexts()}
                 />
               </PhraseWithCamera>
+              <DeliveryNote note={chosenHook?.como_decirlo} shown={deliveryShown} />
             </div>
           </li>
           <li className={cn("-mt-2", UNDER_FIRST_COLUMN)}>
@@ -792,6 +805,7 @@ export function ScriptEditor({
                             onLeave={() => void saveVariants()}
                           />
                         </PhraseWithCamera>
+                        <DeliveryNote note={row.saved.como_decirlo} shown={deliveryShown} />
                       </div>
                       <IconButton
                         label={`Quitar el gancho ${number}`}
@@ -828,21 +842,24 @@ export function ScriptEditor({
           {partHtml.map((html, index) => (
             <li key={index} className={LINE_GRID}>
               <LineTime start={startOf(index + 1)} />
-              <PhraseWithCamera
-                phraseName={`la línea ${index + 1}`}
-                shotCount={script.partes[index]?.tomas?.length ?? 0}
-                onOpenCamera={() => openCamera(`line-${index}`)}
-              >
-                <EditableLine
-                  label={`Línea ${index + 1}`}
-                  html={html}
-                  lineRef={(element) => {
-                    lines.current.parts[index] = element;
-                  }}
-                  onInput={onLineInput}
-                  onLeave={() => void saveTexts()}
-                />
-              </PhraseWithCamera>
+              <div className="min-w-0">
+                <PhraseWithCamera
+                  phraseName={`la línea ${index + 1}`}
+                  shotCount={script.partes[index]?.tomas?.length ?? 0}
+                  onOpenCamera={() => openCamera(`line-${index}`)}
+                >
+                  <EditableLine
+                    label={`Línea ${index + 1}`}
+                    html={html}
+                    lineRef={(element) => {
+                      lines.current.parts[index] = element;
+                    }}
+                    onInput={onLineInput}
+                    onLeave={() => void saveTexts()}
+                  />
+                </PhraseWithCamera>
+                <DeliveryNote note={script.partes[index]?.como_decirlo} shown={deliveryShown} />
+              </div>
             </li>
           ))}
           <li key={closings.key} className={LINE_GRID}>
@@ -866,6 +883,7 @@ export function ScriptEditor({
                   onLeave={() => void saveTexts()}
                 />
               </PhraseWithCamera>
+              <DeliveryNote note={script.cierre_como_decirlo} shown={deliveryShown} />
             </div>
           </li>
           {closings.others.length ? (

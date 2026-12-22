@@ -48,6 +48,8 @@ export const MAX_KEYWORD_LENGTH = 30;
 export const MAX_WHAT_IS_SENT_LENGTH = 200;
 export const MAX_HOOK_ANGLE_LENGTH = 40;
 export const MAX_STYLE_NAME_LENGTH = 40;
+/** How to say a phrase («como_decirlo»): one short note, read at a glance while recording. */
+export const MAX_DELIVERY_NOTE_LENGTH = 160;
 
 /** True for a script or style id (`AAAAMMDD-HHMMSS`, with an optional `-n`). */
 export const isScriptId = (id: string) => SCRIPT_ID.test(id);
@@ -59,6 +61,8 @@ export interface Hook {
   porque: string;
   sugerido: boolean;
   tomas?: Shot[];
+  /** How to say it (tone, volume, face), when Claude said so. */
+  como_decirlo?: string;
 }
 
 /** A line of the script (and how to record it, when Claude said so). */
@@ -68,6 +72,8 @@ export interface ScriptPart {
   pantalla: string;
   dato: boolean;
   tomas?: Shot[];
+  /** How to say it (tone, volume, face), when Claude said so. */
+  como_decirlo?: string;
 }
 
 /** An extra hook to record another version. */
@@ -76,6 +82,8 @@ export interface ScriptVariant {
   placa: string;
   angulo: string;
   tomas?: Shot[];
+  /** How to say it (tone, volume, face), when Claude said so. */
+  como_decirlo?: string;
 }
 
 /** What the viewer is asked at the end: the type, the keyword to comment and what is sent for it. */
@@ -100,6 +108,8 @@ export interface Script {
   cierres_extra: string[];
   /** How to record the final question (whichever of the options is chosen). */
   cierre_tomas?: Shot[];
+  /** How to say the closing (whichever of the options is chosen). */
+  cierre_como_decirlo?: string;
   variantes: ScriptVariant[];
   idea: string;
   /** The idea of the Ideas page it came from («Crear guion»), or "" (the field stays in Spanish, as every Guiones one). */
@@ -334,20 +344,41 @@ function cleanShots(sent: unknown, where: string): Shot[] {
   return sent.map((shot, index) => cleanShot(shot, `${where}, toma ${index + 1}`));
 }
 
-/** `entry` with its shots when it has any: a line without them is saved as before. */
-const withShots = <Entry extends object>(entry: Entry, shots: Shot[]): Entry & { tomas?: Shot[] } =>
-  shots.length ? { ...entry, tomas: shots } : entry;
+/**
+ * How to say one phrase, checked.
+ *
+ * @param sent the note that came (missing, `null` or "": none).
+ * @param where the phrase, for the errors («la línea 2», «el gancho», «el cierre»).
+ * @throws an Error when it is not a text or is too long (the route answers 400 with it).
+ */
+function cleanDeliveryNote(sent: unknown, where: string): string {
+  if (sent === undefined || sent === null) return "";
+  if (typeof sent !== "string") throw new Error(`${capitalized(where)}: «como_decirlo» tiene que ser un texto`);
+  return readableWithin(sent, MAX_DELIVERY_NOTE_LENGTH, `${capitalized(where)}: cómo decirlo`);
+}
+
+/** `entry` with how to record it (its shots) and how to say it, when it has them: a line without them is saved as before. */
+function withDirection<Entry extends object>(
+  entry: Entry,
+  sent: Record<string, unknown>,
+  where: string,
+): Entry & { tomas?: Shot[]; como_decirlo?: string } {
+  const shots = cleanShots(sent.tomas, where);
+  const note = cleanDeliveryNote(sent.como_decirlo, where);
+  return { ...entry, ...(shots.length ? { tomas: shots } : {}), ...(note ? { como_decirlo: note } : {}) };
+}
 
 function cleanVariant(variant: unknown, index: number): ScriptVariant | null {
   const value = typeof variant === "string" ? { dice: variant } : variant;
   if (!isPlainObject(value) || !preClean(value.dice)) return null;
-  return withShots(
+  return withDirection(
     {
       dice: preClean(value.dice),
       placa: preClean(value.placa, true),
       angulo: readableWithin(value.angulo, MAX_HOOK_ANGLE_LENGTH, `El gancho extra ${index + 2}: el ángulo`),
     },
-    cleanShots(value.tomas, `el gancho extra ${index + 2}`),
+    value,
+    `el gancho extra ${index + 2}`,
   );
 }
 
@@ -406,7 +437,7 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
     MAX_HOOK_NUMBER,
   );
   const hooks: Hook[] = sentHooks.map((hook, index) =>
-    withShots(
+    withDirection(
       {
         placa:
           preClean(hook.placa, true) ||
@@ -417,24 +448,27 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
         porque: preClean(hook.porque),
         sugerido: !!hook.sugerido,
       },
-      cleanShots(hook.tomas, sentHooks.length === 1 ? "el gancho" : `el gancho ${index + 1}`),
+      hook,
+      sentHooks.length === 1 ? "el gancho" : `el gancho ${index + 1}`,
     ),
   );
   const parts: ScriptPart[] = objects(sent.partes)
     .filter((part) => preClean(part.texto))
     .map((part, index) =>
-      withShots(
+      withDirection(
         {
           texto: preClean(part.texto),
           formato: PART_FORMATS.includes(String(part.formato)) ? String(part.formato) : "cara",
           pantalla: preClean(part.pantalla),
           dato: !!part.dato,
         },
-        cleanShots(part.tomas, `la línea ${index + 1}`),
+        part,
+        `la línea ${index + 1}`,
       ),
     );
   if (!hooks.length || !parts.length) throw new Error("Al guion le faltan los ganchos o las partes");
   const closingShots = cleanShots(sent.cierre_tomas, "el cierre");
+  const closingNote = cleanDeliveryNote(sent.cierre_como_decirlo, "el cierre");
   const suggestedIndex = Math.max(
     0,
     hooks.findIndex((hook) => hook.sugerido),
@@ -456,6 +490,7 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
     cierre: preClean(sent.cierre), // the final question for the comments (28/11/2026)
     cierres_extra: extraClosings(sent.cierres_extra),
     ...(closingShots.length ? { cierre_tomas: closingShots } : {}),
+    ...(closingNote ? { cierre_como_decirlo: closingNote } : {}),
     variantes: extraHooks(sent.variantes),
     idea: withinLimit(String(sent.idea ?? ""), MAX_IDEA_LENGTH, "La idea"),
     // saved again without it (another round of Claude with --id), it keeps the idea it came from
