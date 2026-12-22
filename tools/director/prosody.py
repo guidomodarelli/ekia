@@ -17,6 +17,7 @@ MAX_PITCH_HZ = 420
 MIN_PERIODICITY = 0.5
 SILENCE_DBFS = -75
 LEVEL_RISE_DB = 3
+LEVEL_TOLERANCE_DB = 1     # About the smallest change in loudness that people hear. FFmpeg versions differ by hundredths.
 PITCH_RATIO = 1.22
 NEIGHBORS = 4
 
@@ -52,7 +53,7 @@ def _emphasis(levels, pitches):
         baseline = median(item for item in levels[span] if item is not None)
         pitch = pitches[index]
         high = pitch and pitch >= PITCH_RATIO * median(item for item in pitches[span] if item is not None)
-        if level >= baseline + LEVEL_RISE_DB or (level >= baseline and high):
+        if level >= baseline + LEVEL_RISE_DB or (level >= baseline - LEVEL_TOLERANCE_DB and high):
             emphasized.append(index)
     return emphasized
 
