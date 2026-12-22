@@ -132,6 +132,24 @@ async function writeTopic(text: string) {
   return topic as HTMLTextAreaElement;
 }
 
+/** A request for a series that Claude finished. */
+const finished = (id: string, message: string) => ({
+  id,
+  projectId: "project:" + id,
+  request: "Armame una serie",
+  kind: "series" as const,
+  mode: "auto" as const,
+  resources: [],
+  state: "completed" as const,
+  revision: 3,
+  message,
+  outputs: [],
+});
+/** Long enough for a page that never settles to show it. */
+const SETTLE_MS = 400;
+/** The first read and one after each request that finished. */
+const MAX_READS = 3;
+
 describe("the series page", () => {
   let reloop: FakeReloop;
   const store = new Map<string, Series>();
@@ -1541,6 +1559,25 @@ describe("the series page", () => {
         taken[1],
         "ERROR: el reintento salió como otro pedido. POR QUÉ: si el primero llegó, Claude hace dos series. CÓMO: conservá el projectId en use-claude-request.tsx hasta que Reloop lo tome.",
       ).toEqual(taken[0]);
+    });
+
+    it("two requests that finish together are told once each, though the list still shows them in course", async () => {
+      jobs.sent.push(finished("ab12ab12ab12ab12ab12ab12", "Quedó la primera"));
+      jobs.sent.push(finished("cd34cd34cd34cd34cd34cd34", "Quedó la segunda"));
+      const list = reloop.routes["GET /api/production/jobs"] as () => { status: number; body: { jobs: object[] } };
+      reloop.routes["GET /api/production/jobs"] = () => ({
+        status: 200,
+        body: { jobs: list().body.jobs.map((job) => ({ ...job, state: "running" })) },
+      });
+      mountAt("/series", reloop.baseUrl);
+      expect(await screen.findByText("Quedó la primera", { selector: "[data-sonner-toast] *" })).toBeTruthy();
+      await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+      const reads = reloop.requests.filter(({ method, path }) => method === "GET" && path === "/api/series").length;
+      expect(
+        reads,
+        "ERROR: la página relee las series sin parar. POR QUÉ: dos pedidos terminados se turnan como si siguieran en curso. CÓMO: recordá todos los que ya cerraron en use-claude-request.tsx.",
+      ).toBeLessThanOrEqual(MAX_READS);
+      expect(screen.getAllByText("Quedó la primera", { selector: "[data-sonner-toast] *" })).toHaveLength(1);
     });
 
     it("says it when the requests in course could not be read, and tries again", async () => {

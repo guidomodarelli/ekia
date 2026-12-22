@@ -45,17 +45,18 @@ export function useClaudeRequest({
   const sendJob = useSendJob();
   const jobs = useQuery(jobsQuery(api));
   const [followed, setFollowed] = useState("");
-  const [closed, setClosed] = useState("");
+  /** The ones that ended: the list may still show them in course until its next read. */
+  const [closed, setClosed] = useState<readonly string[]>([]);
   // the newest first, as the server sends them
   const own = jobs.data?.filter((job) => job.kind === kind && (!resource || job.resources.includes(resource))) ?? [];
   const open =
-    own.find((job) => job.id !== closed && (inProgress(job.state) || job.state === "waiting")) ??
-    own.slice(0, 1).find((job) => job.id !== closed && job.state !== "cancelled" && canResume(job.state));
+    own.find((job) => !closed.includes(job.id) && (inProgress(job.state) || job.state === "waiting")) ??
+    own.slice(0, 1).find((job) => !closed.includes(job.id) && job.state !== "cancelled" && canResume(job.state));
   if (!followed && open) setFollowed(open.id);
   const job = useQuery(jobQuery(api, followed)).data;
 
   const onClosed = useEffectEvent((closedJob: Job) => {
-    setClosed(closedJob.id);
+    setClosed((ids) => [...ids, closedJob.id]);
     setFollowed("");
     if (closedJob.state !== "completed") return;
     notify.info(closedJob.message, DONE_NOTICE_MS);
