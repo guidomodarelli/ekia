@@ -571,6 +571,15 @@ describe("el botón en una página que se desplaza (el celu)", () => {
     },
   );
 
+  it("deja entera la acción principal de la pantalla aunque solo le toque una esquina", () => {
+    document.body.innerHTML = '<main><button id="herramienta" data-variant="default">Comentar en 00:12</button></main>';
+    const dock = mountOverControl(1557, { controlBox: ROW_BOX });
+    expect(
+      sizeThatFits(document, dock),
+      "ERROR: Claude atento tapa parte de la acción principal. POR QUÉ: en el reel de Lite tapaba el tiempo de «Comentar en…» en un celular. CÓMO: contá el botón principal entero en install.ts.",
+    ).toBe("hidden");
+  });
+
   it("no se esconde por una fila de una lista que pasa debajo al desplazar: solo le tapa una esquina", () => {
     const dock = mountOverControl(1557, { controlBox: ROW_BOX });
     const fits = sizeThatFits(document, dock);
