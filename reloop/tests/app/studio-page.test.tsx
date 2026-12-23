@@ -216,6 +216,9 @@ async function newVersionArrives(pieces: Map<string, Piece>, slides: string[]): 
 const commentBox = (number: number) =>
   screen.getByRole("textbox", { name: `Tu comentario sobre la placa ${number}` }) as HTMLTextAreaElement;
 
+/** How much a button stands out: `default` is the main action. */
+const look = (name: string) => screen.getByRole("button", { name }).getAttribute("data-variant");
+
 describe("the Studio", () => {
   let reloop: FakeReloop;
   /** The pieces Reloop keeps; each test starts from the carousel. */
@@ -483,7 +486,7 @@ describe("the Studio", () => {
     expect(screen.getByText("(solo marcas)")).toBeTruthy();
     expect(screen.getByText(/1 marca$/)).toBeTruthy();
     expect(screen.getByText(/lo arregló Claude/)).toBeTruthy(); // fixed in this version
-    expect(screen.getByText("3 comentarios para Claude.")).toBeTruthy();
+    expect(screen.getByText("3 comentarios sin pedir.")).toBeTruthy();
     expect(screen.getByText(/¿Cuál te pasa más\?/)).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Copiar el texto" }));
@@ -562,7 +565,7 @@ describe("the Studio", () => {
       name: "Guido",
     });
     expect(await screen.findByText("El título, más grande")).toBeTruthy();
-    expect(screen.getByText("4 comentarios para Claude.")).toBeTruthy();
+    expect(screen.getByText("4 comentarios sin pedir.")).toBeTruthy();
     expect((screen.getByRole("textbox", { name: "Tu comentario sobre la placa 1" }) as HTMLTextAreaElement).value).toBe(
       "",
     );
@@ -674,7 +677,7 @@ describe("the Studio", () => {
     pieces.get(CAROUSEL)!.comentarios = carousel().comentarios;
     cleanup();
     mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
-    await screen.findByText("3 comentarios para Claude.");
+    await screen.findByText("3 comentarios sin pedir.");
     await user.click(screen.getByRole("button", { name: "Hacer de nuevo" }));
 
     expect(await screen.findByText("En espera")).toBeTruthy();
@@ -744,15 +747,30 @@ describe("the Studio", () => {
     expect(screen.getByRole("button", { name: "Hacer de nuevo" })).toBeTruthy();
   });
 
+  it("offers first what the piece needs: to redo it with comments, to approve it without them", async () => {
+    const nextStepError =
+      "ERROR: El botón principal no es el próximo paso. POR QUÉ: aprobar con comentarios los deja sin hacer. CÓMO: revisá las variantes de «Hacer de nuevo» y «Aprobar» en piece-view.tsx.";
+    mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
+    await screen.findByText("3 comentarios sin pedir.");
+    expect([look("Hacer de nuevo"), look("Aprobar")], `${nextStepError}`).toEqual(["default", "outline"]);
+    cleanup();
+    pieces.get(CAROUSEL)!["comentarios"] = [];
+    mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
+    await screen.findByText(/aprobala si ya está/);
+    expect([look("Hacer de nuevo"), look("Aprobar")], `${nextStepError}`).toEqual(["outline", "default"]);
+  });
+
   it("«Aprobar» leaves it approved, ready to download", async () => {
     mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
     await screen.findByRole("heading", { level: 1, name: "Cinco errores al editar" });
 
     await user.click(screen.getByRole("button", { name: "Aprobar" }));
 
-    expect(await toastSaying("Aprobada. Ya la podés descargar.")).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Descargar todo" })).toBeTruthy();
-    expect(screen.getByText(/Aprobada\. Descargá las placas/)).toBeTruthy();
+    expect(
+      screen.getByText(/^Aprobada con 3 comentarios sin pedir\. Para que Claude haga los cambios, volvé a Revisar\./),
+      "ERROR: Se aprueba con cambios sin pedir y nadie lo dice. POR QUÉ: la persona cree que Claude los va a hacer. CÓMO: revisá el pie de la pieza aprobada en piece-view.tsx.",
+    ).toBeTruthy();
     expect(requestsTo(reloop, "PATCH", `/api/studio/piece/${CAROUSEL}`).map((request) => request.json)).toEqual([
       { estado: "aprobado" },
     ]);

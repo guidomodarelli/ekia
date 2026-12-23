@@ -2125,6 +2125,44 @@ class ReloopPhoneDoorTests(unittest.TestCase):
             self.assertIn(expected, learned.stdout, "ERROR: learnings no muestra lo que se anotó desde el celu. POR QUÉ: Claude lo lee "
                           "antes de proponer otras historias. CÓMO: learning_lines en tools/stories.py.")
 
+    def test_a_blank_story_screen_made_on_the_computer_reaches_the_phone_and_the_tool_still_refuses_it(self):
+        """A story starts with a blank screen and its text can be cleared later: Reloop keeps it like that, and the phone
+        reads the same through the door. `stories.py save` still refuses it: Claude proposes its screens written."""
+        _, headers, _ = self.through_door("POST", "/phone", {"code": self.gate.conf["code"]})
+        cookie = headers["set-cookie"].split(";", 1)[0]
+
+        def on_the_phone(story_id):
+            status, _, body = self.through_door("GET", f"/api/stories/{story_id}", cookie=cookie)
+            self.assertEqual(status, 200, body)
+            return json.loads(body)["frames"]
+
+        status, created = self.server.request("POST", "/api/stories", {"title": "Recién empezada", "frames": [{"visual": ""}]})
+        self.assertEqual(status, 200, "ERROR: Reloop no deja empezar una historia en blanco. POR QUÉ: el editor la crea así. "
+                         f"CÓMO: cleanFrames en reloop/web/src/server/storage/stories.ts. Respondió: {created}")
+        blank = on_the_phone(created["id"])
+        self.assertEqual([(frame["visual"], frame["text"]) for frame in blank], [("", "")])
+
+        written = [{**blank[0], "text": "Hoy arrancamos"}]
+        status, filled = self.server.request("PATCH", f"/api/stories/{created['id']}",
+                                             {"frames": written, "baseUpdatedAt": created["updatedAt"]})
+        self.assertEqual(status, 200, filled)
+        self.assertEqual(on_the_phone(created["id"])[0]["text"], "Hoy arrancamos")
+        status, cleared = self.server.request("PATCH", f"/api/stories/{created['id']}",
+                                              {"frames": blank, "baseUpdatedAt": filled["updatedAt"]})
+        self.assertEqual(status, 200, "ERROR: Reloop no deja borrar el texto de una pantalla. POR QUÉ: lo borrado volvería a "
+                         f"aparecer. CÓMO: cleanFrames en reloop/web/src/server/storage/stories.ts. Respondió: {cleared}")
+        self.assertEqual(on_the_phone(created["id"]), blank, "ERROR: el celu no ve la pantalla vacía que dejó la compu. "
+                         "CÓMO: reloop/web/src/server/routes/stories.ts.")
+
+        story_file = os.path.join(self.workspace, "vacia.json")
+        with open(story_file, "w", encoding="utf-8") as file:
+            json.dump({"title": "Propuesta vacía", "frames": [{"visual": ""}]}, file)
+        refused = run_stories(self, "save", story_file)
+        self.assertNotEqual(refused.returncode, 0, "ERROR: stories.py guardó una pantalla vacía. POR QUÉ: Claude propone las "
+                            "pantallas escritas. CÓMO: check_frame en tools/stories.py.")
+        _, listed = self.server.request("GET", "/api/stories")
+        self.assertNotIn("Propuesta vacía", [one["title"] for one in listed["stories"]])
+
     def test_a_session_cookie_with_another_token_goes_back_to_the_code(self):
         status, headers, _ = self.through_door("GET", "/lite", cookie=f"{self.phone.COOKIE_NAME}=otra-cosa")
         self.assertEqual((status, headers.get("location")), (302, "/phone"), "ERROR: la puerta del celu dejó pasar una cookie "

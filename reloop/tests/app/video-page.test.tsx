@@ -263,7 +263,7 @@ describe("comentar", () => {
     mountVideo(reloop);
     typeInto(await screen.findByPlaceholderText("Tu nombre"), "Ana");
     typeInto(screen.getByRole("textbox", { name: "Comentario" }), "Subí la música");
-    fireEvent.click(screen.getByRole("button", { name: /Comentar en 00:00:00:00/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Comentar en 0:00$/ }));
 
     const request = await waitForRequest(reloop, "POST", `/api/comment/${VID}`);
     expect(request.json).toMatchObject({ name: "Ana", text: "Subí la música", t: 0, out: null, draw: [], pin: null });

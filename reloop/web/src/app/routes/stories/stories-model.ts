@@ -73,12 +73,12 @@ export function moveFrame(frames: readonly Frame[], from: number, to: number): F
 }
 
 /**
- * A new screen: only what is seen (a screen needs something to exist), the rest is filled in afterwards.
+ * A new screen: only what is seen, or nothing yet; the rest is filled in afterwards.
  *
  * @param id the screen's id (12 hexadecimal digits: Reloop keeps it, so the screen keeps its place).
  * @param visual what is seen.
  */
-export const newFrame = (id: string, visual: string): Frame => ({
+export const newFrame = (id: string, visual = ""): Frame => ({
   id,
   visual: visual.trim(),
   text: "",
@@ -160,7 +160,6 @@ export const kindsOfGroup = (purpose: string): KindOption[] =>
 
 /** What a story made by hand starts with (a script's page and the Historias page both create them this way). */
 export const NEW_STORY_TITLE = "Historia nueva";
-export const NEW_STORY_FIRST_SCREEN = "Qué se ve en la primera pantalla";
 
 /**
  * Selects a box's text on focus while it still has the text a new story starts with, so what is typed replaces it.
@@ -257,10 +256,6 @@ export function stickerSummary(sticker: Sticker): string {
   const carried = [sticker.prompt.trim(), answers.length ? `(${answers.join(" / ")})` : ""].filter(Boolean).join(" ");
   return carried ? `${STICKER_TYPES[sticker.type]}: ${carried}` : STICKER_TYPES[sticker.type];
 }
-
-/** Whether a screen has nothing at all (Reloop refuses it): no text seen, no text written, no sticker and no file. */
-export const isFrameEmpty = (frame: Frame): boolean =>
-  !frame.visual.trim() && !frame.text.trim() && frame.sticker.type === "none" && !frame.media;
 
 /**
  * The sticker when its kind changes: what was written stays when the new kind uses it, a poll starts with two empty

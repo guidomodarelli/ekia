@@ -295,8 +295,6 @@ function cleanFrames(sent: unknown, context: FrameContext): Frame[] {
       context.uploaded,
       context.previous.get(id)?.media ?? null,
     );
-    if (!visual && !text && sticker.type === "none" && !media)
-      fail(400, `${where} está vacía: necesita qué se ve, un texto, un sticker o un archivo`);
     return { id, visual, text, sticker, media };
   });
 }

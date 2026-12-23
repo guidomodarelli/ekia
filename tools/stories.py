@@ -201,7 +201,8 @@ def check_media(media, where):
 
 
 def check_frame(position, frame, seen_ids):
-    """The errors of one screen (the same words as the server's)."""
+    """The errors of one screen (the same words as the server's). An empty one is an error only here: a person can leave
+    it to fill in later, Claude proposes it written."""
     where = f"La pantalla {position}"
     if not isinstance(frame, dict):
         return [f"{where} tiene que ser un objeto con «visual», «text» o «sticker» (y, si querés, «media»)"]

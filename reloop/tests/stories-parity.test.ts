@@ -39,6 +39,9 @@ const withFrames = (frames: unknown) => ({ title: "Una historia", frames });
 const withSticker = (sticker: unknown) => withFrames([frame(), frame({ sticker })]);
 const duplicate = { id: "aaaaaaaaaaaa", visual: "Uno" };
 
+/** A person can leave a screen to fill in later; Claude proposes its screens written. */
+const BLANK_SCREEN = { "pantalla vacía": withFrames([frame(), { visual: "  ", text: "" }]) };
+
 /** Bodies that must be refused, each one with its first problem. */
 const WRONG_BODIES: Record<string, unknown> = {
   "no es un objeto": ["una historia"],
@@ -59,7 +62,6 @@ const WRONG_BODIES: Record<string, unknown> = {
   "pantalla que no es un objeto": withFrames([frame(), "dos"]),
   "lo que se ve no es texto": withFrames([frame({ visual: 5 })]),
   "texto que no es texto": withFrames([frame({ text: ["x"] })]),
-  "pantalla vacía": withFrames([frame(), { visual: "  ", text: "" }]),
   "sticker que no es un objeto": withSticker("poll"),
   "sticker de otro tipo": withSticker({ type: "emoji" }),
   "sticker con tipo que no es texto": withSticker({ type: 5 }),
@@ -211,7 +213,7 @@ function serverSays(body: unknown): string | null {
 }
 
 describe("what tools/stories.py and the server accept of a story", () => {
-  const python = pythonSays({ ...WRONG_BODIES, ...GOOD_BODIES });
+  const python = pythonSays({ ...WRONG_BODIES, ...GOOD_BODIES, ...BLANK_SCREEN });
 
   it("share the lists of purposes, statuses and stickers, and the limits", () => {
     expect(
@@ -258,6 +260,17 @@ describe("what tools/stories.py and the server accept of a story", () => {
 
   it.each(Object.keys(GOOD_BODIES))("both take a body that is %s", (name) => {
     expect([name, python.errors[name], serverSays(GOOD_BODIES[name])]).toEqual([name, [], null]);
+  });
+
+  it("only stories.py refuses a blank screen", () => {
+    expect(
+      serverSays(BLANK_SCREEN["pantalla vacía"]),
+      "ERROR: el servidor rechaza una pantalla vacía. POR QUÉ: una historia hecha a mano empieza en blanco. CÓMO: cleanFrames en web/src/server/storage/stories.ts.",
+    ).toBeNull();
+    expect(
+      python.errors["pantalla vacía"],
+      "ERROR: stories.py acepta una pantalla vacía. POR QUÉ: Claude propone las pantallas escritas. CÓMO: check_frame en tools/stories.py.",
+    ).toEqual(["La pantalla 2 está vacía: necesita qué se ve, un texto, un sticker o un archivo"]);
   });
 
   it.each(Object.keys(WRONG_BODIES))("both refuse a body with %s, with the same words", (name) => {

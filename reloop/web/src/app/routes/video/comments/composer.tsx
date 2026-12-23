@@ -12,7 +12,7 @@ import { Toggle } from "../../../../ui/toggle.tsx";
 import { Tooltip } from "../../../../ui/tooltip.tsx";
 import { useDictation } from "../../../lib/use-dictation.ts";
 import type { DictationTarget } from "../../../lib/dictation.ts";
-import { timecode } from "../model/time.ts";
+import { clockTime, timecode } from "../model/time.ts";
 import { colorForName, type Verdict } from "../model/video-meta.ts";
 import { usePlayback, useReview, useReviewValue, useVideoMeta } from "../state/review-context.tsx";
 import { clearRange, markIn, markOut } from "./draft-actions.ts";
@@ -31,12 +31,11 @@ const HINTS = {
  * re-renders alone).
  *
  * @param props the comment's in.
- * @returns the timecode.
+ * @returns the moment as the player's clock says it, without the frames nobody reads there.
  */
 function CommentMoment({ tin }: { tin: number | null }) {
-  const { fps } = useVideoMeta();
   const currentTime = usePlayback((state) => state.currentTime);
-  return <span className="tabular-nums">{timecode(tin ?? currentTime, fps)}</span>;
+  return <span className="tabular-nums">{clockTime(tin ?? currentTime)}</span>;
 }
 
 /**

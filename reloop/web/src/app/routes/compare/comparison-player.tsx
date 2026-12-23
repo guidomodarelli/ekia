@@ -262,7 +262,7 @@ export function ComparisonPlayer({
           >
             {active === source ? <Check aria-hidden="true" /> : <Film aria-hidden="true" />}
             <b>{LETTERS[source]}</b>
-            <span className="truncate">{pair[source].title}</span>
+            <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{pair[source].title}</span>
           </Button>
         ))}
         <IconButton

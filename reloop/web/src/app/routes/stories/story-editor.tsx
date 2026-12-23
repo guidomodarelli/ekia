@@ -34,7 +34,6 @@ import { StoryFrameEditor, type FrameTextField } from "./story-frame-editor.tsx"
 import {
   NEW_STORY_TITLE,
   frameClipboardText,
-  isFrameEmpty,
   kindAfterGroupChange,
   kindsOfGroup,
   moveFrame,
@@ -145,20 +144,14 @@ export function StoryEditor({
   function typeFrame(id: string, field: FrameTextField, text: string): void {
     editor.type({ frames: editor.draft().frames.map((one) => (one.id === id ? { ...one, [field]: text } : one)) });
   }
-  /**
-   * A screen's text box was left: it saves when it changed, and a screen left with nothing at all goes back. A new screen
-   * that Reloop refused has nothing saved to compare with or to go back to.
-   */
+  /** A screen's text box was left: it saves when it changed. A new screen that Reloop refused has nothing to compare with. */
   function leaveFrameText(id: string, field: FrameTextField, text: string): void {
     const kept = editor.committed().frames.find((one) => one.id === id);
-    const current = editor.draft().frames.find((one) => one.id === id);
-    if (!current) return;
+    if (!editor.draft().frames.some((one) => one.id === id)) return;
     const clean = text.trim();
-    const leftEmpty = isFrameEmpty({ ...current, [field]: clean });
-    if (kept && (leftEmpty || clean === kept[field])) typeFrame(id, field, kept[field]);
-    else if (!leftEmpty) changeFrame(id, { [field]: clean });
+    if (kept && clean === kept[field]) typeFrame(id, field, clean);
+    else changeFrame(id, { [field]: clean });
     editor.leftField();
-    if (leftEmpty) notify.error("Una pantalla necesita algo: qué se ve, un texto, un sticker o un archivo.");
   }
   async function pickFile(frameId: string, file: File): Promise<void> {
     const refusal = refusalOfStoryFile(file);
@@ -185,12 +178,6 @@ export function StoryEditor({
     if (uploaded) changeFrame(frameId, { media: uploaded });
   }
   function removeFile(frameId: string): void {
-    const frame = editor.draft().frames.find((one) => one.id === frameId);
-    if (!frame) return;
-    if (isFrameEmpty({ ...frame, media: null })) {
-      notify.error("La pantalla quedaría vacía: escribí qué se ve, un texto o un sticker antes de sacar el archivo.");
-      return;
-    }
     changeFrame(frameId, { media: null });
   }
   function deleteFrame(id: string): void {

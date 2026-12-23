@@ -551,11 +551,15 @@ describe("the stories page", () => {
         "ERROR: Lo escrito se sumó al texto inicial. POR QUÉ: habría que borrarlo a mano. CÓMO: usá selectStarterText al tomar el foco.",
       ).toBe("Mi mañana");
       const seen = screen.getByLabelText<HTMLTextAreaElement>("Qué se ve en la pantalla 1");
+      expect(
+        seen.value,
+        "ERROR: La historia nueva trae una ayuda escrita como si fuera su contenido. POR QUÉ: se publica así sin que la persona lo note. CÓMO: createStory (stories-page.tsx) manda la primera pantalla vacía.",
+      ).toBe("");
       seen.focus();
       await user.keyboard("Foto del café");
       expect(
         seen.value,
-        "ERROR: Lo escrito se sumó al texto inicial de la pantalla. POR QUÉ: habría que borrarlo a mano. CÓMO: usá selectStarterText en story-frame-editor.tsx.",
+        "ERROR: Lo escrito en la primera pantalla no quedó. POR QUÉ: es lo que se ve al publicar. CÓMO: revisá story-frame-editor.tsx.",
       ).toBe("Foto del café");
     });
 
@@ -734,23 +738,18 @@ describe("the stories page", () => {
       await waitFor(() => expect(copied).toEqual(["Hoy arrancamos temprano"]));
     });
 
-    it("does not leave a screen with nothing at all: it says so, keeps what it had and sends nothing", async () => {
+    it("a screen can be left with nothing, to fill it in later", async () => {
       const user = await openIdea();
-      const row = frameRows(TITLE)[1]!;
-      // screen 2 has a sticker, so clearing its text is fine; screen 3 has a file; make a bare one
       await user.type(screen.getByLabelText("Qué se ve en la próxima pantalla"), "Pantalla pelada");
       await user.click(screen.getByRole("button", { name: "Sumar la pantalla" }));
       await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
-      const added = frameRows(TITLE)[3]!;
-      const box = within(added).getByLabelText("Qué se ve en la pantalla 4");
-      await user.clear(box);
+      await user.clear(within(frameRows(TITLE)[3]!).getByLabelText("Qué se ve en la pantalla 4"));
       await user.tab();
+      await waitFor(() => expect(patchesOf(reloop)).toHaveLength(2));
       expect(
-        (within(frameRows(TITLE)[3]!).getByLabelText("Qué se ve en la pantalla 4") as HTMLTextAreaElement).value,
-      ).toBe("Pantalla pelada");
-      expect(await screen.findByText(/Una pantalla necesita algo/)).toBeTruthy();
-      expect(patchesOf(reloop)).toHaveLength(1);
-      expect(row).toBeTruthy();
+        sentOf(patchesOf(reloop)[1]!).frames?.[3]?.visual,
+        "ERROR: Vuelve lo que la persona borró. POR QUÉ: pelea con quien escribe. CÓMO: leaveFrameText (story-editor.tsx) guarda lo que quedó.",
+      ).toBe("");
     });
 
     it("changes the status and the purpose at once", async () => {

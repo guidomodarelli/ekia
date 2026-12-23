@@ -805,7 +805,7 @@ export function ReelPage({ id }: { id: string }) {
               disabled={postComment.isPending || !meta.isSuccess}
               onClick={() => void sendComment()}
             >
-              Comentar en <span className="opacity-75">{timecode(commentPoint, fps)}</span>
+              Comentar en <span className="opacity-75">{minutesSeconds(commentPoint)}</span>
             </Button>
           </div>
         </div>

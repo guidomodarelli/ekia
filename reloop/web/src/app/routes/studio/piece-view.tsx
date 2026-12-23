@@ -344,7 +344,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
   }
   async function approve(): Promise<void> {
     if (hasUnsavedComment()) return;
-    if (await setStatus("aprobado")) notify.info("Aprobada. Ya la podés descargar.");
+    await setStatus("aprobado");
   }
   async function downloadAll(): Promise<void> {
     if (!piece) return;
@@ -568,8 +568,9 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
           ) : shown.estado === "aprobado" ? (
             <>
               <FooterText>
-                Aprobada. Descargá las placas y publicalas desde Instagram. También están en tu carpeta 3 Edited ›
-                Estudio.
+                {pendingCount
+                  ? `Aprobada con ${plural(pendingCount, "comentario")} sin pedir. Para que Claude haga los cambios, volvé a Revisar.`
+                  : "Aprobada. Descargá las placas y publicalas desde Instagram. También están en tu carpeta 3 Edited › Estudio."}
               </FooterText>
               <Button
                 variant="outline"
@@ -588,11 +589,11 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
             <>
               <FooterText>
                 {pendingCount
-                  ? `${plural(pendingCount, "comentario")} para Claude.`
+                  ? `${plural(pendingCount, "comentario")} sin pedir.`
                   : "Marcá y comentá lo que cambiarías, o aprobala si ya está."}
               </FooterText>
               <Button
-                variant="outline"
+                variant={pendingCount ? "default" : "outline"}
                 size="lg"
                 className={FOOTER_BUTTON}
                 disabled={statusChange.isPending || claude.sending}
@@ -601,7 +602,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
                 Hacer de nuevo
               </Button>
               <Button
-                variant="default"
+                variant={pendingCount ? "outline" : "default"}
                 size="lg"
                 className={FOOTER_BUTTON}
                 disabled={statusChange.isPending || claude.sending}
