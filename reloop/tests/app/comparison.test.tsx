@@ -1,5 +1,5 @@
 /** Desktop and Lite use their real route, dialog, query cache and API client against a local HTTP fixture. */
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -107,6 +107,33 @@ describe.each(["/v/", "/lite/v/"])("choosing an edit from %s", (route) => {
       ).toBe(route + first),
     );
   });
+});
+
+it.each(["/v/", "/lite/v/"])("opens the previous version right away from %s and can change it", async (route) => {
+  const older = "cc33333333";
+  const versions = [
+    { ...library[0], title: "Mate · v3" },
+    { ...library[1], title: "Mate · v2" },
+    { ...library[1], vid: older, title: "Mate · v1" },
+  ];
+  // it comes from the library, as the person does: the versions are already loaded
+  const router = await showReview("/biblioteca", { "GET /api/videos": { status: 200, body: versions } });
+  await screen.findAllByText("Mate · v3");
+  await act(() => router.navigate({ href: route + first }));
+  fireEvent.click(await screen.findByRole("button", { name: "Comparar ediciones" }));
+  await waitFor(() =>
+    expect(
+      router.state.location.href,
+      "ERROR: Hay que elegir la versión anterior a mano. POR QUÉ: el título ya dice cuál es. CÓMO: revisá versionToCompare en compare-button.tsx.",
+    ).toBe(`${route}${first}?compare=${second}`),
+  );
+  const panel = within(await dialog());
+  await panel.findByLabelText("Video B");
+  fireEvent.click(panel.getByRole("button", { name: "Elegir otra edición" }));
+  expect(
+    await panel.findByRole("button", { name: /Mate · v1/ }),
+    "ERROR: No se puede elegir otra versión. POR QUÉ: la anterior no siempre es la que se quiere comparar. CÓMO: conservá la biblioteca del comparador.",
+  ).toBeTruthy();
 });
 
 it("distinguishes an empty library from a failed search", async () => {

@@ -104,7 +104,7 @@ export function DecisionEditor({ pair, range, valid, lite, decision }: EditorPro
           ) : null}
         </h2>
         <p className="m-0 text-muted-foreground">
-          Elegí A o B por fila. Lo demás queda como en A o conserva tu última elección.
+          Lo que no elijas queda como en A o como en tu última elección.
         </p>
       </div>
       <fieldset ref={options} className="m-0 grid min-w-0 border-none p-0" disabled={decision.locked}>
