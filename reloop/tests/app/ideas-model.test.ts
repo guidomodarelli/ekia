@@ -7,6 +7,7 @@ import {
   chatWaitText,
   countInFilter,
   hasIdeasWaitingForClaude,
+  ideaAsScriptIdea,
   ideaRelations,
   ideaName,
   ideasInFilter,
@@ -37,6 +38,12 @@ const withMessages = (...authors: ("person" | "claude")[]): Idea => ({
 });
 
 describe("raw ideas", () => {
+  it("goes to a script with everything the person said", () => {
+    expect(ideaAsScriptIdea(rawIdea("Errores al grabar.\n\nMostrar uno real."))).toBe(
+      "Errores al grabar.\n\nMostrar uno real.",
+    );
+  });
+
   it("names an idea by its title, or by the start of what the person said while it is raw", () => {
     expect(ideaName(idea("a", "new"))).toBe("Idea a");
     expect(ideaName(rawIdea("  un reel\nde luz  "))).toBe("un reel de luz");

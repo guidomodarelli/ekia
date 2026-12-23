@@ -8,6 +8,9 @@ import {
   EDITS,
   LETTERS,
   PICTURE_DIMENSIONS,
+  describeChoices,
+  WHOLE_PICTURE,
+  wholePictureOf,
   type Comparison,
   type EditDimension,
   type EditSource,
@@ -64,7 +67,9 @@ export function DecisionEditor({ pair, range, valid, lite, decision }: EditorPro
   const options = useRef<HTMLFieldSetElement>(null);
   const hasChoice = Object.keys(choices).length > 0;
   const hasReason = !!reason.trim();
-  const picture = EDITS.find((source) => PICTURE_DIMENSIONS.every((dimension) => choices[dimension] === source));
+  /** The last decision (the server sends the newest first): it stays in view when the form empties. */
+  const saved = pair.history[0];
+  const picture = wholePictureOf(choices);
 
   function choose(dimensions: EditDimension[], source: EditSource) {
     const next = { ...choices };
@@ -108,11 +113,7 @@ export function DecisionEditor({ pair, range, valid, lite, decision }: EditorPro
       <fieldset ref={options} className="m-0 grid min-w-0 border-none p-0" disabled={decision.locked}>
         <legend className="sr-only">Elegí una edición por cada aspecto que quieras conservar</legend>
         <div className="border-b pb-1 font-medium">
-          <ChoiceRow
-            title="Imagen completa"
-            selected={picture}
-            choose={(source) => choose(PICTURE_DIMENSIONS, source)}
-          />
+          <ChoiceRow title={WHOLE_PICTURE} selected={picture} choose={(source) => choose(PICTURE_DIMENSIONS, source)} />
         </div>
         {DIMENSIONS.map((dimension) => (
           <div key={dimension} className={dimension === "mix" ? "mt-1 border-t pt-1 font-medium" : undefined}>
@@ -169,8 +170,8 @@ export function DecisionEditor({ pair, range, valid, lite, decision }: EditorPro
               </a>
             </Button>
           ) : null}
-          <p role="status" className="m-0 text-muted-foreground">
-            Revisión {pair.revision} guardada. Los videos originales se conservan.
+          <p role="status" className="m-0 text-muted-foreground [overflow-wrap:anywhere]">
+            {saved ? `Guardaste: ${describeChoices(saved.choices).join(" · ")}. ${saved.reason}` : null}
           </p>
         </>
       ) : (
