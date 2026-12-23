@@ -103,6 +103,12 @@ it("counts a video with results as published, unless the person says it is not",
   });
   expect(undone[0], `${publicationError}`).toBe(200);
   expect(await asset(key), `${publicationError}`).toMatchObject({ stage: "edit", publication: { published: false } });
+
+  await server.json("PUT", "/api/outcomes/" + vid, { json: { revision: 1, values: { views: 1500 } } });
+  expect(await asset(key), `${resultsError}`).toMatchObject({
+    stage: "published",
+    publication: { published: true, revision: 1 },
+  });
 });
 it("shows a video measured before the upgrade as published, although its summary was already saved", async () => {
   const vid = await addVideo(server);
