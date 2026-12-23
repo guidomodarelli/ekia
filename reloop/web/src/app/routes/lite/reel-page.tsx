@@ -758,7 +758,7 @@ export function ReelPage({ id }: { id: string }) {
           <div className="relative">
             <AutoGrowTextarea
               aria-label="Comentario"
-              placeholder="Escribí o tocá el micrófono y hablá"
+              placeholder="Tu comentario…"
               enterKeyHint="done"
               value={text}
               onChange={(event) => setText(event.currentTarget.value)}

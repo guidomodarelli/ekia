@@ -13,7 +13,7 @@ import { useApi } from "../../../api/api-context.tsx";
 import { skillsQuery, type SkillOption } from "../../../api/queries/video.ts";
 import { reasonForPerson } from "../../../components/api-error-notice.tsx";
 import { useAttentiveResponse, useAttentiveStore } from "../../../components/claude-attentive-dock.tsx";
-import { TurnOnAttentiveButton, useTurnOnAttentive } from "../../../components/turn-on-attentive.tsx";
+import { TurnOnAttentiveButton } from "../../../components/turn-on-attentive.tsx";
 import {
   VIDEO_ATTENTIVE_TEXTS,
   canAskAttentive,
@@ -222,7 +222,6 @@ export function ClaudePanel({ navigation }: { navigation: FolderNavigation }) {
   const videoState = describeVideoAttentive(attentive, review.vid);
   const busy = !!videoState?.ocupado;
   const canAsk = canAskAttentive(attentive);
-  const { isOff } = useTurnOnAttentive();
   const { total, pending } = commentCounts(meta);
   const skillOptions: readonly SkillOption[] = skills.data?.length ? skills.data : KIT_SKILLS;
   const newVersion = videoState?.nueva ? attentive?.videos?.[review.vid]?.newVersion : null;
@@ -288,7 +287,7 @@ export function ClaudePanel({ navigation }: { navigation: FolderNavigation }) {
       </label>
       {canAsk || busy ? (
         <Button
-          variant="default"
+          variant="secondary"
           size="lg"
           className={WIDE_BUTTON}
           disabled={busy || asking}
@@ -299,7 +298,7 @@ export function ClaudePanel({ navigation }: { navigation: FolderNavigation }) {
           </span>
         </Button>
       ) : (
-        <TurnOnAttentiveButton size="lg" className={WIDE_BUTTON} />
+        <TurnOnAttentiveButton variant="secondary" size="lg" className={WIDE_BUTTON} />
       )}
       {canAsk && !busy && pending > 0 ? (
         <p className="-mt-1 mb-0 text-xs leading-snug text-warning-foreground">
@@ -334,7 +333,7 @@ export function ClaudePanel({ navigation }: { navigation: FolderNavigation }) {
         ) : null}
       </div>
       <Button
-        variant={canAsk || busy || isOff ? "outline" : "default"}
+        variant="outline"
         size="lg"
         className={cn(WIDE_BUTTON, "flex-wrap py-1.5")}
         title="Claude aprende en esa skill: qué, dónde, cuándo, bien o mal y por qué."

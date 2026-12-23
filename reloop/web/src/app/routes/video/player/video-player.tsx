@@ -375,6 +375,7 @@ export function VideoPlayer() {
               onClick={() => review.playback.play()}
             >
               <Button
+                variant="secondary"
                 size="lg"
                 onClick={(event) => {
                   event.stopPropagation();

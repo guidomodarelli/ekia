@@ -31,7 +31,7 @@ import {
 const DICTATION_TOAST_MS = 6000;
 /** What the notice above the box says while the dictation listens, transcribes and after it. */
 const DICTATION_NOTICES = {
-  listening: "Contá tu idea. Cuando termines, tocá el cuadrado.",
+  listening: "Te escucho…",
   transcribing: "Pasando a texto…",
   review: "Revisá la idea y mandala.",
 } as const;
