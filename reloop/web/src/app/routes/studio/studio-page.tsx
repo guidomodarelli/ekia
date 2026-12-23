@@ -11,7 +11,7 @@ import { useRaisedNotices } from "../../../ui/toaster.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
 import { PieceView } from "./piece-view.tsx";
 import { StudioHome } from "./studio-home.tsx";
-import { HOME_HASH, parseStudioHash, pieceHash, type StudioMode, type StudioPieceRow } from "./studio-model.ts";
+import { HOME_HASH, parseStudioHash, pieceHash, type StudioMode } from "./studio-model.ts";
 import { readMode, writeMode } from "./studio-storage.ts";
 import { KindDot } from "./studio-ui.tsx";
 
@@ -99,10 +99,6 @@ export function StudioPage() {
   useEffect(() => {
     scrollTo(0, 0);
   }, [pieceId]);
-  const openPiece = (piece: StudioPieceRow): void => {
-    if (piece.tipo) setMode(piece.tipo);
-    goTo(pieceHash(piece.id));
-  };
 
   return (
     <SidebarLayout sidebar={{ active: "studio" }} header={<StudioHeader />}>
@@ -116,7 +112,7 @@ export function StudioPage() {
           aria-live="polite"
         >
           <StudioTabs mode={mode} onChoose={setMode} />
-          <StudioHome key={mode} mode={mode} onOpenPiece={openPiece} />
+          <StudioHome key={mode} mode={mode} onOpenPiece={(id) => goTo(pieceHash(id))} />
         </main>
       )}
     </SidebarLayout>

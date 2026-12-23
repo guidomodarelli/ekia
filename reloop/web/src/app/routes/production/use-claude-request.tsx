@@ -15,10 +15,13 @@ import { useSendJob } from "./use-send-job.ts";
 
 const DONE_NOTICE_MS = 6000;
 
+/** The requests of a page about no piece in particular. */
+const withoutMaterial = (resources: readonly string[]) => !resources.length;
+
 /** What a page needs to ask Claude. */
 export interface ClaudeRequest {
-  /** Sends what the person wrote; answers whether Reloop took it (when not, the page keeps the text). */
-  send: (request: string) => Promise<boolean>;
+  /** Sends what the person wrote and what it starts from (a video…); answers whether Reloop took it (when not, the page keeps the text). */
+  send: (request: string, material?: readonly string[]) => Promise<boolean>;
   sending: boolean;
   /** Where the request stands, why it could not be read, or `null` when there is none in course. */
   status: ReactNode;
@@ -28,18 +31,22 @@ export interface ClaudeRequest {
  * The request of one kind that a page sends and follows.
  *
  * @param options its kind, the piece it is about (only the requests about that piece count; without one, only those about
- *   no piece), how the page reads again what Claude saved (with each delivery and when the request stops, however it
- *   ended) and what else it does when Claude finishes. Another piece starts over with its own request.
+ *   no piece, or the ones `isOwn` takes), how the page reads again what Claude saved (with each delivery and when the
+ *   request stops, however it ended) and what else it does when Claude finishes or the person cancels. Another piece starts
+ *   over with its own request.
  * @returns how to send it and its state.
  */
 export function useClaudeRequest({
   kind,
   resource = "",
+  isOwn: isOwnMaterial = withoutMaterial,
   onSaved,
   onDone,
 }: {
   kind: JobKind;
   resource?: string;
+  /** Without a piece: whether a request with this material belongs to the page. */
+  isOwn?: (resources: readonly string[]) => boolean;
   onSaved: () => void;
   onDone?: (job: Job) => void;
 }): ClaudeRequest {
@@ -57,7 +64,7 @@ export function useClaudeRequest({
     setFollowed("");
   }
   const isOwn = (job: Pick<Job, "kind" | "resources">) =>
-    job.kind === kind && (resource ? job.resources.includes(resource) : !job.resources.length);
+    job.kind === kind && (resource ? job.resources.includes(resource) : isOwnMaterial(job.resources));
   // the newest first, as the server sends them
   const own = jobs.data?.filter(isOwn) ?? [];
   const open =
@@ -90,13 +97,13 @@ export function useClaudeRequest({
   const newProject = useRef("");
   const submission = useMutation({
     mutationKey: ["production", "send", kind],
-    mutationFn: (request: string) => {
+    mutationFn: ({ request, material }: { request: string; material: readonly string[] }) => {
       if (!newProject.current) newProject.current = "project:" + newId();
       return sendJob({
         projectId: resource || newProject.current,
         request,
         kind,
-        resources: resource ? [resource] : [],
+        resources: resource ? [resource, ...material] : [...material],
         mode: "auto",
       });
     },
@@ -110,9 +117,9 @@ export function useClaudeRequest({
       void cache.invalidateQueries({ queryKey: keys.jobs });
     },
   });
-  async function send(request: string): Promise<boolean> {
+  async function send(request: string, material: readonly string[] = []): Promise<boolean> {
     try {
-      await submission.mutateAsync(request);
+      await submission.mutateAsync({ request, material });
       return true;
     } catch (sendError) {
       notify.error(`No se pudo mandar el pedido: ${reasonForPerson(sendError)}`);
