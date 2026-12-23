@@ -463,9 +463,6 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
             {olderVersion === null ? (
               <section>
                 <h3 className={BLOCK_TITLE}>Placa {slideNumber}</h3>
-                <p className="text-[13px] text-muted-foreground">
-                  Marcá encima lo que cambiarías y escribilo acá. Claude lo lee cuando toques «Hacer de nuevo».
-                </p>
                 <div className="mt-3 flex flex-col gap-2">
                   <AutoGrowTextarea
                     ref={commentBoxRef}
