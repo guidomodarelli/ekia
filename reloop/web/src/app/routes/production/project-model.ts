@@ -2,6 +2,7 @@
 import type { Asset } from "../../../comun/production/catalog.ts";
 import type { JobSummary } from "../../../comun/production/jobs.ts";
 import type { Plan } from "../../../comun/production/workspace.ts";
+import { newestVersionTitle, versionFamily, versionSuffix } from "../../lib/video-versions.ts";
 import { searchable } from "./intent.ts";
 
 export type Focus = { projectId: string; rank: number; label: string; reason: string; asset?: Asset; job?: JobSummary };
@@ -15,21 +16,12 @@ export type Project = {
   updatedAt: string;
   next: Focus | undefined;
 };
-const versionSuffix = /\s*(?:[·_–-]\s*|\s+)v(\d+)([a-z]?)\s*$/i;
 export function familyOf(asset: Asset) {
-  if (asset.kind !== "video") return asset.key;
-  return JSON.stringify([asset.folder ?? "", asset.title.replace(versionSuffix, "").trim().toLowerCase()]);
+  return asset.kind === "video" ? versionFamily(asset) : asset.key;
 }
 export function newestVersion(first: Asset, second: Asset) {
-  const left = first.title.match(versionSuffix),
-    right = second.title.match(versionSuffix);
-  if (familyOf(first) === familyOf(second)) {
-    const number = Number(right?.[1] ?? 0) - Number(left?.[1] ?? 0);
-    if (number) return number;
-    const suffix = (right?.[2] ?? "").localeCompare(left?.[2] ?? "");
-    if (suffix) return suffix;
-  }
-  return second.updatedAt.localeCompare(first.updatedAt);
+  const version = familyOf(first) === familyOf(second) ? newestVersionTitle(first.title, second.title) : 0;
+  return version || second.updatedAt.localeCompare(first.updatedAt);
 }
 
 /** Approximate preparation plus two readings. A missing duration stays unknown. */

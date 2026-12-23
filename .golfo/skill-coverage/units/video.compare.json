@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "video.compare",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Video",
+    "page": "Video",
+    "section": null,
+    "subflow": "Comparar dos versiones y guardar la decisión"
+  },
+  "routes": [
+    "/v/$id"
+  ],
+  "entries": [
+    {
+      "path": "reloop/web/src/app/routes/compare/compare-button.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/app/routes/compare/compare-content.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/app/routes/compare/decision-editor.tsx",
+      "symbol": "*"
+    }
+  ],
+  "origin": "manual"
+}
