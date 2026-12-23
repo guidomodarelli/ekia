@@ -162,7 +162,7 @@ describe("durable jobs", () => {
     await server.json("PUT", waiting, { json: redo });
     await server.json("PATCH", pieceUrl, { json: busy });
     await command(1, "cancel", waiting);
-    expect(await state(), releaseError).toMatchObject({ estado: "revisar", trabajando: null });
+    expect(await state(), `${releaseError}`).toMatchObject({ estado: "revisar", trabajando: null });
 
     // Claude was on it: it may still say it is working until it stops
     const taken = jobs + "/be11223344556677";
@@ -170,17 +170,17 @@ describe("durable jobs", () => {
     await server.json("PATCH", pieceUrl, { json: busy });
     const [, { lease, job }] = await claim(taken, "codex");
     await command(job.revision, "cancel", taken);
-    expect(await state(), releaseError).toMatchObject({ estado: "revisar", trabajando: null });
+    expect(await state(), `${releaseError}`).toMatchObject({ estado: "revisar", trabajando: null });
     await server.json("PATCH", pieceUrl, { json: { trabajando: busy.trabajando } });
     await report(lease, "cancelled", "Frenado", [], taken);
-    expect(await state(), releaseError).toMatchObject({ estado: "revisar", trabajando: null });
+    expect(await state(), `${releaseError}`).toMatchObject({ estado: "revisar", trabajando: null });
 
     // approved in the meantime: canceling an old request does not undo it
     const late = jobs + "/bf11223344556677";
     await server.json("PUT", late, { json: redo });
     await server.json("PATCH", pieceUrl, { json: { estado: "aprobado" } });
     await command(1, "cancel", late);
-    expect((await state())["estado"], releaseError).toBe("aprobado");
+    expect((await state())["estado"], `${releaseError}`).toBe("aprobado");
   });
   it("lets the person leave a request that failed instead of taking it up again", async () => {
     const url = jobs + "/bc11223344556677";
