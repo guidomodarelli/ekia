@@ -52,7 +52,9 @@ def test_color_table_is_built_once_per_filter(monkeypatch):
     monkeypatch.setattr(raster.subprocess, "run", lambda *_, **__: pytest.fail(
         "ERROR: se volvió a calcular la tabla. POR QUÉ: cada proceso repetiría ese trabajo. "
         "CÓMO: revisá la caché de color_table en tools/raster.py."))
-    assert np.array_equal(first, raster.color_table(GRADE)[:1000])
+    assert np.array_equal(first, raster.color_table(GRADE)[:1000]), (
+        "ERROR: la tabla guardada no es la que se calculó. POR QUÉ: el reel saldría con otros colores al repetirlo. "
+        "CÓMO: revisá cómo se guarda color_table en tools/raster.py.")
 
 
 def test_vignette_matches_the_ffmpeg_filter(planar):

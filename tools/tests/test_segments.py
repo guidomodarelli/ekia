@@ -41,7 +41,9 @@ def levels(path, first, stop):
 
 def test_every_segment_reads_the_frames_of_the_sequential_pass(take):
     complete = levels(take, 0, 100)
-    assert complete == sorted(complete) and len(set(complete)) > 90
+    assert complete == sorted(complete) and len(set(complete)) > 90, (
+        "ERROR: la toma de prueba no se lee en orden. POR QUÉ: sin cuadros distintos, este test no detecta un salto. "
+        "CÓMO: revisá read_frames en tools/segments.py.")
     for first, stop in ((0, 7), (1, 9), (33, 50), (50, 75), (98, 100)):
         assert levels(take, first, stop) == complete[first:stop], (
             f"ERROR: el tramo {first}–{stop} lee otros cuadros. POR QUÉ: habría saltos en cada unión. "
@@ -49,8 +51,12 @@ def test_every_segment_reads_the_frames_of_the_sequential_pass(take):
 
 
 def test_rounding_at_the_end_repeats_the_last_frame_but_a_cut_file_fails(take):
-    assert levels(take, 95, 102)[-3:] == [levels(take, 99, 100)[0]] * 3
-    assert levels(take, 101, 102) == levels(take, 99, 100)
+    assert levels(take, 95, 102)[-3:] == [levels(take, 99, 100)[0]] * 3, (
+        "ERROR: el redondeo del final no repite el último cuadro. POR QUÉ: un reel fallaría por un cuadro de diferencia. "
+        "CÓMO: revisá MAX_REPEATED en tools/segments.py.")
+    assert levels(take, 101, 102) == levels(take, 99, 100), (
+        "ERROR: un tramo que empieza después del último cuadro no lo repite. POR QUÉ: fallaría según dónde caiga la división. "
+        "CÓMO: revisá la búsqueda de read_raw en tools/segments.py.")
     with pytest.raises(segments.SourceError, match="cortado"):
         levels(take, 95, 110)
 
@@ -72,7 +78,9 @@ def test_segments_join_into_one_steady_video(take, tmp_path):
     output = tmp_path / "reel.mp4"
     reports = render(take, output)
     painted = [item for report in reports for item in report]
-    assert [index for index, _ in painted] == list(range(100))
+    assert [index for index, _ in painted] == list(range(100)), (
+        "ERROR: faltan cuadros o vuelven desordenados. POR QUÉ: el informe de cada cuadro describiría a otro. "
+        "CÓMO: revisá el orden de los resultados en render, en tools/segments.py.")
     raw = subprocess.run([ff.ffmpeg(), "-v", "error", "-i", output, "-f", "rawvideo", "-pix_fmt", "gray", "-"],
                          check=True, capture_output=True).stdout
     shown = np.frombuffer(raw, np.uint8).reshape(-1, WIDTH * HEIGHT).mean(1)
@@ -84,9 +92,13 @@ def test_segments_join_into_one_steady_video(take, tmp_path):
     times = sorted(float(packet["pts_time"]) for packet in packets["packets"])
     assert np.allclose(times, np.arange(100) / 25, atol=.002), (
         "ERROR: los cuadros no van cada 40 ms. POR QUÉ: habría tirones en las uniones. CÓMO: revisá join en tools/segments.py.")
-    assert not [path for path in tmp_path.iterdir() if path != output]
+    assert not [path for path in tmp_path.iterdir() if path != output], (
+        "ERROR: quedaron archivos sueltos al lado del reel. POR QUÉ: ensucian la carpeta del proyecto. "
+        "CÓMO: revisá las carpetas temporarias de tools/segments.py.")
     streams = json.loads(subprocess.check_output([ff.ffprobe(), "-v", "error", "-show_streams", "-of", "json", output]))
-    assert [stream["codec_type"] for stream in streams["streams"]] == ["video", "audio"]
+    assert [stream["codec_type"] for stream in streams["streams"]] == ["video", "audio"], (
+        "ERROR: el archivo no tiene una pista de video y después una de audio. POR QUÉ: el reproductor o Instagram pueden rechazarlo. "
+        "CÓMO: revisá _join en tools/segments.py.")
 
 
 def drawn(log):
@@ -106,28 +118,39 @@ def test_only_what_changed_is_drawn_again(take, tmp_path, monkeypatch, workers):
     def with_text(text):
         return lambda first, stop: {"text": text if first == 30 else "", "picture": picture if first == 60 else None}
     first = render(take, tmp_path / "a.mp4", extra=with_text("hola"), **options)
-    assert drawn(log) == [0, 30, 60, 90]
-    assert render(take, tmp_path / "b.mp4", extra=with_text("hola"), **options) == first
+    assert drawn(log) == [0, 30, 60, 90], (
+        "ERROR: la primera vez no se dibujaron todos los tramos. POR QUÉ: el resto del test no probaría la caché. "
+        "CÓMO: revisá la clave de cada tramo (_shared_key y _pack) en tools/segments.py.")
+    assert render(take, tmp_path / "b.mp4", extra=with_text("hola"), **options) == first, (
+        "ERROR: el render repetido informa otra cosa. POR QUÉ: el control del reel usaría datos distintos a los de la imagen. "
+        "CÓMO: revisá el .report de cada tramo en tools/segments.py.")
     picture.write_bytes(b"one")   # the same picture, written again
     render(take, tmp_path / "b.mp4", extra=with_text("hola"), **options)
-    assert (tmp_path / "a.mp4").read_bytes() == (tmp_path / "b.mp4").read_bytes()
+    assert (tmp_path / "a.mp4").read_bytes() == (tmp_path / "b.mp4").read_bytes(), (
+        "ERROR: repetir el render da otro archivo. POR QUÉ: aprobar un borrador no garantizaría el final. "
+        "CÓMO: revisá la clave de cada tramo (_shared_key y _pack) en tools/segments.py.")
     assert drawn(log) == [], ("ERROR: el mismo render se dibujó de nuevo. POR QUÉ: cada reintento tarda como el primero. "
                               "CÓMO: revisá la clave de cada tramo en tools/segments.py.")
     render(take, tmp_path / "c.mp4", extra=with_text("chau"), **options)
-    assert drawn(log) == [30]
+    assert drawn(log) == [30], (
+        "ERROR: al cambiar un texto no se dibujó solo su tramo. POR QUÉ: cada corrección tardaría de más o mostraría el texto viejo. "
+        "CÓMO: revisá la clave de cada tramo (_shared_key y _pack) en tools/segments.py.")
     picture.write_bytes(b"other")
     render(take, tmp_path / "d.mp4", extra=with_text("chau"), **options)
     assert drawn(log) == [60], ("ERROR: cambió una imagen del plan y el tramo salió de la caché. POR QUÉ: el reel mostraría "
                                 "la imagen vieja. CÓMO: revisá _pack en tools/segments.py.")
     render(take, tmp_path / "e.mp4", extra=with_text("chau"), video_args=[*VIDEO_ARGUMENTS, "-g", "10"], **options)
-    assert drawn(log) == [0, 30, 60, 90]
-
+    assert drawn(log) == [0, 30, 60, 90], (
+        "ERROR: con otro codificador se reutilizaron tramos. POR QUÉ: se unirían partes codificadas de formas distintas. "
+        "CÓMO: revisá la clave de cada tramo (_shared_key y _pack) en tools/segments.py.")
 
 
 def test_a_dead_worker_fails_instead_of_waiting_forever(take, tmp_path):
     with pytest.raises(RuntimeError, match="proceso"):
         render(take, tmp_path / "reel.mp4", segment_painters.crash)
-    assert not list(tmp_path.iterdir())
+    assert not list(tmp_path.iterdir()), (
+        "ERROR: quedó un archivo a medias. POR QUÉ: se podría entregar un reel incompleto. "
+        "CÓMO: revisá dónde escribe render en tools/segments.py.")
 
 
 def test_an_encoder_failure_is_an_encoding_error(take, tmp_path):
@@ -139,4 +162,6 @@ def test_an_encoder_failure_is_an_encoding_error(take, tmp_path):
 def test_workers_follow_the_machine(monkeypatch, cores, expected):
     monkeypatch.delenv(segments.WORKERS_VARIABLE, raising=False)
     monkeypatch.setattr(segments.os, "cpu_count", lambda: cores)
-    assert segments.default_workers() == expected
+    assert segments.default_workers() == expected, (
+        "ERROR: cambió cuántos procesos se usan. POR QUÉ: de más compiten entre sí y de menos se desaprovecha la compu. "
+        "CÓMO: revisá default_workers en tools/segments.py.")

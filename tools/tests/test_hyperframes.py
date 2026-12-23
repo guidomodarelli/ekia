@@ -76,7 +76,9 @@ def test_cells_keep_their_own_pose_order_and_size_and_are_reused(tmp_path, monke
                 assert image.size == (cell.width, cell.height) and image.getbbox() == (number, 0, number + 10, 20), (
                     f"ERROR: la pose {number} salió corrida o de otra celda. POR QUÉ: una palabra mostraría otra imagen. "
                     "CÓMO: revisá render_cells en tools/hyperframes/__init__.py.")
-                assert image.getpixel((number + 5, 10)) == (0, 80, 200, 255)
+                assert image.getpixel((number + 5, 10)) == (0, 80, 200, 255), (
+                    "ERROR: la pose cambió de color. POR QUÉ: los textos y gráficos saldrían con otro tono. "
+                    "CÓMO: revisá render_cells en tools/hyperframes/__init__.py.")
 
     check(hyperframes.render_cells(cells, **options))
     assert len(calls) == 1 and calls[0]["frames"] < 10, (
