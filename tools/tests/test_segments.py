@@ -1,0 +1,142 @@
+"""Rendering in independent segments must give the same frames as one sequential pass."""
+import json
+from pathlib import Path
+import subprocess
+
+import numpy as np
+import pytest
+
+import ff
+import render_cache
+import segment_painters
+import segments
+import video_encoder
+
+WIDTH, HEIGHT = SIZE = 64, 96
+VIDEO_ARGUMENTS = video_encoder.CPU.arguments(0, 10, "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p")[1]
+
+
+def record(path, seconds, rate=30, options=()):
+    """A take whose brightness grows with time, with few keyframes, so a wrong seek shows up as another level."""
+    subprocess.run([
+        ff.ffmpeg(), "-v", "error", "-y", "-f", "lavfi", "-i",
+        f"color=black:s={WIDTH}x{HEIGHT}:r={rate}:d={seconds},format=yuv420p,geq=lum='16+N*{200 / (seconds * rate)}':cb=128:cr=128",
+        "-f", "lavfi", "-i", f"sine=440:d={seconds}", "-c:v", "libx264", "-qp", "0", "-g", "250", "-bf", "3",
+        "-c:a", "aac", *options, path], check=True)
+    return path
+
+
+@pytest.fixture(scope="module")
+def take(tmp_path_factory):
+    return record(tmp_path_factory.mktemp("take") / "take.mp4", 4)
+
+
+def source(path):
+    return segments.Source(str(path), "", SIZE, 25)
+
+
+def levels(path, first, stop):
+    return [int(frame[:WIDTH * HEIGHT].mean()) for frame in segments.read_frames(source(path), first, stop)]
+
+
+def test_every_segment_reads_the_frames_of_the_sequential_pass(take):
+    complete = levels(take, 0, 100)
+    assert complete == sorted(complete) and len(set(complete)) > 90
+    for first, stop in ((0, 7), (1, 9), (33, 50), (50, 75), (98, 100)):
+        assert levels(take, first, stop) == complete[first:stop], (
+            f"ERROR: el tramo {first}–{stop} lee otros cuadros. POR QUÉ: habría saltos en cada unión. "
+            "CÓMO: revisá la búsqueda de read_frames en tools/segments.py.")
+
+
+def test_rounding_at_the_end_repeats_the_last_frame_but_a_cut_file_fails(take):
+    assert levels(take, 95, 102)[-3:] == [levels(take, 99, 100)[0]] * 3
+    assert levels(take, 101, 102) == levels(take, 99, 100)
+    with pytest.raises(segments.SourceError, match="cortado"):
+        levels(take, 95, 110)
+
+
+@pytest.fixture(autouse=True)
+def own_cache(tmp_path_factory, monkeypatch):
+    monkeypatch.setenv(render_cache.VARIABLE, str(tmp_path_factory.mktemp("cache")))
+
+
+def render(take, output, paint=segment_painters.luma, frame_count=100, video_args=VIDEO_ARGUMENTS, workers=2, extra=None):
+    def job(first, stop):
+        return {"width": WIDTH, "height": HEIGHT, "luma": WIDTH * HEIGHT, **(extra(first, stop) if extra else {})}
+    return segments.render(job, paint, source(take), frame_count, audio_inputs=["-i", str(take)],
+                           audio_args=["-map", "1:a", "-c:a", "aac"], output=str(output), device_args=[],
+                           video_args=video_args, code=[Path(segment_painters.__file__).parent], workers=workers, segment_frames=30)
+
+
+def test_segments_join_into_one_steady_video(take, tmp_path):
+    output = tmp_path / "reel.mp4"
+    reports = render(take, output)
+    painted = [item for report in reports for item in report]
+    assert [index for index, _ in painted] == list(range(100))
+    raw = subprocess.run([ff.ffmpeg(), "-v", "error", "-i", output, "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+                         check=True, capture_output=True).stdout
+    shown = np.frombuffer(raw, np.uint8).reshape(-1, WIDTH * HEIGHT).mean(1)
+    assert len(shown) == 100 and np.abs(shown - [level for _, level in painted]).max() < 3, (
+        "ERROR: el video unido no tiene los mismos cuadros en orden. POR QUÉ: la imagen se correría de la voz. "
+        "CÓMO: revisá la unión en tools/segments.py.")
+    packets = json.loads(subprocess.check_output([
+        ff.ffprobe(), "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time", "-of", "json", output]))
+    times = sorted(float(packet["pts_time"]) for packet in packets["packets"])
+    assert np.allclose(times, np.arange(100) / 25, atol=.002), (
+        "ERROR: los cuadros no van cada 40 ms. POR QUÉ: habría tirones en las uniones. CÓMO: revisá join en tools/segments.py.")
+    assert not [path for path in tmp_path.iterdir() if path != output]
+    streams = json.loads(subprocess.check_output([ff.ffprobe(), "-v", "error", "-show_streams", "-of", "json", output]))
+    assert [stream["codec_type"] for stream in streams["streams"]] == ["video", "audio"]
+
+
+def drawn(log):
+    """The first frame of each segment that was really drawn, not taken from the cache."""
+    first = sorted(int(line) for line in log.read_text().split()) if log.exists() else []
+    log.unlink(missing_ok=True)
+    return first
+
+
+@pytest.mark.parametrize("workers", [1, 2])
+def test_only_what_changed_is_drawn_again(take, tmp_path, monkeypatch, workers):
+    log, picture = tmp_path / "log.txt", tmp_path / "picture.png"
+    picture.write_bytes(b"one")
+    monkeypatch.setenv(segment_painters.LOG, str(log))
+    options = dict(paint=segment_painters.logged, workers=workers)
+
+    def with_text(text):
+        return lambda first, stop: {"text": text if first == 30 else "", "picture": picture if first == 60 else None}
+    first = render(take, tmp_path / "a.mp4", extra=with_text("hola"), **options)
+    assert drawn(log) == [0, 30, 60, 90]
+    assert render(take, tmp_path / "b.mp4", extra=with_text("hola"), **options) == first
+    picture.write_bytes(b"one")   # the same picture, written again
+    render(take, tmp_path / "b.mp4", extra=with_text("hola"), **options)
+    assert (tmp_path / "a.mp4").read_bytes() == (tmp_path / "b.mp4").read_bytes()
+    assert drawn(log) == [], ("ERROR: el mismo render se dibujó de nuevo. POR QUÉ: cada reintento tarda como el primero. "
+                              "CÓMO: revisá la clave de cada tramo en tools/segments.py.")
+    render(take, tmp_path / "c.mp4", extra=with_text("chau"), **options)
+    assert drawn(log) == [30]
+    picture.write_bytes(b"other")
+    render(take, tmp_path / "d.mp4", extra=with_text("chau"), **options)
+    assert drawn(log) == [60], ("ERROR: cambió una imagen del plan y el tramo salió de la caché. POR QUÉ: el reel mostraría "
+                                "la imagen vieja. CÓMO: revisá _pack en tools/segments.py.")
+    render(take, tmp_path / "e.mp4", extra=with_text("chau"), video_args=[*VIDEO_ARGUMENTS, "-g", "10"], **options)
+    assert drawn(log) == [0, 30, 60, 90]
+
+
+
+def test_a_dead_worker_fails_instead_of_waiting_forever(take, tmp_path):
+    with pytest.raises(RuntimeError, match="proceso"):
+        render(take, tmp_path / "reel.mp4", segment_painters.crash)
+    assert not list(tmp_path.iterdir())
+
+
+def test_an_encoder_failure_is_an_encoding_error(take, tmp_path):
+    with pytest.raises(video_encoder.EncodingError):
+        render(take, tmp_path / "reel.mp4", video_args=["-c:v", "libx264", "-crf", "imposible"])
+
+
+@pytest.mark.parametrize("cores,expected", [(1, 1), (2, 1), (4, 2), (16, 8), (64, 12)])
+def test_workers_follow_the_machine(monkeypatch, cores, expected):
+    monkeypatch.delenv(segments.WORKERS_VARIABLE, raising=False)
+    monkeypatch.setattr(segments.os, "cpu_count", lambda: cores)
+    assert segments.default_workers() == expected
