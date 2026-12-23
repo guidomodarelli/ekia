@@ -88,13 +88,24 @@ const STORIES_ROW = {
   id: STORIES,
   tipo: "historias",
   titulo: "Detrás de escena",
-  estado: "aprobado",
+  estado: "revisar",
   version: 1,
   n: 4,
   portada: null,
   trabajando: false,
 };
 const REDO_ROW = { ...STORIES_ROW, id: REDO, tipo: "carrusel", titulo: "Tres herramientas", estado: "hacer_de_nuevo" };
+
+/** The list when the stories are approved and only the carousel waits for a review. */
+const onlyCarouselToReview = () => ({
+  status: 200,
+  body: {
+    piezas: [
+      { ...STORIES_ROW, id: CAROUSEL, tipo: "carrusel", titulo: "Cinco errores al editar" },
+      { ...STORIES_ROW, estado: "aprobado" },
+    ],
+  },
+});
 
 const VIDEOS = [
   { vid: "f1f1f1f1f1", title: "Mi podcast 12" },
@@ -265,6 +276,28 @@ describe("the Studio", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Cinco errores al editar" })).toBeTruthy();
     expect(router.state.location.hash).toBe(`/pieza/${CAROUSEL}`);
     expect(screen.queryByText("Esta parte de Reloop falló.")).toBeNull();
+  });
+
+  it("opens on the tab with a piece to review when the remembered one has none, and stays where the person goes", async () => {
+    reloop.routes["GET /api/studio/pieces"] = onlyCarouselToReview();
+    mountAt("/studio", reloop.baseUrl);
+
+    expect(await screen.findByRole("link", { name: /Cinco errores al editar/ })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Carruseles" }).getAttribute("aria-selected")).toBe("true");
+    await user.click(screen.getByRole("tab", { name: "Historias" }));
+    expect(await screen.findByRole("link", { name: /Detrás de escena/ })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Historias" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("keeps the remembered tab when it holds an idea half written", async () => {
+    reloop.routes["GET /api/studio/pieces"] = onlyCarouselToReview();
+    localStorage.setItem("studio_draft_historias", "Mi mañana en el taller");
+    mountAt("/studio", reloop.baseUrl);
+
+    expect(await screen.findByRole("link", { name: /Detrás de escena/ })).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: "Tu idea" }) as HTMLTextAreaElement).value).toBe(
+      "Mi mañana en el taller",
+    );
   });
 
   it("says when there are no pieces yet, and when Reloop could not list them", async () => {
