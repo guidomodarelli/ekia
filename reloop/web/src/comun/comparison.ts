@@ -40,12 +40,23 @@ export const REASON_LIMIT = 500;
 export const DIMENSIONS = Object.keys(EDIT_DIMENSIONS) as EditDimension[];
 export const PICTURE_DIMENSIONS = DIMENSIONS.filter((dimension) => dimension !== "mix");
 
+export const WHOLE_PICTURE = "Imagen completa";
+
+/** The edit that keeps every dimension of the picture, or undefined when they are mixed or one is missing. */
+export const wholePictureOf = (choices: EditChoices): EditSource | undefined =>
+  EDITS.find((source) => PICTURE_DIMENSIONS.every((dimension) => choices[dimension] === source));
+
 /** Use identical labels and source order in the history and the integrated edit request. */
 export function describeChoices(choices: EditChoices) {
-  return DIMENSIONS.flatMap((dimension) => {
-    const source = choices[dimension];
-    return source ? [`${EDIT_DIMENSIONS[dimension]} de ${LETTERS[source]}`] : [];
-  });
+  const picture = wholePictureOf(choices);
+  const dimensions = DIMENSIONS.filter((dimension) => !picture || dimension === "mix");
+  return [
+    ...(picture ? [`${WHOLE_PICTURE} de ${LETTERS[picture]}`] : []),
+    ...dimensions.flatMap((dimension) => {
+      const source = choices[dimension];
+      return source ? [`${EDIT_DIMENSIONS[dimension]} de ${LETTERS[source]}`] : [];
+    }),
+  ];
 }
 
 /** Both edits must contain the entire interval, including fractional seconds. */

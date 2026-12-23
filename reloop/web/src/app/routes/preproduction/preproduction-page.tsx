@@ -52,7 +52,7 @@ import { SidebarLayout } from "../../components/sidebar-layout.tsx";
 import type { Job } from "../../../comun/production/jobs.ts";
 import { useClaudeRequest } from "../production/use-claude-request.tsx";
 import { readPreference, savePreference } from "../lite/lite-storage.ts";
-import { ideaAsScriptIdea } from "../ideas/ideas-model.ts";
+import { ideaAsScriptIdea, ideaName } from "../ideas/ideas-model.ts";
 import { useFreshListRead } from "./use-fresh-list-read.ts";
 import { episodeAsScriptIdea } from "../series/series-model.ts";
 import { IdeaComposer } from "./idea-composer.tsx";
@@ -398,7 +398,7 @@ function ScriptWorkspace() {
     const chosen = all.find((one) => one.id === id);
     if (chosen) {
       changeIdea(ideaAsScriptIdea(chosen));
-      changeOrigin({ kind: "idea", id: chosen.id, title: chosen.title });
+      changeOrigin({ kind: "idea", id: chosen.id, title: ideaName(chosen) });
       ideaField.current?.focus();
     } else {
       setNotice(MISSING_IDEA);

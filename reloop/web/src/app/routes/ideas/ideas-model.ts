@@ -60,10 +60,11 @@ function plainLine(line: string): string | null {
  * as if they were decided). The rest stays: what it is, how it would look, why it works and what to watch out for are
  * what the script needs.
  *
- * @param idea an organized idea.
+ * @param idea the idea; a raw one goes with everything the person said, as it is.
  * @returns the text for Guiones' composer.
  */
 export function ideaAsScriptIdea(idea: Idea): string {
+  if (isRawIdea(idea)) return idea.raw.trim();
   const lines: string[] = [];
   let skipping = false;
   for (const line of idea.body.split("\n")) {

@@ -9,7 +9,7 @@
  * mark («Ordenando…» or «Sin ordenar»). Once organized, what the person said stays folded under the detail.
  *
  * Under it, its relations with other ideas (links that take the person there) and what Claude merged into it. An
- * organized idea has «Crear guion» (Guiones with the idea in its composer, `?idea=<id>`) and, once Claude saved a
+ * idea, raw or organized, has «Crear guion» (Guiones with the idea in its composer, `?idea=<id>`) and, once Claude saved a
  * script from it, «Guion: …» with a link that opens it. Until the scripts arrive it has neither: nobody knows yet if
  * it already has one.
  */
@@ -161,7 +161,7 @@ export function IdeaRow({
             <time dateTime={idea.createdAt} className={idea.tags.length ? "ml-1" : undefined}>
               {formatIdeaDate(idea.createdAt)}
             </time>
-            {raw || !scripts ? null : (
+            {!scripts ? null : (
               <Button asChild variant="outline" size="xs" className="ml-auto">
                 <Link to="/preproduction" search={{ idea: idea.id }}>
                   <FileText aria-hidden />

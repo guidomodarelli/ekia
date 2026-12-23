@@ -390,7 +390,7 @@ describe("library: selection and bulk actions", () => {
 });
 
 describe("library: folders, trash and Claude atento", () => {
-  it("creates a folder from the sidebar", async () => {
+  it("creates a folder with the only «Nueva carpeta», next to the folders", async () => {
     let folders = [...FOLDERS];
     const server = await startLibraryReloop({
       "GET /api/folders": () => ({ status: 200, body: folders }),
@@ -403,8 +403,8 @@ describe("library: folders, trash and Claude atento", () => {
     mountAt("/biblioteca", server);
     await screen.findByText("4 VIDEOS");
 
-    const sidebar = screen.getByRole("navigation", { name: "Reloop" });
-    fireEvent.click(within(sidebar).getByRole("button", { name: "Nueva carpeta" }));
+    // a single «Nueva carpeta», next to the folders: finding two would throw
+    fireEvent.click(screen.getByRole("button", { name: "Nueva carpeta" }));
     const dialog = await screen.findByRole("dialog", { name: "Nueva carpeta" });
     fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "  Clientes   nuevos " } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Crear carpeta" }));
@@ -421,9 +421,7 @@ describe("library: folders, trash and Claude atento", () => {
     mountAt("/biblioteca", server);
     await screen.findByText("4 VIDEOS");
 
-    fireEvent.click(
-      within(screen.getByRole("navigation", { name: "Reloop" })).getByRole("button", { name: "Nueva carpeta" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Nueva carpeta" }));
     const dialog = await screen.findByRole("dialog", { name: "Nueva carpeta" });
     fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Reels" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Crear carpeta" }));

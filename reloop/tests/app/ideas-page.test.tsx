@@ -612,14 +612,17 @@ describe("the ideas page", () => {
   });
 
   describe("«Crear guion»", () => {
-    it("takes an organized idea to Guiones by its id, and a raw one has no button", async () => {
+    it("takes any idea to Guiones by its id, also one that Claude did not organize yet", async () => {
       ideas.set("eeeeeeeeeeee", raw("eeeeeeeeeeee", "una idea cruda"));
       mountAt("/ideas", reloop.baseUrl);
       const row = await screen.findByRole("listitem", { name: "Errores al grabar con el celu" });
       expect(within(row).getByRole("link", { name: "Crear guion" }).getAttribute("href")).toBe(
         "/preproduction?idea=aaaaaaaaaaaa",
       );
-      expect(within(rowOf("una idea cruda")).queryByRole("link", { name: "Crear guion" })).toBeNull();
+      expect(
+        within(rowOf("una idea cruda")).getByRole("link", { name: "Crear guion" }).getAttribute("href"),
+        "ERROR: una idea sin ordenar no ofrece «Crear guion». POR QUÉ: con Claude atento apagado la persona no puede seguir con lo que acaba de anotar. CÓMO: IdeaRow (web/src/app/routes/ideas/idea-row.tsx) lo ofrece en toda idea.",
+      ).toBe("/preproduction?idea=eeeeeeeeeeee");
     });
 
     it("offers no «Crear guion» while the scripts are not known, and offers it once they arrive", async () => {

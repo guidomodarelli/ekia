@@ -250,7 +250,7 @@ describe("storiesInGroups", () => {
       ["Sin elegir", ["c"]],
       ["Vender sin vender", []],
     ]);
-    expect(groups.every((group) => group.hint.length > 0)).toBe(true);
+    expect(groups.filter((group) => !group.hint).map((group) => group.label)).toEqual(["Sin elegir"]);
   });
 
   it("leaves «Sin elegir» out when nothing is in it, and keeps the empty groups", () => {

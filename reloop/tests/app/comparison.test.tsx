@@ -308,12 +308,16 @@ describe.each(["", "/lite"])("recording decisions from %s/v/", (prefix) => {
       },
     ]);
     expect(
+      panel.getByRole("status").textContent,
+      "ERROR: Al guardar no se ve qué se eligió. POR QUÉ: el formulario se limpia y parece que no quedó guardado. CÓMO: DecisionEditor muestra las choices y el motivo de la última decisión.",
+    ).toMatch(/^Guardaste: Textos de A · Mezcla de audio de B\. Se entiende mejor la voz\./);
+    expect(
       panel.getByRole<HTMLTextAreaElement>("textbox", { name: "Motivo" }).value,
       "ERROR: Quedó el motivo viejo. POR QUÉ: puede repetirse por error. CÓMO: limpiá el formulario después del PUT exitoso.",
     ).toBe("");
     fireEvent.click(panel.getByRole("button", { name: /Historial/ }));
     expect(
-      panel.getByText(saved.reason).parentElement?.textContent,
+      panel.getByText(saved.reason, { selector: "li *" }).parentElement?.textContent,
       "ERROR: Falta el motivo de la decisión. POR QUÉ: hace falta para revisarla. CÓMO: mostrá reason en el historial.",
     ).toContain(saved.reason);
     expect(
@@ -321,7 +325,7 @@ describe.each(["", "/lite"])("recording decisions from %s/v/", (prefix) => {
       "ERROR: No se ve cuándo eligió Ari. POR QUÉ: el historial documenta la revisión. CÓMO: guardá la fecha del servidor en time.",
     ).toBe(saved.savedAt);
     expect(
-      panel.getByText(/Textos de A · Mezcla de audio de B/),
+      panel.getByText(/Textos de A · Mezcla de audio de B/, { selector: "li *" }),
       "ERROR: El historial perdió las capas. POR QUÉ: el tramo tiene dos decisiones. CÓMO: leé todas las choices.",
     ).toBeTruthy();
     fireEvent.click(panel.getByRole("button", { name: "Conservar Encuadre de B" }));

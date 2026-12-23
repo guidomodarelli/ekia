@@ -32,7 +32,7 @@ import { ownerQuery } from "../../api/queries/owner.ts";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
 import { DROP_FOLDER_ATTRIBUTE } from "../../components/app-sidebar.tsx";
 import { useAttentiveResponse } from "../../components/claude-attentive-dock.tsx";
-import { GridIcon, ListIcon, PlusIcon, TrashIcon } from "../../components/icons.tsx";
+import { GridIcon, ListIcon, TrashIcon } from "../../components/icons.tsx";
 import { useProjectDialogs } from "../../components/project-dialogs.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
 import { OutcomeDialog } from "../../components/outcomes/outcome-dialog.tsx";
@@ -400,10 +400,6 @@ export function LibraryPage() {
           currentFolderId: view.folder?.id ?? null,
           libraryActions: (
             <div className="mt-1 ml-6 flex flex-col">
-              <SidebarItem compact type="button" onClick={() => void actions.createFolder()}>
-                <PlusIcon />
-                Nueva carpeta
-              </SidebarItem>
               <SidebarItem compact type="button" onClick={() => setTrashOpen(true)}>
                 <TrashIcon />
                 Papelera

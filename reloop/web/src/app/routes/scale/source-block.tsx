@@ -222,6 +222,9 @@ export function SourceBlock({ source }: { source: SheetSource }) {
   };
 
   const creator = data?.board.creadora;
+  const name = source.nombre || source.perfume || source.archivo;
+  /** With a single recording named like its project, the page's title already says it. */
+  const repeatsTitle = data?.board.fuentes.length === 1 && data.board.nombre === name;
   const anyStyled = editing.some((entry) => entry.count);
 
   return (
@@ -230,7 +233,7 @@ export function SourceBlock({ source }: { source: SheetSource }) {
         id={`fuente-${source.id}`}
         className="m-0 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 display-title text-[32px] leading-[1.1] [overflow-wrap:anywhere]"
       >
-        {source.nombre || source.perfume || source.archivo}{" "}
+        <span className={cn(repeatsTitle && "sr-only")}>{name}</span>{" "}
         <small className="font-sans text-[11px] font-medium text-muted-foreground">
           {total} video{total === 1 ? "" : "s"}
         </small>
