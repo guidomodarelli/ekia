@@ -130,3 +130,29 @@ def test_trial_uses_the_same_center_crop_as_the_reel(tmp_path):
     assert min(luminance) > 225, (
         "ERROR: quedan bandas laterales. POR QUÉ: se midió una imagen estirada en vez del recorte vertical. "
         "CÓMO: revisá prepare_sample en tools/video_encoder.py.")
+
+
+def test_cpu_encoding_is_fast_without_losing_quality_or_growing(tmp_path):
+    """Detail, motion and grain: the kind of frame that separates the x264 presets."""
+    raw = tmp_path / "frames.yuv"
+    filters = "crop=540:960,noise=alls=2:allf=t,format=yuv420p"
+    subprocess.run([ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=960x960:r=25:d=2", "-vf", filters,
+                    "-f", "rawvideo", raw], check=True)
+    source = ["-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", "540x960", "-r", "25", "-i", raw]
+
+    def encode(options):
+        target = tmp_path / "trial.mp4"
+        subprocess.run([ff.ffmpeg(), "-v", "error", "-y", *source, *options, target], check=True)
+        scores = subprocess.run([ff.ffmpeg(), "-i", target, *source, "-filter_complex", "[0:v][1:v]ssim", "-f", "null", "-"],
+                                check=True, capture_output=True, text=True).stderr
+        return float(scores.split("All:")[1].split()[0]), target.stat().st_size
+
+    options = encoder.CPU.arguments(0, 20, "format=yuv420p")[1]
+    assert options[options.index("-preset") + 1] == "veryfast", (
+        "ERROR: el render en CPU usa un preset lento. POR QUÉ: codificar pasa a llevarse más de la mitad del tiempo. "
+        "CÓMO: revisá Device.arguments en tools/video_encoder.py.")
+    similarity, size = encode(options)
+    reference, reference_size = encode(["-c:v", "libx264", "-crf", "20", "-preset", "medium"])
+    assert similarity >= reference - encoder.MAX_SSIM_LOSS and size <= reference_size * encoder.MAX_SIZE_RATIO, (
+        f"ERROR: la exportación rápida perdió calidad o pesa de más ({similarity:.4f} y {size} contra {reference:.4f} y "
+        f"{reference_size}). POR QUÉ: la velocidad no puede empeorar el reel. CÓMO: revisá el CRF de Device.arguments.")
