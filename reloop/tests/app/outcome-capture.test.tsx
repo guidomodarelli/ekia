@@ -86,10 +86,11 @@ it("asks for the capture first and sends every image in one request to Claude", 
   routes[`POST ${path}/captures`] = () => ok({ id: String(uploads++).repeat(32) });
   const dialog = await openResults();
   const zone = await dialog.findByLabelText(/Subí una captura de las estadísticas/);
+  const views = dialog.getByLabelText("Reproducciones");
   expect(
-    dialog.queryByLabelText("Reproducciones"),
+    zone.compareDocumentPosition(views) & Node.DOCUMENT_POSITION_FOLLOWING,
     `ERROR: el formulario apareció antes que la captura. ${guide}`,
-  ).toBeNull();
+  ).toBeTruthy();
   await userEvent.upload(zone, [png("uno.png"), png("dos.png")]);
   await waitFor(() => expect(sentJobs(), `ERROR: no salió el pedido. ${guide}`).toHaveLength(1));
   expect(sentJobs()[0]!.json).toMatchObject({
@@ -116,9 +117,25 @@ it("shows how the reading goes and still lets the person type the numbers", asyn
   reading("queued");
   const dialog = await openResults();
   expect(await dialog.findByText("En espera")).toBeTruthy();
-  await userEvent.click(dialog.getByRole("button", { name: "Cargar a mano" }));
   expect(dialog.getByLabelText("Reproducciones"), `ERROR: quedó trabado esperando a Claude. ${guide}`).toBeTruthy();
 });
+
+it("the first measurement is typed as soon as it opens, and what was typed is not replaced by a reading", async () => {
+  reading("running");
+  const dialog = await openResults();
+  const views = (await dialog.findByLabelText("Reproducciones")) as HTMLInputElement;
+  expect(
+    dialog.queryByRole("button", { name: "Cancelar" }),
+    `ERROR: sobra un botón: sin medición previa no hay a dónde volver. ${guide}`,
+  ).toBeNull();
+  await userEvent.type(views, "900");
+  reading("completed", { metrics: { views: 1200 } });
+  await waitFor(() => expect(dialog.queryByText("En marcha")).toBeNull(), { timeout: 9000 });
+  expect(
+    (dialog.getByLabelText("Reproducciones") as HTMLInputElement).value,
+    `ERROR: la lectura pisó lo que escribió la persona. ${guide}`,
+  ).toBe("900");
+}, 15_000);
 
 it("shows only what Claude read, next to the capture, and saves what the person confirms", async () => {
   reading("completed", { metrics: { views: 1200, likes: 84 } });
