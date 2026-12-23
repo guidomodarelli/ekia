@@ -103,9 +103,7 @@ export function DecisionEditor({ pair, range, valid, lite, decision }: EditorPro
             </span>
           ) : null}
         </h2>
-        <p className="m-0 text-muted-foreground">
-          Lo que no elijas queda como en A o como en tu última elección.
-        </p>
+        <p className="m-0 text-muted-foreground">Lo que no elijas queda como en A o como en tu última elección.</p>
       </div>
       <fieldset ref={options} className="m-0 grid min-w-0 border-none p-0" disabled={decision.locked}>
         <legend className="sr-only">Elegí una edición por cada aspecto que quieras conservar</legend>
