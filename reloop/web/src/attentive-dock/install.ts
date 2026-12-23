@@ -18,8 +18,11 @@ const FULL_SCREEN_SHARE = 0.5;
 /** A sticky element whose bottom is this close to the window's is a bar stuck to the bottom. */
 const STUCK_TO_BOTTOM_PX = 24;
 
+/** Which bars at the bottom count: the ones there now, or only the fixed ones, which stay at the page's end too. */
+type BottomBars = "current" | "fixed";
+
 /** The fixed element (or its fixed ancestor) under a point, if it is a bar and not the button nor a full-screen layer. */
-function fixedBarAt(doc: Document, dock: HTMLElement, x: number, y: number): DOMRect | null {
+function fixedBarAt(doc: Document, dock: HTMLElement, x: number, y: number, bars: BottomBars): DOMRect | null {
   const view = doc.defaultView!;
   for (const element of doc.elementsFromPoint(x, y)) {
     if (dock.contains(element)) continue;
@@ -28,7 +31,8 @@ function fixedBarAt(doc: Document, dock: HTMLElement, x: number, y: number): DOM
         rect = node.getBoundingClientRect();
       // a fixed bar, or a sticky one stuck to the bottom (the composer of Guiones)
       const isBottomBar =
-        position === "fixed" || (position === "sticky" && rect.bottom >= view.innerHeight - STUCK_TO_BOTTOM_PX);
+        position === "fixed" ||
+        (bars === "current" && position === "sticky" && rect.bottom >= view.innerHeight - STUCK_TO_BOTTOM_PX);
       if (!isBottomBar) continue;
       if (rect.height > 0 && rect.height < view.innerHeight * FULL_SCREEN_SHARE) return rect;
       break;
@@ -41,7 +45,7 @@ function fixedBarAt(doc: Document, dock: HTMLElement, x: number, y: number): DOM
  * Where the button has to go so it does not cover a bar fixed at the bottom: px from the bottom, or `null` for its
  * place. It looks under the closed bar's own place.
  */
-export function bottomAboveBars(doc: Document, dock: AttentiveDock): number | null {
+export function bottomAboveBars(doc: Document, dock: AttentiveDock, bars: BottomBars = "current"): number | null {
   const view = doc.defaultView!;
   if (dock.root.hidden) return null;
   const previousBottom = dock.root.style.bottom;
@@ -51,7 +55,7 @@ export function bottomAboveBars(doc: Document, dock: AttentiveDock): number | nu
   let top = Infinity;
   for (const x of [rect.left + 4, rect.left + rect.width / 2, rect.right - 4])
     for (const y of [rect.top + 4, rect.top + rect.height / 2, rect.bottom - 4, view.innerHeight - 4]) {
-      const bar = fixedBarAt(doc, dock.root, x, y);
+      const bar = fixedBarAt(doc, dock.root, x, y, bars);
       if (bar) top = Math.min(top, bar.top);
     }
   return top === Infinity ? null : view.innerHeight - top + GAP_ABOVE_BAR_PX;
@@ -192,7 +196,8 @@ export function sizeThatFits(doc: Document, dock: AttentiveDock): DockSize {
 /**
  * Room at the page's end for the button, when the page scrolls: the last control (the review's «Comentar») can go
  * above the button instead of under it, and does not end stuck to the screen's edge. A page that fits in the screen
- * gets none (it would start scrolling just for that).
+ * gets none (it would start scrolling just for that). A sticky bar the button is above now adds nothing: at the page's
+ * end it goes back to its place, and the room it had added would go with it, making the page jump.
  *
  * @returns `apply` (measure again and set it) and `remove` (give the page back its own padding).
  */
@@ -207,6 +212,14 @@ function reserveRoomBelow(doc: Document, dock: AttentiveDock): { apply: () => vo
     host = null;
     reserved = "";
   };
+  /** What the button takes up at the page's end, wherever it is now. */
+  const roomAtPageEnd = (): number => {
+    const currentBottom = dock.root.style.bottom;
+    dock.liftTo(bottomAboveBars(doc, dock, "fixed"));
+    const { top } = dock.bar.getBoundingClientRect();
+    dock.root.style.bottom = currentBottom;
+    return Math.ceil(view.innerHeight - top + GAP_ABOVE_BAR_PX);
+  };
   const apply = (): void => {
     const target = roomHost(doc);
     if (target !== host) {
@@ -214,10 +227,7 @@ function reserveRoomBelow(doc: Document, dock: AttentiveDock): { apply: () => vo
       host = target;
       previous = target.style.paddingBottom;
     }
-    const room =
-      !dock.root.hidden && pageScrolls(doc)
-        ? `${Math.ceil(view.innerHeight - dock.bar.getBoundingClientRect().top + GAP_ABOVE_BAR_PX)}px`
-        : "";
+    const room = !dock.root.hidden && pageScrolls(doc) ? `${roomAtPageEnd()}px` : "";
     if (room === reserved) return;
     reserved = room;
     target.style.paddingBottom = room || previous;
