@@ -238,6 +238,24 @@ export function projectsOf(assets: Asset[], plans: Plan[], jobs: JobSummary[]): 
   projects.sort((first, second) => second.updatedAt.localeCompare(first.updatedAt));
   return projects;
 }
+/**
+ * What the person has whose name carries every word they typed, for «Pedir o buscar».
+ * @param assets - Everything in Reloop.
+ * @param query - What was typed; «buscá …» is left out.
+ * @param limit - The most to offer.
+ * @returns The matches, or none until there is enough text to tell a name.
+ */
+export function assetsNamed(assets: readonly Asset[], query: string, limit: number): Asset[] {
+  const typed = searchable(query).replace(/^(?:busca|buscar|encontra|buscame) /, "");
+  if (typed.length < 3) return [];
+  const terms = typed.split(" ");
+  return assets
+    .filter((asset) => {
+      const title = searchable(asset.title);
+      return terms.every((term) => title.includes(term));
+    })
+    .slice(0, limit);
+}
 export function findProjects(projects: Project[], query: string) {
   const terms = searchable(query).split(" ");
   return projects.filter((project) => {

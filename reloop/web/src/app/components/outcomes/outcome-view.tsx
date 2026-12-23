@@ -13,6 +13,8 @@ import {
 
 const show = (value: number | null | undefined) => (value == null ? "—" : outcomeDecimal(value, "display"));
 
+const savedAt = new Intl.DateTimeFormat("es-AR", { dateStyle: "short", timeStyle: "short" });
+
 const dateLabel = (day: string) => day.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1");
 
 function measurement(values: Outcome, key: Metric) {
@@ -120,7 +122,7 @@ export function OutcomeView({ results, current }: { results: Results; current: R
           onValueChange={setRevision}
           options={results.history.map((item) => ({
             value: String(item.revision),
-            label: "Revisión " + item.revision + " · " + new Date(item.savedAt).toLocaleString("es-AR"),
+            label: "Revisión " + item.revision + " · " + savedAt.format(new Date(item.savedAt)),
           }))}
         />
       </label>

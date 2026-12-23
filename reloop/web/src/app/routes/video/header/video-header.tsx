@@ -1,6 +1,6 @@
 /**
  * The video page's header: the ☰ that opens Reloop's sidebar as a panel (owner, with the video's folder marked), the logo,
- * «Descargar», «Copiar link» and the ⋯ menu (owner: show the file in its folder on the computer, delete the video).
+ * «Descargar», «Copiar link», «Resultados» (owner) and the ⋯ menu (owner: show the file in its folder on the computer, delete the video).
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -154,10 +154,26 @@ export function VideoHeader() {
             </Button>
           </Tooltip>
         )}
-        <Button variant="outline" onClick={copyLink}>
-          <LinkIcon aria-hidden="true" />
-          Copiar link
-        </Button>
+        <Tooltip label="Copiar link">
+          <Button variant="outline" onClick={copyLink}>
+            <LinkIcon aria-hidden="true" />
+            <span className="max-sm:sr-only">Copiar link</span>
+          </Button>
+        </Tooltip>
+        {review.isOwner ? (
+          <Tooltip label="Los números que te muestra la red">
+            <Button
+              variant="outline"
+              onClick={() => {
+                review.playback.pause();
+                setResultsOpen(true);
+              }}
+            >
+              <ChartNoAxesCombined aria-hidden="true" />
+              <span className="max-sm:sr-only">Resultados</span>
+            </Button>
+          </Tooltip>
+        ) : null}
         {review.isOwner ? (
           <Menu onOpenChange={(open) => (open ? revealSoon() : undefined)}>
             <MenuTrigger asChild>
@@ -175,15 +191,6 @@ export function VideoHeader() {
                   Lo relacionado
                 </MenuItem>
               ) : null}
-              <MenuItem
-                onSelect={() => {
-                  review.playback.pause();
-                  setResultsOpen(true);
-                }}
-              >
-                <ChartNoAxesCombined aria-hidden="true" />
-                Resultados
-              </MenuItem>
               <MenuItem onSelect={() => void showInFolder()}>
                 <FolderOpen aria-hidden="true" />
                 {finderLabel}
