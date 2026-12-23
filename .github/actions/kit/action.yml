@@ -8,6 +8,9 @@ inputs:
   requirements:
     description: Archivos de requisitos de Python, separados por espacios
     default: tools/requirements.txt
+  ffmpeg:
+    description: «true» para instalar también el ffmpeg y el ffprobe del kit en bin/
+    default: "false"
 
 runs:
   using: composite
@@ -42,3 +45,29 @@ runs:
       shell: bash
       working-directory: reloop
       run: bun install --frozen-lockfile
+
+    # El mismo que baja tools/install.py, con su sha256: el apt del runner a veces deja el job varios minutos esperando
+    - name: Cachear el ffmpeg del kit
+      if: inputs.ffmpeg == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ekia-ffmpeg
+        key: ffmpeg-${{ runner.os }}-${{ hashFiles('tools/install.py') }}
+
+    - name: Instalar el ffmpeg del kit
+      if: inputs.ffmpeg == 'true'
+      shell: bash
+      working-directory: tools
+      run: |
+        mkdir -p ../bin ~/.cache/ekia-ffmpeg
+        ../python/bin/python - <<'PYTHON'
+        import os, tempfile
+        import ff, install
+        archive = install.download(install.FFMPEG_SOURCE, os.path.expanduser("~/.cache/ekia-ffmpeg"))
+        with tempfile.TemporaryDirectory() as staging:
+            unpacked = install.unpack(archive, os.path.join(staging, "unpacked"))
+            for name in ("ffprobe", "ffmpeg"):
+                install.publish_file(os.path.join(unpacked, name), os.path.join(ff.BIN, name), 0o755)
+        PYTHON
+        echo "$GITHUB_WORKSPACE/bin" >> "$GITHUB_PATH"
+        ../bin/ffmpeg -version | head -1

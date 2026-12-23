@@ -108,9 +108,7 @@ jobs:
         uses: ./.github/actions/kit
         with:
           requirements: tools/requirements.txt tools/tests/requirements.txt
-
-      - name: Instalar ffmpeg
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg: "true"
 
       - name: Tests de tools (pytest)
         working-directory: tools
@@ -136,9 +134,7 @@ jobs:
         uses: ./.github/actions/kit
         with:
           requirements: tools/requirements.txt tools/tests/requirements.txt
-
-      - name: Instalar ffmpeg
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg: "true"
 
       - name: Leer la versión de playwright-core
         id: playwright
