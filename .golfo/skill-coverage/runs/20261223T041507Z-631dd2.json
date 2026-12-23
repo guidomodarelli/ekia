@@ -1,0 +1,217 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "simplificar/guiones-en-lite",
+    "commit": "4fcd08c85bb74768468c54165e11849234599052",
+    "fingerprint": "sha256:878571c3d282b713606c40a05e7eedeed75b90663be70dbf92b048ddb335e607",
+    "uncommittedFiles": [],
+    "fileCount": 135,
+    "inputCount": 146
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bunx vitest run --maxWorkers 3 tests/app/outcome-capture.test.tsx",
+      "durationMs": 6972,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "b3ebfb8657d8d49d226fa2d127f354c71d4278e8d8b1ac7e5eab1dd18d389974",
+      "recordedAt": "2026-12-23T04:15:14.060Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-23T04:15:14.124Z",
+      "source": "attested",
+      "summary": "Guardar espera al servidor; el aviso de publicado aparece recién con la confirmación."
+    }
+  ],
+  "limitations": [
+    "WebKit sin probar (el de Playwright no arranca en esta máquina) y sin recorrido con lector de pantalla"
+  ],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-23T04:15:14.226Z",
+  "result": "verified",
+  "runId": "20261223T041507Z-631dd2",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
+      "25 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "added",
+        "key": "pkg:sonner",
+        "reason": "new package in the flow (data, cache or mutation primitives)"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/components/claude-attentive-dock.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-view.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/components/turn-on-attentive.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/lib/video-versions.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/production/data.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/production/draft.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/production/job-panel.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/production/project-model.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/attentive-dock/install.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/attentive-dock/model.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/attentive-dock/store.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/attentive-dock/styles.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/attentive-dock/view.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/attentive-status.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/comparison.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/production/constants/jobs.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/production/asset-readers.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/production/catalog.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/production/jobs.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/stories.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/ui/dialog.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/sonner.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/toaster.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      }
+    ],
+    "suggestedScope": [
+      "package sonner — mutation, cache and cancellation primitives of this package after the change (onMutate, rollback, invalidation, retries)",
+      "reloop/web/src/app/components/claude-attentive-dock.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/components/outcomes/outcome-dialog.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/components/outcomes/outcome-view.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/components/turn-on-attentive.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/lib/video-versions.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/production/data.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/production/draft.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/production/job-panel.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/production/project-model.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/attentive-dock/install.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/attentive-dock/model.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/attentive-dock/store.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/attentive-dock/styles.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/attentive-dock/view.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/comun/attentive-status.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/comun/comparison.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/comun/production/constants/jobs.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/server/production/asset-readers.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+      "reloop/web/src/server/production/catalog.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+      "reloop/web/src/server/production/jobs.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+      "reloop/web/src/server/storage/stories.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+      "reloop/web/src/ui/dialog.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/ui/reui/sonner.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/ui/toaster.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "b27c2a155455a418",
+      "references/action-catalog.md": "559f6001b563cbca",
+      "references/concurrency-reconciliation.md": "1bb4d0816b1a483d",
+      "references/framework-primitives.md": "16fc928cc9cc1f3c",
+      "references/interaction-state-machine.md": "11d1dd3f5357da5b",
+      "references/optimistic-decision.md": "62c41b62a67ed97a"
+    },
+    "definitionHash": "sha256:51a0775f30cf38598419e1ce4bc142a3a3f8ab59d5ae24025f189dac2d588f27",
+    "name": "optimistic-action-mutations",
+    "version": "1.3.0"
+  },
+  "summary": "Guardar espera al servidor; el aviso de publicado aparece recién con la confirmación.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-23T04:15:07.006Z",
+  "unitId": "video.outcomes"
+}

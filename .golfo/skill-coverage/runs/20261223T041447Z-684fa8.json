@@ -1,0 +1,75 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "simplificar/guiones-en-lite",
+    "commit": "4fcd08c85bb74768468c54165e11849234599052",
+    "fingerprint": "sha256:c9f8a1c213710b33bf75fa06b8f98c5c3ed4c3cfda451582998d74942a9e45db",
+    "uncommittedFiles": [],
+    "fileCount": 120,
+    "inputCount": 130
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bunx vitest run --maxWorkers 3 tests/app/comparison.test.tsx",
+      "durationMs": 5964,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "33590608f3ecb27dd713fb2e82630777a0c1eccad679d642636c77fa15bb2f36",
+      "recordedAt": "2026-12-23T04:14:53.306Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-23T04:14:53.365Z",
+      "source": "attested",
+      "summary": "Entra con la otra versión elegida; al guardar dice qué se guardó y deja a la vista el próximo paso en pantallas cortas."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-23T04:14:53.427Z",
+      "source": "attested",
+      "summary": "Recorrido a 1440x900 y 390x844 con datos de prueba, midiendo clics y scroll.",
+      "tool": "Playwright (Chromium headless)"
+    }
+  ],
+  "limitations": [
+    "WebKit sin probar (el de Playwright no arranca en esta máquina) y sin recorrido con lector de pantalla; red caída y errores del servidor vistos solo en tests"
+  ],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-23T04:14:53.530Z",
+  "result": "partial",
+  "runId": "20261223T041447Z-684fa8",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "whole unit video.compare: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Entra con la otra versión elegida; al guardar dice qué se guardó y deja a la vista el próximo paso en pantallas cortas.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-23T04:14:47.260Z",
+  "unitId": "video.compare"
+}
