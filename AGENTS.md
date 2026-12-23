@@ -7,12 +7,12 @@ Reglas para los agentes (Claude, Codex) que trabajan en el kit ekia y en Reloop.
 Adaptado de Trama (`AGENTS.md`, «Orquestación con subagentes»).
 
 - El agente principal orquesta: antes de editar o reasignar trabajo, identificá el resultado verificable de cada cambio y llevá en la conversación un mapa cambio → subagente → estado. Al recibir un pedido nuevo o retomar una sesión, consultá primero los agentes activos.
-- Cada cambio independiente va a un subagente nuevo, con el objetivo, los archivos o módulos que puede editar, las dependencias y las pruebas que tiene que correr. Ese subagente lleva también los tests, la documentación y las correcciones de su cambio.
+- Trabajá en el agente principal por defecto. Delegá solo un cambio grande e independiente cuando lo que se gana supera el costo de darle el contexto y releer su informe, y con la menor cantidad de subagentes posible. No delegues lo que se resuelve en pocas llamadas ni la revisión de tu propio trabajo. Al delegar, pasá de una vez el objetivo, los archivos o módulos que puede editar, las dependencias y las pruebas que tiene que correr. Ese subagente lleva también los tests, la documentación y las correcciones de su cambio.
 - Lo que amplía, corrige o desbloquea un cambio ya asignado va al mismo subagente; si ya no se puede recuperar, asigná un reemplazo y pasale lo hecho y lo que falta.
-- Paralelizá lo que avanza por separado. Si dos cambios comparten archivos o un contrato que todavía cambia, ordená las entregas o dejá un único responsable de esas ediciones. Al llegar al límite de concurrencia, encolá; si la sesión no permite delegar, decilo y hacé los cambios uno detrás de otro.
+- Paralelizá solo tramos grandes que avanzan por separado. Si dos cambios comparten archivos o un contrato que todavía cambia, ordená las entregas o dejá un único responsable de esas ediciones. Al llegar al límite de concurrencia, encolá; si la sesión no permite delegar, decilo y hacé los cambios uno detrás de otro.
 - El orquestador revisa los diffs, integra los resultados, verifica el conjunto y comunica el estado final. Lo que tiene impacto visible lo revisa él en el navegador antes de entregarlo, aunque lo haya hecho un subagente.
 - Los subagentes trabajan en un worktree propio y nunca tocan el Reloop que está andando (`reloop/`, sus datos en `reloop/data`, puertos 8795 y 8796).
-- Los cambios chicos y puntuales (una línea, un texto, un color) los hace el orquestador directamente: delegarlos cuesta más que hacerlos. Hacerlos directo no saltea nada: llevan las mismas pruebas y verificaciones que correría un subagente. Si tocan comportamiento, datos o un contrato, ya no son chicos y se delegan.
+- Los cambios chicos y puntuales (una línea, un texto, un color) los hace el orquestador directamente: delegarlos cuesta más que hacerlos. Hacerlos directo no saltea nada: llevan las mismas pruebas y verificaciones que correría un subagente. Tocar comportamiento, datos o un contrato no obliga a delegar.
 
 ## Verificación visual de Reloop
 
