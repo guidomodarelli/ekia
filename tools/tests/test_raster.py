@@ -1,5 +1,6 @@
 """Check the shared frame operations against FFmpeg and Pillow, which define the look they replace."""
 import subprocess
+import threading
 
 import cv2
 import numpy as np
@@ -56,6 +57,34 @@ def test_color_table_is_built_once_per_filter(monkeypatch):
     assert np.array_equal(first, raster.color_table(GRADE)[:1000]), (
         "ERROR: la tabla guardada no es la que se calculó. POR QUÉ: el reel saldría con otros colores al repetirlo. "
         "CÓMO: revisá cómo se guarda color_table en tools/raster.py.")
+
+
+def test_color_table_is_built_while_the_reel_is_prepared(monkeypatch):
+    allowed, build = threading.Event(), raster._build_table
+
+    def slow_build(filters):
+        assert allowed.wait(30), (
+            "ERROR: start_color_table no volvió hasta tener la tabla. POR QUÉ: el sonido y las poses esperarían sin necesidad. "
+            "CÓMO: armala en otro hilo en tools/raster.py.")
+        return build(filters)
+    monkeypatch.setattr(raster, "_build_table", slow_build)
+    wait_for_table = raster.start_color_table(GRADE)
+    allowed.set()
+    wait_for_table()
+    raster.color_table.cache_clear()
+    monkeypatch.setattr(raster, "_build_table", lambda _: pytest.fail(
+        "ERROR: la tabla se armó otra vez. POR QUÉ: cada proceso del render repetiría ese trabajo. "
+        "CÓMO: esperá a start_color_table antes de abrir los procesos."))
+    raster.color_table(GRADE)
+
+
+def test_a_failed_color_table_stops_the_render(monkeypatch):
+    def broken(_):
+        raise subprocess.CalledProcessError(1, "ffmpeg")
+    monkeypatch.setattr(raster, "_build_table", broken)
+    wait_for_table = raster.start_color_table(GRADE)
+    with pytest.raises(subprocess.CalledProcessError):
+        wait_for_table()
 
 
 def test_vignette_matches_the_ffmpeg_filter(planar):
