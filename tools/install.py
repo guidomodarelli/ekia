@@ -39,7 +39,7 @@ Step = collections.namedtuple("Step", "title missing apply")
 # Versions live in .python-version and reloop/package.json. Here, the sha256 of each one's Linux x86_64 file: a version
 # without its sha256 cannot be installed (tests/test_install.py asks for it).
 NODE_SHA256 = {"22.23.4": "1805bcd35e6815559bd2eb97db438d3fdb0eb3a5e6a977b7c1badca76337e9ce"}
-BUN_SHA256 = {"1.4.5": "94559b3b528995a49452f9f2404cec74f2efd7d06e0a000a8cd214b02c3666eb"}
+BUN_SHA256 = {"1.5.0": "a88270d43012c3dd0bf41f1977af753851c383b179c889ae1dba822c43533b8e"}
 UV_VERSION = "0.13.12"
 UV_SOURCE = Source(f"https://github.com/astral-sh/uv/releases/download/{UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz",
                    "0bc2e0afabc7791518b20545e54bc5dec8c401b4063ce4b5060133a73210f8ee")

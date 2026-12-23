@@ -2,14 +2,14 @@
 /** Real touches against the local app, with no access to the user's library. */
 import type { Browser } from "playwright-core";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { launchChromium, startDevApp, type DevApp } from "./real-browser.ts";
+import { launchChromium, startApp, type TestApp } from "./real-browser.ts";
 
 vi.setConfig({ testTimeout: 60_000 });
-let app: DevApp;
+let app: TestApp;
 let browser: Browser;
 
 beforeAll(async () => {
-  app = await startDevApp();
+  app = await startApp();
   browser = await launchChromium();
 }, 120_000);
 

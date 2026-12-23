@@ -1,16 +1,16 @@
 // @vitest-environment node
-/** The API, storage, native player and two real routes share the same isolated dev app. */
+/** The API, storage, native player and two real routes share the same isolated app. */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Browser, Page } from "playwright-core";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { launchChromium, startDevApp, type DevApp } from "./real-browser.ts";
+import { launchChromium, startApp, type TestApp } from "./real-browser.ts";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-let app: DevApp;
+let app: TestApp;
 let browser: Browser;
 let baseId: string;
 let alternativeId: string;
@@ -72,7 +72,7 @@ async function upload(name: string, video: Buffer) {
 }
 
 beforeAll(async () => {
-  app = await startDevApp();
+  app = await startApp();
   browser = await launchChromium();
   const directory = mkdtempSync(join(tmpdir(), "reloop-comparison-"));
   try {

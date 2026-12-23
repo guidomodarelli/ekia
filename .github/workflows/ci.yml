@@ -1,5 +1,6 @@
-# CI del kit: corre en cada PR y en cada push a main el gate de Reloop y los tests de tools, cada uno en su job
-# para que fallen por separado. Las versiones salen de los mismos archivos que usa el kit (reloop/package.json y
+# CI del kit: corre en cada PR y en cada push a main el gate de Reloop y los tests de tools, repartidos en jobs que
+# corren a la vez. Cada reparto sale de la lista de su matriz (strategy.job-index y strategy.job-total): para sumar o
+# sacar un shard se cambia solo esa lista, y ningún archivo queda afuera. Las versiones salen de los mismos archivos que usa el kit (reloop/package.json y
 # .python-version), así que un cambio de versión se hace en un solo lugar.
 name: CI
 
@@ -17,15 +18,15 @@ concurrency:
 
 env:
   # Los tests (y tools/ff.py) buscan el Node, el Bun y el Python del kit en node/, bun/ y python/ de la raíz del repo,
-  # que no están en git. Cada job los arma ahí con los pasos «Armar el Node/Bun/Python del kit».
-  BUN_VERSION: 1.4.5
+  # que no están en git. Cada job los arma ahí con .github/actions/kit.
+  BUN_VERSION: 1.5.0
   NODE_VERSION: 22.23.4
 
 jobs:
-  reloop:
-    name: Reloop (build, lint, tipos, formato y tests)
+  reloop-checks:
+    name: Reloop (build, lint, tipos y formato)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: reloop
@@ -35,32 +36,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Instalar Node ${{ env.NODE_VERSION }}
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-
-      - name: Instalar Bun ${{ env.BUN_VERSION }}
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-
-      - name: Instalar Python del .python-version
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version-file: .python-version
-
-      - name: Armar el Node, el Bun y el Python del kit
-        working-directory: .
-        run: |
-          mkdir -p node/bin bun/bin
-          ln -s "$(command -v node)" node/bin/node
-          ln -s "$(command -v bun)" bun/bin/bun
-          python -m venv python
-          python/bin/python -m pip install --quiet -r tools/requirements.txt
-
-      - name: Instalar dependencias (bun install --frozen-lockfile)
-        run: bun install --frozen-lockfile
+      - name: Armar el kit
+        uses: ./.github/actions/kit
 
       - name: Compilar (bun run build)
         run: bun run build
@@ -74,79 +51,118 @@ jobs:
       - name: Formato (bun run fmt:check)
         run: bun run fmt:check
 
-      - name: Leer la versión de playwright-core
-        id: playwright
-        run: echo "version=$(bun pm ls 2>/dev/null | sed -n 's/.*playwright-core@//p' | head -1)" >> "$GITHUB_OUTPUT"
-
-      - name: Cachear Chromium de Playwright
-        id: chromium-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: chromium-${{ runner.os }}-playwright-${{ steps.playwright.outputs.version }}
-
-      - name: Instalar Chromium (con sus dependencias del sistema)
-        run: bunx playwright-core install --with-deps chromium
-
-      - name: Tests (bun run test)
-        run: bun run test --reporter=verbose
-
-  tools:
-    name: Tools (pytest, con los de integración)
+  reloop-tests:
+    name: Reloop (tests ${{ matrix.shard }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - name: Bajar el código
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Instalar Node ${{ env.NODE_VERSION }}
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
+      - name: Armar el kit
+        uses: ./.github/actions/kit
 
-      - name: Instalar Bun ${{ env.BUN_VERSION }}
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
+      - name: Leer la versión de playwright-core
+        id: playwright
+        working-directory: reloop
+        run: echo "version=$(bun pm ls 2>/dev/null | sed -n 's/.*playwright-core@//p' | head -1)" >> "$GITHUB_OUTPUT"
 
-      - name: Instalar Python del .python-version
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - name: Cachear Chromium de Playwright
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          python-version-file: .python-version
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ runner.os }}-playwright-${{ steps.playwright.outputs.version }}
+
+      - name: Instalar Chromium (con sus dependencias del sistema)
+        working-directory: reloop
+        run: bunx playwright-core install --with-deps chromium
+
+      - name: Tests (bun run test)
+        working-directory: reloop
+        run: bun run test --reporter=verbose --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+  tools-tests:
+    name: Tools (pytest ${{ matrix.shard }}, con los de integración)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - name: Bajar el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Verificar mensajes de los assert de tools
-        run: python .github/check_assertions.py
+        run: python3 .github/check_assertions.py
+
+      - name: Armar el kit
+        uses: ./.github/actions/kit
+        with:
+          requirements: tools/requirements.txt tools/tests/requirements.txt
 
       - name: Instalar ffmpeg
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
 
-      - name: Armar el Node, el Bun y el Python del kit
-        run: |
-          mkdir -p node/bin bun/bin
-          ln -s "$(command -v node)" node/bin/node
-          ln -s "$(command -v bun)" bun/bin/bun
-          python -m venv python
-          python/bin/python -m pip install --quiet -r tools/requirements.txt -r tools/tests/requirements.txt
-
-      - name: Instalar las dependencias de Reloop (los tests de integración lo compilan)
-        working-directory: reloop
-        run: bun install --frozen-lockfile
-
       - name: Tests de tools (pytest)
         working-directory: tools
-        run: ../python/bin/python -m pytest -rs
+        run: |
+          files=$(../python/bin/python ../.github/tool_test_shards.py ${{ strategy.job-index }} ${{ strategy.job-total }})
+          ../python/bin/python -m pytest -rs --durations=15 $files
+
+  tools-render:
+    name: Tools (render ${{ matrix.shard }}, con transparencia, 3D y MP4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - name: Bajar el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Armar el kit
+        uses: ./.github/actions/kit
+        with:
+          requirements: tools/requirements.txt tools/tests/requirements.txt
+
+      - name: Instalar ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Leer la versión de playwright-core
+        id: playwright
+        working-directory: reloop
+        run: echo "version=$(bun pm ls 2>/dev/null | sed -n 's/.*playwright-core@//p' | head -1)" >> "$GITHUB_OUTPUT"
+
+      - name: Cachear Chromium de Playwright
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ runner.os }}-playwright-${{ steps.playwright.outputs.version }}
+
+      - name: Instalar Chromium (con sus dependencias del sistema)
+        working-directory: reloop
+        run: bunx playwright-core install --with-deps chromium
 
       - name: Preparar el motor gráfico local
         working-directory: tools/hyperframes
-        run: |
-          bun install --frozen-lockfile
-          cd ../../reloop
-          bunx playwright-core install --with-deps chromium
+        run: bun install --frozen-lockfile
 
-      - name: Verificar transparencia, animación, 3D y salida MP4
+      - name: Dibujar con Chromium, de a un archivo
         working-directory: tools
         env:
           EKIA_HYPERFRAMES: "on"
-        run: ../python/bin/python -m pytest -n 0 tests/test_hyperframes.py tests/test_hybrid_reel.py tests/test_director_scenes_render.py tests/test_reel_render.py
+        run: |
+          files=$(../python/bin/python ../.github/tool_test_shards.py --render ${{ strategy.job-index }} ${{ strategy.job-total }})
+          ../python/bin/python -m pytest -n 0 -rs --durations=15 $files

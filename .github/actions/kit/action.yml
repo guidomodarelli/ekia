@@ -1,0 +1,44 @@
+# Lo que necesita cada job para correr el kit: el Node, el Bun y el Python de los archivos del repo, enlazados en node/,
+# bun/ y python/ (donde los buscan los tests y tools/ff.py: no están en git), y las dependencias de Reloop.
+# Las versiones llegan por env desde ci.yml (BUN_VERSION y NODE_VERSION).
+name: Armar el kit
+description: Instala Node, Bun, Python y las dependencias de Reloop en los lugares del kit
+
+inputs:
+  requirements:
+    description: Archivos de requisitos de Python, separados por espacios
+    default: tools/requirements.txt
+
+runs:
+  using: composite
+  steps:
+    - name: Instalar Node ${{ env.NODE_VERSION }}
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+
+    - name: Instalar Bun ${{ env.BUN_VERSION }}
+      uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      with:
+        bun-version: ${{ env.BUN_VERSION }}
+
+    - name: Instalar Python del .python-version
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version-file: .python-version
+
+    - name: Armar el Node, el Bun y el Python del kit
+      shell: bash
+      env:
+        REQUIREMENTS: ${{ inputs.requirements }}
+      run: |
+        mkdir -p node/bin bun/bin
+        ln -s "$(command -v node)" node/bin/node
+        ln -s "$(command -v bun)" bun/bin/bun
+        python -m venv python
+        for file in $REQUIREMENTS; do python/bin/python -m pip install --quiet -r "$file"; done
+
+    - name: Instalar las dependencias de Reloop
+      shell: bash
+      working-directory: reloop
+      run: bun install --frozen-lockfile

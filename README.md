@@ -80,7 +80,7 @@ python/Scripts/python.exe brand/generate_logos.py  # logos claro y oscuro, símb
 
 Reloop se edita en `reloop/web/` y se compila con **Vite** (multi-página) + **TypeScript** estricto. `reloop/dist/` lo arma la compilación: no se edita ni va a git.
 
-📦 Las dependencias se instalan con **Bun** (1.4.5), el que trae el kit en `bun/` (`bun/bun.exe` en Windows, `bun/bin/bun` en Mac y Linux), nunca con npm, pnpm ni Yarn. Las versiones están fijas en `reloop/package.json` y en `reloop/bun.lock`, que va a git. Vite y wrangler siguen corriendo con el Node del kit (`node/`): poné `node/` y `bun/` primero en el `PATH` para que `bun run` use ese Node.
+📦 Las dependencias se instalan con **Bun** (1.5.0), el que trae el kit en `bun/` (`bun/bun.exe` en Windows, `bun/bin/bun` en Mac y Linux), nunca con npm, pnpm ni Yarn. Las versiones están fijas en `reloop/package.json` y en `reloop/bun.lock`, que va a git. Vite y wrangler siguen corriendo con el Node del kit (`node/`): poné `node/` y `bun/` primero en el `PATH` para que `bun run` use ese Node.
 
 ```bash
 python tools/reloop.py open             # compila y prende Reloop (si no compila, no lo prende y muestra el error)
@@ -93,7 +93,7 @@ cd reloop && bun fmt                     # formatea esas mismas rutas (bun run f
 cd reloop && bun run test                # Vitest (jsdom); `bun test` sería el runner de Bun, no este
 ```
 
-- 🧹 `bun lint`, `bun check` y `bun fmt` corren los scripts del mismo nombre de `reloop/package.json`. El Bun 1.4.5 publicado no trae linter propio (solo las versiones canary), así que `lint` usa oxlint, con la config que también lee el linter de Bun. Los `.js` clásicos de `web/public/` y los `<script>` inline de las páginas todavía no se lintean ni se formatean.
+- 🧹 `bun lint`, `bun check` y `bun fmt` corren los scripts del mismo nombre de `reloop/package.json`. `lint` usa oxlint. El linter que trae Bun desde la 1.5 lee la misma config, pero el gate sigue con oxlint. Los `.js` clásicos de `web/public/` y los `<script>` inline de las páginas todavía no se lintean ni se formatean.
 
 - 📜 `web/src/comun.ts` es lo que comparten todas las páginas (`esc` y los textos de Claude atento). Vite lo compila a `/comun.js` como **script clásico**, no como módulo: un `type="module"` corre recién al terminar de leer la página y los scripts inline lo necesitan antes. Por eso las páginas lo cargan con `<script vite-ignore src="/comun.js">`, primero en el `<head>` (`vite-plugins/classic-script.ts` lo genera).
 - 🧷 Las páginas salen iguales a las fuentes: los `<style>` no se minifican, y no hay `assets/` con hash. El `<head>` de la página de un video (título y vista previa del link) lo arma el servidor (`videoHead` en `web/src/server/routes/pages.ts`).
@@ -182,7 +182,7 @@ Instala lo que falta, arma la carpeta de trabajo y prueba que todo ande. Si se c
 1. 📦 Instalá la base del kit en `~/ekia`:
    - **Python**, en `python/`: la versión de `.python-version`, con los paquetes de `tools/requirements.txt` y `tools/requirements.lock` para fijar las versiones (`uv pip install -r tools/requirements.txt -c tools/requirements.lock`). El lock se generó en Windows: en Mac no uses `uv pip sync`, porque trae paquetes que ahí no existen.
    - **Node**, en `node/`: la versión de `engines` en `reloop/package.json`.
-   - **Bun**: el zip oficial de la [versión 1.4.5](https://github.com/oven-sh/bun/releases/tag/bun-v1.4.5) para tu sistema. Su ejecutable va en `bun/bun.exe` (Windows) o `bun/bin/bun` (Mac).
+   - **Bun**: el zip oficial de la [versión 1.5.0](https://github.com/oven-sh/bun/releases/tag/bun-v1.5.0) para tu sistema. Su ejecutable va en `bun/bun.exe` (Windows) o `bun/bin/bun` (Mac).
    - **ffmpeg y ffprobe**, en `bin/`: el 8.0.1 que baja `static-ffmpeg`. En Linux, el 7.0.2 de `imageio-ffmpeg` une los clips de 60 cuadros por segundo a 25, sin avisar.
    - **El modelo de transcripción**, en `model/`: [`sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8`](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models), descomprimido.
 2. ⬇️ Traé este repo encima:
