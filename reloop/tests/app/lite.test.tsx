@@ -303,7 +303,7 @@ describe("Reloop Lite", () => {
     expect(campaign.value).toHaveLength(120);
     fireEvent.input(campaign, { target: { value: "Verano" } });
     fireEvent.click(dialog.getByRole("button", submit));
-    await dialog.findByText("Resultados guardados.");
+    await dialog.findByText("Resultados guardados. El video ya cuenta como publicado.");
     expect(dialog.getByText("0,0000001")).toBeTruthy();
     fireEvent.click(dialog.getByRole("button", { name: "Cerrar" }));
     const reopened = await open();
