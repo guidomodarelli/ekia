@@ -80,7 +80,7 @@ class LearnedTest(unittest.TestCase):
         """What Claude really writes: a RELOOP_LISTO line per piece, as it is asked, and sometimes a comment before the JSON."""
         answer = '{"event":"complete","message":"Quedó el carrusel","outputs":["piece:e1690b0e068"]}'
         line = "RELOOP_LISTO piece:e1690b0e068"
-        for final in (f"{line}\n\n{answer}", f"{line}\n```json\n{answer}\n```", f"{answer}\n\n{line}",
+        for final in (f"{line}\n\n{answer}", f"{line}\n```json\n{answer}\n```", f"```json\n  {answer}\n```", f"{answer}\n\n{line}",
                       f"El carrusel ya estaba.\n\n- **Dibujos:** son propios.\n\n{line}\n\n{answer}",
                       f"{{así}} quedó\n{json.dumps(json.loads(answer), indent=1)}"):
             with self.subTest(final=final):

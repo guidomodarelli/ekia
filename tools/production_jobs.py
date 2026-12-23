@@ -141,7 +141,7 @@ def learned_from(answer):
 def answer_of(final):
     """The JSON object the message ends with, or None. Claude may write the RELOOP_LISTO lines or a comment before it."""
     text = CHECKPOINT.sub("", final).strip().removesuffix("```").rstrip()
-    for start in re.finditer(r"^\{", text, re.MULTILINE):
+    for start in re.finditer(r"^[ \t]*\{", text, re.MULTILINE):
         try:
             answer = json.loads(text[start.start():])
         except ValueError:
