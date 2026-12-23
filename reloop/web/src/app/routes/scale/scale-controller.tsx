@@ -404,8 +404,8 @@ export function useScaleController(deps: ScaleControllerDeps) {
     }
   }
 
-  function newProject(group?: ProjectGroupId) {
-    projectDialogs.openProject({ origin: "escala", ...(group ? { group } : {}) });
+  function newProject() {
+    projectDialogs.openProject({ origin: "escala" });
   }
 
   function folderToProject(folder: Folder, group?: ProjectGroupId) {

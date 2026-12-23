@@ -10,6 +10,7 @@ import { nextUpdatedAt } from "../storage/document-text.ts";
 import { checkCaptures, isCaptureId } from "../storage/outcome-captures.ts";
 import { readRevision } from "../storage/comparison-data.ts";
 import { comparisonBrief } from "../storage/comparison-brief.ts";
+import { pieceKey, readPiece, updatePiece } from "../storage/studio.ts";
 import { readWatchState } from "../storage/watch-state.ts";
 import { JOB_CONFLICT, findJob, publicJob, readJob, writeJob, type JobRecord } from "./job-store.ts";
 import { availableResources, checkResources, recordingSources } from "./resources.ts";
@@ -25,6 +26,7 @@ const DELIVERIES: Record<JobKind, string[]> = {
   variants: ["video", "piece"],
   stories: ["story", "piece"],
   carousel: ["piece"],
+  storySlides: ["piece"],
   results: [],
 };
 const AUTO_LEASE_MS = 120_000;
@@ -123,7 +125,11 @@ function replay(current: JobRecord, job: JobRequest) {
 export async function createJob(env: Bindings, id: string, sent: Record<string, unknown>) {
   const request = requestOf(sent);
   const existing = await findJob(env, id);
-  if (existing) return replay(existing.job, request);
+  if (existing) {
+    const replayed = replay(existing.job, request);
+    await takePiece(env, replayed);
+    return replayed;
+  }
   const expected = request.kind === "variants" ? requestedPieces(request.request) : undefined;
   if (expected && expected > briefLimits.resources)
     fail(400, "Dividí el pedido en grupos de hasta " + briefLimits.resources + " piezas.");
@@ -147,7 +153,10 @@ export async function createJob(env: Bindings, id: string, sent: Record<string, 
     leaseUntil: null,
   };
   await checkMaterial(env, request);
-  if (await writeJob(env, job)) return publicJob(job);
+  if (await writeJob(env, job)) {
+    await takePiece(env, job);
+    return publicJob(job);
+  }
   const { job: current } = await readJob(env, id);
   return replay(current, request);
 }
@@ -164,6 +173,48 @@ async function save(env: Bindings, job: JobRecord, etag: string, transition = tr
   }
   if (!(await writeJob(env, job, etag))) fail(409, JOB_CONFLICT);
   return publicJob(job);
+}
+
+/** The Estudio's piece a request redoes: its own project, in a request for pieces (`studio.py` delivers over it). */
+function redonePieceId(job: Job): string | null {
+  const isRedo = job.projectId.startsWith("piece:") && job.resources.includes(job.projectId);
+  return isRedo && DELIVERIES[job.kind].includes("piece") ? job.projectId.slice("piece:".length) : null;
+}
+
+/** A piece with a request to redo it is «Hacer de nuevo» from the moment Reloop has the request. */
+async function takePiece(env: Bindings, job: Job): Promise<void> {
+  const id = redonePieceId(job);
+  if (!id || job.state !== "queued") return;
+  const taken = await updatePiece(env, id, (piece) => {
+    if (piece.estado === "hacer_de_nuevo") return false;
+    piece.estado = "hacer_de_nuevo";
+  });
+  // sending the same request again tries it again
+  if (!taken) fail(409, "La pieza cambió mientras se pedía. Volvé a intentar.");
+}
+
+/**
+ * The piece of a canceled redo goes back to review: nobody is on it, whoever has the page open. When the assistant
+ * says it stopped (`stopped`), the piece was already released on canceling: if it is «Hacer de nuevo» it is another request's.
+ */
+async function releasePiece(env: Bindings, job: Job, stopped = false): Promise<void> {
+  const id = redonePieceId(job);
+  if (!id || (job.state !== "cancelling" && job.state !== "cancelled")) return;
+  const current = await readPiece(env, pieceKey(id));
+  if (!current) return; // it is in the trash
+  const released = await updatePiece(
+    env,
+    id,
+    (piece) => {
+      if (stopped ? piece.estado === "hacer_de_nuevo" : piece.estado !== "hacer_de_nuevo" && !piece.trabajando)
+        return false;
+      if (piece.estado === "hacer_de_nuevo") piece.estado = "revisar";
+      piece.trabajando = null;
+    },
+    current,
+  );
+  if (!released)
+    console.error(`jobs:releasePiece no pudo liberar la pieza ${id} del pedido ${job.id}: cambió a la vez`);
 }
 
 export async function claimJob(env: Bindings, id: string, sent: Record<string, unknown>) {
@@ -219,11 +270,14 @@ export async function changeJob(env: Bindings, id: string, sent: Record<string, 
     case "resume":
       if (!canResume(job.state)) fail(409, JOB_CONFLICT);
       job.state = "queued";
+      await takePiece(env, job);
       break;
     default:
       fail(400, "Elegí cómo seguir con este pedido.");
   }
-  return save(env, job, etag);
+  const saved = await save(env, job, etag);
+  await releasePiece(env, saved);
+  return saved;
 }
 
 export async function reportJob(env: Bindings, id: string, sent: Record<string, unknown>) {
@@ -280,5 +334,7 @@ export async function reportJob(env: Bindings, id: string, sent: Record<string, 
       fail(400, "Revisá el estado enviado por el asistente.");
   }
   await keepLearned(env, job.projectId, learned, "Lo pediste en «" + job.title + "»");
-  return save(env, job, etag, sent.event !== "progress");
+  const saved = await save(env, job, etag, sent.event !== "progress");
+  await releasePiece(env, saved, true);
+  return saved;
 }

@@ -1,7 +1,7 @@
 /**
  * Creating a Contenido a escala project and loading its raw videos, in one dialog: from the library («Nuevo proyecto»,
  * «Llevar a Contenido a escala» of a folder), from Guiones («Editar a escala», with the script) or from Contenido a
- * escala (the «+» of each group; «Cargar el crudo» of a project that waits for it). Opened with
+ * escala («+ Nuevo proyecto»; «Cargar el crudo» of a project that waits for it). Opened with
  * `useProjectDialogs().openProject` (components/project-dialogs.tsx).
  *
  * The project is created (`POST /api/scale`), each raw video goes up to its «Crudos» folder with the recorder's upload
@@ -281,7 +281,7 @@ export function NewProjectDialog({
       titleClassName="display-title text-[clamp(28px,7vw,34px)] leading-[1.05]"
       description={text}
       className="sm:max-w-[35rem]"
-      hideCloseButton
+      hideCloseButton={busy} // a project being made is not left halfway
       onOpenAutoFocus={(event) => {
         event.preventDefault();
         (nameRef.current && !initialName ? nameRef.current : okRef.current)?.focus();
@@ -293,9 +293,6 @@ export function NewProjectDialog({
               {`${files.length} video${files.length > 1 ? "s" : ""} · ${fileSizeText(totalBytes)}`}
             </span>
           ) : null}
-          <Button variant="outline" disabled={busy} onClick={() => onDone(null)}>
-            Cancelar
-          </Button>
           <Button ref={okRef} variant="default" type="submit" form={formId} disabled={!ready || busy}>
             {busyLabel ?? okLabel}
           </Button>

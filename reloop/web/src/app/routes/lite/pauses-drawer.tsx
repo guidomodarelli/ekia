@@ -4,7 +4,6 @@
  * and plays the reel from a second before it.
  */
 import { cn } from "cn";
-import { Button } from "../../../ui/button.tsx";
 import { Sheet } from "../../../ui/dialog.tsx";
 import { PauseReview } from "../../components/pause-review.tsx";
 
@@ -32,19 +31,11 @@ export function PausesDrawer({
       side="right"
       title="Pausas"
       titleClassName="display-title text-2xl"
-      hideCloseButton
       className={cn(
         "w-[min(92vw,420px)] gap-0 p-0 pt-[env(safe-area-inset-top,0px)] data-[side=right]:sm:max-w-[420px]",
-        "[&_[data-slot=sheet-header]]:border-b [&_[data-slot=sheet-header]]:p-4 [&_[data-slot=sheet-header]]:pr-20",
+        "[&_[data-slot=sheet-header]]:border-b [&_[data-slot=sheet-header]]:p-4",
       )}
     >
-      <Button
-        variant="ghost"
-        className="absolute top-[calc(0.75rem+env(safe-area-inset-top,0px))] right-3"
-        onClick={onClose}
-      >
-        Listo
-      </Button>
       <div
         className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4"
         style={{ paddingBottom: "max(env(safe-area-inset-bottom,0px),22px)" }}

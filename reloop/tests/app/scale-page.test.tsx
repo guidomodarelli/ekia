@@ -839,9 +839,11 @@ describe("scale: the project dialogs", () => {
     const user = userEvent.setup({ applyAccept: false });
     await screen.findByRole("heading", { level: 1, name: "Mate en 30 segundos" });
 
-    await user.click(screen.getByRole("button", { name: "Nuevo proyecto en Clientes" }));
+    // one way to start a project: its group is chosen in the dialog
+    expect(screen.queryAllByRole("button", { name: /Nuevo proyecto/ })).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "+ Nuevo proyecto" }));
     const dialog = await screen.findByRole("dialog", { name: "Nuevo proyecto" });
-    expect(within(dialog).getByRole("radio", { name: "Clientes" }).getAttribute("aria-checked")).toBe("true");
+    await user.click(within(dialog).getByRole("radio", { name: "Clientes" }));
     await user.type(within(dialog).getByRole("textbox", { name: "Nombre del proyecto" }), "Mate");
     const picker = within(dialog).getByLabelText(/Arrastrá acá el video que grabaste/);
     await user.upload(picker, new File(["hola"], "notas.txt", { type: "text/plain" }));
@@ -853,7 +855,7 @@ describe("scale: the project dialogs", () => {
     expect((within(dialog).getByRole("button", { name: "Subir y seguir" }) as HTMLButtonElement).disabled).toBe(false);
     expect(sent(server, "PATCH", "/api/scale/espera")).toEqual([]);
 
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(dialog).getByRole("button", { name: "Cerrar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 

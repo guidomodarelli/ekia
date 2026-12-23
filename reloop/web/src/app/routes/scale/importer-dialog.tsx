@@ -418,15 +418,9 @@ function ImporterBody({ sourceId }: { sourceId: string }) {
           )}
         </section>
       </div>
-      <div className="flex items-center gap-3 border-t border-border px-4 py-3 pb-[calc(12px+env(safe-area-inset-bottom))] text-xs text-muted-foreground min-[761px]:px-5 min-[761px]:pb-3 min-[761px]:text-[13px]">
-        <span>Lo que sumás va al final del armador, con el nombre de dónde viene. Después lo movés donde quieras.</span>
-        <Button className="ml-auto flex-none" onClick={() => scale.setImporterSource(null)}>
-          Listo
-        </Button>
-      </div>
       <div
         className={cn(
-          "dark absolute right-[18px] bottom-[70px] hidden aspect-[9/16] w-[132px] overflow-hidden rounded-lg bg-background shadow-lg",
+          "dark absolute right-[18px] bottom-[18px] hidden aspect-[9/16] w-[132px] overflow-hidden rounded-lg bg-background shadow-lg",
           listening && "block",
         )}
         aria-hidden="true"

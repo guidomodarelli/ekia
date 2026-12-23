@@ -9,6 +9,7 @@ export const taskNames = {
   variants: "Sacar varias piezas",
   stories: "Armar historias",
   carousel: "Armar un carrusel",
+  storySlides: "Diseñar historias",
   results: "Leer las estadísticas",
 } as const;
 export const jobStateNames = {

@@ -519,7 +519,7 @@ describe("Reloop Lite", () => {
     expect(reads).toHaveLength(1);
   });
 
-  it("opens the comments drawer in time order, and closes it when one is picked or with Listo", async () => {
+  it("opens the comments drawer in time order, and closes it when one is picked or with ✕", async () => {
     mountAt(`/lite/v/${REEL}`, reloop.baseUrl);
     fireEvent.click(await screen.findByRole("button", { name: "Comentarios (2)" }));
 
@@ -537,7 +537,7 @@ describe("Reloop Lite", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Comentarios (2)" }));
     fireEvent.click(
-      within(await screen.findByRole("dialog", { name: "Comentarios" })).getByRole("button", { name: "Listo" }),
+      within(await screen.findByRole("dialog", { name: "Comentarios" })).getByRole("button", { name: "Cerrar" }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Comentarios" })).toBeNull());
   });
@@ -567,7 +567,7 @@ describe("Reloop Lite", () => {
       decision: "ok",
     });
 
-    fireEvent.click(within(drawer).getByRole("button", { name: "Listo" }));
+    fireEvent.click(within(drawer).getByRole("button", { name: "Cerrar" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Pausas" })).toBeNull());
     expect(screen.getByRole("button", { name: "Pausas (1 para decidir)" })).toBeTruthy();
   });

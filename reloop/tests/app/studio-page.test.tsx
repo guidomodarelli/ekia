@@ -1,8 +1,8 @@
 /**
  * The Studio (`/studio`, stories and carousels) in the React app, mounted for real in jsdom against a real HTTP server
- * that answers like Reloop's `/api/studio/*` (fake-reloop.ts): asking Claude for a piece from each source (the request is
- * copied), the captures that go up to Reloop, the pieces of each tab, the request that opens its piece when it arrives,
- * and a piece slide by slide (comments with marks, versions, «Hacer de nuevo», «Aprobar») with the address of the old
+ * that answers like Reloop's `/api/studio/*` (fake-reloop.ts): asking Claude for a piece from each source (the
+ * request goes to the queue and its piece opens when it is ready), the captures that go up to Reloop, the pieces of each
+ * tab, and a piece slide by slide (comments with marks, versions, «Hacer de nuevo», «Aprobar») with the address of the old
  * page (`/studio#/pieza/<id>`).
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -14,12 +14,12 @@ import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
 import { notify } from "../../web/src/ui/toaster.tsx";
 import { installFakeMicrophone } from "./fake-microphone.ts";
-import { startFakeReloop, type FakeReloop, type FakeRequest, type FakeRoutes } from "./fake-reloop.ts";
+import { startFakeReloop, type FakeAnswer, type FakeReloop, type FakeRequest, type FakeRoutes } from "./fake-reloop.ts";
+import { createFakeJobs, type FakeJob } from "./production/fake-jobs.ts";
 
 const CAROUSEL = "e1111111111";
 const STORIES = "e2222222222";
 const REDO = "e3333333333";
-const ARRIVED = "e4444444444";
 
 const LONG_COMMENT =
   "La segunda línea del título queda muy pegada al borde de abajo y en el celu se corta la última palabra; probá achicar la letra un punto o subir todo el bloque.";
@@ -130,7 +130,7 @@ function studioRoutes(pieces: Map<string, Piece>): FakeRoutes {
     [`GET /api/studio/piece/${CAROUSEL}`]: () => answer(CAROUSEL),
     [`PATCH /api/studio/piece/${CAROUSEL}`]: (request: FakeRequest) => {
       const piece = pieces.get(CAROUSEL)!;
-      piece["estado"] = (request.json as { estado: string }).estado;
+      Object.assign(piece, request.json);
       return answer(CAROUSEL);
     },
     [`POST /api/studio/piece/${CAROUSEL}/comment`]: (request: FakeRequest) => {
@@ -181,6 +181,26 @@ async function toastSaying(text: string): Promise<HTMLElement> {
  */
 const topBar = (): HTMLElement => screen.getAllByRole("banner")[0]!;
 
+/** The page looks at a request in course every few seconds. */
+const POLL_WAIT = { timeout: 8000 };
+/** The person comes back to the window: the page asks Reloop again. */
+const refocus = () => act(() => void window.dispatchEvent(new Event("visibilitychange")));
+
+/** A request already in the queue. */
+const job = (values: Partial<FakeJob>): FakeJob => ({
+  id: "pedido",
+  projectId: "project:pedido",
+  request: "Un pedido",
+  kind: "carousel",
+  mode: "auto",
+  resources: [],
+  state: "queued",
+  revision: 1,
+  message: "",
+  outputs: [],
+  ...values,
+});
+
 /** Claude's next version, with these slides; the page asks again when the person comes back to its window. */
 async function newVersionArrives(pieces: Map<string, Piece>, slides: string[]): Promise<void> {
   const piece = pieces.get(CAROUSEL)!;
@@ -190,7 +210,7 @@ async function newVersionArrives(pieces: Map<string, Piece>, slides: string[]): 
     placas,
     versiones: [...(piece["versiones"] as unknown[]), { version: 3, placas }],
   });
-  act(() => void window.dispatchEvent(new Event("visibilitychange")));
+  refocus();
   await screen.findByRole("option", { name: "Versión 3 (la última)" });
 }
 const commentBox = (number: number) =>
@@ -202,6 +222,8 @@ describe("the Studio", () => {
   const pieces = new Map<string, Piece>();
   /** What the page copied: jsdom has no clipboard (Chromium and WebKit do), so this stands in for it. */
   const copied: string[] = [];
+  /** Claude's queue: what the page asked for. */
+  let jobs = createFakeJobs();
   /** The person, with user-event (`applyAccept: false`: the page itself filters what is not an image). */
   let user: UserEvent;
 
@@ -219,6 +241,22 @@ describe("the Studio", () => {
     pieces.clear();
     pieces.set(CAROUSEL, carousel());
     Object.assign(reloop.routes, studioRoutes(pieces));
+    jobs = createFakeJobs();
+    jobs.install(reloop.routes);
+    const submit = reloop.routes["PUT /api/production/jobs/*"] as (request: FakeRequest) => FakeAnswer;
+    reloop.routes["PUT /api/production/jobs/*"] = (request: FakeRequest) => {
+      // and takes the one it is asked to redo
+      if ((request.json as { projectId: string }).projectId === "piece:" + CAROUSEL)
+        pieces.get(CAROUSEL)!["estado"] = "hacer_de_nuevo";
+      return submit(request);
+    };
+    const queue = reloop.routes["PATCH /api/production/jobs/*"] as (request: FakeRequest) => FakeAnswer;
+    reloop.routes["PATCH /api/production/jobs/*"] = (request: FakeRequest) => {
+      // Reloop frees the piece of a canceled redo (tests/server/production-jobs.test.ts)
+      if ((request.json as { action: string }).action === "cancel")
+        Object.assign(pieces.get(CAROUSEL)!, { estado: "revisar", trabajando: null });
+      return queue(request);
+    };
     reloop.requests.length = 0;
     copied.length = 0;
     localStorage.clear();
@@ -316,40 +354,65 @@ describe("the Studio", () => {
     expect(notice.textContent).toContain("Reloop respondió: Algo falló en el Estudio: probá de nuevo (error 500).");
   });
 
-  it("copies the request from one of your videos, and then waits for the piece", async () => {
+  it("asks Claude from one of your videos, and opens the piece when it is ready", async () => {
     localStorage.setItem("studio_mode", "carrusel");
-    mountAt("/studio", reloop.baseUrl);
+    const router = mountAt("/studio", reloop.baseUrl);
     const videoPicker = await screen.findByRole("combobox", { name: "El video" });
     await screen.findByRole("option", { name: "Mi podcast 12" });
     expect(screen.getByRole("option", { name: "Reel del lunes" })).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "Dictar tu idea" }));
+    expect(screen.getByRole("button", { name: "Dictar tu idea" })).toBeTruthy();
     await user.selectOptions(videoPicker, "f1f1f1f1f1");
     await user.type(screen.getByRole("textbox", { name: "Tu idea" }), "lo del final");
-    await user.click(await screen.findByRole("button", { name: "Copiar el pedido para Claude" }));
+    await user.click(await screen.findByRole("button", { name: "Pedírselo a Claude" }));
 
-    await waitFor(() =>
-      expect(copied).toEqual([
-        'Armame un carrusel en el Estudio de Reloop con mi video "Mi podcast 12" (Reloop f1f1f1f1f1). Lo que quiero: lo del final',
-      ]),
-    );
-    expect(await toastSaying("Copiado: pegalo en el chat de Claude. Lo que arme aparece acá solo.")).toBeTruthy();
+    expect(await screen.findByText("En espera")).toBeTruthy();
+    expect(jobs.sent).toHaveLength(1);
+    expect(jobs.sent[0]).toMatchObject({
+      kind: "carousel",
+      resources: ["video:f1f1f1f1f1"],
+      request: 'Armame un carrusel con mi video "Mi podcast 12". Lo que quiero: lo del final',
+    });
+    expect(copied).toEqual([]);
     expect(localStorage.getItem("studio_video")).toBe("f1f1f1f1f1");
-    expect((screen.getByRole("textbox", { name: "Tu idea" }) as HTMLTextAreaElement).value).toBe("");
-    expect(await screen.findByText("Pegá el pedido en el chat de Claude. Lo que arme aparece acá solo.")).toBeTruthy();
-
-    await user.click(screen.getByRole("button", { name: "Copiar de nuevo" }));
-    await waitFor(() => expect(copied).toHaveLength(2));
-    expect(copied[1]).toBe(copied[0]);
-
-    await user.click(screen.getByRole("button", { name: "Cancelar" }));
     await waitFor(() =>
-      expect(screen.queryByText("Pegá el pedido en el chat de Claude. Lo que arme aparece acá solo.")).toBeNull(),
+      expect((screen.getByRole("textbox", { name: "Tu idea" }) as HTMLTextAreaElement).value).toBe(""),
     );
-    expect(localStorage.getItem("studio_pending_request")).toBeNull();
+
+    jobs.advance({ state: "completed", message: "Quedó tu carrusel.", outputs: [`piece:${CAROUSEL}`] });
+    expect(await screen.findByRole("heading", { level: 1, name: "Cinco errores al editar" }, POLL_WAIT)).toBeTruthy();
+    expect(router.state.location.hash).toBe(`/pieza/${CAROUSEL}`);
+  }, 15_000);
+
+  it("keeps the idea and the captures when Reloop could not take the request", async () => {
+    reloop.routes["PUT /api/production/jobs/*"] = { status: 500, body: { error: "R2 no respondió" } };
+    sessionStorage.setItem("studio_captures_historias", JSON.stringify(["a1a1a1a1a1"]));
+    localStorage.setItem("studio_source_historias", "inspirado");
+    mountAt("/studio", reloop.baseUrl);
+    await user.type(await screen.findByRole("textbox", { name: "Tu idea" }), "mi rutina");
+    await user.click(await screen.findByRole("button", { name: "Pedírselo a Claude" }));
+
+    expect(await screen.findByText(/No se pudo mandar el pedido/, { selector: "[data-sonner-toast] *" })).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: "Tu idea" }) as HTMLTextAreaElement).value).toBe("mi rutina");
+    expect(document.querySelector('img[src="/raw/a1a1a1a1a1"]')).toBeTruthy();
   });
 
-  it("from a topic asks for a little more, and Enter copies it", async () => {
+  it("each tab follows its own request, and redoing a piece stays with that piece", async () => {
+    jobs.sent.push(
+      job({ id: "carrusel-en-curso", kind: "carousel", request: "Un carrusel sobre luz" }),
+      job({ id: "pieza-de-nuevo", kind: "carousel", resources: [`piece:${CAROUSEL}`], request: "Hacé de nuevo" }),
+    );
+    mountAt("/studio", reloop.baseUrl);
+    await screen.findByRole("heading", { level: 1, name: "¿Qué historias armamos?" });
+    await waitFor(() => expect(requestsTo(reloop, "GET", "/api/production/jobs")).not.toHaveLength(0));
+    expect(screen.queryByRole("region", { name: "Estado del pedido" })).toBeNull();
+
+    await user.click(screen.getByRole("tab", { name: "Carruseles" }));
+    const status = await screen.findByRole("region", { name: "Estado del pedido" });
+    expect(within(status).getByRole("heading", { name: "Armar un carrusel" })).toBeTruthy();
+  });
+
+  it("from a topic asks for a little more, and Enter sends it", async () => {
     mountAt("/studio", reloop.baseUrl);
     await user.click(await screen.findByRole("radio", { name: /De un tema/ }));
     const idea = screen.getByRole("textbox", { name: "Tu idea" });
@@ -358,14 +421,18 @@ describe("the Studio", () => {
 
     await user.type(idea, "edición{Enter}");
     expect(await toastSaying("Contá un poco más: con una o dos frases alcanza.")).toBeTruthy();
-    expect(copied).toEqual([]);
+    expect(jobs.sent).toEqual([]);
     expect(localStorage.getItem("studio_draft_historias")).toBe("edición"); // the draft stays
 
     await user.clear(idea);
     await user.type(idea, "cómo edito un reel en diez minutos{Enter}");
     await waitFor(() =>
-      expect(copied).toEqual([
-        "Armame una secuencia de historias en el Estudio de Reloop sobre esto: cómo edito un reel en diez minutos",
+      expect(jobs.sent).toMatchObject([
+        {
+          kind: "storySlides",
+          resources: [],
+          request: "Armame una secuencia de historias sobre esto: cómo edito un reel en diez minutos",
+        },
       ]),
     );
     expect(localStorage.getItem("studio_source_historias")).toBe("tema");
@@ -396,36 +463,13 @@ describe("the Studio", () => {
 
     await user.type(screen.getByRole("textbox", { name: "De quién es" }), "@otra");
     await user.type(screen.getByRole("textbox", { name: "Tu idea" }), "mi rutina");
-    await user.click(await screen.findByRole("button", { name: "Copiar el pedido para Claude" }));
-    await waitFor(() => expect(copied).toHaveLength(1));
-    expect(copied[0]).toBe(
-      `Armame una secuencia de historias en el Estudio de Reloop inspirado en otro creador (@otra). Mirá las capturas que subí a Reloop (${id}): tomá la estructura y el ritmo, no sus textos. Mi tema: mi rutina`,
+    await user.click(await screen.findByRole("button", { name: "Pedírselo a Claude" }));
+    await waitFor(() => expect(jobs.sent).toHaveLength(1));
+    expect(jobs.sent[0]!.request).toBe(
+      `Armame una secuencia de historias inspirada en otro creador (@otra). Capturas de referencia: ${id}. Mi tema: mi rutina`,
     );
     await waitFor(() => expect(sessionStorage.getItem("studio_captures_historias")).toBeNull());
     expect(document.querySelector(`img[src="/raw/${id}"]`)).toBeNull();
-  });
-
-  it("opens the piece Claude made for the request on its own", async () => {
-    reloop.routes["GET /api/studio/pieces"] = {
-      status: 200,
-      body: { piezas: [row(pieces.get(CAROUSEL)!), { ...REDO_ROW, id: ARRIVED, titulo: "La nueva" }] },
-    };
-    reloop.routes[`GET /api/studio/piece/${ARRIVED}`] = {
-      status: 200,
-      body: { pieza: { ...carousel(), id: ARRIVED, titulo: "La nueva", comentarios: [] } },
-    };
-    localStorage.setItem(
-      "studio_pending_request",
-      JSON.stringify({ t: Date.now(), modo: "historias", p: "Armame…", conocidos: [CAROUSEL] }),
-    );
-    const router = mountAt("/studio", reloop.baseUrl);
-
-    expect(await screen.findByRole("heading", { level: 1, name: "La nueva" })).toBeTruthy();
-    expect(router.state.location.hash).toBe(`/pieza/${ARRIVED}`);
-    expect(localStorage.getItem("studio_pending_request")).toBeNull();
-    await user.click(screen.getByRole("link", { name: "‹ Estudio" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "¿Qué carrusel hacemos?" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Carruseles" }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("shows a piece slide by slide with its comments, the post text and what to add in Instagram", async () => {
@@ -617,7 +661,7 @@ describe("the Studio", () => {
     expect(requestsTo(reloop, "DELETE", `/api/studio/piece/${CAROUSEL}/comment?cid=c1`)).toHaveLength(1);
   });
 
-  it("«Hacer de nuevo» needs a comment, marks it, copies the request, and «Volver a Revisar» undoes it", async () => {
+  it("«Hacer de nuevo» needs a comment, asks Claude and shows how it goes, and canceling puts it back in review", async () => {
     pieces.get(CAROUSEL)!.comentarios = [];
     mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
     await screen.findByRole("heading", { level: 1, name: "Cinco errores al editar" });
@@ -625,6 +669,7 @@ describe("the Studio", () => {
     await user.click(screen.getByRole("button", { name: "Hacer de nuevo" }));
     expect(await toastSaying("Dejá al menos un comentario, así Claude sabe qué cambiar.")).toBeTruthy();
     expect(requestsTo(reloop, "PATCH", `/api/studio/piece/${CAROUSEL}`)).toHaveLength(0);
+    expect(jobs.sent).toEqual([]);
 
     pieces.get(CAROUSEL)!.comentarios = carousel().comentarios;
     cleanup();
@@ -632,26 +677,71 @@ describe("the Studio", () => {
     await screen.findByText("3 comentarios para Claude.");
     await user.click(screen.getByRole("button", { name: "Hacer de nuevo" }));
 
-    expect(
-      await toastSaying(
-        "Listo. Si Claude está mirando Reloop, arranca solo. Si no, pegale el pedido (ya está copiado).",
-      ),
-    ).toBeTruthy();
-    expect(requestsTo(reloop, "PATCH", `/api/studio/piece/${CAROUSEL}`).map((request) => request.json)).toEqual([
-      { estado: "hacer_de_nuevo" },
+    expect(await screen.findByText("En espera")).toBeTruthy();
+    expect(jobs.sent).toMatchObject([
+      {
+        kind: "carousel",
+        resources: [`piece:${CAROUSEL}`],
+        request: 'Hacé de nuevo "Cinco errores al editar" con mis comentarios.',
+      },
     ]);
-    expect(copied).toEqual([
-      `Hacé de nuevo la pieza ${CAROUSEL} del Estudio ("Cinco errores al editar") con mis comentarios.`,
-    ]);
-    expect(await screen.findByText(/Le pediste a Claude que la haga de nuevo/)).toBeTruthy();
-    expect(screen.getAllByText("Hacer de nuevo").length).toBeGreaterThan(0); // the status chip
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Aprobar" })).toBeNull());
+    expect(copied).toEqual([]);
 
-    await user.click(screen.getByRole("button", { name: "Copiar el pedido" }));
-    await waitFor(() => expect(copied).toHaveLength(2));
-
-    await user.click(screen.getByRole("button", { name: "Volver a Revisar" }));
+    await user.click(await screen.findByRole("button", { name: "Cancelar pedido" }));
     expect(await screen.findByRole("button", { name: "Aprobar" })).toBeTruthy();
-    expect(requestsTo(reloop, "PATCH", `/api/studio/piece/${CAROUSEL}`).at(-1)!.json).toEqual({ estado: "revisar" });
+  });
+
+  it("canceling a redo Claude had already started does not leave the piece as if Claude were on it", async () => {
+    mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
+    await user.click(await screen.findByRole("button", { name: "Hacer de nuevo" }));
+    await screen.findByText("En espera");
+    pieces.get(CAROUSEL)!["trabajando"] = { que: "Rehaciendo la placa 1" }; // what `studio.py start` writes
+
+    await user.click(await screen.findByRole("button", { name: "Cancelar pedido" }));
+    expect(await screen.findByRole("button", { name: "Aprobar" })).toBeTruthy();
+    expect(
+      screen.queryByText("Claude está trabajando."),
+      "ERROR: La pieza dice que Claude trabaja después de cancelar. POR QUÉ: nadie la está rehaciendo. CÓMO: al terminar el pedido, volvé a leer la pieza, que Reloop ya liberó (onSaved en piece-view.tsx).",
+    ).toBeNull();
+  });
+
+  it("while the request to redo is on its way, the piece cannot be approved", async () => {
+    const queue = reloop.routes["PUT /api/production/jobs/*"] as (request: FakeRequest) => FakeAnswer;
+    const gate: { open?: () => void } = {};
+    const held = new Promise<void>((resolve) => (gate.open = resolve));
+    reloop.routes["PUT /api/production/jobs/*"] = async (request: FakeRequest) => {
+      await held;
+      return queue(request);
+    };
+    mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
+    await user.click(await screen.findByRole("button", { name: "Hacer de nuevo" }));
+    const approve = screen.getByRole("button", { name: "Aprobar" }) as HTMLButtonElement;
+    const wasDisabled = approve.disabled;
+    gate.open?.();
+    await screen.findByText("En espera");
+    expect(
+      wasDisabled,
+      "ERROR: Se puede aprobar mientras se manda «Hacer de nuevo». POR QUÉ: el pedido pisaría la aprobación. CÓMO: deshabilitá «Aprobar» con claude.sending.",
+    ).toBe(true);
+  });
+
+  it("a piece left to redo without a request can be asked for again", async () => {
+    pieces.get(CAROUSEL)!["estado"] = "hacer_de_nuevo";
+    mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
+    await user.click(await screen.findByRole("button", { name: "Pedírselo a Claude" }));
+    expect(await screen.findByText("En espera")).toBeTruthy();
+    expect(jobs.sent).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Pedírselo a Claude" })).toBeNull();
+  });
+
+  it("when the request to redo could not be sent, the piece stays in review", async () => {
+    reloop.routes["PUT /api/production/jobs/*"] = { status: 500, body: { error: "R2 no respondió" } };
+    mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
+    await user.click(await screen.findByRole("button", { name: "Hacer de nuevo" }));
+    expect(await screen.findByText(/No se pudo mandar el pedido/, { selector: "[data-sonner-toast] *" })).toBeTruthy();
+    expect(requestsTo(reloop, "PATCH", `/api/studio/piece/${CAROUSEL}`)).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "Hacer de nuevo" })).toBeTruthy();
   });
 
   it("«Aprobar» leaves it approved, ready to download", async () => {

@@ -5,7 +5,7 @@
  */
 import { useNavigate } from "@tanstack/react-router";
 import { useState, type DragEvent } from "react";
-import { MoreHorizontal, Plus } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 import { cn } from "cn";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { Switch } from "../../../ui/fields.tsx";
@@ -155,7 +155,7 @@ export function ProjectZone() {
                 key={project.id}
                 className={cn(DRAGGABLE, project.oculto && "opacity-55", draggedProject === project.id && "opacity-35")}
                 draggable
-                title={`${project.oculto ? "Oculto del panel · " : ""}Arrastralo a otro grupo para moverlo`}
+                title={project.oculto ? "Oculto del panel" : undefined}
                 onDragStart={(event) => startDrag(event, { project: project.id })}
                 onDragEnd={endDrag}
               >
@@ -173,23 +173,11 @@ export function ProjectZone() {
               </span>
             );
           })}
-          <IconButton
-            variant="outline"
-            size="icon-sm"
-            label={`Nuevo proyecto en ${group.name}`}
-            icon={<Plus />}
-            onClick={() => scale.newProject(group.id)}
-          />
         </div>
       ))}
       {scale.showAll ? (
         <div className={cn(ROW, "pt-3")} role="group" aria-label="Carpetas de la biblioteca">
-          <span className={GROUP_NAME}>
-            Biblioteca
-            <small className="mt-[3px] block max-w-[112px] text-[11px] leading-[1.35] font-normal">
-              Arrastrá una carpeta a un grupo para trabajarla acá
-            </small>
-          </span>
+          <span className={GROUP_NAME}>Biblioteca</span>
           {freeFolders.length ? (
             freeFolders.map((folder) => (
               <span

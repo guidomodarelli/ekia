@@ -145,6 +145,69 @@ describe("durable jobs", () => {
     expect((await report(next.lease, "progress", "Listo", [], url))[1].state, `${cancelError}`).toBe("cancelling");
     expect((await report(next.lease, "cancelled", "Cancelado", [], url))[1].state, `${cancelError}`).toBe("cancelled");
   });
+  it("a redo takes its piece and canceling puts it back in review, even if nobody has the page open", async () => {
+    const releaseError =
+      "ERROR: La pieza sigue «Hacer de nuevo» después de cancelar el pedido. POR QUÉ: nadie la está rehaciendo y el Estudio la muestra ocupada. CÓMO: Revisá releasePiece en production/jobs.ts.";
+    const takenError =
+      "ERROR: La pieza se puede aprobar mientras hay un pedido para rehacerla. POR QUÉ: Claude la va a reemplazar. CÓMO: Revisá takePiece en production/jobs.ts.";
+    const slides = { tipo: "carrusel", fecha: "2026-11-30", titulo: "Mi carrusel", placas: [{ rol: "portada" }] };
+    const [, { pieza }] = await server.json<{ pieza: { id: string } }>("POST", "/api/studio/pieces", {
+      json: { pieza: slides },
+    });
+    const pieceUrl = "/api/studio/piece/" + pieza.id;
+    const working = { trabajando: { que: "Rehaciendo la placa 1" } };
+    const ref = "piece:" + pieza.id;
+    const redo = { ...request, projectId: ref, kind: "carousel", resources: [ref], mode: "manual" };
+    const state = async () => (await server.json<{ pieza: Record<string, unknown> }>("GET", pieceUrl))[1].pieza;
+
+    // nobody had taken it
+    const waiting = jobs + "/bd11223344556677";
+    await server.json("PUT", waiting, { json: redo });
+    expect((await state())["estado"], `${takenError}`).toBe("hacer_de_nuevo");
+    await command(1, "cancel", waiting);
+    expect(await state(), `${releaseError}`).toMatchObject({ estado: "revisar", trabajando: null });
+
+    // taken up again: it is busy from that moment
+    await command(2, "resume", waiting);
+    expect((await state())["estado"], `${takenError}`).toBe("hacer_de_nuevo");
+    await command(3, "cancel", waiting);
+    expect(await state(), `${releaseError}`).toMatchObject({ estado: "revisar", trabajando: null });
+
+    // Claude was on it: it may still say it is working until it stops
+    const taken = jobs + "/be11223344556677";
+    await server.json("PUT", taken, { json: redo });
+    await server.json("PATCH", pieceUrl, { json: working });
+    const [, { lease, job }] = await claim(taken, "codex");
+    await command(job.revision, "cancel", taken);
+    expect(await state(), `${releaseError}`).toMatchObject({ estado: "revisar", trabajando: null });
+    await server.json("PATCH", pieceUrl, { json: working });
+    await report(lease, "cancelled", "Frenado", [], taken);
+    expect(await state(), `${releaseError}`).toMatchObject({ estado: "revisar", trabajando: null });
+
+    // asked again while the first one was still stopping: its late stop does not free the piece of the new request
+    const stopping = jobs + "/af11223344556677";
+    await server.json("PUT", stopping, { json: redo });
+    const [, slow] = await claim(stopping, "codex");
+    await command(slow.job.revision, "cancel", stopping);
+    const again = jobs + "/ae11223344556677";
+    await server.json("PUT", again, { json: redo });
+    await report(slow.lease, "cancelled", "Frenado", [], stopping);
+    expect((await state())["estado"], `${takenError}`).toBe("hacer_de_nuevo");
+    await command(1, "cancel", again);
+
+    // approved in the meantime: canceling an old request does not undo it
+    const late = jobs + "/bf11223344556677";
+    await server.json("PUT", late, { json: redo });
+    await server.json("PATCH", pieceUrl, { json: { estado: "aprobado" } });
+    await command(1, "cancel", late);
+    expect((await state())["estado"], `${releaseError}`).toBe("aprobado");
+
+    // a new piece made from this one is not a redo: it stays as it was
+    const other = { ...redo, projectId: request.projectId };
+    await server.json("PUT", jobs + "/ce11223344556677", { json: other });
+    expect((await state())["estado"], `${takenError}`).toBe("aprobado");
+    await command(1, "cancel", jobs + "/ce11223344556677");
+  });
   it("lets the person leave a request that failed instead of taking it up again", async () => {
     const url = jobs + "/bc11223344556677";
     await server.json("PUT", url, { json: { ...request, mode: "manual" } });

@@ -120,10 +120,6 @@ export function StudioPage() {
   useEffect(() => {
     scrollTo(0, 0);
   }, [pieceId]);
-  const openPiece = (piece: StudioPieceRow): void => {
-    if (piece.tipo) setMode(piece.tipo);
-    goTo(pieceHash(piece.id));
-  };
 
   return (
     <SidebarLayout sidebar={{ active: "studio" }} header={<StudioHeader />}>
@@ -137,7 +133,7 @@ export function StudioPage() {
           aria-live="polite"
         >
           <StudioTabs mode={mode} onChoose={setMode} />
-          <StudioHome key={mode} mode={mode} onOpenPiece={openPiece} />
+          <StudioHome key={mode} mode={mode} onOpenPiece={(id) => goTo(pieceHash(id))} />
         </main>
       )}
     </SidebarLayout>

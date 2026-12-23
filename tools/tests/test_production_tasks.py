@@ -31,6 +31,8 @@ class SavedPiecesTest(unittest.TestCase):
     def test_the_instructions_name_commands_that_exist(self):
         for kind, commands in {"script": ["preproduction.py save", "preproduction.py show", "preproduction.py hook", "preproduction.py recording"],
                                "series": ["series.py save"],
+                               **{kind: ["studio.py new", "studio.py show", "studio.py start", "studio.py version", "studio.py download",
+                                         "studio.py backgrounds"] for kind in ("carousel", "storySlides")},
                                "stories": ["stories.py learnings", "stories.py list", "ideas.py list", "preproduction.py list",
                                            "preproduction.py show", "stories.py save"]}.items():
             for command in commands:
@@ -52,6 +54,14 @@ class SavedPiecesTest(unittest.TestCase):
             self.assertIn(rule, task, f"ERROR: falta «{rule}» en el guion. POR QUÉ: la persona decide y graba con lo que tiene a mano. "
                                       "CÓMO: revisá TASKS (tools/production_jobs.py).")
 
+    def test_a_studio_piece_is_redone_in_place(self):
+        for kind in ("carousel", "storySlides"):
+            for rule in ("Si en resources hay una pieza", "no una nueva", "nunca sus textos"):
+                with self.subTest(kind=kind, rule=rule):
+                    self.assertIn(rule, production_jobs.TASKS.get(kind, ""),
+                                  f"ERROR: falta «{rule}» en {kind}. POR QUÉ: «Hacer de nuevo» corrige la pieza que se ve y una referencia "
+                                  "ajena no se copia. CÓMO: revisá TASKS (tools/production_jobs.py).")
+
     def test_stories_wait_for_the_person_before_saving(self):
         task = production_jobs.TASKS["stories"]
         for rule in ("3 secuencias", "evento question", "solo las que la persona elija", "No inventes"):
@@ -72,9 +82,30 @@ class LearnedTest(unittest.TestCase):
 
         run = production_jobs.ProductionRun("http://127.0.0.1/api/production/jobs/a", http, lambda: None)
         run.lease = "x"
-        run.finish(True, json.dumps(answer), False)
+        run.finish(True, answer if isinstance(answer, str) else json.dumps(answer), False)
         report, = sent
         return report
+
+    def test_the_answer_is_the_json_the_message_ends_with(self):
+        """What Claude really writes: a RELOOP_LISTO line per piece, as it is asked, and sometimes a comment before the JSON."""
+        answer = '{"event":"complete","message":"Quedó el carrusel","outputs":["piece:e1690b0e068"]}'
+        line = "RELOOP_LISTO piece:e1690b0e068"
+        for final in (f"{line}\n\n{answer}", f"{line}\n```json\n{answer}\n```", f"```json\n  {answer}\n```", f"{answer}\n\n{line}",
+                      f"El carrusel ya estaba.\n\n- **Dibujos:** son propios.\n\n{line}\n\n{answer}",
+                      f"{{así}} quedó\n{json.dumps(json.loads(answer), indent=1)}"):
+            with self.subTest(final=final):
+                report = self.finish(final)
+                self.assertEqual((report["event"], report["message"], report["outputs"]),
+                                 ("complete", "Quedó el carrusel", ["piece:e1690b0e068"]),
+                                 "ERROR: un pedido bien hecho termina como fallado. POR QUÉ: Claude escribió algo más en el "
+                                 "mismo mensaje que el JSON. CÓMO: revisá answer_of en tools/production_jobs.py.")
+
+    def test_a_message_that_does_not_end_with_an_answer_fails(self):
+        for final in ("Listo, quedó el carrusel.", '{"event":"complete"', '{"event":"complete","message":"Listo","outputs":[]}\nAunque falta una placa.', "[]", ""):
+            with self.subTest(final=final):
+                self.assertEqual(self.finish(final)["message"], production_jobs.BAD_REPLY,
+                                 "ERROR: se da por buena una respuesta que no se entiende. POR QUÉ: la persona vería listo algo que "
+                                 "no está. CÓMO: revisá answer_of en tools/production_jobs.py.")
 
     def test_what_claude_understood_reaches_reloop(self):
         learned = {"context": {"audience": "Docentes"}, "remember": ["No usar zooms"]}
