@@ -393,7 +393,7 @@ def test_encoder_retry_rebuilds_the_whole_reel_once(tmp_path, monkeypatch):
     report = {"duration": .8, "fps": 25, "width": 640, "height": 360, "boxes": [],
               "events": [{"layer": "text", "kind": "caption", "word_index": 0,
                           "start": 0, "end": .8, "strength": .8}]}
-    render = reel.reel_renderer(cfg, report, words, source)
+    render = reel.reel_renderer(cfg, report, words, source, reel.take_of(cfg, report), 20)
     codec = video_encoder.publish(video_encoder.Device("h264_unavailable"), 1_000_000,
                                   cfg["crf"], "format=yuv420p", output, render)
     assert codec == "libx264" and len(report["boxes"]) == 1, (

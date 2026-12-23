@@ -4,6 +4,7 @@ FFmpeg defines the look: a color table is its own output for every possible YUV 
 lookup per pixel however many filters the look has. OpenCV applies the camera. Pillow keeps drawing the text and the
 graphics, directly on the frame that goes to the encoder.
 """
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 import subprocess
 
@@ -23,12 +24,13 @@ cv2.setNumThreads(1)
 
 
 def _build_table(filters):
-    values = np.arange(TABLE_SIDE * TABLE_SIDE, dtype=np.uint32)
-    planes = [((values >> shift) & 255).astype(np.uint8).tobytes() for shift in (0, 16, 8)]   # Y, U, V
+    level = np.arange(256, dtype=np.uint8)
+    planes = np.empty((3, 256, 256, 256), np.uint8)   # Y, U, V at each [U, V, Y]
+    planes[0], planes[1], planes[2] = level, level[:, None, None], level[:, None]
     chain = ",".join(filter(None, ["setparams=colorspace=bt709:range=tv", filters, "format=rgb24", "format=rgb0"]))
     pixels = subprocess.run(
         [ff.ffmpeg(), "-v", "error", "-f", "rawvideo", "-pix_fmt", "yuv444p", "-s", f"{TABLE_SIDE}x{TABLE_SIDE}",
-         "-i", "-", "-vf", chain, "-f", "rawvideo", "-"], input=b"".join(planes), capture_output=True, check=True).stdout
+         "-i", "-", "-vf", chain, "-f", "rawvideo", "-"], input=planes.tobytes(), capture_output=True, check=True).stdout
     table = np.frombuffer(pixels, np.uint32).copy()
     table.view(np.uint8)[3::4] = 255
     return table
@@ -49,6 +51,17 @@ def color_table(filters=""):
                 np.save(stream, table)
         render_cache.publish(entry, write)
     return np.load(entry, mmap_mode="r")
+
+
+def start_color_table(filters=""):
+    """Build the table in the background, if it is missing, and return the function that waits for it.
+
+    An engine calls it before mixing the sound and capturing the graphics, and waits before opening its processes:
+    otherwise each one would build the same table."""
+    builder = ThreadPoolExecutor(1)
+    table = builder.submit(color_table, filters)
+    builder.shutdown(wait=False)
+    return table.result
 
 
 @lru_cache(maxsize=4)

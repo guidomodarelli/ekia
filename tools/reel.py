@@ -30,6 +30,7 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff
+import raster
 import segments
 import video_encoder
 from console_ui import Console
@@ -96,15 +97,18 @@ def _frame_count(source, duration):
     return round((min(footage, duration) if footage else duration) * FPS)
 
 
-def reel_renderer(cfg, report, words, audio_path):
+def take_of(cfg, report):
+    """What each segment decodes from the edited take."""
+    return segments.Source(str(cfg["input"]), _sdr_filter(cfg["input"]), (report["width"], report["height"]), FPS)
+
+
+def reel_renderer(cfg, report, words, audio_path, source, frame_count):
     """Isolate measurements when a hardware export needs a CPU retry."""
-    size = report["width"], report["height"]
-    source = segments.Source(str(cfg["input"]), _sdr_filter(cfg["input"]), size, FPS)
-    frame_count = _frame_count(cfg["input"], report["duration"])
+    wait_for_table = raster.start_color_table()
 
     def render(device_args: list[str], video_args: list[str], destination: str):
         attempt = {**report, "boxes": []}
-        plans = list(islice(plan_frames(attempt, words, cfg, size), frame_count))
+        plans = list(islice(plan_frames(attempt, words, cfg, source.size), frame_count))
         placed = b_roll.placements(cfg, attempt, words, _clip_filters)
 
         def job(first, stop):
@@ -113,6 +117,7 @@ def reel_renderer(cfg, report, words, audio_path):
             near += [item for item in placed if item not in near and any(
                 item.first < support + LOOK_AHEAD and support < item.stop for support in supports)]
             return SegmentJob(plans[first:stop], near, source, frame_count)
+        wait_for_table()
         segments.render(job, paint, source, frame_count, audio_inputs=["-i", str(audio_path)],
                         audio_args=["-map", "1:a", "-c:a", "aac", "-b:a", "192k"], output=destination,
                         device_args=device_args, video_args=video_args, code=[])
@@ -121,24 +126,24 @@ def reel_renderer(cfg, report, words, audio_path):
     return render
 
 
-def _decode_filter(source, size):
+def _decode_filter(source):
     """The same picture the compositor receives, as a single filter, to measure the encoders with this take."""
-    width, height = size
-    return ",".join(filter(None, [f"fps={FPS}", _sdr_filter(source),
+    width, height = source.size
+    return ",".join(filter(None, [f"fps={source.fps}", source.filters,
                                   f"scale={width}:{height}:force_original_aspect_ratio=increase",
                                   f"crop={width}:{height}", "setsar=1"]))
 
 
 def _render(cfg, report, words, audio_path):
-    size = report["width"], report["height"]
+    source, frame_count = take_of(cfg, report), _frame_count(cfg["input"], report["duration"])
     video_filter = ("scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,"
                     "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709")
 
     report["video_encoder"] = video_encoder.export(
-        ffmpeg=ff.ffmpeg(), source=cfg["input"], size=size, fps=FPS,
-        frame_count=_frame_count(cfg["input"], report["duration"]), crf=cfg["crf"],
-        decode_filter=_decode_filter(cfg["input"], size), video_filter=video_filter,
-        output=cfg["output"], render=reel_renderer(cfg, report, words, audio_path),
+        ffmpeg=ff.ffmpeg(), source=cfg["input"], size=source.size, fps=FPS,
+        frame_count=frame_count, crf=cfg["crf"],
+        decode_filter=_decode_filter(source), video_filter=video_filter,
+        output=cfg["output"], render=reel_renderer(cfg, report, words, audio_path, source, frame_count),
     )
 
 

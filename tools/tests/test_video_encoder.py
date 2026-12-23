@@ -167,13 +167,14 @@ def test_short_probe_cannot_block_the_real_export(tmp_path, monkeypatch):
 
 def test_trial_uses_the_same_center_crop_as_the_reel(tmp_path):
     import reel
+    import segments
     source = tmp_path / "wide.mp4"
     sample = tmp_path / "sample.yuv"
     subprocess.run([ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i",
                     "color=red:s=320x180:d=21,drawbox=x=80:y=0:w=160:h=180:color=white:t=fill",
                     "-c:v", "libx264", source], check=True)
     size = (90, 160)
-    encoder.prepare_sample(ff.ffmpeg(), source, 3, reel._decode_filter(source, size),
+    encoder.prepare_sample(ff.ffmpeg(), source, 3, reel._decode_filter(segments.Source(str(source), "", size, 25)),
                            "format=yuv420p", sample)
     luminance = sample.read_bytes()[:size[0]*size[1]]
     assert min(luminance) > 225, (
