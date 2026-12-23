@@ -175,7 +175,7 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
       {
         description: "el diálogo «Nueva carpeta» (un Dialog)",
         open: async (page) => {
-          await page.getByRole("button", { name: "Nueva carpeta" }).first().click();
+          await page.getByRole("button", { name: "Nueva carpeta" }).click();
           await page.getByRole("dialog").waitFor({ state: "visible" });
         },
       },

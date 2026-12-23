@@ -276,7 +276,7 @@ Hoy, Crear, Biblioteca y los editores comparten la barra izquierda
 ```
 
 - `active`: `"today" | "create" | "library" | "preproduction" | "ideas" | "series" | "stories" | "studio" | "scale"`. La biblioteca pasa además `currentFolderId` y
-  `libraryActions` (Nueva carpeta y Papelera).
+  `libraryActions` (Papelera).
 - En menos de 768 px la barra se esconde y el primer botón de la cabecera («Abrir el menú») la abre como panel; un link,
   tocar afuera o Escape la cierran. Abierta como panel, marca `data-modal-open` y los atajos del video no corren.
 - El video (`/v/$id`) necesita todo el ancho: usa `SidebarPanelLayout` (la barra siempre como panel) y pone

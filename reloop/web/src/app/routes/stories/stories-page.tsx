@@ -320,7 +320,7 @@ function StoryGroupSection({
       <h2 id={headingId} className="text-[19px] leading-tight font-medium">
         {group.label}
       </h2>
-      <p className="mt-0.5 text-[13.5px] text-muted-foreground">{group.hint}</p>
+      {group.hint ? <p className="mt-0.5 text-[13.5px] text-muted-foreground">{group.hint}</p> : null}
       {group.stories.length ? (
         <ul aria-label={`Historias ${group.label}`} className="mt-1">
           {group.stories.map((story) => (
