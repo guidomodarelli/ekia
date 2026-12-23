@@ -60,6 +60,7 @@ REQUIREMENT_FILES = ("tools/requirements.txt", "tools/tests/requirements.txt", "
 WORK_FOLDER_NAME = "Editar con IA"
 WORK_SUBFOLDERS = ("1 References", "2 Raw", "3 Edited")
 HOOKS_FOLDER = "githooks"
+MOTION = os.path.join(os.path.dirname(os.path.abspath(__file__)), "motion")
 STAGING_FOLDER = ".install"   # inside the kit, so moving what is ready into place is a rename; removed when it all went well
 
 JOIN_FRAME_RATE = "60/1"
@@ -264,6 +265,7 @@ class Installation:
             Step("ffmpeg y ffprobe", self.ffmpeg_missing, self.install_ffmpeg),
             Step("Modelo de transcripción", self.model_missing, self.install_model),
             Step("Dependencias de Reloop", self.reloop_missing, self.install_reloop),
+            Step("Motor 3D", self.motion_missing, self.install_motion),
             Step("Carpeta de trabajo", self.work_folder_missing, self.install_work_folder),
             Step("Modelo para limpiar la voz", self.voice_model_missing, self.install_voice_model),
             Step("Arial Black", self.font_missing, self.install_font),
@@ -332,19 +334,23 @@ class Installation:
     def reloop_missing(self):
         """The versions in package.json are exact, so each installed package is compared with its own."""
         wanted = {**self.reloop_package["dependencies"], **self.reloop_package["devDependencies"]}
-        for name, version in wanted.items():
-            try:
-                with open(os.path.join(ff.RELOOP, "node_modules", *name.split("/"), "package.json"), encoding="utf-8") as handle:
-                    found = json.load(handle)["version"]
-            except (OSError, ValueError, KeyError):
-                found = "nada"
-            if found != version:
-                return f"de {name} hace falta {version} y hay {found}"
-        return None
+        return ff.outdated_package(ff.RELOOP, wanted)
 
     def install_reloop(self, _):
         run_command([ff.bun_path(), "install", "--frozen-lockfile"], "instalar las dependencias de Reloop", cwd=ff.RELOOP,
                     env=ff.environment())
+
+    def motion_missing(self):
+        """The 3D engine draws in the Chromium that Reloop's playwright-core drives."""
+        with open(os.path.join(MOTION, "package.json"), encoding="utf-8") as handle:
+            wanted = json.load(handle)["dependencies"]
+        return ff.outdated_package(MOTION, wanted) or ff.chromium_missing()
+
+    def install_motion(self, _):
+        run_command([ff.bun_path(), "install", "--frozen-lockfile"], "instalar las dependencias del motor 3D", cwd=MOTION,
+                    env=ff.environment())
+        run_command([ff.node(), os.path.join(ff.RELOOP, "node_modules", "playwright-core", "cli.js"), "install", "chromium"],
+                    "bajar Chromium", cwd=ff.RELOOP, env=ff.environment())
 
     # ---- the work folder (slate) and what it uses
     def work_folder_missing(self):

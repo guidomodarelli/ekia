@@ -44,6 +44,7 @@ Si se corta (internet, Ctrl+C), corré el mismo comando: sigue desde el paso que
 | uv, Python y sus paquetes, Node, Bun, ffmpeg y ffprobe | `uv/`, `python/`, `node/`, `bun/` y `bin/`, dentro del kit. uv guarda el Python base en `~/.local/share/uv` |
 | El modelo de transcripción | `model/`, dentro del kit |
 | Las dependencias de Reloop | `reloop/node_modules/` |
+| Las dependencias del motor de [reels 3D](tools/motion/README.md) | `tools/motion/node_modules/`. Chromium queda en `~/.cache/ms-playwright` |
 | La carpeta de trabajo (repo `slate`), con `1 References`, `2 Raw` y `3 Edited` | `Editar con IA`, en tus documentos. Queda registrada en `.instalado`, dentro del kit |
 | El modelo que limpia la voz al cortar | `~/.slate/models/` |
 | La fuente Arial Black, que usa el estilo `kinetic` | `~/.local/share/fonts/` |

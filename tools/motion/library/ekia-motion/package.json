@@ -1,0 +1,6 @@
+{
+  "name": "ekia-motion",
+  "private": true,
+  "type": "module",
+  "main": "index.ts"
+}

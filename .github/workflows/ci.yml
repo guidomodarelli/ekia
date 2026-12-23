@@ -155,9 +155,11 @@ jobs:
         working-directory: reloop
         run: bunx playwright-core install --with-deps chromium
 
-      - name: Preparar el motor gráfico local
-        working-directory: tools/hyperframes
-        run: bun install --frozen-lockfile
+      - name: Preparar los motores gráficos locales
+        working-directory: tools
+        run: |
+          (cd hyperframes && bun install --frozen-lockfile)
+          (cd motion && bun install --frozen-lockfile)
 
       - name: Dibujar con Chromium, de a un archivo
         working-directory: tools
