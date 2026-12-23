@@ -14,7 +14,7 @@ from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from contextlib import contextmanager
 from dataclasses import dataclass
-from functools import partial
+from functools import cached_property, partial
 import hashlib
 import importlib.metadata
 import io
@@ -192,52 +192,74 @@ def _identity(path):
 
 
 class _JobPickler(pickle.Pickler):
-    """Path objects are stored by their parts: note them whole to find the files they name."""
+    """Path objects are stored by their parts: note them whole to find the files they name. Classes and functions are
+    stored by name: note the modules where their code lives."""
     def __init__(self, stream):
         super().__init__(stream, protocol=5)
         self.paths = set()
+        self.modules = set()
 
     def reducer_override(self, value):
         if isinstance(value, PurePath):
             self.paths.add(str(value))
+        self.modules.add(getattr(value if hasattr(value, "__qualname__") else type(value), "__module__", None))
         return NotImplemented
 
 
 def _pack(job):
-    """The pickled job and the files it names: another image under the same name is another segment."""
+    """The pickled job, the files it names (another image under the same name is another segment) and its modules."""
     stream = io.BytesIO()
     pickler = _JobPickler(stream)
     pickler.dump(job)
     data = stream.getvalue()
     names = pickler.paths | {value for _, value, _ in pickletools.genops(data)
                              if isinstance(value, str) and "\0" not in value}
-    return data, sorted(_identity(name) for name in names if os.path.isfile(name))
+    return data, sorted(_identity(name) for name in names if os.path.isfile(name)), pickler.modules
 
 
-def _drawing_code(folders):
-    """The identity of the code and the assets that draw, including this kit's tools."""
-    entries = []
+def _drawing_files(folders):
+    """The code and the assets that draw, including this kit's tools."""
+    files = []
     for folder in dict.fromkeys(Path(item).resolve() for item in (*folders, Path(__file__).parent)):
         for parent, children, names in os.walk(folder):
             children[:] = sorted(name for name in children if name not in NOT_DRAWING and not name.startswith("."))
-            entries += [_identity(os.path.join(parent, name)) for name in sorted(names)]
-    return entries
+            files += [os.path.join(parent, name) for name in sorted(names)]
+    return files
 
 
-def _loaded_code():
-    """The scripts and modules of the project in use: a plan can draw with its own functions, which travel by name."""
-    installed = tuple(str(Path(prefix).resolve()) + os.sep for prefix in {sys.prefix, sys.base_prefix})
-    files = {os.path.realpath(module.__file__) for module in list(sys.modules.values()) if getattr(module, "__file__", None)}
-    return [_identity(name) for name in sorted(files) if os.path.isfile(name) and not name.startswith(installed)]
+def _module_file(name):
+    path = getattr(sys.modules.get(name), "__file__", None)
+    return os.path.realpath(path) if path else None
 
 
-def _shared_key(style, code):
+class _ProjectCode:
+    """The loaded scripts and modules that are neither the engine nor installed, such as the plan of a reel.
+
+    A plan can draw with its own classes and functions, which travel by name. A segment that names one depends on all this
+    code, because one file can use another. The rest only carry data, already inside the job: editing the plan does not
+    draw them again."""
+
+    def __init__(self, drawing_files):
+        installed = tuple(str(Path(prefix).resolve()) + os.sep for prefix in {sys.prefix, sys.base_prefix})
+        engine = {os.path.realpath(name) for name in drawing_files}
+        loaded = {_module_file(name) for name in list(sys.modules)} - engine - {None}
+        self.files = {name for name in loaded if os.path.isfile(name) and not name.startswith(installed)}
+
+    @cached_property
+    def _identities(self):
+        return [_identity(name) for name in sorted(self.files)]
+
+    def used_by(self, modules):
+        return self._identities if self.files & {_module_file(name) for name in modules} else []
+
+
+def _shared_key(style, drawing_files):
     settings = sorted((name, value) for name, value in os.environ.items()
                       if name.startswith(("EKIA_", "KINETIC_")) and name not in NOT_LOOK)
     libraries = [importlib.metadata.version(name) for name in ("numpy", "opencv-python-headless", "pillow")]
     return render_cache.key(CACHE_VERSION, _identity(style.source.path), style.source, style.device_args, style.video_args,
                             f"{style.paint.__module__}.{style.paint.__qualname__}", settings, libraries,
-                            _identity(ff.ffmpeg()), *_drawing_code(code), *_loaded_code())
+                            _identity(ff.ffmpeg()), *map(_identity, drawing_files))
 
 
 def _widen(pipe):
@@ -313,15 +335,18 @@ def render(job, paint, source, frame_count, *, audio_inputs, audio_args, output,
     """Write output and return what paint returned for each segment, in order.
 
     job(first, stop) gives what paint needs for those frames, able to travel to another process unless workers is 1.
-    code are the folders with the code and the assets of the painter (modules already loaded count too). audio_inputs and audio_args add the sound to the
-    final join («-i», mix; «-map», «1:a», …). progress receives the frames already done."""
+    code are the folders with the code and the assets of the painter. The project's own modules (a plan) count only for the
+    segments whose job names something of theirs. audio_inputs and audio_args add the sound to the final join («-i», mix;
+    «-map», «1:a», …). progress receives the frames already done."""
     style = _Style(paint, source, tuple(device_args), tuple(video_args))
-    shared = _shared_key(style, code)
+    drawing_files = _drawing_files(code)
+    shared, project_code = _shared_key(style, drawing_files), _ProjectCode(drawing_files)
     entries, tasks, finished = [], [], 0
     for first in range(0, frame_count, segment_frames):
         stop = min(first + segment_frames, frame_count)
-        data, files = _pack(job(first, stop))
-        entry = render_cache.path("segment", render_cache.key(shared, first, stop, data, *files), ".mp4")
+        data, files, modules = _pack(job(first, stop))
+        own_code = project_code.used_by(modules | {paint.__module__})
+        entry = render_cache.path("segment", render_cache.key(shared, first, stop, data, *files, *own_code), ".mp4")
         entries.append(entry)
         if render_cache.touch(entry) and render_cache.touch(_report_path(entry)):
             finished += stop - first

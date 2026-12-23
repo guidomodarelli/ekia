@@ -166,6 +166,29 @@ def test_only_what_changed_is_drawn_again(take, tmp_path, monkeypatch, workers):
         "CÓMO: revisá la clave de cada tramo (_shared_key y _pack) en tools/segments.py.")
 
 
+def test_editing_the_plan_draws_again_only_what_uses_its_code(take, tmp_path, monkeypatch):
+    """A plan is a script that is already loaded. Its data travels in each job. Its code matters where a job names it."""
+    log, plan = tmp_path / "log.txt", tmp_path / "handmade_plan.py"
+    monkeypatch.setenv(segment_painters.LOG, str(log))
+    monkeypatch.syspath_prepend(tmp_path)
+    monkeypatch.delitem(sys.modules, "handmade_plan", raising=False)
+    plan.write_text("def shade():\n    return 1\n")
+    import handmade_plan
+
+    def job(first, stop):
+        return {"draw": handmade_plan.shade if first == 60 else None}
+    render(take, tmp_path / "a.mp4", segment_painters.logged, extra=job)
+    assert drawn(log) == [0, 30, 60, 90]
+    plan.write_text("def shade():\n    return 2\n")
+    render(take, tmp_path / "b.mp4", segment_painters.logged, extra=job)
+    again = drawn(log)
+    monkeypatch.delitem(sys.modules, "handmade_plan")
+    assert again == [60], (
+        f"ERROR: al editar el plan se dibujaron los tramos {again} y solo el 60 usa su código. POR QUÉ: de más, corregir "
+        "una palabra tarda como la primera vez; de menos, el reel muestra algo viejo. CÓMO: revisá _ProjectCode en "
+        "tools/segments.py.")
+
+
 def test_a_dead_worker_fails_instead_of_waiting_forever(take, tmp_path):
     with pytest.raises(RuntimeError, match="proceso"):
         render(take, tmp_path / "reel.mp4", segment_painters.crash)
