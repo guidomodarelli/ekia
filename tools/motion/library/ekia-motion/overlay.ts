@@ -64,6 +64,10 @@ export function createOverlay({ subtitles = [], bareSpans = [], band: bandStyle 
     return { widths, width: widths.reduce((total, part) => total + part, 0) };
   };
   // Every line is checked before the first frame: a render takes minutes and must not stop halfway for this.
+  for (const [, , text] of subtitles) {
+    const lines = text.split("\n"), top = captionMiddle - lines.length / 2 * lineHeight;
+    if (top < 0) throw new Error(`overlay:createOverlay: el subtítulo «${lines.join(" ")}» se sale ${Math.ceil(-top)} px por arriba de la franja con captionSize ${captionSize}. Usá un tamaño menor o menos líneas.`);
+  }
   for (const [, , text] of subtitles) for (const pieces of text.split("\n").map(parseLine)) {
     const { width } = measure(pieces);
     if (width > CAPTION_WIDTH) throw new Error(`overlay:createOverlay: el subtítulo «${pieces.map((piece) => piece.text).join("")}» mide ${Math.round(width)} px y entran ${CAPTION_WIDTH}. Cortá la línea con \\n.`);
