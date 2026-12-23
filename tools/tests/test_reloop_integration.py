@@ -578,6 +578,61 @@ class ReloopPromisesTests(unittest.TestCase):
         status, body = self.server.request("GET", "/api/studio/piece/e0000000000")
         self.assertEqual((status, body.get("error")), (404, "Esa pieza no existe"), body)
 
+    def test_a_studio_request_goes_from_the_page_to_the_queue_and_comes_back_as_a_piece(self):
+        """What the Studio sends (a new carousel, new stories, a redo) runs through the real queue bridge, and the piece
+        that studio.py saves ends up linked to the request. One without its piece must reach the person as a failure."""
+        import production_jobs
+        import watcher
+        repair = ("ERROR: un pedido del Estudio no vuelve como pieza. POR QUÉ: la página, la cola y Claude atento tienen que "
+                  "entender lo mismo. CÓMO: revisá STUDIO_JOB en studio-model.ts, production/jobs.ts y tools/production_jobs.py.")
+        base = f"http://127.0.0.1:{self.server.port}"
+        status, attentive = self.server.request("PUT", "/api/watch", {"enabled": True})
+        self.assertEqual(status, 200, attentive)
+        self.addCleanup(self.server.request, "PUT", "/api/watch", {"enabled": False})
+
+        def run(job_id, kind, resources, make):
+            """Sends the request like the page and runs it like the listener; `make` stands in for Claude and answers the piece."""
+            logged = []
+
+            def assistant(_source, prompt, *_rest):
+                self.assertIn("studio.py", prompt, repair)
+                return True, json.dumps({"event": "complete", "message": "Listo", "outputs": [f"piece:{make()}"]}), False
+
+            status, created = self.server.request("PUT", f"/api/production/jobs/{job_id}", {
+                "projectId": resources[0] if resources else "project:" + job_id, "request": "Tres errores al editar",
+                "kind": kind, "resources": resources, "mode": "auto"})
+            self.assertEqual(status, 200, f"{repair} {created}")
+            production_jobs.run_job({"tipo": "kit", "url": base}, job_id, watcher.http, assistant, logged.append, lambda *_: True)
+            return logged, self.server.request("GET", f"/api/production/jobs/{job_id}")[1]
+
+        def new_piece(piece_type):
+            status, created = self.server.request("POST", "/api/studio/pieces", {"pieza": {
+                "tipo": piece_type, "titulo": "De la cola", "fecha": "2026-12-22",
+                "placas": [{"archivo": self.upload_hidden_image(), "mime": "image/jpeg"}]}})
+            self.assertEqual(status, 200, created)
+            return created["pieza"]["id"]
+
+        pieces = {}
+        for job_id, kind, piece_type in (("c" * 24, "carousel", "carrusel"), ("d" * 24, "storySlides", "historias")):
+            with self.subTest(kind=kind):
+                logged, job = run(job_id, kind, [], lambda: pieces.setdefault(kind, new_piece(piece_type)))
+                self.assertEqual((logged, job["state"], job["outputs"]), ([], "completed", [f"piece:{pieces[kind]}"]), repair)
+
+        def redo():
+            status, body = self.server.request("POST", f"/api/studio/piece/{pieces['carousel']}/version", {
+                "placas": [{"archivo": self.upload_hidden_image(), "mime": "image/jpeg"}], "cambio": "Rehecha"})
+            self.assertEqual(status, 200, body)
+            return pieces["carousel"]
+
+        logged, job = run("e" * 24, "carousel", [f"piece:{pieces['carousel']}"], redo)
+        self.assertEqual((logged, job["state"], job["outputs"]), ([], "completed", [f"piece:{pieces['carousel']}"]), repair)
+        _, body = self.server.request("GET", f"/api/studio/piece/{pieces['carousel']}")
+        self.assertEqual((body["pieza"]["version"], body["pieza"]["estado"]), (2, "revisar"), repair)
+
+        _, job = run("f" * 24, "carousel", [], lambda: "e0000000000")
+        self.assertEqual((job["state"], job["outputs"], job["message"]),
+                         ("failed", [], production_jobs.MISSING_RESULT), repair)
+
     def test_the_library_is_the_react_app_and_its_actions_reach_reloop(self):
         """The library (`/biblioteca`, with its `?carpeta=` and `?estado=`) is served by the React app, the old page and its
         scripts are gone, the classic scripts it still loads on demand are there, and the calls it makes reach the real

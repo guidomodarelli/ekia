@@ -14,7 +14,7 @@ import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
 import { notify } from "../../web/src/ui/toaster.tsx";
 import { installFakeMicrophone } from "./fake-microphone.ts";
-import { startFakeReloop, type FakeReloop, type FakeRequest, type FakeRoutes } from "./fake-reloop.ts";
+import { startFakeReloop, type FakeAnswer, type FakeReloop, type FakeRequest, type FakeRoutes } from "./fake-reloop.ts";
 import { createFakeJobs, type FakeJob } from "./production/fake-jobs.ts";
 
 const CAROUSEL = "e1111111111";
@@ -119,7 +119,7 @@ function studioRoutes(pieces: Map<string, Piece>): FakeRoutes {
     [`GET /api/studio/piece/${CAROUSEL}`]: () => answer(CAROUSEL),
     [`PATCH /api/studio/piece/${CAROUSEL}`]: (request: FakeRequest) => {
       const piece = pieces.get(CAROUSEL)!;
-      piece["estado"] = (request.json as { estado: string }).estado;
+      Object.assign(piece, request.json);
       return answer(CAROUSEL);
     },
     [`POST /api/studio/piece/${CAROUSEL}/comment`]: (request: FakeRequest) => {
@@ -647,7 +647,44 @@ describe("the Studio", () => {
 
     await user.click(await screen.findByRole("button", { name: "Cancelar pedido" }));
     expect(await screen.findByRole("button", { name: "Aprobar" })).toBeTruthy();
-    expect(requestsTo(reloop, "PATCH", `/api/studio/piece/${CAROUSEL}`).at(-1)!.json).toEqual({ estado: "revisar" });
+    expect(requestsTo(reloop, "PATCH", `/api/studio/piece/${CAROUSEL}`).at(-1)!.json).toEqual({
+      estado: "revisar",
+      trabajando: null,
+    });
+  });
+
+  it("canceling a redo Claude had already started does not leave the piece as if Claude were on it", async () => {
+    mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
+    await user.click(await screen.findByRole("button", { name: "Hacer de nuevo" }));
+    await screen.findByText("En espera");
+    pieces.get(CAROUSEL)!["trabajando"] = { que: "Rehaciendo la placa 1" }; // what `studio.py start` writes
+
+    await user.click(await screen.findByRole("button", { name: "Cancelar pedido" }));
+    expect(await screen.findByRole("button", { name: "Aprobar" })).toBeTruthy();
+    expect(
+      screen.queryByText("Claude está trabajando."),
+      "ERROR: La pieza dice que Claude trabaja después de cancelar. POR QUÉ: nadie la está rehaciendo. CÓMO: al cancelar, limpiá también «trabajando» (studioChanges.stopRedo).",
+    ).toBeNull();
+  });
+
+  it("while the request to redo is on its way, the piece cannot be approved", async () => {
+    const queue = reloop.routes["PUT /api/production/jobs/*"] as (request: FakeRequest) => FakeAnswer;
+    const gate: { open?: () => void } = {};
+    const held = new Promise<void>((resolve) => (gate.open = resolve));
+    reloop.routes["PUT /api/production/jobs/*"] = async (request: FakeRequest) => {
+      await held;
+      return queue(request);
+    };
+    mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
+    await user.click(await screen.findByRole("button", { name: "Hacer de nuevo" }));
+    const approve = screen.getByRole("button", { name: "Aprobar" }) as HTMLButtonElement;
+    const wasDisabled = approve.disabled;
+    gate.open?.();
+    await screen.findByText("En espera");
+    expect(
+      wasDisabled,
+      "ERROR: Se puede aprobar mientras se manda «Hacer de nuevo». POR QUÉ: el pedido pisaría la aprobación. CÓMO: deshabilitá «Aprobar» con claude.sending.",
+    ).toBe(true);
   });
 
   it("a piece left to redo without a request can be asked for again", async () => {
