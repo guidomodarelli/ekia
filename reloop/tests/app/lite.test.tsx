@@ -742,6 +742,16 @@ describe("Reloop Lite", () => {
     expect(await screen.findByRole("button", { name: 'Volver a "Por grabar"' })).toBeTruthy();
   });
 
+  it("without scripts, Guiones leads to where they are asked for", async () => {
+    routes["GET /api/preproduction"] = { status: 200, body: { ritmo: { valor: 2.5 }, guiones: [] } };
+    mountAt("/lite/guiones", reloop.baseUrl);
+    const empty = (await screen.findByText("Todavía no tenés guiones")).parentElement!;
+    expect(
+      within(empty).getByRole("link", { name: "Crear" }).getAttribute("href"),
+      "ERROR: Guiones vacío no lleva a donde se piden. POR QUÉ: en el celu se piden desde Crear, no hace falta la compu. CÓMO: revisá el EmptyState de reloop/web/src/app/routes/lite/script-panel.tsx.",
+    ).toBe("/lite/crear");
+  });
+
   it("rounds exact half seconds and tenths at the same pace in the list and the open script", async () => {
     routes["GET /api/preproduction"] = {
       status: 200,
