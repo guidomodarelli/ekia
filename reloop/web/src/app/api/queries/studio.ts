@@ -62,11 +62,6 @@ export const studioChanges = {
   /** «Hacer de nuevo», «Aprobar», «Volver a Revisar». */
   setStatus: async (api: ApiClient, id: string, estado: PieceStatus): Promise<{ pieza: StudioPiece }> =>
     api.call(api.rpc.api.studio.piece[":eid"].$patch({ param: { eid: id }, json: { estado } })),
-  /** The redo was canceled: the piece is back in review and nobody is on it. */
-  stopRedo: async (api: ApiClient, id: string): Promise<{ pieza: StudioPiece }> =>
-    api.call(
-      api.rpc.api.studio.piece[":eid"].$patch({ param: { eid: id }, json: { estado: "revisar", trabajando: null } }),
-    ),
   /** «Guardar comentario». */
   comment: async (api: ApiClient, id: string, draft: StudioCommentDraft): Promise<{ pieza: StudioPiece }> =>
     api.call(api.rpc.api.studio.piece[":eid"].comment.$post({ param: { eid: id }, json: draft })),

@@ -10,6 +10,7 @@ import { nextUpdatedAt } from "../storage/document-text.ts";
 import { checkCaptures, isCaptureId } from "../storage/outcome-captures.ts";
 import { readRevision } from "../storage/comparison-data.ts";
 import { comparisonBrief } from "../storage/comparison-brief.ts";
+import { pieceKey, readPiece, updatePiece } from "../storage/studio.ts";
 import { readWatchState } from "../storage/watch-state.ts";
 import { JOB_CONFLICT, findJob, publicJob, readJob, writeJob, type JobRecord } from "./job-store.ts";
 import { availableResources, checkResources, recordingSources } from "./resources.ts";
@@ -167,6 +168,30 @@ async function save(env: Bindings, job: JobRecord, etag: string, transition = tr
   return publicJob(job);
 }
 
+/** The Estudio's pieces of a canceled redo go back to review: nobody is on them, whoever has the page open. */
+async function releasePieces(env: Bindings, job: Job): Promise<void> {
+  if (job.state !== "cancelling" && job.state !== "cancelled") return;
+  if (!DELIVERIES[job.kind].includes("piece")) return;
+  for (const ref of job.resources) {
+    if (!ref.startsWith("piece:")) continue;
+    const id = ref.slice("piece:".length);
+    const current = await readPiece(env, pieceKey(id));
+    if (!current) continue; // it is in the trash
+    const released = await updatePiece(
+      env,
+      id,
+      (piece) => {
+        if (piece.estado !== "hacer_de_nuevo" && !piece.trabajando) return false;
+        if (piece.estado === "hacer_de_nuevo") piece.estado = "revisar";
+        piece.trabajando = null;
+      },
+      current,
+    );
+    if (!released)
+      console.error(`jobs:releasePieces no pudo liberar la pieza ${id} del pedido ${job.id}: cambió a la vez`);
+  }
+}
+
 export async function claimJob(env: Bindings, id: string, sent: Record<string, unknown>) {
   const { job, etag } = await readJob(env, id);
   if (job.state !== "queued") fail(409, JOB_CONFLICT);
@@ -224,7 +249,9 @@ export async function changeJob(env: Bindings, id: string, sent: Record<string, 
     default:
       fail(400, "Elegí cómo seguir con este pedido.");
   }
-  return save(env, job, etag);
+  const saved = await save(env, job, etag);
+  await releasePieces(env, saved);
+  return saved;
 }
 
 export async function reportJob(env: Bindings, id: string, sent: Record<string, unknown>) {
@@ -281,5 +308,7 @@ export async function reportJob(env: Bindings, id: string, sent: Record<string, 
       fail(400, "Revisá el estado enviado por el asistente.");
   }
   await keepLearned(env, job.projectId, learned, "Lo pediste en «" + job.title + "»");
-  return save(env, job, etag, sent.event !== "progress");
+  const saved = await save(env, job, etag, sent.event !== "progress");
+  await releasePieces(env, saved);
+  return saved;
 }

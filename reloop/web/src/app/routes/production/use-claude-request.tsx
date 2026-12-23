@@ -42,7 +42,6 @@ export function useClaudeRequest({
   isOwn: isOwnMaterial = withoutMaterial,
   onSaved,
   onDone,
-  onCancelled,
 }: {
   kind: JobKind;
   resource?: string;
@@ -50,7 +49,6 @@ export function useClaudeRequest({
   isOwn?: (resources: readonly string[]) => boolean;
   onSaved: () => void;
   onDone?: (job: Job) => void;
-  onCancelled?: () => void;
 }): ClaudeRequest {
   const api = useApi();
   const cache = useQueryClient();
@@ -79,7 +77,7 @@ export function useClaudeRequest({
   const onClosed = useEffectEvent((closedJob: Job) => {
     setClosed((ids) => [...ids, closedJob.id]);
     setFollowed("");
-    if (closedJob.state !== "completed") return onCancelled?.();
+    if (closedJob.state !== "completed") return;
     notify.info(closedJob.message, DONE_NOTICE_MS);
     onDone?.(closedJob);
   });

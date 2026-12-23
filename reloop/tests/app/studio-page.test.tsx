@@ -232,6 +232,13 @@ describe("the Studio", () => {
     Object.assign(reloop.routes, studioRoutes(pieces));
     jobs = createFakeJobs();
     jobs.install(reloop.routes);
+    const queue = reloop.routes["PATCH /api/production/jobs/*"] as (request: FakeRequest) => FakeAnswer;
+    reloop.routes["PATCH /api/production/jobs/*"] = (request: FakeRequest) => {
+      // Reloop frees the piece of a canceled redo (tests/server/production-jobs.test.ts)
+      if ((request.json as { action: string }).action === "cancel")
+        Object.assign(pieces.get(CAROUSEL)!, { estado: "revisar", trabajando: null });
+      return queue(request);
+    };
     reloop.requests.length = 0;
     copied.length = 0;
     localStorage.clear();
@@ -647,10 +654,6 @@ describe("the Studio", () => {
 
     await user.click(await screen.findByRole("button", { name: "Cancelar pedido" }));
     expect(await screen.findByRole("button", { name: "Aprobar" })).toBeTruthy();
-    expect(requestsTo(reloop, "PATCH", `/api/studio/piece/${CAROUSEL}`).at(-1)!.json).toEqual({
-      estado: "revisar",
-      trabajando: null,
-    });
   });
 
   it("canceling a redo Claude had already started does not leave the piece as if Claude were on it", async () => {
@@ -663,7 +666,7 @@ describe("the Studio", () => {
     expect(await screen.findByRole("button", { name: "Aprobar" })).toBeTruthy();
     expect(
       screen.queryByText("Claude está trabajando."),
-      "ERROR: La pieza dice que Claude trabaja después de cancelar. POR QUÉ: nadie la está rehaciendo. CÓMO: al cancelar, limpiá también «trabajando» (studioChanges.stopRedo).",
+      "ERROR: La pieza dice que Claude trabaja después de cancelar. POR QUÉ: nadie la está rehaciendo. CÓMO: al terminar el pedido, volvé a leer la pieza, que Reloop ya liberó (onSaved en piece-view.tsx).",
     ).toBeNull();
   });
 

@@ -247,10 +247,6 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
     mutationKey: ["studio", "status", id],
     mutationFn: (status: PieceStatus) => studioChanges.setStatus(api, id, status),
   });
-  const redoStop = useMutation({
-    mutationKey: ["studio", "stopRedo", id],
-    mutationFn: () => studioChanges.stopRedo(api, id),
-  });
   const commentChange = useMutation({
     mutationKey: ["studio", "comment", id],
     mutationFn: (draft: StudioCommentDraft) => studioChanges.comment(api, id, draft),
@@ -271,10 +267,6 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
       void queryClient.invalidateQueries({ queryKey: STUDIO_KEYS.piece(id) });
       void queryClient.invalidateQueries({ queryKey: STUDIO_KEYS.pieces });
     },
-    // nobody is redoing it any more
-    onCancelled: () => {
-      if (piece?.estado === "hacer_de_nuevo") void stopRedo();
-    },
   });
 
   async function setStatus(status: PieceStatus): Promise<boolean> {
@@ -284,14 +276,6 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
     } catch (statusError) {
       fail(`setStatus(${status})`, statusError);
       return false;
-    }
-  }
-
-  async function stopRedo(): Promise<void> {
-    try {
-      keep((await redoStop.mutateAsync()).pieza);
-    } catch (stopError) {
-      fail("stopRedo", stopError);
     }
   }
 
