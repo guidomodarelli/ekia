@@ -9,6 +9,7 @@ import { cn } from "cn";
 import { Button } from "../../../ui/button.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { videosQuery } from "../../api/queries/library.ts";
+import { TurnOnAttentiveButton } from "../../components/turn-on-attentive.tsx";
 import { useScale } from "./scale-controller.tsx";
 import { shortText } from "./scale-model.ts";
 import { COPIED_MS, EditingLabel } from "./video-row.tsx";
@@ -93,7 +94,7 @@ export function RequestSteps() {
       const doing = progress?.task && !progress.finishedAt ? ` («${shortText(progress.task, 40)}»)` : "";
       return `Claude atento lo toma apenas termine lo que está haciendo${doing}. Cuando esté, aparece acá solo.`;
     }
-    return "Listo para Claude. Copiá el pedido y pegalo en un chat de Claude, o prendé Claude atento (el botón de abajo).";
+    return "Listo para Claude. Empieza cuando Claude atento esté prendido.";
   })();
   const copy = async () => {
     setCopied(await scale.copyRequest());
@@ -174,6 +175,7 @@ export function RequestSteps() {
           <p className={TEXT}>{claudeText}</p>
           {ready && !attentiveOn ? (
             <div className={ACTIONS}>
+              <TurnOnAttentiveButton />
               <Button variant="outline" onClick={() => void copy()}>
                 {copied ? "¡Copiado!" : "Copiar para Claude"}
               </Button>

@@ -1148,10 +1148,11 @@ export interface AttentiveNow {
 }
 
 /** What a request waiting for Claude needs, when nobody is taking it on the computer. */
-export function textForClaudeChat(job: KitJob): string {
-  if (job.withoutHelper)
-    return 'El render automático que hace los videos solo está apagado. Tocá "Copiar para Claude" y pegalo en un chat de Claude: lo hace y, si querés, deja el render automático prendido. Cuando esté, esta tarjeta dice "Revisar".';
-  return `Esta la arma Claude${job.aMano?.length ? ` (tiene ${job.aMano.join(", ")})` : ""}: tocá "Copiar para Claude" y pegalo en un chat de Claude. Cuando esté, esta tarjeta dice "Revisar".`;
+export function textWithoutAttentive(job: KitJob): string {
+  const why = job.withoutHelper
+    ? "El render automático que hace los videos solo está apagado: este lo arma Claude."
+    : `Esta la arma Claude${job.aMano?.length ? ` (tiene ${job.aMano.join(", ")})` : ""}.`;
+  return `${why} Empieza cuando Claude atento esté prendido. Cuando esté, esta tarjeta dice "Revisar".`;
 }
 
 /** What a request waiting for Claude says, with Claude atento listening or not. */
@@ -1161,7 +1162,7 @@ export function textForClaude(job: KitJob, attentive: AttentiveNow): string {
     return `Claude lo está armando en tu compu: ${(progress.steps ?? []).slice(-1)[0] || "arrancando"}. Cuando esté, esta tarjeta dice "Revisar".`;
   if (attentive.on && (attentive.listening || attentive.working))
     return 'Claude atento lo toma solo y lo arma en tu compu. Cuando esté, esta tarjeta dice "Revisar".';
-  return textForClaudeChat(job);
+  return textWithoutAttentive(job);
 }
 
 /** «Copiar para Claude» of a queued request. */

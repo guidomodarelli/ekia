@@ -12,6 +12,7 @@ import { StatusBadge, StatusDot, type StatusTone } from "../../../ui/status.tsx"
 import { notify } from "../../../ui/toaster.tsx";
 import { Tooltip } from "../../../ui/tooltip.tsx";
 import type { BoardVideo } from "../../api/queries/scale.ts";
+import { TurnOnAttentiveButton } from "../../components/turn-on-attentive.tsx";
 import { copyToClipboard } from "./clipboard.ts";
 import { PIECE_COLORS, groupColor } from "./piece-colors.ts";
 import { PieceTip } from "./piece-tooltip.tsx";
@@ -318,7 +319,12 @@ function JobActions({ job }: { job: KitJob }) {
   const scale = useScale();
   return (
     <>
-      {job.estado === "aclaude" ? <CopyJobButton job={job} /> : null}
+      {job.estado === "aclaude" ? (
+        <>
+          <TurnOnAttentiveButton size="sm" />
+          <CopyJobButton job={job} />
+        </>
+      ) : null}
       {job.estado === "error" ? (
         <DetailButton onClick={() => void scale.jobAction(job.id, "retry")}>Reintentar</DetailButton>
       ) : null}

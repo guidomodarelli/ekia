@@ -1,6 +1,6 @@
 /** A job can wait for a person, be claimed by a different assistant, or resume after confirmed outputs. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Clipboard, Hand, Power, RefreshCw, Reply, Square } from "lucide-react";
+import { Check, Clipboard, Hand, RefreshCw, Reply, Square } from "lucide-react";
 import { useState } from "react";
 import { canResume, type Job, type JobCommand } from "../../../comun/production/jobs.ts";
 import { metricNames } from "../../../comun/outcomes.ts";
@@ -8,11 +8,9 @@ import { jobStateNames, taskNames } from "../../../comun/production/constants/jo
 import { Button } from "../../../ui/button.tsx";
 import { AutoGrowTextarea } from "../../../ui/fields.tsx";
 import { Collapsible } from "../../../ui/collapsible.tsx";
-import { attentiveTurnedOnMessage, describeAttentive } from "../../../comun/attentive-status.ts";
-import { notify } from "../../../ui/toaster.tsx";
 import { useApi } from "../../api/api-context.tsx";
-import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
-import { useAttentiveResponse, useAttentiveStore } from "../../components/claude-attentive-dock.tsx";
+import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
+import { TurnOnAttentiveButton, useTurnOnAttentive } from "../../components/turn-on-attentive.tsx";
 import { useRequestDraft } from "./draft.ts";
 import { copyText } from "../../lib/share.ts";
 import { keys, jobQuery } from "./data.ts";
@@ -85,23 +83,12 @@ const showPanel = (panel: HTMLElement | null) => panel?.scrollIntoView?.({ block
 
 /** What a request waits for: its turn, or something the person can fix right here (Claude atento is off). */
 function Waiting() {
-  const store = useAttentiveStore();
-  const attentive = useAttentiveResponse();
-  const turnOn = useMutation({
-    mutationFn: () => store.setSwitch(true),
-    onSuccess: (response) => notify.info(attentiveTurnedOnMessage(response)),
-    onError: (switchError) => notify.error(`No se pudo prender Claude atento: ${reasonForPerson(switchError)}`),
-  });
-  const { estado, detalle } = describeAttentive(attentive);
-  // the switch looks on while it saves: the button stays until Reloop answers
-  if (turnOn.isPending || (attentive && estado === "off"))
+  const { isOff, estado, detalle } = useTurnOnAttentive();
+  if (isOff)
     return (
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <p>Claude atento está apagado. El pedido empieza cuando lo prendas.</p>
-        <Button disabled={turnOn.isPending} onClick={() => turnOn.mutate()}>
-          <Power />
-          Prender Claude atento
-        </Button>
+        <TurnOnAttentiveButton />
       </div>
     );
   return (

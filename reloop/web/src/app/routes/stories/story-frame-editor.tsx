@@ -11,6 +11,7 @@ import { AutoGrowTextarea, Label } from "../../../ui/fields.tsx";
 import type { Frame, Sticker } from "../../api/queries/stories.ts";
 import { FrameMedia } from "./frame-media.tsx";
 import { StickerEditor } from "./sticker-editor.tsx";
+import { NEW_STORY_FIRST_SCREEN, selectStarterText } from "./stories-model.ts";
 
 /** The two texts of a screen. */
 export type FrameTextField = "visual" | "text";
@@ -76,6 +77,7 @@ export function StoryFrameEditor({
             placeholder="Qué se ve: una foto, un video, la pantalla…"
             value={frame.visual}
             disabled={!online}
+            onFocus={(event) => selectStarterText(event.currentTarget, NEW_STORY_FIRST_SCREEN)}
             onChange={(event) => onType("visual", event.currentTarget.value)}
             onBlur={(event) => onTextDone("visual", event.currentTarget.value)}
             className="min-h-9 max-h-[40svh] w-full py-1.5 text-[15.5px] leading-snug"

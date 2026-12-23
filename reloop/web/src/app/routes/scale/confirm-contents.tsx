@@ -137,8 +137,8 @@ export function confirmForClaudeContent(data: ScaleData, items: readonly DraftIt
             : null}
         </ul>
         <p className={ASIDE}>
-          Queda en la cola como <b>"Espera a Claude"</b>. Para que arranque, abrí un chat de Claude y decile{" "}
-          <b>"hacé la cola de Contenido a escala"</b>. Cuando esté, la tarjeta dice "Revisar →".
+          Queda en la cola como <b>"Espera a Claude"</b> hasta que la tome Claude atento. Cuando esté, la tarjeta dice
+          "Revisar →".
         </p>
       </>
     ),

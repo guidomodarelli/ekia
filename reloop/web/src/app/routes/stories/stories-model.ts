@@ -117,7 +117,8 @@ const NO_GROUP_HINT = "Todavía no dijiste para qué son: elegilo al abrirlas.";
 
 /**
  * The stories of a status filter, split into the groups the page lists: De marca, Vender sin vender and De venta (always
- * there, empty or not, so each can ask Claude for ideas) and «Sin elegir» only when it has stories.
+ * there, empty or not, so each can ask Claude for ideas) and «Sin elegir» only when it has stories. The ones with
+ * stories go first: an empty group never pushes a story down.
  *
  * @param stories every story.
  * @param filter the status filter.
@@ -131,9 +132,8 @@ export function storiesInGroups(stories: readonly Story[], filter: StoryFilter):
     stories: shown.filter((story) => story.purpose === purpose),
   }));
   const loose = shown.filter((story) => !Object.hasOwn(STORY_PURPOSES, story.purpose));
-  return loose.length
-    ? [...groups, { purpose: "", label: NO_GROUP_LABEL, hint: NO_GROUP_HINT, stories: loose }]
-    : groups;
+  if (loose.length) groups.push({ purpose: "", label: NO_GROUP_LABEL, hint: NO_GROUP_HINT, stories: loose });
+  return [...groups.filter((group) => group.stories.length), ...groups.filter((group) => !group.stories.length)];
 }
 
 /** A kind as a menu offers it. */
@@ -161,6 +161,16 @@ export const kindsOfGroup = (purpose: string): KindOption[] =>
 /** What a story made by hand starts with (a script's page and the Historias page both create them this way). */
 export const NEW_STORY_TITLE = "Historia nueva";
 export const NEW_STORY_FIRST_SCREEN = "Qué se ve en la primera pantalla";
+
+/**
+ * Selects a box's text on focus while it still has the text a new story starts with, so what is typed replaces it.
+ *
+ * @param box the text box that took the focus.
+ * @param starter the text a new story starts with there.
+ */
+export function selectStarterText(box: HTMLTextAreaElement, starter: string): void {
+  if (box.value === starter) box.select();
+}
 
 /** A status's color (the same chip everywhere a story's status shows). */
 export const STORY_STATUS_TONES: Record<string, StatusTone> = {

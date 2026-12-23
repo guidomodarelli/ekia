@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "stories.editor",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Historias",
+    "page": "Historias",
+    "section": null,
+    "subflow": "Crear una historia y corregir sus pantallas"
+  },
+  "routes": [
+    "/stories"
+  ],
+  "entries": [
+    {
+      "path": "reloop/web/src/app/routes/stories/stories-page.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/app/routes/stories/story-editor.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/app/routes/stories/story-frame-editor.tsx",
+      "symbol": "*"
+    }
+  ],
+  "origin": "manual"
+}
