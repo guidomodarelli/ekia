@@ -12,6 +12,8 @@ export interface Movie {
   subtitles?: readonly Subtitle[];
   /** Stretches of large type: they carry no subtitle and no dark band below. */
   bareSpans?: readonly Span[];
+  /** `soft` lets the scene show through under the subtitles, down to the bottom edge. The default closes to black. */
+  band?: "solid" | "soft";
 }
 
 export const within = (time: number, [start, end]: Span) => time >= start && time < end;

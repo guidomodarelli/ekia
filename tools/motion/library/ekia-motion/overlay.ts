@@ -18,6 +18,12 @@ const REGULAR = 600, STRONG = 800, FADE_SECONDS = 0.1, FIRST_FRAME_OPACITY = 0.3
 /** Usable subtitle width: two lines of about 28 characters. */
 export const CAPTION_WIDTH = CAPTION_RIGHT - CAPTION_LEFT;
 
+/** Pixels below the start of the band and opacity in hexadecimal: the soft one is darkest behind the subtitles. */
+const BANDS = {
+  solid: [[90, "d9"], [230, "ff"]],
+  soft: [[90, "b8"], [230, "bf"], [420, "8c"], [OVERLAY_HEIGHT, "a6"]],
+} as const;
+
 interface Piece { text: string; color: string; weight: number }
 
 /** Splits a line into pieces with their color and weight. */
@@ -30,7 +36,7 @@ export function parseLine(line: string): Piece[] {
 }
 
 /** Returns the texture and the function that prepares it for an instant. It redraws only when something changed. */
-export function createOverlay({ subtitles = [], bareSpans = [] }: Movie) {
+export function createOverlay({ subtitles = [], bareSpans = [], band: bandStyle = "solid" }: Movie) {
   const canvas = document.createElement("canvas");
   canvas.width = FRAME_WIDTH; canvas.height = OVERLAY_HEIGHT;
   const context = canvas.getContext("2d")!;
@@ -42,8 +48,7 @@ export function createOverlay({ subtitles = [], bareSpans = [] }: Movie) {
   const drawBand = () => {
     const band = context.createLinearGradient(0, 0, 0, OVERLAY_HEIGHT);
     band.addColorStop(0, `${PALETTE.background}00`);
-    band.addColorStop(90 / OVERLAY_HEIGHT, `${PALETTE.background}d9`);
-    band.addColorStop(230 / OVERLAY_HEIGHT, PALETTE.background);
+    for (const [y, opacity] of BANDS[bandStyle]) band.addColorStop(y / OVERLAY_HEIGHT, `${PALETTE.background}${opacity}`);
     context.fillStyle = band; context.fillRect(0, 0, FRAME_WIDTH, OVERLAY_HEIGHT);
   };
   const measure = (pieces: Piece[]) => {
