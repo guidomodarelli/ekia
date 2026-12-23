@@ -382,6 +382,15 @@ describe("Reloop Lite", () => {
     expect(screen.getByRole("link", { name: "Guiones" }).getAttribute("aria-current")).toBeNull();
   });
 
+  it("says where the videos are when none waits for a review", async () => {
+    reloop.routes["GET /api/videos"] = { status: 200, body: [{ vid: "aaaaaaaaaa", title: "Sin estado", status: "" }] };
+    mountAt("/lite", reloop.baseUrl);
+    expect(
+      await screen.findByText("Nada en «Por revisar». Tu video está en «Todos»."),
+      "ERROR: la lista vacía no dice que hay videos. POR QUÉ: la persona cree que no se subió nada. CÓMO: el EmptyState de lite/video-panel.tsx.",
+    ).toBeTruthy();
+  });
+
   it("filters by status (and remembers it) and searches by title in every status", async () => {
     mountAt("/lite", reloop.baseUrl);
     await screen.findByText("Reel corto");

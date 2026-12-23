@@ -399,12 +399,10 @@ export function LibraryPage() {
           active: "library",
           currentFolderId: view.folder?.id ?? null,
           libraryActions: (
-            <div className="mt-1 ml-6 flex flex-col">
-              <SidebarItem compact type="button" onClick={() => setTrashOpen(true)}>
-                <TrashIcon />
-                Papelera
-              </SidebarItem>
-            </div>
+            <SidebarItem type="button" onClick={() => setTrashOpen(true)}>
+              <TrashIcon />
+              Papelera
+            </SidebarItem>
           ),
         }}
         header={

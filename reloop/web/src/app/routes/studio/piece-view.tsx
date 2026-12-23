@@ -599,7 +599,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
                 disabled={statusChange.isPending || claude.sending}
                 onClick={() => void redo()}
               >
-                Hacer de nuevo
+                {pendingCount ? (pendingCount === 1 ? "Pedir el cambio" : "Pedir los cambios") : "Hacer de nuevo"}
               </Button>
               <Button
                 variant={pendingCount ? "outline" : "default"}

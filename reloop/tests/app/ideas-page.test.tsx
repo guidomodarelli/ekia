@@ -625,6 +625,17 @@ describe("the ideas page", () => {
       ).toBe("/preproduction?idea=eeeeeeeeeeee");
     });
 
+    it("stays where it is while Claude writes the idea's detail below it", async () => {
+      mountAt("/ideas", reloop.baseUrl);
+      const row = await screen.findByRole("listitem", { name: "Errores al grabar con el celu" });
+      expect(
+        within(row)
+          .getByRole("link", { name: "Crear guion" })
+          .compareDocumentPosition(within(row).getByText(LONG_BODY)) & Node.DOCUMENT_POSITION_FOLLOWING,
+        "ERROR: «Crear guion» queda debajo del detalle. POR QUÉ: cuando Claude termina de ordenar la idea el botón baja y el clic cae en el vacío. CÓMO: en idea-row.tsx poné su fila antes del detalle.",
+      ).toBeTruthy();
+    });
+
     it("offers no «Crear guion» while the scripts are not known, and offers it once they arrive", async () => {
       const { held, release } = aGate();
       reloop.routes["GET /api/preproduction"] = async () => {

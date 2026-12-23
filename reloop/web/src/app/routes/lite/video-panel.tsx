@@ -31,6 +31,13 @@ function savedFilter(): VideoFilter {
   return VIDEO_FILTERS.some((filter) => filter.value === saved) ? (saved as VideoFilter) : "review";
 }
 
+/** What the list says without videos: where they are, when another filter has them. */
+function emptyListTitle(filter: VideoFilter, total: number): string {
+  if (filter === "todos" || !total) return "Todavía no hay videos.";
+  const label = VIDEO_FILTERS.find((candidate) => candidate.value === filter)?.label;
+  return `Nada en «${label}». ${total === 1 ? "Tu video está" : `Tus ${total} videos están`} en «Todos».`;
+}
+
 /** Pinned first, then the newest. */
 const byPinnedThenNewest = (first: LiteVideo, second: LiteVideo): number =>
   (second.pinnedAt ? 1 : 0) - (first.pinnedAt ? 1 : 0) || String(second.created).localeCompare(String(first.created));
@@ -238,7 +245,7 @@ export function VideoPanel({
             />
           </div>
         ) : !listed.length ? (
-          <EmptyState title={query ? "No hay videos con ese nombre." : "No hay videos en esta lista."} />
+          <EmptyState title={query ? "No hay videos con ese nombre." : emptyListTitle(filter, videos.data.length)} />
         ) : (
           <>
             {listed.slice(0, shown).map((video) => (
