@@ -10,6 +10,7 @@ import { useState } from "react";
 import { cn } from "cn";
 import { Button } from "../../../ui/button.tsx";
 import { useApi } from "../../api/api-context.tsx";
+import { UploadVideoButton } from "../../components/upload-video-button.tsx";
 import { storiesKeys } from "../../api/queries/stories.ts";
 import { BOTTOM_SAFE_AREA } from "./lite-classes.ts";
 import { hasLocalWorkspace } from "../../lib/device.ts";
@@ -77,6 +78,10 @@ export function HomePage({ tab }: { tab: HomeTab }) {
           <h1 className="min-w-0 flex-1 display-title text-[40px] leading-none [overflow-wrap:anywhere]">
             {TAB_TITLES[tab]}
           </h1>
+          {tab === "review" && hasLocalWorkspace() ? (
+            // hidden, not gone, while choosing several: a video may be going up
+            <UploadVideoButton lite className={cn("mb-1.5 flex-none", selecting && "hidden")} />
+          ) : null}
           {tab === "review" ? (
             <Button
               variant="secondary"

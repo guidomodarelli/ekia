@@ -44,7 +44,7 @@ El MP4 y todo lo que lo acompaña quedan en `3 Edited/toma/vN/`, una carpeta por
 | Carpeta | Qué es |
 |---|---|
 | 🖥️ `reloop/web/` | Las fuentes de Reloop: una página `.html` por pantalla, el TypeScript en `web/src/` el servidor (Hono) en `web/src/server/` y lo estático en `web/public/` (los scripts, CSS, fuentes e íconos). Vite las compila a `reloop/dist/` (`client/` las páginas, `reloop/` el servidor), que es lo que sirve `wrangler dev` en `http://127.0.0.1:8795`. |
-| 📚 `reloop/web/src/app/routes/library/` | La biblioteca (`/`, en la app de React): carpetas, videos, papelera y «Nuevo video». |
+| 📚 `reloop/web/src/app/routes/library/` | La biblioteca (`/`, en la app de React): carpetas, videos, papelera, «Subir video» y «Nuevo video». |
 | 👀 `reloop/web/src/app/routes/video/` | La página de un video (`/v/<id>`, en la app de React): comentarios con tiempo, dibujos, transcripción y estados. |
 | 📝 `reloop/web/src/app/routes/preproduction/` | Guiones: ganchos, líneas y pregunta final. «Copiar guion» trae los 3 ganchos y una frase por párrafo, para respirar entre frases. |
 | 📱 `reloop/web/src/app/routes/lite/` | Reloop Lite (`/lite`), el del celu, con «Leer mientras grabo». |

@@ -3,7 +3,7 @@
  * videos and what the browser can tell of each one before it goes up (its length, size and a
  * thumbnail).
  */
-import type { UploadJob } from "./video-upload.ts";
+import { createUploadJob, titleOfFile, type UploadJob } from "./video-upload.ts";
 
 /** The extensions taken as video when the browser gives no type (a `.mov` from the iPhone sometimes comes without). */
 const VIDEO_EXTENSION = /\.(mov|mp4|m4v|mkv|webm)$/i;
@@ -93,3 +93,22 @@ function thumbnailCanvas(video: HTMLVideoElement): HTMLCanvasElement | null {
  */
 export const videoTypeOf = (file: File): string =>
   file.type || (/\.mov$/i.test(file.name) ? "video/quicktime" : "video/mp4");
+
+/**
+ * A picked video, ready to go up: titled like its file, with what the browser could read of it.
+ *
+ * @param file the video.
+ * @param folder the folder it goes to.
+ * @returns the upload job.
+ */
+export async function uploadJobOfFile(file: File, folder: string | null): Promise<UploadJob> {
+  return createUploadJob({
+    title: titleOfFile(file.name.replace(/\.[^.]+$/, "")),
+    folder,
+    ...(await probeVideo(file)),
+    withCamera: false,
+    // the type it goes up with, also for a file the browser gave none
+    video: file.type ? file : file.slice(0, file.size, videoTypeOf(file)),
+    audio: null,
+  });
+}
