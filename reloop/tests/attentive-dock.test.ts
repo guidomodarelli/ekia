@@ -675,6 +675,36 @@ describe("el botón en una página que se desplaza (el celu)", () => {
     expect(column.style.paddingBottom).toBe("");
   });
 
+  it.for([
+    {
+      position: "sticky",
+      extra: 0,
+      why: "esa barra baja con el contenido al llegar al final: el lugar de más desaparece y la página salta justo cuando se va a tocar un campo",
+    },
+    { position: "fixed", extra: 72, why: "esa barra no se va nunca y taparía el último control" },
+  ])("al subir por una barra $position reserva $extra px más", ({ position, extra, why }) => {
+    const unmount = mountDockOnPage(window, store);
+    const page = layOutPage({ pageHeight: 1557 });
+    const dockRoot = document.getElementById("reloop-atento")!;
+    const [height, ownBottom] = [36, 12];
+    page.place(bar(), () => [12, 812 - (parseFloat(dockRoot.style.bottom) || ownBottom) - height, 92, height]);
+    window.dispatchEvent(new Event("resize"));
+    const alone = parseFloat(document.body.style.paddingBottom);
+    const footer = document.createElement("div");
+    footer.style.position = position;
+    document.querySelector("main")!.append(footer);
+    page.place(footer, [0, 740, 375, 72]);
+    window.dispatchEvent(new Event("resize")); // the button climbs over the bar
+    window.dispatchEvent(new Event("resize")); // and the room is measured with it up there
+    const lifted = parseFloat(dockRoot.style.bottom);
+    const withBar = parseFloat(document.body.style.paddingBottom);
+    unmount();
+    expect(
+      { lifted, room: withBar - alone },
+      `ERROR: el lugar reservado al final de la página no es el que corresponde a una barra ${position}. POR QUÉ: ${why}. CÓMO: en reserveRoomBelow (reloop/web/src/attentive-dock/install.ts) sumá solo las barras fijas.`,
+    ).toEqual({ lifted: 72 + 10, room: extra ? extra + 10 - ownBottom : 0 });
+  });
+
   it("no agrega lugar en una página que entra entera en la pantalla", () => {
     const unmount = mountDockOnPage(window, store);
     const page = layOutPage({ pageHeight: 700 });
