@@ -82,6 +82,19 @@ class MotionRenderTests(unittest.TestCase):
                              "el nombre de usuario de Instagram tapa el subtítulo.", "no se puede leer.",
                              "revisá CAPTION_MIDDLE en tools/motion/library/ekia-motion/overlay.ts."))
 
+    def test_the_soft_band_keeps_the_scene_visible_below_the_subtitles(self):
+        bottoms = {}
+        for style in ("solid", "soft"):
+            (self.project / "movie.tsx").write_text(f"""import {{ Shot }} from "ekia-motion";
+                const Wall = () => <Shot span={{[0, 1]}} camera={{() => ({{ position: [0, 0, 5], look: [0, 0, 0], aperture: 0 }})}}>
+                  <mesh position={{[0, 0, -1]}}><planeGeometry args={{[60, 60]}} /><meshBasicMaterial color="#ffffff" /></mesh></Shot>;
+                export default {{ scenes: <Wall />, subtitles: [[0, 1, "hola"]], band: "{style}" }};""", encoding="utf-8")
+            paths, _ = rendering.stills(self.set_duration(1), [.5], self.folder / style, FEW_SAMPLES)
+            bottoms[style] = np.asarray(Image.open(paths[0]).convert("L"), dtype=int)[1600:1850, 200:800].mean()
+        self.assertGreater(bottoms["soft"], bottoms["solid"] + 20, msg=diagnostic(
+                           "la franja suave tapa la escena igual que la negra.", "un tercio de la pantalla queda vacío.",
+                           "revisá BANDS en tools/motion/library/ekia-motion/overlay.ts."))
+
     def test_the_video_is_ready_for_social_networks(self):
         project = self.set_duration(.2, sounds=[{"kind": "block", "time": .05}])
         output, seen = self.folder / "reel.mp4", []
