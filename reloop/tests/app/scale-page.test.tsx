@@ -855,7 +855,7 @@ describe("scale: the project dialogs", () => {
     expect((within(dialog).getByRole("button", { name: "Subir y seguir" }) as HTMLButtonElement).disabled).toBe(false);
     expect(sent(server, "PATCH", "/api/scale/espera")).toEqual([]);
 
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(dialog).getByRole("button", { name: "Cerrar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 

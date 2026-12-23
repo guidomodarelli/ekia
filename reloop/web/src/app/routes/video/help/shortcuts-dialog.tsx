@@ -4,7 +4,6 @@
  * open it carries `data-modal-open`, so the page's keys do not run under it.
  */
 import { Fragment } from "react";
-import { Button } from "../../../../ui/button.tsx";
 import { Dialog } from "../../../../ui/dialog.tsx";
 import { Kbd } from "../../../../ui/feedback.tsx";
 
@@ -53,12 +52,6 @@ export function ShortcutsDialog({
       title="Más rápido con el teclado"
       titleClassName="display-title text-[30px] leading-[1.15]"
       description="Atajos de teclado"
-      hideCloseButton
-      footer={
-        <Button variant="default" className="w-full" onClick={onClose}>
-          Listo
-        </Button>
-      }
     >
       <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3.5 gap-y-2 text-sm text-muted-foreground">
         {SHORTCUTS.filter((shortcut) => !shortcut.navigationOnly || hasNavigation).map((shortcut) => (

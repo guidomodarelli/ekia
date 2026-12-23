@@ -5,6 +5,7 @@
  * is an error; the auto-growing box grows also when the page sets its text; the select hands over the chosen value.
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button, IconButton } from "../../web/src/ui/button.tsx";
@@ -257,4 +258,20 @@ describe("form fields", () => {
     fireEvent.keyDown(thumb, { key: "ArrowRight" });
     expect(chosen).toEqual([31]);
   });
+});
+
+it("a dialog with nothing to do but read closes with a single Escape", async () => {
+  const closes: boolean[] = [];
+  render(
+    <Dialog open onOpenChange={(open) => closes.push(open)} title="Atajos">
+      <p>Espacio: reproducir</p>
+    </Dialog>,
+  );
+  const dialog = await screen.findByRole("dialog", { name: "Atajos" });
+  await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+  await userEvent.keyboard("{Escape}");
+  expect(
+    closes,
+    "ERROR: el primer Escape no cierra el diálogo. POR QUÉ: la ✕ recibe el foco al abrir y Escape cierra antes su tooltip. CÓMO: revisá focusFirstControl en web/src/ui/dialog.tsx.",
+  ).toEqual([false]);
 });

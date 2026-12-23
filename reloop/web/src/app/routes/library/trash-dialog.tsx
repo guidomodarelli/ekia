@@ -101,12 +101,6 @@ export function TrashDialog({ open, onClose }: { open: boolean; onClose: () => v
       }}
       title={<span className="display-title text-[30px]">Papelera</span>}
       size="wide"
-      hideCloseButton
-      footer={
-        <Button variant="outline" onClick={onClose}>
-          Cerrar
-        </Button>
-      }
     >
       {trash.isPending ? (
         <p className="m-0 text-sm text-muted-foreground">Leyendo la papelera…</p>
