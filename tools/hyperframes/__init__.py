@@ -1,5 +1,8 @@
 """Render trusted local compositions as frame-accurate transparent layers."""
+from dataclasses import dataclass
 from functools import lru_cache
+import io
+import json
 import logging
 import os
 from pathlib import Path
@@ -7,12 +10,29 @@ import shutil
 import subprocess
 import tempfile
 
+from PIL import Image
+
 import ff
+import render_cache
 
 MODULES = Path(__file__).resolve().parent / "node_modules"
 CLI = MODULES / "hyperframes/bin/hyperframes.mjs"
 GSAP = MODULES / "gsap/dist/gsap.min.js"
 MODE = "EKIA_HYPERFRAMES"
+# Chromium captures one large page in little more time than a small one, so each page holds as many poses as fit.
+PAGE_SIDE = 2048
+CELL_FPS = 25
+# Write it in the ids of a cell's markup (gradients, masks): each cell gets its own, and equal cells still share a cache entry.
+CELL_ID = "@cell@"
+
+
+@dataclass(frozen=True)
+class Cell:
+    """One still pose. markup goes inside a box of this size and state reaches the pose script as JSON."""
+    width: int
+    height: int
+    markup: str
+    state: dict
 
 
 @lru_cache(maxsize=1)
@@ -100,3 +120,73 @@ window.__timelines = {{stage:timeline}};
     if len(paths) != frames:
         raise RuntimeError(f"HyperFrames generó {len(paths)} cuadros de {frames} esperados.")
     return paths
+
+
+def _pack(sizes):
+    """Shelves of decreasing height: (page, left, top) for each size, and how many pages they take."""
+    places, page, left, top, shelf = {}, 0, 0, 0, 0
+    width = max(PAGE_SIDE, *(size[0] for size in sizes))
+    height = max(PAGE_SIDE, *(size[1] for size in sizes))
+    for index in sorted(range(len(sizes)), key=lambda item: (-sizes[item][1], item)):
+        cell_width, cell_height = sizes[index]
+        if left + cell_width > width:
+            left, top, shelf = 0, top + shelf, 0
+        if top + cell_height > height:
+            page, left, top, shelf = page + 1, 0, 0, 0
+        places[index] = page, left, top
+        left += cell_width
+        shelf = max(shelf, cell_height)
+    return places, page + 1, (width, height)
+
+
+def _capture(cells, css, pose):
+    places, pages, (width, height) = _pack([(cell.width, cell.height) for cell in cells])
+    sheets = [[] for _ in range(pages)]
+    for index, cell in enumerate(cells):
+        page, left, top = places[index]
+        sheets[page].append(f'<div class="cell" data-cell="{index}" style="left:{left}px;top:{top}px;'
+                            f'width:{cell.width}px;height:{cell.height}px">{cell.markup.replace(CELL_ID, str(index))}</div>')
+    states = json.dumps([cell.state for cell in cells], allow_nan=False).replace("</", "<\\/")
+    script = f"const states = {states};" + """
+    root.querySelectorAll('.cell').forEach((node) => {
+        const state = states[Number(node.dataset.cell)];
+        POSE
+    });
+    root.querySelectorAll('.sheet').forEach((sheet, index) => {
+        timeline.set(sheet, {visibility: 'visible'}, index / RATE);
+        timeline.set(sheet, {visibility: 'hidden'}, (index + 1) / RATE);
+    });
+    """.replace("POSE", pose).replace("RATE", str(CELL_FPS))
+    layout = (".sheet{position:absolute;inset:0;visibility:hidden}"
+              ".cell{position:absolute;overflow:hidden}")
+    with tempfile.TemporaryDirectory(prefix="hyperframes-") as folder:
+        paths = render_frames(Path(folder), width=width, height=height, fps=CELL_FPS, frames=pages, css=layout + css,
+                              markup="".join(f'<div class="sheet">{"".join(sheet)}</div>' for sheet in sheets), script=script)
+        layers = [None] * len(cells)
+        for page, path in enumerate(paths):
+            with Image.open(path) as image:
+                sheet = image.convert("RGBA")
+            for index, cell in enumerate(cells):
+                if places[index][0] == page:
+                    left, top = places[index][1:]
+                    stream = io.BytesIO()
+                    sheet.crop((left, top, left + cell.width, top + cell.height)).save(stream, "PNG", compress_level=1)
+                    layers[index] = stream.getvalue()
+    return layers
+
+
+def render_cells(cells: list[Cell], *, css: str, pose: str) -> list[bytes]:
+    """The PNG of each still pose, transparent and in order. Poses already rendered come from the disk cache.
+
+    pose is JavaScript that places one cell: it receives node (its box) and state. A pose that comes from an animation
+    builds its own paused timeline and seeks it, because the page never plays."""
+    runtime = (MODULES.parent / "package.json").read_bytes()
+    entries = [render_cache.path("cell", render_cache.key(runtime, css, pose, cell.width, cell.height, cell.markup,
+                                                          json.dumps(cell.state, sort_keys=True)), ".png") for cell in cells]
+    layers = {entry: render_cache.read(entry) for entry in dict.fromkeys(entries)}
+    missing = {entry: cell for entry, cell in zip(entries, cells, strict=True) if layers[entry] is None}
+    if missing:
+        for entry, layer in zip(missing, _capture(list(missing.values()), css, pose), strict=True):
+            render_cache.publish(entry, lambda temporary, layer=layer: temporary.write_bytes(layer))
+            layers[entry] = layer
+    return [layers[entry] for entry in entries]

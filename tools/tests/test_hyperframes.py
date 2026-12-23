@@ -1,4 +1,5 @@
 """Exercise the real local compositor with a tiny transparent animation."""
+import io
 import os
 from pathlib import Path
 import tempfile
@@ -7,6 +8,7 @@ import pytest
 
 from PIL import Image
 import hyperframes
+import render_cache
 
 
 class HyperFramesTests(unittest.TestCase):
@@ -54,3 +56,32 @@ def test_incomplete_installation(tmp_path, monkeypatch):
     monkeypatch.setenv("EKIA_HYPERFRAMES", "on")
     with pytest.raises(RuntimeError, match="Chromium"):
         hyperframes.available()
+
+
+def test_cells_keep_their_own_pose_order_and_size_and_are_reused(tmp_path, monkeypatch):
+    if not hyperframes.available():
+        pytest.skip("HyperFrames no está instalado")
+    monkeypatch.setenv(render_cache.VARIABLE, str(tmp_path / "cache"))
+    calls = []
+    original = hyperframes.render_frames
+    monkeypatch.setattr(hyperframes, "render_frames", lambda *a, **options: calls.append(options) or original(*a, **options))
+    # More than one page, with mixed sizes, so packing has to reorder them.
+    cells = [hyperframes.Cell(120 + 40 * (number % 3), 500, '<div class="tile" id="tile@cell@"></div>', {"x": number}) for number in range(60)]
+    options = dict(css=".tile{width:10px;height:20px;background:rgb(0,80,200)}",
+                   pose="gsap.timeline({paused:true}).to(document.getElementById('tile'+node.dataset.cell),{x:100,duration:100,ease:'none'}).time(state.x);")
+
+    def check(layers):
+        for number, (cell, layer) in enumerate(zip(cells, layers, strict=True)):
+            with Image.open(io.BytesIO(layer)) as image:
+                assert image.size == (cell.width, cell.height) and image.getbbox() == (number, 0, number + 10, 20), (
+                    f"ERROR: la pose {number} salió corrida o de otra celda. POR QUÉ: una palabra mostraría otra imagen. "
+                    "CÓMO: revisá render_cells en tools/hyperframes/__init__.py.")
+                assert image.getpixel((number + 5, 10)) == (0, 80, 200, 255)
+
+    check(hyperframes.render_cells(cells, **options))
+    assert len(calls) == 1 and calls[0]["frames"] < 10, (
+        "ERROR: cada pose pidió su propia captura. POR QUÉ: preparar los textos tarda más que dibujar el reel. "
+        "CÓMO: revisá _pack en tools/hyperframes/__init__.py.")
+    check(hyperframes.render_cells(cells, **options))
+    assert len(calls) == 1, ("ERROR: se volvió a abrir Chromium para las mismas poses. POR QUÉ: cada corrección espera de más. "
+                             "CÓMO: revisá la caché de render_cells en tools/hyperframes/__init__.py.")

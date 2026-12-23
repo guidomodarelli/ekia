@@ -20,11 +20,11 @@ En Windows, usá `bun/bun.exe` en lugar de `bun/bin/bun`. Si Chromium ya está i
 - `EKIA_HYPERFRAMES=off` permite editar sin navegador con Pillow. Las plantillas 3D requieren HyperFrames y Chromium. Una solicitud explícita de esas plantillas sin el motor informa el requisito.
 - `HYPERFRAMES_BROWSER_PATH` permite indicar la ruta absoluta a un Chromium local compatible.
 
-Los lotes se generan en directorios temporarios. Reservá espacio para una imagen PNG por cuadro de las capas del estilo base. El estilo kinético agrupa las entradas y reutiliza la imagen estable de cada palabra.
+Los dos estilos piden poses sueltas con `render_cells`: cada palabra o gráfico en su entrada, en reposo y en su salida, recortado a su caja. Muchas poses se capturan juntas en una misma página, porque lo caro es abrir Chromium y sacar cada captura. Cada pose queda en la [caché de renders](../render_goal.md#la-caché) y no se vuelve a dibujar. `render_frames` sigue disponible para las animaciones que ocupan todo el cuadro, como las escenas 3D del director.
 
 ## Desarrollo
 
-El módulo recibe únicamente plantillas del kit. El texto de una transcripción se escapa antes de incluirlo en HTML o SVG. Nunca pases como código una respuesta del modelo, una ruta del proyecto o texto del usuario. El script dispone de `root` y de una línea de tiempo GSAP pausada llamada `timeline`. El primer cuadro corresponde al instante cero. La carpeta temporal pertenece al llamador.
+El módulo recibe únicamente plantillas del kit. El texto de una transcripción se escapa antes de incluirlo en HTML o SVG. Nunca pases como código una respuesta del modelo, una ruta del proyecto o texto del usuario. En `render_cells`, el script de cada pose recibe `node` (su caja) y `state`, arma su línea de tiempo pausada y la lleva a ese momento. GSAP no dibuja el instante cero de una línea pausada: el estado inicial se aplica aparte, con `gsap.set` o `fromTo`. En `render_frames`, el script dispone de `root` y de una línea de tiempo GSAP pausada llamada `timeline`. El primer cuadro corresponde al instante cero. La carpeta temporal pertenece al llamador.
 
 Para comprobar animación, transparencia, errores, duración, color y composición en un MP4, desde `tools/`:
 
