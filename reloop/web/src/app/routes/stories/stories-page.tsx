@@ -28,7 +28,6 @@ import { StoryEditor } from "./story-editor.tsx";
 import { StoryRequestBox } from "./story-request-box.tsx";
 import { StoryRow } from "./story-row.tsx";
 import {
-  NEW_STORY_FIRST_SCREEN,
   NEW_STORY_TITLE,
   STORY_FILTERS,
   WEEK_GUIDE,
@@ -90,7 +89,7 @@ export function StoriesPage() {
     mutationFn: () =>
       api.call(
         api.rpc.api.stories.$post({
-          json: { title: NEW_STORY_TITLE, frames: [newFrame(newFrameId(), NEW_STORY_FIRST_SCREEN)] },
+          json: { title: NEW_STORY_TITLE, frames: [newFrame(newFrameId())] },
         }),
       ),
   });

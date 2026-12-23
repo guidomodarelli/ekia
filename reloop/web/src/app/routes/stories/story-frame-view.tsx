@@ -46,6 +46,9 @@ export function StoryFrameView({
         {position}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-3">
+        {!frame.visual.trim() && !hasText && !sticker && !frame.media ? (
+          <p className="m-0 text-[15px] text-muted-foreground">Sin completar</p>
+        ) : null}
         {frame.visual.trim() ? (
           <div>
             <p className={PART_NAME}>Qué se ve</p>

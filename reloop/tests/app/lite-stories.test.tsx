@@ -461,6 +461,16 @@ describe("Historias in Reloop Lite", () => {
       expect(screen.queryAllByRole("textbox")).toHaveLength(0);
     });
 
+    it("a screen with nothing in it says so, instead of leaving a gap", async () => {
+      store.set(READY_ID, { ...store.get(READY_ID)!, frames: [frame("fr0000000009")] });
+      mountAt(`/lite/h/${READY_ID}`);
+      const screens = await screen.findByRole("list", { name: "Pantallas de «Preguntas de la semana»" });
+      expect(
+        within(screens).queryByText("Sin completar"),
+        "ERROR: Una pantalla vacía se ve como un hueco. POR QUÉ: parece que algo no cargó. CÓMO: revisá StoryFrameView (story-frame-view.tsx).",
+      ).toBeTruthy();
+    });
+
     it("says where it belongs (group, kind, status) and links to its script", async () => {
       mountAt(`/lite/h/${IDEA_ID}`);
 

@@ -22,7 +22,6 @@ import { copyText } from "../../lib/share.ts";
 import type { ClaudeRequest } from "../production/use-claude-request.tsx";
 import { AskClaudeButton } from "./ask-claude-button.tsx";
 import {
-  NEW_STORY_FIRST_SCREEN,
   NEW_STORY_TITLE,
   STORY_STATUS_TONES,
   frameClipboardText,
@@ -145,7 +144,7 @@ export function ScriptStoriesSection({
     mutationFn: () =>
       api.call(
         api.rpc.api.stories.$post({
-          json: { title: NEW_STORY_TITLE, scriptId, frames: [newFrame(newFrameId(), NEW_STORY_FIRST_SCREEN)] },
+          json: { title: NEW_STORY_TITLE, scriptId, frames: [newFrame(newFrameId())] },
         }),
       ),
   });
