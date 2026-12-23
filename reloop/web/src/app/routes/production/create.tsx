@@ -14,6 +14,7 @@ import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
 import { useAttentiveResponse } from "../../components/claude-attentive-dock.tsx";
 import { RAW_VIDEO_ACCEPT, isVideoFile } from "../../lib/raw-videos.ts";
 import { comparisonRevisionQuery } from "../compare/compare-queries.ts";
+import { HOVER_QUERY, mediaMatches } from "../video/model/media-query.ts";
 import { AssetPicker } from "./asset-picker.tsx";
 import { newId, type ScreenProps } from "./data.ts";
 import { intentOf } from "./intent.ts";
@@ -213,6 +214,8 @@ function Editor({
           pending={submission.pending}
           blocked={!!issue && !destination}
           submit={submit}
+          // on a phone the keyboard would cover the videos
+          autoFocus={mediaMatches(HOVER_QUERY)}
         />
       </div>
       {destination || idea ? (

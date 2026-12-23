@@ -219,6 +219,50 @@ describe("Reloop Lite", () => {
     await reloop.stop();
   });
 
+  it("uploads a video from Revisar and opens it", async () => {
+    Object.assign(routes, {
+      "POST /api/upload/start": { status: 200, body: { vid: REEL } },
+      "POST /api/upload/open": { status: 200, body: { uploadId: "subida" } },
+      "PUT /api/upload/part": { status: 200, body: { partNumber: 1, etag: "etag" } },
+      "POST /api/upload/finish": { status: 200, body: { url: "http://reloop/v/x" } },
+    });
+    const router = mountAt("/lite", reloop.baseUrl);
+    const picker = await screen.findByLabelText("Elegir el video para subir", { selector: "input" });
+    await userEvent.upload(picker, new File(["video"], "Mi reel.mov", { type: "video/quicktime" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/lite/v/${REEL}`));
+    // Revisar reads its list again: the new video is there when the person goes back
+    const listReads = () => reloop.requests.filter((request) => request.path === "/api/videos").length;
+    const readsBefore = listReads();
+    await router.navigate({ to: "/lite" });
+    await waitFor(() => expect(listReads()).toBeGreaterThan(readsBefore));
+  });
+
+  it("choosing several videos does not drop the one that is going up", async () => {
+    const gate: { open?: () => void } = {};
+    const held = new Promise<void>((resolve) => (gate.open = resolve));
+    Object.assign(routes, {
+      "POST /api/upload/start": async () => {
+        await held;
+        return { status: 400, body: { error: "No hay lugar" } };
+      },
+    });
+    mountAt("/lite", reloop.baseUrl);
+    const picker = await screen.findByLabelText("Elegir el video para subir", { selector: "input" });
+    await userEvent.upload(picker, new File(["video"], "Mi reel.mov", { type: "video/quicktime" }));
+    await screen.findByText(/^Subiendo/);
+    fireEvent.click(screen.getByRole("button", { name: "Seleccionar" }));
+    const closing = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(closing);
+    expect(
+      closing.defaultPrevented,
+      "ERROR: se puede cerrar la pestaña sin aviso mientras sube un video. POR QUÉ: «Seleccionar» desmontó el botón que sube y su aviso. CÓMO: dejalo montado (home-page.tsx).",
+    ).toBe(true);
+    gate.open!();
+    await screen.findByText(/No se pudo subir «Mi reel.mov»/);
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
+  });
+
   it("saves, reopens and edits an outcome without losing tiny metrics", async () => {
     const path = `/api/outcomes/${REEL}`;
     const history: { revision: number; savedAt: string; values: unknown }[] = [];

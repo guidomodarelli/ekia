@@ -217,9 +217,9 @@ const EMPTY_TEXTS = {
   },
   folder: {
     heading: "Esta carpeta está vacía",
-    text: "Tocá “Nuevo video” y se guarda acá, o arrastrá videos a esta carpeta.",
+    text: "Subí un video y se guarda acá, o arrastrá los que ya tenés a esta carpeta.",
   },
-  home: { heading: "Grabá tu primer video", text: "Tocá “Nuevo video”, elegí qué mostrar y listo." },
+  home: { heading: "Todavía no hay videos", text: "Subí uno o grabalo con “Nuevo video”." },
 } as const;
 
 /**

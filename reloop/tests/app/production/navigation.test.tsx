@@ -493,3 +493,27 @@ it("turns a comment into a request with its exact range, without saving anything
     }),
   );
 });
+
+/** jsdom has no matchMedia: a computer has a mouse that hovers, a phone does not. */
+function standInFor(device: "computer" | "phone"): void {
+  window.matchMedia = (media: string) =>
+    Object.assign(new EventTarget(), {
+      matches: device === "computer" && media === "(hover: hover)",
+      media,
+    }) as MediaQueryList;
+}
+
+it("Crear opens ready to write on the computer, and does not raise the keyboard on a phone", async () => {
+  const original = window.matchMedia;
+  standInFor("computer");
+  await openPage("/crear");
+  const request = await screen.findByRole("textbox", { name: "Tu pedido" });
+  await waitFor(() => expect(document.activeElement).toBe(request));
+  cleanup();
+  standInFor("phone");
+  localStorage.setItem("auth_token", "local");
+  await openPage("/lite/crear");
+  await screen.findByRole("textbox", { name: "Tu pedido" });
+  expect(document.activeElement).toBe(document.body);
+  window.matchMedia = original;
+});
