@@ -23,6 +23,7 @@ import {
 } from "../../web/src/server/storage/recording-limits.ts";
 import { notify } from "../../web/src/ui/toaster.tsx";
 import { startFakeReloop, type FakeAnswer, type FakeReloop, type FakeRequest, type FakeRoutes } from "./fake-reloop.ts";
+import { createFakeJobs } from "./production/fake-jobs.ts";
 
 const SCRIPT_ID = "20261208-100000";
 const FILE_ID = "a".repeat(32);
@@ -61,6 +62,8 @@ const SHARING_SCRIPT = {
 };
 
 let copied: string[] = [];
+/** Claude's queue: what the page asked for. */
+let jobs = createFakeJobs();
 let reloop: FakeReloop;
 let routes: FakeRoutes;
 let served: object;
@@ -195,6 +198,8 @@ describe("«Para grabar» y «Recursos para compartir»", () => {
   beforeEach(() => {
     for (const key of Object.keys(routes)) delete routes[key];
     Object.assign(routes, baseRoutes());
+    jobs = createFakeJobs();
+    jobs.install(routes);
     reloop.requests.length = 0;
     copied = [];
     localStorage.clear();
@@ -234,14 +239,14 @@ describe("«Para grabar» y «Recursos para compartir»", () => {
       });
     });
 
-    it("«Que lo complete Claude» copies the request with the script's id and how to save it", async () => {
+    it("«Que lo complete Claude» asks for this script's plan", async () => {
       const user = userWithClipboard();
       openScript(OLD_SCRIPT);
       await openPanel("Para grabar");
       await user.click(await screen.findByRole("button", { name: "Que lo complete Claude" }));
-      await waitFor(() => expect(copied).toHaveLength(1));
-      expect(copied[0]).toContain(SCRIPT_ID);
-      expect(copied[0]).toContain(`preproduction.py recording ${SCRIPT_ID}`);
+      expect(await screen.findByText("En espera")).toBeTruthy();
+      expect(jobs.sent).toMatchObject([{ kind: "script", resources: [`script:${SCRIPT_ID}`] }]);
+      expect(jobs.sent[0]!.request).toContain("Para grabar");
     });
   });
 
@@ -911,15 +916,15 @@ describe("«Para grabar» y «Recursos para compartir»", () => {
       expect(screen.getByText("PDF · 340 KB")).toBeTruthy();
     });
 
-    it("«Que lo haga Claude» copies the request with the word and what is sent", async () => {
+    it("«Que lo haga Claude» asks for it with the word and what is sent", async () => {
       const user = userWithClipboard();
       openScript(PROMISING_SCRIPT);
       await openPanel("Para compartir");
       await user.click(await screen.findByRole("button", { name: "Que lo haga Claude" }));
-      await waitFor(() => expect(copied).toHaveLength(1));
-      expect(copied[0]).toContain("«GUIA»");
-      expect(copied[0]).toContain("la guía en PDF");
-      expect(copied[0]).toContain(`preproduction.py recording ${SCRIPT_ID} recursos.json`);
+      expect(await screen.findByText("En espera")).toBeTruthy();
+      expect(jobs.sent).toMatchObject([{ kind: "script", resources: [`script:${SCRIPT_ID}`] }]);
+      expect(jobs.sent[0]!.request).toContain("«GUIA»");
+      expect(jobs.sent[0]!.request).toContain("la guía en PDF");
     });
   });
 });

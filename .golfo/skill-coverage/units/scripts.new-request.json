@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "scripts.new-request",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Guiones",
+    "page": "Guiones",
+    "section": null,
+    "subflow": "Pedirle un guion nuevo a Claude"
+  },
+  "routes": [
+    "/preproduction"
+  ],
+  "entries": [
+    {
+      "path": "reloop/web/src/app/routes/preproduction/idea-composer.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/app/routes/preproduction/preproduction-page.tsx",
+      "symbol": "*"
+    }
+  ],
+  "origin": "manual"
+}

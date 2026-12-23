@@ -2,8 +2,8 @@
  * The box fixed at the bottom, like WhatsApp's: above it «¿Para qué es?» and «Formato» (what the video is for and how it
  * is built; each one «Que Claude proponga» until the person chooses), then the length («30 s», its popover right at it),
  * the idea (typed or dictated) and
- * the main button: microphone with the box empty, arrow to copy the request with text, square while dictating. On the
- * computer Enter copies the request (Shift+Enter adds a line); on the phone Enter adds a line and the arrow copies it.
+ * the main button: microphone with the box empty, arrow to send the request with text, square while dictating. On the
+ * computer Enter sends the request (Shift+Enter adds a line); on the phone Enter adds a line and the arrow sends it.
  */
 import type { RefObject } from "react";
 import { X } from "lucide-react";
@@ -33,14 +33,14 @@ const DICTATION_TOAST_MS = 6000;
 const DICTATION_NOTICES = {
   listening: "Contá tu idea. Cuando termines, tocá el cuadrado.",
   transcribing: "Pasando a texto…",
-  review: "Revisá la idea y tocá la flecha para copiar el pedido.",
+  review: "Revisá la idea y mandala.",
 } as const;
 
 /**
  * The composer.
  *
  * @param props the idea and how to change it, the length (and the rate, for its words) and how to change it, what it is
- *   for and its format (and how to change them), whether Reloop is on, the notice above, the idea or episode it came from (and how to drop it), what to do and the
+ *   for and its format (and how to change them), whether Reloop is on, whether a request is on its way, the notice above, the idea or episode it came from (and how to drop it), what to do and the
  *   box's ref (the page focuses it).
  * @returns the zone.
  */
@@ -55,6 +55,7 @@ export function IdeaComposer({
   shape,
   onShapeChange,
   online,
+  sending,
   notice,
   onNotice,
   origin,
@@ -72,6 +73,7 @@ export function IdeaComposer({
   shape: ScriptShape | "";
   onShapeChange: (shape: ScriptShape | "") => void;
   online: boolean;
+  sending: boolean;
   notice: string;
   onNotice: (text: string) => void;
   origin: ScriptOrigin | null;
@@ -97,7 +99,7 @@ export function IdeaComposer({
   useDictationNotice(dictation.hint, DICTATION_NOTICES, () => !!textareaRef.current?.value.trim(), onNotice);
 
   const hasText = !!idea.trim();
-  const buttonLabel = dictation.recording ? "Terminar" : hasText ? "Copiar el pedido para Claude" : "Dictar tu idea";
+  const buttonLabel = dictation.recording ? "Terminar" : hasText ? "Pedírselo a Claude" : "Dictar tu idea";
 
   return (
     <div className="sticky bottom-0 z-(--layer-page-raised) mt-auto bg-[linear-gradient(transparent,var(--background)_28px)] pt-6 pb-[calc(16px+env(safe-area-inset-bottom))] sm:pt-8 group-data-selecting/page:invisible">
@@ -152,7 +154,7 @@ export function IdeaComposer({
           onKeyDown={(event) => {
             if (event.key !== "Enter" || event.shiftKey || IS_PHONE || event.nativeEvent.isComposing) return;
             event.preventDefault();
-            if (!dictation.recording && event.currentTarget.value.trim()) onSubmit();
+            if (!sending && !dictation.recording && event.currentTarget.value.trim()) onSubmit();
           }}
           className="max-h-[38svh] min-w-0 flex-1"
         />
@@ -160,7 +162,7 @@ export function IdeaComposer({
           variant={dictation.recording ? "destructive" : "default"}
           size="icon-lg"
           className="shrink-0"
-          disabled={!online}
+          disabled={!online || sending}
           aria-label={buttonLabel}
           title={buttonLabel}
           onClick={() => {

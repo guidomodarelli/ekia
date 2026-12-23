@@ -1,5 +1,5 @@
 /** «Para grabar» and «Recursos para compartir» without the page: what a script saved before them has, when a video
- * promises something, how the hooks are named, file sizes and the requests copied for Claude. */
+ * promises something, how the hooks are named, file sizes and the requests for Claude. */
 import { describe, expect, it } from "vitest";
 import {
   EMPTY_PLAN,
@@ -14,12 +14,6 @@ import {
   resourceRequest,
   resourcesOf,
 } from "../../web/src/app/routes/preproduction/recording-model.ts";
-import {
-  anotherVersionRequest,
-  EASY_TO_RECORD,
-  extraHookRequest,
-  scriptRequest,
-} from "../../web/src/app/routes/preproduction/script-text.ts";
 
 describe("what a script has", () => {
   it("a script saved before these fields has empty ones", () => {
@@ -98,38 +92,18 @@ describe("file sizes", () => {
   });
 });
 
-describe("the requests copied for Claude", () => {
-  it.each([
-    ["a script", scriptRequest(30, "Mi idea")],
-    ["another version", anotherVersionRequest("Un guion", 30)],
-    ["another hook", extraHookRequest("Un guion")],
-    ["«Para grabar»", planRequest("20261208-120000", "Un guion")],
-  ])("%s asks for something simple to record, with what is already at hand", (_name, request) => {
-    expect(
-      request,
-      "ERROR: el pedido no dice que grabar sea simple. POR QUÉ: Claude propone objetos que hay que conseguir o armar. CÓMO: sumale EASY_TO_RECORD (script-text.ts).",
-    ).toContain(EASY_TO_RECORD);
-  });
-
-  it("«Para grabar» proposes the simpler shot to the person, because saving it does not change the shots", () => {
-    const request = planRequest("20261208-120000", "Un guion");
-    expect(request).toContain("Si una toma pide más que eso, proponeme en el chat una versión más simple");
-  });
-
-  it("«Para grabar» names the script, says what to write and how to save it", () => {
-    const request = planRequest("20261208-120000", "Un <em>guion</em> de prueba");
-    expect(request).toContain('"Un guion de prueba"');
-    expect(request).toContain("20261208-120000");
-    expect(request).toContain('"para_grabar": {"gancho": 1, "porque": "…", "preparar": ["…"], "orden": ["…"]}');
-    expect(request).toContain("preproduction.py recording 20261208-120000 para-grabar.json");
+describe("the requests for Claude", () => {
+  it("«Para grabar» names the script and what to fill in", () => {
+    expect(planRequest("Un <em>guion</em> de prueba")).toMatch(
+      /^Completá el «Para grabar» de mi guion «Un guion de prueba»: qué gancho recomendás .* preparar antes y en qué orden/,
+    );
   });
 
   it("the resource names the word, what is sent and what is missing", () => {
-    const request = resourceRequest("20261208-120000", "Un guion", { palabra: "GUIA", que: "la guía en PDF" });
+    const request = resourceRequest("Un guion", { palabra: "GUIA", que: "la guía en PDF" });
     expect(request).toContain("«GUIA»");
     expect(request).toContain("la guía en PDF");
-    expect(request).toContain('"recursos": {"archivos": ["ruta/del/archivo.pdf"], "mensaje": "…", "pregunta": "…"}');
-    expect(request).toContain("preproduction.py recording 20261208-120000 recursos.json");
-    expect(resourceRequest("20261208-120000", "Un guion", { palabra: "", que: "" })).toContain("lo que promete");
+    expect(request).toContain("el mensaje para mandarlo y la pregunta");
+    expect(resourceRequest("Un guion", { palabra: "", que: "" })).toContain("lo que promete");
   });
 });

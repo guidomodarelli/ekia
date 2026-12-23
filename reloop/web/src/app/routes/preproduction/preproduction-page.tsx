@@ -4,9 +4,9 @@
  * - **A script** (`#/g/<id>`, the same `preproduction.py open` uses): only the script (`script-editor.tsx`). Entering
  *   Guiones opens one by itself: the last one seen, or the first still to record.
  * - **All of them** (`#/all`): «Tus guiones» and the composer, where the person tells the idea (written or dictated) and
- *   the page copies the request for Claude's chat; the `preproduccion` skill writes the script
- *   (`tools/preproduction.py`). The new script opens by itself as soon as Claude saves it (the page asks again every 5 s
- *   while it waits, and when the person comes back to the tab).
+ *   the page asks Claude for the script (`useClaudeRequest`): where it stands, what Claude asks and the answer stay there,
+ *   and the new script opens by itself. What is asked from a script (another version or hook, its plan, its resources)
+ *   shows its state above that script.
  *
  * «Crear guion» on Ideas comes with `?idea=<id>`: the page reads that idea from the API, puts it in the composer as
  * text for a script (`ideaAsScriptIdea`) and drops the id from the address; the request then carries the id, so the
@@ -49,7 +49,8 @@ import { ideaKeys, ideaListQuery, type Idea } from "../../api/queries/ideas.ts";
 import { seriesKeys, seriesListQuery, type Series } from "../../api/queries/series.ts";
 import { ApiErrorNotice, messageForPerson } from "../../components/api-error-notice.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
-import { copyText } from "../../lib/share.ts";
+import type { Job } from "../../../comun/production/jobs.ts";
+import { useClaudeRequest } from "../production/use-claude-request.tsx";
 import { readPreference, savePreference } from "../lite/lite-storage.ts";
 import { ideaAsScriptIdea } from "../ideas/ideas-model.ts";
 import { useFreshListRead } from "./use-fresh-list-read.ts";
@@ -63,9 +64,7 @@ import {
   MIN_SECONDS,
   PREPRODUCTION_STORAGE_KEYS,
   RECONNECT_MS,
-  REQUEST_CLOCK_SLACK_MS,
   VISIBLE_REFRESH_DELAY_MS,
-  WAITING_POLL_MS,
 } from "./preproduction-constants.ts";
 import { MicrophoneIcon } from "./preproduction-icons.tsx";
 import { isIntent, isShape, type ScriptIntent, type ScriptShape } from "./script-intent-model.ts";
@@ -82,10 +81,6 @@ import {
 } from "./script-view.ts";
 
 const PAGE_TITLE = "Guiones | Reloop";
-const WAITING_NOTICE = "Pegalo en el chat de Claude. El guion aparece acá solo cuando lo guarda.";
-const COPIED_FOR_CLAUDE = "Copiado: pegalo en el chat de Claude. Lo que escriba aparece acá solo.";
-const COPIED_TOAST_MS = 5000;
-const COPY_REFUSED = "No se pudo copiar el pedido: el navegador no dejó usar el portapapeles. Probá de nuevo.";
 const SHORT_IDEA = "Contá un poco más de la idea: con dos o tres frases alcanza.";
 const SHORT_IDEA_TOAST_MS = 3200;
 const LONG_TOAST_MS = 6000;
@@ -138,21 +133,6 @@ const isEditingOpenScript = () => {
   return isTextField && !!focused.closest(`#${SCRIPT_SECTION_ID}`);
 };
 
-/**
- * Copies a request for Claude's chat and says so; when the browser does not let it, says that instead.
- *
- * @param request what goes to the chat.
- * @returns whether it was copied.
- */
-async function askClaude(request: string): Promise<boolean> {
-  if (!(await copyText(request))) {
-    notify.error(COPY_REFUSED);
-    return false;
-  }
-  notify.info(COPIED_FOR_CLAUDE, COPIED_TOAST_MS);
-  return true;
-}
-
 /** The script on screen: `version` changes with each one that comes from the server, so the editor mounts anew. */
 interface ShownScript {
   script: Script;
@@ -192,10 +172,6 @@ function ScriptWorkspace() {
   const showsList = !!fromIdea || !!fromEpisode || hash === ALL_SCRIPTS_HASH;
   const [origin, setOrigin] = useState<ScriptOrigin | null>(savedOrigin);
 
-  const [requestedAt, setRequestedAt] = useState(
-    () => Number(readPreference(PREPRODUCTION_STORAGE_KEYS.requestedAt)) || 0,
-  );
-  const waiting = requestedAt > 0;
   const [idea, setIdea] = useState(() => readPreference(PREPRODUCTION_STORAGE_KEYS.idea) ?? "");
   const [notice, setNotice] = useState("");
   const [seconds, setSeconds] = useState(savedSeconds);
@@ -225,8 +201,8 @@ function ScriptWorkspace() {
 
   const list = useQuery({
     ...scriptListQuery(api),
-    // with Reloop off it tries again every 4 s; while waiting for Claude, every 5 s (only with the tab visible)
-    refetchInterval: (query) => (query.state.status === "error" ? RECONNECT_MS : waiting ? WAITING_POLL_MS : false),
+    // with Reloop off it tries again every 4 s (only with the tab visible)
+    refetchInterval: (query) => (query.state.status === "error" ? RECONNECT_MS : false),
   });
   const script = useQuery({ ...scriptQuery(api, openId ?? ""), enabled: !!openId });
   const projects = useQuery(scaleProjectsQuery(api));
@@ -297,6 +273,35 @@ function ScriptWorkspace() {
     queryClient.setQueryData<ScriptsAnswer>(scriptKeys.list, (answer) => ({ ...answer, guiones: guiones ?? [] }));
   }
 
+  /** The script a finished request left that is not the one on screen, or none. */
+  const newScriptOf = (job: Job): string | undefined =>
+    job.outputs
+      .filter((ref) => ref.startsWith("script:"))
+      .map((ref) => ref.slice("script:".length))
+      .filter((id) => id !== openId)
+      .at(-1);
+  const newScript = useClaudeRequest({
+    kind: "script",
+    onSaved: refresh,
+    onDone: (job) => {
+      // reading or correcting another script, the notice is enough
+      const id = newScriptOf(job);
+      if (id && showsList) openScript(id);
+    },
+  });
+  // what is asked from a script: another hook or its plan change it, another version is a new one that opens
+  const aboutScript = useClaudeRequest({
+    kind: "script",
+    resource: openId ? `script:${openId}` : "script:",
+    onSaved: refresh,
+    onDone: (job) => {
+      const id = newScriptOf(job);
+      // writing or reading this one, the notice is enough
+      const busy = isEditingOpenScript() || onScreen.current.reading || onScreen.current.unsaved;
+      if (id && !busy) openScript(id);
+    },
+  });
+
   // Another script (or none) in the address: the one on screen goes away until the new one arrives.
   const onAddressChange = useEffectEvent((id: string | null) => {
     if (onScreen.current.id && id !== onScreen.current.id) hide();
@@ -343,16 +348,9 @@ function ScriptWorkspace() {
   });
   useEffect(() => onScriptError(openId, script.error), [openId, script.error]);
 
-  // A new script saved after the last request opens by itself.
+  // The selection only keeps scripts that are still there.
   const onListData = useEffectEvent((guiones: NonNullable<ScriptsAnswer["guiones"]>) => {
     selection.keepOnly(guiones.map((one) => one.id));
-    if (!requestedAt) return;
-    const fresh = guiones.find((one) => (one.creado || 0) * 1000 > requestedAt - REQUEST_CLOCK_SLACK_MS);
-    if (!fresh) return;
-    setRequestedAt(0);
-    savePreference(PREPRODUCTION_STORAGE_KEYS.requestedAt, null);
-    setNotice("");
-    openScript(fresh.id);
   });
   const listGuiones = list.isSuccess ? list.data.guiones : undefined;
   useEffect(() => {
@@ -375,13 +373,6 @@ function ScriptWorkspace() {
     savePreference(PREPRODUCTION_STORAGE_KEYS.ideaOrigin, next ? JSON.stringify(next) : null);
   }
 
-  function markRequested(): void {
-    const now = Date.now();
-    setRequestedAt(now);
-    savePreference(PREPRODUCTION_STORAGE_KEYS.requestedAt, String(now));
-    setNotice(WAITING_NOTICE);
-  }
-
   async function submitIdea(): Promise<void> {
     const text = (ideaField.current?.value ?? idea).trim();
     if (countWords(text) < MIN_IDEA_WORDS) {
@@ -389,9 +380,10 @@ function ScriptWorkspace() {
       notify.info(SHORT_IDEA, SHORT_IDEA_TOAST_MS);
       return;
     }
-    // the idea stays in the box if the request could not be copied
-    if (!(await askClaude(scriptRequest(seconds, text, origin, { intent, shape })))) return;
-    markRequested();
+    // the idea stays in the box if Reloop did not take the request, and so does what was written meanwhile
+    if (!(await newScript.send(scriptRequest(seconds, text, origin, { intent, shape })))) return;
+    setNotice("");
+    if ((ideaField.current?.value ?? "").trim() !== text) return;
     changeIdea("");
     changeOrigin(null);
   }
@@ -584,20 +576,16 @@ function ScriptWorkspace() {
         >
           {offNotice}
           <h1 className="mt-1 display-title text-[40px] leading-none sm:text-5xl">Tu próximo guion</h1>
-          <p className="mt-2.5 text-[15px] leading-[1.55] text-muted-foreground">
-            Contá tu idea abajo y tocá la flecha para copiar el pedido. Pegalo en el chat de Claude y tu guion va a
-            aparecer acá, listo para grabar a tu ritmo.
-          </p>
           {list.isSuccess && !scripts.length ? (
             <EmptyState
               title="Contá tu idea abajo"
               icon={<MicrophoneIcon />}
               className="mx-auto mt-10 mb-6 max-w-[340px] py-6"
             >
-              Escribila o dictala con el micrófono: el tema, a quién le hablás y algún dato real. Después tocá la flecha
-              y pegá el pedido en el chat de Claude.
+              El tema, a quién le hablás y algún dato real.
             </EmptyState>
           ) : null}
+          {newScript.status}
           <ScriptList
             scripts={scripts}
             selection={selection}
@@ -624,6 +612,7 @@ function ScriptWorkspace() {
               savePreference(PREPRODUCTION_STORAGE_KEYS.shape, value || null);
             }}
             online={online}
+            sending={newScript.sending}
             notice={notice}
             onNotice={setNotice}
             origin={origin}
@@ -635,15 +624,7 @@ function ScriptWorkspace() {
       ) : (
         <main className="mx-auto max-w-[760px] px-4 pt-6 sm:px-6 sm:pt-8">
           {offNotice}
-          {waiting && notice ? (
-            <p
-              role="status"
-              aria-label="Pedido a Claude"
-              className="mt-0 mb-4 text-[13.5px] leading-snug text-muted-foreground"
-            >
-              {notice}
-            </p>
-          ) : null}
+          {aboutScript.status}
           {opened && shown ? (
             <ScriptEditor
               key={shown.version}
@@ -664,12 +645,7 @@ function ScriptWorkspace() {
                   notify.error(`No se pudo traer la versión de ahora: ${messageForPerson(fetchError)}`);
                 }
               }}
-              onAnotherVersion={(request) =>
-                void askClaude(request).then((copied) => {
-                  if (copied) markRequested();
-                })
-              }
-              askClaude={(request) => void askClaude(request)}
+              askClaude={(request) => void aboutScript.send(request)}
               onUseIdea={bringIdeaBack}
               onReadingChange={(open) => {
                 onScreen.current.reading = open;

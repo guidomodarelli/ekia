@@ -1,6 +1,6 @@
 /**
  * What the Series page works out before it shows or sends anything: reordering episodes (the days stay in their places),
- * the day a new episode gets, the request copied for Claude's chat, the idea an episode brings to Guiones' composer and
+ * the day a new episode gets, the request for Claude, the idea an episode brings to Guiones' composer and
  * the request that script goes out with.
  */
 import { describe, expect, it } from "vitest";
@@ -163,14 +163,13 @@ describe("the request of a script that comes from an episode", () => {
       seriesTitle: "Objeciones",
     });
     expect(request).toContain("Sale del episodio abc123abc123 de la serie «Objeciones» de la página Series");
-    expect(request).toContain('"episodio_id": "abc123abc123"');
-    expect(request).not.toContain("idea_id");
+    expect(request).not.toContain("página Ideas");
   });
 
   it("keeps the idea's own line for an idea", () => {
     const request = scriptRequest(30, "Mi idea", { kind: "idea", id: "abc", title: "Mi idea" });
-    expect(request).toContain('"idea_id": "abc"');
-    expect(request).not.toContain("episodio_id");
+    expect(request).toContain("Sale de la idea abc de la página Ideas");
+    expect(request).not.toContain("episodio");
   });
 });
 

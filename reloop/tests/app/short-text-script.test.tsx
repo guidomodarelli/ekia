@@ -105,9 +105,8 @@ describe("a short text reel", () => {
     expect(screen.queryByRole("textbox", { name: DESCRIPTION_LABEL })).toBeNull();
   });
 
-  it("asks Claude for phrases on screen and a description instead of a spoken length", () => {
+  it("asks Claude for a reel without voice instead of a spoken length", () => {
     const request = scriptRequest(30, "una idea", null, { intent: "educar", shape: "texto_corto" });
-    expect(request).toContain('"descripcion"');
     expect(request).toContain("sin voz");
     expect(request).not.toContain("35 s");
   });

@@ -1,0 +1,73 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "simplificar/pedidos-guiones",
+    "commit": "839b2474bb3b016bbd6b1b19c1bf8c1b8a39ea00",
+    "fingerprint": "sha256:3a71b56a4a6105941b95754214a54879ebb52720206e8f0014ff5fa93e25e981",
+    "uncommittedFiles": [],
+    "fileCount": 269,
+    "inputCount": 282
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bunx vitest run --maxWorkers 2 tests/app/preproduction-page.test.tsx",
+      "durationMs": 35879,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "7e66d27a5514a5d73d619a4c362576d8050735d2e693aefebc4e666a7f068ed0",
+      "recordedAt": "2026-12-23T00:03:13.527Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-23T00:03:13.586Z",
+      "source": "attested",
+      "summary": "Pedido en la misma pantalla: enviando, en espera, pregunta, fallo con retomar, lectura fallida con reintento y listo. El aviso entra a la vista al mandar."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-23T00:03:13.645Z",
+      "source": "attested",
+      "summary": "Chromium a 1440 y 390: idea a guion con la pregunta de Claude respondida ahí, y otro gancho desde un guion.",
+      "tool": "Playwright (Chromium headless)"
+    }
+  ],
+  "limitations": [],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-23T00:03:13.763Z",
+  "result": "verified",
+  "runId": "20261223T000237Z-940719",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "whole unit scripts.about-request: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Pedido en la misma pantalla: enviando, en espera, pregunta, fallo con retomar, lectura fallida con reintento y listo. El aviso entra a la vista al mandar.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-23T00:02:37.558Z",
+  "unitId": "scripts.about-request"
+}

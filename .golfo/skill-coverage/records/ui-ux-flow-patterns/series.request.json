@@ -6,8 +6,8 @@
   "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "simplificar/escala-directa",
-      "commit": "0b6c43b200f211d028f24b2f0f90a200b730acdb",
+      "branch": "simplificar/pedidos-guiones",
+      "commit": "839b2474bb3b016bbd6b1b19c1bf8c1b8a39ea00",
       "files": {
         "reloop/web/src/app/routes/series/series-request-box.tsx": "afcf60d5e686f6e7",
         "reloop/web/src/ui/auto-grow.ts": "0fbeb630e27f4d95",
@@ -222,37 +222,37 @@
     "evidence": [
       {
         "command": "cd reloop && bunx vitest run --maxWorkers 2 tests/app/series-page.test.tsx",
-        "durationMs": 24040,
+        "durationMs": 18451,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "d9ca25fad4bee80101056d3fd60f67b813b77eafef535815d85406b16d2eb676",
-        "recordedAt": "2026-12-23T00:10:10.947Z",
+        "outputSha256": "f652fa7f5a89804c84e46b3690a75612f3f302090c3d796a6ad8526d31392050",
+        "recordedAt": "2026-12-23T00:04:03.105Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-23T00:10:11.045Z",
+        "recordedAt": "2026-12-23T00:04:03.176Z",
         "source": "attested",
-        "summary": "El aviso para prender Claude atento pasó a un componente compartido, con el mismo texto y comportamiento."
+        "summary": "Pedido en la misma pantalla: enviando, en espera, pregunta, fallo con retomar, lectura fallida con reintento y listo. El aviso entra a la vista al mandar."
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-23T00:10:11.140Z",
+        "recordedAt": "2026-12-23T00:04:03.254Z",
         "source": "attested",
-        "summary": "Mismo botón, visto en Chromium a 1440 y 390 en Escala.",
+        "summary": "Los estados del panel, vistos en Chromium a 1440 y 390 en Guiones, Series e Historias.",
         "tool": "Playwright (Chromium headless)"
       }
     ],
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-23T00:10:11.296Z",
+    "recordedAt": "2026-12-23T00:04:03.397Z",
     "result": "verified",
-    "runId": "20261223T000946Z-7f7444",
+    "runId": "20261223T000344Z-52d9b2",
     "scope": {
       "decision": "incremental",
       "reasons": [
@@ -278,7 +278,7 @@
       "name": "ui-ux-flow-patterns",
       "version": "1.7.1"
     },
-    "summary": "El aviso para prender Claude atento pasó a un componente compartido, con el mismo texto y comportamiento.",
-    "report": "runs/20261223T000946Z-7f7444.json"
+    "summary": "Pedido en la misma pantalla: enviando, en espera, pregunta, fallo con retomar, lectura fallida con reintento y listo. El aviso entra a la vista al mandar.",
+    "report": "runs/20261223T000344Z-52d9b2.json"
   }
 }

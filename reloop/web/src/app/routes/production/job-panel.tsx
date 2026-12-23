@@ -78,6 +78,9 @@ function Transfer({ job }: { job: Job }) {
   );
 }
 
+/** Brings the panel into view, moving the page only when it is out of it. */
+const showPanel = (panel: HTMLElement | null) => panel?.scrollIntoView?.({ block: "nearest" });
+
 /** What a request waits for: its turn, or something the person can fix right here (Claude atento is off). */
 function Waiting() {
   const { isOff, estado, detalle } = useTurnOnAttentive();
@@ -95,7 +98,13 @@ function Waiting() {
   );
 }
 
-export function JobPanel({ id }: { id: string }) {
+/**
+ * Where a request stands, what Claude asks and how to answer, resume or cancel it.
+ *
+ * @param props its id and whether the person just sent it from this page: then it comes into view.
+ * @returns the panel.
+ */
+export function JobPanel({ id, reveal = false }: { id: string; reveal?: boolean }) {
   const api = useApi();
   const cache = useQueryClient();
   const query = useQuery(jobQuery(api, id));
@@ -123,7 +132,11 @@ export function JobPanel({ id }: { id: string }) {
   const command = (action: JobCommand["action"]) =>
     change.mutate({ revision: job.revision, action, ...(action === "reply" ? { text: answer } : {}) });
   return (
-    <section aria-label="Estado del pedido" className="my-6 space-y-3 border-y py-5">
+    <section
+      ref={reveal ? showPanel : undefined}
+      aria-label="Estado del pedido"
+      className="my-6 scroll-my-24 space-y-3 border-y py-5"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">{taskNames[job.kind]}</h2>
         <span className="text-sm font-medium text-primary" role="status">

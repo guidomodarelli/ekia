@@ -29,7 +29,8 @@ class SavedPiecesTest(unittest.TestCase):
     """The app only sends what the person asked: how to do it and what to read first is said here."""
 
     def test_the_instructions_name_commands_that_exist(self):
-        for kind, commands in {"series": ["series.py save"],
+        for kind, commands in {"script": ["preproduction.py save", "preproduction.py show", "preproduction.py hook", "preproduction.py recording"],
+                               "series": ["series.py save"],
                                "stories": ["stories.py learnings", "stories.py list", "ideas.py list", "preproduction.py list",
                                            "preproduction.py show", "stories.py save"]}.items():
             for command in commands:
@@ -43,6 +44,13 @@ class SavedPiecesTest(unittest.TestCase):
                     self.assertEqual(answer.returncode, 0,
                                      f"ERROR: «{command}» no existe ({answer.stderr[:200]}). POR QUÉ: Claude no puede cumplir el pedido. "
                                      f"CÓMO: corregí TASKS o sumá el subcomando en tools/{tool}.")
+
+    def test_a_script_is_chosen_with_the_person_and_easy_to_record(self):
+        task = production_jobs.TASKS["script"]
+        for rule in ("evento question", "dos tandas como máximo", "No escribas el guion hasta que elija", "«elegí vos»",
+                     "idea_id", "episodio_id", "misma intención", "simple de grabar", "No inventes"):
+            self.assertIn(rule, task, f"ERROR: falta «{rule}» en el guion. POR QUÉ: la persona decide y graba con lo que tiene a mano. "
+                                      "CÓMO: revisá TASKS (tools/production_jobs.py).")
 
     def test_stories_wait_for_the_person_before_saving(self):
         task = production_jobs.TASKS["stories"]

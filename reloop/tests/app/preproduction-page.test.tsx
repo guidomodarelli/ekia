@@ -1,6 +1,6 @@
 /**
  * Guiones (`/preproduction`) in the React app, mounted for real in jsdom against a server that answers like Reloop: the
- * idea (written, with the length sheet) and the request copied for Claude, the new script opening by itself, «Tus
+ * idea (written, with the length sheet) and the request sent to Claude, the new script opening by itself, «Tus
  * guiones» with its statuses, selection and delete with «Deshacer», the open script (hooks, lines, final question,
  * edits that save themselves, the 409 when Claude saved first), «Copiar guion», «Ya lo grabé», «Leer mientras grabo»
  * and Reloop off. No mocks of fetch, React or TanStack.
@@ -12,12 +12,10 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
-import { EASY_TO_RECORD } from "../../web/src/app/routes/preproduction/script-text.ts";
 import { closedReloopUrl, startFakeReloop, type FakeReloop, type FakeRoutes } from "./fake-reloop.ts";
+import { createFakeJobs, type FakeJobs } from "./production/fake-jobs.ts";
 import { installFakeMicrophone } from "./fake-microphone.ts";
 
-/** A script saved after the request was copied: its `creado` is this far ahead of the moment the test asks for it (the page compares it with the clock). */
-const NEWER_THAN_REQUEST_SECONDS = 5;
 const OPEN_ID = "20261128-120000";
 const RECORDED_ID = "20261127-090000";
 
@@ -104,6 +102,9 @@ const SUMMARIES = [
 
 /** What a test copied: jsdom has no clipboard (Chromium and WebKit do), so this stand-in records what the page wrote. */
 let copied: string[] = [];
+let jobs: FakeJobs;
+/** What the page scrolled to: jsdom has no layout, so it has no `scrollIntoView` either (Chromium and WebKit do). */
+let shown: Element[] = [];
 
 function baseRoutes(): FakeRoutes {
   return {
@@ -236,13 +237,8 @@ function durationRows() {
 const TIMING_GUIDE =
   "POR QUÉ: cada video lleva un solo gancho y comparte cuerpo y cierre. CÓMO: medí lo que está en pantalla en script-editor.tsx, incluso con los ganchos plegados.";
 
-const scriptGuide = (reference: number) =>
-  "Partí del contenido, de un ejemplo concreto y del público. Adaptá las referencias sin copiarlas ni prometer más de lo que muestra el cuerpo. " +
-  "Guardá cada gancho completo bajo su número (G1, G2 o G3). Pueden durar distinto y tener varias frases. Las variantes comparten cuerpo y cierre. " +
-  `Guardá ${reference} en "segundos" como referencia. No rellenes ni recortes para llegar a ese número. ` +
-  "Si te indico otro límite, respetalo aunque quede fuera del rango. No fijes palabras ni segundos por frase. Si hay pedido, cerrá con una sola acción.";
 const REQUEST_GUIDE =
-  "POR QUÉ: cada apertura puede tener varias frases y su propia duración. CÓMO: revisá los tres pedidos de script-text.ts.";
+  "POR QUÉ: Claude recibe solo lo que la persona pidió. CÓMO: revisá los pedidos de script-text.ts.";
 const RANGE_GUIDE =
   "POR QUÉ: cada referencia define dos límites. CÓMO: revisá durationRange y wordRange en script-text.ts.";
 const LENGTH_GUIDE =
@@ -261,7 +257,13 @@ describe("Guiones", () => {
     for (const key of Object.keys(routes)) delete routes[key];
     Object.assign(routes, baseRoutes());
     reloop.requests.length = 0;
+    jobs = createFakeJobs();
+    jobs.install(routes);
     copied = [];
+    shown = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      shown.push(this);
+    };
     installClipboard();
     localStorage.clear();
     localStorage.setItem("auth_token", "local");
@@ -273,7 +275,7 @@ describe("Guiones", () => {
     await reloop.stop();
   });
 
-  it("asks «¿Para qué es?» and «Formato» (Claude proposes by default) and copies what was chosen with its exact value", async () => {
+  it("asks «¿Para qué es?» and «Formato» (Claude proposes by default) and sends what was chosen with its exact value", async () => {
     const user = userWithClipboard();
     mountAt("/preproduction#/all", reloop.baseUrl);
     const idea = await screen.findByRole("textbox", { name: "Tu idea" });
@@ -282,13 +284,14 @@ describe("Guiones", () => {
 
     // nothing chosen: the request asks Claude to propose and to say which it chose
     fireEvent.input(idea, { target: { value: "Cómo grabo tres reels en una tarde con el celu" } });
-    const send = screen.getByRole("button", { name: "Copiar el pedido para Claude" });
+    const send = screen.getByRole("button", { name: "Pedírselo a Claude" });
     await waitFor(() => expect((send as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(send);
-    await waitFor(() => expect(copied).toHaveLength(1));
-    expect(copied[0]).toContain("Para qué es: sin elegir");
-    expect(copied[0]).toContain("Formato: sin elegir");
-    expect(copied[0]).toContain("marcá cuál recomendás y por qué en una línea, y esperá mi respuesta");
+    await waitFor(() => expect(jobs.sent).toHaveLength(1));
+    expect(jobs.sent[0]).toMatchObject({ kind: "script", mode: "auto", resources: [] });
+    expect(jobs.sent[0]!.request).toContain("Para qué es: sin elegir");
+    expect(jobs.sent[0]!.request).toContain("Formato: sin elegir");
+    expect(copied).toEqual([]);
 
     // the intention, one of four: it stays in the button and in the browser
     await user.click(intentButton);
@@ -311,14 +314,11 @@ describe("Guiones", () => {
     await user.click(within(others).getByRole("menuitemradio", { name: /Mi error más grande/ }));
     expect(localStorage.getItem("preproduction_shape")).toBe("error_propio");
 
-    copied = [];
     fireEvent.input(idea, { target: { value: "Cómo grabo tres reels en una tarde con el celu" } });
-    fireEvent.click(screen.getByRole("button", { name: "Copiar el pedido para Claude" }));
-    await waitFor(() => expect(copied).toHaveLength(1));
-    expect(copied[0]).toContain('"intencion": "educar"');
-    expect(copied[0]).toContain('"forma": "error_propio"');
-    expect(copied[0]).not.toContain("Para qué es: sin elegir");
-    expect(copied[0]).not.toContain("Formato: sin elegir");
+    fireEvent.click(screen.getByRole("button", { name: "Pedírselo a Claude" }));
+    await waitFor(() => expect(jobs.sent).toHaveLength(2));
+    expect(jobs.sent[1]!.request).toContain("Para qué es: Educar (intencion educar)");
+    expect(jobs.sent[1]!.request).toContain("Formato: Mi error más grande (forma error_propio)");
   });
 
   it("remembers the choices after a reload, and goes back to «Que Claude proponga» from the menu", async () => {
@@ -559,13 +559,6 @@ describe("Guiones", () => {
         await waitFor(() => expect(pedidoButton().getAttribute("aria-label")).toBe("Pedido: Que escriba por privado"));
       });
     });
-
-    it("«Otra versión» keeps all three", async () => {
-      mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
-      await pickAction("Otra versión");
-      await waitFor(() => expect(copied).toHaveLength(1));
-      expect(copied[0]).toContain('"intencion": "vender", "forma": "oferta", "pedido": {"tipo": "comenta"');
-    });
   });
 
   it("opens a script saved before these fields, with nothing chosen and the question as its closing", async () => {
@@ -637,15 +630,13 @@ describe("Guiones", () => {
       // the id stays out of the address once it is read
       await waitFor(() => expect(router.state.location.search).toEqual({}));
 
-      fireEvent.click(screen.getByRole("button", { name: "Copiar el pedido para Claude" }));
+      fireEvent.click(screen.getByRole("button", { name: "Pedírselo a Claude" }));
 
-      await waitFor(() => expect(copied).toHaveLength(1));
-      expect(copied[0], `ERROR: se perdió el rango de la idea. ${REQUEST_GUIDE}`).toMatch(
-        /^Armame un guion de 25–35 s con esta idea: Pedido vago vs\. pedido claro\n/,
+      await waitFor(() => expect(jobs.sent).toHaveLength(1));
+      expect(jobs.sent[0]!.request, `ERROR: se perdió el rango de la idea. ${REQUEST_GUIDE}`).toMatch(
+        /^Armame un guion de 25–35 s \(30 de referencia\) con esta idea: Pedido vago vs\. pedido claro\n/,
       );
-      expect(copied[0]).toContain(
-        `Sale de la idea ${IDEA_ID} de la página Ideas: poné "idea_id": "${IDEA_ID}" en el guion.json.`,
-      );
+      expect(jobs.sent[0]!.request).toContain(`Sale de la idea ${IDEA_ID} de la página Ideas.`);
       expect(screen.queryByText(/Desde la idea/)).toBeNull();
     });
 
@@ -726,15 +717,15 @@ describe("Guiones", () => {
       // the id stays out of the address once it is read
       await waitFor(() => expect(router.state.location.search).toEqual({}));
 
-      fireEvent.click(screen.getByRole("button", { name: "Copiar el pedido para Claude" }));
+      fireEvent.click(screen.getByRole("button", { name: "Pedírselo a Claude" }));
 
-      await waitFor(() => expect(copied).toHaveLength(1));
-      expect(copied[0]).toContain('"intencion": "vender"');
-      expect(copied[0]).toContain('"forma": "objecion"');
-      expect(copied[0]).toContain(
-        `Sale del episodio ${EPISODE_ID} de la serie «Objeciones de los clientes» de la página Series: poné "episodio_id": "${EPISODE_ID}" en el guion.json.`,
+      await waitFor(() => expect(jobs.sent).toHaveLength(1));
+      expect(jobs.sent[0]!.request).toContain("(intencion vender)");
+      expect(jobs.sent[0]!.request).toContain("(forma objecion)");
+      expect(jobs.sent[0]!.request).toContain(
+        `Sale del episodio ${EPISODE_ID} de la serie «Objeciones de los clientes» de la página Series.`,
       );
-      expect(copied[0]).not.toContain("idea_id");
+      expect(jobs.sent[0]!.request).not.toContain("página Ideas");
       expect(screen.queryByText(/Desde el episodio/)).toBeNull();
     });
 
@@ -904,31 +895,28 @@ describe("Guiones", () => {
     expect(trigger.textContent, `ERROR: abrir un guion cambió la selección. ${LENGTH_GUIDE}`).toBe(display);
   });
 
-  it("copies a request for a new script without imposing a time when the duration is free", async () => {
+  it("asks for a new script without imposing a time when the duration is free", async () => {
     localStorage.setItem("preproduction_seconds", "0");
     mountAt("/preproduction#/all", reloop.baseUrl);
     await screen.findByRole("list", { name: "Tus guiones" });
     const idea = await screen.findByRole("textbox", { name: "Tu idea" });
     fireEvent.input(idea, { target: { value: "Cómo revisar una factura antes de pagarla" } });
-    fireEvent.click(screen.getByRole("button", { name: "Copiar el pedido para Claude" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pedírselo a Claude" }));
 
-    await waitFor(() => expect(copied).toHaveLength(1));
-    expect(copied[0], `ERROR: el pedido nuevo fijó un tiempo. ${REQUEST_GUIDE}`).toMatch(
+    await waitFor(() => expect(jobs.sent).toHaveLength(1));
+    expect(jobs.sent[0]!.request, `ERROR: el pedido nuevo fijó un tiempo. ${REQUEST_GUIDE}`).toMatch(
       /^Armame un guion de duración libre con esta idea: Cómo revisar una factura antes de pagarla\n/,
-    );
-    expect(copied[0], `ERROR: falta aclarar cómo medir un guion libre. ${REQUEST_GUIDE}`).toContain(
-      "Dejá que el contenido marque la duración sin fijar palabras ni segundos por frase.",
     );
   });
 
-  it("copies the request for Claude with the chosen length and opens the new script when Claude saves it", async () => {
+  it("sends the request with the chosen length, takes the choices there and opens the new script when it is done", async () => {
     const router = mountAt("/preproduction#/all", reloop.baseUrl);
     const idea = await screen.findByRole("textbox", { name: "Tu idea" });
 
     fireEvent.input(idea, { target: { value: "Muy corta" } });
     fireEvent.keyDown(idea, { key: "Enter" });
     expect(await screen.findByText("Contá un poco más de la idea: con dos o tres frases alcanza.")).toBeTruthy();
-    expect(copied).toEqual([]);
+    expect(jobs.sent).toEqual([]);
 
     // «Cuánto dura» opens right at its button, as a popover anchored to it (not a modal layer far from it): the page
     // stays usable around it, and the bar gets the focus
@@ -976,17 +964,23 @@ describe("Guiones", () => {
 
     fireEvent.input(idea, { target: { value: "Cómo grabo tres reels en una tarde con el celu" } });
     expect(localStorage.getItem("preproduction_idea")).toBe("Cómo grabo tres reels en una tarde con el celu");
-    fireEvent.click(screen.getByRole("button", { name: "Copiar el pedido para Claude" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pedírselo a Claude" }));
 
-    await waitFor(() => expect(copied).toHaveLength(1));
-    expect(copied[0], `ERROR: falta el rango elegido. ${REQUEST_GUIDE}`).toMatch(
-      /^Armame un guion de 37–53 s con esta idea: Cómo grabo tres reels en una tarde con el celu\n\n/,
-    );
-    expect(copied[0], `ERROR: falta el criterio del guion nuevo. ${REQUEST_GUIDE}`).toContain(scriptGuide(45));
+    const region = await screen.findByRole("region", { name: "Estado del pedido" });
     expect(
-      await screen.findByText("Pegalo en el chat de Claude. El guion aparece acá solo cuando lo guarda."),
-    ).toBeTruthy();
+      shown,
+      "ERROR: al mandar el pedido no se muestra su estado. POR QUÉ: en el celu queda fuera de la vista y parece que no pasó nada. CÓMO: revisá reveal en job-panel.tsx.",
+    ).toEqual([region]);
+    const status = within(region);
+    expect(jobs.sent[0]!.request, `ERROR: falta el rango elegido. ${REQUEST_GUIDE}`).toMatch(
+      /^Armame un guion de 37–53 s \(45 de referencia\) con esta idea: Cómo grabo tres reels en una tarde con el celu\n\n/,
+    );
     expect((idea as HTMLTextAreaElement).value).toBe("");
+    jobs.advance({ state: "waiting", message: "¿Para qué es? 1. Educar, la que recomiendo. 2. Vender." });
+    expect(await status.findByText(/la que recomiendo/, {}, { timeout: 9000 })).toBeTruthy();
+    fireEvent.change(status.getByRole("textbox", { name: "Tu respuesta" }), { target: { value: "La 1" } });
+    fireEvent.click(status.getByRole("button", { name: "Responder y seguir" }));
+    await waitFor(() => expect(jobs.sent[0]!.state).toBe("queued"));
 
     const newId = "20261129-100000";
     routes["GET /api/preproduction"] = {
@@ -998,7 +992,7 @@ describe("Guiones", () => {
             titulo: "El guion nuevo",
             segundos: 45,
             estado: "por grabar",
-            creado: Date.now() / 1000 + NEWER_THAN_REQUEST_SECONDS,
+            creado: 1,
           },
         ],
         ritmoPorDefecto: 2.7,
@@ -1008,38 +1002,22 @@ describe("Guiones", () => {
       status: 200,
       body: { ...SCRIPT, id: newId, titulo: "El guion nuevo", variantes: [], cierres_extra: [], segundos: 45 },
     };
-    document.dispatchEvent(new Event("visibilitychange"));
+    jobs.advance({ state: "completed", message: "Quedó el guion para grabar.", outputs: [`script:${newId}`] });
 
-    expect(await screen.findByRole("heading", { level: 1, name: "El guion nuevo" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "El guion nuevo" }, { timeout: 9000 })).toBeTruthy();
     await waitFor(() => expect(router.state.location.hash).toBe(`/g/${newId}`));
-  });
+  }, 25_000);
 
-  it("when the browser does not let it copy, says so and keeps the idea in the box", async () => {
-    const refusing = navigator.clipboard;
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: {
-        writeText: async () => {
-          throw new DOMException("Sin permiso", "NotAllowedError");
-        },
-      },
-    });
-    // jsdom has no execCommand (the hidden-field copy): without it, that path fails too, as a browser that refuses both
-    try {
-      mountAt("/preproduction#/all", reloop.baseUrl);
-      const idea = await screen.findByRole("textbox", { name: "Tu idea" });
-      await waitFor(() =>
-        expect((screen.getByRole("button", { name: "Dictar tu idea" }) as HTMLButtonElement).disabled).toBe(false),
-      ); // the round button works once Reloop answered
-      fireEvent.input(idea, { target: { value: "Cómo grabo tres reels en una tarde con el celu" } });
-      fireEvent.click(await screen.findByRole("button", { name: "Copiar el pedido para Claude" }));
+  it("when Reloop does not take the request, says so and keeps the idea in the box", async () => {
+    routes["PUT /api/production/jobs/*"] = { status: 500, body: { error: "Se rompió el almacén" } };
+    mountAt("/preproduction#/all", reloop.baseUrl);
+    const idea = await screen.findByRole("textbox", { name: "Tu idea" });
+    await screen.findByRole("list", { name: "Tus guiones" });
+    fireEvent.input(idea, { target: { value: "Cómo grabo tres reels en una tarde con el celu" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Pedírselo a Claude" }));
 
-      expect(await screen.findByText(/No se pudo copiar el pedido/)).toBeTruthy();
-      expect((idea as HTMLTextAreaElement).value).toBe("Cómo grabo tres reels en una tarde con el celu");
-      expect(localStorage.getItem("preproduction_requested_at")).toBeNull();
-    } finally {
-      Object.defineProperty(navigator, "clipboard", { configurable: true, value: refusing });
-    }
+    expect(await screen.findByText(/No se pudo mandar el pedido/)).toBeTruthy();
+    expect((idea as HTMLTextAreaElement).value).toBe("Cómo grabo tres reels en una tarde con el celu");
   });
 
   it("dictates the idea: what is heard goes in the box and, at the end, asks to review it", async () => {
@@ -1058,7 +1036,7 @@ describe("Guiones", () => {
 
       const box = screen.getByRole("textbox", { name: "Tu idea" }) as HTMLTextAreaElement;
       await waitFor(() => expect(box.value).toBe("Cómo grabo tres reels en una tarde"));
-      expect(await screen.findByText("Revisá la idea y tocá la flecha para copiar el pedido.")).toBeTruthy();
+      expect(await screen.findByText("Revisá la idea y mandala.")).toBeTruthy();
       expect(localStorage.getItem("preproduction_idea")).toBe("Cómo grabo tres reels en una tarde");
     } finally {
       microphone.uninstall();
@@ -1134,24 +1112,6 @@ describe("Guiones", () => {
     expect(script.textContent, `ERROR: apareció un objetivo ficticio. ${TIMING_GUIDE}`).not.toMatch(
       /pediste|Rango del video/,
     );
-  });
-
-  it("keeps the free duration in requests for another version or another hook", async () => {
-    routes[`GET /api/preproduction/scripts/${OPEN_ID}`] = { status: 200, body: { ...SCRIPT, segundos: 0 } };
-    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
-    await pickAction("Otra versión");
-    await unfold("Otro gancho");
-    fireEvent.click(screen.getByRole("button", { name: "Pedirle otro a Claude" }));
-    await waitFor(() => expect(copied).toHaveLength(2));
-
-    expect(copied[0], `ERROR: se fijó una duración para la nueva versión. ${REQUEST_GUIDE}`).toMatch(
-      /^Escribí otra versión de mi guion "Cómo edito un reel en 10 minutos" \(duración libre\):/,
-    );
-    for (const request of copied) {
-      expect(request, `ERROR: se perdió el criterio de duración libre. ${REQUEST_GUIDE}`).toContain(
-        "Dejá que el contenido marque la duración sin fijar palabras ni segundos por frase.",
-      );
-    }
   });
 
   it("shows only the simple length for a single hook and an empty extra row", async () => {
@@ -1355,19 +1315,55 @@ describe("Guiones", () => {
     ]);
   });
 
-  it("asks Claude for another version and another hook", async () => {
-    localStorage.setItem("preproduction_seconds", "90");
-    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
-    await pickAction("Otra versión");
+  it("asks for another hook from the script, shows it when it is done and stays on the script", async () => {
+    const router = mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
     await unfold("Otro gancho");
     fireEvent.click(screen.getByRole("button", { name: "Pedirle otro a Claude" }));
 
-    await waitFor(() => expect(copied).toHaveLength(2));
-    expect(copied, `ERROR: falta el criterio para otra versión o gancho. ${REQUEST_GUIDE}`).toStrictEqual([
-      `Escribí otra versión de mi guion "Cómo edito un reel en 10 minutos" (25–35 s): otro gancho, otro orden y otros ejemplos, con la misma idea. ${scriptGuide(30)} ${EASY_TO_RECORD}`,
-      `Escribí otro gancho para mi guion "Cómo edito un reel en 10 minutos". El rango de 25–35 s es para el video completo. ${scriptGuide(30)} ${EASY_TO_RECORD}`,
-    ]);
-  });
+    expect(await screen.findByRole("region", { name: "Estado del pedido" })).toBeTruthy();
+    expect(jobs.sent[0]).toMatchObject({
+      kind: "script",
+      resources: [`script:${OPEN_ID}`],
+      request: "Escribí otro gancho para mi guion «Cómo edito un reel en 10 minutos».",
+    });
+    routes[`GET /api/preproduction/scripts/${OPEN_ID}`] = {
+      status: 200,
+      body: { ...SCRIPT, editado: 300, titulo: "Con el gancho nuevo" },
+    };
+    jobs.advance({ state: "completed", message: "Sumé un gancho.", outputs: [`script:${OPEN_ID}`] });
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Con el gancho nuevo" }, { timeout: 9000 }),
+    ).toBeTruthy();
+    expect(router.state.location.hash).toBe(`/g/${OPEN_ID}`);
+    expect(screen.queryByRole("region", { name: "Estado del pedido" })).toBeNull();
+  }, 15_000);
+
+  it("asks for another version from the script and opens it when it is done", async () => {
+    const router = mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    await pickAction("Otra versión");
+    await waitFor(() => expect(jobs.sent).toHaveLength(1));
+    expect(jobs.sent[0]!.request, `ERROR: cambió el pedido de otra versión. ${REQUEST_GUIDE}`).toBe(
+      "Escribí otra versión de mi guion «Cómo edito un reel en 10 minutos»: otro gancho, otro orden y otros ejemplos, con la misma idea.",
+    );
+    jobs.advance({ state: "completed", message: "Quedó otra versión.", outputs: [`script:${SHOTS_ID}`] });
+    await waitFor(() => expect(router.state.location.hash).toBe(`/g/${SHOTS_ID}`), { timeout: 9000 });
+  }, 15_000);
+
+  it("a script that finishes while another one is open does not take the person away: the notice says it is ready", async () => {
+    const router = mountAt("/preproduction#/all", reloop.baseUrl);
+    const idea = await screen.findByRole("textbox", { name: "Tu idea" });
+    const list = await screen.findByRole("list", { name: "Tus guiones" });
+    fireEvent.input(idea, { target: { value: "Cómo grabo tres reels en una tarde con el celu" } });
+    fireEvent.click(screen.getByRole("button", { name: "Pedírselo a Claude" }));
+    await waitFor(() => expect(jobs.sent).toHaveLength(1));
+    fireEvent.click(within(list).getByRole("button", { name: /^Cómo edito un reel/ }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Cómo edito un reel en 10 minutos" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Estado del pedido" })).toBeNull();
+
+    jobs.advance({ state: "completed", message: "Quedó el guion nuevo.", outputs: [`script:${SHOTS_ID}`] });
+    expect(await screen.findByText("Quedó el guion nuevo.", {}, { timeout: 9000 })).toBeTruthy();
+    expect(router.state.location.hash).toBe(`/g/${OPEN_ID}`);
+  }, 15_000);
 
   it("offers to open the script's project in Contenido a escala when it has one", async () => {
     routes["GET /api/scale"] = { status: 200, body: [{ id: "proyecto1", nombre: "X", guion: OPEN_ID }] };
