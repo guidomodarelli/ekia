@@ -1,7 +1,10 @@
 """3D movies drawn for real: Chromium, WebGL and ffmpeg."""
 import json
+import os
 from pathlib import Path
+import signal
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -15,6 +18,9 @@ from motion import rendering
 MISSING = rendering.missing_reason()
 #: Enough to see the picture; the finished look needs more.
 FEW_SAMPLES = 2
+#: Seconds that a movie of 30 frames that breaks has to say so.
+HALFWAY_TIMEOUT = 45
+TOOLS = Path(__file__).resolve().parents[1]
 
 
 @unittest.skipIf(MISSING, f"motor 3D: {MISSING}")
@@ -77,6 +83,31 @@ class MotionRenderTests(unittest.TestCase):
                 with self.assertRaisesRegex(rendering.RenderError, expected):
                     rendering.video(self.set_duration(.1), output, FEW_SAMPLES)
                 self.assertEqual(output.read_bytes(), b"previous")
+
+    def test_a_movie_that_breaks_halfway_ends_with_its_error(self):
+        (self.project / "movie.tsx").write_text("""import { useMovie } from "ekia-motion";
+            const Broken = () => { useMovie((time) => { if (time > 0.5) throw new Error("se rompió a mitad"); }); return null; };
+            export default { scenes: <Broken /> };""", encoding="utf-8")
+        self.set_duration(1)
+        with subprocess.Popen([sys.executable, str(TOOLS / "reel_3d.py"), "render", str(self.project), "-o", str(self.folder / "reel.mp4"), "--samples", "1"],
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", start_new_session=True) as process:
+            try:
+                _, messages = process.communicate(timeout=HALFWAY_TIMEOUT)
+            except subprocess.TimeoutExpired:
+                os.killpg(process.pid, signal.SIGKILL)
+                self.fail("ERROR: el render quedó colgado después de un error. POR QUÉ: ffmpeg sigue esperando cuadros. "
+                          "CÓMO: revisá encoder.stop en tools/motion/render.mjs.")
+        self.assertEqual(process.returncode, 1, messages)
+        self.assertIn("se rompió a mitad", messages)
+        self.assertEqual(list(self.folder.glob("*reel*.mp4")), [])
+
+    def test_a_subtitle_that_does_not_fit_is_told_before_drawing(self):
+        (self.project / "movie.tsx").write_text(
+            f'export default {{ scenes: null, subtitles: [[0.9, 1, "{"palabra " * 8}"]] }};', encoding="utf-8")
+        seen = []
+        with self.assertRaisesRegex(rendering.RenderError, "Cortá la línea"):
+            rendering.video(self.set_duration(1), self.folder / "reel.mp4", 1, lambda done, total: seen.append(done))
+        self.assertEqual(seen, [])
 
     def test_an_instant_outside_the_movie_is_an_error(self):
         with self.assertRaisesRegex(rendering.RenderError, "no existe el segundo 9"):

@@ -50,7 +50,8 @@ function createEncoder(batches) {
       if (missing === 0) { program.stdin.end(); await closed; running = undefined; }
       report({ event: "frame", done: received });
     },
-    stop: () => running?.program.kill(),
+    // SIGKILL: ffmpeg only obeys a softer signal after its next frame, which will never come, and node would wait for it forever.
+    stop: () => running?.program.kill("SIGKILL"),
   };
 }
 

@@ -46,15 +46,22 @@ export function createOverlay({ subtitles = [], bareSpans = [] }: Movie) {
     band.addColorStop(230 / OVERLAY_HEIGHT, PALETTE.background);
     context.fillStyle = band; context.fillRect(0, 0, FRAME_WIDTH, OVERLAY_HEIGHT);
   };
+  const measure = (pieces: Piece[]) => {
+    const widths = pieces.map(({ text: words, weight }) => {
+      context.font = `${weight} ${FONT_SIZE}px ${FONT}`;
+      return context.measureText(words).width;
+    });
+    return { widths, width: widths.reduce((total, part) => total + part, 0) };
+  };
+  // Every line is checked before the first frame: a render takes minutes and must not stop halfway for this.
+  for (const [, , text] of subtitles) for (const pieces of text.split("\n").map(parseLine)) {
+    const { width } = measure(pieces);
+    if (width > CAPTION_WIDTH) throw new Error(`overlay:createOverlay: el subtítulo «${pieces.map((piece) => piece.text).join("")}» mide ${Math.round(width)} px y entran ${CAPTION_WIDTH}. Cortá la línea con \\n.`);
+  }
   const drawCaption = (text: string) => {
     const lines = text.split("\n").map(parseLine);
     lines.forEach((pieces, index) => {
-      const widths = pieces.map(({ text: words, weight }) => {
-        context.font = `${weight} ${FONT_SIZE}px ${FONT}`;
-        return context.measureText(words).width;
-      });
-      const width = widths.reduce((total, part) => total + part, 0);
-      if (width > CAPTION_WIDTH) throw new Error(`overlay:drawCaption: «${pieces.map((piece) => piece.text).join("")}» mide ${Math.round(width)} px y entran ${CAPTION_WIDTH}. Cortá la línea con \\n.`);
+      const { widths, width } = measure(pieces);
       const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = context.measureText("x");
       const top = CAPTION_MIDDLE + (index - lines.length / 2) * LINE_HEIGHT;
       let x = CAPTION_CENTER - width / 2;
