@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "scripts.stories-request",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Guiones",
+    "page": "Guion",
+    "section": null,
+    "subflow": "Pedirle historias para el guion a Claude"
+  },
+  "routes": [
+    "/preproduction"
+  ],
+  "entries": [
+    {
+      "path": "reloop/web/src/app/routes/preproduction/script-stories-section.tsx",
+      "symbol": "*"
+    }
+  ],
+  "origin": "manual"
+}

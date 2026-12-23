@@ -3,12 +3,12 @@
  * with the video (the stories whose `scriptId` is the script's: the script keeps nothing about them). Each one shows its
  * title, group, kind and status and, folded until asked for, its screens to read (what is seen, the text with «Copiar
  * texto», the sticker and the file); editing is on Historias (`/stories?open=<id>`). From here the person can create a story already linked to the script
- * or copy the request for Claude. With no stories the section is one line and the two buttons; while the list loads it
+ * or ask Claude for them (`useClaudeRequest`: its proposals and the answer stay here). With no stories the section is one line and the two buttons; while the list loads it
  * says so, and a list that did not load is an error with «Probar de nuevo», never an empty list.
  */
 import { useMutation, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, Sparkles } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "../../../ui/button.tsx";
 import { Collapsible } from "../../../ui/collapsible.tsx";
@@ -19,6 +19,7 @@ import { useApi } from "../../api/api-context.tsx";
 import { storiesKeys, type Story } from "../../api/queries/stories.ts";
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
 import { copyText } from "../../lib/share.ts";
+import type { ClaudeRequest } from "../production/use-claude-request.tsx";
 import {
   NEW_STORY_FIRST_SCREEN,
   NEW_STORY_TITLE,
@@ -33,7 +34,6 @@ import {
 } from "../stories/stories-model.ts";
 import { StoryFrameView } from "../stories/story-frame-view.tsx";
 import { StoryMediaLinks } from "../stories/story-media.tsx";
-import { AskClaudeButton } from "./ask-claude-button.tsx";
 import { plainTextOf } from "./script-text.ts";
 
 const COPIED_TEXT = "Texto copiado.";
@@ -118,22 +118,22 @@ function ScriptStory({ story }: { story: Story }) {
 /**
  * The section.
  *
- * @param props the script's id and title, its stories as the editor reads them (`storiesOfScriptQuery`), whether Reloop
- *   is on and what to do to ask Claude (it copies the request).
+ * @param props the script's id and title, its stories and what was asked from Claude as the editor follows them (this
+ *   tab goes away when another one is open) and whether Reloop is on.
  * @returns the section.
  */
 export function ScriptStoriesSection({
   scriptId,
   scriptTitle,
   stories,
+  claude,
   online,
-  onAskClaude,
 }: {
   scriptId: string;
   scriptTitle: string;
   stories: UseQueryResult<Story[]>;
+  claude: ClaudeRequest;
   online: boolean;
-  onAskClaude: (request: string) => void;
 }) {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -197,17 +197,21 @@ export function ScriptStoriesSection({
           <Plus aria-hidden />
           Crear una historia para este guion
         </Button>
-        <AskClaudeButton
-          disabled={!online}
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={!online || claude.sending}
           onClick={() =>
-            onAskClaude(
+            void claude.send(
               storiesRequest({ topic: "", purpose: "", script: { id: scriptId, title: plainTextOf(scriptTitle) } }),
             )
           }
         >
+          <Sparkles aria-hidden="true" />
           Pedirle historias a Claude
-        </AskClaudeButton>
+        </Button>
       </div>
+      {claude.status}
     </section>
   );
 }

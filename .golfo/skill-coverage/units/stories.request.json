@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "stories.request",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Historias",
+    "page": "Historias",
+    "section": null,
+    "subflow": "Pedirle ideas de historias a Claude"
+  },
+  "routes": [
+    "/stories"
+  ],
+  "entries": [
+    {
+      "path": "reloop/web/src/app/routes/stories/story-request-box.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/app/routes/production/use-claude-request.tsx",
+      "symbol": "*"
+    }
+  ],
+  "origin": "manual"
+}

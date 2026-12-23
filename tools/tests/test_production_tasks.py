@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import subprocess
 import sys
 import unittest
 
@@ -22,6 +23,32 @@ class ProductionTasksTest(unittest.TestCase):
         self.assertEqual(kinds, set(production_jobs.TASKS),
                          "ERROR: la app y Claude atento no conocen los mismos pedidos. POR QUÉ: un tipo sin instrucciones "
                          "corta el pedido al tomarlo. CÓMO: igualá taskNames (constants/jobs.ts) y TASKS (production_jobs.py).")
+
+
+class SavedPiecesTest(unittest.TestCase):
+    """The app only sends what the person asked: how to do it and what to read first is said here."""
+
+    def test_the_instructions_name_commands_that_exist(self):
+        for kind, commands in {"series": ["series.py save"],
+                               "stories": ["stories.py learnings", "stories.py list", "ideas.py list", "preproduction.py list",
+                                           "preproduction.py show", "stories.py save"]}.items():
+            for command in commands:
+                with self.subTest(kind=kind, command=command):
+                    self.assertIn(command, production_jobs.TASKS[kind],
+                                  f"ERROR: el pedido de {kind} no manda a usar «{command}». POR QUÉ: Claude propone sin saber qué hay o no "
+                                  "guarda la pieza. CÓMO: sumalo en TASKS (tools/production_jobs.py).")
+                    tool, name = command.split()
+                    answer = subprocess.run([sys.executable, os.path.join(TOOLS_DIR, tool), name, "--help"],
+                                            capture_output=True, text=True, encoding="utf-8")
+                    self.assertEqual(answer.returncode, 0,
+                                     f"ERROR: «{command}» no existe ({answer.stderr[:200]}). POR QUÉ: Claude no puede cumplir el pedido. "
+                                     f"CÓMO: corregí TASKS o sumá el subcomando en tools/{tool}.")
+
+    def test_stories_wait_for_the_person_before_saving(self):
+        task = production_jobs.TASKS["stories"]
+        for rule in ("3 secuencias", "evento question", "solo las que la persona elija", "No inventes"):
+            self.assertIn(rule, task, f"ERROR: falta «{rule}» en las historias. POR QUÉ: la persona elige qué se guarda y nada se inventa. "
+                                      "CÓMO: revisá TASKS (tools/production_jobs.py).")
 
 
 class LearnedTest(unittest.TestCase):

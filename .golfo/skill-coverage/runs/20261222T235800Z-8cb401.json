@@ -1,0 +1,84 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "simplificar/pedidos-directos",
+    "commit": "c4642b0151f84a9b967490bdce88ed981dd6ae74",
+    "fingerprint": "sha256:433ca328d6222a642b216e13913e10c9e9caa977a77e3c426b32df6ae590a282",
+    "uncommittedFiles": [],
+    "fileCount": 139,
+    "inputCount": 149
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bunx vitest run --maxWorkers 2 tests/app/script-stories.test.tsx",
+      "durationMs": 27999,
+      "exitCode": 1,
+      "kind": "test",
+      "outcome": "fail",
+      "outputSha256": "bcf0de84d4b41fe266a0cb752db8eab28c4b9602cb3e98063e7736cae7f60cb6",
+      "recordedAt": "2026-12-22T23:58:28.563Z",
+      "source": "witnessed",
+      "summary": "exit code 1"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-22T23:58:28.843Z",
+      "source": "attested",
+      "summary": "Lo que Claude guardó aparece con cada entrega y al frenar, termine como termine; el aviso de éxito sale solo si completó. Resto de estados sin cambios."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-22T23:58:29.208Z",
+      "source": "attested",
+      "summary": "Sin controles ni estados visuales nuevos: vale el recorrido en 1440 y 390 de la revisión anterior.",
+      "tool": "Playwright (Chromium headless)"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [
+    "test evidence failed: exit code 1",
+    "missing passing evidence of kind test"
+  ],
+  "recordedAt": "2026-12-22T23:58:29.683Z",
+  "result": "partial",
+  "runId": "20261222T235800Z-8cb401",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "previous run was partial"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/production/use-claude-request.tsx#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "pending from the previous run: test evidence failed: exit code 1",
+      "pending from the previous run: missing passing evidence of kind test",
+      "reloop/web/src/app/routes/production/use-claude-request.tsx (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Lo que Claude guardó aparece con cada entrega y al frenar, termine como termine; el aviso de éxito sale solo si completó. Resto de estados sin cambios.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-22T23:58:00.465Z",
+  "unitId": "scripts.stories-request"
+}

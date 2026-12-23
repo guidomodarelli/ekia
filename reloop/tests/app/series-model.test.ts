@@ -107,24 +107,16 @@ describe("episodeScripts", () => {
 });
 
 describe("seriesRequest", () => {
-  it("asks for the series with the topic, the count and where to save it, with the values that go in the file", () => {
-    const request = seriesRequest({ topic: "Objeciones de mis clientes", count: 7, startDate: "" });
-    expect(request).toContain("Armame una serie de 7 episodios sobre: Objeciones de mis clientes");
-    expect(request).toContain("series.py save");
-    expect(request).toContain('"topic"');
-    expect(request).toContain('"intent"');
-    expect(request).toContain("educar | inspirar | entretener | vender");
-    expect(request).toContain("objecion");
-    expect(request).toContain("se entiende solo");
-    expect(request).not.toContain("startDate");
+  it("asks for the series with the topic and the count, and says nothing the person did not ask", () => {
+    expect(seriesRequest({ topic: " Objeciones de mis clientes ", count: 7, startDate: "" })).toBe(
+      "Armame una serie de 7 episodios sobre: Objeciones de mis clientes",
+    );
   });
 
-  it("says one episode per day from the start date when it has one, and asks Claude to propose the decisions", () => {
-    const request = seriesRequest({ topic: "Errores comunes", count: 5, startDate: "2026-12-10" });
-    expect(request).toContain('"startDate": "2026-12-10"');
-    expect(request).toMatch(/un episodio por d[ií]a/i);
-    expect(request).toMatch(/intenci[oó]n y un formato/);
-    expect(request).toMatch(/no inventes/i);
+  it("says one episode per day from the first day when it has one", () => {
+    expect(seriesRequest({ topic: "Errores comunes", count: 5, startDate: "2026-12-10" })).toContain(
+      "Un episodio por día desde el 2026-12-10.",
+    );
   });
 
   it("keeps the topic as the person wrote it, even long and with several lines", () => {

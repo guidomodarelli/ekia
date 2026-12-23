@@ -1,6 +1,6 @@
 /** A job can wait for a person, be claimed by a different assistant, or resume after confirmed outputs. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Clipboard, Hand, RefreshCw, Reply, Square } from "lucide-react";
+import { Check, Clipboard, Hand, Power, RefreshCw, Reply, Square } from "lucide-react";
 import { useState } from "react";
 import { canResume, type Job, type JobCommand } from "../../../comun/production/jobs.ts";
 import { metricNames } from "../../../comun/outcomes.ts";
@@ -8,8 +8,12 @@ import { jobStateNames, taskNames } from "../../../comun/production/constants/jo
 import { Button } from "../../../ui/button.tsx";
 import { AutoGrowTextarea } from "../../../ui/fields.tsx";
 import { Collapsible } from "../../../ui/collapsible.tsx";
+import { attentiveTurnedOnMessage, describeAttentive } from "../../../comun/attentive-status.ts";
+import { notify } from "../../../ui/toaster.tsx";
 import { useApi } from "../../api/api-context.tsx";
-import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
+import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
+import { useAttentiveResponse, useAttentiveStore } from "../../components/claude-attentive-dock.tsx";
+import { useRequestDraft } from "./draft.ts";
 import { copyText } from "../../lib/share.ts";
 import { keys, jobQuery } from "./data.ts";
 
@@ -76,12 +80,40 @@ function Transfer({ job }: { job: Job }) {
   );
 }
 
+/** What a request waits for: its turn, or something the person can fix right here (Claude atento is off). */
+function Waiting() {
+  const store = useAttentiveStore();
+  const attentive = useAttentiveResponse();
+  const turnOn = useMutation({
+    mutationFn: () => store.setSwitch(true),
+    onSuccess: (response) => notify.info(attentiveTurnedOnMessage(response)),
+    onError: (switchError) => notify.error(`No se pudo prender Claude atento: ${reasonForPerson(switchError)}`),
+  });
+  const { estado, detalle } = describeAttentive(attentive);
+  // the switch looks on while it saves: the button stays until Reloop answers
+  if (turnOn.isPending || (attentive && estado === "off"))
+    return (
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <p>Claude atento está apagado. El pedido empieza cuando lo prendas.</p>
+        <Button disabled={turnOn.isPending} onClick={() => turnOn.mutate()}>
+          <Power />
+          Prender Claude atento
+        </Button>
+      </div>
+    );
+  return (
+    <p className="text-sm">
+      {estado === "sin" || estado === "falta" ? detalle : "Claude atento lo va a tomar cuando esté disponible."}
+    </p>
+  );
+}
+
 export function JobPanel({ id }: { id: string }) {
   const api = useApi();
   const cache = useQueryClient();
   const query = useQuery(jobQuery(api, id));
   const job = query.data;
-  const [answer, setAnswer] = useState("");
+  const { text: answer, setText: setAnswer } = useRequestDraft("answer." + id, "");
   const [details, setDetails] = useState(false);
   const change = useMutation({
     mutationFn: (command: JobCommand) =>
@@ -123,9 +155,7 @@ export function JobPanel({ id }: { id: string }) {
         </p>
       ) : null}
       {job.mode === "manual" && job.state === "queued" ? <Transfer job={job} /> : null}
-      {job.mode === "auto" && job.state === "queued" ? (
-        <p className="text-sm">Claude atento lo va a tomar cuando esté disponible.</p>
-      ) : null}
+      {job.mode === "auto" && job.state === "queued" ? <Waiting /> : null}
       {job.state === "waiting" ? (
         <AutoGrowTextarea
           aria-label="Tu respuesta"
@@ -154,7 +184,7 @@ export function JobPanel({ id }: { id: string }) {
             Pasar a otro asistente
           </Button>
         ) : null}
-        {["running", "queued", "waiting"].includes(job.state) ? (
+        {["running", "queued", "waiting", "failed", "interrupted"].includes(job.state) ? (
           <Button variant="outline" disabled={pending} onClick={() => command("cancel")}>
             <Square />
             Cancelar pedido

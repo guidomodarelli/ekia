@@ -1,14 +1,14 @@
 /**
  * Historias (`/stories`): short sequences of screens for Instagram stories. Above, «Nueva historia» (one to fill in by
- * hand) and «Pedile ideas a Claude» (the request is copied for Claude's chat; Claude saves the sequences with
- * `tools/stories.py` and they show up here by itself). Below, the list as rows, filtered by what is left to publish, the
+ * hand) and «Pedile ideas a Claude» (the request goes to Claude's queue, `useClaudeRequest`: it proposes three,
+ * the person answers which ones right there and they show up here by themselves). Below, the list as rows, filtered by what is left to publish, the
  * published and the discarded; a row opens the story to correct its screens, upload their photos and videos and, once
  * published or discarded, write what happened (Claude reads that before proposing others).
  *
- * A story Claude saves shows up when the person comes back to the tab, and every few seconds while a request waits. A
+ * A story Claude saves from its chat shows up when the person comes back to the tab. A
  * deleted story goes to the trash for 7 days, with «Deshacer». The saving of each story is `useStoryEditor`.
  */
-import { useEffect, useEffectEvent, useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Lightbulb, Plus, Smartphone } from "lucide-react";
@@ -22,10 +22,10 @@ import { scriptListQuery, type ScriptSummary } from "../../api/queries/scripts.t
 import { storiesKeys, storiesListQuery, storyQuery, type Story, type StoryChanges } from "../../api/queries/stories.ts";
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
-import { copyText } from "../../lib/share.ts";
+import { useClaudeRequest } from "../production/use-claude-request.tsx";
 import { putStoryInCaches } from "./story-cache.ts";
 import { StoryEditor } from "./story-editor.tsx";
-import { StoryRequestBox, type StoriesAsk } from "./story-request-box.tsx";
+import { StoryRequestBox } from "./story-request-box.tsx";
 import { StoryRow } from "./story-row.tsx";
 import {
   NEW_STORY_FIRST_SCREEN,
@@ -42,14 +42,6 @@ import {
 } from "./stories-model.ts";
 
 const PAGE_TITLE = "Historias | Reloop";
-/** While a request waits for Claude, the list is asked again this often. */
-const WAITING_POLL_MS = 5000;
-/** A story saved up to this long before the request still counts as the answer (clocks differ a little). */
-const REQUEST_CLOCK_SLACK_MS = 2000;
-const WAITING_NOTICE = "Pegalo en el chat de Claude. Las historias aparecen acá solas cuando las guarde.";
-const COPIED_FOR_CLAUDE = "Copiado: pegalo en el chat de Claude. Las historias aparecen acá solas.";
-const COPY_REFUSED = "No se pudo copiar el pedido: el navegador no dejó usar el portapapeles. Probá de nuevo.";
-const NOTICE_MS = 5000;
 const DELETED_NOTICE = "Borraste la historia. Se elimina del todo en 7 días.";
 
 /**
@@ -60,7 +52,6 @@ const DELETED_NOTICE = "Borraste la historia. Se elimina del todo en 7 días.";
 export function StoriesPage() {
   const api = useApi();
   const queryClient = useQueryClient();
-  const [requestedAt, setRequestedAt] = useState(0);
   const [filter, setFilter] = useState<StoryFilter>("pending");
   const navigate = useNavigate();
   // the address says which story is open: opening one puts it there, going back takes it out, and the browser's back,
@@ -69,10 +60,10 @@ export function StoriesPage() {
   const openStory = (id: string) => void navigate({ to: "/stories", search: { open: id } });
   const closeStory = (options: { replace?: boolean; ignoreBlocker?: boolean } = {}) =>
     void navigate({ to: "/stories", search: {}, ...options });
-  const waiting = requestedAt > 0;
-  const list = useQuery({
-    ...storiesListQuery(api),
-    refetchInterval: waiting ? WAITING_POLL_MS : false,
+  const list = useQuery(storiesListQuery(api));
+  const claude = useClaudeRequest({
+    kind: "stories",
+    onSaved: () => void queryClient.invalidateQueries({ queryKey: storiesKeys.list }),
   });
   // the scripts that go with the stories: until they arrive nothing is said about them (null)
   const scriptList = useQuery(scriptListQuery(api));
@@ -88,18 +79,6 @@ export function StoriesPage() {
   useEffect(() => {
     if (typeof window.scrollTo === "function") window.scrollTo({ top: 0 });
   }, [openId]);
-
-  // the story Claude saved after the request: the wait is over
-  const onListData = useEffectEvent((all: Story[]) => {
-    if (!requestedAt) return;
-    const fresh = all.find((one) => Date.parse(one.createdAt) > requestedAt - REQUEST_CLOCK_SLACK_MS);
-    if (!fresh) return;
-    setRequestedAt(0);
-    notify.info(`Claude guardó «${fresh.title}».`, NOTICE_MS);
-  });
-  useEffect(() => {
-    if (list.data) onListData(list.data);
-  }, [list.data]);
 
   const save = useMutation({
     mutationKey: ["stories", "save"],
@@ -127,16 +106,6 @@ export function StoriesPage() {
   /** A story came from Reloop: the list takes it unless it already has a newer one. */
   function takeStory(saved: Story): void {
     putStoryInCaches(queryClient, saved);
-  }
-
-  async function ask(input: StoriesAsk): Promise<boolean> {
-    if (!(await copyText(storiesRequest(input)))) {
-      notify.error(COPY_REFUSED);
-      return false;
-    }
-    notify.info(COPIED_FOR_CLAUDE, NOTICE_MS);
-    setRequestedAt(Date.now());
-    return true;
   }
 
   async function createStory(): Promise<void> {
@@ -227,7 +196,12 @@ export function StoriesPage() {
               </Button>
             </div>
 
-            <StoryRequestBox online={online} notice={waiting ? WAITING_NOTICE : ""} onAsk={ask} />
+            <StoryRequestBox
+              online={online}
+              sending={claude.sending}
+              onAsk={(input) => claude.send(storiesRequest(input))}
+            />
+            {claude.status}
 
             <WeekGuide />
 
@@ -290,7 +264,8 @@ export function StoriesPage() {
                       scriptOf={scriptOf}
                       scriptMissing={scriptMissing}
                       onOpen={openStory}
-                      onAskIdeas={(purpose) => void ask({ topic: "", purpose })}
+                      asking={claude.sending}
+                      onAskIdeas={(purpose) => void claude.send(storiesRequest({ topic: "", purpose }))}
                     />
                   ))}
                 </>
@@ -324,7 +299,8 @@ function WeekGuide() {
 /**
  * One group of the list: its name and what it is for, then its rows; an empty group stays short, with «Pedir ideas».
  *
- * @param props the group, whether Reloop is on, how to find each story's script, what to do on open and on «Pedir ideas».
+ * @param props the group, whether Reloop is on, how to find each story's script, what to do on open and on «Pedir ideas», and
+ *   whether a request is on its way.
  * @returns the section.
  */
 function StoryGroupSection({
@@ -333,6 +309,7 @@ function StoryGroupSection({
   scriptOf,
   scriptMissing,
   onOpen,
+  asking,
   onAskIdeas,
 }: {
   group: StoryGroup;
@@ -340,6 +317,7 @@ function StoryGroupSection({
   scriptOf: (story: Story) => ScriptSummary | null;
   scriptMissing: (story: Story) => boolean;
   onOpen: (id: string) => void;
+  asking: boolean;
   onAskIdeas: (purpose: string) => void;
 }) {
   const headingId = useId();
@@ -368,7 +346,7 @@ function StoryGroupSection({
             <Button
               variant="outline"
               size="xs"
-              disabled={!online}
+              disabled={!online || asking}
               aria-label={`Pedir ideas de ${group.label}`}
               onClick={() => onAskIdeas(group.purpose)}
             >

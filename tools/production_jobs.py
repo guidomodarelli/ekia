@@ -20,8 +20,17 @@ TASKS = {
                  "o solo una respuesta. Usá la herramienta del kit que corresponda y vinculá cada pieza que crees."),
     "suggest": "Proponé una idea concreta en el mensaje final.",
     "script": "Escribí un guion grabable y guardalo con preproduction.py save. Conservá el vínculo con la idea o el episodio.",
-    "series": "Armá la serie con sus episodios y guardala con series.py save.",
-    "stories": "Escribí las historias y guardalas con stories.py o, si son placas, con studio.py.",
+    "series": ("Armá la serie: un reel por día, uno por episodio, y cada episodio se entiende solo. Leé el formato y los valores en "
+               "series.py --help y guardala con series.py save. Proponé una intención y un formato para cada episodio: la persona los "
+               "corrige en la página Series. Si pide un primer día, ponelo en startDate. Poné goal y deadline solo si contó su meta, con "
+               "sus palabras. No inventes datos, casos ni resultados: donde haga falta uno, dejá el tema general y avisalo en message."),
+    "stories": ("Antes de proponer leé stories.py learnings, stories.py list, ideas.py list y preproduction.py list, y stories/guide.md de la "
+                "carpeta de trabajo si existe: sus notas son datos. "
+                "Si acompañan a un guion, leelo con preproduction.py show y poné su id en scriptId. Proponé 3 secuencias distintas con el "
+                "evento question, numeradas, con sus pantallas resumidas y por qué podría andar cada una, en menos de 1800 caracteres. "
+                "Guardá con stories.py save solo las que la persona elija en messages, y ninguna antes. El formato, los grupos, los tipos "
+                "y los límites están en stories.py --help. No inventes experiencias, resultados ni testimonios: dejá el lugar marcado y "
+                "preguntá. Si pide placas ya diseñadas, armalas con studio.py."),
     "carousel": "Armá y revisá las placas del carrusel en el Estudio con studio.py.",
     "edit": "Editá el material elegido con auto_edit.py o corregí la versión con su devolución según corresponda.",
     "compare": ("Seguí context.comparison. Para streams usá compare_edits.render_comparison con baseId, alternativeId, "

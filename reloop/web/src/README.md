@@ -168,9 +168,12 @@ Convenciones:
   guion (también desde el celu), y los de un guion en la papelera se conservan hasta que se vacía. Los límites están en
   `server/storage/recording-limits.ts` y los usan el servidor, la app y la herramienta (un test los compara).
 - **Series** (`routes/series/`, `/series`): varios reels conectados por un tema, uno por día. Arriba, «Pedile una serie a
-  Claude» (`series-request-box.tsx`): el tema y cuántos episodios; copia el pedido (`seriesRequest`, que trae el formato del
-  serie.json y las listas de intención y formato) y Claude guarda la serie con `tools/series.py save`; la lista se vuelve
-  a pedir cada 5 s mientras espera. Cada serie es una sección (`series-section.tsx`) con sus episodios como filas
+  Claude» (`series-request-box.tsx`): el tema y cuántos episodios; manda el pedido a la cola (`seriesRequest`: solo lo que pidió
+  la persona) y Claude guarda la serie con `tools/series.py save`. **Pedirle algo a Claude desde la página donde queda el
+  resultado** es `production/use-claude-request.tsx` (lo usan Series, Historias y las historias de un guion): manda el
+  pedido, muestra ahí mismo su estado, la pregunta de Claude y «Prender Claude atento» si está apagado (`JobPanel`), retoma
+  el que ya estaba en curso y avisa al terminar. Cómo se hace cada pieza lo dice `TASKS` (`tools/production_jobs.py`), no el
+  pedido. Cada serie es una sección (`series-section.tsx`) con sus episodios como filas
   (`episode-row.tsx`: día, tema, «Para qué es», formato, guion con su estado, subir/bajar y borrar); todo se corrige ahí y se
   guarda solo con `use-series-editor.ts`: una cola por serie donde cada guardado parte del `updatedAt` que dejó el anterior
   (`baseUpdatedAt`; un 409 trae la serie vigente y descarta lo que esperaba), una respuesta tardía nunca pisa un cambio
@@ -181,8 +184,8 @@ Convenciones:
   guion.json traiga `episodio_id`. Borrar una serie la manda a la papelera 7 días («Deshacer»); sus guiones no se borran.
 - **Historias** (`routes/stories/`, `/stories`): secuencias cortas de pantallas para las historias de Instagram (Reloop no
   publica: se copia el texto, se baja el archivo y se publica a mano). Arriba, «Nueva historia» y «Pedile ideas a Claude»
-  (`story-request-box.tsx`): copia el pedido (`storiesRequest`, que manda leer `stories.py learnings`, proponer 3
-  secuencias sin inventar experiencias y guardarlas con `stories.py save`, con el formato y las listas). La lista se agrupa
+  (`story-request-box.tsx`): manda el pedido a la cola (`storiesRequest`); Claude propone 3 secuencias como pregunta, la
+  persona contesta ahí cuáles quiere y recién entonces las guarda. La lista se agrupa
   por grupo (`storiesInGroups`: De marca, Vender sin vender y De venta, siempre; «Sin elegir» solo si hay) con la línea de
   cada uno y filas (`story-row.tsx`, con su tipo); un grupo vacío es corto y trae «Pedir ideas» de ese grupo. Los filtros
   Por publicar / Publicadas / Descartadas / Todas (`storiesWithFilter`) se combinan con los grupos, y plegada va la guía
@@ -203,7 +206,7 @@ Convenciones:
   ese `scriptId` (el guion no guarda nada), cada una con grupo, tipo, estado y, plegadas, sus pantallas de lectura
   (`stories/story-frame-view.tsx`: qué se ve, texto con «Copiar texto», sticker y archivo; `story-media.tsx` es la vista
   del archivo que comparten el editor y las otras pantallas), «Crear una historia para este guion» (POST ya vinculada) y
-  «Pedirle historias a Claude» (`storiesRequest` con `script`). Cargando, error con «Probar de nuevo» y vacío son tres
+  «Pedirle historias a Claude» (`storiesRequest` con `script`, por la cola y vinculado al guion). Cargando, error con «Probar de nuevo» y vacío son tres
   cosas distintas. `story-cache.ts` deja una historia guardada en la lista, la de su guion y la suya. **En Lite**
   (`routes/lite/`): pestaña «Historias» (`stories-panel.tsx`, las que están por publicar, `/lite/historias`), las del
   guion en `/lite/g/<id>` (`script-stories.tsx`, en su pestaña, visible si hay historias o si la lista falló) y cada historia en `/lite/h/<id>`

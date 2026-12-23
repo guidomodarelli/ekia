@@ -1,9 +1,10 @@
 /**
  * «Pedile ideas a Claude»: the person writes what the stories are about (optional) and which group they are for (optional).
- * The button copies the request for Claude's chat (`storiesRequest`); Claude saves the sequences with `tools/stories.py`
- * and they show up on the page by itself. As a plain form, no card.
+ * The button sends the request to Claude (`storiesRequest`); the page shows its proposals, takes the answer and shows the
+ * stories when they are saved. As a plain form, no card.
  */
 import { useState } from "react";
+import { Send } from "lucide-react";
 import { Button } from "../../../ui/button.tsx";
 import { ChoiceMenu } from "../../../ui/choice-menu.tsx";
 import { AutoGrowTextarea } from "../../../ui/fields.tsx";
@@ -26,25 +27,26 @@ const PURPOSE_GROUPS = [
 /**
  * The form.
  *
- * @param props whether Reloop is on, what happens when the person asks (it answers whether the request was copied: the
- *   topic stays when it was not) and the notice under the form while Claude is expected to answer.
+ * @param props whether Reloop is on, whether a request is on its way and what happens when the person asks (it answers
+ *   whether Reloop took the request: the topic stays when it did not).
  * @returns the form.
  */
 export function StoryRequestBox({
   online,
-  notice,
+  sending,
   onAsk,
 }: {
   online: boolean;
-  notice: string;
+  sending: boolean;
   onAsk: (ask: StoriesAsk) => Promise<boolean>;
 }) {
   const [topic, setTopic] = useState("");
   const [purpose, setPurpose] = useState("");
 
   async function ask(): Promise<void> {
-    const copied = await onAsk({ topic: topic.trim(), purpose });
-    if (copied) setTopic("");
+    if (sending) return;
+    const sent = topic;
+    if (await onAsk({ topic: topic.trim(), purpose })) setTopic((current) => (current === sent ? "" : current)); // what was written meanwhile is another request
   }
 
   return (
@@ -75,15 +77,11 @@ export function StoryRequestBox({
           disabled={!online}
           onValueChange={setPurpose}
         />
-        <Button type="submit" disabled={!online}>
-          Copiar el pedido para Claude
+        <Button type="submit" disabled={!online || sending}>
+          <Send aria-hidden="true" />
+          Pedírselas a Claude
         </Button>
       </div>
-      {notice ? (
-        <p role="status" className="mt-3 text-[13.5px] leading-snug text-muted-foreground">
-          {notice}
-        </p>
-      ) : null}
     </form>
   );
 }

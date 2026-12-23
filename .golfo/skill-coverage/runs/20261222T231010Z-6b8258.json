@@ -1,0 +1,72 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "simplificar/pedidos-directos",
+    "commit": "3eecc7181fc1e99e110178fd8f8dac428c73eef4",
+    "fingerprint": "sha256:1b4f3125b96591a5a3f18035d41674df948e36e7b190ad99e9e93bb4f6842a80",
+    "uncommittedFiles": [
+      "reloop/web/src/app/routes/preproduction/script-stories-section.tsx",
+      "reloop/web/src/app/routes/production/job-panel.tsx",
+      "reloop/web/src/app/routes/production/use-claude-request.tsx",
+      "reloop/web/src/app/routes/production/use-send-job.ts",
+      "reloop/web/src/app/routes/stories/stories-model.ts"
+    ],
+    "fileCount": 138,
+    "inputCount": 148
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bunx vitest run tests/app/script-stories.test.tsx tests/app/production/job-panel.test.tsx",
+      "durationMs": 4361,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "d8ae4b6f64ebac6e8a812cbb307abc9a59fb1d19f340e0c933cb7d011402fa0e",
+      "recordedAt": "2026-12-22T23:10:14.476Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-22T23:10:14.540Z",
+      "source": "attested",
+      "summary": "Estados revisados: listo, enviando, en espera, Claude atento apagado (con botón para prenderlo), en marcha, pregunta con respuesta en el lugar, terminado con aviso, cancelado, falla con reintento y error al mandar que conserva lo escrito"
+    }
+  ],
+  "limitations": [
+    "Sin recorrido propio en el navegador: el componente compartido se recorrió en Series e Historias"
+  ],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-22T23:10:14.650Z",
+  "result": "partial",
+  "runId": "20261222T231010Z-6b8258",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "whole unit scripts.stories-request: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-22T23:10:10.053Z",
+  "unitId": "scripts.stories-request"
+}

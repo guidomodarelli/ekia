@@ -15,6 +15,7 @@ import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
 import { notify } from "../../web/src/ui/toaster.tsx";
 import { startFakeReloop, type FakeAnswer, type FakeReloop, type FakeRequest } from "./fake-reloop.ts";
+import { createFakeJobs, type FakeJobs } from "./production/fake-jobs.ts";
 
 const SCRIPT_ID = "20261208-100000";
 const OTHER_STORY_ID = "bbbbbbbbbbbb";
@@ -83,6 +84,7 @@ const TALLER = story(STORY_ID, "Mi día en el taller", {
 
 let reloop: FakeReloop;
 let copied: string[] = [];
+let jobs: FakeJobs;
 let storiesAnswer: (request: FakeRequest) => FakeAnswer | Promise<FakeAnswer>;
 
 function openScript(): ReturnType<typeof createAppRouter> {
@@ -139,6 +141,8 @@ describe("Historias para acompañarlo", () => {
       [`GET /api/preproduction/scripts/${SCRIPT_ID}`]: { status: 200, body: SCRIPT },
       "GET /api/stories": (request: FakeRequest) => storiesAnswer(request),
     });
+    jobs = createFakeJobs();
+    jobs.install(reloop.routes);
     reloop.requests.length = 0;
     copied = [];
     localStorage.clear();
@@ -380,17 +384,82 @@ describe("Historias para acompañarlo", () => {
       expect(router.state.location.pathname).toBe("/preproduction");
     });
 
-    it("«Pedirle historias a Claude» copies the request with this script's id, title and how to read it", async () => {
+    it("«Pedirle historias a Claude» asks for the stories of this script and shows where the request stands", async () => {
       const user = newUser();
       openScript();
       const section = within(await sectionOf());
       await user.click(await section.findByRole("button", { name: "Pedirle historias a Claude" }));
 
-      await waitFor(() => expect(copied).toHaveLength(1));
-      expect(copied[0]).toContain("Cómo edito un reel");
-      expect(copied[0]).toContain(`preproduction.py show ${SCRIPT_ID}`);
-      expect(copied[0]).toContain(`"scriptId": "${SCRIPT_ID}"`);
-      expect(copied[0]).toContain("stories.py save");
+      expect(await section.findByRole("region", { name: "Estado del pedido" })).toBeTruthy();
+      expect(jobs.sent[0]).toMatchObject({
+        kind: "stories",
+        resources: [`script:${SCRIPT_ID}`],
+        projectId: `script:${SCRIPT_ID}`,
+      });
+      expect(jobs.sent[0]!.request).toContain("Cómo edito un reel");
     });
+
+    it("asks again after leaving the first request, as a new one", async () => {
+      const user = newUser();
+      openScript();
+      const section = within(await sectionOf());
+      const ask = await section.findByRole("button", { name: "Pedirle historias a Claude" });
+      await user.click(ask);
+      await user.click(await section.findByRole("button", { name: "Cancelar pedido" }));
+      await waitFor(() => expect(section.queryByRole("region", { name: "Estado del pedido" })).toBeNull());
+      await user.click(ask);
+      await waitFor(() =>
+        expect(
+          jobs.sent,
+          "ERROR: pedir de nuevo devolvió el pedido viejo. POR QUÉ: Claude no lo hace. CÓMO: soltá la clave en use-send-job.ts cuando Reloop lo toma.",
+        ).toHaveLength(2),
+      );
+    });
+
+    it("keeps the answer being written when going to another tab of the script and back", async () => {
+      const user = newUser();
+      jobs.sent.push({
+        id: "cd34cd34cd34cd34cd34cd34",
+        projectId: `script:${SCRIPT_ID}`,
+        request: "Armame historias",
+        kind: "stories",
+        mode: "auto",
+        resources: [`script:${SCRIPT_ID}`],
+        state: "waiting",
+        revision: 2,
+        message: "¿Cuál te gusta?",
+        outputs: [],
+      });
+      openScript();
+      await user.type(await within(await sectionOf()).findByRole("textbox", { name: "Tu respuesta" }), "La segunda");
+      fireEvent.mouseDown(screen.getByRole("tab", { name: "Guion" }), { button: 0 });
+      await waitFor(() => expect(screen.queryByRole("textbox", { name: "Tu respuesta" })).toBeNull());
+      const answer = await within(await sectionOf()).findByRole<HTMLTextAreaElement>("textbox", {
+        name: "Tu respuesta",
+      });
+      expect(
+        answer.value,
+        "ERROR: se perdió la respuesta a medio escribir. POR QUÉ: esconder no es perder (AGENTS.md). CÓMO: guardala fuera del panel, en job-panel.tsx.",
+      ).toBe("La segunda");
+      await user.click(screen.getByRole("button", { name: "Responder y seguir" }));
+      await waitFor(() => expect(jobs.sent[0]!.state).toBe("queued"));
+    });
+
+    it("brings the stories Claude finished while another tab of the script was open", async () => {
+      const user = newUser();
+      openScript();
+      await user.click(await within(await sectionOf()).findByRole("button", { name: "Pedirle historias a Claude" }));
+      await waitFor(() => expect(jobs.sent).toHaveLength(1));
+      fireEvent.mouseDown(screen.getByRole("tab", { name: "Guion" }), { button: 0 });
+      await waitFor(() => expect(screen.queryByRole("region", { name: SECTION })).toBeNull());
+
+      storiesAnswer = () => ({ status: 200, body: { stories: [TALLER] } });
+      jobs.advance({ state: "completed", message: "Quedó la historia", outputs: [`story:${STORY_ID}`] });
+      expect(await screen.findByText("Quedó la historia", {}, { timeout: 9000 })).toBeTruthy();
+      expect(
+        await within(await sectionOf()).findByText("Mi día en el taller"),
+        "ERROR: la historia terminada no aparece. POR QUÉ: la persona cree que Claude no la hizo. CÓMO: seguí el pedido desde script-editor.tsx, que no se desmonta al cambiar de pestaña.",
+      ).toBeTruthy();
+    }, 15_000);
   });
 });
