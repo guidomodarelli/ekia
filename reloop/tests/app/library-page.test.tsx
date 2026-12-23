@@ -525,7 +525,7 @@ describe("library: folders, trash and Claude atento", () => {
       await screen.findByText("5 VIDEOS", {}, { timeout: ATTENTIVE_POLL_MS.ocupado + 2000 }),
       `ERROR: la Biblioteca no mostró la versión nueva cuando Claude terminó. POR QUÉ: no hay botón «Actualizar» (29/11/2026): la lista se pone al día sola cuando /api/watch pasa un video a «done». CÓMO: en library-page.tsx, invalidá LIBRARY_KEYS.videos cuando un video de la respuesta de Claude atento pasa a «done».`,
     ).toBeTruthy();
-  }, 10_000);
+  });
 
   it("deletes the open folder after confirming, and goes up to where its videos went", async () => {
     const user = userEvent.setup();

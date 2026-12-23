@@ -661,7 +661,7 @@ describe("the ideas page", () => {
       const row = await screen.findByRole("listitem", { name: "Errores al grabar con el celu" });
 
       expect(
-        await screen.findByText("No se pudieron traer tus guiones.", {}, { timeout: 2000 }),
+        await screen.findByText("No se pudieron traer tus guiones."),
         "ERROR: no se avisa que los guiones no se pudieron traer. POR QUÉ: la persona cree que la idea no tiene guion. CÓMO: IdeasPage (web/src/app/routes/ideas/ideas-page.tsx) tiene que mostrar un ApiErrorNotice con «Probar de nuevo».",
       ).toBeTruthy();
       expect(within(row).queryByRole("link", { name: "Crear guion" })).toBeNull();
