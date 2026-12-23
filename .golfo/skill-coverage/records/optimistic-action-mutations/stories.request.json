@@ -6,11 +6,11 @@
   "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "simplificar/pedidos-directos",
-      "commit": "c4642b0151f84a9b967490bdce88ed981dd6ae74",
+      "branch": "simplificar/pedidos-guiones",
+      "commit": "839b2474bb3b016bbd6b1b19c1bf8c1b8a39ea00",
       "files": {
         "reloop/web/src/app/routes/stories/story-request-box.tsx": "b8b335477b734fff",
-        "reloop/web/src/app/routes/production/use-claude-request.tsx": "eabaaedcda08f192",
+        "reloop/web/src/app/routes/production/use-claude-request.tsx": "e50d8e997fd2846b",
         "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
         "reloop/web/src/ui/choice-menu.tsx": "9355358c3a89521d",
         "reloop/web/src/ui/fields.tsx": "b2e676b51edc2ac8",
@@ -20,7 +20,7 @@
         "reloop/web/src/app/api/api-context.tsx": "79e69e3aca9040b3",
         "reloop/web/src/app/components/api-error-notice.tsx": "1e2aacccae6de381",
         "reloop/web/src/app/routes/production/data.ts": "68dadbd00808eabd",
-        "reloop/web/src/app/routes/production/job-panel.tsx": "10fef5acef88718b",
+        "reloop/web/src/app/routes/production/job-panel.tsx": "dce06a9c950e844d",
         "reloop/web/src/app/routes/production/use-send-job.ts": "e2611790093288a1",
         "reloop/web/src/ui/reui/button.tsx": "40fb68c8bacbc80b",
         "reloop/web/src/ui/tooltip.tsx": "18f8031f1daae8b7",
@@ -136,12 +136,12 @@
         "reloop/web/src/server/production/resources.ts": "d1d81aa847410e84",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:798d4e49b351673d4fecf265d56efa4af676ad29f28fae8a13548e6ea10ffd10",
+      "fingerprint": "sha256:7f5603882e6f545a5f9926ef9d8bc48d05db6d7e708bcadaa3eda233ad497417",
       "inputs": {
         "reloop/web/src/app/routes/stories/story-request-box.tsx#*": "b8b335477b734fff",
         "pkg:react": "8564c18c9e62c01d",
         "pkg:lucide-react": "c9f8c585b62b74c0",
-        "reloop/web/src/app/routes/production/use-claude-request.tsx#*": "eabaaedcda08f192",
+        "reloop/web/src/app/routes/production/use-claude-request.tsx#*": "e50d8e997fd2846b",
         "pkg:@tanstack/react-query": "a5c417054f869e77",
         "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
         "reloop/web/src/ui/choice-menu.tsx#*": "9355358c3a89521d",
@@ -154,7 +154,7 @@
         "reloop/web/src/app/api/api-context.tsx#*": "79e69e3aca9040b3",
         "reloop/web/src/app/components/api-error-notice.tsx#*": "1e2aacccae6de381",
         "reloop/web/src/app/routes/production/data.ts#*": "68dadbd00808eabd",
-        "reloop/web/src/app/routes/production/job-panel.tsx#*": "10fef5acef88718b",
+        "reloop/web/src/app/routes/production/job-panel.tsx#*": "dce06a9c950e844d",
         "reloop/web/src/app/routes/production/use-send-job.ts#*": "e2611790093288a1",
         "reloop/web/src/ui/reui/button.tsx#*": "40fb68c8bacbc80b",
         "pkg:class-variance-authority": "b91b4fa8abf17a6e",
@@ -280,35 +280,40 @@
     "evidence": [
       {
         "command": "cd reloop && bunx vitest run --maxWorkers 2 tests/app/stories-page.test.tsx",
-        "durationMs": 23380,
+        "durationMs": 17839,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "9f8d5acceec49d11528c8f76079ae5170e7047664f891f49a77236a814eb5fe4",
-        "recordedAt": "2026-12-22T23:58:00.133Z",
+        "outputSha256": "d58ff96de3bdb0d3eb0b84f30fe8a41edde7df9c64372a5d7abc34b615a2aaca",
+        "recordedAt": "2026-12-23T00:05:12.444Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-22T23:58:00.206Z",
+        "recordedAt": "2026-12-23T00:05:12.503Z",
         "source": "attested",
-        "summary": "Reconciliación con el servidor en cada entrega y al frenar (completo, fallido, interrumpido o cancelado), sin anunciar éxito cuando no lo hubo."
+        "summary": "Pending-first: el envío no se duplica, el borrador se limpia solo si Reloop lo tomó y no cambió, y cada pieza sigue su pedido. Lo guardado se relee con cada entrega."
       }
     ],
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-22T23:58:00.335Z",
+    "recordedAt": "2026-12-23T00:05:12.606Z",
     "result": "verified",
-    "runId": "20261222T235736Z-b96e44",
+    "runId": "20261223T000454Z-bd6ad4",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "1 relevant change(s) since the verified run"
+        "2 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/routes/production/job-panel.tsx#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        },
         {
           "change": "modified",
           "key": "reloop/web/src/app/routes/production/use-claude-request.tsx#*",
@@ -316,6 +321,7 @@
         }
       ],
       "suggestedScope": [
+        "reloop/web/src/app/routes/production/job-panel.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
         "reloop/web/src/app/routes/production/use-claude-request.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation"
       ]
     },
@@ -332,7 +338,7 @@
       "name": "optimistic-action-mutations",
       "version": "1.3.0"
     },
-    "summary": "Reconciliación con el servidor en cada entrega y al frenar (completo, fallido, interrumpido o cancelado), sin anunciar éxito cuando no lo hubo.",
-    "report": "runs/20261222T235736Z-b96e44.json"
+    "summary": "Pending-first: el envío no se duplica, el borrador se limpia solo si Reloop lo tomó y no cambió, y cada pieza sigue su pedido. Lo guardado se relee con cada entrega.",
+    "report": "runs/20261223T000454Z-bd6ad4.json"
   }
 }

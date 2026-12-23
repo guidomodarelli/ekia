@@ -19,7 +19,19 @@ TASKS = {
     "freeform": ("Decidí qué hace falta según el pedido y el material: un guion, una serie, historias, un carrusel, una edición "
                  "o solo una respuesta. Usá la herramienta del kit que corresponda y vinculá cada pieza que crees."),
     "suggest": "Proponé una idea concreta en el mensaje final.",
-    "script": "Escribí un guion grabable y guardalo con preproduction.py save. Conservá el vínculo con la idea o el episodio.",
+    "script": ("Leé preproduction.py --help: ahí están los campos, las opciones, los límites y cómo se elige cada cosa. "
+               "Un guion nuevo se guarda con preproduction.py save, con el idea_id o el episodio_id si el pedido dice de cuál sale. Lo que dice "
+               "«sin elegir», el gancho y el pedido del final se eligen con la persona: usá el evento question, en dos tandas como máximo "
+               "(primero para qué es y el formato, después el gancho y el pedido), con las opciones, la que recomendás y por qué, en menos "
+               "de 1800 caracteres. No escribas el guion hasta que elija. Si dice «elegí vos», usá la recomendada y decilo en message. "
+               "Si en resources hay un guion, leelo con preproduction.py show. Otra versión es un guion nuevo con la misma intención, "
+               "formato, pedido y segundos, sin volver a preguntarlos. Otro gancho se suma con preproduction.py hook. Lo de «Para "
+               "grabar» y los recursos se completan con preproduction.py recording, que no toca las líneas: si una toma pide de más, "
+               "proponé una versión más simple con question. En esos casos entregá ese mismo guion. "
+               "Partí del contenido, de un ejemplo concreto y del público, sin prometer más de lo que muestra el cuerpo. No rellenes ni recortes "
+               "para llegar a los segundos: son una referencia, y un límite que ponga la persona manda. Que sea simple de grabar: pocas "
+               "cosas y que ya tenga a mano (el celu, la compu, papel y lapicera), sin conseguir, comprar ni armar nada. No inventes "
+               "experiencias, datos ni resultados suyos."),
     "series": ("Armá la serie: un reel por día, uno por episodio, y cada episodio se entiende solo. Leé el formato y los valores en "
                "series.py --help y guardala con series.py save. Proponé una intención y un formato para cada episodio: la persona los "
                "corrige en la página Series. Si pide un primer día, ponelo en startDate. Poné goal y deadline solo si contó su meta, con "

@@ -91,9 +91,7 @@ export interface ScriptEditorEvents {
   onConflict: () => Promise<void>;
   /** Saves the change through the API. */
   send: (id: string, edit: ScriptEdit & { editado_base: number | undefined }) => Promise<Script>;
-  /** «Otra versión»: copies the request and waits for the new script. */
-  onAnotherVersion: (request: string) => void;
-  /** Copies a request for Claude's chat. */
+  /** Asks Claude for something about this script; the page shows where it stands. */
   askClaude: (request: string) => void;
   /** «Tu idea: …»: puts the idea back in the composer. */
   onUseIdea: (idea: string) => void;
@@ -170,7 +168,6 @@ export function ScriptEditor({
   onSaved,
   onConflict,
   send,
-  onAnotherVersion,
   askClaude,
   onUseIdea,
   onReadingChange,
@@ -686,15 +683,7 @@ export function ScriptEditor({
         preparingRecording={failuresBeforeRecording !== null || shareResources.uploading}
         onCopy={() => void copyScript()}
         onToggleRecorded={() => void save({ estado: recorded ? "por grabar" : "grabado" })}
-        onAnotherVersion={() =>
-          onAnotherVersion(
-            anotherVersionRequest(script.titulo, requestedSeconds, {
-              intencion: decisions.intencion,
-              forma: decisions.forma,
-              pedido: decisions.pedido.tipo,
-            }),
-          )
-        }
+        onAnotherVersion={() => askClaude(anotherVersionRequest(script.titulo))}
         onScale={openScale}
         onDelete={onDelete}
         onRelated={hasLocalWorkspace() ? () => setRelatedOpen(true) : undefined}
@@ -716,7 +705,7 @@ export function ScriptEditor({
               online={online}
               onChange={recordingPlan.change}
               onCommit={recordingPlan.flush}
-              onAskClaude={() => askClaude(planRequest(script.id, script.titulo))}
+              onAskClaude={() => askClaude(planRequest(script.titulo))}
             />
           ),
           resources: (
@@ -732,7 +721,7 @@ export function ScriptEditor({
               onCopy={(text, what) => void shareResources.copy(text, what)}
               onPickFiles={(files) => void shareResources.addFiles(files)}
               onRemoveFile={(fileId) => void shareResources.removeFile(fileId)}
-              onAskClaude={() => askClaude(resourceRequest(script.id, script.titulo, decisions.pedido))}
+              onAskClaude={() => askClaude(resourceRequest(script.titulo, decisions.pedido))}
             />
           ),
           stories: (
@@ -850,11 +839,7 @@ export function ScriptEditor({
                         <Plus aria-hidden="true" />
                         Gancho extra
                       </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => askClaude(extraHookRequest(script.titulo, requestedSeconds, decisions.forma))}
-                      >
+                      <Button variant="outline" size="sm" onClick={() => askClaude(extraHookRequest(script.titulo))}>
                         <SparklesIcon />
                         Pedirle otro a Claude
                       </Button>

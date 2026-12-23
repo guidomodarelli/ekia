@@ -151,11 +151,16 @@ Convenciones:
   con los demás ganchos y cierres plegados. Al lado aparecen «Para grabar», «Para compartir» (si hay un recurso
   o el video promete algo, con «Falta» si no hay archivo), «Idea y pedido» e «Historias». La página conserva la
   selección cuando recibe otra versión. Al cambiar de pestaña los campos guardan al perder el foco y las líneas
-  siguen montadas para que copiar, leer y grabar usen el texto actual. Lite (`routes/lite/script-extras.tsx`) usa
+  siguen montadas para que copiar, leer y grabar usen el texto actual. Lo que se le pide a Claude (un guion nuevo desde el
+  compositor; otra versión, otro gancho, «Para grabar» o los recursos desde un guion) sale con `useClaudeRequest`
+  (`routes/production/use-claude-request.tsx`): la página manda solo lo que eligió la persona, el estado, las preguntas y
+  la respuesta quedan ahí mismo y al terminar se abre el guion nuevo o se actualiza el que está abierto. Cómo se hace cada
+  cosa está en `TASKS["script"]` de `tools/production_jobs.py`, y `tools/tests/test_production_tasks.py` comprueba que los
+  comandos que nombra existan. Lite (`routes/lite/script-extras.tsx`) usa
   las mismas pestañas (`script-panels.tsx`) solo para las secciones de consulta que tiene el guion.
 - **«Para grabar» y «Recursos para compartir»** (`routes/preproduction/recording-*.ts(x)`, `share-resources-section.tsx`,
   `resource-file-row.tsx`, `use-recording-plan.ts`, `use-share-resources.ts`; el celu los muestra en `routes/lite/recording-notes.tsx`):
-  dos partes de cada guion que Claude escribe con `tools/preproduction.py save` o, en un guion ya guardado y sin tocar sus líneas, con `preproduction.py recording <id> archivo.json` (`para_grabar`, `recursos`; los pedidos que copia la página nombran ese comando y `tests/copied-commands.test.ts` comprueba que la herramienta lo conoce) y la persona
+  dos partes de cada guion que Claude escribe con `tools/preproduction.py save` o, en un guion ya guardado y sin tocar sus líneas, con `preproduction.py recording <id> archivo.json` (`para_grabar`, `recursos`) y la persona
   corrige. «Para grabar» tiene el gancho recomendado (G1 es el del guion, G2 y G3 los extra), por qué, qué
   preparar y en qué orden grabar; un guion viejo muestra una sola línea con «Completar» y «Que lo complete Claude» (no es un
   error). «Recursos para compartir» (la pestaña «Para compartir») solo se ve si el pedido es «comenta» o ya hay algo cargado

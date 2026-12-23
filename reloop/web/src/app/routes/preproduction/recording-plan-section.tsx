@@ -23,7 +23,7 @@ const NO_HOOK = "";
  *
  * @param props the plan as the page has it, the hooks' texts (the chosen one first), whether Reloop is on and what to do
  *   when something changes: `onChange` with the whole plan (`save` says whether it is worth saving now or when the
- *   person stops), `onCommit` when a field is left, and `onAskClaude` for the request copied for Claude's chat.
+ *   person stops), `onCommit` when a field is left, and `onAskClaude` to ask Claude for it.
  * @returns the section.
  */
 export function RecordingPlanSection({

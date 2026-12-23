@@ -13,8 +13,6 @@ export const PREPRODUCTION_STORAGE_KEYS = {
   intent: "preproduction_intent",
   /** The format of the next script (a value of `SCRIPT_SHAPES`), or nothing for «Que Claude proponga». */
   shape: "preproduction_shape",
-  /** When the last request was copied (ms): the new script opens by itself when Claude saves it. */
-  requestedAt: "preproduction_requested_at",
   /** The last script the person had open: entering Guiones opens it. */
   lastScript: "preproduction_last_script",
   /** «Leer mientras grabo»: the voice on («no» when off), the sounds, the chosen voice and the steps already seen. */
@@ -39,11 +37,7 @@ export const MAX_EXTRA_HOOKS = MAX_HOOK_NUMBER - 1;
 
 /** An edit saves by itself after this pause in typing (or when the line loses focus). */
 export const AUTOSAVE_DELAY_MS = 1200;
-/** While a request is waiting for Claude, the list asks again this often (only with the tab visible). */
-export const WAITING_POLL_MS = 5000;
 /** With Reloop off, it tries to connect again this often. */
 export const RECONNECT_MS = 4000;
 /** Coming back to the tab, it asks again after this pause. */
 export const VISIBLE_REFRESH_DELAY_MS = 400;
-/** A script saved up to this long before the request still counts as the answer (clocks differ a little). */
-export const REQUEST_CLOCK_SLACK_MS = 2000;
