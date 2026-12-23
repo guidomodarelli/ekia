@@ -6,8 +6,8 @@
   "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "simplificar/pedidos-directos",
-      "commit": "c4642b0151f84a9b967490bdce88ed981dd6ae74",
+      "branch": "simplificar/escala-directa",
+      "commit": "0b6c43b200f211d028f24b2f0f90a200b730acdb",
       "files": {
         "reloop/web/src/app/routes/stories/story-request-box.tsx": "b8b335477b734fff",
         "reloop/web/src/app/routes/production/use-claude-request.tsx": "eabaaedcda08f192",
@@ -20,7 +20,7 @@
         "reloop/web/src/app/api/api-context.tsx": "79e69e3aca9040b3",
         "reloop/web/src/app/components/api-error-notice.tsx": "1e2aacccae6de381",
         "reloop/web/src/app/routes/production/data.ts": "68dadbd00808eabd",
-        "reloop/web/src/app/routes/production/job-panel.tsx": "10fef5acef88718b",
+        "reloop/web/src/app/routes/production/job-panel.tsx": "ba89bf10789aa1fe",
         "reloop/web/src/app/routes/production/use-send-job.ts": "e2611790093288a1",
         "reloop/web/src/ui/reui/button.tsx": "40fb68c8bacbc80b",
         "reloop/web/src/ui/tooltip.tsx": "18f8031f1daae8b7",
@@ -44,8 +44,7 @@
         "reloop/web/src/app/api/queries/library.ts": "851c53c1377ebf23",
         "reloop/web/src/app/routes/production/project-model.ts": "b593b54e13666cda",
         "reloop/web/src/ui/collapsible.tsx": "68a80b90b4e4d56f",
-        "reloop/web/src/comun/attentive-status.ts": "71d943b136ebf75c",
-        "reloop/web/src/app/components/claude-attentive-dock.tsx": "9d11e542c095742f",
+        "reloop/web/src/app/components/turn-on-attentive.tsx": "4a20884bd51e1ce2",
         "reloop/web/src/app/routes/production/draft.ts": "630c7f210d914535",
         "reloop/web/src/app/lib/share.ts": "7125818717c2a826",
         "reloop/web/src/ui/reui/tooltip.tsx": "7a416adccffab621",
@@ -58,8 +57,8 @@
         "reloop/web/src/app/api/queries/library-local-copy.ts": "33869fd2323182cb",
         "reloop/web/src/app/routes/production/intent.ts": "c2e5ddd0590693e0",
         "reloop/web/src/ui/reui/collapsible.tsx": "980805039df3835b",
-        "reloop/web/src/attentive-dock/install.ts": "45b5a7c57f224fbb",
-        "reloop/web/src/attentive-dock/store.ts": "36881d193eafe216",
+        "reloop/web/src/comun/attentive-status.ts": "71d943b136ebf75c",
+        "reloop/web/src/app/components/claude-attentive-dock.tsx": "9d11e542c095742f",
         "reloop/web/src/server/env.ts": "ed7cfd6fdb0955a6",
         "reloop/web/src/server/http.ts": "0b2e3c58c7e2d53d",
         "reloop/web/src/server/middleware.ts": "bf9659c877aadf8f",
@@ -84,8 +83,8 @@
         "reloop/web/src/server/routes/watch.ts": "ae9ad03414adada2",
         "reloop/web/src/app/api/queries/owner.ts": "6a0802a14ad77e95",
         "reloop/web/src/comun/production/quantities.ts": "69a7d83442bac2f7",
-        "reloop/web/src/attentive-dock/styles.ts": "25bd4636b550587c",
-        "reloop/web/src/attentive-dock/view.ts": "c9b47f16757c1f59",
+        "reloop/web/src/attentive-dock/install.ts": "45b5a7c57f224fbb",
+        "reloop/web/src/attentive-dock/store.ts": "36881d193eafe216",
         "reloop/web/src/server/session.ts": "c611de0a2e3b61e6",
         "reloop/web/src/server/storage/video-meta.ts": "9a5b952c213a23a8",
         "reloop/web/src/server/storage/comparison-brief.ts": "c83659790a805138",
@@ -119,7 +118,8 @@
         "reloop/web/src/server/storage/stories.ts": "417a75a3fcf21b5a",
         "reloop/web/src/server/storage/story-files.ts": "57bfb0bf5fe6684d",
         "reloop/web/src/server/storage/studio.ts": "48ba3a336d60a3ce",
-        "reloop/web/src/attentive-dock/model.ts": "6196309819e63d42",
+        "reloop/web/src/attentive-dock/styles.ts": "25bd4636b550587c",
+        "reloop/web/src/attentive-dock/view.ts": "c9b47f16757c1f59",
         "reloop/web/src/comun/video-id.ts": "b237322da7f77e0b",
         "reloop/web/src/comun/idea-id.ts": "38f3682d33253eac",
         "reloop/web/src/comun/production/constants/brief.ts": "74cc13af19fa6770",
@@ -134,9 +134,10 @@
         "reloop/web/src/server/storage/short-text.ts": "f518824457a4361c",
         "reloop/web/src/server/production/asset-readers.ts": "a2fbb6a242139b57",
         "reloop/web/src/server/production/resources.ts": "d1d81aa847410e84",
+        "reloop/web/src/attentive-dock/model.ts": "6196309819e63d42",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:798d4e49b351673d4fecf265d56efa4af676ad29f28fae8a13548e6ea10ffd10",
+      "fingerprint": "sha256:d041b5b3bfa4ae324bd4894378bd0e2c296fef1278a75fbde502398caa96bec5",
       "inputs": {
         "reloop/web/src/app/routes/stories/story-request-box.tsx#*": "b8b335477b734fff",
         "pkg:react": "8564c18c9e62c01d",
@@ -154,7 +155,7 @@
         "reloop/web/src/app/api/api-context.tsx#*": "79e69e3aca9040b3",
         "reloop/web/src/app/components/api-error-notice.tsx#*": "1e2aacccae6de381",
         "reloop/web/src/app/routes/production/data.ts#*": "68dadbd00808eabd",
-        "reloop/web/src/app/routes/production/job-panel.tsx#*": "10fef5acef88718b",
+        "reloop/web/src/app/routes/production/job-panel.tsx#*": "ba89bf10789aa1fe",
         "reloop/web/src/app/routes/production/use-send-job.ts#*": "e2611790093288a1",
         "reloop/web/src/ui/reui/button.tsx#*": "40fb68c8bacbc80b",
         "pkg:class-variance-authority": "b91b4fa8abf17a6e",
@@ -181,8 +182,7 @@
         "reloop/web/src/app/api/queries/library.ts#*": "851c53c1377ebf23",
         "reloop/web/src/app/routes/production/project-model.ts#*": "b593b54e13666cda",
         "reloop/web/src/ui/collapsible.tsx#*": "68a80b90b4e4d56f",
-        "reloop/web/src/comun/attentive-status.ts#*": "71d943b136ebf75c",
-        "reloop/web/src/app/components/claude-attentive-dock.tsx#*": "9d11e542c095742f",
+        "reloop/web/src/app/components/turn-on-attentive.tsx#*": "4a20884bd51e1ce2",
         "reloop/web/src/app/routes/production/draft.ts#*": "630c7f210d914535",
         "reloop/web/src/app/lib/share.ts#*": "7125818717c2a826",
         "reloop/web/src/ui/reui/tooltip.tsx#*": "7a416adccffab621",
@@ -195,8 +195,8 @@
         "reloop/web/src/app/api/queries/library-local-copy.ts#*": "33869fd2323182cb",
         "reloop/web/src/app/routes/production/intent.ts#*": "c2e5ddd0590693e0",
         "reloop/web/src/ui/reui/collapsible.tsx#*": "980805039df3835b",
-        "reloop/web/src/attentive-dock/install.ts#*": "45b5a7c57f224fbb",
-        "reloop/web/src/attentive-dock/store.ts#*": "36881d193eafe216",
+        "reloop/web/src/comun/attentive-status.ts#*": "71d943b136ebf75c",
+        "reloop/web/src/app/components/claude-attentive-dock.tsx#*": "9d11e542c095742f",
         "reloop/web/src/server/env.ts#*": "ed7cfd6fdb0955a6",
         "pkg:@cloudflare/workers-types": "6b2caf59958d9ad1",
         "reloop/web/src/server/http.ts#*": "0b2e3c58c7e2d53d",
@@ -222,8 +222,8 @@
         "reloop/web/src/server/routes/watch.ts#*": "ae9ad03414adada2",
         "reloop/web/src/app/api/queries/owner.ts#*": "6a0802a14ad77e95",
         "reloop/web/src/comun/production/quantities.ts#*": "69a7d83442bac2f7",
-        "reloop/web/src/attentive-dock/styles.ts#*": "25bd4636b550587c",
-        "reloop/web/src/attentive-dock/view.ts#*": "c9b47f16757c1f59",
+        "reloop/web/src/attentive-dock/install.ts#*": "45b5a7c57f224fbb",
+        "reloop/web/src/attentive-dock/store.ts#*": "36881d193eafe216",
         "reloop/web/src/server/session.ts#*": "c611de0a2e3b61e6",
         "reloop/web/src/server/storage/video-meta.ts#*": "9a5b952c213a23a8",
         "reloop/web/src/server/storage/comparison-brief.ts#*": "c83659790a805138",
@@ -257,7 +257,8 @@
         "reloop/web/src/server/storage/stories.ts#*": "417a75a3fcf21b5a",
         "reloop/web/src/server/storage/story-files.ts#*": "57bfb0bf5fe6684d",
         "reloop/web/src/server/storage/studio.ts#*": "48ba3a336d60a3ce",
-        "reloop/web/src/attentive-dock/model.ts#*": "6196309819e63d42",
+        "reloop/web/src/attentive-dock/styles.ts#*": "25bd4636b550587c",
+        "reloop/web/src/attentive-dock/view.ts#*": "c9b47f16757c1f59",
         "reloop/web/src/comun/video-id.ts#*": "b237322da7f77e0b",
         "reloop/web/src/comun/idea-id.ts#*": "38f3682d33253eac",
         "reloop/web/src/comun/production/constants/brief.ts#*": "74cc13af19fa6770",
@@ -272,6 +273,7 @@
         "reloop/web/src/server/storage/short-text.ts#*": "f518824457a4361c",
         "reloop/web/src/server/production/asset-readers.ts#*": "a2fbb6a242139b57",
         "reloop/web/src/server/production/resources.ts#*": "d1d81aa847410e84",
+        "reloop/web/src/attentive-dock/model.ts#*": "6196309819e63d42",
         "reloop/web/src/comun/pause-review.ts#*": "08830477c28301de"
       },
       "signals": {},
@@ -280,43 +282,49 @@
     "evidence": [
       {
         "command": "cd reloop && bunx vitest run --maxWorkers 2 tests/app/stories-page.test.tsx",
-        "durationMs": 23380,
+        "durationMs": 25905,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "9f8d5acceec49d11528c8f76079ae5170e7047664f891f49a77236a814eb5fe4",
-        "recordedAt": "2026-12-22T23:58:00.133Z",
+        "outputSha256": "61bd83e8e4b19d74e577d311b225d9d1f035b59f30fc03825b266efbdafc286b",
+        "recordedAt": "2026-12-23T00:11:26.549Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-22T23:58:00.206Z",
+        "recordedAt": "2026-12-23T00:11:26.635Z",
         "source": "attested",
-        "summary": "Reconciliación con el servidor en cada entrega y al frenar (completo, fallido, interrumpido o cancelado), sin anunciar éxito cuando no lo hubo."
+        "summary": "Prender espera la respuesta de Reloop con el botón deshabilitado; el estado de «prendiendo» es uno solo para el botón y el texto."
       }
     ],
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-22T23:58:00.335Z",
+    "recordedAt": "2026-12-23T00:11:26.795Z",
     "result": "verified",
-    "runId": "20261222T235736Z-b96e44",
+    "runId": "20261223T001100Z-b3786b",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "1 relevant change(s) since the verified run"
+        "2 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
         {
+          "change": "added",
+          "key": "reloop/web/src/app/components/turn-on-attentive.tsx#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        },
+        {
           "change": "modified",
-          "key": "reloop/web/src/app/routes/production/use-claude-request.tsx#*",
+          "key": "reloop/web/src/app/routes/production/job-panel.tsx#*",
           "reason": "file tracked as a whole: lifecycle impact cannot be classified"
         }
       ],
       "suggestedScope": [
-        "reloop/web/src/app/routes/production/use-claude-request.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation"
+        "reloop/web/src/app/components/turn-on-attentive.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+        "reloop/web/src/app/routes/production/job-panel.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation"
       ]
     },
     "skill": {
@@ -332,7 +340,7 @@
       "name": "optimistic-action-mutations",
       "version": "1.3.0"
     },
-    "summary": "Reconciliación con el servidor en cada entrega y al frenar (completo, fallido, interrumpido o cancelado), sin anunciar éxito cuando no lo hubo.",
-    "report": "runs/20261222T235736Z-b96e44.json"
+    "summary": "Prender espera la respuesta de Reloop con el botón deshabilitado; el estado de «prendiendo» es uno solo para el botón y el texto.",
+    "report": "runs/20261223T001100Z-b3786b.json"
   }
 }
