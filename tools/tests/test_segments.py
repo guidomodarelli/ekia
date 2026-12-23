@@ -178,7 +178,9 @@ def test_editing_the_plan_draws_again_only_what_uses_its_code(take, tmp_path, mo
     def job(first, stop):
         return {"draw": handmade_plan.shade if first == 60 else None}
     render(take, tmp_path / "a.mp4", segment_painters.logged, extra=job)
-    assert drawn(log) == [0, 30, 60, 90]
+    assert drawn(log) == [0, 30, 60, 90], (
+        "ERROR: la primera vez no se dibujaron todos los tramos. POR QUÉ: la comparación que sigue no probaría nada. "
+        "CÓMO: revisá qué deja en la caché la fixture de tools/tests/test_segments.py.")
     plan.write_text("def shade():\n    return 2\n")
     render(take, tmp_path / "b.mp4", segment_painters.logged, extra=job)
     again = drawn(log)
