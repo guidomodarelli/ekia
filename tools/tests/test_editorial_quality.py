@@ -5,6 +5,8 @@ import subprocess
 import pytest
 
 import ff
+import render_cache
+from editorial import quality_export
 from editorial.plan import build_plan
 from editorial.quality import review
 
@@ -22,6 +24,11 @@ def _clip(output, tags):
         "-vf", f"setparams={labels}", "-c:v", "libx264", "-c:a", "aac", "-af", "volume=2", "-ac", "2", output,
     ], check=True)
     return output
+
+
+@pytest.fixture(autouse=True)
+def own_cache(tmp_path_factory, monkeypatch):
+    monkeypatch.setenv(render_cache.VARIABLE, str(tmp_path_factory.mktemp("cache")))
 
 
 @pytest.fixture(scope="module")
@@ -248,3 +255,26 @@ def test_mix_limit_accepts_float_noise_but_not_a_thousandth_of_a_db(video, edit,
     )
     report["audio"][key] = limit + 0.001
     expect(review(video, report, words), track + "_level")
+
+
+def test_the_same_export_is_decoded_once(video, edit, tmp_path, monkeypatch):
+    """Decoding everything again costs more than the rest of a repeated render."""
+    report, words = edit
+    copy, decoded, run = tmp_path / "copy.mp4", [], quality_export.subprocess.run
+    copy.write_bytes(video.read_bytes())
+    monkeypatch.setattr(quality_export.subprocess, "run", lambda command, **options: (
+        decoded.append(command) if "-xerror" in command else None) or run(command, **options))
+
+    def inspect():
+        decoded.clear()
+        issues = review(copy, report, words)
+        return [issue["code"] for issue in issues], report["export"], len(decoded)
+    first, again = inspect(), inspect()
+    broken = bytearray(copy.read_bytes())
+    broken[len(broken) // 3:len(broken) // 2] = bytes(len(broken) // 2 - len(broken) // 3)
+    copy.write_bytes(broken)
+    damaged = inspect()
+    assert first[:2] == again[:2] and (first[2], again[2], damaged[2]) == (1, 0, 1) and "decode" in damaged[0], (
+        f"ERROR: la revisión dio {first}, {again} al repetir y {damaged} con el archivo dañado. POR QUÉ: revisar de nuevo los "
+        "mismos bytes frena cada render, y no revisar otros deja pasar un video roto. "
+        "CÓMO: revisá _decode_log en tools/editorial/quality_export.py.")

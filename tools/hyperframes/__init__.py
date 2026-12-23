@@ -42,7 +42,16 @@ class Cell:
 
 @lru_cache(maxsize=1)
 def _local_runtime():
-    """Locate the same local Chromium as the kit, without initiating downloads."""
+    """Locate the same local Chromium as the kit, without initiating downloads. Another Node or another playwright-core is
+    another question, and a browser that is gone is asked for again."""
+    library = RELOOP / "node_modules" / "playwright-core" / "package.json"
+    entry = None
+    if library.is_file() and os.path.isfile(ff.node()):
+        entry = render_cache.path("browser", render_cache.key(
+            *map(render_cache.identity, (__file__, ff.node(), library)), os.environ.get("PLAYWRIGHT_BROWSERS_PATH")), ".txt")
+        saved = render_cache.read(entry)
+        if saved and os.path.isfile(saved):
+            return True, saved.decode()
     probe = """
     const [major, minor] = process.versions.node.split('.').map(Number);
     if (major < 22 || (major === 22 && minor < 19)) process.exit(1);
@@ -55,7 +64,10 @@ def _local_runtime():
     except (OSError, subprocess.TimeoutExpired) as error:
         logging.getLogger(__name__).warning("No se pudo consultar Node para HyperFrames: %s", error)
         return False, ""
-    return result.returncode == 0, result.stdout.strip()
+    browser = result.stdout.strip()
+    if entry and result.returncode == 0 and os.path.isfile(browser):
+        render_cache.publish(entry, lambda temporary: temporary.write_text(browser, encoding="utf8"))
+    return result.returncode == 0, browser
 
 
 def _browser():

@@ -103,3 +103,27 @@ def test_a_pose_that_cannot_be_drawn_is_never_a_blank_layer(tmp_path, monkeypatc
     assert not list((tmp_path / "cache").rglob("*.png")), (
         "ERROR: quedó guardada una pose que falló. POR QUÉ: todos los renders siguientes mostrarían ese hueco. "
         "CÓMO: revisá render_cells en tools/hyperframes/__init__.py.")
+
+
+def test_the_browser_is_located_once_and_again_when_it_is_gone(tmp_path, monkeypatch):
+    """Asking Node costs a quarter of a second, more than the rest of a repeated render takes to start."""
+    monkeypatch.delenv("HYPERFRAMES_BROWSER_PATH", raising=False)
+    if not hyperframes.available():
+        pytest.skip("HyperFrames no está instalado")
+    monkeypatch.setenv(render_cache.VARIABLE, str(tmp_path / "cache"))
+    asked, run = [], hyperframes.subprocess.run
+    monkeypatch.setattr(hyperframes.subprocess, "run", lambda *a, **options: asked.append(a) or run(*a, **options))
+
+    def locate():
+        hyperframes._local_runtime.cache_clear()   # another process
+        asked.clear()
+        return hyperframes._local_runtime(), len(asked)
+    first, again = locate(), locate()
+    saved, = (tmp_path / "cache").glob("browser-*")
+    saved.write_text(str(tmp_path / "uninstalled"), encoding="utf8")
+    moved = locate()
+    hyperframes._local_runtime.cache_clear()
+    assert (first[1], again[1], moved[1]) == (1, 0, 1) and first[0] == again[0] == moved[0], (
+        f"ERROR: consultas a Node: {first[1]}, {again[1]} al repetir y {moved[1]} con el navegador borrado; respuestas "
+        f"{first[0]}, {again[0]} y {moved[0]}. POR QUÉ: preguntar de más frena cada corrección y no preguntar deja al reel sin "
+        "animaciones. CÓMO: revisá _local_runtime en tools/hyperframes/__init__.py.")
