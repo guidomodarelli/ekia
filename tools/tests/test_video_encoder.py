@@ -5,7 +5,13 @@ import subprocess
 import pytest
 
 import ff
+import render_cache
 import video_encoder as encoder
+
+
+@pytest.fixture(autouse=True)
+def own_cache(tmp_path_factory, monkeypatch):
+    monkeypatch.setenv(render_cache.VARIABLE, str(tmp_path_factory.mktemp("cache")))
 
 
 @pytest.mark.parametrize("system,expected", [
@@ -96,6 +102,32 @@ def test_real_ffmpeg_automatic_selection_and_cpu_override(tmp_path, monkeypatch)
         assert ff.duration(target) == 9, (
             "ERROR: cambió la duración. POR QUÉ: se perdieron cuadros de prueba. "
             "CÓMO: revisá el render en tools/video_encoder.py.")
+
+
+def test_the_same_video_is_measured_once(tmp_path, monkeypatch):
+    """Measuring costs over a second, and a different answer would draw the whole reel again with another encoder."""
+    monkeypatch.delenv(encoder.MODE, raising=False)
+    monkeypatch.setattr(encoder, "candidates", lambda *_: [encoder.Device("h264_missing")])
+    source, measured = tmp_path / "source.mp4", []
+    measure = encoder._measure
+    monkeypatch.setattr(encoder, "_measure", lambda *arguments: measured.append(arguments[3].codec) or measure(*arguments))
+
+    def export(level):
+        subprocess.run([ff.ffmpeg(), "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c={level}:s=320x180:r=25:d=9",
+                        "-c:v", "libx264", source], check=True)
+        return choice()
+
+    def choice():
+        measured.clear()
+        codec = encoder.export(
+            ffmpeg=ff.ffmpeg(), source=source, size=(320, 180), fps=25, frame_count=225, crf=20, video_filter="format=yuv420p",
+            decode_filter="null", output=tmp_path / "out.mp4", render=lambda _, __, target: Path(target).write_bytes(b"done"))
+        return codec, len(measured)
+    first, again, another = export("gray"), choice(), export("red")
+    assert (first, again, another) == (("libx264", 2), ("libx264", 0), ("libx264", 2)), (
+        f"ERROR: codificador y mediciones por render: {first}, {again} al repetir y {another} con otro video. POR QUÉ: medir de "
+        "nuevo suma más de un segundo a cada corrección, y no medir otro video usaría una decisión ajena. "
+        "CÓMO: revisá _remembered en tools/video_encoder.py.")
 
 
 def test_short_probe_cannot_block_the_real_export(tmp_path, monkeypatch):

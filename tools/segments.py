@@ -15,7 +15,6 @@ from concurrent.futures.process import BrokenProcessPool
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cached_property, partial
-import hashlib
 import importlib.metadata
 import io
 import multiprocessing
@@ -47,7 +46,6 @@ ERROR_TAIL = 600
 KEEP_MEMORY = {"MALLOC_MMAP_THRESHOLD_": str(1 << 30), "MALLOC_TRIM_THRESHOLD_": str(1 << 32)}
 PIPE_BYTES = 1 << 20
 CACHE_VERSION = 1
-READ_WHOLE_BYTES = 4 << 20
 # Folders that never change a frame, and variables that only say how or where to work.
 NOT_DRAWING = {"__pycache__", "node_modules", "tests"}
 NOT_LOOK = {"EKIA_RENDER_CACHE", WORKERS_VARIABLE, "EKIA_VIDEO_ENCODER", "KINETIC_WORKERS", "KINETIC_CACHE_DIR"}
@@ -184,13 +182,6 @@ def _report_path(entry):
     return entry.with_suffix(".report")
 
 
-def _identity(path):
-    """The content of a file, or the date of a big one: writing the same picture again is not a change."""
-    status = os.stat(path)
-    version = hashlib.sha256(Path(path).read_bytes()).hexdigest() if status.st_size <= READ_WHOLE_BYTES else status.st_mtime_ns
-    return f"{os.path.abspath(path)}|{status.st_size}|{version}"
-
-
 class _JobPickler(pickle.Pickler):
     """Path objects are stored by their parts: note them whole to find the files they name. Classes and functions are
     stored by name: note the modules where their code lives."""
@@ -214,7 +205,7 @@ def _pack(job):
     data = stream.getvalue()
     names = pickler.paths | {value for _, value, _ in pickletools.genops(data)
                              if isinstance(value, str) and "\0" not in value}
-    return data, sorted(_identity(name) for name in names if os.path.isfile(name)), pickler.modules
+    return data, sorted(render_cache.identity(name) for name in names if os.path.isfile(name)), pickler.modules
 
 
 def _drawing_files(folders):
@@ -247,7 +238,7 @@ class _ProjectCode:
 
     @cached_property
     def _identities(self):
-        return [_identity(name) for name in sorted(self.files)]
+        return [render_cache.identity(name) for name in sorted(self.files)]
 
     def used_by(self, modules):
         return self._identities if self.files & {_module_file(name) for name in modules} else []
@@ -257,9 +248,9 @@ def _shared_key(style, drawing_files):
     settings = sorted((name, value) for name, value in os.environ.items()
                       if name.startswith(("EKIA_", "KINETIC_")) and name not in NOT_LOOK)
     libraries = [importlib.metadata.version(name) for name in ("numpy", "opencv-python-headless", "pillow")]
-    return render_cache.key(CACHE_VERSION, _identity(style.source.path), style.source, style.device_args, style.video_args,
+    return render_cache.key(CACHE_VERSION, render_cache.identity(style.source.path), style.source, style.device_args, style.video_args,
                             f"{style.paint.__module__}.{style.paint.__qualname__}", settings, libraries,
-                            _identity(ff.ffmpeg()), *map(_identity, drawing_files))
+                            render_cache.identity(ff.ffmpeg()), *map(render_cache.identity, drawing_files))
 
 
 def _widen(pipe):

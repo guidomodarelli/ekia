@@ -10,6 +10,7 @@ import tempfile
 VARIABLE = "EKIA_RENDER_CACHE"
 MAX_BYTES = 4 << 30
 UNFINISHED = ".unfinished"
+READ_WHOLE_BYTES = 4 << 20
 
 
 def folder():
@@ -23,6 +24,13 @@ def key(*parts):
         data = part if isinstance(part, bytes) else str(part).encode()
         digest.update(f"{len(data)}:".encode() + data)
     return digest.hexdigest()[:40]
+
+
+def identity(path):
+    """The content of a file, or the date of a big one: writing the same picture again is not a change."""
+    status = os.stat(path)
+    version = hashlib.sha256(Path(path).read_bytes()).hexdigest() if status.st_size <= READ_WHOLE_BYTES else status.st_mtime_ns
+    return f"{os.path.abspath(path)}|{status.st_size}|{version}"
 
 
 def path(kind, name, suffix):
