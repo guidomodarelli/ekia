@@ -23,7 +23,7 @@ const DICTATION_TOAST_MS = 6000;
 export interface DictatedBoxTexts {
   form: string;
   box: string;
-  placeholder: { phone: string; computer: string };
+  placeholder: string;
   dictate: string;
   send: string;
   /** What Enter does, after «Enter» («guarda», «manda»). */
@@ -104,7 +104,7 @@ export function DictatedBox({
         ref={box}
         id={boxId}
         aria-label={texts.box}
-        placeholder={IS_PHONE ? texts.placeholder.phone : texts.placeholder.computer}
+        placeholder={texts.placeholder}
         value={value}
         disabled={sending}
         autoFocus={autoFocus}

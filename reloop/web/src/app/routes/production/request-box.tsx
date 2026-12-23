@@ -53,13 +53,10 @@ export function RequestBox({
         send,
         enter: "continúa",
         sending: "Guardando…",
-        placeholder: {
-          phone: "Dictá una idea o pedí una edición…",
-          computer: "Escribí una idea, pedí un video o buscá algo que ya tenés…",
-        },
+        placeholder: "Contá una idea, pedí un video o buscá algo tuyo…",
         dictate: "Dictar pedido",
         notices: {
-          listening: "Te escucho. Tocá el cuadrado para terminar.",
+          listening: "Te escucho…",
           transcribing: "Pasando tu voz a texto…",
           review: "Revisá el texto antes de seguir.",
         },

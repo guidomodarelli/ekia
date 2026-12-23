@@ -7,14 +7,14 @@ import { DictatedBox, type DictatedBoxTexts } from "./dictated-box.tsx";
 const NEW_IDEA_TEXTS: DictatedBoxTexts = {
   form: "Nueva idea",
   box: "Tu idea",
-  placeholder: { phone: "Contá tu idea o tocá el micrófono", computer: "Contá tu idea, o mantené ⌃ Control y decila" },
+  placeholder: "Contá tu idea…",
   dictate: "Dictar la idea",
   send: "Guardar idea",
   enter: "guarda",
   sending: "Guardando…",
   // what the notice above the box says while the dictation listens, transcribes and after it (as in Guiones)
   notices: {
-    listening: "Contá tu idea. Cuando termines, tocá el cuadrado.",
+    listening: "Te escucho…",
     holding: "Contá tu idea. Soltá ⌃ Control cuando termines.",
     transcribing: "Pasando a texto…",
     review: "Revisá la idea y guardala: Claude le pone título y etiquetas.",

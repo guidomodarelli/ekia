@@ -60,10 +60,7 @@ function Heading() {
     heading = (
       <>
         <h1 className={TITLE}>Todavía no armaste ningún proyecto</h1>
-        <p className={SUMMARY}>
-          Tocá "+ Nuevo proyecto" y cargá lo que grabaste, o llevalo desde Guiones con "Editar a escala". De un mismo
-          crudo salen muchos videos, y acá ves cómo se arma cada uno y en qué estado está.
-        </p>
+        <p className={SUMMARY}>Cargá lo que grabaste: de un mismo crudo salen muchos videos.</p>
       </>
     );
   else if (board) {

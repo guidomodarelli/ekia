@@ -922,9 +922,6 @@ export function ScriptEditor({
                       </Button>
                     </div>
                   ))}
-                  <span className="text-[13px] leading-snug text-muted-foreground">
-                    Elegí {closing.phrase} que más te guste: la elegida es la que se copia y se lee mientras grabás.
-                  </span>
                 </div>
               </Collapsible>
             </li>
