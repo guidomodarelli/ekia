@@ -26,6 +26,7 @@ COMMANDS = {
     "watcher.py": (["install", "uninstall", "status", "authorize", "is-authorized", "check", "run"], ["estado"]),
     "update.py": (["check", "postpone", "install", "apply"], ["revisar"]),
     "backup.py": (["create", "list"], ["hacer"]),
+    "reel_3d.py": (["new", "stills", "render"], ["nuevo"]),
 }
 
 

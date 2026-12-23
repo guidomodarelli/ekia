@@ -1,0 +1,7 @@
+{
+  "duration": 6,
+  "voice": null,
+  "sounds": [
+    { "kind": "block", "time": 3.6, "pan": 0.2 }
+  ]
+}

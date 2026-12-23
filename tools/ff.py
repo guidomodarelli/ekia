@@ -1,5 +1,5 @@
 """Shared paths of the ekia kit. Works on Mac, Windows and Linux, wherever the kit folder lives."""
-import os, re, shutil, subprocess, sys
+import json, os, re, shutil, subprocess, sys
 
 IS_WINDOWS = os.name == "nt"
 IS_MAC = sys.platform == "darwin"
@@ -162,3 +162,28 @@ def listening_pids(port):
 def stop_process_command(pid):
     """The exact command that stops process `pid` and its children, for a person to copy (Windows or Mac and Linux)."""
     return f"taskkill /PID {int(pid)} /T /F" if IS_WINDOWS else f"kill {int(pid)}"
+
+
+def outdated_package(folder, wanted):
+    """Which of the `wanted` packages (name: exact version) is missing from the node_modules of `folder`, or None."""
+    for name, version in wanted.items():
+        try:
+            with open(os.path.join(folder, "node_modules", *name.split("/"), "package.json"), encoding="utf-8") as handle:
+                found = json.load(handle)["version"]
+        except (OSError, ValueError, KeyError):
+            found = "nada"
+        if found != version:
+            return f"de {name} hace falta {version} y hay {found}"
+    return None
+
+
+def chromium_missing():
+    """Why the Chromium of Reloop's playwright-core cannot be used, or None when it is there."""
+    script = "process.stdout.write(require('playwright-core').chromium.executablePath())"
+    try:
+        result = subprocess.run([node(), "-e", script], cwd=RELOOP, env=environment(), capture_output=True, text=True, encoding="utf-8")
+    except OSError as error:
+        return f"no se pudo buscar Chromium con el Node del kit: {error}"
+    if result.returncode:
+        return "falta playwright-core, que viene con las dependencias de Reloop"
+    return None if os.path.isfile(result.stdout) else "falta el Chromium de playwright-core"

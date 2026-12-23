@@ -48,7 +48,7 @@ El MP4 y todo lo que lo acompaña quedan en `3 Edited/toma/vN/`, una carpeta por
 | 👀 `reloop/web/src/app/routes/video/` | La página de un video (`/v/<id>`, en la app de React): comentarios con tiempo, dibujos, transcripción y estados. |
 | 📝 `reloop/web/src/app/routes/preproduction/` | Guiones: ganchos, líneas y pregunta final. «Copiar guion» trae los 3 ganchos y una frase por párrafo, para respirar entre frases. |
 | 📱 `reloop/web/src/app/routes/lite/` | Reloop Lite (`/lite`), el del celu, con «Leer mientras grabo». |
-| 🛠️ `tools/` | Los comandos: `reloop.py` (open, upload, feedback, trash, backup), `backup.py`, `preproduction.py`, `scale.py`, `phone.py`, `auto_edit.py`, `reel.py` y los demás. Comandos y flags en inglés; la ayuda (`--help`), en castellano. |
+| 🛠️ `tools/` | Los comandos: `reloop.py` (open, upload, feedback, trash, backup), `backup.py`, `preproduction.py`, `scale.py`, `phone.py`, `auto_edit.py`, `reel.py`, `reel_3d.py` y los demás. Comandos y flags en inglés; la ayuda (`--help`), en castellano. |
 | 🔤 `fonts/` · 🧭 `guia/` | Tipografías y la guía de sesión nueva. |
 | 🎨 `brand/` | Los logos claros y oscuros de ekia y Reloop, y el generador de la marca de Reloop. |
 
