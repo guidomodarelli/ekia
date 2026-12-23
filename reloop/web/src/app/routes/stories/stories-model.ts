@@ -108,12 +108,12 @@ export function mergeStories(list: readonly Story[], saved: Story): Story[] {
 export interface StoryGroup {
   purpose: StoryPurpose | "";
   label: string;
+  /** Empty when the name says it all («Sin elegir»). */
   hint: string;
   stories: Story[];
 }
 
 const NO_GROUP_LABEL = "Sin elegir";
-const NO_GROUP_HINT = "Todavía no dijiste para qué son: elegilo al abrirlas.";
 
 /**
  * The stories of a status filter, split into the groups the page lists: De marca, Vender sin vender and De venta (always
@@ -132,7 +132,7 @@ export function storiesInGroups(stories: readonly Story[], filter: StoryFilter):
     stories: shown.filter((story) => story.purpose === purpose),
   }));
   const loose = shown.filter((story) => !Object.hasOwn(STORY_PURPOSES, story.purpose));
-  if (loose.length) groups.push({ purpose: "", label: NO_GROUP_LABEL, hint: NO_GROUP_HINT, stories: loose });
+  if (loose.length) groups.push({ purpose: "", label: NO_GROUP_LABEL, hint: "", stories: loose });
   return [...groups.filter((group) => group.stories.length), ...groups.filter((group) => !group.stories.length)];
 }
 

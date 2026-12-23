@@ -31,7 +31,7 @@ export interface AppSidebarProps {
   active: SidebarSection;
   /** The library's open folder (only the library passes it): marked, with its branch unfolded. */
   currentFolderId?: string | null;
-  /** What goes under the folders (the library puts «Nueva carpeta» and «Papelera»). */
+  /** What goes under the folders (the library puts «Papelera»). */
   libraryActions?: ReactNode;
 }
 
