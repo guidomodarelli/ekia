@@ -1,7 +1,7 @@
 /**
  * The Studio's home for one tab (stories or carousels): where the piece comes from (one of your videos, a topic, or
- * another creator's captures), the idea in the box at the bottom (written or dictated), which copies the request for
- * Claude, and the pieces you already have. While a copied request waits, the first piece that arrives opens by itself.
+ * another creator's captures), the idea in the box at the bottom (written or dictated), which goes to Claude's
+ * queue, and the pieces you already have. The piece Claude makes for it opens by itself.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -13,24 +13,22 @@ import { ChoiceGroup } from "../../../ui/choice-group.tsx";
 import { EmptyState } from "../../../ui/empty-state.tsx";
 import { AutoGrowTextarea, SelectField, TextInput, type SelectOption } from "../../../ui/fields.tsx";
 import { FileDropZone } from "../../../ui/file-drop-zone.tsx";
-import { Notice } from "../../../ui/notice.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { Tooltip } from "../../../ui/tooltip.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { videosQuery, type LibraryVideo } from "../../api/queries/library.ts";
 import { STUDIO_KEYS, studioPiecesQuery, uploadCapture } from "../../api/queries/studio.ts";
 import { ApiErrorNotice, messageForPerson } from "../../components/api-error-notice.tsx";
-import { copyText } from "../../lib/share.ts";
 import { useDictation } from "../../lib/use-dictation.ts";
+import { useClaudeRequest } from "../production/use-claude-request.tsx";
 import { TOUCH_QUERY, mediaMatches } from "../video/model/media-query.ts";
 import {
+  PIECE_RESOURCE,
   SOURCES,
+  STUDIO_JOB,
   aspectRatioOf,
   buildRequest,
-  isRequestWaiting,
-  newPieceForRequest,
   pieceHash,
-  type PendingRequest,
   type StudioMode,
   type StudioPieceRow,
   type StudioSource,
@@ -39,13 +37,11 @@ import {
   readAuthor,
   readCaptures,
   readDraft,
-  readPendingRequest,
   readSource,
   readVideo,
   writeAuthor,
   writeCaptures,
   writeDraft,
-  writePendingRequest,
   writeSource,
   writeVideo,
 } from "./studio-storage.ts";
@@ -55,14 +51,13 @@ import { StatusChip } from "./studio-ui.tsx";
 const MAX_CAPTURES = 10;
 const CAPTURE_TYPES = /^image\/(jpeg|png|webp)$/;
 const CAPTURE_ACCEPT = "image/jpeg,image/png,image/webp";
-const COPIED_TOAST_MS = 6000;
-const COPY_FAILED = "El navegador no dejó copiar el pedido. Probá de nuevo.";
+const DICTATION_TOAST_MS = 6000;
 
 /** The box's hint while dictating and after. */
 const DICTATION_NOTES = {
-  listening: "Contá tu idea. Cuando termines, tocá el cuadrado.",
+  listening: "Te escucho…",
   transcribing: "Pasando a texto…",
-  review: "Revisá la idea y tocá la flecha para copiar el pedido.",
+  review: "Revisá la idea y mandala.",
 } as const;
 
 function placeholderFor(source: StudioSource, mode: StudioMode): string {
@@ -81,22 +76,16 @@ function videoOptions(videos: readonly LibraryVideo[] | undefined, isPending: bo
   ];
 }
 
-/** The request that is still waiting when the page opens (an old one is forgotten). */
-function initialPendingRequest(): PendingRequest | null {
-  const saved = readPendingRequest();
-  return isRequestWaiting(saved, Date.now()) ? saved : null;
-}
-
 /** The home's title: the same size as Guiones'. */
 const HOME_TITLE = "display-title text-[40px] leading-none sm:text-5xl";
 
 /**
  * The home of one tab. The page mounts one per tab (`key`), so `mode` does not change while it lives.
  *
- * @param props the tab and how to open a piece (with its tab).
+ * @param props the tab and how to open a piece.
  * @returns the home.
  */
-export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiece: (piece: StudioPieceRow) => void }) {
+export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiece: (id: string) => void }) {
   const api = useApi();
   const queryClient = useQueryClient();
   const isCarousel = mode === "carrusel";
@@ -116,7 +105,6 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
   const [author, setAuthor] = useState(readAuthor);
   const [idea, setIdea] = useState(() => readDraft(mode));
   const [note, setNote] = useState("");
-  const [pendingRequest, setPendingRequest] = useState<PendingRequest | null>(initialPendingRequest);
   const ideaBoxRef = useRef<HTMLTextAreaElement | null>(null);
 
   const writeIdea = (text: string): void => {
@@ -129,7 +117,7 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
     onStart: () => setNote(DICTATION_NOTES.listening),
     transcribe: async (audio) =>
       (await api.call(api.rpc.api.dictate.$post(undefined, { init: { body: audio } }))).text ?? "",
-    notify: (text) => notify.info(text, COPIED_TOAST_MS),
+    notify: (text) => notify.info(text, DICTATION_TOAST_MS),
   });
   // The note under the box follows the dictation: «Pasando a texto…», then «Revisá la idea…» once it wrote.
   const previousHintRef = useRef(dictation.hint);
@@ -142,11 +130,7 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
 
   /** What the box can do now: send the request, or dictate the idea. */
   const canSend = !!idea.trim() || (source === "video" && !!vid);
-  const roundButtonLabel = dictation.recording
-    ? "Terminar"
-    : canSend
-      ? "Copiar el pedido para Claude"
-      : "Dictar tu idea";
+  const roundButtonLabel = dictation.recording ? "Terminar" : canSend ? "Pedírselo a Claude" : "Dictar tu idea";
 
   const chooseSource = (next: StudioSource): void => {
     setSource(next);
@@ -154,12 +138,18 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
     ideaBoxRef.current?.focus();
   };
 
-  // ---- the request
-  const forgetRequest = (): void => {
-    writePendingRequest(null);
-    setPendingRequest(null);
-  };
-  async function copyRequest(): Promise<void> {
+  /** The piece Claude made opens by itself. */
+  const claude = useClaudeRequest({
+    kind: STUDIO_JOB[mode],
+    // redoing a piece is followed in that piece
+    isOwn: (resources) => !resources.some((resource) => resource.startsWith(PIECE_RESOURCE)),
+    onSaved: () => void queryClient.invalidateQueries({ queryKey: STUDIO_KEYS.pieces }),
+    onDone: (job) => {
+      const made = job.outputs.filter((output) => output.startsWith(PIECE_RESOURCE)).at(-1);
+      if (made) onOpenPiece(made.slice(PIECE_RESOURCE.length));
+    },
+  });
+  async function askClaude(): Promise<void> {
     const result = buildRequest({
       mode,
       source,
@@ -173,57 +163,26 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
       notify.info(result.problem);
       return;
     }
-    if (!(await copyText(result.text))) {
-      notify.error(COPY_FAILED);
-      return;
-    }
-    const request: PendingRequest = {
-      t: Date.now(),
-      modo: mode,
-      p: result.text,
-      conocidos: pieceList?.map((piece) => piece.id) ?? null, // null: the list has not arrived yet
-    };
-    writePendingRequest(request);
-    setPendingRequest(request);
-    writeIdea("");
+    if (!(await claude.send(result.text, result.resources))) return;
     setNote("");
+    // what was written while it was being sent stays
+    if (readDraft(mode) === idea) writeIdea("");
     if (source === "inspirado") {
       setCaptureIds([]);
       writeCaptures(mode, []);
     }
-    notify.info("Copiado: pegalo en el chat de Claude. Lo que arme aparece acá solo.", COPIED_TOAST_MS);
-    void queryClient.invalidateQueries({ queryKey: STUDIO_KEYS.pieces });
   }
-  const copyAgain = async (): Promise<void> => {
-    if (!pendingRequest) return;
-    if (await copyText(pendingRequest.p)) notify.info("Copiado otra vez.");
-    else notify.error(COPY_FAILED);
-  };
 
   const onRoundButton = (): void => {
     if (dictation.recording) return dictation.stop();
-    if (canSend) return void copyRequest();
+    if (canSend) return void askClaude();
     void dictation.toggle();
   };
   const onIdeaKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || mediaMatches(TOUCH_QUERY)) return;
     event.preventDefault();
-    if (!dictation.recording) void copyRequest();
+    if (!dictation.recording && !claude.sending) void askClaude();
   };
-
-  // The piece Claude made for the request opens by itself.
-  useEffect(() => {
-    if (!pieceList) return;
-    const progress = newPieceForRequest(pendingRequest, pieceList, Date.now());
-    if (progress.kind === "learned") {
-      writePendingRequest(progress.request);
-      setPendingRequest(progress.request);
-    } else if (progress.kind === "arrived") {
-      writePendingRequest(null);
-      setPendingRequest(null);
-      onOpenPiece(progress.piece);
-    }
-  }, [pieceList, pendingRequest, onOpenPiece]);
 
   // ---- another creator's captures
   async function uploadCaptures(files: readonly File[]): Promise<void> {
@@ -253,9 +212,6 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
       <h1 className={cn(HOME_TITLE, "m-0 [overflow-wrap:anywhere]")}>
         {isCarousel ? "¿Qué carrusel hacemos?" : "¿Qué historias armamos?"}
       </h1>
-      <p className="mt-2.5 text-[15px] leading-[1.55] text-muted-foreground">
-        Elegí de dónde sale y contale la idea a Claude. Lo que arme aparece acá para que lo revises placa por placa.
-      </p>
       <ChoiceGroup
         className="mt-5 sm:mt-[26px]"
         label="De dónde sale"
@@ -327,6 +283,7 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
         Fondos.
       </p>
 
+      {claude.status}
       <section className="mt-10 mb-7">
         <h2 className="mb-3.5 display-title text-[30px] leading-none">
           {isCarousel ? "Tus carruseles" : "Tus historias"}
@@ -339,9 +296,7 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
               ))}
             </div>
           ) : (
-            <EmptyState className="py-7" title={`Todavía no armaste ${isCarousel ? "carruseles" : "historias"}.`}>
-              Elegí de dónde sale, contá la idea abajo y pegale el pedido a Claude.
-            </EmptyState>
+            <EmptyState className="py-7" title={`Todavía no armaste ${isCarousel ? "carruseles" : "historias"}.`} />
           )
         ) : pieces.isError ? (
           <ApiErrorNotice title="No se pudieron traer tus piezas." error={pieces.error} />
@@ -352,31 +307,6 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
 
       {/* the box at the bottom, as in Guiones (like WhatsApp's) */}
       <div className="sticky bottom-0 z-(--layer-page-floating) mt-auto bg-[linear-gradient(transparent,var(--background)_28px)] pt-7 pb-[calc(16px+env(safe-area-inset-bottom))]">
-        {pendingRequest ? (
-          <Notice
-            tone="warning"
-            className="mt-0 mb-3.5"
-            title={
-              <span className="inline-flex items-baseline gap-2.5 font-normal">
-                <i
-                  aria-hidden="true"
-                  className="inline-block size-2.5 shrink-0 animate-pulse rounded-full bg-info motion-reduce:animate-none"
-                />
-                <span>Pegá el pedido en el chat de Claude. Lo que arme aparece acá solo.</span>
-              </span>
-            }
-            action={
-              <div className="flex flex-wrap items-center gap-2">
-                <Button variant="outline" size="sm" onClick={() => void copyAgain()}>
-                  Copiar de nuevo
-                </Button>
-                <Button size="sm" variant="ghost" onClick={forgetRequest}>
-                  Cancelar
-                </Button>
-              </div>
-            }
-          />
-        ) : null}
         {note ? <p className="mb-3 ml-1.5 text-[13.5px] leading-[1.45] text-muted-foreground">{note}</p> : null}
         <div className="flex items-end gap-2">
           <AutoGrowTextarea
@@ -398,6 +328,7 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
               size="icon-lg"
               aria-label={roundButtonLabel}
               className="shrink-0"
+              disabled={claude.sending}
               onClick={onRoundButton}
             >
               {dictation.recording ? (

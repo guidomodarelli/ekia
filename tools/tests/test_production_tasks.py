@@ -31,6 +31,8 @@ class SavedPiecesTest(unittest.TestCase):
     def test_the_instructions_name_commands_that_exist(self):
         for kind, commands in {"script": ["preproduction.py save", "preproduction.py show", "preproduction.py hook", "preproduction.py recording"],
                                "series": ["series.py save"],
+                               **{kind: ["studio.py new", "studio.py show", "studio.py start", "studio.py version", "studio.py download",
+                                         "studio.py backgrounds"] for kind in ("carousel", "storySlides")},
                                "stories": ["stories.py learnings", "stories.py list", "ideas.py list", "preproduction.py list",
                                            "preproduction.py show", "stories.py save"]}.items():
             for command in commands:
@@ -51,6 +53,14 @@ class SavedPiecesTest(unittest.TestCase):
                      "idea_id", "episodio_id", "misma intención", "simple de grabar", "No inventes"):
             self.assertIn(rule, task, f"ERROR: falta «{rule}» en el guion. POR QUÉ: la persona decide y graba con lo que tiene a mano. "
                                       "CÓMO: revisá TASKS (tools/production_jobs.py).")
+
+    def test_a_studio_piece_is_redone_in_place(self):
+        for kind in ("carousel", "storySlides"):
+            for rule in ("Si en resources hay una pieza", "no una nueva", "nunca sus textos"):
+                with self.subTest(kind=kind, rule=rule):
+                    self.assertIn(rule, production_jobs.TASKS.get(kind, ""),
+                                  f"ERROR: falta «{rule}» en {kind}. POR QUÉ: «Hacer de nuevo» corrige la pieza que se ve y una referencia "
+                                  "ajena no se copia. CÓMO: revisá TASKS (tools/production_jobs.py).")
 
     def test_stories_wait_for_the_person_before_saving(self):
         task = production_jobs.TASKS["stories"]

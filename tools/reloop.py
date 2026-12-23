@@ -637,7 +637,8 @@ def wait_for_status(statuses, from_now=True, interval=10):
     Lets Claude work with Reloop's buttons: it runs this in the background and, when it returns, does what was asked.
     """
     ensure_running()
-    studio_statuses = {STUDIO_STATUSES[s]: s for s in statuses}   # Estudio pieces too (stories and carousels)
+    # Estudio pieces too (stories and carousels). The ones to redo already went to Claude's queue with their button
+    studio_statuses = {STUDIO_STATUSES[s]: s for s in statuses if s != "redo"}
 
     def studio_pieces():
         try:
@@ -659,8 +660,7 @@ def wait_for_status(statuses, from_now=True, interval=10):
             s = p.get("estado")
             if s in studio_statuses and previous_studio.get(p["id"]) != s:
                 print(json.dumps({"piece": p["id"], "status": studio_statuses[s], "type": p.get("tipo"), "title": p.get("titulo"),
-                                  "link": f"{BASE}/studio#/pieza/{p['id']}",
-                                  "next": f"studio.py show {p['id']} y después studio.py version {p['id']} <config>"}, ensure_ascii=False), flush=True)
+                                  "link": f"{BASE}/studio#/pieza/{p['id']}"}, ensure_ascii=False), flush=True)
                 return
             previous_studio[p["id"]] = s
         time.sleep(interval)
