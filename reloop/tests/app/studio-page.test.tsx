@@ -756,7 +756,7 @@ describe("the Studio", () => {
     cleanup();
     pieces.get(CAROUSEL)!["comentarios"] = [];
     mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
-    await screen.findByText(/aprobala si ya está/);
+    await screen.findByRole("button", { name: "Hacer de nuevo" });
     expect([look("Hacer de nuevo"), look("Aprobar")], `${nextStepError}`).toEqual(["outline", "default"]);
   });
 
