@@ -286,6 +286,10 @@ describe("Guiones", () => {
     fireEvent.input(idea, { target: { value: "Cómo grabo tres reels en una tarde con el celu" } });
     const send = screen.getByRole("button", { name: "Pedírselo a Claude" });
     await waitFor(() => expect((send as HTMLButtonElement).disabled).toBe(false));
+    expect(
+      send.textContent,
+      "ERROR: El botón que pide el guion es solo una flecha. POR QUÉ: la persona llega con el pedido escrito y no sabe que falta mandarlo. CÓMO: en idea-composer.tsx mostrá el texto cuando hay algo para pedir.",
+    ).toBe("Pedírselo");
     fireEvent.click(send);
     await waitFor(() => expect(jobs.sent).toHaveLength(1));
     expect(jobs.sent[0]).toMatchObject({ kind: "script", mode: "auto", resources: [] });

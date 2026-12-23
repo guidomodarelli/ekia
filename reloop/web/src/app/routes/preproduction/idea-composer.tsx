@@ -99,6 +99,7 @@ export function IdeaComposer({
   useDictationNotice(dictation.hint, DICTATION_NOTICES, () => !!textareaRef.current?.value.trim(), onNotice);
 
   const hasText = !!idea.trim();
+  const asksNow = hasText && !dictation.recording;
   const buttonLabel = dictation.recording ? "Terminar" : hasText ? "Pedírselo a Claude" : "Dictar tu idea";
 
   return (
@@ -136,11 +137,11 @@ export function IdeaComposer({
           groups={shapeGroups(isIntent(intent) ? intent : "")}
           onValueChange={onShapeChange}
         />
-      </div>
-      <div className="flex items-end gap-2">
         {isShortText(shape) ? null : (
           <LengthPicker seconds={seconds} wordsPerSecond={wordsPerSecond} onChange={onSecondsChange} />
         )}
+      </div>
+      <div className="flex items-end gap-2">
         <AutoGrowTextarea
           ref={textareaRef}
           rows={1}
@@ -160,7 +161,7 @@ export function IdeaComposer({
         />
         <Button
           variant={dictation.recording ? "destructive" : "default"}
-          size="icon-lg"
+          size={asksNow ? "lg" : "icon-lg"}
           className="shrink-0"
           disabled={!online || sending}
           aria-label={buttonLabel}
@@ -171,7 +172,8 @@ export function IdeaComposer({
             void dictation.toggle();
           }}
         >
-          {dictation.recording ? <StopIcon /> : hasText ? <SendIcon /> : <MicrophoneIcon />}
+          {dictation.recording ? <StopIcon /> : asksNow ? <SendIcon /> : <MicrophoneIcon />}
+          {asksNow ? "Pedírselo" : null}
         </Button>
       </div>
     </div>

@@ -11,6 +11,7 @@ import { Link } from "@tanstack/react-router";
 import { useRef } from "react";
 import { Button } from "../../../ui/button.tsx";
 import { StatusBadge } from "../../../ui/status.tsx";
+import { SavedNote } from "../../components/saved-note.tsx";
 import { UnsavedNotice } from "../../components/unsaved-notice.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { storyQuery, type Feedback, type Story, type StoryChanges } from "../../api/queries/stories.ts";
@@ -133,6 +134,7 @@ function StoryBody({ story }: { story: Story }) {
           <span>
             {story.frames.length} {story.frames.length === 1 ? "pantalla" : "pantallas"}
           </span>
+          <SavedNote saved={editor.saved} />
         </p>
         {story.why.trim() ? (
           <p className="m-0 mt-2 text-[14px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">

@@ -65,7 +65,7 @@ export function SeriesRequestBox({
       <AutoGrowTextarea
         aria-label="De qué va la serie"
         rows={2}
-        placeholder="De qué va: por ejemplo, una objeción de tus clientes por episodio, un error común o un paso de un proceso…"
+        placeholder="De qué va: objeciones de tus clientes, por ejemplo"
         value={topic}
         disabled={!online}
         onChange={(event) => setTopic(event.currentTarget.value)}

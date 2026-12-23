@@ -12,6 +12,7 @@ import { ChoiceMenu } from "../../../ui/choice-menu.tsx";
 import { AutoGrowTextarea } from "../../../ui/fields.tsx";
 import { SegmentedControl } from "../../../ui/tabs.tsx";
 import { notify } from "../../../ui/toaster.tsx";
+import { SavedNote } from "../../components/saved-note.tsx";
 import { UnsavedNotice } from "../../components/unsaved-notice.tsx";
 import { MAX_STORY_FRAMES, STORY_PURPOSES, STORY_STATUSES } from "../../../server/storage/stories-limits.ts";
 import { useApi } from "../../api/api-context.tsx";
@@ -232,10 +233,13 @@ export function StoryEditor({
   const showFeedback = status === "published" || status === "discarded";
   return (
     <section ref={sectionRef} aria-label={title} aria-describedby={headingId} className="py-2">
-      <Button variant="ghost" size="sm" onClick={onBack} className="-ml-2">
-        <ArrowLeft aria-hidden />
-        Todas las historias
-      </Button>
+      <div className="flex items-center gap-2">
+        <Button variant="ghost" size="sm" onClick={onBack} className="-ml-2">
+          <ArrowLeft aria-hidden />
+          Todas las historias
+        </Button>
+        <SavedNote saved={editor.saved} />
+      </div>
       <div className="mt-2 flex items-start gap-2">
         <AutoGrowTextarea
           rows={1}

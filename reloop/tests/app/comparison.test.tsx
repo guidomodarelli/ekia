@@ -312,6 +312,11 @@ describe.each(["", "/lite"])("recording decisions from %s/v/", (prefix) => {
       "ERROR: Al guardar no se ve qué se eligió. POR QUÉ: el formulario se limpia y parece que no quedó guardado. CÓMO: DecisionEditor muestra las choices y el motivo de la última decisión.",
     ).toMatch(/^Guardaste: Textos de A · Mezcla de audio de B\. Se entiende mejor la voz\./);
     expect(
+      panel.getByRole("status").compareDocumentPosition(panel.getByRole("link", { name: /Pedir versión integrada/ })) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      "ERROR: Lo guardado aparece debajo del botón. POR QUÉ: en el celu queda fuera de la pantalla y parece que se perdió. CÓMO: en decision-editor.tsx poné el aviso antes de «Pedir versión integrada».",
+    ).toBeTruthy();
+    expect(
       panel.getByRole<HTMLTextAreaElement>("textbox", { name: "Motivo" }).value,
       "ERROR: Quedó el motivo viejo. POR QUÉ: puede repetirse por error. CÓMO: limpiá el formulario después del PUT exitoso.",
     ).toBe("");

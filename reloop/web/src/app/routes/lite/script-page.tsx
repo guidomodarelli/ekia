@@ -205,7 +205,7 @@ function ScriptDetail({ id }: { id: string }) {
                 size="lg"
                 className="w-full"
                 disabled={setState.isPending}
-                onClick={() => void navigate({ href: recordingHref(id, true) })}
+                onClick={() => void navigate({ href: recordingHref(id, true), state: { recordingFrom: id } })}
               >
                 <Clapperboard aria-hidden="true" />
                 Grabar por bloques

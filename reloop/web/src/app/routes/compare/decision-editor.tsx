@@ -161,6 +161,9 @@ export function DecisionEditor({ pair, range, valid, lite, decision }: EditorPro
       ) : null}
       {pair.revision && !hasChoice && !reason ? (
         <>
+          <p role="status" className="m-0 text-muted-foreground [overflow-wrap:anywhere]">
+            {saved ? `Guardaste: ${describeChoices(saved.choices).join(" · ")}. ${saved.reason}` : null}
+          </p>
           {hasLocalWorkspace() ? (
             <Button asChild className="min-h-11">
               <a
@@ -170,9 +173,6 @@ export function DecisionEditor({ pair, range, valid, lite, decision }: EditorPro
               </a>
             </Button>
           ) : null}
-          <p role="status" className="m-0 text-muted-foreground [overflow-wrap:anywhere]">
-            {saved ? `Guardaste: ${describeChoices(saved.choices).join(" · ")}. ${saved.reason}` : null}
-          </p>
         </>
       ) : (
         <Button type="submit" className="min-h-11" disabled={decision.locked || !valid}>

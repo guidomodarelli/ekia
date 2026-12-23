@@ -87,6 +87,8 @@ export function useVersionedEditor<Doc extends VersionedDocument, Draft extends 
   const [settledSaves, setSettledSaves] = useState(0);
   /** Whether what is on screen has a change that Reloop did not take. */
   const [unsaved, setUnsaved] = useState(false);
+  /** Whether Reloop took the last change and nothing was written since. */
+  const [saved, setSaved] = useState(false);
   /** Read right away by the handlers: what is on screen, what was last sent, and the save queue. */
   const state = useRef({
     draft: shown,
@@ -143,6 +145,7 @@ export function useVersionedEditor<Doc extends VersionedDocument, Draft extends 
   /** Puts a text on screen without saving it (the person is typing). */
   function type(changes: Partial<Draft>): void {
     state.current.draft = { ...state.current.draft, ...changes };
+    if (!sameContent(state.current.draft, state.current.committed)) setSaved(false);
     setShown(state.current.draft);
   }
 
@@ -154,6 +157,7 @@ export function useVersionedEditor<Doc extends VersionedDocument, Draft extends 
   function change(changes: Partial<Draft>): void {
     const own = state.current;
     clearFailureNotice();
+    setSaved(false);
     own.draft = { ...own.draft, ...changes };
     own.committed = { ...own.committed, ...changes };
     for (const field of Object.keys(changes) as (keyof Draft)[]) own.lastSent[field] = changes;
@@ -169,11 +173,14 @@ export function useVersionedEditor<Doc extends VersionedDocument, Draft extends 
       }
       if (epoch === own.epoch) {
         try {
-          const saved = await send(stored.id, { ...changes, baseUpdatedAt: own.base });
-          own.base = saved.updatedAt;
-          own.saved = saved;
-          onDocument(saved);
-          if (own.pending === 1) settleIfAllSaved();
+          const answer = await send(stored.id, { ...changes, baseUpdatedAt: own.base });
+          own.base = answer.updatedAt;
+          own.saved = answer;
+          onDocument(answer);
+          if (own.pending === 1) {
+            settleIfAllSaved();
+            setSaved(!own.unsaved && sameContent(own.draft, own.committed));
+          }
         } catch (saveError) {
           if (epoch === own.epoch) await handleRefusal(saveError, changes);
         }
@@ -229,6 +236,8 @@ export function useVersionedEditor<Doc extends VersionedDocument, Draft extends 
     shown,
     /** Whether something on screen was not taken by Reloop: see `retry`. */
     unsaved,
+    /** Whether the last change is saved and nothing was written after it: see `SavedNote`. */
+    saved,
     /**
      * Waits for every save of this document that is going or waiting, and says whether all of them went through (a
      * refused one already told the person why).
