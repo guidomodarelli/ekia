@@ -251,7 +251,7 @@ it("saves once on desktop, shows that revision in Lite and fits the narrow playe
   const { page } = await visit(true, 320);
   try {
     await page.getByRole("button", { name: /Historial/ }).click();
-    await page.getByText(reason).waitFor();
+    await page.getByRole("listitem").getByText(reason).waitFor();
     await assertLayout(page);
     expect(
       await page.getByRole("link", { name: "Pedir versión integrada" }).getAttribute("href"),
