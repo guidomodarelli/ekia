@@ -291,7 +291,7 @@ export function NewProjectDialog({
       titleClassName="display-title text-[clamp(28px,7vw,34px)] leading-[1.05]"
       description={text}
       className="sm:max-w-[35rem]"
-      hideCloseButton
+      hideCloseButton={busy} // a project being made is not left halfway
       onOpenAutoFocus={(event) => {
         event.preventDefault();
         (nameRef.current && !initialName ? nameRef.current : okRef.current)?.focus();
@@ -303,9 +303,6 @@ export function NewProjectDialog({
               {`${files.length} video${files.length > 1 ? "s" : ""} · ${fileSizeText(totalBytes)}`}
             </span>
           ) : null}
-          <Button variant="outline" disabled={busy} onClick={() => onDone(null)}>
-            Cancelar
-          </Button>
           <Button ref={okRef} variant="default" type="submit" form={formId} disabled={!ready || busy}>
             {busyLabel ?? okLabel}
           </Button>

@@ -46,9 +46,8 @@ export function CommentsDrawer({
       side="right"
       title="Comentarios"
       titleClassName="display-title text-2xl"
-      hideCloseButton
       onOpenAutoFocus={(event) => {
-        // the picked comment in view (and the focus on it), not on «Listo»
+        // the picked comment in view (and the focus on it), not on the ✕
         const picked = (event.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>("[data-selected]");
         if (!picked) return;
         event.preventDefault();
@@ -57,16 +56,9 @@ export function CommentsDrawer({
       }}
       className={cn(
         "w-[min(88vw,400px)] gap-0 p-0 pt-[env(safe-area-inset-top,0px)] data-[side=right]:sm:max-w-[400px]",
-        "[&_[data-slot=sheet-header]]:border-b [&_[data-slot=sheet-header]]:p-4 [&_[data-slot=sheet-header]]:pr-20",
+        "[&_[data-slot=sheet-header]]:border-b [&_[data-slot=sheet-header]]:p-4",
       )}
     >
-      <Button
-        variant="ghost"
-        className="absolute top-[calc(0.75rem+env(safe-area-inset-top,0px))] right-3"
-        onClick={onClose}
-      >
-        Listo
-      </Button>
       <div
         className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain p-2"
         style={{ paddingBottom: "max(env(safe-area-inset-bottom,0px),22px)" }}

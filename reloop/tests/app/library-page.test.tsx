@@ -533,7 +533,7 @@ describe("library: new video", () => {
       "Reels",
       "Podcast",
     ]);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cerrar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 

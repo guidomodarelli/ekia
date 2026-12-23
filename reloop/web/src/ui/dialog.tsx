@@ -78,6 +78,20 @@ const DIALOG_SIZES = {
 } as const;
 
 /**
+ * Where the focus goes when a panel opens: its first control, as Radix does. When its only control is the ✕, the panel
+ * itself, so the ✕'s tooltip does not open and take the first Escape.
+ */
+function focusFirstControl(event: Event): void {
+  const panel = event.currentTarget as HTMLElement;
+  if (
+    panel.querySelector(`:is(a[href], button, input, select, textarea, [tabindex]):not([aria-label="${CLOSE_LABEL}"])`)
+  )
+    return;
+  event.preventDefault();
+  panel.focus();
+}
+
+/**
  * A centered dialog.
  *
  * @param props whether it is open, its title (and the `eyebrow` above it), its content and its actions (`size`:
@@ -92,7 +106,7 @@ export function Dialog({
   description,
   footer,
   hideCloseButton = false,
-  onOpenAutoFocus,
+  onOpenAutoFocus = focusFirstControl,
   onEscapeKeyDown,
   onKeyDown,
   size = "default",
@@ -146,7 +160,7 @@ export function Sheet({
   description,
   footer,
   hideCloseButton = false,
-  onOpenAutoFocus,
+  onOpenAutoFocus = focusFirstControl,
   className,
   titleClassName,
   children,

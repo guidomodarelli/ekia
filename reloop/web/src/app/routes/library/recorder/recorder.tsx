@@ -92,16 +92,10 @@ function SetupDialog({
         if (!open) recorder.closeSetup();
       }}
       title={<DialogHeading kicker="Nuevo video" title="¿Qué grabamos?" />}
-      hideCloseButton
       footer={
-        <>
-          <Button variant="outline" onClick={() => recorder.closeSetup()}>
-            Cancelar
-          </Button>
-          <Button variant="destructive" type="submit" form={formId}>
-            {state.mode === "cam" ? "Siguiente" : "Elegir qué grabar"}
-          </Button>
-        </>
+        <Button variant="destructive" type="submit" form={formId}>
+          {state.mode === "cam" ? "Siguiente" : "Elegir qué grabar"}
+        </Button>
       }
     >
       <form
@@ -211,17 +205,11 @@ function ReadyDialog({ recorder, state }: { recorder: RecorderController; state:
           </span>
         ) : undefined
       }
-      hideCloseButton
       footer={
-        <>
-          <Button variant="outline" onClick={() => recorder.cancel()}>
-            Cancelar
-          </Button>
-          <Button variant="destructive" onClick={() => void recorder.recordNow()}>
-            <span className="size-2.5 rounded-full bg-current" aria-hidden="true" />
-            Grabar
-          </Button>
-        </>
+        <Button variant="destructive" onClick={() => void recorder.recordNow()}>
+          <span className="size-2.5 rounded-full bg-current" aria-hidden="true" />
+          Grabar
+        </Button>
       }
     >
       <div
