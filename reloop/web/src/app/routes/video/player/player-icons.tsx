@@ -2,7 +2,7 @@
 
 /** The icons' names. */
 export type PlayerIconName =
-  "play" | "pause" | "volume" | "muted" | "fullscreen" | "fullscreenExit" | "fillWindow" | "fillWindowExit" | "gauge";
+  "play" | "pause" | "volume" | "muted" | "fullscreen" | "fullscreenExit" | "fillWindow" | "fillWindowExit";
 
 const STROKE = {
   fill: "none",
@@ -48,13 +48,6 @@ function IconPaths({ name }: { name: PlayerIconName }) {
         <g fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
           <rect x="2.5" y="4.5" width="19" height="15" rx="2" />
           <path d="M10 8.5V11H7M14 8.5V11h3M10 15.5V13H7M14 15.5V13h3" />
-        </g>
-      );
-    case "gauge":
-      return (
-        <g fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-          <path d="M4.5 17a8.5 8.5 0 1 1 15 0" />
-          <path d="m12 13.5 4-4.5" />
         </g>
       );
   }

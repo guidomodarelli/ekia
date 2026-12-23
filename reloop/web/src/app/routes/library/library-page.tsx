@@ -459,7 +459,9 @@ export function LibraryPage() {
           ) : null}
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
             <div className="min-w-0">
-              <p className="m-0 text-[12.5px] font-medium text-muted-foreground">{view.kicker}</p>
+              {view.kicker ? (
+                <p className="m-0 text-[12.5px] font-medium text-muted-foreground">{view.kicker}</p>
+              ) : null}
               <h1 className="mt-1 mb-0 display-title text-[clamp(36px,8vw,48px)] leading-none [overflow-wrap:anywhere]">
                 {view.heading}
               </h1>

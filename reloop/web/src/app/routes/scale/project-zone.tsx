@@ -125,11 +125,13 @@ export function ProjectZone() {
       if (folder) scale.folderToProject(folder, group);
     }
   };
+  // an empty group is only useful as the place to drop something
+  const shownGroups = PROJECT_GROUPS.filter((group) => dragged || inGroup(group.id).length);
   const draggedProject = dragged && "project" in dragged ? dragged.project : null;
 
   return (
     <section className="mt-[22px] border-y border-border" aria-label="Proyectos">
-      {PROJECT_GROUPS.map((group) => (
+      {shownGroups.map((group) => (
         <div
           key={group.id}
           role="group"

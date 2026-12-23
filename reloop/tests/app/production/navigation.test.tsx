@@ -85,6 +85,10 @@ it("presents one next step, keeps the everyday destinations and links straight t
       screen.queryByRole("link", { name: section }),
       "ERROR: Volvió al menú una sección que se quitó. POR QUÉ: Lo relacionado se abre desde cada pieza y Claude guarda lo que hay que recordar. CÓMO: Sacala de app-sidebar.tsx y de today.tsx.",
     ).toBeNull();
+  expect(
+    screen.queryByRole("link", { name: "Ver lo relacionado" }),
+    "ERROR: Hoy volvió a ofrecer dos caminos a la misma pieza. POR QUÉ: al lado de lo que toca ahora va una sola acción, y «Tus piezas» ya lleva ahí. CÓMO: sacá el segundo botón de MainTask, en today.tsx.",
+  ).toBeNull();
 });
 it("opens the saved comparison revision with both literal video identifiers", async () => {
   const endpoint = "/api/compare/1234e00006/12345e6789/revisions/2";

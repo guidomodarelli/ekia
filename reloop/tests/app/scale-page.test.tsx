@@ -343,6 +343,24 @@ describe("scale: projects", () => {
     expect(scaleLink.getAttribute("href")).toBe("/scale");
   });
 
+  it("a group without projects shows only while a project is dragged, as the place to drop it", async () => {
+    const mine = { id: "mate", nombre: "Mate en 30 segundos", grupo: "tus" };
+    const server = await startScaleReloop({ "GET /api/scale": { status: 200, body: [mine] } });
+    mountAt("/scale?p=mate", server);
+    const zone = await screen.findByRole("region", { name: "Proyectos" });
+    const project = await within(zone).findByRole("button", { name: "Mate en 30 segundos" });
+    expect(
+      within(zone).queryByRole("group", { name: "Clientes" }),
+      "ERROR: Contenido a escala muestra un grupo sin proyectos. POR QUÉ: es una fila que no dice ni hace nada. CÓMO: revisá qué grupos se listan en project-zone.tsx.",
+    ).toBeNull();
+
+    fireEvent.dragStart(project, { dataTransfer: { setData: () => undefined, effectAllowed: "" } });
+    expect(
+      await within(zone).findByRole("group", { name: "Clientes" }),
+      "ERROR: No hay dónde soltar un proyecto para pasarlo a Clientes. POR QUÉ: arrastrarlo era una forma de moverlo. CÓMO: mostrá los grupos vacíos mientras se arrastra, en project-zone.tsx.",
+    ).toBeTruthy();
+  });
+
   it("«Ver todo» shows the hidden ones and the library folders that are not projects yet", async () => {
     const server = await startScaleReloop();
     mountAt("/scale?p=mate", server);

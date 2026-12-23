@@ -17,7 +17,7 @@ import { usePlayback, useReview, useReviewValue, useVideoMeta } from "../state/r
 import { WINDOW_FILL_PLAYER_CLASS } from "./fullscreen/dom-ports.ts";
 import { installReviewFullscreen } from "./fullscreen/install.ts";
 import { fullscreenButtonsState, type FullscreenButtonsState, type FullscreenMode } from "./fullscreen/messages.ts";
-import { PlayerControls, SpeedMenu } from "./player-controls.tsx";
+import { PlayerControls } from "./player-controls.tsx";
 import { PlayerIcon } from "./player-icons.tsx";
 
 /** While it plays, the controls hide after this long without moving the mouse. */
@@ -385,7 +385,6 @@ export function VideoPlayer() {
                 <PlayerIcon name="play" className="size-4" />
                 Reproducir
               </Button>
-              <SpeedMenu cover />
             </div>
           ) : null}
         </div>
