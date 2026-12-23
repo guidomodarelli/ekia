@@ -80,7 +80,22 @@ class MotionRenderTests(unittest.TestCase):
                              "revisá CAPTION_RIGHT en tools/motion/library/ekia-motion/overlay.ts."))
         self.assertLessEqual(rows.max(), 1460, msg=diagnostic(
                              "el nombre de usuario de Instagram tapa el subtítulo.", "no se puede leer.",
-                             "revisá CAPTION_MIDDLE en tools/motion/library/ekia-motion/overlay.ts."))
+                             "revisá CAPTION_BOTTOM en tools/motion/library/ekia-motion/overlay.ts."))
+
+    def test_larger_subtitles_grow_and_stay_clear_of_the_interface_of_instagram(self):
+        heights = {}
+        for size in (52, 78):
+            (self.project / "movie.tsx").write_text(
+                f'export default {{ scenes: null, subtitles: [[0, 1, "tenés que\\ntrabajar"]], captionSize: {size} }};', encoding="utf-8")
+            paths, _ = rendering.stills(self.set_duration(1), [.5], self.folder / str(size), FEW_SAMPLES)
+            rows, columns = np.nonzero(np.asarray(Image.open(paths[0]).convert("L")) > 150)
+            heights[size] = rows.max() - rows.min()
+            self.assertTrue(rows.max() <= 1460 and columns.min() >= 130 and columns.max() <= 845, msg=diagnostic(
+                            "el subtítulo sale de la zona libre de Instagram.", "la interfaz lo tapa.",
+                            "revisá CAPTION_BOTTOM en tools/motion/library/ekia-motion/overlay.ts."))
+        self.assertGreater(heights[78], heights[52] * 1.35, msg=diagnostic(
+                           "captionSize no agranda el subtítulo.", "en el teléfono no se llega a leer.",
+                           "revisá captionSize en tools/motion/library/ekia-motion/overlay.ts."))
 
     def test_the_soft_band_keeps_the_scene_visible_below_the_subtitles(self):
         bottoms = {}

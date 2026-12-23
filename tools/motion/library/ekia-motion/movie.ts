@@ -14,6 +14,8 @@ export interface Movie {
   bareSpans?: readonly Span[];
   /** `soft` lets the scene show through under the subtitles, down to the bottom edge. The default closes to black. */
   band?: "solid" | "soft";
+  /** Subtitle size in pixels of the reel, 52 by default. A larger one asks for shorter lines. */
+  captionSize?: number;
 }
 
 export const within = (time: number, [start, end]: Span) => time >= start && time < end;
