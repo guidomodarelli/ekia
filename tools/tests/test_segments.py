@@ -69,10 +69,11 @@ def own_cache(tmp_path_factory, monkeypatch):
     monkeypatch.setenv(render_cache.VARIABLE, str(tmp_path_factory.mktemp("cache")))
 
 
-def render(take, output, paint=segment_painters.luma, frame_count=100, video_args=VIDEO_ARGUMENTS, workers=2, extra=None):
+def render(take, output, paint=segment_painters.luma, frame_count=100, video_args=VIDEO_ARGUMENTS, workers=2, extra=None,
+           audio_inputs=None):
     def job(first, stop):
         return {"width": WIDTH, "height": HEIGHT, "luma": WIDTH * HEIGHT, **(extra(first, stop) if extra else {})}
-    return segments.render(job, paint, source(take), frame_count, audio_inputs=["-i", str(take)],
+    return segments.render(job, paint, source(take), frame_count, audio_inputs=audio_inputs or ["-i", str(take)],
                            audio_args=["-map", "1:a", "-c:a", "aac"], output=str(output), device_args=[],
                            video_args=video_args, code=[Path(segment_painters.__file__).parent], workers=workers, segment_frames=30)
 
@@ -109,6 +110,23 @@ def drawn(log):
     first = sorted(int(line) for line in log.read_text().split()) if log.exists() else []
     log.unlink(missing_ok=True)
     return first
+
+
+@pytest.mark.parametrize("seconds", [3.95, 3.99, 4.05, 5])
+def test_every_frame_survives_a_sound_of_another_length(take, tmp_path, seconds):
+    sound, output = tmp_path / "sound.wav", tmp_path / "reel.mp4"
+    subprocess.run([ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", f"sine=440:r=48000:d={seconds}", sound], check=True)
+    render(take, output, audio_inputs=["-i", str(sound)])
+    packets = subprocess.check_output([ff.ffprobe(), "-v", "error", "-select_streams", "v", "-count_packets", "-show_entries",
+                                       "stream=nb_read_packets", "-of", "csv=p=0", output], text=True)
+    assert int(packets) == 100, (
+        f"ERROR: el reel quedó con {packets.strip()} de sus 100 cuadros. POR QUÉ: un sonido unos milisegundos más corto que la "
+        "imagen se come el final. CÓMO: revisá _join en tools/segments.py; el sonido no decide cuántos cuadros hay.")
+    heard = float(subprocess.check_output([ff.ffprobe(), "-v", "error", "-select_streams", "a", "-show_entries",
+                                           "stream=duration", "-of", "csv=p=0", output], text=True))
+    assert heard <= 4 + 2 * 1024 / 48000, (
+        f"ERROR: el sonido dura {heard:.3f} s y la imagen 4 s. POR QUÉ: el último cuadro queda congelado hasta que el "
+        "sonido termina. CÓMO: revisá _join en tools/segments.py; el sonido se corta donde termina la imagen.")
 
 
 @pytest.mark.parametrize("workers", [1, 2])

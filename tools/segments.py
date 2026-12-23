@@ -272,13 +272,15 @@ def concat_list(parts):
     return "".join(f"file '{part}'\n" for part in quoted)
 
 
-def _join(parts, audio_inputs, audio_args, output):
+def _join(parts, seconds, audio_inputs, audio_args, output):
+    """Copy the segments one after another with the sound, cut where the picture ends. Not with -shortest: when the sound
+    ends first, it drops the last frames of a copied video."""
     with tempfile.TemporaryDirectory(prefix="segments-") as folder:
         listing = Path(folder) / "parts.txt"
         listing.write_text(concat_list(parts), encoding="utf-8")
         result = subprocess.run(
             [ff.ffmpeg(), "-v", "error", "-nostdin", "-y", "-f", "concat", "-safe", "0", "-i", listing, *audio_inputs,
-             "-map", "0:v:0", "-c:v", "copy", *audio_args, "-shortest", "-movflags", "+faststart", output],
+             "-map", "0:v:0", "-c:v", "copy", *audio_args, "-t", f"{seconds:.6f}", "-movflags", "+faststart", output],
             capture_output=True)
     if result.returncode:
         raise EncodingError(f"FFmpeg no pudo unir los tramos. {result.stderr.decode(errors='replace')[-ERROR_TAIL:]}")
@@ -335,7 +337,7 @@ def render(job, paint, source, frame_count, *, audio_inputs, audio_args, output,
         progress(finished)
     if tasks:
         _draw(style, tasks, workers or default_workers(), done)
-    _join(entries, audio_inputs, audio_args, output)
+    _join(entries, frame_count / source.fps, audio_inputs, audio_args, output)
     reports = [pickle.loads(_report_path(entry).read_bytes()) for entry in entries]
     render_cache.prune()
     return reports
