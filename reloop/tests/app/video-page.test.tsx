@@ -238,6 +238,10 @@ describe("lo que muestra", () => {
     mountVideo(reloop);
 
     expect(await screen.findByText("Todavía no hay comentarios.")).toBeTruthy();
+    expect(
+      screen.getByRole("textbox", { name: "Comentario" }),
+      "ERROR: sin comentarios no está el cuadro para escribir. POR QUÉ: es lo único que dice cómo empezar. CÓMO: mostrá Composer debajo de CommentList en reloop/web/src/app/routes/video/video-page.tsx.",
+    ).toBeTruthy();
   });
 
   it("si Reloop no tiene el video lo dice, con lo que respondió", async () => {
