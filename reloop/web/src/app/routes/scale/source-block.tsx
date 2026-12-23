@@ -333,7 +333,7 @@ export function SourceBlock({ source }: { source: SheetSource }) {
                           type="button"
                           className="-mx-[7px] -my-[3px] flex w-full min-w-0 cursor-grab touch-manipulation items-center gap-[7px] rounded-md border-0 bg-transparent px-[7px] py-[3px] text-left text-inherit select-none hover:ring-1 hover:ring-foreground data-added:animate-nudge motion-reduce:data-added:animate-none"
                           data-part-id={part.id}
-                          title="Tocala o arrastrala al armador"
+                          title="Sumar al armador"
                           onClick={(event) => {
                             if (document.body.dataset["justDragged"] !== undefined) return;
                             addPart(part.id, event.currentTarget);

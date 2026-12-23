@@ -243,7 +243,7 @@ export function Builder({
         )}
         {!items.length && dropIndex === null ? (
           <li role="none" className="p-1.5 text-[12.5px] leading-[1.45] text-muted-foreground">
-            Arrastrá líneas de la ficha hasta acá, o tocalas. Después ordenalas arrastrando.
+            Sumá líneas de la ficha.
           </li>
         ) : null}
       </ul>
