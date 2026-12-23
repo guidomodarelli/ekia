@@ -154,7 +154,7 @@ it("shows only what Claude read, next to the capture, and saves what the person 
   await userEvent.clear(likes);
   await userEvent.type(likes, "90");
   await userEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
-  expect(await dialog.findByText("Resultados guardados.")).toBeTruthy();
+  expect(await dialog.findByText("Resultados guardados. El video ya cuenta como publicado.")).toBeTruthy();
   expect(server.requests.find((sent) => sent.method === "PUT")!.json, `ERROR: se guardó otra cosa. ${guide}`).toEqual({
     revision: 0,
     values: { views: 1200, likes: 90 },

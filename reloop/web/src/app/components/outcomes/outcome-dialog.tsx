@@ -109,7 +109,7 @@ export function OutcomeDialog({ vid, close, lite = false }: { vid: string; close
     <>
       {save.isSuccess ? (
         <p role="status" className="text-sm">
-          Resultados guardados.
+          Resultados guardados. El video ya cuenta como publicado.
         </p>
       ) : null}
       {reading.error ? (
