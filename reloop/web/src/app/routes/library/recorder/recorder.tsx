@@ -111,7 +111,7 @@ function SetupDialog({
         }}
       >
         <TextInput
-          placeholder="Título (lo podés cambiar después)"
+          placeholder="Título"
           aria-label="Título"
           autoComplete="off"
           data-lpignore="true"

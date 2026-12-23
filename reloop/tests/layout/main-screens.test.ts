@@ -98,7 +98,7 @@ it("reserva Bricolage Grotesque 800 y el espaciado compacto para los títulos de
     "ERROR: la tipografía de /scale cambió. POR QUÉ: los títulos de página y diálogo deben distinguirse del párrafo. CÓMO: revisá los estilos de título en reloop/web/src/ui/theme.css.";
   expect.soft(await typography(heading), message).toEqual(titleStyle);
   expect
-    .soft(await typography(page.getByText(/^Tocá "\+ Nuevo proyecto"/)), message)
+    .soft(await typography(page.getByText(/^Cargá lo que grabaste/)), message)
     .toEqual({ family: "Bricolage Grotesque", weight: "400", tracking: 0 });
   await page.getByRole("button", { name: "+ Nuevo proyecto", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Nuevo proyecto" });

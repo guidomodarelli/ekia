@@ -27,7 +27,7 @@ const DRAGGABLE = "inline-flex max-w-full min-w-0 cursor-grab items-center gap-0
 /** The button that opens a project: as wide as its name, up to a limit (the name is cut with «…»). */
 const OPEN = "max-w-[230px] min-w-0 sm:max-w-[320px]";
 
-/** The «⋯» menu of a project: open, rename, move, its folder, hide and delete. */
+/** The «⋯» menu of a project: rename, move, its folder, hide and delete. */
 function ProjectMenu({ project }: { project: ProjectSummary }) {
   const scale = useScale();
   const navigate = useNavigate();
@@ -43,7 +43,6 @@ function ProjectMenu({ project }: { project: ProjectSummary }) {
         />
       </MenuTrigger>
       <MenuContent align="start">
-        <MenuItem onSelect={() => scale.goToProject(project.id)}>Abrir</MenuItem>
         <MenuItem onSelect={() => void scale.renameProject(project)}>Cambiar el nombre</MenuItem>
         <MenuSeparator />
         <MenuLabel>Mover a</MenuLabel>

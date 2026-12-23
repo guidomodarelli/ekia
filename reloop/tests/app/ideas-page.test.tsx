@@ -297,7 +297,7 @@ describe("the ideas page", () => {
       fireEvent.keyDown(document, { key: "Control" });
       fireEvent.keyUp(document, { key: "Control" });
       await waitFor(() => expect(microphone.recognitions.length).toBe(1));
-      expect(within(form).getByRole("status").textContent).toBe("Contá tu idea. Cuando termines, tocá el cuadrado.");
+      expect(within(form).getByRole("status").textContent).toBe("Te escucho…");
       act(() => microphone.recognitions[0]!.hear("Un reel con tres errores de luz"));
       fireEvent.keyDown(document, { key: "Control" });
       fireEvent.keyUp(document, { key: "Control" });
