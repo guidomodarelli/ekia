@@ -1,0 +1,75 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "simplificar/guiones-en-lite",
+    "commit": "4fcd08c85bb74768468c54165e11849234599052",
+    "fingerprint": "sha256:7b803958690d85b6251b86764f809a28845096ab4a0c4576761232c763efae9d",
+    "uncommittedFiles": [],
+    "fileCount": 158,
+    "inputCount": 169
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bunx vitest run --maxWorkers 3 tests/app/scale-page.test.tsx",
+      "durationMs": 11569,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "1a62bcd8ef1ff3871e67a9f121f1469e56b3024f36e7f74b8ef29dff2fc9da5b",
+      "recordedAt": "2026-12-23T04:09:47.630Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-23T04:09:47.689Z",
+      "source": "attested",
+      "summary": "Los videos van primero y se piden desde su fila; vacío con acción, sin hacer, en espera, renderizando, error y listo."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-23T04:09:47.747Z",
+      "source": "attested",
+      "summary": "Recorrido a 1440x900 y 390x844 con datos de prueba, midiendo clics y scroll.",
+      "tool": "Playwright (Chromium headless)"
+    }
+  ],
+  "limitations": [
+    "WebKit sin probar (el de Playwright no arranca en esta máquina) y sin recorrido con lector de pantalla; red caída y errores del servidor vistos solo en tests"
+  ],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-23T04:09:47.853Z",
+  "result": "partial",
+  "runId": "20261223T040935Z-0190e4",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "whole unit scale.board: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Los videos van primero y se piden desde su fila; vacío con acción, sin hacer, en espera, renderizando, error y listo.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-23T04:09:35.980Z",
+  "unitId": "scale.board"
+}

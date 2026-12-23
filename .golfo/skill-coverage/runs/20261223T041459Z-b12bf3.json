@@ -1,0 +1,226 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "simplificar/guiones-en-lite",
+    "commit": "4fcd08c85bb74768468c54165e11849234599052",
+    "fingerprint": "sha256:878571c3d282b713606c40a05e7eedeed75b90663be70dbf92b048ddb335e607",
+    "uncommittedFiles": [],
+    "fileCount": 135,
+    "inputCount": 146
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bunx vitest run --maxWorkers 3 tests/app/outcome-capture.test.tsx",
+      "durationMs": 6929,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "6cf1b1eca7044f82a80f49a62d5bce544ec5d53bb2e39467e341bf99a79cc5ad",
+      "recordedAt": "2026-12-23T04:15:06.696Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-23T04:15:06.752Z",
+      "source": "attested",
+      "summary": "Abre con el formulario y al guardar dice que el video ya cuenta como publicado."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-23T04:15:06.810Z",
+      "source": "attested",
+      "summary": "Recorrido a 1440x900 y 390x844 con datos de prueba, midiendo clics y scroll.",
+      "tool": "Playwright (Chromium headless)"
+    }
+  ],
+  "limitations": [
+    "WebKit sin probar (el de Playwright no arranca en esta máquina) y sin recorrido con lector de pantalla"
+  ],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-23T04:15:06.910Z",
+  "result": "verified",
+  "runId": "20261223T041459Z-b12bf3",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
+      "25 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "added",
+        "key": "pkg:sonner",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/components/claude-attentive-dock.tsx#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-view.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/components/turn-on-attentive.tsx#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/lib/video-versions.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/production/data.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/production/draft.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/production/job-panel.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/production/project-model.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/attentive-dock/install.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/attentive-dock/model.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/attentive-dock/store.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/attentive-dock/styles.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/attentive-dock/view.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/attentive-status.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/comparison.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/production/constants/jobs.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/production/asset-readers.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/production/catalog.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/production/jobs.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/stories.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/ui/dialog.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/sonner.tsx#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/toaster.tsx#*",
+        "reason": "new visible or interactive code"
+      }
+    ],
+    "suggestedScope": [
+      "package sonner — components and hooks used from this package: states, feedback and accessibility after the upgrade",
+      "reloop/web/src/app/components/claude-attentive-dock.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/components/outcomes/outcome-dialog.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/components/outcomes/outcome-view.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/components/turn-on-attentive.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/lib/video-versions.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/production/data.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/production/draft.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/production/job-panel.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/production/project-model.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/attentive-dock/install.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/attentive-dock/model.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/attentive-dock/store.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/attentive-dock/styles.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/attentive-dock/view.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/attentive-status.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/comparison.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/production/constants/jobs.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/production/asset-readers.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/production/catalog.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/production/jobs.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/stories.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/ui/dialog.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/ui/reui/sonner.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/ui/toaster.tsx (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Abre con el formulario y al guardar dice que el video ya cuenta como publicado.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-23T04:14:59.687Z",
+  "unitId": "video.outcomes"
+}

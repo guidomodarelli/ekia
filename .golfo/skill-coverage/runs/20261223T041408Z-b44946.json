@@ -1,0 +1,75 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "simplificar/guiones-en-lite",
+    "commit": "4fcd08c85bb74768468c54165e11849234599052",
+    "fingerprint": "sha256:264f48373a558ad2cc05eedbbd6c128daa9ad05e45554cd38a18306443872c44",
+    "uncommittedFiles": [],
+    "fileCount": 190,
+    "inputCount": 201
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bunx vitest run --maxWorkers 3 tests/app/stories-page.test.tsx",
+      "durationMs": 21387,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "cc6e2c47f01d3eebd9664d3995800c1ce7952f82c96e2a10fa96253eda496842",
+      "recordedAt": "2026-12-23T04:14:29.527Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-23T04:14:29.583Z",
+      "source": "attested",
+      "summary": "Historia nueva en blanco para escribir de corrido, «Guardado» visible, tope de texto junto al campo y conflicto entre dispositivos con salida."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-23T04:14:29.640Z",
+      "source": "attested",
+      "summary": "Recorrido a 1440x900 y 390x844 con datos de prueba, midiendo clics y scroll.",
+      "tool": "Playwright (Chromium headless)"
+    }
+  ],
+  "limitations": [
+    "WebKit sin probar (el de Playwright no arranca en esta máquina) y sin recorrido con lector de pantalla; red caída y errores del servidor vistos solo en tests"
+  ],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-23T04:14:29.744Z",
+  "result": "partial",
+  "runId": "20261223T041408Z-b44946",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "whole unit stories.editor: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Historia nueva en blanco para escribir de corrido, «Guardado» visible, tope de texto junto al campo y conflicto entre dispositivos con salida.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-23T04:14:08.057Z",
+  "unitId": "stories.editor"
+}

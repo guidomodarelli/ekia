@@ -1,0 +1,90 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "simplificar/guiones-en-lite",
+    "commit": "4fcd08c85bb74768468c54165e11849234599052",
+    "fingerprint": "sha256:06efd331ad241ad837872c915856182c37c9dd8ef9c9a21944893c16eb5f050a",
+    "uncommittedFiles": [],
+    "fileCount": 6,
+    "inputCount": 6
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bunx vitest run --maxWorkers 3 tests/attentive-dock.test.ts",
+      "durationMs": 1263,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "93e24ec6ef863226c8b6e41044ac2ddb2b36786603312e3cb03621db7a6f656d",
+      "recordedAt": "2026-12-23T04:09:35.682Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-23T04:09:35.745Z",
+      "source": "attested",
+      "summary": "Una barra pegajosa ya no suma lugar al final, así la página no salta; una fija sí."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-23T04:09:35.806Z",
+      "source": "attested",
+      "summary": "Pieza del Estudio a 390x844: el campo queda quieto al llegar abajo.",
+      "tool": "Playwright (Chromium headless)"
+    }
+  ],
+  "limitations": [
+    "WebKit sin probar (el de Playwright no arranca en esta máquina) y sin recorrido con lector de pantalla"
+  ],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-23T04:09:35.896Z",
+  "result": "verified",
+  "runId": "20261223T040934Z-e315ba",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "skill definition changed (1.7.0 → 1.7.1): SKILL.md",
+      "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
+      "2 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/attentive-dock/install.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/attentive-status.ts#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "re-check the unit against the rules changed in ui-ux-flow-patterns/SKILL.md",
+      "reloop/web/src/attentive-dock/install.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/attentive-status.ts (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Una barra pegajosa ya no suma lugar al final, así la página no salta; una fija sí.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-23T04:09:34.337Z",
+  "unitId": "claude-attentive.dock"
+}

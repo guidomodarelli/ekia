@@ -1,10 +1,10 @@
 /**
- * Guiones: the scripts Claude writes on the computer (`/api/preproduction`), to read while recording. Filters «Por grabar»,
+ * Guiones: the scripts Claude writes (`/api/preproduction`), to read while recording. Filters «Por grabar»,
  * «Grabados» and «Todos»; a script written in the last two days and not opened yet gets «NUEVO». While the list is on
  * screen it asks again every 15 s, so the script Claude just wrote shows up by itself.
  */
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Check, ChevronRight, FileText } from "lucide-react";
 import { useState } from "react";
 import { cn } from "cn";
@@ -29,8 +29,6 @@ import { NewBadge } from "./video-panel.tsx";
 
 /** A script newer than this is «NUEVO» until it is opened. */
 const NEW_SCRIPT_SECONDS = 2 * 86400;
-/** With this many scripts or fewer, the list reminds how to ask Claude for one. */
-const FEW_SCRIPTS = 3;
 
 /**
  * The person's speaking rate, in words per second.
@@ -101,15 +99,6 @@ function savedFilter(): ScriptFilter {
 const SCRIPT_ICON = "flex size-11 flex-none items-center justify-center rounded-lg [&_svg]:size-[22px]";
 const SCRIPT_ICON_TONE = { toRecord: "bg-warning/10 text-warning", recorded: "bg-success/10 text-success" } as const;
 
-function HowToAsk() {
-  return (
-    <>
-      Los escribe Claude en la compu. Pedile, por ejemplo:{" "}
-      <b className="font-semibold text-foreground">escribí un guion sobre cómo edito un reel en 10 minutos</b>.
-    </>
-  );
-}
-
 /**
  * The scripts panel.
  *
@@ -151,7 +140,11 @@ export function ScriptPanel() {
   if (!all.length)
     return (
       <EmptyState title="Todavía no tenés guiones" icon={<FileText aria-hidden="true" />}>
-        <HowToAsk /> Aparecen acá solos, para leerlos mientras grabás.
+        Pedile uno a Claude desde{" "}
+        <Link to="/lite/crear" className="font-semibold text-primary">
+          Crear
+        </Link>
+        .
       </EmptyState>
     );
 
@@ -200,11 +193,6 @@ export function ScriptPanel() {
           }
         />
       )}
-      {all.length <= FEW_SCRIPTS ? (
-        <p className="mx-4 mt-4 text-[13.5px] leading-[1.45] text-muted-foreground">
-          <HowToAsk />
-        </p>
-      ) : null}
     </>
   );
 }
