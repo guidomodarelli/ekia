@@ -1,7 +1,7 @@
 /**
  * Creating a Contenido a escala project and loading its raw videos, in one dialog: from the library («Nuevo proyecto»,
  * «Llevar a Contenido a escala» of a folder), from Guiones («Editar a escala», with the script) or from Contenido a
- * escala (the «+» of each group; «Cargar el crudo» of a project that waits for it). Opened with
+ * escala («+ Nuevo proyecto»; «Cargar el crudo» of a project that waits for it). Opened with
  * `useProjectDialogs().openProject` (components/project-dialogs.tsx).
  *
  * The project is created (`POST /api/scale`), each raw video goes up to its «Crudos» folder with the recorder's upload
