@@ -2,6 +2,7 @@
 sherpa-onnx==1.13.8      # transcripción con Parakeet, en tu compu
 numpy==2.4.6             # cálculos de audio
 pillow==12.3.0           # dibuja ganchos, subtítulos, miniaturas y el feedback
+opencv-python-headless==5.1.0.95   # color, cámara y desenfoques de cada cuadro del render
 imageio-ffmpeg==0.6.0    # trae ffmpeg
 static-ffmpeg==3.0       # trae ffprobe
 certifi==2026.11.20      # certificados para descargas seguras

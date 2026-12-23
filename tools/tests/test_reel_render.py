@@ -9,7 +9,9 @@ import pytest
 from PIL import Image
 
 import ff
+import raster
 import reel
+import segments
 
 
 def test_story_hook_preserves_layout():
@@ -178,11 +180,10 @@ def test_hlg_preserves_near_white_detail(tmp_path):
         "setparams=color_primaries=bt2020:color_trc=arib-std-b67:colorspace=bt2020nc",
         "-c:v", "libx264", str(source),
     ], check=True)
-    frame = subprocess.check_output([
-        ff.ffmpeg(), "-v", "error", "-i", str(source), "-vf", reel._decode_filter(str(source), (160, 90)),
-        "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "-",
-    ])
-    assert frame[120 * 3] - frame[40 * 3] >= 15, (
+    size = 160, 90
+    planar = next(segments.read_frames(segments.Source(str(source), reel._sdr_filter(str(source)), size, 25), 0, 1))
+    row = raster.to_rgba(planar, size, raster.color_table())[0].astype(int)
+    assert row[120, 0] - row[40, 0] >= 15, (
         "ERROR: se empastaron las luces HLG. POR QUÉ: se pierde detalle en las caras. "
         "CÓMO: revisá la conversión HDR en tools/reel.py."
     )

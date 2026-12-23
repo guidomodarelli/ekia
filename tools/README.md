@@ -32,6 +32,7 @@ En la carpeta de trabajo registrada, `reloop.py upload` ejecuta `verification/ve
 | [Guardar una preferencia para futuras ediciones](director/profiles.md#aprender-sin-mezclar-preferencias) a pedido de la persona | `$PY $H/auto_edit.py learn --profile ana --style ekia --feedback "Menos zoom"`. Para comparar dos variantes, usá `--metrics "comparacion.json"` en lugar de `--feedback`. |
 | Transcribir (Parakeet, tiempos por palabra, sin internet) | `$PY $H/transcribe.py "<video>" --output "<carpeta>"` → `.txt` y `.words.json` |
 | [Renderizar un corte con una configuración](editorial/README.md) con texto, cámara, gráficos, audio y planos de apoyo | `$PY $H/reel.py config.json`. Usá la transcripción del corte u omití `words` para transcribir. Revisá el MP4 y su `.editorial.json`. Conservá el `.words.json` para Reloop. |
+| [Medir cuánto tarda un render](render_goal.md) | `$PY $H/render_benchmark.py`. Usa una toma inventada y una caché propia: no toca ningún proyecto. |
 | [Reel 3D hecho con código](motion/README.md): personaje, objetos y texto en React Three Fiber, con voz y efectos | `$PY $H/reel_3d.py new "<carpeta>"` · `stills "<carpeta>" --at 1,2.5` para revisar · `render "<carpeta>" --output reel.mp4` |
 | Abrir Reloop en el navegador (lo compila antes: si falla, no lo prende y muestra el error) | `$PY $H/reloop.py open` (`start` lo prende sin abrir el navegador) |
 | Compilar Reloop después de editar `reloop/web` sin apagarlo (solo lo que cambió, el servidor al final) | `$PY $H/reloop.py build` |

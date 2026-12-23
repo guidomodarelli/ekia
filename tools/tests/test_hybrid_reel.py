@@ -36,3 +36,17 @@ def test_overlay_backend_keeps_caption_and_graphic_in_safe_boxes(mode, expected,
         assert crop.getbbox() is not None, (
             f"ERROR: la capa {box['layer']} está vacía. POR QUÉ: se perdió contenido en el render. "
             "CÓMO: revisá la línea de tiempo en tools/editorial/web_layers.py.")
+
+
+def test_a_word_grows_from_its_first_frame(monkeypatch):
+    if os.getenv("EKIA_HYPERFRAMES") != "on":
+        pytest.skip("Activá EKIA_HYPERFRAMES=on para verificar Chromium.")
+    report = {"duration": .8, "fps": FPS, "width": 1080, "height": 1920, "boxes": [], "events": [
+        {"layer": "text", "kind": "caption", "word_index": 0, "start": 0, "end": .8, "strength": .8}]}
+    source = (Image.new("RGB", (1080, 1920)) for _ in range(20))
+    words = [{"word": "problema", "start": 0, "end": .8}]
+    widths = [(box := frame.getbbox())[2] - box[0] for frame in compose(source, report, words, DEFAULTS)]
+    assert widths[0] < 0.9 * widths[10] and widths[0] <= widths[1] <= widths[2], (
+        f"ERROR: los anchos de la palabra al entrar son {widths[:4]} y en reposo {widths[10]}. "
+        "POR QUÉ: aparece entera, se achica y vuelve a crecer: se ve un parpadeo en cada palabra. "
+        "CÓMO: revisá el estado inicial de la entrada en poses, en tools/editorial/web_layers.py.")

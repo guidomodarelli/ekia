@@ -1,10 +1,12 @@
 """Comprueba el contenido multimedia después de la codificación."""
 from fractions import Fraction
+import hashlib
 import json
 import re
 import subprocess
 
 import ff
+import render_cache
 from .audio import EBU_GATE_LUFS, TARGET_LUFS
 
 MAX_DRIFT_FRAMES = 2
@@ -61,6 +63,23 @@ def _measure_audio(log, report, add):
             "revisá la ganancia de la voz y el limitador y volvé a medir el MP4 con ebur128", "warning")
 
 
+def _decode_log(output):
+    """What FFmpeg says after decoding both tracks to the end. The same bytes give the same answer: it is kept."""
+    # The deblocking filter softens what the reduced preview already averages.
+    arguments = ["-map", "0:v:0", "-map", "0:a:0",
+                 "-vf", f"scale={PREVIEW_WIDTH}:-2:flags=fast_bilinear,freezedetect=n={FREEZE_THRESHOLD_DB}dB:d={FREEZE_SECONDS}",
+                 "-af", "ebur128=peak=true:framelog=verbose", "-f", "null", "-"]
+    with open(output, "rb") as video:
+        content = hashlib.file_digest(video, "sha256").hexdigest()
+    entry = render_cache.path("review", render_cache.key(content, render_cache.identity(ff.ffmpeg()), *arguments), ".txt")
+    log = render_cache.read(entry)
+    if log is None:
+        log = subprocess.run([ff.ffmpeg(), "-nostdin", "-nostats", "-v", "info", "-xerror", "-skip_loop_filter", "all",
+                              "-i", output, *arguments], check=True, stderr=subprocess.PIPE).stderr
+        render_cache.publish(entry, lambda temporary: temporary.write_bytes(log))
+    return log.decode(errors="replace")
+
+
 def inspect_export(output, report, add):
     """Compara las pistas del MP4 con el plan y decodifica ambas hasta el final."""
     report["export"] = {}
@@ -83,13 +102,7 @@ def inspect_export(output, report, add):
                abs(float(track["start_time"])) > tolerance for track in (video, audio)):
             add("duration", "Desfase o duración incorrecta", "puede perderse el final o desplazarse el audio",
                 "compará los tiempos de ambas pistas con ffprobe -show_streams")
-        decoded = subprocess.run([
-            ff.ffmpeg(), "-nostdin", "-nostats", "-v", "info", "-xerror", "-i", output,
-            "-map", "0:v:0", "-map", "0:a:0",
-            "-vf", f"scale={PREVIEW_WIDTH}:-2,freezedetect=n={FREEZE_THRESHOLD_DB}dB:d={FREEZE_SECONDS}",
-            "-af", "ebur128=peak=true:framelog=verbose", "-f", "null", "-",
-        ], check=True, stderr=subprocess.PIPE)
-        log = decoded.stderr.decode(errors="replace")
+        log = _decode_log(output)
         for start in re.findall(r"lavfi[.]freezedetect[.]freeze_start: ([0-9.]+)", log):
             add("freeze", f"Plano casi inmóvil desde {start} s", "puede haber un salto de continuidad",
                 "confirmá si el cuadro detenido es intencional", "warning")

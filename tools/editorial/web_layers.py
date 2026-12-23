@@ -2,9 +2,10 @@
 from base64 import b64encode
 from html import escape
 from io import BytesIO
-import json
-from math import ceil
+from math import ceil, floor
 from pathlib import Path
+
+from PIL import Image
 
 import ff
 import hyperframes
@@ -34,32 +35,46 @@ def _image(sprite):
     return '<img src="data:image/png;base64,' + b64encode(encoded.getvalue()).decode() + '">'
 
 
-def render(folder, report, words, cfg, layers, enter, leave):
-    markup, cues = [], []
-    for event, sprite, box in layers:
-        x, y, width, height = (box[key] for key in ("x", "y", "width", "height"))
+def poses(report, words, cfg, layers, enter, leave):
+    """What each layer looks like in every frame it is visible: one {frame: RGBA image of its box} per layer.
+
+    Between the entrance and the exit nothing moves, so all those frames share one image."""
+    fps, cells, targets = report["fps"], [], []
+    for number, (event, sprite, box) in enumerate(layers):
         caption = event["layer"] == "text"
         content = (_caption(words[event["word_index"]]["word"], cfg, sprite)
                    if caption and not cfg["sub_boxed"] else _image(sprite))
-        markup.append(f'<div class="ekia" style="left:{x}px;top:{y}px;width:{width}px;height:{height}px">'
-                      f'{content}</div>')
         duration = event["end"] - event["start"]
-        cues.append({"start": event["start"], "end": event["end"], "caption": caption,
-                     "enter": min(enter, duration / 3), "leave": min(leave, duration / 3),
-                     "scale": 1 - (.65 if event["layer"] == "graphic" else .22) * event["strength"]})
+        cue = {"duration": duration, "caption": caption,
+               "enter": min(enter, duration / 3), "leave": min(leave, duration / 3),
+               "scale": 1 - (.65 if event["layer"] == "graphic" else .22) * event["strength"]}
+        cue = {name: round(value, 6) if isinstance(value, float) else value for name, value in cue.items()}
+        for index in range(floor(event["start"] * fps), ceil(report["duration"] * fps)):
+            if index / fps >= event["end"]:
+                break
+            if index / fps >= event["start"]:
+                time = round(index / fps - event["start"], 6)
+                resting = cue["enter"] <= time <= cue["duration"] - cue["leave"]
+                cells.append(hyperframes.Cell(box["width"], box["height"], f'<div class="ekia">{content}</div>',
+                                              {**cue, "time": cue["enter"] if resting else time}))
+                targets.append((number, index))
+    if not cells:
+        return []
     font = b64encode(Path(ff.font("Poppins-Medium")).read_bytes()).decode()
     css = ("@font-face{font-family:EkiaMedium;src:url(data:font/ttf;base64," + font + ")}"
-           ".ekia{position:absolute;visibility:hidden;overflow:hidden}.ekia>*{display:block}")
-    script = "const cues=" + json.dumps(cues, allow_nan=False) + ";" + """
-    root.querySelectorAll('.ekia').forEach((layer, index) => {
-        const cue = cues[index];
-        const edge = {scale: cue.scale, opacity: cue.caption ? 1 : 0};
-        timeline.set(layer, {...edge, visibility:'visible'}, cue.start)
-          .to(layer, {opacity:1, scale:1, duration:cue.enter, ease:'power2.out'}, cue.start)
-          .to(layer, {...edge, duration:cue.leave, ease:'power2.in'}, cue.end-cue.leave)
-          .set(layer, {visibility:'hidden'}, cue.end);
-    });
+           ".ekia{position:absolute;inset:0;overflow:hidden}.ekia>*{display:block}")
+    pose = """
+        const layer = node.querySelector('.ekia');
+        const edge = {scale: state.scale, opacity: state.caption ? 1 : 0};
+        gsap.set(layer, edge);  // a paused timeline does not draw its own first instant
+        gsap.timeline({paused: true})
+          .to(layer, {opacity: 1, scale: 1, duration: state.enter, ease: 'power2.out'}, 0)
+          .to(layer, {...edge, duration: state.leave, ease: 'power2.in'}, state.duration - state.leave)
+          .time(state.time);
     """
-    return hyperframes.render_frames(folder, width=report["width"], height=report["height"], fps=report["fps"],
-                                     frames=ceil(report["duration"] * report["fps"]),
-                                     markup="".join(markup), css=css, script=script)
+    images, frames = {}, [{} for _ in range(number + 1)]
+    for (layer, index), png in zip(targets, hyperframes.render_cells(cells, css=css, pose=pose), strict=True):
+        if png not in images:
+            images[png] = Image.open(BytesIO(png)).convert("RGBA")
+        frames[layer][index] = images[png]
+    return frames

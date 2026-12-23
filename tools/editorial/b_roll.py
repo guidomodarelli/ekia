@@ -1,13 +1,16 @@
 """Planos de apoyo en los tiempos del corte. La mezcla siempre conserva la toma principal."""
+from dataclasses import dataclass
 from itertools import repeat
 import json
 from math import ceil, floor, isfinite
 from pathlib import Path
 import subprocess
 
+import numpy as np
 from PIL import Image, ImageOps
 
 import ff
+from segments import read_raw
 from .geometry import frame_range, safe_bounds
 from .visual import GRAPHIC_SIZE, MAX_ZOOM, graphic_center_y, visual_events
 
@@ -82,42 +85,77 @@ def _viewport(size, events, cfg):
     return x, y, (right - x, bottom - y)
 
 
-def _illustrations(path, count, size, decode):
-    if path.suffix.lower() in STILL_IMAGES:
-        with Image.open(path) as source:
-            image = ImageOps.exif_transpose(source).convert("RGBA")
-            image = ImageOps.contain(image, size, Image.Resampling.LANCZOS)
-            yield from repeat(image, count)
-    else:
-        yield from decode(str(path), size, count)
+@dataclass(frozen=True)
+class Placement:
+    """A placed insert: which frames it covers and which box of the frame it goes in."""
+    path: str
+    first: int
+    stop: int
+    x: int
+    y: int
+    viewport: tuple
+    filters: str   # how a clip is decoded; empty for a still picture
 
 
-def replace_planes(frames, cfg, report, words, decode):
-    """Sustituir únicamente la imagen, consumiendo la toma original en paralelo para mantener sincronía."""
+def placements(cfg, report, words, clip_filters):
+    """clip_filters(path, box) gives the FFmpeg filters that fit a clip into its box."""
     size = (report["width"], report["height"])
-    fps = report["fps"]
     events = visual_events(report, words, cfg)
-    position = 0
-    duration = report["duration"]
-    for index, entry in enumerate(cfg.get("b_roll", [])):
+    placed = []
+    for entry in cfg.get("b_roll", []):
         start, end = entry["start"], entry["end"]
-        first, stop = frame_range(start, end, duration, fps)
+        first, stop = frame_range(start, end, report["duration"], report["fps"])
         segment = [event for event in events if event["start"] < end and start < event["end"]]
         x, y, viewport = _viewport(size, segment, cfg)
-        while position < first:
-            original = next(frames, None)
-            if original is None:
-                raise ValueError(f"El video terminó antes de b_roll[{index}]. Revisá los tiempos.")
-            position += 1
-            yield original
-        for image in _illustrations(Path(entry["path"]), stop - first, viewport, decode):
-            if next(frames, None) is None:
-                raise ValueError(f"La toma terminó durante b_roll[{index}]. Acortá el intervalo.")
-            frame = Image.new("RGB", size, MATTE)
-            offset = x + (viewport[0] - image.width) // 2, y + (viewport[1] - image.height) // 2
-            frame.paste(image, offset, image if image.mode == "RGBA" else None)
-            position += 1
-            yield frame
-        if position != stop:
-            raise ValueError(f"Faltan cuadros de b_roll[{index}]. Revisá el clip o acortá end.")
-    yield from frames
+        still = Path(entry["path"]).suffix.lower() in STILL_IMAGES
+        placed.append(Placement(str(entry["path"]), first, stop, x, y, viewport,
+                                "" if still else clip_filters(entry["path"], viewport)))
+    return placed
+
+
+class Planes:
+    """Replaces the picture of the take in the frames of each insert. Reads each clip in order from wherever it is asked."""
+
+    def __init__(self, placed, fps):
+        self.placed, self.fps = placed, fps
+        self._reading = self._pictures = None
+        self._next = None
+
+    def cover(self, index, pixels):
+        """The frame (RGBA) with its insert, or the same one if there is none."""
+        placement = next((item for item in self.placed if item.first <= index < item.stop), None)
+        if placement is None:
+            return pixels
+        if self._reading is not placement or self._next != index:
+            self.close()
+            self._reading, self._pictures = placement, self._open(placement, index)
+        self._next = index + 1
+        picture = next(self._pictures)
+        height, width = picture.shape[:2]
+        left = placement.x + (placement.viewport[0] - width) // 2
+        top = placement.y + (placement.viewport[1] - height) // 2
+        frame = np.empty_like(pixels)
+        frame[:] = (*MATTE, 255)
+        target = frame[top:top + height, left:left + width]
+        if picture[..., 3].min() == 255:
+            target[:] = picture
+        else:
+            base = Image.new("RGBA", (width, height), (*MATTE, 255))
+            base.alpha_composite(Image.fromarray(picture))
+            target[:] = np.asarray(base)
+        return frame
+
+    def _open(self, placement, index):
+        if not placement.filters:
+            with Image.open(placement.path) as source:
+                image = ImageOps.exif_transpose(source).convert("RGBA")
+            return repeat(np.asarray(ImageOps.contain(image, placement.viewport, Image.Resampling.LANCZOS)))
+        width, height = placement.viewport
+        frames = read_raw(placement.path, f"{placement.filters},format=rgba", width * height * 4, self.fps,
+                          index - placement.first, placement.stop - placement.first)
+        return (frame.reshape(height, width, 4) for frame in frames)
+
+    def close(self):
+        if self._pictures is not None and hasattr(self._pictures, "close"):
+            self._pictures.close()
+        self._pictures = None

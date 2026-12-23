@@ -1,5 +1,6 @@
 """Measure local H.264 encoders against the actual shot and publish one complete export."""
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+import json
 import logging
 import os
 from pathlib import Path
@@ -9,9 +10,12 @@ import subprocess
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
+import render_cache
+
 LOGGER = logging.getLogger(__name__)
 MODE = "EKIA_VIDEO_ENCODER"
-MIN_SECONDS = 8
+# Comparing costs about 1.5 s with 4 threads, and a card saves some 90 ms per second of video over the fast CPU preset.
+MIN_SECONDS = 20
 SAMPLE_FRAMES = 40
 PROBE_TIMEOUT = 15
 MAX_SIZE_RATIO = 1.15
@@ -33,8 +37,10 @@ class Device:
     def arguments(self, bitrate, crf, video_filter):
         """Return input device flags separately from output filter and codec options."""
         if self == CPU:
-            return [], ["-vf", video_filter, "-c:v", self.codec, "-crf", str(crf),
-                        "-preset", "medium", "-pix_fmt", "yuv420p"]
+            # Measured with camera footage and a finished reel: superfast with mbtree, one CRF below, stays within .002 of
+            # SSIM of veryfast and within 10 % of its size, with 45 % less work.
+            return [], ["-vf", video_filter, "-c:v", self.codec, "-crf", str(max(0, crf - 1)), "-preset", "superfast",
+                        "-x264-params", "mbtree=1:rc-lookahead=10", "-pix_fmt", "yuv420p"]
         device = []
         options = ["-c:v", self.codec, "-b:v", str(bitrate)]
         if self.codec == "h264_vaapi":
@@ -123,6 +129,27 @@ def _select(ffmpeg, source, size, fps, frame_count, crf, video_filter, decode_fi
         devices = [device for device in devices if device.codec != "h264_nvenc"]
     if not devices:
         return CPU, 0
+    # A driver usually changes with the system: its version is part of the question.
+    question = render_cache.key(render_cache.identity(__file__), render_cache.identity(ffmpeg), render_cache.identity(source),
+                                platform.platform(), devices, size, fps, frame_count, crf, video_filter, decode_filter)
+    return _remembered(question, lambda: _compare(ffmpeg, source, size, fps, frame_count, crf, video_filter, decode_filter,
+                                                  devices, started))
+
+
+def _remembered(question, measure):
+    """The answer of the first render serves the next ones. Besides the time, it keeps their segments: with another encoder,
+    or another bitrate, none could be reused."""
+    entry = render_cache.path("encoder", question, ".json")
+    saved = render_cache.read(entry)
+    if saved is None:
+        device, bitrate = measure()
+        saved = json.dumps({"device": asdict(device), "bitrate": bitrate}).encode()
+        render_cache.publish(entry, lambda temporary: temporary.write_bytes(saved))
+    answer = json.loads(saved)
+    return Device(**answer["device"]), answer["bitrate"]
+
+
+def _compare(ffmpeg, source, size, fps, frame_count, crf, video_filter, decode_filter, devices, started):
     width, height = size
     with TemporaryDirectory(prefix="encoder-") as directory:
         folder = Path(directory)

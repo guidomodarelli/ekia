@@ -135,12 +135,13 @@ def test_no_input_can_be_overwritten(materials, tmp_path, resource):
 
 
 def test_frame_boundary_is_not_delayed_by_float_roundoff(materials):
-    from editorial.b_roll import replace_planes
+    from editorial.b_roll import Planes, placements
 
     cfg = {**reel.DEFAULTS, "b_roll": [{"path": materials["b_roll"][0]["path"], "start": 0.28, "end": 0.56}]}
     report = {"fps": 25, "duration": 1, "events": [], "width": 1080, "height": 1920}
-    frames = (Image.new("RGB", (1080, 1920), "blue") for _ in range(15))
-    colors = [image.getpixel((500, 800)) for image in replace_planes(frames, cfg, report, [], reel._decode)]
+    planes = Planes(placements(cfg, report, [], reel._clip_filters), 25)
+    blue = np.full((1920, 1080, 4), (0, 0, 255, 255), np.uint8)
+    colors = [tuple(int(value) for value in planes.cover(index, blue)[800, 500, :3]) for index in range(15)]
     assert colors == [(0, 0, 255)] * 7 + [(255, 0, 0)] * 7 + [(0, 0, 255)], (
         "ERROR: el apoyo corre un cuadro. POR QUÉ: la voz y el gesto pierden sincronía. "
         "CÓMO: revisá el cálculo de cuadros en tools/editorial/b_roll.py para 0,28 s."
