@@ -2,7 +2,7 @@
  * One distraction-free reader shared by Guiones and Lite. Recording takes place on the person's camera.
  * @module recording-page
  */
-import { useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { useLayoutEffect } from "react";
 import { ArrowLeft, Check, ChevronRight, RefreshCw, RotateCcw } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
@@ -28,6 +28,8 @@ import { useRecording } from "./use-recording.ts";
  */
 export default function RecordingPage({ id, lite }: { id: string; lite: boolean }) {
   const navigate = useNavigate();
+  const router = useRouter();
+  const cameFromScript = useLocation({ select: ({ state }) => state.recordingFrom === id });
   useLayoutEffect(() => {
     document.body.classList.add(WINDOW_FILL_BODY_CLASS);
     return () => document.body.classList.remove(WINDOW_FILL_BODY_CLASS);
@@ -54,10 +56,18 @@ export default function RecordingPage({ id, lite }: { id: string; lite: boolean 
     </Notice>
   ) : null;
 
+  /** The script takes the recording's place in the history: going back from it never opens the recording again. */
   function back(): void {
-    if (lite && missing) void navigate({ to: "/lite/guiones" });
-    else if (lite) void navigate({ to: "/lite/g/$id", params: { id } });
-    else void navigate({ to: "/preproduction", hash: missing ? ALL_SCRIPTS_HASH : scriptHash(id), search: {} });
+    if (cameFromScript) router.history.back();
+    else if (lite && missing) void navigate({ to: "/lite/guiones", replace: true });
+    else if (lite) void navigate({ to: "/lite/g/$id", params: { id }, replace: true });
+    else
+      void navigate({
+        to: "/preproduction",
+        hash: missing ? ALL_SCRIPTS_HASH : scriptHash(id),
+        search: {},
+        replace: true,
+      });
   }
 
   return (

@@ -57,12 +57,16 @@ function ChoiceRow({
   );
 }
 
+/** Brings what was just saved and its next step into view: on a short screen they start below the edge. */
+const showNextStep = (step: HTMLElement | null) => step?.scrollIntoView?.({ block: "nearest" });
+
 /** Submit a complete choice in one conditional write. The latest saved revision opens in Crear. */
 export function DecisionEditor({ pair, range, valid, lite, decision }: EditorProps) {
   const baseId = pair.base.id;
   const alternativeId = pair.alternative.id;
   const { choices, reason, pending, error } = decision.draft;
   const [submitted, setSubmitted] = useState(false);
+  const [openedRevision] = useState(pair.revision);
   const reasonField = useRef<HTMLTextAreaElement>(null);
   const options = useRef<HTMLFieldSetElement>(null);
   const hasChoice = Object.keys(choices).length > 0;
@@ -160,7 +164,10 @@ export function DecisionEditor({ pair, range, valid, lite, decision }: EditorPro
         </>
       ) : null}
       {pair.revision && !hasChoice && !reason ? (
-        <>
+        <div ref={pair.revision === openedRevision ? undefined : showNextStep} className="grid gap-3">
+          <p role="status" className="m-0 text-muted-foreground [overflow-wrap:anywhere]">
+            {saved ? `Guardaste: ${describeChoices(saved.choices).join(" · ")}. ${saved.reason}` : null}
+          </p>
           {hasLocalWorkspace() ? (
             <Button asChild className="min-h-11">
               <a
@@ -170,10 +177,7 @@ export function DecisionEditor({ pair, range, valid, lite, decision }: EditorPro
               </a>
             </Button>
           ) : null}
-          <p role="status" className="m-0 text-muted-foreground [overflow-wrap:anywhere]">
-            {saved ? `Guardaste: ${describeChoices(saved.choices).join(" · ")}. ${saved.reason}` : null}
-          </p>
-        </>
+        </div>
       ) : (
         <Button type="submit" className="min-h-11" disabled={decision.locked || !valid}>
           <Save aria-hidden="true" />

@@ -4,6 +4,13 @@
  */
 import { scriptHash } from "../preproduction/script-view.ts";
 
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    /** The script whose page opened this recording: it is one step back in the history. */
+    recordingFrom?: string;
+  }
+}
+
 /**
  * Links directly to the last confirmed block of a script.
  * @param id - A saved script ID.

@@ -13,6 +13,7 @@ HEARTBEAT_SECONDS = 20
 REQUEST_TIMEOUT = 12
 BAD_REPLY = "No pude confirmar la respuesta del asistente. Revisá las piezas que quedaron y retomá el pedido."
 MISSING_RESULT = "No encontré la pieza pedida en Reloop. Revisá las entregas antes de retomar."
+MISSING_VERSION = "Claude terminó sin subir la versión nueva: la pieza sigue como estaba. Retomá el pedido para que la rehaga."
 LOST_CONTACT = "Perdí la conexión con Reloop. Revisá las piezas guardadas y retomá el pedido."
 CANCELLED = "Se frenó el pedido. Las piezas guardadas siguen disponibles."
 # The Estudio makes carousels and stories the same way: only what the slides are changes.
@@ -278,7 +279,9 @@ def run_job(source, job_id, http, run_assistant, log, report_progress):
                 run.report("cancelled", CANCELLED)
             elif current["state"] == "running" and status != 409:
                 run.outputs = []
-                run.report("fail", MISSING_RESULT if status in (400, 422) else LOST_CONTACT)
+                is_redo = current["projectId"].startswith("piece:") and current["projectId"] in current["resources"]
+                refused = MISSING_VERSION if is_redo else MISSING_RESULT
+                run.report("fail", refused if status in (400, 422) else LOST_CONTACT)
         except (QueueError, KeyError) as report_error:
             log(f"production_jobs.run_job no pude confirmar el cierre de {job_id} · {type(report_error).__name__}")
     finally:

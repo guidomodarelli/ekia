@@ -9,6 +9,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { IconButton } from "../../../ui/button.tsx";
 import { AutoGrowTextarea, TextInput } from "../../../ui/fields.tsx";
 import { notify } from "../../../ui/toaster.tsx";
+import { SavedNote } from "../../components/saved-note.tsx";
 import { UnsavedNotice } from "../../components/unsaved-notice.tsx";
 import type { Episode, Series, SeriesChanges } from "../../api/queries/series.ts";
 import type { ScriptSummary } from "../../api/queries/scripts.ts";
@@ -232,9 +233,12 @@ export function SeriesSection({
         ) : null}
       </div>
       {editor.unsaved ? <UnsavedNotice className="mt-3" onRetry={() => editor.retry()} /> : null}
-      <p id={headingId} className="mt-1 px-2 text-xs text-muted-foreground">
-        {countText(episodes, scripts)}
-      </p>
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 px-2">
+        <p id={headingId} className="text-xs text-muted-foreground">
+          {countText(episodes, scripts)}
+        </p>
+        <SavedNote saved={editor.saved} />
+      </div>
       <ol aria-label={`Episodios de «${title}»`} className="mt-3">
         {episodes.map((episode, index) => (
           <EpisodeRow

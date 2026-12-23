@@ -1,5 +1,5 @@
 /** The current desktop and Lite routes read and save a shared recording through real HTTP. */
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -162,6 +162,27 @@ describe("recording from a script", () => {
     await waitFor(() => expect(router.state.location.href, `${routeError}`).toBe(address));
     expect(await screen.findByRole("button", { name: "Leer mientras grabo" }), `${routeError}`).toBeInstanceOf(
       HTMLElement,
+    );
+  });
+
+  it.each([
+    ["the piece that opened the recording", [phone]],
+    ["the script", [`/lite/g/${FIRST}`, "Grabar por bloques"]],
+  ])("from %s, going back twice leaves the script instead of returning to the recording", async (_origin, steps) => {
+    const user = userEvent.setup();
+    const { router } = openPage("/lite/guiones");
+    await screen.findByRole("heading", { name: "Guiones" });
+    await act(() => router.navigate({ href: steps[0]! }));
+    if (steps[1]) await user.click(await screen.findByRole("button", { name: steps[1] }));
+    await heading("Apertura 1");
+
+    await user.click(button("Volver al guion"));
+    await user.click(await screen.findByRole("button", { name: "Volver" }));
+    await waitFor(() =>
+      expect(
+        router.state.location.href,
+        "ERROR: Volver desde el guion abre otra vez la grabación. POR QUÉ: en el celu no hay menú en esas pantallas y la persona queda encerrada entre las dos. CÓMO: `back` de recording-page.tsx no tiene que sumar otra entrada al historial.",
+      ).toBe("/lite/guiones"),
     );
   });
 

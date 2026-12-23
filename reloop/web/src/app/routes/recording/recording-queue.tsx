@@ -31,7 +31,7 @@ export function RecordingQueue({ id, lite }: { id: string; lite: boolean }) {
             size="lg"
             variant={index === 0 ? "default" : "ghost"}
             className="h-auto w-full justify-start py-3 text-left whitespace-normal [overflow-wrap:anywhere]"
-            onClick={() => void navigate({ href: recordingHref(script.id, lite) })}
+            onClick={() => void navigate({ href: recordingHref(script.id, lite), replace: true })}
           >
             <ArrowRight aria-hidden="true" />
             Seguir con {plainTextOf(script.titulo) || "Guion sin título"}

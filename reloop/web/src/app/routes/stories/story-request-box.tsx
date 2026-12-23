@@ -62,7 +62,7 @@ export function StoryRequestBox({
       <AutoGrowTextarea
         aria-label="¿Sobre qué?"
         rows={2}
-        placeholder="¿Sobre qué? (opcional) Por ejemplo, tu día a día, una pregunta de tus clientes o algo que vendés…"
+        placeholder="¿Sobre qué? (opcional)"
         value={topic}
         disabled={!online}
         onChange={(event) => setTopic(event.currentTarget.value)}

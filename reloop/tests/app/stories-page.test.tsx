@@ -656,6 +656,16 @@ describe("the stories page", () => {
       await waitFor(() => expect(patchesOf(reloop)).toHaveLength(2));
       const second = sentOf(patchesOf(reloop)[1]!);
       expect(second.frames?.[0]?.text).toBe("Otro texto");
+      expect(
+        await within(screen.getByRole("region", { name: "Mi día en la oficina" })).findByText("Guardado"),
+        "ERROR: La página no dice que quedó guardado. POR QUÉ: se guarda sola, sin botón, y la persona sale y vuelve a entrar para comprobarlo. CÓMO: mostrá SavedNote con `editor.saved`, de use-versioned-editor.ts.",
+      ).toBeTruthy();
+      // what is being typed is not saved yet
+      await user.type(textBox, " más");
+      expect(
+        screen.queryByText("Guardado"),
+        "ERROR: Dice «Guardado» con un texto sin mandar. POR QUÉ: la persona cierra y lo pierde. CÓMO: `type` tiene que apagar `saved`, en use-versioned-editor.ts.",
+      ).toBeNull();
       // the second save starts from the version the first one left
       expect(second.baseUpdatedAt).not.toBe("2026-12-01T10:00:00.000Z");
       expect(second.frames).toHaveLength(3);

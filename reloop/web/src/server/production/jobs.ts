@@ -319,6 +319,12 @@ export async function reportJob(env: Bindings, id: string, sent: Record<string, 
       const delivered = job.outputs.filter((ref) => kinds.some((kind) => ref.startsWith(kind + ":")));
       if (kinds.length && !delivered.length)
         fail(422, "Vinculá la pieza solicitada antes de dar el pedido por terminado.");
+      const redone = redonePieceId(job);
+      if (redone && (await readPiece(env, pieceKey(redone)))?.estado === "hacer_de_nuevo")
+        fail(
+          422,
+          "La pieza sigue como estaba. Subí la versión nueva con studio.py antes de dar el pedido por terminado.",
+        );
       if (job.expected && delivered.length < job.expected) {
         job.state = "failed";
         job.message =

@@ -208,6 +208,25 @@ describe("durable jobs", () => {
     expect((await state())["estado"], `${takenError}`).toBe("aprobado");
     await command(1, "cancel", jobs + "/ce11223344556677");
   });
+  it("a redo is not done until the piece has its new version", async () => {
+    const versionError =
+      "ERROR: Un «Hacer de nuevo» terminó sin versión nueva. POR QUÉ: el pedido desaparece del Estudio y la persona no sabe qué pasó. CÓMO: Revisá el caso complete en production/jobs.ts.";
+    const slides = { tipo: "carrusel", fecha: "2026-11-30", titulo: "Otro carrusel", placas: [{ rol: "portada" }] };
+    const [, { pieza }] = await server.json<{ pieza: { id: string } }>("POST", "/api/studio/pieces", {
+      json: { pieza: slides },
+    });
+    const ref = "piece:" + pieza.id;
+    const url = jobs + "/cf11223344556677";
+    const redo = { ...request, projectId: ref, kind: "carousel", resources: [ref], mode: "manual" };
+    await server.json("PUT", url, { json: redo });
+    const [, { lease }] = await claim(url, "codex");
+    const [status, refused] = await report(lease, "complete", "Listo", [ref], url);
+    expect(status, `${versionError}`).toBe(422);
+    expect(refused.error, `${versionError}`).toContain("versión nueva");
+
+    await server.json("POST", "/api/studio/piece/" + pieza.id + "/version", { json: { placas: slides.placas } });
+    expect((await report(lease, "complete", "Listo", [ref], url))[1].state, `${versionError}`).toBe("completed");
+  });
   it("lets the person leave a request that failed instead of taking it up again", async () => {
     const url = jobs + "/bc11223344556677";
     await server.json("PUT", url, { json: { ...request, mode: "manual" } });
