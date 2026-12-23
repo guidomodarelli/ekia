@@ -191,7 +191,7 @@ Convenciones:
   publica: se copia el texto, se baja el archivo y se publica a mano). Arriba, «Nueva historia» y «Pedile ideas a Claude»
   (`story-request-box.tsx`): manda el pedido a la cola (`storiesRequest`); Claude propone 3 secuencias como pregunta, la
   persona contesta ahí cuáles quiere y recién entonces las guarda. La lista se agrupa
-  por grupo (`storiesInGroups`: De marca, Vender sin vender y De venta, siempre; «Sin elegir» solo si hay) con la línea de
+  por grupo (`storiesInGroups`: De marca, Vender sin vender y De venta, siempre, los vacíos al final; «Sin elegir» solo si hay) con la línea de
   cada uno y filas (`story-row.tsx`, con su tipo); un grupo vacío es corto y trae «Pedir ideas» de ese grupo. Los filtros
   Por publicar / Publicadas / Descartadas / Todas (`storiesWithFilter`) se combinan con los grupos, y plegada va la guía
   «Cómo repartirlas en la semana» (`WEEK_GUIDE`, sin fechas). Los grupos y tipos, y cuáles van «solo si pasó de verdad»,

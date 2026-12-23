@@ -1,6 +1,6 @@
 /**
  * Historias (`/stories`): short sequences of screens for Instagram stories. Above, «Nueva historia» (one to fill in by
- * hand) and «Pedile ideas a Claude» (the request goes to Claude's queue, `useClaudeRequest`: it proposes three,
+ * hand, with its title ready to be written over) and «Pedile ideas a Claude» (the request goes to Claude's queue, `useClaudeRequest`: it proposes three,
  * the person answers which ones right there and they show up here by themselves). Below, the list as rows, filtered by what is left to publish, the
  * published and the discarded; a row opens the story to correct its screens, upload their photos and videos and, once
  * published or discarded, write what happened (Claude reads that before proposing others).
@@ -183,14 +183,9 @@ export function StoriesPage() {
           </>
         ) : (
           <>
-            <h1 className="mt-1 display-title text-[40px] leading-none sm:text-5xl">Tus historias</h1>
-            <p className="mt-2.5 text-[15px] leading-[1.55] text-muted-foreground">
-              Secuencias cortas de pantallas para las historias de Instagram. Armalas a mano o pedile ideas a Claude,
-              subí las fotos y los videos de cada pantalla y, cuando las publiques, anotá cómo te fue.
-            </p>
-
-            <div className="mt-6">
-              <Button disabled={!online || create.isPending} onClick={() => void createStory()}>
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+              <h1 className="display-title text-[40px] leading-none sm:text-5xl">Tus historias</h1>
+              <Button variant="outline" disabled={!online || create.isPending} onClick={() => void createStory()}>
                 <Plus aria-hidden />
                 Nueva historia
               </Button>
@@ -202,8 +197,6 @@ export function StoriesPage() {
               onAsk={(input) => claude.send(storiesRequest(input))}
             />
             {claude.status}
-
-            <WeekGuide />
 
             <div className="mt-8">
               {list.isError ? (
@@ -237,7 +230,7 @@ export function StoriesPage() {
                   icon={<Smartphone />}
                   className="mx-auto max-w-[360px] py-6"
                 >
-                  Armá la primera con «Nueva historia» o pedile ideas a Claude arriba: las ves acá.
+                  Armá la primera con «Nueva historia» o pedile ideas a Claude.
                 </EmptyState>
               ) : (
                 <>
@@ -271,6 +264,7 @@ export function StoriesPage() {
                 </>
               )}
             </div>
+            <WeekGuide />
           </>
         )}
       </main>

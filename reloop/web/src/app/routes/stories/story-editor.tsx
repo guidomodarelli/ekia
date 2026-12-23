@@ -31,6 +31,7 @@ import { Link } from "@tanstack/react-router";
 import { StoryFeedback } from "./story-feedback.tsx";
 import { StoryFrameEditor, type FrameTextField } from "./story-frame-editor.tsx";
 import {
+  NEW_STORY_TITLE,
   frameClipboardText,
   isFrameEmpty,
   kindAfterGroupChange,
@@ -39,6 +40,7 @@ import {
   newFrame,
   newFrameId,
   refusalOfStoryFile,
+  selectStarterText,
 } from "./stories-model.ts";
 import { useStoryEditor } from "./use-story-editor.ts";
 
@@ -238,8 +240,10 @@ export function StoryEditor({
         <AutoGrowTextarea
           rows={1}
           aria-label="Título de la historia"
+          autoFocus={story.title === NEW_STORY_TITLE}
           value={title}
           disabled={!online}
+          onFocus={(event) => selectStarterText(event.currentTarget, NEW_STORY_TITLE)}
           onChange={(event) => editor.type({ title: event.currentTarget.value })}
           onBlur={(event) => leaveTitle(event.currentTarget.value)}
           onKeyDown={(event) => {
