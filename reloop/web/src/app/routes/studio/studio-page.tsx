@@ -2,17 +2,20 @@
  * The Studio (`/studio`): stories and carousels that your Claude builds (`tools/studio.py`) and you ask for, mark,
  * comment and approve here. The address keeps the old page's hash: `#/` is the home of the chosen tab and
  * `#/pieza/<id>` one piece (`studio.py` and `reloop.py` print those links). The tab (Historias | Carruseles) is
- * remembered; opening a piece marks its tab.
+ * remembered, unless the piece to review is in the other one; opening a piece marks its tab.
  */
+import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Tabs, TabsList, TabsTrigger } from "../../../ui/tabs.tsx";
 import { useRaisedNotices } from "../../../ui/toaster.tsx";
+import { useApi } from "../../api/api-context.tsx";
+import { studioPiecesQuery } from "../../api/queries/studio.ts";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
 import { PieceView } from "./piece-view.tsx";
 import { StudioHome } from "./studio-home.tsx";
-import { HOME_HASH, parseStudioHash, pieceHash, type StudioMode } from "./studio-model.ts";
-import { readMode, writeMode } from "./studio-storage.ts";
+import { HOME_HASH, parseStudioHash, pieceHash, type StudioMode, type StudioPieceRow } from "./studio-model.ts";
+import { readDraft, readMode, writeMode } from "./studio-storage.ts";
 import { KindDot } from "./studio-ui.tsx";
 
 const TABS: readonly { mode: StudioMode; label: string }[] = [
@@ -21,6 +24,20 @@ const TABS: readonly { mode: StudioMode; label: string }[] = [
 ];
 
 const isStudioMode = (value: string): value is StudioMode => TABS.some((tab) => tab.mode === value);
+
+/**
+ * The tab the Studio opens on: the remembered one, or the other when only that one has a piece to review. An idea half
+ * written keeps its tab.
+ *
+ * @param pieces every piece, of both tabs.
+ * @returns the tab.
+ */
+function openingMode(pieces: readonly StudioPieceRow[]): StudioMode {
+  const remembered = readMode();
+  const toReview = pieces.filter((piece) => piece.estado === "revisar").map((piece) => piece.tipo);
+  if (readDraft(remembered) || toReview.includes(remembered)) return remembered;
+  return TABS.find((tab) => toReview.includes(tab.mode))?.mode ?? remembered;
+}
 
 /**
  * The top bar's name, as in Guiones: the body's letter, small and muted. It goes
@@ -87,7 +104,11 @@ export function StudioPage() {
   useRaisedNotices(true);
   const view = parseStudioHash(hash);
   const pieceId = view.view === "piece" ? view.id : null;
-  const [mode, setModeState] = useState<StudioMode>(readMode);
+  const pieces = useQuery(studioPiecesQuery(useApi())).data;
+  const [chosenMode, setModeState] = useState<StudioMode | null>(null);
+  // decided once, with the first list: a piece that arrives later does not move the person to another tab
+  if (chosenMode === null && pieces) setModeState(openingMode(pieces));
+  const mode = chosenMode ?? readMode();
 
   const setMode = (next: StudioMode): void => {
     setModeState(next);

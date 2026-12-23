@@ -55,7 +55,7 @@ const DICTATION_TOAST_MS = 6000;
 
 /** The box's hint while dictating and after. */
 const DICTATION_NOTES = {
-  listening: "Contá tu idea. Cuando termines, tocá el cuadrado.",
+  listening: "Te escucho…",
   transcribing: "Pasando a texto…",
   review: "Revisá la idea y mandala.",
 } as const;
