@@ -224,6 +224,15 @@ describe("lo que muestra", () => {
     expect(rows[0]?.textContent).toContain("✗ MAL");
   });
 
+  it("la velocidad se cambia en un solo lugar: los controles del reproductor", async () => {
+    reloop = await startVideoReloop({});
+    mountVideo(reloop);
+    await screen.findByRole("button", { name: "Velocidad: 1×" });
+    expect(
+      screen.getAllByRole("group", { name: "Velocidad" }),
+      "ERROR: La velocidad está dos veces en el video. POR QUÉ: tapa la imagen y repite el botón de los controles. CÓMO: dejala solo en PlayerControls, no en la portada de video-player.tsx.",
+    ).toHaveLength(1);
+  });
   it("sin comentarios dice cómo empezar", async () => {
     reloop = await startVideoReloop();
     mountVideo(reloop);

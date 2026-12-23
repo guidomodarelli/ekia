@@ -292,7 +292,7 @@ export function libraryView({ videos, folders, folderId, query, statusFilter }: 
   return {
     folder,
     breadcrumbs: folder ? folderChain(folder.id, folders) : [],
-    kicker: search ? "Búsqueda" : folder ? (parentOf(folder, folders) ? "Subcarpeta" : "Carpeta") : "Biblioteca",
+    kicker: search ? "Búsqueda" : folder ? (parentOf(folder, folders) ? "Subcarpeta" : "Carpeta") : "",
     heading: search ? `“${rawQuery}”` : folder ? folder.name : "Tus videos",
     subtitle,
     folderRows,

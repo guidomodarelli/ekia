@@ -39,7 +39,10 @@ describe("libraryView", () => {
   it("shows pinned videos, the folders and the loose videos on the library's home", () => {
     const view = libraryView({ videos, folders, folderId: null, query: "", statusFilter: "" });
 
-    expect(view.kicker).toBe("Biblioteca");
+    expect(
+      view.kicker,
+      "ERROR: La Biblioteca repite su nombre arriba del título. POR QUÉ: el menú ya lo marca. CÓMO: dejá `kicker` vacío en el inicio, en library-model.ts.",
+    ).toBe("");
     expect(view.heading).toBe("Tus videos");
     expect(view.subtitle).toBe("6 VIDEOS");
     expect(view.folderRows).toEqual({ parentId: null, folders: [folders[0], folders[1]] });

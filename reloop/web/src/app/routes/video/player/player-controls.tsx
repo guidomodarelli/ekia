@@ -19,7 +19,6 @@ import {
 } from "react";
 import { Check } from "lucide-react";
 import { cn } from "cn";
-import { Badge } from "../../../../ui/badge.tsx";
 import { Button } from "../../../../ui/button.tsx";
 import { Slider } from "../../../../ui/fields.tsx";
 import { Tooltip } from "../../../../ui/tooltip.tsx";
@@ -62,13 +61,12 @@ const BAR_PIECE =
   "absolute top-[7px] left-0 h-[3px] transition-[top,height] duration-100 group-hover/bar:top-1.5 group-hover/bar:h-[5px] group-data-dragging/bar:top-1.5 group-data-dragging/bar:h-[5px]";
 
 /**
- * The speed: a «1×» button with a menu like YouTube's (✓ on the current speed and how long the video lasts at it), or
- * on the cover a card that unfolds the speeds.
+ * The speed: a «1×» button with a menu like YouTube's (✓ on the current speed and how long the video lasts at it).
  *
- * @param props `cover` for the card on the cover, and the player to keep the menu inside it.
+ * @param props the player, to keep the menu inside it.
  * @returns the control.
  */
-export function SpeedMenu({ cover = false, player }: { cover?: boolean; player?: () => HTMLElement | null }) {
+function SpeedMenu({ player }: { player: () => HTMLElement | null }) {
   const review = useReview();
   const shuttle = usePlayback((state) => state.shuttle);
   const rate = usePlayback((state) => state.rate);
@@ -87,7 +85,7 @@ export function SpeedMenu({ cover = false, player }: { cover?: boolean; player?:
 
   /** The menu shows centered over the button; near the player's edge it moves just enough to stay inside. */
   const fitPop = (): void => {
-    const playerElement = player?.();
+    const playerElement = player();
     const pop = popRef.current;
     const button = buttonRef.current;
     if (!pop || !button || !playerElement) return;
@@ -104,7 +102,7 @@ export function SpeedMenu({ cover = false, player }: { cover?: boolean; player?:
   // the J/L flash: stronger the faster it goes
   useEffect(() => {
     const button = buttonRef.current;
-    if (cover || !shuttle.direction || !button?.animate) return;
+    if (!shuttle.direction || !button?.animate) return;
     const level = Math.max(0, (SHUTTLE_SPEEDS as readonly number[]).indexOf(shuttle.speed));
     const alpha = 0.22 + level * 0.08;
     const spread = 5 + level * 3;
@@ -123,7 +121,7 @@ export function SpeedMenu({ cover = false, player }: { cover?: boolean; player?:
       ],
       { duration: 520 + level * 70, easing: "cubic-bezier(.2,.7,.3,1)" },
     );
-  }, [cover, shuttle]);
+  }, [shuttle]);
 
   // a click outside or Esc closes it; the window's size moves it
   useEffect(() => {
@@ -144,15 +142,7 @@ export function SpeedMenu({ cover = false, player }: { cover?: boolean; player?:
   });
 
   const options = (
-    <div
-      role="group"
-      aria-label="Velocidad"
-      className={cn(
-        "flex flex-col",
-        cover &&
-          "hidden flex-row flex-wrap justify-center gap-px group-data-open/speed:flex [@media(hover:hover)]:group-hover/speed:flex",
-      )}
-    >
+    <div role="group" aria-label="Velocidad" className="flex flex-col">
       {PLAYBACK_RATES.map((option) => {
         const current = !backward && speed === option;
         return (
@@ -161,11 +151,7 @@ export function SpeedMenu({ cover = false, player }: { cover?: boolean; player?:
             variant="ghost"
             size="sm"
             aria-pressed={current}
-            className={cn(
-              "tabular-nums",
-              !cover && "w-full justify-start",
-              cover && !current && "text-muted-foreground",
-            )}
+            className="w-full justify-start tabular-nums"
             onClick={(event) => {
               event.stopPropagation();
               review.playback.setRate(option);
@@ -173,7 +159,7 @@ export function SpeedMenu({ cover = false, player }: { cover?: boolean; player?:
               event.currentTarget.blur();
             }}
           >
-            {cover ? null : <Check aria-hidden="true" className={cn(!current && "invisible")} />}
+            <Check aria-hidden="true" className={cn(!current && "invisible")} />
             {option}×
           </Button>
         );
@@ -181,20 +167,11 @@ export function SpeedMenu({ cover = false, player }: { cover?: boolean; player?:
     </div>
   );
 
-  const savedText = savedLine ? (
-    <>
+  const saved = savedLine ? (
+    <div className="mx-1 mt-1 border-t px-1.5 pt-1.5 pb-0.5 text-xs font-medium whitespace-nowrap">
       <s className="mr-1.5 text-muted-foreground">{savedLine.before}</s>Dura {savedLine.after}
-    </>
+    </div>
   ) : null;
-  let saved = null;
-  if (savedLine)
-    saved = cover ? (
-      <Badge variant="secondary" radius="full" className="mt-1">
-        {savedText}
-      </Badge>
-    ) : (
-      <div className="mx-1 mt-1 border-t px-1.5 pt-1.5 pb-0.5 text-xs font-medium whitespace-nowrap">{savedText}</div>
-    );
 
   return (
     <div
@@ -204,61 +181,42 @@ export function SpeedMenu({ cover = false, player }: { cover?: boolean; player?:
       data-busy={open ? "" : undefined}
       onMouseEnter={fitPop}
     >
-      {cover ? (
-        <div
-          className={cn(FLOATING_SURFACE, "flex cursor-default flex-col items-center gap-0.5 px-3 py-2")}
-          onClick={(event) => {
-            event.stopPropagation();
-            if (!canHover()) setOpen(!open);
-          }}
-        >
-          <div className="flex items-center gap-1.5 px-2 py-1 font-medium group-data-open/speed:hidden [@media(hover:hover)]:group-hover/speed:hidden">
-            <PlayerIcon name="gauge" className="size-4" />
-            <span>{label}</span>
-          </div>
-          {options}
-          {saved}
-        </div>
-      ) : (
-        <>
-          <Button
-            ref={buttonRef}
-            variant="ghost"
-            size="lg"
-            aria-label={`Velocidad: ${label}`}
-            aria-expanded={open}
-            data-tip="Velocidad"
-            className={cn(
-              "relative tabular-nums",
-              HOVER_TIP,
-              "group-data-open/speed:after:opacity-0! group-hover/speed:after:opacity-0!",
-            )}
-            onClick={(event) => {
-              event.stopPropagation();
-              if (!canHover()) setOpen(!open);
-              requestAnimationFrame(fitPop);
-            }}
-          >
-            {label}
-          </Button>
-          <div
-            ref={popRef}
-            style={{ "--speed-shift": `${shift}px` } as CSSProperties}
-            className={cn(
-              FLOATING_SURFACE,
-              "pointer-events-none absolute bottom-[calc(100%+10px)] left-1/2 z-(--layer-page-floating) flex w-max min-w-28 translate-x-[calc(-50%+var(--speed-shift,0px))] translate-y-1.5 flex-col p-1 opacity-0 transition-[opacity,translate] duration-150 motion-reduce:transition-none",
-              // the gap between the button and the menu still counts as the menu, so the hover does not drop on the way
-              "after:absolute after:top-full after:right-0 after:left-0 after:h-3.5 after:content-['']",
-              "group-data-open/speed:pointer-events-auto group-data-open/speed:translate-y-0 group-data-open/speed:opacity-100",
-              "[@media(hover:hover)]:group-hover/speed:pointer-events-auto [@media(hover:hover)]:group-hover/speed:translate-y-0 [@media(hover:hover)]:group-hover/speed:opacity-100",
-            )}
-          >
-            <p className="m-0 px-1.5 py-1 text-xs font-medium text-muted-foreground">Velocidad</p>
-            {options}
-            {saved}
-          </div>
-        </>
-      )}
+      <Button
+        ref={buttonRef}
+        variant="ghost"
+        size="lg"
+        aria-label={`Velocidad: ${label}`}
+        aria-expanded={open}
+        data-tip="Velocidad"
+        className={cn(
+          "relative tabular-nums",
+          HOVER_TIP,
+          "group-data-open/speed:after:opacity-0! group-hover/speed:after:opacity-0!",
+        )}
+        onClick={(event) => {
+          event.stopPropagation();
+          if (!canHover()) setOpen(!open);
+          requestAnimationFrame(fitPop);
+        }}
+      >
+        {label}
+      </Button>
+      <div
+        ref={popRef}
+        style={{ "--speed-shift": `${shift}px` } as CSSProperties}
+        className={cn(
+          FLOATING_SURFACE,
+          "pointer-events-none absolute bottom-[calc(100%+10px)] left-1/2 z-(--layer-page-floating) flex w-max min-w-28 translate-x-[calc(-50%+var(--speed-shift,0px))] translate-y-1.5 flex-col p-1 opacity-0 transition-[opacity,translate] duration-150 motion-reduce:transition-none",
+          // the gap between the button and the menu still counts as the menu, so the hover does not drop on the way
+          "after:absolute after:top-full after:right-0 after:left-0 after:h-3.5 after:content-['']",
+          "group-data-open/speed:pointer-events-auto group-data-open/speed:translate-y-0 group-data-open/speed:opacity-100",
+          "[@media(hover:hover)]:group-hover/speed:pointer-events-auto [@media(hover:hover)]:group-hover/speed:translate-y-0 [@media(hover:hover)]:group-hover/speed:opacity-100",
+        )}
+      >
+        <p className="m-0 px-1.5 py-1 text-xs font-medium text-muted-foreground">Velocidad</p>
+        {options}
+        {saved}
+      </div>
     </div>
   );
 }
