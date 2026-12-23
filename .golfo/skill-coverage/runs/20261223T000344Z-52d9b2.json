@@ -1,0 +1,74 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "simplificar/pedidos-guiones",
+    "commit": "839b2474bb3b016bbd6b1b19c1bf8c1b8a39ea00",
+    "fingerprint": "sha256:9fd91e531e68eb03859b64bdb5cce746aa8802a94be5ee72a464fab4c3ab2f67",
+    "uncommittedFiles": [],
+    "fileCount": 98,
+    "inputCount": 106
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bunx vitest run --maxWorkers 2 tests/app/series-page.test.tsx",
+      "durationMs": 18451,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "f652fa7f5a89804c84e46b3690a75612f3f302090c3d796a6ad8526d31392050",
+      "recordedAt": "2026-12-23T00:04:03.105Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-23T00:04:03.176Z",
+      "source": "attested",
+      "summary": "Pedido en la misma pantalla: enviando, en espera, pregunta, fallo con retomar, lectura fallida con reintento y listo. El aviso entra a la vista al mandar."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-23T00:04:03.254Z",
+      "source": "attested",
+      "summary": "Los estados del panel, vistos en Chromium a 1440 y 390 en Guiones, Series e Historias.",
+      "tool": "Playwright (Chromium headless)"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-23T00:04:03.397Z",
+  "result": "verified",
+  "runId": "20261223T000344Z-52d9b2",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "previous run was partial"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "pending from the previous run: test evidence failed: exit code 1",
+      "pending from the previous run: missing passing evidence of kind test"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Pedido en la misma pantalla: enviando, en espera, pregunta, fallo con retomar, lectura fallida con reintento y listo. El aviso entra a la vista al mandar.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-23T00:03:44.571Z",
+  "unitId": "series.request"
+}

@@ -1,0 +1,117 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "simplificar/pedidos-guiones",
+    "commit": "839b2474bb3b016bbd6b1b19c1bf8c1b8a39ea00",
+    "fingerprint": "sha256:6f3bfe1433a25f4d5bda23189035068ad79d5b62edd60a842c14e0b2b3fccf47",
+    "uncommittedFiles": [],
+    "fileCount": 140,
+    "inputCount": 150
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bunx vitest run --maxWorkers 2 tests/app/script-stories.test.tsx",
+      "durationMs": 10071,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "8906be449db857e4e588cf15d7f4be859e356ba9f0026291dbbf47f899428635",
+      "recordedAt": "2026-12-23T00:05:22.869Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-23T00:05:22.936Z",
+      "source": "attested",
+      "summary": "Pedido en la misma pantalla: enviando, en espera, pregunta, fallo con retomar, lectura fallida con reintento y listo. El aviso entra a la vista al mandar."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-23T00:05:23.002Z",
+      "source": "attested",
+      "summary": "Los estados del panel, vistos en Chromium a 1440 y 390 en Guiones, Series e Historias.",
+      "tool": "Playwright (Chromium headless)"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-23T00:05:23.136Z",
+  "result": "verified",
+  "runId": "20261223T000512Z-19f1f6",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "previous run was partial"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/preproduction/ask-claude-button.tsx#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/preproduction-constants.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/recording-model.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-stories-section.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-text.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/production/job-panel.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/production/use-claude-request.tsx#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "pending from the previous run: test evidence failed: exit code 1",
+      "pending from the previous run: missing passing evidence of kind test",
+      "reloop/web/src/app/routes/preproduction/ask-claude-button.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/preproduction-constants.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/recording-model.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/script-stories-section.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/script-text.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/production/job-panel.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/production/use-claude-request.tsx (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Pedido en la misma pantalla: enviando, en espera, pregunta, fallo con retomar, lectura fallida con reintento y listo. El aviso entra a la vista al mandar.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-23T00:05:12.717Z",
+  "unitId": "scripts.stories-request"
+}
