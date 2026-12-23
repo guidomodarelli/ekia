@@ -25,7 +25,7 @@ Medidas con `render_benchmark.py` (12 s de video de 1080×1920, 300 cuadros) en 
 | La primera vez | 24,5 s | 12,5 s (2 veces) | 6 s |
 | Repetir igual | 24,5 s | 0,6 s (39 veces) | 0,6 s |
 
-El «antes» del motor kinético y del corte se midió con otra toma sintética del mismo largo y tamaño. Todavía no hay mediciones con un reel real ni con placa de video. En una computadora con más núcleos hay más procesos a la vez (uno cada dos hilos, hasta 8), así que la primera vez debería bajar: es una proyección, no una medición.
+El «antes» del motor kinético y del corte se midió con otra toma sintética del mismo largo y tamaño. Todavía no hay mediciones con un reel real ni con placa de video. En una computadora con más núcleos hay más procesos a la vez (uno cada dos hilos, hasta 12), así que la primera vez debería bajar: es una proyección, no una medición.
 
 En los videos largos pesa menos lo que se paga una sola vez (abrir Chromium, armar la tabla de color): los tramos solos salen a unos 27 cuadros por segundo en esa máquina.
 
