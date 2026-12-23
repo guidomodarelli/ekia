@@ -6,28 +6,36 @@ Un borrador y el final son el mismo archivo. No hay un modo de baja calidad: si 
 
 ## Metas
 
-Medidas con `render_benchmark.py` (12 s de video de 1080×1920, 300 cuadros) en una máquina de 4 hilos, sin placa de video.
+Medidas con `render_benchmark.py` (12 s de video de 1080×1920, 300 cuadros). «Nube» es una máquina de 4 hilos sin placa de video, donde se midió el punto de partida. «Compu» es un Ryzen 7 5700G con placa integrada Radeon Vega: con 4 de sus hilos (2 núcleos, para comparar) y con los 16.
 
-| `reel.py` | Antes | Ahora | Meta |
+| `reel.py` | Antes (nube) | Primera versión (nube) | Compu, 4 hilos | Compu, 16 hilos | Meta |
+|---|---|---|---|---|---|
+| La primera vez | 46,8 s | 19,2 s | 10,0 a 10,1 s | 6,8 s | 10 s |
+| Corregir una palabra | 46,8 s | 9,5 s | 4,1 s | 3,4 s | 5 s |
+| Repetir igual | 46,8 s | 3,4 s | 1,0 s | 1,0 s | 2 s |
+
+| Motor kinético (repo `slate`) | Antes (nube) | Primera versión (nube) | Compu, 4 hilos | Compu, 16 hilos | Meta |
+|---|---|---|---|---|---|
+| La primera vez | 41,5 s | 18,7 s | 10,0 a 10,2 s | 7,3 s | 10 s |
+| Corregir una palabra | 41,5 s | 7,1 s | 3,0 a 3,1 s | 2,8 s | 4 s |
+| Repetir igual | 41,5 s | 1,9 s | 0,9 s | 0,9 s | 1 s |
+
+Las dos máquinas no son iguales. En la compu con 4 hilos, la primera versión tardaba 13,7 / 8,0 / 4,1 s con `reel.py` y 18,8 / 8,0 / 4,0 s con el kinético: contra eso se comparan las mejoras de abajo.
+
+Un reel real con el motor kinético (23 s, 587 cuadros), en la compu con 16 hilos:
+
+| Reel real | Antes | Primera versión | Ahora |
 |---|---|---|---|
-| La primera vez | 46,8 s | 19,2 s (2,4 veces más rápido) | 10 s |
-| Corregir una palabra | 46,8 s | 9,5 s (5 veces) | 5 s |
-| Repetir igual | 46,8 s | 3,4 s (14 veces) | 2 s |
+| La primera vez | 66,5 s | 41,4 s | 23,3 s |
+| Corregir una palabra | sin medir | 26,2 s | 9,0 s |
+| Repetir igual | 62,2 s | 10,4 s | 5,4 s |
 
-| Motor kinético (repo `slate`) | Antes | Ahora | Meta |
-|---|---|---|---|
-| La primera vez | 41,5 s | 18,7 s (2,2 veces) | 10 s |
-| Corregir una palabra | 41,5 s | 7,1 s (6 veces) | 4 s |
-| Repetir igual | 41,5 s | 1,9 s (22 veces) | 1 s |
-
-| Corte del crudo (12 tramos, 9,6 s) | Antes | Ahora | Meta |
+| Corte del crudo (12 tramos, 9,6 s, en la nube) | Antes | Ahora | Meta |
 |---|---|---|---|
 | La primera vez | 24,5 s | 12,5 s (2 veces) | 6 s |
 | Repetir igual | 24,5 s | 0,6 s (39 veces) | 0,6 s |
 
-El «antes» del motor kinético y del corte se midió con otra toma sintética del mismo largo y tamaño. Todavía no hay mediciones con un reel real ni con placa de video. En una computadora con más núcleos hay más procesos a la vez (uno cada dos hilos, hasta 12), así que la primera vez debería bajar: es una proyección, no una medición.
-
-En los videos largos pesa menos lo que se paga una sola vez (abrir Chromium, armar la tabla de color): los tramos solos salen a unos 27 cuadros por segundo en esa máquina.
+El «antes» del motor kinético y del corte se midió con otra toma sintética del mismo largo y tamaño.
 
 ## Límites
 
@@ -42,10 +50,12 @@ Una mejora entra solo si cumple todo esto:
 
 1. **Plan primero, píxeles después.** Se calcula qué lleva cada cuadro (cámara, textos, apoyos) antes de dibujar. Así, un cuadro no depende del anterior y se puede empezar por cualquiera.
 2. **Tramos de 2 s** ([segments.py](segments.py)). Cada proceso decodifica, dibuja y codifica su tramo, sin mandar cuadros enteros de un proceso a otro. Al final se unen sin volver a comprimir.
-3. **Color con una sola consulta por píxel** ([raster.py](raster.py)). FFmpeg calcula una vez la tabla con todos los colores posibles. Es más fiel: el camino anterior oscurecía la imagen un nivel de 255.
-4. **Animaciones en grupo** ([hyperframes](hyperframes/README.md)). Chromium captura muchas poses en una misma página, y solo las de entrada, reposo y salida.
-5. **Codificación más rápida.** El ajuste `veryfast` con un punto menos de CRF tarda alrededor de un tercio que `medium` y pesa algo menos, dentro del límite de calidad. Con placa de video, el kit sigue eligiendo el codificador de la placa cuando conviene.
-6. **Corte en paralelo**, con un cuadro completo por segundo, para que cada tramo del render abra rápido el video.
+3. **Color con una sola consulta por píxel** ([raster.py](raster.py)). FFmpeg calcula una vez la tabla con todos los colores posibles. Es más fiel: el camino anterior oscurecía la imagen un nivel de 255. Se arma una sola vez, mientras se mezcla el sonido y se dibujan las poses.
+4. **Animaciones en grupo** ([hyperframes](hyperframes/README.md)). Chromium captura muchas poses en una misma página, y solo las de entrada, reposo y salida. El kit le habla directo, con 2 pestañas: con 4 tarda más en una máquina de 4 hilos y lo mismo en una de 16.
+5. **Codificación más rápida** ([video_encoder.py](video_encoder.py)). El ajuste `superfast` con `mbtree`, una mirada de 10 cuadros y un punto menos de CRF hace 45 % menos trabajo que `veryfast`: pierde como mucho 0,0012 de SSIM y el archivo pesa hasta 11 % más. Con placa de video, el kit compara las dos y elige, pero solo desde 20 s de video: comparar cuesta 1 a 1,5 s y en uno más corto no se recuperan. La respuesta queda guardada para ese video.
+6. **Cámara con el detalle donde se ve** (`enlarge` en [raster.py](raster.py)). Al acercarse, solo el brillo se interpola en bicúbico y el color en bilineal: 20 ms por cuadro contra 37, a menos de 0,0002 de SSIM en una toma real.
+7. **Cada tramo depende solo de lo suyo.** Si un tramo no usa código del plan, editar el plan no lo rehace.
+8. **Corte en paralelo**, con un cuadro completo por segundo, para que cada tramo del render abra rápido el video.
 
 ### La caché
 
@@ -55,16 +65,19 @@ Guarda tramos terminados, poses de las animaciones, tablas de color y tramos del
 
 - **Reescribir el dibujo en Rust.** Color y cámara tardan 6 a 8 ms por cuadro en Rust contra unos 13 ms con OpenCV y NumPy. Son menos de 10 ms de unos 125 por cuadro: la mayor parte es decodificar y codificar, que ya es código nativo. A cambio habría que distribuir un binario por sistema.
 - **Numba.** No tiene paquete para Mac con Intel.
+- **Mandarle el cuadro ya convertido (yuv420p) al codificador.** Baja un poco el procesador y menos de 1 % el tiempo.
+- **Más procesos que núcleos**, o empezar un tramo mientras termina de codificarse el anterior. Con 4 hilos ya están todos ocupados: tarda igual o hasta 5 % más.
+- **Otras formas de acercar la cámara.** Recortar en píxeles enteros cuesta 4,5 ms, pero corre la imagen hasta 0,67 px y se ve temblar. Pillow tarda más que el bicúbico de OpenCV.
+- **Cerrar Chromium de golpe.** No ahorra nada.
 - **Un borrador en baja calidad.** Bajaría la primera pasada, pero el final habría que renderizarlo entero otra vez.
 
 ## Lo que sigue
 
-En orden de cuánto puede dar:
+Con 4 hilos, el primer render ocupa más de tres en promedio, y leer y comprimir el video (FFmpeg) es cerca del 40 % del trabajo. Lo que queda por ganar está en hacer menos trabajo, no en repartirlo mejor:
 
-1. Medir con un reel real y placa de video, y ajustar cuántos procesos conviene usar.
-2. Bajar los 5 s de Chromium de la primera vez: dejarlo abierto entre renders o empezar los tramos que no lo necesitan.
-3. Bajar los 1,3 s de la verificación final, revisando solo los tramos nuevos.
-4. Decodificar con la placa.
+1. Medir un motor en Rust que dibuje con la placa ([fframes](https://github.com/dmtrKovalenko/fframes)) con el mismo video y los mismos límites.
+2. Decodificar con la placa.
+3. Bajar los 0,7 s de la verificación final de `reel.py`, revisando solo los tramos nuevos.
 
 ## Texto para `/goal`
 
