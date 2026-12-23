@@ -169,8 +169,7 @@ def _zoom(pixels, scale, pivot):
     height, width = pixels.shape[:2]
     crop = 2 * _zoom_inset(scale)
     x, y = pivot
-    return raster.affine(pixels, (1 / scale, 0, width * crop * x, 0, 1 / scale, height * crop * y), border=None,
-                         sampling=raster.CUBIC)
+    return raster.enlarge(pixels, (1 / scale, 0, width * crop * x, 0, 1 / scale, height * crop * y))
 
 
 def graphic_center_y(size, cfg):

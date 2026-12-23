@@ -1,6 +1,7 @@
 """Check the shared frame operations against FFmpeg and Pillow, which define the look they replace."""
 import subprocess
 
+import cv2
 import numpy as np
 from PIL import Image, ImageDraw
 import pytest
@@ -73,6 +74,23 @@ def test_affine_matches_pillow(planar, coefficients):
     assert difference.mean() < .7 and difference.max() <= 3, (
         f"ERROR: el encuadre se corrió ({difference.mean():.2f} de media). POR QUÉ: la cara y los textos anclados a ella "
         "no coincidirían. CÓMO: revisá el medio píxel de affine en tools/raster.py.")
+
+
+@pytest.mark.parametrize("scale", [1.002, 1.05, 1.13])
+def test_enlarging_keeps_the_detail_of_a_bicubic_camera(planar, scale):
+    rgba = raster.to_rgba(planar, SIZE, raster.color_table(""))
+    coefficients = (1 / scale, 0, 3.3, 0, 1 / scale, 5.6)
+    matrix = np.float64([coefficients[:3], coefficients[3:]])
+    matrix[:, 2] += (matrix[:, 0] + matrix[:, 1] - 1) / 2
+    bicubic = cv2.warpAffine(rgba, matrix, SIZE, flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
+    sharp, soft = (np.abs(image.astype(int) - bicubic)[..., :3].mean()
+                   for image in (raster.enlarge(rgba, coefficients), raster.affine(rgba, coefficients, border=None)))
+    assert sharp < .6 and sharp < soft / 2, (
+        f"ERROR: al ampliar, el cuadro se aparta {sharp:.2f} del bicúbico (el lineal, {soft:.2f}). POR QUÉ: el acercamiento se "
+        "vería borroso o corrido. CÓMO: revisá enlarge en tools/raster.py.")
+    assert (raster.enlarge(rgba, coefficients)[..., 3] == 255).all(), (
+        "ERROR: el cuadro ampliado quedó con transparencia. POR QUÉ: los textos se mezclarían mal encima. "
+        "CÓMO: revisá el alfa de enlarge en tools/raster.py.")
 
 
 def test_canvas_draws_directly_on_the_frame():
