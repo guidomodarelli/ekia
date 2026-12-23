@@ -944,9 +944,6 @@ export function ScriptEditor({
             />
           </div>
         ) : null}
-        <p className="mt-6 mb-10 text-[13px] leading-snug text-muted-foreground">
-          Tocá cualquier línea para cambiarla: se guarda sola.
-        </p>
       </ScriptTabs>
       {reading ? (
         <ReadingMode

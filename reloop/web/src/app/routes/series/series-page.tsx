@@ -98,10 +98,6 @@ export function SeriesPage() {
     >
       <main className="mx-auto flex min-h-[calc(100svh-61px)] max-w-[760px] flex-col px-4 pt-[30px] pb-16 sm:px-6 sm:pt-11">
         <h1 className="mt-1 display-title text-[40px] leading-none sm:text-5xl">Tus series</h1>
-        <p className="mt-2.5 text-[15px] leading-[1.55] text-muted-foreground">
-          Varios reels conectados por un tema, uno por día. Cada episodio se entiende solo: pedile la serie a Claude,
-          corregí acá lo que quieras y de cada episodio pasá a escribir su guion.
-        </p>
 
         <SeriesRequestBox
           online={online}

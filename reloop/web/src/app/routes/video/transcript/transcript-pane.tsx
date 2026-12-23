@@ -143,13 +143,12 @@ export function TranscriptPane({ active }: { active: boolean }) {
   const hasSentences = !!transcript && !working && transcript.status !== "error" && sentences.length > 0;
   let note = "";
   if (!transcript) note = review.isOwner ? "Este video todavía no tiene transcripción." : "Sin transcripción.";
-  else if (transcript.status === "error") note = "No se pudo transcribir. Probá de nuevo con «Transcribir».";
+  else if (transcript.status === "error") note = "No se pudo transcribir.";
   else if (!working && !sentences.length) note = "No se detectó voz en este video.";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-12 flex-wrap items-center gap-2 border-b py-2">
-        <span className="min-w-0 flex-1 text-xs text-muted-foreground">Tocá una frase para ir a ese momento</span>
+      <div className="flex flex-wrap items-center justify-end gap-2 border-b py-2 empty:hidden">
         {review.isOwner && !review.isLocal && (!transcript || transcript.status === "error") ? (
           <Button variant="outline" size="sm" onClick={() => void transcribe()}>
             Transcribir

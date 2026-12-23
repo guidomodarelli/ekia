@@ -658,6 +658,23 @@ describe("la transcripción", () => {
   });
 });
 
+describe("una transcripción que falló en la compu", () => {
+  it("no nombra un botón que en la compu no está", async () => {
+    localStorage.setItem("auth_token", "local");
+    (window as { RELOOP_LOCAL?: number }).RELOOP_LOCAL = 1;
+    reloop = await startVideoReloop({ tx: { status: "error" } });
+    mountVideo(reloop);
+    await userEvent.click(await screen.findByRole("tab", { name: /Transcripción/ }));
+    const note = await screen.findByText(/No se pudo transcribir/);
+    delete (window as { RELOOP_LOCAL?: number }).RELOOP_LOCAL;
+    expect(screen.queryByRole("button", { name: "Transcribir" })).toBeNull();
+    expect(
+      note.textContent,
+      "ERROR: El aviso manda a tocar «Transcribir». POR QUÉ: en la compu ese botón no aparece. CÓMO: sacá del aviso de transcript-pane.tsx lo que no se puede hacer ahí.",
+    ).not.toContain("«Transcribir»");
+  });
+});
+
 describe("el teclado", () => {
   it("? abre la ayuda y Esc la cierra; R toma el rectángulo y Esc lo suelta; Q marca la entrada", async () => {
     reloop = await startVideoReloop();
