@@ -7,7 +7,13 @@
 import type { Browser, Page } from "playwright-core";
 import { afterAll, assert, beforeAll, describe, expect, it, vi } from "vitest";
 import { CHROME_WITHOUT_TOOLTIP, gapNameOf, ICON_BUTTONS_WITHOUT_TOOLTIP } from "./icon-button-gaps.ts";
-import { findIconOnlyControls, inViewWithoutScrolling, tooltipOf, typography } from "./in-page-checks.ts";
+import {
+  findIconOnlyControls,
+  inViewWithoutScrolling,
+  mainActionsInView,
+  tooltipOf,
+  typography,
+} from "./in-page-checks.ts";
 import { MAIN_SCREENS, type MainScreen } from "./main-screens.ts";
 import {
   clicksOn,
@@ -254,6 +260,22 @@ it.for([
 });
 
 describe.each(MAIN_SCREENS)("pantalla $routePath", (screen) => {
+  it.each(VIEWPORTS)("tiene una sola acción principal en $name", async (viewport) => {
+    const { page, context } = await visit(screen, viewport);
+    try {
+      await screen.protagonist(page).first().waitFor();
+      const actions = await mainActionsInView(page);
+      assert.isAtMost(
+        actions.length,
+        1,
+        `ERROR: en ${screen.routePath} hay ${actions.length} acciones principales a la vista en ${viewport.name}: ${actions.join(", ")}. ` +
+          "POR QUÉ: si todo se destaca, no se ve qué hacer primero. " +
+          'CÓMO: dejá el Button por defecto en una sola y pasá las demás a variant="outline" o "secondary".',
+      );
+    } finally {
+      await context.close();
+    }
+  });
   it.each(VIEWPORTS)("muestra lo principal sin scroll en $name", async (viewport) => {
     const { page, context } = await visit(screen, viewport);
     try {

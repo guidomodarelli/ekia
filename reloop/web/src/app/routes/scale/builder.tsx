@@ -248,43 +248,43 @@ export function Builder({
         ) : null}
       </ul>
       <div className="mt-[13px] flex flex-wrap items-center gap-2">
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={!items.length}
-          onClick={() => scale.setPreviewSource(source.id)}
-        >
-          ▶ Ver cómo queda
-        </Button>
-        <Tooltip label="Cómo lo hace Claude: solo cortes, o editado con un estilo">
-          <SelectField
-            compact
-            aria-label="Cómo lo hace Claude"
-            className="max-w-[220px]"
-            options={styleOptions}
-            value={scale.draftStyle(source.id)}
-            onValueChange={(value) => scale.setDraftStyle(source.id, value)}
-          />
-        </Tooltip>
-        <Tooltip label={renderTitle}>
-          <span className="inline-flex" tabIndex={whyNot || !items.length ? 0 : undefined}>
-            <Button
-              variant="default"
-              size="sm"
-              disabled={!items.length || sending || !!whyNot}
-              onClick={() => void scale.renderDraft(source.id, items, boxRef.current)}
-            >
-              <SparkIcon />
-              Renderizar con Claude
+        {items.length ? (
+          <>
+            {" "}
+            <Button variant="secondary" size="sm" onClick={() => scale.setPreviewSource(source.id)}>
+              ▶ Ver cómo queda
             </Button>
-          </span>
-        </Tooltip>
-        <Button variant="outline" size="sm" disabled={!items.length} onClick={() => void copy()}>
-          {copied ? "¡Copiado!" : "Copiar para Claude"}
-        </Button>
-        <Button variant="outline" size="sm" disabled={!items.length} onClick={() => scale.setDraft(source.id, [])}>
-          Vaciar
-        </Button>
+            <Tooltip label="Cómo lo hace Claude: solo cortes, o editado con un estilo">
+              <SelectField
+                compact
+                aria-label="Cómo lo hace Claude"
+                className="max-w-[220px]"
+                options={styleOptions}
+                value={scale.draftStyle(source.id)}
+                onValueChange={(value) => scale.setDraftStyle(source.id, value)}
+              />
+            </Tooltip>
+            <Tooltip label={renderTitle}>
+              <span className="inline-flex" tabIndex={whyNot ? 0 : undefined}>
+                <Button
+                  variant="default"
+                  size="sm"
+                  disabled={sending || !!whyNot}
+                  onClick={() => void scale.renderDraft(source.id, items, boxRef.current)}
+                >
+                  <SparkIcon />
+                  Renderizar con Claude
+                </Button>
+              </span>
+            </Tooltip>
+            <Button variant="outline" size="sm" onClick={() => void copy()}>
+              {copied ? "¡Copiado!" : "Copiar para Claude"}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => scale.setDraft(source.id, [])}>
+              Vaciar
+            </Button>
+          </>
+        ) : null}
         <Button variant="outline" size="sm" className="sm:ml-auto" onClick={() => scale.setImporterSource(source.id)}>
           <ImportIcon />
           Importar de otro contenido
