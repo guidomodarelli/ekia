@@ -26,7 +26,7 @@ MODE = "EKIA_HYPERFRAMES"
 # Chromium captures one large page in little more time than a small one, so each page holds as many poses as fit.
 PAGE_SIDE = 2048
 # Chromium composes in a single process: more tabs than these wait for each other.
-CAPTURE_TABS = 4
+CAPTURE_TABS = 2
 # Write it in the ids of a cell's markup (gradients, masks): each cell gets its own, and equal cells still share a cache entry.
 CELL_ID = "@cell@"
 
