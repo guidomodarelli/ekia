@@ -8,7 +8,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ATTENTIVE_POLL_MS } from "../../web/src/attentive-dock/store.ts";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
@@ -554,9 +554,28 @@ describe("library: uploading a video", () => {
 
     expect(await screen.findByText(/No se pudo subir «Mi reel.mp4»: No hay lugar/)).toBeTruthy();
     refuses = false;
-    await userEvent.click(screen.getByRole("button", { name: "Reintentar subida" }));
+    await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/v/a000000001"));
     expect(server.requests.filter((request) => request.path === "/api/upload/start")).toHaveLength(1);
+  });
+
+  it("after a failure another video can be chosen instead of trying the same one again", async () => {
+    const server = await startLibraryReloop({
+      ...uploadRoutes,
+      "POST /api/upload/open": (request) =>
+        request.path.includes("avi")
+          ? { status: 400, body: { error: "Ese tipo de video no se puede subir" } }
+          : { status: 200, body: { uploadId: "subida" } },
+    });
+    const router = mountAt("/biblioteca", server);
+    await userEvent.upload(await picker(), new File(["video"], "viejo.avi", { type: "video/avi" }));
+    expect(await screen.findByText(/No se pudo subir «viejo.avi»/)).toBeTruthy();
+    const input = await picker();
+    const opened = vi.spyOn(input as HTMLInputElement, "click");
+    await userEvent.click(screen.getByRole("button", { name: "Elegir otro video" }));
+    expect(opened).toHaveBeenCalledOnce();
+    await userEvent.upload(input, clip());
+    await waitFor(() => expect(router.state.location.pathname).toBe("/v/a000000001"));
   });
 
   it("a file that is not a video is refused before going up", async () => {

@@ -1,16 +1,17 @@
 /**
  * «Subir video»: picks a video file, puts it in the library and opens it, ready to comment. What went up is kept, so
- * «Reintentar subida» continues the same video. (To ask Claude for something with a video, there is Crear.)
+ * «Reintentar» continues the same video. (To ask Claude for something with a video, there is Crear.)
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { RotateCw, Upload } from "lucide-react";
 import { useRef, useState, type ChangeEvent } from "react";
-import { Button } from "../../ui/button.tsx";
+import { Button, IconButton } from "../../ui/button.tsx";
 import { notify } from "../../ui/toaster.tsx";
 import { useApi } from "../api/api-context.tsx";
 import { LIBRARY_KEYS } from "../api/queries/library.ts";
 import { RAW_VIDEO_ACCEPT, isVideoFile, uploadJobOfFile } from "../lib/raw-videos.ts";
+import { liteKeys } from "../routes/lite/lite-queries.ts";
 import { useLeaveGuard } from "../lib/use-leave-guard.ts";
 import { uploadRecording, type UploadJob } from "../lib/video-upload.ts";
 import { reasonForPerson } from "./api-error-notice.tsx";
@@ -51,7 +52,10 @@ export function UploadVideoButton({
       sent.job = job; // kept with what goes up, for the next try
       return uploadRecording(api, job, { local: true, onProgress: setPercent });
     },
-    onSuccess: () => void cache.invalidateQueries({ queryKey: LIBRARY_KEYS.videos }),
+    onSuccess: () => {
+      void cache.invalidateQueries({ queryKey: LIBRARY_KEYS.videos });
+      void cache.invalidateQueries({ queryKey: liteKeys.videos });
+    },
     onError: (uploadError, { file }) => {
       console.error(`UploadVideoButton no pudo subir "${file.name}" (carpeta ${folderId ?? "ninguna"})`, uploadError);
       notify.error(`No se pudo subir «${file.name}»: ${reasonForPerson(uploadError)}`);
@@ -87,20 +91,27 @@ export function UploadVideoButton({
         className="hidden"
         onChange={pick}
       />
+      {failed ? (
+        <IconButton
+          label="Reintentar"
+          variant="outline"
+          className={className}
+          icon={<RotateCw />}
+          onClick={() => start(failed)}
+        />
+      ) : null}
       <Button
         variant="outline"
         className={className}
         disabled={upload.isPending}
-        onClick={() => (failed ? start(failed) : pickerRef.current?.click())}
+        onClick={() => pickerRef.current?.click()}
       >
-        {failed ? <RotateCw /> : <Upload />}
+        <Upload />
         {upload.isPending ? (
           `Subiendo ${percent}%`
-        ) : failed ? (
-          "Reintentar subida"
         ) : (
           // on a phone the icon alone leaves room for the search and the title
-          <span className="max-sm:sr-only">Subir video</span>
+          <span className="max-sm:sr-only">{failed ? "Elegir otro video" : "Subir video"}</span>
         )}
       </Button>
     </>

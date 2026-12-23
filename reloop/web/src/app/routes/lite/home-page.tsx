@@ -78,8 +78,9 @@ export function HomePage({ tab }: { tab: HomeTab }) {
           <h1 className="min-w-0 flex-1 display-title text-[40px] leading-none [overflow-wrap:anywhere]">
             {TAB_TITLES[tab]}
           </h1>
-          {tab === "review" && !selecting && hasLocalWorkspace() ? (
-            <UploadVideoButton lite className="mb-1.5 flex-none" />
+          {tab === "review" && hasLocalWorkspace() ? (
+            // hidden, not gone, while choosing several: a video may be going up
+            <UploadVideoButton lite className={cn("mb-1.5 flex-none", selecting && "hidden")} />
           ) : null}
           {tab === "review" ? (
             <Button
