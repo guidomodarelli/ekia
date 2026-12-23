@@ -416,6 +416,7 @@ export function LibraryPage() {
               setQuery(text);
             }}
             onNewVideo={() => recorder.openSetup(folderId)}
+            folderId={folderId}
             ownerName={ownerName}
           />
         }

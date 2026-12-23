@@ -1,24 +1,27 @@
-/** The library's top bar: the search (every folder), «Nuevo video» and the owner's initials. */
+/** The library's top bar: the search (every folder), «Subir video», «Nuevo video» (records one) and the owner's initials. */
 import { Button } from "../../../ui/button.tsx";
 import { TextInput } from "../../../ui/fields.tsx";
+import { UploadVideoButton } from "../../components/upload-video-button.tsx";
 import { SearchIcon } from "../../components/icons.tsx";
 import { initials } from "./library-format.ts";
 
 /**
  * The bar's controls (the sidebar layout puts them next to its menu button).
  *
- * @param props the search text and what typing does, what «Nuevo video» does and the owner's name.
+ * @param props the search text and what typing does, what «Nuevo video» does, the open folder and the owner's name.
  * @returns the controls.
  */
 export function LibraryHeader({
   query,
   onQuery,
   onNewVideo,
+  folderId,
   ownerName,
 }: {
   query: string;
   onQuery: (text: string) => void;
   onNewVideo: () => void;
+  folderId: string | null;
   ownerName: string | null;
 }) {
   return (
@@ -35,6 +38,7 @@ export function LibraryHeader({
         />
       </label>
       <div className="ml-auto flex flex-none items-center gap-2">
+        <UploadVideoButton folderId={folderId} />
         <Button variant="destructive" className="whitespace-nowrap max-sm:px-3" onClick={onNewVideo}>
           <span className="size-2 rounded-full bg-current" aria-hidden="true" />
           Nuevo video

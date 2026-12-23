@@ -217,7 +217,7 @@ describe("library: views", () => {
     });
     mountAt("/biblioteca", server);
 
-    expect(await screen.findByRole("heading", { name: "Grabá tu primer video" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Todavía no hay videos" })).toBeTruthy();
   });
 
   it("tells the person when Reloop cannot give the library", async () => {
@@ -515,6 +515,57 @@ describe("library: folders, trash and Claude atento", () => {
     expect(await screen.findByText("Carpeta borrada")).toBeTruthy();
     await waitFor(() => expect(router.state.location.search).toEqual({}));
     expect(server.requests.some((request) => request.method === "DELETE")).toBe(true);
+  });
+});
+
+const clip = () => new File(["video"], "Mi reel.mp4", { type: "video/mp4" });
+const picker = () => screen.findByLabelText("Elegir el video para subir", { selector: "input" });
+
+describe("library: uploading a video", () => {
+  const uploadRoutes: FakeRoutes = {
+    "POST /api/upload/start": { status: 200, body: { vid: "a000000001" } },
+    "POST /api/upload/open": { status: 200, body: { uploadId: "subida" } },
+    "PUT /api/upload/part": { status: 200, body: { partNumber: 1, etag: "etag" } },
+    "POST /api/upload/finish": { status: 200, body: { url: "http://reloop/v/x" } },
+  };
+
+  it("goes up to the open folder and opens it, ready to comment", async () => {
+    const server = await startLibraryReloop(uploadRoutes);
+    const router = mountAt("/biblioteca?carpeta=reels", server);
+    await screen.findByRole("heading", { level: 1, name: "Reels" });
+    expect(screen.getByRole("button", { name: "Subir video" })).toBeTruthy();
+
+    await userEvent.upload(await picker(), clip());
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/v/a000000001"));
+    const start = server.requests.find((request) => request.path === "/api/upload/start");
+    expect(start?.json).toMatchObject({ title: "Mi reel", folder: "reels" });
+  });
+
+  it("says why it did not go up, and trying again continues the same video", async () => {
+    let refuses = true;
+    const server = await startLibraryReloop({
+      ...uploadRoutes,
+      "POST /api/upload/open": () =>
+        refuses ? { status: 507, body: { error: "No hay lugar" } } : { status: 200, body: { uploadId: "subida" } },
+    });
+    const router = mountAt("/biblioteca", server);
+    await userEvent.upload(await picker(), clip());
+
+    expect(await screen.findByText(/No se pudo subir «Mi reel.mp4»: No hay lugar/)).toBeTruthy();
+    refuses = false;
+    await userEvent.click(screen.getByRole("button", { name: "Reintentar subida" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/v/a000000001"));
+    expect(server.requests.filter((request) => request.path === "/api/upload/start")).toHaveLength(1);
+  });
+
+  it("a file that is not a video is refused before going up", async () => {
+    const server = await startLibraryReloop(uploadRoutes);
+    mountAt("/biblioteca", server);
+    const notes = new File(["hola"], "notas.txt", { type: "text/plain" });
+    await userEvent.setup({ applyAccept: false }).upload(await picker(), notes);
+    expect(await screen.findByText("«notas.txt» no es un video.")).toBeTruthy();
+    expect(server.requests.some((request) => request.path.startsWith("/api/upload"))).toBe(false);
   });
 });
 

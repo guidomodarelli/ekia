@@ -92,7 +92,7 @@ describe("libraryView", () => {
 
   it("says why a view is empty", () => {
     expect(libraryView({ videos: [], folders: [], folderId: null, query: "", statusFilter: "" }).empty?.heading).toBe(
-      "Grabá tu primer video",
+      "Todavía no hay videos",
     );
     expect(libraryView({ videos, folders, folderId: null, query: "zzz", statusFilter: "" }).empty?.heading).toBe(
       "No hay videos con ese nombre",

@@ -13,9 +13,9 @@ import { XIcon } from "lucide-react";
 import { cn } from "cn";
 import { useApi } from "../api/api-context.tsx";
 import type { NewProjectSent, ProjectChangeSent } from "../../server/routes/scale.ts";
-import { createUploadJob, titleOfFile, uploadRecording } from "../lib/video-upload.ts";
+import { uploadRecording } from "../lib/video-upload.ts";
 import { fileSizeText } from "../lib/file-size.ts";
-import { RAW_VIDEO_ACCEPT, isVideoFile, probeVideo, videoTypeOf } from "../lib/raw-videos.ts";
+import { RAW_VIDEO_ACCEPT, isVideoFile, uploadJobOfFile } from "../lib/raw-videos.ts";
 import { PROJECT_GROUPS, type ProjectGroupId } from "../routes/scale/scale-model.ts";
 import { MAX_RAW_VIDEO_PATH_LENGTH, RAW_VIDEO_PATH_FIELD, tooLong } from "../../comun/length-limits.ts";
 import { reasonForPerson } from "./api-error-notice.tsx";
@@ -188,17 +188,7 @@ export function NewProjectDialog({
 
   /** Uploads one raw video to the project's «Crudos» folder. */
   const uploadOne = async (raw: RawFile, rawFolderId: string | null): Promise<string> => {
-    const probe = await probeVideo(raw.file);
-    const type = videoTypeOf(raw.file);
-    const job = createUploadJob({
-      title: titleOfFile(raw.file.name.replace(/\.[^.]+$/, "")),
-      folder: rawFolderId,
-      ...probe,
-      withCamera: false,
-      // the type it goes up with, also for a file the browser gave none
-      video: raw.file.type ? raw.file : raw.file.slice(0, raw.file.size, type),
-      audio: null,
-    });
+    const job = await uploadJobOfFile(raw.file, rawFolderId);
     updateFile(raw.key, { uploading: true, failed: false });
     try {
       const vid = await uploadRecording(api, job, {

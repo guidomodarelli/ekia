@@ -219,6 +219,19 @@ describe("Reloop Lite", () => {
     await reloop.stop();
   });
 
+  it("uploads a video from Revisar and opens it", async () => {
+    Object.assign(routes, {
+      "POST /api/upload/start": { status: 200, body: { vid: REEL } },
+      "POST /api/upload/open": { status: 200, body: { uploadId: "subida" } },
+      "PUT /api/upload/part": { status: 200, body: { partNumber: 1, etag: "etag" } },
+      "POST /api/upload/finish": { status: 200, body: { url: "http://reloop/v/x" } },
+    });
+    const router = mountAt("/lite", reloop.baseUrl);
+    const picker = await screen.findByLabelText("Elegir el video para subir", { selector: "input" });
+    await userEvent.upload(picker, new File(["video"], "Mi reel.mov", { type: "video/quicktime" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/lite/v/${REEL}`));
+  });
+
   it("saves, reopens and edits an outcome without losing tiny metrics", async () => {
     const path = `/api/outcomes/${REEL}`;
     const history: { revision: number; savedAt: string; values: unknown }[] = [];
