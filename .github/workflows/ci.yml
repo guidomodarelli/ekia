@@ -142,6 +142,8 @@ jobs:
         working-directory: tools/hyperframes
         run: |
           bun install --frozen-lockfile
+          cd ../motion
+          bun install --frozen-lockfile
           cd ../../reloop
           bunx playwright-core install --with-deps chromium
 
@@ -149,4 +151,4 @@ jobs:
         working-directory: tools
         env:
           EKIA_HYPERFRAMES: "on"
-        run: ../python/bin/python -m pytest -n 0 tests/test_hyperframes.py tests/test_hybrid_reel.py tests/test_director_scenes_render.py tests/test_reel_render.py
+        run: ../python/bin/python -m pytest -n 0 tests/test_hyperframes.py tests/test_hybrid_reel.py tests/test_director_scenes_render.py tests/test_reel_render.py tests/test_motion_render.py

@@ -243,7 +243,7 @@ class CommandTests(InstallCase):
     def setUp(self):
         super().setUp()
         self.home, self.kit = self.folder("home"), self.folder("clon")
-        shutil.copytree(TOOLS_DIR, os.path.join(self.kit, "tools"), ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))
+        shutil.copytree(TOOLS_DIR, os.path.join(self.kit, "tools"), ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache", "node_modules"))
         shutil.copy(os.path.join(ff.KIT_DIR, ".python-version"), self.kit)
         shutil.copy(os.path.join(ff.RELOOP, "package.json"), self.folder("clon", "reloop"))
 
@@ -260,7 +260,7 @@ class CommandTests(InstallCase):
         before = self.tree()
         result = self.run_install("--check")
         self.assertEqual(result.returncode, 1, result.stderr)
-        for expected in ("ekia", "Python", "Node", "Bun", "ffmpeg", "transcripción", "Reloop", "Editar con IA", "Arial Black",
+        for expected in ("ekia", "Python", "Node", "Bun", "ffmpeg", "transcripción", "Reloop", "Motor 3D", "Editar con IA", "Arial Black",
                          "editar-reels"):
             self.assertIn(expected, result.stderr)
         self.assertNotIn("Traceback", result.stderr)
