@@ -39,7 +39,7 @@ from editorial.footage import LOOK_AHEAD, SegmentJob, paint
 from editorial.geometry import FPS, FRAME_SIZES
 from editorial.plan import TRANSCRIPT_TOLERANCE, build_plan
 from editorial.quality import review
-from editorial.visual import DEFAULTS, draw_hook, plan_frames  # slides.py reutiliza DEFAULTS y draw_hook.
+from editorial.visual import DEFAULTS, draw_hook, plan_frames  # slides.py reuses DEFAULTS and draw_hook.
 
 LANDSCAPE_LAYOUT = {"hook_y": 172, "sub_y": 900}
 NOMINAL_PEAK_NITS = {"arib-std-b67": 600, "smpte2084": 100}
@@ -70,7 +70,7 @@ def load_words(cfg, duration):
 
 
 def _sdr_filter(source):
-    """Reducir las luces HDR antes de dibujar el blanco de los textos en SDR. Vacío si la toma ya es SDR."""
+    """Lower the HDR highlights before drawing the white of the texts in SDR. Empty if the take is already SDR."""
     metadata = subprocess.check_output([
         ff.ffprobe(), "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=color_transfer",
         "-of", "json", source,
@@ -83,7 +83,7 @@ def _sdr_filter(source):
 
 
 def _clip_filters(source, size):
-    """Un clip de apoyo entra entero en su caja, sobre el fondo de los apoyos."""
+    """An insert clip fits whole in its box, over the background of the inserts."""
     width, height = size
     return ",".join(filter(None, [
         _sdr_filter(source), f"scale={width}:{height}:force_original_aspect_ratio=decrease",
@@ -91,7 +91,7 @@ def _clip_filters(source, size):
 
 
 def _frame_count(source, duration):
-    """El sonido puede durar más que la imagen: se dibujan los cuadros que hay."""
+    """The sound can outlast the picture: only the frames that exist are drawn."""
     footage = b_roll.video_length(source)
     return round((min(footage, duration) if footage else duration) * FPS)
 
@@ -122,7 +122,7 @@ def reel_renderer(cfg, report, words, audio_path):
 
 
 def _decode_filter(source, size):
-    """La misma imagen que recibe el compositor, como un solo filtro, para medir los codificadores con esta toma."""
+    """The same picture the compositor receives, as a single filter, to measure the encoders with this take."""
     width, height = size
     return ",".join(filter(None, [f"fps={FPS}", _sdr_filter(source),
                                   f"scale={width}:{height}:force_original_aspect_ratio=increase",

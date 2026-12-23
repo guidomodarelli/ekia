@@ -1,4 +1,5 @@
-"""Dibuja un tramo del reel: la toma con sus apoyos, el zoom y las capas del plan. Lo corren los procesos de segments.py."""
+"""Draws a segment of the reel: the take with its inserts, the zoom and the layers of the plan. The processes of
+segments.py run it."""
 from contextlib import closing
 from dataclasses import dataclass
 from functools import partial
@@ -14,7 +15,7 @@ from .visual import draw
 
 @dataclass(frozen=True)
 class SegmentJob:
-    """Lo que define los cuadros de un tramo. Con esto se nombra en la caché: ver tools/segments.py."""
+    """What defines the frames of a segment. It names the segment in the cache: see tools/segments.py."""
     plans: list
     placements: list
     source: segments.Source
@@ -22,7 +23,7 @@ class SegmentJob:
 
 
 class _Footage:
-    """Los cuadros de un tramo con sus apoyos, y los vecinos que hacen falta para apoyar el zoom."""
+    """The frames of a segment with their inserts, and the neighbors needed to anchor the zoom."""
 
     def __init__(self, job, indexes, frames):
         self.job, self.stop, self.frames = job, indexes.stop, frames
@@ -44,7 +45,7 @@ class _Footage:
         return self.ready.pop(index)
 
     def pivot(self, support, current, pixels):
-        """El punto de apoyo del gesto de cámara que empezó en el cuadro support."""
+        """The anchor point of the camera gesture that started at frame support."""
         if support not in self.pivots:
             window = range(support, min(support + LOOK_AHEAD, self.job.frame_count))
             if support == current and window.stop <= self.stop:
@@ -61,7 +62,7 @@ class _Footage:
 
 
 def paint(job, indexes, frames, emit):
-    """Un tramo, para segments.render."""
+    """One segment, for segments.render."""
     footage = _Footage(job, indexes, frames)
     with closing(footage.planes):
         for index, plan in zip(indexes, job.plans, strict=True):

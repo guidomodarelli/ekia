@@ -152,7 +152,7 @@ def _ease(progress):
 
 
 def _zoom_scale(event, seconds):
-    """Curva asimétrica con reposo en los extremos."""
+    """Asymmetric curve that rests at both ends."""
     phase = (seconds - event["start"]) / (event["end"] - event["start"])
     peak = 0.35 if event["kind"] == "push" else 0.65
     envelope = _ease(min(phase / peak, (1 - phase) / (1 - peak)))
@@ -160,12 +160,12 @@ def _zoom_scale(event, seconds):
 
 
 def _zoom_inset(scale):
-    """La parte de cada lado que queda afuera del recorte."""
+    """The part of each side left out of the crop."""
     return (1 - 1 / scale) * 0.5
 
 
 def _zoom(pixels, scale, pivot):
-    """El recorte subpíxel evita saltos de 2 px."""
+    """The subpixel crop avoids 2 px jumps."""
     height, width = pixels.shape[:2]
     crop = 2 * _zoom_inset(scale)
     x, y = pivot
@@ -208,7 +208,7 @@ def _overlay(event, words, cfg, size):
 
 
 def _pose(event, sprite, box, seconds):
-    """La capa en un momento de su entrada o su salida, dibujada con Pillow, y dónde va."""
+    """The layer at one moment of its entrance or exit, drawn with Pillow, and where it goes."""
     duration = event["end"] - event["start"]
     enter = _ease((seconds - event["start"]) / min(ENTER_SECONDS, duration / 3))
     leave = _ease((event["end"] - seconds) / min(EXIT_SECONDS, duration / 3))
@@ -229,7 +229,7 @@ def _focus_box(event, anchor, start, end):
 
 
 def _underline(box, event, seconds):
-    """Trazo que se dibuja de izquierda a derecha y se retira por el mismo eje al salir la palabra."""
+    """A stroke drawn from left to right that leaves along the same axis when the word goes out."""
     if event.get("static"):
         enter = leave = 1
     else:
@@ -286,15 +286,15 @@ def visual_events(report, words, cfg):
 
 @dataclass(frozen=True)
 class FramePlan:
-    """Todo lo que se dibuja sobre la imagen de un cuadro, ya medido: no depende del cuadro anterior."""
-    camera: tuple    # (escala, cuadro desde el que se busca el punto de apoyo o None si va centrado)
-    layers: tuple    # (imagen RGBA, x, y)
+    """Everything drawn over the picture of a frame, already measured: it does not depend on the previous frame."""
+    camera: tuple    # (scale, frame where the search for the anchor point starts, or None if centered)
+    layers: tuple    # (RGBA image, x, y)
     underline: tuple | None
     color: tuple
 
 
 def plan_frames(report, words, cfg, size):
-    """El plan de cada cuadro, en orden y sin fin. Anota en el informe las cajas y si la cámara se mueve."""
+    """The plan of each frame, in order and without end. Notes in the report the boxes and whether the camera moves."""
     report["camera_motion"] = False
     events = visual_events(report, words, cfg)
     drawn = [event for event in events if event["layer"] != "camera" and event.get("kind") != "underline"]
@@ -308,7 +308,7 @@ def plan_frames(report, words, cfg, size):
 
 
 def _plan_frames(report, words, cfg, size, events, ready=None):
-    """ready son las capas de HyperFrames por evento. Sin ellas, cada pose la dibuja Pillow."""
+    """ready holds the HyperFrames layers of each event. Without them, Pillow draws every pose."""
     pending = iter(events)
     upcoming = next(pending, None)
     active = []
@@ -371,7 +371,7 @@ def _plan_frames(report, words, cfg, size, events, ready=None):
 
 
 def draw(pixels, plan, find_pivot):
-    """Dibujar el plan sobre un cuadro RGBA. find_pivot(cuadro) da el punto de apoyo del zoom que empieza ahí."""
+    """Draw the plan on an RGBA frame. find_pivot(frame) gives the anchor point of the zoom that starts there."""
     for scale, support in plan.camera:
         pixels = _zoom(pixels, scale, CENTER if support is None else find_pivot(support))
     canvas = raster.canvas(pixels)
@@ -383,7 +383,7 @@ def draw(pixels, plan, find_pivot):
 
 
 def compose(frames, report, words, cfg):
-    """Combinar los eventos sobre cuadros RGB sueltos y registrar su extensión en píxeles."""
+    """Combine the events over loose RGB frames and record their extent in pixels."""
     pivots, plans = {}, None
     for window in frame_windows(frames):
         plans = plans or plan_frames(report, words, cfg, window[0].size)

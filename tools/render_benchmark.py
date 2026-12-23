@@ -27,7 +27,7 @@ PHRASES = ("No sos desorganizado. El problema es que nadie te enseñó un sistem
 
 
 def make_take(folder, seconds):
-    """1080×1920 a 30 cuadros por segundo con grano, movimiento y sonido, y su transcripción."""
+    """1080×1920 at 30 frames per second with grain, motion and sound, and its transcript."""
     take = Path(folder) / "take.mp4"
     subprocess.run([
         ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", f"gradients=s=1080x1920:r=30:n=6:speed=0.01:seed=4:d={seconds}",
@@ -52,7 +52,7 @@ def write_words(take, words):
 
 
 def measure(render, seconds):
-    """render(toma, palabras, salida) hace el reel entero. Devuelve los segundos de cada caso."""
+    """render(take, words, output) makes the whole reel. Returns the seconds of each case."""
     results = {}
     previous = os.environ.get(render_cache.VARIABLE)
     with tempfile.TemporaryDirectory(prefix="ekia-benchmark-") as folder:

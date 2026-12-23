@@ -87,18 +87,18 @@ def _viewport(size, events, cfg):
 
 @dataclass(frozen=True)
 class Placement:
-    """Un apoyo ya ubicado: qué cuadros cubre y en qué caja del cuadro va."""
+    """A placed insert: which frames it covers and which box of the frame it goes in."""
     path: str
     first: int
     stop: int
     x: int
     y: int
     viewport: tuple
-    filters: str   # cómo se decodifica un clip; vacío en una imagen fija
+    filters: str   # how a clip is decoded; empty for a still picture
 
 
 def placements(cfg, report, words, clip_filters):
-    """clip_filters(ruta, caja) da los filtros de FFmpeg para que un clip entre en su caja."""
+    """clip_filters(path, box) gives the FFmpeg filters that fit a clip into its box."""
     size = (report["width"], report["height"])
     events = visual_events(report, words, cfg)
     placed = []
@@ -114,7 +114,7 @@ def placements(cfg, report, words, clip_filters):
 
 
 class Planes:
-    """Sustituye la imagen de la toma en los cuadros de cada apoyo. Lee cada clip en orden desde donde se lo piden."""
+    """Replaces the picture of the take in the frames of each insert. Reads each clip in order from wherever it is asked."""
 
     def __init__(self, placed, fps):
         self.placed, self.fps = placed, fps
@@ -122,7 +122,7 @@ class Planes:
         self._next = None
 
     def cover(self, index, pixels):
-        """El cuadro (RGBA) con su apoyo, o el mismo si no hay ninguno."""
+        """The frame (RGBA) with its insert, or the same one if there is none."""
         placement = next((item for item in self.placed if item.first <= index < item.stop), None)
         if placement is None:
             return pixels
