@@ -266,6 +266,7 @@ export async function changeJob(env: Bindings, id: string, sent: Record<string, 
     case "resume":
       if (!canResume(job.state)) fail(409, JOB_CONFLICT);
       job.state = "queued";
+      await takePiece(env, job);
       break;
     default:
       fail(400, "Elegí cómo seguir con este pedido.");

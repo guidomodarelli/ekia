@@ -167,6 +167,12 @@ describe("durable jobs", () => {
     await command(1, "cancel", waiting);
     expect(await state(), `${releaseError}`).toMatchObject({ estado: "revisar", trabajando: null });
 
+    // taken up again: it is busy from that moment
+    await command(2, "resume", waiting);
+    expect((await state())["estado"], `${takenError}`).toBe("hacer_de_nuevo");
+    await command(3, "cancel", waiting);
+    expect(await state(), `${releaseError}`).toMatchObject({ estado: "revisar", trabajando: null });
+
     // Claude was on it: it may still say it is working until it stops
     const taken = jobs + "/be11223344556677";
     await server.json("PUT", taken, { json: redo });
