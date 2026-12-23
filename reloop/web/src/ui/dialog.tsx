@@ -188,7 +188,16 @@ export function Sheet({
         {hideCloseButton ? null : (
           <TooltipProvider>
             <SheetClose asChild>
-              <IconButton label={CLOSE_LABEL} icon={<X />} size="icon-sm" className="absolute top-3 right-3" />
+              <IconButton
+                label={CLOSE_LABEL}
+                icon={<X />}
+                size="icon-sm"
+                className={cn(
+                  "absolute right-3",
+                  // the other sides reach the top of the screen: on an iPhone, the status bar is there
+                  side === "bottom" ? "top-3" : "top-[calc(0.75rem+env(safe-area-inset-top,0px))]",
+                )}
+              />
             </SheetClose>
           </TooltipProvider>
         )}

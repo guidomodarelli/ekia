@@ -105,6 +105,22 @@ it("reserva Bricolage Grotesque 800 y el espaciado compacto para los títulos de
   expect.soft(await typography(dialog.getByRole("heading", { name: "Nuevo proyecto" })), message).toEqual(titleStyle);
 });
 
+it("deja la ✕ de un panel lateral debajo de la barra de estado del iPhone", async ({ onTestFinished }) => {
+  const statusBar = 47;
+  const screen = MAIN_SCREENS.find((candidate) => candidate.routePath === "/lite/v/$id")!;
+  const { page, context } = await visit(screen, VIEWPORTS[1]!);
+  onTestFinished(() => context.close());
+  const devTools = await context.newCDPSession(page);
+  await devTools.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: statusBar } });
+  await page.getByRole("button", { name: /^Comentarios/ }).click();
+  const close = page.getByRole("dialog", { name: "Comentarios" }).getByRole("button", { name: "Cerrar" });
+  await close.waitFor({ state: "visible" });
+  expect(
+    (await close.boundingBox())!.y,
+    "ERROR: la ✕ queda debajo de la hora y la batería del iPhone. POR QUÉ: ahí no se puede tocar. CÓMO: sumá env(safe-area-inset-top) a la ✕ de Sheet (reloop/web/src/ui/dialog.tsx).",
+  ).toBeGreaterThanOrEqual(statusBar);
+});
+
 it.for([
   { lite: false, width: 1440 },
   { lite: false, width: 320 },
