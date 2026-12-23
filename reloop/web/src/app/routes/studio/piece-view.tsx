@@ -587,11 +587,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
             </>
           ) : (
             <>
-              <FooterText>
-                {pendingCount
-                  ? `${plural(pendingCount, "comentario")} sin pedir.`
-                  : "Marcá y comentá lo que cambiarías, o aprobala si ya está."}
-              </FooterText>
+              {pendingCount ? <FooterText>{plural(pendingCount, "comentario")} sin pedir.</FooterText> : null}
               <Button
                 variant={pendingCount ? "default" : "outline"}
                 size="lg"

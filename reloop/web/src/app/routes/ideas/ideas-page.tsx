@@ -266,9 +266,7 @@ export function IdeasPage() {
               </div>
             )
           ) : !ideas.length ? (
-            <EmptyState title="Todavía no anotaste ideas" icon={<Lightbulb />} className="mx-auto max-w-[360px] py-6">
-              Escribí o dictá la primera arriba, o contásela a Claude y pedile «guardá esta idea».
-            </EmptyState>
+            <EmptyState title="Todavía no anotaste ideas" icon={<Lightbulb />} className="mx-auto max-w-[360px] py-6" />
           ) : (
             <>
               <SegmentedControl
