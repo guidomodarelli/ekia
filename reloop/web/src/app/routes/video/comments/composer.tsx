@@ -166,7 +166,7 @@ export function Composer() {
           // it grows with the text up to a third of the screen (then it scrolls), never shorter than three lines
           className="block min-h-[82px] max-h-[33svh] w-full pr-11"
           rows={3}
-          placeholder="Escribí o dictá con ⌃ Control… (podés dibujar sobre el video)"
+          placeholder="Tu comentario…"
           aria-label="Comentario"
           value={composerText}
           onChange={(event) => review.setComposerText(event.currentTarget.value)}

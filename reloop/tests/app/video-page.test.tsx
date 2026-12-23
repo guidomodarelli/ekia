@@ -262,7 +262,7 @@ describe("comentar", () => {
     reloop = await startVideoReloop();
     mountVideo(reloop);
     typeInto(await screen.findByPlaceholderText("Tu nombre"), "Ana");
-    typeInto(screen.getByPlaceholderText(/Escribí o dictá/), "Subí la música");
+    typeInto(screen.getByRole("textbox", { name: "Comentario" }), "Subí la música");
     fireEvent.click(screen.getByRole("button", { name: /Comentar en 00:00:00:00/ }));
 
     const request = await waitForRequest(reloop, "POST", `/api/comment/${VID}`);
@@ -275,7 +275,7 @@ describe("comentar", () => {
   it("sin nombre avisa y no manda nada", async () => {
     reloop = await startVideoReloop();
     mountVideo(reloop);
-    typeInto(await screen.findByPlaceholderText(/Escribí o dictá/), "Hola");
+    typeInto(await screen.findByRole("textbox", { name: "Comentario" }), "Hola");
     fireEvent.click(screen.getByRole("button", { name: /Comentar en/ }));
 
     expect(await screen.findByText("Poné tu nombre")).toBeTruthy();
@@ -306,7 +306,7 @@ describe("comentar", () => {
 
     const [commentRow] = within(screen.getByRole("list", { name: "Comentarios" })).getAllByRole("listitem");
     fireEvent.click(within(commentRow as HTMLElement).getByRole("button", { name: "Editar" }));
-    const box = screen.getByPlaceholderText(/Escribí o dictá/) as HTMLTextAreaElement;
+    const box = screen.getByRole("textbox", { name: "Comentario" }) as HTMLTextAreaElement;
     await vi.waitFor(() => expect(box.value).toBe("Muy largo"));
     typeInto(box, "Más corto");
     fireEvent.click(screen.getByRole("button", { name: /Guardar cambios en/ }));
@@ -624,7 +624,7 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
     reloop = await startVideoReloop();
     const router = mountVideo(reloop);
     const navigation = await screen.findByRole("navigation", { name: "Otros videos de la carpeta" });
-    typeInto(screen.getByPlaceholderText(/Escribí o dictá/), "Todavía no lo mandé");
+    typeInto(screen.getByRole("textbox", { name: "Comentario" }), "Todavía no lo mandé");
 
     fireEvent.click(within(navigation).getByRole("button", { name: /Siguiente/ }));
     const question = await screen.findByRole("alertdialog", {
@@ -713,7 +713,7 @@ describe("el teclado", () => {
   it("los atajos no se disparan mientras se escribe un comentario", async () => {
     reloop = await startVideoReloop();
     mountVideo(reloop);
-    const box = await screen.findByPlaceholderText(/Escribí o dictá/);
+    const box = await screen.findByRole("textbox", { name: "Comentario" });
 
     fireEvent.keyDown(box, { key: "r" });
 
