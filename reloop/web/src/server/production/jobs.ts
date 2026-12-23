@@ -193,8 +193,11 @@ async function takePiece(env: Bindings, job: Job): Promise<void> {
   if (!taken) fail(409, "La pieza cambió mientras se pedía. Volvé a intentar.");
 }
 
-/** The piece of a canceled redo goes back to review: nobody is on it, whoever has the page open. */
-async function releasePiece(env: Bindings, job: Job): Promise<void> {
+/**
+ * The piece of a canceled redo goes back to review: nobody is on it, whoever has the page open. When the assistant
+ * says it stopped (`stopped`), the piece was already released on canceling: if it is «Hacer de nuevo» it is another request's.
+ */
+async function releasePiece(env: Bindings, job: Job, stopped = false): Promise<void> {
   const id = redonePieceId(job);
   if (!id || (job.state !== "cancelling" && job.state !== "cancelled")) return;
   const current = await readPiece(env, pieceKey(id));
@@ -203,7 +206,8 @@ async function releasePiece(env: Bindings, job: Job): Promise<void> {
     env,
     id,
     (piece) => {
-      if (piece.estado !== "hacer_de_nuevo" && !piece.trabajando) return false;
+      if (stopped ? piece.estado === "hacer_de_nuevo" : piece.estado !== "hacer_de_nuevo" && !piece.trabajando)
+        return false;
       if (piece.estado === "hacer_de_nuevo") piece.estado = "revisar";
       piece.trabajando = null;
     },
@@ -331,6 +335,6 @@ export async function reportJob(env: Bindings, id: string, sent: Record<string, 
   }
   await keepLearned(env, job.projectId, learned, "Lo pediste en «" + job.title + "»");
   const saved = await save(env, job, etag, sent.event !== "progress");
-  await releasePiece(env, saved);
+  await releasePiece(env, saved, true);
   return saved;
 }

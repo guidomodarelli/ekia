@@ -184,6 +184,17 @@ describe("durable jobs", () => {
     await report(lease, "cancelled", "Frenado", [], taken);
     expect(await state(), `${releaseError}`).toMatchObject({ estado: "revisar", trabajando: null });
 
+    // asked again while the first one was still stopping: its late stop does not free the piece of the new request
+    const stopping = jobs + "/af11223344556677";
+    await server.json("PUT", stopping, { json: redo });
+    const [, slow] = await claim(stopping, "codex");
+    await command(slow.job.revision, "cancel", stopping);
+    const again = jobs + "/ae11223344556677";
+    await server.json("PUT", again, { json: redo });
+    await report(slow.lease, "cancelled", "Frenado", [], stopping);
+    expect((await state())["estado"], `${takenError}`).toBe("hacer_de_nuevo");
+    await command(1, "cancel", again);
+
     // approved in the meantime: canceling an old request does not undo it
     const late = jobs + "/bf11223344556677";
     await server.json("PUT", late, { json: redo });
