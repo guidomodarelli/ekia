@@ -239,25 +239,25 @@ describe("refusalOfStoryFile", () => {
 const withGroup = (id: string, purpose: string, status: Story["status"] = "idea") => story(id, status, { purpose });
 
 describe("storiesInGroups", () => {
-  it("lists the groups in their order (De marca, Vender sin vender, De venta), each with its line, and the stories without a group last", () => {
+  it("lists the groups with stories first, in their order, each with its line, and the empty ones last", () => {
     const groups = storiesInGroups(
       [withGroup("a", "sell"), withGroup("b", "brand"), withGroup("c", ""), withGroup("d", "brand")],
       "all",
     );
     expect(groups.map((group) => [group.label, group.stories.map((one) => one.id)])).toEqual([
       ["De marca", ["b", "d"]],
-      ["Vender sin vender", []],
       ["De venta", ["a"]],
       ["Sin elegir", ["c"]],
+      ["Vender sin vender", []],
     ]);
     expect(groups.every((group) => group.hint.length > 0)).toBe(true);
   });
 
   it("leaves «Sin elegir» out when nothing is in it, and keeps the empty groups", () => {
     const groups = storiesInGroups([withGroup("a", "show")], "all");
-    expect(groups.map((group) => group.label)).toEqual(["De marca", "Vender sin vender", "De venta"]);
-    expect(groups[1]!.stories).toHaveLength(1);
-    expect(groups[0]!.stories).toEqual([]);
+    expect(groups.map((group) => group.label)).toEqual(["Vender sin vender", "De marca", "De venta"]);
+    expect(groups[0]!.stories).toHaveLength(1);
+    expect(groups[1]!.stories).toEqual([]);
   });
 
   it("combines with the status filter", () => {
@@ -268,8 +268,8 @@ describe("storiesInGroups", () => {
     ];
     expect(storiesInGroups(stories, "pending").map((group) => group.stories.map((one) => one.id))).toEqual([
       ["b"],
-      [],
       ["c"],
+      [],
     ]);
     expect(storiesInGroups(stories, "published").map((group) => group.stories.length)).toEqual([1, 0, 0]);
   });

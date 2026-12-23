@@ -536,6 +536,29 @@ describe("the stories page", () => {
       expect((created!.json as { frames: Frame[] }).frames).toHaveLength(1);
     });
 
+    it("writes over what a new story starts with, without erasing it first", async () => {
+      const user = newUser();
+      mountAt("/stories", reloop.baseUrl);
+      await user.click(await screen.findByRole("button", { name: /Nueva historia/ }));
+      const title = await screen.findByRole("textbox", { name: "Título de la historia" });
+      expect(
+        document.activeElement,
+        "ERROR: El título de una historia nueva no toma el foco. POR QUÉ: es lo primero que se escribe y pide un clic de más. CÓMO: revisá autoFocus en story-editor.tsx.",
+      ).toBe(title);
+      await user.keyboard("Mi mañana");
+      expect(
+        (title as HTMLTextAreaElement).value,
+        "ERROR: Lo escrito se sumó al texto inicial. POR QUÉ: habría que borrarlo a mano. CÓMO: usá selectStarterText al tomar el foco.",
+      ).toBe("Mi mañana");
+      const seen = screen.getByLabelText<HTMLTextAreaElement>("Qué se ve en la pantalla 1");
+      seen.focus();
+      await user.keyboard("Foto del café");
+      expect(
+        seen.value,
+        "ERROR: Lo escrito se sumó al texto inicial de la pantalla. POR QUÉ: habría que borrarlo a mano. CÓMO: usá selectStarterText en story-frame-editor.tsx.",
+      ).toBe("Foto del café");
+    });
+
     it("sends the request with the topic and the purpose, and takes the choice when Claude proposes", async () => {
       const user = newUser();
       mountAt("/stories", reloop.baseUrl);
