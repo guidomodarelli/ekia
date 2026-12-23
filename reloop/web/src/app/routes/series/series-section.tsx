@@ -126,8 +126,8 @@ export function SeriesSection({
     else notify.error("Un episodio necesita un tema: escribilo o borrá el episodio.");
     editor.leftField();
   }
-  function move(from: number, direction: -1 | 1): void {
-    editor.change({ episodes: moveEpisode(episodes, from, from + direction) });
+  function move(from: number, to: number): void {
+    editor.change({ episodes: moveEpisode(episodes, from, to) });
   }
   function deleteEpisode(id: string): void {
     const index = editor.shown.episodes.findIndex((one) => one.id === id);
@@ -247,7 +247,7 @@ export function SeriesSection({
             onTopicType={(topic) => typeTopic(episode.id, topic)}
             onTopicDone={(topic) => leaveTopic(episode.id, topic)}
             onChange={(patch: EpisodePatch) => changeEpisode(episode.id, patch)}
-            onMove={(direction) => move(index, direction)}
+            onMove={(place) => move(index, place - 1)}
             onDelete={() => deleteEpisode(episode.id)}
             onCreateScript={() => void createScript(episode.id)}
           />

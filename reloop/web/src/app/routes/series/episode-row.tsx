@@ -1,13 +1,14 @@
 /**
- * One episode of a series, as a row (no card): its place, the day (with its weekday), the topic (written whole, it grows
- * with the text), what it is for and its format (the scripts' own menus, with the suggested formats first), whether it
- * already has a script (with the script's state and a link) or «Crear guion», and the buttons to move it up or down and
- * to delete it. The topic and a day typed with the keyboard save on leaving the box; a day chosen in the calendar and the menus, at once.
+ * One episode of a series, as a row (no card): its place (choosing another moves it), the day (with its weekday), the
+ * topic (written whole, it grows with the text), what it is for and its format (the scripts' own menus, with the
+ * suggested formats first), its scripts (with their state and a link) or «Crear guion», and the button to delete it.
+ * The topic and a day typed with the keyboard save on leaving the box; a day chosen in the calendar and the menus, at once.
  */
-import { ArrowDown, ArrowUp, FileText, Trash2 } from "lucide-react";
+import { FileText, Trash2 } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { ChoiceMenu } from "../../../ui/choice-menu.tsx";
 import { AutoGrowTextarea } from "../../../ui/fields.tsx";
+import { PlaceSelect } from "../../../ui/place-select.tsx";
 import { StatusBadge } from "../../../ui/status.tsx";
 import { Link } from "@tanstack/react-router";
 import type { Episode } from "../../api/queries/series.ts";
@@ -58,7 +59,8 @@ export function EpisodeRow({
   onTopicType: (topic: string) => void;
   onTopicDone: (topic: string) => void;
   onChange: (patch: EpisodePatch) => void;
-  onMove: (direction: -1 | 1) => void;
+  /** Another place was chosen for it (from 1). */
+  onMove: (position: number) => void;
   onDelete: () => void;
   /** «Crear guion» was clicked (a plain click: Guiones opens once this series' saves are done). */
   onCreateScript: () => void;
@@ -69,9 +71,13 @@ export function EpisodeRow({
   const onlyOne = total === 1;
   return (
     <li className="flex gap-3 border-b border-border py-4 last:border-b-0">
-      <span aria-hidden="true" className="w-6 shrink-0 pt-2 text-right text-sm text-muted-foreground tabular-nums">
-        {position}
-      </span>
+      <PlaceSelect
+        label={`Lugar del episodio ${position}`}
+        position={position}
+        total={total}
+        disabled={!online}
+        onMove={onMove}
+      />
       <div className="min-w-0 flex-1">
         <AutoGrowTextarea
           rows={1}
@@ -130,7 +136,6 @@ export function EpisodeRow({
             ))
           ) : (
             <>
-              <span>Sin guion</span>
               <Button asChild variant="outline" size="xs">
                 <Link
                   to="/preproduction"
@@ -151,21 +156,7 @@ export function EpisodeRow({
           )}
         </div>
       </div>
-      <div className="flex shrink-0 flex-col items-center sm:flex-row sm:items-start">
-        <IconButton
-          label={`Subir el episodio ${position}`}
-          size="icon-sm"
-          icon={<ArrowUp className="size-4" />}
-          disabled={!online || position === 1}
-          onClick={() => onMove(-1)}
-        />
-        <IconButton
-          label={`Bajar el episodio ${position}`}
-          size="icon-sm"
-          icon={<ArrowDown className="size-4" />}
-          disabled={!online || position === total}
-          onClick={() => onMove(1)}
-        />
+      <div className="shrink-0">
         <IconButton
           label={
             onlyOne ? `Borrar el episodio ${position} (es el único: borrá la serie)` : `Borrar el episodio ${position}`
