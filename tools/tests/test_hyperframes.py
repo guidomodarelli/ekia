@@ -63,8 +63,9 @@ def test_cells_keep_their_own_pose_order_and_size_and_are_reused(tmp_path, monke
         pytest.skip("HyperFrames no está instalado")
     monkeypatch.setenv(render_cache.VARIABLE, str(tmp_path / "cache"))
     calls = []
-    original = hyperframes.render_frames
-    monkeypatch.setattr(hyperframes, "render_frames", lambda *a, **options: calls.append(options) or original(*a, **options))
+    original = hyperframes._capture_sheets
+    monkeypatch.setattr(hyperframes, "_capture_sheets", lambda page, size, count, *rest: calls.append(count)
+                        or original(page, size, count, *rest))
     # More than one page, with mixed sizes, so packing has to reorder them.
     cells = [hyperframes.Cell(120 + 40 * (number % 3), 500, '<div class="tile" id="tile@cell@"></div>', {"x": number}) for number in range(60)]
     options = dict(css=".tile{width:10px;height:20px;background:rgb(0,80,200)}",
@@ -81,9 +82,24 @@ def test_cells_keep_their_own_pose_order_and_size_and_are_reused(tmp_path, monke
                     "CÓMO: revisá render_cells en tools/hyperframes/__init__.py.")
 
     check(hyperframes.render_cells(cells, **options))
-    assert len(calls) == 1 and calls[0]["frames"] < 10, (
+    assert len(calls) == 1 and calls[0] < 10, (
         "ERROR: cada pose pidió su propia captura. POR QUÉ: preparar los textos tarda más que dibujar el reel. "
         "CÓMO: revisá _pack en tools/hyperframes/__init__.py.")
     check(hyperframes.render_cells(cells, **options))
     assert len(calls) == 1, ("ERROR: se volvió a abrir Chromium para las mismas poses. POR QUÉ: cada corrección espera de más. "
                              "CÓMO: revisá la caché de render_cells en tools/hyperframes/__init__.py.")
+
+
+@pytest.mark.parametrize("pose,reason", [
+    ("throw new Error('broken pose');", "broken pose"),
+    ("node.innerHTML = '<img src=\"data:image/png;base64,AAAA\">';", "imagen"),
+])
+def test_a_pose_that_cannot_be_drawn_is_never_a_blank_layer(tmp_path, monkeypatch, pose, reason):
+    if not hyperframes.available():
+        pytest.skip("HyperFrames no está instalado")
+    monkeypatch.setenv(render_cache.VARIABLE, str(tmp_path / "cache"))
+    with pytest.raises(RuntimeError, match=reason):
+        hyperframes.render_cells([hyperframes.Cell(100, 100, "<p>hola</p>", {})], css="", pose=pose)
+    assert not list((tmp_path / "cache").rglob("*.png")), (
+        "ERROR: quedó guardada una pose que falló. POR QUÉ: todos los renders siguientes mostrarían ese hueco. "
+        "CÓMO: revisá render_cells en tools/hyperframes/__init__.py.")

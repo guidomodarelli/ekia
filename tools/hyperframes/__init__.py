@@ -1,7 +1,7 @@
 """Render trusted local compositions as frame-accurate transparent layers."""
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import lru_cache
-import io
 import json
 import logging
 import os
@@ -9,8 +9,10 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import threading
 
-from PIL import Image
+import cv2
+import numpy as np
 
 import ff
 import render_cache
@@ -18,10 +20,13 @@ import render_cache
 MODULES = Path(__file__).resolve().parent / "node_modules"
 CLI = MODULES / "hyperframes/bin/hyperframes.mjs"
 GSAP = MODULES / "gsap/dist/gsap.min.js"
+CAPTURE = Path(__file__).resolve().parent / "capture_sheets.cjs"
+RELOOP = MODULES.parents[2] / "reloop"
 MODE = "EKIA_HYPERFRAMES"
 # Chromium captures one large page in little more time than a small one, so each page holds as many poses as fit.
 PAGE_SIDE = 2048
-CELL_FPS = 25
+# Chromium composes in a single process: more tabs than these wait for each other.
+CAPTURE_TABS = 4
 # Write it in the ids of a cell's markup (gradients, masks): each cell gets its own, and equal cells still share a cache entry.
 CELL_ID = "@cell@"
 
@@ -38,7 +43,6 @@ class Cell:
 @lru_cache(maxsize=1)
 def _local_runtime():
     """Locate the same local Chromium as the kit, without initiating downloads."""
-    project = MODULES.parents[2] / "reloop"
     probe = """
     const [major, minor] = process.versions.node.split('.').map(Number);
     if (major < 22 || (major === 22 && minor < 19)) process.exit(1);
@@ -46,7 +50,7 @@ def _local_runtime():
         console.log(require('playwright-core').chromium.executablePath());
     """
     try:
-        result = subprocess.run([ff.node(), "-e", probe], cwd=project, capture_output=True,
+        result = subprocess.run([ff.node(), "-e", probe], cwd=RELOOP, capture_output=True,
                                 text=True, encoding="utf8", timeout=15)
     except (OSError, subprocess.TimeoutExpired) as error:
         logging.getLogger(__name__).warning("No se pudo consultar Node para HyperFrames: %s", error)
@@ -139,40 +143,88 @@ def _pack(sizes):
     return places, page + 1, (width, height)
 
 
+def _capture_sheets(page, size, count, output, finished):
+    """Draw each sheet of the page in Chromium. finished receives the number and the PNG of each one as soon as it exists."""
+    request = {"page": str(page), "output": str(output), "width": size[0], "height": size[1], "sheets": count,
+               "tabs": CAPTURE_TABS, "browser": str(Path(_browser()).resolve())}
+    with tempfile.TemporaryFile() as errors:
+        process = subprocess.Popen([ff.node(), str(CAPTURE)], cwd=RELOOP, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                   stderr=errors, text=True, encoding="utf8")
+        # A browser that hangs would leave the render waiting without saying why.
+        deadline = threading.Timer(120 + count * 3, process.kill)
+        deadline.start()
+        try:
+            with process:
+                process.stdin.write(json.dumps(request))
+                process.stdin.close()
+                done = 0
+                for line in process.stdout:
+                    finished(int(line), output / f"{int(line)}.png")
+                    done += 1
+        finally:
+            deadline.cancel()
+            process.kill()
+        if process.returncode or done != count:
+            errors.seek(0)
+            detail = errors.read()[-900:].decode(errors="replace").strip() or "Chromium no terminó a tiempo."
+            raise RuntimeError(f"Falló Chromium al dibujar las poses: {done} de {count} páginas. {detail}")
+
+
+def _page(sheets, states, css, pose):
+    """A page that draws one sheet at a time, when asked."""
+    markup = "".join(f'<div class="sheet">{"".join(sheet)}</div>' for sheet in sheets)
+    # text-rendering: with hinted text, each build of Chromium would place the letters differently.
+    return f"""<!doctype html>
+<html><head><meta charset="utf-8">
+<style>html,body{{margin:0;background:transparent;overflow:hidden}}*{{text-rendering:geometricPrecision}}
+.sheet{{position:absolute;inset:0;overflow:hidden;visibility:hidden}}.cell{{position:absolute;overflow:hidden}}
+{css}</style>
+<script src="{GSAP.as_uri()}"></script></head>
+<body>{markup}
+<script>
+const states = {states};
+const sheets = [...document.querySelectorAll('.sheet')];
+function placePose(node, state) {{
+{pose}
+}}
+window.showSheet = async (number) => {{
+    sheets.forEach((sheet, index) => {{ sheet.style.visibility = index === number ? 'visible' : 'hidden'; }});
+    sheets[number].querySelectorAll('.cell').forEach((node) => placePose(node, states[Number(node.dataset.cell)]));
+    await document.fonts.ready;
+    await Promise.all([...sheets[number].querySelectorAll('img')].map((image) => image.decode().catch(() => {{
+        throw new Error('No se pudo leer una imagen de la pose.');
+    }})));
+}};
+</script></body></html>"""
+
+
 def _capture(cells, css, pose):
-    places, pages, (width, height) = _pack([(cell.width, cell.height) for cell in cells])
-    sheets = [[] for _ in range(pages)]
+    places, count, size = _pack([(cell.width, cell.height) for cell in cells])
+    sheets = [[] for _ in range(count)]
     for index, cell in enumerate(cells):
         page, left, top = places[index]
         sheets[page].append(f'<div class="cell" data-cell="{index}" style="left:{left}px;top:{top}px;'
                             f'width:{cell.width}px;height:{cell.height}px">{cell.markup.replace(CELL_ID, str(index))}</div>')
     states = json.dumps([cell.state for cell in cells], allow_nan=False).replace("</", "<\\/")
-    script = f"const states = {states};" + """
-    root.querySelectorAll('.cell').forEach((node) => {
-        const state = states[Number(node.dataset.cell)];
-        POSE
-    });
-    root.querySelectorAll('.sheet').forEach((sheet, index) => {
-        timeline.set(sheet, {visibility: 'visible'}, index / RATE);
-        timeline.set(sheet, {visibility: 'hidden'}, (index + 1) / RATE);
-    });
-    """.replace("POSE", pose).replace("RATE", str(CELL_FPS))
-    layout = (".sheet{position:absolute;inset:0;visibility:hidden}"
-              ".cell{position:absolute;overflow:hidden}")
-    with tempfile.TemporaryDirectory(prefix="hyperframes-") as folder:
-        paths = render_frames(Path(folder), width=width, height=height, fps=CELL_FPS, frames=pages, css=layout + css,
-                              markup="".join(f'<div class="sheet">{"".join(sheet)}</div>' for sheet in sheets), script=script)
-        layers = [None] * len(cells)
-        for page, path in enumerate(paths):
-            with Image.open(path) as image:
-                sheet = image.convert("RGBA")
-            for index, cell in enumerate(cells):
-                if places[index][0] == page:
-                    left, top = places[index][1:]
-                    stream = io.BytesIO()
-                    sheet.crop((left, top, left + cell.width, top + cell.height)).save(stream, "PNG", compress_level=1)
-                    layers[index] = stream.getvalue()
-    return layers
+
+    def cut(number, path):
+        """The cells of one sheet. OpenCV reads and writes without holding the interpreter: several sheets at a time."""
+        sheet = cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_UNCHANGED)
+        layers = {}
+        for index, cell in enumerate(cells):
+            page, left, top = places[index]
+            if page == number:
+                box = sheet[top:top + cell.height, left:left + cell.width]
+                layers[index] = cv2.imencode(".png", box, [cv2.IMWRITE_PNG_COMPRESSION, 1])[1].tobytes()
+        return layers
+
+    with tempfile.TemporaryDirectory(prefix="hyperframes-") as folder, ThreadPoolExecutor(CAPTURE_TABS) as cutters:
+        page = Path(folder) / "index.html"
+        page.write_text(_page(sheets, states, css, pose), encoding="utf8")
+        cuts = []
+        _capture_sheets(page, size, count, Path(folder), lambda number, path: cuts.append(cutters.submit(cut, number, path)))
+        layers = {index: layer for finished in cuts for index, layer in finished.result().items()}
+    return [layers[index] for index in range(len(cells))]
 
 
 def render_cells(cells: list[Cell], *, css: str, pose: str) -> list[bytes]:
@@ -180,7 +232,9 @@ def render_cells(cells: list[Cell], *, css: str, pose: str) -> list[bytes]:
 
     pose is JavaScript that places one cell: it receives node (its box) and state. A pose that comes from an animation
     builds its own paused timeline and seeks it, because the page never plays."""
-    runtime = (MODULES.parent / "package.json").read_bytes()
+    if not available():
+        raise RuntimeError("HyperFrames está desactivado o falta la instalación local.")
+    runtime = render_cache.key(*map(render_cache.identity, (__file__, CAPTURE, GSAP, _browser())))
     entries = [render_cache.path("cell", render_cache.key(runtime, css, pose, cell.width, cell.height, cell.markup,
                                                           json.dumps(cell.state, sort_keys=True)), ".png") for cell in cells]
     layers = {entry: render_cache.read(entry) for entry in dict.fromkeys(entries)}
