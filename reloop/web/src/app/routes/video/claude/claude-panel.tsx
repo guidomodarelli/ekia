@@ -1,18 +1,19 @@
 /**
  * «Para Claude» (owner only): what Claude needs, together and at hand. The video's status with its menu (locked while
  * Claude has the video: the server also answers 409), «Anterior · N de M · Siguiente», the skill, «Hacer de nuevo con
- * Claude atento» when Claude atento listens (and otherwise «Copiar para Claude» with the pending ones), what Claude atento
- * is doing with this video, and the notice that commenting alone does not tell Claude.
+ * Claude atento» when Claude atento listens («Prender Claude atento» while it is off), «Copiar para Claude» with the
+ * pending ones, what Claude atento is doing with this video, and the notice that commenting alone does not tell Claude.
  */
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useState, type Ref } from "react";
+import { useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "cn";
 import { useApi } from "../../../api/api-context.tsx";
 import { skillsQuery, type SkillOption } from "../../../api/queries/video.ts";
 import { reasonForPerson } from "../../../components/api-error-notice.tsx";
 import { useAttentiveResponse, useAttentiveStore } from "../../../components/claude-attentive-dock.tsx";
+import { TurnOnAttentiveButton, useTurnOnAttentive } from "../../../components/turn-on-attentive.tsx";
 import {
   VIDEO_ATTENTIVE_TEXTS,
   canAskAttentive,
@@ -207,10 +208,10 @@ function FolderNavigationRow({ navigation }: { navigation: FolderNavigation }) {
 /**
  * The panel.
  *
- * @param props the navigation between the folder's videos, and a ref for the first-time tip that points at it.
+ * @param props the navigation between the folder's videos.
  * @returns the section.
  */
-export function ClaudePanel({ navigation, ref }: { navigation: FolderNavigation; ref?: Ref<HTMLElement> }) {
+export function ClaudePanel({ navigation }: { navigation: FolderNavigation }) {
   const review = useReview();
   const { meta } = useVideoMeta();
   const attentiveStore = useAttentiveStore();
@@ -221,6 +222,7 @@ export function ClaudePanel({ navigation, ref }: { navigation: FolderNavigation;
   const videoState = describeVideoAttentive(attentive, review.vid);
   const busy = !!videoState?.ocupado;
   const canAsk = canAskAttentive(attentive);
+  const { isOff } = useTurnOnAttentive();
   const { total, pending } = commentCounts(meta);
   const skillOptions: readonly SkillOption[] = skills.data?.length ? skills.data : KIT_SKILLS;
   const newVersion = videoState?.nueva ? attentive?.videos?.[review.vid]?.newVersion : null;
@@ -266,7 +268,6 @@ export function ClaudePanel({ navigation, ref }: { navigation: FolderNavigation;
 
   return (
     <section
-      ref={ref}
       aria-label="Para Claude"
       className="flex flex-none flex-col gap-3.5 border-b pb-5 [@media(min-width:1024px)_and_(max-height:820px)]:gap-2.5 [@media(min-width:1024px)_and_(max-height:820px)]:pb-4"
     >
@@ -297,7 +298,9 @@ export function ClaudePanel({ navigation, ref }: { navigation: FolderNavigation;
             {busy ? VIDEO_ATTENTIVE_TEXTS.botonOcupado : `✦ ${VIDEO_ATTENTIVE_TEXTS.boton}`}
           </span>
         </Button>
-      ) : null}
+      ) : (
+        <TurnOnAttentiveButton size="lg" className={WIDE_BUTTON} />
+      )}
       {canAsk && !busy && pending > 0 ? (
         <p className="-mt-1 mb-0 text-xs leading-snug text-warning-foreground">
           {VIDEO_ATTENTIVE_TEXTS.comentarNoAlcanza}
@@ -331,7 +334,7 @@ export function ClaudePanel({ navigation, ref }: { navigation: FolderNavigation;
         ) : null}
       </div>
       <Button
-        variant={canAsk || busy ? "outline" : "default"}
+        variant={canAsk || busy || isOff ? "outline" : "default"}
         size="lg"
         className={cn(WIDE_BUTTON, "flex-wrap py-1.5")}
         title="Claude aprende en esa skill: qué, dónde, cuándo, bien o mal y por qué."

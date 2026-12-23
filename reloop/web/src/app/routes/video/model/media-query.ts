@@ -4,7 +4,7 @@
 export const WIDE_LAYOUT_QUERY = "(min-width: 1024px)";
 /** A pointer that hovers (a mouse): the frame preview over the bar and the menus that open on hover. */
 export const HOVER_QUERY = "(hover: hover)";
-/** A touch screen: the dictation tip talks about the microphone instead of ⌃ Control. */
+/** A touch screen: there is no ⌃ Control to dictate with. */
 export const TOUCH_QUERY = "(pointer: coarse)";
 /** The person asked the system for less motion: nothing plays by itself (Guiones' camera viewer). */
 export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";

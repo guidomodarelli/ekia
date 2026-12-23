@@ -94,9 +94,7 @@ afterAll(async () => {
 
 async function visit(lite = false, width = 1440) {
   const page = await browser.newPage({ viewport: { width, height: lite ? 844 : 900 }, hasTouch: lite });
-  await page.addInitScript(() => {
-    for (const tip of ["tip_tools_seen", "tip_claude_seen", "tip_dictation_seen"]) localStorage.setItem(tip, "1");
-  });
+  await page.addInitScript(() => {});
   const requests: string[] = [];
   page.on("request", (request) => {
     if (new URL(request.url()).pathname.startsWith("/api/compare/")) requests.push(request.method());
