@@ -64,6 +64,10 @@ Guarda tramos terminados, poses de las animaciones, tablas de color y tramos del
 ## Lo que se evaluó y no entró
 
 - **Reescribir el dibujo en Rust.** Color y cámara tardan 6 a 8 ms por cuadro en Rust contra unos 13 ms con OpenCV y NumPy. Son menos de 10 ms de unos 125 por cuadro: la mayor parte es decodificar y codificar, que ya es código nativo. A cambio habría que distribuir un binario por sistema.
+- **Reescribir los motores en [fframes](https://github.com/dmtrKovalenko/fframes)** (1.5.0, Rust, dibuja con la placa por Vulkan). Una pieza simplificada, con la misma toma de 12 s y el mismo ajuste de x264, tarda 4,9 s con 4 hilos y 3,1 s con 16, contra 9,7 a 10,3 s y 6,4 a 7,1 s de los dos motores en la misma tanda. Es un piso: tiene acercamientos, color, viñeta, subtítulos animados y una tarjeta, pero no las animaciones de Chromium, la mezcla de sonido ni los registros de cajas y sonido. No entró por tres motivos:
+  - No guarda tramos: corregir una palabra o repetir costaría otra vez los 4,9 s, contra 3,1 a 4,2 s y 1 s de ahora. Habría que rehacer la caché.
+  - Hay que reescribir los dos motores y volver a cumplir los límites, con otro dibujo de letras. Además, 73 de 300 cuadros no coinciden con los de FFmpeg (SSIM menor a 0,99), quizá porque al pasar de 30 a 25 fps elige otro cuadro.
+  - Sin placa tarda 24,3 s con 4 hilos, más del doble que el kit (5,9 s con 16), y habría que distribuir un binario por sistema. En Arch, el FFmpeg que baja ya compilado no enlaza con el x264 del sistema: hubo que compilarlo.
 - **Numba.** No tiene paquete para Mac con Intel.
 - **Mandarle el cuadro ya convertido (yuv420p) al codificador.** Baja un poco el procesador y menos de 1 % el tiempo.
 - **Más procesos que núcleos**, o empezar un tramo mientras termina de codificarse el anterior. Con 4 hilos ya están todos ocupados: tarda igual o hasta 5 % más.
@@ -75,7 +79,7 @@ Guarda tramos terminados, poses de las animaciones, tablas de color y tramos del
 
 Con 4 hilos, el primer render ocupa más de tres en promedio, y leer y comprimir el video (FFmpeg) es cerca del 40 % del trabajo. Lo que queda por ganar está en hacer menos trabajo, no en repartirlo mejor:
 
-1. Medir un motor en Rust que dibuje con la placa ([fframes](https://github.com/dmtrKovalenko/fframes)) con el mismo video y los mismos límites.
+1. Dibujar los cuadros con la placa sin cambiar de motor, y conservar los tramos y la caché. En la pieza de fframes, dibujar todo tardó lo mismo que copiar la toma sola, y FFmpeg solo, sin dibujar nada, tarda 3,6 s con 4 hilos: ahí está casi todo lo que queda por ganar en la primera vez.
 2. Decodificar con la placa.
 3. Bajar los 0,7 s de la verificación final de `reel.py`, revisando solo los tramos nuevos.
 
