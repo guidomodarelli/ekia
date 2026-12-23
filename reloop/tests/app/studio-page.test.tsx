@@ -112,7 +112,7 @@ const VIDEOS = [
   { vid: "f2f2f2f2f2", title: "Reel del lunes" },
 ];
 
-/** The pieces as Reloop keeps them, changed by each call the page makes (like the real `_worker.js`). */
+/** The pieces as Reloop keeps them, changed by each call the page makes (like the real server). */
 function studioRoutes(pieces: Map<string, Piece>): FakeRoutes {
   const answer = (id: string) => {
     const piece = pieces.get(id);

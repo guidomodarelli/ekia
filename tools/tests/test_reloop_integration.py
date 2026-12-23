@@ -402,7 +402,7 @@ class ReloopPromisesTests(unittest.TestCase):
                 self.assertNotIn("<!--reloop:head-->", page)
                 self.assertTrue(page.startswith('<!doctype html><html lang="es"><head><script>window.RELOOP_LOCAL=1;'),
                                 "ERROR: la app no trae el script local del servidor apenas abre el <head>. POR QUÉ: "
-                                "comun.js y la app lo leen antes que nada. CÓMO: inyectá localJs() en serveApp.")
+                                "comun.js y la app lo leen antes que nada. CÓMO: inyectá localScript() en serveApp.")
                 self.assertIn('src="/reloop-app/reloop-app.js"', page)
         status, content_type, script = self.server.fetch_text("/reloop-app/reloop-app.js")
         self.assertEqual(status, 200)
@@ -1641,7 +1641,7 @@ class ReloopPromisesTests(unittest.TestCase):
                 self.assertIn("<title>Reloop Lite | Reloop</title>", page)
                 self.assertTrue(page.startswith('<!doctype html><html lang="es"><head><script>window.RELOOP_LOCAL=1;'),
                                 "ERROR: Lite no trae el script local (auth_token=local). POR QUÉ: sin él el celu ve "
-                                "la pantalla de entrar. CÓMO: serveApp inyecta localJs() en reloop/web/src/server.")
+                                "la pantalla de entrar. CÓMO: serveApp inyecta localScript() en reloop/web/src/server/routes/pages.ts.")
         _, _, script = self.server.fetch_text("/reloop-app/reloop-app.js")
         for text in ("Leer mientras grabo", "Comentar en", "Seleccionar varios"):
             self.assertIn(text, script, f"ERROR: la app compilada no trae «{text}» de Reloop Lite. CÓMO: revisá "

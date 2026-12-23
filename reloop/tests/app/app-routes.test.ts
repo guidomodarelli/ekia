@@ -1,6 +1,7 @@
 /**
  * The list of migrated routes (`web/public/app-routes.json`) is the only place that says which addresses Reloop serves
- * with the React app: the server (`_worker.js`) and `reloop.py dev` read it. These tests keep it and the router in step.
+ * with the React app: the server (`web/src/server/routes/pages.ts`) and `reloop.py dev` read it. These tests keep it and
+ * the router in step.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";

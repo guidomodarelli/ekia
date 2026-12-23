@@ -1,5 +1,5 @@
 /**
- * The video page (`/v/$id`) mounted for real in jsdom against a fake Reloop that answers like `_worker.js`: what it
+ * The video page (`/v/$id`) mounted for real in jsdom against a fake Reloop that answers like the real one: what it
  * shows from the video's meta, commenting, replying, resolving and editing, the owner's «Para Claude» panel (status,
  * Claude atento, the status locked while Claude has the video), the settings, the transcript, the keyboard and moving to
  * another video. jsdom has no media playback: these tests do not play the video.

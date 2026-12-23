@@ -1,6 +1,6 @@
 /**
- * `/v/$id`: the page of one video (it replaces `review.html`). The server serves the app here only for a video that
- * exists, with the video's title and link preview in the `<head>` (`videoHead` in `_worker.js`). The page loads the
+ * `/v/$id`: the page of one video. The server serves the app here only for a video that
+ * exists, with the video's title and link preview in the `<head>` (`videoHead` in `server/routes/pages.ts`). The page loads the
  * meta, creates the state of that video and mounts again when the address goes to another video.
  */
 import { useQuery } from "@tanstack/react-query";

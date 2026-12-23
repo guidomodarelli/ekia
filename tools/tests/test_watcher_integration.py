@@ -236,7 +236,7 @@ class CardTests(ClaudeAtentoCase):
         body = self.attentive()
         for removed in ("pedido", "chat", "ayudante"):
             self.assertNotIn(removed, body, f"ERROR: /api/watch todavía trae «{removed}». POR QUÉ: el modo chat se borró; "
-                                            "Claude atento lo lanza el kit. CÓMO: sacalo de status() en watchRoute (reloop/web/src/server).")
+                                            "Claude atento lo lanza el kit. CÓMO: sacalo de statusOf() en reloop/web/src/server/routes/watch.ts.")
 
 
 class ProductionQueueTests(ClaudeAtentoCase):

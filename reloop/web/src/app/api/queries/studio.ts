@@ -1,5 +1,5 @@
 /**
- * The Studio in Reloop's API (`/api/studio/*`, `studioRoute` in `_worker.js`): the pieces, one piece, and every change the
+ * The Studio in Reloop's API (`/api/studio/*`, `server/routes/studio.ts`): the pieces, one piece, and every change the
  * page makes to a piece. Each change answers the whole piece, which goes straight into its query. While the tab is
  * visible both queries ask again every 5 seconds, like the old page: Claude's new pieces and versions show by
  * themselves.

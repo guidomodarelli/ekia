@@ -1,5 +1,5 @@
 /**
- * Uploading a video to Reloop (`_worker.js`): a recording of «Nuevo video», or a raw video dropped in a Contenido a
+ * Uploading a video to Reloop (`server/routes/upload.ts`): a recording of «Nuevo video», or a raw video dropped in a Contenido a
  * escala project (components/new-project-dialog.tsx). `POST /api/upload/start` creates the video, its thumbnail goes to
  * `PUT /api/thumb/<id>`, and the file goes in 10 MB pieces (`/api/upload/open`, `part`, `finish`). A piece that fails
  * is tried again three times. The job remembers what already went up, so «Reintentar» continues the same video.

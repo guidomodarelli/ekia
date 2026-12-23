@@ -1,6 +1,6 @@
 """Integration tests of «Claude atento» per video, against a real Reloop (wrangler + local R2), never the user's one.
 
-The contract (`reloop/web/src/server`, `watchRoute`): `GET /api/watch` answers `videos: {<vid>: {state, requestedAt,
+The contract (`reloop/web/src/server/routes/watch.ts`): `GET /api/watch` answers `videos: {<vid>: {state, requestedAt,
 takenAt, finishedAt, reason, newVersion}}`, the single source the review (`/v/<id>`) and the library read. `state` goes
 requested → working → done | failed following what the watcher does (`/api/watch/listen` and
 `/api/watch/progress`). Here the watcher is simulated with those same calls, without launching Claude.
@@ -85,7 +85,7 @@ class AttentiveVideoStateTests(unittest.TestCase):
                                     "reloop/web/src/server.")
         self.assertEqual(entry["state"], expected,
                          f"ERROR: el video {vid} está «{entry['state']}» y se esperaba «{expected}». POR QUÉ: la página "
-                         "muestra ese estado. CÓMO: seguí el paso en watchRoute (reloop/web/src/server): request, listen o progress.")
+                         "muestra ese estado. CÓMO: seguí el paso en reloop/web/src/server/routes/watch.ts: request, listen o progress.")
         return entry
 
     # ---- the flows ----
@@ -148,7 +148,7 @@ class AttentiveVideoStateTests(unittest.TestCase):
         self.ask_redo(vid)
         self.switch(False)
         self.assertIsNone(self.video_state(vid), "ERROR: con el switch apagado queda un pedido que nadie va a tomar. "
-                          "POR QUÉ: la biblioteca diría «Pedido a Claude» para siempre. CÓMO: borrá los pedidos al apagar en watchRoute.")
+                          "POR QUÉ: la biblioteca diría «Pedido a Claude» para siempre. CÓMO: borrá los pedidos al apagar en reloop/web/src/server/routes/watch.ts.")
         status, body = self.ask_redo(vid)
         self.assertEqual(status, 409, body)
         self.assertIn("apagado", body["error"])

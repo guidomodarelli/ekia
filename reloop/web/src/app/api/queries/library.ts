@@ -1,5 +1,5 @@
 /**
- * The library's data in Reloop's API (`_worker.js`): the videos (`GET /api/videos`), the folders (`GET /api/folders`),
+ * The library's data in Reloop's API (`server/routes/library.ts`): the videos (`GET /api/videos`), the folders (`GET /api/folders`),
  * the trash (`GET /api/trash`) and the storage used (`GET /api/storage`). The library and the shared sidebar read
  * them; TanStack Query keeps one copy for both. Each video's state with «Claude atento» is not here: every page reads
  * it from the floating button's store (`useAttentiveResponse()`, components/claude-attentive-dock.tsx).
