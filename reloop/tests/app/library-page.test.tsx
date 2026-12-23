@@ -335,6 +335,24 @@ describe("library: selection and bulk actions", () => {
     await waitFor(() => expect(bulkCalls(server)).toEqual([{ vids: ["a000000004"], action: "pin", value: null }]));
   });
 
+  it("opens a video's results from its menu, without leaving the library", async () => {
+    const user = userEvent.setup();
+    const server = await startLibraryReloop({
+      "GET /api/outcomes/a000000004": { status: 200, body: { history: [], comparable: [] } },
+    });
+    mountAt("/biblioteca", server);
+    await screen.findByText("4 VIDEOS");
+
+    await user.click(screen.getByRole("button", { name: "Más opciones de «Suelto sin estado»" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Resultados" }));
+
+    const results = await screen.findByRole("dialog", { name: "Resultados" });
+    expect(
+      await within(results).findByRole("textbox", { name: "Reproducciones" }),
+      "ERROR: No se pueden cargar los números desde Biblioteca. POR QUÉ: es donde la persona los busca primero. CÓMO: revisá openResults en library-page.tsx.",
+    ).toBeTruthy();
+  });
+
   it("moves a video to a folder from its menu", async () => {
     const user = userEvent.setup();
     const server = await startLibraryReloop();

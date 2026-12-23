@@ -120,6 +120,63 @@ it("preserves unfinished quick requests on two different videos", async () => {
   ).toBe("Dejá la apertura");
 });
 
+const namedAsset = (key: string, kind: string, title: string) => ({
+  key,
+  kind,
+  title,
+  updatedAt: "2026-12-22T12:00:00.000Z",
+  stage: "draft",
+  parents: [],
+});
+
+it("finds something of yours by its name while you type, and opens it", async () => {
+  const { router } = await openPage("/proyectos", {
+    "GET /api/production/catalog": ok({
+      assets: [
+        namedAsset("video:abcdeabcde", "video", "Mate en 30 segundos"),
+        namedAsset("idea:1234512345", "idea", "Rutina para editar"),
+      ],
+      unavailable: [],
+    }),
+  });
+  await screen.findByRole("heading", { name: "Proyectos" });
+  const panel = await dialog();
+  const box = panel.getByRole("textbox", { name: "Tu pedido" });
+  change(box, "maté 30");
+  const found = await panel.findByRole("link", { name: /Mate en 30 segundos/ });
+  expect(
+    panel.queryByRole("link", { name: /Rutina/ }),
+    "ERROR: «Pedir o buscar» ofrece algo que no coincide. POR QUÉ: la persona busca por nombre. CÓMO: revisá assetsNamed en quick-request.tsx.",
+  ).toBeNull();
+  fireEvent.click(found);
+  await screen.findByRole("heading", { name: "Video" });
+  expect(
+    router.state.location.pathname,
+    "ERROR: Abrió otra cosa. POR QUÉ: el resultado es un acceso directo. CÓMO: revisá assetHref en links.tsx.",
+  ).toBe("/v/abcdeabcde");
+  expect(
+    screen.queryByRole("dialog"),
+    "ERROR: El panel tapa lo que se abrió. POR QUÉ: la persona ya eligió. CÓMO: Matches cierra el panel al tocar un resultado (quick-request.tsx).",
+  ).toBeNull();
+});
+
+it("says when it could not search your things, and the request still goes on", async () => {
+  await openPage("/proyectos", {
+    "GET /api/production/catalog": { status: 500, body: { error: "Se rompió el catálogo" } },
+  });
+  await screen.findByRole("heading", { name: "Proyectos" });
+  const panel = await dialog();
+  change(panel.getByRole("textbox", { name: "Tu pedido" }), "mate");
+  expect(
+    (await panel.findByRole("alert")).textContent,
+    "ERROR: La búsqueda falla en silencio. POR QUÉ: parece que no hay nada con ese nombre. CÓMO: Matches muestra ApiErrorNotice (quick-request.tsx).",
+  ).toContain("No pude buscar entre tus cosas");
+  expect(
+    panel.getByRole<HTMLButtonElement>("button", { name: "Preparar pedido" }).disabled,
+    "ERROR: No se puede pedir. POR QUÉ: buscar es solo una ayuda. CÓMO: no bloquees RequestBox por el catálogo (quick-request.tsx).",
+  ).toBe(false);
+});
+
 async function openSlowIdea() {
   let finish!: () => void;
   const response = new Promise<void>((resolve) => {

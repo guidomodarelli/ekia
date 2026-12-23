@@ -35,6 +35,7 @@ import { useAttentiveResponse } from "../../components/claude-attentive-dock.tsx
 import { GridIcon, ListIcon, TrashIcon } from "../../components/icons.tsx";
 import { useProjectDialogs } from "../../components/project-dialogs.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
+import { OutcomeDialog } from "../../components/outcomes/outcome-dialog.tsx";
 import { videoLink } from "../../lib/share.ts";
 import { BulkBar } from "./bulk-bar.tsx";
 import { FolderRows } from "./folder-rows.tsx";
@@ -137,6 +138,7 @@ export function LibraryPage() {
   const [listSort, setListSort] = useState<ListSort>(readListSort);
   const [opened, setOpened] = useState<Record<string, number>>(() => openedMoreByView.get(viewKey) ?? {});
   const [trashOpen, setTrashOpen] = useState(false);
+  const [resultsVid, setResultsVid] = useState<string | null>(null);
   const [previewVid, setPreviewVid] = useState<string | null>(null);
   const [shownFolderId, setShownFolderId] = useState(folderId);
   const selection = useSelection();
@@ -203,6 +205,7 @@ export function LibraryPage() {
     openVideo,
     rememberOrder: saveBrowseOrder,
     openAddress,
+    openResults: setResultsVid,
     startDrag: (video: LibraryVideo, event: ReactDragEvent) => {
       const vids = selection.has(video.vid) ? selection.ids : [video.vid];
       dragging.current = vids;
@@ -569,6 +572,7 @@ export function LibraryPage() {
         </main>
       </SidebarLayout>
       {selection.size ? <BulkBar attentive={attentiveResponse} /> : null}
+      {resultsVid ? <OutcomeDialog vid={resultsVid} close={() => setResultsVid(null)} /> : null}
       <TrashDialog open={trashOpen} onClose={() => setTrashOpen(false)} />
       {previewVideo ? <VideoPreview video={previewVideo} onClose={() => setPreviewVid(null)} /> : null}
       {needsLogin ? <LoginSheet /> : null}

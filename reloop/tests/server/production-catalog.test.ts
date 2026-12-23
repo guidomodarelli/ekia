@@ -88,6 +88,41 @@ it("keeps approval separate from a reversible manual publication and ignores dis
     `${publicationError}`,
   ).toBe(400);
 });
+it("counts a video with results as published, unless the person says it is not", async () => {
+  const vid = await addVideo(server);
+  const key = "video:" + vid;
+  const resultsError =
+    "ERROR: Un video con números de la red sigue como si no se hubiera publicado. POR QUÉ: la persona ya los cargó y Hoy le pide editarlo. CÓMO: revisá el estado del video en production/asset-readers.ts.";
+  await server.json("PUT", "/api/outcomes/" + vid, { json: { revision: 0, values: { views: 1200 } } });
+  expect(await asset(key), `${resultsError}`).toMatchObject({
+    stage: "published",
+    publication: { published: true, revision: 0 },
+  });
+  const undone = await server.json("PUT", "/api/production/publications/" + key, {
+    json: { published: false, revision: 0 },
+  });
+  expect(undone[0], `${publicationError}`).toBe(200);
+  expect(await asset(key), `${publicationError}`).toMatchObject({ stage: "edit", publication: { published: false } });
+});
+it("shows a video measured before the upgrade as published, although its summary was already saved", async () => {
+  const vid = await addVideo(server);
+  const key = "video:" + vid;
+  await server.json("PUT", "/api/outcomes/" + vid, { json: { revision: 0, values: { views: 1200 } } });
+  const metadata = await server.bucket.get("m/" + vid + ".json");
+  const results = await server.bucket.get("outcomes/" + vid + ".json");
+  // The index before the upgrade: every source is current, but the summary was made by the old rules.
+  const legacy = {
+    [key]: {
+      stamp: [metadata!.etag, "", "", results!.etag].join("|"),
+      asset: { key, kind: "video", title: "Clip", parents: [], stage: "edit", updatedAt: "2026-12-10T00:00:00.000Z" },
+    },
+  };
+  await server.bucket.put("index/production-v1.json", JSON.stringify(legacy));
+  expect(
+    await asset(key),
+    "ERROR: Un video ya medido sigue sin figurar publicado. POR QUÉ: El resumen guardado antes del cambio tapa la regla nueva. CÓMO: subí la versión de `video` en PROJECTIONS, en production/catalog.ts.",
+  ).toMatchObject({ stage: "published", publication: { published: true } });
+});
 it("reports only unresolved feedback, reviewable pauses and the latest observations, keeping zero inquiries", async () => {
   const vid = await addVideo(server, {
     comments: [
