@@ -127,6 +127,26 @@ it("deja la ✕ de un panel lateral debajo de la barra de estado del iPhone", as
   ).toBeGreaterThanOrEqual(statusBar);
 });
 
+it("la página del video sigue bajando hasta el cuadro para comentar cuando se arrastra sobre la lista", async ({
+  onTestFinished,
+}) => {
+  const screen = MAIN_SCREENS.find((candidate) => candidate.routePath === "/v/$id")!;
+  const { page, context } = await visit(screen, VIEWPORTS[1]!);
+  onTestFinished(() => context.close());
+  const list = page.getByRole("tabpanel", { name: /^Comentarios/ });
+  await list.evaluate((pane) => window.scrollBy(0, pane.getBoundingClientRect().top - window.innerHeight + 90));
+  const box = (await list.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + 40);
+  const before = await page.evaluate(() => window.scrollY);
+  await page.mouse.wheel(0, 1000);
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY), {
+      message:
+        "ERROR: arrastrar sobre los comentarios no mueve la página en el celu. POR QUÉ: el cuadro para comentar está más abajo y parece que no existe. CÓMO: en PanelTabs (reloop/web/src/app/routes/video/video-page.tsx) usá overscroll-contain solo desde lg.",
+    })
+    .toBeGreaterThan(before);
+});
+
 it.for([
   { lite: false, width: 1440 },
   { lite: false, width: 320 },

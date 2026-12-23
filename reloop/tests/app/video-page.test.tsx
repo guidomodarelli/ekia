@@ -233,11 +233,11 @@ describe("lo que muestra", () => {
       "ERROR: La velocidad está dos veces en el video. POR QUÉ: tapa la imagen y repite el botón de los controles. CÓMO: dejala solo en PlayerControls, no en la portada de video-player.tsx.",
     ).toHaveLength(1);
   });
-  it("sin comentarios dice cómo empezar", async () => {
+  it("sin comentarios lo dice y deja a mano el cuadro para escribir", async () => {
     reloop = await startVideoReloop();
     mountVideo(reloop);
 
-    expect(await screen.findByText("Todavía no hay comentarios. Pausá, dibujá sobre el video y escribí.")).toBeTruthy();
+    expect(await screen.findByText("Todavía no hay comentarios.")).toBeTruthy();
   });
 
   it("si Reloop no tiene el video lo dice, con lo que respondió", async () => {
@@ -337,7 +337,7 @@ describe("comentar", () => {
     fireEvent.click(within(question).getByRole("button", { name: "Borrar" }));
 
     await waitForRequest(reloop, "DELETE", `/api/comment/${VID}?cid=c1`);
-    expect(await screen.findByText("Todavía no hay comentarios. Pausá, dibujá sobre el video y escribí.")).toBeTruthy();
+    expect(await screen.findByText("Todavía no hay comentarios.")).toBeTruthy();
   });
 
   it("si el dueño no confirma, el comentario queda", async () => {

@@ -249,11 +249,7 @@ export function CommentList() {
   }, [firstLit, review]);
 
   if (!comments.length)
-    return (
-      <p className="m-0 px-1 py-6 text-sm leading-normal text-muted-foreground">
-        Todavía no hay comentarios. Pausá, dibujá sobre el video y escribí.
-      </p>
-    );
+    return <p className="m-0 px-1 py-6 text-sm leading-normal text-muted-foreground">Todavía no hay comentarios.</p>;
 
   return (
     <ul
