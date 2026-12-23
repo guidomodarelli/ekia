@@ -249,3 +249,23 @@ export async function typography(locator: Locator) {
     };
   });
 }
+
+/**
+ * The page's main actions in view: the filled buttons (the default `Button`), without the ones that say a choice is on
+ * (a filter, a project), which use the same fill.
+ *
+ * @param page the open page.
+ * @returns the name of each one.
+ */
+export function mainActionsInView(page: Page): Promise<string[]> {
+  return page
+    .locator('[data-variant="default"]:is(button, a):not([aria-pressed], [aria-current], [aria-selected])')
+    .evaluateAll((controls) =>
+      controls
+        .filter((control) => {
+          const box = control.getBoundingClientRect();
+          return control.checkVisibility() && box.width > 0 && box.top < window.innerHeight && box.bottom > 0;
+        })
+        .map((control) => (control.getAttribute("aria-label") ?? control.textContent).trim()),
+    );
+}

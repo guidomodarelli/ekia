@@ -1029,7 +1029,7 @@ describe("Guiones", () => {
       );
 
       fireEvent.click(screen.getByRole("button", { name: "Dictar tu idea" }));
-      expect(await screen.findByText("Contá tu idea. Cuando termines, tocá el cuadrado.")).toBeTruthy();
+      expect(await screen.findByText("Te escucho…")).toBeTruthy();
       // in the browser the live result and the click are separate tasks
       act(() => microphone.recognitions[0]!.hear("Cómo grabo tres reels en una tarde"));
       fireEvent.click(screen.getByRole("button", { name: "Terminar" }));
@@ -1053,7 +1053,7 @@ describe("Guiones", () => {
     fireEvent.click(screen.getByRole("button", { name: "Dictar tu idea" }));
 
     expect(await screen.findByText(/micrófono/)).toBeTruthy();
-    expect(screen.queryByText("Contá tu idea. Cuando termines, tocá el cuadrado.")).toBeNull();
+    expect(screen.queryByText("Te escucho…")).toBeNull();
     expect(screen.getByRole("button", { name: "Dictar tu idea" })).toBeTruthy();
   });
 

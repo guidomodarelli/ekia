@@ -459,7 +459,7 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
     expect(within(panel).getByRole("button", { name: /Copiar para Claude/ })).toBeTruthy();
   });
 
-  it("con Claude atento apagado, lo principal es prenderlo y copiar queda como alternativa", async () => {
+  it("con Claude atento apagado, prenderlo va antes que copiar y ninguno compite con «Comentar»", async () => {
     const attentive = { enabled: false, listening: false, claude: "ready" };
     reloop = await startVideoReloop(
       { comments: [comment({ id: "c1", name: "Ana", t: 1, text: "Pendiente" })] },
@@ -471,7 +471,7 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
     const turnOn = await within(panel).findByRole("button", { name: "Prender Claude atento" });
     const copy = within(panel).getByRole("button", { name: /Copiar para Claude/ });
     expect(turnOn.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect([turnOn.dataset.variant, copy.dataset.variant]).toEqual(["default", "outline"]);
+    expect([turnOn.dataset.variant, copy.dataset.variant]).toEqual(["secondary", "outline"]);
   });
 
   it("sin Claude atento, «Copiar para Claude» trae los pendientes", async () => {

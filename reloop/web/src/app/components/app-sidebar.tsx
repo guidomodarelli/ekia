@@ -142,19 +142,17 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
       {hasLocalWorkspace() ? (
         <>
           <SidebarHeading>Espacio</SidebarHeading>
-          {!["today", "create"].includes(active) ? (
-            <SidebarItem
-              onClick={() => {
-                closePanel();
-                openQuickRequest();
-              }}
-            >
-              <Search aria-hidden="true" /> Pedir o buscar{" "}
-              <span className="ml-auto text-xs text-muted-foreground" aria-hidden="true">
-                Ctrl K
-              </span>
-            </SidebarItem>
-          ) : null}
+          <SidebarItem
+            onClick={() => {
+              closePanel();
+              openQuickRequest();
+            }}
+          >
+            <Search aria-hidden="true" /> Pedir o buscar{" "}
+            <span className="ml-auto text-xs text-muted-foreground" aria-hidden="true">
+              Ctrl K
+            </span>
+          </SidebarItem>
           <SidebarItem asChild current={active === "today"}>
             <Link to="/" activeOptions={{ exact: true }} onClick={closePanel}>
               <Sun aria-hidden="true" />

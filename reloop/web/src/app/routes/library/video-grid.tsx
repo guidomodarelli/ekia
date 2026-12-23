@@ -13,7 +13,7 @@ import type { LibraryVideo } from "../../api/queries/library.ts";
 import { FolderIcon, LinkIcon, MoreIcon, PinIcon } from "../../components/icons.tsx";
 import { AttentiveLine } from "./attentive-line.tsx";
 import { useLibrary } from "./library-context.tsx";
-import { formatDuration, timeAgo } from "./library-format.ts";
+import { formatDuration, plural, timeAgo } from "./library-format.ts";
 import { folderName, folderOf, statusLabel } from "./library-model.ts";
 import { VideoMenu } from "./video-menus.tsx";
 
@@ -120,7 +120,7 @@ function VideoTile({
         <p className="mt-1.5 mb-0 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] tracking-[0.04em] text-muted-foreground uppercase">
           <span>{(video.author || "").split(" ")[0]}</span>
           <span>{timeAgo(video.created)}</span>
-          <span>{video.views || 0} vistas</span>
+          <span>{plural(video.views || 0, "vista", "vistas")}</span>
           {video.comments ? <span>{video.comments} coment.</span> : null}
           {folderLabel ? (
             <span className="inline-flex items-center gap-1 text-muted-foreground">

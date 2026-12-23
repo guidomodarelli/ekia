@@ -29,16 +29,13 @@ const AUTHOR_LABELS = { person: "Vos", claude: "Claude" } as const;
 const MESSAGE_TEXTS: DictatedBoxTexts = {
   form: "Mensaje para Claude",
   box: "Tu mensaje para Claude",
-  placeholder: {
-    phone: "Qué querés cambiar, o tocá el micrófono",
-    computer: "Qué querés cambiar, o mantené ⌃ Control y decilo",
-  },
+  placeholder: "Qué querés cambiar…",
   dictate: "Dictar el mensaje",
   send: "Mandar",
   enter: "manda",
   sending: "Mandando…",
   notices: {
-    listening: "Decile a Claude qué cambiar. Cuando termines, tocá el cuadrado.",
+    listening: "Te escucho…",
     holding: "Decile a Claude qué cambiar. Soltá ⌃ Control cuando termines.",
     transcribing: "Pasando a texto…",
     review: "Revisá el mensaje y mandalo.",

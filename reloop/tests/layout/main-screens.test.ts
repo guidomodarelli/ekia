@@ -7,7 +7,13 @@
 import type { Browser, Page } from "playwright-core";
 import { afterAll, assert, beforeAll, describe, expect, it, vi } from "vitest";
 import { CHROME_WITHOUT_TOOLTIP, gapNameOf, ICON_BUTTONS_WITHOUT_TOOLTIP } from "./icon-button-gaps.ts";
-import { findIconOnlyControls, inViewWithoutScrolling, tooltipOf, typography } from "./in-page-checks.ts";
+import {
+  findIconOnlyControls,
+  inViewWithoutScrolling,
+  mainActionsInView,
+  tooltipOf,
+  typography,
+} from "./in-page-checks.ts";
 import { MAIN_SCREENS, type MainScreen } from "./main-screens.ts";
 import {
   clicksOn,
@@ -98,7 +104,7 @@ it("reserva Bricolage Grotesque 800 y el espaciado compacto para los títulos de
     "ERROR: la tipografía de /scale cambió. POR QUÉ: los títulos de página y diálogo deben distinguirse del párrafo. CÓMO: revisá los estilos de título en reloop/web/src/ui/theme.css.";
   expect.soft(await typography(heading), message).toEqual(titleStyle);
   expect
-    .soft(await typography(page.getByText(/^Tocá "\+ Nuevo proyecto"/)), message)
+    .soft(await typography(page.getByText(/^Cargá lo que grabaste/)), message)
     .toEqual({ family: "Bricolage Grotesque", weight: "400", tracking: 0 });
   await page.getByRole("button", { name: "+ Nuevo proyecto", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Nuevo proyecto" });
@@ -254,6 +260,22 @@ it.for([
 });
 
 describe.each(MAIN_SCREENS)("pantalla $routePath", (screen) => {
+  it.each(VIEWPORTS)("tiene una sola acción principal en $name", async (viewport) => {
+    const { page, context } = await visit(screen, viewport);
+    try {
+      await screen.protagonist(page).first().waitFor();
+      const actions = await mainActionsInView(page);
+      assert.isAtMost(
+        actions.length,
+        1,
+        `ERROR: en ${screen.routePath} hay ${actions.length} acciones principales a la vista en ${viewport.name}: ${actions.join(", ")}. ` +
+          "POR QUÉ: si todo se destaca, no se ve qué hacer primero. " +
+          'CÓMO: dejá el Button por defecto en una sola y pasá las demás a variant="outline" o "secondary".',
+      );
+    } finally {
+      await context.close();
+    }
+  });
   it.each(VIEWPORTS)("muestra lo principal sin scroll en $name", async (viewport) => {
     const { page, context } = await visit(screen, viewport);
     try {

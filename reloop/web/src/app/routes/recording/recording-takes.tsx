@@ -204,9 +204,7 @@ function TakeComparison({ session, disabled, send }: TakeProps) {
       <section>
         <h3 className="font-semibold">Lo que se grabó</h3>
         <p className="mt-1 text-muted-foreground">
-          {comparison.isError
-            ? "Estás viendo la comparación anterior."
-            : "Las coincidencias son aproximadas. Tocá una toma para escucharla en contexto."}
+          {comparison.isError ? "Estás viendo la comparación anterior." : "Las coincidencias son aproximadas."}
         </p>
         <ol className="divide-y">
           {blocks.map((block) => (

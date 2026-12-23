@@ -353,14 +353,6 @@ function PageBody() {
                 <PeopleLegend />
               </div>
               <LoopLine />
-              {canComment ? (
-                <p className="mx-0 mt-1.5 mb-0 hidden self-stretch px-2 text-center text-xs text-balance text-muted-foreground md:block">
-                  <span className="whitespace-nowrap">Q entrada</span> ·{" "}
-                  <span className="whitespace-nowrap">E salida</span> ·{" "}
-                  <span className="whitespace-nowrap">W bien/mal</span> ·{" "}
-                  <span className="whitespace-nowrap">A S D</span> · <span className="whitespace-nowrap">? atajos</span>
-                </p>
-              ) : null}
             </div>
             {canComment ? (
               <div className="mt-3 @md/stage:col-1 @md/stage:row-1 @md/stage:mt-0">

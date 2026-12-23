@@ -38,14 +38,23 @@ export function useTurnOnAttentive() {
 /**
  * «Prender Claude atento», only while it is off.
  *
- * @param props the button's size and what its place needs (its width).
+ * @param props the button's emphasis (`secondary` where the page already has a main action), its size and its width.
  * @returns the button, or nothing.
  */
-export function TurnOnAttentiveButton({ size, className }: { size?: "sm" | "lg"; className?: string }) {
+export function TurnOnAttentiveButton({
+  variant = "default",
+  size,
+  className,
+}: {
+  variant?: "default" | "secondary";
+  size?: "sm" | "lg";
+  className?: string;
+}) {
   const { isOff, isTurningOn, turnOn } = useTurnOnAttentive();
   if (!isOff) return null;
   return (
     <Button
+      variant={variant}
       size={size}
       className={className}
       disabled={isTurningOn}

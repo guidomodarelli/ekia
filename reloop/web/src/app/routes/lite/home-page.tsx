@@ -116,9 +116,7 @@ export function HomePage({ tab }: { tab: HomeTab }) {
                 {selectedBytes ? fileSizeText(selectedBytes) : ""}
               </>
             ) : (
-              <>
-                <b className="block text-base font-semibold text-foreground">Elegí videos</b>Tocá los que querés bajar
-              </>
+              <b className="text-base font-semibold text-foreground">Elegí videos</b>
             )}
           </p>
           <Button
