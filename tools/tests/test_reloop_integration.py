@@ -631,6 +631,11 @@ class ReloopPromisesTests(unittest.TestCase):
         _, body = self.server.request("GET", f"/api/studio/piece/{pieces['carousel']}")
         self.assertEqual((body["pieza"]["version"], body["pieza"]["estado"]), (2, "revisar"), repair)
 
+        _, job = run("9" * 24, "carousel", [f"piece:{pieces['carousel']}"], lambda: pieces["carousel"])
+        self.assertEqual((job["state"], job["outputs"], job["message"]), ("failed", [], production_jobs.MISSING_VERSION),
+                         "ERROR: Un «Hacer de nuevo» sin versión nueva no lo dice. POR QUÉ: la persona cree que está listo o que se "
+                         "perdió. CÓMO: el caso complete en reloop/web/src/server/production/jobs.ts y run_job en tools/production_jobs.py.")
+
         _, job = run("f" * 24, "carousel", [], lambda: "e0000000000")
         self.assertEqual((job["state"], job["outputs"], job["message"]),
                          ("failed", [], production_jobs.MISSING_RESULT), repair)
