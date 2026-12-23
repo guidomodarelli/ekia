@@ -145,33 +145,36 @@ describe("durable jobs", () => {
     expect((await report(next.lease, "progress", "Listo", [], url))[1].state, `${cancelError}`).toBe("cancelling");
     expect((await report(next.lease, "cancelled", "Cancelado", [], url))[1].state, `${cancelError}`).toBe("cancelled");
   });
-  it("canceling a redo puts its piece back in review, even if nobody has the page open", async () => {
+  it("a redo takes its piece and canceling puts it back in review, even if nobody has the page open", async () => {
     const releaseError =
-      "ERROR: La pieza sigue «Hacer de nuevo» después de cancelar el pedido. POR QUÉ: nadie la está rehaciendo y el Estudio la muestra ocupada. CÓMO: Revisá releasePieces en production/jobs.ts.";
+      "ERROR: La pieza sigue «Hacer de nuevo» después de cancelar el pedido. POR QUÉ: nadie la está rehaciendo y el Estudio la muestra ocupada. CÓMO: Revisá releasePiece en production/jobs.ts.";
+    const takenError =
+      "ERROR: La pieza se puede aprobar mientras hay un pedido para rehacerla. POR QUÉ: Claude la va a reemplazar. CÓMO: Revisá takePiece en production/jobs.ts.";
     const slides = { tipo: "carrusel", fecha: "2026-11-30", titulo: "Mi carrusel", placas: [{ rol: "portada" }] };
     const [, { pieza }] = await server.json<{ pieza: { id: string } }>("POST", "/api/studio/pieces", {
       json: { pieza: slides },
     });
     const pieceUrl = "/api/studio/piece/" + pieza.id;
-    const busy = { estado: "hacer_de_nuevo", trabajando: { que: "Rehaciendo la placa 1" } };
-    const redo = { ...request, kind: "carousel", resources: ["piece:" + pieza.id], mode: "manual" };
+    const working = { trabajando: { que: "Rehaciendo la placa 1" } };
+    const ref = "piece:" + pieza.id;
+    const redo = { ...request, projectId: ref, kind: "carousel", resources: [ref], mode: "manual" };
     const state = async () => (await server.json<{ pieza: Record<string, unknown> }>("GET", pieceUrl))[1].pieza;
 
     // nobody had taken it
     const waiting = jobs + "/bd11223344556677";
     await server.json("PUT", waiting, { json: redo });
-    await server.json("PATCH", pieceUrl, { json: busy });
+    expect((await state())["estado"], `${takenError}`).toBe("hacer_de_nuevo");
     await command(1, "cancel", waiting);
     expect(await state(), `${releaseError}`).toMatchObject({ estado: "revisar", trabajando: null });
 
     // Claude was on it: it may still say it is working until it stops
     const taken = jobs + "/be11223344556677";
     await server.json("PUT", taken, { json: redo });
-    await server.json("PATCH", pieceUrl, { json: busy });
+    await server.json("PATCH", pieceUrl, { json: working });
     const [, { lease, job }] = await claim(taken, "codex");
     await command(job.revision, "cancel", taken);
     expect(await state(), `${releaseError}`).toMatchObject({ estado: "revisar", trabajando: null });
-    await server.json("PATCH", pieceUrl, { json: { trabajando: busy.trabajando } });
+    await server.json("PATCH", pieceUrl, { json: working });
     await report(lease, "cancelled", "Frenado", [], taken);
     expect(await state(), `${releaseError}`).toMatchObject({ estado: "revisar", trabajando: null });
 
@@ -181,6 +184,12 @@ describe("durable jobs", () => {
     await server.json("PATCH", pieceUrl, { json: { estado: "aprobado" } });
     await command(1, "cancel", late);
     expect((await state())["estado"], `${releaseError}`).toBe("aprobado");
+
+    // a new piece made from this one is not a redo: it stays as it was
+    const other = { ...redo, projectId: request.projectId };
+    await server.json("PUT", jobs + "/ce11223344556677", { json: other });
+    expect((await state())["estado"], `${takenError}`).toBe("aprobado");
+    await command(1, "cancel", jobs + "/ce11223344556677");
   });
   it("lets the person leave a request that failed instead of taking it up again", async () => {
     const url = jobs + "/bc11223344556677";

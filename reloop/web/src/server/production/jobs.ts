@@ -125,7 +125,11 @@ function replay(current: JobRecord, job: JobRequest) {
 export async function createJob(env: Bindings, id: string, sent: Record<string, unknown>) {
   const request = requestOf(sent);
   const existing = await findJob(env, id);
-  if (existing) return replay(existing.job, request);
+  if (existing) {
+    const replayed = replay(existing.job, request);
+    await takePiece(env, replayed);
+    return replayed;
+  }
   const expected = request.kind === "variants" ? requestedPieces(request.request) : undefined;
   if (expected && expected > briefLimits.resources)
     fail(400, "Dividí el pedido en grupos de hasta " + briefLimits.resources + " piezas.");
@@ -149,7 +153,10 @@ export async function createJob(env: Bindings, id: string, sent: Record<string, 
     leaseUntil: null,
   };
   await checkMaterial(env, request);
-  if (await writeJob(env, job)) return publicJob(job);
+  if (await writeJob(env, job)) {
+    await takePiece(env, job);
+    return publicJob(job);
+  }
   const { job: current } = await readJob(env, id);
   return replay(current, request);
 }
@@ -168,28 +175,42 @@ async function save(env: Bindings, job: JobRecord, etag: string, transition = tr
   return publicJob(job);
 }
 
-/** The Estudio's pieces of a canceled redo go back to review: nobody is on them, whoever has the page open. */
-async function releasePieces(env: Bindings, job: Job): Promise<void> {
-  if (job.state !== "cancelling" && job.state !== "cancelled") return;
-  if (!DELIVERIES[job.kind].includes("piece")) return;
-  for (const ref of job.resources) {
-    if (!ref.startsWith("piece:")) continue;
-    const id = ref.slice("piece:".length);
-    const current = await readPiece(env, pieceKey(id));
-    if (!current) continue; // it is in the trash
-    const released = await updatePiece(
-      env,
-      id,
-      (piece) => {
-        if (piece.estado !== "hacer_de_nuevo" && !piece.trabajando) return false;
-        if (piece.estado === "hacer_de_nuevo") piece.estado = "revisar";
-        piece.trabajando = null;
-      },
-      current,
-    );
-    if (!released)
-      console.error(`jobs:releasePieces no pudo liberar la pieza ${id} del pedido ${job.id}: cambió a la vez`);
-  }
+/** The Estudio's piece a request redoes: its own project, in a request for pieces (`studio.py` delivers over it). */
+function redonePieceId(job: Job): string | null {
+  const isRedo = job.projectId.startsWith("piece:") && job.resources.includes(job.projectId);
+  return isRedo && DELIVERIES[job.kind].includes("piece") ? job.projectId.slice("piece:".length) : null;
+}
+
+/** A piece with a request to redo it is «Hacer de nuevo» from the moment Reloop has the request. */
+async function takePiece(env: Bindings, job: Job): Promise<void> {
+  const id = redonePieceId(job);
+  if (!id || job.state !== "queued") return;
+  const taken = await updatePiece(env, id, (piece) => {
+    if (piece.estado === "hacer_de_nuevo") return false;
+    piece.estado = "hacer_de_nuevo";
+  });
+  // sending the same request again tries it again
+  if (!taken) fail(409, "La pieza cambió mientras se pedía. Volvé a intentar.");
+}
+
+/** The piece of a canceled redo goes back to review: nobody is on it, whoever has the page open. */
+async function releasePiece(env: Bindings, job: Job): Promise<void> {
+  const id = redonePieceId(job);
+  if (!id || (job.state !== "cancelling" && job.state !== "cancelled")) return;
+  const current = await readPiece(env, pieceKey(id));
+  if (!current) return; // it is in the trash
+  const released = await updatePiece(
+    env,
+    id,
+    (piece) => {
+      if (piece.estado !== "hacer_de_nuevo" && !piece.trabajando) return false;
+      if (piece.estado === "hacer_de_nuevo") piece.estado = "revisar";
+      piece.trabajando = null;
+    },
+    current,
+  );
+  if (!released)
+    console.error(`jobs:releasePiece no pudo liberar la pieza ${id} del pedido ${job.id}: cambió a la vez`);
 }
 
 export async function claimJob(env: Bindings, id: string, sent: Record<string, unknown>) {
@@ -250,7 +271,7 @@ export async function changeJob(env: Bindings, id: string, sent: Record<string, 
       fail(400, "Elegí cómo seguir con este pedido.");
   }
   const saved = await save(env, job, etag);
-  await releasePieces(env, saved);
+  await releasePiece(env, saved);
   return saved;
 }
 
@@ -309,6 +330,6 @@ export async function reportJob(env: Bindings, id: string, sent: Record<string, 
   }
   await keepLearned(env, job.projectId, learned, "Lo pediste en «" + job.title + "»");
   const saved = await save(env, job, etag, sent.event !== "progress");
-  await releasePieces(env, saved);
+  await releasePiece(env, saved);
   return saved;
 }

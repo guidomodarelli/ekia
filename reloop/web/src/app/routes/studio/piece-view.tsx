@@ -339,7 +339,8 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
       notify.info("Dejá al menos un comentario, así Claude sabe qué cambiar.", UNSAVED_NOTICE_MS);
       return;
     }
-    if (await claude.send(redoRequest(piece))) await setStatus("hacer_de_nuevo");
+    // Reloop marks it «Hacer de nuevo» when it takes the request
+    if (await claude.send(redoRequest(piece))) void queryClient.invalidateQueries({ queryKey: STUDIO_KEYS.piece(id) });
   }
   async function approve(): Promise<void> {
     if (hasUnsavedComment()) return;

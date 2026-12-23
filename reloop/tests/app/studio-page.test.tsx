@@ -232,6 +232,13 @@ describe("the Studio", () => {
     Object.assign(reloop.routes, studioRoutes(pieces));
     jobs = createFakeJobs();
     jobs.install(reloop.routes);
+    const submit = reloop.routes["PUT /api/production/jobs/*"] as (request: FakeRequest) => FakeAnswer;
+    reloop.routes["PUT /api/production/jobs/*"] = (request: FakeRequest) => {
+      // and takes the one it is asked to redo
+      if ((request.json as { projectId: string }).projectId === "piece:" + CAROUSEL)
+        pieces.get(CAROUSEL)!["estado"] = "hacer_de_nuevo";
+      return submit(request);
+    };
     const queue = reloop.routes["PATCH /api/production/jobs/*"] as (request: FakeRequest) => FakeAnswer;
     reloop.routes["PATCH /api/production/jobs/*"] = (request: FakeRequest) => {
       // Reloop frees the piece of a canceled redo (tests/server/production-jobs.test.ts)
@@ -645,11 +652,7 @@ describe("the Studio", () => {
         request: 'Hacé de nuevo "Cinco errores al editar" con mis comentarios.',
       },
     ]);
-    await waitFor(() =>
-      expect(requestsTo(reloop, "PATCH", `/api/studio/piece/${CAROUSEL}`).map((request) => request.json)).toEqual([
-        { estado: "hacer_de_nuevo" },
-      ]),
-    );
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Aprobar" })).toBeNull());
     expect(copied).toEqual([]);
 
     await user.click(await screen.findByRole("button", { name: "Cancelar pedido" }));
