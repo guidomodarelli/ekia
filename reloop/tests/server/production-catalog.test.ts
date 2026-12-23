@@ -88,6 +88,22 @@ it("keeps approval separate from a reversible manual publication and ignores dis
     `${publicationError}`,
   ).toBe(400);
 });
+it("counts a video with results as published, unless the person says it is not", async () => {
+  const vid = await addVideo(server);
+  const key = "video:" + vid;
+  const resultsError =
+    "ERROR: Un video con números de la red sigue como si no se hubiera publicado. POR QUÉ: la persona ya los cargó y Hoy le pide editarlo. CÓMO: revisá el estado del video en production/asset-readers.ts.";
+  await server.json("PUT", "/api/outcomes/" + vid, { json: { revision: 0, values: { views: 1200 } } });
+  expect(await asset(key), `${resultsError}`).toMatchObject({
+    stage: "published",
+    publication: { published: true, revision: 0 },
+  });
+  const undone = await server.json("PUT", "/api/production/publications/" + key, {
+    json: { published: false, revision: 0 },
+  });
+  expect(undone[0], `${publicationError}`).toBe(200);
+  expect(await asset(key), `${publicationError}`).toMatchObject({ stage: "edit", publication: { published: false } });
+});
 it("reports only unresolved feedback, reviewable pauses and the latest observations, keeping zero inquiries", async () => {
   const vid = await addVideo(server, {
     comments: [

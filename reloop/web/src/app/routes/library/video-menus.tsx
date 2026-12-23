@@ -1,10 +1,10 @@
 /**
  * The library's menus over videos: «Mover a» (the folders, with ✓ where the videos already are, and «Nueva carpeta…»)
- * and a video's «⋯» (pin, move, copy link, select, delete). They are the shared `Menu` (Radix): arrows, Enter and
+ * and a video's «⋯» (pin, move, copy link, results, select, delete). They are the shared `Menu` (Radix): arrows, Enter and
  * Escape work, and «Mover a una carpeta…» opens as a submenu.
  */
 import type { ReactNode } from "react";
-import { Check } from "lucide-react";
+import { ChartNoAxesCombined, Check } from "lucide-react";
 import {
   Menu,
   MenuContent,
@@ -111,6 +111,10 @@ export function VideoMenu({
         <MenuItem onSelect={() => void library.actions.copyLink(video.vid)}>
           <LinkIcon className="size-4" />
           Copiar link
+        </MenuItem>
+        <MenuItem onSelect={() => library.openResults(video.vid)}>
+          <ChartNoAxesCombined aria-hidden="true" className="size-4" />
+          Resultados
         </MenuItem>
         <MenuItem onSelect={() => library.selection.toggle(video.vid)}>
           <SelectIcon className="size-4" />
