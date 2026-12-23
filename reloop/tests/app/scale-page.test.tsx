@@ -441,6 +441,56 @@ describe("scale: the board", () => {
     ).toBe("/v/c000000009");
   });
 
+  it("shows the videos before how much is ready, without explaining how to use the board", async () => {
+    const server = await startScaleReloop();
+    mountAt("/scale?p=mate", server);
+    const videos = await screen.findByRole("list", { name: "Videos de Mate en 30 segundos" });
+    const progress = screen.getByRole("region", { name: "Listo para distribuir" });
+    expect(
+      videos.compareDocumentPosition(progress) & Node.DOCUMENT_POSITION_FOLLOWING,
+      "ERROR: el avance quedó antes que los videos. POR QUÉ: empuja lo principal fuera de la pantalla. CÓMO: revisá el orden de BoardView en board-view.tsx.",
+    ).toBeTruthy();
+    expect(screen.queryByText(/Pasá el mouse|Cuenta los videos de esa carpeta/)).toBeNull();
+  });
+
+  it("asks for a video that was not made from its own row, and keeps the variant being built", async () => {
+    const receta = ["C1", "CTA1"]; // a combination nobody asked for yet
+    const videosOfBoard = BOARD.videos.map((video) => (video.code === "mate_b" ? { ...video, receta } : video));
+    const server = await startScaleReloop({
+      "GET /api/scale/mate": { status: 200, body: { ...BOARD, videos: videosOfBoard } },
+    });
+    localStorage.setItem("scale_draft_mate_f1", JSON.stringify([{ id: "H1" }]));
+    mountAt("/scale?p=mate", server);
+    const videos = await screen.findByRole("list", { name: "Videos de Mate en 30 segundos" });
+    await within(videos).findByRole("listitem", { name: /^Variante esperando/ });
+    const open = (name: string) => {
+      const row = within(videos).getByRole("listitem", { name: new RegExp(`^${name}`) });
+      fireEvent.click(within(row).getByRole("button", { name: new RegExp(name) }));
+      return row;
+    };
+    const incomplete = open("Versión C sin gancho");
+    expect(
+      within(incomplete).queryByRole("button", { name: "Renderizar con Claude" }),
+      "ERROR: ofrece renderizar un video al que le falta una pieza. POR QUÉ: Claude no lo puede hacer. CÓMO: usá renderAllPlan en video-row.tsx.",
+    ).toBeNull();
+    const ready = open("Versión B lista para hacer");
+    fireEvent.click(await within(ready).findByRole("button", { name: "Renderizar con Claude" }));
+
+    await waitFor(() =>
+      expect(sent(server, "POST", "/api/scale/mate/render")).toEqual([
+        {
+          fuente: "f1",
+          lote: [{ codigo: "mate_b", piezas: receta, nombre: "Versión B lista para hacer" }],
+        },
+      ]),
+    );
+    expect(await within(ready).findByText("Espera a Claude")).toBeTruthy();
+    expect(
+      JSON.parse(localStorage.getItem("scale_draft_mate_f1") ?? "[]"),
+      "ERROR: pedir un video vació el armador. POR QUÉ: la persona pierde la variante que estaba armando. CÓMO: revisá renderVideo en scale-controller.tsx.",
+    ).toEqual([{ id: "H1" }]);
+  });
+
   it("filters by tab and remembers it", async () => {
     const server = await startScaleReloop();
     mountAt("/scale?p=mate", server);

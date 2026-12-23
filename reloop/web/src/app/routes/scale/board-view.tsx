@@ -1,6 +1,6 @@
 /**
- * A board with its sheets: how much is ready to distribute (and by group), the queue to redo, the tabs (Todo, each
- * group, Renderizando), the legend of the kinds of piece, what the open tab is for, and one block per raw video.
+ * A board with its sheets: the queue to redo, the tabs (Todo, each group, Renderizando), the legend of the kinds of
+ * piece, what the open tab is for, one block per raw video and, at the end, how much is ready to distribute.
  */
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, type ReactNode, type Ref } from "react";
@@ -71,7 +71,7 @@ function Progress() {
   const inGroup = (groupId: string) => states.filter((_state, index) => board?.videos[index]?.grupo === groupId);
 
   return (
-    <div className="grid grid-cols-1 gap-x-10 gap-y-5 border-b border-border py-[22px] min-[900px]:grid-cols-[minmax(220px,300px)_1fr]">
+    <div className="grid grid-cols-1 gap-x-10 gap-y-5 mt-10 border-t border-border py-[22px] min-[900px]:grid-cols-[minmax(220px,300px)_1fr]">
       <section aria-label="Listo para distribuir">
         <p className={EYEBROW}>Listo para distribuir</p>
         <p className="m-0 mt-2 text-[64px] leading-[0.9] font-bold tracking-[-0.03em]">
@@ -135,11 +135,6 @@ function Progress() {
             Abrir la carpeta {scale.folderName} <ArrowIcon />
           </Link>
         ) : null}
-        <p className="m-0 mt-2 text-xs leading-normal text-muted-foreground">
-          Cuenta los videos de esa carpeta y sus subcarpetas, enganchados por su código aunque les cambies el nombre.
-          Manda la versión más nueva (v1.1, v1.2…). Aprobado = listo para distribuir. Hacer de nuevo = Claude lo rehace.
-          Rechazado = no se toca.
-        </p>
       </section>
     </div>
   );
@@ -231,50 +226,22 @@ function FilterTabs({ tabsRef }: { tabsRef: Ref<HTMLDivElement> }) {
   );
 }
 
-/** What the open tab is for. */
+/** What the videos of the open group are, or that nothing is being rendered. */
 function TabDescription() {
   const scale = useScale();
   const data = scale.data;
   if (!data) return null;
   const filter = scale.activeFilter;
-  let text: ReactNode;
-  if (filter === "renderizando") {
-    const count = renderingCount(data);
-    text = !count ? (
+  const group = data.board.grupos.find((candidate) => candidate.id === filter);
+  let text: ReactNode = null;
+  if (filter === "renderizando" && !renderingCount(data)) text = "No hay videos renderizando ahora.";
+  else if (group)
+    text = (
       <>
-        <b>No hay videos renderizando ahora.</b> Armá una variante y tocá «Renderizar con Claude», o usá el botón dorado
-        al pie para renderizar los que faltan.
-      </>
-    ) : (
-      <>
-        <b>Renderizando: {count}.</b> Claude los va haciendo de a uno. Cuando uno termina, su etiqueta dice «Revisar» y
-        te lleva al video en Reloop.
-        {data.jobs.some((job) => job.estado === "aclaude")
-          ? ' Los que dicen "Espera a Claude" los hace Claude en un chat: decile "hacé la cola de Contenido a escala".'
-          : ""}
+        <b>{group.largo}.</b> {group.como ?? ""} <span>· {group.donde ?? ""}</span>
       </>
     );
-  } else {
-    const group = data.board.grupos.find((candidate) => candidate.id === filter);
-    if (group) {
-      const total =
-        data.board.videos.filter((video) => video.grupo === group.id).length +
-        listedJobs(data).filter((video) => video.grupo === group.id).length;
-      text = (
-        <>
-          <b>
-            {group.largo}: {total}.
-          </b>{" "}
-          {group.como ?? ""} <span>· {group.donde ?? ""}</span>
-        </>
-      );
-    } else
-      text =
-        "Cada crudo de la izquierda se separa en piezas (hooks, cuerpo, CTA y cierres) y las flechas muestran en qué videos se convierte. Pasá el mouse por una pieza para leer lo que dice; tocá un video para ver su transcripción completa." +
-        (data.board.armador
-          ? " Tocá o arrastrá líneas al armador para hacer una variante nueva, tocá «Ver cómo queda» para verla al instante (no se renderiza nada) y «Renderizar con Claude» para que Claude arme el video de verdad."
-          : "");
-  }
+  if (!text) return null;
   return (
     <p className="m-0 mt-2.5 max-w-[760px] text-[13.5px] leading-normal text-muted-foreground [&_b]:text-foreground">
       {text}
@@ -324,7 +291,6 @@ export function BoardView() {
 
   return (
     <div ref={boardRef} className="mt-2">
-      <Progress />
       <RedoQueue />
       <FilterTabs tabsRef={tabsRef} />
       <ul className="m-0 mt-1 flex list-none flex-wrap gap-1.5 p-0" aria-label="Tipos de pieza">
@@ -340,6 +306,7 @@ export function BoardView() {
       {shownSources.map((source) => (
         <SourceBlock key={source.id} source={source} />
       ))}
+      <Progress />
     </div>
   );
 }
