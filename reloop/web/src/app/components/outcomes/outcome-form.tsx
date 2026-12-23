@@ -109,7 +109,8 @@ export function OutcomeForm({
   conflict: boolean;
   onEdit: () => void;
   onSave: (values: Outcome) => void;
-  onCancel: () => void;
+  /** Back to the last measurement; without one, closing the dialog is enough. */
+  onCancel: (() => void) | undefined;
   children: React.ReactNode;
 }) {
   const [error, setError] = useState("");
@@ -139,7 +140,6 @@ export function OutcomeForm({
       }}
     >
       <fieldset disabled={pending} className="grid min-w-0 gap-4 text-sm">
-        <p className="text-muted-foreground">Completá solo lo que tengas. Si el valor fue cero, escribí 0.</p>
         <MetricFields names={shown} initial={initial} />
         <Collapsible label="Más campos" open={more} onOpenChange={setMore} keepMounted>
           <div className="grid gap-4 pt-3">
@@ -154,9 +154,11 @@ export function OutcomeForm({
         ) : null}
         {children}
         <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="ghost" onClick={onCancel}>
-            <X aria-hidden="true" /> Cancelar
-          </Button>
+          {onCancel ? (
+            <Button variant="ghost" onClick={onCancel}>
+              <X aria-hidden="true" /> Cancelar
+            </Button>
+          ) : null}
           <Button type="submit" disabled={conflict}>
             <Save aria-hidden="true" /> {pending ? "Guardando…" : "Guardar resultados"}
           </Button>

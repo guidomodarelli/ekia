@@ -237,8 +237,7 @@ describe("Reloop Lite", () => {
     };
     const dialog = await open();
     const submit = { name: "Guardar resultados" };
-    fireEvent.click(await dialog.findByRole("button", { name: "Cargar a mano" }));
-    fireEvent.input(dialog.getByLabelText("Me gusta"), { target: { value: "0" } });
+    fireEvent.input(await dialog.findByLabelText("Me gusta"), { target: { value: "0" } });
     fireEvent.click(dialog.getByRole("button", { name: "Más campos" }));
     const metric = "Finalización (%)";
     for (const invalid of ["NaN", "Infinity", "1.000,5", "1e-7"]) {
@@ -292,10 +291,9 @@ describe("Reloop Lite", () => {
       )
       .toBe("bottom");
     const dialog = within(panel);
-    fireEvent.click(await dialog.findByRole("button", { name: "Cargar a mano" }));
-    fireEvent.input(dialog.getByLabelText("Reproducciones"), { target: { value: "150" } });
+    fireEvent.input(await dialog.findByLabelText("Reproducciones"), { target: { value: "150" } });
     fireEvent.input(dialog.getByLabelText("Compartidos"), { target: { value: "0" } });
-    for (const name of ["Cancelar", "Guardar resultados"]) {
+    for (const name of ["Cerrar", "Guardar resultados"]) {
       expect
         .soft(
           dialog.getByRole("button", { name }).querySelector('svg[aria-hidden="true"]'),

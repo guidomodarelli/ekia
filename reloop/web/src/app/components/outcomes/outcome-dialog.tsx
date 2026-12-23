@@ -104,6 +104,25 @@ export function OutcomeDialog({ vid, close, lite = false }: { vid: string; close
       if (!open) void leave();
     },
   };
+  /** The other way to fill the numbers in: a screenshot Claude reads, or the reading in course. */
+  const gathering = (
+    <>
+      {save.isSuccess ? (
+        <p role="status" className="text-sm">
+          Resultados guardados.
+        </p>
+      ) : null}
+      {reading.error ? (
+        <ApiErrorNotice
+          title="No pude ver si Claude está leyendo una captura."
+          error={reading.error}
+          onRetry={reading.retry}
+        />
+      ) : null}
+      {following ? <JobPanel id={job.id} /> : null}
+      {hasLocalWorkspace() && (!following || canResume(job.state)) ? <CaptureDrop vid={vid} /> : null}
+    </>
+  );
   const content = (
     <>
       {query.isPending ? <p role="status">Leyendo resultados…</p> : null}
@@ -115,67 +134,59 @@ export function OutcomeDialog({ vid, close, lite = false }: { vid: string; close
         />
       ) : null}
       {query.data && !reading.loading ? (
-        draft ? (
-          <OutcomeForm
-            key={draft.job ?? "manual"}
-            initial={draft.initial}
-            pending={save.isPending}
-            conflict={Boolean(conflict)}
-            onEdit={() => {
-              setDirty(true);
-              setIssue("");
-            }}
-            onCancel={() => void leave(true)}
-            onSave={(values) => {
-              if (!conflict) save.mutate(values);
-            }}
-          >
-            {job?.captures && draft.job === job.id ? (
-              <>
-                <p className="text-sm">Esto leyó Claude. Comparalo con la captura antes de guardar.</p>
-                <CapturePreview vid={vid} captures={job.captures} />
-              </>
-            ) : null}
-            {issue ? (
-              <p role="alert" className="text-destructive">
-                {issue}
-              </p>
-            ) : null}
-            {conflict ? (
-              <div className="space-y-2">
-                <p>Otra persona guardó estos resultados. Tus cambios siguen en el formulario.</p>
-                <OutcomeView results={query.data} current={current} />
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setEdit({ ...draft, base: current });
-                    setIssue("");
-                  }}
-                >
-                  <CheckCheck aria-hidden="true" /> Usar mi versión
-                </Button>
-              </div>
-            ) : null}
-          </OutcomeForm>
+        draft || !current ? (
+          <div className="grid gap-4">
+            {current || draft?.job ? null : gathering}
+            <OutcomeForm
+              key={draft?.job ?? "manual"}
+              initial={draft?.initial}
+              pending={save.isPending}
+              conflict={Boolean(conflict)}
+              onEdit={() => {
+                // from here on the numbers are the person's: a reading that ends meanwhile does not replace them
+                if (!edit) startEditing();
+                setDirty(true);
+                setIssue("");
+              }}
+              onCancel={current || draft?.job ? () => void leave(true) : undefined}
+              onSave={(values) => {
+                if (!conflict) save.mutate(values);
+              }}
+            >
+              {job?.captures && draft?.job === job.id ? (
+                <>
+                  <p className="text-sm">Esto leyó Claude. Comparalo con la captura antes de guardar.</p>
+                  <CapturePreview vid={vid} captures={job.captures} />
+                </>
+              ) : null}
+              {issue ? (
+                <p role="alert" className="text-destructive">
+                  {issue}
+                </p>
+              ) : null}
+              {draft && conflict ? (
+                <div className="space-y-2">
+                  <p>Otra persona guardó estos resultados. Tus cambios siguen en el formulario.</p>
+                  <OutcomeView results={query.data} current={current} />
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setEdit({ ...draft, base: current });
+                      setIssue("");
+                    }}
+                  >
+                    <CheckCheck aria-hidden="true" /> Usar mi versión
+                  </Button>
+                </div>
+              ) : null}
+            </OutcomeForm>
+          </div>
         ) : (
           <>
-            {current ? <OutcomeView results={query.data} current={current} /> : null}
-            {save.isSuccess ? (
-              <p role="status" className="text-sm">
-                Resultados guardados.
-              </p>
-            ) : null}
-            {reading.error ? (
-              <ApiErrorNotice
-                title="No pude ver si Claude está leyendo una captura."
-                error={reading.error}
-                onRetry={reading.retry}
-              />
-            ) : null}
-            {following ? <JobPanel id={job.id} /> : null}
-            {hasLocalWorkspace() && (!following || canResume(job.state)) ? <CaptureDrop vid={vid} /> : null}
+            <OutcomeView results={query.data} current={current} />
+            {gathering}
             <Button variant="outline" onClick={startEditing}>
-              <Pencil aria-hidden="true" /> {current ? "Editar última medición" : "Cargar a mano"}
+              <Pencil aria-hidden="true" /> Editar última medición
             </Button>
           </>
         )
