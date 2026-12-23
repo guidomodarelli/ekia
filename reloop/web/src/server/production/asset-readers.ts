@@ -67,14 +67,19 @@ export async function readAsset(
         extras.has("outcomes/" + id + ".json") ? readResults(env, id) : [],
       ]);
       const stage = video.status ? videoStages[video.status] : "edit";
+      // The network's numbers exist only once it is out there. What the person marked by hand wins.
+      const inferred =
+        result && !mark ? { publication: { published: true, revision: 0, updatedAt: result.savedAt } } : {};
+      const published = mark ? mark.published : !!result;
       return {
         ...base,
         ...publication,
+        ...inferred,
         title: video.title,
         folder: video.folder ?? null,
         code: video.code ?? null,
         iteration: video.iter ?? null,
-        stage: mark?.published ? "published" : stage,
+        stage: published ? "published" : stage,
         comments: (video.comments ?? []).filter((item) => !item.resolved).length,
         pauses: pauses ? pauseRows(pauses).waiting.length : 0,
         ...(result ? { result: { ...result, values: withoutCurve(result.values) } } : {}),

@@ -25,6 +25,8 @@ export interface LibraryContextValue {
   rememberOrder: (items: readonly LibraryVideo[]) => void;
   /** Goes to an address (the new version Claude made); in a new tab while recording. */
   openAddress: (address: string) => void;
+  /** Opens the numbers the network shows for a video, to see them or fill them in. */
+  openResults: (vid: string) => void;
   /** Starts dragging videos (the selected ones if this one is selected) toward a folder. */
   startDrag: (video: LibraryVideo, event: DragEvent) => void;
   endDrag: () => void;

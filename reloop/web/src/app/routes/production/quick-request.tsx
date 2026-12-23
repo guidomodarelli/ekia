@@ -1,15 +1,23 @@
 /** An in-place launcher with a keyboard shortcut. The draft stays with its source, including when closed. */
 import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Camera, NotebookPen, Send } from "lucide-react";
 import { Button } from "../../../ui/button.tsx";
 import { Dialog, Sheet } from "../../../ui/dialog.tsx";
 import { intentOf, type Intent } from "./intent.ts";
 import { newDraft } from "./draft.ts";
-import { address, currentResource } from "./links.tsx";
+import { address, assetHref, currentResource, LocalLink } from "./links.tsx";
 import { intentLabel, RequestBox } from "./request-box.tsx";
+import { assetLabels } from "../../../comun/production/catalog.ts";
+import { useApi } from "../../api/api-context.tsx";
+import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
+import { catalogQuery } from "./data.ts";
+import { assetsNamed } from "./project-model.ts";
 
 const OPEN = "reloop:quick-request";
+/** Enough to recognize what was meant without pushing the shortcuts out of view. */
+const MAX_MATCHES = 5;
 export const openQuickRequest = () => window.dispatchEvent(new Event(OPEN));
 
 export function shortcut(intent: Intent, lite: boolean) {
@@ -27,6 +35,34 @@ export function shortcut(intent: Intent, lite: boolean) {
     default:
       return "";
   }
+}
+
+/** What the person already has with that name, one click away while they type. */
+function Matches({ text, lite, close }: { text: string; lite: boolean; close: () => void }) {
+  const catalog = useQuery(catalogQuery(useApi()));
+  if (!text.trim()) return null;
+  if (catalog.isError) return <ApiErrorNotice title="No pude buscar entre tus cosas" error={catalog.error} />;
+  const matches = assetsNamed(catalog.data?.assets ?? [], text, MAX_MATCHES);
+  if (!matches.length) return null;
+  return (
+    <ul aria-label="Lo que ya tenés" className="m-0 list-none divide-y p-0">
+      {matches.map((asset) => (
+        <li key={asset.key}>
+          <LocalLink
+            href={assetHref(asset, lite)}
+            onClick={(event) => {
+              // a click that opens in another tab leaves the panel as it is
+              if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) close();
+            }}
+            className="flex min-h-11 items-center gap-3 text-sm hover:text-primary"
+          >
+            <span className="min-w-0 flex-1 wrap-anywhere">{asset.title}</span>
+            <span className="text-xs text-muted-foreground">{assetLabels[asset.kind]}</span>
+          </LocalLink>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export function QuickRequest() {
@@ -95,6 +131,7 @@ export function QuickRequest() {
         pending={false}
         send={intent.action === "idea" ? "Revisar idea" : intentLabel(intent)}
       />
+      <Matches text={text} lite={lite} close={() => setOpen(false)} />
       <div className="flex flex-wrap gap-1">
         <Button variant="ghost" size="sm" onClick={() => go({ action: "record", minutes: 10 })}>
           <Camera />
