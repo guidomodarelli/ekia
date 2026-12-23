@@ -1,5 +1,5 @@
 /**
- * Uploading a recording of «Nuevo video» to Reloop, against a server that answers like `_worker.js`: the video is
+ * Uploading a recording of «Nuevo video» to Reloop, against a server that answers like Reloop's: the video is
  * created, its thumbnail goes up, the file goes in pieces (a piece that fails is tried again) and the upload is
  * closed. A retry after a failure continues where it stopped instead of creating another video.
  */

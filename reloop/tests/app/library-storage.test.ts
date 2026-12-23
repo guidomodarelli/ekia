@@ -1,5 +1,5 @@
 /**
- * What the library keeps in the browser and shares with the video page (review.html, lite.html): the copy of the last
+ * What the library keeps in the browser and shares with the video page: the copy of the last
  * visit (`library_cache`, the video page reads its `all`), the order the video page's «Siguiente» follows
  * (`folder_sequence`), the status changes the video page writes down (`library_pending_changes`) and the person's view choices.
  */

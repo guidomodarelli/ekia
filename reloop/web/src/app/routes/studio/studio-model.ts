@@ -10,7 +10,7 @@ import type { DrawShape } from "../video/model/video-meta.ts";
 export type StudioMode = "historias" | "carrusel";
 /** Where a new piece comes from. */
 export type StudioSource = "video" | "tema" | "inspirado";
-/** A piece's status (`STUDIO_STATUSES` in `_worker.js`). */
+/** A piece's status (`STUDIO_STATUSES` in `server/storage/studio.ts`). */
 export type PieceStatus = "revisar" | "hacer_de_nuevo" | "aprobado" | "rechazado";
 
 /** One slide: its file in Reloop (`/raw/<archivo>`), an image or a short video, and what to add by hand in Instagram. */
@@ -276,7 +276,7 @@ export function downloadBaseName(title: string): string {
 /** What the hash of `/studio` opens: the home, or a piece. */
 export type StudioView = { view: "home" } | { view: "piece"; id: string };
 
-/** A piece's id (`e` and 10 hex, `EID` in `_worker.js`). */
+/** A piece's id (`e` and 10 hex, `isPieceId` in `server/storage/studio.ts`). */
 const PIECE_ID_PATTERN = /^e[a-f0-9]{10}$/;
 
 /**

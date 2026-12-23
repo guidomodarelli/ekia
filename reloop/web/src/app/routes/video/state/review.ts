@@ -81,7 +81,7 @@ export interface ReviewState {
   fullscreen: FullscreenController | null;
 }
 
-/** What the server puts on the page in the local Reloop (`localJs` in `_worker.js`). */
+/** What the server puts on the page in the local Reloop (`localScript` in `server/routes/pages.ts`). */
 interface LocalReloopWindow {
   RELOOP_LOCAL?: number;
   RELOOP_OWNER?: string;

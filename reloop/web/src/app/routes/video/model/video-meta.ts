@@ -1,5 +1,5 @@
 /**
- * A video's meta as `GET /api/meta/<vid>` answers it (`_worker.js`), and the rules the page reads from it: what the
+ * A video's meta as `GET /api/meta/<vid>` answers it (`server/routes/review.ts`), and the rules the page reads from it: what the
  * owner lets the others do, the frames per second and each person's color.
  */
 
@@ -63,7 +63,7 @@ export interface ShareSettings {
   dl: boolean;
 }
 
-/** The video statuses (`_worker.js`, STATUSES). */
+/** The video statuses (`STATUSES` in `server/routes/library.ts`). */
 export type VideoStatus = "review" | "redo" | "rejected" | "approved";
 
 /** What the person reads for each status (the saved value is English; the words stay Spanish). */

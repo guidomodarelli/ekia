@@ -1,6 +1,6 @@
 /**
- * The library's copy in the browser, with the keys and shapes the old page used, because the video page (review.html,
- * lite.html) reads and writes them too:
+ * The library's copy in the browser, with the keys and shapes the old page used, because the video page
+ * reads and writes them too:
  *
  * - `library_cache` `{me, all, folders}`: the copy of the last visit. The library and the sidebar draw it at once while
  *   Reloop answers; the video page reads `all` for titles and for the order of «Siguiente» when opened from a link.

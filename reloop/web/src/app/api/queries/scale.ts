@@ -1,5 +1,5 @@
 /**
- * Contenido a escala in Reloop's API (`_worker.js`): the projects (`GET /api/scale`), each board (`GET
+ * Contenido a escala in Reloop's API (`server/routes/scale.ts`): the projects (`GET /api/scale`), each board (`GET
  * /api/scale/<id>`: the sheets of pieces, the videos and, for a new project, its request for Claude), its
  * «Renderizar con Claude» queue (`GET /api/scale/<id>/render`), whether the automatic render is on (`GET
  * /api/scale-helper`) and the styles («Editado · …», `GET /api/styles`). Instants are UTC ISO strings.

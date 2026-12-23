@@ -1,13 +1,13 @@
 /**
  * What the «Claude atento» card says, the same in Contenido a escala and in the review (`/v/<id>`).
  *
- * The truth comes from `GET /api/watch` (`_worker.js`, `watchRoute`): whether `tools/watcher.py` asked recently
+ * The truth comes from `GET /api/watch` (`server/routes/watch.ts`): whether `tools/watcher.py` asked recently
  * (`listening`), whether Claude is working (`working`), whether reloop.py has just launched it (`starting`) and what
  * the watcher found out about Claude Code on the computer (`claude`).
  */
 
 /**
- * Where one video stands with «Claude atento» (`GET /api/watch` → `videos[vid]`, kept by `_worker.js`):
+ * Where one video stands with «Claude atento» (`GET /api/watch` → `videos[vid]`, kept by `server/storage/watch-state.ts`):
  * `requested` (you pressed Hacer de nuevo, Claude has not taken it yet) · `working` (Claude took it) ·
  * `done` (Claude finished) · `failed` (Claude failed or was cut off).
  */
@@ -238,7 +238,7 @@ export function isClaudeBusy(entry: VideoAttentiveEntry | null | undefined): boo
 }
 
 /**
- * The videos among `vids` that Claude has now (their status is locked until it finishes: `_worker.js` answers 409).
+ * The videos among `vids` that Claude has now (their status is locked until it finishes: the server answers 409).
  *
  * @param response what `GET /api/watch` answered (or `null` while it has not answered: none).
  * @param vids the videos to check, in their order.

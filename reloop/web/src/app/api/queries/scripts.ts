@@ -1,5 +1,5 @@
 /**
- * Guiones' API (`/api/preproduction`, `preproductionRoute` in `_worker.js`): the scripts Claude writes with
+ * Guiones' API (`/api/preproduction`, `server/routes/preproduction.ts`): the scripts Claude writes with
  * `tools/preproduction.py` and what the page changes. The texts come already escaped by the server, with only `<em>`
  * (the key word) and `<br>` left.
  */
