@@ -1,16 +1,14 @@
 /**
  * The page of one video, like Frame.io: tools | video | panel, without page scroll on the computer. Under the video,
  * the people's legend (two or more), the loop and the shortcuts; on the right «Para Claude» (owner) and the tabs
- * Comentarios · Transcripción · Pausas (owner, when the video was uploaded with its pauses) · Ajustes. It handles the keyboard and the first-time tips. No cards: the panel is a
- * column separated from the video by space and a thin line; the comments are rows.
+ * Comentarios · Transcripción · Pausas (owner, when the video was uploaded with its pauses) · Ajustes. It handles the
+ * keyboard. No cards: the panel is a column separated from the video by space and a thin line; the comments are rows.
  */
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Settings } from "lucide-react";
 import { cn } from "cn";
 import { SIDE_PANEL_ATTRIBUTE } from "../../../attentive-dock/install.ts";
-import { canAskAttentive } from "../../../comun/attentive-status.ts";
-import { useAttentiveStore } from "../../components/claude-attentive-dock.tsx";
 import { SidebarPanelLayout } from "../../components/sidebar-layout.tsx";
 import { PauseReview, useWaitingPauses } from "../../components/pause-review.tsx";
 import { Badge } from "../../../ui/badge.tsx";
@@ -22,10 +20,9 @@ import { ClaudePanel } from "./claude/claude-panel.tsx";
 import { CommentList } from "./comments/comment-list.tsx";
 import { Composer } from "./comments/composer.tsx";
 import { cycleVerdict, markIn, markOut } from "./comments/draft-actions.ts";
-import { TOOLS_TIP_KEY, ToolRail, takeTool, undoDraft } from "./drawing/tool-rail.tsx";
+import { ToolRail, takeTool, undoDraft } from "./drawing/tool-rail.tsx";
 import { EditableTitle } from "./header/editable-title.tsx";
 import { VideoHeader } from "./header/video-header.tsx";
-import { CoachProvider, useCoach, type Coach } from "./help/coach.tsx";
 import { ShortcutsDialog } from "./help/shortcuts-dialog.tsx";
 import { shortcutFor } from "./model/shortcuts.ts";
 import { timecode } from "./model/time.ts";
@@ -37,11 +34,6 @@ import { useReview, useReviewValue, useVideoMeta } from "./state/review-context.
 import { useFolderNavigation, type FolderNavigation } from "./state/use-folder-navigation.ts";
 import { TranscriptPane } from "./transcript/transcript-pane.tsx";
 
-/** The first-time tip of «Para Claude». */
-const CLAUDE_TIP_KEY = "tip_claude_seen";
-/** The tips start a little after the page shows, one after the other. */
-const FIRST_TIP_DELAY_MS = 900;
-const NEXT_TIP_DELAY_MS = 500;
 /** The library adds `?nuevo=1` after an upload: the link is already copied. */
 const NEW_VIDEO_PARAM = "nuevo";
 
@@ -252,13 +244,12 @@ function isTextField(element: EventTarget | null): boolean {
  * The page's keyboard: the shortcuts of the help, outside the text fields and with no window open.
  *
  * @param review the page's state.
- * @param coach the page's tips.
  * @param navigation the navigation between the folder's videos.
  * @returns how to stop listening.
  */
-function listenToKeyboard(review: Review, coach: Coach, navigation: FolderNavigation): () => void {
+function listenToKeyboard(review: Review, navigation: FolderNavigation): () => void {
   const onKey = (event: KeyboardEvent): void => {
-    if (document.querySelector("[data-modal-open]") || coach.isOpen()) return;
+    if (document.querySelector("[data-modal-open]")) return;
     if (isTextField(document.activeElement) || isTextField(event.target)) return;
     const shortcut = shortcutFor(event, review.canComment());
     if (!shortcut) return;
@@ -291,7 +282,7 @@ function listenToKeyboard(review: Review, coach: Coach, navigation: FolderNaviga
         return;
       case "tool":
         event.preventDefault();
-        takeTool(review, coach, shortcut.tool);
+        takeTool(review, shortcut.tool);
         return;
       case "playPause":
         event.preventDefault();
@@ -328,52 +319,14 @@ function listenToKeyboard(review: Review, coach: Coach, navigation: FolderNaviga
 
 function PageBody() {
   const review = useReview();
-  const coach = useCoach();
-  const attentiveStore = useAttentiveStore();
   const { canComment } = useVideoMeta();
   const shortcutsOpen = useReviewValue((state) => state.shortcutsOpen);
   const navigation = useFolderNavigation(review);
   const location = useLocation();
   const navigate = useNavigate();
-  const railRef = useRef<HTMLElement>(null);
-  const claudePanelRef = useRef<HTMLElement>(null);
   const isNewVideo = !!(location.search as Record<string, unknown>)[NEW_VIDEO_PARAM];
 
-  useEffect(() => listenToKeyboard(review, coach, navigation), [review, coach, navigation]);
-
-  // the first-time tips: drawing first, then «Para Claude»
-  useEffect(() => {
-    let tipTimer = 0;
-    const showTips = (): void => {
-      const rail = railRef.current;
-      if (
-        review.canComment() &&
-        rail &&
-        coach.show({
-          key: TOOLS_TIP_KEY,
-          target: rail,
-          title: "Pausá y dibujá encima",
-          text: "Marcá en el video lo que querés cambiar.",
-          onDone: () => {
-            tipTimer = window.setTimeout(showTips, NEXT_TIP_DELAY_MS);
-          },
-        })
-      )
-        return;
-      const claudePanel = claudePanelRef.current;
-      if (review.isOwner && claudePanel)
-        coach.show({
-          key: CLAUDE_TIP_KEY,
-          target: claudePanel,
-          title: "Esto es para Claude",
-          text: canAskAttentive(attentiveStore.get())
-            ? "Elegí la skill y, cuando termines de comentar, tocá «Hacer de nuevo con Claude atento»: Claude lo corrige solo."
-            : "Elegí la skill. Con Claude atento prendido, «Hacer de nuevo con Claude atento» se lo pasa solo; si no, copiá el feedback.",
-        });
-    };
-    tipTimer = window.setTimeout(showTips, FIRST_TIP_DELAY_MS);
-    return () => clearTimeout(tipTimer);
-  }, [review, coach, attentiveStore]);
+  useEffect(() => listenToKeyboard(review, navigation), [review, navigation]);
 
   // after an upload the library opens the video with ?nuevo=1: the link is already copied
   useEffect(() => {
@@ -411,7 +364,7 @@ function PageBody() {
             </div>
             {canComment ? (
               <div className="mt-3 @md/stage:col-1 @md/stage:row-1 @md/stage:mt-0">
-                <ToolRail onHelp={() => review.setShortcutsOpen(true)} ref={railRef} />
+                <ToolRail onHelp={() => review.setShortcutsOpen(true)} />
               </div>
             ) : null}
           </div>
@@ -421,7 +374,7 @@ function PageBody() {
           className="mt-6 flex min-w-0 flex-col border-t pt-5 lg:col-2 lg:row-[1/3] lg:mt-0 lg:min-h-0 lg:border-t-0 lg:border-l lg:pt-0.5 lg:pl-[22px]"
           {...{ [SIDE_PANEL_ATTRIBUTE]: "" }}
         >
-          {review.isOwner ? <ClaudePanel navigation={navigation} ref={claudePanelRef} /> : null}
+          {review.isOwner ? <ClaudePanel navigation={navigation} /> : null}
           <PanelTabs />
         </aside>
       </div>
@@ -442,15 +395,10 @@ function PageBody() {
 export function VideoPage() {
   const review = useReview();
   const { meta } = useVideoMeta();
-  const page = (
-    <CoachProvider>
-      <PageBody />
-    </CoachProvider>
-  );
-  if (!review.isOwner) return page;
+  if (!review.isOwner) return <PageBody />;
   return (
     <SidebarPanelLayout sidebar={{ active: "library", currentFolderId: meta.folder ?? null }}>
-      {page}
+      <PageBody />
     </SidebarPanelLayout>
   );
 }

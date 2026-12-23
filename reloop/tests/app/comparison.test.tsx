@@ -27,8 +27,6 @@ let server: FakeReloop;
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem("auth_token", "local");
-  localStorage.setItem("tip_tools_seen", "1");
-  localStorage.setItem("tip_claude_seen", "1");
 });
 
 afterEach(async () => {

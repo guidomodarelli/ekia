@@ -35,13 +35,19 @@ export function useTurnOnAttentive() {
   };
 }
 
-/** «Prender Claude atento», only while it is off. */
-export function TurnOnAttentiveButton({ size }: { size?: "sm" }) {
+/**
+ * «Prender Claude atento», only while it is off.
+ *
+ * @param props the button's size and what its place needs (its width).
+ * @returns the button, or nothing.
+ */
+export function TurnOnAttentiveButton({ size, className }: { size?: "sm" | "lg"; className?: string }) {
   const { isOff, isTurningOn, turnOn } = useTurnOnAttentive();
   if (!isOff) return null;
   return (
     <Button
       size={size}
+      className={className}
       disabled={isTurningOn}
       onClick={(event) => {
         // inside a row that opens with a click

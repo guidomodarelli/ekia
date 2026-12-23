@@ -12,15 +12,11 @@ import { Toggle } from "../../../../ui/toggle.tsx";
 import { Tooltip } from "../../../../ui/tooltip.tsx";
 import { useDictation } from "../../../lib/use-dictation.ts";
 import type { DictationTarget } from "../../../lib/dictation.ts";
-import { useCoach } from "../help/coach.tsx";
-import { TOUCH_QUERY, mediaMatches } from "../model/media-query.ts";
 import { timecode } from "../model/time.ts";
 import { colorForName, type Verdict } from "../model/video-meta.ts";
 import { usePlayback, useReview, useReviewValue, useVideoMeta } from "../state/review-context.tsx";
 import { clearRange, markIn, markOut } from "./draft-actions.ts";
 
-/** The first-time tip about dictating, shown the first time the comment box is touched. */
-const DICTATION_TIP_KEY = "tip_dictation_seen";
 /** After the focus leaves the box, it waits this long before folding (a tap on one of its buttons moves the focus). */
 const FOLD_DELAY_MS = 120;
 
@@ -50,7 +46,6 @@ function CommentMoment({ tin }: { tin: number | null }) {
  */
 export function Composer() {
   const review = useReview();
-  const coach = useCoach();
   const { meta, fps, settings, canComment } = useVideoMeta();
   const draft = useReviewValue((state) => state.draft);
   const name = useReviewValue((state) => state.name);
@@ -61,8 +56,6 @@ export function Composer() {
   const [focused, setFocused] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
-  const micRef = useRef<HTMLButtonElement>(null);
-  const isTouch = mediaMatches(TOUCH_QUERY);
 
   const composerTarget: DictationTarget = {
     read: () => composerText,
@@ -111,19 +104,6 @@ export function Composer() {
           : `desde ${timecode(draft.tin, fps)}`) +
         (draft.pin ? " · 📍" : "") +
         (draft.draw.length ? ` · ${draft.draw.length} trazo${draft.draw.length > 1 ? "s" : ""}` : "");
-
-  /** The first time the box is touched: how to dictate (a tip pointing at the microphone). */
-  const dictationTip = (): boolean => {
-    const mic = micRef.current;
-    if (dictation.recording || coach.seen(DICTATION_TIP_KEY) || !mic) return false;
-    return coach.show({
-      key: DICTATION_TIP_KEY,
-      target: mic,
-      title: isTouch ? "Dictá con el micrófono" : "Dictá con ⌃ Control",
-      text: isTouch ? "Tocalo para hablar y otra vez para terminar." : "Un toque para hablar, otro para terminar.",
-      onDone: () => textRef.current?.focus(),
-    });
-  };
 
   const setVerdict = (verdict: Verdict): void =>
     review.updateDraft((current) => ({ verdict: current.verdict === verdict ? null : verdict }));
@@ -190,16 +170,12 @@ export function Composer() {
           aria-label="Comentario"
           value={composerText}
           onChange={(event) => review.setComposerText(event.currentTarget.value)}
-          onFocus={() => {
-            review.uncover();
-            dictationTip();
-          }}
+          onFocus={() => review.uncover()}
         />
         <Tooltip label="Dictar (tocá ⌃ Control, o mantenela apretada mientras hablás)">
           <Button
             // recording, ReUI's destructive button (the red of recording) with its glow
             variant={dictation.recording ? "destructive" : "outline"}
-            ref={micRef}
             size="icon-sm"
             aria-label="Dictar"
             aria-pressed={dictation.recording}
@@ -207,10 +183,7 @@ export function Composer() {
               "absolute right-2 bottom-2",
               dictation.recording && "animate-recording-glow motion-reduce:animate-none",
             )}
-            onClick={() => {
-              // the first time, the tip explains how to dictate instead of starting
-              if (!dictationTip()) void dictation.toggle(false);
-            }}
+            onClick={() => void dictation.toggle(false)}
           >
             <Mic aria-hidden="true" />
           </Button>

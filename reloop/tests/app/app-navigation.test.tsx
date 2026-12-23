@@ -18,7 +18,6 @@ const CREATED = "2026-11-28T10:00:00Z";
 // loose (no folder): the library's home lists it; its meta (below) has no folder either, so the video's logo goes back to the home
 const VIDEOS = [{ vid: VID, title: "Reel del lunes", created: CREATED, status: "review" }];
 const FOLDERS = [{ id: "reels", name: "Reels" }];
-const SEEN_TIPS = ["tip_tools_seen", "tip_claude_seen", "tip_dictation_seen"];
 
 let reloop: FakeReloop | null = null;
 
@@ -52,7 +51,6 @@ function mountAt(path: string, server: FakeReloop) {
 
 beforeEach(() => {
   localStorage.setItem("auth_token", "local");
-  for (const tip of SEEN_TIPS) localStorage.setItem(tip, "1");
 });
 
 afterEach(async () => {

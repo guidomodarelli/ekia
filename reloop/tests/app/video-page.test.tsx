@@ -20,7 +20,6 @@ const commentError =
   "ERROR: El enlace cambió el comentario o guardó una regla. POR QUÉ: La decisión sobre la corrección sigue siendo de la persona. CÓMO: Revisá el destino de Aprendizajes y el caso de video-page.test.tsx.";
 
 const VID = "abcdef0123";
-const SEEN_TIPS = ["tip_tools_seen", "tip_claude_seen", "tip_dictation_seen"];
 
 const comment = (fields: Partial<VideoComment> & Pick<VideoComment, "id" | "name" | "t">): VideoComment => ({
   text: "",
@@ -186,7 +185,6 @@ let reloop: FakeReloop;
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
-  for (const tip of SEEN_TIPS) localStorage.setItem(tip, "1");
 });
 
 afterEach(async () => {
@@ -461,7 +459,22 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
     expect(within(panel).getByRole("button", { name: /Copiar para Claude/ })).toBeTruthy();
   });
 
-  it("sin Claude atento, el botón principal es «Copiar para Claude» con los pendientes", async () => {
+  it("con Claude atento apagado, lo principal es prenderlo y copiar queda como alternativa", async () => {
+    const attentive = { enabled: false, listening: false, claude: "ready" };
+    reloop = await startVideoReloop(
+      { comments: [comment({ id: "c1", name: "Ana", t: 1, text: "Pendiente" })] },
+      { "GET /api/watch": { status: 200, body: attentive } },
+    );
+    mountVideo(reloop);
+    const panel = await screen.findByRole("region", { name: "Para Claude" });
+
+    const turnOn = await within(panel).findByRole("button", { name: "Prender Claude atento" });
+    const copy = within(panel).getByRole("button", { name: /Copiar para Claude/ });
+    expect(turnOn.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect([turnOn.dataset.variant, copy.dataset.variant]).toEqual(["default", "outline"]);
+  });
+
+  it("sin Claude atento, «Copiar para Claude» trae los pendientes", async () => {
     reloop = await startVideoReloop({ comments: [comment({ id: "c1", name: "Ana", t: 1, text: "Pendiente" })] });
     mountVideo(reloop);
     const panel = await screen.findByRole("region", { name: "Para Claude" });
@@ -626,16 +639,16 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/v/cccccccccc"));
   });
 
-  it("el consejo de «Para Claude» explica Claude atento", async () => {
-    localStorage.removeItem("tip_claude_seen");
-    reloop = await startVideoReloop(
-      {},
-      { "GET /api/watch": { status: 200, body: { enabled: true, listening: true, claude: "ready" } } },
-    );
+  it("la primera visita no tapa la página con consejos: ni al abrir ni al tocar el comentario", async () => {
+    localStorage.setItem("auth_token", "local");
+    reloop = await startVideoReloop();
     mountVideo(reloop);
-
-    const tip = await screen.findByRole("dialog", { name: "Esto es para Claude" }, { timeout: 4000 });
-    expect(tip.textContent).toContain("Hacer de nuevo con Claude atento");
+    fireEvent.focus(await screen.findByRole("textbox", { name: "Comentario" }));
+    await new Promise((resolve) => setTimeout(resolve, 1100)); // the first tip waited 900 ms
+    expect(
+      screen.queryByRole("dialog"),
+      "ERROR: Un consejo tapa la página del video. POR QUÉ: explica controles que ya tienen su texto y frena el primer comentario. CÓMO: ponelo en el nombre o el tooltip del control.",
+    ).toBeNull();
   });
 });
 
