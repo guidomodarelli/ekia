@@ -331,9 +331,7 @@ export function StoryEditor({
             onPickFile={(file) => void pickFile(frame.id, file)}
             onRemoveFile={() => removeFile(frame.id)}
             onCopyText={() => void copyFrameText(frame)}
-            onMove={(direction) =>
-              editor.change({ frames: moveFrame(editor.draft().frames, index, index + direction) })
-            }
+            onMove={(place) => editor.change({ frames: moveFrame(editor.draft().frames, index, place - 1) })}
             onDelete={() => deleteFrame(frame.id)}
           />
         ))}

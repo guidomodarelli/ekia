@@ -1,12 +1,13 @@
 /**
- * One screen of a story, as a row (no card): its place, what is seen, the text written on it (with «Copiar texto», to
- * paste it in Instagram), its sticker, its photo or video, and the buttons to move it up or down and to delete it. It is
+ * One screen of a story, as a row (no card): its place (choosing another moves it), what is seen, the text written on it (with «Copiar texto», to
+ * paste it in Instagram), its sticker, its photo or video, and the button to delete it. It is
  * made to be used anywhere a story's screens show (a script's page will show them too): it knows nothing of the page
  * around it, everything it does goes out through its props. The two texts save on leaving the box; the rest, at once.
  */
-import { ArrowDown, ArrowUp, Copy, Trash2 } from "lucide-react";
+import { Copy, Trash2 } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { useId } from "react";
+import { PlaceSelect } from "../../../ui/place-select.tsx";
 import { AutoGrowTextarea, Label } from "../../../ui/fields.tsx";
 import type { Frame, Sticker } from "../../api/queries/stories.ts";
 import { FrameMedia } from "./frame-media.tsx";
@@ -55,7 +56,8 @@ export function StoryFrameEditor({
   onPickFile: (file: File) => void;
   onRemoveFile: () => void;
   onCopyText: () => void;
-  onMove: (direction: -1 | 1) => void;
+  /** Another place was chosen for it (from 1). */
+  onMove: (position: number) => void;
   onDelete: () => void;
 }) {
   const onlyOne = total === 1;
@@ -63,9 +65,13 @@ export function StoryFrameEditor({
   const textId = useId();
   return (
     <li className="flex gap-3 border-b border-border py-4 last:border-b-0">
-      <span aria-hidden="true" className="w-6 shrink-0 pt-2 text-right text-sm text-muted-foreground tabular-nums">
-        {position}
-      </span>
+      <PlaceSelect
+        label={`Lugar de la pantalla ${position}`}
+        position={position}
+        total={total}
+        disabled={!online}
+        onMove={onMove}
+      />
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <Label htmlFor={visualId} className="text-[13px] text-muted-foreground">
@@ -125,21 +131,7 @@ export function StoryFrameEditor({
           onRemove={onRemoveFile}
         />
       </div>
-      <div className="flex shrink-0 flex-col items-center sm:flex-row sm:items-start">
-        <IconButton
-          label={`Subir la pantalla ${position}`}
-          size="icon-sm"
-          icon={<ArrowUp className="size-4" />}
-          disabled={!online || position === 1}
-          onClick={() => onMove(-1)}
-        />
-        <IconButton
-          label={`Bajar la pantalla ${position}`}
-          size="icon-sm"
-          icon={<ArrowDown className="size-4" />}
-          disabled={!online || position === total}
-          onClick={() => onMove(1)}
-        />
+      <div className="shrink-0">
         <IconButton
           label={
             onlyOne

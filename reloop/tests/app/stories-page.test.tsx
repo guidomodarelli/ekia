@@ -801,7 +801,10 @@ describe("the stories page", () => {
         "La despedida",
       ]);
 
-      await user.click(within(frameRows(TITLE)[3]!).getByRole("button", { name: "Subir la pantalla 4" }));
+      await user.selectOptions(
+        within(frameRows(TITLE)[3]!).getByRole("combobox", { name: "Lugar de la pantalla 4" }),
+        "3",
+      );
       await waitFor(() => expect(patchesOf(reloop)).toHaveLength(2));
       expect(sentOf(patchesOf(reloop)[1]!).frames?.map((one) => one.visual)[2]).toBe("La despedida");
 

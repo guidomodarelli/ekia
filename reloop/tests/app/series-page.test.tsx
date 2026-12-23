@@ -150,6 +150,13 @@ const SETTLE_MS = 400;
 /** The first read and one after each request that finished. */
 const MAX_READS = 3;
 
+/** Chooses the place of an episode in its number. */
+const moveTo = (row: HTMLElement, place: number): void => {
+  fireEvent.change(within(row).getByRole("combobox", { name: /^Lugar del episodio/ }), {
+    target: { value: String(place) },
+  });
+};
+
 describe("the series page", () => {
   let reloop: FakeReloop;
   const store = new Map<string, Series>();
@@ -345,7 +352,6 @@ describe("the series page", () => {
       expect(script.getAttribute("href")).toBe("/preproduction#/g/20261209-100000");
       expect(within(rows[0]!).getByText("Grabado")).toBeTruthy();
       expect(within(rows[0]!).queryByRole("link", { name: "Crear guion" })).toBeNull();
-      expect(within(rows[1]!).getByText("Sin guion")).toBeTruthy();
       expect(within(rows[1]!).getByRole("link", { name: "Crear guion" }).getAttribute("href")).toBe(
         "/preproduction?episode=e2e2e2e2e2e2",
       );
@@ -377,16 +383,9 @@ describe("the series page", () => {
       expect(rows).toHaveLength(15);
       expect(topicOf(rows[14]!)).toBe("Episodio número 15");
       expect(within(sectionOf("Objeciones de los clientes")).getByText("15 episodios")).toBeTruthy();
-      expect(
-        within(rows[14]!)
-          .getByRole("button", { name: /^Bajar el episodio/ })
-          .hasAttribute("disabled"),
-      ).toBe(true);
-      expect(
-        within(rows[0]!)
-          .getByRole("button", { name: /^Subir el episodio/ })
-          .hasAttribute("disabled"),
-      ).toBe(true);
+      const place = within(rows[14]!).getByRole<HTMLSelectElement>("combobox", { name: "Lugar del episodio 15" });
+      expect(place.value).toBe("15");
+      expect(place.options).toHaveLength(15);
     });
 
     it("says there are none yet, and Reloop being off", async () => {
@@ -821,19 +820,17 @@ describe("the series page", () => {
       expect(within(sectionOf("Objeciones de los clientes")).getByText("4 episodios")).toBeTruthy();
     });
 
-    it("moves an episode up or down: the topics change place and every day stays where it was", async () => {
+    it("moves an episode to the place chosen in its number: the topics change place and every day stays where it was", async () => {
       mountAt("/series", reloop.baseUrl);
       await screen.findByRole("region", { name: "Objeciones de los clientes" });
 
-      fireEvent.click(
-        within(episodeRows("Objeciones de los clientes")[2]!).getByRole("button", { name: /^Subir el episodio/ }),
-      );
+      moveTo(episodeRows("Objeciones de los clientes")[2]!, 2);
       await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
       let rows = episodeRows("Objeciones de los clientes");
       expect(rows.map(topicOf)).toEqual(["«Es caro»", LONG_TOPIC, "«No tengo tiempo»"]);
       expect(rows.map(dateOf)).toEqual(["2026-12-10", "2026-12-11", "2026-12-12"]);
 
-      fireEvent.click(within(rows[0]!).getByRole("button", { name: /^Bajar el episodio/ }));
+      moveTo(rows[0]!, 2);
       await waitFor(() => expect(patchesOf(reloop)).toHaveLength(2));
       rows = episodeRows("Objeciones de los clientes");
       expect(rows.map(topicOf)).toEqual([LONG_TOPIC, "«Es caro»", "«No tengo tiempo»"]);
@@ -1174,7 +1171,7 @@ describe("the series page", () => {
       fireEvent.change(title, { target: { value: "Primer título" } });
       fireEvent.blur(title);
       await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
-      fireEvent.click(within(episodeRows("Primer título")[0]!).getByRole("button", { name: /^Bajar el episodio/ }));
+      moveTo(episodeRows("Primer título")[0]!, 2);
       expect(episodeRows("Primer título").map(topicOf)[0]).toBe("«No tengo tiempo»");
 
       release();
@@ -1275,9 +1272,7 @@ describe("the series page", () => {
       fireEvent.blur(title);
       await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
       // a second change goes to the queue behind the first one
-      fireEvent.click(
-        within(episodeRows("Cambio de la página")[0]!).getByRole("button", { name: /^Bajar el episodio/ }),
-      );
+      moveTo(episodeRows("Cambio de la página")[0]!, 2);
       release();
 
       expect(await screen.findByRole("region", { name: "La reescribió Claude" })).toBeTruthy();
@@ -1427,12 +1422,8 @@ describe("the series page", () => {
           "ERROR: el guardado que iba a rechazarse no salió. POR QUÉ: sin él no hay cambios esperando. CÓMO: revisá leaveTopic en web/src/app/routes/series/series-section.tsx.",
         ).toHaveLength(1),
       );
-      fireEvent.click(
-        within(episodeRows("Objeciones de los clientes")[1]!).getByRole("button", { name: /^Bajar el episodio/ }),
-      );
-      fireEvent.click(
-        within(episodeRows("Objeciones de los clientes")[0]!).getByRole("button", { name: /^Bajar el episodio/ }),
-      );
+      moveTo(episodeRows("Objeciones de los clientes")[1]!, 3);
+      moveTo(episodeRows("Objeciones de los clientes")[0]!, 2);
       release();
 
       await screen.findByText(/No se pudo guardar: .*«topic» es obligatorio/);
