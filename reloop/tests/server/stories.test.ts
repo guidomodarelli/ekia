@@ -139,6 +139,20 @@ describe("historias", () => {
     expect(await stored!.json<Story>()).toEqual(created);
   });
 
+  it("starts from a screen with nothing written yet", async () => {
+    const [status, story] = await reloop.json<Story>("POST", "/api/stories", {
+      json: { title: "Historia nueva", frames: [{ visual: "", text: "" }] },
+    });
+    expect(
+      status,
+      "ERROR: No se puede empezar una historia en blanco. POR QUÉ: la página tendría que inventarle un texto, que después se publica. CÓMO: revisá cleanFrames en web/src/server/storage/stories.ts.",
+    ).toBe(200);
+    expect(
+      story.frames[0],
+      "ERROR: La pantalla en blanco trae algo. POR QUÉ: nadie lo escribió. CÓMO: revisá cleanFrames.",
+    ).toMatchObject({ visual: "", text: "" });
+  });
+
   it("gives the screens of a new story ids of its own, even when the body brings some", async () => {
     const original = await createStory(reloop);
     const copy = await createStory(reloop, { title: "Una copia", frames: original.frames });
@@ -283,10 +297,6 @@ describe("historias", () => {
       [{ title: "Mal", frames: [frame(), "dos"] }, "La pantalla 2 tiene que ser un objeto"],
       [oneFrame({ visual: 5 }), "La pantalla 1: «visual» tiene que ser un texto"],
       [oneFrame({ text: ["x"] }), "La pantalla 1: «text» tiene que ser un texto"],
-      [
-        { title: "Mal", frames: [frame(), { visual: "  ", text: "" }] },
-        "La pantalla 2 está vacía: necesita qué se ve, un texto, un sticker o un archivo",
-      ],
       [oneFrame({ sticker: "poll" }), "La pantalla 1: «sticker» tiene que ser un objeto con «type»"],
       [
         oneFrame({ sticker: { type: "emoji" } }),

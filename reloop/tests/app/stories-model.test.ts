@@ -9,7 +9,6 @@ import {
   countsByFilter,
   frameClipboardText,
   WEEK_GUIDE,
-  isFrameEmpty,
   kindAfterGroupChange,
   kindsOfGroup,
   mergeStories,
@@ -170,19 +169,6 @@ describe("stickerSummary", () => {
     );
     expect(stickerSummary({ type: "reply", prompt: "GUIA", options: [] })).toBe("Que respondan la historia: GUIA");
     expect(stickerSummary({ type: "link", prompt: "Reservá", options: [] })).toBe("Enlace: Reservá");
-  });
-});
-
-describe("isFrameEmpty", () => {
-  it("is true only when there is nothing seen, no text, no sticker and no file", () => {
-    expect(isFrameEmpty(frame("a"))).toBe(true);
-    expect(isFrameEmpty(frame("a", "  ", { text: " \n " }))).toBe(true);
-    expect(isFrameEmpty(frame("a", "Algo"))).toBe(false);
-    expect(isFrameEmpty(frame("a", "", { text: "Hola" }))).toBe(false);
-    expect(isFrameEmpty(frame("a", "", { sticker: { type: "link", prompt: "Mirá", options: [] } }))).toBe(false);
-    expect(
-      isFrameEmpty(frame("a", "", { media: { id: "b".repeat(32), name: "a.png", type: "image/png", bytes: 5 } })),
-    ).toBe(false);
   });
 });
 
