@@ -132,7 +132,7 @@ function Progress() {
             search={{ carpeta: board.carpeta }}
             className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium [overflow-wrap:anywhere] text-primary underline-offset-4 hover:underline"
           >
-            Abrir la carpeta {scale.folderName} <ArrowIcon />
+            Abrir {scale.folderName} <ArrowIcon />
           </Link>
         ) : null}
       </section>

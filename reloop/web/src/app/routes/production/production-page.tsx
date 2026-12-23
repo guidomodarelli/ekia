@@ -1,4 +1,5 @@
 /** Shared hierarchy and recovery states on the computer and in Lite. */
+import { cn } from "cn";
 import { Navigate, useLocation } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect } from "react";
 import { Plus, Search } from "lucide-react";
@@ -37,11 +38,12 @@ function Workspace({ section, lite }: { section: Section; lite: boolean }) {
   const header = (
     <>
       <span className="mr-auto font-semibold tracking-tight">{title}</span>
-      <Button variant="ghost" size="sm" onClick={openQuickRequest}>
-        <Search /> Pedir o buscar <span className="hidden text-xs text-muted-foreground lg:inline">Ctrl K</span>
+      {/* on the computer the sidebar already has it, always in the same place */}
+      <Button variant="ghost" size="sm" className={cn(!lite && "md:hidden")} onClick={openQuickRequest}>
+        <Search /> Pedir o buscar
       </Button>
       {!lite && section !== "create" ? (
-        <Button variant="outline" size="sm" asChild>
+        <Button variant="outline" size="sm" className={cn(!params.get("project") && "md:hidden")} asChild>
           <LocalLink href={address("create", lite, { project: params.get("project") ?? "" })}>
             <Plus />
             Crear

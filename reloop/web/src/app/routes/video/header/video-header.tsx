@@ -154,7 +154,7 @@ export function VideoHeader() {
             </Button>
           </Tooltip>
         )}
-        <Button variant="default" onClick={copyLink}>
+        <Button variant="outline" onClick={copyLink}>
           <LinkIcon aria-hidden="true" />
           Copiar link
         </Button>
