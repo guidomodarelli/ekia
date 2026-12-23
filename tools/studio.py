@@ -79,10 +79,20 @@ def working_text(what):
     return checked(trim(what), 120, "Lo que se está haciendo")
 
 
-def _output_dir(title, version):
+def _reserve_output_dir(title, version):
+    """Claim a new folder before drawing. Titles and version numbers are not unique across pieces."""
     work_folder = reloop.work_folder()
     base = os.path.join(work_folder, "3 Edited", "Estudio") if work_folder and os.path.isdir(work_folder) else os.path.join(DATA_DIR, "slides")
-    return os.path.join(base, f"{_slug(title)} v{version}")
+    os.makedirs(base, exist_ok=True)
+    name = f"{_slug(title)} v{version}"
+    number = 1
+    while True:
+        folder = os.path.join(base, name if number == 1 else f"{name} ({number})")
+        try:
+            os.mkdir(folder)
+            return folder
+        except FileExistsError:
+            number += 1
 
 
 def _draw(config_path, title, version):
@@ -103,9 +113,7 @@ def _draw(config_path, title, version):
         for k in ("imagen", "imagen_tarjeta"):
             if card.get(k) and not os.path.isabs(card[k]) and os.path.exists(os.path.join(base, card[k])):
                 card[k] = os.path.abspath(os.path.join(base, card[k]))
-    output_dir = _output_dir(title, version)
-    if os.path.isdir(output_dir):
-        shutil.rmtree(output_dir)
+    output_dir = _reserve_output_dir(title, version)
     C["salida"] = output_dir
     tmp = os.path.join(DATA_DIR, "tmp", uuid.uuid4().hex[:8] + ".json")
     os.makedirs(os.path.dirname(tmp), exist_ok=True)

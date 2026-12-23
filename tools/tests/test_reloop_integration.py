@@ -9,6 +9,7 @@ Run with the kit's Python, from tools/: ../python/Scripts/python.exe -m pytest
 import concurrent.futures
 import json
 import os
+from pathlib import Path
 import re
 import shutil
 import subprocess
@@ -488,6 +489,42 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual(status, 404, body)
         status, body = self.server.request("DELETE", f"/api/scale/{board_id}")
         self.assertEqual((status, body["ok"]), (200, True))
+
+    def test_studio_keeps_the_files_of_each_piece_even_with_the_same_title_and_version(self):
+        """Draw two pieces under the same title, then revise the first one in a private kit."""
+        kit = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (kit / ".instalado").write_text(f"kit={kit}\n", encoding="utf-8")
+        (kit / "tools").mkdir()
+        shutil.copy(Path(TOOLS_DIR, "slides.py"), kit / "tools")
+        shutil.copytree(ff.FONTS_DIR, kit / "fonts")
+        config = kit / "placas.json"
+        message = ("ERROR: una pieza del Estudio pisó archivos de otra. POR QUÉ: dos piezas pueden tener el mismo "
+                   "título y versión. CÓMO: reservá una carpeta propia por entrega en tools/studio.py.")
+
+        def draw(text, *arguments):
+            config.write_text(json.dumps({"formato": "historias", "placas": [{"texto": [text]}]}), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, os.path.join(TOOLS_DIR, "studio.py"), *arguments], capture_output=True,
+                text=True, encoding="utf-8", timeout=90,
+                env={**os.environ, "EKIA_HOME": str(kit), "PYTHONPATH": TOOLS_DIR,
+                     "PATH": ff.BIN + os.pathsep + os.environ["PATH"], "RELOOP_URL": f"http://127.0.0.1:{self.server.port}"},
+            )
+            self.assertEqual(result.returncode, 0, f"ERROR: studio.py {arguments[0]} falló. POR QUÉ: no se pudo "
+                             f"probar la entrega. CÓMO: revisá tools/studio.py y slides.py. {result.stderr}")
+            delivery = json.loads(result.stdout.splitlines()[-1])
+            folder = Path(delivery["carpeta"])
+            self.assertEqual(Path(json.loads(Path(delivery["config"]).read_text(encoding="utf-8"))["salida"]), folder, message)
+            return delivery["eid"], folder
+
+        first_id, first = draw("Primera", "new", config, "--title", "El ensayo")
+        original = (first / "placa_01.png").read_bytes()
+        _, second = draw("Segunda", "new", config, "--title", "El ensayo")
+        self.assertNotEqual(first, second, message)
+        _, revised = draw("Corrección", "version", first_id, config, "--change", "Nuevo texto")
+        self.assertEqual(len({first, second, revised}), 3, message)
+        self.assertEqual((first / "placa_01.png").read_bytes(), original, message)
+        self.assertIn("Segunda", (second / "guia.md").read_text(encoding="utf-8"), message)
+        self.assertIn("Corrección", (revised / "guia.md").read_text(encoding="utf-8"), message)
 
     def upload_hidden_image(self):
         """A slide or capture the way the Studio uploads it: hidden (`hidden=1`), so the library does not list it."""
