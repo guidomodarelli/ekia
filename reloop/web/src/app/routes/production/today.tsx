@@ -31,14 +31,6 @@ function MainTask({ task, lite }: { task: Focus; lite: boolean }) {
             {task.label}
           </LocalLink>
         </Button>
-        {task.job || task.asset?.stage === "approved" ? null : (
-          <Button variant="ghost" asChild>
-            <LocalLink href={address("projects", lite, { project: task.projectId })}>
-              <Layers3 />
-              Ver lo relacionado
-            </LocalLink>
-          </Button>
-        )}
       </div>
     </div>
   );

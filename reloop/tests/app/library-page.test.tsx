@@ -74,6 +74,10 @@ describe("library: views", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "Tus videos" })).toBeTruthy();
     expect(await screen.findByText("4 VIDEOS")).toBeTruthy();
+    expect(
+      within(screen.getByRole("main")).queryByText("Biblioteca"),
+      "ERROR: La Biblioteca vuelve a repetir su nombre arriba del título. POR QUÉ: el menú ya lo marca y corre los videos hacia abajo. CÓMO: revisá `kicker` en library-model.ts y library-page.tsx.",
+    ).toBeNull();
     const filters = screen.getByRole("group", { name: "Filtrar por estado" });
     expect(within(filters).getByRole("button", { name: /Revisar\s*1/ })).toBeTruthy();
     expect(within(filters).getByRole("button", { name: /Sin estado\s*2/ })).toBeTruthy();
