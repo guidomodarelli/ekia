@@ -24,3 +24,9 @@ def logged(job, indexes, frames, emit):
     with open(os.environ[LOG], "a") as stream:
         stream.write(f"{indexes[0]}\n")
     return luma(job, indexes, frames, emit)
+
+
+def forbidden(job, indexes, frames, emit):
+    """Fails with a system error of its own while the encoder waits for frames."""
+    emit(np.zeros((job["height"], job["width"], 4), np.uint8))
+    raise PermissionError("no se puede escribir la caché")

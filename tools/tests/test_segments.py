@@ -1,7 +1,10 @@
 """Rendering in independent segments must give the same frames as one sequential pass."""
 import json
+import os
 from pathlib import Path
+import signal
 import subprocess
+import sys
 
 import numpy as np
 import pytest
@@ -151,6 +154,40 @@ def test_a_dead_worker_fails_instead_of_waiting_forever(take, tmp_path):
     assert not list(tmp_path.iterdir()), (
         "ERROR: quedó un archivo a medias. POR QUÉ: se podría entregar un reel incompleto. "
         "CÓMO: revisá dónde escribe render en tools/segments.py.")
+
+
+def test_a_picture_named_without_a_folder_is_followed_too(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    Path("slide.png").write_bytes(b"one")
+    before = segments._pack({"path": "slide.png"})
+    Path("slide.png").write_bytes(b"other")
+    assert segments._pack({"path": "slide.png"}) != before, (
+        "ERROR: cambió una imagen nombrada sin carpeta y el tramo conserva su clave. POR QUÉ: el reel mostraría la "
+        "imagen vieja. CÓMO: revisá _pack en tools/segments.py.")
+
+
+@pytest.mark.parametrize("workers", [1, 2])
+def test_a_system_error_while_drawing_is_reported_instead_of_hanging(take, tmp_path, workers):
+    """In another process, because a hang here would stop the whole suite."""
+    script = f"""
+import sys
+sys.path[:0] = {[str(Path(segments.__file__).parent), str(Path(__file__).parent)]!r}
+import segment_painters, test_segments
+from pathlib import Path
+if __name__ == "__main__":
+    test_segments.render(Path({str(take)!r}), Path({str(tmp_path / "reel.mp4")!r}), segment_painters.forbidden, workers={workers})
+"""
+    process = subprocess.Popen([sys.executable, "-c", script], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                               start_new_session=True)
+    try:
+        messages = process.communicate(timeout=20)[1]
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL) if hasattr(os, "killpg") else process.kill()
+        process.communicate()
+        messages = "se colgó"
+    assert "PermissionError: no se puede escribir la caché" in messages, (
+        f"ERROR: un error del sistema al dibujar no llegó a la pantalla ({messages[-300:]}). POR QUÉ: el render se queda "
+        "esperando para siempre. CÓMO: revisá cómo termina el codificador en _encode, en tools/segments.py.")
 
 
 def test_an_encoder_failure_is_an_encoding_error(take, tmp_path):

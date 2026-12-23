@@ -14,6 +14,7 @@ from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from contextlib import contextmanager
 from dataclasses import dataclass
+from functools import partial
 import hashlib
 import importlib.metadata
 import io
@@ -137,6 +138,18 @@ def _render_segment(style, first, stop, job, entry):
     render_cache.publish(entry, write)
 
 
+class _EncoderStopped(Exception):
+    """The encoder no longer takes frames. An OSError from the painter is something else."""
+
+
+def _send(encoder, pixels=None):
+    """Hand a frame to the encoder, or tell it that there are no more."""
+    try:
+        encoder.stdin.close() if pixels is None else encoder.stdin.write(pixels)
+    except OSError as error:   # BrokenPipeError on Linux and Mac, a plain OSError on Windows
+        raise _EncoderStopped from error
+
+
 def _encode(style, first, stop, job, destination):
     source = style.source
     width, height = source.size
@@ -149,13 +162,11 @@ def _encode(style, first, stop, job, destination):
         try:
             frames = read_frames(source, first, stop)
             try:
-                report = style.paint(job, range(first, stop), frames, encoder.stdin.write)
+                report = style.paint(job, range(first, stop), frames, partial(_send, encoder))
             finally:
                 frames.close()
-            encoder.stdin.close()
-        except (BrokenPipeError, ConnectionResetError, OSError) as error:
-            if encoder.poll() is None and not isinstance(error, (BrokenPipeError, ConnectionResetError)):
-                raise
+            _send(encoder)
+        except _EncoderStopped as error:
             encoder.wait()
             raise EncodingError(f"FFmpeg dejó de recibir cuadros. {_tail(messages)}") from error
         except BaseException:
@@ -199,7 +210,7 @@ def _pack(job):
     pickler.dump(job)
     data = stream.getvalue()
     names = pickler.paths | {value for _, value, _ in pickletools.genops(data)
-                             if isinstance(value, str) and ("/" in value or "\\" in value) and "\0" not in value}
+                             if isinstance(value, str) and "\0" not in value}
     return data, sorted(_identity(name) for name in names if os.path.isfile(name))
 
 
