@@ -191,7 +191,7 @@ function PanelTabs() {
         ) : null}
       </TabsList>
       <PanelPane value="comments" shown={current === "comments"}>
-        <div className="min-h-[120px] overflow-y-auto overscroll-contain max-lg:max-h-[60svh] lg:flex-1">
+        <div className="min-h-[120px] overflow-y-auto max-lg:max-h-[60svh] lg:flex-1 lg:overscroll-contain">
           <CommentList />
         </div>
         {canComment ? (
@@ -209,7 +209,7 @@ function PanelTabs() {
       ) : null}
       {pausesVisible ? (
         <PanelPane value="pauses" shown={current === "pauses"}>
-          <div className="min-h-[120px] overflow-y-auto overscroll-contain max-lg:max-h-[60svh] lg:flex-1">
+          <div className="min-h-[120px] overflow-y-auto max-lg:max-h-[60svh] lg:flex-1 lg:overscroll-contain">
             <PauseReview
               vid={review.vid}
               onListen={(from, to) => {
