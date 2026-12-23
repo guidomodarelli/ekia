@@ -447,7 +447,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
           ? "Listo: Claude atento ya lo toma"
           : attentive.working
             ? "Listo: Claude atento lo toma cuando termine lo que está haciendo"
-            : 'Listo. Pegale a Claude el pedido (botón "Copiar para Claude")',
+            : "Listo: empieza cuando Claude atento esté prendido",
       );
   }
 

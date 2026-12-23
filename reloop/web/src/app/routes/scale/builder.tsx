@@ -14,6 +14,7 @@ import { Notice } from "../../../ui/notice.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { Tooltip } from "../../../ui/tooltip.tsx";
 import type { SheetSource } from "../../api/queries/scale.ts";
+import { TurnOnAttentiveButton } from "../../components/turn-on-attentive.tsx";
 import { copyToClipboard } from "./clipboard.ts";
 import { pieceStyle } from "./piece-colors.ts";
 import { PieceTip } from "./piece-tooltip.tsx";
@@ -299,8 +300,9 @@ export function Builder({
               "Claude atento lo toma."
             ) : notice.estado === "aclaude" ? (
               <>
+                <span>Empieza cuando Claude atento esté prendido.</span>
+                <TurnOnAttentiveButton size="sm" />
                 <CopyJobButton job={notice} />
-                <span>y pegalo en un chat de Claude</span>
               </>
             ) : (
               "Va en la cola."

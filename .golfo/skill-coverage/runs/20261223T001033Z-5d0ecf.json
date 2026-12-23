@@ -1,0 +1,87 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "simplificar/escala-directa",
+    "commit": "0b6c43b200f211d028f24b2f0f90a200b730acdb",
+    "fingerprint": "sha256:d041b5b3bfa4ae324bd4894378bd0e2c296fef1278a75fbde502398caa96bec5",
+    "uncommittedFiles": [],
+    "fileCount": 127,
+    "inputCount": 136
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bunx vitest run --maxWorkers 2 tests/app/stories-page.test.tsx",
+      "durationMs": 26144,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "1a380ea44d09c13f72fbb5f3299cf7c2f58f786cc905da46e0104b09abec02ce",
+      "recordedAt": "2026-12-23T00:11:00.125Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-23T00:11:00.193Z",
+      "source": "attested",
+      "summary": "El aviso para prender Claude atento pasó a un componente compartido, con el mismo texto y comportamiento."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-23T00:11:00.267Z",
+      "source": "attested",
+      "summary": "Mismo botón, visto en Chromium a 1440 y 390 en Escala.",
+      "tool": "Playwright (Chromium headless)"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-23T00:11:00.399Z",
+  "result": "verified",
+  "runId": "20261223T001033Z-5d0ecf",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "previous run was partial"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/components/turn-on-attentive.tsx#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/production/job-panel.tsx#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "pending from the previous run: test evidence failed: exit code 1",
+      "pending from the previous run: missing passing evidence of kind test",
+      "reloop/web/src/app/components/turn-on-attentive.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/production/job-panel.tsx (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "El aviso para prender Claude atento pasó a un componente compartido, con el mismo texto y comportamiento.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-23T00:10:33.890Z",
+  "unitId": "stories.request"
+}

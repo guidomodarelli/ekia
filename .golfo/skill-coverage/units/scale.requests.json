@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "scale.requests",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Escala",
+    "page": "Contenido a escala",
+    "section": null,
+    "subflow": "Pedirle a Claude un proyecto o una variante"
+  },
+  "routes": [
+    "/scale"
+  ],
+  "entries": [
+    {
+      "path": "reloop/web/src/app/routes/scale/request-steps.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/app/routes/scale/builder.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/app/components/turn-on-attentive.tsx",
+      "symbol": "*"
+    }
+  ],
+  "origin": "manual"
+}

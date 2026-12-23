@@ -678,11 +678,18 @@ describe("scale: a new project", () => {
     expect(screen.getByText(/Viene de Guiones/)).toBeTruthy();
   });
 
-  it("offers «Copiar para Claude» once the request is ready and nobody listens", async () => {
+  it("turns Claude atento on right there once the request is ready and nobody listens", async () => {
+    const user = userEvent.setup();
+    const watching = { enabled: false, listening: false, videos: {} };
     const server = await startScaleReloop({
       "GET /api/scale/espera": {
         status: 200,
         body: { ...WAITING, modo: "cortes", pedido: { ...WAITING.pedido, estado: "aclaude", crudos: ["c000000005"] } },
+      },
+      "GET /api/watch": () => ({ status: 200, body: { ...watching } }),
+      "PUT /api/watch": () => {
+        Object.assign(watching, { enabled: true, listening: true });
+        return { status: 200, body: { ...watching } };
       },
     });
     mountAt("/scale?p=espera", server);
@@ -690,6 +697,12 @@ describe("scale: a new project", () => {
     expect(await screen.findByRole("button", { name: "Copiar para Claude" })).toBeTruthy();
     expect(screen.getByText(/Listo para Claude/)).toBeTruthy();
     expect(screen.getByText("Crudo cortado")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Prender Claude atento" }));
+    expect(
+      await screen.findByText(/Claude atento ya lo tiene/),
+      "ERROR: el proyecto no se entera de que Claude atento quedó prendido. POR QUÉ: la persona no sabe si su pedido empezó. CÓMO: revisá request-steps.tsx y turn-on-attentive.tsx.",
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Prender Claude atento" })).toBeNull();
   });
 });
 
