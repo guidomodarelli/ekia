@@ -39,9 +39,10 @@ const withMessages = (...authors: ("person" | "claude")[]): Idea => ({
 
 describe("raw ideas", () => {
   it("goes to a script with everything the person said", () => {
-    expect(ideaAsScriptIdea(rawIdea("Errores al grabar.\n\nMostrar uno real."))).toBe(
-      "Errores al grabar.\n\nMostrar uno real.",
-    );
+    expect(
+      ideaAsScriptIdea(rawIdea("Errores al grabar.\n\nMostrar uno real.")),
+      "ERROR: El guion no recibe la idea entera. POR QUÉ: Claude escribiría sin lo que la persona contó. CÓMO: ideaAsScriptIdea (ideas-model.ts) devuelve el texto tal cual si la idea está sin ordenar.",
+    ).toBe("Errores al grabar.\n\nMostrar uno real.");
   });
 
   it("names an idea by its title, or by the start of what the person said while it is raw", () => {
