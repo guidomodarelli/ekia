@@ -218,7 +218,9 @@ class ProductionRun:
                 self.report("fail", message)
             else:
                 try:
-                    answer = json.loads(final.removeprefix("```json").removesuffix("```").strip())
+                    # the lines the instructions ask for, one per piece, come in the same message as the answer
+                    text = CHECKPOINT.sub("", final).strip()
+                    answer = json.loads(text.removeprefix("```json").removesuffix("```").strip())
                 except ValueError:
                     answer = None
                 if (not isinstance(answer, dict) or answer.get("event") not in ("question", "complete", "fail")
