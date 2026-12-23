@@ -442,7 +442,13 @@ describe("library: folders, trash and Claude atento", () => {
     mountAt("/biblioteca", server);
     await screen.findByText("4 VIDEOS");
 
-    fireEvent.click(screen.getByRole("button", { name: "Papelera" }));
+    const trash = screen.getByRole("button", { name: "Papelera" });
+    expect(
+      trash.compareDocumentPosition(screen.getByRole("link", { name: "Contenido a escala" })) &
+        Node.DOCUMENT_POSITION_PRECEDING,
+      "ERROR: «Papelera» queda en el medio del menú. POR QUÉ: solo está en Biblioteca y corre las demás secciones: la persona toca una y entra a otra. CÓMO: en app-sidebar.tsx dejá libraryActions después de las secciones.",
+    ).toBeTruthy();
+    fireEvent.click(trash);
     const dialog = await screen.findByRole("dialog", { name: "Papelera" });
     expect(await within(dialog).findByText("Borrado ayer")).toBeTruthy();
     expect(within(dialog).getByText(/2 comentarios · se borra en 29 días/)).toBeTruthy();

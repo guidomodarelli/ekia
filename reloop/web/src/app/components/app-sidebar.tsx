@@ -31,7 +31,7 @@ export interface AppSidebarProps {
   active: SidebarSection;
   /** The library's open folder (only the library passes it): marked, with its branch unfolded. */
   currentFolderId?: string | null;
-  /** What goes under the folders (the library puts «Papelera»). */
+  /** What goes under the sections (the library puts «Papelera»). */
   libraryActions?: ReactNode;
 }
 
@@ -174,7 +174,7 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
           <Count value={videoCount} />
         </a>
       </SidebarItem>
-      {rows.length || libraryActions ? <SidebarHeading>Carpetas</SidebarHeading> : null}
+      {rows.length ? <SidebarHeading>Carpetas</SidebarHeading> : null}
       {rows.length ? (
         <SidebarMenuSub>
           {rows.map(({ folder, depth }) => (
@@ -200,7 +200,6 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
           ))}
         </SidebarMenuSub>
       ) : null}
-      {libraryActions}
       <SidebarHeading>Herramientas</SidebarHeading>
       <SidebarItem asChild current={active === "preproduction"}>
         <Link to="/preproduction" hash={ALL_SCRIPTS_HASH} onClick={closePanel}>
@@ -238,6 +237,8 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
           Contenido a escala
         </Link>
       </SidebarItem>
+      {/* last, so it does not move the sections: only the library has it */}
+      {libraryActions}
       {/* The storage sits at the very bottom («Claude atento» floats at the bottom right, not over the sidebar). */}
       <section className="mt-auto pt-8" aria-label="Almacenamiento">
         <SidebarHeading>Almacenamiento</SidebarHeading>

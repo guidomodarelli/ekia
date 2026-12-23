@@ -127,6 +127,28 @@ export function IdeaRow({
               <IconButton label={`Borrar «${name}»`} icon={<Trash2 className="size-4" />} onClick={onDelete} />
             </div>
           </div>
+          {/* before the detail: Claude writes it later and what is here has to stay under the pointer */}
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            {raw ? (
+              <Badge variant={rawMark === RAW_IDEA_MARKS.organizing ? "info-light" : "secondary"}>{rawMark}</Badge>
+            ) : null}
+            {idea.tags.map((tag) => (
+              <Badge key={tag} variant="secondary" className="max-w-full truncate">
+                {tag}
+              </Badge>
+            ))}
+            <time dateTime={idea.createdAt} className={idea.tags.length ? "ml-1" : undefined}>
+              {formatIdeaDate(idea.createdAt)}
+            </time>
+            {!scripts ? null : (
+              <Button asChild variant="outline" size="xs" className="ml-auto">
+                <Link to="/preproduction" search={{ idea: idea.id }}>
+                  <FileText aria-hidden />
+                  Crear guion
+                </Link>
+              </Button>
+            )}
+          </div>
           {idea.body ? <IdeaBody body={idea.body} /> : null}
           {!raw && idea.raw ? (
             <details className="mt-2 text-[13.5px] text-muted-foreground">
@@ -149,27 +171,6 @@ export function IdeaRow({
               </Link>
             </p>
           ))}
-          <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-            {raw ? (
-              <Badge variant={rawMark === RAW_IDEA_MARKS.organizing ? "info-light" : "secondary"}>{rawMark}</Badge>
-            ) : null}
-            {idea.tags.map((tag) => (
-              <Badge key={tag} variant="secondary" className="max-w-full truncate">
-                {tag}
-              </Badge>
-            ))}
-            <time dateTime={idea.createdAt} className={idea.tags.length ? "ml-1" : undefined}>
-              {formatIdeaDate(idea.createdAt)}
-            </time>
-            {!scripts ? null : (
-              <Button asChild variant="outline" size="xs" className="ml-auto">
-                <Link to="/preproduction" search={{ idea: idea.id }}>
-                  <FileText aria-hidden />
-                  Crear guion
-                </Link>
-              </Button>
-            )}
-          </div>
         </>
       )}
     </li>

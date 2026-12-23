@@ -678,7 +678,7 @@ describe("the Studio", () => {
     cleanup();
     mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
     await screen.findByText("3 comentarios sin pedir.");
-    await user.click(screen.getByRole("button", { name: "Hacer de nuevo" }));
+    await user.click(screen.getByRole("button", { name: "Pedir los cambios" }));
 
     expect(await screen.findByText("En espera")).toBeTruthy();
     expect(jobs.sent).toMatchObject([
@@ -697,7 +697,7 @@ describe("the Studio", () => {
 
   it("canceling a redo Claude had already started does not leave the piece as if Claude were on it", async () => {
     mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
-    await user.click(await screen.findByRole("button", { name: "Hacer de nuevo" }));
+    await user.click(await screen.findByRole("button", { name: "Pedir los cambios" }));
     await screen.findByText("En espera");
     pieces.get(CAROUSEL)!["trabajando"] = { que: "Rehaciendo la placa 1" }; // what `studio.py start` writes
 
@@ -718,7 +718,7 @@ describe("the Studio", () => {
       return queue(request);
     };
     mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
-    await user.click(await screen.findByRole("button", { name: "Hacer de nuevo" }));
+    await user.click(await screen.findByRole("button", { name: "Pedir los cambios" }));
     const approve = screen.getByRole("button", { name: "Aprobar" }) as HTMLButtonElement;
     const wasDisabled = approve.disabled;
     gate.open?.();
@@ -741,10 +741,10 @@ describe("the Studio", () => {
   it("when the request to redo could not be sent, the piece stays in review", async () => {
     reloop.routes["PUT /api/production/jobs/*"] = { status: 500, body: { error: "R2 no respondió" } };
     mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
-    await user.click(await screen.findByRole("button", { name: "Hacer de nuevo" }));
+    await user.click(await screen.findByRole("button", { name: "Pedir los cambios" }));
     expect(await screen.findByText(/No se pudo mandar el pedido/, { selector: "[data-sonner-toast] *" })).toBeTruthy();
     expect(requestsTo(reloop, "PATCH", `/api/studio/piece/${CAROUSEL}`)).toHaveLength(0);
-    expect(screen.getByRole("button", { name: "Hacer de nuevo" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Pedir los cambios" })).toBeTruthy();
   });
 
   it("offers first what the piece needs: to redo it with comments, to approve it without them", async () => {
@@ -752,7 +752,7 @@ describe("the Studio", () => {
       "ERROR: El botón principal no es el próximo paso. POR QUÉ: aprobar con comentarios los deja sin hacer. CÓMO: revisá las variantes de «Hacer de nuevo» y «Aprobar» en piece-view.tsx.";
     mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
     await screen.findByText("3 comentarios sin pedir.");
-    expect([look("Hacer de nuevo"), look("Aprobar")], `${nextStepError}`).toEqual(["default", "outline"]);
+    expect([look("Pedir los cambios"), look("Aprobar")], `${nextStepError}`).toEqual(["default", "outline"]);
     cleanup();
     pieces.get(CAROUSEL)!["comentarios"] = [];
     mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
