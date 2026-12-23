@@ -1,9 +1,13 @@
 /** Opens comparison without unmounting unsent comments or moving the original playhead. */
+import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Columns2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { Dialog } from "../../../ui/dialog.tsx";
+import { useApi } from "../../api/api-context.tsx";
+import { videosQuery } from "../../api/queries/library.ts";
+import { versionToCompare } from "../../lib/video-versions.ts";
 import type { Drafts } from "./use-decision.ts";
 
 const CompareContent = lazy(() => import("./compare-content.tsx"));
@@ -32,6 +36,7 @@ export function CompareButton({
   const body = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
+  const videos = useQuery(videosQuery(useApi()));
   const alternativeId = typeof selection === "string" ? selection : choose;
   useEffect(() => {
     if (selection == null && wasOpen.current) trigger.current?.focus({ preventScroll: true });
@@ -47,6 +52,8 @@ export function CompareButton({
       replace: selection != null,
     });
   }
+  /** Opens the previous version right away; without one (or while the library loads), the person chooses. */
+  const compare = () => select(versionToCompare(videos.data ?? [], baseId) ?? choose);
   function pauseReview() {
     const current = player();
     if (current) {
@@ -65,10 +72,10 @@ export function CompareButton({
           icon={<Columns2 />}
           size="icon-lg"
           className="flex-none"
-          onClick={() => select(choose)}
+          onClick={compare}
         />
       ) : (
-        <Button ref={trigger} variant="outline" aria-label={label} className="flex-none" onClick={() => select(choose)}>
+        <Button ref={trigger} variant="outline" aria-label={label} className="flex-none" onClick={compare}>
           <Columns2 aria-hidden="true" />
           Comparar
         </Button>

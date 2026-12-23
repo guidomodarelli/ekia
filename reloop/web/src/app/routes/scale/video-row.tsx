@@ -31,6 +31,7 @@ import {
   jobOfVideo,
   mmss,
   piecesOf,
+  renderAllPlan,
   reviewStateOf,
   shortText,
   shortWhen,
@@ -432,6 +433,12 @@ export function VideoRow({ video }: { video: ListedVideo }) {
   const jobLike = isJobRow || !!job;
   const message = job ? jobMessage(job, scale.attentive) : "";
   const shownVid = isJobRow ? job?.vid : reloop?.vid;
+  const canRender =
+    open &&
+    !isJobRow &&
+    !!data?.board.armador &&
+    !!source &&
+    renderAllPlan(data, source, scale.activeFilter).ready.some((ready) => ready.code === code);
   const campaign = "campaign" in badge ? badge.campaign : null;
 
   return (
@@ -491,6 +498,12 @@ export function VideoRow({ video }: { video: ListedVideo }) {
                 </a>
               </Button>
             ) : null}
+            {canRender && source ? (
+              <Button size="sm" disabled={!!scale.sending} onClick={() => void scale.renderVideos(source.id, code)}>
+                <SparkIcon />
+                Renderizar con Claude
+              </Button>
+            ) : null}
             {source?.versiones ? (
               <>
                 <DetailButton onClick={() => scale.openInBuilder(code)}>Abrir en el armador</DetailButton>
@@ -510,7 +523,7 @@ export function VideoRow({ video }: { video: ListedVideo }) {
                 : isJobRow
                   ? `Pedido ${shortWhen(job?.creado)}`
                   : source?.versiones
-                    ? "Todavía no está hecha: abrila en el armador para verla al instante."
+                    ? "Todavía no está hecha."
                     : `Todavía no está en Reloop. Los tiempos son del crudo ${source?.archivo ?? ""}.`}
             </span>
           </div>

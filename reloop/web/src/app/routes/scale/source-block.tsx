@@ -420,7 +420,7 @@ export function SourceBlock({ source }: { source: SheetSource }) {
       {plan?.ready.length ? (
         <div className="pointer-events-none sticky bottom-0 z-(--layer-page-raised) mt-1.5 flex flex-col items-center gap-[5px] bg-linear-to-b from-background/0 to-background to-62% px-3 pt-[30px] pb-3.5 [&>*]:pointer-events-auto">
           <Tooltip label="Claude hace de a uno los videos de esta lista que están completos y todavía no se hicieron">
-            <Button variant="default" size="lg" onClick={() => void scale.renderAll(source.id)}>
+            <Button variant="default" size="lg" onClick={() => void scale.renderVideos(source.id)}>
               <SparkIcon size={15} />
               {plan.label} <span className="text-xs font-semibold opacity-75">{plan.ready.length}</span>
             </Button>

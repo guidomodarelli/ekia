@@ -128,7 +128,6 @@ export async function openScreen(
   // the clicks a person would make: only the browser's own (trusted) ones, never a script's `element.click()`
   await context.addInitScript(() => {
     // a person who already uses Reloop: the first-time tips (a dialog over the video page) were seen
-    for (const tip of ["tip_tools_seen", "tip_claude_seen", "tip_dictation_seen"]) localStorage.setItem(tip, "1");
     (window as unknown as { layoutCheckClicks: number }).layoutCheckClicks = 0;
     document.addEventListener(
       "click",

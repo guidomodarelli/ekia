@@ -556,16 +556,19 @@ export function useScaleController(deps: ScaleControllerDeps) {
     return true;
   }
 
-  async function renderAll(sourceId: string) {
+  /** Sends to Claude the videos of the open tab that can be made (after confirming) or just one of them. */
+  async function renderVideos(sourceId: string, onlyCode?: string) {
     const current = data;
     const source = current && sourceById(current.board, sourceId);
     if (!current || !source || sending) return;
     const plan = renderAllPlan(current, source, activeFilter);
-    if (!plan.ready.length) return;
-    const yes = await deps.confirm.ask(renderAllContent(current, plan));
-    if (!yes) return;
-    const count = plan.ready.length;
-    deps.confirm.sending(`Mandando ${count} video${count > 1 ? "s" : ""} a Claude…`);
+    const chosen = onlyCode ? plan.ready.filter((video) => video.code === onlyCode) : plan.ready;
+    if (!chosen.length) return;
+    if (!onlyCode) {
+      const yes = await deps.confirm.ask(renderAllContent(current, plan));
+      if (!yes) return;
+      deps.confirm.sending(`Mandando ${chosen.length} video${chosen.length > 1 ? "s" : ""} a Claude…`);
+    }
     setSending(sourceId);
     const started = performance.now();
     let answer: RenderBatchAnswer | null = null;
@@ -573,14 +576,14 @@ export function useScaleController(deps: ScaleControllerDeps) {
     try {
       answer = await renderBatch(api, current.board.id, {
         fuente: sourceId,
-        lote: plan.ready.map((video) => ({
+        lote: chosen.map((video) => ({
           codigo: video.code,
           piezas: pieceIdsOf(current.board, video),
           nombre: (video.nombre || video.code).slice(0, JOB_NAME_LENGTH),
         })),
       });
     } catch (renderError) {
-      console.error(`scale:renderAll no se pudo mandar el lote de ${current.board.id}/${sourceId}`, renderError);
+      console.error(`scale:renderVideos no se pudo mandar el lote de ${current.board.id}/${sourceId}`, renderError);
       failure = messageForPerson(renderError);
     }
     await sleep(Math.max(0, MIN_BATCH_SENDING_MS - (performance.now() - started)));
@@ -786,7 +789,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
     chooseProjectMode: () => chooseProjectMode(),
     copyRequest,
     renderDraft,
-    renderAll,
+    renderVideos,
     jobAction,
     otherStyleForVideo,
     otherStyleForSource,

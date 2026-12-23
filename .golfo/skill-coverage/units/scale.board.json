@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "scale.board",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Contenido a escala",
+    "page": "Contenido a escala",
+    "section": null,
+    "subflow": "Ver los videos de un proyecto y pedir los que faltan"
+  },
+  "routes": [
+    "/scale"
+  ],
+  "entries": [
+    {
+      "path": "reloop/web/src/app/routes/scale/board-view.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/app/routes/scale/video-row.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/app/routes/scale/source-block.tsx",
+      "symbol": "*"
+    }
+  ],
+  "origin": "manual"
+}

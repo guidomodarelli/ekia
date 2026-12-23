@@ -4,18 +4,13 @@
  * video-page.tsx) is at least 28rem wide, so both fit without shrinking the video; a row under it otherwise (a narrow
  * phone).
  */
-import type { ReactNode, Ref } from "react";
+import type { ReactNode } from "react";
 import { IconButton } from "../../../../ui/button.tsx";
 import { Separator } from "../../../../ui/feedback.tsx";
 import { IconToggle } from "../../../../ui/toggle.tsx";
-import type { Coach } from "../help/coach.tsx";
-import { useCoach } from "../help/coach.tsx";
 import type { DrawingTool } from "../model/shortcuts.ts";
 import { DRAW_COLORS, type Review } from "../state/review.ts";
 import { useReview, useReviewValue } from "../state/review-context.tsx";
-
-/** The first-time tip about drawing, marked as seen when the person takes a tool. */
-export const TOOLS_TIP_KEY = "tip_tools_seen";
 
 const TOOLS: readonly { tool: DrawingTool; key: string; label: string; icon: ReactNode }[] = [
   {
@@ -63,14 +58,12 @@ function RailSeparator() {
 }
 
 /**
- * Takes a tool (or lets it go) and marks the drawing tip as seen.
+ * Takes a tool (or lets it go).
  *
  * @param review the page's state.
- * @param coach the page's tips.
  * @param tool the tool, or `null` to let go.
  */
-export function takeTool(review: Review, coach: Coach, tool: DrawingTool | null): void {
-  if (tool) coach.markSeen(TOOLS_TIP_KEY);
+export function takeTool(review: Review, tool: DrawingTool | null): void {
   review.chooseTool(review.state().tool === tool ? null : tool);
 }
 
@@ -87,12 +80,11 @@ export function undoDraft(review: Review): void {
 /**
  * The rail.
  *
- * @param props how to open the keyboard help, and a ref for the first-time tip that points at it.
+ * @param props how to open the keyboard help.
  * @returns the rail.
  */
-export function ToolRail({ onHelp, ref }: { onHelp: () => void; ref?: Ref<HTMLElement> }) {
+export function ToolRail({ onHelp }: { onHelp: () => void }) {
   const review = useReview();
-  const coach = useCoach();
   const tool = useReviewValue((state) => state.tool);
   const drawColor = useReviewValue((state) => state.drawColor);
   // the label goes to the right of the column beside the video (the tooltip moves when it would leave the screen)
@@ -100,7 +92,6 @@ export function ToolRail({ onHelp, ref }: { onHelp: () => void; ref?: Ref<HTMLEl
 
   return (
     <nav
-      ref={ref}
       aria-label="Herramientas"
       className="flex flex-wrap items-center gap-1.5 @md/stage:flex-col @md/stage:flex-nowrap @md/stage:pt-0.5"
     >
@@ -112,7 +103,7 @@ export function ToolRail({ onHelp, ref }: { onHelp: () => void; ref?: Ref<HTMLEl
           label={item.label}
           tooltipSide={tooltipSide}
           pressed={tool === item.tool}
-          onPressedChange={() => takeTool(review, coach, item.tool)}
+          onPressedChange={() => takeTool(review, item.tool)}
           className="relative"
           icon={
             <>
