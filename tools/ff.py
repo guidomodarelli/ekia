@@ -81,7 +81,7 @@ def node():
     return os.path.join(KIT_DIR, "node", "node.exe") if IS_WINDOWS else os.path.join(KIT_DIR, "node", "bin", "node")
 
 
-BUN_VERSION = "1.4.5"   # the same as `packageManager` in reloop/package.json
+BUN_VERSION = "1.5.0"   # the same as `packageManager` in reloop/package.json
 BUN_RELEASE_URL = f"https://github.com/oven-sh/bun/releases/tag/bun-v{BUN_VERSION}"
 
 

@@ -4,10 +4,10 @@
   "private": true,
   "description": "Reloop del curso Editar con IA: biblioteca, revisión, guiones, Estudio y Contenido a escala, corriendo en tu compu.",
   "type": "module",
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "engines": {
     "node": "22.23.4",
-    "bun": "1.4.5"
+    "bun": "1.5.0"
   },
   "scripts": {
     "build": "vite build",

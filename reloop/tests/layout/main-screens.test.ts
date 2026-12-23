@@ -19,30 +19,26 @@ import {
   clicksOn,
   launchChromium,
   openScreen,
-  startDevApp,
+  startApp,
   VIEWPORTS,
-  type DevApp,
+  type TestApp,
   type ViewportSize,
 } from "./real-browser.ts";
 import { screenRoutes } from "./screen-fixtures.ts";
 
-// a page load, its task and the tooltips of its buttons take longer than Vitest's 5 s
-vi.setConfig({ testTimeout: 180_000 });
+// A page load, its task and the tooltips of its buttons take longer than Vitest's 5 s. Each test of the registry opens
+// its own context, so they run at the same time: most of a visit is waiting for the page to settle.
+vi.setConfig({ testTimeout: 180_000, maxConcurrency: 6 });
 
 const REGISTRY_FILE = "reloop/tests/layout/main-screens.ts";
 const DESKTOP = VIEWPORTS[0]!;
 
-let app: DevApp;
+let app: TestApp;
 let browser: Browser;
 
 beforeAll(async () => {
-  app = await startDevApp();
+  app = await startApp();
   browser = await launchChromium();
-  // the first page makes Vite prepare its dependencies: later ones do not wait for that
-  const warmUp = await openScreen(browser, DESKTOP, screenRoutes("library"), app.url);
-  await warmUp.page.goto(`${app.url}/prueba-app`);
-  await warmUp.page.waitForLoadState("networkidle");
-  await warmUp.context.close();
 }, 180_000);
 
 afterAll(async () => {
@@ -279,7 +275,7 @@ it.for([
   ).toBe(1);
 });
 
-describe.each(MAIN_SCREENS)("pantalla $routePath", (screen) => {
+describe.concurrent.each(MAIN_SCREENS)("pantalla $routePath", (screen) => {
   it.each(VIEWPORTS)("tiene una sola acción principal en $name", async (viewport) => {
     const { page, context } = await visit(screen, viewport);
     try {
@@ -360,21 +356,24 @@ describe.each(MAIN_SCREENS)("pantalla $routePath", (screen) => {
   );
 });
 
-describe.each(MAIN_SCREENS.filter((screen) => screen.foldedFields))("pantalla $routePath con plegables", (screen) => {
-  it("lo que se escribe en un plegable no se pierde al esconderlo", async () => {
-    const { page, context, asked } = await visit(screen, DESKTOP);
-    try {
-      await inViewWithoutScrolling(screen.protagonist(page));
-      const { written, found } = await screen.foldedFields!.run(page, asked);
-      assert.equal(
-        found,
-        written,
-        `ERROR: en ${screen.routePath}, ${screen.foldedFields!.description}: se escribió «${written}» y al plegar y abrir el campo quedó con «${found}». ` +
-          "POR QUÉ: lo que la persona escribió y después escondió se perdió: esconder no es perder. " +
-          "CÓMO: guardá el campo al perder el foco o al plegar (y dejalo montado si la página lo lee del DOM); mirá reloop/web/src/ui/collapsible.tsx.",
-      );
-    } finally {
-      await context.close();
-    }
-  });
-});
+describe.concurrent.each(MAIN_SCREENS.filter((screen) => screen.foldedFields))(
+  "pantalla $routePath con plegables",
+  (screen) => {
+    it("lo que se escribe en un plegable no se pierde al esconderlo", async () => {
+      const { page, context, asked } = await visit(screen, DESKTOP);
+      try {
+        await inViewWithoutScrolling(screen.protagonist(page));
+        const { written, found } = await screen.foldedFields!.run(page, asked);
+        assert.equal(
+          found,
+          written,
+          `ERROR: en ${screen.routePath}, ${screen.foldedFields!.description}: se escribió «${written}» y al plegar y abrir el campo quedó con «${found}». ` +
+            "POR QUÉ: lo que la persona escribió y después escondió se perdió: esconder no es perder. " +
+            "CÓMO: guardá el campo al perder el foco o al plegar (y dejalo montado si la página lo lee del DOM); mirá reloop/web/src/ui/collapsible.tsx.",
+        );
+      } finally {
+        await context.close();
+      }
+    });
+  },
+);

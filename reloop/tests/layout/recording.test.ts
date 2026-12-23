@@ -5,7 +5,7 @@ import { afterAll, assert, beforeAll, describe, expect, it } from "vitest";
 import { newScript } from "../../web/src/server/storage/preproduction.ts";
 import { recordingView } from "../../web/src/server/storage/recording-session.ts";
 import { inViewWithoutScrolling } from "./in-page-checks.ts";
-import { clicksOn, launchChromium, openScreen, startDevApp, VIEWPORTS, type DevApp } from "./real-browser.ts";
+import { clicksOn, launchChromium, openScreen, startApp, VIEWPORTS, type TestApp } from "./real-browser.ts";
 import { FIXTURE_IDS, screenRoutes } from "./screen-fixtures.ts";
 
 const { SCRIPT_ID, VIDEO_ID } = FIXTURE_IDS;
@@ -25,9 +25,9 @@ const session = recordingView(
 );
 
 let browser: Browser;
-let app: DevApp;
+let app: TestApp;
 beforeAll(async () => {
-  app = await startDevApp();
+  app = await startApp();
   browser = await launchChromium();
 }, 120_000);
 afterAll(async () => {

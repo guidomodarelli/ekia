@@ -111,7 +111,7 @@ class KitBunTests(unittest.TestCase):
         exit_code, _, stderr = run_in_kit(self.tools_dir, "ff.bun()")
         self.assertNotEqual(exit_code, 0)
         self.assertIn(self.expected_bun, stderr)
-        self.assertIn("https://github.com/oven-sh/bun/releases/tag/bun-v1.4.5", stderr)
+        self.assertIn("https://github.com/oven-sh/bun/releases/tag/bun-v1.5.0", stderr)
 
     def test_an_installed_bun_is_returned(self):
         self.place_bun()
@@ -131,7 +131,7 @@ class KitBunTests(unittest.TestCase):
 
     def test_without_bun_the_hint_also_says_where_to_download_it(self):
         _, stdout, _ = run_in_kit(self.tools_dir, "print(ff.bun_install_hint())")
-        self.assertIn("bajá Bun 1.4.5", stdout)
+        self.assertIn("bajá Bun 1.5.0", stdout)
         self.assertIn(f"corré «{self.expected_bun} install»", stdout)
 
     def test_the_kit_node_goes_first_in_the_path_and_then_its_bun(self):

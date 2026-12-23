@@ -1,30 +1,36 @@
 /**
- * What the layout checks need to measure a screen for real: Reloop's own dev server (the app compiled by Vite, served
- * on the routes of `app-routes.json` like Reloop serves it) and Chromium, driven with Playwright. jsdom has no layout,
- * so «está a la vista», el scroll y el tooltip de un botón solo se miden acá.
+ * What the layout checks need to measure a screen for real: Reloop as `bun run build` leaves it, served by its own server
+ * on the routes of `app-routes.json`, and Chromium, driven with Playwright. jsdom has no layout, so «está a la vista»,
+ * el scroll y el tooltip de un botón solo se miden acá.
+ *
+ * The compiled app, never the dev server: `vite dev` hands each source module on its own, and a new context has no
+ * cache, so every visit downloaded hundreds of files.
  *
  * The API is answered in the browser (`page.route`) from the fixtures of each screen (`main-screens.ts`): the server
  * under the page only serves the HTML and the scripts, and its store is a temporary folder, never `reloop/data`.
  */
-import { mkdtempSync, rmSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { cpSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer as createTcpServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
-import { createServer, type ViteDevServer } from "vite";
-import { closeViteDevServer } from "../vite-dev-server-close.ts";
+import { preview, type PreviewServer } from "vite";
 import type { FakeAnswer, FakeRequest, FakeRoutes } from "../app/fake-reloop.ts";
 
 const RELOOP_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const VITE_CONFIG = path.join(RELOOP_DIR, "vite.config.ts");
+const VITE_COMMAND = path.join(RELOOP_DIR, "node_modules", "vite", "bin", "vite.js");
 
-/** A running dev server and its store. */
-export interface DevApp {
+/** A running Reloop and its store. */
+export interface TestApp {
   url: string;
   stop: () => Promise<void>;
 }
 
-/** A free port of 127.0.0.1 (the usual dev port may belong to the person's own `bun run dev`). */
+/** A free port of 127.0.0.1 (the usual ones may belong to the person's own servers). */
 async function freePort(): Promise<number> {
   const probe = createTcpServer();
   await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
@@ -33,37 +39,61 @@ async function freePort(): Promise<number> {
   return port;
 }
 
+/** Compiles a copy of the sources into `folder`, apart from `reloop/dist` and `web/.wrangler`. */
+async function buildCopy(folder: string): Promise<{ RELOOP_WEB_DIR: string; RELOOP_OUT_DIR: string }> {
+  const folders = { RELOOP_WEB_DIR: path.join(folder, "web"), RELOOP_OUT_DIR: path.join(folder, "dist") };
+  cpSync(path.join(RELOOP_DIR, "web"), folders.RELOOP_WEB_DIR, {
+    recursive: true,
+    filter: (source) => path.basename(source) !== ".wrangler",
+  });
+  cpSync(path.join(RELOOP_DIR, "wrangler.toml"), path.join(folder, "wrangler.toml"));
+  // a process of its own: Vitest's NODE_ENV would compile the development React
+  await promisify(execFile)(process.execPath, [VITE_COMMAND, "build", "--config", VITE_CONFIG], {
+    cwd: RELOOP_DIR,
+    env: { ...process.env, ...folders, NODE_ENV: "production" },
+  });
+  return folders;
+}
+
 /**
- * Starts the dev server as `bun run dev` does, with a temporary store (`RELOOP_DEV_DATA_DIR`).
+ * Compiles Reloop and serves it (`vite preview`), with a temporary store (`RELOOP_DEV_DATA_DIR`).
  *
  * @returns its URL and how to stop it.
  */
-export async function startDevApp(): Promise<DevApp> {
-  const dataDir = mkdtempSync(path.join(tmpdir(), "reloop-layout-"));
-  const previous = process.env.RELOOP_DEV_DATA_DIR;
-  process.env.RELOOP_DEV_DATA_DIR = dataDir;
-  let vite: ViteDevServer;
+export async function startApp(): Promise<TestApp> {
+  const folder = mkdtempSync(path.join(tmpdir(), "reloop-layout-"));
+  const removeFolder = () => rmSync(folder, { recursive: true, force: true });
+  let server: PreviewServer;
   try {
-    vite = await createServer({
-      configFile: path.join(RELOOP_DIR, "vite.config.ts"),
-      logLevel: "silent",
-      // its own dependency cache, not `node_modules/.vite`: another dev server of the suite (reloop-dev-server.test.ts)
-      // runs at the same time, and two servers preparing the same cache clobber each other's dependency versions, so the
-      // page asks for scripts the server answers with «504 Outdated Optimize Dep» and never draws
-      cacheDir: path.join(dataDir, "vite-cache"),
-      server: { port: await freePort(), open: false },
-    });
-    await vite.listen();
-  } finally {
-    if (previous === undefined) delete process.env.RELOOP_DEV_DATA_DIR;
-    else process.env.RELOOP_DEV_DATA_DIR = previous;
+    const settings = { ...(await buildCopy(folder)), RELOOP_DEV_DATA_DIR: path.join(folder, "data") };
+    const previous = Object.keys(settings).map((name) => [name, process.env[name]] as const);
+    Object.assign(process.env, settings);
+    try {
+      server = await preview({
+        configFile: VITE_CONFIG,
+        logLevel: "silent",
+        preview: { host: "127.0.0.1", port: await freePort(), strictPort: true, open: false },
+      });
+    } finally {
+      for (const [name, value] of previous) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    }
+  } catch (startError) {
+    removeFolder();
+    throw new Error(
+      "ERROR: no se pudo compilar o prender Reloop para medir las pantallas. POR QUÉ: sin la app no hay nada que " +
+        "medir. CÓMO: corré `cd reloop && bun run build` y corregí lo que diga.",
+      { cause: startError },
+    );
   }
-  const address = vite.httpServer?.address() as AddressInfo;
+  const { port } = server.httpServer.address() as AddressInfo;
   return {
-    url: `http://127.0.0.1:${address.port}`,
+    url: `http://127.0.0.1:${port}`,
     stop: async () => {
-      await closeViteDevServer(vite);
-      rmSync(dataDir, { recursive: true, force: true });
+      await server.close();
+      removeFolder();
     },
   };
 }
@@ -111,7 +141,7 @@ async function answerOf(routes: FakeRoutes, request: FakeRequest): Promise<FakeA
  * A page of a new context at `viewport` whose `/api/*` calls are answered by `routes` (anything else, a 404 like
  * Reloop's).
  *
- * @param appUrl the dev server, for the app shell of `/v/<id>`.
+ * @param appUrl the running app, for the app shell of `/v/<id>`.
  * @returns the page, the paths it asked for and how to close its context.
  */
 export async function openScreen(
