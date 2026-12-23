@@ -1,16 +1,17 @@
 """Compone sólo los eventos activos. Las imágenes de texto viven lo mismo que su frase."""
+from dataclasses import dataclass
 from decimal import Decimal
 from functools import lru_cache
+from itertools import count
 import math
-from pathlib import Path
-import tempfile
 
-import hyperframes
-from . import web_layers
-
+import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 import ff
+import hyperframes
+import raster
+from . import web_layers
 from .camera import CENTER, corner_pivot, frame_windows
 from .geometry import MIN_INK_SECONDS, MIN_MOTION_FRAMES, frame_range, safe_bounds
 from .plan import render_preferences
@@ -150,18 +151,26 @@ def _ease(progress):
     return bounded * bounded * (3 - 2 * bounded)
 
 
-def _zoom(image, event, seconds, pivot):
-    """Curva asimétrica con reposo en los extremos. El recorte subpíxel evita saltos de 2 px."""
+def _zoom_scale(event, seconds):
+    """Curva asimétrica con reposo en los extremos."""
     phase = (seconds - event["start"]) / (event["end"] - event["start"])
     peak = 0.35 if event["kind"] == "push" else 0.65
     envelope = _ease(min(phase / peak, (1 - phase) / (1 - peak)))
-    scale = 1 + MAX_ZOOM * event["strength"] * envelope
-    inset = (1 - 1 / scale) * 0.5
-    width, height = image.size
+    return 1 + MAX_ZOOM * event["strength"] * envelope
+
+
+def _zoom_inset(scale):
+    """La parte de cada lado que queda afuera del recorte."""
+    return (1 - 1 / scale) * 0.5
+
+
+def _zoom(pixels, scale, pivot):
+    """El recorte subpíxel evita saltos de 2 px."""
+    height, width = pixels.shape[:2]
+    crop = 2 * _zoom_inset(scale)
     x, y = pivot
-    box = (width * 2 * inset * x, height * 2 * inset * y,
-           width * (1 - 2 * inset * (1 - x)), height * (1 - 2 * inset * (1 - y)))
-    return image.resize(image.size, Image.Resampling.BICUBIC, box=box), min(width, height) * inset
+    return raster.affine(pixels, (1 / scale, 0, width * crop * x, 0, 1 / scale, height * crop * y), border=None,
+                         sampling=raster.CUBIC)
 
 
 def graphic_center_y(size, cfg):
@@ -198,7 +207,8 @@ def _overlay(event, words, cfg, size):
     return image, box
 
 
-def _paint(frame, event, sprite, box, seconds):
+def _pose(event, sprite, box, seconds):
+    """La capa en un momento de su entrada o su salida, dibujada con Pillow, y dónde va."""
     duration = event["end"] - event["start"]
     enter = _ease((seconds - event["start"]) / min(ENTER_SECONDS, duration / 3))
     leave = _ease((event["end"] - seconds) / min(EXIT_SECONDS, duration / 3))
@@ -209,9 +219,7 @@ def _paint(frame, event, sprite, box, seconds):
         sprite = sprite.resize((round(sprite.width * scale), round(sprite.height * scale)), Image.Resampling.LANCZOS)
         if graphic or event["layer"] == "hook":
             sprite.putalpha(sprite.getchannel("A").point(lambda alpha: round(alpha * amount)))
-    x = box["x"] + (box["width"] - sprite.width) // 2
-    y = box["y"] + (box["height"] - sprite.height) // 2
-    frame.paste(sprite, (x, y), sprite)
+    return sprite, box["x"] + (box["width"] - sprite.width) // 2, box["y"] + (box["height"] - sprite.height) // 2
 
 
 def _focus_box(event, anchor, start, end):
@@ -220,8 +228,8 @@ def _focus_box(event, anchor, start, end):
             "height": UNDERLINE_HEIGHT}
 
 
-def _underline(frame, box, event, seconds, color):
-    """Dibujar de izquierda a derecha y retirar por el mismo eje al salir la palabra."""
+def _underline(box, event, seconds):
+    """Trazo que se dibuja de izquierda a derecha y se retira por el mismo eje al salir la palabra."""
     if event.get("static"):
         enter = leave = 1
     else:
@@ -233,12 +241,7 @@ def _underline(frame, box, event, seconds, color):
         leave = _ease(remaining / min(EXIT_SECONDS, ramp))
     left = box["x"] + round(box["width"] * (1 - leave))
     right = box["x"] + round(box["width"] * enter)
-    if right > left:
-        top = box["y"]
-        ImageDraw.Draw(frame).rounded_rectangle(
-            (left, top, right - 1, top + UNDERLINE_HEIGHT - 1), UNDERLINE_HEIGHT // 2,
-            fill=color, outline=BLACK, width=4,
-        )
+    return (left, box["y"], right - 1, box["y"] + UNDERLINE_HEIGHT - 1) if right > left else None
 
 
 def _hold_short_captions(captions, duration):
@@ -281,33 +284,31 @@ def visual_events(report, words, cfg):
     return sorted(events, key=lambda event: event["start"])
 
 
-def compose(frames, report, words, cfg):
-    """Combinar eventos ordenados sobre los cuadros RGB y registrar su extensión en píxeles."""
+@dataclass(frozen=True)
+class FramePlan:
+    """Todo lo que se dibuja sobre la imagen de un cuadro, ya medido: no depende del cuadro anterior."""
+    camera: tuple    # (escala, cuadro desde el que se busca el punto de apoyo o None si va centrado)
+    layers: tuple    # (imagen RGBA, x, y)
+    underline: tuple | None
+    color: tuple
+
+
+def plan_frames(report, words, cfg, size):
+    """El plan de cada cuadro, en orden y sin fin. Anota en el informe las cajas y si la cámara se mueve."""
     report["camera_motion"] = False
     events = visual_events(report, words, cfg)
-    report["overlay_engine"] = "pillow"
-    if "width" in report and "height" in report and hyperframes.available():
-        size = report["width"], report["height"]
-        overlays = [event for event in events if event["layer"] != "camera" and event.get("kind") != "underline"]
-        if overlays:
-            boxes = {}
-
-            def layers():
-                # Keep only measured boxes in memory as the HTML is assembled.
-                for event in overlays:
-                    sprite, box = _overlay(event, words, cfg, size)
-                    boxes[id(event)] = box
-                    yield event, sprite, box
-
-            with tempfile.TemporaryDirectory() as folder:
-                paths = web_layers.render(Path(folder), report, words, cfg, layers(), ENTER_SECONDS, EXIT_SECONDS)
-                report["overlay_engine"] = "hyperframes"
-                yield from _composite(frames, report, words, cfg, events, paths, boxes)
-                return
-    yield from _composite(frames, report, words, cfg, events)
+    drawn = [event for event in events if event["layer"] != "camera" and event.get("kind") != "underline"]
+    report["overlay_engine"] = "hyperframes" if drawn and hyperframes.available() else "pillow"
+    if report["overlay_engine"] == "pillow":
+        return _plan_frames(report, words, cfg, size, events)
+    layers = [(event, *_overlay(event, words, cfg, size)) for event in drawn]
+    frames = web_layers.poses(report, words, cfg, layers, ENTER_SECONDS, EXIT_SECONDS)
+    ready = {id(event): (images, box) for (event, _, box), images in zip(layers, frames)}
+    return _plan_frames(report, words, cfg, size, events, ready)
 
 
-def _composite(frames, report, words, cfg, events, paths=None, boxes=None):
+def _plan_frames(report, words, cfg, size, events, ready=None):
+    """ready son las capas de HyperFrames por evento. Sin ellas, cada pose la dibuja Pillow."""
     pending = iter(events)
     upcoming = next(pending, None)
     active = []
@@ -316,8 +317,7 @@ def _composite(frames, report, words, cfg, events, paths=None, boxes=None):
     inserts = iter(cfg.get("b_roll", []))
     insert = next(inserts, None)
     pivot = None
-    for index, window in enumerate(frame_windows(frames)):
-        frame = window[0]
+    for index in count():
         seconds = index / report["fps"]
         active = [entry for entry in active if entry[0]["end"] > seconds]
         while upcoming and upcoming["start"] <= seconds:
@@ -328,31 +328,29 @@ def _composite(frames, report, words, cfg, events, paths=None, boxes=None):
                 elif upcoming.get("kind") == "underline":
                     focus, anchor, mark = upcoming, None, None
                 else:
-                    if paths is None:
-                        sprite, box = _overlay(upcoming, words, cfg, frame.size)
-                    else:
-                        sprite, box = None, boxes[id(upcoming)]
+                    image, box = ready[id(upcoming)] if ready else _overlay(upcoming, words, cfg, size)
                     report["boxes"].append(box)
-                    active.append((upcoming, sprite, box))
+                    active.append((upcoming, image, box))
             upcoming = next(pending, None)
-        for event, _, _ in active:
+        camera, layers, underline = [], [], None
+        for event, image, box in active:
             if event["layer"] == "camera":
                 while insert and insert["end"] <= seconds:
                     insert = next(inserts, None)
                 if insert and insert["start"] <= seconds:
                     # Inserts already reserve margins for the centered transform.
                     pivot = None
-                elif pivot is None:
-                    pivot = corner_pivot(window)
-                frame, inset_pixels = _zoom(frame, event, seconds, pivot or CENTER)
-                if inset_pixels >= 1:
+                    support = None
+                else:
+                    support = pivot = index if pivot is None else pivot
+                scale = _zoom_scale(event, seconds)
+                camera.append((scale, support))
+                if min(size) * _zoom_inset(scale) >= 1:
                     report["camera_motion"] = True
-        for event, sprite, box in active:
-            if sprite is not None:
-                _paint(frame, event, sprite, box, seconds)
-        if paths is not None and index < len(paths):
-            with Image.open(paths[index]) as layer:
-                frame.paste(layer, (0, 0), layer)
+            elif not ready:
+                layers.append(_pose(event, image, box, seconds))
+            elif index in image:
+                layers.append((image[index], box["x"], box["y"]))
         if focus and seconds < focus["end"]:
             # A manual mark can follow multiple words. An automatic mark ends with its caption.
             target = "text" if words else "hook"
@@ -360,7 +358,7 @@ def _composite(frames, report, words, cfg, events, paths=None, boxes=None):
             if not mark or current and current is not anchor:
                 if current is None:
                     # El acento puede empezar antes de la última palabra para completar la salida.
-                    _, current = _overlay({**focus, "layer": target}, words, cfg, frame.size)
+                    _, current = _overlay({**focus, "layer": target}, words, cfg, size)
                 start = focus["start"]
                 if mark:
                     start = current["start"]
@@ -368,5 +366,31 @@ def _composite(frames, report, words, cfg, events, paths=None, boxes=None):
                 mark = _focus_box(focus, current, start, focus["end"])
                 report["boxes"].append(mark)
                 anchor = current
-            _underline(frame, mark, focus, seconds, color)
-        yield frame
+            underline = _underline(mark, focus, seconds)
+        yield FramePlan(tuple(camera), tuple(layers), underline, color)
+
+
+def draw(pixels, plan, find_pivot):
+    """Dibujar el plan sobre un cuadro RGBA. find_pivot(cuadro) da el punto de apoyo del zoom que empieza ahí."""
+    for scale, support in plan.camera:
+        pixels = _zoom(pixels, scale, CENTER if support is None else find_pivot(support))
+    canvas = raster.canvas(pixels)
+    for image, x, y in plan.layers:
+        canvas.paste(image, (x, y), image)
+    if plan.underline:
+        ImageDraw.Draw(canvas).rounded_rectangle(plan.underline, UNDERLINE_HEIGHT // 2, fill=plan.color, outline=BLACK, width=4)
+    return pixels
+
+
+def compose(frames, report, words, cfg):
+    """Combinar los eventos sobre cuadros RGB sueltos y registrar su extensión en píxeles."""
+    pivots, plans = {}, None
+    for window in frame_windows(frames):
+        plans = plans or plan_frames(report, words, cfg, window[0].size)
+
+        def find_pivot(support, window=window):
+            if support not in pivots:
+                pivots[support] = corner_pivot(window)
+            return pivots[support]
+        pixels = draw(np.array(window[0].convert("RGBA")), next(plans), find_pivot)
+        yield Image.fromarray(pixels[..., :3])

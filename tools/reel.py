@@ -18,7 +18,7 @@ Otros valores (opcionales): hook_y 330, hook_size 64, hook_tracking -50, hook_bo
 sub_y 1398, sub_size 78, sub_tracking -50, crf 17.
 Al lado del reel deja <reel>.words.json, con los tiempos del reel: es el que va en reloop.py upload --transcript.
 """
-from contextlib import closing
+from itertools import islice
 import json
 import os
 from pathlib import Path
@@ -30,14 +30,16 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff
+import segments
 import video_encoder
 from console_ui import Console
 from editorial import b_roll
 from editorial.audio import has_audio, mix_audio
+from editorial.footage import LOOK_AHEAD, SegmentJob, paint
 from editorial.geometry import FPS, FRAME_SIZES
 from editorial.plan import TRANSCRIPT_TOLERANCE, build_plan
 from editorial.quality import review
-from editorial.visual import DEFAULTS, compose, draw_hook  # slides.py reutiliza DEFAULTS y draw_hook.
+from editorial.visual import DEFAULTS, draw_hook, plan_frames  # slides.py reutiliza DEFAULTS y draw_hook.
 
 LANDSCAPE_LAYOUT = {"hook_y": 172, "sub_y": 900}
 NOMINAL_PEAK_NITS = {"arib-std-b67": 600, "smpte2084": 100}
@@ -67,8 +69,8 @@ def load_words(cfg, duration):
             return json.load(transcript)
 
 
-def _decode_filter(source, size, fit=False):
-    """Reducir las luces HDR antes de dibujar el blanco de los textos en SDR."""
+def _sdr_filter(source):
+    """Reducir las luces HDR antes de dibujar el blanco de los textos en SDR. Vacío si la toma ya es SDR."""
     metadata = subprocess.check_output([
         ff.ffprobe(), "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=color_transfer",
         "-of", "json", source,
@@ -76,68 +78,55 @@ def _decode_filter(source, size, fit=False):
     streams = json.loads(metadata)["streams"]
     if not streams:
         raise ValueError(f"No hay una pista de video en {source}. Revisá input.")
-    filters = [f"fps={FPS}"]
     transfer = streams[0].get("color_transfer")
-    if transfer in NOMINAL_PEAK_NITS:
-        filters.append(SDR_CONVERSION.format(peak=NOMINAL_PEAK_NITS[transfer]))
+    return SDR_CONVERSION.format(peak=NOMINAL_PEAK_NITS[transfer]) if transfer in NOMINAL_PEAK_NITS else ""
+
+
+def _clip_filters(source, size):
+    """Un clip de apoyo entra entero en su caja, sobre el fondo de los apoyos."""
     width, height = size
-    if fit:
-        filters.extend([f"scale={width}:{height}:force_original_aspect_ratio=decrease",
-                        f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=0x101010"])
-    else:
-        filters.extend([f"scale={width}:{height}:force_original_aspect_ratio=increase", f"crop={width}:{height}"])
-    filters.extend(["setsar=1", "format=rgb24"])
-    return ",".join(filters)
+    return ",".join(filter(None, [
+        _sdr_filter(source), f"scale={width}:{height}:force_original_aspect_ratio=decrease",
+        f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=0x101010", "setsar=1"]))
 
 
-def _frames(pipe, size):
-    length = size[0] * size[1] * 3
-    while pixels := pipe.read(length):
-        if len(pixels) != length:
-            raise ValueError("FFmpeg entregó un cuadro RGB incompleto. Comprobá el archivo de entrada.")
-        yield Image.frombytes("RGB", size, pixels)
-
-
-def _decode(source, size, count=None):
-    """Leer en secuencia la toma o los cuadros necesarios de un video de apoyo."""
-    decoder = [ff.ffmpeg(), "-v", "error", "-nostdin", "-xerror", "-i", source, "-map", "0:v:0",
-               "-vf", _decode_filter(source, size, fit=count is not None)]
-    if count is not None:
-        decoder.extend(["-frames:v", str(count)])
-    with subprocess.Popen([*decoder, "-f", "rawvideo", "-"], stdout=subprocess.PIPE) as reader:
-        yield from _frames(reader.stdout, size)
-    if reader.returncode:
-        raise ValueError(f"FFmpeg no pudo decodificar {source} (código {reader.returncode}).")
+def _frame_count(source, duration):
+    """El sonido puede durar más que la imagen: se dibujan los cuadros que hay."""
+    footage = b_roll.video_length(source)
+    return round((min(footage, duration) if footage else duration) * FPS)
 
 
 def reel_renderer(cfg, report, words, audio_path):
-    """Restart decoding and isolate measurements when a hardware export needs a CPU retry."""
+    """Isolate measurements when a hardware export needs a CPU retry."""
     size = report["width"], report["height"]
+    source = segments.Source(str(cfg["input"]), _sdr_filter(cfg["input"]), size, FPS)
+    frame_count = _frame_count(cfg["input"], report["duration"])
 
     def render(device_args: list[str], video_args: list[str], destination: str):
         attempt = {**report, "boxes": []}
-        encoder = [
-            ff.ffmpeg(), "-v", "error", "-y", *device_args, "-f", "rawvideo", "-pix_fmt", "rgb24",
-            "-s", f"{size[0]}x{size[1]}", "-r", str(FPS), "-i", "-", "-i", audio_path,
-            "-map", "0:v", "-map", "1:a", *video_args,
-            "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", destination,
-        ]
-        with closing(_decode(cfg["input"], size)) as source:
-            frames = b_roll.replace_planes(source, cfg, attempt, words, _decode) if cfg.get("b_roll") else source
-            with (closing(frames), closing(compose(frames, attempt, words, cfg)) as layers,
-                  subprocess.Popen(encoder, stdin=subprocess.PIPE) as writer):
-                for frame in layers:
-                    try:
-                        writer.stdin.write(frame.tobytes())
-                    except BrokenPipeError as error:
-                        raise video_encoder.EncodingError(
-                            f"FFmpeg cerró la entrada al exportar {cfg['output']}.") from error
-        if writer.returncode:
-            raise video_encoder.EncodingError(
-                f"FFmpeg no pudo exportar {cfg['output']} (código {writer.returncode}).")
+        plans = list(islice(plan_frames(attempt, words, cfg, size), frame_count))
+        placed = b_roll.placements(cfg, attempt, words, _clip_filters)
+
+        def job(first, stop):
+            near = [item for item in placed if item.first < stop + LOOK_AHEAD and first < item.stop]
+            supports = [support for plan in plans[first:stop] for _, support in plan.camera if support is not None]
+            near += [item for item in placed if item not in near and any(
+                item.first < support + LOOK_AHEAD and support < item.stop for support in supports)]
+            return SegmentJob(plans[first:stop], near, source, frame_count)
+        segments.render(job, paint, source, frame_count, audio_inputs=["-i", str(audio_path)],
+                        audio_args=["-map", "1:a", "-c:a", "aac", "-b:a", "192k"], output=destination,
+                        device_args=device_args, video_args=video_args, code=[])
         report.update(attempt)
 
     return render
+
+
+def _decode_filter(source, size):
+    """La misma imagen que recibe el compositor, como un solo filtro, para medir los codificadores con esta toma."""
+    width, height = size
+    return ",".join(filter(None, [f"fps={FPS}", _sdr_filter(source),
+                                  f"scale={width}:{height}:force_original_aspect_ratio=increase",
+                                  f"crop={width}:{height}", "setsar=1"]))
 
 
 def _render(cfg, report, words, audio_path):
@@ -147,7 +136,7 @@ def _render(cfg, report, words, audio_path):
 
     report["video_encoder"] = video_encoder.export(
         ffmpeg=ff.ffmpeg(), source=cfg["input"], size=size, fps=FPS,
-        frame_count=round(report["duration"] * FPS), crf=cfg["crf"],
+        frame_count=_frame_count(cfg["input"], report["duration"]), crf=cfg["crf"],
         decode_filter=_decode_filter(cfg["input"], size), video_filter=video_filter,
         output=cfg["output"], render=reel_renderer(cfg, report, words, audio_path),
     )
