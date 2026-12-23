@@ -76,18 +76,26 @@ class LearnedTest(unittest.TestCase):
         report, = sent
         return report
 
-    def test_the_delivery_lines_can_come_with_the_answer(self):
-        """The instructions ask for a RELOOP_LISTO line per piece, and Claude writes the last one right above the JSON."""
+    def test_the_answer_is_the_json_the_message_ends_with(self):
+        """What Claude really writes: a RELOOP_LISTO line per piece, as it is asked, and sometimes a comment before the JSON."""
         answer = '{"event":"complete","message":"Quedó el carrusel","outputs":["piece:e1690b0e068"]}'
         line = "RELOOP_LISTO piece:e1690b0e068"
-        for final in (f"{line}\n\n{answer}", f"{line}\n```json\n{answer}\n```", f"{answer}\n\n{line}"):
+        for final in (f"{line}\n\n{answer}", f"{line}\n```json\n{answer}\n```", f"{answer}\n\n{line}",
+                      f"El carrusel ya estaba.\n\n- **Dibujos:** son propios.\n\n{line}\n\n{answer}",
+                      f"{{así}} quedó\n{json.dumps(json.loads(answer), indent=1)}"):
             with self.subTest(final=final):
                 report = self.finish(final)
                 self.assertEqual((report["event"], report["message"], report["outputs"]),
                                  ("complete", "Quedó el carrusel", ["piece:e1690b0e068"]),
-                                 "ERROR: un pedido bien hecho termina como fallado. POR QUÉ: la línea RELOOP_LISTO que pide "
-                                 "editorial_prompt vino en el mismo mensaje que el JSON. CÓMO: revisá ProductionRun.finish en "
-                                 "tools/production_jobs.py.")
+                                 "ERROR: un pedido bien hecho termina como fallado. POR QUÉ: Claude escribió algo más en el "
+                                 "mismo mensaje que el JSON. CÓMO: revisá answer_of en tools/production_jobs.py.")
+
+    def test_a_message_that_does_not_end_with_an_answer_fails(self):
+        for final in ("Listo, quedó el carrusel.", '{"event":"complete"', '{"event":"complete","message":"Listo","outputs":[]}\nAunque falta una placa.', "[]", ""):
+            with self.subTest(final=final):
+                self.assertEqual(self.finish(final)["message"], production_jobs.BAD_REPLY,
+                                 "ERROR: se da por buena una respuesta que no se entiende. POR QUÉ: la persona vería listo algo que "
+                                 "no está. CÓMO: revisá answer_of en tools/production_jobs.py.")
 
     def test_what_claude_understood_reaches_reloop(self):
         learned = {"context": {"audience": "Docentes"}, "remember": ["No usar zooms"]}

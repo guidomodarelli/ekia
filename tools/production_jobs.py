@@ -138,6 +138,18 @@ def learned_from(answer):
     return {key: value for key, value in (("context", context), ("remember", remember), ("metrics", metrics)) if value}
 
 
+def answer_of(final):
+    """The JSON object the message ends with, or None. Claude may write the RELOOP_LISTO lines or a comment before it."""
+    text = CHECKPOINT.sub("", final).strip().removesuffix("```").rstrip()
+    for start in re.finditer(r"^\{", text, re.MULTILINE):
+        try:
+            answer = json.loads(text[start.start():])
+        except ValueError:
+            continue   # a line of the comment, not the answer
+        return answer
+    return None
+
+
 class QueueError(Exception):
     """A failed exchange with the local Worker. Never retain the raw response or the lease in the exception."""
 
@@ -217,13 +229,8 @@ class ProductionRun:
                            "El asistente no pudo terminar. Revisá el material y retomá el pedido.")
                 self.report("fail", message)
             else:
-                try:
-                    # the lines the instructions ask for, one per piece, come in the same message as the answer
-                    text = CHECKPOINT.sub("", final).strip()
-                    answer = json.loads(text.removeprefix("```json").removesuffix("```").strip())
-                except ValueError:
-                    answer = None
-                if (not isinstance(answer, dict) or answer.get("event") not in ("question", "complete", "fail")
+                answer = answer_of(final)
+                if (answer is None or answer.get("event") not in ("question", "complete", "fail")
                         or not isinstance(answer.get("message"), str) or not answer["message"].strip()
                         or not isinstance(answer.get("outputs"), list) or not all(isinstance(ref, str) for ref in answer["outputs"])
                         or learned_from(answer) is None):
