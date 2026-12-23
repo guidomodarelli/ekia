@@ -596,7 +596,9 @@ class ReloopPromisesTests(unittest.TestCase):
 
             def assistant(_source, prompt, *_rest):
                 self.assertIn("studio.py", prompt, repair)
-                return True, json.dumps({"event": "complete", "message": "Listo", "outputs": [f"piece:{make()}"]}), False
+                answer = json.dumps({"event": "complete", "message": "Listo", "outputs": [f"piece:{make()}"]})
+                # the real Claude writes its progress line and a comment in the same message as the answer
+                return True, f"RELOOP_LISTO: guardar\nYa quedó guardado.\n\n```json\n{answer}\n```", False
 
             status, created = self.server.request("PUT", f"/api/production/jobs/{job_id}", {
                 "projectId": resources[0] if resources else "project:" + job_id, "request": "Tres errores al editar",
