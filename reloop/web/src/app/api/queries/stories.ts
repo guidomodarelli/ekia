@@ -1,8 +1,7 @@
 /**
  * The stories' API (`/api/stories`, `web/src/server/routes/stories.ts`): short sequences of screens for Instagram stories.
  * Claude saves them with `tools/stories.py`; the page corrects them with a `PATCH` that carries the `updatedAt` it had and
- * uploads the photo or video of each screen. `GET /api/stories?scriptId=…` is the ones that go with a script (what a
- * script's page reads: the script keeps nothing). Plain text: the page shows it as text.
+ * uploads the photo or video of each screen. `GET /api/stories?scriptId=…` returns linked stories. The link lives on the story.
  */
 import { queryOptions } from "@tanstack/react-query";
 import type { ApiClient } from "../api-client.ts";
@@ -22,7 +21,6 @@ export type { StoryMedia } from "../../../server/storage/story-files.ts";
 export const storiesKeys = {
   all: ["stories"] as const,
   list: ["stories", "list"] as const,
-  ofScript: (scriptId: string) => ["stories", "script", scriptId] as const,
   one: (id: string) => ["stories", "one", id] as const,
 };
 
@@ -31,14 +29,6 @@ export function storiesListQuery(api: ApiClient) {
   return queryOptions({
     queryKey: storiesKeys.list,
     queryFn: async () => (await api.call(api.rpc.api.stories.$get({ query: {} }))).stories,
-  });
-}
-
-/** The stories that go with one script, newest first. */
-export function storiesOfScriptQuery(api: ApiClient, scriptId: string) {
-  return queryOptions({
-    queryKey: storiesKeys.ofScript(scriptId),
-    queryFn: async () => (await api.call(api.rpc.api.stories.$get({ query: { scriptId } }))).stories,
   });
 }
 

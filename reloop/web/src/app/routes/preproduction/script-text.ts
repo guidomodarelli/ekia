@@ -238,8 +238,7 @@ export interface ScriptChoices {
 
 /**
  * The decisions of a script as the request lists them: what the person chose in the page with its exact value, and what
- * was left in «Que Claude proponga» as «sin elegir». How they are chosen with the person, together with the hook and the
- * request at the end, is in `preproduction.py --help`.
+ * was left in «Que Claude proponga» as «sin elegir». The production assistant fills in unspecified choices for the draft.
  */
 const decisionLines = ({ intent, shape }: ScriptChoices): string =>
   [

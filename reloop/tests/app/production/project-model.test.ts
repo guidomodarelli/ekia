@@ -242,3 +242,11 @@ it.each(["approved", "published"] as const)("keeps recording actionable after a 
   const [project] = projectsOf([idea, script, related], [], [companion]);
   expect(project?.next?.asset?.key, `${recordingError}`).toBe(script.key);
 });
+
+it("suggests a series only while an episode still needs its script", () => {
+  const series: Asset = { ...idea, kind: "series", key: "series:1", episodes: ["one", "two"] };
+  const first: Asset = { ...script, episodeId: "one", stage: "archived" };
+  const second: Asset = { ...first, key: "script:second", episodeId: "two" };
+  expect(priorities(projectsOf([series, first], [], []))[0]?.label, `${recordingError}`).toBe("Ver episodios");
+  expect(priorities(projectsOf([series, first, second], [], [])), `${recordingError}`).toEqual([]);
+});

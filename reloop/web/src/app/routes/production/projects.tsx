@@ -44,6 +44,12 @@ export default function Projects(props: ScreenProps) {
   });
   return (
     <>
+      <Button variant="link" asChild>
+        <LocalLink href={lite ? "/lite" : "/biblioteca"}>
+          <ArrowLeft />
+          {lite ? "Revisar" : "Biblioteca"}
+        </LocalLink>
+      </Button>
       <h1 className="display-title text-4xl sm:text-5xl">Tus piezas</h1>
       {selected ? (
         <p role="alert" className="my-4">

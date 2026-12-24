@@ -539,7 +539,12 @@ function ScriptWorkspace() {
       sidebar={{ active: "preproduction" }}
       header={
         showsList ? (
-          <span className="text-sm font-medium">Guiones</span>
+          <div className="flex flex-1 items-center justify-between gap-2">
+            <span className="text-sm font-medium">Guiones</span>
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/series">Series</Link>
+            </Button>
+          </div>
         ) : (
           <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
             <Breadcrumb aria-label="Ruta del guion" className="min-w-0">

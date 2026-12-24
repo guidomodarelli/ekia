@@ -5,7 +5,7 @@
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { FileText, Smartphone, SquarePlay, Sun, Plus } from "lucide-react";
+import { FileText, SquarePlay, Plus } from "lucide-react";
 import { useState } from "react";
 import { cn } from "cn";
 import { Button } from "../../../ui/button.tsx";
@@ -144,22 +144,10 @@ export function HomePage({ tab }: { tab: HomeTab }) {
   );
 }
 
-/** The same five actions stay reachable from all production screens. */
+/** Local creation is only available on the connected workspace. */
 export function LiteNavigation() {
   return (
     <nav className={cn(BOTTOM_BAR, "pt-1.5")} style={{ paddingBottom: BOTTOM_SAFE_AREA }} aria-label="Secciones">
-      {hasLocalWorkspace() ? (
-        <>
-          <Link to="/lite/hoy" className={TAB}>
-            <Sun aria-hidden="true" />
-            Hoy
-          </Link>
-          <Link to="/lite/crear" className={TAB}>
-            <Plus aria-hidden="true" />
-            Crear
-          </Link>
-        </>
-      ) : null}
       <Link to="/lite" className={TAB} activeOptions={{ exact: true }}>
         <SquarePlay strokeWidth={1.8} aria-hidden="true" />
         Revisar
@@ -168,10 +156,12 @@ export function LiteNavigation() {
         <FileText strokeWidth={1.8} aria-hidden="true" />
         Guiones
       </Link>
-      <Link to="/lite/historias" className={TAB}>
-        <Smartphone strokeWidth={1.8} aria-hidden="true" />
-        Historias
-      </Link>
+      {hasLocalWorkspace() ? (
+        <Link to="/lite/crear" className={TAB}>
+          <Plus aria-hidden="true" />
+          Crear
+        </Link>
+      ) : null}
     </nav>
   );
 }

@@ -1,5 +1,5 @@
 /** One action first. The rest of the queue is available without choosing a tool or browsing folders. */
-import { ArrowRight, Check, ChevronRight, Clock3, Film, Layers3, ListChecks, Mic, Plus, Reply } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, Clock3, Film, ListChecks, Mic, Plus, Reply } from "lucide-react";
 import { Button } from "../../../ui/button.tsx";
 import { assetLabels } from "../../../comun/production/catalog.ts";
 import { jobStateNames } from "../../../comun/production/constants/jobs.ts";
@@ -42,7 +42,7 @@ export function Today({ data, lite, params }: ScreenProps) {
   const first = tasks[0];
   const rest = record ? tasks.slice(1) : tasks.slice(1, 6);
   const scripts = data.assets.filter((item) => item.stage === "record").length;
-  const pending = data.assets.filter((item) => item.stage === "approved").length;
+  const pending = data.assets.filter((item) => item.kind === "video" && item.stage === "approved").length;
   return (
     <>
       {record ? (
@@ -104,14 +104,6 @@ export function Today({ data, lite, params }: ScreenProps) {
             <LocalLink href={address("projects", lite, { filter: "unpublished" })}>
               <Check />
               {pending} para publicar
-            </LocalLink>
-          </Button>
-        ) : null}
-        {data.projects.length ? (
-          <Button variant="ghost" asChild className={lite ? undefined : "md:hidden"}>
-            <LocalLink href={address("projects", lite)}>
-              <Layers3 />
-              Tus piezas
             </LocalLink>
           </Button>
         ) : null}

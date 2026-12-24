@@ -139,28 +139,25 @@ describe("SidebarLayout", () => {
     expect((await within(nav).findByRole("link", { name: /Clientes/ })).textContent).toContain("1"); // with Acme's
     expect(within(nav).queryByRole("link", { name: /Acme/ })).toBeNull(); // only the open folder's branch unfolds
 
-    const scale = within(nav).getByRole("link", { name: "Variantes de video" });
-    expect(scale.getAttribute("aria-current")).toBe("page");
+    expect(within(nav).getByRole("link", { name: "Guiones" }).getAttribute("href"), `${libraryPathError}`).toBe(
+      "/preproduction#/all",
+    );
     expect(
-      within(nav)
-        .getByRole("link", { name: /Guiones/ })
-        .getAttribute("href"),
-    ).toBe("/preproduction#/all");
-    expect(
-      within(nav)
-        .getByRole("link", { name: /Estudio/ })
-        .getAttribute("href"),
-    ).toBe("/studio");
+      within(nav).queryByRole("link", { name: /Estudio|Variantes de video|Historias|Series/ }),
+      `${libraryPathError}`,
+    ).toBeNull();
     expect(library.getAttribute("aria-current")).toBeNull();
   });
 
   it("shows the storage used: of the free 10 GB in the cloud, and only the size on the computer", async () => {
     mountScalePage(reloop.baseUrl);
+    fireEvent.click(await screen.findByRole("button", { name: "Configuración" }));
     expect(await screen.findByText("300 MB de 10 GB")).toBeTruthy();
     cleanup();
 
     (window as { RELOOP_LOCAL?: number }).RELOOP_LOCAL = 1;
     mountScalePage(reloop.baseUrl);
+    fireEvent.click(await screen.findByRole("button", { name: "Configuración" }));
     expect(await screen.findByText("300 MB en tu compu")).toBeTruthy();
   });
 

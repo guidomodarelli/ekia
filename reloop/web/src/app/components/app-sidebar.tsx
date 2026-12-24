@@ -4,11 +4,11 @@
  * from the same queries the library uses, so the counts are the same everywhere. Its frame (column on the computer,
  * panel on the phone) is the shared `ui/sidebar.tsx`.
  */
-import { SCALE_TITLE } from "../../comun/scale-labels.ts";
+import { Collapsible } from "../../ui/collapsible.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { CalendarRange, Layers3, Lightbulb, Smartphone, Sun, Search, Plus, SquarePlay } from "lucide-react";
-import type { MouseEvent, ReactNode } from "react";
+import { Settings, Lightbulb, Sun, Search, Plus, SquarePlay } from "lucide-react";
+import { useState, type MouseEvent, type ReactNode } from "react";
 import { SidebarColumn, SidebarHeading, SidebarItem, useSidebarPanel } from "../../ui/sidebar.tsx";
 import { ProgressBar } from "../../ui/feedback.tsx";
 import { Tooltip } from "../../ui/tooltip.tsx";
@@ -21,7 +21,7 @@ import { foldersQuery, storageQuery, videosQuery, type Folder, type StorageUsage
 import { childFolders, folderChain, videosInside } from "../routes/library/library-model.ts";
 import { formatBytes } from "../routes/library/library-format.ts";
 import { ALL_SCRIPTS_HASH } from "../routes/preproduction/script-view.ts";
-import { FolderIcon, LibraryIcon, ScaleIcon, ScriptsIcon, StudioIcon } from "./icons.tsx";
+import { FolderIcon, LibraryIcon, ScriptsIcon } from "./icons.tsx";
 
 /** The sections of the sidebar; the page says which one it is. */
 export type SidebarSection =
@@ -107,7 +107,6 @@ export function AppSidebar(props: AppSidebarProps) {
 const PRODUCTION_LINKS = [
   { section: "today", icon: Sun },
   { section: "create", icon: Plus },
-  { section: "projects", icon: Layers3 },
 ] as const;
 
 /** The panel mounts its contents only when opened, so a closed menu never fetches library data. */
@@ -115,7 +114,8 @@ function SidebarLinks({ active, lite = false, currentFolderId = null, libraryAct
   const api = useApi();
   const videos = useQuery(videosQuery(api));
   const folders = useQuery(foldersQuery(api));
-  const storage = useQuery(storageQuery(api));
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const storage = useQuery({ ...storageQuery(api), enabled: settingsOpen });
   const { isPanel, closePanel } = useSidebarPanel();
   const navigate = useNavigate();
   const folderList: Folder[] = folders.isSuccess ? folders.data : [];
@@ -130,7 +130,7 @@ function SidebarLinks({ active, lite = false, currentFolderId = null, libraryAct
   const rows = walk(null, 0);
   const countIn = (folderId: string): number =>
     videos.isSuccess ? videosInside(folderId, videos.data, folderList).length : 0;
-  const libraryIsCurrent = active === "library" && !currentFolderId;
+  const libraryIsCurrent = active === "projects" || (active === "library" && !currentFolderId);
   /**
    * «Biblioteca» goes to the library's start as a plain link the router follows. Not `<Link>`: TanStack
    * forces `aria-current="page"` on an active `<Link>` and "/biblioteca" matches every /biblioteca?carpeta=…, so «Biblioteca» stayed marked
@@ -221,6 +221,18 @@ function SidebarLinks({ active, lite = false, currentFolderId = null, libraryAct
           ) : null}
         </>
       ) : null}
+      <SidebarItem asChild current={active === "ideas"}>
+        <Link to="/ideas" onClick={closePanel}>
+          <Lightbulb className="size-[18px] shrink-0" strokeWidth={1.7} aria-hidden="true" />
+          Ideas
+        </Link>
+      </SidebarItem>
+      <SidebarItem asChild current={active === "preproduction"}>
+        <Link to="/preproduction" hash={ALL_SCRIPTS_HASH} onClick={closePanel}>
+          <ScriptsIcon />
+          Guiones
+        </Link>
+      </SidebarItem>
       <SidebarItem asChild current={libraryIsCurrent}>
         <a href="/biblioteca" {...{ [DROP_FOLDER_ATTRIBUTE]: "" }} onClick={goToLibrary}>
           <LibraryIcon />
@@ -228,60 +240,33 @@ function SidebarLinks({ active, lite = false, currentFolderId = null, libraryAct
           <Count value={videoCount} />
         </a>
       </SidebarItem>
-      {isPanel ? null : folderLinks}
-      <SidebarHeading>Herramientas</SidebarHeading>
-      <SidebarItem asChild current={active === "preproduction"}>
-        <Link to="/preproduction" hash={ALL_SCRIPTS_HASH} onClick={closePanel}>
-          <ScriptsIcon />
-          Guiones
-        </Link>
-      </SidebarItem>
-      <SidebarItem asChild current={active === "ideas"}>
-        <Link to="/ideas" onClick={closePanel}>
-          <Lightbulb className="size-[18px] shrink-0" strokeWidth={1.7} aria-hidden="true" />
-          Ideas
-        </Link>
-      </SidebarItem>
-      <SidebarItem asChild current={active === "series"}>
-        <Link to="/series" onClick={closePanel}>
-          <CalendarRange className="size-[18px] shrink-0" strokeWidth={1.7} aria-hidden="true" />
-          Series
-        </Link>
-      </SidebarItem>
-      <SidebarItem asChild current={active === "stories"}>
-        <Link to="/stories" onClick={closePanel}>
-          <Smartphone className="size-[18px] shrink-0" strokeWidth={1.7} aria-hidden="true" />
-          Historias
-        </Link>
-      </SidebarItem>
-      <SidebarItem asChild current={active === "studio"}>
-        <Link to="/studio" onClick={closePanel}>
-          <StudioIcon />
-          Estudio
-        </Link>
-      </SidebarItem>
-      <SidebarItem asChild current={active === "scale"} className="mt-3">
-        <Link to="/scale" search={{}} onClick={closePanel}>
-          <ScaleIcon />
-          {SCALE_TITLE}
-        </Link>
-      </SidebarItem>
-      {isPanel ? folderLinks : null}
+      {folderLinks}
       {/* last, so it does not move the sections: only the library has it */}
       {libraryActions}
-      {/* The storage sits at the very bottom («Claude atento» floats at the bottom right, not over the sidebar). */}
-      <section className="mt-auto pt-8" aria-label="Almacenamiento">
-        <SidebarHeading>Almacenamiento</SidebarHeading>
-        {storage.isSuccess && storage.data ? (
-          <StorageMeter usage={storage.data} />
-        ) : storage.isError ? (
-          <p className="mt-2 text-xs text-muted-foreground" title={String(storage.error)}>
-            No se pudo medir
-          </p>
-        ) : (
-          <p className="mt-2 text-xs text-muted-foreground">–</p>
-        )}
-      </section>
+      <Collapsible
+        className="mt-auto pt-5"
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        label={
+          <>
+            <Settings className="size-4" aria-hidden="true" />
+            Configuración
+          </>
+        }
+      >
+        <section className="px-2 pt-2" aria-label="Almacenamiento">
+          <SidebarHeading>Almacenamiento</SidebarHeading>
+          {storage.isSuccess && storage.data ? (
+            <StorageMeter usage={storage.data} />
+          ) : storage.isError ? (
+            <p className="mt-2 text-xs text-muted-foreground" title={String(storage.error)}>
+              No se pudo medir
+            </p>
+          ) : (
+            <p className="mt-2 text-xs text-muted-foreground">–</p>
+          )}
+        </section>
+      </Collapsible>
     </>
   );
 }

@@ -21,7 +21,6 @@ const TAB_STYLE =
 export function ScriptTabs<Panel extends ScriptPanelId>({
   children,
   panels,
-  storyCount,
   missingResource,
   open,
   onChange,
@@ -30,7 +29,6 @@ export function ScriptTabs<Panel extends ScriptPanelId>({
 }: {
   children: ReactNode;
   panels: readonly Panel[];
-  storyCount: number | null;
   missingResource: boolean;
   open: Panel | null;
   onChange: (panel: Panel | null) => void;
@@ -40,7 +38,7 @@ export function ScriptTabs<Panel extends ScriptPanelId>({
   const container = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const unavailable = open !== null && !panels.includes(open);
-  // An update can remove the selected resource or the last story. Adding it again must not interrupt reading.
+  // An update can remove the selected resource. Adding it again must not interrupt reading.
   useEffect(() => {
     if (unavailable) onChange(null);
   }, [unavailable, onChange]);
@@ -82,12 +80,7 @@ export function ScriptTabs<Panel extends ScriptPanelId>({
             <Tooltip key={panel} label={hint} className={selected === panel ? "hidden" : "data-closed:hidden"}>
               <TabsTrigger value={panel} className={TAB_STYLE}>
                 <Icon aria-hidden="true" className={missing ? "hidden sm:block" : undefined} />
-                <span className="max-sm:order-last">
-                  {label}
-                  {panel === "stories" && storyCount ? (
-                    <span className="ml-1 text-muted-foreground tabular-nums">{storyCount}</span>
-                  ) : null}
-                </span>
+                <span className="max-sm:order-last">{label}</span>
                 {missing ? (
                   <StatusBadge tone="review" className="max-sm:h-4 max-sm:text-[0.65rem]">
                     {MISSING_RESOURCE_MARK}

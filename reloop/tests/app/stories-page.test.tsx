@@ -477,13 +477,10 @@ describe("the stories page", () => {
       ).toBeTruthy();
       await user.click(screen.getByRole("radio", { name: /Todas/ }));
       expect(screen.getAllByRole("button", { name: /^Abrir la historia/ })).toHaveLength(4);
-      const sidebarLink = within(screen.getByRole("navigation", { name: "Reloop" })).getByRole("link", {
-        name: /Historias/,
-      });
-      expect([sidebarLink.getAttribute("href"), sidebarLink.getAttribute("aria-current")]).toEqual([
-        "/stories",
-        "page",
-      ]);
+      expect(
+        within(screen.getByRole("navigation", { name: "Reloop" })).queryByRole("link", { name: "Historias" }),
+        "ERROR: se mostró un acceso retirado. POR QUÉ: las rutas guardadas siguen disponibles fuera del menú. CÓMO: revisá AppSidebar.",
+      ).toBeNull();
       await waitFor(() => expect(document.title).toBe("Historias | Reloop"));
     });
 

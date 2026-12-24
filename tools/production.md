@@ -1,6 +1,6 @@
 # De una idea a una pieza en Reloop
 
-En la compu, abrí Reloop y entrá a **Hoy**. En el celu, elegí **Hoy** en Lite. Usá la misma biblioteca local en ambos dispositivos. Si entrás por un enlace compartido, solo vas a ver el contenido al que tenés acceso.
+En la compu, abrí Reloop y entrá a **Hoy**. En el celu, abrí **Hoy** desde el menú de Lite. Usá la misma biblioteca local en ambos dispositivos. Si entrás por un enlace compartido, solo vas a ver el contenido al que tenés acceso.
 
 ## Encontrá el siguiente paso
 
@@ -14,10 +14,12 @@ En la compu, abrí Reloop y entrá a **Hoy**. En el celu, elegí **Hoy** en Lite
 | Sacame cinco videos | Un pedido en **Crear** para revisar antes de enviarlo |
 | Qué recordás | Lo que Claude aplica en todos los pedidos |
 
-En **Tus piezas** podés buscar y filtrar todo lo que estás haciendo. En el celu, Lite y la versión completa comparten el menú de secciones. **Revisar en Lite** te devuelve a los cinco atajos de abajo. Los enlaces a carpetas y filtros siguen abriendo la **Biblioteca**.
+Desde **Biblioteca → Tus piezas** buscá un proyecto y retomá sus pedidos. En **Configuración** podés consultar el almacenamiento.
+En Lite, los accesos principales son **Revisar**, **Guiones** y, si hay espacio de trabajo local, **Crear**.
 
-- En **Historias** planeás la secuencia y marcás lo que publicaste. En el celu también podés consultar las publicadas y las descartadas. Para diseñar las imágenes, entrá a **Estudio** y elegí **Placas para historias**.
-- En **Variantes de video** (antes **Contenido a escala**) armás distintas versiones con tus grabaciones. Elegí el **Gancho** (Hook), el cuerpo y el **Cierre** (CTA). Tocá **Generar con Claude** para obtener el video. Si borraste el video, podés volver a generarlo desde la misma versión.
+- **Guiones → Series** permite contar una historia en varios Reels. Cada episodio puede tener su propio guion.
+- **Crear variantes** permite combinar aperturas, cuerpos y cierres de una grabación. Está disponible al trabajar con el material de una carpeta o un guion. La comparación de resultados se hace después de publicar.
+- Los enlaces anteriores a Historias, Estudio y Variantes siguen funcionando. Los archivos y sus vínculos se conservan.
 
 ## Pedí lo que necesitás
 

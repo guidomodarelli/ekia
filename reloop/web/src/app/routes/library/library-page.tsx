@@ -36,6 +36,8 @@ import { GridIcon, ListIcon, TrashIcon } from "../../components/icons.tsx";
 import { useProjectDialogs } from "../../components/project-dialogs.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
 import { OutcomeDialog } from "../../components/outcomes/outcome-dialog.tsx";
+import { hasLocalWorkspace } from "../../lib/device.ts";
+import { address as productionAddress, LocalLink } from "../production/links.tsx";
 import { videoLink } from "../../lib/share.ts";
 import { BulkBar } from "./bulk-bar.tsx";
 import { FolderRows } from "./folder-rows.tsx";
@@ -489,6 +491,11 @@ export function LibraryPage() {
                     Borrar carpeta
                   </Button>
                 </span>
+              ) : null}
+              {!shownFolder && hasLocalWorkspace() ? (
+                <Button variant="outline" size="sm" asChild>
+                  <LocalLink href={productionAddress("projects", false)}>Tus piezas</LocalLink>
+                </Button>
               ) : null}
               {view.sections.length ? (
                 // only where there are videos to lay out: folders always go in rows

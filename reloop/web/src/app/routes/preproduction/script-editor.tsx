@@ -1,7 +1,7 @@
 /**
  * The open script, with nothing before its lines but what is done with it: the title, how long each version takes at
  * the person's rate, the actions (`script-actions.tsx`) and tabs for the lines and their related sections
- * (`script-panels.tsx`: «Para grabar», what is shared, its stories, the idea and the request). Then the script: the
+ * (`script-panels.tsx`: «Para grabar», what is shared, the idea and the request). Then the script: the
  * hook, the body and the closing, ready to say. The other hooks (up to 2, for Trial Reels) and the other closings Claude
  * proposed are folded under theirs. At the right of each phrase with shots, a camera opens how to record it
  * («Movimiento de cámara»).
@@ -18,7 +18,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { cn } from "cn";
-import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Check, Lightbulb, Plus, X } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
@@ -26,9 +25,7 @@ import { Collapsible } from "../../../ui/collapsible.tsx";
 import { StatusBadge } from "../../../ui/status.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { ApiError } from "../../api/api-client.ts";
-import { useApi } from "../../api/api-context.tsx";
 import type { Script, ScriptEdit, ScriptStatus, ScriptVariant } from "../../api/queries/scripts.ts";
-import { storiesOfScriptQuery } from "../../api/queries/stories.ts";
 import { reasonForPerson } from "../../components/api-error-notice.tsx";
 import { DeliveryNote, DeliveryToggle, useDeliveryNotes } from "../../components/delivery-notes.tsx";
 import { useProjectDialogs } from "../../components/project-dialogs.tsx";
@@ -40,7 +37,6 @@ import { AUTOSAVE_DELAY_MS, FREE_DURATION, MAX_EXTRA_HOOKS } from "./preproducti
 import { SparklesIcon } from "./preproduction-icons.tsx";
 import { ReadingMode, type ReadingScript } from "./reading/reading-mode.tsx";
 import { hasLocalWorkspace } from "../../lib/device.ts";
-import { useClaudeRequest } from "../production/use-claude-request.tsx";
 import { RelatedPieces } from "../production/related-pieces.tsx";
 import { ScriptActions } from "./script-actions.tsx";
 import { isShortText } from "../../../server/storage/short-text.ts";
@@ -64,7 +60,6 @@ import {
 import { scriptPanelIds } from "./script-panel-model.ts";
 import { ScriptTabs } from "./script-panels.tsx";
 import { scriptHash, type ScriptUnfolded } from "./script-view.ts";
-import { ScriptStoriesSection } from "./script-stories-section.tsx";
 import { ShareResourcesSection } from "./share-resources-section.tsx";
 import { useRecordingPlan } from "./use-recording-plan.ts";
 import { useShareResources } from "./use-share-resources.ts";
@@ -184,7 +179,6 @@ export function ScriptEditor({
   projectId: string | null;
   unfolded: ScriptUnfolded;
 } & ScriptEditorEvents) {
-  const api = useApi();
   const projectDialogs = useProjectDialogs();
   const navigate = useNavigate();
   // What the save queue reads right away (the version it sends); the status the page shows is state.
@@ -232,12 +226,6 @@ export function ScriptEditor({
   const hookKeys = useRef<number[]>(
     (script.variantes ?? []).flatMap((saved, index) => (saved.dice ? [-1 - index] : [])),
   );
-  const stories = useQuery(storiesOfScriptQuery(api, script.id));
-  const askedStories = useClaudeRequest({
-    kind: "stories",
-    resource: `script:${script.id}`,
-    onSaved: () => void stories.refetch(),
-  });
   const [reading, setReading] = useState<ReadingScript | null>(null);
   /** «Movimiento de cámara» open: the lines as they were on screen and the phrase and shot it opened on. */
   const [camera, setCamera] = useState<{ lines: CameraLine[]; start: string } | null>(null);
@@ -699,7 +687,6 @@ export function ScriptEditor({
       ) : null}
       <ScriptTabs
         panels={panels}
-        storyCount={stories.data?.length ?? null}
         missingResource={missingResource}
         open={unfolded.panel}
         onChange={(panel) => onUnfold({ panel })}
@@ -729,15 +716,6 @@ export function ScriptEditor({
               onPickFiles={(files) => void shareResources.addFiles(files)}
               onRemoveFile={(fileId) => void shareResources.removeFile(fileId)}
               onAskClaude={() => askClaude(resourceRequest(script.titulo, decisions.pedido))}
-            />
-          ),
-          stories: (
-            <ScriptStoriesSection
-              claude={askedStories}
-              scriptId={script.id}
-              scriptTitle={script.titulo ?? ""}
-              stories={stories}
-              online={online}
             />
           ),
           settings: (

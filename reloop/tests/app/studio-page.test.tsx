@@ -293,11 +293,10 @@ describe("the Studio", () => {
     const tabs = within(screen.getByRole("main")).getByRole("tablist", { name: "Qué armás" });
     expect(tabs.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(topBar()).queryByRole("tablist")).toBeNull();
-    const sidebarLink = within(screen.getByRole("navigation", { name: "Reloop" })).getByRole("link", {
-      name: /Estudio/,
-    });
-    expect(sidebarLink.getAttribute("href")).toBe("/studio");
-    expect(sidebarLink.getAttribute("aria-current")).toBe("page");
+    expect(
+      within(screen.getByRole("navigation", { name: "Reloop" })).queryByRole("link", { name: "Estudio" }),
+      "ERROR: se mostró un acceso retirado. POR QUÉ: las rutas guardadas siguen disponibles fuera del menú. CÓMO: revisá AppSidebar.",
+    ).toBeNull();
     expect(await screen.findByRole("link", { name: /Detrás de escena/ })).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Cinco errores/ })).toBeNull(); // a carousel
 

@@ -32,6 +32,8 @@ export function minutesFor(script: Asset) {
 
 function taskFor(asset: Asset, projectId: string): Focus | undefined {
   const task = (rank: number, label: string, reason: string): Focus => ({ asset, projectId, rank, label, reason });
+  if (asset.kind === "series") return task(10, "Ver episodios", "Faltan guiones para la serie");
+  if (asset.kind !== "idea" && asset.kind !== "video" && asset.kind !== "script") return;
   switch (asset.stage) {
     case "review": {
       const pending = [
@@ -40,11 +42,7 @@ function taskFor(asset: Asset, projectId: string): Focus | undefined {
       ]
         .filter(Boolean)
         .join(" y ");
-      return task(
-        pending ? 2 : 5,
-        asset.kind === "piece" ? "Revisar placas" : "Revisar video",
-        pending ? pending + " para revisar" : "Esperando tu revisión",
-      );
+      return task(pending ? 2 : 5, "Revisar video", pending ? pending + " para revisar" : "Esperando tu revisión");
     }
     case "redo":
       return task(3, "Ver correcciones", "Hay cambios pedidos");
@@ -64,7 +62,7 @@ function taskFor(asset: Asset, projectId: string): Focus | undefined {
         ? task(9, "Cargar resultados", "Falta registrar los resultados")
         : undefined;
     case "idea":
-      return task(10, asset.kind === "series" ? "Ver episodios" : "Crear guion", "Listo para desarrollar");
+      return task(10, "Crear guion", "Listo para desarrollar");
     case "draft":
       return task(11, "Continuar", "En preparación");
     default:
@@ -119,6 +117,7 @@ export function footage(asset: Asset) {
 
 function nextFor(id: string, assets: Asset[], jobs: JobSummary[]) {
   const tasks = jobs.map(jobFocus).filter((task): task is Focus => !!task);
+  const scripted = new Set(assets.filter((asset) => asset.kind === "script").map((asset) => asset.episodeId));
   const taken = new Set(assets.flatMap(footage));
   const parents = new Set(assets.flatMap((asset) => asset.parents));
   // Neither an idea nor a finished reading moves the piece forward: the numbers count once the person saves them.
@@ -131,6 +130,7 @@ function nextFor(id: string, assets: Asset[], jobs: JobSummary[]) {
   const seen = new Set<string>();
   for (const asset of assets) {
     const key = familyOf(asset);
+    if (asset.kind === "series" && !asset.episodes?.some((episode) => !scripted.has(episode))) continue;
     if (
       seen.has(key) ||
       taken.has(asset.key) ||

@@ -279,12 +279,9 @@ describe("Guiones: el guion primero", () => {
         plan.getByRole("region", { name: "Para grabar" }),
         "ERROR: Falta el plan. POR QUÉ: la pestaña debe mostrar las notas. CÓMO: vinculá Para grabar con su contenido.",
       ).toBeTruthy();
-      await user.click(scriptTab(/^Historias/));
-      expect(
-        await screen.findByRole("region", { name: "Historias para acompañarlo" }),
-        "ERROR: No aparecen las historias. POR QUÉ: pertenecen a este guion. CÓMO: revisá el contenido de Historias.",
-      ).toBeTruthy();
-      await user.keyboard("{ArrowLeft}");
+      expect(screen.queryByRole("tab", { name: /^Historias/ })).toBeNull();
+      expect(reloop.requests.some((request) => request.path.startsWith("/api/stories"))).toBe(false);
+      await user.keyboard("{End}");
       expect(
         screen.queryByRole("tab", { name: "Idea y pedido", selected: true }),
         "ERROR: La flecha no seleccionó la pestaña anterior. POR QUÉ: debe poder recorrerse la fila con el teclado. CÓMO: conservá el foco en la pestaña elegida.",

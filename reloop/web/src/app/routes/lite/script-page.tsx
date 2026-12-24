@@ -1,7 +1,7 @@
 /**
  * One script (`/lite/g/<id>`): its hooks (with the extra ones for Trial Reels), its lines and the closing question,
  * how long it takes at the person's rate, «Leer mientras grabo» and «Ya lo grabé» (or back to «Por grabar»). What
- * goes with it (what to prepare, what is shared, its stories) opens in tabs (`script-extras.tsx`). Before
+ * goes with it (what to prepare, what is shared) opens in tabs (`script-extras.tsx`). Before
  * reading it asks for the script again, so the person never records an old version.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -11,7 +11,6 @@ import { useEffect, useState } from "react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { ROOM_HOST_ATTRIBUTE } from "../../../attentive-dock/install.ts";
 import { useApi } from "../../api/api-context.tsx";
-import { storiesKeys } from "../../api/queries/stories.ts";
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
 import { DeliveryNote, DeliveryToggle, useDeliveryNotes } from "../../components/delivery-notes.tsx";
 import { FREE_DURATION } from "../preproduction/preproduction-constants.ts";
@@ -172,12 +171,7 @@ function ScriptDetail({ id }: { id: string }) {
         ) : null}
       </header>
       <PullToRefresh
-        onRefresh={() =>
-          Promise.all([
-            queryClient.refetchQueries({ queryKey: liteKeys.script(id) }),
-            queryClient.refetchQueries({ queryKey: storiesKeys.ofScript(id) }),
-          ])
-        }
+        onRefresh={() => queryClient.refetchQueries({ queryKey: liteKeys.script(id) })}
         enabled={() => !isLayerOpen()}
       >
         {script.isPending ? (

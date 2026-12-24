@@ -87,7 +87,7 @@ it("presents one next step, keeps the everyday destinations and links straight t
     ).toBeNull();
   expect(
     screen.queryByRole("link", { name: "Ver lo relacionado" }),
-    "ERROR: Hoy volvió a ofrecer dos caminos a la misma pieza. POR QUÉ: al lado de lo que toca ahora va una sola acción, y «Tus piezas» ya lleva ahí. CÓMO: sacá el segundo botón de MainTask, en today.tsx.",
+    "ERROR: Hoy volvió a ofrecer dos caminos a la misma pieza. POR QUÉ: al lado de lo que toca ahora va una sola acción, y la Biblioteca ya lleva ahí. CÓMO: sacá el segundo botón de MainTask, en today.tsx.",
   ).toBeNull();
 });
 it("opens the saved comparison revision with both literal video identifiers", async () => {
@@ -142,7 +142,13 @@ it("keeps Lite one tap from capture and recording without losing the old links",
   expect((await screen.findByRole("link", { name: "Guía de grabación" })).getAttribute("href"), `${phoneError}`).toBe(
     "/lite/g/20261219-123456?record=1",
   );
-  for (const name of ["Crear", "Revisar", "Guiones", "Historias"])
+  expect(
+    within(screen.getByRole("navigation", { name: "Secciones" }))
+      .getAllByRole("link")
+      .map((link) => link.textContent),
+    `${phoneError}`,
+  ).toEqual(["Revisar", "Guiones", "Crear"]);
+  for (const name of ["Crear", "Revisar", "Guiones"])
     expect(screen.getAllByRole("link", { name })[0], `${phoneError}`).toBeTruthy();
 });
 it("asks for a video before an edit that was opened without one", async () => {
@@ -210,7 +216,7 @@ it("opens what goes with a script from its own page", async () => {
     "ERROR: El guion no abre lo que va con él. POR QUÉ: Proyectos ya no está en el menú. CÓMO: Revisá el botón «Lo relacionado» de lite/script-page.tsx.",
   ).toBe("/lite/v/abcdeabcde");
 });
-it("keeps the list of pieces one click away when nothing is pending", async () => {
+it("opens the library when nothing is pending", async () => {
   await openPage("/", {
     "GET /api/production/catalog": ok({
       assets: [{ ...video, stage: "published", result: { views: 100 } }],
@@ -220,10 +226,10 @@ it("keeps the list of pieces one click away when nothing is pending", async () =
   await screen.findByRole("heading", { name: "Ya revisaste lo pendiente" });
   expect(
     within(screen.getByRole("navigation", { name: "Reloop" }))
-      .getByRole("link", { name: "Tus piezas" })
+      .getByRole("link", { name: "Biblioteca" })
       .getAttribute("href"),
-    "ERROR: sin pendientes se pierde el acceso a las piezas. POR QUÉ: el menú de escritorio es la entrada al listado. CÓMO: mantené «Tus piezas» en app-sidebar.tsx.",
-  ).toBe("/proyectos");
+    "ERROR: sin pendientes se pierde el acceso a las piezas. POR QUÉ: el menú de escritorio es la entrada al listado. CÓMO: mantené «Biblioteca» en app-sidebar.tsx.",
+  ).toBe("/biblioteca");
 });
 it("sends the linked material when an idea about it is written", async () => {
   await openPage("/crear?resource=" + script.key);
@@ -539,4 +545,39 @@ it("Crear opens ready to write on the computer, and does not raise the keyboard 
   await screen.findByRole("textbox", { name: "Tu pedido" });
   expect(document.activeElement).toBe(document.body);
   window.matchMedia = original;
+});
+
+it("keeps five destinations, settings on demand and pieces inside the library", async () => {
+  await openPage("/");
+  await screen.findByRole("heading", { name: script.title });
+  const menu = within(screen.getByRole("navigation", { name: "Reloop" }));
+  const links = menu.getAllByRole("link").map((item) => item.textContent);
+  expect(
+    links.filter((name) => name && name !== "Reels"),
+    `${todayError}`,
+  ).toEqual(["Hoy", "Crear", "Ideas", "Guiones", "Biblioteca"]);
+  expect(
+    server.requests.some((request) => request.path === "/api/storage"),
+    `${todayError}`,
+  ).toBe(false);
+  fireEvent.click(menu.getByRole("button", { name: "Configuración" }));
+  await waitFor(() =>
+    expect(
+      server.requests.some((request) => request.path === "/api/storage"),
+      `${todayError}`,
+    ).toBe(true),
+  );
+  fireEvent.click(menu.getByRole("link", { name: "Biblioteca" }));
+  fireEvent.click(await screen.findByRole("link", { name: "Tus piezas" }));
+  expect(await screen.findByRole("searchbox", { name: "Buscar piezas" }), `${todayError}`).toBeTruthy();
+});
+it("keeps archived categories out of today's suggestions", async () => {
+  await openPage("/", {
+    "GET /api/production/catalog": ok({
+      assets: [{ ...video, kind: "story", key: "story:abc", stage: "approved" }],
+      unavailable: [],
+    }),
+  });
+  expect(await screen.findByRole("heading", { name: "Ya revisaste lo pendiente" }), `${todayError}`).toBeTruthy();
+  expect(screen.queryByText(/1 para publicar/), `${todayError}`).toBeNull();
 });

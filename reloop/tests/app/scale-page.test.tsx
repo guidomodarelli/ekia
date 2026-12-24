@@ -338,10 +338,10 @@ describe("scale: projects", () => {
     expect(within(yours).queryByRole("button", { name: "Proyecto oculto" })).toBeNull();
     const clients = within(zone).getByRole("group", { name: "Clientes" });
     expect(within(clients).getByRole("button", { name: /^Proyecto que espera a Claude/ })).toBeTruthy();
-    const nav = screen.getByRole("navigation", { name: "Reloop" });
-    const scaleLink = within(nav).getByRole("link", { name: "Variantes de video" });
-    expect(scaleLink.getAttribute("aria-current")).toBe("page");
-    expect(scaleLink.getAttribute("href")).toBe("/scale");
+    expect(
+      within(screen.getByRole("navigation", { name: "Reloop" })).queryByRole("link", { name: "Variantes de video" }),
+      "ERROR: se mostró un acceso retirado. POR QUÉ: las rutas guardadas siguen disponibles fuera del menú. CÓMO: revisá AppSidebar.",
+    ).toBeNull();
   });
 
   it("a group without projects shows only while a project is dragged, as the place to drop it", async () => {
