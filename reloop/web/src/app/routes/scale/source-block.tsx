@@ -169,6 +169,7 @@ export function SourceBlock({ source }: { source: SheetSource }) {
   };
   const listKey = list.map((entry) => ("heading" in entry ? `h:${entry.heading}` : entry.video.code)).join("|");
   const draftLength = scale.draftOf(source.id).length;
+  const focusOnOne = draftLength > 0 || list.some((entry) => "video" in entry && entry.video.code === scale.expanded);
   useEffect(() => {
     redraw();
   }, [listKey, scale.expanded, scale.pinned, dropIndex, draftLength]);
@@ -412,38 +413,45 @@ export function SourceBlock({ source }: { source: SheetSource }) {
               <Builder source={source} dropIndex={dropIndex} laneRef={laneRef} />
             </div>
           ) : null}
-          <ul className="m-0 list-none p-0" aria-label={`Videos de ${source.nombre || source.archivo}`}>
-            {list.map((entry) =>
-              "video" in entry ? (
-                <VideoRow key={entry.video.code} video={entry.video} />
-              ) : (
-                <li
-                  key={`heading:${entry.heading}`}
-                  role="none"
-                  className="mt-5 mb-1 ml-0.5 @max-[560px]:mt-3 text-[11px] font-medium text-muted-foreground"
-                >
-                  {entry.heading}
-                </li>
-              ),
-            )}
-          </ul>
+          {/* The batch action sticks to its list only, never over the builder's own submit button. */}
+          <div>
+            <ul className="m-0 list-none p-0" aria-label={`Videos de ${source.nombre || source.archivo}`}>
+              {list.map((entry) =>
+                "video" in entry ? (
+                  <VideoRow key={entry.video.code} video={entry.video} />
+                ) : (
+                  <li
+                    key={`heading:${entry.heading}`}
+                    role="none"
+                    className="mt-5 mb-1 ml-0.5 @max-[560px]:mt-3 text-[11px] font-medium text-muted-foreground"
+                  >
+                    {entry.heading}
+                  </li>
+                ),
+              )}
+            </ul>
+            {plan?.ready.length ? (
+              <div className="pointer-events-none sticky bottom-0 z-(--layer-page-raised) mt-1.5 flex flex-col items-center gap-[5px] bg-linear-to-b from-background/0 to-background to-62% px-3 pt-[30px] pb-3.5 [&>*]:pointer-events-auto">
+                <Tooltip label="Claude hace de a uno los videos de esta lista que están completos y todavía no se hicieron">
+                  <Button
+                    variant={focusOnOne ? "outline" : "default"}
+                    size="lg"
+                    onClick={() => void scale.renderVideos(source.id)}
+                  >
+                    <SparkIcon size={15} />
+                    {plan.label} <span className="text-xs font-semibold opacity-75">{plan.ready.length}</span>
+                  </Button>
+                </Tooltip>
+                {leftOut.length ? (
+                  <p className="m-0 max-w-[620px] bg-background/85 px-2 text-center text-[12.5px] leading-[1.4] text-muted-foreground">
+                    Quedan afuera: {leftOut.join(" · ")}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
         </div>
       </div>
-      {plan?.ready.length ? (
-        <div className="pointer-events-none sticky bottom-0 z-(--layer-page-raised) mt-1.5 flex flex-col items-center gap-[5px] bg-linear-to-b from-background/0 to-background to-62% px-3 pt-[30px] pb-3.5 [&>*]:pointer-events-auto">
-          <Tooltip label="Claude hace de a uno los videos de esta lista que están completos y todavía no se hicieron">
-            <Button variant="default" size="lg" onClick={() => void scale.renderVideos(source.id)}>
-              <SparkIcon size={15} />
-              {plan.label} <span className="text-xs font-semibold opacity-75">{plan.ready.length}</span>
-            </Button>
-          </Tooltip>
-          {leftOut.length ? (
-            <p className="m-0 max-w-[620px] bg-background/85 px-2 text-center text-[12.5px] leading-[1.4] text-muted-foreground">
-              Quedan afuera: {leftOut.join(" · ")}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
     </section>
   );
 }

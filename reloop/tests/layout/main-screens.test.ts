@@ -242,7 +242,40 @@ it("muestra la ficha sin reservar espacio para una miniatura rota", async ({ onT
     action.inView && !action.coveredBy,
     "ERROR: se abre la fila y la acción queda fuera de la vista. POR QUÉ: hay que buscar el botón aunque se acaba de elegir el video. CÓMO: en video-row.tsx mantené a la vista las acciones al desplegar.",
   );
+  assert.deepEqual(
+    await mainActionsInView(page),
+    ["Generar con Claude"],
+    "ERROR: se destacan a la vez la versión y el lote. POR QUÉ: es fácil pedir todos los videos sin querer. CÓMO: en source-block.tsx dejá la acción del lote en segundo plano al desplegar una versión pendiente.",
+  );
 });
+
+it.for(VIEWPORTS)(
+  "al armar una variante en $name se puede pedir sin tocar el lote",
+  async (viewport, { onTestFinished }) => {
+    const { context, page } = await openScreen(browser, viewport, screenRoutes("scale"), app.url);
+    onTestFinished(() => context.close());
+    await page.goto(app.url + "/scale");
+    const sheet = page.getByRole("list", { name: /Piezas de Mate/ });
+    await sheet.getByRole("button", { name: /^Gancho 1/ }).click();
+    await sheet.getByRole("button", { name: /^Cierre 1/ }).click();
+    const generate = page.getByRole("button", { name: "Generar con Claude", exact: true });
+    const action = await inViewWithoutScrolling(generate);
+    assert.isTrue(
+      action.inView && !action.coveredBy && action.bottom <= action.viewportHeight,
+      "ERROR: no se puede tocar Generar con Claude sin desplazar la ficha. POR QUÉ: Generar todos tapa la acción de la variante. CÓMO: revisá el orden de builder.tsx y el alcance del botón de lote en source-block.tsx.",
+    );
+    assert.deepEqual(
+      await mainActionsInView(page),
+      ["Generar con Claude"],
+      "ERROR: hay más de una acción principal al armar una variante. POR QUÉ: Generar todos manda otro pedido. CÓMO: mantené la acción del lote como secundaria en source-block.tsx.",
+    );
+    await page.getByRole("button", { name: "Vaciar", exact: true }).click();
+    assert.isTrue(
+      (await inViewWithoutScrolling(page.getByRole("button", { name: /Generar todos/ }))).inView,
+      "ERROR: al vaciar el armador desaparece el botón de lote. POR QUÉ: se pierde el atajo para generar el proyecto. CÓMO: conservá Generar todos en source-block.tsx.",
+    );
+  },
+);
 
 it("deja de consultar la cola cuando el único video entregado se borró", async ({ onTestFinished }) => {
   const queue = "GET /api/scale/mate/render";

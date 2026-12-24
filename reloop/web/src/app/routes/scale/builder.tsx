@@ -269,20 +269,6 @@ export function Builder({
       >
         {items.length ? (
           <>
-            {" "}
-            <Button variant="secondary" size="sm" onClick={() => scale.setPreviewSource(source.id)}>
-              ▶ Ver cómo queda
-            </Button>
-            <Tooltip label="Cómo lo hace Claude: solo cortes, o editado con un estilo">
-              <SelectField
-                compact
-                aria-label="Cómo lo hace Claude"
-                className="max-w-[220px]"
-                options={styleOptions}
-                value={scale.draftStyle(source.id)}
-                onValueChange={(value) => scale.setDraftStyle(source.id, value)}
-              />
-            </Tooltip>
             <Tooltip label={renderTitle}>
               <span className="inline-flex" tabIndex={whyNot ? 0 : undefined}>
                 <Button
@@ -295,6 +281,19 @@ export function Builder({
                   {GENERATE_VIDEO}
                 </Button>
               </span>
+            </Tooltip>
+            <Button variant="secondary" size="sm" onClick={() => scale.setPreviewSource(source.id)}>
+              ▶ Ver cómo queda
+            </Button>
+            <Tooltip label="Cómo lo hace Claude: solo cortes, o editado con un estilo">
+              <SelectField
+                compact
+                aria-label="Cómo lo hace Claude"
+                className="max-w-[220px]"
+                options={styleOptions}
+                value={scale.draftStyle(source.id)}
+                onValueChange={(value) => scale.setDraftStyle(source.id, value)}
+              />
             </Tooltip>
             <Button variant="outline" size="sm" onClick={() => void copy()}>
               {copied ? "¡Copiado!" : "Copiar para Claude"}
