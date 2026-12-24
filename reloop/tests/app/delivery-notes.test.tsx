@@ -22,9 +22,9 @@ const CLOSING_NOTE = "Relajado, como a un amigo";
 const NOTES = [HOOK_NOTE, EXTRA_NOTE, LINE_NOTE, CLOSING_NOTE];
 const VIEWS = [
   ["Guiones", `/preproduction#/g/${ID}`, NOTES],
-  ["Grabar por bloques", `/preproduction?record=1#/g/${ID}`, [HOOK_NOTE]],
+  ["Guía de grabación", `/preproduction?record=1#/g/${ID}`, [HOOK_NOTE]],
   ["Lite", `/lite/g/${ID}`, NOTES],
-  ["Grabar por bloques en Lite", `/lite/g/${ID}?record=1`, [HOOK_NOTE]],
+  ["Guía de grabación en Lite", `/lite/g/${ID}?record=1`, [HOOK_NOTE]],
 ] as const;
 
 const scriptWith = (notes: boolean) => {

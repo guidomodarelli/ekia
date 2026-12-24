@@ -81,7 +81,7 @@ describe("recording layout", () => {
       try {
         const path = viewport.width < 600 ? `/lite/g/${SCRIPT_ID}` : `/preproduction#/g/${SCRIPT_ID}`;
         await page.goto(app.url + path);
-        const start = page.getByRole("button", { name: "Grabar por bloques" });
+        const start = page.getByRole("button", { name: "Guía de grabación" });
         const visible =
           "ERROR: el bloque necesita scroll. POR QUÉ: al grabar hay que leer y avanzar sin perder el encuadre. CÓMO: revisá el espacio de la frase y los controles de grabación.";
         assert.isTrue((await inViewWithoutScrolling(start)).inView, visible);

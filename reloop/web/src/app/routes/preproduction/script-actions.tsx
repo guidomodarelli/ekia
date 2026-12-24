@@ -3,11 +3,12 @@
  * recorded are always one tap away; once it is recorded (or has its project) so is taking it to Contenido a escala, the
  * next step. The menu keeps what is used now and then.
  */
-import { Clapperboard, Copy, CircleCheck, Ellipsis, Layers3, RefreshCw } from "lucide-react";
+import { ListChecks, Copy, CircleCheck, Ellipsis, Layers3, RefreshCw } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "../../../ui/popover.tsx";
 import { Tooltip } from "../../../ui/tooltip.tsx";
 import { ScaleIcon, TrashIcon } from "../../components/icons.tsx";
+import { RECORDING_GUIDE_LABEL } from "../recording/recording-links.ts";
 import { MicrophoneIcon } from "./preproduction-icons.tsx";
 
 /**
@@ -66,8 +67,8 @@ export function ScriptActions({
       {spoken ? (
         <>
           <Button disabled={!online || preparingRecording} onClick={onRecord}>
-            <Clapperboard aria-hidden="true" />
-            {preparingRecording ? "Guardando guion…" : "Grabar por bloques"}
+            <ListChecks aria-hidden="true" />
+            {preparingRecording ? "Guardando guion…" : RECORDING_GUIDE_LABEL}
           </Button>
           <Tooltip label="La compu te dice cada frase y te avisa cuando la dijiste completa" side="bottom">
             <Button variant="outline" onClick={onRead}>

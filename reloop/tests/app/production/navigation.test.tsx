@@ -75,7 +75,7 @@ afterEach(async () => {
 it("presents one next step, keeps the everyday destinations and links straight to the script", async () => {
   await openPage("/");
   expect(await screen.findByRole("heading", { name: "El primer paso", level: 1 }), `${todayError}`).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Grabar ahora" }).getAttribute("href"), `${todayError}`).toBe(
+  expect(screen.getByRole("link", { name: "Guía de grabación" }).getAttribute("href"), `${todayError}`).toBe(
     "/preproduction?record=1#/g/20261219-123456",
   );
   for (const section of ["Hoy", "Crear", "Biblioteca"])
@@ -123,7 +123,7 @@ it("opens a contextual request from another page and keeps it when the dialog is
   fireEvent.keyDown(window, { key: "k", metaKey: true });
   expect(await screen.findByDisplayValue("Tengo diez minutos para grabar"), `${shortcutError}`).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Ver guiones" }));
-  expect(await screen.findByRole("link", { name: "Grabar ahora" }), `${shortcutError}`).toBeTruthy();
+  expect(await screen.findByRole("link", { name: "Guía de grabación" }), `${shortcutError}`).toBeTruthy();
   expect(
     server.requests.some((call) => call.method !== "GET"),
     `${shortcutError}`,
@@ -139,7 +139,7 @@ it("recovers a failed catalog without presenting an empty account", async () => 
 it("keeps Lite one tap from capture and recording without losing the old links", async () => {
   localStorage.setItem("auth_token", "local");
   await openPage("/lite/hoy");
-  expect((await screen.findByRole("link", { name: "Grabar ahora" })).getAttribute("href"), `${phoneError}`).toBe(
+  expect((await screen.findByRole("link", { name: "Guía de grabación" })).getAttribute("href"), `${phoneError}`).toBe(
     "/lite/g/20261219-123456?record=1",
   );
   for (const name of ["Crear", "Revisar", "Guiones", "Historias"])

@@ -150,7 +150,7 @@ describe("recording from a script", () => {
     const { router } = openPage(address);
 
     await heading("Encontrá el archivo");
-    await user.click(button("Grabar por bloques"));
+    await user.click(button("Guía de grabación"));
 
     expect(await heading("Apertura 1"), `${routeError}`).toBeInstanceOf(HTMLElement);
     expect(router.state.location.href, `${routeError}`).toBe(active);
@@ -167,7 +167,7 @@ describe("recording from a script", () => {
 
   it.each([
     ["the piece that opened the recording", [phone]],
-    ["the script", [`/lite/g/${FIRST}`, "Grabar por bloques"]],
+    ["the script", [`/lite/g/${FIRST}`, "Guía de grabación"]],
   ])("from %s, going back twice leaves the script instead of returning to the recording", async (_origin, steps) => {
     const user = userEvent.setup();
     const { router } = openPage("/lite/guiones");
@@ -264,7 +264,7 @@ describe("preparing a recording", () => {
     const edits = () => reloop.requests.filter((request) => request.method === "POST").map((request) => request.json);
     hook.textContent = "¿Dónde guardaste las fotos?";
     fireEvent.input(hook);
-    fireEvent.click(button("Grabar por bloques"));
+    fireEvent.click(button("Guía de grabación"));
     try {
       await waitFor(() => expect(edits(), `${saveError}`).toHaveLength(1));
       hook.textContent = latest;
@@ -287,7 +287,7 @@ describe("preparing a recording", () => {
     const hook = await screen.findByRole("textbox", { name: "Gancho" });
     hook.innerHTML = "¿Otra vez llegaste tarde?";
     fireEvent.input(hook);
-    await user.click(button("Grabar por bloques"));
+    await user.click(button("Guía de grabación"));
     await screen.findByText(/No se pudo guardar/);
     expect(router.state.location.href, `${saveError}`).toBe(`/preproduction#/g/${FIRST}`);
     expect(hook.textContent, `${saveError}`).toBe("¿Otra vez llegaste tarde?");
@@ -296,7 +296,7 @@ describe("preparing a recording", () => {
       script = editScript(script, request.json as Record<string, unknown>);
       return { status: 200, body: script };
     };
-    await user.click(button("Grabar por bloques"));
+    await user.click(button("Guía de grabación"));
 
     await heading("Apertura 1");
     expect(screen.getByText("¿Otra vez llegaste tarde?"), `${saveError}`).toBeInstanceOf(HTMLElement);

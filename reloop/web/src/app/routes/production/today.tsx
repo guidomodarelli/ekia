@@ -1,5 +1,5 @@
 /** One action first. The rest of the queue is available without choosing a tool or browsing folders. */
-import { ArrowRight, Camera, Check, ChevronRight, Clock3, Film, Layers3, Mic, Plus, Reply, Video } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, Clock3, Film, Layers3, ListChecks, Mic, Plus, Reply } from "lucide-react";
 import { Button } from "../../../ui/button.tsx";
 import { assetLabels } from "../../../comun/production/catalog.ts";
 import { jobStateNames } from "../../../comun/production/constants/jobs.ts";
@@ -12,7 +12,7 @@ const hero = "my-3 max-w-[23ch] display-title text-[clamp(2rem,5vw,3.75rem)] lea
 const heading = (task: Focus) => task.asset?.title ?? task.job?.title;
 function StepIcon({ task }: { task: Focus }) {
   if (task.job) return task.job.state === "waiting" ? <Reply /> : <Clock3 />;
-  if (task.asset?.stage === "record") return <Camera />;
+  if (task.asset?.stage === "record") return <ListChecks />;
   if (task.asset?.stage === "review") return <Film />;
   return <ArrowRight />;
 }
@@ -94,7 +94,7 @@ export function Today({ data, lite, params }: ScreenProps) {
         {scripts && !record ? (
           <Button variant="ghost" asChild>
             <LocalLink href={address("today", lite, { record: "all" })}>
-              <Video />
+              <ListChecks />
               {scripts} para grabar
             </LocalLink>
           </Button>

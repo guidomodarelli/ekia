@@ -81,7 +81,7 @@ describe("a short text reel", () => {
     openPage(path);
     expect(await screen.findByText(/Se lee en 6 s/)).toBeTruthy();
     expect(
-      screen.queryByRole("button", { name: /Leer mientras grabo|Grabar por bloques/ }),
+      screen.queryByRole("button", { name: /Leer mientras grabo|Guía de grabación/ }),
       "ERROR: ofrece leer en voz alta un reel sin voz. CÓMO: escondelo con isShortText.",
     ).toBeNull();
     await user.click(screen.getByRole("button", { name: "Copiar descripción" }));

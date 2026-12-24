@@ -3,6 +3,7 @@ import type { Asset } from "../../../comun/production/catalog.ts";
 import type { JobSummary } from "../../../comun/production/jobs.ts";
 import type { Plan } from "../../../comun/production/workspace.ts";
 import { newestVersionTitle, versionFamily, versionSuffix } from "../../lib/video-versions.ts";
+import { RECORDING_GUIDE_LABEL } from "../recording/recording-links.ts";
 import { searchable } from "./intent.ts";
 
 export type Focus = { projectId: string; rank: number; label: string; reason: string; asset?: Asset; job?: JobSummary };
@@ -51,8 +52,8 @@ function taskFor(asset: Asset, projectId: string): Focus | undefined {
       const info = asset.recording;
       const time = minutesFor(asset);
       return info?.completed
-        ? task(4, "Seguir grabando", info.completed + " de " + info.total + " partes grabadas")
-        : task(6, "Grabar ahora", time ? "Unos " + time + " min con ensayo" : "Guion listo para grabar");
+        ? task(4, "Seguir con la guía", info.completed + " de " + info.total + " partes grabadas")
+        : task(6, RECORDING_GUIDE_LABEL, time ? "Unos " + time + " min con ensayo" : "Guion listo para grabar");
     }
     case "edit":
       return task(7, "Preparar edición", asset.kind === "script" ? "Guion grabado" : "Material para editar");
