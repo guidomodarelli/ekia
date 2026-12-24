@@ -1,5 +1,7 @@
 # Herramientas del kit (para Claude)
 
+[Preparar un Reel para Instagram y Facebook con Slate y Zernio](campaign/README.md)
+
 Todo vive en `~/ekia/`. Usá siempre el Python del kit:
 
 ```bash

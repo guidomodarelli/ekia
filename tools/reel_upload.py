@@ -21,6 +21,11 @@ def verify_upload(work_folder, video, skill, transcript):
         if style != KINETIC:
             return
 
+    verify_reel(workspace, source, transcript)
+
+
+def verify_reel(workspace, source, transcript=None):
+    """Verify an output with code from the registered workspace."""
     verifier = local_path(workspace, "verification", "verify_reel.py")
     if not verifier.is_file():
         raise ValueError(f"Falta {verifier}. Restaurá el verificador de Slate y volvé a intentar.")
