@@ -94,3 +94,11 @@ class CampaignTests(unittest.TestCase):
         self.assertEqual([path for _, method, path, *_ in requests if method == "POST"],
                          ["/v2/media/uploads", "/v2/media/uploads/upload/complete", "/v2/posts/validations"])
         self.assertEqual(json.loads(requests[-1][4])["platforms"], pair)
+
+    def test_v2_minimal_active_accounts_and_negative_health_flags(self):
+        accounts = [dict(id=item["id"], profileId="pair", platform=item["platform"],
+                         status="connected", platformStatus="active") for item in self.accounts]
+        self.assertEqual(campaign.destinations(self.settings, accounts), campaign.destinations(self.settings, self.accounts))
+        for flags in (dict(platformStatus="inactive"), dict(isActive=False), dict(needsReconnection=True)):
+            with self.assertRaises(ValueError):
+                campaign.destinations(self.settings, [accounts[0], dict(accounts[1], **flags)])

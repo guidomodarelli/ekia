@@ -12,11 +12,12 @@ def destinations(settings, accounts):
     selected = []
     for network in NETWORKS:
         matches = [item for item in accounts if item.get("id") == settings[network]]
-        if len(matches) != 1 or not (
-            matches[0].get("platform") == network and matches[0].get("status") == "connected"
-            and matches[0].get("isActive") is True and matches[0].get("isEnabled") is True
-            and matches[0].get("needsReconnection") is False and matches[0].get("profileId")
-        ):
+        account = matches[0] if len(matches) == 1 else {}
+        # v2 can omit the additional health flags. Respect explicit negative signals in either shape.
+        if not (account.get("platform") == network and account.get("status") == "connected"
+                and account.get("platformStatus", "active") == "active"
+                and account.get("isActive", True) is True and account.get("isEnabled", True) is True
+                and account.get("needsReconnection", False) is False and account.get("profileId")):
             raise ValueError(f"Revisá las cuentas de Zernio. Falta una conexión activa de {network}.")
         selected.append(matches[0])
     if selected[0]["profileId"] != selected[1]["profileId"]:
