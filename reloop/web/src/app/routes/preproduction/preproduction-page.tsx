@@ -646,6 +646,7 @@ function ScriptWorkspace() {
                 }
               }}
               askClaude={(request) => void aboutScript.send(request)}
+              askingClaude={aboutScript.sending}
               onUseIdea={bringIdeaBack}
               onReadingChange={(open) => {
                 onScreen.current.reading = open;

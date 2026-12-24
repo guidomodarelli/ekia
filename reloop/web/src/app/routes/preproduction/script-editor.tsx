@@ -93,6 +93,7 @@ export interface ScriptEditorEvents {
   send: (id: string, edit: ScriptEdit & { editado_base: number | undefined }) => Promise<Script>;
   /** Asks Claude for something about this script; the page shows where it stands. */
   askClaude: (request: string) => void;
+  askingClaude: boolean;
   /** «Tu idea: …»: puts the idea back in the composer. */
   onUseIdea: (idea: string) => void;
   /**
@@ -169,6 +170,7 @@ export function ScriptEditor({
   onConflict,
   send,
   askClaude,
+  askingClaude,
   onUseIdea,
   onReadingChange,
   onUnsavedChange,
@@ -206,7 +208,7 @@ export function ScriptEditor({
     hasUnsavedWork: () => refusedFields.current.size > 0,
   });
   const [relatedOpen, setRelatedOpen] = useState(false);
-  const [failuresBeforeRecording, setFailuresBeforeRecording] = useState<number | null>(null);
+  const [afterSave, setAfterSave] = useState<{ action: "guide" | "plan"; failures: number } | null>(null);
   const [status, setStatus] = useState<ScriptStatus>(script.estado ?? "por grabar");
   const [closings, setClosings] = useState<Closings>(() => ({
     chosen: script.cierre ?? "",
@@ -514,8 +516,8 @@ export function ScriptEditor({
     });
   }
 
-  // Read the latest rows, including variants added during another save, before leaving the editor.
-  const flushForRecording = useEffectEvent(() => {
+  // Both the guide and Claude read the saved script. Include rows changed while a previous save was in flight.
+  const flushScript = useEffectEvent(() => {
     void saveTexts();
     void saveVariants();
     recordingPlan.flush();
@@ -524,34 +526,38 @@ export function ScriptEditor({
     return saving.current.queue;
   });
 
+  const requestPlan = useEffectEvent(() => askClaude(planRequest(script.titulo)));
+
   useEffect(() => {
-    if (failuresBeforeRecording === null) return;
+    if (!afterSave) return;
+    const { action, failures } = afterSave;
     let cancelled = false;
 
-    async function openWhenSaved() {
-      let pending = flushForRecording();
+    async function runWhenSaved() {
+      let pending = flushScript();
       while (true) {
         await pending;
         if (cancelled || !lines.current.hook?.isConnected) return;
-        if (saving.current.failures !== failuresBeforeRecording) {
-          setFailuresBeforeRecording(null);
+        if (saving.current.failures !== failures) {
+          setAfterSave(null);
           return;
         }
-        const latest = flushForRecording();
+        const latest = flushScript();
         if (latest === pending) {
-          setFailuresBeforeRecording(null);
-          void navigate({ to: "/preproduction", search: { record: 1 }, hash: scriptHash(script.id) });
+          setAfterSave(null);
+          if (action === "plan") requestPlan();
+          else void navigate({ to: "/preproduction", search: { record: 1 }, hash: scriptHash(script.id) });
           return;
         }
         pending = latest;
       }
     }
 
-    void openWhenSaved();
+    void runWhenSaved();
     return () => {
       cancelled = true;
     };
-  }, [failuresBeforeRecording, navigate, script.id]);
+  }, [afterSave, navigate, script.id]);
 
   function closeReading(): void {
     setReading(null);
@@ -679,8 +685,8 @@ export function ScriptEditor({
         hasProject={projectId !== null}
         online={online}
         onRead={() => void openReading()}
-        onRecord={() => setFailuresBeforeRecording(saving.current.failures)}
-        preparingRecording={failuresBeforeRecording !== null || shareResources.uploading}
+        onRecord={() => setAfterSave({ action: "guide", failures: saving.current.failures })}
+        preparingRecording={afterSave !== null || shareResources.uploading}
         onCopy={() => void copyScript()}
         onToggleRecorded={() => void save({ estado: recorded ? "por grabar" : "grabado" })}
         onAnotherVersion={() => askClaude(anotherVersionRequest(script.titulo))}
@@ -705,7 +711,8 @@ export function ScriptEditor({
               online={online}
               onChange={recordingPlan.change}
               onCommit={recordingPlan.flush}
-              onAskClaude={() => askClaude(planRequest(script.titulo))}
+              asking={afterSave !== null || askingClaude}
+              onAskClaude={() => setAfterSave({ action: "plan", failures: saving.current.failures })}
             />
           ),
           resources: (

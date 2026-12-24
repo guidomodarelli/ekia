@@ -7,7 +7,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, assert, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
@@ -75,6 +75,7 @@ function baseRoutes(): FakeRoutes {
     "GET /api/storage": { status: 200, body: { bytes: 0, limit: 10 * 1024 ** 3 } },
     "GET /api/watch": { status: 200, body: { enabled: false, videos: {} } },
     "GET /api/scale": { status: 200, body: [] },
+    "GET /api/stories": { status: 200, body: { stories: [] } },
     "GET /api/preproduction": { status: 200, body: { guiones: [], ritmo: { valor: 2 }, ritmoPorDefecto: 2.7 } },
     [`GET /api/preproduction/scripts/${SCRIPT_ID}`]: () => ({ status: 200, body: served }),
     [`POST /api/preproduction/scripts/${SCRIPT_ID}`]: (request) => {
@@ -247,6 +248,67 @@ describe("«Para grabar» y «Recursos para compartir»", () => {
       expect(await screen.findByText("En espera")).toBeTruthy();
       expect(jobs.sent).toMatchObject([{ kind: "script", resources: [`script:${SCRIPT_ID}`] }]);
       expect(jobs.sent[0]!.request).toContain("Para grabar");
+    });
+  });
+
+  describe("completar un plan empezado", () => {
+    const ask = { name: "Que lo complete Claude" };
+    const diagnosis =
+      "ERROR: el pedido del plan no respeta lo escrito. POR QUÉ: Claude lee el guion guardado y necesita el último cambio. CÓMO: ofrecé completar lo que falte y esperá el guardado en script-editor.tsx.";
+
+    it("solo ofrece completar el plan si queda algún campo vacío", async () => {
+      openScript(PLANNED_SCRIPT);
+      await openPanel("Para grabar");
+      assert.isNull(screen.queryByRole("button", ask), diagnosis);
+      fireEvent.change(boxNamed("Por qué ese gancho"), { target: { value: " " } });
+      assert.isNotNull(screen.queryByRole("button", ask), diagnosis);
+    });
+
+    it("espera el último cambio antes de enviar un solo pedido por lo que falta", async () => {
+      const user = userWithClipboard();
+      openScript({ ...PLANNED_SCRIPT, para_grabar: { ...PLANNED_SCRIPT.para_grabar, orden: [] } });
+      await openPanel("Para grabar");
+      const saves = holdSaves();
+      const action = screen.queryByRole<HTMLButtonElement>("button", ask);
+      assert.isNotNull(action, diagnosis);
+      await user.type(boxNamed("cosa para preparar 1"), " y luz");
+      await user.click(action);
+      await waitFor(() => assert.equal(saves.answered(), 1, diagnosis));
+      assert.isTrue(action.disabled, diagnosis);
+      assert.isEmpty(jobs.sent, diagnosis);
+      saves.settle(0, "ok");
+      await screen.findByText("En espera");
+      assert.deepInclude(
+        served,
+        { para_grabar: { ...PLANNED_SCRIPT.para_grabar, preparar: ["Camisa lisa y luz"], orden: [] } },
+        diagnosis,
+      );
+      assert.lengthOf(jobs.sent, 1, diagnosis);
+      assert.deepEqual(jobs.sent[0]!.resources, [`script:${SCRIPT_ID}`], diagnosis);
+      assert.match(jobs.sent[0]!.request, /conservá lo que ya escribí/i, diagnosis);
+    });
+
+    it("permite pasar de completar a mano a pedir ayuda y no envía si falla el guardado", async () => {
+      const user = userWithClipboard();
+      openScript(OLD_SCRIPT);
+      await openPanel("Para grabar");
+      await user.click(screen.getByRole("button", { name: "Completar" }));
+      await user.click(screen.getByRole("button", { name: "+ Sumar algo" }));
+      await user.type(boxNamed("cosa para preparar 1"), "Papel");
+      const action = screen.queryByRole<HTMLButtonElement>("button", ask);
+      assert.isNotNull(action, diagnosis);
+      const saves = holdSaves();
+      await user.click(action);
+      await waitFor(() => assert.equal(saves.answered(), 1, diagnosis));
+      saves.settle(0, "fail");
+      await screen.findByText(/No se pudo guardar/);
+      assert.isEmpty(jobs.sent, diagnosis);
+      assert.equal(boxNamed("cosa para preparar 1").value, "Papel", diagnosis);
+      await user.click(action);
+      await waitFor(() => assert.equal(saves.answered(), 2, diagnosis));
+      saves.settle(1, "ok");
+      await screen.findByText("En espera");
+      assert.lengthOf(jobs.sent, 1, diagnosis);
     });
   });
 

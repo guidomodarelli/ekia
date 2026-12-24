@@ -163,8 +163,8 @@ Convenciones:
   `resource-file-row.tsx`, `use-recording-plan.ts`, `use-share-resources.ts`; el celu los muestra en `routes/lite/recording-notes.tsx`):
   dos partes de cada guion que Claude escribe con `tools/preproduction.py save` o, en un guion ya guardado y sin tocar sus líneas, con `preproduction.py recording <id> archivo.json` (`para_grabar`, `recursos`) y la persona
   corrige. «Para grabar» tiene el gancho recomendado (G1 es el del guion, G2 y G3 los extra), por qué, qué
-  preparar y en qué orden grabar; un guion viejo muestra una sola línea con «Completar» y «Que lo complete Claude» (no es un
-  error). «Recursos para compartir» (la pestaña «Para compartir») solo se ve si el pedido es «comenta» o ya hay algo cargado
+  preparar y en qué orden grabar. «Que lo complete Claude» sigue disponible mientras falten datos y espera a que se guarde
+  lo escrito. «Recursos para compartir» (la pestaña «Para compartir») solo se ve si el pedido es «comenta» o ya hay algo cargado
   (`promisesResources`): la palabra sale de `pedido.palabra` (no se repite el dato), los archivos (imagen o PDF, hasta 6 de
   10 MB; se ven, se descargan, se suben y se quitan), el mensaje y la pregunta con «Copiar», y un aviso mientras no hay
   archivos. Ninguna de las dos cuenta como línea: «Copiar guion», la lectura, la cámara y la duración las ignoran. Se guardan

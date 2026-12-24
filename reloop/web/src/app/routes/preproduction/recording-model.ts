@@ -31,12 +31,21 @@ export const planOf = (script: { para_grabar?: RecordingPlan }): RecordingPlan =
 export const resourcesOf = (script: { recursos?: ShareResources }): ShareResources =>
   script.recursos ?? EMPTY_RESOURCES;
 
-/** Whether «Para grabar» has nothing the person would read (blank texts count as nothing). */
-export const isPlanEmpty = (plan: RecordingPlan): boolean =>
-  plan.gancho === null &&
-  !plan.porque.trim() &&
-  !plan.preparar.some((item) => item.trim()) &&
-  !plan.orden.some((item) => item.trim());
+/** Blank rows and whitespace do not count as a filled field in either version of the app. */
+function filledPlanFields(plan: RecordingPlan): boolean[] {
+  return [
+    plan.gancho !== null,
+    !!plan.porque.trim(),
+    plan.preparar.some((item) => item.trim()),
+    plan.orden.some((item) => item.trim()),
+  ];
+}
+
+/** Whether «Para grabar» has nothing the person would read. */
+export const isPlanEmpty = (plan: RecordingPlan): boolean => !filledPlanFields(plan).some(Boolean);
+
+/** Whether the recommendation, reason, preparation and order are all filled in. */
+export const isPlanComplete = (plan: RecordingPlan): boolean => filledPlanFields(plan).every(Boolean);
 
 /**
  * Whether the page shows «Recursos para compartir»: the video asks to comment a word (it promises something), or it
@@ -116,7 +125,7 @@ export function formatFileSize(bytes: number): string {
  */
 export const planRequest = (titleHtml: string | undefined): string =>
   `Completá el «Para grabar» de mi guion «${plainTextOf(titleHtml)}»: qué gancho recomendás y por qué, qué tengo que preparar antes ` +
-  "y en qué orden grabar para cambiarme y mover la cámara lo menos posible.";
+  "y en qué orden grabar para cambiarme y mover la cámara lo menos posible. Conservá lo que ya escribí y completá solo lo que falta.";
 
 /**
  * «Que lo haga Claude», for the resources: the file to make, the message and the question.
