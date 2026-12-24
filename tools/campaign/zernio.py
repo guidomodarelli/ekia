@@ -125,6 +125,7 @@ class Zernio:
             self._transport(url.hostname, "PUT", url.path + ("?" + url.query if url.query else ""),
                      {"Content-Type": "video/mp4", "Content-Length": str(size)}, stream, "subir video")
         media = self._api("media/uploads/" + quote(upload["id"], safe="") + "/complete", "confirmar carga", {})
-        result = self._api("posts/validations", "validar Reel",
-                           {"platforms": targets, "content": caption, "mediaItems": [{"type": "video", "url": media["url"]}]})
+        payload = {"platforms": targets, "content": caption, "mediaItems": [{"type": "video", "url": media["url"]}]}
+        result = self._api("posts/validations", "validar Reel", payload)
         check_validation(targets, result)
+        return payload
