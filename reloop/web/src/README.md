@@ -214,7 +214,7 @@ Convenciones:
   del archivo que comparten el editor y las otras pantallas), «Crear una historia para este guion» (POST ya vinculada) y
   «Pedirle historias a Claude» (`storiesRequest` con `script`, por la cola y vinculado al guion). Cargando, error con «Probar de nuevo» y vacío son tres
   cosas distintas. `story-cache.ts` deja una historia guardada en la lista, la de su guion y la suya. **En Lite**
-  (`routes/lite/`): pestaña «Historias» (`stories-panel.tsx`, las que están por publicar, `/lite/historias`), las del
+  (`routes/lite/`): pestaña «Historias» (`stories-panel.tsx`, por publicar, publicadas, descartadas o todas, `/lite/historias`), las del
   guion en `/lite/g/<id>` (`script-stories.tsx`, en su pestaña, visible si hay historias o si la lista falló) y cada historia en `/lite/h/<id>`
   (`story-page.tsx`: pantallas con foto o video, «Copiar texto», `story-file-actions.tsx` con «Guardar» y «Compartir»,
   este último solo si el navegador tiene hoja de compartir con archivos (`canShareStoryFile`) y en dos toques: el

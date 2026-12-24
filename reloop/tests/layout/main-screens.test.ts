@@ -275,6 +275,34 @@ it.for([
   ).toBe(1);
 });
 
+it.for([
+  { path: "/stories", fixture: "stories" },
+  { path: "/lite/historias", fixture: "lite" },
+] as const)("separa los filtros de historias a 320 px en $path", async ({ path, fixture }, { onTestFinished }) => {
+  const { page, context } = await openScreen(
+    browser,
+    { name: "celular", width: 320, height: 720 },
+    screenRoutes(fixture),
+    app.url,
+  );
+  onTestFinished(() => context.close());
+  await page.goto(app.url + path);
+  const filters = page.getByRole("radiogroup", { name: "Qué historias ver" });
+  await filters.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const fits = await filters
+    .getByRole("radio")
+    .evaluateAll((items) =>
+      items.every(
+        (item) => item.scrollWidth <= item.clientWidth + 1 && item.getBoundingClientRect().right <= window.innerWidth,
+      ),
+    );
+  expect(
+    fits,
+    `ERROR: se superponen los filtros en ${path}. POR QUÉ: «Descartadas» invade la opción vecina. CÓMO: repartí el ancho según el texto en story-filters.tsx.`,
+  ).toBe(true);
+});
+
 describe.concurrent.each(MAIN_SCREENS)("pantalla $routePath", (screen) => {
   it.each(VIEWPORTS)("tiene una sola acción principal en $name", async (viewport) => {
     const { page, context } = await visit(screen, viewport);

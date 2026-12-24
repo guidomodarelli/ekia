@@ -10,7 +10,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createBrowserHistory, createMemoryHistory } from "@tanstack/react-router";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, assert, describe, expect, it } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import type { Frame, Story } from "../../web/src/app/api/queries/stories.ts";
 import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
@@ -284,6 +284,44 @@ describe("Historias in Reloop Lite", () => {
       const ready = screen.getByRole("link", { name: /Preguntas de la semana/ });
       expect(within(ready).getByText("Lista para publicar")).toBeTruthy();
       expect(screen.queryByRole("link", { name: /La de ayer/ })).toBeNull();
+    });
+
+    it("keeps the chosen list when returning from a published story and also shows discarded stories", async () => {
+      const user = newUser();
+      const diagnosis =
+        "ERROR: una historia deja de ser accesible en Lite al cambiar de estado. POR QUÉ: desde el celu hay que poder consultar sus resultados. CÓMO: conservá el filtro de stories-panel.tsx al abrir y volver.";
+      store.set(READY_ID, story(READY_ID, "Prueba descartada", { status: "discarded" }));
+      mountAt("/lite/historias");
+      await screen.findByRole("link", { name: new RegExp(TITLE) });
+
+      const published = screen.queryByRole("radio", { name: /Publicadas\s*1/ });
+      assert.isNotNull(published, diagnosis);
+      await user.click(published);
+      await user.click(await screen.findByRole("link", { name: /La de ayer/ }));
+      assert.isNotNull(await screen.findByDisplayValue("Anduvo la encuesta"), diagnosis);
+      await user.click(screen.getByRole("button", { name: "Volver" }));
+      assert.isNotNull(await screen.findByRole("radio", { name: /Publicadas/, checked: true }), diagnosis);
+      assert.isNull(screen.queryByRole("link", { name: new RegExp(TITLE) }), diagnosis);
+      await user.click(screen.getByRole("radio", { name: /Descartadas\s*1/ }));
+      assert.isNotNull(await screen.findByRole("link", { name: /Prueba descartada/ }), diagnosis);
+      assert.isNull(screen.queryByRole("link", { name: /La de ayer/ }), diagnosis);
+      await user.click(screen.getByRole("radio", { name: /Todas\s*3/ }));
+      assert.isNotNull(await screen.findByRole("link", { name: new RegExp(TITLE) }), diagnosis);
+      assert.isNotNull(screen.getByRole("link", { name: /La de ayer/ }), diagnosis);
+    });
+
+    it("keeps the archive available even without pending stories", async () => {
+      const user = newUser();
+      store.delete(IDEA_ID);
+      store.delete(READY_ID);
+      mountAt("/lite/historias");
+      await screen.findByText("No tenés historias por publicar");
+
+      await user.click(screen.getByRole("radio", { name: /Publicadas/ }));
+      expect(
+        await screen.findByRole("link", { name: /La de ayer/ }),
+        "ERROR: el archivo desapareció al publicar la última historia. POR QUÉ: ya no se puede anotar cómo fue. CÓMO: ocultá los filtros de stories-panel.tsx solo si la lista completa está vacía.",
+      ).toBeTruthy();
     });
 
     it("opens a story from its row", async () => {

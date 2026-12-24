@@ -1,18 +1,25 @@
 /**
- * Historias: the stories left to publish (ideas and ready ones, the newest first), to open one and publish it from the
- * phone. While the list is on screen it asks again every 15 s, so a story Claude just saved shows up by itself. A list
+ * Historias: pending stories first, with the archive one tap away. The URL keeps the chosen list on return from a
+ * story. While the list is on screen it asks again every 15 s, so a story Claude just saved shows up by itself. A list
  * that is still loading says so, one that did not load is an error with a retry, and only an empty answer says there is
  * nothing to publish.
  */
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { ChevronRight, Smartphone } from "lucide-react";
 import { EmptyState } from "../../../ui/empty-state.tsx";
 import { StatusBadge } from "../../../ui/status.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { storiesListQuery, type Story } from "../../api/queries/stories.ts";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
-import { STORY_STATUS_TONES, storiesWithFilter, storyKindLabel, storyStatusLabel } from "../stories/stories-model.ts";
+import {
+  STORY_STATUS_TONES,
+  storiesWithFilter,
+  storyKindLabel,
+  storyStatusLabel,
+  type StoryFilter,
+} from "../stories/stories-model.ts";
+import { StoryFilters } from "../stories/story-filters.tsx";
 import { STORIES_REFRESH_MS } from "./lite-constants.ts";
 import { LoadingMascot } from "./loading-mascot.tsx";
 
@@ -47,6 +54,14 @@ function StoryRow({ story }: { story: Story }) {
  */
 export function StoriesPanel() {
   const api = useApi();
+  const navigate = useNavigate();
+  const filter = useSearch({ strict: false, select: (search) => search.filter ?? "pending" });
+  const changeFilter = (next: StoryFilter) =>
+    void navigate({
+      to: "/lite/historias",
+      search: next === "pending" ? {} : { filter: next },
+      replace: true,
+    });
   const stories = useQuery({ ...storiesListQuery(api), refetchInterval: STORIES_REFRESH_MS });
   if (stories.isPending) return <LoadingMascot text="Cargando tus historias…" />;
   // a refresh that fails keeps the list that was on screen, with the error above it: only without a list is it the error
@@ -60,24 +75,37 @@ export function StoriesPanel() {
     </div>
   ) : null;
   if (!stories.data) return failure;
-  const toPublish = storiesWithFilter(stories.data, "pending");
-  if (!toPublish.length)
-    return (
-      <>
-        {failure}
-        <EmptyState title="No tenés historias por publicar" icon={<Smartphone aria-hidden="true" />}>
-          Las arma Claude en la compu, o vos en Historias: aparecen acá solas, para publicarlas desde el celu.
-        </EmptyState>
-      </>
-    );
+  const shown = storiesWithFilter(stories.data, filter);
   return (
     <>
       {failure}
-      <div className="overflow-hidden border-y">
-        {toPublish.map((story) => (
-          <StoryRow key={story.id} story={story} />
-        ))}
-      </div>
+      {stories.data.length ? (
+        <div className="px-4 pb-3">
+          <StoryFilters stories={stories.data} filter={filter} onFilterChange={changeFilter} />
+        </div>
+      ) : null}
+      {shown.length ? (
+        <div className="overflow-hidden border-y">
+          {shown.map((story) => (
+            <StoryRow key={story.id} story={story} />
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          title={
+            filter === "published"
+              ? "Todavía no publicaste historias"
+              : filter === "discarded"
+                ? "No tenés historias descartadas"
+                : "No tenés historias por publicar"
+          }
+          icon={<Smartphone aria-hidden="true" />}
+        >
+          {stories.data.length
+            ? null
+            : "Las historias que armes en la compu o con Claude aparecen acá para publicarlas desde el celu."}
+        </EmptyState>
+      )}
     </>
   );
 }

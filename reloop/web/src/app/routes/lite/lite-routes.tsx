@@ -1,11 +1,12 @@
 /**
- * Reloop Lite, the phone's version: `/lite` (Revisar), `/lite/guiones`, `/lite/historias` (the stories left to
- * publish), `/lite/v/<id>` (a reel), `/lite/g/<id>` (a script) and `/lite/h/<id>` (a story). They share a frame without its own path (`LiteShell`: session, the phone's `<head>`, notices and sheets).
+ * Reloop Lite, the phone's version: `/lite` (Revisar), `/lite/guiones`, `/lite/historias` (stories by status),
+ * `/lite/v/<id>` (a reel), `/lite/g/<id>` (a script) and `/lite/h/<id>` (a story). They share a frame without its own path (`LiteShell`: session, the phone's `<head>`, notices and sheets).
  * The phone's door (tools/phone.py) sends the phone to `/lite`.
  */
 import { Outlet, createRoute } from "@tanstack/react-router";
 import { rootRoute } from "../root.tsx";
 import { ProductionPage } from "../production/production-page.tsx";
+import { STORY_FILTERS, type StoryFilter } from "../stories/stories-model.ts";
 import { HomePage } from "./home-page.tsx";
 import { LiteShell } from "./lite-shell.tsx";
 import { ReelPage } from "./reel-page.tsx";
@@ -43,6 +44,10 @@ export const liteScriptsRoute = createRoute({
 export const liteStoriesRoute = createRoute({
   getParentRoute: () => liteLayoutRoute,
   path: "/lite/historias",
+  validateSearch: (search: Record<string, unknown>): { filter?: StoryFilter } => {
+    const filter = STORY_FILTERS.find((option) => option.value === search.filter);
+    return filter ? { filter: filter.value } : {};
+  },
   component: function LiteStories() {
     return <HomePage tab="stories" />;
   },
