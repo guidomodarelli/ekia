@@ -43,7 +43,7 @@ import {
   itemKey,
   itemsOfVideo,
   jobGroupOf,
-  jobKey,
+  jobActive,
   kitJob,
   matchReloopVideos,
   needsManualWork,
@@ -141,20 +141,17 @@ export function useScaleController(deps: ScaleControllerDeps) {
   const styles = useQuery(stylesQuery(api));
   const helper = useQuery({ ...helperQuery(api), enabled: hasBuilder });
   const helperAlive = helper.isSuccess ? helper.data : !helper.isError;
-  const videoList: ReloopVideoRow[] = videos.isSuccess ? videos.data : [];
-  const folderList: Folder[] = folders.isSuccess ? folders.data : [];
+  const videoList: ReloopVideoRow[] = videos.data ?? [];
+  const folderList: Folder[] = folders.data ?? [];
   const styleList: VideoStyle[] = styles.isSuccess ? styles.data : [];
   const jobs = useQuery({
-    ...jobsQuery(api, projectId ?? "", (list) => {
-      if (!boardData) return list.some((job) => !job.vid && job.estado !== "error");
-      const matched = matchReloopVideos(boardData, videoList, folderList, list);
-      return list.some(
-        (job) => (!job.vid && job.estado !== "error") || (!!job.vid && !matched[jobKey(boardData, job)]),
-      );
-    }),
+    ...jobsQuery(api, projectId ?? "", (list) => list.some(jobActive)),
     enabled: !!projectId && hasBuilder,
   });
-  const rawJobs: RenderJob[] = jobs.isSuccess ? jobs.data : [];
+  const rawJobs: RenderJob[] = jobs.data ?? [];
+  // A missing query is not an empty library. Keep the last good result if a refresh fails.
+  const ready = videos.data && folders.data && (!hasBuilder || jobs.data);
+  const syncError = [videos, folders, ...(hasBuilder ? [jobs] : [])].find((query) => query.isError);
 
   // ---- other boards: the pieces imported into a draft and the importer's list
   const [wantedBoards, setWantedBoards] = useState<string[]>([]);
@@ -178,19 +175,23 @@ export function useScaleController(deps: ScaleControllerDeps) {
   const reloop = boardData ? matchReloopVideos(boardData, videoList, folderList, rawJobs) : {};
   /** «Now» for the queue: when it (or the helper's state) was read last, so a render stays pure. */
   const queueReadAt = Math.max(jobs.dataUpdatedAt, helper.dataUpdatedAt);
-  const data: ScaleData | null = boardData
-    ? {
-        board: boardData,
-        otherBoards,
-        reloop,
-        jobs: rawJobs.map((job) => kitJob(job, helperAlive, queueReadAt)),
-      }
-    : null;
+  const data: ScaleData | null =
+    boardData && ready
+      ? {
+          board: boardData,
+          otherBoards,
+          reloop,
+          jobs: rawJobs.map((job) => kitJob(job, helperAlive, queueReadAt)),
+        }
+      : null;
   const folderName = folderList.find((folder) => folder.id === boardData?.carpeta)?.name ?? "tu carpeta";
   const updatedAt = videos.isSuccess && videos.dataUpdatedAt ? videos.dataUpdatedAt : null;
 
-  // a finished variant not in Reloop's list yet: read the list again (it shows as «Revisar»)
-  const finishedNotListed = boardData ? rawJobs.some((job) => job.vid && !reloop[jobKey(boardData, job)]) : false;
+  // Refresh the library once for new deliveries, even if an older one is still in the trash.
+  const libraryIds = new Set(videoList.map((video) => video.vid));
+  const finishedNotListed = videos.data
+    ? rawJobs.flatMap((job) => (job.vid && !libraryIds.has(job.vid) ? [job.vid] : [])).join(",")
+    : "";
   useEffect(() => {
     if (finishedNotListed) void queryClient.invalidateQueries({ queryKey: LIBRARY_KEYS.videos });
   }, [finishedNotListed, queryClient]);
@@ -746,6 +747,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
     board,
     boardData,
     data,
+    syncError,
     styleList,
     folderList,
     folderName,

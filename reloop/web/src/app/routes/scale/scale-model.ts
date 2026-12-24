@@ -861,13 +861,6 @@ export const videoByCode = (data: ScaleData, code: string): ListedVideo | undefi
 export const renderingCount = (data: ScaleData): number =>
   data.board.armador ? data.jobs.filter((job) => jobActive(job) && sourceById(data.board, job.fuente)).length : 0;
 
-/** Whether the queue should be asked again: something waits, or a finished video is not matched yet. */
-export const queueStillMoving = (
-  board: Board | undefined,
-  jobs: readonly RenderJob[],
-  reloop: Record<string, ReloopVideo>,
-) => jobs.some((job) => jobActive(job) || (!!job.vid && board && !reloop[jobKey(board, job)]));
-
 // ---------------------------------------------------------------- matching Reloop's videos
 
 /** A video's code in its title: `tienda_producto_v1`. */
@@ -943,8 +936,7 @@ export type BoardFilter = string;
 /** The board videos of a sheet the filter shows. */
 export function visibleVideos(data: ScaleData, source: SheetSource, filter: BoardFilter): BoardVideo[] {
   const ofSource = data.board.videos.filter((video) => video.fuente === source.id);
-  if (filter === "renderizando")
-    return ofSource.filter((video) => jobActive(jobOfVideo(data.jobs, video.code)) && !video.vid);
+  if (filter === "renderizando") return ofSource.filter((video) => jobActive(jobOfVideo(data.jobs, video.code)));
   return ofSource.filter((video) => filter === "todo" || video.grupo === filter);
 }
 
@@ -975,7 +967,8 @@ export function renderAllPlan(data: ScaleData, source: SheetSource, filter: Boar
   const plan: RenderAllPlan = { ready: [], done: [], incomplete: [], repeated: [], label: "Renderizar todos" };
   for (const video of visibleVideos(data, source, filter)) {
     const job = jobOfVideo(data.jobs, video.code);
-    if (data.reloop[video.code] || video.vid || (job && job.estado !== "error")) {
+    // The board and old jobs retain the id after deletion. Only a library match or an active job counts.
+    if (data.reloop[video.code] || jobActive(job)) {
       plan.done.push(video);
       continue;
     }

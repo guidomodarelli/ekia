@@ -280,11 +280,22 @@ function StateLink({ vid, tone, children }: { vid: string; tone: StatusTone; chi
 }
 
 /** A small button of the detail («Reintentar», «Descartar», «Copiar para Claude»…). */
-function DetailButton({ onClick, title, children }: { onClick: () => void; title?: string; children: ReactNode }) {
+function DetailButton({
+  onClick,
+  title,
+  children,
+  disabled,
+}: {
+  onClick: () => void;
+  title?: string;
+  children: ReactNode;
+  disabled?: boolean;
+}) {
   const button = (
     <Button
       variant="outline"
       size="sm"
+      disabled={disabled}
       onClick={(event) => {
         event.stopPropagation();
         onClick();
@@ -316,10 +327,23 @@ export function CopyJobButton({ job }: { job: KitJob }) {
 }
 
 /** The actions of a request: copy it for Claude, retry it, discard it. */
-function JobActions({ job }: { job: KitJob }) {
+function JobActions({ job, regenerate }: { job: KitJob; regenerate: boolean }) {
   const scale = useScale();
+  const [pending, setPending] = useState(false);
+  async function change(operation: "retry" | "delete") {
+    if (pending) return;
+    setPending(true);
+    await scale.jobAction(job.id, operation);
+    setPending(false);
+  }
   return (
     <>
+      {regenerate ? (
+        <Button size="sm" disabled={pending || !!scale.sending} onClick={() => void change("retry")}>
+          <SparkIcon />
+          {pending ? "Enviando…" : "Volver a generar"}
+        </Button>
+      ) : null}
       {job.estado === "aclaude" ? (
         <>
           <TurnOnAttentiveButton size="sm" />
@@ -327,17 +351,18 @@ function JobActions({ job }: { job: KitJob }) {
         </>
       ) : null}
       {job.estado === "error" ? (
-        <DetailButton onClick={() => void scale.jobAction(job.id, "retry")}>Reintentar</DetailButton>
+        <DetailButton disabled={pending} onClick={() => void change("retry")}>
+          Reintentar
+        </DetailButton>
       ) : null}
       {job.vid ? (
-        <DetailButton
-          title="Saca la tarjeta de acá; el video sigue en Reloop"
-          onClick={() => void scale.jobAction(job.id, "delete")}
-        >
+        <DetailButton title="Quita el pedido de la lista" disabled={pending} onClick={() => void change("delete")}>
           Sacar de acá
         </DetailButton>
       ) : (
-        <DetailButton onClick={() => void scale.jobAction(job.id, "delete")}>Descartar</DetailButton>
+        <DetailButton disabled={pending} onClick={() => void change("delete")}>
+          Descartar
+        </DetailButton>
       )}
     </>
   );
@@ -359,7 +384,7 @@ export function VideoRow({ video }: { video: ListedVideo }) {
     ? null
     : video.job
       ? (data.jobs.find((candidate) => candidate.id === video.job?.id) ?? null)
-      : video.vid
+      : video.vid && reloop
         ? null
         : jobOfVideo(data.jobs, code);
   const isJobRow = !!video.job;
@@ -401,7 +426,7 @@ export function VideoRow({ video }: { video: ListedVideo }) {
         No salió
       </Tag>
     );
-  } else if (isJobRow && job?.vid) {
+  } else if (isJobRow && job?.vid && reloop) {
     tag = (
       <StateLink vid={job.vid} tone={look.tone}>
         {state === "ok" ? "Aprobado" : state === "redo" ? "Para rehacer" : "Revisar →"}
@@ -432,7 +457,7 @@ export function VideoRow({ video }: { video: ListedVideo }) {
   const groupDot = groupColor(data?.board.grupos ?? [], video.grupo);
   const jobLike = isJobRow || !!job;
   const message = job ? jobMessage(job, scale.attentive) : "";
-  const shownVid = isJobRow ? job?.vid : reloop?.vid;
+  const shownVid = reloop?.vid;
   const canRender =
     open &&
     !isJobRow &&
@@ -504,6 +529,7 @@ export function VideoRow({ video }: { video: ListedVideo }) {
                 Renderizar con Claude
               </Button>
             ) : null}
+            {job ? <JobActions job={job} regenerate={isJobRow && !!job.vid && !reloop} /> : null}
             {source?.versiones ? (
               <>
                 <DetailButton onClick={() => scale.openInBuilder(code)}>Abrir en el armador</DetailButton>
@@ -515,7 +541,6 @@ export function VideoRow({ video }: { video: ListedVideo }) {
                 </DetailButton>
               </>
             ) : null}
-            {job ? <JobActions job={job} /> : null}
             <span className="text-[12.5px] [overflow-wrap:anywhere] text-muted-foreground">
               {reloop
                 ? `${reloop.title ?? ""} · ${reloop.comments ?? 0} comentario${reloop.comments === 1 ? "" : "s"}` +

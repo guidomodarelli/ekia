@@ -481,6 +481,26 @@ class ReloopPromisesTests(unittest.TestCase):
         status, body = self.server.request("POST", f"/api/scale/{board_id}/render/{job['id']}/delete")
         self.assertEqual((status, body), (200, {"trabajo": None}))
 
+        # A board row keeps its recipe and code even when its delivered video is in the trash.
+        diagnosis = ("ERROR: la versión borrada no se puede generar otra vez. POR QUÉ: la cola todavía conoce su id. "
+                     "CÓMO: en server/routes/scale.ts comprobá que el video entregado siga en la biblioteca.")
+        delivery = self.new_video_with_file("Versión de prueba")
+        variant = {"codigo": "version_a", "piezas": ["H1", "CTA1"], "nombre": "Versión A"}
+        sheet["videos"] = [{"code": variant["codigo"], "fuente": "f1", "receta": variant["piezas"], "vid": delivery}]
+        self.assertEqual(self.server.request("PUT", f"/api/scale/{board_id}", sheet)[0], 200, diagnosis)
+        endpoint = f"/api/scale/{board_id}/render"
+        batch = {"fuente": "f1", "lote": [variant]}
+        status, original = self.server.request("POST", endpoint, batch)
+        self.assertEqual((status, original["creados"]), (200, 1), diagnosis)
+        previous = original["trabajos"][0]["id"]
+        self.assertEqual(self.server.request("POST", f"{endpoint}/{previous}/done", {"vid": delivery})[0], 200, diagnosis)
+        self.assertEqual(self.server.request("DELETE", f"/api/videos/{delivery}")[0], 200, diagnosis)
+        self.assertNotIn(delivery, [row["vid"] for row in self.server.request("GET", "/api/videos")[1]], diagnosis)
+        status, replacement = self.server.request("POST", endpoint, batch)
+        self.assertEqual((status, replacement["creados"]), (200, 1), diagnosis)
+        self.assertNotEqual(replacement["trabajos"][0]["id"], previous, diagnosis)
+        self.assertEqual(self.server.request("POST", endpoint, batch)[1]["creados"], 0, diagnosis)
+
         # the errors the page shows as they come
         status, body = self.server.request("POST", f"/api/scale/{board_id}/render", {"fuente": "f1", "piezas": ["H9"]})
         self.assertEqual(status, 400)

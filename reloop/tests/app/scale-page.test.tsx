@@ -7,7 +7,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, assert, describe, expect, it } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import type { Board, RenderJob } from "../../web/src/app/api/queries/scale.ts";
 import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
@@ -471,6 +471,61 @@ describe("scale: the board", () => {
     expect(screen.queryByText(/Pasá el mouse|Cuenta los videos de esa carpeta/)).toBeNull();
   });
 
+  const deliveryDiagnosis =
+    "ERROR: el tablero confunde una entrega anterior con un video disponible. POR QUÉ: después de borrarlo se debe poder generar de nuevo una sola vez. CÓMO: cruzá la biblioteca y los pedidos activos en scale-model.ts y video-row.tsx.";
+
+  it("offers the original recipe again after deleting a board video and shows the new request in progress", async () => {
+    const delivered = { ...JOBS[3]!, codigo: "mate_a", vid: "c000000002", piezas: BOARD.videos[0]!.receta };
+    const server = await startScaleReloop({
+      "GET /api/videos": { status: 200, body: [] },
+      "GET /api/scale/mate/render": { status: 200, body: { trabajos: [delivered] } },
+    });
+    mountAt("/scale?p=mate", server);
+    const row = await screen.findByRole("listitem", { name: "Versión A" });
+    fireEvent.click(within(row).getByRole("button", { name: "Versión A" }));
+    const generate = within(row).queryByRole("button", { name: "Renderizar con Claude" });
+    assert.isNotNull(generate, deliveryDiagnosis);
+    assert.isNull(within(row).queryByRole("link"), deliveryDiagnosis);
+    fireEvent.click(generate);
+    await within(row).findByText("Espera a Claude");
+    assert.deepEqual(
+      sent(server, "POST", "/api/scale/mate/render"),
+      [{ fuente: "f1", lote: [{ codigo: "mate_a", piezas: ["H1", "C1", "CTA1"], nombre: "Versión A" }] }],
+      deliveryDiagnosis,
+    );
+    const tabs = screen.getByRole("group", { name: "Filtrar videos" });
+    fireEvent.click(within(tabs).getByRole("button", { name: /Renderizando/ }));
+    assert.isNotNull(screen.queryByRole("listitem", { name: "Versión A" }), deliveryDiagnosis);
+  });
+
+  it("replaces the broken review link of a custom variant with the action to regenerate it", async () => {
+    const job = JOBS[3]!;
+    const path = `/api/scale/mate/render/${job.id}/retry`;
+    const server = await startScaleReloop({
+      "GET /api/videos": { status: 200, body: [] },
+      ["POST " + path]: { status: 200, body: { trabajo: { ...job, estado: "pendiente", vid: undefined } } },
+    });
+    mountAt("/scale?p=mate", server);
+    const row = await screen.findByRole("listitem", { name: "Variante hecha" });
+    fireEvent.click(within(row).getByRole("button", { name: "Variante hecha" }));
+    assert.isNull(within(row).queryByRole("link", { name: /Revisar/ }), deliveryDiagnosis);
+    const regenerate = within(row).getByRole("button", { name: "Volver a generar" });
+    fireEvent.click(regenerate);
+    fireEvent.click(regenerate);
+    await within(row).findByText("Espera a Claude");
+    assert.lengthOf(sent(server, "POST", path), 1, deliveryDiagnosis);
+  });
+
+  it.each(["/api/videos", "/api/scale/mate/render"])("does not treat an unavailable %s as a deletion", async (path) => {
+    const server = await startScaleReloop({ ["GET " + path]: { status: 500, body: { error: "Sin respuesta" } } });
+    mountAt("/scale?p=mate", server);
+    const again = await screen.findByRole("button", { name: "Probar de nuevo" });
+    assert.isNull(screen.queryByRole("button", { name: /Renderizar los completos/ }), deliveryDiagnosis);
+    server.routes["GET " + path] = { status: 200, body: path === "/api/videos" ? [] : { trabajos: [] } };
+    fireEvent.click(again);
+    assert.isNotNull(await screen.findByRole("listitem", { name: "Versión A" }), deliveryDiagnosis);
+  });
+
   it("asks for a video that was not made from its own row, and keeps the variant being built", async () => {
     const receta = ["C1", "CTA1"]; // a combination nobody asked for yet
     const videosOfBoard = BOARD.videos.map((video) => (video.code === "mate_b" ? { ...video, receta } : video));
@@ -573,8 +628,31 @@ describe("scale: the builder", () => {
     expect(within(builder).getByText(/Mandado a Claude/)).toBeTruthy();
   });
 
+  it("does not offer a duplicate batch while waiting for the queue", async () => {
+    const diagnosis =
+      "ERROR: se puede pedir una combinación ya hecha. POR QUÉ: la cola puede llegar después del tablero. CÓMO: en scale-controller.tsx esperá la biblioteca y la cola antes de decidir qué generar.";
+    let release!: () => void;
+    const server = await startScaleReloop({
+      "GET /api/scale/mate/render": () =>
+        new Promise((resolve) => {
+          release = () => resolve({ status: 200, body: { trabajos: JOBS } });
+        }),
+    });
+    mountAt("/scale?p=mate", server);
+    await waitFor(() => assert.isFunction(release, diagnosis));
+    const batch = { name: /Renderizar los completos/ };
+    const offeredEarly = screen.queryByRole("button", batch);
+    release();
+    await screen.findByRole("listitem", { name: "Variante hecha" });
+    assert.isNull(offeredEarly, diagnosis);
+    assert.isNull(screen.queryByRole("button", batch), diagnosis);
+  });
+
   it("sends «Renderizar los completos» after confirming, with what stays out", async () => {
-    const server = await startScaleReloop();
+    // In this case version B has not already been delivered under the name «Variante hecha».
+    const server = await startScaleReloop({
+      "GET /api/scale/mate/render": { status: 200, body: { trabajos: JOBS.filter((job) => !job.vid) } },
+    });
     mountAt("/scale?p=mate", server);
     fireEvent.click(await screen.findByRole("button", { name: /Renderizar los completos\s*1/ }));
 

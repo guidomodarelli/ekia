@@ -100,7 +100,19 @@ function Body() {
       />
     );
   if (scale.boardData && !scale.boardData.fuentes.length) return <RequestSteps />;
-  if (scale.data) return <BoardView />;
+  if (scale.boardData && (scale.data || scale.syncError))
+    return (
+      <>
+        {scale.syncError ? (
+          <ApiErrorNotice
+            title="No se pudo comprobar qué videos están listos o en cola."
+            error={scale.syncError.error}
+            onRetry={() => void scale.syncError?.refetch()}
+          />
+        ) : null}
+        {scale.data ? <BoardView /> : null}
+      </>
+    );
   if (scale.projectId)
     return (
       <div className="mt-6 grid gap-4" aria-busy="true">

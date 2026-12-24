@@ -107,6 +107,36 @@ it("reserva Bricolage Grotesque 800 y el espaciado compacto para los títulos de
   expect.soft(await typography(dialog.getByRole("heading", { name: "Nuevo proyecto" })), message).toEqual(titleStyle);
 });
 
+it("deja de consultar la cola cuando el único video entregado se borró", async ({ onTestFinished }) => {
+  const queue = "GET /api/scale/mate/render";
+  const delivered = {
+    id: "r000000000a",
+    estado: "revisar",
+    fuente: "f1",
+    codigo: "mate_a",
+    vid: "b000000002",
+    nombre: "Versión A",
+    piezas: ["H1", "C1", "CTA1"],
+    creado: "2026-11-29T10:00:00Z",
+  };
+  const routes = { ...screenRoutes("scale"), [queue]: { status: 200, body: { trabajos: [delivered] } } };
+  const { page, context, asked } = await openScreen(browser, DESKTOP, routes, app.url);
+  onTestFinished(() => context.close());
+  await page.clock.install();
+  await page.goto(app.url + "/scale");
+  await page.getByRole("listitem", { name: "Versión A" }).waitFor();
+  await page.waitForLoadState("networkidle");
+  // The helper's heartbeat keeps running on the same interval and confirms a poll would have reached the server.
+  const heartbeat = page.waitForResponse("**/api/scale-helper");
+  await page.clock.fastForward("00:30");
+  await heartbeat;
+  await page.waitForLoadState("networkidle");
+  expect(
+    asked.filter((request) => request === queue),
+    "ERROR: la cola sigue consultándose con todos los pedidos terminados. POR QUÉ: un video en la papelera nunca vuelve por consultar la cola. CÓMO: en scale-controller.tsx limitá el sondeo a los pedidos activos.",
+  ).toEqual([queue]);
+});
+
 it("deja la ✕ de un panel lateral debajo de la barra de estado del iPhone", async ({ onTestFinished }) => {
   const statusBar = 47;
   const screen = MAIN_SCREENS.find((candidate) => candidate.routePath === "/lite/v/$id")!;

@@ -285,7 +285,7 @@ export function boardQuery(api: ApiClient, id: string) {
  *
  * @param api the app's client.
  * @param id the board.
- * @param active whether a request is waiting or a finished video is not in Reloop's list yet.
+ * @param active whether there is still a request in progress.
  * @returns the query options.
  */
 export function jobsQuery(api: ApiClient, id: string, active: (jobs: RenderJob[]) => boolean) {

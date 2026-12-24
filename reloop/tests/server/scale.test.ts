@@ -1,6 +1,6 @@
 // @vitest-environment node
 /** Contenido a escala: the projects (boards), the render queue «Renderizar con Claude», the helper and the styles. */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, assert, beforeAll, describe, expect, it } from "vitest";
 import { addVideo, startTestServer, type TestServer } from "./server-harness.ts";
 
 let reloop: TestServer;
@@ -187,6 +187,56 @@ describe("a text over its limit", () => {
 });
 
 describe("render queue", () => {
+  const diagnosis =
+    "ERROR: la cola confundió el pedido anterior con un video disponible. POR QUÉ: hay que regenerar el borrado sin duplicar trabajos activos ni videos restaurados. CÓMO: revisá la deduplicación de queueRender en server/routes/scale.ts.";
+
+  it.each(["trash", "purge"])(
+    "replaces a missing delivery after %s and keeps double taps idempotent",
+    async (action) => {
+      const id = "delivery-" + action;
+      const path = `/api/scale/${id}/render`;
+      await reloop.json("PUT", `/api/scale/${id}`, { json: board(id) });
+      const queue = async () => {
+        const [status, answer] = await reloop.json<{ trabajos: Job[]; creados: number }>("POST", path, {
+          json: { fuente: "f1", lote: [{ codigo: "VID-1", piezas: ["G1", "C1"] }] },
+        });
+        assert.equal(status, 200, diagnosis);
+        return answer;
+      };
+      const original = (await queue()).trabajos[0]!;
+      const vid = await addVideo(reloop);
+      await reloop.json("POST", `${path}/${original.id}/done`, { json: { vid } });
+      assert.equal((await queue()).creados, 0, diagnosis);
+      await reloop.json("DELETE", `/api/videos/${vid}`);
+      await reloop.json("POST", "/api/videos/bulk", { json: { vids: [vid], action: "restore" } });
+      assert.equal((await queue()).creados, 0, diagnosis);
+      await reloop.json("DELETE", `/api/videos/${vid}`);
+      if (action === "purge") await reloop.json("POST", "/api/videos/bulk", { json: { vids: [vid], action } });
+
+      const [first, second] = await Promise.all([queue(), queue()]);
+      assert.equal(first.creados + second.creados, 1, diagnosis);
+      assert.notEqual(first.trabajos[0]!.id, original.id, diagnosis);
+      assert.deepEqual(first.trabajos, second.trabajos, diagnosis);
+      assert.equal(first.trabajos[0]!.estado, "pendiente", diagnosis);
+    },
+  );
+
+  it("requeues a custom variant only after deletion and drops the old delivery", async () => {
+    await reloop.json("PUT", "/api/scale/variante", { json: board("variante") });
+    const path = "/api/scale/variante/render";
+    const [, first] = await reloop.json<{ trabajo: Job }>("POST", path, { json: { fuente: "f1", piezas: ["G1"] } });
+    const job = path + "/" + first.trabajo.id;
+    const vid = await addVideo(reloop);
+    await reloop.json("POST", job + "/done", { json: { vid } });
+    assert.equal((await reloop.json("POST", job + "/retry", { json: {} }))[0], 409, diagnosis);
+    await reloop.json("DELETE", `/api/videos/${vid}`);
+    const [status, answer] = await reloop.json<{ trabajo: Job }>("POST", job + "/retry", { json: {} });
+    assert.equal(status, 200, diagnosis);
+    assert.equal(answer.trabajo.estado, "pendiente", diagnosis);
+    assert.notProperty(answer.trabajo, "vid", diagnosis);
+    assert.notProperty(answer.trabajo, "listo", diagnosis);
+  });
+
   it("queues a variant, does not repeat it, and Claude takes it, finishes it and deletes it", async () => {
     await reloop.json("PUT", "/api/scale/tienda-3", { json: board("tienda-3") });
     const [queued, first] = await reloop.json<{ trabajo: Job }>("POST", "/api/scale/tienda-3/render", {

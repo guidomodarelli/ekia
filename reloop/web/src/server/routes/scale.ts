@@ -43,7 +43,7 @@ import {
   type SheetSource,
 } from "../storage/scale-boards.ts";
 import { scaleStyles, type VideoStyle } from "../storage/skills.ts";
-import { isVideoId, newId } from "../storage/video-meta.ts";
+import { getMeta, isVideoId, newId } from "../storage/video-meta.ts";
 import { notifyWatch, type WatchNotice } from "../storage/watch-state.ts";
 
 const JSON_TYPE = { httpMetadata: { contentType: "application/json" } };
@@ -395,11 +395,11 @@ async function readQueue(env: Bindings, board: string): Promise<{ queue: RenderQ
 async function updateQueue(
   env: Bindings,
   board: string,
-  change: (queue: RenderQueue) => false | void,
+  change: (queue: RenderQueue) => Promise<false | void>,
 ): Promise<RenderQueue | null> {
   for (let attempt = 0; attempt < UPDATE_ATTEMPTS; attempt++) {
     const { queue, etag } = await readQueue(env, board);
-    if (change(queue) === false) return queue;
+    if ((await change(queue)) === false) return queue;
     const condition = etag ? { etagMatches: etag } : { etagDoesNotMatch: "*" };
     if (await env.VIDEOS.put(queueKey(board), JSON.stringify(queue), { ...JSON_TYPE, onlyIf: condition })) return queue;
   }
@@ -429,6 +429,12 @@ interface ValidItem {
   pasos?: ManualStep[];
   aMano?: string[];
   estilo?: string;
+}
+
+/** The file stays in storage while in the trash, so checking its existence alone would block a new delivery. */
+async function inLibrary(env: Bindings, vid: string): Promise<boolean> {
+  const meta = await getMeta(env, vid);
+  return !!meta && !meta.trashedAt;
 }
 
 async function queueRender(c: Context<ReloopEnv>, board: string, sent: Record<string, unknown>) {
@@ -550,19 +556,34 @@ async function queueRender(c: Context<ReloopEnv>, board: string, sent: Record<st
   const duplicates: RenderJob[] = [];
   let queueFull: string | null = null;
   const nowMs = Date.now();
-  const queue = await updateQueue(env, board, (current) => {
+  const queue = await updateQueue(env, board, async (current) => {
     createdJobs.length = 0; // if it crossed with another change, start over from scratch
     duplicates.length = 0;
     queueFull = null;
+    // Check only finished deliveries matching this batch, once per video and against the queue version we will save.
+    const deliveries = new Set<string>();
+    for (const job of current.trabajos) {
+      if (
+        job.fuente === sheet.id &&
+        job.codigo &&
+        job.vid &&
+        job.estado === "revisar" &&
+        validItems.some((item) => item.codigo === job.codigo && item.estilo === job.estilo)
+      )
+        deliveries.add(job.vid);
+    }
+    const available = new Set(
+      await Promise.all([...deliveries].map(async (vid) => ((await inLibrary(env, vid)) ? vid : null))),
+    );
     validItems.forEach((item, index) => {
       if (queueFull) return;
       // same board video already requested (queued or done), or the same request just made (double tap): it is not repeated
       const duplicate = current.trabajos.find(
         (job) =>
           job.fuente === sheet.id &&
-          String(job.estilo ?? "~") === String(item.estilo ?? "~") &&
+          job.estilo === item.estilo &&
           (item.codigo
-            ? job.codigo === item.codigo && job.estado !== "error"
+            ? job.codigo === item.codigo && (isActive(job) || (job.vid && available.has(job.vid)))
             : isActive(job) &&
               job.piezas.join(",") === item.piezas.join(",") &&
               JSON.stringify(job.pasos || null) === JSON.stringify(item.pasos || null)),
@@ -648,7 +669,8 @@ async function moveJob(
     fail(404, "Ese video no está en Reloop");
   let job: RenderJob | null = null;
   let problem: [404 | 409 | 400, string] | null = null;
-  const queue = await updateQueue(env, board, (current) => {
+  let replacingDelivery = false;
+  const queue = await updateQueue(env, board, async (current) => {
     const index = current.trabajos.findIndex((each) => each.id === jobId);
     job = current.trabajos[index] || null;
     if (!job) {
@@ -701,7 +723,17 @@ async function moveJob(
     } else if (operation === "error") {
       Object.assign(job, { estado: "error", error: squeeze(sent.error, 300) || "No se pudo renderizar" });
     } else {
+      replacingDelivery = !!job.vid;
+      if (job.vid && (await inLibrary(env, job.vid))) {
+        problem = [409, "El video ya está en la biblioteca. Actualizá el proyecto para verlo."];
+        return false;
+      }
       Object.assign(job, { estado: job.aMano && job.aMano.length ? "aclaude" : "pendiente" });
+      if (replacingDelivery) {
+        delete job.vid;
+        delete job.listo;
+        delete job.chat;
+      }
       delete job.error;
       delete job.tomado;
       delete job.motor;
@@ -712,7 +744,7 @@ async function moveJob(
   if (!queue) fail(409, CROSSED);
   const moved = job as RenderJob | null;
   // 29-11: the automatic render handed it to Claude
-  if (operation === "to-claude" && moved)
+  if (moved && (operation === "to-claude" || (replacingDelivery && needsClaude(await scaleHelperAlive(env))(moved))))
     await notifyWatch(env, null, { kind: "render", board, n: 1, title: moved.nombre });
   return sendJson(c, { trabajo: operation === "delete" ? null : moved });
 }
