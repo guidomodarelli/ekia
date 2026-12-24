@@ -447,9 +447,9 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual((changed["tablero"]["nombre"], changed["tablero"]["oculto"]), ("Escala renombrada", True))
 
         # Claude uploads the sheet: the page's builder sends a variant and reads the queue
-        vid = self.new_video_with_file("Solo cortes de prueba")   # «listo» checks the video file is in Reloop
+        source_vid = self.new_video_with_file("Grabación de prueba")
         sheet = {"fuentes": [{"id": "f1", "nombre": "Prueba", "perfume": "Prueba", "archivo": "prueba", "dur": 10, "base": "A",
-                              "versiones": {"A": {"vid": vid, "dur": 10}},
+                              "versiones": {"A": {"vid": source_vid, "dur": 10}},
                               "partes": [{"id": "H1", "tipo": "hook", "t": [0, 3], "d": 3, "texto": "Hola", "play": {"A": [0, 3]}},
                                          {"id": "CTA1", "tipo": "cta", "t": [3, 6], "d": 3, "texto": "Comentá", "play": {"A": [3, 6]}}]}],
                  "videos": [], "armador": True}
@@ -477,10 +477,20 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual((body["trabajo"]["estado"], body["trabajo"]["aMano"]), ("aclaude", ["notas"]))
 
         # Claude takes it and leaves the video: the row says «Revisar →»; the page can retry and discard
+        vid = self.new_video_with_file("Solo cortes de prueba")
         status, _ = self.server.request("POST", f"/api/scale/{board_id}/render/{job['id']}/claim", {"motor": "Claude"})
         self.assertEqual(status, 200)
         status, body = self.server.request("POST", f"/api/scale/{board_id}/render/{job['id']}/done", {"vid": vid})
         self.assertEqual((status, body["trabajo"]["estado"], body["trabajo"]["vid"]), (200, "revisar", vid))
+        # Two screens have the same missing video open. The second must not restart the worker's new claim.
+        diagnosis = ("ERROR: otro dispositivo vuelve a poner en cola un pedido en curso. POR QUÉ: ambos vieron la misma "
+                     "entrega borrada. CÓMO: compará el vid de retry con el actual en server/routes/scale.ts.")
+        job_path = f"/api/scale/{board_id}/render/{job['id']}"
+        self.assertEqual(self.server.request("DELETE", f"/api/videos/{vid}")[0], 200, diagnosis)
+        self.assertEqual(self.server.request("POST", f"{job_path}/retry", {"vid": vid})[0], 200, diagnosis)
+        status, claim = self.server.request("POST", f"{job_path}/claim", {"motor": "Claude"})
+        self.assertEqual((status, claim["trabajo"]["estado"]), (200, "renderizando"), diagnosis)
+        self.assertEqual(self.server.request("POST", f"{job_path}/retry", {"vid": vid}), (200, claim), diagnosis)
         status, body = self.server.request("POST", f"/api/scale/{board_id}/render/{job['id']}/delete")
         self.assertEqual((status, body), (200, {"trabajo": None}))
 

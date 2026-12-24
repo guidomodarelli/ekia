@@ -605,13 +605,13 @@ export function useScaleController(deps: ScaleControllerDeps) {
       );
   }
 
-  async function jobAction(jobId: string, operation: "delete" | "retry") {
+  async function jobAction({ id: jobId, vid }: KitJob, operation: "delete" | "retry") {
     if (!projectId) return;
     try {
       const answer = await api.call(
         api.rpc.api.scale[":board"].render[":job"][":operation"].$post({
           param: { board: projectId, job: jobId, operation },
-          json: {},
+          json: operation === "retry" && vid ? { vid } : {},
         }),
       );
       if (operation === "delete") putJobs([], [jobId]);

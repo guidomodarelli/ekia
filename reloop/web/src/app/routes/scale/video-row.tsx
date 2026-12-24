@@ -334,7 +334,7 @@ function JobActions({ job, regenerate }: { job: KitJob; regenerate: boolean }) {
   async function change(operation: "retry" | "delete") {
     if (pending) return;
     setPending(true);
-    await scale.jobAction(job.id, operation);
+    await scale.jobAction(job, operation);
     setPending(false);
   }
   return (

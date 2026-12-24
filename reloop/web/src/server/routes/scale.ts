@@ -661,6 +661,7 @@ type JobOperation = (typeof JOB_OPERATIONS)[number];
 export interface JobOperationSent {
   motor?: string;
   chat?: { link?: string; nombre?: string };
+  /** The delivery on done, or the deleted delivery a retry replaces. Workers retry interrupted jobs without it. */
   vid?: string;
   error?: string;
   motivo?: string;
@@ -683,6 +684,7 @@ async function moveJob(
   let problem: [404 | 409 | 400, string] | null = null;
   let replacingDelivery = false;
   const queue = await updateQueue(env, board, async (current) => {
+    replacingDelivery = false;
     const index = current.trabajos.findIndex((each) => each.id === jobId);
     job = current.trabajos[index] || null;
     if (!job) {
@@ -735,6 +737,8 @@ async function moveJob(
     } else if (operation === "error") {
       Object.assign(job, { estado: "error", error: squeeze(sent.error, 300) || "No se pudo generar el video" });
     } else {
+      // A phone and the computer can request the same replacement. Keep the worker's new claim on the second tap.
+      if (sent.vid !== undefined && sent.vid !== job.vid) return false;
       replacingDelivery = !!job.vid;
       if (job.vid && (await inLibrary(env, job.vid))) {
         problem = [409, "El video ya está en la biblioteca. Actualizá el proyecto para verlo."];

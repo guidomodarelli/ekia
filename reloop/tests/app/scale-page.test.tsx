@@ -514,7 +514,11 @@ describe("scale: the board", () => {
     fireEvent.click(regenerate);
     fireEvent.click(regenerate);
     await within(row).findByText("Espera a Claude");
-    assert.lengthOf(sent(server, "POST", path), 1, deliveryDiagnosis);
+    assert.deepEqual(
+      sent(server, "POST", path),
+      [{ vid: job.vid }],
+      "ERROR: el pedido no identifica el video borrado o se mandó dos veces. POR QUÉ: otra pantalla puede haberlo pedido. CÓMO: enviá su vid al regenerar en scale-controller.tsx.",
+    );
   });
 
   it.each(["/api/videos", "/api/scale/mate/render"])("does not treat an unavailable %s as a deletion", async (path) => {

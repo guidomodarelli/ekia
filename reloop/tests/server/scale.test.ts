@@ -269,11 +269,20 @@ describe("render queue", () => {
     await reloop.json("POST", job + "/done", { json: { vid } });
     assert.equal((await reloop.json("POST", job + "/retry", { json: {} }))[0], 409, diagnosis);
     await reloop.json("DELETE", `/api/videos/${vid}`);
-    const [status, answer] = await reloop.json<{ trabajo: Job }>("POST", job + "/retry", { json: {} });
+    const regenerate = () => reloop.json<{ trabajo: Job }>("POST", job + "/retry", { json: { vid } });
+    const [status, answer] = await regenerate();
     assert.equal(status, 200, diagnosis);
     assert.equal(answer.trabajo.estado, "pendiente", diagnosis);
     assert.notProperty(answer.trabajo, "vid", diagnosis);
     assert.notProperty(answer.trabajo, "listo", diagnosis);
+
+    const [, claimed] = await reloop.json<{ trabajo: Job }>("POST", job + "/claim", { json: { motor: "auto" } });
+    assert.equal(claimed.trabajo.estado, "renderizando", diagnosis);
+    assert.deepEqual(
+      await regenerate(),
+      [200, claimed],
+      "ERROR: el segundo dispositivo reinició una generación en curso. POR QUÉ: los dos pidieron reemplazar la misma entrega. CÓMO: en moveJob de server/routes/scale.ts compará el vid borrado antes de cambiar el pedido.",
+    );
   });
 
   it("queues a variant, does not repeat it, and Claude takes it, finishes it and deletes it", async () => {
