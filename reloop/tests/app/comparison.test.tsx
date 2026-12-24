@@ -107,6 +107,37 @@ describe.each(["/v/", "/lite/v/"])("choosing an edit from %s", (route) => {
   });
 });
 
+it.each([
+  ["La apertura · v2", "La apertura v1b", "La apertura", "v2", "v1b"],
+  ["La apertura · v2", "El final v1", "", "La apertura · v2", "El final v1"],
+  ["La apertura", "La apertura v1", "", "La apertura", "La apertura v1"],
+])(
+  "shows the shared title once without losing either version in %s and %s",
+  async (base, other, shared, left, right) => {
+    await showReview(`/lite/v/${first}?compare=${second}`, {
+      [`GET ${path}`]: {
+        status: 200,
+        body: {
+          ...edits,
+          base: { ...edits.base, title: base },
+          alternative: { ...edits.alternative, title: other },
+        },
+      },
+    });
+    const player = within(await screen.findByRole("region", { name: "Reproductor de comparación" }));
+    const firstChoice = player.getByRole("button", { name: "Ver edición A" });
+    const secondChoice = player.getByRole("button", { name: "Ver edición B" });
+    expect(
+      {
+        shared: shared ? player.queryAllByText(shared).length : 0,
+        choices: [firstChoice.textContent, secondChoice.textContent],
+        titles: [firstChoice.title, secondChoice.title],
+      },
+      "ERROR: la comparación repite el título o pierde una versión. POR QUÉ: dos nombres largos tapan el video en Lite. CÓMO: compartí solo el título idéntico de dos versiones explícitas en comparison-player.tsx.",
+    ).toEqual({ shared: shared ? 1 : 0, choices: [`A${left}`, `B${right}`], titles: [base, other] });
+  },
+);
+
 it.each(["/v/", "/lite/v/"])("opens the previous version right away from %s and can change it", async (route) => {
   const older = "cc33333333";
   const versions = [
