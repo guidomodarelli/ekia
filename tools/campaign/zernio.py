@@ -1,11 +1,43 @@
 """Zernio transport restricted to discovery and validation, without publication."""
 import http.client
 import json
+import re
 from urllib.parse import quote, urlsplit
 from uuid import uuid4
 
+from director.profile_data import identifier, local_path, read_record
+
 NETWORKS = ("instagram", "facebook")
 API_HOST = "api.zernio.com"
+
+
+MAX_POSTS = 8
+EXCERPT_LENGTH = 200
+
+
+def read_profile(folder):
+    settings = read_record(local_path(folder, "profile.json"))
+    identifier(settings.get("profile"), "profile")
+    if (set(settings) != {"profile", "brief", "hashtag", *NETWORKS}
+            or not all(isinstance(value, str) and value.strip() for value in settings.values())
+            or not re.fullmatch(r"\w+", settings["hashtag"])
+            or not all(re.fullmatch(r"[a-zA-Z0-9_-]+", settings[key]) for key in NETWORKS)):
+        raise ValueError("Revisá profile.json. Usá un tema sin #, instrucciones y los dos identificadores de cuenta.")
+    return settings
+
+
+def references(data):
+    sources = {}
+    for post in [*(data.get("topMedia") or []), *(data.get("recentMedia") or [])]:
+        link = post.get("permalink") or ""
+        caption = (post.get("caption") or "").strip()
+        if caption and re.fullmatch(r"https://(?:www\.)?instagram\.com/(?:reel|p)/[\w-]+/?", link):
+            sources.setdefault(link, caption[:EXCERPT_LENGTH])
+        if len(sources) == MAX_POSTS:
+            break
+    if not sources:
+        raise ValueError("Instagram no devolvió referencias con texto. Probá otro tema.")
+    return sources
 
 
 def destinations(settings, accounts):
@@ -70,10 +102,16 @@ class Zernio:
         except (ValueError, AttributeError, TypeError):
             raise ValueError(f"Zernio · respuesta inesperada al {operation}. Revisá la versión de API.") from None
 
-    def discover(self, settings):
-        targets = destinations(settings, self._api("accounts?limit=100", "consultar cuentas"))
-        path = f"accounts/{settings['instagram']}/hashtags/{quote(settings['hashtag'], safe='')}"
-        return targets, self._api(path, "buscar referencias")
+    def targets(self, settings):
+        """Check a pair for validation without consuming a hashtag query."""
+        return destinations(settings, self._api("accounts?limit=100", "consultar cuentas"))
+
+    def search(self, account, hashtag):
+        """An Instagram source does not require a Facebook destination."""
+        if not re.fullmatch(r"[a-zA-Z0-9_-]+", account) or not re.fullmatch(r"\w+", hashtag):
+            raise ValueError("Revisá la cuenta de Instagram y el tema sin #.")
+        path = f"accounts/{account}/hashtags/{quote(hashtag, safe='')}"
+        return references(self._api(path, "buscar referencias"))
 
     def validate(self, targets, movie, caption):
         size = movie.stat().st_size

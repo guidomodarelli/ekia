@@ -2,47 +2,17 @@
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 import sys
 
 import preproduction
 from director.drafts import save_json
-from director.profile_data import identifier, local_path, read_record
+from director.profile_data import identifier, local_path
 from director.project import reserve
 from director.runtime import local_model
 from director.schema import choice_schema, object_schema
 from reloop import work_folder
 from reel_upload import verify_reel
-from .zernio import NETWORKS, Zernio, check_validation, destinations
-
-MAX_POSTS = 8
-EXCERPT_LENGTH = 200
-
-
-def read_profile(folder):
-    settings = read_record(local_path(folder, "profile.json"))
-    identifier(settings.get("profile"), "profile")
-    if (set(settings) != {"profile", "brief", "hashtag", *NETWORKS}
-            or not all(isinstance(value, str) and value.strip() for value in settings.values())
-            or not re.fullmatch(r"\w+", settings["hashtag"])
-            or not all(re.fullmatch(r"[a-zA-Z0-9_-]+", settings[key]) for key in NETWORKS)):
-        raise ValueError("Revisá profile.json. Usá un tema sin #, instrucciones y los dos identificadores de cuenta.")
-    return settings
-
-
-def references(data):
-    sources = {}
-    for post in [*(data.get("topMedia") or []), *(data.get("recentMedia") or [])]:
-        link = post.get("permalink") or ""
-        caption = (post.get("caption") or "").strip()
-        if caption and re.fullmatch(r"https://(?:www\.)?instagram\.com/(?:reel|p)/[\w-]+/?", link):
-            sources.setdefault(link, caption[:EXCERPT_LENGTH])
-        if len(sources) == MAX_POSTS:
-            break
-    if not sources:
-        raise ValueError("Instagram no devolvió referencias con texto. Probá otro tema.")
-    return sources
 
 
 def script(hook, line, caption):
@@ -78,19 +48,21 @@ def compose(brief, sources, writer):
         answer = writer
         source = answer.get("source")
     else:
+        if not sources:
+            raise ValueError("El redactor necesita al menos una referencia.")
         links = {str(index): link for index, link in enumerate(sources, start=1)}
         answer = writer(brief, {key: sources[link] for key, link in links.items()})
         source = links.get(answer.get("source"))
-    if source not in sources:
-        raise ValueError("Elegí una referencia entre las ideas de Instagram disponibles.")
+    if (sources or source is not None) and source not in sources:
+        raise ValueError("Elegí una referencia entre las ideas disponibles.")
     copy = script(answer.get("hook"), answer.get("line"), answer.get("caption"))
-    return dict(copy, source=source)
+    return dict(copy, source=source) if source is not None else copy
 
 
-def produce(folder, api_key, *, writer, validate_online=False):
-    """Render and verify locally. Only explicit validation transfers the finished video."""
+def produce(folder, *, writer, sources=None, brief="", profile="default"):
+    """Verify a local Reel. Providers supply optional excerpts and consume the returned path separately."""
     folder = Path(folder).resolve()
-    settings = read_profile(folder)
+    identifier(profile, "profile")
     workspace = Path(work_folder())
     if not workspace.is_absolute():
         raise ValueError("Registrá la carpeta de Slate en EKIA.")
@@ -99,20 +71,15 @@ def produce(folder, api_key, *, writer, validate_online=False):
     background = local_path(folder, "background.mp4")
     if not renderer.is_file() or not background.is_file():
         raise ValueError("Revisá la instalación de short_text.py en Slate y background.mp4 en la campaña.")
-    client = Zernio(api_key)
-    targets, posts = client.discover(settings)
-    copy = compose(settings["brief"], references(posts), writer)
+    copy = compose(brief, sources or {}, writer)
     project = reserve(folder, Path("campaign"))
     output = project.output
     save_json(output.parent / "copy.json", copy)
-    (output.parent / "project.txt").write_text(f"Para: {settings['profile']}\n", encoding="utf-8")
+    (output.parent / "project.txt").write_text(f"Para: {profile}\n", encoding="utf-8")
     job = project.work / "campaign.json"
     save_json(job, dict(input=str(background), output=str(output), lines=copy["lines"], text_zone="top"))
     subprocess.run([sys.executable, str(renderer), str(job)], cwd=workspace, check=True,
-                   env={key: value for key, value in os.environ.items() if key.upper() != "ZERNIO_API_KEY"},
+                   env={key: value for key, value in os.environ.items() if not key.upper().endswith(("_API_KEY", "_TOKEN", "_SECRET"))},
                    stdin=subprocess.DEVNULL)
     verify_reel(workspace, output)
-    if validate_online:
-        client.validate(targets, output, copy["caption"])
-        save_json(output.parent / "validation.json", dict(valid=True, platforms=list(NETWORKS)))
     return output

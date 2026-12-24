@@ -1,6 +1,6 @@
 # Herramientas del kit (para Claude)
 
-[Preparar un Reel para Instagram y Facebook con Slate y Zernio](campaign/README.md)
+[Preparar un Reel con Slate y un guion o ideas propias](campaign/README.md)
 
 Todo vive en `~/ekia/`. Usá siempre el Python del kit:
 

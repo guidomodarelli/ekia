@@ -1,62 +1,60 @@
-# Preparar un Reel para dos redes
+# Preparar un Reel sin publicar
 
-**Instagram → idea y guion → Slate → revisión → validación opcional en Zernio**
+**Guion + toma propia → Slate → MP4 y descripción**
 
-Una llamada prepara una versión. Revisá el video y la descripción antes de compartirlos. El flujo termina sin programar ni publicar. Los guiones de Reloop siguen su recorrido habitual.
+Con el Python del kit desde `tools/`, usá una carpeta privada con una toma vertical de 7 a 15 segundos llamada `background.mp4`. Dejá espacio arriba para los títulos. Hace falta tener Slate registrado en EKIA. La generación funciona sin conectar redes sociales.
 
-## Preparación por cliente
+## Con un guion revisado
 
-Creá una carpeta privada fuera de los repositorios. Guardá ahí una toma propia vertical de 7 a 15 segundos con espacio arriba (`background.mp4`) y este `profile.json` con los datos de ese cliente.
-
-```json
-{
-  "profile": "tienda",
-  "hashtag": "bicicletas",
-  "brief": "Antes de salir en bici, revisá la presión indicada en el lateral del neumático.",
-  "instagram": "id-de-la-cuenta-profesional",
-  "facebook": "id-de-la-pagina"
-}
-```
-
-Usá los IDs de Zernio de dos conexiones activas del mismo perfil, dentro de las primeras 100 cuentas. Instagram debe admitir la búsqueda por hashtag. La consulta usa el cupo del proveedor. La clave va en el gestor de secretos del proceso que llama a EKIA. Evitá incluir datos de clientes en el tema de búsqueda.
-
-## Con el asistente que ya está escribiendo el guion
-
-**Recomendado cuando hay una conversación activa.** El asistente puede elegir la referencia y redactar con el contexto del pedido. EKIA conserva las palabras elegidas. El ejemplo usa el Python del kit desde `tools/`, Slate registrado y una clave disponible en el proceso.
-
-Primero consultá las ideas. Mostrá al asistente solo los fragmentos y sus enlaces, sin compartir la clave.
+Pedile al asistente de la conversación dos frases y una descripción. Pasá el texto elegido directamente.
 
 ```python
-import os
-from pathlib import Path
-from campaign import Zernio, read_profile, references
-
-folder = Path.home() / "campañas" / "tienda"
-_, posts = Zernio(os.environ["ZERNIO_API_KEY"]).discover(read_profile(folder))
-print(references(posts))
-```
-
-Con el enlace elegido, guardá un `script.json` privado junto al perfil. Las cuatro claves son `source` (enlace), `hook` (pregunta inicial), `line` (acción) y `caption` (descripción). En la segunda llamada se comprueba que la referencia siga disponible, aunque haya cambiado de posición.
-
-```python
-import json
-import os
 from pathlib import Path
 from campaign import produce
 
 folder = Path.home() / "campañas" / "tienda"
-key = os.environ.pop("ZERNIO_API_KEY")
-script = json.loads((folder / "script.json").read_text(encoding="utf-8"))
-movie = produce(folder, key, writer=script, validate_online=False)
-print(movie)
+script = {"hook": "¿Vas a salir en bici?", "line": "Revisá la presión antes de salir.",
+          "caption": "Buscá el rango recomendado en el lateral del neumático."}
+movie = produce(folder, writer=script, profile="tienda")
 ```
 
-## Ejecución sin chat
+Cada ejecución crea una versión en `3 Edited/campaign/vN/`. El MP4, `copy.json` y los controles de Slate quedan juntos para revisar. Si falla un paso, la carpeta puede estar incompleta.
 
-Para generar un borrador sin depender de una sesión activa, usá `from campaign import local_writer` y pasá `writer=local_writer` a `produce`. El [modelo local](../director/runtime.md) elige y redacta. Tratá los fragmentos públicos como datos externos y revisá el texto antes de compartirlo. Esta función no invoca al asistente del chat ni conecta automáticamente una suscripción.
+## Con ideas y un redactor
 
-## Resultado
+Las ideas pueden venir de notas, de un archivo o de cualquier integración. Pasalas como un diccionario que vincula un identificador o enlace con un texto breve. Tratá los textos externos como datos. Si tu guion ya incluye `source`, el identificador debe existir en `sources`.
 
-En `3 Edited/campaign/vN/` quedan el MP4, la fuente y los textos en `copy.json`, y los controles visuales de Slate. Si falla un paso, la carpeta puede quedar incompleta. Cada intento reserva su propia versión.
+```python
+from campaign import local_writer
 
-Con `validate_online=True`, después de verificar el archivo, EKIA sube el video a Zernio y envía la descripción para validar ambas redes juntas. Solo guarda `validation.json` si las dos pasan sin observaciones. La validación técnica no comprueba el contenido comercial. Si se corta la conexión, comprobá la carga en Zernio antes de repetirla.
+ideas = {"consulta-1": "¿Cómo sé si las ruedas tienen suficiente aire?"}
+movie = produce(folder, sources=ideas, brief="Explicá dónde leer la presión recomendada.",
+                writer=local_writer, profile="tienda")
+```
+
+El [modelo local](../director/runtime.md) prepara un borrador. También podés pasar una función `writer(brief, ideas)` que reciba los fragmentos numerados y devuelva `hook`, `line`, `caption` y `source` (número como texto). Comprobá la exactitud del resultado.
+
+## Opcional · Zernio
+
+El adaptador [zernio.py](zernio.py) ofrece búsqueda por hashtag y validación de formato para dos cuentas del mismo perfil. Para buscar solo hace falta la cuenta profesional. Para validar, indicá también la página. Ambas deben estar activas y dentro de las primeras 100 conexiones. La búsqueda requiere permisos de Instagram y consume cupo.
+
+```python
+import os
+from campaign import zernio
+
+client = zernio.Zernio(os.environ.pop("ZERNIO_API_KEY"))
+settings = {"instagram": "id-instagram", "facebook": "id-facebook", "hashtag": "bicicletas"}
+ideas = client.search(settings["instagram"], settings["hashtag"])
+```
+
+Podés pasar esas ideas a cualquier redactor. Para validar una pieza ya generada, usá la siguiente llamada únicamente si querés subir el video y la descripción a Zernio.
+
+```python
+import json
+
+targets = client.targets(settings)
+copy = json.loads((movie.parent / "copy.json").read_text(encoding="utf-8"))
+client.validate(targets, movie, copy["caption"])
+```
+
+La validación termina sin programar ni publicar. Si se interrumpe, revisá la carga antes de repetir. Con otro servicio, entregá directamente el MP4 y la descripción al conector que elijas.
