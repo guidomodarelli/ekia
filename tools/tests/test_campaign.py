@@ -102,3 +102,12 @@ class CampaignTests(unittest.TestCase):
         for flags in (dict(platformStatus="inactive"), dict(isActive=False), dict(needsReconnection=True)):
             with self.assertRaises(ValueError):
                 campaign.destinations(self.settings, [accounts[0], dict(accounts[1], **flags)])
+
+    def test_reviewed_script_uses_exact_link_even_if_feed_order_changes(self):
+        link = "https://www.instagram.com/p/second/"
+        reviewed = dict(source=link, hook="¿Salís de viaje?", line="Revisá tu póliza.", caption="Consultá.")
+        posts = {"https://www.instagram.com/p/first/": "Idea", link: "Idea"}
+        self.assertEqual(campaign.compose("Tema", posts, reviewed),
+                         dict(source=link, lines=[reviewed["hook"], reviewed["line"]], caption=reviewed["caption"]))
+        with self.assertRaisesRegex(ValueError, "referencia"):
+            campaign.compose("Tema", posts, dict(reviewed, source="1"))

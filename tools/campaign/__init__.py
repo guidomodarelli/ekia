@@ -73,12 +73,18 @@ def write_with_model(model, brief, ideas):
 
 
 def compose(brief, sources, writer):
-    links = {str(index): link for index, link in enumerate(sources, start=1)}
-    answer = writer(brief, {key: sources[link] for key, link in links.items()})
-    if answer.get("source") not in links:
+    """Reviewed scripts identify the exact link. A model may only choose a numbered excerpt."""
+    if isinstance(writer, dict):
+        answer = writer
+        source = answer.get("source")
+    else:
+        links = {str(index): link for index, link in enumerate(sources, start=1)}
+        answer = writer(brief, {key: sources[link] for key, link in links.items()})
+        source = links.get(answer.get("source"))
+    if source not in sources:
         raise ValueError("Elegí una referencia entre las ideas de Instagram disponibles.")
     copy = script(answer.get("hook"), answer.get("line"), answer.get("caption"))
-    return dict(copy, source=links[answer["source"]])
+    return dict(copy, source=source)
 
 
 def produce(folder, api_key, *, writer, validate_online=False):

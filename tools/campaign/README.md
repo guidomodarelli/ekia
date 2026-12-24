@@ -20,21 +20,40 @@ Creá una carpeta privada fuera de los repositorios. Guardá ahí una toma propi
 
 Usá los IDs de Zernio de dos conexiones activas del mismo perfil, dentro de las primeras 100 cuentas. Instagram debe admitir la búsqueda por hashtag. La consulta usa el cupo del proveedor. La clave va en el gestor de secretos del proceso que llama a EKIA. Evitá incluir datos de clientes en el tema de búsqueda.
 
-## Una ejecución
+## Con el asistente que ya está escribiendo el guion
 
-Desde `tools/`, con el Python del kit, Slate registrado y la clave disponible en `ZERNIO_API_KEY` en el proceso que llama.
+**Recomendado cuando hay una conversación activa.** El asistente puede elegir la referencia y redactar con el contexto del pedido. EKIA conserva las palabras elegidas. El ejemplo usa el Python del kit desde `tools/`, Slate registrado y una clave disponible en el proceso.
+
+Primero consultá las ideas. Mostrá al asistente solo los fragmentos y sus enlaces, sin compartir la clave.
 
 ```python
 import os
 from pathlib import Path
-from campaign import local_writer, produce
+from campaign import Zernio, read_profile, references
 
-movie = produce(Path.home() / "campañas" / "tienda", os.environ.pop("ZERNIO_API_KEY"),
-                writer=local_writer, validate_online=False)
+folder = Path.home() / "campañas" / "tienda"
+_, posts = Zernio(os.environ["ZERNIO_API_KEY"]).discover(read_profile(folder))
+print(references(posts))
+```
+
+Con el enlace elegido, guardá un `script.json` privado junto al perfil. Las cuatro claves son `source` (enlace), `hook` (pregunta inicial), `line` (acción) y `caption` (descripción). En la segunda llamada se comprueba que la referencia siga disponible, aunque haya cambiado de posición.
+
+```python
+import json
+import os
+from pathlib import Path
+from campaign import produce
+
+folder = Path.home() / "campañas" / "tienda"
+key = os.environ.pop("ZERNIO_API_KEY")
+script = json.loads((folder / "script.json").read_text(encoding="utf-8"))
+movie = produce(folder, key, writer=script, validate_online=False)
 print(movie)
 ```
 
-`local_writer` usa el [modelo local](../director/runtime.md) para elegir una referencia y redactar. Para conservar tu propio redactor, pasá una función `writer(brief, ideas)`. Recibe fragmentos públicos numerados como texto y devuelve un diccionario con `source` (el número como texto), `hook`, `line` y `caption`. Tratá las referencias como datos externos y revisá que el resultado respete las condiciones reales de la oferta.
+## Ejecución sin chat
+
+Para generar un borrador sin depender de una sesión activa, usá `from campaign import local_writer` y pasá `writer=local_writer` a `produce`. El [modelo local](../director/runtime.md) elige y redacta. Tratá los fragmentos públicos como datos externos y revisá el texto antes de compartirlo. Esta función no invoca al asistente del chat ni conecta automáticamente una suscripción.
 
 ## Resultado
 
