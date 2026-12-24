@@ -25,6 +25,8 @@ Para editar directamente desde el crudo usá `auto_edit.py`. La primera ejecuci�
 
 En la carpeta de trabajo registrada, `reloop.py upload` ejecuta `verification/verify_reel.py` de Slate antes de iniciar Reloop si la versión se identifica con `--skill reel`, tiene `.layout.json` o declara el estilo `kinetic` en `project.txt` o `proyecto.txt`. Si falta el verificador o informa errores, la subida se cancela. Los avisos aparecen por stderr y el JSON de la subida queda por stdout. Las subidas externas no ejecutan scripts de la carpeta del video.
 
+En Guiones, si la carpeta registrada incluye un verificador editorial, usá [la revisión local](director/direction.md#revisión-de-guiones-en-la-carpeta-de-trabajo) tanto con `preproduction.py save` como con `preproduction.py hook`. Con `--check` revisás la versión sin subir nada. El archivo indicado con `--review` queda en tu equipo.
+
 | Para qué | Comando |
 |---|---|
 | [Editar desde uno o varios crudos](director/usage.md) sin pedir decisiones editoriales | `$PY $H/auto_edit.py "2 Raw/toma.mp4"`. Sumá las demás tomas en orden. `--brief "Mostrar cómo reservar"` orienta esta pieza y `--assets "apoyos"` autoriza la carpeta de fotos y clips de este proyecto. |

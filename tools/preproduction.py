@@ -4,9 +4,11 @@
       Mide tu ritmo de habla (palabras por segundo) y lo guarda en Reloop. Sin archivos, usa tus últimos videos
       editados (los .words.json de «3 Edited»). Con un video, lo transcribe en tu compu y mide ese.
       Muestra cuántas palabras entran en los rangos orientativos para guiones de 30 y 60 segundos.
-  python preproduction.py save guion.json [--id <id>] [--open]
+  python preproduction.py save guion.json [--id <id>] [--open] [--check] [--review REVISION.json]
       Revisa el guion, lo guarda en Reloop y estima cuánto duran la apertura y el video completo con cada gancho.
-      Con --id reemplaza ese guion.
+      Con --id reemplaza ese guion. Si la carpeta registrada tiene verificador editorial, primero usá --check.
+      Devuelve el informe local sin guardar. Revisá cada apertura y repetí con --review REVISION.json.
+      Cuando pase, quitá --check. La revisión queda fuera de Reloop. Esto también vale para hook.
   python preproduction.py recording <id> archivo.json
       Completa «para_grabar» y/o «recursos» de un guion que ya está guardado, sin tocar sus líneas: el archivo trae solo
       esas claves (la sintaxis está abajo; «null» vacía una) y sube los archivos de las rutas. Parte de la versión que
@@ -180,6 +182,7 @@ from console_ui import ACCENT, BOLD, Console
 from director.profile_data import identifier, local_path, read_record
 from editorial.audience import normalized, unexplained, validate_audience
 from editorial.narrative import review_script
+from script_review import ScriptReviewError, add_review_options, verify_script
 
 DATA_DIR = os.path.join(ff.KIT_DIR, "preproduction")
 STYLES_DIR = os.path.join(DATA_DIR, "styles")
@@ -383,11 +386,11 @@ def measure_pace(files):
 
 
 def saved_pace():
-    try:
-        r = reloop.request("GET", "/api/preproduction").get("ritmo")
-        return (r["valor"], r.get("fuente") or "ritmo guardado") if r and r.get("valor") else (AVERAGE_PACE, "")
-    except SystemExit:
+    """Estimate only if Reloop confirms there is no measurement. A failed read stops the review."""
+    pace = reloop.request("GET", "/api/preproduction").get("ritmo")
+    if not pace or not pace.get("valor"):
         return AVERAGE_PACE, ""
+    return pace["valor"], pace.get("fuente") or "ritmo guardado"
 
 
 # ---------------------------------------------------------------- scripts
@@ -1085,27 +1088,40 @@ def print_script_times(script, pace, source, summary):
             print(f"  ⚠️  G{number} queda {deviation}. Probalo en voz alta.")
 
 
-def save(path, gid=None, open_browser=False):
+def save(path, gid=None, open_browser=False, *, review_path=None, check_only=False):
     if gid and not ID_PATTERN.fullmatch(gid):
         sys.exit("El id tiene que ser como 20261108-153000")
     g = simple_to_full(read_json(path))
-    if gid:
+    if "review" in g:
+        raise ScriptReviewError("La revisión es privada. Quitá «review» del guion y pasala en un archivo con --review.")
+    if gid and not check_only:
         reloop.ensure_running()
     stored = stored_script(gid)
     # The server keeps the saved shape when this one does not send it, and the shape decides what is valid.
     if stored and "forma" not in g:
         g["forma"] = stored.get("forma") or ""
     errors, warnings, audience = local_script_checks(g)
-    g.pop("profile", None)
-    g.pop("audience", None)
     files, file_errors = local_resource_files(g, os.path.dirname(os.path.abspath(path)))
     errors.extend(file_errors)
     if errors:
         sys.exit("✗ No lo guardé: " + "; ".join(errors) + ".")
-    reloop.ensure_running()
+    if not check_only:
+        reloop.ensure_running()
     warnings.extend(recording_warnings(g, stored))
     pace, source = saved_pace()
-    warnings.extend(story_warnings(g, pace, audience))
+    # A replacement may inherit the original request and description. Review what the server will keep.
+    inherited = {key: stored[key] for key in ("intencion", "pedido", "descripcion")
+                 if stored and key in stored}
+    candidate = {**inherited, **g}
+    if candidate.get("segundos") in (None, ""):
+        candidate["segundos"] = (stored or {}).get("segundos", 0)
+    notices = story_warnings(candidate, pace, audience)
+    report = verify_script(work_folder(), candidate, recording_hooks(candidate), pace, notices, review_path, check_only)
+    if check_only:
+        return report
+    g.pop("profile", None)
+    g.pop("audience", None)
+    warnings.extend(notices)
     # Only trusted, local checks can contribute positions. Never forward caller-provided review data.
     g.pop("reviewTerms", None)
     positions = recording_term_positions(g, audience)
@@ -1260,10 +1276,11 @@ def show(gid):
     return chosen_hook
 
 
-def add_hook(gid, says, card, angle):
+def add_hook(gid, says, card, angle, *, review_path=None, check_only=False):
     if not word_count(says):
         sys.exit("Falta el texto del gancho. Escribí lo que vas a decir en --says.")
-    reloop.ensure_running()
+    if not check_only:
+        reloop.ensure_running()
     script = reloop.request("GET", f"/api/preproduction/scripts/{gid}")
     variants = [variant for variant in script.get("variantes") or [] if variant.get("dice")]
     if len(variants) + 1 >= MAX_HOOK_NUMBER:
@@ -1273,10 +1290,15 @@ def add_hook(gid, says, card, angle):
     if angle_error:
         sys.exit(f"✗ No lo guardé: {angle_error}.")
     pace, source = saved_pace()
+    candidate = {**script, "variantes": variants}
+    notices = story_warnings(candidate, pace, {})
+    report = verify_script(work_folder(), candidate, recording_hooks(candidate), pace, notices, review_path, check_only)
+    if check_only:
+        return report
     saved = post_script_edit(gid, script, {"variantes": variants}, "hook")
     title = re.sub("<[^>]+>", "", saved["titulo"])
     print_script_times(saved, pace, source, f"✔ G{len(variants) + 1} guardado en «{title}»")
-    for warning in story_warnings(saved, pace, {}):
+    for warning in notices:
         print(f"  ⚠️  {warning}")
     print(f"LINK {link(gid)}")
 
@@ -1351,15 +1373,17 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(prog="preproduction.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMANDO")
     s = commands.add_parser("pace", help="mide tu ritmo de habla"); s.add_argument("files", nargs="*")
-    s = commands.add_parser("save", help="revisa y guarda un guion en Reloop")
+    s = commands.add_parser("save", allow_abbrev=False, help="revisa y guarda un guion en Reloop")
     s.add_argument("file"); s.add_argument("--id"); s.add_argument("--open", action="store_true", help="abrirlo en Reloop")
+    add_review_options(s)
     s = commands.add_parser("recording", help="completa «para_grabar» y «recursos» de un guion ya guardado, sin tocar las líneas")
     s.add_argument("id"); s.add_argument("file", help="un JSON con «para_grabar» y/o «recursos» (sintaxis en la ayuda de este archivo)")
     commands.add_parser("list", help="tus guiones, estilos y ritmo")
     commands.add_parser("learnings", help="qué enseñan los reels publicados, con sus números")
     s = commands.add_parser("show", help="un guion completo"); s.add_argument("id")
-    s = commands.add_parser("hook", help="suma un gancho y estima cada versión por separado")
+    s = commands.add_parser("hook", allow_abbrev=False, help="suma un gancho y estima cada versión por separado")
     s.add_argument("id"); s.add_argument("--says", required=True); s.add_argument("--card", default=""); s.add_argument("--angle", default="")
+    add_review_options(s)
     s = commands.add_parser("style", help="mide un video para copiar su estilo"); s.add_argument("video")
     s = commands.add_parser("save-style", help="guarda el estilo que escribió Claude"); s.add_argument("id"); s.add_argument("file")
     s = commands.add_parser("show-style", help="un estilo guardado"); s.add_argument("id")
@@ -1370,8 +1394,17 @@ if __name__ == "__main__":
     a = parser.parse_args()
     if a.command == "pace":
         measure_pace(a.files)
-    elif a.command == "save":
-        save(a.file, a.id, a.open)
+    elif a.command in ("save", "hook"):
+        try:
+            if a.command == "save":
+                report = save(a.file, a.id, a.open, review_path=a.review, check_only=a.check)
+            else:
+                report = add_hook(a.id, a.says, a.card, a.angle, review_path=a.review, check_only=a.check)
+        except ScriptReviewError as error:
+            raise SystemExit(str(error)) from error
+        if a.check:
+            print(json.dumps(report))
+            sys.exit(1 if report["errors"] else 0)
     elif a.command == "recording":
         save_recording(a.id, a.file)
     elif a.command == "list":
@@ -1381,8 +1414,6 @@ if __name__ == "__main__":
         reel_learnings.show_learnings()
     elif a.command == "show":
         show(a.id)
-    elif a.command == "hook":
-        add_hook(a.id, a.says, a.card, a.angle)
     elif a.command == "style":
         measure_style(a.video)
     elif a.command == "save-style":

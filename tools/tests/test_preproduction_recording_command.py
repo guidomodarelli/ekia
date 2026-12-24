@@ -79,6 +79,8 @@ class RecordingEditTests(unittest.TestCase):
 class FakeReloop:
     """A real HTTP server (the tool talks to it as to Reloop) that holds one script and answers like the real one."""
 
+    pace_failure = None
+
     def __init__(self, script, conflict_on_save=False, read_failure=None, pace=None):
         # `read_failure`: what the read of the script does instead of answering it: a status (500) or "cut" (the
         # connection closes with no answer)
@@ -102,6 +104,8 @@ class FakeReloop:
                 if self.path == "/api/me":
                     return self.answer(200, {"name": "Prueba"})
                 if self.path == "/api/preproduction":
+                    if owner.pace_failure:
+                        return self.answer(owner.pace_failure, {"error": "No se pudo consultar el ritmo"})
                     return self.answer(200, {"ritmo": pace, "guiones": []})
                 if self.path == f"/api/preproduction/scripts/{owner.script['id']}":
                     if owner.read_failure == "cut":
@@ -182,6 +186,9 @@ class SaveRecordingTests(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.mkdtemp(prefix="recording-")
         self.addCleanup(shutil.rmtree, self.folder, ignore_errors=True)
+        # These in-process calls must use the same isolated installation as run_command.
+        self.addCleanup(setattr, preproduction.ff, "KIT_DIR", preproduction.ff.KIT_DIR)
+        preproduction.ff.KIT_DIR = self.folder
         self.original_base = preproduction.reloop.BASE
         self.addCleanup(setattr, preproduction.reloop, "BASE", self.original_base)
 

@@ -71,3 +71,52 @@ class RecordingIntegrationTests(unittest.TestCase):
                     "CÓMO: revisá complete en recording-session.ts.")
         self.assertEqual(source["partes"][0]["texto"], script["lineas"][0], original)
         self.assertEqual(source["recording"]["videoIds"], [], original)
+
+    def test_local_review_protects_the_script_seen_by_recording_clients(self):
+        """A rejected hook must leave the server's exact saved revision untouched."""
+        identifier = "20261224-080001"
+        path = f"/api/preproduction/scripts/{identifier}"
+        reason = ("ERROR: no se respetó la revisión de una apertura. POR QUÉ: las dos pantallas leen esa versión. "
+                  "CÓMO: revisá el orden de verificación y escritura en tools/preproduction.py.")
+        with tempfile.TemporaryDirectory(prefix="review-kit-") as kit:
+            workspace = Path(kit, "workspace")
+            verifier = workspace / "verification" / "lint_script.py"
+            verifier.parent.mkdir(parents=True)
+            Path(kit, ".instalado").write_text(f"kit={workspace}\n", encoding="utf-8")
+            verifier.write_text("""
+import json, sys
+packet = json.load(sys.stdin)
+wanted = [item['dice'] for item in packet['openings']]
+reasons = [] if packet['review'].get('openings') == wanted else ['Revisá las aperturas']
+print(json.dumps({'errors': reasons, 'warnings': [], 'fingerprint': 'local'}))
+""", encoding="utf-8")
+            document = {"titulo": "Fotos", "gancho": "¿Cómo?", "lineas": ["Buscá la foto en la papelera."],
+                        "forma": "demo", "intencion": "educar", "pedido": {"tipo": "ninguno"}}
+            Path(kit, "script.json").write_text(json.dumps(document), encoding="utf-8")
+
+            def run(*arguments):
+                return subprocess.run(
+                    [sys.executable, os.path.join(TOOLS_DIR, "preproduction.py"), *arguments, "--review", "review.json"],
+                    cwd=kit, env={**os.environ, "EKIA_HOME": kit, "RELOOP_URL": f"http://127.0.0.1:{self.server.port}"},
+                    text=True, capture_output=True, encoding="utf-8", timeout=30)
+
+            evidence = {"openings": ["¿Cómo?"], "note": "texto reservado"}
+            review = Path(kit, "review.json")
+            review.write_text(json.dumps(evidence), encoding="utf-8")
+            saved = run("save", "script.json", "--id", identifier)
+            self.assertEqual(saved.returncode, 0, reason + saved.stderr)
+            status, before = self.server.request("GET", path)
+            self.assertEqual(status, 200, reason)
+            extra = ("hook", identifier, "--says", "¿Dónde?")
+            refused = run(*extra)
+            self.assertNotEqual(refused.returncode, 0, reason)
+            self.assertIn("Revisá las aperturas", refused.stderr, reason)
+            self.assertEqual(self.server.request("GET", path), (200, before), reason)
+            evidence["openings"].append("¿Dónde?")
+            review.write_text(json.dumps(evidence), encoding="utf-8")
+            accepted = run(*extra)
+            self.assertEqual(accepted.returncode, 0, reason + accepted.stderr)
+            status, after = self.server.request("GET", path)
+            self.assertEqual(status, 200, reason)
+            self.assertEqual(after["variantes"][0]["dice"], "¿Dónde?", reason)
+            self.assertNotIn("texto reservado", json.dumps(after), reason)
