@@ -26,7 +26,10 @@ TASKS = {
     "freeform": ("Decidí qué hace falta según el pedido y el material: un guion, una serie, historias, un carrusel, una edición "
                  "o solo una respuesta. Usá la herramienta del kit que corresponda y vinculá cada pieza que crees."),
     "suggest": "Proponé una idea concreta en el mensaje final.",
-    "script": ("Leé preproduction.py --help: ahí están los campos, las opciones, los límites y cómo se elige cada cosa. "
+    "script": ("Leé preproduction.py --help y, si existe, skill-rules/preproduccion.md de la carpeta de trabajo. "
+               "Antes de ofrecer un gancho contrastá su promesa con la frase o toma que la cumple. "
+               "Distinguí los ejemplos de los casos documentados. Si hay revisión local, antes de guardar o sumar "
+               "un gancho usá --check y --review según esa guía. Resolvé los avisos y conservá la revisión en privado. "
                "Un guion nuevo se guarda con preproduction.py save, con el idea_id o el episodio_id si el pedido dice de cuál sale. Lo que dice "
                "«sin elegir», el gancho y el pedido del final se eligen con la persona: usá el evento question, en dos tandas como máximo "
                "(primero para qué es y el formato, después el gancho y el pedido), con las opciones, la que recomendás y por qué, en menos "

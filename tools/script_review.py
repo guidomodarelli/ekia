@@ -1,0 +1,77 @@
+"""Run private workspace checks on the exact recording candidates, before any upload."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+from console_ui import Console
+from director.profile_data import local_path
+
+VERIFIER = "lint_script.py"
+REVIEW_TIMEOUT_SECONDS = 15
+SETUP_HINT = "Revisá la carpeta de trabajo registrada en el kit y su verificador de guiones."
+
+
+class ScriptReviewError(ValueError):
+    """The local preview or write could not complete its editorial review."""
+
+
+def add_review_options(parser):
+    """Share the review contract across the commands that change a script's words."""
+    parser.add_argument("--review", metavar="ARCHIVO", help="revisión editorial local en JSON, solo para el verificador")
+    parser.add_argument("--check", action="store_true", help="devuelve el informe JSON sin guardar ni subir archivos")
+
+
+def _verifier(work_folder, required):
+    """Never execute a verifier found in the current directory or next to user input."""
+    workspace = Path(work_folder)
+    if work_folder and (not workspace.is_absolute() or not workspace.is_dir()):
+        raise ValueError(SETUP_HINT)
+    if workspace.is_absolute():
+        workspace = workspace.resolve()
+        verifier = local_path(workspace, "verification", VERIFIER)
+        if verifier.is_file():
+            return verifier
+        if (verifier.parent / "script_lint").exists():
+            raise ValueError(f"Falta {VERIFIER}. {SETUP_HINT}")
+    if required or Path("verification/script_lint").is_dir():
+        raise ValueError(f"No hay un {VERIFIER} disponible. {SETUP_HINT}")
+    return None
+
+
+def _report(verifier, packet):
+    """Treat a failed, missing or malformed response as a failed check."""
+    process = subprocess.run([sys.executable, "-I", "-X", "utf8", str(verifier)], cwd=verifier.parent.parent,
+                             input=json.dumps(packet), encoding="utf-8", capture_output=True,
+                             timeout=REVIEW_TIMEOUT_SECONDS)
+    if process.returncode:
+        raise ValueError(f"Falló {VERIFIER} (código {process.returncode}). {SETUP_HINT}")
+    report = json.loads(process.stdout)
+    if (not isinstance(report, dict)
+            or not isinstance(report.get("fingerprint"), str) or not report["fingerprint"].strip()
+            or any(not isinstance(report.get(key), list)
+                   or not all(isinstance(issue, str) and issue.strip() for issue in report[key])
+                   for key in ("errors", "warnings"))):
+        raise ValueError(f"El informe de {VERIFIER} está incompleto. {SETUP_HINT}")
+    return report
+
+
+def verify_script(work_folder, script, openings, pace, notices, review_path, check_only):
+    """Check in memory, never reload the script from disk or append the review to the request body."""
+    try:
+        verifier = _verifier(work_folder, check_only or review_path is not None)
+        if verifier is None:
+            return
+        review = json.loads(Path(review_path).read_text(encoding="utf-8")) if review_path is not None else None
+        report = _report(verifier, {"script": script, "openings": openings, "pace": pace,
+                                    "notices": notices, "review": review})
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        raise ScriptReviewError(f"✗ No lo guardé. Revisá el guion con {VERIFIER}.\n{error}") from error
+    if check_only:
+        return report
+    if report["errors"]:
+        message = "\n".join(report["errors"])
+        raise ScriptReviewError(f"✗ Guion sin guardar. Corregí la revisión local y repetí con --check y --review.\n{message}")
+    console = Console()
+    for warning in report["warnings"]:
+        console.status("warn", warning)

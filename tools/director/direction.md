@@ -56,6 +56,16 @@ Cada apertura va completa en `gancho` (G1) o en un elemento de `ganchos_extra` (
 
 `preproduction.py save` y `preproduction.py hook` muestran cuánto dura cada apertura y cuánto dura su versión completa. Al calcular cada total se cuentan una vez el desarrollo y el cierre elegido. Los tiempos y avisos `story.*` usan el ritmo de habla guardado en Reloop. En la revisión local con `check_script` podés pasar `ritmo` en el guion, en palabras por segundo. A falta de una medición se usa el promedio de 2,7.
 
+### Revisión de guiones en la carpeta de trabajo
+
+Si la carpeta registrada en el kit incorpora `verification/lint_script.py`, el kit le pasa las versiones por entrada estándar antes de guardar, incluso con `--id` o al agregar una apertura. Las reglas y el formato de la revisión los define esa carpeta. Leé su guía de preproducción. El verificador solo se ejecuta desde la ubicación registrada, nunca desde una ruta indicada por el guion.
+
+1. Agregá `--check` al comando `save` o `hook`. Solo consulta los datos necesarios y devuelve el informe editorial en JSON. Si faltan pruebas, sale con código 1. Verificá cada apertura, su respuesta y los avisos de la versión.
+2. Guardá la revisión en un JSON privado separado. Repetí el comando con `--check --review archivo.json`. Si cambió el contenido, volvé a leerlo y a contrastarlo con la evidencia antes de actualizar la revisión.
+3. Al pasar, repetí sin `--check`. El kit vuelve a verificar antes de escribir o adjuntar archivos. La revisión nunca se envía al servidor. Las ediciones manuales en la página y los comandos de lectura quedan libres.
+
+El proceso recibe un objeto con `script` (guion normalizado), `openings` (orden de grabación), `pace` (palabras por segundo), `notices` (avisos narrativos) y `review` (objeto local o `null`). Devuelve un objeto con `fingerprint` de la versión y dos listas de textos, `errors` y `warnings`. Un fallo del proceso, una respuesta incompleta o cualquier error impiden guardar. El kit sin verificador instalado mantiene el guardado habitual. Si existe la carpeta `verification/script_lint` y falta el ejecutable, el kit pide restaurarlo.
+
 El campo `segundos` es opcional. Si lo omitís, un guion nuevo queda con duración libre y `save --id` conserva la referencia del guion que reemplazás. Usá `"segundos": 0` para quitarla. Con duración libre se estiman los tiempos sin avisos de desvío.
 
 Para el video completo, `save`, `hook`, `list` y `show` muestran un rango orientativo. El margen por lado es un sexto de la referencia, redondeado al segundo más cercano (medio segundo se redondea hacia arriba), con un máximo de 10 s. Ambos extremos están incluidos.
