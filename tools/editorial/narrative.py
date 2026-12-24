@@ -7,7 +7,8 @@ from .audience import normalized, unexplained, validate_audience
 
 OPENING_SECONDS = 3
 SIGNALS = {
-    "viewer": r"te (?:cuesta|llego|pasa|quedan?|preocupa|falta|cobran|parece|animas|gustaria)|se te|si (?:sos|tenes|trabajas)|"
+    "viewer": r"te (?:cuestan?|llego|llegaron|pasan?|quedan?|preocupan?|faltan?|cobran?|parecen?|animas|gustarian?)|"
+              r"se te|si (?:sos|tenes|trabajas)|"
               r"(?:pagar|comprar|aceptar|perder|gastar|trabajar|invertir|har|podr|querr)ias|queres|quieres|"
               r"tenes|tienes|perdes|perdiste|pagas|seguis|cansad[oa]|no (?:sabes|podes|llegas)|tu (?:negocio|tiempo|plata|trabajo)",
     "benefit": r"ahorra[rs]?|evita[rs]?|ganas|recuperas|podes|te ayuda|sin (?:tener|perder|hacer|pagar|empezar|copiar)|"

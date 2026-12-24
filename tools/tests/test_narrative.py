@@ -48,6 +48,19 @@ def test_grounding_questions_negation_alternatives_and_non_sales():
                                           intencion="entretener", pedido={"tipo": "ninguno"}, cierre="")), diagnostic("Se exigió vender en un relato de entretenimiento.")
 
 
+@pytest.mark.parametrize("opening", [
+    "¿Te llegó un aviso?", "Te llegaron dos avisos del mismo turno.", "Te cuestan estos pasos.",
+    "¿Te pasan estas cosas?", "¿Te preocupan los vencimientos?", "Te faltan clientes.",
+    "¿Te parecen caros los repuestos?", "¿Te gustarían dos opciones?", "¿Te cobra el banco por transferencia?",
+])
+def test_a_recognizable_situation_can_address_the_viewer_in_singular_and_plural(opening):
+    body = ["Mirá este ejemplo.", "Podés comparar las fechas."]
+    text = warnings(script(opening, body, ganchos_extra=["Llegaron dos avisos al sistema."]))
+    findings = [line for line in text.splitlines() if "story.audience" in line or "story.late-audience" in line]
+    assert len(findings) == 1 and "gancho 2" in findings[0] and "gancho 1" not in findings[0], diagnostic(
+        "Una situación dirigida a la persona se confundió con la descripción impersonal de otra apertura.")
+
+
 def test_repeated_call_to_action_and_redundant_line():
     text = warnings(script("¿Se te acumulan los pedidos?", [
         "Tocá el enlace.", "Mirá este pedido.", "Mirá este pedido."]))
