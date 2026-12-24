@@ -14,7 +14,10 @@ En la compu, abrí Reloop y entrá a **Hoy**. En el celu, elegí **Hoy** en Lite
 | Sacame cinco videos | Un pedido en **Crear** para revisar antes de enviarlo |
 | Qué recordás | Lo que Claude aplica en todos los pedidos |
 
-También podés seguir usando **Biblioteca**, **Guiones**, **Ideas**, **Series**, **Historias**, **Estudio** y **Contenido a escala**. Los enlaces anteriores a carpetas y filtros siguen abriendo la biblioteca.
+En **Tus piezas** podés buscar y filtrar todo lo que estás haciendo. En el celu, Lite y la versión completa comparten el menú de secciones. **Revisar en Lite** te devuelve a los cinco atajos de abajo. Los enlaces a carpetas y filtros siguen abriendo la **Biblioteca**.
+
+- En **Historias** planeás la secuencia y marcás lo que publicaste. En el celu también podés consultar las publicadas y las descartadas. Para diseñar las imágenes, entrá a **Estudio** y elegí **Placas para historias**.
+- En **Variantes de video** (antes **Contenido a escala**) armás distintas versiones con tus grabaciones. Elegí el **Gancho** (Hook), el cuerpo y el **Cierre** (CTA). Tocá **Generar con Claude** para obtener el video. Si borraste el video, podés volver a generarlo desde la misma versión.
 
 ## Pedí lo que necesitás
 
@@ -50,10 +53,10 @@ Para comparar dos videos, abrí **Resultados** en uno y elegí el otro. La difer
 
 ## Grabá por partes
 
-En un guion, elegí **Grabar por bloques**. Grabá con la cámara que usás siempre. El lector te muestra las frases y conserva las que dejaste pendientes. En **Tomas** vinculá las grabaciones de la biblioteca. Para las imágenes que ilustran cada frase usá **Apoyos**. Cuando termines, elegí **Preparar edición** y revisá el pedido. El [detalle del lector](../reloop/web/src/app/routes/recording/README.md) explica qué se mide al previsualizar una toma.
+En un guion, elegí **Guía de grabación**. Abrí la cámara que usás siempre para grabar. El lector te muestra las frases y conserva las que dejaste pendientes. En **Tomas** vinculá las grabaciones de la biblioteca. Para las imágenes que ilustran cada frase usá **Apoyos**. Cuando termines, elegí **Preparar edición** y revisá el pedido. El [detalle del lector](../reloop/web/src/app/routes/recording/README.md) explica qué se mide al previsualizar una toma.
 
 ## Combiná dos ediciones
 
-Abrí un video, tocá **Comparar** y elegí otra versión. Repetí el tramo que te interesa, alterná entre A y B y elegí qué conservar de cada una. Escribí el motivo y tocá **Guardar decisión**. Podés volver al tramo desde el historial.
+Abrí un video y tocá **Comparar**. Si hay una versión anterior, Reloop la elige. Si estás viendo la primera, elige la siguiente. Para cambiarla, tocá **Elegir otra edición**. Cuando no hay versiones numeradas, elegí otro video de la biblioteca. Repetí el tramo que te interesa, alterná entre A y B y elegí qué conservar de cada una. Escribí el motivo y tocá **Guardar decisión**. Podés volver al tramo desde el historial.
 
 **Pedir versión integrada** prepara una edición nueva con las decisiones de esa revisión. El kit puede combinar por tramo la imagen completa de un video con el audio completo del otro. Si necesitás separar un subtítulo ya impreso en la imagen o una voz que está mezclada con música, el editor necesita el proyecto editable. Los originales quedan intactos.
