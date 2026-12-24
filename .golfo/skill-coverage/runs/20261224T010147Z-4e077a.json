@@ -1,0 +1,206 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/recorridos-reloop",
+    "commit": "cbbf0e499738999a82e6e8894378d4436c894b07",
+    "fingerprint": "sha256:afef5ec6fa62377a4cf68cbb04e78b56c7ac42c6f167a26be4d6539484aeaf26",
+    "uncommittedFiles": [],
+    "fileCount": 157,
+    "inputCount": 168
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/app/scale-model.test.ts tests/app/scale-page.test.tsx",
+      "durationMs": 12341,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "7df75b360816a9fa3ce1a882c5beaaf72ac7677dac8664d3594aa55281c649e2",
+      "recordedAt": "2026-12-24T01:03:16.006Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-24T01:07:56.068Z",
+      "source": "attested",
+      "summary": "Los nombres en castellano distinguen gancho, cuerpo, oferta y cierre. Los códigos, títulos personalizados y recetas se conservan. El pedido de una variante tiene prioridad y el lote sigue disponible en la lista."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-24T01:07:56.127Z",
+      "source": "attested",
+      "summary": "Después de un error y un reintento armé una variante con gancho y cierre. Comprobé que Generar con Claude se puede tocar a 320, 390 y 1440 px y que el lote queda disponible al vaciar el armador. Orca leyó las piezas y el botón. También probé regenerar una variante sin código.",
+      "tool": "Playwright en Chromium y WebKit, y Orca con salida braille en Chromium"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-24T01:07:56.229Z",
+  "result": "verified",
+  "runId": "20261224T010147Z-4e077a",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
+      "22 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/public/app-routes.json#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/api/queries/library-local-copy.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/api/queries/library.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/api/queries/scale.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/choose-mode-dialog.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/new-project-dialog.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/project-dialogs.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/lib/video-upload.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/scale/builder.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/scale/confirm-contents.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/scale/piece-tooltip.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/scale/request-steps.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/scale/scale-controller.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/scale/scale-model.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/scale/video-row.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/attentive-status.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/length-limits.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/production/catalog.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/scale-labels.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/scale.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/scale-boards.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/skills.ts#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/public/app-routes.json (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/api/queries/library-local-copy.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/api/queries/library.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/api/queries/scale.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/components/choose-mode-dialog.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/components/new-project-dialog.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/components/project-dialogs.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/lib/video-upload.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/scale/builder.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/scale/confirm-contents.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/scale/piece-tooltip.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/scale/request-steps.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/scale/scale-controller.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/scale/scale-model.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/scale/video-row.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/attentive-status.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/length-limits.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/production/catalog.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/scale-labels.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/scale.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/scale-boards.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/skills.ts (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "El pedido individual queda al alcance y mantiene los identificadores que usa la cola.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-24T01:01:47.822Z",
+  "unitId": "scale.requests"
+}

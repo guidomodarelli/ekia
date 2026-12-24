@@ -1,0 +1,130 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/recorridos-reloop",
+    "commit": "cbbf0e499738999a82e6e8894378d4436c894b07",
+    "fingerprint": "sha256:5956ed24a31175f3b37a46bc544888b01874e3b631c0615bb560973f26a1f807",
+    "uncommittedFiles": [],
+    "fileCount": 121,
+    "inputCount": 131
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/app/comparison.test.tsx tests/layout/comparison.test.ts",
+      "durationMs": 16371,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "8b583e260bb3e9a6cbd3c548a39a020a493091a537de0c134024766ef5b32e0b",
+      "recordedAt": "2026-12-24T01:00:28.079Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-24T01:07:54.500Z",
+      "source": "attested",
+      "summary": "Se diferencia la elección manual de la selección de versiones numeradas. Las seis elecciones de imagen se agrupan sin reducir los controles. Se conservan el motivo requerido, las decisiones guardadas y la salida al video."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-24T01:07:54.560Z",
+      "source": "attested",
+      "summary": "Comparé dos MP4 en el servidor de prueba, con títulos breves y largos a 320, 390 y 1440 px. Guardé una decisión y comprobé el enlace a la versión integrada. Orca leyó las dos versiones, la selección, el campo obligatorio Motivo y el retorno del foco al cerrar.",
+      "tool": "Playwright en Chromium y WebKit, y Orca con salida braille en Chromium"
+    }
+  ],
+  "limitations": [],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-24T01:07:54.660Z",
+  "result": "verified",
+  "runId": "20261224T005548Z-8e9d1e",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
+      "previous run was partial and there is no verified coverage: only a full analysis can accredit the unit"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/public/app-routes.json#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/api/queries/library-local-copy.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/api/queries/library.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/compare/comparison-player.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/compare/decision-editor.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/length-limits.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/production/catalog.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/scale-labels.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/scale.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/scale-boards.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/skills.ts#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "whole unit video.compare: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Cuatro clics, con 364 px de desplazamiento a 390 px y sin desplazamiento en escritorio.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-24T00:55:48.307Z",
+  "unitId": "video.compare"
+}

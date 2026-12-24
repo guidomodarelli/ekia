@@ -1,17 +1,21 @@
 {
-  "latest": {
+  "latest": null,
+  "schemaVersion": 1,
+  "skill": "ui-ux-flow-patterns",
+  "unitId": "video.compare",
+  "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "simplificar/guiones-en-lite",
-      "commit": "4fcd08c85bb74768468c54165e11849234599052",
+      "branch": "feature/recorridos-reloop",
+      "commit": "cbbf0e499738999a82e6e8894378d4436c894b07",
       "files": {
         "reloop/web/src/app/routes/compare/compare-button.tsx": "4e5e4fc062b5af48",
         "reloop/web/src/app/routes/compare/compare-content.tsx": "6f132673fa118daf",
-        "reloop/web/src/app/routes/compare/decision-editor.tsx": "710e2e51520b8021",
+        "reloop/web/src/app/routes/compare/decision-editor.tsx": "25c6558eea67ea31",
         "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
         "reloop/web/src/ui/dialog.tsx": "d98b58e74ce158aa",
         "reloop/web/src/app/api/api-context.tsx": "79e69e3aca9040b3",
-        "reloop/web/src/app/api/queries/library.ts": "851c53c1377ebf23",
+        "reloop/web/src/app/api/queries/library.ts": "a2b591f73d2cd19d",
         "reloop/web/src/app/lib/video-versions.ts": "574e76b2bdace5d1",
         "reloop/web/src/app/routes/compare/use-decision.ts": "7a520b0b1445f455",
         "reloop/web/src/comun/comparison.ts": "ed08ac283cc3936f",
@@ -22,13 +26,13 @@
         "reloop/web/src/app/api/api-client.ts": "cc89b284b23aa382",
         "reloop/web/src/app/components/api-error-notice.tsx": "1e2aacccae6de381",
         "reloop/web/src/app/routes/compare/compare-queries.ts": "9880cd93495056a2",
-        "reloop/web/src/app/routes/compare/comparison-player.tsx": "bbec9b1ffa7fc1ee",
+        "reloop/web/src/app/routes/compare/comparison-player.tsx": "a730b0fc04fe28c7",
         "reloop/web/src/app/lib/device.ts": "b44779ab34a019e9",
         "reloop/web/src/ui/reui/button.tsx": "40fb68c8bacbc80b",
         "reloop/web/src/ui/tooltip.tsx": "18f8031f1daae8b7",
         "reloop/web/src/ui/reui/dialog.tsx": "bdfaca997185d511",
         "reloop/web/src/ui/reui/sheet.tsx": "97bd68048ba82605",
-        "reloop/web/src/app/api/queries/library-local-copy.ts": "33869fd2323182cb",
+        "reloop/web/src/app/api/queries/library-local-copy.ts": "55d1f2dc142d5eb9",
         "reloop/web/src/ui/reui/empty.tsx": "b2094bf6c4c1249c",
         "reloop/web/src/ui/reui/checkbox.tsx": "24f997c58af2f46d",
         "reloop/web/src/ui/reui/input.tsx": "676ac5e67d567755",
@@ -60,7 +64,7 @@
         "reloop/web/src/server/routes/production.ts": "407e91cd8008331c",
         "reloop/web/src/server/routes/recording.ts": "83392e53c3089a39",
         "reloop/web/src/server/routes/review.ts": "e602cda8c4a369c5",
-        "reloop/web/src/server/routes/scale.ts": "bfd6d4dc179ed5d4",
+        "reloop/web/src/server/routes/scale.ts": "04b44e8179e7bbc8",
         "reloop/web/src/server/routes/series.ts": "640c80e35ab32c9c",
         "reloop/web/src/server/routes/session.ts": "3c2ba98b0774e670",
         "reloop/web/src/server/routes/stories.ts": "d1cd1974765b9b2e",
@@ -84,7 +88,7 @@
         "reloop/web/src/server/production/workspace.ts": "b37fae6edfae5680",
         "reloop/web/src/server/storage/outcomes.ts": "f57255cf7dd75803",
         "reloop/web/src/server/storage/outcome-captures.ts": "74cd50fdbf3f147e",
-        "reloop/web/public/app-routes.json": "14ec2650564ad2f4",
+        "reloop/web/public/app-routes.json": "9a29cee3a5ebb4ce",
         "reloop/web/src/server/storage/pauses.ts": "323d50c6f7bae7a3",
         "reloop/web/src/server/storage/series.ts": "ee5cc660c55a8154",
         "reloop/web/src/server/storage/preproduction.ts": "9c426ff48263ac50",
@@ -99,10 +103,11 @@
         "reloop/web/src/server/storage/recording-session.ts": "520366aeff1f13d3",
         "reloop/web/src/server/storage/recording-takes.ts": "d112baf9288ea75a",
         "reloop/web/src/server/review-input.ts": "82b64b9f56e78fce",
-        "reloop/web/src/server/storage/skills.ts": "6ad2eefc868948fb",
-        "reloop/web/src/comun/length-limits.ts": "266aa9221ebea787",
+        "reloop/web/src/server/storage/skills.ts": "f95ad7d41243930a",
+        "reloop/web/src/comun/scale-labels.ts": "244ffb1efab406f7",
+        "reloop/web/src/comun/length-limits.ts": "832859cc8f6e3133",
         "reloop/web/src/server/storage/render-queue.ts": "436d2f670f1bc429",
-        "reloop/web/src/server/storage/scale-boards.ts": "bce3a8087c060d1f",
+        "reloop/web/src/server/storage/scale-boards.ts": "af6c3be94d555bd2",
         "reloop/web/src/server/byte-range.ts": "b678876219fec1b4",
         "reloop/web/src/server/storage/stories.ts": "0e6676455a55e024",
         "reloop/web/src/server/storage/story-files.ts": "57bfb0bf5fe6684d",
@@ -119,14 +124,14 @@
         "reloop/web/src/server/storage/shots.ts": "1a95c08cee92637e",
         "reloop/web/src/server/storage/short-text.ts": "f518824457a4361c",
         "reloop/web/src/comun/production/constants/jobs.ts": "0b3a7bff0cd30ebb",
-        "reloop/web/src/comun/production/catalog.ts": "c3c26e7778d83f32",
+        "reloop/web/src/comun/production/catalog.ts": "f46903422be804db",
         "reloop/web/src/server/production/asset-readers.ts": "4ade005a1bd54c4b",
         "reloop/web/src/server/production/resources.ts": "d1d81aa847410e84",
         "reloop/web/src/comun/production/quantities.ts": "69a7d83442bac2f7",
         "reloop/web/src/server/storage/stories-limits.ts": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:c9f8a1c213710b33bf75fa06b8f98c5c3ed4c3cfda451582998d74942a9e45db",
+      "fingerprint": "sha256:5956ed24a31175f3b37a46bc544888b01874e3b631c0615bb560973f26a1f807",
       "inputs": {
         "reloop/web/src/app/routes/compare/compare-button.tsx#*": "4e5e4fc062b5af48",
         "pkg:@tanstack/react-query": "a5c417054f869e77",
@@ -134,12 +139,12 @@
         "pkg:lucide-react": "c9f8c585b62b74c0",
         "pkg:react": "8564c18c9e62c01d",
         "reloop/web/src/app/routes/compare/compare-content.tsx#*": "6f132673fa118daf",
-        "reloop/web/src/app/routes/compare/decision-editor.tsx#*": "710e2e51520b8021",
+        "reloop/web/src/app/routes/compare/decision-editor.tsx#*": "25c6558eea67ea31",
+        "pkg:cn": "e575d68641da9c15",
         "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
         "reloop/web/src/ui/dialog.tsx#*": "d98b58e74ce158aa",
-        "pkg:cn": "e575d68641da9c15",
         "reloop/web/src/app/api/api-context.tsx#*": "79e69e3aca9040b3",
-        "reloop/web/src/app/api/queries/library.ts#*": "851c53c1377ebf23",
+        "reloop/web/src/app/api/queries/library.ts#*": "a2b591f73d2cd19d",
         "reloop/web/src/app/lib/video-versions.ts#*": "574e76b2bdace5d1",
         "reloop/web/src/app/routes/compare/use-decision.ts#*": "7a520b0b1445f455",
         "reloop/web/src/comun/comparison.ts#*": "ed08ac283cc3936f",
@@ -151,7 +156,7 @@
         "pkg:hono": "74d5dd0c7aebb9b3",
         "reloop/web/src/app/components/api-error-notice.tsx#*": "1e2aacccae6de381",
         "reloop/web/src/app/routes/compare/compare-queries.ts#*": "9880cd93495056a2",
-        "reloop/web/src/app/routes/compare/comparison-player.tsx#*": "bbec9b1ffa7fc1ee",
+        "reloop/web/src/app/routes/compare/comparison-player.tsx#*": "a730b0fc04fe28c7",
         "reloop/web/src/app/lib/device.ts#*": "b44779ab34a019e9",
         "reloop/web/src/ui/reui/button.tsx#*": "40fb68c8bacbc80b",
         "pkg:class-variance-authority": "b91b4fa8abf17a6e",
@@ -160,7 +165,7 @@
         "reloop/web/src/ui/reui/dialog.tsx#*": "bdfaca997185d511",
         "pkg:@/ui": "dff2e174325152f4",
         "reloop/web/src/ui/reui/sheet.tsx#*": "97bd68048ba82605",
-        "reloop/web/src/app/api/queries/library-local-copy.ts#*": "33869fd2323182cb",
+        "reloop/web/src/app/api/queries/library-local-copy.ts#*": "55d1f2dc142d5eb9",
         "reloop/web/src/ui/reui/empty.tsx#*": "b2094bf6c4c1249c",
         "reloop/web/src/ui/reui/checkbox.tsx#*": "24f997c58af2f46d",
         "reloop/web/src/ui/reui/input.tsx#*": "676ac5e67d567755",
@@ -193,7 +198,7 @@
         "reloop/web/src/server/routes/production.ts#*": "407e91cd8008331c",
         "reloop/web/src/server/routes/recording.ts#*": "83392e53c3089a39",
         "reloop/web/src/server/routes/review.ts#*": "e602cda8c4a369c5",
-        "reloop/web/src/server/routes/scale.ts#*": "bfd6d4dc179ed5d4",
+        "reloop/web/src/server/routes/scale.ts#*": "04b44e8179e7bbc8",
         "reloop/web/src/server/routes/series.ts#*": "640c80e35ab32c9c",
         "reloop/web/src/server/routes/session.ts#*": "3c2ba98b0774e670",
         "reloop/web/src/server/routes/stories.ts#*": "d1cd1974765b9b2e",
@@ -217,7 +222,7 @@
         "reloop/web/src/server/production/workspace.ts#*": "b37fae6edfae5680",
         "reloop/web/src/server/storage/outcomes.ts#*": "f57255cf7dd75803",
         "reloop/web/src/server/storage/outcome-captures.ts#*": "74cd50fdbf3f147e",
-        "reloop/web/public/app-routes.json#*": "14ec2650564ad2f4",
+        "reloop/web/public/app-routes.json#*": "9a29cee3a5ebb4ce",
         "reloop/web/src/server/storage/pauses.ts#*": "323d50c6f7bae7a3",
         "reloop/web/src/server/storage/series.ts#*": "ee5cc660c55a8154",
         "reloop/web/src/server/storage/preproduction.ts#*": "9c426ff48263ac50",
@@ -232,10 +237,11 @@
         "reloop/web/src/server/storage/recording-session.ts#*": "520366aeff1f13d3",
         "reloop/web/src/server/storage/recording-takes.ts#*": "d112baf9288ea75a",
         "reloop/web/src/server/review-input.ts#*": "82b64b9f56e78fce",
-        "reloop/web/src/server/storage/skills.ts#*": "6ad2eefc868948fb",
-        "reloop/web/src/comun/length-limits.ts#*": "266aa9221ebea787",
+        "reloop/web/src/server/storage/skills.ts#*": "f95ad7d41243930a",
+        "reloop/web/src/comun/scale-labels.ts#*": "244ffb1efab406f7",
+        "reloop/web/src/comun/length-limits.ts#*": "832859cc8f6e3133",
         "reloop/web/src/server/storage/render-queue.ts#*": "436d2f670f1bc429",
-        "reloop/web/src/server/storage/scale-boards.ts#*": "bce3a8087c060d1f",
+        "reloop/web/src/server/storage/scale-boards.ts#*": "af6c3be94d555bd2",
         "reloop/web/src/server/byte-range.ts#*": "b678876219fec1b4",
         "reloop/web/src/server/storage/stories.ts#*": "0e6676455a55e024",
         "reloop/web/src/server/storage/story-files.ts#*": "57bfb0bf5fe6684d",
@@ -252,7 +258,7 @@
         "reloop/web/src/server/storage/shots.ts#*": "1a95c08cee92637e",
         "reloop/web/src/server/storage/short-text.ts#*": "f518824457a4361c",
         "reloop/web/src/comun/production/constants/jobs.ts#*": "0b3a7bff0cd30ebb",
-        "reloop/web/src/comun/production/catalog.ts#*": "c3c26e7778d83f32",
+        "reloop/web/src/comun/production/catalog.ts#*": "f46903422be804db",
         "reloop/web/src/server/production/asset-readers.ts#*": "4ade005a1bd54c4b",
         "reloop/web/src/server/production/resources.ts#*": "d1d81aa847410e84",
         "reloop/web/src/comun/production/quantities.ts#*": "69a7d83442bac2f7",
@@ -263,46 +269,101 @@
     },
     "evidence": [
       {
-        "command": "cd reloop && bunx vitest run --maxWorkers 3 tests/app/comparison.test.tsx",
-        "durationMs": 5964,
+        "command": "cd reloop && bun run test tests/app/comparison.test.tsx tests/layout/comparison.test.ts",
+        "durationMs": 16371,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "33590608f3ecb27dd713fb2e82630777a0c1eccad679d642636c77fa15bb2f36",
-        "recordedAt": "2026-12-23T04:14:53.306Z",
+        "outputSha256": "8b583e260bb3e9a6cbd3c548a39a020a493091a537de0c134024766ef5b32e0b",
+        "recordedAt": "2026-12-24T01:00:28.079Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-23T04:14:53.365Z",
+        "recordedAt": "2026-12-24T01:07:54.500Z",
         "source": "attested",
-        "summary": "Entra con la otra versión elegida; al guardar dice qué se guardó y deja a la vista el próximo paso en pantallas cortas."
+        "summary": "Se diferencia la elección manual de la selección de versiones numeradas. Las seis elecciones de imagen se agrupan sin reducir los controles. Se conservan el motivo requerido, las decisiones guardadas y la salida al video."
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-23T04:14:53.427Z",
+        "recordedAt": "2026-12-24T01:07:54.560Z",
         "source": "attested",
-        "summary": "Recorrido a 1440x900 y 390x844 con datos de prueba, midiendo clics y scroll.",
-        "tool": "Playwright (Chromium headless)"
+        "summary": "Comparé dos MP4 en el servidor de prueba, con títulos breves y largos a 320, 390 y 1440 px. Guardé una decisión y comprobé el enlace a la versión integrada. Orca leyó las dos versiones, la selección, el campo obligatorio Motivo y el retorno del foco al cerrar.",
+        "tool": "Playwright en Chromium y WebKit, y Orca con salida braille en Chromium"
       }
     ],
-    "limitations": [
-      "WebKit sin probar (el de Playwright no arranca en esta máquina) y sin recorrido con lector de pantalla; red caída y errores del servidor vistos solo en tests"
-    ],
+    "limitations": [],
     "mode": "full",
     "pendingChecks": [],
-    "recordedAt": "2026-12-23T04:14:53.530Z",
-    "result": "partial",
-    "runId": "20261223T041447Z-684fa8",
+    "recordedAt": "2026-12-24T01:07:54.660Z",
+    "result": "verified",
+    "runId": "20261224T005548Z-8e9d1e",
     "scope": {
       "decision": "full",
       "reasons": [
-        "no previous coverage: the whole unit is analyzed"
+        "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
+        "previous run was partial and there is no verified coverage: only a full analysis can accredit the unit"
       ],
-      "relevantChangesAtBegin": [],
+      "relevantChangesAtBegin": [
+        {
+          "change": "modified",
+          "key": "reloop/web/public/app-routes.json#*",
+          "reason": "visible or interactive code changed"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/api/queries/library-local-copy.ts#*",
+          "reason": "visible or interactive code changed"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/api/queries/library.ts#*",
+          "reason": "visible or interactive code changed"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/routes/compare/comparison-player.tsx#*",
+          "reason": "visible or interactive code changed"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/routes/compare/decision-editor.tsx#*",
+          "reason": "visible or interactive code changed"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/comun/length-limits.ts#*",
+          "reason": "visible or interactive code changed"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/comun/production/catalog.ts#*",
+          "reason": "visible or interactive code changed"
+        },
+        {
+          "change": "added",
+          "key": "reloop/web/src/comun/scale-labels.ts#*",
+          "reason": "new visible or interactive code"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/server/routes/scale.ts#*",
+          "reason": "visible or interactive code changed"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/server/storage/scale-boards.ts#*",
+          "reason": "visible or interactive code changed"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/server/storage/skills.ts#*",
+          "reason": "visible or interactive code changed"
+        }
+      ],
       "suggestedScope": [
         "whole unit video.compare: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
       ]
@@ -321,11 +382,7 @@
       "name": "ui-ux-flow-patterns",
       "version": "1.7.1"
     },
-    "summary": "Entra con la otra versión elegida; al guardar dice qué se guardó y deja a la vista el próximo paso en pantallas cortas.",
-    "report": "runs/20261223T041447Z-684fa8.json"
-  },
-  "schemaVersion": 1,
-  "skill": "ui-ux-flow-patterns",
-  "unitId": "video.compare",
-  "verified": null
+    "summary": "Cuatro clics, con 364 px de desplazamiento a 390 px y sin desplazamiento en escritorio.",
+    "report": "runs/20261224T005548Z-8e9d1e.json"
+  }
 }

@@ -1,0 +1,205 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/recorridos-reloop",
+    "commit": "cbbf0e499738999a82e6e8894378d4436c894b07",
+    "fingerprint": "sha256:afef5ec6fa62377a4cf68cbb04e78b56c7ac42c6f167a26be4d6539484aeaf26",
+    "uncommittedFiles": [],
+    "fileCount": 157,
+    "inputCount": 168
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/app/scale-model.test.ts tests/app/scale-page.test.tsx",
+      "durationMs": 12252,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "9b71f13637c65dae2db9cac0b72cdbfea0b83b85ebf245fde464a5ef8dbffe6c",
+      "recordedAt": "2026-12-24T01:03:03.587Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-24T01:07:55.847Z",
+      "source": "attested",
+      "summary": "El armador mantiene localmente el borrador. El envío y el reemplazo esperan confirmación de la cola. Revisé validación, doble toque, pedido parcial, entrega borrada, generación en curso, recuperación y respuesta de error."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-24T01:07:55.905Z",
+      "source": "attested",
+      "summary": "Después de un error y un reintento armé una variante con gancho y cierre. Comprobé que Generar con Claude se puede tocar a 320, 390 y 1440 px y que el lote queda disponible al vaciar el armador. Orca leyó las piezas y el botón. También probé regenerar una variante sin código.",
+      "tool": "Playwright en Chromium y WebKit, y Orca con salida braille en Chromium"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-24T01:07:56.011Z",
+  "result": "verified",
+  "runId": "20261224T010147Z-46600f",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
+      "22 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/public/app-routes.json#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/api/queries/library-local-copy.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/api/queries/library.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/api/queries/scale.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/choose-mode-dialog.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/new-project-dialog.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/project-dialogs.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/lib/video-upload.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/scale/builder.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/scale/confirm-contents.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/scale/piece-tooltip.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/scale/request-steps.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/scale/scale-controller.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/scale/scale-model.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/scale/video-row.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/attentive-status.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/length-limits.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/production/catalog.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/scale-labels.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/scale.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/scale-boards.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/skills.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/public/app-routes.json (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/api/queries/library-local-copy.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+      "reloop/web/src/app/api/queries/library.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+      "reloop/web/src/app/api/queries/scale.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+      "reloop/web/src/app/components/choose-mode-dialog.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/components/new-project-dialog.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/components/project-dialogs.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/lib/video-upload.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/scale/builder.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/scale/confirm-contents.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/scale/piece-tooltip.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/scale/request-steps.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/scale/scale-controller.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/scale/scale-model.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/scale/video-row.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/comun/attentive-status.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/comun/length-limits.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/comun/production/catalog.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/comun/scale-labels.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/server/routes/scale.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+      "reloop/web/src/server/storage/scale-boards.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+      "reloop/web/src/server/storage/skills.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "b27c2a155455a418",
+      "references/action-catalog.md": "559f6001b563cbca",
+      "references/concurrency-reconciliation.md": "1bb4d0816b1a483d",
+      "references/framework-primitives.md": "16fc928cc9cc1f3c",
+      "references/interaction-state-machine.md": "11d1dd3f5357da5b",
+      "references/optimistic-decision.md": "62c41b62a67ed97a"
+    },
+    "definitionHash": "sha256:51a0775f30cf38598419e1ce4bc142a3a3f8ab59d5ae24025f189dac2d588f27",
+    "name": "optimistic-action-mutations",
+    "version": "1.3.0"
+  },
+  "summary": "El pedido individual queda al alcance y mantiene los identificadores que usa la cola.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-24T01:01:47.927Z",
+  "unitId": "scale.requests"
+}

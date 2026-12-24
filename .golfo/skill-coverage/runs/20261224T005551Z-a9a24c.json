@@ -1,0 +1,73 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/recorridos-reloop",
+    "commit": "cbbf0e499738999a82e6e8894378d4436c894b07",
+    "fingerprint": "sha256:6a2a03b00d22061d5cb8ae49aea46bfb424c168c67ceff4040b7ae15b7d888e9",
+    "uncommittedFiles": [],
+    "fileCount": 116,
+    "inputCount": 126
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/app/lite-stories.test.tsx tests/app/stories-model.test.ts",
+      "durationMs": 5158,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "30cfafa852c28478f8e3600bb04b0526e4f4b0111378ee196fb135f22ca13edd",
+      "recordedAt": "2026-12-24T00:59:55.028Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-24T01:07:53.606Z",
+      "source": "attested",
+      "summary": "Se distinguen la carga, la lista vacía y el error con reintento. El estado inicial muestra lo pendiente y los filtros dejan ver publicaciones y descartes aunque no haya pendientes."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-24T01:07:53.666Z",
+      "source": "attested",
+      "summary": "Abrí Publicadas, entré en una historia, volví al mismo filtro y pasé a Descartadas a 320, 390 y 1440 px. También probé un error 500, reintento y lista vacía. Orca leyó el estado seleccionado, el contador y el título de la historia publicada.",
+      "tool": "Playwright en Chromium y WebKit, y Orca con salida braille en Chromium"
+    }
+  ],
+  "limitations": [],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-24T01:07:53.768Z",
+  "result": "verified",
+  "runId": "20261224T005551Z-a9a24c",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "whole unit stories.lite: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Se puede consultar el archivo de historias sin perder el filtro ni confundir una falla con una lista vacía.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-24T00:55:51.167Z",
+  "unitId": "stories.lite"
+}
