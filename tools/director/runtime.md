@@ -1,10 +1,22 @@
 # Modelo local del director
 
-La primera edición prepara [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) en la [distribución GGUF de ggml-org](https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/tree/8d43d974efc48399cb58957ad49c8b26bf5a109c), con el modelo de texto Q4_K_M y el proyector visual Q8_0. Usá el Python del kit. No hace falta una cuenta ni una GPU.
+La edición normal usa **Qwen3.5-4B** si hay recursos suficientes. El director se ejecuta en CPU. El redactor local de campañas es opcional y la elección no cambia quién escribe en Reloop.
+
+## Selección por tarea
+
+Con `EKIA_LOCAL_MODEL=auto` (valor predeterminado), EKIA comprueba los hilos disponibles y la RAM libre antes de preparar los archivos. Son márgenes orientativos para el motor, el contexto y la edición.
+
+| Modelo | RAM disponible | Hilos en automático | Uso | Descarga aproximada |
+| --- | ---: | ---: | --- | ---: |
+| [2B](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF) | 4 GiB | 1 | Equipos con menos recursos | 1,95 GB |
+| [4B](https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF) | 8 GiB | 4 | Edición habitual | 3,4 GB |
+| [9B](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF) | 24 GiB | Manual | Comparaciones puntuales | 6,6 GB |
+
+Para elegir manualmente, definí `EKIA_LOCAL_MODEL` como `2b`, `4b` o `9b` en el proceso que ejecuta la edición. Se aplica el mínimo de RAM si se puede medir. Con menos de 4 GiB se detiene antes de descargar. Sin una lectura de RAM, el modo automático usa 4B o 2B según los hilos. El 9B queda como opción manual porque en una prueba corta de tres textos comerciales tardó más sin mejorar la cantidad de borradores listos para usar. La selección automática evita descargarlo incluso si sobra RAM. Los archivos de 2B y 9B se separan por carpeta porque sus proyectores visuales tienen el mismo nombre.
 
 ## Instalación
 
-Dejá unos 4 GB de disco libres para las descargas y el motor. Los pesos ocupan unos 3,4 GB y se comparten entre los proyectos del mismo usuario. La caché está en `~/.cache/ekia-director/` (Windows, `%USERPROFILE%\.cache\ekia-director`). La descarga inicial usa HTTPS. El kit compara cada SHA-256 con [model_files.py](model_files.py) antes de usar el archivo, incluso en sesiones posteriores. Si la huella de un archivo en caché falla, apartalo y repetí la operación.
+La caché está en `~/.cache/ekia-director/` (Windows, `%USERPROFILE%\.cache\ekia-director`). La descarga inicial usa HTTPS. El kit compara cada SHA-256 con [model_files.py](model_files.py) antes de usar el archivo, incluso en sesiones posteriores. Si la huella de un archivo en caché falla, apartalo y repetí la operación.
 
 El [motor de llama.cpp b12977](https://github.com/ggml-org/llama.cpp/releases/tag/b12977) tiene paquetes de CPU para Linux, macOS y Windows en x64 y ARM64. Se elige el correspondiente a la plataforma que informa Python. La prueba con pesos reales se realizó en Linux x64. En los demás destinos se probó la selección del paquete, sin ejecutar los binarios.
 
@@ -12,14 +24,14 @@ Para preparar un equipo que va a trabajar sin conexión, desde `tools/` ejecutá
 
 ```python
 import platform
-from director.model_files import LANGUAGE_MODEL, VISUAL_MODEL, engine_source
+from director.model_files import MODELS, engine_source
 
 engine = engine_source(platform.system(), platform.machine())
-for artifact in (engine, LANGUAGE_MODEL, VISUAL_MODEL):
+for artifact in (engine, *MODELS["4b"]):  # elegí el tamaño que vas a usar
     print(artifact.url, artifact.sha256)
 ```
 
-Descargá los tres archivos desde otro equipo y copialos directamente en la caché del destino con los nombres originales. Conservá comprimido el paquete del motor. Cada edición lo extrae en una carpeta privada y elimina esa copia temporal cuando termina. La carpeta debe permitir ejecutar programas.
+Descargá los tres archivos desde otro equipo y copialos directamente en la caché del destino con los nombres originales (raíz para el motor y 4B, subcarpetas `2b/` y `9b/` para los otros pares). Conservá comprimido el paquete del motor. Cada edición lo extrae en una carpeta privada y elimina esa copia temporal cuando termina. La carpeta debe permitir ejecutar programas.
 
 ## Privacidad y contrato
 
