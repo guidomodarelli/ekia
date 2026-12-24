@@ -1,4 +1,4 @@
-"""`preproduction.py recording <id> archivo.json`: changes only «para_grabar» and «recursos» of a script that already exists.
+"""`preproduction.py recording <id> archivo.json`: changes only the caption, legacy plan and resources of a script that already exists.
 `recording_edit` checks the file (what the server would refuse, said the same way); `save_recording` reads the script's
 version first, uploads the files and sends only those two fields with that version, and says clearly what a 409 means."""
 import contextlib
@@ -24,6 +24,13 @@ class RecordingEditTests(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.mkdtemp(prefix="recording-")
         self.addCleanup(shutil.rmtree, self.folder, ignore_errors=True)
+
+    def test_caption_only(self):
+        caption = {"descripcion": "¿Se te llena el día? ⏱️\n\n#Agenda"}
+        reason = "ERROR: edición de descripción inválida. POR QUÉ: no debe tocar el guion. CÓMO: revisá recording_edit."
+        self.assertEqual(preproduction.recording_edit(self.write_json(caption)), (caption, [], []), reason)
+        for invalid in [42, "a" * (preproduction.MAX_POST_DESCRIPTION_LENGTH + 1)]:
+            self.assertTrue(preproduction.recording_edit(self.write_json({"descripcion": invalid}))[2], reason)
 
     def write_json(self, content):
         path = os.path.join(self.folder, "recording.json")

@@ -448,7 +448,7 @@ describe("library: folders, trash and Claude atento", () => {
 
     const trash = screen.getByRole("button", { name: "Papelera" });
     expect(
-      trash.compareDocumentPosition(screen.getByRole("link", { name: "Variantes de video" })) &
+      trash.compareDocumentPosition(screen.getByRole("link", { name: /^Biblioteca/ })) &
         Node.DOCUMENT_POSITION_PRECEDING,
       "ERROR: «Papelera» queda en el medio del menú. POR QUÉ: solo está en Biblioteca y corre las demás secciones: la persona toca una y entra a otra. CÓMO: en app-sidebar.tsx dejá libraryActions después de las secciones.",
     ).toBeTruthy();

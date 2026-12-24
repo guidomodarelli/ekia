@@ -341,6 +341,11 @@ describe("Guiones", () => {
     mountAt("/preproduction#/all", reloop.baseUrl);
     const list = await screen.findByRole("list", { name: "Tus guiones" });
     expect(
+      screen.getByRole("link", { name: "Series" }).querySelector("svg[aria-hidden=true]"),
+      "ERROR: falta el icono de Series. POR QUÉ: identifica el acceso. CÓMO: revisá preproduction-page.tsx.",
+    ).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Series" }).getAttribute("href")).toBe("/series");
+    expect(
       within(list).queryByRole("button", { name: /Vender · Oferta · 25–35 s · 20 palabras con G1 · 2 ganchos/ }),
       "ERROR: falta identificar el recuento de G1. POR QUÉ: la lista solo trae sus palabras. CÓMO: aclará a qué versión corresponden en script-list.tsx.",
     ).toBeTruthy();

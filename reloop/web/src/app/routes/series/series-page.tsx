@@ -9,6 +9,8 @@
  * A series Claude saves from its chat shows up when the person comes back to the tab. A
  * deleted series goes to the trash for 7 days, with «Deshacer». The saving of each series is `useSeriesEditor`.
  */
+import { Link } from "@tanstack/react-router";
+import { ALL_SCRIPTS_HASH } from "../preproduction/script-view.ts";
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarRange } from "lucide-react";
@@ -93,8 +95,16 @@ export function SeriesPage() {
 
   return (
     <SidebarLayout
-      sidebar={{ active: "series" }}
-      header={<span className="text-xs font-medium text-muted-foreground">Series</span>}
+      sidebar={{ active: "preproduction" }}
+      header={
+        <div className="flex items-center gap-2 text-sm">
+          <Link to="/preproduction" hash={ALL_SCRIPTS_HASH} className="font-medium hover:underline">
+            Guiones
+          </Link>
+          <span aria-hidden="true">/</span>
+          <span className="text-muted-foreground">Series</span>
+        </div>
+      }
     >
       <main className="mx-auto flex min-h-[calc(100svh-61px)] max-w-[760px] flex-col px-4 pt-[30px] pb-16 sm:px-6 sm:pt-11">
         <h1 className="mt-1 display-title text-[40px] leading-none sm:text-5xl">Tus series</h1>

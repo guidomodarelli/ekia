@@ -1,7 +1,7 @@
 /**
  * The stories in Reloop Lite (the phone), mounted for real in jsdom against a server that answers like Reloop's
- * `/api/stories`: where the person PUBLISHES them. The «Historias» tab with the ones left to publish, the stories of a
- * script on its page (`/lite/g/<id>`), and a story (`/lite/h/<id>`) with every screen to see its photo or video, copy its
+ * `/api/stories`: where the person PUBLISHES them. The saved archive link with the ones left to publish
+ * and a story (`/lite/h/<id>`) with every screen to see its photo or video, copy its
  * text and save or share its file (the share sheet with files when the browser has it, a download when it does not),
  * marking it as published and writing how many answered and what worked. Loading, empty and the error with its retry
  * are different things (a list that did not load is never shown as empty), and a save that fails keeps what was written.
@@ -130,13 +130,6 @@ function tabAsksBeforeClosing(): boolean {
   return event.defaultPrevented;
 }
 
-/** The pull of the page on a computer: the mouse goes down on the page, moves down and lets go past the line. */
-function pullDownToRefresh(): void {
-  fireEvent.mouseDown(document.body, { button: 0, clientX: 100, clientY: 100 });
-  fireEvent.mouseMove(window, { buttons: 1, clientX: 100, clientY: 400 });
-  fireEvent.mouseUp(window);
-}
-
 function newUser() {
   const user = userEvent.setup();
   Object.defineProperty(navigator, "clipboard", {
@@ -176,18 +169,6 @@ async function sharedFileText(user: ReturnType<typeof newUser>, sheet: { shared:
   );
   await waitFor(() => expect(sheet.shared).toHaveLength(1));
   return sheet.shared[0]![0]!.text();
-}
-
-/** Selects the stories tab at the end of the row. */
-async function openStories(): Promise<HTMLElement> {
-  const button = await screen.findByRole("tab", { name: /^Historias/ });
-  expect(
-    within(screen.getByRole("tablist", { name: "Partes del guion" }))
-      .getAllByRole("tab")
-      .at(-1),
-  ).toBe(button);
-  fireEvent.mouseDown(button, { button: 0 });
-  return await screen.findByRole("tabpanel", { name: /^Historias/ });
 }
 
 describe("Historias in Reloop Lite", () => {
@@ -255,22 +236,12 @@ describe("Historias in Reloop Lite", () => {
     await reloop.stop();
   });
 
-  describe("the «Historias» tab", () => {
-    it("is the third tab of the bottom bar and marks itself as the current page", async () => {
+  describe("saved story links", () => {
+    it("opens the archive without adding it to the bottom bar", async () => {
       mountAt("/lite/historias");
-
       expect(await screen.findByRole("heading", { level: 1, name: "Historias" })).toBeTruthy();
-      const tab = screen.getByRole("link", { name: "Historias" });
-      expect([tab.getAttribute("href"), tab.getAttribute("aria-current")]).toEqual(["/lite/historias", "page"]);
+      expect(screen.queryByRole("link", { name: "Historias" })).toBeNull();
       expect(screen.getByRole("link", { name: "Revisar" }).getAttribute("aria-current")).toBeNull();
-    });
-
-    it("is reachable from the other tabs of Lite", async () => {
-      mountAt("/lite");
-      expect(
-        (await screen.findByRole("link", { name: "Historias" })).getAttribute("href"),
-        "ERROR: la navegación de Lite no lleva a las historias por publicar. POR QUÉ: es donde se publican, desde el celu. CÓMO: sumá la pestaña en home-page.tsx.",
-      ).toBe("/lite/historias");
     });
 
     it("lists what is left to publish (ideas and ready ones), with status, kind and how many screens, and not the published", async () => {
@@ -384,94 +355,11 @@ describe("Historias in Reloop Lite", () => {
     });
   });
 
-  describe("the stories of a script, on its page", () => {
-    it("lists them with a link to publish each one", async () => {
-      mountAt(`/lite/g/${SCRIPT_ID}`);
-
-      const button = await screen.findByRole("tab", { name: /^Historias\s*1$/ });
-      expect(button).toBeTruthy();
-      expect(screen.queryByText(TITLE)).toBeNull();
-      const section = within(await openStories());
-      const row = await section.findByRole("link", { name: new RegExp(TITLE) });
-      expect(row.getAttribute("href")).toBe(`/lite/h/${IDEA_ID}`);
-      expect(section.queryByText(/Preguntas de la semana/)).toBeNull();
-      expect(
-        reloop.requests.some((request) => request.path === `/api/stories?scriptId=${SCRIPT_ID}`),
-        "ERROR: Lite no pidió solo las historias del guion. CÓMO: usá storiesOfScriptQuery.",
-      ).toBe(true);
-    });
-
-    it("shows nothing when the script has none (a script without stories opens as it always did)", async () => {
-      store.get(IDEA_ID)!.scriptId = "";
-      mountAt(`/lite/g/${SCRIPT_ID}`);
-
-      await screen.findByRole("button", { name: "Leer mientras grabo" });
-      await waitFor(() =>
-        expect(reloop.requests.some((request) => request.path.startsWith("/api/stories"))).toBe(true),
-      );
-      expect(
-        screen.queryByRole("tab", { name: /^Historias/ }),
-        "ERROR: Hay una pestaña sin historias. POR QUÉ: no se ofrece una sección vacía en Lite. CÓMO: revisá la condición de Historias en script-extras.tsx.",
-      ).toBeNull();
-    });
-
-    it("pulling the script to refresh brings its stories too, even when it had none before", async () => {
-      store.get(IDEA_ID)!.scriptId = "";
-      mountAt(`/lite/g/${SCRIPT_ID}`);
-      await screen.findByRole("button", { name: "Leer mientras grabo" });
-      await waitFor(() =>
-        expect(reloop.requests.some((request) => request.path === `/api/stories?scriptId=${SCRIPT_ID}`)).toBe(true),
-      );
-      expect(
-        screen.queryByRole("tab", { name: /^Historias/ }),
-        "ERROR: Se ofrecieron historias antes de actualizar. POR QUÉ: el guion todavía no tiene ninguna. CÓMO: esperá la lista vinculada al guion.",
-      ).toBeNull();
-
-      // Claude (or the computer) links a story to the script while the phone has the page open
-      store.get(IDEA_ID)!.scriptId = SCRIPT_ID;
-      pullDownToRefresh();
-
-      expect(
-        await screen.findByRole("tab", { name: /^Historias/ }),
-        "ERROR: actualizar el guion en Lite no trajo sus historias. POR QUÉ: la persona tira para actualizar y la historia nueva no aparece hasta salir y volver a entrar. CÓMO: en lite/script-page.tsx, el onRefresh también pide storiesKeys.ofScript(id).",
-      ).toBeTruthy();
-    });
-
-    it("keeps the stories of the script, with the error above them, when a refresh fails", async () => {
-      mountAt(`/lite/g/${SCRIPT_ID}`);
-      const section = await openStories();
-      await within(section).findByRole("link", { name: new RegExp(TITLE) });
-
-      listAnswer = () => ({ status: 500, body: { error: "R2 no respondió" } });
-      act(() => void window.dispatchEvent(new Event("visibilitychange")));
-
-      expect(await within(section).findByText("No se pudieron traer las historias del guion.")).toBeTruthy();
-      if (!within(section).queryByRole("link", { name: new RegExp(TITLE) }))
-        throw new Error(
-          "ERROR: fallar la actualización escondió las historias del guion que ya estaban. POR QUÉ: la persona no encuentra qué publicar. CÓMO: en lite/script-stories.tsx mostrá el error junto a la lista si hay stories.data.",
-        );
-    });
-
-    it("when the list does not load says so with a retry, in the stories tab only", async () => {
-      listAnswer = () => ({ status: 500, body: { error: "R2 no respondió" } });
-      mountAt(`/lite/g/${SCRIPT_ID}`);
-
-      await screen.findByRole("tab", { name: /^Historias/ });
-      expect(screen.queryByRole("alert")).toBeNull();
-      const section = within(await openStories());
-      expect((await section.findByRole("alert")).textContent).toContain(
-        "No se pudieron traer las historias del guion.",
-      );
-      listAnswer = () => ({ status: 200, body: { stories: [store.get(IDEA_ID)!] } });
-      fireEvent.click(section.getByRole("button", { name: "Probar de nuevo" }));
-      // the stories tab stays selected while it asks again
-      expect(
-        screen.getByRole("tabpanel", { name: /^Historias/ }),
-        "ERROR: El reintento cerró Historias. POR QUÉ: la persona necesita ver el resultado ahí mismo. CÓMO: mantené seleccionada la pestaña durante el reintento.",
-      ).toBeTruthy();
-      expect(await screen.findByRole("link", { name: new RegExp(TITLE) })).toBeTruthy();
-      expect(screen.queryByRole("alert")).toBeNull();
-    });
+  it("keeps linked stories out of the recording flow", async () => {
+    mountAt(`/lite/g/${SCRIPT_ID}`);
+    await screen.findByRole("button", { name: "Leer mientras grabo" });
+    expect(screen.queryByRole("tab", { name: /^Historias/ })).toBeNull();
+    expect(reloop.requests.some((request) => request.path.startsWith("/api/stories"))).toBe(false);
   });
 
   describe("a story", () => {

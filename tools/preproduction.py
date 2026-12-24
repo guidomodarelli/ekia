@@ -10,7 +10,7 @@
       Devuelve el informe local sin guardar. Revisá cada apertura y repetí con --review REVISION.json.
       Cuando pase, quitá --check. La revisión queda fuera de Reloop. Esto también vale para hook.
   python preproduction.py recording <id> archivo.json
-      Completa «para_grabar» y/o «recursos» de un guion que ya está guardado, sin tocar sus líneas: el archivo trae solo
+      Actualiza «descripcion», «recursos» o el plan anterior «para_grabar» de un guion que ya está guardado, sin tocar sus líneas: el archivo trae solo
       esas claves (la sintaxis está abajo; «null» vacía una) y sube los archivos de las rutas. Parte de la versión que
       leyó: si la persona corrigió el guion mientras tanto, no pisa nada y lo dice (volvé a mirarlo con «show»).
   python preproduction.py list
@@ -50,7 +50,7 @@ guion.json (lo escribe Claude). Desde la v2.5 es el guion simple de la página G
   "ganchos_extra": ["otra forma de arrancar el mismo video (para Trial Reels o el armador)", "…"],   (opcional, hasta 2)
   "cierre": "lo último que se dice: cumple el pedido (ver abajo)",
   "cierres_extra": ["otra opción del mismo pedido para elegir en la página", "…"],   (opcional, hasta 2)
-  "descripcion": "el texto de la publicación, con sus párrafos (opcional, hasta 2200 caracteres)"
+  "descripcion": "una introducción al Reel con párrafos breves, emojis y hashtags si aportan (hasta 2200 caracteres)"
 }
 Los textos llevan solo <em> para la palabra clave.
 Ningún texto se corta: uno que pasa su límite frena el guardado y dice cuál es, cuánto tiene y cuánto se admite (hasta 80
@@ -106,7 +106,7 @@ Tres decisiones separadas (cada una en su campo; la intención no se mezcla con 
 Cómo grabar cada línea (opcional, desde el 30/11/2026): cada gancho, cada línea y el cierre
 pueden ir como objeto con sus «tomas» (el texto de siempre sigue andando). La página las muestra en «Ver movimiento de
 cámara», con una simulación en 3D de cada toma.
-  "gancho": {"dice": "…", "tomas": [ … ]}                         (el gancho suele tener de 2 a 4 tomas)
+  "gancho": {"dice": "…", "tomas": [ … ]}                         (una cámara fija por defecto)
   "ganchos_extra": [{"dice": "…", "tomas": [ … ]}, "…"]
   "lineas": [{"texto": "…", "tomas": [ … ]}, "una línea sin tomas", …]   (una línea suele tener 1)
   "cierre": {"texto": "¿…?", "tomas": [ … ]}                      (Reloop lo guarda como «cierre» y «cierre_tomas»)
@@ -125,14 +125,12 @@ Cada toma (hasta 6 por línea; los campos que faltan los completa el visor, no s
   pase); en_mano: el celu en la mano, con un poco de movimiento; orbita: el celu gira alrededor de la persona;
   pantalla: se ve la pantalla de un celu o una compu; detalle: las manos o un objeto; sobre_hombro: el celu detrás de la
   persona, mirando lo que ella mira. Un valor que no está en la lista frena el guardado y dice cuál va.
-  Tomas simples: lo que aparece en «accion» es algo que la persona ya tiene a mano (el celu, la compu, papel y
-  lapicera, un par de hojas). Nada que haya que conseguir, comprar, armar o juntar en cantidad: si una idea pide un
-  objeto así, contala con uno más simple, con un gesto o en la edición.
+  Para Reels hablados usá una cámara fija y como máximo un cambio de ángulo en todo el video.
+  Los apoyos visuales van en postproducción con IA.
 Cómo decir cada frase (opcional, desde el 22/12/2026): en el mismo objeto de un gancho, una línea o el cierre va
 "como_decirlo": "tono, volumen y gesto de la cara, hasta 160 caracteres" («Bajá la voz y quedate serio hasta el final»).
 Ponelo solo donde cambia cómo se entiende la frase. Reloop lo guarda oculto: la persona lo muestra con «Cómo decirlo».
-Para grabar y recursos para compartir (opcional, desde el 08/12/2026): la página los muestra en un panel que se
-abre desde el guion, y la persona los corrige ahí. Lo que no mandás queda como estaba, y un guion de antes se abre igual.
+Los recursos se ven en Para compartir. El plan anterior es opcional y se conserva por compatibilidad.
   "para_grabar": {
     "gancho": 1,             el gancho que recomendás, con el número con que la página los muestra: 1 es el gancho
                              del guion (G1) y 2 y 3 son los «ganchos_extra» en orden (G2, G3); null si ninguno
@@ -809,9 +807,6 @@ def recording_warnings(g, stored):
     warnings = []
     plan = g.get("para_grabar") if "para_grabar" in g else stored.get("para_grabar")
     plan = plan if isinstance(plan, dict) else {}
-    if not (plan.get("porque") or plan.get("preparar") or plan.get("orden")):
-        warnings.append("falta «para_grabar»: qué gancho recomendás y por qué, qué preparar antes (ropa, objetos, hojas, luz) y en "
-                        "qué orden grabar para cambiarte y mover la cámara lo menos posible")
     things = plan.get("preparar") if "para_grabar" in g else None   # what was already saved is not warned about again
     count = len([item for item in things or [] if item.strip()])
     if count > EASY_PREPARATION_ITEMS:
@@ -1143,7 +1138,7 @@ def save(path, gid=None, open_browser=False, *, review_path=None, check_only=Fal
 
 
 def recording_edit(path):
-    """What `recording` sends, read from its JSON: only «para_grabar» and/or «recursos» (the lines are not touched).
+    """What `recording` sends, read from its JSON: the caption, legacy plan and resources (the lines are not touched).
 
     Returns (edit, files, errors): `edit` has the fields the file brings (`null` empties it), `files` are the files
     `recursos.archivos` names by path (read from this computer, relative to the folder of the JSON), and `errors` is
@@ -1151,15 +1146,15 @@ def recording_edit(path):
     """
     g = read_json(path)
     if not isinstance(g, dict):
-        return {}, [], ["el archivo tiene que ser un objeto con «para_grabar» y/o «recursos»"]
-    edit = {field: g[field] for field in ("para_grabar", "recursos") if field in g}
+        return {}, [], ["el archivo tiene que ser un objeto con «descripcion», «para_grabar» o «recursos»"]
+    edit = {field: g[field] for field in ("para_grabar", "recursos", "descripcion") if field in g}
     extra = [field for field in g if field not in edit]
     if not edit:
-        return {}, [], ["el archivo no trae «para_grabar» ni «recursos»: es lo único que cambia «recording»"]
+        return {}, [], ["el archivo no trae «descripcion», «para_grabar» ni «recursos»: es lo único que cambia «recording»"]
     if extra:
-        return edit, [], [f"«recording» solo cambia «para_grabar» y «recursos», y el archivo trae también {', '.join('«' + field + '»' for field in extra)}: "
+        return edit, [], [f"«recording» solo cambia «descripcion», «para_grabar» y «recursos», y el archivo trae también {', '.join('«' + field + '»' for field in extra)}: "
                           "sacalos (para cambiar las líneas o el resto del guion usá «save» con el guion.json completo)"]
-    errors = recording_plan_errors(edit) + resources_errors(edit)
+    errors = description_errors(edit) + recording_plan_errors(edit) + resources_errors(edit)
     files, file_errors = local_resource_files(edit, os.path.dirname(os.path.abspath(path)))
     return edit, files, errors + file_errors
 
@@ -1176,7 +1171,7 @@ def post_script_edit(gid, stored, edit, command):
 
 
 def save_recording(gid, path):
-    """Changes only «para_grabar» and «recursos» of the script `gid`, uploading the files the JSON names by path.
+    """Changes only the caption, legacy plan and resources of the script `gid`, uploading the files the JSON names by path.
 
     The version of the script is read first and sent back with the change (`editado_base`): if the script changed in
     between (the person corrected it on the page), nothing is overwritten and the message says what to do.
@@ -1193,7 +1188,7 @@ def save_recording(gid, path):
     if isinstance(edit.get("recursos"), dict) and isinstance(edit["recursos"].get("archivos"), list):
         upload_resource_files(gid, edit, files)
     d = post_script_edit(gid, stored, edit, "recording")
-    print(f"✔ «Para grabar» y recursos guardados en «{re.sub('<[^>]+>', '', d['titulo'])}» (las líneas quedaron como estaban)")
+    print(f"✔ Cambios guardados en «{re.sub('<[^>]+>', '', d['titulo'])}» (las líneas quedaron como estaban)")
     for a in recording_warnings(edit, stored):
         print(f"  ⚠️  {a}")
     print(f"ID {gid}")
@@ -1377,7 +1372,7 @@ if __name__ == "__main__":
     s.add_argument("file"); s.add_argument("--id"); s.add_argument("--open", action="store_true", help="abrirlo en Reloop")
     add_review_options(s)
     s = commands.add_parser("recording", help="completa «para_grabar» y «recursos» de un guion ya guardado, sin tocar las líneas")
-    s.add_argument("id"); s.add_argument("file", help="un JSON con «para_grabar» y/o «recursos» (sintaxis en la ayuda de este archivo)")
+    s.add_argument("id"); s.add_argument("file", help="un JSON con «descripcion», «para_grabar» o «recursos» (sintaxis en la ayuda de este archivo)")
     commands.add_parser("list", help="tus guiones, estilos y ritmo")
     commands.add_parser("learnings", help="qué enseñan los reels publicados, con sus números")
     s = commands.add_parser("show", help="un guion completo"); s.add_argument("id")

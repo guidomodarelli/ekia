@@ -108,9 +108,9 @@ it("reserva Bricolage Grotesque 800 y el espaciado compacto para los títulos de
 });
 
 it.for([
-  { from: "/lite", to: "/lite/proyectos" },
-  { from: "/lite/hoy", to: "/lite/proyectos" },
-  { from: "/", to: "/proyectos" },
+  { from: "/lite", to: "/lite/crear" },
+  { from: "/lite/hoy", to: "/lite/crear" },
+  { from: "/", to: "/crear" },
 ])("abre el mismo menú desde $from y conserva la versión elegida", async ({ from, to }, { onTestFinished }) => {
   const message =
     "ERROR: el celular perdió un destino o saltó de versión. POR QUÉ: desde Lite y desde la app completa se tiene que poder encontrar y retomar cualquier pieza. CÓMO: revisá el menú compartido en app-sidebar.tsx y los enlaces de producción.";
@@ -150,31 +150,31 @@ it.for([
   const panel = page.getByRole("navigation", { name: "Reloop", exact: true });
   await panel.waitFor();
   await panel.getByRole("link", { name: "Temas pendientes 29", exact: true }).waitFor();
-  const variants = panel.getByRole("link", { name: "Variantes de video" });
+  const library = panel.getByRole("link", { name: /^Biblioteca/ });
   await expect
-    .poll(async () => (await inViewWithoutScrolling(variants)).inView, {
+    .poll(async () => (await inViewWithoutScrolling(library)).inView, {
       message:
         "ERROR: con muchas carpetas las herramientas desaparecen de la vista. POR QUÉ: abrir el menú no alcanza para encontrar la otra sección. CÓMO: en app-sidebar.tsx mantené primero los destinos del menú del celular.",
     })
     .toBe(true);
-  for (const name of ["Hoy", "Crear", "Revisar en Lite", "Guiones", "Historias", "Estudio", "Variantes de video"]) {
+  for (const name of ["Hoy", "Crear", "Revisar en Lite", "Guiones", "Ideas"]) {
     assert.isTrue(await panel.getByRole("link", { name, exact: true }).isVisible(), message);
   }
-  const rowHeight = await variants.evaluate((link) => link.getBoundingClientRect().height);
+  const rowHeight = await library.evaluate((link) => link.getBoundingClientRect().height);
   assert.isAtLeast(
     rowHeight,
     32,
     "ERROR: las carpetas comprimen los enlaces del menú. POR QUÉ: se superponen los íconos y cuesta tocarlos. CÓMO: conservá la altura de las filas en ui/sidebar.tsx y dejá desplazar el panel.",
   );
-  await panel.getByRole("link", { name: "Tus piezas" }).click();
-  await page.getByRole("searchbox", { name: "Buscar piezas" }).waitFor();
+  await panel.getByRole("link", { name: "Crear" }).click();
+  await page.getByRole("textbox", { name: "Tu pedido" }).waitFor();
   assert.equal(new URL(page.url()).pathname, to, message);
   assert.equal(await clicksOn(page), 2, message);
   await panel.waitFor({ state: "hidden" });
   await toggle.click();
   const current = panel.locator('a[aria-current="page"]');
   await panel.waitFor();
-  assert.deepEqual(await current.allTextContents(), ["Tus piezas"], message);
+  assert.deepEqual(await current.allTextContents(), ["Crear"], message);
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "hidden" });
   await expect
@@ -185,11 +185,7 @@ it.for([
     .toBe(true);
   if (from.startsWith("/lite")) {
     const tabs = page.getByRole("navigation", { name: "Secciones" });
-    assert.deepEqual(
-      await tabs.getByRole("link").allInnerTexts(),
-      ["Hoy", "Crear", "Revisar", "Guiones", "Historias"],
-      message,
-    );
+    assert.deepEqual(await tabs.getByRole("link").allInnerTexts(), ["Revisar", "Guiones", "Crear"], message);
   }
 });
 
@@ -442,6 +438,7 @@ it.for([
     partes: Array.from({ length: 30 }, (_, index) => ({ texto: `Parte ${index + 1} de la clase de hoy.` })),
     cierre: "¿Y vos?",
     pedido: { tipo: "comenta", palabra: "CLASE", que: "el material" },
+    descripcion: "¿Cómo preparás una clase? 📚 #Docencia",
     para_grabar: {
       gancho: 1,
       porque: "Presenta la actividad",
@@ -479,7 +476,7 @@ it.for([
   const scriptTab = tabs.getByRole("tab", { name: "Guion", exact: true });
   await scriptTab.focus();
   await page.keyboard.press("ArrowRight");
-  await tabs.getByRole("tab", { name: "Para grabar", selected: true }).waitFor();
+  await tabs.getByRole("tab", { name: "Descripción", selected: true }).waitFor();
   expect(
     await page.getByRole("tooltip").isVisible(),
     "ERROR: la ayuda tapa el plan al abrirlo con la flecha. POR QUÉ: la primera indicación debe quedar visible al cambiar de pestaña. CÓMO: reservá la ayuda flotante para las pestañas inactivas.",
@@ -496,9 +493,9 @@ it.for([
   await expect
     .poll(underlinedTabs, {
       message:
-        "ERROR: el subrayado no sigue a Para grabar. POR QUÉ: la ayuda comparte el botón con la pestaña. CÓMO: conservá la marca de selección aunque cambie el estado de la ayuda.",
+        "ERROR: el subrayado no sigue a Descripción. POR QUÉ: la ayuda comparte el botón con la pestaña. CÓMO: conservá la marca de selección aunque cambie el estado de la ayuda.",
     })
-    .toEqual(["Para grabar"]);
+    .toEqual(["Descripción"]);
   await page.keyboard.press("ArrowRight");
   await tabs.getByRole("tab", { name: /Para compartir/, selected: true }).waitFor();
   expect(
@@ -508,15 +505,15 @@ it.for([
   await page.keyboard.press("Home");
   await tabs.getByRole("tab", { name: "Guion", selected: true }).waitFor();
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  const tab = tabs.getByRole("tab", { name: "Para grabar" });
+  const tab = tabs.getByRole("tab", { name: "Descripción" });
   await tab.click();
-  const panel = page.getByRole("tabpanel", { name: "Para grabar" });
+  const panel = page.getByRole("tabpanel", { name: "Descripción" });
   await panel.waitFor();
   const top = await panel.evaluate((element) => element.getBoundingClientRect().top);
   const bottom = await tabs.evaluate((element) => element.getBoundingClientRect().bottom);
   expect(
     top,
-    "ERROR: al pasar a Para grabar quedó oculto el comienzo del plan. POR QUÉ: el guion estaba desplazado y las pestañas siguen fijas. CÓMO: al cambiar de sección alineá su inicio debajo de las pestañas.",
+    "ERROR: al pasar a Descripción quedó oculto el comienzo del plan. POR QUÉ: el guion estaba desplazado y las pestañas siguen fijas. CÓMO: al cambiar de sección alineá su inicio debajo de las pestañas.",
   ).toBeGreaterThanOrEqual(bottom - 1);
 });
 

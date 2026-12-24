@@ -150,7 +150,7 @@ Convenciones:
   (`script-editor.tsx`) muestra el título, una línea de datos, las acciones (`script-actions.tsx`) y las líneas
   (`script-lines.tsx`). La barra lateral lleva a la lista. Al abrir un guion queda seleccionada la pestaña «Guion»,
   con los demás ganchos y cierres plegados. Al lado aparecen «Para grabar», «Para compartir» (si hay un recurso
-  o el video promete algo, con «Falta» si no hay archivo), «Idea y pedido» e «Historias». La página conserva la
+  o el video promete algo, con «Falta» si no hay archivo), e «Idea y pedido». La página conserva la
   selección cuando recibe otra versión. Al cambiar de pestaña los campos guardan al perder el foco y las líneas
   siguen montadas para que copiar, leer y grabar usen el texto actual. Lo que se le pide a Claude (un guion nuevo desde el
   compositor; otra versión, otro gancho, «Para grabar» o los recursos desde un guion) sale con `useClaudeRequest`
@@ -176,7 +176,7 @@ Convenciones:
 - **Series** (`routes/series/`, `/series`): varios reels conectados por un tema, uno por día. Arriba, «Pedile una serie a
   Claude» (`series-request-box.tsx`): el tema y cuántos episodios; manda el pedido a la cola (`seriesRequest`: solo lo que pidió
   la persona) y Claude guarda la serie con `tools/series.py save`. **Pedirle algo a Claude desde la página donde queda el
-  resultado** es `production/use-claude-request.tsx` (lo usan Series, Historias y las historias de un guion): manda el
+  resultado** es `production/use-claude-request.tsx` (lo usan Series e Historias): manda el
   pedido, muestra ahí mismo su estado, la pregunta de Claude y «Prender Claude atento» si está apagado (`JobPanel`), retoma
   el que ya estaba en curso y avisa al terminar. Cómo se hace cada pieza lo dice `TASKS` (`tools/production_jobs.py`), no el
   pedido. Cada serie es una sección (`series-section.tsx`) con sus episodios como filas
@@ -206,16 +206,9 @@ Convenciones:
   `lib/use-versioned-editor.ts` (el mismo de Series: cola por documento, `baseUpdatedAt`, 409): si Reloop no
   toma un guardado, lo escrito se queda en pantalla, un aviso dice que no se guardó y «Guardar de nuevo» lo reenvía. Un
   sticker incompleto no se manda hasta que lo esté (`stickerGap`); los archivos se revisan antes de subir
-  (`refusalOfStoryFile`: foto hasta 20 MB, video hasta 100 MB). `/stories?open=<id>` abre esa historia (de ahí sale el
-  link «Abrir y editar» de un guion y de Lite). **En un guion** (`preproduction/script-stories-section.tsx`, «Historias
-  para acompañarlo», la última pestaña del guion): `storiesOfScriptQuery` (`?scriptId=`) trae las historias con
-  ese `scriptId` (el guion no guarda nada), cada una con grupo, tipo, estado y, plegadas, sus pantallas de lectura
-  (`stories/story-frame-view.tsx`: qué se ve, texto con «Copiar texto», sticker y archivo; `story-media.tsx` es la vista
-  del archivo que comparten el editor y las otras pantallas), «Crear una historia para este guion» (POST ya vinculada) y
-  «Pedirle historias a Claude» (`storiesRequest` con `script`, por la cola y vinculado al guion). Cargando, error con «Probar de nuevo» y vacío son tres
-  cosas distintas. `story-cache.ts` deja una historia guardada en la lista, la de su guion y la suya. **En Lite**
-  (`routes/lite/`): pestaña «Historias» (`stories-panel.tsx`, por publicar, publicadas, descartadas o todas, `/lite/historias`), las del
-  guion en `/lite/g/<id>` (`script-stories.tsx`, en su pestaña, visible si hay historias o si la lista falló) y cada historia en `/lite/h/<id>`
+  (`refusalOfStoryFile`: foto hasta 20 MB, video hasta 100 MB). `/stories?open=<id>` abre esa historia. Las historias guardadas conservan
+  su vínculo con el guion. La pantalla de grabación ya no consulta historias. En Lite se puede abrir la lista
+  por su dirección anterior `/lite/historias` y cada historia en `/lite/h/<id>`
   (`story-page.tsx`: pantallas con foto o video, «Copiar texto», `story-file-actions.tsx` con «Guardar» y «Compartir»,
   este último solo si el navegador tiene hoja de compartir con archivos (`canShareStoryFile`) y en dos toques: el
   primero trae el archivo, el segundo abre la hoja; «Marcar como publicada» y, ya publicada, cuántos respondieron y qué
@@ -262,7 +255,9 @@ En la instalación local, **Hoy** abre en `/`. Los enlaces anteriores con `?carp
 `/biblioteca`. Los accesos sin espacio de trabajo local entran a la biblioteca. Las vistas de producción se sirven desde
 `app/routes/production/`. En Lite, el inicio de producción está en `/lite/hoy` y `/lite` conserva los videos.
 **Hoy** prioriza lo pendiente y **Tus piezas** (`/proyectos`, `/lite/proyectos`) permite buscar y filtrar todo.
-El menú lleva a ambas. **Lo que Claude recuerda** (`/memoria`) se abre desde un pedido o una pieza.
+El menú local muestra Hoy, Crear, Ideas, Guiones y Biblioteca. Desde Biblioteca se abre Tus piezas.
+Configuración carga el almacenamiento al desplegarse. En Lite la barra inferior presenta Revisar, Guiones y Crear
+(este último solo con espacio local). Las direcciones guardadas de Historias, Series, Estudio y Variantes siguen disponibles. **Lo que Claude recuerda** (`/memoria`) se abre desde un pedido o una pieza.
 El asistente informa el público, el objetivo y lo que tiene que recordar al terminar cada pedido
 (`context` y `remember` en `JobReport`).
 El [recorrido de producción](../../../tools/production.md) explica cómo se vinculan las piezas y los pedidos.

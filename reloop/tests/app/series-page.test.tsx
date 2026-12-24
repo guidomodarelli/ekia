@@ -324,10 +324,10 @@ describe("the series page", () => {
       ).toBe("Una objeción por día");
       expect(within(sectionOf("Objeciones de los clientes")).getByText("3 episodios")).toBeTruthy();
       expect(within(sectionOf("Preguntas frecuentes")).getByText("1 episodio")).toBeTruthy();
-      const sidebarLink = within(screen.getByRole("navigation", { name: "Reloop" })).getByRole("link", {
-        name: /Series/,
-      });
-      expect([sidebarLink.getAttribute("href"), sidebarLink.getAttribute("aria-current")]).toEqual(["/series", "page"]);
+      expect(
+        within(screen.getByRole("navigation", { name: "Reloop" })).queryByRole("link", { name: "Series" }),
+        "ERROR: se mostró un acceso retirado. POR QUÉ: las rutas guardadas siguen disponibles fuera del menú. CÓMO: revisá AppSidebar.",
+      ).toBeNull();
       await waitFor(() => expect(document.title).toBe("Series | Reloop"));
     });
 

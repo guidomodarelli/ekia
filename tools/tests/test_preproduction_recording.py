@@ -39,9 +39,9 @@ class RecordingPlanTests(unittest.TestCase):
         stored = {"para_grabar": {"gancho": 1, "porque": "Ya lo tenía", "preparar": [], "orden": []}}
         self.assertEqual(preproduction.recording_warnings(full, stored), [])
 
-    def test_a_script_without_a_plan_gets_a_warning_that_says_what_to_write(self):
+    def test_spoken_script_does_not_require_preparation(self):
         _, warnings = checked(script())
-        self.assertTrue(any("«para_grabar»" in warning and "preparar" in warning and "orden" in warning for warning in warnings), warnings)
+        self.assertEqual(warnings, [], "ERROR: se exige preparar una toma. POR QUÉ: basta hablar a cámara. CÓMO: revisá recording_warnings.")
 
     def test_what_the_server_would_refuse_stops_the_save_with_its_words(self):
         cases = [
