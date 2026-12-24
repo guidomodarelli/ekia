@@ -132,7 +132,7 @@ export function RequestSteps() {
                       alt=""
                       loading="lazy"
                       className="size-[34px] flex-none rounded-md bg-muted object-cover"
-                      onError={(event) => (event.currentTarget.style.visibility = "hidden")}
+                      onError={(event) => (event.currentTarget.hidden = true)}
                     />
                     <span className="truncate">{titleOf(vid)}</span>
                   </a>

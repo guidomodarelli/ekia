@@ -211,7 +211,16 @@ export function Builder({
   ];
 
   return (
-    <section ref={boxRef} className="relative min-w-0" aria-label="Armá una variante" data-builder={source.id}>
+    <section
+      ref={boxRef}
+      className={cn(
+        "relative min-w-0",
+        !items.length &&
+          "@max-[560px]:grid @max-[560px]:grid-cols-[1fr_auto] @max-[560px]:items-center @max-[560px]:gap-x-1",
+      )}
+      aria-label="Armá una variante"
+      data-builder={source.id}
+    >
       <h3 className="m-0 flex flex-wrap items-center gap-[7px] text-sm font-semibold">
         <BuilderIcon />
         Armá una variante
@@ -226,7 +235,11 @@ export function Builder({
       </h3>
       <ul
         ref={laneRef}
-        className="m-0 mt-3 flex min-h-14 list-none flex-wrap content-start gap-[7px] border-y border-dashed border-input px-0.5 py-[9px]"
+        className={cn(
+          "m-0 mt-3 flex min-h-14 list-none flex-wrap content-start gap-[7px] border-y border-dashed border-input px-0.5 py-[9px]",
+          !items.length &&
+            "@max-[560px]:col-span-full @max-[560px]:mt-1 @max-[560px]:min-h-9 @max-[560px]:border-0 @max-[560px]:py-0",
+        )}
         aria-label="Piezas de la variante"
       >
         {lane.map((row) =>
@@ -244,11 +257,16 @@ export function Builder({
         )}
         {!items.length && dropIndex === null ? (
           <li role="none" className="p-1.5 text-[12.5px] leading-[1.45] text-muted-foreground">
-            Sumá líneas de la ficha.
+            Tocá o arrastrá las piezas de la ficha.
           </li>
         ) : null}
       </ul>
-      <div className="mt-[13px] flex flex-wrap items-center gap-2">
+      <div
+        className={cn(
+          "mt-[13px] flex flex-wrap items-center gap-2",
+          !items.length && "@max-[560px]:col-start-2 @max-[560px]:row-start-1 @max-[560px]:mt-0",
+        )}
+      >
         {items.length ? (
           <>
             {" "}
@@ -288,12 +306,12 @@ export function Builder({
         ) : null}
         <Button variant="outline" size="sm" className="sm:ml-auto" onClick={() => scale.setImporterSource(source.id)}>
           <ImportIcon />
-          Importar de otro contenido
+          Importar piezas
         </Button>
       </div>
       <Checks checks={checks} />
       {notice ? (
-        <Notice tone="success" title="Mandado a Claude." className="mt-2.5 mb-0">
+        <Notice tone="success" title="Mandado a Claude." className="col-span-full mt-2.5 mb-0">
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             {notice.chat?.link ? (
               <ChatLink chat={notice.chat} text="Ir al chat que lo hace" />

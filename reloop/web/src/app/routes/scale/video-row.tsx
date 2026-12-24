@@ -493,7 +493,10 @@ export function VideoRow({ video }: { video: ListedVideo }) {
         <StatusDot tone={dotTone} className={cn(dotBeats && "animate-beat motion-reduce:animate-none")} />
         <button
           type="button"
-          className="min-w-0 flex-[1_1_160px] cursor-pointer truncate border-0 bg-transparent p-0 text-left text-sm font-medium text-foreground"
+          className={cn(
+            "min-w-0 flex-[1_1_160px] cursor-pointer border-0 bg-transparent p-0 text-left text-sm font-medium text-foreground",
+            open ? "[overflow-wrap:anywhere]" : "truncate",
+          )}
           aria-expanded={open}
           title={reloop?.title ?? name}
           onClick={toggle}
@@ -513,10 +516,10 @@ export function VideoRow({ video }: { video: ListedVideo }) {
       <Strip pieces={pieces} draggable={!!source?.versiones} />
       {open ? (
         <div className="mt-3 cursor-default border-t border-border pt-2.5">
-          <PieceLines pieces={pieces} />
-          {!isJobRow && video.nota ? <p className={NOTE}>{video.nota}</p> : null}
-          {message ? <p className={NOTE}>{message}</p> : null}
-          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          <div
+            ref={revealActions}
+            className="mb-2.5 flex scroll-mt-[var(--scale-stuck,112px)] scroll-mb-20 flex-wrap items-center gap-2"
+          >
             {shownVid ? (
               <Button variant="outline" asChild size="sm">
                 <a href={`/v/${shownVid}`} target="_blank" rel="noreferrer">
@@ -553,10 +556,16 @@ export function VideoRow({ video }: { video: ListedVideo }) {
                     : `Todavía no está en Reloop. Los tiempos son de la grabación ${source?.archivo ?? ""}.`}
             </span>
           </div>
+          <PieceLines pieces={pieces} />
+          {!isJobRow && video.nota ? <p className={NOTE}>{video.nota}</p> : null}
+          {message ? <p className={NOTE}>{message}</p> : null}
         </div>
       ) : null}
     </li>
   );
 }
+
+/** Only on opening the row: leave its actions clear of the fixed header and the batch button. */
+const revealActions = (element: HTMLDivElement | null) => element?.scrollIntoView?.({ block: "nearest" });
 
 const NOTE = "m-0 mt-2.5 border-l-2 border-border pl-2.5 text-[13px] leading-[1.45] text-muted-foreground";

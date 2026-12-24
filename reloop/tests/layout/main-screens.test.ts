@@ -107,6 +107,36 @@ it("reserva Bricolage Grotesque 800 y el espaciado compacto para los títulos de
   expect.soft(await typography(dialog.getByRole("heading", { name: "Nuevo proyecto" })), message).toEqual(titleStyle);
 });
 
+it("muestra la ficha sin reservar espacio para una miniatura rota", async ({ onTestFinished }) => {
+  const { context, page } = await openScreen(browser, VIEWPORTS[1]!, screenRoutes("scale"), app.url);
+  onTestFinished(() => context.close());
+  await page.route("**/thumb/*", (route) => route.fulfill({ status: 404 }));
+  await page.goto(app.url + "/scale");
+  await page.getByRole("button", { name: "Versión A", exact: true }).waitFor();
+  await page.waitForLoadState("networkidle");
+  const broken = await page.evaluate(
+    () =>
+      Array.from(document.images).filter((image) => image.complete && !image.naturalWidth && image.offsetHeight).length,
+  );
+  assert.equal(
+    broken,
+    0,
+    "ERROR: la miniatura de la grabación ocupa espacio aunque no se pudo cargar. POR QUÉ: se ve un recuadro roto y la lista de videos se aleja. CÓMO: revisá la imagen de source-block.tsx en /scale.",
+  );
+  const row = page.getByRole("button", { name: "Versión A", exact: true });
+  const reachable = await inViewWithoutScrolling(row);
+  assert.isTrue(
+    reachable.inView && !reachable.coveredBy,
+    "ERROR: la primera variante está fuera de alcance en el celular. POR QUÉ: la ficha breve y el armador vacío dejan el video debajo del botón fijo. CÓMO: revisá source-block.tsx y builder.tsx a 390 × 844.",
+  );
+  await row.click();
+  const action = await inViewWithoutScrolling(page.getByRole("button", { name: "Generar con Claude", exact: true }));
+  assert.isTrue(
+    action.inView && !action.coveredBy,
+    "ERROR: se abre la fila y la acción queda fuera de la vista. POR QUÉ: hay que buscar el botón aunque se acaba de elegir el video. CÓMO: en video-row.tsx mantené a la vista las acciones al desplegar.",
+  );
+});
+
 it("deja de consultar la cola cuando el único video entregado se borró", async ({ onTestFinished }) => {
   const queue = "GET /api/scale/mate/render";
   const delivered = {

@@ -99,7 +99,7 @@ export function SourceBlock({ source }: { source: SheetSource }) {
   const blockRef = useRef<HTMLElement | null>(null);
   const flowRef = useRef<HTMLDivElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
-  const thumbRef = useRef<HTMLImageElement | null>(null);
+  const sourceHeaderRef = useRef<HTMLDivElement | null>(null);
   const laneRef = useRef<HTMLUListElement | null>(null);
   const frameRef = useRef(0);
   const hasBuilder = !!source.versiones;
@@ -130,21 +130,21 @@ export function SourceBlock({ source }: { source: SheetSource }) {
       ].filter(Boolean)
     : [];
 
-  /** The arrows from the raw video's thumbnail to each row. */
+  /** The arrows from the recording's header to each row. */
   const drawWires = useEffectEvent(() => {
     const block = blockRef.current;
     const flow = flowRef.current;
     const sheet = sheetRef.current;
-    const thumb = thumbRef.current;
-    if (!block || !flow || !sheet || !thumb || !data || block.clientWidth <= ONE_COLUMN_MAX_PX) {
+    const sourceHeader = sourceHeaderRef.current;
+    if (!block || !flow || !sheet || !sourceHeader || !data || block.clientWidth <= ONE_COLUMN_MAX_PX) {
       setWires((current) => (current.length ? [] : current));
       return;
     }
     const box = flow.getBoundingClientRect();
-    const thumbBox = thumb.getBoundingClientRect();
+    const headerBox = sourceHeader.getBoundingClientRect();
     const sheetBox = sheet.getBoundingClientRect();
     const startX = sheetBox.right - box.left;
-    const startY = thumbBox.top + thumbBox.height / 2 - box.top;
+    const startY = headerBox.top + headerBox.height / 2 - box.top;
     setWires(
       [...flow.querySelectorAll<HTMLElement>("[data-code]")].map((row) => {
         const rect = row.getBoundingClientRect();
@@ -229,10 +229,13 @@ export function SourceBlock({ source }: { source: SheetSource }) {
   const anyStyled = editing.some((entry) => entry.count);
 
   return (
-    <section ref={blockRef} className="@container mt-[30px]" aria-labelledby={`fuente-${source.id}`}>
+    <section ref={blockRef} className="@container mt-4 md:mt-[30px]" aria-labelledby={`fuente-${source.id}`}>
       <h2
         id={`fuente-${source.id}`}
-        className="m-0 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 display-title text-[32px] leading-[1.1] [overflow-wrap:anywhere]"
+        className={cn(
+          "m-0 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 display-title text-[32px] leading-[1.1] [overflow-wrap:anywhere]",
+          repeatsTitle && "@max-[560px]:sr-only",
+        )}
       >
         <span className={cn(repeatsTitle && "sr-only")}>{name}</span>{" "}
         <small className="font-sans text-[11px] font-medium text-muted-foreground">
@@ -291,15 +294,20 @@ export function SourceBlock({ source }: { source: SheetSource }) {
               pinnedSheet && "min-h-0 overflow-y-auto overscroll-contain",
             )}
           >
-            <div className="flex items-start gap-2.5">
-              <img
-                ref={thumbRef}
-                src={source.mini}
-                alt=""
-                className="h-[103px] w-[58px] flex-none rounded-lg bg-muted object-cover"
-                onLoad={redraw}
-                onError={(event) => event.currentTarget.removeAttribute("src")}
-              />
+            <div ref={sourceHeaderRef} className="flex items-start gap-2.5">
+              {source.mini ? (
+                <img
+                  key={source.mini}
+                  src={source.mini}
+                  alt=""
+                  className="aspect-9/16 w-[58px] flex-none rounded-lg bg-muted object-cover @max-[560px]:w-8"
+                  onLoad={redraw}
+                  onError={(event) => {
+                    event.currentTarget.hidden = true;
+                    redraw();
+                  }}
+                />
+              ) : null}
               <div>
                 <div className="text-xs leading-[1.35] font-medium [overflow-wrap:anywhere]">{source.archivo}</div>
                 <div className="mt-1 text-xs leading-[1.4] text-muted-foreground">
@@ -367,7 +375,7 @@ export function SourceBlock({ source }: { source: SheetSource }) {
                 <Tooltip label="La mejor toma de cada parte, en el orden del guion">
                   <Button variant="link" size="sm" asChild>
                     <a href={`/v/${source.cortado}`} target="_blank" rel="noreferrer">
-                      Ver todos los cortes →
+                      Ver cortes →
                     </a>
                   </Button>
                 </Tooltip>
@@ -375,7 +383,7 @@ export function SourceBlock({ source }: { source: SheetSource }) {
               {hasBuilder ? (
                 <Tooltip label="Claude genera nuevos videos con el estilo que elijas y conserva los anteriores">
                   <Button variant="outline" size="xs" onClick={() => void scale.otherStyleForSource(source.id)}>
-                    {anyStyled ? "Otro estilo" : "Editar con un estilo"}
+                    {anyStyled ? "Otro estilo" : "Elegir estilo"}
                   </Button>
                 </Tooltip>
               ) : null}
@@ -384,14 +392,14 @@ export function SourceBlock({ source }: { source: SheetSource }) {
         </div>
         <div
           className={cn(
-            "col-start-3 flex min-w-0 flex-col @max-[560px]:col-start-1 @max-[560px]:mt-3.5",
+            "col-start-3 flex min-w-0 flex-col @max-[560px]:col-start-1 @max-[560px]:mt-3",
             !hasBuilder && "pt-8 @max-[560px]:pt-0",
           )}
         >
           {hasBuilder ? (
             <div
               className={cn(
-                "min-w-0 border-b border-border pb-5",
+                "min-w-0 border-b border-border pb-5 @max-[560px]:pb-3",
                 scale.pinned.builder &&
                   cn(PINNED, "overflow-y-auto overscroll-contain shadow-[0_-8px_0_var(--background)]"),
               )}
@@ -412,7 +420,7 @@ export function SourceBlock({ source }: { source: SheetSource }) {
                 <li
                   key={`heading:${entry.heading}`}
                   role="none"
-                  className="mt-5 mb-1 ml-0.5 text-[11px] font-medium text-muted-foreground"
+                  className="mt-5 mb-1 ml-0.5 @max-[560px]:mt-3 text-[11px] font-medium text-muted-foreground"
                 >
                   {entry.heading}
                 </li>
@@ -429,10 +437,11 @@ export function SourceBlock({ source }: { source: SheetSource }) {
               {plan.label} <span className="text-xs font-semibold opacity-75">{plan.ready.length}</span>
             </Button>
           </Tooltip>
-          <p className="m-0 max-w-[620px] bg-background/85 px-2 text-center text-[12.5px] leading-[1.4] text-muted-foreground">
-            {plan.ready.length} video{plan.ready.length > 1 ? "s" : ""} para generar
-            {leftOut.length ? ` · no entran: ${leftOut.join(" · ")}` : ""}
-          </p>
+          {leftOut.length ? (
+            <p className="m-0 max-w-[620px] bg-background/85 px-2 text-center text-[12.5px] leading-[1.4] text-muted-foreground">
+              Quedan afuera: {leftOut.join(" · ")}
+            </p>
+          ) : null}
         </div>
       ) : null}
     </section>
