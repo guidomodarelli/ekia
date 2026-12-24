@@ -2,6 +2,13 @@
 
 Reglas para los agentes (Claude, Codex) que trabajan en el kit ekia y en Reloop. Este archivo es la fuente canónica: `CLAUDE.md` solo lo importa. Para agregar o cambiar una regla, editá acá.
 
+## Simplificación obligatoria antes de responder o implementar
+
+- Aplicá `golfo-kit:kiss` en cada pedido, sin esperar que la persona lo solicite. Identificá el resultado que necesita hoy y comprobá si una función, herramienta o flujo existente ya lo resuelve. Para programar un Reel, comprobá si el publicador actual ya admite las dos redes antes de proponer otro servicio.
+- Si el pedido afecta una pantalla o interacción, aplicá también `golfo-frontend:ui-simplification` antes de diseñarla o modificarla. Compará los pasos de la tarea habitual y preferí resolverla donde la persona ya trabaja, conservando sus datos y el acceso por teclado.
+- Si detectás sobreingeniería, avisá antes de construir. Recomendá una alternativa concreta, qué mantenimiento o pasos ahorra y qué se pierde. Si cumple el objetivo, usala. Respetá las elecciones explícitas y conservá permisos, revisiones y controles de calidad.
+- Cargá cada skill aplicable una vez por contexto y reutilizala. Si no está disponible, avisá y aplicá estos criterios con lo que haya instalado.
+
 ## Orquestación con subagentes
 
 Adaptado de Trama (`AGENTS.md`, «Orquestación con subagentes»).
