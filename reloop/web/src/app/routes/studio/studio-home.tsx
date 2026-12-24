@@ -210,7 +210,7 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
   return (
     <>
       <h1 className={cn(HOME_TITLE, "m-0 [overflow-wrap:anywhere]")}>
-        {isCarousel ? "¿Qué carrusel hacemos?" : "¿Qué historias armamos?"}
+        {isCarousel ? "¿Qué carrusel hacemos?" : "¿Qué historia diseñamos?"}
       </h1>
       <ChoiceGroup
         className="mt-5 sm:mt-[26px]"
@@ -286,7 +286,7 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
       {claude.status}
       <section className="mt-10 mb-7">
         <h2 className="mb-3.5 display-title text-[30px] leading-none">
-          {isCarousel ? "Tus carruseles" : "Tus historias"}
+          {isCarousel ? "Tus carruseles" : "Tus placas"}
         </h2>
         {pieceList ? (
           ownPieces.length ? (
@@ -296,7 +296,10 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
               ))}
             </div>
           ) : (
-            <EmptyState className="py-7" title={`Todavía no armaste ${isCarousel ? "carruseles" : "historias"}.`} />
+            <EmptyState
+              className="py-7"
+              title={isCarousel ? "Todavía no armaste carruseles." : "Todavía no diseñaste placas para historias."}
+            />
           )
         ) : pieces.isError ? (
           <ApiErrorNotice title="No se pudieron traer tus piezas." error={pieces.error} />

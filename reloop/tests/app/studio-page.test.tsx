@@ -287,8 +287,8 @@ describe("the Studio", () => {
   it("opens on the stories tab with the sidebar marking the Studio, and remembers the tab", async () => {
     const router = mountAt("/studio", reloop.baseUrl);
 
-    const title = await screen.findByRole("heading", { level: 1, name: "¿Qué historias armamos?" });
-    expect(screen.getByRole("tab", { name: "Historias" }).getAttribute("aria-selected")).toBe("true");
+    const title = await screen.findByRole("heading", { level: 1, name: "¿Qué historia diseñamos?" });
+    expect(screen.getByRole("tab", { name: "Placas para historias" }).getAttribute("aria-selected")).toBe("true");
     // the tabs are the first thing in the page, above its title (in the top bar they went unnoticed, 29/11/2026)
     const tabs = within(screen.getByRole("main")).getByRole("tablist", { name: "Qué armás" });
     expect(tabs.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -325,9 +325,9 @@ describe("the Studio", () => {
 
     expect(await screen.findByRole("link", { name: /Cinco errores al editar/ })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Carruseles" }).getAttribute("aria-selected")).toBe("true");
-    await user.click(screen.getByRole("tab", { name: "Historias" }));
+    await user.click(screen.getByRole("tab", { name: "Placas para historias" }));
     expect(await screen.findByRole("link", { name: /Detrás de escena/ })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Historias" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Placas para historias" }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("keeps the remembered tab when it holds an idea half written", async () => {
@@ -344,7 +344,7 @@ describe("the Studio", () => {
   it("says when there are no pieces yet, and when Reloop could not list them", async () => {
     reloop.routes["GET /api/studio/pieces"] = { status: 200, body: { piezas: [] } };
     mountAt("/studio", reloop.baseUrl);
-    expect(await screen.findByText("Todavía no armaste historias.")).toBeTruthy();
+    expect(await screen.findByText("Todavía no diseñaste placas para historias.")).toBeTruthy();
     cleanup();
 
     reloop.routes["GET /api/studio/pieces"] = {
@@ -406,7 +406,7 @@ describe("the Studio", () => {
       job({ id: "pieza-de-nuevo", kind: "carousel", resources: [`piece:${CAROUSEL}`], request: "Hacé de nuevo" }),
     );
     mountAt("/studio", reloop.baseUrl);
-    await screen.findByRole("heading", { level: 1, name: "¿Qué historias armamos?" });
+    await screen.findByRole("heading", { level: 1, name: "¿Qué historia diseñamos?" });
     await waitFor(() => expect(requestsTo(reloop, "GET", "/api/production/jobs")).not.toHaveLength(0));
     expect(screen.queryByRole("region", { name: "Estado del pedido" })).toBeNull();
 
@@ -813,7 +813,7 @@ describe("the Studio", () => {
   it("a piece leaves the tabs out, and the header's «Estudio» goes back to the home of the piece's tab", async () => {
     const router = mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
     await screen.findByRole("heading", { level: 1, name: "Cinco errores al editar" });
-    expect(screen.queryByRole("tab", { name: "Historias" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Placas para historias" })).toBeNull();
 
     await user.click(within(topBar()).getByRole("link", { name: "Estudio" }));
 

@@ -280,8 +280,8 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
     routePath: "/studio",
     url: "/studio",
     fixture: "studio",
-    protagonistIs: "las historias armadas",
-    protagonist: (page) => page.getByRole("heading", { name: "Tus historias" }),
+    protagonistIs: "las placas diseñadas",
+    protagonist: (page) => page.getByRole("heading", { name: "Tus placas" }),
     frequentTask: {
       description: "abrir una pieza armada para revisarla",
       maxClicks: 1,
