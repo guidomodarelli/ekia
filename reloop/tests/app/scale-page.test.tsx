@@ -1,9 +1,10 @@
 /**
- * Contenido a escala (`/scale`) in the React app, mounted for real in jsdom against a server that answers like Reloop:
+ * Variantes de video (`/scale`) in the React app, mounted for real in jsdom against a server that answers like Reloop:
  * the projects zone and its menu, a board with its sheet, videos and render queue in every state, the tabs, the
- * variant builder and «Renderizar con Claude», «Renderizar los completos», a new project waiting for Claude, and the
+ * variant builder and «Generar con Claude», «Generar los completos», a new project waiting for Claude, and the
  * errors the person sees. No mocks of fetch, React or TanStack.
  */
+import { pieceLabel } from "../../web/src/comun/scale-labels.ts";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
@@ -20,14 +21,14 @@ const BOARD: Board = {
   campana: "Reel",
   creadora: "Guido",
   quien: "Grabó",
-  resumen: "El crudo cortado del mate.",
+  resumen: "Las mejores tomas del mate.",
   carpeta: "fold0001",
   armador: true,
   modo: "cortes",
   grupos: [
     {
       id: "completo",
-      nombre: "Tu crudo cortado",
+      nombre: "Solo cortes",
       largo: "La mejor toma de cada parte",
       como: "De acá salen las piezas.",
       donde: "Reels",
@@ -38,7 +39,7 @@ const BOARD: Board = {
       id: "f1",
       nombre: "Mate en 30 segundos",
       perfume: "Mate en 30 segundos",
-      archivo: "Mate · crudo cortado",
+      archivo: "Mate · Solo cortes",
       que: "Reel",
       dur: 30,
       mini: "/thumb/c000000001",
@@ -207,7 +208,7 @@ const WAITING: Board = {
 
 let reloop: FakeReloop | null = null;
 
-/** Starts a fake Reloop with Contenido a escala's routes; `extra` adds or replaces routes. */
+/** Starts a fake Reloop with Variantes de video's routes; `extra` adds or replaces routes. */
 async function startScaleReloop(extra: FakeRoutes = {}): Promise<FakeReloop> {
   let jobs = [...JOBS];
   reloop = await startFakeReloop({
@@ -271,7 +272,7 @@ async function startScaleReloop(extra: FakeRoutes = {}): Promise<FakeReloop> {
         id: "r00000000ff",
         fuente: body.fuente,
         piezas: body.piezas ?? [],
-        nombre: `Variante · ${(body.piezas ?? []).join(" + ")}`,
+        nombre: `Variante · ${(body.piezas ?? []).map(pieceLabel).join(" + ")}`,
         estado: "pendiente",
         creado: "2026-11-29T12:00:00.000Z",
       };
@@ -321,7 +322,7 @@ describe("scale: projects", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "Todavía no armaste ningún proyecto" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "+ Nuevo proyecto" })).toBeTruthy();
-    await waitFor(() => expect(document.title).toBe("Contenido a escala | Reloop"));
+    await waitFor(() => expect(document.title).toBe("Variantes de video | Reloop"));
   });
 
   it("opens the project of ?p=, marks it in its group and the sidebar's section", async () => {
@@ -338,7 +339,7 @@ describe("scale: projects", () => {
     const clients = within(zone).getByRole("group", { name: "Clientes" });
     expect(within(clients).getByRole("button", { name: /^Proyecto que espera a Claude/ })).toBeTruthy();
     const nav = screen.getByRole("navigation", { name: "Reloop" });
-    const scaleLink = within(nav).getByRole("link", { name: "Contenido a escala" });
+    const scaleLink = within(nav).getByRole("link", { name: "Variantes de video" });
     expect(scaleLink.getAttribute("aria-current")).toBe("page");
     expect(scaleLink.getAttribute("href")).toBe("/scale");
   });
@@ -351,7 +352,7 @@ describe("scale: projects", () => {
     const project = await within(zone).findByRole("button", { name: "Mate en 30 segundos" });
     expect(
       within(zone).queryByRole("group", { name: "Clientes" }),
-      "ERROR: Contenido a escala muestra un grupo sin proyectos. POR QUÉ: es una fila que no dice ni hace nada. CÓMO: revisá qué grupos se listan en project-zone.tsx.",
+      "ERROR: Variantes de video muestra un grupo sin proyectos. POR QUÉ: es una fila que no dice ni hace nada. CÓMO: revisá qué grupos se listan en project-zone.tsx.",
     ).toBeNull();
 
     fireEvent.dragStart(project, { dataTransfer: { setData: () => undefined, effectAllowed: "" } });
@@ -435,7 +436,7 @@ describe("scale: the board", () => {
 
     const progress = await screen.findByRole("region", { name: "Listo para distribuir" });
     expect(within(progress).getByText(/0 de 3/)).toBeTruthy();
-    const sheet = await screen.findByRole("list", { name: "Piezas de Mate · crudo cortado" });
+    const sheet = await screen.findByRole("list", { name: "Piezas de Mate · Solo cortes" });
     expect(within(sheet).getAllByRole("listitem")).toHaveLength(5);
     expect(within(sheet).getByText(/Falta · Un gancho que falta grabar/)).toBeTruthy();
 
@@ -445,7 +446,7 @@ describe("scale: the board", () => {
     expect(within(row(/^Versión A/)).getByText("Para revisar")).toBeTruthy();
     expect(within(row(/^Versión C sin gancho/)).getByText("Sin hacer")).toBeTruthy();
     expect(within(row(/^Variante esperando/)).getByText("Espera a Claude")).toBeTruthy();
-    expect(within(row(/^Variante en curso/)).getByText("Renderizando")).toBeTruthy();
+    expect(within(row(/^Variante en curso/)).getByText("En proceso")).toBeTruthy();
     expect(
       within(row(/^Variante en curso/))
         .getByRole("link", { name: /Ir al chat/ })
@@ -483,7 +484,7 @@ describe("scale: the board", () => {
     mountAt("/scale?p=mate", server);
     const row = await screen.findByRole("listitem", { name: "Versión A" });
     fireEvent.click(within(row).getByRole("button", { name: "Versión A" }));
-    const generate = within(row).queryByRole("button", { name: "Renderizar con Claude" });
+    const generate = within(row).queryByRole("button", { name: "Generar con Claude" });
     assert.isNotNull(generate, deliveryDiagnosis);
     assert.isNull(within(row).queryByRole("link"), deliveryDiagnosis);
     fireEvent.click(generate);
@@ -494,7 +495,7 @@ describe("scale: the board", () => {
       deliveryDiagnosis,
     );
     const tabs = screen.getByRole("group", { name: "Filtrar videos" });
-    fireEvent.click(within(tabs).getByRole("button", { name: /Renderizando/ }));
+    fireEvent.click(within(tabs).getByRole("button", { name: /En proceso/ }));
     assert.isNotNull(screen.queryByRole("listitem", { name: "Versión A" }), deliveryDiagnosis);
   });
 
@@ -520,7 +521,7 @@ describe("scale: the board", () => {
     const server = await startScaleReloop({ ["GET " + path]: { status: 500, body: { error: "Sin respuesta" } } });
     mountAt("/scale?p=mate", server);
     const again = await screen.findByRole("button", { name: "Probar de nuevo" });
-    assert.isNull(screen.queryByRole("button", { name: /Renderizar los completos/ }), deliveryDiagnosis);
+    assert.isNull(screen.queryByRole("button", { name: /Generar los completos/ }), deliveryDiagnosis);
     server.routes["GET " + path] = { status: 200, body: path === "/api/videos" ? [] : { trabajos: [] } };
     fireEvent.click(again);
     assert.isNotNull(await screen.findByRole("listitem", { name: "Versión A" }), deliveryDiagnosis);
@@ -543,11 +544,11 @@ describe("scale: the board", () => {
     };
     const incomplete = open("Versión C sin gancho");
     expect(
-      within(incomplete).queryByRole("button", { name: "Renderizar con Claude" }),
+      within(incomplete).queryByRole("button", { name: "Generar con Claude" }),
       "ERROR: ofrece renderizar un video al que le falta una pieza. POR QUÉ: Claude no lo puede hacer. CÓMO: usá renderAllPlan en video-row.tsx.",
     ).toBeNull();
     const ready = open("Versión B lista para hacer");
-    fireEvent.click(await within(ready).findByRole("button", { name: "Renderizar con Claude" }));
+    fireEvent.click(await within(ready).findByRole("button", { name: "Generar con Claude" }));
 
     await waitFor(() =>
       expect(sent(server, "POST", "/api/scale/mate/render")).toEqual([
@@ -568,7 +569,7 @@ describe("scale: the board", () => {
     const server = await startScaleReloop();
     mountAt("/scale?p=mate", server);
     const tabs = await screen.findByRole("group", { name: "Filtrar videos" });
-    fireEvent.click(await within(tabs).findByRole("button", { name: /Renderizando\s*2/ }));
+    fireEvent.click(await within(tabs).findByRole("button", { name: /En proceso\s*2/ }));
 
     const videos = await screen.findByRole("list", { name: "Videos de Mate en 30 segundos" });
     await waitFor(() => expect(within(videos).getAllByRole("listitem")).toHaveLength(2));
@@ -596,9 +597,9 @@ describe("scale: the builder", () => {
   it("builds a variant by tapping the sheet, checks it and sends it to Claude", async () => {
     const server = await startScaleReloop();
     mountAt("/scale?p=mate", server);
-    const sheet = await screen.findByRole("list", { name: "Piezas de Mate · crudo cortado" });
-    for (const id of ["H1", "C1", "CTA1"])
-      fireEvent.click(within(sheet).getByRole("button", { name: new RegExp(`^${id} `) }));
+    const sheet = await screen.findByRole("list", { name: "Piezas de Mate · Solo cortes" });
+    for (const label of ["Gancho 1", "Cuerpo 1", "Cierre 1"])
+      fireEvent.click(within(sheet).getByRole("button", { name: new RegExp(`^${label} `) }));
 
     const builder = screen.getByRole("region", { name: "Armá una variante" });
     const lane = within(builder).getByRole("list", { name: "Piezas de la variante" });
@@ -611,10 +612,10 @@ describe("scale: the builder", () => {
       { id: "CTA1" },
     ]);
 
-    fireEvent.click(within(lane).getByRole("button", { name: "Sacar H1" }));
-    fireEvent.click(within(sheet).getByRole("button", { name: /^H2 / }));
+    fireEvent.click(within(lane).getByRole("button", { name: "Sacar Gancho 1" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: /^Gancho 2 / }));
     await waitFor(() => expect(within(lane).getAllByRole("listitem")).toHaveLength(3));
-    fireEvent.click(within(builder).getByRole("button", { name: /Renderizar con Claude/ }));
+    fireEvent.click(within(builder).getByRole("button", { name: /Generar con Claude/ }));
 
     await waitFor(() =>
       expect(sent(server, "POST", "/api/scale/mate/render")).toEqual([
@@ -622,7 +623,7 @@ describe("scale: the builder", () => {
       ]),
     );
     const videos = screen.getByRole("list", { name: "Videos de Mate en 30 segundos" });
-    const row = await within(videos).findByRole("listitem", { name: /^Variante · C1 \+ CTA1 \+ H2/ });
+    const row = await within(videos).findByRole("listitem", { name: /^Variante · Cuerpo 1 \+ Cierre 1 \+ Gancho 2/ });
     expect(within(row).getByText("Espera a Claude")).toBeTruthy();
     expect(within(lane).queryAllByRole("listitem")).toHaveLength(0);
     expect(within(builder).getByText(/Mandado a Claude/)).toBeTruthy();
@@ -640,7 +641,7 @@ describe("scale: the builder", () => {
     });
     mountAt("/scale?p=mate", server);
     await waitFor(() => assert.isFunction(release, diagnosis));
-    const batch = { name: /Renderizar los completos/ };
+    const batch = { name: /Generar los completos/ };
     const offeredEarly = screen.queryByRole("button", batch);
     release();
     await screen.findByRole("listitem", { name: "Variante hecha" });
@@ -648,15 +649,15 @@ describe("scale: the builder", () => {
     assert.isNull(screen.queryByRole("button", batch), diagnosis);
   });
 
-  it("sends «Renderizar los completos» after confirming, with what stays out", async () => {
+  it("sends «Generar los completos» after confirming, with what stays out", async () => {
     // In this case version B has not already been delivered under the name «Variante hecha».
     const server = await startScaleReloop({
       "GET /api/scale/mate/render": { status: 200, body: { trabajos: JOBS.filter((job) => !job.vid) } },
     });
     mountAt("/scale?p=mate", server);
-    fireEvent.click(await screen.findByRole("button", { name: /Renderizar los completos\s*1/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Generar los completos\s*1/ }));
 
-    const dialog = await screen.findByRole("dialog", { name: /¿Seguro que querés renderizar 1 video\?/ });
+    const dialog = await screen.findByRole("dialog", { name: /¿Seguro que querés generar 1 video\?/ });
     expect(within(dialog).getByText(/Versión B lista para hacer/)).toBeTruthy();
     expect(within(dialog).getByText(/1 que ya está hecho/)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Sí, estoy de acuerdo" }));
@@ -682,11 +683,11 @@ describe("scale: the builder", () => {
     // C1 + CTA1 was never made nor queued: H2 + CTA1 is the queued «Variante esperando», and once the jobs load, sending it
     // only says «Ya está en la cola» instead of reaching the server, so the test would depend on how fast they load
     mountAt("/scale?p=mate", server);
-    const sheet = await screen.findByRole("list", { name: "Piezas de Mate · crudo cortado" });
-    fireEvent.click(within(sheet).getByRole("button", { name: /^C1 / }));
-    fireEvent.click(within(sheet).getByRole("button", { name: /^CTA1 / }));
+    const sheet = await screen.findByRole("list", { name: "Piezas de Mate · Solo cortes" });
+    fireEvent.click(within(sheet).getByRole("button", { name: /^Cuerpo 1 / }));
+    fireEvent.click(within(sheet).getByRole("button", { name: /^Cierre 1 / }));
     const builder = screen.getByRole("region", { name: "Armá una variante" });
-    fireEvent.click(await within(builder).findByRole("button", { name: /Renderizar con Claude/ }));
+    fireEvent.click(await within(builder).findByRole("button", { name: /Generar con Claude/ }));
 
     expect(await within(builder).findByText(/Ya hay 40 videos esperando a Claude/)).toBeTruthy();
   });
@@ -719,13 +720,13 @@ describe("scale: a text over its limit", () => {
     await user.click(field);
     await user.paste("n".repeat(95));
     expect(field.value.length, "ERROR: el diálogo cortó el nombre pegado").toBe(95);
-    await user.click(within(dialog).getByRole("button", { name: "Crear sin crudo por ahora" }));
+    await user.click(within(dialog).getByRole("button", { name: "Cargar la grabación después" }));
     expect(await within(dialog).findByText(refusal("El nombre del proyecto", 95, 80))).toBeTruthy();
     expect(field.value).toHaveLength(95);
 
     await user.clear(field);
     await user.paste("Mate del viernes");
-    await user.click(within(dialog).getByRole("button", { name: "Crear sin crudo por ahora" }));
+    await user.click(within(dialog).getByRole("button", { name: "Cargar la grabación después" }));
     await waitFor(() =>
       expect(sent(server, "POST", "/api/scale").at(-1)).toMatchObject({ nombre: "Mate del viernes" }),
     );
@@ -739,15 +740,17 @@ describe("scale: a text over its limit", () => {
     mountAt("/scale?p=espera", server);
     const user = userEvent.setup();
     await screen.findByRole("heading", { level: 1, name: "Proyecto que espera a Claude" });
-    await user.click(screen.getByRole("button", { name: "Cargar el crudo" }));
-    const dialog = await screen.findByRole("dialog", { name: "Cargá el crudo" });
+    await user.click(screen.getByRole("button", { name: "Cargar la grabación" }));
+    const dialog = await screen.findByRole("dialog", { name: "Cargá la grabación" });
     await user.upload(within(dialog).getByLabelText(/Arrastrá acá el video que grabaste/), videoFile("crudo.mov"));
     await user.click(within(dialog).getByRole("button", { name: "¿Pesa mucho? Pegá dónde está en tu compu" }));
-    const path = within(dialog).getByRole("textbox", { name: "Dónde está el crudo en tu compu" }) as HTMLInputElement;
+    const path = within(dialog).getByRole("textbox", {
+      name: "Dónde está la grabación en tu compu",
+    }) as HTMLInputElement;
     await user.click(path);
     await user.paste("/r".repeat(160));
     await user.click(within(dialog).getByRole("button", { name: /seguir/i }));
-    expect(await within(dialog).findByText(refusal("La ubicación del crudo", 320, 300))).toBeTruthy();
+    expect(await within(dialog).findByText(refusal("La ubicación de la grabación", 320, 300))).toBeTruthy();
     expect(path.value).toHaveLength(320);
     expect(server.requests.some((request) => request.path.startsWith("/api/upload/"))).toBe(false);
     expect(sent(server, "PATCH", "/api/scale/espera")).toEqual([]);
@@ -788,7 +791,7 @@ describe("scale: a text over its limit", () => {
     await user.click(within(preview).getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(draft()[0]?.nota).toHaveLength(450));
 
-    await user.click(within(preview).getByRole("button", { name: /Renderizar con Claude/ }));
+    await user.click(within(preview).getByRole("button", { name: /Generar con Claude/ }));
     await user.click(await screen.findByRole("button", { name: /Mandar|Sí/ }));
     await waitFor(() =>
       expect(
@@ -818,7 +821,7 @@ describe("scale: a new project", () => {
     const steps = screen.getByRole("list", { name: "Qué falta" });
     const items = within(steps).getAllByRole("listitem");
     expect(items[0]?.textContent).toContain("Todavía no cargaste el video que grabaste.");
-    expect(within(items[0]!).getByRole("button", { name: "Cargar el crudo" })).toBeTruthy();
+    expect(within(items[0]!).getByRole("button", { name: "Cargar la grabación" })).toBeTruthy();
     expect(within(items[1]!).getByRole("button", { name: "Elegir" })).toBeTruthy();
     expect(screen.getByText("Guion del mate")).toBeTruthy();
     expect(screen.getByText(/Viene de Guiones/)).toBeTruthy();
@@ -842,7 +845,7 @@ describe("scale: a new project", () => {
 
     expect(await screen.findByRole("button", { name: "Copiar para Claude" })).toBeTruthy();
     expect(screen.getByText(/Listo para Claude/)).toBeTruthy();
-    expect(screen.getByText("Crudo cortado")).toBeTruthy();
+    expect(screen.getByText("Solo cortes")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Prender Claude atento" }));
     expect(
       await screen.findByText(/Claude atento ya lo tiene/),
@@ -885,10 +888,10 @@ describe("scale: the project dialogs", () => {
 
     await user.click(screen.getByRole("button", { name: "+ Nuevo proyecto" }));
     const dialog = await screen.findByRole("dialog", { name: "Nuevo proyecto" });
-    expect(dialog.textContent).toContain("Un proyecto es un crudo (o varios) del que salen muchos videos");
+    expect(dialog.textContent).toContain("Combiná partes de una o más grabaciones para armar distintos videos.");
     await user.type(within(dialog).getByRole("textbox", { name: "Nombre del proyecto" }), "Mate del viernes");
     await user.click(within(dialog).getByRole("radio", { name: "Clientes" }));
-    expect(within(dialog).getByRole("button", { name: "Crear sin crudo por ahora" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Cargar la grabación después" })).toBeTruthy();
 
     await user.upload(
       within(dialog).getByLabelText(/Arrastrá acá el video que grabaste/),
@@ -955,14 +958,14 @@ describe("scale: the project dialogs", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  it("«Cargar el crudo» takes where it is on the computer instead of uploading it, and stays on the project", async () => {
+  it("«Cargar la grabación» takes where it is on the computer instead of uploading it, and stays on the project", async () => {
     const server = await startScaleReloop({ "PATCH /api/scale/espera": PATCHED_WAITING });
     const router = mountAt("/scale?p=espera", server);
     const user = userEvent.setup();
     await screen.findByRole("heading", { level: 1, name: "Proyecto que espera a Claude" });
 
-    await user.click(screen.getByRole("button", { name: "Cargar el crudo" }));
-    const dialog = await screen.findByRole("dialog", { name: "Cargá el crudo" });
+    await user.click(screen.getByRole("button", { name: "Cargar la grabación" }));
+    const dialog = await screen.findByRole("dialog", { name: "Cargá la grabación" });
     expect(within(dialog).queryByRole("textbox", { name: "Nombre del proyecto" })).toBeNull();
     expect((within(dialog).getByRole("button", { name: "Subir y seguir" }) as HTMLButtonElement).disabled).toBe(true);
     expect(within(dialog).queryByRole("button", { name: /Pegá dónde está/ })).toBeNull();
@@ -970,7 +973,7 @@ describe("scale: the project dialogs", () => {
     await user.upload(within(dialog).getByLabelText(/Arrastrá acá el video que grabaste/), videoFile("crudo.mov"));
     await user.click(within(dialog).getByRole("button", { name: "¿Pesa mucho? Pegá dónde está en tu compu" }));
     await user.click(within(dialog).getByRole("button", { name: "Sacar crudo.mov" }));
-    const path = within(dialog).getByRole("textbox", { name: "Dónde está el crudo en tu compu" });
+    const path = within(dialog).getByRole("textbox", { name: "Dónde está la grabación en tu compu" });
     await user.type(path, "/Users/vos/Movies/Guion del viernes");
     await user.click(within(dialog).getByRole("button", { name: "Seguir" }));
 
@@ -992,7 +995,7 @@ describe("scale: the project dialogs", () => {
 
     await user.click(screen.getByRole("button", { name: "Elegir" }));
     const dialog = await screen.findByRole("dialog", { name: "¿Cómo lo trabaja Claude?" });
-    expect(within(dialog).getByRole("radio", { name: "Crudo cortado" })).toBeTruthy();
+    expect(within(dialog).getByRole("radio", { name: "Solo cortes" })).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Después" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(server.requests.some((request) => request.method === "PATCH")).toBe(false);

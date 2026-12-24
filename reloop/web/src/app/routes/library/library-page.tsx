@@ -477,7 +477,7 @@ export function LibraryPage() {
                     title="Los videos de esta carpeta pasan a ser los crudos de un proyecto: Claude los corta en muchos videos"
                     onClick={() => openProject(shownFolder)}
                   >
-                    Llevar a Contenido a escala
+                    Crear variantes
                   </Button>
                   <Button variant="outline" size="sm" onClick={() => void actions.createFolder(shownFolder.id)}>
                     Nueva subcarpeta

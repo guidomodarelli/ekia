@@ -1,5 +1,5 @@
 /**
- * What the «Claude atento» card says, the same in Contenido a escala and in the review (`/v/<id>`).
+ * What the «Claude atento» card says, the same in Variantes de video and in the review (`/v/<id>`).
  *
  * The truth comes from `GET /api/watch` (`server/routes/watch.ts`): whether `tools/watcher.py` asked recently
  * (`listening`), whether Claude is working (`working`), whether reloop.py has just launched it (`starting`) and what
@@ -70,7 +70,7 @@ export const ATTENTIVE_TEXTS = {
   vivo: {
     indicador: "Atento",
     detalle:
-      "Cuando apretás Hacer de nuevo, Aprobado, Renderizar con Claude o armás un proyecto, Claude empieza a trabajar solo en tu compu.",
+      "Cuando apretás Hacer de nuevo, Aprobado, Generar con Claude o armás un proyecto, Claude empieza a trabajar solo en tu compu.",
   },
   trab: {
     indicador: "Trabajando en lo que pediste",
@@ -133,7 +133,7 @@ export const VIDEO_ATTENTIVE_TEXTS = {
   noRecibio: "Claude atento no recibió el pedido: probá de nuevo.",
   /** Why the status control is disabled while Claude has the video (the server answers the same with a 409). */
   estadoBloqueado: "Claude está corrigiendo este video: cuando termine, podés cambiarle el estado.",
-  /** «Mostrar en Finder» (review and Contenido a escala): the folder is opened by Claude atento, from the floating button. */
+  /** «Mostrar en Finder» (review and Variantes de video): the folder is opened by Claude atento, from the floating button. */
   carpetaPrendelo: "Prendé «Claude atento» (el switch de abajo a la derecha): es el que abre la carpeta en tu compu.",
   carpetaNoResponde:
     "Claude atento no responde en tu compu. Fijate que esté prendida y que la luz de abajo a la derecha esté verde.",
@@ -284,7 +284,7 @@ export const DOCK_TEXTS = {
   done: (t: string) => `Listo: Claude corrigió ${t}`,
   listoSinVersion: (t: string) => `Listo: Claude terminó con ${t}, sin versión nueva`,
   failed: (t: string) => `Claude no pudo corregir ${t}`,
-  /** A job that is not one video (Renderizar, Proyecto nuevo): what `progress.task` says. */
+  /** A job that is not one video (Generar, Proyecto nuevo): what `progress.task` says. */
   trabajandoEn: (que: string) => `Claude está con «${que}»`,
   trabajoListo: (que: string) => `Listo: «${que}»`,
   trabajoNoPudo: (que: string) => `Claude no pudo terminar «${que}»`,

@@ -192,7 +192,7 @@ export function ProjectZone() {
                   variant="outline"
                   size="sm"
                   className={OPEN}
-                  title="Llevar esta carpeta a Contenido a escala"
+                  title="Crear variantes con esta carpeta"
                   onClick={() => scale.folderToProject(folder)}
                 >
                   <span className="truncate">📁 {folderLabel(folder)}</span>

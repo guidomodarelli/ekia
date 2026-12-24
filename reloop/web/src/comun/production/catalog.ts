@@ -8,7 +8,7 @@ export const assetLabels = {
   video: "Video",
   story: "Historia",
   piece: "Estudio",
-  scale: "A escala",
+  scale: "Variantes",
 } as const;
 export const stages = {
   idea: "Idea",

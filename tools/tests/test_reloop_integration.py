@@ -415,23 +415,23 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertIn("Esta página no existe", page)
 
     def test_contenido_a_escala_is_the_react_app_and_its_queue_reaches_reloop(self):
-        """Contenido a escala (`/scale`, with its `?p=` and `?elegir=1`) is served by the React app and the old page is
+        """Variantes de video (`/scale`, with its `?p=` and `?elegir=1`) is served by the React app and the old page is
         gone; the calls the page makes reach the real server: create a project, give it a sheet with a builder, ask
-        «Renderizar con Claude» and read its state back as the page does (and as Claude moves it), and the errors the
+        «Generar con Claude» and read its state back as the page does (and as Claude moves it), and the errors the
         page shows (an unknown piece, a missing board)."""
         for route in ("/scale", "/scale?p=mi-proyecto&elegir=1"):
             with self.subTest(route=route):
                 status, content_type, page = self.server.fetch_text(route)
                 self.assertEqual((status, content_type.split(";")[0]), (200, "text/html"), page[:300])
                 self.assertIn('src="/reloop-app/reloop-app.js"', page, "ERROR: /scale no sirve la app de React. POR QUÉ: "
-                              "Contenido a escala se migró a la app. CÓMO: sumá /scale a reloop/web/public/app-routes.json.")
-                self.assertIn("<title>Contenido a escala | Reloop</title>", page)
+                              "Variantes de video se migró a la app. CÓMO: sumá /scale a reloop/web/public/app-routes.json.")
+                self.assertIn("<title>Variantes de video | Reloop</title>", page)
                 self.assertNotIn("/claude-atento.js", page)   # the app's layout puts the floating button
         _, _, old_page = self.server.fetch_text("/scale.html")
-        self.assertNotIn('<script src="/proyecto.js">', old_page, "ERROR: la página vieja de Contenido a escala se sigue "
+        self.assertNotIn('<script src="/proyecto.js">', old_page, "ERROR: la página vieja de Variantes de video se sigue "
                          "sirviendo. POR QUÉ: se migró a la app. CÓMO: borrá reloop/web/scale.html.")
         _, _, bundle = self.server.fetch_text("/reloop-app/reloop-app.js")
-        for text in ("Armá una variante", "Renderizar con Claude", "Todavía no armaste ningún proyecto"):
+        for text in ("Armá una variante", "Generar con Claude", "Todavía no armaste ningún proyecto"):
             self.assertIn(text, bundle, f"ERROR: la app compilada no trae «{text}». CÓMO: revisá web/src/app/routes/scale.")
 
         # the page creates a project («+ Nuevo proyecto»), which waits for Claude, and lists it
@@ -447,7 +447,7 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual((changed["tablero"]["nombre"], changed["tablero"]["oculto"]), ("Escala renombrada", True))
 
         # Claude uploads the sheet: the page's builder sends a variant and reads the queue
-        vid = self.new_video_with_file("Crudo cortado de prueba")   # «listo» checks the video file is in Reloop
+        vid = self.new_video_with_file("Solo cortes de prueba")   # «listo» checks the video file is in Reloop
         sheet = {"fuentes": [{"id": "f1", "nombre": "Prueba", "perfume": "Prueba", "archivo": "prueba", "dur": 10, "base": "A",
                               "versiones": {"A": {"vid": vid, "dur": 10}},
                               "partes": [{"id": "H1", "tipo": "hook", "t": [0, 3], "d": 3, "texto": "Hola", "play": {"A": [0, 3]}},
@@ -459,10 +459,13 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual(status, 200, body)
         job = body["trabajo"]
         self.assertEqual((job["piezas"], job["estado"], job["estilo"]), (["H1", "CTA1"], "pendiente", ""))
+        self.assertEqual(job["nombre"], "Variante · Gancho 1 + Cierre 1",
+                         "ERROR: el pedido muestra códigos en lugar de los nombres del armador. POR QUÉ: no se reconoce "
+                         "la variante al volver al tablero. CÓMO: revisá el nombre predeterminado en server/routes/scale.ts.")
         status, queue = self.server.request("GET", f"/api/scale/{board_id}/render")
         self.assertEqual(status, 200, queue)
         self.assertEqual([t["id"] for t in queue["trabajos"]], [job["id"]], "ERROR: el pedido no aparece en la cola que lee "
-                         "la página. POR QUÉ: la fila «Renderizando» sale de GET /api/scale/<id>/render. CÓMO: revisá "
+                         "la página. POR QUÉ: la fila «En proceso» sale de GET /api/scale/<id>/render. CÓMO: revisá "
                          "scaleRenderRoute en reloop/web/src/server.")
         status, helper = self.server.request("GET", "/api/scale-helper")
         self.assertEqual((status, helper), (200, {"alive": False}))   # without the helper the page shows «Espera a Claude»
@@ -504,7 +507,7 @@ class ReloopPromisesTests(unittest.TestCase):
         # the errors the page shows as they come
         status, body = self.server.request("POST", f"/api/scale/{board_id}/render", {"fuente": "f1", "piezas": ["H9"]})
         self.assertEqual(status, 400)
-        self.assertEqual(body["error"], "La pieza H9 no existe en este tablero")
+        self.assertEqual(body["error"], "La pieza Gancho 9 no existe en este tablero")
         status, body = self.server.request("GET", "/api/scale/no-existe-este")
         self.assertEqual(status, 404, body)
         status, body = self.server.request("DELETE", f"/api/scale/{board_id}")
@@ -724,7 +727,7 @@ class ReloopPromisesTests(unittest.TestCase):
                          "POR QUÉ: los diálogos de proyecto pasaron a la app (components/project-dialogs.tsx). CÓMO: "
                          "borralo de reloop/web/public/.")
         _, _, bundle = self.server.fetch_text("/reloop-app/reloop-app.js")
-        for text in ("Tus videos", "Papelera", "¿Qué grabamos?", "Llevar esta carpeta a Contenido a escala",
+        for text in ("Tus videos", "Papelera", "¿Qué grabamos?", "Crear variantes con esta carpeta",
                      "¿Pesa mucho? Pegá dónde está en tu compu", "¿Cómo lo trabaja Claude?"):
             self.assertIn(text, bundle, f"ERROR: la app compilada no trae «{text}». CÓMO: revisá web/src/app/routes/library.")
 

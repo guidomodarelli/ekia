@@ -1,9 +1,10 @@
 /**
  * «Ver cómo queda», on the shared {@link Dialog}: the variant of a builder plays at once, without rendering, with its
- * lines on the side (tap one to play from there), the new cuts to listen to, the check, and «Renderizar con Claude».
+ * lines on the side (tap one to play from there), the new cuts to listen to, the check, and «Generar con Claude».
  * Each line can carry a note for Claude, and «+» adds a new scene after it: how long it lasts (0 to 10 s), what should
  * happen, music and sound effects. Tapping the screen or Space pauses; Escape closes the note, then the preview.
  */
+import { GENERATE_VIDEO, pieceLabel } from "../../../comun/scale-labels.ts";
 import { X } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { cn } from "cn";
@@ -86,7 +87,7 @@ function Slate({ clip, item }: { clip: PreviewClip; item: DraftItem | undefined 
           <p className="m-0">{piece?.texto}</p>
           <small className="text-[13px] leading-[1.45] text-muted-foreground">
             {piece?.imported
-              ? `Viene de "${piece.imported.boardName}" y todavía no tiene una versión editada: Claude la corta del crudo.`
+              ? `Viene de "${piece.imported.boardName}" y todavía no tiene una versión editada: Claude la corta de la grabación.`
               : "Todavía no tiene una versión editada."}
           </small>
         </>
@@ -335,7 +336,7 @@ function PreviewBody({
       </div>
       <div className="flex min-w-0 flex-col min-[761px]:max-h-[min(80svh,760px)] min-[761px]:min-h-0">
         <div className="flex items-center pr-8">
-          <p className={EYEBROW}>Vista previa · sin renderizar</p>
+          <p className={EYEBROW}>Vista previa</p>
         </div>
         <h3 className="m-0 mt-1 flex flex-wrap items-center gap-1.5 display-title text-[28px] leading-[1.1]">
           {items.length} pieza{items.length > 1 ? "s" : ""} · ≈ {Math.round(draftDuration(data, source, items))} s{" "}
@@ -416,8 +417,8 @@ function PreviewBody({
               <p className={cn(EYEBROW, "w-full")}>Cortes nuevos · escuchá si quedan naturales</p>
               {cuts.map((cut) => (
                 <Button variant="outline" key={cut} size="sm" onClick={() => jump(cut)}>
-                  ▶ {items[cut]?.nuevo ? "escena nueva" : items[cut]?.id} →{" "}
-                  {items[cut + 1]?.nuevo ? "escena nueva" : items[cut + 1]?.id}
+                  ▶ {items[cut]?.nuevo ? "escena nueva" : pieceLabel(items[cut]?.id)} →{" "}
+                  {items[cut + 1]?.nuevo ? "escena nueva" : pieceLabel(items[cut + 1]?.id)}
                 </Button>
               ))}
             </div>
@@ -431,7 +432,7 @@ function PreviewBody({
             <span className="inline-flex" tabIndex={whyNot ? 0 : undefined}>
               <Button variant="default" disabled={!!whyNot || sending} onClick={() => void render()}>
                 <SparkIcon />
-                Renderizar con Claude
+                {GENERATE_VIDEO}
               </Button>
             </span>
           </Tooltip>
@@ -485,7 +486,7 @@ function PartLine({
           onClick={onPlay}
           title="Reproducir desde acá"
         >
-          <b className="min-w-[30px] flex-none text-[11px] font-medium">{piece?.id ?? item.id}</b>
+          <b className="min-w-[30px] flex-none text-[11px] font-medium">{pieceLabel(piece?.id ?? item.id)}</b>
           <span>
             {piece?.falta && !piece.imported ? (piece.grabada ? "Sin editar · " : "Falta · ") : ""}
             {piece?.texto}
@@ -522,7 +523,7 @@ function PartLine({
       ) : null}
       {noteOpen ? (
         <NoteEditor
-          pieceId={piece?.id ?? item.id}
+          pieceName={pieceLabel(piece?.id ?? item.id)}
           saved={item.nota ?? ""}
           onSave={onSaveNote}
           onCancel={onCancelNote}
@@ -534,12 +535,12 @@ function PartLine({
 
 /** The note for Claude of a line, being written: Ctrl/⌘+Enter or «Guardar» keeps it, «Borrar nota» deletes it. */
 function NoteEditor({
-  pieceId,
+  pieceName,
   saved,
   onSave,
   onCancel,
 }: {
-  pieceId: string | undefined;
+  pieceName: string | undefined;
   saved: string;
   onSave: (note: string) => void;
   onCancel: () => void;
@@ -547,10 +548,10 @@ function NoteEditor({
   const [note, setNote] = useState(saved);
   return (
     <div className="mt-1.5 mb-1 ml-2.5 border-l-2 border-warning py-2 pl-3">
-      <p className={EYEBROW}>Nota para Claude · {pieceId}</p>
+      <p className={EYEBROW}>Nota para Claude · {pieceName}</p>
       <AutoGrowTextarea
         autoFocus
-        aria-label={`Nota para Claude sobre ${pieceId ?? "esta parte"}`}
+        aria-label={`Nota para Claude sobre ${pieceName ?? "esta parte"}`}
         placeholder="Qué querés que Claude haga en esta parte. Ej.: poné un mate blanco con las letras animadas, porque acá aparezco con otra ropa"
         className="mt-1.5 min-h-[84px] w-full"
         value={note}
@@ -606,7 +607,7 @@ function NewScene({
     >
       <div className="flex items-center gap-2">
         <b className="text-xs font-semibold whitespace-nowrap">✦ Escena nueva</b>
-        <small className="text-[11.5px] text-muted-foreground">no está en el crudo: la hace Claude</small>
+        <small className="text-[11.5px] text-muted-foreground">la crea Claude para esta variante</small>
         <IconButton size="icon-xs" className="ml-auto" label="Sacar la escena nueva" icon={<X />} onClick={onRemove} />
       </div>
       <div className="mt-2.5 flex items-center gap-3">

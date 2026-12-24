@@ -448,7 +448,7 @@ describe("library: folders, trash and Claude atento", () => {
 
     const trash = screen.getByRole("button", { name: "Papelera" });
     expect(
-      trash.compareDocumentPosition(screen.getByRole("link", { name: "Contenido a escala" })) &
+      trash.compareDocumentPosition(screen.getByRole("link", { name: "Variantes de video" })) &
         Node.DOCUMENT_POSITION_PRECEDING,
       "ERROR: «Papelera» queda en el medio del menú. POR QUÉ: solo está en Biblioteca y corre las demás secciones: la persona toca una y entra a otra. CÓMO: en app-sidebar.tsx dejá libraryActions después de las secciones.",
     ).toBeTruthy();
@@ -655,10 +655,10 @@ describe("library: new video", () => {
   });
 });
 
-describe("library: Contenido a escala", () => {
+describe("library: Variantes de video", () => {
   const created = { status: 200, body: { id: "mate-ab12", carpeta: "f0000001", crudosCarpeta: "c0000001" } };
 
-  it("«Nuevo proyecto» creates an empty project and goes to it in Contenido a escala", async () => {
+  it("«Nuevo proyecto» creates an empty project and goes to it in Variantes de video", async () => {
     const server = await startLibraryReloop({ "POST /api/scale": created });
     const router = mountAt("/biblioteca", server);
     const user = userEvent.setup();
@@ -682,14 +682,14 @@ describe("library: Contenido a escala", () => {
     expect(server.requests.some((request) => request.method === "PATCH")).toBe(false);
   });
 
-  it("«Llevar a Contenido a escala» turns the open folder into a project, with its name", async () => {
+  it("«Crear variantes» turns the open folder into a project, with its name", async () => {
     const server = await startLibraryReloop({ "POST /api/scale": created });
     const router = mountAt("/biblioteca?carpeta=reels", server);
     const user = userEvent.setup();
     await screen.findByRole("heading", { level: 1, name: "Reels" });
 
-    await user.click(screen.getByRole("button", { name: "Llevar a Contenido a escala" }));
-    const dialog = await screen.findByRole("dialog", { name: "Llevar esta carpeta a Contenido a escala" });
+    await user.click(screen.getByRole("button", { name: "Crear variantes" }));
+    const dialog = await screen.findByRole("dialog", { name: "Crear variantes con esta carpeta" });
     expect((within(dialog).getByRole("textbox", { name: "Nombre del proyecto" }) as HTMLInputElement).value).toBe(
       "Reels",
     );

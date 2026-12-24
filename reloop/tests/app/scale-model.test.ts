@@ -1,6 +1,6 @@
 /**
- * The rules of Contenido a escala (`routes/scale/scale-model.ts`): the pieces of each video, the builder's check, the
- * render queue as the kit sees it, the matching of Reloop's videos, «Renderizar todos» and the preview's stretches.
+ * The rules of Variantes de video (`routes/scale/scale-model.ts`): the pieces of each video, the builder's check, the
+ * render queue as the kit sees it, the matching of Reloop's videos, «Generar todos» and the preview's stretches.
  */
 import { describe, expect, it } from "vitest";
 import type { Board, RenderJob, SheetSource } from "../../web/src/app/api/queries/scale.ts";
@@ -31,7 +31,7 @@ const SOURCE: SheetSource = {
   id: "f1",
   nombre: "Mate",
   perfume: "Mate",
-  archivo: "mate · crudo cortado",
+  archivo: "mate · Solo cortes",
   dur: 30,
   base: "A",
   versiones: { A: { vid: "c000000001", dur: 30 } },
@@ -62,7 +62,7 @@ function board(overrides: Partial<Board> = {}): Board {
     nombre: "Mate en 30 segundos",
     carpeta: "fold0001",
     armador: true,
-    grupos: [{ id: "completo", nombre: "Tu crudo cortado", largo: "La mejor toma de cada parte" }],
+    grupos: [{ id: "completo", nombre: "Solo cortes", largo: "La mejor toma de cada parte" }],
     fuentes: [SOURCE],
     videos: [
       { code: "mate_a", nombre: "Versión A", fuente: "f1", grupo: "completo", receta: ["H1", "C1", "C2", "CTA1"] },
@@ -112,9 +112,9 @@ describe("scale model: pieces", () => {
   it("groups the strip: the body together, missing pieces marked", () => {
     const blocks = stripBlocks(piecesOf(board(), board().videos[2]!));
     expect(blocks.map((block) => [block.label, block.mark, block.prefix])).toEqual([
-      ["H3", "falta", "Falta · "],
+      ["Gancho 3", "falta", "Falta · "],
       ["Cuerpo", null, ""],
-      ["CTA1", null, ""],
+      ["Cierre 1", null, ""],
     ]);
   });
 
@@ -145,24 +145,24 @@ describe("scale model: checking a variant", () => {
 
   it("warns about no hook, a hook in the middle, a repeated piece and no closing", () => {
     expect(texts(ids("O1", "H1", "O1"))).toEqual([
-      "ojo: Arranca sin gancho: poné H1, H2 o H3 al principio.",
-      "ojo: H1 es un gancho y quedó en el medio: los ganchos van al principio.",
-      "ojo: O1 está dos veces.",
-      "ojo: Termina sin cierre: sumá un CTA al final.",
+      "ojo: Poné un gancho al principio.",
+      "ojo: Gancho 1 quedó en el medio. Movelo al principio.",
+      "ojo: Oferta 1 está dos veces.",
+      "ojo: Agregá un cierre al final.",
     ]);
   });
 
   it("warns about steps out of order, a hook that promises steps, and mixing «comentá» with «hacé clic»", () => {
     expect(texts(ids("H2", "C2", "CTA1", "CTA2"))).toEqual([
       "ojo: Los pasos no cierran (Segundo): tienen que ir Primero, Segundo, Tercero… Si usás un paso suelto, sacá la línea que lo numera.",
-      'ojo: H2 promete "paso a paso" y esta variante no tiene los pasos: usá otro gancho o sumá Primero, Segundo…',
+      'ojo: Gancho 2 promete "paso a paso" y esta variante no tiene los pasos: usá otro gancho o sumá Primero, Segundo…',
       'ojo: Mezcla "comentá" con "hacé clic": elegí uno. Comentá es para orgánico; clic, para anuncios.',
     ]);
   });
 
   it("says when Claude builds it (a note, a new scene) and when the same combination already exists", () => {
     expect(texts([{ id: "H1", nota: "título arriba" }, { id: "CTA1" }]).at(-1)).toBe(
-      "claude: Tiene 1 nota: esta variante la arma Claude, no el render automático.",
+      "claude: Tiene 1 nota: esta variante la arma Claude, no el armado automático.",
     );
     const reloop = { mate_a: { vid: "v000000001", created: "2026-11-01", status: "approved" as const, versiones: 1 } };
     const checks = verify(data({ reloop }), SOURCE, ids("H1", "C1", "C2", "CTA1"));
@@ -175,7 +175,7 @@ describe("scale model: checking a variant", () => {
 
   it("does not let a missing piece or an empty new scene be rendered", () => {
     expect(whyNotRenderable(data(), SOURCE, ids("H3", "CTA1"))).toBe(
-      "H3 todavía no está grabada: sacala para poder renderizar",
+      "Gancho 3 todavía no está grabada: sacala para generar el video",
     );
     expect(whyNotRenderable(data(), SOURCE, [{ id: "H1" }, { nuevo: true, d: 3, texto: " " }])).toBe(
       "Escribí qué querés en la escena nueva (en la vista previa)",
@@ -194,7 +194,7 @@ describe("scale model: checking a variant", () => {
         { nuevo: true, d: 2.5, texto: "Comentá MATE" },
       ]),
     ).toBe(
-      "Variante armada en Contenido a escala (Mate en 30 segundos · Mate): H1 + NUEVA (≈ 6 s). Etiqueta: Reel.\n" +
+      "Variante armada en Variantes de video (Mate en 30 segundos · Mate): H1 + NUEVA (≈ 6 s). Etiqueta: Reel.\n" +
         "Hacela a mano: tiene notas, escenas nuevas o partes de otro contenido.\n" +
         "H1: ¿Sabías que el mate…?\n   Nota: más rápido\n" +
         "ESCENA NUEVA (2,5 s · música: no · efectos de sonido: no): Comentá MATE",
@@ -229,13 +229,13 @@ describe("scale model: the queue", () => {
     expect(alreadyDone(data({ jobs }), "f1", ["C1", "H1", "CTA1"])[0]?.same).toBe(false);
   });
 
-  it("plans «Renderizar todos» with what stays out and why", () => {
+  it("plans «Generar todos» with what stays out and why", () => {
     const reloop = { mate_a: { vid: "v000000001", created: "2026-11-01", versiones: 1 } };
     const plan = renderAllPlan(data({ reloop }), SOURCE, "todo");
     expect(plan.ready.map((video) => video.code)).toEqual(["mate_b"]);
     expect(plan.done.map((video) => video.code)).toEqual(["mate_a"]);
-    expect(plan.incomplete).toEqual([{ video: board().videos[2], reason: "H3 sin grabar" }]);
-    expect(plan.label).toBe("Renderizar los completos");
+    expect(plan.incomplete).toEqual([{ video: board().videos[2], reason: "Gancho 3 sin grabar" }]);
+    expect(plan.label).toBe("Generar los completos");
     expect(formatMinutes(4.4)).toBe("4 min");
     expect(formatMinutes(63)).toBe("1 h 5 min");
   });
@@ -293,11 +293,11 @@ describe("scale model: Reloop's videos and projects", () => {
       pedido: { estado: "aclaude", crudos: ["v1"], guion: { titulo: "Guion", lineas: ["Hola"], ganchos: ["Otro"] } },
     });
     expect(projectRequestText(waiting, "Mate", [{ v: "reel", n: "Reel" }], "http://reloop")).toBe(
-      'Armá el proyecto de Contenido a escala "Mate en 30 segundos" (tablero mate).\n' +
+      'Armá el proyecto de Variantes de video "Mate en 30 segundos" (tablero mate).\n' +
         "Crudos en Reloop: http://reloop/v/v1\n" +
         'Cómo: editado con la skill reel ("Reel").\n' +
         'Guion "Guion":\nHola\nGanchos extra:\nOtro\n' +
-        "Separá cada crudo en piezas (ganchos, cuerpo y cierre), subí la ficha al tablero y hacé un video por gancho con ese estilo. Los videos aparecen solos en Contenido a escala.",
+        "Separá cada crudo en piezas (ganchos, cuerpo y cierre), subí la ficha al tablero y hacé un video por gancho con ese estilo. Los videos aparecen solos en Variantes de video.",
     );
   });
 });

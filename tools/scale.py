@@ -1,4 +1,4 @@
-"""Contenido a escala: de un mismo crudo salen muchos videos, de forma ordenada. El tablero queda en la página Contenido a escala de Reloop.
+"""Variantes de video: combiná piezas de tus grabaciones para armar distintos videos en Reloop.
 
   python scale.py upload plan.json
       Revisa el plan y lo sube al tablero (con una miniatura de cada crudo). Se puede subir de nuevo cuando cambie.
@@ -11,16 +11,16 @@
 El armador (v2.5): el mismo video en varias versiones, una por gancho (o por cierre), ya editadas y subidas a Reloop.
   python scale.py sheet <vid A> <vid B> [<vid C>…] --id mi-reel --name "Mi reel" [--folder Reels] [--script <id>]
       Baja y transcribe cada versión, separa los ganchos, las líneas del cuerpo y los cierres, y arma el tablero con
-      armador: una variante por versión. En la página se mueven piezas, «Ver cómo queda» y «Renderizar con Claude».
+      armador: una variante por versión. En la página se mueven piezas, «Ver cómo queda» y «Generar con Claude».
       Con --script (si las grabó leyendo un guion de la página Guiones), las líneas del guion marcan los cortes.
   python scale.py helper start | stop | status | once
-      El ayudante hace solo los pedidos de «Renderizar con Claude»: corta las piezas de las versiones ya editadas, las une,
+      El ayudante hace solo los pedidos de «Generar con Claude»: corta las piezas de las versiones ya editadas, las une,
       sube el video a Reloop («revisar») y marca el pedido listo. Corre en segundo plano y se prende junto con Reloop.
       «once» hace un solo pedido y termina (sin dejar nada prendido).
   python scale.py show <tablero>
       Las piezas de la ficha (con su duración y si son para orgánico) y las combinaciones que ya están hechas o pedidas.
   python scale.py request <tablero> H2,C1,C3,CTA1 [--name "…"] [--same]
-      Manda esa combinación a la cola, como «Renderizar con Claude». Frena si ya existe tal cual y avisa si es parecida.
+      Manda esa combinación a la cola, como «Generar con Claude». Frena si ya existe tal cual y avisa si es parecida.
   python scale.py render <tablero> H2,C1,C2,CTA1 --output video.mp4
       Lo mismo que hace el ayudante, a mano: arma ese video con esas piezas. Una pieza de otro tablero va como otro-tablero/C3.
 
@@ -40,7 +40,7 @@ el ayudante está apagado. En la página dicen «Espera a Claude» y tienen el b
 Proyectos nuevos y estilos (v2.7; con el switch «Claude atento», los hace solo watcher.py):
   python scale.py projects
       Los proyectos nuevos que esperan a Claude (los que se crearon en la página con «+ Nuevo proyecto», desde una carpeta o
-      desde Guiones con «Editar a escala»): sus crudos, si van como «Crudo cortado» o «Editado» con un estilo, el guion si lo
+      desde Guiones con «Crear variantes»): sus crudos, si van como «Solo cortes» o «Editado» con un estilo, el guion si lo
       tienen, en qué carpeta van los videos y cómo se arman.
   python scale.py download <id> [archivo]
       Baja un video de Reloop (un crudo cargado en la página) y dice dónde quedó.
@@ -208,8 +208,8 @@ def assemble(plan, code, output, winner):
 
 # ================================================================ the assembler (v2.5)
 # Your versions of the same video (one per hook, or one per closing) become a «sheet»: the hooks, the body lines and the
-# closings, with where each one is in each version. On the Contenido a escala page you move pieces, press «Ver cómo queda» and
-# «Renderizar con Claude»: the helper cuts those pieces from the already edited versions, joins them and uploads the video to Reloop.
+# closings, with where each one is in each version. On the Variantes de video page you move pieces, press «Ver cómo queda» and
+# «Generar con Claude»: the helper cuts those pieces from the already edited versions, joins them and uploads the video to Reloop.
 H = os.path.dirname(os.path.abspath(__file__))
 SCALE_DIR = os.path.join(ff.KIT_DIR, "scale")
 CACHE = os.path.join(SCALE_DIR, "versions")
@@ -443,8 +443,8 @@ def build_sheet(vids, tid, name, folder_name="", kind="Reel", script_id=""):
     E = {"id": tid, "nombre": name, "campana": kind, "creadora": "", "quien": "Grabó", "carpeta": folder_id, "carpetaNombre": folder_name,
          "skill": base["meta"].get("skill") or "", "imagenes": False, "armador": True, "actualizado": time.strftime("%Y-%m-%d"),
          "resumen": (f"Tus {len(V)} versiones de \"{name}\" separadas en piezas: {sum(p['tipo'] == 'hook' for p in parts)} ganchos, "
-                     f"{len(body_ids)} líneas y {sum(p['id'].startswith('CIERRE') for p in parts)} cierres distintos. Arrastrá piezas al armador, "
-                     "tocá \"Ver cómo queda\" y, si te gusta, \"Renderizar con Claude\": el video aparece en Reloop para revisar."),
+                     f"{len(body_ids)} líneas y {sum(p['id'].startswith('CIERRE') for p in parts)} cierres distintos. Sumá piezas al armador, "
+                     "tocá \"Ver cómo queda\" y, si te gusta, \"Generar con Claude\": el video aparece en Reloop para revisar."),
          "grupos": [{"id": "completo", "nombre": "Tus versiones", "largo": "Las versiones que editaste", "donde": "Reels y Trial Reels",
                      "como": "Una por gancho (o por cierre). De acá salen todas las piezas."}],
          "fuentes": [{"id": "f1", "nombre": name, "perfume": name, "archivo": base["meta"].get("title") or name, "que": kind, "dur": base["dur"],
@@ -466,7 +466,7 @@ def build_sheet(vids, tid, name, folder_name="", kind="Reel", script_id=""):
 
 # ---------------------------------------------------------------- combinations: what already exists and requesting new ones
 def combinations(E, tid):
-    """What is already done or requested on that board: its videos and the «Renderizar con Claude» queue (without failed ones)."""
+    """What is already done or requested on that board: its videos and the «Generar con Claude» queue (without failed ones)."""
     out = [{"piezas": v.get("receta") or [], "nombre": v.get("nombre") or v.get("code"), "donde": "tablero"} for v in E.get("videos") or []]
     for t in reloop.request("GET", f"/api/scale/{tid}/render").get("trabajos") or []:
         if t.get("estado") != "error":
@@ -494,7 +494,7 @@ def combination_name(name):
 
 
 def request_combination(tid, pieces, name="", allow_duplicate=False):
-    """Sends a combination to the queue, like the «Renderizar con Claude» button. Stops if it already exists as is."""
+    """Sends a combination to the queue, like the «Generar con Claude» button. Stops if it already exists as is."""
     name = combination_name(name)
     reloop.ensure_running()
     E = reloop.request("GET", f"/api/scale/{tid}")
@@ -511,7 +511,7 @@ def request_combination(tid, pieces, name="", allow_duplicate=False):
              "El ayudante está apagado: prendelo con «scale.py helper start», o hacela ya con «scale.py helper once»."))
 
 
-# ---------------------------------------------------------------- the helper: runs the «Renderizar con Claude» jobs
+# ---------------------------------------------------------------- the helper: runs the «Generar con Claude» jobs
 def _version_span(g, p, version=None):
     """Which edited version and which seconds a piece comes from: the same version as the previous one if it has it (fewer jumps), or its own."""
     if not p.get("play"):
@@ -757,7 +757,7 @@ def run_once():
     return False
 
 
-QUEUE_STATUS_LABELS = {"aclaude": "espera a Claude", "pendiente": "pendiente", "renderizando": "renderizando", "error": "falló"}
+QUEUE_STATUS_LABELS = {"aclaude": "espera a Claude", "pendiente": "pendiente", "renderizando": "en proceso", "error": "falló"}
 
 
 def _find_job(tid, jid):
@@ -800,7 +800,7 @@ def show_job(tid, jid):
     if t.get("estilo"):
         print(f"\nEstilo: «Editado · {t['estilo']}». El video se edita con la skill {t['estilo']} (sus reglas y «Mis reglas»).")
     elif "estilo" in t:
-        print("\nCrudo cortado: solo cortes. Cada pieza tal cual se grabó: sin zoom, sin subtítulos ni retoques.")
+        print("\nSolo cortes. Cada pieza tal cual se grabó: sin zoom, sin subtítulos ni retoques.")
     print(f"\nCómo se hace (primero tomalo: scale.py claim {tid} {jid} --chat \"<link de este chat>\" --name \"<título de este chat>\"):\n"
           "  · un paso con nota: cortá esa pieza (scale.py cut <tablero> <id> <N> --output pieza.mp4), aplicale la nota y pasala con --piece N=pieza.mp4\n"
           "  · una escena nueva: armala del largo pedido (con música o efectos si lo pide) y pasala con --piece N=escena.mp4")
@@ -831,7 +831,7 @@ def claim_job(tid, jid, chat=None):
     if t.get("vid") or t.get("estado") in ("revisar", "listo"):
         sys.exit(f"Ese pedido ya está hecho: {reloop.BASE}/v/{t.get('vid')}")
     if t.get("estado") == "renderizando" and t.get("motor") == HELPER_ENGINE and _seconds_since(t.get("tomado")) < STALE_RENDER_MINUTES * 60:
-        sys.exit("Lo está haciendo el render automático en este momento: en un minuto aparece en Reloop para revisar.")
+        sys.exit("Lo está haciendo el armado automático en este momento: en un minuto aparece en Reloop para revisar.")
     if t.get("estado") in ("renderizando", "error"):   # another chat had it, it was cut off or it failed: back to the queue to claim it
         reloop.request("POST", f"/api/scale/{tid}/render/{jid}/retry", {})
     reloop.request("POST", f"/api/scale/{tid}/render/{jid}/claim", {"motor": "Claude", **({"chat": chat} if chat else {})})
@@ -869,7 +869,7 @@ def make_job(tid, jid, step_files, chat=None, video=None):
         sys.exit("Primero armá las escenas nuevas y pasalas con --piece N=archivo.mp4:\n"
                  + "\n".join(f"  paso {p['n']} ({p['d']:.1f} s, música: {'sí' if p['musica'] else 'no'}, efectos: {'sí' if p['sfx'] else 'no'}): {p['texto']}" for p in missing))
     if t.get("estado") == "renderizando" and t.get("motor") == HELPER_ENGINE and _seconds_since(t.get("tomado")) < STALE_RENDER_MINUTES * 60:
-        sys.exit("Lo está haciendo el render automático en este momento: en un minuto aparece en Reloop para revisar.")
+        sys.exit("Lo está haciendo el armado automático en este momento: en un minuto aparece en Reloop para revisar.")
     if t.get("estilo") and not video:   # without editing it is not what was requested: before touching anything
         sys.exit(f"Este pedido es «Editado · {t['estilo']}»: armá la base con scale.py join {tid} {jid} --output base.mp4, "
                  f"editala con la skill {t['estilo']} y subila con scale.py make {tid} {jid} --video final.mp4")
@@ -884,7 +884,7 @@ def make_job(tid, jid, step_files, chat=None, video=None):
 
 
 # ---------------------------------------------------------------- v2.7: new projects from the page and «Claude atento»
-MODES = {"cortes": "Crudo cortado (solo cortes)", "estilo": "Editado con un estilo"}
+MODES = {"cortes": "Solo cortes", "estilo": "Editado con un estilo"}
 
 
 def _get_board(tid):
@@ -927,7 +927,7 @@ def show_projects():
     for b in sorted(boards, key=lambda b: b.get("creado") or ""):
         if b["pedido"] != "aclaude":
             print(f"· «{b.get('nombre')}» ({b['id']}): todavía no está listo para vos "
-                  + ("(se están subiendo los crudos)." if b["pedido"] == "subiendo" else "(falta que elija en la página si va «Crudo cortado» o «Editado» con un estilo)."))
+                  + ("(se están subiendo los crudos)." if b["pedido"] == "subiendo" else "(falta que elija en la página si va «Solo cortes» o «Editado» con un estilo)."))
             continue
         E = reloop.request("GET", f"/api/scale/{b['id']}")
         P = E.get("pedido") or {}
@@ -936,7 +936,7 @@ def show_projects():
         if E.get("modo") == "estilo" and E.get("estilo"):
             print(f"  Cómo: Editado · {styles.get(E['estilo'], E['estilo'])} → cada video se edita con la skill {E['estilo']}.")
         else:
-            print("  Cómo: Crudo cortado → solo cortes: cada toma tal cual se grabó, sin zoom, sin subtítulos ni retoques.")
+            print("  Cómo: Solo cortes → cada toma tal cual se grabó, sin zoom, sin subtítulos ni retoques.")
         raw_vids = list(P.get("crudos") or [])
         if not raw_vids and P.get("desde") == "carpeta" and E.get("carpeta"):   # it came from a library folder: its videos are the raw clips
             raw_vids = [v["vid"] for v in reloop.request("GET", "/api/videos") if v.get("folder") == E["carpeta"]]
@@ -958,7 +958,7 @@ def show_projects():
           "  2. Elegí la MEJOR TOMA de cada parte, en el orden del guion: cada gancho (H1, H2…), cada línea del cuerpo (C1…),\n"
           "     la oferta (O1…) y cada cierre (CTA1…). Si un gancho se grabó 5 veces, queda solo la mejor. Anotalas en un piezas.json.\n"
           "  3. scale.py trimmed <tablero> piezas.json → corta y une esas tomas en orden (solo cortes: el crudo cortado), lo sube\n"
-          "     a Reloop y arma la ficha. Con «Crudo cortado» termina ahí: las variantes las arma la persona en el armador.\n"
+          "     a Reloop y arma la ficha. Con «Solo cortes» termina ahí: las variantes las arma la persona en el armador.\n"
           "     Con «Editado», además deja en la cola un video por gancho con ese estilo: hacelos con scale.py queue.")
 
 
@@ -1014,7 +1014,7 @@ def build_trimmed_raw(tid, json_path):
     join_segments(segments, output)
     subprocess.run([sys.executable, os.path.join(H, "transcribe.py"), output], capture_output=True)
     folder_name = _folder_name(A.get("carpeta")) or name
-    cmd = [sys.executable, os.path.join(H, "reloop.py"), "upload", output, "--title", f"{name} · crudo cortado", "--folder", folder_name, "--status", "review"]
+    cmd = [sys.executable, os.path.join(H, "reloop.py"), "upload", output, "--title", f"{name} · Solo cortes", "--folder", folder_name, "--status", "review"]
     words = os.path.splitext(output)[0] + ".words.json"
     if os.path.exists(words):
         cmd += ["--transcript", words]
@@ -1030,7 +1030,7 @@ def build_trimmed_raw(tid, json_path):
         pos += d
         text = " ".join(str(x.get("texto") or "").split())
         parts.append({"id": x["id"], "tipo": x["tipo"], "t": [a, b], "d": round(b - a, 3), "texto": text, "n": k, "play": {"A": [a, b]},
-                       "donde": f"{_mm(a)}–{_mm(b)} del crudo cortado",
+                       "donde": f"{_mm(a)}–{_mm(b)} del video con los cortes",
                        **({"nota": x["nota"]} if x.get("nota") else {}),
                        **({"organico": True} if x["tipo"] in ("cta", "ext", "rmk") and re.search(r"coment", text, re.I) else {}),
                        **({"clic": True} if x["tipo"] in ("cta", "ext", "rmk") and re.search(r"clic|click|link", text, re.I) else {})})
@@ -1038,17 +1038,17 @@ def build_trimmed_raw(tid, json_path):
     hooks = [p for p in parts if p["tipo"] == "hook"]
     E.update({"id": tid, "nombre": name, "campana": A.get("campana") or "Reel", "creadora": "", "quien": "Grabó", "carpetaNombre": folder_name,
               "skill": A.get("estilo") or "", "imagenes": False, "armador": True, "actualizado": time.strftime("%Y-%m-%d"),
-              "resumen": (f"El crudo cortado de \"{name}\": {len(hooks)} ganchos y {len(parts) - len(hooks)} partes más, con la mejor toma de cada una, "
-                          "en orden. Arrastrá piezas al armador, tocá \"Ver cómo queda\" y, si te gusta, \"Renderizar con Claude\"."),
-              "grupos": [{"id": "completo", "nombre": "Tu crudo cortado", "largo": "La mejor toma de cada parte", "donde": "Reels y Trial Reels",
+              "resumen": (f"Las mejores tomas de \"{name}\": {len(hooks)} ganchos y {len(parts) - len(hooks)} partes más, "
+                          "en orden. Sumá piezas al armador, tocá \"Ver cómo queda\" y, si te gusta, \"Generar con Claude\"."),
+              "grupos": [{"id": "completo", "nombre": "Solo cortes", "largo": "La mejor toma de cada parte", "donde": "Reels y Trial Reels",
                           "como": "De acá salen todas las piezas para armar variantes."}],
-              "fuentes": [{"id": "f1", "nombre": name, "perfume": name, "archivo": f"{name} · crudo cortado", "que": "Reel", "dur": dur,
+              "fuentes": [{"id": "f1", "nombre": name, "perfume": name, "archivo": f"{name} · Solo cortes", "que": "Reel", "dur": dur,
                            "mini": thumbnail(output), "partes": parts, "base": "A", "versiones": {"A": {"vid": vid, "dur": dur}}, "cortado": vid}],
               "videos": []})
     if isinstance(A.get("pedido"), dict):
         E["pedido"] = {**A["pedido"], "estado": "listo", "listo": time.strftime("%Y-%m-%dT%H:%M:%S")}
     reloop.request("PUT", f"/api/scale/{tid}", E)
-    print(f"✔ Crudo cortado: {output}\n  En Reloop: {reloop.BASE}/v/{vid} · la ficha quedó en {reloop.BASE}/scale (proyecto «{name}»)")
+    print(f"✔ Solo cortes: {output}\n  En Reloop: {reloop.BASE}/v/{vid} · la ficha quedó en {reloop.BASE}/scale (proyecto «{name}»)")
     for p in parts:
         print(f"  {p['id']:5s} {p['d']:5.1f} s  {p['texto'][:90]}")
     if A.get("modo") == "estilo" and A.get("estilo"):   # «Editado»: also one video per hook with that style
@@ -1100,7 +1100,7 @@ def helper(action):
         reloop.ensure_running()
         if not _helper_alive():
             launch_helper()
-        print("✔ El render automático está prendido: cada vez que toques \"Renderizar con Claude\" en Contenido a escala, hace el video solo y lo sube a Reloop para revisar.")
+        print("✔ El armado automático está prendido: cada vez que toques \"Generar con Claude\" en Variantes de video, hace el video solo y lo sube a Reloop para revisar.")
         print("  Se prende solo con Reloop. Para apagarlo: scale.py helper stop")
         return
     if action == "stop":
@@ -1192,7 +1192,7 @@ if __name__ == "__main__":
     sheet_parser.add_argument("--folder", default="")
     sheet_parser.add_argument("--kind", default="Reel", help="qué es (Reel por defecto)")
     sheet_parser.add_argument("--script", default="", help="id del guion de la página Guiones del que salieron las versiones")
-    helper_parser = commands.add_parser("helper", help="el render automático: start, stop, status, once")
+    helper_parser = commands.add_parser("helper", help="el armado automático: start, stop, status, once")
     helper_parser.add_argument("action", nargs="?", default="status", choices=["start", "stop", "status", "once", "loop"])
     show_parser = commands.add_parser("show", help="las piezas de un tablero y sus combinaciones")
     show_parser.add_argument("board")

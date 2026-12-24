@@ -1,5 +1,5 @@
 // @vitest-environment node
-/** Contenido a escala: the projects (boards), the render queue «Renderizar con Claude», the helper and the styles. */
+/** Variantes de video: the projects (boards), the render queue «Generar con Claude», the helper and the styles. */
 import { afterAll, assert, beforeAll, describe, expect, it } from "vitest";
 import { addVideo, startTestServer, type TestServer } from "./server-harness.ts";
 
@@ -125,7 +125,7 @@ describe("a text over its limit", () => {
     const before = await foldersNow();
     const cases: [object, unknown[]][] = [
       [{ nombre: "n".repeat(81) }, refusal("El nombre del proyecto", 81, 80)],
-      [{ nombre: "Largo", ruta: `/${"r".repeat(300)}` }, refusal("La ubicación del crudo", 301, 300)],
+      [{ nombre: "Largo", ruta: `/${"r".repeat(300)}` }, refusal("La ubicación de la grabación", 301, 300)],
       [
         { nombre: "Largo", guion: { titulo: "Mate", lineas: ["Corta", "l".repeat(401)] } },
         refusal("La línea 2 del guion", 401, 400),
@@ -187,6 +187,45 @@ describe("a text over its limit", () => {
 });
 
 describe("render queue", () => {
+  it("displays the same piece names as the builder and sends their original codes to Claude", async () => {
+    const project = board("rotulos");
+    const ids = ["H1", "C1", "O1", "CTA1", "CIERRE1", "CTA", "OFERTA"];
+    await reloop.json("PUT", "/api/scale/rotulos", {
+      json: { ...project, fuentes: [{ ...project.fuentes[0], partes: ids.map((id) => ({ id, texto: id, d: 2 })) }] },
+    });
+    const queue = async (pasos?: { id: string; nota: string }[]) => {
+      const [, result] = await reloop.json<{ trabajo: { nombre: string; piezas: string[] } }>(
+        "POST",
+        "/api/scale/rotulos/render",
+        { json: { fuente: "f1", piezas: ids, pasos } },
+      );
+      return result.trabajo;
+    };
+    const expected = {
+      piezas: ids,
+      nombre: "Variante · Gancho 1 + Cuerpo 1 + Oferta 1 + Cierre 1 + Final 1 + Cierre + OFERTA",
+    };
+    const message =
+      "ERROR: difieren los nombres del armador y el pedido. POR QUÉ: los códigos se usan para editar y los nombres para elegir la variante. CÓMO: revisá los dos caminos de queueRender en server/routes/scale.ts.";
+    for (const job of [await queue(), await queue(ids.map((id) => ({ id, nota: "Más corto" })))]) {
+      assert.deepInclude(job, expected, message);
+    }
+    const longRecipe = [...ids, ...ids];
+    const [, longer] = await reloop.json<{ trabajo: { nombre: string; piezas: string[] } }>(
+      "POST",
+      "/api/scale/rotulos/render",
+      { json: { fuente: "f1", piezas: longRecipe } },
+    );
+    assert.deepInclude(
+      longer.trabajo,
+      {
+        nombre: "Variante · Gancho 1 + 12 piezas + OFERTA",
+        piezas: longRecipe,
+      },
+      message,
+    );
+  });
+
   const diagnosis =
     "ERROR: la cola confundió el pedido anterior con un video disponible. POR QUÉ: hay que regenerar el borrado sin duplicar trabajos activos ni videos restaurados. CÓMO: revisá la deduplicación de queueRender en server/routes/scale.ts.";
 
@@ -281,9 +320,9 @@ describe("render queue", () => {
       [
         400,
         {
-          error: "X1 todavía no está grabada: sacala para poder renderizar",
+          error: "X1 todavía no está grabada: sacala para generar el video",
           omitidos: [
-            { codigo: null, nombre: "X1", motivo: "X1 todavía no está grabada: sacala para poder renderizar" },
+            { codigo: null, nombre: "X1", motivo: "X1 todavía no está grabada: sacala para generar el video" },
           ],
         },
       ],

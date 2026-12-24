@@ -29,4 +29,4 @@ export const tooLong = (text: string, max: number, field: string, length = text.
 /** Where a project's raw video is on the computer. The dialog checks it before uploading anything. */
 export const MAX_RAW_VIDEO_PATH_LENGTH = 300;
 /** How its refusal names it. */
-export const RAW_VIDEO_PATH_FIELD = "La ubicación del crudo";
+export const RAW_VIDEO_PATH_FIELD = "La ubicación de la grabación";

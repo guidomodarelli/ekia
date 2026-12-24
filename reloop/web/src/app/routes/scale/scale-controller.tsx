@@ -1,9 +1,10 @@
 /**
- * The state and actions of Contenido a escala, shared by the page's pieces through {@link ScaleContext}: which project
+ * The state and actions of Variantes de video, shared by the page's pieces through {@link ScaleContext}: which project
  * is open, its board with the Reloop videos matched and the render queue as the kit sees it, the drafts of each
- * builder, the tab, the pins, and everything that changes Reloop (projects, «Renderizar con Claude», the queue). The
+ * builder, the tab, the pins, and everything that changes Reloop (projects, «Generar con Claude», the queue). The
  * rules live in `scale-model.ts`; this file only reads the queries and writes through the API.
  */
+import { CUTS_ONLY, JOB_NAME_LENGTH, SCALE_TITLE } from "../../../comun/scale-labels.ts";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ProjectChangeSent } from "../../../server/routes/scale.ts";
@@ -83,8 +84,6 @@ const MIN_SENDING_MS = 750;
 const MIN_BATCH_SENDING_MS = 950;
 /** How long «Mandado a Claude» stays under the builder. */
 const NOTICE_MS = 60e3;
-/** The name a request takes from its video is cut to what the queue admits: the whole one stays on the board. */
-const JOB_NAME_LENGTH = 120;
 /** A board id as the address and the API accept it. */
 const BOARD_ID_PATTERN = /^[a-z0-9-]{2,40}$/;
 
@@ -383,7 +382,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
   async function deleteProject(project: ProjectSummary) {
     const yes = await askToConfirm({
       title: `¿Eliminar "${project.nombre}"?`,
-      description: "Los videos (el crudo y los que salieron) quedan en la Biblioteca.",
+      description: "La grabación y sus variantes quedan en la Biblioteca.",
       confirmLabel: "Eliminar",
     });
     if (!yes) return;
@@ -435,7 +434,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
       title: "¿Cómo lo trabaja Claude?",
       current: { mode: current.modo ?? null, style: current.estilo ?? null },
       confirmLabel: current.fuentes.length ? "Listo" : "Listo, que lo arme",
-      text: "Podés empezar con el crudo cortado y armar vos las variantes, o pedir los videos ya editados con un estilo. Esto lo podés cambiar después.",
+      text: "Podés combinar las mejores tomas o pedir un video por gancho con el estilo que elijas. Podés cambiarlo después.",
     });
     if (!choice) return;
     const answer = await updateProject(current.id, {
@@ -470,7 +469,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
     if (!loadedBoardId) return;
     if (sheetReady && waitingBoard.current === loadedBoardId) {
       notify.info(
-        boardMode === "estilo" ? "Listo: Claude armó la ficha y los videos" : "Listo: Claude ya cortó el crudo",
+        boardMode === "estilo" ? "Listo: Claude armó la ficha y los videos" : "Listo: Claude ya separó las piezas",
       );
       void queryClient.invalidateQueries({ queryKey: SCALE_KEYS.projects });
     }
@@ -482,7 +481,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
       ? copyToClipboard(projectRequestText(boardData, folderName, styleList, location.origin))
       : Promise.resolve(false);
 
-  // ---- «Renderizar con Claude»
+  // ---- «Generar con Claude»
   async function renderDraft(sourceId: string, items: DraftItem[], origin: HTMLElement | null): Promise<boolean> {
     const current = data;
     const source = current && sourceById(current.board, sourceId);
@@ -645,16 +644,16 @@ export function useScaleController(deps: ScaleControllerDeps) {
     const source = sourceById(current.board, video.fuente);
     if (!source?.versiones) return notify.error("Este contenido no tiene armador: pedíselo a Claude en un chat");
     if (piecesOf(current.board, video).some((piece) => piece.winner))
-      return notify.error("Este video todavía tiene el hook ganador a definir");
+      return notify.error("Falta elegir el gancho ganador de este video");
     const choice = await askStyle(
       "Este video con otro estilo",
-      "Claude lo hace de nuevo, con el mismo crudo y el estilo que elijas. El que ya está no se toca: sale como un video nuevo.",
+      "Claude lo hace de nuevo, con la misma grabación y el estilo que elijas. El que ya está no se toca: sale como un video nuevo.",
       "Este mismo video, solo con los cortes: sin zoom, sin subtítulos, sin retoques.",
     );
     if (!choice) return;
     const items = itemsOfVideo(current, video);
     const style = choice.mode === "cortes" ? "" : (choice.style ?? "");
-    const name = `${video.nombre || current.reloop[code]?.title || code} · ${style ? styleName(style, styleList) : "crudo cortado"}`;
+    const name = `${video.nombre || current.reloop[code]?.title || code} · ${style ? styleName(style, styleList) : CUTS_ONLY}`;
     try {
       const answer = await renderOne(api, current.board.id, {
         fuente: source.id,
@@ -664,9 +663,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
         estilo: style,
       });
       putJobs([answer.trabajo]);
-      notify.info(
-        `Listo: Claude lo hace ${style ? `con estilo ${styleName(style, styleList)}` : "como crudo cortado"}.`,
-      );
+      notify.info(`Listo: Claude lo hace ${style ? `con estilo ${styleName(style, styleList)}` : "solo con cortes"}.`);
     } catch (renderError) {
       console.error(`scale:otherStyleForVideo no se pudo pedir ${current.board.id}/${code}`, renderError);
       notify.error(`No se pudo pedir: ${messageForPerson(renderError)}`);
@@ -690,14 +687,14 @@ export function useScaleController(deps: ScaleControllerDeps) {
           : "Este video con otro estilo",
       fromHooks
         ? "Claude arma un video por gancho (cada gancho con el cuerpo y el primer cierre) editado con el estilo que elijas. Después los podés cambiar en el armador."
-        : `Claude hace de nuevo ${many ? `los ${batch.length} videos de este crudo` : "el video de este crudo"} con el estilo que elijas. Los que ya están no se tocan: salen como videos nuevos.`,
+        : `Claude hace de nuevo ${many ? `los ${batch.length} videos de esta grabación` : "el video de esta grabación"} con el estilo que elijas. Los que ya están no se tocan: salen como videos nuevos.`,
       fromHooks
         ? "Un video por gancho, solo con los cortes: sin zoom, sin subtítulos, sin retoques."
         : "Los mismos videos, solo con los cortes: sin zoom, sin subtítulos, sin retoques.",
     );
     if (!choice) return;
     const style = choice.mode === "cortes" ? "" : (choice.style ?? "");
-    const suffix = style ? styleName(style, styleList) : "crudo cortado";
+    const suffix = style ? styleName(style, styleList) : CUTS_ONLY;
     try {
       const answer = await renderBatch(api, current.board.id, {
         fuente: sourceId,
@@ -737,7 +734,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
 
   // the tab's title
   useEffect(() => {
-    document.title = "Contenido a escala | Reloop";
+    document.title = `${SCALE_TITLE} | Reloop`;
   }, []);
 
   return {

@@ -1,5 +1,5 @@
 /**
- * A board with its sheets: the queue to redo, the tabs (Todo, each group, Renderizando), the legend of the kinds of
+ * A board with its sheets: the queue to redo, the tabs (Todo, each group, En proceso), the legend of the kinds of
  * piece, what the open tab is for, one block per raw video and, at the end, how much is ready to distribute.
  */
 import { Link } from "@tanstack/react-router";
@@ -176,7 +176,7 @@ function RedoQueue() {
   );
 }
 
-/** The tabs: Todo, each group and Renderizando, with how many videos each has. */
+/** The tabs: Todo, each group and En proceso, with how many videos each has. */
 function FilterTabs({ tabsRef }: { tabsRef: Ref<HTMLDivElement> }) {
   const scale = useScale();
   const data = scale.data;
@@ -192,7 +192,7 @@ function FilterTabs({ tabsRef }: { tabsRef: Ref<HTMLDivElement> }) {
       color: groupColor(data.board.grupos, group.id) as string | null,
     })),
     ...(data.board.armador
-      ? [{ id: "renderizando", name: "Renderizando", total: renderingCount(data), color: "" as string | null }]
+      ? [{ id: "renderizando", name: "En proceso", total: renderingCount(data), color: "" as string | null }]
       : []),
   ];
   return (
@@ -234,7 +234,7 @@ function TabDescription() {
   const filter = scale.activeFilter;
   const group = data.board.grupos.find((candidate) => candidate.id === filter);
   let text: ReactNode = null;
-  if (filter === "renderizando" && !renderingCount(data)) text = "No hay videos renderizando ahora.";
+  if (filter === "renderizando" && !renderingCount(data)) text = "No hay videos en proceso.";
   else if (group)
     text = (
       <>

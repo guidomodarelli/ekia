@@ -15,7 +15,7 @@
                        [--skill reel] [--transcript VIDEO.words.json] [--code tienda_producto_v1]
       Sube el video, le pone miniatura, lo mete en la carpeta (la crea si no existe), le pone el estado,
       la skill que aprende con ese feedback y, si se la pasás, la transcripción para verla al lado del video.
-      Con --code, el video se engancha con su lugar en el tablero de Contenido a escala.
+      Con --code, el video se engancha con su lugar en el tablero de Variantes de video.
       Con --pauses (la carpeta del proyecto o los .pauses.json que deja cut.py), Reloop muestra cada pausa entre
       palabras para que la persona marque cuáles están bien (sección «Pausas» del video, también en el celu).
       Skills: reel, intro-podcast, podcast, carrusel-podcast, ugly-ads, ecommerce, escala, historias, otro,
@@ -93,7 +93,7 @@ _local = urllib.request.build_opener(urllib.request.ProxyHandler({}))   # Reloop
 KIT_SKILLS = {"reel": ("Reel", "editar-reels"), "intro-podcast": ("Intro de podcast", "intro-podcast"),
               "podcast": ("Edición de podcast", "editar-podcast"), "carrusel-podcast": ("Video para carrusel", "carrusel-de-video"),
               "ugly-ads": ("Anuncio ugly ads", "ugly-ads"), "ecommerce": ("Anuncio de e-commerce", "anuncios-ecommerce"),
-              "escala": ("Contenido a escala", "contenido-a-escala"), "historias": ("Carrusel o historias", "carruseles-e-historias"),
+              "escala": ("Variantes de video", "contenido-a-escala"), "historias": ("Carrusel o historias", "carruseles-e-historias"),
               "otro": ("Otro", None)}
 # Every skill folder of the kit: those and the ones that are not about a kind of video.
 KIT_SKILL_FOLDERS = (*(folder for _, folder in KIT_SKILLS.values() if folder), "feedback-reloop", "ayuda", "preproduccion")
@@ -253,7 +253,7 @@ def stop():
         time.sleep(0.2)
     phone.stop_gate()   # without Reloop the phone gate has nobody to forward requests to (it starts again with Reloop)
     stop_watcher()
-    try:   # the Contenido a escala helper rests too (it starts again with Reloop if it was left on)
+    try:   # the Variantes de video helper rests too (it starts again with Reloop if it was left on)
         import scale
         scale.stop_helper()
     except Exception:
@@ -329,7 +329,7 @@ def ensure_running(open_browser=False):
         push_my_skills()
     backup.create_if_due()   # 28/11/2026: the daily backup (comments, scripts, statuses); on failure it only warns
     phone.start_if_enabled()
-    try:   # the Contenido a escala helper, if it was left on (scale.py helper start)
+    try:   # the Variantes de video helper, if it was left on (scale.py helper start)
         import scale
         scale.start_helper_if_enabled()
     except Exception:
@@ -924,7 +924,7 @@ def build_parser():
     upload_parser.add_argument("--fps", type=int, default=25)
     upload_parser.add_argument("--skill", default="", help="la skill que aprende con ese feedback")
     upload_parser.add_argument("--transcript", default="", help="el .words.json del video, para verlo al lado")
-    upload_parser.add_argument("--code", default="", help="el código de su lugar en el tablero de Contenido a escala")
+    upload_parser.add_argument("--code", default="", help="el código de su lugar en el tablero de Variantes de video")
     upload_parser.add_argument("--pauses", nargs="+", default=[], metavar="RUTA",
                                help="la carpeta del proyecto o los .pauses.json de cut.py: Reloop muestra cada pausa para marcarla")
     commands.add_parser("list", help="los videos con estado y comentarios")

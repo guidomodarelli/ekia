@@ -1,7 +1,7 @@
 /**
- * Contenido a escala in Reloop's API (`server/routes/scale.ts`): the projects (`GET /api/scale`), each board (`GET
+ * Variantes de video in Reloop's API (`server/routes/scale.ts`): the projects (`GET /api/scale`), each board (`GET
  * /api/scale/<id>`: the sheets of pieces, the videos and, for a new project, its request for Claude), its
- * «Renderizar con Claude» queue (`GET /api/scale/<id>/render`), whether the automatic render is on (`GET
+ * «Generar con Claude» queue (`GET /api/scale/<id>/render`), whether the automatic render is on (`GET
  * /api/scale-helper`) and the styles («Editado · …», `GET /api/styles`). Instants are UTC ISO strings.
  */
 import { queryOptions } from "@tanstack/react-query";
@@ -134,7 +134,7 @@ export interface Board {
   oculto?: boolean;
   modo?: ProjectMode | null;
   estilo?: string | null;
-  /** The sheets have a variant builder and a «Renderizar con Claude» queue. */
+  /** The sheets have a variant builder and a «Generar con Claude» queue. */
   armador?: boolean;
   grupos: BoardGroup[];
   fuentes: SheetSource[];
@@ -161,12 +161,12 @@ export interface ProjectSummary {
 /** The states of a render request in the queue. `aclaude` is «Espera a Claude». */
 export type RenderJobState = "pendiente" | "renderizando" | "aclaude" | "revisar" | "error";
 
-/** One request of the «Renderizar con Claude» queue. */
+/** One request of the «Generar con Claude» queue. */
 export interface RenderJob {
   id: string;
   fuente: string;
   piezas: string[];
-  /** The board video it makes («Renderizar todos»). */
+  /** The board video it makes («Generar todos»). */
   codigo?: string;
   nombre: string;
   texto?: string;
@@ -217,7 +217,7 @@ export interface ProjectUpdateAnswer {
   tablero: Pick<Board, "id" | "nombre" | "grupo" | "oculto" | "modo" | "estilo"> & { pedido: ProjectRequest | null };
 }
 
-/** The query keys of Contenido a escala. */
+/** The query keys of Variantes de video. */
 export const SCALE_KEYS = {
   projects: ["scale", "projects"],
   board: (id: string) => ["scale", "board", id] as const,
@@ -280,7 +280,7 @@ export function boardQuery(api: ApiClient, id: string) {
 }
 
 /**
- * The «Renderizar con Claude» queue of a board, asked every {@link JOBS_POLL_MS} while `active` says something is
+ * The «Generar con Claude» queue of a board, asked every {@link JOBS_POLL_MS} while `active` says something is
  * still on its way.
  *
  * @param api the app's client.
@@ -326,7 +326,7 @@ export function stylesQuery(api: ApiClient) {
 }
 
 /**
- * «Renderizar con Claude» with one variant (`POST /api/scale/<id>/render`): the job queued, or the one already there.
+ * «Generar con Claude» with one variant (`POST /api/scale/<id>/render`): the job queued, or the one already there.
  *
  * @param api the app's client.
  * @param boardId the board.
@@ -346,7 +346,7 @@ export async function renderOne(
 }
 
 /**
- * «Renderizar todos» (`POST /api/scale/<id>/render` with a batch): what was queued and what was skipped.
+ * «Generar todos» (`POST /api/scale/<id>/render` with a batch): what was queued and what was skipped.
  *
  * @param api the app's client.
  * @param boardId the board.

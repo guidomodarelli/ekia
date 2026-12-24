@@ -1,9 +1,10 @@
 /**
- * The left sidebar the library, Guiones, Ideas, Estudio and Contenido a escala share (and the video page, as a panel): the
+ * The left sidebar the library, Guiones, Ideas, Estudio and Variantes de video share (and the video page, as a panel): the
  * library with its folders (and how many videos each has), the other sections, and the storage used. The folders come
  * from the same queries the library uses, so the counts are the same everywhere. Its frame (column on the computer,
  * panel on the phone) is the shared `ui/sidebar.tsx`.
  */
+import { SCALE_TITLE } from "../../comun/scale-labels.ts";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { CalendarRange, Lightbulb, Smartphone, Sun, Search, Plus } from "lucide-react";
@@ -234,7 +235,7 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
       <SidebarItem asChild current={active === "scale"} className="mt-3">
         <Link to="/scale" search={{}} onClick={closePanel}>
           <ScaleIcon />
-          Contenido a escala
+          {SCALE_TITLE}
         </Link>
       </SidebarItem>
       {/* last, so it does not move the sections: only the library has it */}

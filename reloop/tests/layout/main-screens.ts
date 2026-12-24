@@ -306,13 +306,13 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
       description: "filtrar los videos del proyecto por tipo",
       maxClicks: 1,
       run: async (page) => {
-        const filter = page.getByRole("button", { name: "Tu crudo cortado 1" });
+        const filter = page.getByRole("button", { name: "Solo cortes 1" });
         await filter.click();
         // the filter was not pressed before the click («Todo» was)
         await page.waitForFunction(
           () =>
             [...document.querySelectorAll("button[aria-pressed='true']")].some((pressed) =>
-              pressed.textContent?.includes("Tu crudo cortado"),
+              pressed.textContent?.includes("Solo cortes"),
             ),
           undefined,
           { timeout: TASK_TIMEOUT_MS },

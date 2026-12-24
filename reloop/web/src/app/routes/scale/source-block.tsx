@@ -1,9 +1,10 @@
 /**
  * One raw video of the board: its sheet of pieces on the left (with how its videos are made and «Otro estilo»), the
- * arrows to the videos that come out of it, the variant builder and the list of videos on the right, and «Renderizar
+ * arrows to the videos that come out of it, the variant builder and the list of videos on the right, and «Generar
  * todos / los completos» at the bottom. The sheet and the builder can stay pinned while the list scrolls. Narrow (the
  * block under 560 px) it is one column, without arrows.
  */
+import { pieceLabel } from "../../../comun/scale-labels.ts";
 import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
 import { cn } from "cn";
 import { Button } from "../../../ui/button.tsx";
@@ -281,7 +282,7 @@ export function SourceBlock({ source }: { source: SheetSource }) {
           <PinSwitch
             which="sheet"
             text="Fijar ficha"
-            title="Prendido: la ficha del crudo te sigue mientras bajás y podés tocar sus líneas desde cualquier video"
+            title="Prendido: la ficha de la grabación te sigue mientras bajás y podés tocar sus líneas desde cualquier video"
           />
           <div
             ref={sheetRef}
@@ -302,7 +303,7 @@ export function SourceBlock({ source }: { source: SheetSource }) {
               <div>
                 <div className="text-xs leading-[1.35] font-medium [overflow-wrap:anywhere]">{source.archivo}</div>
                 <div className="mt-1 text-xs leading-[1.4] text-muted-foreground">
-                  {source.que || "Crudo"}
+                  {source.que || "Grabación"}
                   {creator ? ` de ${creator}` : ""} · {mmss(source.dur)}
                   <br />
                   {source.partes.filter((part) => !part.falta).length} piezas
@@ -313,7 +314,7 @@ export function SourceBlock({ source }: { source: SheetSource }) {
               {source.partes.map((part) => {
                 const content: ReactNode = (
                   <>
-                    <b className="min-w-[30px] flex-none text-[11px] font-medium">{part.id}</b>{" "}
+                    <b className="min-w-[30px] flex-none text-[11px] font-medium">{pieceLabel(part.id)}</b>{" "}
                     <span className="min-w-0 truncate">
                       {part.falta ? (part.grabada ? "Sin editar · " : "Falta · ") : ""}
                       {part.texto}
@@ -363,16 +364,16 @@ export function SourceBlock({ source }: { source: SheetSource }) {
                 />
               ))}
               {source.cortado ? (
-                <Tooltip label="El crudo con todos los cortes, en el orden del guion">
+                <Tooltip label="La mejor toma de cada parte, en el orden del guion">
                   <Button variant="link" size="sm" asChild>
                     <a href={`/v/${source.cortado}`} target="_blank" rel="noreferrer">
-                      Ver el crudo cortado →
+                      Ver todos los cortes →
                     </a>
                   </Button>
                 </Tooltip>
               ) : null}
               {hasBuilder ? (
-                <Tooltip label="Claude hace los videos de este crudo con un estilo: salen como videos nuevos y los que ya están no se tocan">
+                <Tooltip label="Claude genera nuevos videos con el estilo que elijas y conserva los anteriores">
                   <Button variant="outline" size="xs" onClick={() => void scale.otherStyleForSource(source.id)}>
                     {anyStyled ? "Otro estilo" : "Editar con un estilo"}
                   </Button>
@@ -429,7 +430,7 @@ export function SourceBlock({ source }: { source: SheetSource }) {
             </Button>
           </Tooltip>
           <p className="m-0 max-w-[620px] bg-background/85 px-2 text-center text-[12.5px] leading-[1.4] text-muted-foreground">
-            {plan.ready.length} video{plan.ready.length > 1 ? "s" : ""} para renderizar
+            {plan.ready.length} video{plan.ready.length > 1 ? "s" : ""} para generar
             {leftOut.length ? ` · no entran: ${leftOut.join(" · ")}` : ""}
           </p>
         </div>

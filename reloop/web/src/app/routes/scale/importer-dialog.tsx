@@ -4,6 +4,7 @@
  * the builder with the name of where it comes from. Searching a phrase looks in every content at once. On the phone it
  * fills the screen from the bottom and the list and the pieces take turns (‹ Contenidos goes back).
  */
+import { pieceLabel } from "../../../comun/scale-labels.ts";
 import { ChevronLeft, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "cn";
@@ -196,7 +197,7 @@ function ImporterBody({ sourceId }: { sourceId: string }) {
           label={
             span
               ? "Escuchar"
-              : "Todavía no hay una versión editada: en la vista previa se ve como un cartel y Claude la corta del crudo"
+              : "Todavía no hay una versión editada: en la vista previa se ve como un cartel y Claude la corta de la grabación"
           }
         >
           <span className="inline-flex flex-none" tabIndex={span ? undefined : 0}>
@@ -205,19 +206,19 @@ function ImporterBody({ sourceId }: { sourceId: string }) {
               size="icon-sm"
               noTooltip
               disabled={!span}
-              label={`Escuchar ${part.id}`}
+              label={`Escuchar ${pieceLabel(part.id)}`}
               icon={playing ? <Pause /> : <Play />}
               onClick={() => listen(key, source, part)}
             />
           </span>
         </Tooltip>
         <Badge variant="secondary" size="lg" className="min-w-11 border-l-3" style={pieceStyle(part.tipo)}>
-          {part.id}
+          {pieceLabel(part.id)}
         </Badge>
         <span className="min-w-0 flex-1 text-[13.5px] leading-[1.4] [overflow-wrap:anywhere] max-[760px]:basis-[calc(100%-100px)]">
           {straightQuotes(part.texto)}
           <small className="mt-0.5 block text-[11.5px] text-muted-foreground">
-            {span ? straightQuotes(part.donde ?? "") : "Del crudo, sin editar todavía"}
+            {span ? straightQuotes(part.donde ?? "") : "De la grabación original, sin editar"}
           </small>
         </span>
         {label !== "sin" ? <CloseBadge label={label} /> : null}
@@ -229,7 +230,7 @@ function ImporterBody({ sourceId }: { sourceId: string }) {
           size="sm"
           className="min-w-[88px] max-[760px]:ml-auto"
           disabled={isAdded}
-          aria-label={isAdded ? `${part.id} sumada` : `Sumar ${part.id}`}
+          aria-label={isAdded ? `${pieceLabel(part.id)} sumada` : `Sumar ${pieceLabel(part.id)}`}
           onClick={() => add(item)}
         >
           {isAdded ? "✓ Sumada" : "+ Sumar"}
@@ -331,7 +332,7 @@ function ImporterBody({ sourceId }: { sourceId: string }) {
                           <b className="block truncate text-sm font-medium">{board.nombre}</b>
                           <small className="mt-px block text-xs text-muted-foreground">
                             {pieceCount(board)} piezas
-                            {board.fuentes.length > 1 ? ` · ${board.fuentes.length} crudos` : ""}
+                            {board.fuentes.length > 1 ? ` · ${board.fuentes.length} grabaciones` : ""}
                           </small>
                         </span>
                         {board.id === scale.projectId ? <Badge variant="outline">Este</Badge> : null}

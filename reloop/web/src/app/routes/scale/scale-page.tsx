@@ -1,9 +1,10 @@
 /**
- * Contenido a escala (`/scale`): the projects, and the open one's board: each raw video split into pieces, the videos
- * that come out of it with their state in Reloop, the variant builder with its instant preview, and the «Renderizar
+ * Variantes de video (`/scale`): the projects, and the open one's board: each raw video split into pieces, the videos
+ * that come out of it with their state in Reloop, the variant builder with its instant preview, and the «Generar
  * con Claude» queue. A new project without a sheet shows what is missing and its request for Claude instead.
  * The state and the actions live in `scale-controller.tsx`; the rules, in `scale-model.ts`.
  */
+import { SCALE_TITLE } from "../../../comun/scale-labels.ts";
 import { getRouteApi } from "@tanstack/react-router";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
@@ -42,7 +43,7 @@ function summaryOf(board: NonNullable<ReturnType<typeof useScale>["boardData"]>)
     return (
       (request.desde === "guiones" ? "Viene de Guiones. " : "") +
       (board.modo === "estilo"
-        ? "Claude corta el crudo en piezas y arma un video por gancho, editado con el estilo que elegiste."
+        ? "Claude separa la grabación en piezas y arma un video por gancho, editado con el estilo que elegiste."
         : "Claude se queda con la mejor toma de cada parte y las deja en orden, como el guion. Después armás vos todas las variantes que quieras.")
     );
   }
@@ -60,7 +61,7 @@ function Heading() {
     heading = (
       <>
         <h1 className={TITLE}>Todavía no armaste ningún proyecto</h1>
-        <p className={SUMMARY}>Cargá lo que grabaste: de un mismo crudo salen muchos videos.</p>
+        <p className={SUMMARY}>Cargá una grabación para armar distintas versiones del video.</p>
       </>
     );
   else if (board) {
@@ -74,7 +75,7 @@ function Heading() {
   } else if (scale.projects.isError || scale.board.isError) heading = <h1 className={TITLE}>No se pudo cargar</h1>;
   return (
     <>
-      <p className={EYEBROW}>Contenido a escala</p>
+      <p className={EYEBROW}>{SCALE_TITLE}</p>
       {heading}
     </>
   );

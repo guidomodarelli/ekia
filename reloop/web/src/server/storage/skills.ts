@@ -2,6 +2,7 @@
  * The skills that learn from each video's feedback: the kit's and the ones the owner created
  * (`settings/custom-skills.json`, kept equal to `reloop/data/custom-skills.json` by `reloop.py skills`).
  */
+import { SCALE_TITLE } from "../../comun/scale-labels.ts";
 import type { Bindings } from "../env.ts";
 
 /** The video's edit type = the Claude skill that learns from this feedback (what Claude reads in the feedback). */
@@ -12,7 +13,7 @@ export const KIT_SKILLS: Record<string, string> = {
   "carrusel-podcast": "Video para carrusel (skill carrusel-de-video)",
   "ugly-ads": "Anuncio estilo ugly ads (skill ugly-ads)",
   ecommerce: "Anuncio de e-commerce (skill anuncios-ecommerce)",
-  escala: "Contenido a escala (skill contenido-a-escala)",
+  escala: `${SCALE_TITLE} (skill contenido-a-escala)`,
   historias: "Carrusel o historias (skill carruseles-e-historias)",
   otro: "Otro",
 };
@@ -24,7 +25,7 @@ const SKILL_SHORT_NAMES: Record<string, string> = {
   "carrusel-podcast": "Video para carrusel",
   "ugly-ads": "Anuncio ugly ads",
   ecommerce: "Anuncio de e-commerce",
-  escala: "Contenido a escala",
+  escala: SCALE_TITLE,
   historias: "Carrusel o historias",
   otro: "Otro",
 };
@@ -88,10 +89,10 @@ export function cleanCustomSkills(list: Record<string, unknown>): Record<string,
   return kept;
 }
 
-/** The skills that are not a video style (Contenido a escala). */
+/** The skills that are not a video style (Variantes de video). */
 const NON_STYLE_SKILLS = ["escala", "otro", "miniatura", "historias"];
 
-/** A video style for Contenido a escala: «Editado · Estilo Kallaway». */
+/** A video style for Variantes de video: «Editado · Estilo Kallaway». */
 export interface VideoStyle {
   v: string;
   n: string;

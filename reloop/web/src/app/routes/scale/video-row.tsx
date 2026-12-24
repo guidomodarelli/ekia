@@ -1,9 +1,10 @@
 /**
- * One video of a sheet's list, as a row: its state dot, name, labels (Anuncio / Reel, Crudo cortado / Editado · …),
- * duration and state («Para revisar», «Renderizando», «Espera a Claude», «No salió», «Revisar →»), its color strip
+ * One video of a sheet's list, as a row: its state dot, name, labels (Anuncio / Reel, Solo cortes / Editado · …),
+ * duration and state («Para revisar», «En proceso», «Espera a Claude», «No salió», «Revisar →»), its color strip
  * and, when opened, what each piece says and its actions. The same row is a board video or a variant sent to
  * render.
  */
+import { GENERATE_VIDEO, pieceLabel } from "../../../comun/scale-labels.ts";
 import { useState, type ReactNode } from "react";
 import { cn } from "cn";
 import { Badge, type BadgeProps } from "../../../ui/badge.tsx";
@@ -67,7 +68,7 @@ export function FromBadge({ boardName, className }: { boardName: string | undefi
   );
 }
 
-/** «Crudo cortado» / «Editado · Reel» (with how many, under the sheet). */
+/** «Solo cortes» / «Editado · Reel» (with how many, under the sheet). */
 export function EditingLabel({ editing, count = 0 }: { editing: Editing; count?: number }) {
   const scale = useScale();
   const label = editingLabel(editing, scale.styleList);
@@ -124,7 +125,7 @@ export function Strip({ pieces, draggable = false }: { pieces: readonly Piece[];
   const blocks = stripBlocks(pieces);
   return (
     <div
-      className={cn("mt-2.5 flex h-[22px] gap-[3px]", draggable && "cursor-grab")}
+      className={cn("mt-2.5 flex min-h-[22px] flex-wrap gap-[3px]", draggable && "cursor-grab")}
       data-strip={draggable ? "" : undefined}
     >
       {blocks.map((block, index) => {
@@ -134,7 +135,7 @@ export function Strip({ pieces, draggable = false }: { pieces: readonly Piece[];
           <PieceTip key={`${block.label}-${index}`} pieces={block.pieces}>
             <i
               className={cn(
-                "flex min-w-[26px] items-center justify-center overflow-hidden rounded-sm text-[10.5px] font-medium whitespace-nowrap not-italic",
+                "flex min-h-[22px] min-w-max items-center justify-center rounded-sm px-1 text-[10.5px] font-medium whitespace-nowrap not-italic",
                 BLOCK_MARKS[mark],
               )}
               data-mark={mark}
@@ -146,7 +147,7 @@ export function Strip({ pieces, draggable = false }: { pieces: readonly Piece[];
               }}
             >
               {block.prefix}
-              {block.mark === "ganador" ? "Hook ganador" : block.label}
+              {block.label}
             </i>
           </PieceTip>
         );
@@ -157,8 +158,8 @@ export function Strip({ pieces, draggable = false }: { pieces: readonly Piece[];
 
 /** The name of a piece's line in a video's detail. */
 function lineName(piece: Piece): string {
-  if (piece.winner) return "Hook ganador";
-  if (piece.id.startsWith("H")) return `Hook ${piece.id.slice(1)}`;
+  const label = pieceLabel(piece.id);
+  if (label !== piece.id) return label;
   const names: Partial<Record<Piece["tipo"], string>> = {
     cuerpo: "Cuerpo",
     oferta: "Oferta",
@@ -166,7 +167,7 @@ function lineName(piece: Piece): string {
     rmk: "Ya lo vio",
     pausa: "Acción",
   };
-  if (piece.tipo === "cta") return piece.id === "WEB" ? "Web" : "CTA";
+  if (piece.tipo === "cta") return piece.id === "WEB" ? "Web" : "Cierre";
   return names[piece.tipo] ?? piece.id;
 }
 
@@ -414,15 +415,15 @@ export function VideoRow({ video }: { video: ListedVideo }) {
     tag = (
       <Tag
         kind="render"
-        title={job.estado === "pendiente" ? "En cola: Claude lo arma en cuanto pueda" : "Claude lo está renderizando"}
+        title={job.estado === "pendiente" ? "En cola: Claude lo arma en cuanto pueda" : "Claude lo está armando"}
       >
-        Renderizando
+        En proceso
       </Tag>
     );
   } else if (job && job.estado === "error" && (isJobRow || !reloop)) {
     dotTone = "rejected";
     tag = (
-      <Tag kind="error" title={job.error || "No se pudo renderizar"}>
+      <Tag kind="error" title={job.error || "No se pudo generar el video"}>
         No salió
       </Tag>
     );
@@ -502,7 +503,7 @@ export function VideoRow({ video }: { video: ListedVideo }) {
         {"label" in badge && badge.label ? <CloseBadge label={badge.label} /> : null}
         {campaign ? <Badge variant={CAMPAIGN_VARIANTS[campaign] ?? "secondary"}>{campaign}</Badge> : null}
         {editing ? <EditingLabel editing={editing} /> : null}
-        {video.combo ? <Badge variant="warning-light">2 hooks</Badge> : null}
+        {video.combo ? <Badge variant="warning-light">2 ganchos</Badge> : null}
         <span className="flex-none text-[11.5px] font-medium text-muted-foreground">
           ~{videoDuration(video, pieces)} s
         </span>
@@ -526,7 +527,7 @@ export function VideoRow({ video }: { video: ListedVideo }) {
             {canRender && source ? (
               <Button size="sm" disabled={!!scale.sending} onClick={() => void scale.renderVideos(source.id, code)}>
                 <SparkIcon />
-                Renderizar con Claude
+                {GENERATE_VIDEO}
               </Button>
             ) : null}
             {job ? <JobActions job={job} regenerate={isJobRow && !!job.vid && !reloop} /> : null}
@@ -534,7 +535,7 @@ export function VideoRow({ video }: { video: ListedVideo }) {
               <>
                 <DetailButton onClick={() => scale.openInBuilder(code)}>Abrir en el armador</DetailButton>
                 <DetailButton
-                  title="Claude lo hace con otro estilo, con el mismo crudo: sale como un video nuevo"
+                  title="Claude lo hace con otro estilo, con la misma grabación: sale como un video nuevo"
                   onClick={() => void scale.otherStyleForVideo(code)}
                 >
                   Otro estilo
@@ -549,7 +550,7 @@ export function VideoRow({ video }: { video: ListedVideo }) {
                   ? `Pedido ${shortWhen(job?.creado)}`
                   : source?.versiones
                     ? "Todavía no está hecha."
-                    : `Todavía no está en Reloop. Los tiempos son del crudo ${source?.archivo ?? ""}.`}
+                    : `Todavía no está en Reloop. Los tiempos son de la grabación ${source?.archivo ?? ""}.`}
             </span>
           </div>
         </div>

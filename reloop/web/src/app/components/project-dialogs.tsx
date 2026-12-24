@@ -1,11 +1,11 @@
 /**
- * The Contenido a escala project dialogs the library, Guiones and Contenido a escala share: creating a project and
- * loading its raw videos ({@link NewProjectDialog}: the library's «Nuevo proyecto» and «Llevar a Contenido a escala»,
- * Guiones' «Editar a escala», the «+» of each group and «Cargar el crudo» in Contenido a escala), and choosing how
+ * The Variantes de video project dialogs the library, Guiones and Variantes de video share: creating a project and
+ * loading its raw videos ({@link NewProjectDialog}: the library's «Nuevo proyecto» and «Crear variantes»,
+ * Guiones' «Crear variantes», the «+» of each group and «Cargar la grabación» in Variantes de video), and choosing how
  * Claude works it ({@link ChooseModeDialog}). The pages reach them only with {@link useProjectDialogs};
  * {@link ProjectDialogsProvider} goes once in the layout and renders the open one.
  *
- * A new project opens in Contenido a escala, which asks how Claude works it (`/scale?p=<id>&elegir=1`); with
+ * A new project opens in Variantes de video, which asks how Claude works it (`/scale?p=<id>&elegir=1`); with
  * `stayOnPage` (loading raw videos into the project already open) the page stays where it is. Either way, the lists
  * that changed (the projects, the board, the library's folders and videos) are read again.
  */
@@ -80,11 +80,8 @@ export function ProjectDialogsProvider({ children }: { children: ReactNode }) {
       try {
         styles = await queryClient.fetchQuery(stylesQuery(api));
       } catch (stylesError) {
-        // without the styles only «Crudo cortado» is offered (the old dialog did the same)
-        console.warn(
-          "ProjectDialogs:chooseMode no pudo leer GET /api/styles: solo ofrece el crudo cortado",
-          stylesError,
-        );
+        // without the styles only «Solo cortes» is offered (the old dialog did the same)
+        console.warn("ProjectDialogs:chooseMode no pudo leer GET /api/styles: solo ofrece «Solo cortes»", stylesError);
       }
       return new Promise<ModeChoice | null>((answer) => show({ kind: "mode", options, styles, answer }));
     },

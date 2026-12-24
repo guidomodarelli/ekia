@@ -1,5 +1,5 @@
 /**
- * The sidebar every page with it shares (the library, Guiones, Estudio, Contenido a escala), mounted for real with a
+ * The sidebar every page with it shares (the library, Guiones, Estudio, Variantes de video), mounted for real with a
  * page that is not the library: the library with its folders and counts, the other sections, the storage, and on a
  * narrow screen a button that opens it as a panel. The API is a real HTTP server that answers like Reloop.
  */
@@ -31,7 +31,7 @@ function setViewportWidth(width: number) {
   });
 }
 
-/** A page that is not the library, the way Contenido a escala uses the layout. */
+/** A page that is not the library, the way Variantes de video uses the layout. */
 function mountScalePage(baseUrl: string) {
   const rootRoute = createRootRoute();
   const scaleRoute = createRoute({
@@ -39,7 +39,7 @@ function mountScalePage(baseUrl: string) {
     path: "/scale",
     component: () => (
       <SidebarLayout sidebar={{ active: "scale" }} header={<span>Cabecera de la página</span>}>
-        <h1>Contenido a escala</h1>
+        <h1>Variantes de video</h1>
       </SidebarLayout>
     ),
   });
@@ -139,7 +139,7 @@ describe("SidebarLayout", () => {
     expect((await within(nav).findByRole("link", { name: /Clientes/ })).textContent).toContain("1"); // with Acme's
     expect(within(nav).queryByRole("link", { name: /Acme/ })).toBeNull(); // only the open folder's branch unfolds
 
-    const scale = within(nav).getByRole("link", { name: "Contenido a escala" });
+    const scale = within(nav).getByRole("link", { name: "Variantes de video" });
     expect(scale.getAttribute("aria-current")).toBe("page");
     expect(
       within(nav)
