@@ -1,0 +1,96 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/recorridos-reloop",
+    "commit": "df970dae2fcc988cc056f061a59212712142db26",
+    "fingerprint": "sha256:708567ef48d57fafa80a9b9c887a207f0733ddd3c7f0df6e12349b472b33288d",
+    "uncommittedFiles": [
+      "reloop/web/src/app/api/queries/scale.ts",
+      "reloop/web/src/app/routes/scale/scale-controller.tsx",
+      "reloop/web/src/server/routes/scale.ts"
+    ],
+    "fileCount": 159,
+    "inputCount": 170
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/app/scale-page.test.tsx -t 'scale: the board'",
+      "durationMs": 5831,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "00b334e5dc2a6281c4f309215252cf875cbb4b8db32763721309a6fc103a700e",
+      "recordedAt": "2026-12-24T01:26:01.696Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-24T01:28:54.575Z",
+      "source": "attested",
+      "summary": "La cola se vuelve a leer si cambia la versión del proyecto con una entrega ausente. Una respuesta en caché anterior a la cola no provoca otra descarga. Las variantes activas esperan el estado del proceso antes de presentar su estado inicial."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-24T01:28:54.635Z",
+      "source": "attested",
+      "summary": "Probé borrar y pedir desde el celular antes y después de que la computadora detectara el borrado. Se ve En proceso y la revisión abre el MP4 nuevo. Un error 500 conserva la fila y se recupera con Probar de nuevo a 320, 390 y 1440 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-24T01:28:54.747Z",
+  "result": "verified",
+  "runId": "20261224T012545Z-2b83bd",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "baseline commit cbbf0e499738 is no longer in history: compared by content fingerprints",
+      "3 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/api/queries/scale.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/scale/scale-controller.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/scale.ts#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/api/queries/scale.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/scale/scale-controller.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/scale.ts (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "La cola se vuelve a leer si cambia la versión del proyecto con una entrega ausente. Una respuesta en caché anterior a la cola no provoca otra descarga. Las variantes activas esperan el estado del proceso antes de presentar su estado inicial.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-24T01:25:45.759Z",
+  "unitId": "scale.board"
+}

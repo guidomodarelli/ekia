@@ -18,6 +18,7 @@ import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { Menu as MenuIcon } from "lucide-react";
 import { cn } from "cn";
 import { Sidebar, SidebarContent, SidebarMenuButton, SidebarProvider, useSidebar } from "./reui/sidebar.tsx";
+import { SheetTrigger } from "./reui/sheet.tsx";
 import { IconButton } from "./button.tsx";
 
 /**
@@ -56,7 +57,7 @@ export function SidebarColumn({ label, children }: { label: string; children: Re
   return (
     <Sidebar collapsible="offcanvas">
       <SidebarContent className="gap-0 overscroll-contain">
-        <nav aria-label={label} className="flex min-h-full flex-col px-5 pt-6 pb-4">
+        <nav aria-label={label} className="flex min-h-full shrink-0 flex-col px-5 pt-6 pb-4">
           {children}
         </nav>
       </SidebarContent>
@@ -71,29 +72,30 @@ export function SidebarColumn({ label, children }: { label: string; children: Re
  * @returns the button, or nothing while the sidebar is a column.
  */
 export function SidebarToggle({ className }: { className?: string }) {
-  const { isMobile, openMobile, setOpenMobile } = useSidebar();
+  const { isMobile, openMobile } = useSidebar();
   if (!isMobile) return null;
   return (
-    <IconButton
-      className={cn("-ml-2", className)}
-      label={openMobile ? "Cerrar el menú" : "Abrir el menú"}
-      tooltipSide="bottom"
-      aria-expanded={openMobile}
-      icon={<MenuIcon className="size-5" />}
-      onClick={() => setOpenMobile(!openMobile)}
-    />
+    <SheetTrigger asChild>
+      <IconButton
+        className={cn("-ml-2", className)}
+        label={openMobile ? "Cerrar el menú" : "Abrir el menú"}
+        tooltipSide="bottom"
+        icon={<MenuIcon className="size-5" />}
+      />
+    </SheetTrigger>
   );
 }
 
 /**
- * Closes the panel (after following one of its links). Does nothing while the sidebar is a column.
- *
- * @returns the function that closes it.
+ * @returns Whether navigation opens in a panel and how to dismiss it when following a link.
  */
-export function useCloseSidebarPanel(): () => void {
+export function useSidebarPanel() {
   const { isMobile, setOpenMobile } = useSidebar();
-  return () => {
-    if (isMobile) setOpenMobile(false);
+  return {
+    isPanel: isMobile,
+    closePanel: () => {
+      if (isMobile) setOpenMobile(false);
+    },
   };
 }
 

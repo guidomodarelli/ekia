@@ -1,7 +1,7 @@
 /**
  * The Studio (`/studio`): stories and carousels that your Claude builds (`tools/studio.py`) and you ask for, mark,
  * comment and approve here. The address keeps the old page's hash: `#/` is the home of the chosen tab and
- * `#/pieza/<id>` one piece (`studio.py` and `reloop.py` print those links). The tab (Historias | Carruseles) is
+ * `#/pieza/<id>` one piece (`studio.py` and `reloop.py` print those links). The tab (Placas para historias | Carruseles) is
  * remembered, unless the piece to review is in the other one; opening a piece marks its tab.
  */
 import { useQuery } from "@tanstack/react-query";
@@ -19,7 +19,7 @@ import { readDraft, readMode, writeMode } from "./studio-storage.ts";
 import { KindDot } from "./studio-ui.tsx";
 
 const TABS: readonly { mode: StudioMode; label: string }[] = [
-  { mode: "historias", label: "Historias" },
+  { mode: "historias", label: "Placas para historias" },
   { mode: "carrusel", label: "Carruseles" },
 ];
 
@@ -61,7 +61,7 @@ function StudioHeader() {
 }
 
 /**
- * The two tabs (Historias | Carruseles), the first thing on the Studio's home: in the top bar they went unnoticed
+ * The two tabs (Placas para historias | Carruseles), the first thing on the Studio's home: in the top bar they went unnoticed
  * (Guido, 29/11/2026). A piece leaves them out: it already says its kind, and «‹ Estudio» goes back to its tab.
  *
  * @param props the chosen tab and what choosing one does.
@@ -76,12 +76,15 @@ function StudioTabs({ mode, onChoose }: { mode: StudioMode; onChoose: (mode: Stu
       }}
       className="mb-7 sm:mb-9"
     >
-      <TabsList aria-label="Qué armás" className="gap-6 border-b border-border p-0 group-data-horizontal/tabs:h-11">
+      <TabsList
+        aria-label="Qué armás"
+        className="gap-2 border-b border-border p-0 group-data-horizontal/tabs:h-11 sm:gap-6"
+      >
         {TABS.map((tab) => (
           <TabsTrigger
             key={tab.mode}
             value={tab.mode}
-            className="h-full gap-2 px-0.5 text-base group-data-horizontal/tabs:after:-bottom-px max-[560px]:flex-1"
+            className="h-full gap-1.5 px-0.5 text-sm group-data-horizontal/tabs:after:-bottom-px max-[560px]:flex-auto min-[360px]:text-base sm:gap-2"
           >
             <KindDot kind={tab.mode} />
             {tab.label}

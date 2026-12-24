@@ -1,10 +1,11 @@
 /**
- * Contenido a escala: one board per project in `scale/boards/<id>.json` (Claude uploads it with `scale.py`).
+ * Variantes de video: one board per project in `scale/boards/<id>.json` (Claude uploads it with `scale.py`).
  *
  * 21-11 · Projects from the page add: grupo (tiendas | tus | clientes), oculto, creado, modo (cortes | estilo), estilo
  * (the skill) and pedido = what Claude has to build: {estado: subiendo → esperando → aclaude → listo, crudos: [vid],
  * ruta, guion, desde, creado}. While there are no sheets (fuentes) the page shows the request.
  */
+import { JOB_NAME_LENGTH } from "../../comun/scale-labels.ts";
 import type { Bindings } from "../env.ts";
 import { isPlainObject } from "../http.ts";
 import { oneLine, withinLimit } from "./document-text.ts";
@@ -127,7 +128,7 @@ export async function existingRawVideos(env: Bindings, candidates: unknown): Pro
 
 /** The name given to a combination. A 400 when it is over its limit. */
 export const combinationName = (name: unknown): string =>
-  withinLimit(oneLine(String(name ?? "")), 120, "El nombre de la variante");
+  withinLimit(oneLine(String(name ?? "")), JOB_NAME_LENGTH, "El nombre de la variante");
 
 /** The Claude chat doing a job («Ir al chat»): a `claude://` or claude.ai link and its name. A 400 for one over its limit. */
 export function cleanChatLink(chat: unknown): { link?: string; nombre?: string } | null {

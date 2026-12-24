@@ -100,11 +100,297 @@ it("reserva Bricolage Grotesque 800 y el espaciado compacto para los títulos de
     "ERROR: la tipografía de /scale cambió. POR QUÉ: los títulos de página y diálogo deben distinguirse del párrafo. CÓMO: revisá los estilos de título en reloop/web/src/ui/theme.css.";
   expect.soft(await typography(heading), message).toEqual(titleStyle);
   expect
-    .soft(await typography(page.getByText(/^Cargá lo que grabaste/)), message)
+    .soft(await typography(page.getByText(/^Cargá una grabación/)), message)
     .toEqual({ family: "Bricolage Grotesque", weight: "400", tracking: 0 });
   await page.getByRole("button", { name: "+ Nuevo proyecto", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Nuevo proyecto" });
   expect.soft(await typography(dialog.getByRole("heading", { name: "Nuevo proyecto" })), message).toEqual(titleStyle);
+});
+
+it.for([
+  { from: "/lite", to: "/lite/proyectos" },
+  { from: "/lite/hoy", to: "/lite/proyectos" },
+  { from: "/", to: "/proyectos" },
+])("abre el mismo menú desde $from y conserva la versión elegida", async ({ from, to }, { onTestFinished }) => {
+  const message =
+    "ERROR: el celular perdió un destino o saltó de versión. POR QUÉ: desde Lite y desde la app completa se tiene que poder encontrar y retomar cualquier pieza. CÓMO: revisá el menú compartido en app-sidebar.tsx y los enlaces de producción.";
+  const folders = Array.from({ length: 30 }, (_, index) => ({
+    id: "folder" + index,
+    name: "Temas pendientes " + index,
+  }));
+  const routes = {
+    ...screenRoutes("lite"),
+    ...screenRoutes("production"),
+    "GET /api/folders": { status: 200, body: folders },
+  };
+  const viewport = from === "/lite" ? { name: "celular angosto", width: 320, height: 844 } : VIEWPORTS[1]!;
+  const { page, context, asked } = await openScreen(browser, viewport, routes, app.url);
+  onTestFinished(() => context.close());
+  await page.goto(app.url + from);
+  await page.waitForLoadState("networkidle");
+  if (from === "/lite") {
+    const heading = page.getByRole("heading", { name: "Revisar" });
+    const fits = await heading.evaluate(
+      (title) =>
+        title.getBoundingClientRect().height <= Math.ceil(parseFloat(getComputedStyle(title).lineHeight)) &&
+        title.scrollWidth <= title.clientWidth,
+    );
+    assert.isTrue(
+      fits,
+      "ERROR: el título Revisar se corta en el celular. POR QUÉ: la barra pierde una línea al lado del menú. CÓMO: en lite/home-page.tsx verificá el ancho con Subir y Seleccionar a 320 px.",
+    );
+  }
+  assert.isFalse(
+    asked.includes("GET /api/storage") || asked.includes("GET /api/folders"),
+    "ERROR: se carga el almacenamiento o las carpetas con el menú cerrado. POR QUÉ: suma esperas a cada pantalla del celular. CÓMO: montá los datos de AppSidebar dentro del panel de sidebar.tsx.",
+  );
+  const toggle = page.getByRole("button", { name: "Abrir el menú" });
+  assert.isTrue(await toggle.isVisible(), message);
+  await toggle.click();
+  const panel = page.getByRole("navigation", { name: "Reloop", exact: true });
+  await panel.waitFor();
+  await panel.getByRole("link", { name: "Temas pendientes 29", exact: true }).waitFor();
+  const variants = panel.getByRole("link", { name: "Variantes de video" });
+  await expect
+    .poll(async () => (await inViewWithoutScrolling(variants)).inView, {
+      message:
+        "ERROR: con muchas carpetas las herramientas desaparecen de la vista. POR QUÉ: abrir el menú no alcanza para encontrar la otra sección. CÓMO: en app-sidebar.tsx mantené primero los destinos del menú del celular.",
+    })
+    .toBe(true);
+  for (const name of ["Hoy", "Crear", "Revisar en Lite", "Guiones", "Historias", "Estudio", "Variantes de video"]) {
+    assert.isTrue(await panel.getByRole("link", { name, exact: true }).isVisible(), message);
+  }
+  const rowHeight = await variants.evaluate((link) => link.getBoundingClientRect().height);
+  assert.isAtLeast(
+    rowHeight,
+    32,
+    "ERROR: las carpetas comprimen los enlaces del menú. POR QUÉ: se superponen los íconos y cuesta tocarlos. CÓMO: conservá la altura de las filas en ui/sidebar.tsx y dejá desplazar el panel.",
+  );
+  await panel.getByRole("link", { name: "Tus piezas" }).click();
+  await page.getByRole("searchbox", { name: "Buscar piezas" }).waitFor();
+  assert.equal(new URL(page.url()).pathname, to, message);
+  assert.equal(await clicksOn(page), 2, message);
+  await panel.waitFor({ state: "hidden" });
+  await toggle.click();
+  const current = panel.locator('a[aria-current="page"]');
+  await panel.waitFor();
+  assert.deepEqual(await current.allTextContents(), ["Tus piezas"], message);
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "hidden" });
+  await expect
+    .poll(() => toggle.evaluate((element) => element === document.activeElement), {
+      message:
+        "ERROR: se pierde el foco al cerrar el menú. POR QUÉ: la persona que usa el teclado tiene que volver a buscar el botón. CÓMO: devolvé el foco al disparador en ui/sidebar.tsx.",
+    })
+    .toBe(true);
+  if (from.startsWith("/lite")) {
+    const tabs = page.getByRole("navigation", { name: "Secciones" });
+    assert.deepEqual(
+      await tabs.getByRole("link").allInnerTexts(),
+      ["Hoy", "Crear", "Revisar", "Guiones", "Historias"],
+      message,
+    );
+  }
+});
+
+it("mantiene el foco en Pedir o buscar cuando termina de cerrarse el menú", async ({ onTestFinished }) => {
+  const { page, context } = await openScreen(browser, VIEWPORTS[1]!, screenRoutes("lite"), app.url);
+  onTestFinished(() => context.close());
+  await page.goto(app.url + "/lite");
+  await page.getByRole("button", { name: "Abrir el menú" }).click();
+  const menu = page.getByRole("dialog", { name: "Menú de Reloop" });
+  await menu.getByRole("button", { name: /Pedir o buscar/ }).click();
+  const request = page.getByRole("dialog", { name: "Pedir o buscar" });
+  const input = request.getByRole("textbox", { name: "Tu pedido" });
+  await input.waitFor();
+  await page.getByText("Menú de Reloop", { exact: true }).waitFor({ state: "detached" });
+  await page.keyboard.type("Mate");
+  assert.equal(
+    await input.inputValue(),
+    "Mate",
+    "ERROR: al cerrar el menú se pierde lo escrito. POR QUÉ: el foco vuelve al botón aunque ya se abrió el pedido. CÓMO: respetá el foco de la nueva hoja al cerrar el panel de ui/reui/sidebar.tsx.",
+  );
+  await page.keyboard.press("Escape");
+  await request.waitFor({ state: "hidden" });
+});
+
+it("muestra la ficha sin reservar espacio para una miniatura rota", async ({ onTestFinished }) => {
+  const { context, page } = await openScreen(browser, VIEWPORTS[1]!, screenRoutes("scale"), app.url);
+  onTestFinished(() => context.close());
+  await page.route("**/thumb/*", (route) => route.fulfill({ status: 404 }));
+  await page.goto(app.url + "/scale");
+  await page.getByRole("button", { name: "Versión A", exact: true }).waitFor();
+  await page.waitForLoadState("networkidle");
+  const broken = await page.evaluate(
+    () =>
+      Array.from(document.images).filter((image) => image.complete && !image.naturalWidth && image.offsetHeight).length,
+  );
+  assert.equal(
+    broken,
+    0,
+    "ERROR: la miniatura de la grabación ocupa espacio aunque no se pudo cargar. POR QUÉ: se ve un recuadro roto y la lista de videos se aleja. CÓMO: revisá la imagen de source-block.tsx en /scale.",
+  );
+  const row = page.getByRole("button", { name: "Versión A", exact: true });
+  const reachable = await inViewWithoutScrolling(row);
+  assert.isTrue(
+    reachable.inView && !reachable.coveredBy,
+    "ERROR: la primera variante está fuera de alcance en el celular. POR QUÉ: la ficha breve y el armador vacío dejan el video debajo del botón fijo. CÓMO: revisá source-block.tsx y builder.tsx a 390 × 844.",
+  );
+  await row.click();
+  const action = await inViewWithoutScrolling(page.getByRole("button", { name: "Generar con Claude", exact: true }));
+  assert.isTrue(
+    action.inView && !action.coveredBy,
+    "ERROR: se abre la fila y la acción queda fuera de la vista. POR QUÉ: hay que buscar el botón aunque se acaba de elegir el video. CÓMO: en video-row.tsx mantené a la vista las acciones al desplegar.",
+  );
+  assert.deepEqual(
+    await mainActionsInView(page),
+    ["Generar con Claude"],
+    "ERROR: se destacan a la vez la versión y el lote. POR QUÉ: es fácil pedir todos los videos sin querer. CÓMO: en source-block.tsx dejá la acción del lote en segundo plano al desplegar una versión pendiente.",
+  );
+});
+
+it.for(VIEWPORTS)(
+  "al armar una variante en $name se puede pedir sin tocar el lote",
+  async (viewport, { onTestFinished }) => {
+    const { context, page } = await openScreen(browser, viewport, screenRoutes("scale"), app.url);
+    onTestFinished(() => context.close());
+    await page.goto(app.url + "/scale");
+    const sheet = page.getByRole("list", { name: /Piezas de Mate/ });
+    await sheet.getByRole("button", { name: /^Gancho 1/ }).click();
+    await sheet.getByRole("button", { name: /^Cierre 1/ }).click();
+    const generate = page.getByRole("button", { name: "Generar con Claude", exact: true });
+    const action = await inViewWithoutScrolling(generate);
+    assert.isTrue(
+      action.inView && !action.coveredBy && action.bottom <= action.viewportHeight,
+      "ERROR: no se puede tocar Generar con Claude sin desplazar la ficha. POR QUÉ: Generar todos tapa la acción de la variante. CÓMO: revisá el orden de builder.tsx y el alcance del botón de lote en source-block.tsx.",
+    );
+    assert.deepEqual(
+      await mainActionsInView(page),
+      ["Generar con Claude"],
+      "ERROR: hay más de una acción principal al armar una variante. POR QUÉ: Generar todos manda otro pedido. CÓMO: mantené la acción del lote como secundaria en source-block.tsx.",
+    );
+    await page.getByRole("button", { name: "Vaciar", exact: true }).click();
+    assert.isTrue(
+      (await inViewWithoutScrolling(page.getByRole("button", { name: /Generar todos/ }))).inView,
+      "ERROR: al vaciar el armador desaparece el botón de lote. POR QUÉ: se pierde el atajo para generar el proyecto. CÓMO: conservá Generar todos en source-block.tsx.",
+    );
+  },
+);
+
+for (const when of ["antes", "después"]) {
+  it(`sigue una entrega pedida en otra pantalla ${when} de detectar el borrado`, async ({ onTestFinished }) => {
+    const routes = screenRoutes("scale");
+    const queue = "GET /api/scale/mate/render";
+    const job = {
+      id: "r000000000b",
+      fuente: "f1",
+      nombre: "Mi combinación",
+      piezas: ["H1", "CTA1"],
+      creado: "2026-11-29T10:00:00Z",
+    };
+    const helper = "GET /api/scale-helper?board=mate";
+    routes[helper] = { status: 200, body: { alive: false, queueVersion: "original" } };
+    routes[queue] = {
+      status: 200,
+      body: { queueVersion: "original", trabajos: [{ ...job, estado: "revisar", vid: "a000000001" }] },
+    };
+    const { page, context, asked } = await openScreen(browser, DESKTOP, routes, app.url);
+    onTestFinished(() => context.close());
+    await page.clock.install();
+    await page.goto(app.url + "/scale");
+    const row = page.getByRole("listitem", { name: "Mi combinación" });
+    const review = row.getByRole("link", { name: /Revisar/ }).first();
+    await review.waitFor();
+
+    routes["GET /api/videos"] = { status: 200, body: [] };
+    if (when === "después") {
+      const library = page.waitForResponse("**/api/videos");
+      await page.clock.fastForward("01:02");
+      await library;
+      await row.getByText("Sin hacer").waitFor();
+      await page.waitForLoadState("networkidle");
+    }
+    routes[helper] = { status: 200, body: { alive: false, queueVersion: "pedido" } };
+    routes[queue] = {
+      status: 200,
+      body: { queueVersion: "pedido", trabajos: [{ ...job, estado: "renderizando", motor: "Claude" }] },
+    };
+    const refresh = page.waitForResponse("**/api/videos");
+    await page.clock.fastForward("01:02");
+    await refresh;
+    await expect
+      .poll(() => row.getByText("En proceso").isVisible(), {
+        message:
+          "ERROR: al borrar y regenerar desde el celular la compu ofrece generar otra vez. POR QUÉ: la cola conserva la entrega anterior. CÓMO: en scale-controller.tsx consultá la cola al perder una entrega de la biblioteca.",
+      })
+      .toBe(true);
+    assert.deepEqual(
+      asked.filter((request) => request === queue),
+      [queue, queue],
+      "ERROR: al desaparecer una entrega la cola no se actualizó una sola vez. POR QUÉ: releer no debe reiniciar el sondeo de pedidos terminados. CÓMO: revisá las transiciones en scale-controller.tsx.",
+    );
+
+    const replacement = { vid: "b000000003", title: "Mi combinación", created: "2026-12-08T10:00:00Z" };
+    routes[helper] = { status: 200, body: { alive: false, queueVersion: "reemplazo" } };
+    routes["GET /api/videos"] = { status: 200, body: [replacement] };
+    routes[queue] = {
+      status: 200,
+      body: { queueVersion: "reemplazo", trabajos: [{ ...job, estado: "revisar", vid: replacement.vid }] },
+    };
+    const progress = page.waitForResponse("**/api/scale/mate/render");
+    await page.clock.fastForward("00:10");
+    await progress;
+    await page.waitForLoadState("networkidle");
+    assert.equal(
+      await review.getAttribute("href"),
+      "/v/" + replacement.vid,
+      "ERROR: la fila no abre la entrega nueva. POR QUÉ: la anterior ya está en la papelera. CÓMO: en scale-controller.tsx actualizá la biblioteca cuando la cola entregue un video.",
+    );
+    assert.deepEqual(
+      asked.filter((request) => request === queue),
+      [queue, queue, queue],
+      "ERROR: se vuelve a descargar una cola que ya se recibió. POR QUÉ: el indicador de la entrega anterior puede quedar en caché. CÓMO: en scale-controller.tsx compará la versión solo con un indicador actualizado.",
+    );
+  });
+}
+
+it("deja de consultar la cola cuando el único video entregado se borró", async ({ onTestFinished }) => {
+  const queue = "GET /api/scale/mate/render";
+  const delivered = {
+    id: "r000000000a",
+    estado: "revisar",
+    fuente: "f1",
+    codigo: "mate_a",
+    vid: "b000000002",
+    nombre: "Versión A",
+    piezas: ["H1", "C1", "CTA1"],
+    creado: "2026-11-29T10:00:00Z",
+  };
+  const routes = {
+    ...screenRoutes("scale"),
+    [queue]: { status: 200, body: { queueVersion: "sin-cambios", trabajos: [delivered] } },
+    "GET /api/scale-helper?board=mate": { status: 200, body: { alive: false, queueVersion: "sin-cambios" } },
+  };
+  const { page, context, asked } = await openScreen(browser, DESKTOP, routes, app.url);
+  onTestFinished(() => context.close());
+  await page.clock.install();
+  await page.goto(app.url + "/scale");
+  await page.getByRole("listitem", { name: "Versión A" }).waitFor();
+  await page.waitForLoadState("networkidle");
+  assert.lengthOf(
+    asked.filter((request) => request === "GET /api/scale-helper"),
+    1,
+    "ERROR: abrir el proyecto consulta dos veces el proceso automático. POR QUÉ: se puede pedir su estado y la versión de la cola juntos. CÓMO: en scale-controller.tsx esperá la biblioteca y los trabajos antes de consultar scale-helper.",
+  );
+  // The helper's heartbeat keeps running on the same interval and confirms a poll would have reached the server.
+  const heartbeat = page.waitForResponse("**/api/scale-helper*");
+  await page.clock.fastForward("00:30");
+  await heartbeat;
+  await page.waitForLoadState("networkidle");
+  expect(
+    asked.filter((request) => request === queue),
+    "ERROR: la cola sigue consultándose con todos los pedidos terminados. POR QUÉ: un video en la papelera nunca vuelve por consultar la cola. CÓMO: en scale-controller.tsx limitá el sondeo a los pedidos activos.",
+  ).toEqual([queue]);
 });
 
 it("deja la ✕ de un panel lateral debajo de la barra de estado del iPhone", async ({ onTestFinished }) => {
@@ -273,6 +559,34 @@ it.for([
     lines,
     `ERROR: el rango de ${path} ocupa ${lines} líneas a ${width} px. POR QUÉ: los dos extremos y la unidad se leen juntos. CÓMO: agrupá el rango sin impedir que el resto del resumen se acomode al ancho.`,
   ).toBe(1);
+});
+
+it.for([
+  { path: "/stories", fixture: "stories" },
+  { path: "/lite/historias", fixture: "lite" },
+] as const)("separa los filtros de historias a 320 px en $path", async ({ path, fixture }, { onTestFinished }) => {
+  const { page, context } = await openScreen(
+    browser,
+    { name: "celular", width: 320, height: 720 },
+    screenRoutes(fixture),
+    app.url,
+  );
+  onTestFinished(() => context.close());
+  await page.goto(app.url + path);
+  const filters = page.getByRole("radiogroup", { name: "Qué historias ver" });
+  await filters.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const fits = await filters
+    .getByRole("radio")
+    .evaluateAll((items) =>
+      items.every(
+        (item) => item.scrollWidth <= item.clientWidth + 1 && item.getBoundingClientRect().right <= window.innerWidth,
+      ),
+    );
+  expect(
+    fits,
+    `ERROR: se superponen los filtros en ${path}. POR QUÉ: «Descartadas» invade la opción vecina. CÓMO: repartí el ancho según el texto en story-filters.tsx.`,
+  ).toBe(true);
 });
 
 describe.concurrent.each(MAIN_SCREENS)("pantalla $routePath", (screen) => {

@@ -4,6 +4,7 @@
  * Claude atento» when Claude atento listens («Prender Claude atento» while it is off), «Copiar para Claude» with the
  * pending ones, what Claude atento is doing with this video, and the notice that commenting alone does not tell Claude.
  */
+import { SCALE_TITLE } from "../../../../comun/scale-labels.ts";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -48,7 +49,7 @@ const KIT_SKILLS: readonly SkillOption[] = [
   { v: "carrusel-podcast", n: "Video para carrusel" },
   { v: "ugly-ads", n: "Anuncio ugly ads" },
   { v: "ecommerce", n: "Anuncio de e-commerce" },
-  { v: "escala", n: "Contenido a escala" },
+  { v: "escala", n: SCALE_TITLE },
   { v: "historias", n: "Carrusel o historias" },
   { v: "otro", n: "Otro" },
 ];

@@ -1,4 +1,5 @@
 /** Reloop Lite's fixed values: statuses, filters, skills, colors, the keys it saves in the phone and its routes. */
+import { SCALE_TITLE } from "../../../comun/scale-labels.ts";
 import type { StatusTone } from "../../../ui/status.tsx";
 
 /** A video's status in Reloop (`""` is «Sin estado»). */
@@ -43,7 +44,7 @@ export const DEFAULT_SKILLS: readonly { value: string; name: string }[] = [
   { value: "carrusel-podcast", name: "Video para carrusel" },
   { value: "ugly-ads", name: "Anuncio ugly ads" },
   { value: "ecommerce", name: "Anuncio de e-commerce" },
-  { value: "escala", name: "Contenido a escala" },
+  { value: "escala", name: SCALE_TITLE },
   { value: "historias", name: "Carrusel o historias" },
   { value: "otro", name: "Otro" },
 ];

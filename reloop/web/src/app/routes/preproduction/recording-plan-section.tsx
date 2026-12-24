@@ -13,7 +13,7 @@ import { TextListField } from "../../../ui/editable-text-list.tsx";
 import { MAX_RECORDING_LIST_ITEMS } from "../../../server/storage/recording-limits.ts";
 import type { RecordingPlan } from "../../api/queries/scripts.ts";
 import { AskClaudeButton } from "./ask-claude-button.tsx";
-import { hookChoices, isPlanEmpty } from "./recording-model.ts";
+import { hookChoices, isPlanComplete, isPlanEmpty } from "./recording-model.ts";
 
 /** The value of the menu's «no hook recommended» option. */
 const NO_HOOK = "";
@@ -33,6 +33,7 @@ export function RecordingPlanSection({
   onChange,
   onCommit,
   onAskClaude,
+  asking,
 }: {
   plan: RecordingPlan;
   hookTexts: readonly string[];
@@ -40,6 +41,7 @@ export function RecordingPlanSection({
   onChange: (plan: RecordingPlan, save: "now" | "later") => void;
   onCommit: () => void;
   onAskClaude: () => void;
+  asking: boolean;
 }) {
   const [opened, setOpened] = useState(false);
   const choices = hookChoices(hookTexts);
@@ -52,6 +54,11 @@ export function RecordingPlanSection({
     ...(missing ? [{ value: recommended, label: `G${plan.gancho} · (ese gancho ya no está)` }] : []),
   ];
 
+  const ask = (
+    <AskClaudeButton variant="ghost" disabled={!online || asking} onClick={onAskClaude}>
+      Que lo complete Claude
+    </AskClaudeButton>
+  );
   if (isPlanEmpty(plan) && !opened) {
     return (
       <section aria-labelledby="recording-plan-title">
@@ -64,9 +71,7 @@ export function RecordingPlanSection({
             <Pencil aria-hidden="true" />
             Completar
           </Button>
-          <AskClaudeButton variant="ghost" onClick={onAskClaude}>
-            Que lo complete Claude
-          </AskClaudeButton>
+          {ask}
         </p>
       </section>
     );
@@ -79,7 +84,10 @@ export function RecordingPlanSection({
       </h3>
       <div className="grid gap-y-6">
         <div className="grid content-start gap-2">
-          <Label htmlFor="recording-plan-hook">Gancho que recomendamos</Label>
+          <div className="flex flex-wrap-reverse items-center justify-between gap-x-2 gap-y-1">
+            <Label htmlFor="recording-plan-hook">Gancho que recomendamos</Label>
+            {isPlanComplete(plan) ? null : ask}
+          </div>
           <SelectField
             id="recording-plan-hook"
             compact

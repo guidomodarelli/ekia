@@ -7,6 +7,7 @@ import { Button, IconButton } from "../../../ui/button.tsx";
 import { Collapsible } from "../../../ui/collapsible.tsx";
 import { TextInput } from "../../../ui/fields.tsx";
 import { Notice } from "../../../ui/notice.tsx";
+import { versionSuffix } from "../../lib/video-versions.ts";
 import type { PlaybackStart } from "./compare-button.tsx";
 import { DecisionHistory } from "./decision-history.tsx";
 import type { DraftRange } from "./use-decision.ts";
@@ -15,6 +16,17 @@ import type { DraftRange } from "./use-decision.ts";
 const POINT_CONTEXT_SECONDS = 1.5;
 /** Like the desktop and Lite players, seek past the end of a browser recording that has no duration header. */
 const WEBM_END_PROBE_SECONDS = 1e7;
+
+/** Use the full row for a shared title. Unrelated edits and unnumbered originals keep their full names. */
+function editTitles({ base, alternative }: Comparison) {
+  const left = base.title.match(versionSuffix);
+  const right = alternative.title.match(versionSuffix);
+  const shared = base.title.slice(0, left?.index).trim();
+  if (left && right && shared && shared === alternative.title.slice(0, right.index).trim()) {
+    return { shared, base: `v${left[1]}${left[2]}`, alternative: `v${right[1]}${right[2]}` };
+  }
+  return { shared: null, base: base.title, alternative: alternative.title };
+}
 
 interface PlayerProps {
   pair: Comparison;
@@ -126,6 +138,7 @@ export function ComparisonPlayer({
   const [showMarkers, setShowMarkers] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const current = active === "base" ? base : alternative;
+  const titles = editTitles(pair);
   const start = Number(range.start);
   const end = Number(range.end);
   const invalid = showError && !valid;
@@ -249,29 +262,32 @@ export function ComparisonPlayer({
 
   return (
     <section aria-label="Reproductor de comparación" className="flex min-w-0 flex-col gap-3 lg:min-h-0">
-      <div className="flex items-stretch gap-2">
-        {EDITS.map((source) => (
-          <Button
-            key={source}
-            variant={active === source ? "default" : "outline"}
-            aria-pressed={active === source}
-            aria-label={`Ver edición ${LETTERS[source]}`}
-            title={pair[source].title}
-            className="h-auto min-h-11 min-w-0 flex-1 justify-start py-1.5 text-left"
-            onClick={() => switchTo(source)}
-          >
-            {active === source ? <Check aria-hidden="true" /> : <Film aria-hidden="true" />}
-            <b>{LETTERS[source]}</b>
-            <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{pair[source].title}</span>
-          </Button>
-        ))}
-        <IconButton
-          label="Elegir otra edición"
-          size="icon-lg"
-          className="self-center"
-          icon={<ArrowLeftRight />}
-          onClick={choose}
-        />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 lg:flex-nowrap">
+        {titles.shared ? <span className="min-w-0 font-medium wrap-anywhere">{titles.shared}</span> : null}
+        <div className="flex min-w-0 flex-1 basis-56 items-stretch gap-2">
+          {EDITS.map((source) => (
+            <Button
+              key={source}
+              variant={active === source ? "default" : "outline"}
+              aria-pressed={active === source}
+              aria-label={`Ver edición ${LETTERS[source]}`}
+              title={pair[source].title}
+              className="h-auto min-h-11 min-w-0 flex-1 justify-start py-1.5 text-left"
+              onClick={() => switchTo(source)}
+            >
+              {active === source ? <Check aria-hidden="true" /> : <Film aria-hidden="true" />}
+              <b>{LETTERS[source]}</b>
+              <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{titles[source]}</span>
+            </Button>
+          ))}
+          <IconButton
+            label="Elegir otra edición"
+            size="icon-lg"
+            className="self-center"
+            icon={<ArrowLeftRight />}
+            onClick={choose}
+          />
+        </div>
       </div>
       <div className="dark relative h-[42svh] min-h-44 bg-background lg:h-auto lg:flex-1">
         {EDITS.map((source) => (

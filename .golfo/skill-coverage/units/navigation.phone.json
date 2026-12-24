@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "navigation.phone",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Navegación",
+    "page": "Menú del celular",
+    "section": null,
+    "subflow": "Abrir las secciones de Reloop desde Lite y la versión completa"
+  },
+  "routes": [
+    "/lite",
+    "/"
+  ],
+  "entries": [
+    {
+      "path": "reloop/web/src/app/components/app-sidebar.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/app/routes/lite/home-page.tsx",
+      "symbol": "*"
+    }
+  ],
+  "origin": "manual"
+}

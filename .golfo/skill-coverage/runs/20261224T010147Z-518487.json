@@ -1,0 +1,85 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/recorridos-reloop",
+    "commit": "cbbf0e499738999a82e6e8894378d4436c894b07",
+    "fingerprint": "sha256:72f9e439039f205fc04496a858b8d0b532fb86f44db014178d65294267a6bf24",
+    "uncommittedFiles": [],
+    "fileCount": 159,
+    "inputCount": 170
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/app/scale-page.test.tsx tests/server/scale.test.ts",
+      "durationMs": 12921,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "ed945e05568888375349f69b9b7cb63bda5a2042eab736c9cfeaf03a9e385314",
+      "recordedAt": "2026-12-24T01:02:24.334Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-24T01:07:55.193Z",
+      "source": "attested",
+      "summary": "GET de la cola, actualización de la biblioteca al cambiar una entrega y comprobación de los videos candidatos al pedirlos. El control de duplicados ocurre al enviar, no en cada lectura."
+    },
+    {
+      "kind": "measurement",
+      "outcome": "measured",
+      "recordedAt": "2026-12-24T01:07:55.252Z",
+      "source": "attested",
+      "summary": "Las tres repeticiones dieron los mismos conteos de cola. La biblioteca hizo dos consultas en las dos versiones.",
+      "tool": "Playwright en Chromium",
+      "metric": "consultas GET /api/scale/:board/render en 17 segundos",
+      "before": "3",
+      "after": "1",
+      "conditions": "Mediana de tres recorridos por versión, producción local, un proyecto, una entrega en la papelera, sin pedidos activos, 390 × 844, sin limitación de red.",
+      "reference": "b7fe179",
+      "baselineKind": "previous-revision"
+    }
+  ],
+  "limitations": [],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-24T01:07:55.354Z",
+  "result": "verified",
+  "runId": "20261224T010147Z-518487",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "measure the complete flow /scale before and after, same build, data and throttling; median of 3 for noisy metrics"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "8009d7570e41afa2",
+      "references/bundle-lazy-loading.md": "687fd1107d865e9c",
+      "references/database-queries-n-plus-one.md": "ec9d1142b952aad1",
+      "references/images-fonts-scripts.md": "693a7bf147c99358",
+      "references/incremental-sweep-jobs.md": "c5c8e71bdba2e4a9",
+      "references/large-lists-dom.md": "8c39b8868ea4dc47",
+      "references/main-thread-long-tasks.md": "1b4d1e196e177f07",
+      "references/measurement-tools.md": "09a90a3ad362375e",
+      "references/memory-leaks.md": "c4b83fb18b23d59b",
+      "references/react-doctor-react-scan.md": "eac78118d89eb6b3",
+      "references/requests-caching.md": "e633dece788fb495",
+      "references/ssr-ttfb-streaming.md": "4af4c2c9b2ea71ef",
+      "references/unnecessary-renders.md": "286241722e646774"
+    },
+    "definitionHash": "sha256:5b37c6755ff2c070dfbea07faa90510925b8fd17a47da267f3961777c585ca28",
+    "name": "measured-performance-optimization",
+    "version": "1.8.0"
+  },
+  "summary": "Cuando la entrega ya no está en la biblioteca, la cola deja de consultarse periódicamente si no queda trabajo activo.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-24T01:01:47.719Z",
+  "unitId": "scale.board"
+}

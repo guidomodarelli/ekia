@@ -6,7 +6,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { CircleCheck, Clapperboard, Layers3, Play, Undo2 } from "lucide-react";
+import { CircleCheck, ListChecks, Layers3, Play, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { ROOM_HOST_ATTRIBUTE } from "../../../attentive-dock/install.ts";
@@ -17,7 +17,7 @@ import { DeliveryNote, DeliveryToggle, useDeliveryNotes } from "../../components
 import { FREE_DURATION } from "../preproduction/preproduction-constants.ts";
 import { isShortText } from "../../../server/storage/short-text.ts";
 import { ReadingTime, ScriptDurations } from "../preproduction/script-durations.tsx";
-import { isRecordingSearch, recordingHref } from "../recording/recording-links.ts";
+import { isRecordingSearch, recordingHref, RECORDING_GUIDE_LABEL } from "../recording/recording-links.ts";
 import { RecordingPage } from "../recording/recording-entry.tsx";
 import { closingTexts, intentLabel, requestLabel, shapeLabel } from "../preproduction/script-intent-model.ts";
 import { measureVersions } from "../preproduction/script-text.ts";
@@ -207,8 +207,8 @@ function ScriptDetail({ id }: { id: string }) {
                 disabled={setState.isPending}
                 onClick={() => void navigate({ href: recordingHref(id, true), state: { recordingFrom: id } })}
               >
-                <Clapperboard aria-hidden="true" />
-                Grabar por bloques
+                <ListChecks aria-hidden="true" />
+                {RECORDING_GUIDE_LABEL}
               </Button>
               <Button size="lg" variant="outline" className="w-full" onClick={() => void startReading(script.data)}>
                 <Play fill="currentColor" strokeWidth={0} aria-hidden="true" />

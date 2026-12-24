@@ -1,9 +1,10 @@
 /**
  * «Armá una variante»: the lines of the sheet are tapped or dragged here and reordered by dragging. «Ver cómo queda»
  * plays it at once, jumping through the edited versions (nothing is rendered); the check under it says whether it
- * makes sense, what is repeated and what Claude has to make; «Renderizar con Claude» sends it to the queue and
+ * makes sense, what is repeated and what Claude has to make; «Generar con Claude» sends it to the queue and
  * «Copiar para Claude» copies it for a chat. Pieces of other contents come from «Importar de otro contenido».
  */
+import { CUTS_ONLY, GENERATE_VIDEO, pieceLabel } from "../../../comun/scale-labels.ts";
 import { useRef, useState, type Ref } from "react";
 import { cn } from "cn";
 import { X } from "lucide-react";
@@ -50,7 +51,7 @@ const CHECK_LOOKS: Record<Check["kind"], { text: string; mark: BadgeProps["varia
   claude: { text: "text-warning-foreground", mark: "warning" },
 };
 
-/** Why «Renderizar con Claude» goes to Claude by hand, or to the automatic render. */
+/** Why «Generar con Claude» goes to Claude by hand, or to the automatic render. */
 export const RENDER_BY_HAND =
   "Tiene notas, escenas nuevas o partes de otro contenido: lo arma Claude y lo deja en Reloop para revisar";
 export const RENDER_AUTOMATIC = "Claude arma el video de verdad y lo deja en Reloop para revisar";
@@ -111,7 +112,7 @@ function Chip({
   const title = item.nuevo
     ? `Escena nueva · ${decimalComma(item.d)} s · ${item.texto || "sin pedido todavía"}`
     : piece && imported
-      ? `${piece.id} de "${piece.imported?.boardName}": ${piece.texto}${item.nota ? ` · Tu nota: ${item.nota}` : ""}`
+      ? `${pieceLabel(piece.id)} de "${piece.imported?.boardName}": ${piece.texto}${item.nota ? ` · Tu nota: ${item.nota}` : ""}`
       : undefined;
   const colored = !item.nuevo && !piece?.falta && !!piece;
   return (
@@ -128,7 +129,7 @@ function Chip({
         title={title}
       >
         <b className={cn("flex-none text-[11px] font-medium", item.nuevo && "text-xs font-semibold")}>
-          {item.nuevo ? "✦ Escena nueva" : (piece?.id ?? item.id)}
+          {item.nuevo ? "✦ Escena nueva" : pieceLabel(piece?.id ?? item.id)}
         </b>
         <span className="max-w-[190px] truncate">
           {item.nuevo
@@ -146,7 +147,7 @@ function Chip({
           size="icon-xs"
           noTooltip
           title="Sacar"
-          label={item.nuevo ? "Sacar la escena nueva" : `Sacar ${piece?.id ?? item.id}`}
+          label={item.nuevo ? "Sacar la escena nueva" : `Sacar ${pieceLabel(piece?.id ?? item.id)}`}
           icon={<X />}
           onClick={onRemove}
         />
@@ -205,12 +206,21 @@ export function Builder({
   };
   const styleOptions: SelectOption[] = [
     ...(data?.board.modo ? [] : [{ value: AS_ALWAYS, label: "Como siempre" }]),
-    { value: "", label: "Crudo cortado" },
+    { value: "", label: CUTS_ONLY },
     ...scale.styleList.map((style) => ({ value: style.v, label: `Editado · ${style.n}` })),
   ];
 
   return (
-    <section ref={boxRef} className="relative min-w-0" aria-label="Armá una variante" data-builder={source.id}>
+    <section
+      ref={boxRef}
+      className={cn(
+        "relative min-w-0",
+        !items.length &&
+          "@max-[560px]:grid @max-[560px]:grid-cols-[1fr_auto] @max-[560px]:items-center @max-[560px]:gap-x-1",
+      )}
+      aria-label="Armá una variante"
+      data-builder={source.id}
+    >
       <h3 className="m-0 flex flex-wrap items-center gap-[7px] text-sm font-semibold">
         <BuilderIcon />
         Armá una variante
@@ -225,7 +235,11 @@ export function Builder({
       </h3>
       <ul
         ref={laneRef}
-        className="m-0 mt-3 flex min-h-14 list-none flex-wrap content-start gap-[7px] border-y border-dashed border-input px-0.5 py-[9px]"
+        className={cn(
+          "m-0 mt-3 flex min-h-14 list-none flex-wrap content-start gap-[7px] border-y border-dashed border-input px-0.5 py-[9px]",
+          !items.length &&
+            "@max-[560px]:col-span-full @max-[560px]:mt-1 @max-[560px]:min-h-9 @max-[560px]:border-0 @max-[560px]:py-0",
+        )}
         aria-label="Piezas de la variante"
       >
         {lane.map((row) =>
@@ -243,14 +257,31 @@ export function Builder({
         )}
         {!items.length && dropIndex === null ? (
           <li role="none" className="p-1.5 text-[12.5px] leading-[1.45] text-muted-foreground">
-            Sumá líneas de la ficha.
+            Tocá o arrastrá las piezas de la ficha.
           </li>
         ) : null}
       </ul>
-      <div className="mt-[13px] flex flex-wrap items-center gap-2">
+      <div
+        className={cn(
+          "mt-[13px] flex flex-wrap items-center gap-2",
+          !items.length && "@max-[560px]:col-start-2 @max-[560px]:row-start-1 @max-[560px]:mt-0",
+        )}
+      >
         {items.length ? (
           <>
-            {" "}
+            <Tooltip label={renderTitle}>
+              <span className="inline-flex" tabIndex={whyNot ? 0 : undefined}>
+                <Button
+                  variant="default"
+                  size="sm"
+                  disabled={sending || !!whyNot}
+                  onClick={() => void scale.renderDraft(source.id, items, boxRef.current)}
+                >
+                  <SparkIcon />
+                  {GENERATE_VIDEO}
+                </Button>
+              </span>
+            </Tooltip>
             <Button variant="secondary" size="sm" onClick={() => scale.setPreviewSource(source.id)}>
               ▶ Ver cómo queda
             </Button>
@@ -264,19 +295,6 @@ export function Builder({
                 onValueChange={(value) => scale.setDraftStyle(source.id, value)}
               />
             </Tooltip>
-            <Tooltip label={renderTitle}>
-              <span className="inline-flex" tabIndex={whyNot ? 0 : undefined}>
-                <Button
-                  variant="default"
-                  size="sm"
-                  disabled={sending || !!whyNot}
-                  onClick={() => void scale.renderDraft(source.id, items, boxRef.current)}
-                >
-                  <SparkIcon />
-                  Renderizar con Claude
-                </Button>
-              </span>
-            </Tooltip>
             <Button variant="outline" size="sm" onClick={() => void copy()}>
               {copied ? "¡Copiado!" : "Copiar para Claude"}
             </Button>
@@ -287,12 +305,12 @@ export function Builder({
         ) : null}
         <Button variant="outline" size="sm" className="sm:ml-auto" onClick={() => scale.setImporterSource(source.id)}>
           <ImportIcon />
-          Importar de otro contenido
+          Importar piezas
         </Button>
       </div>
       <Checks checks={checks} />
       {notice ? (
-        <Notice tone="success" title="Mandado a Claude." className="mt-2.5 mb-0">
+        <Notice tone="success" title="Mandado a Claude." className="col-span-full mt-2.5 mb-0">
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             {notice.chat?.link ? (
               <ChatLink chat={notice.chat} text="Ir al chat que lo hace" />

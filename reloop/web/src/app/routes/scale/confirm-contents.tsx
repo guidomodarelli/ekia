@@ -1,7 +1,8 @@
 /**
- * What each confirmation of Contenido a escala says: «Esta combinación ya existe» (or «Claude ya lo está haciendo»),
- * «Esta variante la arma Claude» and «¿Seguro que querés renderizar N videos?». Text and rows between thin lines.
+ * What each confirmation of Variantes de video says: «Esta combinación ya existe» (or «Claude ya lo está haciendo»),
+ * «Esta variante la arma Claude» and «¿Seguro que querés generar N videos?». Text and rows between thin lines.
  */
+import { GENERATE_VIDEO, pieceLabel } from "../../../comun/scale-labels.ts";
 import type { ReactNode } from "react";
 import { Badge } from "../../../ui/badge.tsx";
 import { Button } from "../../../ui/button.tsx";
@@ -46,13 +47,13 @@ export function confirmRepeatedContent(matches: DoneMatch[], inQueue: boolean): 
     label: inQueue ? "Ya está en la cola" : "Ojo, esto ya se hizo",
     title: inQueue ? "Claude ya lo está haciendo" : "Esta combinación ya existe",
     no: inQueue ? "Entendido" : "Cancelar",
-    ...(inQueue ? {} : { yes: "Renderizar igual" }),
+    ...(inQueue ? {} : { yes: "Generar igual" }),
     body: (
       <>
         <p className={TEXT}>
           {inQueue
             ? "Mandaste esta misma variante hace un rato y todavía no terminó: no hace falta pedirla de nuevo."
-            : "Armaste las mismas piezas, en el mismo orden, que un video que ya se hizo. Si lo renderizás de nuevo vas a tener un video igual."}
+            : "Armaste las mismas piezas, en el mismo orden, que un video que ya se hizo. Si lo generás de nuevo vas a tener un video igual."}
         </p>
         <ul className="m-0 mt-3 list-none p-0">
           {matches.slice(0, 3).map((match) => (
@@ -60,7 +61,7 @@ export function confirmRepeatedContent(matches: DoneMatch[], inQueue: boolean): 
               <b className="block text-sm leading-[1.35] font-semibold [overflow-wrap:anywhere]">{match.name}</b>
               <span className="mt-[7px] flex flex-wrap gap-1.5">
                 {match.state ? <StateChip state={match.state} /> : null}
-                {match.active && !match.vid ? <Badge variant="warning-light">Renderizando</Badge> : null}
+                {match.active && !match.vid ? <Badge variant="warning-light">En proceso</Badge> : null}
               </span>
               {match.vid ? (
                 <Button variant="link" size="sm" asChild className="mt-1 px-0">
@@ -101,21 +102,19 @@ export function confirmForClaudeContent(data: ScaleData, items: readonly DraftIt
   const newScenes = items.filter((item) => item.nuevo);
   const imported = items.filter((item) => isImported(item, boardId));
   return {
-    label: "Renderizar con Claude",
+    label: GENERATE_VIDEO,
     title: "Esta variante la arma Claude",
     yes: "Mandar a Claude",
     yesSpark: true,
     focusYes: true,
     body: (
       <>
-        <p className={TEXT}>
-          El render automático solo corta y une. Esta tiene cosas que tiene que leer y hacer Claude:
-        </p>
+        <p className={TEXT}>Además de cortar y unir las piezas, Claude se ocupa de lo siguiente.</p>
         <ul className={LIST}>
           {noted.length
             ? claudeRow(
                 `${noted.length} nota${noted.length > 1 ? "s" : ""}`,
-                noted.map((item) => (item.nuevo ? "escena nueva" : item.id)).join(", "),
+                noted.map((item) => (item.nuevo ? "escena nueva" : pieceLabel(item.id))).join(", "),
                 "las lee",
               )
             : null}
@@ -130,7 +129,7 @@ export function confirmForClaudeContent(data: ScaleData, items: readonly DraftIt
             ? claudeRow(
                 `${imported.length} parte${imported.length > 1 ? "s" : ""} de otro contenido`,
                 imported
-                  .map((item) => `${item.id} de ${data.otherBoards[item.de ?? ""]?.nombre ?? item.de}`)
+                  .map((item) => `${pieceLabel(item.id)} de ${data.otherBoards[item.de ?? ""]?.nombre ?? item.de}`)
                   .join(", "),
                 imported.length > 1 ? "las trae" : "la trae",
               )
@@ -146,10 +145,10 @@ export function confirmForClaudeContent(data: ScaleData, items: readonly DraftIt
 }
 
 /**
- * «¿Seguro que querés renderizar N videos?»: the estimate, the list and what stays out.
+ * «¿Seguro que querés generar N videos?»: the estimate, the list and what stays out.
  *
  * @param data the board.
- * @param plan what «Renderizar todos» would send.
+ * @param plan what «Generar todos» would send.
  * @returns what the confirmation shows.
  */
 export function renderAllContent(data: ScaleData, plan: RenderAllPlan): ConfirmContent {
@@ -167,7 +166,7 @@ export function renderAllContent(data: ScaleData, plan: RenderAllPlan): ConfirmC
   ].filter(Boolean);
   return {
     label: plan.label,
-    title: `¿Seguro que querés renderizar ${count} video${count > 1 ? "s" : ""}?`,
+    title: `¿Seguro que querés generar ${count} video${count > 1 ? "s" : ""}?`,
     yes: "Sí, estoy de acuerdo",
     body: (
       <>
@@ -187,7 +186,7 @@ export function renderAllContent(data: ScaleData, plan: RenderAllPlan): ConfirmC
             </li>
           ))}
         </ul>
-        {left.length ? <p className={ASIDE}>No se renderizan: {left.join(", ")}.</p> : null}
+        {left.length ? <p className={ASIDE}>Quedan afuera: {left.join(", ")}.</p> : null}
         <p className={ASIDE}>
           Es una estimación según lo que tardó tu última variante (unos 4 a 5 minutos para un video de 30 segundos).
         </p>

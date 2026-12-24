@@ -1,7 +1,8 @@
 /**
- * Contenido a escala: the projects (`/api/scale`, one board each), the styles («Editado · …»), the automatic render's
- * heartbeat (`/api/scale-helper`) and the render queue «Renderizar con Claude» (`/api/scale/<board>/render`).
+ * Variantes de video: the projects (`/api/scale`, one board each), the styles («Editado · …»), the automatic render's
+ * heartbeat (`/api/scale-helper`) and the render queue «Generar con Claude» (`/api/scale/<board>/render`).
  */
+import { JOB_NAME_LENGTH, missingPieceReason, pieceLabel } from "../../comun/scale-labels.ts";
 import type { Context, TypedResponse } from "hono";
 import { Hono } from "hono";
 import { MAX_RAW_VIDEO_PATH_LENGTH, RAW_VIDEO_PATH_FIELD } from "../../comun/length-limits.ts";
@@ -13,6 +14,7 @@ import {
   jsonBody,
   objectOrEmpty,
   objectOrNull,
+  queryOf,
   sendJson,
   sendJsonStatus,
 } from "../http.ts";
@@ -43,7 +45,7 @@ import {
   type SheetSource,
 } from "../storage/scale-boards.ts";
 import { scaleStyles, type VideoStyle } from "../storage/skills.ts";
-import { isVideoId, newId } from "../storage/video-meta.ts";
+import { getMeta, isVideoId, newId } from "../storage/video-meta.ts";
 import { notifyWatch, type WatchNotice } from "../storage/watch-state.ts";
 
 const JSON_TYPE = { httpMetadata: { contentType: "application/json" } };
@@ -66,7 +68,7 @@ function boardIdOf(c: Context<ReloopEnv>): string {
 
 // ---- projects (21-11): create from the page (with its folder and its raw videos), change, hide, choose how, delete ----
 
-/** What the page sends to create a project (Guiones, Biblioteca or Contenido a escala). */
+/** What the page sends to create a project (Guiones, Biblioteca or Variantes de video). */
 export interface NewProjectSent {
   nombre: string;
   grupo?: string;
@@ -194,7 +196,7 @@ async function updateProject(c: Context<ReloopEnv>, id: string, sent: Record<str
     }
     if ("oculto" in sent) board.oculto = !!sent.oculto;
     if ("modo" in sent) {
-      // how Claude works: «Crudo cortado» (cuts only) or «Editado» with a style (skill)
+      // how Claude works: «Solo cortes» (cuts only) or «Editado» with a style (skill)
       if (sent.modo === "cortes") {
         board.modo = "cortes";
         board.estilo = null;
@@ -284,14 +286,23 @@ const squeeze = (text: unknown, max: number) =>
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
+
+/** The title of an unnamed request, including imported pieces. Its recipe still carries the original codes. */
+function variantName(pieces: readonly string[]): string {
+  const labels = pieces.map((key) => (key === "NUEVA" ? "escena nueva" : pieceLabel(key.split("/").pop())));
+  const name = `Variante · ${labels.join(" + ")}`;
+  if (name.length <= JOB_NAME_LENGTH) return name;
+  return `Variante · ${labels[0]} + ${labels.length - 2} piezas + ${labels.at(-1)}`;
+}
+
 const notRecorded = (part: SheetPart) =>
   part.grabada ? "ya está grabada pero todavía no está editada" : "todavía no está grabada";
 
-/** What the job text says about the style: «Estilo: …» or «Crudo cortado». */
+/** What the job text says about the style: «Estilo: …» or «Solo cortes». */
 const styleInstructions = (style: VideoStyle | null) =>
   style
     ? `\nEstilo: editalo con la skill ${style.v} («${style.n}»).`
-    : "\nCrudo cortado: solo cortes (cada pieza tal cual se grabó, sin zoom, sin subtítulos ni retoques).";
+    : "\nSolo cortes: cada pieza tal cual se grabó, sin zoom, sin subtítulos ni retoques.";
 
 /** The result of checking a «a mano» variant. */
 type ManualCheck = { error: string } | { pasos: ManualStep[]; piezas: string[]; aMano: string[] };
@@ -341,8 +352,8 @@ async function validateManualSteps(
     const source = step.de && step.de !== board ? squeeze(step.de, 40) : "";
     if (!source) {
       const part = sheet.partes.find((each) => each.id === id);
-      if (!part) return { error: `La pieza ${id} no existe en este tablero` };
-      if (part.falta) return { error: `${part.id} ${notRecorded(part)}: sacala para poder renderizar` };
+      if (!part) return { error: `La pieza ${pieceLabel(id)} no existe en este tablero` };
+      if (part.falta) return { error: missingPieceReason(part) };
       steps.push({ id, ...(note ? { nota: note } : {}) });
       pieces.push(id);
       continue;
@@ -353,8 +364,8 @@ async function validateManualSteps(
     if (!other) return { error: `El contenido de ${id} ya no existe` };
     const otherSheet = (other.fuentes || []).find((each) => each.id === step.f) || (other.fuentes || [])[0];
     const part = otherSheet && (otherSheet.partes || []).find((each) => each.id === id);
-    if (!otherSheet || !part) return { error: `${id} ya no está en "${squeeze(other.nombre, 80)}"` };
-    if (part.falta) return { error: `${id} de "${squeeze(other.nombre, 80)}" ${notRecorded(part)}` };
+    if (!otherSheet || !part) return { error: `${pieceLabel(id)} ya no está en "${squeeze(other.nombre, 80)}"` };
+    if (part.falta) return { error: `${pieceLabel(id)} de "${squeeze(other.nombre, 80)}" ${notRecorded(part)}` };
     const duration = Math.round((Number(part.d) || (Array.isArray(part.t) ? part.t[1] - part.t[0] : 0)) * 100) / 100;
     steps.push({
       id,
@@ -395,11 +406,11 @@ async function readQueue(env: Bindings, board: string): Promise<{ queue: RenderQ
 async function updateQueue(
   env: Bindings,
   board: string,
-  change: (queue: RenderQueue) => false | void,
+  change: (queue: RenderQueue) => Promise<false | void>,
 ): Promise<RenderQueue | null> {
   for (let attempt = 0; attempt < UPDATE_ATTEMPTS; attempt++) {
     const { queue, etag } = await readQueue(env, board);
-    if (change(queue) === false) return queue;
+    if ((await change(queue)) === false) return queue;
     const condition = etag ? { etagMatches: etag } : { etagDoesNotMatch: "*" };
     if (await env.VIDEOS.put(queueKey(board), JSON.stringify(queue), { ...JSON_TYPE, onlyIf: condition })) return queue;
   }
@@ -431,6 +442,12 @@ interface ValidItem {
   estilo?: string;
 }
 
+/** The file stays in storage while in the trash, so checking its existence alone would block a new delivery. */
+async function inLibrary(env: Bindings, vid: string): Promise<boolean> {
+  const meta = await getMeta(env, vid);
+  return !!meta && !meta.trashedAt;
+}
+
 async function queueRender(c: Context<ReloopEnv>, board: string, sent: Record<string, unknown>) {
   const env = c.env;
   const user = c.get("user")!;
@@ -459,7 +476,11 @@ async function queueRender(c: Context<ReloopEnv>, board: string, sent: Record<st
     const videoCode = item.codigo != null ? squeeze(item.codigo, 80) : "";
     const givenName = combinationName(item.nombre);
     const skipItem = (reason: string) =>
-      skipped.push({ codigo: videoCode || null, nombre: givenName || pieces.join(" + "), motivo: reason });
+      skipped.push({
+        codigo: videoCode || null,
+        nombre: givenName || pieces.map(pieceLabel).join(" + "),
+        motivo: reason,
+      });
     if (videoCode && !(boardDocument.videos || []).some((video) => video.code === videoCode)) {
       skipItem("Ese video no está en el tablero");
       continue;
@@ -482,9 +503,7 @@ async function queueRender(c: Context<ReloopEnv>, board: string, sent: Record<st
             0,
           ),
         );
-        const name =
-          givenName ||
-          `Variante · ${checked.piezas.map((key) => (key === "NUEVA" ? "escena nueva" : key.split("/").pop())).join(" + ")}`;
+        const name = givenName || variantName(checked.piezas);
         const lines = checked.pasos.map((step) => {
           if (step.nuevo) {
             return `ESCENA NUEVA (${String(step.d).replace(".", ",")} s · música: ${step.musica ? "sí" : "no"} · efectos de sonido: ${step.sfx ? "sí" : "no"}): ${step.texto}${step.nota ? `\n   Nota: ${step.nota}` : ""}`;
@@ -493,7 +512,7 @@ async function queueRender(c: Context<ReloopEnv>, board: string, sent: Record<st
           return `${step.id}${step.de ? ` (de "${step.deNombre}"${step.donde ? ", " + step.donde : ""})` : ""}: ${text}${step.nota ? `\n   Nota: ${step.nota}` : ""}`;
         });
         const text =
-          `Variante armada en Contenido a escala (${boardDocument.nombre} · ${sheet.perfume}): ${checked.piezas.join(" + ")} (≈ ${duration} s).\n` +
+          `Variante armada en Variantes de video (${boardDocument.nombre} · ${sheet.perfume}): ${checked.piezas.join(" + ")} (≈ ${duration} s).\n` +
           `Hacela a mano (tiene ${checked.aMano.join(", ")}): leé las notas, armá las escenas nuevas y traé lo de otros contenidos.\n` +
           lines.join("\n");
         const style = styleFor(item);
@@ -518,20 +537,20 @@ async function queueRender(c: Context<ReloopEnv>, board: string, sent: Record<st
     const chosenParts = pieces.map((id) => sheet.partes.find((part) => part.id === id));
     const missing = chosenParts.findIndex((part) => !part);
     if (missing >= 0) {
-      skipItem(`La pieza ${squeeze(pieces[missing], 12)} no existe en este tablero`);
+      skipItem(`La pieza ${pieceLabel(squeeze(pieces[missing], 12))} no existe en este tablero`);
       continue;
     }
     const parts = chosenParts as SheetPart[];
     const unready = parts.find((part) => part.falta);
     if (unready) {
-      skipItem(`${unready.id} ${notRecorded(unready)}: sacala para poder renderizar`);
+      skipItem(missingPieceReason(unready));
       continue;
     }
     const duration = Math.round(parts.reduce((total, part) => total + (Number(part.d) || 0), 0));
-    const name = givenName || `Variante · ${pieces.join(" + ")}`;
+    const name = givenName || variantName(pieces);
     const style = styleFor(item);
     const text =
-      `Variante armada en Contenido a escala (${boardDocument.nombre} · ${sheet.perfume}): ${pieces.join(" + ")} (≈ ${duration} s).\n` +
+      `Variante armada en Variantes de video (${boardDocument.nombre} · ${sheet.perfume}): ${pieces.join(" + ")} (≈ ${duration} s).\n` +
       parts.map((part) => `${part.id}: ${part.texto}`).join("\n") +
       (style === undefined ? "" : styleInstructions(style));
     validItems.push({
@@ -545,24 +564,39 @@ async function queueRender(c: Context<ReloopEnv>, board: string, sent: Record<st
     });
   }
   if (!validItems.length)
-    fail(400, skipped[0] ? skipped[0].motivo : "No hay nada para renderizar", { omitidos: skipped });
+    fail(400, skipped[0] ? skipped[0].motivo : "No hay videos para generar", { omitidos: skipped });
   const createdJobs: RenderJob[] = [];
   const duplicates: RenderJob[] = [];
   let queueFull: string | null = null;
   const nowMs = Date.now();
-  const queue = await updateQueue(env, board, (current) => {
+  const queue = await updateQueue(env, board, async (current) => {
     createdJobs.length = 0; // if it crossed with another change, start over from scratch
     duplicates.length = 0;
     queueFull = null;
+    // Check only finished deliveries matching this batch, once per video and against the queue version we will save.
+    const deliveries = new Set<string>();
+    for (const job of current.trabajos) {
+      if (
+        job.fuente === sheet.id &&
+        job.codigo &&
+        job.vid &&
+        job.estado === "revisar" &&
+        validItems.some((item) => item.codigo === job.codigo && item.estilo === job.estilo)
+      )
+        deliveries.add(job.vid);
+    }
+    const available = new Set(
+      await Promise.all([...deliveries].map(async (vid) => ((await inLibrary(env, vid)) ? vid : null))),
+    );
     validItems.forEach((item, index) => {
       if (queueFull) return;
       // same board video already requested (queued or done), or the same request just made (double tap): it is not repeated
       const duplicate = current.trabajos.find(
         (job) =>
           job.fuente === sheet.id &&
-          String(job.estilo ?? "~") === String(item.estilo ?? "~") &&
+          job.estilo === item.estilo &&
           (item.codigo
-            ? job.codigo === item.codigo && job.estado !== "error"
+            ? job.codigo === item.codigo && (isActive(job) || (job.vid && available.has(job.vid)))
             : isActive(job) &&
               job.piezas.join(",") === item.piezas.join(",") &&
               JSON.stringify(job.pasos || null) === JSON.stringify(item.pasos || null)),
@@ -628,6 +662,7 @@ type JobOperation = (typeof JOB_OPERATIONS)[number];
 export interface JobOperationSent {
   motor?: string;
   chat?: { link?: string; nombre?: string };
+  /** The delivery on done, or the deleted delivery a retry replaces. Workers retry interrupted jobs without it. */
   vid?: string;
   error?: string;
   motivo?: string;
@@ -648,7 +683,9 @@ async function moveJob(
     fail(404, "Ese video no está en Reloop");
   let job: RenderJob | null = null;
   let problem: [404 | 409 | 400, string] | null = null;
-  const queue = await updateQueue(env, board, (current) => {
+  let replacingDelivery = false;
+  const queue = await updateQueue(env, board, async (current) => {
+    replacingDelivery = false;
     const index = current.trabajos.findIndex((each) => each.id === jobId);
     job = current.trabajos[index] || null;
     if (!job) {
@@ -699,9 +736,21 @@ async function moveJob(
       Object.assign(job, { estado: "revisar", vid: sent.vid, listo: now });
       delete job.error;
     } else if (operation === "error") {
-      Object.assign(job, { estado: "error", error: squeeze(sent.error, 300) || "No se pudo renderizar" });
+      Object.assign(job, { estado: "error", error: squeeze(sent.error, 300) || "No se pudo generar el video" });
     } else {
+      // A phone and the computer can request the same replacement. Keep the worker's new claim on the second tap.
+      if (sent.vid !== undefined && sent.vid !== job.vid) return false;
+      replacingDelivery = !!job.vid;
+      if (job.vid && (await inLibrary(env, job.vid))) {
+        problem = [409, "El video ya está en la biblioteca. Actualizá el proyecto para verlo."];
+        return false;
+      }
       Object.assign(job, { estado: job.aMano && job.aMano.length ? "aclaude" : "pendiente" });
+      if (replacingDelivery) {
+        delete job.vid;
+        delete job.listo;
+        delete job.chat;
+      }
       delete job.error;
       delete job.tomado;
       delete job.motor;
@@ -712,7 +761,7 @@ async function moveJob(
   if (!queue) fail(409, CROSSED);
   const moved = job as RenderJob | null;
   // 29-11: the automatic render handed it to Claude
-  if (operation === "to-claude" && moved)
+  if (moved && (operation === "to-claude" || (replacingDelivery && needsClaude(await scaleHelperAlive(env))(moved))))
     await notifyWatch(env, null, { kind: "render", board, n: 1, title: moved.nombre });
   return sendJson(c, { trabajo: operation === "delete" ? null : moved });
 }
@@ -733,8 +782,8 @@ const renderRoutes = new Hono<ReloopEnv>()
   .use("/api/scale/:board/render", requireOwner)
   .use("/api/scale/:board/render/*", requireOwner)
   .get("/api/scale/:board/render", async (c) => {
-    const { queue } = await readQueue(c.env, boardIdOf(c));
-    return sendJson(c, { trabajos: queue.trabajos });
+    const { queue, etag } = await readQueue(c.env, boardIdOf(c));
+    return sendJson(c, { trabajos: queue.trabajos, queueVersion: etag });
   })
   .post("/api/scale/:board/render", jsonBody<RenderSent>(), async (c) =>
     queueRender(c, boardIdOf(c), objectOrEmpty(c.req.valid("json"))),
@@ -755,7 +804,16 @@ const renderRoutes = new Hono<ReloopEnv>()
 export const scaleRoutes = new Hono<ReloopEnv>()
   // (v2.6) the helper reports every 15 s that it is on: if it does not, the page shows its requests as «Espera a Claude»
   .use("/api/scale-helper", requireOwner)
-  .get("/api/scale-helper", async (c) => sendJson(c, { alive: await scaleHelperAlive(c.env) }))
+  .get("/api/scale-helper", queryOf<{ board?: string }>(), async (c) => {
+    const board = c.req.query("board");
+    if (board !== undefined && !isBoardId(board)) fail(400, "El identificador del proyecto no es válido");
+    // A missing delivery can be requested on another device. Check only the metadata until the queue changes.
+    const [alive, queue] = await Promise.all([
+      scaleHelperAlive(c.env),
+      board ? c.env.VIDEOS.head(queueKey(board)) : null,
+    ]);
+    return sendJson(c, { alive, ...(board ? { queueVersion: queue?.etag ?? null } : {}) });
+  })
   .post("/api/scale-helper", jsonBody<{ alive?: boolean }>(), async (c) => {
     await setScaleHelperAlive(c.env, objectOrEmpty(c.req.valid("json")).alive !== false);
     return sendJson(c, { ok: true as const });
@@ -794,7 +852,7 @@ export const scaleRoutes = new Hono<ReloopEnv>()
       rows.filter((row) => !!row),
     );
   })
-  // 21-11: a new project from the page (Guiones, Biblioteca or Contenido a escala)
+  // 21-11: a new project from the page (Guiones, Biblioteca or Variantes de video)
   .post("/api/scale", jsonBody<NewProjectSent>(), async (c) => createProject(c, objectOrEmpty(c.req.valid("json"))))
   // 21-11: the styles for «Editado · …» (the video skills)
   .get("/api/styles", requireOwner, async (c) => sendJson(c, { styles: await scaleStyles(c.env) }))

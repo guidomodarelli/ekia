@@ -95,10 +95,10 @@ function productionScreens(lite: boolean): MainScreen[] {
       protagonistIs: "el guion sugerido para grabar",
       protagonist: (page) => page.getByRole("heading", { level: 1, name: "Cómo edito un reel en 10 minutos" }),
       frequentTask: {
-        description: "empezar a grabar el guion",
+        description: "abrir la guía de grabación del guion",
         maxClicks: 1,
         run: async (page) => {
-          await page.getByRole("link", { name: "Grabar ahora" }).click();
+          await page.getByRole("link", { name: "Guía de grabación" }).click();
           await waitForUrl(page, "record=1");
         },
       },
@@ -115,7 +115,7 @@ function productionScreens(lite: boolean): MainScreen[] {
         run: async (page) => {
           await page.getByRole("textbox", { name: "Tu pedido" }).fill("Tengo diez minutos para grabar");
           await page.getByRole("button", { name: "Ver guiones" }).click();
-          await page.getByRole("link", { name: "Grabar ahora" }).waitFor();
+          await page.getByRole("link", { name: "Guía de grabación" }).waitFor();
         },
       },
     },
@@ -280,8 +280,8 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
     routePath: "/studio",
     url: "/studio",
     fixture: "studio",
-    protagonistIs: "las historias armadas",
-    protagonist: (page) => page.getByRole("heading", { name: "Tus historias" }),
+    protagonistIs: "las placas diseñadas",
+    protagonist: (page) => page.getByRole("heading", { name: "Tus placas" }),
     frequentTask: {
       description: "abrir una pieza armada para revisarla",
       maxClicks: 1,
@@ -306,13 +306,13 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
       description: "filtrar los videos del proyecto por tipo",
       maxClicks: 1,
       run: async (page) => {
-        const filter = page.getByRole("button", { name: "Tu crudo cortado 1" });
+        const filter = page.getByRole("button", { name: "Solo cortes 1" });
         await filter.click();
         // the filter was not pressed before the click («Todo» was)
         await page.waitForFunction(
           () =>
             [...document.querySelectorAll("button[aria-pressed='true']")].some((pressed) =>
-              pressed.textContent?.includes("Tu crudo cortado"),
+              pressed.textContent?.includes("Solo cortes"),
             ),
           undefined,
           { timeout: TASK_TIMEOUT_MS },

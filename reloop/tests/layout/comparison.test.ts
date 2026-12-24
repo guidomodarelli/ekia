@@ -292,6 +292,21 @@ it("puts the integrated request in reach after saving on a short screen", async 
   const { page } = await visit(true, 320);
   try {
     await page.setViewportSize({ width: 320, height: 600 });
+    await assertLayout(page);
+    const choices = page.getByRole("form", { name: "Decisión de edición" });
+    const editor = await choices.evaluate((form) => ({
+      fits: form.getBoundingClientRect().height <= window.innerHeight,
+      smallTargets: Array.from(form.querySelectorAll("fieldset button"))
+        .filter((button) => {
+          const box = button.getBoundingClientRect();
+          return box.width < 44 || box.height < 44;
+        })
+        .map((button) => button.getAttribute("aria-label")),
+    }));
+    expect(
+      editor,
+      "ERROR: hay que desplazar la pantalla entre las opciones y Guardar, o los botones quedan chicos. POR QUÉ: en Lite la decisión debe caber en una pantalla de 320 × 600 con controles de 44 px. CÓMO: revisá las opciones de imagen de decision-editor.tsx.",
+    ).toEqual({ fits: true, smallTargets: [] });
     await page.getByRole("button", { name: "Conservar Mezcla de audio de B" }).click();
     await page.getByRole("textbox", { name: "Motivo" }).fill("Se escucha mejor.");
     await page.getByRole("button", { name: "Guardar decisión" }).click();

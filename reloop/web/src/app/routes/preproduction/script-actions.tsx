@@ -1,19 +1,20 @@
 /**
  * What is done with the open script, right under its title: reading it while recording, copying it and marking it
- * recorded are always one tap away; once it is recorded (or has its project) so is taking it to Contenido a escala, the
+ * recorded are always one tap away; once it is recorded (or has its project) so is taking it to Variantes de video, the
  * next step. The menu keeps what is used now and then.
  */
-import { Clapperboard, Copy, CircleCheck, Ellipsis, Layers3, RefreshCw } from "lucide-react";
+import { ListChecks, Copy, CircleCheck, Ellipsis, Layers3, RefreshCw } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "../../../ui/popover.tsx";
 import { Tooltip } from "../../../ui/tooltip.tsx";
 import { ScaleIcon, TrashIcon } from "../../components/icons.tsx";
+import { RECORDING_GUIDE_LABEL } from "../recording/recording-links.ts";
 import { MicrophoneIcon } from "./preproduction-icons.tsx";
 
 /**
  * The row.
  *
- * @param props whether the script is recorded, whether it has a project in Contenido a escala, whether Reloop is on and
+ * @param props whether the script is recorded, whether it has a project in Variantes de video, whether Reloop is on and
  *   what each action does.
  * @returns the buttons and the menu.
  */
@@ -48,7 +49,7 @@ export function ScriptActions({
   /** Opens what goes with the script. Absent where there is no local workspace. */
   onRelated: (() => void) | undefined;
 }) {
-  const scaleLabel = hasProject ? "Abrir en Contenido a escala" : "Editar a escala";
+  const scaleLabel = hasProject ? "Abrir variantes" : "Crear variantes";
   const scaleIsNext = recorded || hasProject;
   const recordedButton = (
     <Button
@@ -66,8 +67,8 @@ export function ScriptActions({
       {spoken ? (
         <>
           <Button disabled={!online || preparingRecording} onClick={onRecord}>
-            <Clapperboard aria-hidden="true" />
-            {preparingRecording ? "Guardando guion…" : "Grabar por bloques"}
+            <ListChecks aria-hidden="true" />
+            {preparingRecording ? "Guardando guion…" : RECORDING_GUIDE_LABEL}
           </Button>
           <Tooltip label="La compu te dice cada frase y te avisa cuando la dijiste completa" side="bottom">
             <Button variant="outline" onClick={onRead}>

@@ -1,7 +1,7 @@
 /**
  * The folders of the library's home (or a folder's subfolders), like Drive but as rows, not cards: each with its
  * name, how many videos it has, when the last one arrived and its three newest thumbnails. Videos can be dropped on a
- * row. Below, «Nueva carpeta» (or «Nueva subcarpeta») and, at the home, «Nuevo proyecto» (Contenido a escala).
+ * row. Below, «Nueva carpeta» (or «Nueva subcarpeta») and, at the home, «Nuevo proyecto» (Variantes de video).
  */
 import { Link } from "@tanstack/react-router";
 import { Button } from "../../../ui/button.tsx";
@@ -83,11 +83,7 @@ export function FolderRows({
           {parentId ? "Nueva subcarpeta" : "Nueva carpeta"}
         </Button>
         {parentId ? null : (
-          <Button
-            variant="ghost"
-            title="Cargá el crudo y Claude lo corta en muchos videos (Contenido a escala)"
-            onClick={onNewProject}
-          >
+          <Button variant="ghost" title="Creá variantes de video a partir de una grabación" onClick={onNewProject}>
             <ScaleIcon className="size-4" />
             Nuevo proyecto
           </Button>

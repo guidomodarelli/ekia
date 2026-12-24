@@ -1,6 +1,6 @@
-# Grabar por bloques
+# Guía de grabación
 
-En escritorio o Lite, abrí un guion y elegí **Grabar por bloques**. Grabá con tu cámara. Reloop te muestra qué decir, las indicaciones de cámara y el avance. El lector no pide permisos de cámara ni de micrófono.
+En escritorio o Lite, abrí un guion y elegí **Guía de grabación**. Grabá con tu cámara. Reloop te muestra qué decir, las indicaciones de cámara y el avance. El lector no pide permisos de cámara ni de micrófono.
 
 - **Revisar guion** recorre cada apertura con el cuerpo y el cierre. Marca siglas, términos del público, referencias como «esa carpeta» sin una mención anterior y pedidos de cierre que conviene revisar. También muestra datos por confirmar y recursos prometidos que faltan. Las señales son orientativas.
 - **Siguiente** confirma la frase y busca la próxima pendiente. **Repetir** deja la frase actual pendiente y cuenta otro intento. En **Bloques** podés saltear una frase o volver a grabar una terminada. Después de la última, el recorrido vuelve a las que te saltaste.

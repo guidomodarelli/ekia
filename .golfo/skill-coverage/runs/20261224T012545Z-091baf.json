@@ -1,0 +1,109 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/recorridos-reloop",
+    "commit": "df970dae2fcc988cc056f061a59212712142db26",
+    "fingerprint": "sha256:708567ef48d57fafa80a9b9c887a207f0733ddd3c7f0df6e12349b472b33288d",
+    "uncommittedFiles": [
+      "reloop/web/src/app/api/queries/scale.ts",
+      "reloop/web/src/app/routes/scale/scale-controller.tsx",
+      "reloop/web/src/server/routes/scale.ts"
+    ],
+    "fileCount": 159,
+    "inputCount": 170
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/layout/main-screens.test.ts -t 'consultar la cola|sigue una entrega'",
+      "durationMs": 6896,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "bbf6c95f2654d4ce6ab4d2fd75b472515141da0deb0d25a825562083b931fdc1",
+      "recordedAt": "2026-12-24T01:25:52.915Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-24T01:28:54.154Z",
+      "source": "attested",
+      "summary": "La cola se vuelve a leer si cambia la versión del proyecto con una entrega ausente. Una respuesta en caché anterior a la cola no provoca otra descarga. Las variantes activas esperan el estado del proceso antes de presentar su estado inicial."
+    },
+    {
+      "kind": "measurement",
+      "outcome": "measured",
+      "recordedAt": "2026-12-24T01:28:54.220Z",
+      "source": "attested",
+      "summary": "La pantalla mantuvo una sola carga de la cola y tres consultas de estado en las seis mediciones. El servidor agrega una consulta de metadatos al verificar entregas ausentes. Tras un nuevo pedido en otro dispositivo se descargaron la cola actualizada y la entrega final una vez cada una.",
+      "tool": "Playwright con Chromium",
+      "metric": "GET /api/scale/:board/render en 17 s",
+      "before": "1",
+      "after": "1",
+      "conditions": "Tres repeticiones por versión a 390 × 844, un proyecto con una entrega borrada, sin pedidos activos. Servidor local compilado y sin limitación de red.",
+      "reference": "df970da",
+      "baselineKind": "previous-revision"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-24T01:28:54.332Z",
+  "result": "verified",
+  "runId": "20261224T012545Z-091baf",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "baseline commit cbbf0e499738 is no longer in history: compared by content fingerprints",
+      "3 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/api/queries/scale.ts#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/scale/scale-controller.tsx#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/scale.ts#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      }
+    ],
+    "suggestedScope": [
+      "measure the complete flow /scale: before = the revision without the new load (baseline commit not reachable), after = working tree",
+      "reloop/web/src/app/api/queries/scale.ts (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/app/routes/scale/scale-controller.tsx (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/server/routes/scale.ts (whole file) — file tracked as a whole: load cannot be classified"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "8009d7570e41afa2",
+      "references/bundle-lazy-loading.md": "687fd1107d865e9c",
+      "references/database-queries-n-plus-one.md": "ec9d1142b952aad1",
+      "references/images-fonts-scripts.md": "693a7bf147c99358",
+      "references/incremental-sweep-jobs.md": "c5c8e71bdba2e4a9",
+      "references/large-lists-dom.md": "8c39b8868ea4dc47",
+      "references/main-thread-long-tasks.md": "1b4d1e196e177f07",
+      "references/measurement-tools.md": "09a90a3ad362375e",
+      "references/memory-leaks.md": "c4b83fb18b23d59b",
+      "references/react-doctor-react-scan.md": "eac78118d89eb6b3",
+      "references/requests-caching.md": "e633dece788fb495",
+      "references/ssr-ttfb-streaming.md": "4af4c2c9b2ea71ef",
+      "references/unnecessary-renders.md": "286241722e646774"
+    },
+    "definitionHash": "sha256:5b37c6755ff2c070dfbea07faa90510925b8fd17a47da267f3961777c585ca28",
+    "name": "measured-performance-optimization",
+    "version": "1.8.0"
+  },
+  "summary": "La cola se vuelve a leer si cambia la versión del proyecto con una entrega ausente. Una respuesta en caché anterior a la cola no provoca otra descarga. Las variantes activas esperan el estado del proceso antes de presentar su estado inicial.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-24T01:25:45.563Z",
+  "unitId": "scale.board"
+}

@@ -1,5 +1,5 @@
 /**
- * Lite's home: the two tabs at the bottom (Revisar and Guiones), the big title, and the list of each tab. In Revisar,
+ * Lite's home: the shared menu and the bottom shortcuts, the big title, and the list of each tab. In Revisar,
  * «Seleccionar» chooses several videos (like in Photos) to download them together; the tabs give way to the selection
  * bar meanwhile.
  */
@@ -10,6 +10,7 @@ import { useState } from "react";
 import { cn } from "cn";
 import { Button } from "../../../ui/button.tsx";
 import { useApi } from "../../api/api-context.tsx";
+import { SidebarPanelLayout, SidebarToggle } from "../../components/sidebar-layout.tsx";
 import { UploadVideoButton } from "../../components/upload-video-button.tsx";
 import { storiesKeys } from "../../api/queries/stories.ts";
 import { BOTTOM_SAFE_AREA } from "./lite-classes.ts";
@@ -67,25 +68,26 @@ export function HomePage({ tab }: { tab: HomeTab }) {
   const refreshedKey = { review: liteKeys.videos, scripts: liteKeys.scripts, stories: storiesKeys.list }[tab];
   const refresh = (): Promise<unknown> => queryClient.refetchQueries({ queryKey: refreshedKey });
 
-  return (
+  const local = hasLocalWorkspace();
+  const content = (
     <section
       className="min-h-svh pt-[calc(8px+env(safe-area-inset-top,0px))]"
       style={{ paddingBottom: `calc(78px + ${BOTTOM_SAFE_AREA})` }}
     >
       <PullToRefresh onRefresh={refresh} enabled={() => !isLayerOpen()}>
-        <header className="flex items-end gap-2.5 px-4 pt-2.5 pb-3">
-          <img src="/icon.svg" alt="" className="mb-1.5 size-8 rounded-[9px]" />
-          <h1 className="min-w-0 flex-1 display-title text-[40px] leading-none [overflow-wrap:anywhere]">
+        <header className="flex items-center gap-1.5 px-4 pt-2.5 pb-3 min-[370px]:gap-2.5">
+          {local ? <SidebarToggle /> : <img src="/icon.svg" alt="" className="size-8 rounded-[9px]" />}
+          <h1 className="min-w-0 flex-1 display-title text-[clamp(1.625rem,calc(20vw-2.375rem),2.5rem)] leading-none [overflow-wrap:anywhere]">
             {TAB_TITLES[tab]}
           </h1>
-          {tab === "review" && hasLocalWorkspace() ? (
+          {tab === "review" && local ? (
             // hidden, not gone, while choosing several: a video may be going up
-            <UploadVideoButton lite className={cn("mb-1.5 flex-none", selecting && "hidden")} />
+            <UploadVideoButton lite className={cn("flex-none", selecting && "hidden")} />
           ) : null}
           {tab === "review" ? (
             <Button
               variant="secondary"
-              className="mb-1.5 flex-none"
+              className="flex-none"
               onClick={() => (selecting ? stopSelecting() : startSelecting())}
             >
               {selecting ? "Cancelar" : "Seleccionar"}
@@ -133,6 +135,12 @@ export function HomePage({ tab }: { tab: HomeTab }) {
         <LiteNavigation />
       )}
     </section>
+  );
+  if (!local) return content;
+  return (
+    <SidebarPanelLayout sidebar={{ active: tab === "scripts" ? "preproduction" : tab, lite: true }}>
+      {content}
+    </SidebarPanelLayout>
   );
 }
 

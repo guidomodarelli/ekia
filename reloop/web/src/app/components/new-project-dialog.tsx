@@ -1,13 +1,13 @@
 /**
- * Creating a Contenido a escala project and loading its raw videos, in one dialog: from the library («Nuevo proyecto»,
- * «Llevar a Contenido a escala» of a folder), from Guiones («Editar a escala», with the script) or from Contenido a
- * escala («+ Nuevo proyecto»; «Cargar el crudo» of a project that waits for it). Opened with
+ * Creating a Variantes de video project and loading its raw videos, in one dialog: from the library («Nuevo proyecto»,
+ * «Crear variantes» of a folder), from Guiones («Crear variantes», with the script) or from Variantes de video («+ Nuevo proyecto»; «Cargar la grabación» of a project that waits for it). Opened with
  * `useProjectDialogs().openProject` (components/project-dialogs.tsx).
  *
  * The project is created (`POST /api/scale`), each raw video goes up to its «Crudos» folder with the recorder's upload
  * (`lib/video-upload.ts`), and the project is told what arrived (`PATCH /api/scale/<id>`: the videos, or where the
  * raw video is on the computer when it is too heavy to upload). A failure keeps the dialog open with what failed.
  */
+import { SCALE_TITLE } from "../../comun/scale-labels.ts";
 import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { XIcon } from "lucide-react";
 import { cn } from "cn";
@@ -29,7 +29,7 @@ import { SegmentedControl } from "../../ui/tabs.tsx";
 /** Where a new project comes from (the server keeps it in its request). */
 export type ProjectOrigin = "escala" | "carpeta" | "biblioteca" | "guiones";
 
-/** A script taken to Contenido a escala: its lines (hook, body and final question) and its extra hooks, plain text. */
+/** A script taken to Variantes de video: its lines (hook, body and final question) and its extra hooks, plain text. */
 export interface ProjectScript {
   id: string;
   title: string;
@@ -82,22 +82,22 @@ class RawVideoUploadError extends Error {
 function dialogTexts(options: OpenProjectOptions): { title: string; text: string } {
   if (options.projectId)
     return {
-      title: "Cargá el crudo",
+      title: "Cargá la grabación",
       text: "Soltá acá el video que grabaste. Si lo grabaste en varias partes, soltalas todas juntas.",
     };
   if (options.script)
     return {
-      title: "Llevá tu guion a Contenido a escala",
+      title: "Creá variantes de este guion",
       text: "Cargá el video que grabaste con este guion (o los videos, si lo grabaste en varias partes). Claude lo corta en piezas: cada gancho con el cuerpo y el cierre.",
     };
   if (options.folder)
     return {
-      title: "Llevar esta carpeta a Contenido a escala",
-      text: "Los videos de esa carpeta pasan a ser los crudos del proyecto. Después elegís cómo los trabaja Claude.",
+      title: "Crear variantes con esta carpeta",
+      text: "Usá los videos de esta carpeta como punto de partida. Después elegís cómo los trabaja Claude.",
     };
   return {
     title: "Nuevo proyecto",
-    text: "Un proyecto es un crudo (o varios) del que salen muchos videos: un video por gancho, y todas las variantes que armes.",
+    text: "Combiná partes de una o más grabaciones para armar distintos videos.",
   };
 }
 
@@ -163,7 +163,7 @@ export function NewProjectDialog({
           ? "Seguir"
           : rawOnly
             ? "Subir y seguir"
-            : "Crear sin crudo por ahora";
+            : "Cargar la grabación después";
   const totalBytes = files.reduce((sum, raw) => sum + raw.file.size, 0);
 
   const addFiles = (dropped: readonly File[]) => {
@@ -276,7 +276,7 @@ export function NewProjectDialog({
       onOpenChange={(open) => {
         if (!open && !busy) onDone(null);
       }}
-      eyebrow="Contenido a escala"
+      eyebrow={SCALE_TITLE}
       title={title}
       titleClassName="display-title text-[clamp(28px,7vw,34px)] leading-[1.05]"
       description={text}
@@ -399,7 +399,7 @@ export function NewProjectDialog({
               </Button>
             ) : null}
             {pathShown ? (
-              <Field label="Dónde está el crudo en tu compu">
+              <Field label="Dónde está la grabación en tu compu">
                 <TextInput
                   ref={pathRef}
                   value={path}

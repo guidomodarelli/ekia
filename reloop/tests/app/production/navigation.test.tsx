@@ -75,7 +75,7 @@ afterEach(async () => {
 it("presents one next step, keeps the everyday destinations and links straight to the script", async () => {
   await openPage("/");
   expect(await screen.findByRole("heading", { name: "El primer paso", level: 1 }), `${todayError}`).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Grabar ahora" }).getAttribute("href"), `${todayError}`).toBe(
+  expect(screen.getByRole("link", { name: "Guía de grabación" }).getAttribute("href"), `${todayError}`).toBe(
     "/preproduction?record=1#/g/20261219-123456",
   );
   for (const section of ["Hoy", "Crear", "Biblioteca"])
@@ -123,7 +123,7 @@ it("opens a contextual request from another page and keeps it when the dialog is
   fireEvent.keyDown(window, { key: "k", metaKey: true });
   expect(await screen.findByDisplayValue("Tengo diez minutos para grabar"), `${shortcutError}`).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Ver guiones" }));
-  expect(await screen.findByRole("link", { name: "Grabar ahora" }), `${shortcutError}`).toBeTruthy();
+  expect(await screen.findByRole("link", { name: "Guía de grabación" }), `${shortcutError}`).toBeTruthy();
   expect(
     server.requests.some((call) => call.method !== "GET"),
     `${shortcutError}`,
@@ -139,7 +139,7 @@ it("recovers a failed catalog without presenting an empty account", async () => 
 it("keeps Lite one tap from capture and recording without losing the old links", async () => {
   localStorage.setItem("auth_token", "local");
   await openPage("/lite/hoy");
-  expect((await screen.findByRole("link", { name: "Grabar ahora" })).getAttribute("href"), `${phoneError}`).toBe(
+  expect((await screen.findByRole("link", { name: "Guía de grabación" })).getAttribute("href"), `${phoneError}`).toBe(
     "/lite/g/20261219-123456?record=1",
   );
   for (const name of ["Crear", "Revisar", "Guiones", "Historias"])
@@ -219,8 +219,10 @@ it("keeps the list of pieces one click away when nothing is pending", async () =
   });
   await screen.findByRole("heading", { name: "Ya revisaste lo pendiente" });
   expect(
-    screen.getByRole("link", { name: "Tus piezas" }).getAttribute("href"),
-    "ERROR: Sin pendientes no hay forma de llegar a las piezas. POR QUÉ: Proyectos ya no está en el menú y Hoy es la entrada al listado. CÓMO: Mostrá «Tus piezas» en today.tsx siempre que haya proyectos.",
+    within(screen.getByRole("navigation", { name: "Reloop" }))
+      .getByRole("link", { name: "Tus piezas" })
+      .getAttribute("href"),
+    "ERROR: sin pendientes se pierde el acceso a las piezas. POR QUÉ: el menú de escritorio es la entrada al listado. CÓMO: mantené «Tus piezas» en app-sidebar.tsx.",
   ).toBe("/proyectos");
 });
 it("sends the linked material when an idea about it is written", async () => {
@@ -258,6 +260,23 @@ it("keeps the cloud library usable without any request to the local workspace", 
   try {
     await openPage("/");
     expect(await screen.findByRole("heading", { name: "Tus videos" }), `${cloudError}`).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Hoy" }), `${cloudError}`).toBeNull();
+    expect(
+      server.requests.some((call) => call.path.startsWith("/api/production")),
+      `${cloudError}`,
+    ).toBe(false);
+  } finally {
+    delete mode.RELOOP_LOCAL;
+  }
+});
+it("keeps local destinations out of shared Lite sessions", async () => {
+  const mode = window as { RELOOP_LOCAL?: number };
+  mode.RELOOP_LOCAL = 0;
+  localStorage.setItem("auth_token", "compartido");
+  try {
+    await openPage("/lite");
+    await screen.findByRole("heading", { name: "Revisar" });
+    expect(screen.queryByRole("button", { name: "Abrir el menú" }), `${cloudError}`).toBeNull();
     expect(screen.queryByRole("link", { name: "Hoy" }), `${cloudError}`).toBeNull();
     expect(
       server.requests.some((call) => call.path.startsWith("/api/production")),

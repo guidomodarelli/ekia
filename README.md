@@ -97,7 +97,7 @@ cd reloop && bun run test                # Vitest (jsdom); `bun test` sería el 
 
 - 📜 `web/src/comun.ts` es lo que comparten todas las páginas (`esc` y los textos de Claude atento). Vite lo compila a `/comun.js` como **script clásico**, no como módulo: un `type="module"` corre recién al terminar de leer la página y los scripts inline lo necesitan antes. Por eso las páginas lo cargan con `<script vite-ignore src="/comun.js">`, primero en el `<head>` (`vite-plugins/classic-script.ts` lo genera).
 - 🧷 Las páginas salen iguales a las fuentes: los `<style>` no se minifican, y no hay `assets/` con hash. El `<head>` de la página de un video (título y vista previa del link) lo arma el servidor (`videoHead` en `web/src/server/routes/pages.ts`).
-- 🧩 El resto de los scripts (`mp4fix.js`, …) siguen siendo JavaScript clásico en `web/public/`. Los diálogos de proyecto de Contenido a escala ya son de la app (`web/src/app/components/project-dialogs.tsx`).
+- 🧩 El resto de los scripts (`mp4fix.js`, …) siguen siendo JavaScript clásico en `web/public/`. Los diálogos de proyecto de Variantes de video ya son de la app (`web/src/app/components/project-dialogs.tsx`).
 
 **¿El kit se mudó de carpeta?** Las herramientas se ubican solas desde donde están. Para forzar otra carpeta: `EKIA_HOME=/otra/ruta`.
 

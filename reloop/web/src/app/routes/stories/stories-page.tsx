@@ -15,7 +15,6 @@ import { Lightbulb, Plus, Smartphone } from "lucide-react";
 import { Button } from "../../../ui/button.tsx";
 import { EmptyState } from "../../../ui/empty-state.tsx";
 import { Skeleton } from "../../../ui/skeleton.tsx";
-import { SegmentedControl } from "../../../ui/tabs.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { scriptListQuery, type ScriptSummary } from "../../api/queries/scripts.ts";
@@ -25,13 +24,12 @@ import { SidebarLayout } from "../../components/sidebar-layout.tsx";
 import { useClaudeRequest } from "../production/use-claude-request.tsx";
 import { putStoryInCaches } from "./story-cache.ts";
 import { StoryEditor } from "./story-editor.tsx";
+import { StoryFilters } from "./story-filters.tsx";
 import { StoryRequestBox } from "./story-request-box.tsx";
 import { StoryRow } from "./story-row.tsx";
 import {
   NEW_STORY_TITLE,
-  STORY_FILTERS,
   WEEK_GUIDE,
-  countsByFilter,
   newFrame,
   newFrameId,
   storiesInGroups,
@@ -147,7 +145,6 @@ export function StoriesPage() {
   const scriptMissing = (story: Story) => !!story.scriptId && !!scripts && !scriptOf(story);
   const open = openId ? (stories.find((one) => one.id === openId) ?? null) : null;
   const groups = storiesInGroups(stories, filter);
-  const counts = countsByFilter(stories);
 
   return (
     <SidebarLayout
@@ -233,21 +230,7 @@ export function StoriesPage() {
                 </EmptyState>
               ) : (
                 <>
-                  <SegmentedControl
-                    label="Qué historias ver"
-                    value={filter}
-                    onValueChange={setFilter}
-                    fill
-                    options={STORY_FILTERS.map((option) => ({
-                      value: option.value,
-                      label: (
-                        <>
-                          {option.label}
-                          <span className="text-muted-foreground tabular-nums">{counts[option.value]}</span>
-                        </>
-                      ),
-                    }))}
-                  />
+                  <StoryFilters stories={stories} filter={filter} onFilterChange={setFilter} />
                   {groups.map((group) => (
                     <StoryGroupSection
                       key={group.purpose || "none"}

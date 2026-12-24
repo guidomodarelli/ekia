@@ -163,8 +163,8 @@ Convenciones:
   `resource-file-row.tsx`, `use-recording-plan.ts`, `use-share-resources.ts`; el celu los muestra en `routes/lite/recording-notes.tsx`):
   dos partes de cada guion que Claude escribe con `tools/preproduction.py save` o, en un guion ya guardado y sin tocar sus líneas, con `preproduction.py recording <id> archivo.json` (`para_grabar`, `recursos`) y la persona
   corrige. «Para grabar» tiene el gancho recomendado (G1 es el del guion, G2 y G3 los extra), por qué, qué
-  preparar y en qué orden grabar; un guion viejo muestra una sola línea con «Completar» y «Que lo complete Claude» (no es un
-  error). «Recursos para compartir» (la pestaña «Para compartir») solo se ve si el pedido es «comenta» o ya hay algo cargado
+  preparar y en qué orden grabar. «Que lo complete Claude» sigue disponible mientras falten datos y espera a que se guarde
+  lo escrito. «Recursos para compartir» (la pestaña «Para compartir») solo se ve si el pedido es «comenta» o ya hay algo cargado
   (`promisesResources`): la palabra sale de `pedido.palabra` (no se repite el dato), los archivos (imagen o PDF, hasta 6 de
   10 MB; se ven, se descargan, se suben y se quitan), el mensaje y la pregunta con «Copiar», y un aviso mientras no hay
   archivos. Ninguna de las dos cuenta como línea: «Copiar guion», la lectura, la cámara y la duración las ignoran. Se guardan
@@ -214,7 +214,7 @@ Convenciones:
   del archivo que comparten el editor y las otras pantallas), «Crear una historia para este guion» (POST ya vinculada) y
   «Pedirle historias a Claude» (`storiesRequest` con `script`, por la cola y vinculado al guion). Cargando, error con «Probar de nuevo» y vacío son tres
   cosas distintas. `story-cache.ts` deja una historia guardada en la lista, la de su guion y la suya. **En Lite**
-  (`routes/lite/`): pestaña «Historias» (`stories-panel.tsx`, las que están por publicar, `/lite/historias`), las del
+  (`routes/lite/`): pestaña «Historias» (`stories-panel.tsx`, por publicar, publicadas, descartadas o todas, `/lite/historias`), las del
   guion en `/lite/g/<id>` (`script-stories.tsx`, en su pestaña, visible si hay historias o si la lista falló) y cada historia en `/lite/h/<id>`
   (`story-page.tsx`: pantallas con foto o video, «Copiar texto», `story-file-actions.tsx` con «Guardar» y «Compartir»,
   este último solo si el navegador tiene hoja de compartir con archivos (`canShareStoryFile`) y en dos toques: el
@@ -261,9 +261,10 @@ Convenciones:
 En la instalación local, **Hoy** abre en `/`. Los enlaces anteriores con `?carpeta=` o `?estado=` siguen abriendo
 `/biblioteca`. Los accesos sin espacio de trabajo local entran a la biblioteca. Las vistas de producción se sirven desde
 `app/routes/production/`. En Lite, el inicio de producción está en `/lite/hoy` y `/lite` conserva los videos.
-`/proyectos` (Tus piezas) y `/memoria` (Lo que Claude recuerda) no están en el menú: se llega desde Hoy, un pedido o una
-pieza. El público y el objetivo de cada pieza, y lo que hay que repetir siempre, los informa el asistente al terminar un
-pedido (`context` y `remember` en `JobReport`); ninguna pantalla los pide.
+**Hoy** prioriza lo pendiente y **Tus piezas** (`/proyectos`, `/lite/proyectos`) permite buscar y filtrar todo.
+El menú lleva a ambas. **Lo que Claude recuerda** (`/memoria`) se abre desde un pedido o una pieza.
+El asistente informa el público, el objetivo y lo que tiene que recordar al terminar cada pedido
+(`context` y `remember` en `JobReport`).
 El [recorrido de producción](../../../tools/production.md) explica cómo se vinculan las piezas y los pedidos.
 
 Hoy, Crear, Biblioteca y los editores comparten la barra izquierda
@@ -275,10 +276,13 @@ Hoy, Crear, Biblioteca y los editores comparten la barra izquierda
 </SidebarLayout>
 ```
 
-- `active`: `"today" | "create" | "library" | "preproduction" | "ideas" | "series" | "stories" | "studio" | "scale"`. La biblioteca pasa además `currentFolderId` y
-  `libraryActions` (Papelera).
-- En menos de 768 px la barra se esconde y el primer botón de la cabecera («Abrir el menú») la abre como panel; un link,
-  tocar afuera o Escape la cierran. Abierta como panel, marca `data-modal-open` y los atajos del video no corren.
+- `active` identifica la sección actual (`SidebarSection`). La biblioteca pasa además `currentFolderId` y
+  `libraryActions` para la papelera.
+- Con menos de 768 px, «Abrir el menú» abre el panel. Los enlaces a secciones van antes de las carpetas.
+  El panel consulta los datos al abrirse. Se cierra al seguir un enlace, tocar afuera o pulsar Escape.
+  Mientras está abierto, `data-modal-open` desactiva los atajos del video.
+- En Lite local, `SidebarPanelLayout` muestra el mismo menú. `lite: true` mantiene las rutas de producción en Lite.
+  Los cinco atajos de abajo siguen disponibles sin abrir el panel.
 - El video (`/v/$id`) necesita todo el ancho: usa `SidebarPanelLayout` (la barra siempre como panel) y pone
   `<SidebarToggle />` (☰, solo el dueño) en su cabecera.
 - Las carpetas llevan `data-drop-folder`: la biblioteca escucha ahí cuando arrastrás videos para moverlos.

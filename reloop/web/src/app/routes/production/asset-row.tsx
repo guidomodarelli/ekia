@@ -1,11 +1,11 @@
 /** Direct links for the current task. Approval and manual publication are separate decisions. */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChartColumn, Check, Columns2, MessageSquare, Undo2, Video } from "lucide-react";
+import { ChartColumn, Check, Columns2, ListChecks, MessageSquare, Undo2 } from "lucide-react";
 import { assetLabels, stages, type Asset } from "../../../comun/production/catalog.ts";
 import { Button } from "../../../ui/button.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
-import { recordingHref } from "../recording/recording-links.ts";
+import { RECORDING_GUIDE_LABEL, recordingHref } from "../recording/recording-links.ts";
 import { assetHref, LocalLink } from "./links.tsx";
 import { keys } from "./data.ts";
 
@@ -78,8 +78,8 @@ export function AssetRow({
         {asset.stage === "record" ? (
           <Button variant="outline" size="sm" asChild>
             <LocalLink href={recordingHref(id, lite)}>
-              <Video />
-              Grabar
+              <ListChecks />
+              {RECORDING_GUIDE_LABEL}
             </LocalLink>
           </Button>
         ) : null}

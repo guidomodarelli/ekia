@@ -1,6 +1,6 @@
 // @vitest-environment node
-/** Contenido a escala: the projects (boards), the render queue «Renderizar con Claude», the helper and the styles. */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+/** Variantes de video: the projects (boards), the render queue «Generar con Claude», the helper and the styles. */
+import { afterAll, assert, beforeAll, describe, expect, it } from "vitest";
 import { addVideo, startTestServer, type TestServer } from "./server-harness.ts";
 
 let reloop: TestServer;
@@ -125,7 +125,7 @@ describe("a text over its limit", () => {
     const before = await foldersNow();
     const cases: [object, unknown[]][] = [
       [{ nombre: "n".repeat(81) }, refusal("El nombre del proyecto", 81, 80)],
-      [{ nombre: "Largo", ruta: `/${"r".repeat(300)}` }, refusal("La ubicación del crudo", 301, 300)],
+      [{ nombre: "Largo", ruta: `/${"r".repeat(300)}` }, refusal("La ubicación de la grabación", 301, 300)],
       [
         { nombre: "Largo", guion: { titulo: "Mate", lineas: ["Corta", "l".repeat(401)] } },
         refusal("La línea 2 del guion", 401, 400),
@@ -187,6 +187,104 @@ describe("a text over its limit", () => {
 });
 
 describe("render queue", () => {
+  it("displays the same piece names as the builder and sends their original codes to Claude", async () => {
+    const project = board("rotulos");
+    const ids = ["H1", "C1", "O1", "CTA1", "CIERRE1", "CTA", "OFERTA"];
+    await reloop.json("PUT", "/api/scale/rotulos", {
+      json: { ...project, fuentes: [{ ...project.fuentes[0], partes: ids.map((id) => ({ id, texto: id, d: 2 })) }] },
+    });
+    const queue = async (pasos?: { id: string; nota: string }[]) => {
+      const [, result] = await reloop.json<{ trabajo: { nombre: string; piezas: string[] } }>(
+        "POST",
+        "/api/scale/rotulos/render",
+        { json: { fuente: "f1", piezas: ids, pasos } },
+      );
+      return result.trabajo;
+    };
+    const expected = {
+      piezas: ids,
+      nombre: "Variante · Gancho 1 + Cuerpo 1 + Oferta 1 + Cierre 1 + Final 1 + Cierre + OFERTA",
+    };
+    const message =
+      "ERROR: difieren los nombres del armador y el pedido. POR QUÉ: los códigos se usan para editar y los nombres para elegir la variante. CÓMO: revisá los dos caminos de queueRender en server/routes/scale.ts.";
+    for (const job of [await queue(), await queue(ids.map((id) => ({ id, nota: "Más corto" })))]) {
+      assert.deepInclude(job, expected, message);
+    }
+    const longRecipe = [...ids, ...ids];
+    const [, longer] = await reloop.json<{ trabajo: { nombre: string; piezas: string[] } }>(
+      "POST",
+      "/api/scale/rotulos/render",
+      { json: { fuente: "f1", piezas: longRecipe } },
+    );
+    assert.deepInclude(
+      longer.trabajo,
+      {
+        nombre: "Variante · Gancho 1 + 12 piezas + OFERTA",
+        piezas: longRecipe,
+      },
+      message,
+    );
+  });
+
+  const diagnosis =
+    "ERROR: la cola confundió el pedido anterior con un video disponible. POR QUÉ: hay que regenerar el borrado sin duplicar trabajos activos ni videos restaurados. CÓMO: revisá la deduplicación de queueRender en server/routes/scale.ts.";
+
+  it.each(["trash", "purge"])(
+    "replaces a missing delivery after %s and keeps double taps idempotent",
+    async (action) => {
+      const id = "delivery-" + action;
+      const path = `/api/scale/${id}/render`;
+      await reloop.json("PUT", `/api/scale/${id}`, { json: board(id) });
+      const queue = async () => {
+        const [status, answer] = await reloop.json<{ trabajos: Job[]; creados: number }>("POST", path, {
+          json: { fuente: "f1", lote: [{ codigo: "VID-1", piezas: ["G1", "C1"] }] },
+        });
+        assert.equal(status, 200, diagnosis);
+        return answer;
+      };
+      const original = (await queue()).trabajos[0]!;
+      const vid = await addVideo(reloop);
+      await reloop.json("POST", `${path}/${original.id}/done`, { json: { vid } });
+      assert.equal((await queue()).creados, 0, diagnosis);
+      await reloop.json("DELETE", `/api/videos/${vid}`);
+      await reloop.json("POST", "/api/videos/bulk", { json: { vids: [vid], action: "restore" } });
+      assert.equal((await queue()).creados, 0, diagnosis);
+      await reloop.json("DELETE", `/api/videos/${vid}`);
+      if (action === "purge") await reloop.json("POST", "/api/videos/bulk", { json: { vids: [vid], action } });
+
+      const [first, second] = await Promise.all([queue(), queue()]);
+      assert.equal(first.creados + second.creados, 1, diagnosis);
+      assert.notEqual(first.trabajos[0]!.id, original.id, diagnosis);
+      assert.deepEqual(first.trabajos, second.trabajos, diagnosis);
+      assert.equal(first.trabajos[0]!.estado, "pendiente", diagnosis);
+    },
+  );
+
+  it("requeues a custom variant only after deletion and drops the old delivery", async () => {
+    await reloop.json("PUT", "/api/scale/variante", { json: board("variante") });
+    const path = "/api/scale/variante/render";
+    const [, first] = await reloop.json<{ trabajo: Job }>("POST", path, { json: { fuente: "f1", piezas: ["G1"] } });
+    const job = path + "/" + first.trabajo.id;
+    const vid = await addVideo(reloop);
+    await reloop.json("POST", job + "/done", { json: { vid } });
+    assert.equal((await reloop.json("POST", job + "/retry", { json: {} }))[0], 409, diagnosis);
+    await reloop.json("DELETE", `/api/videos/${vid}`);
+    const regenerate = () => reloop.json<{ trabajo: Job }>("POST", job + "/retry", { json: { vid } });
+    const [status, answer] = await regenerate();
+    assert.equal(status, 200, diagnosis);
+    assert.equal(answer.trabajo.estado, "pendiente", diagnosis);
+    assert.notProperty(answer.trabajo, "vid", diagnosis);
+    assert.notProperty(answer.trabajo, "listo", diagnosis);
+
+    const [, claimed] = await reloop.json<{ trabajo: Job }>("POST", job + "/claim", { json: { motor: "auto" } });
+    assert.equal(claimed.trabajo.estado, "renderizando", diagnosis);
+    assert.deepEqual(
+      await regenerate(),
+      [200, claimed],
+      "ERROR: el segundo dispositivo reinició una generación en curso. POR QUÉ: los dos pidieron reemplazar la misma entrega. CÓMO: en moveJob de server/routes/scale.ts compará el vid borrado antes de cambiar el pedido.",
+    );
+  });
+
   it("queues a variant, does not repeat it, and Claude takes it, finishes it and deletes it", async () => {
     await reloop.json("PUT", "/api/scale/tienda-3", { json: board("tienda-3") });
     const [queued, first] = await reloop.json<{ trabajo: Job }>("POST", "/api/scale/tienda-3/render", {
@@ -231,9 +329,9 @@ describe("render queue", () => {
       [
         400,
         {
-          error: "X1 todavía no está grabada: sacala para poder renderizar",
+          error: "X1 todavía no está grabada: sacala para generar el video",
           omitidos: [
-            { codigo: null, nombre: "X1", motivo: "X1 todavía no está grabada: sacala para poder renderizar" },
+            { codigo: null, nombre: "X1", motivo: "X1 todavía no está grabada: sacala para generar el video" },
           ],
         },
       ],
@@ -271,6 +369,22 @@ describe("render queue", () => {
 });
 
 describe("helper and styles", () => {
+  const queueDiagnosis =
+    "ERROR: el estado del proceso no distingue una cola actualizada. POR QUÉ: otro dispositivo puede regenerar después de borrar. CÓMO: en server/routes/scale.ts devolvé la misma versión que el listado de pedidos solo para el proyecto consultado.";
+
+  it("reports just the requested board's queue version with the helper status", async () => {
+    const id = "otra-pantalla";
+    const path = "/api/scale/" + id;
+    await reloop.json("PUT", path, { json: board(id) });
+    const status = () => reloop.json("GET", "/api/scale-helper?board=" + id);
+    assert.deepEqual(await status(), [200, { alive: false, queueVersion: null }], queueDiagnosis);
+    await reloop.json("POST", path + "/render", { json: { fuente: "f1", piezas: ["G1"] } });
+    const [, queue] = await reloop.json<{ queueVersion: string }>("GET", path + "/render");
+    assert.isString(queue.queueVersion, queueDiagnosis);
+    assert.deepEqual(await status(), [200, { alive: false, queueVersion: queue.queueVersion }], queueDiagnosis);
+    assert.equal((await reloop.json("GET", "/api/scale-helper?board=../"))[0], 400, queueDiagnosis);
+  });
+
   it("knows when the automatic render is on", async () => {
     expect(await reloop.json("GET", "/api/scale-helper")).toEqual([200, { alive: false }]);
     expect(await reloop.json("POST", "/api/scale-helper", { json: {} })).toEqual([200, { ok: true }]);

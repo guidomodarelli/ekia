@@ -9,6 +9,7 @@ Run with the kit's Python, from tools/: ../python/Scripts/python.exe -m pytest
 import concurrent.futures
 import json
 import os
+from pathlib import Path
 import re
 import shutil
 import subprocess
@@ -414,23 +415,23 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertIn("Esta página no existe", page)
 
     def test_contenido_a_escala_is_the_react_app_and_its_queue_reaches_reloop(self):
-        """Contenido a escala (`/scale`, with its `?p=` and `?elegir=1`) is served by the React app and the old page is
+        """Variantes de video (`/scale`, with its `?p=` and `?elegir=1`) is served by the React app and the old page is
         gone; the calls the page makes reach the real server: create a project, give it a sheet with a builder, ask
-        «Renderizar con Claude» and read its state back as the page does (and as Claude moves it), and the errors the
+        «Generar con Claude» and read its state back as the page does (and as Claude moves it), and the errors the
         page shows (an unknown piece, a missing board)."""
         for route in ("/scale", "/scale?p=mi-proyecto&elegir=1"):
             with self.subTest(route=route):
                 status, content_type, page = self.server.fetch_text(route)
                 self.assertEqual((status, content_type.split(";")[0]), (200, "text/html"), page[:300])
                 self.assertIn('src="/reloop-app/reloop-app.js"', page, "ERROR: /scale no sirve la app de React. POR QUÉ: "
-                              "Contenido a escala se migró a la app. CÓMO: sumá /scale a reloop/web/public/app-routes.json.")
-                self.assertIn("<title>Contenido a escala | Reloop</title>", page)
+                              "Variantes de video se migró a la app. CÓMO: sumá /scale a reloop/web/public/app-routes.json.")
+                self.assertIn("<title>Variantes de video | Reloop</title>", page)
                 self.assertNotIn("/claude-atento.js", page)   # the app's layout puts the floating button
         _, _, old_page = self.server.fetch_text("/scale.html")
-        self.assertNotIn('<script src="/proyecto.js">', old_page, "ERROR: la página vieja de Contenido a escala se sigue "
+        self.assertNotIn('<script src="/proyecto.js">', old_page, "ERROR: la página vieja de Variantes de video se sigue "
                          "sirviendo. POR QUÉ: se migró a la app. CÓMO: borrá reloop/web/scale.html.")
         _, _, bundle = self.server.fetch_text("/reloop-app/reloop-app.js")
-        for text in ("Armá una variante", "Renderizar con Claude", "Todavía no armaste ningún proyecto"):
+        for text in ("Armá una variante", "Generar con Claude", "Todavía no armaste ningún proyecto"):
             self.assertIn(text, bundle, f"ERROR: la app compilada no trae «{text}». CÓMO: revisá web/src/app/routes/scale.")
 
         # the page creates a project («+ Nuevo proyecto»), which waits for Claude, and lists it
@@ -446,9 +447,9 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual((changed["tablero"]["nombre"], changed["tablero"]["oculto"]), ("Escala renombrada", True))
 
         # Claude uploads the sheet: the page's builder sends a variant and reads the queue
-        vid = self.new_video_with_file("Crudo cortado de prueba")   # «listo» checks the video file is in Reloop
+        source_vid = self.new_video_with_file("Grabación de prueba")
         sheet = {"fuentes": [{"id": "f1", "nombre": "Prueba", "perfume": "Prueba", "archivo": "prueba", "dur": 10, "base": "A",
-                              "versiones": {"A": {"vid": vid, "dur": 10}},
+                              "versiones": {"A": {"vid": source_vid, "dur": 10}},
                               "partes": [{"id": "H1", "tipo": "hook", "t": [0, 3], "d": 3, "texto": "Hola", "play": {"A": [0, 3]}},
                                          {"id": "CTA1", "tipo": "cta", "t": [3, 6], "d": 3, "texto": "Comentá", "play": {"A": [3, 6]}}]}],
                  "videos": [], "armador": True}
@@ -458,10 +459,13 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual(status, 200, body)
         job = body["trabajo"]
         self.assertEqual((job["piezas"], job["estado"], job["estilo"]), (["H1", "CTA1"], "pendiente", ""))
+        self.assertEqual(job["nombre"], "Variante · Gancho 1 + Cierre 1",
+                         "ERROR: el pedido muestra códigos en lugar de los nombres del armador. POR QUÉ: no se reconoce "
+                         "la variante al volver al tablero. CÓMO: revisá el nombre predeterminado en server/routes/scale.ts.")
         status, queue = self.server.request("GET", f"/api/scale/{board_id}/render")
         self.assertEqual(status, 200, queue)
         self.assertEqual([t["id"] for t in queue["trabajos"]], [job["id"]], "ERROR: el pedido no aparece en la cola que lee "
-                         "la página. POR QUÉ: la fila «Renderizando» sale de GET /api/scale/<id>/render. CÓMO: revisá "
+                         "la página. POR QUÉ: la fila «En proceso» sale de GET /api/scale/<id>/render. CÓMO: revisá "
                          "scaleRenderRoute en reloop/web/src/server.")
         status, helper = self.server.request("GET", "/api/scale-helper")
         self.assertEqual((status, helper), (200, {"alive": False}))   # without the helper the page shows «Espera a Claude»
@@ -473,21 +477,97 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual((body["trabajo"]["estado"], body["trabajo"]["aMano"]), ("aclaude", ["notas"]))
 
         # Claude takes it and leaves the video: the row says «Revisar →»; the page can retry and discard
+        vid = self.new_video_with_file("Solo cortes de prueba")
         status, _ = self.server.request("POST", f"/api/scale/{board_id}/render/{job['id']}/claim", {"motor": "Claude"})
         self.assertEqual(status, 200)
         status, body = self.server.request("POST", f"/api/scale/{board_id}/render/{job['id']}/done", {"vid": vid})
         self.assertEqual((status, body["trabajo"]["estado"], body["trabajo"]["vid"]), (200, "revisar", vid))
+        # Two screens have the same missing video open. The second must not restart the worker's new claim.
+        diagnosis = ("ERROR: otro dispositivo vuelve a poner en cola un pedido en curso. POR QUÉ: ambos vieron la misma "
+                     "entrega borrada. CÓMO: compará el vid de retry con el actual en server/routes/scale.ts.")
+        job_path = f"/api/scale/{board_id}/render/{job['id']}"
+        version_diagnosis = ("ERROR: la compu no detecta el reemplazo pedido desde el celular. POR QUÉ: la versión del "
+                             "proyecto identifica cuándo releer la cola. CÓMO: compará las respuestas de scale-helper "
+                             "y render en server/routes/scale.ts.")
+        delivery = self.server.request("GET", f"/api/scale/{board_id}/render")[1]
+        heartbeat = f"/api/scale-helper?board={board_id}"
+        self.assertTrue(delivery.get("queueVersion"), version_diagnosis)
+        self.assertEqual(self.server.request("GET", heartbeat)[1].get("queueVersion"), delivery["queueVersion"], version_diagnosis)
+        self.assertEqual(self.server.request("DELETE", f"/api/videos/{vid}")[0], 200, diagnosis)
+        self.assertEqual(self.server.request("POST", f"{job_path}/retry", {"vid": vid})[0], 200, diagnosis)
+        changed_version = self.server.request("GET", heartbeat)[1].get("queueVersion")
+        self.assertNotEqual(changed_version, delivery["queueVersion"], version_diagnosis)
+        self.assertEqual(changed_version, self.server.request("GET", f"/api/scale/{board_id}/render")[1]["queueVersion"], version_diagnosis)
+        status, claim = self.server.request("POST", f"{job_path}/claim", {"motor": "Claude"})
+        self.assertEqual((status, claim["trabajo"]["estado"]), (200, "renderizando"), diagnosis)
+        self.assertEqual(self.server.request("POST", f"{job_path}/retry", {"vid": vid}), (200, claim), diagnosis)
         status, body = self.server.request("POST", f"/api/scale/{board_id}/render/{job['id']}/delete")
         self.assertEqual((status, body), (200, {"trabajo": None}))
+
+        # A board row keeps its recipe and code even when its delivered video is in the trash.
+        diagnosis = ("ERROR: la versión borrada no se puede generar otra vez. POR QUÉ: la cola todavía conoce su id. "
+                     "CÓMO: en server/routes/scale.ts comprobá que el video entregado siga en la biblioteca.")
+        delivery = self.new_video_with_file("Versión de prueba")
+        variant = {"codigo": "version_a", "piezas": ["H1", "CTA1"], "nombre": "Versión A"}
+        sheet["videos"] = [{"code": variant["codigo"], "fuente": "f1", "receta": variant["piezas"], "vid": delivery}]
+        self.assertEqual(self.server.request("PUT", f"/api/scale/{board_id}", sheet)[0], 200, diagnosis)
+        endpoint = f"/api/scale/{board_id}/render"
+        batch = {"fuente": "f1", "lote": [variant]}
+        status, original = self.server.request("POST", endpoint, batch)
+        self.assertEqual((status, original["creados"]), (200, 1), diagnosis)
+        previous = original["trabajos"][0]["id"]
+        self.assertEqual(self.server.request("POST", f"{endpoint}/{previous}/done", {"vid": delivery})[0], 200, diagnosis)
+        self.assertEqual(self.server.request("DELETE", f"/api/videos/{delivery}")[0], 200, diagnosis)
+        self.assertNotIn(delivery, [row["vid"] for row in self.server.request("GET", "/api/videos")[1]], diagnosis)
+        status, replacement = self.server.request("POST", endpoint, batch)
+        self.assertEqual((status, replacement["creados"]), (200, 1), diagnosis)
+        self.assertNotEqual(replacement["trabajos"][0]["id"], previous, diagnosis)
+        self.assertEqual(self.server.request("POST", endpoint, batch)[1]["creados"], 0, diagnosis)
 
         # the errors the page shows as they come
         status, body = self.server.request("POST", f"/api/scale/{board_id}/render", {"fuente": "f1", "piezas": ["H9"]})
         self.assertEqual(status, 400)
-        self.assertEqual(body["error"], "La pieza H9 no existe en este tablero")
+        self.assertEqual(body["error"], "La pieza Gancho 9 no existe en este tablero")
         status, body = self.server.request("GET", "/api/scale/no-existe-este")
         self.assertEqual(status, 404, body)
         status, body = self.server.request("DELETE", f"/api/scale/{board_id}")
         self.assertEqual((status, body["ok"]), (200, True))
+
+    def test_studio_keeps_the_files_of_each_piece_even_with_the_same_title_and_version(self):
+        """Draw two pieces under the same title, then revise the first one in a private kit."""
+        kit = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (kit / ".instalado").write_text(f"kit={kit}\n", encoding="utf-8")
+        (kit / "tools").mkdir()
+        shutil.copy(Path(TOOLS_DIR, "slides.py"), kit / "tools")
+        shutil.copytree(ff.FONTS_DIR, kit / "fonts")
+        config = kit / "placas.json"
+        message = ("ERROR: una pieza del Estudio pisó archivos de otra. POR QUÉ: dos piezas pueden tener el mismo "
+                   "título y versión. CÓMO: reservá una carpeta propia por entrega en tools/studio.py.")
+
+        def draw(text, *arguments):
+            config.write_text(json.dumps({"formato": "historias", "placas": [{"texto": [text]}]}), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, os.path.join(TOOLS_DIR, "studio.py"), *arguments], capture_output=True,
+                text=True, encoding="utf-8", timeout=90,
+                env={**os.environ, "EKIA_HOME": str(kit), "PYTHONPATH": TOOLS_DIR,
+                     "PATH": ff.BIN + os.pathsep + os.environ["PATH"], "RELOOP_URL": f"http://127.0.0.1:{self.server.port}"},
+            )
+            self.assertEqual(result.returncode, 0, f"ERROR: studio.py {arguments[0]} falló. POR QUÉ: no se pudo "
+                             f"probar la entrega. CÓMO: revisá tools/studio.py y slides.py. {result.stderr}")
+            delivery = json.loads(result.stdout.splitlines()[-1])
+            folder = Path(delivery["carpeta"])
+            self.assertEqual(Path(json.loads(Path(delivery["config"]).read_text(encoding="utf-8"))["salida"]), folder, message)
+            return delivery["eid"], folder
+
+        first_id, first = draw("Primera", "new", config, "--title", "El ensayo")
+        original = (first / "placa_01.png").read_bytes()
+        _, second = draw("Segunda", "new", config, "--title", "El ensayo")
+        self.assertNotEqual(first, second, message)
+        _, revised = draw("Corrección", "version", first_id, config, "--change", "Nuevo texto")
+        self.assertEqual(len({first, second, revised}), 3, message)
+        self.assertEqual((first / "placa_01.png").read_bytes(), original, message)
+        self.assertIn("Segunda", (second / "guia.md").read_text(encoding="utf-8"), message)
+        self.assertIn("Corrección", (revised / "guia.md").read_text(encoding="utf-8"), message)
 
     def upload_hidden_image(self):
         """A slide or capture the way the Studio uploads it: hidden (`hidden=1`), so the library does not list it."""
@@ -667,7 +747,7 @@ class ReloopPromisesTests(unittest.TestCase):
                          "POR QUÉ: los diálogos de proyecto pasaron a la app (components/project-dialogs.tsx). CÓMO: "
                          "borralo de reloop/web/public/.")
         _, _, bundle = self.server.fetch_text("/reloop-app/reloop-app.js")
-        for text in ("Tus videos", "Papelera", "¿Qué grabamos?", "Llevar esta carpeta a Contenido a escala",
+        for text in ("Tus videos", "Papelera", "¿Qué grabamos?", "Crear variantes con esta carpeta",
                      "¿Pesa mucho? Pegá dónde está en tu compu", "¿Cómo lo trabaja Claude?"):
             self.assertIn(text, bundle, f"ERROR: la app compilada no trae «{text}». CÓMO: revisá web/src/app/routes/library.")
 

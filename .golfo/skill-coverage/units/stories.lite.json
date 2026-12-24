@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "stories.lite",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Historias",
+    "page": "Lite",
+    "section": null,
+    "subflow": "Consultar historias por estado"
+  },
+  "routes": [
+    "/lite/historias"
+  ],
+  "entries": [
+    {
+      "path": "reloop/web/src/app/routes/lite/stories-panel.tsx",
+      "symbol": "*"
+    }
+  ],
+  "origin": "manual"
+}

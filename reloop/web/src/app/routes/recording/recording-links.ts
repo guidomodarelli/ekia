@@ -4,6 +4,9 @@
  */
 import { scriptHash } from "../preproduction/script-view.ts";
 
+/** All links to the block reader name the guide, including those outside Guiones. */
+export const RECORDING_GUIDE_LABEL = "Guía de grabación";
+
 declare module "@tanstack/react-router" {
   interface HistoryState {
     /** The script whose page opened this recording: it is one step back in the history. */

@@ -1,0 +1,73 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/recorridos-reloop",
+    "commit": "cbbf0e499738999a82e6e8894378d4436c894b07",
+    "fingerprint": "sha256:d9387e080316e486b66565cb76a581d07499b6bbcc4d1f1f7030f6f3287628c0",
+    "uncommittedFiles": [],
+    "fileCount": 190,
+    "inputCount": 201
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/app/app-sidebar.test.tsx tests/app/production/navigation.test.tsx",
+      "durationMs": 20608,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "118f4fa720964d9cafdc5c2610b56c3bff5d62ee3c9d67d5d6187d1836996320",
+      "recordedAt": "2026-12-24T00:57:02.870Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-24T01:06:56.777Z",
+      "source": "attested",
+      "summary": "Lite y la vista completa comparten las secciones locales. El panel cerrado no consulta la biblioteca. Al abrir, las secciones se pueden usar con carpetas vacías, largas o sin dato de almacenamiento. Conserva los cinco accesos Lite, el destino y el foco al cerrar o pasar a la búsqueda."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-24T01:07:05.356Z",
+      "source": "attested",
+      "summary": "Chromium y WebKit a 320 y 390 px. Desde Revisar y Hoy abrí el menú, llegué a Tus piezas y comprobé el foco al cerrar y abrir Pedir o buscar con 30 carpetas y un error de almacenamiento. Orca anunció el botón, los destinos y la vuelta al origen con Escape en Chromium.",
+      "tool": "Playwright y Orca con salida braille"
+    }
+  ],
+  "limitations": [],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-24T01:07:05.461Z",
+  "result": "verified",
+  "runId": "20261224T005535Z-14f630",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "whole unit navigation.phone: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "La navegación y la búsqueda funcionan con el panel compartido sin cargar carpetas antes de abrirlo.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-24T00:55:35.077Z",
+  "unitId": "navigation.phone"
+}

@@ -18,7 +18,7 @@
     { "path": "/lite/v/$id", "title": "Reloop Lite" },
     { "path": "/lite/g/$id", "title": "Reloop Lite" },
     { "path": "/lite/h/$id", "title": "Reloop Lite" },
-    { "path": "/scale", "title": "Contenido a escala" },
+    { "path": "/scale", "title": "Variantes de video" },
     { "path": "/studio", "title": "Estudio" },
     { "path": "/v/$id", "title": "Video" },
     { "path": "/preproduction", "title": "Guiones" },

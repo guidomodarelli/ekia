@@ -72,7 +72,7 @@ export function RequestSteps() {
   const hasRaw = !!(rawVideos.length || request.ruta || request.desde === "carpeta");
   const rawReady = hasRaw && state !== "subiendo";
   const titleOf = (vid: string) =>
-    (videos.isSuccess ? videos.data.find((video) => video.vid === vid)?.title : null) || "Crudo";
+    (videos.isSuccess ? videos.data.find((video) => video.vid === vid)?.title : null) || "Grabación";
   const ready = state === "aclaude";
   const attentive = scale.attentive;
   const progress = attentive.progress;
@@ -84,10 +84,10 @@ export function RequestSteps() {
   const attentiveOn = attentive.on && (attentive.listening || attentive.working);
   const whatItDoes =
     board?.modo === "estilo"
-      ? "corta el crudo en piezas y arma un video por gancho con ese estilo"
+      ? "separa la grabación en piezas y arma un video por gancho con ese estilo"
       : "se queda con la mejor toma de cada parte y las deja en orden";
   const claudeText = (() => {
-    if (!ready) return "Cuando cargues el crudo y elijas cómo, se lo pasás a Claude.";
+    if (!ready) return "Cuando cargues la grabación y elijas cómo, se lo pasás a Claude.";
     if (isThisProject) return `Claude atento lo está haciendo ahora: ${whatItDoes}. Cuando esté, aparece acá solo.`;
     if (attentive.listening) return `Claude atento ya lo tiene: ${whatItDoes}. Cuando esté, aparece acá solo.`;
     if (attentive.working) {
@@ -105,7 +105,7 @@ export function RequestSteps() {
   return (
     <div className="mt-1 grid max-w-[760px] gap-[18px]">
       <ol className="m-0 list-none p-0" aria-label="Qué falta">
-        <Step number={1} state={rawReady ? "ok" : "todo"} title="El crudo">
+        <Step number={1} state={rawReady ? "ok" : "todo"} title="La grabación">
           <p className={TEXT}>
             {state === "subiendo"
               ? "La subida no terminó (se cortó o la pestaña se cerró). Cargalo de nuevo."
@@ -132,7 +132,7 @@ export function RequestSteps() {
                       alt=""
                       loading="lazy"
                       className="size-[34px] flex-none rounded-md bg-muted object-cover"
-                      onError={(event) => (event.currentTarget.style.visibility = "hidden")}
+                      onError={(event) => (event.currentTarget.hidden = true)}
                     />
                     <span className="truncate">{titleOf(vid)}</span>
                   </a>
@@ -142,7 +142,7 @@ export function RequestSteps() {
           ) : null}
           <div className={ACTIONS}>
             <Button variant={hasRaw ? "outline" : "default"} onClick={() => scale.loadRaw()}>
-              {hasRaw ? "Sumar otro crudo" : "Cargar el crudo"}
+              {hasRaw ? "Sumar otra grabación" : "Cargar la grabación"}
             </Button>
           </div>
         </Step>
@@ -155,7 +155,7 @@ export function RequestSteps() {
                 }
               />
             ) : (
-              "Crudo cortado (la mejor toma de cada parte, en orden, sin editar) o los videos ya editados con un estilo."
+              "Podés combinar las mejores tomas o pedir un video editado por cada gancho."
             )}
           </p>
           <div className={ACTIONS}>
@@ -170,7 +170,7 @@ export function RequestSteps() {
         <Step
           number={3}
           state={ready ? "now" : "todo"}
-          title={board?.modo === "estilo" ? "Claude arma la ficha y los videos" : "Claude corta el crudo"}
+          title={board?.modo === "estilo" ? "Claude arma la ficha y los videos" : "Claude separa las piezas"}
         >
           <p className={TEXT}>{claudeText}</p>
           {ready && !attentiveOn ? (

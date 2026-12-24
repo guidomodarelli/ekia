@@ -1,8 +1,9 @@
 /**
- * The rules of Contenido a escala, without the page: which pieces each video has, how a variant of the builder is
- * checked, which render requests are still on their way, which Reloop video is each board video, what «Renderizar
+ * The rules of Variantes de video, without the page: which pieces each video has, how a variant of the builder is
+ * checked, which render requests are still on their way, which Reloop video is each board video, what «Generar
  * todos» would send, and the texts Claude reads. Everything here is pure (the page passes the data in).
  */
+import { CUTS_ONLY, missingPieceReason, pieceLabel } from "../../../comun/scale-labels.ts";
 import type { StatusTone } from "../../../ui/status.tsx";
 import type { Folder, LibraryVideo } from "../../api/queries/library.ts";
 import type {
@@ -64,10 +65,10 @@ export function shortWhen(iso: string | undefined): string {
 
 /** The name of each kind of piece, in the legend's order. */
 export const PIECE_TYPE_NAMES: Record<PieceType, string> = {
-  hook: "Hook",
+  hook: "Gancho",
   cuerpo: "Cuerpo",
   oferta: "Oferta (cuerpo)",
-  cta: "CTA",
+  cta: "Cierre",
   ext: "Cierre extensión",
   rmk: "Cierre: ya lo vieron",
   pausa: "Acción",
@@ -100,7 +101,7 @@ const WINNER_PIECE: Piece = {
   tipo: "hook",
   winner: true,
   t: [0, 4],
-  texto: "El hook que mejor funcione en los videos anteriores (se elige con los datos).",
+  texto: "El gancho que mejor funcione en los videos anteriores (se elige con los datos).",
 };
 
 /** «hacé clic acá abajo» = an ad; «comentá» or «seguime» = a reel. */
@@ -437,7 +438,7 @@ export function stripBlocks(pieces: readonly Piece[]): StripBlock[] {
         pieces: group.pieces,
       };
     if (first.imported) {
-      const label = first.tipo === "cuerpo" ? "Cuerpo" : first.tipo === "oferta" ? "Oferta" : first.id;
+      const label = first.tipo === "cuerpo" ? "Cuerpo" : first.tipo === "oferta" ? "Oferta" : pieceLabel(first.id);
       return {
         kind: "importada",
         type: first.tipo,
@@ -454,11 +455,9 @@ export function stripBlocks(pieces: readonly Piece[]): StripBlock[] {
         ? first.id === "EXT2"
           ? "Ext 2"
           : "Ext"
-        : first.winner
-          ? "Hook ganador"
-          : group.pieces.length > 1
-            ? "CTA"
-            : first.id);
+        : group.pieces.length > 1
+          ? "Cierres"
+          : pieceLabel(first.id));
     const mark = first.winner ? "ganador" : group.pieces.some((piece) => piece.falta) ? "falta" : null;
     const prefix =
       mark === "falta"
@@ -494,10 +493,9 @@ export const draftDuration = (data: ScaleData, source: SheetSource, items: reado
 export function whyNotRenderable(data: ScaleData, source: SheetSource, items: readonly DraftItem[]): string {
   const pieces = items.map((item) => pieceOfItem(data, source, item));
   const missing = pieces.find((piece) => piece && piece.falta && !piece.imported);
-  if (missing)
-    return `${missing.id} ${missing.grabada ? "todavía no está editada" : "todavía no está grabada"}: sacala para poder renderizar`;
+  if (missing) return missingPieceReason(missing);
   const gone = pieces.find((piece) => piece && piece.imported && piece.falta);
-  if (gone) return `${gone.id} ya no está en "${gone.imported?.boardName}": sacala para poder renderizar`;
+  if (gone) return `${pieceLabel(gone.id)} ya no está en "${gone.imported?.boardName}": sacala para generar el video`;
   if (pieces.some((piece) => piece?.loading)) return "Cargando las piezas de otros contenidos…";
   if (items.some((item) => item.nuevo && !String(item.texto ?? "").trim()))
     return "Escribí qué querés en la escena nueva (en la vista previa)";
@@ -603,18 +601,18 @@ export function verify(data: ScaleData, source: SheetSource, items: readonly Dra
   const ownPieces = pieces.filter((piece) => !piece.isNew); // new scenes do not count for hooks and steps
   const warn = (text: string) => out.push({ kind: "ojo", text });
   const info = (text: string) => out.push({ kind: "info", text });
-  const quoted = (piece: Piece) => `${piece.id} ("${shortText(piece.texto, 40)}")`;
-  if (ownPieces.length && ownPieces[0]?.tipo !== "hook") warn("Arranca sin gancho: poné H1, H2 o H3 al principio.");
+  const quoted = (piece: Piece) => `${pieceLabel(piece.id)} ("${shortText(piece.texto, 40)}")`;
+  if (ownPieces.length && ownPieces[0]?.tipo !== "hook") warn("Poné un gancho al principio.");
   let inHooks = true;
   for (const piece of ownPieces) {
     if (piece.tipo !== "hook") inHooks = false;
-    else if (!inHooks) warn(`${piece.id} es un gancho y quedó en el medio: los ganchos van al principio.`);
+    else if (!inHooks) warn(`${pieceLabel(piece.id)} quedó en el medio. Movelo al principio.`);
   }
   const seen = new Set<string>();
   for (const item of items) {
     if (item.nuevo) continue;
     const key = itemKey(item, boardId);
-    if (seen.has(key)) warn(`${item.id} está dos veces.`);
+    if (seen.has(key)) warn(`${pieceLabel(item.id)} está dos veces.`);
     seen.add(key);
   }
   items.forEach((item, index) => {
@@ -626,9 +624,9 @@ export function verify(data: ScaleData, source: SheetSource, items: readonly Dra
       .filter((previous) => isOwn(previous, boardId))
       .map((previous) => previous.id);
     if (piece.junto && !(before && isOwn(before, boardId) && before.id === piece.junto))
-      warn(`${quoted(piece)} va pegada a ${piece.junto}: ponela justo después.`);
+      warn(`${quoted(piece)} va pegada a ${pieceLabel(piece.junto)}: ponela justo después.`);
     else if (piece.req && !piece.req.some((required) => previousIds.includes(required)))
-      warn(`${quoted(piece)} necesita que antes vaya ${piece.req.join(" o ")}.`);
+      warn(`${quoted(piece)} necesita que antes vaya ${piece.req.map(pieceLabel).join(" o ")}.`);
   });
   const steps = ownPieces.filter((piece) => piece.paso && !piece.imported).map((piece) => piece.paso as number);
   if (steps.some((step, index) => step !== index + 1))
@@ -639,12 +637,12 @@ export function verify(data: ScaleData, source: SheetSource, items: readonly Dra
   for (const piece of ownPieces)
     if (piece.promete === "pasos" && steps.length < 2)
       warn(
-        `${piece.id} promete "paso a paso" y esta variante no tiene los pasos: usá otro gancho o sumá Primero, Segundo…`,
+        `${pieceLabel(piece.id)} promete "paso a paso" y esta variante no tiene los pasos: usá otro gancho o sumá Primero, Segundo…`,
       );
   const last = pieces[pieces.length - 1] as Piece;
   const saysClosing = (piece: Piece) =>
     CLICK_PATTERN.test(piece.texto || "") || ORGANIC_PATTERN.test(piece.texto || "");
-  if (!(last.tipo === "cta" || (last.isNew && saysClosing(last)))) warn("Termina sin cierre: sumá un CTA al final.");
+  if (!(last.tipo === "cta" || (last.isNew && saysClosing(last)))) warn("Agregá un cierre al final.");
   const newScenes = pieces.filter((piece) => piece.isNew);
   const organic =
     ownPieces.some((piece) => piece.organico) || newScenes.some((piece) => ORGANIC_PATTERN.test(piece.texto || ""));
@@ -654,19 +652,19 @@ export function verify(data: ScaleData, source: SheetSource, items: readonly Dra
     warn('Mezcla "comentá" con "hacé clic": elegí uno. Comentá es para orgánico; clic, para anuncios.');
   const boardsNamed = new Set<string>();
   for (const piece of ownPieces) {
-    if (piece.aviso) info(`${piece.id} ${piece.aviso}`);
+    if (piece.aviso) info(`${pieceLabel(piece.id)} ${piece.aviso}`);
     if (piece.falta && !piece.imported)
       info(
-        `${piece.id} ${piece.grabada ? "ya está grabada pero todavía no está editada" : "todavía no está grabada"}: ` +
+        `${pieceLabel(piece.id)} ${piece.grabada ? "ya está grabada pero todavía no está editada" : "todavía no está grabada"}: ` +
           "en la vista previa aparece como un cartel.",
       );
     if (piece.imported && !piece.loading && !boardsNamed.has(piece.imported.boardId)) {
       boardsNamed.add(piece.imported.boardId);
       info(
-        `${piece.id} viene de "${piece.imported.boardName}" (otra grabación: quizás otra ropa o otra luz). Fijate cómo ` +
+        `${pieceLabel(piece.id)} viene de "${piece.imported.boardName}" (otra grabación: quizás otra ropa o otra luz). Fijate cómo ` +
           "queda la unión." +
           (piece.imported.source && !piece.imported.source.versiones
-            ? " No tiene versión editada: en la vista previa es un cartel y Claude la corta del crudo."
+            ? " No tiene versión editada: en la vista previa es un cartel y Claude la corta de la grabación."
             : ""),
       );
     }
@@ -696,7 +694,7 @@ export function verify(data: ScaleData, source: SheetSource, items: readonly Dra
     ].filter(Boolean);
     out.push({
       kind: "claude",
-      text: `Tiene ${listInWords(what)}: esta variante la arma Claude, no el render automático.`,
+      text: `Tiene ${listInWords(what)}: esta variante la arma Claude, no el armado automático.`,
     });
   }
   // what was already made with this same combination, at the very top (variants with notes or new scenes are unique)
@@ -737,7 +735,7 @@ export function recipeText(data: ScaleData, source: SheetSource, items: readonly
   const pieces = items.map((item) => pieceOfItem(data, source, item));
   const label = CLOSE_LABELS[closeLabelOf(pieces)].name;
   const head =
-    `Variante armada en Contenido a escala (${data.board.nombre} · ${source.perfume ?? source.nombre ?? source.id}): ` +
+    `Variante armada en Variantes de video (${data.board.nombre} · ${source.perfume ?? source.nombre ?? source.id}): ` +
     `${items.map((item) => itemKey(item, boardId)).join(" + ")} (≈ ${Math.round(draftDuration(data, source, items))} s). ` +
     `Etiqueta: ${label}.\n` +
     (needsManualWork(items, boardId) ? "Hacela a mano: tiene notas, escenas nuevas o partes de otro contenido.\n" : "");
@@ -802,7 +800,7 @@ export function kitJob(job: RenderJob, helperAlive: boolean, nowMs: number): Kit
 /** A request still on its way: not in Reloop and not failed. */
 export const jobActive = (job: RenderJob | null | undefined): boolean => !!job && !job.vid && job.estado !== "error";
 
-/** The newest request of a board video («Renderizar todos»). */
+/** The newest request of a board video («Generar todos»). */
 export function jobOfVideo(jobs: readonly RenderJob[], code: string): RenderJob | null {
   return (
     sortedCopy(
@@ -857,16 +855,9 @@ export function listedJobs(data: ScaleData): ListedVideo[] {
 export const videoByCode = (data: ScaleData, code: string): ListedVideo | undefined =>
   data.board.videos.find((video) => video.code === code) ?? listedJobs(data).find((video) => video.code === code);
 
-/** How many requests are on their way (the «Renderizando» tab). */
+/** How many requests are on their way (the «En proceso» tab). */
 export const renderingCount = (data: ScaleData): number =>
   data.board.armador ? data.jobs.filter((job) => jobActive(job) && sourceById(data.board, job.fuente)).length : 0;
-
-/** Whether the queue should be asked again: something waits, or a finished video is not matched yet. */
-export const queueStillMoving = (
-  board: Board | undefined,
-  jobs: readonly RenderJob[],
-  reloop: Record<string, ReloopVideo>,
-) => jobs.some((job) => jobActive(job) || (!!job.vid && board && !reloop[jobKey(board, job)]));
 
 // ---------------------------------------------------------------- matching Reloop's videos
 
@@ -932,10 +923,10 @@ export function matchReloopVideos(
   return out;
 }
 
-/** A row of `GET /api/videos` with the fields Contenido a escala reads. */
+/** A row of `GET /api/videos` with the fields Variantes de video reads. */
 export type ReloopVideoRow = LibraryVideo & { code?: string | null; iter?: number | null; skill?: string | null };
 
-// ---------------------------------------------------------------- the list, the tabs and «Renderizar todos»
+// ---------------------------------------------------------------- the list, the tabs and «Generar todos»
 
 /** The tab filter: everything, a group, or what is rendering. */
 export type BoardFilter = string;
@@ -943,8 +934,7 @@ export type BoardFilter = string;
 /** The board videos of a sheet the filter shows. */
 export function visibleVideos(data: ScaleData, source: SheetSource, filter: BoardFilter): BoardVideo[] {
   const ofSource = data.board.videos.filter((video) => video.fuente === source.id);
-  if (filter === "renderizando")
-    return ofSource.filter((video) => jobActive(jobOfVideo(data.jobs, video.code)) && !video.vid);
+  if (filter === "renderizando") return ofSource.filter((video) => jobActive(jobOfVideo(data.jobs, video.code)));
   return ofSource.filter((video) => filter === "todo" || video.grupo === filter);
 }
 
@@ -957,13 +947,13 @@ export function visibleJobs(data: ScaleData, source: SheetSource, filter: BoardF
   );
 }
 
-/** What «Renderizar todos / los completos» would send, and what stays out and why. */
+/** What «Generar todos / los completos» would send, and what stays out and why. */
 export interface RenderAllPlan {
   ready: BoardVideo[];
   done: BoardVideo[];
   incomplete: { video: BoardVideo; reason: string }[];
   repeated: { video: BoardVideo; match: DoneMatch }[];
-  label: "Renderizar todos" | "Renderizar los completos";
+  label: "Generar todos" | "Generar los completos";
 }
 
 /**
@@ -972,10 +962,11 @@ export interface RenderAllPlan {
  * @returns the plan.
  */
 export function renderAllPlan(data: ScaleData, source: SheetSource, filter: BoardFilter): RenderAllPlan {
-  const plan: RenderAllPlan = { ready: [], done: [], incomplete: [], repeated: [], label: "Renderizar todos" };
+  const plan: RenderAllPlan = { ready: [], done: [], incomplete: [], repeated: [], label: "Generar todos" };
   for (const video of visibleVideos(data, source, filter)) {
     const job = jobOfVideo(data.jobs, video.code);
-    if (data.reloop[video.code] || video.vid || (job && job.estado !== "error")) {
+    // The board and old jobs retain the id after deletion. Only a library match or an active job counts.
+    if (data.reloop[video.code] || jobActive(job)) {
       plan.done.push(video);
       continue;
     }
@@ -984,7 +975,10 @@ export function renderAllPlan(data: ScaleData, source: SheetSource, filter: Boar
     if (!pieces.length || missing.length) {
       const reason = missing.length
         ? missing
-            .map((piece) => `${piece.id} ${piece.winner ? "sin definir" : piece.grabada ? "sin editar" : "sin grabar"}`)
+            .map(
+              (piece) =>
+                `${pieceLabel(piece.id)} ${piece.winner ? "sin definir" : piece.grabada ? "sin editar" : "sin grabar"}`,
+            )
             .join(", ")
         : "sin piezas";
       plan.incomplete.push({ video, reason });
@@ -1001,7 +995,7 @@ export function renderAllPlan(data: ScaleData, source: SheetSource, filter: Boar
     }
     plan.ready.push(video);
   }
-  if (plan.done.length || plan.incomplete.length || plan.repeated.length) plan.label = "Renderizar los completos";
+  if (plan.done.length || plan.incomplete.length || plan.repeated.length) plan.label = "Generar los completos";
   return plan;
 }
 
@@ -1026,7 +1020,7 @@ export function subgroupOf(board: Board, video: BoardVideo): string {
 
 // ---------------------------------------------------------------- how each video was made
 
-/** «Crudo cortado» or «Editado · <style>». */
+/** «Solo cortes» or «Editado · <style>». */
 export type Editing = { modo: "cortes" } | { modo: "estilo"; estilo: string | null };
 
 /**
@@ -1053,7 +1047,7 @@ export const styleName = (id: string | null | undefined, styles: readonly VideoS
 export function editingLabel(editing: Editing, styles: readonly VideoStyle[]): { text: string; title: string } {
   if (editing.modo === "cortes")
     return {
-      text: "Crudo cortado",
+      text: CUTS_ONLY,
       title: "Solo cortes: cada pieza tal cual se grabó, sin zoom, sin subtítulos ni retoques",
     };
   if (!editing.estilo) return { text: "Editado", title: "Editado por Claude" };
@@ -1150,35 +1144,35 @@ export interface AttentiveNow {
 /** What a request waiting for Claude needs, when nobody is taking it on the computer. */
 export function textWithoutAttentive(job: KitJob): string {
   const why = job.withoutHelper
-    ? "El render automático que hace los videos solo está apagado: este lo arma Claude."
+    ? "El armado automático está apagado. Este video lo arma Claude."
     : `Esta la arma Claude${job.aMano?.length ? ` (tiene ${job.aMano.join(", ")})` : ""}.`;
-  return `${why} Empieza cuando Claude atento esté prendido. Cuando esté, esta tarjeta dice "Revisar".`;
+  return `${why} Empieza cuando Claude atento esté prendido. Cuando esté, acá vas a ver "Revisar".`;
 }
 
 /** What a request waiting for Claude says, with Claude atento listening or not. */
 export function textForClaude(job: KitJob, attentive: AttentiveNow): string {
   const progress = attentive.progress;
   if (attentive.working && progress && !progress.finishedAt && progress.task && progress.task === job.nombre)
-    return `Claude lo está armando en tu compu: ${(progress.steps ?? []).slice(-1)[0] || "arrancando"}. Cuando esté, esta tarjeta dice "Revisar".`;
+    return `Claude lo está armando en tu compu: ${(progress.steps ?? []).slice(-1)[0] || "arrancando"}. Cuando esté, acá vas a ver "Revisar".`;
   if (attentive.on && (attentive.listening || attentive.working))
-    return 'Claude atento lo toma solo y lo arma en tu compu. Cuando esté, esta tarjeta dice "Revisar".';
+    return 'Claude atento lo toma solo y lo arma en tu compu. Cuando esté, acá vas a ver "Revisar".';
   return textWithoutAttentive(job);
 }
 
 /** «Copiar para Claude» of a queued request. */
 export const copyTextForJob = (boardId: string, job: KitJob): string =>
-  `Hacé este pedido de Contenido a escala (tablero "${boardId}", pedido ${job.id})` +
-  `${job.withoutHelper ? ". El render automático que lo hace solo está apagado" : ""}.\n` +
+  `Hacé este pedido de Variantes de video (tablero "${boardId}", pedido ${job.id})` +
+  `${job.withoutHelper ? ". El armado automático está apagado" : ""}.\n` +
   (job.texto || job.piezas.join(" + "));
 
 /** What a request's detail says about how it is going. */
 export function jobMessage(job: KitJob, attentive: AttentiveNow): string {
-  if (job.estado === "error") return `No salió: ${job.error || "no se pudo renderizar"}.`;
+  if (job.estado === "error") return `No salió: ${job.error || "no se pudo generar el video"}.`;
   if (job.estado === "aclaude") return textForClaude(job, attentive);
   if (!job.vid)
     return job.estado === "pendiente"
-      ? "En cola. Claude lo arma en cuanto pueda y lo deja en Reloop: cuando esté, esta tarjeta dice «Revisar»."
-      : "Claude lo está renderizando. Cuando termine, esta tarjeta dice «Revisar».";
+      ? "En cola. Claude lo arma en cuanto pueda y lo deja en Reloop: cuando esté, acá vas a ver «Revisar»."
+      : "Claude lo está armando. Cuando termine, acá vas a ver «Revisar».";
   return "";
 }
 
@@ -1200,7 +1194,7 @@ export function projectRequestText(
   const request = board.pedido ?? {};
   const script = request.guion;
   return [
-    `Armá el proyecto de Contenido a escala "${board.nombre}" (tablero ${board.id}).`,
+    `Armá el proyecto de Variantes de video "${board.nombre}" (tablero ${board.id}).`,
     request.crudos?.length ? `Crudos en Reloop: ${request.crudos.map((vid) => `${origin}/v/${vid}`).join(" · ")}` : "",
     request.ruta ? `Crudos en la compu: ${request.ruta}` : "",
     request.desde === "carpeta" ? `Los crudos son los videos de la carpeta "${folderName}" de la biblioteca.` : "",
@@ -1213,8 +1207,8 @@ export function projectRequestText(
       ? `Guion "${script.titulo ?? ""}":\n${(script.lineas ?? []).join("\n")}${script.ganchos?.length ? `\nGanchos extra:\n${script.ganchos.join("\n")}` : ""}`
       : "",
     board.modo === "cortes"
-      ? 'Armá la ficha con esas piezas (H1, H2…, C1…, CTA1…), subí a Reloop un solo video con todos los cortes en orden (va en la ficha como "cortado") y subí el tablero. Aparece solo en Contenido a escala.'
-      : "Separá cada crudo en piezas (ganchos, cuerpo y cierre), subí la ficha al tablero y hacé un video por gancho con ese estilo. Los videos aparecen solos en Contenido a escala.",
+      ? 'Armá la ficha con esas piezas (H1, H2…, C1…, CTA1…), subí a Reloop un solo video con todos los cortes en orden (va en la ficha como "cortado") y subí el tablero. Aparece solo en Variantes de video.'
+      : "Separá cada crudo en piezas (ganchos, cuerpo y cierre), subí la ficha al tablero y hacé un video por gancho con ese estilo. Los videos aparecen solos en Variantes de video.",
   ]
     .filter(Boolean)
     .join("\n");

@@ -1369,36 +1369,36 @@ describe("Guiones", () => {
     expect(router.state.location.hash).toBe(`/g/${OPEN_ID}`);
   }, 15_000);
 
-  it("offers to open the script's project in Contenido a escala when it has one", async () => {
+  it("offers to open the script's project in Variantes de video when it has one", async () => {
     routes["GET /api/scale"] = { status: 200, body: [{ id: "proyecto1", nombre: "X", guion: OPEN_ID }] };
     mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
 
-    expect(await screen.findByRole("button", { name: /Abrir en Contenido a escala/ })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /Abrir variantes/ })).toBeTruthy();
   });
 
-  it("«Abrir en Contenido a escala» goes to the script's project", async () => {
+  it("«Abrir variantes» goes to the script's project", async () => {
     routes["GET /api/scale"] = { status: 200, body: [{ id: "proyecto1", nombre: "X", guion: OPEN_ID }] };
     const router = mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
 
-    fireEvent.click(await screen.findByRole("button", { name: /Abrir en Contenido a escala/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Abrir variantes/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/scale"));
     expect(router.state.location.search).toEqual({ p: "proyecto1" });
   });
 
-  it("«Editar a escala» creates the project with the script and goes to it", async () => {
+  it("«Crear variantes» creates the project with the script and goes to it", async () => {
     routes["POST /api/scale"] = {
       status: 200,
       body: { id: "como-edito-ab12", carpeta: "f0000001", crudosCarpeta: "c1" },
     };
     const router = mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
 
-    await pickAction("Editar a escala");
-    const dialog = await screen.findByRole("dialog", { name: "Llevá tu guion a Contenido a escala" });
+    await pickAction("Crear variantes");
+    const dialog = await screen.findByRole("dialog", { name: "Creá variantes de este guion" });
     expect(within(dialog).getByText("Primera línea del guion.", { exact: false })).toBeTruthy();
     expect((within(dialog).getByRole("textbox", { name: "Nombre del proyecto" }) as HTMLInputElement).value).toBe(
       "Cómo edito un reel en 10 minutos",
     );
-    fireEvent.click(within(dialog).getByRole("button", { name: "Crear sin crudo por ahora" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cargar la grabación después" }));
 
     await waitFor(() => expect(router.state.location.search).toEqual({ p: "como-edito-ab12", elegir: true }));
     expect(bodiesOf(reloop, "POST", "/api/scale")).toEqual([

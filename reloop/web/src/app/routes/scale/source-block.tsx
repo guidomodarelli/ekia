@@ -1,9 +1,10 @@
 /**
  * One raw video of the board: its sheet of pieces on the left (with how its videos are made and «Otro estilo»), the
- * arrows to the videos that come out of it, the variant builder and the list of videos on the right, and «Renderizar
+ * arrows to the videos that come out of it, the variant builder and the list of videos on the right, and «Generar
  * todos / los completos» at the bottom. The sheet and the builder can stay pinned while the list scrolls. Narrow (the
  * block under 560 px) it is one column, without arrows.
  */
+import { pieceLabel } from "../../../comun/scale-labels.ts";
 import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
 import { cn } from "cn";
 import { Button } from "../../../ui/button.tsx";
@@ -98,7 +99,7 @@ export function SourceBlock({ source }: { source: SheetSource }) {
   const blockRef = useRef<HTMLElement | null>(null);
   const flowRef = useRef<HTMLDivElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
-  const thumbRef = useRef<HTMLImageElement | null>(null);
+  const sourceHeaderRef = useRef<HTMLDivElement | null>(null);
   const laneRef = useRef<HTMLUListElement | null>(null);
   const frameRef = useRef(0);
   const hasBuilder = !!source.versiones;
@@ -129,21 +130,21 @@ export function SourceBlock({ source }: { source: SheetSource }) {
       ].filter(Boolean)
     : [];
 
-  /** The arrows from the raw video's thumbnail to each row. */
+  /** The arrows from the recording's header to each row. */
   const drawWires = useEffectEvent(() => {
     const block = blockRef.current;
     const flow = flowRef.current;
     const sheet = sheetRef.current;
-    const thumb = thumbRef.current;
-    if (!block || !flow || !sheet || !thumb || !data || block.clientWidth <= ONE_COLUMN_MAX_PX) {
+    const sourceHeader = sourceHeaderRef.current;
+    if (!block || !flow || !sheet || !sourceHeader || !data || block.clientWidth <= ONE_COLUMN_MAX_PX) {
       setWires((current) => (current.length ? [] : current));
       return;
     }
     const box = flow.getBoundingClientRect();
-    const thumbBox = thumb.getBoundingClientRect();
+    const headerBox = sourceHeader.getBoundingClientRect();
     const sheetBox = sheet.getBoundingClientRect();
     const startX = sheetBox.right - box.left;
-    const startY = thumbBox.top + thumbBox.height / 2 - box.top;
+    const startY = headerBox.top + headerBox.height / 2 - box.top;
     setWires(
       [...flow.querySelectorAll<HTMLElement>("[data-code]")].map((row) => {
         const rect = row.getBoundingClientRect();
@@ -168,6 +169,7 @@ export function SourceBlock({ source }: { source: SheetSource }) {
   };
   const listKey = list.map((entry) => ("heading" in entry ? `h:${entry.heading}` : entry.video.code)).join("|");
   const draftLength = scale.draftOf(source.id).length;
+  const focusOnOne = draftLength > 0 || list.some((entry) => "video" in entry && entry.video.code === scale.expanded);
   useEffect(() => {
     redraw();
   }, [listKey, scale.expanded, scale.pinned, dropIndex, draftLength]);
@@ -228,10 +230,13 @@ export function SourceBlock({ source }: { source: SheetSource }) {
   const anyStyled = editing.some((entry) => entry.count);
 
   return (
-    <section ref={blockRef} className="@container mt-[30px]" aria-labelledby={`fuente-${source.id}`}>
+    <section ref={blockRef} className="@container mt-4 md:mt-[30px]" aria-labelledby={`fuente-${source.id}`}>
       <h2
         id={`fuente-${source.id}`}
-        className="m-0 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 display-title text-[32px] leading-[1.1] [overflow-wrap:anywhere]"
+        className={cn(
+          "m-0 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 display-title text-[32px] leading-[1.1] [overflow-wrap:anywhere]",
+          repeatsTitle && "@max-[560px]:sr-only",
+        )}
       >
         <span className={cn(repeatsTitle && "sr-only")}>{name}</span>{" "}
         <small className="font-sans text-[11px] font-medium text-muted-foreground">
@@ -281,7 +286,7 @@ export function SourceBlock({ source }: { source: SheetSource }) {
           <PinSwitch
             which="sheet"
             text="Fijar ficha"
-            title="Prendido: la ficha del crudo te sigue mientras bajás y podés tocar sus líneas desde cualquier video"
+            title="Prendido: la ficha de la grabación te sigue mientras bajás y podés tocar sus líneas desde cualquier video"
           />
           <div
             ref={sheetRef}
@@ -290,19 +295,24 @@ export function SourceBlock({ source }: { source: SheetSource }) {
               pinnedSheet && "min-h-0 overflow-y-auto overscroll-contain",
             )}
           >
-            <div className="flex items-start gap-2.5">
-              <img
-                ref={thumbRef}
-                src={source.mini}
-                alt=""
-                className="h-[103px] w-[58px] flex-none rounded-lg bg-muted object-cover"
-                onLoad={redraw}
-                onError={(event) => event.currentTarget.removeAttribute("src")}
-              />
+            <div ref={sourceHeaderRef} className="flex items-start gap-2.5">
+              {source.mini ? (
+                <img
+                  key={source.mini}
+                  src={source.mini}
+                  alt=""
+                  className="aspect-9/16 w-[58px] flex-none rounded-lg bg-muted object-cover @max-[560px]:w-8"
+                  onLoad={redraw}
+                  onError={(event) => {
+                    event.currentTarget.hidden = true;
+                    redraw();
+                  }}
+                />
+              ) : null}
               <div>
                 <div className="text-xs leading-[1.35] font-medium [overflow-wrap:anywhere]">{source.archivo}</div>
                 <div className="mt-1 text-xs leading-[1.4] text-muted-foreground">
-                  {source.que || "Crudo"}
+                  {source.que || "Grabación"}
                   {creator ? ` de ${creator}` : ""} · {mmss(source.dur)}
                   <br />
                   {source.partes.filter((part) => !part.falta).length} piezas
@@ -313,7 +323,7 @@ export function SourceBlock({ source }: { source: SheetSource }) {
               {source.partes.map((part) => {
                 const content: ReactNode = (
                   <>
-                    <b className="min-w-[30px] flex-none text-[11px] font-medium">{part.id}</b>{" "}
+                    <b className="min-w-[30px] flex-none text-[11px] font-medium">{pieceLabel(part.id)}</b>{" "}
                     <span className="min-w-0 truncate">
                       {part.falta ? (part.grabada ? "Sin editar · " : "Falta · ") : ""}
                       {part.texto}
@@ -363,18 +373,18 @@ export function SourceBlock({ source }: { source: SheetSource }) {
                 />
               ))}
               {source.cortado ? (
-                <Tooltip label="El crudo con todos los cortes, en el orden del guion">
+                <Tooltip label="La mejor toma de cada parte, en el orden del guion">
                   <Button variant="link" size="sm" asChild>
                     <a href={`/v/${source.cortado}`} target="_blank" rel="noreferrer">
-                      Ver el crudo cortado →
+                      Ver cortes →
                     </a>
                   </Button>
                 </Tooltip>
               ) : null}
               {hasBuilder ? (
-                <Tooltip label="Claude hace los videos de este crudo con un estilo: salen como videos nuevos y los que ya están no se tocan">
+                <Tooltip label="Claude genera nuevos videos con el estilo que elijas y conserva los anteriores">
                   <Button variant="outline" size="xs" onClick={() => void scale.otherStyleForSource(source.id)}>
-                    {anyStyled ? "Otro estilo" : "Editar con un estilo"}
+                    {anyStyled ? "Otro estilo" : "Elegir estilo"}
                   </Button>
                 </Tooltip>
               ) : null}
@@ -383,14 +393,14 @@ export function SourceBlock({ source }: { source: SheetSource }) {
         </div>
         <div
           className={cn(
-            "col-start-3 flex min-w-0 flex-col @max-[560px]:col-start-1 @max-[560px]:mt-3.5",
+            "col-start-3 flex min-w-0 flex-col @max-[560px]:col-start-1 @max-[560px]:mt-3",
             !hasBuilder && "pt-8 @max-[560px]:pt-0",
           )}
         >
           {hasBuilder ? (
             <div
               className={cn(
-                "min-w-0 border-b border-border pb-5",
+                "min-w-0 border-b border-border pb-5 @max-[560px]:pb-3",
                 scale.pinned.builder &&
                   cn(PINNED, "overflow-y-auto overscroll-contain shadow-[0_-8px_0_var(--background)]"),
               )}
@@ -403,37 +413,45 @@ export function SourceBlock({ source }: { source: SheetSource }) {
               <Builder source={source} dropIndex={dropIndex} laneRef={laneRef} />
             </div>
           ) : null}
-          <ul className="m-0 list-none p-0" aria-label={`Videos de ${source.nombre || source.archivo}`}>
-            {list.map((entry) =>
-              "video" in entry ? (
-                <VideoRow key={entry.video.code} video={entry.video} />
-              ) : (
-                <li
-                  key={`heading:${entry.heading}`}
-                  role="none"
-                  className="mt-5 mb-1 ml-0.5 text-[11px] font-medium text-muted-foreground"
-                >
-                  {entry.heading}
-                </li>
-              ),
-            )}
-          </ul>
+          {/* The batch action sticks to its list only, never over the builder's own submit button. */}
+          <div>
+            <ul className="m-0 list-none p-0" aria-label={`Videos de ${source.nombre || source.archivo}`}>
+              {list.map((entry) =>
+                "video" in entry ? (
+                  <VideoRow key={entry.video.code} video={entry.video} />
+                ) : (
+                  <li
+                    key={`heading:${entry.heading}`}
+                    role="none"
+                    className="mt-5 mb-1 ml-0.5 @max-[560px]:mt-3 text-[11px] font-medium text-muted-foreground"
+                  >
+                    {entry.heading}
+                  </li>
+                ),
+              )}
+            </ul>
+            {plan?.ready.length ? (
+              <div className="pointer-events-none sticky bottom-0 z-(--layer-page-raised) mt-1.5 flex flex-col items-center gap-[5px] bg-linear-to-b from-background/0 to-background to-62% px-3 pt-[30px] pb-3.5 [&>*]:pointer-events-auto">
+                <Tooltip label="Claude hace de a uno los videos de esta lista que están completos y todavía no se hicieron">
+                  <Button
+                    variant={focusOnOne ? "outline" : "default"}
+                    size="lg"
+                    onClick={() => void scale.renderVideos(source.id)}
+                  >
+                    <SparkIcon size={15} />
+                    {plan.label} <span className="text-xs font-semibold opacity-75">{plan.ready.length}</span>
+                  </Button>
+                </Tooltip>
+                {leftOut.length ? (
+                  <p className="m-0 max-w-[620px] bg-background/85 px-2 text-center text-[12.5px] leading-[1.4] text-muted-foreground">
+                    Quedan afuera: {leftOut.join(" · ")}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
         </div>
       </div>
-      {plan?.ready.length ? (
-        <div className="pointer-events-none sticky bottom-0 z-(--layer-page-raised) mt-1.5 flex flex-col items-center gap-[5px] bg-linear-to-b from-background/0 to-background to-62% px-3 pt-[30px] pb-3.5 [&>*]:pointer-events-auto">
-          <Tooltip label="Claude hace de a uno los videos de esta lista que están completos y todavía no se hicieron">
-            <Button variant="default" size="lg" onClick={() => void scale.renderVideos(source.id)}>
-              <SparkIcon size={15} />
-              {plan.label} <span className="text-xs font-semibold opacity-75">{plan.ready.length}</span>
-            </Button>
-          </Tooltip>
-          <p className="m-0 max-w-[620px] bg-background/85 px-2 text-center text-[12.5px] leading-[1.4] text-muted-foreground">
-            {plan.ready.length} video{plan.ready.length > 1 ? "s" : ""} para renderizar
-            {leftOut.length ? ` · no entran: ${leftOut.join(" · ")}` : ""}
-          </p>
-        </div>
-      ) : null}
     </section>
   );
 }

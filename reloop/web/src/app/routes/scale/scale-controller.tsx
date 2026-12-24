@@ -1,9 +1,10 @@
 /**
- * The state and actions of Contenido a escala, shared by the page's pieces through {@link ScaleContext}: which project
+ * The state and actions of Variantes de video, shared by the page's pieces through {@link ScaleContext}: which project
  * is open, its board with the Reloop videos matched and the render queue as the kit sees it, the drafts of each
- * builder, the tab, the pins, and everything that changes Reloop (projects, «Renderizar con Claude», the queue). The
+ * builder, the tab, the pins, and everything that changes Reloop (projects, «Generar con Claude», the queue). The
  * rules live in `scale-model.ts`; this file only reads the queries and writes through the API.
  */
+import { CUTS_ONLY, JOB_NAME_LENGTH, SCALE_TITLE } from "../../../comun/scale-labels.ts";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ProjectChangeSent } from "../../../server/routes/scale.ts";
@@ -25,6 +26,7 @@ import {
   type ProjectUpdateAnswer,
   type RenderBatchAnswer,
   type RenderJob,
+  type RenderQueue,
   type VideoStyle,
 } from "../../api/queries/scale.ts";
 import { messageForPerson, reasonForPerson } from "../../components/api-error-notice.tsx";
@@ -43,7 +45,7 @@ import {
   itemKey,
   itemsOfVideo,
   jobGroupOf,
-  jobKey,
+  jobActive,
   kitJob,
   matchReloopVideos,
   needsManualWork,
@@ -83,8 +85,6 @@ const MIN_SENDING_MS = 750;
 const MIN_BATCH_SENDING_MS = 950;
 /** How long «Mandado a Claude» stays under the builder. */
 const NOTICE_MS = 60e3;
-/** The name a request takes from its video is cut to what the queue admits: the whole one stays on the board. */
-const JOB_NAME_LENGTH = 120;
 /** A board id as the address and the API accept it. */
 const BOARD_ID_PATTERN = /^[a-z0-9-]{2,40}$/;
 
@@ -139,22 +139,35 @@ export function useScaleController(deps: ScaleControllerDeps) {
   const videos = useQuery({ ...videosQuery(api), refetchInterval: VIDEOS_POLL_MS });
   const folders = useQuery(foldersQuery(api));
   const styles = useQuery(stylesQuery(api));
-  const helper = useQuery({ ...helperQuery(api), enabled: hasBuilder });
-  const helperAlive = helper.isSuccess ? helper.data : !helper.isError;
-  const videoList: ReloopVideoRow[] = videos.isSuccess ? videos.data : [];
-  const folderList: Folder[] = folders.isSuccess ? folders.data : [];
+  const videoList: ReloopVideoRow[] = videos.data ?? [];
+  const folderList: Folder[] = folders.data ?? [];
   const styleList: VideoStyle[] = styles.isSuccess ? styles.data : [];
   const jobs = useQuery({
-    ...jobsQuery(api, projectId ?? "", (list) => {
-      if (!boardData) return list.some((job) => !job.vid && job.estado !== "error");
-      const matched = matchReloopVideos(boardData, videoList, folderList, list);
-      return list.some(
-        (job) => (!job.vid && job.estado !== "error") || (!!job.vid && !matched[jobKey(boardData, job)]),
-      );
-    }),
+    ...jobsQuery(api, projectId ?? "", (list) => list.some(jobActive)),
     enabled: !!projectId && hasBuilder,
   });
-  const rawJobs: RenderJob[] = jobs.isSuccess ? jobs.data : [];
+  const rawJobs = jobs.data?.trabajos ?? [];
+  const libraryIds = new Set(videoList.map((video) => video.vid));
+  const finishedNotListed = videos.data
+    ? rawJobs.flatMap((job) => (job.vid && !libraryIds.has(job.vid) ? [job.vid] : [])).join(",")
+    : "";
+  const hasActiveJobs = rawJobs.some(jobActive);
+  const watchBoard = hasBuilder && finishedNotListed && !hasActiveJobs ? projectId : null;
+  const helper = useQuery({
+    ...helperQuery(api, watchBoard),
+    enabled: hasBuilder && !!videos.data && !!jobs.data,
+    // The worker's status is shared, the queue version belongs only to the requested board.
+    placeholderData: (previous) => previous && { alive: previous.alive },
+  });
+  const helperAlive = helper.isSuccess && helper.data.alive;
+  const queueVersion = jobs.data?.queueVersion;
+  // Ignore the cached heartbeat from before the most recent queue read.
+  const observedVersion = helper.dataUpdatedAt > jobs.dataUpdatedAt ? helper.data?.queueVersion : undefined;
+  // A missing query is not an empty library. Keep the last good result if a refresh fails.
+  const ready = videos.data && folders.data && (!hasBuilder || (jobs.data && (!hasActiveJobs || !helper.isPending)));
+  const syncError = [videos, folders, ...(hasBuilder ? [jobs] : []), ...(watchBoard ? [helper] : [])].find(
+    (query) => query.isError,
+  );
 
   // ---- other boards: the pieces imported into a draft and the importer's list
   const [wantedBoards, setWantedBoards] = useState<string[]>([]);
@@ -178,22 +191,28 @@ export function useScaleController(deps: ScaleControllerDeps) {
   const reloop = boardData ? matchReloopVideos(boardData, videoList, folderList, rawJobs) : {};
   /** «Now» for the queue: when it (or the helper's state) was read last, so a render stays pure. */
   const queueReadAt = Math.max(jobs.dataUpdatedAt, helper.dataUpdatedAt);
-  const data: ScaleData | null = boardData
-    ? {
-        board: boardData,
-        otherBoards,
-        reloop,
-        jobs: rawJobs.map((job) => kitJob(job, helperAlive, queueReadAt)),
-      }
-    : null;
+  const data: ScaleData | null =
+    boardData && ready
+      ? {
+          board: boardData,
+          otherBoards,
+          reloop,
+          jobs: rawJobs.map((job) => kitJob(job, helperAlive, queueReadAt)),
+        }
+      : null;
   const folderName = folderList.find((folder) => folder.id === boardData?.carpeta)?.name ?? "tu carpeta";
   const updatedAt = videos.isSuccess && videos.dataUpdatedAt ? videos.dataUpdatedAt : null;
 
-  // a finished variant not in Reloop's list yet: read the list again (it shows as «Revisar»)
-  const finishedNotListed = boardData ? rawJobs.some((job) => job.vid && !reloop[jobKey(boardData, job)]) : false;
+  // The library may not have listed a fresh delivery yet.
   useEffect(() => {
     if (finishedNotListed) void queryClient.invalidateQueries({ queryKey: LIBRARY_KEYS.videos });
   }, [finishedNotListed, queryClient]);
+
+  // A trashed delivery stops polling, but another device can request a replacement at any time.
+  useEffect(() => {
+    if (watchBoard && observedVersion !== undefined && observedVersion !== queueVersion)
+      void queryClient.invalidateQueries({ queryKey: SCALE_KEYS.jobs(watchBoard) });
+  }, [watchBoard, observedVersion, queueVersion, queryClient]);
 
   // ---- «Claude atento»: the same state as the floating button
   const attentive: AttentiveNow = {
@@ -285,14 +304,14 @@ export function useScaleController(deps: ScaleControllerDeps) {
   // ---- the queue in the cache
   const putJobs = (changed: readonly RenderJob[], removed: readonly string[] = []) => {
     if (!projectId) return;
-    queryClient.setQueryData<RenderJob[]>(SCALE_KEYS.jobs(projectId), (list) => {
-      const next = (list ?? []).filter((job) => !removed.includes(job.id));
+    queryClient.setQueryData<RenderQueue>(SCALE_KEYS.jobs(projectId), (queue) => {
+      const next = (queue?.trabajos ?? []).filter((job) => !removed.includes(job.id));
       for (const job of changed) {
         const index = next.findIndex((existing) => existing.id === job.id);
         if (index >= 0) next[index] = job;
         else next.push(job);
       }
-      return next;
+      return { trabajos: next, queueVersion: queue?.queueVersion ?? null };
     });
   };
 
@@ -382,7 +401,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
   async function deleteProject(project: ProjectSummary) {
     const yes = await askToConfirm({
       title: `¿Eliminar "${project.nombre}"?`,
-      description: "Los videos (el crudo y los que salieron) quedan en la Biblioteca.",
+      description: "La grabación y sus variantes quedan en la Biblioteca.",
       confirmLabel: "Eliminar",
     });
     if (!yes) return;
@@ -434,7 +453,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
       title: "¿Cómo lo trabaja Claude?",
       current: { mode: current.modo ?? null, style: current.estilo ?? null },
       confirmLabel: current.fuentes.length ? "Listo" : "Listo, que lo arme",
-      text: "Podés empezar con el crudo cortado y armar vos las variantes, o pedir los videos ya editados con un estilo. Esto lo podés cambiar después.",
+      text: "Podés combinar las mejores tomas o pedir un video por gancho con el estilo que elijas. Podés cambiarlo después.",
     });
     if (!choice) return;
     const answer = await updateProject(current.id, {
@@ -469,7 +488,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
     if (!loadedBoardId) return;
     if (sheetReady && waitingBoard.current === loadedBoardId) {
       notify.info(
-        boardMode === "estilo" ? "Listo: Claude armó la ficha y los videos" : "Listo: Claude ya cortó el crudo",
+        boardMode === "estilo" ? "Listo: Claude armó la ficha y los videos" : "Listo: Claude ya separó las piezas",
       );
       void queryClient.invalidateQueries({ queryKey: SCALE_KEYS.projects });
     }
@@ -481,7 +500,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
       ? copyToClipboard(projectRequestText(boardData, folderName, styleList, location.origin))
       : Promise.resolve(false);
 
-  // ---- «Renderizar con Claude»
+  // ---- «Generar con Claude»
   async function renderDraft(sourceId: string, items: DraftItem[], origin: HTMLElement | null): Promise<boolean> {
     const current = data;
     const source = current && sourceById(current.board, sourceId);
@@ -605,13 +624,13 @@ export function useScaleController(deps: ScaleControllerDeps) {
       );
   }
 
-  async function jobAction(jobId: string, operation: "delete" | "retry") {
+  async function jobAction({ id: jobId, vid }: KitJob, operation: "delete" | "retry") {
     if (!projectId) return;
     try {
       const answer = await api.call(
         api.rpc.api.scale[":board"].render[":job"][":operation"].$post({
           param: { board: projectId, job: jobId, operation },
-          json: {},
+          json: operation === "retry" && vid ? { vid } : {},
         }),
       );
       if (operation === "delete") putJobs([], [jobId]);
@@ -644,16 +663,16 @@ export function useScaleController(deps: ScaleControllerDeps) {
     const source = sourceById(current.board, video.fuente);
     if (!source?.versiones) return notify.error("Este contenido no tiene armador: pedíselo a Claude en un chat");
     if (piecesOf(current.board, video).some((piece) => piece.winner))
-      return notify.error("Este video todavía tiene el hook ganador a definir");
+      return notify.error("Falta elegir el gancho ganador de este video");
     const choice = await askStyle(
       "Este video con otro estilo",
-      "Claude lo hace de nuevo, con el mismo crudo y el estilo que elijas. El que ya está no se toca: sale como un video nuevo.",
+      "Claude lo hace de nuevo, con la misma grabación y el estilo que elijas. El que ya está no se toca: sale como un video nuevo.",
       "Este mismo video, solo con los cortes: sin zoom, sin subtítulos, sin retoques.",
     );
     if (!choice) return;
     const items = itemsOfVideo(current, video);
     const style = choice.mode === "cortes" ? "" : (choice.style ?? "");
-    const name = `${video.nombre || current.reloop[code]?.title || code} · ${style ? styleName(style, styleList) : "crudo cortado"}`;
+    const name = `${video.nombre || current.reloop[code]?.title || code} · ${style ? styleName(style, styleList) : CUTS_ONLY}`;
     try {
       const answer = await renderOne(api, current.board.id, {
         fuente: source.id,
@@ -663,9 +682,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
         estilo: style,
       });
       putJobs([answer.trabajo]);
-      notify.info(
-        `Listo: Claude lo hace ${style ? `con estilo ${styleName(style, styleList)}` : "como crudo cortado"}.`,
-      );
+      notify.info(`Listo: Claude lo hace ${style ? `con estilo ${styleName(style, styleList)}` : "solo con cortes"}.`);
     } catch (renderError) {
       console.error(`scale:otherStyleForVideo no se pudo pedir ${current.board.id}/${code}`, renderError);
       notify.error(`No se pudo pedir: ${messageForPerson(renderError)}`);
@@ -689,14 +706,14 @@ export function useScaleController(deps: ScaleControllerDeps) {
           : "Este video con otro estilo",
       fromHooks
         ? "Claude arma un video por gancho (cada gancho con el cuerpo y el primer cierre) editado con el estilo que elijas. Después los podés cambiar en el armador."
-        : `Claude hace de nuevo ${many ? `los ${batch.length} videos de este crudo` : "el video de este crudo"} con el estilo que elijas. Los que ya están no se tocan: salen como videos nuevos.`,
+        : `Claude hace de nuevo ${many ? `los ${batch.length} videos de esta grabación` : "el video de esta grabación"} con el estilo que elijas. Los que ya están no se tocan: salen como videos nuevos.`,
       fromHooks
         ? "Un video por gancho, solo con los cortes: sin zoom, sin subtítulos, sin retoques."
         : "Los mismos videos, solo con los cortes: sin zoom, sin subtítulos, sin retoques.",
     );
     if (!choice) return;
     const style = choice.mode === "cortes" ? "" : (choice.style ?? "");
-    const suffix = style ? styleName(style, styleList) : "crudo cortado";
+    const suffix = style ? styleName(style, styleList) : CUTS_ONLY;
     try {
       const answer = await renderBatch(api, current.board.id, {
         fuente: sourceId,
@@ -736,7 +753,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
 
   // the tab's title
   useEffect(() => {
-    document.title = "Contenido a escala | Reloop";
+    document.title = `${SCALE_TITLE} | Reloop`;
   }, []);
 
   return {
@@ -746,6 +763,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
     board,
     boardData,
     data,
+    syncError,
     styleList,
     folderList,
     folderName,

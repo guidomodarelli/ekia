@@ -1,9 +1,10 @@
 /**
- * One video of a sheet's list, as a row: its state dot, name, labels (Anuncio / Reel, Crudo cortado / Editado · …),
- * duration and state («Para revisar», «Renderizando», «Espera a Claude», «No salió», «Revisar →»), its color strip
+ * One video of a sheet's list, as a row: its state dot, name, labels (Anuncio / Reel, Solo cortes / Editado · …),
+ * duration and state («Para revisar», «En proceso», «Espera a Claude», «No salió», «Revisar →»), its color strip
  * and, when opened, what each piece says and its actions. The same row is a board video or a variant sent to
  * render.
  */
+import { GENERATE_VIDEO, pieceLabel } from "../../../comun/scale-labels.ts";
 import { useState, type ReactNode } from "react";
 import { cn } from "cn";
 import { Badge, type BadgeProps } from "../../../ui/badge.tsx";
@@ -67,7 +68,7 @@ export function FromBadge({ boardName, className }: { boardName: string | undefi
   );
 }
 
-/** «Crudo cortado» / «Editado · Reel» (with how many, under the sheet). */
+/** «Solo cortes» / «Editado · Reel» (with how many, under the sheet). */
 export function EditingLabel({ editing, count = 0 }: { editing: Editing; count?: number }) {
   const scale = useScale();
   const label = editingLabel(editing, scale.styleList);
@@ -124,7 +125,7 @@ export function Strip({ pieces, draggable = false }: { pieces: readonly Piece[];
   const blocks = stripBlocks(pieces);
   return (
     <div
-      className={cn("mt-2.5 flex h-[22px] gap-[3px]", draggable && "cursor-grab")}
+      className={cn("mt-2.5 flex min-h-[22px] flex-wrap gap-[3px]", draggable && "cursor-grab")}
       data-strip={draggable ? "" : undefined}
     >
       {blocks.map((block, index) => {
@@ -134,7 +135,7 @@ export function Strip({ pieces, draggable = false }: { pieces: readonly Piece[];
           <PieceTip key={`${block.label}-${index}`} pieces={block.pieces}>
             <i
               className={cn(
-                "flex min-w-[26px] items-center justify-center overflow-hidden rounded-sm text-[10.5px] font-medium whitespace-nowrap not-italic",
+                "flex min-h-[22px] min-w-max items-center justify-center rounded-sm px-1 text-[10.5px] font-medium whitespace-nowrap not-italic",
                 BLOCK_MARKS[mark],
               )}
               data-mark={mark}
@@ -146,7 +147,7 @@ export function Strip({ pieces, draggable = false }: { pieces: readonly Piece[];
               }}
             >
               {block.prefix}
-              {block.mark === "ganador" ? "Hook ganador" : block.label}
+              {block.label}
             </i>
           </PieceTip>
         );
@@ -157,8 +158,8 @@ export function Strip({ pieces, draggable = false }: { pieces: readonly Piece[];
 
 /** The name of a piece's line in a video's detail. */
 function lineName(piece: Piece): string {
-  if (piece.winner) return "Hook ganador";
-  if (piece.id.startsWith("H")) return `Hook ${piece.id.slice(1)}`;
+  const label = pieceLabel(piece.id);
+  if (label !== piece.id) return label;
   const names: Partial<Record<Piece["tipo"], string>> = {
     cuerpo: "Cuerpo",
     oferta: "Oferta",
@@ -166,7 +167,7 @@ function lineName(piece: Piece): string {
     rmk: "Ya lo vio",
     pausa: "Acción",
   };
-  if (piece.tipo === "cta") return piece.id === "WEB" ? "Web" : "CTA";
+  if (piece.tipo === "cta") return piece.id === "WEB" ? "Web" : "Cierre";
   return names[piece.tipo] ?? piece.id;
 }
 
@@ -280,11 +281,22 @@ function StateLink({ vid, tone, children }: { vid: string; tone: StatusTone; chi
 }
 
 /** A small button of the detail («Reintentar», «Descartar», «Copiar para Claude»…). */
-function DetailButton({ onClick, title, children }: { onClick: () => void; title?: string; children: ReactNode }) {
+function DetailButton({
+  onClick,
+  title,
+  children,
+  disabled,
+}: {
+  onClick: () => void;
+  title?: string;
+  children: ReactNode;
+  disabled?: boolean;
+}) {
   const button = (
     <Button
       variant="outline"
       size="sm"
+      disabled={disabled}
       onClick={(event) => {
         event.stopPropagation();
         onClick();
@@ -316,10 +328,23 @@ export function CopyJobButton({ job }: { job: KitJob }) {
 }
 
 /** The actions of a request: copy it for Claude, retry it, discard it. */
-function JobActions({ job }: { job: KitJob }) {
+function JobActions({ job, regenerate }: { job: KitJob; regenerate: boolean }) {
   const scale = useScale();
+  const [pending, setPending] = useState(false);
+  async function change(operation: "retry" | "delete") {
+    if (pending) return;
+    setPending(true);
+    await scale.jobAction(job, operation);
+    setPending(false);
+  }
   return (
     <>
+      {regenerate ? (
+        <Button size="sm" disabled={pending || !!scale.sending} onClick={() => void change("retry")}>
+          <SparkIcon />
+          {pending ? "Enviando…" : "Volver a generar"}
+        </Button>
+      ) : null}
       {job.estado === "aclaude" ? (
         <>
           <TurnOnAttentiveButton size="sm" />
@@ -327,17 +352,18 @@ function JobActions({ job }: { job: KitJob }) {
         </>
       ) : null}
       {job.estado === "error" ? (
-        <DetailButton onClick={() => void scale.jobAction(job.id, "retry")}>Reintentar</DetailButton>
+        <DetailButton disabled={pending} onClick={() => void change("retry")}>
+          Reintentar
+        </DetailButton>
       ) : null}
       {job.vid ? (
-        <DetailButton
-          title="Saca la tarjeta de acá; el video sigue en Reloop"
-          onClick={() => void scale.jobAction(job.id, "delete")}
-        >
+        <DetailButton title="Quita el pedido de la lista" disabled={pending} onClick={() => void change("delete")}>
           Sacar de acá
         </DetailButton>
       ) : (
-        <DetailButton onClick={() => void scale.jobAction(job.id, "delete")}>Descartar</DetailButton>
+        <DetailButton disabled={pending} onClick={() => void change("delete")}>
+          Descartar
+        </DetailButton>
       )}
     </>
   );
@@ -359,7 +385,7 @@ export function VideoRow({ video }: { video: ListedVideo }) {
     ? null
     : video.job
       ? (data.jobs.find((candidate) => candidate.id === video.job?.id) ?? null)
-      : video.vid
+      : video.vid && reloop
         ? null
         : jobOfVideo(data.jobs, code);
   const isJobRow = !!video.job;
@@ -389,19 +415,19 @@ export function VideoRow({ video }: { video: ListedVideo }) {
     tag = (
       <Tag
         kind="render"
-        title={job.estado === "pendiente" ? "En cola: Claude lo arma en cuanto pueda" : "Claude lo está renderizando"}
+        title={job.estado === "pendiente" ? "En cola: Claude lo arma en cuanto pueda" : "Claude lo está armando"}
       >
-        Renderizando
+        En proceso
       </Tag>
     );
   } else if (job && job.estado === "error" && (isJobRow || !reloop)) {
     dotTone = "rejected";
     tag = (
-      <Tag kind="error" title={job.error || "No se pudo renderizar"}>
+      <Tag kind="error" title={job.error || "No se pudo generar el video"}>
         No salió
       </Tag>
     );
-  } else if (isJobRow && job?.vid) {
+  } else if (isJobRow && job?.vid && reloop) {
     tag = (
       <StateLink vid={job.vid} tone={look.tone}>
         {state === "ok" ? "Aprobado" : state === "redo" ? "Para rehacer" : "Revisar →"}
@@ -432,7 +458,7 @@ export function VideoRow({ video }: { video: ListedVideo }) {
   const groupDot = groupColor(data?.board.grupos ?? [], video.grupo);
   const jobLike = isJobRow || !!job;
   const message = job ? jobMessage(job, scale.attentive) : "";
-  const shownVid = isJobRow ? job?.vid : reloop?.vid;
+  const shownVid = reloop?.vid;
   const canRender =
     open &&
     !isJobRow &&
@@ -467,7 +493,10 @@ export function VideoRow({ video }: { video: ListedVideo }) {
         <StatusDot tone={dotTone} className={cn(dotBeats && "animate-beat motion-reduce:animate-none")} />
         <button
           type="button"
-          className="min-w-0 flex-[1_1_160px] cursor-pointer truncate border-0 bg-transparent p-0 text-left text-sm font-medium text-foreground"
+          className={cn(
+            "min-w-0 flex-[1_1_160px] cursor-pointer border-0 bg-transparent p-0 text-left text-sm font-medium text-foreground",
+            open ? "[overflow-wrap:anywhere]" : "truncate",
+          )}
           aria-expanded={open}
           title={reloop?.title ?? name}
           onClick={toggle}
@@ -477,7 +506,7 @@ export function VideoRow({ video }: { video: ListedVideo }) {
         {"label" in badge && badge.label ? <CloseBadge label={badge.label} /> : null}
         {campaign ? <Badge variant={CAMPAIGN_VARIANTS[campaign] ?? "secondary"}>{campaign}</Badge> : null}
         {editing ? <EditingLabel editing={editing} /> : null}
-        {video.combo ? <Badge variant="warning-light">2 hooks</Badge> : null}
+        {video.combo ? <Badge variant="warning-light">2 ganchos</Badge> : null}
         <span className="flex-none text-[11.5px] font-medium text-muted-foreground">
           ~{videoDuration(video, pieces)} s
         </span>
@@ -487,10 +516,10 @@ export function VideoRow({ video }: { video: ListedVideo }) {
       <Strip pieces={pieces} draggable={!!source?.versiones} />
       {open ? (
         <div className="mt-3 cursor-default border-t border-border pt-2.5">
-          <PieceLines pieces={pieces} />
-          {!isJobRow && video.nota ? <p className={NOTE}>{video.nota}</p> : null}
-          {message ? <p className={NOTE}>{message}</p> : null}
-          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          <div
+            ref={revealActions}
+            className="mb-2.5 flex scroll-mt-[var(--scale-stuck,112px)] scroll-mb-20 flex-wrap items-center gap-2"
+          >
             {shownVid ? (
               <Button variant="outline" asChild size="sm">
                 <a href={`/v/${shownVid}`} target="_blank" rel="noreferrer">
@@ -501,21 +530,21 @@ export function VideoRow({ video }: { video: ListedVideo }) {
             {canRender && source ? (
               <Button size="sm" disabled={!!scale.sending} onClick={() => void scale.renderVideos(source.id, code)}>
                 <SparkIcon />
-                Renderizar con Claude
+                {GENERATE_VIDEO}
               </Button>
             ) : null}
+            {job ? <JobActions job={job} regenerate={isJobRow && !!job.vid && !reloop} /> : null}
             {source?.versiones ? (
               <>
                 <DetailButton onClick={() => scale.openInBuilder(code)}>Abrir en el armador</DetailButton>
                 <DetailButton
-                  title="Claude lo hace con otro estilo, con el mismo crudo: sale como un video nuevo"
+                  title="Claude lo hace con otro estilo, con la misma grabación: sale como un video nuevo"
                   onClick={() => void scale.otherStyleForVideo(code)}
                 >
                   Otro estilo
                 </DetailButton>
               </>
             ) : null}
-            {job ? <JobActions job={job} /> : null}
             <span className="text-[12.5px] [overflow-wrap:anywhere] text-muted-foreground">
               {reloop
                 ? `${reloop.title ?? ""} · ${reloop.comments ?? 0} comentario${reloop.comments === 1 ? "" : "s"}` +
@@ -524,13 +553,19 @@ export function VideoRow({ video }: { video: ListedVideo }) {
                   ? `Pedido ${shortWhen(job?.creado)}`
                   : source?.versiones
                     ? "Todavía no está hecha."
-                    : `Todavía no está en Reloop. Los tiempos son del crudo ${source?.archivo ?? ""}.`}
+                    : `Todavía no está en Reloop. Los tiempos son de la grabación ${source?.archivo ?? ""}.`}
             </span>
           </div>
+          <PieceLines pieces={pieces} />
+          {!isJobRow && video.nota ? <p className={NOTE}>{video.nota}</p> : null}
+          {message ? <p className={NOTE}>{message}</p> : null}
         </div>
       ) : null}
     </li>
   );
 }
+
+/** Only on opening the row: leave its actions clear of the fixed header and the batch button. */
+const revealActions = (element: HTMLDivElement | null) => element?.scrollIntoView?.({ block: "nearest" });
 
 const NOTE = "m-0 mt-2.5 border-l-2 border-border pl-2.5 text-[13px] leading-[1.45] text-muted-foreground";

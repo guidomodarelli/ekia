@@ -1,9 +1,10 @@
 /**
- * How Claude works a Contenido a escala project: «Crudo cortado» (only the cuts) or «Editado con un estilo» (a video
+ * How Claude works a Variantes de video project: «Solo cortes» (only the cuts) or «Editado con un estilo» (a video
  * skill). Nothing is chosen until the person picks one (unless the project already has it); the style starts at the
  * project's, the last one used (`scale_last_style`) or Reel. Without styles, only the cuts are offered. Opened with
  * `useProjectDialogs().chooseMode` (components/project-dialogs.tsx).
  */
+import { CUTS_ONLY, SCALE_TITLE } from "../../comun/scale-labels.ts";
 import { useId, useRef, useState } from "react";
 import type { ProjectMode, VideoStyle } from "../api/queries/scale.ts";
 import { Button } from "../../ui/button.tsx";
@@ -89,10 +90,9 @@ export function ChooseModeDialog({
   const choices: ChoiceOption<ProjectMode>[] = [
     {
       value: "cortes",
-      title: "Crudo cortado",
+      title: CUTS_ONLY,
       description:
-        options.cutsDescription ??
-        "Claude se queda con la mejor toma de cada parte del guion (cada gancho, cada cuerpo, cada oferta y cada cierre) y las deja en orden. Solo cortes: no arma videos ni edita nada. Las variantes las armás vos.",
+        options.cutsDescription ?? "Claude ordena las mejores tomas según el guion. Vos elegís cómo combinarlas.",
     },
     ...(styles.length
       ? [
@@ -100,8 +100,7 @@ export function ChooseModeDialog({
             value: "estilo" as const,
             title: "Editado con un estilo",
             description:
-              options.styledDescription ??
-              "Además de cortarlo, Claude arma los videos (uno por gancho) editados con la skill que elijas: subtítulos, zooms, cortes con ritmo.",
+              options.styledDescription ?? "Claude arma un video por gancho y le aplica el estilo que elijas.",
           },
         ]
       : []),
@@ -120,7 +119,7 @@ export function ChooseModeDialog({
       onOpenChange={(open) => {
         if (!open) onDone(null);
       }}
-      eyebrow="Contenido a escala"
+      eyebrow={SCALE_TITLE}
       title={options.title ?? "¿Cómo lo trabaja Claude?"}
       titleClassName="display-title text-[clamp(28px,7vw,34px)] leading-[1.05]"
       description={
