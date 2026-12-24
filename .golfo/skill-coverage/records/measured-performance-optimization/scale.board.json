@@ -7,7 +7,7 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "feature/recorridos-reloop",
-      "commit": "cbbf0e499738999a82e6e8894378d4436c894b07",
+      "commit": "df970dae2fcc988cc056f061a59212712142db26",
       "files": {
         "reloop/web/src/app/routes/scale/board-view.tsx": "a7bef497359288c5",
         "reloop/web/src/app/routes/scale/video-row.tsx": "de78da19ecccb833",
@@ -18,12 +18,12 @@
         "reloop/web/src/app/routes/scale/piece-colors.ts": "d5b37cf15a16f300",
         "reloop/web/src/app/routes/scale/scale-classes.ts": "462907d34e63ff7c",
         "reloop/web/src/app/routes/scale/scale-icons.tsx": "94479181fccf668b",
-        "reloop/web/src/app/routes/scale/scale-controller.tsx": "438993002f812a3b",
+        "reloop/web/src/app/routes/scale/scale-controller.tsx": "c2b9bd51c63475c0",
         "reloop/web/src/app/routes/scale/scale-model.ts": "3e2bbe171a82b5c8",
         "reloop/web/src/comun/scale-labels.ts": "244ffb1efab406f7",
         "reloop/web/src/ui/toaster.tsx": "a80660ca85bab521",
         "reloop/web/src/ui/tooltip.tsx": "18f8031f1daae8b7",
-        "reloop/web/src/app/api/queries/scale.ts": "b3adf015cafd9886",
+        "reloop/web/src/app/api/queries/scale.ts": "37ac69932fb79ab3",
         "reloop/web/src/app/components/turn-on-attentive.tsx": "615686bb73faa7f5",
         "reloop/web/src/app/routes/scale/clipboard.ts": "0c3824f22d414ccc",
         "reloop/web/src/app/routes/scale/piece-tooltip.tsx": "ec727b09d8806258",
@@ -32,7 +32,7 @@
         "reloop/web/src/app/routes/scale/builder-drag.ts": "2ba4652f22a39b0b",
         "reloop/web/src/ui/reui/badge.tsx": "638ca6da80502e62",
         "reloop/web/src/ui/reui/button.tsx": "40fb68c8bacbc80b",
-        "reloop/web/src/server/routes/scale.ts": "04b44e8179e7bbc8",
+        "reloop/web/src/server/routes/scale.ts": "ccf0088b77179a8c",
         "reloop/web/src/app/api/api-context.tsx": "79e69e3aca9040b3",
         "reloop/web/src/app/api/queries/library.ts": "a2b591f73d2cd19d",
         "reloop/web/src/app/components/api-error-notice.tsx": "1e2aacccae6de381",
@@ -169,7 +169,7 @@
         "reloop/web/src/server/storage/stories-limits.ts": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:72f9e439039f205fc04496a858b8d0b532fb86f44db014178d65294267a6bf24",
+      "fingerprint": "sha256:708567ef48d57fafa80a9b9c887a207f0733ddd3c7f0df6e12349b472b33288d",
       "inputs": {
         "reloop/web/src/app/routes/scale/board-view.tsx#*": "a7bef497359288c5",
         "pkg:@tanstack/react-router": "b8ee84cdd2d2b398",
@@ -183,14 +183,14 @@
         "reloop/web/src/app/routes/scale/piece-colors.ts#*": "d5b37cf15a16f300",
         "reloop/web/src/app/routes/scale/scale-classes.ts#*": "462907d34e63ff7c",
         "reloop/web/src/app/routes/scale/scale-icons.tsx#*": "94479181fccf668b",
-        "reloop/web/src/app/routes/scale/scale-controller.tsx#*": "438993002f812a3b",
+        "reloop/web/src/app/routes/scale/scale-controller.tsx#*": "c2b9bd51c63475c0",
         "pkg:@tanstack/react-query": "a5c417054f869e77",
         "reloop/web/src/app/routes/scale/scale-model.ts#*": "3e2bbe171a82b5c8",
         "reloop/web/src/comun/scale-labels.ts#*": "244ffb1efab406f7",
         "reloop/web/src/ui/toaster.tsx#*": "a80660ca85bab521",
         "pkg:sonner": "62a2790e4d3999a8",
         "reloop/web/src/ui/tooltip.tsx#*": "18f8031f1daae8b7",
-        "reloop/web/src/app/api/queries/scale.ts#*": "b3adf015cafd9886",
+        "reloop/web/src/app/api/queries/scale.ts#*": "37ac69932fb79ab3",
         "reloop/web/src/app/components/turn-on-attentive.tsx#*": "615686bb73faa7f5",
         "pkg:lucide-react": "c9f8c585b62b74c0",
         "reloop/web/src/app/routes/scale/clipboard.ts#*": "0c3824f22d414ccc",
@@ -202,7 +202,7 @@
         "pkg:class-variance-authority": "b91b4fa8abf17a6e",
         "pkg:radix-ui": "899de3bc74ad445f",
         "reloop/web/src/ui/reui/button.tsx#*": "40fb68c8bacbc80b",
-        "reloop/web/src/server/routes/scale.ts#*": "04b44e8179e7bbc8",
+        "reloop/web/src/server/routes/scale.ts#*": "ccf0088b77179a8c",
         "pkg:hono": "74d5dd0c7aebb9b3",
         "reloop/web/src/app/api/api-context.tsx#*": "79e69e3aca9040b3",
         "reloop/web/src/app/api/queries/library.ts#*": "a2b591f73d2cd19d",
@@ -343,56 +343,80 @@
         "reloop/web/src/comun/pause-review.ts#*": "08830477c28301de"
       },
       "signals": {},
-      "uncommittedFiles": []
+      "uncommittedFiles": [
+        "reloop/web/src/app/api/queries/scale.ts",
+        "reloop/web/src/app/routes/scale/scale-controller.tsx",
+        "reloop/web/src/server/routes/scale.ts"
+      ]
     },
     "evidence": [
       {
-        "command": "cd reloop && bun run test tests/app/scale-page.test.tsx tests/server/scale.test.ts",
-        "durationMs": 12921,
+        "command": "cd reloop && bun run test tests/layout/main-screens.test.ts -t 'consultar la cola|sigue una entrega'",
+        "durationMs": 6896,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "ed945e05568888375349f69b9b7cb63bda5a2042eab736c9cfeaf03a9e385314",
-        "recordedAt": "2026-12-24T01:02:24.334Z",
+        "outputSha256": "bbf6c95f2654d4ce6ab4d2fd75b472515141da0deb0d25a825562083b931fdc1",
+        "recordedAt": "2026-12-24T01:25:52.915Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-24T01:07:55.193Z",
+        "recordedAt": "2026-12-24T01:28:54.154Z",
         "source": "attested",
-        "summary": "GET de la cola, actualización de la biblioteca al cambiar una entrega y comprobación de los videos candidatos al pedirlos. El control de duplicados ocurre al enviar, no en cada lectura."
+        "summary": "La cola se vuelve a leer si cambia la versión del proyecto con una entrega ausente. Una respuesta en caché anterior a la cola no provoca otra descarga. Las variantes activas esperan el estado del proceso antes de presentar su estado inicial."
       },
       {
         "kind": "measurement",
         "outcome": "measured",
-        "recordedAt": "2026-12-24T01:07:55.252Z",
+        "recordedAt": "2026-12-24T01:28:54.220Z",
         "source": "attested",
-        "summary": "Las tres repeticiones dieron los mismos conteos de cola. La biblioteca hizo dos consultas en las dos versiones.",
-        "tool": "Playwright en Chromium",
-        "metric": "consultas GET /api/scale/:board/render en 17 segundos",
-        "before": "3",
+        "summary": "La pantalla mantuvo una sola carga de la cola y tres consultas de estado en las seis mediciones. El servidor agrega una consulta de metadatos al verificar entregas ausentes. Tras un nuevo pedido en otro dispositivo se descargaron la cola actualizada y la entrega final una vez cada una.",
+        "tool": "Playwright con Chromium",
+        "metric": "GET /api/scale/:board/render en 17 s",
+        "before": "1",
         "after": "1",
-        "conditions": "Mediana de tres recorridos por versión, producción local, un proyecto, una entrega en la papelera, sin pedidos activos, 390 × 844, sin limitación de red.",
-        "reference": "b7fe179",
+        "conditions": "Tres repeticiones por versión a 390 × 844, un proyecto con una entrega borrada, sin pedidos activos. Servidor local compilado y sin limitación de red.",
+        "reference": "df970da",
         "baselineKind": "previous-revision"
       }
     ],
     "limitations": [],
-    "mode": "full",
+    "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-24T01:07:55.354Z",
+    "recordedAt": "2026-12-24T01:28:54.332Z",
     "result": "verified",
-    "runId": "20261224T010147Z-518487",
+    "runId": "20261224T012545Z-091baf",
     "scope": {
-      "decision": "full",
+      "decision": "incremental",
       "reasons": [
-        "no previous coverage: the whole unit is analyzed"
+        "baseline commit cbbf0e499738 is no longer in history: compared by content fingerprints",
+        "3 relevant change(s) since the verified run"
       ],
-      "relevantChangesAtBegin": [],
+      "relevantChangesAtBegin": [
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/api/queries/scale.ts#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/routes/scale/scale-controller.tsx#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/server/routes/scale.ts#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        }
+      ],
       "suggestedScope": [
-        "measure the complete flow /scale before and after, same build, data and throttling; median of 3 for noisy metrics"
+        "measure the complete flow /scale: before = the revision without the new load (baseline commit not reachable), after = working tree",
+        "reloop/web/src/app/api/queries/scale.ts (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/app/routes/scale/scale-controller.tsx (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/server/routes/scale.ts (whole file) — file tracked as a whole: load cannot be classified"
       ]
     },
     "skill": {
@@ -415,7 +439,7 @@
       "name": "measured-performance-optimization",
       "version": "1.8.0"
     },
-    "summary": "Cuando la entrega ya no está en la biblioteca, la cola deja de consultarse periódicamente si no queda trabajo activo.",
-    "report": "runs/20261224T010147Z-518487.json"
+    "summary": "La cola se vuelve a leer si cambia la versión del proyecto con una entrega ausente. Una respuesta en caché anterior a la cola no provoca otra descarga. Las variantes activas esperan el estado del proceso antes de presentar su estado inicial.",
+    "report": "runs/20261224T012545Z-091baf.json"
   }
 }

@@ -190,6 +190,7 @@ export interface RenderJob {
 /** `GET /api/scale/<id>/render`. */
 export interface RenderQueue {
   trabajos: RenderJob[];
+  queueVersion: string | null;
 }
 
 /** `POST /api/scale/<id>/render` with one variant. */
@@ -222,7 +223,7 @@ export const SCALE_KEYS = {
   projects: ["scale", "projects"],
   board: (id: string) => ["scale", "board", id] as const,
   jobs: (id: string) => ["scale", "jobs", id] as const,
-  helper: ["scale", "helper"],
+  helper: (board: string | null) => ["scale", "helper", board] as const,
   styles: ["scale", "styles"],
 } as const;
 
@@ -291,9 +292,8 @@ export function boardQuery(api: ApiClient, id: string) {
 export function jobsQuery(api: ApiClient, id: string, active: (jobs: RenderJob[]) => boolean) {
   return queryOptions({
     queryKey: SCALE_KEYS.jobs(id),
-    queryFn: async (): Promise<RenderJob[]> =>
-      (await api.call(api.rpc.api.scale[":board"].render.$get({ param: { board: id } }))).trabajos ?? [],
-    refetchInterval: (query) => (query.state.data && active(query.state.data) ? JOBS_POLL_MS : false),
+    queryFn: (): Promise<RenderQueue> => api.call(api.rpc.api.scale[":board"].render.$get({ param: { board: id } })),
+    refetchInterval: (query) => (query.state.data && active(query.state.data.trabajos) ? JOBS_POLL_MS : false),
   });
 }
 
@@ -301,12 +301,13 @@ export function jobsQuery(api: ApiClient, id: string, active: (jobs: RenderJob[]
  * Whether the automatic render (`scale.py helper`) is on: without it, a plain request waits for Claude too.
  *
  * @param api the app's client.
+ * @param board when a delivery is missing, check whether another device changed this queue.
  * @returns the query options.
  */
-export function helperQuery(api: ApiClient) {
+export function helperQuery(api: ApiClient, board: string | null) {
   return queryOptions({
-    queryKey: SCALE_KEYS.helper,
-    queryFn: async () => (await api.call(api.rpc.api["scale-helper"].$get())).alive,
+    queryKey: SCALE_KEYS.helper(board),
+    queryFn: () => api.call(api.rpc.api["scale-helper"].$get({ query: board ? { board } : {} })),
     refetchInterval: JOBS_POLL_MS,
   });
 }

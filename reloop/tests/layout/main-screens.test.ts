@@ -277,6 +277,83 @@ it.for(VIEWPORTS)(
   },
 );
 
+for (const when of ["antes", "después"]) {
+  it(`sigue una entrega pedida en otra pantalla ${when} de detectar el borrado`, async ({ onTestFinished }) => {
+    const routes = screenRoutes("scale");
+    const queue = "GET /api/scale/mate/render";
+    const job = {
+      id: "r000000000b",
+      fuente: "f1",
+      nombre: "Mi combinación",
+      piezas: ["H1", "CTA1"],
+      creado: "2026-11-29T10:00:00Z",
+    };
+    const helper = "GET /api/scale-helper?board=mate";
+    routes[helper] = { status: 200, body: { alive: false, queueVersion: "original" } };
+    routes[queue] = {
+      status: 200,
+      body: { queueVersion: "original", trabajos: [{ ...job, estado: "revisar", vid: "a000000001" }] },
+    };
+    const { page, context, asked } = await openScreen(browser, DESKTOP, routes, app.url);
+    onTestFinished(() => context.close());
+    await page.clock.install();
+    await page.goto(app.url + "/scale");
+    const row = page.getByRole("listitem", { name: "Mi combinación" });
+    const review = row.getByRole("link", { name: /Revisar/ }).first();
+    await review.waitFor();
+
+    routes["GET /api/videos"] = { status: 200, body: [] };
+    if (when === "después") {
+      const library = page.waitForResponse("**/api/videos");
+      await page.clock.fastForward("01:02");
+      await library;
+      await row.getByText("Sin hacer").waitFor();
+      await page.waitForLoadState("networkidle");
+    }
+    routes[helper] = { status: 200, body: { alive: false, queueVersion: "pedido" } };
+    routes[queue] = {
+      status: 200,
+      body: { queueVersion: "pedido", trabajos: [{ ...job, estado: "renderizando", motor: "Claude" }] },
+    };
+    const refresh = page.waitForResponse("**/api/videos");
+    await page.clock.fastForward("01:02");
+    await refresh;
+    await expect
+      .poll(() => row.getByText("En proceso").isVisible(), {
+        message:
+          "ERROR: al borrar y regenerar desde el celular la compu ofrece generar otra vez. POR QUÉ: la cola conserva la entrega anterior. CÓMO: en scale-controller.tsx consultá la cola al perder una entrega de la biblioteca.",
+      })
+      .toBe(true);
+    assert.deepEqual(
+      asked.filter((request) => request === queue),
+      [queue, queue],
+      "ERROR: al desaparecer una entrega la cola no se actualizó una sola vez. POR QUÉ: releer no debe reiniciar el sondeo de pedidos terminados. CÓMO: revisá las transiciones en scale-controller.tsx.",
+    );
+
+    const replacement = { vid: "b000000003", title: "Mi combinación", created: "2026-12-08T10:00:00Z" };
+    routes[helper] = { status: 200, body: { alive: false, queueVersion: "reemplazo" } };
+    routes["GET /api/videos"] = { status: 200, body: [replacement] };
+    routes[queue] = {
+      status: 200,
+      body: { queueVersion: "reemplazo", trabajos: [{ ...job, estado: "revisar", vid: replacement.vid }] },
+    };
+    const progress = page.waitForResponse("**/api/scale/mate/render");
+    await page.clock.fastForward("00:10");
+    await progress;
+    await page.waitForLoadState("networkidle");
+    assert.equal(
+      await review.getAttribute("href"),
+      "/v/" + replacement.vid,
+      "ERROR: la fila no abre la entrega nueva. POR QUÉ: la anterior ya está en la papelera. CÓMO: en scale-controller.tsx actualizá la biblioteca cuando la cola entregue un video.",
+    );
+    assert.deepEqual(
+      asked.filter((request) => request === queue),
+      [queue, queue, queue],
+      "ERROR: se vuelve a descargar una cola que ya se recibió. POR QUÉ: el indicador de la entrega anterior puede quedar en caché. CÓMO: en scale-controller.tsx compará la versión solo con un indicador actualizado.",
+    );
+  });
+}
+
 it("deja de consultar la cola cuando el único video entregado se borró", async ({ onTestFinished }) => {
   const queue = "GET /api/scale/mate/render";
   const delivered = {
@@ -289,15 +366,24 @@ it("deja de consultar la cola cuando el único video entregado se borró", async
     piezas: ["H1", "C1", "CTA1"],
     creado: "2026-11-29T10:00:00Z",
   };
-  const routes = { ...screenRoutes("scale"), [queue]: { status: 200, body: { trabajos: [delivered] } } };
+  const routes = {
+    ...screenRoutes("scale"),
+    [queue]: { status: 200, body: { queueVersion: "sin-cambios", trabajos: [delivered] } },
+    "GET /api/scale-helper?board=mate": { status: 200, body: { alive: false, queueVersion: "sin-cambios" } },
+  };
   const { page, context, asked } = await openScreen(browser, DESKTOP, routes, app.url);
   onTestFinished(() => context.close());
   await page.clock.install();
   await page.goto(app.url + "/scale");
   await page.getByRole("listitem", { name: "Versión A" }).waitFor();
   await page.waitForLoadState("networkidle");
+  assert.lengthOf(
+    asked.filter((request) => request === "GET /api/scale-helper"),
+    1,
+    "ERROR: abrir el proyecto consulta dos veces el proceso automático. POR QUÉ: se puede pedir su estado y la versión de la cola juntos. CÓMO: en scale-controller.tsx esperá la biblioteca y los trabajos antes de consultar scale-helper.",
+  );
   // The helper's heartbeat keeps running on the same interval and confirms a poll would have reached the server.
-  const heartbeat = page.waitForResponse("**/api/scale-helper");
+  const heartbeat = page.waitForResponse("**/api/scale-helper*");
   await page.clock.fastForward("00:30");
   await heartbeat;
   await page.waitForLoadState("networkidle");

@@ -486,8 +486,18 @@ class ReloopPromisesTests(unittest.TestCase):
         diagnosis = ("ERROR: otro dispositivo vuelve a poner en cola un pedido en curso. POR QUÉ: ambos vieron la misma "
                      "entrega borrada. CÓMO: compará el vid de retry con el actual en server/routes/scale.ts.")
         job_path = f"/api/scale/{board_id}/render/{job['id']}"
+        version_diagnosis = ("ERROR: la compu no detecta el reemplazo pedido desde el celular. POR QUÉ: la versión del "
+                             "proyecto identifica cuándo releer la cola. CÓMO: compará las respuestas de scale-helper "
+                             "y render en server/routes/scale.ts.")
+        delivery = self.server.request("GET", f"/api/scale/{board_id}/render")[1]
+        heartbeat = f"/api/scale-helper?board={board_id}"
+        self.assertTrue(delivery.get("queueVersion"), version_diagnosis)
+        self.assertEqual(self.server.request("GET", heartbeat)[1].get("queueVersion"), delivery["queueVersion"], version_diagnosis)
         self.assertEqual(self.server.request("DELETE", f"/api/videos/{vid}")[0], 200, diagnosis)
         self.assertEqual(self.server.request("POST", f"{job_path}/retry", {"vid": vid})[0], 200, diagnosis)
+        changed_version = self.server.request("GET", heartbeat)[1].get("queueVersion")
+        self.assertNotEqual(changed_version, delivery["queueVersion"], version_diagnosis)
+        self.assertEqual(changed_version, self.server.request("GET", f"/api/scale/{board_id}/render")[1]["queueVersion"], version_diagnosis)
         status, claim = self.server.request("POST", f"{job_path}/claim", {"motor": "Claude"})
         self.assertEqual((status, claim["trabajo"]["estado"]), (200, "renderizando"), diagnosis)
         self.assertEqual(self.server.request("POST", f"{job_path}/retry", {"vid": vid}), (200, claim), diagnosis)

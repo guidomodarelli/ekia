@@ -1,0 +1,96 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/recorridos-reloop",
+    "commit": "df970dae2fcc988cc056f061a59212712142db26",
+    "fingerprint": "sha256:a57365823b9a25be50754d18383a372272cd6ec5a0768aed070df10b4e76791f",
+    "uncommittedFiles": [
+      "reloop/web/src/app/api/queries/scale.ts",
+      "reloop/web/src/app/routes/scale/scale-controller.tsx",
+      "reloop/web/src/server/routes/scale.ts"
+    ],
+    "fileCount": 157,
+    "inputCount": 168
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/app/scale-page.test.tsx",
+      "durationMs": 12361,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "5f74de7ed7e50dad934bb9f03bbf6f83a504c33f62bd2408ef25445c4c81a407",
+      "recordedAt": "2026-12-24T01:26:19.511Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-24T01:28:54.997Z",
+      "source": "attested",
+      "summary": "Los pedidos y los reintentos conservan el último estado confirmado al cambiar de pantalla. Solo una versión nueva reabre la cola. La respuesta del servidor identifica la misma cola para los dos clientes."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-24T01:28:55.062Z",
+      "source": "attested",
+      "summary": "Un MP4 borrado se pudo volver a pedir en dos toques. Probé dos sesiones, un reintento después de un error 500 y el armador con dos piezas junto a Generar todos a 320, 390 y 1440 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-24T01:28:55.179Z",
+  "result": "verified",
+  "runId": "20261224T012545Z-72601f",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "baseline commit cbbf0e499738 is no longer in history: compared by content fingerprints",
+      "3 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/api/queries/scale.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/scale/scale-controller.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/scale.ts#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/api/queries/scale.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/scale/scale-controller.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/scale.ts (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Los pedidos y los reintentos conservan el último estado confirmado al cambiar de pantalla. Solo una versión nueva reabre la cola. La respuesta del servidor identifica la misma cola para los dos clientes.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-24T01:25:45.952Z",
+  "unitId": "scale.requests"
+}

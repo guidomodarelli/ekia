@@ -7,7 +7,7 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "feature/recorridos-reloop",
-      "commit": "cbbf0e499738999a82e6e8894378d4436c894b07",
+      "commit": "df970dae2fcc988cc056f061a59212712142db26",
       "files": {
         "reloop/web/src/app/routes/scale/request-steps.tsx": "4d6157a082f91cfd",
         "reloop/web/src/app/routes/scale/builder.tsx": "a33800737fd55a27",
@@ -15,7 +15,7 @@
         "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
         "reloop/web/src/app/api/api-context.tsx": "79e69e3aca9040b3",
         "reloop/web/src/app/api/queries/library.ts": "a2b591f73d2cd19d",
-        "reloop/web/src/app/routes/scale/scale-controller.tsx": "438993002f812a3b",
+        "reloop/web/src/app/routes/scale/scale-controller.tsx": "c2b9bd51c63475c0",
         "reloop/web/src/app/routes/scale/scale-model.ts": "3e2bbe171a82b5c8",
         "reloop/web/src/app/routes/scale/video-row.tsx": "de78da19ecccb833",
         "reloop/web/src/comun/scale-labels.ts": "244ffb1efab406f7",
@@ -24,7 +24,7 @@
         "reloop/web/src/ui/notice.tsx": "e00edcffc481e6d5",
         "reloop/web/src/ui/toaster.tsx": "a80660ca85bab521",
         "reloop/web/src/ui/tooltip.tsx": "18f8031f1daae8b7",
-        "reloop/web/src/app/api/queries/scale.ts": "b3adf015cafd9886",
+        "reloop/web/src/app/api/queries/scale.ts": "37ac69932fb79ab3",
         "reloop/web/src/app/routes/scale/clipboard.ts": "0c3824f22d414ccc",
         "reloop/web/src/app/routes/scale/piece-colors.ts": "d5b37cf15a16f300",
         "reloop/web/src/app/routes/scale/piece-tooltip.tsx": "ec727b09d8806258",
@@ -37,7 +37,7 @@
         "reloop/web/src/ui/reui/button.tsx": "40fb68c8bacbc80b",
         "reloop/web/src/app/api/api-client.ts": "cc89b284b23aa382",
         "reloop/web/src/app/api/queries/library-local-copy.ts": "55d1f2dc142d5eb9",
-        "reloop/web/src/server/routes/scale.ts": "04b44e8179e7bbc8",
+        "reloop/web/src/server/routes/scale.ts": "ccf0088b77179a8c",
         "reloop/web/src/app/components/project-dialogs.tsx": "1d79527bb8fb3601",
         "reloop/web/src/ui/confirm-dialog.tsx": "ce278ecdef9e40a6",
         "reloop/web/src/app/routes/scale/arrival.ts": "feb0d246e3bbdf2e",
@@ -167,7 +167,7 @@
         "reloop/web/src/ui/reui/toggle.tsx": "4eb12534720ac24d",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:afef5ec6fa62377a4cf68cbb04e78b56c7ac42c6f167a26be4d6539484aeaf26",
+      "fingerprint": "sha256:a57365823b9a25be50754d18383a372272cd6ec5a0768aed070df10b4e76791f",
       "inputs": {
         "reloop/web/src/app/routes/scale/request-steps.tsx#*": "4d6157a082f91cfd",
         "pkg:@tanstack/react-query": "a5c417054f869e77",
@@ -179,7 +179,7 @@
         "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
         "reloop/web/src/app/api/api-context.tsx#*": "79e69e3aca9040b3",
         "reloop/web/src/app/api/queries/library.ts#*": "a2b591f73d2cd19d",
-        "reloop/web/src/app/routes/scale/scale-controller.tsx#*": "438993002f812a3b",
+        "reloop/web/src/app/routes/scale/scale-controller.tsx#*": "c2b9bd51c63475c0",
         "reloop/web/src/app/routes/scale/scale-model.ts#*": "3e2bbe171a82b5c8",
         "reloop/web/src/app/routes/scale/video-row.tsx#*": "de78da19ecccb833",
         "reloop/web/src/comun/scale-labels.ts#*": "244ffb1efab406f7",
@@ -189,7 +189,7 @@
         "reloop/web/src/ui/toaster.tsx#*": "a80660ca85bab521",
         "pkg:sonner": "62a2790e4d3999a8",
         "reloop/web/src/ui/tooltip.tsx#*": "18f8031f1daae8b7",
-        "reloop/web/src/app/api/queries/scale.ts#*": "b3adf015cafd9886",
+        "reloop/web/src/app/api/queries/scale.ts#*": "37ac69932fb79ab3",
         "reloop/web/src/app/routes/scale/clipboard.ts#*": "0c3824f22d414ccc",
         "reloop/web/src/app/routes/scale/piece-colors.ts#*": "d5b37cf15a16f300",
         "reloop/web/src/app/routes/scale/piece-tooltip.tsx#*": "ec727b09d8806258",
@@ -205,7 +205,7 @@
         "reloop/web/src/app/api/api-client.ts#*": "cc89b284b23aa382",
         "pkg:hono": "74d5dd0c7aebb9b3",
         "reloop/web/src/app/api/queries/library-local-copy.ts#*": "55d1f2dc142d5eb9",
-        "reloop/web/src/server/routes/scale.ts#*": "04b44e8179e7bbc8",
+        "reloop/web/src/server/routes/scale.ts#*": "ccf0088b77179a8c",
         "reloop/web/src/app/components/project-dialogs.tsx#*": "1d79527bb8fb3601",
         "pkg:@tanstack/react-router": "b8ee84cdd2d2b398",
         "reloop/web/src/ui/confirm-dialog.tsx#*": "ce278ecdef9e40a6",
@@ -339,107 +339,48 @@
         "reloop/web/src/comun/pause-review.ts#*": "08830477c28301de"
       },
       "signals": {},
-      "uncommittedFiles": []
+      "uncommittedFiles": [
+        "reloop/web/src/app/api/queries/scale.ts",
+        "reloop/web/src/app/routes/scale/scale-controller.tsx",
+        "reloop/web/src/server/routes/scale.ts"
+      ]
     },
     "evidence": [
       {
-        "command": "cd reloop && bun run test tests/app/scale-model.test.ts tests/app/scale-page.test.tsx",
-        "durationMs": 12252,
+        "command": "cd tools && python -m pytest -n 0 -q tests/test_reloop_integration.py -k contenido_a_escala",
+        "durationMs": 5328,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "9b71f13637c65dae2db9cac0b72cdbfea0b83b85ebf245fde464a5ef8dbffe6c",
-        "recordedAt": "2026-12-24T01:03:03.587Z",
+        "outputSha256": "50f5f8598d4e317a0ae8a656657011d2196312daa847cd413e6124cb6ca15824",
+        "recordedAt": "2026-12-24T01:26:07.088Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-24T01:07:55.847Z",
+        "recordedAt": "2026-12-24T01:28:54.811Z",
         "source": "attested",
-        "summary": "El armador mantiene localmente el borrador. El envío y el reemplazo esperan confirmación de la cola. Revisé validación, doble toque, pedido parcial, entrega borrada, generación en curso, recuperación y respuesta de error."
-      },
-      {
-        "kind": "browser",
-        "outcome": "pass",
-        "recordedAt": "2026-12-24T01:07:55.905Z",
-        "source": "attested",
-        "summary": "Después de un error y un reintento armé una variante con gancho y cierre. Comprobé que Generar con Claude se puede tocar a 320, 390 y 1440 px y que el lote queda disponible al vaciar el armador. Orca leyó las piezas y el botón. También probé regenerar una variante sin código.",
-        "tool": "Playwright en Chromium y WebKit, y Orca con salida braille en Chromium"
+        "summary": "Los pedidos y los reintentos conservan el último estado confirmado al cambiar de pantalla. Solo una versión nueva reabre la cola. La respuesta del servidor identifica la misma cola para los dos clientes."
       }
     ],
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-24T01:07:56.011Z",
+    "recordedAt": "2026-12-24T01:28:54.931Z",
     "result": "verified",
-    "runId": "20261224T010147Z-46600f",
+    "runId": "20261224T012545Z-d2fb27",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
-        "22 relevant change(s) since the verified run"
+        "baseline commit cbbf0e499738 is no longer in history: compared by content fingerprints",
+        "3 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
         {
           "change": "modified",
-          "key": "reloop/web/public/app-routes.json#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/api/queries/library-local-copy.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/api/queries/library.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
           "key": "reloop/web/src/app/api/queries/scale.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/components/choose-mode-dialog.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/components/new-project-dialog.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/components/project-dialogs.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/lib/video-upload.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/scale/builder.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/scale/confirm-contents.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/scale/piece-tooltip.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/scale/request-steps.tsx#*",
           "reason": "file tracked as a whole: lifecycle impact cannot be classified"
         },
         {
@@ -449,73 +390,14 @@
         },
         {
           "change": "modified",
-          "key": "reloop/web/src/app/routes/scale/scale-model.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/scale/video-row.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/attentive-status.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/length-limits.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/production/catalog.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/comun/scale-labels.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
           "key": "reloop/web/src/server/routes/scale.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/scale-boards.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/skills.ts#*",
           "reason": "file tracked as a whole: lifecycle impact cannot be classified"
         }
       ],
       "suggestedScope": [
-        "reloop/web/public/app-routes.json (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/api/queries/library-local-copy.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/app/api/queries/library.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
         "reloop/web/src/app/api/queries/scale.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/app/components/choose-mode-dialog.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/components/new-project-dialog.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/components/project-dialogs.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/lib/video-upload.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/routes/scale/builder.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/routes/scale/confirm-contents.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/routes/scale/piece-tooltip.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/routes/scale/request-steps.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
         "reloop/web/src/app/routes/scale/scale-controller.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/routes/scale/scale-model.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/routes/scale/video-row.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/attentive-status.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/length-limits.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/production/catalog.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/scale-labels.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/server/routes/scale.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/storage/scale-boards.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/storage/skills.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections"
+        "reloop/web/src/server/routes/scale.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections"
       ]
     },
     "skill": {
@@ -531,7 +413,7 @@
       "name": "optimistic-action-mutations",
       "version": "1.3.0"
     },
-    "summary": "El pedido individual queda al alcance y mantiene los identificadores que usa la cola.",
-    "report": "runs/20261224T010147Z-46600f.json"
+    "summary": "Los pedidos y los reintentos conservan el último estado confirmado al cambiar de pantalla. Solo una versión nueva reabre la cola. La respuesta del servidor identifica la misma cola para los dos clientes.",
+    "report": "runs/20261224T012545Z-d2fb27.json"
   }
 }

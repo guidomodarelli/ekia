@@ -369,6 +369,22 @@ describe("render queue", () => {
 });
 
 describe("helper and styles", () => {
+  const queueDiagnosis =
+    "ERROR: el estado del proceso no distingue una cola actualizada. POR QUÉ: otro dispositivo puede regenerar después de borrar. CÓMO: en server/routes/scale.ts devolvé la misma versión que el listado de pedidos solo para el proyecto consultado.";
+
+  it("reports just the requested board's queue version with the helper status", async () => {
+    const id = "otra-pantalla";
+    const path = "/api/scale/" + id;
+    await reloop.json("PUT", path, { json: board(id) });
+    const status = () => reloop.json("GET", "/api/scale-helper?board=" + id);
+    assert.deepEqual(await status(), [200, { alive: false, queueVersion: null }], queueDiagnosis);
+    await reloop.json("POST", path + "/render", { json: { fuente: "f1", piezas: ["G1"] } });
+    const [, queue] = await reloop.json<{ queueVersion: string }>("GET", path + "/render");
+    assert.isString(queue.queueVersion, queueDiagnosis);
+    assert.deepEqual(await status(), [200, { alive: false, queueVersion: queue.queueVersion }], queueDiagnosis);
+    assert.equal((await reloop.json("GET", "/api/scale-helper?board=../"))[0], 400, queueDiagnosis);
+  });
+
   it("knows when the automatic render is on", async () => {
     expect(await reloop.json("GET", "/api/scale-helper")).toEqual([200, { alive: false }]);
     expect(await reloop.json("POST", "/api/scale-helper", { json: {} })).toEqual([200, { ok: true }]);

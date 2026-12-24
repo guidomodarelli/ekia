@@ -26,6 +26,7 @@ import {
   type ProjectUpdateAnswer,
   type RenderBatchAnswer,
   type RenderJob,
+  type RenderQueue,
   type VideoStyle,
 } from "../../api/queries/scale.ts";
 import { messageForPerson, reasonForPerson } from "../../components/api-error-notice.tsx";
@@ -138,8 +139,6 @@ export function useScaleController(deps: ScaleControllerDeps) {
   const videos = useQuery({ ...videosQuery(api), refetchInterval: VIDEOS_POLL_MS });
   const folders = useQuery(foldersQuery(api));
   const styles = useQuery(stylesQuery(api));
-  const helper = useQuery({ ...helperQuery(api), enabled: hasBuilder });
-  const helperAlive = helper.isSuccess ? helper.data : !helper.isError;
   const videoList: ReloopVideoRow[] = videos.data ?? [];
   const folderList: Folder[] = folders.data ?? [];
   const styleList: VideoStyle[] = styles.isSuccess ? styles.data : [];
@@ -147,10 +146,28 @@ export function useScaleController(deps: ScaleControllerDeps) {
     ...jobsQuery(api, projectId ?? "", (list) => list.some(jobActive)),
     enabled: !!projectId && hasBuilder,
   });
-  const rawJobs: RenderJob[] = jobs.data ?? [];
+  const rawJobs = jobs.data?.trabajos ?? [];
+  const libraryIds = new Set(videoList.map((video) => video.vid));
+  const finishedNotListed = videos.data
+    ? rawJobs.flatMap((job) => (job.vid && !libraryIds.has(job.vid) ? [job.vid] : [])).join(",")
+    : "";
+  const hasActiveJobs = rawJobs.some(jobActive);
+  const watchBoard = hasBuilder && finishedNotListed && !hasActiveJobs ? projectId : null;
+  const helper = useQuery({
+    ...helperQuery(api, watchBoard),
+    enabled: hasBuilder && !!videos.data && !!jobs.data,
+    // The worker's status is shared, the queue version belongs only to the requested board.
+    placeholderData: (previous) => previous && { alive: previous.alive },
+  });
+  const helperAlive = helper.isSuccess && helper.data.alive;
+  const queueVersion = jobs.data?.queueVersion;
+  // Ignore the cached heartbeat from before the most recent queue read.
+  const observedVersion = helper.dataUpdatedAt > jobs.dataUpdatedAt ? helper.data?.queueVersion : undefined;
   // A missing query is not an empty library. Keep the last good result if a refresh fails.
-  const ready = videos.data && folders.data && (!hasBuilder || jobs.data);
-  const syncError = [videos, folders, ...(hasBuilder ? [jobs] : [])].find((query) => query.isError);
+  const ready = videos.data && folders.data && (!hasBuilder || (jobs.data && (!hasActiveJobs || !helper.isPending)));
+  const syncError = [videos, folders, ...(hasBuilder ? [jobs] : []), ...(watchBoard ? [helper] : [])].find(
+    (query) => query.isError,
+  );
 
   // ---- other boards: the pieces imported into a draft and the importer's list
   const [wantedBoards, setWantedBoards] = useState<string[]>([]);
@@ -186,14 +203,16 @@ export function useScaleController(deps: ScaleControllerDeps) {
   const folderName = folderList.find((folder) => folder.id === boardData?.carpeta)?.name ?? "tu carpeta";
   const updatedAt = videos.isSuccess && videos.dataUpdatedAt ? videos.dataUpdatedAt : null;
 
-  // Refresh the library once for new deliveries, even if an older one is still in the trash.
-  const libraryIds = new Set(videoList.map((video) => video.vid));
-  const finishedNotListed = videos.data
-    ? rawJobs.flatMap((job) => (job.vid && !libraryIds.has(job.vid) ? [job.vid] : [])).join(",")
-    : "";
+  // The library may not have listed a fresh delivery yet.
   useEffect(() => {
     if (finishedNotListed) void queryClient.invalidateQueries({ queryKey: LIBRARY_KEYS.videos });
   }, [finishedNotListed, queryClient]);
+
+  // A trashed delivery stops polling, but another device can request a replacement at any time.
+  useEffect(() => {
+    if (watchBoard && observedVersion !== undefined && observedVersion !== queueVersion)
+      void queryClient.invalidateQueries({ queryKey: SCALE_KEYS.jobs(watchBoard) });
+  }, [watchBoard, observedVersion, queueVersion, queryClient]);
 
   // ---- «Claude atento»: the same state as the floating button
   const attentive: AttentiveNow = {
@@ -285,14 +304,14 @@ export function useScaleController(deps: ScaleControllerDeps) {
   // ---- the queue in the cache
   const putJobs = (changed: readonly RenderJob[], removed: readonly string[] = []) => {
     if (!projectId) return;
-    queryClient.setQueryData<RenderJob[]>(SCALE_KEYS.jobs(projectId), (list) => {
-      const next = (list ?? []).filter((job) => !removed.includes(job.id));
+    queryClient.setQueryData<RenderQueue>(SCALE_KEYS.jobs(projectId), (queue) => {
+      const next = (queue?.trabajos ?? []).filter((job) => !removed.includes(job.id));
       for (const job of changed) {
         const index = next.findIndex((existing) => existing.id === job.id);
         if (index >= 0) next[index] = job;
         else next.push(job);
       }
-      return next;
+      return { trabajos: next, queueVersion: queue?.queueVersion ?? null };
     });
   };
 

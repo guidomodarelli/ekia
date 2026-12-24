@@ -521,6 +521,31 @@ describe("scale: the board", () => {
     );
   });
 
+  it("keeps the board and retries a failed check for replacements on another device", async () => {
+    const status = "GET /api/scale-helper?board=mate";
+    const queue = "GET /api/scale/mate/render";
+    const job = JOBS[3]!;
+    const server = await startScaleReloop({
+      "GET /api/videos": { status: 200, body: [] },
+      [queue]: { status: 200, body: { trabajos: [job], queueVersion: "original" } },
+      [status]: { status: 500, body: { error: "No se pudo consultar la cola" } },
+    });
+    mountAt("/scale?p=mate", server);
+    const again = await screen.findByRole("button", { name: "Probar de nuevo" });
+    const diagnosis =
+      "ERROR: no se pudo recuperar el pedido de otra pantalla. POR QUÉ: un error de actualización no debe ocultar el tablero ni dejarlo desactualizado. CÓMO: revisá syncError y la versión de la cola en scale-controller.tsx.";
+    const row = screen.queryByRole("listitem", { name: "Variante hecha" });
+    assert.isNotNull(row, diagnosis);
+    server.routes[status] = { status: 200, body: { alive: false, queueVersion: "pedido" } };
+    server.routes[queue] = {
+      status: 200,
+      body: { trabajos: [{ ...job, vid: undefined, estado: "aclaude" }], queueVersion: "pedido" },
+    };
+    fireEvent.click(again);
+    await within(row).findByText("Espera a Claude");
+    assert.isNull(screen.queryByRole("button", { name: "Probar de nuevo" }), diagnosis);
+  });
+
   it.each(["/api/videos", "/api/scale/mate/render"])("does not treat an unavailable %s as a deletion", async (path) => {
     const server = await startScaleReloop({ ["GET " + path]: { status: 500, body: { error: "Sin respuesta" } } });
     mountAt("/scale?p=mate", server);

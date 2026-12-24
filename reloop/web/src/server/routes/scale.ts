@@ -14,6 +14,7 @@ import {
   jsonBody,
   objectOrEmpty,
   objectOrNull,
+  queryOf,
   sendJson,
   sendJsonStatus,
 } from "../http.ts";
@@ -781,8 +782,8 @@ const renderRoutes = new Hono<ReloopEnv>()
   .use("/api/scale/:board/render", requireOwner)
   .use("/api/scale/:board/render/*", requireOwner)
   .get("/api/scale/:board/render", async (c) => {
-    const { queue } = await readQueue(c.env, boardIdOf(c));
-    return sendJson(c, { trabajos: queue.trabajos });
+    const { queue, etag } = await readQueue(c.env, boardIdOf(c));
+    return sendJson(c, { trabajos: queue.trabajos, queueVersion: etag });
   })
   .post("/api/scale/:board/render", jsonBody<RenderSent>(), async (c) =>
     queueRender(c, boardIdOf(c), objectOrEmpty(c.req.valid("json"))),
@@ -803,7 +804,16 @@ const renderRoutes = new Hono<ReloopEnv>()
 export const scaleRoutes = new Hono<ReloopEnv>()
   // (v2.6) the helper reports every 15 s that it is on: if it does not, the page shows its requests as «Espera a Claude»
   .use("/api/scale-helper", requireOwner)
-  .get("/api/scale-helper", async (c) => sendJson(c, { alive: await scaleHelperAlive(c.env) }))
+  .get("/api/scale-helper", queryOf<{ board?: string }>(), async (c) => {
+    const board = c.req.query("board");
+    if (board !== undefined && !isBoardId(board)) fail(400, "El identificador del proyecto no es válido");
+    // A missing delivery can be requested on another device. Check only the metadata until the queue changes.
+    const [alive, queue] = await Promise.all([
+      scaleHelperAlive(c.env),
+      board ? c.env.VIDEOS.head(queueKey(board)) : null,
+    ]);
+    return sendJson(c, { alive, ...(board ? { queueVersion: queue?.etag ?? null } : {}) });
+  })
   .post("/api/scale-helper", jsonBody<{ alive?: boolean }>(), async (c) => {
     await setScaleHelperAlive(c.env, objectOrEmpty(c.req.valid("json")).alive !== false);
     return sendJson(c, { ok: true as const });
