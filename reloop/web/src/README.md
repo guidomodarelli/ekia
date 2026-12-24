@@ -261,9 +261,10 @@ Convenciones:
 En la instalación local, **Hoy** abre en `/`. Los enlaces anteriores con `?carpeta=` o `?estado=` siguen abriendo
 `/biblioteca`. Los accesos sin espacio de trabajo local entran a la biblioteca. Las vistas de producción se sirven desde
 `app/routes/production/`. En Lite, el inicio de producción está en `/lite/hoy` y `/lite` conserva los videos.
-`/proyectos` (Tus piezas) y `/memoria` (Lo que Claude recuerda) no están en el menú: se llega desde Hoy, un pedido o una
-pieza. El público y el objetivo de cada pieza, y lo que hay que repetir siempre, los informa el asistente al terminar un
-pedido (`context` y `remember` en `JobReport`); ninguna pantalla los pide.
+**Hoy** prioriza lo pendiente y **Tus piezas** (`/proyectos`, `/lite/proyectos`) permite buscar y filtrar todo.
+El menú lleva a ambas. **Lo que Claude recuerda** (`/memoria`) se abre desde un pedido o una pieza.
+El asistente informa el público, el objetivo y lo que tiene que recordar al terminar cada pedido
+(`context` y `remember` en `JobReport`).
 El [recorrido de producción](../../../tools/production.md) explica cómo se vinculan las piezas y los pedidos.
 
 Hoy, Crear, Biblioteca y los editores comparten la barra izquierda
@@ -275,10 +276,13 @@ Hoy, Crear, Biblioteca y los editores comparten la barra izquierda
 </SidebarLayout>
 ```
 
-- `active`: `"today" | "create" | "library" | "preproduction" | "ideas" | "series" | "stories" | "studio" | "scale"`. La biblioteca pasa además `currentFolderId` y
-  `libraryActions` (Papelera).
-- En menos de 768 px la barra se esconde y el primer botón de la cabecera («Abrir el menú») la abre como panel; un link,
-  tocar afuera o Escape la cierran. Abierta como panel, marca `data-modal-open` y los atajos del video no corren.
+- `active` identifica la sección actual (`SidebarSection`). La biblioteca pasa además `currentFolderId` y
+  `libraryActions` para la papelera.
+- Con menos de 768 px, «Abrir el menú» abre el panel. Los enlaces a secciones van antes de las carpetas.
+  El panel consulta los datos al abrirse. Se cierra al seguir un enlace, tocar afuera o pulsar Escape.
+  Mientras está abierto, `data-modal-open` desactiva los atajos del video.
+- En Lite local, `SidebarPanelLayout` muestra el mismo menú. `lite: true` mantiene las rutas de producción en Lite.
+  Los cinco atajos de abajo siguen disponibles sin abrir el panel.
 - El video (`/v/$id`) necesita todo el ancho: usa `SidebarPanelLayout` (la barra siempre como panel) y pone
   `<SidebarToggle />` (☰, solo el dueño) en su cabecera.
 - Las carpetas llevan `data-drop-folder`: la biblioteca escucha ahí cuando arrastrás videos para moverlos.

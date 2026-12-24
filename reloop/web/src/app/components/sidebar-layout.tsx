@@ -1,10 +1,10 @@
 /**
  * The frames of the pages with the shared sidebar ({@link AppSidebar}):
  *
- * - {@link SidebarLayout} (the library, Guiones, Estudio, Contenido a escala): the sidebar on the left and, on the
+ * - {@link SidebarLayout} (the library, Guiones, Estudio, Variantes de video): the sidebar on the left and, on the
  *   right, a header that stays on top and the page. Under 768 px the sidebar hides and the header's first button
  *   («Abrir el menú») opens it as a panel; following a link, tapping outside or Escape closes it.
- * - {@link SidebarPanelLayout} (the video page, which needs the whole width): the sidebar is always a panel; the page
+ * - {@link SidebarPanelLayout} (Lite and the video page, which need the whole width): the sidebar is always a panel; the page
  *   puts {@link SidebarToggle} (its ☰) where it wants.
  *
  * ```tsx

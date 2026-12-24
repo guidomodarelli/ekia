@@ -107,6 +107,113 @@ it("reserva Bricolage Grotesque 800 y el espaciado compacto para los títulos de
   expect.soft(await typography(dialog.getByRole("heading", { name: "Nuevo proyecto" })), message).toEqual(titleStyle);
 });
 
+it.for([
+  { from: "/lite", to: "/lite/proyectos" },
+  { from: "/lite/hoy", to: "/lite/proyectos" },
+  { from: "/", to: "/proyectos" },
+])("abre el mismo menú desde $from y conserva la versión elegida", async ({ from, to }, { onTestFinished }) => {
+  const message =
+    "ERROR: el celular perdió un destino o saltó de versión. POR QUÉ: desde Lite y desde la app completa se tiene que poder encontrar y retomar cualquier pieza. CÓMO: revisá el menú compartido en app-sidebar.tsx y los enlaces de producción.";
+  const folders = Array.from({ length: 30 }, (_, index) => ({
+    id: "folder" + index,
+    name: "Temas pendientes " + index,
+  }));
+  const routes = {
+    ...screenRoutes("lite"),
+    ...screenRoutes("production"),
+    "GET /api/folders": { status: 200, body: folders },
+  };
+  const viewport = from === "/lite" ? { name: "celular angosto", width: 320, height: 844 } : VIEWPORTS[1]!;
+  const { page, context, asked } = await openScreen(browser, viewport, routes, app.url);
+  onTestFinished(() => context.close());
+  await page.goto(app.url + from);
+  await page.waitForLoadState("networkidle");
+  if (from === "/lite") {
+    const heading = page.getByRole("heading", { name: "Revisar" });
+    const fits = await heading.evaluate(
+      (title) =>
+        title.getBoundingClientRect().height <= Math.ceil(parseFloat(getComputedStyle(title).lineHeight)) &&
+        title.scrollWidth <= title.clientWidth,
+    );
+    assert.isTrue(
+      fits,
+      "ERROR: el título Revisar se corta en el celular. POR QUÉ: la barra pierde una línea al lado del menú. CÓMO: en lite/home-page.tsx verificá el ancho con Subir y Seleccionar a 320 px.",
+    );
+  }
+  assert.isFalse(
+    asked.includes("GET /api/storage") || asked.includes("GET /api/folders"),
+    "ERROR: se carga el almacenamiento o las carpetas con el menú cerrado. POR QUÉ: suma esperas a cada pantalla del celular. CÓMO: montá los datos de AppSidebar dentro del panel de sidebar.tsx.",
+  );
+  const toggle = page.getByRole("button", { name: "Abrir el menú" });
+  assert.isTrue(await toggle.isVisible(), message);
+  await toggle.click();
+  const panel = page.getByRole("navigation", { name: "Reloop", exact: true });
+  await panel.waitFor();
+  await panel.getByRole("link", { name: "Temas pendientes 29", exact: true }).waitFor();
+  const variants = panel.getByRole("link", { name: "Variantes de video" });
+  await expect
+    .poll(async () => (await inViewWithoutScrolling(variants)).inView, {
+      message:
+        "ERROR: con muchas carpetas las herramientas desaparecen de la vista. POR QUÉ: abrir el menú no alcanza para encontrar la otra sección. CÓMO: en app-sidebar.tsx mantené primero los destinos del menú del celular.",
+    })
+    .toBe(true);
+  for (const name of ["Hoy", "Crear", "Revisar en Lite", "Guiones", "Historias", "Estudio", "Variantes de video"]) {
+    assert.isTrue(await panel.getByRole("link", { name, exact: true }).isVisible(), message);
+  }
+  const rowHeight = await variants.evaluate((link) => link.getBoundingClientRect().height);
+  assert.isAtLeast(
+    rowHeight,
+    32,
+    "ERROR: las carpetas comprimen los enlaces del menú. POR QUÉ: se superponen los íconos y cuesta tocarlos. CÓMO: conservá la altura de las filas en ui/sidebar.tsx y dejá desplazar el panel.",
+  );
+  await panel.getByRole("link", { name: "Tus piezas" }).click();
+  await page.getByRole("searchbox", { name: "Buscar piezas" }).waitFor();
+  assert.equal(new URL(page.url()).pathname, to, message);
+  assert.equal(await clicksOn(page), 2, message);
+  await panel.waitFor({ state: "hidden" });
+  await toggle.click();
+  const current = panel.locator('a[aria-current="page"]');
+  await panel.waitFor();
+  assert.deepEqual(await current.allTextContents(), ["Tus piezas"], message);
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "hidden" });
+  await expect
+    .poll(() => toggle.evaluate((element) => element === document.activeElement), {
+      message:
+        "ERROR: se pierde el foco al cerrar el menú. POR QUÉ: la persona que usa el teclado tiene que volver a buscar el botón. CÓMO: devolvé el foco al disparador en ui/sidebar.tsx.",
+    })
+    .toBe(true);
+  if (from.startsWith("/lite")) {
+    const tabs = page.getByRole("navigation", { name: "Secciones" });
+    assert.deepEqual(
+      await tabs.getByRole("link").allInnerTexts(),
+      ["Hoy", "Crear", "Revisar", "Guiones", "Historias"],
+      message,
+    );
+  }
+});
+
+it("mantiene el foco en Pedir o buscar cuando termina de cerrarse el menú", async ({ onTestFinished }) => {
+  const { page, context } = await openScreen(browser, VIEWPORTS[1]!, screenRoutes("lite"), app.url);
+  onTestFinished(() => context.close());
+  await page.goto(app.url + "/lite");
+  await page.getByRole("button", { name: "Abrir el menú" }).click();
+  const menu = page.getByRole("dialog", { name: "Menú de Reloop" });
+  await menu.getByRole("button", { name: /Pedir o buscar/ }).click();
+  const request = page.getByRole("dialog", { name: "Pedir o buscar" });
+  const input = request.getByRole("textbox", { name: "Tu pedido" });
+  await input.waitFor();
+  await page.getByText("Menú de Reloop", { exact: true }).waitFor({ state: "detached" });
+  await page.keyboard.type("Mate");
+  assert.equal(
+    await input.inputValue(),
+    "Mate",
+    "ERROR: al cerrar el menú se pierde lo escrito. POR QUÉ: el foco vuelve al botón aunque ya se abrió el pedido. CÓMO: respetá el foco de la nueva hoja al cerrar el panel de ui/reui/sidebar.tsx.",
+  );
+  await page.keyboard.press("Escape");
+  await request.waitFor({ state: "hidden" });
+});
+
 it("muestra la ficha sin reservar espacio para una miniatura rota", async ({ onTestFinished }) => {
   const { context, page } = await openScreen(browser, VIEWPORTS[1]!, screenRoutes("scale"), app.url);
   onTestFinished(() => context.close());

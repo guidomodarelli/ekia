@@ -108,7 +108,7 @@ export function Today({ data, lite, params }: ScreenProps) {
           </Button>
         ) : null}
         {data.projects.length ? (
-          <Button variant="ghost" asChild>
+          <Button variant="ghost" asChild className={lite ? undefined : "md:hidden"}>
             <LocalLink href={address("projects", lite)}>
               <Layers3 />
               Tus piezas

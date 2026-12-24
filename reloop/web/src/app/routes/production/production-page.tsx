@@ -4,7 +4,7 @@ import { Navigate, useLocation } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect } from "react";
 import { Plus, Search } from "lucide-react";
 import { Button } from "../../../ui/button.tsx";
-import { SidebarLayout } from "../../components/sidebar-layout.tsx";
+import { SidebarLayout, SidebarPanelLayout, SidebarToggle } from "../../components/sidebar-layout.tsx";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
 import { LiteNavigation } from "../lite/home-page.tsx";
 import { BOTTOM_SAFE_AREA } from "../lite/lite-classes.ts";
@@ -75,16 +75,19 @@ function Workspace({ section, lite }: { section: Section; lite: boolean }) {
   );
   if (lite)
     return (
-      <section className="min-h-svh select-text" style={{ paddingBottom: BOTTOM_SAFE_AREA }}>
-        <header className="flex min-h-14 flex-wrap items-center gap-1 border-b px-4 pt-[env(safe-area-inset-top,0px)]">
-          {header}
-        </header>
-        {body}
-        <LiteNavigation />
-      </section>
+      <SidebarPanelLayout sidebar={{ active: section, lite }}>
+        <section className="min-h-svh select-text" style={{ paddingBottom: BOTTOM_SAFE_AREA }}>
+          <header className="flex min-h-14 flex-wrap items-center gap-1 border-b px-4 pt-[env(safe-area-inset-top,0px)]">
+            <SidebarToggle />
+            {header}
+          </header>
+          {body}
+          <LiteNavigation />
+        </section>
+      </SidebarPanelLayout>
     );
   return (
-    <SidebarLayout sidebar={{ active: section === "create" ? "create" : "today" }} header={header}>
+    <SidebarLayout sidebar={{ active: section }} header={header}>
       {body}
     </SidebarLayout>
   );

@@ -7,13 +7,14 @@
 import { SCALE_TITLE } from "../../comun/scale-labels.ts";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { CalendarRange, Lightbulb, Smartphone, Sun, Search, Plus } from "lucide-react";
+import { CalendarRange, Layers3, Lightbulb, Smartphone, Sun, Search, Plus, SquarePlay } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
-import { SidebarColumn, SidebarHeading, SidebarItem, useCloseSidebarPanel } from "../../ui/sidebar.tsx";
+import { SidebarColumn, SidebarHeading, SidebarItem, useSidebarPanel } from "../../ui/sidebar.tsx";
 import { ProgressBar } from "../../ui/feedback.tsx";
 import { Tooltip } from "../../ui/tooltip.tsx";
 import { SidebarMenuSub } from "../../ui/sidebar-menu.tsx";
 import { hasLocalWorkspace } from "../lib/device.ts";
+import { address, LocalLink, sections, type Section } from "../routes/production/links.tsx";
 import { openQuickRequest } from "../routes/production/quick-request.tsx";
 import { useApi } from "../api/api-context.tsx";
 import { foldersQuery, storageQuery, videosQuery, type Folder, type StorageUsage } from "../api/queries/library.ts";
@@ -24,12 +25,14 @@ import { FolderIcon, LibraryIcon, ScaleIcon, ScriptsIcon, StudioIcon } from "./i
 
 /** The sections of the sidebar; the page says which one it is. */
 export type SidebarSection =
-  "today" | "create" | "library" | "preproduction" | "ideas" | "series" | "stories" | "studio" | "scale";
+  Section | "review" | "library" | "preproduction" | "ideas" | "series" | "stories" | "studio" | "scale";
 
 /** What a page tells the sidebar. */
 export interface AppSidebarProps {
   /** The page's section, marked as current. */
   active: SidebarSection;
+  /** Keep production links in the version the person is using. */
+  lite?: boolean;
   /** The library's open folder (only the library passes it): marked, with its branch unfolded. */
   currentFolderId?: string | null;
   /** What goes under the sections (the library puts «Papelera»). */
@@ -93,12 +96,27 @@ function Count({ value }: { value: number }) {
  * @param props the current section and, in the library, the open folder and its actions.
  * @returns the navigation.
  */
-export function AppSidebar({ active, currentFolderId = null, libraryActions }: AppSidebarProps) {
+export function AppSidebar(props: AppSidebarProps) {
+  return (
+    <SidebarColumn label="Reloop">
+      <SidebarLinks {...props} />
+    </SidebarColumn>
+  );
+}
+
+const PRODUCTION_LINKS = [
+  { section: "today", icon: Sun },
+  { section: "create", icon: Plus },
+  { section: "projects", icon: Layers3 },
+] as const;
+
+/** The panel mounts its contents only when opened, so a closed menu never fetches library data. */
+function SidebarLinks({ active, lite = false, currentFolderId = null, libraryActions }: AppSidebarProps) {
   const api = useApi();
   const videos = useQuery(videosQuery(api));
   const folders = useQuery(foldersQuery(api));
   const storage = useQuery(storageQuery(api));
-  const closePanel = useCloseSidebarPanel();
+  const { isPanel, closePanel } = useSidebarPanel();
   const navigate = useNavigate();
   const folderList: Folder[] = folders.isSuccess ? folders.data : [];
   const videoCount = videos.isSuccess ? videos.data.length : 0;
@@ -133,8 +151,39 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
     void navigate({ to: "/biblioteca", search: {} });
   };
 
+  // Keep all destinations in reach when a long folder list arrives in an open phone menu.
+  const folderLinks = rows.length ? (
+    <>
+      <SidebarHeading>Carpetas</SidebarHeading>
+      <SidebarMenuSub>
+        {rows.map(({ folder, depth }) => (
+          <li key={folder.id}>
+            <SidebarItem
+              asChild
+              compact
+              className={isPanel ? "h-auto min-h-8" : undefined}
+              depth={depth}
+              current={active === "library" && currentFolderId === folder.id}
+            >
+              <Link
+                to="/biblioteca"
+                search={{ carpeta: folder.id }}
+                {...{ [DROP_FOLDER_ATTRIBUTE]: folder.id }}
+                onClick={closePanel}
+              >
+                <FolderIcon />
+                <span className={isPanel ? "min-w-0 wrap-anywhere" : "min-w-0 truncate"}>{folder.name}</span>
+                <Count value={countIn(folder.id)} />
+              </Link>
+            </SidebarItem>
+          </li>
+        ))}
+      </SidebarMenuSub>
+    </>
+  ) : null;
+
   return (
-    <SidebarColumn label="Reloop">
+    <>
       <Tooltip label="Ir a la biblioteca" side="right">
         <a href="/biblioteca" className="mb-6 block self-start" onClick={goToLibrary}>
           <img src="/logo.svg" alt="Reloop, ir a la biblioteca" className="block h-7" />
@@ -150,22 +199,26 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
             }}
           >
             <Search aria-hidden="true" /> Pedir o buscar{" "}
-            <span className="ml-auto text-xs text-muted-foreground" aria-hidden="true">
+            <span className="ml-auto text-xs text-muted-foreground max-md:hidden" aria-hidden="true">
               Ctrl K
             </span>
           </SidebarItem>
-          <SidebarItem asChild current={active === "today"}>
-            <Link to="/" activeOptions={{ exact: true }} onClick={closePanel}>
-              <Sun aria-hidden="true" />
-              Hoy
-            </Link>
-          </SidebarItem>
-          <SidebarItem asChild current={active === "create"}>
-            <Link to="/crear" onClick={closePanel}>
-              <Plus aria-hidden="true" />
-              Crear
-            </Link>
-          </SidebarItem>
+          {PRODUCTION_LINKS.map(({ section, icon: Icon }) => (
+            <SidebarItem key={section} asChild current={active === section}>
+              <LocalLink href={address(section, lite)} onClick={closePanel}>
+                <Icon aria-hidden="true" />
+                {sections[section]}
+              </LocalLink>
+            </SidebarItem>
+          ))}
+          {isPanel ? (
+            <SidebarItem asChild current={active === "review"}>
+              <Link to="/lite" activeOptions={{ exact: true }} onClick={closePanel}>
+                <SquarePlay aria-hidden="true" />
+                Revisar en Lite
+              </Link>
+            </SidebarItem>
+          ) : null}
         </>
       ) : null}
       <SidebarItem asChild current={libraryIsCurrent}>
@@ -175,32 +228,7 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
           <Count value={videoCount} />
         </a>
       </SidebarItem>
-      {rows.length ? <SidebarHeading>Carpetas</SidebarHeading> : null}
-      {rows.length ? (
-        <SidebarMenuSub>
-          {rows.map(({ folder, depth }) => (
-            <li key={folder.id}>
-              <SidebarItem
-                asChild
-                compact
-                depth={depth}
-                current={active === "library" && currentFolderId === folder.id}
-              >
-                <Link
-                  to="/biblioteca"
-                  search={{ carpeta: folder.id }}
-                  {...{ [DROP_FOLDER_ATTRIBUTE]: folder.id }}
-                  onClick={closePanel}
-                >
-                  <FolderIcon />
-                  <span className="min-w-0 truncate">{folder.name}</span>
-                  <Count value={countIn(folder.id)} />
-                </Link>
-              </SidebarItem>
-            </li>
-          ))}
-        </SidebarMenuSub>
-      ) : null}
+      {isPanel ? null : folderLinks}
       <SidebarHeading>Herramientas</SidebarHeading>
       <SidebarItem asChild current={active === "preproduction"}>
         <Link to="/preproduction" hash={ALL_SCRIPTS_HASH} onClick={closePanel}>
@@ -238,6 +266,7 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
           {SCALE_TITLE}
         </Link>
       </SidebarItem>
+      {isPanel ? folderLinks : null}
       {/* last, so it does not move the sections: only the library has it */}
       {libraryActions}
       {/* The storage sits at the very bottom («Claude atento» floats at the bottom right, not over the sidebar). */}
@@ -253,6 +282,6 @@ export function AppSidebar({ active, currentFolderId = null, libraryActions }: A
           <p className="mt-2 text-xs text-muted-foreground">–</p>
         )}
       </section>
-    </SidebarColumn>
+    </>
   );
 }

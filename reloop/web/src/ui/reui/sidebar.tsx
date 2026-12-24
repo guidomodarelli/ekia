@@ -110,7 +110,10 @@ function SidebarProvider({
         className={cn("group/sidebar-wrapper flex min-h-svh w-full has-data-[variant=inset]:bg-sidebar", className)}
         {...props}
       >
-        {children}
+        {/* Reloop: the header trigger and the off-canvas panel share the same Sheet so Escape restores focus. */}
+        <Sheet open={openMobile} onOpenChange={setOpenMobile}>
+          {children}
+        </Sheet>
       </div>
     </SidebarContext.Provider>
   );
@@ -129,7 +132,7 @@ function Sidebar({
   variant?: "sidebar" | "floating" | "inset";
   collapsible?: "offcanvas" | "icon" | "none";
 }) {
-  const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+  const { isMobile, state } = useSidebar();
 
   if (collapsible === "none") {
     return (
@@ -145,28 +148,31 @@ function Sidebar({
 
   if (isMobile) {
     return (
-      <Sheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
-        <SheetContent
-          dir={dir}
-          data-sidebar="sidebar"
-          data-slot="sidebar"
-          data-mobile="true"
-          data-modal-open=""
-          className="w-(--sidebar-width) max-w-[86vw] bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
-          style={
-            {
-              "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
-            } as React.CSSProperties
-          }
-          side={side}
-        >
-          <SheetHeader className="sr-only">
-            <SheetTitle>Menú de Reloop</SheetTitle>
-            <SheetDescription>Las secciones y las carpetas de Reloop.</SheetDescription>
-          </SheetHeader>
-          <div className="flex h-full w-full flex-col">{children}</div>
-        </SheetContent>
-      </Sheet>
+      <SheetContent
+        {...props}
+        dir={dir}
+        data-sidebar="sidebar"
+        data-slot="sidebar"
+        data-mobile="true"
+        data-modal-open=""
+        onCloseAutoFocus={(event) => {
+          // Reloop: a link can open another dialog before the panel finishes closing.
+          if (document.activeElement?.closest("[data-modal-open]")) event.preventDefault();
+        }}
+        className="w-(--sidebar-width) max-w-[86vw] bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
+        style={
+          {
+            "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
+          } as React.CSSProperties
+        }
+        side={side}
+      >
+        <SheetHeader className="sr-only">
+          <SheetTitle>Menú de Reloop</SheetTitle>
+          <SheetDescription>Las secciones y las carpetas de Reloop.</SheetDescription>
+        </SheetHeader>
+        <div className="flex h-full w-full flex-col">{children}</div>
+      </SheetContent>
     );
   }
 
