@@ -1,3 +1,4 @@
+import { Layers3 } from "lucide-react";
 /**
  * The library (`/biblioteca`): the videos and folders, with the status filter, the search, squares or list, the selection and
  * its bulk actions, the trash, Claude atento per video and «Nuevo video». The rules of what each view shows live in
@@ -494,7 +495,10 @@ export function LibraryPage() {
               ) : null}
               {!shownFolder && hasLocalWorkspace() ? (
                 <Button variant="outline" size="sm" asChild>
-                  <LocalLink href={productionAddress("projects", false)}>Tus piezas</LocalLink>
+                  <LocalLink href={productionAddress("projects", false)}>
+                    <Layers3 aria-hidden="true" />
+                    Tus piezas
+                  </LocalLink>
                 </Button>
               ) : null}
               {view.sections.length ? (

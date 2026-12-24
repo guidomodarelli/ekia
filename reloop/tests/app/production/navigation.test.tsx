@@ -568,6 +568,10 @@ it("keeps five destinations, settings on demand and pieces inside the library", 
     ).toBe(true),
   );
   fireEvent.click(menu.getByRole("link", { name: "Biblioteca" }));
+  expect(
+    (await screen.findByRole("link", { name: "Tus piezas" })).querySelector("svg[aria-hidden=true]"),
+    "ERROR: falta el icono de Tus piezas. POR QUÉ: identifica el acceso. CÓMO: revisá library-page.tsx.",
+  ).toBeTruthy();
   fireEvent.click(await screen.findByRole("link", { name: "Tus piezas" }));
   expect(await screen.findByRole("searchbox", { name: "Buscar piezas" }), `${todayError}`).toBeTruthy();
 });

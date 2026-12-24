@@ -17,7 +17,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useSearch } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
+import { CalendarRange, Plus } from "lucide-react";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -542,7 +542,10 @@ function ScriptWorkspace() {
           <div className="flex flex-1 items-center justify-between gap-2">
             <span className="text-sm font-medium">Guiones</span>
             <Button variant="outline" size="sm" asChild>
-              <Link to="/series">Series</Link>
+              <Link to="/series">
+                <CalendarRange aria-hidden="true" />
+                Series
+              </Link>
             </Button>
           </div>
         ) : (

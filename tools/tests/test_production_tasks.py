@@ -47,26 +47,29 @@ class SavedPiecesTest(unittest.TestCase):
                                      f"ERROR: «{command}» no existe ({answer.stderr[:200]}). POR QUÉ: Claude no puede cumplir el pedido. "
                                      f"CÓMO: corregí TASKS o sumá el subcomando en tools/{tool}.")
 
+    REEL_GUIDE = ("POR QUÉ: la edición automática debe respetar el contexto y la decisión final del autor. "
+                  "CÓMO: revisá TASKS y editorial_prompt en tools/production_jobs.py.")
+
     def test_reel_requests_delegate_routine_decisions_and_preserve_approval(self):
         for kind in ("script", "edit", "freeform"):
             with self.subTest(kind=kind):
                 prompt = production_jobs.editorial_prompt(dict(kind=kind, projectId="idea:1", resources=[], request="Mi reel",
                                                                context={}, outputs=[], messages=[], attempt=1))
                 for decision in ("duración", "estilo", "ganchos", "planos de apoyo", "efectos", "carpeta", "clasificación"):
-                    self.assertIn(decision, prompt, f"Falta delegar {decision} en el pedido de {kind}")
-                self.assertIn("No apruebes por la persona", prompt)
-                self.assertNotIn("No escribas el guion hasta que elija", prompt)
-                self.assertIn("no publiques en redes", prompt)
+                    self.assertIn(decision, prompt, f"ERROR: falta delegar {decision} en {kind}. {self.REEL_GUIDE}")
+                self.assertIn("No apruebes por la persona", prompt, f"ERROR: falta la revisión personal. {self.REEL_GUIDE}")
+                self.assertNotIn("No escribas el guion hasta que elija", prompt, f"ERROR: se bloqueó el guion. {self.REEL_GUIDE}")
+                self.assertIn("no publiques en redes", prompt, f"ERROR: falta bloquear la publicación. {self.REEL_GUIDE}")
 
     def test_series_builds_one_story_across_reels(self):
         prompt = production_jobs.editorial_prompt(dict(kind="series", projectId="project:1", resources=[], request="Mi serie",
                                                        context={}, outputs=[], messages=[], attempt=1))
-        self.assertIn("hilo narrativo", prompt)
-        self.assertIn("cada episodio se entiende solo", prompt)
+        self.assertIn("hilo narrativo", prompt, f"ERROR: falta continuidad. {self.REEL_GUIDE}")
+        self.assertIn("cada episodio se entiende solo", prompt, f"ERROR: falta autonomía por episodio. {self.REEL_GUIDE}")
 
     def test_a_script_preserves_its_origin_and_is_easy_to_record(self):
         for rule in ("idea_id", "episodio_id", "misma intención", "simple de grabar", "No inventes"):
-            self.assertIn(rule, production_jobs.TASKS["script"], f"Falta {rule} para mantener el contexto del guion")
+            self.assertIn(rule, production_jobs.TASKS["script"], f"ERROR: falta {rule} en el guion. {self.REEL_GUIDE}")
 
     def test_a_studio_piece_is_redone_in_place(self):
         for kind in ("carousel", "storySlides"):
