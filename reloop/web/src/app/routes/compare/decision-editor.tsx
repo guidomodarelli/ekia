@@ -2,6 +2,7 @@
 import { hasLocalWorkspace } from "../../lib/device.ts";
 import { ArrowRight, Check, RotateCw, Save, Undo2 } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
+import { cn } from "cn";
 import {
   DIMENSIONS,
   EDIT_DIMENSIONS,
@@ -32,20 +33,27 @@ function ChoiceRow({
   title,
   selected,
   choose,
+  detail = false,
 }: {
   title: string;
   selected: EditSource | undefined;
   choose: (source: EditSource) => void;
+  detail?: boolean;
 }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_3.5rem_3.5rem] items-center gap-2 py-1">
-      <span>{title}</span>
+    <div
+      className={cn(
+        "grid grid-cols-[minmax(0,1fr)_3.5rem_3.5rem] items-center gap-2 py-1",
+        detail && "max-lg:grid-cols-2 max-lg:gap-1",
+      )}
+    >
+      <span className={cn(detail && "max-lg:col-span-2 max-lg:text-center max-lg:wrap-anywhere")}>{title}</span>
       {EDITS.map((source) => (
         <Button
           key={source}
           aria-label={`Conservar ${title} de ${LETTERS[source]}`}
           aria-pressed={selected === source}
-          className="min-h-11 gap-1 lg:min-h-8"
+          className="min-h-11 gap-1 px-1 lg:min-h-8"
           variant={selected === source ? "default" : "outline"}
           onClick={() => choose(source)}
         >
@@ -114,14 +122,22 @@ export function DecisionEditor({ pair, range, valid, lite, decision }: EditorPro
         </h2>
         <p className="m-0 text-muted-foreground">Lo que no elijas queda como en A o como en tu última elección.</p>
       </div>
-      <fieldset ref={options} className="m-0 grid min-w-0 border-none p-0" disabled={decision.locked}>
+      <fieldset
+        ref={options}
+        className="m-0 grid min-w-0 grid-cols-2 gap-x-1.5 border-none p-0 min-[320px]:grid-cols-3 sm:gap-x-4 lg:grid-cols-1"
+        disabled={decision.locked}
+      >
         <legend className="sr-only">Elegí una edición por cada aspecto que quieras conservar</legend>
-        <div className="border-b pb-1 font-medium">
+        <div className="col-span-full mb-1 border-b pb-1 font-medium lg:mb-0">
           <ChoiceRow title={WHOLE_PICTURE} selected={picture} choose={(source) => choose(PICTURE_DIMENSIONS, source)} />
         </div>
         {DIMENSIONS.map((dimension) => (
-          <div key={dimension} className={dimension === "mix" ? "mt-1 border-t pt-1 font-medium" : undefined}>
+          <div
+            key={dimension}
+            className={dimension === "mix" ? "col-span-full mt-1 border-t pt-1 font-medium" : undefined}
+          >
             <ChoiceRow
+              detail={dimension !== "mix"}
               title={EDIT_DIMENSIONS[dimension]}
               selected={choices[dimension]}
               choose={(source) => choose([dimension], source)}
@@ -129,7 +145,7 @@ export function DecisionEditor({ pair, range, valid, lite, decision }: EditorPro
           </div>
         ))}
         {submitted && !hasChoice ? (
-          <p role="alert" className="m-0 text-destructive">
+          <p role="alert" className="col-span-full m-0 text-destructive">
             Elegí qué querés conservar de A o de B.
           </p>
         ) : null}
