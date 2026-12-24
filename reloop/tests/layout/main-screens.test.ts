@@ -438,6 +438,7 @@ it.for([
     partes: Array.from({ length: 30 }, (_, index) => ({ texto: `Parte ${index + 1} de la clase de hoy.` })),
     cierre: "¿Y vos?",
     pedido: { tipo: "comenta", palabra: "CLASE", que: "el material" },
+    descripcion: "¿Cómo preparás una clase? 📚 #Docencia",
     para_grabar: {
       gancho: 1,
       porque: "Presenta la actividad",
@@ -475,7 +476,7 @@ it.for([
   const scriptTab = tabs.getByRole("tab", { name: "Guion", exact: true });
   await scriptTab.focus();
   await page.keyboard.press("ArrowRight");
-  await tabs.getByRole("tab", { name: "Para grabar", selected: true }).waitFor();
+  await tabs.getByRole("tab", { name: "Descripción", selected: true }).waitFor();
   expect(
     await page.getByRole("tooltip").isVisible(),
     "ERROR: la ayuda tapa el plan al abrirlo con la flecha. POR QUÉ: la primera indicación debe quedar visible al cambiar de pestaña. CÓMO: reservá la ayuda flotante para las pestañas inactivas.",
@@ -492,9 +493,9 @@ it.for([
   await expect
     .poll(underlinedTabs, {
       message:
-        "ERROR: el subrayado no sigue a Para grabar. POR QUÉ: la ayuda comparte el botón con la pestaña. CÓMO: conservá la marca de selección aunque cambie el estado de la ayuda.",
+        "ERROR: el subrayado no sigue a Descripción. POR QUÉ: la ayuda comparte el botón con la pestaña. CÓMO: conservá la marca de selección aunque cambie el estado de la ayuda.",
     })
-    .toEqual(["Para grabar"]);
+    .toEqual(["Descripción"]);
   await page.keyboard.press("ArrowRight");
   await tabs.getByRole("tab", { name: /Para compartir/, selected: true }).waitFor();
   expect(
@@ -504,15 +505,15 @@ it.for([
   await page.keyboard.press("Home");
   await tabs.getByRole("tab", { name: "Guion", selected: true }).waitFor();
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  const tab = tabs.getByRole("tab", { name: "Para grabar" });
+  const tab = tabs.getByRole("tab", { name: "Descripción" });
   await tab.click();
-  const panel = page.getByRole("tabpanel", { name: "Para grabar" });
+  const panel = page.getByRole("tabpanel", { name: "Descripción" });
   await panel.waitFor();
   const top = await panel.evaluate((element) => element.getBoundingClientRect().top);
   const bottom = await tabs.evaluate((element) => element.getBoundingClientRect().bottom);
   expect(
     top,
-    "ERROR: al pasar a Para grabar quedó oculto el comienzo del plan. POR QUÉ: el guion estaba desplazado y las pestañas siguen fijas. CÓMO: al cambiar de sección alineá su inicio debajo de las pestañas.",
+    "ERROR: al pasar a Descripción quedó oculto el comienzo del plan. POR QUÉ: el guion estaba desplazado y las pestañas siguen fijas. CÓMO: al cambiar de sección alineá su inicio debajo de las pestañas.",
   ).toBeGreaterThanOrEqual(bottom - 1);
 });
 

@@ -6,9 +6,7 @@ import {
   EMPTY_RESOURCES,
   formatFileSize,
   followHook,
-  hookChoices,
-  isPlanEmpty,
-  planRequest,
+  descriptionRequest,
   planOf,
   promisesResources,
   resourceRequest,
@@ -19,13 +17,6 @@ describe("what a script has", () => {
   it("a script saved before these fields has empty ones", () => {
     expect(planOf({})).toEqual(EMPTY_PLAN);
     expect(resourcesOf({})).toEqual(EMPTY_RESOURCES);
-    expect(isPlanEmpty(planOf({}))).toBe(true);
-  });
-
-  it("a plan with only a hook or only a list is not empty; blank texts count as nothing", () => {
-    expect(isPlanEmpty({ ...EMPTY_PLAN, gancho: 2 })).toBe(false);
-    expect(isPlanEmpty({ ...EMPTY_PLAN, orden: ["Primero el cierre"] })).toBe(false);
-    expect(isPlanEmpty({ gancho: null, porque: "  ", preparar: [""], orden: [" "] })).toBe(true);
   });
 });
 
@@ -47,16 +38,6 @@ describe("when a video promises something", () => {
         archivos: [{ id: "a".repeat(32), nombre: "guia.pdf", tipo: "application/pdf", bytes: 10 }],
       }),
     ).toBe(true);
-  });
-});
-
-describe("the hooks as the page numbers them", () => {
-  it("G1 is the chosen hook and the extra ones follow, numbered as they are saved (an empty one is not offered and takes no number)", () => {
-    const long = "Esto cambia la forma en que grabás todos tus videos desde hoy mismo y para siempre";
-    expect(hookChoices([long, "", "Otro gancho"])).toEqual([
-      { number: 1, label: "G1 · Esto cambia la forma en que grabás todos tus…" },
-      { number: 2, label: "G2 · Otro gancho" },
-    ]);
   });
 });
 
@@ -93,9 +74,9 @@ describe("file sizes", () => {
 });
 
 describe("the requests for Claude", () => {
-  it("«Para grabar» names the script and what to fill in", () => {
-    expect(planRequest("Un <em>guion</em> de prueba")).toMatch(
-      /^Completá el «Para grabar» de mi guion «Un guion de prueba»: qué gancho recomendás .* preparar antes y en qué orden/,
+  it("asks for a caption without replacing the lines", () => {
+    expect(descriptionRequest("Un <em>guion</em> de prueba")).toMatch(
+      /«Un guion de prueba».*solo descripcion.*No cambies el guion/,
     );
   });
 

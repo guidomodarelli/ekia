@@ -55,7 +55,7 @@ class SavedPiecesTest(unittest.TestCase):
             with self.subTest(kind=kind):
                 prompt = production_jobs.editorial_prompt(dict(kind=kind, projectId="idea:1", resources=[], request="Mi reel",
                                                                context={}, outputs=[], messages=[], attempt=1))
-                for decision in ("duración", "estilo", "ganchos", "planos de apoyo", "efectos", "carpeta", "clasificación"):
+                for decision in ("duración", "estilo", "ganchos", "hablando a cámara", "un solo cambio de ángulo", "postproducción", "descripcion", "emojis", "hashtags", "planos de apoyo", "efectos", "carpeta", "clasificación"):
                     self.assertIn(decision, prompt, f"ERROR: falta delegar {decision} en {kind}. {self.REEL_GUIDE}")
                 self.assertIn("No apruebes por la persona", prompt, f"ERROR: falta la revisión personal. {self.REEL_GUIDE}")
                 self.assertNotIn("No escribas el guion hasta que elija", prompt, f"ERROR: se bloqueó el guion. {self.REEL_GUIDE}")
@@ -69,7 +69,7 @@ class SavedPiecesTest(unittest.TestCase):
 
     def test_a_script_preserves_its_origin_and_is_easy_to_record(self):
         for rule in ("idea_id", "episodio_id", "misma intención", "simple de grabar", "No inventes"):
-            self.assertIn(rule, production_jobs.TASKS["script"], f"ERROR: falta {rule} en el guion. {self.REEL_GUIDE}")
+            self.assertIn(rule, production_jobs.REEL_DEFAULTS + production_jobs.TASKS["script"], f"ERROR: falta {rule} en el guion. {self.REEL_GUIDE}")
 
     def test_a_studio_piece_is_redone_in_place(self):
         for kind in ("carousel", "storySlides"):

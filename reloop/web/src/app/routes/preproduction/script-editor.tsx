@@ -1,7 +1,7 @@
 /**
  * The open script, with nothing before its lines but what is done with it: the title, how long each version takes at
  * the person's rate, the actions (`script-actions.tsx`) and tabs for the lines and their related sections
- * (`script-panels.tsx`: «Para grabar», what is shared, the idea and the request). Then the script: the
+ * (`script-panels.tsx`: the post description, what is shared, the idea and the request). Then the script: the
  * hook, the body and the closing, ready to say. The other hooks (up to 2, for Trial Reels) and the other closings Claude
  * proposed are folded under theirs. At the right of each phrase with shots, a camera opens how to record it
  * («Movimiento de cámara»).
@@ -45,8 +45,15 @@ import { usePostDescription } from "./use-post-description.ts";
 import { ReadingTime, ScriptDurations } from "./script-durations.tsx";
 import { ScriptDecisions, type ScriptDecisionEdit, type ScriptDecisionValues } from "./script-decisions.tsx";
 import type { RecordingPlan } from "../../api/queries/scripts.ts";
-import { RecordingPlanSection } from "./recording-plan-section.tsx";
-import { followHook, planOf, planRequest, promisesResources, resourceRequest, resourcesOf } from "./recording-model.ts";
+import { AskClaudeButton } from "./ask-claude-button.tsx";
+import {
+  followHook,
+  planOf,
+  descriptionRequest,
+  promisesResources,
+  resourceRequest,
+  resourcesOf,
+} from "./recording-model.ts";
 import {
   EditableLine,
   KEY_WORDS,
@@ -202,7 +209,7 @@ export function ScriptEditor({
     hasUnsavedWork: () => refusedFields.current.size > 0,
   });
   const [relatedOpen, setRelatedOpen] = useState(false);
-  const [afterSave, setAfterSave] = useState<{ action: "guide" | "plan"; failures: number } | null>(null);
+  const [afterSave, setAfterSave] = useState<{ action: "guide" | "description"; failures: number } | null>(null);
   const [status, setStatus] = useState<ScriptStatus>(script.estado ?? "por grabar");
   const [closings, setClosings] = useState<Closings>(() => ({
     chosen: script.cierre ?? "",
@@ -234,8 +241,6 @@ export function ScriptEditor({
   const shareResources = useShareResources(script.id, resourcesOf(script), save);
 
   const postDescription = usePostDescription(script.descripcion ?? "", save);
-  // it stays in the page once the script has one, also while the person empties it to write another
-  const [hadDescription] = useState(!!script.descripcion);
 
   const [deliveryShown, setDeliveryShown] = useDeliveryNotes();
   const chosenHook = script.ganchos[script.elegido ?? 0];
@@ -514,7 +519,7 @@ export function ScriptEditor({
     return saving.current.queue;
   });
 
-  const requestPlan = useEffectEvent(() => askClaude(planRequest(script.titulo)));
+  const requestDescription = useEffectEvent(() => askClaude(descriptionRequest(script.titulo)));
 
   useEffect(() => {
     if (!afterSave) return;
@@ -533,7 +538,7 @@ export function ScriptEditor({
         const latest = flushScript();
         if (latest === pending) {
           setAfterSave(null);
-          if (action === "plan") requestPlan();
+          if (action === "description") requestDescription();
           else void navigate({ to: "/preproduction", search: { record: 1 }, hash: scriptHash(script.id) });
           return;
         }
@@ -634,7 +639,6 @@ export function ScriptEditor({
   );
   const [measure] = versions;
   const shortText = isShortText(decisions.forma);
-  const showsDescription = shortText || hadDescription || !!postDescription.text;
   const startOf = (line: number) => formatMinutesSeconds(measure.starts[line] ?? 0);
   const recorded = status === "grabado";
   const allVariantsFilled = variantFilled.every(Boolean);
@@ -691,16 +695,27 @@ export function ScriptEditor({
         open={unfolded.panel}
         onChange={(panel) => onUnfold({ panel })}
         content={{
-          recording: (
-            <RecordingPlanSection
-              plan={recordingPlan.plan}
-              hookTexts={[plainTextOf(lineTexts.hook), ...variantTexts.filter(Boolean)]}
-              online={online}
-              onChange={recordingPlan.change}
-              onCommit={recordingPlan.flush}
-              asking={afterSave !== null || askingClaude}
-              onAskClaude={() => setAfterSave({ action: "plan", failures: saving.current.failures })}
-            />
+          description: (
+            <div className="grid gap-3">
+              <CopyableText
+                label="Descripción de la publicación"
+                copyLabel="Copiar descripción"
+                placeholder="Abrí con algo que le pase a quien mira y adelantá qué va a descubrir en el Reel."
+                value={postDescription.text}
+                online={online}
+                onChange={postDescription.change}
+                onCommit={postDescription.flush}
+                onCopy={() => void copyDescription()}
+              />
+              <div>
+                <AskClaudeButton
+                  disabled={!online || afterSave !== null || askingClaude}
+                  onClick={() => setAfterSave({ action: "description", failures: saving.current.failures })}
+                >
+                  {postDescription.text.trim() ? "Mejorar con Claude" : "Escribir con Claude"}
+                </AskClaudeButton>
+              </div>
+            </div>
           ),
           resources: (
             <ShareResourcesSection
@@ -912,20 +927,6 @@ export function ScriptEditor({
             </li>
           ) : null}
         </ol>
-        {showsDescription ? (
-          <div className={cn("mt-7", UNDER_FIRST_COLUMN)}>
-            <CopyableText
-              label="Descripción de la publicación"
-              copyLabel="Copiar descripción"
-              placeholder="Lo que va escrito debajo del video. La primera línea es la que se ve sin abrirla."
-              value={postDescription.text}
-              online={online}
-              onChange={postDescription.change}
-              onCommit={postDescription.flush}
-              onCopy={() => void copyDescription()}
-            />
-          </div>
-        ) : null}
       </ScriptTabs>
       {reading ? (
         <ReadingMode

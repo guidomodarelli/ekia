@@ -265,7 +265,7 @@ describe("Guiones: el guion primero", () => {
         script.getByRole("list", { name: "Tu guion" }),
         "ERROR: Faltan las líneas. POR QUÉ: son el contenido principal. CÓMO: montá la lista en Guion.",
       ).toBeTruthy();
-      await user.click(scriptTab(/^Para grabar/));
+      await user.click(scriptTab(/^Descripción/));
       expect(
         screen.queryByRole("dialog"),
         "ERROR: Se abrió un diálogo. POR QUÉ: impide acceder a las demás pestañas. CÓMO: mostrá el contenido en la página.",
@@ -274,10 +274,10 @@ describe("Guiones: el guion primero", () => {
         screen.queryByRole("list", { name: "Tu guion" }),
         "ERROR: Quedaron dos secciones a la vista. POR QUÉ: las notas reemplazan las líneas. CÓMO: ocultá el guion sin desmontarlo.",
       ).toBeNull();
-      const plan = within(screen.getByRole("tabpanel", { name: "Para grabar" }));
+      const plan = within(screen.getByRole("tabpanel", { name: "Descripción" }));
       expect(
-        plan.getByRole("region", { name: "Para grabar" }),
-        "ERROR: Falta el plan. POR QUÉ: la pestaña debe mostrar las notas. CÓMO: vinculá Para grabar con su contenido.",
+        plan.getByRole("textbox", { name: "Descripción de la publicación" }),
+        "ERROR: Falta la introducción. POR QUÉ: debe poder editarse. CÓMO: vinculá Descripción con su contenido.",
       ).toBeTruthy();
       expect(screen.queryByRole("tab", { name: /^Historias/ })).toBeNull();
       expect(reloop.requests.some((request) => request.path.startsWith("/api/stories"))).toBe(false);
@@ -407,7 +407,7 @@ describe("Guiones: el guion primero", () => {
       ["returning to the script", async (user: ReturnType<typeof newUser>) => user.click(scriptTab(/^Guion$/))],
       [
         "switching tabs",
-        async (user: ReturnType<typeof newUser>) => user.click(screen.getByRole("tab", { name: "Para grabar" })),
+        async (user: ReturnType<typeof newUser>) => user.click(screen.getByRole("tab", { name: "Descripción" })),
       ],
     ])("%s saves what was being typed", async (_how, leave) => {
       const user = newUser();

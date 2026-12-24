@@ -6,7 +6,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, assert, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
 import { scriptRequest } from "../../web/src/app/routes/preproduction/script-text.ts";
@@ -84,6 +84,11 @@ describe("a short text reel", () => {
       screen.queryByRole("button", { name: /Leer mientras grabo|Guía de grabación/ }),
       "ERROR: ofrece leer en voz alta un reel sin voz. CÓMO: escondelo con isShortText.",
     ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Copiar descripción" }),
+      "ERROR: descripción visible al grabar. POR QUÉ: interrumpe la lectura. CÓMO: separá las pestañas.",
+    ).toBeNull();
+    await user.click(screen.getByRole("tab", { name: "Descripción" }));
     await user.click(screen.getByRole("button", { name: "Copiar descripción" }));
     await waitFor(() => expect(copied).toEqual([DESCRIPTION]));
   });
@@ -91,6 +96,7 @@ describe("a short text reel", () => {
   it("saves the description the person corrects", async () => {
     const user = userEvent.setup();
     openPage(`/preproduction#/g/${ID}`);
+    await user.click(await screen.findByRole("tab", { name: "Descripción" }));
     const box = await screen.findByRole("textbox", { name: DESCRIPTION_LABEL });
     await user.clear(box);
     await user.type(box, "La mía.");
@@ -98,11 +104,22 @@ describe("a short text reel", () => {
     await waitFor(() => expect(script.descripcion).toBe("La mía."));
   });
 
-  it("adds no description box to a spoken script that has none", async () => {
+  it("keeps a spoken script separate from its editable introduction", async () => {
     script = scriptOf({ forma: "tip" });
     openPage(`/preproduction#/g/${ID}`);
     expect(await screen.findByRole("button", { name: /Leer mientras grabo/ })).toBeTruthy();
-    expect(screen.queryByRole("textbox", { name: DESCRIPTION_LABEL })).toBeNull();
+    const user = userEvent.setup();
+    const reason =
+      "ERROR: la introducción del Reel no se conserva aparte. POR QUÉ: debe poder editarse sin cambiar las líneas. CÓMO: revisá ScriptTabs y el guardado de descripcion.";
+    assert.isNull(screen.queryByRole("textbox", { name: DESCRIPTION_LABEL }), reason);
+    assert.isNull(screen.queryByRole("tab", { name: "Para grabar" }), reason);
+    await user.click(screen.getByRole("tab", { name: "Descripción" }));
+    const intro = "¿Te falta tiempo? ⏱️ #Agenda";
+    await user.type(screen.getByRole("textbox", { name: DESCRIPTION_LABEL }), intro);
+    await user.click(screen.getByRole("tab", { name: "Guion" }));
+    await waitFor(() => assert.equal(script.descripcion, intro, reason));
+    await user.click(screen.getByRole("tab", { name: "Descripción" }));
+    assert.isOk(screen.getByDisplayValue(intro), reason);
   });
 
   it("asks Claude for a reel without voice instead of a spoken length", () => {

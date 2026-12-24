@@ -28,7 +28,6 @@ import { scriptDuration, scriptPlainText, scriptRichText } from "./lite-format.t
 import { liteKeys, scriptQuery, scriptsQuery, type Script, type ScriptsAnswer } from "./lite-queries.ts";
 import { isLayerOpen, useLiteUi } from "./lite-ui.tsx";
 import { LoadingMascot } from "./loading-mascot.tsx";
-import { CopyableBlock } from "./recording-notes.tsx";
 import { ScriptExtras } from "./script-extras.tsx";
 import { PullToRefresh } from "./pull-to-refresh.tsx";
 import { markScriptSeen, speakingRateOf } from "./script-panel.tsx";
@@ -292,16 +291,6 @@ function ScriptBody({ script, rate }: { script: Script; rate: number }) {
             delivery={script.cierre_como_decirlo}
             deliveryShown={deliveryShown}
           />
-        ) : null}
-        {script.descripcion ? (
-          <div className="mx-4 mb-4">
-            <CopyableBlock
-              title="Descripción de la publicación"
-              copyLabel="Copiar descripción"
-              text={script.descripcion}
-              copied="Copiado: pegalo en la descripción al publicar"
-            />
-          </div>
         ) : null}
       </ScriptExtras>
     </div>

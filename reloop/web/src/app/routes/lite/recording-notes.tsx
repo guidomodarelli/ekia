@@ -1,35 +1,11 @@
-/**
- * «Para grabar» and «Para compartir» of a script on the phone, inside their tabs (`script-extras.tsx`), to read and use (nothing is edited here: that is
- * done on the computer): which hook to record and why, what to prepare and the order to record in, and, when the video
- * promises something, the word they comment, the files to see and download, and the message and the question with their
- * «Copiar».
- */
+/** Read-only texts and downloads for the phone. */
 import { Copy } from "lucide-react";
 import { Button } from "../../../ui/button.tsx";
-import { planOf, resourcesOf } from "../preproduction/recording-model.ts";
+import { resourcesOf } from "../preproduction/recording-model.ts";
 import { ResourceFileRow } from "../preproduction/resource-file-row.tsx";
 import type { Script } from "./lite-queries.ts";
 import { useLiteUi } from "./lite-ui.tsx";
 import { copyAndSay } from "./share.ts";
-
-/** A short list of the plan under its name. */
-function PlanList({ title, items, numbered }: { title: string; items: readonly string[]; numbered?: boolean }) {
-  const shown = items.filter((item) => item.trim());
-  if (!shown.length) return null;
-  const List = numbered ? "ol" : "ul";
-  return (
-    <div>
-      <h4 className="m-0 text-[14px] font-medium">{title}</h4>
-      <List className={`m-0 mt-1 grid gap-1 pl-5 text-[15px] leading-snug ${numbered ? "list-decimal" : "list-disc"}`}>
-        {shown.map((item, index) => (
-          <li key={index} className="[overflow-wrap:anywhere]">
-            {item}
-          </li>
-        ))}
-      </List>
-    </div>
-  );
-}
 
 /** A text to paste where the person answers, with its «Copiar». */
 export function CopyableBlock({
@@ -54,28 +30,6 @@ export function CopyableBlock({
         <Copy />
         {copyLabel}
       </Button>
-    </div>
-  );
-}
-
-/**
- * «Para grabar».
- *
- * @param props the script as the phone read it.
- * @returns which hook and why, what to prepare and the order.
- */
-export function PlanNotes({ script }: { script: Script }) {
-  const plan = planOf(script);
-  return (
-    <div className="grid gap-4">
-      {plan.gancho !== null || plan.porque.trim() ? (
-        <p className="m-0 text-[15px] leading-snug">
-          {plan.gancho !== null ? <b>Gancho que recomendamos: G{plan.gancho}. </b> : null}
-          {plan.porque}
-        </p>
-      ) : null}
-      <PlanList title="Qué preparar antes" items={plan.preparar} />
-      <PlanList title="En qué orden grabar" items={plan.orden} numbered />
     </div>
   );
 }

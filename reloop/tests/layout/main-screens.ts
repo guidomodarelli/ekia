@@ -198,10 +198,10 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
     },
     openedSurfaces: [
       {
-        description: "la pestaña «Para grabar»",
+        description: "la pestaña «Descripción»",
         open: async (page) => {
-          await page.getByRole("tab", { name: "Para grabar" }).click();
-          await page.getByRole("tabpanel", { name: "Para grabar" }).waitFor({ state: "visible" });
+          await page.getByRole("tab", { name: "Descripción" }).click();
+          await page.getByRole("tabpanel", { name: "Descripción" }).waitFor({ state: "visible" });
         },
       },
     ],

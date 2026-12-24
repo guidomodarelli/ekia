@@ -1,12 +1,12 @@
 /**
  * The parts of a script that are not its lines, each with the same name and icon on both
- * the desktop and the phone: what is needed to record, what is sent to who comments, what the script was asked
+ * the desktop and the phone: the post description, what is sent to who comments, what the script was asked
  * to do. They all complement the script: none competes with it.
  */
-import { Clapperboard, Gift, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import { Captions, Gift, SlidersHorizontal, type LucideIcon } from "lucide-react";
 
 /** The parts, in the order they are shown. */
-export type ScriptPanelId = "recording" | "resources" | "settings";
+export type ScriptPanelId = "description" | "resources" | "settings";
 
 /** A part's name and icon. */
 export interface ScriptPanelInfo {
@@ -17,10 +17,10 @@ export interface ScriptPanelInfo {
 }
 
 export const SCRIPT_PANELS: Record<ScriptPanelId, ScriptPanelInfo> = {
-  recording: {
-    label: "Para grabar",
-    Icon: Clapperboard,
-    hint: "Qué gancho grabar, qué preparar y en qué orden",
+  description: {
+    label: "Descripción",
+    Icon: Captions,
+    hint: "El texto que acompaña al Reel",
   },
   resources: { label: "Para compartir", Icon: Gift, hint: "Los archivos y el mensaje para quien comenta" },
   settings: { label: "Idea y pedido", Icon: SlidersHorizontal, hint: "Para qué es, formato, pedido y tu idea" },
@@ -35,4 +35,4 @@ export const MISSING_RESOURCE_MARK = "Falta";
  * @param hasResources whether the script promises something or already has something loaded (`promisesResources`).
  */
 export const scriptPanelIds = (hasResources: boolean): ScriptPanelId[] =>
-  hasResources ? ["recording", "resources", "settings"] : ["recording", "settings"];
+  hasResources ? ["description", "resources", "settings"] : ["description", "settings"];

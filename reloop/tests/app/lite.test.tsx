@@ -8,7 +8,7 @@ import { isLayerOpen } from "../../web/src/app/routes/lite/lite-ui.tsx";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, assert, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
@@ -883,7 +883,7 @@ describe("Reloop Lite", () => {
     ).toBeTruthy();
   });
 
-  it("shows «Para grabar» and the resources of a script that promises something, to see and download from the phone", async () => {
+  it("shows the caption and the resources of a script that promises something, to see and download from the phone", async () => {
     const fileId = "c".repeat(32);
     const copiedTexts: string[] = [];
     Object.defineProperty(navigator, "clipboard", {
@@ -894,6 +894,7 @@ describe("Reloop Lite", () => {
       status: 200,
       body: {
         ...SCRIPT,
+        descripcion: "Una introducción para el Reel 📷 #Guía",
         pedido: { tipo: "comenta", palabra: "GUIA", que: "la guía en PDF" },
         para_grabar: {
           gancho: 1,
@@ -915,20 +916,10 @@ describe("Reloop Lite", () => {
       screen.queryByRole("tab", { name: "Guion", selected: true }),
       "ERROR: Lite abrió las notas primero. POR QUÉ: el texto es la vista inicial. CÓMO: seleccioná Guion.",
     ).toBeTruthy();
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "Para grabar" }), { button: 0 });
-    const plan = await screen.findByRole("tabpanel", { name: "Para grabar" });
-    expect(
-      within(plan).getByText(/Abre con la promesa/),
-      "ERROR: Falta el motivo. POR QUÉ: orienta la elección del gancho. CÓMO: revisá el plan en Para grabar.",
-    ).toBeTruthy();
-    expect(
-      within(plan).getByText("Camisa lisa"),
-      "ERROR: Falta la preparación. POR QUÉ: hace falta antes de grabar. CÓMO: mostrá los elementos del plan.",
-    ).toBeTruthy();
-    expect(
-      within(plan).getByText("Primero el cierre"),
-      "ERROR: Falta el orden de grabación. POR QUÉ: las tomas se consultan desde el celu. CÓMO: mostrá la lista en Para grabar.",
-    ).toBeTruthy();
+    const reason = "ERROR: faltó separar la descripción. POR QUÉ: se copia al publicar. CÓMO: revisá ScriptExtras.";
+    assert.isNull(screen.queryByRole("tab", { name: "Para grabar" }), reason);
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Descripción" }), { button: 0 });
+    assert.isOk(await screen.findByText("Una introducción para el Reel 📷 #Guía"), reason);
     expect(
       isLayerOpen(),
       "ERROR: Quedó una capa abierta. POR QUÉ: la pestaña permite actualizar el guion. CÓMO: mantené las notas en la página.",
