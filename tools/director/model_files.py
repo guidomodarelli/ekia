@@ -10,7 +10,6 @@ import zipfile
 
 from install import InstallError, Source, download, unpack
 from update import sha256_of
-from .resources import available_gib, cpu_threads, select_model
 
 ENGINE_BUILD = "b12977"
 ENGINE_ROOT = f"https://github.com/ggml-org/llama.cpp/releases/download/{ENGINE_BUILD}/llama-{ENGINE_BUILD}-bin"
@@ -98,38 +97,11 @@ def cache_directory():
     return cache
 
 
-def _unsloth(size, revision, language_digest, visual_digest):
-    root = f"https://huggingface.co/unsloth/Qwen3.5-{size}-GGUF/resolve/{revision}"
-    return (Source(f"{root}/Qwen3.5-{size}-Q4_K_M.gguf", language_digest),
-            Source(f"{root}/mmproj-F16.gguf", visual_digest))
-
-
-MODELS = {
-    "4b": (LANGUAGE_MODEL, VISUAL_MODEL),
-    "2b": _unsloth("2B", "f6d5376be1edb4d416d56da11e5397a961aca8ae",
-                   "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
-                   "7035e9cb8d7c6a9681d07eef9a364783e86ea4cd73faab2eabb4f43a101830c7"),
-    "9b": _unsloth("9B", "3885219b6810b007914f3a7950a8d1b469d598a5",
-                   "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
-                   "f70dc3509053962b0d0d3ee8a7eacebf5d60aa560cad78254ae8698516ae029f"),
-}
-
-
 @contextmanager
 def model_files(progress=None):
     """Yield verified paths for the current machine only."""
     engine = engine_source(platform.system(), platform.machine())
     cache = cache_directory()
-    memory = available_gib()
-    threads = cpu_threads()
-    preference = os.environ.get("EKIA_LOCAL_MODEL", "auto").strip().lower()
-    choice = select_model(preference, memory, threads)
-    if progress:
-        available = f"{memory} GiB disponibles" if memory is not None else "RAM desconocida"
-        progress(f"Qwen3.5-{choice.upper()} · {threads} hilos · {available}")
-    folder = cache if choice == "4b" else cache / choice
-    folder.mkdir(mode=0o700, exist_ok=True)
-    archive = cached_file(cache, engine, progress)
-    model, projector = (cached_file(folder, item, progress) for item in MODELS[choice])
+    archive, model, projector = (cached_file(cache, item, progress) for item in (engine, LANGUAGE_MODEL, VISUAL_MODEL))
     with unpack_engine(archive) as executable:
         yield executable, model, projector

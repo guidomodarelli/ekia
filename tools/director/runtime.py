@@ -14,7 +14,6 @@ import threading
 import time
 
 from .model_files import model_files
-from .resources import cpu_threads
 from .schema import parse_answer
 
 LOCAL_HOST = "127.0.0.1"
@@ -147,7 +146,7 @@ def local_model(progress=None):
     with model_files(progress) as (executable, model, projector):
         if progress:
             progress("Cargando el modelo local de imagen y texto")
-        cores = cpu_threads()
+        cores = os.cpu_count() or 1
         command = [executable, "-m", model, "--mmproj", projector, "--offline", "-ngl", "0", "--no-mmproj-offload",
                    "--host", LOCAL_HOST, "--port", "0", "--no-ui", "--reasoning", "off", "--alias", MODEL_ALIAS,
                    "-c", str(CONTEXT_TOKENS), "-np", "1", "-t", str(min(6, cores)), "-tb", str(min(8, cores)),
