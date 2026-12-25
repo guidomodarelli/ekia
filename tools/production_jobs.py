@@ -24,8 +24,11 @@ STUDIO_TASK = ("Armá {piece} en el Estudio con studio.py new y mirá cada placa
                "studio.py show, subila con studio.py version y entregala. No inventes experiencias, datos ni resultados suyos.")
 REEL_DEFAULTS = (
     "Para Reels, respetá el pedido, la duración y el estilo que ya eligió la persona. "
-    "Si faltan, decidilos según el contenido. Para un guion nuevo proponé dos ganchos distintos "
-    "y usá el recomendado como principal. En Reels hablados, que sea simple de grabar, hablando a cámara con una cámara fija "
+    "Si faltan, decidilos según el contenido. Para un guion nuevo proponé tres ganchos distintos para el mismo cuerpo, "
+    "uno por versión. Recomendá uno y explicá por qué. En los primeros cinco segundos preguntate como espectador "
+    "«¿Qué voy a obtener si sigo mirando?» y «¿Qué me falta descubrir?». Si el resultado despierta curiosidad, "
+    "mostralo de entrada y enseñá cómo se consigue. Si el interés está en el desenlace, adelantá una pista. "
+    "Conservá las condiciones de cada promesa. En Reels hablados, que sea simple de grabar, hablando a cámara con una cámara fija "
     "y como máximo un solo cambio de ángulo opcional en todo el Reel. Indicá la toma en la línea correspondiente. "
     "Sin objetos, preparativos, cambios de lugar ni tomas extra. Dejá los apoyos visuales para postproducción con IA. "
     "En cada guion nuevo incluí descripcion. Abrí con una situación concreta que reconozca quien mira y adelantá qué "

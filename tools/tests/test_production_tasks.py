@@ -55,7 +55,7 @@ class SavedPiecesTest(unittest.TestCase):
             with self.subTest(kind=kind):
                 prompt = production_jobs.editorial_prompt(dict(kind=kind, projectId="idea:1", resources=[], request="Mi reel",
                                                                context={}, outputs=[], messages=[], attempt=1))
-                for decision in ("duración", "estilo", "ganchos", "hablando a cámara", "un solo cambio de ángulo", "postproducción", "descripcion", "emojis", "hashtags", "planos de apoyo", "efectos", "carpeta", "clasificación"):
+                for decision in ("duración", "estilo", "tres ganchos", "uno por versión", "¿Qué me falta descubrir?", "hablando a cámara", "un solo cambio de ángulo", "postproducción", "descripcion", "emojis", "hashtags", "planos de apoyo", "efectos", "carpeta", "clasificación"):
                     self.assertIn(decision, prompt, f"ERROR: falta delegar {decision} en {kind}. {self.REEL_GUIDE}")
                 self.assertIn("No apruebes por la persona", prompt, f"ERROR: falta la revisión personal. {self.REEL_GUIDE}")
                 self.assertNotIn("No escribas el guion hasta que elija", prompt, f"ERROR: se bloqueó el guion. {self.REEL_GUIDE}")
