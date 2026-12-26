@@ -67,6 +67,24 @@ class SavedPiecesTest(unittest.TestCase):
         self.assertIn("hilo narrativo", prompt, f"ERROR: falta continuidad. {self.REEL_GUIDE}")
         self.assertIn("cada episodio se entiende solo", prompt, f"ERROR: falta autonomía por episodio. {self.REEL_GUIDE}")
 
+    def test_writing_requests_use_the_brand_results_and_keep_one_audience_per_reel(self):
+        for kind in ("script", "suggest", "series", "freeform"):
+            with self.subTest(kind=kind):
+                request = dict(kind=kind, projectId="idea:1", resources=[], request="Tema para esta semana",
+                               context={"brief": {"audience": "Quien liquida sueldos"}}, outputs=[], messages=[], attempt=1)
+                prompt = production_jobs.editorial_prompt(request)
+                guidance, data = prompt.split("Datos del pedido en JSON\n")
+                for criterion in ("preproduction.py learnings --profile", "alcance", "subnicho", "entre videos",
+                                  "emoción", "creencia", "compartir", "comentar", "mecanismo"):
+                    self.assertIn(criterion, guidance, f"ERROR: falta {criterion} en {kind}. {self.REEL_GUIDE}")
+                self.assertEqual(json.loads(data)["context"], request["context"], self.REEL_GUIDE)
+
+    def test_deliveries_identify_the_edited_script_for_later_measurements(self):
+        job = dict(kind="edit", projectId="script:1", resources=["script:1"], request="Editá este reel",
+                   context={}, outputs=[], messages=[], attempt=1)
+        prompt = production_jobs.editorial_prompt(job)
+        self.assertIn("--script-id", prompt, f"ERROR: la entrega pierde el guion de origen. {self.REEL_GUIDE}")
+
     def test_a_script_preserves_its_origin_and_is_easy_to_record(self):
         for rule in ("idea_id", "episodio_id", "misma intención", "simple de grabar", "No inventes"):
             self.assertIn(rule, production_jobs.REEL_DEFAULTS + production_jobs.TASKS["script"], f"ERROR: falta {rule} en el guion. {self.REEL_GUIDE}")

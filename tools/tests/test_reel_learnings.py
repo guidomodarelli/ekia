@@ -146,6 +146,42 @@ class ReelLearningsTests(unittest.TestCase):
         self.assertIn("no pudo leer todo", text, msg=diagnostic(*COMPARISON_ISSUE))
         self.assertNotIn("× la mediana", text, msg=diagnostic(*COMPARISON_ISSUE))
 
+    def test_repeated_patterns_suggest_one_test_for_each_goal_and_only_its_own_brand(self):
+        assets, scripts = reviewed_group(self.folder)
+        broad, second = reviewed_group(self.folder, scope="reach", subniche=None, start=6)
+        third, other = reviewed_group(self.folder, profile="otro", start=11)
+        report = report_for(assets + broad + third, scripts + second + other, workspace=self.folder, profile="estudio")
+        self.assertEqual(len(report["groups"]), 2, msg=diagnostic(*COMPARISON_ISSUE))
+        results = {group["scope"]: group.get("hypothesis") for group in report["groups"]}
+        for scope, metric, pattern, sample, typical in (
+            ("reach", "reach", "accion", 3, 400), ("focused", "inquiriesPerThousand", "riesgo", 2, 40)):
+            with self.subTest(scope=scope):
+                expected = dict(metric=metric, motive=pattern, sample=sample, total=5, median=typical)
+                self.assertTrue(results[scope], msg=diagnostic(*COMPARISON_ISSUE))
+                for key, value in expected.items():
+                    self.assertEqual(results[scope][key], value, msg=diagnostic(*COMPARISON_ISSUE))
+        text = printed(assets, scripts, workspace=self.folder, profile="estudio")
+        self.assertIn("Hipótesis", text, msg=diagnostic(*COMPARISON_ISSUE))
+        self.assertIn("consultas cada 1.000 reproducciones", text, msg=diagnostic(*COMPARISON_ISSUE))
+
+    def test_missing_incomparable_or_repeated_results_do_not_trigger_advice(self):
+        for field, value in (("views", 0), ("inquiries", None), ("campaign", "Especial"),
+                             ("audience", "Otra"), ("to", "2026-12-02")):
+            with self.subTest(field=field):
+                assets, scripts = reviewed_group(self.folder)
+                values = assets[0]["result"]["values"]
+                if value is None:
+                    del values[field]
+                else:
+                    values[field] = value
+                groups = report_for(assets, scripts, workspace=self.folder)["groups"]
+                self.assertTrue(all(not group.get("hypothesis") for group in groups), msg=diagnostic(*COMPARISON_ISSUE))
+        assets, scripts = reviewed_group(self.folder)
+        assets[1]["takes"].extend(assets[3]["takes"])
+        del assets[3]
+        group, = report_for(assets, scripts, workspace=self.folder)["groups"]
+        self.assertFalse(group.get("hypothesis"), msg=diagnostic(*COMPARISON_ISSUE))
+
     def test_changing_the_script_in_the_browser_invalidates_its_private_labels(self):
         assets, scripts = reviewed_group(self.folder)
         scripts[0]["partes"] = [{"texto": "Una idea nueva"}]

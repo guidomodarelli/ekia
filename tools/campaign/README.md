@@ -28,11 +28,16 @@ Las ideas pueden venir de notas, de un archivo o de cualquier integración. Pasa
 from campaign import local_writer
 
 ideas = {"consulta-1": "¿Cómo sé si las ruedas tienen suficiente aire?"}
-movie = produce(folder, sources=ideas, brief="Explicá dónde leer la presión recomendada.",
+movie = produce(folder, sources=ideas, brief="Preparás tu primera salida en bici. Antes de inflar, buscá "
+                "el rango de presión recomendado en el lateral del neumático.",
                 writer=local_writer, profile="tienda")
 ```
 
 El [modelo local](../director/runtime.md) prepara un borrador. También podés pasar una función `writer(brief, ideas)` que reciba los fragmentos numerados y devuelva `hook`, `line`, `caption` y `source` (número como texto). Comprobá la exactitud del resultado.
+
+Escribí el `brief` en segunda persona. Indicá de quién es cada cosa y quién realiza la acción. «Cotizás la flota de tu cliente» le habla al productor. «Cotizás tu flota» le habla al dueño. Revisá que la apertura, el paso y la descripción mantengan el mismo destinatario.
+
+Para llegar a gente nueva, usá una necesidad compartida. Para un subnicho, incluí una escena que reconozca quien hace ese trabajo. Son piezas separadas. Cuando haya [resultados del mismo perfil](../director/direction.md#qué-aprender-de-los-reels-publicados), incorporá una hipótesis pertinente al `brief`. El redactor de campañas funciona sin conexión a Reloop y respeta el límite de lectura del formato sin voz.
 
 ## Opcional · Zernio
 

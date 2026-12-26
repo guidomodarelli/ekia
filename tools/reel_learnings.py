@@ -10,12 +10,16 @@ from console_ui import ACCENT, BOLD, Console
 from director.profile_data import read_record
 from editorial.audience import normalized
 from editorial.reel_context import FOCUSED, REACH, context_path, script_version
-from editorial.reel_results import MIN_COMPARABLE_REELS, measurement_window
+from editorial.reel_results import MIN_COMPARABLE_REELS, hypothesis, measurement_window
 from preproduction import intent_summary, is_short_text, recording_hooks, work_folder
 from text_limits import visible_text
 
 CATALOG_PATH = "/api/production/catalog"
 SCOPES = {REACH: "Alcance", FOCUSED: "Subnicho"}
+GOAL_LABELS = {"reach": "cuentas alcanzadas", "completion": "% de finalización",
+               "inquiriesPerThousand": "consultas cada 1.000 reproducciones",
+               "commentsPerThousand": "comentarios cada 1.000 reproducciones",
+               "savesPerThousand": "guardados cada 1.000 reproducciones"}
 METRICS = {"views": "Reproducciones", "reach": "Cuentas alcanzadas", "averageSeconds": "Tiempo medio (s)",
            "initialRetention": "Retención a los 3 s (%)", "completion": "Finalización (%)", "likes": "Me gusta",
            "comments": "Comentarios", "saves": "Guardados", "shares": "Compartidos", "follows": "Seguidores nuevos",
@@ -126,6 +130,7 @@ def build_report(catalog, read, workspace="", endpoint="", profile=None):
         views = [row["values"]["views"] for row in reels if row["opening"] and row["values"].get("views") is not None]
         comparable = not partial and group["profile"] and group["scope"] and len(views) >= MIN_COMPARABLE_REELS
         group["medianViews"] = statistics.median(views) if comparable else None
+        group["hypothesis"] = None if partial else hypothesis(group)
         reels.sort(key=lambda row: row["savedAt"], reverse=True)
     return {"partial": partial, "groups": list(groups.values())}
 
@@ -171,6 +176,12 @@ def print_report(report, console):
         labels = [group["profile"] or "Sin perfil", SCOPES.get(group["scope"]), group["subniche"],
                   group["intent"], group["campaign"], group["audience"], period]
         console.write(console.paint(" · ".join(filter(None, labels)), ACCENT, BOLD))
+        suggestion = group["hypothesis"]
+        if suggestion:
+            console.status("changed", f"Hipótesis · volvé a probar el motivo «{suggestion['motive']}» "
+                           f"({suggestion['sample']} de {suggestion['total']} piezas).")
+            console.note(f"Medianas · {number(suggestion['median'])} {GOAL_LABELS[suggestion['metric']]} "
+                         f"y {number(suggestion['others'])} en las demás. La diferencia puede tener otras causas.")
         median = group["medianViews"]
         if median is not None:
             console.note(f"Mediana del grupo · {number(median)} reproducciones")
