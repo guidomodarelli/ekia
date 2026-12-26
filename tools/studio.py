@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff, reloop
 from text_limits import checked, trim
 
-DATA_DIR = os.path.join(ff.KIT_DIR, "studio")          # one config per version: ~/ekia/studio/<eid>/v<N>.json
+DATA_DIR = os.path.join(ff.EDITORIAL_DATA, "studio")
 PIECE_TYPES = {"carrusel": "carrusel", "historias": "historias"}
 SIZES = {"carrusel": (1080, 1350), "historias": (1080, 1920)}
 EID_PATTERN = re.compile(r"^e[a-f0-9]{10}$")

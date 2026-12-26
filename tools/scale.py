@@ -212,10 +212,7 @@ def assemble(plan, code, output, winner):
 # «Generar con Claude»: the helper cuts those pieces from the already edited versions, joins them and uploads the video to Reloop.
 H = os.path.dirname(os.path.abspath(__file__))
 SCALE_DIR = os.path.join(ff.KIT_DIR, "scale")
-# Codex lee el kit sin poder modificarlo. La carpeta autorizada es absoluta
-# para que invocar la herramienta desde tools/ conserve la misma caché.
-FARO_WORKSPACE = os.environ.get("RELOOP_FARO_WORKSPACE")
-CACHE = os.path.join(FARO_WORKSPACE, ".reloop", "scale", "versions") if FARO_WORKSPACE else os.path.join(SCALE_DIR, "versions")
+CACHE = os.path.join(ff.EDITORIAL_DATA, "scale", "versions")
 HELPER_STATE_FILE = os.path.join(SCALE_DIR, "helper.json")   # {"enabled": bool}: the automatic render was left on
 HELPER_PID_FILE = os.path.join(SCALE_DIR, "helper.pid")
 HELPER_LOG_FILE = os.path.join(SCALE_DIR, "helper.log")
@@ -627,8 +624,6 @@ def join_segments(segments, output):
 
 
 def _work_folder():
-    if FARO_WORKSPACE:
-        return FARO_WORKSPACE
     c = reloop.work_folder()
     return c if c and os.path.isdir(c) else SCALE_DIR
 

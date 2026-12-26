@@ -161,7 +161,7 @@ from editorial.narrative import review_script
 from editorial.reel_context import PRIVATE_FIELDS, context_path, private_fields, publication_context, save_context
 from script_review import ScriptReviewError, add_review_options, verify_script
 
-DATA_DIR = os.path.join(ff.KIT_DIR, "preproduction")
+DATA_DIR = os.path.join(ff.EDITORIAL_DATA, "preproduction")
 STYLES_DIR = os.path.join(DATA_DIR, "styles")
 # Local script-only fields: profile selects preferences.audience, audience replaces it. See director/direction.md.
 AVERAGE_PACE = 2.7   # words per second of someone talking to camera, until the person's own pace is measured
@@ -309,6 +309,8 @@ def words_of(path):
 
 
 def work_folder():
+    if ff.FARO_WORKSPACE:
+        return ff.FARO_WORKSPACE
     try:
         data = dict(l.strip().split("=", 1) for l in open(os.path.join(ff.KIT_DIR, ".instalado"), encoding="utf-8") if "=" in l)
         return data.get("kit") or ""

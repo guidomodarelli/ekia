@@ -390,6 +390,8 @@ def all_skills():
 
 
 def work_folder():
+    if ff.FARO_WORKSPACE:
+        return ff.FARO_WORKSPACE
     try:
         for l in open(os.path.join(ff.KIT_DIR, ".instalado"), encoding="utf-8"):
             if l.startswith("kit="):

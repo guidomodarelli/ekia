@@ -30,6 +30,39 @@ def closed_port():
 
 
 class WatcherSourcesTests(unittest.TestCase):
+    def test_codex_studio_writes_both_versions_in_the_selected_workspace(self):
+        from pathlib import Path
+        import ff
+        import watcher_codex
+        with tempfile.TemporaryDirectory() as kit, tempfile.TemporaryDirectory() as workspace:
+            root = Path(workspace).resolve()
+            (Path(kit) / "tools").mkdir()
+            shutil.copy(Path(TOOLS_DIR, "slides.py"), Path(kit, "tools"))
+            shutil.copytree(ff.FONTS_DIR, Path(kit, "fonts"))
+            Path(kit, ".instalado").write_text(f"kit={kit}\n", encoding="utf-8")
+            Path(root, "test.json").write_text(json.dumps({"formato": "historias", "placas": [{"texto": ["Prueba"]}]}), encoding="utf-8")
+            env = watcher_codex.environment({**os.environ, "EKIA_HOME": kit, "PYTHONPATH": TOOLS_DIR}, workspace)
+            probe = """
+import studio, preproduction, json, os
+for number in (1,2):
+    config, paths = studio._draw("test.json", "Prueba", number)
+    saved = studio._save_config("e0000000001",number,config)
+    print(json.dumps([paths[0], saved, preproduction.work_folder(), preproduction.STYLES_DIR]))
+"""
+            result = subprocess.run([sys.executable, "-c", probe], cwd=workspace, env=env,
+                                    capture_output=True, text=True, timeout=60)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            deliveries = [json.loads(line) for line in result.stdout.splitlines()]
+            self.assertEqual(len(deliveries), 2)
+            for number, (output, saved, work, styles) in enumerate(deliveries, 1):
+                self.assertEqual(Path(output).parent.parent, root / "3 Edited" / "Estudio")
+                self.assertTrue(Path(output).stat().st_size > 0)
+                self.assertEqual(Path(saved), root / ".editorial" / "studio" / "e0000000001" / f"v{number}.json")
+                self.assertEqual(json.loads(Path(saved).read_text(encoding="utf-8"))["salida"], os.path.dirname(output))
+                self.assertEqual(Path(work), root)
+                self.assertEqual(Path(styles), root / ".editorial" / "preproduction" / "styles")
+            self.assertFalse((Path(kit) / "studio").exists())
+
     def test_codex_builds_scale_segments_without_writing_to_the_kit(self):
         import watcher_codex
         import threading
@@ -62,6 +95,7 @@ print(segments[0]["arch"])
                 self.assertEqual(result.returncode, 0, result.stderr)
                 version = os.path.realpath(result.stdout.strip())
                 self.assertEqual(os.path.commonpath([os.path.realpath(workspace), version]), os.path.realpath(workspace))
+                self.assertEqual(version, os.path.join(os.path.realpath(workspace), ".editorial", "scale", "versions", "a000000012.mp4"))
                 self.assertFalse(os.path.exists(os.path.join(kit, "scale")))
                 with open(version, "rb") as saved:
                     self.assertEqual(saved.read(), b"una version de prueba")
