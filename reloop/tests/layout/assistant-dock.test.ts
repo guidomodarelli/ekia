@@ -1,21 +1,35 @@
 // @vitest-environment node
-import { chromium } from "playwright-core";
-import { expect, it } from "vitest";
-import { startApp } from "./real-browser.ts";
+import type { Browser } from "playwright-core";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { launchChromium, startApp, type TestApp } from "./real-browser.ts";
+
+let app: TestApp;
+let browser: Browser;
+
+// Compile once outside the interaction timeout. Each case gets its own browser context and clock.
+beforeAll(async () => {
+  app = await startApp();
+  browser = await launchChromium();
+});
+
+afterAll(async () => {
+  try {
+    await browser?.close();
+  } finally {
+    await app?.stop();
+  }
+});
 
 const issue =
   "ERROR: Cambiar de asistente desplaza el panel o quita el foco. POR QUÉ: El selector y el interruptor ya confirman la elección. CÓMO: Verificá el guardado pendiente y el confirmado en attentive-dock/view.ts.";
 
 it("Faro deja libre el guion apenas desaparece el campo de ideas del celular", async ({ onTestFinished }) => {
-  const app = await startApp();
-  onTestFinished(() => app.stop());
-  const browser = await chromium.launch();
-  onTestFinished(() => browser.close());
   const page = await browser.newPage({
     viewport: { width: 320, height: 750 },
     hasTouch: true,
     reducedMotion: "reduce",
   });
+  onTestFinished(() => page.close());
   const id = "20261226-142003";
   const title = "Qué reel generó una consulta";
   const response = await page.request.put(`${app.url}/api/preproduction/scripts/${id}`, {
@@ -55,11 +69,8 @@ it("Faro deja libre el guion apenas desaparece el campo de ideas del celular", a
 it("elegir el asistente con teclado conserva la posición, el contraste y el foco, sin carteles de éxito", async ({
   onTestFinished,
 }) => {
-  const app = await startApp();
-  onTestFinished(() => app.stop());
-  const browser = await chromium.launch();
-  onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+  onTestFinished(() => page.close());
   const url = app.url + "/api/watch";
   // El servidor procesa el pedido real. Retenemos la respuesta para observar el estado durante el viaje de vuelta.
   await page.request.get(url + "/listen?since=0&claude=ready&codex=ready");
