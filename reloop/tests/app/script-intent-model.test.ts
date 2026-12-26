@@ -91,10 +91,10 @@ describe("the menus", () => {
 });
 
 describe("the last line of the script", () => {
-  it("is a «pregunta final» only when the request is a question", () => {
+  it("is a «pregunta final» only when the request is a question (and for a script saved before requests)", () => {
     expect(closingTexts("pregunta").name).toBe("Pregunta final");
-    expect(closingTexts("").name).toBe("Cierre");
-    expect(closingTexts(undefined).phrase).toBe("el cierre");
+    expect(closingTexts("").name).toBe("Pregunta final");
+    expect(closingTexts(undefined).phrase).toBe("la pregunta final");
   });
 
   it("is an optional closing phrase with no request, and a closing with any other one", () => {

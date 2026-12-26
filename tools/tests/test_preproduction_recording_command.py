@@ -1,4 +1,4 @@
-"""`preproduction.py recording <id> archivo.json`: changes only the caption and resources of a script that already exists.
+"""`preproduction.py recording <id> archivo.json`: changes only the caption, legacy plan and resources of a script that already exists.
 `recording_edit` checks the file (what the server would refuse, said the same way); `save_recording` reads the script's
 version first, uploads the files and sends only those two fields with that version, and says clearly what a 409 means."""
 import contextlib
@@ -38,43 +38,49 @@ class RecordingEditTests(unittest.TestCase):
             json.dump(content, file)
         return path
 
-    def test_it_reads_the_resources_and_the_files_next_to_the_json(self):
+    def test_it_takes_only_the_plan_and_the_resources_and_reads_the_files_next_to_the_json(self):
         with open(os.path.join(self.folder, "guia.pdf"), "wb") as file:
             file.write(PDF_BYTES)
-        path = self.write_json({"recursos": {"archivos": ["guia.pdf"], "mensaje": "Acá va"}})
+        path = self.write_json({"para_grabar": {"gancho": 2, "porque": "Es directo"},
+                                "recursos": {"archivos": ["guia.pdf"], "mensaje": "Acá va"}})
         edit, files, errors = preproduction.recording_edit(path)
         self.assertEqual(errors, [])
-        self.assertEqual(set(edit), {"recursos"})
+        self.assertEqual(set(edit), {"para_grabar", "recursos"})
         self.assertEqual([file["nombre"] for file in files], ["guia.pdf"])
+
+    def test_one_of_the_two_is_enough(self):
+        edit, _, errors = preproduction.recording_edit(self.write_json({"para_grabar": {"porque": "Solo esto"}}))
+        self.assertEqual((errors, set(edit)), ([], {"para_grabar"}))
 
     def test_a_text_over_its_limit_is_an_error_that_says_which_and_how_long_it_is(self):
         _, _, errors = preproduction.recording_edit(self.write_json(
-            {"recursos": {"mensaje": "m" * 1001}}))
+            {"para_grabar": {"porque": "p" * 420, "orden": ["Uno", "o" * 201]}, "recursos": {"mensaje": "m" * 1001}}))
         self.assertEqual(errors, [
+            "Para grabar, el porqué del gancho tiene 420 caracteres y se admiten hasta 400: acortá el texto",
+            "Para grabar, el paso 2 tiene 201 caracteres y se admiten hasta 200: acortá el texto",
             "El mensaje para mandar con los archivos tiene 1001 caracteres y se admiten hasta 1000: acortá el texto"])
 
     def test_a_json_with_neither_says_what_goes_in_it(self):
         _, _, errors = preproduction.recording_edit(self.write_json({"titulo": "Otro"}))
-        self.assertTrue(any("descripcion" in error and "recursos" in error for error in errors), errors)
+        self.assertTrue(any("para_grabar" in error and "recursos" in error for error in errors), errors)
 
     def test_the_lines_are_not_touched_so_anything_else_is_refused_and_says_where_to_go(self):
-        _, _, errors = preproduction.recording_edit(self.write_json({"recursos": {}, "partes": [{"texto": "x"}], "titulo": "Nuevo"}))
+        _, _, errors = preproduction.recording_edit(self.write_json({"para_grabar": {}, "partes": [{"texto": "x"}], "titulo": "Nuevo"}))
         self.assertEqual(len(errors), 1, errors)
         for part in ("partes", "titulo", "save"):
             self.assertIn(part, errors[0])
 
-    def test_an_unrelated_payload_does_not_replace_the_caption_or_files(self):
-        edit, files, errors = preproduction.recording_edit(self.write_json({"para_grabar": {"gancho": 1}}))
-        self.assertEqual((edit, files), ({}, []))
-        self.assertIn("descripcion", errors[0])
+    def test_what_the_server_would_refuse_stops_it_with_the_same_words(self):
+        _, _, errors = preproduction.recording_edit(self.write_json({"para_grabar": {"gancho": 4}}))
+        self.assertEqual(errors, ["«para_grabar.gancho» dice «4», que no es un gancho; usá 1, 2 o 3 (el número con el que la página muestra los ganchos: G1, G2, G3)"])
 
     def test_a_file_that_is_not_there_says_which(self):
         _, _, errors = preproduction.recording_edit(self.write_json({"recursos": {"archivos": ["no-esta.pdf"]}}))
         self.assertTrue(any("no-esta.pdf" in error for error in errors), errors)
 
     def test_null_empties_each_one(self):
-        edit, _, errors = preproduction.recording_edit(self.write_json({"descripcion": None, "recursos": None}))
-        self.assertEqual((errors, edit), ([], {"descripcion": None, "recursos": None}))
+        edit, _, errors = preproduction.recording_edit(self.write_json({"para_grabar": None, "recursos": None}))
+        self.assertEqual((errors, edit), ([], {"para_grabar": None, "recursos": None}))
 
 
 class FakeReloop:
@@ -214,15 +220,15 @@ class SaveRecordingTests(unittest.TestCase):
     def test_it_sends_only_what_it_changes_with_the_version_it_read_first(self):
         fake = self.reloop_with()
         with contextlib.redirect_stdout(io.StringIO()):
-            preproduction.save_recording(self.SCRIPT["id"], self.json_file({"descripcion": "Es directo"}))
+            preproduction.save_recording(self.SCRIPT["id"], self.json_file({"para_grabar": {"gancho": 1, "porque": "Es directo"}}))
         posts = [body for method, _, body in fake.requests if method == "POST"]
-        self.assertEqual(posts, [{"descripcion": "Es directo", "editado_base": 100.5}])
+        self.assertEqual(posts, [{"para_grabar": {"gancho": 1, "porque": "Es directo"}, "editado_base": 100.5}])
         self.assertEqual(fake.script["partes"], [{"texto": "Una línea"}])
 
     def test_a_script_that_is_not_there_says_so_and_sends_nothing(self):
         fake = self.reloop_with()
         with self.assertRaises(SystemExit) as stopped:
-            preproduction.save_recording("20260101-000000", self.json_file({"descripcion": "Texto"}))
+            preproduction.save_recording("20260101-000000", self.json_file({"para_grabar": {"porque": "x"}}))
         self.assertIn("20260101-000000", str(stopped.exception))
         self.assertIn("save", str(stopped.exception))
         self.assertEqual([method for method, _, _ in fake.requests if method == "POST"], [])
@@ -298,7 +304,7 @@ class SaveRecordingTests(unittest.TestCase):
                                "gancho": "Llegó un mensaje y se borró. Encontré una copia antes de perder el pedido.",
                                "lineas": ["Busqué en la papelera y restauré la conversación para poder confirmar la hora exacta."],
                                "intencion": "educar", "forma": "demo", "pedido": {"tipo": "ninguno"},
-                               "descripcion": "Muestra el problema."})
+                               "para_grabar": {"porque": "Muestra el problema."}})
         saved = self.run_command(server, "save", path)
 
         self.assertEqual(saved.returncode, 0, saved.stderr)
@@ -313,7 +319,7 @@ class SaveRecordingTests(unittest.TestCase):
                                "ganchos_extra": ["Se perdió el pedido. ¿Alguien sabe dónde lo habían anotado ayer?", "Cuidado."],
                                "lineas": ["Mirá cómo cambia el pedido original.", "Fijate si hay algo que quieras cambiar."],
                                "intencion": "educar", "forma": "demo", "pedido": {"tipo": "ninguno"},
-                               "descripcion": "Abre con una pregunta."})
+                               "para_grabar": {"porque": "Abre con una pregunta."}})
         saved = self.run_command(server, "save", path)
 
         self.assertEqual(saved.returncode, 0, saved.stderr)
@@ -385,10 +391,13 @@ class SaveRecordingTests(unittest.TestCase):
         server = self.reloop_with()
         simple = {"titulo": "Turnos", "gancho": "¿Cuándo hay lugar?", "lineas": ["Mirá esta agenda."],
                   "cierre": "¿Qué harías vos?"}
+        legacy = {"titulo": "Turnos", "ganchos": [{"dice": "¿Cuándo hay lugar?"}], "partes": [{"texto": "Mirá."}]}
         choices = [{"dice": "Uno."}, {"dice": "Dos."}, {"dice": "Tres."}]
         for field, document in (
             ("ganchos_extra", {**simple, "ganchos_extra": choices}),
             ("cierres_extra", {**simple, "cierres_extra": ["¿Y vos?", "¿Qué pensás?", "¿Cómo lo resolvés?"]}),
+            ("ganchos", {**legacy, "ganchos": [*choices, {"dice": "Cuatro."}], "elegido": 3}),
+            ("variantes", {**legacy, "variantes": choices}),
         ):
             with self.subTest(field=field):
                 refused = self.run_command(server, "save", self.json_file(document))
@@ -400,7 +409,7 @@ class SaveRecordingTests(unittest.TestCase):
     def test_a_409_says_the_script_changed_and_what_to_do(self):
         self.reloop_with(conflict_on_save=True)
         with self.assertRaises(SystemExit) as stopped:
-            preproduction.save_recording(self.SCRIPT["id"], self.json_file({"descripcion": "Texto"}))
+            preproduction.save_recording(self.SCRIPT["id"], self.json_file({"para_grabar": {"porque": "x"}}))
         message = str(stopped.exception)
         self.assertIn("cambió", message)
         self.assertIn("show", message)
@@ -409,8 +418,8 @@ class SaveRecordingTests(unittest.TestCase):
     def test_a_wrong_file_stops_before_touching_reloop(self):
         fake = self.reloop_with()
         with self.assertRaises(SystemExit) as stopped:
-            preproduction.save_recording(self.SCRIPT["id"], self.json_file({"recursos": {"mensaje": 9}}))
-        self.assertIn("mensaje", str(stopped.exception))
+            preproduction.save_recording(self.SCRIPT["id"], self.json_file({"para_grabar": {"gancho": 9}}))
+        self.assertIn("gancho", str(stopped.exception))
         self.assertEqual(fake.requests, [])
 
 

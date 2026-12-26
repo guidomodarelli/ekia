@@ -75,9 +75,10 @@ export function ViewerReview({ session, back }: { session: RecordingSession; bac
 
 /** A supporting shot belongs to its own line. General preparations apply to all openings. */
 export function RecordingSupports({ session, disabled, send }: { session: RecordingSession } & RecordingControls) {
-  const { files, supports } = session;
+  const { plan, files, supports } = session;
   const [picker, setPicker] = useState<string | null>(null);
   const library = useRecordingLibrary(Boolean(picker) || Object.keys(session.supportVideos).length > 0);
+  const recommended = session.blocks.find((block) => block.id === `hook-${plan.gancho}`);
   return (
     <div className="grid gap-5 text-sm leading-relaxed [overflow-wrap:anywhere]">
       {supports.length ? (
@@ -164,7 +165,7 @@ export function RecordingSupports({ session, disabled, send }: { session: Record
           ) : null}
         </section>
       ) : (
-        <p>Este guion no pide apoyos en pantalla.</p>
+        <p>Este guion no pide preparativos ni apoyos en pantalla.</p>
       )}
       {files.length ? (
         <section>
@@ -181,6 +182,25 @@ export function RecordingSupports({ session, disabled, send }: { session: Record
               </li>
             ))}
           </ul>
+        </section>
+      ) : null}
+      {recommended ? (
+        <section>
+          <h3 className="font-semibold">Apertura recomendada</h3>
+          <p>
+            {recommended.label} · {plainTextOf(recommended.text)}
+          </p>
+          {plan.porque ? <p className="mt-1 text-muted-foreground">{plan.porque}</p> : null}
+        </section>
+      ) : null}
+      {plan.orden.length ? (
+        <section>
+          <h3 className="font-semibold">Orden sugerido</h3>
+          <ol className="list-decimal space-y-1 pl-5">
+            {plan.orden.map((step, index) => (
+              <li key={index}>{step}</li>
+            ))}
+          </ol>
         </section>
       ) : null}
     </div>

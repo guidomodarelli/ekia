@@ -116,7 +116,7 @@ export interface ClosingTexts {
 
 /**
  * The last line's names. Only a question is a «pregunta final»; with no request it is an optional closing phrase; any
- * other request asks for it in a «cierre».
+ * other request asks for it in a «cierre». A script without a request (one saved before them) keeps «pregunta final».
  *
  * @param requestType the script's `pedido.tipo` ("" when it has none).
  * @returns the texts.
@@ -128,13 +128,11 @@ export function closingTexts(requestType: string | undefined): ClosingTexts {
       phrase: "la frase final",
       placeholder: "Una frase para cerrar, si querés (se puede dejar vacía)…",
     };
-  if (requestType !== "pregunta")
+  if (isRequestType(requestType) && requestType !== "pregunta")
     return {
       name: "Cierre",
       phrase: "el cierre",
-      placeholder: isRequestType(requestType)
-        ? `Lo último que decís, para pedir: ${SCRIPT_REQUEST_TYPES[requestType].toLowerCase()}…`
-        : "¿Cómo querés cerrar el video?",
+      placeholder: `Lo último que decís, para pedir: ${SCRIPT_REQUEST_TYPES[requestType].toLowerCase()}…`,
     };
   return {
     name: "Pregunta final",

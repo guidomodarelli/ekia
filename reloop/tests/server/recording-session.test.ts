@@ -14,7 +14,7 @@ afterAll(async () => {
 const script = {
   titulo: "Encontrá el archivo",
   ritmo: 2.4,
-  ganchos: [{ dice: "¿Perdiste el <em>archivo</em>?" }],
+  ganchos: [{ dice: "Opción descartada" }, { dice: "¿Perdiste el <em>archivo</em>?", sugerido: true }],
   variantes: [{ dice: "Ayer perdí mi archivo." }, { dice: "¿Otra vez buscando el archivo?" }],
   partes: [
     {
@@ -27,6 +27,7 @@ const script = {
   ],
   cierre: "¿Qué estabas buscando?",
   cierres_extra: ["¿Qué buscarías vos?"],
+  para_grabar: { gancho: 2, preparar: ["El teléfono"], orden: ["Primero el teléfono"] },
 };
 
 async function save(id: string, changes: Record<string, unknown> = {}) {
@@ -89,7 +90,11 @@ describe("recording blocks", () => {
         { id: "body-2", text: "Elegí la fecha de ayer." },
         { id: "closing", text: "¿Qué estabas buscando?" },
       ],
-      supports: [{ id: "body-1", text: "Búsqueda por fecha" }],
+      supports: [
+        { id: "prepare-1", text: "El teléfono" },
+        { id: "body-1", text: "Búsqueda por fecha" },
+      ],
+      plan: { gancho: 2, preparar: ["El teléfono"], orden: ["Primero el teléfono"] },
     });
   });
   it("does not invent spoken words when there is no closing", async () => {
@@ -148,7 +153,7 @@ describe("shared recording progress", () => {
       completed: 1,
       total: 6,
       currentBlock: "hook-2",
-      pendingSupports: 0,
+      pendingSupports: 1,
       videoIds: [],
       updatedAt: prepared.updatedAt,
     });
@@ -225,13 +230,13 @@ describe("shared recording progress", () => {
 });
 
 describe("editing an ongoing recording", () => {
-  it("keeps a script marked as recorded when preparing a support", async () => {
+  it("respects a legacy recorded status before the first action and keeps it when preparing a support", async () => {
     const id = "20261221-100022";
     await save(id, { estado: "grabado" });
     const view = await viewOf(id);
     expect(view.currentBlock, `${editError}`).toBeNull();
     expect(view.completedBlocks, `${editError}`).toHaveLength(6);
-    const [, next] = await change(id, view.version, { action: "support", supportId: "body-1", ready: true });
+    const [, next] = await change(id, view.version, { action: "support", supportId: "prepare-1", ready: true });
     expect(next, `${editError}`).toMatchObject({
       currentBlock: null,
       completedBlocks: view.completedBlocks,
@@ -322,7 +327,7 @@ describe("linking uploaded videos", () => {
     });
     const [, list] = await server.json<{ guiones: { id: string; recording?: object }[] }>("GET", "/api/preproduction");
     expect(list.guiones.find((item) => item.id === id)?.recording, `${supportError}`).toMatchObject({
-      pendingSupports: 0,
+      pendingSupports: 1,
       supportVideoIds: [videoId],
       videoIds: [],
     });

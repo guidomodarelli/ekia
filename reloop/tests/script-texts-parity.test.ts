@@ -99,7 +99,7 @@ function serverSays(body: object): string | null {
 function pythonSays(bodies: Record<string, object>): { errors: Record<string, string[]>; limits: number[] } {
   const program =
     "import json, sys; sys.path.insert(0, 'tools'); import preproduction as p; bodies = json.load(sys.stdin); " +
-    "print(json.dumps({'errors': {name: p.local_script_checks(body)[0] for name, body in bodies.items()}, " +
+    "print(json.dumps({'errors': {name: p.local_script_checks(p.simple_to_full(body))[0] for name, body in bodies.items()}, " +
     "'limits': [p.MAX_TITLE_LENGTH, p.MAX_IDEA_LENGTH, p.MAX_KEYWORD_LENGTH, p.MAX_WHAT_IS_SENT_LENGTH, p.MAX_ANGLE_LENGTH, " +
     "p.MAX_STYLE_NAME_LENGTH, p.SHOT_TEXT_LIMITS['lugar'], p.SHOT_TEXT_LIMITS['accion'], p.MAX_DELIVERY_NOTE_LENGTH, p.MAX_POST_DESCRIPTION_LENGTH]}))";
   return JSON.parse(

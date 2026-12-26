@@ -1,6 +1,6 @@
 /** Read-only script tabs in Lite. The idea and request are edited on the computer. */
 import { useState, type ReactNode } from "react";
-import { promisesResources } from "../preproduction/recording-model.ts";
+import { promisesResources, resourcesOf } from "../preproduction/recording-model.ts";
 import type { ScriptPanelId } from "../preproduction/script-panel-model.ts";
 import { ScriptTabs } from "../preproduction/script-panels.tsx";
 import type { Script } from "./lite-queries.ts";
@@ -16,9 +16,9 @@ type PhonePanelId = Exclude<ScriptPanelId, "settings">;
  */
 export function ScriptExtras({ script, children }: { script: Script; children: ReactNode }) {
   const [open, setOpen] = useState<PhonePanelId | null>(null);
-  const resources = script.recursos;
+  const resources = resourcesOf(script);
   const shown: PhonePanelId[] = [];
-  if (script.descripcion.trim()) shown.push("description");
+  if (script.descripcion?.trim()) shown.push("description");
   if (promisesResources(script.pedido?.tipo ?? "", resources)) shown.push("resources");
   return (
     <ScriptTabs
@@ -32,7 +32,7 @@ export function ScriptExtras({ script, children }: { script: Script; children: R
           <CopyableBlock
             title="Descripción de la publicación"
             copyLabel="Copiar descripción"
-            text={script.descripcion}
+            text={script.descripcion ?? ""}
             copied="Copiado: pegalo en la descripción al publicar"
           />
         ),

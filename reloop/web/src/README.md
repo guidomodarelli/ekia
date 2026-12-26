@@ -149,24 +149,27 @@ Convenciones:
   último guion que se miró en ese navegador o, si ya no está, el primero por grabar. La vista del guion
   (`script-editor.tsx`) muestra el título, una línea de datos, las acciones (`script-actions.tsx`) y las líneas
   (`script-lines.tsx`). La barra lateral lleva a la lista. Al abrir un guion queda seleccionada la pestaña «Guion»,
-  con los demás ganchos y cierres plegados. Al lado aparecen «Descripción», «Para compartir» (si hay un recurso
+  con los demás ganchos y cierres plegados. Al lado aparecen «Para grabar», «Para compartir» (si hay un recurso
   o el video promete algo, con «Falta» si no hay archivo), e «Idea y pedido». La página conserva la
   selección cuando recibe otra versión. Al cambiar de pestaña los campos guardan al perder el foco y las líneas
   siguen montadas para que copiar, leer y grabar usen el texto actual. Lo que se le pide a Claude (un guion nuevo desde el
-  compositor; otra versión, otro gancho, la descripción o los recursos desde un guion) sale con `useClaudeRequest`
+  compositor; otra versión, otro gancho, «Para grabar» o los recursos desde un guion) sale con `useClaudeRequest`
   (`routes/production/use-claude-request.tsx`): la página manda solo lo que eligió la persona, el estado, las preguntas y
   la respuesta quedan ahí mismo y al terminar se abre el guion nuevo o se actualiza el que está abierto. Cómo se hace cada
   cosa está en `TASKS["script"]` de `tools/production_jobs.py`, y `tools/tests/test_production_tasks.py` comprueba que los
   comandos que nombra existan. Lite (`routes/lite/script-extras.tsx`) usa
   las mismas pestañas (`script-panels.tsx`) solo para las secciones de consulta que tiene el guion.
-- **Descripción y recursos para compartir**. El asistente puede escribirlos al guardar el guion o
-  completarlos con `preproduction.py recording <id> archivo.json` sin tocar las líneas. La descripción introduce
-  el reel y se edita en su pestaña. «Para compartir» aparece al pedir un comentario con palabra clave o al cargar
-  recursos (`promisesResources`). Muestra la palabra de `pedido.palabra`, el mensaje, la pregunta y hasta seis
-  imágenes o PDF de 10 MB cada uno. Permite copiarlos o descargarlos y avisa si falta el archivo prometido.
-  El texto de publicación y los recursos quedan fuera de la lectura y del cálculo de duración. Las ediciones
-  usan la misma cola y el mismo control de versión que el guion (`editado_base`, 409).
-  Los archivos viven en `preproduction/files/<guion>/<id>` (el id sale del contenido, el tipo se lee de los primeros
+- **«Para grabar» y «Recursos para compartir»** (`routes/preproduction/recording-*.ts(x)`, `share-resources-section.tsx`,
+  `resource-file-row.tsx`, `use-recording-plan.ts`, `use-share-resources.ts`; el celu los muestra en `routes/lite/recording-notes.tsx`):
+  dos partes de cada guion que Claude escribe con `tools/preproduction.py save` o, en un guion ya guardado y sin tocar sus líneas, con `preproduction.py recording <id> archivo.json` (`para_grabar`, `recursos`) y la persona
+  corrige. «Para grabar» tiene el gancho recomendado (G1 es el del guion, G2 y G3 los extra), por qué, qué
+  preparar y en qué orden grabar. «Que lo complete Claude» sigue disponible mientras falten datos y espera a que se guarde
+  lo escrito. «Recursos para compartir» (la pestaña «Para compartir») solo se ve si el pedido es «comenta» o ya hay algo cargado
+  (`promisesResources`): la palabra sale de `pedido.palabra` (no se repite el dato), los archivos (imagen o PDF, hasta 6 de
+  10 MB; se ven, se descargan, se suben y se quitan), el mensaje y la pregunta con «Copiar», y un aviso mientras no hay
+  archivos. Ninguna de las dos cuenta como línea: «Copiar guion», la lectura, la cámara y la duración las ignoran. Se guardan
+  como el resto del guion (cola, `editado_base`, 409); `ganchos[].porque`/`sugerido` y `falta` son otros datos y no se
+  tocan. Los archivos viven en `preproduction/files/<guion>/<id>` (el id sale del contenido, el tipo se lee de los primeros
   bytes), se sirven por `/api/preproduction/scripts/<id>/files/<archivo>[?download=1]` con el mismo control de acceso que el
   guion (también desde el celu), y los de un guion en la papelera se conservan hasta que se vacía. Los límites están en
   `server/storage/recording-limits.ts` y los usan el servidor, la app y la herramienta (un test los compara).

@@ -69,7 +69,7 @@ export function scriptSentences(
     lines: readonly string[];
     closing: string;
   },
-  closingName = "Cierre",
+  closingName = "Pregunta final",
 ): ReadingSentence[] {
   const hooks = script.hooks.filter(Boolean);
   const out: ReadingSentence[] = [];

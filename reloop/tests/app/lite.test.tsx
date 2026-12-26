@@ -4,7 +4,6 @@
  * with its comment, verdict, status (locked while Claude has the video), skill and comments drawer; the scripts with
  * «Leer mientras grabo»; and the sign-in when there is no session.
  */
-import { EMPTY_RESOURCES } from "../../web/src/server/storage/script-resources.ts";
 import { isLayerOpen } from "../../web/src/app/routes/lite/lite-ui.tsx";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -51,10 +50,8 @@ const reelMeta = (extra: Record<string, unknown> = {}) => ({
 const SCRIPT = {
   id: SCRIPT_ID,
   titulo: "Cómo edito un reel en <em>10 minutos</em>",
-  recursos: EMPTY_RESOURCES,
-  descripcion: "",
   ganchos: [{ dice: "Esto <em>cambia</em> todo" }],
-  pedido: { tipo: "pregunta" },
+  elegido: 0,
   variantes: [{ dice: "Nadie te cuenta este truco" }],
   partes: [{ texto: "Primera línea del guion" }, { texto: "Segunda línea" }],
   cierre: "¿Y vos cuánto tardás?",
@@ -899,6 +896,12 @@ describe("Reloop Lite", () => {
         ...SCRIPT,
         descripcion: "Una introducción para el Reel 📷 #Guía",
         pedido: { tipo: "comenta", palabra: "GUIA", que: "la guía en PDF" },
+        para_grabar: {
+          gancho: 1,
+          porque: "Abre con la promesa.",
+          preparar: ["Camisa lisa"],
+          orden: ["Primero el cierre"],
+        },
         recursos: {
           archivos: [{ id: fileId, nombre: "guia.pdf", tipo: "application/pdf", bytes: 2048 }],
           mensaje: "Acá está la guía.",
@@ -927,7 +930,10 @@ describe("Reloop Lite", () => {
     ).toBeNull();
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Para compartir" }), { button: 0 });
     const resources = await screen.findByRole("tabpanel", { name: "Para compartir" });
-    expect(screen.queryByRole("tabpanel", { name: "Descripción" })).toBeNull();
+    expect(
+      screen.queryByText("Camisa lisa"),
+      "ERROR: Sigue visible el plan. POR QUÉ: debe quedar una sección por vez. CÓMO: ocultalo al elegir Para compartir.",
+    ).toBeNull();
     expect(within(resources).getByText("GUIA")).toBeTruthy();
     expect(within(resources).getByRole("link", { name: "Descargar" }).getAttribute("href")).toBe(
       `/api/preproduction/scripts/${SCRIPT_ID}/files/${fileId}?download=1`,
@@ -949,9 +955,13 @@ describe("Reloop Lite", () => {
     expect(within(resources).getByText(/Falta hacer el recurso antes de publicar/)).toBeTruthy();
   });
 
-  it("hides the sharing tab when there are no resources to share", async () => {
+  it("opens a script saved before «Para grabar» without empty tabs", async () => {
     mountAt(`/lite/g/${SCRIPT_ID}`, reloop.baseUrl);
     await screen.findByRole("button", { name: "Leer mientras grabo" });
+    expect(
+      screen.queryByRole("tab", { name: /^Para grabar/ }),
+      "ERROR: Se abrió una pestaña sin plan. POR QUÉ: los guiones anteriores pueden no tener notas. CÓMO: mostrá Para grabar solo con preparativos.",
+    ).toBeNull();
     expect(
       screen.queryByRole("tab", { name: /^Para compartir/ }),
       "ERROR: Sobra la pestaña Para compartir. POR QUÉ: el guion no ofrece ni adjunta un recurso. CÓMO: revisá promisesResources antes de mostrarla.",

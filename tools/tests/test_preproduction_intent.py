@@ -20,7 +20,7 @@ def script(**fields):
 
 
 def checked(g):
-    return preproduction.check_script(g)
+    return preproduction.check_script(preproduction.simple_to_full(g))
 
 
 def about_closing(warnings):
@@ -103,7 +103,7 @@ class AnInvalidRequestTypeIsReportedNotCrashedTests(unittest.TestCase):
 
     def test_the_name_of_the_last_line_takes_any_value(self):
         for tipo in (5, ["guardar"], {"a": 1}, "comentar", None):
-            self.assertEqual(preproduction.closing_name(tipo), "cierre", tipo)
+            self.assertEqual(preproduction.closing_name(tipo), "pregunta final", tipo)
 
 
 class ClosingFollowsTheRequestTests(unittest.TestCase):
@@ -147,11 +147,11 @@ class ClosingFollowsTheRequestTests(unittest.TestCase):
         _, warnings = checked(script(pedido={"tipo": "guardar"}, cierre="Guardalo.", cierres_extra=["Guardalo ya"]))
         self.assertEqual(warnings, [])
 
-    def test_without_a_request_the_editor_does_not_assume_a_question(self):
+    def test_without_a_request_it_is_judged_as_before_a_question(self):
         g = script(cierre="Contame en los comentarios qué te pasó a vos con esto.")
         del g["pedido"]
         _, warnings = checked(g)
-        self.assertEqual(about_closing(warnings), [])
+        self.assertTrue(any("«?»" in w for w in warnings), warnings)
 
 
 class ShowAndListTests(unittest.TestCase):
@@ -159,7 +159,7 @@ class ShowAndListTests(unittest.TestCase):
         self.assertEqual(preproduction.closing_name("pregunta"), "pregunta final")
         self.assertEqual(preproduction.closing_name("ninguno"), "frase final")
         self.assertEqual(preproduction.closing_name("guardar"), "cierre")
-        self.assertEqual(preproduction.closing_name(""), "cierre")
+        self.assertEqual(preproduction.closing_name(""), "pregunta final")
 
     def test_the_summary_line_says_intention_format_and_request(self):
         line = preproduction.intent_summary({"intencion": "vender", "forma": "que_hago", "pedido": {"tipo": "mensaje"}})

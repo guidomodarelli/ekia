@@ -3,7 +3,6 @@
  * against a server that answers like Reloop: entering opens a script, the list and the composer have their own view
  * (`#/all`), and everything that is not the script opens in a tab beside its lines. No mocks.
  */
-import { EMPTY_RESOURCES } from "../../web/src/server/storage/script-resources.ts";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
@@ -23,9 +22,8 @@ const scriptOf = (id: string, title: string) => ({
   id,
   titulo: title,
   idea: `La idea de ${title}`,
-  recursos: EMPTY_RESOURCES,
-  descripcion: "",
   ganchos: [{ dice: "Primer gancho.", tomas: [{ plano: "medio", lugar: "sillón" }] }],
+  elegido: 0,
   variantes: [{ dice: "Segundo gancho." }, { dice: "Tercer gancho." }],
   partes: [{ texto: "Una línea." }],
   cierre: "Comentá GUIA.",

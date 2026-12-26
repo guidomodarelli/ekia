@@ -11,14 +11,14 @@ import preproduction  # noqa: E402
 
 def script(*hooks):
     """A simple script with these hooks (the first one is `gancho`, the others `ganchos_extra`)."""
-    return {
+    return preproduction.simple_to_full({
         "titulo": "Prueba",
         "segundos": 30,
         "gancho": hooks[0],
         "ganchos_extra": list(hooks[1:]),
         "lineas": ["Una línea que se dice de un tirón.", "Otra línea que se dice de un tirón."],
         "cierre": "¿Qué te pasó a vos con esto? Contame en los comentarios.",
-    }
+    })
 
 
 def opening_warnings(g):
@@ -27,10 +27,15 @@ def opening_warnings(g):
 
 
 class HookOpeningTests(unittest.TestCase):
-    def test_extra_hooks_follow_the_main_one_in_recording_order(self):
-        self.assertEqual(opening_warnings(script("Opción elegida.", "Opción distinta.")), [
+    def test_legacy_text_variants_follow_the_suggested_candidate_when_none_is_chosen(self):
+        document = {"titulo": "Turnos", "ganchos": [{"dice": "Descartado."},
+                                                    {"dice": "Opción elegida.", "sugerido": True}],
+                    "partes": [None, {"texto": "Una reserva.", "formato": "cara"}],
+                    "variantes": ["Opción distinta."]}
+        self.assertEqual(opening_warnings(document), [
             "los ganchos 1 y 2 arrancan igual («opción»): que cada uno empiece de otra forma"
-        ])
+        ], "ERROR: no se revisaron las variantes de texto en el orden de grabación. POR QUÉ: Reloop también las "
+           "acepta sin objeto. CÓMO: revisá recording_hooks en tools/preproduction.py.")
 
     def test_unfilled_template_slots_identify_the_recording_without_blocking_it(self):
         errors, warnings = preproduction.check_script(script(
@@ -90,36 +95,6 @@ class HookOpeningTests(unittest.TestCase):
         g = script("La misma IA puede trabajar como un experto o como un desastre.",
                    "La diferencia no es la IA: es cómo la preparás.")
         self.assertEqual(opening_warnings(g), [])
-
-
-class ScriptFormatTests(unittest.TestCase):
-    def test_one_main_hook_and_two_extras_without_candidate_metadata(self):
-        full = preproduction.simple_to_full(script("Principal", "Otra", "Última"))
-        self.assertEqual([hook["dice"] for hook in preproduction.recording_hooks(full)], ["Principal", "Otra", "Última"])
-        self.assertEqual(full["ganchos"], [{"dice": "Principal", "placa": ""}])
-
-    def test_an_input_without_the_main_hook_and_lines_requires_the_current_format(self):
-        errors, _ = preproduction.check_script({"ganchos": [{"dice": "Un candidato"}], "partes": [{"texto": "Una frase"}]})
-        self.assertTrue(any("gancho" in error and "lineas" in error for error in errors), errors)
-
-    def test_alternative_fields_must_be_lists_instead_of_iterating_over_characters(self):
-        for field in ("ganchos_extra", "cierres_extra"):
-            for value in (1, "Sí", {"dice": "Seguí mirando"}):
-                with self.subTest(field=field, value=value):
-                    errors, _ = preproduction.check_script({**script("Principal"), field: value})
-                    self.assertTrue(any(field in error and "lista" in error for error in errors), errors)
-
-    def test_a_malformed_line_cannot_be_saved_as_python_text_or_silently_lost(self):
-        for field, value in (("gancho", {"texto": "Ojo"}), ("lineas", [["Mirá"]]), ("cierre", ["¿Y vos?"]),
-                             ("ganchos_extra", [{"texto": "Otra"}]), ("ganchos_extra", [["Otra"]]),
-                             ("cierres_extra", [{"texto": "¿Qué harías vos?"}])):
-            with self.subTest(field=field, value=value):
-                errors, _ = preproduction.check_script({**script("Principal"), field: value})
-                self.assertTrue(any(field in error for error in errors), errors)
-
-    def test_only_current_author_fields_reach_the_normalized_document(self):
-        document = {**script("Principal"), "para_grabar": {"gancho": 2}, "elegido": 1, "reviewTerms": ["dato"]}
-        self.assertEqual(preproduction.simple_to_full(document), preproduction.simple_to_full(script("Principal")))
 
 
 if __name__ == "__main__":

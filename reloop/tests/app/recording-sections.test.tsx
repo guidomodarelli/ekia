@@ -1,10 +1,9 @@
 /**
  * «Descripción» and «Recursos para compartir» of the open script, in its tabs, mounted for real in jsdom against a server that answers
- * like Reloop. The caption is corrected in place and saves with the
+ * like Reloop: a script saved before them opens without an error, the caption is corrected in place and saves with the
  * version it had, the resources show only when the video promises something (with the warning while no file is there),
  * files are seen, downloaded, uploaded and removed, and the message and the question are copied. No mocks.
  */
-import { EMPTY_RESOURCES } from "../../web/src/server/storage/script-resources.ts";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
@@ -13,6 +12,7 @@ import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
 import { ApiFailure } from "../../web/src/server/http.ts";
+import { recordingPlanOf } from "../../web/src/server/storage/recording-plan.ts";
 import { resourcesOf } from "../../web/src/server/storage/script-resources.ts";
 import { MAX_KEYWORD_LENGTH, MAX_WHAT_IS_SENT_LENGTH, requestOf } from "../../web/src/server/storage/preproduction.ts";
 import {
@@ -27,13 +27,12 @@ const SCRIPT_ID = "20261208-100000";
 const FILE_ID = "a".repeat(32);
 const OTHER_FILE_ID = "b".repeat(32);
 
-const BASE_SCRIPT = {
+const OLD_SCRIPT = {
   id: SCRIPT_ID,
-  titulo: "Una idea para el reel",
+  titulo: "Un guion de antes",
   idea: "Idea",
-  recursos: EMPTY_RESOURCES,
-  descripcion: "",
   ganchos: [{ dice: "Primer gancho del guion." }],
+  elegido: 0,
   variantes: [{ dice: "Segundo gancho." }],
   partes: [{ texto: "Una línea." }],
   cierre: "¿Y vos?",
@@ -45,8 +44,13 @@ const BASE_SCRIPT = {
 const GUIDE_FILE = { id: FILE_ID, nombre: "guia.pdf", tipo: "application/pdf", bytes: 340 * 1024 };
 const PICTURE_FILE = { id: OTHER_FILE_ID, nombre: "plantilla.png", tipo: "image/png", bytes: 1200 };
 
+const PLANNED_SCRIPT = {
+  ...OLD_SCRIPT,
+  para_grabar: { gancho: 2, porque: "Es el más directo.", preparar: ["Camisa lisa"], orden: ["Primero el cierre"] },
+};
+
 const PROMISING_SCRIPT = {
-  ...BASE_SCRIPT,
+  ...OLD_SCRIPT,
   pedido: { tipo: "comenta", palabra: "GUIA", que: "la guía en PDF" },
 };
 
@@ -76,6 +80,7 @@ function baseRoutes(): FakeRoutes {
       const change = request.json as Record<string, unknown>;
       try {
         // Reloop's own check of the texts
+        recordingPlanOf(change.para_grabar, undefined);
         resourcesOf(change.recursos, undefined);
         requestOf(change.pedido, undefined);
       } catch (caught) {
@@ -97,7 +102,7 @@ function openScript(script: object) {
   return router;
 }
 
-/** Opens the caption or sharing tab. */
+/** Selects the tab with the recording plan or the resources. */
 async function openPanel(name: "Descripción" | "Para compartir"): Promise<void> {
   const label = new RegExp(`^${name}`);
   fireEvent.mouseDown(await screen.findByRole("tab", { name: label }), { button: 0 });
@@ -206,7 +211,7 @@ describe("«Descripción» y «Recursos para compartir»", () => {
 
     it("espera el último cambio antes de enviar un solo pedido por lo que falta", async () => {
       const user = userWithClipboard();
-      openScript({ ...BASE_SCRIPT, descripcion: "Cámara" });
+      openScript({ ...PLANNED_SCRIPT, descripcion: "Cámara" });
       await openPanel("Descripción");
       const saves = holdSaves();
       const action = screen.queryByRole<HTMLButtonElement>("button", ask);
@@ -226,7 +231,7 @@ describe("«Descripción» y «Recursos para compartir»", () => {
 
     it("permite pasar de completar a mano a pedir ayuda y no envía si falla el guardado", async () => {
       const user = userWithClipboard();
-      openScript(BASE_SCRIPT);
+      openScript(OLD_SCRIPT);
       await openPanel("Descripción");
       await user.type(boxNamed("Descripción de la publicación"), "Papel");
       const action = screen.queryByRole<HTMLButtonElement>("button", ask);
@@ -249,20 +254,20 @@ describe("«Descripción» y «Recursos para compartir»", () => {
   describe("lo que no es una línea del guion", () => {
     it("«Copiar guion» copia solo lo que se dice: ni «Descripción» ni los recursos", async () => {
       const user = userWithClipboard();
-      openScript({ ...SHARING_SCRIPT, descripcion: "Texto para publicar" });
+      openScript({ ...SHARING_SCRIPT, ...PLANNED_SCRIPT, recursos: SHARING_SCRIPT.recursos });
       await user.click(await screen.findByRole("button", { name: "Copiar guion" }));
       await waitFor(() => expect(copied).toHaveLength(1));
-      for (const notSaid of ["Texto para publicar", "Acá está la guía", "GUIA"])
+      for (const notSaid of ["Camisa lisa", "Primero el cierre", "Es el más directo", "Acá está la guía", "GUIA"])
         expect(copied[0]).not.toContain(notSaid);
       expect(copied[0]).toContain("Una línea.");
     });
 
     it("no cambia cuánto dura el guion: las palabras cuentan solo las líneas", async () => {
-      openScript(BASE_SCRIPT);
+      openScript(OLD_SCRIPT);
       const comparison = { name: "Duración por versión" };
       const before = (await screen.findByRole("table", comparison)).textContent;
       cleanup();
-      openScript({ ...SHARING_SCRIPT, descripcion: "Texto para publicar" });
+      openScript({ ...PLANNED_SCRIPT, ...SHARING_SCRIPT, para_grabar: PLANNED_SCRIPT.para_grabar });
       expect(
         (await screen.findByRole("table", comparison)).textContent,
         "ERROR: cambió la duración al sumar recursos. POR QUÉ: solo se cuenta lo que se dice. CÓMO: revisá las líneas de measureVersions en script-editor.tsx.",
@@ -272,7 +277,7 @@ describe("«Descripción» y «Recursos para compartir»", () => {
 
   describe("when a save fails", () => {
     it("«Descripción» tries the text again the next time the person leaves the box", async () => {
-      openScript(BASE_SCRIPT);
+      openScript(PLANNED_SCRIPT);
       await openPanel("Descripción");
       failNextSaves(1);
       const reason = await screen.findByRole("textbox", { name: "Descripción de la publicación" });
@@ -480,6 +485,7 @@ describe("«Descripción» y «Recursos para compartir»", () => {
   });
 
   describe("a pasted text over its limit", () => {
+    const FULL_SCRIPT = { ...SHARING_SCRIPT, para_grabar: PLANNED_SCRIPT.para_grabar };
     type Saved = {
       descripcion: string;
       recursos: Record<string, unknown>;
@@ -507,7 +513,7 @@ describe("«Descripción» y «Recursos para compartir»", () => {
       "%s, «%s»: stays whole and says why; shortened, it saves and the notice goes",
       async (tab, name, max, where, stored) => {
         const user = userEvent.setup();
-        openScript(SHARING_SCRIPT);
+        openScript(FULL_SCRIPT);
         await openTab(tab);
         const before = stored(served as Saved);
         const long = "x".repeat(max + 5);
@@ -534,7 +540,7 @@ describe("«Descripción» y «Recursos para compartir»", () => {
 
     it("going back to what was saved takes the notice away", async () => {
       const user = userEvent.setup();
-      openScript(SHARING_SCRIPT);
+      openScript(FULL_SCRIPT);
       await openTab("Para compartir");
       await pasteInto(user, "Mensaje para mandar con los archivos", "x".repeat(MAX_SHARE_MESSAGE_LENGTH + 1));
       await refusalOnScreen("El mensaje para mandar con los archivos");
@@ -544,7 +550,7 @@ describe("«Descripción» y «Recursos para compartir»", () => {
 
     it("another field that saves neither takes the notice nor the text away, and leaving asks first", async () => {
       const user = userEvent.setup();
-      const router = openScript(SHARING_SCRIPT);
+      const router = openScript(FULL_SCRIPT);
       await openTab("Idea y pedido");
       const long = "P".repeat(MAX_KEYWORD_LENGTH + 5);
       await pasteInto(user, "Palabra clave", long);
@@ -570,36 +576,83 @@ describe("«Descripción» y «Recursos para compartir»", () => {
     });
   });
 
-  describe("editing the extra openings", () => {
-    const THREE_HOOKS = {
-      ...BASE_SCRIPT,
-      variantes: [{ dice: "Segundo gancho." }, { dice: "Tercer gancho." }],
-    };
+  describe("legacy hook data", () => {
+    describe("the recommended hook follows the hooks as they are on screen", () => {
+      const THREE_HOOKS = {
+        ...PLANNED_SCRIPT,
+        variantes: [{ dice: "Segundo gancho." }, { dice: "Tercer gancho." }],
+        para_grabar: { ...PLANNED_SCRIPT.para_grabar, gancho: 3 },
+      };
 
-    it("saves only filled openings and numbers the visible ones in the same order", async () => {
-      openScript(THREE_HOOKS);
-      await unfoldHooks();
-      editLine("Gancho 2", "");
-      await waitFor(() => expect(savesOf()).toHaveLength(1));
-      expect(savesOf()[0]).toMatchObject({ variantes: [{ dice: "Tercer gancho." }], editado_base: 100 });
-      const script = within(screen.getByRole("list", { name: "Tu guion", hidden: true }));
-      expect(
-        [script.queryByText("G2") !== null, script.queryByText("G3") !== null, script.queryByText("Nuevo") !== null],
-        "ERROR: la fila del tercer gancho sigue rotulada «G3» con un hueco vacío arriba. POR QUÉ: la página y lo guardado numeran distinto. CÓMO: los rótulos de las filas de script-editor.tsx cuentan solo las filas con texto y la vacía queda como «Nuevo».",
-      ).toEqual([true, false, true]);
+      it("emptying a hook that comes before the recommended one keeps the recommendation on its hook, in the same save", async () => {
+        openScript(THREE_HOOKS);
+        await unfoldHooks();
+        editLine("Gancho 2", "");
+        await waitFor(() => expect(savesOf()).toHaveLength(1));
+        expect(
+          savesOf()[0],
+          "ERROR: al vaciar un gancho la recomendación quedó en otro. POR QUÉ: el gancho vacío no se guarda y los que siguen cambian de número. CÓMO: onVariantInput (script-editor.tsx) mueve la recomendación con followHook y la guarda junto con las variantes.",
+        ).toMatchObject({ variantes: [{ dice: "Tercer gancho." }], para_grabar: { gancho: 2 }, editado_base: 100 });
+      });
+
+      it("emptying the recommended hook leaves «Sin recomendar»", async () => {
+        openScript({ ...THREE_HOOKS, para_grabar: { ...THREE_HOOKS.para_grabar, gancho: 2 } });
+        await unfoldHooks();
+        editLine("Gancho 2", "");
+        await waitFor(() => expect(savesOf()).toHaveLength(1));
+        expect(savesOf()[0]).toMatchObject({ variantes: [{ dice: "Tercer gancho." }], para_grabar: { gancho: null } });
+      });
+
+      it("with an empty hook in the middle the menu, the labels of the page and what is saved use the same numbers", async () => {
+        openScript(THREE_HOOKS);
+        await unfoldHooks();
+        editLine("Gancho 2", "");
+        await waitFor(() => expect(savesOf()).toHaveLength(1));
+        const script = within(screen.getByRole("list", { name: "Tu guion", hidden: true }));
+        expect(
+          [script.queryByText("G2") !== null, script.queryByText("G3") !== null, script.queryByText("Nuevo") !== null],
+          "ERROR: la fila del tercer gancho sigue rotulada «G3» con un hueco vacío arriba. POR QUÉ: la página y lo guardado numeran distinto. CÓMO: los rótulos de las filas de script-editor.tsx cuentan solo las filas con texto y la vacía queda como «Nuevo».",
+        ).toEqual([true, false, true]);
+      });
     });
 
-    it("removing an extra opening saves the other one without rewriting the main hook", async () => {
+    it("removing a hook keeps the recommendation on the same hook and saves it in the same change as the hooks", async () => {
       const user = userWithClipboard();
-      openScript(THREE_HOOKS);
+      openScript({
+        ...PLANNED_SCRIPT,
+        variantes: [{ dice: "Segundo gancho." }, { dice: "Tercer gancho." }],
+        para_grabar: { ...PLANNED_SCRIPT.para_grabar, gancho: 3 },
+      });
       await unfoldHooks();
       await user.click(await screen.findByRole("button", { name: "Quitar el gancho 2" }));
       await waitFor(() => expect(savesOf()).toHaveLength(1));
       expect(savesOf()[0]).toMatchObject({
         variantes: [{ dice: "Tercer gancho." }],
+        para_grabar: { gancho: 2 },
         editado_base: 100,
       });
-      expect(savesOf()[0]).not.toHaveProperty("ganchos");
+    });
+
+    it("removing the recommended hook leaves «Sin recomendar»", async () => {
+      const user = userWithClipboard();
+      openScript({ ...PLANNED_SCRIPT, variantes: [{ dice: "Segundo gancho." }, { dice: "Tercer gancho." }] });
+      await unfoldHooks();
+      await user.click(await screen.findByRole("button", { name: "Quitar el gancho 2" }));
+      await waitFor(() => expect(savesOf()).toHaveLength(1));
+      expect(savesOf()[0]).toMatchObject({ para_grabar: { gancho: null }, variantes: [{ dice: "Tercer gancho." }] });
+    });
+
+    it("removing a hook that is not the recommended one or before it changes nothing in the plan", async () => {
+      const user = userWithClipboard();
+      openScript({
+        ...PLANNED_SCRIPT,
+        variantes: [{ dice: "Segundo gancho." }, { dice: "Tercer gancho." }],
+        para_grabar: { ...PLANNED_SCRIPT.para_grabar, gancho: 1 },
+      });
+      await unfoldHooks();
+      await user.click(await screen.findByRole("button", { name: "Quitar el gancho 3" }));
+      await waitFor(() => expect(savesOf()).toHaveLength(1));
+      expect(savesOf()[0]).not.toHaveProperty("para_grabar");
     });
   });
 
@@ -614,7 +667,7 @@ describe("«Descripción» y «Recursos para compartir»", () => {
     });
 
     it("a video that promises nothing and has nothing loaded does not show the section", async () => {
-      openScript({ ...BASE_SCRIPT, pedido: { tipo: "guardar", palabra: "", que: "" } });
+      openScript({ ...OLD_SCRIPT, pedido: { tipo: "guardar", palabra: "", que: "" } });
       await openPanel("Descripción");
       await screen.findByRole("tabpanel", { name: "Descripción" });
       expect(screen.queryByRole("tab", { name: "Para compartir" })).toBeNull();

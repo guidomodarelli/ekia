@@ -3,7 +3,6 @@
  * show. They are the shapes the page tests (`tests/app/*-page.test.tsx`) already use, trimmed to what a screen needs to
  * have a protagonist; the browser answers them (`real-browser.ts`), never a real store.
  */
-import { EMPTY_RESOURCES } from "../../web/src/server/storage/script-resources.ts";
 import type { FakeRoutes } from "../app/fake-reloop.ts";
 
 const json = (body: unknown) => ({ status: 200, body });
@@ -32,9 +31,8 @@ const script = {
   id: SCRIPT_ID,
   titulo: "Cómo edito un reel en 10 minutos",
   idea: "Contar cómo edito un reel rápido con Claude",
-  recursos: EMPTY_RESOURCES,
-  descripcion: "",
   ganchos: [{ dice: "Esto cambia todo.", tomas: [{ plano: "medio", lugar: "sillón" }] }],
+  elegido: 0,
   variantes: [{ dice: "Nadie te cuenta este truco." }],
   partes: [{ texto: "Primera línea del guion." }, { texto: "Segunda línea. Con dos frases." }],
   cierre: "¿Y vos cuánto tardás?",

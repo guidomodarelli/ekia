@@ -22,7 +22,7 @@ def script_asset(script_id, *vids):
 
 
 SCRIPT = {"id": "20261222-100000", "titulo": "La multa", "intencion": "vender", "forma": "caso", "pedido": {"tipo": "mensaje"},
-          "ganchos": [{"dice": "Te llegó una <em>multa</em>."}], "variantes": [{"dice": "¿Ya la pagaste?"}]}
+          "ganchos": [{"dice": "Te llegó una <em>multa</em>."}], "elegido": 0, "variantes": [{"dice": "¿Ya la pagaste?"}]}
 
 
 def printed(assets, scripts=(), unavailable=()):

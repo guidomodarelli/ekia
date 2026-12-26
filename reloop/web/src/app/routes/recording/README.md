@@ -4,7 +4,7 @@ En escritorio o Lite, abrí un guion y elegí **Guía de grabación**. Grabá co
 
 - **Revisar guion** recorre cada apertura con el cuerpo y el cierre. Marca siglas, términos del público, referencias como «esa carpeta» sin una mención anterior y pedidos de cierre que conviene revisar. También muestra datos por confirmar y recursos prometidos que faltan. Las señales son orientativas.
 - **Siguiente** confirma la frase y busca la próxima pendiente. **Repetir** deja la frase actual pendiente y cuenta otro intento. En **Bloques** podés saltear una frase o volver a grabar una terminada. Después de la última, el recorrido vuelve a las que te saltaste.
-- **Apoyos** reúne las imágenes que pide cada frase y los archivos del guion. Marcá lo que ya tenés o vinculá un video de la biblioteca al apoyo que corresponde. Desvincularlo vuelve a dejarlo pendiente y conserva el archivo original.
+- **Apoyos** reúne preparativos, imágenes que pide cada frase, archivos del guion, apertura recomendada y orden de grabación. Marcá lo que ya tenés o vinculá un video de la biblioteca al apoyo que corresponde. Desvincularlo vuelve a dejarlo pendiente y conserva el archivo original.
 - **Guiones** abre los demás pendientes. Al terminar, también podés continuar con cualquiera de ellos. Cada uno conserva su propio avance.
 - **Tomas** permite elegir los videos con voz y revisar qué frases aparecen, cuáles se repiten y qué cambió al decirlas. Elegí una toma para escucharla en contexto. **Probar encuadre vertical** muestra un recorte centrado a 9:16 y la proporción que quedaría visible. **Medir audio** indica el pico de la señal durante la reproducción cuando el navegador lo permite. Revisá el sonido y el encuadre a ojo y oído antes de decidir.
 

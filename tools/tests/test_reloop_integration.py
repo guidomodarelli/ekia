@@ -932,7 +932,7 @@ class ReloopPromisesTests(unittest.TestCase):
                        "y fijate qué información nueva aparece.")
         script = {"titulo": "Prueba", "intencion": "educar", "forma": "demo", "pedido": {"tipo": "pregunta"},
                   "gancho": "¿Viste el cambio?", "lineas": [explanation], "cierre": "¿Qué harías vos?",
-                  "segundos": 10}
+                  "segundos": 10, "para_grabar": {"porque": "Invita a comparar."}}
         script_file = os.path.join(self.workspace, "one-version.json")
         with open(script_file, "w", encoding="utf-8") as file:
             json.dump(script, file)
@@ -951,7 +951,8 @@ class ReloopPromisesTests(unittest.TestCase):
         script_id = "20261220-101500"
         script_file = os.path.join(self.workspace, "duration.json")
         script = {"titulo": "Turnos", "gancho": "¿Quedan lugares?", "lineas": ["Mirá la agenda."],
-                  "intencion": "educar", "forma": "demo", "pedido": {"tipo": "ninguno"}}
+                  "intencion": "educar", "forma": "demo", "pedido": {"tipo": "ninguno"},
+                  "para_grabar": {"porque": "Abre con una pregunta."}}
         for step, fields, expected in (("new", {}, 0), ("set", {"segundos": 30}, 30),
                                        ("keep", {}, 30), ("clear", {"segundos": 0}, 0)):
             with open(script_file, "w", encoding="utf-8") as file:
@@ -990,7 +991,7 @@ class ReloopPromisesTests(unittest.TestCase):
         long_hook = ("Ayer llegó un pedido y lo anoté en una hoja. Cuando quise buscarlo, había desaparecido. "
                      "Entonces abrí la agenda y encontré la copia que se había guardado sin darme cuenta.")
         script = {"titulo": "Pedidos", "segundos": 10, "intencion": "educar", "forma": "demo",
-                  "pedido": {"tipo": "guardar"},
+                  "pedido": {"tipo": "guardar"}, "para_grabar": {"gancho": 3, "porque": "Muestra el problema."},
                   "gancho": "¡Mirá esto!",
                   "ganchos_extra": [{"dice": "Se <em>perdió</em> el pedido. ¿Qué quedó anotado en la agenda?",
                                      "placa": "Pedido perdido", "tomas": [{"dice": "Se perdió el pedido."}]}, long_hook],
@@ -1010,13 +1011,15 @@ class ReloopPromisesTests(unittest.TestCase):
         ], "ERROR: las tres duraciones no coinciden con lo que se graba. POR QUÉ: cada versión usa una apertura, "
            "el cuerpo y un cierre. CÓMO: revisá el cálculo de save en tools/preproduction.py.\n" + saved.stdout)
 
-    def test_hook_times_the_primary_and_both_alternatives_after_adding_one(self):
+    def test_hook_times_the_chosen_legacy_opening_and_variants_after_adding_one(self):
+        """Old scripts kept candidates in ganchos. Only elegido and the two variantes go to trial."""
         script_id = "20261220-130000"
         path = f"/api/preproduction/scripts/{script_id}"
         self.server.request("PUT", "/api/preproduction/pace", {"valor": 2})
         self.addCleanup(self.server.request, "DELETE", "/api/preproduction/pace")
-        script = {"titulo": "Otra prueba", "segundos": 5, "ritmo": 3, "intencion": "vender",
-                  "ganchos": [{"dice": "Mirá."}],
+        script = {"titulo": "Otra prueba", "segundos": 5, "ritmo": 3, "elegido": 1, "intencion": "vender",
+                  "ganchos": [{"dice": "La sugerencia inicial no se eligió.", "sugerido": True},
+                              {"dice": "Mirá."}, {"dice": "Otra opción descartada."}],
                   "partes": [{"texto": "Primero el pedido."}, {"texto": "Ahora el resultado."}],
                   "variantes": [{"dice": "¿Y ahora?"}], "cierre": "Guardalo."}
         status, created = self.server.request("PUT", path, script)
@@ -1029,8 +1032,8 @@ class ReloopPromisesTests(unittest.TestCase):
             "G1 · apertura ≈ 0,5 s · total 8 palabras ≈ 0:04",
             "G2 · apertura ≈ 1,0 s · total 9 palabras ≈ 0:05",
             "G3 · apertura ≈ 1,5 s · total 10 palabras ≈ 0:05",
-        ], "ERROR: la duración de las aperturas es incorrecta. POR QUÉ: cada versión incluye el cuerpo una vez. "
-           "CÓMO: revisá add_hook en tools/preproduction.py.\n" + added.stdout)
+        ], "ERROR: la duración con hook no respeta la elección guardada. POR QUÉ: los otros candidatos del formato "
+           "anterior no se graban. CÓMO: revisá add_hook en tools/preproduction.py.\n" + added.stdout)
         self.assertIn("rango orientativo 4–6 s", added.stdout)
         self.assertNotIn("del rango", added.stdout, "ERROR: se marcó una versión de 4 s para una referencia de 5 s. "
                          "POR QUÉ: el mínimo está incluido. CÓMO: revisá los límites en tools/preproduction.py.")
@@ -1040,27 +1043,36 @@ class ReloopPromisesTests(unittest.TestCase):
                       "versión y el segundo correctos. CÓMO: revisá add_hook en tools/preproduction.py.")
         self.assertIn("G3 conserva «[Resultado]» de la plantilla", added.stdout)
         _, stored = self.server.request("GET", path)
-        self.assertEqual([item["dice"] for item in stored["ganchos"] + stored["variantes"]],
-                         ["Mirá.", "¿Y ahora?", "¿[Resultado]? Tocá acá."], stored)
+        self.assertEqual((stored["elegido"], [item["dice"] for item in stored["variantes"]]),
+                         (1, ["¿Y ahora?", "¿[Resultado]? Tocá acá."]), stored)
 
     def test_save_counts_only_filled_options_and_keeps_the_last_one_after_gaps(self):
         script_id = "20261220-141500"
-        document = {"titulo": "Prueba", "cierre": "¿Qué harías vos?",
-                    "cierres_extra": ["¿Y ahora?", None, "  ", "¿Qué cambiarías?"],
-                    "gancho": "Mirá.", "ganchos_extra": [None, "Otra opción.", "", "La última opción."],
-                    "lineas": ["Probalo."]}
-        script_file = os.path.join(self.workspace, "gaps.json")
-        with open(script_file, "w", encoding="utf-8") as file:
-            json.dump(document, file)
+        common = {"titulo": "Prueba", "cierre": "¿Qué harías vos?",
+                  "cierres_extra": ["¿Y ahora?", None, "  ", "¿Qué cambiarías?"]}
+        legacy = {"variantes": ["Otra opción.", {"dice": " "}, "La última opción."], "partes": [{"texto": "Probalo."}]}
+        for document in (
+            {"gancho": "Mirá.", "ganchos_extra": [None, "Otra opción.", "", "La última opción."], "lineas": ["Probalo."]},
+            {**legacy, "elegido": 2,
+             "ganchos": [{"dice": "Descartado.", "sugerido": True}, None, {"dice": "Mirá."}, {"dice": "Tercero."}]},
+            {**legacy, "elegido": 1,
+             "ganchos": [{"dice": "Descartado."}, {"dice": " "}, {"dice": "Otro."}, {"dice": "Mirá.", "sugerido": True}]},
+        ):
+            with self.subTest(chosen=document.get("elegido")):
+                script_file = os.path.join(self.workspace, "gaps.json")
+                with open(script_file, "w", encoding="utf-8") as file:
+                    json.dump({**common, **document}, file)
 
-        saved = self.run_preproduction("save", script_file, "--id", script_id)
+                saved = self.run_preproduction("save", script_file, "--id", script_id)
 
-        self.assertEqual(saved.returncode, 0, "ERROR: se contaron huecos como opciones. POR QUÉ: una entrada "
-                         "vacía no ocupa un lugar. CÓMO: revisá simple_to_full en tools/preproduction.py. " + saved.stderr)
-        _, stored = self.server.request("GET", f"/api/preproduction/scripts/{script_id}")
-        self.assertEqual([hook["dice"] for hook in stored["ganchos"]], ["Mirá."], stored)
-        self.assertEqual([hook["dice"] for hook in stored["variantes"]], ["Otra opción.", "La última opción."], stored)
-        self.assertEqual(stored["cierres_extra"], ["¿Y ahora?", "¿Qué cambiarías?"], stored)
+                self.assertEqual(saved.returncode, 0, "ERROR: se contaron huecos como opciones. POR QUÉ: una entrada "
+                                 "vacía no ocupa un lugar. CÓMO: revisá simple_to_full en tools/preproduction.py. " + saved.stderr)
+                _, stored = self.server.request("GET", f"/api/preproduction/scripts/{script_id}")
+                self.assertEqual(stored["ganchos"][stored["elegido"]]["dice"], "Mirá.",
+                                 "ERROR: cambió el gancho elegido. POR QUÉ: el índice corresponde a la lista original. "
+                                 "CÓMO: conservá la elección al sacar huecos y, si estaba vacía, usá la sugerencia.")
+                self.assertEqual([hook["dice"] for hook in stored["variantes"]], ["Otra opción.", "La última opción."], stored)
+                self.assertEqual(stored["cierres_extra"], ["¿Y ahora?", "¿Qué cambiarías?"], stored)
 
     def test_a_script_made_from_an_idea_is_linked_to_it(self):
         """«Crear guion» on Ideas (30/11/2026): the request Guiones copies carries the idea's id, Claude puts it in the
@@ -1094,15 +1106,18 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertIn("no existe", refused.stdout + refused.stderr)
         self.assertEqual(self.server.request("GET", "/api/preproduction/scripts/20261130-150000")[0], 404)
 
-    def test_script_caption_and_resource_files_reach_the_page_and_download(self):
-        """Save a relative file, edit its caption and resources, and check downloads and missing-file errors."""
+    def test_a_script_saved_with_its_plan_and_a_file_reaches_the_page_and_the_file_downloads(self):
+        """«Para grabar» y «Recursos para compartir» (08/12/2026): `preproduction.py save` sube el archivo desde una ruta
+        y guarda el plan y los recursos; la API que lee la página los devuelve; el archivo se ve y se descarga con sus
+        encabezados; guardar de nuevo no lo duplica; una ruta que no existe frena el guardado con su mensaje."""
         pdf_bytes = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
         with open(os.path.join(self.workspace, "guia.pdf"), "wb") as file:
             file.write(pdf_bytes)
         script = {"titulo": "Guion con recursos", "segundos": 30, "gancho": "Mirá esto antes de grabar.",
                   "lineas": ["Una línea del medio.", "Otra línea para cerrar la idea."], "cierre": "¿Y vos?",
                   "pedido": {"tipo": "comenta", "palabra": "GUIA", "que": "la guía en PDF"},
-                  "descripcion": "Una guía para grabar. 📷 #Grabación",
+                  "para_grabar": {"gancho": 1, "porque": "Abre con la promesa.", "preparar": ["Camisa lisa"],
+                                  "orden": ["Primero el cierre"]},
                   "recursos": {"archivos": ["guia.pdf"], "mensaje": "Acá está la guía.", "pregunta": "¿Qué te pareció?"}}
         script_file = os.path.join(self.workspace, "guion-con-recursos.json")
         with open(script_file, "w", encoding="utf-8") as file:
@@ -1113,7 +1128,8 @@ class ReloopPromisesTests(unittest.TestCase):
 
         status, stored = self.server.request("GET", f"/api/preproduction/scripts/{script_id}")
         self.assertEqual(status, 200, stored)
-        self.assertEqual(stored["descripcion"], script["descripcion"], stored)
+        self.assertEqual(stored["para_grabar"], {"gancho": 1, "porque": "Abre con la promesa.", "preparar": ["Camisa lisa"],
+                                                "orden": ["Primero el cierre"]})
         self.assertEqual((stored["recursos"]["mensaje"], stored["recursos"]["pregunta"]), ("Acá está la guía.", "¿Qué te pareció?"))
         self.assertEqual(len(stored["recursos"]["archivos"]), 1, stored["recursos"])
         file_entry = stored["recursos"]["archivos"][0]
@@ -1132,22 +1148,37 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual([one["id"] for one in stored_again["recursos"]["archivos"]], [file_entry["id"]],
                          "ERROR: guardar dos veces duplicó el archivo. POR QUÉ: el id sale del contenido. CÓMO: fileIdOf en script-files.ts.")
 
-        # Change only the caption and resources without replacing the lines.
+        # «recording»: completes the plan and the resources of a saved script without touching its lines
         extra_file = os.path.join(self.workspace, "plantilla.pdf")
         with open(extra_file, "wb") as file:
             file.write(pdf_bytes + b"%otra\n")
         recording_file = os.path.join(self.workspace, "recording.json")
         with open(recording_file, "w", encoding="utf-8") as file:
-            json.dump({"descripcion": "Una guía paso a paso. 📷 #Grabación",
+            json.dump({"para_grabar": {"gancho": 1, "porque": "Cambiado con recording"},
                        "recursos": {"archivos": ["guia.pdf", "plantilla.pdf"], "pregunta": "¿Cuál usás?"}}, file, ensure_ascii=False)
         completed = self.run_preproduction("recording", script_id, recording_file)
         self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
         _, completed_script = self.server.request("GET", f"/api/preproduction/scripts/{script_id}")
-        self.assertEqual(completed_script["descripcion"], "Una guía paso a paso. 📷 #Grabación", completed_script)
+        self.assertEqual(completed_script["para_grabar"]["porque"], "Cambiado con recording")
+        self.assertEqual(completed_script["para_grabar"]["preparar"], ["Camisa lisa"], "ERROR: «recording» pisó lo que no mandó. POR QUÉ: lo ausente conserva. CÓMO: recordingPlanOf (reloop/web/src/server/storage/recording-plan.ts).")
         self.assertEqual((completed_script["recursos"]["mensaje"], completed_script["recursos"]["pregunta"]), ("Acá está la guía.", "¿Cuál usás?"))
         self.assertEqual(len(completed_script["recursos"]["archivos"]), 2)
         self.assertEqual((completed_script["partes"], completed_script["cierre"]), (stored["partes"], stored["cierre"]),
-                         "ERROR: «recording» cambió las líneas del guion. POR QUÉ: solo completa la descripción y los recursos. CÓMO: save_recording en tools/preproduction.py.")
+                         "ERROR: «recording» cambió las líneas del guion. POR QUÉ: solo completa el plan y los recursos. CÓMO: save_recording en tools/preproduction.py.")
+        # too much to prepare: it saves and says so, with «recording» and with «save»
+        with open(script_file, encoding="utf-8") as file:
+            crowded_script = json.load(file)
+        crowded_script["para_grabar"] = {"porque": "Abre con la promesa.", "preparar": [f"cosa {n}" for n in range(6)]}
+        crowded_file = os.path.join(self.workspace, "crowded.json")
+        for command, content in ((("recording", script_id, crowded_file), {"para_grabar": crowded_script["para_grabar"]}),
+                                 (("save", crowded_file, "--id", script_id), crowded_script)):
+            with open(crowded_file, "w", encoding="utf-8") as file:
+                json.dump(content, file, ensure_ascii=False)
+            crowded = self.run_preproduction(*command)
+            self.assertEqual(crowded.returncode, 0, crowded.stdout + crowded.stderr)
+            self.assertIn("«para_grabar.preparar» tiene 6 cosas", crowded.stdout,
+                          f"ERROR: «{command[0]}» no avisó que hay mucho para preparar. POR QUÉ: grabar tiene que ser simple y nadie "
+                          "mira la lista después. CÓMO: recording_warnings en tools/preproduction.py.")
         missing = self.run_preproduction("recording", "20261208-999999", recording_file)
         self.assertNotEqual(missing.returncode, 0, missing.stdout)
         self.assertIn("20261208-999999", missing.stdout + missing.stderr)

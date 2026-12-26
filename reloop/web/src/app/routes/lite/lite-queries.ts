@@ -6,7 +6,7 @@
  */
 import { queryOptions } from "@tanstack/react-query";
 import type { ApiClient } from "../../api/api-client.ts";
-import { scriptOf, type Script, type ScriptsAnswer } from "../../api/queries/scripts.ts";
+import { scriptOf, type RecordingPlan, type ShareResources } from "../../api/queries/scripts.ts";
 import { DEFAULT_SKILLS, LIST_STALE_MS } from "./lite-constants.ts";
 
 /** A row of `GET /api/videos`. */
@@ -70,7 +70,54 @@ export interface VideoMeta {
   hasPauses?: boolean;
 }
 
-export type { Script, ScriptSummary, ScriptsAnswer } from "../../api/queries/scripts.ts";
+/** A row of `GET /api/preproduction` → `guiones`. */
+export interface ScriptSummary {
+  id: string;
+  titulo?: string;
+  estado?: "por grabar" | "grabado";
+  palabras?: number;
+  ganchos?: number;
+  /** The reference for the complete video's duration range, or zero for free duration. */
+  segundos?: number;
+  /** What the video is for and its format (the values of `SCRIPT_INTENTS` and `SCRIPT_SHAPES`), or "". */
+  intencion?: string;
+  forma?: string;
+  /** When Claude wrote it, in seconds since 1970. */
+  creado?: number;
+}
+
+/** `GET /api/preproduction`. */
+export interface ScriptsAnswer {
+  guiones?: ScriptSummary[];
+  ritmo?: { valor?: number } | null;
+  ritmoPorDefecto?: number;
+}
+
+/** `GET /api/preproduction/scripts/<id>`. */
+export interface Script {
+  id: string;
+  titulo?: string;
+  estado?: "por grabar" | "grabado";
+  /** The reference for the complete video's duration range, or zero for free duration. */
+  segundos?: number;
+  ganchos?: { dice?: string; como_decirlo?: string }[];
+  elegido?: number;
+  variantes?: { dice?: string; como_decirlo?: string }[];
+  partes?: { texto?: string; como_decirlo?: string }[];
+  cierre?: string;
+  /** How to say the closing, when Claude said so. */
+  cierre_como_decirlo?: string;
+  /** What the video is for, how it is built and what it asks at the end ("" in a script saved before them). */
+  intencion?: string;
+  forma?: string;
+  pedido?: { tipo?: string; palabra?: string; que?: string };
+  /** «Para grabar» and the resources to share ("missing" in a script saved before them). */
+  para_grabar?: RecordingPlan;
+  recursos?: ShareResources;
+  /** The text of the post, plain with its paragraphs. */
+  descripcion?: string;
+  editado?: number;
+}
 
 /** A skill to choose in the reel. */
 export interface SkillOption {

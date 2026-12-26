@@ -172,12 +172,12 @@ def test_pace_read_failure_cannot_approve_a_different_version(tmp_path, service,
 
 
 @pytest.mark.parametrize("duration", [{}, {"segundos": None}, {"segundos": ""}])
-def test_alternatives_and_a_replacement_use_the_main_opening_and_preserved_values(tmp_path, service, duration):
+def test_alternatives_and_a_replacement_use_the_chosen_legacy_opening_and_preserved_values(tmp_path, service, duration):
     install_verifier(tmp_path, LOCAL_CHECK)
     service.script.update(descripcion="Información original.", segundos=30)
     (tmp_path / "script.json").write_text(json.dumps({
-        **duration, "titulo": "Archivo de fotos", "gancho": "La elegida.",
-        "ganchos_extra": ["Otra posibilidad."], "lineas": ["Mirá la foto."]}), encoding="utf-8")
+        **duration, "titulo": "Archivo de fotos", "ganchos": [{"dice": "Otra."}, {"dice": "La elegida."}],
+        "elegido": 1, "variantes": ["Otra posibilidad."], "partes": [{"texto": "Mirá la foto."}]}), encoding="utf-8")
     result = run_tool(tmp_path, service, *COMMANDS[1], "--check")
     packet = json.loads((tmp_path / "Carpeta de trabajo/packet.json").read_text(encoding="utf-8"))
     assert result.returncode == 1 and not writes(service), CHECK

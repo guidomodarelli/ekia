@@ -1,5 +1,16 @@
-/** Script and resource limits shared by the editor and the API. */
+/**
+ * How much «Para grabar» and «Recursos para compartir» of a script may hold, and which files the resources accept. Only
+ * data here, no server code: the page imports it (how many things a list takes, what the file picker asks for) without pulling
+ * the server, as `series-limits.ts` and `script-intent.ts` do. `tools/preproduction.py` keeps the same numbers and
+ * types (`tests/recording-parity.test.ts` compares them).
+ */
+/** The hooks the page numbers (G1 is the chosen one, G2 and G3 the extra ones for Trial Reels). */
 export const MAX_HOOK_NUMBER = 3;
+/** What to prepare and what order to record in: items of each list, and the length of an item. */
+export const MAX_RECORDING_LIST_ITEMS = 12;
+export const MAX_RECORDING_ITEM_LENGTH = 200;
+/** Why that hook is recommended. */
+export const MAX_RECORDING_REASON_LENGTH = 400;
 /** The message that goes with the files and the question that follows when they answer. */
 export const MAX_SHARE_MESSAGE_LENGTH = 1000;
 export const MAX_FOLLOW_UP_QUESTION_LENGTH = 300;
