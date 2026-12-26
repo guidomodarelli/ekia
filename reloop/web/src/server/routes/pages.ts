@@ -49,7 +49,7 @@ function videoHead(meta: VideoMeta, origin: string): string {
 const localScript = (ownerName: string) =>
   `<script>window.RELOOP_LOCAL=1;window.RELOOP_OWNER=${JSON.stringify(ownerName)};try{localStorage.setItem("auth_token","local");localStorage.getItem("reviewer_name")||localStorage.setItem("reviewer_name",window.RELOOP_OWNER)}catch(e){}</script>`;
 
-async function serveApp(c: Context<ReloopEnv>, head: string): Promise<Response> {
+async function serveApp(c: Context<ReloopEnv>, head: string, status: 200 | 404 = 200): Promise<Response> {
   const shell = await c.env.ASSETS.fetch(new URL(APP_SHELL, c.req.url).toString());
   if (!shell.ok) return shell as unknown as Response;
   const page = await shell.text();
@@ -65,20 +65,20 @@ async function serveApp(c: Context<ReloopEnv>, head: string): Promise<Response> 
     c.env.LOCAL_MODE === "1"
       ? withHead.replace("<head>", () => `<head>${localScript(c.get("ownerName"))}`)
       : withHead.replace("<head>", "<head><script>window.RELOOP_LOCAL=0</script>");
-  return c.body(html, 200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+  return c.body(html, status, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
 }
 
 export const pageRoutes = new Hono<ReloopEnv>()
   // the video page is the React app (web/src/app/routes/video)
   .get("/v/:vid{[a-f0-9]{10}}", async (c) => {
     const meta = await getMeta(c.env, c.req.param("vid"));
-    if (!meta) return c.text("Este video no existe o fue borrado.", 404);
+    if (!meta) return serveApp(c, titleHead("Video no disponible"), 404);
     return serveApp(c, videoHead(meta, new URL(c.req.url).origin));
   })
   .all("*", async (c) => {
     const { pathname } = new URL(c.req.url);
     const hostedHome = pathname === "/" && c.env.LOCAL_MODE !== "1";
-    // /v/<id> goes above: the app only for a video that exists
+    // Valid video ids are handled above, including links whose video is unavailable.
     const route = pathname.split("/")[1] === "v" ? null : appRouteFor(hostedHome ? "/biblioteca" : pathname);
     if (route) return serveApp(c, titleHead(route.title));
     return c.env.ASSETS.fetch(c.req.raw as never) as unknown as Response;

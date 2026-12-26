@@ -133,7 +133,13 @@ describe("pages", () => {
 
   it("/v/<id> of a video that does not exist is a 404", async () => {
     const page = await reloop.request("GET", "/v/0123456789");
-    expect([page.status, await page.text()]).toEqual([404, "Este video no existe o fue borrado."]);
+    const issue =
+      "ERROR: El enlace va a una página vacía. POR QUÉ: Aunque el video no esté, se necesita una salida. CÓMO: Devolvé la app con estado 404 sin vista previa de un video inexistente.";
+    expect(page.status, `${issue}`).toBe(404);
+    expect(page.headers.get("content-type"), `${issue}`).toContain("text/html");
+    const html = await page.text();
+    expect(html, `${issue}`).toContain("<title>Video no disponible | Reloop</title>");
+    expect(html, `${issue}`).not.toContain("og:image");
   });
 
   it("each route of app-routes.json gets the app with its title", async () => {

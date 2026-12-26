@@ -8,7 +8,7 @@ import { ThemeToggle } from "../../components/theme-toggle.tsx";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { CircleCheck, ListChecks, Layers3, Play, Undo2, MessageSquare } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { closingReviewId, SCRIPT_STATE } from "../../../comun/script-review.ts";
 import { ApiError } from "../../api/api-client.ts";
 import type { ScriptEdit } from "../../api/queries/scripts.ts";
@@ -28,7 +28,8 @@ import { ScriptOverview } from "../preproduction/script-overview.tsx";
 import { closingTexts, requestLabel } from "../preproduction/script-intent-model.ts";
 import { measureVersions } from "../preproduction/script-text.ts";
 import { hasLocalWorkspace } from "../../lib/device.ts";
-import { RelatedPieces } from "../production/related-pieces.tsx";
+import { keys as productionKeys } from "../production/data.ts";
+import { RelatedPieces, WithRelatedPieces } from "../production/related-pieces.tsx";
 import { BackButton } from "./back-button.tsx";
 import { BOTTOM_SAFE_AREA, TOP_BAR, TOP_BAR_TITLE } from "./lite-classes.ts";
 import { scriptDuration, scriptPlainText, scriptRichText } from "./lite-format.ts";
@@ -118,6 +119,7 @@ function ScriptDetail({ id }: { id: string }) {
   const scripts = useQuery(scriptsQuery(api));
   const [relatedOpen, setRelatedOpen] = useState(false);
   const [reading, setReading] = useState<TeleprompterText | null>(null);
+  const checkingReading = useRef(false);
 
   const opened = script.isSuccess;
   useEffect(() => {
@@ -183,7 +185,15 @@ function ScriptDetail({ id }: { id: string }) {
         }
       : undefined;
 
-  async function startReading(current: Script): Promise<void> {
+  function startReading(current: Script): void {
+    if (checkingReading.current) return;
+    checkingReading.current = true;
+    void readLatest(current).finally(() => {
+      checkingReading.current = false;
+    });
+  }
+
+  async function readLatest(current: Script): Promise<void> {
     let latest = current;
     try {
       const fresh = await queryClient.fetchQuery({ ...scriptQuery(api, id), staleTime: 0 });
@@ -223,14 +233,30 @@ function ScriptDetail({ id }: { id: string }) {
             onClick={() => void save(script.data, { estado: SCRIPT_STATE.review })}
           />
         ) : null}
-        {hasLocalWorkspace() ? (
-          <IconButton label="Lo relacionado" icon={<Layers3 />} onClick={() => setRelatedOpen(true)} />
+        {script.isSuccess && hasLocalWorkspace() ? (
+          <WithRelatedPieces resource={"script:" + id}>
+            {(label) => <IconButton label={label} icon={<Layers3 />} onClick={() => setRelatedOpen(true)} />}
+          </WithRelatedPieces>
         ) : null}
         <ThemeToggle />
       </header>
       <PullToRefresh
-        onRefresh={() => queryClient.refetchQueries({ queryKey: liteKeys.script(id) })}
-        enabled={() => !isLayerOpen()}
+        onRefresh={async () => {
+          if (checkingReading.current) return;
+          const keys: readonly (readonly string[])[] = [
+            liteKeys.script(id),
+            ...(hasLocalWorkspace() ? [productionKeys.workspace, productionKeys.catalog, productionKeys.jobs] : []),
+          ];
+          await Promise.all(
+            keys.map(async (queryKey) => {
+              const filters = { queryKey, exact: true, type: "active" } as const;
+              // Antes de recibir el primer dato, refetch por sí solo reutiliza la lectura anterior al gesto.
+              if (queryClient.getQueryData(queryKey) === undefined) await queryClient.cancelQueries(filters);
+              await queryClient.refetchQueries(filters);
+            }),
+          );
+        }}
+        enabled={() => !isLayerOpen() && !checkingReading.current}
       >
         {script.isPending ? (
           <LoadingMascot text="Abriendo el guion…" />

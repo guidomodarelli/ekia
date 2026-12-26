@@ -58,6 +58,9 @@ beforeEach(() => {
     "GET /api/storage": ok({ bytes: 0, limit: 10 * 1024 ** 3 }),
     "GET /api/watch": ok({ enabled: false, videos: {} }),
     "GET /api/scale": ok([]),
+    "GET /api/production": ok({ projects: [], preferences: [] }),
+    "GET /api/production/jobs": ok({ jobs: [] }),
+    "GET /api/production/catalog": ok({ assets: [], unavailable: [] }),
     "GET /api/stories": ok({ stories: [] }),
     "GET /api/preproduction": () => ok({ guiones: [script], ritmoPorDefecto: 2.7 }),
     [`GET /api/preproduction/scripts/${ID}`]: () => ok(script),
@@ -116,7 +119,7 @@ describe("a short text reel", () => {
     await user.click(screen.getByRole("tab", { name: "Descripción" }));
     const intro = "¿Te falta tiempo? ⏱️ #Agenda";
     await user.type(screen.getByRole("textbox", { name: DESCRIPTION_LABEL }), intro);
-    await user.click(screen.getByRole("tab", { name: "Guion" }));
+    await user.click(screen.getByRole("tab", { name: "Resumen" }));
     await waitFor(() => assert.equal(script.descripcion, intro, reason));
     await user.click(screen.getByRole("tab", { name: "Descripción" }));
     assert.isOk(screen.getByDisplayValue(intro), reason);

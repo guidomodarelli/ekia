@@ -266,6 +266,48 @@ describe("Reloop Lite", () => {
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
   });
 
+  it("espera los datos del video antes de abrir el reproductor en Lite", async () => {
+    const issue =
+      "ERROR: Se inició el reproductor sin confirmar que exista el video. POR QUÉ: Eso pide un archivo inexistente. CÓMO: Esperá la respuesta de la ficha.";
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    routes[`GET /api/meta/${REEL}`] = async () => {
+      await pending;
+      return { status: 200, body: reelMeta() };
+    };
+    mountAt(`/lite/v/${REEL}`, reloop.baseUrl);
+    await screen.findByText("Abriendo el video…");
+    const initial = document.querySelector("video[src]");
+    release();
+    await screen.findByRole("heading", { name: "Reel corto" });
+    expect(initial, `${issue}`).toBeNull();
+    expect(document.querySelector("video")?.getAttribute("src"), `${issue}`).toBe(`/raw/${REEL}`);
+  });
+
+  it("conserva la fuente del video si falla una actualización transitoria", async () => {
+    const issue =
+      "ERROR: Se perdió la posición del video. POR QUÉ: La actualización falló después de la carga inicial. CÓMO: Mantené la fuente confirmada ante un fallo transitorio.";
+    mountAt(`/lite/v/${REEL}`, reloop.baseUrl);
+    await screen.findByRole("heading", { name: "Reel corto" });
+    routes[`GET /api/meta/${REEL}`] = { status: 503, body: { error: "No disponible por ahora" } };
+    window.dispatchEvent(new Event("visibilitychange"));
+    await screen.findByText("No se pudo abrir el video.");
+    expect(document.querySelector("video")?.getAttribute("src"), `${issue}`).toBe(`/raw/${REEL}`);
+  });
+
+  it("muestra una salida en Lite si todavía no existe el video", async () => {
+    const issue =
+      "ERROR: Quedó el reproductor sin video. POR QUÉ: No se puede revisar un video ausente. CÓMO: Ofrecé ir a Guiones o al inicio de Lite.";
+    routes[`GET /api/meta/${REEL}`] = { status: 404, body: { error: "no existe" } };
+    mountAt(`/lite/v/${REEL}`, reloop.baseUrl);
+    expect(await screen.findByText("Video no disponible"), `${issue}`).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Ver guiones" }).getAttribute("href"), `${issue}`).toBe("/lite/guiones");
+    expect(screen.getByRole("link", { name: "Ir a la biblioteca" }).getAttribute("href"), `${issue}`).toBe("/lite");
+    expect(screen.queryByRole("button", { name: /Comentar en/ }), `${issue}`).toBeNull();
+  });
+
   it("saves, reopens and edits an outcome without losing tiny metrics", async () => {
     const path = `/api/outcomes/${REEL}`;
     const history: { revision: number; savedAt: string; values: unknown }[] = [];
@@ -745,7 +787,10 @@ describe("Reloop Lite", () => {
     expect(screen.getByText("Enseñar"), `${issue}`).toBeTruthy();
     expect(screen.getByText("Demostración"), `${issue}`).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: /Cómo edito un reel en 10 minutos/ }));
-    expect(await screen.findByText("Acortar el final."), `${issue}`).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Editar comentario sobre la línea 2" }));
+    const comment = screen.getByRole("dialog", { name: "Comentario sobre la línea 2" });
+    expect(within(comment).getByDisplayValue("Acortar el final."), `${issue}`).toBeTruthy();
+    fireEvent.click(within(comment).getByRole("button", { name: "Cancelar" }));
     expect(screen.getByText("Enseñar"), `${issue}`).toBeTruthy();
     expect(screen.getByText("Demostración"), `${issue}`).toBeTruthy();
     expect(screen.getByText(draft.idea), `${issue}`).toBeTruthy();

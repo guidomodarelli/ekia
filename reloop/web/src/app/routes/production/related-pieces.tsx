@@ -1,5 +1,6 @@
 /** What goes with the open piece: its script, takes, versions, stories and results, without visiting another section. */
 import { ChevronRight, Layers3, Send } from "lucide-react";
+import type { ReactNode } from "react";
 import { assetLabels, stages, type Asset } from "../../../comun/production/catalog.ts";
 import { Button } from "../../../ui/button.tsx";
 import { Sheet } from "../../../ui/dialog.tsx";
@@ -7,7 +8,28 @@ import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
 import { useProduction } from "./data.ts";
 import { address, assetHref, LocalLink } from "./links.tsx";
 import { PartialCatalogNotice } from "./partial-catalog-notice.tsx";
-import { footage } from "./project-model.ts";
+import { footage, type Project } from "./project-model.ts";
+
+function groupsFor(projects: Project[], resource: string) {
+  return projects.filter((project) => project.assets.some((asset) => asset.key === resource));
+}
+
+/** Offer the action only for actual pieces in the same projects the sheet will display. */
+export function WithRelatedPieces({
+  resource,
+  children,
+}: {
+  resource: string;
+  children: (label: string) => ReactNode;
+}) {
+  const data = useProduction();
+  if (data.loading || data.refreshingSources) return null;
+  const linked = groupsFor(data.projects, resource).some(({ assets }) =>
+    assets.some((asset) => asset.key !== resource),
+  );
+  if (linked) return children("Lo relacionado");
+  return data.error || data.partial ? children("Revisar vínculos") : null;
+}
 
 /**
  * A panel over the piece. It reads the catalog only while it is open.
@@ -16,8 +38,8 @@ import { footage } from "./project-model.ts";
  * @param props.close - Called when it is dismissed or a link is followed.
  */
 export function RelatedPieces({ resource, lite, close }: { resource: string; lite: boolean; close: () => void }) {
-  const data = useProduction();
-  const groups = data.projects.filter((project) => project.assets.some((asset) => asset.key === resource));
+  const data = useProduction({ reuseSources: !lite && resource.startsWith("script:") });
+  const groups = groupsFor(data.projects, resource);
   const pieces = new Map<string, Asset>();
   for (const group of groups)
     for (const asset of group.assets) if (asset.key !== resource) pieces.set(asset.key, asset);
@@ -45,7 +67,7 @@ export function RelatedPieces({ resource, lite, close }: { resource: string; lit
       {data.partial && !data.error ? <PartialCatalogNotice onRetry={data.retry} /> : null}
       {data.error ? (
         <ApiErrorNotice error={data.error} title="No pude leer lo relacionado." onRetry={data.retry} />
-      ) : data.loading ? (
+      ) : data.loading || data.refreshingSources ? (
         <p role="status">Buscando lo que va con esta pieza…</p>
       ) : pieces.size ? (
         <ul className="divide-y border-y">

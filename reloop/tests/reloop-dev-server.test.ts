@@ -27,6 +27,7 @@ import { createServer, type ViteDevServer } from "vite";
 import { closeViteDevServer } from "./vite-dev-server-close.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DEFAULT_DEV_PORT, PROTECTED_PORTS } from "../vite-plugins/dev-port.ts";
+import { launchChromium } from "./layout/real-browser.ts";
 
 const RELOOP_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const RELOAD_TIMEOUT_MS = 30_000;
@@ -116,6 +117,45 @@ describe("dev server", () => {
     expect(page).not.toContain("<!--reloop:head-->");
     expect(page).toMatch(/^<!doctype html><html lang="es"><head><script>window\.RELOOP_LOCAL=1;/);
   });
+
+  it("mantiene abierto el guion y sus diálogos al recargar el proveedor en desarrollo", async ({ onTestFinished }) => {
+    const issue =
+      "ERROR: La recarga dejó al guion sin sus diálogos. POR QUÉ: El editor y el proveedor necesitan compartir contexto. CÓMO: Aislá el contexto de los componentes que actualiza Vite.";
+    const browser = await launchChromium();
+    onTestFinished(() => browser.close());
+    const page = await browser.newPage();
+    const id = "20261226-231830";
+    const saved = await page.request.put(`${dev.url}/api/preproduction/scripts/${id}`, {
+      data: {
+        titulo: "Prueba de recarga",
+        ganchos: [{ dice: "Primer gancho" }],
+        partes: [{ texto: "Una línea" }],
+        cierre: "Probalo",
+      },
+    });
+    expect(saved.status(), `${issue}`).toBe(200);
+    const invalidations: string[] = [];
+    page.on("websocket", (socket) =>
+      socket.on("framesent", ({ payload }) => {
+        if (typeof payload === "string" && payload.includes("vite:invalidate")) invalidations.push(payload);
+      }),
+    );
+    await page.goto(dev.url + "/preproduction#/g/" + id);
+    const hook = page.getByRole("textbox", { name: "Gancho", exact: true });
+    await hook.waitFor();
+    const mounted = await hook.elementHandle();
+    const provider = path.join(copy.webDir, "src/app/components/project-dialogs.tsx");
+    const refreshed = page.waitForResponse((response) =>
+      new URL(response.url()).pathname.endsWith("/project-dialogs.tsx"),
+    );
+    writeFileSync(provider, readFileSync(provider, "utf8") + "\n");
+    await (await refreshed).finished();
+    await page.getByRole("button", { name: "Más acciones" }).click();
+    await page.getByRole("menuitem", { name: "Crear variantes" }).click();
+    await page.getByRole("dialog").waitFor();
+    expect(await mounted?.evaluate((line) => line.isConnected), `${issue}`).toBe(true);
+    expect(invalidations, `${issue}`).toStrictEqual([]);
+  }, 90_000);
 
   it("serves the classic scripts compiled from their TypeScript", async () => {
     const response = await fetch(`${dev.url}/comun.js`);

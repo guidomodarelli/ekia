@@ -44,9 +44,10 @@ export function scriptToOpen(scripts: readonly ScriptSummary[], lastSeenId: stri
 /** What is open around the lines of the script: the selected tab and the folded hooks and closings. */
 export interface ScriptUnfolded {
   panel: ScriptPanelId | null;
+  details: boolean;
   hooks: boolean;
   closings: boolean;
 }
 
 /** How a script opens: only its lines. */
-export const ONLY_THE_SCRIPT: ScriptUnfolded = { panel: null, hooks: false, closings: false };
+export const ONLY_THE_SCRIPT: ScriptUnfolded = { panel: null, details: false, hooks: false, closings: false };
