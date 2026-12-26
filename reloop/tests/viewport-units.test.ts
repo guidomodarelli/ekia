@@ -34,11 +34,6 @@ interface FullScreenLayer {
 /** The layers that follow the real screen height while Safari shows or hides its bars. */
 const FULL_SCREEN_LAYERS: readonly FullScreenLayer[] = [
   {
-    file: "web/src/app/routes/lite/reel-page.tsx",
-    selector: "h-dvh",
-    reason: "revisar un video en el iPhone: video y controles en exactamente una pantalla, sin scroll",
-  },
-  {
     file: "web/src/ui/dialog.tsx",
     selector: "h-dvh",
     reason:
@@ -203,9 +198,12 @@ describe("findViewportViolations", () => {
 
   it("acepta svh y dvh solo en las capas permitidas", () => {
     expect(findViewportViolations("web/x.html", ".b{min-height:calc(100svh - 57px)}")).toEqual([]);
-    const reel = "web/src/app/routes/lite/reel-page.tsx";
-    expect(findViewportViolations(reel, '<div className="relative h-dvh overflow-hidden">')).toEqual([]);
-    const outside = findViewportViolations("web/src/app/routes/lite/home-page.tsx", '<main className="min-h-dvh">');
+    const dialog = "web/src/ui/dialog.tsx";
+    expect(findViewportViolations(dialog, '<div className="relative h-dvh overflow-hidden">')).toEqual([]);
+    const outside = findViewportViolations(
+      "web/src/app/routes/library/library-page.tsx",
+      '<main className="min-h-dvh">',
+    );
     expect(outside).toHaveLength(1);
     expect(findViewportViolations("web/src/x.module.css", ".home {\n  min-height: 100dvh;\n}")[0]?.message).toContain(
       "«.home»",
@@ -222,9 +220,9 @@ describe("findViewportViolations", () => {
   });
 
   it("acepta dvh en un componente solo con la clase de su capa permitida", () => {
-    const reel = "web/src/app/routes/lite/reel-page.tsx";
-    expect(findViewportViolations(reel, '<div className="flex h-dvh flex-col">')).toEqual([]);
-    const other = findViewportViolations(reel, '<div className="min-h-[100dvh]">');
+    const dialog = "web/src/ui/dialog.tsx";
+    expect(findViewportViolations(dialog, '<div className="flex h-dvh flex-col">')).toEqual([]);
+    const other = findViewportViolations(dialog, '<div className="min-h-[100dvh]">');
     expect(other).toHaveLength(1);
     expect(other[0]?.message).toContain("«min-h-[100dvh]»");
   });
@@ -243,7 +241,7 @@ describe("unidades de alto en las fuentes de Reloop", () => {
         "web/src/app/routes/video/player/video-player.tsx",
         "web/src/app/routes/video/video-page.tsx",
         "web/src/app/routes/studio/studio-home.tsx",
-        "web/src/app/routes/lite/reel-page.tsx",
+        "web/src/ui/dialog.tsx",
       ]),
     );
   });

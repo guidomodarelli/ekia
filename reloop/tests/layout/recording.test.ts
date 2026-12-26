@@ -79,7 +79,7 @@ describe("recording layout", () => {
     async (viewport) => {
       const { page, context, asked } = await openScreen(browser, viewport, fixtures(), app.url);
       try {
-        const path = viewport.width < 600 ? `/lite/g/${SCRIPT_ID}` : `/preproduction#/g/${SCRIPT_ID}`;
+        const path = `/preproduction#/g/${SCRIPT_ID}`;
         await page.goto(app.url + path);
         const start = page.getByRole("button", { name: "Guía de grabación" });
         const visible =
@@ -125,7 +125,7 @@ describe("recording layout", () => {
       const { page, context } = await openScreen(browser, VIEWPORTS[1]!, fixtures(), app.url);
       try {
         await page.route(`**/raw/${VIDEO_ID}`, (route) => route.fulfill({ contentType: "audio/wav", body: tone() }));
-        await page.goto(`${app.url}/lite/g/${SCRIPT_ID}?record=1`);
+        await page.goto(`${app.url}/preproduction?record=1#/g/${SCRIPT_ID}`);
         await page.getByRole("button", { name: /Tomas/ }).click();
         await page.getByRole("button", { name: `Revisar ${title}` }).click();
         await page.getByRole("button", { name: "Probar encuadre vertical" }).click();

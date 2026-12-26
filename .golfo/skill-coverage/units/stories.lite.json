@@ -4,16 +4,24 @@
   "kind": "ui-flow",
   "hierarchy": {
     "module": "Historias",
-    "page": "Lite",
+    "page": "Historias",
     "section": null,
-    "subflow": "Consultar historias por estado"
+    "subflow": "Consultar historias por estado y compartir archivos desde el celular"
   },
   "routes": [
-    "/lite/historias"
+    "/stories"
   ],
   "entries": [
     {
-      "path": "reloop/web/src/app/routes/lite/stories-panel.tsx",
+      "path": "reloop/web/src/app/routes/stories/stories-page.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/app/routes/stories/story-filters.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/app/routes/stories/story-file-actions.tsx",
       "symbol": "*"
     }
   ],

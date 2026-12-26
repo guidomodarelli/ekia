@@ -46,7 +46,7 @@ function Remembered({ rule }: { rule: Preference }) {
   );
 }
 
-export default function Memory({ data, lite }: ScreenProps) {
+export default function Memory({ data }: ScreenProps) {
   return (
     <div className="max-w-3xl">
       <h1 className="display-title text-4xl sm:text-5xl">Lo que Faro recuerda</h1>
@@ -67,7 +67,7 @@ export default function Memory({ data, lite }: ScreenProps) {
           icon={<NotebookPen />}
           action={
             <Button asChild>
-              <LocalLink href={address("create", lite)}>
+              <LocalLink href={address("create")}>
                 <Plus />
                 Hacer un pedido
               </LocalLink>

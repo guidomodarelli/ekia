@@ -3,7 +3,7 @@ import { lazy, Suspense } from "react";
 
 const Reader = lazy(() => import("./recording-page.tsx"));
 
-export function RecordingPage({ id, lite }: { id: string; lite: boolean }) {
+export function RecordingPage({ id }: { id: string }) {
   return (
     <Suspense
       fallback={
@@ -12,7 +12,7 @@ export function RecordingPage({ id, lite }: { id: string; lite: boolean }) {
         </p>
       }
     >
-      <Reader key={id} id={id} lite={lite} />
+      <Reader key={id} id={id} />
     </Suspense>
   );
 }

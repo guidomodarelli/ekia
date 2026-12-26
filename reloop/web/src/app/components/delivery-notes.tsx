@@ -1,13 +1,13 @@
 /**
  * How to say each phrase of a script (tone, volume, face): the notes Claude writes in `como_decirlo`. They stay hidden
  * until the person asks for them (Guido, 22/12/2026: they add noise next to the text), and the choice is kept in this
- * browser for Guiones, the recording by blocks and Lite.
+ * browser for Guiones and the recording by blocks.
  */
 import { useState } from "react";
 import { cn } from "cn";
 import { Drama } from "lucide-react";
 import { IconToggle, Toggle } from "../../ui/toggle.tsx";
-import { readPreference, savePreference } from "../routes/lite/lite-storage.ts";
+import { readPreference, savePreference } from "../lib/preferences.ts";
 import { scriptHtml } from "../routes/preproduction/script-text.ts";
 
 const SHOWN_KEY = "delivery_notes_shown";

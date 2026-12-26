@@ -207,7 +207,7 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual(status, 200, body)
         return body["comments"]
 
-    def test_an_edit_keeps_the_exact_selected_ranges_from_lite_to_the_local_assistant(self):
+    def test_an_edit_keeps_the_exact_selected_ranges_from_phone_to_the_local_assistant(self):
         base = self.new_video_with_file("Primera edición")
         other = self.new_video_with_file("Otra edición")
         pair = f"/api/compare/{base}/{other}"
@@ -802,7 +802,7 @@ class ReloopPromisesTests(unittest.TestCase):
                 status, _, _ = self.server.fetch_text(route)
                 self.assertEqual(status, 404)
         vid = self.new_video("Sin enlaces")
-        for route in ("/", "/lite", "/preproduction", "/scale", "/studio", f"/v/{vid}", "/reloop-app/reloop-app.js"):
+        for route in ("/", "/biblioteca", "/preproduction", "/scale", "/studio", f"/v/{vid}", "/reloop-app/reloop-app.js"):
             with self.subTest(page=route):   # the app's bundle builds the library's account menu and the video page's ☰
                 _, _, page = self.server.fetch_text(route)
                 self.assertNotIn("/enlaces", page)
@@ -1838,30 +1838,28 @@ class ReloopPromisesTests(unittest.TestCase):
         self.server.start()
         self.assertEqual([comment["text"] for comment in self.comments_of(vid)], ["esto no se pierde"])
 
-    # ---- Reloop Lite (29/11/2026): the phone's version lives in the React app ----
-    def test_lite_routes_get_the_react_app_with_its_title(self):
-        vid = self.new_video("Reel para el celu")
-        for route in ("/lite", "/lite/guiones", f"/lite/v/{vid}", f"/lite/g/{SCRIPT_ID}"):
+    def test_all_screens_serve_one_installable_app(self):
+        vid = self.new_video("La misma revisión en el celular")
+        for route in ("/", "/biblioteca", "/preproduction", "/stories", f"/v/{vid}"):
             with self.subTest(route=route):
-                status, content_type, page = self.server.fetch_text(route)
-                self.assertEqual((status, content_type.split(";")[0]), (200, "text/html"), page[:300])
-                self.assertIn('src="/reloop-app/reloop-app.js"', page, f"ERROR: {route} no sirve la app de React. POR QUÉ: "
-                              "Reloop Lite ya no tiene página vieja (lite.html se borró). CÓMO: revisá que la ruta esté "
-                              "en reloop/web/public/app-routes.json.")
-                self.assertIn("<title>Reloop Lite | Reloop</title>", page)
-                self.assertTrue(page.startswith('<!doctype html><html lang="es"><head><script>window.RELOOP_LOCAL=1;'),
-                                "ERROR: Lite no trae el script local (auth_token=local). POR QUÉ: sin él el celu ve "
-                                "la pantalla de entrar. CÓMO: serveApp inyecta localScript() en reloop/web/src/server/routes/pages.ts.")
-        _, _, script = self.server.fetch_text("/reloop-app/reloop-app.js")
-        for text in ("Leer mientras grabo", "Comentar en", "Seleccionar varios"):
-            self.assertIn(text, script, f"ERROR: la app compilada no trae «{text}» de Reloop Lite. CÓMO: revisá "
-                                        "reloop/web/src/app/routes/lite/ y el router.")
-        status, _, _ = self.server.fetch_text("/lite.html")
-        self.assertEqual(status, 404, "ERROR: /lite.html todavía se sirve. POR QUÉ: Lite vive en la app y una copia "
-                                      "vieja quedaría desactualizada. CÓMO: borrá reloop/web/lite.html.")
+                status, _, page = self.server.fetch_text(route)
+                self.assertEqual(status, 200, page[:200])
+                self.assertIn('src="/reloop-app/reloop-app.js"', page)
+                self.assertIn('window.RELOOP_LOCAL=1', page)
+                self.assertIn('href="/reloop.webmanifest"', page)
+                self.assertIn('href="/reloop-180.png"', page)
+        self.assertEqual(self.server.fetch_bytes("/reloop-180.png")[0], 200)
+        status, _, body = self.server.fetch_text("/reloop.webmanifest")
+        self.assertEqual(status, 200)
+        manifest = json.loads(body)
+        self.assertEqual((manifest["id"], manifest["start_url"], manifest["display"]), ("/", "/", "standalone"))
+        for icon in manifest["icons"]:
+            self.assertEqual(self.server.fetch_bytes(icon["src"])[0], 200)
+        for retired in ("/lite", "/lite.html", "/lite/guiones", f"/lite/v/{vid}"):
+            self.assertEqual(self.server.fetch_text(retired)[0], 404, retired)
 
-    def test_lite_comment_reaches_the_computer_with_its_verdict_drawing_and_range(self):
-        """What Lite sends when commenting (reel-page.tsx) is what the computer and Claude read back."""
+    def test_mobile_comment_reaches_the_computer_with_its_verdict_drawing_and_range(self):
+        """What a phone sends when commenting is what the computer and Claude read back."""
         vid = self.new_video("Reel comentado desde el celu")
         body = {"name": "Guido", "text": "Cortá antes del gancho", "t": 2.4, "out": 4.1, "pin": None, "verdict": "bad",
                 "draw": [{"tool": "rect", "color": "#EF4444", "x1": 0.1, "y1": 0.2, "x2": 0.5, "y2": 0.6}]}
@@ -1873,10 +1871,10 @@ class ReloopPromisesTests(unittest.TestCase):
         feedback = self.comments_of(vid)[-1]
         self.assertEqual((feedback["verdict"], feedback["drawings"], feedback["when"]["from_s"]), ("bad", ["rect"], 2.4),
                          "ERROR: el comentario del celu no llega igual a /api/feedback (lo que lee Claude). CÓMO: "
-                         "revisá el cuerpo que arma comment() en reloop/web/src/app/routes/lite/reel-page.tsx.")
+                         "revisá el cuerpo que arma comment() en reloop/web/src/app/routes/video/.")
 
-    def test_lite_status_is_locked_with_409_while_claude_has_the_video(self):
-        """Lite locks its status menu reading GET /api/watch → videos[vid].state (busyVideoIds) and shows the 409's reason."""
+    def test_mobile_status_is_locked_with_409_while_claude_has_the_video(self):
+        """The video review locks its status menu reading GET /api/watch → videos[vid].state (busyVideoIds) and shows the 409's reason."""
         vid = self.new_video("Reel que Claude corrige")
         status, body = self.server.request("PUT", "/api/watch", {"enabled": True})
         self.assertEqual(status, 200, body)
@@ -1885,12 +1883,12 @@ class ReloopPromisesTests(unittest.TestCase):
         try:
             _, attentive = self.server.request("GET", "/api/watch")
             self.assertIn((attentive.get("videos") or {}).get(vid, {}).get("state"), ("requested", "working"),
-                          "ERROR: /api/watch no dice que Claude tiene el video. POR QUÉ: Lite bloquea el estado con "
+                          "ERROR: /api/watch no dice que Claude tiene el video. POR QUÉ: La interfaz bloquea el estado con "
                           "busyVideoIds(videos[vid].state). CÓMO: revisá videoAttentiveStates en reloop/web/src/server.")
             status, answer = self.server.request("PATCH", f"/api/meta/{vid}", {"status": "approved"})
             self.assertEqual(status, 409, answer)
             self.assertIn("Faro está corrigiendo este video", answer.get("error", ""),
-                          "ERROR: el 409 no trae el motivo. POR QUÉ: Lite lo muestra en el aviso (reasonOf). CÓMO: "
+                          "ERROR: el 409 no trae el motivo. POR QUÉ: La interfaz lo muestra en el aviso (reasonOf). CÓMO: "
                           "statusLockedReply en reloop/web/src/server.")
         finally:
             self.server.request("PUT", "/api/watch", {"enabled": False})
@@ -2104,7 +2102,7 @@ class ReloopRawIdeasTests(unittest.TestCase):
 @unittest.skipIf(wrangler_missing_reason(), wrangler_missing_reason() or "")
 class ReloopPhoneDoorTests(unittest.TestCase):
     """The phone's door (tools/phone.py) in front of a throwaway Reloop: the phone enters with the code and lands on
-    Reloop Lite, now served by the React app."""
+    Reloop, now served by the React app."""
 
     @classmethod
     def setUpClass(cls):
@@ -2164,20 +2162,20 @@ class ReloopPhoneDoorTests(unittest.TestCase):
         _, _, response = self.through_door("GET", path, cookie=cookie)
         self.assertEqual([row["values"] for row in json.loads(response)["history"]], [changed, values], repair)
 
-    def test_the_phone_enters_with_the_code_and_lands_on_lite_in_the_app(self):
-        status, headers, _ = self.through_door("GET", "/lite")
-        self.assertEqual((status, headers.get("location")), (302, "/phone"), "ERROR: sin la cookie del celu, /lite no "
+    def test_the_phone_enters_with_the_code_and_opens_the_shared_app(self):
+        status, headers, _ = self.through_door("GET", "/")
+        self.assertEqual((status, headers.get("location")), (302, "/phone"), "ERROR: sin la cookie del celu, la página no "
                          "manda a poner el código. CÓMO: revisá handle_request en tools/phone.py.")
         status, headers, _ = self.through_door("POST", "/phone", {"code": self.gate.conf["code"]})
         self.assertEqual(status, 200)
         cookie = headers["set-cookie"].split(";", 1)[0]
         self.assertTrue(cookie.startswith(f"{self.phone.COOKIE_NAME}="))
 
-        status, headers, _ = self.through_door("GET", "/", cookie=cookie)
-        self.assertEqual((status, headers.get("location")), (302, "/lite"))
-        status, _, page = self.through_door("GET", "/lite", cookie=cookie)
+        status, headers, _ = self.through_door("GET", "/phone", cookie=cookie)
+        self.assertEqual((status, headers.get("location")), (302, "/#"))
+        status, _, page = self.through_door("GET", "/", cookie=cookie)
         self.assertEqual(status, 200, page[:300])
-        self.assertIn('src="/reloop-app/reloop-app.js"', page, "ERROR: la puerta del celu no llega a Reloop Lite en la "
+        self.assertIn('src="/reloop-app/reloop-app.js"', page, "ERROR: la puerta del celu no llega a Reloop en la "
                       "app de React. CÓMO: revisá app-routes.json y forward() en tools/phone.py.")
         self.assertIn("window.RELOOP_LOCAL=1", page)
         status, _, script = self.through_door("GET", "/reloop-app/reloop-app.js", cookie=cookie)
@@ -2186,20 +2184,25 @@ class ReloopPhoneDoorTests(unittest.TestCase):
 
         status, body = self.server.request("POST", "/api/upload/start", {"title": "Desde el celu", "type": "video/mp4"})
         vid = body["vid"]
-        status, _, page = self.through_door("GET", f"/lite/v/{vid}", cookie=cookie)
+        status, _, page = self.through_door("GET", f"/v/{vid}", cookie=cookie)
         self.assertEqual(status, 200)
-        self.assertIn("<title>Reloop Lite | Reloop</title>", page)
+        self.assertIn("<title>Desde el celu · Reloop</title>", page)
         status, _, comment = self.through_door("POST", f"/api/comment/{vid}", {"name": "Guido", "text": "desde el celu", "t": 1},
                                                cookie=cookie)
         self.assertEqual(status, 200, comment)
 
-        status, _, manifest = self.through_door("GET", "/lite.webmanifest", cookie=cookie)
-        self.assertEqual(json.loads(manifest)["start_url"], f"/lite#c={self.gate.conf['code']}",
-                         "ERROR: el ícono de inicio del celu no arranca en Lite con el código. CÓMO: manifest() en tools/phone.py.")
+        status, _, public = self.through_door("GET", "/reloop.webmanifest")
+        self.assertEqual(status, 200)
+        self.assertNotIn(self.gate.conf["code"], public)
+        self.assertEqual(json.loads(public)["start_url"], "/")
+        status, _, manifest = self.through_door("GET", "/reloop.webmanifest", cookie=cookie)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(manifest)["start_url"], f"/phone#c={self.gate.conf['code']}",
+                         "ERROR: el ícono de inicio del celu no abre Reloop con el código. CÓMO: manifest() en tools/phone.py.")
 
     def test_the_files_of_a_script_open_and_download_on_the_phone_with_only_its_cookie(self):
         """«Recursos para compartir» (08/12/2026): the phone opens a script's file the way the browser does when a person
-        taps «Ver» or «Descargar» in /lite (a plain navigation: only the cookie, none of the headers `fetch` adds). The
+        taps «Ver» or «Descargar» in Guiones (a plain navigation: only the cookie, none of the headers `fetch` adds). The
         door lets it through with the session and answers 401 without it, and the file arrives intact with its headers."""
         import http.client
         pdf_bytes = b"%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF\n"
@@ -2238,11 +2241,11 @@ class ReloopPhoneDoorTests(unittest.TestCase):
         status, _, _ = file_through_door("", False)
         self.assertEqual(status, 401, "ERROR: la puerta del celu dejó bajar un archivo del guion sin la cookie. POR QUÉ: cualquiera "
                                       "en la wifi lo vería. CÓMO: handle_request en tools/phone.py.")
-        status, _, page = self.through_door("GET", f"/lite/g/{script_id}", cookie=cookie)
+        status, _, page = self.through_door("GET", f"/preproduction#/g/{script_id}", cookie=cookie)
         self.assertEqual(status, 200, page[:300])
 
     def test_a_story_claude_saves_for_a_script_is_published_from_the_phone_and_claude_reads_how_it_went(self):
-        """Historias en Lite (08/12/2026): `stories.py save` puts a story with a `scriptId`, the phone reads it through the
+        """Historias en el celular (08/12/2026): `stories.py save` puts a story with a `scriptId`, the phone reads it through the
         door (its page, the stories of the script, the photo by bytes and by range), marks it as published with how many
         answered and what worked, and `stories.py learnings` shows Claude what the phone wrote. The door refuses without the
         session, and a save from the phone that starts from an old version is refused (409) without overwriting."""
@@ -2286,10 +2289,10 @@ class ReloopPhoneDoorTests(unittest.TestCase):
             connection.close()
             return answer
 
-        for page in ("/lite/historias", f"/lite/h/{stored['id']}", f"/lite/g/{script_id}"):
+        for page in ("/stories", f"/stories?open={stored['id']}", f"/preproduction#/g/{script_id}"):
             status, _, body = raw_through_door("GET", page)
-            self.assertEqual(status, 200, f"ERROR: la puerta del celu no sirve {page}. POR QUÉ: Lite publica las historias desde "
-                            "ahí. CÓMO: agregá la ruta a reloop/web/public/app-routes.json y a web/src/app/routes/lite/lite-routes.tsx.")
+            self.assertEqual(status, 200, f"ERROR: la puerta del celu no sirve {page}. POR QUÉ: La persona publica las historias desde "
+                            "ahí. CÓMO: agregá la ruta a reloop/web/public/app-routes.json y a web/src/app/router.tsx.")
             self.assertIn(b'src="/reloop-app/reloop-app.js"', body)
 
         status, _, body = raw_through_door("GET", f"/api/stories?scriptId={script_id}")
@@ -2374,7 +2377,7 @@ class ReloopPhoneDoorTests(unittest.TestCase):
         self.assertNotIn("Propuesta vacía", [one["title"] for one in listed["stories"]])
 
     def test_a_session_cookie_with_another_token_goes_back_to_the_code(self):
-        status, headers, _ = self.through_door("GET", "/lite", cookie=f"{self.phone.COOKIE_NAME}=otra-cosa")
+        status, headers, _ = self.through_door("GET", "/", cookie=f"{self.phone.COOKIE_NAME}=otra-cosa")
         self.assertEqual((status, headers.get("location")), (302, "/phone"), "ERROR: la puerta del celu dejó pasar una cookie "
                          "con otro token. POR QUÉ: cualquiera en la wifi entraría sin el código. CÓMO: revisá has_cookie en "
                          "tools/phone.py.")

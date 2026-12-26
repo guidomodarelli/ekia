@@ -22,7 +22,7 @@ import type { RecordingControls } from "./use-recording.ts";
 type Video = RecordingEvidence["videos"][number];
 type SpokenBlock = RecordingEvidence["blocks"][number];
 type Take = SpokenBlock["takes"][number];
-type TakeProps = RecordingControls & { session: RecordingSession; lite: boolean };
+type TakeProps = RecordingControls & { session: RecordingSession };
 const transcriptLabels = {
   ready: "Con transcripción",
   error: "Falló la transcripción. Pedí que la vuelvan a hacer.",

@@ -150,6 +150,21 @@ describe("Dialog", () => {
 });
 
 describe("notify", () => {
+  it("en una pantalla angosta deja el campo de comentarios libre al avisar", async () => {
+    const previousWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
+    try {
+      render(<Toaster />);
+      act(() => notify.info("Se actualizó la lista."));
+      const notice = await screen.findByText("Se actualizó la lista.");
+      expect(
+        notice.closest("[data-y-position]")?.getAttribute("data-y-position"),
+        "ERROR: El aviso queda sobre los comentarios. POR QUÉ: Se escriben en el borde inferior del celular. CÓMO: Ubicá el aviso debajo de la cabecera.",
+      ).toBe("top");
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: previousWidth });
+    }
+  });
   it("shows «Deshacer» on an undoable notice and runs it", async () => {
     const undo = vi.fn<() => void>();
     render(<Toaster />);

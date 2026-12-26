@@ -1,0 +1,123 @@
+{
+  "latest": null,
+  "schemaVersion": 1,
+  "skill": "measured-performance-optimization",
+  "unitId": "app.theme",
+  "verified": {
+    "baseline": {
+      "analyzer": "file-level/1",
+      "branch": "feature/unified-responsive",
+      "commit": "2fc621269f4294d5fbfc1ca07f06df4c549dbefa",
+      "files": {
+        "reloop/web/src/app/components/theme-toggle.tsx": "4c8c045dcef0bbed",
+        "reloop/web/src/comun.ts": "ecf280c701e9e700",
+        "reloop/web/src/ui/theme.css": "176945cf08788963",
+        "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
+        "reloop/web/src/app/lib/theme.ts": "2d1ed60ecd1c2a74",
+        "reloop/web/src/comun/install.ts": "ab9102acb53f8492",
+        "reloop/web/src/comun/attentive-status.ts": "f75ca41dabe76e58",
+        "reloop/web/src/comun/escape-html.ts": "a3861f06f6705bc8",
+        "reloop/web/src/ui/reui/button.tsx": "40fb68c8bacbc80b",
+        "reloop/web/src/ui/tooltip.tsx": "18f8031f1daae8b7",
+        "reloop/web/src/app/lib/preferences.ts": "91adbb30f1671857",
+        "reloop/web/src/comun/assistant-provider.ts": "ee493b0519f8b9db",
+        "reloop/web/src/ui/reui/tooltip.tsx": "7a416adccffab621"
+      },
+      "fingerprint": "sha256:981dcd1195db3c2534dc9f73b404e764023719a71819625f492ee3667912debb",
+      "inputs": {
+        "reloop/web/src/app/components/theme-toggle.tsx#*": "4c8c045dcef0bbed",
+        "pkg:lucide-react": "c9f8c585b62b74c0",
+        "pkg:react": "8564c18c9e62c01d",
+        "reloop/web/src/comun.ts#*": "ecf280c701e9e700",
+        "reloop/web/src/ui/theme.css#*": "176945cf08788963",
+        "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
+        "reloop/web/src/app/lib/theme.ts#*": "2d1ed60ecd1c2a74",
+        "reloop/web/src/comun/install.ts#*": "ab9102acb53f8492",
+        "reloop/web/src/comun/attentive-status.ts#*": "f75ca41dabe76e58",
+        "reloop/web/src/comun/escape-html.ts#*": "a3861f06f6705bc8",
+        "reloop/web/src/ui/reui/button.tsx#*": "40fb68c8bacbc80b",
+        "pkg:class-variance-authority": "b91b4fa8abf17a6e",
+        "pkg:cn": "e575d68641da9c15",
+        "pkg:radix-ui": "899de3bc74ad445f",
+        "reloop/web/src/ui/tooltip.tsx#*": "18f8031f1daae8b7",
+        "reloop/web/src/app/lib/preferences.ts#*": "91adbb30f1671857",
+        "reloop/web/src/comun/assistant-provider.ts#*": "ee493b0519f8b9db",
+        "reloop/web/src/ui/reui/tooltip.tsx#*": "7a416adccffab621"
+      },
+      "signals": {},
+      "uncommittedFiles": [
+        "reloop/web/src/app/lib/preferences.ts",
+        "reloop/web/src/app/lib/theme.ts"
+      ]
+    },
+    "evidence": [
+      {
+        "command": "cd reloop && bun run test tests/layout/main-screens.test.ts -t 'mantiene el tema arriba|barra angosta del reel' --maxWorkers=3",
+        "durationMs": 9486,
+        "exitCode": 0,
+        "kind": "test",
+        "outcome": "pass",
+        "outputSha256": "0dc0197173197d80e370f77ea26084476b89f6114cdc47fd12b10a0800d48772",
+        "recordedAt": "2026-12-26T21:05:49.318Z",
+        "source": "witnessed",
+        "summary": "exit code 0"
+      },
+      {
+        "kind": "review",
+        "outcome": "pass",
+        "recordedAt": "2026-12-26T21:05:49.376Z",
+        "source": "attested",
+        "summary": "La preferencia claro u oscuro persiste en el mismo almacenamiento y la barra mantiene el acceso en su extremo derecho aun en un ancho de 320 px."
+      },
+      {
+        "kind": "measurement",
+        "outcome": "measured",
+        "recordedAt": "2026-12-26T21:05:49.435Z",
+        "source": "attested",
+        "summary": "El acceso se mantiene directo y no requiere abrir el menú del celular.",
+        "tool": "Playwright",
+        "metric": "Clics para cambiar el tema",
+        "before": "1",
+        "after": "1",
+        "conditions": "Chromium a 320 px de ancho, con tema inicial oscuro. Activar el control de la barra superior y recargar la página."
+      }
+    ],
+    "limitations": [],
+    "mode": "full",
+    "pendingChecks": [],
+    "recordedAt": "2026-12-26T21:05:49.719Z",
+    "result": "verified",
+    "runId": "20261226T210539Z-8b34db",
+    "scope": {
+      "decision": "full",
+      "reasons": [
+        "no previous coverage: the whole unit is analyzed"
+      ],
+      "relevantChangesAtBegin": [],
+      "suggestedScope": [
+        "measure the complete flow /preproduction, /biblioteca before and after, same build, data and throttling; median of 3 for noisy metrics"
+      ]
+    },
+    "skill": {
+      "definitionFiles": {
+        "SKILL.md": "8009d7570e41afa2",
+        "references/bundle-lazy-loading.md": "687fd1107d865e9c",
+        "references/database-queries-n-plus-one.md": "ec9d1142b952aad1",
+        "references/images-fonts-scripts.md": "693a7bf147c99358",
+        "references/incremental-sweep-jobs.md": "c5c8e71bdba2e4a9",
+        "references/large-lists-dom.md": "8c39b8868ea4dc47",
+        "references/main-thread-long-tasks.md": "1b4d1e196e177f07",
+        "references/measurement-tools.md": "09a90a3ad362375e",
+        "references/memory-leaks.md": "c4b83fb18b23d59b",
+        "references/react-doctor-react-scan.md": "eac78118d89eb6b3",
+        "references/requests-caching.md": "e633dece788fb495",
+        "references/ssr-ttfb-streaming.md": "4af4c2c9b2ea71ef",
+        "references/unnecessary-renders.md": "286241722e646774"
+      },
+      "definitionHash": "sha256:5b37c6755ff2c070dfbea07faa90510925b8fd17a47da267f3961777c585ca28",
+      "name": "measured-performance-optimization",
+      "version": "1.8.0"
+    },
+    "report": "runs/20261226T210539Z-8b34db.json"
+  }
+}

@@ -1,6 +1,6 @@
 /**
- * How to say each phrase (Guido, 22/12/2026: «que venga oculto por defecto, para que no genere ruido visual»): Guiones,
- * the recording by blocks and Lite hide the notes until the person turns «Cómo decirlo» on, and remember it in this
+ * How to say each phrase (Guido, 22/12/2026: «que venga oculto por defecto, para que no genere ruido visual»): Guiones and
+ * the recording by blocks hide the notes until the person turns «Cómo decirlo» on, and remember it in this
  * browser. Mounted for real against a server that answers like Reloop.
  */
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
@@ -23,8 +23,6 @@ const NOTES = [HOOK_NOTE, EXTRA_NOTE, LINE_NOTE, CLOSING_NOTE];
 const VIEWS = [
   ["Guiones", `/preproduction#/g/${ID}`, NOTES],
   ["Guía de grabación", `/preproduction?record=1#/g/${ID}`, [HOOK_NOTE]],
-  ["Lite", `/lite/g/${ID}`, NOTES],
-  ["Guía de grabación en Lite", `/lite/g/${ID}?record=1`, [HOOK_NOTE]],
 ] as const;
 
 const scriptWith = (notes: boolean) => {
@@ -117,7 +115,11 @@ describe("how to say each phrase", () => {
     openPage(VIEWS[0][1]);
     await userEvent.setup().click(await toggle());
     cleanup();
-    openPage(VIEWS[2][1]);
+    openPage(VIEWS[1][1]);
+    expect((await toggle()).getAttribute("aria-pressed")).toBe("true");
+    expect(shownNotes()).toEqual(VIEWS[1][2]);
+    cleanup();
+    openPage(VIEWS[0][1]);
     expect((await toggle()).getAttribute("aria-pressed")).toBe("true");
     expect(shownNotes()).toEqual(NOTES);
   });

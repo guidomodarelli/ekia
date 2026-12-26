@@ -1,7 +1,8 @@
+import { ShareStoryFileButton } from "./story-file-actions.tsx";
 /**
  * The photo or video of a story's screen, to look at and to take: the preview itself (a photo shown, a video that plays
  * and moves through) and the links to see it in its own tab and to download it with its name. Shared by the editor of the
- * Historias page, the section of a script and Reloop Lite. Reloop serves the files (`storyFileUrl`), never from a path of
+ * Historias page, the section of a script and narrow screens. Reloop serves the files (`storyFileUrl`), never from a path of
  * the computer.
  */
 import { Download, ExternalLink } from "lucide-react";
@@ -53,7 +54,7 @@ export function StoryMediaPreview({
  * «Ver» (its own tab) and «Descargar» (saved with its name, also on the phone).
  *
  * @param props the story, the screen's place and its file.
- * @returns the two buttons.
+ * @returns the links and the system share action when available.
  */
 export function StoryMediaLinks({
   storyId,
@@ -87,6 +88,7 @@ export function StoryMediaLinks({
           Descargar
         </a>
       </Button>
+      <ShareStoryFileButton storyId={storyId} media={media} position={position} />
     </>
   );
 }

@@ -6,7 +6,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 import { useApi } from "../../api/api-context.tsx";
 import { scriptKeys } from "../../api/queries/scripts.ts";
-import { liteKeys } from "../lite/lite-queries.ts";
 import {
   recordingSessionQuery,
   recordingTakesQuery,
@@ -32,7 +31,7 @@ export function useRecording(id: string) {
     onMutate: () => client.cancelQueries({ queryKey: options.queryKey }),
     onSuccess: (saved, { command }) => {
       client.setQueryData(options.queryKey, saved);
-      for (const queryKey of [scriptKeys.one(id), scriptKeys.list, liteKeys.script(id), liteKeys.scripts]) {
+      for (const queryKey of [scriptKeys.one(id), scriptKeys.list]) {
         void client.invalidateQueries({ queryKey });
       }
       if (command.action === "video") {

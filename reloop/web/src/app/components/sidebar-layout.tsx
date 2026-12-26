@@ -4,7 +4,7 @@
  * - {@link SidebarLayout} (the library, Guiones, Estudio, Variantes de video): the sidebar on the left and, on the
  *   right, a header that stays on top and the page. Under 768 px the sidebar hides and the header's first button
  *   («Abrir el menú») opens it as a panel; following a link, tapping outside or Escape closes it.
- * - {@link SidebarPanelLayout} (Lite and the video page, which need the whole width): the sidebar is always a panel; the page
+ * - {@link SidebarPanelLayout} (the video page, which needs the whole width): the sidebar is always a panel; the page
  *   puts {@link SidebarToggle} (its ☰) where it wants.
  *
  * ```tsx
@@ -37,9 +37,9 @@ export function SidebarLayout({
   return (
     <SidebarFrame>
       <AppSidebar {...sidebar} />
-      {/* the column takes Claude atento's room at the page's end, so the sticky sidebar reaches the bottom */}
+      {/* the column takes Faro's room at the page's end, so the sticky sidebar reaches the bottom */}
       <div className="min-w-0 flex-1" {...{ [ROOM_HOST_ATTRIBUTE]: "" }}>
-        <header className="sticky top-0 z-(--layer-bar) flex min-h-[61px] items-center gap-2 border-b border-border bg-background/90 px-4 py-2.5 backdrop-blur-sm md:gap-3 md:px-10 md:py-3">
+        <header className="sticky top-0 z-(--layer-bar) flex min-h-[61px] items-center gap-2 border-b border-border bg-background/90 px-4 pt-[calc(0.625rem+env(safe-area-inset-top,0px))] pb-2.5 backdrop-blur-sm md:gap-3 md:px-10 md:pt-[calc(0.75rem+env(safe-area-inset-top,0px))] md:pb-3">
           <SidebarToggle />
           <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3">{header}</div>
           <ThemeToggle />

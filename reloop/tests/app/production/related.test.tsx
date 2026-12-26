@@ -27,14 +27,14 @@ const other = { ...take, key: "video:0123456789", title: "Otro tema" };
 const ok = (body: unknown) => ({ status: 200, body });
 let server: FakeReloop;
 
-async function openSheet(resource: string, lite = false, routes: FakeRoutes = {}) {
+async function openSheet(resource: string, routes: FakeRoutes = {}) {
   server = await startFakeReloop({
     "GET /api/production": ok({ projects: [], preferences: [] }),
     "GET /api/production/catalog": ok({ assets: [script, take, other], unavailable: [] }),
     "GET /api/production/jobs": ok({ jobs: [] }),
     ...routes,
   });
-  const root = createRootRoute({ component: () => <RelatedPieces resource={resource} lite={lite} close={() => {}} /> });
+  const root = createRootRoute({ component: () => <RelatedPieces resource={resource} close={() => {}} /> });
   const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
   render(
     <QueryClientProvider client={createAppQueryClient()}>
@@ -60,11 +60,9 @@ it("lists the pieces that go with the open one, without repeating it or mixing a
   expect(sheet.queryByText("La toma"), `${guide}`).toBeNull();
   expect(sheet.queryByText("Otro tema"), `${guide}`).toBeNull();
 });
-it("stays inside Lite on the phone", async () => {
-  const sheet = await openSheet(script.key, true);
-  expect((await sheet.findByRole("link", { name: /La toma/ })).getAttribute("href"), `${guide}`).toBe(
-    "/lite/v/abcdeabcde",
-  );
+it("abre la misma dirección del video vinculado", async () => {
+  const sheet = await openSheet(script.key);
+  expect((await sheet.findByRole("link", { name: /La toma/ })).getAttribute("href"), `${guide}`).toBe("/v/abcdeabcde");
 });
 it("offers a request about the piece when nothing goes with it yet", async () => {
   const sheet = await openSheet(other.key);
@@ -74,7 +72,7 @@ it("offers a request about the piece when nothing goes with it yet", async () =>
   );
 });
 it("explains a failed reading and recovers with a retry", async () => {
-  const sheet = await openSheet(take.key, false, {
+  const sheet = await openSheet(take.key, {
     "GET /api/production/catalog": { status: 500, body: { error: "Falló la lectura" } },
   });
   const alert = await sheet.findByRole("alert");
@@ -85,7 +83,7 @@ it("explains a failed reading and recovers with a retry", async () => {
 it("says when part of the catalog could not be read instead of claiming nothing goes with the piece", async () => {
   const partialGuide =
     "ERROR: Lo relacionado presenta un catálogo incompleto como definitivo. POR QUÉ: Una pieza que no se pudo leer parece no existir. CÓMO: Mostrá PartialCatalogNotice cuando useProduction devuelve partial.";
-  const sheet = await openSheet(take.key, false, {
+  const sheet = await openSheet(take.key, {
     "GET /api/production/catalog": ok({ assets: [take], unavailable: [script.key] }),
   });
   const alert = await sheet.findByRole("alert");

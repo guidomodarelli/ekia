@@ -1,0 +1,599 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/unified-responsive",
+    "commit": "2fc621269f4294d5fbfc1ca07f06df4c549dbefa",
+    "fingerprint": "sha256:77e914acf0561f3e2199d5817de6ec8e8ce9a5458f0080a457e2299273102799",
+    "uncommittedFiles": [
+      "reloop/web/public/app-routes.json",
+      "reloop/web/src/app/api/queries/library.ts",
+      "reloop/web/src/app/components/delivery-notes.tsx",
+      "reloop/web/src/app/lib/file-size.ts",
+      "reloop/web/src/app/lib/preferences.ts",
+      "reloop/web/src/app/lib/share.ts",
+      "reloop/web/src/app/routes/preproduction/phrase-review.tsx",
+      "reloop/web/src/app/routes/preproduction/preproduction-constants.ts",
+      "reloop/web/src/app/routes/preproduction/reading/keep-awake-video.ts",
+      "reloop/web/src/app/routes/preproduction/reading/reading-engine.ts",
+      "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx",
+      "reloop/web/src/app/routes/preproduction/reading/teleprompter.tsx",
+      "reloop/web/src/app/routes/preproduction/script-actions.tsx",
+      "reloop/web/src/app/routes/preproduction/script-durations.tsx",
+      "reloop/web/src/app/routes/preproduction/script-editor.tsx",
+      "reloop/web/src/app/routes/preproduction/script-filters.ts",
+      "reloop/web/src/app/routes/preproduction/script-list.tsx",
+      "reloop/web/src/app/routes/preproduction/script-panels.tsx",
+      "reloop/web/src/app/routes/production/data.ts",
+      "reloop/web/src/app/routes/production/links.tsx",
+      "reloop/web/src/app/routes/production/related-pieces.tsx",
+      "reloop/web/src/app/routes/recording/recording-links.ts",
+      "reloop/web/src/comun/content-id.ts",
+      "reloop/web/src/server/storage/ideas.ts",
+      "reloop/web/src/ui/dialog.tsx",
+      "reloop/web/src/ui/responsive.ts",
+      "reloop/web/src/ui/status.tsx",
+      "reloop/web/src/ui/toaster.tsx"
+    ],
+    "fileCount": 224,
+    "inputCount": 239
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/app/preproduction-page.test.tsx tests/layout/main-screens.test.ts tests/layout/script-agent.test.ts -t 'verifica el guion después|frena la lectura|no empieza a leer|desplazamiento automático|bordes del teléfono|WebMCP|la tarea más frecuente' --maxWorkers=3",
+      "durationMs": 16673,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "d47f26e45a977bb5b8beb07bbe68ac55cc44b7cc856364b382be11554abe8b4f",
+      "recordedAt": "2026-12-26T21:04:58.778Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T21:04:58.861Z",
+      "source": "attested",
+      "summary": "El lector vuelve a consultar el guion tras la interacción y evita leer si hay otra versión o una revisión abierta. Se preservan comentarios, propuestas y menú de detalles sin tapar las frases."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T21:04:58.940Z",
+      "source": "attested",
+      "summary": "En Chromium y WebKit se abrió el mismo editor a cuatro anchos, se inició la lectura y se alternó a desplazamiento automático sin micrófono.",
+      "tool": "Playwright"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T21:05:14.946Z",
+  "result": "verified",
+  "runId": "20261226T210442Z-aa8f18",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
+      "83 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/public/app-routes.json#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/api/queries/library.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/delivery-notes.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/components/theme-toggle.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/lib/file-size.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/lib/preferences.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/lib/share.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/lib/theme.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/action-sheet.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/back-button.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/download-sheet.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/filter-chips.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/keep-awake-video.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/lite-classes.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/lite-constants.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/lite-format.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/lite-queries.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/lite-storage.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/lite-ui.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/loading-mascot.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/mascot.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/pull-to-refresh.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/recording-notes.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/row-gestures.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/script-extras.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/script-page.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/script-panel.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/share.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/teleprompter.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/video-panel.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/phrase-review.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/preproduction-constants.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/preproduction/reading/keep-awake-video.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/reading/reading-engine.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/preproduction/reading/teleprompter.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-actions.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-agent.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-durations.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-editor.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/preproduction/script-filters.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-list.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-panels.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/production/data.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/production/links.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/production/related-pieces.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/production/use-remember.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/recording/recording-audio.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/recording/recording-entry.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/recording/recording-links.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/recording/recording-page.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/recording/recording-panels.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/recording/recording-preparation.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/recording/recording-preview.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/recording/recording-queries.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/recording/recording-queue.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/recording/recording-reader.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/recording/recording-takes.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/recording/recording-videos.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/recording/use-recording.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/video/model/time.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/video/player/fullscreen/controller.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/video/player/fullscreen/dom-ports.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/video/player/fullscreen/messages.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/attentive-dock/install.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/attentive-dock/model.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/attentive-dock/store.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/attentive-dock/styles.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/attentive-dock/view.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/comun/attentive-status.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/content-id.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/comun/idea-id.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/ideas.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/preproduction.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/ui/dialog.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/ui/empty-state.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/responsive.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/ui/reui/empty.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/ui/reui/skeleton.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/use-mobile.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/ui/skeleton.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/ui/status.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/ui/toaster.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/public/app-routes.json (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/api/queries/library.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+      "reloop/web/src/app/components/delivery-notes.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/components/theme-toggle.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/lib/file-size.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/lib/preferences.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/lib/share.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/lib/theme.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/lite/action-sheet.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/lite/back-button.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/lite/download-sheet.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/lite/filter-chips.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/lite/keep-awake-video.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/lite/lite-classes.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/lite/lite-constants.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/lite/lite-format.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/lite/lite-queries.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/lite/lite-storage.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/lite/lite-ui.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/lite/loading-mascot.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/lite/mascot.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/lite/pull-to-refresh.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/lite/recording-notes.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/lite/row-gestures.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/lite/script-extras.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/lite/script-page.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/lite/script-panel.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/lite/share.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/lite/teleprompter.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/lite/video-panel.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/preproduction/phrase-review.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/preproduction/preproduction-constants.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/preproduction/reading/keep-awake-video.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/preproduction/reading/reading-engine.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/preproduction/reading/teleprompter.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/preproduction/script-actions.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/preproduction/script-agent.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/preproduction/script-durations.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/preproduction/script-editor.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/preproduction/script-filters.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/preproduction/script-list.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/preproduction/script-panels.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/production/data.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/production/links.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/production/related-pieces.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/production/use-remember.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/recording/recording-audio.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/recording/recording-entry.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/recording/recording-links.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/recording/recording-page.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/recording/recording-panels.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/recording/recording-preparation.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/recording/recording-preview.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/recording/recording-queries.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/recording/recording-queue.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/recording/recording-reader.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/recording/recording-takes.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/recording/recording-videos.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/recording/use-recording.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/video/model/time.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/video/player/fullscreen/controller.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/video/player/fullscreen/dom-ports.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/app/routes/video/player/fullscreen/messages.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/attentive-dock/install.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/attentive-dock/model.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/attentive-dock/store.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/attentive-dock/styles.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/attentive-dock/view.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/comun/attentive-status.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/comun/content-id.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/comun/idea-id.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/server/storage/ideas.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+      "reloop/web/src/server/storage/preproduction.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+      "reloop/web/src/ui/dialog.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/ui/empty-state.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/ui/responsive.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/ui/reui/empty.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/ui/reui/skeleton.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/ui/reui/use-mobile.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/ui/skeleton.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
+      "reloop/web/src/ui/status.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/ui/toaster.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "b27c2a155455a418",
+      "references/action-catalog.md": "559f6001b563cbca",
+      "references/concurrency-reconciliation.md": "1bb4d0816b1a483d",
+      "references/framework-primitives.md": "16fc928cc9cc1f3c",
+      "references/interaction-state-machine.md": "11d1dd3f5357da5b",
+      "references/optimistic-decision.md": "62c41b62a67ed97a"
+    },
+    "definitionHash": "sha256:51a0775f30cf38598419e1ce4bc142a3a3f8ab59d5ae24025f189dac2d588f27",
+    "name": "optimistic-action-mutations",
+    "version": "1.3.0"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T21:04:42.027Z",
+  "unitId": "scripts.review"
+}

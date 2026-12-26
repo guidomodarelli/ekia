@@ -1,5 +1,5 @@
 /**
- * The review status, the same everywhere (the library, the video, Lite, the Estudio, Contenido a escala): a dot, or a
+ * The review status, the same everywhere (the library, the video, the Estudio, Contenido a escala): a dot, or a
  * chip with its name, on ReUI's badge and its tokens: review → `warning`, redo → `info`, rejected → `destructive`,
  * approved → `success`, none → `muted-foreground` (and «Claude trabajando», like asking Claude, `warning`). The page
  * says the name (the Estudio calls `rejected` «Descartado»); the color comes from the tone.

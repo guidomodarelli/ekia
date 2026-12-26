@@ -1,0 +1,85 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/unified-responsive",
+    "commit": "2fc621269f4294d5fbfc1ca07f06df4c549dbefa",
+    "fingerprint": "sha256:981dcd1195db3c2534dc9f73b404e764023719a71819625f492ee3667912debb",
+    "uncommittedFiles": [
+      "reloop/web/src/app/lib/preferences.ts",
+      "reloop/web/src/app/lib/theme.ts"
+    ],
+    "fileCount": 13,
+    "inputCount": 18
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/layout/main-screens.test.ts -t 'mantiene el tema arriba|barra angosta del reel' --maxWorkers=3",
+      "durationMs": 9486,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "0dc0197173197d80e370f77ea26084476b89f6114cdc47fd12b10a0800d48772",
+      "recordedAt": "2026-12-26T21:05:49.318Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T21:05:49.376Z",
+      "source": "attested",
+      "summary": "La preferencia claro u oscuro persiste en el mismo almacenamiento y la barra mantiene el acceso en su extremo derecho aun en un ancho de 320 px."
+    },
+    {
+      "kind": "measurement",
+      "outcome": "measured",
+      "recordedAt": "2026-12-26T21:05:49.435Z",
+      "source": "attested",
+      "summary": "El acceso se mantiene directo y no requiere abrir el menú del celular.",
+      "tool": "Playwright",
+      "metric": "Clics para cambiar el tema",
+      "before": "1",
+      "after": "1",
+      "conditions": "Chromium a 320 px de ancho, con tema inicial oscuro. Activar el control de la barra superior y recargar la página."
+    }
+  ],
+  "limitations": [],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T21:05:49.719Z",
+  "result": "verified",
+  "runId": "20261226T210539Z-8b34db",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "measure the complete flow /preproduction, /biblioteca before and after, same build, data and throttling; median of 3 for noisy metrics"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "8009d7570e41afa2",
+      "references/bundle-lazy-loading.md": "687fd1107d865e9c",
+      "references/database-queries-n-plus-one.md": "ec9d1142b952aad1",
+      "references/images-fonts-scripts.md": "693a7bf147c99358",
+      "references/incremental-sweep-jobs.md": "c5c8e71bdba2e4a9",
+      "references/large-lists-dom.md": "8c39b8868ea4dc47",
+      "references/main-thread-long-tasks.md": "1b4d1e196e177f07",
+      "references/measurement-tools.md": "09a90a3ad362375e",
+      "references/memory-leaks.md": "c4b83fb18b23d59b",
+      "references/react-doctor-react-scan.md": "eac78118d89eb6b3",
+      "references/requests-caching.md": "e633dece788fb495",
+      "references/ssr-ttfb-streaming.md": "4af4c2c9b2ea71ef",
+      "references/unnecessary-renders.md": "286241722e646774"
+    },
+    "definitionHash": "sha256:5b37c6755ff2c070dfbea07faa90510925b8fd17a47da267f3961777c585ca28",
+    "name": "measured-performance-optimization",
+    "version": "1.8.0"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T21:05:39.775Z",
+  "unitId": "app.theme"
+}

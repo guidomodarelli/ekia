@@ -1,0 +1,114 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/unified-responsive",
+    "commit": "2fc621269f4294d5fbfc1ca07f06df4c549dbefa",
+    "fingerprint": "sha256:bc2c97c2cfeba0c15adc0a86ca79532815bf4d763859fda1e55e0f41e9e79d73",
+    "uncommittedFiles": [
+      "reloop/web/public/app-routes.json",
+      "reloop/web/src/app/api/queries/library.ts",
+      "reloop/web/src/app/components/app-sidebar.tsx",
+      "reloop/web/src/app/components/faro-dock.tsx",
+      "reloop/web/src/app/components/pull-to-refresh.tsx",
+      "reloop/web/src/app/components/sidebar-layout.tsx",
+      "reloop/web/src/app/lib/dictation.ts",
+      "reloop/web/src/app/lib/preferences.ts",
+      "reloop/web/src/app/lib/share.ts",
+      "reloop/web/src/app/lib/theme.ts",
+      "reloop/web/src/app/lib/use-dictation.ts",
+      "reloop/web/src/app/routes/preproduction/preproduction-constants.ts",
+      "reloop/web/src/app/routes/production/data.ts",
+      "reloop/web/src/app/routes/production/links.tsx",
+      "reloop/web/src/app/routes/production/quick-request.tsx",
+      "reloop/web/src/app/routes/recording/recording-links.ts",
+      "reloop/web/src/app/routes/stories/stories-model.ts",
+      "reloop/web/src/app/routes/stories/stories-page.tsx",
+      "reloop/web/src/app/routes/stories/story-file-actions.tsx",
+      "reloop/web/src/app/routes/stories/story-file.ts",
+      "reloop/web/src/app/routes/stories/story-filters.tsx",
+      "reloop/web/src/app/routes/stories/story-media.tsx",
+      "reloop/web/src/attentive-dock/install.ts",
+      "reloop/web/src/attentive-dock/styles.ts",
+      "reloop/web/src/comun/content-id.ts",
+      "reloop/web/src/server/storage/ideas.ts",
+      "reloop/web/src/ui/dialog.tsx",
+      "reloop/web/src/ui/responsive.ts",
+      "reloop/web/src/ui/sidebar.tsx",
+      "reloop/web/src/ui/status.tsx",
+      "reloop/web/src/ui/toaster.tsx"
+    ],
+    "fileCount": 204,
+    "inputCount": 215
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/layout/production.test.ts tests/app/stories-page.test.tsx -t 'HTTP|Compartir|compartir|Descargar|share sheet|prepared|does not use a download' --maxWorkers=3",
+      "durationMs": 8904,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "be9ad230707e53f53fab9c309e89f40a5b5492a787a3e9424f03ddf13866e60c",
+      "recordedAt": "2026-12-26T21:04:11.972Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T21:04:12.051Z",
+      "source": "attested",
+      "summary": "La página única conserva edición y descarga, prepara los archivos solo a pedido y descarta un archivo si fue reemplazado. Los identificadores se pueden generar en una red local por HTTP."
+    },
+    {
+      "kind": "measurement",
+      "outcome": "measured",
+      "recordedAt": "2026-12-26T21:04:12.140Z",
+      "source": "attested",
+      "summary": "Se completa la creación de la historia en el navegador del celular aunque el origen no ofrezca randomUUID.",
+      "tool": "Playwright",
+      "metric": "Historias creadas en un intento por HTTP en la red local",
+      "before": "0",
+      "after": "1",
+      "conditions": "Chromium con un origen HTTP sin contexto seguro y la API de Reloop aislada, pedir una historia nueva y comprobar la navegación."
+    }
+  ],
+  "limitations": [],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T21:04:12.596Z",
+  "result": "verified",
+  "runId": "20261226T210402Z-52750a",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "measure the complete flow /stories before and after, same build, data and throttling; median of 3 for noisy metrics"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "8009d7570e41afa2",
+      "references/bundle-lazy-loading.md": "687fd1107d865e9c",
+      "references/database-queries-n-plus-one.md": "ec9d1142b952aad1",
+      "references/images-fonts-scripts.md": "693a7bf147c99358",
+      "references/incremental-sweep-jobs.md": "c5c8e71bdba2e4a9",
+      "references/large-lists-dom.md": "8c39b8868ea4dc47",
+      "references/main-thread-long-tasks.md": "1b4d1e196e177f07",
+      "references/measurement-tools.md": "09a90a3ad362375e",
+      "references/memory-leaks.md": "c4b83fb18b23d59b",
+      "references/react-doctor-react-scan.md": "eac78118d89eb6b3",
+      "references/requests-caching.md": "e633dece788fb495",
+      "references/ssr-ttfb-streaming.md": "4af4c2c9b2ea71ef",
+      "references/unnecessary-renders.md": "286241722e646774"
+    },
+    "definitionHash": "sha256:5b37c6755ff2c070dfbea07faa90510925b8fd17a47da267f3961777c585ca28",
+    "name": "measured-performance-optimization",
+    "version": "1.8.0"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T21:04:02.975Z",
+  "unitId": "stories.lite"
+}

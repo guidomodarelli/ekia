@@ -11,7 +11,6 @@ import { notify } from "../../ui/toaster.tsx";
 import { useApi } from "../api/api-context.tsx";
 import { refreshUploadedVideos } from "../api/queries/library.ts";
 import { RAW_VIDEO_ACCEPT, isVideoFile, uploadJobOfFile } from "../lib/raw-videos.ts";
-import { liteKeys } from "../routes/lite/lite-queries.ts";
 import { useLeaveGuard } from "../lib/use-leave-guard.ts";
 import { uploadRecording, type UploadJob } from "../lib/video-upload.ts";
 import { reasonForPerson } from "./api-error-notice.tsx";
@@ -27,16 +26,16 @@ interface Upload {
 /**
  * The button and its hidden file picker.
  *
- * @param props the folder it goes to, whether it opens in Lite and what its place needs (its margin).
+ * @param props the destination folder and the space around the button.
  * @returns the button.
  */
 export function UploadVideoButton({
   folderId = null,
-  lite = false,
+
   className,
 }: {
   folderId?: string | null;
-  lite?: boolean;
+
   className?: string;
 }) {
   const api = useApi();
@@ -54,7 +53,6 @@ export function UploadVideoButton({
     },
     onSuccess: () => {
       refreshUploadedVideos(cache);
-      void cache.invalidateQueries({ queryKey: liteKeys.videos });
     },
     onError: (uploadError, { file }) => {
       console.error(`UploadVideoButton no pudo subir "${file.name}" (carpeta ${folderId ?? "ninguna"})`, uploadError);
@@ -70,7 +68,7 @@ export function UploadVideoButton({
   // only the page that is still open changes: leaving while it goes up does not bring the person back
   const start = (sent: Upload): void =>
     upload.mutate(sent, {
-      onSuccess: (id) => void navigate({ to: lite ? "/lite/v/$id" : "/v/$id", params: { id } }),
+      onSuccess: (id) => void navigate({ to: "/v/$id", params: { id } }),
     });
   const pick = (event: ChangeEvent<HTMLInputElement>): void => {
     const file = event.currentTarget.files?.[0];

@@ -27,6 +27,8 @@ export interface LibraryContextValue {
   openAddress: (address: string) => void;
   /** Opens the numbers the network shows for a video, to see them or fill them in. */
   openResults: (vid: string) => void;
+  openDownloads: (items: readonly LibraryVideo[]) => void;
+  canShareVideos: boolean;
   /** Starts dragging videos (the selected ones if this one is selected) toward a folder. */
   startDrag: (video: LibraryVideo, event: DragEvent) => void;
   endDrag: () => void;

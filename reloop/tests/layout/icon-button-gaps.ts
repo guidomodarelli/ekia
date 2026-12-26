@@ -6,7 +6,7 @@
  * shrinks. Each name is the control's accessible name with the title between « » as «título» and each number as N.
  *
  * Fix one by using `IconButton` (`web/src/ui/button.tsx`) or wrapping it in `Tooltip` (`web/src/ui/tooltip.tsx`), then
- * delete its line here. Lite is touch: it has no hover, so a tooltip there only shows on keyboard focus.
+ * delete its line here. Touch screens have no hover, so a tooltip there only shows on keyboard focus.
  */
 
 /** What every screen has around it and still has no tooltip. */

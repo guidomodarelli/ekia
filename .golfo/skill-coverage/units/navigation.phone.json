@@ -6,11 +6,13 @@
     "module": "Navegación",
     "page": "Menú del celular",
     "section": null,
-    "subflow": "Abrir las secciones de Reloop desde Lite y la versión completa"
+    "subflow": "Abrir el menú y usar las mismas secciones en el celular y en la computadora"
   },
   "routes": [
-    "/lite",
-    "/"
+    "/",
+    "/preproduction",
+    "/biblioteca",
+    "/stories"
   ],
   "entries": [
     {
@@ -18,7 +20,23 @@
       "symbol": "*"
     },
     {
-      "path": "reloop/web/src/app/routes/lite/home-page.tsx",
+      "path": "reloop/web/src/app/components/sidebar-layout.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/app/components/pull-to-refresh.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/ui/sidebar.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/app/routes/library/use-video-gestures.ts",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/app/components/save-videos.tsx",
       "symbol": "*"
     }
   ],

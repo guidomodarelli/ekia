@@ -1,0 +1,106 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/unified-responsive",
+    "commit": "2fc621269f4294d5fbfc1ca07f06df4c549dbefa",
+    "fingerprint": "sha256:981dcd1195db3c2534dc9f73b404e764023719a71819625f492ee3667912debb",
+    "uncommittedFiles": [
+      "reloop/web/src/app/lib/preferences.ts",
+      "reloop/web/src/app/lib/theme.ts"
+    ],
+    "fileCount": 13,
+    "inputCount": 18
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/layout/main-screens.test.ts -t 'mantiene el tema arriba|barra angosta del reel' --maxWorkers=3",
+      "durationMs": 12137,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "792e0ce915fd3dc24c588569ba06587a677c46fa3ecb4e2397833e08a782252a",
+      "recordedAt": "2026-12-26T21:05:28.897Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T21:05:28.964Z",
+      "source": "attested",
+      "summary": "La preferencia claro u oscuro persiste en el mismo almacenamiento y la barra mantiene el acceso en su extremo derecho aun en un ancho de 320 px."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T21:05:29.041Z",
+      "source": "attested",
+      "summary": "En las vistas principales se comprobó que el control de tema queda visible, responde, cambia de nombre accesible y conserva el nuevo tema al recargar.",
+      "tool": "Playwright"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T21:05:49.525Z",
+  "result": "verified",
+  "runId": "20261226T210516Z-80523c",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
+      "5 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/lib/preferences.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/lib/theme.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/lite-storage.ts#*",
+        "reason": "code no longer reached by the unit: check that no state lost its feedback"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/assistant-provider.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/attentive-status.ts#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/lib/preferences.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/lib/theme.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/lite/lite-storage.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/assistant-provider.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/attentive-status.ts (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T21:05:16.682Z",
+  "unitId": "app.theme"
+}

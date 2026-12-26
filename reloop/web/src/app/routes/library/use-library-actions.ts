@@ -77,6 +77,17 @@ export function useLibraryActions(deps: LibraryActionsDeps) {
     mutationKey: ["library", "bulk"],
     mutationFn: (body: BulkRequest) => api.call(api.rpc.api.videos.bulk.$post({ json: body })),
   });
+  // Closing a prompt does not cancel a submitted PATCH. Apply renames in order, even after reopening the dialog.
+  const rename = useMutation({
+    mutationKey: ["library", "rename"],
+    scope: { id: "library-rename" },
+    mutationFn: ({ vid, title }: { vid: string; title: string }) =>
+      api.call(api.rpc.api.meta[":vid"].$patch({ param: { vid }, json: { title } })),
+    onSuccess: async (_, { vid, title }) => {
+      await queryClient.cancelQueries({ queryKey: LIBRARY_KEYS.videos });
+      setVideos((current) => current.map((item) => (item.vid === vid ? { ...item, title } : item)));
+    },
+  });
 
   /**
    * Shows the change at once, sends it, and puts the list back if Reloop refuses it.
@@ -227,6 +238,26 @@ export function useLibraryActions(deps: LibraryActionsDeps) {
       queryClient.setQueryData<Folder[]>(LIBRARY_KEYS.folders, (folders) => [...(folders ?? []), folder]);
       notify.info(`Carpeta “${folder.name}” creada`);
       return folder;
+    },
+    /** La misma edición desde el menú y el deslizamiento en pantalla táctil. */
+    async renameVideo(video: LibraryVideo): Promise<void> {
+      await deps.askName({
+        title: "Cambiar el nombre",
+        value: video.title ?? "",
+        confirmLabel: "Guardar",
+        check: async (name) => {
+          const title = name.trim();
+          if (!title) return "Poné un nombre";
+          if (title === video.title && !rename.isPending) return null;
+          try {
+            await rename.mutateAsync({ vid: video.vid, title });
+            return null;
+          } catch (error) {
+            console.error("useLibraryActions:renameVideo falló PATCH /api/meta/:vid", { vid: video.vid }, error);
+            return messageForPerson(error);
+          }
+        },
+      });
     },
     async renameFolder(folder: Folder): Promise<void> {
       await deps.askName({

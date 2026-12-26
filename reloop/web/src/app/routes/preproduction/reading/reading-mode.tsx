@@ -15,11 +15,13 @@ import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type
 import { useRouter } from "@tanstack/react-router";
 import { cn } from "cn";
 import { Badge } from "../../../../ui/badge.tsx";
+import { useCompactLayout } from "../../../../ui/responsive.ts";
 import { Button } from "../../../../ui/button.tsx";
 import { Kbd, ProgressBar } from "../../../../ui/feedback.tsx";
 import { SelectField } from "../../../../ui/fields.tsx";
 import { Toggle } from "../../../../ui/toggle.tsx";
-import { readPreference } from "../../lite/lite-storage.ts";
+import { Teleprompter, type TeleprompterText } from "./teleprompter.tsx";
+import { readPreference } from "../../../lib/preferences.ts";
 import { PREPRODUCTION_STORAGE_KEYS } from "../preproduction-constants.ts";
 import { chosenVoice, spanishVoices, speechRecognition } from "./reading-audio.ts";
 import {
@@ -92,16 +94,26 @@ const ACTIONS_ROW = "mt-7 flex flex-wrap items-center gap-2.5";
 export function ReadingMode({
   script,
   recorded,
+  wordsPerSecond,
   onMarkRecorded,
   onClose,
 }: {
   script: ReadingScript;
+  wordsPerSecond: number;
   recorded: boolean;
   onMarkRecorded: () => Promise<boolean>;
   onClose: () => void;
 }) {
   const router = useRouter();
   const layer = useRef<HTMLDivElement>(null);
+  const compact = useCompactLayout();
+  const [scrolling, setScrolling] = useState(compact);
+  const [prompter] = useState<TeleprompterText>(() => ({
+    title: script.title,
+    hooks: script.hooks,
+    lines: [...script.lines, script.closing].filter(Boolean),
+    wordsPerSecond,
+  }));
   const [sentences] = useState<ReadingSentence[]>(() => scriptSentences(script, script.closingName));
   const [hasRecognition] = useState(() => !!speechRecognition());
   const [engine] = useState(() =>
@@ -154,6 +166,7 @@ export function ReadingMode({
     } else if (depth === 1 && engine.isOn()) engine.backToStart();
   });
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (scrolling) return;
     const target = event.target as HTMLElement | null;
     if (target?.closest?.("select")) return;
     if (event.key === "Escape") {
@@ -192,11 +205,21 @@ export function ReadingMode({
     : [{ value: "", label: "La de tu compu" }];
   const statusLook = STATUS_LOOK[status.kind];
 
+  if (scrolling) return <Teleprompter text={prompter} onClose={exit} onUseVoice={() => setScrolling(false)} />;
   let center: ReactNode;
   if (!reading) {
     center = (
       <div className="max-w-[660px] text-left">
-        <p className="text-xs font-medium text-muted-foreground">Leer mientras grabo</p>
+        <Button
+          variant="outline"
+          data-keep-keys=""
+          onClick={() => {
+            if (document.fullscreenElement) exitFullscreen();
+            setScrolling(true);
+          }}
+        >
+          Desplazamiento automático
+        </Button>
         <h2 className={BIG_HEADING}>Reloop te va diciendo el guion</h2>
         {tutorialStep < TUTORIAL_STEPS.length ? (
           <div key={tutorialStep} className={STEP_APPEARS}>
@@ -311,7 +334,7 @@ export function ReadingMode({
   return (
     <div
       ref={layer}
-      className="dark fixed inset-0 z-(--layer-modal) flex flex-col bg-background text-foreground"
+      className="dark fixed inset-0 z-(--layer-modal) flex flex-col bg-background pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] text-foreground"
       role="dialog"
       aria-modal="true"
       aria-label="Leer mientras grabo"
@@ -348,7 +371,7 @@ export function ReadingMode({
           Salir
         </Button>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-auto px-[6vw] py-6 text-center">
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center-safe overflow-auto px-[6vw] py-6 text-center">
         {center}
       </div>
       {reading ? (

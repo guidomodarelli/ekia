@@ -16,7 +16,7 @@ function StepIcon({ task }: { task: Focus }) {
   if (task.asset?.stage === "review") return task.asset.kind === "script" ? <FilePenLine /> : <Film />;
   return <ArrowRight />;
 }
-function MainTask({ task, lite }: { task: Focus; lite: boolean }) {
+function MainTask({ task }: { task: Focus }) {
   return (
     <div>
       <p className={caption}>
@@ -26,7 +26,7 @@ function MainTask({ task, lite }: { task: Focus; lite: boolean }) {
       <h1 className={hero}>{heading(task)}</h1>
       <div className="mt-6 flex flex-wrap items-center gap-2">
         <Button asChild size="lg">
-          <LocalLink href={focusHref(task, lite)}>
+          <LocalLink href={focusHref(task)}>
             <StepIcon task={task} />
             {task.label}
           </LocalLink>
@@ -35,7 +35,7 @@ function MainTask({ task, lite }: { task: Focus; lite: boolean }) {
     </div>
   );
 }
-export function Today({ data, lite, params }: ScreenProps) {
+export function Today({ data, params }: ScreenProps) {
   const record = params.get("record");
   const minutes = record ? Number(record) : 0;
   const tasks = priorities(data.projects, record ? { recordMinutes: minutes > 0 ? minutes : Infinity } : {});
@@ -52,7 +52,7 @@ export function Today({ data, lite, params }: ScreenProps) {
             ? "Hasta " + minutes + " min · Estimación con preparación y dos lecturas"
             : "Guiones para grabar"}
           <Button variant="link" size="sm" asChild>
-            <LocalLink href={address("today", lite)}>
+            <LocalLink href={address("today")}>
               <ArrowRight />
               Ver todo
             </LocalLink>
@@ -60,7 +60,7 @@ export function Today({ data, lite, params }: ScreenProps) {
         </div>
       ) : null}
       {first ? (
-        <MainTask task={first} lite={lite} />
+        <MainTask task={first} />
       ) : (
         <div>
           <p className={caption}>{record ? "Para grabar" : data.projects.length ? "Al día" : "Tu primera pieza"}</p>
@@ -77,7 +77,7 @@ export function Today({ data, lite, params }: ScreenProps) {
               : "Podés traer una grabación, dictar una idea o escribir lo que querés contar."}
           </p>
           <Button size="lg" asChild>
-            <LocalLink href={address("create", lite)}>
+            <LocalLink href={address("create")}>
               <Plus />
               Empezar una pieza
             </LocalLink>
@@ -86,14 +86,14 @@ export function Today({ data, lite, params }: ScreenProps) {
       )}
       <div className="mt-8 -ml-3 flex flex-wrap gap-1">
         <Button variant="ghost" asChild>
-          <LocalLink href={address("create", lite, { action: "idea" })}>
+          <LocalLink href={address("create", { action: "idea" })}>
             <Mic />
             Dictar una idea
           </LocalLink>
         </Button>
         {scripts && !record ? (
           <Button variant="ghost" asChild>
-            <LocalLink href={address("today", lite, { record: "all" })}>
+            <LocalLink href={address("today", { record: "all" })}>
               <ListChecks />
               {scripts} para grabar
             </LocalLink>
@@ -101,7 +101,7 @@ export function Today({ data, lite, params }: ScreenProps) {
         ) : null}
         {pending ? (
           <Button variant="ghost" asChild>
-            <LocalLink href={address("projects", lite, { filter: "unpublished" })}>
+            <LocalLink href={address("projects", { filter: "unpublished" })}>
               <Check />
               {pending} para publicar
             </LocalLink>
@@ -114,10 +114,7 @@ export function Today({ data, lite, params }: ScreenProps) {
           <ul className="border-y divide-y">
             {rest.map((task) => (
               <li key={task.asset?.key ?? task.job?.id}>
-                <LocalLink
-                  className="group flex items-center gap-3 py-4 hover:text-primary"
-                  href={focusHref(task, lite)}
-                >
+                <LocalLink className="group flex items-center gap-3 py-4 hover:text-primary" href={focusHref(task)}>
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{heading(task)}</span>
                     <span className="block text-sm text-muted-foreground">{task.reason}</span>

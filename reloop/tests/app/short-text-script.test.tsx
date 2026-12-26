@@ -1,5 +1,5 @@
 /**
- * A short text reel (`texto_corto`) in Guiones and Lite: nobody speaks, so nothing offers to read it while recording and
+ * A short text reel (`texto_corto`) in Guiones: nobody speaks, so nothing offers to read it while recording and
  * its length is what takes to read it; the development goes in the post's description, which is written here and copied
  * when publishing. Mounted for real against a server that answers like Reloop.
  */
@@ -76,25 +76,25 @@ afterAll(async () => {
 });
 
 describe("a short text reel", () => {
-  it.each([
-    ["Guiones", `/preproduction#/g/${ID}`],
-    ["Lite", `/lite/g/${ID}`],
-  ])("%s says how long it takes to read, copies the description and offers nothing about speaking", async (_, path) => {
-    const user = userEvent.setup();
-    openPage(path);
-    expect(await screen.findByText(/Se lee en 6 s/)).toBeTruthy();
-    expect(
-      screen.queryByRole("button", { name: /Leer mientras grabo|Guía de grabación/ }),
-      "ERROR: ofrece leer en voz alta un reel sin voz. CÓMO: escondelo con isShortText.",
-    ).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: "Copiar descripción" }),
-      "ERROR: descripción visible al grabar. POR QUÉ: interrumpe la lectura. CÓMO: separá las pestañas.",
-    ).toBeNull();
-    await user.click(screen.getByRole("tab", { name: "Descripción" }));
-    await user.click(screen.getByRole("button", { name: "Copiar descripción" }));
-    await waitFor(() => expect(copied).toEqual([DESCRIPTION]));
-  });
+  it.each([["Guiones", `/preproduction#/g/${ID}`]])(
+    "%s says how long it takes to read, copies the description and offers nothing about speaking",
+    async (_, path) => {
+      const user = userEvent.setup();
+      openPage(path);
+      expect(await screen.findByText(/Se lee en 6 s/)).toBeTruthy();
+      expect(
+        screen.queryByRole("button", { name: /Leer mientras grabo|Guía de grabación/ }),
+        "ERROR: ofrece leer en voz alta un reel sin voz. CÓMO: escondelo con isShortText.",
+      ).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: "Copiar descripción" }),
+        "ERROR: descripción visible al grabar. POR QUÉ: interrumpe la lectura. CÓMO: separá las pestañas.",
+      ).toBeNull();
+      await user.click(screen.getByRole("tab", { name: "Descripción" }));
+      await user.click(screen.getByRole("button", { name: "Copiar descripción" }));
+      await waitFor(() => expect(copied).toEqual([DESCRIPTION]));
+    },
+  );
 
   it("saves the description the person corrects", async () => {
     const user = userEvent.setup();

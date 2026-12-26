@@ -25,7 +25,7 @@ interface EditorProps {
   pair: Comparison;
   range: DraftRange;
   valid: boolean;
-  lite: boolean;
+
   decision: Decision;
 }
 
@@ -69,7 +69,7 @@ function ChoiceRow({
 const showNextStep = (step: HTMLElement | null) => step?.scrollIntoView?.({ block: "nearest" });
 
 /** Submit a complete choice in one conditional write. The latest saved revision opens in Crear. */
-export function DecisionEditor({ pair, range, valid, lite, decision }: EditorProps) {
+export function DecisionEditor({ pair, range, valid, decision }: EditorProps) {
   const baseId = pair.base.id;
   const alternativeId = pair.alternative.id;
   const { choices, reason, pending, error } = decision.draft;
@@ -186,9 +186,7 @@ export function DecisionEditor({ pair, range, valid, lite, decision }: EditorPro
           </p>
           {hasLocalWorkspace() ? (
             <Button asChild className="min-h-11">
-              <a
-                href={`${lite ? "/lite" : ""}/crear?comparison=${baseId}&revision=${pair.revision}&alternative=${alternativeId}`}
-              >
+              <a href={`/crear?comparison=${baseId}&revision=${pair.revision}&alternative=${alternativeId}`}>
                 Pedir versión integrada <ArrowRight aria-hidden="true" />
               </a>
             </Button>

@@ -136,6 +136,12 @@ function mountAt(path: string, baseUrl: string) {
   return router;
 }
 
+function pull(target: HTMLElement) {
+  fireEvent.touchStart(target, { touches: [{ clientX: 120, clientY: 35 }] });
+  fireEvent.touchMove(target, { touches: [{ clientX: 125, clientY: 282 }] });
+  fireEvent.touchEnd(target);
+}
+
 function listRequestsOf(reloop: FakeReloop): number {
   return reloop.requests.filter((request) => request.path === "/api/preproduction").length;
 }
@@ -1491,6 +1497,50 @@ describe("Guiones", () => {
     });
   });
 
+  it("recuerda los filtros de grabación y marca como nuevo solo el guion reciente sin abrir", async () => {
+    const list = [{ ...SUMMARIES[0], creado: Math.floor(Date.now() / 1000) }, SUMMARIES[1]];
+    routes["GET /api/preproduction"] = { status: 200, body: { guiones: list } };
+    const issue =
+      "ERROR: El filtro se perdió o vuelve a aparecer el mismo guion como nuevo. POR QUÉ: El teléfono y la compu comparten la lista. CÓMO: Conservá el filtro y recordá los guiones abiertos en este navegador.";
+    mountAt("/preproduction#/all", reloop.baseUrl);
+    expect(await screen.findByText("Nuevo"), `${issue}`).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "1 grabado" }));
+    expect(screen.queryByText("Nuevo"), `${issue}`).toBeNull();
+    cleanup();
+    mountAt("/preproduction#/all", reloop.baseUrl);
+    expect((await screen.findByRole("button", { name: "1 grabado" })).getAttribute("aria-pressed"), `${issue}`).toBe(
+      "true",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "1 por grabar" }));
+    fireEvent.click(screen.getByText("Nuevo"));
+    await screen.findByRole("button", { name: "Leer mientras grabo" });
+    cleanup();
+    mountAt("/preproduction#/all", reloop.baseUrl);
+    await screen.findByRole("list", { name: "Tus guiones" });
+    expect(screen.queryByText("Nuevo"), `${issue}`).toBeNull();
+    expect(screen.queryByText("Un guion ya grabado"), `${issue}`).toBeNull();
+  });
+  it("actualiza la lista al tirar hacia abajo sin alterar lo escrito en un campo", async () => {
+    const title = "Nuevo desde la computadora";
+    const issue =
+      "ERROR: El gesto de actualizar no trajo el guion. POR QUÉ: Se puede crear desde otra pantalla. CÓMO: Invalidá las consultas activas solo al tirar desde el inicio de la lista.";
+    mountAt("/preproduction#/all", reloop.baseUrl);
+    const list = await screen.findByRole("list", { name: "Tus guiones" });
+    const requests = listRequestsOf(reloop);
+    routes["GET /api/preproduction"] = {
+      status: 200,
+      body: { guiones: [...SUMMARIES, { ...SUMMARIES[0], id: SHOTS_ID, titulo: title }] },
+    };
+
+    const idea = screen.getByRole("textbox", { name: "Tu idea" });
+    fireEvent.change(idea, { target: { value: "Trabajo en curso" } });
+    pull(idea);
+    expect(listRequestsOf(reloop), `${issue}`).toBe(requests);
+    pull(list);
+    expect(await screen.findByText(title), `${issue}`).toBeTruthy();
+    expect(screen.getByDisplayValue("Trabajo en curso"), `${issue}`).toBeTruthy();
+  });
+
   it("filtra los guiones en revisión sin contarlos como listos para grabar", async () => {
     const draft = { ...SUMMARIES[0], id: SHOTS_ID, titulo: "Para revisar", estado: "en revisión" };
     routes["GET /api/preproduction"] = { status: 200, body: { guiones: [...SUMMARIES, draft] } };
@@ -1981,6 +2031,81 @@ describe("Guiones", () => {
 
     expect(await screen.findByText(/No se pudo abrir el guion/)).toBeTruthy();
     expect(screen.queryByRole("heading", { level: 1, name: "Cómo edito un reel en 10 minutos" })).toBeNull();
+  });
+
+  it("frena la lectura si otra pantalla devuelve el guion a revisión", async () => {
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    const start = await screen.findByRole("button", { name: "Leer mientras grabo" });
+    routes[`GET /api/preproduction/scripts/${OPEN_ID}`] = {
+      status: 200,
+      body: { ...SCRIPT, estado: "en revisión", editado: 101 },
+    };
+    fireEvent.click(start);
+    await screen.findByRole("button", { name: "Listo para grabar" });
+    expect(
+      screen.queryByRole("dialog", { name: "Leer mientras grabo" }),
+      "ERROR: Se abrió una versión en revisión. POR QUÉ: Falta aprobarla. CÓMO: Volvé a verificar el estado al iniciar la lectura.",
+    ).toBeNull();
+  });
+
+  it("verifica el guion después de pedir la lectura aunque haya una actualización en curso", async () => {
+    const issue =
+      "ERROR: El lector reutilizó una consulta anterior. POR QUÉ: El guion volvió a revisión después de iniciarla. CÓMO: Pedí una versión nueva al tocar Leer mientras grabo.";
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    const start = await screen.findByRole("button", { name: "Leer mientras grabo" });
+    const path = `GET /api/preproduction/scripts/${OPEN_ID}`;
+    let refreshing = false;
+    let release!: () => void;
+    const waiting = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    routes[path] = async () => {
+      refreshing = true;
+      await waiting;
+      return { status: 200, body: SCRIPT };
+    };
+    try {
+      document.dispatchEvent(new Event("visibilitychange"));
+      await waitFor(() => expect(refreshing, `${issue}`).toBe(true));
+      routes[path] = { status: 200, body: { ...SCRIPT, estado: "en revisión", editado: 101 } };
+      fireEvent.click(start);
+      await screen.findByRole("button", { name: "Listo para grabar" });
+    } finally {
+      release();
+    }
+    expect(screen.queryByRole("dialog", { name: "Leer mientras grabo" }), `${issue}`).toBeNull();
+  });
+
+  it("no empieza a leer sin comprobar la versión del guion y deja reintentar", async () => {
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    const start = await screen.findByRole("button", { name: "Leer mientras grabo" });
+    const path = `GET /api/preproduction/scripts/${OPEN_ID}`;
+    routes[path] = { status: 503, body: { error: "Sin conexión" } };
+    fireEvent.click(start);
+    await screen.findByText(/No se pudo verificar el guion/);
+    expect(
+      screen.queryByRole("dialog", { name: "Leer mientras grabo" }),
+      "ERROR: La lectura usó un guion desactualizado. POR QUÉ: No se pudo leer el estado. CÓMO: Mantené el editor hasta que se recupere la conexión.",
+    ).toBeNull();
+    routes[path] = { status: 200, body: SCRIPT };
+    fireEvent.click(start);
+    await screen.findByRole("dialog", { name: "Leer mientras grabo" });
+  });
+
+  it("permite leer con desplazamiento automático sin micrófono y ajustar el ritmo", async () => {
+    const issue =
+      "ERROR: El teleprónter no muestra el guion completo. POR QUÉ: En el celular se necesita leer sin micrófono ni teclado. CÓMO: Abrí el texto automático desde el lector y verificá sus controles.";
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    fireEvent.click(await screen.findByRole("button", { name: "Leer mientras grabo" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Desplazamiento automático" }));
+    const reader = within(await screen.findByRole("dialog", { name: "Leer mientras grabo" }));
+    expect(reader.getByText("Nadie te cuenta este truco."), `${issue}`).toBeTruthy();
+    expect(reader.getByText("Primera línea del guion."), `${issue}`).toBeTruthy();
+    expect(reader.getByText("¿Y vos cuánto tardás?"), `${issue}`).toBeTruthy();
+    fireEvent.click(reader.getByRole("button", { name: "Más rápido" }));
+    expect(await screen.findByText("Más rápido"), `${issue}`).toBeTruthy();
+    fireEvent.click(reader.getByRole("button", { name: "Listo" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Leer mientras grabo" }), `${issue}`).toBeNull());
   });
 
   it("reads the script while recording: the steps, each sentence, and the end", async () => {

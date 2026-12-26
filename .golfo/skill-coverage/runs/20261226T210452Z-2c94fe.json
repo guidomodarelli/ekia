@@ -1,0 +1,117 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/unified-responsive",
+    "commit": "2fc621269f4294d5fbfc1ca07f06df4c549dbefa",
+    "fingerprint": "sha256:bd2b6b64dfa5031f866b85d760ea416f1dcbdfff457e51e76d319ed85236bc2b",
+    "uncommittedFiles": [
+      "reloop/web/src/app/components/faro-dock.tsx",
+      "reloop/web/src/attentive-dock/install.ts",
+      "reloop/web/src/attentive-dock/styles.ts"
+    ],
+    "fileCount": 8,
+    "inputCount": 10
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/layout/assistant-dock.test.ts tests/attentive-dock.test.ts --maxWorkers=3",
+      "durationMs": 12898,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "15cba190363cb8002fc1b4dcf2ec366590929a8b891ed113f78a0c13c20d33df",
+      "recordedAt": "2026-12-26T21:05:05.403Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T21:05:05.479Z",
+      "source": "attested",
+      "summary": "Faro mantiene la selección y el foco al elegir asistente. El cambio de ruta reposiciona el control sin esperar a la consulta periódica y libera al desmontar los listeners de la vista."
+    },
+    {
+      "kind": "measurement",
+      "outcome": "measured",
+      "recordedAt": "2026-12-26T21:05:05.552Z",
+      "source": "attested",
+      "summary": "El botón ya no ocupa el renglón de una frase del guion, vuelve a su posición en el borde inferior.",
+      "tool": "Playwright",
+      "metric": "Posición vertical del borde superior de Faro en píxeles",
+      "before": "472",
+      "after": "702",
+      "conditions": "Chromium a 320 por 750 px con movimiento reducido al pasar de la lista al guion. Se midió antes de la siguiente actualización periódica."
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T21:05:05.921Z",
+  "result": "verified",
+  "runId": "20261226T210452Z-2c94fe",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "5 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "added",
+        "key": "pkg:@tanstack/react-router",
+        "reason": "new package in the flow (bundle or server cost)"
+      },
+      {
+        "change": "added",
+        "key": "pkg:react",
+        "reason": "new package in the flow (bundle or server cost)"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/components/faro-dock.tsx#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/attentive-dock/install.ts#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/attentive-dock/styles.ts#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      }
+    ],
+    "suggestedScope": [
+      "measure the complete flow claude-attentive.dock: before = the first revision that contains the last measured code (it was recorded over uncommitted changes on top of eb94b994dc34, which does not include them), or the revision without the new load, after = working tree",
+      "package @tanstack/react-router — new package in the flow (bundle or server cost)",
+      "package react — new package in the flow (bundle or server cost)",
+      "reloop/web/src/app/components/faro-dock.tsx (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/attentive-dock/install.ts (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/attentive-dock/styles.ts (whole file) — file tracked as a whole: load cannot be classified"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "8009d7570e41afa2",
+      "references/bundle-lazy-loading.md": "687fd1107d865e9c",
+      "references/database-queries-n-plus-one.md": "ec9d1142b952aad1",
+      "references/images-fonts-scripts.md": "693a7bf147c99358",
+      "references/incremental-sweep-jobs.md": "c5c8e71bdba2e4a9",
+      "references/large-lists-dom.md": "8c39b8868ea4dc47",
+      "references/main-thread-long-tasks.md": "1b4d1e196e177f07",
+      "references/measurement-tools.md": "09a90a3ad362375e",
+      "references/memory-leaks.md": "c4b83fb18b23d59b",
+      "references/react-doctor-react-scan.md": "eac78118d89eb6b3",
+      "references/requests-caching.md": "e633dece788fb495",
+      "references/ssr-ttfb-streaming.md": "4af4c2c9b2ea71ef",
+      "references/unnecessary-renders.md": "286241722e646774"
+    },
+    "definitionHash": "sha256:5b37c6755ff2c070dfbea07faa90510925b8fd17a47da267f3961777c585ca28",
+    "name": "measured-performance-optimization",
+    "version": "1.8.0"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T21:04:52.420Z",
+  "unitId": "claude-attentive.dock"
+}

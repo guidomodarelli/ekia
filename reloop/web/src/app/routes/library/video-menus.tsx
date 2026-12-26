@@ -4,7 +4,10 @@
  * Escape work, and «Mover a una carpeta…» opens as a submenu.
  */
 import type { ReactNode } from "react";
-import { ChartNoAxesCombined, Check } from "lucide-react";
+import { ChartNoAxesCombined, Check, Download, ImageDown, Pencil, Share } from "lucide-react";
+import { videoLink } from "../../lib/share.ts";
+import { notify } from "../../../ui/toaster.tsx";
+import { videoDownloadUrl } from "../../lib/video-download.ts";
 import {
   Menu,
   MenuContent,
@@ -112,6 +115,39 @@ export function VideoMenu({
           <LinkIcon className="size-4" />
           Copiar link
         </MenuItem>
+        {typeof navigator.share === "function" ? (
+          <MenuItem
+            onSelect={async () => {
+              try {
+                await navigator.share({ url: videoLink(video.vid), title: video.title || "Video" });
+              } catch (error) {
+                if (error instanceof Error && error.name === "AbortError") return;
+                console.error("VideoMenu:share no se pudo compartir el enlace", { vid: video.vid }, error);
+                notify.error("No se pudo compartir. Probá con «Copiar link».");
+              }
+            }}
+          >
+            <Share aria-hidden />
+            Compartir link
+          </MenuItem>
+        ) : null}
+        <MenuItem onSelect={() => void library.actions.renameVideo(video)}>
+          <Pencil aria-hidden />
+          Cambiar el nombre
+        </MenuItem>
+        {library.canShareVideos ? (
+          <MenuItem onSelect={() => library.openDownloads([video])}>
+            <ImageDown aria-hidden className="size-4" />
+            Guardar en Fotos
+          </MenuItem>
+        ) : (
+          <MenuItem asChild>
+            <a href={videoDownloadUrl(video.vid)} target="_blank" rel="noopener noreferrer">
+              <Download aria-hidden className="size-4" />
+              Descargar video
+            </a>
+          </MenuItem>
+        )}
         <MenuItem onSelect={() => library.openResults(video.vid)}>
           <ChartNoAxesCombined aria-hidden="true" className="size-4" />
           Resultados

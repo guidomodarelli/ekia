@@ -237,7 +237,7 @@ class AttentiveVideoStateTests(unittest.TestCase):
         vid = self.new_video("Reel para el flotante")
         # every page is the React app, also the one for an address that does not exist (404.html mounts the same app):
         # its shared layout mounts the button, and no page loads a second one of its own
-        for route in ("/", "/preproduction", "/studio", "/scale", f"/v/{vid}", "/lite", "/esta-pagina-no-existe"):
+        for route in ("/", "/preproduction", "/studio", "/scale", f"/v/{vid}", "/biblioteca", "/esta-pagina-no-existe"):
             with self.subTest(route=route):
                 _, _, page = self.server.fetch_text(route)
                 self.assertIn('src="/reloop-app/reloop-app.js"', page, f"ERROR: {route} no carga la app. POR QUÉ: el "

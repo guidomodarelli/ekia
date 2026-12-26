@@ -11,7 +11,7 @@ import { plainTextOf } from "../preproduction/script-text.ts";
 import { recordingHref } from "./recording-links.ts";
 
 /** Load the queue only when the person reaches it. Each destination restores its own progress. */
-export function RecordingQueue({ id, lite }: { id: string; lite: boolean }) {
+export function RecordingQueue({ id }: { id: string }) {
   const scripts = useQuery(scriptListQuery(useApi()));
   const navigate = useNavigate();
   if (scripts.isPending) return <p role="status">Buscando guiones pendientes…</p>;
@@ -33,7 +33,7 @@ export function RecordingQueue({ id, lite }: { id: string; lite: boolean }) {
             size="lg"
             variant={index === 0 ? "default" : "ghost"}
             className="h-auto w-full justify-start py-3 text-left whitespace-normal [overflow-wrap:anywhere]"
-            onClick={() => void navigate({ href: recordingHref(script.id, lite), replace: true })}
+            onClick={() => void navigate({ href: recordingHref(script.id), replace: true })}
           >
             <ArrowRight aria-hidden="true" />
             Seguir con {plainTextOf(script.titulo) || "Guion sin título"}

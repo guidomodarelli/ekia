@@ -1,6 +1,6 @@
 # De una idea a una pieza en Reloop
 
-En la compu, abrí Reloop y entrá a **Hoy**. En el celu, abrí **Hoy** desde el menú de Lite. Usá la misma biblioteca local en ambos dispositivos. Si entrás por un enlace compartido, solo vas a ver el contenido al que tenés acceso.
+Entrá a **Hoy** desde la computadora o el celular. En pantallas angostas, el botón de arriba a la izquierda abre el menú. Usá la misma biblioteca local en ambos dispositivos. Si entrás por un enlace compartido, solo vas a ver el contenido al que tenés acceso.
 
 ## Encontrá el siguiente paso
 
@@ -15,7 +15,7 @@ En la compu, abrí Reloop y entrá a **Hoy**. En el celu, abrí **Hoy** desde el
 | Qué recordás | Lo que Claude aplica en todos los pedidos |
 
 Desde **Biblioteca → Tus piezas** buscá un proyecto y retomá sus pedidos. Al pie del menú siempre ves cuánto espacio ocupa tu biblioteca.
-En Lite, los accesos principales son **Revisar**, **Guiones** y, si hay espacio de trabajo local, **Crear**.
+En el celular también tenés **Crear**, **Ideas**, **Guiones** y **Biblioteca** en el menú del espacio local.
 
 - **Guiones → Series** permite contar una historia en varios Reels. Cada episodio puede tener su propio guion.
 - **Crear variantes** permite combinar aperturas, cuerpos y cierres de una grabación. Está disponible al trabajar con el material de una carpeta o un guion. La comparación de resultados se hace después de publicar.
@@ -33,7 +33,7 @@ No hace falta que cuentes para quién es ni qué querés lograr: Claude lo deduc
 
 ## Encontrá lo que va junto
 
-En un video o un guion abrí **Lo relacionado** (en el menú ⋯ de la compu, o en la misma pantalla en el celu). Ahí están el guion, las tomas, las otras versiones y las historias de esa pieza. Con **Pedir algo con esto** Claude ya sabe de qué hablás.
+Si un video o un guion tiene material vinculado, abrí **Lo relacionado** en el menú ⋯. Ahí están el guion, las tomas, las otras versiones y las historias de esa pieza. Con **Pedir algo con esto** Claude ya sabe de qué hablás.
 
 ## Seguí el pedido
 

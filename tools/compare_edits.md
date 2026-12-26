@@ -1,6 +1,6 @@
 # Comparar ediciones en Reloop
 
-Abrí una edición de la Biblioteca y elegí **Comparar**. En Lite, tocá el ícono de las dos columnas. La edición abierta es **A** y la que elijas en la lista es **B**. Primero aparecen las de la misma carpeta.
+Abrí una edición de la Biblioteca y elegí **Comparar**. La edición abierta es **A** y la que elijas en la lista es **B**. Primero aparecen las de la misma carpeta.
 
 1. Alterná entre A y B. Se conservan el segundo, el volumen, el silencio y la velocidad. Al salir podés retomar la revisión original donde la dejaste.
 2. Marcá inicio y fin en el reproductor o escribí los segundos. **Tramos comentados** ubica las marcas de cualquiera de las dos ediciones. Un comentario puntual toma hasta un segundo y medio a cada lado. **Repetir tramo** reproduce solo ese intervalo.
@@ -14,7 +14,7 @@ El borrador se mantiene al cerrar el comparador y volver a abrirlo en el mismo v
 
 ## Integración con el kit
 
-Para abrir la selección usá `/v/<A>?compare=choose`. Para volver al par exacto usá `/v/<A>?compare=<B>`. En Lite anteponé `/lite`. Invertir A y B cambia cuál es la base y abre otro historial.
+Para abrir la selección usá `/v/<A>?compare=choose`. Para volver al par exacto usá `/v/<A>?compare=<B>`. Invertir A y B cambia cuál es la base y abre otro historial.
 
 | Operación del dueño | Resultado |
 | --- | --- |
@@ -25,7 +25,7 @@ Para abrir la selección usá `/v/<A>?compare=choose`. Para volver al par exacto
 
 El historial vive en `comparisons/<A>/<B>.json`. El autor local es el nombre configurado en Reloop o «Vos». La revisión comienza en 1 al guardar la primera decisión. Un 409 indica un conflicto de revisión o un archivo reemplazado. Si cambió el archivo, usá las ediciones originales o iniciá una comparación con el nuevo video.
 
-Crear recibe `/crear?comparison=<A>&revision=<n>&alternative=<B>` o su equivalente en Lite. Los títulos y motivos escritos por personas quedan fuera de las instrucciones para el agente.
+Crear recibe `/crear?comparison=<A>&revision=<n>&alternative=<B>`. Los títulos y motivos escritos por personas quedan fuera de las instrucciones para el agente.
 
 ## Generar y revisar el MP4
 

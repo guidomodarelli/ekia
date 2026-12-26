@@ -24,7 +24,6 @@ interface CompareProps extends DraftStorage {
   select: (alternative: string) => void;
   choose: () => void;
   initial: PlaybackStart | null;
-  lite: boolean;
 }
 
 const normalize = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
@@ -123,7 +122,7 @@ function LibraryPicker({ baseId, select }: Pick<CompareProps, "baseId" | "select
   );
 }
 
-function Workspace({ pair, initial, choose, lite, drafts, setDrafts }: CompareProps & { pair: Comparison }) {
+function Workspace({ pair, initial, choose, drafts, setDrafts }: CompareProps & { pair: Comparison }) {
   const [measured, setMeasured] = useState<Partial<Record<EditSource, number>>>({});
   const [missing, setMissing] = useState<Partial<Record<EditSource, boolean>>>({});
   const failed = EDITS.find((source) => missing[source]);
@@ -156,7 +155,7 @@ function Workspace({ pair, initial, choose, lite, drafts, setDrafts }: ComparePr
           setMeasured((previous) => (previous[source] === seconds ? previous : { ...previous, [source]: seconds }))
         }
       />
-      <DecisionEditor pair={pair} range={displayed} valid={valid && !failed} lite={lite} decision={decision} />
+      <DecisionEditor pair={pair} range={displayed} valid={valid && !failed} decision={decision} />
     </div>
   );
 }

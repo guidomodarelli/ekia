@@ -43,11 +43,13 @@ import { useAttentiveResponse } from "../../components/claude-attentive-dock.tsx
 import { GridIcon, ListIcon, TrashIcon } from "../../components/icons.tsx";
 import { useProjectDialogs } from "../../components/project-dialogs.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
+import { PullToRefresh } from "../../components/pull-to-refresh.tsx";
 import { OutcomeDialog } from "../../components/outcomes/outcome-dialog.tsx";
 import { hasLocalWorkspace } from "../../lib/device.ts";
 import { address as productionAddress, LocalLink } from "../production/links.tsx";
 import { videoLink } from "../../lib/share.ts";
 import { BulkBar } from "./bulk-bar.tsx";
+import { useSaveVideos } from "../../components/save-videos.tsx";
 import { FolderRows } from "./folder-rows.tsx";
 import { LibraryProvider, type LibraryContextValue } from "./library-context.tsx";
 import { LibraryHeader } from "./library-header.tsx";
@@ -152,6 +154,7 @@ export function LibraryPage() {
   const [previewVid, setPreviewVid] = useState<string | null>(null);
   const [shownFolderId, setShownFolderId] = useState(folderId);
   const selection = useSelection();
+  const downloads = useSaveVideos(selection.clear);
   const { askName, nameDialog } = useNamePrompt();
   const dragging = useRef<string[] | null>(null);
   const previousAttentiveStates = useRef<Record<string, string> | null>(null);
@@ -219,6 +222,8 @@ export function LibraryPage() {
     rememberOrder: saveBrowseOrder,
     openAddress,
     openResults: setResultsVid,
+    openDownloads: downloads.open,
+    canShareVideos: downloads.canShare,
     startDrag: (video: LibraryVideo, event: ReactDragEvent) => {
       const vids = selection.has(video.vid) ? selection.ids : [video.vid];
       dragging.current = vids;
@@ -432,6 +437,9 @@ export function LibraryPage() {
         }
       >
         <main className="px-4 pt-6 pb-32 md:px-10 md:pt-8">
+          {!selection.ids.length && (
+            <PullToRefresh onRefresh={() => Promise.all([videos.refetch(), folders.refetch()])} />
+          )}
           {view.breadcrumbs.length && !searching ? (
             <Breadcrumb className="mb-3" aria-label="Ruta de la carpeta">
               <BreadcrumbList>
@@ -505,7 +513,7 @@ export function LibraryPage() {
               ) : null}
               {!shownFolder && hasLocalWorkspace() ? (
                 <Button variant="outline" size="sm" asChild>
-                  <LocalLink href={productionAddress("projects", false)}>
+                  <LocalLink href={productionAddress("projects")}>
                     <Layers3 aria-hidden="true" />
                     Tus piezas
                   </LocalLink>
@@ -591,6 +599,7 @@ export function LibraryPage() {
         </main>
       </SidebarLayout>
       {selection.size ? <BulkBar attentive={attentiveResponse} /> : null}
+      {downloads.sheet}
       {resultsVid ? <OutcomeDialog vid={resultsVid} close={() => setResultsVid(null)} /> : null}
       <TrashDialog open={trashOpen} onClose={() => setTrashOpen(false)} />
       {previewVideo ? <VideoPreview video={previewVideo} onClose={() => setPreviewVid(null)} /> : null}

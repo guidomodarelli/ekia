@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { ArrowRight, Check, Images, ListOrdered, NotepadText, RotateCcw, ScanText, Video } from "lucide-react";
 import { Button } from "../../../ui/button.tsx";
-import { Sheet } from "../../../ui/dialog.tsx";
+import { ResponsivePanel } from "../../../ui/dialog.tsx";
 import { plainTextOf } from "../preproduction/script-text.ts";
 import { RecordingQueue } from "./recording-queue.tsx";
 import { RecordingTakes } from "./recording-takes.tsx";
@@ -20,7 +20,7 @@ const panels = {
 type Panel = keyof typeof panels;
 type PanelProps = RecordingControls & {
   session: RecordingSession;
-  lite: boolean;
+
   back: () => void;
   failure: React.ReactNode;
 };
@@ -74,7 +74,7 @@ function BlockList({
 }
 
 /** The same actions open in a side panel on the computer and in a bottom sheet on the phone. */
-export function RecordingPanels({ session, lite, back, failure, ...controls }: PanelProps) {
+export function RecordingPanels({ session, back, failure, ...controls }: PanelProps) {
   const [panel, setPanel] = useState<Panel | null>(null);
   const pending = session.supports.length - session.readySupports.length;
   const counts: Partial<Record<Panel, number>> = { supports: pending, review: reviewCount(session) };
@@ -94,8 +94,8 @@ export function RecordingPanels({ session, lite, back, failure, ...controls }: P
           );
         })}
       </div>
-      <Sheet
-        side={lite ? "bottom" : "right"}
+      <ResponsivePanel
+        desktop="right"
         open={Boolean(panel)}
         onOpenChange={(open) => {
           if (!open) close();
@@ -112,10 +112,10 @@ export function RecordingPanels({ session, lite, back, failure, ...controls }: P
           {panel === "blocks" ? <BlockList session={session} onSelect={close} {...controls} /> : null}
           {panel === "review" ? <ViewerReview session={session} back={back} /> : null}
           {panel === "supports" ? <RecordingSupports session={session} {...controls} /> : null}
-          {panel === "takes" ? <RecordingTakes session={session} lite={lite} {...controls} /> : null}
-          {panel === "queue" ? <RecordingQueue id={session.id} lite={lite} /> : null}
+          {panel === "takes" ? <RecordingTakes session={session} {...controls} /> : null}
+          {panel === "queue" ? <RecordingQueue id={session.id} /> : null}
         </div>
-      </Sheet>
+      </ResponsivePanel>
     </>
   );
 }

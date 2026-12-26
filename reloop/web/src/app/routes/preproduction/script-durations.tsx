@@ -1,5 +1,5 @@
 /**
- * Compares complete videos at the current speaking pace in Guiones and Lite.
+ * Compares complete videos at the current speaking pace in Guiones.
  *
  * @module script-durations
  */

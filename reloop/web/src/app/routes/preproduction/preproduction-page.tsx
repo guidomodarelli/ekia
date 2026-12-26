@@ -49,9 +49,10 @@ import { ideaKeys, ideaListQuery, type Idea } from "../../api/queries/ideas.ts";
 import { seriesKeys, seriesListQuery, type Series } from "../../api/queries/series.ts";
 import { ApiErrorNotice, messageForPerson } from "../../components/api-error-notice.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
+import { PullToRefresh } from "../../components/pull-to-refresh.tsx";
 import type { Job } from "../../../comun/production/jobs.ts";
 import { useClaudeRequest } from "../production/use-claude-request.tsx";
-import { readPreference, savePreference } from "../lite/lite-storage.ts";
+import { readPreference, savePreference } from "../../lib/preferences.ts";
 import { ideaAsScriptIdea, ideaName } from "../ideas/ideas-model.ts";
 import { useFreshListRead } from "./use-fresh-list-read.ts";
 import { episodeAsScriptIdea } from "../series/series-model.ts";
@@ -69,7 +70,7 @@ import {
 import { MicrophoneIcon } from "./preproduction-icons.tsx";
 import { isIntent, isShape, type ScriptIntent, type ScriptShape } from "./script-intent-model.ts";
 import { SCRIPT_SECTION_ID, ScriptEditor } from "./script-editor.tsx";
-import { SCRIPT_STATE } from "../../../comun/script-review.ts";
+import { filterScripts, rememberScript, savedFilter, type ScriptFilter } from "./script-filters.ts";
 import { ScriptBulkBar, ScriptList, useScriptSelection } from "./script-list.tsx";
 import { DEFAULT_SPEECH_RATE, countWords, plainTextOf, scriptRequest, type ScriptOrigin } from "./script-text.ts";
 import {
@@ -150,7 +151,7 @@ export function PreproductionPage() {
   const recordingId = useLocation({
     select: ({ search, hash }) => (isRecordingSearch(search) ? scriptIdOf(hash) : null),
   });
-  return recordingId ? <RecordingPage key={recordingId} id={recordingId} lite={false} /> : <ScriptWorkspace />;
+  return recordingId ? <RecordingPage key={recordingId} id={recordingId} /> : <ScriptWorkspace />;
 }
 
 function ScriptWorkspace() {
@@ -213,10 +214,13 @@ function ScriptWorkspace() {
   /** The last list Reloop sent: with Reloop off it stays on screen, as it did on the old page. */
   const lastList: ScriptsAnswer | undefined = list.isSuccess || list.isRefetchError ? list.data : undefined;
   const scripts = lastList?.guiones ?? [];
-  const [filterReview, setFilterReview] = useState(false);
-  const underReview = scripts.filter((summary) => summary.estado === SCRIPT_STATE.review);
-  const reviewingOnly = filterReview && underReview.length > 0;
-  const listed = reviewingOnly ? underReview : scripts;
+  const [preferredFilter, setPreferredFilter] = useState(savedFilter);
+  const { activeFilter, counts, listed } = filterScripts(scripts, preferredFilter);
+
+  function setFilter(filter: ScriptFilter | null) {
+    setPreferredFilter(filter);
+    savePreference(PREPRODUCTION_STORAGE_KEYS.filter, filter);
+  }
   const wordsPerSecond = lastList?.ritmo?.valor || lastList?.ritmoPorDefecto || DEFAULT_SPEECH_RATE;
   const projectIdOf = (scriptId: string): string | null =>
     projects.isSuccess ? (projects.data.find((project) => project.guion === scriptId)?.id ?? null) : null;
@@ -250,6 +254,7 @@ function ScriptWorkspace() {
     if (!isNewScript) return;
     setUnfolded(ONLY_THE_SCRIPT);
     savePreference(PREPRODUCTION_STORAGE_KEYS.lastScript, data.id);
+    rememberScript(data.id);
     if (data.segundos !== undefined && readPreference(PREPRODUCTION_STORAGE_KEYS.seconds) === null)
       setSeconds(data.segundos);
   }
@@ -361,13 +366,13 @@ function ScriptWorkspace() {
   useEffect(() => onScriptError(openId, script.error), [openId, script.error]);
 
   // The selection only keeps scripts that are still there.
-  const onListData = useEffectEvent((guiones: NonNullable<ScriptsAnswer["guiones"]>) => {
-    selection.keepOnly((reviewingOnly ? underReview : guiones).map((one) => one.id));
-    if (!underReview.length) setFilterReview(false);
+  const onListData = useEffectEvent(() => {
+    selection.keepOnly(listed.map((summary) => summary.id));
+    if (preferredFilter && !activeFilter) setFilter(null);
   });
   const listGuiones = list.isSuccess ? list.data.guiones : undefined;
   useEffect(() => {
-    if (listGuiones) onListData(listGuiones);
+    if (listGuiones) onListData();
   }, [listGuiones]);
 
   function refresh(): void {
@@ -596,6 +601,7 @@ function ScriptWorkspace() {
           className="group/page mx-auto flex min-h-[calc(100svh-61px)] max-w-[760px] flex-col px-4 pt-[30px] sm:px-6 sm:pt-11"
           data-selecting={selecting ? "" : undefined}
         >
+          {!selecting && <PullToRefresh onRefresh={() => list.refetch()} />}
           {offNotice}
           <h1 className="mt-1 display-title text-[40px] leading-none sm:text-5xl">Tu próximo guion</h1>
           {list.isSuccess && !scripts.length ? (
@@ -610,12 +616,11 @@ function ScriptWorkspace() {
           {newScript.status}
           <ScriptList
             scripts={listed}
-            readyCount={scripts.filter((summary) => summary.estado === SCRIPT_STATE.ready).length}
-            reviewCount={underReview.length}
-            reviewingOnly={reviewingOnly}
-            toggleReviewFilter={() => {
+            counts={counts}
+            activeFilter={activeFilter}
+            toggleFilter={(filter) => {
               selection.clear();
-              setFilterReview(!reviewingOnly);
+              setFilter(filter === activeFilter ? null : filter);
             }}
             selection={selection}
             onOpen={openScript}
@@ -679,6 +684,12 @@ function ScriptWorkspace() {
                 } catch (fetchError) {
                   notify.error(`No se pudo traer la versión de ahora: ${messageForPerson(fetchError)}`);
                 }
+              }}
+              verifyForReading={async () => {
+                // staleTime alone would reuse a refresh started before the request to read.
+                const query = scriptQuery(api, opened.id);
+                await queryClient.cancelQueries({ queryKey: query.queryKey, exact: true });
+                return queryClient.fetchQuery({ ...query, staleTime: 0 });
               }}
               askClaude={(request) => void aboutScript.send(request)}
               askingClaude={aboutScript.sending}

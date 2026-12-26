@@ -17,7 +17,7 @@ export function comparisonQuery(api: ApiClient, baseId: string, alternativeId: s
 }
 
 /**
- * Fetches the pinned edit request used by Crear on desktop and Lite.
+ * Fetches the pinned edit request used by Crear on all screen sizes.
  * @param api - The signed-in API client.
  * @param baseId - Video retained outside the chosen intervals.
  * @param alternativeId - Second edit of the same material.

@@ -14,6 +14,7 @@ export type VideoStatus = "review" | "redo" | "rejected" | "approved";
 /** One row of `GET /api/videos` (only the fields the pages read). Instants are UTC ISO strings. */
 export interface LibraryVideo {
   vid: string;
+  size?: number;
   title?: string | null;
   created: string;
   status?: VideoStatus | null;

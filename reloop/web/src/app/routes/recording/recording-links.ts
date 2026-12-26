@@ -17,11 +17,10 @@ declare module "@tanstack/react-router" {
 /**
  * Links directly to the last confirmed block of a script.
  * @param id - A saved script ID.
- * @param lite - Keep the phone within Lite.
- * @returns The desktop or Lite address, with the query before any hash.
+ * @returns The address on all devices, with the query before any hash.
  */
-export function recordingHref(id: string, lite = false): string {
-  return lite ? `/lite/g/${encodeURIComponent(id)}?record=1` : `/preproduction?record=1#${scriptHash(id)}`;
+export function recordingHref(id: string): string {
+  return `/preproduction?record=1#${scriptHash(id)}`;
 }
 
 /** TanStack parses numeric search fields, while a raw URL provides strings. */

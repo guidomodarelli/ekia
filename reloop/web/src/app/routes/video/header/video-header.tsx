@@ -22,6 +22,8 @@ import { OutcomeDialog } from "../../../components/outcomes/outcome-dialog.tsx";
 import { hasLocalWorkspace } from "../../../lib/device.ts";
 import { RelatedPieces } from "../../production/related-pieces.tsx";
 import { useReview, useVideoMeta } from "../state/review-context.tsx";
+import { useSaveVideos } from "../../../components/save-videos.tsx";
+import { videoDownloadUrl } from "../../../lib/video-download.ts";
 
 /** How long «Mostrar en Finder» waits for Claude atento to open the folder, asking once a second. */
 const REVEAL_POLL_SECONDS = 25;
@@ -43,7 +45,8 @@ export function VideoHeader() {
   const review = useReview();
   const [resultsOpen, setResultsOpen] = useState(false);
   const [relatedOpen, setRelatedOpen] = useState(false);
-  const { settings } = useVideoMeta();
+  const { settings, meta } = useVideoMeta();
+  const downloads = useSaveVideos();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const confirm = useConfirm();
@@ -136,7 +139,7 @@ export function VideoHeader() {
   const downloadHidden = !review.isOwner && !settings.dl;
 
   return (
-    <header className="sticky top-0 z-(--layer-bar) border-b bg-background/90 backdrop-blur-sm">
+    <header className="sticky top-0 z-(--layer-bar) border-b bg-background/90 pt-[env(safe-area-inset-top,0px)] backdrop-blur-sm">
       <div className="flex items-center gap-1 py-3 pr-2 pl-3 min-[381px]:gap-2 min-[381px]:px-4 sm:px-8">
         {review.isOwner ? <SidebarToggle /> : null}
         <Tooltip label="Biblioteca">
@@ -147,7 +150,7 @@ export function VideoHeader() {
         {downloadHidden ? null : (
           <Tooltip label={review.isOwner && !settings.dl ? "Descargar (oculto para los demás)" : "Descargar el video"}>
             <Button variant="outline" asChild>
-              <a href={`/raw/${review.vid}?download=1`} className="no-underline">
+              <a href={videoDownloadUrl(review.vid)} className="no-underline">
                 <Download aria-hidden="true" />
                 <span className="hidden sm:inline">Descargar</span>
                 <span className="sr-only sm:hidden">Descargar el video</span>
@@ -181,6 +184,17 @@ export function VideoHeader() {
               <IconButton variant="outline" label="Más opciones" icon={<Ellipsis />} />
             </MenuTrigger>
             <MenuContent align="end" className="min-w-60">
+              {downloads.canShare ? (
+                <MenuItem
+                  onSelect={() => {
+                    review.playback.pause();
+                    downloads.open([{ vid: review.vid, title: meta.title }]);
+                  }}
+                >
+                  <Download aria-hidden />
+                  Guardar en Fotos
+                </MenuItem>
+              ) : null}
               {hasLocalWorkspace() ? (
                 <MenuItem
                   onSelect={() => {
@@ -215,8 +229,9 @@ export function VideoHeader() {
           {revealNotice}
         </div>
       ) : null}
+      {downloads.sheet}
       {relatedOpen && review.isOwner ? (
-        <RelatedPieces resource={"video:" + review.vid} lite={false} close={() => setRelatedOpen(false)} />
+        <RelatedPieces resource={"video:" + review.vid} close={() => setRelatedOpen(false)} />
       ) : null}
       {resultsOpen && review.isOwner ? (
         <OutcomeDialog key={review.vid} vid={review.vid} close={() => setResultsOpen(false)} />

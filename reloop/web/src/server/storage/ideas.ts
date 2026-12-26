@@ -7,7 +7,7 @@
  * wrote or dictated on the page, in `raw`, with no title yet and `organizedAt` null). Claude atento organizes the raw
  * ones (`ideas.py organize`: title, detail and tags); `raw` stays as the person said it.
  */
-import { isIdeaId, newIdeaId } from "../../comun/idea-id.ts";
+import { isContentId as isIdeaId, newContentId as newIdeaId } from "../../comun/content-id.ts";
 import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
 import {

@@ -255,7 +255,7 @@ const videoMeta = (comments: unknown[] = []) => ({
 
 /** The names of the fixtures each main screen uses (`main-screens.ts`). */
 export type ScreenFixture =
-  "production" | "library" | "scripts" | "ideas" | "series" | "stories" | "studio" | "scale" | "video" | "lite";
+  "production" | "library" | "scripts" | "ideas" | "series" | "stories" | "studio" | "scale" | "video";
 
 const MEMORY_ID = "45ab7890ab123456";
 
@@ -391,17 +391,7 @@ export function screenRoutes(fixture: ScreenFixture): FakeRoutes {
     },
     video: {
       ...shared,
-      [`GET /api/meta/${VIDEO_ID}`]: () => json(videoMeta(comments)),
-      [`POST /api/comment/${VIDEO_ID}`]: (request) => {
-        comments.push({ id: "c1", name: "Guido", t: 0, ...(request.json as object) });
-        return json(videoMeta(comments));
-      },
-    },
-    lite: {
-      ...shared,
-      "GET /api/stories": json({ stories: [story] }),
-      [`GET /api/stories/${STORY_ID}`]: json(story),
-      [`GET /api/preproduction/scripts/${SCRIPT_ID}`]: json(script),
+      [`GET /api/outcomes/${VIDEO_ID}`]: json({ history: [], comparable: [] }),
       [`GET /api/meta/${VIDEO_ID}`]: () => json(videoMeta(comments)),
       [`POST /api/comment/${VIDEO_ID}`]: (request) => {
         comments.push({ id: "c1", name: "Guido", t: 0, ...(request.json as object) });

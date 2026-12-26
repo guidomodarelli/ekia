@@ -15,8 +15,11 @@ export const PREPRODUCTION_STORAGE_KEYS = {
   shape: "preproduction_shape",
   /** The last script the person had open: entering Guiones opens it. */
   lastScript: "preproduction_last_script",
+  filter: "script_filter",
+  seen: "seen_scripts",
   /** «Leer mientras grabo»: the voice on («no» when off), the sounds, the chosen voice and the steps already seen. */
   readingVoice: "reading_voice",
+  readerSpeed: "reading_speed",
   readingSounds: "reading_sounds",
   readingVoiceName: "reading_voice_name",
   readingTutorial: "reading_tutorial_seen",

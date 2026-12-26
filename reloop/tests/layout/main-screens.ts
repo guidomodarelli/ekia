@@ -13,7 +13,7 @@
 import type { Locator, Page } from "playwright-core";
 import { FIXTURE_IDS, type ScreenFixture } from "./screen-fixtures.ts";
 
-const { SCRIPT_ID, VIDEO_ID, STORY_ID } = FIXTURE_IDS;
+const { VIDEO_ID } = FIXTURE_IDS;
 
 /** What a screen is for and the data to show it with. */
 export interface MainScreen {
@@ -80,13 +80,12 @@ const waitForRequest = async (asked: readonly string[], request: string) => {
 
 const scriptLink = (page: Page) => page.getByRole("link", { name: /Cómo edito un reel en 10 minutos/ });
 
-/** Production shares the same tasks on both devices; navigation remains inside Lite on the phone. */
-function productionScreens(lite: boolean): MainScreen[] {
-  const prefix = lite ? "/lite" : "";
-  const today = lite ? "/lite/hoy" : "/";
-  const listing = prefix + "/proyectos";
-  const create = prefix + "/crear";
-  const memory = prefix + "/memoria";
+/** Production shares the same tasks on both devices; both use the same addresses. */
+function productionScreens(): MainScreen[] {
+  const today = "/";
+  const listing = "/proyectos";
+  const create = "/crear";
+  const memory = "/memoria";
   return [
     {
       routePath: today,
@@ -154,8 +153,7 @@ function productionScreens(lite: boolean): MainScreen[] {
 
 /** Every main screen. */
 export const MAIN_SCREENS: readonly MainScreen[] = [
-  ...productionScreens(false),
-  ...productionScreens(true),
+  ...productionScreens(),
   {
     routePath: "/biblioteca",
     url: "/biblioteca",
@@ -193,7 +191,11 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
       run: async (page) => {
         await page.getByRole("button", { name: "Leer mientras grabo" }).click();
         // the reader is a dialog that was not in the page before the click
-        await page.getByRole("dialog", { name: "Leer mientras grabo" }).waitFor({ state: "visible" });
+        const reader = page.getByRole("dialog", { name: "Leer mientras grabo" });
+        await reader.waitFor({ state: "visible" });
+        if ((page.viewportSize()?.width ?? 0) < 768) {
+          await reader.getByRole("button", { name: "Más rápido" }).waitFor({ state: "visible", timeout: 3000 });
+        }
       },
     },
     openedSurfaces: [
@@ -340,102 +342,6 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
         await page.getByRole("textbox", { name: "Comentario" }).fill("Cortá el silencio");
         await page.getByRole("button", { name: /^Comentar en/ }).click();
         await waitForRequest(asked, `POST /api/comment/${VIDEO_ID}`);
-      },
-    },
-  },
-  {
-    routePath: "/lite",
-    url: "/lite",
-    fixture: "lite",
-    protagonistIs: "el primer video por revisar",
-    protagonist: (page) => page.getByRole("button", { name: /Reel del lunes/ }),
-    frequentTask: {
-      description: "abrir un video para revisarlo",
-      maxClicks: 1,
-      run: async (page) => {
-        await page.getByRole("button", { name: /Reel del lunes/ }).click();
-        await waitForUrl(page, `/lite/v/${VIDEO_ID}`);
-        await page.getByRole("heading", { level: 1, name: "Reel del lunes" }).waitFor({ state: "visible" });
-      },
-    },
-  },
-  {
-    routePath: "/lite/guiones",
-    url: "/lite/guiones",
-    fixture: "lite",
-    protagonistIs: "el primer guion por grabar",
-    protagonist: (page) => page.getByRole("button", { name: /Cómo edito un reel/ }),
-    frequentTask: {
-      description: "abrir un guion",
-      maxClicks: 1,
-      run: async (page) => {
-        await page.getByRole("button", { name: /Cómo edito un reel/ }).click();
-        await waitForUrl(page, `/lite/g/${SCRIPT_ID}`);
-        await page.getByRole("heading", { level: 1, name: /Cómo edito un reel/ }).waitFor({ state: "visible" });
-      },
-    },
-  },
-  {
-    routePath: "/lite/historias",
-    url: "/lite/historias",
-    fixture: "lite",
-    protagonistIs: "la primera historia",
-    protagonist: (page) => page.getByRole("link", { name: /Mi día en el taller/ }),
-    frequentTask: {
-      description: "abrir una historia",
-      maxClicks: 1,
-      run: async (page) => {
-        await page.getByRole("link", { name: /Mi día en el taller/ }).click();
-        await waitForUrl(page, `/lite/h/${STORY_ID}`);
-        await page.getByRole("heading", { level: 1, name: "Mi día en el taller" }).waitFor({ state: "visible" });
-      },
-    },
-  },
-  {
-    routePath: "/lite/v/$id",
-    url: `/lite/v/${VIDEO_ID}`,
-    fixture: "lite",
-    protagonistIs: "el video",
-    protagonist: (page) => page.getByRole("button", { name: "Reproducir", exact: true }),
-    frequentTask: {
-      description: "dejar un comentario",
-      maxClicks: 2,
-      run: async (page, asked) => {
-        await page.getByRole("textbox", { name: "Comentario" }).click();
-        await page.getByRole("textbox", { name: "Comentario" }).fill("Cortá el silencio");
-        await page.getByRole("button", { name: /^Comentar en/ }).click();
-        await waitForRequest(asked, `POST /api/comment/${VIDEO_ID}`);
-      },
-    },
-  },
-  {
-    routePath: "/lite/g/$id",
-    url: `/lite/g/${SCRIPT_ID}`,
-    fixture: "lite",
-    protagonistIs: "el texto del guion",
-    protagonist: (page) => page.getByText("Esto cambia todo."),
-    frequentTask: {
-      description: "empezar a leer el guion para grabarlo",
-      maxClicks: 1,
-      run: async (page) => {
-        await page.getByRole("button", { name: "Leer mientras grabo" }).click();
-        // the reader is a dialog that was not in the page before the click
-        await page.getByRole("dialog", { name: "Leer mientras grabo" }).waitFor({ state: "visible" });
-      },
-    },
-  },
-  {
-    routePath: "/lite/h/$id",
-    url: `/lite/h/${STORY_ID}`,
-    fixture: "lite",
-    protagonistIs: "las pantallas de la historia",
-    protagonist: (page) => page.getByRole("list", { name: "Pantallas de «Mi día en el taller»" }),
-    frequentTask: {
-      description: "copiar el texto de una pantalla para publicarla",
-      maxClicks: 1,
-      run: async (page) => {
-        await page.getByRole("button", { name: "Copiar el texto de la pantalla 1" }).click();
-        await page.getByText("Texto copiado").first().waitFor({ state: "visible" });
       },
     },
   },

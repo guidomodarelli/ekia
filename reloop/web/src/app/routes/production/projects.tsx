@@ -29,7 +29,7 @@ const dateLabel = (value: string) =>
   new Date(value).toLocaleDateString("es-AR", { day: "numeric", month: "short", year: "numeric" });
 
 export default function Projects(props: ScreenProps) {
-  const { params, data, lite } = props;
+  const { params, data } = props;
   const selected = params.get("project");
   const project = data.projects.find((item) => item.id === selected);
   const [query, setQuery] = useState(params.get("find") ?? "");
@@ -45,9 +45,9 @@ export default function Projects(props: ScreenProps) {
   return (
     <>
       <Button variant="link" asChild>
-        <LocalLink href={lite ? "/lite" : "/biblioteca"}>
+        <LocalLink href={"/biblioteca"}>
           <ArrowLeft />
-          {lite ? "Revisar" : "Biblioteca"}
+          {"Biblioteca"}
         </LocalLink>
       </Button>
       <h1 className="display-title text-4xl sm:text-5xl">Tus piezas</h1>
@@ -98,7 +98,7 @@ export default function Projects(props: ScreenProps) {
               </Button>
             ) : (
               <Button asChild>
-                <LocalLink href={address("create", lite)}>
+                <LocalLink href={address("create")}>
                   <Plus />
                   Crear una pieza
                 </LocalLink>
@@ -113,7 +113,7 @@ export default function Projects(props: ScreenProps) {
         {projects.slice(0, more).map((item) => (
           <li key={item.id}>
             <LocalLink
-              href={address("projects", lite, { project: item.id })}
+              href={address("projects", { project: item.id })}
               className="flex items-center gap-3 py-4 hover:text-primary"
             >
               <span className="min-w-0 flex-1">
@@ -145,7 +145,7 @@ export default function Projects(props: ScreenProps) {
   );
 }
 
-function ProjectDetail({ project, lite, params }: ScreenProps & { project: Project }) {
+function ProjectDetail({ project, params }: ScreenProps & { project: Project }) {
   const [history, setHistory] = useState(false);
   const [measurement, setMeasurement] = useState(params.get("measure")?.replace(/^video:/, "") ?? "");
   const cache = useQueryClient();
@@ -163,9 +163,9 @@ function ProjectDetail({ project, lite, params }: ScreenProps & { project: Proje
     if (!pair) versions.set(family, [asset.key]);
     else if (pair.length === 1 && pair[0] !== asset.key) pair.push(asset.key);
   }
-  const nextLink = next ? focusHref(next, lite) : "";
+  const nextLink = next ? focusHref(next) : "";
   const explicit = next && !next.job && !["approved", "published"].includes(next.asset?.stage ?? "");
-  const act = address("create", lite, {
+  const act = address("create", {
     project: project.id,
     resource: project.assets.find((item) => !taken.has(item.key))?.key,
   });
@@ -173,7 +173,7 @@ function ProjectDetail({ project, lite, params }: ScreenProps & { project: Proje
   return (
     <>
       <Button variant="ghost" size="sm" className="mb-4 -ml-2" asChild>
-        <LocalLink href={address("projects", lite)}>
+        <LocalLink href={address("projects")}>
           <ArrowLeft />
           Tus piezas
         </LocalLink>
@@ -227,7 +227,7 @@ function ProjectDetail({ project, lite, params }: ScreenProps & { project: Proje
                 <AssetRow
                   key={asset.key}
                   asset={asset}
-                  lite={lite}
+
                   take={taken.has(asset.key)}
                   support={supports.has(asset.key)}
                   alternate={other?.split(":")[1]}
@@ -250,7 +250,7 @@ function ProjectDetail({ project, lite, params }: ScreenProps & { project: Proje
               <li key={job.id} className="py-3">
                 <LocalLink
                   className="font-semibold text-primary"
-                  href={address("projects", lite, { project: project.id, job: job.id })}
+                  href={address("projects", { project: project.id, job: job.id })}
                 >
                   {taskNames[job.kind]} · {jobStateNames[job.state]}
                 </LocalLink>
@@ -265,7 +265,7 @@ function ProjectDetail({ project, lite, params }: ScreenProps & { project: Proje
       {measurement && project.assets.some((asset) => asset.key === "video:" + measurement) ? (
         <OutcomeDialog
           vid={measurement}
-          lite={lite}
+
           close={() => {
             setMeasurement("");
             void cache.invalidateQueries({ queryKey: keys.catalog });

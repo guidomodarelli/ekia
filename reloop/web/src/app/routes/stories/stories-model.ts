@@ -86,8 +86,7 @@ export const newFrame = (id: string, visual = ""): Frame => ({
   media: null,
 });
 
-/** A new screen's id. */
-export const newFrameId = (): string => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+export { newContentId as newFrameId } from "../../../comun/content-id.ts";
 
 /** What «Copiar texto» puts on the clipboard: the screen's text as it is written. */
 export const frameClipboardText = (frame: Frame): string => frame.text;
