@@ -129,9 +129,9 @@ export interface Script {
   /** What to know before recording (the hook to record, what to prepare, in which order): missing in a script saved before it. */
   para_grabar?: RecordingPlan;
   /** What the video promises to send (files, message and question; the keyword is `pedido.palabra`): missing in a script saved before it. */
-  recursos?: ShareResources;
+  recursos: ShareResources;
   /** The text of the post, plain with its paragraphs: missing in a script saved before it. */
-  descripcion?: string;
+  descripcion: string;
   estilo: { id: string; nombre: string; segundos: number | null; cambio: number | null };
   ritmo: number | null;
   estado: "por grabar" | "grabado";

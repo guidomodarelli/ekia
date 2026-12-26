@@ -44,11 +44,11 @@ interface Phrase {
 
 /** The hooks to say: the chosen one first, then the extra versions. */
 const hooksOf = (script: Script): Phrase[] =>
-  [script.ganchos?.[script.elegido ?? 0], ...(script.variantes ?? [])].flatMap((hook) =>
+  [script.ganchos[0], ...(script.variantes ?? [])].flatMap((hook) =>
     hook?.dice ? [{ text: hook.dice, delivery: hook.como_decirlo }] : [],
   );
 const linesOf = (script: Script): Phrase[] =>
-  (script.partes ?? []).flatMap((part) => (part.texto ? [{ text: part.texto, delivery: part.como_decirlo }] : []));
+  script.partes.flatMap((part) => (part.texto ? [{ text: part.texto, delivery: part.como_decirlo }] : []));
 const textOf = (phrase: Phrase): string => phrase.text;
 const closingOf = (script: Script): string => String(script.cierre || "").trim();
 

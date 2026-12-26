@@ -3,7 +3,6 @@
  * @module recording-session
  */
 import type { Script, Shot } from "./preproduction.ts";
-import { EMPTY_RECORDING_PLAN } from "./recording-plan.ts";
 import { fail } from "../http.ts";
 import { isVideoId } from "./video-meta.ts";
 import { reviewForViewer } from "./recording-review.ts";
@@ -52,13 +51,12 @@ export interface RecordingSummary {
 const deliveryOf = (note: string | undefined) => (note ? { delivery: note } : {});
 
 /**
- * Builds one recording sequence. Legacy alternatives are candidates for G1, never extra takes.
+ * Builds one sequence with each opening exactly once.
  * @param script - The active script with its selected hook and closing.
  * @returns Each opening in full, followed by the shared lines and the selected closing once.
  */
 export function recordingBlocks(script: Script): RecordingBlock[] {
-  const chosen = script.ganchos[script.elegido] ?? script.ganchos[0]!;
-  const openings = [chosen, ...(script.variantes ?? [])];
+  const openings = [script.ganchos[0]!, ...script.variantes];
   const blocks: RecordingBlock[] = openings.map((hook, index) => ({
     id: `hook-${index + 1}`,
     label: `Apertura ${index + 1}`,
@@ -86,16 +84,16 @@ export function recordingBlocks(script: Script): RecordingBlock[] {
   return blocks;
 }
 
-/** Keeps preparations distinct from what is shown with a specific line. */
+/** Visual supports belong to the specific lines where they appear. */
 function recordingSupports(script: Script): RecordingSupport[] {
-  const supports = (script.para_grabar?.preparar ?? []).map((text, index) => ({ id: `prepare-${index + 1}`, text }));
+  const supports: RecordingSupport[] = [];
   script.partes.forEach((part, index) => {
     if (part.pantalla) supports.push({ id: `body-${index + 1}`, text: part.pantalla });
   });
   return supports;
 }
 
-/** Older scripts have only a manual recorded flag. Honor it before their first session action. */
+/** A user can mark a script as recorded directly from the editor without opening a recording session. */
 function progressOf(script: Script) {
   const blocks = recordingBlocks(script);
   const finished = script.estado === "grabado";
@@ -127,7 +125,6 @@ export function recordingView(script: Script) {
     state: script.estado,
     wordsPerSecond: script.ritmo,
     review: reviewForViewer(script, progress.blocks),
-    plan: script.para_grabar ?? EMPTY_RECORDING_PLAN,
     files: script.recursos?.archivos ?? [],
     missingInformation: script.falta ?? "",
     promisedResource: script.pedido?.tipo === "comenta" ? script.pedido.que : "",

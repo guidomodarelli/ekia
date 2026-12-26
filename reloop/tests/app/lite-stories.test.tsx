@@ -7,6 +7,7 @@
  * are different things (a list that did not load is never shown as empty), and a save that fails keeps what was written.
  * No mocks: the share sheet is the browser's, so the test gives the page a `navigator.share` of its own, as a phone does.
  */
+import { EMPTY_RESOURCES } from "../../web/src/server/storage/script-resources.ts";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createBrowserHistory, createMemoryHistory } from "@tanstack/react-router";
@@ -34,8 +35,9 @@ const LONG_TEXT =
 const SCRIPT = {
   id: SCRIPT_ID,
   titulo: "Cómo edito un reel",
+  recursos: EMPTY_RESOURCES,
+  descripcion: "",
   ganchos: [{ dice: "Primer gancho." }],
-  elegido: 0,
   partes: [{ texto: "Una línea." }],
   cierre: "¿Y vos?",
   estado: "por grabar",
