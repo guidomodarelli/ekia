@@ -1,5 +1,5 @@
 /**
- * The floating «Claude atento» button on the page. Closed it is a small bar: the light (its color is the state, it
+ * The floating «Claude atento» button on the page. Closed it shows the name and status alongside the light (it
  * beats while Claude works and carries a mark when something just finished) and a switch to turn Claude atento on or
  * off right there. What the light means (the state, which video, the last step, done or failed) goes in its
  * accessible name and in its tooltip, in a live region, and in the panel that opens when the light is tapped (every video,
@@ -55,7 +55,10 @@ const SKELETON = `
 </div>
 <p class="fa-msg ${DOCK_FLOATING_CLASSES}" role="status" hidden></p>
 <div class="fa-barra ${DOCK_FLOATING_CLASSES}" data-atento-barra>
-  <button type="button" class="fa-btn" data-atento-abrir aria-expanded="false" aria-controls="${PANEL_ID}"><span class="fa-luz" aria-hidden="true"></span></button>
+  <button type="button" class="fa-btn" data-atento-abrir aria-expanded="false" aria-controls="${PANEL_ID}">
+    <span class="fa-luz" aria-hidden="true"></span>
+    <span class="fa-caption"><span>${DOCK_TEXTS.nombre}</span><span class="fa-status"></span></span>
+  </button>
   ${SWITCH}
   <p class="fa-tip" id="${DOCK_ROOT_ID}-tip" role="tooltip" data-slot="tooltip-content" hidden></p>
 </div>
@@ -188,12 +191,13 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
     if (dock.finished && dock.finished.key !== seenFinished) root.dataset.finished = dock.finished.state;
     else delete root.dataset.finished;
     $(".fa-cab .fa-ind").textContent = dock.indicador;
-    const toggleName = dock.destacado
-      ? `${dock.destacado.titulo}. ${dock.destacado.detalle}`
-      : `${DOCK_TEXTS.nombre}: ${dock.indicador}`;
-    toggle.dataset.tip = toggleName;
-    toggle.setAttribute("aria-label", toggleName);
-    if (tooltipTarget === toggle && !tooltip.hidden) tooltip.textContent = toggleName;
+    const status = dock.estado === "vivo" ? "Activo" : dock.estado === "trab" ? "Trabajando" : dock.indicador;
+    $(".fa-status").textContent = status;
+    const name = `${DOCK_TEXTS.nombre}: ${status}`;
+    const detail = dock.destacado ? `${dock.destacado.titulo}. ${dock.destacado.detalle}` : "";
+    toggle.dataset.tip = detail || `Ver actividad de ${DOCK_TEXTS.nombre}`;
+    toggle.setAttribute("aria-label", detail ? `${name}. ${detail}` : name);
+    if (tooltipTarget === toggle && !tooltip.hidden) tooltip.textContent = toggle.dataset.tip;
     for (const switchButton of switches) {
       switchButton.setAttribute("aria-checked", String(dock.enabled));
       switchButton.dataset.tip = dock.enabled ? DOCK_TEXTS.apagar : DOCK_TEXTS.prender;

@@ -556,7 +556,42 @@ it("Crear opens ready to write on the computer, and does not raise the keyboard 
   window.matchMedia = original;
 });
 
-it("keeps five destinations, settings on demand and pieces inside the library", async () => {
+it("vuelve a medir el almacenamiento al terminar la carga aunque el pedido siga pendiente", async () => {
+  const issue =
+    "ERROR: El espacio quedó desactualizado. POR QUÉ: El archivo ya se guardó aunque el pedido siga en curso. CÓMO: Actualizá el espacio al completar las subidas.";
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let reads = 0;
+  let sending = false;
+  await openPage("/crear?kind=edit", {
+    "GET /api/storage": () => ok({ bytes: ++reads * 2 * 1024 ** 2, limit: 10 * 1024 ** 3 }),
+    "POST /api/upload/start": ok({ vid: "a000000001" }),
+    "POST /api/upload/open": ok({ uploadId: "subida" }),
+    "PUT /api/upload/part": ok({ partNumber: 1, etag: "etag" }),
+    "POST /api/upload/finish": ok({ url: "http://reloop/v/x" }),
+    "PUT /api/production/jobs/*": async () => {
+      sending = true;
+      await pending;
+      return { status: 503, body: { error: "No se pudo crear el pedido." } };
+    },
+  });
+  try {
+    const request = await screen.findByRole("textbox", { name: "Tu pedido" });
+    await waitFor(() => expect(reads, `${issue}`).toBe(1));
+    fireEvent.change(request, { target: { value: "Dejá solo la mejor toma" } });
+    const input = screen.getByRole("main").querySelector<HTMLInputElement>('input[type="file"]')!;
+    fireEvent.change(input, { target: { files: [new File(["video"], "toma.mp4", { type: "video/mp4" })] } });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar pedido" }));
+    await waitFor(() => expect(sending, `${issue}`).toBe(true));
+    await waitFor(() => expect(reads, `${issue}`).toBe(2));
+  } finally {
+    release();
+  }
+});
+
+it("muestra cinco destinos, el almacenamiento y las piezas dentro de la biblioteca", async () => {
   await openPage("/");
   await screen.findByRole("heading", { name: script.title });
   const menu = within(screen.getByRole("navigation", { name: "Reloop" }));
@@ -565,16 +600,13 @@ it("keeps five destinations, settings on demand and pieces inside the library", 
     links.filter((name) => name && name !== "Reels"),
     `${todayError}`,
   ).toEqual(["Hoy", "Crear", "Ideas", "Guiones", "Biblioteca"]);
-  expect(
-    server.requests.some((request) => request.path === "/api/storage"),
-    `${todayError}`,
-  ).toBe(false);
-  fireEvent.click(menu.getByRole("button", { name: "Configuración" }));
+  expect(menu.queryByRole("button", { name: "Configuración" }), `${todayError}`).toBeNull();
+  expect(menu.getByRole("region", { name: "Almacenamiento" }), `${todayError}`).toBeTruthy();
   await waitFor(() =>
     expect(
-      server.requests.some((request) => request.path === "/api/storage"),
+      server.requests.filter((request) => request.path === "/api/storage"),
       `${todayError}`,
-    ).toBe(true),
+    ).toHaveLength(1),
   );
   fireEvent.click(menu.getByRole("link", { name: "Biblioteca" }));
   expect(

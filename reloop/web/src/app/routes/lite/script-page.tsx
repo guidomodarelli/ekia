@@ -61,7 +61,11 @@ const closingOf = (script: Script): string => String(script.cierre || "").trim()
 
 /** A script's text as the server sent it (escaped, with only `<em>` and `<br>`). */
 function RichText({ text, className }: { text: string; className?: string }) {
-  return <p className={className} dangerouslySetInnerHTML={{ __html: scriptRichText(text) }} />;
+  return (
+    <p className={className}>
+      <span data-script-phrase="" dangerouslySetInnerHTML={{ __html: scriptRichText(text) }} />
+    </p>
+  );
 }
 
 /** A hook or the final question: an amber line on the left, its label, the text and how to say it (when shown). */

@@ -6,7 +6,7 @@ import { newIdeaId } from "../../../comun/idea-id.ts";
 import type { JobRequest } from "../../../comun/production/jobs.ts";
 import { useApi } from "../../api/api-context.tsx";
 import { ideaKeys } from "../../api/queries/ideas.ts";
-import { LIBRARY_KEYS } from "../../api/queries/library.ts";
+import { refreshUploadedVideos } from "../../api/queries/library.ts";
 import { uploadJobOfFile } from "../../lib/raw-videos.ts";
 import { uploadRecording, type UploadJob } from "../../lib/video-upload.ts";
 import { useLeaveGuard } from "../../lib/use-leave-guard.ts";
@@ -36,30 +36,36 @@ export function useSubmission(lite: boolean, clearDraft: () => void, hasUnsaved:
       }
       const { files, request } = submission;
       const resources = new Set(request.resources);
-      for (const [index, file] of files.entries()) {
-        setProgress({ value: 0, message: "Preparando " + file.name });
-        const upload = uploads.current.get(file) ?? (await uploadJobOfFile(file, null));
-        uploads.current.set(file, upload);
-        const id = await uploadRecording(api, upload, {
-          local: true,
-          onProgress: (value, message) =>
-            setProgress({ value, message: index + 1 + " de " + files.length + " · " + message }),
-        });
-        resources.add("video:" + id);
+      const pending = files.filter((file) => !uploads.current.get(file)?.videoDone);
+      async function uploadFiles() {
+        for (const [index, file] of files.entries()) {
+          setProgress({ value: 0, message: "Preparando " + file.name });
+          const upload = uploads.current.get(file) ?? (await uploadJobOfFile(file, null));
+          uploads.current.set(file, upload);
+          const id = await uploadRecording(api, upload, {
+            local: true,
+            onProgress: (value, message) =>
+              setProgress({ value, message: index + 1 + " de " + files.length + " · " + message }),
+          });
+          resources.add("video:" + id);
+        }
       }
-      if (files.length) void cache.invalidateQueries({ queryKey: LIBRARY_KEYS.videos });
+      // Partial uploads are already in the library, even if a subsequent file or the job itself fails.
+      await uploadFiles().finally(() => {
+        if (pending.some((file) => uploads.current.get(file)?.videoDone)) refreshUploadedVideos(cache);
+      });
       setProgress(null);
       const saved = await sendJob({ ...request, resources: [...resources] });
       return { project: saved.projectId, job: saved.id };
     },
     onSuccess: async () => {
+      uploads.current.clear();
       await Promise.all([
         cache.invalidateQueries({ queryKey: keys.jobs }),
         cache.invalidateQueries({ queryKey: keys.catalog }),
       ]);
       submitted.current = true;
       clearDraft();
-      uploads.current.clear();
     },
     onError: () => {
       setProgress(null);

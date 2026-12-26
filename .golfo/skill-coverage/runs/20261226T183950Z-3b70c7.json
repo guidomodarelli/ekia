@@ -1,0 +1,98 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": null,
+    "commit": "fa7c2664b98c5cf563f4ffdd79c0fa5a33c18886",
+    "fingerprint": "sha256:5b15989fdaf81b177020217727f596d49528ad46fdcf98ce120004598b3d29c1",
+    "uncommittedFiles": [
+      "reloop/web/src/attentive-dock/install.ts",
+      "reloop/web/src/attentive-dock/styles.ts",
+      "reloop/web/src/attentive-dock/view.ts"
+    ],
+    "fileCount": 6,
+    "inputCount": 6
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/attentive-dock.test.ts tests/layout/recording.test.ts",
+      "durationMs": 15157,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "a6d9f25396f4ddd4c7db559f0dde0e738ba48c7311749ef8f4b9cbc730f605a9",
+      "recordedAt": "2026-12-26T18:40:51.881Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T18:40:51.967Z",
+      "source": "attested",
+      "summary": "El botón abre la actividad y muestra el nombre y el estado. El interruptor trabaja por separado y se bloquea mientras guarda. El modo compacto mantiene el nombre y el acceso al panel cuando no se superpone con la frase."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T18:40:52.036Z",
+      "source": "attested",
+      "summary": "Chromium y WebKit con dos temas y anchos de 320 a 1280 px. Se puede abrir, cerrar con Escape, recuperar foco y activar Claude atento en un solo pedido desde la barra amplia.",
+      "tool": "Playwright"
+    }
+  ],
+  "limitations": [],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T18:41:28.933Z",
+  "result": "verified",
+  "runId": "20261226T183950Z-3b70c7",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
+      "4 of 6 parts changed: the unit is reviewed as a whole"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/attentive-dock/install.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/attentive-dock/styles.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/attentive-dock/view.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/attentive-status.ts#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "whole unit claude-attentive.dock: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T18:39:50.429Z",
+  "unitId": "claude-attentive.dock"
+}

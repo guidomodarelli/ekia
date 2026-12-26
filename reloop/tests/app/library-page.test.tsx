@@ -555,6 +555,59 @@ describe("library: uploading a video", () => {
     "POST /api/upload/finish": { status: 200, body: { url: "http://reloop/v/x" } },
   };
 
+  it("descarta una medición anterior que sigue en curso mientras se sube un video", async () => {
+    const issue =
+      "ERROR: Se ve una medición anterior a la subida. POR QUÉ: La primera consulta seguía en curso. CÓMO: Cancelá la lectura previa y volvé a calcular el espacio.";
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    let reads = 0;
+    const server = await startLibraryReloop({
+      ...uploadRoutes,
+      "GET /api/storage": async () => {
+        const current = ++reads;
+        if (current === 1) await pending;
+        return { status: 200, body: { bytes: current * 2 * 1024 ** 2, limit: 10 * 1024 ** 3 } };
+      },
+    });
+    const router = mountAt("/biblioteca", server);
+    try {
+      await waitFor(() => expect(reads, `${issue}`).toBe(1));
+      await userEvent.upload(await picker(), clip());
+      await waitFor(() => expect(router.state.location.pathname, `${issue}`).toBe("/v/a000000001"));
+    } finally {
+      finish();
+    }
+    await router.navigate({ to: "/biblioteca" });
+    await waitFor(() => expect(reads, `${issue}`).toBeGreaterThanOrEqual(2));
+    expect(screen.queryByText(/2 MB (de|en)/), `${issue}`).toBeNull();
+  });
+
+  it("vuelve a medir el espacio después de subir y permite recuperarse si falla la actualización", async () => {
+    const issue =
+      "ERROR: El espacio usado quedó desactualizado. POR QUÉ: La subida cambió el tamaño de la biblioteca. CÓMO: Invalidá la medición y ofrecé reintentar cuando falla.";
+    let measured = false;
+    const server = await startLibraryReloop({
+      ...uploadRoutes,
+      "GET /api/storage": () => {
+        if (measured) return { status: 503, body: { error: "Medición interrumpida" } };
+        measured = true;
+        return { status: 200, body: { bytes: 0, limit: 10 * 1024 ** 3 } };
+      },
+    });
+    const router = mountAt("/biblioteca", server);
+    await screen.findByText(/0 MB (de|en)/);
+    await userEvent.upload(await picker(), clip());
+    await waitFor(() => expect(router.state.location.pathname).toBe("/v/a000000001"));
+    await router.navigate({ to: "/biblioteca" });
+    const retry = await screen.findByRole("button", { name: "Volver a medir el almacenamiento" });
+    expect(screen.queryByText(/0 MB (de|en)/), `${issue}`).toBeNull();
+    server.routes["GET /api/storage"] = { status: 200, body: { bytes: 4 * 1024 ** 2, limit: 10 * 1024 ** 3 } };
+    await userEvent.click(retry);
+    expect(await screen.findByText(/4 MB (de|en)/), `${issue}`).toBeTruthy();
+  });
+
   it("goes up to the open folder and opens it, ready to comment", async () => {
     const server = await startLibraryReloop(uploadRoutes);
     const router = mountAt("/biblioteca?carpeta=reels", server);

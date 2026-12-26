@@ -28,7 +28,14 @@ import {
   isPendingChangesEvent,
   writeLocalCopyJson,
 } from "../../api/queries/library-local-copy.ts";
-import { LIBRARY_KEYS, foldersQuery, videosQuery, type Folder, type LibraryVideo } from "../../api/queries/library.ts";
+import {
+  LIBRARY_KEYS,
+  foldersQuery,
+  refreshUploadedVideos,
+  videosQuery,
+  type Folder,
+  type LibraryVideo,
+} from "../../api/queries/library.ts";
 import { ownerQuery } from "../../api/queries/owner.ts";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
 import { DROP_FOLDER_ATTRIBUTE } from "../../components/app-sidebar.tsx";
@@ -170,7 +177,10 @@ export function LibraryPage() {
 
   const recorder = useRecorder({
     folders: folderList,
-    openAddress: (address) => void navigate({ href: address }),
+    openAddress: (address) => {
+      refreshUploadedVideos(queryClient);
+      void navigate({ href: address });
+    },
   });
   /** Opens an address of the app with the router (no reload); while recording, in another tab so it is not cut. */
   const openAddress = (address: string) => {

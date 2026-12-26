@@ -168,7 +168,7 @@ describe("SidebarLayout", () => {
     expect(document.documentElement.classList.contains("dark"), `${issue}`).toBe(false);
     expect(toggle.getAttribute("aria-label"), `${issue}`).toBe("Cambiar a modo oscuro");
     expect(localStorage.getItem("theme"), `${issue}`).toBe("light");
-    fireEvent.click(screen.getByRole("button", { name: "Configuración" }));
+    expect(screen.queryByRole("button", { name: "Configuración" }), `${issue}`).toBeNull();
     expect(screen.queryByRole("switch", { name: "Modo oscuro" }), `${issue}`).toBeNull();
     cleanup();
     document.documentElement.classList.add("dark");
@@ -178,16 +178,41 @@ describe("SidebarLayout", () => {
     expect(document.documentElement.classList.contains("dark"), `${issue}`).toBe(true);
   });
 
-  it("shows the storage used: of the free 10 GB in the cloud, and only the size on the computer", async () => {
+  it("muestra el espacio usado en la barra sin desplegar nada, con el límite solo en la nube", async () => {
+    const issue =
+      "ERROR: Falta el almacenamiento a la vista. POR QUÉ: Tiene que poder consultarse sin abrir un desplegable. CÓMO: Revisá el pie de AppSidebar.";
     mountScalePage(reloop.baseUrl);
-    fireEvent.click(await screen.findByRole("button", { name: "Configuración" }));
-    expect(await screen.findByText("300 MB de 10 GB")).toBeTruthy();
+    const cloud = within(await screen.findByRole("navigation")).getByRole("region", { name: "Almacenamiento" });
+    expect(await within(cloud).findByText("300 MB de 10 GB"), `${issue}`).toBeTruthy();
+    expect(within(cloud).getByRole("progressbar"), `${issue}`).toBeTruthy();
     cleanup();
 
     (window as { RELOOP_LOCAL?: number }).RELOOP_LOCAL = 1;
     mountScalePage(reloop.baseUrl);
-    fireEvent.click(await screen.findByRole("button", { name: "Configuración" }));
-    expect(await screen.findByText("300 MB en tu compu")).toBeTruthy();
+    const local = within(await screen.findByRole("navigation")).getByRole("region", { name: "Almacenamiento" });
+    expect(await within(local).findByText("300 MB en tu compu"), `${issue}`).toBeTruthy();
+    expect(within(local).queryByRole("progressbar"), `${issue}`).toBeNull();
+  });
+
+  it("permite volver a medir el espacio desde el pie si la primera consulta falla", async () => {
+    const issue =
+      "ERROR: No se recuperó la medición. POR QUÉ: Un fallo puntual no debe dejar el espacio oculto. CÓMO: Revisá el reintento de StorageFooter.";
+    const route = "GET /api/storage";
+    const available = reloop.routes[route]!;
+    reloop.routes[route] = { status: 503, body: { error: "No se pudo calcular el espacio" } };
+    try {
+      mountScalePage(reloop.baseUrl);
+      const retry = await screen.findByRole("button", { name: "Volver a medir el almacenamiento" });
+      expect(screen.getByRole("region", { name: "Almacenamiento" }).textContent, `${issue}`).toContain(
+        "No se pudo medir",
+      );
+      reloop.routes[route] = available;
+      fireEvent.click(retry);
+      expect(await screen.findByText("300 MB de 10 GB"), `${issue}`).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Volver a medir el almacenamiento" }), `${issue}`).toBeNull();
+    } finally {
+      reloop.routes[route] = available;
+    }
   });
 
   it("is a column on the computer, without the header's menu button", async () => {

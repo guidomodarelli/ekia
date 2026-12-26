@@ -292,8 +292,19 @@ describe("mountAttentiveDock", () => {
   });
   afterEach(() => store.stop());
 
-  it("cerrado es solo la bolita y el switch, sin texto; al tocar la bolita se despliega con aria-expanded", () => {
-    expect(toggle().textContent?.trim()).toBe("");
+  it("identifica a Claude y su estado con el panel cerrado, incluso después de una actualización", async () => {
+    const issue =
+      "ERROR: Falta identificar el interruptor. POR QUÉ: Un punto de color no explica qué se activa. CÓMO: Revisá el botón y paint en attentive-dock/view.ts.";
+    expect(toggle().textContent, `${issue}`).toContain("Claude atento");
+    expect(toggle().textContent, `${issue}`).toContain("Activo");
+    reloop.response = { enabled: false };
+    await store.refresh();
+    expect(toggle().textContent, `${issue}`).toContain("Apagado");
+    expect(barSwitch().getAttribute("aria-checked"), `${issue}`).toBe("false");
+    expect(panel().hidden, `${issue}`).toBe(true);
+  });
+
+  it("tocar el nombre abre el panel y conserva el interruptor separado", () => {
     expect(barSwitch().getAttribute("role")).toBe("switch");
     expect(barSwitch().getAttribute("aria-checked")).toBe("true");
     expect(panel().contains(barSwitch())).toBe(false);
@@ -308,8 +319,8 @@ describe("mountAttentiveDock", () => {
 
   it("la bolita dice qué pasa en su nombre accesible y en su tooltip, con cualquier tamaño", () => {
     const dock = document.getElementById("reloop-atento")!;
-    expect(toggle().getAttribute("aria-label")).toBe("Claude atento: Atento");
-    expect(toggle().dataset.tip).toBe("Claude atento: Atento");
+    expect(toggle().getAttribute("aria-label")).toBe("Claude atento: Activo");
+    expect(toggle().dataset.tip).toBe("Ver actividad de Claude atento");
     for (const [size, className] of [
       ["light", "fa-light-only"],
       ["hidden", "fa-hidden"],
@@ -355,7 +366,7 @@ describe("mountAttentiveDock", () => {
     expect(toggle().dataset.tip).toBe(
       `Claude está corrigiendo Reel <b>largo</b>. ${VIDEO_ATTENTIVE_TEXTS.working.detalle}`,
     );
-    expect(toggle().getAttribute("aria-label")).toBe(toggle().dataset.tip);
+    expect(toggle().getAttribute("aria-label")).toBe(`Claude atento: Trabajando. ${toggle().dataset.tip}`);
   });
 
   describe("tooltip de la barra", () => {
@@ -365,7 +376,7 @@ describe("mountAttentiveDock", () => {
       expect(tip().hidden).toBe(true);
       vi.advanceTimersByTime(DOCK_TOOLTIP_DELAY_MS);
       expect(tip().hidden).toBe(false);
-      expect(tip().textContent).toBe("Claude atento: Atento");
+      expect(tip().textContent).toBe("Ver actividad de Claude atento");
       expect(toggle().getAttribute("aria-describedby")).toBe(tip().id);
       vi.useRealTimers();
     });
@@ -556,6 +567,42 @@ describe("el botón en una página que se desplaza (el celu)", () => {
     expect(
       sizeThatFits(document, dock),
       "ERROR: El interruptor tapa la opción. POR QUÉ: el texto de la decisión queda oculto. CÓMO: reservá los botones de selección en install.ts.",
+    ).toBe("hidden");
+  });
+
+  it("mantiene legible una frase de Lite bajo la barra compacta", () => {
+    document.body.innerHTML = '<main><p id="herramienta" data-script-phrase>Frase de solo lectura.</p></main>';
+    const dock = mountOverControl(1557, { controlBox: ROW_BOX });
+    expect(
+      sizeThatFits(document, dock),
+      "ERROR: Claude atento tapa las palabras. POR QUÉ: En Lite las líneas también se leen hasta el final. CÓMO: Protegé las frases de solo lectura.",
+    ).toBe("hidden");
+  });
+
+  it("protege un renglón largo aunque el centro de la barra caiga entre dos renglones cortos", () => {
+    document.body.innerHTML =
+      '<main><p><span id="herramienta" data-script-phrase>Un renglón largo<br>Fin.</span></p></main>';
+    const page = layOutPage({ pageHeight: 1557 });
+    const phrase = document.getElementById("herramienta")!;
+    const dock = mountAttentiveDock(document, store, { currentVid: null, now: () => NOW });
+    page.place(bar(), [12, 764, 92, 36]);
+    page.place(phrase, [12, 760, 224, 12]);
+    phrase.getBoundingClientRect = () => new DOMRect(12, 760, 224, 40);
+    const lines = [new DOMRect(12, 760, 224, 12), new DOMRect(12, 788, 28, 12)];
+    phrase.getClientRects = () => Object.assign(lines, { item: (index: number) => lines[index] ?? null });
+    expect(
+      sizeThatFits(document, dock),
+      "ERROR: El botón tapa parte de una frase. POR QUÉ: La última línea corta deja un hueco. CÓMO: Comprobá cada renglón en install.ts.",
+    ).toBe("hidden");
+  });
+
+  it("deja libre una frase editable aunque ocupe solo una esquina del texto", () => {
+    document.body.innerHTML =
+      '<main><p id="herramienta" role="textbox" contenteditable="true">La última frase.</p></main>';
+    const dock = mountOverControl(1557, { controlBox: ROW_BOX });
+    expect(
+      sizeThatFits(document, dock),
+      "ERROR: Claude atento tapa la frase. POR QUÉ: El cursor y las palabras necesitan el ancho completo. CÓMO: Revisá los campos editables en install.ts.",
     ).toBe("hidden");
   });
 

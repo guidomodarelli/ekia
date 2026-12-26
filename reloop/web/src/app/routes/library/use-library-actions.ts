@@ -102,7 +102,7 @@ export function useLibraryActions(deps: LibraryActionsDeps) {
     return true;
   }
   const refreshAfterTrash = () => {
-    void queryClient.invalidateQueries({ queryKey: LIBRARY_KEYS.storage });
+    void queryClient.resetQueries({ queryKey: LIBRARY_KEYS.storage });
     void queryClient.invalidateQueries({ queryKey: LIBRARY_KEYS.trash });
   };
 
