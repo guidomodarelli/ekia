@@ -1,27 +1,15 @@
-/** Today is the local start. Folder and filter bookmarks keep their library semantics. */
+/** Local workspaces open Today. Hosted accounts start in the library. */
 import { createRoute, redirect } from "@tanstack/react-router";
 import { hasLocalWorkspace } from "../../lib/device.ts";
 import { rootRoute } from "../root.tsx";
 import { ProductionPage } from "./production-page.tsx";
-import { isStatusFilter } from "../library/library-model.ts";
 
 export const productionRoutes = [
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/",
-    beforeLoad: ({ location }) => {
-      const params = new URLSearchParams(location.searchStr);
-      const folder = params.get("carpeta");
-      const state = params.get("estado");
-      if (!hasLocalWorkspace() || params.has("carpeta") || params.has("estado"))
-        throw redirect({
-          to: "/biblioteca",
-          replace: true,
-          search: {
-            ...(folder ? { carpeta: folder } : {}),
-            ...(state && isStatusFilter(state) ? { estado: state } : {}),
-          },
-        });
+    beforeLoad: () => {
+      if (!hasLocalWorkspace()) throw redirect({ to: "/biblioteca", replace: true });
     },
     component: () => <ProductionPage section="today" />,
   }),

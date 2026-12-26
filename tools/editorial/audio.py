@@ -177,7 +177,7 @@ def _levels(voice, effects, music, music_gain, music_limit):
 
 
 def _windows(voice_stream, music_stream, effects, length, level, has_dialogue):
-    # Preserve legacy gain when the request has no music preference.
+    # Default mix for an unspecified music level. An explicit level overrides both gain and ducking limit.
     music_gain = MUSIC_GAIN
     music_limit = 10 ** (-MUSIC_MARGIN_DB / 20)
     if level is not None:

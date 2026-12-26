@@ -2,7 +2,7 @@
 """Claude atento (Reloop) · 22-11 · el programa de fondo que hace que el switch «Claude atento» funcione solo
 
 Queda de fondo en la compu. Con el Reloop del kit lo lanza reloop.py junto con Reloop (en Windows, Mac y Linux por igual) y se
-cierra solo si Reloop se apaga; con un Reloop online o uno viejo propio, en la Mac lo deja launchd. Pregunta a Reloop cada pocos segundos
+cierra solo si Reloop se apaga; con un Reloop online, en la Mac lo deja launchd. Pregunta a Reloop cada pocos segundos
 SIN usar Claude, así que mientras espera no gasta nada del plan. Cuando la persona aprieta Hacer de nuevo, Renderizar o Aprobado,
 o arma un proyecto con el switch «atento» prendido, abre Claude Code sin ventana en la carpeta de trabajo para que lo haga.
 30-11: también cuando guarda una idea en la página Ideas (escrita o dictada): Claude la ordena con ideas.py organize; y
@@ -22,12 +22,10 @@ Sirve para estas Reloop (pueden estar varios a la vez):
     lo suma como fuente kit con la carpeta del Reloop del kit y lo saca al apagarlo. Hace falta haber instalado el del kit.
   Cada fuente kit se pregunta por separado: una apagada se espera en silencio y no frena a las demás. El Claude que se
   abre para un trabajo de una fuente kit recibe RELOOP_URL con su dirección: las herramientas del kit escriben en ese Reloop.
-  · un Reloop viejo propio (--reloop <dirección>): con --legacy y la sesión guardada en un archivo (--session).
 
 Uso:
   python3 watcher.py install --reloop https://<tu-reloop> --code ABCD2345 --folder ~/MiCarpeta [--dir RUTA]…
   python3 watcher.py install --kit --folder "<carpeta del kit>"
-  python3 watcher.py install --legacy --reloop https://<tu-reloop-viejo> --session ~/.config/reloop/sesion --folder ~/MiCarpeta
       Opcional: --model sonnet · --dir otra carpeta donde Claude puede escribir · --notify programa (avisa al terminar)
                 --no-login (no abre la página de Claude) · --no-background (no lo deja de fondo; para pruebas)
   python3 watcher.py status         qué Reloop escucha, si Claude está autorizado y los últimos trabajos
@@ -59,7 +57,7 @@ import uuid
 
 import production_jobs
 
-VERSION = "1.7 (2026-12-03)"
+VERSION = "1.8 (2026-12-25)"
 # On Windows the console (or a pipe) is not always UTF-8: without this, a ✓ or an accent crashes the program (like in ff.py,
 # which this file cannot import: launchd runs a copy of it outside the kit)
 for _stream in (sys.stdout, sys.stderr):
@@ -266,8 +264,12 @@ def computer_name():
 
 
 # ---------------------------------------------------------------- sources (the Reloops it listens to)
-def sources():
-    return [f for f in read_json(CONF, {}).get("fuentes", []) if f.get("url")]
+def sources(config=None):
+    """List configured kit and online endpoints from a single configuration snapshot."""
+    if config is None:
+        config = read_json(CONF, {})
+    return [source for source in config.get("fuentes", [])
+            if isinstance(source, dict) and source.get("tipo") in ("kit", "saas") and source.get("url")]
 
 
 def add_dev_source(url, kit_url):
@@ -297,33 +299,25 @@ def remove_dev_source(url):
     write_json(CONF, conf)
 
 
-def is_kit_like(f):
-    """The kit's Reloop and an own legacy Reloop speak the same way (same code): no connector, their own tools."""
-    return f.get("tipo") in ("kit", "viejo")
+def is_kit(source):
+    return source.get("tipo") == "kit"
 
 
-def auth_for(f):
-    if f.get("tipo") == "viejo":   # the legacy Reloop session: read every time (if the person logs in again, it keeps working)
-        try:
-            with open(os.path.expanduser(f.get("sesion", "")), encoding="utf-8") as fh:
-                return fh.read().strip()
-        except OSError:
-            return None
-    return "local" if is_kit_like(f) else f.get("llave")
+def auth_for(source):
+    return "local" if is_kit(source) else source.get("llave")
 
 
 def mcp_config_for(f):
     """Only the Reloop connector, with the helper key (none in the kit: the kit's tools are used)."""
     p = os.path.join(DIR, "mcp-" + re.sub(r"[^a-z0-9]+", "-", f["url"].lower()).strip("-") + ".json")
-    data = {"mcpServers": {}} if is_kit_like(f) else {"mcpServers": {MCP_SERVER_NAME: {"type": "http", "url": f["url"].rstrip("/") + "/mcp", "headers": {"Authorization": "Bearer ${RELOOP_AYUDANTE_LLAVE}"}}}}
+    data = {"mcpServers": {}} if is_kit(f) else {"mcpServers": {MCP_SERVER_NAME: {"type": "http", "url": f["url"].rstrip("/") + "/mcp", "headers": {"Authorization": "Bearer ${RELOOP_AYUDANTE_LLAVE}"}}}}
     if read_json(p, None) != data:
         write_json(p, data)
     return p
 
 
 # ---------------------------------------------------------------- how each Reloop speaks
-# The kit's Reloop («kit», tools/reloop.py) speaks its English contract (since 29/11/2026). An online Reloop («saas»)
-# and an own older Reloop («viejo») are other servers that keep the contract they had: the watcher speaks that one to them.
+# Online Reloop has its own API. Local kit jobs use the tools directly.
 KIT_PROTOCOL = {
     "listen": "/api/watch/listen", "progress": "/api/watch/progress", "reveal_queue": "/api/watch/reveal?queue=1",
     "revealed": "/api/watch/revealed", "boards": "/api/scale",
@@ -340,7 +334,7 @@ KIT_PROGRESS_FIELDS = {"que": "task", "pasos": "steps", "empezo": "startedAt", "
 
 def protocol(f):
     """The routes and the listener's words of that Reloop (KIT_PROTOCOL or EXTERNAL_PROTOCOL)."""
-    return KIT_PROTOCOL if f.get("tipo") == "kit" else EXTERNAL_PROTOCOL
+    return KIT_PROTOCOL if is_kit(f) else EXTERNAL_PROTOCOL
 
 
 def route(f, name):
@@ -359,11 +353,7 @@ def listen_url(f, since, **extra):
 
 # ---------------------------------------------------------------- one job
 def preamble(f, lines, instructions):
-    if f.get("tipo") == "viejo":
-        how = (f"Es Reloop viejo ({f['url']}): usá tus herramientas de siempre para ese Reloop (las de tu CLAUDE.md, tu memoria y tus skills), "
-                "no el conector reloop (ese es el de Reloop online). En Renderizar, hacé solo los pedidos que esperan a Claude («Espera a Claude»): "
-                "los demás los renderiza solo el render automático de esta compu.")
-    elif is_kit_like(f):
+    if is_kit(f):
         how = ("Para Reloop usá las herramientas del kit, como siempre (reloop.py, scale.py y las skills feedback-reloop y contenido-a-escala). "
                f"Ya apuntan al Reloop de este trabajo ({f['url']}, en RELOOP_URL): no cambies RELOOP_URL ni RELOOP_PORT. "
                 "Es un trabajo automático: no hagas la bienvenida, no revises ni ofrezcas actualizaciones del kit y no abras el navegador.")
@@ -474,7 +464,7 @@ def readable(l, f=None):
 
 
 def project_name(f, board):
-    """The Contenido a escala project name (GET /api/scale in the kit's Reloop, /api/escala in the online and legacy ones)."""
+    """The Contenido a escala project name (GET /api/scale in the kit's Reloop, /api/escala in the online service)."""
     c = _PROJECT_NAMES.get(f["url"])
     if not c or time.time() - c[0] > 600 or board not in c[1]:
         try:
@@ -732,11 +722,10 @@ def steps_of(ev):
 
 def job_environment(f):
     """What the Claude of a job of `f` gets on top of the clean environment: a kit Reloop's address (the kit's tools pick
-    their Reloop with RELOOP_URL, reloop.BASE: the job's, not the 8795 one), an online Reloop's key. A legacy Reloop
-    uses the person's own tools: nothing."""
-    if f.get("tipo") == "kit":
+    their Reloop with RELOOP_URL, reloop.BASE: the job's, not the 8795 one), an online Reloop's key."""
+    if is_kit(f):
         return {"RELOOP_URL": f["url"].rstrip("/")}
-    return {} if is_kit_like(f) else {"RELOOP_AYUDANTE_LLAVE": f.get("llave", "")}
+    return {"RELOOP_AYUDANTE_LLAVE": f["llave"]}
 
 
 def run_claude(f, prompt, task, prog=None):
@@ -1216,7 +1205,7 @@ def run_loop(with_reloop=False):
                 continue
             since = E.get(k, {}).get("desde") or now_ms()
             extra = dict(pending_reports.get(k, {}))
-            if is_kit_like(f) and claude_status["estado"]:
+            if is_kit(f) and claude_status["estado"]:
                 extra["claude"] = claude_status["estado"]
             try:
                 code, txt = http("GET", listen_url(f, since, **extra), auth_for(f))
@@ -1276,7 +1265,7 @@ def run_loop(with_reloop=False):
 def handle_job(f, txt, E):
     k = f["url"]
     until, lines, instructions = split_changes(txt)
-    if not is_kit_like(f):   # in case several are pressed in a row: wait a bit and group them (in the kit it goes one batch at a time)
+    if not is_kit(f):   # in case several are pressed in a row: wait a bit and group them (in the kit it goes one batch at a time)
         ping(f, until, task_title(lines))
         time.sleep(GROUPING_WAIT_SECONDS)
         try:
@@ -1298,7 +1287,7 @@ def handle_job(f, txt, E):
         while not stop_event.wait(3):
             current = (len(prog["pasos"]), prog["pasos"][-1] if prog["pasos"] else "")
             if current != last_state or time.time() - last_sent > PING:
-                if not report_progress(f, prog) and not is_kit_like(f):
+                if not report_progress(f, prog) and not is_kit(f):
                     ping(f, until, task)   # a Reloop without live steps: at least keep saying «trabajando»
                 last_state, last_sent = current, time.time()
             if time.time() - others_sent > OTHERS_HEARTBEAT_SECONDS:   # the other Reloops do not turn grey while this one works
@@ -1314,7 +1303,7 @@ def handle_job(f, txt, E):
     E.setdefault(k, {})["desde"] = until
     E[k]["en_curso"] = {x: prog[x] for x in ("que", "empezo", "carpeta", "tableros", "videos")}
     write_json(STATE_FILE, E)
-    report_progress(f, prog) or (not is_kit_like(f) and ping(f, until, task))
+    report_progress(f, prog) or (not is_kit(f) and ping(f, until, task))
     threading.Thread(target=heartbeat, daemon=True).start()
     try:
         ok, final, _ = run_claude(f, preamble(f, lines, instructions), task, prog)
@@ -1387,9 +1376,9 @@ def plist(py, script):
 
 
 def install_background_service(script):
-    """launchd, only for an online Reloop or an own legacy one (the kit's Reloop launches this program by itself)."""
+    """launchd, only for an online Reloop (the kit's Reloop launches this program by itself)."""
     if not MAC:
-        print("  (Con un Reloop online o uno viejo propio, queda de fondo solo en Mac. El Reloop del kit lo lanza solo en cualquier compu.)")
+        print("  (Con un Reloop online, queda de fondo solo en Mac. El Reloop del kit lo lanza solo en cualquier compu.)")
         return False
     uid = str(os.getuid())
     os.makedirs(os.path.dirname(PLIST), exist_ok=True)
@@ -1442,13 +1431,8 @@ def install(a):
     os.makedirs(DIR, exist_ok=True)
     os.chmod(DIR, 0o700)
     conf = read_json(CONF, {})
-    F = conf.get("fuentes", [])
-    if a.legacy:
-        session_path = os.path.abspath(os.path.expanduser(a.session or ""))
-        if not a.reloop or not os.path.isfile(session_path):
-            sys.exit("✗ Para un Reloop viejo hacen falta --reloop (la dirección) y --session (el archivo con tu sesión de ese Reloop).")
-        f = {"tipo": "viejo", "url": a.reloop.rstrip("/"), "sesion": session_path}
-    elif a.kit:
+    F = sources(conf)
+    if a.kit:
         f = {"tipo": "kit", "url": a.reloop or KIT_RELOOP}
     else:
         if not a.reloop:
@@ -1491,7 +1475,7 @@ def install(a):
     mcp_config_for(f)
     print(f"✓ Claude atento {VERSION} conectado a {f['url']}")
     print(f"  Carpeta de trabajo: {f['carpeta']}")
-    if any(x.get("tipo") != "kit" for x in conf["fuentes"]):   # an online or legacy Reloop: launchd keeps it in the background (Mac)
+    if any(source.get("tipo") == "saas" for source in conf["fuentes"]):   # an online Reloop: launchd keeps it in the background (Mac)
         script = os.path.join(DIR, "watcher.py")
         if os.path.realpath(__file__) != os.path.realpath(script):
             shutil.copyfile(__file__, script)
@@ -1541,10 +1525,11 @@ def status():
         print("De fondo con launchd:", "sí, corriendo" if "state = running" in r.stdout else "instalado pero frenado")
     b = claude_bin()
     print("Claude Code:", b or "no encontrado", "·", {True: "autorizado", False: "FALTA AUTORIZAR", None: "-"}[is_logged_in(b) if b else None])
-    for f in conf.get("fuentes", []):
-        print(f"- {f['url']} ({f.get('tipo') if is_kit_like(f) else 'llave ' + str(f.get('llave', ''))[:10] + '…'}) · carpeta {f.get('carpeta')} · desde {E.get(f['url'], {}).get('desde')}")
-        if f.get("tipo") == "kit" and not f.get("dev"):
-            print(f"  pausas: {pause_sync_summary(f['url'])}")
+    for source in sources(conf):
+        url = source["url"]
+        print(f"- {url} ({source['tipo']}) · carpeta {source.get('carpeta')} · desde {E.get(url, {}).get('desde')}")
+        if is_kit(source) and not source.get("dev"):
+            print(f"  pausas: {pause_sync_summary(url)}")
     for p in sorted(glob.glob(os.path.join(JOBS_DIR, "*.json")))[-5:]:
         t = read_json(p, {})
         print(f"  {os.path.basename(p)[:15]} «{t.get('que')}» {t.get('segundos')} s · {str((t.get('resultado') or {}).get('result', ''))[:120]}")
@@ -1580,9 +1565,11 @@ if __name__ == "__main__":
     import argparse
     ap = argparse.ArgumentParser(prog="watcher.py", description=__doc__.split("\n")[2])
     sp = ap.add_subparsers(dest="command", metavar="COMANDO")
-    i = sp.add_parser("install", help="lo conecta a un Reloop y lo deja de fondo")
-    i.add_argument("--reloop"); i.add_argument("--code"); i.add_argument("--kit", action="store_true")
-    i.add_argument("--legacy", action="store_true", help="un Reloop viejo propio"); i.add_argument("--session")
+    i = sp.add_parser("install", allow_abbrev=False, description="Conectá Claude atento al kit local o a Reloop online.",
+                      help="lo conecta a un Reloop y lo deja de fondo")
+    i.add_argument("--reloop", help="dirección del servidor de Reloop")
+    i.add_argument("--code", help="código de conexión de Reloop online")
+    i.add_argument("--kit", action="store_true", help="usar el Reloop local del kit")
     i.add_argument("--folder"); i.add_argument("--dir", action="append"); i.add_argument("--model"); i.add_argument("--notify")
     i.add_argument("--name"); i.add_argument("--no-login", action="store_true"); i.add_argument("--no-background", action="store_true")
     d = sp.add_parser("uninstall", help="lo saca (o deja de escuchar ese Reloop)"); d.add_argument("--reloop")

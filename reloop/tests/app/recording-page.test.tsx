@@ -31,12 +31,6 @@ const scriptOf = (id = FIRST) =>
       variantes: [{ dice: "¿Otra vez buscando?" }, { dice: "Ayer no lo encontraba." }],
       partes: [{ texto: "Abrí esa carpeta.", pantalla: "La pantalla del teléfono" }],
       cierre: "¿Qué estabas buscando?",
-      para_grabar: {
-        gancho: 2,
-        porque: "Se entiende de entrada.",
-        preparar: ["El teléfono"],
-        orden: ["Primero las aperturas"],
-      },
       pedido: { tipo: "pregunta" },
     },
     id,
@@ -325,23 +319,21 @@ describe("preparing a recording", () => {
       expect(within(review).getByText(/Cuerpo · 1/), `${prepError}`).toBeInstanceOf(HTMLElement);
       await user.click(within(review).getByRole("button", { name: "Cerrar" }));
       expect(saves(), `${prepError}`).toHaveLength(0);
-      expect(button(/Apoyos/).textContent, `${prepError}`).toContain("2");
+      expect(button(/Apoyos/).textContent, `${prepError}`).toContain("1");
       await user.click(button(/Apoyos/));
       const supports = await screen.findByRole("dialog", { name: "Apoyos y dirección" });
-      expect(within(supports).getByText(/Se entiende de entrada/), `${prepError}`).toBeInstanceOf(HTMLElement);
-      expect(within(supports).getByText(/Primero las aperturas/), `${prepError}`).toBeInstanceOf(HTMLElement);
       expect(
         within(supports)
           .getByRole("link", { name: /Guía.pdf/ })
           .getAttribute("href"),
         `${prepError}`,
       ).toBe(`/api/preproduction/scripts/${FIRST}/files/12345678901234567890123456789012`);
-      const phoneSupport = within(supports).getByRole("checkbox", { name: "El teléfono" });
+      const phoneSupport = within(supports).getByRole("checkbox", { name: /La pantalla del teléfono/ });
       await user.click(phoneSupport);
       await waitFor(() => expect(phoneSupport.getAttribute("aria-checked"), `${prepError}`).toBe("true"));
       await user.keyboard("{Escape}");
-      expect(button(/Apoyos/).textContent, `${prepError}`).toContain("1");
-      expect(script.recording?.readySupports, `${prepError}`).toStrictEqual(["prepare-1"]);
+      expect(button(/Apoyos/).textContent, `${prepError}`).not.toContain("1");
+      expect(script.recording?.readySupports, `${prepError}`).toStrictEqual(["body-1"]);
     },
   );
 

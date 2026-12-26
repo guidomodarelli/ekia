@@ -4,6 +4,7 @@
  * the protagonist in view without scrolling, the clicks of the most frequent task, the buttons with only an icon and
  * what is written inside a fold. jsdom has no layout, so none of this can be checked in the page tests.
  */
+import { EMPTY_RESOURCES } from "../../web/src/server/storage/script-resources.ts";
 import type { Browser, Page } from "playwright-core";
 import { afterAll, assert, beforeAll, describe, expect, it, vi } from "vitest";
 import { CHROME_WITHOUT_TOOLTIP, gapNameOf, ICON_BUTTONS_WITHOUT_TOOLTIP } from "./icon-button-gaps.ts";
@@ -434,20 +435,12 @@ it.for([
   const script = {
     id,
     titulo: "Preparar una clase",
+    recursos: EMPTY_RESOURCES,
     ganchos: [{ dice: "Así preparo mis clases." }],
     partes: Array.from({ length: 30 }, (_, index) => ({ texto: `Parte ${index + 1} de la clase de hoy.` })),
     cierre: "¿Y vos?",
     pedido: { tipo: "comenta", palabra: "CLASE", que: "el material" },
     descripcion: "¿Cómo preparás una clase? 📚 #Docencia",
-    para_grabar: {
-      gancho: 1,
-      porque: "Presenta la actividad",
-      preparar: Array.from(
-        { length: 20 },
-        (_, index) => `Paso ${index + 1}. Preparar los materiales de la actividad y ordenar las mesas.`,
-      ),
-      orden: ["Filmar el salón de clase"],
-    },
     editado: 1,
   };
   const routes = {
@@ -479,7 +472,7 @@ it.for([
   await tabs.getByRole("tab", { name: "Descripción", selected: true }).waitFor();
   expect(
     await page.getByRole("tooltip").isVisible(),
-    "ERROR: la ayuda tapa el plan al abrirlo con la flecha. POR QUÉ: la primera indicación debe quedar visible al cambiar de pestaña. CÓMO: reservá la ayuda flotante para las pestañas inactivas.",
+    "ERROR: la ayuda tapa la descripción al abrirla con la flecha. POR QUÉ: la primera indicación debe quedar visible al cambiar de pestaña. CÓMO: reservá la ayuda flotante para las pestañas inactivas.",
   ).toBe(false);
   const underlinedTabs = () =>
     tabs.getByRole("tab").evaluateAll((items) =>
@@ -509,12 +502,15 @@ it.for([
   await tab.click();
   const panel = page.getByRole("tabpanel", { name: "Descripción" });
   await panel.waitFor();
-  const top = await panel.evaluate((element) => element.getBoundingClientRect().top);
-  const bottom = await tabs.evaluate((element) => element.getBoundingClientRect().bottom);
+  // When a short section replaces a long one, the browser can clamp the scroll between two measurements.
+  const gap = await panel.evaluate(
+    (section, tabBar) => section.getBoundingClientRect().top - tabBar.getBoundingClientRect().bottom,
+    await tabs.elementHandle(),
+  );
   expect(
-    top,
-    "ERROR: al pasar a Descripción quedó oculto el comienzo del plan. POR QUÉ: el guion estaba desplazado y las pestañas siguen fijas. CÓMO: al cambiar de sección alineá su inicio debajo de las pestañas.",
-  ).toBeGreaterThanOrEqual(bottom - 1);
+    gap,
+    "ERROR: se oculta el comienzo de la descripción. POR QUÉ: las pestañas quedan fijas al desplazarse. CÓMO: revisá selectSection en script-panels.tsx.",
+  ).toBeGreaterThanOrEqual(-1);
 });
 
 it.for([

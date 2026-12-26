@@ -1,5 +1,5 @@
 /**
- * `/biblioteca`: the library. Its address keeps the old page's parameters: `?carpeta=<id>` (the open folder) and
+ * `/biblioteca`: the library. Its filters are `?carpeta=<id>` (the open folder) and
  * `?estado=<filtro>` (`sin`, `review`, `redo`, `rejected`, `approved`; nothing is «Todos»).
  */
 import { createRoute } from "@tanstack/react-router";

@@ -1,7 +1,6 @@
 /** Read-only texts and downloads for the phone. */
 import { Copy } from "lucide-react";
 import { Button } from "../../../ui/button.tsx";
-import { resourcesOf } from "../preproduction/recording-model.ts";
 import { ResourceFileRow } from "../preproduction/resource-file-row.tsx";
 import type { Script } from "./lite-queries.ts";
 import { useLiteUi } from "./lite-ui.tsx";
@@ -41,7 +40,7 @@ export function CopyableBlock({
  * @returns the word, the files (or that they are missing) and the texts to copy.
  */
 export function ResourceNotes({ script }: { script: Script }) {
-  const resources = resourcesOf(script);
+  const resources = script.recursos;
   return (
     <div className="grid gap-4">
       <p className="m-0 text-[15px] leading-snug">

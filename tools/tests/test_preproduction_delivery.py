@@ -30,7 +30,7 @@ class DeliveryNoteTests(unittest.TestCase):
                           full["partes"][0]["como_decirlo"], full["cierre_como_decirlo"]], [NOTE] * 4)
         self.assertNotIn("como_decirlo", full["partes"][1])
         self.assertEqual(full["ganchos"][0]["tomas"], [{"plano": "medio"}])
-        self.assertEqual(preproduction.check_script(full)[0], [])
+        self.assertEqual(preproduction.local_script_checks(full)[0], [])
 
     def test_a_note_that_is_not_a_text_says_where_it_is(self):
         errors, _ = preproduction.check_script(script(lineas=[{"texto": "Una línea de prueba.", "como_decirlo": ["serio"]}]))
@@ -38,7 +38,7 @@ class DeliveryNoteTests(unittest.TestCase):
 
     def test_show_prints_the_note_under_its_phrase(self):
         full = preproduction.simple_to_full(script(lineas=[{"texto": "Una línea de prueba.", "como_decirlo": NOTE}]))
-        saved = {**full, "estado": "por grabar", "estilo": {"nombre": "Tu estilo"}, "elegido": 0}
+        saved = {**full, "estado": "por grabar", "estilo": {"nombre": "Tu estilo"}}
         output = io.StringIO()
         with mock.patch.object(preproduction.reloop, "ensure_running"), \
                 mock.patch.object(preproduction.reloop, "request", return_value=saved), contextlib.redirect_stdout(output):

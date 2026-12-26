@@ -54,6 +54,23 @@ class WatcherSourcesTests(unittest.TestCase):
                          "lleva el nombre de la app (AGENTS.md, «Datos guardados»). CÓMO: revisá install en tools/watcher.py.")
         self.assertFalse(any("reloop" in source for source in sources), sources)
 
+    def test_install_rejects_removed_session_options_before_writing_configuration(self):
+        env = {**os.environ, "RELOOP_ATENTO_DIR": self.state_dir, "EKIA_HOME": self.folder}
+        for args in (["--legacy"], ["--session", "archivo"]):
+            with self.subTest(args=args):
+                result = subprocess.run([sys.executable, os.path.join(TOOLS_DIR, "watcher.py"), "install", *args],
+                                        capture_output=True, text=True, env=env, timeout=15)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, "")
+                self.assertIn(args[0], result.stderr)
+                self.assertFalse(os.path.exists(self.state_dir))
+
+    def test_only_kit_and_online_sources_can_start_jobs(self):
+        kit = {"tipo": "kit", "url": "http://127.0.0.1:1234"}
+        online = {"tipo": "saas", "url": "https://example.invalid", "llave": "prueba"}
+        config = {"fuentes": [kit, None, {"tipo": "legacy", "url": online["url"]}, {}, online]}
+        self.assertEqual(watcher.sources(config), [kit, online])
+
     def test_sources_reads_the_url_key(self):
         config_path = os.path.join(self.folder, "config.json")
         with open(config_path, "w", encoding="utf-8") as handle:
@@ -128,9 +145,13 @@ class DevSourceTests(unittest.TestCase):
         self.assertEqual(self.saved_config()["fuentes"], [kit], "ERROR: al apagar el dev quedó su fuente o se fue otra. "
                          "CÓMO: watcher.remove_dev_source saca solo la fuente con «dev» y esa dirección.")
 
+    def test_only_supported_source_types_receive_jobs(self):
+        active = [{"tipo": "kit", "url": self.KIT_URL}, {"tipo": "saas", "url": "https://online"}]
+        self.save_sources([*active, {"tipo": "viejo", "url": "https://anterior"}, {"url": "https://otro"}])
+        self.assertEqual(watcher.sources(), active)
+
     def test_a_kit_job_gets_its_reloop_s_address(self):
         self.assertEqual(watcher.job_environment({"tipo": "kit", "url": "http://127.0.0.1:5173/"}), {"RELOOP_URL": "http://127.0.0.1:5173"})
-        self.assertEqual(watcher.job_environment({"tipo": "viejo", "url": "https://viejo"}), {})
         self.assertEqual(watcher.job_environment({"tipo": "saas", "url": "https://online", "llave": "k"}), {"RELOOP_AYUDANTE_LLAVE": "k"})
 
 

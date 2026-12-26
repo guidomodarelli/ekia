@@ -1,4 +1,4 @@
-"""«Para grabar» and «Recursos para compartir» of a script: `check_script` stops what the server would refuse (saying the
+"""«Recursos para compartir» of a script: `check_script` stops what the server would refuse (saying the
 same words) and warns about what a video that promises something is missing; `local_resource_files` finds the files
 Claude names by path before anything is uploaded, and fails with a clear message when one does not exist."""
 import os
@@ -24,60 +24,15 @@ def script(**fields):
 
 
 def checked(g):
-    """What stops the save (errors) and what is worth a look in «Para grabar» and «Recursos para compartir» (warnings)."""
+    """What stops the save (errors) and what is worth a look in «Recursos para compartir» (warnings)."""
     full = preproduction.simple_to_full(g)
-    return preproduction.check_script(full)[0], preproduction.recording_warnings(full, None)
+    return preproduction.check_script(g)[0], preproduction.recording_warnings(full, None)
 
 
-class RecordingPlanTests(unittest.TestCase):
-    def test_a_complete_plan_has_nothing_to_fix(self):
-        plan = {"gancho": 1, "porque": "Arranca con el problema", "preparar": ["Camisa lisa"], "orden": ["El cierre primero"]}
-        self.assertEqual(checked(script(para_grabar=plan)), ([], []))
-
-    def test_a_script_that_already_has_a_plan_saved_again_without_it_is_not_warned(self):
-        full = preproduction.simple_to_full(script())
-        stored = {"para_grabar": {"gancho": 1, "porque": "Ya lo tenía", "preparar": [], "orden": []}}
-        self.assertEqual(preproduction.recording_warnings(full, stored), [])
-
+class RecordingTests(unittest.TestCase):
     def test_spoken_script_does_not_require_preparation(self):
         _, warnings = checked(script())
         self.assertEqual(warnings, [], "ERROR: se exige preparar una toma. POR QUÉ: basta hablar a cámara. CÓMO: revisá recording_warnings.")
-
-    def test_what_the_server_would_refuse_stops_the_save_with_its_words(self):
-        cases = [
-            ("a list", ["x"], "«para_grabar» tiene que ser un objeto con gancho, porque, preparar y orden"),
-            ("a hook outside 1 to 3", {"gancho": 4}, "«para_grabar.gancho» dice «4», que no es un gancho; usá 1, 2 o 3 (el número con el que la página muestra los ganchos: G1, G2, G3)"),
-            ("a hook that is text", {"gancho": "dos"}, "«para_grabar.gancho» dice «dos», que no es un gancho; usá 1, 2 o 3 (el número con el que la página muestra los ganchos: G1, G2, G3)"),
-            ("a why that is not text", {"porque": ["x"]}, "«para_grabar.porque» tiene que ser un texto"),
-            ("a list that is text", {"preparar": "camisa"}, "«para_grabar.preparar» tiene que ser una lista de textos"),
-            ("a list with a number", {"orden": ["a", 3]}, "«para_grabar.orden» tiene que ser una lista de textos"),
-            ("a long list", {"preparar": [f"cosa {n}" for n in range(13)]}, "«para_grabar.preparar» tiene 13 cosas y van hasta 12: dejá las que importan"),
-        ]
-        for name, plan, message in cases:
-            errors, _ = checked(script(para_grabar=plan))
-            self.assertEqual(errors, [message], name)
-
-    def test_more_than_five_things_to_prepare_is_a_warning_that_says_how_to_simplify(self):
-        def warnings_with(things):
-            return checked(script(para_grabar={"porque": "Arranca con el problema", "preparar": things, "orden": ["Todo en la mesa"]}))
-
-        self.assertEqual(warnings_with([f"cosa {n}" for n in range(5)] + ["", " "]), ([], []), "five things and blank rows are fine")
-        errors, warnings = warnings_with([f"cosa {n}" for n in range(6)])
-        self.assertEqual(errors, [], "it is a warning: the script is saved")
-        self.assertEqual(len(warnings), 1, warnings)
-        for part in ("«para_grabar.preparar» tiene 6 cosas", "a mano", "toma"):
-            self.assertIn(part, warnings[0])
-
-    def test_a_long_list_that_was_already_saved_is_not_warned_again_when_only_the_resources_change(self):
-        stored = {"para_grabar": {"gancho": 1, "porque": "Ya lo tenía", "preparar": [f"cosa {n}" for n in range(7)], "orden": []}}
-        self.assertEqual(preproduction.recording_warnings({"recursos": {"mensaje": "Acá va"}}, stored), [])
-
-    def test_a_hook_the_script_does_not_have_is_a_warning(self):
-        _, warnings = checked(script(para_grabar={"gancho": 3, "porque": "x"}))
-        self.assertTrue(any("gancho 3" in warning and "2 ganchos" not in warning and "1 gancho" in warning for warning in warnings), warnings)
-        _, ok = checked(script(para_grabar={"gancho": 2, "porque": "x"}, ganchos_extra=["Otro gancho distinto."]))
-        self.assertFalse(any("gancho 2" in warning for warning in ok), ok)
-
 
 class ResourcesTests(unittest.TestCase):
     def test_what_the_server_would_refuse_stops_the_save_with_its_words(self):
@@ -100,7 +55,7 @@ class ResourcesTests(unittest.TestCase):
         self.assertIn("recursos.pregunta", text)
 
     def test_what_the_script_already_has_counts_when_it_is_saved_again_without_it(self):
-        without_request = {key: value for key, value in script(para_grabar={"gancho": 1, "porque": "Va primero"}).items() if key != "pedido"}
+        without_request = {key: value for key, value in script().items() if key != "pedido"}
         full = preproduction.simple_to_full(without_request)
         stored = {"pedido": {"tipo": "comenta", "palabra": "GUIA", "que": "la guía"},
                   "recursos": {"archivos": [{"id": "a" * 32}], "mensaje": "Acá está", "pregunta": ""}}
@@ -110,8 +65,7 @@ class ResourcesTests(unittest.TestCase):
 
     def test_nothing_is_missing_when_it_has_all_three(self):
         promise = script(pedido={"tipo": "comenta", "palabra": "GUIA", "que": "la guía"}, cierre="Comentá GUIA.",
-                         recursos={"archivos": [{"ruta": "guia.pdf"}], "mensaje": "Acá está", "pregunta": "¿Qué te pareció?"},
-                         para_grabar={"gancho": 1})
+                         recursos={"archivos": [{"ruta": "guia.pdf"}], "mensaje": "Acá está", "pregunta": "¿Qué te pareció?"})
         _, warnings = checked(promise)
         self.assertFalse([warning for warning in warnings if "recursos" in warning], warnings)
 

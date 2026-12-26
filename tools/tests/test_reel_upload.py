@@ -34,7 +34,7 @@ def verifier(folder, source):
     script.write_text(source, encoding="utf-8")
 
 
-@pytest.mark.parametrize("signal", ["reel", "project.txt", "proyecto.txt", "layout"])
+@pytest.mark.parametrize("signal", ["reel", "project.txt", "layout"])
 def test_failed_check_blocks_before_server_contact(editing_folder, signal):
     project = editing_folder / "3 Edited/Proyecto"
     video = project / "v1/reel_v1.mp4"
@@ -49,13 +49,12 @@ def test_failed_check_blocks_before_server_contact(editing_folder, signal):
         upload(video, skill="reel" if signal == "reel" else "")
 
 
-@pytest.mark.parametrize("name", ["project.txt", "proyecto.txt"])
-def test_a_video_straight_in_the_edited_folder_reads_the_project_file_next_to_it(editing_folder, name):
+def test_a_video_straight_in_the_edited_folder_reads_the_project_file_next_to_it(editing_folder):
     edited = editing_folder / "3 Edited"
     edited.mkdir()
     video = edited / "reel_v1.mp4"
     video.touch()
-    (edited / name).write_text("estilo: kinetic\n", encoding="utf-8")
+    (edited / "project.txt").write_text("estilo: kinetic\n", encoding="utf-8")
     verifier(editing_folder, "import sys\nsys.exit('Falta el gráfico')\n")
     with pytest.raises(SystemExit, match="Falta el gráfico"):
         upload(video, skill="")

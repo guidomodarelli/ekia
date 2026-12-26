@@ -67,7 +67,7 @@ describe("script-text", () => {
       ["Gancho 3 de 3", "¿Ves el error?"],
       ["Gancho 3 de 3", "Está en la fecha."],
       ["Frase 1 de 1", "Compará las dos facturas."],
-      ["Pregunta final", "¿Te pasó?"],
+      ["Cierre", "¿Te pasó?"],
     ]);
   });
 
@@ -137,11 +137,14 @@ describe("reading-match", () => {
   });
 
   it("lists the hooks first (marked for Trial Reels when there are several), then the body and the question", () => {
-    const sentences = scriptSentences({
-      hooks: ["Gancho uno.", "Gancho dos."],
-      lines: ["Línea uno. Línea dos."],
-      closing: "¿Y vos?",
-    });
+    const sentences = scriptSentences(
+      {
+        hooks: ["Gancho uno.", "Gancho dos."],
+        lines: ["Línea uno. Línea dos."],
+        closing: "¿Y vos?",
+      },
+      "Pregunta final",
+    );
     expect(sentences.map((sentence) => sentence.chip)).toEqual([
       "Gancho 1 de 2",
       "Gancho 2 de 2",

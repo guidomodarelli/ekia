@@ -7,6 +7,7 @@ Reglas para los agentes (Claude, Codex) que trabajan en el kit ekia y en Reloop.
 - Aplicá `golfo-kit:kiss` en cada pedido, sin esperar que la persona lo solicite. Identificá el resultado que necesita hoy y comprobá si una función, herramienta o flujo existente ya lo resuelve. Para programar un Reel, comprobá si el publicador actual ya admite las dos redes antes de proponer otro servicio.
 - Si el pedido afecta una pantalla o interacción, aplicá también `golfo-frontend:ui-simplification` antes de diseñarla o modificarla. Compará los pasos de la tarea habitual y preferí resolverla donde la persona ya trabaja, conservando sus datos y el acceso por teclado.
 - Si detectás sobreingeniería, avisá antes de construir. Recomendá una alternativa concreta, qué mantenimiento o pasos ahorra y qué se pierde. Si cumple el objetivo, usala. Respetá las elecciones explícitas y conservá permisos, revisiones y controles de calidad.
+- **Nunca mantengas compatibilidad hacia atrás.** Usá solo el formato vigente para guiones, videos, estilos, fuentes, configuraciones y datos. Al cambiarlo, actualizá en el mismo cambio a quienes lo escriben y lo leen, las pruebas y la documentación. Eliminá los alias, migraciones y rutas que solo sirven a versiones anteriores. Conservá los archivos originales del usuario y verificá el flujo actual.
 - Cargá cada skill aplicable una vez por contexto y reutilizala. Si no está disponible, avisá y aplicá estos criterios con lo que haya instalado.
 
 ## Orquestación con subagentes
@@ -32,7 +33,7 @@ Adaptado de Trama (`AGENTS.md`, «Orquestación con subagentes»).
 
 ## Lo principal primero
 
-En Guiones, la barra lateral abre la lista. Al elegir uno, la pestaña «Guion» muestra las frases con la camarita al lado. «Para grabar», «Para compartir» cuando corresponde, «Idea y pedido» e «Historias» cambian el contenido en el mismo lugar. Lite muestra las pestañas de consulta disponibles (Guido, 21/12/2026).
+En Guiones, la barra lateral abre la lista. Al elegir uno, la pestaña «Guion» muestra las frases con la camarita al lado. «Descripción», «Para compartir» cuando corresponde e «Idea y pedido» cambian el contenido en el mismo lugar. Lite muestra las pestañas de consulta disponibles (Guido, 21/12/2026).
 
 Cada pantalla existe para una tarea: diseñala para que esa tarea salga rápido, con pocos clics y sin buscar.
 
@@ -162,7 +163,6 @@ Adaptado de `react-web-template` (`AGENTS.md`, «Promoción de hallazgos de revi
 ## Datos guardados y su esquema
 
 - Los datos guardados (claves del almacén, campos y valores de los JSON, carpetas y archivos de datos, claves del navegador, la cookie y el header del celu) van en inglés y **sin la marca de la app**: bucket `videos`, cookie `phone_session`, header `x-phone-door`, claves `auth_token`, `library_view`… Así un cambio de nombre de la app no los toca. Lo que lee una persona (textos, mensajes, ayuda) queda en castellano.
-- Para cambiar un nombre guardado no hay migraciones ni compatibilidad hacia atrás: el mismo cambio pasa todos los usos al nombre nuevo, sin leer el viejo como respaldo, y los datos vivos se mueven una sola vez al integrarlo.
 - Siguen en castellano, a propósito y hasta que se pasen junto con las skills del repo `slate` (que le dicen a Claude qué JSON mandar): los campos y valores de los documentos de Guiones (`preproduction/…`), Contenido a escala (`scale/…`) y el Estudio (`studio/…`), y el feedback de «Claude revisa primero» (`claudeCheck`). Los prefijos de una letra del almacén (`v/`, `c/`, `a/`, `t/`, `m/`) y `f/folders.json` quedan como están.
 - Las fotos de una historia viven en `stories/files/<historia>/<id>` y sus videos en `stories/videos/<historia>/<id>` (el id sale del contenido o es al azar; el tipo se lee de los primeros bytes): las fotos entran en las copias de seguridad y los videos no (`tools/backup.py`, como los de la biblioteca), y todos se borran cuando se vacía la papelera.
 - Los archivos de «Recursos para compartir» de un guion viven en `preproduction/files/<guion>/<id>` (el id sale del contenido): entran en las copias de seguridad (`tools/backup.py` copia todo menos los videos) y se borran cuando se vacía la papelera.

@@ -18,7 +18,7 @@ CUTS_SUFFIX = ".cuts.json"
 EDITORIAL_SUFFIX = ".editorial.json"
 RENDER_SIDECARS = (WORDS_SUFFIX, CUTS_SUFFIX, EDITORIAL_SUFFIX, ".layout.json", ".sound.json", ".eyes.json")
 ALL_OUTPUTS = (VIDEO_SUFFIX, REPORT_SUFFIX, *RENDER_SIDECARS)
-PROJECT_FILES = ("project.txt", "proyecto.txt")
+PROJECT_FILE = "project.txt"
 PROJECT_SEARCH_LEVELS = 3
 # One folder per version: 3 Edited/<project>/v<N>/reel_v<N>.mp4 with every companion file inside. The same names are
 # the contract of Slate's verification/reel_contracts.py (VERSION_FOLDER_PATTERN): this
@@ -115,15 +115,14 @@ def reserve(workspace, source, output=None):
 
 
 def _project_file(folder):
-    """The project.txt (or proyecto.txt) in the version folder or in the ones above it, never above «3 Edited». A video
+    """The project.txt in the version folder or in the ones above it, never above «3 Edited». A video
     saved straight in «3 Edited» still reads the file next to it."""
     for level in range(PROJECT_SEARCH_LEVELS):
         if level and folder.name == EDITED_FOLDER:
             break
-        for name in PROJECT_FILES:
-            path = local_path(folder, name)
-            if path.is_file():
-                return path
+        path = local_path(folder, PROJECT_FILE)
+        if path.is_file():
+            return path
         if folder.parent == folder:
             break
         folder = folder.parent

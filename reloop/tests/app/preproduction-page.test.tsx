@@ -5,6 +5,7 @@
  * edits that save themselves, the 409 when Claude saved first), «Copiar guion», «Ya lo grabé», «Leer mientras grabo»
  * and Reloop off. No mocks of fetch, React or TanStack.
  */
+import { EMPTY_RESOURCES } from "../../web/src/server/storage/script-resources.ts";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
@@ -23,8 +24,9 @@ const SCRIPT = {
   id: OPEN_ID,
   titulo: "Cómo edito un reel en <em>10 minutos</em>",
   idea: "Contar cómo edito un reel rápido con Claude",
+  recursos: EMPTY_RESOURCES,
+  descripcion: "",
   ganchos: [{ dice: "Esto <em>cambia</em> todo." }],
-  elegido: 0,
   variantes: [{ dice: "Nadie te cuenta este truco." }],
   partes: [{ texto: "Primera línea del guion." }, { texto: "Segunda línea. Con dos frases." }],
   cierre: "¿Y vos cuánto tardás?",
@@ -39,6 +41,7 @@ const SHOTS_ID = "20261130-100000";
 const SCRIPT_WITH_SHOTS = {
   ...SCRIPT,
   id: SHOTS_ID,
+  pedido: { tipo: "pregunta" },
   titulo: "Guion con tomas",
   ganchos: [
     {
@@ -570,7 +573,7 @@ describe("Guiones", () => {
     });
   });
 
-  it("opens a script saved before these fields, with nothing chosen and the question as its closing", async () => {
+  it("leaves the closing neutral when no request was selected", async () => {
     mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
     await openSettings();
     const decisions = await screen.findByRole("group", { name: "Para qué es, formato y pedido" });
@@ -579,7 +582,7 @@ describe("Guiones", () => {
         .getAllByRole("button")
         .map((button) => button.getAttribute("aria-label")),
     ).toEqual(["Para qué es: Sin elegir", "Formato: Sin elegir", "Pedido: Sin elegir"]);
-    expect(screen.getByRole("textbox", { name: "Pregunta final", hidden: true })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Cierre", hidden: true })).toBeTruthy();
   });
 
   it("shows the page in the shared sidebar, the list with its statuses and names the tab", async () => {
@@ -1076,7 +1079,7 @@ describe("Guiones", () => {
     expect(within(script).getByText("G2")).toBeTruthy();
     expect(within(script).getByRole("textbox", { name: "Gancho 2" })).toBeTruthy();
     expect(within(script).getByText("Primera línea del guion.")).toBeTruthy();
-    expect(within(script).getByText("Pregunta final")).toBeTruthy();
+    expect(within(script).getByText("Cierre")).toBeTruthy();
     await unfold("Otro cierre");
     expect(within(script).getByText("¿Probaste editar así?")).toBeTruthy();
     expect(durationRows(), `ERROR: los tiempos de los dos ganchos no coinciden. ${TIMING_GUIDE}`).toStrictEqual([
@@ -1141,8 +1144,7 @@ describe("Guiones", () => {
   it("compares the chosen hook and two alternatives without combining them, even before an edit saves", async () => {
     const script = {
       ...SCRIPT,
-      ganchos: [{ dice: "Se descartó." }, { dice: "¿Qué pasó? Mirá el detalle." }],
-      elegido: 1,
+      ganchos: [{ dice: "¿Qué pasó? Mirá el detalle." }],
       variantes: [{ dice: "Mirá." }, { dice: "¿Te pasó también? Mirá cómo lo resolví paso a paso." }],
       partes: [
         { texto: "Revisá cada línea de la factura y compará el número de la primera página con el del mes pasado." },
@@ -1181,7 +1183,7 @@ describe("Guiones", () => {
     const body = screen.getByRole("textbox", { name: "Línea 1" });
     body.textContent = "Un ejemplo.";
     fireEvent.input(body);
-    const closing = screen.getByRole("textbox", { name: "Pregunta final" });
+    const closing = screen.getByRole("textbox", { name: "Cierre" });
     closing.textContent = "¿Lo probaste hoy?";
     fireEvent.input(closing);
 
@@ -1317,7 +1319,7 @@ describe("Guiones", () => {
         cierres_extra: ["¿Y vos cuánto tardás?"],
       }),
     );
-    expect(await screen.findByText("Listo: esa opción quedó como la pregunta final.")).toBeTruthy();
+    expect(await screen.findByText("Listo: esa opción quedó como el cierre.")).toBeTruthy();
     expect(durationRows()?.slice(1), `ERROR: no se contó el cierre elegido. ${TIMING_GUIDE}`).toStrictEqual([
       ["G1", "1,5 s", "15", "0:08", "−17,5 s por debajo del rango"],
       ["G2", "1,5 s", "15", "0:08", "−17,5 s por debajo del rango"],

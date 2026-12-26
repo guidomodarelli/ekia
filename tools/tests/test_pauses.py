@@ -56,6 +56,17 @@ class ProjectFolder(unittest.TestCase):
 
 
 class BuildUploadTests(ProjectFolder):
+    def test_ignores_a_project_file_with_an_unrelated_name(self):
+        with open(os.path.join(self.project, "proyecto.txt"), "w", encoding="utf-8") as handle:
+            handle.write("para: anterior")
+        self.assertIsNone(pauses.person_of(self.project))
+
+    def test_requires_the_current_cuts_manifest(self):
+        write_json(os.path.join(self.project, "reel_v1.cortes.json"), {"fuente": self.raw, "segmentos": [[0, 1]]})
+        pieces, reason = pauses.reel_pieces(self.reel)
+        self.assertEqual(pieces, [])
+        self.assertIn("reel_v1.cuts.json", reason)
+
     def test_each_pause_gets_its_moment_in_the_reel_from_the_cuts_list(self):
         self.cuts({"fuente": "../../2 Raw/skill/IMG_5064.MOV", "transcripcion_fuente": "IMG_5064.words.json",
                    "segmentos": [[1.0, 4.3], [4.4, 12.0]]})
